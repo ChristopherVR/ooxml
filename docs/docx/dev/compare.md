@@ -20,6 +20,7 @@ const result = await compareDocuments(v1Bytes, v2Bytes, {
 	compareTextBoxes: true, // CompareTextboxes
 	compareComments: true, // CompareComments
 	compareMoves: true, // CompareMoves
+	allTextMoves: false, // also record text moved between paragraph middles (Word does not)
 });
 await writeFile('compared.docx', result.bytes);
 console.log(result.summary); // { insertions, deletions, formatChanges }
@@ -155,10 +156,14 @@ place and have unique, unchanged text outside the text box. Existing individuall
 A paragraph moved elsewhere is recorded as `w:moveFrom` and `w:moveTo` with linked move ranges.
 Paragraphs whose text repeats pair in order, and a moved paragraph that was also reformatted
 keeps `w:rPrChange` and `w:pPrChange` on its moved-to side, as Word records it. Text of at least
-three words moved within a paragraph is recorded the same way (Word 16 does this too), and so is
-text moved to another paragraph, which Word leaves as a deletion and an insertion; spacing at the
-edges of the moved text stays a plain deletion or insertion. `listRevisions` reports both halves
-under one move name; accepting gives the new position, rejecting the old one.
+three words moved within a paragraph is recorded the same way (Word 16 does this too). Text moved
+to another paragraph is recorded where Word 16 records it: when the moved-to text starts its
+paragraph (or is a whole new paragraph), or ends it while the moved-from text started its own
+paragraph. Text moved between the middles of two paragraphs, or from the end of one paragraph to
+the end of another, stays a deletion and an insertion, as in Word; `allTextMoves: true` records
+those as moves too. Spacing at the edges of the moved text stays a plain deletion or insertion.
+`listRevisions` reports both halves under one move name; accepting gives the new position,
+rejecting the old one.
 
 ## Not compared
 

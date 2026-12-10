@@ -32,6 +32,12 @@ export interface CompareDocumentsOptions {
 	compareComments?: boolean;
 	/** Record moved paragraphs as `w:moveFrom`/`w:moveTo`; default true, as Word's `CompareMoves`. */
 	compareMoves?: boolean;
+	/**
+	 * With `compareMoves`, also record text moved between the middles of two paragraphs (or from
+	 * the end of one to the end of another) as a move. Word 16 leaves such text as a deletion and
+	 * an insertion, so the default (false) does too.
+	 */
+	allTextMoves?: boolean;
 }
 
 /** Document parts a comparison may report as omitted or incomplete. */

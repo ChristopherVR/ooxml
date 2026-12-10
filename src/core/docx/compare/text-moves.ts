@@ -78,6 +78,20 @@ function trimEdges(runs: TextRun[]): [TextRun[], TextRun[], TextRun[]] {
 
 const whole = (span: Span) => span.start === 0 && span.end === span.paragraph.runs.length;
 
+/** Only spacing between the span and the start (or end) of its paragraph. */
+const atStart = (span: Span) => span.paragraph.runs.slice(0, span.start).every(blank);
+const atEnd = (span: Span) => span.paragraph.runs.slice(span.end).every(blank);
+
+/**
+ * Whether Word 16's Compare records this pair as a move. Within a paragraph it does. Between two
+ * paragraphs it does only when the moved-to text starts its paragraph (a whole paragraph
+ * included), or ends it while the moved-from text started its own: text moved between the
+ * middles of two paragraphs, or from the end of one to the end of another, stays a deletion and
+ * an insertion.
+ */
+const recordedByWord = (from: Span, to: Span) =>
+	from.paragraph === to.paragraph || atStart(to) || (atEnd(to) && atStart(from));
+
 /** Next to each other: in one paragraph, or as a whole paragraph replaced by the next one. */
 const adjacent = (a: Span, b: Span) =>
 	a.paragraph === b.paragraph
@@ -86,9 +100,10 @@ const adjacent = (a: Span, b: Span) =>
 
 /**
  * Deleted and inserted texts with the same words (at least three), each paired once in document
- * order; a deletion next to an insertion of the same words is a replacement, not a move.
+ * order; a deletion next to an insertion of the same words is a replacement, not a move. Only the
+ * pairs Word records ({@link recordedByWord}) unless `all` is set.
  */
-export function movePairs(blocks: Block[]): [Span, Span][] {
+export function movePairs(blocks: Block[], all = false): [Span, Span][] {
 	const spans = trackedSpans(blocks).filter((span) => span.key.split(' ').length >= MIN_MOVE_WORDS);
 	const inserts = spans.filter((span) => span.kind === 'insert');
 	const used = new Set<Span>();
@@ -96,7 +111,11 @@ export function movePairs(blocks: Block[]): [Span, Span][] {
 	for (const from of spans) {
 		if (from.kind !== 'delete') continue;
 		const to = inserts.find(
-			(span) => !used.has(span) && span.key === from.key && !adjacent(from, span),
+			(span) =>
+				!used.has(span) &&
+				span.key === from.key &&
+				!adjacent(from, span) &&
+				(all || recordedByWord(from, span)),
 		);
 		if (!to) continue;
 		used.add(to);
@@ -107,19 +126,19 @@ export function movePairs(blocks: Block[]): [Span, Span][] {
 
 /**
  * Records text of at least three words deleted in one place and inserted with the same words in
- * another, within a paragraph or across paragraphs, as a move (`w:moveFrom`/`w:moveTo` with
- * move ranges), as Word does with `CompareMoves`. Spacing at either edge stays a plain deletion
- * or insertion; repeated texts pair in order; a moved text that was reformatted keeps
- * `w:rPrChange` on its moved-to side.
+ * another as a move (`w:moveFrom`/`w:moveTo` with move ranges), where Word does with
+ * `CompareMoves` (or everywhere with `all`). Spacing at either edge stays a plain deletion or
+ * insertion; repeated texts pair in order; a moved text that was reformatted keeps `w:rPrChange`
+ * on its moved-to side.
  */
-export function markTextMoves(blocks: Block[], context: CompareContext): Block[] {
+export function markTextMoves(blocks: Block[], context: CompareContext, all = false): Block[] {
 	const replaced = new Map<Paragraph, Map<number, { end: number; runs: TextRun[] }>>();
 	const replace = (span: Span, runs: TextRun[]) => {
 		const byStart = replaced.get(span.paragraph) ?? new Map();
 		byStart.set(span.start, { end: span.end, runs });
 		replaced.set(span.paragraph, byStart);
 	};
-	for (const [from, to] of movePairs(blocks)) {
+	for (const [from, to] of movePairs(blocks, all)) {
 		const name = context.blockId();
 		const side = (span: Span, kind: 'moveFrom' | 'moveTo') => {
 			const [lead, core, trail] = trimEdges(span.paragraph.runs.slice(span.start, span.end));

@@ -138,6 +138,7 @@ export async function compareDocuments(
 	const compareTextBoxes = options.compareTextBoxes ?? true;
 	const compareComments = options.compareComments ?? true;
 	const compareMoves = options.compareMoves ?? true;
+	const allTextMoves = options.allTextMoves ?? false;
 	const notes = prepareNoteComparison(originalAccepted, after, granularity);
 	const archivePartNames = (input: typeof revised) => {
 		let partNames: ReadonlySet<string> | undefined;
@@ -211,7 +212,11 @@ export async function compareDocuments(
 			compareTextBoxes && originalTextBoxCount > 0 && revisedTextBoxCount > 0,
 		);
 		const blocks = compareMoves
-			? markTextMoves(markParagraphMoves(before.blocks, after.blocks, body, context), context)
+			? markTextMoves(
+					markParagraphMoves(before.blocks, after.blocks, body, context),
+					context,
+					allTextMoves,
+				)
 			: body;
 		const aligned = alignSections(before.sections, after.sections, blocks, context);
 		const forced = aligned.force.filter((id) => !whole.has(id));
@@ -298,7 +303,7 @@ export async function compareDocuments(
 						context.textBoxesMatched + countTextBoxes(result, 'delete') !== originalTextBoxCount ||
 						context.textBoxesMatched + countTextBoxes(result, 'insert') !== revisedTextBoxCount
 					);
-				if (part === 'moves') return !compareMoves || hasUnrecordedMoves(blocks);
+				if (part === 'moves') return !compareMoves || hasUnrecordedMoves(blocks, allTextMoves);
 				if (part === 'sections' || part === 'tableFormatting')
 					return !context.compareFormatting || context.omitted.has(part);
 				if (part === 'paragraphFormatting')

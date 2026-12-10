@@ -5,6 +5,7 @@ import { loadDocx } from '../parse';
 import { acceptAllRevisions, listRevisions, rejectAllRevisions } from '../revision-commands';
 import { bodyText, COMPARE_OPTIONS, docx, p } from '../test-support/compare-docs';
 import { compareDocuments } from './compare';
+import type { CompareDocumentsOptions } from './types';
 
 async function resolved(bytes: Uint8Array, mode: 'accept' | 'reject') {
 	const loaded = await loadDocx(bytes);
@@ -14,9 +15,16 @@ async function resolved(bytes: Uint8Array, mode: 'accept' | 'reject') {
 	return model;
 }
 
-async function expectRoundTrip(original: string[], revised: string[]) {
+const S = 'The quick brown fox jumps over the lazy dog while the farmer watches from the porch.';
+
+async function expectRoundTrip(
+	original: string[],
+	revised: string[],
+	options: Partial<CompareDocumentsOptions> = {},
+) {
 	const result = await compareDocuments(await docx(p(...original)), await docx(p(...revised)), {
 		...COMPARE_OPTIONS,
+		...options,
 	});
 	expect(bodyText(await resolved(result.bytes, 'accept'))).toEqual(revised);
 	expect(bodyText(await resolved(result.bytes, 'reject'))).toEqual(original);
@@ -58,28 +66,63 @@ describe('compareDocuments moves', () => {
 		expect(result.notCompared).not.toContain('moves');
 	});
 
-	it('records text moved to another paragraph', async () => {
-		const sentence =
-			'The quick brown fox jumps over the lazy dog while the farmer watches from the porch.';
-		const result = await expectRoundTrip(
-			[
-				`Opening words of the first paragraph go here. ${sentence} Then more words follow.`,
-				'Middle paragraph remains the same.',
-				'Closing paragraph text is here and continues on.',
-			],
-			[
-				'Opening words of the first paragraph go here. Then more words follow.',
-				'Middle paragraph remains the same.',
-				`Closing paragraph text is here ${sentence} and continues on.`,
-			],
-		);
+	it('records text moved between paragraph middles only with allTextMoves', async () => {
+		const original = [
+			`Opening words of the first paragraph go here. ${S} Then more words follow.`,
+			'Middle paragraph remains the same.',
+			'Closing paragraph text is here and continues on.',
+		];
+		const revised = [
+			'Opening words of the first paragraph go here. Then more words follow.',
+			'Middle paragraph remains the same.',
+			`Closing paragraph text is here ${S} and continues on.`,
+		];
+		const word = await expectRoundTrip(original, revised);
+		expect(moves(word)).toEqual([]);
+		expect(word.notCompared).not.toContain('moves');
+		const all = await expectRoundTrip(original, revised, { allTextMoves: true });
 		expect(
-			moves(result)
+			moves(all)
 				.map((entry) => entry.kind)
 				.sort(),
 		).toEqual(['moveFrom', 'moveTo']);
-		expect(result.notCompared).not.toContain('moves');
+		expect(all.notCompared).not.toContain('moves');
 	});
+
+	// What Word 16 records with CompareMoves on (Application.CompareDocuments, word granularity).
+	const A = 'Alpha paragraph one is here.';
+	const B = 'Beta paragraph two is here.';
+	const G = 'Gamma paragraph three is here and continues.';
+	const G3 = 'Gamma paragraph three';
+	const GR = 'is here and continues.';
+	for (const [name, original, revised, recorded] of [
+		['whole paragraph to a new paragraph', [A, S, B, G], [A, B, G, S], true],
+		['middle to a new paragraph', [`Alpha paragraph one ${S} is here.`, B, G], [A, B, S, G], true],
+		['whole paragraph to the start of another', [A, S, B, G], [A, B, `${S} ${G}`], true],
+		['whole paragraph to the end of another', [A, S, B, G], [A, B, `${G} ${S}`], true],
+		['whole paragraph into the middle of another', [A, S, B, G], [A, B, `${G3} ${S} ${GR}`], false],
+		['end to the start of another', [`${A} ${S}`, B, G], [A, B, `${S} ${G}`], true],
+		['start to the end of another', [`${S} ${A}`, B, G], [A, B, `${G} ${S}`], true],
+		['start to the start of another', [`${S} ${A}`, B, G], [A, B, `${S} ${G}`], true],
+		[
+			'middle to the start of another',
+			[`Alpha paragraph one ${S} is here.`, B, G],
+			[A, B, `${S} ${G}`],
+			true,
+		],
+		['start to the middle of another', [`${S} ${A}`, B, G], [A, B, `${G3} ${S} ${GR}`], false],
+		[
+			'end to the end of another',
+			[`${A} ${S}`, B, G, 'Delta is last.'],
+			[A, B, `${G} ${S}`, 'Delta is last.'],
+			false,
+		],
+	] as const)
+		it(`matches Word for text moved across paragraphs: ${name}`, async () => {
+			const result = await expectRoundTrip([...original], [...revised]);
+			expect(moves(result).length > 0).toBe(recorded);
+			expect(result.notCompared).not.toContain('moves');
+		});
 
 	it('records a moved paragraph whose text also appears elsewhere', async () => {
 		const result = await expectRoundTrip(

@@ -160,5 +160,9 @@ export function markParagraphMoves(
 	return changes.size ? result.map((block, index) => changes.get(index) ?? block) : result;
 }
 
-/** Whether the compared body still shows moved text (three words or more) as a deletion and an insertion. */
-export const hasUnrecordedMoves = (blocks: Block[]): boolean => movePairs(blocks).length > 0;
+/**
+ * Whether the compared body still shows moved text (three words or more) that Word records as a
+ * move (or any moved text, with `all`) as a deletion and an insertion.
+ */
+export const hasUnrecordedMoves = (blocks: Block[], all = false): boolean =>
+	movePairs(blocks, all).length > 0;
