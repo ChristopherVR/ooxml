@@ -797,6 +797,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Calculation
 
+- [x] **P2** XIRR checks explicit array sizes and retains invalid-entry errors instead of silently
+      dropping values or dates. Excel 16 cases cover numeric and nonnumeric entries, earlier
+      dates attached to zero cash flows, invalid starting guesses, and save and reopen.
+- [ ] **P2** XIRR range inputs need position-preserving blank handling and native error precedence.
+      Some solver convergence boundaries still differ from Excel.
+
 - [x] **P1** Text compares as Excel's does. The comparison operators, criteria (COUNTIF and the
       other IF and IFS functions), XMATCH, XLOOKUP, UNIQUE, SORT and SWITCH compare
       linguistically: case-insensitive, accent-, width- and kana-sensitive, "ß" equal to "ss",

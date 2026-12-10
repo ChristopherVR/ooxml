@@ -1,6 +1,6 @@
 import type { CallContext } from '../context';
 import type { CellError } from '../../model';
-import { ERR, fail, isError, Matrix, RefValue, type Value } from '../values';
+import { chargeWork, ERR, fail, isError, Matrix, RefValue, type Value } from '../values';
 import { collectNumbers, num, numeric, optNum, spec } from './helpers';
 import type { FunctionSpec } from './types';
 import { BOND_FUNCTIONS } from './bonds';
@@ -32,11 +32,11 @@ function validateDatedFlows(values: number[], serials: number[]) {
 	return { values, dates };
 }
 
-type XnpvSchedule = number[] | CellError | undefined;
+type NumericSchedule = number[] | CellError | undefined;
 
 // Each input stops at its first invalid cell. In particular, a blank occupies a position
 // in the schedule, unlike the blanks skipped by the usual sparse aggregate traversal.
-function readXnpvSchedule(ctx: CallContext, input: Value): XnpvSchedule {
+function readNumericSchedule(ctx: CallContext, input: Value): NumericSchedule {
 	const numbers: number[] = [];
 	if (input instanceof RefValue) {
 		for (const {
@@ -68,13 +68,32 @@ function readXnpvSchedule(ctx: CallContext, input: Value): XnpvSchedule {
 }
 
 function xnpvFlows(ctx: CallContext, valuesArg: Value, datesArg: Value) {
-	const values = readXnpvSchedule(ctx, valuesArg);
-	const serials = readXnpvSchedule(ctx, datesArg);
+	const values = readNumericSchedule(ctx, valuesArg);
+	const serials = readNumericSchedule(ctx, datesArg);
 	// Excel preserves an explicit error found before any invalid cell in either input.
 	if (isError(values)) fail(values);
 	if (isError(serials)) fail(serials);
 	if (!values || !serials) fail(ERR.NUM);
 	return validateDatedFlows(values, serials);
+}
+
+/** Excel reads explicit arrays in order without skipping text or logical entries. */
+function xirrFlows(ctx: CallContext, args: Value[]): { values: number[]; dates: number[] } {
+	const [valuesArg, datesArg] = args;
+	if (!(valuesArg instanceof Matrix) || !(datesArg instanceof Matrix)) return datedFlows(ctx, args);
+	const count = valuesArg.rows * valuesArg.cols;
+	if (count === 0 || count !== datesArg.rows * datesArg.cols) fail(ERR.NUM);
+	chargeWork(count * 2);
+	const values = readNumericSchedule(ctx, valuesArg);
+	if (isError(values)) fail(values);
+	if (!values) fail(ERR.VALUE);
+	const serials = readNumericSchedule(ctx, datesArg);
+	if (isError(serials)) fail(serials);
+	if (!serials) fail(ERR.VALUE);
+	const dates = serials.map(Math.floor);
+	const first = dates[0] as number;
+	if (dates.some((date, i) => date < 0 || (values[i] !== 0 && date < first))) fail(ERR.NUM);
+	return { values, dates };
 }
 
 const xnpv = (rate: number, values: number[], dates: number[]): number =>
@@ -217,9 +236,11 @@ export const FINANCIAL_FUNCTIONS: FunctionSpec[] = [
 		2,
 		3,
 		(args, ctx) => {
-			const { values, dates } = datedFlows(ctx, args);
+			const { values, dates } = xirrFlows(ctx, args);
 			if (!values.some((v) => v > 0) || !values.some((v) => v < 0)) fail(ERR.NUM);
-			return solve((r) => xnpv(r, values, dates), optNum(args, 2, 0.1));
+			const guess = optNum(args, 2, 0.1);
+			if (guess <= -1) fail(ERR.NUM);
+			return solve((r) => xnpv(r, values, dates), guess);
 		},
 		['any', 'any', 'value'],
 	),
