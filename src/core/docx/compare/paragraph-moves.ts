@@ -1,7 +1,8 @@
-import type { Block, Paragraph, Revision } from '../model';
-import { DIRECT_RUN_PROPERTY_KEYS } from '../run-formatting';
+import type { Block, Paragraph } from '../model';
 import { PARAGRAPH_FORMAT_KEYS } from '../restore-paragraph-format';
 import type { CompareContext } from './context';
+import { moveRevision, withMoveFormat } from './move-format';
+import { movePairs } from './text-moves';
 import { isAtomicRun } from './tokens';
 
 const textOf = (paragraph: Paragraph) => paragraph.runs.map((run) => run.text).join('');
@@ -21,39 +22,32 @@ function wholeText(block: Block): block is Paragraph {
 	);
 }
 
-function textCounts(blocks: Block[]): Map<string, number> {
-	const counts = new Map<string, number>();
-	for (const block of blocks) {
-		if (block.type !== 'paragraph') continue;
-		const text = textOf(block);
-		counts.set(text, (counts.get(text) ?? 0) + 1);
-	}
-	return counts;
-}
-
-const appearance = (paragraph: Paragraph) =>
-	JSON.stringify(
-		paragraph.runs.map((run) => [
-			run.text,
-			...DIRECT_RUN_PROPERTY_KEYS.map((key) => run[key] ?? null),
-		]),
-	);
-
 function moveParagraph(
 	paragraph: Paragraph,
 	kind: 'moveFrom' | 'moveTo',
 	name: string,
 	includeParagraphMark: boolean,
 ): Paragraph {
-	const move = (revision: Revision): Revision => ({ ...revision, kind, move: { name } });
 	return {
 		...paragraph,
-		...(includeParagraphMark && { markRevision: move(paragraph.markRevision!) }),
-		runs: paragraph.runs.map((run) => ({ ...run, revision: move(run.revision!) })),
+		...(includeParagraphMark && {
+			markRevision: moveRevision(paragraph.markRevision!, kind, name),
+		}),
+		runs: paragraph.runs.map((run) => ({
+			...run,
+			revision: moveRevision(run.revision!, kind, name),
+		})),
 	};
 }
 
 type TrackedParagraph = { paragraph: Paragraph; index: number };
+type Tracked = Map<string, TrackedParagraph[]>;
+const count = (tracked: Tracked) =>
+	[...tracked.values()].reduce((sum, list) => sum + list.length, 0);
+const add = (tracked: Tracked, entry: TrackedParagraph) => {
+	const key = textOf(entry.paragraph);
+	tracked.set(key, [...(tracked.get(key) ?? []), entry]);
+};
 
 function hasWholeRunRevision(paragraph: Paragraph, kind: 'insert' | 'delete'): boolean {
 	return paragraph.runs.every((run) => run.revision?.kind === kind);
@@ -66,8 +60,8 @@ function hasWholeRunRevision(paragraph: Paragraph, kind: 'insert' | 'delete'): b
  */
 function trailingMove(
 	result: Block[],
-	deleted: Map<string, TrackedParagraph>,
-	inserted: Map<string, TrackedParagraph>,
+	deleted: Tracked,
+	inserted: Tracked,
 ): { kind: 'insert' | 'delete'; entry: TrackedParagraph } | undefined {
 	const index = result.length - 1;
 	const paragraph = result[index];
@@ -90,10 +84,10 @@ function trailingMove(
 		return undefined;
 	const own = kind === 'insert' ? inserted : deleted;
 	const other = kind === 'insert' ? deleted : inserted;
-	const match = other.get(textOf(paragraph));
+	const match = other.get(textOf(paragraph))?.[0];
 	if (
 		own.size ||
-		other.size !== 1 ||
+		count(other) !== 1 ||
 		!match ||
 		result.some(
 			(block, i) =>
@@ -111,93 +105,60 @@ function trailingMove(
 	return { kind, entry: { paragraph, index } };
 }
 
-/** Display unchanged whole-paragraph replacements as moves when the source and target are unique. */
+/**
+ * Records whole paragraphs deleted in one place and inserted elsewhere with the same text as
+ * moves, as Word does with `CompareMoves`: paragraphs whose text repeats pair in order, and a
+ * moved paragraph that was also reformatted keeps `w:rPrChange` and `w:pPrChange` on its
+ * moved-to side.
+ */
 export function markParagraphMoves(
 	original: Block[],
 	revised: Block[],
 	result: Block[],
 	context: CompareContext,
 ): Block[] {
-	const deleted = new Map<string, TrackedParagraph>();
-	const inserted = new Map<string, TrackedParagraph>();
+	const deleted: Tracked = new Map();
+	const inserted: Tracked = new Map();
 	for (const [index, block] of result.entries()) {
 		if (!wholeText(block)) continue;
 		const kind = block.markRevision?.kind;
 		if ((kind !== 'insert' && kind !== 'delete') || !hasWholeRunRevision(block, kind)) continue;
-		const byKind = kind === 'delete' ? deleted : inserted;
-		const key = textOf(block);
-		if (byKind.has(key)) return result;
-		byKind.set(key, { paragraph: block, index });
+		add(kind === 'delete' ? deleted : inserted, { paragraph: block, index });
 	}
 	const trailing = trailingMove(result, deleted, inserted);
-	if (trailing) {
-		const { kind, entry } = trailing;
-		(kind === 'delete' ? deleted : inserted).set(textOf(entry.paragraph), entry);
-	}
+	if (trailing) add(trailing.kind === 'delete' ? deleted : inserted, trailing.entry);
 	if (!deleted.size || !inserted.size) return result;
-	const oldCounts = textCounts(original);
-	const newCounts = textCounts(revised);
 	const safeOriginal = new Set(original.filter(wholeText).map(textOf));
 	const safeRevised = new Set(revised.filter(wholeText).map(textOf));
 	const changes = new Map<number, Paragraph>();
-	for (const [text, from] of deleted) {
-		const to = inserted.get(text);
-		if (
-			!to ||
-			oldCounts.get(text) !== 1 ||
-			!safeOriginal.has(text) ||
-			!safeRevised.has(text) ||
-			newCounts.get(text) !== 1 ||
-			Math.abs(from.index - to.index) < 2 ||
-			appearance(from.paragraph) !== appearance(to.paragraph) ||
-			PARAGRAPH_FORMAT_KEYS.some(
-				(key) => JSON.stringify(from.paragraph[key]) !== JSON.stringify(to.paragraph[key]),
+	for (const [text, sources] of deleted) {
+		const targets = inserted.get(text) ?? [];
+		if (!safeOriginal.has(text) || !safeRevised.has(text)) continue;
+		for (const [n, from] of sources.entries()) {
+			const to = targets[n];
+			if (!to || Math.abs(from.index - to.index) < 2) continue;
+			const source = context.deletedParagraphs.get(from.paragraph.id);
+			// Without the original paragraph its properties cannot be recorded as `w:pPrChange`.
+			if (
+				!source &&
+				PARAGRAPH_FORMAT_KEYS.some(
+					(key) => JSON.stringify(from.paragraph[key]) !== JSON.stringify(to.paragraph[key]),
+				)
 			)
-		)
-			continue;
-		const name = context.blockId();
-		changes.set(from.index, moveParagraph(from.paragraph, 'moveFrom', name, !trailing));
-		changes.set(to.index, moveParagraph(to.paragraph, 'moveTo', name, !trailing));
+				continue;
+			const name = context.blockId();
+			changes.set(from.index, moveParagraph(from.paragraph, 'moveFrom', name, !trailing));
+			const moved = moveParagraph(to.paragraph, 'moveTo', name, !trailing);
+			const formatRevision = source && context.paragraphFormat(source, to.paragraph);
+			changes.set(to.index, {
+				...moved,
+				runs: withMoveFormat(from.paragraph.runs, moved.runs, context),
+				...(formatRevision && { formatRevision }),
+			});
+		}
 	}
 	return changes.size ? result.map((block, index) => changes.get(index) ?? block) : result;
 }
 
-/** Words of a tracked span, so spacing at its edges does not hide a move. */
-const spanWords = (text: string) => text.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ?? [];
-
-/**
- * Whether the compared body still shows the same text of at least three words both deleted and
- * inserted (in paragraphs or table cells): moved text that was not recorded as a move.
- */
-export function hasUnrecordedMoves(blocks: Block[]): boolean {
-	const spans = { insert: new Set<string>(), delete: new Set<string>() };
-	const collect = (paragraph: Paragraph) => {
-		let kind: 'insert' | 'delete' | undefined;
-		let text = '';
-		const flush = () => {
-			const words = spanWords(text);
-			if (kind && words.length >= 3) spans[kind].add(words.join(' '));
-			kind = undefined;
-			text = '';
-		};
-		for (const run of paragraph.runs) {
-			const next = run.revision?.kind;
-			if (next !== 'insert' && next !== 'delete') {
-				flush();
-				continue;
-			}
-			if (next !== kind) flush();
-			kind = next;
-			text += run.text;
-		}
-		flush();
-	};
-	const visit = (list: Block[]) => {
-		for (const block of list)
-			if (block.type === 'paragraph') collect(block);
-			else for (const row of block.rows) for (const cell of row) visit(cell.paragraphs);
-	};
-	visit(blocks);
-	for (const text of spans.delete) if (spans.insert.has(text)) return true;
-	return false;
-}
+/** Whether the compared body still shows moved text (three words or more) as a deletion and an insertion. */
+export const hasUnrecordedMoves = (blocks: Block[]): boolean => movePairs(blocks).length > 0;

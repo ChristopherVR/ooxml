@@ -20,6 +20,7 @@ import { compareNotes, prepareNoteComparison } from './notes';
 import { hasUnrecordedMoves, markParagraphMoves } from './paragraph-moves';
 import { compareSections } from './section-format';
 import { compareStory } from './story';
+import { markTextMoves } from './text-moves';
 import { tableLayout } from './table';
 import { compareStoryTextBoxes, countTextBoxes } from './text-boxes';
 import {
@@ -212,7 +213,7 @@ export async function compareDocuments(
 			compareTextBoxes && originalTextBoxCount > 0 && revisedTextBoxCount > 0,
 		);
 		const blocks = compareMoves
-			? markParagraphMoves(before.blocks, after.blocks, body, context)
+			? markTextMoves(markParagraphMoves(before.blocks, after.blocks, body, context), context)
 			: body;
 		const { sections: stories, complete } = compareHeaders
 			? compareHeadersAndFooters(

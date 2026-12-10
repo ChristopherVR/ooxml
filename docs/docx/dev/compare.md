@@ -123,9 +123,13 @@ Uniquely matched DrawingML and standalone legacy VML text boxes in the main body
 table cells keep the revised drawing and track text changes inside it. A table row must stay in
 place and have unique, unchanged text outside the text box. Existing individually matched header and footer parts also track nested text changes. An identical standalone VML fallback tracks the same edits. If the fallback differs from the primary story, comparison keeps the revised header or footer unchanged and reports the omission. Grouped, linked, WordArt, and other complex stories are not matched.
 
-A paragraph moved elsewhere unchanged, with the same formatting, whose text is unique in both
-documents, is recorded as `w:moveFrom` and `w:moveTo` with linked move ranges. `listRevisions`
-reports both halves under one move name; accepting gives the new position, rejecting the old one.
+A paragraph moved elsewhere is recorded as `w:moveFrom` and `w:moveTo` with linked move ranges.
+Paragraphs whose text repeats pair in order, and a moved paragraph that was also reformatted
+keeps `w:rPrChange` and `w:pPrChange` on its moved-to side, as Word records it. Text of at least
+three words moved within a paragraph is recorded the same way (Word 16 does this too), and so is
+text moved to another paragraph, which Word leaves as a deletion and an insertion; spacing at the
+edges of the moved text stays a plain deletion or insertion. `listRevisions` reports both halves
+under one move name; accepting gives the new position, rejecting the old one.
 
 ## Not compared
 
@@ -137,7 +141,7 @@ reports both halves under one move name; accepting gives the new position, rejec
 | `notes`               | References without note content to compare.                                                                                      |
 | `comments`            | Threaded, rich or ambiguously anchored comments are not compared. Original comments anchored to deleted text are retained.       |
 | `textBoxes`           | Unmatched or unsupported boxes, including linked and grouped stories, remain whole objects.                                      |
-| `moves`               | The same text of three or more words left both deleted and inserted (not a unique, whole, unchanged paragraph move).             |
+| `moves`               | Only when `compareMoves` is off: moved text then shows as a deletion and an insertion.                                           |
 | `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.               |
 | `tableFormatting`     | Formatting disabled, or some grid, row, cell or table properties could not be restored safely.                                   |
 | `sections`            | Formatting disabled, or unmatched boundaries and untracked page setup settings.                                                  |
