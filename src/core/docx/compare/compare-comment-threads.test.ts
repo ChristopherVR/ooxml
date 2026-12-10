@@ -112,9 +112,9 @@ describe('compareDocuments comment threads and anchors', () => {
 			[0, 'clause', 'Reply', 'Question'],
 		];
 		// A reply's range is listed first so it closes after its parent's, as Word needs.
-		expect(anchors(result.model)).toEqual(expected.toReversed());
+		expect(anchors(result.model)).toEqual([...expected].reverse());
 		for (const mode of ['accept', 'reject'] as const)
-			expect(anchors(await resolved(result.bytes, mode))).toEqual(expected.toReversed());
+			expect(anchors(await resolved(result.bytes, mode))).toEqual([...expected].reverse());
 	});
 
 	it('does not repeat a thread both documents have unchanged', async () => {
