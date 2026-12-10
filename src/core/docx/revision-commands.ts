@@ -12,6 +12,7 @@ import {
 	resolveCellRevision,
 } from './table-cell-revisions';
 import { resolveProperties, sectionEntries } from './property-revision-entries';
+import { dropUnanchoredComments } from './revision-comments';
 
 export interface RevisionEntry {
 	id: string;
@@ -232,12 +233,23 @@ function resolveLinked(
 	return current;
 }
 
-/** Accepts one revision (both sides of a move): keeps insertions, drops deletions, clears format markers. */
-export const acceptRevision = (model: DocumentModel, id: string): DocumentModel =>
+const acceptLinked = (model: DocumentModel, id: string): DocumentModel =>
 	resolveLinked(model, id, acceptOne);
-/** Rejects one revision (both sides of a move): drops insertions, restores deletions. */
-export const rejectRevision = (model: DocumentModel, id: string): DocumentModel =>
+const rejectLinked = (model: DocumentModel, id: string): DocumentModel =>
 	resolveLinked(model, id, rejectOne);
+
+/**
+ * Accepts one revision (both sides of a move): keeps insertions, drops deletions, clears format
+ * markers. A comment whose whole range the accepted deletion took goes, with its replies.
+ */
+export const acceptRevision = (model: DocumentModel, id: string): DocumentModel =>
+	dropUnanchoredComments(model, acceptLinked(model, id));
+/**
+ * Rejects one revision (both sides of a move): drops insertions, restores deletions. A comment
+ * whose whole range the rejected insertion took goes, with its replies.
+ */
+export const rejectRevision = (model: DocumentModel, id: string): DocumentModel =>
+	dropUnanchoredComments(model, rejectLinked(model, id));
 
 function clearRunRevision(paragraph: Paragraph, runIndex: number): void {
 	const run = paragraph.runs[runIndex];
@@ -397,7 +409,7 @@ function applyAll(
 	const touched = new Set(entries.map((entry) => entry.paragraphId));
 	for (const paragraph of current === model ? [] : documentParagraphs(current))
 		if (touched.has(paragraph.id)) joinEqualRuns(paragraph);
-	return current;
+	return dropUnanchoredComments(model, current);
 }
 
 /** Runs that hold something besides text: never joined with a neighbour. */
@@ -446,9 +458,9 @@ function joinEqualRuns(paragraph: Paragraph): void {
 export const acceptAllRevisions = (
 	model: DocumentModel,
 	filter: RevisionFilter = {},
-): DocumentModel => applyAll(model, acceptRevision, filter);
+): DocumentModel => applyAll(model, acceptLinked, filter);
 /** Rejects every revision, or those `filter` selects. */
 export const rejectAllRevisions = (
 	model: DocumentModel,
 	filter: RevisionFilter = {},
-): DocumentModel => applyAll(model, rejectRevision, filter);
+): DocumentModel => applyAll(model, rejectLinked, filter);

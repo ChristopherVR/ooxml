@@ -1908,6 +1908,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       In a coauthoring (Yjs) room a comment is also deleted with the last of its text, in the same
       undo step, and a pasted whole range copies it for every coauthor
       (`docx/ui/yjs-comment-lifecycle.test.ts`, `ui/src/docx/yjs-comments.test.ts`).
+      Accepting a tracked deletion, or rejecting a tracked insertion, that holds a comment's whole
+      range deletes the comment and its replies with their `commentsExtended`, `commentsIds` and
+      `commentsExtensible` entries (the people part stays), in the model's accept and reject
+      commands as in the editor; part of the range keeps the comment on the text left (Word 16
+      COM measurements, 2026-12-10; `docx/revision-comments.test.ts`).
 - [ ] **P3** A comment anchor written directly inside a table row or cell (outside its paragraphs,
       which Word does not write) is not tracked, and a comment anchored only to a picture or other
       object is not copied by a paste.

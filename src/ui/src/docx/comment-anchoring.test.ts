@@ -10,6 +10,7 @@ import { TextSelection } from 'prosemirror-state';
 import { splitBlock } from 'prosemirror-commands';
 import { undo } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
+import { acceptAllChanges, rejectAllChanges } from 'ooxml-core/docx/ui';
 import { DocxEditorElement } from './index';
 import './index';
 
@@ -153,5 +154,30 @@ describe('comment ranges in the editor', () => {
 		expect(xml.match(/<w:commentRangeStart /g)).toHaveLength(1);
 		expect(xml).toContain(`${start(0)}<w:r><w:t>bb</w:t></w:r></w:p>`);
 		expect(xml).toContain(`<w:r><w:t>bb</w:t></w:r>${end(0)}`);
+	});
+	it('resolving a change that takes the whole range deletes the comment, as Word does', async () => {
+		const tracked = (kind: 'del' | 'ins', text: string) =>
+			`<w:${kind} w:id="9" w:author="B" w:date="2026-12-10T00:00:00Z"><w:r><w:${kind === 'del' ? 'delText' : 't'}>${text}</w:${kind === 'del' ? 'delText' : 't'}></w:r></w:${kind}>`;
+		for (const [kind, resolve, kept] of [
+			['del', acceptAllChanges, 0],
+			['del', rejectAllChanges, 1],
+			['ins', rejectAllChanges, 0],
+			['ins', acceptAllChanges, 1],
+		] as const) {
+			const { editor, view } = await open(
+				await docx(
+					`<w:p>${run('aaa ')}${start(0)}${tracked(kind, 'bbb')}${end(0)}${run(' ccc')}</w:p>`,
+				),
+			);
+			expect(resolve(view)).toBe(true);
+			expect(comments(editor)).toHaveLength(kept);
+		}
+		// Part of the range: the comment stays on the text left.
+		const { editor, view } = await open(
+			await docx(`<w:p>${run('aaa ')}${start(0)}${tracked('del', 'bb')}${run('b')}${end(0)}</w:p>`),
+		);
+		acceptAllChanges(view);
+		expect(comments(editor)).toHaveLength(1);
+		expect(await bodyOf(await editor.saveBytes())).toContain(`${start(0)}<w:r><w:t>b</w:t></w:r>`);
 	});
 });
