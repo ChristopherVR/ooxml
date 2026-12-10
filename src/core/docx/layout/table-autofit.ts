@@ -304,16 +304,28 @@ function tableRange(table: Table, measurer: TextMeasurer, note: (message: string
 	};
 }
 
-/** Word's half outer strokes (0.5 pt rules) inside a percentage table width, in pixels. */
-const PERCENT_TABLE_STROKES_PX = 8 * TWIP_PX;
+/**
+ * Half the first row's outer left and right strokes (the first cell's resolved left border and the
+ * last cell's right border, 0 for a side without one), in pixels.
+ */
+function outerHalfStrokesPx(table: LayoutTable): number {
+	const cells = table.rows[0]?.cells;
+	return (
+		((cells?.[0]?.borders?.left?.widthPx ?? 0) + (cells?.at(-1)?.borders?.right?.widthPx ?? 0)) / 2
+	);
+}
 
-/** A fixed percentage-width table laid out for its own text column (see `fixedTableGrid`). */
+/**
+ * A fixed percentage-width table laid out for its own text column (see `fixedTableGrid`). From
+ * mode 15 the share is of the column less the outer half strokes; a table without left and right
+ * borders keeps the whole column (#1094).
+ */
 function scaleFixedPercentTable(table: LayoutTable, fraction: number, availablePx: number) {
 	const width = table.widthPx ?? 0;
 	const target =
 		table.fixedLegacyMarginsPx !== undefined
 			? fraction * (availablePx + table.fixedLegacyMarginsPx)
-			: fraction * Math.max(0, availablePx - PERCENT_TABLE_STROKES_PX);
+			: fraction * Math.max(0, availablePx - outerHalfStrokesPx(table));
 	if (!(width > 0) || Math.abs(target - width) < 1e-6) return table;
 	const k = target / width;
 	return {
@@ -392,15 +404,13 @@ export function resolveTableAutofit(
 	// a table in the text column keeps them inside its percentage width too (Word 16).
 	const outsideStroke =
 		table.floating || (!autofit.legacyMargins && !autofit.fitParentCell)
-			? ((firstCell?.borders?.left?.widthPx ?? 0) + (lastCell?.borders?.right?.widthPx ?? 0)) / 2
+			? outerHalfStrokesPx(table)
 			: 0;
 	const room = limit - Math.max(0, table.indentPx ?? 0);
 	// Long words widen only a table whose own width reaches the text column (`table-word-layout`
 	// q01-q16, z591-z594); any other table breaks them inside the text column, which the legacy
 	// cell margins widen on both sides (z602); otherwise the outer half strokes stay inside it (q23).
-	const outerStrokes = autofit.legacyMargins
-		? 0
-		: ((firstCell?.borders?.left?.widthPx ?? 0) + (lastCell?.borders?.right?.widthPx ?? 0)) / 2;
+	const outerStrokes = autofit.legacyMargins ? 0 : outerHalfStrokesPx(table);
 	const wrapRoom = reference - Math.max(0, table.indentPx ?? 0) - outerStrokes;
 	const wrapWithin =
 		autofit.widthPx !== undefined && autofit.widthPx >= room - TWIP_PX ? undefined : wrapRoom;
