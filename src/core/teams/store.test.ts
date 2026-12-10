@@ -722,6 +722,9 @@ describe('view projections', () => {
 		expect(filterFiles(files, 'finance')).toEqual(files);
 		expect(filterFiles(files, 'budget bob')).toEqual([]);
 		expect(filterFiles(files, '  ')).toEqual(files);
+		const resume = { ...files[0]!, name: 'Résumé.xlsx', author: 'René', channelName: 'Montréal' };
+		expect(filterFiles([resume], 'RÉSUMÉ RENÉ Montréal')).toEqual([resume]);
+		expect(filterFiles([resume], 'RESUME')).toEqual([]);
 	});
 	const ch = (id: string, archived = false): Channel => ({
 		id,

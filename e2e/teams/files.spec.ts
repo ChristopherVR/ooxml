@@ -149,3 +149,41 @@ test('creates a workbook and uploads, retries and searches channel files', async
 	await page.getByRole('searchbox', { name: 'Search files', exact: true }).fill('absent');
 	await expect(page.getByText('No matching files.', { exact: true })).toBeVisible();
 });
+
+test('finds equivalent accented filenames in Shared and Add a tab without renaming attachments', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=files-accent-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	const decomposed = 'Re\u0301sume\u0301.xlsx';
+	await page.locator('teams-app').evaluate((element, name) => {
+		const client = (element as TeamsApp).client!;
+		client.workspace.chat.post(client.getState().selectedChannelId, {
+			text: 'Shared resources',
+			attachments: [{ name, kind: 'xlsx', url: `${location.origin}/content/resume.xlsx` }],
+		});
+	}, decomposed);
+	await page.getByRole('tab', { name: 'Shared', exact: true }).click();
+	const search = page.getByRole('searchbox', { name: 'Search files', exact: true });
+	await search.fill('RÉSUMÉ');
+	const file = page.getByRole('button', { name: /^Open / });
+	await expect(file).toHaveCount(1);
+	expect((await file.textContent())?.trim()).toBe(decomposed);
+	await search.fill('resume');
+	await expect(page.getByText('No matching files.', { exact: true })).toBeVisible();
+	await search.fill('');
+	await expect(file).toHaveCount(1);
+	await page.getByRole('button', { name: 'Add tab', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'Add a tab', exact: true });
+	await dialog.getByRole('button', { name: 'Choose Excel', exact: true }).click();
+	const pickerSearch = dialog.getByRole('searchbox', { name: 'Search shared files', exact: true });
+	await pickerSearch.fill('RÉSUMÉ');
+	const matchingFile = dialog.getByRole('radio', {
+		name: new RegExp(decomposed.replace('.', '\\.')),
+	});
+	await expect(matchingFile).toHaveCount(1);
+	await matchingFile.check();
+	await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+	await pickerSearch.fill('resume');
+	await expect(dialog.getByText('No matching files.', { exact: true })).toBeVisible();
+});

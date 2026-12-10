@@ -67,10 +67,11 @@ export interface FileEntry {
 
 /** All query words must match the file name, author, channel or recognized kind. */
 export function filterFiles(files: readonly FileEntry[], query: string): FileEntry[] {
-	const terms = query.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
+	const terms = query.trim().normalize().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
 	return files.filter((file) => {
-		const text =
-			`${file.name} ${file.author} ${file.channelName ?? ''} ${file.kind}`.toLocaleLowerCase();
+		const text = `${file.name} ${file.author} ${file.channelName ?? ''} ${file.kind}`
+			.normalize()
+			.toLocaleLowerCase();
 		return terms.every((term) => text.includes(term));
 	});
 }
