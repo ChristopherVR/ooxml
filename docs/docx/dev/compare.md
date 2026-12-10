@@ -171,7 +171,12 @@ which is how Word repairs such a file, so the result gives it an empty note and 
 one restores it.
 
 Uniquely matched DrawingML and standalone legacy VML text boxes in the main body and in paired
-table cells keep the revised drawing and track text changes inside it. A table row must stay in
+table cells keep the revised drawing and track text changes inside it. A box is matched by its
+anchor paragraph's text and its look (size, shape, fill, wrapping), not by its position: a box
+that only moved, as an anchored box does when a margin or the text above it changes, is still
+compared in place, its revised position is kept (OOXML has no tracked change for a drawing's
+position) and a warning says so. A box whose look changed is shown deleted and inserted whole.
+A table row must stay in
 place and have unique, unchanged text outside the text box. Existing individually matched header and footer parts also track nested text changes. An identical standalone VML fallback tracks the same edits. If the fallback differs from the primary story, comparison keeps the revised header or footer unchanged and reports the omission. The first box of a linked chain is compared in place like any other (the chain's text lives in it; Word 16 records nothing for such a change). Grouped boxes and WordArt are compared as whole objects, as Word 16 does: a changed one is shown deleted and inserted whole, and accepting or rejecting gives either document exactly.
 
 A paragraph moved elsewhere is recorded as `w:moveFrom` and `w:moveTo` with linked move ranges.

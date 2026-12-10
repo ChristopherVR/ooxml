@@ -3,12 +3,34 @@ import type { Block, DocumentModel, InlineImage, Paragraph } from '../model';
 import type { CompareContext } from './context';
 import { isAtomicRun } from './tokens';
 
+/** The warning given when a text box compared in place also changed position. */
+export const MOVED_BOX_WARNING =
+	'A text box that changed position was compared in place; its new position is kept without a tracked change.';
+
 const textOf = (paragraph: Paragraph) =>
 	paragraph.runs
 		.filter((run) => !run.image)
 		.map((run) => run.text)
 		.join('');
 
+/** Where a floating box sits; an edit elsewhere (a margin, the text above) often changes it. */
+function position(image: InlineImage): unknown {
+	const placement = image.placement;
+	return (
+		placement && [
+			placement.align,
+			placement.offsetXPx,
+			placement.relativeFrom,
+			placement.alignV,
+			placement.offsetYPx,
+			placement.relativeFromV,
+			placement.offsetXPercent,
+			placement.offsetYPercent,
+		]
+	);
+}
+
+/** Everything that pairs two boxes: their look, without their text or their position. */
 function appearance(image: InlineImage): unknown {
 	const {
 		drawingId: _id,
@@ -16,11 +38,24 @@ function appearance(image: InlineImage): unknown {
 		textBoxText: _text,
 		textBoxContent,
 		shape,
+		placement,
 		...other
 	} = image;
 	const shapeAppearance = shape && { ...shape, text: [] };
+	const placementAppearance = placement && {
+		...placement,
+		align: undefined,
+		offsetXPx: undefined,
+		relativeFrom: undefined,
+		alignV: undefined,
+		offsetYPx: undefined,
+		relativeFromV: undefined,
+		offsetXPercent: undefined,
+		offsetYPercent: undefined,
+	};
 	return {
 		...other,
+		placement: placementAppearance,
 		shape: shapeAppearance,
 		textBoxContent: textBoxContent && { ...textBoxContent, blocks: [] },
 	};
@@ -91,6 +126,9 @@ export function compareStoryTextBoxes(
 		if (left.length !== 1 || right?.length !== 1 || !a?.textBoxContent || !b?.textBoxContent)
 			continue;
 		const inner = compareInner(a.textBoxContent.blocks, b.textBoxContent.blocks, context);
+		// OOXML has no tracked change for a drawing's position: the revised one is kept, with a warning.
+		if (JSON.stringify(position(a)) !== JSON.stringify(position(b)))
+			context.warn(MOVED_BOX_WARNING);
 		const image = { ...b, textBoxContent: { ...b.textBoxContent, blocks: inner } };
 		before.set(a, image);
 		after.set(b, image);
