@@ -1,9 +1,8 @@
-import { contentTypeForPart, parseContentTypes } from '../../opc/content-types';
-import { parseRelationships, resolvePartPath } from '../../opc/relationships';
-import { openZip } from '../../opc/zip-limits';
-import { mapBlockParagraphs } from '../document-paragraphs';
-import type { Block, InlineImage, PendingMediaPart } from '../model';
-import { buildXml, isElement, parseXml, WORD_NS, type XmlElement } from '../xml';
+import { cellSourceBlocks } from '../cell-blocks';
+import { documentRevisionBlockLists } from '../document-paragraphs';
+import type { Block, DocumentModel, InlineImage } from '../model';
+import { buildXml, getW, isElement, parseXml, WORD_NS, type XmlElement } from '../xml';
+import type { OriginalParts, SourceRelationship } from './part-import';
 
 const RELATIONSHIPS_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const MC_NS = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
@@ -26,8 +25,6 @@ const drawingRun = (run: XmlElement) =>
 		(child) => isElement(child) && DRAWING_CHILDREN.has(child.localName ?? ''),
 	);
 
-const IMAGE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
-
 const relationshipIds = (run: XmlElement) =>
 	new Set(
 		[run, ...Array.from(run.getElementsByTagName('*'))].flatMap((node) =>
@@ -37,74 +34,134 @@ const relationshipIds = (run: XmlElement) =>
 		),
 	);
 
-/** A drawing of the original as written, and the pictures its relationships name. */
-export interface DrawingSources {
-	xml: Map<InlineImage, { xml: string; images: Record<string, string> }>;
-	/** The original pictures those drawings use, under new part names. */
-	media: Map<string, PendingMediaPart>;
+/** A drawing of the original as written, with the relationships its XML names. */
+export interface DrawingSource {
+	xml: string;
+	relationships: Record<string, SourceRelationship>;
+}
+
+/** The drawings of a story's paragraphs in document order, nested tables included. */
+function storyImages(blocks: readonly Block[], images: InlineImage[] = []): InlineImage[] {
+	for (const block of blocks)
+		if (block.type === 'paragraph') {
+			for (const run of block.runs) if (run.image) images.push(run.image);
+		} else
+			for (const row of block.rows)
+				for (const cell of row) storyImages(cellSourceBlocks(cell), images);
+	return images;
+}
+
+/** One story of the original: its part, the XML element holding it, and its blocks. */
+interface Story {
+	part: string;
+	root: XmlElement;
+	blocks: readonly Block[];
+}
+
+/** The stories of the original that hold drawings: the body, headers, footers and notes. */
+async function originalStories(parts: OriginalParts, model: DocumentModel): Promise<Story[]> {
+	const documents = new Map<string, XmlElement | undefined>();
+	const rootOf = async (part: string) => {
+		if (!documents.has(part)) {
+			const xml = await parts.xml(part);
+			documents.set(part, xml ? (parseXml(xml).documentElement ?? undefined) : undefined);
+		}
+		return documents.get(part);
+	};
+	const stories: Story[] = [];
+	const body = (await rootOf('word/document.xml'))?.getElementsByTagNameNS(WORD_NS, 'body')[0];
+	if (body) stories.push({ part: 'word/document.xml', root: body, blocks: model.blocks });
+	for (const section of model.sections ?? [])
+		for (const slots of [section.headers, section.footers])
+			for (const story of [slots?.default, slots?.first, slots?.even]) {
+				const root = story?.partName && (await rootOf(story.partName));
+				if (story?.partName && root)
+					stories.push({ part: story.partName, root, blocks: story.blocks });
+			}
+	const documentRelationships = await parts.relationships('word/document.xml');
+	for (const [kind, notes] of [
+		['footnote', model.footnotes],
+		['endnote', model.endnotes],
+	] as const) {
+		if (!notes?.length) continue;
+		const relationship = [...documentRelationships.values()].find(
+			(item) => item.mode === 'Internal' && item.type.endsWith(`/${kind}s`),
+		);
+		const part = relationship && `word/${relationship.target.replace(/^\/?word\//, '')}`;
+		const root = part && (await rootOf(part));
+		if (!part || !root) continue;
+		const elements = new Map(
+			Array.from(root.getElementsByTagNameNS(WORD_NS, kind)).map((element) => [
+				getW(element, 'id'),
+				element,
+			]),
+		);
+		for (const note of notes) {
+			const element = elements.get(note.id);
+			if (element) stories.push({ part, root: element, blocks: note.blocks });
+		}
+	}
+	return stories;
 }
 
 /**
- * The run XML of each drawing of the main document story, by the model's image, so the
- * comparison can carry a drawing deleted from the original into the result as written. Only a
- * drawing whose relationships all name pictures is given, with those pictures under new
- * part names; none are when the drawings of the XML and the model do not line up one for one.
+ * The run XML of each drawing of the original's stories (the body, headers, footers, footnotes
+ * and endnotes), by the model's image, so the comparison can carry a drawing deleted from the
+ * original into the result as written. The parts each names (pictures, charts and their
+ * workbooks, diagrams, embedded objects) are copied under new names through `parts`, and its
+ * links kept as written. A story whose drawings in the XML and the model do not line up one for
+ * one gives none.
  */
 export async function readDrawingSources(
-	bytes: Uint8Array,
-	blocks: Block[],
-): Promise<DrawingSources> {
-	const sources: DrawingSources = { xml: new Map(), media: new Map() };
-	const images: InlineImage[] = [];
-	mapBlockParagraphs(blocks, (paragraph) => {
-		for (const run of paragraph.runs) if (run.image) images.push(run.image);
-		return paragraph;
-	});
-	if (!images.length) return sources;
-	const zip = await openZip(bytes);
-	const xml = await zip.file('word/document.xml')?.async('string');
-	const root = xml ? parseXml(xml).documentElement : undefined;
-	const body = root?.getElementsByTagNameNS(WORD_NS, 'body')[0];
-	if (!root || !body) return sources;
-	const runs = Array.from(body.getElementsByTagNameNS(WORD_NS, 'r')).filter(
-		(run) => drawingRun(run) && !inside(run, body),
-	);
-	if (runs.length !== images.length) return sources;
-	const relationships = parseRelationships(
-		await zip.file('word/_rels/document.xml.rels')?.async('string'),
-	);
-	const types = parseContentTypes(await zip.file('[Content_Types].xml')?.async('string'));
-	const renamed = new Map<string, string>();
-	for (const [index, run] of runs.entries()) {
-		const image = images[index]!;
-		const named: Record<string, string> = {};
-		let carried = true;
-		for (const id of relationshipIds(run)) {
-			const relationship = relationships.get(id);
-			const part =
-				relationship?.type === IMAGE && relationship.mode === 'Internal'
-					? resolvePartPath('word/document.xml', relationship.target)
-					: undefined;
-			const file = part ? zip.file(part) : undefined;
-			const contentType = part && contentTypeForPart(types, part);
-			if (!part || !file || !contentType) {
-				carried = false;
-				break;
+	parts: OriginalParts,
+	model: DocumentModel,
+): Promise<Map<InlineImage, DrawingSource>> {
+	const sources = new Map<InlineImage, DrawingSource>();
+	for (const { part, root, blocks } of await originalStories(parts, model)) {
+		const images = storyImages(blocks);
+		if (!images.length) continue;
+		const runs = Array.from(root.getElementsByTagNameNS(WORD_NS, 'r')).filter(
+			(run) => drawingRun(run) && !inside(run, root),
+		);
+		if (runs.length !== images.length) continue;
+		const declarations = root.ownerDocument.documentElement;
+		for (const [index, run] of runs.entries()) {
+			const relationships: Record<string, SourceRelationship> = {};
+			let carried = true;
+			for (const id of relationshipIds(run)) {
+				const relationship = await parts.relationship(part, id);
+				if (!relationship) {
+					carried = false;
+					break;
+				}
+				relationships[id] = relationship;
 			}
-			let name = renamed.get(part);
-			if (!name) {
-				name = `word/media/compare-original-${renamed.size + 1}${part.match(/\.[^./]+$/)?.[0] ?? ''}`;
-				renamed.set(part, name);
-				sources.media.set(name, { bytes: await file.async('uint8array'), contentType });
-			}
-			named[id] = name;
+			if (!carried) continue;
+			const copy = run.cloneNode(true) as XmlElement;
+			for (const attribute of Array.from(declarations?.attributes ?? []))
+				if (attribute.name.startsWith('xmlns:') && attribute.localName !== copy.prefix)
+					copy.setAttributeNS(XMLNS, attribute.name, attribute.value);
+			sources.set(images[index]!, { xml: buildXml(copy), relationships });
 		}
-		if (!carried) continue;
-		const copy = run.cloneNode(true) as XmlElement;
-		for (const attribute of Array.from(root.attributes))
-			if (attribute.name.startsWith('xmlns:') && attribute.localName !== copy.prefix)
-				copy.setAttributeNS(XMLNS, attribute.name, attribute.value);
-		sources.xml.set(image, { xml: buildXml(copy), images: named });
 	}
 	return sources;
+}
+
+/**
+ * Adds to a saved result the parts of the original that its carried drawings and comment
+ * bodies name (pictures, charts, diagrams, embedded objects), with what they relate to.
+ */
+export function addOriginalParts(
+	bytes: Uint8Array,
+	result: DocumentModel,
+	parts: OriginalParts,
+): Promise<Uint8Array> {
+	const images = documentRevisionBlockLists(result).flatMap((blocks) => storyImages(blocks));
+	for (const relationships of [
+		...images.map((image) => image.sourceRelationships),
+		...(result.comments ?? []).map((comment) => comment.contentRelationships),
+	])
+		for (const relationship of Object.values(relationships ?? {}))
+			if (relationship.partName) parts.use(relationship.partName);
+	return parts.addTo(bytes);
 }

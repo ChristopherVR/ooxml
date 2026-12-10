@@ -25,10 +25,15 @@ export function writeSourceDrawing(
 ): XmlElement {
 	const source = parseXml(image.sourceXml).documentElement;
 	if (!source) throw new Error('Cannot write a drawing whose source XML does not parse.');
-	const images = image.sourceImages ?? {};
-	if (Object.keys(images).length && !allocator)
-		throw new Error('Cannot write a drawing with pictures without a relationship allocator.');
-	const ids = new Map(Object.entries(images).map(([id, part]) => [id, allocator!.addImage(part)]));
+	const relationships = image.sourceRelationships ?? {};
+	if (Object.keys(relationships).length && !allocator)
+		throw new Error('Cannot write a drawing with relationships without a relationship allocator.');
+	const ids = new Map(
+		Object.entries(relationships).map(([id, relationship]) => [
+			id,
+			allocator!.addRelationship(relationship.type, relationship),
+		]),
+	);
 	clearNonProperties(node);
 	for (const child of Array.from(source.childNodes)) {
 		if (!isElement(child) || named(child, 'rPr')) continue;

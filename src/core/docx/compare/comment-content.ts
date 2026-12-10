@@ -1,5 +1,6 @@
 import { openZip } from '../../opc/zip-limits';
 import { readCommentParts } from '../comment-parts';
+import type { OriginalParts, SourceRelationship } from './part-import';
 import { buildXml, getW, parseXml, WORD_NS, type XmlElement } from '../xml';
 
 const RELATIONSHIPS_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -10,18 +11,30 @@ const W14_NS = 'http://schemas.microsoft.com/office/word/2010/wordml';
 export interface CommentContent {
 	/** The `w:comment` element with the namespaces it needs, its paragraph ids removed. */
 	xml: string;
-	/** It refers to relationships (links, pictures) of the original comments part. */
+	/**
+	 * The relationships (links, pictures) of the original comments part it names, by id, their
+	 * parts copied into the result.
+	 */
+	relationships?: Record<string, SourceRelationship>;
+	/** It names a relationship that could not be carried over: only its text is shown. */
 	related: boolean;
 }
 
-function referencesRelationships(element: XmlElement): boolean {
-	return [element, ...Array.from(element.getElementsByTagName('*'))].some((node) =>
-		Array.from(node.attributes).some((attribute) => attribute.namespaceURI === RELATIONSHIPS_NS),
+function relationshipIds(element: XmlElement): Set<string> {
+	return new Set(
+		[element, ...Array.from(element.getElementsByTagName('*'))].flatMap((node) =>
+			Array.from(node.attributes)
+				.filter((attribute) => attribute.namespaceURI === RELATIONSHIPS_NS)
+				.map((attribute) => attribute.value),
+		),
 	);
 }
 
 /** The bodies of the comments of a package, by comment id (ids that repeat are left out). */
-export async function readCommentContent(bytes: Uint8Array): Promise<Map<string, CommentContent>> {
+export async function readCommentContent(
+	bytes: Uint8Array,
+	parts: OriginalParts,
+): Promise<Map<string, CommentContent>> {
 	const content = new Map<string, CommentContent>();
 	const { comments } = await readCommentParts(await openZip(bytes));
 	if (!comments.xml) return content;
@@ -41,7 +54,18 @@ export async function readCommentContent(bytes: Uint8Array): Promise<Map<string,
 			paragraph.removeAttributeNS(W14_NS, 'paraId');
 			paragraph.removeAttributeNS(W14_NS, 'textId');
 		}
-		content.set(id, { xml: buildXml(copy), related: referencesRelationships(element) });
+		const relationships: Record<string, SourceRelationship> = {};
+		let related = false;
+		for (const relationshipId of relationshipIds(element)) {
+			const relationship = await parts.relationship(comments.path, relationshipId);
+			if (relationship) relationships[relationshipId] = relationship;
+			else related = true;
+		}
+		content.set(id, {
+			xml: buildXml(copy),
+			related,
+			...(Object.keys(relationships).length && { relationships }),
+		});
 	}
 	for (const id of repeated) content.delete(id);
 	return content;

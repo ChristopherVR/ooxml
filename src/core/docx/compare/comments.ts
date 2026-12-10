@@ -65,7 +65,12 @@ export function planImportedComments(
 		const issued = String(next++);
 		occupied.add(issued);
 		const body = content.get(id);
-		preserved.set(id, { ...source, id: issued, ...(body && { contentXml: body.xml }) });
+		preserved.set(id, {
+			...source,
+			id: issued,
+			...(body && !body.related && { contentXml: body.xml }),
+			...(body?.relationships && !body.related && { contentRelationships: body.relationships }),
+		});
 		return issued;
 	}
 

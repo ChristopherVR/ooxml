@@ -123,6 +123,30 @@ export class RelationshipAllocator {
 		return id;
 	}
 
+	/**
+	 * Registers (once) a relationship as written elsewhere: to a part the saved package will hold
+	 * (`partName`) or to an external `target`. The part's bytes are the caller's to add.
+	 */
+	addRelationship(type: string, relationship: { partName?: string; target?: string }): string {
+		const { partName, target } = relationship;
+		const key = `${type}:${partName ?? ''}:${target ?? ''}`;
+		const existing = this.binaryPartIds.get(key);
+		if (existing) return existing;
+		const id = this.nextId();
+		this.created.push(
+			partName
+				? {
+						id,
+						type,
+						target: partName.startsWith('word/') ? partName.slice(5) : `/${partName}`,
+						mode: 'Internal',
+					}
+				: { id, type, target: target ?? '', mode: 'External' },
+		);
+		this.binaryPartIds.set(key, id);
+		return id;
+	}
+
 	/** Registers a part of a newly inserted diagram and returns its relationship id. */
 	addDiagramPart(part: NewDiagramPart): string {
 		const id = this.nextId();

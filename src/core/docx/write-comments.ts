@@ -11,7 +11,10 @@ import {
 	type XmlElement,
 	WORD_NS,
 	WORD_DATE_UTC_NS,
+	REL_NS,
 } from './xml';
+import { allocatorForPart, writeNewRelationships } from './part-relationships';
+import type { RelationshipAllocator } from './relationship-allocator';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
 import { COMMENT_PARTS, readCommentParts, W14_NS, type CommentPartKind } from './comment-parts';
 import { commentParagraphId, parseComments } from './comments';
@@ -28,11 +31,33 @@ function setAttribute(element: XmlElement, local: string, value: string): void {
 	element.setAttributeNS(WORD_NS, `w:${local}`, value);
 }
 
-/** Copies another package's comment paragraphs into a new comment element. */
-function copyCommentContent(doc: XmlDocument, element: XmlElement, xml: string): void {
+/**
+ * Copies another package's comment paragraphs into a new comment element, giving the
+ * relationships they name (`relationships`, by the source's ids) ids of this part.
+ */
+function copyCommentContent(
+	doc: XmlDocument,
+	element: XmlElement,
+	xml: string,
+	relationships: Comment['contentRelationships'],
+	allocator: RelationshipAllocator | undefined,
+): void {
 	const source = parseXml(xml).documentElement;
-	for (const child of Array.from(source?.childNodes ?? []))
-		if (child.nodeType === 1) element.appendChild(importElement(doc, child as XmlElement));
+	for (const child of Array.from(source?.childNodes ?? [])) {
+		if (child.nodeType !== 1) continue;
+		const copy = importElement(doc, child as XmlElement);
+		if (relationships && allocator)
+			for (const node of [copy, ...Array.from(copy.getElementsByTagName('*'))]) {
+				if (node.localName === 'docPr') node.setAttribute('id', allocator.docPrIds.next());
+				for (const attribute of Array.from(node.attributes)) {
+					const relationship =
+						attribute.namespaceURI === REL_NS ? relationships[attribute.value] : undefined;
+					if (relationship)
+						attribute.value = allocator.addRelationship(relationship.type, relationship);
+				}
+			}
+		element.appendChild(copy);
+	}
 }
 
 /** Edit comment bodies and metadata in their source parts, retaining unchanged formatting and IDs. */
@@ -54,6 +79,9 @@ export async function applyComments(zip: JSZip, comments: Comment[]): Promise<vo
 	const elements = Array.from(doc.getElementsByTagNameNS(WORD_NS, 'comment')) as XmlElement[];
 	const sourceElements = new Map(elements.map((element) => [getW(element, 'id'), element]));
 	const retained = new Set<XmlElement>();
+	const allocator = comments.some((comment) => comment.contentRelationships)
+		? await allocatorForPart(zip, parts.comments.path, doc)
+		: undefined;
 	const identities: CommentIdentity[] = [];
 	for (const comment of comments) {
 		const old = byId.get(comment.id);
@@ -72,7 +100,7 @@ export async function applyComments(zip: JSZip, comments: Comment[]): Promise<vo
 			}
 		}
 		if (!sourceElements.has(comment.id) && comment.contentXml)
-			copyCommentContent(doc, element, comment.contentXml);
+			copyCommentContent(doc, element, comment.contentXml, comment.contentRelationships, allocator);
 		else if (!old || old.text !== comment.text) patchCommentText(element, comment.text);
 		const paragraphs = Array.from(element.getElementsByTagNameNS(WORD_NS, 'p'));
 		if (!paragraphs.length) {
@@ -103,6 +131,7 @@ export async function applyComments(zip: JSZip, comments: Comment[]): Promise<vo
 		parts.comments.path,
 		parts.comments.xml && before === after ? parts.comments.xml : after,
 	);
+	if (allocator) await writeNewRelationships(zip, parts.comments.path, allocator.newRelationships);
 	const metadata = patchCommentMetadata(parts, identities);
 	for (const [path, xml] of metadata) zip.file(path, xml);
 	for (const kind of Object.keys(COMMENT_PARTS) as CommentPartKind[]) {

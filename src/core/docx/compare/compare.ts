@@ -12,7 +12,8 @@ import {
 	listRevisions,
 } from '../revision-commands';
 import { readCommentContent, type CommentContent } from './comment-content';
-import { readDrawingSources } from './drawing-source';
+import { addOriginalParts, readDrawingSources } from './drawing-source';
+import { OriginalParts } from './part-import';
 import { alignSections } from './section-align';
 import { finishComments, planImportedComments } from './comments';
 import { createContext, revisionDate } from './context';
@@ -155,7 +156,6 @@ export async function compareDocuments(
 		};
 	};
 	const revisedPartNames = archivePartNames(revised);
-	const originalPartNames = archivePartNames(original);
 	const before = notes.normalized;
 	const [unmatchedOriginalStories, unmatchedRevisedStories, originalLinks, revisedLinks] =
 		await Promise.all([
@@ -166,9 +166,10 @@ export async function compareDocuments(
 		]);
 	const originalTextBoxCount = countTextBoxes(before);
 	const revisedTextBoxCount = countTextBoxes(after);
-	const drawingSources = await readDrawingSources(toBytes(original), before.blocks);
+	const parts = await OriginalParts.open(toBytes(original), revisedPartNames());
+	const drawingSources = await readDrawingSources(parts, before);
 	const commentContent = compareComments
-		? await readCommentContent(toBytes(original))
+		? await readCommentContent(toBytes(original), parts)
 		: new Map<string, CommentContent>();
 	// The writer refuses to re-split a paragraph whose runs carry properties it cannot rebuild;
 	// such a paragraph is compared again shown inserted whole, which keeps its runs as they are.
@@ -201,7 +202,7 @@ export async function compareDocuments(
 			original: before,
 			importCommentAnchor,
 			canImportNote: (reference) => notes.stories.has(reference.kind + ':' + reference.id),
-			drawingSources: drawingSources.xml,
+			drawingSources,
 			sourceLayouts,
 			whole,
 			warnings,
@@ -234,8 +235,10 @@ export async function compareDocuments(
 					sectionsAfter,
 					context,
 					revisedPartNames,
-					originalPartNames,
-					Boolean(before.evenAndOddHeaders && after.evenAndOddHeaders),
+					{
+						original: Boolean(before.evenAndOddHeaders),
+						revised: Boolean(after.evenAndOddHeaders),
+					},
 					unmatchedOriginalStories,
 					unmatchedRevisedStories,
 					{ original: originalLinks, revised: revisedLinks },
@@ -277,7 +280,7 @@ export async function compareDocuments(
 		const commentsShown = finishComments(result, importedComments, before, commentContent);
 		let bytes: Uint8Array;
 		try {
-			bytes = await revisedDocument.save(result, drawingSources.media);
+			bytes = await revisedDocument.save(result);
 		} catch (error) {
 			const id = /^Cannot edit paragraph (\S+?):/.exec((error as Error).message)?.[1];
 			// Other refusals (a picture the writer cannot replace in place) name no paragraph:
@@ -287,6 +290,7 @@ export async function compareDocuments(
 			for (const item of added) whole.add(item);
 			continue;
 		}
+		bytes = await addOriginalParts(bytes, result, parts);
 		const reloaded = await loadDocx(bytes);
 		return {
 			bytes,

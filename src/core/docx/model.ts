@@ -64,6 +64,11 @@ export interface Comment {
 	 * Not read back on load.
 	 */
 	contentXml?: string;
+	/**
+	 * The relationships {@link contentXml} names (links, pictures), by its relationship id: the
+	 * part the package holds or the external target. Not read back on load.
+	 */
+	contentRelationships?: Record<string, { type: string; partName?: string; target?: string }>;
 }
 export type {
 	ThemeColorSlot,

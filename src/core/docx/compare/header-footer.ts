@@ -7,9 +7,9 @@ import {
 	trackedLinkField,
 	type SimpleHeaderFooterLinks,
 } from './header-footer-links';
+import { carriableStory, carriedBlocks, plainStory, rememberStory } from './header-footer-stories';
 import { compareStory } from './story';
 import { compareStoryTextBoxes } from './text-boxes';
-import { isAtomicRun } from './tokens';
 
 const KINDS = ['headers', 'footers'] as const;
 type StoryKind = (typeof KINDS)[number];
@@ -19,40 +19,6 @@ const SLOTS = ['default', 'first', 'even'] as const satisfies readonly (keyof He
 const emptyStory = (context: CompareContext): Block[] => [
 	{ type: 'paragraph', id: context.blockId(), runs: [] },
 ];
-
-function plainStory(content: HeaderFooterContent): boolean {
-	return content.blocks.every(
-		(block) =>
-			block.type === 'paragraph' &&
-			(!block.style || block.style === 'Header' || block.style === 'Footer') &&
-			!block.numbering &&
-			!block.bookmarks?.length &&
-			!block.contentControl &&
-			block.runs.every(
-				(run) =>
-					!isAtomicRun(run) && !run.style && !run.link && !run.field && !run.commentIds?.length,
-			),
-	);
-}
-
-function rememberStory(
-	slots: HeaderFooterSlots,
-	slot: keyof HeaderFooterSlots,
-	story: HeaderFooterContent | undefined,
-): void {
-	if (!story) return;
-	switch (slot) {
-		case 'default':
-			slots.default = story;
-			break;
-		case 'first':
-			slots.first = story;
-			break;
-		case 'even':
-			slots.even = story;
-			break;
-	}
-}
 
 interface StoryUse {
 	index: number;
@@ -67,21 +33,13 @@ interface StoryPair {
 	uses: StoryUse[];
 }
 
-function hasRelationshipSidecar(part: string, names: ReadonlySet<string>): boolean {
-	const slash = part.lastIndexOf('/');
-	return names.has(
-		(part.slice(0, slash + 1) + '_rels/' + part.slice(slash + 1) + '.rels').toLowerCase(),
-	);
-}
-
 /** Match section slots, splitting a shared plain part only if the original stories disagree. */
 export function compareHeadersAndFooters(
 	original: SectionProperties[] | undefined,
 	revised: SectionProperties[] | undefined,
 	context: CompareContext,
 	partNames: () => ReadonlySet<string> | undefined,
-	originalPartNames: () => ReadonlySet<string> | undefined,
-	bothEven: boolean,
+	even: { original: boolean; revised: boolean },
 	unmatchedOriginalStories: ReadonlySet<string>,
 	unmatchedRevisedStories: ReadonlySet<string>,
 	links: { original: SimpleHeaderFooterLinks; revised: SimpleHeaderFooterLinks },
@@ -136,7 +94,9 @@ export function compareHeadersAndFooters(
 		!!partNames() &&
 		groups.every(
 			({ original, uses }) =>
-				!!original?.partName && plainStory(original) && uses.every((use) => use.kind === kind),
+				!!original?.partName &&
+				carriableStory(original, context) &&
+				uses.every((use) => use.kind === kind),
 		);
 
 	const linkPair = (a: HeaderFooterContent, b: HeaderFooterContent) => {
@@ -172,15 +132,16 @@ export function compareHeadersAndFooters(
 			},
 		];
 	};
+	const hidden = (slot: StorySlot) =>
+		slot === 'first'
+			? ![...before, ...after].some((section) => section.titlePage)
+			: slot === 'even' && !even.original && !even.revised;
 	let complete = true;
 	// A section only the original has keeps the original's stories, in new parts.
 	const carry = (use: StoryUse, story: HeaderFooterContent) => {
-		const names = originalPartNames();
-		const partName =
-			names && story.partName && !hasRelationshipSidecar(story.partName, names)
-				? nextStoryName(use.kind)
-				: undefined;
-		if (partName) restoreStory(use, { ...story, partName });
+		const blocks = story.partName ? carriedBlocks(story.blocks, context) : undefined;
+		const partName = blocks && nextStoryName(use.kind);
+		if (blocks && partName) restoreStory(use, { partName, blocks });
 		else complete = false;
 	};
 	if (before.length !== after.length) {
@@ -204,6 +165,9 @@ export function compareHeadersAndFooters(
 				if (!added) rememberStory(inheritedBefore[kind], slot, a);
 				if (!carried) rememberStory(inheritedAfter[kind], slot, b);
 				if (!a && !b) continue;
+				// A story the original lacks in a slot neither document shows anywhere (no first-page or
+				// even-page headers) is kept as revised: no page shows it either way.
+				if (!a && hidden(slot)) continue;
 				// A section only the revised document has keeps its stories, as Word does.
 				if (added) continue;
 				if (carried) {
@@ -213,7 +177,7 @@ export function compareHeadersAndFooters(
 				const enabled =
 					slot === 'default' ||
 					(slot === 'first' && before[index]?.titlePage && section.titlePage) ||
-					(slot === 'even' && bothEven);
+					(slot === 'even' && even.original && even.revised);
 				// Word retains an explicit override when resolving the revision in either direction.
 				// Compare independent plain copies, leaving unrelated slots and later links untouched.
 				const linkedA =
@@ -222,7 +186,7 @@ export function compareHeadersAndFooters(
 					enabled &&
 					inheritedA?.partName &&
 					b &&
-					((plainStory(inheritedA) && plainStory(b)) || linkPair(inheritedA, b))
+					(carriableStory(inheritedA, context) || linkPair(inheritedA, b))
 						? inheritedA
 						: undefined;
 				const linkedB =
@@ -231,12 +195,12 @@ export function compareHeadersAndFooters(
 					enabled &&
 					inheritedB?.partName &&
 					a &&
-					((plainStory(inheritedB) && plainStory(a)) || linkPair(a, inheritedB))
+					((plainStory(inheritedB) && carriableStory(a, context)) || linkPair(a, inheritedB))
 						? inheritedB
 						: undefined;
 				const blankAllowed = canUseEmpty && enabled;
-				const compareFromEmpty = Boolean(blankAllowed && !a && b && plainStory(b));
-				if (!b && a?.partName && ((blankAllowed && plainStory(a)) || linkedB)) {
+				const compareFromEmpty = Boolean(blankAllowed && !a && b);
+				if (!b && a?.partName && ((blankAllowed && carriableStory(a, context)) || linkedB)) {
 					const partName = nextStoryName(kind);
 					if (partName) {
 						const hyperlink = linkedB && linkPair(a, linkedB);

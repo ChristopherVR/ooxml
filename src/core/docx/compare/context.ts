@@ -1,6 +1,7 @@
 import type { DocumentModel, InlineImage, Paragraph, Revision, TableCell, TextRun } from '../model';
 import type { TableStyleDefinition } from '../table-model';
 import type { CompareGranularity, CompareSummary, UncomparedDocumentPart } from './types';
+import type { DrawingSource } from './drawing-source';
 import { priorParagraphProperties } from './paragraph-format';
 
 export type ChangeKind =
@@ -35,6 +36,8 @@ export interface CompareContext {
 	textBoxesMatched: number;
 	/** The result ids of original comments anchored on a run of the original (thread included). */
 	importComments(ids: readonly string[] | undefined): string[];
+	/** A drawing of the original as written there (its relationships copied), when it can be carried. */
+	sourceImage(image: InlineImage): InlineImage | undefined;
 	/** A run of the original as deleted text in the revised package, or undefined to drop it. */
 	importRun(run: TextRun): TextRun | undefined;
 	/** The properties of an original paragraph whose deleted mark the result shows. */
@@ -66,7 +69,7 @@ export interface ContextOptions {
 	importCommentAnchor(id: string): string | undefined;
 	canImportNote(reference: NonNullable<TextRun['noteReference']>): boolean;
 	/** The run XML of drawings of the original that a deletion may carry over as written. */
-	drawingSources?: ReadonlyMap<InlineImage, { xml: string; images: Record<string, string> }>;
+	drawingSources?: ReadonlyMap<InlineImage, DrawingSource>;
 	/** Table layouts of the revised package as loaded (`tableLayout`), keyed by table id. */
 	sourceLayouts: ReadonlyMap<string, string>;
 	whole: ReadonlySet<string>;
@@ -118,6 +121,10 @@ export function createContext(options: ContextOptions): CompareContext {
 				: {}),
 		};
 	};
+	const sourceImage = (image: InlineImage): InlineImage | undefined => {
+		const source = options.drawingSources?.get(image);
+		return source && { ...image, sourceXml: source.xml, sourceRelationships: source.relationships };
+	};
 	return {
 		granularity: options.granularity,
 		whole: options.whole,
@@ -141,17 +148,18 @@ export function createContext(options: ContextOptions): CompareContext {
 		deletedParagraphs: new Map(),
 		pairedMarks: new Map(),
 		importComments,
+		sourceImage,
 		importRun(source) {
 			let image = source.image;
 			if (image) {
-				const source = options.drawingSources?.get(image);
-				if (!source) {
+				const carried = sourceImage(image);
+				if (!carried) {
 					if (image.textBoxContent || image.textBoxText || image.shape?.groupChildren)
 						omitted.add('textBoxes');
 					warn('Pictures and drawings deleted from the original are not shown in the comparison.');
 					return undefined;
 				}
-				image = { ...image, sourceXml: source.xml, sourceImages: source.images };
+				image = carried;
 			}
 			if (source.noteReference && !options.canImportNote(source.noteReference)) {
 				omitted.add('notes');

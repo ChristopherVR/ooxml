@@ -141,8 +141,11 @@ export interface InlineImage {
 	 * written in place of a new drawing. Not kept on load.
 	 */
 	sourceXml?: string;
-	/** The pictures {@link sourceXml} names, by its relationship id: the part each is saved as. */
-	sourceImages?: Record<string, string>;
+	/**
+	 * The relationships {@link sourceXml} names, by its relationship id: the type and the part
+	 * the package holds (pictures, charts, diagrams, embedded objects) or the external target.
+	 */
+	sourceRelationships?: Record<string, { type: string; partName?: string; target?: string }>;
 }
 /** A Word text watermark (`PowerPlusWaterMarkObject`), carried by an inline object run in a header. */
 export interface WatermarkSpec {
