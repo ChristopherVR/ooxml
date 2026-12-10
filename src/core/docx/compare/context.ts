@@ -31,6 +31,8 @@ export interface CompareContext {
 	omitted: Set<UncomparedDocumentPart>;
 	/** Number of unchanged drawing anchors whose inner stories were compared. */
 	textBoxesMatched: number;
+	/** The result ids of original comments anchored on a run of the original (thread included). */
+	importComments(ids: readonly string[] | undefined): string[];
 	/** A run of the original as deleted text in the revised package, or undefined to drop it. */
 	importRun(run: TextRun): TextRun | undefined;
 	/** The properties of an original paragraph whose deleted mark the result shows. */
@@ -88,6 +90,11 @@ export function createContext(options: ContextOptions): CompareContext {
 	const paragraphStyles = revised.paragraphStyles?.styles ?? {};
 	const tableStyles = revised.tableStyles?.styles ?? {};
 	const nums = revised.numberingCatalog?.nums ?? {};
+	const importComments = (ids: readonly string[] | undefined) =>
+		(ids ?? []).flatMap((id) => {
+			const imported = options.importCommentAnchor(id);
+			return imported === undefined ? [] : [imported];
+		});
 	const summary: CompareSummary = { insertions: 0, deletions: 0, formatChanges: 0 };
 	const omitted = new Set<UncomparedDocumentPart>();
 	const importedTableStyles = new Map<string, TableStyleDefinition>();
@@ -128,6 +135,7 @@ export function createContext(options: ContextOptions): CompareContext {
 		},
 		blockId: () => `compare-block-${++blocks}`,
 		deletedParagraphs: new Map(),
+		importComments,
 		importRun(source) {
 			if (source.image) {
 				warn('Pictures and drawings deleted from the original are not shown in the comparison.');
@@ -142,10 +150,7 @@ export function createContext(options: ContextOptions): CompareContext {
 			delete run.revision;
 			delete run.formatRevision;
 			if (source.commentIds) {
-				const ids = source.commentIds.flatMap((id) => {
-					const imported = options.importCommentAnchor(id);
-					return imported === undefined ? [] : [imported];
-				});
+				const ids = importComments(source.commentIds);
 				if (ids.length) run.commentIds = ids;
 				else delete run.commentIds;
 			}

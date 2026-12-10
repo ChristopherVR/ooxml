@@ -58,6 +58,12 @@ export interface Comment {
 	resolved?: boolean;
 	/** commentsExtended.xml parent linkage for threaded replies. */
 	parentId?: string;
+	/**
+	 * A comment new to the package written from another package's `w:comment` (the original of
+	 * a comparison): its paragraphs are copied as they are instead of being written from `text`.
+	 * Not read back on load.
+	 */
+	contentXml?: string;
 }
 export type {
 	ThemeColorSlot,

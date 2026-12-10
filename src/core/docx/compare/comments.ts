@@ -1,8 +1,49 @@
 import type { Comment, DocumentModel } from '../model';
 import { documentBlockLists, mapBlockParagraphs } from '../document-paragraphs';
+import type { CommentContent } from './comment-content';
+
+/** Where each comment is anchored in a model: its paragraph ranges, as one string. */
+function commentRanges(model: DocumentModel): Map<string, string> {
+	const ranges = new Map<string, [string, number, number][]>();
+	for (const blocks of documentBlockLists(model))
+		mapBlockParagraphs(blocks, (paragraph) => {
+			let offset = 0;
+			for (const run of paragraph.runs) {
+				const end = offset + run.text.length;
+				for (const id of run.commentIds ?? []) {
+					const list = ranges.get(id) ?? [];
+					const last = list.at(-1);
+					if (last && last[0] === paragraph.id && last[2] === offset) last[2] = end;
+					else list.push([paragraph.id, offset, end]);
+					ranges.set(id, list);
+				}
+				offset = end;
+			}
+			return paragraph;
+		});
+	return new Map([...ranges].map(([id, list]) => [id, JSON.stringify(list)]));
+}
+
+/** A comment thread as Word compares it: the root and its replies, without dates or ids. */
+function threadOf(root: Comment, comments: readonly Comment[]): string {
+	const entry = (comment: Comment) => [
+		comment.author,
+		comment.initials ?? '',
+		comment.text,
+		Boolean(comment.resolved),
+	];
+	return JSON.stringify([
+		entry(root),
+		...comments.filter((comment) => comment.parentId === root.id).map(entry),
+	]);
+}
 
 /** Source comment IDs are local to the original package, as are reply parents. */
-export function planImportedComments(before: DocumentModel, after: DocumentModel) {
+export function planImportedComments(
+	before: DocumentModel,
+	after: DocumentModel,
+	content: ReadonlyMap<string, CommentContent> = new Map(),
+) {
 	const originals = new Map((before.comments ?? []).map((comment) => [comment.id, comment]));
 	const occupied = new Set((after.comments ?? []).map((comment) => comment.id));
 	const preserved = new Map<string, Comment>();
@@ -23,7 +64,8 @@ export function planImportedComments(before: DocumentModel, after: DocumentModel
 		while (occupied.has(String(next))) next++;
 		const issued = String(next++);
 		occupied.add(issued);
-		preserved.set(id, { ...source, id: issued });
+		const body = content.get(id);
+		preserved.set(id, { ...source, id: issued, ...(body && { contentXml: body.xml }) });
 		return issued;
 	}
 
@@ -54,8 +96,15 @@ export function planImportedComments(before: DocumentModel, after: DocumentModel
 	}
 	return {
 		importAnchor,
-		comments(model: DocumentModel) {
-			if (!preserved.size) return after.comments;
+		/** Original ids whose comment the result shows, by the id it has there. */
+		imported: () => new Map([...preserved].map(([id, comment]) => [comment.id, id])),
+		/**
+		 * The result's comments: the revised document's and the original's that are anchored in
+		 * `model`, less the original threads repeated unchanged at the same text (`dropped`).
+		 */
+		comments(model: DocumentModel): { comments: Comment[] | undefined; dropped: Set<string> } {
+			const dropped = new Set<string>();
+			if (!preserved.size) return { comments: after.comments, dropped };
 			const imported = new Map([...preserved.values()].map((comment) => [comment.id, comment]));
 			const anchored = new Set<string>();
 			for (const blocks of documentBlockLists(model))
@@ -78,10 +127,68 @@ export function planImportedComments(before: DocumentModel, after: DocumentModel
 				if (parent) anchored.add(parent);
 				for (const reply of replies.get(id) ?? []) anchored.add(reply);
 			}
-			return [
-				...(after.comments ?? []),
-				...[...imported].flatMap(([id, comment]) => (anchored.has(id) ? [comment] : [])),
-			];
+			const kept = [...imported.values()].filter((comment) => anchored.has(comment.id));
+			const ranges = commentRanges(model);
+			const revised = after.comments ?? [];
+			const used = new Set<string>();
+			for (const comment of kept) {
+				if (comment.parentId) continue;
+				const thread = threadOf(comment, kept);
+				const match = revised.find(
+					(other) =>
+						!other.parentId &&
+						!used.has(other.id) &&
+						ranges.get(other.id) === ranges.get(comment.id) &&
+						threadOf(other, revised) === thread,
+				);
+				if (!match) continue;
+				used.add(match.id);
+				dropped.add(comment.id);
+				for (const reply of kept) if (reply.parentId === comment.id) dropped.add(reply.id);
+			}
+			return {
+				comments: [...revised, ...kept.filter((comment) => !dropped.has(comment.id))],
+				dropped,
+			};
 		},
 	};
+}
+
+type CommentPlan = ReturnType<typeof planImportedComments>;
+
+/**
+ * Puts the result's comments into `result` (dropping the anchors of original threads it repeats)
+ * and tells whether every comment of the original is shown with its own body.
+ */
+export function finishComments(
+	result: DocumentModel,
+	plan: CommentPlan,
+	original: DocumentModel,
+	content: ReadonlyMap<string, CommentContent>,
+): boolean {
+	const { comments, dropped } = plan.comments(result);
+	const replies = new Set(
+		(comments ?? []).flatMap((comment) => (comment.parentId ? [comment.id] : [])),
+	);
+	for (const blocks of documentBlockLists(result))
+		mapBlockParagraphs(blocks, (paragraph) => {
+			for (const run of paragraph.runs) {
+				if (!run.commentIds) continue;
+				// Replies first: their ranges then close after their parent's, which Word needs to
+				// keep a reply in its thread.
+				const ids = run.commentIds
+					.filter((id) => !dropped.has(id))
+					.sort((x, y) => Number(replies.has(y)) - Number(replies.has(x)));
+				if (ids.length) run.commentIds = ids;
+				else delete run.commentIds;
+			}
+			return paragraph;
+		});
+	if (comments) result.comments = comments;
+	const shown = new Set([...(comments ?? []).map((comment) => comment.id), ...dropped]);
+	const issued = new Map([...plan.imported()].map(([id, source]) => [source, id]));
+	return (original.comments ?? []).every((comment) => {
+		const id = issued.get(comment.id);
+		return id !== undefined && shown.has(id) && !content.get(comment.id)?.related;
+	});
 }

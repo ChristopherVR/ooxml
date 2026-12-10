@@ -130,7 +130,7 @@ it('deduplicates an unchanged plain comment even when its timestamp differs', as
 	expect(anchors(result.model)).toEqual([['Word', 'Same note']]);
 });
 
-it('reports a rich original comment omitted rather than cloning only its text', async () => {
+it('carries a rich original comment over with its formatting', async () => {
 	const original = await JSZip.loadAsync(await withComment('Word', 'Formatted note'));
 	const part = await original.file('word/comments.xml')!.async('string');
 	original.file('word/comments.xml', part.replace('<w:r><w:t>', '<w:r><w:rPr><w:b/></w:rPr><w:t>'));
@@ -140,8 +140,14 @@ it('reports a rich original comment omitted rather than cloning only its text', 
 		revised,
 		COMPARE_OPTIONS,
 	);
-	expect(result.notCompared).toContain('comments');
-	expect(anchors(result.model)).toEqual([]);
+	expect(result.notCompared).not.toContain('comments');
+	expect(anchors(result.model)).toEqual([['Word', 'Formatted note']]);
+	const xml = await (
+		await JSZip.loadAsync(result.bytes)
+	)
+		.file('word/comments.xml')!
+		.async('string');
+	expect(xml).toMatch(/<w:b\/><\/w:rPr><w:t>Formatted note/);
 });
 
 it('keeps only the revised comments when compareComments is off', async () => {

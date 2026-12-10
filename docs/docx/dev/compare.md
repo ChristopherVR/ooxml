@@ -93,10 +93,13 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
   (and, when the writer refuses a picture, every paragraph with a picture) is shown inserted
   whole with the original text deleted, so the result still saves; a warning says so.
 
-On a uniquely matched, unchanged main-body paragraph, simple independent comments are retained
-from both inputs. An edited comment appears as the original and revised comment, not a tracked
-change. Accepting or rejecting text revisions does not resolve those independent comments, as in
-Word. Unchanged comments at the same character range are not duplicated.
+Comments are not revisions in OOXML, so the result holds the comments of both inputs, as Word 16's
+does: each comment of the original stays on the same characters wherever they are unchanged or
+deleted (repeated paragraphs, edited paragraphs, tables and notes included), with its replies,
+its resolved state and its formatting, which is copied from the original's `w:comment` as
+written. An edited comment appears as the original and revised comment, not a tracked change.
+Accepting or rejecting text revisions does not resolve those comments, as in Word. A thread both
+documents have unchanged at the same characters is not repeated (dates are not compared).
 
 ## Headers, footers, notes, text boxes and moves
 
@@ -147,16 +150,16 @@ under one move name; accepting gives the new position, rejecting the old one.
 
 `notCompared` lists parts that the comparison did not cover in full, besides those turned off:
 
-| Part                  | What the result shows                                                                                                            |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `headersAndFooters`   | Unmatched slots, conflicting shared parts with relationships or non-plain content, and differing section counts stay as revised. |
-| `notes`               | Only when `compareFootnotes` is off, or a deleted reference sits in a story whose note could not be located.                     |
-| `comments`            | Threaded, rich or ambiguously anchored comments are not compared. Original comments anchored to deleted text are retained.       |
-| `textBoxes`           | Unmatched or unsupported boxes, including linked and grouped stories, remain whole objects.                                      |
-| `moves`               | Only when `compareMoves` is off: moved text then shows as a deletion and an insertion.                                           |
-| `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.               |
-| `tableFormatting`     | Formatting disabled, or the formatting inside a nested table changed (nested tables are read-only in the model).                 |
-| `sections`            | Formatting disabled, the section counts differ, or the even and odd headers setting differs (see below).                         |
+| Part                  | What the result shows                                                                                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `headersAndFooters`   | Unmatched slots, conflicting shared parts with relationships or non-plain content, and differing section counts stay as revised.                                           |
+| `notes`               | Only when `compareFootnotes` is off, or a deleted reference sits in a story whose note could not be located.                                                               |
+| `comments`            | An original comment whose body refers to the comments part's relationships (a link or picture) keeps only its text, or a comment anchored on a deleted picture is dropped. |
+| `textBoxes`           | Unmatched or unsupported boxes, including linked and grouped stories, remain whole objects.                                                                                |
+| `moves`               | Only when `compareMoves` is off: moved text then shows as a deletion and an insertion.                                                                                     |
+| `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.                                                         |
+| `tableFormatting`     | Formatting disabled, or the formatting inside a nested table changed (nested tables are read-only in the model).                                                           |
+| `sections`            | Formatting disabled, the section counts differ, or the even and odd headers setting differs (see below).                                                                   |
 
 **Not representable:** different odd and even pages (`w:evenAndOddHeaders`) is a document setting
 in `settings.xml`, and OOXML has no tracked-change markup for settings. Word 16 keeps the

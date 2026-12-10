@@ -4,6 +4,7 @@ import type { Comment } from './model';
 import {
 	buildXml,
 	getW,
+	importElement,
 	makeW,
 	parseXml,
 	type XmlDocument,
@@ -25,6 +26,13 @@ import { declareIgnorableExtension } from './ligatures';
 
 function setAttribute(element: XmlElement, local: string, value: string): void {
 	element.setAttributeNS(WORD_NS, `w:${local}`, value);
+}
+
+/** Copies another package's comment paragraphs into a new comment element. */
+function copyCommentContent(doc: XmlDocument, element: XmlElement, xml: string): void {
+	const source = parseXml(xml).documentElement;
+	for (const child of Array.from(source?.childNodes ?? []))
+		if (child.nodeType === 1) element.appendChild(importElement(doc, child as XmlElement));
 }
 
 /** Edit comment bodies and metadata in their source parts, retaining unchanged formatting and IDs. */
@@ -63,7 +71,9 @@ export async function applyComments(zip: JSZip, comments: Comment[]): Promise<vo
 				else if (utc) utc.value = value!;
 			}
 		}
-		if (!old || old.text !== comment.text) patchCommentText(element, comment.text);
+		if (!sourceElements.has(comment.id) && comment.contentXml)
+			copyCommentContent(doc, element, comment.contentXml);
+		else if (!old || old.text !== comment.text) patchCommentText(element, comment.text);
 		const paragraphs = Array.from(element.getElementsByTagNameNS(WORD_NS, 'p'));
 		if (!paragraphs.length) {
 			const paragraph = makeW(doc, 'p');

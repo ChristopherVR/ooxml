@@ -29,6 +29,23 @@ export class StoryBuilder {
 	private span: { kind: ChangeKind; previous?: string; revision: Revision } | undefined;
 	/** Original runs as imported, so the deleted pieces of one run merge into one run again. */
 	private readonly imported = new Map<TextRun, TextRun | undefined>();
+	/** Revised runs that also carry the original's comments on the same unchanged text. */
+	private readonly commented = new Map<TextRun, Map<string, TextRun>>();
+
+	/** The revised run with the original's comments of the same text added, as Word unions them. */
+	private withComments(run: TextRun, original: TextRun | undefined): TextRun {
+		const ids = this.context.importComments(original?.commentIds);
+		if (!ids.length) return run;
+		const key = ids.join(' ');
+		const byIds = this.commented.get(run) ?? new Map<string, TextRun>();
+		this.commented.set(run, byIds);
+		let merged = byIds.get(key);
+		if (!merged) {
+			merged = { ...run, commentIds: [...(run.commentIds ?? []), ...ids] };
+			byIds.set(key, merged);
+		}
+		return merged;
+	}
 
 	constructor(private readonly context: CompareContext) {}
 
@@ -79,14 +96,15 @@ export class StoryBuilder {
 					this.push(piece.run, piece.text.slice(offset));
 					break;
 				}
+				const run = this.withComments(piece.run, original.run);
 				const take = Math.min(piece.text.length - offset, original.text.length - aOffset);
 				const text = piece.text.slice(offset, offset + take);
 				if (
 					this.context.compareFormatting &&
 					formatSignature(original.run) !== formatSignature(piece.run)
 				)
-					this.push(piece.run, text, 'formatChange', buildXml(runPropertiesElement(original.run)));
-				else this.push(piece.run, text);
+					this.push(run, text, 'formatChange', buildXml(runPropertiesElement(original.run)));
+				else this.push(run, text);
 				offset += take;
 				aOffset += take;
 				if (aOffset >= original.text.length) {
@@ -124,7 +142,9 @@ export class StoryBuilder {
 				);
 			if (op.b.kind === 'text' && op.a.kind === 'text')
 				return this.equalText(op.a.pieces, op.b.pieces);
-			for (const piece of this.pieces(op.b)) this.push(piece.run, piece.text);
+			const original = op.a.kind === 'atomic' ? op.a.run : undefined;
+			for (const piece of this.pieces(op.b))
+				this.push(this.withComments(piece.run, original), piece.text);
 			return;
 		}
 		if (op.kind === 'insert') {

@@ -11,8 +11,8 @@ import {
 	findRevision,
 	listRevisions,
 } from '../revision-commands';
-import { planImportedComments } from './comments';
-import { prepareCommonComments } from './common-comments';
+import { readCommentContent, type CommentContent } from './comment-content';
+import { finishComments, planImportedComments } from './comments';
 import { createContext, revisionDate } from './context';
 import { compareHeadersAndFooters } from './header-footer';
 import { simpleHeaderFooterLinks } from './header-footer-links';
@@ -163,12 +163,9 @@ export async function compareDocuments(
 		]);
 	const originalTextBoxCount = countTextBoxes(before);
 	const revisedTextBoxCount = countTextBoxes(after);
-	const commonComments = await prepareCommonComments(
-		toBytes(original),
-		toBytes(revised),
-		before,
-		after,
-	);
+	const commentContent = compareComments
+		? await readCommentContent(toBytes(original))
+		: new Map<string, CommentContent>();
 	// The writer refuses to re-split a paragraph whose runs carry properties it cannot rebuild;
 	// such a paragraph is compared again shown inserted whole, which keeps its runs as they are.
 	const sourceLayouts = new Map(
@@ -181,7 +178,7 @@ export async function compareDocuments(
 	const whole = new Set<string>();
 	for (;;) {
 		const warnings = [...accepted];
-		const importedComments = planImportedComments(before, after);
+		const importedComments = planImportedComments(before, after, commentContent);
 		// Without comment comparison the original's comments are not carried into the result.
 		const importCommentAnchor = compareComments ? importedComments.importAnchor : () => undefined;
 		if (whole.size)
@@ -202,10 +199,7 @@ export async function compareDocuments(
 			whole,
 			warnings,
 		});
-		const comparisonBlocks = compareComments
-			? commonComments.apply(importCommentAnchor, whole)
-			: after.blocks;
-		const boxes = compareStoryTextBoxes(before.blocks, comparisonBlocks, context, compareStory);
+		const boxes = compareStoryTextBoxes(before.blocks, after.blocks, context, compareStory);
 		const body = compareStory(
 			boxes.original,
 			boxes.revised,
@@ -260,8 +254,7 @@ export async function compareDocuments(
 					...Object.fromEntries(structuredClone([...context.importedTableStyles])),
 				},
 			};
-		const comments = importedComments.comments(result);
-		if (comments) result.comments = comments;
+		const commentsShown = finishComments(result, importedComments, before, commentContent);
 		let bytes: Uint8Array;
 		try {
 			bytes = await revisedDocument.save(result);
@@ -283,7 +276,7 @@ export async function compareDocuments(
 			notCompared: UNCOMPARED_DOCUMENT_PARTS.filter((part) => {
 				if (part === 'headersAndFooters') return !complete;
 				if (part === 'notes') return !compareFootnotes || context.omitted.has(part);
-				if (part === 'comments') return !compareComments || !commonComments.complete(whole);
+				if (part === 'comments') return !compareComments || !commentsShown;
 				if (part === 'textBoxes')
 					return (
 						!compareTextBoxes ||
