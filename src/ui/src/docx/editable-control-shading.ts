@@ -1,0 +1,26 @@
+import { editableControlRanges, editRestrictionOf } from 'ooxml-core/docx/ui';
+import type { EditorCore } from './editor-core';
+
+type Ranges = ReturnType<typeof editableControlRanges>;
+
+const readsOnly = (core: EditorCore): boolean => {
+	const restriction = editRestrictionOf(core.model.protection);
+	return restriction === 'readOnly' || restriction === 'comments';
+};
+
+/**
+ * The ranges Print Layout shades for `highlightEditableControls`: the content controls the
+ * reader can type in, none when the option is off, the body cannot be edited, or Restrict Editing
+ * allows only reading or comments (typing is then refused in the controls too). Computed once per
+ * document, since the pages are drawn again on every scroll.
+ */
+export function editableControlShading(core: EditorCore): () => Ranges {
+	let last: { doc: unknown; ranges: Ranges } | undefined;
+	return () => {
+		const doc = core.view?.state.doc;
+		if (!doc || !core.highlightEditableControls || !core.canEditBody() || readsOnly(core))
+			return [];
+		if (last?.doc !== doc) last = { doc, ranges: editableControlRanges(doc) };
+		return last.ranges;
+	};
+}

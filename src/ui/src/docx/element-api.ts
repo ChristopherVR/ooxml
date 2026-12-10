@@ -229,6 +229,20 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 		this.core.atomicFields = Boolean(value);
 	}
 
+	/**
+	 * Shades, in Print Layout, the text of every body content control the reader can type in: no
+	 * lock or `sdtLocked`, and not inside a `contentLocked` or `sdtContentLocked` control. Not shown
+	 * when the editor is read-only or Restrict Editing allows only reading or comments. The colour
+	 * is `--dve-editable-control`. Default false.
+	 */
+	get highlightEditableControls(): boolean {
+		return this.core.highlightEditableControls;
+	}
+	set highlightEditableControls(value: boolean) {
+		this.core.highlightEditableControls = Boolean(value);
+		this.core.shell.printEditing?.refresh();
+	}
+
 	/** Shows the left rail of page thumbnails. Needs Print Layout; reflected to `show-thumbnails`. */
 	get showThumbnails(): boolean {
 		return this.core.viewOptions.showThumbnails;

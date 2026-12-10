@@ -71,6 +71,12 @@ export interface EditorProps {
 	 */
 	atomicFields?: boolean | undefined;
 	/**
+	 * Print Layout shades the text of every body content control the reader can type in (no lock or
+	 * `sdtLocked`, not inside a content-locked control); not while read-only or restricted to reading
+	 * or comments. Default false.
+	 */
+	highlightEditableControls?: boolean | undefined;
+	/**
 	 * Read Aloud behaviour. `stopOnEdit` (default false) also stops playback when the document is
 	 * edited; replacing or reloading the document and unmounting always stop it.
 	 */
@@ -188,6 +194,7 @@ export const EDITOR_PROP_KEYS = [
 	'theme',
 	'showThumbnails',
 	'atomicFields',
+	'highlightEditableControls',
 	'readAloud',
 	'showToolbar',
 	'hiddenActions',
@@ -253,6 +260,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		theme: { forward: 'always', fallback: 'auto' },
 		showThumbnails: { forward: 'always', fallback: false },
 		atomicFields: { forward: 'always', fallback: false },
+		highlightEditableControls: { forward: 'always', fallback: false },
 		readAloud: {
 			forward: 'changed',
 			fallback: null,

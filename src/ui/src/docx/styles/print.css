@@ -434,7 +434,8 @@ a.dve-link[data-anchor^='_Toc'] {
 	z-index: 3;
 }
 .dve-print-caret,
-.dve-print-selection {
+.dve-print-selection,
+.dve-print-editable-control {
 	position: absolute;
 	pointer-events: none;
 }
@@ -445,6 +446,10 @@ a.dve-link[data-anchor^='_Toc'] {
 .dve-print-selection {
 	background: Highlight;
 	opacity: 0.3;
+}
+/* highlightEditableControls: the content controls the reader can type in. */
+.dve-print-editable-control {
+	background: var(--dve-editable-control, rgba(43, 87, 154, 0.12));
 }
 @keyframes dve-print-caret-blink {
 	50% {

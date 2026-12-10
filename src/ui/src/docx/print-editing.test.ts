@@ -16,7 +16,7 @@ afterEach(() => {
 	vi.useRealTimers();
 	document.body.replaceChildren();
 });
-function setup(count = 1) {
+function setup(count = 1, shaded?: () => { from: number; to: number }[]) {
 	vi.useFakeTimers();
 	const paper = document.createElement('div'),
 		pages = document.createElement('div');
@@ -47,11 +47,36 @@ function setup(count = 1) {
 			blockId: target.closest<HTMLElement>('.dve-print-line')!.dataset.blockId!,
 			offset: 1,
 		}),
+		undefined,
+		undefined,
+		shaded,
 	);
 	bridge.setActive(true);
 	return { bridge, paper, pages, view };
 }
 describe('ProseMirror print input bridge', () => {
+	it('shades the ranges it is given on every draw, under the selection, without the focus', () => {
+		let ranges = [{ from: 2, to: 4 }];
+		const { bridge, pages, view } = setup(1, () => ranges);
+		vi.spyOn(view, 'hasFocus').mockReturnValue(false);
+		bridge.refresh();
+		vi.advanceTimersByTime(20);
+		const boxes = () => pages.querySelectorAll<HTMLElement>('.dve-print-editable-control');
+		expect(boxes()).toHaveLength(1);
+		expect(boxes()[0]!.style.width).toBe('20px');
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 3)));
+		bridge.refresh();
+		vi.advanceTimersByTime(20);
+		const layer = pages.querySelector('.dve-print-selection-layer')!;
+		expect(layer.firstElementChild!.className).toBe('dve-print-editable-control');
+		expect(layer.lastElementChild!.className).toBe('dve-print-selection');
+		ranges = [];
+		bridge.refresh();
+		vi.advanceTimersByTime(20);
+		expect(boxes()).toHaveLength(0);
+		bridge.destroy();
+		view.destroy();
+	});
 	it('reveals a range with a highlight that goes by itself, the selection kept', () => {
 		const { bridge, pages, view } = setup(1);
 		const scroll = vi.fn();
