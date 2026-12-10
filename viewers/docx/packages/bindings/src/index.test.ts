@@ -109,6 +109,7 @@ describe('shared option keys', () => {
 			'office-ribbon-add-in': undefined,
 			'collaboration-change': undefined,
 			'field-select': undefined,
+			'selection-change': undefined,
 		});
 		options.onDocumentChange?.(model);
 		expect(change).toHaveBeenCalledWith(model);

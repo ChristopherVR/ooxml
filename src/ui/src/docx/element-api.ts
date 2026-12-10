@@ -20,9 +20,9 @@ import {
 	type RibbonActionInput,
 } from 'ooxml-core/docx/ui';
 import { emit } from './events';
-import { focusText, textSelection, type DocxTextRange } from './text-focus';
+import { focusText, selectionRangeOf, textSelection, type DocxTextRange } from './text-focus';
 import { revealTarget } from './reveal';
-import type { DocxRevealTarget } from 'ooxml-core/docx/ui';
+import type { DocxRevealTarget, DocxSelectionRange } from 'ooxml-core/docx/ui';
 import { applyViewOptions } from './view-options';
 import type { WordCustomization } from './customization';
 import { setWordCustomization } from './customization-apply';
@@ -332,6 +332,17 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	/** The body text selection, or null before a document is shown; `focusText` puts it back. */
 	getTextSelection(): DocxTextRange | null {
 		return textSelection(this.core);
+	}
+
+	/**
+	 * The body selection as the automation tools address text (`splitDocxRun`, `insertDocxField`,
+	 * `wrapDocxContentControl`, `findDocxText`): paragraph ids and run indexes as loading the file
+	 * `saveBytes()` writes gives them, offsets in the run's text. Null before a document is shown or
+	 * when an end is not in a body paragraph (a selection of table cells); headers, footers and notes
+	 * are not reached, the body keeping its own selection while one of them is edited.
+	 */
+	getSelectionRange(): DocxSelectionRange | null {
+		return selectionRangeOf(this.core);
 	}
 
 	/** Focuses the body text, with the selection at `range` (clamped to the document) when given. */

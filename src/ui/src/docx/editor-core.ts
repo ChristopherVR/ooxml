@@ -50,6 +50,7 @@ import { PartsController } from './parts-controller';
 import { PageController } from './page-controller';
 import { InsertController } from './insert-controller';
 import { emit } from './events';
+import { selectionRangeOf } from './text-focus';
 import { normalizeReviewDisplay, reflectAttribute } from './editor-attributes';
 import { DirtyState } from 'ooxml-core/docx/ui';
 import { PageTracker, syncPageState } from './page-sync';
@@ -604,6 +605,18 @@ export class EditorCore {
 		this.refreshControls();
 		if (docChanged || remote) this.scheduleCollaborationSend();
 		if (docChanged || transaction.selectionSet || remote) this.collab.presence?.schedule();
+		if (docChanged || transaction.selectionSet) this.reportSelection();
+	}
+
+	private reportedSelection = '';
+
+	/** `selection-change` when the body selection's automation positions or text changed. */
+	private reportSelection(): void {
+		const range = selectionRangeOf(this);
+		const key = JSON.stringify(range);
+		if (key === this.reportedSelection) return;
+		this.reportedSelection = key;
+		emit(this.element, 'selection-change', range);
 	}
 
 	refreshControls(): void {
