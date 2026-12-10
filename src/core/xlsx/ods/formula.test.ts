@@ -7,7 +7,7 @@ describe('Excel to OpenFormula', () => {
 		['A1+B2', '[.A1]+[.B2]'],
 		['SUM(A1:B2,C3)', 'SUM([.A1:.B2];[.C3])'],
 		['$A$1+A$2', '[.$A$1]+[.A$2]'],
-		["'My Sheet'!A1:B2", "[$'My Sheet'.A1:.B2]".replace('$', '')],
+		["'My Sheet'!A1:B2", "['My Sheet'.A1:.B2]"],
 		['Data!A1', '[Data.A1]'],
 		['SUM(A:A)+SUM(1:2)', 'SUM([.A:.A])+SUM([.1:.2])'],
 		['Rate*2', '$$Rate*2'],

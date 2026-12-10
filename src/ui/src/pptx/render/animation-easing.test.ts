@@ -32,7 +32,7 @@ function evaluateLinearEasing(easing: string, t: number): number {
 	const raw = body.split(',').map((stop) => stop.trim().split(/\s+/u));
 	const stops = raw.map(([value, pct], index) => ({
 		value: Number(value),
-		at: pct === undefined ? (index === 0 ? 0 : 1) : Number(pct.replace('%', '')) / 100,
+		at: pct === undefined ? (index === 0 ? 0 : 1) : Number(pct.replaceAll('%', '')) / 100,
 	}));
 	for (let i = 1; i < stops.length; i++) {
 		const a = stops[i - 1];

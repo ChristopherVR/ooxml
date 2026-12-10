@@ -7,6 +7,16 @@ import { describe, it, expect } from 'vitest';
 import { renderTextSegments } from './text-paragraph-render';
 import { renderParagraphRun } from './text-segment-render';
 
+/** The text of rendered markup: its tags removed, again until nothing changes. */
+function textOf(html: string): string {
+	let previous: string;
+	do {
+		previous = html;
+		html = html.replace(/<[^>]+>/gu, '');
+	} while (html !== previous);
+	return html;
+}
+
 function makeElement(): PptxElement & Partial<{ textStyle: TextStyle }> {
 	return {
 		id: 'el-1',
@@ -102,11 +112,11 @@ describe('renderParagraphRun - text capitalization (a:rPr/@cap)', () => {
 		// and no font-variant-caps anywhere.
 		expect(html.match(/data-seg-idx/g)).toHaveLength(1);
 		expect(html).not.toContain('font-variant-caps');
-		expect(html.replace(/<[^>]+>/g, '')).toBe('Hello Wd');
+		expect(textOf(html)).toBe('Hello Wd');
 		const pieces = [
 			...html.matchAll(/<span data-pptx-caps-part="small" style="([^"]*)">(.*?)<\/span>/g),
 		];
-		expect(pieces.map(([, , inner]) => inner!.replace(/<[^>]+>/g, ''))).toEqual(['ello', 'd']);
+		expect(pieces.map(([, , inner]) => textOf(inner!))).toEqual(['ello', 'd']);
 		for (const [, style] of pieces) {
 			expect(style).toContain('font-size:0.8em');
 			expect(style).toContain('text-transform:uppercase');

@@ -7,6 +7,7 @@ import type { ContentControl } from './content-control-model';
 import type { Paragraph, Table } from './model';
 import { loadDocx } from './parse';
 import { WORD_NS } from './xml';
+import { stripTags } from '../test-support/markup';
 
 const p = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
 const sdt = (tag: string, id: number, content: string) =>
@@ -24,14 +25,15 @@ async function docx(body: string): Promise<Uint8Array> {
 /** The body as text, with each control written `[tag ...]` and each paragraph `{...}`. */
 async function shape(bytes: Uint8Array): Promise<string> {
 	const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
-	return xml
-		.replace(/<w:sdtPr>.*?<w:tag w:val="([^"]*)"\/>.*?<\/w:sdtPr>/gu, '[$1 ')
-		.replace(/<\/w:sdt>/gu, ']')
-		.replace(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/gu, '$1')
-		.replace(/<w:p(?: [^>]*)?>/gu, '{')
-		.replace(/<\/w:p>/gu, '}')
-		.replace(/<w:sectPr\/>/gu, '')
-		.replace(/<[^>]+>/gu, '');
+	return stripTags(
+		xml
+			.replace(/<w:sdtPr>.*?<w:tag w:val="([^"]*)"\/>.*?<\/w:sdtPr>/gu, '[$1 ')
+			.replace(/<\/w:sdt>/gu, ']')
+			.replace(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/gu, '$1')
+			.replace(/<w:p(?: [^>]*)?>/gu, '{')
+			.replace(/<\/w:p>/gu, '}')
+			.replace(/<w:sectPr\/>/gu, ''),
+	);
 }
 
 const control = (tag: string, id: string): ContentControl => ({

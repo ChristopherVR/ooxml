@@ -1,0 +1,4 @@
+{
+	"$comment": "Regular expressions that backtrack exponentially, kept as data: the docx find guard must refuse them before compiling a search, and its tests and security corpus case pass them in. Kept out of TypeScript so code scanning and the security lint do not read them as patterns the code itself runs.",
+	"repeatedGroups": ["(a+)+$", "(a*)*b", "((a+)b)+", "(a|aa)*b", "(?:\\w+\\s?){2,}$"]
+}

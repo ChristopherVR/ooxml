@@ -12,6 +12,7 @@ import {
 import { fillDocxFormFields, listDocxFormFields } from './docx-forms';
 import { insertDocxParagraph } from './docx-paragraphs';
 import { findAutomationTool } from './tools/index';
+import { stripTags } from '../test-support/markup';
 
 const documentXml = async (bytes: Uint8Array) =>
 	(await (await JSZip.loadAsync(bytes)).file('word/document.xml')?.async('string')) ?? '';
@@ -382,13 +383,14 @@ describe('wrapping a passage in a content control', () => {
 		const [simpleField, complexField] = [await inline(0, 1), await inline(0, 3, 7)];
 		const fields = (xml: string) =>
 			xml.match(/<w:sdtContent>.*?<\/w:sdtContent>/gu)?.map((content) =>
-				content
-					.replace(/<w:fldSimple w:instr="([^"]*)">/gu, '{S$1:')
-					.replace(/<w:fldChar w:fldCharType="(\w+)"\/>/gu, '{$1}')
-					.replace(/<w:instrText[^>]*>([^<]*)<\/w:instrText>/gu, '$1')
-					.replace(/<w:t[^>]*>([^<]*)<\/w:t>/gu, '$1')
-					.replace(/<\/w:fldSimple>/gu, '}')
-					.replace(/<[^>]+>/gu, ''),
+				stripTags(
+					content
+						.replace(/<w:fldSimple w:instr="([^"]*)">/gu, '{S$1:')
+						.replace(/<w:fldChar w:fldCharType="(\w+)"\/>/gu, '{$1}')
+						.replace(/<w:instrText[^>]*>([^<]*)<\/w:instrText>/gu, '$1')
+						.replace(/<w:t[^>]*>([^<]*)<\/w:t>/gu, '$1')
+						.replace(/<\/w:fldSimple>/gu, '}'),
+				),
 			);
 		expect(fields(await documentXml(simpleField.bytes))).toEqual(['{S MERGEFIELD Total :«Total»}']);
 		expect(fields(await documentXml(complexField.bytes))).toEqual([

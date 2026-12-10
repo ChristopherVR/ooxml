@@ -46,7 +46,7 @@ describe('compileLatexEquation', () => {
 
 	it('keeps sibling order for an interleaved expression', () => {
 		const { mathml } = compileLatexEquation('a^2+b^2=c^2');
-		const plain = mathml.replaceAll(/<[^>]*>/gu, '');
+		const plain = new DOMParser().parseFromString(mathml, 'text/html').body.textContent;
 		expect(plain).toBe('a2+b2=c2');
 	});
 

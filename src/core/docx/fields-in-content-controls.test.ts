@@ -7,6 +7,7 @@ import { createDocument, type Paragraph, type TextRun } from './model';
 import { loadDocx } from './parse';
 import { saveDocx } from './save';
 import { WORD_NS } from './xml';
+import { stripTags } from '../test-support/markup';
 
 const run = (text: string, props = '') =>
 	`<w:r>${props && `<w:rPr>${props}</w:rPr>`}<w:t xml:space="preserve">${text}</w:t></w:r>`;
@@ -50,7 +51,7 @@ async function docx(body: string): Promise<Uint8Array> {
  */
 async function shape(bytes: Uint8Array): Promise<string> {
 	const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
-	return xml
+	const shaped = xml
 		.replace(/^.*<w:body>|<w:sectPr\/>.*$/gsu, '')
 		.replace(/<w:sdtPr>.*?<w:tag w:val="([^"]*)"\/>.*?<\/w:sdtPr>/gu, '[$1 ')
 		.replace(/<\/w:sdt>/gu, ']')
@@ -60,8 +61,8 @@ async function shape(bytes: Uint8Array): Promise<string> {
 		.replace(/<w:fldChar w:fldCharType="(\w+)"\/>/gu, '<$1>')
 		.replace(/<w:(?:t|instrText)(?: [^>]*)?>([^<]*)<\/w:(?:t|instrText)>/gu, '$1')
 		.replace(/<w:p(?: [^>]*)?>/gu, '(')
-		.replace(/<\/w:p>/gu, ')')
-		.replace(/<(?!begin>|separate>|end>)[^>]+>/gu, '');
+		.replace(/<\/w:p>/gu, ')');
+	return stripTags(shaped, /<(?!begin>|separate>|end>)[^>]+>/gu);
 }
 
 const SOURCE_SHAPE =

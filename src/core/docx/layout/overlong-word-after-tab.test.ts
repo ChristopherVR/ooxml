@@ -45,17 +45,17 @@ describe('a word wider than the line after the tabs that start it', () => {
 	it('breaks a field glued to its dots after the tab, not below it (36)', async () => {
 		const lines = await layout(r(filled) + r(' ') + tab + fillin('Remplissage') + r(dots), tabs36);
 		expect(lines[0]!.trim()).toBe(filled);
-		expect(lines[1]!.replace('\t', '').startsWith('Remplissage...')).toBe(true);
+		expect(lines[1]!.replaceAll('\t', '').startsWith('Remplissage...')).toBe(true);
 	});
 
 	it('breaks a single overlong word after a tab that starts the paragraph', async () => {
 		const lines = await layout(tab + r('Remplissage' + dots));
-		expect(lines[0]!.replace('\t', '').startsWith('Remplissage...')).toBe(true);
+		expect(lines[0]!.replaceAll('\t', '').startsWith('Remplissage...')).toBe(true);
 	});
 
 	it('takes the tab down with the word after a short text, and breaks it there', async () => {
 		const lines = await layout(r('abc') + tab + r('Remplissage' + dots));
 		expect(lines[0]!.trim()).toBe('abc');
-		expect(lines[1]!.replace('\t', '').startsWith('Remplissage...')).toBe(true);
+		expect(lines[1]!.replaceAll('\t', '').startsWith('Remplissage...')).toBe(true);
 	});
 });

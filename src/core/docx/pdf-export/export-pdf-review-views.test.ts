@@ -38,7 +38,7 @@ function painted(bytes: Uint8Array): string {
 		const start = match.index + match[0].length;
 		const length = Number(/\/Length (\d+)/.exec(match[1]!)?.[1]);
 		const content = inflateSync(bytes.subarray(start, start + length)).toString('latin1');
-		for (const op of content.matchAll(/\(((?:\.|[^\)])*)\) Tj/g)) text += `${op[1]}|`;
+		for (const op of content.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)) text += `${op[1]}|`;
 	}
 	return text;
 }
@@ -55,7 +55,9 @@ function lines(bytes: Uint8Array): string[] {
 		const start = match.index + match[0].length;
 		const length = Number(/\/Length (\d+)/.exec(match[1]!)?.[1]);
 		const content = inflateSync(bytes.subarray(start, start + length)).toString('latin1');
-		for (const op of content.matchAll(/1 0 0 -1 ([\d.]+) ([\d.]+) Tm[^(]*\(((?:\.|[^\)])*)\) Tj/g))
+		for (const op of content.matchAll(
+			/1 0 0 -1 ([\d.]+) ([\d.]+) Tm[^(]*\(((?:\\.|[^\\)])*)\) Tj/g,
+		))
 			found.push({ x: Number(op[1]), y: Number(op[2]), text: op[3]! });
 	}
 	const rows = new Map<number, { x: number; text: string }[]>();

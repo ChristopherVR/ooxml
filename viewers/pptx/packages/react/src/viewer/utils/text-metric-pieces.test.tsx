@@ -12,6 +12,16 @@ import { describe, expect, it } from 'vitest';
 
 import { renderTextSegments } from './text-paragraph-render';
 
+/** The text of rendered markup: its tags removed, again until nothing changes. */
+function textOf(html: string): string {
+	let previous: string;
+	do {
+		previous = html;
+		html = html.replace(/<[^>]+>/gu, '');
+	} while (html !== previous);
+	return html;
+}
+
 function markup(text: string, paragraph: TextSegment['paragraphProperties']): string {
 	const segment: TextSegment = {
 		text,
@@ -37,7 +47,7 @@ describe('react East Asian break pieces', () => {
 		expect(html).toContain('\u2060');
 		expect(html).toMatch(/display:inline-block;inline-size:0px[^>]*>。</u);
 		expect(html).toMatch(/word-spacing:[\d.]+px[^>]*> </u);
-		expect(html.replaceAll(/<[^>]+>/gu, '')).toBe('あいう\u2060。 えお');
+		expect(textOf(html)).toBe('あいう\u2060。 えお');
 	});
 
 	it('leaves Latin text and non-hanging marks alone', () => {
@@ -48,12 +58,12 @@ describe('react East Asian break pieces', () => {
 
 	it('inserts zero width spaces between East Asian characters with eaLnBrk="0"', () => {
 		const html = markup('用」ッ', { eaLineBreak: false });
-		expect(html.replaceAll(/<[^>]+>/gu, '')).toBe('用\u200B」\u200Bッ');
+		expect(textOf(html)).toBe('用\u200B」\u200Bッ');
 	});
 
 	it('changes nothing when neither flag is set', () => {
 		const html = markup('あいう。えお', {});
-		expect(html.replaceAll(/<[^>]+>/gu, '')).toBe('あいう。えお');
+		expect(textOf(html)).toBe('あいう。えお');
 	});
 });
 
@@ -77,7 +87,7 @@ function twoRuns(
 		],
 	} as unknown as PptxElement;
 	const html = renderToStaticMarkup(<>{renderTextSegments(element, '#000000')}</>);
-	return html.replaceAll(/<[^>]+>/gu, '');
+	return textOf(html);
 }
 
 describe('react East Asian breaks across runs (COM: PowerPoint ignores the boundary)', () => {

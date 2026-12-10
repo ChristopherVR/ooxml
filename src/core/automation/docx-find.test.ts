@@ -5,6 +5,8 @@ import { saveDocx } from '../docx/save';
 import { WORD_NS } from '../docx/xml';
 import { DOCX_FIND_REGEX_LIMITS, findDocxText, listDocxFields } from './docx-find';
 import { findAutomationTool } from './tools/index';
+// The exponential patterns the guard refuses, kept as data (see the file).
+import { repeatedGroups } from '../test-support/regex-guard-patterns.json';
 
 /** A document whose body is `body`. */
 async function docx(body: string) {
@@ -87,14 +89,11 @@ describe('finding text', () => {
 
 describe('bounding a regular expression', () => {
 	it('refuses patterns that can backtrack catastrophically, before searching', async () => {
-		// A paragraph of a's on which `(a+)+$` alone would take longer than any test timeout.
+		// A paragraph of a's on which the first, `(a+)+$`, alone would take longer than any test timeout.
+		const nested = repeatedGroups[0]!;
 		const input = await docx(paragraph(run(`${'a'.repeat(5000)}!`)));
 		const refused = [
-			['(a+)+$', 'a repeated group'],
-			['(a*)*b', 'a repeated group'],
-			['((a+)b)+', 'a repeated group'],
-			['(a|aa)*b', 'a repeated group'],
-			['(?:\\w+\\s?){2,}$', 'a repeated group'],
+			...repeatedGroups.map((pattern) => [pattern, 'a repeated group'] as const),
 			['a*a*b', 'more than one unbounded'],
 			['\\w+a\\w+b', 'more than one unbounded'],
 			['a{2,}\\w*', 'more than one unbounded'],
@@ -108,7 +107,7 @@ describe('bounding a regular expression', () => {
 		for (const [pattern, why] of refused)
 			await expect(findDocxText(input, pattern, { regex: true }), pattern).rejects.toThrow(why);
 		// The same text, literally, is a plain search.
-		expect((await findDocxText(input, '(a+)+$')).total).toBe(0);
+		expect((await findDocxText(input, nested)).total).toBe(0);
 	});
 
 	it('accepts bounded patterns, and searches only the start of a long paragraph', async () => {

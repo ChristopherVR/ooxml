@@ -2,6 +2,7 @@ import { insertDocxField } from '../../../automation/docx-fields';
 import { findDocxText } from '../../../automation/docx-find';
 import { createDocument } from '../../../docx/model';
 import { saveDocx } from '../../../docx/save';
+import { repeatedGroups } from '../../regex-guard-patterns.json';
 import type { SecurityCase } from '../case';
 
 async function refusal(work: Promise<unknown>): Promise<string> {
@@ -55,7 +56,7 @@ export const cases: readonly SecurityCase[] = [
 			const bytes = await saveDocx(model);
 			const found = await findDocxText(bytes, '\\w{1,10}\\w+;', { regex: true });
 			return {
-				nested: await refusal(findDocxText(bytes, '(a+)+$', { regex: true })),
+				nested: await refusal(findDocxText(bytes, repeatedGroups[0]!, { regex: true })),
 				stopped: found.unsearched > 0,
 			};
 		},

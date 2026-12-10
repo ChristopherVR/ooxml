@@ -84,6 +84,7 @@ describe('regular expressions cannot hang a recalculation', () => {
 		return value;
 	};
 
+	/* oxlint-disable security/no-exponential-regexp -- deliberate catastrophic patterns: Excel's REGEX functions must answer them, and these prove the formula engine's matcher does so in bounded time */
 	it('answers the patterns that backtrack exponentially in a backtracking matcher', () => {
 		expect(quick('REGEXTEST(REPT("a",30),"^(.*a){20}$b")')).toBe(false);
 		expect(quick('REGEXTEST(REPT("a",200),".*.*.*.*.*.*.*.*b")')).toBe(false);
@@ -99,4 +100,5 @@ describe('regular expressions cannot hang a recalculation', () => {
 		expect(quick('REGEXEXTRACT("xaab","(a*)*b",2)')).toBe('aa');
 		expect(quick('REGEXREPLACE(REPT("ab",3000),"((a|b)+)+","#")')).toBe('#');
 	});
+	/* oxlint-enable security/no-exponential-regexp */
 });

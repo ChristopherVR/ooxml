@@ -61,7 +61,7 @@ describe('comment text whitespace and inline characters', () => {
 	});
 
 	it.each([
-		original.replace('\t', ''),
+		original.replaceAll('\t', ''),
 		original.replace('A\nB', 'AB'),
 		original.replace('B\nC', 'BC'),
 		original.replace('lead', 'a\tb'),

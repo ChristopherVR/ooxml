@@ -24,11 +24,15 @@ async function savedText(page: Page, name: string) {
 	await saveButton(page).click();
 	const zip = await JSZip.loadAsync(await readFile((await (await pending).path())!));
 	const xml = await zip.file('word/document.xml')!.async('string');
-	return xml
+	let shaped = xml
 		.replace(new RegExp(`<w:bookmarkStart w:id="\\d+" w:name="${name}"/>`, 'g'), '[')
-		.replace(/<w:bookmarkEnd w:id="\d+"\/>/g, ']')
-		.replace(/<(?!\/?w:t\b)[^>]+>/g, '')
-		.replace(/<[^>]+>/g, '');
+		.replace(/<w:bookmarkEnd w:id="\d+"\/>/g, ']');
+	// Drop the other tags, again until nothing changes, so no pass leaves a tag behind.
+	for (let previous = ''; previous !== shaped;) {
+		previous = shaped;
+		shaped = shaped.replace(/<[^>]+>/g, '');
+	}
+	return shaped;
 }
 
 /** Selects `length` characters from `offset` in the paragraph the caret is in. */

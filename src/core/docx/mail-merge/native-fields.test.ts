@@ -30,7 +30,7 @@ it('renders the default Word 16 codes with multiline groups and literal spaces',
 		.join('');
 	const { model } = await template(
 		paragraph(complex(addressRuns)) +
-			paragraph(simple(escapeTemplate(wordGreeting).replace('\n', '&#xA;'), 'GreetingLine')),
+			paragraph(simple(escapeTemplate(wordGreeting).replaceAll('\n', '&#xA;'), 'GreetingLine')),
 	);
 	const data = {
 		records: [
