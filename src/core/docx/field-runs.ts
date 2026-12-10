@@ -59,9 +59,17 @@ export function applyFieldResult(run: TextRun, result: FieldResultInfo | undefin
 /**
  * Follows `w:fldChar` begin/separate/end markers across runs. Runs between `separate` and
  * `end` receive the innermost field's cached-result metadata. Share a tracker within one story.
+ * `owners` receives, for each run of a complex field (markers, instruction, result), the `begin`
+ * run of the innermost field it belongs to.
  */
-export function createFieldTracker() {
-	const stack: { instr: string; inResult: boolean; insideCode: boolean; locked?: boolean }[] = [];
+export function createFieldTracker(owners?: FieldOwners) {
+	const stack: {
+		instr: string;
+		inResult: boolean;
+		insideCode: boolean;
+		locked?: boolean;
+		begin: XmlElement;
+	}[] = [];
 	return (element: XmlElement): FieldResultInfo | undefined => {
 		const children = Array.from(element.childNodes).filter(isElement);
 		const open = stack.at(-1);
@@ -69,10 +77,12 @@ export function createFieldTracker() {
 			const instruction = runFieldInstruction(children);
 			if (instruction !== undefined) {
 				open.instr += instruction;
+				owners?.set(element, open.begin);
 				return undefined;
 			}
 		}
 		let result: FieldResultInfo | undefined;
+		let owner: XmlElement | undefined;
 		for (const child of children) {
 			if (named(child, 'fldChar')) {
 				const type = getW(child, 'fldCharType');
@@ -84,11 +94,13 @@ export function createFieldTracker() {
 						inResult: false,
 						insideCode: Boolean(parent && (parent.insideCode || !parent.inResult)),
 						...(locked !== undefined && { locked }),
+						begin: element,
 					});
+					owner ??= element;
 				} else if (type === 'separate') {
 					const top = stack.at(-1);
 					if (top) top.inResult = true;
-				} else if (type === 'end') stack.pop();
+				} else if (type === 'end') owner ??= stack.pop()?.begin;
 			} else {
 				const top = stack.at(-1);
 				if (isInstruction(child) && top && !top.inResult) top.instr += textContent(child);
@@ -114,11 +126,22 @@ export function createFieldTracker() {
 				}
 			}
 		}
+		owner ??= open?.begin;
+		if (owner) owners?.set(element, owner);
 		return result;
 	};
 }
 
-export type FieldResultMetadata = WeakMap<XmlElement, FieldResultInfo>;
+/** The `begin` run of the complex field each run belongs to (`createFieldTracker`). */
+export type FieldOwners = WeakMap<XmlElement, XmlElement>;
+
+/** One story's complex fields: the result metadata and the owning field of each run. */
+export interface FieldResultMetadata {
+	results: WeakMap<XmlElement, FieldResultInfo>;
+	owners: FieldOwners;
+	/** The model id given to each field, by its `begin` run, as the parser numbers them. */
+	ids: WeakMap<XmlElement, string>;
+}
 
 /**
  * Scan one story in XML order, including read-only nested table content that the model omits.
@@ -126,15 +149,19 @@ export type FieldResultMetadata = WeakMap<XmlElement, FieldResultInfo>;
  * own their cached content and cannot modify an enclosing complex field's tracking state.
  */
 export function storyFieldResults(container: XmlElement): FieldResultMetadata {
-	const metadata: FieldResultMetadata = new WeakMap();
-	const trackField = createFieldTracker();
+	const metadata: FieldResultMetadata = {
+		results: new WeakMap(),
+		owners: new WeakMap(),
+		ids: new WeakMap(),
+	};
+	const trackField = createFieldTracker(metadata.owners);
 	const visit = (element: XmlElement) => {
 		// A text box's own story is scanned when it is parsed as the container.
 		if (named(element, 'fldSimple') || (element !== container && named(element, 'txbxContent')))
 			return;
 		if (named(element, 'r')) {
 			const result = trackField(element);
-			if (result) metadata.set(element, result);
+			if (result) metadata.results.set(element, result);
 			return;
 		}
 		for (const child of Array.from(element.childNodes)) if (isElement(child)) visit(child);

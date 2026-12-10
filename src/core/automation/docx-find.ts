@@ -262,8 +262,9 @@ function resultOf(runs: readonly TextRun[]): string {
 /**
  * The fields of the paragraphs of every story, in document order, an outer field
  * before the fields nested in it: the run that starts each one (its `begin` marker, or the first
- * run of a simple field), its instruction and the text it shows. A field that spans paragraphs
- * is not listed. Bounded by `maxResults` (1 to 10,000, 1,000 by default).
+ * run of a simple field), its instruction, the text it shows and its id (`TextRun.fieldInstanceId`,
+ * as a document loaded from the same bytes gives it, which an editor's `reveal` takes). A field
+ * that spans paragraphs is not listed. Bounded by `maxResults` (1 to 10,000, 1,000 by default).
  */
 export async function listDocxFields(
 	bytes: Uint8Array,
@@ -276,9 +277,11 @@ export async function listDocxFields(
 			.sort((a, b) => a.from - b.from)
 			.map((span) => {
 				const simple = runs[span.from]!.field?.simple === true;
+				const fieldInstanceId = runs[span.from]!.fieldInstanceId;
 				return {
 					paragraphId: id,
 					runIndex: span.from,
+					...(fieldInstanceId && { fieldInstanceId }),
 					instruction: simple ? span.instr : instructionOf(runs, span.from, span.to),
 					// A simple field is all result; a complex one's lies between `separate` and `end`.
 					result: resultOf(

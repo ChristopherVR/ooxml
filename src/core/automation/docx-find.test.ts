@@ -208,6 +208,7 @@ describe('listing fields', () => {
 			{
 				paragraphId: 'p0',
 				runIndex: 1,
+				fieldInstanceId: 'p0:simple-field-0',
 				instruction: 'MERGEFIELD FirstName',
 				result: '«FirstName»',
 				simple: true,
@@ -215,6 +216,7 @@ describe('listing fields', () => {
 			{
 				paragraphId: 'p1',
 				runIndex: 0,
+				fieldInstanceId: 'p1:field-0',
 				instruction: 'IF { MERGEFIELD Status } = "open" "Yes" "No"',
 				result: 'Yes',
 				simple: false,
@@ -222,6 +224,7 @@ describe('listing fields', () => {
 			{
 				paragraphId: 'p1',
 				runIndex: 2,
+				fieldInstanceId: 'p1:field-1',
 				instruction: 'MERGEFIELD Status',
 				result: 'open',
 				simple: false,
@@ -229,6 +232,7 @@ describe('listing fields', () => {
 			{
 				paragraphId: 'p2',
 				runIndex: 0,
+				fieldInstanceId: 'p2:field-0',
 				instruction: 'IF { MERGEFIELD City } = "" "" "x"',
 				result: 'x',
 				simple: false,
@@ -236,6 +240,7 @@ describe('listing fields', () => {
 			{
 				paragraphId: 'p2',
 				runIndex: 2,
+				fieldInstanceId: 'p2:simple-field-0',
 				instruction: 'MERGEFIELD City',
 				result: '«City»',
 				simple: true,
@@ -243,6 +248,7 @@ describe('listing fields', () => {
 			{
 				paragraphId: 't3-r0c0p0',
 				runIndex: 0,
+				fieldInstanceId: 't3-r0c0p0:field-0',
 				instruction: 'DATE \\@ "yyyy"',
 				result: '2026',
 				simple: false,

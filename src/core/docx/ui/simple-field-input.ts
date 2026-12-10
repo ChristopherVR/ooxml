@@ -102,8 +102,12 @@ export function emptySimpleFieldResult(transform: Transform, from: number, to: n
 	if (!field || !schema.nodes.fieldMarker) return false;
 	const run = inlineNodeRun(transform.doc.nodeAt(from)!);
 	if (!run) return false;
-	// Result formatting and revisions do not belong to the structural markers.
-	const format = { ...(run.commentIds && { commentIds: run.commentIds }) };
+	// Result formatting and revisions do not belong to the structural markers; the field's id does,
+	// as loading gives it to an empty `w:fldSimple`'s markers.
+	const format = {
+		...(run.commentIds && { commentIds: run.commentIds }),
+		...(run.fieldInstanceId && { fieldInstanceId: run.fieldInstanceId }),
+	};
 	const markers = [
 		{
 			...format,

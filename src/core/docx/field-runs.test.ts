@@ -47,9 +47,9 @@ describe('nested complex field results', () => {
 			`${marker('begin')}${code(' QUOTE ')}${marker('separate')}${text('before')}${inner(text('1'))}${text('after')}${marker('end')}${text('outside')}`,
 		);
 		expect(resultRuns(loaded.model.blocks[0] as Paragraph)).toEqual([
-			{ text: 'before', field: { instr: 'QUOTE' } },
-			{ text: '1', field: { instr: 'PAGE' } },
-			{ text: 'after', field: { instr: 'QUOTE' } },
+			{ text: 'before', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
+			{ text: '1', field: { instr: 'PAGE' }, fieldInstanceId: 'p0:field-1' },
+			{ text: 'after', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
 			{ text: 'outside' },
 		]);
 		const pageResult = (loaded.model.blocks[0] as Paragraph).runs.find((run) => run.text === '1');
@@ -63,8 +63,15 @@ describe('nested complex field results', () => {
 			`${marker('begin')}${code(' IF ')}${inner(text('1'))}${code(' = 1 yes no ')}${marker('separate')}${text('yes')}${marker('end')}`,
 		);
 		const paragraph = loaded.model.blocks[0] as Paragraph;
-		expect(paragraph.runs).toContainEqual({ text: '', fieldCode: '1' });
-		expect(resultRuns(paragraph)).toEqual([{ text: 'yes', field: { instr: 'IF  = 1 yes no' } }]);
+		// The nested field's cached result, in the enclosing instruction, keeps the nested field's id.
+		expect(paragraph.runs).toContainEqual({
+			text: '',
+			fieldCode: '1',
+			fieldInstanceId: 'p0:field-1',
+		});
+		expect(resultRuns(paragraph)).toEqual([
+			{ text: 'yes', field: { instr: 'IF  = 1 yes no' }, fieldInstanceId: 'p0:field-0' },
+		]);
 	});
 
 	it('tags deleted nested cached results without losing their revision', async () => {
@@ -78,7 +85,11 @@ describe('nested complex field results', () => {
 			field: { instr: 'PAGE' },
 			revision: { kind: 'delete', id: '7', author: 'Ann' },
 		});
-		expect(runs[1]).toEqual({ text: 'after', field: { instr: 'QUOTE' } });
+		expect(runs[1]).toEqual({
+			text: 'after',
+			field: { instr: 'QUOTE' },
+			fieldInstanceId: 'p0:field-0',
+		});
 		const paragraph = loaded.model.blocks[0] as Paragraph;
 		const editedRuns = paragraph.runs.map((run) => ({
 			...run,
@@ -109,9 +120,9 @@ describe('nested complex field results', () => {
 		const reloaded = await loadDocx(saved);
 		const next = reloaded.model.blocks[0] as Paragraph;
 		expect(resultRuns(next)).toEqual([
-			{ text: 'before', field: { instr: 'QUOTE' } },
-			{ text: '2', field: { instr: 'PAGE' } },
-			{ text: 'changed', field: { instr: 'QUOTE' } },
+			{ text: 'before', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
+			{ text: '2', field: { instr: 'PAGE' }, fieldInstanceId: 'p0:field-1' },
+			{ text: 'changed', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
 		]);
 		expect(next.runs.filter((run) => run.fieldChar).map((run) => run.fieldChar)).toEqual([
 			'begin',

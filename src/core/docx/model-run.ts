@@ -154,7 +154,12 @@ export interface TextRun extends NumberTypography {
 	 * results of headers and footers (`refreshStyleRefFields`).
 	 */
 	field?: { instr: string; simple?: boolean };
-	/** Imported simple-field boundary identity, shared by its result runs; not an OOXML attribute. */
+	/**
+	 * Imported field identity, not an OOXML attribute and never written. A simple field's result
+	 * runs share `<paragraph id>:simple-field-<n>`; every run of a complex field (markers,
+	 * instruction, result) shares `<paragraph id>:field-<n>`, numbered in the paragraph of its
+	 * `begin`. A run of a nested field carries the innermost field's.
+	 */
 	fieldInstanceId?: string;
 	/** Structural flags on a simple wrapper or a complex marker, not cached-result formatting. */
 	fieldFlags?: { locked?: boolean; dirty?: boolean };

@@ -2,10 +2,12 @@
 // DOM-free.
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { everyControlSpan } from './content-control-spans';
+import { inlineRunProperties } from './inline-run-properties';
 
 /**
- * What a host asks the editor to bring into view: a simple field by its identity
- * (`TextRun.fieldInstanceId`), or a content control by its id or its tag (the first with it).
+ * What a host asks the editor to bring into view: a field by its identity
+ * (`TextRun.fieldInstanceId`, simple or complex: a complex field from its `begin` to its `end`),
+ * or a content control by its id or its tag (the first with it).
  */
 export type DocxRevealTarget =
 	| { fieldInstanceId: string }
@@ -24,7 +26,11 @@ export function revealRange(
 			const props = node.marks.find((mark) => mark.type.name === 'runProperties')?.attrs.props as
 				| { fieldInstanceId?: unknown }
 				| undefined;
-			if (props?.fieldInstanceId === target.fieldInstanceId)
+			// A complex field's markers keep their run properties in their `format` attribute.
+			const identity =
+				props?.fieldInstanceId ??
+				(!node.isText && node.attrs.format ? inlineRunProperties(node).fieldInstanceId : undefined);
+			if (identity === target.fieldInstanceId)
 				range = { from: range?.from ?? pos, to: pos + node.nodeSize };
 			return false;
 		});

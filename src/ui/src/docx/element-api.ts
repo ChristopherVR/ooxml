@@ -365,7 +365,7 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	}
 
 	/**
-	 * Scrolls to a simple field (`{ fieldInstanceId }`) or a content control (`{ contentControlId }`,
+	 * Scrolls to a field (`{ fieldInstanceId }`, simple or complex) or a content control (`{ contentControlId }`,
 	 * or `{ contentControlTag }` for the first with that tag) in the body, and in Print Layout
 	 * highlights it for a moment. Changes neither the document nor the selection. False when the
 	 * document has no such field or control.
