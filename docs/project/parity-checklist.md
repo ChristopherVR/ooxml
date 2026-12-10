@@ -2027,15 +2027,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the counts may differ), footnotes and endnotes (paired by reference, a missing note compared
       as empty), text boxes (linked chains in place; groups, WordArt and deleted drawings replaced
       whole), comments (both documents' comments kept with threads and formatting, as Word does),
-      moves within and across paragraphs and reformatted moves (`w:moveFrom`/`w:moveTo` with
-      their formatting changes), paragraph, table (grid, style, floating and cell flags) and
-      section formatting are tracked too, each with Word's per-part option (`compareHeaders`,
-      `compareFootnotes`, `compareTextBoxes`, `compareComments`, `compareMoves`,
-      `compareFormatting`). Open: formatting inside nested tables, original header or comment
-      content with its own relationships, drawings deleted from headers, footers and notes, a
-      section break ending on a table, and the odd and even pages setting (no OOXML revision
-      exists for it). Combine Documents, the Compare/Combine UI and the accessibility checker
-      remain open.
+      moves within paragraphs and across them where Word records them (`allTextMoves` for all),
+      reformatted moves, hyperlink changes (as Word, deleted and inserted), paragraph, table
+      (nested tables included, every table, row and cell property) and section formatting are
+      tracked too, each with Word's per-part option (`compareHeaders`, `compareFootnotes`,
+      `compareTextBoxes`, `compareComments`, `compareMoves`, `compareFormatting`). Deleted
+      content keeps the parts it relates to (pictures, charts, diagrams, embedded objects, links
+      in headers, notes and comments). Not representable in OOXML: the odd and even pages setting
+      and link to previous (handled as Word does). Combine Documents, the Compare/Combine UI and
+      the accessibility checker remain open.
 - [ ] **P1** Paste: Word's clipboard HTML pastes as real lists with Word's levels and formats, its
       paragraph styles where the document defines them, and Word-only run formatting
       (`docx/clipboard/`); a Paste Options button (or Ctrl) re-pastes as Keep Source Formatting,

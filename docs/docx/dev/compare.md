@@ -74,7 +74,9 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
   whose cells hold nested tables pair when their own text is the same; each cell's paragraphs
   and nested tables are then compared in place as in the body (text, run and paragraph
   formatting, rows, table, row and cell properties), and `listRevisions`, accepting and
-  rejecting reach into nested tables too. A table the result cannot be saved over is shown deleted and inserted
+  rejecting reach into nested tables too. A cell that gained or lost a nested table shows it
+  inserted or deleted whole, and a deleted row keeps the tables nested in its cells, shown
+  deleted. A table the result cannot be saved over is shown deleted and inserted
   whole, merged cells included: one whose rows the writer cannot restructure (merged cells,
   nested tables, tracked changes inside its cells in the source), one that gained or lost a
   column, or one whose rows of the same text are merged differently. Rejecting gives the original
@@ -91,15 +93,23 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
   the original defines is copied into the result so rejecting can restore it. Word 16 does not
   restore a table's caption or description when it rejects a table property change (its own
   Compare's results included): rejecting in this library restores them, rejecting in Word keeps
-  the revised ones.
+  the revised ones. Likewise, rejecting a row height change in Word restores the height as a
+  minimum (`atLeast`) even when it was exact, its own Compare's results included.
+- **Hyperlinks**: text that gained, lost or changed its link is shown deleted and inserted, as
+  Word 16 records it (OOXML has no tracked change for a link itself). A link shown wholly
+  inserted or deleted is written as a `HYPERLINK` field inside the change, as Word writes it,
+  since a `w:ins` or `w:del` cannot hold a `w:hyperlink`; a changed label inside an unchanged link
+  stays in its `w:hyperlink`, and the reader keeps tracked changes there.
 - Pictures, field markers, breaks and other non-text runs are compared whole, never split. A
   simple field (`w:fldSimple`) is marked through its result runs only: rejecting its insertion
   in Word removes the result text but keeps the field, which Word then updates.
-  A drawing deleted from the main story of the original (a picture, text box, shape, group or
-  WordArt) is carried into the result as the original wrote it, its pictures copied under new
-  part names; one whose relationships name anything but pictures (a chart, diagram, embedded
-  object or link), or one deleted from a header, footer or note, is not carried (a warning says
-  so, and `textBoxes` is listed when it held a box). A drawing whose box or shape text changed
+  A drawing deleted from the original (a picture, text box, shape, group, WordArt, chart,
+  diagram or embedded object, in the body, a header, a footer or a note) is carried into the
+  result as the original wrote it: every part it relates to (pictures, the chart and its
+  workbook, the diagram's parts, the embedded object) is copied under a new name with the parts
+  those relate to in turn, and its links are kept as written. Only a drawing the reader could not
+  line up with the original's XML is not carried (a warning says so, and `textBoxes` is listed
+  when it held a box). A drawing whose box or shape text changed
   is shown deleted and inserted whole unless the box is compared in place. Deleted text keeps its direct formatting and any style or list the revised
   document also defines. A revised paragraph whose runs carry formatting the writer cannot split
   (and, when the writer refuses a picture, every paragraph with a picture) is shown inserted
@@ -109,7 +119,7 @@ Comments are not revisions in OOXML, so the result holds the comments of both in
 does: each comment of the original stays on the same characters wherever they are unchanged or
 deleted (repeated paragraphs, edited paragraphs, tables and notes included), with its replies,
 its resolved state and its formatting, which is copied from the original's `w:comment` as
-written. An edited comment appears as the original and revised comment, not a tracked change.
+written, with its links and pictures (their parts copied under new names). An edited comment appears as the original and revised comment, not a tracked change.
 Accepting or rejecting text revisions does not resolve those comments, as in Word. A thread both
 documents have unchanged at the same characters is not repeated (dates are not compared).
 
@@ -117,21 +127,25 @@ documents have unchanged at the same characters is not repeated (dates are not c
 
 Matched headers and footers track text changes in their own parts. The match uses the section
 position and the default, first-page or even-page slot, not the file name. A shared part is
-compared once when its corresponding original references agree. In a single section, a plain
-header or footer added or removed is compared with an empty story. First-page and even-page
-slots require the corresponding page mode to be active in both documents. Accepting or rejecting
+compared once when its corresponding original references agree. A header or footer added where
+no section showed one before, or removed where none shows one after, is compared with an empty
+story. First-page and even-page slots require the corresponding page mode to be active in both
+documents; a story the original lacks in a slot that neither document shows anywhere is kept as
+revised, since no page shows it either way. Stories with pictures, charts, links or other
+content are compared like plain ones: what the original shows deleted is carried over with its
+parts as in the body. Accepting or rejecting
 can leave an empty referenced part, as in Word. When an enabled slot in a later section
-switches between inherited and explicit plain text, comparison tracks the two effective stories
-in an independent part. As in Word, that section retains the explicit override after accepting
+switches between inherited and explicit text (link to previous turned off or on), comparison
+tracks the two effective stories in an independent part. As in Word, that section retains the explicit override after accepting
 or rejecting, while subsequent inheriting sections follow it. Unrelated slots keep their links.
 When both effective stories are a single paragraph with one plain HTTP(S) hyperlink, comparison
 tracks changes to its label or destination as a whole field. An unchanged plain text run on either
 side stays outside the revisions. If the destination changes and a plain run on one side is edited,
 the text edit tracks separately when the link label and a plain run on the other side still match.
 At word granularity, one replacement on each side also tracks separately when both runs retain
-their surrounding text and spacing. Other neighbouring edits keep the override as revised.
-This does not copy other relationships or change the link in earlier sections.
-If several explicit slots share a revised part but used different plain parts before, the comparison
+their surrounding text and spacing. Other link edits are compared as text, each changed link shown deleted and inserted whole.
+This does not change the link in earlier sections.
+If several explicit slots share a revised part but used different parts before, the comparison
 makes one independently revisable copy per original story; each copy starts from the shared part,
 its relationships included. Slots that shared the same story in both inputs stay shared.
 
@@ -140,10 +154,10 @@ numbers of sections; the final sections pair with each other. A break only the r
 ends a paragraph shown inserted, and its section keeps its headers and footers untracked: rejecting
 the paragraph removes the break, and the text before it joins the following section, as in Word. A
 break only the original has ends a paragraph shown deleted that carries the original's section
-properties and its headers and footers, copied into new parts. A paragraph that gained or lost a
-break while its text matched is shown deleted and inserted whole, since paragraph properties cannot
-track a section. Original headers and footers with their own relationships cannot be copied that
-way and are reported.
+properties and its headers and footers, copied into new parts with the parts they relate to. A
+paragraph that gained or lost a break while its text matched is shown deleted and inserted whole,
+since paragraph properties cannot track a section. A break next to a table (after one, or ending a
+section that holds only a table) pairs the same way.
 
 Footnotes and endnotes pair at a unique position in unchanged paragraph text, even when Word
 renumbers the references. A plain note can also stay paired when the same-position paragraph
@@ -176,21 +190,29 @@ rejecting the old one.
 
 `notCompared` lists parts that the comparison did not cover in full, besides those turned off:
 
-| Part                  | What the result shows                                                                                                                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `headersAndFooters`   | A slot whose page mode or link to the previous section cannot be tracked, a shared part whose original stories are not plain, or a section only the original has whose headers have relationships.                                   |
-| `notes`               | Only when `compareFootnotes` is off, or a deleted reference sits in a story whose note could not be located.                                                                                                                         |
-| `comments`            | An original comment whose body refers to the comments part's relationships (a link or picture) keeps only its text, or a comment anchored on a deleted picture is dropped.                                                           |
-| `textBoxes`           | Only when `compareTextBoxes` is off, or a box could be neither compared in place nor shown deleted and inserted whole (a box deleted from a header, footer or note, or one whose drawing names a chart, diagram or embedded object). |
-| `moves`               | Only when `compareMoves` is off: moved text then shows as a deletion and an insertion.                                                                                                                                               |
-| `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.                                                                                                                   |
-| `tableFormatting`     | Formatting disabled, or a cell whose nested tables could not be compared in place (it gained or lost a nested table, or a nested table would be shown replaced).                                                                     |
-| `sections`            | Formatting disabled, a section break that ends on a table, or the even and odd headers setting differs (see below).                                                                                                                  |
+| Part                  | What the result shows                                                                                                                                                                                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `headersAndFooters`   | Sections whose breaks could not be paired, a header or footer whose drawing compatibility fallback has different text (kept as revised), a part shared by a header and a footer slot that needs splitting, or a drawing in a deleted story that could not be carried over. |
+| `notes`               | Only when `compareFootnotes` is off, or a deleted reference sits in a story whose note could not be located.                                                                                                                                                               |
+| `comments`            | Only when `compareComments` is off, or an original comment's body names a relationship the comparison could not copy (it keeps only its text) or its anchor could not be carried over.                                                                                     |
+| `textBoxes`           | Only when `compareTextBoxes` is off, or a box could be neither compared in place nor carried over (its story's drawings did not line up with the original's XML).                                                                                                          |
+| `moves`               | Only when `compareMoves` is off, or moved text Word 16 records as a move could not be recorded (see Moves above).                                                                                                                                                          |
+| `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.                                                                                                                                                         |
+| `tableFormatting`     | Formatting disabled, or a row whose cells do not line up with the original's while their nested tables differ, or a cell whose nested tables would be shown replaced rather than compared in place or inserted and deleted whole.                                          |
+| `sections`            | Formatting disabled, section breaks that could not be paired, a property change without a stable section boundary, or the even and odd headers setting differs (see below).                                                                                                |
 
 **Not representable:** different odd and even pages (`w:evenAndOddHeaders`) is a document setting
 in `settings.xml`, and OOXML has no tracked-change markup for settings. Word 16 keeps the
 original's setting in its result without a revision, so neither accepting nor rejecting gives
 both documents there; the comparison keeps the revised setting and lists `sections`.
+
+**Where Word differs:** a section's different first page (`w:titlePg`) is a section property and
+is tracked in `w:sectPrChange`, so accepting and rejecting here give either document. Word 16
+keeps the setting on when it accepts a change that turned it off (its own Compare's results
+included), so accepting in Word keeps the original's first-page header there. A link to the
+previous section's header (a missing `w:headerReference`) cannot be tracked either: as Word
+does, the comparison gives the section its own part showing both stories, so accepting or
+rejecting gives the right text and the section keeps its own (unlinked) header.
 
 Tracked page setup includes first-page and subsequent-page printer tray choices. Rejecting the
 change restores the original choices or removes an override if no tray was specified before.
@@ -211,7 +233,17 @@ reformatted spans (`revisionSpans`) as Word for eight pairs: word edits with par
 and removed, formatting changes, inputs with their own tracked changes, character granularity,
 table rows, a paragraph split in two, an inserted sentence that repeats the words around it and
 a deleted last paragraph.
-The pairs were compared with Word's moves detection off (`CompareMoves` false), since moves are
-not fully compared here. The results also open in Word with the same revision count, and rejecting
-them all in Word gives the original text. Each fixture result's accept-all and reject-all in the
-model give the revised and original body text (`compare.test.ts`).
+The pairs were compared with Word's moves detection off (`CompareMoves` false). The results also
+open in Word with the same revision count, and rejecting them all in Word gives the original text.
+Each fixture result's accept-all and reject-all in the model give the revised and original body
+text (`compare.test.ts`).
+
+The edge cases (nested tables, table properties, section breaks next to tables, moves, deleted
+charts, diagrams, embedded objects and pictures in every story, comments with links and pictures,
+headers unlinked, relinked, added or removed in any section, and hyperlink changes) were also
+checked by hand against Word 16 through its automation interface: pairs saved by Word, compared
+here, then each result opened in Word and accepted and rejected whole (`AcceptAllRevisions`,
+`RejectAllRevisions`), comparing the text, sections, headers, tables, shapes, comments and links
+Word reports with Word's own open of the revised and the original. Where Word's own Compare
+behaves differently (row height rules, captions, the different first page) the sections above say
+so.
