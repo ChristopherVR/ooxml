@@ -174,7 +174,35 @@ test('MCP registration says which word tools take a template', () => {
 	);
 	expect(descriptions.get('docx_inspect')).toContain('A .dotx template is read');
 	expect(descriptions.get('docx_set_run_text')).toContain('A .dotx template is read');
+	expect(descriptions.get('docx_export_pdf')).toContain('A .dotx template is exported');
 	expect(descriptions.get('docx_create')).not.toContain('.dotx');
+});
+
+test('the PDF export takes a template and leaves it unchanged', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'ooxml-template-export-'));
+	const tool = findAutomationTool('docx_export_pdf')!;
+	try {
+		const files = createFileOperations(root);
+		const source = await template('City');
+		await writeFile(join(root, 'letter.dotx'), source);
+		expect(
+			await runAutomationFileTool(files, tool, {
+				filePath: 'letter.dotx',
+				outputPath: 'letter.pdf',
+			}),
+		).toMatchObject({ filePath: 'letter.pdf', saved: true, report: { pages: 1 } });
+		expect(
+			new TextDecoder().decode((await readFile(join(root, 'letter.pdf'))).subarray(0, 5)),
+		).toBe('%PDF-');
+		expect(new Uint8Array(await readFile(join(root, 'letter.dotx')))).toEqual(source);
+		await writeFile(join(root, 'plain.dotx'), await createDocx(['City']));
+		await expect(
+			runAutomationFileTool(files, tool, { filePath: 'plain.dotx', outputPath: 'plain.pdf' }),
+		).rejects.toThrow('not a Word template');
+		expect((await readdir(root)).sort()).toEqual(['letter.dotx', 'letter.pdf', 'plain.dotx']);
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
 });
 
 test('MCP registration exposes the core tools with file paths and hints', async () => {

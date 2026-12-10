@@ -28,8 +28,8 @@ that has an editor open on screen can run the same tools against it with `create
 `ooxml-core/automation/node` adds the local filesystem: `runAutomationFileTool(files, tool, params)`
 runs a tool on a file confined to a root (reads never write, creates never overwrite, edits replace
 the source atomically unless `outputPath` is given, exports write a new file at the required
-`outputPath` and never overwrite; a Word read or edit tool also takes a `.dotx` template, read as
-the new document it makes, and an edit writes that document to `outputPath`, a new `.docx`, leaving
+`outputPath` and never overwrite; a Word read, edit or export tool also takes a `.dotx` template,
+read or exported as the new document it makes, and an edit writes that document to `outputPath`, a new `.docx`, leaving
 the template unchanged), and `registerAutomationTools(server, tools, { rootDir })` registers a list
 on an MCP SDK server with `filePath` (and `outputPath` for edits and exports), the read-only and
 destructive hints, JSON text results and tool errors. Core types that server structurally and never
