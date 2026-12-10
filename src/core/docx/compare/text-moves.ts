@@ -68,7 +68,7 @@ function trimEdges(runs: TextRun[]): [TextRun[], TextRun[], TextRun[]] {
 		first.text = first.text.slice(space.length);
 	}
 	const last = core.at(-1);
-	const end = last && !isAtomicRun(last) ? /\s+$/.exec(last.text)?.[0] : undefined;
+	const end = last && !isAtomicRun(last) ? last.text.slice(last.text.trimEnd().length) : undefined;
 	if (last && end) {
 		trail.unshift({ ...last, text: end });
 		last.text = last.text.slice(0, -end.length);

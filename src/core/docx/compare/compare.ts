@@ -172,13 +172,15 @@ export async function compareDocuments(
 		: new Map<string, CommentContent>();
 	// The writer refuses to re-split a paragraph whose runs carry properties it cannot rebuild;
 	// such a paragraph is compared again shown inserted whole, which keeps its runs as they are.
-	const sourceLayouts = new Map(
-		documentBlockLists(revisedDocument.model)
-			.flat()
-			.flatMap((block) =>
-				block.type === 'table' ? [[block.id, tableLayout(block)] as const] : [],
-			),
-	);
+	const sourceLayouts = new Map<string, string>();
+	const addLayouts = (blocks: Block[]): void => {
+		for (const block of blocks)
+			if (block.type === 'table') {
+				sourceLayouts.set(block.id, tableLayout(block));
+				for (const row of block.rows) for (const cell of row) addLayouts(cell.sourceBlocks ?? []);
+			}
+	};
+	addLayouts(documentBlockLists(revisedDocument.model).flat());
 	const whole = new Set<string>();
 	for (;;) {
 		const warnings = [...accepted];

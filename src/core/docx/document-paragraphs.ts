@@ -30,23 +30,53 @@ export function mapBlockParagraphs(
 	);
 }
 
+/**
+ * {@link mapBlockParagraphs}, also through the tables nested in cells (`sourceBlocks`): a cell's
+ * own paragraphs there are the mapped ones, matched by id.
+ */
+export function mapBlockParagraphsDeep(
+	blocks: Block[],
+	map: (paragraph: Paragraph) => Paragraph,
+): Block[] {
+	return blocks.map((block) => {
+		if (block.type === 'paragraph') return map(block);
+		return {
+			...block,
+			rows: block.rows.map((row) =>
+				row.map((cell) => {
+					const paragraphs = cell.paragraphs.map(map);
+					if (!cell.sourceBlocks) return { ...cell, paragraphs };
+					const byId = new Map(cell.paragraphs.map((item, index) => [item.id, paragraphs[index]!]));
+					const sourceBlocks = cell.sourceBlocks.map((item) =>
+						item.type === 'paragraph'
+							? (byId.get(item.id) ?? item)
+							: mapBlockParagraphsDeep([item], map)[0]!,
+					);
+					return { ...cell, paragraphs, sourceBlocks };
+				}),
+			),
+		};
+	});
+}
+
 /** Apply the same format operation across the body, tables, headers, footers and notes. */
 export function mapDocumentParagraphs(
 	model: DocumentModel,
 	map: (paragraph: Paragraph) => Paragraph,
+	mapBlocks: typeof mapBlockParagraphs = mapBlockParagraphs,
 ): DocumentModel {
 	const slots = <T extends object>(value: T): T =>
 		Object.fromEntries(
 			Object.entries(value as Record<string, { blocks: Block[] } | undefined>).map(
 				([key, content]) => [
 					key,
-					content ? { ...content, blocks: mapBlockParagraphs(content.blocks, map) } : content,
+					content ? { ...content, blocks: mapBlocks(content.blocks, map) } : content,
 				],
 			),
 		) as T;
 	return {
 		...model,
-		blocks: mapBlockParagraphs(model.blocks, map),
+		blocks: mapBlocks(model.blocks, map),
 		...(model.sections
 			? {
 					sections: model.sections.map((section) => ({
@@ -61,7 +91,7 @@ export function mapDocumentParagraphs(
 					footnoteSeparators: Object.fromEntries(
 						Object.entries(model.footnoteSeparators).map(([kind, note]) => [
 							kind,
-							{ ...note, blocks: mapBlockParagraphs(note.blocks, map) },
+							{ ...note, blocks: mapBlocks(note.blocks, map) },
 						]),
 					),
 				}
@@ -70,7 +100,7 @@ export function mapDocumentParagraphs(
 			? {
 					footnotes: model.footnotes.map((note) => ({
 						...note,
-						blocks: mapBlockParagraphs(note.blocks, map),
+						blocks: mapBlocks(note.blocks, map),
 					})),
 				}
 			: {}),
@@ -78,18 +108,27 @@ export function mapDocumentParagraphs(
 			? {
 					endnotes: model.endnotes.map((note) => ({
 						...note,
-						blocks: mapBlockParagraphs(note.blocks, map),
+						blocks: mapBlocks(note.blocks, map),
 					})),
 				}
 			: {}),
 	};
 }
 
-/** Editable revision stories, including direct Word text inside drawings. */
+/**
+ * Editable revision stories, including direct Word text inside drawings, and the tables nested in
+ * table cells (each cell's nested tables as one list; its own paragraphs are its table's).
+ */
 export function documentRevisionBlockLists(model: DocumentModel): Block[][] {
 	const lists = new Set(documentBlockLists(model));
 	for (const blocks of lists)
 		for (const block of blocks) {
+			if (block.type === 'table')
+				for (const row of block.rows)
+					for (const cell of row) {
+						const nested = cell.sourceBlocks?.filter((item) => item.type === 'table');
+						if (nested?.length) lists.add(nested);
+					}
 			const paragraphs =
 				block.type === 'paragraph'
 					? [block]
@@ -119,12 +158,15 @@ export function mapDocumentRevisionParagraphs(
 							...run,
 							image: {
 								...image,
-								textBoxContent: { ...content, blocks: mapBlockParagraphs(content.blocks, visit) },
+								textBoxContent: {
+									...content,
+									blocks: mapBlockParagraphsDeep(content.blocks, visit),
+								},
 							},
 						}
 					: run;
 			}),
 		};
 	};
-	return mapDocumentParagraphs(model, visit);
+	return mapDocumentParagraphs(model, visit, mapBlockParagraphsDeep);
 }

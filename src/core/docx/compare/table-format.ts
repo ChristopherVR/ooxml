@@ -29,8 +29,9 @@ function compareProperties<T extends object>(
 	write: (doc: XmlDocument, revision: Revision) => XmlElement | undefined,
 	read: (revision: Revision) => Partial<T> | undefined,
 	context: CompareContext,
+	force = false,
 ): Revision | undefined {
-	if (!context.compareFormatting || keys.every((key) => same(before[key], after[key])))
+	if (!context.compareFormatting || (!force && keys.every((key) => same(before[key], after[key]))))
 		return undefined;
 	const doc = parseXml('<w:' + local + ' xmlns:w="' + WORD_NS + '"/>');
 	const candidate: Revision = {
@@ -82,7 +83,12 @@ export function compareRowFormat(
 	);
 }
 
-export function compareCellFormat(before: TableCell, after: TableCell, context: CompareContext) {
+export function compareCellFormat(
+	before: TableCell,
+	after: TableCell,
+	context: CompareContext,
+	force = false,
+) {
 	return compareProperties(
 		before,
 		after,
@@ -92,7 +98,31 @@ export function compareCellFormat(before: TableCell, after: TableCell, context: 
 		(doc, revision) => priorCellSnapshot(doc, undefined, undefined, revision),
 		priorCellProperties,
 		context,
+		force,
 	);
+}
+
+/**
+ * Word 16 recognises a table's property change (`w:tblPrChange`, `w:tblGridChange`,
+ * `w:trPrChange`) only when its cells have a `w:tcPrChange` too, as its own Compare writes on
+ * every cell: each cell without one gets one recording its unchanged properties (counted once, as
+ * the table's one revision).
+ */
+export function markTableCells(table: Table, context: CompareContext): void {
+	const changed =
+		table.formatRevision ||
+		table.gridRevision ||
+		table.rowProperties?.some((row) => row.formatRevision);
+	if (!changed) return;
+	const counted = context.summary.formatChanges;
+	table.rows = table.rows.map((row) =>
+		row.map((cell) => {
+			if (cell.formatRevision) return cell;
+			const formatRevision = compareCellFormat(cell, cell, context, true);
+			return formatRevision ? { ...cell, formatRevision } : cell;
+		}),
+	);
+	context.summary.formatChanges = counted;
 }
 
 /** `w:tblGridChange` with the original column widths when the grid changed. */

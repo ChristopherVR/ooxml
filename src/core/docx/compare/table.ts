@@ -7,8 +7,10 @@ import {
 	compareRowFormat,
 	compareTableFormat,
 	compareCellFormat,
+	markTableCells,
 } from './table-format';
-import { keptRow, rowSteps, uniqueTextRows, type Row } from './table-rows';
+import { keptRow } from './kept-row';
+import { rowSteps, uniqueTextRows, type Row } from './table-rows';
 import { compareStoryTextBoxes } from './text-boxes';
 
 export { matchesRowsInPlace } from './table-rows';
@@ -197,6 +199,7 @@ export function compareTables(
 	if (grid) result.gridRevision = grid;
 	if (revised.rowProperties || properties.some((entry) => Object.keys(entry).length))
 		result.rowProperties = properties;
+	markTableCells(result, context);
 	if (!writable(result, revised, context)) {
 		Object.assign(context.summary, summary);
 		context.textBoxesMatched = textBoxesMatched;

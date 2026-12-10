@@ -269,7 +269,18 @@ function resolveRow(model: DocumentModel, id: string, remove: boolean): Document
 			}
 			table.rows.splice(index, 1);
 			table.rowProperties!.splice(index, 1);
-			if (!table.rows.length) blocks.splice(blockIndex, 1);
+			if (!table.rows.length) {
+				blocks.splice(blockIndex, 1);
+				// A nested table's list is derived from its cell: remove it there too.
+				for (const list of documentRevisionBlockLists(next))
+					for (const block of list)
+						if (block.type === 'table')
+							for (const cells of block.rows)
+								for (const cell of cells) {
+									const at = cell.sourceBlocks?.indexOf(table) ?? -1;
+									if (at >= 0) cell.sourceBlocks!.splice(at, 1);
+								}
+			}
 			return next;
 		}
 	throw new Error(`No table row revision with id ${id} was found.`);

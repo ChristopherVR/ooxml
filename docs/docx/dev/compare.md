@@ -71,8 +71,10 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
 - **Tables** are compared row by row: rows with the same text pair, the rows of a changed stretch
   pair by their words, paired rows are compared cell by cell, and the rest are tracked row
   insertions and deletions (`w:trPr/w:ins`, `w:trPr/w:del`) with their content marked. Rows
-  with nested tables are kept as they are when their text is the same, with their row and cell
-  property changes tracked. A table the result cannot be saved over is shown deleted and inserted
+  whose cells hold nested tables pair when their own text is the same; each cell's paragraphs
+  and nested tables are then compared in place as in the body (text, run and paragraph
+  formatting, rows, table, row and cell properties), and `listRevisions`, accepting and
+  rejecting reach into nested tables too. A table the result cannot be saved over is shown deleted and inserted
   whole, merged cells included: one whose rows the writer cannot restructure (merged cells,
   nested tables, tracked changes inside its cells in the source), one that gained or lost a
   column, or one whose rows of the same text are merged differently. Rejecting gives the original
@@ -81,7 +83,10 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
   original values, and a changed grid as `w:tblGridChange`. The fields compared are the table's
   width, layout, floating position, alignment, indent, borders, style, look and cell margins;
   the row's height, keep-together and header flags; the cell's width, alignment, text
-  direction, no-wrap and hide-mark flags, shading, borders and margins. A table style that only
+  direction, no-wrap and hide-mark flags, shading, borders and margins. Word 16 recognises a
+  table's property change only when its cells carry `w:tcPrChange` as well (its own Compare
+  writes one on every cell), so every cell of a table with a property change gets one, recording
+  its unchanged properties; it still counts as the table's one revision. A table style that only
   the original defines is copied into the result so rejecting can restore it. Properties the
   model does not read (table shading and caption, cell spacing, row alignment and hidden rows,
   fit-text cells) keep the revised values without a tracked change.
@@ -177,7 +182,7 @@ rejecting the old one.
 | `textBoxes`           | Only when `compareTextBoxes` is off, or a box could be neither compared in place nor shown deleted and inserted whole (a box deleted from a header, footer or note, or one whose drawing names a chart, diagram or embedded object). |
 | `moves`               | Only when `compareMoves` is off: moved text then shows as a deletion and an insertion.                                                                                                                                               |
 | `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.                                                                                                                   |
-| `tableFormatting`     | Formatting disabled, or the formatting inside a nested table changed (nested tables are read-only in the model).                                                                                                                     |
+| `tableFormatting`     | Formatting disabled, or a cell whose nested tables could not be compared in place (it gained or lost a nested table, or a nested table would be shown replaced).                                                                     |
 | `sections`            | Formatting disabled, a section break that ends on a table, or the even and odd headers setting differs (see below).                                                                                                                  |
 
 **Not representable:** different odd and even pages (`w:evenAndOddHeaders`) is a document setting

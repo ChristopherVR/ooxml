@@ -1,7 +1,5 @@
 import type { Table, TableCell } from '../model';
-import type { CompareContext } from './context';
 import { diffKeys } from './diff';
-import { compareCellFormat } from './table-format';
 import { rowKey } from './tokens';
 import type { CompareGranularity } from './types';
 
@@ -38,37 +36,6 @@ function similarity(a: Row, b: Row): number {
 }
 
 const nested = (row: Row) => row.some((cell) => cell.nestedTables?.length || cell.sourceBlocks);
-
-/** Content of a cell with nested tables, without the identities that differ between packages. */
-const nestedContent = (cell: TableCell) =>
-	JSON.stringify([cell.nestedTables, cell.sourceBlocks], (key, value) =>
-		key === 'id' ? undefined : value,
-	);
-
-/**
- * A row of the same text whose cells hold nested tables: kept as revised (nested tables are
- * read-only), with its cells' own property changes tracked when the cells line up.
- */
-export function keptRow(a: Row, b: Row, context: CompareContext): Row {
-	const lined =
-		a.length === b.length &&
-		a.every(
-			(cell, index) =>
-				cell.gridSpan === b[index]!.gridSpan && cell.verticalMerge === b[index]!.verticalMerge,
-		);
-	if (
-		context.compareFormatting &&
-		(!lined || a.some((cell, index) => nestedContent(cell) !== nestedContent(b[index]!)))
-	) {
-		context.omitted.add('tableFormatting');
-		context.warn('Formatting changes inside nested tables are kept as revised.');
-	}
-	if (!lined) return b;
-	return b.map((cell, index) => {
-		const formatRevision = compareCellFormat(a[index]!, cell, context);
-		return formatRevision ? { ...cell, formatRevision } : cell;
-	});
-}
 
 /** Rows that can be compared cell by cell: same cells, no nested tables. */
 function comparable(a: Row, b: Row): boolean {

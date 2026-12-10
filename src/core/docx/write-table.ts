@@ -1,5 +1,6 @@
 import { flatCellParagraphs, flatCells, flatRows } from './parse-content-control';
 import { patchCellFlags, patchTableFloating } from './write-table-extra-properties';
+import { writeTablePropertyRevisions, writeTrackedTable } from './write-property-revisions';
 import { expectDefined } from './expect-defined';
 import type { Block, Paragraph, Table, TableCell } from './model';
 import {
@@ -99,6 +100,7 @@ function writeNestedTables(
 			if (block.type === 'paragraph') before = paragraphs.get(block.id) ?? before;
 			else {
 				const table = writeTable(doc, block, makeW(doc, 'tbl'), undefined, writeParagraph, true);
+				writeTablePropertyRevisions(doc, block, table, undefined, undefined);
 				tc.insertBefore(table, before);
 				before = table;
 			}
@@ -109,7 +111,11 @@ function writeNestedTables(
 	}
 	next.forEach((table, index) => {
 		const node = nodes[index];
-		if (node && before[index]) writeTable(doc, table, node, before[index], writeParagraph, true);
+		const base = before[index];
+		if (node && base)
+			writeTrackedTable(doc, table, node, base, (resolved) =>
+				writeTable(doc, resolved, node, base, writeParagraph, true),
+			);
 	});
 }
 
