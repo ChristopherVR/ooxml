@@ -3,7 +3,12 @@ import type { DocxEditorElement } from '../../viewers/docx/packages/web-componen
 import { editorSelectionText, fileInput } from './helpers';
 import { fieldDocx } from './field-fixtures';
 
-type Field = { instruction: string; paragraphId: string; runIndex: number };
+type Field = {
+	instruction: string;
+	paragraphId: string;
+	runIndex: number;
+	fieldInstanceId?: string;
+};
 
 for (const simple of [true, false])
 	test(`an atomic ${simple ? 'simple' : 'complex'} field is selected whole by a click, reported, and deleted whole in Print Layout`, async ({
@@ -59,7 +64,24 @@ for (const simple of [true, false])
 		await page.mouse.click(point!.x, point!.y);
 		await expect.poll(() => editorSelectionText(editor)).toBe('Ann');
 		await expect.poll(fields).toHaveLength(1);
-		expect((await fields())[0]).toMatchObject({ instruction: 'AUTHOR', runIndex: 1 });
+		expect((await fields())[0]).toMatchObject({
+			instruction: 'AUTHOR',
+			runIndex: 1,
+			fieldInstanceId: simple ? 'p0:simple-field-0' : 'p0:field-0',
+		});
+
+		// The reported id brings the field into view: the highlight covers the clicked point.
+		const id = (await fields())[0]!.fieldInstanceId!;
+		expect(
+			await editor.evaluate(
+				(element, fieldInstanceId) => (element as DocxEditorElement).reveal({ fieldInstanceId }),
+				id,
+			),
+		).toBe(true);
+		const box = (await editor.locator('.dve-print-reveal').first().boundingBox())!;
+		expect(box.x).toBeLessThanOrEqual(point!.x);
+		expect(box.x + box.width).toBeGreaterThanOrEqual(point!.x);
+		await expect.poll(() => editorSelectionText(editor)).toBe('Ann');
 
 		// Right leaves the field; what is typed next goes after it, its result is unchanged.
 		await page.keyboard.press('ArrowRight');

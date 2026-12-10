@@ -90,7 +90,10 @@ export interface FieldSelection {
 	 * marker, or a simple field's first result run.
 	 */
 	runIndex: number;
-	/** A simple field's identity (`TextRun.fieldInstanceId`); complex fields have none. */
+	/**
+	 * The field's identity (`TextRun.fieldInstanceId`), for `reveal`: the outer field's for a
+	 * nested one. A complex field pasted in the editor has none.
+	 */
 	fieldInstanceId?: string;
 }
 

@@ -21,16 +21,16 @@ async function documentXml(bytes: Uint8Array): Promise<string> {
 const complexField = `<w:p><w:r><w:t xml:space="preserve">See </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> REF _Ref1 \\h </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Figure 1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t xml:space="preserve"> above.</w:t></w:r></w:p>`;
 
 describe('editable fields', () => {
-	it('models complex field markers and codes as runs', async () => {
+	it('models complex field markers and codes as runs, sharing one field id', async () => {
 		const loaded = await loadDocx(await docx(complexField));
 		const runs = (loaded.model.blocks[0] as Paragraph).runs;
 		expect(runs).toEqual([
 			{ text: 'See ' },
-			{ text: '', fieldChar: 'begin', bold: true },
-			{ text: '', fieldCode: ' REF _Ref1 \\h ' },
-			{ text: '', fieldChar: 'separate' },
-			{ text: 'Figure 1', field: { instr: 'REF _Ref1 \\h' } },
-			{ text: '', fieldChar: 'end' },
+			{ text: '', fieldChar: 'begin', bold: true, fieldInstanceId: 'p0:field-0' },
+			{ text: '', fieldCode: ' REF _Ref1 \\h ', fieldInstanceId: 'p0:field-0' },
+			{ text: '', fieldChar: 'separate', fieldInstanceId: 'p0:field-0' },
+			{ text: 'Figure 1', field: { instr: 'REF _Ref1 \\h' }, fieldInstanceId: 'p0:field-0' },
+			{ text: '', fieldChar: 'end', fieldInstanceId: 'p0:field-0' },
 			{ text: ' above.' },
 		]);
 	});
@@ -47,11 +47,29 @@ describe('editable fields', () => {
 		expect(xml).toMatch(
 			/Compare <\/w:t><\/w:r><w:r><w:rPr><w:b\/><\/w:rPr><w:fldChar w:fldCharType="begin"\/><\/w:r><w:r><w:instrText xml:space="preserve"> REF _Ref1 \\h <\/w:instrText><\/w:r><w:r><w:fldChar w:fldCharType="separate"\/><\/w:r><w:r><w:t>Figure 2<\/w:t><\/w:r><w:r><w:fldChar w:fldCharType="end"\/><\/w:r><w:r><w:t xml:space="preserve"> below.<\/w:t>/,
 		);
+		// The field id is the model's own: it is never written.
+		expect(xml).not.toContain('field-0');
 		const reloaded = await loadDocx(await loaded.save(next));
 		expect((reloaded.model.blocks[0] as Paragraph).runs[4]).toEqual({
 			text: 'Figure 2',
 			field: { instr: 'REF _Ref1 \\h' },
+			fieldInstanceId: 'p0:field-0',
 		});
+	});
+
+	it('keeps the source XML of a complex field the edit does not reach, writing no field id', async () => {
+		const input = await docx(complexField + '<w:p><w:r><w:t>Other</w:t></w:r></w:p>');
+		const loaded = await loadDocx(input);
+		expect(await loaded.save()).toEqual(input);
+		const [field, other] = loaded.model.blocks as Paragraph[];
+		const next = {
+			...loaded.model,
+			blocks: [field!, { ...other!, runs: [{ text: 'Changed' }] }],
+		};
+		const xml = await documentXml(await loaded.save(next));
+		expect(xml).toContain(complexField);
+		expect(xml).toContain('Changed');
+		expect(xml).not.toContain('field-0');
 	});
 
 	it('edits simple field results and keeps them in w:fldSimple', async () => {

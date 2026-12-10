@@ -78,7 +78,7 @@ export const docxTools: readonly AutomationTool[] = [
 	readTool({
 		name: 'docx_list_fields',
 		description:
-			'List the fields (MERGEFIELD, IF, DATE, form fields...) of every story (body, tables, headers, footers, notes, text boxes) in document order, an outer field before those nested in it: paragraphId (naming its story, as the edit tools take it), runIndex (the run starting the field), instruction (a nested field appears as {its instruction}), the text it shows and whether it is a simple field. Fields spanning paragraphs are not listed. Returns at most maxResults fields (default 1000) and the total.',
+			'List the fields (MERGEFIELD, IF, DATE, form fields...) of every story (body, tables, headers, footers, notes, text boxes) in document order, an outer field before those nested in it: paragraphId (naming its story, as the edit tools take it), runIndex (the run starting the field), fieldInstanceId (the id of the field in a document loaded from these bytes), instruction (a nested field appears as {its instruction}), the text it shows and whether it is a simple field. Fields spanning paragraphs are not listed. Returns at most maxResults fields (default 1000) and the total.',
 		format,
 		extensions,
 		input: { maxResults: z.number().int().min(1).max(10_000).optional() },

@@ -178,9 +178,25 @@ it('isolates nested and cross-paragraph cached lock state while dirty stays on m
 		.flatMap((block) => (block.type === 'paragraph' ? block.runs : []))
 		.filter((run) => run.text);
 	expect(runs).toEqual([
-		{ text: 'before', field: { instr: 'QUOTE' }, fieldFlags: { locked: true } },
-		{ text: '1', field: { instr: 'PAGE' }, fieldFlags: { locked: false } },
-		{ text: 'after', field: { instr: 'QUOTE' }, fieldFlags: { locked: true } },
+		// A field keeps the id of the paragraph it begins in, in the paragraphs it runs into.
+		{
+			text: 'before',
+			field: { instr: 'QUOTE' },
+			fieldFlags: { locked: true },
+			fieldInstanceId: 'p0:field-0',
+		},
+		{
+			text: '1',
+			field: { instr: 'PAGE' },
+			fieldFlags: { locked: false },
+			fieldInstanceId: 'p1:field-0',
+		},
+		{
+			text: 'after',
+			field: { instr: 'QUOTE' },
+			fieldFlags: { locked: true },
+			fieldInstanceId: 'p0:field-0',
+		},
 		{ text: 'outside' },
 	]);
 	const header = parseXml(

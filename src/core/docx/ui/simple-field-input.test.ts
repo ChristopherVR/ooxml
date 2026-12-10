@@ -36,6 +36,10 @@ it('retains an empty instruction independently from an adjacent identical simple
 		'end',
 	]);
 	expect(runs.find((run) => run.fieldCode)?.fieldCode).toBe('REF Target');
+	// The emptied field keeps its id on its markers, as loading an empty w:fldSimple gives it.
+	expect(
+		runs.filter((run) => run.fieldChar || run.fieldCode).map((run) => run.fieldInstanceId),
+	).toEqual(['first', 'first', 'first', 'first']);
 	expect(runs.find((run) => run.field)?.fieldInstanceId).toBe('second');
 	expect(replaceSimpleFieldResult(state, 2, 3, '')).toBeNull();
 });

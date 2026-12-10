@@ -37,16 +37,16 @@ describe('complex fields across paragraphs', () => {
 			p(start(' QUOTE ') + text('first')) + p(text('second') + marker('end') + text('outside')),
 		);
 		expect(results(loaded.model)).toEqual([
-			{ text: 'first', field: { instr: 'QUOTE' } },
-			{ text: 'second', field: { instr: 'QUOTE' } },
+			{ text: 'first', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
+			{ text: 'second', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
 			{ text: 'outside' },
 		]);
 		const edited = structuredClone(loaded.model);
 		paragraphs(edited)[1]!.runs[0]!.text = 'changed';
 		const reloaded = await loadDocx(await loaded.save(edited));
 		expect(results(reloaded.model)).toEqual([
-			{ text: 'first', field: { instr: 'QUOTE' } },
-			{ text: 'changed', field: { instr: 'QUOTE' } },
+			{ text: 'first', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
+			{ text: 'changed', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
 			{ text: 'outside' },
 		]);
 	});
@@ -60,9 +60,14 @@ describe('complex fields across paragraphs', () => {
 				p(marker('end') + text('after') + marker('end')),
 		);
 		expect(results(loaded.model)).toEqual([
-			{ text: 'before', field: { instr: 'QUOTE' } },
-			{ text: '1', field: { instr: 'PAGE' }, revision: { kind: 'delete', id: '7', author: 'Ann' } },
-			{ text: 'after', field: { instr: 'QUOTE' } },
+			{ text: 'before', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
+			{
+				text: '1',
+				field: { instr: 'PAGE' },
+				revision: { kind: 'delete', id: '7', author: 'Ann' },
+				fieldInstanceId: 'p1:field-0',
+			},
+			{ text: 'after', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
 		]);
 		const edited = structuredClone(loaded.model);
 		paragraphs(edited)[2]!.runs.find((run) => run.text === '1')!.text = '2';
@@ -85,10 +90,10 @@ describe('complex fields across paragraphs', () => {
 				p(text('after') + marker('end') + text('outside')),
 		);
 		expect(results(loaded.model)).toEqual([
-			{ text: 'before', field: { instr: 'QUOTE' } },
-			{ text: 'cell-before', field: { instr: 'QUOTE' } },
-			{ text: 'cell-after', field: { instr: 'QUOTE' } },
-			{ text: 'after', field: { instr: 'QUOTE' } },
+			{ text: 'before', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
+			{ text: 'cell-before', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
+			{ text: 'cell-after', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
+			{ text: 'after', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
 			{ text: 'outside' },
 		]);
 		const original = loaded.model.blocks[1]!;
@@ -99,7 +104,11 @@ describe('complex fields across paragraphs', () => {
 		const edited = structuredClone(loaded.model);
 		paragraphs(edited)[2]!.runs[0]!.text = 'changed-cell';
 		const reloaded = await loadDocx(await loaded.save(edited));
-		expect(results(reloaded.model)[2]).toEqual({ text: 'changed-cell', field: { instr: 'QUOTE' } });
+		expect(results(reloaded.model)[2]).toEqual({
+			text: 'changed-cell',
+			field: { instr: 'QUOTE' },
+			fieldInstanceId: 'p0:field-0',
+		});
 		const savedTable = reloaded.model.blocks[1]!;
 		if (savedTable.type !== 'table') throw new Error('Expected table');
 		expect(savedTable.rows[0]![0]!.nestedTables).toEqual(original.rows[0]![0]!.nestedTables);
@@ -114,8 +123,8 @@ describe('complex fields across paragraphs', () => {
 				p(text('outside')),
 		);
 		expect(results(loaded.model)).toEqual([
-			{ text: 'before', field: { instr: 'QUOTE' } },
-			{ text: 'cell-before', field: { instr: 'QUOTE' } },
+			{ text: 'before', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
+			{ text: 'cell-before', field: { instr: 'QUOTE' }, fieldInstanceId: 'p0:field-0' },
 			{ text: 'cell-after' },
 			{ text: 'outside' },
 		]);
@@ -136,7 +145,11 @@ describe('complex fields across paragraphs', () => {
 			field: { instr: 'AUTHOR', simple: true },
 			fieldInstanceId: 'p0:simple-field-0',
 		});
-		expect(results(loaded.model)).toContainEqual({ text: 'after', field: { instr: 'QUOTE' } });
+		expect(results(loaded.model)).toContainEqual({
+			text: 'after',
+			field: { instr: 'QUOTE' },
+			fieldInstanceId: 'p0:field-0',
+		});
 	});
 
 	it('isolates consecutive story containers and keeps standalone paragraph parsing local', () => {

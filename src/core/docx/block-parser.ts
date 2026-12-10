@@ -180,7 +180,14 @@ function parseRun(node: XmlElement, revision?: Revision): TextRun {
 function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetadata): Paragraph {
 	const props = first(node, 'pPr');
 	let simpleFieldIndex = 0;
-	const trackField = createFieldTracker();
+	let complexFieldIndex = 0;
+	// Without the story's scan, the fields of this paragraph are followed here.
+	const story: FieldResultMetadata = fields ?? {
+		results: new WeakMap(),
+		owners: new WeakMap(),
+		ids: new WeakMap(),
+	};
+	const trackField = createFieldTracker(story.owners);
 	const defaultRevisionSession = getW(node, 'rsidRDefault');
 	const parseInlineRun = (element: XmlElement, revision?: Revision): TextRun => {
 		const run = parseRun(element, revision);
@@ -190,7 +197,16 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 		const formattingSession = getW(element, 'rsidRPr');
 		if (formattingSession && /^[0-9a-f]{8}$/i.test(formattingSession))
 			run.formattingSessionId = formattingSession.toUpperCase();
-		return applyFieldResult(run, fields ? fields.get(element) : trackField(element));
+		const result = fields ? fields.results.get(element) : trackField(element);
+		// A complex field's identity, numbered in the paragraph where it is first met (its `begin`),
+		// shared by its markers, instruction and result: the innermost field's for a nested one.
+		const owner = story.owners.get(element);
+		if (owner) {
+			let fieldId = story.ids.get(owner);
+			if (!fieldId) story.ids.set(owner, (fieldId = `${id}:field-${complexFieldIndex++}`));
+			run.fieldInstanceId = fieldId;
+		}
+		return applyFieldResult(run, result);
 	};
 	const resolveInlineLink = (hyperlink: XmlElement) => {
 		if (!activeContext) return undefined;
@@ -278,11 +294,11 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 			// Empty text cannot carry a field mark in an editor. Reuse complex field markers
 			// so the instruction survives the model/editor round trip without visible text.
 			return [
-				{ text: '', fieldChar: 'begin', ...fieldState },
-				{ text: '', fieldCode: instr },
-				{ text: '', fieldChar: 'separate' },
-				...results,
-				{ text: '', fieldChar: 'end' },
+				{ text: '', fieldChar: 'begin', fieldInstanceId, ...fieldState },
+				{ text: '', fieldCode: instr, fieldInstanceId },
+				{ text: '', fieldChar: 'separate', fieldInstanceId },
+				...results.map((run) => ({ ...run, fieldInstanceId })),
+				{ text: '', fieldChar: 'end', fieldInstanceId },
 			];
 		}
 		return results.map((run) => ({ ...run, field, fieldInstanceId, ...fieldState }));

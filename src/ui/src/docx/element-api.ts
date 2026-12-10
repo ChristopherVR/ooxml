@@ -399,10 +399,10 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	}
 
 	/**
-	 * Scrolls to a simple field (`{ fieldInstanceId }`), a content control (`{ contentControlId }`,
-	 * or `{ contentControlTag }` for the first with that tag) or a paragraph (`{ paragraphId }`) in
-	 * the body, and in Print Layout highlights it for a moment. Changes neither the document nor
-	 * the selection. False when the document has no such target.
+	 * Scrolls to a field (`{ fieldInstanceId }`, simple or complex), a content control
+	 * (`{ contentControlId }`, or `{ contentControlTag }` for the first with that tag) or a paragraph
+	 * (`{ paragraphId }`) in the body, and in Print Layout highlights it for a moment. Changes
+	 * neither the document nor the selection. False when the document has no such target.
 	 */
 	reveal(target: DocxRevealTarget): boolean {
 		return revealTarget(this.core, target);
