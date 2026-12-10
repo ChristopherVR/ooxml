@@ -266,3 +266,20 @@ test('highlights the keyboard-focused message and system notice', async ({ page 
 		await notice.evaluate((element) => parseFloat(getComputedStyle(element).outlineWidth)),
 	).toBeGreaterThan(0);
 });
+
+test('message search matches composed and decomposed accents and preserves the posted text', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=search-accents-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	const posted = 'Cafe\u0301 planning';
+	await page.getByRole('textbox', { name: 'Message', exact: true }).fill(posted);
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await expect(page.getByText(posted, { exact: true })).toBeVisible();
+	const search = page.getByRole('searchbox', { name: 'Search messages', exact: true });
+	const results = page.getByRole('list', { name: 'Search results' });
+	await search.fill('CAFE');
+	await expect(results.getByText('No results', { exact: true })).toBeVisible();
+	await search.fill('CAFÉ');
+	await expect(results.getByText(posted, { exact: true })).toBeVisible();
+});

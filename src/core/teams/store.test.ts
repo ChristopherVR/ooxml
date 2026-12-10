@@ -803,4 +803,24 @@ describe('view projections', () => {
 		);
 		expect(hits.map((h) => h.channelId)).toEqual(['c']);
 	});
+
+	it('finds canonically equivalent accents without losing text, sender or filename distinctions', () => {
+		const posted = [
+			msg('text', 'Cafe\u0301 planning', 3, 'Ada'),
+			msg('sender', 'Planning', 2, 'Montréal'),
+			{
+				...msg('file', '', 1, 'Ada'),
+				attachments: [{ name: 'Résumé.xlsx', kind: 'xlsx' as const }],
+			},
+		];
+		const ids = (query: string) =>
+			searchMessages([ch('c')], () => posted, query).map((hit) => [
+				hit.message.id,
+				hit.attachmentName,
+			]);
+		expect(ids('  CAFÉ ')).toEqual([['text', undefined]]);
+		expect(ids('MONTRE\u0301AL')).toEqual([['sender', undefined]]);
+		expect(ids('RE\u0301SUME\u0301.XLSX')).toEqual([['file', 'Résumé.xlsx']]);
+		expect(ids('CAFE')).toEqual([]);
+	});
 });

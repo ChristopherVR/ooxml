@@ -193,6 +193,10 @@ export function allFilesOf(
 		.sort((a, b) => b.ts - a.ts);
 }
 
+function messageSearchKey(text: string): string {
+	return text.normalize().toLowerCase();
+}
+
 /** Case-insensitive search by message text, sender or shared filename; newest first, capped. */
 export function searchMessages(
 	channels: Channel[],
@@ -200,7 +204,7 @@ export function searchMessages(
 	query: string,
 	limit = 50,
 ): SearchHit[] {
-	const q = query.trim().toLowerCase();
+	const q = messageSearchKey(query.trim());
 	if (!q) return [];
 	const hits: SearchHit[] = [];
 	for (const c of channels) {
@@ -208,12 +212,12 @@ export function searchMessages(
 		for (const m of messagesOf(c.id)) {
 			if (m.deleted) continue;
 			const attachmentName = m.attachments.find((file) =>
-				file.name.toLowerCase().includes(q),
+				messageSearchKey(file.name).includes(q),
 			)?.name;
 			if (
 				attachmentName ||
-				m.text.toLowerCase().includes(q) ||
-				m.authorName.toLowerCase().includes(q)
+				messageSearchKey(m.text).includes(q) ||
+				messageSearchKey(m.authorName).includes(q)
 			)
 				hits.push({ channelId: c.id, channelName: c.name, message: m, attachmentName });
 		}
