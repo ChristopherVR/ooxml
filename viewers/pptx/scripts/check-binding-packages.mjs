@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 import { assertNoNodeOnlyModules } from '../../../scripts/checks/browser-bundle-guard.mjs';
 import { walkModuleGraph } from '../../../scripts/checks/module-graph.mjs';
+import { npmPackCapture } from '../../../scripts/checks/npm-pack-capture.mjs';
 import { declarationSyntaxErrors } from './declaration-syntax.mjs';
 import { toPublishManifest, readWorkspacePackages } from './publish-manifest.mjs';
 import {
@@ -45,12 +46,13 @@ const bindings = [...packages.slice(1)];
 // import from its flat FESM until the chat service starts.
 const aiHostBindings = new Set(['react', 'vue', 'vanilla', 'svelte', 'angular']);
 
-function run(command, args, cwd, capture = false) {
+function run(command, args, cwd, capture = false, options = {}) {
 	const result = spawnSync(command, args, {
 		cwd,
 		encoding: 'utf8',
 		stdio: capture ? 'pipe' : 'inherit',
 		env: { ...process.env, NODE_PATH: '' },
+		...options,
 	});
 	if (result.error) {
 		throw result.error;
@@ -64,9 +66,9 @@ function run(command, args, cwd, capture = false) {
 function npm(args, cwd, capture = false) {
 	if (process.platform === 'win32') {
 		const npmCli = join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
-		return run(process.execPath, [npmCli, ...args], cwd, capture);
+		return run(process.execPath, [npmCli, ...args], cwd, capture, npmPackCapture(args));
 	}
-	return run('npm', args, cwd, capture);
+	return run('npm', args, cwd, capture, npmPackCapture(args));
 }
 
 // `PptxI18nProvider` is exported from three React entries. Each entry is its own bundle, so a

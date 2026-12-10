@@ -8,6 +8,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { PACKAGES, isWorkspaceRange } from '../release/release-plan.mjs';
+import { npmPackCapture } from './npm-pack-capture.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies'];
@@ -32,12 +33,20 @@ for (const field of FIELDS) {
 		if (!isWorkspaceRange(range) || !dir) continue;
 		mkdirSync(tarballs, { recursive: true });
 		// Built already (CI builds the core before the viewers); packing must not rebuild it.
+		const args = [
+			'pack',
+			join(ROOT, dir),
+			'--pack-destination',
+			tarballs,
+			'--ignore-scripts',
+			'--json',
+		];
 		const [packed] = JSON.parse(
-			execFileSync(
-				'npm',
-				['pack', join(ROOT, dir), '--pack-destination', tarballs, '--ignore-scripts', '--json'],
-				{ encoding: 'utf8', shell: process.platform === 'win32' },
-			),
+			execFileSync('npm', args, {
+				encoding: 'utf8',
+				shell: process.platform === 'win32',
+				...npmPackCapture(args),
+			}),
 		);
 		manifest[field][dep] = `file:./.workspace/${packed.filename}`;
 		rewritten = true;

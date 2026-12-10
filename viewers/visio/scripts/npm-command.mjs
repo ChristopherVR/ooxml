@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { delimiter, dirname, resolve } from 'node:path';
 
+import { npmPackCapture } from '../../../scripts/checks/npm-pack-capture.mjs';
+
 // npm.cmd is not executable by execFileSync on Windows. Run npm's JavaScript
 // entry through Node, retaining argument boundaries without invoking a shell.
 export function npmCliPath(env = process.env) {
@@ -31,6 +33,7 @@ export function npmCliPath(env = process.env) {
 
 export function runNpm(args, options = {}) {
 	return execFileSync(process.execPath, [npmCliPath(options.env ?? process.env), ...args], {
+		...npmPackCapture(args),
 		...options,
 		shell: false,
 	});

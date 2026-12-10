@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compile } from 'svelte/compiler';
 import { forbiddenManifestEntries, undeclaredImports } from './check-published-refs.mjs';
+import { npmPackCapture } from '../../../scripts/checks/npm-pack-capture.mjs';
 
 /**
  * Packs the seven published packages (six self-contained framework packages and the server),
@@ -26,7 +27,12 @@ const run = (command, args, options = {}) => {
 	const executable = command === 'npm' && process.platform === 'win32' ? process.execPath : command;
 	const executableArgs =
 		command === 'npm' && process.platform === 'win32' ? [npmCli, ...args] : args;
-	const result = spawnSync(executable, executableArgs, { cwd: root, encoding: 'utf8', ...options });
+	const result = spawnSync(executable, executableArgs, {
+		cwd: root,
+		encoding: 'utf8',
+		...(command === 'npm' && npmPackCapture(args)),
+		...options,
+	});
 	if (result.status !== 0)
 		throw new Error(
 			`${command} ${args.join(' ')} failed${result.error ? `: ${result.error.message}` : ''}\n${result.stdout}\n${result.stderr}`,
