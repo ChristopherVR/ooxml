@@ -6,6 +6,7 @@ import { orderChildren } from './element-order';
 import type { Table, TableCell } from './model';
 import type { TableFloatingPosition } from './table-model';
 import { CELL_ORDER, TABLE_ORDER } from './write-table-properties';
+import { CELL_WRITTEN, patchWrittenProperties, TABLE_WRITTEN } from './table-written-properties';
 import { children, first, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 const POSITION: readonly [keyof TableFloatingPosition, string][] = [
@@ -61,13 +62,38 @@ export function patchTableFloating(
 	dropEmpty(node, props);
 }
 
-/** Brings the on/off cell flags `w:noWrap` and `w:hideMark` to the cell's values. */
+/** Brings the `w:tblPr` children the model keeps as written to the table's values. */
+export function patchTableWritten(doc: XmlDocument, node: XmlElement, next: Table, base?: Table) {
+	patchWrittenProperties(
+		doc,
+		node,
+		'tblPr',
+		TABLE_ORDER,
+		TABLE_WRITTEN,
+		next.writtenProperties,
+		base?.writtenProperties,
+	);
+}
+
+/**
+ * Brings the on/off cell flags `w:noWrap` and `w:hideMark`, and the children kept as written
+ * (`w:tcFitText`), to the cell's values.
+ */
 export function patchCellFlags(
 	doc: XmlDocument,
 	tc: XmlElement,
-	next: Pick<TableCell, 'noWrap' | 'hideMark'>,
-	base: Pick<TableCell, 'noWrap' | 'hideMark'> | undefined,
+	next: Pick<TableCell, 'noWrap' | 'hideMark' | 'writtenProperties'>,
+	base: Pick<TableCell, 'noWrap' | 'hideMark' | 'writtenProperties'> | undefined,
 ): void {
+	patchWrittenProperties(
+		doc,
+		tc,
+		'tcPr',
+		CELL_ORDER,
+		CELL_WRITTEN,
+		next.writtenProperties,
+		base?.writtenProperties,
+	);
 	for (const name of ['noWrap', 'hideMark'] as const) {
 		if (next[name] === base?.[name]) continue;
 		const props = propertiesOf(doc, tc, 'tcPr');

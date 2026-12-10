@@ -6,6 +6,7 @@ import type { TableRowProperties } from './table-model';
 import { fractionToThemeByte } from './theme-color';
 import { buildBorders, buildMargins } from './table-defaults';
 import { rowRevisionElement } from './write-revisions';
+import { appendWrittenProperties, CELL_WRITTEN, ROW_WRITTEN } from './table-written-properties';
 import { makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 const setW = (element: XmlElement, name: string, value: string): void =>
@@ -59,6 +60,7 @@ export function buildCellProperties(doc: XmlDocument, cell: TableCell): XmlEleme
 	const margins = cell.margins && buildMargins(doc, cell.margins, 'tcMar');
 	if (margins) tcPr.appendChild(margins);
 	if (cell.textDirection) tcPr.appendChild(withVal(doc, 'textDirection', cell.textDirection));
+	appendWrittenProperties(doc, tcPr, CELL_WRITTEN, cell.writtenProperties);
 	if (cell.verticalAlign) tcPr.appendChild(withVal(doc, 'vAlign', cell.verticalAlign));
 	if (cell.hideMark !== undefined)
 		tcPr.appendChild(withVal(doc, 'hideMark', cell.hideMark ? '1' : '0'));
@@ -100,6 +102,7 @@ export function buildRowProperties(
 		if (!row.header) setW(header, 'val', '0');
 		trPr.appendChild(header);
 	}
+	appendWrittenProperties(doc, trPr, ROW_WRITTEN, row?.writtenProperties);
 	if (row?.revision) trPr.appendChild(rowRevisionElement(doc, row.revision));
 	return trPr.childNodes.length ? trPr : undefined;
 }

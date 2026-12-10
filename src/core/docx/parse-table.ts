@@ -33,6 +33,12 @@ import type { Twips } from './units';
 import { parseShadingFill, parseShadingThemeFill, parseTableBorders } from './table-borders';
 import { parseTableFloating } from './parse-table-floating';
 import { parseCellMargins } from './table-margins';
+import {
+	CELL_WRITTEN,
+	ROW_WRITTEN,
+	TABLE_WRITTEN,
+	readWrittenProperties,
+} from './table-written-properties';
 
 const dxa = parseTwips;
 
@@ -159,6 +165,8 @@ function parseCell(
 	if (borders) result.borders = borders;
 	const margins = parseCellMargins(first(props, 'tcMar'));
 	if (margins) result.margins = margins;
+	const written = readWrittenProperties(props, CELL_WRITTEN);
+	if (written) result.writtenProperties = written;
 	const cellFormatRevision = parsePropertyChange(props, 'tcPrChange', 'tcPr', 'cellChange');
 	if (cellFormatRevision) result.formatRevision = cellFormatRevision;
 	const cellRevision = parseCellRevision(props);
@@ -272,6 +280,8 @@ function parseRowProperties(row: XmlElement): TableRowProperties {
 		result.heightRule = getW(height, 'hRule') === 'exact' ? 'exact' : 'atLeast';
 	}
 	if (onOffElement(first(trPr, 'cantSplit'))) result.cantSplit = true;
+	const written = readWrittenProperties(trPr, ROW_WRITTEN);
+	if (written) result.writtenProperties = written;
 	const header = onOffElement(first(trPr, 'tblHeader'));
 	if (header !== undefined) result.header = header;
 	const revision = rowRevision(trPr);
@@ -341,6 +351,8 @@ export function parseTable(
 	if (look) table.look = look;
 	const cellMargins = parseCellMargins(first(tblPr, 'tblCellMar'));
 	if (cellMargins) table.cellMargins = cellMargins;
+	const written = readWrittenProperties(tblPr, TABLE_WRITTEN);
+	if (written) table.writtenProperties = written;
 	const tableFormatRevision = parsePropertyChange(tblPr, 'tblPrChange', 'tblPr', 'tableChange');
 	if (tableFormatRevision) table.formatRevision = tableFormatRevision;
 	// `w:tblGridChange` carries only an id; Word writes it with the table's property change.

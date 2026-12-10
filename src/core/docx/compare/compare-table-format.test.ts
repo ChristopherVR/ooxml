@@ -101,6 +101,43 @@ describe('compareDocuments table properties', () => {
 		expect(firstTable(rejected).rows[0]![0]![flag]).toBe(true);
 	});
 
+	const written = (model: DocumentModel) => {
+		const table = firstTable(model);
+		return {
+			table: table.writtenProperties,
+			row: table.rowProperties?.[0]?.writtenProperties,
+			cell: table.rows[0]![0]!.writtenProperties,
+		};
+	};
+	it.each([
+		['table shading', '<w:shd w:val="clear" w:color="auto" w:fill="FFFF00"/>', '', ''],
+		[
+			'caption and description',
+			'<w:tblCaption w:val="Prices"/><w:tblDescription w:val="List"/>',
+			'',
+			'',
+		],
+		['table cell spacing', '<w:tblCellSpacing w:w="60" w:type="dxa"/>', '', ''],
+		['row alignment', '', '<w:jc w:val="center"/>', ''],
+		['row cell spacing', '', '<w:tblCellSpacing w:w="40" w:type="dxa"/>', ''],
+		['a hidden row', '', '<w:hidden/>', ''],
+		['a fit-text cell', '', '', '<w:tcFitText/>'],
+	])('tracks and restores %s', async (_name, tblPr, trPr, tcPr) => {
+		const table = tbl(tblPr, grid(2000, 2000), row(['A1', 'B1'], tcPr, trPr) + row(['A2', 'B2']));
+		const plain = tbl('', grid(2000, 2000), plainRows);
+		const changed = (await loadDocx(await docx(table))).model;
+		expect(Object.values(written(changed)).some(Boolean)).toBe(true);
+		for (const [original, revised] of [
+			[plain, table],
+			[table, plain],
+		] as const) {
+			const { result, accepted, rejected } = await compareBoth(original, revised);
+			expect(listRevisions(result.model).map((entry) => entry.kind)).toEqual(['tableChange']);
+			expect(written(accepted)).toEqual(written((await loadDocx(await docx(revised))).model));
+			expect(written(rejected)).toEqual(written((await loadDocx(await docx(original))).model));
+		}
+	});
+
 	it('shows a row merged differently as deleted and inserted', async () => {
 		const { accepted, rejected } = await compareBoth(
 			tbl(

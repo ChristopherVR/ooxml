@@ -3,7 +3,11 @@
 // split) by patching the source `w:tbl`: a row or cell that survives keeps its element, so every
 // property the model does not hold (unknown `tblPr`, `trPr` and `tcPr` children, extension
 // attributes) stays; only the grid, spans, widths, merges and the cells the edit created change.
-import { patchCellFlags, patchTableFloating } from './write-table-extra-properties';
+import {
+	patchCellFlags,
+	patchTableFloating,
+	patchTableWritten,
+} from './write-table-extra-properties';
 import { flatCellParagraphs, flatCells, flatRows } from './parse-content-control';
 import type { Paragraph, Table, TableCell } from './model';
 import { buildCellProperties } from './table-cell-write';
@@ -295,6 +299,7 @@ export function writeRestructuredTable(
 	moveBookmarkEdges(doc, [...removedRows, ...removedCells]);
 	patchTableProperties(doc, table, node, base);
 	patchTableFloating(doc, node, table.floating, base?.floating);
+	patchTableWritten(doc, node, table, base);
 	patchTableMargins(doc, table, node, base);
 	patchTableGrid(doc, node, table, base);
 	return node;

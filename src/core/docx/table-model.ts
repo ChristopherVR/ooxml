@@ -91,6 +91,8 @@ export interface TableRowProperties {
 	cantSplit?: boolean;
 	/** `w:tblHeader`: the row repeats at the top of each page the table continues onto. */
 	header?: boolean;
+	/** `w:trPr` children kept as written: cell spacing, alignment (`w:jc`) and `w:hidden`. */
+	writtenProperties?: import('./table-written-properties').WrittenProperties;
 	/** `w:trPr/w:ins` or `w:trPr/w:del`: the whole row is a tracked insertion or deletion. */
 	revision?: import('./model-run').Revision;
 	/** `w:trPr/w:trPrChange`: a tracked row-property formatting change. */
@@ -126,6 +128,8 @@ export interface TableCell {
 	shadingThemeFill?: ThemeColorReference;
 	borders?: TableBorders;
 	margins?: TableCellMargins;
+	/** `w:tcPr` children kept as written: `w:tcFitText`. */
+	writtenProperties?: import('./table-written-properties').WrittenProperties;
 	/** Tables nested directly in this cell's XML, preserved but read-only in the editor. */
 	nestedTables?: NestedTablePreview[];
 	/** Parsed OOXML child order for cells containing nested tables. Read-only source content. */

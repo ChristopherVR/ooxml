@@ -4,10 +4,11 @@ import { buildCellProperties, buildRowProperties } from './table-cell-write';
 import { buildBorders } from './table-defaults';
 import { patchMarginProperties } from './write-table-margins';
 import { orderChildren } from './element-order';
+import { patchWrittenProperties, ROW_WRITTEN } from './table-written-properties';
 import { children, first, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 import { isStVerticalJc } from './generated/wml-simple-types';
 
-const ROW_ORDER = [
+export const ROW_ORDER = [
 	'cnfStyle',
 	'divId',
 	'gridBefore',
@@ -85,7 +86,16 @@ export function patchRowProperties(
 		const replacement = built && first(built, name);
 		if (replacement) props.appendChild(replacement);
 	}
-	orderChildren(props, ROW_ORDER);
+	patchWrittenProperties(
+		doc,
+		tr,
+		'trPr',
+		ROW_ORDER,
+		ROW_WRITTEN,
+		next?.writtenProperties,
+		base?.writtenProperties,
+	);
+	if (props.parentNode) orderChildren(props, ROW_ORDER);
 }
 
 /** Updates table defaults without replacing borders, style, look or extension XML. */

@@ -81,15 +81,17 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
   table back and accepting the revised one.
 - **Table properties** are tracked as `w:tblPrChange`, `w:trPrChange` and `w:tcPrChange` with the
   original values, and a changed grid as `w:tblGridChange`. The fields compared are the table's
-  width, layout, floating position, alignment, indent, borders, style, look and cell margins;
-  the row's height, keep-together and header flags; the cell's width, alignment, text
-  direction, no-wrap and hide-mark flags, shading, borders and margins. Word 16 recognises a
+  width, layout, floating position, alignment, indent, borders, style, look, cell margins,
+  shading, cell spacing, caption and description; the row's height, keep-together and header
+  flags, alignment, cell spacing and hidden flag; the cell's width, alignment, text direction,
+  no-wrap, hide-mark and fit-text flags, shading, borders and margins. Word 16 recognises a
   table's property change only when its cells carry `w:tcPrChange` as well (its own Compare
   writes one on every cell), so every cell of a table with a property change gets one, recording
   its unchanged properties; it still counts as the table's one revision. A table style that only
-  the original defines is copied into the result so rejecting can restore it. Properties the
-  model does not read (table shading and caption, cell spacing, row alignment and hidden rows,
-  fit-text cells) keep the revised values without a tracked change.
+  the original defines is copied into the result so rejecting can restore it. Word 16 does not
+  restore a table's caption or description when it rejects a table property change (its own
+  Compare's results included): rejecting in this library restores them, rejecting in Word keeps
+  the revised ones.
 - Pictures, field markers, breaks and other non-text runs are compared whole, never split. A
   simple field (`w:fldSimple`) is marked through its result runs only: rejecting its insertion
   in Word removes the result text but keeps the field, which Word then updates.

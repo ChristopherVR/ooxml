@@ -1,5 +1,9 @@
 import { flatCellParagraphs, flatCells, flatRows } from './parse-content-control';
-import { patchCellFlags, patchTableFloating } from './write-table-extra-properties';
+import {
+	patchCellFlags,
+	patchTableFloating,
+	patchTableWritten,
+} from './write-table-extra-properties';
 import { writeTablePropertyRevisions, writeTrackedTable } from './write-property-revisions';
 import { expectDefined } from './expect-defined';
 import type { Block, Paragraph, Table, TableCell } from './model';
@@ -157,6 +161,7 @@ export function writeTable(
 	assertNoDescriptorEdits(table, base);
 	patchTableProperties(doc, table, node, base);
 	patchTableFloating(doc, node, table.floating, base?.floating);
+	patchTableWritten(doc, node, table, base);
 	patchTableMargins(doc, table, node, base);
 	const structural = base && JSON.stringify(layout(table)) !== JSON.stringify(layout(base));
 	if (structural && !canEditTableStructure(node))

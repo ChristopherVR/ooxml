@@ -24,6 +24,7 @@ export const TABLE_PROPERTY_KEYS = [
 	'style',
 	'look',
 	'cellMargins',
+	'writtenProperties',
 ] as const satisfies readonly (keyof Table)[];
 /** Row fields a `w:trPr` snapshot restores. */
 export const ROW_PROPERTY_KEYS = [
@@ -31,6 +32,7 @@ export const ROW_PROPERTY_KEYS = [
 	'heightRule',
 	'cantSplit',
 	'header',
+	'writtenProperties',
 ] as const satisfies readonly (keyof TableRowProperties)[];
 /** Cell fields a `w:tcPr` snapshot restores; merges and widths of the grid stay as they are. */
 export const CELL_PROPERTY_KEYS = [
@@ -45,6 +47,7 @@ export const CELL_PROPERTY_KEYS = [
 	'shadingThemeFill',
 	'borders',
 	'margins',
+	'writtenProperties',
 ] as const satisfies readonly (keyof TableCell)[];
 
 /**

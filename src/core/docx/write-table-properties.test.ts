@@ -18,9 +18,9 @@ describe('existing table property edits', () => {
 		table.cellMargins = { ...table.cellMargins, top: signedTwips(144) };
 		const saved = await loaded.save(model);
 		const xml = await (await JSZip.loadAsync(saved)).file('word/document.xml')!.async('string');
-		expect(xml).not.toMatch(/<w:(cantSplit|trHeight|tblHeader)/);
+		// `w:hidden` is kept as written in the model, so clearing the row's properties removes it.
+		expect(xml).not.toMatch(/<w:(cantSplit|trHeight|tblHeader|hidden)/);
 		for (const preserved of [
-			'<w:hidden',
 			'<w:noWrap',
 			'<w:tblLayout w:type="fixed"',
 			'<w:start w:w="80"',

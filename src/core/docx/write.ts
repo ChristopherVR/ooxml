@@ -28,6 +28,7 @@ import { twips as twipsOf, twipsToPixels } from './units';
 import { deepEqual } from './deep-equal';
 import { parseSectionPaper } from './sections';
 import { buildCellProperties, buildRowProperties } from './table-cell-write';
+import { patchTableWritten } from './write-table-extra-properties';
 import { orderSectionProperties } from './element-order';
 import { applySectionEdits } from './write-sections';
 import { setAttribute, writeParagraphImpl } from './write-paragraph';
@@ -47,6 +48,7 @@ function createTable(
 	const { tblPr, tblGrid } = buildNewTableProperties(doc, table, contentWidthTwips);
 	node.appendChild(tblPr);
 	node.appendChild(tblGrid);
+	patchTableWritten(doc, node, table);
 	const columns = tableColumnCount(table);
 	const grid = newTableGridWidths(table, contentWidthTwips);
 	table.rows.forEach((row, rowIndex) => {

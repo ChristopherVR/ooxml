@@ -129,6 +129,11 @@ export interface Table {
 	look?: import('./table-model').TableLook;
 	/** Default cell margins (`w:tblCellMar`); cells' own `w:tcMar` override them. */
 	cellMargins?: import('./table-model').TableCellMargins;
+	/**
+	 * `w:tblPr` children kept as written: shading (`w:shd`), cell spacing (`w:tblCellSpacing`),
+	 * caption and description (`w:tblCaption`, `w:tblDescription`).
+	 */
+	writtenProperties?: import('./table-written-properties').WrittenProperties;
 	/** Per-row properties, parallel to `rows` (read from `w:trPr`; preserved on save). */
 	rowProperties?: import('./table-model').TableRowProperties[];
 	/** `w:tblPr/w:tblPrChange`: a tracked table-property formatting change. */
