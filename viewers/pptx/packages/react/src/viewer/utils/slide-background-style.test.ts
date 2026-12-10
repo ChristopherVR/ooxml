@@ -23,6 +23,34 @@ describe('getReactSlideBackgroundStyle', () => {
 			'--pptx-slide-bg-color': '#123456',
 			'--pptx-slide-bg-image': 'url(data:image/png;base64,abc)',
 			'--pptx-slide-bg-repeat': 'no-repeat',
+			'--pptx-slide-bg-x': '0px',
+			'--pptx-slide-bg-y': '0px',
+		});
+	});
+
+	it('passes signed slide image offsets to background-filled shapes', () => {
+		const style = getReactSlideBackgroundStyle(
+			{
+				id: 'slide-1',
+				rId: 'rId1',
+				slideNumber: 1,
+				elements: [],
+				backgroundImage: 'data:image/png;base64,abc',
+				backgroundImageProperties: {
+					fillRectLeft: 0.25,
+					fillRectRight: -0.25,
+					fillRectTop: -0.2,
+					fillRectBottom: 0.2,
+				},
+			},
+			{ widthPx: 960, heightPx: 540 },
+		);
+
+		expect(style).toMatchObject({
+			'--pptx-slide-bg-x': '240px',
+			'--pptx-slide-bg-y': '-108px',
+			backgroundImage: undefined,
+			backgroundSize: '100% 100%',
 		});
 	});
 
