@@ -153,13 +153,20 @@ export function mountProfile({ beforeSwitch, changed }) {
 		form.querySelector('[data-cancel]').onclick = () => $('dialog').close();
 		form.onsubmit = (event) => {
 			event.preventDefault();
-			try {
-				if (photoLoading) return;
-				updateProfile({ ...Object.fromEntries(new FormData(form)), photo });
-				$('dialog').close();
-			} catch (error) {
-				feedback.textContent = error.message;
+			if (photoLoading) return;
+			const name = form.elements.namedItem('name');
+			if (!name.value.trim()) {
+				feedback.textContent = 'Enter a display name.';
+				name.focus();
+				return;
 			}
+			try {
+				updateProfile({ ...Object.fromEntries(new FormData(form)), photo });
+			} catch {
+				feedback.textContent = 'Could not save your profile on this device. Try again.';
+				return;
+			}
+			$('dialog').close();
 		};
 		choose('My profile', form);
 	}
