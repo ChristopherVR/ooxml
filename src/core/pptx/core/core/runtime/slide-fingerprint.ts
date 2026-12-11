@@ -79,6 +79,14 @@ const SAMPLE_BUDGET = 1 << 15;
 const SEED1 = 0xdeadbeef;
 const SEED2 = 0x41c6ce57;
 
+/**
+ * `Math.imul`, read once. The hasher calls it for every character and byte,
+ * and a global lookup is not free everywhere: inside a `node:vm` context, such
+ * as the one Jest runs tests in, each `Math` read goes through the sandbox's
+ * global object and costs far more than the multiply itself.
+ */
+const imul = Math.imul;
+
 class SlideHasher {
 	public h1 = SEED1;
 
@@ -90,8 +98,8 @@ class SlideHasher {
 
 	/** Hashes one 32-bit value, such as a tag character's code or a length. */
 	public updateCode(code: number): void {
-		this.h1 = Math.imul(this.h1 ^ code, 2654435761);
-		this.h2 = Math.imul(this.h2 ^ code, 1597334677);
+		this.h1 = imul(this.h1 ^ code, 2654435761);
+		this.h2 = imul(this.h2 ^ code, 1597334677);
 	}
 
 	public update(text: string, stride = 1): void {
@@ -99,8 +107,8 @@ class SlideHasher {
 		let h2 = this.h2;
 		for (let index = 0; index < text.length; index += stride) {
 			const code = text.charCodeAt(index);
-			h1 = Math.imul(h1 ^ code, 2654435761);
-			h2 = Math.imul(h2 ^ code, 1597334677);
+			h1 = imul(h1 ^ code, 2654435761);
+			h2 = imul(h2 ^ code, 1597334677);
 		}
 		this.h1 = h1;
 		this.h2 = h2;
@@ -112,8 +120,8 @@ class SlideHasher {
 		let h2 = this.h2;
 		for (let index = 0; index < bytes.length; index += stride) {
 			const code = bytes[index] ?? 0;
-			h1 = Math.imul(h1 ^ code, 2654435761);
-			h2 = Math.imul(h2 ^ code, 1597334677);
+			h1 = imul(h1 ^ code, 2654435761);
+			h2 = imul(h2 ^ code, 1597334677);
 		}
 		this.h1 = h1;
 		this.h2 = h2;
@@ -122,22 +130,20 @@ class SlideHasher {
 	/** Folds a nested object's digest into this state. */
 	public mix(d1: number, d2: number): void {
 		// Multipliers other than `update`'s, so a digest never reads as a character.
-		this.h1 = Math.imul(this.h1 ^ d1, 0x85ebca6b);
-		this.h2 = Math.imul(this.h2 ^ d2, 0xc2b2ae35);
+		this.h1 = imul(this.h1 ^ d1, 0x85ebca6b);
+		this.h2 = imul(this.h2 ^ d2, 0xc2b2ae35);
 	}
 
 	/** The two finalized 32-bit lanes of the current state. */
 	public final1(): number {
 		return (
-			Math.imul(this.h1 ^ (this.h1 >>> 16), 2246822507) ^
-			Math.imul(this.h2 ^ (this.h2 >>> 13), 3266489909)
+			imul(this.h1 ^ (this.h1 >>> 16), 2246822507) ^ imul(this.h2 ^ (this.h2 >>> 13), 3266489909)
 		);
 	}
 
 	public final2(): number {
 		return (
-			Math.imul(this.h2 ^ (this.h2 >>> 16), 2246822507) ^
-			Math.imul(this.h1 ^ (this.h1 >>> 13), 3266489909)
+			imul(this.h2 ^ (this.h2 >>> 16), 2246822507) ^ imul(this.h1 ^ (this.h1 >>> 13), 3266489909)
 		);
 	}
 
