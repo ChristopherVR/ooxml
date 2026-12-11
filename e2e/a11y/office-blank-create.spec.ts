@@ -22,9 +22,13 @@ test('blank document creation reports a safe error and can be retried', async ({
 	await expect
 		.poll(() => page.evaluate(() => sessionStorage.getItem('document-create-failed')))
 		.toBe('AbortError');
-	await expect(errors).toBeHidden();
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'Could not create the new file. Try creating it again.',
+	);
 	await expect(create).toBeFocused();
 	await expect(editor).toBeHidden();
+	await expect(page.getByText('Private test document storage failure')).toHaveCount(0);
+	await errors.getByRole('button', { name: 'Dismiss errors' }).click();
 
 	await page.evaluate(() => sessionStorage.setItem('deny-document-create', 'QuotaExceededError'));
 	await create.press('Enter');
