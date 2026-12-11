@@ -89,7 +89,6 @@ export async function openVersionHistory({ id, store, sessions, refresh, version
 					'Restored an earlier version',
 				);
 			} catch (cause) {
-				if (cause?.name === 'AbortError') return;
 				const message = 'Office could not restore this version. Try Restore again.';
 				if (showing()) actionAlert.textContent = message;
 				else throw new Error(message, { cause });
