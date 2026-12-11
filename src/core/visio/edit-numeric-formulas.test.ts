@@ -217,6 +217,35 @@ describe('numeric formula cache transactions', () => {
 		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('34');
 	});
 
+	it('refreshes native calendar fields for dimension-derived date text after a resize', async () => {
+		const cases = [
+			['CalYear', 'YEAR("202"&INT(Width/1 in)&"-02-09")', 2023, 2026],
+			['CalMonth', 'MONTH("2024-"&INT(Width/1 in)&"-09")', 3, 6],
+			['CalDay', 'DAY("2024-02-"&INT(Width/1 in)&" 23:59:59")', 3, 6],
+			['Invalid', 'IFERROR(DAY("2024-02-"&(26+INT(Width/1 in))),-1)', 29, -1],
+		] as const;
+		const original = await source(
+			'',
+			cases
+				.map(([name, formula, before]) =>
+					user(name, before, formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;')),
+				)
+				.join(''),
+		);
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect(resized.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		const saved = await caches(resized.bytes);
+		for (const [, formula, , after] of cases) {
+			expect(saved.formulas.get(formula)).toBe(String(after));
+		}
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const reopened = await caches(restored.bytes);
+		for (const [, formula, before] of cases) {
+			expect(reopened.formulas.get(formula)).toBe(String(before));
+		}
+	});
+
 	it('updates 24-hour text clock caches when a resize changes the clock', async () => {
 		const formulas = ['HOUR', 'MINUTE', 'SECOND'].map(
 			(name) => name + '("1"&INT(Width/1 in)&":4"&INT(Width/1 in)&":2"&INT(Width/1 in))',

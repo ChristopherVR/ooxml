@@ -253,14 +253,18 @@ describe('numeric Gregorian date components', () => {
 	it('reports native invalid negative numeric dates and refuses unverified argument types', () => {
 		expect(number('IFERROR(DAY(-1.5),-1)')).toBe(-1);
 		expect(() => run('DAY()')).toThrow(/argument count/);
-		expect(() => run('YEAR("2024-02-29")')).toThrow(/unsupported|locale/i);
 		expect(() => run('MONTH(0,1033)')).toThrow(/unsupported|locale/i);
 		expect(() => run('DAY(1 in)')).toThrow(/date serial/);
 	});
 });
 
-describe('DAYOFYEAR on unambiguous Gregorian date text', () => {
+describe('calendar components on unambiguous Gregorian date text', () => {
 	it.each([
+		['YEAR("2024-02-29")', 2024],
+		['MONTH("2024-2-9")', 2],
+		['DAY("2024-02-29 23:59:59")', 29],
+		['YEAR(LEFT("2024-02-29 12:00:00",10))', 2024],
+		['YEAR("8900-01-01")', 8900],
 		['DAYOFYEAR("2024-02-29 23:59:59")', 60],
 		['DAYOFYEAR("2023-12-31")', 365],
 		['DAYOFYEAR("2024-12-31")', 366],
@@ -270,6 +274,9 @@ describe('DAYOFYEAR on unambiguous Gregorian date text', () => {
 	});
 	it('rejects invalid dates and does not guess locale-dependent formats or LCIDs', () => {
 		expect(number('IFERROR(DAYOFYEAR("2023-02-29"),-1)')).toBe(-1);
+		expect(number('IFERROR(DAY("2023-02-29"),-1)')).toBe(-1);
+		expect(number('IFERROR(DAY("2024-01-01 24:00:00"),-1)')).toBe(-1);
+		expect(number('IFERROR(YEAR("8900-01-02"),-1)')).toBe(-1);
 		expect(() => run('DAYOFYEAR("02/03/2024")')).toThrow(/locale-dependent/);
 		expect(() => run('DAYOFYEAR("2024-02-29",1033)')).toThrow(/locale/);
 	});

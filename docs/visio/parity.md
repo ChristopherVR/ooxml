@@ -270,7 +270,10 @@ The formula evaluator recalculates `YEAR`, `MONTH`, `DAY` and `DAYOFYEAR` for no
 scalar OLE date serials and supported `DATE(...)` results. Visio 16 ShapeSheet probes confirmed
 the leap-day result, the 1899-12-30 epoch, and that a fractional time does not round into the
 next day. A VSDX edit test resizes a shape and reopens the output package to check the updated
-formula cache. Locale-sensitive date text, explicit locale arguments, non-date units and
+formula cache. These calendar functions also accept unambiguous year-month-day text,
+including an optional 24-hour clock (for example, `2024-02-29 23:59:59`);
+Visio 16 confirmed leap days, invalid dates and the upper text-date limit of 8900-01-01.
+Locale-sensitive date text, explicit locale arguments, non-date units and
 pre-epoch typed dates remain out of scope.
 
 `HOUR`, `MINUTE` and `SECOND` also recalculate from numeric date serials and supported typed

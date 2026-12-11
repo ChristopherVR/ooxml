@@ -86,10 +86,8 @@ export function visioDateTimePart(
 ): VisioFormulaValue {
 	const clockPart = name === 'HOUR' || name === 'MINUTE' || name === 'SECOND';
 	if (typeof serial === 'string') {
-		if (name === 'DAYOFYEAR') serial = visioDateValue(serial);
-		else if (clockPart)
-			serial = { value: clockTextSeconds(serial, true) / secondsPerDay, unit: 'time' };
-		else return formulaFailure('unsupported', name + ' with locale or text date arguments');
+		if (clockPart) serial = { value: clockTextSeconds(serial, true) / secondsPerDay, unit: 'time' };
+		else serial = visioDateValue(serial);
 	}
 	if (serial.unit !== 'scalar' && serial.unit !== 'time')
 		return formulaFailure('unsupported', `${name} requires a date serial`);
