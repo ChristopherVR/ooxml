@@ -203,6 +203,34 @@ describe('slide layout save writer — end-to-end round-trip', () => {
 		expect(xml).toContain('<p:clrMapOvr');
 	});
 
+	it('round-trips layout master shape visibility without changing slide visibility', async () => {
+		const { PptxHandler } = await import('../../PptxHandler');
+		const { handler, data, createSlide } = await PresentationBuilder.create();
+		const slide = createSlide('Blank').build();
+		slide.showMasterShapes = false;
+		data.slides.push(slide);
+		const master = at(data.slideMasters!, 0);
+		const layout = master.layouts!.find((entry) => entry.path === slide.layoutPath)!;
+		expect(layout.showMasterShapes).toBeUndefined();
+
+		const first = await handler.save(data.slides, { slideMasters: [master] });
+		expect(await loadSavedZipPart(first, layout.path)).not.toContain('showMasterSp');
+
+		layout.showMasterShapes = false;
+		const hidden = await handler.save(data.slides, { slideMasters: [master] });
+		expect(await loadSavedZipPart(hidden, layout.path)).toContain('showMasterSp="0"');
+		const reopened = new PptxHandler();
+		const loaded = await reopened.load(Uint8Array.from(hidden).buffer);
+		const hiddenMaster = at(loaded.slideMasters!, 0);
+		const hiddenLayout = hiddenMaster.layouts!.find((entry) => entry.path === layout.path)!;
+		expect(hiddenLayout.showMasterShapes).toBe(false);
+		expect(at(loaded.slides, 0).showMasterShapes).toBe(false);
+
+		hiddenLayout.showMasterShapes = true;
+		const shown = await reopened.save(loaded.slides, { slideMasters: [hiddenMaster] });
+		expect(await loadSavedZipPart(shown, layout.path)).toContain('showMasterSp="1"');
+	});
+
 	it('persists `@matchingName`, `@preserve`, and `clrMapOverride` mutations', async () => {
 		const { handler, data } = await PresentationBuilder.create();
 		const master = at(data.slideMasters!, 0);

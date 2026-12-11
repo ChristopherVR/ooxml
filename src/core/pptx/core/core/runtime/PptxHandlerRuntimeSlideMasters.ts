@@ -407,6 +407,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				layout.preserve = pVal === '1' || pVal === 'true';
 			}
 
+			const showMasterShapes = xmlAttr(sldLayout, 'showMasterSp');
+			if (showMasterShapes !== undefined) {
+				const value = showMasterShapes.trim().toLowerCase();
+				layout.showMasterShapes = value !== '0' && value !== 'false';
+			}
+
 			const showMasterPhAnim = sldLayout['@_showMasterPhAnim'];
 			if (showMasterPhAnim !== undefined) {
 				const sVal = String(showMasterPhAnim).trim().toLowerCase();

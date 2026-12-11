@@ -26,19 +26,18 @@ assign(['presentation:attribute:show'], {
 
 assign(['presentation:attribute:showMasterSp'], {
 	parse: 'native',
-	preserve: 'unassessed',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: 'Typed boolean gate for inherited master shapes, parsed on both slides and layouts. No save writer exists for it (read-only in this editor), so only parse is assessed.',
+	preserve: 'native',
+	edit: 'native',
+	serialize: 'native',
+	note: 'Slide and layout models expose the inherited master-shape visibility flag. The two values persist independently; an unspecified flag remains absent.',
 	evidence: [
-		testEvidence(
-			'src/core/core/runtime/PptxHandlerRuntimeSlideParsing.test.ts',
-			[
-				"should return true when showMasterSp is '1'",
-				"should return false when showMasterSp is '0'",
-			],
-			['parse'],
-		),
+		testEvidence('src/core/core/runtime/PptxHandlerRuntimeSaveMastersAndLayouts.test.ts', [
+			'round-trips layout master shape visibility without changing slide visibility',
+		]),
+		testEvidence('src/__tests__/integration/slide-show-master-sp-roundtrip.test.ts', [
+			'round-trips an explicit hide edit made through the typed model',
+			'round-trips an explicit show-again edit back to "1"',
+		]),
 	],
 });
 

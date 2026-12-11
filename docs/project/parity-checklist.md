@@ -3051,6 +3051,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       unique master and layout ids (`element-part-binding.ts`, `master-layout-crud-*.ts`; checked by
       `findSharedOwnedParts` in `part-ownership-sweep.test.ts`; all 110 sweep outputs open in
       PowerPoint 16, 2026-11-20). Before, PowerPoint refused such files (0x80070570).
+- [x] The typed PowerPoint layout model can keep, hide or re-show inherited master shapes
+      (`p:sldLayout/@showMasterSp`) without changing slide-level visibility. Desktop PowerPoint 16
+      reopened both saved states; retaining the hidden setting left the export unchanged, while
+      showing the shapes restored the master decoration. No new layout UI command is added.
 - [ ] **P2** Elements copied between a layout or master and a slide keep the relationship ids of
       the part they came from: save binds only slide elements (`element-part-binding.ts`).
 - [ ] **P1** Collaboration shares package-local part names and relationship ids (`chartPartPath`,

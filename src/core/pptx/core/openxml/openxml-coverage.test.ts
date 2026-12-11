@@ -294,7 +294,7 @@ describe('open XML schema coverage inventory', () => {
 			),
 		).toBe(OPENXML_COVERAGE.length * 4);
 		expect(listUnassessedOpenXmlCoverage('chart')).toHaveLength(291);
-		expect(listUnassessedOpenXmlCoverage('presentation')).toHaveLength(481);
+		expect(listUnassessedOpenXmlCoverage('presentation')).toHaveLength(480);
 		expect(listUnassessedOpenXmlCoverage('drawing')).toHaveLength(578);
 		expect(listUnassessedOpenXmlCoverage('diagram')).toHaveLength(134);
 	});

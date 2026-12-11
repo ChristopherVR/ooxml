@@ -92,6 +92,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (layout.userDrawn !== undefined) {
 			root['@_userDrawn'] = layout.userDrawn ? '1' : '0';
 		}
+		if (layout.showMasterShapes !== undefined) {
+			root['@_showMasterSp'] = layout.showMasterShapes ? '1' : '0';
+		}
 		if (layout.showMasterPhAnim !== undefined) {
 			root['@_showMasterPhAnim'] = layout.showMasterPhAnim ? '1' : '0';
 		}

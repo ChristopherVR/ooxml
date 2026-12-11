@@ -253,6 +253,8 @@ export interface PptxSlideLayout {
 	placeholders?: PptxPlaceholderFrame[];
 	/** Matching name attribute for layout identification (`@matchingName`). */
 	matchingName?: string;
+	/** Whether this layout displays inherited master shapes; defaults to true. */
+	showMasterShapes?: boolean;
 	/** Whether the layout is marked as preserved (prevent deletion, `@preserve`). */
 	preserve?: boolean;
 	/** Whether master placeholder animations should play (`@showMasterPhAnim`). */
