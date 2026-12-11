@@ -5,6 +5,16 @@ import type { FunctionSpec } from './types';
 
 const C = 'Math & Trig';
 
+// Excel's inverse cotangents return zero when the computed angle is subnormal.
+const excelAngle = (angle: number): number => (Math.abs(angle) < 2 ** -1022 ? 0 : angle);
+
+function acoth(x: number): number {
+	const magnitude = Math.abs(x);
+	if (magnitude <= 1) fail(ERR.NUM);
+	// log((x+1)/(x-1)) loses the whole signal for large |x| when the ratio rounds to 1.
+	return excelAngle(Math.sign(x) * (0.5 * Math.log1p(2 / (magnitude - 1))));
+}
+
 /** Trigonometry, random numbers and series. */
 export const MATH_MORE: FunctionSpec[] = [
 	numeric('SIN', C, 'SIN(number)', 'The sine of an angle in radians.', 1, 1, Math.sin),
@@ -53,10 +63,10 @@ export const MATH_MORE: FunctionSpec[] = [
 	),
 	numeric('SEC', C, 'SEC(number)', 'The secant of an angle.', 1, 1, (x) => 1 / Math.cos(x)),
 	numeric('SECH', C, 'SECH(number)', 'The hyperbolic secant.', 1, 1, (x) => 1 / Math.cosh(x)),
-	numeric('ACOT', C, 'ACOT(number)', 'The arccotangent.', 1, 1, (x) => Math.PI / 2 - Math.atan(x)),
-	numeric('ACOTH', C, 'ACOTH(number)', 'The inverse hyperbolic cotangent.', 1, 1, (x) =>
-		domain(Math.abs(x) > 1, 0.5 * Math.log((x + 1) / (x - 1))),
+	numeric('ACOT', C, 'ACOT(number)', 'The arccotangent.', 1, 1, (x) =>
+		excelAngle(Math.atan2(1, x)),
 	),
+	numeric('ACOTH', C, 'ACOTH(number)', 'The inverse hyperbolic cotangent.', 1, 1, acoth),
 	numeric(
 		'DEGREES',
 		C,
