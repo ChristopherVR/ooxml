@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createStore } from '../state/store';
 import { createInitialViewerState } from '../state/viewer-state';
 import type { ViewerState } from '../state/viewer-state';
+import { getElementsOwning } from './editor-active-elements';
 import { createClipboardActions } from './editor-clipboard-actions';
 import type { EditorOps } from './editor-operations';
 
@@ -67,6 +68,64 @@ describe('createClipboardActions paste (Keep Source Formatting)', () => {
 		expect(toolbar).toHaveLength(1);
 		expect(toolbar?.[0].id).toBe(store.get().slides[0].elements[1].id);
 	});
+});
+
+describe('pasting into the template layer', () => {
+	it.each(['paste', 'pasteSpecial'] as const)(
+		'%s keeps the pasted shape in the template layer',
+		(command) => {
+			const shape = el('a');
+			const { store, actions } = harness([shape]);
+			store.set({
+				editTemplateMode: true,
+				templateElementsBySlideId: { s: [el('layout-original')] },
+				clipboardPayload: { element: shape, isTemplate: false },
+			});
+
+			if (command === 'paste') {
+				actions.paste();
+			} else {
+				actions.pasteWithFormat('keep-source-formatting');
+			}
+
+			expect(store.get().slides[0]?.elements).toEqual([shape]);
+			const template = store.get().templateElementsBySlideId.s;
+			expect(template?.map(({ id }) => id)).toEqual([
+				'layout-original',
+				expect.stringMatching(/^(layout|master)-/),
+			]);
+			const selected = store.get().selectedElementId;
+			expect(typeof selected).toBe('string');
+			if (!selected) throw new Error('Paste did not select an element');
+			expect(getElementsOwning(store.get(), selected)).toBe(template);
+		},
+	);
+});
+it('routes every pasted group member to the active template, not the source slide', () => {
+	const shape = el('original-slide-child');
+	const group: PptxElement = {
+		type: 'group',
+		id: 'original-slide-group',
+		x: 0,
+		y: 0,
+		width: 10,
+		height: 10,
+		children: [shape],
+	};
+	const { store, actions } = harness([group]);
+	store.set({
+		editTemplateMode: true,
+		clipboardPayload: { element: group, isTemplate: false },
+	});
+	actions.paste();
+	const template = store.get().templateElementsBySlideId.s;
+	const pasted = template?.[0];
+	if (pasted?.type !== 'group') throw new Error('Paste did not insert a template group');
+	const child = pasted.children[0];
+	expect(child?.id).toMatch(/^layout-/);
+	if (!child) throw new Error('Paste did not preserve the group child');
+	expect(getElementsOwning(store.get(), child.id)).toBe(template);
+	expect(store.get().slides[0]?.elements).toEqual([group]);
 });
 
 describe('createClipboardActions pasteWithFormat', () => {

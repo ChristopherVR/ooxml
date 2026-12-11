@@ -84,7 +84,7 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 			if (!state.editable || !payload || !state.slides[state.currentSlide]) {
 				return;
 			}
-			const clone = cloneElementForPaste(payload.element);
+			const clone = cloneElementForPaste(payload.element, { intoTemplate: state.editTemplateMode });
 			ops.pushHistory();
 			store.set({
 				...replaceActiveElements(state, [...getActiveElements(state), clone]),
@@ -105,7 +105,9 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 			if (!state.editable || !payload || !state.slides[state.currentSlide]) {
 				return null;
 			}
-			const sourceClone = cloneElementForPaste(payload.element);
+			const sourceClone = cloneElementForPaste(payload.element, {
+				intoTemplate: state.editTemplateMode,
+			});
 			// "Picture" is inserted as the plain clone first (there is nothing to
 			// rasterize before it is mounted); every other format applies immediately.
 			const inserted =
