@@ -353,7 +353,7 @@ describe('security lint rules', () => {
 			assert.ok(findings(flagged).includes('no-adjacent-overlapping-runs'), flagged);
 		for (const allowed of [
 			'export const r = /^[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?$/i;',
-			'export const r = /-?(?:\\d*\\.)?\\d+/g;',
+			'export const r = /^-?(?:\\d*\\.)?\\d+$/;',
 			'export const r = /^R\\d*(?:C\\d*)?$/i;',
 			'export const r = /\\bimport\\s*(?:\\(\\s*)?["\']/g;',
 			'export const r = /^\\s*:\\s*$/;',
@@ -362,6 +362,37 @@ describe('security lint rules', () => {
 			assert.deepEqual(findings(allowed), [], allowed);
 		// Off in tests, like the polynomial check: code scanning reports it only on outside input.
 		assert.deepEqual(findings('export const r = /^\\d+\\.?\\d*$/;', 'case.test.ts'), []);
+	});
+
+	it('flags an unanchored pattern that opens with an optional group trapping a run', () => {
+		// Code scanning alerts 539 to 544 (js/polynomial-redos, "many repetitions of '0'"): the
+		// path-number tokeniser `-?(?:\d*\.)?\d+`, the form the rule above used to recommend. From
+		// every digit of a long run the group's `\d*` takes the rest before its dot fails.
+		for (const flagged of [
+			'export const r = /[A-Za-z]|-?(?:\\d*\\.)?\\d+(?:e[-+]?\\d+)?/gu;',
+			'export const r = /-?(?:\\d*\\.)?\\d+(?:e[-+]?\\d+)?|[A-Za-z]/gu;',
+			'export const r = /nf|[a-z]|[-+]?(?:\\d*\\.)?\\d+|,/gi;',
+			'export const r = /(-?(?:\\d*\\.)?\\d+)(px|deg|%)?/gu;',
+			'export const r = /(?:\\d+\\.)?\\d+/;',
+			'export const r = /(?:\\s+,)?x/;',
+			"export const r = new RegExp('(?:\\\\w*:)?\\\\w+', 'g');",
+		])
+			assert.deepEqual(findings(flagged), ['no-adjacent-overlapping-runs'], flagged);
+		for (const allowed of [
+			'export const r = /[A-Za-z]|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:e[-+]?\\d+)?/gu;',
+			// Anchored, sticky or behind a lookbehind or word boundary: a search cannot start mid-run.
+			'export const r = /^\\s*(-?(?:\\d*\\.)?\\d+)\\s*(pt|cm)\\s*$/;',
+			'export const r = /-?(?:\\d*\\.)?\\d+/y;',
+			'export const r = /(?<![\\d.])(?:\\d*\\.)?\\d+/g;',
+			'export const r = /\\b(?:\\d*\\.)?\\d+/g;',
+			// A required character before the group, or a group that does not open with a run.
+			'export const r = /x(?:\\d*\\.)?\\d+/g;',
+			'export const r = /(?:\\.\\d+)?x/g;',
+			// An optional run with nothing required after it inside the group.
+			'export const r = /(?:\\d+)?x/g;',
+		])
+			assert.deepEqual(findings(allowed), [], allowed);
+		assert.deepEqual(findings('export const r = /-?(?:\\d*\\.)?\\d+/g;', 'case.test.ts'), []);
 	});
 
 	it('checks escaping and markup removal in tests, which code scanning reports', () => {

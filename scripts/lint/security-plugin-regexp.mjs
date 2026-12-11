@@ -294,3 +294,54 @@ export function adjacentRunsShape(pattern, flags = '') {
 	if (!pair) return undefined;
 	return { runs: [pair.left, ...pair.between, pair.right].map(termSource).join('') };
 }
+
+/** Whether a zero-width atom stops a match from starting anywhere: `^`, `\b`, `\B` or a lookbehind. */
+const anchors = (atom) => atom.source === '^' || /^\\[bB]$|^\(\?<[=!]/.test(atom.source);
+
+/**
+ * An optional group of `sequence`'s leading part (only optional and zero-width terms before it,
+ * searching required leading groups too) one of whose alternatives opens with an unbounded run of
+ * single characters that a required term must follow, or undefined.
+ */
+function findLeadingTrap(alternatives) {
+	for (const sequence of alternatives) {
+		for (const term of sequence) {
+			const { atom } = term;
+			if (atom.kind === 'zero') {
+				if (anchors(atom)) break;
+				continue;
+			}
+			if (atom.kind === 'group' && minOf(term) === 0 && !unbounded(term)) {
+				if (atom.alternatives.some(trapsRun)) return term;
+			} else if (atom.kind === 'group' && minOf(term) > 0) {
+				const inner = findLeadingTrap(atom.alternatives);
+				if (inner) return inner;
+			}
+			if (minOf(term) > 0) break;
+		}
+	}
+	return undefined;
+}
+
+/** Whether `sequence` opens with an unbounded run of single characters followed by a required term. */
+function trapsRun(sequence) {
+	const parts = sequence.filter((term) => term.atom.kind !== 'zero');
+	const first = parts[0];
+	if (!first || first.atom.kind !== 'char' || !unbounded(first)) return false;
+	return parts.slice(1).some((term) => minOf(term) > 0);
+}
+
+/**
+ * An unanchored pattern whose leading optional group opens with an unbounded run that something
+ * required must follow (`-?(?:\d*\.)?\d+`, `(?:\s+,)?x`), as `{ group }`, or undefined. From every
+ * character of a long run the group's run takes the rest of it before its required part fails, so a
+ * global or unanchored search does quadratic work: CodeQL reports it as `js/polynomial-redos`
+ * ("many repetitions of '0'"). Sticky patterns and those that start at `^`, `\b` or a lookbehind
+ * cannot start inside the run. Used by `security/no-adjacent-overlapping-runs`.
+ */
+export function leadingTrapShape(pattern, flags = '') {
+	if (flags.includes('y') || !/[*+}]/.test(pattern)) return undefined;
+	const alternatives = parsePattern(pattern);
+	const term = alternatives && findLeadingTrap(alternatives);
+	return term && { group: termSource(term) };
+}

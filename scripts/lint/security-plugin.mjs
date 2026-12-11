@@ -8,7 +8,11 @@
  * shrink; see `docs/project/security-lint.md`.
  */
 
-import { adjacentRunsShape, exponentialShape } from './security-plugin-regexp.mjs';
+import {
+	adjacentRunsShape,
+	exponentialShape,
+	leadingTrapShape,
+} from './security-plugin-regexp.mjs';
 
 /** The string a literal or expression-free template literal holds, if any. */
 function staticString(node) {
@@ -834,13 +838,20 @@ const noAdjacentOverlappingRuns = {
 		},
 		messages: {
 			runs: "In {{runs}} the two unbounded runs can match the same character with only optional text between them, so a long run of it is split between them in every possible way before a match fails: quadratic (js/polynomial-redos). Make the second run part of the optional piece ('\\d+(?:\\.\\d*)?', not '\\d+\\.?\\d*'), or drop the redundant run ('\\d+', not '\\d*\\d+').",
+			trap: "The optional group {{group}} near the start of an unanchored pattern opens with an unbounded run that something required must follow, so from every character of a long run the run takes the rest of it before the group fails: quadratic over a search (js/polynomial-redos). Keep the run out of the optional piece ('\\d+(?:\\.\\d+)?|\\.\\d+', not '(?:\\d*\\.)?\\d+'), or anchor the pattern.",
 		},
 		schema: [],
 	},
 	create(context) {
 		const check = (node, regex) => {
-			const shape = regex && adjacentRunsShape(regex.pattern, regex.flags);
-			if (shape) context.report({ node, messageId: 'runs', data: { runs: shape.runs } });
+			if (!regex) return;
+			const shape = adjacentRunsShape(regex.pattern, regex.flags);
+			if (shape) {
+				context.report({ node, messageId: 'runs', data: { runs: shape.runs } });
+				return;
+			}
+			const trap = leadingTrapShape(regex.pattern, regex.flags);
+			if (trap) context.report({ node, messageId: 'trap', data: { group: trap.group } });
 		};
 		return {
 			Literal(node) {
