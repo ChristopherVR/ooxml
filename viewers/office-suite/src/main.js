@@ -670,8 +670,8 @@ $('rename').onclick = () =>
 				submit.disabled = true;
 				try {
 					await store.commit([{ document: next, expected: doc.revision }]);
-				} catch (error) {
-					if (error?.name !== 'AbortError')
+				} catch {
+					if (content.isConnected && $('dialog').open)
 						feedback.textContent =
 							'Could not rename the file. Try again, or reopen the file and retry.';
 					return;

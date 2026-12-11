@@ -1181,6 +1181,56 @@ test('a storage-aborted new document reports the failure and can be created agai
 	await expect(errors).toBeHidden();
 });
 
+test('a storage-aborted rename shows a safe error and keeps edits available for retry', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	const editable = page.locator('docx-editor .ProseMirror').first();
+	await editable.focus();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type(' Preserved through rename.');
+
+	await page.locator('#actions-more').click();
+	await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
+	const dialog = page.getByRole('dialog');
+	const name = dialog.getByRole('textbox', { name: 'File name' });
+	await name.fill('Renamed report.docx');
+	await page.evaluate(() => {
+		const { transaction } = IDBDatabase.prototype;
+		IDBDatabase.prototype.transaction = function (stores, mode, options) {
+			if (
+				this.name === 'ooxml-suite-documents' &&
+				mode === 'readwrite' &&
+				Array.isArray(stores) &&
+				stores.includes('documents')
+			) {
+				IDBDatabase.prototype.transaction = transaction;
+				throw new DOMException('Private synthetic rename abort', 'AbortError');
+			}
+			return transaction.call(this, stores, mode, options);
+		};
+	});
+
+	const submit = dialog.getByRole('button', { name: 'Rename', exact: true });
+	await submit.click();
+	await expect(dialog.getByRole('alert')).toHaveText(
+		'Could not rename the file. Try again, or reopen the file and retry.',
+	);
+	await expect(dialog.getByText('Private synthetic rename abort')).toHaveCount(0);
+	await expect(name).toHaveValue('Renamed report.docx');
+	await expect(page.getByRole('tab', { name: /Accessible report\.docx/u })).toBeVisible();
+	await expect(submit).toBeEnabled();
+
+	await submit.click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByRole('tab', { name: /Renamed report\.docx/u })).toBeVisible();
+	await openHome(page);
+	const file = page.locator('#files [data-open]').filter({ hasText: 'Renamed report.docx' });
+	await expect(file).toHaveCount(1);
+	await file.click();
+	await expect(editable).toContainText('Preserved through rename.');
+});
+
 test('a storage-aborted save keeps the tab and edits available when closing a document', async ({
 	page,
 }) => {
