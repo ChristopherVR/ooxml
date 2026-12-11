@@ -373,7 +373,15 @@ const blankNames = {
 async function create(kind) {
 	void preloadEditor(kind)?.catch(() => {});
 	const name = `${blankNames[kind]} ${files.filter((d) => d.kind === kind).length + 1}.${kind}`;
-	const doc = await store.create(name, await blankDocument(kind));
+	const bytes = await blankDocument(kind);
+	let doc;
+	try {
+		doc = await store.create(name, bytes);
+	} catch (error) {
+		if (error?.name !== 'AbortError')
+			reportSuiteError(undefined, 'Could not create the new file. Try creating it again.');
+		return;
+	}
 	await open(doc.id, undefined, { focus: true });
 	void refresh();
 }
