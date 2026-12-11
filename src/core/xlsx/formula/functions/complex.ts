@@ -46,19 +46,30 @@ export function parseComplex(value: Scalar): Complex {
 }
 
 /** 15 significant digits, with Excel's `E+05` exponent form. */
-function digits(n: number): string {
-	const text = Number(n.toPrecision(15)).toString();
+function digits(n: number, explicit: boolean): string {
+	const rounded = Number(n.toPrecision(15));
+	let text = rounded.toString();
+	if (explicit && rounded !== 0 && Math.abs(rounded) < 1) {
+		const [mantissa = '', exponent] = rounded.toExponential().split('e');
+		const negative = mantissa.startsWith('-');
+		const coefficient = mantissa.slice(negative ? 1 : 0).replace('.', '');
+		const zeros = -Number(exponent) - 1;
+		// Excel expands fractions whose unsigned decimal form fits in 21 characters.
+		if (2 + zeros + coefficient.length <= 21)
+			return (negative ? '-' : '') + '0.' + '0'.repeat(zeros) + coefficient;
+		text = rounded.toExponential();
+	}
 	const match = /^(-?[\d.]+)e([+-])(\d+)$/.exec(text);
 	return match ? `${match[1]}E${match[2]}${(match[3] ?? '').padStart(2, '0')}` : text;
 }
 
-export function formatComplex({ re, im, suffix }: Complex): string {
-	const r = Math.abs(re) < 1e-15 * Math.max(1, Math.abs(im)) ? 0 : re;
-	const i = Math.abs(im) < 1e-15 * Math.max(1, Math.abs(re)) ? 0 : im;
-	if (i === 0) return digits(r);
-	const imaginary = i === 1 ? suffix : i === -1 ? `-${suffix}` : `${digits(i)}${suffix}`;
+export function formatComplex({ re, im, suffix }: Complex, explicit = false): string {
+	const r = !explicit && Math.abs(re) < 1e-15 * Math.max(1, Math.abs(im)) ? 0 : re;
+	const i = !explicit && Math.abs(im) < 1e-15 * Math.max(1, Math.abs(re)) ? 0 : im;
+	if (i === 0) return digits(r, explicit);
+	const imaginary = i === 1 ? suffix : i === -1 ? `-${suffix}` : `${digits(i, explicit)}${suffix}`;
 	if (r === 0) return imaginary;
-	return `${digits(r)}${i > 0 ? '+' : ''}${imaginary}`;
+	return `${digits(r, explicit)}${i > 0 ? '+' : ''}${imaginary}`;
 }
 
 const make = (re: number, im: number, suffix: 'i' | 'j'): Complex => ({ re, im, suffix });
@@ -158,7 +169,7 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 		(args) => {
 			const suffix = args.length > 2 && args[2] !== null ? toText(scalar(args[2])) : 'i';
 			if (suffix !== 'i' && suffix !== 'j') fail(ERR.VALUE);
-			return formatComplex(make(num(args[0]), num(args[1]), suffix));
+			return formatComplex(make(num(args[0]), num(args[1]), suffix), true);
 		},
 	),
 	unary('IMREAL', 'The real coefficient of a complex number.', (z) => z.re),

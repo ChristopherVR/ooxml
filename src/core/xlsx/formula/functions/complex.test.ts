@@ -12,6 +12,31 @@ describe('complex numbers', () => {
 		expect(calc('COMPLEX(3,4,"k")')).toEqual(E.VALUE);
 	});
 
+	it('preserves explicit small coefficients and Excel decimal-width limits in COMPLEX', () => {
+		// Captured from a saved and reopened desktop Excel 16 workbook.
+		for (const [formula, expected] of [
+			['COMPLEX(1E-16,2)', '0.0000000000000001+2i'],
+			['COMPLEX(2,1E-16)', '2+0.0000000000000001i'],
+			['COMPLEX(1E-20,2E-25)', '1E-20+2E-25i'],
+			['COMPLEX(2,-1E-17,"j")', '2-0.00000000000000001j'],
+			['COMPLEX(-1.2E-16,2)', '-0.00000000000000012+2i'],
+			['COMPLEX(1E-19,2)', '0.0000000000000000001+2i'],
+			['COMPLEX(1.23456789012345E-5,2)', '0.0000123456789012345+2i'],
+			['COMPLEX(1.23456789012345E-6,2)', '1.23456789012345E-06+2i'],
+			['COMPLEX(1E20,0)', '100000000000000000000'],
+			['COMPLEX(1E21,0)', '1E+21'],
+			['COMPLEX(-1E20,0)', '-100000000000000000000'],
+			['COMPLEX(-1E21,0)', '-1E+21'],
+			['COMPLEX(1E-307,2)', '1E-307+2i'],
+			['COMPLEX(0,0)', '0'],
+			['COMPLEX(1E-19,-1E-19,"j")', '0.0000000000000000001-0.0000000000000000001j'],
+		] as const) {
+			expect(calc(formula), formula).toBe(expected);
+		}
+		expect(calc('IMREAL(COMPLEX(1E-16,2))')).toBe(1e-16);
+		expect(calc('IMAGINARY(COMPLEX(2,1E-16))')).toBe(1e-16);
+	});
+
 	it('reads the parts and the modulus and argument', () => {
 		expect(calc('IMREAL("6-9i")')).toBe(6);
 		expect(calc('IMAGINARY("3+4i")')).toBe(4);
