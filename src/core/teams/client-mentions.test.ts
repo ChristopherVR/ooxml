@@ -71,3 +71,39 @@ describe('mentions through the client', () => {
 		expect(ada.getState().messages.at(-1)!.text).toBe('hello @bob, all quiet');
 	});
 });
+
+it('retains the original spans after sending and reopening a Unicode message', async () => {
+	const workspace = 'mention-unicode-roundtrip';
+	const data = new Map<string, string>();
+	const storage = {
+		getItem: (key: string) => data.get(key) ?? null,
+		setItem: (key: string, value: string) => data.set(key, value),
+	};
+	const writer = make('writer', workspace, { storage });
+	writer.createChannel('Review');
+	await tick();
+	await writer.send({
+		text: '\u0130stanbul, ask Ada and \u0130pek',
+		mentions: [
+			{ kind: 'user', id: 'ada', name: 'Ada' },
+			{ kind: 'user', id: 'ipek', name: '\u0130pek' },
+		],
+	});
+	writer.flushStorage();
+	writer.destroy();
+	clients.splice(clients.indexOf(writer), 1);
+	const reader = make('writer', workspace, { storage });
+	reader.select(reader.getState().channels.find((channel) => channel.name === 'Review')!.id);
+	await tick();
+	const message = reader.getState().messages.at(-1)!;
+	expect(message.text).toBe('\u0130stanbul, ask @Ada and @\u0130pek');
+	expect(
+		message.mentions?.map(({ id, start, end }) => [id, message.text.slice(start, end)]),
+	).toEqual([
+		['ada', '@Ada'],
+		['ipek', '@\u0130pek'],
+	]);
+	reader.startEdit(message.id);
+	await tick(50);
+	expect(reader.getState().draft.text).toBe('\u0130stanbul, ask Ada and \u0130pek');
+});

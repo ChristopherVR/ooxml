@@ -76,7 +76,6 @@ export function resolveMentions(text: string, candidates: readonly MentionTarget
 		if (clean) targets.push(clean);
 	}
 	if (targets.length === 0) return [];
-	const lower = text.toLowerCase();
 	const out: Mention[] = [];
 	let from = 0;
 	for (let at = text.indexOf('@', from); at >= 0 && out.length < MAX_MENTIONS;) {
@@ -85,7 +84,7 @@ export function resolveMentions(text: string, candidates: readonly MentionTarget
 			for (const target of targets) {
 				const end = at + 1 + target.name.length;
 				if (end > text.length || isWord(text[end])) continue;
-				if (lower.slice(at + 1, end) !== target.name.toLowerCase()) continue;
+				if (text.slice(at + 1, end).toLowerCase() !== target.name.toLowerCase()) continue;
 				if (!best || target.name.length > best.name.length) best = target;
 			}
 		if (best) {

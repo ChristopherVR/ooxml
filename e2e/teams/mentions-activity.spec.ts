@@ -392,3 +392,27 @@ test('keeps keyboard mention selection valid when a local participant leaves', a
 		await context.close();
 	}
 });
+
+test('keeps picked mentions after Turkish text and a browser reload', async ({ browser }) => {
+	const room = 'mentions-unicode-' + Date.now();
+	const context = await browser.newContext();
+	try {
+		const ada = await open(context, 'Ada', room);
+		const bob = await open(context, 'Bob', room);
+		await post(ada, 'Ready to review');
+		await expect(row(bob, 'Ready to review')).toBeVisible();
+		await composer(bob).fill('\u0130stanbul, ask ');
+		await composer(bob).press('End');
+		await composer(bob).pressSequentially('@a');
+		await bob.getByRole('option', { name: /Ada/u }).click();
+		await expect(composer(bob)).toHaveValue('\u0130stanbul, ask Ada ');
+		await composer(bob).press('Enter');
+		const sent = row(ada, '\u0130stanbul, ask Ada');
+		await expect(sent.locator('.mention[data-self="true"]')).toHaveText('Ada');
+		await expect(sent).toHaveAttribute('data-mentions-you', 'true');
+		await ada.reload();
+		await expect(sent.locator('.mention[data-self="true"]')).toHaveText('Ada');
+	} finally {
+		await context.close();
+	}
+});

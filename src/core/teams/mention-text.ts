@@ -23,6 +23,18 @@ export function promoteMentions(text: string, picks: readonly MentionTarget[]): 
 		else wanted.set(key, { target, count: 1 });
 	}
 	const lower = text.toLowerCase();
+	// Case conversion can expand a character; track complete source boundaries.
+	const offsets = lower.length === text.length ? undefined : new Map<number, number>();
+	if (offsets) {
+		let original = 0;
+		let folded = 0;
+		offsets.set(0, 0);
+		for (const char of text) {
+			original += char.length;
+			folded += char.toLowerCase().length;
+			offsets.set(folded, original);
+		}
+	}
 	const claimed: [number, number][] = [];
 	const inserts: number[] = [];
 	const free = (start: number, end: number): boolean =>
@@ -31,8 +43,14 @@ export function promoteMentions(text: string, picks: readonly MentionTarget[]): 
 	for (const { target, count } of ordered) {
 		const name = target.name.toLowerCase();
 		let left = count;
-		for (let at = lower.indexOf(name); at >= 0 && left > 0; at = lower.indexOf(name, at + 1)) {
-			const end = at + name.length;
+		for (
+			let found = lower.indexOf(name);
+			found >= 0 && left > 0;
+			found = lower.indexOf(name, found + 1)
+		) {
+			const at = offsets ? offsets.get(found) : found;
+			const end = offsets ? offsets.get(found + name.length) : found + name.length;
+			if (at === undefined || end === undefined || end - at !== target.name.length) continue;
 			if (isWord(text[at - 1]) || text[at - 1] === '@' || isWord(text[end]) || !free(at, end))
 				continue;
 			claimed.push([at, end]);
