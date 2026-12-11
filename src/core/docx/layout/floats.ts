@@ -486,5 +486,8 @@ export function floatBox(
 		...(float.wrapPolygon ? { wrapPolygon: float.wrapPolygon } : {}),
 		...(float.allowOverlap === false ? { allowOverlap: false } : {}),
 		...(inCell ? { inCell: true } : {}),
+		...(float.reviewStyle
+			? { revision: { style: float.reviewStyle, anchorOffset: float.sourceOffset ?? 0 } }
+			: {}),
 	};
 }

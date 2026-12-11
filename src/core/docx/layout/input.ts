@@ -247,6 +247,8 @@ export interface LayoutFloat extends LayoutObject {
 	/** `allowOverlap="0"` (float-overlap.ts). */
 	allowOverlap?: false;
 	layoutInCell?: false;
+	/** In All Markup, how the tracked insertion, deletion or move holding the anchor is drawn. */
+	reviewStyle?: import('../review-colors').InlineRevisionStyle;
 }
 
 /** A paragraph tab stop, positioned from the paragraph's text margin (not its indent). */

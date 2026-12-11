@@ -1064,6 +1064,7 @@ export function adaptDocumentModel(
 			(run) => isRunHiddenForReview(run, reviewMode),
 			options.chartMeasurer,
 			options.shortDateFormat,
+			reviewMode === 'all' ? (run) => inlineRevisionStyle(run.revision) : undefined,
 		);
 		const breakOnly = isPageBreakOnly(runs) && !anchored.floats?.length;
 		const marker =

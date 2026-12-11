@@ -85,3 +85,48 @@ describe('Print Layout revision marks (#1100)', () => {
 		expect(pages.querySelector('.dve-revision-insert')).toBeNull();
 	});
 });
+
+describe('Print Layout revised floating drawings (#1107)', () => {
+	it('marks a deleted text box as deleted, with a change bar on its anchor line', async () => {
+		const { bytes } = await compareDocuments(await withBox(true), await withBox(false), {
+			author: 'Author',
+		});
+		const pages = await render(bytes);
+		const floats = pages.querySelectorAll<HTMLElement>('.dve-print-float');
+		expect(floats).toHaveLength(1);
+		const float = floats[0]!;
+		expect(float.classList.contains('dve-revision-delete')).toBe(true);
+		expect(float.classList.contains('dve-print-revised-drawing')).toBe(true);
+		expect(float.style.getPropertyValue('--dve-print-revision-author-color')).toMatch(/^#/);
+		expect(pages.querySelector('.dve-print-line')!.classList).toContain('dve-print-line-revised');
+	});
+
+	it('marks an inserted text box as inserted', async () => {
+		const { bytes } = await compareDocuments(await withBox(false), await withBox(true), {
+			author: 'Author',
+		});
+		const float = (await render(bytes)).querySelector<HTMLElement>('.dve-print-float')!;
+		expect(float.classList.contains('dve-revision-insert')).toBe(true);
+		expect(float.classList.contains('dve-revision-delete')).toBe(false);
+	});
+
+	it('hides a deleted drawing in No Markup and draws it unmarked in Original', async () => {
+		const { bytes } = await compareDocuments(await withBox(true), await withBox(false), {
+			author: 'Author',
+		});
+		const final = await render(bytes, 'final');
+		expect(final.querySelector('.dve-print-float')).toBeNull();
+		expect(final.querySelector('.dve-print-line-revised')).toBeNull();
+		const original = await render(bytes, 'original');
+		const float = original.querySelector<HTMLElement>('.dve-print-float')!;
+		expect(float).not.toBeNull();
+		expect(float.className).not.toMatch(/dve-revision/);
+		expect(original.querySelector('.dve-print-line-revised')).toBeNull();
+	});
+
+	it('leaves an unchanged drawing and its line unmarked', async () => {
+		const pages = await render(await withBox(true));
+		expect(pages.querySelector('.dve-print-float')!.className).not.toMatch(/dve-revision/);
+		expect(pages.querySelector('.dve-print-line-revised')).toBeNull();
+	});
+});

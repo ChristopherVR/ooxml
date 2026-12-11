@@ -32,7 +32,13 @@ import { pageBorderBox } from './print-page-borders';
 import { resolveFragmentClick, type PrintFragmentHit } from './print-fragment-hit';
 import { pictureElement, type PictureUrl } from './print-picture';
 import { textBoxLayer } from './print-text-box';
-import { markRevisedText } from './print-revision-marks';
+import {
+	holdsRevisedAnchor,
+	markRevisedDrawing,
+	markRevisedText,
+	revisedFloatAnchors,
+	type RevisedAnchors,
+} from './print-revision-marks';
 export type { PictureUrl } from './print-picture';
 export type { PrintLineNumbering } from './print-line-numbers';
 
@@ -228,7 +234,10 @@ function renderLine(
 ): HTMLElement {
 	const lineEl = document.createElement('div');
 	lineEl.className = 'dve-print-line';
-	if (line.fragments.some((fragment) => fragment.reviewStyle)) {
+	if (
+		line.fragments.some((fragment) => fragment.reviewStyle) ||
+		holdsRevisedAnchor(line, blockId, media.revisedAnchors)
+	) {
 		lineEl.classList.add('dve-print-line-revised');
 		lineEl.style.setProperty(
 			'--dve-change-bar-left',
@@ -250,6 +259,7 @@ function renderLine(
 			const left = fragment.xPx + (frame?.left ?? 0) - shift;
 			const picture = printPicture(object, media, originXPx + left);
 			if (fragment.color) picture.style.color = fragment.color;
+			if (fragment.reviewStyle) markRevisedDrawing(picture, fragment.reviewStyle);
 			if (fragment.object.formCheckbox && fragment.background)
 				picture.style.backgroundColor = fragment.background;
 			picture.style.left = `${left}px`;
@@ -512,6 +522,8 @@ export interface PrintMedia {
 	model: DocumentModel | undefined;
 	measurer?: TextMeasurer | undefined;
 	readOnlyParagraphs?: ReadonlySet<string> | undefined;
+	/** The anchors of the page's revised floating drawings, whose lines get a change bar. */
+	revisedAnchors?: RevisedAnchors | undefined;
 }
 
 /** A picture, chart or shape on a page, a text box's lines drawn as the engine laid them out. */
@@ -595,6 +607,8 @@ export function renderPrintLayout(
 				: [];
 			const draw = () => {
 				const hitboxes: LineHitBox[] = [];
+				const revisedAnchors = revisedFloatAnchors(page.floats);
+				const pageMedia = revisedAnchors ? { ...media, revisedAnchors } : media;
 				const borders = options.pageBorders?.[page.sectionIndex];
 				const borderBox = borders ? pageBorderBox(page, borders) : null;
 				if (borderBox) sheet.append(borderBox);
@@ -625,7 +639,13 @@ export function renderPrintLayout(
 					columnEl.style.height = `${page.heightPx - page.marginTopPx - page.marginBottomPx}px`;
 					for (const block of column.blocks)
 						columnEl.append(
-							renderBlock(block, hitboxes, media, column.widthPx, page.marginLeftPx + column.xPx),
+							renderBlock(
+								block,
+								hitboxes,
+								pageMedia,
+								column.widthPx,
+								page.marginLeftPx + column.xPx,
+							),
 						);
 					sheet.append(columnEl);
 				}
@@ -638,6 +658,7 @@ export function renderPrintLayout(
 					picture.dataset.originX = String(float.originXPx);
 					picture.dataset.originY = String(float.originYPx);
 					if (float.behindText) picture.classList.add('dve-print-float-behind');
+					if (float.revision) markRevisedDrawing(picture, float.revision.style);
 					picture.style.left = `${float.xPx}px`;
 					picture.style.top = `${float.yPx}px`;
 					sheet.append(picture);
