@@ -1,5 +1,6 @@
+import { rangeSize } from '../../address';
 import { toText } from '../coerce';
-import { ERR, fail, isError, type Scalar } from '../values';
+import { ERR, fail, isError, RefValue, type Scalar } from '../values';
 import { num, scalar, spec } from './helpers';
 import type { FunctionSpec } from './types';
 
@@ -145,13 +146,21 @@ const fold = (
 		255,
 		(args, ctx) => {
 			let acc: Complex | undefined;
+			let hasBlankReference = false;
 			for (const arg of args) {
+				let visited = 0;
 				ctx.forEach(arg, (value) => {
+					visited++;
 					const next = parseComplex(value);
 					acc = acc === undefined ? next : step(acc, next);
 				});
+				if (name === 'IMPRODUCT' && arg instanceof RefValue) {
+					const cells = arg.areas.reduce((sum, area) => sum + rangeSize(area.range), 0);
+					if (visited < cells) hasBlankReference = true;
+				}
 			}
-			return formatComplex(acc ?? identity);
+			// A missing cell contributes zero, but errors and suffix conflicts still have to be read.
+			return hasBlankReference ? '0' : formatComplex(acc ?? identity);
 		},
 		['any'],
 	);

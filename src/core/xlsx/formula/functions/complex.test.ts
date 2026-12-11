@@ -157,6 +157,14 @@ describe('complex numbers', () => {
 		expect(calc('IMSUM(A1:A1)')).toBe('0');
 	});
 
+	it('sparse products multiply by blank worksheet cells without skipping later errors', () => {
+		expect(calc('IMPRODUCT(A1:A3)', { A1: '2+i', A3: 3 })).toBe('0');
+		expect(calc('IMPRODUCT(A1:A3)', { A3: '2+i' })).toBe('0');
+		expect(calc('IMPRODUCT(A1:A3)')).toBe('0');
+		expect(calc('IMPRODUCT(A1:A3)', { A1: 'i', A3: 'j' })).toEqual(E.VALUE);
+		expect(calc('IMPRODUCT(A1:A3)', { A1: '=NA()', A3: 3 })).toEqual(E.NA);
+		expect(calc('IMSUM(A1:A3)', { A1: '2+i', A3: 3 })).toBe('5+i');
+	});
 	it('rejects text that is not a complex number', () => {
 		expect(calc('IMABS("3 + 4i")')).toEqual(E.NUM);
 		expect(calc('IMABS("abc")')).toEqual(E.NUM);

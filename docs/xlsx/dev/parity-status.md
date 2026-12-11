@@ -105,8 +105,8 @@ Excel options, interactions or visual details in that area are implemented.
    do not cover every complex arithmetic function or ordinary numeric argument coercion.
    Explicit `i`/`j` suffixes must agree even on zero imaginary terms; native checks cover
    `IMSUM`, `IMPRODUCT`, `IMDIV` and `IMSUB`. Within a sum or product, suffix conflicts and operand
-   errors are reported in order. Blank cells inside a sparse IMPRODUCT range still need matching
-   treatment; the engine currently skips them, while Excel multiplies by zero.
+   errors are reported in order. `IMPRODUCT` treats blank cells inside referenced ranges as zero,
+   including cells not stored in the sheet. Empty text is distinct from a blank cell.
 8. Filter and sort. The sheet AutoFilter header cells have a drop-down (`grid/filter-buttons.ts`,
    `grid/filter-menu.ts`): Sort, Clear Filter From, Filter by Color (cell fill and font),
    Text / Number / Date Filters with the Custom AutoFilter and Top 10 dialogs, Above and Below
