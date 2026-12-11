@@ -1564,6 +1564,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       trailing text; remaining floating anchor cases need more native comparisons (#504, #509).
 - [x] **P2** Lay out and draw tables inside footnotes and endnotes. `tdf146346` matches Word's
       extracted PDF text line by line.
+- [x] **P2** Match Word PDF export's implicit final paragraph after a document-ending table.
+      Native controls verify inline and floating tables and preserve authored compact marks.
 - [x] **P2** Reserve the final paragraph's after spacing when splitting a table cell. Word's
       widow control moves the whole row in `Cool15942_tableSplitRowReformat`, and both pages now
       match its extracted PDF text line by line.

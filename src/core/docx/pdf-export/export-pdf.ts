@@ -195,6 +195,7 @@ interface PageExtras {
 	marks: DocxPdfPageMarks | undefined;
 	graphics: DocxPdfStoryGraphics | undefined;
 	measurer: TextMeasurer;
+	implicitEndParagraphId: string | undefined;
 	/** The watermark painter, loaded only when a page has a watermark. */
 	watermark: typeof import('./pdf-watermark').paintWatermark | undefined;
 }
@@ -206,7 +207,7 @@ function paintPage(
 	stories: readonly PlacedStory[],
 	model: DocumentModel,
 	report: DocxPdfReportBuilder,
-	{ marks, graphics, measurer, watermark }: PageExtras,
+	{ marks, graphics, measurer, watermark, implicitEndParagraphId }: PageExtras,
 ): void {
 	const painter = { ...basePainter, pageHeightPx: page.heightPx };
 	const pdf = painter.page;
@@ -263,6 +264,8 @@ function paintPage(
 	for (const column of page.columns) {
 		const x = page.marginLeftPx + column.xPx;
 		for (const [index, block] of column.blocks.entries()) {
+			// The required end mark affects pagination but is not printable content.
+			if (block.blockId === implicitEndParagraphId) continue;
 			if (block.floating) anchored.push({ block, x });
 			else paintBlock(body, block, x, page.marginTopPx, column.blocks[index + 1]);
 		}
@@ -274,6 +277,16 @@ function paintPage(
 	paintColumnSeparators(painter, page);
 	if (marked) decoration(() => paintPageMarks(painter, page, marks, 'front', model, report));
 	hooks?.endPage();
+}
+
+function withImplicitEndParagraph(model: DocumentModel): DocumentModel {
+	const tail = model.blocks.at(-1);
+	if (tail?.type !== 'table') return model;
+	const used = new Set(model.blocks.map(({ id }) => id));
+	const prefix = `${tail.id}-implicit-end-paragraph`;
+	let id = prefix;
+	for (let suffix = 1; used.has(id); suffix++) id = `${prefix}-${suffix}`;
+	return { ...model, blocks: [...model.blocks, { type: 'paragraph', id, runs: [] }] };
 }
 
 /** Writes `model` as a PDF (see the module comment). */
@@ -341,8 +354,13 @@ export async function exportDocxPdf(
 	const balloonMode = options.markupBalloons ?? 'commentsAndFormatting';
 	const now = options.now ?? new Date();
 	const shortDate = options.shortDateFormat ? { shortDateFormat: options.shortDateFormat } : {};
+	// Word supplies a required end paragraph when the body ends with a table. Keep it in
+	// the print projection only, so a PDF export never edits the authored document.
+	const printModel = withImplicitEndParagraph(projected.model);
+	const implicitEndParagraphId =
+		printModel !== projected.model ? printModel.blocks.at(-1)?.id : undefined;
 	// Deletions shown in balloons leave the text, as Word's "Show revisions in balloons" does.
-	const layout = layoutDocumentModel(projected.model, measurer, {
+	const layout = layoutDocumentModel(printModel, measurer, {
 		reviewDisplayMode: mode === 'all' && balloonMode === 'all' ? 'simple' : mode,
 		includeLineEndMarks: true,
 		refreshPageReferences: true,
@@ -481,6 +499,7 @@ export async function exportDocxPdf(
 				graphics: graphics[index],
 				measurer,
 				watermark,
+				implicitEndParagraphId,
 			},
 		);
 		pages.push(pdf);
