@@ -1,7 +1,7 @@
 import type { Revision, TextRun } from '../model';
 import { runPropertiesElement } from '../run-properties-snapshot';
 import { buildXml } from '../xml';
-import { formatSignature } from './build';
+import { formatSignature } from './effective-format';
 import type { CompareContext } from './context';
 
 /** A run's tracked change turned into one side of a named move (`w:moveFrom`/`w:moveTo`). */

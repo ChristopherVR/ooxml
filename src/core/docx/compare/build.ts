@@ -1,8 +1,8 @@
 import type { Block, Paragraph, Revision, TextRun } from '../model';
-import { DIRECT_RUN_PROPERTY_KEYS } from '../run-formatting';
 import { runPropertiesElement } from '../run-properties-snapshot';
 import { buildXml } from '../xml';
 import type { ChangeKind, CompareContext } from './context';
+import { formatSignature } from './effective-format';
 import type { Piece, Token } from './tokens';
 
 /** One aligned step of a story: a token of the original, of the revised document, or of both. */
@@ -10,11 +10,6 @@ export type StreamOp =
 	| { kind: 'equal'; a: Token; b: Token }
 	| { kind: 'delete'; a: Token }
 	| { kind: 'insert'; b: Token };
-
-/** The direct formatting of a run, as compared; text, revisions and identities are not part of it. */
-export function formatSignature(run: TextRun): string {
-	return JSON.stringify(DIRECT_RUN_PROPERTY_KEYS.map((key) => run[key] ?? null));
-}
 
 /**
  * Builds the result blocks of one story (the body or a table cell) from its aligned tokens:
