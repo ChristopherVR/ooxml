@@ -424,6 +424,46 @@ test('Version history explains an interrupted restore read and restores only whe
 	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
 });
 
+test('Version history reports a failed restore save where it can be retried', async ({ page }) => {
+	await openDocument(page, 'docx');
+	const editable = page.locator('docx-editor .ProseMirror').first();
+	await editable.focus();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type(' Current version stays open.');
+	await page.keyboard.press('Control+s');
+	await expect(page.locator('footer.statusbar #status')).toHaveText('Saved to this device');
+
+	await page.locator('#actions-more').click();
+	await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
+	const history = page.getByRole('dialog', { name: 'Version history' });
+	const restore = history.getByRole('button', { name: 'Restore', exact: true });
+	await expect(restore).toHaveCount(1);
+	await page.evaluate(() => {
+		const transaction = IDBDatabase.prototype.transaction;
+		IDBDatabase.prototype.transaction = function (stores, mode, options) {
+			if (this.name === 'ooxml-suite-documents' && mode === 'readwrite') {
+				IDBDatabase.prototype.transaction = transaction;
+				throw new DOMException('PRIVATE-RESTORE-STORAGE-DIAGNOSTIC', 'UnknownError');
+			}
+			return transaction.call(this, stores, mode, options);
+		};
+	});
+
+	await restore.click();
+	await expect(history.getByRole('alert')).toHaveText(
+		'Office could not restore this version. Try Restore again.',
+	);
+	await expect(restore).toBeFocused();
+	await expect(editable).toContainText('Current version stays open.');
+	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
+
+	await restore.press('Enter');
+	await expect(history).toBeHidden();
+	await expect(editable).toContainText('Annual report');
+	await expect(editable).not.toContainText('Current version stays open.');
+	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
+});
+
 test.describe('version history dialog loading', () => {
 	test.use({ serviceWorkers: 'block' });
 

@@ -68,16 +68,17 @@ export async function openVersionHistory({ id, store, sessions, refresh, version
 			downloading = false;
 		}
 	}
-	content.addEventListener('click', (event) => {
-		const restore = event.target.closest('[data-version-restore]')?.dataset.versionRestore;
-		const save = event.target.closest('[data-version-download]')?.dataset.versionDownload;
-		if (save) task(() => downloadVersion(save));
-		if (restore)
-			task(async () => {
-				const v = await readVersion(restore, 'Restore');
-				if (!v) return;
+	let restoring = false;
+	async function restoreVersion(versionId) {
+		if (restoring) return;
+		restoring = true;
+		try {
+			const v = await readVersion(versionId, 'Restore');
+			if (!v) return;
+			let next;
+			try {
 				const current = await sessions.save(id);
-				const next = {
+				next = {
 					...current,
 					bytes: v.bytes,
 					revision: current.revision + 1,
@@ -87,11 +88,34 @@ export async function openVersionHistory({ id, store, sessions, refresh, version
 					[{ document: next, expected: current.revision }],
 					'Restored an earlier version',
 				);
+			} catch (cause) {
+				if (cause?.name === 'AbortError') return;
+				const message = 'Office could not restore this version. Try Restore again.';
+				if (showing()) actionAlert.textContent = message;
+				else throw new Error(message, { cause });
+				return;
+			}
+			try {
 				await sessions.reload(next);
 				await refresh();
-				$('dialog').close();
-				notify(`Restored the version from ${when(v.modified)}`);
-			});
+			} catch (cause) {
+				throw new Error(
+					'Office restored the version but could not refresh the workspace. Reopen the document.',
+					{ cause },
+				);
+			} finally {
+				if (showing()) $('dialog').close();
+			}
+			notify(`Restored the version from ${when(v.modified)}`);
+		} finally {
+			restoring = false;
+		}
+	}
+	content.addEventListener('click', (event) => {
+		const restore = event.target.closest('[data-version-restore]')?.dataset.versionRestore;
+		const save = event.target.closest('[data-version-download]')?.dataset.versionDownload;
+		if (save) task(() => downloadVersion(save));
+		if (restore) task(() => restoreVersion(restore));
 	});
 	choose('Version history', content);
 }
