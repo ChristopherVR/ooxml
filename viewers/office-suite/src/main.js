@@ -382,7 +382,12 @@ async function create(kind) {
 		return;
 	}
 	await open(doc.id, undefined, { focus: true });
-	void refresh();
+	void refresh().catch(() =>
+		reportSuiteError(
+			undefined,
+			'The new file is open, but the Home list did not refresh. Save any edits before reloading Office.',
+		),
+	);
 }
 async function openSample() {
 	const fallback = () => {

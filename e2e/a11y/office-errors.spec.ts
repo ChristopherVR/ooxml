@@ -1183,6 +1183,29 @@ test('a storage-aborted new document reports the failure and can be created agai
 	await expect(errors).toBeHidden();
 });
 
+test('a new document stays open when the Home list refresh is interrupted', async ({ page }) => {
+	await openHome(page);
+	await page.evaluate(() => {
+		const { transaction } = IDBDatabase.prototype;
+		IDBDatabase.prototype.transaction = function (stores, mode, options) {
+			if (this.name === 'ooxml-suite-documents' && stores === 'info' && !mode) {
+				IDBDatabase.prototype.transaction = transaction;
+				throw new DOMException('Private synthetic Home refresh failure', 'AbortError');
+			}
+			return transaction.call(this, stores, mode, options);
+		};
+	});
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await page.locator('#create-row [data-create="docx"]').click();
+	await expect(page.getByRole('tab', { name: /Document 1\.docx/u })).toBeVisible();
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'The new file is open, but the Home list did not refresh. Save any edits before reloading Office.',
+	);
+	await expect(page.getByText('Private synthetic Home refresh failure')).toHaveCount(0);
+	await page.reload();
+	await expect(page.getByText('Document 1.docx', { exact: true }).first()).toBeVisible();
+});
+
 test('a storage-aborted rename shows a safe error and keeps edits available for retry', async ({
 	page,
 }) => {
