@@ -41,7 +41,7 @@ function lineBounds(primitives: SvgPrimitive[]) {
 	const ys: number[] = [];
 	for (const p of primitives) {
 		const text = p.kind === 'polyline' ? p.points : p.kind === 'path' ? p.d : '';
-		const nums = text.match(/-?(?:\d*\.)?\d+(?:e-?\d+)?/giu)?.map(Number) ?? [];
+		const nums = text.match(/-?(?:\d+(?:\.\d+)?|\.\d+)(?:e-?\d+)?/giu)?.map(Number) ?? [];
 		for (let i = 0; i + 1 < nums.length; i += 2) {
 			xs.push(nums[i]);
 			ys.push(nums[i + 1]);

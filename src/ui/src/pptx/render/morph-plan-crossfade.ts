@@ -108,7 +108,7 @@ function isStationaryKeyframes(block: string): boolean {
 	const normalise = (value: string): string =>
 		value
 			.replace(/\s+/gu, '')
-			.replace(/(-?(?:\d*\.)?\d+)(px|deg|%)?/gu, (_match, number: string, unit = '') =>
+			.replace(/(-?(?:\d+(?:\.\d+)?|\.\d+))(px|deg|%)?/gu, (_match, number: string, unit = '') =>
 				Number(number) === 0 ? '0' : `${Number(number)}${unit}`,
 			);
 	const values = new Set(
