@@ -161,3 +161,28 @@ test('Markdown preview exposes adjacent bullets and tasks as one list', async ({
 	await expect(lists.nth(0).getByRole('checkbox').nth(1)).toBeDisabled();
 	await expect(lists.nth(1).getByRole('listitem')).toHaveText(['Share notes', 'Archive draft']);
 });
+
+test('Markdown preview preserves numbering on flat ordered lists', async ({ page }) => {
+	await page.route('**/content/steps.md', (route) =>
+		route.fulfill({
+			contentType: 'text/markdown',
+			body: '3. Review **scope**\n1. Confirm sequence\n- Additional notes\n\n## Follow-up\n1) Publish summary\n2) Archive draft',
+		}),
+	);
+	await page.goto('/?local=1&name=Ada&room=markdown-ordered-preview');
+	await open(page, 'steps.md', 'other');
+	const preview = page.locator('teams-content-preview');
+	const ordered = preview.locator('ol');
+	await expect(ordered).toHaveCount(2);
+	await expect(ordered.nth(0)).toHaveAttribute('start', '3');
+	await expect(ordered.nth(0).getByRole('listitem')).toHaveText([
+		'Review scope',
+		'Confirm sequence',
+	]);
+	await expect(ordered.nth(0).locator('strong')).toHaveText('scope');
+	await expect(preview.locator('ul').getByRole('listitem')).toHaveText(['Additional notes']);
+	await expect(ordered.nth(1).getByRole('listitem')).toHaveText([
+		'Publish summary',
+		'Archive draft',
+	]);
+});

@@ -62,7 +62,7 @@ The reference server limits private chat files to the chat's members and counts 
 workspace; channel files are readable by every signed-in user of the server. Folders, document
 content indexing and file version history are not implemented.
 
-Markdown supports headings, bullets, quotes, fenced code, basic emphasis and web
+Markdown supports headings, bullets, flat numbered lists, quotes, fenced code, basic emphasis and web
 links, flat task lists, top-level pipe tables and file-relative web links. It does not
 implement full CommonMark/GFM, nested structures or reference links. Raw HTML is displayed as text.
 

@@ -78,6 +78,7 @@ export interface MarkdownBlock {
 	text: string;
 	level: number;
 	checked?: boolean;
+	ordinal?: number;
 	table?: MarkdownTable;
 }
 
@@ -151,13 +152,17 @@ export function markdownBlocks(source: string): MarkdownBlock[] {
 		if (!line.trim()) continue;
 		const heading = /^(#{1,6})\s+(.+)$/u.exec(line);
 		const list = /^\s*[-*+]\s+(.+)$/u.exec(line);
-		const table = !heading && !list && !/^>\s?/u.test(line) ? markdownTable(lines, index) : null;
+		const ordered = /^ {0,3}(\d{1,9})[.)][ \t]+(.+)$/u.exec(line);
+		const table =
+			!heading && !list && !ordered && !/^>\s?/u.test(line) ? markdownTable(lines, index) : null;
 		if (table) {
 			blocks.push({ kind: 'table', text: '', level: 0, table: table.table });
 			index = table.end;
 			continue;
 		}
 		if (heading) blocks.push({ kind: 'heading', text: heading[2]!, level: heading[1]!.length });
+		else if (ordered)
+			blocks.push({ kind: 'list', text: ordered[2]!, level: 0, ordinal: Number(ordered[1]) });
 		else if (list) {
 			const task = /^\[([ xX\t])\]\s+(.+)$/u.exec(list[1]!);
 			blocks.push(

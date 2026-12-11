@@ -194,3 +194,18 @@ describe('content loading', () => {
 		).rejects.toThrow('403');
 	});
 });
+
+it('parses flat number markers without reclassifying decimals or fenced text', () => {
+	expect(
+		markdownBlocks(
+			'3. Step\n004) Next\n1.5 metres\n1234567890. Label\n- bullet\n```\n4. literal\n```',
+		),
+	).toEqual([
+		{ kind: 'list', text: 'Step', level: 0, ordinal: 3 },
+		{ kind: 'list', text: 'Next', level: 0, ordinal: 4 },
+		{ kind: 'paragraph', text: '1.5 metres', level: 0 },
+		{ kind: 'paragraph', text: '1234567890. Label', level: 0 },
+		{ kind: 'list', text: 'bullet', level: 0 },
+		{ kind: 'code', text: '4. literal', level: 0 },
+	]);
+});

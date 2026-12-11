@@ -20,12 +20,27 @@ export function markdownPreview(source: string, base: string, i18n: TeamsI18n = 
 	const blocks = markdownBlocks(source);
 	return blocks.map((block, index) => {
 		if (block.kind === 'list') {
-			if (blocks[index - 1]?.kind === 'list') return nothing;
+			const ordered = block.ordinal !== undefined;
+			const sameList = (i: number) =>
+				blocks[i]?.kind === 'list' && (blocks[i]?.ordinal !== undefined) === ordered;
+			if (sameList(index - 1)) return nothing;
 			let end = index + 1;
-			while (blocks[end]?.kind === 'list') end++;
-			return html`<ul>
-				${blocks.slice(index, end).map((item) => html`<li class=${item.checked === undefined ? '' : 'task-list'}>${item.checked === undefined ? nothing : html`<input type="checkbox" aria-label=${item.text} ?checked=${item.checked} disabled />`}${inline(item.text, base)}</li>`)}
-			</ul>`;
+			while (sameList(end)) end++;
+			const items = blocks
+				.slice(index, end)
+				.map(
+					(item) =>
+						html`<li class=${item.checked === undefined ? '' : 'task-list'}>
+							${item.checked === undefined ? nothing : html`<input type="checkbox" aria-label=${item.text} ?checked=${item.checked} disabled />`}${inline(item.text, base)}
+						</li>`,
+				);
+			return ordered
+				? html`<ol start=${block.ordinal}>
+						${items}
+					</ol>`
+				: html`<ul>
+						${items}
+					</ul>`;
 		}
 		if (block.kind === 'code') return html`<pre><code>${block.text}</code></pre>`;
 		if (block.kind === 'table' && block.table) {
