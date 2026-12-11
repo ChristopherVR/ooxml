@@ -10,6 +10,18 @@ import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { flashRects } from './print-reveal';
 import type { ShadedRange } from './field-shading';
 
+/** Where an overlay box goes, in viewport pixels. */
+type Box = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
+
+/** The smallest box holding every one of `rects`. */
+function unionBox(rects: readonly DOMRect[]): Box {
+	const left = Math.min(...rects.map((rect) => rect.left));
+	const top = Math.min(...rects.map((rect) => rect.top));
+	const right = Math.max(...rects.map((rect) => rect.right));
+	const bottom = Math.max(...rects.map((rect) => rect.bottom));
+	return { left, top, width: right - left, height: bottom - top };
+}
+
 export interface PrintEditingBridge {
 	setActive(active: boolean): void;
 	refresh(): void;
@@ -62,7 +74,7 @@ export function createPrintEditingBridge(
 		return index.position(blockId, offset);
 	}
 
-	function createBox(rect: DOMRect, parent: DOMRect, scale: number, caret = false): HTMLElement {
+	function createBox(rect: Box, parent: DOMRect, scale: number, caret = false): HTMLElement {
 		const element = document.createElement('div');
 		element.className = caret ? 'dve-print-caret' : 'dve-print-selection';
 		// The outer pages container is zoomed. Convert viewport rectangles back to its CSS coordinates.
@@ -105,7 +117,7 @@ export function createPrintEditingBridge(
 		}
 		if (!empty) selectionRects.push(...rangeRects(from, to));
 		const shadedRects = (shadedRanges?.() ?? []).flatMap((range) =>
-			rangeRects(range.from, range.to).map((rect) => ({ rect, range })),
+			shadedBoxes(range).map((rect) => ({ rect, range })),
 		);
 		const showCaret = Boolean(
 			caret && view.hasFocus() && !(view.state.selection instanceof NodeSelection),
@@ -171,21 +183,51 @@ export function createPrintEditingBridge(
 
 	/** The glyph boxes of the range `from..to` on the pages in the DOM. */
 	function rangeRects(from: number, to: number): DOMRect[] {
-		const rects: DOMRect[] = [];
+		return rangeLines(from, to).flatMap((line) => line.rects);
+	}
+
+	/** The lines the range `from..to` touches on the pages in the DOM, each with its glyph boxes. */
+	function rangeLines(from: number, to: number): { line: HTMLElement; rects: DOMRect[] }[] {
+		const lines: { line: HTMLElement; rects: DOMRect[] }[] = [];
 		for (const { id, start, end } of index.between(from, to)) {
 			if (from > end || to < start) continue;
 			for (const line of index.block(id)) {
 				const a = Math.max(from - start, Number(line.dataset.sourceStart));
 				const b = Math.min(to - start, Number(line.dataset.sourceEnd));
 				if (b <= a) continue;
+				const rects: DOMRect[] = [];
 				for (const fragment of line.querySelectorAll<HTMLElement>('[data-source-start]')) {
 					const low = Math.max(a, Number(fragment.dataset.sourceStart));
 					const high = Math.min(b, Number(fragment.dataset.sourceEnd));
 					if (high > low) rects.push(glyphRect(fragment, low, high));
 				}
+				if (rects.length) lines.push({ line, rects });
 			}
 		}
-		return rects;
+		return lines;
+	}
+
+	/**
+	 * A shaded range's boxes: one per line, from its first glyph to its last; or, for a `block`
+	 * range, one over all its lines from the left to the right edge of their text area, split where
+	 * the lines move to another column or page. The lines of a table's cells count with the lines
+	 * around the table, so a block range over a table is one box, not one per cell.
+	 */
+	function shadedBoxes(range: ShadedRange): Box[] {
+		const lines = rangeLines(range.from, range.to);
+		if (range.box !== 'block') return lines.map(({ rects }) => unionBox(rects));
+		const boxes: Box[] = [];
+		let area: { column: Element | null; rects: DOMRect[] } | undefined;
+		for (const { line } of lines) {
+			const column = line.closest('.dve-print-column') ?? line.closest('.dve-print-page');
+			if (area?.column === column) area.rects.push(line.getBoundingClientRect());
+			else {
+				if (area) boxes.push(unionBox(area.rects));
+				area = { column, rects: [line.getBoundingClientRect()] };
+			}
+		}
+		if (area) boxes.push(unionBox(area.rects));
+		return boxes;
 	}
 
 	function currentHead(): number {

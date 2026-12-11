@@ -505,6 +505,10 @@ a.dve-link[data-anchor^='_Toc'] {
 	background: var(--dve-field-shading, rgba(0, 0, 0, 0.15));
 }
 /* decorations: the host styles each box through its part, docx-editor::part(<className>). */
+/* A border the host adds stays inside the box, so a block box keeps to the text area. */
+.dve-print-decoration {
+	box-sizing: border-box;
+}
 @keyframes dve-print-caret-blink {
 	50% {
 		opacity: 0;

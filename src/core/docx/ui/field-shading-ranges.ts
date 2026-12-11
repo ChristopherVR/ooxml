@@ -11,6 +11,11 @@ export type DocxFieldShading = 'never' | 'selected' | 'always';
 export interface DocxDecoration {
 	target: DocxRevealTarget;
 	className: string;
+	/**
+	 * `inline` (default): one box per line, from its first character to its last. `block`: one box
+	 * over all the target's lines, from the left to the right edge of their text area.
+	 */
+	box?: 'inline' | 'block';
 }
 
 /**
@@ -35,19 +40,23 @@ export function fieldShadingRanges(
 		.map((field) => ({ from: field.from, to: field.to }));
 }
 
-/** The range and class of each decoration whose target the document still holds, in order. */
+/**
+ * The range and class of each decoration whose target the document still holds, in order, with
+ * `box: 'block'` when it asks for one.
+ */
 export function decorationRanges(
 	doc: ProseMirrorNode,
 	decorations: readonly DocxDecoration[],
-): { from: number; to: number; className: string }[] {
+): { from: number; to: number; className: string; box?: 'block' }[] {
 	// A host's list is checked here, since it is read on every draw: an entry or a target that is
 	// not an object is skipped rather than thrown on (`'paragraphId' in 'text'` throws).
 	return decorations.flatMap((decoration) => {
 		if (!decoration || typeof decoration !== 'object') return [];
-		const { target, className } = decoration;
+		const { target, className, box } = decoration;
 		const name = typeof className === 'string' ? className.trim() : '';
 		const range =
 			name && target && typeof target === 'object' ? revealRange(doc, target) : undefined;
-		return range && range.from < range.to ? [{ ...range, className: name }] : [];
+		if (!range || range.from >= range.to) return [];
+		return [{ ...range, className: name, ...(box === 'block' ? { box } : {}) }];
 	});
 }

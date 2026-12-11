@@ -85,8 +85,9 @@ export interface EditorProps {
 	 */
 	fieldShading?: DocxFieldShading | undefined;
 	/**
-	 * Display only: Print Layout covers each target's text (as `reveal()` names it) with boxes
-	 * carrying `className`, also a CSS part. Default none.
+	 * Display only: Print Layout covers each target's text (as `reveal()` names it) with one box per
+	 * line, or one over all its lines with `box: 'block'`, carrying `className`, also a CSS part.
+	 * Default none.
 	 */
 	decorations?: readonly DocxDecoration[] | undefined;
 	/**
