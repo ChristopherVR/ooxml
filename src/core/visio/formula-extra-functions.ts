@@ -141,10 +141,7 @@ const dateValueText = /^ *(\d{4})-(\d{1,2})-(\d{1,2})(?: +(\d{1,2}):(\d{1,2})(?:
  * https://learn.microsoft.com/en-us/office/client-developer/visio/datetime-function
  */
 export function visioDateTime(value: VisioFormulaValue | string): VisioFormulaValue {
-	if (typeof value === 'string') {
-		if (value.trim() === '') return formulaFailure('value', 'DATETIME requires a date');
-		return formulaFailure('unsupported', 'DATETIME text parsing requires native locale support');
-	}
+	if (typeof value === 'string') return visioDateValue(value, true);
 	if ((value.unit !== 'scalar' && value.unit !== 'time') || value.value < 0)
 		return formulaFailure('unsupported', 'DATETIME requires a nonnegative date serial');
 	if (Math.trunc(value.value) > lastCanonicalDate)
@@ -152,11 +149,15 @@ export function visioDateTime(value: VisioFormulaValue | string): VisioFormulaVa
 	return { value: value.value, unit: 'time' };
 }
 
-/** DATEVALUE strips the time while preserving a date in the canonical VSDX cache range. */
-export function visioDateValue(value: VisioFormulaValue | string): VisioFormulaValue {
+/** DATEVALUE strips the time; DATETIME shares the calendar-text validation and keeps the clock. */
+export function visioDateValue(
+	value: VisioFormulaValue | string,
+	includeClock = false,
+): VisioFormulaValue {
 	let serial: number;
 	if (typeof value === 'string') {
-		if (/^ *$/u.test(value)) return formulaFailure('value', 'DATEVALUE requires a date');
+		if (includeClock ? !value.trim() : /^ *$/u.test(value))
+			return formulaFailure('value', 'A date is required');
 		const date = value.length <= 64 ? dateValueText.exec(value) : null;
 		if (!date) return formulaFailure('unsupported', 'DATEVALUE with locale-dependent date text');
 		const [, year, month, day, hour = '0', minute = '0', second = '0'] = date;
@@ -167,7 +168,8 @@ export function visioDateValue(value: VisioFormulaValue | string): VisioFormulaV
 			return formulaFailure('value', 'DATEVALUE clock component is out of range');
 		serial = visioDateSerial(Number(year), Number(month), Number(day));
 		// Desktop Visio parses calendar text through 8900-01-01, unlike numeric serials.
-		if (serial > 2_556_700) return formulaFailure('value', 'DATEVALUE text date is out of range');
+		if (serial > 2_556_700) return formulaFailure('value', 'Date text is out of range');
+		if (includeClock) serial += (+hour * 3600 + +minute * 60 + +second) / secondsPerDay;
 	} else {
 		if ((value.unit !== 'scalar' && value.unit !== 'time') || value.value < 0)
 			return formulaFailure('unsupported', 'DATEVALUE requires a nonnegative date serial');

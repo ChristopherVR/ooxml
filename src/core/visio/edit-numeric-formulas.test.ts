@@ -532,6 +532,27 @@ describe('numeric formula cache transactions', () => {
 		expect(restored.get(hour)).toBe('6');
 	});
 
+	it('refreshes a computed DATETIME text cache and its dependent hour', async () => {
+		const formula = 'DATETIME("2026-06-06 "&(Width/(1 in))&":15:30")';
+		const hour = 'HOUR(User.Timestamp)';
+		const original = await source(
+			'',
+			'<Row N="Timestamp"><Cell N="Value" V="2026-06-06T03:15:30" U="DATE" F="' +
+				formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;') +
+				'"/></Row>' +
+				user('Hour', 3, hour),
+		);
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const changed = (await caches(resized.bytes)).formulas;
+		expect(changed.get(formula)).toBe('2026-06-06T06:15:30');
+		expect(changed.get(hour)).toBe('6');
+		const reopened = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const restored = (await caches(reopened.bytes)).formulas;
+		expect(restored.get(formula)).toBe('2026-06-06T03:15:30');
+		expect(restored.get(hour)).toBe('3');
+	});
+
 	it('refreshes transitive weekday and schedule values when a shape is resized', async () => {
 		const weekday = 'WEEKDAY(36582.75+Width/(1 in))';
 		const date = 'WEEKDAY(DATEVALUE(36582.75+Width/(1 in)))';

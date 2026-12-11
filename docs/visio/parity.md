@@ -31,8 +31,10 @@ typed date/time, preserving the fractional day. The supported range is
 1899-12-30 through 9999-12-31. Visio shape edits can refresh a dependent
 `DATE` cache and its clock fields without replacing the formula.
 
-Blank input produces a value error. Text date parsing, explicit locales and
-noncanonical or dimension-bearing inputs remain unsupported.
+Year-first date text with an optional space-separated 24-hour clock follows
+the same bounded calendar parsing as `DATEVALUE`, while retaining seconds.
+Blank input produces a value error. Clock-only and locale-dependent text,
+explicit locales and noncanonical or dimension-bearing inputs remain unsupported.
 
 See [Visio DATETIME](https://learn.microsoft.com/en-us/office/client-developer/visio/datetime-function).
 

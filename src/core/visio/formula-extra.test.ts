@@ -107,7 +107,16 @@ describe('bounded ShapeSheet DATETIME', () => {
 		expect(number('IFERROR(DATETIME(""),77)')).toBe(77);
 	});
 
-	it.each(['"05/30/1997"', '"1997-05-30 15:12:32"', '-1', '2958466', '1 in', '1,1033'])(
+	it('parses year-first clock text with desktop Visio calendar bounds', () => {
+		expect(number('DATETIME("2026-06-06 12:15:30")')).toBeCloseTo(46179.5107638889, 8);
+		expect(number('DATETIME("2026-6-6 4:5")')).toBeCloseTo(46179.1701388889, 8);
+		expect(number('DATETIME("2024-02-29")')).toBe(45351);
+		expect(number('SECOND(DATETIME("8900-01-01 23:59:59"))')).toBe(59);
+		for (const text of ['2023-02-29', '8900-01-02', '2026-06-06 24:00:00'])
+			expect(number('IFERROR(DATETIME("' + text + '"),-1)')).toBe(-1);
+	});
+
+	it.each(['"05/30/1997"', '"12:15:30"', '-1', '2958466', '1 in', '1,1033'])(
 		'leaves undocumented or unimplemented input %s unsupported instead of guessing',
 		(arg) => {
 			expect(() => run('IFERROR(DATETIME(' + arg + '),77)')).toThrow(
