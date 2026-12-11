@@ -197,7 +197,7 @@
 	},
 	"dependencies": {
 		"dompurify": "^3.5.1",
-		"emf-converter": "5.0.9",
+		"emf-converter": "^5.0.9",
 		"lit": "^3.3.3",
 		"ooxml-core": "*",
 		"opentype.js": "^2.0.0",
