@@ -86,7 +86,7 @@ export function visioDateTimePart(
 ): VisioFormulaValue {
 	const clockPart = name === 'HOUR' || name === 'MINUTE' || name === 'SECOND';
 	if (typeof serial === 'string') {
-		if (clockPart) serial = { value: clockTextSeconds(serial, true) / secondsPerDay, unit: 'time' };
+		if (clockPart) serial = { value: clockTextSeconds(serial) / secondsPerDay, unit: 'time' };
 		else serial = visioDateValue(serial);
 	}
 	if (serial.unit !== 'scalar' && serial.unit !== 'time')
@@ -222,14 +222,13 @@ export function visioTimeSerial({
 
 const clockText = /^(\d{1,2})(?: *: *(\d{1,2})(?: *: *(\d{1,2}))?)?(?: *([ap])m?)?$/iu;
 
-function clockTextSeconds(source: string, clockPart = false): number {
+function clockTextSeconds(source: string): number {
 	if (source.length > 64 || /[^\x20-\x7e]/u.test(source))
 		return formulaFailure('unsupported', 'TIMEVALUE with locale-dependent clock text');
 	const clock = source.trim();
 	if (clock === '') return formulaFailure('value', 'TIMEVALUE requires a clock time');
 	const match = clockText.exec(clock);
-	if (!match || (clockPart && (!match[2] || match[4])))
-		return formulaFailure('unsupported', 'TIMEVALUE with locale-dependent clock text');
+	if (!match) return formulaFailure('unsupported', 'TIMEVALUE with locale-dependent clock text');
 	const [, hours, minutes, seconds, meridiem] = match;
 	let hour = Number(hours);
 	const minute = Number(minutes ?? 0),

@@ -600,10 +600,17 @@ describe('numeric formula cache transactions', () => {
 			['Hour', 6, 12, 'HOUR(36526+Width/12 in)'],
 			['Minute', 3, 6, 'MINUTE(Width/1440 in)'],
 			['Second', 3, 6, 'SECOND(Width/86400 in)'],
+			['HourText', 15, 18, 'HOUR((Width/(1 in))&":30 PM")'],
+			['MinuteText', 3, 6, 'MINUTE("7:"&(Width/(1 in))&" PM")'],
+			['SecondText', 3, 6, 'SECOND("7:30:"&(Width/(1 in))&" PM")'],
 		] as const;
 		const original = await source(
 			'',
-			fields.map(([name, initial, , formula]) => user(name, initial, formula)).join(''),
+			fields
+				.map(([name, initial, , formula]) =>
+					user(name, initial, formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;')),
+				)
+				.join(''),
 		);
 		const resized = await editVsdx(original, [resize]);
 		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);

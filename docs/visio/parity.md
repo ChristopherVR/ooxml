@@ -284,11 +284,12 @@ pre-epoch typed dates remain out of scope.
 dates. Unlike the calendar fields, they round the fractional day to the nearest second;
 a serial just below midnight can return hour 24, minute 0 and second 0. Native Visio 16
 confirmed those boundaries, and a resize test verifies that all three VSDX caches update
-without replacing their formulas. They also accept colon-delimited ASCII 24-hour clock text
-(for example, `6:07` or `13:45:32`) with no locale argument, following the
-[Visio clock function reference](https://learn.microsoft.com/en-us/office/client-developer/visio/hour-function-visioshapesheet).
-Visio 16 confirmed recalculation after resizing and reopening. Bare hours, date-bearing
-strings, AM/PM notation, localized punctuation and explicit locale arguments are not covered.
+without replacing their formulas. They accept standalone ASCII clock text without a locale
+argument: 24-hour text such as `13:45:32`, and standard 12-hour text such as `7:30 PM`
+or `7 PM`. A bare hour without a suffix is not a clock and returns `#VALUE!`.
+[Visio 16](https://learn.microsoft.com/en-us/office/client-developer/visio/hour-function-visioshapesheet)
+confirmed recalculation after resizing and reopening. Date-bearing strings, nonstandard
+meridiem hours, localized punctuation and explicit locale arguments are not covered.
 [Visio DAYOFYEAR](https://learn.microsoft.com/en-us/office/client-developer/visio/dayofyear-function)
 
 `TIME(hour, minute, second)` recalculates from plain numeric components. It truncates each
