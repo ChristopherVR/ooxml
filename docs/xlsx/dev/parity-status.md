@@ -100,7 +100,9 @@ Excel options, interactions or visual details in that area are implemented.
    Power Query and unsupported file formats also prevent whole-product parity.
    Native Excel 16 workbook checks confirm that `COMPLEX` preserves tiny nonzero real and/or
    imaginary coefficients and uses fixed decimal text for fractions that fit its unsigned
-   width. These checks do not cover every complex arithmetic function or numeric input coercion.
+   width. For complex operands, Excel 16 distinguishes logicals (`#VALUE!`), empty text
+   (`#NUM!`), empty referenced cells (numeric zero), and existing cell errors. These checks
+   do not cover every complex arithmetic function or ordinary numeric argument coercion.
 8. Filter and sort. The sheet AutoFilter header cells have a drop-down (`grid/filter-buttons.ts`,
    `grid/filter-menu.ts`): Sort, Clear Filter From, Filter by Color (cell fill and font),
    Text / Number / Date Filters with the Custom AutoFilter and Top 10 dialogs, Above and Below

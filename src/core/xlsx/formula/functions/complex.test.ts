@@ -83,6 +83,50 @@ describe('complex numbers', () => {
 		expect(real('IMPRODUCT(IMCOT("1+i"),IMSIN("1+i"))')).toBeCloseTo(real('IMCOS("1+i")'), 10);
 	});
 
+	it('distinguishes logicals, empty text and empty cells in complex operands', () => {
+		// Excel 16 run and reopened on a sheet containing literals and real references.
+		for (const fn of [
+			'IMABS',
+			'IMAGINARY',
+			'IMARGUMENT',
+			'IMCONJUGATE',
+			'IMCOS',
+			'IMCOSH',
+			'IMCOT',
+			'IMCSC',
+			'IMCSCH',
+			'IMEXP',
+			'IMLN',
+			'IMLOG10',
+			'IMLOG2',
+			'IMREAL',
+			'IMSEC',
+			'IMSECH',
+			'IMSIN',
+			'IMSINH',
+			'IMSQRT',
+			'IMTAN',
+		]) {
+			expect(calc(`${fn}(TRUE)`), fn).toEqual(E.VALUE);
+			expect(calc(`${fn}(FALSE)`), fn).toEqual(E.VALUE);
+			expect(calc(`${fn}(A1)`, { A1: true }), fn).toEqual(E.VALUE);
+			expect(calc(`${fn}("TRUE")`), fn).toEqual(E.NUM);
+			expect(calc(`${fn}("")`), fn).toEqual(E.NUM);
+			expect(calc(`${fn}(A1)`, { A1: '=""' }), fn).toEqual(E.NUM);
+			expect(calc(`${fn}(A1)`), fn).toEqual(calc(`${fn}(0)`));
+			expect(calc(`${fn}(NA())`), fn).toEqual(E.NA);
+		}
+		expect(calc('IMDIV(TRUE,"3+4i")')).toEqual(E.VALUE);
+		expect(calc('IMDIV("3+4i",FALSE)')).toEqual(E.VALUE);
+		expect(calc('IMDIV("",NA())')).toEqual(E.NUM);
+		expect(calc('IMDIV(A1,"2")')).toBe('0');
+		expect(calc('IMPOWER(TRUE,1)')).toEqual(E.VALUE);
+		expect(calc('IMSUB(TRUE,"1+i")')).toEqual(E.VALUE);
+		expect(calc('IMSUM(A1:A2)', { A1: true, A2: '=NA()' })).toEqual(E.VALUE);
+		expect(calc('IMPRODUCT(A1:A1)', { A1: '=""' })).toEqual(E.NUM);
+		expect(calc('IMSUM(A1:A1)')).toBe('0');
+	});
+
 	it('rejects text that is not a complex number', () => {
 		expect(calc('IMABS("3 + 4i")')).toEqual(E.NUM);
 		expect(calc('IMABS("abc")')).toEqual(E.NUM);

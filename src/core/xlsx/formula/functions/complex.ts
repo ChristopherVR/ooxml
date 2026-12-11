@@ -20,12 +20,12 @@ const BOTH = new RegExp(`^([+-]?${NUMBER})([+-])((?:${NUMBER})?)([ij])$`);
 const coefficient = (text: string): number =>
 	text === '' || text === '+' ? 1 : text === '-' ? -1 : Number(text);
 
-/** A complex number from Excel text such as `3+4i`, `-j` or `5`; anything else is `#NUM!`. */
+/** A complex number from a number, a blank cell, or text such as `3+4i`, `-j` or `5`. */
 export function parseComplex(value: Scalar): Complex {
 	if (isError(value)) fail(value);
-	if (typeof value === 'number') return { re: value, im: 0, suffix: 'i' };
-	const text = toText(value);
-	if (text === '') return { re: 0, im: 0, suffix: 'i' };
+	if (typeof value === 'boolean') fail(ERR.VALUE);
+	if (value === null || typeof value === 'number') return { re: value ?? 0, im: 0, suffix: 'i' };
+	const text = value;
 	const real = REAL_ONLY.exec(text);
 	if (real) return { re: Number(real[1]), im: 0, suffix: 'i' };
 	const imaginary = IMAGINARY_ONLY.exec(text);
