@@ -84,6 +84,8 @@ const argument = (z: Complex): number => Math.atan2(z.im, z.re);
 const polar = (r: number, theta: number, s: ComplexSuffix): Complex =>
 	make(r * Math.cos(theta), r * Math.sin(theta), s);
 
+const MIN_NORMAL = 2.2250738585072014e-308;
+
 function divide(a: Complex, b: Complex): Complex {
 	const d = b.re * b.re + b.im * b.im;
 	if (d === 0) fail(ERR.NUM);
@@ -98,7 +100,7 @@ function divideForExcel(a: Complex, b: Complex): string {
 		return fail(ERR.NUM);
 	const squared = b.re * b.re + b.im * b.im;
 	let result;
-	if (squared >= 2.2250738585072014e-308 && Number.isFinite(squared)) result = divide(a, b);
+	if (squared >= MIN_NORMAL && Number.isFinite(squared)) result = divide(a, b);
 	if (!result || !excelComplexMagnitude(result.re, result.im)) {
 		// Scale both operands so the divisor's squared norm stays between one and two.
 		result = divide(
@@ -251,9 +253,19 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 		2,
 		2,
 		(args) => {
-			const z = parseComplex(scalar(args[0]));
+			const input = scalar(args[0]);
+			const z = parseComplex(input);
 			const n = num(args[1]);
 			if (z.re === 0 && z.im === 0) return n > 0 ? '0' : fail(ERR.NUM);
+			if (z.im === 0 && z.re > 0 && Number.isInteger(n)) {
+				if (typeof input === 'string' && !excelComplexMagnitude(z.re, 0)) return fail(ERR.NUM);
+				if (z.re < MIN_NORMAL || (typeof input === 'string' && z.re === MIN_NORMAL))
+					return n > 0 ? '0' : fail(ERR.NUM);
+				// Real powers do not need the complex division's squared norm.
+				const value = z.re ** n;
+				if (!Number.isFinite(value) || (n < 0 && value > 1 / MIN_NORMAL)) return fail(ERR.NUM);
+				return value <= MIN_NORMAL ? '0' : digits(value, true);
+			}
 			if (Number.isInteger(n) && Math.abs(n) <= 64) return formatComplex(integerPower(z, n));
 			return formatComplex(polar(modulus(z) ** n, argument(z) * n, z.suffix));
 		},

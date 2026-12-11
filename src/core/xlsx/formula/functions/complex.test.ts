@@ -98,6 +98,48 @@ describe('complex numbers', () => {
 		expect(calc('IMSUM("1+i","2+2j")')).toEqual(E.VALUE);
 	});
 
+	it('matches Excel for positive real integer powers across the decimal range', () => {
+		for (const [formula, expected] of [
+			['IMPOWER("1E-200",-1)', '1E+200'],
+			['IMPOWER("1E-160",-1)', '1E+160'],
+			['IMPOWER("1E200",-1)', '1E-200'],
+			['IMPOWER("1E-300",-1)', '1E+300'],
+			['IMPOWER("1E-200+0j",-1)', '1E+200'],
+			['IMPOWER("2E-154",-2)', '2.5E+307'],
+			['IMPOWER("2.23E-308",-1)', '4.48430493273543E+307'],
+			['IMPOWER("1E-19",1)', '0.0000000000000000001'],
+			['IMPOWER("1E-20",1)', '1E-20'],
+			['IMPOWER("2",-64)', '5.42101086242752E-20'],
+			['IMPOWER("2",-65)', '2.71050543121376E-20'],
+			['IMPOWER("1E200",-2)', '0'],
+			['IMPOWER("1E-200",2)', '0'],
+			['IMPOWER("1.9E-308",1)', '0'],
+			['IMPOWER(9E307+1E307,0)', '1'],
+			['IMPOWER(9E307+1E307,-1)', '0'],
+			['IMPOWER("2.2250738585072014E-308",1)', '0'],
+			['IMPOWER("2.22507385850721E-308",1)', '2.22507385850721E-308'],
+			['IMPOWER(POWER(2,-1022),-1)', '4.49423283715579E+307'],
+			['IMPOWER("1.49167E-154",-2)', '4.49422166682495E+307'],
+			['IMPOWER("1E154",2)', '1E+308'],
+			['IMPOWER("1.3E154",2)', '1.69E+308'],
+		] as const) {
+			expect(calc(formula), formula).toBe(expected);
+		}
+		for (const formula of [
+			'IMPOWER("1E-200",-2)',
+			'IMPOWER("1E200",2)',
+			'IMPOWER("1.4E154",2)',
+			'IMPOWER("1.49E-154",-2)',
+			'IMPOWER("9.99E-155",-2)',
+			'IMPOWER("2.2250738585072014E-308",-1)',
+			'IMPOWER("1.9E-308",0)',
+			'IMPOWER("1.9E-308",-1)',
+			'IMPOWER("1E308",0)',
+		]) {
+			expect(calc(formula), formula).toEqual(E.NUM);
+		}
+	});
+
 	it('retains explicit imaginary suffixes through zero coefficients and cancellation', () => {
 		// Desktop Excel 16: explicit zero terms still constrain the suffix for the whole fold.
 		expect(calc('IMSUM("2+0i","3+0j")')).toEqual(E.VALUE);
