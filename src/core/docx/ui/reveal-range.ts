@@ -49,10 +49,18 @@ export function revealRange(
 	}
 	// A target naming none of these finds nothing, rather than the first control without a tag.
 	if (!('contentControlId' in target) && !('contentControlTag' in target)) return undefined;
-	const span = everyControlSpan(doc).find((candidate) =>
+	const spans = everyControlSpan(doc).sort((a, b) => a.from - b.from);
+	const span = spans.find((candidate) =>
 		'contentControlId' in target
 			? candidate.control.id === target.contentControlId
 			: candidate.control.tag === target.contentControlTag,
 	);
-	return span && { from: span.from, to: span.to };
+	if (!span) return undefined;
+	// A block control around a table is listed as its paragraphs before the table, the table and its
+	// paragraphs after it: the spans of its id that follow on from one another are the one control.
+	let to = span.to;
+	for (const next of spans)
+		if (next.from === to && next.level === 'block' && next.control.id === span.control.id)
+			to = next.to;
+	return { from: span.from, to };
 }
