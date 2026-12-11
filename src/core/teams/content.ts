@@ -123,36 +123,50 @@ export function markdownInline(text: string, base: string): MarkdownInline[] {
 	return tokens;
 }
 
+function fenceMarkerWidth(text: string, indent: number): number {
+	const mark = text[0];
+	if (indent > 3 || (mark !== '`' && mark !== '~')) return 0;
+	let width = 1;
+	while (text[width] === mark) width++;
+	return width >= 3 ? width : 0;
+}
+
+function blockLabel(text: string, horizontal = false): string {
+	const label = horizontal ? text.replace(/^[ \t]+/u, '') : text.trimStart();
+	return label || text.slice(-1);
+}
+
 /** A deliberately small Markdown subset. Raw HTML stays text; never emits HTML strings. */
 export function markdownBlocks(source: string): MarkdownBlock[] {
 	const blocks: MarkdownBlock[] = [];
 	const lines = source.replace(/\r\n?/gu, '\n').split('\n');
 	let code: string[] | null = null;
-	let fence = '';
+	let fence: string | undefined;
+	let fenceWidth = 0;
 	for (let index = 0; index < lines.length; index++) {
 		const line = lines[index]!;
-		const marker = /^\s{0,3}(`{3,}|~{3,})(.*)$/u.exec(line);
+		const trimmed = line.trimStart();
+		const indent = line.length - trimmed.length;
+		const markerWidth = fenceMarkerWidth(trimmed, indent);
 		if (code) {
-			if (
-				marker &&
-				marker[1]![0] === fence[0] &&
-				marker[1]!.length >= fence.length &&
-				!marker[2]!.trim()
-			) {
+			if (markerWidth >= fenceWidth && trimmed[0] === fence && !trimmed.slice(markerWidth).trim()) {
 				blocks.push({ kind: 'code', text: code.join('\n'), level: 0 });
 				code = null;
 			} else code.push(line);
 			continue;
 		}
-		if (marker) {
+		if (markerWidth) {
 			code = [];
-			fence = marker[1]!;
+			fence = trimmed[0];
+			fenceWidth = markerWidth;
 			continue;
 		}
-		if (!line.trim()) continue;
-		const heading = /^(#{1,6})\s+(.+)$/u.exec(line);
-		const list = /^\s*[-*+]\s+(.+)$/u.exec(line);
-		const ordered = /^ {0,3}(\d{1,9})[.)][ \t]+(.+)$/u.exec(line);
+		if (!trimmed) continue;
+		const headingMark = /^(#{1,6})\s/u.exec(line);
+		const heading = headingMark ? blockLabel(line.slice(headingMark[0].length)) : '';
+		const list = /^[-*+]\s/u.test(trimmed) ? blockLabel(trimmed.slice(2)) : '';
+		const orderedMark = /^ {0,3}(\d{1,9})[.)][ \t]/u.exec(line);
+		const ordered = orderedMark ? blockLabel(line.slice(orderedMark[0].length), true) : '';
 		const table =
 			!heading && !list && !ordered && !/^>\s?/u.test(line) ? markdownTable(lines, index) : null;
 		if (table) {
@@ -160,15 +174,17 @@ export function markdownBlocks(source: string): MarkdownBlock[] {
 			index = table.end;
 			continue;
 		}
-		if (heading) blocks.push({ kind: 'heading', text: heading[2]!, level: heading[1]!.length });
-		else if (ordered)
-			blocks.push({ kind: 'list', text: ordered[2]!, level: 0, ordinal: Number(ordered[1]) });
+		if (heading && headingMark)
+			blocks.push({ kind: 'heading', text: heading, level: headingMark[1]!.length });
+		else if (ordered && orderedMark)
+			blocks.push({ kind: 'list', text: ordered, level: 0, ordinal: Number(orderedMark[1]) });
 		else if (list) {
-			const task = /^\[([ xX\t])\]\s+(.+)$/u.exec(list[1]!);
+			const task = /^\[([ xX\t])\]\s/u.exec(list);
+			const label = task ? blockLabel(list.slice(task[0].length)) : '';
 			blocks.push(
-				task
-					? { kind: 'list', text: task[2]!, level: 0, checked: /x/iu.test(task[1]!) }
-					: { kind: 'list', text: list[1]!, level: 0 },
+				task && label
+					? { kind: 'list', text: label, level: 0, checked: /x/iu.test(task[1]!) }
+					: { kind: 'list', text: list, level: 0 },
 			);
 		} else if (/^>\s?/u.test(line))
 			blocks.push({ kind: 'quote', text: line.replace(/^>\s?/u, ''), level: 0 });

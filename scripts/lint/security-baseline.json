@@ -77,9 +77,6 @@
 	"src/core/scripts/pptx/update-smartart-allowlist.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
-	"src/core/teams/content.ts": {
-		"regexp(no-super-linear-backtracking)": 5
-	},
 	"src/core/visio/edit-page-rename.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},

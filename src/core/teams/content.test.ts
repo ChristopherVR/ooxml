@@ -209,3 +209,29 @@ it('parses flat number markers without reclassifying decimals or fenced text', (
 		{ kind: 'code', text: '4. literal', level: 0 },
 	]);
 });
+
+it('preserves ordinary Markdown markers, indentation and internal spacing', () => {
+	expect(
+		markdownBlocks(
+			[
+				'  ~~~ js',
+				'  kept verbatim',
+				'  ~~~~   ',
+				'##  Release   steps',
+				'  +   Review   notes',
+				'  5)   Publish   notes',
+				'- [X]   Final check',
+				'- [ ]   Confirm completion',
+				'> Follow-up',
+			].join('\r\n'),
+		),
+	).toEqual([
+		{ kind: 'code', text: '  kept verbatim', level: 0 },
+		{ kind: 'heading', text: 'Release   steps', level: 2 },
+		{ kind: 'list', text: 'Review   notes', level: 0 },
+		{ kind: 'list', text: 'Publish   notes', level: 0, ordinal: 5 },
+		{ kind: 'list', text: 'Final check', level: 0, checked: true },
+		{ kind: 'list', text: 'Confirm completion', level: 0, checked: false },
+		{ kind: 'quote', text: 'Follow-up', level: 0 },
+	]);
+});
