@@ -84,7 +84,7 @@ export interface LayoutRun extends NumberTypography {
 	/** `#rrggbb` shading behind the run's text, display only (Word's form field shading). */
 	background?: string;
 	textBorder?: LayoutParagraphBorder;
-	reviewStyle?: ReturnType<typeof import('../review-colors').inlineRevisionStyle>;
+	reviewStyle?: import('../review-colors').InlineRevisionStyle;
 	mergeField?: true;
 	/** The result of a PAGE, NUMPAGES or SECTIONPAGES field, which a header or footer fills per page. */
 	pageField?: true;
@@ -247,6 +247,8 @@ export interface LayoutFloat extends LayoutObject {
 	/** `allowOverlap="0"` (float-overlap.ts). */
 	allowOverlap?: false;
 	layoutInCell?: false;
+	/** In All Markup, how the tracked insertion, deletion or move holding the anchor is drawn. */
+	reviewStyle?: import('../review-colors').InlineRevisionStyle;
 }
 
 /** A paragraph tab stop, positioned from the paragraph's text margin (not its indent). */

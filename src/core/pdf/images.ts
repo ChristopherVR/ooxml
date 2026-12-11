@@ -1,6 +1,7 @@
 /**
  * PDF images (XObjects and inline images) as pictures a document can hold: a DCT (JPEG) image
- * passes through as it is (a CMYK one with its Adobe marker set to keep the PDF's colours);
+ * passes through as it is (a CMYK one with its Adobe marker set to keep the PDF's colours), unless
+ * a soft or stencil mask has to become its alpha, when a grey or RGB one is decoded to a PNG;
  * samples (1 to 16 bits, Flate, LZW, run length or CCITT fax coded) in any colour space this
  * reader knows become a PNG, with the /Decode array applied and the soft mask, stencil mask or
  * colour key as its alpha. JPEG 2000 images are decoded to samples first (`jpx-image.ts`),
@@ -10,7 +11,7 @@ import { encodePng } from '../drawingml/raster-encode';
 import { jpegComponents } from '../drawingml/raster-decode';
 import { decodeCcitt } from './ccitt';
 import type { PdfDocument } from './document';
-import { colorSpace, gray, type ColorSpace } from './image-color';
+import { colorSpace, gray, rgb as rgbSpace, type ColorSpace } from './image-color';
 import { cmykJpegForDocument } from './jpeg-cmyk';
 import type { jbig2Samples as decodeJbig2Samples } from './jbig2-pdf';
 import type { jpxSamples as decodeJpxSamples } from './jpx-image';
@@ -235,8 +236,13 @@ export async function decodeImage(
 		if (document.work.jpegBytesLeft < 0)
 			return unsupported('the document has more JPEG data than can be kept');
 		const components = jpegComponents(decoded.bytes);
-		if (components === 1 || components === 3)
-			return { ...base, format: 'jpeg', data: decoded.bytes };
+		if (components === 1 || components === 3) {
+			const masked = await maskedJpeg(document, source, decoded.bytes, width, height, options);
+			if (typeof masked === 'string') return unsupported(masked);
+			return masked
+				? { ...base, format: 'png', data: masked }
+				: { ...base, format: 'jpeg', data: decoded.bytes };
+		}
 		if (components !== 4) return unsupported('its JPEG data could not be read');
 		const inverted = Array.isArray(decode) && decode[0] === 1 && decode[1] === 0;
 		const data = cmykJpegForDocument(decoded.bytes, inverted);
@@ -313,6 +319,42 @@ export async function decodeImage(
 	} else if (!imageMask && stencil instanceof PdfStream)
 		alpha = (await maskPlane(document, stencil, width, height, true)) ?? alpha;
 	return { ...base, format: 'png', data: encodePng(width, height, out, alpha) };
+}
+
+/**
+ * A 1- or 3-component JPEG with a soft or stencil mask as a PNG with that mask as its alpha (a
+ * JPEG cannot carry one), undefined to keep the JPEG as it is (no mask, or a mask or JPEG that
+ * cannot be read), or why the page cannot afford the decode.
+ */
+async function maskedJpeg(
+	document: PdfDocument,
+	source: ImageSource,
+	bytes: Uint8Array,
+	width: number,
+	height: number,
+	options: ImageOptions,
+): Promise<Uint8Array | string | undefined> {
+	const get = (key: string) => document.resolve(source.dict.get(key));
+	const soft = await get('SMask');
+	const stencil = await get('Mask');
+	const mask =
+		soft instanceof PdfStream ? soft : stencil instanceof PdfStream ? stencil : undefined;
+	if (!mask || (await get('ImageMask')) === true) return undefined;
+	const pixels = await import('./jpeg-pixels');
+	// Too large to decode within the raster limits: kept as the JPEG it is, opaque.
+	if (!pixels.decodable(width, height)) return undefined;
+	// Decoding the JPEG, reading the mask and encoding the PNG are charged like any sampled image.
+	if (!charge(document, options, width * height * PIXEL_WORK))
+		return 'the page has more picture data than can be read';
+	const rgb = await pixels.jpegPixels(bytes, width, height);
+	if (!rgb) return undefined;
+	const alpha = await maskPlane(document, mask, width, height, mask !== soft);
+	if (!alpha) return undefined;
+	const matte = mask === soft ? await document.resolve(mask.dict.get('Matte')) : undefined;
+	const space = jpegComponents(bytes) === 1 ? gray : rgbSpace;
+	if (Array.isArray(matte) && matte.length === space.components && matte.every(isNumber))
+		unpremultiply(rgb, alpha, matte as number[], space);
+	return encodePng(width, height, rgb, alpha);
 }
 
 /** Undoes the premultiplication of a soft mask's /Matte colour: c = m + (c' - m) / a. */

@@ -18,6 +18,7 @@ import { OriginalParts } from './part-import';
 import { alignSections } from './section-align';
 import { finishComments, planImportedComments } from './comments';
 import { createContext, revisionDate } from './context';
+import { annotateFormatSignatures } from './effective-format';
 import { compareHeadersAndFooters } from './header-footer';
 import { simpleHeaderFooterLinks } from './header-footer-links';
 import { compareNotes, prepareNoteComparison } from './notes';
@@ -141,6 +142,9 @@ export async function compareDocuments(
 	const compareComments = options.compareComments ?? true;
 	const compareMoves = options.compareMoves ?? true;
 	const allTextMoves = options.allTextMoves ?? false;
+	// Formatting is compared as each document's styles resolve it, not as its XML spells it out.
+	if (compareFormatting)
+		for (const model of [originalAccepted, after]) annotateFormatSignatures(model);
 	const notes = prepareNoteComparison(originalAccepted, after, granularity);
 	const archivePartNames = (input: typeof revised) => {
 		let partNames: ReadonlySet<string> | undefined;

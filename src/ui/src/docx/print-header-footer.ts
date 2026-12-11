@@ -16,6 +16,7 @@ import {
 import { printPicture, renderStoryBlocks, type PictureUrl } from './print-layout';
 import { createCanvasMeasurer } from './canvas-measurer';
 import { pictureWatermarkElement, type WatermarkPage } from './print-picture-watermark';
+import { markRevisedDrawing } from './print-revision-marks';
 
 export { pageNumbers, headerFooterForPage, fieldDisplayText } from 'ooxml-core/docx/layout';
 
@@ -133,6 +134,7 @@ export function createPageDecorator(
 				picture.classList.add('dve-print-float');
 				picture.dataset.story = story.kind;
 				if (float.behindText) picture.classList.add('dve-print-float-behind');
+				if (float.revision) markRevisedDrawing(picture, float.revision.style);
 				picture.style.left = `${float.xPx}px`;
 				picture.style.top = `${float.yPx}px`;
 				// A behind-text picture shares the header's stack level (z-index 0 against auto), so

@@ -140,7 +140,7 @@ const COMMAND_ARITY: Record<string, { take: number; points: number[] }> = {
 export function pathCoordinates(paths: ReadonlyArray<{ d: string }>): number[] {
 	const out: number[] = [];
 	for (const path of paths) {
-		const tokens = path.d.match(/-?(?:\d*\.)?\d+(?:e[-+]?\d+)?|[A-Za-z]/gu) ?? [];
+		const tokens = path.d.match(/-?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?|[A-Za-z]/gu) ?? [];
 		let command = '';
 		let i = 0;
 		while (i < tokens.length) {

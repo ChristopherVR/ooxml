@@ -1,4 +1,5 @@
 import type { InlineImage, Paragraph, TextRun, ThemeCatalog } from '../index';
+import type { InlineRevisionStyle } from '../review-colors';
 import { EMU_PER_PIXEL, EMU_PER_POINT, TWIPS_PER_POINT } from '../../units/constants';
 import { paintDocxChart } from '../chart-engine';
 import { inkPaint } from './ink-paint';
@@ -54,7 +55,7 @@ function floatArtwork(
  * `pageInCells`: `layoutInCell="0"` puts an object anchored in a table cell on the page (before
  * compatibility mode 15; later modes lay every such object out in its cell). `hidden` runs (those
  * a review display mode hides) have no float but still count in the source offsets, as the laid-out
- * lines count them.
+ * lines count them. `reviewStyle` marks a drawing inside a tracked change (All Markup).
  */
 export function paragraphFloats(
 	paragraph: Paragraph,
@@ -64,6 +65,7 @@ export function paragraphFloats(
 	hidden?: (run: TextRun) => boolean,
 	measurer?: TextMeasurer,
 	shortDateFormat?: string,
+	reviewStyle?: (run: TextRun) => InlineRevisionStyle | undefined,
 ): LayoutFloat[] {
 	const floats: LayoutFloat[] = [];
 	let sourceOffset = 0;
@@ -149,6 +151,10 @@ export function paragraphFloats(
 			...(placement?.wrapText ? { wrapText: placement.wrapText } : {}),
 			...(pageInCells && placement?.layoutInCell === false ? { layoutInCell: false } : {}),
 			...(placement?.allowOverlap === false ? { allowOverlap: false } : {}),
+			...(() => {
+				const style = reviewStyle?.(run);
+				return style ? { reviewStyle: style } : {};
+			})(),
 		});
 	}
 	return floats;
@@ -161,6 +167,7 @@ export function floatsOf(
 	hidden?: (run: TextRun) => boolean,
 	measurer?: TextMeasurer,
 	shortDateFormat?: string,
+	reviewStyle?: (run: TextRun) => InlineRevisionStyle | undefined,
 ): { floats?: LayoutFloat[] } {
 	const floats = paragraphFloats(
 		paragraph,
@@ -170,6 +177,7 @@ export function floatsOf(
 		hidden,
 		measurer,
 		shortDateFormat,
+		reviewStyle,
 	);
 	return floats.length ? { floats } : {};
 }

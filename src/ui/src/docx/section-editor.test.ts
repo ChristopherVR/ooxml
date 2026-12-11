@@ -7,6 +7,7 @@ import { undo } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
 import { DocxEditorElement, registerDocxEditor } from './index';
 import { at, must } from './test-support';
+import { sectionsOf } from './section-commands';
 
 registerDocxEditor();
 
@@ -67,6 +68,25 @@ describe('section editing in the editor', () => {
 		const xml = await zip.file('word/document.xml')!.async('string');
 		expect(xml).toMatch(/Portrait part.*<\/w:p>.*w:orient="landscape"/);
 		expect(xml).toMatch(/<w:pPr><w:sectPr>/);
+	});
+
+	it('draws the section break mark in the editor locale (#1101)', async () => {
+		const { loadEditorStrings } = await import('./localization-strings');
+		await loadEditorStrings('fr');
+		const model = twoParagraphs();
+		const section = at(sectionsOf(model), 0);
+		model.sections = [
+			{ ...structuredClone(section), endsAtBlockId: 'p1' },
+			{ ...section, endsAtBlockId: 'p2', type: 'nextPage' },
+		];
+		const editor = mount(model);
+		const mark = () =>
+			editor.shadowRoot!.querySelector('[data-section-break]')?.getAttribute('data-section-break');
+		expect(mark()).toBe('Section Break (Next Page)');
+		editor.locale = 'fr';
+		expect(mark()).toBe('Saut de section (page suivante)');
+		editor.locale = 'en';
+		expect(mark()).toBe('Section Break (Next Page)');
 	});
 
 	it('merges sections when the paragraph ending a section is deleted', () => {

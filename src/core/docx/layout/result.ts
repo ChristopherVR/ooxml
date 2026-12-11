@@ -473,6 +473,11 @@ export interface LayoutFloatBox {
 	wrapPolygon?: NonNullable<import('../inline-model').PicturePlacement['wrapPolygon']>;
 	/** Laid out in its table cell: the cell's text wraps around it, the page's other text does not. */
 	inCell?: true;
+	/**
+	 * In All Markup, a drawing inside a tracked insertion, deletion or move: how it is marked, and
+	 * where its anchor sits in its paragraph's source text (for the change bar beside that line).
+	 */
+	revision?: { style: import('../review-colors').InlineRevisionStyle; anchorOffset: number };
 }
 
 export interface LayoutResult {

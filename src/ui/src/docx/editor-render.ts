@@ -30,6 +30,7 @@ export function renderDocument(core: EditorCore): void {
 			doc: yjs?.doc ?? modelToDoc(core.model),
 			plugins: bodyPlugins({
 				model: () => core.model,
+				locale: () => core.locale,
 				autoCorrectOptions: () => core.viewOptions.proofing,
 				pictureUrl: (partName, contentType) => core.imageMedia.urlFor(partName, contentType),
 				reviewAuthor: () => core.reviewAuthor,

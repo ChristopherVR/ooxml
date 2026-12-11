@@ -195,6 +195,7 @@ export {
 	type NoteSelection,
 } from './note-convert';
 export * from './review-formatting-display';
+export type { InlineRevisionKind, InlineRevisionStyle } from './review-colors';
 export * from './review-document-formatting';
 export * from './format-change-description';
 export { watermarkSizePt } from './watermark';

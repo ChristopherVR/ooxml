@@ -6,6 +6,61 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.16.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.16.0) - 2026-12-11
+
+### Features
+
+- **docx:** Let hosts limit who resolves and deletes comments ([ef84a5a](https://github.com/ChristopherVR/ooxml/commit/ef84a5abb891eef10642f61b787b5c664fab093c))
+- **docx:** Disable Delete Comment on a comment the policy protects ([0189e31](https://github.com/ChristopherVR/ooxml/commit/0189e3110b1846ccb87e9bd2c88c34c0eb2fd0cb))
+- **docx:** Shade the content controls a reader can type in ([04d1740](https://github.com/ChristopherVR/ooxml/commit/04d1740488bfa8769ade5e69a50e71f7c5ca21d2))
+- **docx:** Let hosts show Word's header and footer cues in Print Layout ([165d786](https://github.com/ChristopherVR/ooxml/commit/165d7868819c5b2f6a8c6735ed5ab45c4861ecf0))
+- **docx:** Let hosts limit who accepts and rejects tracked changes ([61f5c77](https://github.com/ChristopherVR/ooxml/commit/61f5c77978f9e21865d5dfa348aa67fe31d84266))
+- **docx:** Let hosts keep Track Changes on without protection ([5cb3e98](https://github.com/ChristopherVR/ooxml/commit/5cb3e98c02694d0b56bf988fb432e0c0ebf4ff8f))
+- **docx:** Let forced Track Changes save the document's own settings ([1aa8f57](https://github.com/ChristopherVR/ooxml/commit/1aa8f571998e7d7ada9ca45df13ff0df291f3b15))
+- **docx:** Report the selection in automation positions ([2b31dcd](https://github.com/ChristopherVR/ooxml/commit/2b31dcd6cf061113161652a131e2cd165ee2d6b3))
+- **docx:** Add field shading and host decorations to the editor ([76d4809](https://github.com/ChristopherVR/ooxml/commit/76d48091294c572026ec3bc45928a4220ec834d4))
+- **docx:** Give complex fields a fieldInstanceId ([10f1de9](https://github.com/ChristopherVR/ooxml/commit/10f1de9f19beadf8feb686d60704de1d2994607f))
+- **teams:** Render numbered Markdown lists ([5d594a9](https://github.com/ChristopherVR/ooxml/commit/5d594a938d7237255a52529a48442608c89ec716))
+
+### Bug Fixes
+
+- **docx:** Drop only source empty runs and keep run metadata ([ad946a9](https://github.com/ChristopherVR/ooxml/commit/ad946a94f5f3a55d5866fb7b8ef2bca12abac302))
+- **docx:** Keep the continuation notice height under footnotes before mode 15 ([8c2b4d9](https://github.com/ChristopherVR/ooxml/commit/8c2b4d91cd0dbe40f8f979eb0a26c9dc348b0f82))
+- **docx:** Track paragraph marks of pastes and Enter over a selection ([634dfd5](https://github.com/ChristopherVR/ooxml/commit/634dfd50e9f29835e41338a6bd2bc38a54c0a978))
+- **docx:** Track whole paragraphs pasted after the last paragraph ([cbdcbce](https://github.com/ChristopherVR/ooxml/commit/cbdcbceba5c2144bd1799cebc199e33044905f15))
+- **docx:** Keep bookmarks when accepting a deleted paragraph mark ([978c924](https://github.com/ChristopherVR/ooxml/commit/978c9241245fee2a1af27035117062f0b771aabf))
+- **docx:** Place Office fonts' baselines on their Windows descent ([d55d52e](https://github.com/ChristopherVR/ooxml/commit/d55d52e71fc3f6e2b11443e459efed8eef4b19a7))
+- **docx:** Take the font table alternate's Windows descent too ([dafdb5d](https://github.com/ChristopherVR/ooxml/commit/dafdb5d9f453bd8a2c572a53ca862618f2b5a7c1))
+- **docx:** Give Office fonts their Windows line height in the browser ([ec97260](https://github.com/ChristopherVR/ooxml/commit/ec97260eb3331621655d09ef755e3ad1fb64c5d1))
+- **docx:** Keep a font's line when only its alternate is an Office font ([a425b57](https://github.com/ChristopherVR/ooxml/commit/a425b571b867b548c7f9e027cce007bfdbcab6f6))
+- **text:** Lay Roboto out on its Windows metrics, as Word does ([73bded3](https://github.com/ChristopherVR/ooxml/commit/73bded3635548bdffe2aa22db08f724cfd4bda8f))
+- **docx:** Leave the bookmarks of paragraphs an edit does not touch ([9ae9c98](https://github.com/ChristopherVR/ooxml/commit/9ae9c9801f29ffb78917f7d4930a6d936bfe0690))
+- **docx:** Repair field results only where an edit touched them ([d238cac](https://github.com/ChristopherVR/ooxml/commit/d238cacfef7176968767349f122ec89661f381d9))
+- **docx:** Keep a paragraph whose notes are only renumbered ([3b0753d](https://github.com/ChristopherVR/ooxml/commit/3b0753da38da35508d697447ba4d9b426625f29d))
+- **docx:** Keep a paragraph an edit rebuilt unchanged ([272bdcf](https://github.com/ChristopherVR/ooxml/commit/272bdcf13a6dca2fdec3d4281cf4793e1c90fbda))
+- **docx:** Follow the header and footer cue option while a story is open ([6ce50b3](https://github.com/ChristopherVR/ooxml/commit/6ce50b312c87ec8148fb0531cbf447e5bf46c69e))
+- **docx:** Give a table copied by Ctrl+drag its own id ([a77dda4](https://github.com/ChristopherVR/ooxml/commit/a77dda4e1640396e31c64e942b4defd96b43ef8e))
+- **docx:** Build a copied table from its original's structure ([4bc9e48](https://github.com/ChristopherVR/ooxml/commit/4bc9e48de59b429f032907c5ec96da2d65c1ad95))
+- **docx:** Keep Word language ids apart from the BCP 47 check ([fda10f2](https://github.com/ChristopherVR/ooxml/commit/fda10f29684068eac902cb620e04250ac939911c))
+- **docx:** Keep another reviewer's change when resolving a tracked row ([444e607](https://github.com/ChristopherVR/ooxml/commit/444e6077b1439be83c652e86f1a76d15038e1d93))
+- **docx:** Keep forced Track Changes recording in rooms and stories ([c96c573](https://github.com/ChristopherVR/ooxml/commit/c96c5731941d88a709ed252d48b3005958dd9e34))
+- **docx:** Save the shown document's tracking settings in a room ([e2b8654](https://github.com/ChristopherVR/ooxml/commit/e2b865432ca1e803a4dce846740befd699f5b415))
+- **ci:** Capture the complete UI package smoke manifest ([538f009](https://github.com/ChristopherVR/ooxml/commit/538f009c54d03df89a73d1dc1f941f7e73d1de07))
+- **ci:** Lint for adjacent overlapping regexp runs and fix them all ([ab3627e](https://github.com/ChristopherVR/ooxml/commit/ab3627edc25c5c92ca2955f608babf7bbbc16f0c))
+- **teams:** Group Markdown preview list items ([49538e2](https://github.com/ChristopherVR/ooxml/commit/49538e2b844cdb7166e84b810ace4b83af633e58))
+- **teams:** Offer retry only for preview load failures ([ef9ec5b](https://github.com/ChristopherVR/ooxml/commit/ef9ec5b2934f3fca8dbf5bd83b8fccb6b8d65d2a))
+- **teams:** Expose only the active Shared file sort ([40f7157](https://github.com/ChristopherVR/ooxml/commit/40f7157470f6eda9395dbe7e2c5729d2215f9cab))
+- **teams:** Make channel tabs keyboard navigable ([67029b9](https://github.com/ChristopherVR/ooxml/commit/67029b968a020667b4c8bb101725df1d334bd50e))
+- **pptx:** Preserve signed slide background crop ([07fb7a2](https://github.com/ChristopherVR/ooxml/commit/07fb7a2f46d473282ea529366ba01dd6d9a2d37c))
+- **pptx:** Compose cropped backgrounds with stretch outsets ([fd5cfd6](https://github.com/ChristopherVR/ooxml/commit/fd5cfd690386dad4e255fc1c57f9a6bfe28268ad))
+
+### Testing
+
+- **docx:** Cover the comment resolve policy in the editor ([8d5b838](https://github.com/ChristopherVR/ooxml/commit/8d5b838059781d8d1345640670e3fcb806018626))
+- **docx:** Turn tracking on through settings in the bookmark regression ([c977800](https://github.com/ChristopherVR/ooxml/commit/c977800c237c00bba295cbea9c6402882ccdbfe9))
+- **docx:** Track the note renumbering tests through document settings ([deee9d4](https://github.com/ChristopherVR/ooxml/commit/deee9d43dae4b5642e46e48cb10f315444ee16c2))
+- **docx:** Expect the field id on a parsed complex field result ([91028a6](https://github.com/ChristopherVR/ooxml/commit/91028a6b2a8591b3d150fa0a8c14f40366bb0884))
+
 ## [2.15.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.15.0) - 2026-12-10
 
 ### Features

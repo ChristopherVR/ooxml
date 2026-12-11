@@ -93,7 +93,7 @@ export function parsePolygonPoints(points: string): Point2[] {
  */
 export function parsePathPoints(d: string): Point2[] {
 	const out: Point2[] = [];
-	const tokens = d.match(/[a-zA-Z]|-?(?:\d*\.)?\d+(?:e-?\d+)?/gu);
+	const tokens = d.match(/[a-zA-Z]|-?(?:\d+(?:\.\d+)?|\.\d+)(?:e-?\d+)?/gu);
 	if (!tokens) {
 		return out;
 	}

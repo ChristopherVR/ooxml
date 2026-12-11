@@ -16,6 +16,7 @@
  *
  * @module render/stroke-clip-outset
  */
+import { pathDataTokens } from './path-data-tokens';
 import { outlinePathData } from './stroke-outline';
 
 export type Point = readonly [number, number];
@@ -103,7 +104,7 @@ function flattenArc(
 
 /** Flatten absolute `M L H V C Q A Z` path data into polylines, or `undefined` for anything else. */
 export function flattenPath(d: string): Point[][] | undefined {
-	const tokens = d.match(/[A-Za-z]|-?(?:\d*\.)?\d+(?:e[-+]?\d+)?/giu);
+	const tokens = pathDataTokens(d);
 	if (!tokens) {
 		return undefined;
 	}

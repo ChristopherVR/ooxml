@@ -3,6 +3,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { EditorView } from 'prosemirror-view';
 import { type DocumentModel, type SectionProperties, sectionsOf } from 'ooxml-core/docx';
 import { expectDefined } from 'ooxml-core/docx/ui';
+import { translate, type EditorLocale, type LocalizationKey } from './localization';
 
 // Kept here so the editor's section modules have one place to import it from.
 export { sectionsOf };
@@ -62,7 +63,8 @@ export function insertSectionBreak(
 	return { ...model, sections: next };
 }
 
-const BREAK_LABEL: Record<SectionProperties['type'], string> = {
+/** Word's section break marks, by how the following section starts (translated when drawn). */
+const BREAK_LABEL: Record<SectionProperties['type'], LocalizationKey> = {
 	nextPage: 'Section Break (Next Page)',
 	continuous: 'Section Break (Continuous)',
 	evenPage: 'Section Break (Even Page)',
@@ -70,8 +72,11 @@ const BREAK_LABEL: Record<SectionProperties['type'], string> = {
 	nextColumn: 'Section Break (Next Column)',
 };
 
-/** Marks paragraphs that end a section, like Word's formatting marks for section breaks. */
-export function sectionBreaksPlugin() {
+/**
+ * Marks paragraphs that end a section, like Word's formatting marks for section breaks, in the
+ * editor's locale (read on each redraw, so a locale change shows once the view updates).
+ */
+export function sectionBreaksPlugin(locale: () => EditorLocale) {
 	return new Plugin({
 		props: {
 			decorations(state) {
@@ -79,9 +84,11 @@ export function sectionBreaksPlugin() {
 				const sections: SectionProperties[] = typeof json === 'string' ? JSON.parse(json) : [];
 				if (sections.length < 2) return null;
 				const labels = new Map<string, string>();
+				const current = locale();
 				sections.slice(0, -1).forEach((section, index) => {
 					const following = sections[index + 1];
-					if (following) labels.set(section.endsAtBlockId, BREAK_LABEL[following.type]);
+					if (following)
+						labels.set(section.endsAtBlockId, translate(current, BREAK_LABEL[following.type]));
 				});
 				const decorations: Decoration[] = [];
 				state.doc.forEach((node, offset) => {

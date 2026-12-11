@@ -1,4 +1,5 @@
 import type { AutoCorrectOptions, DocumentModel } from 'ooxml-core/docx';
+import type { EditorLocale } from './localization';
 import { DEFAULT_REVIEW_MARKUP, type ReviewMarkup } from './review-balloons';
 import { history } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
@@ -59,6 +60,8 @@ function pastePlugins(host: BodyPluginHost): Plugin[] {
 /** What the body editor's plugins read from the editor element. */
 export interface BodyPluginHost {
 	model(): DocumentModel;
+	/** The editor's locale, for marks drawn in the document (section breaks). */
+	locale(): EditorLocale;
 	autoCorrectOptions(): AutoCorrectOptions;
 	/** Object URL of a picture bullet's image part, when its bytes are loaded. */
 	pictureUrl?(partName: string, contentType: string): string | undefined;
@@ -99,7 +102,7 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 		...host.extraPlugins,
 		...pastePlugins(host),
 		noteNumberingPlugin(),
-		sectionBreaksPlugin(),
+		sectionBreaksPlugin(() => host.locale()),
 		fieldGuardPlugin(() => host.atomicFields?.() ?? false),
 		...(host.fieldSelect ? [fieldSelectPlugin(host.fieldSelect)] : []),
 		tableStructureGuardPlugin(),
