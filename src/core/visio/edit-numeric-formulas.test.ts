@@ -486,6 +486,27 @@ describe('numeric formula cache transactions', () => {
 		expect(restoredCaches.get(seconds)).toBe('24');
 	});
 
+	it('refreshes a TIMEVALUE cache from computed year-first text without retaining the date', async () => {
+		const clock = 'TIMEVALUE("2026-06-06 "&(Width/(1 in))&":15:30")';
+		const hour = 'HOUR(User.Clock)';
+		const original = await source(
+			'',
+			'<Row N="Clock"><Cell N="Value" V="1899-12-30T03:15:30" U="DATE" F="' +
+				clock.replaceAll('&', '&amp;').replaceAll('"', '&quot;') +
+				'"/></Row>' +
+				user('Hour', 3, hour),
+		);
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const changed = (await caches(resized.bytes)).formulas;
+		expect(changed.get(clock)).toBe('1899-12-30T06:15:30');
+		expect(changed.get(hour)).toBe('6');
+		const reopened = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const restored = (await caches(reopened.bytes)).formulas;
+		expect(restored.get(clock)).toBe('1899-12-30T03:15:30');
+		expect(restored.get(hour)).toBe('3');
+	});
+
 	it('refreshes scalar and computed-text DATEVALUE caches after a resize', async () => {
 		const fromSerial = 'DATEVALUE(36582.75+Width/(1 in))';
 		const fromText = 'DATEVALUE("2000-02-"&(22+Width/(1 in)))';

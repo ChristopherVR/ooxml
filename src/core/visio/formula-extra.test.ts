@@ -466,6 +466,25 @@ describe('TIMEVALUE', () => {
 		},
 	);
 
+	it.each([
+		['2026-06-06 12:15:30', 0.510763888887595],
+		['2026-6-6 4:5', 0.170138888890506],
+		['2024-02-29 23:59:59', 0.99998842592322],
+		['2026-06-06', 0],
+		['8900-01-01 23:59:59', 0.999988425988704],
+	])('discards the native calendar part of %s', (text, value) => {
+		const result = run(`TIMEVALUE("${text}")`);
+		expect(result.unit).toBe('time');
+		expect(result.value).toBeCloseTo(value, 13);
+	});
+
+	it.each(['2025-02-29 12:15:30', '2026-06-06 24:00:00', '8900-01-02 12:15:30'])(
+		'returns the native value error for invalid date-and-clock text %s',
+		(text) => {
+			expect(number(`IFERROR(TIMEVALUE("${text}"),-99)`)).toBe(-99);
+		},
+	);
+
 	it('retains the live fraction before rounding clock fields or a saved cache', () => {
 		expect(run('TIMEVALUE(0.6337)')).toEqual({ value: 0.6337, unit: 'time' });
 		expect(number('SECOND(TIMEVALUE(0.6337))')).toBe(32);
@@ -477,7 +496,7 @@ describe('TIMEVALUE', () => {
 		});
 	});
 
-	it.each(['"2020-01-01 13:15"', '"07:30",1033', '2 in', '-0.5', '1.9999996'])(
+	it.each(['"2020-01-01T13:15"', '"07:30",1033', '2 in', '-0.5', '1.9999996'])(
 		'leaves unverified conversion %s unsupported rather than using an IFERROR fallback',
 		(argument) => {
 			expect(() => run(`IFERROR(HOUR(TIMEVALUE(${argument})),-99)`)).toThrow(

@@ -71,13 +71,15 @@ See [Visio DATEVALUE](https://learn.microsoft.com/en-us/office/client-developer/
 ## Bounded ShapeSheet TIMEVALUE
 
 `TIMEVALUE` accepts nonnegative numeric date serials and ASCII clock text such
-as `14:30`, `03:45:27` and `7:30 PM`. It discards the date portion without
-rounding the live fraction used by other formulas. A direct `TIMEVALUE` result
+as `14:30`, `03:45:27` and `7:30 PM`. It also accepts the same bounded
+year-first date and 24-hour clock text as `DATETIME`; date-only text returns
+midnight. It discards the date portion without rounding the live fraction used
+by other formulas. A direct `TIMEVALUE` result
 saved in a DATE cell rounds its cache to whole seconds, as desktop Visio 16
 does, while retaining the formula. Blank text and out-of-range components in
 the supported clock forms return `#VALUE!`.
 
-Explicit locale arguments, calendar text, nonstandard clock spellings,
+Explicit locale arguments, other date layouts and nonstandard clock spellings,
 elapsed-unit spellings such as `eh`, negative serials, and fractions whose
 saved time would carry across midnight remain outside this support.
 

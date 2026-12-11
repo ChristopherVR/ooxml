@@ -244,10 +244,13 @@ function clockTextSeconds(source: string, clockPart = false): number {
 	return hour * 3600 + minute * 60 + second;
 }
 
-/** TIMEVALUE for nonnegative date serials and the supported ASCII clock spellings. */
+/** TIMEVALUE extracts the clock from a nonnegative serial or supported date/clock text. */
 export function visioTimeValue(value: VisioFormulaValue | string): VisioFormulaValue {
-	if (typeof value === 'string')
-		return { value: clockTextSeconds(value) / secondsPerDay, unit: 'time' };
+	if (typeof value === 'string') {
+		if (!value.includes('-'))
+			return { value: clockTextSeconds(value) / secondsPerDay, unit: 'time' };
+		value = visioDateValue(value, true);
+	}
 	if (value.unit !== 'scalar' && value.unit !== 'time')
 		return formulaFailure('unsupported', 'TIMEVALUE with a unit-bearing non-date argument');
 	if (value.value < 0)
