@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { listValidationOptions } from '../edit/index';
 import { loadWorkbook, saveWorkbook } from '../load';
 import type { Cell, Workbook } from '../model';
 import { loadXlsx } from '../read/index';
@@ -230,5 +231,30 @@ describe('XLSB inline list data validation', () => {
 		expect(imported.sheets.map((sheet) => sheet.rows)).toEqual(
 			binary.sheets.map((sheet) => sheet.rows),
 		);
+	});
+});
+
+describe('XLSB list data validation sourced from absolute cell references', () => {
+	it('matches native Excel and keeps the same choices after saving as XLSX', async () => {
+		const imported = await loadWorkbook(fixture('excel-list-range.xlsb'), {
+			fileName: 'excel-list-range.xlsb',
+		});
+		const control = await loadWorkbook(fixture('excel-list-range.xlsx'), {
+			fileName: 'excel-list-range.xlsx',
+		});
+		const expected = control.sheets[0]?.dataValidations;
+		expect(expected?.map((rule) => rule.formula1)).toEqual(['$D$2:$D$4', '$D$2', '$E$5:$G$5']);
+		expect(imported.sheets[0]?.dataValidations).toEqual(expected);
+		expect(imported.warnings.join(' ')).not.toContain('data validation');
+		const reopened = await loadWorkbook(await saveWorkbook(imported, 'xlsx'), {
+			fileName: 'converted.xlsx',
+		});
+		for (const workbook of [imported, reopened]) {
+			expect(workbook.sheets[0]?.dataValidations).toEqual(expected);
+			expect(listValidationOptions(workbook, 0, 1, 1)).toEqual(['Red', 'Green', 'Blue']);
+			expect(listValidationOptions(workbook, 0, 2, 1)).toEqual(['Red', 'Green', 'Blue']);
+			expect(listValidationOptions(workbook, 0, 1, 2)).toBeUndefined();
+			expect(listValidationOptions(workbook, 0, 2, 2)).toEqual(['Orange', 'Purple', 'Yellow']);
+		}
 	});
 });

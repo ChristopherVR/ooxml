@@ -69,6 +69,25 @@ function areaText(first: Loc, last: Loc): string {
 	return `${cellText(first)}:${cellText(last)}`;
 }
 
+/** The reference-class, same-sheet single cell or one-dimensional area used by a list rule. */
+export function readAbsoluteListReference(reader: Cursor, token: number): string | undefined {
+	const cell = (row: number, col: number): Loc => ({ row, col, rowRel: false, colRel: false });
+	if (token === 0x24 && reader.remaining === 6) {
+		const row = reader.u32();
+		const col = reader.u16();
+		return row <= MAX_ROW && col <= MAX_COL ? cellText(cell(row, col)) : undefined;
+	}
+	if (token !== 0x25 || reader.remaining !== 12) return undefined;
+	const r1 = reader.u32();
+	const r2 = reader.u32();
+	const c1 = reader.u16();
+	const c2 = reader.u16();
+	// Absolute columns fit in 14 bits; any relative bit takes them outside the valid grid.
+	if (r1 > r2 || r2 > MAX_ROW || c1 > c2 || c2 > MAX_COL || (r1 !== r2 && c1 !== c2))
+		return undefined;
+	return areaText(cell(r1, c1), cell(r2, c2));
+}
+
 /** `PtgExtraArray`: rows, columns, then each value (`SerAr`). */
 function arrayConstant(extra: Cursor): string {
 	const rows = extra.u32();

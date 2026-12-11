@@ -1,4 +1,5 @@
 import type { DataValidation } from '../model';
+import { readAbsoluteListReference } from './formula';
 import { RT } from './ids';
 import { Cursor, onGrid } from './records';
 import { toRange } from './sheet-props';
@@ -27,8 +28,19 @@ function readValidationMessages(cursor: Cursor): ValidationMessages | undefined 
 	return messages;
 }
 
-// Base BIFF12 BrtDVal, restricted to an inline PtgStr list with default IME.
-function readInlineList(cursor: Cursor): DataValidation | undefined {
+function readListFormula(formula: Cursor): string | undefined {
+	const token = formula.u8();
+	if (token !== 0x17) return readAbsoluteListReference(formula, token);
+	const length = formula.u16();
+	if (length * 2 !== formula.remaining) return undefined;
+	const list = formula.chars(length);
+	return list && !/["\u0000-\u001f\ud800-\udfff\ufffe\uffff]/u.test(list)
+		? '"' + list + '"'
+		: undefined;
+}
+
+// Base BIFF12 BrtDVal list with an inline string or an absolute same-sheet reference.
+function readList(cursor: Cursor): DataValidation | undefined {
 	if (cursor.remaining < 40) return undefined;
 	const flags = cursor.u32();
 	const alert = (flags >>> 4) & 7;
@@ -46,16 +58,12 @@ function readInlineList(cursor: Cursor): DataValidation | undefined {
 	const size = cursor.u32();
 	if (size < 5 || size > 513 || size + 12 !== cursor.remaining) return undefined;
 	const formula = new Cursor(cursor.bytes(size), 'BrtDVal.formula1');
-	if (formula.u8() !== 0x17) return undefined;
-	const length = formula.u16();
-	if (length * 2 !== formula.remaining) return undefined;
-	const list = formula.chars(length);
-	if (cursor.u32() || cursor.u32() || cursor.u32()) return undefined;
-	if (!list || /["\u0000-\u001f\ud800-\udfff\ufffe\uffff]/u.test(list)) return undefined;
+	const formula1 = readListFormula(formula);
+	if (!formula1 || cursor.u32() || cursor.u32() || cursor.u32()) return undefined;
 	return {
 		type: 'list',
 		ranges,
-		formula1: '"' + list + '"',
+		formula1,
 		showDropDown: (flags & 0x200) === 0,
 		...messages,
 		...(alert === 1 ? { errorStyle: 'warning' } : alert === 2 ? { errorStyle: 'information' } : {}),
@@ -129,7 +137,7 @@ export class SheetValidations {
 			current.rules.length < current.count
 		) {
 			current.uid = 'none';
-			const rule = readInlineList(cursor);
+			const rule = readList(cursor);
 			if (rule) current.rules.push(rule);
 			else current.unsupported = true;
 		} else current.unsupported = true;
