@@ -2,7 +2,9 @@
 // placeholder, so that the field switches and the field result rules apply to it like to any
 // value; the placeholders are then replaced by the content the HTML describes: runs in place for
 // inline HTML, blocks for block HTML (replacing the host paragraph when the field was alone in
-// it, after it otherwise).
+// it, after it otherwise, or splitting the host paragraph around them when they are the result of
+// a kept field).
+import { documentParagraphs } from '../cell-blocks';
 import type { Block, DocumentModel, Paragraph, TextRun } from '../model';
 import { ensureListDefinition } from '../numbering-editing';
 import { readHtmlMergeValue, type HtmlMergeContext } from './html-content';
@@ -44,10 +46,47 @@ export function htmlMergeContext(model: DocumentModel): {
 	return { context, catalog: () => catalog };
 }
 
+/**
+ * `runs` with each simple field whose result holds block HTML written as a complex field, whose
+ * result can span paragraphs.
+ */
+function complexFields(runs: readonly TextRun[], holdsBlocks: (text: string) => boolean) {
+	const output: TextRun[] = [];
+	for (let at = 0; at < runs.length;) {
+		const { field, fieldInstanceId, fieldFlags } = runs[at]!;
+		let end = at + 1;
+		if (field?.simple)
+			while (
+				runs[end]?.field?.simple &&
+				runs[end]!.field!.instr === field.instr &&
+				runs[end]!.fieldInstanceId === fieldInstanceId
+			)
+				end++;
+		const group = runs.slice(at, end);
+		at = end;
+		if (!field?.simple || !group.some((run) => holdsBlocks(run.text))) {
+			output.push(...group);
+			continue;
+		}
+		const id = fieldInstanceId ? { fieldInstanceId } : {};
+		output.push(
+			{ text: '', fieldChar: 'begin', ...id, ...(fieldFlags && { fieldFlags }) },
+			{ text: '', fieldCode: ` ${field.instr} `, ...id },
+			{ text: '', fieldChar: 'separate', ...id },
+			...group.map(({ fieldFlags: _flags, ...run }) => ({ ...run, field: { instr: field.instr } })),
+			{ text: '', fieldChar: 'end', ...id },
+		);
+	}
+	return output;
+}
+
 export class HtmlValues {
 	private readonly values: string[] = [];
 	private readonly indexes = new Map<string, number>();
 	readonly issues = new Set<HtmlMergeIssue>();
+
+	/** `fieldResult`: block HTML in a kept field's result stays its result, across paragraphs. */
+	constructor(private readonly fieldResult = false) {}
 
 	/** The placeholder standing for `html` in a field result. */
 	placeholder(html: string): string {
@@ -85,8 +124,14 @@ export class HtmlValues {
 					continue;
 				}
 				changed = true;
-				const { paragraph, blocks: added } = this.expandParagraph(block, context);
-				const flat = list.cell || list.story === 'textBox' ? this.flatten(added, context) : added;
+				const flatten = (items: Block[]) =>
+					list.cell || list.story === 'textBox' ? this.flatten(items, context) : items;
+				const { paragraph, blocks: added, before } = this.expandParagraph(block, context);
+				const flat = flatten(added);
+				if (before.length) {
+					output.push(...flatten(before), paragraph, ...flat);
+					continue;
+				}
 				const shown = paragraph.runs.some(
 					(run) => run.text.trim() || run.image || run.break || run.noteReference || run.equation,
 				);
@@ -110,7 +155,15 @@ export class HtmlValues {
 	private expandParagraph(paragraph: Paragraph, context: HtmlMergeContext) {
 		const runs: TextRun[] = [];
 		const blocks: Block[] = [];
-		for (const run of paragraph.runs) {
+		// Kept fields with block results: the paragraphs and blocks before `runs`.
+		const before: Block[] = [];
+		const open: (string | undefined)[] = [];
+		const source = this.fieldResult
+			? complexFields(paragraph.runs, (text) => this.holdsBlocks(text))
+			: paragraph.runs;
+		for (const run of source) {
+			if (run.fieldChar === 'begin') open.push(run.fieldInstanceId);
+			else if (run.fieldChar === 'end') open.pop();
 			if (!run.text.includes(OPEN)) {
 				runs.push(run);
 				continue;
@@ -123,6 +176,16 @@ export class HtmlValues {
 				}
 				const content = readHtmlMergeValue(this.valueOf(part), run, paragraph, context);
 				for (const issue of content.issues) this.issues.add(issue);
+				if (!content.inline && this.fieldResult && open.length) {
+					const id = before.length ? context.id() : paragraph.id;
+					before.push({ ...paragraph, id, runs: runs.length ? runs.splice(0) : [{ text: '' }] });
+					const fieldInstanceId = open.at(-1);
+					if (fieldInstanceId)
+						for (const item of documentParagraphs(content.blocks))
+							item.runs = item.runs.map((created) => ({ ...created, fieldInstanceId }));
+					before.push(...content.blocks);
+					continue;
+				}
 				if (!content.inline) {
 					blocks.push(...content.blocks);
 					continue;
@@ -135,10 +198,16 @@ export class HtmlValues {
 				runs.push(...content.runs.map((item) => ({ ...item, ...field })));
 			}
 		}
-		return {
-			paragraph: { ...paragraph, runs: runs.length ? runs : [{ text: '' }] },
-			blocks,
-		};
+		const rest = runs.length ? runs : [{ text: '' }];
+		if (!before.length) return { paragraph: { ...paragraph, runs: rest }, blocks, before };
+		// The rest of a split paragraph: its bookmarks and editable ranges stay in the first part.
+		const {
+			bookmarks: _bookmarks,
+			bookmarkAnchors: _anchors,
+			permissions: _permissions,
+			...mark
+		} = paragraph;
+		return { paragraph: { ...mark, id: context.id(), runs: rest }, blocks, before };
 	}
 
 	/** Tables cannot go into a table cell or a text box here: each row becomes a paragraph. */

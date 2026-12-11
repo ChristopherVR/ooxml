@@ -26,6 +26,9 @@ function blockOpenAfter(block: Block, open: number): number {
 	return open;
 }
 
+/** Whether `text` holds a block boundary or a table of a joined paragraph. */
+export const holdsBlockMark = (text: string) => MARKS.test(text);
+
 const usesMarks = (paragraph: Paragraph) =>
 	paragraph.runs.some((run) => MARKS.test(run.text) || MARKS.test(run.fieldCode ?? ''));
 

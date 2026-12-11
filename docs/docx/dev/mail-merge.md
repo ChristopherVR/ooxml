@@ -103,13 +103,14 @@ several runs. The MERGEFIELD switches apply as in the editor's merge (`\b`, `\f`
 with `options.locale`, `\#`), and the result takes its formatting as described under
 [Fields and settings](#fields-and-settings).
 
-| Option                  | Default   | Effect                                                                                                                                                                                                                         |
-| ----------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `unlink`                | `false`   | `true` replaces each field by its result, as Word's Unlink Fields (Ctrl+Shift+F9). `false` keeps each field and gives it a new cached result.                                                                                  |
-| `missing`               | `'empty'` | A field whose name has no value shows nothing; `'keep'` keeps the result it has (unlinked, that result becomes the text).                                                                                                      |
-| `removeEmptyParagraphs` | `false`   | Removes the paragraphs whose merge fields were all empty and that show nothing else (a table cell keeps one paragraph).                                                                                                        |
-| `updateFields`          | `true`    | Refreshes the computed fields afterwards (DOCPROPERTY, document information, IF, `=`, numbering fields). PAGE, NUMPAGES and TOC keep their saved results (they need page layout), and so does REF, which is not evaluated yet. |
-| `locale`                | `'en-US'` | The locale of `\@` date pictures.                                                                                                                                                                                              |
+| Option                  | Default    | Effect                                                                                                                                                                                                                         |
+| ----------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `unlink`                | `false`    | `true` replaces each field by its result, as Word's Unlink Fields (Ctrl+Shift+F9). `false` keeps each field and gives it a new cached result.                                                                                  |
+| `missing`               | `'empty'`  | A field whose name has no value shows nothing; `'keep'` keeps the result it has (unlinked, that result becomes the text).                                                                                                      |
+| `removeEmptyParagraphs` | `false`    | Removes the paragraphs whose merge fields were all empty and that show nothing else (a table cell keeps one paragraph).                                                                                                        |
+| `updateFields`          | `true`     | Refreshes the computed fields afterwards (DOCPROPERTY, document information, IF, `=`, numbering fields). PAGE, NUMPAGES and TOC keep their saved results (they need page layout), and so does REF, which is not evaluated yet. |
+| `locale`                | `'en-US'`  | The locale of `\@` date pictures.                                                                                                                                                                                              |
+| `htmlBlocks`            | `'unlink'` | `'field-result'` keeps a kept field around an HTML value holding blocks, which becomes its result across paragraphs; see [HTML values](#html-values).                                                                          |
 
 Locked fields (`w:fldLock`) are left as they are and reported as `locked`. A MERGEFIELD in the
 code of an IF field is filled and the IF evaluated, as in the editor's merge; in the code of any
@@ -122,6 +123,10 @@ data source attached (checked with Word 16); unlink the fields when the output m
 An IF containing a table is replaced by the selected branch as document blocks, including when
 `unlink: false`. Text typed in the field code inside those tables becomes visible text, as Word
 shows it.
+A MERGEFIELD whose saved result spans blocks (paragraphs or a table between the paragraph holding
+its code and the one holding its end, as Word saves it) gets its value as its whole new result. A
+text value leaves one paragraph: the text before the field, the field with the value, then the text
+after its end. Unlinked, the value replaces the field and its result.
 Fields in headers and footers are always replaced by their values, even when fields are kept:
 Word 16 prints a MERGEFIELD kept in a header or footer of a document without mail merge settings
 (which the merged document is) as `«Name»`, not its result (#368). The result of such a field
@@ -161,9 +166,13 @@ and reads at most 20,000 tokens of each; the rest of a longer value is kept as t
 - Inline HTML (no block element) replaces the field in place, keeps the text around it and
   takes the field's run formatting where it sets none.
 - Block HTML replaces the host paragraph when the field is alone in it, and is inserted after the
-  paragraph otherwise. A field holding block HTML is unlinked even when fields are kept, since a
-  field result here cannot hold paragraphs. Inside a table cell or a text box, an HTML table
-  becomes one paragraph per row, its cells separated by tabs.
+  paragraph otherwise. A field holding block HTML is unlinked even when fields are kept, unless
+  `htmlBlocks: 'field-result'`: then the field stays and the blocks become its result. Its
+  paragraph is split: the text before the field and the field code, then the blocks, then the
+  field end and the text after it. A simple field (`w:fldSimple`) is written as a complex field,
+  whose result can span paragraphs. Merging that document again with a text value gives back a
+  field in one paragraph. Inside a table cell or a text box, an HTML table becomes one paragraph
+  per row, its cells separated by tabs.
 
 ## Envelopes and labels
 
