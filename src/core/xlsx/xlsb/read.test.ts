@@ -3,7 +3,9 @@
 // every cell, style, formula and sheet property read from the binary file must equal what the
 // SpreadsheetML reader reads from the XML one, except where a difference is reported.
 import { readFileSync } from 'node:fs';
+import JSZip from 'jszip';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { loadWorkbook, saveWorkbook } from '../load';
 import type { Cell, Workbook } from '../model';
 import { loadXlsx } from '../read/index';
 import { loadXlsb } from './read';
@@ -135,12 +137,76 @@ describe('loadXlsb on an Excel-saved workbook', () => {
 	it('reports what it does not load', () => {
 		expect(binary.warnings).toEqual([
 			'Opened an Excel Binary Workbook (.xlsb) as a converted copy; saving writes .xlsx.',
-			'Sheet "Data" has conditional formatting and data validation that the .xlsb import does not load; they are not shown and are dropped on save.',
+			'Sheet "Data" has conditional formatting that the .xlsb import does not load; they are not shown and are dropped on save.',
 			'Sheet "My Sheet" has tables (their cells are kept) that the .xlsb import does not load; they are not shown and are dropped on save.',
 			'1 formula could not be decoded from the .xlsb file (for example references to tables or other workbooks) and is kept as cached values.',
 		]);
 		const structured = binary.sheets[1]!.rows.get(4)?.get(6);
 		expect(structured?.value).toBe(3);
 		expect(structured?.formula).toBeUndefined();
+	});
+});
+
+describe('XLSB inline list data validation', () => {
+	it('matches the native SpreadsheetML twin and survives public XLSX save and reopen', async () => {
+		const imported = await loadWorkbook(fixture('excel-features.xlsb'), {
+			fileName: 'excel-features.xlsb',
+		});
+		const control = await loadWorkbook(fixture('excel-features.xlsx'), {
+			fileName: 'excel-features.xlsx',
+		});
+		const validations = imported.sheets[0]?.dataValidations;
+		expect(validations).toHaveLength(1);
+		expect(validations?.[0]?.formula1).toBe('"TRUE,FALSE"');
+		expect(validations).toEqual(control.sheets[0]?.dataValidations);
+		expect(imported.warnings.join(' ')).not.toContain('data validation');
+		const reopened = await loadWorkbook(await saveWorkbook(imported, 'xlsx'), {
+			fileName: 'converted.xlsx',
+		});
+		expect(reopened.sheets.map((sheet) => sheet.dataValidations)).toEqual(
+			control.sheets.map((sheet) => sheet.dataValidations),
+		);
+	});
+
+	async function variant(listText: string, flags: number) {
+		const zip = await JSZip.loadAsync(fixture('excel-features.xlsb'));
+		const path = 'xl/worksheets/sheet1.bin';
+		const data = await zip.file(path)?.async('nodebuffer');
+		if (!data) throw new Error('Missing native test worksheet');
+		const list = Buffer.from('TRUE,FALSE', 'utf16le');
+		const start = data.indexOf(list);
+		expect(start).toBeGreaterThan(47);
+		expect(data.lastIndexOf(list)).toBe(start);
+		expect(data.readUInt32LE(start - 47)).toBe(0xc0183);
+		data.write(listText, start, 20, 'utf16le');
+		data.writeUInt32LE(flags, start - 47);
+		zip.file(path, data);
+		return loadWorkbook(await zip.generateAsync({ type: 'uint8array' }), {
+			fileName: 'variant.xlsb',
+		});
+	}
+
+	it('preserves Unicode literal text and the hidden dropdown flag', async () => {
+		const imported = await variant('RÉD,ORANGE', 0x203);
+		const rule = imported.sheets[0]?.dataValidations[0];
+		expect(rule).toEqual({
+			type: 'list',
+			ranges: [{ start: { row: 1, col: 5 }, end: { row: 2, col: 5 } }],
+			formula1: '"RÉD,ORANGE"',
+			showDropDown: false,
+		});
+		const reopened = await loadWorkbook(await saveWorkbook(imported, 'xlsx'), {
+			fileName: 'converted.xlsx',
+		});
+		expect(reopened.sheets[0]?.dataValidations).toEqual([rule]);
+	});
+
+	it('still signals dropped validation for an unsupported alert style and keeps all cells', async () => {
+		const imported = await variant('TRUE,FALSE', 0xc0193);
+		expect(imported.sheets[0]?.dataValidations).toEqual([]);
+		expect(imported.warnings.join(' ')).toContain('data validation');
+		expect(imported.sheets.map((sheet) => sheet.rows)).toEqual(
+			binary.sheets.map((sheet) => sheet.rows),
+		);
 	});
 });

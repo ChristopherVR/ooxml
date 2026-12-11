@@ -15,6 +15,7 @@ import {
 } from '../model';
 import { stripFuturePrefixes } from '../read/formula-text';
 import { createWorksheet } from '../workbook';
+import { SheetValidations } from './data-validation';
 import { decodeFormula, expReference, type FormulaContext } from './formula';
 import { RT } from './ids';
 import { readSheetProtection, readSheetProtectionIso } from './protection';
@@ -88,7 +89,6 @@ interface Group {
 
 const UNSUPPORTED: Readonly<Partial<Record<number, string>>> = {
 	[RT.beginCondFormatting]: 'conditional formatting',
-	[RT.beginDVals]: 'data validation',
 };
 
 export function readSheet(
@@ -111,6 +111,7 @@ export function readSheet(
 	let activePane = 3;
 	let selection: ReturnType<typeof readSelection> | undefined;
 	let inFilter = false;
+	const validations = new SheetValidations(sheet.dataValidations);
 
 	const put = (col: number, cell: Cell) => {
 		if (row < 0 || row > MAX_ROW || col > MAX_COL) return;
@@ -141,6 +142,7 @@ export function readSheet(
 
 	for (const record of readRecords(bytes, ctx.part, ctx.maxRecords) as XlsbRecord[]) {
 		const cursor = new Cursor(record.data, ctx.part);
+		validations.read(record.type, cursor);
 		if (inFilter && record.type !== 162) {
 			report.unsupported.add('filter criteria');
 			continue;
@@ -274,6 +276,7 @@ export function readSheet(
 			}
 		}
 	}
+	if (validations.incomplete) report.unsupported.add('data validation');
 	if (Object.keys(page).length) sheet.pageSetup = page;
 	if (selection && !isDefaultSelection(selection, sheet))
 		sheet.view.selection = { active: selection.active, ranges: selection.ranges };

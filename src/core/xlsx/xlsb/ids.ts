@@ -53,9 +53,15 @@ export const RT = {
 	beginComment: 635,
 	commentText: 637,
 	endComment: 636,
+	// Data validation.
+	frtBegin: 37,
+	frtEnd: 38,
+	dVal: 64,
+	beginDVals: 573,
+	endDVals: 574,
+	uid: 3072,
 	// Reported, not loaded.
 	beginCondFormatting: 461,
-	beginDVals: 573,
 	beginAFilter: 161,
 	beginHeaderFooter: 479,
 } as const;
