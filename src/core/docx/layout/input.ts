@@ -84,7 +84,7 @@ export interface LayoutRun extends NumberTypography {
 	/** `#rrggbb` shading behind the run's text, display only (Word's form field shading). */
 	background?: string;
 	textBorder?: LayoutParagraphBorder;
-	reviewStyle?: ReturnType<typeof import('../review-colors').inlineRevisionStyle>;
+	reviewStyle?: import('../review-colors').InlineRevisionStyle;
 	mergeField?: true;
 	/** The result of a PAGE, NUMPAGES or SECTIONPAGES field, which a header or footer fills per page. */
 	pageField?: true;

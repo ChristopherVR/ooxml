@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import JSZip from 'jszip';
+import { afterEach, describe, expect, it } from 'vitest';
+import { compareDocuments, loadDocx } from 'ooxml-core/docx';
+import { createFakeMeasurer, layoutDocumentModel } from 'ooxml-core/docx/layout';
+import { renderPrintLayout } from './print-layout';
+
+const NS =
+	'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
+	'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ' +
+	'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+	'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"';
+
+const TEXT_BOX =
+	'<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>4000000</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>2000000</wp:posOffset></wp:positionV><wp:extent cx="1800000" cy="500000"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="1" name="Text Box 1"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1800000" cy="500000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="DDEEFF"/></a:solidFill></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>Floating label</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>';
+
+async function docx(paragraphs: string): Promise<Uint8Array> {
+	const zip = new JSZip();
+	zip.file(
+		'[Content_Types].xml',
+		'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+	);
+	zip.file(
+		'_rels/.rels',
+		'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+	);
+	zip.file(
+		'word/document.xml',
+		`<w:document ${NS}><w:body>${paragraphs}<w:sectPr/></w:body></w:document>`,
+	);
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+const withBox = (box: boolean) =>
+	docx(
+		`<w:p>${box ? TEXT_BOX : ''}<w:r><w:t>The body text is the same in both documents.</w:t></w:r></w:p>`,
+	);
+
+type Mode = 'all' | 'final' | 'simple' | 'original';
+
+async function render(bytes: Uint8Array, reviewDisplayMode: Mode = 'all'): Promise<HTMLElement> {
+	const { model } = await loadDocx(bytes);
+	const result = layoutDocumentModel(model, createFakeMeasurer(), { reviewDisplayMode });
+	const handle = renderPrintLayout(result);
+	document.body.append(handle.element);
+	handle.renderAll();
+	return handle.element;
+}
+
+afterEach(() => {
+	document.body.replaceChildren();
+});
+
+describe('Print Layout revision marks (#1100)', () => {
+	it('marks inserted, deleted and moved text with the Draft view classes', async () => {
+		const pages = await render(
+			await docx(
+				'<w:p><w:r><w:t xml:space="preserve">Kept </w:t></w:r>' +
+					'<w:ins w:id="1" w:author="Ann"><w:r><w:t xml:space="preserve">added </w:t></w:r></w:ins>' +
+					'<w:del w:id="2" w:author="Ann"><w:r><w:delText xml:space="preserve">removed </w:delText></w:r></w:del>' +
+					'<w:moveTo w:id="3" w:author="Ann"><w:r><w:t>moved</w:t></w:r></w:moveTo></w:p>',
+			),
+		);
+		const span = (text: string) =>
+			[...pages.querySelectorAll<HTMLElement>('.dve-print-line > span')].find(
+				(element) => element.textContent === text,
+			)!;
+		expect(span('Kept').className).not.toMatch(/dve-revision/);
+		expect(span('added').classList.contains('dve-revision-insert')).toBe(true);
+		expect(span('added').classList.contains('dve-revision-delete')).toBe(false);
+		expect(span('removed').classList.contains('dve-revision-delete')).toBe(true);
+		expect(span('moved').classList.contains('dve-revision-insert')).toBe(true);
+		expect(span('moved').classList.contains('dve-revision-move')).toBe(true);
+		// The author's colour stays the default, and a host can replace it with a custom property.
+		expect(span('added').style.color).toContain('var(--dve-revision-color');
+		expect(span('added').style.textDecorationLine).toBe('underline');
+		expect(span('removed').style.textDecorationLine).toBe('line-through');
+	});
+
+	it('leaves text unmarked outside All Markup', async () => {
+		const pages = await render(
+			await docx('<w:p><w:ins w:id="1" w:author="Ann"><w:r><w:t>added</w:t></w:r></w:ins></w:p>'),
+			'final',
+		);
+		expect(pages.querySelector('.dve-revision-insert')).toBeNull();
+	});
+});

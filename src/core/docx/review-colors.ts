@@ -1,17 +1,30 @@
 // Review styling shared by the editor, Print Layout and PDF export. DOM-free.
 import type { Revision } from './model-run';
 
+/** The tracked change kinds drawn as inserted or deleted content. */
+export type InlineRevisionKind = 'insert' | 'delete' | 'moveTo' | 'moveFrom';
+
+/**
+ * How All Markup draws content inside a tracked insertion, deletion or move: the author's colour
+ * (green for a move), underlined when inserted and struck through when deleted. `revision` names
+ * the kind, so a view can mark the content the way Draft view does (`dve-revision-insert` and
+ * `dve-revision-delete`) instead of guessing from the decoration.
+ */
+export type InlineRevisionStyle =
+	| { color: string; underline: true; revision: 'insert' | 'moveTo' }
+	| { color: string; strike: true; revision: 'delete' | 'moveFrom' };
+
 export function inlineRevisionStyle(
 	revision: Revision | undefined,
-): { color: string; underline: true } | { color: string; strike: true } | undefined {
+): InlineRevisionStyle | undefined {
 	if (!revision) return undefined;
 	const kind = revision.kind;
 	if (kind !== 'insert' && kind !== 'delete' && kind !== 'moveFrom' && kind !== 'moveTo')
 		return undefined;
 	const color = kind === 'moveFrom' || kind === 'moveTo' ? '#2e7d32' : authorColor(revision.author);
 	return kind === 'insert' || kind === 'moveTo'
-		? { color, underline: true }
-		: { color, strike: true };
+		? { color, underline: true, revision: kind }
+		: { color, strike: true, revision: kind };
 }
 
 /** Stable, accessible palette for attributing tracked-change authors by name. */

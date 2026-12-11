@@ -32,6 +32,7 @@ import { pageBorderBox } from './print-page-borders';
 import { resolveFragmentClick, type PrintFragmentHit } from './print-fragment-hit';
 import { pictureElement, type PictureUrl } from './print-picture';
 import { textBoxLayer } from './print-text-box';
+import { markRevisedText } from './print-revision-marks';
 export type { PictureUrl } from './print-picture';
 export type { PrintLineNumbering } from './print-line-numbers';
 
@@ -174,8 +175,8 @@ function styleFragment(
 			el.style.setProperty('--dve-print-baseline', `${baseline}px`);
 		}
 	}
-	const color = fragment.reviewStyle?.color ?? fragment.color;
-	if (color) el.style.color = color;
+	if (fragment.reviewStyle) markRevisedText(el, fragment.reviewStyle);
+	else if (fragment.color) el.style.color = fragment.color;
 	if (fragment.background) el.style.backgroundColor = fragment.background;
 	if (fragment.textEffects) el.style.cssText += `;${textEffectStyle(fragment.textEffects)}`;
 	if (fragment.mergeField) el.dataset.mergeField = '';

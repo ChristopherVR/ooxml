@@ -9,6 +9,7 @@ import {
 } from 'ooxml-core/docx/ui';
 import { isParagraphMarkMergedForReview, isRunHiddenForReview } from 'ooxml-core/docx';
 import { decorationsWithin } from './decoration-ranges';
+import { addRevisionClasses } from './revision-classes';
 import { blockRangeEdit, incrementalBlockLimit, textblockEdit } from './textblock-edit';
 import { createDecorationSet, removeDecorations } from './decoration-tree';
 import {
@@ -145,15 +146,10 @@ function marksOfBlock(block: Node, context: MarkContext): ReviewMark[] {
 }
 
 /** The coloured pilcrow Word shows for an inserted or deleted paragraph mark. */
-const PILCROW_CLASSES: Record<string, string> = {
-	insert: 'dve-revision-insert',
-	delete: 'dve-revision-delete',
-	moveTo: 'dve-revision-move dve-revision-insert',
-	moveFrom: 'dve-revision-move dve-revision-delete',
-};
 function pilcrowElement(kind: string): HTMLElement {
 	const mark = document.createElement('span');
-	mark.className = `dve-revision-pilcrow ${PILCROW_CLASSES[kind] ?? ''}`;
+	mark.className = 'dve-revision-pilcrow';
+	addRevisionClasses(mark, kind);
 	mark.contentEditable = 'false';
 	mark.setAttribute('aria-hidden', 'true');
 	mark.textContent = '¶';
