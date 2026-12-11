@@ -390,7 +390,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const layout: PptxSlideLayout = { path: layoutPath };
 
 			// Name from p:cSld/@name
-			const cSldName = (xmlAttr(xmlChild(sldLayout, 'p:cSld'), 'name') ?? '').trim();
+			const cSldName = xmlAttr(xmlChild(sldLayout, 'p:cSld'), 'name');
 			if (cSldName) {
 				layout.name = cSldName;
 			}

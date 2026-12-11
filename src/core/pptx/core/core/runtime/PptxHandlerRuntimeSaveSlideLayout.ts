@@ -109,9 +109,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			masterPartLoadedBackground(this, layout.path),
 		);
 		if (layout.name !== undefined) {
-			const trimmed = layout.name.trim();
-			if (trimmed.length > 0) {
-				cSld['@_name'] = trimmed;
+			if (layout.name.length > 0) {
+				cSld['@_name'] = layout.name;
 			} else {
 				delete cSld['@_name'];
 			}

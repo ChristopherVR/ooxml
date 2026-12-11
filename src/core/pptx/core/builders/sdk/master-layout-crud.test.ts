@@ -1,9 +1,9 @@
 import { XMLValidator } from 'fast-xml-parser';
-import type JSZip from 'jszip';
+import JSZip from 'jszip';
 import { findSharedOwnedParts } from '../../../../opc/part-ownership';
 import { describe, expect, it } from 'vitest';
 
-import type { PptxHandler } from '../../PptxHandler';
+import { PptxHandler } from '../../PptxHandler';
 import type { PptxData } from '../../types/presentation';
 import {
 	deleteLayout,
@@ -143,6 +143,27 @@ describe('master-layout-crud: layouts', () => {
 			const master = at(result.data.slideMasters!, 0);
 			expect(master.layouts!.find((l) => l.path === target.path)?.name).toBe('My Blank');
 		});
+
+		it.each([' Review Layout ', '   '])(
+			'preserves native layout name %j through cold reopen',
+			async (name) => {
+				const { handler, data } = await freshPresentation();
+				const target = at(data.slideMasters!, 0).layouts!.find((l) => l.name === 'Blank')!;
+				const result = await renameLayout(handler, data, target.path, name);
+				if (!result.ok) {
+					throw new Error('Could not rename the layout');
+				}
+				const zip = await JSZip.loadAsync(await result.handler.save(result.data.slides), {
+					checkCRC32: true,
+				});
+				const cold = new PptxHandler();
+				const loaded = await cold.load(await zip.generateAsync({ type: 'arraybuffer' }));
+				expect(at(loaded.slideMasters!, 0).layouts!.find((l) => l.path === target.path)?.name).toBe(
+					name,
+				);
+				expect(loaded.layoutOptions?.find((l) => l.path === target.path)?.name).toBe(name);
+			},
+		);
 	});
 
 	describe('insertLayout', () => {

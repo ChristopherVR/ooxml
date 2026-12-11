@@ -83,13 +83,13 @@ describe('resolveLayoutDisplayName', () => {
 		).toBe('Slide Layout');
 	});
 
-	it('trims whitespace from a usable name', () => {
+	it('preserves authored whitespace in a usable name', () => {
 		expect(
 			resolveLayoutDisplayName({
 				name: '  My Custom Layout  ',
 				path: 'ppt/slideLayouts/slideLayout4.xml',
 			}),
-		).toBe('My Custom Layout');
+		).toBe('  My Custom Layout  ');
 	});
 
 	it('treats an unknown type as missing and falls back to path', () => {

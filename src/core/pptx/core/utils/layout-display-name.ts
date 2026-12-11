@@ -64,9 +64,9 @@ function fallbackFromPath(path: string): string {
 }
 
 export function resolveLayoutDisplayName(input: LayoutDisplayNameInput): string {
-	const trimmed = (input.name ?? '').trim();
-	if (trimmed && !looksLikePath(trimmed)) {
-		return trimmed;
+	const name = input.name ?? '';
+	if (name && !looksLikePath(name.trim())) {
+		return name;
 	}
 
 	const type = (input.type ?? '').trim();

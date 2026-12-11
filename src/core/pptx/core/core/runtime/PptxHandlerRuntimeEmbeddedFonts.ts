@@ -168,7 +168,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const options: PptxLayoutOption[] = [];
 		for (const [path, xmlObj] of this.layoutXmlMap.entries()) {
 			const sldLayout = (xmlObj as XmlObject)['p:sldLayout'] as XmlObject | undefined;
-			const rawName = (xmlAttr(xmlChild(sldLayout, 'p:cSld'), 'name') || '').trim();
+			const rawName = xmlAttr(xmlChild(sldLayout, 'p:cSld'), 'name') ?? '';
 			const type =
 				sldLayout?.['@_type'] !== undefined ? String(sldLayout['@_type']).trim() : undefined;
 			const name = resolveLayoutDisplayName({ name: rawName, type, path });

@@ -594,9 +594,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 	protected buildLayoutOption(path: string, xmlObj: XmlObject): PptxLayoutOption {
 		const sldLayout = xmlObj['p:sldLayout'] as XmlObject | undefined;
-		const rawName = String(
-			(sldLayout?.['p:cSld'] as XmlObject | undefined)?.['@_name'] || '',
-		).trim();
+		const rawName = String((sldLayout?.['p:cSld'] as XmlObject | undefined)?.['@_name'] ?? '');
 		const typeAttr = sldLayout?.['@_type'];
 		const type = typeAttr !== undefined && typeAttr !== null ? String(typeAttr).trim() : undefined;
 		const name = resolveLayoutDisplayName({ name: rawName, type, path });
@@ -739,8 +737,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// ── 4. Resolve layout name and background ───────────────────────
 		const sldLayout = (layoutXml as XmlObject)['p:sldLayout'] as XmlObject | undefined;
 		const layoutName =
-			String((sldLayout?.['p:cSld'] as XmlObject | undefined)?.['@_name'] || '').trim() ||
-			layoutPath;
+			String((sldLayout?.['p:cSld'] as XmlObject | undefined)?.['@_name'] ?? '') || layoutPath;
 
 		// ── 5. Update the slide object ──────────────────────────────────
 		const updated: PptxSlide = {
