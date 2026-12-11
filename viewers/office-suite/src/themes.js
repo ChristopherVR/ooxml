@@ -37,21 +37,32 @@ function apply() {
 media.addEventListener('change', apply);
 /** The saved choice: `mode` ('light', 'dark' or 'system') and `accent` (a key of `accents`). */
 export const themePreferences = () => ({ ...preferences });
+let themeSavePending = false;
+export const hasUnsavedThemePreferences = () => themeSavePending;
+
+/** Retry saving the active choice without reapplying the theme. */
+export function persistThemePreferences() {
+	try {
+		localStorage.setItem('ooxml-suite-theme', JSON.stringify(preferences));
+		themeSavePending = false;
+	} catch {
+		themeSavePending = true;
+	}
+}
+
 export function setThemePreferences(next) {
 	const mode = ['system', 'light', 'dark'].includes(next?.mode) ? next.mode : preferences.mode;
 	const accent = accents[next?.accent] ? next.accent : preferences.accent;
 	if (mode === preferences.mode && accent === preferences.accent) return;
 	preferences = { mode, accent };
-	try {
-		localStorage.setItem('ooxml-suite-theme', JSON.stringify(preferences));
-	} catch {}
+	persistThemePreferences();
 	apply();
 }
 export function setThemeMode(mode) {
 	setThemePreferences({ mode });
 }
 window.addEventListener('storage', (event) => {
-	if (event.key !== 'ooxml-suite-theme') return;
+	if (event.key !== 'ooxml-suite-theme' || themeSavePending) return;
 	try {
 		const saved = JSON.parse(event.newValue);
 		if (saved && ['light', 'dark', 'system'].includes(saved.mode) && accents[saved.accent]) {

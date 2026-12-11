@@ -46,7 +46,9 @@ export function appearanceBlock(slot) {
 				([value, [name, light, dark]]) =>
 					`<label title="${escape(name)}">${radio('accent', value, accent === value)}<span class="settings-swatch" style="--swatch:${light};--swatch-dark:${dark}" aria-hidden="true"></span><span>${escape(name)}</span></label>`,
 			)
-			.join('')}</fieldset>`,
+			.join(
+				'',
+			)}</fieldset><p class="settings-error" data-theme-save-status role="status"></p><button type="button" data-theme-save-retry hidden>Retry saving appearance</button>`,
 	);
 }
 

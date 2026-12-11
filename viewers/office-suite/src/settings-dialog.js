@@ -6,7 +6,14 @@
  */
 import { defineOptionsDialog } from 'ooxml-ui/controls';
 import { notify } from './ui.js';
-import { DEFAULT_THEME, onTheme, setThemePreferences, themePreferences } from './themes.js';
+import {
+	DEFAULT_THEME,
+	hasUnsavedThemePreferences,
+	onTheme,
+	persistThemePreferences,
+	setThemePreferences,
+	themePreferences,
+} from './themes.js';
 import {
 	fontDownloads,
 	hasUnsavedFontDownloads,
@@ -52,6 +59,7 @@ function renderSlots() {
 	switch (dialog.category) {
 		case 'general':
 			dialog.append(appearanceBlock(blockSlot('appearance')));
+			renderThemeSaveStatus();
 			break;
 		case 'fonts':
 			dialog.append(fontsPane('pane-fonts'));
@@ -78,9 +86,25 @@ function renderSlots() {
 function onPaneChange(event) {
 	const target = event.target;
 	if (!(target instanceof HTMLInputElement) || !dialog.contains(target)) return;
-	if (target.name === 'mode' || target.name === 'accent')
+	if (target.name === 'mode' || target.name === 'accent') {
 		setThemePreferences({ [target.name]: target.value });
+		renderThemeSaveStatus();
+	}
 	if (target.name === 'fonts' || target.name === 'font-server') applyFontChoice();
+}
+
+function renderThemeSaveStatus() {
+	const notice = dialog.querySelector('[data-theme-save-status]');
+	const retry = dialog.querySelector('[data-theme-save-retry]');
+	if (!notice || !retry) return;
+	const pending = hasUnsavedThemePreferences();
+	const message = pending
+		? 'Could not save the appearance setting. Your choice applies in this tab, but may reset when you reload.'
+		: '';
+	if (notice.textContent !== message) notice.textContent = message;
+	if (!pending && retry === document.activeElement)
+		dialog.querySelector('input[name=mode]:checked')?.focus();
+	retry.hidden = !pending;
 }
 
 function renderFontSaveStatus() {
@@ -128,6 +152,10 @@ function onPaneClick(event) {
 		dialog.shadowRoot?.querySelector('nav [aria-selected="true"]')?.focus();
 	}
 	if (button.hasAttribute('data-persist')) void requestStoragePersistence(button);
+	if (button.hasAttribute('data-theme-save-retry')) {
+		persistThemePreferences();
+		renderThemeSaveStatus();
+	}
 	if (button.hasAttribute('data-font-save-retry')) {
 		persistFontDownloads();
 		renderFontSaveStatus();
