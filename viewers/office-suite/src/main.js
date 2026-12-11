@@ -377,9 +377,8 @@ async function create(kind) {
 	let doc;
 	try {
 		doc = await store.create(name, bytes);
-	} catch (error) {
-		if (error?.name !== 'AbortError')
-			reportSuiteError(undefined, 'Could not create the new file. Try creating it again.');
+	} catch {
+		reportSuiteError(undefined, 'Could not create the new file. Try creating it again.');
 		return;
 	}
 	await open(doc.id, undefined, { focus: true });

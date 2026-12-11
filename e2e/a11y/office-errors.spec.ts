@@ -425,7 +425,9 @@ test('Version history explains an interrupted restore read and restores only whe
 });
 
 for (const failure of ['UnknownError', 'AbortError'] as const) {
-	test(`Version history reports a failed restore save where it can be retried (${failure})`, async ({ page }) => {
+	test(`Version history reports a failed restore save where it can be retried (${failure})`, async ({
+		page,
+	}) => {
 		await openDocument(page, 'docx');
 		const editable = page.locator('docx-editor .ProseMirror').first();
 		await editable.focus();
@@ -1143,6 +1145,39 @@ test('a failed Undo removal keeps the same undo available until the file is rest
 	await expect(file).toHaveCount(1);
 	await file.click();
 	await expect(page.locator('docx-editor .ProseMirror').first()).toContainText('Annual report');
+	await expect(errors).toBeHidden();
+});
+
+test('a storage-aborted new document reports the failure and can be created again', async ({
+	page,
+}) => {
+	await openHome(page);
+	await page.evaluate(() => {
+		const { transaction } = IDBDatabase.prototype;
+		IDBDatabase.prototype.transaction = function (stores, mode, options) {
+			if (
+				this.name === 'ooxml-suite-documents' &&
+				mode === 'readwrite' &&
+				Array.isArray(stores) &&
+				stores.includes('documents')
+			) {
+				IDBDatabase.prototype.transaction = transaction;
+				throw new DOMException('Private synthetic new-document abort', 'AbortError');
+			}
+			return transaction.call(this, stores, mode, options);
+		};
+	});
+	const create = page.locator('#create-row [data-create="docx"]');
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await create.click();
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'Could not create the new file. Try creating it again.',
+	);
+	await expect(page.getByText('Private synthetic new-document abort')).toHaveCount(0);
+	await expect(page.getByRole('tab', { name: /Document 1\.docx/u })).toHaveCount(0);
+	await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+	await create.click();
+	await expect(page.getByRole('tab', { name: /Document 1\.docx/u })).toBeVisible();
 	await expect(errors).toBeHidden();
 });
 
