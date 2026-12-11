@@ -428,7 +428,17 @@ async function importFiles(items) {
 			let item = { name: file.name, bytes: new Uint8Array(bytes) };
 			if (/\.xlsb$/i.test(item.name))
 				item = await (await import('./xlsb-import.js')).convertXlsb(item.name, item.bytes);
-			const doc = await store.create(item.name, item.bytes);
+			let doc;
+			try {
+				doc = await store.create(item.name, item.bytes);
+			} catch (error) {
+				if (error?.name !== 'AbortError')
+					reportSuiteError(
+						undefined,
+						'Could not save a selected file to this workspace. Open that file again to retry.',
+					);
+				continue;
+			}
 			await open(doc.id, undefined, { focus: true });
 		} catch (error) {
 			reportSuiteError(error, 'A selected file could not be opened. Try opening it again.');
