@@ -67,6 +67,21 @@ test('the manifest on disk must be the version being published', () => {
 	assert.doesNotThrow(() => verifyManifest({ npm: meta.npm, dir: meta.dir, version }));
 });
 
+test('published packages share the core caret range for emf-converter', () => {
+	const readManifest = (dir) =>
+		JSON.parse(readFileSync(new URL(`../../${dir}/package.json`, import.meta.url), 'utf8'));
+	const range = readManifest(PACKAGES.core.dir).dependencies['emf-converter'];
+	assert.match(range, /^\^\d+\.\d+\.\d+$/u);
+	for (const { npm, dir } of Object.values(PACKAGES)) {
+		const source = readManifest(dir);
+		for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+			if (!source[field]?.['emf-converter']) continue;
+			const published = publishManifest({ npm, dir, version: source.version });
+			assert.equal(published[field]['emf-converter'], range, `${npm}.${field}`);
+		}
+	}
+});
+
 const temp = mkdtempSync(join(tmpdir(), 'publish-released-'));
 after(() => rmSync(temp, { recursive: true, force: true }));
 const ui = { npm: '@x/ui', dir: 'src/ui', version: '1.0.0' };

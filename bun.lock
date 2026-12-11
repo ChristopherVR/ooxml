@@ -586,7 +586,7 @@
       "version": "2.15.0",
       "dependencies": {
         "dompurify": "^3.5.1",
-        "emf-converter": "5.0.9",
+        "emf-converter": "^5.0.9",
         "lit": "^3.3.3",
         "ooxml-core": "*",
         "opentype.js": "^2.0.0",
@@ -1465,7 +1465,7 @@
       "name": "visio-angular-viewer",
       "version": "2.2.1",
       "dependencies": {
-        "emf-converter": "5.0.9",
+        "emf-converter": "^5.0.9",
         "ooxml-core": "*",
         "ooxml-ui": "*",
         "visio-core": "^2.1.0",
@@ -1518,7 +1518,7 @@
       "name": "visio-react-viewer",
       "version": "2.2.1",
       "dependencies": {
-        "emf-converter": "5.0.9",
+        "emf-converter": "^5.0.9",
         "ooxml-core": "*",
         "ooxml-ui": "*",
         "visio-core": "^2.1.0",
@@ -1536,7 +1536,7 @@
       "name": "visio-solid-viewer",
       "version": "2.2.1",
       "dependencies": {
-        "emf-converter": "5.0.9",
+        "emf-converter": "^5.0.9",
         "ooxml-core": "*",
         "ooxml-ui": "*",
         "visio-core": "^2.1.0",
@@ -1549,7 +1549,7 @@
       "name": "visio-svelte-viewer",
       "version": "2.2.1",
       "dependencies": {
-        "emf-converter": "5.0.9",
+        "emf-converter": "^5.0.9",
         "ooxml-core": "*",
         "ooxml-ui": "*",
         "visio-core": "^2.1.0",
@@ -1562,7 +1562,7 @@
       "name": "visio-vanilla-viewer",
       "version": "2.2.1",
       "dependencies": {
-        "emf-converter": "5.0.9",
+        "emf-converter": "^5.0.9",
         "ooxml-core": "*",
         "ooxml-ui": "*",
         "visio-core": "^2.1.0",
@@ -1572,7 +1572,7 @@
       "name": "visio-vue-viewer",
       "version": "2.2.1",
       "dependencies": {
-        "emf-converter": "5.0.9",
+        "emf-converter": "^5.0.9",
         "ooxml-core": "*",
         "ooxml-ui": "*",
         "visio-core": "^2.1.0",
