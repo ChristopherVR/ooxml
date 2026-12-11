@@ -57,6 +57,36 @@ describe('complex numbers', () => {
 		expect(calc('IMSUM("1+i","2+2j")')).toEqual(E.VALUE);
 	});
 
+	it('retains explicit imaginary suffixes through zero coefficients and cancellation', () => {
+		// Desktop Excel 16: explicit zero terms still constrain the suffix for the whole fold.
+		expect(calc('IMSUM("2+0i","3+0j")')).toEqual(E.VALUE);
+		expect(calc('IMSUM("0j","3+4i")')).toEqual(E.VALUE);
+		expect(calc('IMSUM("i","-i",2,"3j")')).toEqual(E.VALUE);
+		expect(calc('IMPRODUCT(0,"j","1+i")')).toEqual(E.VALUE);
+		expect(calc('IMPRODUCT("2+0j","3+0i")')).toEqual(E.VALUE);
+		expect(calc('IMSUM("2+0j",3)')).toBe('5');
+		expect(calc('IMSUM("2+0j","3+j")')).toBe('5+j');
+		expect(calc('IMSUM("j","-j","3j")')).toBe('3j');
+		expect(calc('IMSUM(IMSUM("i","-i"),"3j")')).toBe('3j');
+		expect(calc('IMPRODUCT("2+0j","3+j")')).toBe('6+2j');
+		expect(calc('IMSUB("2+0j","3+0i")')).toEqual(E.NUM);
+		expect(calc('IMDIV("2+0j","3+i")')).toEqual(E.NUM);
+		expect(calc('IMDIV(2,"3+4j")')).toBe('0.24-0.32j');
+	});
+
+	it('reports the first complex suffix conflict or operand error in traversal order', () => {
+		expect(calc('IMSUM("0i","0j",NA())')).toEqual(E.VALUE);
+		expect(calc('IMSUM("0i",NA(),"0j")')).toEqual(E.NA);
+		expect(calc('IMPRODUCT("0i","0j",NA())')).toEqual(E.VALUE);
+		expect(calc('IMPRODUCT("i",NA(),"j")')).toEqual(E.NA);
+		const cells = { A1: '0i', A2: '0j', A3: '=NA()', A4: '3+4j', A6: '2+0j' } as const;
+		expect(calc('IMSUM(A1:A3)', cells)).toEqual(E.VALUE);
+		expect(calc('IMSUM(A3:A1)', cells)).toEqual(E.VALUE);
+		expect(calc('IMPRODUCT(A1:A3)', cells)).toEqual(E.VALUE);
+		expect(calc('IMSUM(A4:A6)', cells)).toBe('5+4j');
+		expect(calc('IMPRODUCT(A4:A6)', { ...cells, A5: 0 })).toBe('0');
+	});
+
 	it('does exponentials, logarithms and roots', () => {
 		expect(calc('IMEXP("1+i")')).toBe('1.46869393991589+2.28735528717884i');
 		expect(calc('IMLN("3+4i")')).toBe('1.6094379124341+0.927295218001612i');

@@ -1,15 +1,15 @@
 import { toText } from '../coerce';
-import type { CallContext } from '../context';
-import { ERR, fail, isError, type Scalar, type Value } from '../values';
+import { ERR, fail, isError, type Scalar } from '../values';
 import { num, scalar, spec } from './helpers';
 import type { FunctionSpec } from './types';
 
 const C = 'Engineering';
+type ComplexSuffix = 'i' | 'j' | undefined;
 
 interface Complex {
 	re: number;
 	im: number;
-	suffix: 'i' | 'j';
+	suffix: ComplexSuffix;
 }
 
 const NUMBER = String.raw`(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?`;
@@ -24,10 +24,11 @@ const coefficient = (text: string): number =>
 export function parseComplex(value: Scalar): Complex {
 	if (isError(value)) fail(value);
 	if (typeof value === 'boolean') fail(ERR.VALUE);
-	if (value === null || typeof value === 'number') return { re: value ?? 0, im: 0, suffix: 'i' };
+	if (value === null || typeof value === 'number')
+		return { re: value ?? 0, im: 0, suffix: undefined };
 	const text = value;
 	const real = REAL_ONLY.exec(text);
-	if (real) return { re: Number(real[1]), im: 0, suffix: 'i' };
+	if (real) return { re: Number(real[1]), im: 0, suffix: undefined };
 	const imaginary = IMAGINARY_ONLY.exec(text);
 	if (imaginary)
 		return {
@@ -63,7 +64,7 @@ function digits(n: number, explicit: boolean): string {
 	return match ? `${match[1]}E${match[2]}${(match[3] ?? '').padStart(2, '0')}` : text;
 }
 
-export function formatComplex({ re, im, suffix }: Complex, explicit = false): string {
+export function formatComplex({ re, im, suffix = 'i' }: Complex, explicit = false): string {
 	const r = !explicit && Math.abs(re) < 1e-15 * Math.max(1, Math.abs(im)) ? 0 : re;
 	const i = !explicit && Math.abs(im) < 1e-15 * Math.max(1, Math.abs(re)) ? 0 : im;
 	if (i === 0) return digits(r, explicit);
@@ -72,10 +73,10 @@ export function formatComplex({ re, im, suffix }: Complex, explicit = false): st
 	return `${digits(r, explicit)}${i > 0 ? '+' : ''}${imaginary}`;
 }
 
-const make = (re: number, im: number, suffix: 'i' | 'j'): Complex => ({ re, im, suffix });
+const make = (re: number, im: number, suffix: ComplexSuffix): Complex => ({ re, im, suffix });
 const modulus = (z: Complex): number => Math.hypot(z.re, z.im);
 const argument = (z: Complex): number => Math.atan2(z.im, z.re);
-const polar = (r: number, theta: number, s: 'i' | 'j'): Complex =>
+const polar = (r: number, theta: number, s: ComplexSuffix): Complex =>
 	make(r * Math.cos(theta), r * Math.sin(theta), s);
 
 function divide(a: Complex, b: Complex): Complex {
@@ -113,10 +114,10 @@ const cosh = (z: Complex): Complex =>
 const one = (z: Complex): Complex => make(1, 0, z.suffix);
 const reciprocal = (z: Complex): Complex => divide(one(z), z);
 
-/** Both operands must use the same suffix, or the result is `#VALUE!`. */
-function joined(a: Complex, b: Complex): 'i' | 'j' {
-	if (a.suffix !== b.suffix && a.im !== 0 && b.im !== 0) fail(ERR.VALUE);
-	return a.im !== 0 ? a.suffix : b.suffix;
+/** A real-only input is neutral. An explicit suffix survives zero coefficients and cancellation. */
+function joined(a: Complex, b: Complex, mismatch = ERR.VALUE): ComplexSuffix {
+	if (a.suffix && b.suffix && a.suffix !== b.suffix) fail(mismatch);
+	return a.suffix ?? b.suffix;
 }
 
 const unary = (
@@ -128,12 +129,6 @@ const unary = (
 		const result = fn(parseComplex(scalar(args[0])));
 		return typeof result === 'number' ? result : formatComplex(result);
 	});
-
-const values = (ctx: CallContext, args: Value[]): Complex[] => {
-	const out: Complex[] = [];
-	for (const arg of args) ctx.forEach(arg, (v) => out.push(parseComplex(v)));
-	return out;
-};
 
 const fold = (
 	name: string,
@@ -149,10 +144,14 @@ const fold = (
 		1,
 		255,
 		(args, ctx) => {
-			const list = values(ctx, args);
-			let acc = list[0] ?? identity;
-			for (const next of list.slice(1)) acc = step(acc, next);
-			return formatComplex(acc);
+			let acc: Complex | undefined;
+			for (const arg of args) {
+				ctx.forEach(arg, (value) => {
+					const next = parseComplex(value);
+					acc = acc === undefined ? next : step(acc, next);
+				});
+			}
+			return formatComplex(acc ?? identity);
 		},
 		['any'],
 	);
@@ -223,13 +222,13 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 		(args) => {
 			const a = parseComplex(scalar(args[0]));
 			const b = parseComplex(scalar(args[1]));
-			return formatComplex({ ...divide(a, b), suffix: joined(a, b) });
+			return formatComplex({ ...divide(a, b), suffix: joined(a, b, ERR.NUM) });
 		},
 	),
-	fold('IMSUM', 'The sum of complex numbers.', make(0, 0, 'i'), (a, b) =>
+	fold('IMSUM', 'The sum of complex numbers.', make(0, 0, undefined), (a, b) =>
 		make(a.re + b.re, a.im + b.im, joined(a, b)),
 	),
-	fold('IMPRODUCT', 'The product of complex numbers.', make(1, 0, 'i'), (a, b) =>
+	fold('IMPRODUCT', 'The product of complex numbers.', make(1, 0, undefined), (a, b) =>
 		make(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re, joined(a, b)),
 	),
 	spec(
@@ -242,7 +241,7 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 		(args) => {
 			const a = parseComplex(scalar(args[0]));
 			const b = parseComplex(scalar(args[1]));
-			return formatComplex(make(a.re - b.re, a.im - b.im, joined(a, b)));
+			return formatComplex(make(a.re - b.re, a.im - b.im, joined(a, b, ERR.NUM)));
 		},
 	),
 ];

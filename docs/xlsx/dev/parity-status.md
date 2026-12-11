@@ -103,6 +103,10 @@ Excel options, interactions or visual details in that area are implemented.
    width. For complex operands, Excel 16 distinguishes logicals (`#VALUE!`), empty text
    (`#NUM!`), empty referenced cells (numeric zero), and existing cell errors. These checks
    do not cover every complex arithmetic function or ordinary numeric argument coercion.
+   Explicit `i`/`j` suffixes must agree even on zero imaginary terms; native checks cover
+   `IMSUM`, `IMPRODUCT`, `IMDIV` and `IMSUB`. Within a sum or product, suffix conflicts and operand
+   errors are reported in order. Blank cells inside a sparse IMPRODUCT range still need matching
+   treatment; the engine currently skips them, while Excel multiplies by zero.
 8. Filter and sort. The sheet AutoFilter header cells have a drop-down (`grid/filter-buttons.ts`,
    `grid/filter-menu.ts`): Sort, Clear Filter From, Filter by Color (cell fill and font),
    Text / Number / Date Filters with the Custom AutoFilter and Top 10 dialogs, Above and Below
