@@ -416,12 +416,11 @@ async function importFiles(items) {
 			let bytes;
 			try {
 				bytes = await file.arrayBuffer();
-			} catch (error) {
-				if (error?.name !== 'AbortError')
-					reportSuiteError(
-						undefined,
-						'Could not read a selected file. Choose it again or try a local copy.',
-					);
+			} catch {
+				reportSuiteError(
+					undefined,
+					'Could not read a selected file. Choose it again or try a local copy.',
+				);
 				continue;
 			}
 			let item = { name: file.name, bytes: new Uint8Array(bytes) };

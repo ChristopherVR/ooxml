@@ -1313,3 +1313,34 @@ test('a storage-aborted file import reports the error and allows retrying the sa
 	await expect(page.getByRole('tab', { name: /Accessible sales\.xlsx/u })).toBeVisible();
 	await expect(errors).toBeHidden();
 });
+
+test('an interrupted file read reports the error and allows retrying the same file', async ({
+	page,
+}) => {
+	await openHome(page);
+	const workbook = await excelWorkbook();
+	const input = page.locator('#file-input');
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await page.evaluate(() => {
+		const { arrayBuffer } = Blob.prototype;
+		Blob.prototype.arrayBuffer = function () {
+			if (this instanceof File && this.name === 'Accessible sales.xlsx') {
+				Blob.prototype.arrayBuffer = arrayBuffer;
+				return Promise.reject(new DOMException('Private read diagnostic', 'AbortError'));
+			}
+			return arrayBuffer.call(this);
+		};
+	});
+	await input.setInputFiles([workbook, await wordDocument()]);
+	await expect(page.locator('docx-editor')).toBeVisible();
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'Could not read a selected file. Choose it again or try a local copy.',
+	);
+	await expect(errors.getByText('Private read diagnostic')).toHaveCount(0);
+	await expect(page.getByRole('tab', { name: /Accessible sales\.xlsx/u })).toHaveCount(0);
+
+	await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+	await input.setInputFiles(workbook);
+	await expect(page.locator('xlsx-editor')).toBeVisible();
+	await expect(errors).toBeHidden();
+});
