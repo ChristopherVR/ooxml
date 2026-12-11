@@ -291,6 +291,20 @@ describe('calendar components on unambiguous Gregorian date text', () => {
 	});
 });
 
+describe('ShapeSheet date and clock parts with an omitted locale', () => {
+	it.each([
+		['YEAR("2024-02-29",)', 2024],
+		['MONTH("2024-02-29",)', 2],
+		['DAY("2024-02-29",)', 29],
+		['DAYOFYEAR("2024-02-29",)', 60],
+		['HOUR("2024-02-29 13:24:36",)', 13],
+		['MINUTE("2024-02-29 13:24:36",)', 24],
+		['SECOND("2024-02-29 13:24:36",)', 36],
+	] as const)('%s returns the native result %s', (formula, expected) => {
+		expect(run(formula)).toEqual({ value: expected, unit: 'scalar' });
+	});
+});
+
 describe('numeric ShapeSheet clock components', () => {
 	// Native Visio 16 ShapeSheet ResultStrU values.
 	it.each([

@@ -246,6 +246,19 @@ describe('numeric formula cache transactions', () => {
 		}
 	});
 
+	it('updates and preserves a date field with an omitted locale after save and reopen', async () => {
+		const formula = 'DAYOFYEAR("2024-02-"&INT(Width/1 in),)';
+		const original = await source(
+			'',
+			user('Ordinal', 34, formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;')),
+		);
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		expect((await caches(resized.bytes)).formulas.get(formula)).toBe('37');
+		const reopened = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		expect((await caches(reopened.bytes)).formulas.get(formula)).toBe('34');
+	});
+
 	it('updates 24-hour text clock caches when a resize changes the clock', async () => {
 		const formulas = ['HOUR', 'MINUTE', 'SECOND'].map(
 			(name) => name + '("1"&INT(Width/1 in)&":4"&INT(Width/1 in)&":2"&INT(Width/1 in))',

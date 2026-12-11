@@ -170,7 +170,8 @@ export function evaluateVisioFormula(
 		if (dateTimePartFunctions.has(name)) {
 			arity(1, 2);
 			const first = node.args[0]!;
-			if (node.args.length === 2)
+			const locale = node.args[1];
+			if (locale && !(locale.kind === 'string' && locale.omitted))
 				return formulaFailure('unsupported', name + ' with a locale argument');
 			return visioDateTimePart(
 				name,
