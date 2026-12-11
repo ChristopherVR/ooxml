@@ -93,6 +93,14 @@ and Microsoft-generated reference output, rather than claiming lossless parity.
     ignore it and see Busy, and unknown values or other statuses are dropped on receipt. This is
     workspace meetings only, not an Outlook or Exchange calendar.
 
+## Shared file actions keyboard focus
+
+[Microsoft's channel download workflow](https://support.microsoft.com/en-au/teams/files/download-a-file-from-microsoft-teams) also starts in Shared > More actions. In OpenTeams, Copy link and Download keep keyboard focus on the activated button while a request
+is pending. The transfer actions are announced as unavailable and reject repeat
+activation; Tab can continue to Cancel. If Cancel is focused when the transfer
+settles, focus returns to the action that started it, and a copy denied by the
+browser still offers a selectable link.
+
 ## Thread keyboard navigation
 
 Escape closes a thread when focus is in its header or reply text box, then returns focus to the

@@ -69,7 +69,8 @@ export class TeamsFileActions extends TeamsLitElement {
 			}),
 		);
 	}
-	private async transfer(action: 'copy' | 'download'): Promise<void> {
+	private async transfer(action: 'copy' | 'download', trigger: HTMLButtonElement): Promise<void> {
+		// Transfer buttons stay focusable while pending; block repeated activation here.
 		if (this.busy || !this.file || !this.client) return;
 		const { file, client } = this;
 		// Suite hosts may own local files which are not ordinary HTTP downloads.
@@ -120,6 +121,7 @@ export class TeamsFileActions extends TeamsLitElement {
 		} finally {
 			if (this.abort === abort) {
 				this.abort = undefined;
+				if (this.renderRoot.querySelector('.cancel-transfer:focus')) trigger.focus();
 				this.busy = false;
 			}
 		}
@@ -147,17 +149,25 @@ export class TeamsFileActions extends TeamsLitElement {
 				<button type="button" @click=${() => this.open('browser')}>
 					${this.t('files.openInBrowser')}
 				</button>
-				<button type="button" ?disabled=${this.busy} @click=${() => void this.transfer('download')}>
+				<button
+					type="button"
+					aria-disabled=${String(this.busy)}
+					@click=${(event: MouseEvent) => void this.transfer('download', event.currentTarget as HTMLButtonElement)}
+				>
 					${this.t('files.download')}
 				</button>
-				<button type="button" ?disabled=${this.busy} @click=${() => void this.transfer('copy')}>
+				<button
+					type="button"
+					aria-disabled=${String(this.busy)}
+					@click=${(event: MouseEvent) => void this.transfer('copy', event.currentTarget as HTMLButtonElement)}
+				>
 					${this.t('files.copyLink')}
 				</button>
 				<button type="button" @click=${() => this.open('pin')}>${this.t('files.pinAsTab')}</button>
 				${
 					this.busy
 						? html`<p role="status">${this.t('files.preparingFile')}</p>
-								<button type="button" @click=${() => this.abort?.abort()}>
+								<button type="button" class="cancel-transfer" @click=${() => this.abort?.abort()}>
 									${this.t('common.cancel')}
 								</button>`
 						: nothing
