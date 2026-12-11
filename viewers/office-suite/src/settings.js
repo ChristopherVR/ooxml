@@ -97,6 +97,7 @@ let current = normalizeSettings(null);
 try {
 	current = read(globalThis.localStorage?.getItem(SETTINGS_KEY) ?? 'null');
 } catch {}
+let saved = JSON.stringify(current);
 const listeners = new Set();
 
 export const settings = () => ({ ...current });
@@ -107,13 +108,23 @@ function publish(previous) {
 	for (const listener of listeners) listener(settings(), changed);
 }
 
+export const hasUnsavedSettings = () => JSON.stringify(current) !== saved;
+
+/** Retry writing the live preferences without changing the current workspace. */
+export function persistSettings() {
+	const next = JSON.stringify(current);
+	if (next === saved) return;
+	try {
+		globalThis.localStorage.setItem(SETTINGS_KEY, next);
+		saved = next;
+	} catch {}
+}
+
 /** Merge `patch`, save it and tell every listener which keys changed. */
 export function updateSettings(patch) {
 	const previous = current;
 	current = normalizeSettings({ ...current, ...patch });
-	try {
-		globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(current));
-	} catch {}
+	persistSettings();
 	publish(previous);
 	return settings();
 }
@@ -176,5 +187,6 @@ globalThis.addEventListener?.('storage', (event) => {
 	if (event.key !== SETTINGS_KEY) return;
 	const previous = current;
 	current = read(event.newValue);
+	saved = JSON.stringify(current);
 	publish(previous);
 });

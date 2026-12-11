@@ -21,7 +21,14 @@ import {
 	persistFontDownloads,
 	setFontDownloads,
 } from './font-downloads.js';
-import { displayLanguage, resetSettings, settings, updateSettings } from './settings.js';
+import {
+	displayLanguage,
+	hasUnsavedSettings,
+	persistSettings,
+	resetSettings,
+	settings,
+	updateSettings,
+} from './settings.js';
 import { currentProfile } from './profile-state.js';
 import { assistantEnabled, isManaged } from './ai/policy.js';
 import { connectionLabel, currentConnection, provider } from './ai/providers.js';
@@ -43,6 +50,8 @@ import {
 } from './settings-panes.js';
 
 let dialog;
+let settingsNotice;
+const settingsNoticeSlot = 'block-workspace-save';
 
 const cloudLabel = () =>
 	globalThis.ooxmlCloudOptions?.label ?? (globalThis.ooxmlOneDriveOptions ? 'OneDrive' : '');
@@ -55,7 +64,10 @@ function assistantState() {
 
 /** Put the panes of the open category in their slots. */
 function renderSlots() {
-	for (const child of [...dialog.children]) child.remove();
+	for (const child of [...dialog.children]) if (child !== settingsNotice) child.remove();
+	const category = dialog.categories.find(({ id }) => id === dialog.category);
+	settingsNotice.slot = category?.sections[0]?.slot ?? `pane-${dialog.category}`;
+	renderSettingsSaveStatus();
 	switch (dialog.category) {
 		case 'general':
 			dialog.append(appearanceBlock(blockSlot('appearance')));
@@ -91,6 +103,18 @@ function onPaneChange(event) {
 		renderThemeSaveStatus();
 	}
 	if (target.name === 'fonts' || target.name === 'font-server') applyFontChoice();
+}
+
+function renderSettingsSaveStatus() {
+	const [notice, retry] = settingsNotice.children;
+	const pending = hasUnsavedSettings();
+	const message = pending
+		? 'Could not save workspace settings. Your changes apply in this tab, but may reset when you reload.'
+		: '';
+	if (notice.textContent !== message) notice.textContent = message;
+	if (!pending && retry === document.activeElement)
+		dialog.shadowRoot?.querySelector('nav [aria-selected="true"]')?.focus();
+	retry.hidden = !pending;
 }
 
 function renderThemeSaveStatus() {
@@ -174,11 +198,20 @@ function create() {
 	dialog.live = true;
 	dialog.labels = settingsLabels;
 	dialog.defaults = settingsDefaults();
+	settingsNotice = document.createElement('div');
+	settingsNotice.innerHTML =
+		'<p class="settings-error" data-workspace-save-status role="status"></p><button type="button" hidden>Retry saving workspace settings</button>';
+	settingsNotice.lastElementChild.onclick = () => {
+		persistSettings();
+		renderSettingsSaveStatus();
+	};
+	dialog.append(settingsNotice);
 	let snapshot;
 	dialog.addEventListener('office-option-input', (event) => {
 		updateSettings({ [event.detail.key]: event.detail.value });
 		// The privacy overview reflects the linked-content switch beside it.
 		if (event.detail.key === 'blockExternalContent') renderSlots();
+		else renderSettingsSaveStatus();
 	});
 	dialog.addEventListener('office-options-category', renderSlots);
 	dialog.addEventListener('office-options-reset', () => {
@@ -216,6 +249,11 @@ export function openSettings(category) {
 		profileName: currentProfile().name ?? '',
 		assistant: assistantEnabled(),
 		locale: displayLanguage().lang,
+	}).map((category) => {
+		const [first, ...rest] = category.sections;
+		return first
+			? { ...category, sections: [{ ...first, slot: first.slot ?? settingsNoticeSlot }, ...rest] }
+			: { ...category, custom: true };
 	});
 	dialog.values = settingsValues(settings());
 	if (category) dialog.category = category;

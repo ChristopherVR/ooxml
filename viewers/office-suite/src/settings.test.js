@@ -3,13 +3,16 @@ import { test } from 'node:test';
 
 import {
 	DEFAULT_SETTINGS,
+	SETTINGS_KEY,
 	authorName,
 	displayLanguage,
 	editorLocale,
 	editorRadius,
 	externalContentOption,
+	hasUnsavedSettings,
 	normalizeSettings,
 	onSettings,
+	persistSettings,
 	resetSettings,
 	ribbonShown,
 	settings,
@@ -94,4 +97,48 @@ test('the display language gives the page language and direction', () => {
 	assert.deepEqual(displayLanguage({ locale: 'fr' }), { lang: 'fr', dir: 'ltr' });
 	assert.deepEqual(displayLanguage({ locale: 'zh-CN' }), { lang: 'zh-CN', dir: 'ltr' });
 	assert.deepEqual(displayLanguage({ locale: 'ar' }), { lang: 'ar', dir: 'rtl' });
+});
+
+test('a failed write leaves live preferences retryable without repeating the change', (t) => {
+	const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+	let fail = true;
+	let kept;
+	Object.defineProperty(globalThis, 'localStorage', {
+		configurable: true,
+		value: {
+			setItem(key, value) {
+				assert.equal(key, SETTINGS_KEY);
+				if (fail) throw new Error('storage rejected a write');
+				kept = JSON.parse(value);
+			},
+		},
+	});
+	t.after(() => {
+		resetSettings();
+		if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
+		else delete globalThis.localStorage;
+	});
+
+	const changes = [];
+	const stop = onSettings((_next, keys) => changes.push(keys));
+	t.after(stop);
+	updateSettings({ locale: 'fr', reduceMotion: true });
+	assert.equal(editorLocale(), 'fr');
+	assert.equal(hasUnsavedSettings(), true);
+	persistSettings();
+	assert.equal(kept, undefined);
+	assert.deepEqual(changes, [['locale', 'reduceMotion']]);
+	fail = false;
+	persistSettings();
+	assert.equal(hasUnsavedSettings(), false);
+	assert.equal(kept.locale, 'fr');
+	assert.equal(kept.reduceMotion, true);
+	assert.equal(changes.length, 1);
+
+	fail = true;
+	updateSettings({ locale: 'de' });
+	assert.equal(hasUnsavedSettings(), true);
+	updateSettings({ locale: 'fr' });
+	assert.equal(hasUnsavedSettings(), false);
+	fail = false;
 });
