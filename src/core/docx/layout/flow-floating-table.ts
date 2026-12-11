@@ -96,6 +96,47 @@ function nonOverlappingTop(
 	return topPx;
 }
 
+/**
+ * Keep a fitting, indivisible line before a later full-width table. Rewrapping the earlier
+ * line under that table would make it leave the page before the table has been laid out.
+ */
+function pushesPreviousLineOffPage(
+	cursor: PageCursor,
+	frame: LayoutTableFloating,
+	xPx: number,
+	topPx: number,
+	widthPx: number,
+	heightPx: number,
+): boolean {
+	if (
+		cursor.page.columns.length !== 1 ||
+		(frame.relativeFromV !== 'paragraph' && frame.relativeFromV !== 'margin')
+	)
+		return false;
+	const preceding = cursor.column.blocks.at(-1);
+	if (preceding?.kind !== 'paragraph' || preceding.lines.length !== 1) return false;
+	const [line] = preceding.lines;
+	if (!line || line.gapBeforePx || !line.fragments.some(({ text }) => text)) return false;
+	const lineTop = cursor.page.marginTopPx + preceding.yPx + line.yPx;
+	const limit = cursor.page.heightPx - cursor.page.marginBottomPx;
+	const exclusionTop = topPx - frame.distance.topPx;
+	const exclusionBottom = topPx + heightPx + frame.distance.bottomPx;
+	if (
+		heightPx > limit - cursor.page.marginTopPx ||
+		lineTop >= exclusionTop ||
+		lineTop + line.heightPx <= exclusionTop ||
+		lineTop + line.heightPx > limit ||
+		exclusionBottom + line.heightPx <= limit
+	)
+		return false;
+	const left = cursor.page.marginLeftPx + cursor.column.xPx;
+	const right = left + cursor.columnWidthPx;
+	return (
+		xPx - frame.distance.leftPx - left <= FLOATING_TABLE_MIN_SIDE_WIDTH_PX &&
+		right - (xPx + widthPx + frame.distance.rightPx) <= FLOATING_TABLE_MIN_SIDE_WIDTH_PX
+	);
+}
+
 /** Fragment boundaries cannot cut a vertical merge (keepNext does not link floating rows). */
 function breakableRows(rows: readonly LayoutTableRow[]): number[] {
 	const boundaries = [0];
@@ -235,9 +276,10 @@ export function placeFloatingTable(
 	// With negative w:tblpY, a floating table that does not fit in the remaining space moves
 	// whole to the next page instead of splitting on the current page (#596).
 	if (
-		(frame.offsetYPx ?? 0) < 0 &&
-		topPx + heightPx > cursor.page.heightPx - cursor.page.marginBottomPx + 1e-6 &&
-		!cursor.atColumnTop
+		!cursor.atColumnTop &&
+		(((frame.offsetYPx ?? 0) < 0 &&
+			topPx + heightPx > cursor.page.heightPx - cursor.page.marginBottomPx + 1e-6) ||
+			pushesPreviousLineOffPage(cursor, frame, position.xPx, topPx, widthPx, heightPx))
 	) {
 		cursor.newPage();
 		position = computePosition();

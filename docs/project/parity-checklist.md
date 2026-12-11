@@ -1599,8 +1599,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** Reserve the last line's after-spacing when it clears a legacy floating table near
       a page boundary. Word 16 controls cover empty marks, visible lines and unchanged flow
       without the table.
-- [ ] **P2** Match the next paragraph's page when a legacy floating table shifts a small empty
-      mark near a page boundary but the mark itself stays on the preceding page.
+- [x] **P2** Keep a fitting body line on its page when a later floating table would otherwise
+      push it past the bottom. Word 16 controls cover text and margin anchors, one very tall line,
+      and the last of several ordinary lines.
+- [ ] **P2** Match Word's font fallback near page boundaries. The mark and following paragraph
+      match native pagination when the export host supplies Word's font; unmatched fallback
+      metrics can still move the following paragraph to a different page.
 - [x] **P2** Keep unmerged floating table fragments anchored when they break between intact
       rows. The native PDF for `floattable-nosection-7in` shows the next paragraph next to the
       continuation table. Word also writes line numbers with the body text before drawing the
