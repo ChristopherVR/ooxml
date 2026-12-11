@@ -17,7 +17,16 @@ function inline(text: string, base: string) {
 
 /** Render core tokens as Lit text bindings. Never insert peer-provided HTML. */
 export function markdownPreview(source: string, base: string, i18n: TeamsI18n = teamsI18n()) {
-	return markdownBlocks(source).map((block) => {
+	const blocks = markdownBlocks(source);
+	return blocks.map((block, index) => {
+		if (block.kind === 'list') {
+			if (blocks[index - 1]?.kind === 'list') return nothing;
+			let end = index + 1;
+			while (blocks[end]?.kind === 'list') end++;
+			return html`<ul>
+				${blocks.slice(index, end).map((item) => html`<li class=${item.checked === undefined ? '' : 'task-list'}>${item.checked === undefined ? nothing : html`<input type="checkbox" aria-label=${item.text} ?checked=${item.checked} disabled />`}${inline(item.text, base)}</li>`)}
+			</ul>`;
+		}
 		if (block.kind === 'code') return html`<pre><code>${block.text}</code></pre>`;
 		if (block.kind === 'table' && block.table) {
 			const table = block.table;
@@ -46,12 +55,6 @@ export function markdownPreview(source: string, base: string, i18n: TeamsI18n = 
 		}
 		const text = inline(block.text, base);
 		if (block.kind === 'quote') return html`<blockquote>${text}</blockquote>`;
-		if (block.kind === 'list')
-			return html`<ul class=${block.checked === undefined ? '' : 'task-list'}>
-				<li>
-					${block.checked === undefined ? nothing : html`<input type="checkbox" aria-label=${block.text} ?checked=${block.checked} disabled />`}${text}
-				</li>
-			</ul>`;
 		if (block.kind === 'heading')
 			return html`<div role="heading" aria-level=${block.level} class="heading">${text}</div>`;
 		return html`<p>${text}</p>`;

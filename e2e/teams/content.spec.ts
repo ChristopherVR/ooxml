@@ -139,3 +139,25 @@ test('native Office viewers load actual bytes in the workspace', async ({ page }
 			).toBeVisible();
 	}
 });
+
+test('Markdown preview exposes adjacent bullets and tasks as one list', async ({ page }) => {
+	await page.route('**/content/checklist.md', (route) =>
+		route.fulfill({
+			contentType: 'text/markdown',
+			body: '- Review brief\n- [x] Confirm **scope**\n- [ ] Schedule follow-up\n\n## Later\n- Share notes\n- Archive draft',
+		}),
+	);
+	await page.goto('/?local=1&name=Ada&room=markdown-list-preview');
+	await open(page, 'checklist.md', 'other');
+	const lists = page.locator('teams-content-preview').getByRole('list');
+	await expect(lists).toHaveCount(2);
+	await expect(lists.nth(0).getByRole('listitem')).toHaveText([
+		'Review brief',
+		'Confirm scope',
+		'Schedule follow-up',
+	]);
+	await expect(lists.nth(0).getByRole('checkbox').nth(0)).toBeChecked();
+	await expect(lists.nth(0).getByRole('checkbox').nth(1)).not.toBeChecked();
+	await expect(lists.nth(0).getByRole('checkbox').nth(1)).toBeDisabled();
+	await expect(lists.nth(1).getByRole('listitem')).toHaveText(['Share notes', 'Archive draft']);
+});

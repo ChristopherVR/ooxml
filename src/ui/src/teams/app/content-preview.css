@@ -82,7 +82,6 @@ th {
 }
 .task-list {
 	list-style: none;
-	padding-inline-start: var(--office-space-3);
 }
 .task-list input {
 	margin-inline-end: var(--office-space-2);
