@@ -5,6 +5,13 @@
  *
  * @module sdk/master-layout-crud-layout
  */
+import { RELATIONSHIP_TYPES } from '../../../../opc/relationship-types';
+import {
+	getRelationshipId,
+	parseRelationships,
+	resolvePartPath,
+} from '../../../../opc/relationships';
+import { NS, buildXml, elements, parseXml } from '../../../../xml';
 import { clonePartGraph } from '../../../../opc/clone-part-graph';
 import { copiesRelationshipTarget } from '../../core/builders/duplicate-slide-parts';
 import { PptxHandler } from '../../PptxHandler';
@@ -79,6 +86,59 @@ export async function duplicateLayout(
 
 	const result = await reload(zip);
 	return { ...result, layoutId: newPath };
+}
+
+/** Result of moving a layout to a 1-based gallery position. */
+export type MoveLayoutResult = MasterLayoutCrudResult | { ok: false; reason: 'invalidPosition' };
+
+/**
+ * Move a registered layout within its own slide master's gallery.
+ * Does not reassign any slide or renumber the layout's identifiers.
+ */
+export async function moveLayout(
+	handler: PptxHandler,
+	data: PptxData,
+	layoutId: string,
+	position: number,
+): Promise<MoveLayoutResult> {
+	const owner = findLayoutOwner(data, layoutId);
+	if (!owner) return NOT_FOUND;
+	if (!Number.isInteger(position) || position < 1) return { ok: false, reason: 'invalidPosition' };
+
+	const masterPath = owner.master.path;
+	const zip = await saveToZip(handler, data);
+	const masterXml = await zip.file(masterPath)?.async('string');
+	if (!masterXml) return NOT_FOUND;
+	const doc = parseXml(masterXml, { label: 'PowerPoint slide master' });
+	const root = doc.documentElement;
+	if (!root || root.namespaceURI !== NS.p || root.localName !== 'sldMaster') return NOT_FOUND;
+	const list = elements(root).find(
+		(node) => node.namespaceURI === NS.p && node.localName === 'sldLayoutIdLst',
+	);
+	if (!list) return NOT_FOUND;
+
+	const rels = parseRelationships(await zip.file(relsPathFor(masterPath))?.async('string'));
+	const entries = elements(list).filter(
+		(node) => node.namespaceURI === NS.p && node.localName === 'sldLayoutId',
+	);
+	const source = entries.find((entry) => {
+		const rel = rels.get(getRelationshipId(entry) ?? '');
+		return (
+			rel?.mode === 'Internal' &&
+			rel.type === RELATIONSHIP_TYPES.slideLayout &&
+			resolvePartPath(masterPath, rel.target) === layoutId
+		);
+	});
+	if (!source) return NOT_FOUND;
+	if (position > entries.length) {
+		return { ok: false, reason: 'invalidPosition' };
+	}
+	if (entries[position - 1] === source) return { ok: true, handler, data };
+
+	const others = entries.filter((node) => node !== source);
+	list.insertBefore(source, others[position - 1] ?? null);
+	zip.file(masterPath, buildXml(doc));
+	return reload(zip);
 }
 
 /**

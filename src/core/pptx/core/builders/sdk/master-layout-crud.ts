@@ -1,5 +1,5 @@
 /**
- * Slide Master view CRUD: Insert/Duplicate/Delete/Rename Layout and
+ * Slide Master view CRUD: Insert/Duplicate/Delete/Rename/Move Layout and
  * Insert/Duplicate/Delete/Rename Slide Master.
  *
  * `core` can already create layouts ({@link createLayout} in
@@ -32,11 +32,16 @@
  */
 export {
 	duplicateLayout,
+	moveLayout,
 	deleteLayout,
 	renameLayout,
 	insertLayout,
 } from './master-layout-crud-layout';
-export type { DuplicateLayoutSuccess, DuplicateLayoutResult } from './master-layout-crud-layout';
+export type {
+	DuplicateLayoutSuccess,
+	DuplicateLayoutResult,
+	MoveLayoutResult,
+} from './master-layout-crud-layout';
 
 export {
 	duplicateSlideMaster,

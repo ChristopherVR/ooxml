@@ -3057,6 +3057,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`p:sldLayout/@showMasterSp`) without changing slide-level visibility. Desktop PowerPoint 16
       reopened both saved states; retaining the hidden setting left the export unchanged, while
       showing the shapes restored the master decoration. No new layout UI command is added.
+- [x] The PowerPoint SDK can move a registered layout to a different position in its own master
+      gallery. The existing layout IDs, relationships, and slide assignments do not change.
+      This does not add a gallery editing command.
 - [ ] **P2** Elements copied between a layout or master and a slide keep the relationship ids of
       the part they came from: save binds only slide elements (`element-part-binding.ts`).
 - [ ] **P1** Collaboration shares package-local part names and relationship ids (`chartPartPath`,

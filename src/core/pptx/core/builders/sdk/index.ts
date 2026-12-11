@@ -158,6 +158,7 @@ export type {
 // Slide Master view CRUD (Insert/Duplicate/Delete/Rename Layout and Slide Master)
 export {
 	duplicateLayout,
+	moveLayout,
 	deleteLayout,
 	renameLayout,
 	insertLayout,
@@ -173,6 +174,7 @@ export {
 export type {
 	DuplicateLayoutSuccess,
 	DuplicateLayoutResult,
+	MoveLayoutResult,
 	DuplicateMasterSuccess,
 	DuplicateMasterResult,
 	MasterLayoutCrudFailure,
