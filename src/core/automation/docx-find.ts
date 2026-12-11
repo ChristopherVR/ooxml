@@ -1,7 +1,7 @@
 import { fieldResultSpans } from '../docx/field-result-spans';
-import type { TextRun } from '../docx/model';
+import type { DocumentModel, TextRun } from '../docx/model';
 import { loadDocx } from '../docx/parse';
-import { docxParagraphs } from './docx';
+import { docxBodyParagraphs, docxParagraphs } from './docx';
 
 /**
  * Headless Word reads that locate text and fields, shared by MCP and other adapters. They read
@@ -263,8 +263,10 @@ function resultOf(runs: readonly TextRun[]): string {
  * The fields of the paragraphs of every story, in document order, an outer field
  * before the fields nested in it: the run that starts each one (its `begin` marker, or the first
  * run of a simple field), its instruction, the text it shows and its id (`TextRun.fieldInstanceId`,
- * as a document loaded from the same bytes gives it, which an editor's `reveal` takes). A field
- * that spans paragraphs is not listed. Bounded by `maxResults` (1 to 10,000, 1,000 by default).
+ * as a document loaded from the same bytes gives it, which an editor's `reveal` takes). A field of
+ * the body or a table cell whose result spans blocks (a TOC, a merge field whose result is a
+ * table) is listed at its `begin` marker with `endParagraphId`, the paragraph of its `end` marker,
+ * its result's paragraphs joined by line breaks. Bounded by `maxResults` (1 to 10,000, 1,000 by default).
  */
 export async function listDocxFields(
 	bytes: Uint8Array,
@@ -272,10 +274,10 @@ export async function listDocxFields(
 ) {
 	const max = bound(options.maxResults ?? 1000, 10_000);
 	const { model } = await loadDocx(bytes);
+	const spanning = spanningFields(model);
 	const fields = docxParagraphs(model).flatMap(({ id, runs }) =>
-		fieldResultSpans(runs, { resultless: true })
-			.sort((a, b) => a.from - b.from)
-			.map((span) => {
+		[
+			...fieldResultSpans(runs, { resultless: true }).map((span) => {
 				const simple = runs[span.from]!.field?.simple === true;
 				const fieldInstanceId = runs[span.from]!.fieldInstanceId;
 				return {
@@ -290,6 +292,8 @@ export async function listDocxFields(
 					simple,
 				};
 			}),
+			...(spanning.get(id) ?? []),
+		].sort((a, b) => a.runIndex - b.runIndex),
 	);
 	return {
 		fields: fields.slice(0, max),
@@ -297,4 +301,60 @@ export async function listDocxFields(
 		truncated: fields.length > max,
 		warnings: model.warnings,
 	};
+}
+
+/**
+ * The complex fields of the body and its tables whose `end` marker is in a later paragraph than
+ * their `begin` marker, by the paragraph of `begin`: their instruction, the text of their result
+ * (a line break between its paragraphs) and the paragraph where they end.
+ */
+function spanningFields(model: DocumentModel) {
+	const paragraphs = docxBodyParagraphs(model);
+	const found = new Map<
+		string,
+		{
+			paragraphId: string;
+			runIndex: number;
+			fieldInstanceId: string;
+			instruction: string;
+			result: string;
+			simple: false;
+			endParagraphId: string;
+		}[]
+	>();
+	paragraphs.forEach((paragraph, at) =>
+		paragraph.runs.forEach((run, runIndex) => {
+			const id = run.fieldInstanceId;
+			const closes = (runs: readonly TextRun[]) =>
+				runs.findIndex((item) => item.fieldChar === 'end' && item.fieldInstanceId === id);
+			if (run.fieldChar !== 'begin' || !id || closes(paragraph.runs) >= 0) return;
+			const last = paragraphs.findIndex((other, index) => index > at && closes(other.runs) >= 0);
+			if (last < 0) return;
+			const runs = paragraphs
+				.slice(at, last + 1)
+				.flatMap((item, index) =>
+					index ? [{ text: '\n' }, ...item.runs] : item.runs.slice(runIndex),
+				);
+			const close = closes(runs);
+			const separate = runs.findIndex(
+				(item, index) =>
+					index < close && item.fieldChar === 'separate' && item.fieldInstanceId === id,
+			);
+			found.set(paragraph.id, [
+				...(found.get(paragraph.id) ?? []),
+				{
+					paragraphId: paragraph.id,
+					runIndex,
+					fieldInstanceId: id,
+					instruction: instructionOf(runs, 0, close),
+					// The breaks just after `separate` and just before `end` are not part of the text.
+					result:
+						separate < 0 ? '' : resultOf(runs.slice(separate + 1, close)).replace(/^\n|\n$/gu, ''),
+					simple: false,
+					endParagraphId: paragraphs[last]!.id,
+				},
+			]);
+		}),
+	);
+	return found;
 }

@@ -5,6 +5,11 @@ import { saveDocx } from '../docx/save';
 import { WORD_NS } from '../docx/xml';
 import { DOCX_FIND_REGEX_LIMITS, findDocxText, listDocxFields } from './docx-find';
 import { findAutomationTool } from './tools/index';
+import {
+	PARAGRAPHS_FIELD_BODY,
+	TABLE_FIELD_BODY,
+	spanningFieldDocx,
+} from '../docx/test-support/spanning-field-fixture';
 // The exponential patterns the guard refuses, kept as data (see the file).
 import { repeatedGroups } from '../test-support/regex-guard-patterns.json';
 
@@ -257,6 +262,41 @@ describe('listing fields', () => {
 		const first = await listDocxFields(input, { maxResults: 1 });
 		expect(first).toMatchObject({ total: 6, truncated: true });
 		expect(first.fields).toHaveLength(1);
+	});
+});
+
+describe('listing fields whose result spans blocks', () => {
+	it('lists a field whose result is a table at its begin, with the paragraph where it ends', async () => {
+		const { fields, total } = await listDocxFields(await spanningFieldDocx(TABLE_FIELD_BODY));
+		expect(total).toBe(1);
+		expect(fields).toEqual([
+			{
+				paragraphId: 'p1',
+				runIndex: 0,
+				fieldInstanceId: 'p1:field-0',
+				instruction: 'MERGEFIELD Summary',
+				result: 'A\nB\n1\n2',
+				simple: false,
+				endParagraphId: 'p3',
+			},
+		]);
+	});
+
+	it('lists a field over paragraphs before the field nested in its result', async () => {
+		const { fields } = await listDocxFields(await spanningFieldDocx(PARAGRAPHS_FIELD_BODY));
+		expect(fields).toEqual([
+			{
+				paragraphId: 'p1',
+				runIndex: 1,
+				fieldInstanceId: 'p1:field-0',
+				instruction: 'TOC \\o "1-1"',
+				result: 'One\nTwo\nThree 4',
+				simple: false,
+				endParagraphId: 'p3',
+			},
+			expect.objectContaining({ paragraphId: 'p3', instruction: 'PAGE', result: '4' }),
+		]);
+		expect(fields[1]).not.toHaveProperty('endParagraphId');
 	});
 });
 
