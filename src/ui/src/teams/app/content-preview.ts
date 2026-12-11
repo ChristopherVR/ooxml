@@ -66,6 +66,7 @@ export class TeamsContentPreview extends TeamsLitElement {
 	declare native: ContentKind | null;
 	declare error: string;
 	private abort: AbortController | undefined;
+	private retryable = false;
 
 	constructor() {
 		super();
@@ -142,6 +143,7 @@ export class TeamsContentPreview extends TeamsLitElement {
 		this.saveAbort = undefined;
 		this.abort?.abort();
 		const request = (this.abort = new AbortController());
+		this.retryable = false;
 		this.editing = false;
 		this.dirty = false;
 		this.saving = false;
@@ -166,6 +168,7 @@ export class TeamsContentPreview extends TeamsLitElement {
 				return;
 			}
 			if (kind === 'other') throw new Error(this.t('preview.noViewer'));
+			this.retryable = true;
 			const bytes = await readContent(
 				url,
 				request.signal,
@@ -312,9 +315,7 @@ export class TeamsContentPreview extends TeamsLitElement {
 			${
 				this.status === 'error'
 					? html`<p role="alert">${this.error}</p>
-							<button type="button" @click=${() => void this.load()}>
-								${this.t('common.retry')}
-							</button>`
+							${this.retryable ? html`<button type="button" @click=${() => void this.load()}>${this.t('common.retry')}</button>` : nothing}`
 					: nothing
 			}
 			${

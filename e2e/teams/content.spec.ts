@@ -186,3 +186,28 @@ test('Markdown preview preserves numbering on flat ordered lists', async ({ page
 		'Archive draft',
 	]);
 });
+
+test('attachment preview retries load failures but not unsupported formats', async ({ page }) => {
+	let loads = 0;
+	await page.route('**/content/retry-notes.txt', (route) =>
+		++loads === 1
+			? route.fulfill({ status: 503, body: 'Temporarily unavailable' })
+			: route.fulfill({ contentType: 'text/plain', body: 'Project notes are ready.' }),
+	);
+	await page.goto('/?local=1&name=Ada&room=attachment-preview-retry');
+	await open(page, 'project.zip', 'other');
+	const preview = page.locator('teams-content-preview');
+	await expect(preview.getByRole('alert')).toBeVisible();
+	await expect(preview.getByRole('link')).toHaveAttribute(
+		'href',
+		new URL('/content/project.zip', page.url()).href,
+	);
+	await expect(preview.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
+	await preview.getByRole('button', { name: 'Close preview' }).click();
+	await open(page, 'retry-notes.txt', 'other');
+	await expect(preview.getByRole('alert')).toBeVisible();
+	await preview.getByRole('button', { name: 'Retry', exact: true }).click();
+	await expect(preview.getByText('Project notes are ready.', { exact: true })).toBeVisible();
+	await expect(preview.getByRole('alert')).toHaveCount(0);
+	expect(loads).toBe(2);
+});
