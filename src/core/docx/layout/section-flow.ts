@@ -632,10 +632,13 @@ export class SectionFlow {
 		// The last line, with the spacing after, moves below the floating tables (and legacy
 		// top-and-bottom drawings) it would reach.
 		const lastLineClears =
-			(lastLineY: number, heightPx: number, useSide: boolean): LineBoxFn =>
+			(lastLineY: number, heightPx: number, useSide: boolean, clearedGap?: number): LineBoxFn =>
 			(yPx, guessPx, firstLine, stepPx, markOnly) => {
 				const box = boxes(yPx, guessPx, firstLine, stepPx, markOnly);
-				if (Math.abs(yPx - lastLineY) > 1e-6 || box.gapBeforePx) return box;
+				if (Math.abs(yPx - lastLineY) > 1e-6) return box;
+				if (clearedGap !== undefined)
+					return { ...box, gapBeforePx: clearedGap, clearsLegacyFloatingTable: true };
+				if (box.gapBeforePx) return box;
 				const tableBox = tableBoxes(yPx, heightPx, firstLine);
 				if (tableBox.gapBeforePx > 0)
 					return {
@@ -647,7 +650,12 @@ export class SectionFlow {
 					? { ...box, leftInsetPx: tableBox.leftInsetPx, rightInsetPx: tableBox.rightInsetPx }
 					: box;
 			};
-		const wrapped = (lastLine?: { yPx: number; heightPx: number; useSide: boolean }) =>
+		const wrapped = (lastLine?: {
+			yPx: number;
+			heightPx: number;
+			useSide: boolean;
+			clearedGap?: number;
+		}) =>
 			cachedWrappedLayout(
 				this.measurer,
 				block,
@@ -671,14 +679,47 @@ export class SectionFlow {
 						width,
 						this.measurer,
 						note,
-						lastLine ? lastLineClears(lastLine.yPx, lastLine.heightPx, lastLine.useSide) : boxes,
+						lastLine
+							? lastLineClears(
+									lastLine.yPx,
+									lastLine.heightPx,
+									lastLine.useSide,
+									lastLine.clearedGap,
+								)
+							: boxes,
 						start,
 						suppressHyphenOnLines,
 					),
 			);
 		const result = wrapped();
 		const last = result.lines.at(-1);
-		if (!tables.length || !(afterPx > 0) || !last || last.gapBeforePx) return result;
+		if (!tables.length || !(afterPx > 0) || !last) return result;
+		if (last.gapBeforePx) {
+			if (!last.clearsLegacyFloatingTable) return result;
+			// A line between two legacy text-anchored tables keeps its spacing after below
+			// its first wrap. Check the next table at that displaced position.
+			const previous = this.blocks[index - 1];
+			const following = this.blocks[index + 1];
+			if (
+				result.lines.length !== 1 ||
+				previous?.kind !== 'table' ||
+				previous.floating?.relativeFromV !== 'paragraph' ||
+				!previous.floating.spaceAfterAbove ||
+				previous.floating.offsetYPx <= 0 ||
+				following?.kind !== 'table' ||
+				following.floating?.relativeFromV !== 'paragraph' ||
+				!following.floating.spaceAfterAbove ||
+				following.floating.offsetYPx >= 0 ||
+				!tables.some((item) => item.tableId === previous.id) ||
+				!tables.some((item) => item.tableId === following.id)
+			)
+				return result;
+			const heightPx = last.heightPx + afterPx;
+			const extraGap = tableBoxes(last.gapBeforePx, heightPx, true).gapBeforePx;
+			return extraGap > 0
+				? wrapped({ yPx: 0, heightPx, useSide: false, clearedGap: last.gapBeforePx + extraGap })
+				: result;
+		}
 		const lastLine = {
 			yPx: result.lines
 				.slice(0, -1)

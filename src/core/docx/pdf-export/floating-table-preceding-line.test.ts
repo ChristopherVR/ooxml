@@ -85,3 +85,39 @@ it.each([
 	expect(await visible(secondPage)).toContain('TABLE1 REF');
 	if (secondPage) expect(first).not.toContain('TABLE1 REF');
 });
+
+it.each([
+	['legacy-empty-mark', 1],
+	['legacy-visible-mark', 1],
+	['legacy-mark-goes-to-next-page', 1],
+	['modern-mode', 0],
+	['legacy-reverse-offsets', 1],
+] as const)('keeps trailing spacing between two floats in %s', async (fixture, followerPage) => {
+	const { model } = await loadDocx(
+		await readFile(
+			new URL('./__fixtures__/adjacent-float-spacing/' + fixture + '.docx', import.meta.url),
+		),
+	);
+	const data = await readFile(
+		new URL('./__fixtures__/fonts/LiberationSans-Regular.subset.ttf', import.meta.url),
+	);
+	const { bytes } = await exportDocxPdf(model, { fonts: [{ family: 'Arial', data }] });
+	const pdf = await openPdf(bytes);
+	expect(pdf.pageCount).toBe(followerPage + 1);
+	const page1 = await pdf.page(0);
+	const first = pageLines(page1.index, page1.spans).lines.map(({ text }) => text.trim());
+	expect(first).toContain('TABLE0 REF');
+	expect(first).toContain('TABLE1 REF');
+	if (fixture === 'legacy-visible-mark') {
+		const mark = page1.spans.find(({ text }) => text.startsWith('MARK'));
+		const secondTable = page1.spans.find(({ text }) => text.startsWith('TABLE1'));
+		expect(mark).toBeDefined();
+		expect(secondTable).toBeDefined();
+		expect(mark!.y).toBeGreaterThan(secondTable!.y);
+	}
+	const follower = await pdf.page(followerPage);
+	expect(pageLines(follower.index, follower.spans).lines.map(({ text }) => text.trim())).toContain(
+		'FOLLOW1',
+	);
+	if (followerPage) expect(first).not.toContain('FOLLOW1');
+});
