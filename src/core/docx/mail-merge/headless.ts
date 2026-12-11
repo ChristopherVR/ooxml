@@ -43,6 +43,13 @@ export interface MergeFieldsOptions {
 	updateFields?: boolean;
 	/** The locale of `\@` date pictures. */
 	locale?: string;
+	/**
+	 * What a kept field does with an HTML value holding blocks (paragraphs, a table). `unlink`
+	 * (default): the field is replaced by the blocks. `field-result`: the field stays and the
+	 * blocks become its result, from the paragraph holding the field code to the paragraph holding
+	 * the field end, as Word saves a field whose result spans paragraphs.
+	 */
+	htmlBlocks?: 'unlink' | 'field-result';
 }
 
 export interface MergeFieldResult {
@@ -127,7 +134,7 @@ export function mergeFields(
 	data: MergeFieldsData,
 	options: MergeFieldsOptions = {},
 ): MergeFieldsResult {
-	const html = new HtmlValues();
+	const html = new HtmlValues(options.htmlBlocks === 'field-result' && !options.unlink);
 	const htmlNames = new Set(data.html ?? []);
 	const record = (values: Readonly<Record<string, string>>): MailMergeRecord =>
 		Object.fromEntries(
@@ -167,7 +174,8 @@ export function mergeFields(
 			missing: options.missing ?? 'empty',
 			record: (blockId) => expanded.scope.get(blockId) ?? values,
 			unlink: (text, blockId) =>
-				html.holdsBlocks(text) || inHeaderOrFooter(stories.get(blockId)?.story),
+				(options.htmlBlocks !== 'field-result' && html.holdsBlocks(text)) ||
+				inHeaderOrFooter(stories.get(blockId)?.story),
 			observe: (event) => {
 				touched.add(event.blockId);
 				const place = regionOf.get(event.blockId);

@@ -4,7 +4,7 @@ import { isFieldLocked } from '../field-lock';
 import { fieldName } from '../field-runs';
 import { withStoryBlocks } from '../field-stories';
 import type { Block, DocumentModel, Paragraph, TextRun } from '../model';
-import { mapMergeStory, markSpaces } from './cross-paragraph';
+import { holdsBlockMark, mapMergeStory, markSpaces } from './cross-paragraph';
 import { keptField, resultRun } from './result-runs';
 import type { MailMergeData } from './data-source';
 import {
@@ -55,6 +55,12 @@ function cachedText(runs: readonly TextRun[], span: FieldResultSpan): string {
 		? cache.map((run) => run.fieldCode).join('')
 		: '';
 }
+
+/** `paragraph` without the result of `span`, which then ends at its `insertAt`. */
+const withoutResult = (paragraph: Paragraph, span: FieldResultSpan): Paragraph => ({
+	...paragraph,
+	runs: [...paragraph.runs.slice(0, span.insertAt), ...paragraph.runs.slice(span.to)],
+});
 
 function projectParagraph(
 	paragraph: Paragraph,
@@ -109,7 +115,14 @@ function projectParagraph(
 		}
 		const nestedMerge = codeChildren.some((child) => child.containsMerge);
 		const name = fieldName(span.instr);
-		if (hasTables && name !== 'IF') {
+		// A MERGEFIELD whose saved result spans blocks: its value replaces that whole result.
+		const blockResult =
+			name === 'MERGEFIELD' &&
+			!nested &&
+			!tablesInCode &&
+			!nestedMerge &&
+			runs.slice(span.insertAt, span.to).some((run) => holdsBlockMark(run.text));
+		if (hasTables && name !== 'IF' && !blockResult) {
 			if (nestedMerge || node.containsMerge)
 				fields.issue(
 					'unsupported-field',
@@ -162,9 +175,20 @@ function projectParagraph(
 		if (!value) return undefined;
 		// Keep the selected blocks as real document content. Keeping the outer field would also
 		// leave the instruction's tables in the model and duplicate the selected ones.
-		if (hasTables || !fields.hooks.keepFields || ('unlink' in value && value.unlink))
+		if (
+			(hasTables && !blockResult) ||
+			!fields.hooks.keepFields ||
+			('unlink' in value && value.unlink)
+		)
 			return { result: value };
-		const kept = keptField(paragraph, span, value, value.charFormat === true, nested);
+		const kept = blockResult
+			? keptField(
+					withoutResult(paragraph, span),
+					{ ...span, to: span.insertAt, runs: [] },
+					value,
+					value.charFormat === true,
+				)
+			: keptField(paragraph, span, value, value.charFormat === true, nested);
 		for (let index = codeChildren.length - 1; index >= 0; index--) {
 			const replacement = resolved.get(index)?.kept;
 			if (!replacement) continue;
