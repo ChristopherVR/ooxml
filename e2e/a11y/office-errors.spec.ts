@@ -1071,22 +1071,24 @@ test('embedded file failures are explained in the open dialog and can be retried
 	expect(await readFile(await download.path(), 'utf8')).toBe(note);
 	await expect(message).toHaveText('');
 
-	await page.evaluate(() => {
-		const transaction = IDBDatabase.prototype.transaction;
-		IDBDatabase.prototype.transaction = function (stores, mode, options) {
-			if (this.name === 'ooxml-suite-documents' && mode === 'readwrite') {
-				IDBDatabase.prototype.transaction = transaction;
-				throw new DOMException('Private diagnostic about the embedded copy.', 'QuotaExceededError');
-			}
-			return transaction.call(this, stores, mode, options);
-		};
-	});
 	const workbook = dialog.getByRole('button', { name: child.name, exact: true });
-	await workbook.click();
-	await expect(message).toHaveText('Could not prepare the embedded file. Try again.');
-	await expect(workbook).toBeFocused();
-	await expect(dialog).not.toContainText('Private diagnostic');
-	await expect(page.locator('#workspace-error-panel')).toBeHidden();
+	for (const failure of ['AbortError', 'QuotaExceededError']) {
+		await page.evaluate((failure) => {
+			const transaction = IDBDatabase.prototype.transaction;
+			IDBDatabase.prototype.transaction = function (stores, mode, options) {
+				if (this.name === 'ooxml-suite-documents' && mode === 'readwrite') {
+					IDBDatabase.prototype.transaction = transaction;
+					throw new DOMException('Private diagnostic about the embedded copy.', failure);
+				}
+				return transaction.call(this, stores, mode, options);
+			};
+		}, failure);
+		await workbook.click();
+		await expect(message).toHaveText('Could not prepare the embedded file. Try again.');
+		await expect(workbook).toBeFocused();
+		await expect(dialog).not.toContainText('Private diagnostic');
+		await expect(page.locator('#workspace-error-panel')).toBeHidden();
+	}
 	await workbook.click();
 	await expect(dialog).toBeHidden();
 	await expect(

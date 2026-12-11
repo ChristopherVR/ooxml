@@ -483,7 +483,7 @@ async function embeddings() {
 							parent: { id: doc.id, path: item.path, revision: doc.revision },
 						}));
 				} catch (error) {
-					if (error?.name !== 'AbortError' && dialog.open && content.isConnected)
+					if (dialog.open && content.isConnected && (!downloadOnly || error?.name !== 'AbortError'))
 						feedback.textContent = downloadOnly
 							? 'Could not download the embedded file. Try again.'
 							: 'Could not prepare the embedded file. Try again.';
