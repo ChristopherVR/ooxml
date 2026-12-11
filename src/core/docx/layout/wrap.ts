@@ -491,6 +491,7 @@ export function lineBoxesFor(
 		let overlappingTextBoxes = 0;
 		let pageSpanningWrap = false;
 		let ownBottomClampedWrap = false;
+		let clearsLegacyFloatingTable = false;
 		let besideWrappedDrawing = false;
 		const shared: { start: number; end: number }[] = [];
 		for (const exclusion of exclusions) {
@@ -551,6 +552,8 @@ export function lineBoxesFor(
 							(preserveBefore ? paragraphSpacing.beforePx : 0);
 				if (gap > gapBeforePx) {
 					gapBeforePx = gap;
+					clearsLegacyFloatingTable =
+						exclusion.fromTable === true && exclusion.spaceAfterAbove === true;
 					ownBottomClampedWrap =
 						!!exclusion.bottomClamped && exclusion.anchorParagraphId === paragraphSpacing?.id;
 				}
@@ -605,6 +608,7 @@ export function lineBoxesFor(
 			...(besideWrappedDrawing ? { besideWrappedDrawing: true } : {}),
 			...(pageSpanningWrap ? { pageSpanningWrap: true } : {}),
 			...(ownBottomClampedWrap ? { ownBottomClampedWrap: true } : {}),
+			...(clearsLegacyFloatingTable ? { clearsLegacyFloatingTable: true } : {}),
 			...(single ? { hole: { startPx: single.start, endPx: single.end } } : {}),
 		};
 	};

@@ -102,6 +102,8 @@ export interface LayoutLine {
 	gapBeforePx?: number;
 	/** The gap clears a bottom-clamped picture belonging to this paragraph. */
 	ownBottomClampedWrap?: true;
+	/** The line moved down to clear a legacy floating table. */
+	clearsLegacyFloatingTable?: true;
 	/** The line runs beside a wrapped picture: a float narrows it. */
 	besideWrap?: true;
 	/**

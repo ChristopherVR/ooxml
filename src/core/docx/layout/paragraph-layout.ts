@@ -201,6 +201,7 @@ export type LineBoxFn = (
 	pageSpanningWrap?: true;
 	besideWrappedDrawing?: true;
 	ownBottomClampedWrap?: true;
+	clearsLegacyFloatingTable?: true;
 	/** A picture the line runs around: text fills the space before it, then the space after it. */
 	hole?: { startPx: number; endPx: number };
 };
@@ -352,6 +353,7 @@ function measureParagraph(
 		pageSpanningWrap?: true;
 		besideWrappedDrawing?: true;
 		ownBottomClampedWrap?: true;
+		clearsLegacyFloatingTable?: true;
 		splitAt?: number;
 		hole?: { startPx: number; endPx: number };
 	}[] = [];
@@ -386,11 +388,13 @@ function measureParagraph(
 		if (!boxes[lineIndex]) {
 			let gap = 0;
 			let ownBottomClampedWrap = false;
+			let clearsLegacyFloatingTable = false;
 			let box = lineBox?.(runningY, guessHeight, lineIndex === 0, contourStepPx, markOnly);
 			// Skipping below one picture can reach another; settle within a few steps.
 			for (let step = 0; box && box.gapBeforePx > 0 && step < 8; step++) {
 				gap += box.gapBeforePx;
 				ownBottomClampedWrap ||= box.ownBottomClampedWrap === true;
+				clearsLegacyFloatingTable ||= box.clearsLegacyFloatingTable === true;
 				box = lineBox!(runningY + gap, guessHeight, lineIndex === 0, contourStepPx, markOnly);
 			}
 			boxes[lineIndex] = {
@@ -400,6 +404,7 @@ function measureParagraph(
 				...(box?.besideWrappedDrawing ? { besideWrappedDrawing: true } : {}),
 				...(box?.pageSpanningWrap ? { pageSpanningWrap: true } : {}),
 				...(ownBottomClampedWrap ? { ownBottomClampedWrap: true } : {}),
+				...(clearsLegacyFloatingTable ? { clearsLegacyFloatingTable: true } : {}),
 				...(box?.hole ? { hole: box.hole } : {}),
 			};
 		}
@@ -729,6 +734,7 @@ function measureParagraph(
 				: { firstToken: firstToken.index, firstTokenOffset: firstToken.offset }),
 			...(gapBeforePx ? { gapBeforePx } : {}),
 			...(box.ownBottomClampedWrap ? { ownBottomClampedWrap: true } : {}),
+			...(box.clearsLegacyFloatingTable ? { clearsLegacyFloatingTable: true } : {}),
 			...(box.besideWrappedDrawing ? { besideWrap: true } : {}),
 			...(extraBelowPx ? { extraBelowPx } : {}),
 		});

@@ -637,7 +637,12 @@ export class SectionFlow {
 				const box = boxes(yPx, guessPx, firstLine, stepPx, markOnly);
 				if (Math.abs(yPx - lastLineY) > 1e-6 || box.gapBeforePx) return box;
 				const tableBox = tableBoxes(yPx, heightPx, firstLine);
-				if (tableBox.gapBeforePx > 0) return { ...box, gapBeforePx: tableBox.gapBeforePx };
+				if (tableBox.gapBeforePx > 0)
+					return {
+						...box,
+						gapBeforePx: tableBox.gapBeforePx,
+						...(tableBox.clearsLegacyFloatingTable ? { clearsLegacyFloatingTable: true } : {}),
+					};
 				return useSide && !box.leftInsetPx && !box.rightInsetPx && !box.hole
 					? { ...box, leftInsetPx: tableBox.leftInsetPx, rightInsetPx: tableBox.rightInsetPx }
 					: box;

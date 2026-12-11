@@ -1594,6 +1594,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** Exact text wrapping, borders and cell placement still differ across the 13-page
       floating-table case. Continuations with repeating headers, footnote references, or full-width
       overlap still need native verification.
+- [x] **P2** Reserve the last line's after-spacing when it clears a legacy floating table near
+      a page boundary. Word 16 controls cover empty marks, visible lines and unchanged flow
+      without the table.
+- [ ] **P2** Match the next paragraph's page when a legacy floating table shifts a small empty
+      mark near a page boundary but the mark itself stays on the preceding page.
 - [x] **P2** Keep unmerged floating table fragments anchored when they break between intact
       rows. The native PDF for `floattable-nosection-7in` shows the next paragraph next to the
       continuation table. Word also writes line numbers with the body text before drawing the

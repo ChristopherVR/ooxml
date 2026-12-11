@@ -326,7 +326,10 @@ export function placeParagraph(
 			const fitSpaceAfter =
 				spaceAboveNotes ||
 				afterAboveNotes ||
-				(placement.spacingAfterBesideWrapAtBottom && line.besideWrap ? finalSpaceAfter : 0);
+				(line.clearsLegacyFloatingTable ||
+				(placement.spacingAfterBesideWrapAtBottom && line.besideWrap)
+					? finalSpaceAfter
+					: 0);
 			const pastBottom =
 				cumulative + height + insetTop + insetBottom + fitSpaceAfter - overhang >
 				budget + PAGE_BOTTOM_TOLERANCE_PX;
