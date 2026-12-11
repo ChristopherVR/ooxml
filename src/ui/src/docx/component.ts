@@ -275,6 +275,8 @@ export class DocxEditorElement extends DocxEditorApi {
 		core.inserts.setLocale(core.locale);
 		core.formatDialogs.setLocale(core.locale);
 		applyShellLabels(this, paper, core.locale);
+		// Redraws the document's decorations, whose marks (section breaks) are in the locale.
+		core.view?.updateState(core.view.state);
 		core.refreshControls();
 		core.collab.presence?.relocalize();
 		if (core.collab.yjs && core.view)
