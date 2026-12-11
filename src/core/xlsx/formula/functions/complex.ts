@@ -65,9 +65,13 @@ function digits(n: number, explicit: boolean): string {
 	return match ? `${match[1]}E${match[2]}${(match[3] ?? '').padStart(2, '0')}` : text;
 }
 
-export function formatComplex({ re, im, suffix = 'i' }: Complex, explicit = false): string {
+export function formatComplex({ re, im, suffix }: Complex, explicit = false): string {
 	const r = !explicit && Math.abs(re) < 1e-15 * Math.max(1, Math.abs(im)) ? 0 : re;
 	const i = !explicit && Math.abs(im) < 1e-15 * Math.max(1, Math.abs(re)) ? 0 : im;
+	return formatCoefficients(r, i, suffix, explicit);
+}
+
+function formatCoefficients(r: number, i: number, suffix = 'i', explicit = false): string {
 	if (i === 0) return digits(r, explicit);
 	const imaginary = i === 1 ? suffix : i === -1 ? `-${suffix}` : `${digits(i, explicit)}${suffix}`;
 	if (r === 0) return imaginary;
@@ -85,6 +89,29 @@ function divide(a: Complex, b: Complex): Complex {
 	if (d === 0) fail(ERR.NUM);
 	return make((a.re * b.re + a.im * b.im) / d, (a.im * b.re - a.re * b.im) / d, a.suffix);
 }
+
+/** IMDIV preserves small components and rejects values outside Excel's numeric range. */
+function divideForExcel(a: Complex, b: Complex): string {
+	const suffix = joined(a, b, ERR.NUM);
+	const factor = Math.max(Math.abs(b.re), Math.abs(b.im));
+	if (factor === 0 || !excelComplexMagnitude(a.re, a.im) || !excelComplexMagnitude(b.re, b.im))
+		return fail(ERR.NUM);
+	const squared = b.re * b.re + b.im * b.im;
+	let result;
+	if (squared >= 2.2250738585072014e-308 && Number.isFinite(squared)) result = divide(a, b);
+	if (!result || !excelComplexMagnitude(result.re, result.im)) {
+		// Scale both operands so the divisor's squared norm stays between one and two.
+		result = divide(
+			make(a.re / factor, a.im / factor, a.suffix),
+			make(b.re / factor, b.im / factor, b.suffix),
+		);
+	}
+	if (!excelComplexMagnitude(result.re, result.im)) return fail(ERR.NUM);
+	return formatCoefficients(result.re, result.im, suffix);
+}
+
+const excelComplexMagnitude = (re: number, im: number): boolean =>
+	Math.abs(re) < 1e308 && Math.abs(im) < 1e308;
 
 /** `z^n` by repeated multiplication, which keeps small integer powers exact. */
 function integerPower(z: Complex, n: number): Complex {
@@ -231,7 +258,7 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 		(args) => {
 			const a = parseComplex(scalar(args[0]));
 			const b = parseComplex(scalar(args[1]));
-			return formatComplex({ ...divide(a, b), suffix: joined(a, b, ERR.NUM) });
+			return divideForExcel(a, b);
 		},
 	),
 	fold('IMSUM', 'The sum of complex numbers.', make(0, 0, undefined), (a, b) =>

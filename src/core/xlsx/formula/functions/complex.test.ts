@@ -3,6 +3,31 @@ import { describe, expect, it } from 'vitest';
 import { calc, E } from '../test-helpers';
 
 describe('complex numbers', () => {
+	it('keeps finite IMDIV quotients at extreme decimal scales', () => {
+		// Desktop Excel 16, pure text operands; small components remain significant here.
+		for (const [formula, expected] of [
+			['IMDIV("1E+200+1E+200i","1E+200+1E+200i")', '1'],
+			['IMDIV("1E-200+1E-200i","1E-200")', '1+i'],
+			['IMDIV("1E-160","1E-160")', '1'],
+			['IMDIV("1E+154","1E+154")', '1'],
+			['IMDIV("1E+155","1E+155")', '1'],
+			['IMDIV("1E-161","1E-161")', '1'],
+			['IMDIV("1E-162","1E-162")', '1'],
+			['IMDIV("1E-200j","1")', '1E-200j'],
+			['IMDIV("0.1+0.2i","0.1")', '1+2i'],
+			['IMDIV("9.99E+307","2")', '4.995E+307'],
+			['IMDIV("1","1E+200")', '1E-200'],
+			['IMDIV("1","1E-200")', '1E+200'],
+			['IMDIV("1+2j","1E-200j")', '2E+200-1E+200j'],
+			['IMDIV("1E-20+1i","1")', '1E-20+i'],
+		] as const) {
+			expect(calc(formula), formula).toBe(expected);
+		}
+		expect(calc('IMDIV("1E+308","2")')).toEqual(E.NUM);
+		expect(calc('IMDIV("1","1E+309")')).toEqual(E.NUM);
+		expect(calc('IMDIV("1+2j","0")')).toEqual(E.NUM);
+	});
+
 	it('COMPLEX builds the text form, omitting a coefficient of 1', () => {
 		expect(calc('COMPLEX(3,4)')).toBe('3+4i');
 		expect(calc('COMPLEX(3,4,"j")')).toBe('3+4j');
