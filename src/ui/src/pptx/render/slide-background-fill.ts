@@ -23,6 +23,7 @@ import type { SlideBackgroundSize } from './slide-background';
 import {
 	hasTileMetadata,
 	roundDestinationLength,
+	stretchedBackgroundDestination,
 	type SlideBackgroundDestination,
 } from './slide-background-destination';
 
@@ -103,6 +104,44 @@ export function stretchedBackgroundStyle(
 	return {
 		'background-size': `${100 / horizontal.retained}% ${100 / vertical.retained}%`,
 		'background-position': `${alignCropAxis(horizontal, slideSize?.widthPx)} ${alignCropAxis(vertical, slideSize?.heightPx)}`,
+	};
+}
+
+/**
+ * Maps the cropped source into a stretch frame that contains the entire slide.
+ * The slide clips the expanded image, so no additional destination clip is needed.
+ */
+export function stretchedBackgroundCombinedOutsets(
+	image: PptxImageProperties | undefined,
+): SlideBackgroundDestination | undefined {
+	if (!image || hasTileMetadata(image)) return undefined;
+	const { cropLeft = 0, cropRight = 0, cropTop = 0, cropBottom = 0 } = image;
+	const { fillRectLeft = 0, fillRectRight = 0, fillRectTop = 0, fillRectBottom = 0 } = image;
+	if (
+		Math.min(cropLeft, cropRight, cropTop, cropBottom) < 0 ||
+		Math.max(cropLeft, cropRight, cropTop, cropBottom) === 0 ||
+		Math.max(fillRectLeft, fillRectRight, fillRectTop, fillRectBottom) > 0
+	) {
+		return undefined;
+	}
+	const horizontal = cropAxis(cropLeft, cropRight);
+	const vertical = cropAxis(cropTop, cropBottom);
+	const frame = stretchedBackgroundDestination({
+		fillRectLeft,
+		fillRectRight,
+		fillRectTop,
+		fillRectBottom,
+	});
+	if (!horizontal || !vertical || !frame) return undefined;
+	const width = frame.width / horizontal.retained;
+	const height = frame.height / vertical.retained;
+	// Keep the same maximum picture scale as the source-only renderer.
+	if (width > 100 || height > 100) return undefined;
+	return {
+		left: frame.left - horizontal.start * width,
+		top: frame.top - vertical.start * height,
+		width,
+		height,
 	};
 }
 

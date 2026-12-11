@@ -23,6 +23,7 @@ import {
 } from './slide-background-destination';
 import {
 	slideBackgroundVariables,
+	stretchedBackgroundCombinedOutsets,
 	stretchedBackgroundCrop,
 	stretchedBackgroundStyle,
 } from './slide-background-fill';
@@ -112,7 +113,8 @@ export function getSlideBackgroundStyle(
 	// parser is already a complete `linear-gradient(...)` / `radial-gradient(...)`.
 	const destination =
 		!crop && slide?.backgroundImage
-			? stretchedBackgroundDestination(slide.backgroundImageProperties, slideSize)
+			? (stretchedBackgroundCombinedOutsets(slide.backgroundImageProperties) ??
+				stretchedBackgroundDestination(slide.backgroundImageProperties, slideSize))
 			: undefined;
 	if (slide?.backgroundImage) {
 		style['background-image'] = picturePaint(

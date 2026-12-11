@@ -140,6 +140,30 @@ describe('getSlideBackgroundStyle', () => {
 		expect(getSlideBackgroundStyle(shifted)['background-position']).toBeUndefined();
 	});
 
+	it('composes a source crop with a destination that covers the slide', () => {
+		const style = getSlideBackgroundStyle(
+			slide({
+				backgroundImage: 'data:image/png;base64,AAA',
+				backgroundImageProperties: {
+					cropLeft: 0.25,
+					cropRight: 0.25,
+					cropTop: 0.25,
+					cropBottom: 0.25,
+					fillRectLeft: -0.25,
+					fillRectRight: -0.25,
+					fillRectTop: -0.25,
+					fillRectBottom: -0.25,
+				},
+			}),
+			{ widthPx: 960, heightPx: 540 },
+		);
+		expect(style['background-size']).toBe('300% 300%');
+		expect(style['background-position']).toBe('50% 50%');
+		expect(style['--pptx-slide-bg-size']).toBe('2880px 1620px');
+		expect(style['--pptx-slide-bg-x']).toBe('-960px');
+		expect(style['--pptx-slide-bg-y']).toBe('-540px');
+	});
+
 	it('places a stretched picture in the signed destination without filling the uncovered slide', () => {
 		const style = getSlideBackgroundStyle(
 			slide({
@@ -190,6 +214,10 @@ describe('getSlideBackgroundStyle', () => {
 	it.each([
 		{ cropLeft: 0.25, tileScaleX: 2 },
 		{ cropLeft: 0.25, fillRectLeft: 0.1 },
+		{ cropLeft: 0.25, fillRectLeft: -0.1, fillRectTop: 0.1 },
+		{ cropLeft: -0.25, fillRectLeft: -0.25 },
+		{ cropLeft: 0.99, fillRectLeft: -1, fillRectRight: -1 },
+		{ cropLeft: 0.25, fillRectLeft: -0.25, tileScaleX: 2 },
 		{ cropLeft: -1.1 },
 		{ cropLeft: 0.8, cropRight: 0.3 },
 		{ cropLeft: Number.NaN },

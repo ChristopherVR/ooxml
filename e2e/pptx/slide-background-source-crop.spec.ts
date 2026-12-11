@@ -120,6 +120,31 @@ test('stretched slide background keeps native source outsets on open and after s
 	await expect.poll(() => sampleSlideBackground(reopened, destinationSamples)).toEqual(native);
 });
 
+test('stretched background combines native source crop and destination outsets on open and after save', async ({
+	page,
+}, info) => {
+	const source = info.outputPath('combined-crop-and-outset.pptx');
+	await writeFile(source, await croppedBackgroundDeck('combined-outset'));
+	await loadDeck(page, source);
+	// PowerPoint 16 retains both rectangles when saving the deck and paints these six points.
+	const native = [
+		[80, 80, 180, 255],
+		[140, 80, 180, 255],
+		[200, 80, 180, 255],
+		[140, 140, 180, 255],
+		[200, 140, 180, 255],
+		[200, 140, 180, 255],
+	];
+	await expect.poll(() => sampleSlideBackground(page, destinationSamples)).toEqual(native);
+
+	const saved = info.outputPath('saved-combined-crop-and-outset.pptx');
+	await (await savePptxViaBackstage(page)).saveAs(saved);
+	const reopened = await page.context().newPage();
+	await page.close();
+	await loadDeck(reopened, saved);
+	await expect.poll(() => sampleSlideBackground(reopened, destinationSamples)).toEqual(native);
+});
+
 test('full-size picture background matches native PowerPoint offset on open and after save', async ({
 	page,
 }, info) => {

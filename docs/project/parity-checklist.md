@@ -3146,8 +3146,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       non-tiled picture, a standalone fixed multiplier (`a:alphaModFix`, 0–100%) scales
       the source alpha over the slide's opaque background, without fading foreground shapes.
       Signed source insets with an unchanged destination leave the outsets unpainted,
-      as in PowerPoint 16 on open and after save. Combined source and destination insets,
-      tiling (`a:tile`),
+      as in PowerPoint 16 on open and after save. Cropping a source and stretching it into a
+      destination that contains the slide also matches PowerPoint on open and after save.
+      Combined source outsets, destination insets, tiling (`a:tile`),
       and combinations with other alpha effects or amplification above 100% remain open.
       The picture's colour effects (duotone, grey scale, colour change, brightness and contrast,
       ...) are baked
