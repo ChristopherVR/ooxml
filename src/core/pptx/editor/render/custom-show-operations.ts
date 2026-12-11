@@ -14,6 +14,7 @@
  */
 
 import { mapCustomShowActions } from '../../index';
+import { createCustomShowIdAllocator } from '../../core/utils/custom-show-actions';
 import type { PptxCustomShow, PptxSlide } from 'ooxml-core/pptx';
 
 /** Result of an edit that targets one show. `show` is undefined when the id is unknown. */
@@ -22,16 +23,9 @@ export interface CustomShowEditResult {
 	show: PptxCustomShow | undefined;
 }
 
-/** The next free numeric `p:custShow/@id`: one above the largest numeric id in use. */
+/** The next free unsigned integer ID, including when the current ID is at the limit. */
 export function nextCustomShowId(shows: readonly PptxCustomShow[]): string {
-	let max = -1;
-	for (const show of shows) {
-		const n = Number(show.id);
-		if (Number.isInteger(n) && n > max) {
-			max = n;
-		}
-	}
-	return String(max + 1);
+	return createCustomShowIdAllocator(shows)();
 }
 
 /** `name`, or `name (2)`, `name (3)`... when another show (not `exceptId`) already uses it. */

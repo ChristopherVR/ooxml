@@ -33,6 +33,14 @@ describe('custom show operations', () => {
 		);
 	});
 
+	it('creates and copies into free numeric values when the unsigned limit is already used', () => {
+		const base = [show('00', 'Zero', []), show('4294967295', 'Last', ['rId2'])];
+		const created = createCustomShow(base, 'New');
+		const copied = copyCustomShow(created.shows, '4294967295');
+		expect(copied.shows.map(({ id }) => id)).toEqual(['00', '4294967295', '1', '2']);
+		expect(copied.show?.slideRIds).toEqual(['rId2']);
+	});
+
 	it('creates shows with unique names and never mutates the input', () => {
 		const base = [show('0', 'Intro', ['rId2'])];
 		const created = createCustomShow(base, 'intro', ['rId3']);

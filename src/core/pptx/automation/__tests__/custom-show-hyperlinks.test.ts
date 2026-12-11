@@ -99,4 +99,53 @@ describe('custom show hyperlink round trips', () => {
 			handler.dispose();
 		}
 	});
+	it.each([
+		{
+			ids: ['0', '4294967295', 'draft'],
+			target: 'draft',
+			after: ['0', '4294967295', '1'],
+			expected: '1',
+		},
+		{
+			ids: ['1', '01', '4294967295', 'draft'],
+			target: '01',
+			after: ['1', '0', '4294967295', '2'],
+			expected: '0',
+		},
+		{ ids: ['7', '7', 'draft'], target: '7', after: ['7', '8', '9'], expected: '7' },
+		{ ids: ['7', '7'], target: '7', after: ['7', '8'], expected: '7' },
+		{ ids: ['draft', 'draft'], target: 'draft', after: ['0', '1'], expected: '0' },
+	])(
+		'preserves the selected show and all jump targets when saving $ids',
+		async ({ ids, target, after, expected }) => {
+			const handler = new PptxHandler();
+			const reader = new PptxHandler();
+			try {
+				const loaded = await handler.load(Uint8Array.from(fixture).buffer);
+				const [first, second] = loaded.slides;
+				const shows = ids.map((id, i) => ({
+					id,
+					name: `Show ${i + 1}`,
+					slideRIds: i % 2 === 0 ? [first!.rId, second!.rId] : [second!.rId, first!.rId],
+				}));
+				const mapped = mapCustomShowActions(loaded.slides, (id) => (id === '7' ? target : id));
+				const bytes = await handler.save(mapped.slides, {
+					customShows: shows,
+					presentationProperties: { showSlidesMode: 'customShow', showSlidesCustomShowId: target },
+				});
+				const cold = await reader.load(Uint8Array.from(bytes).buffer);
+				expect(
+					cold.customShows?.map(({ id, name, slideRIds }) => ({ id, name, slideRIds })),
+				).toEqual(shows.map((show, i) => ({ ...show, id: after[i] })));
+				expect(cold.presentationProperties?.showSlidesCustomShowId).toBe(expected);
+				expect(await actions(bytes)).toEqual(
+					Array(3).fill(`ppaction://customshow?id=${expected}&return=true`),
+				);
+				expect(await tableContent(bytes)).toEqual(await tableContent(fixture));
+			} finally {
+				handler.dispose();
+				reader.dispose();
+			}
+		},
+	);
 });

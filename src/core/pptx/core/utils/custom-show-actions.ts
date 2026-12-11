@@ -27,40 +27,62 @@ function isUnsignedInt(id: string): boolean {
 }
 
 /**
- * Give every show a valid, unique `xsd:unsignedInt` id. Valid ids keep their value; an invalid
- * or duplicate one takes the next free number. `idMap` holds only the ids that changed, keyed by
- * the old id (the first show with a duplicated old id keeps it, so the map never names it).
+ * Reserve IDs by numeric value. Retain the usual monotonic IDs unless the unsigned
+ * range ends, then reuse its first free value.
+ */
+export function createCustomShowIdAllocator(shows: readonly PptxCustomShow[]): () => string {
+	const used = new Set<number>();
+	let max = -1;
+	for (const { id } of shows) {
+		if (!isUnsignedInt(id)) continue;
+		const value = Number(id);
+		used.add(value);
+		max = Math.max(max, value);
+	}
+	let next = max < UNSIGNED_INT_MAX ? max + 1 : 0;
+	return () => {
+		while (used.has(next)) {
+			if (next === UNSIGNED_INT_MAX) {
+				next = 0;
+			} else {
+				next++;
+			}
+		}
+		const id = next;
+		used.add(id);
+		next = id === UNSIGNED_INT_MAX ? 0 : id + 1;
+		return String(id);
+	};
+}
+
+/**
+ * Give every show a unique xsd:unsignedInt value. A repeated spelling still names its first
+ * show; distinct spellings of the same number keep their own link targets through the remap.
  */
 export function normalizeCustomShowIds(shows: readonly PptxCustomShow[]): {
 	shows: PptxCustomShow[];
 	idMap: Map<string, string>;
 } {
-	const used = new Set<string>();
-	let max = -1;
-	for (const show of shows) {
-		if (isUnsignedInt(show.id) && !used.has(show.id)) {
-			used.add(show.id);
-			max = Math.max(max, Number(show.id));
-		}
-	}
-	const kept = new Set<string>();
+	const allocate = createCustomShowIdAllocator(shows);
+	const kept = new Set<number>();
+	const seen = new Set<string>();
 	const idMap = new Map<string, string>();
 	const next = shows.map((show) => {
-		if (isUnsignedInt(show.id) && !kept.has(show.id)) {
-			kept.add(show.id);
+		const first = !seen.has(show.id);
+		seen.add(show.id);
+		const value = Number(show.id);
+		if (isUnsignedInt(show.id) && !kept.has(value)) {
+			kept.add(value);
 			return show;
 		}
-		const id = String(++max);
-		if (!idMap.has(show.id)) {
+		const id = allocate();
+		if (first) {
 			idMap.set(show.id, id);
 		}
-		// `rawXml` still carries the old id attribute; the writer sets the id from `show.id`.
+		// The writer takes the id from the model rather than its original XML.
 		return { ...show, id };
 	});
-	return {
-		shows: idMap.size > 0 || next.some((s, i) => s !== shows[i]) ? next : [...shows],
-		idMap,
-	};
+	return { shows: next, idMap };
 }
 
 /** Updates each element once while keeping default/run link mirrors consistent. */

@@ -18,7 +18,6 @@ describe('normalizeCustomShowIds', () => {
 		expect(shows.map((s) => s.id)).toEqual(['3', '4', '5', '6']);
 		expect([...idMap]).toEqual([
 			['show-uuid', '4'],
-			['3', '5'],
 			['99999999999', '6'],
 		]);
 	});
