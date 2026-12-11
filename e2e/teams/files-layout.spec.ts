@@ -46,3 +46,36 @@ test('keeps file commands and sortable headings reachable while a long list scro
 	await expect(heading).toHaveAttribute('aria-sort', 'ascending');
 	await page.screenshot({ path: test.info().outputPath('files-scrolled-mobile.png') });
 });
+
+test('announces only the current Shared file sort and keeps keyboard focus on its control', async ({
+	page,
+}) => {
+	await page.goto('/?local=1&name=Ada&room=files-accessible-sort');
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	await page.getByRole('tab', { name: 'Shared', exact: true }).click();
+
+	const table = page.getByRole('table', { name: 'Shared files', exact: true });
+	const sharedOn = table.getByRole('columnheader', { name: 'Shared on', exact: true });
+	const name = table.getByRole('columnheader', { name: 'Name', exact: true });
+	const sharedBy = table.getByRole('columnheader', { name: 'Shared by', exact: true });
+	const sorted = table.locator('th[aria-sort]');
+
+	await expect(sorted).toHaveCount(1);
+	await expect(sharedOn).toHaveAttribute('aria-sort', 'descending');
+
+	const nameButton = name.getByRole('button');
+	await nameButton.press('Enter');
+	await expect(name).toHaveAttribute('aria-sort', 'ascending');
+	await expect(nameButton).toBeFocused();
+	await expect(sorted).toHaveCount(1);
+
+	await nameButton.press('Space');
+	await expect(name).toHaveAttribute('aria-sort', 'descending');
+	await expect(nameButton).toBeFocused();
+
+	const authorButton = sharedBy.getByRole('button');
+	await authorButton.press('Enter');
+	await expect(sharedBy).toHaveAttribute('aria-sort', 'ascending');
+	await expect(authorButton).toBeFocused();
+	await expect(sorted).toHaveCount(1);
+});

@@ -109,7 +109,7 @@ test('creates a workbook and uploads, retries and searches channel files', async
 		.getByRole('columnheader', { name: 'Shared on', exact: true })
 		.getByRole('button')
 		.click();
-	await expect(nameColumn).toHaveAttribute('aria-sort', 'none');
+	await expect(nameColumn).not.toHaveAttribute('aria-sort');
 	await page.screenshot({ path: test.info().outputPath('shared-files-desktop.png') });
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect(page.getByRole('button', { name: 'Upload', exact: true })).toBeVisible();

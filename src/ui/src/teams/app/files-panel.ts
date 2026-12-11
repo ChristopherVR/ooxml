@@ -164,7 +164,7 @@ export class TeamsFilesPanel extends TeamsLitElement {
 	}
 	private sortHeading(field: FileSortField, label: string) {
 		const active = this.sortField === field;
-		return html`<th scope="col" aria-sort=${active ? this.sortDirection : 'none'}>
+		return html`<th scope="col" aria-sort=${active ? this.sortDirection : nothing}>
 			<button
 				type="button"
 				class="sort-command"
