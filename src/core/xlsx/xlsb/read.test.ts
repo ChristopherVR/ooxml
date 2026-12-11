@@ -148,6 +148,28 @@ describe('loadXlsb on an Excel-saved workbook', () => {
 });
 
 describe('XLSB inline list data validation', () => {
+	it('retains Excel-authored inline list input prompts and all three alert styles', async () => {
+		const imported = await loadWorkbook(fixture('excel-list-messages.xlsb'), {
+			fileName: 'excel-list-messages.xlsb',
+		});
+		const control = await loadWorkbook(fixture('excel-list-messages.xlsx'), {
+			fileName: 'excel-list-messages.xlsx',
+		});
+		const expected = control.sheets[0]?.dataValidations;
+		expect(expected?.map((rule) => rule.errorStyle)).toEqual([undefined, 'warning', 'information']);
+		expect(expected?.map((rule) => rule.promptTitle)).toEqual([
+			'Pick color 1',
+			'Pick color 2',
+			'Pick color 3',
+		]);
+		expect(imported.sheets[0]?.dataValidations).toEqual(expected);
+		expect(imported.warnings.join(' ')).not.toContain('data validation');
+
+		const reopened = await loadWorkbook(await saveWorkbook(imported, 'xlsx'), {
+			fileName: 'converted.xlsx',
+		});
+		expect(reopened.sheets[0]?.dataValidations).toEqual(expected);
+	});
 	it('matches the native SpreadsheetML twin and survives public XLSX save and reopen', async () => {
 		const imported = await loadWorkbook(fixture('excel-features.xlsb'), {
 			fileName: 'excel-features.xlsb',
@@ -202,7 +224,7 @@ describe('XLSB inline list data validation', () => {
 	});
 
 	it('still signals dropped validation for an unsupported alert style and keeps all cells', async () => {
-		const imported = await variant('TRUE,FALSE', 0xc0193);
+		const imported = await variant('TRUE,FALSE', 0xc01b3);
 		expect(imported.sheets[0]?.dataValidations).toEqual([]);
 		expect(imported.warnings.join(' ')).toContain('data validation');
 		expect(imported.sheets.map((sheet) => sheet.rows)).toEqual(

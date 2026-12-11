@@ -3,11 +3,36 @@ import { RT } from './ids';
 import { Cursor, onGrid } from './records';
 import { toRange } from './sheet-props';
 
-// Base BIFF12 BrtDVal, restricted to an inline PtgStr list with default IME and alert style.
+const VALIDATION_MESSAGES = [
+	['errorTitle', 32],
+	['error', 225],
+	['promptTitle', 32],
+	['prompt', 255],
+] as const;
+
+type ValidationMessages = Pick<DataValidation, (typeof VALIDATION_MESSAGES)[number][0]>;
+
+function readValidationMessages(cursor: Cursor): ValidationMessages | undefined {
+	const messages: ValidationMessages = {};
+	for (const [key, maxLength] of VALIDATION_MESSAGES) {
+		if (cursor.remaining < 4) return undefined;
+		const length = cursor.u32();
+		if (length === 0xffffffff) continue;
+		if (length > maxLength || length * 2 > cursor.remaining) return undefined;
+		const text = cursor.chars(length);
+		if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/u.test(text))
+			return undefined;
+		messages[key] = text;
+	}
+	return messages;
+}
+
+// Base BIFF12 BrtDVal, restricted to an inline PtgStr list with default IME.
 function readInlineList(cursor: Cursor): DataValidation | undefined {
 	if (cursor.remaining < 40) return undefined;
 	const flags = cursor.u32();
-	if ((flags & 0xf) !== 3 || (flags & 0x3fc70) !== 0) return undefined;
+	const alert = (flags >>> 4) & 7;
+	if ((flags & 0xf) !== 3 || (flags & 0x3fc00) !== 0 || alert > 2) return undefined;
 	const count = cursor.u32();
 	if (!count || count >= 8192 || cursor.remaining < count * 16 + 32) return undefined;
 	const ranges: DataValidation['ranges'] = [];
@@ -16,7 +41,8 @@ function readInlineList(cursor: Cursor): DataValidation | undefined {
 		if (!onGrid(range)) return undefined;
 		ranges.push(toRange(range));
 	}
-	for (let i = 0; i < 4; i++) if (cursor.u32() !== 0xffffffff) return undefined;
+	const messages = readValidationMessages(cursor);
+	if (!messages || cursor.remaining < 4) return undefined;
 	const size = cursor.u32();
 	if (size < 5 || size > 513 || size + 12 !== cursor.remaining) return undefined;
 	const formula = new Cursor(cursor.bytes(size), 'BrtDVal.formula1');
@@ -31,6 +57,8 @@ function readInlineList(cursor: Cursor): DataValidation | undefined {
 		ranges,
 		formula1: '"' + list + '"',
 		showDropDown: (flags & 0x200) === 0,
+		...messages,
+		...(alert === 1 ? { errorStyle: 'warning' } : alert === 2 ? { errorStyle: 'information' } : {}),
 		...(flags & 0x100 ? { allowBlank: true } : {}),
 		...(flags & 0x40000 ? { showInputMessage: true } : {}),
 		...(flags & 0x80000 ? { showErrorMessage: true } : {}),
