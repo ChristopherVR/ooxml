@@ -47,6 +47,18 @@ describe('fingerprintSlide', () => {
 		expect(fingerprintSlide(baseSlide())).toBe(fingerprintSlide(baseSlide()));
 	});
 
+	it('produces a fixed digest for text, bytes and sampled payloads', () => {
+		// A regression check for performance work on the hasher, not a compatibility promise: digests
+		// are never persisted, so a deliberate change to the hash may re-pin this value.
+		const slide = {
+			...baseSlide(),
+			media: new Uint8Array([1, 2, 3, 250]),
+			video: new Uint8Array((1 << 20) + 5).map((_, index) => index % 251),
+			notes: 'a'.repeat((1 << 20) + 7),
+		} as unknown as PptxSlide;
+		expect(fingerprintSlide(slide)).toBe('53eaa80415312158');
+	});
+
 	it('ignores key order, because every binding rebuilds slides by spreading', () => {
 		const slide = baseSlide();
 		const reordered = Object.fromEntries(Object.entries(slide).reverse()) as unknown as PptxSlide;
