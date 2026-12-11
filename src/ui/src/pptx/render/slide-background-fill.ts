@@ -19,6 +19,7 @@
 import type { PptxElement, PptxImageProperties, ShapeStyle } from 'ooxml-core/pptx';
 
 import type { CssStyleMap } from './element-style-transform';
+import type { SlideBackgroundSize } from './slide-background';
 import {
 	hasTileMetadata,
 	roundDestinationLength,
@@ -37,13 +38,14 @@ export interface StretchedBackgroundCrop {
 
 function cropAxis(start: number, end: number): BackgroundCropAxis | undefined {
 	const retained = 1 - start - end;
-	return Number.isFinite(retained) && start >= 0 && end >= 0 && retained >= 0.01
+	return Math.abs(start) <= 1 && Math.abs(end) <= 1 && retained >= 0.01
 		? { retained, start }
 		: undefined;
 }
 
 export function stretchedBackgroundCrop(
 	image: PptxImageProperties | undefined,
+	slideSize?: SlideBackgroundSize,
 ): StretchedBackgroundCrop | undefined {
 	if (
 		!image ||
@@ -57,25 +59,50 @@ export function stretchedBackgroundCrop(
 	}
 	const horizontal = cropAxis(image.cropLeft ?? 0, image.cropRight ?? 0);
 	const vertical = cropAxis(image.cropTop ?? 0, image.cropBottom ?? 0);
-	if (!horizontal || !vertical || (horizontal.retained === 1 && vertical.retained === 1)) {
+	if (
+		!horizontal ||
+		!vertical ||
+		!canAlignCropAxis(horizontal, slideSize?.widthPx) ||
+		!canAlignCropAxis(vertical, slideSize?.heightPx) ||
+		(horizontal.start === 0 &&
+			vertical.start === 0 &&
+			horizontal.retained === 1 &&
+			vertical.retained === 1)
+	) {
 		return undefined;
 	}
 	return { horizontal, vertical };
 }
 
-function alignCropAxis({ retained, start }: BackgroundCropAxis): string {
-	// CSS aligns a percentage of the image with the same percentage of the
-	// slide. With a larger image, this shifts its cropped-away start outside.
-	return start === 0 ? '0%' : `${(100 * start) / (1 - retained)}%`;
+const isFullSizeCrop = (retained: number): boolean => Math.abs(retained - 1) <= 1e-7;
+
+function canAlignCropAxis(
+	{ retained, start }: BackgroundCropAxis,
+	length: number | undefined,
+): boolean {
+	return (
+		start === 0 ||
+		!isFullSizeCrop(retained) ||
+		(length !== undefined && Number.isFinite(length) && length > 0)
+	);
 }
 
-export function stretchedBackgroundStyle({
-	horizontal,
-	vertical,
-}: StretchedBackgroundCrop): CssStyleMap {
+function alignCropAxis({ retained, start }: BackgroundCropAxis, length?: number): string {
+	if (start === 0) return '0%';
+	// Equal image and stage dimensions give CSS no space to resolve a percentage against.
+	if (length !== undefined && isFullSizeCrop(retained))
+		return `${roundDestinationLength((-start * length) / retained)}px`;
+	// A cropped start moves outside the frame; an outset leaves an unpainted margin.
+	return `${(100 * start) / (1 - retained)}%`;
+}
+
+export function stretchedBackgroundStyle(
+	{ horizontal, vertical }: StretchedBackgroundCrop,
+	slideSize?: SlideBackgroundSize,
+): CssStyleMap {
 	return {
 		'background-size': `${100 / horizontal.retained}% ${100 / vertical.retained}%`,
-		'background-position': `${alignCropAxis(horizontal)} ${alignCropAxis(vertical)}`,
+		'background-position': `${alignCropAxis(horizontal, slideSize?.widthPx)} ${alignCropAxis(vertical, slideSize?.heightPx)}`,
 	};
 }
 

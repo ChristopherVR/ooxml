@@ -106,6 +106,40 @@ describe('getSlideBackgroundStyle', () => {
 		expect(style['--pptx-slide-bg-y']).toBe('-270px');
 	});
 
+	it('shows source outsets as margins and keeps the remaining source crop', () => {
+		const style = getSlideBackgroundStyle(
+			slide({
+				backgroundImage: 'data:image/png;base64,AAA',
+				backgroundImageProperties: { cropLeft: -0.25, cropRight: -0.25, cropBottom: 0.5 },
+			}),
+			{ widthPx: 960, heightPx: 540 },
+		);
+
+		expect(style['background-size']).toBe('66.66666666666667% 200%');
+		expect(style['background-position']).toBe('50% 0%');
+		expect(style['background-repeat']).toBe('no-repeat');
+		expect(style['--pptx-slide-bg-size']).toBe('640px 1080px');
+		expect(style['--pptx-slide-bg-x']).toBe('160px');
+	});
+
+	it('shifts a full-size source rectangle in slide lengths when the insets cancel', () => {
+		const shifted = slide({
+			backgroundImage: 'data:image/png;base64,AAA',
+			backgroundImageProperties: {
+				cropLeft: -0.25,
+				cropRight: 0.25,
+				cropTop: 0.25,
+				cropBottom: -0.25,
+			},
+		});
+		const style = getSlideBackgroundStyle(shifted, { widthPx: 960, heightPx: 540 });
+		expect(style['background-size']).toBe('100% 100%');
+		expect(style['background-position']).toBe('240px -135px');
+		expect(style['--pptx-slide-bg-x']).toBe('240px');
+		expect(style['--pptx-slide-bg-y']).toBe('-135px');
+		expect(getSlideBackgroundStyle(shifted)['background-position']).toBeUndefined();
+	});
+
 	it('places a stretched picture in the signed destination without filling the uncovered slide', () => {
 		const style = getSlideBackgroundStyle(
 			slide({
@@ -156,7 +190,7 @@ describe('getSlideBackgroundStyle', () => {
 	it.each([
 		{ cropLeft: 0.25, tileScaleX: 2 },
 		{ cropLeft: 0.25, fillRectLeft: 0.1 },
-		{ cropLeft: 0.25, cropTop: -0.1 },
+		{ cropLeft: -1.1 },
 		{ cropLeft: 0.8, cropRight: 0.3 },
 		{ cropLeft: Number.NaN },
 		{ fillRectLeft: 0.6, fillRectRight: 0.5 },

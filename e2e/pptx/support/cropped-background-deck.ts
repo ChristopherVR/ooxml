@@ -5,7 +5,7 @@ import { encodePng } from '../../../src/core/drawingml/raster-encode';
 
 /** Colour bands make the crop visible without relying on image interpolation at an edge. */
 export async function croppedBackgroundDeck(
-	geometry: 'source' | 'destination' | 'offset' | 'alpha' = 'source',
+	geometry: 'source' | 'outset' | 'destination' | 'offset' | 'alpha' = 'source',
 ): Promise<Uint8Array> {
 	const side = 64;
 	const rgb = new Uint8Array(side * side * 3);
@@ -39,10 +39,12 @@ export async function croppedBackgroundDeck(
 		const authoredBack =
 			geometry === 'alpha'
 				? xml.replace('</a:blip><a:stretch>', '<a:alphaModFix amt="50000"/></a:blip><a:stretch>')
-				: geometry === 'source'
+				: geometry === 'source' || geometry === 'outset'
 					? xml.replace(
 							'</a:blip><a:stretch>',
-							'</a:blip><a:srcRect l="25000" t="25000" b="25000"/><a:stretch>',
+							geometry === 'outset'
+								? '</a:blip><a:srcRect l="-25000" t="-20000" r="-15000" b="25000"/><a:stretch>'
+								: '</a:blip><a:srcRect l="25000" t="25000" b="25000"/><a:stretch>',
 						)
 					: xml.replace(
 							'<a:stretch><a:fillRect></a:fillRect></a:stretch>',

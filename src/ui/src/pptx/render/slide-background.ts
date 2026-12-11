@@ -94,7 +94,7 @@ export function getSlideBackgroundStyle(
 ): CssStyleMap {
 	const style: CssStyleMap = {};
 	const crop = slide?.backgroundImage
-		? stretchedBackgroundCrop(slide.backgroundImageProperties)
+		? stretchedBackgroundCrop(slide.backgroundImageProperties, slideSize)
 		: undefined;
 
 	// Base solid colour. For pattern fills the parser leaves `backgroundColor`
@@ -122,7 +122,7 @@ export function getSlideBackgroundStyle(
 		);
 		style['background-size'] = '100% 100%';
 		style['background-repeat'] = 'no-repeat';
-		if (crop) Object.assign(style, stretchedBackgroundStyle(crop));
+		if (crop) Object.assign(style, stretchedBackgroundStyle(crop, slideSize));
 		else if (destination) Object.assign(style, stretchedDestinationStyle(destination, slideSize));
 	} else if (slide?.backgroundGradient) {
 		// `slide.backgroundShadeToTitle` (legacy PowerPoint 97-2003

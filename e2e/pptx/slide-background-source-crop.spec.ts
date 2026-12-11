@@ -95,6 +95,31 @@ test('stretched slide background matches native PowerPoint fillRect on open and 
 	await expect.poll(() => sampleSlideBackground(page, destinationSamples)).toEqual(native);
 });
 
+test('stretched slide background keeps native source outsets on open and after save', async ({
+	page,
+}, info) => {
+	const source = info.outputPath('outset-picture-source.pptx');
+	await writeFile(source, await croppedBackgroundDeck('outset'));
+	await loadDeck(page, source);
+	// PowerPoint 16 leaves the outsets unpainted without losing the opposite crop.
+	const native = [
+		[255, 255, 255, 255],
+		[255, 255, 255, 255],
+		[255, 255, 255, 255],
+		[80, 80, 180, 255],
+		[200, 80, 180, 255],
+		[200, 140, 180, 255],
+	];
+	await expect.poll(() => sampleSlideBackground(page, destinationSamples)).toEqual(native);
+
+	const saved = info.outputPath('saved-outset-picture-source.pptx');
+	await (await savePptxViaBackstage(page)).saveAs(saved);
+	const reopened = await page.context().newPage();
+	await page.close();
+	await loadDeck(reopened, saved);
+	await expect.poll(() => sampleSlideBackground(reopened, destinationSamples)).toEqual(native);
+});
+
 test('full-size picture background matches native PowerPoint offset on open and after save', async ({
 	page,
 }, info) => {
