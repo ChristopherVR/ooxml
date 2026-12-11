@@ -569,7 +569,17 @@ document.addEventListener('click', (event) => {
 		renderFiles();
 	}
 	if (b.dataset.favourite) {
-		toggleFavourite(b.dataset.favourite);
+		try {
+			toggleFavourite(b.dataset.favourite);
+		} catch (cause) {
+			if (cause?.name !== 'AbortError')
+				reportSuiteError(
+					new Error('Could not save the favourite change. Try selecting the star again.', {
+						cause,
+					}),
+				);
+			return;
+		}
 		renderFiles();
 	}
 	if (b.dataset.create) task(() => create(b.dataset.create));
