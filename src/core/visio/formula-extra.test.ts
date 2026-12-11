@@ -515,3 +515,16 @@ describe('TIMEVALUE', () => {
 		},
 	);
 });
+
+describe('clock parts from year-first calendar text', () => {
+	it.each([
+		['HOUR("2026-06-06 19:15:30")', 19],
+		['MINUTE("2026-06-06 19:15:30")', 15],
+		['SECOND("2026-06-06 19:15:30")', 30],
+		['HOUR("2026-06-06")', 0],
+		['HOUR("2026-06-06 19:15")', 19],
+		['HOUR("2026-06-06 "&"19:15:30")', 19],
+	] as const)('%s returns the native clock component', (formula, value) => {
+		expect(number(formula)).toBe(value);
+	});
+});

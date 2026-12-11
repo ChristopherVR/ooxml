@@ -507,6 +507,32 @@ describe('numeric formula cache transactions', () => {
 		expect(restored.get(hour)).toBe('3');
 	});
 
+	it('refreshes clock parts from computed date text after resizing and reopening', async () => {
+		const clockText = '"2026-06-06 "&(Width/(1 in))&":"&(10+Width/(1 in))&":30"';
+		const formulas = [
+			['Hours', `HOUR(${clockText})`, 3, 6],
+			['Minutes', `MINUTE(${clockText})`, 13, 16],
+			['Seconds', `SECOND(${clockText})`, 30, 30],
+		] as const;
+		const original = await source(
+			'',
+			formulas
+				.map(([name, formula, value]) =>
+					user(name, value, formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;')),
+				)
+				.join(''),
+		);
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const changed = (await caches(resized.bytes)).formulas;
+		const reopened = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const restored = (await caches(reopened.bytes)).formulas;
+		for (const [, formula, initial, updated] of formulas) {
+			expect(changed.get(formula)).toBe(String(updated));
+			expect(restored.get(formula)).toBe(String(initial));
+		}
+	});
+
 	it('refreshes scalar and computed-text DATEVALUE caches after a resize', async () => {
 		const fromSerial = 'DATEVALUE(36582.75+Width/(1 in))';
 		const fromText = 'DATEVALUE("2000-02-"&(22+Width/(1 in)))';

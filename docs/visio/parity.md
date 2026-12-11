@@ -288,8 +288,10 @@ without replacing their formulas. They accept standalone ASCII clock text withou
 argument: 24-hour text such as `13:45:32`, and standard 12-hour text such as `7:30 PM`
 or `7 PM`. A bare hour without a suffix is not a clock and returns `#VALUE!`.
 [Visio 16](https://learn.microsoft.com/en-us/office/client-developer/visio/hour-function-visioshapesheet)
-confirmed recalculation after resizing and reopening. Date-bearing strings, nonstandard
-meridiem hours, localized punctuation and explicit locale arguments are not covered.
+confirmed recalculation after resizing and reopening. The clock fields also accept year-first
+date text such as `2026-06-06 19:15:30` and return zero for date-only text. A resize and reopen
+regression test verifies that formulas built from date text retain their updated caches.
+Localized punctuation and explicit locale arguments are not covered.
 [Visio DAYOFYEAR](https://learn.microsoft.com/en-us/office/client-developer/visio/dayofyear-function)
 
 `TIME(hour, minute, second)` recalculates from plain numeric components. It truncates each
