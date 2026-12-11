@@ -1,4 +1,5 @@
 import { $, task, notify, choose, escape } from './ui.js';
+import { reportSuiteError } from './errors.js';
 
 async function removeCopy(id, { store, sessions }) {
 	const all = await store.listInfo();
@@ -52,11 +53,23 @@ export async function removeWorkspaceFile(id, { store, sessions, refresh, active
 				const undo = document.createElement('button');
 				undo.className = 'file-undo';
 				undo.textContent = 'Undo removal';
+				let restoring = false;
 				undo.onclick = () =>
 					task(async () => {
-						await store.commit(removed.map((document) => ({ document, expected: 0 })));
-						await refresh();
+						if (restoring) return;
+						restoring = true;
+						try {
+							await store.commit(removed.map((document) => ({ document, expected: 0 })));
+						} catch {
+							restoring = false;
+							reportSuiteError(
+								undefined,
+								'Could not restore the file to this workspace. Try Undo removal again.',
+							);
+							return;
+						}
 						undo.remove();
+						await refresh();
 						notify('File restored');
 					});
 				$('status').after(undo);

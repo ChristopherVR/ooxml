@@ -1051,3 +1051,55 @@ test('embedded file failures are explained in the open dialog and can be retried
 	await expect(page.getByRole('button', { name: 'Parent document' })).toBeVisible();
 	await expect(page.locator('#workspace-error-panel')).toBeHidden();
 });
+
+test('a failed Undo removal keeps the same undo available until the file is restored', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	const tab = page.getByRole('tab', { name: /Accessible report\.docx/u });
+	await tab.click({ button: 'right' });
+	await page.getByRole('menuitem', { name: /^Remove from workspace/u }).click();
+	await page
+		.getByRole('dialog', { name: 'Remove file' })
+		.getByRole('button', { name: 'Remove from workspace', exact: true })
+		.click();
+	await expect(tab).toHaveCount(0);
+
+	const undo = page.getByRole('button', { name: 'Undo removal', exact: true });
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	const file = page.locator('#files [data-open]').filter({ hasText: 'Accessible report.docx' });
+	for (const failure of ['AbortError', 'QuotaExceededError']) {
+		await page.evaluate((failure) => {
+			const { transaction } = IDBDatabase.prototype;
+			IDBDatabase.prototype.transaction = function (stores, mode, options) {
+				if (
+					this.name === 'ooxml-suite-documents' &&
+					mode === 'readwrite' &&
+					Array.isArray(stores) &&
+					stores.includes('documents')
+				) {
+					IDBDatabase.prototype.transaction = transaction;
+					throw new DOMException('Private synthetic restore failure', failure);
+				}
+				return transaction.call(this, stores, mode, options);
+			};
+		}, failure);
+		await undo.press('Enter');
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'Could not restore the file to this workspace. Try Undo removal again.',
+		);
+		await expect(undo).toBeFocused();
+		await expect(file).toHaveCount(0);
+		await expect(page.getByText('Private synthetic restore failure')).toHaveCount(0);
+		await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+	}
+
+	await undo.press('Enter');
+	await expect(undo).toBeHidden();
+	await expect(file).toBeVisible();
+	await page.reload();
+	await expect(file).toHaveCount(1);
+	await file.click();
+	await expect(page.locator('docx-editor .ProseMirror').first()).toContainText('Annual report');
+	await expect(errors).toBeHidden();
+});
