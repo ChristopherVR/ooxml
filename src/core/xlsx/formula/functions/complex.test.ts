@@ -62,6 +62,22 @@ describe('complex numbers', () => {
 		expect(calc('IMAGINARY(COMPLEX(2,1E-16))')).toBe(1e-16);
 	});
 
+	it('rejects oversized text coefficients when reading either complex part', () => {
+		// Excel 16 rejects either invalid coefficient, even when reading the other one.
+		for (const input of ['1E+308', '-1E+308', '1E+309', '3+1E+308i', '1E+308+3j', '-1E+308i']) {
+			for (const functionName of ['IMREAL', 'IMAGINARY'])
+				expect(calc(`${functionName}("${input}")`), input).toEqual(E.NUM);
+		}
+		expect(calc('IMREAL("9.99E+307+3i")')).toBe(9.99e307);
+		expect(calc('IMAGINARY("9.99E+307+3i")')).toBe(3);
+		expect(calc('IMREAL("3-9.99E+307j")')).toBe(3);
+		expect(calc('IMAGINARY("3-9.99E+307j")')).toBe(-9.99e307);
+		expect(calc('IMREAL(9E307+1E307)')).toBe(1e308);
+		expect(calc('IMAGINARY(9E307+1E307)')).toBe(0);
+		expect(calc('IMREAL("1E-200")')).toBe(1e-200);
+		expect(calc('IMAGINARY("1E-200j")')).toBe(1e-200);
+	});
+
 	it('reads the parts and the modulus and argument', () => {
 		expect(calc('IMREAL("6-9i")')).toBe(6);
 		expect(calc('IMAGINARY("3+4i")')).toBe(4);

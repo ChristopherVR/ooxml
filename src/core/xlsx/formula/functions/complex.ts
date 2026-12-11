@@ -158,6 +158,16 @@ const unary = (
 		return typeof result === 'number' ? result : formatComplex(result);
 	});
 
+function complexPart(name: string, description: string, part: 're' | 'im'): FunctionSpec {
+	return spec(name, C, `${name}(inumber)`, description, 1, 1, (args) => {
+		const input = scalar(args[0]);
+		const z = parseComplex(input);
+		// The text grammar has a stricter range than ordinary worksheet numbers.
+		if (typeof input === 'string' && !excelComplexMagnitude(z.re, z.im)) return fail(ERR.NUM);
+		return z[part];
+	});
+}
+
 const fold = (
 	name: string,
 	description: string,
@@ -207,8 +217,8 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 			return formatComplex(make(num(args[0]), num(args[1]), suffix), true);
 		},
 	),
-	unary('IMREAL', 'The real coefficient of a complex number.', (z) => z.re),
-	unary('IMAGINARY', 'The imaginary coefficient of a complex number.', (z) => z.im),
+	complexPart('IMREAL', 'The real coefficient of a complex number.', 're'),
+	complexPart('IMAGINARY', 'The imaginary coefficient of a complex number.', 'im'),
 	unary('IMABS', 'The absolute value (modulus) of a complex number.', modulus),
 	unary('IMARGUMENT', 'The argument theta, an angle in radians.', (z) =>
 		z.re === 0 && z.im === 0 ? fail(ERR.DIV0) : argument(z),

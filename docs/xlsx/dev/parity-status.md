@@ -107,6 +107,8 @@ Excel options, interactions or visual details in that area are implemented.
    `IMSUM`, `IMPRODUCT`, `IMDIV` and `IMSUB`. Within a sum or product, suffix conflicts and operand
    errors are reported in order. `IMPRODUCT` treats blank cells inside referenced ranges as zero,
    including cells not stored in the sheet. Empty text is distinct from a blank cell.
+   `IMREAL` and `IMAGINARY` reject text when either coefficient is outside the tested upper
+   magnitude limit, without applying that text limit to worksheet numbers.
    Desktop checks for `IMDIV` also cover finite quotients at extreme scales and tiny nonzero
    coefficients, without extending that result to the rest of the complex functions.
 8. Filter and sort. The sheet AutoFilter header cells have a drop-down (`grid/filter-buttons.ts`,
