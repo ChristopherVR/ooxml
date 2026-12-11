@@ -430,12 +430,12 @@ async function importFiles(items) {
 			let doc;
 			try {
 				doc = await store.create(item.name, item.bytes);
-			} catch (error) {
-				if (error?.name !== 'AbortError')
-					reportSuiteError(
-						undefined,
-						'Could not save a selected file to this workspace. Open that file again to retry.',
-					);
+			} catch {
+				// The file was already selected; an aborted workspace write is not a picker cancellation.
+				reportSuiteError(
+					undefined,
+					'Could not save a selected file to this workspace. Open that file again to retry.',
+				);
 				continue;
 			}
 			await open(doc.id, undefined, { focus: true });

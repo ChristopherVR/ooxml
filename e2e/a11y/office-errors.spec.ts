@@ -1275,3 +1275,39 @@ test('a storage-aborted save keeps the tab and edits available when closing a do
 	await expect(editable).toContainText('Saved when closing again.');
 	await expect(errors).toBeHidden();
 });
+
+test('a storage-aborted file import reports the error and allows retrying the same file', async ({
+	page,
+}) => {
+	await openHome(page);
+	const workbook = await excelWorkbook();
+	const input = page.locator('#file-input');
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await page.evaluate(() => {
+		const { transaction } = IDBDatabase.prototype;
+		IDBDatabase.prototype.transaction = function (stores, mode, options) {
+			if (
+				this.name === 'ooxml-suite-documents' &&
+				mode === 'readwrite' &&
+				Array.isArray(stores) &&
+				stores.includes('documents')
+			) {
+				IDBDatabase.prototype.transaction = transaction;
+				throw new DOMException('Private synthetic import abort', 'AbortError');
+			}
+			return transaction.call(this, stores, mode, options);
+		};
+	});
+	await input.setInputFiles(workbook);
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'Could not save a selected file to this workspace. Open that file again to retry.',
+	);
+	await expect(errors.getByText('Private synthetic import abort')).toHaveCount(0);
+	await expect(page.getByRole('tab', { name: /Accessible sales\.xlsx/u })).toHaveCount(0);
+
+	await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+	await input.setInputFiles(workbook);
+	await expect(page.locator('xlsx-editor')).toBeVisible();
+	await expect(page.getByRole('tab', { name: /Accessible sales\.xlsx/u })).toBeVisible();
+	await expect(errors).toBeHidden();
+});
