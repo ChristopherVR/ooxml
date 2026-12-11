@@ -146,7 +146,6 @@ export class SuiteSessions {
 							'This file changed in another tab. Your edits are still open. Download a copy before reopening it.',
 							{ cause: error },
 						);
-					if (error?.name === 'AbortError') throw error;
 					throw new Error(
 						'Could not save the file. Your edits are still open. Try saving again or download a copy.',
 						{ cause: error },

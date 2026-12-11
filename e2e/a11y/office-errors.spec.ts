@@ -1103,3 +1103,48 @@ test('a failed Undo removal keeps the same undo available until the file is rest
 	await expect(page.locator('docx-editor .ProseMirror').first()).toContainText('Annual report');
 	await expect(errors).toBeHidden();
 });
+
+test('a storage-aborted save keeps the tab and edits available when closing a document', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	const editable = page.locator('docx-editor .ProseMirror').first();
+	await editable.focus();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type(' Saved when closing again.');
+
+	await page.evaluate(() => {
+		const { transaction } = IDBDatabase.prototype;
+		IDBDatabase.prototype.transaction = function (stores, mode, options) {
+			if (
+				this.name === 'ooxml-suite-documents' &&
+				mode === 'readwrite' &&
+				Array.isArray(stores) &&
+				stores.includes('documents')
+			) {
+				IDBDatabase.prototype.transaction = transaction;
+				throw new DOMException('Private synthetic document write abort', 'AbortError');
+			}
+			return transaction.call(this, stores, mode, options);
+		};
+	});
+
+	const close = page.getByRole('button', { name: 'Close Accessible report.docx', exact: true });
+	const tab = page.getByRole('tab', { name: /Accessible report\.docx/u });
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await close.click();
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'Could not save the file. Your edits are still open. Try saving again or download a copy.',
+	);
+	await expect(tab).toBeVisible();
+	await expect(editable).toContainText('Saved when closing again.');
+	await expect(page.getByText('Private synthetic document write abort')).toHaveCount(0);
+
+	await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+	await close.click();
+	await expect(tab).toHaveCount(0);
+	await page.reload();
+	await page.locator('#files [data-open]').filter({ hasText: 'Accessible report.docx' }).click();
+	await expect(editable).toContainText('Saved when closing again.');
+	await expect(errors).toBeHidden();
+});
