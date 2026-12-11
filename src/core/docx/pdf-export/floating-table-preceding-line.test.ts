@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
@@ -57,3 +58,30 @@ it.each([
 		);
 	},
 );
+
+it.each([
+	['legacy-near-foot', 1],
+	['legacy-closer-to-foot', 1],
+	['legacy-fits', 0],
+	['modern-same-margin', 0],
+	['legacy-text-between', 1],
+] as const)('places the second floating table in %s', async (fixture, secondPage) => {
+	const { model } = await loadDocx(
+		await readFile(new URL('./__fixtures__/adjacent-floats/' + fixture + '.docx', import.meta.url)),
+	);
+	const data = await readFile(
+		new URL('./__fixtures__/fonts/LiberationSans-Regular.subset.ttf', import.meta.url),
+	);
+	const { bytes } = await exportDocxPdf(model, { fonts: [{ family: 'Arial', data }] });
+	const pdf = await openPdf(bytes);
+	const visible = async (index: number) => {
+		const page = await pdf.page(index);
+		return pageLines(page.index, page.spans).lines.map(({ text }) => text.trim());
+	};
+	const first = await visible(0);
+	expect(first).toContain('TABLE0 REF');
+	expect(first).toContain('Prefix 40');
+	if (fixture === 'legacy-text-between') expect(first).toContain('FOLLOW0');
+	expect(await visible(secondPage)).toContain('TABLE1 REF');
+	if (secondPage) expect(first).not.toContain('TABLE1 REF');
+});

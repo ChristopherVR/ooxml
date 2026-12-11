@@ -97,7 +97,8 @@ function nonOverlappingTop(
 }
 
 /**
- * Keep a fitting, indivisible line before a later full-width table. Rewrapping the earlier
+ * Keep a fitting, indivisible line or a wrapped legacy mark before a later full-width table.
+ * Rewrapping the earlier
  * line under that table would make it leave the page before the table has been laid out.
  */
 function pushesPreviousLineOffPage(
@@ -116,17 +117,32 @@ function pushesPreviousLineOffPage(
 	const preceding = cursor.column.blocks.at(-1);
 	if (preceding?.kind !== 'paragraph' || preceding.lines.length !== 1) return false;
 	const [line] = preceding.lines;
-	if (!line || line.gapBeforePx || !line.fragments.some(({ text }) => text)) return false;
+	if (!line) return false;
+	const previousBlock = cursor.column.blocks.at(-2);
+	const legacyWrappedMark =
+		frame.spaceAfterAbove &&
+		frame.relativeFromV === 'paragraph' &&
+		frame.offsetYPx < 0 &&
+		line.gapBeforePx &&
+		line.fragments.length === 0 &&
+		previousBlock?.kind === 'table' &&
+		previousBlock.floating?.spaceAfterAbove;
+	if (!legacyWrappedMark && (line.gapBeforePx || !line.fragments.some(({ text }) => text)))
+		return false;
 	const lineTop = cursor.page.marginTopPx + preceding.yPx + line.yPx;
+	// A legacy mark already below an earlier float keeps its spacing before the next float.
+	const lineExtent = legacyWrappedMark
+		? Math.max(line.heightPx, cursor.page.marginTopPx + cursor.y - lineTop)
+		: line.heightPx;
 	const limit = cursor.page.heightPx - cursor.page.marginBottomPx;
 	const exclusionTop = topPx - frame.distance.topPx;
 	const exclusionBottom = topPx + heightPx + frame.distance.bottomPx;
 	if (
 		heightPx > limit - cursor.page.marginTopPx ||
 		lineTop >= exclusionTop ||
-		lineTop + line.heightPx <= exclusionTop ||
-		lineTop + line.heightPx > limit ||
-		exclusionBottom + line.heightPx <= limit
+		lineTop + lineExtent <= exclusionTop ||
+		lineTop + lineExtent > limit ||
+		exclusionBottom + lineExtent <= limit
 	)
 		return false;
 	const left = cursor.page.marginLeftPx + cursor.column.xPx;
