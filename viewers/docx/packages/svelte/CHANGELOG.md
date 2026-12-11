@@ -6,6 +6,25 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.6.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-svelte-viewer@2.6.0) - 2026-12-11
+
+### Features
+
+- **docx:** Shade the content controls a reader can type in ([04d1740](https://github.com/ChristopherVR/ooxml/commit/04d1740488bfa8769ade5e69a50e71f7c5ca21d2))
+- **docx:** Report the selection in automation positions ([2b31dcd](https://github.com/ChristopherVR/ooxml/commit/2b31dcd6cf061113161652a131e2cd165ee2d6b3))
+- **docx:** Add field shading and host decorations to the editor ([76d4809](https://github.com/ChristopherVR/ooxml/commit/76d48091294c572026ec3bc45928a4220ec834d4))
+
+### Bug Fixes
+
+- **docx:** Follow the header and footer cue option while a story is open ([6ce50b3](https://github.com/ChristopherVR/ooxml/commit/6ce50b312c87ec8148fb0531cbf447e5bf46c69e))
+- **pdf:** Embed fonts a host passes as WOFF 1.0 ([b2b3182](https://github.com/ChristopherVR/ooxml/commit/b2b31828d2d2eb9075c14401abecf9a535a17d3d))
+- **docx:** Keep another reviewer's change when resolving a tracked row ([444e607](https://github.com/ChristopherVR/ooxml/commit/444e6077b1439be83c652e86f1a76d15038e1d93))
+- **docx:** Keep forced Track Changes recording in rooms and stories ([c96c573](https://github.com/ChristopherVR/ooxml/commit/c96c5731941d88a709ed252d48b3005958dd9e34))
+
+### Testing
+
+- **docx:** Cover the comment resolve policy in the editor ([8d5b838](https://github.com/ChristopherVR/ooxml/commit/8d5b838059781d8d1345640670e3fcb806018626))
+
 ## [2.5.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-svelte-viewer@2.5.0) - 2026-12-10
 
 ### Features

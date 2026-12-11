@@ -6,6 +6,32 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.13.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.13.0) - 2026-12-11
+
+### Features
+
+- **docx:** Hyphenate French text with the French patterns ([3917731](https://github.com/ChristopherVR/ooxml/commit/3917731cb8efbad74f44eebb1b60e62a80a94c75))
+- **docx:** Give complex fields a fieldInstanceId ([10f1de9](https://github.com/ChristopherVR/ooxml/commit/10f1de9f19beadf8feb686d60704de1d2994607f))
+- **pptx:** Move slide layouts within a master gallery ([3a272df](https://github.com/ChristopherVR/ooxml/commit/3a272dfabd729fff15999b0fffa4e52e930a0470))
+
+### Bug Fixes
+
+- **docx:** Splice a body or a part with CR LF line ends inside it ([21cba05](https://github.com/ChristopherVR/ooxml/commit/21cba053c8c8148434a67b62198936851338ae2c))
+- **docx:** Honour w:noLeading in the legacy compatibility modes ([300e7db](https://github.com/ChristopherVR/ooxml/commit/300e7db9d5428df5cf4706dc82710a8752866dd4))
+- **docx:** Measure a missing font with the face Word draws it with ([c9d5c87](https://github.com/ChristopherVR/ooxml/commit/c9d5c8706244a2fd717d094bd71874e2817ae991))
+- **docx:** Place Office fonts' baselines on their Windows descent ([d55d52e](https://github.com/ChristopherVR/ooxml/commit/d55d52e71fc3f6e2b11443e459efed8eef4b19a7))
+- **text:** Lay Roboto out on its Windows metrics, as Word does ([73bded3](https://github.com/ChristopherVR/ooxml/commit/73bded3635548bdffe2aa22db08f724cfd4bda8f))
+- **pdf:** Embed fonts a host passes as WOFF 1.0 ([b2b3182](https://github.com/ChristopherVR/ooxml/commit/b2b31828d2d2eb9075c14401abecf9a535a17d3d))
+- **ci:** Lint for adjacent overlapping regexp runs and fix them all ([ab3627e](https://github.com/ChristopherVR/ooxml/commit/ab3627edc25c5c92ca2955f608babf7bbbc16f0c))
+- **pptx:** Preserve line breaks in edited chart point labels ([125f2d9](https://github.com/ChristopherVR/ooxml/commit/125f2d9baaa4a8c61bd63d8bd7935655337a0e7a))
+- **pptx:** Keep custom show IDs valid and links stable ([2dc4dd0](https://github.com/ChristopherVR/ooxml/commit/2dc4dd04af3f6a43b640d55922b02dc68cfdb046))
+- **pptx:** Round-trip layout master shape visibility ([fabd299](https://github.com/ChristopherVR/ooxml/commit/fabd299112ebbec540e4e63d1a3bc85dbe7345e5))
+- **pptx:** Preserve authored whitespace in layout names ([a928d2c](https://github.com/ChristopherVR/ooxml/commit/a928d2ca490869301d9c1e625d80e65a1ee8cfa9))
+
+### Styling
+
+- **docx:** Format the spliced save stack ([c7c83a2](https://github.com/ChristopherVR/ooxml/commit/c7c83a2047b8287ce916587567bcc5260782831f))
+
 ## [5.12.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.12.0) - 2026-12-10
 
 ### Features
