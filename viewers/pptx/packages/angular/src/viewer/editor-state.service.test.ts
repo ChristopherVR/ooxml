@@ -755,6 +755,52 @@ describe('editorStateService', () => {
 		expect(new Set(childIds).size).toBe(2);
 	});
 
+	it.each(['plain', 'special'] as const)('pastes %s into the active template layer', (route) => {
+		const svc = new EditorStateService();
+		svc.setSlides([slide('s1', [group('g', [element('member')]), element('layout-existing')])]);
+		svc.select(['g']);
+		svc.copySelected(0);
+		svc.setEditTemplateMode(true);
+		if (route === 'plain') svc.paste(0);
+		else svc.pasteWithFormat(0, 'keep-source-formatting');
+		expect(svc.slides()[0].elements.map((el) => el.id)).toEqual(['g']);
+		const layer = svc.templateElementsBySlideId().s1;
+		expect(layer.map((el) => el.id)).toEqual([
+			'layout-existing',
+			expect.stringMatching(/^layout-/),
+		]);
+		const pasted = layer[1]!;
+		expect(pasted).toMatchObject({ children: [{ id: expect.stringMatching(/^layout-/) }] });
+		expect(svc.selectedIds()).toEqual([pasted.id]);
+		svc.updateElement(0, pasted.id, { x: 35 });
+		expect(svc.templateElementsBySlideId().s1.at(-1)?.x).toBe(35);
+		svc.undo();
+		svc.undo();
+		expect(svc.templateElementsBySlideId().s1).toHaveLength(1);
+		svc.redo();
+		expect(svc.templateElementsBySlideId().s1.at(-1)?.id).toBe(pasted.id);
+	});
+
+	it('copies from the active template and reformats a paste without moving it', () => {
+		const svc = new EditorStateService();
+		const template = { ...element('layout-example'), text: 'Template source' } as PptxElement;
+		svc.setSlides([slide('s1', [template])]);
+		svc.setEditTemplateMode(true);
+		svc.select([template.id]);
+		svc.copySelected(0);
+		const entries = svc.pasteWithFormat(0, 'keep-source-formatting');
+		expect(entries).toHaveLength(1);
+		svc.reformatPasted(0, entries, 'keep-text-only');
+		expect(svc.templateElementsBySlideId().s1.at(-1)).toMatchObject({
+			type: 'text',
+			text: 'Template source',
+		});
+		svc.setEditTemplateMode(false);
+		svc.paste(0);
+		expect(svc.templateElementsBySlideId().s1).toHaveLength(2);
+		expect(svc.slides()[0].elements[0]?.id).not.toMatch(/^(layout|master)-/);
+	});
+
 	it('pastes with use-destination-theme applied, and tracks the toolbar target', () => {
 		const svc = service();
 		const styled = { ...element('a'), shapeStyle: { fillColor: '#ff0000' } } as PptxElement;

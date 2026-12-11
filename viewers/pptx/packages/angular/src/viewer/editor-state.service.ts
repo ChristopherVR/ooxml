@@ -806,7 +806,8 @@ export class EditorStateService {
 		if (!slide) {
 			return;
 		}
-		const picked = slide.elements.filter((el) => ids.has(el.id));
+		const active = this.editTemplateMode() ? this.templatesForSlide(slide.id) : slide.elements;
+		const picked = active.filter((el) => ids.has(el.id));
 		if (picked.length === 0) {
 			return;
 		}
@@ -827,36 +828,7 @@ export class EditorStateService {
 
 	/** Paste clipboard elements onto a slide (offset + fresh ids) and select them. */
 	paste(slideIndex: number): void {
-		if (this.clipboard.length === 0) {
-			return;
-		}
-		const slides = this.slides();
-		if (!slides[slideIndex]) {
-			return;
-		}
-		this.history.record(this.captureSnapshot(), this.t('pptx.undoAction.paste'));
-		const newIds: string[] = [];
-		const additions = this.clipboard.map((el) => {
-			// A template element's id decides which store the paste routes to (see
-			// cloneElementForPaste); its descendants must keep the same prefix or
-			// later edits are silently lost to the slide store.
-			const clone = cloneElementForPaste(el, { intoTemplate: isTemplateElementId(el.id) });
-			newIds.push(clone.id);
-			return clone;
-		});
-		this.slides.set(
-			slides.map((slide, i) =>
-				i === slideIndex ? { ...slide, elements: [...slide.elements, ...additions] } : slide,
-			),
-		);
-		this.selectedIds.set(newIds);
-		this.dirty.set(true);
-		// A plain paste IS "Keep Source Formatting": each clone is its own
-		// pristine source, so the Paste Options toolbar's later choices always
-		// re-derive from it, never from an already-transformed element.
-		this.pasteOptionsToolbar.set(
-			additions.map((sourceClone) => ({ id: sourceClone.id, sourceClone })),
-		);
+		this.pasteWithFormat(slideIndex, 'keep-source-formatting');
 	}
 
 	/**
@@ -876,22 +848,15 @@ export class EditorStateService {
 		if (!slides[slideIndex]) {
 			return [];
 		}
-		this.history.record(this.captureSnapshot(), this.t('pptx.undoAction.paste'));
-		const sourceClones = this.clipboard.map((el) =>
-			cloneElementForPaste(el, { intoTemplate: isTemplateElementId(el.id) }),
-		);
-		// "Picture" is inserted as the plain clone first (there is nothing to
-		// rasterize before it is mounted); every other format applies immediately.
-		const additions = sourceClones.map((clone) =>
-			format === 'picture' ? clone : applyPasteSpecialFormat(clone, format),
-		);
-		this.slides.set(
-			slides.map((slide, i) =>
-				i === slideIndex ? { ...slide, elements: [...slide.elements, ...additions] } : slide,
-			),
-		);
+		const intoTemplate = this.editTemplateMode();
+		const sourceClones = this.clipboard.map((el) => cloneElementForPaste(el, { intoTemplate }));
+		// A picture is rasterized from the mounted clone by the caller.
+		const additions = sourceClones.map((clone) => applyPasteSpecialFormat(clone, format));
+		this.commit(this.t('pptx.undoAction.paste'), slideIndex, (elements) => [
+			...elements,
+			...additions,
+		]);
 		this.selectedIds.set(additions.map((el) => el.id));
-		this.dirty.set(true);
 		const entries = sourceClones.map((sourceClone, i) => ({ id: additions[i].id, sourceClone }));
 		this.pasteOptionsToolbar.set(entries);
 		return entries;
@@ -922,6 +887,11 @@ export class EditorStateService {
 				i === slideIndex ? { ...s, elements: s.elements.map((el) => byId.get(el.id) ?? el) } : s,
 			),
 		);
+		if (entries.some(({ id }) => isTemplateElementId(id)))
+			this.writeTemplatesForSlide(
+				slide.id,
+				this.templatesForSlide(slide.id).map((el) => byId.get(el.id) ?? el),
+			);
 		this.dirty.set(true);
 	}
 
