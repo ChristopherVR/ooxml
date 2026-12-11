@@ -152,6 +152,7 @@ export class TeamsApp extends TeamsLitElement {
 		meetingDetails: { state: true },
 		rail: { state: true },
 		tab: { state: true },
+		focusedChannelTab: { state: true },
 		panel: { state: true },
 		meeting: { state: true },
 		settingsOpen: { state: true },
@@ -183,6 +184,7 @@ export class TeamsApp extends TeamsLitElement {
 	declare preview: OpenFileDetail | null;
 	declare rail: RailView;
 	declare tab: string;
+	declare private focusedChannelTab: string | null;
 	declare addingTab: boolean;
 	declare creatingChannel: boolean;
 	declare newChat: boolean;
@@ -264,6 +266,7 @@ export class TeamsApp extends TeamsLitElement {
 		this.meetingDetails = null;
 		this.rail = 'teams';
 		this.tab = 'posts';
+		this.focusedChannelTab = null;
 		this.panel = '';
 		this.meeting = false;
 		this.settingsOpen = false;
@@ -1166,6 +1169,10 @@ export class TeamsApp extends TeamsLitElement {
 		const w = this.isLocked(s) ? null : c;
 		const compose = s.editing ?? s.replyingTo;
 		const sharedTab = s.tabs.find((t) => t.id === this.tab);
+		const visibleTabIds = ['posts', 'files', ...s.tabs.map(({ id }) => id)];
+		const tabStop =
+			[this.focusedChannelTab, this.tab].find((id) => id !== null && visibleTabIds.includes(id)) ??
+			'posts';
 		if (sharedTab) this.retainedTab = sharedTab;
 		const activeTab =
 			sharedTab ??
@@ -1197,19 +1204,26 @@ export class TeamsApp extends TeamsLitElement {
 									${icon('back')}
 								</button>
 								<h1><span class="hash">#</span> ${channel?.name ?? this.t('app.noChannel')}</h1>
-								<nav class="tabs" role="tablist">
+								<nav
+									class="tabs"
+									role="tablist"
+									@keydown=${this.channelTabKey}
+									@focusout=${this.channelTabBlur}
+								>
 									${(['posts', 'files'] as const).map(
 										(t) =>
 											html`<button
 												type="button"
 												role="tab"
 												aria-selected=${String(this.tab === t)}
+												tabindex=${tabStop === t ? 0 : -1}
+												data-channel-tab=${t}
 												@click=${() => this.selectTab(t)}
 											>
 												${this.t(t === 'posts' ? 'app.posts' : 'app.shared')}
 											</button>`,
 									)}
-									${s.tabs.map((t) => html`<button type="button" role="tab" aria-selected=${String(this.tab === t.id)} @click=${() => this.selectTab(t.id)}>${t.name}</button>`)}
+									${s.tabs.map((t) => html`<button type="button" role="tab" aria-selected=${String(this.tab === t.id)} tabindex=${tabStop === t.id ? 0 : -1} data-channel-tab=${t.id} @click=${() => this.selectTab(t.id)}>${t.name}</button>`)}
 								</nav>
 								<button
 									type="button"
@@ -1442,6 +1456,42 @@ export class TeamsApp extends TeamsLitElement {
 							</div>`
 			}
 		`;
+	}
+
+	private channelTabKey(event: KeyboardEvent): void {
+		if (
+			!(event.currentTarget instanceof HTMLElement) ||
+			event.altKey ||
+			event.ctrlKey ||
+			event.metaKey ||
+			event.shiftKey ||
+			!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)
+		)
+			return;
+		const buttons = Array.from(
+			event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-channel-tab]'),
+		);
+		const current = buttons.findIndex((button) => button === event.target);
+		if (current < 0) return;
+		const next =
+			event.key === 'Home'
+				? 0
+				: event.key === 'End'
+					? buttons.length - 1
+					: (current + (event.key === 'ArrowLeft' ? -1 : 1) + buttons.length) % buttons.length;
+		const button = buttons[next];
+		if (!button) return;
+		event.preventDefault();
+		this.focusedChannelTab = button.dataset.channelTab ?? null;
+		button.focus();
+	}
+
+	private channelTabBlur(event: FocusEvent): void {
+		if (
+			event.currentTarget instanceof HTMLElement &&
+			!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))
+		)
+			this.focusedChannelTab = null;
 	}
 
 	private selectTab(id: string): void {

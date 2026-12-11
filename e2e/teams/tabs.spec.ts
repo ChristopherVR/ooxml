@@ -60,3 +60,34 @@ test('channel website tabs synchronize while selection and open copies stay loca
 		'true',
 	);
 });
+
+test('moves focus across channel tabs without opening them until activation', async ({ page }) => {
+	await page.goto(`/?local=1&name=Ada&room=keyboard-tabs-${Date.now()}`);
+	await page
+		.locator('teams-app')
+		.evaluate((element) => (element as TeamsApp).client!.createChannel('Keyboard project'));
+	await expect(page.getByRole('heading', { name: '# Keyboard project' })).toBeVisible();
+	const tabs = page.getByRole('tablist');
+	const posts = tabs.getByRole('tab', { name: 'Posts', exact: true });
+	const shared = tabs.getByRole('tab', { name: 'Shared', exact: true });
+	const addTab = page.getByRole('button', { name: 'Add tab', exact: true });
+	await posts.focus();
+	await posts.press('ArrowLeft');
+	await expect(shared).toBeFocused();
+	await expect(posts).toHaveAttribute('aria-selected', 'true');
+	await expect(shared).toHaveAttribute('aria-selected', 'false');
+	await shared.press('Home');
+	await expect(posts).toBeFocused();
+	await posts.press('End');
+	await expect(shared).toBeFocused();
+	await shared.press('Space');
+	await expect(shared).toHaveAttribute('aria-selected', 'true');
+	await shared.press('ArrowRight');
+	await expect(posts).toBeFocused();
+	await expect(shared).toHaveAttribute('aria-selected', 'true');
+	await posts.press('Tab');
+	await expect(addTab).toBeFocused();
+	await addTab.press('Shift+Tab');
+	await expect(shared).toBeFocused();
+	await expect(tabs.locator('button[tabindex="0"]')).toHaveCount(1);
+});
