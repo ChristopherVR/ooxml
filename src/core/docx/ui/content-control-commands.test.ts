@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Schema } from 'prosemirror-model';
 import { closeHistory, history, redo, undo } from 'prosemirror-history';
-import { EditorState, TextSelection } from 'prosemirror-state';
+import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { ContentControl, TextRun } from '../model';
 import { markSpecs } from './schema-marks';
 import { appendInlineNode, runToInlineNodes } from './run-adapter';
@@ -23,7 +23,7 @@ const schema = new Schema({
 		doc: { content: 'paragraph+' },
 		paragraph: {
 			content: 'inline*',
-			attrs: { contentControl: { default: null } },
+			attrs: { contentControl: { default: null }, align: { default: null } },
 			toDOM: () => ['p', 0],
 		},
 		text: { group: 'inline' },
@@ -395,5 +395,103 @@ describe('content control locks', () => {
 		const spans = controlSpans(state.doc);
 		expect(controlAt(spans, 5)?.control.id).toBe('11');
 		expect(controlAt(spans, 1)).toBeUndefined();
+	});
+});
+
+describe('run formatting inside a content-locked control (contentLockAllowsFormatting)', () => {
+	const inline = (lock: ContentControl['lock']) =>
+		stateOf([
+			{ text: 'A ' },
+			{ text: 'Value', contentControl: control({ kind: 'text', ...(lock ? { lock } : {}) }) },
+			{ text: ' B' },
+		]);
+	const valueSpan = (state: EditorState) => controlSpans(state.doc)[0]!;
+	const formats = {
+		bold: schema.marks.bold!.create(),
+		italic: schema.marks.italic!.create(),
+		underline: schema.marks.underline!.create(),
+		highlight: schema.marks.highlight!.create({ color: 'yellow' }),
+		font: schema.marks.font!.create({ family: 'Arial', size: 14, color: 'FF0000' }),
+	};
+
+	it('adds and removes run formatting marks only under the option', () => {
+		for (const lock of ['contentLocked', 'sdtContentLocked'] as const) {
+			const state = inline(lock);
+			const { from, to } = valueSpan(state);
+			for (const [name, mark] of Object.entries(formats)) {
+				const added = state.tr.addMark(from + 1, to, mark);
+				expect(violatesControlLock(added, state, false, true), `${lock} ${name}`).toBe(false);
+				expect(violatesControlLock(added, state), `${lock} ${name}`).toBe(true);
+				const formatted = EditorState.create({ schema, doc: added.doc });
+				const removed = formatted.tr.removeMark(from, to, mark.type);
+				expect(violatesControlLock(removed, formatted, false, true), `${lock} ${name}`).toBe(false);
+				expect(violatesControlLock(removed, formatted), `${lock} ${name}`).toBe(true);
+			}
+		}
+	});
+
+	it('still refuses typing, deleting, splitting and retyping the same text under the option', () => {
+		const state = inline('sdtContentLocked');
+		const { from, to } = valueSpan(state);
+		const allows = (tr: Transaction) => !violatesControlLock(tr, state, false, true);
+		expect(allows(state.tr.insertText('x', from + 2))).toBe(false);
+		expect(allows(state.tr.delete(from + 1, from + 3))).toBe(false);
+		expect(allows(state.tr.split(from + 2))).toBe(false);
+		const bold = [...state.doc.nodeAt(from)!.marks, schema.marks.bold!.create()];
+		expect(allows(state.tr.replaceWith(from, to, schema.text('Value', bold)))).toBe(false);
+		// Taking the control's own mark off is not formatting: it deletes the control.
+		expect(allows(state.tr.removeMark(from, to, schema.marks.contentControl!))).toBe(false);
+	});
+
+	it('formats a content-locked block but refuses its paragraph properties under the option', () => {
+		const block = control({ level: 'block', lock: 'contentLocked' });
+		const doc = schema.node('doc', null, [
+			schema.node('paragraph', { contentControl: block }, [schema.text('Total')]),
+			schema.node('paragraph', null, [schema.text('After')]),
+		]);
+		const state = EditorState.create({ schema, doc });
+		const bold = state.tr.addMark(1, 6, schema.marks.bold!.create());
+		expect(violatesControlLock(bold, state, false, true)).toBe(false);
+		expect(violatesControlLock(bold, state)).toBe(true);
+		const centred = state.tr.setNodeMarkup(0, undefined, {
+			contentControl: block,
+			align: 'center',
+		});
+		expect(violatesControlLock(centred, state, false, true)).toBe(true);
+		expect(violatesControlLock(state.tr.split(3), state, false, true)).toBe(true);
+	});
+
+	it('leaves a control without a content lock as it was, with or without the option', () => {
+		for (const lock of [undefined, 'sdtLocked'] as const) {
+			const state = inline(lock);
+			const { from, to } = valueSpan(state);
+			for (const formatting of [false, true]) {
+				const bold = state.tr.addMark(from, to, schema.marks.bold!.create());
+				expect(violatesControlLock(bold, state, false, formatting)).toBe(false);
+				const typed = state.tr.insertText('x', from + 2);
+				expect(violatesControlLock(typed, state, false, formatting)).toBe(false);
+			}
+		}
+		const state = inline('sdtLocked');
+		const { from, to } = valueSpan(state);
+		expect(violatesControlLock(state.tr.delete(from - 1, to + 1), state, false, true)).toBe(true);
+	});
+
+	it('the plugin lets formatting through only when its option says so', () => {
+		const doc = inline('contentLocked').doc;
+		for (const formatting of [false, true]) {
+			const state = EditorState.create({
+				schema,
+				doc,
+				plugins: [contentControlPlugin(() => formatting)],
+			});
+			const { from, to } = valueSpan(state);
+			const bold = state.applyTransaction(
+				state.tr.addMark(from, to, schema.marks.bold!.create()),
+			).state;
+			expect(Boolean(schema.marks.bold!.isInSet(bold.doc.nodeAt(from)!.marks))).toBe(formatting);
+			const typed = state.applyTransaction(state.tr.insertText('x', from + 2)).state;
+			expect(text(typed)).toBe('A Value B');
+		}
 	});
 });

@@ -66,6 +66,7 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Input() showThumbnails = false;
 	@Input() atomicFields = false;
 	@Input() highlightEditableControls = false;
+	@Input() contentLockAllowsFormatting = false;
 	@Input() fieldShading: DocxFieldShading = 'never';
 	@Input() decorations: readonly DocxDecoration[] = [];
 	@Input() readAloud?: ReadAloudOptions | null;
