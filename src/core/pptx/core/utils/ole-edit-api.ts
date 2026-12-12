@@ -22,6 +22,9 @@
  */
 import type { OleObjectType, OlePptxElement } from '../types/elements';
 import { preservedOfficeExtension } from '../../../opc/vba-edit-apply';
+import { sameBytes as bytesEqual } from '../../../opc/diff-packages';
+import { embeddableOfficePackageFormat } from '../../../opc/embeddable-office-package';
+import { officeMainTypeForExtension } from '../../../opc/vba-content-types';
 import { preserveLegacyStorages } from '../../../vba/legacy-preservation';
 import { parseDataUrlToBytes } from './data-url-utils';
 import { readOleDocParagraphs, writeOleDocParagraphEdit } from './ole-document-doc-editor';
@@ -29,18 +32,22 @@ import {
 	readOleDocumentParagraphs,
 	writeOleDocumentParagraphEdit,
 } from './ole-document-docx-editor';
-import { bestOleName, commitPayload, regeneratePreview, resolveMimeType } from './ole-edit-commit';
+import { bestOleName, commitPayload, regeneratePreview } from './ole-edit-commit';
 import { oleBytesToDataUrl } from './ole-embedded-extract';
 import { oleObjectTypeToGlyph, renderOleIconPng } from './ole-icon-raster';
 import { readOleNestedDeckDetail, writeOleNestedDeckElementText } from './ole-nested-deck-editor';
 import type { OleNestedDeckSlideDetail } from './ole-nested-deck-editor';
-import { detectOlePayloadEditorKind } from './ole-payload-kind';
+import {
+	detectOlePayloadEditorKind,
+	oleDownloadName,
+	oleOfficeExtension,
+} from './ole-payload-kind';
 import type { OlePayloadEditorKind } from './ole-payload-kind';
 import { readOleXlsGrid, writeOleXlsNumericCellEdit } from './ole-sheet-xls-biff8';
 import { writeOleXlsStringCellEdit } from './ole-sheet-xls-biff8-writer';
 import { numericOleValue, readOleSheetGrid, writeOleSheetCellEdit } from './ole-sheet-xlsx-editor';
 import type { OleSheetGrid } from './ole-sheet-xlsx-editor';
-import { mimeTypeForOleFile } from './ole-utils';
+import { inferOleExtensionFromTarget, mimeTypeForOleFile } from './ole-utils';
 
 export type { OlePayloadEditorKind } from './ole-payload-kind';
 export type { OleSheetGrid, OleSheetCell, OleSheetRow } from './ole-sheet-xlsx-editor';
@@ -50,18 +57,6 @@ function decodePayload(element: OlePptxElement): Uint8Array | undefined {
 		return undefined;
 	}
 	return parseDataUrlToBytes(element.oleEmbeddedData)?.bytes;
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-	if (a.length !== b.length) {
-		return false;
-	}
-	for (let i = 0; i < a.length; i++) {
-		if (a[i] !== b[i]) {
-			return false;
-		}
-	}
-	return true;
 }
 
 /**
@@ -230,18 +225,48 @@ export async function replaceOleFile(
 	fileBytes: Uint8Array,
 	fileName?: string,
 ): Promise<OlePptxElement> {
-	const kind = await detectOlePayloadEditorKind(fileBytes);
-	const mimeType = fileName ? mimeTypeForOleFile(fileName) : resolveMimeType(element);
-	const previewImageData = await regeneratePreview(element, kind, fileBytes);
-	return {
+	if (element.isLinked) throw new Error('Embed the linked file before replacing it.');
+	if (!fileBytes.length) throw new Error('The replacement file is empty.');
+	const bytes = new Uint8Array(fileBytes);
+	const kind = await detectOlePayloadEditorKind(bytes);
+	const declared = await oleOfficeExtension(bytes);
+	const named = inferOleExtensionFromTarget(fileName);
+	const extension =
+		declared ??
+		(kind === 'sheet-xls'
+			? named === 'xla'
+				? 'xla'
+				: 'xls'
+			: kind === 'document-doc'
+				? 'doc'
+				: (named ?? (fileName ? 'bin' : element.oleFileExtension) ?? 'bin'));
+	const name = oleDownloadName(
+		fileName ?? element.oleEmbeddedFileName ?? element.fileName,
+		extension,
+	);
+	const mimeType = mimeTypeForOleFile(extension);
+	const format = embeddableOfficePackageFormat(extension);
+	const product = officeMainTypeForExtension(extension)?.product;
+	const same = element.oleFileExtension?.toLowerCase() === extension;
+	const next: OlePptxElement = {
 		...element,
-		oleEmbeddedData: oleBytesToDataUrl(fileBytes, mimeType),
+		oleEmbeddedData: oleBytesToDataUrl(bytes, mimeType),
 		oleEmbeddedMimeType: mimeType,
-		oleEmbeddedByteSize: fileBytes.length,
-		...(fileName ? { oleEmbeddedFileName: fileName, fileName } : {}),
-		previewImageData,
+		oleEmbeddedByteSize: bytes.length,
+		oleFileExtension: extension,
+		oleEmbeddedFileName: name,
+		fileName: name,
+		oleObjectType: same
+			? element.oleObjectType
+			: (product ?? (extension === 'pdf' ? 'pdf' : 'package')),
+		oleProgId: same ? element.oleProgId : (format?.progId ?? 'Package'),
+		oleClsId: same ? element.oleClsId : undefined,
+		previewImageData: undefined,
+		oleFileReplacement: true,
 		oleContentDirty: true,
 	};
+	next.previewImageData = await regeneratePreview(next, kind, bytes);
+	return next;
 }
 
 /**

@@ -162,6 +162,7 @@ export const ELEMENT_FIELD_KIND: Record<AnyElementKey, CollabFieldKind> = {
 	oleEmbeddedByteSize: 'scalar',
 	oleFollowColorScheme: 'scalar',
 	oleContentDirty: 'scalar',
+	oleFileReplacement: 'scalar',
 	// MediaPptxElement
 	mediaType: 'scalar',
 	mediaPath: 'scalar',

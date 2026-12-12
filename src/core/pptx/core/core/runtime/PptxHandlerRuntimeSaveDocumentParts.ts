@@ -668,6 +668,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	protected async prepareOutputArchive(
 		requested: PptxSaveFormat | undefined,
 		project: Uint8Array | null | undefined,
+		source = this.zip,
 	): Promise<{ archive: JSZip; commit?: () => void }> {
 		const sanitize = project === undefined && hasUntrustedVbaProject(this.vbaDescriptor);
 		const macroFree =
@@ -680,9 +681,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			project === undefined &&
 			(!requested || requested === this.presentationFormat)
 		)
-			return { archive: this.zip };
+			return { archive: source };
 
-		const archive = exportArchive(this.zip);
+		const archive = exportArchive(source);
 		// Remove undeclared macros before any change can promote them to runnable code.
 		if (sanitize || copy) await this.reportVbaNotices(null, archive);
 		if (requested) await this.applyOutputFormatOverrides(requested, archive);

@@ -777,11 +777,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			//    refresh only typed-field attributes (`progId` / `name` /
 			//    `classid`); the binary part and preview blip already live in
 			//    the package and pass through with the rest of the rels.
-			// 2. If `rawXml` is missing (SDK-created, or model edited beyond
-			//    typed fields), fabricate a schema-valid `p:graphicFrame`
-			//    envelope referencing an existing OLE relationship on the
-			//    slide. Brand-new SDK OLE creation also requires the consumer
-			//    to drop the binary part into the package out-of-band.
+			// 2. Create a new part for an SDK payload or reuse the exact
+			//    relationship to an already registered object.
 			const oleEl = el as OlePptxElement;
 			if (shape) {
 				this.applyOleTypedFieldUpdates(shape, oleEl);
@@ -801,9 +798,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			} else {
 				shape = this.createOleElementWithPayload(oleEl, ctx);
 				if (!shape) {
-					const embedRid =
-						this.resolveOleEmbedRelationshipId(ctx.slideRelationships, oleEl.oleTarget) ||
-						ctx.slideRelationshipRegistry.nextRelationshipId();
+					const embedRid = this.resolveOleEmbedRelationshipId(
+						ctx.slideRelationships,
+						oleEl,
+						ctx.slide.id,
+					);
 					shape = this.createOleGraphicFrameXml(oleEl, embedRid);
 				}
 			}

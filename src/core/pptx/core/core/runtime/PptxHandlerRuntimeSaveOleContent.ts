@@ -1,23 +1,20 @@
+import type JSZip from 'jszip';
 import { resolvePartPath } from '../../../../opc/relationships';
 import type { OlePptxElement, PptxElement, XmlObject } from '../../types';
 import { parseDataUrlToBytes } from '../../utils/data-url-utils';
 import { findAllOleObjNodes, olePayloadId } from '../../utils/ole-alternate-content';
-import { replaceOleEmbedding } from '../../utils/ole-embedded-replace';
+import { writeOleParts, type PendingOleContentUpdate } from './save-ole-parts';
 import { findVmlOlePreviewRelationshipId, rebindVmlOlePreview } from '../../utils/vml-ole-preview';
 import { xmlChild } from '../../utils/xml-access';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveSmartArtFabrication';
-
-interface PendingOleContentUpdate {
-	targetPath: string;
-	newPayloadBytes: Uint8Array;
-	fileName?: string | undefined;
-}
+import { exportArchive } from './export-archive';
+import { isOleRelationshipType, olePartPath } from './save-shape-xml-ole';
 
 export function hasPendingOleEdits(elements: readonly PptxElement[]): boolean {
 	return elements.some((element) =>
 		element.type === 'ole'
-			? element.oleContentDirty
+			? element.oleContentDirty || (!element.rawXml && !!element.oleEmbeddedData)
 			: element.type === 'group' && hasPendingOleEdits(element.children),
 	);
 }
@@ -28,22 +25,74 @@ function previewBlip(node: XmlObject): XmlObject | undefined {
 
 /** Editing one embedded object must leave every other payload and image intact. */
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
-	private readonly oleChanges = new Map<string, PendingOleContentUpdate>();
+	protected readonly oleChanges = new Map<string, PendingOleContentUpdate>();
+	private stagedOle?:
+		| { base: JSZip['files']; archive: JSZip; changed: Set<string>; targets: Map<string, string> }
+		| undefined;
 	private readonly editedObjects = new Map<
 		OlePptxElement,
 		{
 			payload: string | undefined;
 			preview: string | undefined;
+			name: string | undefined;
+			path: string | undefined;
+			created?: { frame: XmlObject; source: string; target: string } | undefined;
+			image?: { path: string; target: string } | undefined;
 		}
 	>();
 
+	protected rememberOleEdit(
+		el: OlePptxElement,
+		ctx: SaveSlideContext,
+		previewId?: string,
+		created?: { frame: XmlObject; source: string; target: string },
+	): void {
+		const target =
+			previewId && ctx.slideRelationships.find((item) => item['@_Id'] === previewId)?.['@_Target'];
+		this.editedObjects.set(el, {
+			payload: el.oleEmbeddedData,
+			preview: el.previewImageData,
+			name: el.oleEmbeddedFileName,
+			path: el.oleTarget && olePartPath(ctx.slide.id, el.oleTarget),
+			created,
+			image:
+				typeof target === 'string' && target
+					? { target, path: resolvePartPath(ctx.slide.id, target) }
+					: undefined,
+		});
+	}
+
 	protected finishOleChanges(success: boolean): void {
 		if (success) {
+			const staged = this.stagedOle;
+			// A VBA edit can already have committed the entire staged archive.
+			if (staged && staged.base === this.zip.files) {
+				for (const path of staged.changed) {
+					const entry = staged.archive.files[path];
+					if (entry) this.zip.files[path] = entry;
+					else delete this.zip.files[path];
+				}
+			}
 			for (const [el, saved] of this.editedObjects) {
-				if (el.oleEmbeddedData === saved.payload && el.previewImageData === saved.preview)
-					el.oleContentDirty = false;
+				const target = saved.path && staged?.targets.get(saved.path);
+				if (target) el.oleTarget = target;
+				if (saved.created && !el.rawXml) {
+					el.rawXml = saved.created.frame;
+					el.relationshipSourcePath = saved.created.source;
+					el.oleTarget = saved.created.target;
+				}
+				if (saved.image && el.previewImageData === saved.preview) {
+					el.previewImage = saved.image.target;
+					el.previewImagePath = saved.image.path;
+				}
+				el.oleContentDirty =
+					el.oleEmbeddedData !== saved.payload ||
+					el.previewImageData !== saved.preview ||
+					el.oleEmbeddedFileName !== saved.name;
+				if (!el.oleContentDirty) delete el.oleFileReplacement;
 			}
 		}
+		this.stagedOle = undefined;
 		this.oleChanges.clear();
 		this.editedObjects.clear();
 	}
@@ -60,14 +109,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (payload && !oleEl.isLinked) {
 			const parsed = parseDataUrlToBytes(payload);
 			const id = olePayloadId(oleObj);
-			const rel = ctx.slideRelationships.find((item) => item['@_Id'] === id);
-			const targetPath = oleEl.oleTarget && resolvePartPath(ctx.slide.id, oleEl.oleTarget);
+			const matches = ctx.slideRelationships.filter((item) => item['@_Id'] === id);
+			const rel = matches.length === 1 ? matches[0] : undefined;
+			const targetPath = oleEl.oleTarget && olePartPath(ctx.slide.id, oleEl.oleTarget);
 			if (
 				!parsed?.bytes.length ||
 				!targetPath ||
 				!id ||
+				findAllOleObjNodes(graphicData).some(
+					(node) => olePayloadId(node) && olePayloadId(node) !== id,
+				) ||
 				!rel ||
-				!/\/(?:oleObject|package)$/u.test(String(rel['@_Type'])) ||
+				!isOleRelationshipType(rel['@_Type']) ||
 				rel['@_TargetMode'] === 'External' ||
 				resolvePartPath(ctx.slide.id, String(rel['@_Target'])) !== targetPath ||
 				!this.zip.file(targetPath) ||
@@ -76,23 +129,21 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				throw new Error(`Cannot identify a unique embedded file for '${oleEl.id}'.`);
 			this.oleChanges.set(targetPath, {
 				targetPath,
+				source: ctx.slide.id,
 				newPayloadBytes: parsed.bytes,
-				fileName: oleEl.oleEmbeddedFileName ?? oleEl.fileName,
+				fileName: oleEl.oleFileReplacement
+					? (oleEl.oleEmbeddedFileName ?? oleEl.fileName)
+					: undefined,
 			});
 		}
+		let previewId: string | undefined;
 		if (preview) {
 			const parsed = parseDataUrlToBytes(preview);
 			if (parsed?.extension === 'png' && parsed.bytes.length) {
-				const id = this.writeOlePreviewImageSync(oleObj, ctx, parsed.bytes, graphicData);
-				const target =
-					id && ctx.slideRelationships.find((item) => item['@_Id'] === id)?.['@_Target'];
-				if (typeof target === 'string' && target) {
-					oleEl.previewImage = target;
-					oleEl.previewImagePath = resolvePartPath(ctx.slide.id, target);
-				}
+				previewId = this.writeOlePreviewImageSync(oleObj, ctx, parsed.bytes, graphicData);
 			}
 		}
-		this.editedObjects.set(oleEl, { payload, preview });
+		this.rememberOleEdit(oleEl, ctx, previewId);
 	}
 
 	/** A preview may be shared with another element, or it may be a metafile.
@@ -117,15 +168,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 	/** Prepare every replacement first. Failure on a later embedded file must
 	 * not leave earlier objects changed or discard their pending editor edits. */
-	protected async processPendingOleContentUpdates(): Promise<void> {
-		const writes = new Map<string, Uint8Array>();
-		for (const { targetPath, newPayloadBytes, fileName } of this.oleChanges.values()) {
-			const part = this.zip.file(targetPath);
-			if (!part) throw new Error(`Missing embedded file '${targetPath}'.`);
-			const original = await part.async('uint8array');
-			const bytes = replaceOleEmbedding(original, newPayloadBytes, { fileName, strict: true });
-			if (bytes !== original) writes.set(targetPath, bytes);
-		}
-		for (const [path, data] of writes) this.zip.file(path, data);
+	protected async stageOleUpdates(output: JSZip): Promise<JSZip> {
+		if (!this.oleChanges.size) return output;
+		const archive = output === this.zip ? exportArchive(output) : output;
+		this.stagedOle = {
+			base: this.zip.files,
+			archive,
+			...(await writeOleParts(archive, this.oleChanges)),
+		};
+		return archive;
 	}
 }

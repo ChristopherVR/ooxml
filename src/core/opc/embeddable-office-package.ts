@@ -1,4 +1,6 @@
 import { openZip } from './zip-limits';
+import { officeFileExtension } from './vba-content-types';
+import { inspectVbaPackage, zipPackageReader } from './vba-part';
 
 const OFFICE_PACKAGE_FORMATS = [
 	{
@@ -59,5 +61,9 @@ export async function readEmbeddableOfficePackage(
 	if (!zip.file('[Content_Types].xml') || !zip.file(candidate.mainPart)) {
 		throw new Error('The object does not match its file type');
 	}
+	const info = await inspectVbaPackage(zipPackageReader(zip), candidate.mainPart);
+	const declared = officeFileExtension(info.mainContentType);
+	if (info.hasMacros || info.suspicious || (declared && declared !== candidate.format.extension))
+		throw new Error('The object cannot be inserted under a macro-free file name.');
 	return candidate.format;
 }

@@ -393,10 +393,11 @@ export interface OlePptxElement extends PptxElementBase {
 	 * `oleEmbeddedData` and/or `previewImageData` have been changed in memory
 	 * and still need to be written back into the saved package. Never
 	 * authored from a parsed file; purely an in-memory save signal, mirroring
-	 * `PptxSlide.isDirty`. The save writer clears it once the pending write
-	 * has been queued.
+	 * `PptxSlide.isDirty`. The save writer clears it after successful output.
 	 */
 	oleContentDirty?: boolean | undefined;
+	/** Only Replace File can change the embedded file type and its wrapper name. */
+	oleFileReplacement?: boolean | undefined;
 	/** Accessibility description from `p:nvGraphicFramePr/p:cNvPr/@descr`. */
 	altText?: string | undefined;
 	/** Accessibility title from `p:nvGraphicFramePr/p:cNvPr/@title`. */

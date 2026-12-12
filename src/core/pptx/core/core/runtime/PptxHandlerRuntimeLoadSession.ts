@@ -9,6 +9,7 @@ import { snapshotZipForIncrementalSave } from '../../../../opc/zip-save';
 import { XmlObject } from '../../types';
 import type { PptxElement, PptxSection, PptxCustomXmlPart } from '../../types';
 import { oleBytesToDataUrl, unwrapOleEmbedding } from '../../utils/ole-embedded-extract';
+import { oleDownloadName, oleOfficeExtension } from '../../utils/ole-payload-kind';
 import { mimeTypeForOleFile } from '../../utils/ole-utils';
 import { detectDigitalSignatures } from '../../utils/signature-detection';
 import {
@@ -492,10 +493,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				}
 				// Prefer the recovered inner file name; otherwise synthesise one
 				// from the element name and detected extension.
-				const fileName =
+				const originalName =
 					unwrapped.fileName ??
 					el.fileName ??
 					(el.oleName && el.oleFileExtension ? `${el.oleName}.${el.oleFileExtension}` : undefined);
+				const declared = await oleOfficeExtension(unwrapped.data);
+				const fileName = declared
+					? oleDownloadName(originalName ?? el.oleName, declared)
+					: originalName;
+				if (declared) el.oleFileExtension = declared;
 				const mimeType = mimeTypeForOleFile(fileName ?? `x.${el.oleFileExtension ?? 'bin'}`);
 				el.oleEmbeddedData = oleBytesToDataUrl(unwrapped.data, mimeType);
 				el.oleEmbeddedByteSize = unwrapped.data.length;

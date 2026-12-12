@@ -82,16 +82,16 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const shared = SharedPresentationSave.capture(this.zip, slides);
 		// `saveQueue` never rejects (the catch below), so a failed save does not hold up this one.
 		const run = this.saveQueue.then(async () => {
-			let success = false;
 			try {
 				shared?.prepare(this.slideMap);
 				const valid = withValidCustomShowIds(shared?.slides ?? slides, options);
 				const bytes = await this.saveNow(valid.slides, valid.options, shared, wrap);
+				this.finishOleChanges(true);
 				shared?.commit(valid.slides);
-				success = true;
 				return bytes;
-			} finally {
-				this.finishOleChanges(success);
+			} catch (error) {
+				this.finishOleChanges(false);
+				throw error;
 			}
 		});
 		this.saveQueue = run.catch(() => undefined);
@@ -466,8 +466,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		);
 		await this.processPendingChartUpdates([...slides, ...editedTemplates.values()]);
 		await this.ensureChartPartContentTypes();
-		await this.ensureOleEmbeddingContentTypes();
-		await this.processPendingOleContentUpdates();
 		await this.ensureDiagramPartContentTypes();
 		await this.processPendingSmartArtUpdates();
 		await this.applyCustomXmlPartsPreservation();
@@ -493,9 +491,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		await this.applyVbaProjectPreservation(outputFormat);
 		await this.stripDigitalSignatures();
 		await this.repairStructuralIdsBeforeExport(slides);
+		// Stage object metadata against the live format. A macro-free export
+		// must never feed its content type manifest back into the original.
+		const staged = await this.stageOleUpdates(this.zip);
 		const { archive, commit } = await this.prepareOutputArchive(
 			options?.outputFormat,
 			options?.vbaProject,
+			staged,
 		);
 
 		// ── Strict conformance conversion ────────────────────────

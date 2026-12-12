@@ -10,6 +10,8 @@ import { findAllOleObjNodes, olePayloadId } from '../../utils/ole-alternate-cont
 import { embeddedClipId } from './media-p14-extension-resolve';
 import { childByLocalName } from './image-a14-xml';
 import { embeddedSvgBlip, pictureBlipFill } from './picture-source-edit';
+import { isOleRelationshipType, olePartPath } from './save-shape-xml-ole';
+import { parseDataUrlToBytes } from '../../utils/data-url-utils';
 
 type PartRelationships = ReadonlyMap<string, Relationship>;
 
@@ -36,7 +38,29 @@ export function embeddedImagePath(
 				: embeddedSvgBlip(blip)?.['@_r:embed'] === id
 					? element.svgPath
 					: undefined;
-	return path && zip.file(path) ? path : undefined;
+	if (path && !zip.file(path)) {
+		// A pasted or shared element can carry its own bytes while its old
+		// relationship id already belongs to another image in this archive.
+		if (element.type === 'media') {
+			const poster = element.posterFrameData && parseDataUrlToBytes(element.posterFrameData);
+			if (poster && poster.bytes.length && ['png', 'jpg', 'jpeg'].includes(poster.extension)) {
+				delete element.posterFramePath;
+				return;
+			}
+		} else if (element.imageData && (element.imageDataEdited || !element.svgPath)) {
+			const image = parseDataUrlToBytes(element.imageData);
+			if (
+				image?.bytes.length &&
+				image.extension !== 'bin' &&
+				element.imageData.startsWith('data:image/')
+			) {
+				element.imageDataEdited = true;
+				return;
+			}
+		}
+		throw new Error(`Cannot save '${element.id}': missing local image part '${path}'.`);
+	}
+	return path;
 }
 
 /** The raw frame and the typed chart must resolve to one relationship. A missing
@@ -95,12 +119,14 @@ export function localAssetRelationship(
 	if (element.type === 'ole') {
 		const data = xmlChild(xmlChild(element.rawXml, 'a:graphic'), 'a:graphicData');
 		if (findAllOleObjNodes(data).some((node) => olePayloadId(node) === id)) {
-			const target = element.oleTarget ?? element.externalPath;
+			const target = element.isLinked
+				? (element.externalPath ?? element.oleTarget)
+				: element.oleTarget;
 			if (!target) throw new Error(`Cannot save '${element.id}': missing object target.`);
 			const matches = (rel: Relationship) => {
-				if (!/\/(?:oleObject|package)$/u.test(rel.type)) return false;
+				if (!isOleRelationshipType(rel.type)) return false;
 				if (rel.mode === 'External') return element.isLinked && rel.target === target;
-				const path = resolvePartPath(source, target);
+				const path = olePartPath(source, target);
 				return (
 					!element.isLinked && resolvePartPath(source, rel.target) === path && !!zip.file(path)
 				);

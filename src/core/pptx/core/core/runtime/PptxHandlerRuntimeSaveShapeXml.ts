@@ -34,6 +34,7 @@ import {
 	buildOleGraphicFrameXml,
 	OLE_IMAGE_RELATIONSHIP_TYPE,
 	OLE_OBJECT_RELATIONSHIP_TYPE,
+	olePartPath,
 	resolveOleEmbedRelationshipIdFromRels,
 } from './save-shape-xml-ole';
 
@@ -90,9 +91,21 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/** See `save-shape-xml-ole.ts`'s `resolveOleEmbedRelationshipIdFromRels`. */
 	protected resolveOleEmbedRelationshipId(
 		slideRelationships: XmlObject[],
-		oleTarget: string | undefined,
-	): string | undefined {
-		return resolveOleEmbedRelationshipIdFromRels(slideRelationships, oleTarget);
+		element: OlePptxElement,
+		source: string,
+	): string {
+		const target = element.isLinked
+			? (element.externalPath ?? element.oleTarget)
+			: element.oleTarget;
+		const id = resolveOleEmbedRelationshipIdFromRels(
+			slideRelationships,
+			target,
+			source,
+			element.isLinked,
+		);
+		if (!id || !target || (!element.isLinked && !this.zip.file(olePartPath(source, target))))
+			throw new Error(`Cannot find a unique file relationship for object '${element.id}'.`);
+		return id;
 	}
 
 	/** Constants are exposed so the element-writer mixin can reuse them. */

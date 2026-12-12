@@ -1,14 +1,12 @@
 import type { OlePptxElement, XmlObject } from '../../types';
 import { parseDataUrlToBytes } from '../../utils/data-url-utils';
 import { documentMimeType } from '../../../../embedding/storage';
+import { relativePartTarget } from '../../../../opc/clone-part-graph';
+import { RELATIONSHIP_TYPES } from '../../../../opc/relationship-types';
 import { officeMainTypeForExtension } from '../../../../opc/vba-content-types';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveOleContent';
 
-const OLE_OBJECT_RELATIONSHIP_TYPE =
-	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject';
-const PACKAGE_RELATIONSHIP_TYPE =
-	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/package';
 const DEFAULT_OLE_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.oleObject';
 
 function safeExtension(el: OlePptxElement, parsedExtension: string): string {
@@ -29,17 +27,10 @@ function dataUrlMimeType(dataUrl: string): string | undefined {
 }
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
-	private pendingOleContentTypes?: Map<string, string> | undefined;
-
-	protected override finishOleChanges(success: boolean): void {
-		this.pendingOleContentTypes = undefined;
-		super.finishOleChanges(success);
-	}
-
 	private nextOleEmbeddingPath(extension: string): string {
 		const used = new Set<number>();
 		const pattern = /^ppt\/embeddings\/oleObject(?<index>\d+)\.[^/]+$/iu;
-		for (const path of Object.keys(this.zip.files)) {
+		for (const path of [...Object.keys(this.zip.files), ...this.oleChanges.keys()]) {
 			const index = pattern.exec(path)?.groups?.index;
 			if (index) {
 				used.add(Number.parseInt(index, 10));
@@ -66,7 +57,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		const extension = safeExtension(el, parsed.extension);
 		const partPath = this.nextOleEmbeddingPath(extension);
-		this.zip.file(partPath, parsed.bytes);
 
 		const office = extension === 'xlsb' || !!officeMainTypeForExtension(extension);
 		const supplied = el.oleEmbeddedMimeType ?? dataUrlMimeType(el.oleEmbeddedData);
@@ -78,52 +68,30 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				? documentMimeType(partPath)
 				: (supplied ?? DEFAULT_OLE_CONTENT_TYPE);
 		const relationshipId = ctx.slideRelationshipRegistry.nextRelationshipId();
+		const target = relativePartTarget(ctx.slide.id, partPath);
 		ctx.slideRelationships.push({
 			'@_Id': relationshipId,
 			'@_Type':
 				office && contentType === documentMimeType(partPath)
-					? PACKAGE_RELATIONSHIP_TYPE
-					: OLE_OBJECT_RELATIONSHIP_TYPE,
-			'@_Target': `../embeddings/${partPath.slice(partPath.lastIndexOf('/') + 1)}`,
+					? RELATIONSHIP_TYPES.package
+					: RELATIONSHIP_TYPES.oleObject,
+			'@_Target': target,
 		});
-		(this.pendingOleContentTypes ??= new Map()).set(partPath, contentType);
+		this.oleChanges.set(partPath, {
+			targetPath: partPath,
+			source: ctx.slide.id,
+			newPayloadBytes: parsed.bytes,
+			createAs: contentType,
+		});
 		const frame = this.createOleGraphicFrameXml(el, relationshipId);
 		const graphic = frame['a:graphic'] as XmlObject;
 		const graphicData = graphic['a:graphicData'] as XmlObject;
 		const preview = el.previewImageData ? parseDataUrlToBytes(el.previewImageData) : undefined;
-		if (preview?.extension === 'png') {
-			this.writeOlePreviewImageSync(graphicData['p:oleObj'] as XmlObject, ctx, preview.bytes);
-		}
+		const previewId =
+			preview?.extension === 'png'
+				? this.writeOlePreviewImageSync(graphicData['p:oleObj'] as XmlObject, ctx, preview.bytes)
+				: undefined;
+		this.rememberOleEdit(el, ctx, previewId, { frame, source: ctx.slide.id, target });
 		return frame;
-	}
-
-	/** Register every authored OLE payload in the OPC content-type manifest. */
-	protected async ensureOleEmbeddingContentTypes(): Promise<void> {
-		const pending = this.pendingOleContentTypes;
-		this.pendingOleContentTypes = undefined;
-		if (!pending || pending.size === 0) {
-			return;
-		}
-		const xml = await this.zip.file('[Content_Types].xml')?.async('string');
-		if (!xml) {
-			return;
-		}
-		const data = this.parser.parse(xml) as XmlObject;
-		const root = (data['Types'] ?? {}) as XmlObject;
-		const overrides = Array.isArray(root['Override'])
-			? (root['Override'] as XmlObject[])
-			: root['Override']
-				? [root['Override'] as XmlObject]
-				: [];
-		const existing = new Set(overrides.map((entry) => String(entry['@_PartName'] ?? '')));
-		for (const [path, contentType] of pending) {
-			const partName = `/${path}`;
-			if (!existing.has(partName)) {
-				overrides.push({ '@_PartName': partName, '@_ContentType': contentType });
-			}
-		}
-		root['Override'] = overrides;
-		data['Types'] = root;
-		this.zip.file('[Content_Types].xml', this.builder.build(data));
 	}
 }

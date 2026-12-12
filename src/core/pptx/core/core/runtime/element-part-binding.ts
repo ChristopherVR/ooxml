@@ -22,6 +22,7 @@
 import type JSZip from 'jszip';
 import { withDiagramDrawingRelationship } from '../../../../diagram/write/cache';
 import { clonePart, relativePartTarget } from '../../../../opc/clone-part-graph';
+import { olePartPath } from './save-shape-xml-ole';
 import { ownsRelationshipTarget } from '../../../../opc/part-ownership';
 import { RELATIONSHIP_TYPES } from '../../../../opc/relationship-types';
 import {
@@ -208,7 +209,7 @@ export function applyPartBinding(
 	if (copy.type === 'group' && element.type === 'group') copy.children = element.children;
 	Object.assign(element, copy);
 	if (element.type === 'ole' && element.oleTarget && !element.isLinked) {
-		const part = resolvePartPath(source, element.oleTarget);
+		const part = olePartPath(source, element.oleTarget);
 		element.oleTarget = relativePartTarget(slidePath, copies.get(part) ?? part);
 	}
 	element.relationshipSourcePath = slidePath;
@@ -378,7 +379,7 @@ export async function bindElementParts(input: ElementPartBindingInput): Promise<
 				!!binding.targets?.size ||
 				!!envelope ||
 				(source !== slide.id && element.type === 'ole');
-			if (retarget || trackedChart || source !== slide.id) {
+			if (retarget || trackedChart || element.type === 'ole' || source !== slide.id) {
 				input.onBound?.(slide.id, element, binding);
 			}
 			if (retarget) {

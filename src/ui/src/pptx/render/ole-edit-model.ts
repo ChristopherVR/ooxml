@@ -42,13 +42,25 @@ export function resolveOleEditorKind(
 	}
 	switch (element.oleFileExtension?.toLowerCase()) {
 		case 'xlsx':
+		case 'xlam':
+		case 'xltm':
+		case 'xltx':
 		case 'xls':
 		case 'xlsm':
 			return 'sheet';
 		case 'docx':
+		case 'docm':
+		case 'dotx':
+		case 'dotm':
 		case 'doc':
 			return 'document';
 		case 'pptx':
+		case 'pptm':
+		case 'potx':
+		case 'potm':
+		case 'ppsx':
+		case 'ppsm':
+		case 'ppam':
 		case 'ppt':
 			return 'deck';
 		default:
@@ -116,5 +128,10 @@ export function buildOleContentUpdatePatch(updated: OlePptxElement): Partial<Ole
 		fileName: updated.fileName,
 		previewImageData: updated.previewImageData,
 		oleContentDirty: updated.oleContentDirty,
+		oleFileReplacement: updated.oleFileReplacement,
+		oleFileExtension: updated.oleFileExtension,
+		oleObjectType: updated.oleObjectType,
+		oleProgId: updated.oleProgId,
+		oleClsId: updated.oleClsId,
 	};
 }

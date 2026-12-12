@@ -214,6 +214,7 @@ export const SCALAR_ELEMENT_KEYS: ReadonlySet<string> = new Set([
 	// Set by in-place OLE content editing until the next save re-embeds the
 	// payload (`ole-edit-commit.ts` in `ooxml-core/pptx`); a plain flag.
 	'oleContentDirty',
+	'oleFileReplacement',
 	// GroupPptxElement: exact EMU for the group's own `a:chOff`/`a:chExt`
 	// (child coordinate space). See `group-xfrm-preservation.ts` in
 	// `ooxml-core/pptx`.

@@ -1,3 +1,5 @@
+import { RELATIONSHIP_TYPES } from '../../../../opc/relationship-types';
+import { resolvePartPath } from '../../../../opc/relationships';
 import { XmlObject } from '../../types';
 import type { OlePptxElement } from '../../types';
 import { findAllOleObjNodes } from '../../utils/ole-alternate-content';
@@ -7,14 +9,26 @@ import { oleUpdateAutomaticAttr } from '../builders/ole-update-automatic';
  * Relationship type for embedded / linked OLE binary parts.
  * (`http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject`).
  */
-export const OLE_OBJECT_RELATIONSHIP_TYPE =
-	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject';
+export const OLE_OBJECT_RELATIONSHIP_TYPE = RELATIONSHIP_TYPES.oleObject;
+
+export function isOleRelationshipType(type: unknown): boolean {
+	return (
+		type === OLE_OBJECT_RELATIONSHIP_TYPE ||
+		type === RELATIONSHIP_TYPES.package ||
+		type === 'http://purl.oclc.org/ooxml/officeDocument/relationships/oleObject' ||
+		type === 'http://purl.oclc.org/ooxml/officeDocument/relationships/package'
+	);
+}
+
+/** The SDK also accepts package paths such as ppt/embeddings/oleObject1.bin. */
+export function olePartPath(source: string, target: string): string {
+	return resolvePartPath(source, target.startsWith('ppt/') ? '/' + target : target);
+}
 
 /**
  * Relationship type for image parts (used for OLE preview blip).
  */
-export const OLE_IMAGE_RELATIONSHIP_TYPE =
-	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
+export const OLE_IMAGE_RELATIONSHIP_TYPE = RELATIONSHIP_TYPES.image;
 
 /**
  * URI for OLE objects in `<a:graphicData>`.
@@ -32,13 +46,7 @@ const OLE_GRAPHIC_DATA_URI = 'http://schemas.openxmlformats.org/presentationml/2
  *
  * The caller (`processSlideElement`) is responsible for ensuring the
  * embed / preview-image relationships referenced from `r:id` / `r:embed`
- * exist in the slide's rels file. This method does not register them
- * itself because the typed model does not currently carry the binary
- * payload: the binary part must already be in the package (loaded from
- * the original file). A fully-fabricated SDK OLE element therefore
- * still requires the consumer to attach the binary out-of-band; this
- * method simply emits a schema-valid envelope referencing the
- * specified relationship ID.
+ * exist in the slide's rels file. This function only emits the frame.
  */
 export function buildOleGraphicFrameXml(
 	el: OlePptxElement,
@@ -163,6 +171,8 @@ function applyOleTypedFieldUpdatesToNode(oleObj: XmlObject, el: OlePptxElement):
 	}
 	if (el.oleClsId) {
 		oleObj['@_classid'] = el.oleClsId;
+	} else if (el.oleFileReplacement) {
+		delete oleObj['@_classid'];
 	}
 	if (el.oleShowAsIcon !== undefined) {
 		oleObj['@_showAsIcon'] = el.oleShowAsIcon ? '1' : '0';
@@ -216,35 +226,25 @@ function applyOleTypedFieldUpdatesToNode(oleObj: XmlObject, el: OlePptxElement):
 	}
 }
 
-/** Look up the existing OLE binary relationship ID for this slide, if any. */
+/** An object without a frame can only reuse an unambiguous, exact relationship. */
 export function resolveOleEmbedRelationshipIdFromRels(
 	slideRelationships: XmlObject[],
 	oleTarget: string | undefined,
+	source = 'ppt/slides/slide1.xml',
+	external = false,
 ): string | undefined {
-	if (!oleTarget) {
-		return undefined;
-	}
-	const normalisedTarget = oleTarget.replace(/^ppt\//u, '../').replace(/^\/+/u, '');
-	const lowerTarget = normalisedTarget.toLowerCase();
+	if (!oleTarget) return;
+	const expected = external ? oleTarget : olePartPath(source, oleTarget);
+	let match: string | undefined;
 	for (const rel of slideRelationships) {
-		const relType = String(rel?.['@_Type'] || '');
-		if (relType !== OLE_OBJECT_RELATIONSHIP_TYPE) {
-			continue;
-		}
-		const target = String(rel?.['@_Target'] || '')
-			.toLowerCase()
-			.trim();
-		if (target === lowerTarget || target.endsWith(lowerTarget) || lowerTarget.endsWith(target)) {
-			const relId = String(rel?.['@_Id'] || '').trim();
-			if (relId.length > 0) {
-				return relId;
-			}
-		}
+		if (!isOleRelationshipType(rel['@_Type'])) continue;
+		if ((rel['@_TargetMode'] === 'External') !== external) continue;
+		const target = rel['@_Target'];
+		if (typeof target !== 'string' || !target) continue;
+		if ((external ? target : resolvePartPath(source, target)) !== expected) continue;
+		const id = String(rel['@_Id'] ?? '').trim();
+		if (!id || match) return;
+		match = id;
 	}
-	// Fallback: first OLE relationship on the slide.
-	const fallback = slideRelationships.find(
-		(rel) => String(rel?.['@_Type'] || '') === OLE_OBJECT_RELATIONSHIP_TYPE,
-	);
-	const fallbackId = String(fallback?.['@_Id'] || '').trim();
-	return fallbackId.length > 0 ? fallbackId : undefined;
+	if (match && slideRelationships.filter((rel) => rel['@_Id'] === match).length === 1) return match;
 }

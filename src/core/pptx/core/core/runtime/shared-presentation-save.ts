@@ -5,6 +5,7 @@ import { remapPartPaths } from '../builders/duplicate-slide-parts';
 import { applyPartBinding, type Binding } from './element-part-binding';
 import { elementRelationshipIds, type EnvelopeCopies } from './element-relationship-ids';
 import { packageSaveCopy } from './package-save-copy';
+import { olePartPath } from './save-shape-xml-ole';
 import { SlideFingerprintPass } from './slide-fingerprint';
 
 interface LocalSlide {
@@ -58,7 +59,10 @@ function copySlide(slide: PptxSlide): PptxSlide {
 export class SharedPresentationSave {
 	private readonly copies = new Map<string, ReadonlyMap<string, string>>();
 	private readonly bindings = new Map<string, Map<string, Binding>>();
-	private readonly charts = new Map<PptxElement, { slide: string; key: string; path: string }>();
+	private readonly allocations = new Map<
+		PptxElement,
+		{ slide: string; key: string; path: string }
+	>();
 	private readonly submitted: { id: string; fingerprint: string }[] = [];
 
 	private constructor(
@@ -102,7 +106,7 @@ export class SharedPresentationSave {
 	}
 
 	recordBinding(slide: string, element: PptxElement, binding: Binding): void {
-		const restored = this.charts.get(element);
+		const restored = this.allocations.get(element);
 		if (restored && !binding.renames.size && !binding.copies.size) return;
 		let bindings = this.bindings.get(slide);
 		if (!bindings) this.bindings.set(slide, (bindings = new Map()));
@@ -122,9 +126,8 @@ export class SharedPresentationSave {
 		}
 		const key = bindingKey(element);
 		bindings.set(key, binding);
-		if (element.type === 'chart' && element.chartData?.chartPartPath) {
-			this.charts.set(element, { slide, key, path: element.chartData.chartPartPath });
-		}
+		const path = ownedPath(element, slide);
+		if (path) this.allocations.set(element, { slide, key, path });
 	}
 
 	private restoreBindings(
@@ -165,11 +168,9 @@ export class SharedPresentationSave {
 	}
 
 	commit(slides: readonly PptxSlide[]): void {
-		// A chart family switch happens after binding and reallocates the part while
-		// retaining its relationship. Carry that last allocation into the next edit.
-		for (const [element, original] of this.charts) {
-			if (element.type !== 'chart') continue;
-			const path = element.chartData?.chartPartPath;
+		// Chart family changes and Replace File can move an owned part after binding.
+		for (const [element, original] of this.allocations) {
+			const path = ownedPath(element, original.slide);
 			const bindings = this.bindings.get(original.slide);
 			const binding = bindings?.get(original.key);
 			if (
@@ -192,4 +193,11 @@ export class SharedPresentationSave {
 		}
 		localSlides.set(this.zip, next);
 	}
+}
+
+function ownedPath(element: PptxElement, slide: string): string | undefined {
+	if (element.type === 'chart') return element.chartData?.chartPartPath;
+	if (element.type === 'ole' && !element.isLinked && element.oleTarget)
+		return olePartPath(element.relationshipSourcePath ?? slide, element.oleTarget);
+	return undefined;
 }

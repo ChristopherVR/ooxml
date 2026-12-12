@@ -11,6 +11,8 @@
  *
  * @module ole-payload-kind
  */
+import { inspectVbaPackageBytes } from '../../../opc/vba-edit-apply';
+import { officeFileExtension } from '../../../opc/vba-content-types';
 import { openNestedZip } from './zip-open';
 
 import { isOle2CompoundFile } from './ole-embedded-extract';
@@ -32,6 +34,33 @@ function isZipMagic(bytes: Uint8Array): boolean {
 		return false;
 	}
 	return ZIP_MAGIC.every((byte, i) => bytes[i] === byte);
+}
+
+/** Keep the package type on download even when an outer object has a stale name. */
+export async function oleOfficeExtension(bytes: Uint8Array): Promise<string | undefined> {
+	if (!isZipMagic(bytes)) return;
+	try {
+		const { mainContentType } = await inspectVbaPackageBytes(bytes);
+		return mainContentType?.toLowerCase() ===
+			'application/vnd.ms-excel.sheet.binary.macroenabled.main'
+			? 'xlsb'
+			: officeFileExtension(mainContentType);
+	} catch {
+		// Arbitrary ZIPs and unsupported packages remain available as opaque files.
+		return undefined;
+	}
+}
+
+export function oleDownloadName(
+	name: string | undefined,
+	extension: string | undefined,
+): string | undefined {
+	if (!extension || name?.toLowerCase().endsWith('.' + extension)) return name;
+	const base = name
+		?.split(/[\\/]/)
+		.pop()
+		?.replace(/\.[^.]*$/u, '');
+	return `${base || 'Object'}.${extension}`;
 }
 
 /**
