@@ -17,6 +17,7 @@ import {
 	type FieldCodeDisplay,
 } from 'ooxml-core/docx/layout';
 import { createCanvasMeasurer } from './canvas-measurer';
+import { applyPrintPageFill } from './print-page-fill';
 import {
 	renderPrintLayout,
 	type PictureUrl,
@@ -243,6 +244,7 @@ export function createPrintLayoutController(
 		const pageColor = displayedPageColor(model);
 		if (pageColor) handle.element.style.setProperty('--dve-page-color', `#${pageColor}`);
 		else handle.element.style.removeProperty('--dve-page-color');
+		applyPrintPageFill(handle.element, model, pictureUrl);
 		pageSheets = [...handle.element.querySelectorAll<HTMLElement>('.dve-print-page')];
 		version++;
 		pagePositionDirty = true;

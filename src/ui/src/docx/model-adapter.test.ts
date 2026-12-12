@@ -169,3 +169,22 @@ describe('paragraph line breaks and spacing adapter', () => {
 		});
 	});
 });
+
+it('keeps the page fill until the page colour changes', () => {
+	const model = {
+		...createDocument(),
+		pageColor: 'FFCC00',
+		pageFill: {
+			kind: 'picture' as const,
+			partName: 'word/media/image1.png',
+			contentType: 'image/png',
+			tile: true,
+		},
+	};
+	const doc = modelToDoc(model);
+	expect(docToModel(doc, model, doc).pageFill).toEqual(model.pageFill);
+	const recoloured = doc.type.create({ ...doc.attrs, pageColor: '00FF00' }, doc.content);
+	expect(docToModel(recoloured, model, doc).pageFill).toBeUndefined();
+	const cleared = doc.type.create({ ...doc.attrs, pageColor: null }, doc.content);
+	expect(docToModel(cleared, model, doc).pageFill).toBeUndefined();
+});

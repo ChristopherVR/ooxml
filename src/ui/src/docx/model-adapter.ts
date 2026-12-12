@@ -186,6 +186,15 @@ function withDocumentInformation<T extends Partial<DocumentModel>>(
  * references show. Word renumbers notes after every insertion or deletion; the numbers are not in
  * the file (only the note ids are), so the paragraph keeps its model, and with it its source.
  */
+/** Whether the editor still has the page colour the model was loaded or last converted with. */
+function pageColorKept(prior: DocumentModel, attrs: ProseMirrorNode['attrs']): boolean {
+	return (
+		(attrs.pageColor ?? null) === (prior.pageColor ?? null) &&
+		JSON.stringify(attrs.pageColor ? (attrs.pageColorTheme ?? null) : null) ===
+			JSON.stringify(prior.pageColor ? (prior.pageColorTheme ?? null) : null)
+	);
+}
+
 function onlyNoteNumbersDiffer(node: ProseMirrorNode, previous: ProseMirrorNode): boolean {
 	if (node === previous) return true;
 	if (!node.sameMarkup(previous) || node.childCount !== previous.childCount) return false;
@@ -506,6 +515,7 @@ function convertDocToModel(
 		trackMoves: _trackMoves,
 		pageColor: _pageColor,
 		pageColorTheme: _pageColorTheme,
+		pageFill: priorPageFill,
 		autoHyphenation: _hyphenation,
 		mailMerge: priorMailMerge,
 		...kept
@@ -559,6 +569,8 @@ function convertDocToModel(
 		...(doc.attrs.pageColor && doc.attrs.pageColorTheme
 			? { pageColorTheme: structuredClone(doc.attrs.pageColorTheme as ThemeColorReference) }
 			: {}),
+		// Saving a new page colour replaces w:background, and its fill with it.
+		...(priorPageFill && pageColorKept(prior, doc.attrs) ? { pageFill: priorPageFill } : {}),
 		...(doc.attrs.autoHyphenation ? { autoHyphenation: true } : {}),
 		...(sections ? { sections } : {}),
 		page: {

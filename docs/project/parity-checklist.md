@@ -2082,8 +2082,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** Print Layout and PDF paint hard-edged scaled outer shadows on ordinary pictures.
       Both PDF paths match Word's page count, text lines and raster for the opaque-picture case
       `tdf133473.docx` under the corpus tolerance.
-- [ ] **P2** Non-solid page backgrounds (VML gradient, pattern and picture fills) are preserved
-      but not painted (`docx/page-background.ts`).
+- [x] **P2** Non-solid page backgrounds (VML gradient and picture fills) were preserved but not
+      painted: `w:background/v:background/v:fill` gradients, textures (tiled) and pictures
+      (stretched) are now read into `pageFill` and painted over the page colour in Print Layout
+      and the PDF export; a changed page colour drops the fill, as the save replaces
+      `w:background`. The PDF draws a rectangular radial gradient as a circular one and says so.
+      Evidence: `src/core/docx/page-fill.test.ts`,
+      `src/core/docx/pdf-export/export-pdf-page-fill.test.ts`,
+      `src/ui/src/docx/print-page-fill.test.ts`, `src/ui/src/docx/model-adapter.test.ts`.
+- [ ] **P2** Pattern page backgrounds (`v:fill type="pattern"`) are preserved but show the page
+      colour: Word recolours the pattern bitmap with the fill's two colours (`docx/page-fill.ts`).
+- [ ] **P2** Verify gradient, texture and picture page fills against Word's own rendering (tile
+      size at the picture's resolution, radial gradient profiles, picture aspect).
 
 ### Editing and behaviour
 

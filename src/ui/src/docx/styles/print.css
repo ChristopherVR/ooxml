@@ -17,6 +17,10 @@
 	position: relative;
 	flex: none;
 	background: var(--dve-page-color, var(--office-paper, #fff));
+	/* A gradient, texture or picture page fill over the colour (print-page-fill.ts). */
+	background-image: var(--dve-page-image, none);
+	background-size: var(--dve-page-image-size, 100% 100%);
+	background-repeat: var(--dve-page-image-repeat, no-repeat);
 	color: #202124;
 	box-shadow:
 		0 1px 3px #20212430,

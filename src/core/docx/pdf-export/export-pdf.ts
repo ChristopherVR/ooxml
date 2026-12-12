@@ -63,6 +63,7 @@ import {
 import { DocxPdfText } from './pdf-text';
 import { cssRgba } from './pdf-css-color';
 import { displayedPageColor } from '../page-background';
+import { preparePdfPageFill } from './pdf-page-fill';
 import { roundWordPdfAdvance, wordPdfPt } from './pdf-units';
 import { pairKerning } from '../../text/truetype/kerning';
 import type { PdfAProfile } from '../../pdf/write/pdf-archive';
@@ -460,6 +461,10 @@ export async function exportDocxPdf(
 	pictures.drawings.hooks = hooks;
 	const pages: PdfVectorPage[] = [];
 	const background = cssRgba(displayedPageColor(projected.model));
+	const pageFill = await preparePdfPageFill(projected.model.pageFill, {
+		partResource: (partName) => pictures.partResource(partName),
+		note: (message) => report.note(message),
+	});
 	for (const index of indices) {
 		signal?.throwIfAborted();
 		const page = layout.pages[index]!;
@@ -478,6 +483,11 @@ export async function exportDocxPdf(
 			pdf.rect(0, 0, pdf.width, pdf.height);
 			pdf.op('f');
 			pdf.restore();
+			if (hooks.tagger.enabled) pdf.endMarked();
+		}
+		if (pageFill) {
+			if (hooks.tagger.enabled) pdf.beginArtifact('Layout');
+			pageFill(pdf);
 			if (hooks.tagger.enabled) pdf.endMarked();
 		}
 		const shrink = hooks.options.balloons?.frame(page);

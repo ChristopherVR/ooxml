@@ -44,6 +44,7 @@ import {
 	parseTrackChangesFromRoot,
 } from './settings';
 import { parsePageBackground, parsePageBackgroundTheme } from './page-background';
+import { parsePageFill } from './page-fill';
 import { parseRunStyleCatalog } from './character-styles';
 import { readLatentStyles } from './latent-styles';
 import { parseTableStyleCatalog } from './table-styles';
@@ -391,6 +392,8 @@ export async function readPackage(
 	if (pageColor) model.pageColor = pageColor;
 	const pageColorTheme = pageColor && parsePageBackgroundTheme(document.documentElement);
 	if (pageColorTheme && model.theme) model.pageColorTheme = pageColorTheme;
+	const pageFill = parsePageFill(document.documentElement, drawings);
+	if (pageFill) model.pageFill = pageFill;
 	model.warnings.push(...parts.warnings);
 	if (
 		blocks.some(
@@ -463,6 +466,7 @@ export async function readPackage(
 	const imagePartNames = picturePartNames(pictureBlocks);
 	const pictureBullets = Object.values(model.numberingCatalog?.pictureBullets ?? {});
 	for (const bullet of pictureBullets) imagePartNames.add(bullet.partName);
+	if (model.pageFill?.kind === 'picture') imagePartNames.add(model.pageFill.partName);
 	const media = new Map<string, Uint8Array>();
 	if (imagePartNames.size > 0) {
 		const entries = await Promise.all(

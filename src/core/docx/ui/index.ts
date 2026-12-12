@@ -139,5 +139,6 @@ export { paragraphMarkRevision } from './review-paragraph-marks';
 export * from './table-cell-marks';
 export * from '../border-theme';
 export { displayedPageColor } from '../page-background';
+export { pageGradientSvg, type PageFill } from '../page-fill';
 export * from './track-table-rows';
 export * from './review-table-rows';

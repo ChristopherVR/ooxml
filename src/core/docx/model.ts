@@ -12,6 +12,7 @@ import type { ParagraphStyleCatalog } from './model-paragraph';
 import type { NumberingCatalog } from './numbering-model';
 import type { DocxLoadLimits } from './package-limits';
 import type { ThemeColorReference } from './theme-model';
+import type { PageFill } from './page-fill';
 import type { SignedTwips, Twips } from './units';
 export type { Revision, TextRun } from './model-run';
 export type {
@@ -249,6 +250,12 @@ export interface DocumentModel {
 	 * theme change, and `pageColor` is its cached value. Saved only while it resolves to `pageColor`.
 	 */
 	pageColorTheme?: ThemeColorReference;
+	/**
+	 * The gradient, texture or picture page fill (`w:background/v:background/v:fill`), painted over
+	 * `pageColor`; read-only. Saving a changed page colour replaces `w:background`, so a caller that
+	 * changes the colour clears this too.
+	 */
+	pageFill?: PageFill;
 	footnotes?: Note[];
 	/** Saved Word layout compatibility mode; native mode15 footnotes use independent columns. */
 	compatibilityMode?: number;
