@@ -83,6 +83,7 @@ export interface ExportPdfOptions {
 	to?: number;
 	/** Explicit 0-based slide indexes (the current slide); overrides `from`/`to` (vector export). */
 	slideIndexes?: readonly number[];
+	orderedSlideIndexes?: readonly number[];
 	/** `pictures` writes one image per slide (the compatibility export); default from the options. */
 	mode?: PdfExportSettings['mode'];
 	/** Told what the vector PDF approximated (effects drawn as pictures, substituted fonts). */
@@ -163,6 +164,7 @@ export function useExport(options: UseExportOptions): UseExportResult {
 						...(opts.from !== undefined ? { from: opts.from } : {}),
 						...(opts.to !== undefined ? { to: opts.to } : {}),
 						...(opts.slideIndexes ? { slideIndexes: opts.slideIndexes } : {}),
+						...(opts.orderedSlideIndexes ? { orderedSlideIndexes: opts.orderedSlideIndexes } : {}),
 						...(signal ? { signal } : {}),
 						...(onProgress ? { onProgress } : {}),
 					},

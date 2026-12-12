@@ -3212,7 +3212,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       picture's content to about 0.87 of its place, so pictures cropped the wrong region), and
       leaves the editor's action badges and link tooltips out (`render/export-clone.ts`). The
       14-slide test deck went from about 10.5 s to 0.7 s per slide locally (109 s to 8 s).
-- [ ] **P2** Save as PDF options lack Selection and custom-show ranges, Publish what (handouts,
+- [x] **P2** PDF options export named custom shows in authored order with repeats, skipping
+      hidden members as desktop PowerPoint does.
+- [ ] **P2** Save as PDF options lack Selection, Publish what (handouts,
       notes pages, outline), document properties, accessibility structure tags, PDF/A and
       bitmap-text options; "Save slides as pictures" has no options step and writes every slide.
 - [x] **P2** Table cells: explicit `bold: false` (`b="0"`) inside bold cells emits normal weight

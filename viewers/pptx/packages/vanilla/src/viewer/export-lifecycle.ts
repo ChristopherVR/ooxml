@@ -207,18 +207,12 @@ export function createExportLifecycle(deps: ExportLifecycleDeps): ExportLifecycl
 			const selection = await choosePdfExportSelection(deps.getModalHost?.() ?? deps.container, {
 				settings: deps.getPdfExportSettings?.() ?? { mode: 'vector', includeHiddenSlides: false },
 				slides: state.slides,
+				customShows: state.customShows,
 				currentSlide: state.currentSlide,
 				translate: deps.getTranslator(),
 			});
 			if (selection === null) return;
-			await progressUi.runPdf({
-				...(selection.includeHiddenSlides !== undefined
-					? { includeHiddenSlides: selection.includeHiddenSlides }
-					: {}),
-				...(selection.from !== undefined ? { from: selection.from } : {}),
-				...(selection.to !== undefined ? { to: selection.to } : {}),
-				...(selection.slideIndexes ? { slideIndexes: selection.slideIndexes } : {}),
-			});
+			await progressUi.runPdf(selection);
 		},
 		exportJson: () => controller.exportJson(),
 		exportGif: (options) => progressUi.runGif(options),

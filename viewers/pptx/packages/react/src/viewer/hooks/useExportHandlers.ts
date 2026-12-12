@@ -139,12 +139,14 @@ export function useExportHandlers(input: UseExportHandlersInput): ExportHandlers
 	const pdfInputRef = useRef({
 		settings: pdfExportSettings ?? { mode: 'vector' as const, includeHiddenSlides: false },
 		slides,
+		customShows,
 		canvasSize,
 		slideSize: slideSizeEmu,
 	});
 	pdfInputRef.current = {
 		settings: pdfExportSettings ?? { mode: 'vector', includeHiddenSlides: false },
 		slides,
+		customShows,
 		canvasSize,
 		slideSize: slideSizeEmu,
 	};
@@ -161,6 +163,7 @@ export function useExportHandlers(input: UseExportHandlersInput): ExportHandlers
 		const selection = await choosePdfExportSelection(host.input.pdfExportContainerRef?.current, {
 			settings: pdfInputRef.current.settings,
 			slides: pdfInputRef.current.slides,
+			customShows: pdfInputRef.current.customShows,
 			currentSlide: activeSlideIndex,
 			translate: host.t,
 		});

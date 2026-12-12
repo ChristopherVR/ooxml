@@ -133,6 +133,7 @@ export class ViewerExportService {
 		const selection = await choosePdfExportSelection(host.pdfOptionsContainer?.(), {
 			settings: host.pdfExportSettings?.() ?? { mode: 'vector', includeHiddenSlides: false },
 			slides: host.slides?.() ?? host.mergedSlides(),
+			customShows: this.loader.customShows?.(),
 			currentSlide: host.activeSlideIndex(),
 			translate: (key, params) => this.translate.instant(key, params),
 		});

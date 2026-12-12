@@ -120,6 +120,7 @@ export function buildExportNotesCluster(deps: ExportNotesClusterDeps): ExportNot
 			choosePdfExportSelection(deps.getRootEl(), {
 				settings: deps.getPdfExportSettings?.() ?? { mode: 'vector', includeHiddenSlides: false },
 				slides: editor.renderedSlides,
+				customShows: editor.customShows,
 				currentSlide: viewer.current,
 				translate: (key, params) => deps.t(key, params),
 			}),

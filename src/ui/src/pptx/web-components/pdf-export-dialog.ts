@@ -4,7 +4,7 @@ import {
 	resolvePdfExportSelection,
 	validatePdfExportChoice,
 } from '../render/pdf-export-range';
-import type { PdfExportChoice } from '../render/pdf-export-range';
+import type { PdfExportChoice, PdfExportCustomShow } from '../render/pdf-export-range';
 import type { PdfSlideSelection } from '../export/pdf-vector-select';
 import { createInsertDialogFrame } from '../../dialog/insert-dialog-frame';
 import type { InsertDialogFrame } from '../../dialog/insert-dialog-frame';
@@ -28,6 +28,7 @@ export interface PptxUiPdfExportDialogElement extends HTMLElement {
 	open: boolean;
 	/** The deck's slides (only `hidden` is read), for the range check. */
 	slides: readonly { hidden?: boolean }[];
+	customShows: readonly PdfExportCustomShow[];
 	/** 0-based index of the current slide. */
 	currentSlide: number;
 	/** "Include hidden slides" when the dialog opens (Options > Advanced > Save as PDF). */
@@ -40,6 +41,7 @@ const FALLBACK: Record<string, string> = {
 	'pptx.pdfExport.dialog.range': 'Range',
 	'pptx.pdfExport.dialog.all': 'All',
 	'pptx.pdfExport.dialog.current': 'Current slide',
+	'pptx.pdfExport.dialog.customShow': 'Custom show',
 	'pptx.pdfExport.dialog.slides': 'Slides',
 	'pptx.pdfExport.dialog.from': 'From:',
 	'pptx.pdfExport.dialog.to': 'To:',
@@ -47,6 +49,7 @@ const FALLBACK: Record<string, string> = {
 	'pptx.pdfExport.dialog.export': 'Export',
 	'pptx.pdfExport.dialog.rangeInvalid': 'Enter slide numbers from 1 to {{count}}.',
 	'pptx.pdfExport.dialog.rangeEmpty': 'There are no slides to export in this range.',
+	'pptx.pdfExport.dialog.customShowEmpty': 'This custom show has no visible slides to export.',
 	'pptx.common.cancel': 'Cancel',
 	'pptx.smartart.close': 'Close',
 };
@@ -71,6 +74,7 @@ export function definePptxPdfExportDialog(registry: CustomElementRegistry): void
 		#body: PdfExportDialogBody | undefined;
 		#translate: PdfExportDialogTranslate | undefined;
 		#slides: readonly { hidden?: boolean }[] = [];
+		#customShows: readonly PdfExportCustomShow[] = [];
 		#current = 0;
 		#includeHidden = false;
 		/** The user changed a control since the dialog opened; until then new inputs re-seed it. */
@@ -88,6 +92,14 @@ export function definePptxPdfExportDialog(registry: CustomElementRegistry): void
 		}
 		set slides(value: readonly { hidden?: boolean }[]) {
 			this.#slides = value ?? [];
+			this.#reseed();
+		}
+		get customShows(): readonly PdfExportCustomShow[] {
+			return this.#customShows;
+		}
+		set customShows(value: readonly PdfExportCustomShow[]) {
+			this.#customShows = value;
+			this.#body?.setCustomShows(value);
 			this.#reseed();
 		}
 		get currentSlide(): number {
@@ -149,6 +161,7 @@ export function definePptxPdfExportDialog(registry: CustomElementRegistry): void
 				() => this.#export(),
 			);
 			this.#body = body;
+			body.setCustomShows(this.#customShows);
 			this.#frame = createInsertDialogFrame(
 				this,
 				body.element,
@@ -170,6 +183,7 @@ export function definePptxPdfExportDialog(registry: CustomElementRegistry): void
 				range: this.#text('pptx.pdfExport.dialog.range'),
 				all: this.#text('pptx.pdfExport.dialog.all'),
 				current: this.#text('pptx.pdfExport.dialog.current'),
+				customShow: this.#text('pptx.pdfExport.dialog.customShow'),
 				slides: this.#text('pptx.pdfExport.dialog.slides'),
 				from: this.#text('pptx.pdfExport.dialog.from'),
 				to: this.#text('pptx.pdfExport.dialog.to'),
@@ -185,7 +199,12 @@ export function definePptxPdfExportDialog(registry: CustomElementRegistry): void
 			if (!body || !frame) {
 				return undefined;
 			}
-			const error = validatePdfExportChoice(body.read(), this.#slides, this.#current);
+			const error = validatePdfExportChoice(
+				body.read(),
+				this.#slides,
+				this.#current,
+				this.#customShows,
+			);
 			const message = error
 				? this.#text(`pptx.pdfExport.dialog.${error}`, { count: this.#slides.length })
 				: undefined;
@@ -245,7 +264,10 @@ export function definePptxPdfExportDialog(registry: CustomElementRegistry): void
 			const choice = body.read();
 			this.dispatchEvent(
 				new CustomEvent<PdfExportDialogDetail>('pdf-export-confirm', {
-					detail: { choice, selection: resolvePdfExportSelection(choice, this.#current) },
+					detail: {
+						choice,
+						selection: resolvePdfExportSelection(choice, this.#current, this.#customShows),
+					},
 					bubbles: true,
 					composed: true,
 				}),

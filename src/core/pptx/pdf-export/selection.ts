@@ -8,6 +8,7 @@ export function selectPptxPdfSlides(
 	slides: readonly { hidden?: boolean }[],
 	selection: PptxPdfSelection = 'all',
 	includeHidden = false,
+	preserveRepeatedSlides = false,
 ): number[] {
 	const length = slides.length;
 	const indices = slides.map((_, index) => index);
@@ -26,5 +27,6 @@ export function selectPptxPdfSlides(
 	}
 	if (selection.some((index) => !isIndex(index, length)))
 		throw new RangeError('A slide index is outside the presentation.');
-	return [...new Set(selection)].filter((index) => includeHidden || !slides[index]?.hidden);
+	const ordered = preserveRepeatedSlides ? selection : [...new Set(selection)];
+	return ordered.filter((index) => includeHidden || !slides[index]?.hidden);
 }

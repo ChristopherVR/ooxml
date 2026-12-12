@@ -99,6 +99,7 @@ export async function exportSlidesVectorPdf(
 	const { bytes, pages } = await writePptxPdfPages({
 		data: { ...options.canvasSize, ...slideSize, slides: options.slides },
 		indexes,
+		preserveRepeatedSlides: options.orderedSlideIndexes !== undefined,
 		title: options.title,
 		signal: options.signal,
 		onProgress: options.onProgress,

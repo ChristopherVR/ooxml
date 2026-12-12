@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { choosePdfExportSelection, registerPptxWebControls } from './index';
 import type { PptxUiPdfExportDialogElement } from './index';
+import type { PptxUiSelectElement } from './select-value';
 
 beforeAll(registerPptxWebControls);
 afterEach(() => document.body.replaceChildren());
@@ -163,4 +164,25 @@ describe('choosePdfExportSelection', () => {
 		).resolves.toEqual({});
 		expect(container.childElementCount).toBe(0);
 	});
+});
+
+it('offers the named show and keeps ordered repetitions while excluding hidden members', async () => {
+	const host = dialog();
+	Object.assign(host, {
+		customShows: [{ id: '0', name: 'Inert custom sequence', slideIndexes: [3, 1, 0, 3] }],
+	});
+	host.includeHiddenSlides = true;
+	host.open = true;
+	const confirmed = vi.fn();
+	host.addEventListener('pdf-export-confirm', (event) => confirmed((event as CustomEvent).detail));
+	pick(host, 'customShow');
+	const shows = byTestId<PptxUiSelectElement>(host, 'pptx-pdf-export-custom-show');
+	expect(shows.options[0]?.textContent).toBe('Inert custom sequence');
+	expect(shows.value).toBe('0');
+	footerButton(host, 'insert').click();
+	expect(confirmed).toHaveBeenCalledExactlyOnceWith(
+		expect.objectContaining({
+			selection: { orderedSlideIndexes: [3, 1, 0, 3], includeHiddenSlides: false },
+		}),
+	);
 });

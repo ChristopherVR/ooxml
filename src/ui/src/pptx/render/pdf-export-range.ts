@@ -6,18 +6,25 @@
  */
 import { selectPdfSlides, type PdfSlideSelection } from '../export/pdf-vector-select';
 
-export type PdfExportRange = 'all' | 'current' | 'slides';
+export type PdfExportRange = 'all' | 'current' | 'slides' | 'customShow';
+
+export interface PdfExportCustomShow {
+	id: string;
+	name: string;
+	slideIndexes: readonly number[];
+}
 
 /** What the PDF options dialog asks. Slide numbers are 1-based. */
 export interface PdfExportChoice {
 	range: PdfExportRange;
+	customShowId?: string;
 	from: number;
 	to: number;
 	includeHiddenSlides: boolean;
 }
 
 /** Why a choice cannot be exported (a dictionary key suffix under `pptx.pdfExport.dialog.`). */
-export type PdfExportChoiceError = 'rangeInvalid' | 'rangeEmpty';
+export type PdfExportChoiceError = 'rangeInvalid' | 'rangeEmpty' | 'customShowEmpty';
 
 /** The choice the dialog opens with: every slide, hidden ones as Options > Advanced says. */
 export function initialPdfExportChoice(
@@ -34,10 +41,17 @@ export function initialPdfExportChoice(
 export function resolvePdfExportSelection(
 	choice: PdfExportChoice,
 	currentIndex: number,
+	customShows: readonly PdfExportCustomShow[] = [],
 ): PdfSlideSelection {
 	switch (choice.range) {
 		case 'current':
 			return { slideIndexes: [Math.max(0, Math.floor(currentIndex))], includeHiddenSlides: true };
+		case 'customShow':
+			return {
+				orderedSlideIndexes:
+					customShows.find((show) => show.id === choice.customShowId)?.slideIndexes ?? [],
+				includeHiddenSlides: false,
+			};
 		case 'slides':
 			return {
 				from: choice.from,
@@ -54,6 +68,7 @@ export function validatePdfExportChoice(
 	choice: PdfExportChoice,
 	slides: readonly { hidden?: boolean }[],
 	currentIndex: number,
+	customShows: readonly PdfExportCustomShow[] = [],
 ): PdfExportChoiceError | undefined {
 	if (choice.range === 'slides') {
 		const { from, to } = choice;
@@ -66,8 +81,9 @@ export function validatePdfExportChoice(
 		)
 			return 'rangeInvalid';
 	}
-	const selection = resolvePdfExportSelection(choice, currentIndex);
-	return selectPdfSlides(slides, selection).length ? undefined : 'rangeEmpty';
+	const selection = resolvePdfExportSelection(choice, currentIndex, customShows);
+	if (selectPdfSlides(slides, selection).length) return undefined;
+	return choice.range === 'customShow' ? 'customShowEmpty' : 'rangeEmpty';
 }
 
 /** Parse a slide-number field: a whole number, or `NaN`. */

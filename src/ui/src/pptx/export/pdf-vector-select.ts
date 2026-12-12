@@ -15,18 +15,31 @@ export interface PdfSlideSelection {
 	to?: number;
 	/** Explicit 0-based slide indexes (current slide, a selection); overrides `from`/`to`. */
 	slideIndexes?: readonly number[];
+	/** Ordered 0-based targets of a custom show; repeated slides remain distinct pages. */
+	orderedSlideIndexes?: readonly number[];
 }
 
 /** The most pages one export writes. */
 export const MAX_PDF_SLIDES = 2000;
 
-/** The 0-based indexes of the slides to export, in deck order. */
+/** The 0-based indexes to export, in deck order or the authored custom show order. */
 export function selectPdfSlides(
 	slides: readonly { hidden?: boolean }[],
 	selection: PdfSlideSelection = {},
 ): number[] {
 	const count = slides.length;
-	const { includeHiddenSlides, slideIndexes } = selection;
+	const { includeHiddenSlides, slideIndexes, orderedSlideIndexes } = selection;
+	if (orderedSlideIndexes) {
+		return orderedSlideIndexes
+			.filter(
+				(index) =>
+					Number.isInteger(index) &&
+					index >= 0 &&
+					index < count &&
+					(includeHiddenSlides || !slides[index]?.hidden),
+			)
+			.slice(0, MAX_PDF_SLIDES);
+	}
 	if (slideIndexes) {
 		const indexes = slideIndexes
 			.filter((index) => Number.isInteger(index) && index >= 0 && index < count)

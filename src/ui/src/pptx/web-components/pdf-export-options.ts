@@ -6,6 +6,11 @@
  * binding's own UI commands call this; its programmatic `exportPdf()` never does.
  */
 import type { PdfSlideSelection } from '../export/pdf-vector-select';
+import {
+	resolveCustomShowIndexes,
+	type ShowOrderCustomShow,
+	type ShowOrderSlide,
+} from '../render/presentation-show-order';
 import { pdfExportAsksForRange } from '../render/pdf-export-range';
 import type {
 	PdfExportDialogConfirmEvent,
@@ -16,8 +21,9 @@ import type {
 export interface PdfExportOptionsInput {
 	/** Options > Advanced > Save as PDF. */
 	settings: { mode: 'vector' | 'pictures'; includeHiddenSlides: boolean };
-	/** The deck's slides (only `hidden` is read). */
-	slides: readonly { hidden?: boolean }[];
+	/** The deck's slides, with relationship IDs when custom shows are available. */
+	slides: readonly ShowOrderSlide[];
+	customShows?: readonly (ShowOrderCustomShow & { id: string; name: string })[] | undefined;
 	/** 0-based index of the current slide. */
 	currentSlide: number;
 	translate?: PdfExportDialogTranslate | undefined;
@@ -37,6 +43,11 @@ export function choosePdfExportSelection(
 	}
 	const dialog = doc.createElement('pptx-ui-pdf-export-dialog') as PptxUiPdfExportDialogElement;
 	dialog.slides = input.slides;
+	dialog.customShows = (input.customShows ?? []).map(({ id, name, ...members }) => ({
+		id,
+		name,
+		slideIndexes: resolveCustomShowIndexes(input.slides, members),
+	}));
 	dialog.currentSlide = input.currentSlide;
 	dialog.includeHiddenSlides = input.settings.includeHiddenSlides;
 	dialog.translateLabel = input.translate;

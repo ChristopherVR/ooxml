@@ -186,6 +186,7 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 		const selection = await choosePdfExportSelection(input.dialogContainer?.(), {
 			settings: getPdfExportSettings(),
 			slides: slides.value,
+			customShows: input.getDeckData().customShows,
 			currentSlide: activeSlideIndex.value,
 			...(input.translate ? { translate: input.translate } : {}),
 		});

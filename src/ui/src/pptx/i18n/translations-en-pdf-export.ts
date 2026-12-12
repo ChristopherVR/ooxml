@@ -10,6 +10,8 @@ export const pdfExportTranslationsEn: Record<string, string> = {
 	'pptx.pdfExport.dialog.range': 'Range',
 	'pptx.pdfExport.dialog.all': 'All',
 	'pptx.pdfExport.dialog.current': 'Current slide',
+	'pptx.pdfExport.dialog.customShow': 'Custom show',
+	'pptx.pdfExport.dialog.customShowEmpty': 'This custom show has no visible slides to export.',
 	'pptx.pdfExport.dialog.slides': 'Slides',
 	'pptx.pdfExport.dialog.from': 'From:',
 	'pptx.pdfExport.dialog.to': 'To:',

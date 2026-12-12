@@ -54,7 +54,7 @@ export interface NextShowSlideOptions {
 }
 
 /** Resolve a custom show's membership to deck indexes, preserving show order. */
-function resolveCustomShowIndexes(
+export function resolveCustomShowIndexes(
 	slides: readonly ShowOrderSlide[],
 	customShow: ShowOrderCustomShow,
 ): number[] {

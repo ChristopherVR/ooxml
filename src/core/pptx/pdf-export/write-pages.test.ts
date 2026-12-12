@@ -133,3 +133,18 @@ it('keeps the four transformed corners of a diagonal text link', async () => {
 		'/QuadPoints [75 150 90 135 67.5 142.5 82.5 127.5]',
 	);
 });
+
+it('writes repeated custom show slides as separate pages in the authored order', async () => {
+	const visited: number[] = [];
+	const { bytes } = await writePptxPdfPages({
+		data: { width: 320, height: 240, slides: [{}, {}, {}, {}] },
+		indexes: [3, 0, 3],
+		preserveRepeatedSlides: true,
+		prepareSlide: async (index) => {
+			visited.push(index);
+			return { items: [capture] };
+		},
+	});
+	expect(visited).toEqual([3, 0, 3]);
+	expect((await openPdf(bytes)).pageCount).toBe(3);
+});

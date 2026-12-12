@@ -23,6 +23,8 @@ type PdfSlideMetadata = Partial<Pick<PptxSlide, 'elements' | 'hidden' | 'name' |
 interface PptxPdfPagesOptions {
 	data: PptxPdfPageSize & { slides: readonly PdfSlideMetadata[] };
 	indexes: readonly number[];
+	/** A custom show can visit the same deck slide more than once. */
+	preserveRepeatedSlides?: boolean;
 	layout?: PptxPdfLayout;
 	title?: string;
 	date?: Date;
@@ -53,21 +55,25 @@ export function validatePptxPdfLayout(layout: PptxPdfLayout): void {
 /** Assemble PowerPoint PDF pages from a model or a host's slide capture. */
 export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 	const { data, signal, onProgress } = options;
-	const indexes = selectPptxPdfSlides(data.slides, options.indexes, true);
+	const indexes = selectPptxPdfSlides(
+		data.slides,
+		options.indexes,
+		true,
+		options.preserveRepeatedSlides,
+	);
 	const layout = options.layout ?? 'slides';
 	validatePptxPdfLayout(layout);
 	validatePptxPdfPageSize(data);
 	checkAbort(signal);
 	const pages: PdfVectorPage[] = [];
-	const rendered = new Map<
-		number,
-		{
-			destination: PdfDestination;
-			box: SlideBox;
-			slide: PdfSlideMetadata | undefined;
-			links: readonly PdfTextLink[];
-		}
-	>();
+	const destinations = new Map<number, PdfDestination>();
+	const rendered: {
+		index: number;
+		destination: PdfDestination;
+		box: SlideBox;
+		slide: PdfSlideMetadata | undefined;
+		links: readonly PdfTextLink[];
+	}[] = [];
 	const slots = typeof layout === 'object' ? layout.handouts : 1;
 	for (let start = 0; start < indexes.length; start += slots) {
 		const { page, boxes } = createSlidePage(data, layout, data.slides[indexes[start]!]);
@@ -97,12 +103,9 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 			page.restore();
 			paintHandoutRules(page, data, layout, box);
 			options.onSlideRendered?.(index, report);
-			rendered.set(index, {
-				destination: { page, x: box.x, y: page.height - box.y },
-				box,
-				slide: data.slides[index],
-				links,
-			});
+			const destination = { page, x: box.x, y: page.height - box.y };
+			if (!destinations.has(index)) destinations.set(index, destination);
+			rendered.push({ index, destination, box, slide: data.slides[index], links });
 			if (layout === 'notes' && options.paintNotes) {
 				for (const sheet of options.paintNotes(page, box, index)) {
 					pages.push(sheet);
@@ -119,14 +122,14 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 		destination: { page },
 		box,
 		links,
-	} of rendered.values()) {
+	} of rendered) {
 		for (const {
 			url,
 			rect: [x1, y1, x2, y2],
 			quad,
 		} of links) {
 			const slide = /^ppaction:\/\/hlinksldjump\?slideIndex=(\d+)$/i.exec(url)?.[1];
-			const dest = slide === undefined ? undefined : rendered.get(Number(slide))?.destination;
+			const dest = slide === undefined ? undefined : destinations.get(Number(slide));
 			const uri = isOpenableHyperlinkHref(url, {
 				additionalOpenSchemes: ['tel'],
 				openRelative: false,
@@ -171,7 +174,7 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 					const dest =
 						action.targetSlideIndex === undefined
 							? undefined
-							: rendered.get(action.targetSlideIndex)?.destination;
+							: destinations.get(action.targetSlideIndex);
 					const uri =
 						action.url && /^(?:https?:|mailto:|tel:)/i.test(action.url) ? action.url : undefined;
 					const target = dest ? { dest } : uri ? { uri } : undefined;
@@ -196,7 +199,7 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 		};
 		annotateActions(slide?.elements ?? [], 0, 0);
 	}
-	const outline = [...rendered].map(([index, { slide, destination }]) => ({
+	const outline = rendered.map(({ index, slide, destination }) => ({
 		title:
 			(slide?.elements && deriveSlideTitle({ elements: slide.elements })) ||
 			slide?.name?.trim() ||

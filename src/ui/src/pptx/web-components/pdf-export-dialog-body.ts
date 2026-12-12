@@ -3,7 +3,11 @@
  * "Include hidden slides" and the range error, in the dialog's light DOM so its focus trap sees
  * the controls. Built from the shared `pptx-ui-radio` and `pptx-ui-checkbox`.
  */
-import type { PdfExportChoice, PdfExportRange } from '../render/pdf-export-range';
+import type {
+	PdfExportChoice,
+	PdfExportCustomShow,
+	PdfExportRange,
+} from '../render/pdf-export-range';
 import { parsePdfSlideNumber } from '../render/pdf-export-range';
 
 type Checkable = HTMLElement & { checked: boolean; disabled: boolean; value: string; name: string };
@@ -25,6 +29,7 @@ export interface PdfExportDialogText {
 	range: string;
 	all: string;
 	current: string;
+	customShow: string;
 	slides: string;
 	from: string;
 	to: string;
@@ -37,6 +42,7 @@ export interface PdfExportDialogBody {
 	set(choice: PdfExportChoice, slideCount: number): void;
 	/** The choice the controls show. */
 	read(): PdfExportChoice;
+	setCustomShows(shows: readonly PdfExportCustomShow[]): void;
 	label(text: PdfExportDialogText): void;
 	error(message: string): void;
 }
@@ -65,7 +71,7 @@ export function createPdfExportDialogBody(
 	const legend = doc.createElement('legend');
 	fieldset.append(legend);
 	const radios = new Map<PdfExportRange, { radio: Checkable; text: Text; row: HTMLElement }>();
-	for (const range of ['all', 'current', 'slides'] as const) {
+	for (const range of ['all', 'current', 'slides', 'customShow'] as const) {
 		const row = doc.createElement('div');
 		const label = doc.createElement('label');
 		const radio = doc.createElement('pptx-ui-radio') as Checkable;
@@ -105,6 +111,11 @@ export function createPdfExportDialogBody(
 	const slidesRow = radios.get('slides')!.row;
 	slidesRow.className = 'pptx-pdf-export-slides';
 	slidesRow.append(fromLabel, toLabel);
+	const showRow = radios.get('customShow')!.row;
+	const showSelect = doc.createElement('pptx-ui-select');
+	showSelect.dataset.testid = 'pptx-pdf-export-custom-show';
+	showSelect.addEventListener('change', onChange);
+	showRow.append(showSelect);
 	const hiddenLabel = doc.createElement('label');
 	const hidden = doc.createElement('pptx-ui-checkbox') as Checkable;
 	hidden.dataset.testid = 'pptx-pdf-export-include-hidden';
@@ -124,6 +135,9 @@ export function createPdfExportDialogBody(
 		const slides = range() === 'slides';
 		from.disabled = !slides;
 		to.disabled = !slides;
+		const custom = range() === 'customShow';
+		showSelect.disabled = !custom;
+		hidden.disabled = custom;
 		onChange();
 	}
 
@@ -143,12 +157,32 @@ export function createPdfExportDialogBody(
 				from: parsePdfSlideNumber(from.value),
 				to: parsePdfSlideNumber(to.value),
 				includeHiddenSlides: hidden.checked,
+				...(range() === 'customShow' ? { customShowId: showSelect.value } : {}),
 			};
+		},
+		setCustomShows(shows) {
+			const previous = showSelect.value;
+			const options = doc.createDocumentFragment();
+			for (const { id, name } of shows) {
+				const option = doc.createElement('option');
+				option.value = id;
+				option.textContent = name;
+				options.append(option);
+			}
+			showSelect.replaceChildren(options);
+			showSelect.value = shows.some((show) => show.id === previous)
+				? previous
+				: (shows[0]?.id ?? '');
+			showRow.hidden = shows.length === 0;
+			if (showRow.hidden && range() === 'customShow') radios.get('all')!.radio.checked = true;
+			sync();
 		},
 		label(text) {
 			legend.textContent = text.range;
 			radios.get('all')!.text.textContent = text.all;
 			radios.get('current')!.text.textContent = text.current;
+			radios.get('customShow')!.text.textContent = text.customShow;
+			showSelect.setAttribute('aria-label', text.customShow);
 			radios.get('slides')!.text.textContent = text.slides;
 			for (const [id, entry] of radios)
 				entry.radio.setAttribute('aria-label', text[id === 'slides' ? 'slides' : id]);

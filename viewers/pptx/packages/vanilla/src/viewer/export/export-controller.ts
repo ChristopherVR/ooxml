@@ -54,6 +54,8 @@ export interface ExportPdfOptions {
 	to?: number;
 	/** Explicit 0-based slides (the current slide); overrides `from`/`to` (vector export). */
 	slideIndexes?: readonly number[];
+	/** Preserve the authored order and repeats of a custom show. */
+	orderedSlideIndexes?: readonly number[];
 	/** `pictures` writes one image per slide (the compatibility export); default from the options. */
 	mode?: PdfExportSettings['mode'];
 	/** Told what the vector PDF approximated (effects drawn as pictures, substituted fonts). */
@@ -293,6 +295,9 @@ export function createExportController(deps: ExportControllerDeps): ExportContro
 						...(options.from !== undefined ? { from: options.from } : {}),
 						...(options.to !== undefined ? { to: options.to } : {}),
 						...(options.slideIndexes ? { slideIndexes: options.slideIndexes } : {}),
+						...(options.orderedSlideIndexes
+							? { orderedSlideIndexes: options.orderedSlideIndexes }
+							: {}),
 						mountSlide,
 						rasterScale: 2 * (deps.getImageResolutionScale?.() ?? 1),
 						title: capture.baseName,
