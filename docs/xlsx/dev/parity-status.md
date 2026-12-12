@@ -112,6 +112,9 @@ Excel options, interactions or visual details in that area are implemented.
    erase an error. Reopened workbooks verified this ordering for sparse and rectangular ranges.
    `IMREAL` and `IMAGINARY` reject text when either coefficient is outside the tested upper
    magnitude limit, without applying that text limit to worksheet numbers.
+   `IMABS` validates textual coefficients before measuring their magnitude and treats accepted
+   subnormal text coefficients as zero. Numeric operands can exceed the text-coefficient range,
+   and two valid text coefficients can combine into a larger finite magnitude.
    Desktop checks for `IMDIV` also cover finite quotients at extreme scales and tiny nonzero
    coefficients, without extending that result to the rest of the complex functions.
    Saved and reopened Excel 16 workbooks verify `IMSUM` for intermediate overflow

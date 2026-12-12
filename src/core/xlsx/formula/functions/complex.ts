@@ -291,7 +291,18 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 	),
 	complexPart('IMREAL', 'The real coefficient of a complex number.', 're'),
 	complexPart('IMAGINARY', 'The imaginary coefficient of a complex number.', 'im'),
-	unary('IMABS', 'The absolute value (modulus) of a complex number.', modulus),
+	spec(
+		'IMABS',
+		C,
+		'IMABS(inumber)',
+		'The absolute value (modulus) of a complex number.',
+		1,
+		1,
+		(args) =>
+			// Excel bounds and normalizes text coefficients before taking the magnitude.
+			// Numeric cells (and a finite magnitude) are not subject to that text limit.
+			modulus(parseComplex(scalar(args[0]), readNormalCoefficient)),
+	),
 	unary('IMARGUMENT', 'The argument theta, an angle in radians.', (z) =>
 		z.re === 0 && z.im === 0 ? fail(ERR.DIV0) : argument(z),
 	),

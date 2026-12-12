@@ -439,3 +439,46 @@ describe('IMPRODUCT overflow and sparse operand order', () => {
 		expect(calc('IMPRODUCT(A1:B2)', { A1: 1e200, B1: 1e200, B2: 1 })).toEqual(E.VALUE);
 	});
 });
+
+describe('IMABS complex text range', () => {
+	it.each([
+		'IMABS("1E+308")',
+		'IMABS("1E+308i")',
+		'IMABS("1E+307+1E+308i")',
+		'IMABS("1E+309")',
+		'IMABS("1E-310i")',
+		'IMABS("1E-310+1E-307i")',
+		'IMABS("0E309")',
+		'IMABS("0E-309")',
+	])('returns #NUM! outside the native text range: %s', (formula) => {
+		expect(calc(formula)).toEqual(E.NUM);
+	});
+
+	it.each([
+		'IMABS("1E-309")',
+		'IMABS("1E-308")',
+		'IMABS("1E-308+1E-308i")',
+		'IMABS("2.22507385850720E-308")',
+		'IMABS("0E308")',
+	])('returns zero for accepted subnormal text: %s', (formula) => expect(calc(formula)).toBe(0));
+
+	it.each([
+		['IMABS("9.99E+307+9.99E+307i")', 1.41279934881072e308],
+		['IMABS("1E+200+1E+200i")', 1.4142135623731e200],
+		['IMABS("1E-200+1E-200i")', 1.41421356237309e-200],
+		['IMABS("1E-309+1E-307i")', 1e-307],
+		['IMABS("2.22507385850721E-308")', 2.22507385850721e-308],
+		['IMABS("3E-308i")', 3e-308],
+	] as const)('keeps a finite modulus for %s', (formula, expected) => {
+		const result = calc(formula);
+		if (typeof result !== 'number') throw new Error(`Expected a number for ${formula}`);
+		expect(result / expected).toBeCloseTo(1, 13);
+	});
+
+	it('does not apply the complex-text limit to worksheet numbers', () => {
+		expect(calc('IMABS(A1)', { A1: 1.5e308 })).toBe(1.5e308);
+		expect(calc('IMABS(A1)', { A1: -1e-200 })).toBe(1e-200);
+		expect(calc('IMABS(TRUE)')).toEqual(E.VALUE);
+		expect(calc('IMABS(NA())')).toEqual(E.NA);
+	});
+});
