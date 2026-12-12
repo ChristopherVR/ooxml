@@ -157,7 +157,10 @@ async function readConnectedFile(read) {
 	try {
 		return await read();
 	} catch (error) {
-		if (error?.name === 'AbortError') throw error;
+		if (error?.name === 'AbortError')
+			throw new Error('The file read was interrupted. Select the file again to retry.', {
+				cause: error,
+			});
 		const message =
 			error?.name === 'NotFoundError'
 				? 'This file is no longer in the connected folder. Refresh folder search and try again.'

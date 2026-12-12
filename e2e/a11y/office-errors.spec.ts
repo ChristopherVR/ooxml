@@ -656,6 +656,72 @@ test('a file removed after a connected-folder search tells the user how to refre
 	await expect(file).toHaveCount(0);
 });
 
+for (const interruption of ['getFile', 'arrayBuffer'] as const) {
+	test(`a connected-file ${interruption} interruption reports a retryable read error`, async ({
+		page,
+	}) => {
+		await openHome(page);
+		const workbook = await excelWorkbook();
+		await page.evaluate(
+			async ({ name, bytes, interruption }) => {
+				const root = await navigator.storage.getDirectory();
+				const folder = await root.getDirectoryHandle('Retryable connected folder', {
+					create: true,
+				});
+				const handle = await folder.getFileHandle(name, { create: true });
+				const writer = await handle.createWritable();
+				await writer.write(Uint8Array.from(bytes));
+				await writer.close();
+				Object.defineProperty(window, 'showDirectoryPicker', { value: async () => folder });
+				function interrupted() {
+					throw new DOMException('Private diagnostic: retryable connected file', 'AbortError');
+				}
+				if (interruption === 'getFile') {
+					const getFile = FileSystemFileHandle.prototype.getFile;
+					FileSystemFileHandle.prototype.getFile = async function () {
+						if (this.name === name) {
+							FileSystemFileHandle.prototype.getFile = getFile;
+							interrupted();
+						}
+						return getFile.call(this);
+					};
+				} else {
+					const read = Blob.prototype.arrayBuffer;
+					Blob.prototype.arrayBuffer = async function () {
+						if (this instanceof File && this.name === name) {
+							Blob.prototype.arrayBuffer = read;
+							interrupted();
+						}
+						return read.call(this);
+					};
+				}
+			},
+			{ name: workbook.name, bytes: Array.from(workbook.buffer), interruption },
+		);
+		const storage = page.locator('#storage-menu');
+		await page.locator('#storage-toggle').click();
+		await storage.getByRole('button', { name: 'Connect folder…' }).click();
+		await expect(storage.getByText('Retryable connected folder', { exact: true })).toBeVisible();
+		await page.keyboard.press('Escape');
+
+		const file = page.locator('#disk-search [data-disk-open]').filter({ hasText: workbook.name });
+		await file.click();
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'The file read was interrupted. Select the file again to retry.',
+		);
+		await expect(page.locator('xlsx-editor')).toHaveCount(0);
+		await expect(file).toBeEnabled();
+		await file.click();
+		await expect(page.locator('xlsx-editor')).toBeVisible();
+		await expect(page.getByRole('tab', { name: /Accessible sales\.xlsx/u })).toHaveAttribute(
+			'aria-selected',
+			'true',
+		);
+		await expect(errors.getByRole('listitem')).toHaveCount(1);
+	});
+}
+
 test('a temporary failure loading connected folders can be retried without reloading Office', async ({
 	page,
 }) => {
