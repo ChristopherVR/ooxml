@@ -74,7 +74,10 @@ is a visible diff. See [stability.md](../project/stability.md).
   choices from quantifiers and alternatives at each position (an unbounded one counts as 1,000); it searches the first 10,000 characters of each paragraph
   and stops after 2 seconds in all, `unsearched` counting the paragraphs it did not finish),
   `docx_list_fields` (each field's paragraph id, first run, id (`fieldInstanceId`, as the editor's
-  `reveal` takes it), instruction and shown result, in every story, at most 10,000, default 1,000), `docx_create`, `docx_set_run_text` (ordinary runs only),
+  `reveal` takes it), instruction and shown result, in every story, at most 10,000, default 1,000; a field of the body
+  or a table whose result spans blocks, such as a TOC or a merge field whose result is a table,
+  also gives `endParagraphId`, the paragraph of its `end` marker; its result is read from the
+  10,000 runs from its `begin` marker and cut after 10,000 characters), `docx_create`, `docx_set_run_text` (ordinary runs only),
   `docx_suggest_run_text` (the same edit as tracked changes), `docx_fill_form_fields`,
   `docx_insert_field` (a `w:fldSimple` such as a MERGEFIELD, IF or DATE at a character offset of an
   ordinary run, taking its formatting and its rich text content controls; fields whose result comes
@@ -83,7 +86,9 @@ is a visible diff. See [stability.md](../project/stability.md).
   DDEAUTO, which read a file, reach a network path or start a program when Word updates them, and DATABASE,
   FILESIZE, TEMPLATE, USERNAME, USERINITIALS, USERADDRESS and INFO), `docx_remove_field` (the
   innermost field holding a run, keeping its result as plain text unless `keepResult` is false;
-  fields that span paragraphs are not reached), `docx_set_run_format` (bold, italic, underline, caps, small caps, highlight, shading, color, font
+  a field of the body or a table whose result spans blocks is reached from any of its runs, its
+  result kept as plain content, tables included, or deleted with the text after it joining the
+  text before it), `docx_set_run_format` (bold, italic, underline, caps, small caps, highlight, shading, color, font
   and size set or removed on a range of runs of one paragraph, field results included),
   `docx_insert_paragraph` (before or after a paragraph of the body or a table cell, with its
   neighbour's formatting as Word's Enter, or an existing style; returns the new id),

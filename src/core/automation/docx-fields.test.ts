@@ -6,6 +6,11 @@ import { loadDocx } from '../docx/parse';
 import { saveDocx } from '../docx/save';
 import { insertDocxField, removeDocxField } from './docx-fields';
 import { findAutomationTool } from './tools/index';
+import {
+	PARAGRAPHS_FIELD_BODY,
+	TABLE_FIELD_BODY,
+	spanningFieldDocx,
+} from '../docx/test-support/spanning-field-fixture';
 
 const documentXml = async (bytes: Uint8Array) =>
 	(await (await JSZip.loadAsync(bytes)).file('word/document.xml')?.async('string')) ?? '';
@@ -320,5 +325,93 @@ describe('removing a field', () => {
 				instruction: 'INCLUDETEXT "notes.docx"',
 			}),
 		).rejects.toThrow('outside the document');
+	});
+});
+
+describe('removing a field whose result spans blocks', () => {
+	/** Each block's text, a table as its cells' texts. */
+	const texts = async (bytes: Uint8Array) =>
+		(await loadDocx(bytes)).model.blocks.map((block) =>
+			block.type === 'paragraph'
+				? block.runs.map((run) => run.text).join('')
+				: block.rows.flatMap((row) => row.map((cell) => cell.paragraphs[0]!.runs[0]!.text)),
+		);
+
+	it('keeps a table result as plain content, reached from a cell, as Unlink does', async () => {
+		const input = await spanningFieldDocx(TABLE_FIELD_BODY);
+		const { bytes, instruction } = await removeDocxField(input, {
+			paragraphId: 't2-r0c1p0',
+			runIndex: 0,
+		});
+		expect(instruction).toBe('MERGEFIELD Summary');
+		expect(await texts(bytes)).toEqual(['before', '', ['A', 'B', '1', '2'], '', 'after']);
+		const xml = await documentXml(bytes);
+		expect(xml).not.toMatch(/fldChar|instrText/u);
+		const cells = (await loadDocx(bytes)).model.blocks[2]!;
+		if (cells.type !== 'table') throw new Error('expected the table');
+		for (const run of cells.rows.flat().map((cell) => cell.paragraphs[0]!.runs[0]!)) {
+			expect(run.field).toBeUndefined();
+			expect(run.fieldInstanceId).toBeUndefined();
+		}
+	});
+
+	it('deletes a table result with its markers, leaving one paragraph', async () => {
+		const { bytes } = await removeDocxField(await spanningFieldDocx(TABLE_FIELD_BODY), {
+			paragraphId: 'p1',
+			runIndex: 1,
+			keepResult: false,
+		});
+		expect(await texts(bytes)).toEqual(['before', '', 'after']);
+		expect(await documentXml(bytes)).not.toMatch(/<w:tbl>|fldChar|instrText/u);
+	});
+
+	it('keeps a result over paragraphs with the field nested in it, or joins the text around it', async () => {
+		const input = await spanningFieldDocx(PARAGRAPHS_FIELD_BODY);
+		const kept = await removeDocxField(input, { paragraphId: 'p2', runIndex: 0 });
+		expect(kept.instruction).toBe('TOC \\o "1-1"');
+		expect(await texts(kept.bytes)).toEqual(['before', 'Lead One', 'Two', 'Three 4 tail', 'after']);
+		expect((await documentXml(kept.bytes)).match(/<w:instrText[^>]*>[^<]*</gu)).toEqual([
+			'<w:instrText xml:space="preserve"> PAGE <',
+		]);
+		const gone = await removeDocxField(input, {
+			paragraphId: 'p3',
+			runIndex: 6,
+			keepResult: false,
+		});
+		expect(await texts(gone.bytes)).toEqual(['before', 'Lead  tail', 'after']);
+		expect(await documentXml(gone.bytes)).not.toMatch(/fldChar|instrText/u);
+	});
+
+	it('leaves a field that crosses a cell edge, a section end or a tracked change', async () => {
+		const across = await spanningFieldDocx(
+			TABLE_FIELD_BODY.replace(
+				'<w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>',
+				'',
+			).replace(
+				'<w:t xml:space="preserve">2</w:t></w:r>',
+				'<w:t xml:space="preserve">2</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>',
+			),
+		);
+		await expect(removeDocxField(across, { paragraphId: 'p1', runIndex: 0 })).rejects.toThrow(
+			'different cells',
+		);
+		const section = await spanningFieldDocx(
+			PARAGRAPHS_FIELD_BODY.replace(
+				'<w:p><w:r><w:t xml:space="preserve">Two',
+				'<w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t xml:space="preserve">Two',
+			),
+		);
+		await expect(
+			removeDocxField(section, { paragraphId: 'p2', runIndex: 0, keepResult: false }),
+		).rejects.toThrow('A section ends inside this field');
+		const tracked = await spanningFieldDocx(
+			TABLE_FIELD_BODY.replace(
+				'<w:t xml:space="preserve">B</w:t></w:r>',
+				'<w:t xml:space="preserve">B</w:t></w:r><w:ins w:id="1" w:author="A"><w:r><w:t>C</w:t></w:r></w:ins>',
+			),
+		);
+		await expect(removeDocxField(tracked, { paragraphId: 'p1', runIndex: 0 })).rejects.toThrow(
+			'tracked change',
+		);
 	});
 });
