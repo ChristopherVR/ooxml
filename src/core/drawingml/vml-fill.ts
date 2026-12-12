@@ -78,7 +78,7 @@ export function readVmlGradient(
 	const stops: Stops = [];
 	// Producers use both separators. A comma inside rgb(...) belongs to the color.
 	for (const pair of (attr('colors') ?? '').split(/;|,(?=\s*[\d.]+[%f]?\s)/i, 4096)) {
-		const match = /^\s*([\d.]+[%f]?)\s+(.+)$/i.exec(pair);
+		const match = /^\s*([\d.]+[%f]?)\s+(\S.*)$/i.exec(pair);
 		if (!match) continue;
 		const color = rgb(match[2]);
 		if (!color) continue;

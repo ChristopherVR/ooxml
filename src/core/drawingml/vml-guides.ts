@@ -16,7 +16,7 @@ export interface VmlPathSpace {
 }
 
 const radians = Math.PI / (180 * 65536);
-const number = /^[+-]?(?:\d+\.?\d*|\.\d+)$/u;
+const number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/u;
 
 function evaluate(op: string, [v = NaN, a = NaN, b = NaN]: number[]) {
 	switch (op) {

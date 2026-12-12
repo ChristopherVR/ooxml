@@ -50,9 +50,6 @@
 	"src/core/docx/clipboard/html-tokens.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
-	"src/core/docx/form-fill-values.ts": {
-		"regexp(no-super-linear-backtracking)": 1
-	},
 	"src/core/docx/ui/ink-clipboard.ts": {
 		"regexp(no-super-linear-backtracking)": 4
 	},
