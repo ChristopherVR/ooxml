@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 /** Two coauthors on "aaa bbb ccc", "bbb" commented by `c1` with one reply. */
-function room() {
+function room(defer?: (commit: () => void) => void) {
 	const hub = createMemoryHub();
 	const comment = schema.marks.comment!.create({ ids: ['c1'] });
 	const initial = schema.node('doc', null, [
@@ -69,6 +69,10 @@ function room() {
 		bindings.push(binding);
 		const state = binding.state(schema);
 		const store = binding.comments.threadStore((kind) => `${kind}-${index}-${++serial}`);
+		if (defer && index === 0) {
+			const commit = store.commit;
+			store.commit = (next, previous) => defer(() => commit(next, previous));
+		}
 		const view = new EditorView(document.createElement('div'), {
 			state: EditorState.create({
 				doc: state.doc,
@@ -87,6 +91,24 @@ const at = (view: EditorView, text: string) =>
 	1 + view.state.doc.child(0).textContent.indexOf(text);
 
 describe('comments in a Yjs room', () => {
+	it('undo restores the text and thread even when the view stalls past the capture interval', async () => {
+		const pending: Array<() => void> = [];
+		const { a, b } = room((commit) => pending.push(commit));
+		const from = at(a.view, 'bbb');
+		a.view.dispatch(a.view.state.tr.delete(from, from + 3));
+		// Delay only the follow-up comment transaction beyond Yjs's 500 ms typing window.
+		await new Promise((resolve) => setTimeout(resolve, 550));
+		expect(pending).toHaveLength(1);
+		pending[0]!();
+		expect(ids(b.binding)).toEqual([]);
+		expect(a.binding.undo()).toBe(true);
+		for (const peer of [a, b]) {
+			expect(peer.view.state.doc.textContent).toBe('aaa bbb ccc');
+			expect(ids(peer.binding)).toEqual(['c1', 'r1']);
+		}
+		expect(a.binding.canUndo()).toBe(false);
+	});
+
 	it('deletes a comment and its replies with the last of its text, and undo brings them back', async () => {
 		const { a, b } = room();
 		const from = at(a.view, 'bbb');

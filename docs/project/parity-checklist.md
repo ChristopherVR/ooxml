@@ -1958,7 +1958,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       fixtures `word-comment-whole-table.docx` and `word-comment-overlap-replies.docx`, and edited
       saves reopened in Word 16 with the same scopes.
       In a coauthoring (Yjs) room a comment is also deleted with the last of its text, in the same
-      undo step, and a pasted whole range copies it for every coauthor
+      undo step even when a slow view update exceeds the typing interval. A pasted whole range
+      copies it for every coauthor
       (`docx/ui/yjs-comment-lifecycle.test.ts`, `ui/src/docx/yjs-comments.test.ts`).
       Accepting a tracked deletion, or rejecting a tracked insertion, that holds a comment's whole
       range deletes the comment and its replies with their `commentsExtended`, `commentsIds` and

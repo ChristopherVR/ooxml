@@ -235,6 +235,15 @@ describe('shared Word comment threads', () => {
 				'root',
 			]);
 		}
+		const { model } = await loadDocx(await b.saveBytes());
+		const first = model.blocks[0];
+		expect(first?.type === 'paragraph' && first.runs.map((run) => run.text).join('')).toBe(
+			'Shared text',
+		);
+		expect(model.comments).toHaveLength(2);
+		const root = model.comments?.find((comment) => !comment.parentId);
+		expect(root?.text).toBe('Review');
+		expect(model.comments?.find((comment) => comment.parentId === root?.id)?.text).toBe('Reply');
 	});
 	it('copies a thread whose whole range is pasted, for both peers', async () => {
 		const { a, b } = pair();

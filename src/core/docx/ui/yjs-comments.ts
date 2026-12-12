@@ -19,6 +19,7 @@ export class WordYjsComments {
 		private readonly writable: () => boolean,
 		private readonly stopCapturing: () => void,
 		private readonly fragment: Y.XmlFragment,
+		private readonly commitWithText: (action: () => void) => void,
 		private readonly inlineEnabled: () => boolean = () => false,
 	) {
 		this.records = session.doc.getMap('docx:comments');
@@ -103,7 +104,7 @@ export class WordYjsComments {
 	/**
 	 * The room's threads for `commentLifecyclePlugin`, which deletes a comment with the last of its
 	 * text and copies one with pasted text. Its changes join the edit's undo step: they are made
-	 * right after it, with the same origin and without a capture break.
+	 * through the binding so a slow view update cannot split the undo step.
 	 */
 	threadStore(newId?: (kind: string) => string): CommentThreadStore {
 		return {
@@ -112,7 +113,7 @@ export class WordYjsComments {
 				if (!this.writable() || !this.session.canWrite()) return;
 				const kept = new Set(next.map((comment) => comment.id));
 				const known = new Set(previous.map((comment) => comment.id));
-				this.session.doc.transact(() => {
+				this.commitWithText(() => {
 					for (const { id } of previous) if (!kept.has(id)) this.deleted.set(id, true);
 					for (const comment of next) {
 						if (known.has(comment.id) || this.records.has(comment.id)) continue;
@@ -120,7 +121,7 @@ export class WordYjsComments {
 						this.records.set(comment.id, record);
 						if (resolved !== undefined) this.resolved.set(comment.id, resolved);
 					}
-				}, ySyncPluginKey);
+				});
 			},
 			...(newId && { newId: () => newId('comment') }),
 		};
