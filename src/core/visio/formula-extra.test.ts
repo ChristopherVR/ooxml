@@ -126,6 +126,45 @@ describe('bounded ShapeSheet DATETIME', () => {
 	);
 });
 
+describe('fixed-width ISO ShapeSheet date text', () => {
+	it.each([
+		['DATETIME("2024-02-29T23:59:59")', 45351 + 86399 / 86400],
+		['DATETIME("1899-12-30T00:00:01")', 1 / 86400],
+		['DATETIME("8900-01-02T00:00:00")', 2556701],
+		['DATETIME("9999-12-31T23:59:59")', 2958465 + 86399 / 86400],
+		['DATEVALUE("9999-12-31T23:59:59")', 2958465],
+		['DATEVALUE("2024-02-29T23:59:59")', 45351],
+		['TIMEVALUE("2024-02-29T03:15:30")', 11730 / 86400],
+		['WEEKDAY("2026-12-09T14:30:15")', 3],
+		['DAY("2024-02-29T14:30:15")', 29],
+		['YEAR("2024-02-29T14:30:15")', 2024],
+		['MONTH("2024-02-29T14:30:15")', 2],
+		['DAYOFYEAR("2024-02-29T14:30:15")', 60],
+		['HOUR("2024-02-29T14:30:15")', 14],
+		['MINUTE("2024-02-29T14:30:15")', 30],
+		['SECOND("2024-02-29T14:30:15")', 15],
+	] as const)('evaluates %s as in desktop Visio', (formula, expected) => {
+		expect(number(formula)).toBeCloseTo(expected, 8);
+	});
+
+	it.each([
+		'2024-02-29t23:59:59',
+		'2024-02-29T04:05',
+		'2024-02-29T04:05   ',
+		'2024-2-9T04:05:00',
+		'2024-02-29T23:59:59Z',
+		'2024-02-29T23:59:59+01:00',
+		'2024-02-29T23:59:59.5',
+		'2023-02-29T23:59:59',
+		'2024-02-29T24:00:00',
+		'1899-12-29T23:59:59',
+	])('does not alter a cached value outside the verified subset: %s', (text) => {
+		expect(() => run('IFERROR(DATETIME("' + text + '"),-1)')).toThrow(
+			expect.objectContaining({ code: 'unsupported' }),
+		);
+	});
+});
+
 describe('bounded native DATEVALUE', () => {
 	it.each([
 		['DATEVALUE(0.9999996)', 0],
@@ -173,7 +212,6 @@ describe('bounded native DATEVALUE', () => {
 		'"0001-01-01"',
 		'"1600-02-29"',
 		'"1899-12-29"',
-		'"2020-02-29T01:00:00"',
 		'2 in',
 		'-1.25',
 		'2958466',

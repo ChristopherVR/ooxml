@@ -588,6 +588,7 @@ const configs: Options[] = [
 		splitting: true,
 		esbuildOptions(options) {
 			options.chunkNames = 'visio/chunks/[name]-[hash]';
+			options.minifySyntax = true;
 		},
 	},
 	// Keep the rich-data codecs on demand in both the loader and collaboration entries.

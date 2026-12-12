@@ -33,8 +33,11 @@ typed date/time, preserving the fractional day. The supported range is
 
 Year-first date text with an optional space-separated 24-hour clock follows
 the same bounded calendar parsing as `DATEVALUE`, while retaining seconds.
-Blank input produces a value error. Clock-only and locale-dependent text,
-explicit locales and noncanonical or dimension-bearing inputs remain unsupported.
+Desktop Visio 16 also accepts fixed-width ISO text such as
+`2024-02-29T23:59:59`. Recalculation supports this form without a time zone,
+fractional seconds or out-of-range fields. Blank input produces a value error.
+Clock-only and locale-dependent text, explicit locales and noncanonical or
+dimension-bearing inputs remain unsupported.
 
 See [Visio DATETIME](https://learn.microsoft.com/en-us/office/client-developer/visio/datetime-function).
 
@@ -58,9 +61,12 @@ See [Visio WEEKDAY](https://learn.microsoft.com/en-us/office/client-developer/vi
 `DATEVALUE` removes the time from nonnegative date serials and date or time
 values that fit the VSDX date cache. It accepts ASCII year-first calendar
 text such as `2026-12-09` or `2026-12-09 14:30:15` in the verified text
-range, from December 30, 1899 through January 1, 8900. A resize refreshes
-dependent date caches at midnight without changing their formulas. Blank
-and invalid dates in the supported notation return `#VALUE!`.
+range, from December 30, 1899 through January 1, 8900 for space-separated
+text. It also accepts valid fixed-width `YYYY-MM-DDTHH:mm:ss` timestamps
+in the canonical VSDX range. A resize refreshes dependent date caches at
+midnight without changing their formulas. Blank and invalid dates in the
+space-separated notation return `#VALUE!`; invalid ISO timestamps retain
+their existing caches.
 
 Explicit locale arguments, two-digit years, other date layouts, and clocks
 with a timezone or meridiem are not evaluated. Negative serials and dates

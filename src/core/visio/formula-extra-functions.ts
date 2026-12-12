@@ -1,3 +1,4 @@
+import { visioIsoDateSerial } from './date-cache';
 import { formulaFailure } from './formula';
 import type { VisioFormulaValue } from './formula';
 
@@ -156,6 +157,12 @@ export function visioDateValue(
 	if (typeof value === 'string') {
 		if (includeClock ? !value.trim() : /^ *$/u.test(value))
 			return formulaFailure('value', 'A date is required');
+		// Formula support is narrower than reading an existing DATE cache: seconds are required.
+		if (value.length === 19 && value[10] === 'T' && value[16] === ':') {
+			const days = visioIsoDateSerial(value);
+			if (days !== undefined && days >= 0)
+				return { value: includeClock ? days : Math.floor(days), unit: 'time' };
+		}
 		const date = value.length <= 64 ? dateValueText.exec(value) : null;
 		if (!date) return formulaFailure('unsupported', 'DATEVALUE with locale-dependent date text');
 		const [, year, month, day, hour = '0', minute = '0', second = '0'] = date;
