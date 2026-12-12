@@ -1392,3 +1392,38 @@ test('an imported document stays open when its Home list refresh is interrupted'
 	await page.reload();
 	await expect(page.getByText('Accessible report.docx', { exact: true }).first()).toBeVisible();
 });
+
+for (const source of ['keyboard', 'menu']) {
+	test(`a ${source} save is confirmed when the Home list refresh is interrupted`, async ({
+		page,
+	}) => {
+		await openDocument(page, 'docx');
+		const editable = page.locator('docx-editor .ProseMirror').first();
+		await editable.focus();
+		await page.keyboard.press('Control+End');
+		await page.keyboard.type(' Saved despite a stale Home list.');
+		await page.evaluate(() => {
+			const { transaction } = IDBDatabase.prototype;
+			IDBDatabase.prototype.transaction = function (stores, mode, options) {
+				if (this.name === 'ooxml-suite-documents' && stores === 'info' && !mode) {
+					IDBDatabase.prototype.transaction = transaction;
+					throw new DOMException('Private synthetic save refresh failure', 'AbortError');
+				}
+				return transaction.call(this, stores, mode, options);
+			};
+		});
+		if (source === 'keyboard') await editable.press('ControlOrMeta+s');
+		else {
+			await page.locator('#actions-more').click();
+			await page.getByRole('menuitem', { name: 'Save', exact: true }).click();
+		}
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'The file was saved, but the Home list did not refresh.',
+		);
+		await expect(page.locator('footer.statusbar #status')).toHaveText('Saved to this device');
+		await expect(page.getByText('Private synthetic save refresh failure')).toHaveCount(0);
+		await page.reload();
+		await expect(editable).toContainText('Saved despite a stale Home list.');
+	});
+}

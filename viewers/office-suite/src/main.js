@@ -44,9 +44,7 @@ let disk;
 const sessions = new SuiteSessions(store, $('editors'), renderTabs, async (command, id, detail) => {
 	try {
 		if (command === 'save') {
-			await sessions.save(id);
-			await refresh();
-			notify(cloudSaveLabel(await store.get(id)));
+			await saveDocument(id);
 		} else if (command === 'open') chooseOpen();
 		else if (command === 'share') await share(id);
 		else if (command === 'openMergedDocument' || command === 'openEmbeddedDocument') {
@@ -107,6 +105,14 @@ async function refresh() {
 	files = await store.listInfo();
 	renderFiles();
 	renderTabs();
+}
+
+async function saveDocument(id) {
+	const doc = await sessions.save(id);
+	await refresh().catch(() =>
+		reportSuiteError(undefined, 'The file was saved, but the Home list did not refresh.'),
+	);
+	notify(cloudSaveLabel(doc));
 }
 /** The app the home page is about (a rail filter or a standalone product page), if any. */
 function createKind() {
@@ -636,12 +642,7 @@ $('search').oninput = () => {
 		$('files').removeAttribute('aria-busy');
 	}, 180);
 };
-$('save').onclick = () =>
-	task(async () => {
-		await sessions.save(active);
-		await refresh();
-		notify(cloudSaveLabel(await store.get(active)));
-	});
+$('save').onclick = () => task(() => saveDocument(active));
 $('download').onclick = () => task(async () => download(await sessions.export(active)));
 $('embedded').onclick = () => task(embeddings);
 $('versions').onclick = () => aiDeps.showVersions(active);
