@@ -283,26 +283,28 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			!shape ||
 			!el.relationshipSourcePath ||
 			el.relationshipSourcePath === ctx.slide.id ||
-			!el.imagePath ||
-			el.imageDataEdited ||
-			!this.zip.file(el.imagePath)
+			el.imageDataEdited
 		)
 			return shape;
 		const blip = childByLocalName(readPictureBlipFill(shape), 'blip');
-		if (!blip || typeof blip['@_r:embed'] !== 'string') return shape;
-		const svg = embeddedSvgBlip(blip);
+		if (!blip || typeof blip['@_r:link'] === 'string') return shape;
+		const rasterId = blip['@_r:embed'];
+		const rasterPath = typeof rasterId === 'string' ? el.imagePath : undefined;
+		if (rasterId && (!rasterPath || !this.zip.file(rasterPath))) return shape;
+
+		const svg = el.svgPath ? embeddedSvgBlip(blip) : undefined;
 		if (el.svgPath && (!svg || !this.zip.file(el.svgPath))) return shape;
 
-		const id = this.relationshipForCopiedImage(el.imagePath, ctx);
+		const id = rasterPath ? this.relationshipForCopiedImage(rasterPath, ctx) : undefined;
 		if (!el.svgPath)
-			return id === blip['@_r:embed'] ? shape : (rebindPictureBlip(shape, id) ?? shape);
+			return !id || id === rasterId ? shape : (rebindPictureBlip(shape, id) ?? shape);
 		const svgId = this.relationshipForCopiedImage(el.svgPath, ctx);
-		if (id === blip['@_r:embed'] && svgId === svg?.['@_r:embed']) return shape;
+		if (id === rasterId && svgId === svg?.['@_r:embed']) return shape;
 
-		// Keep the original SVG extension, raster fallback and any unrelated blip metadata.
+		// Keep the original SVG extension, optional raster fallback and any unrelated blip metadata.
 		const copy = structuredClone(shape);
 		const copyBlip = childByLocalName(readPictureBlipFill(copy), 'blip')!;
-		copyBlip['@_r:embed'] = id;
+		if (id) copyBlip['@_r:embed'] = id;
 		embeddedSvgBlip(copyBlip)!['@_r:embed'] = svgId;
 		return copy;
 	}

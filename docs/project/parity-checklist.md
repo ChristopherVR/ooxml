@@ -3077,7 +3077,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** A raster picture copied from a slide into a layout or master gets an image
       relationship on the receiving part and continues to share the original embedded media.
 - [x] **P2** An embedded SVG picture copied from a slide into a layout or master keeps both
-      its SVG and its raster fallback, with both relationships rebased to the receiving part.
+      its SVG and any raster fallback, with the image relationships rebased to the receiving part.
 - [ ] **P2** Rebind all other cross-template relationships, including linked and owned parts.
 - [ ] **P1** Collaboration shares package-local part names and relationship ids (`chartPartPath`,
       `r:id` in `rawXml`, `collaboration-sync.ts`). A peer saving an element another client saved
