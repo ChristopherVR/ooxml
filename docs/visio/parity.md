@@ -890,8 +890,11 @@ Six increments landed together; the open remainder of each is in
   runs it; a template is saved as a drawing of the same kind (`TEMPLATE_SAVED_AS_DRAWING`); a
   standard signature (`_xmlsignatures/`, root origin relationship) is removed with
   `SIGNATURE_REMOVED`. Removal reads parts through the bounded package reader, so the input
-  limits apply first. A signature relationship elsewhere, or an undeclared VBA project, still
-  refuses the edit. No native check of an edited `.vsdm`.
+  limits apply first. Edits also strip non-standard signature relationships and still refuse
+  undeclared VBA. On 2026-12-12, `editVsdx` renamed page 0 of `vba-visio.vsdm` to “Edited page”
+  and saved both a drawing and a template (`saveAsTemplate`). Visio 16.0 opened both with macros
+  disabled (`OpenEx`, flags 202), reported drawing and template types respectively, and showed
+  the renamed page. Both output packages retained the original 10,752 VBA project bytes.
 - **New templates.** Blank Drawing, Basic Flowchart, Cross-Functional Flowchart and Basic
   Organization Chart are generated with the existing writers and built-in masters. Visio 16
   opened all three through COM without a repair prompt, with the expected shape counts (9, 14,

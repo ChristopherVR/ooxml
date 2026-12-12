@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { editVsdx } from './edit';
@@ -64,6 +65,25 @@ const read = async (bytes: Uint8Array, path: string) =>
 	JSZip.loadAsync(bytes).then((zip) => zip.file(path)?.async('string'));
 
 describe('Visio package kinds', () => {
+	it.each([false, true])(
+		'keeps the native Visio VBA project after renaming a page (template %s)',
+		async (saveAsTemplate) => {
+			const source = await readFile(new URL('../vba/__fixtures__/vba-visio.vsdm', import.meta.url));
+			const project = async (bytes: Uint8Array) =>
+				(await JSZip.loadAsync(bytes)).file('visio/vbaProject.bin')!.async('uint8array');
+			const { bytes } = await editVsdx(
+				source,
+				[{ type: 'rename-page', pageId: '0', name: 'Edited page' }],
+				{ saveAsTemplate },
+			);
+			expect(await project(bytes)).toEqual(await project(source));
+			expect((await parseVsdx(bytes)).pages[0]?.name).toBe('Edited page');
+			expect(await read(bytes, '[Content_Types].xml')).toContain(
+				`${MAIN}${saveAsTemplate ? 'template' : 'drawing'}.macroEnabled.main+xml`,
+			);
+		},
+	);
+
 	it.each([
 		['.vsdx', `${MAIN}drawing.main+xml`],
 		['.vsdm', `${MAIN}drawing.macroEnabled.main+xml`],

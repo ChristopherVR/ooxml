@@ -3594,11 +3594,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       invalid, not verified) in the status bar, a load notice and File > Info, translated, and is
       never called signed unless the signature verifies
       (`src/ui/src/visio/signature-status.test.ts`). The viewer does not sign drawings.
-- [ ] **P1** Save as template (`.vsdx` -> `.vstx` and `.vsdm` -> `.vstm`, `visio/save-template.ts`,
-      `EditVsdxOptions.saveAsTemplate`) and stripping non-standard signature relationships on edit
-      (`package-kind.ts`, `opc/signature`; `package-kinds.test.ts`) are implemented. Still open:
-      native Visio check of an edited `.vsdm` (unadvertised VBA in non-macro packages stays refused
-      for macro-smuggling safety).
+- [x] **P1** Save as template (`.vsdx` to `.vstx` and `.vsdm` to `.vstm`) and removal of
+      non-standard signature relationships on edit are covered by `visio/package-kinds.test.ts`.
+      [Visio 16 reopened both edited macro-enabled files](../visio/parity.md) with the original
+      VBA project intact. Undeclared VBA remains refused.
 - [ ] **P1** Legacy `.vsd` is preview only (no groups, masters, styles, connections, layers or
       text formats; no conversion or editing); `.vdx` is not supported; `.vss` and `.vst` are
       refused.
