@@ -4,6 +4,9 @@ import type { Workbook } from '../model';
 /** Adds one message to `loss` for each kind of feature `workbook` uses that .ods does not keep. */
 export function reportLosses(workbook: Workbook, loss: Set<string>): void {
 	const sheets = workbook.sheets;
+	if (workbook.format === 'xlam') loss.add('Excel add-in functionality is not saved in .ods.');
+	if (workbook.vba?.hasProject || workbook.vba?.macroSheets)
+		loss.add('VBA projects and macro sheets are not preserved in .ods.');
 	if (sheets.some((s) => s.drawings.length || s.tables.length || s.pivotTables?.length))
 		loss.add('Charts, pictures, shapes, tables and PivotTables are not saved in .ods.');
 	if (sheets.some((s) => s.conditionalFormats.length))

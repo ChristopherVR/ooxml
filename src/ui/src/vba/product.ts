@@ -142,6 +142,10 @@ export class ProductVba {
 		return this.enabled ? this.#savedExtension : undefined;
 	}
 
+	get hasProjectChanges(): boolean {
+		return this.#active?.hasProjectChanges === true;
+	}
+
 	async preparePresentationSave(macroEnabled: boolean, recovery: boolean) {
 		const generation = this.#generation;
 		const session = await this.#session;

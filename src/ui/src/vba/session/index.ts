@@ -111,6 +111,10 @@ export class VbaDocumentSession {
 		return this.#read.status === 'ok' ? this.#read.project : null;
 	}
 
+	get hasProjectChanges(): boolean {
+		return this.#project?.changed === true;
+	}
+
 	/** The format loader rejected the project's package relationships. */
 	block(): void {
 		this.#enabled = false;
@@ -475,7 +479,12 @@ export class VbaDocumentSession {
 			throw new Error('The VBA project changed while saving.');
 		const extension = saved.extension;
 		const formatChanged = saved.notices.some(({ code }) => code === 'made-macro-enabled');
-		if (!recovery && extension && formatChanged && !(await this.#confirmMacroFormat(extension, revision)))
+		if (
+			!recovery &&
+			extension &&
+			formatChanged &&
+			!(await this.#confirmMacroFormat(extension, revision))
+		)
 			return unchanged;
 		for (const notice of saved.notices) {
 			if (!recovery && notice.code === 'signatures-removed')

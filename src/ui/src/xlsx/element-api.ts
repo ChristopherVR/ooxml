@@ -9,6 +9,8 @@ import { FileRecovery } from '../files/file-recovery';
 import { EditorCore } from './editor-core';
 import {
 	loadInto,
+	currentSaveFormat,
+	requiresExcelSave,
 	newInto,
 	openCloudFile,
 	saveBlob,
@@ -182,15 +184,16 @@ export class XlsxEditorApi extends HTMLElementBase {
 		return saveBlob(this.core);
 	}
 
-	/** Saves and downloads in the browser, then marks the workbook clean. */
+	/** Downloads the workbook. An ODS copy that omits macros or add-in functionality leaves it dirty. */
 	async download(name?: string): Promise<void> {
 		const provisionalName =
 			name ??
 			withExtension(this.core.fileName, saveExtension(this.core.fileName, this.core.workbook));
-		const format = saveFormat(provisionalName);
+		const format = name ? saveFormat(name) : currentSaveFormat(this.core);
 		const bytes = await this.saveBytes(format);
 		const fileName = withExtension(provisionalName, savedExtension(this.core, format));
 		downloadBytes(this.ownerDocument, bytes, fileName);
+		if (format === 'ods' && requiresExcelSave(this.core)) return;
 		this.markClean();
 	}
 

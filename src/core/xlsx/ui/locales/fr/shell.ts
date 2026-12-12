@@ -170,6 +170,8 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Classeur Excel (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Classeur Excel prenant en charge les macros (.xlsm)',
 	'Excel Template (.xltx)': 'Modèle Excel (.xltx)',
+	'An .ods copy cannot keep Excel add-ins or macros. Save a copy and keep the original open?':
+		'Une copie .ods ne conserve ni les compléments Excel ni les macros. Enregistrer une copie et garder l’original ouvert ?',
 	'Excel Add-In (.xlam)': 'Complément Excel (.xlam)',
 	'Excel Add-In (*.xlam)': 'Complément Excel (*.xlam)',
 	'Excel Macro-Enabled Template (.xltm)': 'Modèle Excel prenant en charge les macros (.xltm)',

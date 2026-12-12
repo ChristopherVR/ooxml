@@ -607,6 +607,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Excel add-ins retain their `.xlam` package type and unchanged VBA project on save.
       Excel 16 reopened an edited add-in as format 55 with the edited cell and original project
       ([native check](../xlsx/dev/parity-status.md#excel-add-ins), `src/core/xlsx/write/vba.test.ts`).
+- [x] **P1** Excel Save keeps add-ins and VBA projects in an Excel package even under a misleading
+      OpenDocument name. Save As asks before creating a macro-free `.ods` copy and keeps the
+      original open with unsaved changes (`src/ui/src/xlsx/ods-files.test.ts`).
 - [x] **P2** Existing Excel templates retain their package kind on save. In standalone Excel,
       File > Save As also converts between a workbook and a template. It uses .xlsx/.xltx
       without retained macros and .xlsm/.xltm when macros are retained. A file name alone never

@@ -4,12 +4,23 @@ import { getValue, putCell } from '../cells';
 import { cellError, type Workbook } from '../model';
 import { internStyle, styleAt } from '../styles';
 import { createWorkbook } from '../workbook';
+import { loadXlsx } from '../read';
+import { saveXlsx } from '../write';
 import { loadOds } from './read';
 import { saveOds } from './write';
 
 const roundTrip = async (book: Workbook): Promise<Workbook> => loadOds(await saveOds(book));
 
 describe('package', () => {
+	it('reports VBA loss to callers exporting a macro-enabled workbook', async () => {
+		const book = await loadXlsx(
+			await saveXlsx(createWorkbook(), { vbaProject: Uint8Array.of(1, 2, 3) }),
+		);
+		let lost: string[] = [];
+		await saveOds(book, { onLoss: (messages) => (lost = messages) });
+		expect(lost).toContain('VBA projects and macro sheets are not preserved in .ods.');
+	});
+
 	it('stores the mimetype first and uncompressed, with a manifest', async () => {
 		const bytes = await saveOds(createWorkbook());
 		const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

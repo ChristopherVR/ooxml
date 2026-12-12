@@ -168,6 +168,8 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Excel 工作簿 (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel 启用宏的工作簿 (.xlsm)',
 	'Excel Template (.xltx)': 'Excel 模板 (.xltx)',
+	'An .ods copy cannot keep Excel add-ins or macros. Save a copy and keep the original open?':
+		'.ods 副本无法保留 Excel 加载项或宏。是否保存副本并保持原文件打开？',
 	'Excel Add-In (.xlam)': 'Excel 加载项 (.xlam)',
 	'Excel Add-In (*.xlam)': 'Excel 加载项 (*.xlam)',
 	'Excel Macro-Enabled Template (.xltm)': 'Excel 启用宏的模板 (.xltm)',

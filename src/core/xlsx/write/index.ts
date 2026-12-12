@@ -5,7 +5,7 @@ export type { SaveXlsxOptions } from './save';
 export { workbookVbaProject, xlsxSaveExtension } from './vba';
 
 /**
- * Writes the workbook as an `.xlsx` (or `.xlsm` when it was loaded with VBA). Workbook, sheet,
+ * Writes the workbook, template or add-in named by `xlsxSaveExtension`. Workbook, sheet,
  * style, string, table, comment and property parts are regenerated from the model; every
  * other part of the source package that is still referenced is copied unchanged.
  * `options.vbaProject` replaces, adds or removes the VBA project (see `SaveXlsxOptions`).

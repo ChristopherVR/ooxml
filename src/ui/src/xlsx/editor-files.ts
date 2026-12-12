@@ -18,6 +18,7 @@ import {
 	blobFor,
 	downloadBytes,
 	extensionOf,
+	needsExcelPackage,
 	pickFile,
 	saveExtension,
 	withExtension,
@@ -281,8 +282,16 @@ export async function saveBytes(
 export const saveFormat = (fileName: string): 'xlsx' | 'ods' =>
 	saveExtension(fileName, undefined) === 'ods' ? 'ods' : 'xlsx';
 
+export function requiresExcelSave(core: EditorCore): boolean {
+	return needsExcelPackage(core.workbook) || core.vba.hasProjectChanges;
+}
+
+export function currentSaveFormat(core: EditorCore): 'xlsx' | 'ods' {
+	return requiresExcelSave(core) ? 'xlsx' : saveFormat(core.fileName);
+}
+
 export async function saveBlob(core: EditorCore): Promise<Blob> {
-	const format = saveFormat(core.fileName);
+	const format = currentSaveFormat(core);
 	const bytes = await saveBytes(core, format);
 	return blobFor(bytes, withExtension(core.fileName, savedExtension(core, format)));
 }
@@ -324,8 +333,9 @@ async function saveDownload(
 	const workbook = core.workbook;
 	const source = workbook?.format;
 	const packageKind = reason === 'saveAs' ? saveAsPackageKind(requestedName) : undefined;
-	const format = saveFormat(requestedName);
-	let name = withExtension(requestedName, saveExtension(requestedName, workbook, packageKind));
+	const format = reason === 'saveAs' ? saveFormat(requestedName) : currentSaveFormat(core);
+	const copyOnly = format === 'ods' && requiresExcelSave(core);
+	let name = requestedName;
 	// A host that removed Save (`save: false`) never gets `storage.save`: Save As then downloads.
 	const storage = core.customization.commands.has('file.save')
 		? undefined
@@ -333,8 +343,22 @@ async function saveDownload(
 	let edited = false;
 	const changed = () => (edited = true);
 	saving.add(core);
-	chrome?.setSaveState('saving');
 	try {
+		if (copyOnly) {
+			const t = core.ctx.t;
+			const confirmed = await confirmDialog({
+				title: t('Save As'),
+				message: t(
+					'An .ods copy cannot keep Excel add-ins or macros. Save a copy and keep the original open?',
+				),
+				confirmLabel: t('Save'),
+				cancelLabel: t('Cancel'),
+				tone: 'danger',
+				host: core.host,
+			});
+			if (!confirmed || core.workbook !== workbook) return;
+		}
+		chrome?.setSaveState('saving');
 		const bytes = await saveBytes(core, format, packageKind);
 		const extension = savedExtension(core, format, packageKind);
 		name = withExtension(name, extension);
@@ -364,6 +388,10 @@ async function saveDownload(
 		saving.delete(core);
 	}
 	if (core.workbook !== workbook) return;
+	if (copyOnly) {
+		chrome?.setSaveState(core.dirty.dirty ? 'dirty' : 'saved');
+		return;
+	}
 	if (name !== core.fileName) {
 		core.fileName = name;
 		chrome?.fileNameChanged();

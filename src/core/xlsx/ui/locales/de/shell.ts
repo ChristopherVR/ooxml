@@ -171,6 +171,8 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Excel-Arbeitsmappe (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel-Arbeitsmappe mit Makros (.xlsm)',
 	'Excel Template (.xltx)': 'Excel-Vorlage (.xltx)',
+	'An .ods copy cannot keep Excel add-ins or macros. Save a copy and keep the original open?':
+		'Eine .ods-Kopie kann Excel-Add-Ins oder Makros nicht beibehalten. Kopie speichern und das Original geöffnet lassen?',
 	'Excel Add-In (.xlam)': 'Excel-Add-In (.xlam)',
 	'Excel Add-In (*.xlam)': 'Excel-Add-In (*.xlam)',
 	'Excel Macro-Enabled Template (.xltm)': 'Excel-Vorlage mit Makros (.xltm)',

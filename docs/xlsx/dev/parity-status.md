@@ -14,6 +14,10 @@ The reader identifies an `.xlam` by the workbook part's content type. Saving kee
 type even without a VBA project. Save As can convert it to a workbook or template. Opening an
 add-in for editing does not install it in Excel.
 
+Save As asks before writing an OpenDocument copy of an add-in or workbook with macros.
+The copy omits macros. The Excel file stays open and retains its unsaved changes. Headless
+exports report omitted macros and add-in functionality through the ODS writer's `onLoss` callback.
+
 On 2026-12-12, Excel 16.0 saved the repository's `vba-excel.xlsm` fixture as an add-in
 (`IsAddin = true`, file format 55). After a cell edit and save through the core, Excel reopened
 the result with macros disabled. It reported format 55, an add-in with a VBA project, and the

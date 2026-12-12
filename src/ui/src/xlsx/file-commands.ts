@@ -52,8 +52,13 @@ export function saveExtension(
 	packageKind?: SaveXlsxOptions['packageKind'],
 ): ReturnType<typeof xlsxSaveExtension> | 'ods' {
 	const extension = extensionOf(fileName);
-	if (extension === 'ods' || extension === 'fods') return 'ods';
+	if ((extension === 'ods' || extension === 'fods') && !needsExcelPackage(workbook)) return 'ods';
 	return workbook ? xlsxSaveExtension(workbook, packageKind ? { packageKind } : {}) : 'xlsx';
+}
+
+/** An OpenDocument name alone must never discard an add-in or macros. */
+export function needsExcelPackage(workbook: Workbook | undefined): boolean {
+	return workbook?.format === 'xlam' || !!workbook?.vba?.hasProject || !!workbook?.vba?.macroSheets;
 }
 
 export const workbookMime = (fileName: string): string => TYPES[extensionOf(fileName)] ?? XLSX_TYPE;
