@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { transform } from 'lightningcss';
 import { defineConfig } from 'tsup';
 
 const PACKAGE = dirname(fileURLToPath(import.meta.url));
@@ -23,10 +24,14 @@ export const rawCss = {
 		});
 		build.onLoad(
 			{ filter: /.*/, namespace: 'raw-css' },
-			async (args: { pluginData: { file: string } }) => ({
-				contents: `export default ${JSON.stringify(await readFile(args.pluginData.file, 'utf8'))};`,
-				loader: 'js',
-			}),
+			async (args: { path: string; pluginData: { file: string } }) => {
+				const code = await readFile(args.pluginData.file);
+				// OpenTeams ships its shadow-root styles as strings inside the JavaScript package.
+				const css = args.path.startsWith('src/teams/')
+					? transform({ filename: args.path, code, minify: true }).code
+					: code;
+				return { contents: `export default ${JSON.stringify(css.toString())};`, loader: 'js' };
+			},
 		);
 	},
 };

@@ -221,6 +221,11 @@ button:hover {
 
 /* Forced colours: selected, current and pressed states keep a system highlight. */
 @media (forced-colors: active) {
+	.head[aria-current='date'] .dom {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
+	}
 	.modes button[aria-pressed='true'] {
 		forced-color-adjust: none;
 		border-color: Highlight;

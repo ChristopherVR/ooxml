@@ -86,6 +86,8 @@ test('calendar exposes only the current local date as today', async ({ browser }
 	await expect(current).toHaveCount(0);
 	await grid.getByRole('button', { name: 'Today', exact: true }).press('Enter');
 	await expect(current).toHaveAccessibleName(/October 15, 2026/u);
+	await page.emulateMedia({ forcedColors: 'active' });
+	await expect(current.locator('.dom')).toHaveCSS('forced-color-adjust', 'none');
 	await context.close();
 });
 
