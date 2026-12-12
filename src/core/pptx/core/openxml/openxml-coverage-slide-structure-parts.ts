@@ -194,11 +194,16 @@ assign(['presentation:simpleType:ST_PlaceholderType'], {
 
 assign(['presentation:element:sldLayoutIdLst', 'presentation:element:sldLayoutId'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'Layout ordering follows `p:sldLayoutIdLst`/`p:sldLayoutId` rather than raw relationship order, including the single-entry (non-array) XML shape. No dedicated save/round-trip test was found for this list.',
+	note: 'Layout ordering follows `p:sldLayoutIdLst`/`p:sldLayoutId` rather than raw relationship order, including the single-entry (non-array) XML shape. Renaming an existing master keeps its ordered layout IDs and relationship targets on save and reopen.',
 	evidence: [
+		testEvidence(
+			'src/__tests__/integration/master-layout-order-roundtrip.test.ts',
+			['keeps ordered layout ids and targets when renaming their master'],
+			['preserve'],
+		),
 		testEvidence(
 			'src/core/utils/slide-layout-order.test.ts',
 			[

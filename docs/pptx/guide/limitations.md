@@ -84,7 +84,7 @@ First found by a September 2026 audit against real PowerPoint and re-checked aga
 - **Animation authoring.** Select an imported effect in the Animation Pane to edit its duration or delay in the ribbon. Start changes support plain main-sequence groups. Editor-authored entries with more than one effect still share timing, and imported effects cannot be reordered from the ribbon. Animation Painter copies the chosen imported effect and carries its embedded audio across slides with a new relationship. Unsupported source-bound behaviours can fall back to the matching preset.
 - **Contextual tools.** The contextual media tabs include poster, formatting and playback controls. Playback edits the clip start mode. SmartArt Format offers styles and geometry for supported nodes. Remove Background supports local PNG and JPEG; editing PowerPoint HD Photo originals is still open.
 - **Not yet in the editor:** narration and clearing or resetting recorded timings, Notes Master, Handout Master and the Notes Page view, Grayscale and Black and White views, Designer, and proofing beyond the browser's own spellcheck. See the [ribbon parity review](/guide/ribbon-parity) for every command.
-- **Unassessed save coverage.** The coverage manifest still grades 40 constructs `preserve: unassessed` and 30 `edit: unassessed`, so their survival through an edited save is not yet proven construct by construct.
+- **Unassessed save coverage.** Of the constructs with at least one assessed capability, 66 still have `preserve: unassessed` and 52 have `edit: unassessed`, so their survival through an edited save is not yet proven construct by construct.
 
 ## Related reading
 

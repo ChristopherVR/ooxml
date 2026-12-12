@@ -76,7 +76,7 @@ Relevées pour la première fois lors d'un audit de septembre 2026 face au vrai 
 - **Animation :** sélectionnez un effet importé dans le volet pour modifier sa durée ou son délai dans le ruban. Le déclenchement peut être modifié dans les groupes simples de la séquence principale. Le ruban ne réordonne pas les effets importés. Plusieurs effets d'une même entrée créée dans l'éditeur partagent leur minutage. Reproduire l'animation copie l'effet sélectionné, y compris son audio intégré, d'une diapositive à l'autre.
 - **Outils contextuels :** les onglets multimédias proposent des réglages de l'image d'affiche, du format et de la lecture. Format SmartArt règle le style et la géométrie des nœuds pris en charge. Supprimer l'arrière-plan accepte les PNG et JPEG locaux ; les originaux PowerPoint HD Photo ne sont pas modifiables.
 - **Pas encore dans l'éditeur :** narration et effacement ou réinitialisation des minutages enregistrés, masques de notes et du document, vue Page de notes, nuances de gris et noir et blanc, Concepteur et vérification avancée. Voir la [revue de parité du ruban](/guide/ribbon-parity).
-- **Couverture d'enregistrement non évaluée.** Le manifeste de couverture classe encore 40 constructions `preserve: unassessed` et 30 `edit: unassessed` ; leur conservation après modification et enregistrement n'est donc pas encore démontrée construction par construction.
+- **Couverture d'enregistrement non évaluée.** Parmi les constructions dont au moins une capacité a été évaluée, 66 sont encore classées `preserve: unassessed` et 52 `edit: unassessed` ; leur conservation après modification et enregistrement n'est donc pas encore démontrée construction par construction.
 
 ## Pour aller plus loin
 
