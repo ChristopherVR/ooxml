@@ -28,6 +28,17 @@ describe('complex numbers', () => {
 		expect(calc('IMDIV("1+2j","0")')).toEqual(E.NUM);
 	});
 
+	it('stops IMSUM at the first overflowing component, using the triggering operand type', () => {
+		expect(calc('IMSUM(9E307,9E307,NA())')).toEqual(E.NUM);
+		expect(calc('IMSUM(9E307,"9E307",NA())')).toEqual(E.VALUE);
+		expect(calc('IMSUM("9E307",9E307,NA())')).toEqual(E.NUM);
+		expect(calc('IMSUM("9E307i","9E307i",NA())')).toEqual(E.VALUE);
+		expect(calc('IMSUM(NA(),9E307,9E307)')).toEqual(E.NA);
+		expect(calc('IMSUM("5E307i","5E307i",NA())')).toEqual(E.NA);
+		expect(calc('IMSUM({9E307,9E307},NA())')).toEqual(E.NUM);
+		expect(calc('IMSUM(A1:A2,NA())', { A1: 9e307, A2: '9E307' })).toEqual(E.VALUE);
+	});
+
 	it('preserves Excel IMSUM coefficient precision and overflow', () => {
 		// Observed in desktop Excel 16 before and after saving and reopening.
 		for (const [formula, expected] of [

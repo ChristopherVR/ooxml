@@ -196,6 +196,16 @@ function complexPart(name: string, description: string, part: 're' | 'im'): Func
 	});
 }
 
+function addForExcel(a: Complex, b: Complex, operand: Scalar): Complex {
+	const suffix = joined(a, b);
+	const re = a.re + b.re;
+	const im = a.im + b.im;
+	if (!Number.isFinite(re) || !Number.isFinite(im)) {
+		return fail(typeof operand === 'string' ? ERR.VALUE : ERR.NUM);
+	}
+	return make(re, im, suffix);
+}
+
 function formatSum({ re, im, suffix }: Complex): string {
 	if (!Number.isFinite(re) || !Number.isFinite(im)) return fail(ERR.NUM);
 	// A computed subnormal formats as signed zero, but still occupies its component.
@@ -208,7 +218,7 @@ const fold = (
 	name: string,
 	description: string,
 	identity: Complex,
-	step: (acc: Complex, next: Complex) => Complex,
+	step: (acc: Complex, next: Complex, operand: Scalar) => Complex,
 	{
 		read,
 		format = formatComplex,
@@ -232,7 +242,7 @@ const fold = (
 				ctx.forEach(arg, (value) => {
 					visited++;
 					const next = parseComplex(value, read);
-					acc = acc === undefined ? next : step(acc, next);
+					acc = acc === undefined ? next : step(acc, next, value);
 				});
 				if (name === 'IMPRODUCT' && arg instanceof RefValue) {
 					const cells = arg.areas.reduce((sum, area) => sum + rangeSize(area.range), 0);
@@ -335,13 +345,10 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 			return divideForExcel(a, b);
 		},
 	),
-	fold(
-		'IMSUM',
-		'The sum of complex numbers.',
-		make(0, 0, undefined),
-		(a, b) => make(a.re + b.re, a.im + b.im, joined(a, b)),
-		{ read: readNormalCoefficient, format: formatSum },
-	),
+	fold('IMSUM', 'The sum of complex numbers.', make(0, 0, undefined), addForExcel, {
+		read: readNormalCoefficient,
+		format: formatSum,
+	}),
 	fold('IMPRODUCT', 'The product of complex numbers.', make(1, 0, undefined), (a, b) =>
 		make(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re, joined(a, b)),
 	),
