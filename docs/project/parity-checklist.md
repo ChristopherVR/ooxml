@@ -3070,8 +3070,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] The PowerPoint SDK can move a registered layout to a different position in its own master
       gallery. The existing layout IDs, relationships, and slide assignments do not change.
       This does not add a gallery editing command.
-- [ ] **P2** Elements copied between a layout or master and a slide keep the relationship ids of
-      the part they came from: save binds only slide elements (`element-part-binding.ts`).
+- [x] **P2** A raster picture copied from a slide into a layout or master gets an image
+      relationship on the receiving part and continues to share the original embedded media.
+- [ ] **P2** Rebind all other cross-template relationships, including complex and owned parts.
 - [ ] **P1** Collaboration shares package-local part names and relationship ids (`chartPartPath`,
       `r:id` in `rawXml`, `collaboration-sync.ts`). A peer saving an element another client saved
       first can cite a part or relationship only that client's package has.

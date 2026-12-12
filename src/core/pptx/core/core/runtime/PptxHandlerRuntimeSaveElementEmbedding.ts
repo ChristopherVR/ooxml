@@ -1,3 +1,5 @@
+import { relativePartTarget } from '../../../../opc/clone-part-graph';
+import { resolvePartPath } from '../../../../opc/relationships';
 import { applyCustomGeometryGuideOverrides } from '../../geometry/custom-geometry-guide-writeback';
 import { buildSaveTimeCustomGeometryXml } from '../../geometry/custom-geometry-live-eval';
 import {
@@ -29,6 +31,7 @@ import { ensureXmlChild } from '../../utils/xml-access';
 import { reorderObjectKeys } from '../../utils/xml-reorder';
 import type { PptxSaveState, IPptxSlideRelationshipRegistry } from '../builders';
 import type { GroupChildSpaceOwner } from './group-xfrm-preservation';
+import { childByLocalName } from './image-a14-xml';
 import { mergeMediaP14Extensions } from './media-p14-extension-write';
 import { addSvgBlipExtension, TRANSPARENT_PNG_DATA_URL } from './picture-svg-blip';
 import { pictureBlipFill as readPictureBlipFill, rebindPictureBlip } from './picture-source-edit';
@@ -267,6 +270,35 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 	}
 
+	protected bindCopiedRasterPicture(
+		el: PptxImageLikeElement,
+		shape: XmlObject | undefined,
+		ctx: SaveSlideContext,
+	): XmlObject | undefined {
+		if (
+			!shape ||
+			!el.relationshipSourcePath ||
+			el.relationshipSourcePath === ctx.slide.id ||
+			!el.imagePath ||
+			el.imageDataEdited ||
+			el.svgPath ||
+			!this.zip.file(el.imagePath)
+		)
+			return shape;
+		const oldId = childByLocalName(readPictureBlipFill(shape), 'blip')?.['@_r:embed'];
+		if (typeof oldId !== 'string') return shape;
+		const related = ctx.slideRelationships.find(
+			(rel) =>
+				rel['@_Type'] === ctx.slideImageRelationshipType &&
+				typeof rel['@_Target'] === 'string' &&
+				rel['@_TargetMode'] !== 'External' &&
+				resolvePartPath(ctx.slide.id, rel['@_Target']) === el.imagePath,
+		)?.['@_Id'];
+		const id =
+			typeof related === 'string' ? related : this.addSlideImageRelationship(el.imagePath, ctx);
+		return id === oldId ? shape : (rebindPictureBlip(shape, id) ?? shape);
+	}
+
 	/** Embed image data and create relationships for picture/image elements. */
 	protected processImageEmbedding(
 		el: PptxImageLikeElement,
@@ -363,7 +395,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		ctx.slideRelationships.push({
 			'@_Id': relationshipId,
 			'@_Type': ctx.slideImageRelationshipType,
-			'@_Target': mediaPath.replace(/^ppt\//u, '../'),
+			'@_Target': relativePartTarget(ctx.slide.id, mediaPath),
 		});
 		return relationshipId;
 	}

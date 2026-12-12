@@ -11,7 +11,6 @@ import type {
 	MediaPptxElement,
 	Model3DPptxElement,
 	OlePptxElement,
-	PptxImageLikeElement,
 	SmartArtPptxElement,
 	TablePptxElement,
 	ZoomPptxElement,
@@ -611,8 +610,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		let shape = el.rawXml as XmlObject | undefined;
 
 		// Image embedding
-		if ((el.type === 'picture' || el.type === 'image') && typeof el.imageData === 'string') {
-			shape = this.processImageEmbedding(el as PptxImageLikeElement, shape, ctx) ?? shape;
+		if (el.type === 'picture' || el.type === 'image') {
+			shape = this.bindCopiedRasterPicture(el, shape, ctx);
+			if (typeof el.imageData === 'string')
+				shape = this.processImageEmbedding(el, shape, ctx) ?? shape;
 		}
 
 		// Media embedding
