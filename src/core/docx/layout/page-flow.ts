@@ -1,7 +1,7 @@
 import { SectionFlow } from './section-flow';
 import type { FloatingTablePin } from './flow-floating-table';
 import { FOOTNOTE_SEPARATOR_PX } from './page-cursor';
-import { balanceColumns, canBalanceBlock } from './balance-columns';
+import { balanceColumns, balanceStepPx, balanceTrial, canBalanceBlock } from './balance-columns';
 import type { TextMeasurer } from './measure';
 import { withParagraphCache } from './paragraph-cache';
 import type {
@@ -384,15 +384,17 @@ export function layoutSections(
 					!block.footnotes?.length &&
 					!block.runs.some((run) => run.breakAfter === 'column'),
 			);
+			// A two-column text band grows by whole steps of its shortest line, as in Word; its second
+			// column may end lower.
+			const stepPx =
+				paragraphSpacing && section.columns?.count === 2 ? balanceStepPx(last, index) : undefined;
 			const balancedNotes = new WeakMap<SectionFlow, string[]>();
-			const balanced = balanceColumns(
-				basePages,
-				last.index,
-				flow.cursor.physicalColumnHeightPx,
-				(trialPages, heightPx) => {
+			const runTrial =
+				(trialSection: LayoutSection) =>
+				(trialPages: LayoutPageBox[], heightPx: number) => {
 					const trialNotes: string[] = [];
 					const trial = new SectionFlow(
-						section,
+						trialSection,
 						trialPages,
 						sectionMeasurer,
 						(message) => trialNotes.push(message),
@@ -413,7 +415,38 @@ export function layoutSections(
 					trial.run();
 					balancedNotes.set(trial, trialNotes);
 					return trial;
-				},
+				};
+			const fits = (trial: { pages: LayoutPageBox[]; flow: SectionFlow }) =>
+				trial.pages.length <= last.index + 1 && trial.flow.balanceValid;
+			let balanced: { pages: LayoutPageBox[]; flow: SectionFlow } | undefined;
+			if (stepPx) {
+				// Word finds the height for the split its lines would take without widow control and
+				// keeps, then lays the band out at that height: a moved line or paragraph lengthens the
+				// second column (no-column-break: the orphaned first line takes its paragraph across;
+				// balanced-keep: a keepNext line follows the next paragraph).
+				const ideal = balanceColumns(
+					basePages,
+					last.index,
+					flow.cursor.physicalColumnHeightPx,
+					runTrial({
+						...section,
+						blocks: section.blocks.map((block) =>
+							block.kind === 'paragraph'
+								? { ...block, widowControl: false, keepNext: false, keepLines: false }
+								: block,
+						),
+					}),
+					baseTail,
+					stepPx,
+				);
+				const trial = balanceTrial(basePages, ideal.heightPx, runTrial(section), baseTail);
+				if (fits(ideal) && fits(trial)) balanced = trial;
+			}
+			balanced ??= balanceColumns(
+				basePages,
+				last.index,
+				flow.cursor.physicalColumnHeightPx,
+				runTrial(section),
 				baseTail,
 			);
 			if (balanced.flow.balanceValid) {

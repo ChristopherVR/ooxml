@@ -8,6 +8,28 @@ export interface ColumnBalance {
 	paragraphSpacing?: true;
 }
 
+/**
+ * The step Word grows a balanced text band by: the height of its shortest line. Word takes the
+ * smallest whole number of these steps at which the first column, filled line by line, leaves
+ * the rest room in the second, the gap above the second column's first line included (it is
+ * drawn there). 72 probes (R-equilibre-colonnes-b..-f, Word 16): [7][18 pt before, 4] of 13.8 pt
+ * lines does not split 6 / 5 at 83 pt, between 6 and 7 steps, but 7 / 4; [3][10 twips before,
+ * 6] splits 3 + 1 / 5 at 5 steps; 3054's band (lines of 15.9, 13.2 and 12 pt) splits 8 / 9 at
+ * 11 steps of 12 pt, and 7 / 10 at 10 steps without its 17 and 7 twip gaps.
+ */
+export function balanceStepPx(page: LayoutPageBox | undefined, sectionIndex: number): number | undefined {
+	let step: number | undefined;
+	for (const column of page?.columns ?? []) {
+		if (column.sectionIndex !== undefined && column.sectionIndex !== sectionIndex) continue;
+		for (const block of column.blocks) {
+			if (block.kind !== 'paragraph' || block.floating) continue;
+			for (const line of block.lines)
+				if (line.heightPx > 0) step = Math.min(step ?? line.heightPx, line.heightPx);
+		}
+	}
+	return step;
+}
+
 export function endingParagraphSpacing(block: LayoutBlockBox | undefined): number {
 	return block?.kind === 'paragraph' ? (block.lines.at(-1)?.spaceAfterPx ?? 0) : 0;
 }
@@ -72,6 +94,17 @@ function continuedPage(page: LayoutPageBox): LayoutPageBox {
 	};
 }
 
+/** One trial at a given column capacity, on copies of the pages a balancing trial may change. */
+export function balanceTrial<T>(
+	basePages: LayoutPageBox[],
+	heightPx: number,
+	run: (pages: LayoutPageBox[], heightPx: number) => T,
+	baseTail?: LayoutPageBox,
+): { pages: LayoutPageBox[]; flow: T } {
+	const pages = baseTail ? [...basePages.slice(0, -1), continuedPage(baseTail)] : basePages.slice();
+	return { pages, flow: run(pages, heightPx) };
+}
+
 /** Reflow only the final page at a lower column capacity, retaining earlier pages' capacity. */
 export function balanceColumns<T extends { balanceValid: boolean }>(
 	basePages: LayoutPageBox[],
@@ -79,7 +112,8 @@ export function balanceColumns<T extends { balanceValid: boolean }>(
 	fullHeightPx: number,
 	run: (pages: LayoutPageBox[], heightPx: number) => T,
 	baseTail?: LayoutPageBox,
-): { pages: LayoutPageBox[]; flow: T } {
+	stepPx?: number,
+): { pages: LayoutPageBox[]; flow: T; heightPx: number } {
 	// Earlier pages in basePages are read-only during a trial; only the continued tail page
 	// (if any) can be appended to, so cloning only that single tail page avoids up to 18
 	// full-document deep clones per balanced multi-column section.
@@ -89,17 +123,34 @@ export function balanceColumns<T extends { balanceValid: boolean }>(
 		const flow = run(pages, heightPx);
 		return { pages, flow };
 	};
+	const fits = (candidate: { pages: LayoutPageBox[]; flow: T }) =>
+		candidate.pages.length <= pageIndex + 1 && candidate.flow.balanceValid;
+	let best = { ...attempt(fullHeightPx), heightPx: fullHeightPx };
+	if (stepPx) {
+		// Whole steps; a hair above each so that lines exactly filling it fit.
+		let low = 0;
+		let high = Math.floor(fullHeightPx / stepPx);
+		while (high - low > 1) {
+			const steps = Math.floor((low + high) / 2);
+			const heightPx = steps * stepPx + 1e-3;
+			const candidate = attempt(heightPx);
+			if (fits(candidate)) {
+				high = steps;
+				best = { ...candidate, heightPx };
+			} else low = steps;
+		}
+		return best;
+	}
 	let low = 0;
 	let high = fullHeightPx;
-	let best = attempt(high);
 	// Word capacities are in twips. Resolve below one twip without requiring a font-specific
 	// line height or splitting a keep-together group at the trial page height.
 	for (let step = 0; step < 16 && high - low > 1 / 15; step++) {
 		const middle = (low + high) / 2;
 		const candidate = attempt(middle);
-		if (candidate.pages.length <= pageIndex + 1 && candidate.flow.balanceValid) {
+		if (fits(candidate)) {
 			high = middle;
-			best = candidate;
+			best = { ...candidate, heightPx: middle };
 		} else low = middle;
 	}
 	return best;
