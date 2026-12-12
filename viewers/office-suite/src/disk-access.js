@@ -92,13 +92,21 @@ export async function savedFolderConnection(folder) {
 		if (saved.handle && (await saved.handle.isSameEntry(folder.handle))) return saved;
 	return folder;
 }
+function scanWarning(truncated, skipped, items) {
+	const warning = truncated
+		? 'Search limit reached. Connect a smaller folder to include remaining files.'
+		: '';
+	if (!skipped) return warning;
+	const skippedWarning =
+		skipped === 1
+			? `1 inaccessible ${items === 'folders' ? 'folder' : 'folder or file'} was skipped.`
+			: `${skipped} inaccessible ${items} were skipped.`;
+	return warning ? `${warning} ${skippedWarning}` : skippedWarning;
+}
 export async function* entries(folder, signal) {
 	if (folder.type === 'native') {
 		const result = await native('disk_scan', { root: folder.root });
-		if (result.truncated)
-			folder.warning = 'Search limit reached. Connect a smaller folder to include remaining files.';
-		if (result.skipped)
-			folder.warning = `${result.skipped} inaccessible folders or files were skipped.`;
+		folder.warning = scanWarning(result.truncated, result.skipped, 'folders or files');
 		for (const item of result.files) {
 			signal.throwIfAborted();
 			yield { ...item, folderId: folder.id };
@@ -119,6 +127,7 @@ export async function* entries(folder, signal) {
 		let count = 0,
 			skipped = 0,
 			visited = 0;
+		let truncated = false;
 		async function* walk(handle, prefix = '', depth = 0) {
 			if (depth > 40) {
 				skipped++;
@@ -128,8 +137,7 @@ export async function* entries(folder, signal) {
 				for await (const child of handle.values()) {
 					signal.throwIfAborted();
 					if (++visited > 20000 || count >= 5000) {
-						folder.warning =
-							'Search limit reached. Connect a smaller folder to include remaining files.';
+						truncated = true;
 						return;
 					}
 					if (child.kind === 'directory') yield* walk(child, prefix + child.name + '/', depth + 1);
@@ -150,7 +158,7 @@ export async function* entries(folder, signal) {
 			}
 		}
 		yield* walk(folder.handle);
-		if (skipped) folder.warning = `${skipped} inaccessible folders were skipped.`;
+		folder.warning = scanWarning(truncated, skipped, 'folders');
 	}
 }
 async function readConnectedFile(read) {

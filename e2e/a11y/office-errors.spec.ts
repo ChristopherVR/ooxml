@@ -1645,3 +1645,115 @@ for (const source of ['keyboard', 'menu']) {
 		await expect(editable).toContainText('Saved despite a stale Home list.');
 	});
 }
+
+test('connected-folder search shows both partial-result warnings and clears them after refresh', async ({
+	page,
+}) => {
+	await openHome(page);
+	await page.evaluate(async () => {
+		const root = await navigator.storage.getDirectory();
+		const folder = await root.getDirectoryHandle('Reports', { create: true });
+		Object.defineProperty(window, 'showDirectoryPicker', { value: async () => folder });
+		type DirectoryIterator = () => AsyncIterable<FileSystemHandle>;
+		const directory = folder.constructor.prototype as {
+			values: DirectoryIterator;
+		};
+		let partial = true;
+		const values = directory.values;
+		directory.values = async function* (this: FileSystemDirectoryHandle) {
+			if (this.name !== 'Reports') {
+				yield* values.call(this);
+				return;
+			}
+			if (partial)
+				yield {
+					kind: 'directory',
+					name: 'Private folder',
+					values() {
+						throw new DOMException('Private search detail', 'NotReadableError');
+					},
+				} as unknown as FileSystemDirectoryHandle;
+			yield await this.getFileHandle('A Summary.xlsx', { create: true });
+			if (partial) {
+				for (let i = 0; i < 5000; i++)
+					yield { kind: 'file', name: `Fixture ${i}.xlsx` } as FileSystemFileHandle;
+			}
+		};
+		document.addEventListener(
+			'clean-folder-scan',
+			() => {
+				partial = false;
+			},
+			{ once: true },
+		);
+	});
+	const storage = page.locator('#storage-menu');
+	const search = page.locator('#disk-search');
+	const warning = search.locator('.search-issue');
+	const toggle = page.locator('#storage-toggle');
+	await toggle.click();
+	await storage.locator('[data-connect-folder]').click();
+	await expect(storage.getByText('Reports', { exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(search.getByText('5000 matches (first 100 shown)')).toBeVisible();
+	await expect(search.getByRole('button', { name: /^A Summary\.xlsx/u })).toBeVisible();
+	await expect(warning).toContainText('Search limit reached. Connect a smaller folder');
+	await expect(warning).toContainText('1 inaccessible folder was skipped.');
+	await expect(warning).not.toContainText(/Private folder|Private search detail/u);
+	await page.evaluate(() => document.dispatchEvent(new Event('clean-folder-scan')));
+	await toggle.click();
+	await storage.getByRole('button', { name: 'Refresh folder search' }).click();
+	await expect(search.getByText('1 matches', { exact: true })).toBeVisible();
+	await expect(search.getByRole('button', { name: /^A Summary\.xlsx/u })).toBeVisible();
+	await expect(warning).toHaveCount(0);
+});
+
+test('desktop folder search keeps both partial-scan warnings until a complete refresh', async ({
+	page,
+}) => {
+	await page.addInitScript(() => {
+		let partial = true;
+		document.addEventListener(
+			'clean-desktop-folder-scan',
+			() => {
+				partial = false;
+			},
+			{ once: true },
+		);
+		Object.defineProperty(window, '__TAURI_INTERNALS__', {
+			value: {
+				async invoke(command: string) {
+					if (command === 'disk_choose_folder') return 'C:/Synthetic/Reports';
+					if (command === 'disk_scan')
+						return {
+							truncated: partial,
+							skipped: partial ? 2 : 0,
+							files: [{ name: 'Summary.xlsx', path: 'Summary.xlsx' }],
+						};
+					throw new Error('Unexpected desktop command in the folder fixture.');
+				},
+			},
+		});
+	});
+	await openHome(page);
+	const storage = page.locator('#storage-menu');
+	const search = page.locator('#disk-search');
+	const warning = search.locator('.search-issue');
+	const toggle = page.locator('#storage-toggle');
+	const file = search.getByRole('button', { name: /^Summary\.xlsx/u });
+
+	await toggle.click();
+	await storage.getByRole('button', { name: 'Connect folder…' }).click();
+	await expect(storage.getByText('Reports', { exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(file).toBeVisible();
+	await expect(warning).toContainText('Search limit reached. Connect a smaller folder');
+	await expect(warning).toContainText('2 inaccessible folders or files were skipped.');
+	await expect(warning).not.toContainText('C:/Synthetic/Reports');
+
+	await page.evaluate(() => document.dispatchEvent(new Event('clean-desktop-folder-scan')));
+	await toggle.click();
+	await storage.getByRole('button', { name: 'Refresh folder search' }).click();
+	await expect(file).toBeVisible();
+	await expect(warning).toHaveCount(0);
+});
