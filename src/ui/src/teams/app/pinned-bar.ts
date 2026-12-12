@@ -55,7 +55,7 @@ export class TeamsPinnedBar extends TeamsLitElement {
 						type="button"
 						class="count"
 						aria-expanded=${String(this.expanded)}
-						aria-controls="pins"
+						aria-controls=${this.expanded ? 'pins' : nothing}
 						@click=${() => (this.expanded = !this.expanded)}
 					>
 						${this.t('pinned.count', { count: this.pinned.length })}
@@ -63,7 +63,15 @@ export class TeamsPinnedBar extends TeamsLitElement {
 				</div>
 				${
 					this.expanded
-						? html`<ul id="pins">
+						? html`<ul
+								id="pins"
+								@keydown=${(event: KeyboardEvent) => {
+									if (event.key !== 'Escape') return;
+									event.preventDefault();
+									this.expanded = false;
+									this.renderRoot.querySelector<HTMLButtonElement>('.count')?.focus();
+								}}
+							>
 								${this.pinned.map(
 									(pin) =>
 										html`<li>

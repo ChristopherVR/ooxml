@@ -26,8 +26,20 @@ test('pins a message for everyone and shows richer presence with a status messag
 	await expect(bob.locator('teams-pinned-bar')).toContainText('Deploy window is Friday');
 	await expect(bob.locator('teams-pinned-bar')).toContainText('1 pinned');
 	await bob.screenshot({ path: test.info().outputPath('pinned-bar.png') });
-	await bob.locator('teams-pinned-bar').getByRole('button', { name: '1 pinned' }).click();
-	await bob.getByRole('button', { name: /Unpin message from Ada/u }).click();
+	const pins = bob.getByRole('region', { name: 'Pinned messages' });
+	const count = pins.getByRole('button', { name: '1 pinned' });
+	const list = pins.getByRole('list');
+	await expect(count).not.toHaveAttribute('aria-controls');
+	await count.press('Enter');
+	await expect(count).toHaveAttribute('aria-expanded', 'true');
+	await expect(count).toHaveAttribute('aria-controls', 'pins');
+	await expect(list).toHaveAttribute('id', 'pins');
+	await list.getByRole('button', { name: /Deploy window is Friday/u }).press('Escape');
+	await expect(count).toBeFocused();
+	await expect(count).toHaveAttribute('aria-expanded', 'false');
+	await expect(list).toHaveCount(0);
+	await count.press('Enter');
+	await list.getByRole('button', { name: /Unpin message from Ada/u }).press('Enter');
 	await expect(ada.locator('teams-pinned-bar')).toHaveCount(0);
 
 	await ada.getByRole('button', { name: 'Profile for Ada', exact: true }).click();

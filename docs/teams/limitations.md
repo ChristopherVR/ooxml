@@ -33,6 +33,7 @@ focused message or system notice, including in high contrast. Arrow keys on mess
 keep their normal behavior.
 In a channel's tab strip, Left and Right move focus, Home and End jump to the ends,
 and Enter or Space opens the focused tab.
+In the expanded pinned messages list, Escape closes the list and returns focus to the pinned count.
 In Activity, Ctrl+Alt+U shows unread items, Ctrl+Alt+M shows @mentions, and Ctrl+Alt+K marks all
 items as read. These shortcuts do not run when typing in a field or interacting with a dialog.
 In Followed threads, a post without text is identified by its first attachment's filename.

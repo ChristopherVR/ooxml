@@ -52,13 +52,21 @@ describe('<teams-pinned-bar>', () => {
 		bar.addEventListener('teams-pinned-unpin', (e) =>
 			seen.push(`unpin:${(e as CustomEvent).detail.messageId}`),
 		);
-		bar.shadowRoot!.querySelector<HTMLButtonElement>('.count')!.click();
+		const count = bar.shadowRoot!.querySelector<HTMLButtonElement>('.count')!;
+		expect(count.hasAttribute('aria-controls')).toBe(false);
+		count.click();
 		await bar.updateComplete;
 		expect(bar.shadowRoot!.querySelectorAll('li')).toHaveLength(2);
 		expect(bar.shadowRoot!.querySelector('.by')!.textContent).toBe('Pinned by Bob');
 		bar.shadowRoot!.querySelectorAll<HTMLButtonElement>('.jump')[1]!.click();
 		bar.shadowRoot!.querySelectorAll<HTMLButtonElement>('.unpin')[0]!.click();
 		expect(seen).toEqual(['open:m2', 'unpin:m1']);
+		const list = bar.shadowRoot!.querySelector('ul')!;
+		expect(count.getAttribute('aria-controls')).toBe(list.id);
+		list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await bar.updateComplete;
+		expect(bar.shadowRoot!.querySelector('ul')).toBeNull();
+		expect(bar.shadowRoot!.activeElement).toBe(count);
 	});
 });
 
