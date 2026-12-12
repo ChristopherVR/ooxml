@@ -3,6 +3,41 @@ import { describe, expect, it } from 'vitest';
 import { calc, E } from '../test-helpers';
 
 describe('complex numbers', () => {
+	it('keeps the negative real IMSQRT branch and its Excel polar residual', () => {
+		// Native Excel 16 results before and after reopening the workbook.
+		for (const [formula, expected] of [
+			['IMSQRT("-1")', '6.1257422745431E-17+i'],
+			['IMSQRT("-2")', '8.66310780426106E-17+1.4142135623731i'],
+			['IMSQRT("-3")', '1.06100968535812E-16+1.73205080756888i'],
+			['IMSQRT("-4")', '1.22514845490862E-16+2i'],
+			['IMSQRT("-9")', '1.83772268236293E-16+3i'],
+			['IMSQRT("-1e-20")', '6.1257422745431E-27+0.0000000001i'],
+			['IMSQRT("-1e-30")', '6.1257422745431E-32+0.000000000000001i'],
+			['IMSQRT("-1e-40")', '6.1257422745431E-37+1E-20i'],
+			['IMSQRT("-1e-100")', '6.1257422745431E-67+1E-50i'],
+			['IMSQRT("-1e-153")', '1.93712979467367E-93+3.16227766016838E-77i'],
+			['IMSQRT("-1e-154")', '0'],
+			['IMSQRT("-1.49166814624004e-154")', '0'],
+			['IMSQRT("-1.492e-154")', '7.48243809689554E-94+1.2214745187682E-77i'],
+			['IMSQRT("-1.5e-154")', '7.50247143421331E-94+1.22474487139159E-77i'],
+			['IMSQRT("-1e-309")', '0'],
+			['IMSQRT("-1e-310")', E.NUM],
+			['IMSQRT("-1e154")', '6.1257422745431E+60+1E+77i'],
+			['IMSQRT("-1.3407e154")', '7.09291124840969E+60+1.15788600475176E+77i'],
+			['IMSQRT("-1.34079e154")', E.NUM],
+			['IMSQRT("-1e308")', E.NUM],
+			['IMSQRT("-4-0j")', '1.22514845490862E-16+2j'],
+			['IMSQRT("-4+0j")', '1.22514845490862E-16+2j'],
+			['IMSQRT("-0")', '0'],
+			['IMSQRT("-1e-300+0j")', '0'],
+			['IMSQRT(-1)', '6.1257422745431E-17+i'],
+			['IMSQRT(-(2^-511))', '7.48160592085527E-94+1.22133866975546E-77i'],
+			['IMSQRT(-(2^512))', E.NUM],
+		] as const) {
+			expect(calc(formula), formula).toEqual(expected);
+		}
+	});
+
 	it('matches the positive real IMSQRT path at the squared numeric range limits', () => {
 		// Native Excel 16 results survived a workbook save and reopen.
 		for (const [formula, expected] of [

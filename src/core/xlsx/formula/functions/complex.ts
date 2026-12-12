@@ -338,13 +338,16 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 	spec('IMSQRT', C, 'IMSQRT(inumber)', 'The square root of a complex number.', 1, 1, (args) => {
 		const input = scalar(args[0]);
 		const z = parseComplex(input);
-		if (z.re < 0 || z.im !== 0)
-			return formatComplex(polar(Math.sqrt(modulus(z)), argument(z) / 2, z.suffix));
+		if (z.im !== 0) return formatComplex(polar(Math.sqrt(modulus(z)), argument(z) / 2, z.suffix));
 		const re = typeof input === 'string' ? parseComplex(input, readExcelCoefficient).re : z.re;
 		// Excel's real-axis path squares the coefficient in its normal double range first.
 		const squared = re * re;
 		if (!Number.isFinite(squared)) return fail(ERR.NUM);
-		return squared < MIN_NORMAL ? '0' : digits(Math.sqrt(Math.sqrt(squared)), true);
+		if (squared < MIN_NORMAL) return '0';
+		const root = Math.sqrt(Math.sqrt(squared));
+		if (re >= 0) return digits(root, true);
+		// Desktop Excel's polar calculation retains this positive cosine residual on the negative axis.
+		return formatCoefficients(root * 6.1257422745431e-17, root, z.suffix, true);
 	}),
 	unary('IMSIN', 'The sine of a complex number.', sin),
 	unary('IMCOS', 'The cosine of a complex number.', cos),
