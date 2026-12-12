@@ -88,6 +88,37 @@ describe('complex numbers', () => {
 		expect(calc('IMCONJUGATE("3+4i")')).toBe('3-4i');
 	});
 
+	it('conjugates small coefficients without dropping them and keeps the source unit', () => {
+		// Captured in desktop Excel 16 before and after saving and reopening the workbook.
+		for (const [formula, expected] of [
+			['IMCONJUGATE("1E-16+2E-16j")', '0.0000000000000001-0.0000000000000002j'],
+			['IMCONJUGATE("1E-28+2j")', '1E-28-2j'],
+			['IMCONJUGATE("2+1E-28j")', '2-1E-28j'],
+			['IMCONJUGATE("1E-19")', '0.0000000000000000001'],
+			['IMCONJUGATE("1E-20")', '1E-20'],
+			['IMCONJUGATE("-1E-20j")', '1E-20j'],
+			['IMCONJUGATE("1E-16-0j")', '0.0000000000000001'],
+			['IMCONJUGATE("0+1j")', '-j'],
+			['IMCONJUGATE("0-1j")', 'j'],
+			['IMCONJUGATE("9E307+9E307j")', '9E+307-9E+307j'],
+			['IMCONJUGATE("9.999999999999999E+307")', '9.99999999999999E+307'],
+			['IMCONJUGATE("1.234567890123456E16")', '12345678901234500'],
+			['IMCONJUGATE("1E-309")', '0'],
+			['IMCONJUGATE("1000E-310")', '1E-307'],
+			['IMCONJUGATE("3+2.22507385850720E-308j")', '3'],
+			['IMCONJUGATE("2.22507385850721E-308j")', '-2.22507385850721E-308j'],
+			['IMCONJUGATE("0E-308")', '0'],
+			['IMCONJUGATE(-POWER(2,-1022))', '-0'],
+			['IMCONJUGATE(9E307+1E307)', '1E+308'],
+		] as const) {
+			expect(calc(formula), formula).toBe(expected);
+		}
+		for (const text of ['1E+308', '1E+308j', '1E+999', '3+1E-310j', '1E-999+3j', '0E-309'])
+			expect(calc(`IMCONJUGATE("${text}")`), text).toEqual(E.NUM);
+		expect(calc('IMCONJUGATE(TRUE)')).toEqual(E.VALUE);
+		expect(calc('IMCONJUGATE(NA())')).toEqual(E.NA);
+	});
+
 	it('does arithmetic', () => {
 		expect(calc('IMSUM("3+4i","5-3i")')).toBe('8+i');
 		expect(calc('IMSUB("13+4i","5+3i")')).toBe('8+i');

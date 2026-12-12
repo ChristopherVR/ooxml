@@ -18,31 +18,31 @@ const REAL_ONLY = new RegExp(`^([+-]?${NUMBER})$`);
 const IMAGINARY_ONLY = new RegExp(`^([+-]?(?:${NUMBER})?)([ij])$`);
 const BOTH = new RegExp(`^([+-]?${NUMBER})([+-])((?:${NUMBER})?)([ij])$`);
 
-const coefficient = (text: string): number =>
-	text === '' || text === '+' ? 1 : text === '-' ? -1 : Number(text);
+const coefficient = (text: string, read: (text: string) => number): number =>
+	text === '' || text === '+' ? 1 : text === '-' ? -1 : read(text);
 
 /** A complex number from a number, a blank cell, or text such as `3+4i`, `-j` or `5`. */
-export function parseComplex(value: Scalar): Complex {
+export function parseComplex(value: Scalar, read: (text: string) => number = Number): Complex {
 	if (isError(value)) fail(value);
 	if (typeof value === 'boolean') fail(ERR.VALUE);
 	if (value === null || typeof value === 'number')
 		return { re: value ?? 0, im: 0, suffix: undefined };
 	const text = value;
 	const real = REAL_ONLY.exec(text);
-	if (real) return { re: Number(real[1]), im: 0, suffix: undefined };
+	if (real) return { re: read(real[1] ?? ''), im: 0, suffix: undefined };
 	const imaginary = IMAGINARY_ONLY.exec(text);
 	if (imaginary)
 		return {
 			re: 0,
-			im: coefficient(imaginary[1] ?? ''),
+			im: coefficient(imaginary[1] ?? '', read),
 			suffix: imaginary[2] === 'j' ? 'j' : 'i',
 		};
 	const both = BOTH.exec(text);
 	if (!both) return fail(ERR.NUM);
 	const sign = both[2] === '-' ? -1 : 1;
 	return {
-		re: Number(both[1]),
-		im: sign * coefficient(both[3] ?? ''),
+		re: read(both[1] ?? ''),
+		im: sign * coefficient(both[3] ?? '', read),
 		suffix: both[4] === 'j' ? 'j' : 'i',
 	};
 }
@@ -85,6 +85,20 @@ const polar = (r: number, theta: number, s: ComplexSuffix): Complex =>
 	make(r * Math.cos(theta), r * Math.sin(theta), s);
 
 const MIN_NORMAL = 2.2250738585072014e-308;
+
+function readConjugateCoefficient(text: string): number {
+	const [mantissa = '', exponent = '0'] = text.split(/[eE]/);
+	const negative = mantissa.startsWith('-');
+	const [whole = '', fraction = ''] = mantissa.replace(/^[+-]/, '').split('.');
+	const significand = `${whole}${fraction}`.replace(/^0+/, '');
+	const shift = Number(exponent);
+	if (!significand) return Math.abs(shift) <= 308 ? 0 : fail(ERR.NUM);
+	const magnitude = shift + significand.length - fraction.length - 1;
+	if (magnitude < -309 || magnitude >= 308) return fail(ERR.NUM);
+	// Excel reads at most 15 significant digits of a text coefficient without rounding up.
+	const digits = significand.slice(0, 15);
+	return Number(`${negative ? '-' : ''}${digits}e${magnitude - digits.length + 1}`);
+}
 
 function divide(a: Complex, b: Complex): Complex {
 	const d = b.re * b.re + b.im * b.im;
@@ -225,7 +239,18 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 	unary('IMARGUMENT', 'The argument theta, an angle in radians.', (z) =>
 		z.re === 0 && z.im === 0 ? fail(ERR.DIV0) : argument(z),
 	),
-	unary('IMCONJUGATE', 'The complex conjugate.', (z) => make(z.re, -z.im, z.suffix)),
+	spec('IMCONJUGATE', C, 'IMCONJUGATE(inumber)', 'The complex conjugate.', 1, 1, (args) => {
+		const input = scalar(args[0]);
+		const { re, im, suffix } = parseComplex(input, readConjugateCoefficient);
+		if (typeof input === 'number' && re < 0 && re >= -MIN_NORMAL) return '-0';
+		// Negation introduces no roundoff noise, so even small nonzero components are meaningful.
+		return formatCoefficients(
+			Math.abs(re) <= MIN_NORMAL ? 0 : re,
+			Math.abs(im) <= MIN_NORMAL ? 0 : -im,
+			suffix,
+			true,
+		);
+	}),
 	unary('IMEXP', 'The exponential of a complex number.', exp),
 	unary('IMLN', 'The natural logarithm of a complex number.', ln),
 	unary('IMLOG10', 'The base-10 logarithm of a complex number.', (z) =>
