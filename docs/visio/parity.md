@@ -79,7 +79,8 @@ saved in a DATE cell rounds its cache to whole seconds, as desktop Visio 16
 does, while retaining the formula. Blank text and out-of-range components in
 the supported clock forms return `#VALUE!`.
 
-Explicit locale arguments, other date layouts and nonstandard clock spellings,
+An omitted locale argument (a trailing comma) behaves like no locale argument.
+Explicit locale arguments, omitted date values, other date layouts and nonstandard clock spellings,
 elapsed-unit spellings such as `eh`, negative serials, and fractions whose
 saved time would carry across midnight remain outside this support.
 

@@ -469,6 +469,8 @@ describe('INDIRECT', () => {
 describe('TIMEVALUE', () => {
 	it.each([
 		['TIMEVALUE(45000.875)', 75600],
+		['TIMEVALUE(45000.875,)', 75600],
+		['TIMEVALUE("07:30",)', 27000],
 		['TIMEVALUE(TIME(3,21,13))', 12073],
 		['TIMEVALUE("14:30")', 52200],
 		['TIMEVALUE(" 8 : 3 : 2 ")', 28982],
@@ -520,7 +522,7 @@ describe('TIMEVALUE', () => {
 		});
 	});
 
-	it.each(['"2020-01-01T13:15"', '"07:30",1033', '2 in', '-0.5', '1.9999996'])(
+	it.each(['"2020-01-01T13:15"', '"07:30",1033', '"07:30",""', ',', '2 in', '-0.5', '1.9999996'])(
 		'leaves unverified conversion %s unsupported rather than using an IFERROR fallback',
 		(argument) => {
 			expect(() => run(`IFERROR(HOUR(TIMEVALUE(${argument})),-99)`)).toThrow(

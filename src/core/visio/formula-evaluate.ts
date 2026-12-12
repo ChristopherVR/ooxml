@@ -199,9 +199,11 @@ export function evaluateVisioFormula(
 				return formulaFailure('value', 'DATETIME requires a date');
 			arity(1, 2);
 			const locale = node.args[1];
-			if (locale && (name === 'TIMEVALUE' || locale.kind !== 'string' || !locale.omitted))
+			if (locale && (locale.kind !== 'string' || !locale.omitted))
 				return formulaFailure('unsupported', name + ' with a locale argument');
 			const first = node.args[0]!;
+			if (name === 'TIMEVALUE' && first.kind === 'string' && first.omitted)
+				return formulaFailure('unsupported', 'TIMEVALUE with an omitted date');
 			const date = isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0);
 			if (name === 'DATETIME') return visioDateTime(date);
 			if (name === 'DATEVALUE') return visioDateValue(date);
