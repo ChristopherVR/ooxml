@@ -3,10 +3,19 @@ import JSZip from 'jszip';
 import { wordDocument } from './support/fixtures';
 import { expect, openHome, test } from './support/suite';
 
-for (const [name, id, color, rgb] of [
-	['Hashtag', 'Hashtag', '2B579A', 'rgb(43, 87, 154)'],
-	['Mention', 'Mention', '2B579A', 'rgb(43, 87, 154)'],
-	['Unresolved Mention', 'UnresolvedMention', '605E5C', 'rgb(96, 94, 92)'],
+for (const [name, id, color, rgb, fill, fillRgb, underline] of [
+	['Hashtag', 'Hashtag', '2B579A', 'rgb(43, 87, 154)', 'E1DFDD', 'rgb(225, 223, 221)', false],
+	['Mention', 'Mention', '2B579A', 'rgb(43, 87, 154)', 'E1DFDD', 'rgb(225, 223, 221)', false],
+	[
+		'Unresolved Mention',
+		'UnresolvedMention',
+		'605E5C',
+		'rgb(96, 94, 92)',
+		'E1DFDD',
+		'rgb(225, 223, 221)',
+		false,
+	],
+	['Smart Link', 'SmartLink', '0000FF', 'rgb(0, 0, 255)', 'F3F2F1', 'rgb(243, 242, 241)', true],
 ] as const) {
 	test(`Word applies ${name} as plain character formatting and exports it`, async ({
 		page,
@@ -37,7 +46,8 @@ for (const [name, id, color, rgb] of [
 		await expect(run).toHaveText('Body paragraph alpha with a sentence for reading.');
 		const paint = run.locator('span[style*="color:"]');
 		await expect(paint).toHaveCSS('color', rgb);
-		await expect(paint).toHaveCSS('background-color', 'rgb(225, 223, 221)');
+		await expect(paint).toHaveCSS('background-color', fillRgb);
+		if (underline) await expect(paint).toHaveCSS('text-decoration-line', 'underline');
 		await expect(para.locator('a')).toHaveCount(0);
 		await page.locator('#actions-more').click();
 		const [download] = await Promise.all([
@@ -52,7 +62,8 @@ for (const [name, id, color, rgb] of [
 			style.includes(`w:styleId="${id}"`),
 		)?.[0];
 		expect(entry).toContain(`<w:color w:val="${color}"/>`);
-		expect(entry).toContain('w:fill="E1DFDD"');
+		expect(entry).toContain(`w:fill="${fill}"`);
+		if (underline) expect(entry).toContain('<w:u w:val="single"/>');
 		expect(await exported.file('word/document.xml')!.async('string')).toContain(
 			`<w:rStyle w:val="${id}"/>`,
 		);

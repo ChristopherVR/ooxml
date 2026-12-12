@@ -36,6 +36,7 @@ const xmlNames = new Map([
 	['Comment Reference', 'annotation reference'],
 	['Comment Subject', 'annotation subject'],
 	['Macro Text', 'macro'],
+	['SmartLink', 'Smart Link'],
 	['z-Top of Form', 'HTML Top of Form'],
 	['z-Bottom of Form', 'HTML Bottom of Form'],
 ]);

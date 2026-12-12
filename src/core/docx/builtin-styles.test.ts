@@ -547,3 +547,31 @@ it.each([
 		shadingFill: '#E1DFDD',
 	});
 });
+
+it('materializes and reopens desktop Word Smart Link character formatting', async () => {
+	const id = 'SmartLink';
+	const name = 'Smart Link';
+	const latent =
+		'<w:latentStyles w:defSemiHidden="1"><w:lsdException w:name="Smart Link" w:semiHidden="0" w:unhideWhenUsed="1"/></w:latentStyles>';
+	const loaded = await opened(latent + NORMAL);
+	expect(latentStyleChoices(loaded.model, undefined).map((style) => style.id)).not.toContain(id);
+	expect(latentStyleChoices(loaded.model, loaded.model.latentStyles)).toContainEqual(
+		expect.objectContaining({ id, name, kind: 'character' }),
+	);
+	const native = { color: '#0000FF', underline: true, shadingFill: '#F3F2F1' };
+	const installed = stylesForApply(loaded.model, loaded.model.latentStyles, id);
+	expect(installed?.characterStyles?.styles[id]).toMatchObject({
+		name,
+		type: 'character',
+		basedOn: 'DefaultParagraphFont',
+		formatting: native,
+	});
+	Object.assign(loaded.model, installed);
+	loaded.model.blocks = [{ type: 'paragraph', id: 'p', runs: [{ text: 'Sample', style: id }] }];
+	const reopened = await loadDocx(await loaded.save());
+	expect(reopened.model.blocks[0]).toMatchObject({
+		type: 'paragraph',
+		runs: [{ text: 'Sample', style: id }],
+	});
+	expect(reopened.model.characterStyles?.styles[id]?.formatting).toMatchObject(native);
+});
