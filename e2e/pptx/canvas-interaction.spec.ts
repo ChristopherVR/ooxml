@@ -354,9 +354,9 @@ test.describe('connector endpoint authoring', () => {
 		);
 	});
 
-	test('dragging an end onto empty canvas DETACHES it, and back onto a shape re-attaches', async ({
+	test('dragging an end detaches it through save and reopen, and a shape re-attaches it', async ({
 		page,
-	}) => {
+	}, testInfo) => {
 		await openDeck(page);
 		await select(page, connector(page));
 
@@ -387,6 +387,27 @@ test.describe('connector endpoint authoring', () => {
 			'data-pptx-connector-attached',
 			'true',
 		);
+		// Reopen the actual presentation download, not the in-memory canvas.
+		const ribbon = page.getByRole('toolbar', { name: 'Presentation toolbar' });
+		await ribbon.getByRole('tab', { name: 'File', exact: true }).click();
+		const pending = page.waitForEvent('download');
+		await ribbon
+			.getByRole('button', { name: /^Save(?: as)?(?: Presentation)?(?: \(\.pptx\)| \.pptx)?$/u })
+			.first()
+			.click();
+		const path = testInfo.outputPath('detached-connector.pptx');
+		await (await pending).saveAs(path);
+		await loadDeck(page, path);
+		await select(page, connector(page));
+		await expect(connectorEndpoint(page, 'end')).toHaveAttribute(
+			'data-pptx-connector-attached',
+			'false',
+		);
+		await expect(connectorEndpoint(page, 'start')).toHaveAttribute(
+			'data-pptx-connector-attached',
+			'true',
+		);
+
 		// Now drop it back on Box B's top-centre connection site.
 		const boxB = (await shape(page, 'Box B').boundingBox())!;
 		const loose = (await connectorEndpoint(page, 'end').boundingBox())!;

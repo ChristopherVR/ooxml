@@ -65,9 +65,9 @@ assign(['presentation:element:grpSp', 'presentation:element:grpSpPr'], {
 assign(['presentation:element:cxnSp'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
+	edit: 'partial',
 	serialize: 'native',
-	note: 'Connector shapes are typed on parse (shape/type detection) and keep their position in document order across a save. No dedicated connector-editing test was found, so edit stays unassessed.',
+	note: 'Connector shapes are typed on parse (shape/type detection) and keep their position in document order across a save. Endpoint edits keep the remaining bindings after save and reopen; broader connector edits are not certified here.',
 	evidence: [
 		testEvidence(
 			'src/core/core/builders/connector-parser.test.ts',
@@ -78,6 +78,11 @@ assign(['presentation:element:cxnSp'], {
 			'src/__tests__/integration/save-invariants.test.ts',
 			['preserves the exact child sequence of every p:spTree'],
 			['preserve', 'serialize'],
+		),
+		testEvidence(
+			'src/__tests__/integration/connector-endpoint-edit-roundtrip.test.ts',
+			['detaches the moved end without changing a new binding or a different connector'],
+			['edit'],
 		),
 	],
 });

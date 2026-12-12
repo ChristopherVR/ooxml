@@ -294,7 +294,7 @@ describe('open XML schema coverage inventory', () => {
 			),
 		).toBe(OPENXML_COVERAGE.length * 4);
 		expect(listUnassessedOpenXmlCoverage('chart')).toHaveLength(291);
-		expect(listUnassessedOpenXmlCoverage('presentation')).toHaveLength(480);
+		expect(listUnassessedOpenXmlCoverage('presentation')).toHaveLength(479);
 		expect(listUnassessedOpenXmlCoverage('drawing')).toHaveLength(578);
 		expect(listUnassessedOpenXmlCoverage('diagram')).toHaveLength(134);
 	});
@@ -311,7 +311,7 @@ describe('open XML schema coverage inventory', () => {
 		expect(assessed.filter((entry) => entry.preserve === 'unassessed').length).toBeLessThanOrEqual(
 			66,
 		);
-		expect(assessed.filter((entry) => entry.edit === 'unassessed').length).toBeLessThanOrEqual(52);
+		expect(assessed.filter((entry) => entry.edit === 'unassessed').length).toBeLessThanOrEqual(51);
 	});
 
 	it('requires anchored test evidence for every assessed facet', () => {

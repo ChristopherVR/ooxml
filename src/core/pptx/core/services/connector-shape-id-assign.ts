@@ -45,6 +45,10 @@ export function applyConnectorShapeIds(
 		['a:stCxn', element.shapeStyle.connectorStartConnection],
 		['a:endCxn', element.shapeStyle.connectorEndConnection],
 	] as const) {
+		if (reference === null) {
+			delete connections[tag];
+			continue;
+		}
 		if (!reference?.shapeId) {
 			continue;
 		}

@@ -76,7 +76,7 @@ Detectadas por primera vez en una auditoría de septiembre de 2026 frente a Powe
 - **Animación:** Seleccione un efecto importado en el panel para editar su duración o retraso en la cinta. Inicio se puede cambiar en grupos sencillos de la secuencia principal. La cinta no permite reordenar efectos importados. Los efectos de una misma entrada creada en el editor comparten tiempos. Copiar animación conserva el audio incrustado al copiar el efecto seleccionado a otra diapositiva.
 - **Herramientas contextuales:** Las pestañas multimedia permiten editar la imagen de póster, el formato y la reproducción. Formato de SmartArt permite editar estilos y geometría en los nodos compatibles. Quitar fondo admite PNG y JPEG locales; todavía no se pueden editar originales HD Photo de PowerPoint.
 - **Aún pendientes:** narración y borrado o restablecimiento de tiempos grabados, patrones de notas y documentos, vista Página de notas, escala de grises y blanco y negro, Diseñador y revisión avanzada. Consulte la [revisión de paridad de la cinta](/guide/ribbon-parity).
-- **Cobertura de guardado sin evaluar.** Entre las construcciones con al menos una capacidad evaluada, 66 siguen marcadas como `preserve: unassessed` y 52 como `edit: unassessed`, por lo que su conservación tras editar y guardar aún no está probada construcción por construcción.
+- **Cobertura de guardado sin evaluar.** Entre las construcciones con al menos una capacidad evaluada, 66 siguen marcadas como `preserve: unassessed` y 51 como `edit: unassessed`, por lo que su conservación tras editar y guardar aún no está probada construcción por construcción.
 
 ## Lecturas relacionadas
 

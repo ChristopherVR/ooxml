@@ -346,10 +346,10 @@ export interface ShapeStyle {
 	connectorEndArrowWidth?: 'sm' | 'med' | 'lg';
 	/** End arrow length size ('sm' | 'med' | 'lg'). */
 	connectorEndArrowLength?: 'sm' | 'med' | 'lg';
-	/** Connection point for the start of a connector. */
-	connectorStartConnection?: ConnectorConnectionPoint;
-	/** Connection point for the end of a connector. */
-	connectorEndConnection?: ConnectorConnectionPoint;
+	/** Start binding; null explicitly detaches, undefined leaves native XML untouched. */
+	connectorStartConnection?: ConnectorConnectionPoint | null;
+	/** End binding; null explicitly detaches, undefined leaves native XML untouched. */
+	connectorEndConnection?: ConnectorConnectionPoint | null;
 	/** Custom dash pattern, measured relative to line width in thousandths of one percent. */
 	customDashSegments?: PptxCustomDashSegment[];
 	/** Original `a:ds` payloads retained by index for lossless edits. */

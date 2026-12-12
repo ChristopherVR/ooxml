@@ -3020,7 +3020,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       "PowerPoint has blocked automatic download of this picture" placeholder, intranet hosts are
       blocked too (PowerPoint downloads them), and after Enable Content an online video's frame
       loads with its slide (when PowerPoint first contacts the provider was not observed).
-- [ ] **P1** Of the assessed constructs, 66 still have `preserve: unassessed` and 52 have `edit: unassessed`
+- [ ] **P1** Of the assessed constructs, 66 still have `preserve: unassessed` and 51 have `edit: unassessed`
       (`src/core/pptx/core/openxml/openxml-coverage*.ts`): add a dirty-save round trip with unknown
       elements on every part type, and ratchet the counts in CI.
 - [ ] **P1** Chart save is not native-certified for every fresh template. New ChartEx parts now

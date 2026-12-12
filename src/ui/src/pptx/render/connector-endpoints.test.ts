@@ -128,7 +128,7 @@ describe('resolveConnectorEndpointUpdate', () => {
 			shapeStyle: { connectorEndConnection: { shapeId: '9', connectionSiteIndex: 0 } },
 		});
 		const update = resolveConnectorEndpointUpdate(bound, elements, 'end', { x: 20, y: 10 }, null);
-		expect(update.endConnection).toBeUndefined();
+		expect(update.endConnection).toBeNull();
 		// Dropped above and left of the free start, so the line now runs backwards.
 		expect(update.flipHorizontal).toBeTruthy();
 		expect(update.flipVertical).toBeTruthy();
@@ -147,7 +147,7 @@ describe('resolveConnectorEndpointUpdate', () => {
 });
 
 describe('withConnectorEndpointUpdate', () => {
-	it('removes the key entirely when an end is detached', () => {
+	it('keeps explicit detachment distinct from an untouched endpoint', () => {
 		const bound = connector({
 			shapeStyle: {
 				strokeColor: '#000',
@@ -161,9 +161,11 @@ describe('withConnectorEndpointUpdate', () => {
 			height: 4,
 			flipHorizontal: false,
 			flipVertical: false,
+			endConnection: null,
 		});
 		const style = next.shapeStyle as Record<string, unknown>;
-		expect('connectorEndConnection' in style).toBeFalsy();
+		expect(style.connectorEndConnection).toBeNull();
+		expect(style).not.toHaveProperty('connectorStartConnection');
 		expect(style.strokeColor).toBe('#000');
 		expect(next).toMatchObject({ x: 1, y: 2, width: 3, height: 4 });
 	});

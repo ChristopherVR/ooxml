@@ -76,7 +76,7 @@ Diese Lücken wurden erstmals im September 2026 gegen echtes PowerPoint festgest
 - **Animation:** Wählen Sie im Animationsbereich einen importierten Effekt, um Dauer und Verzögerung im Menüband zu ändern. Start lässt sich in einfachen Hauptsequenzen ändern. Importierte Effekte lassen sich im Menüband nicht umsortieren. Mehrere Effekte eines im Editor erstellten Eintrags teilen sich die Zeitsteuerung. Die Animationsübertragung kopiert den ausgewählten Effekt, auch mit eingebettetem Ton auf eine andere Folie.
 - **Kontextwerkzeuge:** Die Medienregister enthalten Optionen für Vorschaubild, Format und Wiedergabe. SmartArt-Format bietet Stile und Geometrie für unterstützte Knoten. Hintergrund entfernen unterstützt lokale PNG- und JPEG-Dateien; PowerPoint-HD-Photo-Originale lassen sich noch nicht bearbeiten.
 - **Noch nicht im Editor:** Audio-Narration, Löschen oder Zurücksetzen aufgezeichneter Zeiten, Notizenmaster, Handzettelmaster, Notizenseitenansicht, Graustufen- und Schwarzweißansicht, Designer und erweiterte Korrekturhilfen. Siehe [Menüband-Paritätsbericht](/guide/ribbon-parity).
-- **Nicht bewertete Speicherabdeckung.** Von den Konstrukten mit mindestens einer bewerteten Fähigkeit sind weiterhin 66 mit `preserve: unassessed` und 52 mit `edit: unassessed` gekennzeichnet; ihr Erhalt nach Bearbeitung und Speicherung ist daher noch nicht für jedes Konstrukt nachgewiesen.
+- **Nicht bewertete Speicherabdeckung.** Von den Konstrukten mit mindestens einer bewerteten Fähigkeit sind weiterhin 66 mit `preserve: unassessed` und 51 mit `edit: unassessed` gekennzeichnet; ihr Erhalt nach Bearbeitung und Speicherung ist daher noch nicht für jedes Konstrukt nachgewiesen.
 
 ## Weiterführende Seiten
 

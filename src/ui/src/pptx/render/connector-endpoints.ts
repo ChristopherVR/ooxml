@@ -49,8 +49,8 @@ export interface ConnectorSiteCandidate {
 
 /** Structural view of the connector fields this module reads and writes. */
 interface ConnectorStyleFields {
-	connectorStartConnection?: ConnectorConnectionRef;
-	connectorEndConnection?: ConnectorConnectionRef;
+	connectorStartConnection?: ConnectorConnectionRef | null;
+	connectorEndConnection?: ConnectorConnectionRef | null;
 }
 
 /** Default snap radius in slide px, matching the site dot's own hit area. */
@@ -152,9 +152,9 @@ export interface ConnectorEndpointUpdate {
 	height: number;
 	flipHorizontal: boolean;
 	flipVertical: boolean;
-	/** `undefined` means DETACHED: the binding must be removed, not kept. */
-	startConnection?: { shapeId: string; connectionSiteIndex: number };
-	endConnection?: { shapeId: string; connectionSiteIndex: number };
+	/** Null detaches the endpoint; undefined leaves it unchanged. */
+	startConnection?: ConnectorConnectionRef | null;
+	endConnection?: ConnectorConnectionRef | null;
 }
 
 /** Where an end currently sits, following its binding when it has one. */
@@ -183,9 +183,8 @@ function resolveExistingEnd(
  * The connector that results from dropping `kind` at `point`.
  *
  * `target` is the connection site the drop snapped to, or `null` for a drop on
- * empty canvas, which DETACHES that end: the returned update omits the binding
- * so the caller deletes it rather than leaving a stale `a:stCxn` pointing at a
- * shape the line no longer touches.
+ * empty canvas, which explicitly detaches that end so a later save removes
+ * the native binding.
  */
 export function resolveConnectorEndpointUpdate(
 	connector: PptxElement,
@@ -202,11 +201,7 @@ export function resolveConnectorEndpointUpdate(
 
 	const binding = target
 		? { shapeId: target.shapeId, connectionSiteIndex: target.siteIndex }
-		: undefined;
-	const keep = (ref: ConnectorConnectionRef | undefined) =>
-		ref?.shapeId !== undefined
-			? { shapeId: ref.shapeId, connectionSiteIndex: ref.connectionSiteIndex ?? 0 }
-			: undefined;
+		: null;
 
 	return {
 		x: Math.min(start.x, end.x),
@@ -217,35 +212,25 @@ export function resolveConnectorEndpointUpdate(
 		height: Math.abs(end.y - start.y) || 1,
 		flipHorizontal: end.x < start.x,
 		flipVertical: end.y < start.y,
-		startConnection: kind === 'start' ? binding : keep(style.connectorStartConnection),
-		endConnection: kind === 'end' ? binding : keep(style.connectorEndConnection),
+		startConnection: kind === 'start' ? binding : style.connectorStartConnection,
+		endConnection: kind === 'end' ? binding : style.connectorEndConnection,
 	};
 }
 
 /**
  * `connector` with an endpoint update applied.
  *
- * Shared so no binding re-implements the spread, and so a DETACHED end really
- * loses its `connectorStartConnection` / `connectorEndConnection` key instead of
- * keeping an undefined one that later code would treat as still bound.
+ * Shared so a detached endpoint carries its explicit null through the canvas
+ * and into the package writer.
  */
 export function withConnectorEndpointUpdate(
 	connector: PptxElement,
 	update: ConnectorEndpointUpdate,
 ): PptxElement {
-	const style = {
-		...((connector as { shapeStyle?: Record<string, unknown> }).shapeStyle ?? {}),
-	} as Record<string, unknown>;
-	if (update.startConnection) {
-		style.connectorStartConnection = update.startConnection;
-	} else {
-		delete style.connectorStartConnection;
-	}
-	if (update.endConnection) {
-		style.connectorEndConnection = update.endConnection;
-	} else {
-		delete style.connectorEndConnection;
-	}
+	if (connector.type !== 'connector') return connector;
+	const style = { ...connector.shapeStyle };
+	if (update.startConnection !== undefined) style.connectorStartConnection = update.startConnection;
+	if (update.endConnection !== undefined) style.connectorEndConnection = update.endConnection;
 	return {
 		...connector,
 		x: update.x,
@@ -255,5 +240,5 @@ export function withConnectorEndpointUpdate(
 		flipHorizontal: update.flipHorizontal,
 		flipVertical: update.flipVertical,
 		shapeStyle: style,
-	} as unknown as PptxElement;
+	};
 }
