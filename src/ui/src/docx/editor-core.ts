@@ -529,6 +529,9 @@ export class EditorCore {
 	/** Each body field is one unit whose result cannot be edited (`atomicFields`). */
 	atomicFields = false;
 
+	/** Run formatting may change inside content-locked controls (`contentLockAllowsFormatting`). */
+	contentLockAllowsFormatting = false;
+
 	/** Print Layout shades the controls the reader can type in (`highlightEditableControls`). */
 	highlightEditableControls = false;
 

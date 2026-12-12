@@ -239,6 +239,19 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	}
 
 	/**
+	 * Lets run formatting (bold, italic, underline, colour, highlight, font, size) be added or removed
+	 * inside a `contentLocked` or `sdtContentLocked` content control. Typing, deleting, splitting a
+	 * paragraph and paragraph properties stay refused. An opt-in departure from the lock, which
+	 * otherwise refuses every change to what the control holds. Default false.
+	 */
+	get contentLockAllowsFormatting(): boolean {
+		return this.core.contentLockAllowsFormatting;
+	}
+	set contentLockAllowsFormatting(value: boolean) {
+		this.core.contentLockAllowsFormatting = Boolean(value);
+	}
+
+	/**
 	 * Shades, in Print Layout, the text of every body content control the reader can type in: no
 	 * lock or `sdtLocked`, and not inside a `contentLocked` or `sdtContentLocked` control. Not shown
 	 * when the editor is read-only or Restrict Editing allows only reading or comments. The colour

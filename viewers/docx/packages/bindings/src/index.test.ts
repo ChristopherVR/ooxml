@@ -158,6 +158,15 @@ describe('customisation, page and save bindings', () => {
 		expect(binding.element.highlightEditableControls).toBe(false);
 		binding.destroy();
 	});
+	it('forwards contentLockAllowsFormatting, false when omitted', () => {
+		const host = document.createElement('div');
+		document.body.append(host);
+		const binding = mountEditor(host, { contentLockAllowsFormatting: true });
+		expect(binding.element.contentLockAllowsFormatting).toBe(true);
+		binding.update({});
+		expect(binding.element.contentLockAllowsFormatting).toBe(false);
+		binding.destroy();
+	});
 	it('forwards fieldShading and decorations, off and empty when omitted', () => {
 		const host = document.createElement('div');
 		document.body.append(host);
