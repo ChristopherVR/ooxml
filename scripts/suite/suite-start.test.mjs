@@ -14,21 +14,31 @@ test('the chooser opens bundled preview apps while the full site opens product s
 	let click;
 	let markup;
 	let assigned;
+	let modalOpen = false;
+	let enteredSuite = false;
 	const themeButton = { setAttribute() {}, getAttribute() {} };
 	globalThis.document = {
 		body: { dataset: {}, append() {} },
 		getElementById: () => null,
 		querySelector: (selector) =>
 			selector === 'meta[name="ooxml-preview"]' ? (preview ? {} : null) : { content: './' },
-		addEventListener() {},
-		removeEventListener() {},
-		createElement: () => ({
+		createElement: (tag) => ({
 			setAttribute() {},
 			set innerHTML(value) {
 				markup = value;
 			},
 			querySelector: (selector) =>
 				selector === '.start-theme' ? themeButton : { addEventListener() {}, focus() {} },
+			querySelectorAll: () => [themeButton, { focus() {} }],
+			showModal() {
+				assert.equal(tag, 'dialog');
+				modalOpen = true;
+			},
+			close() {
+				assert.equal(modalOpen, true);
+				modalOpen = false;
+			},
+			remove() {},
 			addEventListener: (type, handler) => {
 				if (type === 'click') click = handler;
 			},
@@ -46,7 +56,9 @@ test('the chooser opens bundled preview apps while the full site opens product s
 	const { showChooser } = await import('../../viewers/office-suite/src/start.js');
 	for (const mode of [true, false]) {
 		preview = mode;
-		showChooser();
+		enteredSuite = false;
+		showChooser({ onSuite: () => (enteredSuite = true) });
+		assert.equal(modalOpen, true);
 		assert.match(markup, mode ? /open one app separately/ : /guides and live demos/);
 		for (const [id, site, app] of [
 			['docx', 'docx', 'word'],
@@ -61,5 +73,8 @@ test('the chooser opens bundled preview apps while the full site opens product s
 			const path = mode && app ? `apps/${app}` : site;
 			assert.equal(assigned, `https://preview.example/ooxml/${path}/`);
 		}
+		click({ target: { closest: () => ({ dataset: { start: 'office' } }) } });
+		assert.equal(modalOpen, false);
+		assert.equal(enteredSuite, true);
 	}
 });
