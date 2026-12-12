@@ -222,6 +222,53 @@ test('first workspace removal still works offline after the shell is installed',
 	}
 });
 
+for (const place of ['document tab', 'Home row'] as const) {
+	test(`Remove from workspace explains a failed initial read from the ${place}`, async ({
+		page,
+	}) => {
+		await openDocument(page, 'docx');
+		const tab = page.getByRole('tab', { name: /Accessible report\.docx/u });
+		const file = page.getByRole('button', { name: 'File actions: Accessible report.docx' });
+		if (place === 'Home row') await page.locator('#tabs [data-home]').click();
+		await page.evaluate((where) => {
+			const get = IDBObjectStore.prototype.get;
+			IDBObjectStore.prototype.get = function (key) {
+				if (this.name !== 'documents' || this.transaction.mode !== 'readonly')
+					return get.call(this, key);
+				IDBObjectStore.prototype.get = get;
+				if (where === 'Home row')
+					throw new DOMException('PRIVATE-REMOVE-DOCUMENT-DETAIL', 'UnknownError');
+				const request = get.call(this, key);
+				this.transaction.abort();
+				return request;
+			};
+		}, place);
+		const openRemoval = async () => {
+			if (place === 'Home row') await file.click();
+			else await tab.click({ button: 'right' });
+			await page.getByRole('menuitem', { name: /^Remove from workspace/u }).click();
+		};
+		await openRemoval();
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		const dialog = page.getByRole('dialog', { name: 'Remove file' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'Office could not open file removal. Try Remove from workspace again.',
+		);
+		await expect(errors).not.toContainText('PRIVATE-REMOVE-DOCUMENT-DETAIL');
+		await expect(dialog).toBeHidden();
+		await expect(tab).toBeVisible();
+		if (place === 'Home row') await expect(file).toBeVisible();
+
+		await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+		await openRemoval();
+		await expect(dialog).toBeVisible();
+		await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+		await expect(tab).toBeVisible();
+		if (place === 'Home row') await expect(file).toBeVisible();
+		await expect(errors).toBeHidden();
+	});
+}
+
 test('a failed workspace removal is explained in the dialog and can be retried', async ({
 	page,
 }) => {
@@ -1495,6 +1542,8 @@ test('a storage-aborted new document reports the failure and can be created agai
 
 test('a new document stays open when the Home list refresh is interrupted', async ({ page }) => {
 	await openHome(page);
+	// Let the initial Home list read finish before arming the post-create failure.
+	await expect(page.locator('html[data-boot]')).toHaveCount(0);
 	await page.evaluate(() => {
 		const { transaction } = IDBDatabase.prototype;
 		IDBDatabase.prototype.transaction = function (stores, mode, options) {

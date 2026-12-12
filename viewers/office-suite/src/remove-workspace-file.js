@@ -20,7 +20,14 @@ async function removeCopy(id, { store, sessions }) {
 	}
 }
 export async function removeWorkspaceFile(id, { store, sessions, refresh, active, home }) {
-	const doc = await store.get(id);
+	let doc;
+	try {
+		doc = await store.get(id);
+	} catch (cause) {
+		throw new Error('Office could not open file removal. Try Remove from workspace again.', {
+			cause,
+		});
+	}
 	const content = document.createElement('div');
 	content.innerHTML = `<p>Remove <strong>${escape(doc.name)}</strong> from this workspace? The original file on disk is kept. Workspace links to this copy will stop opening until you undo removal.</p><p role="alert"></p><button class="primary" data-confirm-remove>Remove from workspace</button><button data-cancel-remove>Cancel</button>`;
 	const feedback = content.querySelector('[role="alert"]');
