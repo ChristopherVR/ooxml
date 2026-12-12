@@ -44,14 +44,14 @@ export function stencilDrawing(controller: ViewerController) {
 				: 'Edit Master changes a master with one top-level shape.';
 		},
 		/** Edit Master on a Document Stencil master: the master and the shapes inheriting it change. */
-		editMaster(id: string, format: VisioMasterFormat): Promise<void> {
+		editMaster(id: string, format: VisioMasterFormat, shapeId: string): Promise<void> {
 			const state = controller.state;
 			const page = state.document?.pages[state.pageIndex];
 			const master = documentMaster(state.document, id);
 			if (!page || !master) return Promise.resolve();
 			return controller
 				.applyEdits([
-					{ type: 'edit-document-master', pageId: page.id, masterId: master.id, format },
+					{ type: 'edit-document-master', pageId: page.id, masterId: master.id, shapeId, format },
 				])
 				.then(() => undefined);
 		},

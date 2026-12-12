@@ -1,5 +1,15 @@
 # Visio capability ledger
 
+## Edit Master in grouped shapes
+
+Edit Master can target a group or an individual shape in a drawing's Document
+Stencil or an editable stencil file. The `shapeId` in `edit-document-master`
+names a shape in the master. The editor follows the corresponding `MasterShape`
+path on each page to update inherited formatting and keeps local overrides.
+It refuses to rewrite a master part shared by other entries. Width and height
+changes apply to the group as a whole. Individual member resizing, drawing
+geometry in the master and native reopen comparisons remain open.
+
 ## Scalar ShapeSheet MAGNITUDE
 
 `MAGNITUDE` returns the weighted length of a vector whose rise and run are plain

@@ -2,6 +2,11 @@ import type { VisioLocale } from '../ribbon-locale';
 
 export const VISIO_STENCIL_STRINGS = {
 	en: {
+		'Shape to edit': 'Shape to edit',
+		'Resize the group as a whole.': 'Resize the group as a whole.',
+		'The drawing changed. Open Edit Master again.': 'The drawing changed. Open Edit Master again.',
+		'The master contains an unsupported or ambiguous member.':
+			'The master contains an unsupported or ambiguous member.',
 		'Delete the master “{name}”?': 'Delete the master “{name}”?',
 		OK: 'OK',
 		Cancel: 'Cancel',
@@ -65,6 +70,12 @@ export const VISIO_STENCIL_STRINGS = {
 		'Another master entry uses this master part.': 'Another master entry uses this master part.',
 	},
 	de: {
+		'Shape to edit': 'Zu bearbeitendes Shape',
+		'Resize the group as a whole.': 'Ändern Sie die Größe der gesamten Gruppe.',
+		'The drawing changed. Open Edit Master again.':
+			'Die Zeichnung wurde geändert. Öffnen Sie „Master bearbeiten“ erneut.',
+		'The master contains an unsupported or ambiguous member.':
+			'Die Masterform enthält ein nicht unterstütztes oder nicht eindeutig zugeordnetes Shape.',
 		'Delete the master “{name}”?': 'Masterform „{name}“ löschen?',
 		OK: 'OK',
 		Cancel: 'Abbrechen',
@@ -133,6 +144,12 @@ export const VISIO_STENCIL_STRINGS = {
 			'Ein anderer Mastereintrag verwendet diesen Masterteil.',
 	},
 	es: {
+		'Shape to edit': 'Forma que se editará',
+		'Resize the group as a whole.': 'Cambie el tamaño de todo el grupo.',
+		'The drawing changed. Open Edit Master again.':
+			'El dibujo ha cambiado. Vuelva a abrir Editar patrón.',
+		'The master contains an unsupported or ambiguous member.':
+			'El patrón contiene una forma no compatible o que no se puede identificar de forma inequívoca.',
 		'Delete the master “{name}”?': '¿Eliminar la forma maestra «{name}»?',
 		OK: 'Aceptar',
 		Cancel: 'Cancelar',
@@ -199,6 +216,12 @@ export const VISIO_STENCIL_STRINGS = {
 		'Another master entry uses this master part.': 'Otra entrada maestra usa esta parte maestra.',
 	},
 	fr: {
+		'Shape to edit': 'Forme à modifier',
+		'Resize the group as a whole.': 'Redimensionnez le groupe entier.',
+		'The drawing changed. Open Edit Master again.':
+			'Le dessin a changé. Rouvrez la commande Modifier la forme de base.',
+		'The master contains an unsupported or ambiguous member.':
+			'La forme de base contient un membre non pris en charge ou ambigu.',
 		'Delete the master “{name}”?': 'Supprimer la forme de base « {name} » ?',
 		OK: 'Valider',
 		Cancel: 'Annuler',
@@ -267,6 +290,11 @@ export const VISIO_STENCIL_STRINGS = {
 			'Une autre entrée utilise cette partie de forme de base.',
 	},
 	'zh-CN': {
+		'Shape to edit': '要编辑的形状',
+		'Resize the group as a whole.': '请调整整个组的大小。',
+		'The drawing changed. Open Edit Master again.': '绘图已更改。请重新打开“编辑主控形状”。',
+		'The master contains an unsupported or ambiguous member.':
+			'主控形状包含不受支持或无法唯一识别的成员。',
 		'Delete the master “{name}”?': '删除主控形状“{name}”？',
 		OK: '确定',
 		Cancel: '取消',

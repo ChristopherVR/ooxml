@@ -3657,11 +3657,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       Trapezoid and Chevron driving their outline through Geometry formulas, and on the Basic
       Flowchart masters User.DefaultWidth/DefaultHeight with the Set to Default Size action
       (`visio/stencil-master-behaviours.ts`). These stencils have no smart tags.
-- [ ] **P1** Stencil master remainders: resizing a Document Stencil master whose instances take
-      their size from it is refused (their pins, text blocks and glued connectors would need to be
-      laid out again), Edit Master does not draw geometry (no shape editing window) or change a
-      group master, adding a selected instance as a master drops its local overrides, and the
-      built-in masters lack Visio's Resize with Text and Properties actions, the Subprocess, Can,
+- [ ] **P1** Edit Master changes a group or a selected member's text and formatting. Supported
+      top-level instances follow a master resize, including their glued endpoints. Adding a
+      supported instance as a new master merges local overrides into its template. Native reopen,
+      editing geometry in a drawing window, resizing individual members and resizing nested
+      instances remain open. Built-in masters lack Visio's Resize with Text and Properties actions, the Subprocess, Can,
       Cube, Cross and rounded-rectangle handles and the Off-page reference appearance actions.
 - [x] **P1** Controls, Actions, User-defined and Scratch cells and tab stops are in the model
       (`controls`, `actions`, `userCells`, `scratch`, paragraph `tabs`). Control handles are drawn

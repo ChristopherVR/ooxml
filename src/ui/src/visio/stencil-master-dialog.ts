@@ -8,6 +8,72 @@ const hex = (color: string | undefined) =>
 	color && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : '#000000';
 const round = (value: number, places = 3) => String(Number(value.toFixed(places)));
 
+/** Choose the target before opening the form so changing members cannot
+ * discard edits. The shape ID belongs to the master, never the page. */
+function pickShape(
+	pane: HTMLElement,
+	root: VisioShape,
+	t: Translate,
+): Promise<VisioShape | undefined> {
+	const choices = [root];
+	for (const shape of choices)
+		for (const child of shape.children)
+			if (child.kind === 'shape' || child.kind === 'group') choices.push(child);
+	if (choices.length === 1) return Promise.resolve(root);
+	const doc = pane.ownerDocument;
+	return new Promise((resolve) => {
+		const ok = t('OK');
+		const select = doc.createElement('select');
+		for (const item of choices) {
+			const option = doc.createElement('option');
+			option.value = item.id;
+			option.textContent = [
+				item.name || item.nameU,
+				'#' + item.id,
+				item.text.plainText.slice(0, 64),
+			]
+				.filter(Boolean)
+				.join(' · ');
+			select.append(option);
+		}
+		const dialog = new ViewerDialog(
+			pane,
+			'stencil-dialog',
+			t('Edit Master'),
+			[ok, t('Cancel')],
+			(button) => {
+				resolve(button === ok ? choices[select.selectedIndex] : undefined);
+				dialog.close();
+			},
+		);
+		const label = doc.createElement('label');
+		label.append(t('Shape to edit'), select);
+		dialog.body.append(label);
+		dialog.dialog.setAttribute('close-label', t('Close'));
+		dialog.dialog.addEventListener(
+			'office-dialog-close',
+			() => {
+				resolve(undefined);
+				queueMicrotask(() => dialog.dialog.remove());
+			},
+			{ once: true },
+		);
+		dialog.show();
+	});
+}
+
+export async function askMasterEdit(
+	pane: HTMLElement,
+	root: VisioShape,
+	t: Translate,
+	note?: string,
+) {
+	const shape = await pickShape(pane, root, t);
+	if (!shape) return;
+	const format = await askMasterFormat(pane, shape, t, note, shape !== root);
+	if (format && Object.keys(format).length) return { shapeId: shape.id, format };
+}
+
 /**
  * Edit Master: the master shape's default text, size, fill, line and text formatting in one
  * dialog. Resolves with only what the user changed (nothing changed resolves with `{}`), or
@@ -18,6 +84,7 @@ export function askMasterFormat(
 	shape: VisioShape,
 	t: Translate,
 	note?: string,
+	member = false,
 ): Promise<VisioMasterFormat | undefined> {
 	const doc = pane.ownerDocument;
 	return new Promise((resolve) => {
@@ -40,6 +107,7 @@ export function askMasterFormat(
 			input.step = step;
 			input.min = min;
 			input.value = round(value);
+			if (input.validity.stepMismatch) input.step = 'any';
 			return input;
 		};
 		const color = (label: string, value: string | undefined) => {
@@ -50,6 +118,12 @@ export function askMasterFormat(
 		};
 		const width = number('Width (in)', shape.width, '0.01', '0.01');
 		const height = number('Height (in)', shape.height, '0.01', '0.01');
+		if (member) {
+			width.disabled = height.disabled = true;
+			const hint = doc.createElement('p');
+			hint.textContent = t('Resize the group as a whole.');
+			form.append(hint);
+		}
 		const fill = color('Fill colour', shape.style.fill);
 		const line = color('Line colour', shape.style.lineColor);
 		const weight = number('Line weight (pt)', shape.style.lineWidth * 72, '0.25', '0');
@@ -93,6 +167,7 @@ export function askMasterFormat(
 			const format: VisioMasterFormat = {};
 			if (text.value !== shape.text.plainText) format.text = text.value;
 			const changedNumber = (input: HTMLInputElement, before: number) => {
+				if (input.disabled || !input.value) return undefined;
 				const value = Number(input.value);
 				return input.value !== round(before) && Number.isFinite(value) ? value : undefined;
 			};

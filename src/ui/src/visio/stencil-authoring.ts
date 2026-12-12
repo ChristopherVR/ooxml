@@ -2,7 +2,7 @@ import { interpolate } from 'ooxml-core/i18n';
 import type { VisioStencilEdit } from 'ooxml-core/visio';
 import { createStencil, editStencil } from './stencil-client';
 import { ViewerDialog } from './viewer-dialog';
-import { askMasterFormat } from './stencil-master-dialog';
+import { askMasterEdit } from './stencil-master-dialog';
 import { MY_SHAPES_ID, MY_SHAPES_NAME, type StencilFiles } from './stencil-files';
 
 type Translate = (text: string) => string;
@@ -79,9 +79,8 @@ export async function runStencilAction(
 		} else {
 			const shape = master.shapes[0];
 			if (!shape) return;
-			const format = await askMasterFormat(pane, shape, t);
-			if (format && Object.keys(format).length)
-				edit = { type: 'edit-master-format', id: master.id, shapeId: shape.id, format };
+			const target = await askMasterEdit(pane, shape, t);
+			if (target) edit = { type: 'edit-master-format', id: master.id, ...target };
 		}
 	}
 	if (!edit || files.get(stencil.id) !== stencil) return;

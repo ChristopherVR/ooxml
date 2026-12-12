@@ -2,7 +2,8 @@ import { createOfficeGuid } from '../crypto/uuid';
 import { relationshipsPartFor } from '../opc/relationships';
 import { elements, NS } from '../xml/index';
 import { createVisioPackage } from './create-document';
-import { addMasterToDrawing, copy, shapesOf } from './edit-master-add';
+import { addMasterToDrawing, copy } from './edit-master-add';
+import { masterFormatTarget, requireMasterOwner } from './edit-master-target';
 import { importStencilMaster } from './edit-stencil-import';
 import { fail } from './package-common';
 import {
@@ -130,21 +131,10 @@ export async function editVisioStencil(
 		for (const key of ['Name', 'NameU']) entry.setAttribute(key, name);
 		for (const key of ['IsCustomName', 'IsCustomNameU']) entry.setAttribute(key, '1');
 	} else if (edit.type === 'delete-master') {
+		await requireMasterOwner(pkg, parts, mastersPart, masters, entry, path, check);
 		const relPart = relationshipsPartFor(mastersPart);
 		const rels = copy(await pkg.readXml(relPart, 'Relationships'));
 		const relId = child(entry, 'Rel')?.getAttributeNS(NS.r, 'id');
-		const otherEntries = [
-			...entries.filter((node) => node !== entry),
-			...children(masters, 'MasterShortcut'),
-		];
-		const relationships = await pkg.relationships(mastersPart);
-		if (
-			otherEntries.some((node) => {
-				const id = child(node, 'Rel')?.getAttributeNS(NS.r, 'id') ?? '';
-				return relationships.get(id)?.target === path;
-			})
-		)
-			fail('UNSUPPORTED_EDIT_PACKAGE', 'Another master entry uses this master part.');
 		for (const node of elements(rels))
 			if (attribute(node, 'Id') === relId) node.parentNode?.removeChild(node);
 		const typesPath = '[Content_Types].xml';
@@ -166,16 +156,11 @@ export async function editVisioStencil(
 			edit.type === 'edit-master-text' ? { text: edit.text } : edit.format,
 		);
 		const contents = copy(await visioXml(pkg, path, 'MasterContents'));
-		const shape = shapesOf(contents).find((node) => attribute(node, 'ID') === edit.shapeId);
-		if (
-			!shape ||
-			shape.hasAttribute('Master') ||
-			!['Shape', 'Group'].includes(attribute(shape, 'Type') ?? '')
-		)
-			fail('UNSUPPORTED_TEXT_EDIT', 'Select a top-level shape with editable plain text.');
+		await requireMasterOwner(pkg, parts, mastersPart, masters, entry, path, check);
 		const documentPart = (await related(pkg, '', 'document'))!;
 		const document = await visioXml(pkg, documentPart, 'VisioDocument');
-		if (!applyVisioMasterFormat(shape!, document, format, check).changed)
+		const { shape } = masterFormatTarget(contents, document, edit.shapeId, format, check);
+		if (!applyVisioMasterFormat(shape, document, format, check).changed)
 			return finish(workspace.source);
 		dirty.set(path, contents);
 	}

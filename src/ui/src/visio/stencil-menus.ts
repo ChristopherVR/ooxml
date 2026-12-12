@@ -189,17 +189,20 @@ export function bindStencilMenus(
 			pending = pending
 				.then(async () => {
 					options.error('');
-					const [{ askMasterFormat }] = await Promise.all([
+					const [{ askMasterEdit }] = await Promise.all([
 						import('./stencil-master-dialog'),
 						loadStencilStrings(),
 					]);
-					const format = await askMasterFormat(
+					const target = await askMasterEdit(
 						pane,
 						shape,
 						t,
 						'Shapes that inherit from this master change with it.',
 					);
-					if (format && Object.keys(format).length) await drawing.editMaster(master, format);
+					if (!target) return;
+					if (drawing.documentMaster(master) !== source || drawing.editMasterReason(master))
+						throw new Error('The drawing changed. Open Edit Master again.');
+					await drawing.editMaster(master, target.format, target.shapeId);
 				})
 				.catch((error: unknown) => options.error(stencilErrorMessage(error, t)));
 			return;
