@@ -1,6 +1,7 @@
 import { html } from 'lit';
 import type { FollowedThread, TeamsClient, TeamsState } from 'ooxml-core/teams';
 import { teamsI18n, type TeamsI18n } from '../i18n/translator';
+import { restoreListFocus } from './list-focus';
 
 export function followedThreads(
 	state: TeamsState,
@@ -15,7 +16,7 @@ export function followedThreads(
 		root.text || root.attachments[0]?.name || t('followed.sharedFile');
 	const threads = state.followedThreads.filter((thread) => !unreadOnly || thread.unread > 0);
 	return html`<section class="followed-threads" aria-label=${t('followed.title')}>
-		<h1>${t('followed.title')}</h1>
+		<h1 tabindex="-1">${t('followed.title')}</h1>
 		<p>${t('followed.intro')}</p>
 		<fieldset>
 			<legend>${t('followed.autoFollow')}</legend>
@@ -73,13 +74,19 @@ export function followedThreads(
 								><button
 									type="button"
 									aria-describedby=${description}
-									@click=${() => client.markThreadRead(thread.channelId, thread.root.id, thread.unread > 0)}
+									@click=${(event: Event) => {
+										if (unreadOnly) restoreListFocus(event.currentTarget);
+										client.markThreadRead(thread.channelId, thread.root.id, thread.unread > 0);
+									}}
 								>
 									${t(thread.unread > 0 ? 'activity.markRead' : 'activity.markUnread')}</button
 								><button
 									type="button"
 									aria-describedby=${description}
-									@click=${() => client.followThread(thread.channelId, thread.root.id, false)}
+									@click=${(event: Event) => {
+										restoreListFocus(event.currentTarget);
+										client.followThread(thread.channelId, thread.root.id, false);
+									}}
 								>
 									${t('thread.unfollow')}
 								</button>

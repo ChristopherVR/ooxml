@@ -2,6 +2,7 @@ import { html, nothing } from 'lit';
 import type { DraftContext, TeamsClient, TeamsState } from 'ooxml-core/teams';
 import { teamsI18n, type TeamsI18n } from '../i18n/translator';
 import { confirmTeams } from './dialogs';
+import { restoreListFocus } from './list-focus';
 
 export function draftList(
 	state: TeamsState,
@@ -57,14 +58,8 @@ export function draftList(
 											},
 										);
 										if (!discard) return;
-										const row = trigger.closest('li');
-										const previous = row?.previousElementSibling;
-										const list = trigger.closest('section');
+										restoreListFocus(trigger);
 										client.discardDraft(draft.context);
-										requestAnimationFrame(() => {
-											const remaining = row?.isConnected ? row : previous;
-											(remaining?.querySelector('button') ?? list?.querySelector('h1'))?.focus();
-										});
 									}}
 								>
 									${t('drafts.discard')}

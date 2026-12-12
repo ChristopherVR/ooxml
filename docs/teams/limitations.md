@@ -38,6 +38,8 @@ In Activity, Ctrl+Alt+U shows unread items, Ctrl+Alt+M shows @mentions, and Ctrl
 items as read. These shortcuts do not run when typing in a field or interacting with a dialog.
 In Followed threads, a post without text is identified by its first attachment's filename.
 The read and unfollow buttons give assistive technology the channel and post preview as context.
+When unfollowing or marking a thread as read removes a row, focus moves to a remaining thread
+or returns to the Followed threads heading if the list is empty.
 Drafts with no message text show the first attachment's filename. Filenames survive a reload, but
 files must be reattached or discarded before sending. The discard button gives assistive technology
 its conversation and preview as context. After discarding a draft, focus moves to the next draft

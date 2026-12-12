@@ -44,7 +44,7 @@ button {
 	height: 100%;
 }
 
-/* ---- top bar ---------------------------------------------------------------------------- */
+/* top bar */
 .topbar {
 	display: grid;
 	grid-template-columns: 16em minmax(0, 1fr) auto;
@@ -146,7 +146,7 @@ button {
 	stroke-linejoin: round;
 }
 
-/* ---- body ------------------------------------------------------------------------------- */
+/* body */
 .body {
 	display: grid;
 	grid-template-columns: auto 19em minmax(0, 1fr);
@@ -238,7 +238,7 @@ ul.plain li > :first-child:not(office-ui-avatar) {
 	color: var(--office-call-foreground);
 }
 
-/* ---- conversation ----------------------------------------------------------------------- */
+/* conversation */
 .channel-head {
 	display: flex;
 	flex-wrap: wrap;
@@ -332,7 +332,7 @@ ul.plain li > :first-child:not(office-ui-avatar) {
 	background: transparent;
 }
 
-/* ---- meeting ---------------------------------------------------------------------------- */
+/* meeting */
 .meeting {
 	display: grid;
 	grid-template-rows: auto minmax(0, 1fr);
@@ -365,7 +365,7 @@ ul.plain li > :first-child:not(office-ui-avatar) {
 	font-size: var(--office-font-size-lg);
 }
 
-/* ---- welcome and toast ------------------------------------------------------------------ */
+/* welcome and toast */
 .welcome {
 	display: grid;
 	place-items: center;
@@ -535,7 +535,7 @@ ul.plain li > :first-child:not(office-ui-avatar) {
 	display: none;
 }
 
-/* ---- compact shell ---------------------------------------------------------------------- */
+/* compact shell */
 /* Compact: bottom rail and separate full-width list and conversation. */
 @media (max-width: 56em) {
 	.brand {
@@ -621,7 +621,7 @@ ul.plain li > :first-child:not(office-ui-avatar) {
 	display: none;
 }
 
-/* ---- activity ---------------------------------------------------------------------------- */
+/* activity */
 .side > office-ui-activity-feed {
 	height: 100%;
 }
@@ -698,7 +698,7 @@ ul.plain li > :first-child:not(office-ui-avatar) {
 	}
 }
 
-/* ---- chat and calendar ------------------------------------------------------------------ */
+/* chat and calendar */
 .calendar-back svg,
 .show-calendar svg,
 .group-mark svg,

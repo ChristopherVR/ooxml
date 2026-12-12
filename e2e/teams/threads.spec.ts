@@ -300,3 +300,45 @@ test('finds a shared filename and opens its owning reply from the keyboard', asy
 	await expect(reply).toContainText('Quarterly-Budget.xlsx');
 	await expect(search).toHaveValue('');
 });
+
+test('keeps focus in Followed threads when a keyboard action removes a row', async ({ page }) => {
+	await page.goto(`/?local=1&name=Ada&room=followed-focus-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible({
+		timeout: 15_000,
+	});
+	await page.locator('teams-app').evaluate((element) => {
+		const client = (element as TeamsApp).client!;
+		const channel = client.getState().selectedChannelId;
+		const post = client.workspace.chat.post(channel, { text: 'Review this plan' })!;
+		client.followThread(channel, post.id, true);
+	});
+	await page.getByRole('button', { name: 'Followed threads', exact: true }).click();
+	const followed = page.getByRole('region', { name: 'Followed threads', exact: true });
+	const title = followed.getByRole('heading', { name: 'Followed threads', exact: true });
+	const filter = followed.getByRole('checkbox', { name: 'Unread only', exact: true });
+	await followed.getByRole('button', { name: 'Mark as unread', exact: true }).press('Enter');
+	await filter.check();
+	await followed.getByRole('button', { name: 'Mark as read', exact: true }).press('Enter');
+	await expect(followed.getByText('No unread followed threads.', { exact: true })).toBeVisible();
+	await expect(title).toBeFocused();
+
+	await filter.uncheck();
+	await page.locator('teams-app').evaluate((element) => {
+		const client = (element as TeamsApp).client!;
+		const channel = client.getState().selectedChannelId;
+		const post = client.workspace.chat.post(channel, { text: 'Keep this thread' })!;
+		client.followThread(channel, post.id, true);
+	});
+	await followed
+		.getByRole('listitem')
+		.filter({ hasText: 'Review this plan' })
+		.getByRole('button', { name: 'Unfollow thread', exact: true })
+		.press('Enter');
+	await expect(
+		followed.getByRole('button', { name: 'Open thread in General: Keep this thread' }),
+	).toBeFocused();
+
+	await followed.getByRole('button', { name: 'Unfollow thread', exact: true }).press('Enter');
+	await expect(followed.getByRole('button', { name: /^Open thread/u })).toHaveCount(0);
+	await expect(title).toBeFocused();
+});
