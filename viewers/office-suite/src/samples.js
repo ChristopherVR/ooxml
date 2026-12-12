@@ -55,8 +55,13 @@ export async function findSample(id, { base, fetch = globalThis.fetch }) {
 	const message = 'The samples could not be loaded. Check your connection.';
 	const listing = await fetchSample(new URL('manifest.json', root), fetch, message);
 	if (!listing.ok) throw new Error(message);
-	const manifest = await listing.json().catch(() => undefined);
-	const entry = manifest?.samples?.find?.((sample) => sample?.id === id);
+	const unreadable = 'The samples list could not be read. Try again.';
+	const manifest = await listing.json().catch((cause) => {
+		if (cause?.name === 'AbortError') throw cause;
+		throw new SampleConnectionError(unreadable, { cause });
+	});
+	if (!Array.isArray(manifest?.samples)) throw new SampleConnectionError(unreadable);
+	const entry = manifest.samples.find((sample) => sample?.id === id);
 	if (
 		!entry ||
 		typeof entry.file !== 'string' ||

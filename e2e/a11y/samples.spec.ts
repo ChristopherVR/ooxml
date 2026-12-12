@@ -258,8 +258,10 @@ test.describe('sample connection retry', () => {
 		});
 		await page.route('**/samples/manifest.json', async (route) => {
 			requests++;
-			if (requests < 3) {
+			if (requests === 1) {
 				await route.fulfill({ status: 503, body: 'Internal test diagnostic' });
+			} else if (requests === 2) {
+				await route.fulfill({ status: 200, contentType: 'application/json', body: '{' });
 			} else {
 				await waitToRecover;
 				await route.continue();
@@ -279,6 +281,8 @@ test.describe('sample connection retry', () => {
 		expect(new URL(page.url()).searchParams.has('sample')).toBe(false);
 		await retry.click();
 		await expect.poll(() => requests).toBe(2);
+		await expect(notice).toContainText('The samples list could not be read. Try again.');
+		await expect(page.locator(STATUS)).toHaveText('The samples list could not be read. Try again.');
 		await expect(retry).toBeEnabled();
 		await expect(notice).toHaveCount(1);
 		await retry.click();
