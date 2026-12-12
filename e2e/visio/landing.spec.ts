@@ -60,6 +60,24 @@ test('shared Office theme changes update the embedded viewer without replacing i
 	expect(lightSurface).not.toBe(darkSurface);
 });
 
+test('the product preview links to the demo and the installer follows the keyboard', async ({
+	page,
+}) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/');
+	const hero = page.locator('.product-hero');
+	await expect(hero.getByRole('link', { name: 'Get started' })).toHaveAttribute(
+		'href',
+		'/getting-started',
+	);
+	await expect(hero.locator('.product-stage')).toHaveCSS('animation-name', 'none');
+	await hero.getByRole('radio', { name: 'React' }).press('ArrowRight');
+	await expect(hero.getByRole('radio', { name: 'Vue' })).toBeChecked();
+	await expect(hero.locator('code')).toHaveText('npm install visio-vue-viewer');
+	await hero.locator('.product-frame').click();
+	await expect(page.locator('#live-demo')).toBeInViewport();
+});
+
 for (const viewport of [
 	{ width: 1440, height: 1000 },
 	{ width: 390, height: 844 },
@@ -67,7 +85,8 @@ for (const viewport of [
 	test(`landing loads the actual beta viewer at ${viewport.width}px`, async ({ page }) => {
 		await page.setViewportSize(viewport);
 		await page.goto('/');
-		await expect(page.getByRole('heading', { level: 1 })).toContainText('.vsdx viewing,');
+		await expect(page.getByRole('heading', { level: 1 })).toContainText('Visio diagrams');
+		await expect(page.locator('.product-intro')).toContainText('.vsdx');
 		await page.screenshot({ path: `test-results/landing-${viewport.width}.png`, fullPage: true });
 		await loadLiveDemo(page);
 		await expect(page.frameLocator(demoFrame).locator('visio-viewer')).toBeVisible(viewerLoad);

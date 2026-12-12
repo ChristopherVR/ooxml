@@ -301,7 +301,7 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 }
 
 /* The ring motif: three faint rings that draw in once, the outer one turning slowly. It sits
-   behind the start screen's centre, the home heading and the hub intro (and the docs heroes). */
+   behind the home heading and the hub intro. */
 .rings {
 	position: absolute;
 	z-index: -1;

@@ -3,12 +3,11 @@ import type { LandingCopy } from './types';
 export const zh: LandingCopy = {
 	hero: {
 		kicker: '开源 · Apache-2.0 · TypeScript',
-		titleTop: '.pptx 编辑',
-		titleAccent: '轻松融入应用',
-		sub: '开源 PowerPoint 预览与所见即所得编辑器，支持 React、Vue 3、Angular、Svelte 5 和原生 JavaScript。TypeScript 核心引擎可独立加载、编辑和保存 .pptx 文件，各框架组件通过 HTML、CSS 和 SVG 实时呈现幻灯片。',
+		titleTop: '在应用中',
+		titleAccent: '制作演示文稿',
+		sub: '在浏览器中打开、编辑和放映 PowerPoint 幻灯片。移动形状、设置文本格式并将演示文稿保存为 .pptx 文件。',
 		start: { text: '开始使用', href: '/zh/guide/' },
 		demo: '在线演示',
-		scroll: '向下探索',
 		frameCaption: 'sample-deck.pptx · 在浏览器中实时体验',
 		frameTry: '试一试',
 		frameAlt: '使用 pptx-viewer 编辑演示文稿：切换幻灯片、拖动元素和显示图表',

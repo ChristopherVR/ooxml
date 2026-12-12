@@ -1,0 +1,116 @@
+.product-install {
+	margin-top: clamp(3rem, 5vw, 5rem);
+	border: 1px solid var(--vp-c-divider);
+	border-radius: 16px;
+	padding: 1.25rem;
+	background: var(--vp-c-bg-soft);
+	position: relative;
+}
+.pv-install,
+.pv-install__tabs {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.7rem 1.5rem;
+}
+.pv-install__tabs {
+	gap: 4px;
+}
+.pv-install__tab {
+	display: flex;
+	align-items: center;
+	position: relative;
+	min-height: 40px;
+	color: var(--vp-c-text-2);
+	font-size: 0.9rem;
+	padding: 0.5rem 0.75rem;
+	border-radius: 8px;
+	cursor: pointer;
+}
+.pv-install__tab input {
+	position: absolute;
+	opacity: 0;
+	width: 1px;
+	height: 1px;
+}
+.pv-install__tab:has(:focus-visible) {
+	outline: 3px solid var(--app);
+	outline-offset: 2px;
+}
+.pv-install__tab:hover {
+	color: var(--vp-c-text-1);
+}
+.pv-install__tab:has(:checked) {
+	background: var(--vp-c-brand-soft);
+	color: color-mix(in srgb, var(--app) 68%, var(--vp-c-text-1));
+	font-weight: 600;
+}
+@media (forced-colors: active) {
+	.pv-install__tab:has(:checked) {
+		outline: 1px solid Highlight;
+	}
+}
+.pv-install__row,
+.product-install pre {
+	color: #eef5ff;
+	background: #0a1426;
+	border: 1px solid #34425a;
+	border-radius: 9px;
+}
+.pv-install__row {
+	display: flex;
+	flex: 1 1 27rem;
+	min-width: 0;
+}
+.product-install pre {
+	padding: 0.85rem 1.25rem;
+	font: 0.9rem/1.7 var(--vp-font-family-mono);
+}
+.pv-install__cmd {
+	flex: 1;
+	padding: 0.85rem 1em;
+	font: 0.87rem/1.6 var(--pv-mono);
+}
+.product-install pre,
+.pv-install__cmd {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.pv-install__label,
+.pv-install__copy {
+	display: flex;
+	align-items: center;
+	padding: 0.85rem 1.1em;
+	font-size: 0.8rem;
+}
+.pv-install__label {
+	border-right: 1px solid #34425a;
+}
+.pv-install__copy {
+	border-left: 1px solid #34425a;
+	border-radius: 0 9px 9px 0;
+}
+.pv-install__copy:hover {
+	background: #223650;
+}
+.pv-install__note {
+	color: var(--vp-c-text-2);
+	margin: 0;
+	padding: 0 0.25rem;
+	font-size: 0.87rem;
+	line-height: 1.6;
+}
+@media (max-width: 900px) {
+	.product-install {
+		margin-top: 2.5rem;
+		padding: 0.85rem;
+	}
+}
+@media (max-width: 540px) {
+	.pv-install__tab {
+		padding: 0.4rem 0.55rem;
+	}
+	.pv-install__label {
+		display: none;
+	}
+}

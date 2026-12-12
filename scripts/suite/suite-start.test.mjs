@@ -11,44 +11,32 @@ test('the chooser opens bundled preview apps while the full site opens product s
 		}
 	});
 	let preview = true;
-	let click;
 	let markup;
-	let assigned;
-	let modalOpen = false;
-	let enteredSuite = false;
+	let modalOpen;
+	const open = {};
 	const themeButton = { setAttribute() {}, getAttribute() {} };
 	globalThis.document = {
 		body: { dataset: {}, append() {} },
 		getElementById: () => null,
 		querySelector: (selector) =>
 			selector === 'meta[name="ooxml-preview"]' ? (preview ? {} : null) : { content: './' },
-		createElement: (tag) => ({
+		createElement: () => ({
 			setAttribute() {},
 			set innerHTML(value) {
 				markup = value;
 			},
-			querySelector: (selector) =>
-				selector === '.start-theme' ? themeButton : { addEventListener() {}, focus() {} },
-			querySelectorAll: () => [themeButton, { focus() {} }],
+			querySelector: (selector) => (selector === '.start-theme' ? themeButton : open),
+			addEventListener() {},
 			showModal() {
-				assert.equal(tag, 'dialog');
 				modalOpen = true;
 			},
 			close() {
-				assert.equal(modalOpen, true);
 				modalOpen = false;
-			},
-			remove() {},
-			addEventListener: (type, handler) => {
-				if (type === 'click') click = handler;
 			},
 		}),
 	};
 	globalThis.location = {
 		href: 'https://preview.example/ooxml/',
-		assign: (url) => {
-			assigned = url.href;
-		},
 	};
 	globalThis.localStorage = { getItem: () => null };
 	globalThis.window = { addEventListener() {} };
@@ -56,8 +44,8 @@ test('the chooser opens bundled preview apps while the full site opens product s
 	const { showChooser } = await import('../../viewers/office-suite/src/start.js');
 	for (const mode of [true, false]) {
 		preview = mode;
-		enteredSuite = false;
-		showChooser({ onSuite: () => (enteredSuite = true) });
+		let enteredSuite = false;
+		showChooser({ required: true, onSuite: () => (enteredSuite = true) });
 		assert.equal(modalOpen, true);
 		assert.match(markup, mode ? /open one app separately/ : /guides and live demos/);
 		for (const [id, site, app] of [
@@ -68,12 +56,14 @@ test('the chooser opens bundled preview apps while the full site opens product s
 			['teams', 'teams', 'teams'],
 			['docs', 'docs', null],
 			['samples', 'samples', null],
+			['releases', 'releases', null],
 		]) {
-			click({ target: { closest: () => ({ dataset: { start: id } }) } });
 			const path = mode && app ? `apps/${app}` : site;
-			assert.equal(assigned, `https://preview.example/ooxml/${path}/`);
+			assert.ok(
+				markup.includes(`data-start="${id}" href="https://preview.example/ooxml/${path}/"`),
+			);
 		}
-		click({ target: { closest: () => ({ dataset: { start: 'office' } }) } });
+		open.onclick();
 		assert.equal(modalOpen, false);
 		assert.equal(enteredSuite, true);
 	}

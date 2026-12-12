@@ -3,12 +3,11 @@ import type { LandingCopy } from './types';
 export const zh: LandingCopy = {
 	hero: {
 		kicker: '公开测试版 · Apache-2.0 · TypeScript',
-		titleTop: '.vsdx 查看，',
-		titleAccent: '可嵌入。',
-		sub: '将 Visio 图表带入你的 Web 应用。一个共享的 <visio-viewer> Web 组件和一个 SVG 渲染器，适用于 React、Vue、Angular、Svelte、Solid 和原生 JavaScript。浏览页面、检查形状，并进行受支持的纯文本编辑；框架适配器只负责连接生命周期和事件。',
+		titleTop: '在应用中',
+		titleAccent: '查看 Visio 图表',
+		sub: '在浏览器中打开 .vsdx 文件。浏览页面、检查形状，并直接在图表中编辑支持的纯文本。',
 		start: { text: '开始使用', href: '/zh/getting-started' },
 		demo: '在线演示',
-		scroll: '向下滚动',
 		frameCaption: '示例工作流 · 在浏览器中实时运行',
 		frameTry: '立即试用',
 		frameAlt: 'visio-viewer 工作区，展示原创示例、页面导航、功能区和形状检查器',

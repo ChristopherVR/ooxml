@@ -5,18 +5,18 @@
  */
 
 .ot-landing {
-	--ot-canvas: #f7f8fa;
-	--ot-surface: #ffffff;
-	--ot-ink: #242424;
-	--ot-ink-soft: #616161;
-	--ot-line: #e3e6eb;
+	--ot-canvas: var(--vp-c-bg);
+	--ot-surface: var(--vp-c-bg-soft);
+	--ot-ink: var(--vp-c-text-1);
+	--ot-ink-soft: var(--vp-c-text-2);
+	--ot-line: var(--vp-c-divider);
 	--ot-accent: #6264a7;
 	--ot-accent-deep: #4b4d8a;
 	--ot-accent-soft: rgba(98, 100, 167, 0.08);
 	--ot-accent-tile: rgba(98, 100, 167, 0.14);
 	--ot-accent-edge: rgba(98, 100, 167, 0.42);
 
-	--ot-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', var(--vp-font-family-base);
+	--ot-display: var(--pvd-display);
 	--ot-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
 
 	background: var(--ot-canvas);
@@ -26,11 +26,6 @@
 }
 
 .dark .ot-landing {
-	--ot-canvas: #181a1e;
-	--ot-surface: #202228;
-	--ot-ink: #f0f0f0;
-	--ot-ink-soft: #b5b5b5;
-	--ot-line: #34383f;
 	--ot-accent: #9a9cf0;
 	--ot-accent-deep: #7f81d8;
 	--ot-accent-soft: rgba(154, 156, 240, 0.08);
@@ -157,13 +152,14 @@
 	margin: 0;
 }
 
-.ot-card a.ot-more {
+.ot-card .ot-more {
 	font-size: 0.8125rem;
 	font-weight: 600;
 	color: var(--ot-accent);
 }
 
-.ot-card a.ot-more:hover {
+.ot-card a.ot-more:hover,
+.ot-tool:hover .ot-more {
 	text-decoration: underline;
 }
 
@@ -222,29 +218,6 @@
 	transition-duration: 0.12s;
 }
 
-.ot-enter--2 {
-	animation-delay: 80ms;
-}
-
-.ot-enter--3 {
-	animation-delay: 160ms;
-}
-
-.ot-enter--4 {
-	animation-delay: 240ms;
-}
-
-@keyframes ot-enter {
-	from {
-		opacity: 0;
-		transform: translateY(16px);
-	}
-	to {
-		opacity: 1;
-		transform: none;
-	}
-}
-
 @keyframes ot-reveal {
 	from {
 		opacity: 0;
@@ -253,10 +226,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.ot-enter {
-		animation: ot-enter 650ms var(--ot-ease) backwards;
-	}
-
 	.ot-landing.is-reveal [data-reveal]:not(.is-in) {
 		opacity: 0;
 	}
@@ -302,87 +271,13 @@
 }
 
 /* Chinese headlines: normal tracking, looser leading and no italic accent. */
-.ot-hero__title:lang(zh-CN),
 .ot-h2:lang(zh-CN),
 .ot-finale .ot-h2:lang(zh-CN) {
 	line-height: 1.3;
 	letter-spacing: 0;
 }
 
-.ot-hero__title:lang(zh-CN) em {
-	font-style: normal;
-	font-weight: 680;
-}
-
 .ot-card h3:lang(zh-CN),
 .ot-faq__item summary:lang(zh-CN) {
 	letter-spacing: 0;
-}
-
-/* The ring motif behind the hero frame, shared with the suite's start screen. */
-.ot-hero__stage {
-	position: relative;
-	isolation: isolate;
-}
-.ot-rings {
-	position: absolute;
-	z-index: -1;
-	left: 50%;
-	top: 50%;
-	width: 118%;
-	aspect-ratio: 1;
-	transform: translate(-50%, -50%);
-	fill: none;
-	stroke: var(--ot-line);
-	stroke-width: 0.22;
-	overflow: visible;
-	pointer-events: none;
-}
-.ot-rings circle:nth-child(1) {
-	stroke: var(--ot-accent);
-	opacity: 0.45;
-	stroke-dasharray: 0.6 1.6;
-}
-.ot-rings circle:nth-child(3) {
-	stroke-dasharray: 0.4 1.2;
-}
-@media (prefers-reduced-motion: no-preference) {
-	.ot-rings circle {
-		transform-origin: 50% 50%;
-		transform: rotate(-90deg);
-		animation: ot-ring-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
-	}
-	.ot-rings circle:nth-child(2) {
-		animation-delay: 0.1s;
-	}
-	.ot-rings circle:nth-child(3) {
-		animation-delay: 0.2s;
-	}
-	.ot-rings circle:nth-child(1) {
-		animation:
-			ot-ring-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) both,
-			ot-ring-turn 120s linear 1.4s infinite;
-	}
-	@keyframes ot-ring-draw {
-		from {
-			opacity: 0;
-			transform: rotate(-120deg) scale(0.92);
-		}
-		to {
-			transform: rotate(-90deg);
-		}
-	}
-	@keyframes ot-ring-turn {
-		from {
-			transform: rotate(-90deg);
-		}
-		to {
-			transform: rotate(270deg);
-		}
-	}
-}
-@media (max-width: 900px) {
-	.ot-rings {
-		display: none;
-	}
 }

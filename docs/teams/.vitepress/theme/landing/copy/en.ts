@@ -3,9 +3,9 @@ import type { LandingCopy } from './types';
 export const en: LandingCopy = {
 	hero: {
 		kicker: 'Beta · Apache-2.0 · TypeScript',
-		titleTop: 'Team chat and calls,',
-		titleAccent: 'on a server you run.',
-		sub: 'OpenTeams is a team workspace for the web: channels and chat, presence, WebRTC meetings and Office files shared in the conversation. One web component, thin bindings for six frameworks, and a small reference server. In beta: not Microsoft Teams, and no end-to-end encryption.',
+		titleTop: 'Team chat on',
+		titleAccent: 'your own server.',
+		sub: 'Add channels, calls and shared Office files to your app with OpenTeams. The beta uses a server you run and does not provide end-to-end encryption.',
 		start: { text: 'Get started', href: '/getting-started' },
 		demo: { text: 'Try the demo', href: '/demo/' },
 		frameLabel: '<teams-app> in local mode',

@@ -1,0 +1,78 @@
+/* Layered file badges shared by the suite launcher and the five documentation sites. */
+.start-icon {
+	position: relative;
+	display: grid;
+	align-items: center;
+	width: 50px;
+	height: 46px;
+	isolation: isolate;
+}
+.start-icon .app-badge {
+	display: grid;
+	place-items: center;
+	font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+	font-weight: 700;
+	color: white;
+	line-height: 1;
+	width: 35px;
+	height: 35px;
+	font-size: 21px;
+	border-radius: 6px;
+	background: linear-gradient(
+		140deg,
+		color-mix(in srgb, var(--app), white 16%),
+		var(--app) 60%,
+		color-mix(in srgb, var(--app), black 22%)
+	);
+	box-shadow:
+		1px 3px 5px #06153647,
+		inset 0 1px #ffffff4a;
+}
+.start-icon::before {
+	content: '';
+	position: absolute;
+	margin-left: 15px;
+	width: 36px;
+	height: 46px;
+	border-radius: 5px;
+	z-index: -1;
+	background: linear-gradient(#5fbbff 25%, #308cf5 25% 50%, #2764d4 50% 75%, #173e98 75%);
+}
+[data-start='xlsx'] .start-icon::before {
+	background:
+		linear-gradient(90deg, #003d3640 50%, transparent 50%),
+		linear-gradient(#49d99e 33%, #18ad71 33% 66%, #0b7854 66%);
+}
+[data-start='pptx'] .start-icon::before {
+	width: 46px;
+	border-radius: 50%;
+	margin-left: 8px;
+	background: conic-gradient(#ffb375 25%, #ee673b 25% 75%, #ff8e57 75%);
+}
+[data-start='vsdx'] .start-icon::before {
+	width: 28px;
+	height: 28px;
+	margin-left: 21px;
+	background: linear-gradient(135deg, #89caff, #3876df);
+	transform: rotate(45deg);
+	box-shadow: 7px 7px #244ca9;
+}
+[data-start='teams'] .start-icon::before {
+	width: 24px;
+	height: 26px;
+	margin: 16px 0 0 20px;
+	border-radius: 3px 3px 12px 12px;
+	background: #888bf2;
+	box-shadow: 13px -2px 0 -3px #6264cd;
+}
+[data-start='teams'] .start-icon::after {
+	content: '';
+	position: absolute;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	margin: 0 0 29px 24px;
+	background: #a6a8ff;
+	box-shadow: 15px 4px 0 -2px #787af2;
+	z-index: -1;
+}

@@ -19,7 +19,7 @@ const html = computed(() => highlight(props.code));
 			<span class="pv-code__file">{{ file }}</span>
 			<span v-if="badge" class="pv-code__badge">{{ badge }}</span>
 		</div>
-		<pre><code v-html="html"></code></pre>
+		<pre tabindex="0"><code v-html="html"></code></pre>
 	</div>
 </template>
 

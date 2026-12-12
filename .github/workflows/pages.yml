@@ -14,6 +14,7 @@ on:
       - 'docs/pptx/**'
       - 'docs/visio/**'
       - 'docs/teams/**'
+      - 'docs/suite/theme/**'
       - 'demos/**'
       - 'scripts/suite/build-pwa.mjs'
       - 'scripts/pwa/**'

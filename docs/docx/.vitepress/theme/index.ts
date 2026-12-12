@@ -12,6 +12,7 @@ import '@fontsource/ibm-plex-mono/500.css';
 
 import './custom.css';
 import './landing/landing.css';
+import '../../../suite/theme/product.css';
 
 export default {
 	extends: DefaultTheme,

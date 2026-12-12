@@ -3,12 +3,11 @@ import type { LandingCopy } from './types';
 export const es: LandingCopy = {
 	hero: {
 		kicker: 'Beta pública · Apache-2.0 · TypeScript',
-		titleTop: 'Visualización de .vsdx,',
-		titleAccent: 'lista para incrustar.',
-		sub: 'Lleve los diagramas de Visio a su aplicación web. Un único componente web <visio-viewer> compartido y un único renderizador SVG para React, Vue, Angular, Svelte, Solid y JavaScript puro. Explore páginas, inspeccione formas y haga las ediciones de texto sin formato admitidas; los adaptadores de framework solo conectan el ciclo de vida y los eventos.',
+		titleTop: 'Diagramas de Visio',
+		titleAccent: 'en su aplicación.',
+		sub: 'Abra archivos .vsdx en el navegador. Explore las páginas, inspeccione las formas y edite el texto sin formato compatible en el propio diagrama.',
 		start: { text: 'Empezar', href: '/es/getting-started' },
 		demo: 'Demostración en vivo',
-		scroll: 'Desplazar',
 		frameCaption: 'Flujo de trabajo de ejemplo · en vivo en el navegador',
 		frameTry: 'Pruébelo',
 		frameAlt:

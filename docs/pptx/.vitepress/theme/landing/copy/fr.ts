@@ -3,12 +3,11 @@ import type { LandingCopy } from './types';
 export const fr: LandingCopy = {
 	hero: {
 		kicker: 'Open source · Apache-2.0 · TypeScript',
-		titleTop: "L'edition .pptx,",
-		titleAccent: 'prete a integrer.',
-		sub: 'Visionneuse et editeur WYSIWYG PowerPoint open source pour React, Vue 3, Angular, Svelte 5 et JavaScript vanilla. Un coeur TypeScript headless charge, modifie et enregistre les fichiers .pptx ; les composants les affichent en HTML, CSS et SVG natifs.',
+		titleTop: 'Créez des diaporamas',
+		titleAccent: 'dans votre appli.',
+		sub: 'Ouvrez, modifiez et présentez des diapositives PowerPoint dans le navigateur. Déplacez les formes, mettez en forme le texte et enregistrez la présentation au format .pptx.',
 		start: { text: 'Commencer', href: '/fr/guide/' },
 		demo: 'Demo en direct',
-		scroll: 'Defiler',
 		frameCaption: 'sample-deck.pptx · en direct dans le navigateur',
 		frameTry: 'Essayer',
 		frameAlt:

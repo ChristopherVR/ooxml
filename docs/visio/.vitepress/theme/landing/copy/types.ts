@@ -55,7 +55,6 @@ export interface LandingCopy {
 		sub: string;
 		start: LandingLink;
 		demo: string;
-		scroll: string;
 		frameCaption: string;
 		frameTry: string;
 		frameAlt: string;

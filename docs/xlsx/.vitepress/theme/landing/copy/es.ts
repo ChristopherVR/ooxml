@@ -3,12 +3,11 @@ import type { LandingCopy } from './types';
 export const es: LandingCopy = {
 	hero: {
 		kicker: 'Estable · Apache-2.0 · TypeScript',
-		titleTop: 'Edición de .xlsx,',
-		titleAccent: 'lista para incrustar.',
-		sub: 'Un editor de hojas de cálculo para el navegador con React, Vue, Angular, Svelte, Solid y JavaScript vanilla. Un único modelo de libro con motor de fórmulas y un único componente web <xlsx-editor> hacen el trabajo; los adaptadores de framework solo conectan el ciclo de vida y los eventos.',
+		titleTop: 'Edite archivos Excel',
+		titleAccent: 'en su aplicación.',
+		sub: 'Abra y guarde libros .xlsx en el navegador. Edite celdas, recalcule fórmulas y explore gráficos con las pestañas de hoja y la barra de fórmulas.',
 		start: { text: 'Primeros pasos', href: '/es/getting-started' },
 		demo: 'Demo en vivo',
-		scroll: 'Desplazar',
 		frameCaption: 'Libro de ejemplo.xlsx · en vivo en el navegador',
 		frameTry: 'Pruébelo',
 		frameAlt:

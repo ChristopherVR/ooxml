@@ -3,12 +3,11 @@ import type { LandingCopy } from './types';
 export const es: LandingCopy = {
 	hero: {
 		kicker: 'Estable · Apache-2.0 · TypeScript',
-		titleTop: 'Edición de .docx,',
-		titleAccent: 'lista para integrar.',
-		sub: 'Un editor de Word para el navegador, para React, Vue, Angular, Svelte, Solid y JavaScript vanilla. Un único modelo de documento y un componente web <docx-editor> basado en ProseMirror hacen el trabajo; los adaptadores de framework solo conectan el ciclo de vida y los eventos.',
+		titleTop: 'Edite archivos Word',
+		titleAccent: 'en su aplicación.',
+		sub: 'Abra, edite y guarde archivos .docx en el navegador. Use la cinta de opciones para dar formato al texto, trabajar con tablas y revisar cambios.',
 		start: { text: 'Empezar', href: '/es/getting-started' },
 		demo: 'Demo en vivo',
-		scroll: 'Desplazar',
 		frameCaption: 'Documento de ejemplo.docx · en vivo en el navegador',
 		frameTry: 'Pruébelo',
 		frameAlt:

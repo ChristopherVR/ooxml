@@ -3,12 +3,11 @@ import type { LandingCopy } from './types';
 export const zh: LandingCopy = {
 	hero: {
 		kicker: '稳定版 · Apache-2.0 · TypeScript',
-		titleTop: '.docx 编辑，',
-		titleAccent: '随时嵌入。',
-		sub: '面向 React、Vue、Angular、Svelte、Solid 和原生 JavaScript 的浏览器 Word 编辑器。一个文档模型和一个基于 ProseMirror 的 <docx-editor> Web Component 承担全部工作；框架适配器只负责接入生命周期和事件。',
+		titleTop: '在应用中',
+		titleAccent: '编辑 Word 文档',
+		sub: '在浏览器中打开、编辑和保存 .docx 文件。使用熟悉的功能区设置文本格式、编辑表格并审阅修订。',
 		start: { text: '快速开始', href: '/zh/getting-started' },
 		demo: '在线演示',
-		scroll: '向下滚动',
 		frameCaption: '示例文档 document.docx · 在浏览器中实时运行',
 		frameTry: '立即试用',
 		frameAlt: 'docx-viewer 编辑器显示带有 Word 风格功能区的示例文档',

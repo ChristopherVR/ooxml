@@ -58,12 +58,12 @@ useReveals(root);
 					data-reveal
 					:style="{ '--i': i }"
 					:href="withBase(item.href)"
-					:aria-label="`${item.title}: ${item.link}`"
 				>
 					<span class="ot-tool__icon" aria-hidden="true" v-html="icons[item.icon ?? 'chat']"></span>
 					<span class="ot-tool__arrow" aria-hidden="true" v-html="icons.arrow"></span>
 					<h3>{{ item.title }}</h3>
 					<p>{{ item.copy }}</p>
+					<span class="ot-more">{{ item.link }}</span>
 				</a>
 			</div>
 		</section>

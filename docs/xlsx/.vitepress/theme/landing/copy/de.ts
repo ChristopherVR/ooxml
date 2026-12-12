@@ -3,12 +3,11 @@ import type { LandingCopy } from './types';
 export const de: LandingCopy = {
 	hero: {
 		kicker: 'Stabil · Apache-2.0 · TypeScript',
-		titleTop: '.xlsx-Bearbeitung,',
-		titleAccent: 'einbettbar gemacht.',
-		sub: 'Ein Tabellen-Editor für den Browser, für React, Vue, Angular, Svelte, Solid und Vanilla-JavaScript. Ein Arbeitsmappenmodell mit Formel-Engine und eine Web Component <xlsx-editor> erledigen die Arbeit; die Framework-Adapter kümmern sich nur um Lebenszyklus und Ereignisse.',
+		titleTop: 'Excel-Dateien',
+		titleAccent: 'in Ihrer App.',
+		sub: 'Öffnen und speichern Sie .xlsx-Arbeitsmappen im Browser. Nutzen Sie Blattregister und Bearbeitungsleiste, um Zellen zu bearbeiten, Formeln neu zu berechnen und Diagramme zu erkunden.',
 		start: { text: 'Erste Schritte', href: '/de/getting-started' },
 		demo: 'Live-Demo',
-		scroll: 'Scrollen',
 		frameCaption: 'Beispielarbeitsmappe.xlsx · live im Browser',
 		frameTry: 'Ausprobieren',
 		frameAlt:

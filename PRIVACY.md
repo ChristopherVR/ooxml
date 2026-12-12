@@ -573,6 +573,8 @@ adds `VBA_SANDBOX_SCRIPT_HASH` to `script-src` and `blob:` to `worker-src`.
 
 The suite uses the editors above, so their sections apply. In addition:
 
+- **Start page.** The artwork ships with the page. Only choosing **GitHub** opens
+  `github.com/ChristopherVR/ooxml` in a new tab. The link sends no referrer or document data.
 - **One script policy for the whole site:** the GitHub Pages origin is shared with other project
   sites, so every published page (the suite, its 404 page, every viewer's documentation and demos)
   and the desktop app carry the same Content Security Policy from `scripts/checks/csp.mjs`: script only

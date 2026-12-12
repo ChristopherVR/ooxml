@@ -3,12 +3,11 @@ import type { LandingCopy } from './types';
 export const en: LandingCopy = {
 	hero: {
 		kicker: 'Stable · Apache-2.0 · TypeScript',
-		titleTop: '.xlsx editing,',
-		titleAccent: 'made embeddable.',
-		sub: 'A browser spreadsheet editor for React, Vue, Angular, Svelte, Solid, and vanilla JavaScript. One workbook model with a formula engine and one <xlsx-editor> web component do the work; the framework adapters only wire up lifecycle and events.',
+		titleTop: 'Edit Excel files',
+		titleAccent: 'in your app.',
+		sub: 'Open and save .xlsx workbooks in the browser. Edit cells, recalculate formulas and explore charts with familiar sheet tabs and a formula bar.',
 		start: { text: 'Get started', href: '/getting-started' },
 		demo: 'Live demo',
-		scroll: 'Scroll',
 		frameCaption: 'Sample workbook.xlsx · live in the browser',
 		frameTry: 'Try it',
 		frameAlt: 'An illustration of the xlsx-viewer grid with a ribbon, formula bar and sheet tabs',

@@ -3,12 +3,11 @@ import type { LandingCopy } from './types';
 export const zh: LandingCopy = {
 	hero: {
 		kicker: '稳定版 · Apache-2.0 · TypeScript',
-		titleTop: '.xlsx 编辑，',
-		titleAccent: '可嵌入任何应用。',
-		sub: '面向 React、Vue、Angular、Svelte、Solid 和原生 JavaScript 的浏览器电子表格编辑器。一个带公式引擎的工作簿模型和一个 <xlsx-editor> Web 组件完成全部工作；框架适配器只负责接入生命周期和事件。',
+		titleTop: '在应用中',
+		titleAccent: '编辑 Excel 文件',
+		sub: '在浏览器中打开和保存 .xlsx 工作簿。使用熟悉的工作表标签和编辑栏修改单元格、重新计算公式并查看图表。',
 		start: { text: '快速开始', href: '/zh/getting-started' },
 		demo: '在线演示',
-		scroll: '向下滚动',
 		frameCaption: '示例 workbook.xlsx · 在浏览器中实时运行',
 		frameTry: '立即试用',
 		frameAlt: 'xlsx-viewer 网格示意图，包含功能区、编辑栏和工作表标签',

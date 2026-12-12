@@ -3,9 +3,9 @@ import type { LandingCopy } from './types';
 export const de: LandingCopy = {
 	hero: {
 		kicker: 'Beta · Apache-2.0 · TypeScript',
-		titleTop: 'Team-Chat und Anrufe,',
-		titleAccent: 'auf einem Server, den Sie betreiben.',
-		sub: 'OpenTeams ist ein Team-Arbeitsbereich für das Web: Kanäle und Chat, Präsenz, WebRTC-Besprechungen und Office-Dateien, die in der Unterhaltung geteilt werden. Eine Web-Komponente, schlanke Bindings für sechs Frameworks und ein kleiner Referenzserver. In der Beta: nicht Microsoft Teams und ohne Ende-zu-Ende-Verschlüsselung.',
+		titleTop: 'Teamchat auf dem',
+		titleAccent: 'eigenen Server.',
+		sub: 'Erweitern Sie Ihre App mit OpenTeams um Kanäle, Anrufe und gemeinsame Office-Dateien. Die Beta läuft auf Ihrem eigenen Server und bietet keine Ende-zu-Ende-Verschlüsselung.',
 		start: { text: 'Erste Schritte', href: '/de/getting-started' },
 		demo: { text: 'Demo ausprobieren', href: '/demo/' },
 		frameLabel: '<teams-app> im lokalen Modus',

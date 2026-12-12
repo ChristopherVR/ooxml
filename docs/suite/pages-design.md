@@ -10,7 +10,7 @@ rather than one stylesheet.
 
 - **Colour comes from the product.** The neutrals are the same everywhere; the only saturated
   colour on a page is its product's accent (or the suite's blue). Product colours never mix on one
-  surface except in the app tiles that stand for the products.
+  surface except in the app tiles and the start page illustration of their files.
 - **Structure is information.** Hairline-joined grids, header bars and tags encode grouping, kind
   and status. Nothing is numbered unless it is a sequence (steps, releases).
 - **Text is sentence case.** Labels, buttons, table headers, kickers and tags are set in the UI
@@ -57,11 +57,10 @@ avatars. Shadows only on floating layers (menus, dialogs): `0 12px 45px #0003, 0
 
 ## Type
 
-- **UI and body:** `'Segoe UI Variable Text', 'Segoe UI', system-ui, Arial, sans-serif` in the
-  suite; the VitePress default stack in the docs. 13 px in the app chrome, 16 px in reading pages.
-- **Display:** the suite uses the same family at 600 (`Segoe UI Variable Display`), 30 px for the
-  page title. The docs keep `Bricolage Grotesque` for `h1` to `h3` and landing headlines, weight
-  640 to 700, letter-spacing -0.02 em, line-height 1.05 for headlines.
+- **UI and body** use Segoe UI with system fallbacks in both the suite and the product docs.
+  Use 13 px in the app chrome and 16 px on reading pages.
+- **Display** uses Segoe UI Variable Display at weight 600. Product headings fall back to
+  Segoe UI, then the bundled Bricolage Grotesque. Landing titles scale up to 64 px.
 - **Code:** `IBM Plex Mono` in the docs, `ui-monospace, 'Cascadia Mono', Consolas` in the suite.
   Code blocks sit on a dark card in both modes.
 
@@ -69,8 +68,8 @@ avatars. Shadows only on floating layers (menus, dialogs): `0 12px 45px #0003, 0
 
 **Joined grid.** Tiles share one hairline: `display: grid; gap: 1px; background: line; border: 1px
 solid line; border-radius: 8px; overflow: hidden`, each cell `background: surface`. Hover tints the
-cell with the accent at 8%. Used for the suite's create tiles, the docs' feature cards, the app
-launcher and the start chooser.
+cell with the accent at 8%. Used for the suite's create tiles, the hub and the app launcher. Product
+landing pages separate feature cards with a 1 rem gap.
 
 **Tool card.** One cell of a joined grid that stands for an app, a package or a feature: a 36 px
 icon tile top-left (the product colour at 14% as background, at 42% as a 1 px border, the glyph in
@@ -94,10 +93,9 @@ is a link to the product's site with its solid 30 px tile, the name, one muted w
 makes and its tag in the top-right corner. Cells grow to fill each row, so a narrow window wraps
 them without empty cells.
 
-**Hero facts.** Under a product landing's install line, the status, licence and language as a
-row of small hairline chips (12 px, 4 px radius, surface background); the status chip takes its
-tag tone. The copy keeps them in one `kicker` string separated by `·`. The hero frame's bar
-carries the product's solid 18 px tile where a window would have its controls.
+**Hero facts.** The product status, licence and language sit below the guide and demo links.
+The copy keeps them in one `kicker` string separated by `·`. The status carries the accent.
+The preview has a caption and the same layered icon as its link on the start page.
 
 **Buttons.** Primary: accent background, white text (dark ink on dark-mode accents), 12 px
 semibold, 8 px 14 px padding, 4 px radius. Secondary: transparent with a `line-strong` border.
@@ -159,14 +157,14 @@ left. Items that are previews carry a tag.
 
 ## Motion
 
-One easing and four durations everywhere; nothing else.
+The suite and product pages share the following defaults.
 
 - **Easing:** `cubic-bezier(0.22, 1, 0.36, 1)` (a fast start that settles) for everything that
   enters, opens or moves; `cubic-bezier(0.65, 0, 0.35, 1)` only for things that leave.
 - **Durations:** 120 ms press, 200 ms hover and toggles, 320 ms open, close, tab change and theme
   cross-fade, 650 ms entrances and reveals.
-- **Entrances.** Above the fold, the headline, copy, actions and frame rise 16 px and fade in,
-  staggered 80 ms apart. Below the fold, each section reveals once as it enters the viewport
+- **Entrances.** The files on the start page unfold in sequence. Each product preview rises
+  once on load and lifts on hover or keyboard focus. Below the fold, each section reveals once as it enters the viewport
   (IntersectionObserver, threshold 0.15): 24 px rise and fade over 650 ms, and the cells of a
   joined grid stagger 60 ms apart. Nothing re-animates when scrolling back up.
 - **Hover.** Cards and tiles lift 2 px (`translateY(-2px)`) and take the accent on their border
@@ -174,23 +172,22 @@ One easing and four durations everywhere; nothing else.
 - **Open and close.** Dialogs, popovers and menus scale from 0.98 and fade over 320 ms; closing
   takes 200 ms. Tabs and the sidebar's active bar move, they do not blink.
 - **Theme.** Changing the appearance cross-fades colours over 320 ms.
-- **Never:** parallax, continuous loops (the start screen's slow outer ring and the one scroll cue
-  on a landing hero are the exceptions),
-  bounce, blur-in, or anything that moves on scroll position.
+- Avoid parallax, bounce and blur. The slow outer ring belongs to the workspace and the hub.
 
-The suite implements this in `site/styles.css`; the docs in `landing.css` plus a `useReveals`
-composable per site; the hub in `site/docs/docs.css`; the release post in
-`site/releases/releases.css` and `releases.js`.
+The suite implements these rules in `site/styles.css` and `site/workspace-start*.css`.
+The product sites share `docs/suite/theme/` and `site/product-icons.css`. Each site supplies
+its own `landing.css`, localised copy and section reveals. The hub uses `site/docs/docs.css`
+and release posts use `site/releases/releases.css` and `releases.js`.
 
 ## The pages
 
-- **Start screen** (`site/`, before the suite loads): a full page, not a dialog. The workspace
-  sits in the centre of a ring with the five products around it, and the documentation and the
-  sample files side by side beneath;
-  the rings draw in, the centre settles, the products arrive one after another, and the rings
-  turn once every two minutes (the site's one ambient motion, run by the compositor: the HTML box
-  around the drawing turns, never an SVG element). Narrow or short screens show
-  the same buttons as a list.
+- **Start screen** (`site/`, before the suite loads). A report, slide and workbook unfold beside
+  **Open workspace** and **Sample files** on a navy or pale blue canvas. The files respond to
+  hover and keyboard focus on the corresponding app links. Visio brings forward a flowchart
+  and Teams shows a conversation. System and workspace reduced motion preferences both
+  switch previews instantly. On phones the illustration sits below the actions.
+  The five app links open the product guides and demos, or standalone apps in a package preview.
+  The app launcher reopens the same page as a dialog.
 - **Suite home**: a headline that asks what to work on, the create tiles as tool cards (one per
   app plus "Open a file"), the library below it in a framed table. The sidebar groups Workspace,
   Apps and Resources (Documentation, Product sites and demos; hidden in an installed app, which has
@@ -224,10 +221,11 @@ composable per site; the hub in `site/docs/docs.css`; the release post in
   one or two sentences, the features as a plain list under a hairline, the file name and size, and two 30 px
   buttons (the accent "Open in Word", the outlined "Download"). The accent stays the suite's blue;
   the product colours appear only on the tiles. The page ships no script of its own.
-- **Product docs landing**: hero with the product frame and the hero facts, the live demo (with its language select
-  where the demo supports one), features as tool cards, status, quick start, FAQ, finale. The
-  accent is the product colour. Every site keeps this order so the five landings read as one
-  family.
+- **Product docs landing** uses the shared `ProductHero.vue`. The product preview links to
+  the demo. The guide, demo links and product facts sit alongside it on a wide screen and
+  above it on a phone. The framework selector uses the product's own install commands.
+  Teams shows the client and server commands together. Each site retains its live demo,
+  feature cards, guides and support information.
 - **Release post** (`/ooxml/releases/<name>/`, from `docs/releases/<name>.md`): the launch
   article of a coordinated major release, linked as "Release notes" from the hub (sidebar, the
   Contributing card and the footer) and from the suite's Resources group. See Release post below.

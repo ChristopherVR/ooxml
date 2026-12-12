@@ -3,12 +3,11 @@ import type { LandingCopy } from './types';
 export const fr: LandingCopy = {
 	hero: {
 		kicker: 'Stable · Apache-2.0 · TypeScript',
-		titleTop: 'Édition .xlsx,',
-		titleAccent: 'prête à intégrer.',
-		sub: 'Un éditeur de tableur dans le navigateur pour React, Vue, Angular, Svelte, Solid et JavaScript vanilla. Un seul modèle de classeur avec un moteur de formules et un seul composant web <xlsx-editor> font le travail ; les adaptateurs de frameworks ne gèrent que le cycle de vie et les événements.',
+		titleTop: 'Éditez des fichiers Excel',
+		titleAccent: 'dans votre appli.',
+		sub: 'Ouvrez et enregistrez des classeurs .xlsx dans le navigateur. Modifiez les cellules, recalculez les formules et consultez les graphiques à l’aide des onglets de feuille et de la barre de formule.',
 		start: { text: 'Commencer', href: '/fr/getting-started' },
 		demo: 'Démo en direct',
-		scroll: 'Défiler',
 		frameCaption: 'Classeur d’exemple .xlsx · en direct dans le navigateur',
 		frameTry: 'Essayer',
 		frameAlt:

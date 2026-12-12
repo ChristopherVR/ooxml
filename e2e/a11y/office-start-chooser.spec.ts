@@ -14,10 +14,10 @@ test('the product chooser contains keyboard focus and returns it to the launcher
 	await expect(page.locator('[data-create="docx"]')).toBeVisible();
 	const launcher = page.getByRole('button', { name: 'Open app launcher' });
 	const chooseSites = page.getByRole('button', { name: 'Product sites and demos' });
-	const chooser = page.getByRole('dialog', { name: 'Where would you like to start?' });
-	const office = chooser.getByRole('button', { name: /OOXML Office/u });
-	const theme = chooser.getByRole('button', { name: /^Switch to .* mode$/u });
-	const last = chooser.getByRole('button', { name: /^Release notes/u });
+	const chooser = page.getByRole('dialog', { name: /Your office, in your browser/u });
+	const office = chooser.getByRole('button', { name: 'Open workspace' });
+	const first = chooser.getByRole('link', { name: 'Documentation' });
+	const last = chooser.getByRole('link', { name: /Teams/u });
 
 	await launcher.press('Enter');
 	await chooseSites.press('Enter');
@@ -26,7 +26,7 @@ test('the product chooser contains keyboard focus and returns it to the launcher
 
 	await last.focus();
 	await page.keyboard.press('Tab');
-	await expect(theme).toBeFocused();
+	await expect(first).toBeFocused();
 	await page.keyboard.press('Shift+Tab');
 	await expect(last).toBeFocused();
 	await page.locator('#launcher-toggle').evaluate((opener) => opener.focus());
@@ -47,8 +47,8 @@ test('the product chooser contains keyboard focus and returns it to the launcher
 test('the narrow initial chooser still requires picking a destination', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 680 });
 	await page.goto('/');
-	const chooser = page.getByRole('dialog', { name: 'Where would you like to start?' });
-	const office = chooser.getByRole('button', { name: /OOXML Office/u });
+	const chooser = page.getByRole('dialog', { name: /Your office, in your browser/u });
+	const office = chooser.getByRole('button', { name: 'Open workspace' });
 	await expect(office).toBeFocused();
 	expect(await chooser.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
 	await expect(chooser.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
