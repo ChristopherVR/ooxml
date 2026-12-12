@@ -36,14 +36,28 @@ const listStyles = (['decimal', 'bullet'] as const).flatMap((format) => {
 		text,
 	}));
 });
+// The plain List family uses indentation but carries no numbering or marker.
+const plainListStyles = [1, 2, 3, 4, 5].map((level) => ({
+	id: level === 1 ? 'List' : `List${level}`,
+	name: level === 1 ? 'List' : `List ${level}`,
+	indent: level * 360,
+}));
+const listStyleEntries = [...listStyles, ...plainListStyles];
 const entries = [
 	...Object.values(BUILTIN_STYLE_DEFINITIONS),
-	...listStyles.map(({ id, name }) => ({
-		id,
-		xml: [
-			`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr><w:contextualSpacing/></w:pPr></w:style>`,
-		],
-	})),
+	...listStyleEntries.map((style) => {
+		const { id, name, indent } = style;
+		const paragraphProperties =
+			'format' in style
+				? '<w:numPr><w:numId w:val="1"/></w:numPr>'
+				: `<w:ind w:left="${indent}" w:hanging="360"/>`;
+		return {
+			id,
+			xml: [
+				`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr>${paragraphProperties}<w:contextualSpacing/></w:pPr></w:style>`,
+			],
+		};
+	}),
 ];
 
 function nativeListLevel({ id, indent, format, text }: (typeof listStyles)[number]) {
@@ -84,7 +98,7 @@ const latentOf = (latent: LatentStyles | undefined): LatentStyles =>
 			wrap([
 				WORD_LATENT_STYLES.replace(
 					'</w:latentStyles>',
-					listStyles
+					listStyleEntries
 						.map(
 							({ name }) =>
 								`<w:lsdException w:name="${name}" w:semiHidden="1" w:unhideWhenUsed="1"/>`,

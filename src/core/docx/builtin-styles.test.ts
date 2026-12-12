@@ -484,3 +484,34 @@ it.each([1, 2, 3, 4, 5])(
 		expect(computeListLabels(saved.model).size).toBe(2);
 	},
 );
+
+it.each([1, 2, 3, 4, 5])('applies plain Word List style %i without numbering', async (level) => {
+	const suffix = level === 1 ? '' : String(level);
+	const id = 'List' + suffix;
+	const name = suffix ? 'List ' + suffix : 'List';
+	const hidden = await opened(NORMAL);
+	expect(latentStyleChoices(hidden.model, undefined).map((style) => style.id)).not.toContain(id);
+	const latent = `<w:latentStyles w:defSemiHidden="1"><w:lsdException w:name="${name}" w:semiHidden="0" w:unhideWhenUsed="1"/></w:latentStyles>`;
+	const loaded = await opened(latent + NORMAL);
+	expect(
+		latentStyleChoices(loaded.model, loaded.model.latentStyles).map((style) => style.id),
+	).toContain(id);
+	const applied = stylesForApply(loaded.model, loaded.model.latentStyles, id);
+	if (!applied) throw new Error('Expected native unmarked List style');
+	expect(applied.numberingToInstall).toBeUndefined();
+	Object.assign(loaded.model, applied);
+	loaded.model.blocks = [{ type: 'paragraph', id: 'p', style: id, runs: [{ text: 'x' }] }];
+	const saved = await loaded.save();
+	const zip = await JSZip.loadAsync(saved);
+	const rawStyles = await zip.file('word/styles.xml')!.async('string');
+	const style = [...rawStyles.matchAll(/<w:style\b[^>]*>[^]*?<\/w:style>/g)].find(([entry]) =>
+		entry.includes(`w:styleId="${id}"`),
+	)?.[0];
+	expect(style).toContain(`<w:ind w:left="${level * 360}" w:hanging="360"/>`);
+	expect(style).toContain('<w:contextualSpacing/>');
+	expect(style).not.toContain('<w:numPr');
+	expect(zip.file('word/numbering.xml')).toBeNull();
+	const reopened = await loadDocx(saved);
+	expect(reopened.model.blocks[0]).toMatchObject({ type: 'paragraph', style: id });
+	expect(computeListLabels(reopened.model).size).toBe(0);
+});
