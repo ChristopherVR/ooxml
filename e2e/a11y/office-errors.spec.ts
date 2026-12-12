@@ -1915,3 +1915,45 @@ test('desktop folder search keeps both partial-scan warnings until a complete re
 	await expect(file).toBeVisible();
 	await expect(warning).toHaveCount(0);
 });
+
+for (const surface of ['document tab', 'Home row'] as const) {
+	test(`File location reports a failed metadata read from the ${surface}`, async ({ page }) => {
+		await openDocument(page, 'docx');
+		const tab = page.getByRole('tab', { name: /Accessible report\.docx/u });
+		const file = page.getByRole('button', { name: 'File actions: Accessible report.docx' });
+		if (surface === 'Home row') await page.locator('#tabs [data-home]').click();
+		await page.evaluate((where) => {
+			const get = IDBObjectStore.prototype.get;
+			IDBObjectStore.prototype.get = function (key) {
+				if (this.name !== 'sources' || this.transaction.mode !== 'readonly')
+					return get.call(this, key);
+				IDBObjectStore.prototype.get = get;
+				if (where === 'Home row')
+					throw new DOMException('Private location lookup detail', 'UnknownError');
+				const request = get.call(this, key);
+				this.transaction.abort();
+				return request;
+			};
+		}, surface);
+		const showLocation = async () => {
+			if (surface === 'Home row') await file.click();
+			else await tab.click({ button: 'right' });
+			await page.getByRole('menuitem', { name: 'File location', exact: true }).click();
+		};
+		await showLocation();
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		const dialog = page.getByRole('dialog', { name: 'File location' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'Could not look up the file location. Choose File location to try again.',
+		);
+		await expect(errors).not.toContainText('Private location lookup detail');
+		await expect(dialog).toBeHidden();
+		await expect(tab).toBeVisible();
+		await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+		await showLocation();
+		await expect(dialog).toContainText('This copy is in app storage');
+		await page.keyboard.press('Escape');
+		await expect(tab).toBeVisible();
+		await expect(errors).toBeHidden();
+	});
+}

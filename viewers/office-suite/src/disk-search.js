@@ -200,7 +200,14 @@ export function mountDiskSearch({ store, open, refresh }) {
 		choose('File location', content);
 	}
 	async function locate(id) {
-		const source = await locationRecords('sources', 'get', id);
+		let source;
+		try {
+			source = await locationRecords('sources', 'get', id);
+		} catch (cause) {
+			throw new Error('Could not look up the file location. Choose File location to try again.', {
+				cause,
+			});
+		}
 		if (source) return location(source);
 		const content = document.createElement('p');
 		content.textContent =
