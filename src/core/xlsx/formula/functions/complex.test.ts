@@ -3,6 +3,33 @@ import { describe, expect, it } from 'vitest';
 import { calc, E } from '../test-helpers';
 
 describe('complex numbers', () => {
+	it('matches the positive real IMSQRT path at the squared numeric range limits', () => {
+		// Native Excel 16 results survived a workbook save and reopen.
+		for (const [formula, expected] of [
+			['IMSQRT("1e-163")', '0'],
+			['IMSQRT("1e-154")', '0'],
+			['IMSQRT("1.49166814624004e-154")', '0'],
+			['IMSQRT("1.492e-154")', '1.2214745187682E-77'],
+			['IMSQRT(2^-511)', '1.22133866975546E-77'],
+			['IMSQRT((2^-511)*0.999999999999999)', '0'],
+			['IMSQRT("1e-150")', '1E-75'],
+			['IMSQRT("1e-40")', '1E-20'],
+			['IMSQRT("1e-38")', '0.0000000000000000001'],
+			['IMSQRT("1.1e-14")', '1.04880884817015E-07'],
+			['IMSQRT("1.3407e154")', '1.15788600475176E+77'],
+			['IMSQRT("1.34079e154")', E.NUM],
+			['IMSQRT(2^512)', E.NUM],
+			['IMSQRT("1e308+0j")', E.NUM],
+			['IMSQRT("2e-154-0j")', '1.4142135623731E-77'],
+			['IMSQRT("1e-309")', '0'],
+			['IMSQRT("1e-310")', E.NUM],
+			['IMSQRT("0e-309")', E.NUM],
+			['IMSQRT("4-0j")', '2'],
+		] as const) {
+			expect(calc(formula), formula).toEqual(expected);
+		}
+	});
+
 	it('normalizes IMARGUMENT text coefficients before choosing the quadrant', () => {
 		// Captured in desktop Excel 16 after saving and reopening the workbook.
 		for (const [formula, expected] of [

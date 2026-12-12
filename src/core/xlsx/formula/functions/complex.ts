@@ -335,9 +335,17 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 		scale(ln(z), 1 / Math.LN10),
 	),
 	unary('IMLOG2', 'The base-2 logarithm of a complex number.', (z) => scale(ln(z), 1 / Math.LN2)),
-	unary('IMSQRT', 'The square root of a complex number.', (z) =>
-		polar(Math.sqrt(modulus(z)), argument(z) / 2, z.suffix),
-	),
+	spec('IMSQRT', C, 'IMSQRT(inumber)', 'The square root of a complex number.', 1, 1, (args) => {
+		const input = scalar(args[0]);
+		const z = parseComplex(input);
+		if (z.re < 0 || z.im !== 0)
+			return formatComplex(polar(Math.sqrt(modulus(z)), argument(z) / 2, z.suffix));
+		const re = typeof input === 'string' ? parseComplex(input, readExcelCoefficient).re : z.re;
+		// Excel's real-axis path squares the coefficient in its normal double range first.
+		const squared = re * re;
+		if (!Number.isFinite(squared)) return fail(ERR.NUM);
+		return squared < MIN_NORMAL ? '0' : digits(Math.sqrt(Math.sqrt(squared)), true);
+	}),
 	unary('IMSIN', 'The sine of a complex number.', sin),
 	unary('IMCOS', 'The cosine of a complex number.', cos),
 	unary('IMTAN', 'The tangent of a complex number.', (z) => divide(sin(z), cos(z))),
