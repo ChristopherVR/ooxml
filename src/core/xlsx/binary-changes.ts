@@ -1,4 +1,5 @@
 import { deepEqual } from '../opc/model-equality';
+import { rangeContains } from './address';
 import type { Cell, CellValue, Workbook, Worksheet } from './model';
 
 function refuse(): never {
@@ -31,11 +32,18 @@ function plain(cell: Cell): boolean {
 	return !cell.styleId && Object.keys(cell).every((key) => key === 'value' || key === 'styleId');
 }
 
+function withoutFormula({ formula: _formula, legacyFormula: _legacy, ...rest }: Cell): Cell {
+	return rest;
+}
+
 export interface BinaryChange {
 	tab: number;
 	row: number;
 	col: number;
 	value: CellValue;
+	/** Only for a formula edit. A cleared formula must match a decoded source record. */
+	formula?: string;
+	replacesFormula?: true;
 	added?: true;
 	/** Model style to resolve against the original record's XF. */
 	styleId?: number;
@@ -52,8 +60,8 @@ export function binaryStyleMap(xfs: readonly number[]): ReadonlyMap<number, numb
 	return indexes;
 }
 
-/** Keep the original formula records and their caches. Only changed scalar values
- * reach the writer. The writer must still check the record in the original file. */
+/** Keep unchanged formula records and their caches. The BIFF12 writer also
+ * checks the source record and surrounding formula groups before replacing one. */
 function planSheet(
 	tab: number,
 	before: Worksheet,
@@ -69,7 +77,11 @@ function planSheet(
 		if ((!cells && mode !== 'xlsb') || (mode === 'existing' && original.size !== cells?.size))
 			refuse();
 		for (const [col, old] of original) {
-			const cell = cells?.get(col);
+			const cell: Cell | undefined =
+				cells?.get(col) ??
+				(mode === 'xlsb' && old.formula !== undefined && plain(withoutFormula(old))
+					? { value: null }
+					: undefined);
 			if (!cell) {
 				// Clearing the last value can prune both the cell and its row from the grid.
 				// BIFF12 keeps the row and an explicit blank in the same position.
@@ -77,6 +89,21 @@ function planSheet(
 				edits.push({ tab, row, col, value: null });
 				continue;
 			}
+			const formulaChange = mode === 'xlsb' && old.formula !== cell.formula;
+			if (
+				formulaChange &&
+				(old.arrayRange ||
+					old.dynamicArray ||
+					cell.arrayRange ||
+					cell.dynamicArray ||
+					old.richText ||
+					old.phonetic ||
+					cell.richText ||
+					cell.phonetic ||
+					(old.legacyFormula && old.formula === undefined) ||
+					before.tables.some(({ range }) => rangeContains(range, { row, col })))
+			)
+				refuse();
 			const text =
 				mode === 'xlsb' &&
 				old.formula === undefined &&
@@ -85,11 +112,22 @@ function planSheet(
 				old.value !== cell.value &&
 				!!(old.richText || old.phonetic);
 			if (
-				!deepEqual(properties(old, mode === 'xlsb', text), properties(cell, mode === 'xlsb', text))
+				!deepEqual(
+					properties(formulaChange ? withoutFormula(old) : old, mode === 'xlsb', text),
+					properties(formulaChange ? withoutFormula(cell) : cell, mode === 'xlsb', text),
+				)
 			)
 				refuse();
 			const styleId =
 				mode === 'xlsb' && old.styleId !== cell.styleId ? (cell.styleId ?? 0) : undefined;
+			if (formulaChange) {
+				const edit: BinaryChange = { tab, row, col, value: cell.value };
+				if (styleId !== undefined) edit.styleId = styleId;
+				if (old.formula !== undefined) edit.replacesFormula = true;
+				if (cell.formula !== undefined) edit.formula = cell.formula;
+				edits.push(edit);
+				continue;
+			}
 			if (old.formula !== undefined || deepEqual(cell.value, old.value)) {
 				if (styleId !== undefined)
 					edits.push({ tab, row, col, value: cell.value, styleId, styleOnly: true });
@@ -111,6 +149,27 @@ function planSheet(
 		const original = previous.get(row);
 		for (const [col, cell] of cells) {
 			if (original?.has(col)) continue;
+			if (mode === 'xlsb' && cell.formula !== undefined) {
+				if (
+					!plain({ ...withoutFormula(cell), styleId: 0 }) ||
+					before.tables.some(({ range }) => rangeContains(range, { row, col })) ||
+					(cell.styleId === undefined &&
+						(before.rowInfo.get(row)?.styleId ||
+							before.columns.some((c) => c.styleId && col >= c.min && col <= c.max)))
+				)
+					refuse();
+				const edit: BinaryChange = {
+					tab,
+					row,
+					col,
+					value: cell.value,
+					formula: cell.formula,
+					added: true,
+				};
+				if (cell.styleId !== undefined) edit.styleId = cell.styleId;
+				edits.push(edit);
+				continue;
+			}
 			if (mode === 'xlsb' && cell.styleId !== undefined) {
 				if (!plain({ ...cell, styleId: 0 })) refuse();
 				edits.push({ tab, row, col, value: cell.value, added: true, styleId: cell.styleId });

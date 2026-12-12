@@ -1,17 +1,15 @@
-import { BIFF_ERRORS } from '@christophervr/ole2/legacy-excel-workbook-ptg-text';
 import { openZip } from '../../opc/zip-limits';
 import type { VbaProjectModel } from '../../vba/project';
 import { generateZipIncremental, snapshotZipForIncrementalSave } from '../../opc/zip-save';
 import { binaryChanges, type BinaryChange } from '../binary-changes';
 import { MAX_COL, MAX_ROW, cellKey } from '../address';
-import type { Workbook, CellValue } from '../model';
+import type { Workbook } from '../model';
 import { zipLimitsFor } from '../read/limits';
 import { RT } from './ids';
 import { readBinaryWorkbook } from './read';
 import { Cursor, readRecords } from './records';
-import { rkNumber } from './sheet';
 import type { BinaryPackage } from './source';
-import { SharedStringEdits, wideStringRecord } from './write-strings';
+import { SharedStringEdits } from './write-strings';
 import { CellRecordChanges } from './write-offsets';
 import { RowInsertions } from './write-row';
 import { RowDescent } from './write-row-descent';
@@ -20,70 +18,10 @@ import { binarySettings, type LayoutEdits } from './write-settings';
 import { patchColumns } from './write-dimensions';
 import { patchPanes } from './write-panes';
 import { requireBinaryOwners } from './write-owners';
+import { newCellRecord, replaceCellRecord } from './write-cell';
 
 function refuse(): never {
 	throw new Error('This edit cannot be preserved in an Excel Binary Workbook copy.');
-}
-
-/** Use an RK representation only if decoding gives the exact supplied value. */
-function encodeRk(value: number): number | undefined {
-	const view = new DataView(new ArrayBuffer(8));
-	for (const scale of [0, 1]) {
-		const n = scale ? value * 100 : value;
-		if (Number.isInteger(n) && n >= -0x20000000 && n < 0x20000000) {
-			const raw = (n << 2) | 2 | scale;
-			if (rkNumber(raw) === value) return raw;
-		}
-		view.setFloat64(0, n, true);
-		const raw = (view.getUint32(4, true) & ~3) | scale;
-		if (rkNumber(raw) === value) return raw;
-	}
-	return undefined;
-}
-
-/** Exactly one scalar record per existing cell. Preserve the original Cell header
- * (column, style and flags). Formula results, metadata and rich text never enter here. */
-function scalarRecord(type: number, data: Uint8Array, value: CellValue): Uint8Array {
-	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-	const expected =
-		type === RT.cellBlank
-			? 8
-			: type === RT.cellBool || type === RT.cellError
-				? 9
-				: type === RT.cellRk || type === RT.cellIsst
-					? 12
-					: type === RT.cellReal
-						? 16
-						: type === RT.cellSt && data.length >= 12
-							? 12 + 2 * view.getUint32(8, true)
-							: refuse();
-	if (data.length !== expected) refuse();
-	const cell = data.subarray(0, 8);
-	if (typeof value === 'string') return wideStringRecord(value, cell);
-	const record = (kind: number, length: number) => {
-		const bytes = new Uint8Array(10 + length);
-		bytes.set([kind, 8 + length]);
-		bytes.set(cell, 2);
-		return bytes;
-	};
-	if (value === null) return record(RT.cellBlank, 0);
-	if (typeof value === 'number') {
-		if (!Number.isFinite(value)) refuse();
-		const rk = type === RT.cellRk ? encodeRk(value) : undefined;
-		const bytes = rk === undefined ? record(RT.cellReal, 8) : record(RT.cellRk, 4);
-		const payload = new DataView(bytes.buffer, 10);
-		if (rk === undefined) payload.setFloat64(0, value, true);
-		else payload.setUint32(0, rk, true);
-		return bytes;
-	}
-	const code =
-		typeof value === 'boolean'
-			? Number(value)
-			: Number(Object.keys(BIFF_ERRORS).find((key) => BIFF_ERRORS[Number(key)] === value.error));
-	if (!Number.isInteger(code) || code < 0 || code > 255) refuse();
-	const bytes = record(typeof value === 'boolean' ? RT.cellBool : RT.cellError, 1);
-	bytes[10] = code;
-	return bytes;
 }
 
 type Edits = Map<number, Map<number, BinaryChange>>;
@@ -163,7 +101,7 @@ function patchSheet(
 			const blank = new Uint8Array(8);
 			new DataView(blank.buffer).setUint32(0, edit.col, true);
 			applyStyle(blank, edit, styles);
-			return scalarRecord(RT.cellBlank, blank, edit.value);
+			return newCellRecord(blank, edit);
 		},
 		edits,
 		!input.some(({ type }) => cellRecord(type)),
@@ -211,7 +149,7 @@ function patchSheet(
 		if (!edit) continue;
 		// Only an actual, unstyled BrtCellBlank may have been omitted from the grid.
 		if (edit.added && (type !== RT.cellBlank || (cursor.u32() & 0xffffff) !== 0)) refuse();
-		const { value } = edit;
+
 		const key = cellKey(row, col);
 		if (seen.has(key) || (tagged && !edit.styleOnly)) refuse();
 		applyStyle(data, edit, styles);
@@ -219,14 +157,8 @@ function patchSheet(
 			seen.add(key);
 			continue;
 		}
-		if (type === RT.cellRString) records.replace(start, offset, strings.inline(part, data, edit));
-		else if (edit.formatted && type !== RT.cellIsst) refuse();
-		else if (type === RT.cellIsst && typeof value === 'string')
-			strings.change(part, data, value, edit.formatted);
-		else {
-			if (type === RT.cellIsst) strings.change(part, data, null);
-			records.replace(start, offset, scalarRecord(type, data, value));
-		}
+		const replacement = replaceCellRecord(part, type, data, edit, strings);
+		if (replacement) records.replace(start, offset, replacement);
 		seen.add(key);
 	}
 	let count = 0;
@@ -245,6 +177,11 @@ export async function writeBinaryPackage(
 	if (base.signatures || base.vba?.suspicious) refuse();
 	const settings = binarySettings(base, book);
 	const changes = binaryChanges(base, settings.comparable);
+	if (
+		source.hasCalcChain !== false &&
+		changes.some((edit) => edit.formula !== undefined || edit.replacesFormula)
+	)
+		refuse();
 	if (!changes.length && !project && !settings.changed) return new Uint8Array(original);
 	const paths = [...worksheets.values(), ...(source.chartSheets?.values() ?? [])];
 	const targets = [

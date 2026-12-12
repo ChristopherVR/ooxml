@@ -10,6 +10,8 @@ interface BinaryPackage {
 	original: Uint8Array;
 	limits: Required<XlsxLoadLimits>;
 	main: string;
+	/** A changed dependency graph would invalidate the retained calculation chain. */
+	hasCalcChain: boolean;
 	strings?: string;
 	worksheets: ReadonlyMap<number, string>;
 	chartSheets?: ReadonlyMap<number, string>;

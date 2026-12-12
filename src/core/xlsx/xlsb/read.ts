@@ -460,6 +460,7 @@ export async function readBinaryWorkbook(
 			original,
 			limits: resolved,
 			main: bookPart,
+			hasCalcChain: [...rels.values()].some((rel) => rel.type === RELATIONSHIP_TYPES.calcChain),
 			worksheets: worksheetParts,
 			chartSheets: chartSheetParts,
 			tabPositions: sheetIndex,
