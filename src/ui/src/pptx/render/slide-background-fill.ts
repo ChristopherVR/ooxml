@@ -198,16 +198,22 @@ export function slideBackgroundVariables(
 	return vars;
 }
 
-/** Whether `style` paints the slide background but carries no resolved copy of it. */
+/** The background fill modes that can follow the current stage without losing their fallback. */
 export function paintsLiveSlideBackground(style: ShapeStyle | undefined): boolean {
-	return style?.useBackgroundFill === true && (style.fillMode ?? 'none') === 'none';
+	return (
+		style?.useBackgroundFill === true &&
+		(style.fillMode === 'solid' || (style.fillMode ?? 'none') === 'none')
+	);
 }
 
 /**
  * The CSS fill of a background-filled shape: the stage's published slide
  * background, offset by the shape's position on the slide.
  */
-export function slideBackgroundShapeFill(element: PptxElement): {
+export function slideBackgroundShapeFill(
+	element: PptxElement,
+	fallbackColor = 'transparent',
+): {
 	backgroundColor: string;
 	backgroundImage: string;
 	backgroundSize: string;
@@ -216,7 +222,7 @@ export function slideBackgroundShapeFill(element: PptxElement): {
 } {
 	const v = SLIDE_BACKGROUND_VARIABLES;
 	return {
-		backgroundColor: `var(${v.color}, transparent)`,
+		backgroundColor: `var(${v.color}, ${fallbackColor})`,
 		backgroundImage: `var(${v.image}, none)`,
 		backgroundSize: `var(${v.size}, 100% 100%)`,
 		backgroundRepeat: `var(${v.repeat}, no-repeat)`,

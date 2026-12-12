@@ -49,10 +49,10 @@ describe('slide background fill drawn live', () => {
 		});
 	});
 
-	it('keeps the copy a loaded background-filled shape already carries', () => {
+	it('uses the current stage for a loaded solid background fill and retains its old color as a fallback', () => {
 		const fill = getComputedFillStyle(
 			shape({ useBackgroundFill: true, fillMode: 'solid', fillColor: '#00ff00' }),
 		);
-		expect(fill?.backgroundColor).not.toContain('var(');
+		expect(fill?.backgroundColor).toBe('var(--pptx-slide-bg-color, #00ff00)');
 	});
 });
