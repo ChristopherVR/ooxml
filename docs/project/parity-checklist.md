@@ -1870,6 +1870,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P3** Normal Indent, Comment Subject and Placeholder Text materialize with Word 16's
       native definitions. Normal Indent keeps its half-inch indent, Comment Subject keeps its
       linked and next styles, and Placeholder Text stays semi-hidden without unhide-on-use.
+- [x] **P3** Legacy HTML Top of Form and Bottom of Form materialize with Word 16's hidden
+      paragraph and linked character styles, hidden text and the appropriate border. Word's
+      hidden style flag keeps these styles out of the offered styles.
 - [ ] **P3** Built-in styles other than those captured are not offered until a document defines
       them. Remaining groups include numbered and bulleted list styles and other legacy styles.
       List definitions also need numbering, not just style XML.

@@ -23,7 +23,7 @@ $names = @(
 	'List Continue', 'List Continue 2', 'List Continue 3', 'List Continue 4', 'List Continue 5',
 	'Macro Text', 'Message Header', 'Note Heading', 'Normal (Web)',
 	'Date', 'Signature', 'Envelope Address', 'Envelope Return',
-	'Normal Indent', 'Comment Subject', 'Placeholder Text'
+	'Normal Indent', 'Comment Subject', 'Placeholder Text', 'z-Top of Form', 'z-Bottom of Form'
 )
 Add-Type -AssemblyName System.IO.Compression
 New-Item -ItemType Directory -Force $Out | Out-Null

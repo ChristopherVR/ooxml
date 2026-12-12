@@ -371,3 +371,39 @@ it('keeps native Placeholder Text semi-hidden on application, save and reopen', 
 	expect(reopened.model.blocks[0]).toMatchObject({ runs: [{ style: 'PlaceholderText' }] });
 	expect(reopened.model.characterStyles?.styles.PlaceholderText?.semiHidden).toBe(true);
 });
+
+it.each([
+	['z-TopofForm', 'HTML Top of Form', 'bottom'],
+	['z-BottomofForm', 'HTML Bottom of Form', 'top'],
+] as const)(
+	'preserves Word’s legacy form style %s without listing it',
+	async (id, name, border) => {
+		const loaded = await opened(LATENT + NORMAL);
+		expect(
+			latentStyleChoices(loaded.model, loaded.model.latentStyles).map((s) => s.id),
+		).not.toContain(id);
+		const catalogs = stylesForApply(loaded.model, loaded.model.latentStyles, id);
+		expect(catalogs?.paragraphStyles?.styles[id]).toMatchObject({
+			name,
+			hidden: true,
+			next: 'Normal',
+			linkedStyle: id + 'Char',
+		});
+		expect(catalogs?.characterStyles?.styles[id + 'Char']).toMatchObject({
+			type: 'character',
+			linkedStyle: id,
+			formatting: { vanish: true },
+		});
+		Object.assign(loaded.model, catalogs);
+		loaded.model.blocks = [{ type: 'paragraph', id: 'p', style: id, runs: [{ text: 'Sample' }] }];
+		const saved = await loaded.save();
+		const reopened = await loadDocx(saved);
+		expect(reopened.model.blocks[0]).toMatchObject({ type: 'paragraph', style: id });
+		const xml = await (await JSZip.loadAsync(saved)).file('word/styles.xml')!.async('string');
+		const own = [...xml.matchAll(/<w:style\b[^>]*>[^]*?<\/w:style>/g)].find(([entry]) =>
+			entry.includes('w:styleId="' + id + '"'),
+		)?.[0];
+		expect(own).toMatch(new RegExp('<w:' + border + '\\b[^>]*w:sz="6"'));
+		expect(own).toMatch(/<w:vanish(?: w:val="1")?\/>/);
+	},
+);

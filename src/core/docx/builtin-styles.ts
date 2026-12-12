@@ -68,7 +68,7 @@ export function latentStyleChoices(
 ): LatentStyleChoice[] {
 	const choices: LatentStyleChoice[] = [];
 	for (const [id, own] of builtins()) {
-		if (defined(catalogs, id)) continue;
+		if (own.hidden || defined(catalogs, id)) continue;
 		const settings = latentSettings(latentOf(latent), own.name ?? id);
 		const heading = /^Heading(\d)$/.exec(id);
 		const previousUsed = heading && defined(catalogs, `Heading${Number(heading[1]) - 1}`);

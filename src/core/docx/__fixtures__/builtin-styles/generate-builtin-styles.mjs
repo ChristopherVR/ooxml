@@ -24,14 +24,20 @@ const stylesXml = async (file) =>
 
 const blank = styles(await stylesXml('blank.docx'));
 const table = {};
-// Capture filenames slug spaces, but E-mail keeps its hyphen in Word's UI name.
-const filenameNames = new Map([['E-mail-Signature', 'E-mail Signature']]);
-// Word's UI and its serialized style names differ for annotation styles.
+// These Word names keep an original hyphen in their slugged capture filenames.
+const filenameNames = new Map([
+	['E-mail-Signature', 'E-mail Signature'],
+	['z-Top-of-Form', 'z-Top of Form'],
+	['z-Bottom-of-Form', 'z-Bottom of Form'],
+]);
+// Word's UI and its serialized style names can differ.
 const xmlNames = new Map([
 	['Comment Text', 'annotation text'],
 	['Comment Reference', 'annotation reference'],
 	['Comment Subject', 'annotation subject'],
 	['Macro Text', 'macro'],
+	['z-Top of Form', 'HTML Top of Form'],
+	['z-Bottom of Form', 'HTML Bottom of Form'],
 ]);
 for (const file of readdirSync(folder).filter((f) => f.endsWith('.docx') && f !== 'blank.docx')) {
 	const stem = file.replace(/\.docx$/, '');
