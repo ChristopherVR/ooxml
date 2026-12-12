@@ -1,5 +1,4 @@
-/* <teams-app>: the shell. Colours, spacing and radii come from the ooxml-ui tokens, so a host
-   retheme or dark mode reaches the whole app. The elements inside bring their own styles. */
+/* The shell inherits its host’s theme tokens. */
 :host {
 	display: block;
 	height: 100%;
@@ -333,7 +332,6 @@ ul.plain li > :first-child:not(office-ui-avatar) {
 	background: transparent;
 }
 
-/* ---- files ------------------------------------------------------------------------------ */
 /* ---- meeting ---------------------------------------------------------------------------- */
 .meeting {
 	display: grid;
@@ -473,7 +471,8 @@ ul.plain li > :first-child:not(office-ui-avatar) {
 	flex: 1;
 	overflow-wrap: anywhere;
 }
-.message-transfer button {
+.message-transfer button,
+.followed-threads button {
 	font: inherit;
 	color: inherit;
 	background: var(--office-background);
@@ -502,15 +501,6 @@ ul.plain li > :first-child:not(office-ui-avatar) {
 	gap: var(--office-space-3);
 	padding-block: var(--office-space-3);
 	border-block-end: var(--office-border-width) solid var(--office-teams-divider);
-}
-.followed-threads button {
-	font: inherit;
-	color: inherit;
-	background: var(--office-background);
-	border: var(--office-border-width) solid var(--office-teams-divider);
-	border-radius: var(--office-radius-md);
-	padding: var(--office-space-2) var(--office-space-3);
-	cursor: pointer;
 }
 .followed-threads button:hover {
 	background: var(--office-selected);
@@ -546,8 +536,7 @@ ul.plain li > :first-child:not(office-ui-avatar) {
 }
 
 /* ---- compact shell ---------------------------------------------------------------------- */
-/* Below 56em the app rail is a bottom bar, the channel list is its own full-screen view and the
-   conversation (or any other content) fills the width with a back button to the list. */
+/* Compact: bottom rail and separate full-width list and conversation. */
 @media (max-width: 56em) {
 	.brand {
 		display: none;
@@ -636,8 +625,7 @@ ul.plain li > :first-child:not(office-ui-avatar) {
 .side > office-ui-activity-feed {
 	height: 100%;
 }
-/* Toasts for new activity stack at the top right, under the header, so they never cover the
-   compose box; on phones they are full-width banners below the header. */
+/* Below the header and clear of the composer; full-width on phones. */
 .activity-toasts {
 	position: fixed;
 	inset-block-start: 8em;

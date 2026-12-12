@@ -185,3 +185,43 @@ test('names attachment-only drafts before and after reload and resumes the right
 	await expect(thread.getByRole('textbox', { name: 'Message', exact: true })).toBeFocused();
 	await expect(thread.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
 });
+
+for (const row of [0, 1])
+	test(`keeps keyboard focus in Drafts when discarding row ${row + 1}`, async ({ page }) => {
+		await page.goto(`/?local=1&name=Ada&room=discard-draft-focus-${Date.now()}`);
+		await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible({
+			timeout: 15_000,
+		});
+		const root = await page.locator('teams-app').evaluate((element) => {
+			const client = (element as TeamsApp).client!;
+			return client.workspace.chat.post(client.getState().selectedChannelId, {
+				text: 'Project planning',
+			})!.id;
+		});
+		await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Unsent post');
+		const post = page.locator(`[data-message-id="${root}"]`);
+		await post.hover();
+		await post.getByRole('button', { name: 'Reply', exact: true }).click();
+		const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
+		await thread.getByRole('textbox', { name: 'Message', exact: true }).fill('Unsent reply');
+		await thread.getByRole('button', { name: 'Close thread', exact: true }).click();
+		await page.getByRole('button', { name: 'Drafts', exact: true }).click();
+
+		const drafts = page.getByRole('region', { name: 'Drafts', exact: true });
+		const discard = drafts.getByRole('button', { name: 'Discard draft', exact: true });
+		const dialog = page.getByRole('alertdialog');
+		await discard.nth(row).press('Enter');
+		await dialog.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+		await expect(discard.nth(row)).toBeFocused();
+		await expect(discard).toHaveCount(2);
+
+		await discard.nth(row).press('Enter');
+		await dialog.getByRole('button', { name: 'Discard', exact: true }).press('Enter');
+		await expect(discard).toHaveCount(1);
+		await expect(drafts.getByRole('button', { name: /^Resume draft/ })).toBeFocused();
+
+		await discard.press('Enter');
+		await dialog.getByRole('button', { name: 'Discard', exact: true }).press('Enter');
+		await expect(discard).toHaveCount(0);
+		await expect(drafts.getByRole('heading', { name: 'Drafts', exact: true })).toBeFocused();
+	});

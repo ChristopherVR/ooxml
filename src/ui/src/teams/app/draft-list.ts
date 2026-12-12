@@ -11,7 +11,7 @@ export function draftList(
 ) {
 	const { t, tn } = i18n;
 	return html`<section class="followed-threads" aria-label=${t('drafts.title')}>
-		<h1>${t('drafts.title')}</h1>
+		<h1 tabindex="-1">${t('drafts.title')}</h1>
 		<p>${t('drafts.intro')}</p>
 		<ul>
 			${
@@ -45,17 +45,27 @@ export function draftList(
 								><button
 									type="button"
 									aria-describedby=${`${locationId} ${previewId}`}
-									@click=${(event: Event) =>
-										void confirmTeams(
-											{ t, host: event.currentTarget as Element },
+									@click=${async (event: Event) => {
+										const trigger = event.currentTarget;
+										if (!(trigger instanceof HTMLButtonElement)) return;
+										const discard = await confirmTeams(
+											{ t, host: trigger },
 											t('drafts.confirmDiscard'),
 											{
 												confirmKey: 'common.discard',
 												danger: true,
 											},
-										).then((discard) => {
-											if (discard) client.discardDraft(draft.context);
-										})}
+										);
+										if (!discard) return;
+										const row = trigger.closest('li');
+										const previous = row?.previousElementSibling;
+										const list = trigger.closest('section');
+										client.discardDraft(draft.context);
+										requestAnimationFrame(() => {
+											const remaining = row?.isConnected ? row : previous;
+											(remaining?.querySelector('button') ?? list?.querySelector('h1'))?.focus();
+										});
+									}}
 								>
 									${t('drafts.discard')}
 								</button>

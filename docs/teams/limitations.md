@@ -39,7 +39,9 @@ In Followed threads, a post without text is identified by its first attachment's
 The read and unfollow buttons give assistive technology the channel and post preview as context.
 Drafts with no message text show the first attachment's filename. Filenames survive a reload, but
 files must be reattached or discarded before sending. The discard button gives assistive technology
-its conversation and preview as context.
+its conversation and preview as context. After discarding a draft, focus moves to the next draft
+(or the previous one if you discarded the last row). When no drafts remain, focus moves to the
+Drafts heading.
 
 It does **not** implement recording, background blur, live captions, push or email notifications
 (notifications work only while the app is open), invitations outside the workspace or RSVP.
