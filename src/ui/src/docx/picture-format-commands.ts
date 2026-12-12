@@ -73,6 +73,7 @@ export function pictureOf(node: ProseMirrorNode): InlineImage {
 		},
 		...(node.attrs.anchored ? { anchored: true } : {}),
 		...(node.attrs.vmlFloat === true ? { vmlFloat: true } : {}),
+		...(node.attrs.vmlPicture === true ? { vmlPicture: true } : {}),
 		...(placement ? { placement } : {}),
 		...(geometry ? { geometry } : {}),
 	};
@@ -140,7 +141,7 @@ export function setPictureCropAt(
 	size?: { widthPx: number; heightPx: number },
 ): boolean {
 	const node = view.state.doc.nodeAt(pos);
-	if (!isPictureNode(node) || node.attrs.vmlFloat) return false;
+	if (!isPictureNode(node) || (node.attrs.vmlFloat && !node.attrs.vmlPicture)) return false;
 	const cropped = setPictureCrop(pictureOf(node), crop);
 	return applyPicture(view, pos, size ? { ...cropped, ...size } : cropped);
 }
@@ -148,7 +149,7 @@ export function setPictureCropAt(
 /** Crop > Crop to Shape: the picture's outline becomes the preset shape. */
 export function setPictureShapeAt(view: EditorView, pos: number, preset: string): boolean {
 	const node = view.state.doc.nodeAt(pos);
-	if (!isPictureNode(node) || node.attrs.vmlFloat) return false;
+	if (!isPictureNode(node) || node.attrs.vmlFloat || node.attrs.vmlPicture) return false;
 	return applyPicture(view, pos, setPictureShape(pictureOf(node), preset));
 }
 
@@ -156,7 +157,8 @@ export function setPictureShapeAt(view: EditorView, pos: number, preset: string)
 export function cropPictureToAspectAt(view: EditorView, pos: number, ratio: string): boolean {
 	const node = view.state.doc.nodeAt(pos);
 	const [width, height] = ratio.split(':').map(Number);
-	if (!isPictureNode(node) || node.attrs.vmlFloat || !width || !height) return false;
+	if (!isPictureNode(node) || (node.attrs.vmlFloat && !node.attrs.vmlPicture) || !width || !height)
+		return false;
 	return applyPicture(view, pos, cropPictureToAspect(pictureOf(node), width, height));
 }
 

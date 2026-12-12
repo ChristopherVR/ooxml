@@ -160,6 +160,7 @@ export function syncArrange(
 	const drawing = editable && Boolean(node);
 	const floated = drawing && Boolean(node?.attrs.anchored);
 	const vml = node?.attrs.vmlFloat === true;
+	const lockedVml = vml && !node?.attrs.vmlPicture;
 	const spec = node ? shapeSpecOf(node) : undefined;
 	const reason: LocalizationKey = editable ? 'Select a drawing first.' : 'Editing is unavailable.';
 	const parent = node && state.doc.resolve(state.selection.from).parent;
@@ -202,7 +203,7 @@ export function syncArrange(
 		} else if ((key === 'align' || key === 'group' || key === 'position') && !printLayout)
 			unavailable = 'Switch to Print Layout to arrange drawings.';
 		else if (!drawing) unavailable = reason;
-		else if (key === 'rotate' && vml) unavailable = VML_EDIT_REASON;
+		else if (key === 'rotate' && lockedVml) unavailable = VML_EDIT_REASON;
 		else if (key === 'align' && !alignable) unavailable = 'Select a floating drawing.';
 		else if (key === 'group' && !(floated && (groupable || ungroupable)))
 			unavailable = 'Select two or more floating shapes in one paragraph.';
@@ -259,13 +260,13 @@ export function syncArrange(
 		}
 	}
 	for (const button of toolbar.querySelectorAll<HTMLButtonElement>('button[data-arrange="alt"]')) {
-		button.disabled = !drawing || vml;
-		button.title = vml
+		button.disabled = !drawing || lockedVml;
+		button.title = lockedVml
 			? translate(locale, VML_EDIT_REASON)
 			: drawing
 				? (button.getAttribute('aria-label') ?? '')
 				: translate(locale, reason);
-		if (vml) button.setAttribute('aria-description', button.title);
+		if (lockedVml) button.setAttribute('aria-description', button.title);
 		else button.removeAttribute('aria-description');
 	}
 	for (const button of toolbar.querySelectorAll<HTMLButtonElement>('button[data-arrange="pane"]'))

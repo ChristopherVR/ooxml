@@ -3,7 +3,12 @@
 import type { EditorState } from 'prosemirror-state';
 import { group, menuSelect, stack, tool } from './ribbon-parts';
 import { isTabHidden, panelOf, selectTab, setTabHidden } from './ribbon-tab-api';
-import { pictureWrapOf, selectedPicturePos, VML_CROP_REASON } from './picture-format-commands';
+import {
+	pictureWrapOf,
+	selectedPicturePos,
+	VML_CROP_REASON,
+	VML_EDIT_REASON,
+} from './picture-format-commands';
 import { translate, type EditorLocale } from './localization';
 import { buildArrangeGroup } from './arrange-ribbon';
 import { aspectRatioLabels } from './locales/picture';
@@ -27,7 +32,7 @@ export function buildPictureFormatPanel(panel: HTMLElement): void {
 		{ type: 'picture', key: 'cropToShape' },
 		{ inline: true },
 	);
-	cropToShape.dataset.pictureCrop = '';
+	cropToShape.dataset.pictureCrop = 'shape';
 	const aspect = menuSelect(
 		'Aspect Ratio',
 		'aspectRatio',
@@ -74,8 +79,8 @@ export function syncPictureFormat(
 	for (const crop of panel.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
 		'[data-picture-crop]',
 	)) {
-		if (node?.attrs.vmlFloat) {
-			const reason = translate(locale, VML_CROP_REASON);
+		if (node?.attrs.vmlPicture ? crop.dataset.pictureCrop === 'shape' : node?.attrs.vmlFloat) {
+			const reason = translate(locale, node?.attrs.vmlPicture ? VML_EDIT_REASON : VML_CROP_REASON);
 			crop.disabled = true;
 			crop.title = reason;
 			crop.setAttribute('aria-description', reason);

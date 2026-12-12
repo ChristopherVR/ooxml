@@ -80,6 +80,7 @@ export const imageNodeSpec: NodeSpec = {
 		geometry: { default: null },
 		picture3d: { default: null },
 		vmlFloat: { default: false },
+		vmlPicture: { default: false },
 		transform: { default: null },
 		unsupported: { default: null },
 		/** A text box's paragraphs as a JSON string array; shown read-only inside its placeholder. */

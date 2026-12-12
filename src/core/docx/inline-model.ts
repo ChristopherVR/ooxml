@@ -99,6 +99,8 @@ export interface InlineImage {
 	anchored?: boolean;
 	/** An absolute legacy VML picture with source-backed placement. */
 	vmlFloat?: true;
+	/** A picture backed by a direct VML image relationship (inline or floating). */
+	vmlPicture?: true;
 	/** Floating wrapping, position and stacking order. */
 	placement?: PicturePlacement;
 	/** A Word horizontal line (`v:rect` with `o:hr="t"`): drawn as a rule across the text column. */

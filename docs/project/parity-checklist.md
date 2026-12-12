@@ -1898,8 +1898,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Compare all-style visibility, localization of built-in names, and unsupported formatting
       properties separately from first-use materialization.
 - [ ] **P3** A picture bullet whose shape size differs from its image's own size differs from Word.
-- [ ] **P1** Legacy VML text boxes and groups are preserved, but their geometry, text and
-      placement are incomplete in Print Layout and PDF export (#511).
+- [ ] **P1** Legacy VML pictures now read flips and rotation. Direct inline and floating
+      pictures save crop, size, alt text and transform edits into the source VML. Native
+      reopen, Crop to Shape, and exact geometry, text and placement of legacy groups and
+      text boxes in Print Layout and PDF remain open (#511).
 - [x] **P1** Absolutely positioned VML rectangles and literal freeforms float in Print Layout and
       PDF export. Text stays in the paragraph when the shape has no wrapping (#657).
 - [ ] **P2** Absolute VML freeforms with guide formulas or arcs keep their placement and source.
@@ -1911,8 +1913,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Rectangular metafile clips keep the embedded equation in `mathtype` selectable
       in PDF. Font substitution and the placement of the equation and the text that follows it
       still differ from the Word print reference.
-- [ ] **P1** Arbitrary VML text-box outlines, legacy VML WordArt and gradient or picture fills are
-      preserved; rendering remains incomplete. Drawing canvases (`wpc:wpc`, with their background
+- [ ] **P1** VML frame fills can share a shape with a text story, including inside a group.
+      Arbitrary VML text-box outlines, legacy WordArt, tiled pictures and gradient fills
+      still have rendering gaps. Drawing canvases (`wpc:wpc`, with their background
       and outline) and pictures inside `wpg` groups and canvases are drawn in every view and PDF
       export, the canvas picture matching Word 16's PDF position (`docx/picture-look.test.ts`,
       `docx/pdf-export/pdf-picture-look.test.ts`). A click inside a selected group or canvas

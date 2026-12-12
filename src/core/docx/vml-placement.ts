@@ -3,7 +3,7 @@ import { parseCssDeclarations } from '../text/html-tokens';
 import type { InlineImage, PicturePlacement } from './inline-model';
 import { isVmlPictureWashout, vmlFraction, WASHOUT_LUMINANCE } from './picture-watermark';
 import type { DrawingPictureCrop } from '../drawingml/picture-crop';
-import type { XmlElement } from './xml';
+import { getR, type XmlElement } from './xml';
 
 const WORD10_NS = 'urn:schemas-microsoft-com:office:word';
 export const VML_NS = 'urn:schemas-microsoft-com:vml';
@@ -76,7 +76,21 @@ export const isVmlShape = (element: XmlElement): boolean =>
 
 /** The source shape used for both loading and patching a VML picture. */
 export function vmlPictureShape(pict: XmlElement): XmlElement | undefined {
-	return first(pict, 'shape', VML_NS) ?? pict.getElementsByTagNameNS(VML_NS, 'shape')[0];
+	const shapes = elements(pict).filter(
+		(node) => isVmlShape(node) || (node.namespaceURI === VML_NS && node.localName === 'image'),
+	);
+	return shapes.find((node) => vmlImageData(node)) ?? shapes[0];
+}
+
+/** Limit image discovery to the current shape. Descendants can belong to another story. */
+export function vmlImageData(shape: XmlElement | undefined): XmlElement | undefined {
+	if (!shape) return;
+	if (shape.localName === 'image') return shape;
+	return first(shape, 'imagedata', VML_NS);
+}
+
+export function vmlImageId(data: XmlElement | undefined): string | undefined {
+	return getR(data, 'id') || data?.getAttributeNS(OFFICE_NS, 'relid') || undefined;
 }
 
 export function vmlPictureCrop(data: XmlElement | undefined): DrawingPictureCrop | undefined {
@@ -87,6 +101,18 @@ export function vmlPictureCrop(data: XmlElement | undefined): DrawingPictureCrop
 		if (amount) crop[edge] = amount;
 	}
 	return Object.keys(crop).length ? crop : undefined;
+}
+
+/** Keep the crop and washout together on both inline and floating pictures. */
+export function vmlPictureFill(data: XmlElement): NonNullable<InlineImage['pictureFill']> {
+	const crop = vmlPictureCrop(data);
+	return {
+		kind: 'picture',
+		...(crop && { crop }),
+		...(isVmlPictureWashout(data) && {
+			effects: [{ kind: 'luminance' as const, ...WASHOUT_LUMINANCE }],
+		}),
+	};
 }
 
 /** The model fields of a resolved absolute VML picture. */
@@ -146,15 +172,7 @@ export function vmlFloat(
 		anchored: true,
 		vmlFloat: true,
 		placement,
-		...(data && isVmlPictureWashout(data)
-			? {
-					// Match the watermark painter's linear washout (`WASHOUT_SLOPE`, `WASHOUT_INTERCEPT`).
-					pictureFill: {
-						kind: 'picture',
-						effects: [{ kind: 'luminance', ...WASHOUT_LUMINANCE }],
-					},
-				}
-			: {}),
+		...(data && isVmlPictureWashout(data) ? { pictureFill: vmlPictureFill(data) } : {}),
 	};
 }
 
@@ -183,14 +201,43 @@ function vmlReference<T extends string>(map: ReadonlyMap<string, T>, value: T | 
 
 const points = (px: number): string => `${(px * 0.75).toFixed(6).replace(/\.?0+$/, '')}pt`;
 
-/** Writes the geometry, placement, wrapping and stacking edits of an existing VML float. */
+function patchPicture(shape: XmlElement, image: InlineImage, base: InlineImage) {
+	const data = vmlImageData(shape);
+	if (!data || vmlImageId(data) !== base.relId)
+		throw new Error('The original VML picture relationship is unavailable.');
+	if (base.altText !== image.altText) {
+		if (image.altText) shape.setAttribute('alt', image.altText);
+		else shape.removeAttribute('alt');
+	}
+	if (base.title !== image.title) {
+		if (data.hasAttributeNS(OFFICE_NS, 'title')) {
+			if (image.title) data.setAttributeNS(OFFICE_NS, 'o:title', image.title);
+			else data.removeAttributeNS(OFFICE_NS, 'title');
+		} else if (image.title) data.setAttribute('title', image.title);
+		else data.removeAttribute('title');
+	}
+	for (const edge of ['cropLeft', 'cropTop', 'cropRight', 'cropBottom'] as const) {
+		const amount = image.pictureFill?.crop?.[edge] ?? 0;
+		if (amount === (base.pictureFill?.crop?.[edge] ?? 0)) continue;
+		if (!Number.isFinite(amount)) throw new RangeError('Picture crop must be finite');
+		if (amount) data.setAttribute(edge.toLowerCase(), String(amount));
+		else data.removeAttribute(edge.toLowerCase());
+	}
+}
+
+/** Writes edits onto the existing shape, keeping unrelated style and picture data intact. */
 export function patchVmlFloat(pict: XmlElement, image: InlineImage, base: InlineImage): void {
-	const shape =
-		first(pict, 'group', VML_NS) ?? elements(pict).find(isVmlShape) ?? vmlPictureShape(pict);
-	const previous = base.placement;
+	const shape = base.vmlPicture
+		? vmlPictureShape(pict)
+		: (first(pict, 'group', VML_NS) ?? elements(pict).find(isVmlShape) ?? vmlPictureShape(pict));
+	if (!shape) {
+		if (base.vmlPicture) throw new Error('Missing source VML picture.');
+		return;
+	}
+	if (base.vmlPicture) patchPicture(shape, image, base);
+	const previous: PicturePlacement = base.placement ?? { wrap: 'none' };
 	const next = image.placement;
-	if (!shape || !previous) return;
-	if (!image.anchored || !next)
+	if (base.vmlFloat && (!image.anchored || !next))
 		throw new Error('Inline conversion is unavailable for legacy VML pictures.');
 	const changes = new Map<string, string>();
 	const before = base.shape ?? base.transform;
@@ -210,6 +257,12 @@ export function patchVmlFloat(pict: XmlElement, image: InlineImage, base: Inline
 		);
 	if (image.widthPx !== base.widthPx) changes.set('width', points(image.widthPx));
 	if (image.heightPx !== base.heightPx) changes.set('height', points(image.heightPx));
+	if (!next || !image.anchored) {
+		if (changes.size)
+			shape.setAttribute('style', patchStyle(shape.getAttribute('style') ?? '', changes));
+		return;
+	}
+	if (!base.anchored) changes.set('position', 'absolute');
 	if (next.align !== previous.align)
 		changes.set('mso-position-horizontal', next.align ?? 'absolute');
 	if (!next.align && (next.offsetXPx !== previous.offsetXPx || previous.align))

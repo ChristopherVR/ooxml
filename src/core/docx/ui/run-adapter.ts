@@ -113,6 +113,7 @@ export function runToInlineNodes(
 					geometry: run.image.geometry ? JSON.stringify(run.image.geometry) : null,
 					picture3d: run.image.picture3d ? JSON.stringify(run.image.picture3d) : null,
 					vmlFloat: run.image.vmlFloat === true,
+					vmlPicture: run.image.vmlPicture === true,
 					unsupported: run.image.unsupported ?? null,
 					textBoxText: run.image.textBoxText ? JSON.stringify(run.image.textBoxText) : null,
 					textBoxEditable: run.image.textBoxEditable ?? null,
@@ -267,6 +268,7 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 				...(child.attrs.drawingName ? { drawingName: child.attrs.drawingName } : {}),
 				...(child.attrs.anchored ? { anchored: true } : {}),
 				...(child.attrs.vmlFloat === true ? { vmlFloat: true } : {}),
+				...(child.attrs.vmlPicture === true ? { vmlPicture: true } : {}),
 				...(child.attrs.svgPartName ? { svgPartName: child.attrs.svgPartName } : {}),
 				...(typeof child.attrs.transform === 'string'
 					? { transform: JSON.parse(child.attrs.transform) }

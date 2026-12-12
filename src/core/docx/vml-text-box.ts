@@ -5,11 +5,19 @@ import type { DrawingContext } from './drawing';
 import type { InlineImage, TextBoxContent } from './inline-model';
 import type { GroupPicture, GroupShapeChild, ShapeSpec } from './shape-model';
 import type { VmlTypeLookup } from '../drawingml/vml-types';
-import { isVmlShape, vmlFloat, vmlLengthPx, vmlPictureCrop, VML_NS } from './vml-placement';
+import {
+	isVmlShape,
+	vmlFloat,
+	vmlImageData,
+	vmlImageId,
+	vmlLengthPx,
+	vmlPictureFill,
+	VML_NS,
+} from './vml-placement';
 import { vmlShapeSpec, vmlShapeTypes, vmlTransform } from './vml-shape';
 import { vmlLineGeometry } from './vml-line';
 import { vmlAlignmentBounds } from './vml-alignment-bounds';
-import { getR, type XmlElement } from './xml';
+import type { XmlElement } from './xml';
 
 function textBoxInsets(box: XmlElement): Partial<TextBoxContent> {
 	const inset = box.getAttribute('inset')?.split(',');
@@ -25,6 +33,21 @@ function textBoxInsets(box: XmlElement): Partial<TextBoxContent> {
 	};
 }
 
+function storyLayout(shape: XmlElement, box: XmlElement): Partial<TextBoxContent> {
+	const style = parseCssDeclarations(shape.getAttribute('style') ?? '');
+	const textboxStyle = parseCssDeclarations(box.getAttribute('style') ?? '');
+	const flow = textboxStyle.get('layout-flow')?.toLowerCase();
+	const vertical = flow === 'vertical' || flow === 'vertical-ideographic' ? 'vert' : undefined;
+	const value = (style.get('v-text-anchor') ?? textboxStyle.get('v-text-anchor'))?.toLowerCase();
+	const anchor = value === 'middle' ? 'ctr' : value === 'bottom' ? 'b' : undefined;
+	return {
+		...textBoxInsets(box),
+		...(vertical ? { vertical } : {}),
+		...(anchor ? { anchor } : {}),
+		...(style.get('mso-wrap-style')?.toLowerCase() === 'none' ? { wrap: 'none' as const } : {}),
+	};
+}
+
 const textFrameOnly: ShapeSpec = {
 	preset: 'rect',
 	legacyVml: true,
@@ -33,6 +56,55 @@ const textFrameOnly: ShapeSpec = {
 };
 
 type PictureResolver = (id: string) => GroupPicture | undefined;
+
+/** Only stretch a frame. Tiled and patterned fills need their own coordinate space. */
+function pictureOf(shape: XmlElement, resolve: PictureResolver): GroupPicture | undefined {
+	let data = vmlImageData(shape);
+	if (!data) {
+		const fill = first(shape, 'fill', VML_NS);
+		if (
+			fill?.getAttribute('type') !== 'frame' ||
+			/^(?:f|false|0)$/i.test(shape.getAttribute('filled') ?? '') ||
+			/^(?:f|false|0)$/i.test(fill.getAttribute('on') ?? '')
+		)
+			return;
+		data = fill;
+	}
+	const id = vmlImageId(data);
+	const picture = id && resolve(id);
+	if (!picture) return;
+	const pictureFill = vmlPictureFill(data);
+	const altText = shape.getAttribute('alt') || data.getAttribute('title');
+	return {
+		...picture,
+		...(pictureFill.crop || pictureFill.effects ? { pictureFill } : {}),
+		...(altText && { altText }),
+		...(shape.localName === 'oval' && { geometry: { preset: 'ellipse' } }),
+	};
+}
+
+/** A preview and its outline share one transform. The text still belongs to
+ * the original VML shape, including its source index for story edits. */
+function pictureFrame(
+	shape: ShapeSpec,
+	picture: GroupPicture,
+	widthPx: number,
+	heightPx: number,
+): ShapeSpec {
+	const { rotation, flipH, flipV, ...outline } = shape;
+	const frame = { xPx: 0, yPx: 0, widthPx, heightPx };
+	return {
+		...textFrameOnly,
+		...(rotation && { rotation }),
+		...(flipH && { flipH }),
+		...(flipV && { flipV }),
+		groupExtent: frame,
+		groupChildren: [
+			{ ...frame, picture },
+			{ ...frame, shape: { ...outline, fill: { kind: 'none' } } },
+		],
+	};
+}
 
 function groupLength(value: string | undefined, scale: number, extent: number, origin = 0) {
 	const token = value?.trim().toLowerCase() ?? '';
@@ -107,42 +179,38 @@ function vmlGroup(
 			continue;
 		}
 		if (!isVmlShape(child) && child.localName !== 'image') continue;
-		const data =
-			first(child, 'imagedata', VML_NS) ?? (child.localName === 'image' ? child : undefined);
-		if (data) {
-			const id =
-				getR(data, 'id') || data.getAttributeNS('urn:schemas-microsoft-com:office:office', 'relid');
-			const picture = id && resolve(id);
-			const crop = vmlPictureCrop(data);
-			const altText = child.getAttribute('alt') || data.getAttribute('title');
-			if (picture)
-				children.push({
-					...frame,
-					picture: {
-						...picture,
-						transform: vmlTransform(child),
-						...(crop && { pictureFill: { kind: 'picture', crop } }),
-						...(altText && { altText }),
-						...(child.localName === 'oval' && { geometry: { preset: 'ellipse' } }),
-					},
-				});
-			if (picture || !first(child, 'textbox', VML_NS)) continue;
-		}
 		const box = first(child, 'textbox', VML_NS);
 		const content = box && first(box, 'txbxContent', NS.w);
+		const picture = pictureOf(child, resolve);
+		if (!content && vmlImageData(child)) {
+			if (picture)
+				children.push({ ...frame, picture: { ...picture, transform: vmlTransform(child) } });
+			continue;
+		}
 		const text =
 			content &&
 			Array.from(content.getElementsByTagNameNS(NS.w, 'p'), (p) =>
 				Array.from(p.getElementsByTagNameNS(NS.w, 't'), (t) => t.textContent ?? '').join(''),
 			);
-		const shape = vmlShapeSpec(child, lookup);
-		if (!shape && !content) continue;
+		const artwork = vmlShapeSpec(child, lookup);
+		if (!artwork && !content && !picture) continue;
+		const spec = artwork ?? { ...textFrameOnly, ...vmlTransform(child) };
+		if (picture) {
+			// A separate paint layer keeps this shape's paragraphs in the group's text layout.
+			// Only the story below owns the XML source index.
+			const { sourceIndex: _index, ...bounds } = frame;
+			children.push({ ...bounds, picture: { ...picture, transform: vmlTransform(child) } });
+		}
 		const blocks = content && context.parseBlocks?.(content, childPrefix);
 		if (blocks?.length || text?.some(Boolean)) hasText = true;
 		children.push({
 			...frame,
-			...(blocks && box && { textBoxContent: { blocks, ...textBoxInsets(box) } }),
-			shape: { ...(shape ?? textFrameOnly), ...(text ? { text } : {}) },
+			...(blocks && box && { textBoxContent: { blocks, ...storyLayout(child, box) } }),
+			shape: {
+				...spec,
+				...(picture && { fill: { kind: 'none' as const } }),
+				...(text ? { text } : {}),
+			},
 		});
 	}
 	const floating = vmlFloat(group, group);
@@ -193,26 +261,19 @@ export function parseVmlTextBox(
 			`vml${group.getAttribute('id') ?? 'group'}-`,
 		);
 	const shape = elements(pict).find(isVmlShape);
-	if (!shape || !context.parseBlocks) return undefined;
+	if (!shape) return undefined;
 	const box = first(shape, 'textbox', VML_NS);
 	const content = box && first(box, 'txbxContent', NS.w);
-	if (!box || !content) return undefined;
+	const picture = pictureOf(shape, resolve);
+	if (!content && (!picture || vmlImageData(shape))) return;
 	const style = parseCssDeclarations(shape.getAttribute('style') ?? '');
 	const floating = vmlFloat(shape);
 	const widthPx = floating?.widthPx ?? vmlLengthPx(style.get('width'));
 	const heightPx = floating?.heightPx ?? vmlLengthPx(style.get('height'));
 	if (!(widthPx > 0 && heightPx > 0)) return undefined;
 	const artwork = vmlShapeSpec(shape, vmlShapeTypes(pict));
-	const id = shape.getAttribute('id') ?? 'shape';
-	const textboxStyle = parseCssDeclarations(box.getAttribute('style') ?? '');
-	const layoutFlow = textboxStyle.get('layout-flow')?.toLowerCase();
-	const vertical =
-		layoutFlow === 'vertical' || layoutFlow === 'vertical-ideographic' ? 'vert' : undefined;
-	const anchorStyle = (
-		style.get('v-text-anchor') ?? textboxStyle.get('v-text-anchor')
-	)?.toLowerCase();
-	const anchor = anchorStyle === 'middle' ? 'ctr' : anchorStyle === 'bottom' ? 'b' : undefined;
-	return {
+	const spec = artwork ?? { ...textFrameOnly, ...vmlTransform(shape) };
+	const frame: InlineImage = {
 		relId: '',
 		partName: '',
 		contentType: '',
@@ -220,14 +281,16 @@ export function parseVmlTextBox(
 		heightPx,
 		...(floating?.anchored ? { anchored: true, vmlFloat: true } : {}),
 		...(floating?.placement ? { placement: floating.placement } : {}),
-		...(!artwork ? { unsupported: 'Legacy VML text box outline' } : {}),
-		shape: artwork ?? textFrameOnly,
+		...(!artwork && !picture ? { unsupported: 'Legacy VML text box outline' } : {}),
+		shape: picture ? pictureFrame(spec, picture, widthPx, heightPx) : spec,
+	};
+	if (!box || !content || !context.parseBlocks) return picture ? frame : undefined;
+	const id = shape.getAttribute('id') ?? 'shape';
+	return {
+		...frame,
 		textBoxContent: {
 			blocks: context.parseBlocks(content, `vml${id}-`),
-			...textBoxInsets(box),
-			...(vertical ? { vertical } : {}),
-			...(anchor ? { anchor } : {}),
-			...(style.get('mso-wrap-style')?.toLowerCase() === 'none' ? { wrap: 'none' as const } : {}),
+			...storyLayout(shape, box),
 		},
 	};
 }

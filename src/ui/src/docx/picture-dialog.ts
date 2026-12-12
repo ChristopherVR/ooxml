@@ -163,20 +163,22 @@ export function createPictureDialog(getView: () => EditorView | undefined): Pict
 		const view = getView();
 		const node = view?.state.doc.nodeAt(position);
 		if (!view || !node || node.type !== schema.nodes.image) return close();
-		const crop = node.attrs.vmlFloat ? undefined : readCrop();
-		if (!node.attrs.vmlFloat && !crop) return void validate();
+		const crop = cropSet.disabled ? undefined : readCrop();
+		if (!cropSet.disabled && !crop) return void validate();
 		const cropped =
 			crop && isPictureNode(node) && cropChanged(crop)
 				? setPictureCrop(pictureOf(node), crop)
 				: undefined;
 		const size = (input: HTMLInputElement, current: number) =>
-			node.attrs.vmlFloat && input.value === String(Math.round(current))
+			(node.attrs.vmlFloat || node.attrs.vmlPicture) && input.value === String(Math.round(current))
 				? current
 				: Math.max(16, Math.round(Number(input.value) || current));
 		view.dispatch(
 			view.state.tr.setNodeMarkup(position, undefined, {
 				...node.attrs,
-				...(node.attrs.vmlFloat ? {} : { altText: alt.value.trim() || null }),
+				...(alt.disabled || alt.value === node.attrs.altText
+					? {}
+					: { altText: alt.value.trim() || null }),
 				widthPx: size(width, node.attrs.widthPx),
 				heightPx: size(height, node.attrs.heightPx),
 				...(cropped ? { pictureFill: JSON.stringify(cropped.pictureFill) } : {}),
@@ -205,7 +207,10 @@ export function createPictureDialog(getView: () => EditorView | undefined): Pict
 			height.value = String(Math.round(node.attrs.heightPx));
 			// Only a real picture has a source rectangle to crop.
 			cropSet.hidden = lengthSet.hidden = !isPictureNode(node);
-			cropSet.disabled = lengthSet.disabled = alt.disabled = node.attrs.vmlFloat === true;
+			cropSet.disabled =
+				lengthSet.disabled =
+				alt.disabled =
+					node.attrs.vmlFloat === true && !node.attrs.vmlPicture;
 			updateLegacyDescriptions();
 			const picture = pictureOf(node);
 			initialCrop = pictureCropOf(picture);

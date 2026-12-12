@@ -23,9 +23,17 @@ import { parseWatermarkShape } from './watermark';
 import { parsePictureWatermarkShape } from './picture-watermark';
 import { parseVmlInk } from './vml-ink';
 import { parseVmlLine } from './vml-line';
-import { vmlFloat, vmlLengthPx, vmlPictureCrop, vmlPictureShape, VML_NS } from './vml-placement';
+import {
+	vmlFloat,
+	vmlImageData,
+	vmlImageId,
+	vmlLengthPx,
+	vmlPictureFill,
+	vmlPictureShape,
+	VML_NS,
+} from './vml-placement';
 import { parseVmlTextBox } from './vml-text-box';
-import { parseVmlAbsoluteShape } from './vml-shape';
+import { parseVmlAbsoluteShape, vmlTransform } from './vml-shape';
 import { parseSignatureLineShape } from './signature-line';
 import { parseWebVideo } from './web-video';
 import { isSimpleTextBox, textBoxHasBorder } from './write-text-box';
@@ -576,7 +584,7 @@ const O_NS = 'urn:schemas-microsoft-com:office:office';
 
 /** A VML `v:rect` that Word's Horizontal Line command writes (`o:hr="t"`). */
 function parseHorizontalRule(node: XmlElement): HorizontalRule | undefined {
-	const rect = node.getElementsByTagNameNS(VML_NS, 'rect')[0];
+	const rect = firstNS(node, VML_NS, 'rect');
 	if (!rect || rect.getAttributeNS(O_NS, 'hr') !== 't') return undefined;
 	const style = rect.getAttribute('style') ?? '';
 	const height = /height:\s*([\d.]+)(pt|px|in|cm|mm)?/i.exec(style);
@@ -624,22 +632,16 @@ function parseVmlPicture(node: XmlElement, context: DrawingContext): InlineImage
 		);
 	}
 	const shape = vmlPictureShape(node);
-	const shapeImage = firstNS(shape, VML_NS, 'imagedata');
-	const imagedata = shapeImage ?? descendantNS(node, VML_NS, 'imagedata');
+	const imagedata = vmlImageData(shape);
 	const watermark = parseWatermarkShape(shape ?? undefined);
 	if (watermark) return watermark;
 	const pictureWatermark = parsePictureWatermarkShape(shape ?? undefined, (relId) =>
 		resolvePicture(relId, context),
 	);
 	if (pictureWatermark) return pictureWatermark;
-	const relId = (imagedata && getR(imagedata, 'id')) || undefined;
+	const relId = vmlImageId(imagedata);
 	const picture = relId ? resolvePicture(relId, context) : undefined;
-	const floating = picture && shape && shapeImage && vmlFloat(shape, shapeImage);
-	const crop = vmlPictureCrop(imagedata ?? undefined);
-	const cropFill: Pick<InlineImage, 'pictureFill'> = crop
-		? { pictureFill: { kind: 'picture', ...floating?.pictureFill, crop } }
-		: {};
-	if (picture && floating) return { ...picture, ...floating, ...cropFill };
+	const floating = picture && shape && vmlFloat(shape);
 	const style = parseCssDeclarations(shape?.getAttribute('style') ?? '');
 	const dimension = (edge: 'width' | 'height') => {
 		const value = style.get(edge)?.toLowerCase();
@@ -651,14 +653,29 @@ function parseVmlPicture(node: XmlElement, context: DrawingContext): InlineImage
 	const widthPx = dimension('width');
 	const heightPx = dimension('height');
 	const signatureLine = parseSignatureLineShape(shape ?? undefined);
-	if (picture)
+	if (picture && shape && firstNS(shape, VML_NS, 'textbox')) {
+		const frame = parseVmlTextBox(node, context, resolve);
+		if (frame) return frame;
+	}
+	if (picture && shape && imagedata) {
+		const transform = vmlTransform(shape);
+		const altText = shape.getAttribute('alt');
+		const title = imagedata.getAttributeNS(O_NS, 'title') || imagedata.getAttribute('title');
+		const pictureFill = vmlPictureFill(imagedata);
 		return {
 			...picture,
 			widthPx,
 			heightPx,
-			...cropFill,
+			...floating,
+			...(altText && { altText }),
+			...(title && { title }),
+			...(Object.keys(transform).length && { transform }),
+			...(shape.localName === 'oval' && { geometry: { preset: 'ellipse' } }),
+			...(!signatureLine && { vmlPicture: true as const }),
+			...(!signatureLine || pictureFill.crop || pictureFill.effects ? { pictureFill } : {}),
 			...(signatureLine ? { signatureLine } : {}),
 		};
+	}
 	const box = parseVmlTextBox(node, context, resolve);
 	if (box) return box;
 	const line = parseVmlLine(node);

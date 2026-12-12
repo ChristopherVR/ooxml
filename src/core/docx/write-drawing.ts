@@ -377,13 +377,15 @@ function writeImageRun(
 	}
 	// A source-backed VML shape has no media part or modern anchor to patch.
 	if (
-		base?.vmlFloat &&
+		(base?.vmlFloat || base?.shape?.legacyVml) &&
 		base.shape &&
 		image.shape &&
 		oldDrawing &&
 		named(oldDrawing, 'pict') &&
 		shapeArtwork(image) === shapeArtwork(base)
 	) {
+		if (textBoxBlocksChanged(image, base))
+			throw new Error('Cannot update the text box without changing its alternate drawing.');
 		patchVmlFloat(oldDrawing, image, base);
 		clearNonProperties(node, oldContainer);
 		return node;
@@ -540,7 +542,7 @@ function writeImageRun(
 			return node;
 		}
 		if (named(oldDrawing, 'pict')) {
-			if (base.vmlFloat) patchVmlFloat(oldDrawing, image, base);
+			if (base.vmlFloat || base.vmlPicture) patchVmlFloat(oldDrawing, image, base);
 			clearNonProperties(node, oldContainer);
 			return node;
 		}
