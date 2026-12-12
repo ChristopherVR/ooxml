@@ -6,6 +6,9 @@ export const translations: Record<string, string> = {
 	'pptx.pdfExport.dialog.range': 'Bereich',
 	'pptx.pdfExport.dialog.all': 'Alle',
 	'pptx.pdfExport.dialog.current': 'Aktuelle Folie',
+	'pptx.pdfExport.dialog.customShow': 'Benutzerdefinierte Präsentation',
+	'pptx.pdfExport.dialog.customShowEmpty':
+		'Diese benutzerdefinierte Präsentation enthält keine sichtbaren Folien zum Exportieren.',
 	'pptx.pdfExport.dialog.slides': 'Folien',
 	'pptx.pdfExport.dialog.from': 'Von:',
 	'pptx.pdfExport.dialog.to': 'Bis:',

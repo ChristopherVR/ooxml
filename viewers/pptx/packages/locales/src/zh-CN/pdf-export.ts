@@ -6,6 +6,8 @@ export const translations: Record<string, string> = {
 	'pptx.pdfExport.dialog.range': '范围',
 	'pptx.pdfExport.dialog.all': '全部',
 	'pptx.pdfExport.dialog.current': '当前幻灯片',
+	'pptx.pdfExport.dialog.customShow': '自定义放映',
+	'pptx.pdfExport.dialog.customShowEmpty': '此自定义放映中没有可导出的可见幻灯片。',
 	'pptx.pdfExport.dialog.slides': '幻灯片',
 	'pptx.pdfExport.dialog.from': '从：',
 	'pptx.pdfExport.dialog.to': '到：',

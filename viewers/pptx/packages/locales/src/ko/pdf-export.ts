@@ -5,6 +5,9 @@ export const translations = {
 	'pptx.pdfExport.dialog.range': '범위',
 	'pptx.pdfExport.dialog.all': '모두',
 	'pptx.pdfExport.dialog.current': '현재 슬라이드',
+	'pptx.pdfExport.dialog.customShow': '재구성한 쇼',
+	'pptx.pdfExport.dialog.customShowEmpty':
+		'재구성한 쇼에 내보낼 수 있는 표시된 슬라이드가 없습니다.',
 	'pptx.pdfExport.dialog.slides': '슬라이드',
 	'pptx.pdfExport.dialog.from': '시작:',
 	'pptx.pdfExport.dialog.to': '끝:',

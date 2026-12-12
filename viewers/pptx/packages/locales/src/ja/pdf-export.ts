@@ -5,6 +5,9 @@ export const translations = {
 	'pptx.pdfExport.dialog.range': '範囲',
 	'pptx.pdfExport.dialog.all': 'すべて',
 	'pptx.pdfExport.dialog.current': '現在のスライド',
+	'pptx.pdfExport.dialog.customShow': '目的別スライド ショー',
+	'pptx.pdfExport.dialog.customShowEmpty':
+		'この目的別スライド ショーには、エクスポートできる表示対象のスライドがありません。',
 	'pptx.pdfExport.dialog.slides': 'スライド指定',
 	'pptx.pdfExport.dialog.from': '開始:',
 	'pptx.pdfExport.dialog.to': '終了:',

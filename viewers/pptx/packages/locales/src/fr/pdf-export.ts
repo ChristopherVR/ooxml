@@ -6,6 +6,9 @@ export const translations: Record<string, string> = {
 	'pptx.pdfExport.dialog.range': 'Étendue',
 	'pptx.pdfExport.dialog.all': 'Toutes',
 	'pptx.pdfExport.dialog.current': 'Diapositive en cours',
+	'pptx.pdfExport.dialog.customShow': 'Diaporama personnalisé',
+	'pptx.pdfExport.dialog.customShowEmpty':
+		'Ce diaporama personnalisé ne contient aucune diapositive visible à exporter.',
 	'pptx.pdfExport.dialog.slides': 'Diapositives',
 	'pptx.pdfExport.dialog.from': 'De :',
 	'pptx.pdfExport.dialog.to': 'À :',
