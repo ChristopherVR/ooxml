@@ -10,6 +10,9 @@ import {
 import { parseRunStyleCatalog } from './character-styles';
 import type { StyleCatalogs } from './edit-styles';
 import { readLatentStyles, type LatentStyles } from './latent-styles';
+import { createListDefinition } from './numbering-editing';
+import type { NumberingCatalog } from './numbering-model';
+import { parseNumberingLevel } from './numbering-parse';
 import { parseParagraphStyleCatalog } from './paragraph-styles';
 import type { StyleMetadata } from './style-metadata';
 import { parseXml, WORD_NS, type XmlElement } from './xml';
@@ -20,6 +23,17 @@ export interface LatentStyleChoice extends StyleMetadata {
 }
 
 type Definitions = Pick<StyleCatalogs, 'paragraphStyles' | 'characterStyles'>;
+type Install = { numberingToInstall?: NumberingCatalog };
+const LIST_NUMBER = 'ListNumber';
+const listNumberStyle =
+	'<w:style w:type="paragraph" w:styleId="ListNumber"><w:name w:val="List Number"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr><w:contextualSpacing/></w:pPr></w:style>';
+const listNumberLevel =
+	'<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:pStyle w:val="ListNumber"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:tabs><w:tab w:val="num" w:pos="360"/></w:tabs><w:ind w:left="360" w:hanging="360"/></w:pPr></w:lvl>';
+// Word 16.0.20625 writes these two parts together when List Number is first applied.
+const entries = [
+	...Object.values(BUILTIN_STYLE_DEFINITIONS),
+	{ id: LIST_NUMBER, xml: [listNumberStyle] },
+];
 
 const wrap = (xml: readonly string[]) =>
 	`<w:styles xmlns:w="${WORD_NS}">${xml.join('')}</w:styles>`;
@@ -31,7 +45,7 @@ let parsed: Map<string, LatentStyleChoice> | undefined;
 function builtins(): Map<string, LatentStyleChoice> {
 	if (parsed) return parsed;
 	parsed = new Map();
-	for (const { id, xml } of Object.values(BUILTIN_STYLE_DEFINITIONS)) {
+	for (const { id, xml } of entries) {
 		const own = xml.find((style) => style.includes(`w:styleId="${id}"`))!;
 		const catalog = parseRunStyleCatalog(wrap([own]));
 		const style = catalog.styles[id]!;
@@ -46,7 +60,14 @@ let wordLatent: LatentStyles | undefined;
 const latentOf = (latent: LatentStyles | undefined): LatentStyles =>
 	latent ??
 	(wordLatent ??= readLatentStyles(
-		parseXml(wrap([WORD_LATENT_STYLES])).documentElement as XmlElement,
+		parseXml(
+			wrap([
+				WORD_LATENT_STYLES.replace(
+					'</w:latentStyles>',
+					'<w:lsdException w:name="List Number" w:semiHidden="1" w:unhideWhenUsed="1"/></w:latentStyles>',
+				),
+			]),
+		).documentElement as XmlElement,
 	)!);
 
 /** The document's latent settings for a built-in style name (an exception, else the defaults). */
@@ -93,21 +114,36 @@ export function stylesForApply<T extends Definitions>(
 	catalogs: T,
 	latent: LatentStyles | undefined,
 	id: string,
-): T | undefined {
+	numbering?: NumberingCatalog,
+): (T & Install) | undefined {
 	const existing = catalogs.paragraphStyles?.styles[id] ?? catalogs.characterStyles?.styles[id];
 	if (existing) {
 		if (!existing.semiHidden || !existing.unhideWhenUsed) return undefined;
 		return withMetadata(catalogs, id, { semiHidden: undefined });
 	}
-	const entry = Object.values(BUILTIN_STYLE_DEFINITIONS).find((item) => item.id === id);
+	const entry = entries.find((item) => item.id === id);
 	if (!entry) return undefined;
+	const list =
+		id === LIST_NUMBER
+			? createListDefinition(numbering, [
+					parseNumberingLevel(
+						parseXml(`<w:lvl xmlns:w="${WORD_NS}"${listNumberLevel.slice(6)}`)
+							.documentElement as XmlElement,
+					),
+				])
+			: undefined;
 	const xml = wrap(
-		entry.xml.filter((style) => !defined(catalogs, /w:styleId="([^"]+)"/.exec(style)![1]!)),
+		entry.xml
+			.map((style) =>
+				list ? style.replace('<w:numId w:val="1"/>', `<w:numId w:val="${list.numId}"/>`) : style,
+			)
+			.filter((style) => !defined(catalogs, /w:styleId="([^"]+)"/.exec(style)![1]!)),
 	);
 	const paragraphs = parseParagraphStyleCatalog(xml);
 	const runs = parseRunStyleCatalog(xml);
-	const installed: T = {
+	const installed: T & Install = {
 		...catalogs,
+		...(list && { numberingToInstall: onlyNewList(list.catalog, String(list.numId)) }),
 		paragraphStyles: {
 			...(catalogs.paragraphStyles ?? paragraphs),
 			styles: { ...catalogs.paragraphStyles?.styles, ...paragraphs.styles },
@@ -126,6 +162,17 @@ export function stylesForApply<T extends Definitions>(
 		unhideWhenUsed,
 		semiHidden: unhideWhenUsed ? undefined : (settings.semiHidden ?? own.semiHidden),
 	});
+}
+
+/** The style edit owns only this pair; unrelated list commands retain their own catalog entries. */
+function onlyNewList(catalog: NumberingCatalog, id: string): NumberingCatalog {
+	const num = catalog.nums[id]!;
+	const abstract = catalog.abstractNums[num.abstractNumId]!;
+	return {
+		nums: { [id]: num },
+		abstractNums: { [abstract.id]: { ...abstract, singleLevel: true } },
+		warnings: [],
+	};
 }
 
 /** `catalogs` with metadata of style `id` (in both catalogs) replaced; undefined values removed. */

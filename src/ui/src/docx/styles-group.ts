@@ -115,7 +115,7 @@ function build(toolbar: HTMLElement, latest: Latest) {
 		const { view, model } = latest;
 		if (!view.editable) return;
 		const catalogs = value
-			? stylesForApply(styleCatalogsOf(model), model.latentStyles, value)
+			? stylesForApply(styleCatalogsOf(model), model.latentStyles, value, model.numberingCatalog)
 			: undefined;
 		if (value && !model.paragraphStyles?.styles[value] && !catalogs) return;
 		let tr = view.state.tr;

@@ -388,6 +388,7 @@ const ownChunks = (
 	file: string,
 	chunks: string,
 	plugins: NonNullable<Options['esbuildPlugins']> = [],
+	minifySyntax?: true,
 ): Options => ({
 	...shared,
 	entry: { [name]: file },
@@ -396,6 +397,7 @@ const ownChunks = (
 	esbuildPlugins: [...shared.esbuildPlugins, ...plugins],
 	esbuildOptions(options) {
 		options.chunkNames = `${chunks}/[name]-[hash]`;
+		options.minifySyntax = minifySyntax;
 	},
 });
 
@@ -438,7 +440,7 @@ const configs: Options[] = [
 		splitting: false,
 	},
 	{ ...shared, format: ['cjs'], splitting: false },
-	ownChunks('docx/index', docx, 'docx/chunks', [docxWriterInline]),
+	ownChunks('docx/index', docx, 'docx/chunks', [docxWriterInline], true),
 	ownChunks('docx/embedded', docxEmbedded, 'docx/embedded-chunks', [docxWriterInline]),
 	ownChunks('docx/load/index', docxLoad, 'docx/load/chunks'),
 	// The package signer (`signature.signPackage`) downloads on the first signing, as a file of its

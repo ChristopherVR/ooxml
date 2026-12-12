@@ -3,8 +3,23 @@ import type { Node } from 'prosemirror-model';
 
 /** Catalog changes are root attributes so undo and redo restore the whole edit atomically. */
 export function withStyleCatalogs(model: DocumentModel, doc: Node): DocumentModel {
-	const catalogs: StyleCatalogs | null = doc.attrs.styleCatalogs;
-	if (!catalogs) return model;
+	const change:
+		| (StyleCatalogs & { numberingToInstall?: DocumentModel['numberingCatalog'] })
+		| null = doc.attrs.styleCatalogs;
+	if (!change) return model;
+	const { numberingToInstall, ...catalogs } = change;
+	if (numberingToInstall) {
+		const previous = model.numberingCatalog;
+		model = {
+			...model,
+			numberingCatalog: {
+				...previous,
+				nums: { ...numberingToInstall.nums, ...previous?.nums },
+				abstractNums: { ...numberingToInstall.abstractNums, ...previous?.abstractNums },
+				warnings: previous?.warnings ?? [],
+			},
+		};
+	}
 	if (
 		catalogs.paragraphStyles === model.paragraphStyles &&
 		catalogs.characterStyles === model.characterStyles &&
@@ -18,6 +33,18 @@ export function withStyleCatalogs(model: DocumentModel, doc: Node): DocumentMode
 	const current = model.paragraphStyles;
 	if (!paragraphStyles || !current) return { ...rest, ...catalogs };
 	let styles = paragraphStyles.styles;
+	// Undo reverts paragraph assignment, but Word retains built-in list definitions.
+	const retained = current.styles.ListNumber;
+	const num = model.numberingCatalog?.nums[String(retained?.numbering?.numId)];
+	if (
+		retained &&
+		!styles.ListNumber &&
+		num &&
+		model.numberingCatalog?.abstractNums[num.abstractNumId]?.levels[0]?.paragraphStyleId ===
+			'ListNumber'
+	)
+		styles = { ...styles, ListNumber: retained };
+
 	for (const [id, style] of Object.entries(paragraphStyles.styles)) {
 		const existing = current.styles[id];
 		if (!existing || existing.numbering === style.numbering) continue;

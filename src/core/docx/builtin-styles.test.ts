@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { BUILTIN_STYLE_DEFINITIONS } from './builtin-style-definitions.generated';
 import { latentStyleChoices, stylesForApply } from './builtin-styles';
 import { loadDocx } from './index';
+import { computeListLabels } from './numbering-format';
 import { para, wordPackage } from './test-support/styles-numbering-fixture';
 
 const NORMAL =
@@ -407,3 +408,28 @@ it.each([
 		expect(own).toMatch(/<w:vanish(?: w:val="1")?\/>/);
 	},
 );
+
+it('creates a single native numbering package for latent List Number in a fresh document', async () => {
+	const loaded = await opened(NORMAL, para('First') + para('Second'));
+	expect(
+		latentStyleChoices(loaded.model, undefined).some((style) => style.id === 'ListNumber'),
+	).toBe(false);
+	const installed = stylesForApply(loaded.model, undefined, 'ListNumber');
+	expect(installed?.numberingToInstall?.nums['1']).toEqual({ id: '1', abstractNumId: '0' });
+	if (!installed?.numberingToInstall) throw new Error('List Number definition missing.');
+	const model = {
+		...loaded.model,
+		paragraphStyles: installed.paragraphStyles!,
+		characterStyles: installed.characterStyles!,
+		numberingCatalog: installed.numberingToInstall,
+		blocks: loaded.model.blocks.map((block) =>
+			block.type === 'paragraph' ? { ...block, style: 'ListNumber' } : block,
+		),
+	};
+	expect(stylesForApply(model, undefined, 'ListNumber')).toBeUndefined();
+	const saved = await loadDocx(await loaded.save(model));
+	expect([...computeListLabels(saved.model).values()].map((label) => label.text)).toEqual([
+		'1.',
+		'2.',
+	]);
+});
