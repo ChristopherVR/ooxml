@@ -1845,8 +1845,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `fieldHyperlink`, `docx/ui/field-links.ts`).
 - [ ] **P2** Legacy form fields (FORMTEXT, FORMCHECKBOX, FORMDROPDOWN) are filled, toggled and
       picked. Qualified local entry and exit names follow standard module renames on save.
-      The editor still does not run these events or apply calculated results and number or
-      date formats (`docx/parse-warnings.ts`).
+      Leaving an edited plain text result applies supported number and date pictures and
+      text case. Entry and exit events, calculated results, formatting mixed runs, other
+      pictures and native checks remain open (`docx/parse-warnings.ts`).
 - [x] **P2** Refresh unlocked legacy form date and time results from their nested fields when
       paginating. The PDF for `tdf79435_legacyInputFields` matches Word line by line when
       replaying the reference export time.

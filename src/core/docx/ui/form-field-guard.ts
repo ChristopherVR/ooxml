@@ -22,6 +22,7 @@ import {
 	type FormTextResult,
 } from './form-field-commands';
 import { isBlankFormText, replacedBlanks } from './form-text-blank';
+import { FORM_BLUR, formatLeavingField, typedField, type TypedField } from './form-text-format';
 import { keepsSections, renamesBlock, unprotectedSections } from './form-protection-sections';
 import { pasteIntoFormText, storesFormatting, writesFormatting } from './form-text-paste';
 import { trackChangesPluginKey } from './track-changes-mode';
@@ -154,20 +155,22 @@ export function staysInFormFields(
 }
 
 /**
- * Whether the document has text fields, whose blank results typing replaces, and one with a
- * maximum length, the only fields the guard limits.
+ * Skip the per-edit scans when the document has no blanks, limits or formats to handle.
  */
 function textFieldsOf(doc: Node): FieldState {
 	const results = formTextResults(doc);
 	return {
 		text: results.length > 0,
 		limited: results.some((result) => result.field.textInput?.maxLength),
+		formats: results.some((result) => result.field.textInput?.format),
 	};
 }
 
 interface FieldState {
 	text: boolean;
 	limited: boolean;
+	formats: boolean;
+	pending?: TypedField | undefined;
 }
 
 /** Whether the transaction brings in a field marker (a paste, an undo, a remote change). */
@@ -192,13 +195,26 @@ const textFields = new PluginKey<FieldState>('formFieldLimits');
 export function formFieldGuardPlugin(protection: () => DocumentProtection | undefined): Plugin {
 	return new Plugin<FieldState>({
 		key: textFields,
-		// Whether there are text fields, and whether one limits its length, so documents without
-		// them skip the scans per edit.
 		state: {
 			init: (_config, state) => textFieldsOf(state.doc),
-			apply: (tr, fields) => (insertsFieldMarker(tr) ? textFieldsOf(tr.doc) : fields),
+			apply: (tr, fields, old) => {
+				const next = insertsFieldMarker(tr) ? textFieldsOf(tr.doc) : fields;
+				if (!next.formats) return next;
+				const pending =
+					isRemote(tr) || isHistory(tr) || tr.getMeta(trackChangesPluginKey)
+						? undefined
+						: typedField(tr, old, fields.pending);
+				return next.pending === pending ? next : { ...next, pending };
+			},
 		},
 		props: {
+			handleDOMEvents: {
+				blur(view) {
+					if (view.editable && !view.composing && textFields.getState(view.state)?.pending)
+						view.dispatch(view.state.tr.setMeta(FORM_BLUR, true));
+					return false;
+				},
+			},
 			handlePaste: (view, _event, slice) =>
 				isFormsProtected(protection()) &&
 				pasteIntoFormText(view, slice, unprotectedSections(view.state.doc)),
@@ -221,8 +237,14 @@ export function formFieldGuardPlugin(protection: () => DocumentProtection | unde
 		},
 		appendTransaction: (transactions, old, state) => {
 			// A remote change comes with the other side's own removal.
-			if (!transactions.some((tr) => tr.docChanged) || transactions.some(isRemote)) return null;
+			if (transactions.some(isRemote)) return null;
 			if (!textFields.getState(old)?.text) return null;
+			const pending = textFields.getState(state)?.pending;
+			if (pending?.leaving) {
+				const format = formatLeavingField(state, pending);
+				if (format) return format;
+			}
+			if (!transactions.some((tr) => tr.docChanged)) return null;
 			const mapping = new Mapping();
 			for (const tr of transactions) mapping.appendMapping(tr.mapping);
 			const replaced = replacedBlanks(

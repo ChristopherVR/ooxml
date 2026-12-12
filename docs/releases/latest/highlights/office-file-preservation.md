@@ -19,6 +19,10 @@ In Word, renaming a module also updates matching local keyboard shortcuts and
 legacy form entry and exit references when you save. The editor keeps these
 bindings for use in Word without running the form macros.
 
+When you fill in a legacy Word form, leaving an edited plain text field applies
+common number, date and capitalization formats. For example, typing `2026-12-13`
+in a field formatted as `dd/MM/yyyy` gives `13/12/2026`.
+
 When you edit a document embedded in a presentation, the editor also checks for changes
 that would remove a VBA project or invalidate a document signature. If the edit cannot
 be applied safely, open the embedded file separately and save a copy.

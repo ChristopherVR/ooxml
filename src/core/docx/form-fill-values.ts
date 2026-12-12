@@ -3,7 +3,10 @@
 // a date with the field's date picture, a number with its number picture, a legacy text field's
 // text case. A value that does not fit is refused with the reason, never guessed at.
 import { formatWordDate } from './field-date';
+import { decimalSeparatorForLanguage } from '../text/decimal-tab';
+import { fractionPart, integerPart, roundDecimals, shift, toDigits } from '../xlsx/numfmt/decimal';
 import { applyFieldTextCase, type FieldTextCase } from './field-instruction';
+import type { FormField } from './form-field-model';
 import type { FormFieldChoice, FormFieldInfo } from './form-fill-fields';
 
 /** What a host can give a field: text, a check box state, or a number. */
@@ -28,27 +31,49 @@ export function parseDay(value: string): Date | undefined {
 		: undefined;
 }
 
-const group = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/gu, ',');
+function commaDecimal(section: string, locale?: string): boolean {
+	const point = section.lastIndexOf('.');
+	const comma = section.lastIndexOf(',');
+	if (point >= 0 && comma >= 0) return comma > point;
+	if (comma >= 0 && !/,[#0]{3}(?![#0])/u.test(section)) return true;
+	if (point >= 0 && !/\.[#0]{3}(?![#0])/u.test(section)) return false;
+	return decimalSeparatorForLanguage(locale) === ',';
+}
+
+const swapSeparators = (value: string) =>
+	value.replace(/[.,]/gu, (mark) => (mark === ',' ? '.' : ','));
 
 /**
  * A number written with a Word number picture (`0`, `0.00`, `#,##0.00`, `0%`, with text around
  * it, and a second `;` section for negative numbers). Undefined for a picture it cannot read.
  */
-export function formatNumber(value: number, picture: string): string | undefined {
-	const [positive, negative] = picture.split(';');
+export function formatNumber(value: number, picture: string, locale?: string): string | undefined {
+	if (!Number.isFinite(value) || picture.length > 512) return undefined;
+	const [positive, negative, zero, extra] = picture.split(';');
+	if (extra !== undefined) return undefined;
 	const own = value < 0 && negative !== undefined;
-	const match = /^([^#0,.%]*)([#0,]*)(?:\.([#0]+))?(%?)([^#0,.%]*)$/u.exec(
-		own ? negative : positive!,
+	const section = value === 0 && zero !== undefined ? zero : own ? negative : positive!;
+	if (value === 0 && section === zero && /^(['"])[^'"]*\1$/u.test(section))
+		return section.slice(1, -1);
+	const comma = commaDecimal(section, locale);
+	const match = /^([^#0,.%]*)([#0,]+)(?:\.(0*#*))?(%?)([^#0,.%]*)$/u.exec(
+		comma ? swapSeparators(section) : section,
 	);
-	if (!match || !match[2]) return undefined;
-	const [, prefix, whole, fraction = '', percent, suffix] = match as unknown as string[];
-	const amount = (own ? -value : value) * (percent ? 100 : 1);
-	const required = (fraction!.match(/0/gu) ?? []).length;
-	let [integer, decimals = ''] = Math.abs(amount).toFixed(fraction!.length).split('.');
-	while (decimals.length > required && decimals.endsWith('0')) decimals = decimals.slice(0, -1);
-	if (whole!.includes(',')) integer = group(integer!);
-	const sign = amount < 0 ? '-' : '';
-	return `${prefix}${sign}${integer}${decimals ? `.${decimals}` : ''}${percent}${suffix}`;
+	if (!match || match[3] === '' || !/^[#0]+(?:,[#0]{3})*$/u.test(match[2]!)) return undefined;
+	const [, prefix = '', whole = '', fraction = '', percent = '', suffix = ''] = match;
+	if (['[', ']', '\\'].some((char) => (prefix + suffix).includes(char)) || fraction.length > 100)
+		return undefined;
+	const rounded = roundDecimals(shift(toDigits(value), percent ? 2 : 0), fraction.length);
+	const required = fraction.match(/0/gu)?.length ?? 0;
+	const decimals = fractionPart(rounded, fraction.length).replace(/0+$/u, '').padEnd(required, '0');
+	let integer = (integerPart(rounded) || '0').padStart(whole.match(/0/gu)?.length ?? 0, '0');
+	if (whole.includes(',')) integer = integer.replace(/\B(?=(\d{3})+(?!\d))/gu, ',');
+	const amount = decimals ? `${integer}.${decimals}` : integer;
+	const literal = (s: string) => s.replace(/'([^']*)'|"([^"]*)"/gu, '$1$2');
+	const sign = value < 0 && !own ? '-' : '';
+	return (
+		literal(prefix) + sign + (comma ? swapSeparators(amount) : amount) + percent + literal(suffix)
+	);
 }
 
 /** Word's text formats for a legacy text field (`w:textInput/w:format`). */
@@ -58,6 +83,64 @@ const TEXT_CASES: Record<string, FieldTextCase> = {
 	'FIRST CAPITAL': 'firstcap',
 	'TITLE CASE': 'caps',
 };
+
+function textWithCase(text: string, format: string) {
+	const mode = Object.hasOwn(TEXT_CASES, format) ? TEXT_CASES[format] : undefined;
+	return mode ? applyFieldTextCase(text, mode) : text;
+}
+
+/** An ISO date or a numeric day matching the order of the field's picture.
+ * Never let Date.parse guess between day-first and month-first input. */
+function typedDay(text: string, order: string) {
+	const iso = !text.includes('T') && parseDay(text);
+	if (iso) return iso;
+	const match = /^(\d{1,4})([./-])(\d{1,2})\2(\d{1,4})$/u.exec(text.trim());
+	if (!match) return undefined;
+	const parts = [match[1]!, match[3]!, match[4]!];
+	const year = parts[order.indexOf('y')]!;
+	const month = parts[order.indexOf('M')]!;
+	const day = parts[order.indexOf('d')]!;
+	if (year.length !== 4 || month.length > 2 || day.length > 2) return undefined;
+	return parseDay(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`);
+}
+
+/** Format a locally edited text result as the caret leaves it. Invalid or
+ * unsupported pictures and values leave the original input editable. */
+export function formatTypedFormText(
+	input: NonNullable<FormField['textInput']>,
+	text: string,
+	locale?: string,
+): string | undefined {
+	const picture = input.format;
+	if (!picture || picture.length > 512 || !text.trim()) return undefined;
+	let shown: string | undefined;
+	if (input.type === 'number') {
+		if (text.length > 128) return undefined;
+		const numeric = commaDecimal(picture.split(';', 1)[0]!, locale) ? swapSeparators(text) : text;
+		const match = /^([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|[+-]?\.\d+)(%?)$/u.exec(
+			numeric.trim(),
+		);
+		if (!match || (match[2] && !picture.includes('%'))) return undefined;
+		const raw = match[1]!.replace(/,/g, '');
+		if (raw.replace('.', '').replace(/^[+-]?0*/u, '').length > 15) return undefined;
+		shown = formatNumber(Number(raw) / (match[2] ? 100 : 1), picture, locale);
+	} else if (input.type === 'date') {
+		const tokens = picture.replace(/'[^']*'|"[^"]*"|d{3,4}|E{3,4}/gu, '');
+		if (/[A-Za-z]/u.test(tokens.replace(/yyyy|yy|M{1,4}|dd?/gu, ''))) return undefined;
+		const order = tokens
+			.match(/yyyy|yy|M{1,4}|dd?/gu)
+			?.map((part) => part[0])
+			.join('');
+		if (order !== 'Mdy' && order !== 'dMy' && order !== 'yMd') return undefined;
+		const date = typedDay(text, order);
+		if (date) shown = formatWordDate(date, picture, locale);
+	} else if (!input.type || input.type === 'regular') {
+		shown = textWithCase(text, picture);
+	}
+	if (!shown || shown === text || (input.maxLength && shown.length > input.maxLength))
+		return undefined;
+	return shown;
+}
 
 /** The entry a value names: by its text or value, then the same ignoring case when only one does. */
 export function choiceIndex(
@@ -121,13 +204,14 @@ function prepare(field: FormFieldInfo, value: FormFieldValue): PreparedValue {
 		if (typeof value !== 'number' && !/^[-+]?(\d+(?:\.\d*)?|\.\d+)$/u.test(text.trim()))
 			return { reason: 'expected a number' };
 		const amount = Number(text);
-		return { text: (field.format && formatNumber(amount, field.format)) || String(amount) };
+		if (!Number.isFinite(amount)) return { reason: 'expected a finite number' };
+		return {
+			text: (field.format && formatNumber(amount, field.format, field.locale)) || String(amount),
+		};
 	}
 	if (/[\r\n]/u.test(text) && !field.multiLine) return { reason: 'the field takes one line' };
 	// The format is file text; only an own entry of TEXT_CASES is a text case.
-	const textCase =
-		field.source === 'legacy' && field.format && Object.hasOwn(TEXT_CASES, field.format)
-			? TEXT_CASES[field.format]
-			: undefined;
-	return { text: textCase ? applyFieldTextCase(text, textCase) : text };
+	return {
+		text: field.source === 'legacy' && field.format ? textWithCase(text, field.format) : text,
+	};
 }

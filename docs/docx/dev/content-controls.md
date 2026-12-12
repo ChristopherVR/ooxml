@@ -7,6 +7,17 @@ work on a `DocumentModel` in Node or a worker, without a DOM or an editor. They 
 control counterpart of the MERGEFIELD merge (`docs/docx/dev/mail-merge.md`), and sit next to
 `listFormFields` and `fillFormFields`, which set single controls and legacy form fields by id.
 
+In the editor, leaving a legacy text field applies its format after a local text edit.
+For a date, type `2026-12-13` or a numeric date with a four-digit year in the order
+shown by the field. Number formats include grouping, decimal places, leading zeros,
+percentages and a separate format for negative values. A regular text field can
+request uppercase, lowercase, first capital or title case.
+
+Opening the form leaves saved results alone. The editor keeps the typed text if
+formatting would exceed the length limit, the input cannot be interpreted or the
+result contains multiple differently formatted runs. It skips locked fields and
+tracked revisions. Entry and exit macros do not run.
+
 `ooxml-core/docx/content-controls` exports the three functions synchronously. `ooxml-core/docx`
 (and `docx-core`) exports the same functions loaded on first use, so there they return
 promises; the main entry carries only the loaders, which import `ooxml-core/docx/content-controls`
