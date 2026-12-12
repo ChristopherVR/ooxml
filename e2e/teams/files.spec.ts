@@ -53,6 +53,11 @@ test('creates a workbook and uploads, retries and searches channel files', async
 	await newCommand.press('Enter');
 	await newWorkbook.press('Enter');
 	await expect(page.getByRole('textbox', { name: 'Workbook name', exact: true })).toBeFocused();
+	await page.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+	await expect(page.getByRole('textbox', { name: 'Workbook name', exact: true })).toHaveCount(0);
+	await expect(newCommand).toBeFocused();
+	await newCommand.press('Enter');
+	await newWorkbook.press('Enter');
 	await page.getByRole('textbox', { name: 'Workbook name', exact: true }).fill('Budget');
 	await page.getByRole('button', { name: 'Create workbook', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Edit workbook', exact: true })).toBeVisible({

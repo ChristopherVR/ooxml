@@ -245,7 +245,14 @@ export class TeamsFilesPanel extends TeamsLitElement {
 							<button type="submit" ?disabled=${disabled}>
 								${this.t('files.createWorkbookButton')}
 							</button>
-							<button type="button" ?disabled=${this.busy} @click=${() => (this.creating = false)}>
+							<button
+								type="button"
+								?disabled=${this.busy}
+								@click=${() => {
+									this.renderRoot.querySelector<HTMLElement>('.new-command')?.focus();
+									this.creating = false;
+								}}
+							>
 								${this.t('common.cancel')}
 							</button>
 						</form>`
@@ -324,9 +331,7 @@ export class TeamsFilesPanel extends TeamsLitElement {
 													<time>${new Date(file.ts).toLocaleDateString(this.i18n.intl)}</time>
 												</td>
 												<td>${file.author}</td>
-												<td>
-													${file.channelName ? `# ${file.channelName}` : `# ${this.channelName}`}
-												</td>
+												<td># ${file.channelName || this.channelName}</td>
 												<td>
 													<teams-file-actions
 														.file=${file}
