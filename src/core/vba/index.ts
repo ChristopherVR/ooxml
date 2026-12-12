@@ -4,6 +4,8 @@
 // rule and drops the signatures a change invalidates). DOM-free, never in the root entry, and it
 // runs nothing: running macros is `ooxml-core/vba/run` (the page) and `ooxml-core/vba/worker`.
 export { VbaModelError, type VbaModelErrorCode } from './errors';
+export type { ExcelMacroOptions, ProcedureEdit } from './excel-options';
+export type { VbaWorksheetModule } from './worksheet-modules';
 export { DEFAULT_VBA_MODEL_LIMITS, resolveVbaModelLimits, type VbaModelLimits } from './limits';
 export { highlightVbaCode, type VbaHighlightRange } from './highlight';
 export {
@@ -25,6 +27,7 @@ export { VbaProjectModel } from './project';
 export {
 	readVbaProject,
 	readVbaProjectBin,
+	readVbaProjectParts,
 	type ReadVbaProjectBinOptions,
 	type ReadVbaProjectOptions,
 	type VbaProjectRead,
@@ -49,6 +52,7 @@ export {
 	createVbaProjectModel,
 	saveVbaProject,
 	type CreateVbaProjectOptions,
+	type VbaDocumentModule,
 	type SaveVbaProjectOptions,
 	type SaveVbaProjectResult,
 } from './write';

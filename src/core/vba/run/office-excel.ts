@@ -1,241 +1,224 @@
-import { formatRange, MAX_COL, MAX_ROW, parseRange, type CellRange } from '../../xlsx/address';
-import { cellError, type CellValue, type ErrorCode } from '../../xlsx/model';
-import { VbaHostError } from './host-objects';
+import type { CellAddress, CellRange } from '../../xlsx/address';
+import type { RangeSearch } from '../../xlsx/edit/range-search';
+import { findConstants } from './excel-find';
+import { combineRanges, unionAreas } from './excel-areas';
+import { excelRanges, xlDirection } from './excel-range-object';
+import type { CellValue, DefinedName, SheetState } from '../../xlsx/model';
+import { excelNames, namedArea } from './excel-names';
+import { defineExcelClasses } from './excel-classes';
+import { excelSheets, sheetTypes, sheetVisibility, type CarriedTab } from './excel-sheets';
+import { excelFlag } from './excel-groups';
+import { RangeReferences, referenceStyles } from './excel-range';
+import { VbaHostError, type VbaHostHandler } from './host-objects';
 import {
 	officeCollection,
-	officeCollectionClass,
 	officeGetters,
 	officeIndex,
-	officeIndexedProperty,
 	officeItem,
 	officeLong,
 	officeText,
 	type VbaOfficeHost,
 } from './office';
-import type { VbaWireValue } from './wire';
+import type { VbaWireObject, VbaWireValue } from './wire';
 
 export interface VbaWorksheetPort {
+	/** Stable handle when a host creates a new port on each collection access. */
+	readonly identity?: object;
 	readonly name: string;
 	readonly codeName?: string;
+	readonly index?: number;
+	readonly state?: SheetState;
+	readonly protected?: boolean;
+	rename?(name: string): void;
+	setVisible?(state: SheetState): void;
+	activate?(): void;
+	select?(range: CellRange, activate: boolean, areas?: readonly CellRange[]): void;
+	batch?(apply: () => void): void;
+	usedRange?(): CellRange | undefined;
+	currentRegion?(cell: CellAddress): CellRange;
+	find?(
+		area: CellRange,
+		query: RangeSearch,
+		after: CellAddress,
+		previous: boolean,
+	): CellAddress | undefined;
+	end?(cell: CellAddress, key: 'ctrlUp' | 'ctrlDown' | 'ctrlLeft' | 'ctrlRight'): CellAddress;
+	formula?(row: number, col: number): string | undefined;
+	formulaR1C1?(row: number, col: number): string | undefined;
+	numberFormat?(row: number, col: number): string;
+	setNumberFormat?(range: CellRange, code: string): void;
+	groups?(range: CellRange, kind: 'array' | 'merge'): readonly CellRange[];
+	merge?(range: CellRange, mode: 'across' | 'merge' | 'unmerge'): void;
+	protection?(row: number, col: number, key: 'locked' | 'hidden'): boolean;
+	text?(row: number, col: number): string;
 	read(row: number, col: number): CellValue;
 	write(range: CellRange, values: CellValue[][]): void;
-}
-
-const MAX_CELLS = 4096;
-const MAX_TEXT = 32767;
-
-const EXCEL_ERRORS = new Map<ErrorCode, number>([
-	['#NULL!', 2000],
-	['#DIV/0!', 2007],
-	['#VALUE!', 2015],
-	['#REF!', 2023],
-	['#NAME?', 2029],
-	['#NUM!', 2036],
-	['#N/A', 2042],
-	['#SPILL!', 2045],
-	['#CALC!', 2050],
-]);
-const VBA_ERRORS = new Map(Array.from(EXCEL_ERRORS, ([code, number]) => [number, cellError(code)]));
-
-function excelValue(value: CellValue): VbaWireValue {
-	if (typeof value === 'string') {
-		if (value.length > MAX_TEXT) throw new VbaHostError(7);
-		return officeText(value);
-	}
-	if (typeof value === 'number') return { t: 'double', v: value };
-	if (typeof value === 'boolean') return { t: 'boolean', v: value };
-	if (value === null) return { t: 'empty' };
-	return { t: 'error', v: EXCEL_ERRORS.get(value.error) ?? 2015 };
-}
-
-function excelInput(value: VbaWireValue): CellValue {
-	switch (value.t) {
-		case 'empty':
-			return null;
-		case 'string':
-			if (value.v.length > MAX_TEXT) throw new VbaHostError(1004);
-			return value.v;
-		case 'boolean':
-		case 'byte':
-		case 'integer':
-		case 'long':
-		case 'single':
-		case 'double':
-		case 'date':
-			return value.v;
-		case 'error': {
-			const cell = VBA_ERRORS.get(value.v);
-			if (cell) return cell;
-			throw new VbaHostError(13);
-		}
-		default:
-			throw new VbaHostError(13);
-	}
-}
-
-function rangeValues(value: VbaWireValue, rows: number, cols: number): CellValue[][] {
-	if (value.t !== 'array') {
-		const cell = excelInput(value);
-		if (typeof cell === 'string' && cell.length * rows * cols > 1_000_000)
-			throw new VbaHostError(7);
-		return Array.from({ length: rows }, () => Array<CellValue>(cols).fill(cell));
-	}
-	const [rowBounds, colBounds] = value.bounds;
-	if (value.bounds.length !== 2 || !rowBounds || !colBounds)
-		throw new VbaHostError(1004, 'Assign a two-dimensional array to the range.');
-	const height = rowBounds[1] - rowBounds[0] + 1;
-	const width = colBounds[1] - colBounds[0] + 1;
-	let chars = 0;
-	return Array.from({ length: rows }, (_, row) =>
-		Array.from({ length: cols }, (_, col) => {
-			const item = row < height && col < width ? value.items[col * height + row] : undefined;
-			const cell = item ? excelInput(item) : cellError('#N/A');
-			if (typeof cell === 'string') chars += cell.length;
-			if (chars > 1_000_000) throw new VbaHostError(7);
-			return cell;
-		}),
-	);
+	writeFormulas?(
+		range: CellRange,
+		values: CellValue[][],
+		options: { fill: boolean; r1c1: boolean; dynamic: boolean },
+	): void;
+	clearContents?(range: CellRange): void;
 }
 
 /** The open workbook, its visible sheet and bounded A1 cell values. */
 export function excelVbaHost(input: {
 	readonly name: () => string;
+	readonly codeName?: () => string;
 	readonly sheets: () => readonly VbaWorksheetPort[];
+	/** Tabs without a grid, and the zero-based active index among all tabs. */
+	readonly carriedTabs?: () => readonly CarriedTab[];
+	readonly activeTab?: () => number;
+	readonly names?: () => readonly DefinedName[];
 	readonly activeSheet: () => number;
 	readonly readOnly: () => boolean;
+	readonly isAddin?: () => boolean;
+	readonly selection?: (activeCell: boolean) => CellRange | readonly CellRange[] | undefined;
 }): VbaOfficeHost {
 	return (objects) => {
-		const sheetMembers = [
-			{ name: 'Range', get: true, params: ['Cell1'], required: 1 },
-			{ name: 'Cells', get: true, params: ['RowIndex', 'ColumnIndex'], required: 2 },
-		] as const;
-		objects.defineClass({
-			name: 'Application',
-			members: [
-				{ name: 'Name', get: true },
-				{ name: 'ActiveWorkbook', get: true },
-				{ name: 'ActiveSheet', get: true },
-				officeIndexedProperty('Worksheets'),
-				...sheetMembers,
-			],
+		defineExcelClasses(objects);
+		const refs = new RangeReferences(objects, (sheet, name) => namedArea(input, sheet, name));
+		const { range, multiple, sheetRanges, assign } = excelRanges(
+			objects,
+			refs,
+			input,
+			(): VbaWireObject => application,
+			(sheet): VbaWireObject => tabs.wrap(sheet),
+		);
+		const names = excelNames(objects, input, {
+			application: () => application,
+			workbook: () => workbook,
+			worksheet: (sheet) => tabs.wrap(sheet),
+			range: (sheet, area) => range(sheet, area),
 		});
-		objects.defineClass({
-			name: 'Workbook',
-			members: [
-				{ name: 'Name', get: true },
-				{ name: 'ActiveSheet', get: true },
-				officeIndexedProperty('Worksheets'),
-			],
-		});
-		officeCollectionClass(objects, 'Worksheets');
-		objects.defineClass({
-			name: 'Worksheet',
-			members: [{ name: 'Name', get: true }, ...sheetMembers],
-		});
-		objects.defineClass({
-			name: 'Range',
-			defaultMember: 'Value',
-			members: [
-				{ name: 'Value', get: true, let: true },
-				{ name: 'Value2', get: true, let: true },
-				{ name: 'Address', get: true },
-				{ name: 'Count', get: true },
-			],
-		});
-		const range = (sheet: VbaWorksheetPort, area: CellRange) => {
-			const rows = area.end.row - area.start.row + 1;
-			const cols = area.end.col - area.start.col + 1;
-			if (rows * cols > MAX_CELLS || area.end.row > MAX_ROW || area.end.col > MAX_COL)
-				throw new VbaHostError(1004);
-			const read = (): VbaWireValue => {
-				if (rows * cols === 1) return excelValue(sheet.read(area.start.row, area.start.col));
-				const items: VbaWireValue[] = [];
-				let chars = 0;
-				for (let col = area.start.col; col <= area.end.col; col++) {
-					for (let row = area.start.row; row <= area.end.row; row++) {
-						const value = excelValue(sheet.read(row, col));
-						if (value.t === 'string') chars += value.v.length;
-						if (chars > 1_000_000) throw new VbaHostError(7);
-						items.push(value);
-					}
-				}
-				return {
-					t: 'array',
-					bounds: [
-						[1, rows],
-						[1, cols],
-					],
-					items,
-				};
-			};
-			return objects.add('Range', {
-				get: officeGetters({
-					Value: read,
-					Value2: read,
-					Address: () => officeText(formatRange(area).replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')),
-					Count: () => officeLong(rows * cols),
-				}),
-				let: (_member, _args, value) => {
-					if (input.readOnly()) throw new VbaHostError(1004, 'The workbook is read-only.');
-					sheet.write(area, rangeValues(value, rows, cols));
-				},
-			});
-		};
-		const sheetRanges = (sheet: () => VbaWorksheetPort) => ({
-			Range: ([address]: readonly VbaWireValue[]) => {
-				const area = address?.t === 'string' && address.v.length <= 32 && parseRange(address.v);
-				if (!area) throw new VbaHostError(1004);
-				return range(sheet(), area);
-			},
-			Cells: ([row, col]: readonly VbaWireValue[]) => {
-				const cell = { row: officeIndex(row) - 1, col: officeIndex(col) - 1 };
-				if (cell.row < 0 || cell.col < 0 || cell.row > MAX_ROW || cell.col > MAX_COL)
-					throw new VbaHostError(1004);
-				return range(sheet(), { start: cell, end: cell });
-			},
-		});
-		const worksheet = (sheet: VbaWorksheetPort) =>
+		const worksheet = (sheet: VbaWorksheetPort): VbaWireObject =>
 			objects.add('Worksheet', {
-				get: officeGetters({ Name: () => officeText(sheet.name), ...sheetRanges(() => sheet) }),
+				let: (member, args, value) => {
+					if (input.readOnly()) throw new VbaHostError(1004);
+					if (member === 'Name') {
+						if (!sheet.rename) throw new VbaHostError(438);
+						if (value.t !== 'string') throw new VbaHostError(13);
+						return sheet.rename(value.v);
+					}
+					if (member === 'Visible') {
+						if (!sheet.setVisible) throw new VbaHostError(438);
+						const flag = value.t === 'boolean' ? (value.v ? -1 : 0) : officeIndex(value);
+						if (![-1, 0, 2].includes(flag)) throw new VbaHostError(1004);
+						return sheet.setVisible(flag === -1 ? 'visible' : flag ? 'veryHidden' : 'hidden');
+					}
+					return assign(() => sheet)(member, args, value);
+				},
+				call: (_member, [replace]) => {
+					if (!sheet.activate) throw new VbaHostError(438);
+					if (replace && replace.t !== 'missing' && !excelFlag(replace))
+						throw new VbaHostError(1004);
+					sheet.activate();
+					return undefined;
+				},
+				get: officeGetters({
+					Name: () => officeText(sheet.name),
+					CodeName: () => officeText(sheet.codeName ?? ''),
+					Application: () => application,
+					Parent: () => workbook,
+					Index: () => {
+						const index =
+							sheet.index ??
+							input.sheets().findIndex((s) => (s.identity ?? s) === (sheet.identity ?? sheet)) + 1;
+						if (index < 1) throw new VbaHostError(1004);
+						return officeLong(index);
+					},
+					Visible: () => sheetVisibility(sheet.state),
+					Type: () => officeLong(sheetTypes.xlWorksheet),
+					ProtectContents: () => ({ t: 'boolean', v: !!sheet.protected }),
+					Names: names(sheet),
+					UsedRange: () => {
+						if (!sheet.usedRange) throw new VbaHostError(438);
+						const origin = { row: 0, col: 0 };
+						return range(sheet, sheet.usedRange() ?? { start: origin, end: origin });
+					},
+					...sheetRanges(() => sheet),
+				}),
 			});
 		const currentSheet = () => {
+			if (input.isAddin?.()) throw new VbaHostError(91);
 			const sheet = input.sheets()[input.activeSheet()];
 			if (!sheet) throw new VbaHostError(91);
 			return sheet;
 		};
-		const worksheets = officeCollection(objects, 'Worksheets', input.sheets, worksheet);
-		const indexedWorksheets = ([index]: readonly VbaWireValue[]) =>
-			index && index.t !== 'missing' ? officeItem(input.sheets(), index, worksheet) : worksheets;
-		const workbook = objects.add('Workbook', {
+		const tabs = excelSheets(
+			objects,
+			input,
+			worksheet,
+			() => workbook,
+			() => application,
+		);
+		const workbook: VbaWireObject = objects.add('Workbook', {
 			get: officeGetters({
 				Name: () => officeText(input.name()),
-				ActiveSheet: () => worksheet(currentSheet()),
-				Worksheets: indexedWorksheets,
+				Application: () => application,
+				ReadOnly: () => ({ t: 'boolean', v: input.readOnly() }),
+				IsAddin: () => ({ t: 'boolean', v: !!input.isAddin?.() }),
+				Names: names(),
+				CodeName: () => officeText(input.codeName?.() ?? 'ThisWorkbook'),
+				...tabs.getters,
 			}),
 		});
-		const application = objects.add('Application', {
+		const selection = (active: boolean) => {
+			const area = input.selection?.(active);
+			if (!area) throw new VbaHostError(1004);
+			return 'start' in area
+				? range(currentSheet(), area)
+				: multiple(currentSheet(), unionAreas(area));
+		};
+		// An installed add-in is ThisWorkbook. Its caller's workbook is outside
+		// this host, so never redirect an implicit write into the add-in itself.
+		const activeWorkbook: VbaWireObject = input.isAddin?.() ? { t: 'object', id: null } : workbook;
+		const open = () => (input.isAddin?.() ? [] : [{ name: input.name() }]);
+		const workbooks = officeCollection(objects, 'Workbooks', open, () => workbook, {
+			getters: { Application: () => application, Parent: () => application },
+		});
+		const active =
+			(get: (args: readonly VbaWireValue[]) => VbaWireValue) => (args: readonly VbaWireValue[]) => {
+				if (input.isAddin?.()) throw new VbaHostError(91);
+				return get(args);
+			};
+		const application: VbaWireObject = objects.add('Application', {
+			let: assign(currentSheet),
 			get: officeGetters({
 				Name: () => officeText('Microsoft Excel'),
-				ActiveWorkbook: () => workbook,
-				ActiveSheet: () => worksheet(currentSheet()),
-				Worksheets: indexedWorksheets,
+				Selection: () => selection(false),
+				Union: (args) => combineRanges(refs, args, false, multiple),
+				Intersect: (args) => combineRanges(refs, args, true, multiple),
+				ActiveCell: () => selection(true),
+				ActiveWorkbook: () => activeWorkbook,
+				Workbooks: ([index]) =>
+					index && index.t !== 'missing' ? officeItem(open(), index, () => workbook) : workbooks,
+				ThisWorkbook: () => workbook,
+				Names: active(names()),
+				ActiveSheet: () =>
+					input.isAddin?.() ? { t: 'object', id: null } : tabs.getters.ActiveSheet(),
+				Sheets: active(tabs.getters.Sheets),
+				Charts: active(tabs.getters.Charts),
+				Worksheets: active(tabs.getters.Worksheets),
 				...sheetRanges(currentSheet),
 			}),
 		});
 		return {
+			constants: {
+				xlSheetVisible: -1,
+				xlSheetHidden: 0,
+				xlSheetVeryHidden: 2,
+				...xlDirection,
+				...referenceStyles,
+				...sheetTypes,
+				...findConstants,
+			},
 			globals: [
 				{ name: 'Application', object: application },
-				{ name: 'ActiveWorkbook', object: workbook },
+				...(activeWorkbook.id ? [{ name: 'ActiveWorkbook', object: activeWorkbook }] : []),
 			],
 			globalObject: application,
-			documentObject: (name, cls) => {
-				if (cls === 'Workbook') return workbook;
-				if (cls !== 'Worksheet') return undefined;
-				const sheet = input
-					.sheets()
-					.find((sheet) => sheet.codeName?.toLowerCase() === name.toLowerCase());
-				return sheet && worksheet(sheet);
-			},
+			documentObject: tabs.documentObject,
 		};
 	};
 }

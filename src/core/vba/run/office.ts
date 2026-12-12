@@ -4,6 +4,7 @@ import type { VbaWireObject, VbaWireValue } from './wire';
 
 export interface VbaOfficeBindings {
 	readonly globals: readonly { readonly name: string; readonly object: VbaWireObject }[];
+	readonly constants?: Readonly<Record<string, number | string | boolean>>;
 	readonly globalObject?: VbaWireObject;
 	readonly documentObject?: (module: string, className: string) => VbaWireObject | undefined;
 }
@@ -84,6 +85,19 @@ export function officeItem<T extends { readonly name: string }>(
 			: items[officeIndex(index) - 1];
 	if (!item) throw new VbaHostError(error);
 	return wrap(item);
+}
+
+export function officeNumeric(value?: VbaWireValue): number {
+	if (
+		value &&
+		value.t !== 'error' &&
+		value.t !== 'date' &&
+		'v' in value &&
+		typeof value.v === 'number' &&
+		Number.isFinite(value.v)
+	)
+		return value.v;
+	throw new VbaHostError(13);
 }
 
 export function officeIndex(value: VbaWireValue | undefined): number {

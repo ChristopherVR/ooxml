@@ -38,6 +38,9 @@ export const vbaStringsDe: VbaUiStrings = {
 	shortcutCtrlShift: 'Strg+Umschalt+',
 	shortcutHint: 'Geben Sie einen Buchstaben ein. Ein Großbuchstabe fügt Umschalt hinzu.',
 	invalidShortcut: 'Die Tastenkombination muss ein einzelner Buchstabe sein.',
+	cannotDeleteMacro:
+		'Das Ende dieses Makros ist unklar. Öffnen Sie den VBA-Editor, um es zu entfernen.',
+	shortcutInUse: 'Ein anderes Makro verwendet bereits diese Tastenkombination.',
 	editorTitle: 'Visual Basic-Editor',
 	editorTitleProject: 'Visual Basic-Editor - {project}',
 	toolbar: 'Standard',
@@ -147,11 +150,12 @@ export const vbaStringsDe: VbaUiStrings = {
 	groupClassModules: 'Klassenmodule',
 	saveMacrosTitle: 'Makros behalten?',
 	saveMacrosMessage:
-		'Diese Datei enthält jetzt ein VBA-Projekt, das ihr aktueller Dateityp nicht aufnehmen kann. Als Datei mit Makros (.{extension}) speichern? Wählen Sie „Nein“, um sie ohne die Makros zu speichern.',
+		'Diese Datei enthält jetzt ein VBA-Projekt, das ihr aktueller Dateityp nicht aufnehmen kann. Als Datei mit Makros (.{extension}) speichern?',
 	noticeSignaturesRemoved:
 		'Das VBA-Projekt wurde geändert, daher wurde seine digitale Signatur entfernt.',
 	noticeMacroEnabled: 'Die Datei wurde als Datei mit Makros (.{extension}) gespeichert.',
 	noticeMacrosDropped: 'Die Datei wurde ohne ihre Makros gespeichert.',
+	saveCancelled: 'Speichern abgebrochen. Ihre Makros bleiben im geöffneten Dokument.',
 	...MACRO_SECURITY_COPY['de'],
 	iconCritical: 'Fehler',
 	iconQuestion: 'Frage',

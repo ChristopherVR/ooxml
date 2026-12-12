@@ -4,20 +4,22 @@
  * the file type becomes macro-enabled when a project is added, and a changed project's signatures
  * are dropped with a `signatures-removed` notice (Office cannot re-sign it here).
  */
-import { createVbaProject, type VbaHost } from '@christophervr/ole2/vba';
-import {
-	inspectVbaPackage,
-	setVbaProjectInPackage,
-	zipPackageReader,
-	type VbaEditNotice,
-} from '../opc/vba';
-import { openZip, type ZipLimits } from '../opc/zip-limits';
+import { createVbaProject, VBA_DOCUMENT_BASES, type VbaHost } from '@christophervr/ole2/vba';
+import { inspectVbaPackage, type VbaEditNotice } from '../opc/vba';
+import type { ZipLimits } from '../opc/zip-limits';
+import { bytesReader, editVbaSnapshot } from '../opc/vba-edit-apply';
+import { prepareVbaEdit } from '../opc/vba-edit';
+import { sameBytes } from '../opc/diff-packages';
 import { VbaModelError } from './errors';
 import { resolveVbaModelLimits, type VbaModelLimits } from './limits';
 import { checkVbaModuleName, vbaNameProblemMessage } from './names';
 import { VbaProjectModel } from './project';
-import { projectModel } from './project-state';
+import { matchesProjectSource, projectModel, rememberSavedProject } from './project-state';
 import type { VbaHostProduct } from './types';
+
+/** Plain names follow the host's default base classes. Excel chart sheets
+ * use the Chart class even when they are interleaved with worksheets. */
+export type VbaDocumentModule = string | { readonly kind: 'chart'; readonly name: string };
 
 export interface CreateVbaProjectOptions {
 	/** The project name; `VBAProject` (`Project` in Word) by default. */
@@ -26,7 +28,7 @@ export interface CreateVbaProjectOptions {
 	 * The document modules: Excel's workbook module first, then one per sheet, by code name
 	 * (`ThisWorkbook`, `Sheet1`, ...); Word's `ThisDocument`. The host's defaults otherwise.
 	 */
-	readonly documentModules?: readonly string[];
+	readonly documentModules?: readonly VbaDocumentModule[];
 	readonly limits?: Partial<VbaModelLimits>;
 }
 
@@ -38,7 +40,13 @@ export function createVbaProjectModel(
 	const limits = resolveVbaModelLimits(options.limits);
 	const names = options.documentModules ?? [];
 	const seen: string[] = [];
-	for (const name of names) {
+	for (const [index, entry] of names.entries()) {
+		if (typeof entry !== 'string' && (host !== 'excel' || index === 0 || entry.kind !== 'chart'))
+			throw new VbaModelError(
+				'invalid-argument',
+				'A chart module must follow an Excel workbook module.',
+			);
+		const name = typeof entry === 'string' ? entry : entry.name;
 		const problem = checkVbaModuleName(name, { modules: seen });
 		if (problem) throw new VbaModelError('invalid-name', vbaNameProblemMessage(problem));
 		seen.push(name);
@@ -51,7 +59,11 @@ export function createVbaProjectModel(
 	const project = createVbaProject({
 		host: host satisfies VbaHost,
 		...(options.name === undefined ? {} : { name: options.name }),
-		...(options.documentModules ? { documentModules: options.documentModules } : {}),
+		...(options.documentModules && {
+			documentModules: names.map((item) =>
+				typeof item === 'string' ? item : { name: item.name, base: VBA_DOCUMENT_BASES.excelChart },
+			),
+		}),
 	});
 	return projectModel({
 		project,
@@ -84,17 +96,6 @@ export interface SaveVbaProjectResult {
 	readonly extension?: string;
 }
 
-/** The text of Word's `vbaData.xml`, when the package has one. */
-async function wordVbaData(
-	bytes: Uint8Array,
-	options: SaveVbaProjectOptions,
-): Promise<string | undefined> {
-	const zip = await openZip(bytes, options.zip ?? {});
-	const info = await inspectVbaPackage(zipPackageReader(zip), options.mainPart);
-	const part = info.product === 'word' ? info.dataParts[0] : undefined;
-	return part === undefined ? undefined : zip.file(part)?.async('string');
-}
-
 /**
  * Writes `project` into the package it was read from (or adds it to one without a project). An
  * unchanged project leaves the package as it is.
@@ -111,15 +112,50 @@ export async function saveVbaProject(
 		);
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
 	if (!project.changed) return { bytes, changed: false, notices: [] };
-	const data =
-		project.host === 'word' && options.keepWordVbaData !== false
-			? await wordVbaData(bytes, options)
-			: undefined;
-	const { bytes: saved, edit } = await setVbaProjectInPackage(bytes, project.toBytes(), {
-		...(options.zip ? { zip: options.zip } : {}),
+	const revision = project.editRevision;
+	const requireCurrent = () => {
+		if (project.editRevision !== revision)
+			throw new VbaModelError('invalid-argument', 'The VBA project changed while saving.');
+	};
+	// Inspect and edit the same package snapshot across asynchronous ZIP reads.
+	const snapshot = new Uint8Array(bytes);
+	options = { ...options };
+	const source = await bytesReader(snapshot, { ...options.zip });
+	const info = await inspectVbaPackage(source.reader, options.mainPart);
+	requireCurrent();
+	if (info.product !== project.host || info.suspicious || !info.isPackageMain)
+		throw new VbaModelError(
+			'invalid-argument',
+			'This package cannot safely accept the VBA project.',
+		);
+	const replacement = project.toBytes();
+	if (info.partName) {
+		const current = await source.part(info.partName);
+		requireCurrent();
+		if (current && sameBytes(current, replacement) && options.keepWordVbaData !== false) {
+			rememberSavedProject(project, replacement);
+			return { bytes: snapshot, changed: false, notices: [] };
+		}
+		if (!current || !matchesProjectSource(project, current))
+			throw new VbaModelError(
+				'invalid-argument',
+				'The document contains a different VBA project. Save a separate copy to keep both versions.',
+			);
+	}
+	const keepData = project.host === 'word' && options.keepWordVbaData !== false;
+	if (keepData && info.dataParts.length > 1)
+		throw new VbaModelError('invalid-argument', 'The document has conflicting VBA event bindings.');
+	const data = keepData && info.dataParts[0] ? await source.part(info.dataParts[0]) : undefined;
+	if (keepData && info.dataParts.length && !data)
+		throw new VbaModelError('invalid-argument', 'The document’s VBA event bindings are missing.');
+	requireCurrent();
+	const plan = prepareVbaEdit(replacement, {
 		...(options.mainPart ? { mainPart: options.mainPart } : {}),
 		...(data === undefined ? {} : { wordVbaData: data }),
 	});
+	const { bytes: saved, edit } = await editVbaSnapshot(source, plan);
+	requireCurrent();
+	rememberSavedProject(project, replacement);
 	return {
 		bytes: saved,
 		changed: true,

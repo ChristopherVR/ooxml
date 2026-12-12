@@ -24,12 +24,22 @@ export class VbaHostError extends Error {
  * the default member); arguments and results are wire values. Return undefined for no value.
  */
 export interface VbaHostHandler {
-	get?(member: string, args: readonly VbaWireValue[]): VbaWireValue | Promise<VbaWireValue>;
-	let?(member: string, args: readonly VbaWireValue[], value: VbaWireValue): void | Promise<void>;
+	get?(
+		member: string,
+		args: readonly VbaWireValue[],
+		signal?: AbortSignal,
+	): VbaWireValue | Promise<VbaWireValue>;
+	let?(
+		member: string,
+		args: readonly VbaWireValue[],
+		value: VbaWireValue,
+		signal?: AbortSignal,
+	): void | Promise<void>;
 	set?(member: string, args: readonly VbaWireValue[], value: VbaWireObject): void | Promise<void>;
 	call?(
 		member: string,
 		args: readonly VbaWireValue[],
+		signal?: AbortSignal,
 	): VbaWireValue | undefined | Promise<VbaWireValue | undefined>;
 	enumerate?(): readonly VbaWireValue[] | Promise<readonly VbaWireValue[]>;
 }
@@ -101,8 +111,13 @@ export class VbaHostObjects {
 		return this.#objects.has(id);
 	}
 
+	/** Key for host metadata whose lifetime follows this object's registration. */
+	objectKey(id: string): object | undefined {
+		return this.#objects.get(id)?.handler;
+	}
+
 	/** Runs one request from the Worker, after checking it against the object's class surface. */
-	async dispatch(request: VbaHostRequest): Promise<VbaWireValue | undefined> {
+	async dispatch(request: VbaHostRequest, signal?: AbortSignal): Promise<VbaWireValue | undefined> {
 		const object = this.#objects.get(request.object);
 		if (!object) throw new VbaHostError(424, 'Object required');
 		for (const arg of request.args) this.#checked(arg);
@@ -118,22 +133,23 @@ export class VbaHostObjects {
 		const member = key ? entry.members.get(key) : undefined;
 		if (!member) throw new VbaHostError(438);
 		if (member.params && request.args.length > member.params.length) throw new VbaHostError(450);
+		if (signal?.aborted) throw new VbaHostError(18);
 		switch (request.op) {
 			case 'get':
 				if (!member.get || !handler.get)
 					throw new VbaHostError(member.let || member.set ? 394 : 438);
-				return this.#checked(await handler.get(member.name, request.args));
+				return this.#checked(await handler.get(member.name, request.args, signal));
 			case 'call': {
 				if (member.call && handler.call)
-					return this.#checked(await handler.call(member.name, request.args));
+					return this.#checked(await handler.call(member.name, request.args, signal));
 				if (member.get && handler.get)
-					return this.#checked(await handler.get(member.name, request.args));
+					return this.#checked(await handler.get(member.name, request.args, signal));
 				throw new VbaHostError(438);
 			}
 			case 'let':
 				if (!member.let || !handler.let || !request.value)
 					throw new VbaHostError(member.get ? 383 : 438);
-				await handler.let(member.name, request.args, request.value);
+				await handler.let(member.name, request.args, request.value, signal);
 				return undefined;
 			case 'set':
 				if (!member.set || !handler.set || request.value?.t !== 'object')

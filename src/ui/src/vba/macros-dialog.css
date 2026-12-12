@@ -35,8 +35,7 @@ office-ui-dialog.options-dialog::part(box) {
 	margin-top: 0;
 }
 input,
-select,
-textarea {
+select {
 	box-sizing: border-box;
 	width: 100%;
 	min-height: var(--office-control-height-lg);
@@ -47,12 +46,8 @@ textarea {
 	color: var(--office-foreground);
 	font: inherit;
 }
-textarea {
-	resize: vertical;
-}
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible,
 button:focus-visible {
 	outline: var(--office-focus-width) solid var(--office-ring);
 	outline-offset: var(--office-focus-offset);
@@ -204,8 +199,7 @@ button.primary {
 		min-height: var(--office-target-size-touch);
 	}
 	input,
-	select,
-	textarea {
+	select {
 		font-size: var(--office-font-size-touch);
 	}
 	.option {

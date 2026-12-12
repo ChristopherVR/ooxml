@@ -17,6 +17,7 @@ export interface VbaMacroEntry {
 	qualifiedName: string;
 	/** The module that declares it. */
 	module: string;
+	readOnly?: boolean;
 	description?: string;
 	/** The macro's shortcut letter (Ctrl+letter; an uppercase letter means Ctrl+Shift+letter). */
 	shortcut?: string;
@@ -42,8 +43,10 @@ export interface VbaMacrosModel {
 	disabledReason?: string;
 	/** Why editing is unavailable, when it differs from `disabledReason` (a locked project, say). */
 	editDisabledReason?: string;
-	/** The product has macro options (Excel's shortcut key and description). Default true. */
+	/** The product can save macro descriptions. Default true. */
 	hasOptions?: boolean;
+	/** The product can also assign keyboard shortcuts. Default true. */
+	hasShortcuts?: boolean;
 	/** The macro the name box starts with. */
 	selected?: string;
 }
@@ -112,6 +115,7 @@ export interface VbaEditorModule {
 	name: string;
 	kind: VbaModuleKind;
 	source: string;
+	readOnly?: boolean;
 	procedures?: readonly VbaProcedureEntry[];
 	diagnostics?: readonly VbaDiagnosticEntry[];
 }

@@ -27,7 +27,7 @@ export interface VbaRunBridgeOptions {
 	readonly debug: (text: string) => void;
 	readonly start?: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
 	readonly limits?: Partial<VbaRunLimits>;
-	readonly officeHost?: () => VbaOfficeHost | Promise<VbaOfficeHost>;
+	readonly officeHost?: (signal: AbortSignal) => VbaOfficeHost | Promise<VbaOfficeHost>;
 }
 
 /** One runner for one document's session, loading the project again whenever it changed. */
@@ -36,6 +36,7 @@ export class VbaRunBridge {
 	#runner: VbaRunner | null = null;
 	#objects: VbaHostObjects | null = null;
 	#loadedRevision = -1;
+	#lifetime?: AbortController;
 
 	constructor(options: VbaRunBridgeOptions) {
 		this.#options = options;
@@ -85,7 +86,8 @@ export class VbaRunBridge {
 		this.dispose();
 		const runner = this.#ensure();
 		const objects = this.#objects!;
-		const host = await this.#options.officeHost?.();
+		this.#lifetime = new AbortController();
+		const host = await this.#options.officeHost?.(this.#lifetime.signal);
 		if (this.#runner !== runner) return null;
 		const office = host?.(objects);
 		const documentObjects: { module: string; object: VbaWireObject }[] = [];
@@ -106,6 +108,7 @@ export class VbaRunBridge {
 			})),
 			documentObjects,
 			...(office && { globals: office.globals }),
+			...(office?.constants && { constants: office.constants }),
 			...(office?.globalObject && { globalObject: office.globalObject }),
 			projectName: project.name,
 		});
@@ -134,6 +137,7 @@ export class VbaRunBridge {
 	}
 
 	dispose(): void {
+		this.#lifetime?.abort();
 		this.#runner?.dispose();
 		this.#runner = null;
 		this.#objects = null;

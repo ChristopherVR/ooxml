@@ -7,8 +7,10 @@ import {
 	type ReadVbaProjectOptions,
 	type SaveVbaProjectResult,
 	type VbaHostProduct,
+	type VbaDocumentModule,
 	type VbaProjectModel,
 	type VbaProjectRead,
+	type VbaWorksheetModule,
 } from 'ooxml-core/vba';
 import type { VbaOfficeHost, VbaRunResult, VbaWorkerChannel } from 'ooxml-core/vba/run';
 import { alertDialog, confirmDialog } from '../../controls';
@@ -47,9 +49,24 @@ export interface VbaDocumentSessionOptions {
 	readonly readOnly: () => boolean;
 	readonly onChange: () => void;
 	readonly onNotice: (text: string) => void;
-	readonly documentModules?: () => readonly string[];
+	readonly documentModules?: () => readonly VbaDocumentModule[];
+	readonly worksheetModules?: () => readonly VbaWorksheetModule[];
+	readonly onWorksheetModules?: (
+		names: readonly string[],
+		detached: boolean,
+		missing?: readonly string[],
+		editedOriginals?: readonly string[],
+	) => void;
+	/** Commit provisional document identities only after the first edit succeeded. */
+	readonly onProjectCreated?: () => void;
+	/** Stage host references before renaming. The returned commit runs only on success. */
+	readonly prepareModuleRename?: (
+		module: string,
+		name: string,
+		procedures: readonly string[],
+	) => (() => void) | undefined;
 	readonly startWorker?: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
-	readonly officeHost?: () => VbaOfficeHost | Promise<VbaOfficeHost>;
+	readonly officeHost?: (signal: AbortSignal) => VbaOfficeHost | Promise<VbaOfficeHost>;
 }
 
 /** Owns VBA edits and consent for exactly one open document. */
@@ -62,6 +79,7 @@ export class VbaDocumentSession {
 	#busy = false;
 	#opening = false;
 	#allowMacroSave = false;
+	#worksheetError: string | undefined;
 	#revision = 0;
 	#diagnostics: VbaDiagnosticsByModule = new Map();
 	readonly #trustBars = new Map<HTMLElement, OfficeUiVbaTrustBar>();
@@ -89,6 +107,7 @@ export class VbaDocumentSession {
 		this.#opening = true;
 		this.#enabled = false;
 		this.#allowMacroSave = false;
+		this.#worksheetError = undefined;
 		this.#read = { status: 'none' };
 		this.#clearTrust();
 		this.#runner.dispose();
@@ -96,12 +115,16 @@ export class VbaDocumentSession {
 		try {
 			const read = await readProject();
 			if (this.#disposed || revision !== this.#revision) return;
-			if (read.status === 'ok' && read.project.host !== this.options.product) return;
+			if (read.status === 'ok' && read.project.host !== this.options.product) {
+				this.block();
+				return;
+			}
 			this.#read = read;
 			this.#showTrust();
 		} finally {
 			if (revision === this.#revision) {
 				this.#opening = false;
+				this.syncWorksheets();
 				this.refresh();
 			}
 		}
@@ -113,6 +136,63 @@ export class VbaDocumentSession {
 
 	get hasProjectChanges(): boolean {
 		return this.#project?.changed === true;
+	}
+
+	get editRevision(): number | undefined {
+		return this.#opening ? undefined : this.#revision;
+	}
+
+	/** A changed sheet list invalidates the Worker's document objects. Never compile or run
+	 * against an ambiguous binding. A refused edit can be undone without losing the project. */
+	syncWorksheets(rebind = false): void {
+		const project = this.#project;
+		if (
+			!project ||
+			project.host !== 'excel' ||
+			this.#disposed ||
+			this.#opening ||
+			!this.options.worksheetModules
+		)
+			return;
+		if (project.locked) {
+			if (rebind) this.#resetSheetObjects();
+			return;
+		}
+		let reload = rebind || !!this.#worksheetError;
+		try {
+			const sheets = this.options.worksheetModules();
+			reload = project.syncWorksheetModules(sheets) || reload;
+			this.#worksheetError = undefined;
+			this.options.onWorksheetModules?.(
+				project.modules().map((module) => module.name),
+				project.hasDetachedWorksheetEdits,
+				project.detachedWorksheetNames(),
+				project.editedOriginalWorksheetNames(),
+			);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			const report = message !== this.#worksheetError;
+			this.#worksheetError = message;
+			this.options.onWorksheetModules?.([], true);
+			if (report) this.#notifyError(error);
+			reload = true;
+		}
+		if (reload && !this.#disposed) this.#resetSheetObjects();
+	}
+
+	#resetSheetObjects(): void {
+		this.#revision++;
+		this.#runner.dispose();
+		this.#diagnostics = new Map();
+		this.#clearTrust();
+		this.#showTrust();
+		this.refresh();
+	}
+
+	/** Only the document data survives detachment. Consent and the runner never do. */
+	get editedProject(): VbaProjectModel | undefined {
+		const project = this.#project;
+		return project?.changed ? project : undefined;
 	}
 
 	/** The format loader rejected the project's package relationships. */
@@ -137,12 +217,19 @@ export class VbaDocumentSession {
 					? this.#t('projectUnreadable')
 					: null;
 		return {
-			canRun: !!project && this.#enabled && !this.#busy,
+			canRun: !!project && this.#enabled && !this.#busy && !this.#worksheetError,
 			canEdit:
-				!denied && !project?.locked && !this.options.readOnly() && !this.#busy && !this.#opening,
-			...(!this.#enabled
-				? { runReason: denied ?? this.#t(project ? 'enableToRun' : 'macrosDisabled') }
-				: {}),
+				!denied &&
+				!this.#worksheetError &&
+				!project?.locked &&
+				!this.options.readOnly() &&
+				!this.#busy &&
+				!this.#opening,
+			...(this.#worksheetError
+				? { runReason: this.#worksheetError, editReason: this.#worksheetError }
+				: !this.#enabled
+					? { runReason: denied ?? this.#t(project ? 'enableToRun' : 'macrosDisabled') }
+					: {}),
 			...(project?.locked
 				? { editReason: this.#t('projectLocked') }
 				: denied
@@ -287,6 +374,28 @@ export class VbaDocumentSession {
 			{ signal },
 		);
 		dialog.addEventListener(
+			VBA_MACROS_EVENTS.optionsChange,
+			(event) => {
+				const { macro, description, shortcut } = detail(event);
+				if (
+					!macro ||
+					!this.#project ||
+					typeof description !== 'string' ||
+					typeof shortcut !== 'string'
+				)
+					return;
+				if (description === (macro.description ?? '') && shortcut === (macro.shortcut ?? ''))
+					return;
+				this.#edit((project) =>
+					project.setMacroOptions(macro.qualifiedName, {
+						description,
+						...(project.host === 'excel' && { shortcut }),
+					}),
+				);
+			},
+			{ signal },
+		);
+		dialog.addEventListener(
 			VBA_MACROS_EVENTS.delete,
 			(event) => {
 				const macro = detail(event).macro;
@@ -294,10 +403,18 @@ export class VbaDocumentSession {
 					?.macros()
 					.find((item) => item.qualifiedName === macro?.qualifiedName);
 				if (!entry) return;
-				const line = this.#procedureLine(entry.module, entry.procedure);
-				const module = this.#project?.modules().find((item) => item.name === entry.module);
-				if (module && line)
-					this.#edit((project) => project.setModuleCode(module.name, removeSub(module.code, line)));
+				const procedures = this.#project
+					?.procedures(entry.module)
+					.filter((item) => item.name.toLowerCase() === entry.procedure.toLowerCase());
+				const sub = procedures?.[0];
+				const module = this.#project?.module(entry.module);
+				if (!module || !sub?.isMacro || procedures?.length !== 1) return;
+				const code = removeSub(module.code, sub.line, sub.endLine);
+				if (code === module.code) {
+					this.options.onNotice(this.#t('cannotDeleteMacro'));
+					return;
+				}
+				this.#edit((project) => project.setModuleCode(module.name, code));
 			},
 			{ signal },
 		);
@@ -327,8 +444,12 @@ export class VbaDocumentSession {
 		const on = <T>(type: string, fn: (detail: T) => void): void => {
 			editor.addEventListener(type, (event) => fn((event as CustomEvent<T>).detail), { signal });
 		};
-		on<{ module: string; source: string }>(VBA_EDITOR_EVENTS.sourceChange, ({ module, source }) =>
-			this.#edit((project) => project.setModuleCode(module, source)),
+		on<{
+			module: string;
+			source: string;
+			history?: import('../editor/code-session').CodeHistoryStep;
+		}>(VBA_EDITOR_EVENTS.sourceChange, ({ module, source, history }) =>
+			this.#edit((project) => project.setModuleCode(module, source, history)),
 		);
 		on<{ kind: 'standard' | 'class' }>(VBA_EDITOR_EVENTS.insert, ({ kind }) =>
 			this.#edit((project) => this.openEditor(project.addModule(kind).name)),
@@ -338,7 +459,17 @@ export class VbaDocumentSession {
 		);
 		on<{ module: string; name: string }>(VBA_EDITOR_EVENTS.rename, ({ module, name }) =>
 			this.#edit((project) => {
+				if (module === name) return;
+				const commit = this.options.prepareModuleRename?.(
+					module,
+					name,
+					project
+						.macros()
+						.filter((macro) => macro.module.toLowerCase() === module.toLowerCase())
+						.map((macro) => macro.procedure),
+				);
 				project.renameModule(module, name);
+				commit?.();
 				this.openEditor(name);
 			}),
 		);
@@ -370,7 +501,7 @@ export class VbaDocumentSession {
 		if (!this.#ability.canEdit || this.#disposed) return;
 		try {
 			const previous = this.#project;
-			const modules = this.options.documentModules?.();
+			const modules = previous ? undefined : this.options.documentModules?.();
 			const project =
 				previous ??
 				createVbaProjectModel(this.options.product, modules ? { documentModules: modules } : {});
@@ -383,6 +514,8 @@ export class VbaDocumentSession {
 			}
 			this.#diagnostics = new Map();
 			this.#revision++;
+			if (!previous) this.options.onProjectCreated?.();
+			this.syncWorksheets();
 			this.#showTrust();
 			this.options.onChange();
 		} catch (error) {
@@ -390,6 +523,74 @@ export class VbaDocumentSession {
 		} finally {
 			this.refresh();
 		}
+	}
+
+	/** Disabled, unassigned and ambiguous shortcuts leave the grid command untouched. */
+	macroShortcut(key: string): string | undefined {
+		const project = this.#project;
+		if (
+			!key ||
+			project?.host !== 'excel' ||
+			!this.#enabled ||
+			this.#worksheetError ||
+			this.#disposed ||
+			this.#busy ||
+			this.#opening ||
+			this.options.readOnly()
+		)
+			return undefined;
+		const matches = project.macros().filter((macro) => macro.shortcut === key);
+		return matches.length === 1 ? matches[0]?.qualifiedName : undefined;
+	}
+
+	/** Only offer procedures the open Excel session can resolve without ambiguity. */
+	buttonMacros(): readonly string[] | undefined {
+		const project = this.#project;
+		if (
+			!project ||
+			project.host !== 'excel' ||
+			!this.#ability.canRun ||
+			this.#disposed ||
+			this.#opening ||
+			this.options.readOnly()
+		)
+			return undefined;
+		const names = new Map<string, string | null>();
+		for (const macro of project.macros()) {
+			const key = macro.qualifiedName.toLowerCase();
+			names.set(key, names.has(key) ? null : macro.qualifiedName);
+		}
+		return [...names.values()].filter((name): name is string => name !== null);
+	}
+
+	/** Resolve only macros listed by this project. Never evaluate an assignment as code. */
+	runAssignedMacro(name: string): boolean {
+		const project = this.#project;
+		if (
+			!project ||
+			this.#disposed ||
+			this.#opening ||
+			this.#busy ||
+			this.#worksheetError ||
+			this.options.readOnly()
+		)
+			return false;
+		if (!this.#enabled) {
+			this.#showTrust();
+			this.options.onNotice(this.#t('enableToRun'));
+			return true;
+		}
+		const target = name.toLowerCase();
+		const matches = project
+			.macros()
+			.filter(
+				(macro) =>
+					macro.name.toLowerCase() === target || macro.qualifiedName.toLowerCase() === target,
+			);
+		const [macro] = matches;
+		if (!macro || matches.length !== 1) return false;
+		void this.#execute(() => this.#runner.run(macro.qualifiedName));
+		return true;
 	}
 
 	async #execute(work: () => Promise<VbaRunResult | undefined>): Promise<void> {
@@ -472,6 +673,7 @@ export class VbaDocumentSession {
 	): Promise<SaveVbaProjectResult> {
 		const project = this.#project;
 		const unchanged = { bytes, changed: false, notices: [] };
+		if (this.#worksheetError) throw new Error(this.#worksheetError);
 		if (!project?.changed || this.#disposed) return unchanged;
 		const revision = this.#revision;
 		const saved = await saveVbaProject(bytes, project, options);
@@ -479,13 +681,8 @@ export class VbaDocumentSession {
 			throw new Error('The VBA project changed while saving.');
 		const extension = saved.extension;
 		const formatChanged = saved.notices.some(({ code }) => code === 'made-macro-enabled');
-		if (
-			!recovery &&
-			extension &&
-			formatChanged &&
-			!(await this.#confirmMacroFormat(extension, revision))
-		)
-			return unchanged;
+		if (!recovery && extension && formatChanged)
+			await this.#confirmMacroFormat(extension, revision);
 		for (const notice of saved.notices) {
 			if (!recovery && notice.code === 'signatures-removed')
 				this.options.onNotice(this.#t('noticeSignaturesRemoved'));
@@ -494,18 +691,17 @@ export class VbaDocumentSession {
 	}
 
 	/** The core presentation writer applies this project before any encryption. */
-	async preparePresentationSave(macroEnabled: boolean, recovery: boolean) {
+	async preparePresentationSave(macroEnabled: boolean, recovery: boolean, extension = 'pptm') {
 		const project = this.#project;
 		if (!project?.changed || this.#disposed) return undefined;
 		const revision = this.#revision;
-		if (!macroEnabled && !recovery && !(await this.#confirmMacroFormat('pptm', revision)))
-			return undefined;
+		if (!macroEnabled && !recovery) await this.#confirmMacroFormat(extension, revision);
 		if (!recovery && project.signaturesWillBeRemoved)
 			this.options.onNotice(this.#t('noticeSignaturesRemoved'));
 		return project.toBytes();
 	}
 
-	async #confirmMacroFormat(extension: string, revision: number): Promise<boolean> {
+	async #confirmMacroFormat(extension: string, revision: number): Promise<void> {
 		if (!this.#allowMacroSave) {
 			const keep = await confirmDialog({
 				host: this.options.dialogs.ownerDocument,
@@ -513,18 +709,13 @@ export class VbaDocumentSession {
 				title: this.#t('saveMacrosTitle'),
 				message: this.#t('saveMacrosMessage', { extension }),
 				confirmLabel: this.#t('yes'),
-				cancelLabel: this.#t('no'),
+				cancelLabel: this.#t('cancel'),
 			});
 			if (this.#disposed || revision !== this.#revision)
 				throw new Error('The VBA project changed while saving.');
-			if (!keep) {
-				this.options.onNotice(this.#t('noticeMacrosDropped'));
-				return false;
-			}
+			if (!keep) throw new DOMException(this.#t('saveCancelled'), 'AbortError');
 			this.#allowMacroSave = true;
-			this.options.onNotice(this.#t('noticeMacroEnabled', { extension }));
 		}
-		return true;
 	}
 
 	macroSecurity(): void {

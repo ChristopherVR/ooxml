@@ -128,7 +128,9 @@ export class OfficeUiVbaMacrosDialog extends OfficeElement {
 	protected override updated(changed: PropertyValues<this>): void {
 		const field =
 			changed.has('draft') && this.draft && !changed.get('draft')
-				? '#shortcut'
+				? this.model.hasShortcuts === false
+					? '#options-description'
+					: '#shortcut'
 				: changed.has('open') && this.open
 					? '#name'
 					: '';
@@ -213,6 +215,14 @@ export class OfficeUiVbaMacrosDialog extends OfficeElement {
 	}
 
 	private saveOptions(draft: MacroOptionsDraft): void {
+		if (
+			draft.shortcut &&
+			draft.shortcut !== draft.macro.shortcut &&
+			this.model.macros.some((entry) => entry.shortcut === draft.shortcut)
+		) {
+			this.draft = { ...draft, error: this.t('shortcutInUse') };
+			return;
+		}
 		this.draft = null;
 		this.fire(VBA_MACROS_EVENTS.optionsChange, {
 			...this.detail(draft.macro),
@@ -287,6 +297,7 @@ export class OfficeUiVbaMacrosDialog extends OfficeElement {
 					>${renderMacrosCommands(commands, model.hasOptions !== false, t, (command) => void this.command(command))}</div
 				></office-ui-dialog
 			>${renderMacroOptions(this.draft, t, {
+				hasShortcuts: model.hasShortcuts !== false,
 				change: (draft) => (this.draft = draft),
 				save: (draft) => this.saveOptions(draft),
 				cancel: () => (this.draft = null),

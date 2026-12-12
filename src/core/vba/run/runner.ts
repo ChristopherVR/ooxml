@@ -341,7 +341,7 @@ export class VbaRunner {
 				void this.#answer(channel, call, () => {
 					const objects = this.#options.objects;
 					if (!objects) throw new VbaHostError(424, 'Object required');
-					return objects.dispatch(request);
+					return objects.dispatch(request, this.#runEnded.signal);
 				});
 				return;
 			}

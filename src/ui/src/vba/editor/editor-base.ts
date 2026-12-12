@@ -212,7 +212,7 @@ export abstract class VbaEditorBase extends OfficeElement {
 
 	protected async confirmRemove(): Promise<void> {
 		const module = this.module(this.selected);
-		if (!module || !this.editable || module.kind === 'document') return;
+		if (!module || module.readOnly || !this.editable || module.kind === 'document') return;
 		const sure = await confirmDialog({
 			title: this.t('removeTitle'),
 			message: this.t('removeMessage', { module: module.name }),
@@ -221,13 +221,22 @@ export abstract class VbaEditorBase extends OfficeElement {
 			tone: 'danger',
 			host: this,
 		});
-		if (sure) this.fire(VBA_EDITOR_EVENTS.remove, { module: module.id });
+		if (sure && this.editable && this.module(module.id) === module)
+			this.fire(VBA_EDITOR_EVENTS.remove, { module: module.id });
 	}
 
 	protected commitName(): void {
 		const module = this.module(this.selected);
 		const name = (this.nameDraft ?? '').trim();
-		if (!module || this.nameDraft === null || name === module.name) return;
+		if (
+			!module ||
+			!this.editable ||
+			module.readOnly ||
+			module.kind === 'document' ||
+			this.nameDraft === null ||
+			name === module.name
+		)
+			return;
 		const taken = this.modules.some(
 			(other) => other.id !== module.id && other.name.toLowerCase() === name.toLowerCase(),
 		);
@@ -275,9 +284,15 @@ export abstract class VbaEditorBase extends OfficeElement {
 	protected onCodeChange(event: Event): void {
 		event.stopPropagation();
 		const pane = event.target as OfficeUiVbaCodePane;
-		const detail = (event as CustomEvent<{ source: string }>).detail;
+		const detail = (
+			event as CustomEvent<{
+				source: string;
+				history?: import('./code-session').CodeHistoryStep;
+			}>
+		).detail;
 		this.fire(VBA_EDITOR_EVENTS.sourceChange, {
 			module: pane.dataset.module ?? '',
+			...(detail.history && { history: detail.history }),
 			get source() {
 				return detail.source;
 			},

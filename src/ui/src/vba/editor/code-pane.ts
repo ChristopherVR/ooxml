@@ -22,7 +22,12 @@ import {
 } from './code-lines';
 import css from './code-pane.css?raw';
 import { WindowHighlighter } from './code-segments';
-import { CodeSession, VBA_CODE_CHANGE_EVENT, type VbaCodePaneMetrics } from './code-session';
+import {
+	CodeSession,
+	VBA_CODE_CHANGE_EVENT,
+	type CodeHistoryStep,
+	type VbaCodePaneMetrics,
+} from './code-session';
 import { offsetOf, positionOf, procedureAt } from './code-text';
 import { renderCodeView } from './code-view';
 
@@ -179,7 +184,7 @@ export class OfficeUiVbaCodePane extends OfficeElement {
 	}
 
 	/** After every edit: note the selection, redraw and tell the host. */
-	changed(): void {
+	changed(history?: CodeHistoryStep): void {
 		const began = performance.now();
 		const area = this.area;
 		this.selection = [area?.selectionStart ?? 0, area?.selectionEnd ?? 0];
@@ -189,6 +194,7 @@ export class OfficeUiVbaCodePane extends OfficeElement {
 		this.last.inputMs = performance.now() - began;
 		const pane = this;
 		this.fire(VBA_CODE_CHANGE_EVENT, {
+			...(history && { history }),
 			get source() {
 				return pane.value;
 			},

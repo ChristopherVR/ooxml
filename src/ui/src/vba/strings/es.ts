@@ -38,6 +38,9 @@ export const vbaStringsEs: VbaUiStrings = {
 	shortcutCtrlShift: 'Ctrl+Mayús+',
 	shortcutHint: 'Escriba una letra. Una mayúscula añade Mayús.',
 	invalidShortcut: 'La tecla de método abreviado debe ser una sola letra.',
+	cannotDeleteMacro:
+		'No se puede determinar el final de esta macro. Abra el editor de VBA para eliminarla.',
+	shortcutInUse: 'Otra macro ya usa este método abreviado.',
 	editorTitle: 'Editor de Visual Basic',
 	editorTitleProject: 'Editor de Visual Basic - {project}',
 	toolbar: 'Estándar',
@@ -146,10 +149,11 @@ export const vbaStringsEs: VbaUiStrings = {
 	groupClassModules: 'Módulos de clase',
 	saveMacrosTitle: '¿Conservar las macros?',
 	saveMacrosMessage:
-		'Este archivo tiene ahora un proyecto VBA, que su tipo de archivo actual no puede contener. ¿Guardarlo como archivo habilitado para macros (.{extension})? Elija No para guardarlo sin las macros.',
+		'Este archivo tiene ahora un proyecto VBA, que su tipo de archivo actual no puede contener. ¿Guardarlo como archivo habilitado para macros (.{extension})?',
 	noticeSignaturesRemoved: 'El proyecto VBA cambió, por lo que se quitó su firma digital.',
 	noticeMacroEnabled: 'El archivo se guardó como archivo habilitado para macros (.{extension}).',
 	noticeMacrosDropped: 'El archivo se guardó sin sus macros.',
+	saveCancelled: 'Se canceló el guardado. Las macros siguen en el documento abierto.',
 	...MACRO_SECURITY_COPY['es'],
 	iconCritical: 'Error',
 	iconQuestion: 'Pregunta',

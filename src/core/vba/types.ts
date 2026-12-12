@@ -14,7 +14,7 @@ export type VbaModuleKind = 'standard' | 'class' | 'document' | 'form';
 export interface VbaModuleInfo {
 	readonly name: string;
 	readonly kind: VbaModuleKind;
-	/** The code the VBA editor shows: the source after its header attributes, with CRLF ends. */
+	/** Editor text, without header attributes or Excel's hidden Sub attributes. */
 	readonly code: string;
 	/** The hidden header attributes, in order (`VB_Name`, `VB_Base`, `VB_PredeclaredId`, ...). */
 	readonly attributes: readonly VbaModuleAttribute[];
@@ -22,7 +22,7 @@ export interface VbaModuleInfo {
 	readonly readOnly: boolean;
 }
 
-/** A module as a run needs it: its name, kind and whole source. */
+/** A module as a run needs it: its name, kind, header and editor text. */
 export interface VbaRunnableModule {
 	readonly name: string;
 	readonly kind: VbaModuleKind;

@@ -6,6 +6,7 @@
  */
 import { listProcedures, type MacroHost, type ProcedureInfo } from 'vba-interpreter/lang';
 import type { VbaHostProduct, VbaModuleKind } from './types';
+import type { ExcelMacroOptions } from './excel-options';
 
 /** How a procedure runs without the user starting it (see `VbaProcedureInfo.autoExec`). */
 export interface VbaAutoExecInfo {
@@ -23,6 +24,8 @@ export interface VbaProcedureInfo {
 	readonly scope: 'Public' | 'Private' | 'Friend';
 	/** 1-based line of its declaration in the module's code (header attributes excluded). */
 	readonly line: number;
+	/** Last line occupied by this procedure, including its End statement. */
+	readonly endLine?: number;
 	/** The number of parameters it declares. */
 	readonly parameters: number;
 	/** Whether the host's Macros dialog lists it. */
@@ -40,6 +43,9 @@ export interface VbaMacroInfo {
 	readonly qualifiedName: string;
 	readonly module: string;
 	readonly procedure: string;
+	readonly description?: string;
+	/** Excel's Ctrl+letter shortcut. An uppercase letter also requires Shift. */
+	readonly shortcut?: string;
 }
 
 const KINDS: Record<ProcedureInfo['kind'], VbaProcedureInfo['kind']> = {
@@ -74,6 +80,7 @@ export function listVbaProcedures(
 		kind: KINDS[info.kind],
 		scope: info.scope,
 		line: info.span.start.line,
+		endLine: info.span.end.line,
 		parameters: info.parameters.length,
 		isMacro: info.isMacro,
 		...(info.macroName ? { macroName: info.macroName } : {}),
@@ -90,7 +97,11 @@ export function listVbaProcedures(
 }
 
 /** The Macros dialog entries of one module's procedures (see `listVbaProcedures`). */
-export function macrosOf(module: string, procedures: readonly VbaProcedureInfo[]): VbaMacroInfo[] {
+export function macrosOf(
+	module: string,
+	procedures: readonly VbaProcedureInfo[],
+	options?: (line: number) => ExcelMacroOptions | undefined,
+): VbaMacroInfo[] {
 	const macros: VbaMacroInfo[] = [];
 	for (const procedure of procedures)
 		if (procedure.isMacro)
@@ -99,6 +110,7 @@ export function macrosOf(module: string, procedures: readonly VbaProcedureInfo[]
 				qualifiedName: `${module}.${procedure.name}`,
 				module,
 				procedure: procedure.name,
+				...options?.(procedure.line),
 			});
 	return macros;
 }

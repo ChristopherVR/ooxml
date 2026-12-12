@@ -64,7 +64,7 @@ export function renderPanes(input: CodePanesInput): TemplateResult {
 			html`<office-ui-vba-code-pane
 				data-module=${module.id}
 				?hidden=${module.id !== input.active}
-				?read-only=${!input.editable}
+				?read-only=${!input.editable || module.readOnly}
 				label=${module.name}
 				locale=${input.locale}
 				.strings=${input.strings}

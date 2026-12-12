@@ -1,4 +1,4 @@
-import type { ReadVbaProjectOptions, VbaProjectRead } from 'ooxml-core/vba';
+import type { ReadVbaProjectOptions, VbaProjectModel, VbaProjectRead } from 'ooxml-core/vba';
 import { VBA_PRODUCT_COMMAND, type VbaProductCommand } from './commands';
 import type { VbaDocumentSession, VbaDocumentSessionOptions } from './session';
 
@@ -21,8 +21,10 @@ export class ProductVba {
 	#source: Source | undefined;
 	#session: Promise<VbaDocumentSession | null> | undefined;
 	#active: VbaDocumentSession | undefined;
+	#draft: VbaProjectModel | undefined;
 	#generation = 0;
 	#savedExtension: string | undefined;
+	readonly #extensions = new WeakMap<Uint8Array, string>();
 	readonly #events = new AbortController();
 	readonly #observer?: MutationObserver;
 
@@ -83,13 +85,14 @@ export class ProductVba {
 	/** Replacing the document always discards its consent and stops its worker. */
 	document(source?: Source, showTrust = false): void {
 		this.dispose();
+		this.#draft = undefined;
 		this.#savedExtension = undefined;
 		this.#source = source;
 		if (showTrust) this.mount();
 	}
 
 	mount(): void {
-		if (this.enabled && this.#source) void this.#ensure();
+		if (this.enabled && (this.#source || this.#draft)) void this.#ensure();
 	}
 
 	#ensure(): Promise<VbaDocumentSession | null> {
@@ -97,6 +100,7 @@ export class ProductVba {
 		if (!this.enabled || !options) return Promise.resolve(null);
 		const generation = this.#generation;
 		const source = this.#source;
+		const draft = this.#draft;
 		this.#session ??= (async () => {
 			let session: VbaDocumentSession | undefined;
 			try {
@@ -105,12 +109,18 @@ export class ProductVba {
 				session = new VbaDocumentSession(options);
 				this.#active = session;
 				if (source?.suspicious) session.block();
+				else if (draft) await session.loadResult(async () => ({ status: 'ok', project: draft }));
 				else if (source && 'read' in source) await session.loadResult(source.read);
 				else if (source) {
 					const bytes = await source.bytes();
 					if (generation === this.#generation) await session.load(bytes, source.options);
 				}
-				if (generation === this.#generation && this.enabled) return session;
+				if (generation === this.#generation && this.enabled) {
+					if (draft && session.editedProject !== draft)
+						throw new Error('Unable to restore VBA edits.');
+					this.#draft = undefined;
+					return session;
+				}
 			} catch (error) {
 				if (generation === this.#generation)
 					options.onNotice(error instanceof Error ? error.message : String(error));
@@ -121,6 +131,23 @@ export class ProductVba {
 		return this.#session;
 	}
 
+	buttonMacros(): readonly string[] | undefined {
+		return this.enabled ? this.#active?.buttonMacros() : undefined;
+	}
+
+	/** A button press never starts a session or queues a run behind a consent prompt. */
+	runAssignedMacro(name: string): boolean {
+		return this.enabled && !!this.#active?.runAssignedMacro(name);
+	}
+
+	macroShortcut(key: string): string | undefined {
+		return this.enabled ? this.#active?.macroShortcut(key) : undefined;
+	}
+
+	syncWorksheets(): void {
+		if (this.enabled) this.#active?.syncWorksheets(true);
+	}
+
 	async open(command: VbaProductCommand): Promise<void> {
 		const session = await this.#ensure();
 		if (!session || session !== this.#active || !this.enabled) return;
@@ -129,28 +156,103 @@ export class ProductVba {
 		else session.macroSecurity();
 	}
 
-	async save(bytes: Uint8Array, recovery = false): Promise<Uint8Array> {
+	async #savingSession(generation: number) {
+		const session = await (this.#draft && this.enabled ? this.#ensure() : this.#session);
+		if (generation !== this.#generation)
+			throw new Error('The document changed while saving its VBA project.');
+		if (session && session === this.#active && this.enabled) return session;
+		if (this.hasProjectChanges)
+			throw new Error('Reconnect the editor and enable the VBA editor to save pending VBA edits.');
+		return undefined;
+	}
+
+	async save(input: Uint8Array | Promise<Uint8Array>, recovery = false): Promise<Uint8Array> {
 		const generation = this.#generation;
-		const session = await this.#session;
-		if (!session || session !== this.#active || !this.enabled) return bytes;
+		const revision = this.#active?.editRevision;
+		const bytes = await input;
+		const session = await this.#savingSession(generation);
+		if (!session) {
+			if (!recovery) this.#savedExtension = undefined;
+			return bytes;
+		}
+		if (revision !== undefined && session.editRevision !== revision)
+			throw new Error('The VBA project changed while writing the document.');
 		const result = await session.save(bytes, this.#source?.options, recovery);
-		if (!recovery && generation === this.#generation) this.#savedExtension = result.extension;
+		if (generation !== this.#generation || !this.enabled)
+			throw new Error('The document changed while saving its VBA project.');
+		if (result.extension) this.#extensions.set(result.bytes, result.extension);
+		if (!recovery) this.#savedExtension = result.extension;
 		return result.bytes;
 	}
 
+	/** Concurrent exports may have different container kinds. */
+	extensionOf(bytes: Uint8Array): string | undefined {
+		return this.#extensions.get(bytes);
+	}
+
 	get savedExtension(): string | undefined {
-		return this.enabled ? this.#savedExtension : undefined;
+		// Disabling the editor after serialization cannot change the package
+		// type of the bytes a host is still naming or encrypting.
+		return this.#savedExtension;
 	}
 
 	get hasProjectChanges(): boolean {
-		return this.#active?.hasProjectChanges === true;
+		return !!this.#draft || this.#active?.hasProjectChanges === true;
 	}
 
-	async preparePresentationSave(macroEnabled: boolean, recovery: boolean) {
+	/** A serialization can outlive the VBA write itself, particularly while encrypting.
+	 * Restoring the same pending draft in a mounted editor preserves its identity. */
+	saveCheckpoint(): () => void {
 		const generation = this.#generation;
-		const session = await this.#session;
-		if (!session || !this.enabled || generation !== this.#generation) return undefined;
-		const bytes = await session.preparePresentationSave(macroEnabled, recovery);
+		const current = () => this.#draft ?? this.#active?.editedProject;
+		const project = current();
+		const revision = project?.editRevision;
+		return () => {
+			if (
+				generation !== this.#generation ||
+				project !== current() ||
+				revision !== project?.editRevision
+			)
+				throw new Error('The document or its VBA project changed while saving.');
+		};
+	}
+
+	get removesSignature(): boolean {
+		return (this.#draft ?? this.#active?.editedProject)?.signaturesWillBeRemoved === true;
+	}
+
+	/** Keep the project and revision together across the copy prompt and encryption. */
+	binaryProjectEdit(host: 'excel' | 'word') {
+		const session = this.#active;
+		const project = session?.editedProject;
+		const revision = session?.editRevision;
+		const projectRevision = project?.editRevision;
+		if (
+			!this.enabled ||
+			!session ||
+			revision === undefined ||
+			!project ||
+			project.host !== host ||
+			project.signature.signed ||
+			project.hasDetachedWorksheetEdits
+		)
+			return undefined;
+		return {
+			project,
+			current: () =>
+				this.enabled &&
+				session === this.#active &&
+				session.editedProject === project &&
+				session.editRevision === revision &&
+				project.editRevision === projectRevision,
+		};
+	}
+
+	async preparePresentationSave(macroEnabled: boolean, recovery: boolean, extension = 'pptm') {
+		const generation = this.#generation;
+		const session = await this.#savingSession(generation);
+		if (!session) return undefined;
+		const bytes = await session.preparePresentationSave(macroEnabled, recovery, extension);
 		if (generation !== this.#generation || !this.enabled)
 			throw new Error('The presentation changed while saving its VBA project.');
 		return bytes;
@@ -158,6 +260,7 @@ export class ProductVba {
 
 	dispose(): void {
 		this.#generation++;
+		this.#draft = this.#active?.editedProject ?? this.#draft;
 		this.#session = undefined;
 		this.#active?.dispose();
 		this.#active = undefined;
@@ -168,6 +271,7 @@ export class ProductVba {
 		this.#observer?.disconnect();
 		this.#source = undefined;
 		this.dispose();
+		this.#draft = undefined;
 	}
 }
 
@@ -209,7 +313,7 @@ export function createPresentationVba(host: HTMLElement, options: PresentationVb
 			);
 		},
 		async save(serialize: (format: 'pptx' | 'pptm') => Promise<Uint8Array>) {
-			return product.save(await serialize(savedExtension() === 'pptm' ? 'pptm' : 'pptx'));
+			return product.save(serialize(savedExtension() === 'pptm' ? 'pptm' : 'pptx'));
 		},
 		saveMacroCopy: (bytes: Uint8Array) => product.save(bytes),
 		savedExtension,

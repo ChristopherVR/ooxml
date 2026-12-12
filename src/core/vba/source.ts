@@ -12,7 +12,7 @@ export interface VbaModuleAttribute {
 }
 
 export interface VbaModuleSource {
-	/** The header lines exactly as stored, each ending in its line break. */
+	/** The header exactly as stored, including any final line break. */
 	readonly header: string;
 	readonly attributes: readonly VbaModuleAttribute[];
 	/** The source after the header: what the VBA editor shows. */
@@ -20,7 +20,7 @@ export interface VbaModuleSource {
 }
 
 // Linear: the value runs to the line end and is trimmed afterwards (no overlapping quantifiers).
-const HEADER_LINE = /Attribute[ \t]+(VB_\w+)[ \t]*=([^\r\n]*)(?:\r\n|\r|\n|$)/iy;
+const HEADER_LINE = /\ufeff?[ \t]*Attribute[ \t]+(VB_\w+)[ \t]*=([^\r\n]*)(?:\r\n|\r|\n|$)/iy;
 
 const unquote = (raw: string): string =>
 	raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')
@@ -42,6 +42,11 @@ export function splitVbaModuleSource(source: string): VbaModuleSource {
 	return { header: source.slice(0, at), attributes, code: source.slice(at) };
 }
 
+/** A module with only attributes can end immediately after the last quote. */
+export function joinVbaModuleSource(header: string, body: string): string {
+	return header && body && !/[\r\n]$/.test(header) ? header + '\r\n' + body : header + body;
+}
+
 /** Line ends as VBA stores them: CRLF, with a final one after non-empty code. */
 export function normalizeVbaCode(code: string): string {
 	const body = code.replace(/\r\n|\r|\n/g, '\r\n');
@@ -49,7 +54,7 @@ export function normalizeVbaCode(code: string): string {
 }
 
 /** A code line that would rename the module behind the model's back. */
-const NAME_ATTRIBUTE = /^[ \t]*Attribute[ \t]+VB_Name\b/im;
+const NAME_ATTRIBUTE = /^\ufeff?[ \t]*Attribute[ \t]+VB_Name\b/im;
 
 /** Whether code names the module itself (`Attribute VB_Name = ...`), which only a rename may do. */
 export const namesVbaModule = (code: string): boolean => NAME_ATTRIBUTE.test(code);

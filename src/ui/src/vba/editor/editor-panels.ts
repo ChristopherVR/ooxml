@@ -58,7 +58,8 @@ function tool(
 }
 
 export function renderToolbar(state: ToolbarState, t: VbaTranslate, actions: ToolbarActions) {
-	const removable = state.editable && !!state.module && state.module.kind !== 'document';
+	const removable =
+		state.editable && !!state.module && !state.module.readOnly && state.module.kind !== 'document';
 	const removeTitle =
 		state.module?.kind === 'document'
 			? t('cannotRemoveDocument')
@@ -151,7 +152,7 @@ export function renderProperties(
 				autocomplete="off"
 				spellcheck="false"
 				maxlength="31"
-				?readonly=${!state.editable || module.kind === 'document'}
+				?readonly=${!state.editable || module.readOnly || module.kind === 'document'}
 				aria-invalid=${state.error ? 'true' : 'false'}
 				aria-describedby=${state.error ? 'module-name-error' : nothing}
 				.value=${live(state.draft)}

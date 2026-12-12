@@ -12,6 +12,8 @@ import {
 	type VbaReference as CodecReference,
 } from '@christophervr/ole2/vba';
 import { VbaModelError } from './errors';
+import { sha256 } from '../digest/sha256';
+import { sameBytes } from '../opc/diff-packages';
 import type { VbaModelLimits } from './limits';
 import type { VbaNameScope } from './names';
 import type { VbaProjectModel } from './project';
@@ -35,10 +37,26 @@ export function provideProjectModel(make: (state: VbaProjectState) => VbaProject
 }
 
 /** Makes a model; only this area's readers and creators call it. */
-export function projectModel(state: VbaProjectState): VbaProjectModel {
+export function projectModel(state: VbaProjectState, source?: Uint8Array): VbaProjectModel {
 	if (!construct)
 		throw new Error('Import VbaProjectModel from ooxml-core/vba before reading a project.');
-	return construct(state);
+	const model = construct(state);
+	if (source) original.set(model, sha256(source));
+	return model;
+}
+
+// Hosts may regenerate from the loaded package on every save or adopt the last saved bytes.
+// Keep only digests, without retaining another copy of the project or any document content.
+const original = new WeakMap<VbaProjectModel, Uint8Array>();
+const written = new WeakMap<VbaProjectModel, Uint8Array>();
+
+export function matchesProjectSource(model: VbaProjectModel, bytes: Uint8Array): boolean {
+	const hash = sha256(bytes);
+	return [original.get(model), written.get(model)].some((known) => known && sameBytes(hash, known));
+}
+
+export function rememberSavedProject(model: VbaProjectModel, bytes: Uint8Array): void {
+	written.set(model, sha256(bytes));
 }
 
 export const MODULE_KIND: Record<CodecModule['kind'], VbaModuleKind> = {
@@ -91,6 +109,24 @@ export function moduleNameScope(
 	};
 }
 
+const reversible = new WeakSet<NonNullable<CodecModule['originalSource']>>();
+
+/** Some legacy byte sequences decode to the same Unicode string. An edit
+ * rewrites the entire stream, including attributes and untouched procedures. */
+export function requireEditableSource(module: CodecModule, codePage: number): void {
+	const original = module.originalSource;
+	if (!original || reversible.has(original)) return;
+	if (
+		original.codePage !== codePage ||
+		!sameBytes(original.bytes, encodeVbaText(original.text, codePage))
+	)
+		throw new VbaModelError(
+			'unencodable-text',
+			`Editing ${module.name} would change unrelated source bytes in code page ${codePage}.`,
+		);
+	reversible.add(original);
+}
+
 /** Checks a module's new source against the limits and the project's code page. */
 export function checkModuleSource(
 	project: CodecProject,
@@ -111,6 +147,8 @@ export function checkModuleSource(
 			`A project holds at most ${limits.maxTotalChars} characters of code.`,
 		);
 	try {
+		if (replacing && replacing.source !== source)
+			requireEditableSource(replacing, project.info.codePage);
 		encodeVbaText(source, project.info.codePage);
 	} catch (error) {
 		throw codecError(error);

@@ -18,6 +18,13 @@ import {
 	type VbaProject as CodecProject,
 } from '@christophervr/ole2/vba';
 import { VbaModelError } from './errors';
+import { requireDesignerRename, requireProjectContents } from './project-preservation';
+import {
+	ProcedureHistory,
+	VbaProcedureAttributes,
+	type ExcelMacroOptions,
+	type ProcedureEdit,
+} from './excel-options';
 import type { VbaModelLimits } from './limits';
 import { listVbaProcedures, macrosOf, type VbaMacroInfo, type VbaProcedureInfo } from './macros';
 import {
@@ -30,12 +37,19 @@ import {
 	MODULE_KIND,
 	checkModuleSource,
 	codecError,
+	matchesProjectSource,
 	moduleNameScope,
 	provideProjectModel,
 	referenceInfo,
 	type VbaProjectState,
 } from './project-state';
-import { namesVbaModule, normalizeVbaCode, splitVbaModuleSource } from './source';
+import {
+	joinVbaModuleSource,
+	namesVbaModule,
+	normalizeVbaCode,
+	splitVbaModuleSource,
+} from './source';
+import { WorksheetModules, type VbaWorksheetModule } from './worksheet-modules';
 import type {
 	VbaHostProduct,
 	VbaModuleInfo,
@@ -50,6 +64,7 @@ import type {
 interface Parsed {
 	readonly source: string;
 	readonly info: VbaModuleInfo;
+	readonly attributes: VbaProcedureAttributes;
 	procedures?: VbaProcedureInfo[];
 }
 
@@ -65,7 +80,15 @@ export class VbaProjectModel {
 	readonly #project: CodecProject;
 	readonly #limits: VbaModelLimits;
 	readonly #parsed = new Map<CodecModule, Parsed>();
+	readonly #history = new WeakMap<CodecModule, ProcedureHistory>();
+	readonly #worksheets = new WorksheetModules();
 	#changed: boolean;
+	#editRevision = 0;
+
+	/** Changes on every successful edit, even if the project was already dirty. */
+	get editRevision(): number {
+		return this.#editRevision;
+	}
 
 	private constructor(state: VbaProjectState) {
 		this.#project = state.project;
@@ -101,12 +124,38 @@ export class VbaProjectModel {
 
 	/** True once an edit changed the project (or it was created): a save must write it. */
 	get changed(): boolean {
-		return this.#changed;
+		return this.#changed || this.#worksheets.changed;
 	}
 
 	/** A save of the change drops the project's signatures (Office cannot re-sign it here). */
 	get signaturesWillBeRemoved(): boolean {
-		return this.#changed && this.signature.signed;
+		return this.changed && this.signature.signed;
+	}
+
+	/** Synchronise sheets added by the editor, retaining the originals and undoable source. */
+	syncWorksheetModules(sheets: readonly VbaWorksheetModule[]): boolean {
+		this.#editable();
+		if (this.host !== 'excel')
+			throw new VbaModelError('unsupported-module', 'Worksheet modules require an Excel project.');
+		const changed = this.#worksheets.sync(this.#project, this.#limits, sheets);
+		if (changed) this.#editRevision++;
+		return changed;
+	}
+
+	get hasDetachedWorksheetEdits(): boolean {
+		return this.#worksheets.detachedEdits;
+	}
+
+	/** The names are sufficient for a host to reattach the original modules.
+	 * Never recreate a module from just the code shown in the editor. */
+	detachedWorksheetNames(): readonly string[] {
+		return this.#worksheets.detachedNames();
+	}
+
+	/** Original modules stay in the project even when a tab is deleted. The workbook
+	 * owns the mapping from these worksheet-only identities to stable sheet IDs. */
+	editedOriginalWorksheetNames(): readonly string[] {
+		return this.host === 'excel' ? this.#worksheets.editedOriginals() : [];
 	}
 
 	references(): readonly VbaReferenceInfo[] {
@@ -139,9 +188,40 @@ export class VbaProjectModel {
 
 	/** What the host's Macros dialog lists, locked projects included (as in Office). */
 	macros(): readonly VbaMacroInfo[] {
-		return this.#project.modules.flatMap((module) =>
-			macrosOf(module.name, this.#procedures(module)),
-		);
+		return this.#project.modules.flatMap((module) => {
+			const { attributes } = this.#parse(module);
+			return macrosOf(module.name, this.#procedures(module), (line) => {
+				const options = attributes.optionsAt(line);
+				if (this.host === 'excel') return options;
+				return options.description ? { description: options.description } : {};
+			});
+		});
+	}
+
+	/** Edit one unambiguous macro. Shortcut attributes are specific to Excel. */
+	setMacroOptions(qualifiedName: string, options: ExcelMacroOptions): void {
+		this.#editable();
+		const key = qualifiedName.toLowerCase();
+		const macros = this.macros();
+		const matches = macros.filter((macro) => macro.qualifiedName.toLowerCase() === key);
+		const entry = matches[0];
+		if (matches.length !== 1 || !entry)
+			throw new VbaModelError('invalid-argument', 'Select one macro to edit.');
+		if (this.host !== 'excel' && options.shortcut !== undefined)
+			throw new VbaModelError('invalid-argument', 'Only Excel macros can store a shortcut here.');
+		const module = this.#writable(entry.module);
+		if ((options.description?.length ?? 0) > this.#limits.maxModuleChars)
+			throw new VbaModelError('limit-exceeded', 'The description exceeds the module limit.');
+		if (
+			options.shortcut &&
+			options.shortcut !== entry.shortcut &&
+			macros.some((other) => other.shortcut === options.shortcut)
+		)
+			throw new VbaModelError('invalid-argument', 'Another macro already uses this shortcut.');
+		const sub = this.#procedures(module).find((p) => p.isMacro && p.name === entry.procedure)!;
+		const { header, code } = splitVbaModuleSource(module.source);
+		const body = this.#parse(module).attributes.withOptions(code, sub.line, sub.name, options);
+		this.#replace(module, joinVbaModuleSource(header, body));
 	}
 
 	/** The procedures that would run without a click once macros are enabled (the trust bar). */
@@ -153,12 +233,15 @@ export class VbaProjectModel {
 		);
 	}
 
-	/** The modules a run compiles: whole sources, locked projects included. */
+	/** Compile the visible code with its module header, keeping editor line numbers aligned. */
 	runnableModules(): readonly VbaRunnableModule[] {
 		return this.#project.modules.map((module) => ({
 			name: module.name,
 			kind: MODULE_KIND[module.kind],
-			source: module.source,
+			source: joinVbaModuleSource(
+				splitVbaModuleSource(module.source).header,
+				this.#parse(module).info.code,
+			),
 		}));
 	}
 
@@ -196,13 +279,14 @@ export class VbaProjectModel {
 		this.#checkSource(module.source, undefined);
 		this.#project.modules.push(module);
 		this.#changed = true;
+		this.#editRevision++;
 		return this.#parse(module).info;
 	}
 
 	/** Renames a standard, class or form module. */
 	renameModule(name: string, newName: string): VbaModuleInfo {
 		this.#editable();
-		const module = this.#require(name);
+		const module = this.#writable(name);
 		if (module.kind === 'document')
 			throw new VbaModelError(
 				'unsupported-module',
@@ -210,21 +294,38 @@ export class VbaProjectModel {
 			);
 		if (module.name === newName) return this.#parse(module).info;
 		this.#checkName(newName, module.name);
+		// The codec renames a designer's storage and workspace entry too. Stage the metadata
+		// separately so a code-page or size rejection never leaves half a rename in memory.
+		const pending = {
+			...this.#project,
+			modules: this.#project.modules.map((item) => (item === module ? { ...item } : item)),
+			workspace: [...this.#project.workspace],
+			preserved: this.#project.preserved.map((entry) => ({ ...entry, path: [...entry.path] })),
+		};
+		let renamed: CodecModule;
 		try {
-			renameVbaModule(this.#project, module.name, newName);
+			renamed = renameVbaModule(pending, module.name, newName);
+			if (module.kind === 'designer')
+				requireDesignerRename(this.#project, pending, module, renamed);
 		} catch (error) {
 			throw codecError(error);
 		}
-		this.#checkSource(module.source, module);
+		this.#checkSource(renamed.source, module);
+		this.#project.modules = pending.modules;
+		this.#project.workspace = pending.workspace;
+		this.#project.preserved = pending.preserved;
+		const history = this.#history.get(module);
+		if (history) this.#history.set(renamed, history);
 		this.#parsed.delete(module);
 		this.#changed = true;
-		return this.#parse(module).info;
+		this.#editRevision++;
+		return this.#parse(renamed).info;
 	}
 
 	/** Removes a standard, class or form module (a form with its designer storage). */
 	removeModule(name: string): void {
 		this.#editable();
-		const module = this.#require(name);
+		const module = this.#writable(name);
 		if (module.kind === 'document')
 			throw new VbaModelError('unsupported-module', 'A document module cannot be removed.');
 		try {
@@ -234,28 +335,71 @@ export class VbaProjectModel {
 		}
 		this.#parsed.delete(module);
 		this.#changed = true;
+		this.#editRevision++;
 	}
 
 	/** Replaces the code of a module (the header attributes are kept). */
-	setModuleCode(name: string, code: string): VbaModuleInfo {
+	setModuleCode(name: string, code: string, edit?: ProcedureEdit): VbaModuleInfo {
 		this.#editable();
-		const module = this.#require(name);
-		if (module.readOnly)
-			throw new VbaModelError('read-only-module', `The module ${module.name} is read-only.`);
+		const module = this.#writable(name);
 		this.#checkCode(code);
-		const source = splitVbaModuleSource(module.source).header + normalizeVbaCode(code);
+		const parsed = this.#parse(module);
+		const normalized = normalizeVbaCode(code);
+		if (normalized === normalizeVbaCode(parsed.info.code)) return parsed.info;
+		const history = this.#history.get(module) ?? new ProcedureHistory();
+		this.#history.set(module, history);
+		const body = parsed.attributes.withCode(normalized, this.#limits.maxModuleChars, history, edit);
+		return this.#replace(
+			module,
+			joinVbaModuleSource(splitVbaModuleSource(module.source).header, body),
+		);
+	}
+
+	#replace(module: CodecModule, source: string): VbaModuleInfo {
 		if (source === module.source) return this.#parse(module).info;
 		this.#checkSource(source, module);
 		module.source = source;
+		if (this.host === 'excel') this.#worksheets.edited(module);
 		this.#parsed.delete(module);
 		this.#changed = true;
+		this.#editRevision++;
 		return this.#parse(module).info;
+	}
+
+	/** A binary workbook copy keeps the original document modules and host bindings.
+	 * No new projects, parked edits or invalidated signature can be represented here. */
+	binaryWorkbookReplacement(current: Uint8Array): Uint8Array {
+		return this.binaryProjectReplacement('excel', current);
+	}
+
+	/** A converted package must still be bound to this binary source. */
+	binaryProjectReplacement(host: 'word' | 'excel', current: Uint8Array): Uint8Array {
+		if (
+			this.host !== host ||
+			this.locked ||
+			this.signature.signed ||
+			this.#worksheets.changed ||
+			this.hasDetachedWorksheetEdits ||
+			!matchesProjectSource(this, current)
+		)
+			throw new VbaModelError(
+				'invalid-argument',
+				'The binary Office file cannot accept this VBA project.',
+			);
+		return this.changed ? this.toBytes() : new Uint8Array(current);
 	}
 
 	/** The project as `vbaProject.bin` bytes. */
 	toBytes(): Uint8Array {
+		if (this.hasDetachedWorksheetEdits)
+			throw new VbaModelError(
+				'unsupported-module',
+				'Restore the worksheet with unsaved VBA changes before exporting.',
+			);
 		try {
-			return writeVbaProject(this.#project);
+			const bytes = writeVbaProject(this.#project);
+			if (this.changed) requireProjectContents(this.#project, bytes, this.#limits);
+			return bytes;
 		} catch (error) {
 			throw codecError(error);
 		}
@@ -266,9 +410,11 @@ export class VbaProjectModel {
 		return this.#project.modules.find((module) => module.name.toLowerCase() === key);
 	}
 
-	#require(name: string): CodecModule {
+	#writable(name: string): CodecModule {
 		const module = this.#find(name);
 		if (!module) throw new VbaModelError('unknown-module', `There is no module named ${name}.`);
+		if (module.readOnly)
+			throw new VbaModelError('read-only-module', `The module ${module.name} is read-only.`);
 		return module;
 	}
 
@@ -276,12 +422,14 @@ export class VbaProjectModel {
 		const cached = this.#parsed.get(module);
 		if (cached && cached.source === module.source) return cached;
 		const { attributes, code } = splitVbaModuleSource(module.source);
+		const hidden = new VbaProcedureAttributes(code);
 		const parsed: Parsed = {
 			source: module.source,
+			attributes: hidden,
 			info: {
 				name: module.name,
 				kind: MODULE_KIND[module.kind],
-				code,
+				code: hidden.code,
 				attributes,
 				readOnly: module.readOnly,
 			},
@@ -302,7 +450,8 @@ export class VbaProjectModel {
 	}
 
 	#nameScope(except?: string) {
-		return moduleNameScope(this.#project, this.host, except);
+		const scope = moduleNameScope(this.#project, this.host, except);
+		return { ...scope, modules: [...(scope.modules ?? []), ...this.#worksheets.parkedNames()] };
 	}
 
 	#checkName(name: string, except?: string): void {

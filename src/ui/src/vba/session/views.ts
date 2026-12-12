@@ -42,6 +42,9 @@ export function macrosModel(
 		name: macro.name,
 		qualifiedName: macro.qualifiedName,
 		module: macro.module,
+		...(macro.description ? { description: macro.description } : {}),
+		...(macro.shortcut ? { shortcut: macro.shortcut } : {}),
+		...(project?.module(macro.module)?.readOnly ? { readOnly: true } : {}),
 	}));
 	return {
 		macros,
@@ -49,7 +52,8 @@ export function macrosModel(
 		scope: 'document',
 		canRun: ability.canRun,
 		canEdit: ability.canEdit,
-		hasOptions: false,
+		hasOptions: Boolean(project),
+		hasShortcuts: project?.host === 'excel',
 		...(ability.runReason ? { disabledReason: ability.runReason } : {}),
 		...(ability.editReason ? { editDisabledReason: ability.editReason } : {}),
 	};
@@ -121,6 +125,7 @@ export function editorProject(
 			name: module.name,
 			kind: module.kind,
 			source: module.code,
+			...(module.readOnly ? { readOnly: true } : {}),
 			procedures: proceduresOf(project, module.name),
 			diagnostics: diagnostics.get(module.name.toLowerCase()) ?? [],
 		})),

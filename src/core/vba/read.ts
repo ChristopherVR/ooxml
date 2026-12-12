@@ -7,6 +7,7 @@
 import { VbaError, readVbaProject as readCodecProject } from '@christophervr/ole2/vba';
 import {
 	inspectVbaPackage,
+	mapPackageReader,
 	zipPackageReader,
 	type VbaPackageInfo,
 	type VbaSuspicion,
@@ -105,18 +106,54 @@ export function readVbaProjectBin(
 	}
 	return {
 		status: 'ok',
-		project: projectModel({
-			project,
-			host: options.host,
-			limits,
-			signature: options.signature ?? UNSIGNED,
-			created: false,
-		}),
+		project: projectModel(
+			{
+				project,
+				host: options.host,
+				limits,
+				signature: options.signature ?? UNSIGNED,
+				created: false,
+			},
+			bytes,
+		),
 	};
 }
 
-/** The host a package's main part belongs to, when it is an Office one. */
-const hostOf = (info: VbaPackageInfo): VbaHostProduct | undefined => info.product;
+async function readInspectedProject(
+	info: VbaPackageInfo,
+	part: (name: string) => Uint8Array | undefined | Promise<Uint8Array | undefined>,
+	limits: VbaModelLimits,
+): Promise<VbaProjectRead> {
+	if (!info.hasProject && !info.suspicious) return { status: 'none' };
+	if (!info.trusted || info.suspicious || !info.partName || !info.product)
+		return {
+			status: 'untrusted',
+			suspicion: info.suspicion,
+			message: 'The package does not declare a trusted VBA project.',
+		};
+	const bytes = await part(info.partName);
+	if (!bytes) return unreadable(new Error('The VBA project part is missing.'));
+	return readVbaProjectBin(bytes, {
+		host: info.product,
+		limits,
+		signature: { signed: info.signed, parts: info.signatureParts },
+	});
+}
+
+/** For a loader that already opened the archive, including a decrypted workbook. Inspect
+ * the source relationships directly, before any save can rewrite the package. */
+export async function readVbaProjectParts(
+	parts: ReadonlyMap<string, Uint8Array>,
+	options: Omit<ReadVbaProjectOptions, 'zip'> = {},
+): Promise<VbaProjectRead> {
+	const limits = resolveVbaModelLimits(options.limits);
+	try {
+		const info = await inspectVbaPackage(mapPackageReader(parts), options.mainPart);
+		return await readInspectedProject(info, (name) => parts.get(name), limits);
+	} catch (error) {
+		return unreadable(error);
+	}
+}
 
 /**
  * Reads the project of an Office package (`.xlsm`, `.docm`, `.pptm`, `.vsdm` and their template
@@ -129,32 +166,14 @@ export async function readVbaProject(
 ): Promise<VbaProjectRead> {
 	const limits = resolveVbaModelLimits(options.limits);
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-	let info: VbaPackageInfo;
-	let project: Uint8Array | undefined;
 	try {
 		const zip = await openZip(bytes, {
 			...options.zip,
 			maxEntryBytes: Math.min(options.zip?.maxEntryBytes ?? Infinity, limits.maxProjectBytes),
 		});
-		info = await inspectVbaPackage(zipPackageReader(zip), options.mainPart);
-		// A project part nothing relates is inert (a save keeps it as an unknown part): not a project.
-		if (!info.hasProject) return { status: 'none' };
-		if (!info.trusted || !info.partName)
-			return {
-				status: 'untrusted',
-				suspicion: info.suspicion,
-				message:
-					'The file holds VBA code its file type does not declare as runnable; it is never shown nor run.',
-			};
-		project = await zip.file(info.partName)?.async('uint8array');
+		const info = await inspectVbaPackage(zipPackageReader(zip), options.mainPart);
+		return await readInspectedProject(info, (name) => zip.file(name)?.async('uint8array'), limits);
 	} catch (error) {
 		return unreadable(error);
 	}
-	const host = hostOf(info);
-	if (!project || !host) return { status: 'none' };
-	return readVbaProjectBin(project, {
-		host,
-		limits,
-		signature: { signed: info.signed, parts: info.signatureParts },
-	});
 }

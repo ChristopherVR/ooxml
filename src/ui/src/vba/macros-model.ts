@@ -118,6 +118,7 @@ export function macrosCommands(
 	const editReason = model.editDisabledReason ?? model.disabledReason ?? t('macrosDisabled');
 	const editable = (needsMatch: boolean): VbaCommandState => {
 		if (!model.canEdit) return off(editReason);
+		if (needsMatch && match?.readOnly) return off();
 		return needsMatch && !match ? off() : on;
 	};
 	let create: VbaCommandState;

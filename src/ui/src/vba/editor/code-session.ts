@@ -26,13 +26,19 @@ export interface CodeSessionHost {
 	readonly area: HTMLTextAreaElement | null;
 	readonly readOnly: boolean;
 	/** Called after every edit. */
-	changed(): void;
+	changed(history?: CodeHistoryStep): void;
+}
+
+export interface CodeHistoryStep {
+	readonly token: object;
+	readonly undo: boolean;
 }
 
 /** The text and selection a composition (an input method) started from. */
 interface Composition {
 	text: string;
 	before: readonly [number, number];
+	token: object;
 }
 
 /** Whether `text` is one character (code point): a typed letter, or an emoji typed as one. */
@@ -43,6 +49,7 @@ export function oneCharacter(text: string): boolean {
 export class CodeSession {
 	readonly buffer = new CodeBuffer();
 	readonly history = new CodeHistory();
+	private readonly tokens = new WeakMap<CodeEdit, object>();
 	private composing: Composition | null = null;
 
 	constructor(private readonly host: CodeSessionHost) {}
@@ -68,13 +75,24 @@ export class CodeSession {
 		};
 		this.write(edit);
 		this.history.push(edit, false);
-		this.host.changed();
+		this.changed(edit);
+	}
+
+	private changed(edit: CodeEdit, undo = false): void {
+		// Only a deletion can remove procedure metadata. Its token lives
+		// exactly as long as the history entry, including across redo.
+		if (!edit.removed && !this.composing) return this.host.changed();
+		const token = this.composing?.token ?? this.tokens.get(edit) ?? {};
+		this.tokens.set(edit, token);
+		this.host.changed({ token, undo });
 	}
 
 	undo(): void {
+		if (!this.host.area || this.host.readOnly) return;
 		this.travel(this.history.undo(), true);
 	}
 	redo(): void {
+		if (!this.host.area || this.host.readOnly) return;
 		this.travel(this.history.redo(), false);
 	}
 
@@ -87,7 +105,7 @@ export class CodeSession {
 			before: edit.after,
 			after: back ? edit.before : edit.after,
 		});
-		this.host.changed();
+		this.changed(edit, back);
 	}
 
 	/** Apply an edit to the textarea (only the changed range) and to the buffer. */
@@ -100,7 +118,7 @@ export class CodeSession {
 		area.setSelectionRange(edit.after[0], edit.after[1]);
 		this.buffer.apply(edit);
 		// A composition records only what it typed itself.
-		if (this.composing) this.composing = { text: this.buffer.text, before: edit.after };
+		if (this.composing) this.composing = { text: this.buffer.text, before: edit.after, token: {} };
 	}
 
 	/**
@@ -113,7 +131,7 @@ export class CodeSession {
 		if (!edit) return false;
 		if (!this.composing)
 			this.history.push(edit, event.inputType === 'insertText' && oneCharacter(edit.inserted));
-		this.host.changed();
+		this.changed(edit);
 		return true;
 	}
 
@@ -126,7 +144,11 @@ export class CodeSession {
 		if (!area) return;
 		if (event.type === 'compositionstart') {
 			this.history.seal();
-			this.composing = { text: this.buffer.text, before: [area.selectionStart, area.selectionEnd] };
+			this.composing = {
+				text: this.buffer.text,
+				before: [area.selectionStart, area.selectionEnd],
+				token: {},
+			};
 			return;
 		}
 		const start = this.composing;
@@ -134,10 +156,13 @@ export class CodeSession {
 		if (!start) return;
 		// Browsers send the last stage's input before or after compositionend: take it now, and a
 		// later input event finds nothing left to do.
-		if (this.take(before)) this.host.changed();
+		if (this.take(before)) this.host.changed({ token: start.token, undo: false });
 		const after: [number, number] = [area.selectionStart, area.selectionEnd];
 		const edit = inputEdit(start.text, this.buffer.text, start.before, after);
-		if (edit) this.history.push(edit, false);
+		if (edit) {
+			this.tokens.set(edit, start.token);
+			this.history.push(edit, false);
+		}
 	}
 
 	/** Bring the buffer up to the textarea's text; the edit, or null when nothing changed. */

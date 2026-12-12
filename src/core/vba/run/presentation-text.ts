@@ -1,0 +1,134 @@
+import { VbaHostError, type VbaHostObjects } from './host-objects';
+import { officeIndex, officeLong, officeText } from './office';
+import type { VbaOfficeShape } from './office-documents';
+import type { VbaWireObject, VbaWireValue } from './wire';
+import { TextSpanHistory } from './word-story';
+
+type Unit = 'Characters' | 'Paragraphs' | 'Words';
+const units: Unit[] = ['Characters', 'Paragraphs', 'Words'];
+
+function optional(value: VbaWireValue | undefined): number | undefined {
+	return !value || value.t === 'missing' ? undefined : officeIndex(value);
+}
+
+/** The separator belongs to the preceding word or paragraph. Locate a window
+ * with a single pass, without allocating an array per character or word. */
+function subset(text: string, unit: Unit, first?: number, length?: number) {
+	if ((first !== undefined && first < 1) || (length !== undefined && length < 0))
+		throw new VbaHostError(5);
+	const offset = (first ?? 1) - 1;
+	const size = length ?? (first === undefined ? text.length : 1);
+	if (unit === 'Characters') {
+		const start = Math.min(offset, Math.max(0, text.length - 1));
+		const end = Math.min(start + size, text.length);
+		return { start, end, count: end - start };
+	}
+	const pattern = unit === 'Paragraphs' ? /[^\r]*\r|[^\r]+$/gu : /\S+\s*|\s+/gu;
+	let start = 0;
+	let count = 0;
+	let end = 0;
+	for (const match of text.matchAll(pattern)) {
+		if (count <= offset) start = match.index;
+		if (count >= offset + size) break;
+		end = match.index + match[0].length;
+		count++;
+	}
+	return {
+		start,
+		end: size === 0 ? start : end,
+		count: size === 0 || !count ? 0 : Math.max(1, count - offset),
+	};
+}
+
+function normalized(text: string): string {
+	if (text.length > 1_000_000) throw new VbaHostError(7);
+	return text.replace(/\r?\n/g, '\r');
+}
+
+export function presentationTextRanges(objects: VbaHostObjects, writable: boolean) {
+	objects.defineClass({
+		name: 'TextRange',
+		defaultMember: 'Text',
+		members: [
+			{ name: 'Text', get: true, let: writable },
+			{ name: 'Start', get: true },
+			{ name: 'Length', get: true },
+			{ name: 'Count', get: true },
+			...units.map((name) => ({ name, get: true, params: ['Start', 'Length'] })),
+			...(writable
+				? [
+						{ name: 'InsertBefore', get: true, params: ['NewText'] },
+						{ name: 'InsertAfter', get: true, params: ['NewText'] },
+						{ name: 'Delete', call: true },
+					]
+				: []),
+		],
+	});
+	// A collection lookup can return a fresh wrapper for the same live shape.
+	// Key by the accepted shape revision and migrate it only for this run's own edits.
+	const histories = new WeakMap<object, TextSpanHistory>();
+	return (item: VbaOfficeShape) => {
+		const text = () => normalized(item.text ?? '');
+		const revision = item.revision?.() ?? item;
+		const history =
+			histories.get(revision) ??
+			new TextSpanHistory({
+				text,
+				...(item.revision && { revision: item.revision }),
+			});
+		histories.set(revision, history);
+		const range = (from: number, to: number, unit?: Unit): VbaWireObject => {
+			const span = history.track(from, to);
+			const edit = async (
+				kind: 'InsertAfter' | 'InsertBefore' | 'Text',
+				value: VbaWireValue | undefined,
+				signal?: AbortSignal,
+			) => {
+				if (!item.replaceText || !writable) throw new VbaHostError(70);
+				if (value && value.t !== 'missing' && value.t !== 'string') throw new VbaHostError(13);
+				const replacement = normalized(value?.t === 'string' ? value.v : '');
+				const old = span.read();
+				const start = kind === 'InsertAfter' ? old.end : old.start;
+				const end = kind === 'InsertBefore' ? old.start : old.end;
+				const original = text();
+				const result = original.slice(0, start) + replacement + original.slice(end);
+				if (result.length > 1_000_000) throw new VbaHostError(7);
+				const next = start + replacement.length;
+				if (result !== original) {
+					const before = item.revision?.() ?? item;
+					await item.replaceText(result, signal);
+					if (signal?.aborted || text() !== result) throw new VbaHostError(424);
+					const accepted = item.revision?.() ?? item;
+					if (before !== accepted) histories.delete(before);
+					histories.set(accepted, history);
+					history.accept({ start, end }, next);
+					span.set({ start: old.start, end: old.end + next - end });
+				}
+				return { start, next };
+			};
+			return objects.add('TextRange', {
+				get(member, args, signal) {
+					if (member === 'InsertBefore' || member === 'InsertAfter')
+						return edit(member, args[0], signal).then(({ start, next }) => range(start, next));
+					const { start, end } = span.read();
+					if (member === 'Start') return officeLong(start + 1);
+					if (member === 'Length') return officeLong(end - start);
+					const value = text().slice(start, end);
+					if (member === 'Text') return officeText(value);
+					if (member === 'Count') return officeLong(unit ? subset(value, unit).count : 1);
+					const part = subset(value, member as Unit, optional(args[0]), optional(args[1]));
+					return range(start + part.start, start + part.end, member as Unit);
+				},
+				async let(_member, _args, value, signal) {
+					if (value.t !== 'string') throw new VbaHostError(13);
+					await edit('Text', value, signal);
+				},
+				async call(_member, _args, signal) {
+					await edit('Text', undefined, signal);
+					return undefined;
+				},
+			});
+		};
+		return range(0, text().length);
+	};
+}

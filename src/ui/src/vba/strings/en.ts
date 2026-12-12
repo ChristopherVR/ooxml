@@ -41,6 +41,8 @@ export const vbaStringsEn = {
 	shortcutCtrlShift: 'Ctrl+Shift+',
 	shortcutHint: 'Type one letter. An uppercase letter adds Shift.',
 	invalidShortcut: 'The shortcut key must be a single letter.',
+	cannotDeleteMacro: 'The end of this macro is unclear. Open the VBA editor to remove it.',
+	shortcutInUse: 'Another macro already uses this shortcut.',
 	// Editor
 	editorTitle: 'Visual Basic Editor',
 	editorTitleProject: 'Visual Basic Editor - {project}',
@@ -148,10 +150,11 @@ export const vbaStringsEn = {
 	groupClassModules: 'Class Modules',
 	saveMacrosTitle: 'Keep the macros?',
 	saveMacrosMessage:
-		'This file now has a VBA project, which its current file type cannot hold. Save it as a macro-enabled file (.{extension})? Choose No to save it without the macros.',
+		'This file now has a VBA project, which its current file type cannot hold. Save it as a macro-enabled file (.{extension})?',
 	noticeSignaturesRemoved: 'The VBA project changed, so its digital signature was removed.',
 	noticeMacroEnabled: 'The file was saved as a macro-enabled file (.{extension}).',
 	noticeMacrosDropped: 'The file was saved without its macros.',
+	saveCancelled: 'Save cancelled. Your macros are still in the open document.',
 	...MACRO_SECURITY_COPY['en'],
 	// MsgBox icons (spoken, never shown)
 	iconCritical: 'Error',

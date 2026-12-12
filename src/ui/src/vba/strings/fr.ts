@@ -39,6 +39,9 @@ export const vbaStringsFr: VbaUiStrings = {
 	shortcutCtrlShift: 'Ctrl+Maj+',
 	shortcutHint: 'Tapez une lettre. Une majuscule ajoute Maj.',
 	invalidShortcut: 'La touche de raccourci doit être une seule lettre.',
+	cannotDeleteMacro:
+		'La fin de cette macro est incertaine. Ouvrez l’éditeur VBA pour la supprimer.',
+	shortcutInUse: 'Une autre macro utilise déjà ce raccourci.',
 	editorTitle: 'Éditeur Visual Basic',
 	editorTitleProject: 'Éditeur Visual Basic - {project}',
 	toolbar: 'Standard',
@@ -146,11 +149,12 @@ export const vbaStringsFr: VbaUiStrings = {
 	groupClassModules: 'Modules de classe',
 	saveMacrosTitle: 'Conserver les macros ?',
 	saveMacrosMessage:
-		"Ce fichier contient maintenant un projet VBA, que son type de fichier actuel ne peut pas contenir. L'enregistrer comme fichier prenant en charge les macros (.{extension}) ? Choisissez Non pour l'enregistrer sans les macros.",
+		"Ce fichier contient maintenant un projet VBA, que son type de fichier actuel ne peut pas contenir. L'enregistrer comme fichier prenant en charge les macros (.{extension}) ?",
 	noticeSignaturesRemoved: 'Le projet VBA a changé : sa signature numérique a été supprimée.',
 	noticeMacroEnabled:
 		'Le fichier a été enregistré comme fichier prenant en charge les macros (.{extension}).',
 	noticeMacrosDropped: 'Le fichier a été enregistré sans ses macros.',
+	saveCancelled: 'Enregistrement annulé. Vos macros restent dans le document ouvert.',
 	...MACRO_SECURITY_COPY['fr'],
 	iconCritical: 'Erreur',
 	iconQuestion: 'Question',

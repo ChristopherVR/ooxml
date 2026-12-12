@@ -20,6 +20,7 @@ export interface MacroOptionsDraft {
 }
 
 export interface MacroOptionsActions {
+	hasShortcuts?: boolean;
 	change(draft: MacroOptionsDraft): void;
 	save(draft: MacroOptionsDraft): void;
 	cancel(): void;
@@ -60,43 +61,54 @@ function optionsBody(draft: MacroOptionsDraft, t: VbaTranslate, actions: MacroOp
 		actions.save(draft);
 	};
 	return html`<div class="options"
-			><p class="options-macro">${t('optionsMacro', { name: draft.macro.name })}</p
-			><label for="shortcut">${t('shortcutKey')}</label
-			><div class="shortcut"
-				><span id="shortcut-prefix">${shortcutPrefix(draft.shortcut, t)}</span
-				><input
-					id="shortcut"
-					type="text"
-					maxlength="1"
-					autocomplete="off"
-					spellcheck="false"
-					aria-describedby=${draft.error ? 'shortcut-prefix shortcut-hint shortcut-error' : 'shortcut-prefix shortcut-hint'}
-					aria-invalid=${draft.error ? 'true' : 'false'}
-					.value=${live(draft.shortcut)}
-					@input=${(event: Event) =>
-						actions.change({
-							...draft,
-							shortcut: (event.target as HTMLInputElement).value,
-							error: '',
-						})}
-					@keydown=${(event: KeyboardEvent) => {
-						if (event.key === 'Enter' && !event.isComposing) {
-							event.preventDefault();
-							submit();
-						}
-					}} /></div
-			><p id="shortcut-hint" class="hint">${t('shortcutHint')}</p>${
-				draft.error
-					? html`<p id="shortcut-error" class="error" role="alert">${draft.error}</p>`
-					: nothing
+			><p class="options-macro">${t('optionsMacro', { name: draft.macro.name })}</p>${
+				actions.hasShortcuts === false
+					? nothing
+					: html`<label for="shortcut">${t('shortcutKey')}</label
+							><div class="shortcut"
+								><span id="shortcut-prefix">${shortcutPrefix(draft.shortcut, t)}</span
+								><input
+									id="shortcut"
+									type="text"
+									maxlength="1"
+									autocomplete="off"
+									spellcheck="false"
+									aria-describedby=${draft.error ? 'shortcut-prefix shortcut-hint shortcut-error' : 'shortcut-prefix shortcut-hint'}
+									aria-invalid=${draft.error ? 'true' : 'false'}
+									.value=${live(draft.shortcut)}
+									@input=${(event: Event) =>
+										actions.change({
+											...draft,
+											shortcut: (event.target as HTMLInputElement).value,
+											error: '',
+										})}
+									@keydown=${(event: KeyboardEvent) => {
+										if (event.key === 'Enter' && !event.isComposing) {
+											event.preventDefault();
+											submit();
+										}
+									}} /></div
+							><p id="shortcut-hint" class="hint">${t('shortcutHint')}</p>${
+								draft.error
+									? html`<p id="shortcut-error" class="error" role="alert">${draft.error}</p>`
+									: nothing
+							}`
 			}<label for="options-description">${t('description')}</label
-			><textarea
+			><input
 				id="options-description"
-				rows="4"
+				type="text"
+				@keydown=${(event: KeyboardEvent) => {
+					if (event.key === 'Enter' && !event.isComposing) {
+						event.preventDefault();
+						submit();
+					}
+				}}
 				.value=${live(draft.description)}
 				@input=${(event: Event) =>
-					actions.change({ ...draft, description: (event.target as HTMLTextAreaElement).value })}
-			></textarea></div
+					actions.change({
+						...draft,
+						description: (event.target as HTMLInputElement).value,
+					})} /></div
 		><button slot="footer" type="button" class="primary" data-command="options-ok" @click=${submit}
 			>${t('ok')}</button
 		><button
