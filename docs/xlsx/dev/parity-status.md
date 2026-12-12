@@ -111,6 +111,8 @@ Excel options, interactions or visual details in that area are implemented.
    magnitude limit, without applying that text limit to worksheet numbers.
    Desktop checks for `IMDIV` also cover finite quotients at extreme scales and tiny nonzero
    coefficients, without extending that result to the rest of the complex functions.
+   Saved and reopened Excel 16 workbooks verify `IMSUB` for tiny nonzero coefficients, text
+   precision, mixed suffixes, and overflow that affects only one result coefficient.
 8. Filter and sort. The sheet AutoFilter header cells have a drop-down (`grid/filter-buttons.ts`,
    `grid/filter-menu.ts`): Sort, Clear Filter From, Filter by Color (cell fill and font),
    Text / Number / Date Filters with the Custom AutoFilter and Top 10 dialogs, Above and Below

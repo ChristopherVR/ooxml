@@ -49,8 +49,9 @@ export function parseComplex(value: Scalar, read: (text: string) => number = Num
 
 /** 15 significant digits, with Excel's `E+05` exponent form. */
 function digits(n: number, explicit: boolean): string {
-	const rounded = Number(n.toPrecision(15));
-	let text = rounded.toString();
+	const precision = n.toPrecision(15);
+	const rounded = Number(precision);
+	let text = Number.isFinite(n) && !Number.isFinite(rounded) ? precision : rounded.toString();
 	if (explicit && rounded !== 0 && Math.abs(rounded) < 1) {
 		const [mantissa = '', exponent] = rounded.toExponential().split('e');
 		const negative = mantissa.startsWith('-');
@@ -86,7 +87,7 @@ const polar = (r: number, theta: number, s: ComplexSuffix): Complex =>
 
 const MIN_NORMAL = 2.2250738585072014e-308;
 
-function readConjugateCoefficient(text: string): number {
+function readExcelCoefficient(text: string): number {
 	const [mantissa = '', exponent = '0'] = text.split(/[eE]/);
 	const negative = mantissa.startsWith('-');
 	const [whole = '', fraction = ''] = mantissa.replace(/^[+-]/, '').split('.');
@@ -98,6 +99,11 @@ function readConjugateCoefficient(text: string): number {
 	// Excel reads at most 15 significant digits of a text coefficient without rounding up.
 	const digits = significand.slice(0, 15);
 	return Number(`${negative ? '-' : ''}${digits}e${magnitude - digits.length + 1}`);
+}
+
+function readSubtractionCoefficient(text: string): number {
+	const value = readExcelCoefficient(text);
+	return Math.abs(value) <= MIN_NORMAL ? 0 : value;
 }
 
 function divide(a: Complex, b: Complex): Complex {
@@ -241,7 +247,7 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 	),
 	spec('IMCONJUGATE', C, 'IMCONJUGATE(inumber)', 'The complex conjugate.', 1, 1, (args) => {
 		const input = scalar(args[0]);
-		const { re, im, suffix } = parseComplex(input, readConjugateCoefficient);
+		const { re, im, suffix } = parseComplex(input, readExcelCoefficient);
 		if (typeof input === 'number' && re < 0 && re >= -MIN_NORMAL) return '-0';
 		// Negation introduces no roundoff noise, so even small nonzero components are meaningful.
 		return formatCoefficients(
@@ -322,9 +328,15 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 		2,
 		2,
 		(args) => {
-			const a = parseComplex(scalar(args[0]));
-			const b = parseComplex(scalar(args[1]));
-			return formatComplex(make(a.re - b.re, a.im - b.im, joined(a, b, ERR.NUM)));
+			const a = parseComplex(scalar(args[0]), readSubtractionCoefficient);
+			const b = parseComplex(scalar(args[1]), readSubtractionCoefficient);
+			const suffix = joined(a, b, ERR.NUM);
+			const re = a.re - b.re;
+			const im = a.im - b.im;
+			const r = Number.isFinite(re) && Math.abs(re) > MIN_NORMAL ? re : 0;
+			const i = Number.isFinite(im) && Math.abs(im) > MIN_NORMAL ? im : 0;
+			// Excel flushes each out-of-range result independently. A real subnormal keeps its sign.
+			return i === 0 && re < 0 && re >= -MIN_NORMAL ? '-0' : formatCoefficients(r, i, suffix, true);
 		},
 	),
 ];
