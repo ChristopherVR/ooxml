@@ -1719,8 +1719,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### File format and preservation
 
-- [ ] **P2** `w:shadow` on table cell borders and page borders is not modeled, drawn or written
-      back when those borders are rewritten; only paragraph borders keep it (issue 377).
+- [x] **P2** `w:shadow` on table cell borders and page borders was not modeled, drawn or written
+      back when those borders were rewritten (issue 377): table, cell and page border sides now
+      read it, keep it when that side or another is rewritten, write it for a new side, and draw it
+      to the right and below in Print Layout and the PDF export. Evidence:
+      `src/core/docx/border-shadow-round-trip.test.ts`, `src/ui/src/docx/page-borders.test.ts`,
+      `src/core/docx/pdf-export/export-pdf-graphics.test.ts`.
 - [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are not drawn: Word downloads
       them on open, the Word packages never do
       ([powerpoint-external-content.md](../shared/external-content.md), observed 2026-11-19).

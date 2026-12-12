@@ -1306,4 +1306,24 @@ describe('exportDocxPdf graphics', () => {
 		// Word draws the 1.5 pt line from 46.5 to 48 pt: its inner edge 24 pt outside the 1 in margin.
 		expect(pdf.content).toContain('62 62 692 2 re\nf');
 	});
+
+	it('draws a page border w:shadow to the right and below the box (issue 377)', async () => {
+		const border = (shadow: boolean) =>
+			`w:val="single" w:sz="12" w:space="24" w:color="FF0000"${shadow ? ' w:shadow="1"' : ''}`;
+		const rects = async (shadow: boolean) => {
+			const { model } = await docx(para('x'), {
+				sectPr: `<w:pgBorders w:offsetFrom="page"><w:top ${border(false)}/><w:left ${border(false)}/><w:bottom ${border(shadow)}/><w:right ${border(shadow)}/></w:pgBorders>`,
+			});
+			return inspect((await exportDocxPdf(model, { measurer })).bytes).content.match(
+				/^[\d.]+ [\d.]+ [\d.]+ [\d.]+ re$/gm,
+			)!;
+		};
+		const plain = await rects(false);
+		const shadowed = await rects(true);
+		// The box is unchanged; two strips as wide as the line fall just outside its right and bottom.
+		for (const rect of plain) expect(shadowed).toContain(rect);
+		expect(shadowed.length - plain.length).toBe(2);
+		expect(shadowed).toContain('784 32 2 992 re');
+		expect(shadowed).toContain('34 1024 752 2 re');
+	});
 });

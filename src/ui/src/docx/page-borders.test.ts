@@ -51,6 +51,16 @@ describe('page border drawing', () => {
 		expect(pageBorderBox(page, { top: line, display: 'notFirstPage' })).toBeNull();
 		expect(pageBorderBox(page, { top: { style: 'none' } })).toBeNull();
 	});
+
+	it('casts a w:shadow to the right and below, as wide as the shadowed line (issue 377)', () => {
+		const box = { top: line, left: line, bottom: line, right: line };
+		expect(pageBorderBox(page, box)!.style.boxShadow).toBe('');
+		const shadowed = { ...line, shadow: true };
+		const both = pageBorderBox(page, { ...box, right: shadowed, bottom: shadowed })!;
+		expect(both.style.boxShadow).toBe('rgb(0, 0, 0) 1px 1px');
+		const right = pageBorderBox(page, { ...box, right: shadowed })!;
+		expect(right.style.boxShadow).toBe('rgb(0, 0, 0) 1px 0px');
+	});
 });
 
 function dialogFor(section: SectionProperties | undefined, canEdit = true) {
