@@ -11,6 +11,7 @@ import { rewriteFormulas } from './shift-formulas';
 import { rebaseRulesForDeletion } from './shift-rule-anchors';
 import { sweepingSlicers } from '../slicer/kept';
 import { shiftSheetContent } from './shift-sheet';
+import { shiftTableReferences } from './shift-table-references';
 
 /** Validates an inclusive axis span before opening an edit transaction. */
 function checkSpan(axis: Axis, at: number, count: number): void {
@@ -29,6 +30,7 @@ function checkSpan(axis: Axis, at: number, count: number): void {
 /** Applies an axis shift to a sheet and every formula in the workbook (no undo step). */
 export function applyAxisShift(ctx: EditContext, sheet: Worksheet, shift: AxisShift): void {
 	assertInsertFits(sheet, shift);
+	shiftTableReferences(ctx.workbook, sheet, shift);
 	rebaseRulesForDeletion(sheet, shift);
 	const spec = { sheet: sheet.name, axis: shift.axis, at: shift.at, count: shift.count };
 	rewriteFormulas(ctx.workbook, (formula, formulaSheet) =>

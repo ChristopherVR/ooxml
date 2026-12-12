@@ -234,6 +234,12 @@ function parsePrefix(c: Cursor, inParens: boolean): FormulaAst {
 			}
 			const args = parseArguments(c);
 			c.calls--;
+			if (token.prefix)
+				return {
+					type: 'invoke',
+					callee: { type: 'name', name: rawName, prefix: token.prefix },
+					args,
+				};
 			return { type: 'call', name: normalizeFunctionName(rawName), rawName, args };
 		}
 		case 'open': {

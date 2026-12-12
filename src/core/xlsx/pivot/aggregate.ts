@@ -4,7 +4,6 @@ import { validatePivotFields } from './data';
 import { pivotPageProjection, prependPivotPage } from './page-filter';
 import type { ColumnEntry } from './columns';
 import { nestedPivotGrid } from './nested';
-import { applyPivotCondition } from './condition';
 import { validatePivotCalculatedField } from './calculated';
 
 /**
@@ -38,7 +37,7 @@ export interface PivotGrid {
 export function pivotGrid(pivot: PivotTable): PivotGrid {
 	validatePivotFields(pivot);
 	validatePivotCalculatedField(pivot);
-	return prependPivotPage(nestedPivotGrid(applyPivotCondition(pivotPageProjection(pivot))), pivot);
+	return prependPivotPage(nestedPivotGrid(pivotPageProjection(pivot)), pivot);
 }
 
 export function pivotTableAt(sheet: Worksheet, at: CellAddress): PivotTable | undefined {

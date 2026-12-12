@@ -1,7 +1,7 @@
 import { boundingStart, cellKey } from '../address';
 import { forEachCellInRange, getValue } from '../cells';
 import { extendedConditionalFormulas } from '../conditional-extensions';
-import { compileFormulaTemplate, type FormulaTemplate } from '../formula/transform';
+import { compileRuleTemplate, type FormulaTemplate } from '../formula/transform';
 import { inTimePeriod } from '../time-period';
 import { iconIndex, literal, localTodaySerial, mergeDxf, scaleColor } from './cf-helpers';
 
@@ -135,7 +135,7 @@ export function createConditionalFormatEvaluator(
 				} else {
 					let tpl = templates!.get(formula);
 					if (!tpl) {
-						tpl = compileFormulaTemplate(formula);
+						tpl = compileRuleTemplate(formula);
 						templates!.set(formula, tpl);
 					}
 					moved = tpl.translate(dRow, dCol);
@@ -202,9 +202,11 @@ export function createConditionalFormatEvaluator(
 			}
 			case 'aboveAverage': {
 				if (typeof value !== 'number') return false;
-				const avg = stats(format).average;
-				if (rule.below) return rule.equalAverage ? value <= avg : value < avg;
-				return rule.equalAverage ? value >= avg : value > avg;
+				const range = stats(format);
+				const distance = rule.stdDev ? rule.stdDev * range.populationDeviation : 0;
+				const cutoff = range.average + (rule.below ? -distance : distance);
+				if (rule.below) return rule.equalAverage ? value <= cutoff : value < cutoff;
+				return rule.equalAverage ? value >= cutoff : value > cutoff;
 			}
 			case 'duplicateValues':
 			case 'uniqueValues': {

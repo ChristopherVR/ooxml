@@ -89,6 +89,14 @@ export function createWorkbook(options: CreateWorkbookOptions = {}): Workbook {
 	};
 }
 
+/** The nearest visible sheet to `index`, preferring the ones after it. */
+export function nearestVisible(workbook: Workbook, index: number): number {
+	for (let i = index; i < workbook.sheets.length; i++)
+		if (workbook.sheets[i]?.state === 'visible') return i;
+	for (let i = index - 1; i >= 0; i--) if (workbook.sheets[i]?.state === 'visible') return i;
+	return 0;
+}
+
 /** The sheet with `name` (case-insensitive, as Excel compares sheet names). */
 export const sheetByName = (workbook: Workbook, name: string): Worksheet | undefined =>
 	workbook.sheets.find((sheet) => sheet.name.toLowerCase() === name.toLowerCase());

@@ -1,10 +1,11 @@
-import { NS } from '../../xml/index';
+import { NS, buildXml, elements, parseXml } from '../../xml/index';
 import { formatAddress } from '../address';
 import type { Comment } from '../model';
 import { XML_HEADER, escapeText, tElement, xstring } from './xml-out';
 import type { PersonRegistry } from './comment-persons';
 import type { GridMetrics } from '../layout/metrics';
-import { noteBox } from './note-box';
+import { noteBox, savedNoteBox } from './note-box';
+import { richStringXml } from './shared-strings';
 import { ThreadedCommentsWriter, type ThreadedCommentOptions } from './threaded-comments';
 export { PersonRegistry } from './comment-persons';
 export { guidFrom } from './comment-ids';
@@ -24,17 +25,21 @@ function vmlShape(comment: Comment, index: number, id: number, grid?: GridMetric
 	// A legacy note's box holds its text; a threaded comment's fallback keeps Excel's fixed box.
 	const box =
 		grid && !comment.replies
-			? noteBox(grid, row, col, comment.text)
+			? (savedNoteBox(grid, comment) ?? noteBox(grid, row, col, comment.text))
 			: {
 					anchor: `${col + 1}, 15, ${Math.max(0, row - 1)}, 10, ${col + 3}, 15, ${row + 3}, 4`,
 					style: 'margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:59.25pt',
 				};
 	const { anchor } = box;
+	const flags = comment.replies ? undefined : comment.noteBox;
+	const move = flags?.move === false ? '' : '<x:MoveWithCells/>';
+	const size = flags?.size === false ? '' : '<x:SizeWithCells/>';
+	const visible = flags?.visible ? '<x:Visible/>' : '';
 	return (
-		`<v:shape id="_x0000_s${id}" type="#_x0000_t202" style="position:absolute;${box.style};z-index:${index + 1};visibility:hidden" fillcolor="#ffffe1" o:insetmode="auto">` +
+		`<v:shape id="_x0000_s${id}" type="#_x0000_t202" style="position:absolute;${box.style};z-index:${index + 1};visibility:${visible ? 'visible' : 'hidden'}" fillcolor="#ffffe1" o:insetmode="auto">` +
 		'<v:fill color2="#ffffe1"/><v:shadow on="t" color="black" obscured="t"/><v:path o:connecttype="none"/>' +
 		'<v:textbox style="mso-direction-alt:auto"><div style="text-align:left"></div></v:textbox>' +
-		`<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>${anchor}</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>${row}</x:Row><x:Column>${col}</x:Column></x:ClientData></v:shape>`
+		`<x:ClientData ObjectType="Note">${move}${size}<x:Anchor>${anchor}</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>${row}</x:Row><x:Column>${col}</x:Column>${visible}</x:ClientData></v:shape>`
 	);
 }
 
@@ -57,16 +62,31 @@ function vmlXml(comments: readonly Comment[], layout: VmlLayout, grid?: GridMetr
 		.join('');
 	const data = layout.blocks.join(',');
 	const base = layout.base;
-	if (base && /<\/xml>\s*$/.test(base)) {
-		let xml = /<o:idmap\b/.test(base)
-			? base.replace(/(<o:idmap\b[^>]*\bdata=")[^"]*"/, `$1${data}"`)
-			: base.replace(
-					/(<xml\b[^>]*>)/,
-					`$1<o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="${data}"/></o:shapelayout>`,
-				);
-		if (!/<v:shapetype\b[^>]*\bid="_x0000_t202"/.test(xml))
-			xml = xml.replace(/<\/xml>\s*$/, `${NOTE_SHAPETYPE}</xml>`);
-		return xml.replace(/<\/xml>\s*$/, `${shapes}</xml>`);
+	if (base) {
+		const doc = parseXml(base, { label: 'XLSX legacy drawing' });
+		const root = doc.documentElement;
+		if (root.localName !== 'xml') throw new Error('Cannot add notes to an unknown legacy drawing.');
+		let map = doc.getElementsByTagNameNS(NS.o, 'idmap')[0];
+		if (!map) {
+			const layout = doc.createElementNS(NS.o, 'o:shapelayout');
+			layout.setAttributeNS(NS.v, 'v:ext', 'edit');
+			map = doc.createElementNS(NS.o, 'o:idmap');
+			map.setAttributeNS(NS.v, 'v:ext', 'edit');
+			layout.appendChild(map);
+			root.insertBefore(layout, root.firstChild);
+		}
+		map.setAttribute('data', data);
+		const noteType = Array.from(doc.getElementsByTagNameNS(NS.v, 'shapetype')).some(
+			(node) => node.getAttribute('id') === '_x0000_t202',
+		);
+		// Import the generated shapes with their own namespaces. Existing drawings can use
+		// different prefixes and can have processing instructions after the closing element.
+		const additions = parseXml(
+			`<xml xmlns:v="${NS.v}" xmlns:o="${NS.o}" xmlns:x="${NS.xv}">${noteType ? '' : NOTE_SHAPETYPE}${shapes}</xml>`,
+		);
+		for (const node of elements(additions.documentElement))
+			root.appendChild(doc.importNode(node, true));
+		return buildXml(doc);
 	}
 	return (
 		`<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">` +
@@ -110,7 +130,14 @@ export function commentParts(
 				const fallback = `${THREADED_NOTE}${comment.text}${comment.replies.map((r) => `\nReply:\n    ${r.text}`).join('')}`;
 				return `<comment ref="${ref}" authorId="${authorId(`tc=${id}`)}" shapeId="0" xr:uid="${id}"><text>${tElement(fallback)}</text></comment>`;
 			}
-			return `<comment ref="${ref}" authorId="${authorId(comment.author)}" shapeId="0"><text><r>${tElement(comment.text)}</r></text></comment>`;
+			const runs = comment.richText;
+			const intact = !runs || runs.map((run) => run.text).join('') === comment.text;
+			const body = richStringXml(
+				comment.text,
+				intact && runs?.length ? runs : [{ text: comment.text }],
+				intact ? comment.phonetic : undefined,
+			);
+			return `<comment ref="${ref}" authorId="${authorId(comment.author)}" shapeId="0"><text>${body}</text></comment>`;
 		})
 		.join('');
 	const authorsXml = authors

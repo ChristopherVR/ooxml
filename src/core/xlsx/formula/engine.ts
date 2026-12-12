@@ -505,3 +505,12 @@ class Engine extends EngineStructure implements CalcEngine {
 export function createCalcEngine(workbook: Workbook, options: CalcEngineOptions = {}): CalcEngine {
 	return new Engine(workbook, options);
 }
+
+/** Match the engine's initial cache policy without evaluating a formula or invoking a provider. */
+export function needsStoredResult(workbook: Workbook) {
+	const host = new Engine(workbook, {});
+	return (formula: string, sheet: number, row: number, col: number): boolean => {
+		const parsed = host.parse(formula);
+		return parsed instanceof FormulaError || analyze(parsed, host, sheet, row, col).unsupported;
+	};
+}

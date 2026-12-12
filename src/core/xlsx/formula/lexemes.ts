@@ -247,7 +247,8 @@ export function readPrefix(
 	}
 	const sheetFrom = i;
 	while (i < source.length && isSheetCharCode(source.charCodeAt(i))) i++;
-	if (i === sheetFrom) return undefined;
+	// A workbook-scoped external name has a book prefix alone, e.g. [2]!TaxRate.
+	if (i === sheetFrom && !(ch === '[' && source[i] === '!')) return undefined;
 	let lastFrom = -1;
 	if (source[i] === ':') {
 		lastFrom = i + 1;

@@ -95,6 +95,14 @@ export interface EditorContext {
 	readonly root: ShadowRoot;
 	/** Undefined until a workbook is loaded. */
 	session(): EditSession | undefined;
+	/** Activate a worksheet button in the current document's enabled VBA session. */
+	runAssignedMacro?(name: string): boolean;
+	/** Qualified local names offered for assignment by the enabled workbook. */
+	buttonMacros?(): readonly string[] | undefined;
+	/** Includes a new VBA project that has not reached the source package yet. */
+	hasVbaEdits?(): boolean;
+	/** Resolve a Ctrl+letter shortcut in the enabled workbook only. */
+	macroShortcut?(key: string): string | undefined;
 	workbook(): Workbook | undefined;
 	activeSheet(): number;
 	setActiveSheet(index: number): void;

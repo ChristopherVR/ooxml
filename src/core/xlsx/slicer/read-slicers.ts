@@ -3,6 +3,7 @@ import type { Slicer, SlicerCache } from '../model';
 import { att, boolAttr, numAttr, selfContainedXml } from '../read/xml-util';
 
 export const TABLE_SLICER_URI = '{2F2917AC-EB37-4324-AD4E-5DD8C200BD13}';
+export const HIDE_NO_DATA_URI = '{470722E0-AACD-4C17-9CDC-17EF765DBC7E}';
 const X15 = 'http://schemas.microsoft.com/office/spreadsheetml/2010/11/main';
 
 const byLocal = (parent: XmlElement | null | undefined, local: string): XmlElement | undefined =>
@@ -59,7 +60,22 @@ export function parseSlicerCache(xml: string, partName: string): SlicerCache | u
 		'http://schemas.microsoft.com/office/spreadsheetml/2016/revision10',
 		'uid',
 	);
-	const common = { name, sourceName, partName, sourceXml: xml, ...(uid ? { uid } : {}) };
+	const list = byLocal(root, 'extLst');
+	const hidden =
+		list &&
+		elements(list).some(
+			(ext) =>
+				ext.getAttribute('uri') === HIDE_NO_DATA_URI &&
+				first(ext, 'slicerCacheHideItemsWithNoData', X15),
+		);
+	const common = {
+		name,
+		sourceName,
+		partName,
+		sourceXml: xml,
+		...(uid ? { uid } : {}),
+		...(hidden ? { hideNoData: true } : {}),
+	};
 	const data = byLocal(root, 'data');
 	const tabular = byLocal(data, 'tabular');
 	if (tabular) {
@@ -76,14 +92,11 @@ export function parseSlicerCache(xml: string, partName: string): SlicerCache | u
 		};
 		const order = att(tabular, 'sortOrder');
 		if (order === 'descending') cache.sortOrder = 'descending';
-		if (att(tabular, 'showMissing') === '0') cache.hideNoData = true;
-		const cross = att(tabular, 'crossFilter');
-		if (cross === 'none' || cross === 'showItemsWithNoData' || cross === 'showItemsWithDataAtTop')
-			cache.crossFilter = cross;
+		if (boolAttr(tabular, 'showMissing') === false) cache.showMissing = false;
+		readOrdering(cache, tabular);
 		return cache;
 	}
 	if (data) return undefined;
-	const list = byLocal(root, 'extLst');
 	const ext = list
 		? elements(list).find((node) => node.getAttribute('uri') === TABLE_SLICER_URI)
 		: undefined;
@@ -92,7 +105,15 @@ export function parseSlicerCache(xml: string, partName: string): SlicerCache | u
 	const column = numAttr(table, 'column');
 	if (!table || tableId === undefined || column === undefined) return undefined;
 	const cache: SlicerCache = { ...common, source: { kind: 'table', tableId, column } };
+	readOrdering(cache, table);
 	if (att(table, 'sortOrder') === 'descending') cache.sortOrder = 'descending';
 	if (elements(root).some((node) => node.localName === 'pivotTables')) return undefined;
 	return cache;
+}
+
+function readOrdering(cache: SlicerCache, source: XmlElement): void {
+	const cross = att(source, 'crossFilter');
+	if (cross === 'none' || cross === 'showItemsWithNoData' || cross === 'showItemsWithDataAtTop')
+		cache.crossFilter = cross;
+	if (boolAttr(source, 'customListSort') === false) cache.customListSort = false;
 }

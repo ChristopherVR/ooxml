@@ -7,14 +7,11 @@ import { foldChar, foldText } from '../text-compare';
 type Segment = (string | null)[];
 
 export interface Wildcard {
-	/** Whether the whole text matches the pattern (case-insensitive). */
+	/** Whether the whole text matches the pattern. */
 	test(text: string): boolean;
 	/** The zero-based start of the earliest match at or after `from`, or -1. */
 	search(text: string, from?: number): number;
 }
-
-const lower = (ch: string | undefined): string => foldChar(ch ?? '');
-const fold = foldText;
 
 interface Parsed {
 	segments: Segment[];
@@ -22,7 +19,8 @@ interface Parsed {
 	trailingStar: boolean;
 }
 
-function parse(pattern: string): Parsed {
+function parse(pattern: string, matchCase: boolean): Parsed {
+	const lower = (ch: string | undefined): string => (matchCase ? (ch ?? '') : foldChar(ch ?? ''));
 	const segments: Segment[] = [];
 	let current: Segment = [];
 	let leadingStar = false;
@@ -82,8 +80,9 @@ function place(
 	return pos;
 }
 
-export function compileWildcard(pattern: string): Wildcard {
-	const { segments, leadingStar, trailingStar } = parse(pattern);
+export function compileWildcard(pattern: string, matchCase = false): Wildcard {
+	const fold = matchCase ? (text: string) => text : foldText;
+	const { segments, leadingStar, trailingStar } = parse(pattern, matchCase);
 	const n = segments.length;
 	return {
 		test(source) {

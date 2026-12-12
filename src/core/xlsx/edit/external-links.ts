@@ -1,23 +1,16 @@
 // Data > Edit Links: Change Source, Break Link, Update Values and the Startup Prompt. Each is one
 // undo step. The link list lives in `workbook.dataLinks` (replaced, never mutated); Break Link also
 // rewrites the formulas and names that read the link, as Excel's `Workbook.BreakLink` does.
-import type {
-	DataLinks,
-	ExternalLink,
-	ExternalSheetCache,
-	UpdateLinksPrompt,
-	Workbook,
-} from '../model';
+import type { DataLinks, ExternalLink, UpdateLinksPrompt, Workbook } from '../model';
 import { externalLinksOf } from '../links/external-eval';
 import { startupPromptOf } from '../links/external-read';
 import { isSpilledCell } from '../formula/spill';
-import {
-	afterRemoval,
-	carriedPartsReading,
-	linksReadBy,
-	namesUsedBy,
-	renumberLinks,
-} from '../links/external-refs';
+import { mapCharts } from '../drawing-charts';
+import { chartLinkPlan } from '../links/chart-links';
+import { refreshedChartDrawings } from '../links/chart-cache';
+import { linkDependencies } from '../links/name-dependencies';
+import { rewriteSheetFormulas } from './shift-formulas';
+import { afterRemoval, renumberLinks } from '../links/external-refs';
 import type { EditContext } from './context';
 import type { EditScope } from './history';
 
@@ -26,6 +19,9 @@ const UNSAFE_SCHEME = /^\s*(?:javascript|data|vbscript):/i;
 
 export type LinkProblem =
 	| 'missing'
+	| 'ambiguous'
+	| 'incomplete'
+	| 'uncached'
 	| 'target-empty'
 	| 'target-too-long'
 	| 'target-unsafe'
@@ -33,11 +29,15 @@ export type LinkProblem =
 
 const MESSAGES: Record<LinkProblem, string> = {
 	missing: 'The link does not exist.',
+	ambiguous: 'This link has no unique workbook source.',
+	incomplete: 'Some linked sheets could not be updated. The saved values were kept.',
+	uncached:
+		'Update the linked values before breaking this link. Some formulas have no saved result.',
 	'target-empty': 'Enter the file to link to.',
 	'target-too-long': 'The address is too long.',
 	'target-unsafe': 'That address cannot be used as a link source.',
 	'carried-refs':
-		'A chart or table in this workbook reads this link or a later one, so the link cannot be broken here.',
+		'A chart, table or pivot cache needs this link or a later one and cannot be converted without losing data.',
 };
 
 export const linkMessage = (problem: LinkProblem): string => MESSAGES[problem];
@@ -62,8 +62,17 @@ const dataLinksOf = (workbook: Workbook): DataLinks =>
 	workbook.dataLinks ?? { externalLinks: [...externalLinksOf(workbook)], removedParts: [] };
 
 function linkAt(workbook: Workbook, index: number): ExternalLink {
-	const link = Number.isInteger(index) ? externalLinksOf(workbook)[index] : undefined;
+	const links = externalLinksOf(workbook);
+	const link = Number.isInteger(index) ? links[index] : undefined;
 	if (!link) throw new LinkError('missing');
+	// One physical part may be referenced by more than one entry in a damaged
+	// workbook. Removing or replacing it would silently change the other link.
+	if (
+		!link.part ||
+		link.kind !== 'workbook' ||
+		links.some((other, i) => i !== index && other.part === link.part)
+	)
+		throw new LinkError('ambiguous');
 	return link;
 }
 
@@ -91,22 +100,30 @@ export function changeLinkSource(ctx: EditContext, index: number, target: string
 export function setLinkValues(
 	ctx: EditContext,
 	index: number,
-	cache: { sheetNames: readonly string[]; sheets: readonly ExternalSheetCache[] },
+	cache: Pick<ExternalLink, 'sheetNames' | 'sheets' | 'definedNames'>,
 	now = Date.now(),
 ): void {
 	const link = linkAt(ctx.workbook, index);
+	if (cache.sheets.some((sheet) => sheet.refreshError)) throw new LinkError('incomplete');
+	const next: ExternalLink = {
+		...link,
+		sheetNames: cache.sheetNames,
+		sheets: cache.sheets,
+		...(cache.definedNames ? { definedNames: cache.definedNames } : {}),
+		cacheChanged: true,
+		updatedAt: now,
+	};
+	const drawings = refreshedChartDrawings(ctx.workbook, index + 1, next);
+	const scopes: EditScope[] = [{ kind: 'meta' }];
+	for (const sheet of drawings.keys()) scopes.push({ kind: 'parts', sheet, parts: ['drawings'] });
 	ctx.run(
 		'Update links',
 		'cells',
-		[{ kind: 'meta' }],
+		scopes,
 		() => {
-			replaceLink(ctx.workbook, index, {
-				...link,
-				sheetNames: cache.sheetNames,
-				sheets: cache.sheets,
-				cacheChanged: true,
-				updatedAt: now,
-			});
+			replaceLink(ctx.workbook, index, next);
+			for (const [index, nextDrawings] of drawings)
+				ctx.workbook.sheets[index]!.drawings = nextDrawings;
 		},
 		{ structural: true },
 	);
@@ -128,47 +145,15 @@ export interface BreakLinkResult {
 	names: number;
 }
 
-const scopeKey = (name: string, localSheet: number | undefined): string =>
-	`${localSheet ?? ''}:${name.toLowerCase()}`;
-
-/** Whether a formula on `sheet` (undefined: workbook level) uses a name in `reaching`. */
-function usesReaching(
-	formula: string,
-	sheet: number | undefined,
-	reaching: ReadonlySet<string>,
-): boolean {
-	return namesUsedBy(formula).some(
-		(used) => reaching.has(scopeKey(used, sheet)) || reaching.has(scopeKey(used, undefined)),
-	);
-}
-
-/** Defined names (scope and lower case name) that read link `book` directly or through a name. */
-function namesReaching(workbook: Workbook, book: number): Set<string> {
-	const reaching = new Set<string>();
-	for (let grew = true; grew;) {
-		grew = false;
-		for (const name of workbook.definedNames) {
-			const key = scopeKey(name.name, name.localSheet);
-			if (reaching.has(key)) continue;
-			if (
-				linksReadBy(name.formula).includes(book) ||
-				usesReaching(name.formula, name.localSheet, reaching)
-			) {
-				reaching.add(key);
-				grew = true;
-			}
-		}
-	}
-	return reaching;
-}
+type ReadsLink = (formula: string, sheet: number) => boolean;
 
 /** Whether any formula of the sheet reads a link, or a name that reaches one. */
-function sheetTouched(workbook: Workbook, sheet: number, reaching: ReadonlySet<string>): boolean {
+function sheetTouched(workbook: Workbook, sheet: number, reads: ReadsLink): boolean {
 	for (const row of workbook.sheets[sheet]?.rows.values() ?? [])
 		for (const cell of row.values()) {
 			const formula = cell.formula;
 			if (formula === undefined) continue;
-			if (formula.includes('[') || usesReaching(formula, sheet, reaching)) return true;
+			if (formula.includes('[') || reads(formula, sheet)) return true;
 		}
 	return false;
 }
@@ -182,12 +167,32 @@ export function breakLink(ctx: EditContext, index: number): BreakLinkResult {
 	const { workbook } = ctx;
 	const link = linkAt(workbook, index);
 	const book = index + 1;
-	if (carriedPartsReading(workbook, book).length) throw new LinkError('carried-refs');
-	const reaching = namesReaching(workbook, book);
+	const { reads: readsLink, name: linkedName } = linkDependencies(workbook, book);
+	const charts = chartLinkPlan(workbook, book, readsLink);
+	if (!charts) throw new LinkError('carried-refs');
+	for (const [i, sheet] of workbook.sheets.entries())
+		for (const row of sheet.rows.values())
+			for (const cell of row.values())
+				if (cell.value === null && cell.formula && readsLink(cell.formula, i))
+					throw new LinkError('uncached');
 	const result: BreakLinkResult = { formulas: 0, names: 0 };
 	const scopes: EditScope[] = [{ kind: 'meta' }];
 	workbook.sheets.forEach((_, sheet) => {
-		if (sheetTouched(workbook, sheet, reaching)) scopes.push({ kind: 'sheet', sheet });
+		if (sheetTouched(workbook, sheet, readsLink)) scopes.push({ kind: 'sheet', sheet });
+		else
+			scopes.push({
+				kind: 'parts',
+				sheet,
+				parts: [
+					'drawings',
+					'tables',
+					'pivotTables',
+					'conditionalFormats',
+					'dataValidations',
+					'hyperlinks',
+					'preserved',
+				],
+			});
 	});
 	const renumber = afterRemoval(book);
 	ctx.run(
@@ -196,13 +201,24 @@ export function breakLink(ctx: EditContext, index: number): BreakLinkResult {
 		scopes,
 		() => {
 			workbook.sheets.forEach((sheet, sheetIndex) => {
+				// The chart plan changes reference sources to literals. Renumber
+				// the other metadata separately so no formula is shifted twice.
+				if (charts.size)
+					sheet.drawings = sheet.drawings.map((drawing) =>
+						mapCharts(drawing, (chart) => charts.get(chart) ?? chart),
+					);
+				rewriteSheetFormulas(
+					sheet,
+					(formula) =>
+						readsLink(formula, sheetIndex) ? '#REF!' : renumberLinks(formula, renumber),
+					[],
+					false,
+				);
 				for (const row of sheet.rows.values())
 					for (const cell of row.values()) {
 						const formula = cell.formula;
 						if (formula === undefined) continue;
-						const reads =
-							linksReadBy(formula).includes(book) || usesReaching(formula, sheetIndex, reaching);
-						if (reads) {
+						if (readsLink(formula, sheetIndex)) {
 							delete cell.formula;
 							delete cell.arrayRange;
 							delete cell.legacyFormula;
@@ -223,10 +239,7 @@ export function breakLink(ctx: EditContext, index: number): BreakLinkResult {
 					}
 			});
 			for (const name of workbook.definedNames) {
-				if (
-					linksReadBy(name.formula).includes(book) ||
-					reaching.has(scopeKey(name.name, name.localSheet))
-				) {
+				if (linkedName(name.name, name.localSheet)) {
 					if (name.formula !== '#REF!') result.names++;
 					name.formula = '#REF!';
 				} else name.formula = renumberLinks(name.formula, renumber);
@@ -234,7 +247,19 @@ export function breakLink(ctx: EditContext, index: number): BreakLinkResult {
 			const current = dataLinksOf(workbook);
 			workbook.dataLinks = {
 				...current,
-				externalLinks: current.externalLinks.filter((_, i) => i !== index),
+				externalLinks: current.externalLinks.flatMap((other, i) => {
+					if (i === index) return [];
+					if (i < index || !other.definedNames) return [other];
+					let changed = false;
+					const definedNames = other.definedNames.map((entry) => {
+						if (!entry.refersTo) return entry;
+						const refersTo = renumberLinks(entry.refersTo, (id) => (id === i + 1 ? i : undefined));
+						if (refersTo === entry.refersTo) return entry;
+						changed = true;
+						return { ...entry, refersTo, changed: true as const };
+					});
+					return [changed ? { ...other, definedNames } : other];
+				}),
 				removedParts: link.part ? [...current.removedParts, link.part] : current.removedParts,
 			};
 		},

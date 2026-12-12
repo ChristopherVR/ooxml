@@ -13,8 +13,10 @@ import { fitGeneral, formatGeneral } from '../numfmt/general';
 import { isEastAsianLetter } from '../../text/east-asian';
 import { calcBorderWidth, CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
 import { paintCalcDataBarGradient } from './paint-data-bar-gradient';
+import { paintCellGradient, paintCellPattern } from './paint-cell-fill';
 import { paintCalcSparkline } from './paint-sparkline';
 import { paintRichCellText } from './paint-rich-text';
+import { graphemesOf } from '../../text/graphemes';
 import { paintTextDecoration } from './paint-text-decoration';
 import { printLinePoints } from './print-line-height';
 import type { calcPrintFills } from './calc-print-fills';
@@ -153,12 +155,18 @@ export function paintCellSurface(
 	const { x, y, w, h } = box;
 	const background =
 		fills?.background ?? ((box: PixelBox, color: string) => fillRect(page, box, color));
-	if (view.fill) {
-		if ('background' in view.fill) background(box, view.fill.background);
-		else if ('pattern' in view.fill) {
-			background(box, view.fill.bg);
-			warn('Patterned cell fills use their background colour.');
-		} else warn('Gradient cell fills were left out.');
+	const fill = view.fill;
+	if (fill) {
+		if ('background' in fill) background(box, fill.background);
+		else {
+			const paint = () => {
+				if ('pattern' in fill) paintCellPattern(page, box, fill);
+				else if (fill.paint) paintCellGradient(page, box, fill.paint);
+				else warn('Gradient cell fills were left out.');
+			};
+			if (fills) fills.decoration(paint);
+			else paint();
+		}
 	}
 	const edges = view.borders;
 	const sparkline = calcProfile ? view.sparkline : undefined;
@@ -245,10 +253,8 @@ export function paintCellText(
 ): void {
 	if (!view.text) return;
 	if (
-		!calcProfile &&
+		(!calcProfile || view.rotation || view.verticalText) &&
 		view.rich?.length &&
-		!view.rotation &&
-		!view.verticalText &&
 		view.rich.map(({ text }) => text).join('') === view.text
 	)
 		return paintRichCellText(page, view, box, fonts, warn, spillBounds, clip);
@@ -307,7 +313,8 @@ export function paintCellText(
 		const fullWidth = measure(view.text);
 		if (fullWidth > available) style.size = Math.max(1, (style.size * available) / fullWidth);
 	}
-	let source = uniformRun?.text ?? (view.verticalText ? [...view.text].join('\n') : view.text);
+	let source =
+		uniformRun?.text ?? (view.verticalText ? graphemesOf(view.text).join('\n') : view.text);
 	// Excel fits a number to its cell even when the cell wraps, and fits a number turned a
 	// quarter turn to the row height. Calc fits neither. Shrink to fit already made it fit.
 	const quarterTurn = !calcProfile && Math.abs(view.rotation) === 90;

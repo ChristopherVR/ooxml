@@ -227,7 +227,13 @@ function readName(
 		return { kind: 'structured', text: source.slice(start, end), start, value: name };
 	}
 	if (source[end] === '(') {
-		return { kind: 'func', text: source.slice(start, end), start, value: name };
+		return {
+			kind: 'func',
+			text: source.slice(start, end),
+			start,
+			value: name,
+			...(prefix ? { prefix } : {}),
+		};
 	}
 	const upper = name.toUpperCase();
 	if (!prefix && (upper === 'TRUE' || upper === 'FALSE')) {

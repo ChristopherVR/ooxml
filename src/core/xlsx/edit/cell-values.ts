@@ -25,6 +25,8 @@ import type { ClearWhat } from './types';
 import { renameTableColumnInFormula } from '../formula/table-refs';
 import { rewriteFormulas } from './shift-formulas';
 import { uniqueHeaders } from './table-header-names';
+import { editedFormatting } from './formatted-text';
+import { subtotalFormula } from '../table-totals';
 
 /** The table whose header row holds a position, if any. */
 function tableHeaderAt(sheet: Worksheet, row: number, col: number) {
@@ -37,7 +39,33 @@ function tableHeaderAt(sheet: Worksheet, row: number, col: number) {
 	);
 }
 
-/** Keeps a table's column name in step with its header cell. */
+/** A typed total must survive export even if the previous total used SUBTOTAL. */
+function syncTableTotal(sheet: Worksheet, row: number, col: number): void {
+	const table = sheet.tables.find(
+		(t) =>
+			t.totalsRow && t.range.end.row === row && t.range.start.col <= col && t.range.end.col >= col,
+	);
+	if (!table) return;
+	const column = table.columns[col - table.range.start.col];
+	if (!column) return;
+	const cell = getCell(sheet, row, col);
+	const formula = cell?.formula;
+	if (
+		formula &&
+		formula ===
+			subtotalFormula(column.totalsRowFunction ?? '', table.displayName || table.name, column.name)
+	)
+		return;
+	delete column.totalsRowLabel;
+	delete column.totalsRowFunction;
+	delete column.totalsRowFormula;
+	if (formula) {
+		column.totalsRowFunction = 'custom';
+		column.totalsRowFormula = formula;
+	} else if (typeof cell?.value === 'string' && cell.value) column.totalsRowLabel = cell.value;
+}
+
+/** Keep both header renames and totals edits in sync with the table part. */
 export function syncTableHeader(
 	ctx: EditContext,
 	sheet: Worksheet,
@@ -46,7 +74,7 @@ export function syncTableHeader(
 	formulaCells?: readonly CellPosition[],
 ): void {
 	const table = tableHeaderAt(sheet, row, col);
-	if (!table) return;
+	if (!table) return syncTableTotal(sheet, row, col);
 	const column = table.columns[col - table.range.start.col];
 	if (!column) return;
 	const text = displayText(ctx.workbook, getCell(sheet, row, col)).trim();
@@ -68,7 +96,7 @@ export function syncTableHeader(
 		(formula, formulaSheet, at) =>
 			renameTableColumnInFormula(
 				formula,
-				table.name,
+				table,
 				oldName,
 				newName,
 				formulaSheet === sheet.name && !!at && rangeContains(table.range, at),
@@ -99,6 +127,17 @@ export function writeScopes(
 	// Header changes can rewrite formulas and metadata on every sheet.
 	if (touchesHeader) return [{ kind: 'refs' }, { kind: 'cells', sheet: index, ranges: [r] }];
 	const scopes: EditScope[] = [{ kind: 'cells', sheet: index, ranges: [r] }];
+	if (
+		sheet.tables.some(
+			(t) =>
+				t.totalsRow &&
+				rangesIntersect(
+					r,
+					cellRange(t.range.end.row, t.range.start.col, t.range.end.row, t.range.end.col),
+				),
+		)
+	)
+		parts = [...parts, 'tables'];
 	if (parts.length) scopes.push({ kind: 'parts', sheet: index, parts });
 	return scopes;
 }
@@ -167,6 +206,39 @@ export function clearContents(cell: Cell): void {
 	delete (cell as { spillAnchor?: unknown }).spillAnchor;
 }
 
+/** In-cell text edits and Replace preserve the runs of untouched characters.
+ * Pasting a new value and applying scenarios still use writeInput directly. */
+export function editCellInput(
+	ctx: EditContext,
+	sheet: Worksheet,
+	row: number,
+	col: number,
+	text: string,
+	matched?: string,
+): void {
+	const original = getCell(sheet, row, col);
+	if (
+		!original ||
+		original.formula !== undefined ||
+		typeof original.value !== 'string' ||
+		(matched !== undefined && original.value !== matched) ||
+		(!original.richText && !original.phonetic)
+	) {
+		writeInput(ctx, sheet, row, col, text);
+		return;
+	}
+	const before = { ...original };
+	writeInput(ctx, sheet, row, col, text);
+	const after = getCell(sheet, row, col);
+	if (
+		after &&
+		after.formula === undefined &&
+		typeof after.value === 'string' &&
+		typeof before.value === 'string'
+	)
+		Object.assign(after, editedFormatting(before, before.value, after.value));
+}
+
 export function setCellInput(
 	ctx: EditContext,
 	s: number,
@@ -181,7 +253,7 @@ export function setCellInput(
 		'cells',
 		writeScopes(sheet, s, range),
 		(formulaCells) => {
-			writeInput(ctx, sheet, row, col, text);
+			editCellInput(ctx, sheet, row, col, text);
 			syncTableHeader(ctx, sheet, row, col, formulaCells);
 		},
 		{ sheet: s, ranges: [range] },
@@ -287,6 +359,7 @@ export function clearIn(ctx: EditContext, sheet: Worksheet, r: CellRange, what: 
 		}
 		if (what === 'contents')
 			for (const [row, col] of positions) syncTableHeader(ctx, sheet, row, col);
+		if (what === 'all') for (const [row, col] of positions) syncTableTotal(sheet, row, col);
 	}
 	if ((what === 'all' || what === 'contents') && sheet.dataTables) {
 		const kept = sheet.dataTables.filter(

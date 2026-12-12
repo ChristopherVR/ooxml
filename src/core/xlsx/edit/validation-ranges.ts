@@ -1,6 +1,6 @@
 import { boundingStart, type CellAddress, type CellRange } from '../address';
 import type { DataValidation } from '../model';
-import { moveFormula } from './fill';
+import { compileRuleTemplate } from '../formula/transform';
 import { subtractRange } from './range-math';
 
 /** Validation formulas are relative to the top-left of their ranges' bounding box. */
@@ -9,8 +9,9 @@ export function validationAnchor(ranges: CellRange[]): CellAddress {
 }
 
 export function moveValidationFormula(formula: string, dRow: number, dCol: number): string {
+	if (!dRow && !dCol) return formula;
 	const equals = formula.startsWith('=');
-	const moved = moveFormula(equals ? formula.slice(1) : formula, dRow, dCol);
+	const moved = compileRuleTemplate(equals ? formula.slice(1) : formula).translate(dRow, dCol);
 	return equals ? `=${moved}` : moved;
 }
 

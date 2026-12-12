@@ -87,6 +87,7 @@ export function viewTab(): RibbonTab {
 				id: 'workbook-views',
 				label: 'Workbook Views',
 				controls: [
+					{ kind: 'button', command: 'view.sheet-view', size: 'large' },
 					{ kind: 'toggle', command: 'view.normal', size: 'large' },
 					{ kind: 'toggle', command: 'view.page-break-preview', size: 'large' },
 					{ kind: 'toggle', command: 'view.page-layout', size: 'large' },
@@ -149,7 +150,10 @@ export function viewTab(): RibbonTab {
 			{
 				id: 'macros',
 				label: 'Macros',
-				controls: [{ kind: 'button', command: 'view.macros', size: 'large' }],
+				controls: [
+					{ kind: 'button', command: 'view.macros', size: 'large' },
+					{ kind: 'button', command: 'view.assign-macro', size: 'large' },
+				],
 			},
 		],
 	};

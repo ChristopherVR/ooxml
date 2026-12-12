@@ -1,6 +1,14 @@
-import type { PivotItemFilter, PivotTable, SlicerCache, Workbook, Worksheet } from '../model';
+import type {
+	PivotItemFilter,
+	PivotTable,
+	SlicerCache,
+	TimelineCache,
+	Workbook,
+	Worksheet,
+} from '../model';
 import { pivotItems, pivotValueKey } from '../pivot/data';
 import { hiddenItemKeys } from '../pivot/item-filters';
+import { supportsTimelineField } from '../pivot/condition';
 
 /** One PivotTable a slicer filters, resolved from its `tabId` and name. */
 export interface SlicerPivotTarget {
@@ -24,9 +32,41 @@ export function pivotByRef(
  * Every PivotTable a pivot slicer is connected to (Report Connections), in the cache's order.
  * Connections whose PivotTable is gone are left out.
  */
-export function slicerPivotTargets(workbook: Workbook, cache: SlicerCache): SlicerPivotTarget[] {
+export function slicerPivotTargets(
+	workbook: Workbook,
+	cache: SlicerCache | TimelineCache,
+): SlicerPivotTarget[] {
+	if (!('source' in cache)) return cache.pivots.flatMap((ref) => pivotByRef(workbook, ref) ?? []);
 	if (cache.source.kind !== 'pivot') return [];
 	return cache.source.pivots.flatMap((ref) => pivotByRef(workbook, ref) ?? []);
+}
+
+/** Multiple slicer definitions can meet at a report. One field has just one hidden-item
+ * list there, so changes reach the other reports through that shared selection. */
+export function linkedSlicerTargets(workbook: Workbook, pivot: PivotTable, field: string) {
+	const groups = new Map<PivotTable, SlicerPivotTarget[][]>();
+	for (const cache of workbook.slicers?.caches ?? []) {
+		if (cache.source.kind !== 'pivot' || cache.sourceName !== field) continue;
+		const targets = slicerPivotTargets(workbook, cache);
+		for (const target of targets) {
+			const lists = groups.get(target.pivot);
+			if (lists) lists.push(targets);
+			else groups.set(target.pivot, [targets]);
+		}
+	}
+	const seen = new Set<SlicerPivotTarget[]>();
+	const found = new Map<PivotTable, SlicerPivotTarget>();
+	const pending = new Set([pivot]);
+	for (const current of pending)
+		for (const targets of groups.get(current) ?? []) {
+			if (seen.has(targets)) continue;
+			seen.add(targets);
+			for (const target of targets) {
+				found.set(target.pivot, target);
+				pending.add(target.pivot);
+			}
+		}
+	return [...found.values()];
 }
 
 /**
@@ -35,16 +75,30 @@ export function slicerPivotTargets(workbook: Workbook, cache: SlicerCache): Slic
  * Excel's Report Connections dialog lists them. A report that shows the field as its report
  * filter is left out: a slicer and a report filter cannot filter the same field.
  */
-export function connectablePivots(workbook: Workbook, cache: SlicerCache): SlicerPivotTarget[] {
-	const source = cache.source;
-	if (source.kind !== 'pivot') return [];
+export function connectablePivots(
+	workbook: Workbook,
+	cache: SlicerCache | TimelineCache,
+): SlicerPivotTarget[] {
+	const source = 'source' in cache ? cache.source : cache;
+	if (!('pivotCacheId' in source)) return [];
 	const anchor = slicerPivotTargets(workbook, cache)[0]?.pivot;
+	const otherTimelines = new Set<PivotTable>();
+	if (!('source' in cache)) {
+		for (const other of workbook.slicers?.timelineCaches ?? [])
+			if (other.name !== cache.name && other.sourceName === cache.sourceName)
+				for (const { pivot } of slicerPivotTargets(workbook, other)) otherTimelines.add(pivot);
+	}
 	const found: SlicerPivotTarget[] = [];
 	workbook.sheets.forEach((sheet, sheetIndex) => {
 		for (const pivot of sheet.pivotTables ?? [])
 			if (
 				pivot.slicerCacheId === source.pivotCacheId &&
-				(!anchor || (pivot.cacheId === anchor.cacheId && pivot.source === anchor.source)) &&
+				(pivot === anchor ||
+					(anchor?.cacheId !== undefined &&
+						pivot.cacheId === anchor.cacheId &&
+						pivot.source === anchor.source)) &&
+				('source' in cache ||
+					(supportsTimelineField(pivot, cache.sourceName) && !otherTimelines.has(pivot))) &&
 				pivot.fields.includes(cache.sourceName) &&
 				pivot.pageFilter?.field !== cache.sourceName
 			)

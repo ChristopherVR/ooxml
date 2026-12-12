@@ -45,6 +45,7 @@ export function slicerIdentityDropped(
 			return !!sheet && pivotHasSlicers(workbook, sheet.sheetId, pivot.name);
 		};
 		const kept = new Set(members.filter(connected).map(cacheOf));
+		if (kept.size > 1) throw new Error('Connected PivotTables must share the same data cache.');
 		// Unconnected everywhere: the first cache keeps it for slicers kept verbatim.
 		if (!kept.size) kept.add(cacheOf(members[0]!));
 		for (const pivot of members) if (!kept.has(cacheOf(pivot))) dropped.add(pivot);

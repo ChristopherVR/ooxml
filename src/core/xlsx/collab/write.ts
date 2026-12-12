@@ -111,10 +111,11 @@ export function writeWorkbook(
 	const known = workbook.sheets.map((sheet) => keys.find(sheet, entries));
 	const full = scope.kind === 'all' || known.some((key) => key === undefined || !sheets.has(key));
 	if (full) setIfChanged(meta, 'date1904', workbook.date1904);
-	const keyList = workbook.sheets.map((sheet) => keys.resolve(sheet, entries, sheets));
+	const keyList = workbook.sheets.map((sheet) => keys.resolve(sheet, entries, sheets, full));
 
 	if (full) {
 		const live = new Set(keyList);
+		keys.keepOnly(live);
 		for (const key of [...sheets.keys()]) if (!live.has(key)) sheets.delete(key);
 		for (const part of LIST_PARTS)
 			for (const key of [...shared.parts[part].keys()])

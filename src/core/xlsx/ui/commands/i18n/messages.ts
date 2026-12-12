@@ -328,6 +328,18 @@ export const MESSAGE_STRINGS: Translations = {
 		'La columna no está dentro de un rango de autofiltro.',
 		'该列不在自动筛选区域内。',
 	],
+	'This sheet type cannot be edited.': [
+		'Ce type de feuille ne peut pas être modifié.',
+		'Dieser Blatttyp kann nicht bearbeitet werden.',
+		'No se puede editar este tipo de hoja.',
+		'无法编辑此类型的工作表。',
+	],
+	'This sheet type cannot be duplicated.': [
+		'Ce type de feuille ne peut pas être dupliqué.',
+		'Dieser Blatttyp kann nicht dupliziert werden.',
+		'No se puede duplicar este tipo de hoja.',
+		'无法复制此类型的工作表。',
+	],
 	'The workbook structure is protected.': [
 		'La structure du classeur est protégée.',
 		'Die Arbeitsmappenstruktur ist geschützt.',

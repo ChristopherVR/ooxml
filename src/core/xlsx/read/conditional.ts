@@ -137,6 +137,8 @@ function readRuleBody(
 			const out: ConditionalRule = { type, style, priority };
 			if (boolAttr(rule, 'aboveAverage') === false) out.below = true;
 			if (boolAttr(rule, 'equalAverage')) out.equalAverage = true;
+			const stdDev = numAttr(rule, 'stdDev');
+			if (stdDev && Number.isInteger(stdDev) && stdDev > 0) out.stdDev = stdDev;
 			return out;
 		}
 		case 'timePeriod': {

@@ -4,12 +4,23 @@ import type { CellValue } from './model';
 
 /** The cached cells of one sheet of a linked workbook, keyed `row:col` (zero based). */
 export interface ExternalSheetCache {
+	/** No sheet data was supplied. Distinct from a cache of known empty cells. */
+	uncached?: true;
 	/** The sheet could not be read the last time the link was updated (`refreshError`). */
 	refreshError?: boolean;
 	cells: ReadonlyMap<string, CellValue>;
 }
 
 export type ExternalLinkKind = 'workbook' | 'ole' | 'dde' | 'unknown';
+
+/** A name as cached in an externalBook. Sheet scope is independent of the target range. */
+export interface ExternalDefinedName {
+	name: string;
+	sheetId?: number;
+	refersTo?: string;
+	/** Only the refersTo attribute of this existing name needs to be patched. */
+	changed?: true;
+}
 
 /**
  * One external link (`<externalReference>`). The position in {@link DataLinks.externalLinks} plus
@@ -24,6 +35,7 @@ export interface ExternalLink {
 	target: string;
 	/** Sheet names of the linked workbook, in the order `sheetData sheetId` indexes them. */
 	sheetNames: readonly string[];
+	definedNames?: readonly ExternalDefinedName[];
 	/** Cached cells, one entry per sheet name (an empty one when nothing was cached). */
 	sheets: readonly ExternalSheetCache[];
 	/** The target was changed by Change Source: the part's relationships are rewritten. */
@@ -80,9 +92,18 @@ export interface DataConnection {
 	deleted?: boolean;
 	/** The connection was edited: the connection element is rewritten on save. */
 	changed?: true;
+	/** Only explicitly changed refresh attributes propagate to individual query tables. */
+	editedFields?: readonly (
+		| 'name'
+		| 'description'
+		| 'interval'
+		| 'refreshOnLoad'
+		| 'background'
+		| 'deleted'
+	)[];
 	/** Names of the query tables and tables that use this connection. */
 	queryTables: readonly string[];
-	/** A PivotTable cache or the data model reads this connection, so it cannot be deleted here. */
+	/** A PivotTable cache, table, XML map or the data model requires this connection. */
 	usedElsewhere?: boolean;
 }
 

@@ -71,11 +71,15 @@ export function paintFormControl(
 		// ActiveX controls never run here: they show the picture Excel saved for them.
 		node.dataset.controlType = 'activex';
 		node.setAttribute('role', 'img');
-		const name = control.name ?? 'ActiveX';
+		const name = control.caption || control.name || 'ActiveX';
 		node.setAttribute('aria-label', name);
 		node.title = view.ctx.t('{name}: ActiveX controls do not run in this editor.', { name });
 		const href = control.preview && preview?.(control.preview.partName);
 		if (href) node.append(svgNode(view.doc, controlPreviewSvg(control, href, box.w, box.h)));
+		else {
+			node.classList.add('xg-obj-unsupported');
+			node.textContent = name;
+		}
 		return;
 	}
 	const controls = sheet.drawings.filter((d): d is FormControlObject => d.kind === 'formControl');
@@ -91,7 +95,39 @@ export function paintFormControl(
 		node.textContent = control.name ?? control.controlType;
 		return;
 	}
-	node.append(svgNode(view.doc, markup));
+	const svg = svgNode(view.doc, markup);
+	if (control.controlType === 'button' && control.assignedMacro !== undefined) {
+		const name = control.assignedMacro;
+		const button = h(view.doc, 'button', 'xg-macro-button', {
+			type: 'button',
+			'aria-label': control.caption || control.name || control.controlType,
+		});
+		svg.setAttribute('aria-hidden', 'true');
+		button.append(svg);
+		button.addEventListener('click', (event) => {
+			event.stopPropagation();
+			// Only a direct pointer or keyboard activation can invoke an assignment.
+			// The drawing may have been recycled or selected for moving since pointerdown.
+			if (
+				!event.isTrusted ||
+				event.ctrlKey ||
+				event.shiftKey ||
+				event.metaKey ||
+				event.altKey ||
+				!button.isConnected ||
+				node.classList.contains('xg-obj-sel') ||
+				workbook !== view.workbook() ||
+				sheet !== view.sheet() ||
+				view.ctx.readOnly() ||
+				!sheet.drawings.includes(control) ||
+				name !== control.assignedMacro
+			)
+				return;
+			if (!name || !view.ctx.runAssignedMacro?.(name))
+				view.ctx.toast(view.ctx.t('The macro assigned to this button is unavailable.'), 'warning');
+		});
+		node.append(button);
+	} else node.append(svg);
 	node.setAttribute('role', 'group');
 	node.setAttribute('aria-label', control.caption ?? control.name ?? control.controlType);
 	if (open && control.controlType === 'dropdown') {
@@ -121,6 +157,10 @@ export function pressFormControl(
 	node: HTMLElement,
 	hooks: { toggleOpen: (open: boolean) => void; isOpen: () => boolean; refresh: () => void },
 ): boolean {
+	if (control.controlType === 'button' && !control.activeX && control.assignedMacro !== undefined) {
+		hooks.toggleOpen(false);
+		return true; // The native button's click follows a successful release.
+	}
 	const part = (event.target as Element).closest<HTMLElement | SVGElement>('[data-control-part]');
 	const name = part?.dataset.controlPart;
 	if (!part || !name) {

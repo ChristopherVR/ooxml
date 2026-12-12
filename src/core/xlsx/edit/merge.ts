@@ -1,8 +1,11 @@
 import { type CellRange, normalizeRange, rangesIntersect } from '../address';
 import { forEachCellInRange, getCell, putCell } from '../cells';
+import { intersectsPivot } from '../pivot/regions';
 import type { Cell, Worksheet } from '../model';
 import { type EditContext, pruneCell, sheetAt } from './context';
 import { clearContents } from './cell-values';
+import { ARRAY_PART_ERROR } from './array-areas';
+import { DATA_TABLE_PART_ERROR } from './data-table';
 import { isSpilledCell } from './deps';
 import { patchRange } from './format';
 import { cellRange } from './range-math';
@@ -11,7 +14,12 @@ import type { MergeMode } from './types';
 const hasContent = (cell: Cell | undefined): cell is Cell =>
 	!!cell &&
 	!isSpilledCell(cell) &&
-	(cell.formula !== undefined || (cell.value !== null && cell.value !== ''));
+	(cell.formula !== undefined ||
+		(cell.value !== null && cell.value !== '') ||
+		!!cell.inCellPicture ||
+		cell.valueMetadata !== undefined ||
+		cell.cellMetadata !== undefined ||
+		!!cell.richText?.length);
 
 function mergeTargets(r: CellRange, mode: MergeMode): CellRange[] {
 	return mode === 'across'
@@ -54,8 +62,14 @@ export function merge(ctx: EditContext, s: number, range: CellRange, mode: Merge
 	if (r.start.row === r.end.row && r.start.col === r.end.col) return;
 	if (sheet.tables.some((t) => rangesIntersect(t.range, r)))
 		throw new Error('Cells inside a table cannot be merged.');
-	if (sheet.pivotTables?.some((pivot) => rangesIntersect(pivot.location, r)))
-		throw new Error('Cells inside a PivotTable cannot be merged.');
+	if (intersectsPivot(sheet, r)) throw new Error('Cells inside a PivotTable cannot be merged.');
+	if (ctx.arrays?.intersect(s, r).length) throw new Error(ARRAY_PART_ERROR);
+	if (sheet.dataTables?.some((table) => rangesIntersect(table.ref, r)))
+		throw new Error(DATA_TABLE_PART_ERROR);
+	forEachCellInRange(sheet, r, (cell) => {
+		if (isSpilledCell(cell) || cell.arrayRange || cell.dynamicArray)
+			throw new Error(ARRAY_PART_ERROR);
+	});
 	const targets = mergeTargets(r, mode);
 	if (!targets.length) return;
 	ctx.run(

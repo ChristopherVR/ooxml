@@ -103,10 +103,25 @@ export function navigate(
 	from: CellAddress,
 	key: NavigationKey,
 	pageRows = 20,
+	maxProbes = Infinity,
 ): CellAddress {
-	const isRowHidden = (r: number): boolean => rowHidden(sheet, r);
-	const isColHidden = (c: number): boolean => colHidden(sheet, c);
 	const { row, col } = from;
+	// A host can bound a Ctrl+arrow lookup, including the initial sparse line
+	// scan and the cost of walking hidden runs to the worksheet edge.
+	const spend = (amount: number) => {
+		maxProbes -= amount;
+		if (maxProbes < 0) throw new RangeError('Worksheet navigation limit exceeded.');
+	};
+	if (key === 'ctrlUp' || key === 'ctrlDown') spend(sheet.rows.size);
+	if (key === 'ctrlLeft' || key === 'ctrlRight') spend(sheet.rows.get(row)?.size ?? 0);
+	const isRowHidden = (r: number): boolean => {
+		spend(1);
+		return rowHidden(sheet, r);
+	};
+	const isColHidden = (c: number): boolean => {
+		spend(1 + sheet.columns.length);
+		return colHidden(sheet, c);
+	};
 	switch (key) {
 		case 'up':
 			return { row: step(row, -1, MAX_ROW, isRowHidden), col };

@@ -4,12 +4,7 @@ import { LiteDeclinedError, elements, relAttr, type XmlElement } from '../../xml
 import { parseRange } from '../address';
 import type { DifferentialStyle, Hyperlink, Worksheet } from '../model';
 import { createWorksheet, DEFAULT_ROW_HEIGHT } from '../workbook';
-import {
-	mergeComments,
-	parseLegacyComments,
-	parseThreadedComments,
-	threadedCommentEnvelope,
-} from './comments';
+import { attachThreads, parseLegacyComments } from './comments';
 import { readConditionalFormats } from './conditional';
 import { readDataValidations } from './data-validations';
 import { readValidationExtensions } from '../validation-extensions';
@@ -162,17 +157,10 @@ function readComments(ctx: SheetContext, partName: string, sheet: Worksheet): vo
 		ctx.source.workbookPart() ?? '',
 		RELATIONSHIP_TYPES.person,
 	);
-	const legacy = parseLegacyComments(legacyPart ? ctx.source.text(legacyPart) : undefined);
-	const threaded = parseThreadedComments(
-		threadedPart ? ctx.source.text(threadedPart) : undefined,
-		ctx.persons,
-		personsPart ? ctx.source.text(personsPart) : undefined,
-	);
-	sheet.comments = mergeComments(legacy, threaded);
-	const envelope = threadedCommentEnvelope(
-		threadedPart ? ctx.source.text(threadedPart) : undefined,
-	);
-	if (envelope) sheet.threadedCommentsXml = envelope;
+	sheet.comments = parseLegacyComments(legacyPart ? ctx.source.text(legacyPart) : undefined);
+	const xml = threadedPart && ctx.source.text(threadedPart);
+	if (xml)
+		attachThreads(sheet, xml, ctx.persons, personsPart ? ctx.source.text(personsPart) : undefined);
 }
 
 /** Reads one worksheet part. */
@@ -233,6 +221,8 @@ function readWorksheet(
 		}
 	}
 	const sheetPr = byName.get('sheetPr');
+	const codeName = att(sheetPr, 'codeName');
+	if (codeName) sheet.codeName = codeName;
 	const tabColor = readTabColor(sheetPr, ctx.palette);
 	if (tabColor) sheet.tabColor = tabColor;
 	sheet.view = readSheetView(byName.get('sheetViews'));
@@ -313,11 +303,28 @@ function readWorksheet(
 				);
 			}
 		}
-		attachFormControls(ctx.source, partName, root, sheet, byName.get('legacyDrawing'));
-		const named = readNamedSheetViews(ctx.source, partName, ctx.maxXmlElements);
-		if (named.length) sheet.namedSheetViews = named;
 	}
-	readTables(ctx, partName, byName.get('tableParts'), sheet);
 	readComments(ctx, partName, sheet);
+	if (drawing || byName.has('legacyDrawing'))
+		attachFormControls(
+			ctx.source,
+			partName,
+			root,
+			sheet,
+			byName.get('legacyDrawing'),
+			ctx.maxXmlElements,
+		);
+	readTables(ctx, partName, byName.get('tableParts'), sheet);
+	const named = readNamedSheetViews(
+		ctx.source,
+		partName,
+		ctx.maxXmlElements,
+		() => {
+			sheet.preserved.set('source:lockedSheetViews', ['1']);
+			ctx.warn('Unreadable or conflicting named sheet views are preserved without editing.');
+		},
+		sheet,
+	);
+	if (named.length) sheet.namedSheetViews = named;
 	return sheet;
 }

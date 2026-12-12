@@ -2,6 +2,7 @@
 // the `ooxml-core/xlsx/ods` entry, loaded on first use and external to this bundle, so opening or
 // saving an .xlsx never downloads it (see `xlsx/ods/index.ts`).
 import type { Workbook } from '../model';
+import { prepareXlsxChartEngine } from '../chart-engine';
 import type { XlsxLoadLimits } from '../read/limits';
 import type { SaveOdsOptions } from '../ods/write';
 
@@ -12,7 +13,10 @@ export async function loadOdsWorkbook(
 	limits?: XlsxLoadLimits,
 ): Promise<Workbook> {
 	const ods = await import('ooxml-core/xlsx/ods');
-	return flat ? ods.loadFlatOds(bytes, limits) : ods.loadOds(bytes, limits);
+	if (!flat) return ods.loadOds(bytes, limits);
+	const workbook = ods.loadFlatOds(bytes, limits);
+	await prepareXlsxChartEngine(workbook);
+	return workbook;
 }
 
 /** Serializes a workbook as an .ods package. */

@@ -209,7 +209,10 @@ export function timelineTab(): RibbonTab {
 			{
 				id: 'timeline',
 				label: 'Timeline',
-				controls: [{ kind: 'button', command: 'timeline.settings', size: 'large' }],
+				controls: [
+					{ kind: 'button', command: 'timeline.settings', size: 'large' },
+					{ kind: 'button', command: 'timeline.report-connections', size: 'large' },
+				],
 			},
 			{
 				id: 'time-level',

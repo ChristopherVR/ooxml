@@ -2,16 +2,11 @@ import type { CellRange } from '../address';
 import { putCell } from '../cells';
 import { hasFilterCriteria } from '../filter-menu';
 import { clearFilteredRows } from '../filter-rows';
-import type {
-	Cell,
-	ConditionalFormat,
-	DrawingAnchor,
-	Table,
-	TableColumn,
-	Worksheet,
-} from '../model';
+import type { ConditionalFormat, DrawingAnchor, Table, Worksheet } from '../model';
+import { insertedHeaders } from './table-header-names';
 import { normalizeColumns } from './columns';
 import { assertInsertFits } from './insert-guard';
+import { requireArrayShift } from './array-areas';
 import { shiftDataTables } from './shift-data-tables';
 import { shiftScenarios } from './shift-scenarios';
 import { shiftPreservedXml } from './shift-preserved';
@@ -25,6 +20,7 @@ import {
 	splitRangeInBand,
 } from './range-math';
 import { shiftSortStates } from './shift-sort-states';
+import { moveViewFilter } from './shift-named-views';
 import { deletesFilterHeaderUp, insertsRightWithinFilterColumns, tornByBand } from './band-guards';
 import {
 	type PristineRules,
@@ -57,10 +53,13 @@ export function shiftSheetContent(
 	const removedFilter =
 		!!sheet.autoFilter && deletesFilterHeaderUp(shift, sheet.autoFilter.range, band);
 	assertInsertFits(sheet, shift, band);
+	(sheet.sourceShifts ??= []).push({ ...shift, ...(band ? { band: { ...band } } : {}) });
 	const moveRange = (range: CellRange): CellRange | undefined =>
 		band ? shiftRangeInBand(range, shift, band.lo, band.hi) : shiftRange(range, shift);
 	const moveRanges = (range: CellRange): CellRange[] =>
 		band ? splitRangeInBand(range, shift, band.lo, band.hi) : toList(shiftRange(range, shift));
+	const moveReferences = (range: CellRange): CellRange[] =>
+		band ? splitRangeInBand(range, shift, band.lo, band.hi, 'reference') : moveRanges(range);
 	// A band shift moves a sort state the band covers whole (its header row included, which the
 	// state does not name: the row above its first row is taken for it).
 	if (band) {
@@ -114,23 +113,28 @@ export function shiftSheetContent(
 		const moved = sheet.ignoredErrors
 			.map((rule) => ({
 				...rule,
-				ranges: rule.ranges.map(moveRange).filter((r): r is CellRange => !!r),
+				ranges: rule.ranges.flatMap(moveReferences),
 			}))
 			.filter((rule) => rule.ranges.length > 0);
 		if (moved.length) sheet.ignoredErrors = moved;
 		else delete sheet.ignoredErrors;
 	}
-	sheet.hyperlinks = sheet.hyperlinks.flatMap((h) => {
-		const range = moveRange(h.range);
-		return range ? [{ ...h, range }] : [];
-	});
+	// A hyperlink has a single ref. Each surviving rectangle keeps the same
+	// destination, tooltip and display text, including internal links.
+	sheet.hyperlinks = sheet.hyperlinks.flatMap((link) =>
+		moveReferences(link.range).map((range) => ({ ...link, range })),
+	);
 	sheet.comments = sheet.comments.flatMap((c) => {
 		const range = moveRange({ start: c.address, end: c.address });
 		return range ? [{ ...c, address: range.start }] : [];
 	});
-	sheet.tables = sheet.tables.flatMap((t) => shiftTable(sheet, t, shift, moveRange));
+	sheet.tables = sheet.tables.flatMap((t) => shiftTable(sheet, t, shift, moveRange, !!band));
 	shiftDataTables(sheet, moveRange);
 	shiftScenarios(sheet, moveRange);
+	for (const report of sheet.carriedPivots ?? [])
+		report.location = moveRange(report.location) ?? report.location;
+	for (const report of sheet.odsReports ?? [])
+		if (!report.editable) report.location = moveRange(report.location) ?? report.location;
 	for (const pivot of sheet.pivotTables ?? []) {
 		const location = moveRange(pivot.location);
 		if (location) {
@@ -139,9 +143,12 @@ export function shiftSheetContent(
 		}
 	}
 	for (const drawing of sheet.drawings) {
+		const before = drawing.kind === 'formControl' ? JSON.stringify(drawing.anchor) : undefined;
 		shiftAnchor(drawing.anchor, shift, band);
-		if (drawing.kind === 'formControl' && drawing.legacyAnchor)
-			shiftAnchor(drawing.legacyAnchor, shift, band);
+		if (drawing.kind === 'formControl') {
+			if (drawing.legacyAnchor) shiftAnchor(drawing.legacyAnchor, shift, band);
+			if (before !== JSON.stringify(drawing.anchor)) drawing.moved = true;
+		}
 	}
 	if (!band) shiftAxisFormats(sheet, shift);
 	if (sheet.autoFilter) {
@@ -165,6 +172,7 @@ export function shiftSheetContent(
 					sheet.autoFilter.columns?.some(hasFilterCriteria)));
 		const range =
 			removedFilter || removesHeaderLeft ? undefined : keepsFilter ? old : moveRange(old);
+		moveViewFilter(sheet, undefined, old, range, shift);
 		if (!range) {
 			delete sheet.autoFilter;
 			if (removedFilter) {
@@ -192,7 +200,7 @@ export function shiftSheetContent(
 		if (moved) sheet.pageSetup.printArea = moved;
 		else delete sheet.pageSetup.printArea;
 	}
-	shiftPreservedXml(sheet, shift, moveRange, !!band, moveRanges);
+	shiftPreservedXml(sheet, shift, moveRange, band ?? false, moveRanges, moveReferences);
 	return removedFilter;
 }
 
@@ -208,6 +216,7 @@ function shiftCells(
 	sheet.rows = new Map();
 	for (const [row, cells] of old)
 		for (const [col, cell] of cells) {
+			if (cell.arrayRange && !cell.dynamicArray) requireArrayShift(cell.arrayRange, shift, band);
 			const along = shift.axis === 'row' ? row : col;
 			const across = shift.axis === 'row' ? col : row;
 			const inBand = !band || (across >= band.lo && across <= band.hi);
@@ -223,19 +232,23 @@ function shiftCells(
 		}
 }
 
-function uniqueColumnName(columns: TableColumn[]): string {
-	const taken = new Set(columns.map((c) => c.name.toLowerCase()));
-	for (let n = 1; ; n++) if (!taken.has(`column${n}`)) return `Column${n}`;
-}
-
 function shiftTable(
 	sheet: Worksheet,
 	table: Table,
 	shift: AxisShift,
 	moveRange: (range: CellRange) => CellRange | undefined,
+	banded: boolean,
 ): Table[] {
 	const old = table.range;
 	const range = moveRange(old);
+	// A table is a finite rectangle even if its last column is XFD. Keeping
+	// the grid edge after deletion would recreate columns with no definition.
+	if (range && range !== old && shift.count < 0) {
+		const { axis } = shift;
+		const span = shiftSpan(old.start[axis], old.end[axis], shift, false);
+		if (span) range.end[axis] = span.end;
+	}
+	moveViewFilter(sheet, table.id, old, range, shift);
 	if (!range) return [];
 	const next: Table = { ...table, range, columns: [...table.columns] };
 	// Deleting the totals row's own row (or its cells across the table) turns the totals row off.
@@ -246,7 +259,7 @@ function shiftTable(
 		next.totalsRow = false;
 		next.columns = next.columns.map((column) => {
 			if (column.totalsRowFunction !== 'custom') return column;
-			const { totalsRowFunction: _custom, ...rest } = column;
+			const { totalsRowFunction: _custom, totalsRowFormula: _formula, ...rest } = column;
 			return rest;
 		});
 	}
@@ -254,14 +267,15 @@ function shiftTable(
 	if (shift.axis === 'col' && widened) {
 		if (shift.count > 0) {
 			const offset = shift.at - old.start.col;
-			for (let i = 0; i < shift.count; i++) {
-				const column: TableColumn = { name: uniqueColumnName(next.columns) };
-				next.columns.splice(offset + i, 0, column);
-				if (next.headerRow) {
-					const cell: Cell = { value: column.name };
-					putCell(sheet, range.start.row, shift.at + i, cell);
-				}
-			}
+			const names = insertedHeaders(
+				next.columns.map((c) => c.name),
+				offset,
+				shift.count,
+				banded && !!next.headerRow,
+			);
+			next.columns.splice(offset, 0, ...names.map((name) => ({ name })));
+			if (next.headerRow)
+				names.forEach((value, i) => putCell(sheet, range.start.row, shift.at + i, { value }));
 		} else {
 			next.columns = next.columns.filter(
 				(_c, i) => shiftIndex(old.start.col + i, shift) !== undefined,

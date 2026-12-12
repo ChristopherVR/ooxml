@@ -4,27 +4,31 @@ import type { Workbook } from '../model';
 /** Adds one message to `loss` for each kind of feature `workbook` uses that .ods does not keep. */
 export function reportLosses(workbook: Workbook, loss: Set<string>): void {
 	const sheets = workbook.sheets;
-	if (workbook.format === 'xlam') loss.add('Excel add-in functionality is not saved in .ods.');
+	if (workbook.hasCustomRibbon) loss.add('Excel ribbon customizations are not saved in .ods.');
+	if (sheets.some((sheet) => sheet.namedSheetViews?.length))
+		loss.add('Only the Default sheet view is saved in .ods.');
+	if (workbook.structureLocked && (workbook.workbookPasswordHash || workbook.workbookModernHash))
+		loss.add('The workbook structure password is not saved in .ods.');
+	if (sheets.some((sheet) => sheet.state === 'veryHidden'))
+		loss.add('Very hidden sheets are saved as hidden in .ods.');
+	if (workbook.format === 'xlam' || (workbook.format === 'xls' && workbook.legacyAddin))
+		loss.add('Excel add-in functionality is not saved in .ods.');
 	if (workbook.vba?.hasProject || workbook.vba?.macroSheets)
 		loss.add('VBA projects and macro sheets are not preserved in .ods.');
-	if (sheets.some((s) => s.drawings.length || s.tables.length || s.pivotTables?.length))
-		loss.add('Charts, pictures, shapes, tables and PivotTables are not saved in .ods.');
-	if (sheets.some((s) => s.conditionalFormats.length))
-		loss.add('Conditional formatting is not saved in .ods.');
-	if (sheets.some((s) => s.dataValidations.length))
-		loss.add('Data validation is not saved in .ods.');
-	if (sheets.some((s) => s.protection)) loss.add('Sheet protection is not saved in .ods.');
-	if (sheets.some((s) => s.autoFilter)) loss.add('AutoFilters are not saved in .ods.');
+	if (sheets.some((s) => s.drawings.some((d) => d.kind !== 'image' && d.kind !== 'chart')))
+		loss.add('Shapes and unsupported drawing objects are not saved in .ods.');
+	if (sheets.some((s) => s.tables.length))
+		loss.add(
+			'Excel tables use named database ranges in .ods. Table styles and automatic totals are not retained.',
+		);
+	if (sheets.some((s) => s.preserved.has('source:unsupportedPivotNames') && !s.odsReports?.length))
+		loss.add('Unsupported Excel PivotTables are saved as cells in .ods.');
 	if (
 		sheets.some(
-			(s) =>
-				s.columns.some((c) => c.outlineLevel) ||
-				[...s.rowInfo.values()].some((r) => r.outlineLevel),
+			(s) => s.protection?.passwordHash || s.protection?.modernHash || s.protection?.allow?.length,
 		)
 	)
-		loss.add('Row and column groups are not saved in .ods.');
-	if (sheets.some((s) => [...s.rowInfo.values()].some((r) => r.styleId)))
-		loss.add('Formatting of whole rows is not saved in .ods.');
-	if (sheets.some((s) => s.pageSetup || s.printOptions || s.headerFooterImages))
-		loss.add('Page setup and print settings are not saved in .ods.');
+		loss.add('Sheet passwords and custom protection permissions are not saved in .ods.');
+	if (sheets.some((s) => s.headerFooterImages))
+		loss.add('Header and footer pictures are not saved in .ods.');
 }

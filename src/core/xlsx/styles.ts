@@ -99,17 +99,26 @@ function fillKey(f: Fill): string {
 	}
 	let out = '{';
 	let sep = '';
+	if (f.bottom !== undefined) {
+		out += `"bottom":${f.bottom}`;
+		sep = ',';
+	}
 	if (f.degree !== undefined) {
 		out += `${sep}"degree":${f.degree}`;
 		sep = ',';
 	}
-	out += `${sep}"gradient":${str(f.gradient)},"stops":[`;
+	out += `${sep}"gradient":${str(f.gradient)}`;
+	if (f.left !== undefined) out += `,"left":${f.left}`;
+	if (f.right !== undefined) out += `,"right":${f.right}`;
+	out += ',"stops":[';
 	for (let i = 0; i < f.stops.length; i++) {
 		const stop = f.stops[i]!;
 		if (i > 0) out += ',';
 		out += `{"color":${colorKey(stop.color)},"position":${stop.position}}`;
 	}
-	return `${out}],"type":"gradient"}`;
+	out += ']';
+	if (f.top !== undefined) out += `,"top":${f.top}`;
+	return `${out},"type":"gradient"}`;
 }
 
 function borderEdgeKey(e: BorderEdge): string {

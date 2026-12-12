@@ -1,4 +1,13 @@
 import { EDIT_CONTEXT } from './context-key';
+import { ArrayAreas } from './array-areas';
+import { guardViewOrder } from './view-sort';
+import { requireDefaultView, sharingWorkbook } from '../shared-view';
+import { UNSUPPORTED_VIEW } from '../named-views';
+import { prepareButtonMacroRename } from './button-macros';
+import { bindNewProject, rememberProjectSheets } from '../document-modules';
+import { attachProjectSource } from '../vba-source';
+import { reserveSheetIds } from './sheet-ids';
+import { intersectsPivot } from '../pivot/regions';
 import type { CellRange } from '../address';
 import { prepareConditionalFormatFormulas } from '../formula/prepare-filterxml';
 import type { ConditionalFormat, Workbook } from '../model';
@@ -7,6 +16,7 @@ import { convertNotesToComments } from './note-conversion';
 import * as borders from './borders';
 import * as cellShift from './cell-shift';
 import * as values from './cell-values';
+import { setRangeFormulas } from './range-formulas';
 import * as pictures from './cell-pictures';
 import * as clipboard from './clipboard';
 import { copyAreas } from './clipboard-areas';
@@ -27,12 +37,14 @@ import {
 	restoreSnapshot,
 } from './history';
 import { SessionCalculator } from './session-calc';
+import { restoreRefs } from './history-refs';
 import * as calcMode from './calc-mode';
 import * as dataTable from './data-table';
 import * as goalSeek from './goal-seek';
 import * as scenarios from './scenarios';
 import { mergeScenarios } from './scenario-merge';
 import * as customViews from './custom-views';
+import * as namedViews from './named-views';
 import * as sparklineGrouping from './sparkline-grouping';
 import * as docProps from './doc-properties';
 import * as themeEdits from './theme';
@@ -47,15 +59,9 @@ import * as drawings from './drawings';
 import { insertLocalObject } from './local-object';
 import * as sparklines from './sparklines';
 import * as pivots from './pivots';
-import {
-	pivotCacheSiblings,
-	refreshAllPivotTables,
-	refreshPivotTable,
-	updatePivotTable,
-} from './pivot-refresh';
+import { refreshAllPivotTables, refreshPivotTable, updatePivotTable } from './pivot-refresh';
 import * as slicers from './slicers';
 import * as timelines from './timelines';
-import { rangesIntersect } from '../address';
 import * as cellStyle from './cell-style';
 import * as cfEdits from './conditional-formats';
 import * as images from './images';
@@ -96,6 +102,10 @@ export function createEditSession(
 	workbook: Workbook,
 	options: EditSessionOptions = {},
 ): EditSession {
+	// A model handed in by a host may have crossed a structured-clone boundary.
+	reserveSheetIds(workbook);
+	attachProjectSource(workbook);
+	if (workbook.vba?.trusted || workbook.vba?.macroSheets) rememberProjectSheets(workbook);
 	// Row AutoFit measures wrapped text with Excel's whole-pixel advances, loaded on demand.
 	if (workbookWrapsText(workbook)) void loadHintedAdvances();
 	const waitingForFunctions = new Map<Promise<void>, boolean>();
@@ -125,6 +135,7 @@ export function createEditSession(
 	});
 	const autoRecalc = options.recalc ?? true;
 	const history = new History(options.historyLimit ?? 100);
+	const arrays = new ArrayAreas(workbook);
 	const listeners = new Set<(change: WorkbookChange) => void>();
 	let open: OpenStep | undefined;
 
@@ -171,6 +182,7 @@ export function createEditSession(
 	};
 
 	const rollback = (current: OpenStep, from: number): void => {
+		arrays.clear();
 		for (let i = current.step.entries.length - 1; i >= from; i--) {
 			const entry = current.step.entries[i];
 			if (entry) restoreSnapshot(workbook, entry.before);
@@ -185,13 +197,27 @@ export function createEditSession(
 		fn: (formulaCells?: readonly CellPosition[]) => T,
 		info: RunInfo = {},
 	): T => {
+		for (const scope of scopes) {
+			if (
+				(scope.kind === 'refs' || scope.kind === 'workbook') &&
+				kind !== 'sheets' &&
+				workbook.sheets.some((sheet) => sheet.activeNamedView?.orders?.length)
+			)
+				throw new Error(UNSUPPORTED_VIEW);
+			if (!('sheet' in scope)) continue;
+			if (scope.kind === 'shift') arrays.requireShift(scope.sheet, scope.shift, scope.band);
+			// State is stored in workbook.xml. Edits inside a carried part would be lost.
+			if (scope.kind === 'parts' && scope.parts.every((key) => key === 'state')) continue;
+			const target = workbook.sheets[scope.sheet];
+			if (target?.carriedSheet) throw new Error('This sheet type cannot be edited.');
+			if (target?.activeNamedView?.orders && kind !== 'view') guardViewOrder(target, scope, false);
+		}
 		if (kind === 'cells')
 			for (const scope of scopes)
 				if (
 					scope.kind === 'cells' &&
-					workbook.sheets[scope.sheet]?.pivotTables?.some((pivot) =>
-						scope.ranges.some((range) => rangesIntersect(range, pivot.location)),
-					)
+					workbook.sheets[scope.sheet] &&
+					scope.ranges.some((range) => intersectsPivot(workbook.sheets[scope.sheet]!, range))
 				)
 					throw new Error(
 						'A PivotTable result cannot be edited directly. Refresh or remove the PivotTable instead.',
@@ -206,6 +232,10 @@ export function createEditSession(
 				})
 			)
 				throw new Error(dataTable.DATA_TABLE_PART_ERROR);
+		if (kind === 'cells')
+			for (const scope of scopes)
+				if (scope.kind === 'cells')
+					for (const range of scope.ranges) arrays.requireWhole(scope.sheet, range);
 		const outer = !open;
 		const current = open ?? begin(label, kind, info);
 		if (!outer) {
@@ -218,16 +248,32 @@ export function createEditSession(
 		}
 		// A structural edit the engine can follow needs the graph of the workbook before it.
 		if (outer && info.calc && info.calc.kind !== 'filter') calculator.beforeStructural();
-		open = current;
 		const mark = current.step.entries.length;
 		const befores = scopes.map((scope) => captureScope(workbook, scope));
+		// A shift builds a new rows map, but it can fail before it starts moving
+		// cells or while building that map. Only a completed step has an inverse.
+		const originalRows = befores.map((snapshot) =>
+			snapshot.kind === 'shift' ? workbook.sheets[snapshot.spec.sheet]!.rows : undefined,
+		);
+		open = current;
 		let result: T;
 		try {
 			result = fn(befores.find((snapshot) => snapshot.kind === 'refs')?.data.formulas);
+			if (kind !== 'view')
+				for (const scope of scopes) {
+					if (scope.kind !== 'cells') continue;
+					const sheet = workbook.sheets[scope.sheet];
+					if (sheet?.activeNamedView?.orders) guardViewOrder(sheet, scope, true);
+				}
 		} catch (error) {
+			arrays.clear();
 			for (let i = befores.length - 1; i >= 0; i--) {
 				const snapshot = befores[i];
-				if (snapshot) restoreSnapshot(workbook, snapshot);
+				if (snapshot?.kind === 'shift') {
+					workbook.sheets[snapshot.spec.sheet]!.rows = originalRows[i]!;
+					restoreRefs(workbook, snapshot.data);
+					workbook.activeSheet = snapshot.activeSheet;
+				} else if (snapshot) restoreSnapshot(workbook, snapshot);
 			}
 			current.step.entries.length = mark;
 			if (outer) open = undefined;
@@ -235,8 +281,11 @@ export function createEditSession(
 		}
 		scopes.forEach((scope, i) => {
 			const before = befores[i];
-			if (before)
-				current.step.entries.push({ before, after: captureScope(workbook, scope, before) });
+			if (before) {
+				const entry = { before, after: captureScope(workbook, scope, before) };
+				arrays.changed(entry);
+				current.step.entries.push(entry);
+			}
 		});
 		if (outer) {
 			refitRows(current);
@@ -246,7 +295,7 @@ export function createEditSession(
 		return result;
 	};
 
-	const ctx: EditContext = { workbook, calc, run };
+	const ctx: EditContext = { workbook, calc, run, arrays };
 	if (options.defaultSheetBase) ctx.defaultSheetBase = options.defaultSheetBase;
 	// The calculation clock (TODAY) also dates what an edit evaluates for today.
 	if (options.calcOptions?.now) ctx.now = options.calcOptions.now;
@@ -274,8 +323,12 @@ export function createEditSession(
 
 	const replay = (kind: 'undo' | 'redo'): boolean => {
 		if (open) throw new Error(`Cannot ${kind} inside a batch`);
+		// While connected, the binding owns undo. A private snapshot may
+		// include a personal sort or predate a collaborator's edits.
+		if (sharingWorkbook(workbook)) return false;
 		const step = kind === 'undo' ? history.undo(workbook) : history.redo(workbook);
 		if (!step) return false;
+		for (const entry of step.entries) arrays.changed(entry);
 		recalc(step, kind);
 		emit({ kind, label: step.label, structural: !!step.structural });
 		return true;
@@ -284,9 +337,11 @@ export function createEditSession(
 	const session: EditSession = {
 		workbook,
 		calc,
+		arrayFormulas: (sheet, area) => structuredClone(arrays.intersect(sheet, area)),
 		setCellInput: (s, r, c, text) => values.setCellInput(ctx, s, r, c, text),
 		setCellValue: (s, r, c, value) => values.setCellValue(ctx, s, r, c, value),
 		setRangeValues: (s, at, rows) => values.setRangeValues(ctx, s, at, rows),
+		setRangeFormulas: (s, at, rows, options) => setRangeFormulas(ctx, s, at, rows, options),
 		clearRange: (s, range, what) => values.clearRange(ctx, s, range, what),
 		applyStyle: (s, ranges, patch) => format.applyStyle(ctx, s, ranges, patch),
 		setBorders: (s, range, preset, edge) => borders.setBorders(ctx, s, range, preset, edge),
@@ -380,10 +435,9 @@ export function createEditSession(
 		createPivotTable: (s, destination, options) =>
 			pivots.createPivotTable(ctx, s, destination, options),
 		refreshPivotTable: (s, name, patch) =>
-			patch?.source === undefined && pivotCacheSiblings(ctx.workbook, s, name).length
-				? session.batch('Refresh PivotTable', () => refreshPivotTable(ctx, s, name, patch))
-				: refreshPivotTable(ctx, s, name, patch),
-		updatePivotTable: (s, name, patch) => updatePivotTable(ctx, s, name, patch),
+			session.batch('Refresh PivotTable', () => refreshPivotTable(ctx, s, name, patch)),
+		updatePivotTable: (s, name, patch) =>
+			session.batch('PivotTable Settings', () => updatePivotTable(ctx, s, name, patch)),
 		refreshAllPivotTables: () =>
 			session.batch('Refresh All PivotTables', () => refreshAllPivotTables(ctx)),
 		addPivotChart: (s, pivotSheet, name, anchor) =>
@@ -401,11 +455,23 @@ export function createEditSession(
 		insertSlicer: (s, source) => slicers.insertSlicer(ctx, s, source),
 		deleteSlicer: (name) => slicers.deleteSlicer(ctx, name),
 		setTimelineSelection: (cache, selection) =>
-			timelines.setTimelineSelection(ctx, cache, selection),
+			session.batch(selection ? 'Filter timeline' : 'Clear timeline filter', () =>
+				timelines.setTimelineSelection(ctx, cache, selection),
+			),
 		updateTimeline: (name, patch) => timelines.updateTimeline(ctx, name, patch),
 		insertTimeline: (s, source) => timelines.insertTimeline(ctx, s, source),
-		deleteTimeline: (name) => timelines.deleteTimeline(ctx, name),
-		deleteDrawing: (s, index) => drawings.deleteDrawing(ctx, s, index),
+		deleteTimeline: (name) =>
+			session.batch('Delete timeline', () => timelines.deleteTimeline(ctx, name)),
+		deleteDrawing: (s, index) => {
+			const drawing = workbook.sheets[s]?.drawings[index];
+			if (drawing?.kind === 'timeline') session.deleteTimeline(drawing.name);
+			else drawings.deleteDrawing(ctx, s, index);
+		},
+		assignButtonMacro: (s, index, name) => drawings.assignButtonMacro(ctx, s, index, name),
+		prepareButtonMacroRename: (module, name, procedures) =>
+			prepareButtonMacroRename(workbook, history, module, name, procedures),
+		bindNewVbaProject: () => bindNewProject(workbook, history.storedSheetMetadata()),
+		recoverWorksheetModules: () => sheets.recoverWorksheetModules(ctx),
 		addWordArt: (s, anchor, value) => drawings.addWordArt(ctx, s, anchor, value),
 		insertLocalObject: (s, input) => insertLocalObject(ctx, s, input),
 		editWordArt: (s, index, value) => drawings.editWordArt(ctx, s, index, value),
@@ -478,6 +544,10 @@ export function createEditSession(
 		showScenario: (s, i) => scenarios.showScenario(ctx, s, i),
 		mergeScenarios: (s, from) => mergeScenarios(ctx, s, from),
 		addCustomView: (draft) => customViews.addCustomView(ctx, draft),
+		saveNamedSheetView: (sheet, name, id, replace) =>
+			namedViews.saveNamedSheetView(ctx, sheet, name, id, replace),
+		showNamedSheetView: (sheet, id) => namedViews.showNamedSheetView(ctx, sheet, id),
+		deleteNamedSheetView: (sheet, id) => namedViews.deleteNamedSheetView(ctx, sheet, id),
 		showCustomView: (guid) => customViews.showCustomView(ctx, guid),
 		deleteCustomView: (guid) => customViews.deleteCustomView(ctx, guid),
 		setCalcMode: (mode) => calcMode.setCalcMode(ctx, mode),
@@ -524,15 +594,29 @@ export function createEditSession(
 		},
 		undo: () => replay('undo'),
 		redo: () => replay('redo'),
-		canUndo: () => history.canUndo(),
-		canRedo: () => history.canRedo(),
+		canUndo: () => !sharingWorkbook(workbook) && history.canUndo(),
+		canRedo: () => !sharingWorkbook(workbook) && history.canRedo(),
 		undoLabel: () => history.undoLabel(),
 		redoLabel: () => history.redoLabel(),
 		onChange(listener) {
 			listeners.add(listener);
 			return () => listeners.delete(listener);
 		},
-		applyExternal: (apply) => applyExternal({ calculator, emit, busy: () => !!open }, apply),
+		applyExternal: (apply) =>
+			applyExternal({ calculator, emit, busy: () => !!open }, () => {
+				requireDefaultView(workbook);
+				try {
+					const change = apply();
+					if (change) history.afterExternal(change.structural ? undefined : change.cells);
+					return change;
+				} catch (error) {
+					// A host can report failure after it already applied part of a patch.
+					history.afterExternal();
+					throw error;
+				} finally {
+					arrays.clear();
+				}
+			}),
 	};
 	// The lazily loaded `ooxml-core/xlsx/links` entry edits links and connections through this.
 	Object.defineProperty(session, EDIT_CONTEXT, { value: ctx });

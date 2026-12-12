@@ -4,10 +4,13 @@ import {
 	oversizedPropertyPartWarning,
 } from '../../opc/index';
 import { resolveWorkbookInk } from './ink';
+import { elements } from '../../xml/index';
 import { loadXlsxChartEngine, packageHasCharts } from '../chart-engine';
+import { rememberProjectSheets } from '../document-modules';
+import { rememberProjectSource } from '../vba-source';
 import { prepareXlsxGeometryEngine } from '../geometry-engine';
-import { detectDigitalSignatures } from '../../opc/signature/detection';
-import { contentTypeKey, readShownVba } from '../../opc/vba-sign';
+import { hasSignatureMetadata } from '../../opc/signature/detection';
+import { contentTypeKey, isMacroRelationshipType, readShownVba } from '../../opc/vba-sign';
 import { readFilteredRows } from '../filter-rows';
 import { prepareWorkbookFormulas } from '../formula/prepare-filterxml';
 import type { Workbook, Worksheet } from '../model';
@@ -15,7 +18,12 @@ import { createWorksheet } from '../workbook';
 import { readPivotTables } from '../pivot/read';
 import { readSlicers, settleSlicers } from '../slicer/read';
 import { parsePersons } from './comments';
-import { resolveLoadLimits, type XlsxLoadLimits } from './limits';
+import {
+	isWorkbookTooLargeError,
+	parseReadOnlyDataXml,
+	resolveLoadLimits,
+	type XlsxLoadLimits,
+} from './limits';
 import { CONTENT_TYPES, SourceIndex, readZipPackage } from './package';
 import { parseDynamicArrayMetadata } from './metadata';
 import { RICH_PARTS } from '../rich-values';
@@ -109,9 +117,40 @@ export async function loadXlsx(
 			sheet = parseWorksheet(ctx, target, entry.name, entry.sheetId);
 		} else {
 			sheet = createWorksheet(entry.name, entry.sheetId);
+			sheet.carriedSheet =
+				rel && isMacroRelationshipType(rel.type) && rel.type !== RELATIONSHIP_TYPES.vbaProject
+					? 'macro'
+					: 'other';
 			if (target) sheet.partName = target;
 			const kind = rel?.type.split('/').pop() ?? 'sheet';
-			warn(`Sheet "${entry.name}" is a ${kind}; it is kept on save but cannot be shown or edited.`);
+			if (target && source.has(target)) {
+				// A chart sheet can own a VBA document module too. Reserve its code name
+				// before allocating a name for a newly created or duplicated worksheet.
+				try {
+					const xml = source.text(target);
+					if (xml) {
+						const root = parseReadOnlyDataXml(xml, kind, limits.maxXmlElements).documentElement;
+						if (rel?.type === RELATIONSHIP_TYPES.chartsheet && root.localName === 'chartsheet')
+							sheet.carriedKind = 'chart';
+						else if (
+							rel?.type === RELATIONSHIP_TYPES.dialogsheet &&
+							root.localName === 'dialogsheet'
+						)
+							sheet.carriedKind = 'dialog';
+						else if (sheet.carriedSheet === 'macro' && root.localName === 'macrosheet') {
+							if (kind === 'xlMacrosheet') sheet.carriedKind = 'macro';
+							if (kind === 'xlIntlMacrosheet') sheet.carriedKind = 'intlMacro';
+						}
+						const pr = elements(root).find((child) => child.localName === 'sheetPr');
+						const codeName = pr?.getAttribute('codeName');
+						if (codeName) sheet.codeName = codeName;
+					}
+				} catch (error) {
+					if (isWorkbookTooLargeError(error)) throw error;
+					warn(`The properties of sheet "${entry.name}" could not be read.`);
+				}
+				warn(`Sheet "${entry.name}" is a ${kind} and cannot be shown or edited.`);
+			} else warn(`Sheet "${entry.name}" is missing. Keep the original workbook.`);
 		}
 		sheet.state = entry.state;
 		return sheet;
@@ -120,10 +159,15 @@ export async function loadXlsx(
 	const contentType = source.contentType(workbookPart) ?? CONTENT_TYPES.workbook;
 	// The macros are read (and `opc/vba` loaded) only when there is a sign of them, so a plain
 	// workbook parses and downloads nothing more.
+	const declaredTypes = [
+		...source.contentTypes.defaults.values(),
+		...source.contentTypes.overrides.values(),
+	];
 	const vba = await readShownVba(
 		{
 			mainPart: workbookPart,
 			mainType: contentType,
+			declaredTypes,
 			relationships: source.rels(workbookPart).values(),
 			root: source.rels('').values(),
 			names: parts.keys(),
@@ -135,7 +179,7 @@ export async function loadXlsx(
 	const hasExternalLinks = !!partOf(RELATIONSHIP_TYPES.externalLink);
 	if (hasExternalLinks)
 		warn('External workbook links keep their cached values until Data > Edit Links updates them.');
-	const signed = detectDigitalSignatures([...parts.keys()]).hasSignatures;
+	const signed = hasSignatureMetadata(parts.keys(), declaredTypes, source.rels('').values());
 	const corePart = source.targetOfType('', RELATIONSHIP_TYPES.coreProperties);
 	const appPart = source.targetOfType('', RELATIONSHIP_TYPES.extendedProperties);
 	const customPart = source.targetOfType('', RELATIONSHIP_TYPES.customProperties);
@@ -162,6 +206,9 @@ export async function loadXlsx(
 		warnings,
 	};
 	if (vba.vba) workbook.vba = vba.vba;
+	if (book.codeName) workbook.codeName = book.codeName;
+	if (workbook.vba?.trusted || workbook.vba?.macroSheets) rememberProjectSheets(workbook);
+	rememberProjectSource(workbook, source);
 	if (book.fullCalcOnLoad) workbook.fullCalcOnLoad = true;
 	if (richValues) workbook.richValues = richValues;
 	if (book.structureLocked) workbook.structureLocked = true;
@@ -187,8 +234,8 @@ export async function loadXlsx(
 	liftPrintAreas(workbook);
 	readFilteredRows(workbook);
 	const slicerRefs = readSlicers(workbook, source);
-	readPivotTables(workbook, source, warn, slicerRefs);
-	settleSlicers(workbook, warn);
+	const preservedCaches = readPivotTables(workbook, source, warn, slicerRefs);
+	settleSlicers(workbook, warn, preservedCaches);
 	const prepared = prepareWorkbookFormulas(workbook);
 	if (prepared) await prepared;
 	// Shapes, SmartArt and shaped pictures are drawn with the preset geometry: it loads only here.

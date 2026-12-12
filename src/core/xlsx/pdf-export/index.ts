@@ -57,6 +57,7 @@ import {
 import { hiddenDrawingBounds, prepareDrawings } from './paint-drawing';
 import { calcIconPainter } from './paint-conditional-icon';
 import { countsPages, paintPrintHeaders } from './paint-header';
+import { WorksheetMetafiles } from './metafile-pictures';
 import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
 import { printIndentUnit } from './print-wrap';
@@ -216,6 +217,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 	// Excel's `&N` counts the pages of every printed sheet, known once all of them are laid out: a
 	// sheet that shows it paints its headers and footers at the end, in their place before its body.
 	const countedHeaders: ((pages: number) => void)[] = [];
+	const metafiles = new WorksheetMetafiles(options.fonts);
 	const newPage = (sheet: Worksheet, layout: PrintLayout, number: number, firstNumber?: number) => {
 		const page = new PdfVectorPage(
 			layout.paperWidth * POINTS_PER_PIXEL,
@@ -243,6 +245,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				firstNumber,
 				{ font: workbook.styles[0]?.font ?? {}, theme: workbook.theme },
 				workbook.source?.parts,
+				metafiles,
 			);
 		if (calcProfile || !countsPages(sheet.pageSetup ?? {}))
 			return { page, headerInset: paintHeaders(page) };
@@ -259,6 +262,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		const omit = (kind: string, reason: string) =>
 			omitted.set(`${index}\u0000${kind}\u0000${reason}`, { sheet: index, kind, reason });
 		const compactReports = calcProfile ? calcCompactReports(sheet) : [];
+		if (!calcProfile) await metafiles.prepareHeaders(sheet, workbook.source?.parts);
 		const metrics = pdfGridMetrics(
 			workbook,
 			index,
@@ -280,6 +284,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				downsampledPictures++;
 			},
 			calcProfile ? displayScale : undefined,
+			metafiles,
 		);
 		const sparklineGroups = calcProfile ? sheetSparklineGroups(sheet) : [];
 		const sparklineBounds = sparklineGroups.flatMap(({ sparklines }) =>

@@ -143,17 +143,36 @@ function groupXml(pivot: PivotTable, name: string, index: number): string {
 	return `<fieldGroup base="${index}"><rangePr autoStart="0" autoEnd="0" startNum="${group.start}" endNum="${group.end}" groupInterval="${group.by}"/><groupItems count="${labels.length}">${labels.map((label) => `<s v="${escapeAttr(label)}"/>`).join('')}</groupItems></fieldGroup>`;
 }
 
-/** Each calculated item's formula and the pivot area naming its own cache item. */
+/** Rebind every pivot area to the current shared-item indices, including after refresh. */
 function calculatedItemsXml(pivot: PivotTable, data: PivotCacheData): string {
-	const list = pivot.calculatedItems ?? [];
-	if (!list.length) return '';
-	return `<calculatedItems count="${list.length}">${list
-		.map((item) => {
-			const field = pivot.fields.indexOf(item.field);
-			const x = data.indices[field]!.get(pivotValueKey(item.name));
-			return `<calculatedItem${attrs({ formula: encodeEscapes(item.formula) })}><pivotArea cacheIndex="1" outline="0" fieldPosition="0"><references count="1"><reference field="${field}" count="1"><x v="${x}"/></reference></references></pivotArea></calculatedItem>`;
-		})
-		.join('')}</calculatedItems>`;
+	const entries: string[] = [];
+	const reference = (name: string, value: CellValue) => {
+		const field = pivot.fields.indexOf(name);
+		const x = data.indices[field]?.get(pivotValueKey(value));
+		if (x === undefined) throw new Error('The source no longer contains a calculated item field.');
+		return `<reference field="${field}" count="1"><x v="${x}"/></reference>`;
+	};
+	for (const item of pivot.calculatedItems ?? []) {
+		const target = reference(item.field, item.name);
+		const add = (formula: string, others: string[]) => {
+			const field = others.length ? pivot.fields.indexOf(item.field) : undefined;
+			entries.push(
+				`<calculatedItem${attrs({ field, formula: encodeEscapes(formula) })}>` +
+					`<pivotArea cacheIndex="1" outline="0" fieldPosition="0">` +
+					`<references count="${others.length + 1}">${target}${others.join('')}</references>` +
+					'</pivotArea></calculatedItem>',
+			);
+		};
+		add(item.formula, []);
+		for (const entry of item.overrides ?? [])
+			add(
+				entry.formula,
+				entry.when.map((rule) => reference(rule.field, rule.item)),
+			);
+	}
+	return entries.length
+		? `<calculatedItems count="${entries.length}">${entries.join('')}</calculatedItems>`
+		: '';
 }
 
 /** The identity slicers find a cache by (`x14:pivotCacheDefinition/@pivotCacheId`). */

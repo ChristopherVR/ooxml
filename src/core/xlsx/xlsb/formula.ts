@@ -1,7 +1,7 @@
 // BIFF12 parsed formulas (`Rgce` and its trailing `RgbExtra`, [MS-XLSB] 2.2.2 and 2.5.97) to A1
 // formula text. Covers constants, references (2D, 3D, relative and their `#REF!` forms), names,
 // operators, `PtgAttr` and functions (`PtgFunc`, `PtgFuncVar`, `_xlfn.` and add-in calls). Any
-// other token (structured references, data tables, macro-only functions) makes the decode return
+// other token (external tables, data tables, macro-only functions) makes the decode return
 // `undefined`: the caller keeps the cached value and reports it, never a guessed formula.
 import {
 	BIFF_ERRORS,
@@ -10,15 +10,18 @@ import {
 	stringLiteral,
 } from '@christophervr/ole2/legacy-excel-workbook-ptg-text';
 import { columnLabel as columnName } from '../address';
+import type { Table } from '../model';
+import { readTableReference } from './structured';
 import { functionInfo, USER_FUNCTION } from './functions';
 import { Cursor, MAX_COL, MAX_ROW } from './records';
 
 export interface FormulaContext {
+	table?(ixti: number, id: number): Table | undefined;
 	/** The sheet prefix (without `!`) of an `XTI` index; `undefined` when it cannot be named. */
 	sheetPrefix(ixti: number): string | undefined;
 	/** The defined name (or `_xlfn.` function name) at a one-based `BrtName` index. */
 	name(index: number): string | undefined;
-	/** A name through an `XTI` (`PtgNameX`): this workbook's names, never an external book's. */
+	/** PtgNameX indexes the name table belonging to the supporting link. */
 	nameX(ixti: number, index: number): string | undefined;
 }
 
@@ -70,22 +73,22 @@ function areaText(first: Loc, last: Loc): string {
 }
 
 /** The reference-class, same-sheet single cell or one-dimensional area used by a list rule. */
-export function readAbsoluteListReference(reader: Cursor, token: number): string | undefined {
-	const cell = (row: number, col: number): Loc => ({ row, col, rowRel: false, colRel: false });
+export function readListReference(reader: Cursor, token: number): string | undefined {
 	if (token === 0x24 && reader.remaining === 6) {
 		const row = reader.u32();
 		const col = reader.u16();
-		return row <= MAX_ROW && col <= MAX_COL ? cellText(cell(row, col)) : undefined;
+		return row <= MAX_ROW ? cellText(loc(row, col, undefined)) : undefined;
 	}
 	if (token !== 0x25 || reader.remaining !== 12) return undefined;
 	const r1 = reader.u32();
 	const r2 = reader.u32();
 	const c1 = reader.u16();
 	const c2 = reader.u16();
-	// Absolute columns fit in 14 bits; any relative bit takes them outside the valid grid.
-	if (r1 > r2 || r2 > MAX_ROW || c1 > c2 || c2 > MAX_COL || (r1 !== r2 && c1 !== c2))
-		return undefined;
-	return areaText(cell(r1, c1), cell(r2, c2));
+	if (r1 > r2 || r2 > MAX_ROW) return undefined;
+	const first = loc(r1, c1, undefined);
+	const last = loc(r2, c2, undefined);
+	if (first.col > last.col || (r1 !== r2 && first.col !== last.col)) return undefined;
+	return areaText(first, last);
 }
 
 /** `PtgExtraArray`: rows, columns, then each value (`SerAr`). */
@@ -212,6 +215,12 @@ function decode(
 			case 0x17:
 				push(stringLiteral(reader.chars(reader.u16())));
 				continue;
+			case 0x18: {
+				const reference = context.table && readTableReference(reader, context.table);
+				if (!reference) return undefined;
+				push(reference);
+				continue;
+			}
 			case 0x19: {
 				const kind = reader.u8();
 				if (kind === 0x04) reader.skip((reader.u16() + 1) * 2);

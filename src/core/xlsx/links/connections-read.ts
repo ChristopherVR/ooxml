@@ -1,14 +1,14 @@
 // Reads the data connections of a package (`xl/connections.xml`) and the query tables that use
 // them. Power Query queries are listed by name only: their M script is carried untouched and runs
 // only in Excel.
-import { elements, parseXml } from '../../xml/index';
+import { NS, children, elements, first, parseReadOnlyXml, parseXml } from '../../xml/index';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import type { ConnectionKind, DataConnection, Workbook } from '../model';
 import { SourceIndex } from '../read/source-index';
-import { att, boolAttr, numAttr } from '../read/xml-util';
+import { boolAttr, numAttr, xAtt } from '../read/xml-util';
 
 export const MAX_CONNECTIONS = 2_000;
-const MAX_PART_BYTES = 16 * 1024 * 1024;
+export const MAX_CONNECTION_BYTES = 16 * 1024 * 1024;
 
 const KINDS: Record<number, ConnectionKind> = {
 	1: 'odbc',
@@ -31,29 +31,73 @@ function setting(connection: string, key: string): string | undefined {
 // Per package; a clone of the workbook simply reads again.
 const memo = new WeakMap<object, readonly DataConnection[]>();
 
+export function isQueryPart(source: SourceIndex, part: string): boolean {
+	return (
+		/^xl\/queryTables\/[^/]+\.xml$/i.test(part) ||
+		source.contentType(part)?.toLowerCase() ===
+			'application/vnd.openxmlformats-officedocument.spreadsheetml.querytable+xml'
+	);
+}
+
+export function queryRoot(source: SourceIndex, part: string) {
+	const xml = source.text(part);
+	if (!xml) return;
+	const root = parseReadOnlyXml(xml, { label: 'XLSX query table' }).documentElement;
+	if (root.localName !== 'queryTable' || root.namespaceURI !== NS.x) return;
+	const id = numAttr(root, 'connectionId');
+	if (id === undefined || !Number.isSafeInteger(id) || id <= 0) return;
+	return { xml, root, id, name: xAtt(root, 'name') || part };
+}
+
 /** The query tables of the package, keyed by the id of the connection they use. */
 function queryTablesByConnection(source: SourceIndex): Map<number, string[]> {
 	const out = new Map<number, string[]>();
-	const add = (part: string): void => {
-		const xml = source.text(part);
-		const id = /<queryTable\b[^>]*\bconnectionId="(\d+)"/.exec(xml ?? '')?.[1];
-		const name = /<queryTable\b[^>]*\bname="([^"]*)"/.exec(xml ?? '')?.[1] ?? part;
-		if (id !== undefined) out.set(Number(id), [...(out.get(Number(id)) ?? []), name]);
-	};
 	for (const part of source.parts.keys()) {
-		if (/^xl\/queryTables\/[^/]+\.xml$/i.test(part)) add(part);
+		if (!isQueryPart(source, part)) continue;
+		const query = queryRoot(source, part);
+		if (!query) continue;
+		const list = out.get(query.id) ?? [];
+		list.push(query.name);
+		out.set(query.id, list);
 	}
 	return out;
 }
 
-/** Ids of the connections a PivotTable cache reads (`cacheSource connectionId`). */
-function pivotCacheConnections(source: SourceIndex): Set<number> {
+/** Consumers that cannot be left with a deleted connection. A query-backed
+ * table can still use Excel's normal deleted-connection marker. */
+function protectedConnections(source: SourceIndex): Set<number> {
 	const out = new Set<number>();
+	const remember = (id: number | undefined) => {
+		if (id !== undefined) out.add(id);
+	};
 	for (const part of source.parts.keys()) {
-		if (!/^xl\/pivotCache\/pivotCacheDefinition[^/]*\.xml$/i.test(part)) continue;
-		const xml = source.text(part) ?? '';
-		const id = /<(?:\w+:)?cacheSource\b[^>]*\bconnectionId="(\d+)"/.exec(xml)?.[1];
-		if (id !== undefined) out.add(Number(id));
+		const type = source.contentType(part)?.toLowerCase() ?? '';
+		if (
+			!/^xl\/(?:pivotCache\/pivotCacheDefinition[^/]*|tables\/[^/]+|xmlMaps)\.xml$/i.test(part) &&
+			!/^application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.(?:pivotcachedefinition|table|tablesinglecells|xmlmaps)\+xml$/.test(
+				type,
+			)
+		)
+			continue;
+		const xml = source.text(part);
+		if (!xml) continue;
+		const root = parseReadOnlyXml(xml).documentElement;
+		if (root.namespaceURI !== NS.x) continue;
+		if (root.localName === 'pivotCacheDefinition')
+			remember(numAttr(first(root, 'cacheSource', NS.x), 'connectionId'));
+		if (root.localName === 'MapInfo') {
+			for (const map of children(root, 'Map', NS.x))
+				remember(numAttr(first(map, 'DataBinding', NS.x), 'ConnectionID'));
+		}
+		if (root.localName === 'singleXmlCells')
+			for (const cell of children(root, 'singleXmlCell', NS.x))
+				remember(numAttr(cell, 'connectionId'));
+		if (root.localName === 'table') {
+			const id = numAttr(root, 'connectionId');
+			if (id === undefined) continue;
+			const query = source.targetOfType(part, RELATIONSHIP_TYPES.queryTable);
+			if (!query || queryRoot(source, query)?.id !== id) remember(id);
+		}
 	}
 	return out;
 }
@@ -68,22 +112,35 @@ export function readConnections(workbook: Workbook): readonly DataConnection[] {
 	const book = source.workbookPart();
 	const part = book ? source.targetOfType(book, RELATIONSHIP_TYPES.connections) : undefined;
 	const list: DataConnection[] = [];
-	const xml = part && (source.byteLength(part) ?? 0) <= MAX_PART_BYTES ? source.text(part) : '';
+	const xml =
+		part && (source.byteLength(part) ?? 0) <= MAX_CONNECTION_BYTES ? source.text(part) : '';
 	if (xml) {
 		try {
 			const users = queryTablesByConnection(source);
-			const pivots = pivotCacheConnections(source);
+			const protectedIds = protectedConnections(source);
 			const root = parseXml(xml, { label: 'XLSX connections' }).documentElement;
+			if (root.namespaceURI !== NS.x || root.localName !== 'connections') return [];
+			const ids = new Set<number>();
 			for (const item of elements(root)) {
-				if (item.localName !== 'connection' || list.length >= MAX_CONNECTIONS) continue;
+				if (item.localName !== 'connection' || item.namespaceURI !== root.namespaceURI) continue;
 				const id = numAttr(item, 'id');
-				if (id === undefined) continue;
+				if (
+					id === undefined ||
+					!Number.isSafeInteger(id) ||
+					id <= 0 ||
+					ids.has(id) ||
+					list.length >= MAX_CONNECTIONS
+				) {
+					list.length = 0;
+					break;
+				}
+				ids.add(id);
 				const type = numAttr(item, 'type') ?? 0;
-				const name = att(item, 'name') ?? `Connection${id}`;
+				const name = xAtt(item, 'name') ?? `Connection${id}`;
 				const db = elements(item).find((e) => e.localName === 'dbPr');
 				const text = elements(item).find((e) => e.localName === 'textPr');
 				const web = elements(item).find((e) => e.localName === 'webPr');
-				const string = att(db, 'connection') ?? '';
+				const string = xAtt(db, 'connection') ?? '';
 				const powerQuery = /Microsoft\.Mashup\.OleDb/i.test(string);
 				const connection: DataConnection = {
 					id,
@@ -94,24 +151,25 @@ export function readConnections(workbook: Workbook): readonly DataConnection[] {
 					background: boolAttr(item, 'background', false),
 					queryTables: users.get(id) ?? [],
 				};
-				const description = att(item, 'description');
+				const description = xAtt(item, 'description');
 				if (description) connection.description = description;
 				if (powerQuery) {
 					connection.powerQuery = true;
 					const query = setting(string, 'Location');
 					if (query) connection.queryName = query;
 				}
-				const src = att(text, 'sourceFile') ?? att(web, 'url') ?? setting(string, 'Data Source');
+				const src = xAtt(text, 'sourceFile') ?? xAtt(web, 'url') ?? setting(string, 'Data Source');
 				if (src && src !== '$Workbook$') connection.source = src;
 				const interval = numAttr(item, 'interval');
 				if (interval && interval > 0) connection.interval = interval;
 				if (boolAttr(item, 'deleted', false)) connection.deleted = true;
-				if (pivots.has(id) || type === 102 || name === 'ThisWorkbookDataModel')
+				if (protectedIds.has(id) || type === 102 || name === 'ThisWorkbookDataModel')
 					connection.usedElsewhere = true;
 				list.push(connection);
 			}
 		} catch {
 			// An unreadable connections part lists nothing; the part is carried unchanged.
+			list.length = 0;
 		}
 	}
 	memo.set(parts, list);

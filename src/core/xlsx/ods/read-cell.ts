@@ -2,46 +2,86 @@
 import { isStorableHyperlinkHref } from '../../opc/safe-href';
 import { MAX_COL, MAX_ROW } from '../address';
 import { dateToSerial } from '../numfmt/date';
-import { cellError, isErrorCode, type Cell, type CellValue, type Comment } from '../model';
+import {
+	cellError,
+	isErrorCode,
+	type Cell,
+	type CellValue,
+	type Comment,
+	type Font,
+	type RichTextRun,
+} from '../model';
+import type { OdsStyleBook } from './styles-read';
 import { openFormulaToExcel } from './formula-read';
-import { NS, attr, childNodes, intAttr, is, kids } from './odf';
+import { NS, attr, child, childNodes, intAttr, is, kids } from './odf';
 
 /** Longest text a cell holds in Excel. */
 export const MAX_CELL_TEXT = 32_767;
 
 export interface CellText {
 	text: string;
+	runs?: RichTextRun[];
+	phonetic?: NonNullable<Cell['phonetic']>;
+	guideDropped?: boolean;
 	/** The text was cut at {@link MAX_CELL_TEXT}. */
 	truncated?: boolean;
 	href?: string;
 }
 
 /** The text of a cell's paragraphs, with spaces, tabs and line breaks restored. */
-export function cellText(cell: Element): CellText {
+export function cellText(
+	cell: Element,
+	styles?: OdsStyleBook,
+	base?: Font,
+	fields?: ReadonlyMap<string, string>,
+): CellText {
 	let href: string | undefined;
+	let font = base;
+	const runs: RichTextRun[] = [];
+	const guides: NonNullable<Cell['phonetic']>['runs'] = [];
+	let guideLength = 0;
+	let guideDropped = false;
+	let styled = false;
 	let length = 0;
 	let truncated = false;
 	// Everything appended passes here, so no cell holds more than Excel allows.
-	const take = (text: string): string => {
+	const take = (text: string): void => {
 		const room = MAX_CELL_TEXT - length;
-		if (text.length <= room) {
-			length += text.length;
-			return text;
+		if (text.length > room) {
+			truncated = true;
+			text = text.slice(0, room).replace(/[\uD800-\uDBFF]$/, '');
 		}
-		truncated = true;
-		length = MAX_CELL_TEXT;
-		return room > 0 ? text.slice(0, room) : '';
+		if (!text) return;
+		length += text.length;
+		const current = font === base ? undefined : font;
+		if (current) styled = true;
+		const last = runs[runs.length - 1];
+		if (last && last.font === current) last.text += text;
+		else runs.push(current ? { text, font: current } : { text });
 	};
-	const inline = (node: Element): string => {
-		let out = '';
-		for (const n of childNodes(node)) out += typeof n === 'string' ? take(n) : element(n);
-		return out;
+	const inline = (node: Element): void => {
+		const previous = font;
+		const name = attr(node, NS.text, 'style-name');
+		if (styles && name && font && (node.localName === 'span' || node.localName === 'a'))
+			font = styles.textFont(name, font);
+		for (const n of childNodes(node)) {
+			if (typeof n === 'string') take(fields ? n.replace(/&/g, '&&') : n);
+			else element(n);
+		}
+		font = previous;
 	};
-	const element = (el: Element): string => {
-		if (el.namespaceURI !== NS.text) return '';
+	const element = (el: Element): void => {
+		if (el.namespaceURI !== NS.text) return;
+		const code = fields?.get(el.localName);
+		if (code === '&P') {
+			const offset = Number(attr(el, NS.text, 'page-adjust'));
+			if (Number.isSafeInteger(offset) && offset)
+				return take(`${code}${offset > 0 ? '+' : ''}${offset}`);
+		}
+		if (code) return take(code);
 		switch (el.localName) {
 			case 's':
-				return take(' '.repeat(Math.min(intAttr(el, NS.text, 'c', 1), 4096)));
+				return take(' '.repeat(Math.min(intAttr(el, NS.text, 'c', 1), MAX_CELL_TEXT - length + 1)));
 			case 'tab':
 				return take('\t');
 			case 'line-break':
@@ -51,18 +91,44 @@ export function cellText(cell: Element): CellText {
 				return inline(el);
 			case 'span':
 				return inline(el);
-			default:
-				return '';
+			case 'ruby': {
+				// Only the base contributes characters to the value and to subsequent run offsets.
+				const sb = length;
+				const baseNode = child(el, NS.text, 'ruby-base');
+				if (baseNode) inline(baseNode);
+				const reading = child(el, NS.text, 'ruby-text');
+				const text = reading?.textContent ?? '';
+				if (
+					truncated ||
+					length === sb ||
+					!text ||
+					guideLength + text.length > MAX_CELL_TEXT ||
+					(guides.at(-1)?.eb ?? 0) > sb
+				) {
+					guideDropped = true;
+					return;
+				}
+				guides.push({ sb, eb: length, text });
+				guideLength += text.length;
+				if (attr(el, NS.text, 'style-name') || attr(reading, NS.text, 'style-name'))
+					guideDropped = true;
+				return;
+			}
 		}
 	};
-	const paragraphs: string[] = [];
-	for (const p of kids(cell))
-		if (p.namespaceURI === NS.text && (p.localName === 'p' || p.localName === 'h'))
-			paragraphs.push(inline(p));
-	const text = paragraphs.join('\n').slice(0, MAX_CELL_TEXT);
-	const out: CellText = { text };
+	let first = true;
+	for (const p of kids(cell)) {
+		if (p.namespaceURI !== NS.text || (p.localName !== 'p' && p.localName !== 'h')) continue;
+		if (!first) take('\n');
+		first = false;
+		inline(p);
+	}
+	const out: CellText = { text: runs.map((r) => r.text).join('') };
+	if (styled) out.runs = runs;
+	if (guides.length) out.phonetic = { runs: guides };
+	if (guideDropped) out.guideDropped = true;
 	if (href !== undefined) out.href = href;
-	if (truncated || text.length < paragraphs.join('\n').length) out.truncated = true;
+	if (truncated) out.truncated = true;
 	return out;
 }
 
@@ -103,6 +169,7 @@ export type ValueKind =
 export interface ReadCell {
 	cell: Cell;
 	kind: ValueKind;
+	guideDropped?: boolean;
 	href?: string;
 	/** The cell text was cut at Excel's limit. */
 	truncated?: boolean;
@@ -138,12 +205,23 @@ function typedValue(el: Element, kind: ValueKind, text: string, date1904: boolea
 }
 
 /** The cell of a `table:table-cell` element (without its style). */
-export function readCell(el: Element, row: number, col: number, date1904 = false): ReadCell {
-	const { text, href, truncated } = cellText(el);
+export function readCell(
+	el: Element,
+	row: number,
+	col: number,
+	date1904 = false,
+	styles?: OdsStyleBook,
+	base?: Font,
+): ReadCell {
+	const { text, href, truncated, runs, phonetic, guideDropped } = cellText(el, styles, base);
 	let kind = attr(el, NS.office, 'value-type') as ValueKind;
+	if (kind === undefined && text && !attr(el, NS.table, 'formula')) kind = 'string';
 	if (attr(el, NS.calcext, 'value-type') === 'error') kind = 'error';
 	const cell: Cell = { value: typedValue(el, kind, text, date1904) };
+	if (runs && cell.value === text && !attr(el, NS.table, 'formula')) cell.richText = runs;
 	const out: ReadCell = { cell, kind };
+	if (phonetic && cell.value === text && !attr(el, NS.table, 'formula')) cell.phonetic = phonetic;
+	if (guideDropped || (phonetic && !cell.phonetic)) out.guideDropped = true;
 	if (truncated) out.truncated = true;
 	if (href !== undefined) out.href = href;
 	const raw = attr(el, NS.table, 'formula');
@@ -174,15 +252,12 @@ export function readCell(el: Element, row: number, col: number, date1904 = false
 export function readNote(el: Element, row: number, col: number): Comment | undefined {
 	const note = kids(el).find((e) => is(e, NS.office, 'annotation'));
 	if (!note) return undefined;
-	const lines = kids(note)
-		.filter((e) => is(e, NS.text, 'p'))
-		.map((p) => p.textContent ?? '');
 	const creator = kids(note).find((e) => is(e, NS.dc, 'creator'))?.textContent ?? '';
 	const date = kids(note).find((e) => is(e, NS.dc, 'date'))?.textContent;
 	return {
 		address: { row, col },
 		author: creator,
-		text: lines.join('\n'),
+		text: cellText(note).text,
 		...(date ? { date } : {}),
 	};
 }

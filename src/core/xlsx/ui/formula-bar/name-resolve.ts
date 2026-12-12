@@ -1,5 +1,6 @@
 // Pure Name Box logic: parse what was typed into a target (a reference or a defined name), and
 // find the defined name that matches the current selection.
+import { uniqueDefinedName } from '../../named-range';
 import {
 	columnLabel,
 	normalizeRange,
@@ -52,11 +53,7 @@ export function findDefinedName(
 	sheet: number,
 	name: string,
 ): DefinedName | undefined {
-	const lower = name.toLowerCase();
-	const matches = workbook.definedNames.filter((d) => d.name.toLowerCase() === lower);
-	return (
-		matches.find((d) => d.localSheet === sheet) ?? matches.find((d) => d.localSheet === undefined)
-	);
+	return uniqueDefinedName(workbook.definedNames, sheet, name);
 }
 
 export function resolveNameBox(
@@ -79,6 +76,15 @@ export function resolveNameBox(
 		const target = parseSheetReference(workbook, named.localSheet ?? activeSheet, named.formula);
 		return target ? { kind: 'go', ...target } : { kind: 'invalid' };
 	}
+	const key = input.toLowerCase();
+	if (
+		workbook.definedNames.some(
+			(entry) =>
+				entry.name.toLowerCase() === key &&
+				(entry.localSheet === undefined || entry.localSheet === activeSheet),
+		)
+	)
+		return { kind: 'invalid' };
 	return validateDefinedName(input) === undefined
 		? { kind: 'define', name: input }
 		: { kind: 'invalid' };

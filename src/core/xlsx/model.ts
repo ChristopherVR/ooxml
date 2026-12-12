@@ -120,6 +120,11 @@ export type Fill =
 			type: 'gradient';
 			gradient: 'linear' | 'path';
 			degree?: number;
+			/** Inner path rectangle, in fractions measured from the top left. */
+			left?: number;
+			right?: number;
+			top?: number;
+			bottom?: number;
 			stops: GradientStop[];
 	  };
 
@@ -345,6 +350,11 @@ export interface CommentMessage {
 
 export interface Comment extends CommentMessage {
 	address: CellAddress;
+	/** Formatted runs and pronunciation guides on a legacy note. */
+	richText?: RichTextRun[];
+	phonetic?: PhoneticText;
+	/** Legacy note box, relative to its owner so it moves with a copied note. */
+	noteBox?: { anchor: number[]; visible: boolean; move: boolean; size: boolean };
 	/** Source person records needed by this thread, also carried by clipboard and collaboration. */
 	threadedPersons?: Record<string, string>;
 	/** A copied thread needs new ids; its source ids still describe parent and mention links. */
@@ -444,6 +454,8 @@ export type ConditionalRule =
 			type: 'aboveAverage';
 			below?: boolean;
 			equalAverage?: boolean;
+			/** Distance above or below the mean in population standard deviations. */
+			stdDev?: number;
 			style: DifferentialStyle;
 			priority: number;
 			stopIfTrue?: boolean;
@@ -564,6 +576,8 @@ export interface SplitPane {
 export type SplitPaneName = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
 
 export interface AutoFilter {
+	/** Revision identity referenced by named sheet views. */
+	uid?: string;
 	range: CellRange;
 	/** Per-column filters keyed by zero-based column offset within the range. */
 	columns?: AutoFilterColumn[];
@@ -597,10 +611,14 @@ export type FilterCriteria = Omit<AutoFilterColumn, 'offset' | 'sourceXml'>;
 
 export interface TableColumn {
 	name: string;
+	/** Table-column revision identity used by named sheet view filters and sorts. */
+	uid?: string;
 	/** Original table-column id, keeping source metadata attached through renames and shifts. */
 	sourceId?: number;
 	totalsRowFunction?: string;
 	totalsRowLabel?: string;
+	/** Custom total retained even while the totals row is hidden. */
+	totalsRowFormula?: string;
 	calculatedColumnFormula?: string;
 	/**
 	 * Value-list filter (what a slicer or the filter list sets); other criteria stay in the
@@ -614,6 +632,7 @@ export interface TableColumn {
 /** An Excel table (ListObject). */
 export interface Table {
 	id: number;
+	filterUid?: string;
 	name: string;
 	displayName: string;
 	range: CellRange;
@@ -627,6 +646,8 @@ export interface Table {
 	showLastColumn?: boolean;
 	/** Package part the table was read from, reused on save. */
 	partName?: string;
+	/** Sheet copies inherit table metadata but own separate table and query parts. */
+	copiedFrom?: string;
 	/** The table part filters columns by criteria the model does not hold (custom, top 10, ...). */
 	filterNotModeled?: boolean;
 	/** The sort saved in the table part's `autoFilter`. */
@@ -705,6 +726,8 @@ export interface Model3DObject extends LocalAssetDrawing {
 
 export interface EmbeddedDocumentObject extends LocalAssetDrawing {
 	kind: 'embeddedObject';
+	/** Show a preview of the document contents instead of a file icon. */
+	showContent?: true;
 	progId: string;
 	contentType: string;
 }
@@ -910,10 +933,31 @@ export interface SheetWindowView {
 	sourceXml?: string;
 }
 
-/** A named sheet view (Excel's Sheet View group): its name and GUID. */
+/** Criteria for a range or table in a named sheet view. */
+export interface SheetViewFilter {
+	id: string;
+	tableId?: number;
+	range?: CellRange;
+	columns: AutoFilterColumn[];
+	/** Value sorts relative to the owning filter, independent of Default's physical order. */
+	sort?: {
+		caseSensitive?: boolean;
+		levels: { offset: number; descending?: boolean; customList?: string }[];
+	};
+}
+
+export interface SheetViewOrder {
+	/** Header excluded. Each displayed row maps to its absolute row in Default. */
+	range: CellRange;
+	sourceRows: number[];
+}
+
 export interface NamedSheetView {
 	id: string;
 	name: string;
+	/** Absent for preserved sorts and filters the editor cannot reproduce. */
+	filters?: SheetViewFilter[];
+	sourceXml?: string;
 }
 
 export interface SheetView {
@@ -1034,8 +1078,17 @@ export type SheetState = 'visible' | 'hidden' | 'veryHidden';
 
 export interface Worksheet {
 	name: string;
+	/** Placeholder for a non-worksheet part whose contents the writer carries from the source. */
+	carriedSheet?: 'macro' | 'other';
+	/** Known non-grid tab. Unknown or missing parts remain opaque. */
+	carriedKind?: 'chart' | 'dialog' | 'macro' | 'intlMacro';
+	/** VBA document module identity, independent of the visible tab name and position. */
+	codeName?: string;
 	/** `sheetId` from workbook.xml; unique and stable within the workbook. */
 	sheetId: number;
+	/** Structural edits since this worksheet's source package was loaded.
+	 * Chartsheets and other verbatim dependencies still refer to these original coordinates. */
+	sourceShifts?: import('./write/carried-refs').CarriedShift[];
 	state: SheetState;
 	/** Cells keyed by row index, then column index (both zero-based). */
 	rows: Map<number, Map<number, Cell>>;
@@ -1055,11 +1108,10 @@ export interface Worksheet {
 	 * kept and written back; the editor shows one window.
 	 */
 	windowViews?: SheetWindowView[];
-	/**
-	 * Named sheet views (`xl/namedSheetViews`), by name. Read for display; the part itself, with
-	 * each view's filters and sorts, is kept verbatim. The editor shows the Default view.
-	 */
 	namedSheetViews?: NamedSheetView[];
+	namedViewsChanged?: boolean;
+	/** Personal filter state is projected back to Default for file saves. */
+	activeNamedView?: { id: string; defaults: SheetViewFilter[]; orders?: SheetViewOrder[] };
 	hyperlinks: Hyperlink[];
 	comments: Comment[];
 	/** Threaded-comments container attributes and extensions, without its message elements. */
@@ -1070,6 +1122,10 @@ export interface Worksheet {
 	drawings: DrawingObject[];
 	/** Supported worksheet PivotTables; unsupported imported parts stay in the source package. */
 	pivotTables?: import('./model-pivots').PivotTable[];
+	/** Local OpenDocument report definitions, including layouts kept read-only. */
+	odsReports?: import('./model-pivots').OpenDocumentReport[];
+	/** Source PivotTables whose cached outputs are visible but not editable. */
+	carriedPivots?: { part: string; location: CellRange; pageRows: number }[];
 	/** What-if data tables (`{=TABLE()}`); their result cells hold plain values. */
 	dataTables?: import('./model-whatif').DataTable[];
 	/** Error Checking rules the user turned off for ranges (ignoredErrors). */
@@ -1160,6 +1216,8 @@ export interface IgnoredError {
 export type ReferenceStyle = 'A1' | 'R1C1';
 
 export interface Workbook {
+	/** The workbook document module name from workbookPr. */
+	codeName?: string;
 	/** Cached rich data indexed by worksheet value metadata. */
 	richValues?: import('./rich-values').RichValueStore;
 	sheets: Worksheet[];
@@ -1220,6 +1278,10 @@ export interface Workbook {
 	source?: SourcePackage;
 	/** Where the workbook came from, for honest reporting in the UI. */
 	format: 'xlsx' | 'xlsm' | 'xltx' | 'xltm' | 'xlam' | 'xls' | 'xlsb' | 'csv' | 'ods' | 'new';
+	/** BIFF8 ADDIN marker in the original workbook stream. Independent of VBA trust. */
+	legacyAddin?: boolean;
+	/** A native Excel 97-2003 copy can accept edits to the original VBA project. */
+	legacyVbaCopy?: true;
 	/** Things the loader read but could not model, surfaced to the user. */
 	warnings: string[];
 	/**
@@ -1228,6 +1290,10 @@ export interface Workbook {
 	 * `saveXlsx(workbook, { vbaProject })` replaces, adds or removes it.
 	 */
 	vba?: import('../opc/vba-part').VbaDescriptor;
+	/** The source package owns custom Ribbon XML, independently of a VBA project. */
+	hasCustomRibbon?: true;
+	/** Converting to SpreadsheetML could not preserve every macro binding or signature. */
+	requiresMacroCopy?: boolean;
 	/**
 	 * The verified state of the digital signatures, set when the package is signed. `saveXlsx`
 	 * never writes them: a regenerated package invalidates them.
@@ -1252,6 +1318,8 @@ export interface Workbook {
 /** Raw parts of the loaded package, keyed by part name (no leading slash). */
 export interface SourcePackage {
 	parts: Map<string, Uint8Array>;
+	/** Identities used by pivot caches that must be copied verbatim. */
+	preservedSlicerCacheIds?: number[];
 	/** Indexed source ZIP archive for verbatim raw passthrough on save (absent on ZIP64 fallback). */
 	archive?: import('../opc/index').ZipArchiveIndex;
 }

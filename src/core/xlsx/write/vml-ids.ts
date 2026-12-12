@@ -1,4 +1,6 @@
 import type { SourceIndex } from '../read/package';
+import type { NoteBoxes } from '../read/note-box';
+import { NS, buildXml, first, parseXml } from '../../xml/index';
 
 /**
  * Legacy VML shape ids. Excel numbers the shapes of a VML drawing `1024 * block + k`, where
@@ -12,10 +14,10 @@ const IDS_PER_BLOCK = 1024;
 /** The `o:idmap` blocks a VML drawing declares. */
 export function vmlIdmapBlocks(xml: string): number[] {
 	const blocks: number[] = [];
-	for (const match of xml.matchAll(/<o:idmap\b[^>]*\bdata="([^"]*)"/g))
+	for (const match of xml.matchAll(/<(?:[\w.-]+:)?idmap\b[^>]*\bdata\s*=\s*["']([^"']*)["']/g))
 		for (const token of (match[1] ?? '').split(/[\s,]+/)) {
 			const n = Number(token);
-			if (token && Number.isInteger(n) && n >= 0) blocks.push(n);
+			if (token && Number.isInteger(n) && n >= 0 && n <= 0x3fffff) blocks.push(n);
 		}
 	return blocks;
 }
@@ -98,12 +100,33 @@ export function vmlAllocatorFor(key: object, source: SourceIndex | undefined): V
 }
 
 /** A source VML drawing with its comment (`ObjectType="Note"`) shapes removed. */
-export function stripNoteShapes(xml: string): { xml: string; kept: number } {
+export function stripNoteShapes(xml: string, notes?: NoteBoxes): { xml: string; kept: number } {
+	if (!xml) return { xml, kept: 0 };
+	const doc = parseXml(xml, { label: 'XLSX legacy drawing' });
 	let kept = 0;
-	const out = xml.replace(/<v:shape\b[\s\S]*?<\/v:shape>/g, (shape) => {
-		if (/<x:ClientData\b[^>]*\bObjectType="Note"/.test(shape)) return '';
-		kept++;
-		return shape;
-	});
-	return { xml: out, kept };
+	let removed = false;
+	const primitives = new Set([
+		'group',
+		'image',
+		'rect',
+		'roundrect',
+		'line',
+		'oval',
+		'arc',
+		'curve',
+		'polyline',
+	]);
+	for (const shape of Array.from(doc.getElementsByTagNameNS(NS.v, '*'))) {
+		if (shape.localName !== 'shape') {
+			if (primitives.has(shape.localName)) kept++;
+			continue;
+		}
+		const data = first(shape, 'ClientData', NS.xv);
+		if (data?.getAttribute('ObjectType') === 'Note') {
+			notes?.read(shape, data);
+			shape.parentNode?.removeChild(shape);
+			removed = true;
+		} else kept++;
+	}
+	return { xml: removed ? buildXml(doc) : xml, kept };
 }

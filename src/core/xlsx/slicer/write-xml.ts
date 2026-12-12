@@ -11,7 +11,7 @@ import type { PivotTable, Slicer, SlicerCache } from '../model';
 import { SLICER_DEFAULT_ROW_HEIGHT } from '../model-slicers';
 import { XML_HEADER, attrs, escapeAttr } from '../write/xml-out';
 import { pivotValueKey } from '../pivot/data';
-import { TABLE_SLICER_URI } from './read-slicers';
+import { HIDE_NO_DATA_URI, TABLE_SLICER_URI } from './read-slicers';
 import { hiddenItemKeys, itemsWithData } from '../pivot/item-filters';
 import { pivotItems } from '../pivot/data';
 
@@ -62,6 +62,8 @@ function itemsXml(pivot: PivotTable, field: string): string {
 		const key = pivotValueKey(record[pivot.fields.indexOf(field)] ?? null);
 		if (!shared.has(key)) shared.set(key, index++);
 	}
+	for (const item of pivot.calculatedItems ?? [])
+		if (item.field === field) shared.set(pivotValueKey(item.name), index++);
 	const entries = all.map((value) => {
 		const key = pivotValueKey(value);
 		return `<i${attrs({ x: shared.get(key), s: hidden.has(key) ? undefined : true, nd: withData.has(key) ? undefined : true })}/>`;
@@ -81,6 +83,7 @@ export function slicerCacheXml(cache: SlicerCache, facts: CacheFacts): string {
 	root.setAttribute('sourceName', cache.sourceName);
 	if (cache.uid && !root.hasAttributeNS(XR10, 'uid'))
 		root.setAttributeNS(XR10, 'xr10:uid', cache.uid);
+	if (!cache.uid && !cache.partName) root.removeAttributeNS(XR10, 'uid');
 	const make = (ns: string, name: string) => doc.createElementNS(ns, name);
 	if (source.kind === 'pivot') {
 		const pivot = facts.pivot;
@@ -103,15 +106,15 @@ export function slicerCacheXml(cache: SlicerCache, facts: CacheFacts): string {
 		tabular.setAttribute('pivotCacheId', String(pivot?.slicerCacheId ?? source.pivotCacheId));
 		if (cache.sortOrder === 'descending') tabular.setAttribute('sortOrder', 'descending');
 		else tabular.removeAttribute('sortOrder');
-		if (cache.hideNoData) tabular.setAttribute('showMissing', '0');
+		if (cache.showMissing === false) tabular.setAttribute('showMissing', '0');
 		else tabular.removeAttribute('showMissing');
-		if (cache.crossFilter) tabular.setAttribute('crossFilter', cache.crossFilter);
-		else tabular.removeAttribute('crossFilter');
+		writeOrdering(tabular, cache);
 		for (const old of children(tabular, 'items', X14)) tabular.removeChild(old);
 		if (pivot) {
 			const fragment = parseXml(`<r xmlns="${X14}">${itemsXml(pivot, cache.sourceName)}</r>`);
 			tabular.appendChild(doc.importNode(elements(fragment.documentElement)[0]!, true));
 		}
+		writeHideNoData(root, cache);
 		return XML_HEADER + buildXml(root);
 	}
 	let list = first(root, 'extLst', X14);
@@ -123,16 +126,45 @@ export function slicerCacheXml(cache: SlicerCache, facts: CacheFacts): string {
 	if (!ext) {
 		ext = make(NS.x, 'x:ext');
 		ext.setAttribute('uri', TABLE_SLICER_URI);
-		ext.setAttribute('xmlns:x15', X15);
+		ext.setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:x15', X15);
 		list.appendChild(ext);
 	}
 	let table = first(ext, 'tableSlicerCache', X15);
 	if (!table) table = ext.appendChild(make(X15, 'x15:tableSlicerCache'));
 	table.setAttribute('tableId', String(source.tableId));
 	table.setAttribute('column', String(source.column));
+	writeOrdering(table, cache);
 	if (cache.sortOrder === 'descending') table.setAttribute('sortOrder', 'descending');
 	else table.removeAttribute('sortOrder');
+	writeHideNoData(root, cache);
 	return XML_HEADER + buildXml(root);
+}
+
+function writeHideNoData(root: XmlElement, cache: SlicerCache): void {
+	const doc = root.ownerDocument!;
+	let list = first(root, 'extLst', X14);
+	const existing =
+		list && elements(list).find((ext) => ext.getAttribute('uri') === HIDE_NO_DATA_URI);
+	if (!cache.hideNoData) {
+		if (list && existing) {
+			list.removeChild(existing);
+			if (!elements(list).length) root.removeChild(list);
+		}
+		return;
+	}
+	if (existing) return;
+	if (!list) list = root.appendChild(doc.createElementNS(X14, 'extLst'));
+	const ext = list.appendChild(doc.createElementNS(NS.x, 'x:ext'));
+	ext.setAttribute('uri', HIDE_NO_DATA_URI);
+	ext.setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:x15', X15);
+	ext.appendChild(doc.createElementNS(X15, 'x15:slicerCacheHideItemsWithNoData'));
+}
+
+function writeOrdering(node: XmlElement, cache: SlicerCache): void {
+	if (cache.crossFilter) node.setAttribute('crossFilter', cache.crossFilter);
+	else node.removeAttribute('crossFilter');
+	if (cache.customListSort === false) node.setAttribute('customListSort', '0');
+	else node.removeAttribute('customListSort');
 }
 
 /** The sheet-level extension entry listing slicer parts by relationship id. */

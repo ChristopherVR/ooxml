@@ -1,5 +1,7 @@
 // Evaluates a formula syntax tree to a value.
 import type { DefinedName } from '../model';
+import { externalNameTarget } from '../links/external-names';
+import { externalLinksOf } from '../links/external-eval';
 import { FormulaError, type FormulaAst, normalizeLocalName } from './ast';
 import { callFunction } from './call';
 import type { EvalHost, EvalState, Frame } from './context';
@@ -82,6 +84,7 @@ export function evaluateNode(node: FormulaAst, frame: Frame): Value {
 		case 'call':
 			return callFunction(node, frame);
 		case 'invoke': {
+			if (node.callee.type === 'name' && node.callee.prefix?.book !== undefined) return ERR.REF;
 			const callee = evaluateNode(node.callee, frame);
 			const args = node.args.map((arg) => evaluateNode(arg, frame));
 			return invokeLambda(callee, args, frame);
@@ -205,6 +208,11 @@ export function evaluateDefinedName(
 }
 
 function resolveName(node: Extract<FormulaAst, { type: 'name' }>, frame: Frame): Value {
+	if (node.prefix?.book !== undefined) {
+		const link = externalLinksOf(frame.host.workbook)[Number(node.prefix.book) - 1];
+		const target = externalNameTarget(link, node.prefix, node.name);
+		return target ? resolveRefNode({ type: 'ref', ...target }, frame) : ERR.REF;
+	}
 	if (!node.prefix) {
 		const local = frame.scope?.get(normalizeLocalName(node.name));
 		if (local !== undefined) return local;
@@ -212,7 +220,7 @@ function resolveName(node: Extract<FormulaAst, { type: 'name' }>, frame: Frame):
 	let sheet = frame.sheet;
 	if (node.prefix) {
 		sheet = sheetIndex(frame.host, node.prefix.sheet);
-		if (sheet < 0 || node.prefix.book !== undefined) return ERR.REF;
+		if (sheet < 0) return ERR.REF;
 	}
 	const value = evaluateDefinedName(node.name, sheet, node.prefix !== undefined, frame);
 	if (value !== undefined) return value;

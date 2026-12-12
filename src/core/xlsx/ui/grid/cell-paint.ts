@@ -4,6 +4,7 @@ import type { BordersView, EdgeView, FillView, FontView, PatternType } from '../
 
 import { cssFontFamily } from '../../../text/css-font-family';
 import { workbookFontFamily } from '../../layout/font-stack';
+import { PATTERN_TILES, svgUrl } from '../../layout/fill-tiles';
 export { cssFontFamily, workbookFontFamily };
 
 /** CSS `font` shorthand for a font at a zoom (percent), with the metric-compatible stack. */
@@ -18,29 +19,6 @@ export function textDecoration(font: FontView): string {
 	if (font.strike) parts.push('line-through');
 	return parts.join(' ') || 'none';
 }
-
-// 4x4 tiles ('#' = pattern colour) approximating Excel's 8x8 pattern bitmaps.
-const PATTERN_TILES: Partial<Record<PatternType, string[]>> = {
-	gray0625: ['#...', '....', '....', '....'],
-	gray125: ['#...', '....', '..#.', '....'],
-	lightGray: ['#...', '..#.', '#...', '..#.'],
-	mediumGray: ['#.#.', '.#.#', '#.#.', '.#.#'],
-	darkGray: ['####', '#.#.', '####', '.#.#'],
-	darkHorizontal: ['####', '####', '....', '....'],
-	lightHorizontal: ['####', '....', '....', '....'],
-	darkVertical: ['##..', '##..', '##..', '##..'],
-	lightVertical: ['#...', '#...', '#...', '#...'],
-	darkDown: ['##..', '.##.', '..##', '#..#'],
-	lightDown: ['#...', '.#..', '..#.', '...#'],
-	darkUp: ['..##', '.##.', '##..', '#..#'],
-	lightUp: ['...#', '..#.', '.#..', '#...'],
-	darkGrid: ['####', '##..', '####', '##..'],
-	lightGrid: ['####', '#...', '#...', '#...'],
-	darkTrellis: ['##.#', '.###', '#.##', '###.'],
-	lightTrellis: ['#.#.', '.#..', '#.#.', '...#'],
-};
-
-const svgUrl = (svg: string): string => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 
 /** A repeating background image for a pattern fill, or undefined for solid / none. */
 export function patternImage(pattern: PatternType, fg: string): string | undefined {

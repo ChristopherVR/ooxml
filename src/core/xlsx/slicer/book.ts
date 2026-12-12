@@ -86,16 +86,20 @@ export function detachSlicerPivot(workbook: Workbook, tabId: number, name: strin
 	const current = workbook.slicers;
 	const other = (ref: { tabId: number; name: string }) => ref.tabId !== tabId || ref.name !== name;
 	if (
-		!current?.caches.some(
+		!current ||
+		(!current.caches.some(
 			(c) =>
 				c.source.kind === 'pivot' && c.source.pivots.length > 1 && !c.source.pivots.every(other),
-		)
+		) &&
+			!current.timelineCaches.some((c) => c.pivots.length > 1 && !c.pivots.every(other)))
 	)
 		return;
 	const book = structuredClone(current);
 	for (const cache of book.caches)
 		if (cache.source.kind === 'pivot' && cache.source.pivots.some(other))
 			cache.source.pivots = cache.source.pivots.filter(other);
+	for (const cache of book.timelineCaches)
+		if (cache.pivots.some(other)) cache.pivots = cache.pivots.filter(other);
 	book.dirty = true;
 	workbook.slicers = book;
 }

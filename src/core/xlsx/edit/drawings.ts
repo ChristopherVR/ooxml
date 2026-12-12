@@ -3,7 +3,7 @@ import { anchorToPixelBox, pixelSizeToExtent } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
 import type { DrawingAnchor, DrawingObject } from '../model';
 import { removeSlicers } from '../slicer/book';
-import { deleteTimeline } from './timelines';
+import { buttonAssignment } from '../read/form-button';
 import { type EditContext, sheetAt, sheetDrawingAt } from './context';
 import {
 	normalizeWordArtGradient,
@@ -162,14 +162,44 @@ export function setDrawingAnchor(
 	}
 }
 
+export function assignButtonMacro(
+	ctx: EditContext,
+	s: number,
+	index: number,
+	name: string | null,
+): void {
+	const button = drawingAt(ctx, s, index);
+	const sheet = sheetAt(ctx.workbook, s);
+	if (
+		button.kind !== 'formControl' ||
+		button.controlType !== 'button' ||
+		button.activeX ||
+		button.assignedMacro === null ||
+		(name !== null && buttonAssignment(name) !== name) ||
+		sheet.drawings.some(
+			(item) => item !== button && item.kind === 'formControl' && item.shapeId === button.shapeId,
+		)
+	)
+		throw new Error('The macro assigned to this button is unavailable.');
+	if (button.assignedMacro === (name ?? undefined)) return;
+	ctx.run(
+		'Assign Macro',
+		'annotations',
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
+		() => {
+			const next = { ...button, assignmentEdited: true as const };
+			if (name === null) delete next.assignedMacro;
+			else next.assignedMacro = name;
+			sheet.drawings[index] = next;
+		},
+		{ sheet: s },
+	);
+}
+
 /** Deletes a picture, chart or shape (one undo step). */
 export function deleteDrawing(ctx: EditContext, s: number, index: number): void {
 	const doomed = drawingAt(ctx, s, index);
 	const sheet = sheetAt(ctx.workbook, s);
-	if (doomed.kind === 'timeline') {
-		deleteTimeline(ctx, doomed.name);
-		return;
-	}
 	if (doomed.kind === 'slicer') {
 		ctx.run(
 			'Delete slicer',

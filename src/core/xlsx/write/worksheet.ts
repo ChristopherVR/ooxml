@@ -1,5 +1,14 @@
 import { refreshFormControlParts } from './form-control';
-import { movedControlsFragments } from './form-control-anchor';
+import { copiedControls } from './copied-controls';
+import { copyPrintParts } from './copied-print';
+import { copyQueries } from './copied-queries';
+import {
+	movedControlsFragments,
+	removedControlIds,
+	removedControlLinks,
+} from './form-control-anchor';
+import { NAMED_SHEET_VIEW_REL } from '../read/named-sheet-views';
+import { writeNamedSheetViews } from './named-sheet-views';
 import { isFormControl } from '../read/form-control';
 import { RELATIONSHIP_TYPES } from '../../opc/index';
 import { NS } from '../../xml/index';
@@ -51,7 +60,6 @@ const REGENERATED = new Set<string>([
 ]);
 
 const NS_XR2 = 'http://schemas.microsoft.com/office/spreadsheetml/2015/revision2';
-const NS_XR3 = 'http://schemas.microsoft.com/office/spreadsheetml/2016/revision3';
 
 /** Writes one worksheet part with its relationships and dependent parts. */
 export function writeWorksheet(
@@ -59,12 +67,16 @@ export function writeWorksheet(
 	sheet: Worksheet,
 	index: number,
 	partName: string,
+	copiedDrawing?: string,
 ): void {
 	const { writer, source } = ctx;
 	const rels = new RelationshipSet();
-	let sourceDrawing: string | undefined;
+	let sourceDrawing = copiedDrawing;
+	const copiedSheet = sheet.preserved.get('source:copiedSheet')?.[0];
+	if (copiedSheet && !sheet.partName) copyQueries(ctx, copiedSheet, partName, rels);
 	if (source && sheet.partName && source.has(sheet.partName)) {
 		const ids = sourceRelIds(source, sheet.partName);
+		const removedLinks = removedControlLinks(sheet);
 		const localObjectRels = new Set(sheet.preserved.get('source:localObjectRels'));
 		if (localObjectRels.size)
 			for (const [key, fragments] of sheet.preserved) {
@@ -74,6 +86,12 @@ export function writeWorksheet(
 						localObjectRels.delete(match[1] ?? '');
 			}
 		for (const [id, rel] of source.rels(sheet.partName)) {
+			if (
+				removedLinks.has(id) &&
+				(rel.type === RELATIONSHIP_TYPES.control || rel.type.endsWith('/ctrlProp'))
+			)
+				continue;
+			if (sheet.namedViewsChanged && rel.type === NAMED_SHEET_VIEW_REL) continue;
 			const target = source.target(sheet.partName, rel);
 			if (
 				rel.type === RELATIONSHIP_TYPES.pivotTable &&
@@ -95,6 +113,7 @@ export function writeWorksheet(
 		}
 	}
 	const blocks = new Map<string, string>();
+	writeNamedSheetViews(ctx, sheet, partName, rels);
 	const headerText = new Map<string, string>();
 	const formulas = new Map<string, string>();
 	const tableParts = writeTables(ctx, sheet, partName, rels, headerText, formulas);
@@ -133,29 +152,37 @@ export function writeWorksheet(
 	});
 	blocks.set('hyperlinks', links.length ? `<hyperlinks>${links.join('')}</hyperlinks>` : '');
 	const page = pageXml(sheet);
+	if (!sheet.partName) copyPrintParts(ctx, sheet, partName, rels, index, page, blocks);
 	blocks.set('printOptions', printOptionsXml(sheet.printOptions));
 	blocks.set('pageMargins', page.margins);
 	// A copied sheet (or one whose source rels are gone) must not point at relationships it lacks.
 	blocks.set(
 		'pageSetup',
 		page.setup.replace(/\sr:id="([^"]*)"/, (attr, id: string) =>
-			rels.entries.has(id) ? attr : '',
+			rels.entries.get(id)?.type === RELATIONSHIP_TYPES.printerSettings ? attr : '',
 		),
 	);
 	blocks.set('headerFooter', page.headerFooter);
 	const picture = sheet.backgroundPicture;
 	const pictureBytes = picture && source?.bytes(picture.partName);
+	if (picture && !pictureBytes?.length)
+		throw new Error(`Cannot save the missing background picture on "${sheet.name}".`);
 	if (picture && pictureBytes) {
 		if (!writer.has(picture.partName))
 			writer.add(picture.partName, pictureBytes, picture.contentType);
 		const id = rels.ensure(RELATIONSHIP_TYPES.image, relativeTarget(partName, picture.partName));
 		blocks.set('picture', `<picture r:id="${id}"/>`);
 	}
-	const drawing = writeSheetDrawing(ctx, sheet, partName, rels, sourceDrawing);
+	const copied = copiedControls(ctx, sheet, partName, rels, index);
+	const drawingSheet = copied?.drawingSheet ?? sheet;
+	const drawing = writeSheetDrawing(ctx, drawingSheet, partName, rels, sourceDrawing);
 	blocks.set('drawing', drawing.drawing);
 	blocks.set('oleObjects', drawing.oleObjects);
-	refreshFormControlParts(writer, ctx.workbook, sheet);
-	blocks.set('legacyDrawing', writeComments(ctx, sheet, index, partName, rels));
+	refreshFormControlParts(writer, ctx.workbook, drawingSheet, copied?.parts);
+	blocks.set(
+		'legacyDrawing',
+		writeComments(ctx, drawingSheet, index, partName, rels, copied?.base),
+	);
 	blocks.set('tableParts', tableParts);
 	ctx.pivots?.writeSheet(writer, sheet, partName, rels);
 	const extensions = validationExtensionsXml(
@@ -167,7 +194,7 @@ export function writeWorksheet(
 		'extLst',
 		ctx.slicers?.active ? ctx.slicers.writeSheet(sheet, partName, rels, extensions) : extensions,
 	);
-	for (const [key, list] of sheet.preserved) {
+	for (const [key, list] of drawingSheet.preserved) {
 		if (
 			key.startsWith('source:') ||
 			!ORDER.includes(key) ||
@@ -177,17 +204,23 @@ export function writeWorksheet(
 			continue;
 		const fragments =
 			key === 'controls'
-				? movedControlsFragments(list, sheet.drawings.filter(isFormControl))
+				? movedControlsFragments(
+						list,
+						drawingSheet.drawings.filter(isFormControl),
+						copied ? undefined : removedControlIds(sheet),
+					)
 				: list;
 		const valid = fragments.filter((xml) =>
 			[...xml.matchAll(/\br:(?:id|embed|link|pict)="([^"]*)"/g)].every((m) =>
 				rels.entries.has(m[1] ?? ''),
 			),
 		);
+		if ((key === 'controls' || key === 'oleObjects') && valid.length !== fragments.length)
+			throw new Error(`Cannot save a missing control or object relationship on "${sheet.name}".`);
 		blocks.set(key, valid.map(inlineFragment).join(''));
 	}
 	const body = ORDER.map((name) => inlineFragment(blocks.get(name) ?? '')).join('');
-	const root = `<worksheet xmlns="${NS.x}" xmlns:r="${NS.r}" xmlns:mc="${NS.mc}" mc:Ignorable="x14ac xr xr2 xr3" xmlns:x14ac="${NS.x14ac}" xmlns:xr="${NS.xr}" xmlns:xr2="${NS_XR2}" xmlns:xr3="${NS_XR3}">`;
+	const root = `<worksheet xmlns="${NS.x}" xmlns:r="${NS.r}" xmlns:mc="${NS.mc}" mc:Ignorable="x14ac xr xr2 xr3" xmlns:x14ac="${NS.x14ac}" xmlns:xr="${NS.xr}" xmlns:xr2="${NS_XR2}" xmlns:xr3="${NS.xr3}">`;
 	writer.add(partName, `${XML_HEADER}${root}${body}</worksheet>`, CONTENT_TYPES.worksheet);
 	writer.rels(partName, rels);
 }

@@ -8,6 +8,7 @@ import {
 	REFRESH_MAX_ROWS,
 	RefreshError,
 	applyConnectionData,
+	connectionMessage,
 	connectionsOf,
 	deleteConnection,
 	queryTargets,
@@ -49,6 +50,13 @@ const describeConnection = (c: DataConnection): ConnectionDescriptor => ({
 	...(c.queryName ? { queryName: c.queryName } : {}),
 });
 
+function requireCurrent(ctx: EditorContext, t: Target, connection: DataConnection) {
+	const blocked = dataEditBlock(ctx);
+	if (blocked) throw new Error(blocked);
+	if (ctx.session() !== t.session || !connectionsOf(t.workbook).includes(connection))
+		throw new Error('This query table cannot be refreshed.');
+}
+
 /** Refreshes one connection through the host provider; returns a summary line key and vars. */
 export async function refreshConnection(
 	ctx: EditorContext,
@@ -62,9 +70,16 @@ export async function refreshConnection(
 	const descriptor = describeConnection(connection);
 	if (provider.canRefresh && !provider.canRefresh(descriptor))
 		return { ok: false, message: ctx.t('The host cannot refresh this connection.') };
-	if (!queryTargets(t.workbook, connection.id).length)
-		return { ok: false, message: ctx.t('No query table uses this connection.') };
+	const targets = queryTargets(t.workbook, connection.id);
+	if (!targets.length) return { ok: false, message: ctx.t('No query table uses this connection.') };
+	if (targets.some((target) => target.disabled))
+		return { ok: false, message: ctx.t('This query table cannot be refreshed.') };
 	try {
+		requireCurrent(ctx, t, connection);
+		let changed = false;
+		const stop = t.session.onChange(() => {
+			changed = true;
+		});
 		const result = await callProvider((signal) =>
 			provider.refresh({
 				connection: descriptor,
@@ -72,7 +87,12 @@ export async function refreshConnection(
 				maxColumns: REFRESH_MAX_COLUMNS,
 				signal,
 			}),
-		);
+		).finally(stop);
+		requireCurrent(ctx, t, connection);
+		if (changed || ctx.dataSources?.()?.connections !== provider)
+			throw new Error(
+				'The workbook changed during refresh. Refresh again to use the current data.',
+			);
 		const outcomes = applyConnectionData(t.session, connection.id, result);
 		const rows = outcomes.reduce((n, o) => n + o.rows, 0);
 		return {
@@ -117,6 +137,7 @@ async function properties(ctx: EditorContext, t: Target, c: DataConnection): Pro
 		submit: () => {
 			name.removeAttribute('aria-invalid');
 			try {
+				requireCurrent(ctx, t, c);
 				setConnectionProperties(t.session, c.id, {
 					name: name.value,
 					description: description.value,
@@ -161,18 +182,22 @@ export function openConnections(ctx: EditorContext): Promise<undefined> {
 		const blocked = dataEditBlock(ctx);
 		const reason = blocked ? ctx.t(blocked) : '';
 		props.disabled = !c || !!blocked;
-		del.disabled = !c || !!blocked;
+		del.disabled = !c || !!blocked || !!c.usedElsewhere;
 		props.title = reason;
-		del.title = reason;
-		const usable = !!c && !!provider && !blocked && queryTargets(t.workbook, c.id).length > 0;
+		del.title = reason || (c?.usedElsewhere ? ctx.t(connectionMessage('in-use')) : '');
+		const targets = c ? queryTargets(t.workbook, c.id) : [];
+		const disabled = targets.some((target) => target.disabled);
+		const usable = !!c && !!provider && !blocked && targets.length > 0 && !disabled;
 		refresh.disabled = !usable;
 		refresh.title = reason
 			? reason
 			: !provider
 				? ctx.t(NO_PROVIDER)
-				: c && !usable
-					? ctx.t('No query table uses this connection.')
-					: '';
+				: disabled
+					? ctx.t('This query table cannot be refreshed.')
+					: c && !usable
+						? ctx.t('No query table uses this connection.')
+						: '';
 		if (!c) {
 			details.textContent = ctx.t('This workbook has no data connections.');
 			return;
@@ -224,6 +249,7 @@ export function openConnections(ctx: EditorContext): Promise<undefined> {
 		}).then((ok) => {
 			if (!ok) return;
 			try {
+				requireCurrent(ctx, t, c);
 				deleteConnection(t.session, c.id);
 			} catch (error) {
 				ctx.toast(ctx.t(messageOf(error)), 'warning');

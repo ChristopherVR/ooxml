@@ -1,11 +1,13 @@
-// Excel 97-2003 (.xls, BIFF8) import through the shared ole2 reader, which tsup inlines into the
-// `xlsx/load` bundle. The result is a converted model: saving writes .xlsx, never .xls.
+// Excel 97-2003 (.xls and .xla, BIFF8) import through the shared ole2 reader.
 import {
 	readXlsWorkbook,
 	XlsReadError,
 	type XlsWorkbook,
 } from '@christophervr/ole2/legacy-excel-workbook';
 import { readLegacyOfficeMetadata } from '@christophervr/ole2/legacy-office-metadata';
+import { sharedWeakMap } from '../../opc/shared-state';
+import { defaultViewWorkbook } from '../named-views';
+import type { VbaProjectModel } from '../../vba/project';
 import type { DefinedName, Workbook, WorkbookProperties } from '../model';
 import { internStyle } from '../styles';
 import { createWorkbook, createWorksheet } from '../workbook';
@@ -70,9 +72,39 @@ function properties(bytes: Uint8Array): WorkbookProperties {
 
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
+// Keep the BIFF source off the editable and collaborative model. A converted sheet
+// index differs from a binary tab index when the file contains chart or macro tabs.
+const originals = sharedWeakMap<Workbook, { bytes: Uint8Array; tabs: number[]; xf: number }>(
+	'xlsx.biffSource.v2',
+);
+
+export async function saveLegacyXls(
+	workbook: Workbook,
+	project?: VbaProjectModel,
+): Promise<Uint8Array> {
+	const original = originals.get(workbook);
+	if (!original || workbook.format !== 'xls')
+		throw new Error('A binary copy requires the original .xls workbook.');
+	const { writeLegacyCopy } = await import('./legacy-xls-save');
+	const base = await readLegacyWorkbook(original.bytes, false);
+	const copy = writeLegacyCopy(
+		original.bytes,
+		original.tabs,
+		base,
+		defaultViewWorkbook(workbook),
+		original.xf,
+	);
+	if (!project) return copy;
+	const { writeLegacyProject } = await import('./legacy-xls-project');
+	return writeLegacyProject(copy, base, project);
+}
+
 /** Loads an Excel 97-2003 workbook into the model (`workbook.format` is `'xls'`). */
 export async function loadLegacyXls(input: Uint8Array | ArrayBuffer): Promise<Workbook> {
-	const bytes = toBytes(input);
+	return readLegacyWorkbook(Uint8Array.from(toBytes(input)), true);
+}
+
+async function readLegacyWorkbook(bytes: Uint8Array, keepSource: boolean): Promise<Workbook> {
 	const xls = readSource(bytes);
 	const workbook = createWorkbook();
 	workbook.format = 'xls';
@@ -81,7 +113,7 @@ export async function loadLegacyXls(input: Uint8Array | ArrayBuffer): Promise<Wo
 	if (xls.structureLocked) workbook.structureLocked = true;
 	const warnings = workbook.warnings;
 	warnings.push(
-		'Opened an Excel 97-2003 (.xls) workbook as a converted copy; saving writes .xlsx. Rich text runs within cells, named cell styles, print settings and the workbook theme are not imported.',
+		'Opened an Excel 97-2003 (.xls) workbook. Save converts it to .xlsx. Save As can keep the original format for supported cell value changes. Rich text runs, named cell styles, print settings and the workbook theme are not imported.',
 	);
 
 	const defaultXf = defaultXfIndex(xls);
@@ -120,7 +152,7 @@ export async function loadLegacyXls(input: Uint8Array | ArrayBuffer): Promise<Wo
 		external ||= mapped.externalReferences;
 		if (source.unsupported.length)
 			warnings.push(
-				`Sheet "${source.name}" has ${source.unsupported.join(', ')} that the .xls import does not load; they are not shown and are dropped on save.`,
+				`Sheet "${source.name}" has ${source.unsupported.join(', ')} that the .xls import does not display or include in a converted copy.`,
 			);
 	});
 	if (workbook.sheets.length === 0) {
@@ -159,9 +191,40 @@ export async function loadLegacyXls(input: Uint8Array | ArrayBuffer): Promise<Wo
 		warnings.push(
 			'Formulas that reference other workbooks keep their cached values; external links are not imported.',
 		);
-	for (const item of xls.unsupported)
+	const macros = xls.unsupported.includes('VBA macros');
+	if (macros || xls.sheets.some((sheet) => sheet.kind === 'macro' || sheet.kind === 'vba'))
+		workbook.requiresMacroCopy = true;
+	const { importLegacyWorkbookIdentity } = await import('./legacy-xls-vba');
+	const retained = await importLegacyWorkbookIdentity(
+		workbook,
+		bytes,
+		macros && xls.sheets.length === workbook.sheets.length,
+	);
+	if (workbook.legacyAddin)
+		warnings[0] =
+			'Opened an Excel 97-2003 add-in. Keep the original .xla file. Save As can keep the original format for supported cell value changes. Legacy signatures, rich text runs, named cell styles, print settings and the workbook theme are not converted.';
+	if (macros) {
+		if (retained && workbook.legacyAddin) {
+			warnings.push('The .xlam copy includes the add-in’s VBA project.');
+		} else if (retained) {
+			warnings[0] =
+				'Opened an Excel 97-2003 workbook with its VBA project. Save an .xlsm copy and keep the original. Legacy signatures, rich text runs, named cell styles, print settings and the workbook theme are not converted.';
+		} else if (workbook.legacyAddin) {
+			warnings.push(
+				'The add-in’s VBA project or its worksheet bindings could not be converted safely. A converted copy will omit the project.',
+			);
+		} else {
+			warnings.push(
+				'The legacy VBA project or its worksheet bindings could not be converted safely. The .xlsx copy excludes macros. Keep the original .xls file.',
+			);
+		}
+	}
+	for (const item of xls.unsupported) {
+		if (item === 'VBA macros') continue;
 		warnings.push(
-			`The .xls file contains ${item}, which ${item.endsWith('s') ? 'are' : 'is'} not loaded and will not be saved.`,
+			`The .xls file contains ${item}, which ${item.endsWith('s') ? 'are' : 'is'} omitted from the converted copy.`,
 		);
+	}
+	if (keepSource) originals.set(workbook, { bytes, tabs: [...sheetIndex.keys()], xf: defaultXf });
 	return workbook;
 }

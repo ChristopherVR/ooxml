@@ -10,6 +10,7 @@ import type {
 	BorderEdge,
 	BorderStyle,
 	CellStyle,
+	DifferentialStyle,
 	Fill,
 	Font,
 	Workbook,
@@ -40,7 +41,7 @@ function collect(style: Element, into: Props): void {
 	}
 }
 
-const rgb = (hex: string | undefined): string | undefined =>
+export const rgb = (hex: string | undefined): string | undefined =>
 	hex && /^#[0-9a-fA-F]{6}$/.test(hex) ? `FF${hex.slice(1).toUpperCase()}` : undefined;
 
 function borderEdge(raw: string | undefined): BorderEdge | undefined | null {
@@ -156,6 +157,9 @@ const MAX_ROW_HEIGHT = 409;
 export interface OdsStyleBook {
 	/** The workbook style id of a cell style name (0, the default, when unknown). */
 	cellStyle(name: string | undefined): number;
+	differential(name: string): DifferentialStyle | undefined;
+	conditionalMaps(name: string): readonly Element[];
+	textFont(name: string, base: Font): Font;
 	columnWidth(name: string | undefined): { width?: number; hidden?: boolean };
 	rowHeight(name: string | undefined): { height?: number; custom?: boolean };
 	table(name: string | undefined): { visible: boolean; tabColor?: string; rtl: boolean };
@@ -178,6 +182,9 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 				} else if (is(el, NS.style, 'style')) {
 					const name = attr(el, NS.style, 'name');
 					if (name) named.set(`${attr(el, NS.style, 'family') ?? ''}:${name}`, el);
+					const display = attr(el, NS.style, 'display-name');
+					if (display && attr(el, NS.style, 'family') === 'table-cell')
+						named.set(`table-cell:${display}`, el);
 				}
 			}
 		}
@@ -213,6 +220,9 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 	if (first) first.style = normal;
 
 	const cache = new Map<string, number>();
+	const overrides = new Map<string, DifferentialStyle>();
+	const maps = new Map<string, Element[]>();
+	const textProps = new Map<string, Props>();
 	const build = (name: string): number => {
 		const { props, data } = flatten('table-cell', name);
 		const style: CellStyle = {
@@ -236,6 +246,52 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 	};
 
 	return {
+		conditionalMaps(name) {
+			const known = maps.get(name);
+			if (known) return known;
+			// Use the nearest declaration, including a map inherited from a named style.
+			for (const style of chain('table-cell', name).reverse()) {
+				const entries = kids(style).filter((node) => is(node, NS.style, 'map'));
+				if (entries.length) {
+					maps.set(name, entries);
+					return entries;
+				}
+			}
+			maps.set(name, []);
+			return [];
+		},
+		differential(name) {
+			const known = overrides.get(name);
+			if (known) return known;
+			if (!named.has(`table-cell:${name}`)) return undefined;
+			const props: Props = new Map();
+			const style: DifferentialStyle = {};
+			// Inherit the named style's explicit changes without resetting the base cell font.
+			for (const el of chain('table-cell', name)) {
+				if (el === defaults.get('table-cell') || el === named.get('table-cell:Default')) continue;
+				collect(el, props);
+				const code = formats.get(attr(el, NS.style, 'data-style-name') ?? '');
+				if (code) style.numFmt = code;
+			}
+			const font = applyFont({}, props, faces);
+			if (props.has('text:font-weight')) font.bold ??= false;
+			if (props.has('text:font-style')) font.italic ??= false;
+			if (props.has('text:text-line-through-style')) font.strike ??= false;
+			if (Object.keys(font).length) style.font = font;
+			const bg = rgb(props.get('cell:background-color'));
+			if (bg) style.fill = { type: 'pattern', pattern: 'solid', fgColor: { rgb: bg } };
+			const border: Border = {};
+			applyBorders(border, props);
+			if (Object.keys(border).length) style.border = border;
+			overrides.set(name, style);
+			return style;
+		},
+		textFont(name, font) {
+			if (!named.has(`text:${name}`)) return font;
+			let props = textProps.get(name);
+			if (!props) textProps.set(name, (props = flatten('text', name).props));
+			return applyFont(font, props, faces);
+		},
 		cellStyle(name) {
 			if (!name) return 0;
 			let id = cache.get(name);

@@ -2,12 +2,15 @@ import { createGridMetrics } from '../layout/metrics';
 import { anchorToPixelBox, pixelBoxToAnchor } from '../layout/anchors';
 import type { PivotTable, Timeline, TimelineCache } from '../model';
 import { isoToSerial, serialToIso } from '../pivot/dates';
-import { cloneBook, removeTimelines } from '../slicer/book';
+import { cloneBook, removeTimelines, timelineOnPivot } from '../slicer/book';
+import { pivotDateFilters, setPivotDateFilters } from '../pivot/date-filters';
+import { supportsTimelineField } from '../pivot/condition';
+import { pivotByRef } from '../slicer/connections';
+import { timelineCacheKept } from '../slicer/kept';
 import { slicerFrameXml } from '../slicer/frame';
-import { boundsOfSerialRange, toIsoDate, type TimelineSelection } from '../slicer/timeline-periods';
-import { timelineTarget } from '../slicer/timeline-view';
+import { toIsoDate, type TimelineSelection } from '../slicer/timeline-periods';
 import { type EditContext, sheetAt } from './context';
-import { ensureSlicerCacheId, pivotCacheSheets } from './pivot-cache-group';
+import { ensureSlicerCacheId, pivotCacheSheets, timelineBounds } from './pivot-cache-group';
 import { writePivot } from './pivots';
 
 const TIMELINE_BOX = { w: 480, h: 130 };
@@ -19,8 +22,7 @@ function cacheOf(ctx: EditContext, name: string): TimelineCache {
 }
 
 /**
- * Filters the PivotTable behind a timeline to a date range (`null` shows every date). One undo
- * step: the report is recomputed and the timeline cache records the range.
+ * Filter all connected reports and store the selection in the same session batch.
  */
 export function setTimelineSelection(
 	ctx: EditContext,
@@ -28,23 +30,12 @@ export function setTimelineSelection(
 	selection: TimelineSelection | null,
 ): void {
 	const cache = cacheOf(ctx, cacheName);
-	const target = timelineTarget(ctx.workbook, cache);
-	if (!target) throw new Error('The timeline has no data source.');
-	const { pivot } = target;
-	const next: PivotTable = { ...pivot };
-	if (selection) {
-		const start = isoToSerial(selection.start, ctx.workbook.date1904);
-		const end = isoToSerial(selection.end, ctx.workbook.date1904);
-		if (start === undefined || end === undefined || start > end)
-			throw new Error('Choose a valid timeline date range.');
-		next.dateFilter = { field: cache.sourceName, start, end };
-	} else delete next.dateFilter;
-	writePivot(
-		ctx,
-		target.sheetIndex,
-		next,
-		pivot,
+	if (!timelineCacheKept(ctx.workbook, cache)) throw new Error('The timeline has no data source.');
+	for (const ref of cache.pivots) filterTimelinePivot(ctx, ref, cache.sourceName, selection);
+	ctx.run(
 		selection ? 'Filter timeline' : 'Clear timeline filter',
+		'view',
+		[{ kind: 'meta' }],
 		() => {
 			const book = cloneBook(ctx.workbook);
 			const entry = book.timelineCaches.find((item) => item.name === cacheName)!;
@@ -58,6 +49,49 @@ export function setTimelineSelection(
 			book.dirty = true;
 			ctx.workbook.slicers = book;
 		},
+		{ structural: false },
+	);
+}
+
+/** Resolve each report immediately before writing, keeping ranges on the other fields intact. */
+export function filterTimelinePivot(
+	ctx: EditContext,
+	ref: TimelineCache['pivots'][number],
+	field: string,
+	selection: TimelineSelection | null,
+): void {
+	const target = pivotByRef(ctx.workbook, ref);
+	if (!target?.pivot.dateFields?.includes(field))
+		throw new Error('The timeline has no data source.');
+	const { pivot, sheetIndex } = target;
+	const ranges = pivotDateFilters(pivot);
+	const index = ranges.findIndex((range) => range.field === field);
+	if (selection) {
+		if (!supportsTimelineField(pivot, field))
+			throw new Error('Clear the PivotTable condition before inserting a timeline.');
+		const start = isoToSerial(selection.start, ctx.workbook.date1904);
+		const end = isoToSerial(selection.end, ctx.workbook.date1904);
+		if (start === undefined || end === undefined || start > end)
+			throw new Error('Choose a valid timeline date range.');
+		ranges[index < 0 ? ranges.length : index] = {
+			field,
+			start: Math.floor(start),
+			end: Math.floor(end),
+		};
+	} else {
+		if (index < 0) return;
+		ranges.splice(index, 1);
+	}
+	const next: PivotTable = { ...pivot };
+	setPivotDateFilters(next, ranges);
+	writePivot(
+		ctx,
+		sheetIndex,
+		next,
+		pivot,
+		selection ? 'Filter timeline' : 'Clear timeline filter',
+		undefined,
+		true,
 	);
 }
 
@@ -118,21 +152,11 @@ export function insertTimeline(
 	const { workbook } = ctx;
 	const sheet = sheetAt(workbook, s);
 	const pivot = sheet.pivotTables?.find((entry) => entry.name === ref.pivot);
-	if (pivot?.condition || pivot?.moreConditions?.length)
-		throw new Error('Clear the PivotTable condition before inserting a timeline.');
 	if (!pivot || !pivot.dateFields?.includes(ref.field))
 		throw new Error('Choose a PivotTable with a date field.');
-	// The earliest and latest dates in a loop: a spread passes one argument per record and overflows.
-	const column = pivot.fields.indexOf(ref.field);
-	let earliest = Infinity;
-	let latest = -Infinity;
-	for (const record of pivot.records) {
-		const value = record[column];
-		if (typeof value !== 'number') continue;
-		earliest = Math.min(earliest, value);
-		latest = Math.max(latest, value);
-	}
-	if (earliest > latest) throw new Error('Choose a PivotTable with a date field.');
+	if (!supportsTimelineField(pivot, ref.field))
+		throw new Error('Clear the PivotTable condition before inserting a timeline.');
+	const bounds = timelineBounds(pivot, ref.field, workbook.date1904);
 	const taken = new Set([
 		...(workbook.slicers?.slicers ?? []).map((entry) => entry.name.toLowerCase()),
 		...(workbook.slicers?.timelines ?? []).map((entry) => entry.name.toLowerCase()),
@@ -142,17 +166,21 @@ export function insertTimeline(
 	]);
 	const unique = (base: string): string => {
 		if (!taken.has(base.toLowerCase())) return base;
-		for (let n = 1; ; n++) if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
+		for (let n = 1; ; n++) {
+			const next = `${base} ${n}`;
+			if (!taken.has(next.toLowerCase()) && !taken.has(next.replace(/ /g, '_').toLowerCase()))
+				return next;
+		}
 	};
 	const name = unique(ref.field);
-	const cacheName = unique(`NativeTimeline_${ref.field.replace(/[^\p{L}\p{N}_]/gu, '_')}`).replace(
-		/ /g,
-		'_',
+	const existing = workbook.slicers?.timelineCaches.find(
+		(cache) =>
+			cache.sourceName === ref.field &&
+			timelineOnPivot(workbook, cache.name, sheet.sheetId, pivot.name),
 	);
-	const bounds = boundsOfSerialRange(
-		serialToIso(earliest, workbook.date1904),
-		serialToIso(latest, workbook.date1904),
-	);
+	const cacheName =
+		existing?.name ??
+		unique(`NativeTimeline_${ref.field.replace(/[^\p{L}\p{N}_]/gu, '_')}`).replace(/ /g, '_');
 	const metrics = createGridMetrics(sheet, { zoom: 100 });
 	let right = 0;
 	for (const drawing of sheet.drawings)
@@ -207,11 +235,21 @@ export function insertTimeline(
 				scrollPosition: toIsoDate(bounds.start),
 				sheet: s,
 			};
-			book.timelineCaches.push(cache);
+			if (!existing) {
+				const range = pivotDateFilters(pivot).find((item) => item.field === ref.field);
+				if (range) {
+					cache.selection = {
+						start: serialToIso(range.start, workbook.date1904),
+						end: serialToIso(range.end, workbook.date1904),
+					};
+					cache.filterType = 'dateBetween';
+				}
+				book.timelineCaches.push(cache);
+				workbook.definedNames.push({ name: cacheName, formula: '#N/A' });
+			}
 			book.timelines.push(timeline);
 			book.dirty = true;
 			workbook.slicers = book;
-			workbook.definedNames.push({ name: cacheName, formula: '#N/A' });
 			sheet.drawings.push({
 				kind: 'timeline',
 				anchor,
@@ -229,13 +267,15 @@ export function insertTimeline(
 	return name;
 }
 
-/** Deletes a timeline and its cache; the report shows every date again (one undo step). */
+/** The last view of a timeline also clears its date range from all connected reports. */
 export function deleteTimeline(ctx: EditContext, name: string): void {
 	const timeline = ctx.workbook.slicers?.timelines.find((entry) => entry.name === name);
 	if (!timeline) throw new Error('The timeline is not available.');
 	const cache = ctx.workbook.slicers?.timelineCaches.find((entry) => entry.name === timeline.cache);
-	const target = cache && timelineTarget(ctx.workbook, cache);
-	if (cache?.selection && target) {
+	const shared = ctx.workbook.slicers?.timelines.some(
+		(entry) => entry !== timeline && entry.cache === timeline.cache,
+	);
+	if (cache?.selection && !shared) {
 		// Clearing the filter first keeps the report consistent with the removed timeline.
 		setTimelineSelection(ctx, cache.name, null);
 	}

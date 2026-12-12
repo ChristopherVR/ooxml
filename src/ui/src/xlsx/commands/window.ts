@@ -1,11 +1,31 @@
 // View > Window and Macros. The browser editor shows one window per workbook, so New Window,
 // Arrange All, Hide, Unhide, View Side by Side and Switch Windows are present as in Excel but
 // disabled with that reason: they would need a host that can show the same workbook twice.
-import { icon, viewing, type Command } from 'ooxml-core/xlsx/ui';
+import {
+	editing,
+	icon,
+	target,
+	viewing,
+	type Command,
+	type EditorContext,
+} from 'ooxml-core/xlsx/ui';
 import { requestVbaCommand } from '../../vba/product';
 
 const ONE_WINDOW =
 	'This editor shows one window per workbook. Open the workbook in another browser tab to see it twice.';
+
+function selectedButton(ctx: EditorContext) {
+	const t = target(ctx);
+	const index = ctx.selection.get().drawing;
+	if (!t || index === undefined || ctx.host.hasAttribute('disable-macros')) return undefined;
+	const button = t.ws.drawings[index];
+	return button?.kind === 'formControl' &&
+		button.controlType === 'button' &&
+		!button.activeX &&
+		button.assignedMacro !== null
+		? { t, index, button }
+		: undefined;
+}
 
 export function windowCommands(): Command[] {
 	const window = (id: string, label: string, glyph: Parameters<typeof icon>[0]): Command =>
@@ -30,6 +50,27 @@ export function windowCommands(): Command[] {
 			icon: icon('macros'),
 			enabled: (ctx) => !!ctx.workbook() && !ctx.host.hasAttribute('disable-macros'),
 			run: (ctx) => requestVbaCommand(ctx.host, 'macros'),
+		}),
+		editing({
+			id: 'view.assign-macro',
+			label: 'Assign Macro',
+			icon: icon('macros'),
+			lock: 'objects',
+			enabled: (ctx) => !!selectedButton(ctx) && !!ctx.buttonMacros,
+			unavailable: 'Ctrl+click a form button to select it.',
+			run: async (ctx) => {
+				const selected = selectedButton(ctx);
+				if (!selected) return;
+				const { openButtonMacro } = await import('../dialogs/button-macro');
+				if (selectedButton(ctx)?.button === selected.button)
+					await openButtonMacro(
+						ctx,
+						selected.t.session,
+						selected.t.sheet,
+						selected.index,
+						selected.button,
+					);
+			},
 		}),
 	];
 }

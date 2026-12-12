@@ -1,18 +1,10 @@
 import { elements, parseXml } from '../../xml/index';
-import type {
-	SlicerBook,
-	SlicerCache,
-	Slicer,
-	Timeline,
-	TimelineCache,
-	UnsupportedDrawingObject,
-	Workbook,
-} from '../model';
+import type { SlicerBook, UnsupportedDrawingObject, Workbook } from '../model';
 import type { SourceIndex } from '../read/package';
 import { parseSlicer, parseSlicerCache } from './read-slicers';
 import { parseTimeline, parseTimelineCache } from './read-timelines';
 import { readTableFilteredRows } from './table-filter';
-import { pivotKey, slicerCacheKept, timelineCacheKept } from './kept';
+import { pivotKey } from './kept';
 
 export const SLICER_RELATIONSHIPS = {
 	slicer: 'http://schemas.microsoft.com/office/2007/relationships/slicer',
@@ -25,8 +17,8 @@ export { pivotKey } from './kept';
 
 /** What reading found, for the PivotTable reader: which pivots slicers may stay attached to. */
 export interface SlicerRefs {
-	/** Pivots connected only to caches this model understands. */
-	supported: Set<string>;
+	/** Cache names used by a sheet part that must stay verbatim. */
+	unreadable: Set<string>;
 	/** Pivots some unmodelled slicer, timeline or cache points at. */
 	blocked: Set<string>;
 }
@@ -48,11 +40,10 @@ function rawPivotRefs(xml: string | undefined): string[] {
 
 /** Reads the slicer and timeline parts into `workbook.slicers`; unreadable ones stay verbatim. */
 export function readSlicers(workbook: Workbook, source: SourceIndex): SlicerRefs {
-	const refs: SlicerRefs = { supported: new Set(), blocked: new Set() };
+	const refs: SlicerRefs = { unreadable: new Set(), blocked: new Set() };
 	const bookPart = source.workbookPart();
 	if (!bookPart) return refs;
 	const book: SlicerBook = { caches: [], slicers: [], timelineCaches: [], timelines: [] };
-	const unmodeledCaches = new Set<string>();
 	for (const rel of source.rels(bookPart).values()) {
 		const target = source.target(bookPart, rel);
 		const xml = target ? source.text(target) : undefined;
@@ -63,14 +54,12 @@ export function readSlicers(workbook: Workbook, source: SourceIndex): SlicerRefs
 				book.caches.push(cache);
 				continue;
 			}
-			unmodeledCaches.add(target);
 		} else if (rel.type === SLICER_RELATIONSHIPS.timelineCache) {
 			const cache = parseTimelineCache(xml, target);
 			if (cache) {
 				book.timelineCaches.push(cache);
 				continue;
 			}
-			unmodeledCaches.add(target);
 		} else continue;
 		for (const ref of rawPivotRefs(xml)) refs.blocked.add(ref);
 	}
@@ -83,8 +72,13 @@ export function readSlicers(workbook: Workbook, source: SourceIndex): SlicerRefs
 			if (!target || !xml) continue;
 			const isSlicers = rel.type === SLICER_RELATIONSHIPS.slicer;
 			if (!isSlicers && rel.type !== SLICER_RELATIONSHIPS.timeline) continue;
+			const names: string[] = [];
 			try {
 				const entries = elements(parseXml(xml).documentElement);
+				for (const node of entries) {
+					const name = node.getAttribute('cache');
+					if (name) names.push(name);
+				}
 				for (const node of entries) {
 					if (isSlicers) {
 						const slicer = parseSlicer(node, index, target);
@@ -98,6 +92,7 @@ export function readSlicers(workbook: Workbook, source: SourceIndex): SlicerRefs
 				}
 			} catch {
 				unmodeledParts.add(target);
+				for (const name of names) refs.unreadable.add(name);
 			}
 		}
 	});
@@ -112,14 +107,6 @@ export function readSlicers(workbook: Workbook, source: SourceIndex): SlicerRefs
 	)
 		workbook.slicers = book;
 	readTableFilteredRows(workbook);
-	for (const cache of [...book.caches, ...book.timelineCaches])
-		if (cache.partName && !unmodeledCaches.has(cache.partName))
-			for (const pivot of 'source' in cache
-				? cache.source.kind === 'pivot'
-					? cache.source.pivots
-					: []
-				: cache.pivots)
-				refs.supported.add(pivotKey(pivot.tabId, pivot.name));
 	return refs;
 }
 
@@ -141,47 +128,29 @@ function placeholder(
  * editable table column or an admitted PivotTable; the rest are kept verbatim and drawn as
  * placeholders.
  */
-export function settleSlicers(workbook: Workbook, warn: (message: string) => void): void {
+export function settleSlicers(
+	workbook: Workbook,
+	warn: (message: string) => void,
+	preserved: ReadonlySet<string>,
+): void {
 	const book = workbook.slicers;
 	if (!book) return;
-	// The rule lives in `kept.ts`, which the edits that remove a table, a table column or a sheet
-	// share, so the live model keeps exactly what a reload keeps.
-	const good = (cache: SlicerCache): boolean => slicerCacheKept(workbook, cache);
-	const goodTimeline = (cache: TimelineCache): boolean => timelineCacheKept(workbook, cache);
-	const caches = book.caches.filter(good);
-	const timelineCaches = book.timelineCaches.filter(goodTimeline);
-	const slicers: Slicer[] = [];
-	const timelines: Timeline[] = [];
-	const partOk = new Map<string, boolean>();
-	for (const slicer of book.slicers) {
-		const ok = caches.some((c) => c.name === slicer.cache);
-		partOk.set(slicer.partName ?? '', (partOk.get(slicer.partName ?? '') ?? true) && ok);
-	}
-	for (const timeline of book.timelines) {
-		const ok = timelineCaches.some((c) => c.name === timeline.cache);
-		partOk.set(timeline.partName ?? '', (partOk.get(timeline.partName ?? '') ?? true) && ok);
-	}
-	for (const slicer of book.slicers) if (partOk.get(slicer.partName ?? '')) slicers.push(slicer);
-	for (const timeline of book.timelines)
-		if (partOk.get(timeline.partName ?? '')) timelines.push(timeline);
-	const usedCaches = new Set(slicers.map((s) => s.cache));
-	const usedTimelineCaches = new Set(timelines.map((t) => t.cache));
+	book.caches = book.caches.filter((entry) => !preserved.has(entry.name));
+	book.timelineCaches = book.timelineCaches.filter((entry) => !preserved.has(entry.name));
+	book.slicers = book.slicers.filter((entry) => !preserved.has(entry.cache));
+	book.timelines = book.timelines.filter((entry) => !preserved.has(entry.cache));
+	const slicers = new Set(book.slicers.map((entry) => entry.name));
+	const timelines = new Set(book.timelines.map((entry) => entry.name));
 	let dropped = false;
 	for (const sheet of workbook.sheets)
 		sheet.drawings = sheet.drawings.map((drawing) => {
 			if (drawing.kind !== 'slicer' && drawing.kind !== 'timeline') return drawing;
 			const modeled =
-				drawing.kind === 'slicer'
-					? slicers.some((s) => s.name === drawing.name)
-					: timelines.some((t) => t.name === drawing.name);
+				drawing.kind === 'slicer' ? slicers.has(drawing.name) : timelines.has(drawing.name);
 			if (modeled) return drawing;
 			dropped = true;
 			return placeholder(drawing, drawing.kind);
 		});
-	book.caches = caches.filter((cache) => usedCaches.has(cache.name));
-	book.timelineCaches = timelineCaches.filter((cache) => usedTimelineCaches.has(cache.name));
-	book.slicers = slicers;
-	book.timelines = timelines;
 	if (dropped)
 		warn(
 			'Some slicers or timelines are kept but not shown: their table, PivotTable or data source is not supported.',

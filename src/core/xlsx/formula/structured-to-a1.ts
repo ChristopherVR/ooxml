@@ -78,6 +78,17 @@ function a1For(ref: StructuredRef, t: StructuredTarget): string {
  * absolute A1 references. Unparsable formulas are returned unchanged.
  */
 export function structuredToA1(formula: string, target: StructuredTarget): string {
+	const name = target.table.name.toLowerCase();
+	return resolveTableReferences(formula, (key) =>
+		key === name || (!key && target.inside) ? target : undefined,
+	);
+}
+
+/** Resolve all referenced tables in one token pass during format conversion. */
+export function resolveTableReferences(
+	formula: string,
+	lookup: (lowerName: string) => StructuredTarget | undefined,
+): string {
 	let tokens: Token[];
 	try {
 		tokens = tokenize(formula);
@@ -85,11 +96,14 @@ export function structuredToA1(formula: string, target: StructuredTarget): strin
 		if (e instanceof FormulaError) return formula;
 		throw e;
 	}
-	const name = target.table.name.toLowerCase();
 	let changed = false;
 	for (const token of tokens) {
+		if (token.kind !== 'structured' && (token.kind !== 'name' || token.prefix)) continue;
 		const value = typeof token.value === 'string' ? token.value.toLowerCase() : undefined;
-		if (token.kind === 'structured' && (value === name || (value === '' && target.inside))) {
+		if (value === undefined) continue;
+		const target = lookup(value);
+		if (!target) continue;
+		if (token.kind === 'structured') {
 			try {
 				token.text = a1For(parseStructured(token.text, target.table.name), target);
 			} catch (e) {
@@ -97,7 +111,7 @@ export function structuredToA1(formula: string, target: StructuredTarget): strin
 				token.text = '#REF!';
 			}
 			changed = true;
-		} else if (token.kind === 'name' && !token.prefix && value === name) {
+		} else if (value) {
 			token.text = a1For({ table: target.table.name, specials: [] }, target);
 			changed = true;
 		}

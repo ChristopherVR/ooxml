@@ -2,25 +2,18 @@
 // document embeds) read and written as a neutral `ChartSpace`, so a host edits it through
 // `chart/edit` and the chart data sheet (`chart/edit/data-sheet`) and embeds the result again.
 //
-// Writing keeps everything else in the workbook. When the chart's data changed, the cells the edit
-// changed are written where the chart's references point. Only when those references cannot take
-// the edit is the data block written at A1 of the chart's sheet (series names across row 1,
-// categories down column A), as Insert > Chart lays it out, with every series pointed at it; a chart
-// showing only part of a large range refuses that instead, since the block would lose the rest.
-// Formatting-only edits leave the cells alone.
-import { chartSpaceDataSheet } from '../chart/edit/data-sheet';
-import { editChartSpace } from '../chart/edit/draft';
-import { categorySource } from '../chart/edit/series-data';
-import { setChartCategories, setChartSeriesValues } from '../chart/edit/series';
+// Write individual edits to known literal source cells. Changes that would grow, shift or
+// replace a source range get a fresh sheet, so unrelated cells and formulas survive.
+import { appendChartWorkbookSheet } from '../chart/workbook/append-sheet';
+import { rebaseChartData } from '../chart/workbook/rebase-data';
+import { chartSpaceRangeConflicts, chartSpaceWorkbookWrites } from '../chart/workbook/space-writes';
+import { needsChartDataSheet, writeChartWorkbookUpdates } from '../chart/workbook/writer';
 import type { ChartColorScheme } from '../chart/color-palettes';
-import type { ChartDataSheet } from '../chart/data-sheet';
 import { chartColorScheme } from '../chart/render/chart-colors';
 import type { ChartSpace } from '../chart/model';
 import { parseChartSpace } from '../chart/parse-space';
 import { chartIssuesLostOnWrite, writeChartSpaceOverSource } from '../chart/keep-source';
 import { CHART_POINTS_LIMITED } from '../chart/point-limit';
-import { chartSpaceWorkbookWrites } from '../chart/workbook/space-writes';
-import { writeChartWorkbookUpdates } from '../chart/workbook/writer';
 import {
 	CHART_MEDIA_FOLDERS,
 	chartSpacePictureSources,
@@ -28,13 +21,10 @@ import {
 } from '../chart/picture-parts';
 import { parseRelationships, relationshipsPartFor } from '../opc/relationships';
 import type { ChartParseIssue } from '../chart/model-series';
-import { columnLabel, quoteSheetName } from './address';
-import { createEditSession } from './edit/session';
-import type { CellValue, Workbook } from './model';
+import type { Workbook } from './model';
 import { loadXlsx } from './read/index';
 import { resolveLoadLimits } from './read/limits';
 import { openPackage } from './read/package';
-import { saveXlsx } from './write/index';
 
 export interface EmbeddedChartSpace {
 	/** The chart part (`xl/charts/chart1.xml`). */
@@ -97,53 +87,24 @@ export async function readEmbeddedChartSpace(
 	}
 }
 
-const sameSheet = (a: ChartDataSheet, b: ChartDataSheet) => JSON.stringify(a) === JSON.stringify(b);
-
-/** `space` with its data written at A1 of sheet `sheet` and every series referring to it. */
-function writeDataBlock(
-	workbook: Workbook,
-	sheet: number,
-	space: ChartSpace,
-	previous: ChartDataSheet,
-): ChartSpace {
-	const ws = workbook.sheets[sheet]!;
-	const data = chartSpaceDataSheet(space);
-	const session = createEditSession(workbook);
-	const rows = Math.max(previous.categories.length, data.categories.length) + 1;
-	const cols = Math.max(previous.series.length, data.series.length) + 1;
-	session.clearRange(
-		sheet,
-		{ start: { row: 0, col: 0 }, end: { row: rows - 1, col: cols - 1 } },
-		'contents',
-	);
-	const block: CellValue[][] = [
-		[null, ...data.series.map((series) => series.name)],
-		...data.categories.map((label, row) => [
-			label,
-			...data.series.map((series) => series.values[row] ?? null),
-		]),
-	];
-	session.setRangeValues(sheet, { row: 0, col: 0 }, block);
-	const prefix = `${quoteSheetName(ws.name)}!`;
-	const last = data.categories.length + 1;
-	let next = setChartCategories(space, data.categories, { formula: `${prefix}$A$2:$A$${last}` });
-	data.series.forEach((series, index) => {
-		const col = columnLabel(index + 1);
-		next = setChartSeriesValues(next, index, series.values, {
-			formula: `${prefix}$${col}$2:$${col}$${last}`,
-		});
+async function writeData(bytes: Uint8Array, found: EmbeddedChartSpace, space: ChartSpace) {
+	const writes = chartSpaceWorkbookWrites(space, found.space);
+	const structural =
+		chartSpaceRangeConflicts(space, found.space).length > 0 || needsChartDataSheet(writes);
+	if (!structural) {
+		if (!writes.length) return { bytes, space };
+		const updated = await writeChartWorkbookUpdates(bytes, writes, { literalCellsOnly: true });
+		if (!updated.unresolved) return { bytes: updated.bytes ?? bytes, space };
+	}
+	if (found.issues.some((issue) => issue.code === CHART_POINTS_LIMITED))
+		throw new Error('The cells this chart reads its data from could not be updated.');
+	let next: ChartSpace;
+	const allocated = await appendChartWorkbookSheet(bytes, (name) => {
+		const layout = rebaseChartData(space, name);
+		next = layout.chartSpace;
+		return layout.rows;
 	});
-	return editChartSpace(next, (draft) => {
-		draft.plotArea.groups
-			.flatMap((group) => group.series)
-			.forEach((series, index) => {
-				const name = data.series[index]?.name ?? '';
-				series.tx = {
-					reference: categorySource([name], undefined, `${prefix}$${columnLabel(index + 1)}$1`),
-					text: name,
-				};
-			});
-	});
+	return { bytes: allocated.bytes, space: next! };
 }
 
 /**
@@ -160,22 +121,10 @@ export async function writeEmbeddedChartSpace(
 	// Validate before changing workbook cells, including callers bypassing the UI.
 	const written = writeChartSpaceOverSource(found.sourceXml, space, { declarationBreak: '\n' });
 	if (written === found.sourceXml) return bytes;
-	const previous = chartSpaceDataSheet(found.space);
-	const dataChanged = !sameSheet(previous, chartSpaceDataSheet(space));
-	let base = bytes;
-	let blockNeeded = false;
-	if (dataChanged) {
-		const updated = await writeChartWorkbookUpdates(
-			bytes,
-			chartSpaceWorkbookWrites(space, found.space),
-		);
-		blockNeeded = updated.unresolved > 0;
-		if (blockNeeded && found.issues.some((issue) => issue.code === CHART_POINTS_LIMITED))
-			throw new Error('The cells this chart reads its data from could not be updated.');
-		if (!blockNeeded) base = updated.bytes ?? bytes;
-	}
-	const next = blockNeeded ? writeDataBlock(workbook, found.sheet, space, previous) : space;
-	const zip = await openPackage(blockNeeded ? await saveXlsx(workbook) : base, resolveLoadLimits());
+	if (workbook.signatures)
+		throw new Error('Editing this chart requires an unsigned copy of the embedded workbook.');
+	const { bytes: base, space: next } = await writeData(bytes, found, space);
+	const zip = await openPackage(base, resolveLoadLimits());
 	// No folder entries: an Open XML package lists parts only.
 	zip.file(
 		found.partName,

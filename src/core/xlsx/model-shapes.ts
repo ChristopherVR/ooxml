@@ -86,6 +86,13 @@ export interface FormControlObject {
 	/** `cNvPr/@id`, which `<control shapeId>` and the VML `_x0000_s<id>` shape share. */
 	shapeId: number;
 	controlType: FormControlType;
+	/** Local button assignment. Null means an external or conflicting assignment.
+	 * Original syntax stays in the drawing, worksheet and VML fragments. */
+	assignedMacro?: string | null;
+	/** An explicit button edit updates the worksheet, DrawingML and VML together. */
+	assignmentEdited?: true;
+	/** This control has only a VML shape, with no DrawingML anchor. */
+	vmlOnly?: true;
 	/** Part name of the `formControlPr`, when the sheet references one. */
 	partName?: string;
 	caption?: string;
@@ -120,7 +127,12 @@ export interface FormControlObject {
 	 * An ActiveX control (its `ax:ocx` part and binary persistence are kept verbatim). It is drawn
 	 * from `preview` and never runs here; `controlType` stays `other`.
 	 */
-	activeX?: { classId?: string };
+	activeX?: {
+		classId?: string;
+		/** Explicit XML properties only. Preserve duplicates, order and the
+		 * producer's spelling. Other persistence formats remain opaque. */
+		properties?: readonly { name: string; value: string }[];
+	};
 	/** The picture Excel shows for an ActiveX control that is not running (often an EMF). */
 	preview?: { partName: string };
 }

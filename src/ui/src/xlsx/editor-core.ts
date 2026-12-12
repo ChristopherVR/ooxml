@@ -7,7 +7,9 @@ import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
  * builds the DOM around it.
  */
 import {
+	worksheetModulePlan,
 	approximateMeasure,
+	bindWorksheetModules,
 	calculateOnOpen,
 	type CalcExternalProviders,
 	createEditSession,
@@ -22,6 +24,7 @@ import {
 	type XlsxLoadLimits,
 	type Worksheet,
 	workbookFontFamily,
+	workbookModulePlan,
 } from 'ooxml-core/xlsx';
 import {
 	auditState,
@@ -62,6 +65,7 @@ import type { ExcelCustomization } from 'ooxml-core/xlsx/ui';
 import { provideContextMenuHost } from './context-menu/host-api';
 import { openWorkflow, workflowAvailable } from './host-open';
 import { ProductVba } from '../vba/product';
+import { canEditNow, commitPending } from './host-workflows';
 import {
 	EMPTY_EXCEL_CUSTOMIZATION,
 	provideCustomization,
@@ -109,6 +113,8 @@ export class EditorCore {
 	loadGeneration = 0;
 	loading = false;
 	savePassword: string | undefined;
+	/** Retain the need for encryption, never the password used to open the file. */
+	openedEncrypted = false;
 	shell: ShellHooks | undefined;
 	/** Host callbacks that stand in for dialogs when the editor mounts without application UI. */
 	surfaceActions: SurfaceHostActions = {};
@@ -153,6 +159,7 @@ export class EditorCore {
 	private readonly sheetSelections = new SheetSelections();
 	/** The worksheet object on screen, to notice sheets inserted, moved or deleted around it. */
 	private shownSheet: Worksheet | undefined;
+	private moduleSheets: Worksheet[] = [];
 
 	/** Automatic or manual calculation: the workbook's own mode (`calcPr calcMode`). */
 	get calculation(): CalculationMode {
@@ -170,13 +177,24 @@ export class EditorCore {
 						fileName: () => this.fileName,
 						locale: () => this.locale,
 						readOnly: () => this.readOnly || !!this.collab.wanted,
-						officeHost: async () => (await import('./vba-host')).workbookVbaHost(this),
-						documentModules: () => [
-							'ThisWorkbook',
-							...(this.workbook?.sheets ?? []).map((_, index) => `Sheet${index + 1}`),
-						],
+						officeHost: async (signal) =>
+							(await import('./vba-host')).workbookVbaHost(this, signal),
+						documentModules: () =>
+							this.workbook ? workbookModulePlan(this.workbook) : ['ThisWorkbook'],
+						worksheetModules: () => (this.workbook ? worksheetModulePlan(this.workbook) : []),
+						onWorksheetModules: (names, detached, missing, originals) => {
+							if (this.workbook)
+								bindWorksheetModules(this.workbook, names, detached, missing, originals);
+						},
+						onProjectCreated: () => {
+							if (this.session) this.session.bindNewVbaProject();
+							else if (this.workbook) workbookModulePlan(this.workbook, true);
+						},
+						prepareModuleRename: (module, name, procedures) =>
+							this.session?.prepareButtonMacroRename(module, name, procedures),
 						onChange: () => {
 							this.dirty.set(true);
+							this.requestRender();
 							if (this.workbook) emit(host, 'workbook-change', { workbook: this.workbook });
 						},
 						onNotice: (message) => this.shell?.toast(message, 'warning'),
@@ -251,6 +269,23 @@ export class EditorCore {
 				return core.host.shadowRoot!;
 			},
 			session: () => core.session,
+			macroShortcut: (key) =>
+				canEditNow(core) && !core.collab.wanted ? core.vba.macroShortcut(key) : undefined,
+			buttonMacros: () =>
+				canEditNow(core) && !core.collab.wanted ? core.vba.buttonMacros() : undefined,
+			hasVbaEdits: () => core.vba.hasProjectChanges,
+			runAssignedMacro: (name) => {
+				const book = core.workbook;
+				const sheet = core.activeSheet;
+				if (!canEditNow(core) || core.collab.wanted || !commitPending(core)) return false;
+				return (
+					book === core.workbook &&
+					sheet === core.activeSheet &&
+					canEditNow(core) &&
+					!core.collab.wanted &&
+					core.vba.runAssignedMacro(name)
+				);
+			},
 			workbook: () => core.workbook,
 			activeSheet: () => core.activeSheet,
 			setActiveSheet: (index) => core.setActiveSheet(index),
@@ -345,6 +380,7 @@ export class EditorCore {
 		if (this.collab.suspend() && !this.collab.wanted)
 			this.shell?.toast(this.ctx.t('Sharing stopped because another workbook was opened.'));
 		this.savePassword = undefined;
+		this.openedEncrypted = false;
 		this.fileStorage = undefined;
 		this.setFileReadOnly(false);
 		this.stopSession?.();
@@ -379,6 +415,27 @@ export class EditorCore {
 		}
 		this.lastSelection = '';
 		this.shownSheet = workbook?.sheets[this.activeSheet];
+		this.moduleSheets = workbook?.sheets.slice() ?? [];
+		const descriptor = workbook?.vba;
+		if (descriptor?.hasProject || descriptor?.suspicious) {
+			const parts = workbook?.source?.parts;
+			this.vba.document(
+				{
+					suspicious: !parts || !descriptor.trusted || descriptor.suspicious,
+					read: async () => {
+						const { readVbaProjectParts } = await import('ooxml-core/vba');
+						const read = parts && (await readVbaProjectParts(parts));
+						if (read && read.status !== 'none') return read;
+						return {
+							status: 'untrusted',
+							suspicion: descriptor.suspicion,
+							message: 'The workbook VBA project cannot be resolved.',
+						};
+					},
+				},
+				true,
+			);
+		}
 		this.selection.set(initialSelection(this.activeSheet, workbook));
 		this.dirty.set(false);
 		this.notifyModel({ kind: 'load' });
@@ -428,6 +485,21 @@ export class EditorCore {
 			return;
 		}
 		const workbook = this.workbook;
+		// VBA can rename a tab or change its visibility mid-procedure. Rebinding
+		// the same objects here would terminate the running procedure.
+		if (
+			workbook &&
+			(change.kind === 'remote' ||
+				change.kind === 'undo' ||
+				change.kind === 'redo' ||
+				(change.kind === 'batch' && change.structural) ||
+				((change.kind === 'sheets' || change.structural) &&
+					(this.moduleSheets.length !== workbook.sheets.length ||
+						this.moduleSheets.some((sheet, i) => sheet !== workbook.sheets[i]))))
+		) {
+			this.moduleSheets = workbook.sheets.slice();
+			this.vba.syncWorksheets();
+		}
 		if (workbook) this.followShownSheet(workbook);
 		this.dirty.set(true);
 		if (workbook) emit(this.host, 'workbook-change', { workbook });

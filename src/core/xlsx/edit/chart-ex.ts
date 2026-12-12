@@ -12,6 +12,7 @@ import { hydrateChartExSpace } from '../../chart/ex/hydrate';
 import type { ChartExSpace } from '../../chart/ex/model';
 import { formatCellAddress } from '../../chart/workbook/cellref';
 import { getCell } from '../cells';
+import { assignNewCodeName } from '../document-modules';
 import type { UnsupportedDrawingObject, Workbook } from '../model';
 import { ensureCell, sheetDrawingAt, type EditContext } from './context';
 import { createWorksheet, nextSheetName } from '../workbook';
@@ -167,6 +168,7 @@ export function editChartEx(
 			}
 			if (layout && newSheetName) {
 				const sheet = createWorksheet(newSheetName, newSheetId(ctx.workbook));
+				assignNewCodeName(ctx.workbook, sheet);
 				ctx.workbook.sheets.push(sheet);
 				layout.rows.forEach((row, r) => row.forEach((value, c) => writeValue(sheet, r, c, value)));
 			}
@@ -181,7 +183,7 @@ export function editChartEx(
 				};
 			else delete chart.chartEx;
 		},
-		{ sheet: s },
+		{ sheet: s, ...(newSheetName && { structural: true }) },
 	);
 }
 

@@ -92,6 +92,17 @@ function workbookViewCommands(): Command[] {
 		entry('view.page-break-preview', 'Page Break Preview', 'pageBreakView', 'pageBreakPreview'),
 		entry('view.page-layout', 'Page Layout', 'pageLayoutView', 'pageLayout'),
 		{
+			id: 'view.sheet-view',
+			label: 'Sheet View',
+			icon: icon('customViews'),
+			enabled: (ctx) =>
+				!!ctx.session() &&
+				!ctx.readOnly() &&
+				!ctx.collaborationActive?.() &&
+				!target(ctx)?.ws.protection,
+			run: (ctx) => void ctx.dialogs.open('sheet-view'),
+		},
+		{
 			id: 'view.custom-views',
 			label: 'Custom Views',
 			icon: icon('customViews'),

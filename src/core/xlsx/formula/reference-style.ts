@@ -1,26 +1,10 @@
 import type { CellAddress } from '../address';
-import { readR1C1Reference } from '../address-r1c1';
+import { formatR1C1Ref, readR1C1Reference } from '../address-r1c1';
 import type { Workbook } from '../model';
-import type { RefCorner, RefSpec } from './ast';
 import { boundary, fieldAt, readReference } from './lexemes';
 import { rewriteRef, safeTokens } from './ref-text';
 
-const axisText = (axis: 'R' | 'C', at: number, base: number, absolute: boolean): string => {
-	if (absolute) return axis + (at + 1);
-	return at === base ? axis : `${axis}[${at - base}]`;
-};
-
-/** Formats a reference relative to the cell that owns the formula. */
-export function formatR1C1Ref(spec: RefSpec, base: CellAddress): string {
-	const cornerText = (corner: RefCorner) =>
-		(spec.kind === 'cols' ? '' : axisText('R', corner.row, base.row, corner.rowAbs)) +
-		(spec.kind === 'rows' ? '' : axisText('C', corner.col, base.col, corner.colAbs));
-	const start = cornerText(spec.start);
-	if (spec.kind === 'cell') return start;
-	const end = cornerText(spec.end);
-	if ((spec.kind === 'cols' || spec.kind === 'rows') && start === end) return start;
-	return `${start}:${end}`;
-}
+export { formatR1C1Ref };
 
 export function r1c1Reader(base: CellAddress): typeof readReference {
 	// Accept pasted A1 references wherever they do not also spell an R1C1 reference.

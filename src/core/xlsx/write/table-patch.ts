@@ -9,6 +9,7 @@ import { sameModel } from './snapshot';
 import { bareSortState, sortStateXml } from './sort-state';
 import type { StyleWriter } from './styles';
 import { tableColumnIds } from './table-column-ids';
+import { dropSourceRevisionIds } from './copied-queries';
 import { num, xstring } from './xml-out';
 import { encodeXstring } from '../../xml/xstring';
 
@@ -125,6 +126,15 @@ function patchAutoFilter(
 		return;
 	}
 	const filter = existing ?? doc.createElementNS(NS.x, 'autoFilter');
+	if (table.filterUid && filter.getAttributeNS(NS.xr, 'uid') !== table.filterUid) {
+		filter.setAttributeNS(NS.xr, 'xr:uid', table.filterUid);
+		const ignored = new Set(
+			(root.getAttributeNS(NS.mc, 'Ignorable') ?? '').split(/\s+/).filter(Boolean),
+		);
+		ignored.add('xr');
+		root.setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:xr', NS.xr);
+		root.setAttributeNS(NS.mc, 'mc:Ignorable', [...ignored].join(' '));
+	}
 	const range = tableFilterRange(table);
 	filter.setAttribute('ref', formatRange(range));
 	const list = xKid(root, 'tableColumns');
@@ -212,13 +222,9 @@ function patchColumns(
 		column.setAttribute('id', num(ids[index]!));
 		column.setAttribute('name', encodeXstring(name));
 		const model = table.columns[index];
-		const fn = table.totalsRow ? model?.totalsRowFunction : undefined;
+		const fn = model?.totalsRowFunction;
 		setOrRemove(column, 'totalsRowFunction', fn);
-		setOrRemove(
-			column,
-			'totalsRowLabel',
-			xstring(table.totalsRow ? model?.totalsRowLabel : undefined),
-		);
+		setOrRemove(column, 'totalsRowLabel', xstring(model?.totalsRowLabel));
 		const calculated = model?.calculatedColumnFormula;
 		setChildText(
 			doc,
@@ -229,7 +235,10 @@ function patchColumns(
 		);
 		if (fn !== 'custom') setChildText(doc, column, 'totalsRowFormula', undefined, []);
 		else {
-			const cellFormula = sheet.rows.get(totalsRow)?.get(table.range.start.col + index)?.formula;
+			const cellFormula =
+				(table.totalsRow
+					? sheet.rows.get(totalsRow)?.get(table.range.start.col + index)?.formula
+					: undefined) ?? model?.totalsRowFormula;
 			if (cellFormula)
 				setChildText(
 					doc,
@@ -279,6 +288,7 @@ export function patchTableXml(
 	}
 	const root = doc.documentElement;
 	if (root.localName !== 'table') return undefined;
+	if (table.copiedFrom && !table.partName) dropSourceRevisionIds(root);
 	const before = parseRange(root.getAttribute('ref') ?? '') ?? table.range;
 	root.setAttribute('id', num(id));
 	root.setAttribute('name', table.name);

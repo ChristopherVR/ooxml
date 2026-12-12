@@ -9,8 +9,12 @@ const pad = (value: number, width = 2) => String(value).padStart(width, '0');
 
 /** `2025-02-01T00:00:00` (the form pivot caches and timelines store) from a date serial. */
 export function serialToIso(serial: number, date1904: boolean): string {
-	const { year, month, day } = serialToYmd(serial, date1904);
-	const seconds = Math.round((serial - Math.floor(serial)) * 86_400);
+	const rounded = Math.round((serial - Math.floor(serial)) * 86_400);
+	const { year, month, day } = serialToYmd(
+		Math.floor(serial) + Number(rounded === 86_400),
+		date1904,
+	);
+	const seconds = rounded % 86_400;
 	const [h, m, s] = [Math.floor(seconds / 3600), Math.floor((seconds % 3600) / 60), seconds % 60];
 	return `${pad(year, 4)}-${pad(month)}-${pad(day)}T${pad(h)}:${pad(m)}:${pad(s)}`;
 }
@@ -22,7 +26,8 @@ export function isoToSerial(iso: string, date1904: boolean): number | undefined 
 	);
 	if (!match) return undefined;
 	const [year, month, day, h, m, s] = match.slice(1).map((part) => Number(part ?? 0));
-	if (month! < 1 || month! > 12 || day! < 1 || day! > 31) return undefined;
+	if (month! < 1 || month! > 12 || day! < 1 || day! > 31 || h! > 23 || m! > 59 || s! > 59)
+		return undefined;
 	const base = ymdToSerial(year!, month!, day!, date1904);
 	return base === undefined
 		? undefined
@@ -66,27 +71,13 @@ export function pivotDateColumns(
 	return dates;
 }
 
-/**
- * The fields a PivotTable does not type as dates: its report filter field, whose items the
- * report filter matches as plain numbers. Date fields on the axes, measured or on no axis are
- * date fields, as Excel's cache writes them.
- */
-export function pivotDateFieldExclusions(pivot: Pick<PivotTable, 'pageFilter'>): Set<string> {
-	return new Set<string>(pivot.pageFilter ? [pivot.pageFilter.field] : []);
-}
-
+/** Cache date typing follows the source, including fields placed in the report filter. */
 export function pivotDateFieldsOf(
 	workbook: Workbook,
 	sheet: number,
-	pivot: Parameters<typeof pivotDateFieldExclusions>[0] & Pick<PivotTable, 'source' | 'fields'>,
+	pivot: Pick<PivotTable, 'source' | 'fields'>,
 ): string[] {
-	return pivotDateColumns(
-		workbook,
-		sheet,
-		pivot.source,
-		pivot.fields,
-		pivotDateFieldExclusions(pivot),
-	);
+	return pivotDateColumns(workbook, sheet, pivot.source, pivot.fields, new Set());
 }
 
 /** The short date format, `numFmtId` 14, which date fields use unless they name another. */
@@ -132,12 +123,18 @@ export function pivotSourceDateFormats(
 
 /** The dates of the given fields rounded to the second, which is all the pivot cache keeps. */
 export function roundDateRecords(
-	pivot: Pick<PivotTable, 'fields' | 'records'>,
+	pivot: Pick<PivotTable, 'fields' | 'records' | 'pageFilter'>,
 	dateFields: readonly string[],
 	date1904: boolean,
 ): void {
 	const indices = dateFields.map((name) => pivot.fields.indexOf(name)).filter((i) => i >= 0);
 	if (!indices.length) return;
+	const page = pivot.pageFilter;
+	if (page && dateFields.includes(page.field) && typeof page.item === 'number')
+		pivot.pageFilter = {
+			...page,
+			item: isoToSerial(serialToIso(page.item, date1904), date1904) ?? page.item,
+		};
 	pivot.records = pivot.records.map((record) => {
 		const next = [...record];
 		for (const index of indices) {

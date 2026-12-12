@@ -111,6 +111,12 @@ export function slicerCommands(): Command[] {
 			run: (ctx) => void ctx.dialogs.open('timeline-settings'),
 		}),
 		timelineCmd({
+			id: 'timeline.report-connections',
+			label: 'Report Connections',
+			icon: icon('slicer'),
+			run: (ctx) => void ctx.dialogs.open('report-connections'),
+		}),
+		timelineCmd({
 			id: 'timeline.level',
 			label: 'Time Level',
 			icon: icon('slicer'),

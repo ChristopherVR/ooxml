@@ -5,14 +5,12 @@ import type {
 	Alignment,
 	Border,
 	BorderEdge,
-	BorderStyle,
 	CellStyle,
 	Color,
+	DifferentialStyle,
 	Fill,
 	Font,
 	HorizontalAlignment,
-	PatternType,
-	UnderlineStyle,
 	VerticalAlignment,
 	Workbook,
 } from '../model';
@@ -20,35 +18,22 @@ import { builtinFormat } from '../read/builtin-formats';
 import { styleKey } from '../styles';
 import { defaultCellStyle } from '../workbook';
 import { RT } from './ids';
-import { Cursor, readRecords, type XlsbColor } from './records';
+import { readDxf } from './dxf';
+import { Cursor, readRecords, XlsbError } from './records';
+import { BORDER_STYLES, PATTERNS, toColor, UNDERLINES } from './style-values';
+
+export { toColor } from './style-values';
 
 export interface XlsbStyles {
+	formats?: ReadonlyMap<number, string>;
 	styles: CellStyle[];
 	/** Cell XF index to {@link XlsbStyles.styles} index. */
 	xfMap: number[];
 	namedStyles: Workbook['namedStyles'];
 	/** Fonts by index, for rich text runs. */
 	fonts: Font[];
+	dxfs: (DifferentialStyle | undefined)[];
 }
-
-/** A model colour; automatic colours are left unset so the default applies. */
-export function toColor(color: XlsbColor): Color | undefined {
-	const tint = color.tint ? { tint: color.tint } : {};
-	if (color.kind === 'theme') return { theme: color.index, ...tint };
-	if (color.kind === 'rgb') {
-		const alpha = color.alpha.toString(16).padStart(2, '0').toUpperCase();
-		return { rgb: `${alpha}${color.rgb}`, ...tint };
-	}
-	if (color.kind === 'indexed') return { indexed: color.index, ...tint };
-	return undefined;
-}
-
-const UNDERLINES: Readonly<Record<number, UnderlineStyle>> = {
-	1: 'single',
-	2: 'double',
-	0x21: 'singleAccounting',
-	0x22: 'doubleAccounting',
-};
 
 /** `BrtFont`. */
 export function readFont(cursor: Cursor): Font {
@@ -76,28 +61,6 @@ export function readFont(cursor: Cursor): Font {
 	return font;
 }
 
-const PATTERNS: readonly PatternType[] = [
-	'none',
-	'solid',
-	'mediumGray',
-	'darkGray',
-	'lightGray',
-	'darkHorizontal',
-	'darkVertical',
-	'darkDown',
-	'darkUp',
-	'darkGrid',
-	'darkTrellis',
-	'lightHorizontal',
-	'lightVertical',
-	'lightDown',
-	'lightUp',
-	'lightGrid',
-	'lightTrellis',
-	'gray125',
-	'gray0625',
-];
-
 /** `BrtFill`: a pattern, or a linear or path gradient (`fls` 40). */
 function readFill(cursor: Cursor): Fill {
 	const pattern = cursor.u32();
@@ -106,18 +69,22 @@ function readFill(cursor: Cursor): Fill {
 	if (pattern === 40) {
 		const path = cursor.u32() === 1;
 		const degree = cursor.f64();
-		// The fill-to rectangle of a path gradient is not part of the model.
-		cursor.skip(32);
+		const left = cursor.f64();
+		const right = cursor.f64();
+		const top = cursor.f64();
+		// BrtFill measures the bottom edge upward from the bottom of the cell.
+		const bottom = 1 - cursor.f64();
 		const stops: { position: number; color: Color }[] = [];
 		const count = cursor.u32();
 		if (count * 16 > cursor.remaining) cursor.skip(cursor.remaining + 1);
 		for (let i = 0; i < count; i++) {
 			const color = toColor(cursor.color());
 			const position = cursor.f64();
-			if (color) stops.push({ position, color });
+			stops.push({ position, color: color ?? { auto: true } });
 		}
 		const fill: Fill = { type: 'gradient', gradient: path ? 'path' : 'linear', stops };
-		if (!path && degree) fill.degree = degree;
+		if (path) Object.assign(fill, { left, right, top, bottom });
+		else if (degree) fill.degree = degree;
 		return fill;
 	}
 	const type = PATTERNS[pattern] ?? 'none';
@@ -129,23 +96,6 @@ function readFill(cursor: Cursor): Fill {
 	if (back && !(system === 65 || (type === 'solid' && system === 64))) fill.bgColor = back;
 	return fill;
 }
-
-const BORDER_STYLES: readonly (BorderStyle | undefined)[] = [
-	undefined,
-	'thin',
-	'medium',
-	'dashed',
-	'dotted',
-	'thick',
-	'double',
-	'hair',
-	'mediumDashed',
-	'dashDot',
-	'mediumDashDot',
-	'dashDotDot',
-	'mediumDashDotDot',
-	'slantDashDot',
-];
 
 function readEdge(cursor: Cursor): BorderEdge | undefined {
 	const style = BORDER_STYLES[cursor.u8()];
@@ -170,7 +120,7 @@ function readBorder(cursor: Cursor): Border {
 	return border;
 }
 
-const HORIZONTAL: readonly (HorizontalAlignment | undefined)[] = [
+export const HORIZONTAL: readonly (HorizontalAlignment | undefined)[] = [
 	undefined,
 	'left',
 	'center',
@@ -180,7 +130,7 @@ const HORIZONTAL: readonly (HorizontalAlignment | undefined)[] = [
 	'centerContinuous',
 	'distributed',
 ];
-const VERTICAL: readonly (VerticalAlignment | undefined)[] = [
+export const VERTICAL: readonly (VerticalAlignment | undefined)[] = [
 	'top',
 	'center',
 	undefined,
@@ -242,8 +192,10 @@ export function readStyles(
 			xfMap: [0],
 			namedStyles: [{ name: 'Normal', style: defaultCellStyle(), builtinId: 0 }],
 			fonts: [fallback.font],
+			dxfs: [],
 		};
 	const formats = new Map<number, string>();
+	const dxfs: XlsbStyles['dxfs'] = [];
 	const fonts: Font[] = [];
 	const fills: Fill[] = [];
 	const borders: Border[] = [];
@@ -254,6 +206,16 @@ export function readStyles(
 	for (const record of readRecords(bytes, part, maxRecords)) {
 		const cursor = new Cursor(record.data, part);
 		switch (record.type) {
+			case RT.dxf:
+				try {
+					dxfs.push(readDxf(cursor, formats, warn));
+				} catch (error) {
+					if (!(error instanceof XlsbError)) throw error;
+					// Preserve the position of every later dxfId even if one entry is damaged.
+					dxfs.push(undefined);
+					warn('A damaged differential style was skipped.');
+				}
+				break;
 			case RT.fmt:
 				formats.set(cursor.u16(), cursor.wide());
 				break;
@@ -271,6 +233,10 @@ export function readStyles(
 				break;
 			case RT.beginCellXfs:
 				xfList = cellXfs;
+				break;
+			case RT.endCellXfs:
+			case RT.endCellStyleXfs:
+				xfList = undefined;
 				break;
 			case RT.xf:
 				xfList?.push(readXf(cursor));
@@ -355,5 +321,12 @@ export function readStyles(
 		styles.push(fallback);
 		xfMap.push(0);
 	}
-	return { styles, xfMap, namedStyles, fonts: fonts.length ? fonts : [fallback.font] };
+	return {
+		styles,
+		xfMap,
+		namedStyles,
+		formats,
+		dxfs,
+		fonts: fonts.length ? fonts : [fallback.font],
+	};
 }

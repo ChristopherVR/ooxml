@@ -33,14 +33,14 @@ export function sheetPrXml(sheet: Worksheet): string {
 	const source = snapshotElement(sheet, 'sheetPr');
 	const fit =
 		sheet.pageSetup?.fitToWidth !== undefined || sheet.pageSetup?.fitToHeight !== undefined;
-	if (source && sameModel(readTabColor(source), sheet.tabColor) && readFitToPage(source) === fit)
-		return snapshotXml(sheet, 'sheetPr') ?? '';
-	const sourceAttrs = source
-		? Array.from(source.attributes)
-				.filter((a) => !a.name.startsWith('xmlns'))
-				.map((a) => ` ${a.name}="${escapeAttr(a.value)}"`)
-				.join('')
-		: '';
+	if (source && sameModel(readTabColor(source), sheet.tabColor) && readFitToPage(source) === fit) {
+		if (!sheet.codeName || source.getAttribute('codeName') === sheet.codeName)
+			return snapshotXml(sheet, 'sheetPr') ?? '';
+		// Changing just the module name must not discard the source's other properties.
+		source.setAttribute('codeName', sheet.codeName);
+		return outerXml(source);
+	}
+	const sourceAttrs = mergedAttrs(source, sheet.codeName ? { codeName: sheet.codeName } : {});
 	const children = source ? elements(source) : [];
 	const outline = children.find((node) => node.localName === 'outlinePr');
 	const setUp = children.find((node) => node.localName === 'pageSetUpPr');
@@ -266,6 +266,10 @@ export function protectionXml(sheet: Worksheet): string {
 	if (protection.sheet) {
 		values['objects'] = !allow.has('objects');
 		values['scenarios'] = !allow.has('scenarios');
+		if (protection.allow) {
+			values['selectLockedCells'] = !allow.has('selectLockedCells');
+			values['selectUnlockedCells'] = !allow.has('selectUnlockedCells');
+		}
 	}
 	for (const name of allow) values[name] = false;
 	return el('sheetProtection', values);
@@ -300,7 +304,10 @@ export function autoFilterXml(sheet: Worksheet, styles?: StyleWriter): string {
 					.map((node) => outerXml(node))
 					.join('')
 			: '';
-	return el('autoFilter', { ref: formatRange(filter.range) }, columns + sort);
+	const head = mergedAttrs(source, { ref: formatRange(filter.range), 'xr:uid': filter.uid });
+	return columns || sort
+		? `<autoFilter${head}>${columns}${sort}</autoFilter>`
+		: `<autoFilter${head}/>`;
 }
 
 export function mergeCellsXml(sheet: Worksheet): string {

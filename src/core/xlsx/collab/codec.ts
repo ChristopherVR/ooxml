@@ -5,6 +5,7 @@ import { isSpilledCell } from '../formula/spill';
 import {
 	type Cell,
 	type ColumnInfo,
+	type PhoneticText,
 	type RichTextRun,
 	type RowInfo,
 	cellError,
@@ -12,6 +13,7 @@ import {
 	isErrorCode,
 } from '../model';
 import type { EmbeddedCellPicture } from '../rich-values';
+import { PHONETIC_ALIGNMENTS, PHONETIC_TYPES } from '../phonetic';
 import type { PictureRef } from './cell-pictures';
 import { isRecord } from './schema';
 
@@ -27,6 +29,7 @@ export interface CellEntry {
 	s?: string;
 	a?: string;
 	r?: RichTextRun[];
+	phonetic?: PhoneticText;
 	d?: 1;
 	l?: 1;
 	p?: PictureRef;
@@ -85,24 +88,65 @@ export function encodeCell(cell: Cell, keyOf: KeyOf, refOf?: RefOf): CellEntry |
 	if (s) entry.s = s;
 	if (cell.arrayRange) entry.a = formatRange(cell.arrayRange);
 	if (cell.richText) entry.r = structuredClone(cell.richText);
+	if (cell.phonetic) entry.phonetic = structuredClone(cell.phonetic);
 	if (cell.dynamicArray) entry.d = 1;
 	if (cell.legacyFormula) entry.l = 1;
 	const picture = cell.formula === undefined ? refOf?.(cell) : undefined;
 	if (picture) entry.p = picture;
-	// The empty entry keeps an explicitly formatted blank in the room's default style.
-	return formattedBlank || Object.keys(entry).length ? entry : undefined;
+	// Keep an explicit blank for package-local metadata. Its indexes are
+	// meaningful only to the workbook that supplied it and never go on the wire.
+	return formattedBlank || cell.cellMetadata !== undefined || Object.keys(entry).length
+		? entry
+		: undefined;
 }
 
-function decodeRuns(raw: unknown): RichTextRun[] | undefined {
+export function decodeRuns(raw: unknown, text: string): RichTextRun[] | undefined {
 	if (!Array.isArray(raw) || raw.length > 1024) return undefined;
 	const runs: RichTextRun[] = [];
+	let at = 0;
 	for (const run of raw) {
-		if (!isRecord(run) || !isText(run.text)) return undefined;
+		if (!isRecord(run) || !isText(run.text) || !text.startsWith(run.text, at)) return undefined;
+		at += run.text.length;
 		const out: RichTextRun = { text: run.text };
 		if (isRecord(run.font)) out.font = structuredClone(run.font);
 		runs.push(out);
 	}
-	return runs;
+	return at === text.length ? runs : undefined;
+}
+
+export function decodePhonetic(raw: unknown, text: string): PhoneticText | undefined {
+	if (!isRecord(raw) || !Array.isArray(raw.runs) || raw.runs.length > text.length) return;
+	const result: PhoneticText = { runs: [] };
+	let previous = 0;
+	let size = 0;
+	for (const run of raw.runs) {
+		if (!isRecord(run) || !isText(run.text) || (size += run.text.length) > MAX_TEXT) return;
+		const { sb, eb } = run;
+		if (
+			!isCount(sb) ||
+			!isCount(eb) ||
+			!Number.isInteger(sb) ||
+			!Number.isInteger(eb) ||
+			sb < previous ||
+			eb <= sb ||
+			eb > text.length
+		)
+			return;
+		result.runs.push({ sb, eb, text: run.text });
+		previous = eb;
+	}
+	const p = raw.properties;
+	if (isRecord(p)) {
+		const type = PHONETIC_TYPES.find((value) => value === p.type);
+		const alignment = PHONETIC_ALIGNMENTS.find((value) => value === p.alignment);
+		const { fontId } = p;
+		result.properties = {
+			...(type ? { type } : {}),
+			...(alignment ? { alignment } : {}),
+			...(isCount(fontId) && Number.isSafeInteger(fontId) ? { fontId } : {}),
+		};
+	}
+	return result;
 }
 
 /** The model cell of a shared entry, or undefined when the entry is malformed. */
@@ -132,14 +176,23 @@ export function decodeCell(raw: unknown, idOf: IdOf, pictureOf?: PictureOf): Cel
 	if (styleId) cell.styleId = styleId;
 	else if (cell.value === null && cell.formula === undefined && Object.keys(raw).length === 0)
 		cell.styleId = 0;
-	if (typeof raw.a === 'string') {
-		const range = parseRange(raw.a);
-		if (range) cell.arrayRange = range;
+	if (raw.a !== undefined) {
+		const range = typeof raw.a === 'string' && parseRange(raw.a);
+		if (!range) return undefined;
+		cell.arrayRange = range;
 	}
 	if (raw.r !== undefined) {
-		const runs = decodeRuns(raw.r);
-		if (runs) cell.richText = runs;
+		const runs = typeof cell.value === 'string' && decodeRuns(raw.r, cell.value);
+		if (!runs) return undefined;
+		cell.richText = runs;
 	}
+	if (raw.phonetic !== undefined) {
+		const guide = typeof cell.value === 'string' && decodePhonetic(raw.phonetic, cell.value);
+		if (!guide) return undefined;
+		cell.phonetic = guide;
+	}
+	if ((raw.d !== undefined && raw.d !== 1) || (raw.l !== undefined && raw.l !== 1))
+		return undefined;
 	if (raw.d === 1) cell.dynamicArray = true;
 	if (raw.l === 1) cell.legacyFormula = true;
 	if (raw.p !== undefined && t === 'e' && cell.formula === undefined) {

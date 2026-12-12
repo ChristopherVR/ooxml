@@ -1,4 +1,4 @@
-import { elements, parseReadOnlyXml, type XmlElement } from '../../xml/index';
+import { elements, NS, parseReadOnlyXml, type XmlElement } from '../../xml/index';
 import { parseRange } from '../address';
 import { hasFilterCriteria } from '../filter-menu';
 import { readFilterColumn } from './filter-columns';
@@ -20,12 +20,16 @@ export function parseTable(
 	const columns: TableColumn[] = xChildren(xFirst(root, 'tableColumns') ?? root, 'tableColumn').map(
 		(node) => {
 			const column: TableColumn = { name: xAtt(node, 'name') ?? '' };
+			const uid = node.getAttributeNS(NS.xr3, 'uid');
+			if (uid) column.uid = uid;
 			const id = numAttr(node, 'id');
 			if (id !== undefined && Number.isInteger(id) && id >= 0) column.sourceId = id;
 			const fn = att(node, 'totalsRowFunction');
 			if (fn && fn !== 'none') column.totalsRowFunction = fn;
 			const label = xAtt(node, 'totalsRowLabel');
 			if (label !== undefined) column.totalsRowLabel = label;
+			const total = xFirst(node, 'totalsRowFormula');
+			if (total) column.totalsRowFormula = readFormulaText(total.textContent ?? '');
 			const calculated = xFirst(node, 'calculatedColumnFormula');
 			if (calculated)
 				column.calculatedColumnFormula = readFormulaText(calculated.textContent ?? '');
@@ -62,6 +66,8 @@ function readColumnFilters(
 	dxfs?: readonly DifferentialStyle[],
 ): void {
 	const filter = xFirst(root, 'autoFilter');
+	const uid = filter?.getAttributeNS(NS.xr, 'uid');
+	if (uid) table.filterUid = uid;
 	const sortState = readSortState(xFirst(filter, 'sortState') ?? xFirst(root, 'sortState'), dxfs);
 	if (sortState) table.sortState = sortState;
 	for (const node of filter ? xChildren(filter, 'filterColumn') : []) {

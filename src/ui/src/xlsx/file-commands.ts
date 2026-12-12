@@ -16,12 +16,15 @@ const TYPES: Record<string, string> = {
 	xltx: documentMimeType('.xltx'),
 	xltm: documentMimeType('.xltm'),
 	csv: 'text/csv;charset=utf-8',
-	xls: 'application/vnd.ms-excel',
+	xls: documentMimeType('.xls'),
+	xla: documentMimeType('.xla'),
+	xlsb: documentMimeType('.xlsb'),
 	ods: ODS_TYPE,
 };
 
 /** File types the Open picker accepts. */
-export const OPEN_ACCEPT = '.xlsx,.xlsm,.xltx,.xltm,.xlam,.xlsb,.xls,.ods,.fods,.csv,.tsv,.txt';
+export const OPEN_ACCEPT =
+	'.xlsx,.xlsm,.xltx,.xltm,.xlam,.xlsb,.xls,.xla,.ods,.fods,.csv,.tsv,.txt';
 
 /** Dispatches `file-command`; false when a host canceled it. */
 export function announceFileCommand(
@@ -34,6 +37,15 @@ export function announceFileCommand(
 
 export const extensionOf = (fileName: string): string =>
 	/\.([^./\\]+)$/.exec(fileName)?.[1]?.toLowerCase() ?? '';
+
+/** Keep a BIFF8 add-in's suffix on copies of the original container. A file name
+ * cannot promote a converted workbook to an add-in or establish VBA bindings. */
+export function binaryCopyExtension(fileName: string, workbook: Workbook | undefined) {
+	if (workbook?.format === 'xlsb') return 'xlsb';
+	if (workbook?.format === 'xls')
+		return (workbook.legacyAddin ?? extensionOf(fileName) === 'xla') ? 'xla' : 'xls';
+	return undefined;
+}
 
 /** Replaces the extension of `fileName` (or appends one). */
 export function withExtension(fileName: string, extension: string): string {
@@ -58,7 +70,49 @@ export function saveExtension(
 
 /** An OpenDocument name alone must never discard an add-in or macros. */
 export function needsExcelPackage(workbook: Workbook | undefined): boolean {
-	return workbook?.format === 'xlam' || !!workbook?.vba?.hasProject || !!workbook?.vba?.macroSheets;
+	return (
+		workbook?.format === 'xlam' ||
+		(workbook?.format === 'xls' && !!workbook.legacyAddin) ||
+		!!workbook?.requiresMacroCopy ||
+		!!workbook?.hasCustomRibbon ||
+		!!workbook?.vba?.hasProject ||
+		!!workbook?.vba?.macroSheets ||
+		!!workbook?.vba?.suspicious
+	);
+}
+
+/** A successful Save As can change the active file without changing the source package
+ * used to carry original parts. A download or a copy that leaves the original open cannot. */
+const activeFormats = new WeakMap<Workbook, 'xlsx' | 'ods'>();
+
+export function rememberSaveFormat(workbook: Workbook, format: 'xlsx' | 'ods'): void {
+	activeFormats.set(workbook, format);
+}
+
+export function currentExtension(fileName: string, workbook: Workbook | undefined) {
+	if (!workbook) return saveExtension(fileName, undefined);
+	const format = activeFormats.get(workbook) ?? workbook.format;
+	if (format === 'new') return saveExtension(fileName, workbook);
+	if (format === 'ods' && !needsExcelPackage(workbook)) return 'ods';
+	return saveExtension('', workbook);
+}
+
+/** A converted binary file can already have an XML extension. Comparing names alone
+ * would let a provider replace the original by id on the first Save. */
+export function convertedSource(workbook: Workbook): boolean {
+	return (
+		!activeFormats.has(workbook) &&
+		(workbook.format === 'xlsb' || workbook.format === 'xls' || workbook.format === 'csv')
+	);
+}
+
+/** Hosts calling saveBytes('xlsx') must not replace an imported non-XML workbook
+ * or an OpenDocument source with the converted Excel package. */
+export function requiresConversionCopy(workbook: Workbook | undefined): boolean {
+	return (
+		!!workbook &&
+		(convertedSource(workbook) || (activeFormats.get(workbook) ?? workbook.format) === 'ods')
+	);
 }
 
 export const workbookMime = (fileName: string): string => TYPES[extensionOf(fileName)] ?? XLSX_TYPE;
@@ -74,7 +128,8 @@ export function downloadBytes(
 	fileName: string,
 	mime?: string,
 ): void {
-	if (typeof URL.createObjectURL !== 'function') return;
+	if (typeof URL.createObjectURL !== 'function')
+		throw new Error('This browser cannot start the download. The workbook is still open.');
 	const url = URL.createObjectURL(
 		mime ? new Blob([new Uint8Array(bytes)], { type: mime }) : blobFor(bytes, fileName),
 	);
@@ -83,9 +138,12 @@ export function downloadBytes(
 	anchor.download = fileName;
 	anchor.style.display = 'none';
 	doc.body.append(anchor);
-	anchor.click();
-	anchor.remove();
-	setTimeout(() => URL.revokeObjectURL(url), 1000);
+	try {
+		anchor.click();
+	} finally {
+		anchor.remove();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+	}
 }
 
 /** Opens the browser file picker; resolves with the chosen file's bytes and name. */

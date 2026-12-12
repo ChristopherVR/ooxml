@@ -7,6 +7,7 @@ import type { LeftOutValue } from '../../collab/refusal';
 import type { CollabSession } from '../../collab/session';
 import type { CellRange } from '../address';
 import type { EditSession, WorkbookChange } from '../edit/types';
+import { bindSharedView, requireDefaultView } from '../shared-view';
 import { applyShared } from './apply';
 import { collectDirty, emptyDirty, isDirty } from './dirty';
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
@@ -73,6 +74,7 @@ export function bindWorkbookSession(
 	const types = sharedTypes(shared);
 	const keys = new SheetKeys(doc.clientID);
 	const workbook = edit.workbook;
+	requireDefaultView(workbook);
 	const undoManager = new Y.UndoManager(types, {
 		trackedOrigins: new Set([XLSX_EDIT_ORIGIN]),
 		captureTimeout: 0,
@@ -100,6 +102,7 @@ export function bindWorkbookSession(
 			);
 
 	const write = (scope: WriteScope, origin: symbol): void => {
+		requireDefaultView(workbook);
 		doc.transact(() => writeWorkbook(shared, keys, workbook, scope), origin);
 		undoManager.stopCapturing();
 	};
@@ -188,7 +191,25 @@ export function bindWorkbookSession(
 	const stopPeers = host.on('peers', () => {
 		if (waiting && !settled) settle();
 	});
-	if (host.synced || host.canWrite()) settle();
+	const releaseView = bindSharedView(workbook);
+	const dispose = () => {
+		if (disposed) return;
+		disposed = true;
+		releaseView();
+		for (const stop of observers) stop();
+		doc.off('afterTransaction', afterTransaction);
+		stopEdits();
+		stopReady();
+		stopSynced();
+		stopPeers();
+		undoManager.destroy();
+	};
+	try {
+		if (host.synced || host.canWrite()) settle();
+	} catch (error) {
+		dispose();
+		throw error;
+	}
 
 	const replay = (kind: 'undo' | 'redo'): boolean => {
 		const stack = kind === 'undo' ? undoManager.undoStack : undoManager.redoStack;
@@ -224,16 +245,6 @@ export function bindWorkbookSession(
 		remoteSelections: () => resolveSelections(host.peers(), sheetIndex),
 		sheetKey,
 		sheetIndex,
-		dispose: () => {
-			if (disposed) return;
-			disposed = true;
-			for (const stop of observers) stop();
-			doc.off('afterTransaction', afterTransaction);
-			stopEdits();
-			stopReady();
-			stopSynced();
-			stopPeers();
-			undoManager.destroy();
-		},
+		dispose,
 	};
 }

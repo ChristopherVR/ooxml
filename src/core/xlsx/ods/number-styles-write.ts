@@ -188,6 +188,8 @@ function sectionXml(section: Section): { kind: string; xml: string; elapsed: boo
 
 /** Allocates the data styles of a document; call `emit` for the markup. */
 export class NumberStyleWriter {
+	constructor(private readonly prefix = 'N') {}
+
 	private readonly names = new Map<string, string>();
 	readonly xml: string[] = [];
 	private counter = 0;
@@ -229,7 +231,7 @@ export class NumberStyleWriter {
 						? 'percent'
 						: 'number';
 		if (known) return { name: known, kind };
-		const name = `N${++this.counter}`;
+		const name = `${this.prefix}${++this.counter}`;
 		this.names.set(code, name);
 		const numeric = sections.filter((s) => s.kind !== 'text').slice(0, 3);
 		if (numeric.length <= 1) this.wrap(name, numeric[0] ?? first);

@@ -5,6 +5,7 @@ import { pivotColumnItemsXml, sharedPrefix } from './columns';
 import { expandDateGroups } from './date-groups';
 import { groupLabelsOf } from './groups';
 import { filteredFields, hiddenItemKeys } from './item-filters';
+import { pivotDateFilters } from './date-filters';
 import { formatRange } from '../address';
 import type { CellValue, PivotTable } from '../model';
 import { XML_HEADER, attrs, encodeEscapes } from '../write/xml-out';
@@ -105,7 +106,7 @@ export function pivotTableXml(
 	// a date group uses lists them all.
 	const measuredDate = (name: string) =>
 		measures.some((measure) => measure.field === name) &&
-		pivot.dateFilter?.field !== name &&
+		!pivotDateFilters(pivot).some((range) => range.field === name) &&
 		!pivot.dateGroups?.some((group) => group.field === name);
 	const calculated = pivot.calculatedField;
 	const formulas = pivot.formulaFields ?? [];
@@ -137,7 +138,9 @@ export function pivotTableXml(
 							: colAt >= 0
 								? columnItemsFull[colAt]
 								: (groupLabelsOf(pivot, name) ??
-									(filtered.has(name) || (isDate && !measuredDate(name)) || calculatedFields.has(name)
+									(filtered.has(name) ||
+									(isDate && !measuredDate(name)) ||
+									calculatedFields.has(name)
 										? pivotItems(pivot, name)
 										: undefined));
 				const hidden = hiddenItemKeys(pivot, name);
@@ -154,7 +157,7 @@ export function pivotTableXml(
 				const entries = automatic
 					? '<item t="default"/>'
 					: custom.map((fn) => `<item t="${PIVOT_SUBTOTALS[fn].item}"/>`).join('');
-				return `<pivotField${attrs({ axis: index === page ? 'axisPage' : at >= 0 ? 'axisRow' : colAt >= 0 ? 'axisCol' : undefined, dataField: measures.some((measure) => pivot.fields.indexOf(measure.field) === index) ? true : undefined, compact, outline, showAll: false, subtotalTop: at >= 0 ? top : undefined, insertBlankRow: at >= 0 && pivot.display?.blankRows ? true : undefined, measureFilter: at >= 0 && measureFiltered.has(name) ? true : undefined, numFmtId: isDate ? pivotDateFormatId(pivot, name, numberFormatId) : undefined, defaultSubtotal: automatic ? undefined : false, ...flags })}>${items ? `<items count="${items.length + (automatic ? 1 : custom.length)}">${items.map((item) => `<item${hidden.has(pivotValueKey(item)) ? ' h="1"' : ''}${calculatedKeys.has(`${name} ${pivotValueKey(item)}`) ? ' f="1"' : ''}${at === 0 && pivot.display?.collapsed ? ' sd="0"' : ''}${named(name, item)} x="${itemX(index, item)}"/>`).join('')}${entries}</items>` : ''}${repeated}</pivotField>`;
+				return `<pivotField${attrs({ axis: index === page ? 'axisPage' : at >= 0 ? 'axisRow' : colAt >= 0 ? 'axisCol' : undefined, dataField: measures.some((measure) => pivot.fields.indexOf(measure.field) === index) ? true : undefined, compact, outline, showAll: false, subtotalTop: at >= 0 ? top : undefined, insertBlankRow: at >= 0 && pivot.display?.blankRows ? true : undefined, measureFilter: at >= 0 && measureFiltered.has(name) ? true : undefined, numFmtId: isDate ? pivotDateFormatId(pivot, name, numberFormatId) : undefined, defaultSubtotal: automatic ? undefined : false, ...flags })}>${items ? `<items count="${items.length + (automatic ? 1 : custom.length)}">${items.map((item) => `<item${hidden.has(pivotValueKey(item)) ? ' h="1"' : ''}${calculatedKeys.has(`${name}\u0000${pivotValueKey(item)}`) ? ' f="1"' : ''}${at === 0 && pivot.display?.collapsed ? ' sd="0"' : ''}${named(name, item)} x="${itemX(index, item)}"/>`).join('')}${entries}</items>` : ''}${repeated}</pivotField>`;
 			})
 			.join('') +
 		(calculated
@@ -268,6 +271,7 @@ export function pivotTableXml(
 		if (definition?.hasAttribute('fillDownLabelsDefault'))
 			definition.setAttribute('fillDownLabelsDefault', pivot.repeatLabels ? '1' : '0');
 	}
+	const oldFilters = first(root, 'filters', NS.x);
 	const replaced = new Set([
 		'location',
 		'pivotFields',
@@ -287,7 +291,7 @@ export function pivotTableXml(
 	if (pivot.dateFilter || conditions.length) {
 		// `filters` follows the table style and precedes the extension list.
 		const filters = parseXml(
-			`<root xmlns="${NS.x}">${conditions.length ? pivotConditionsXml(pivot) : dateFilterXml(pivot, pivot.dateFilter!)}</root>`,
+			`<root xmlns="${NS.x}">${pivotConditionsXml(pivot, oldFilters)}</root>`,
 		).documentElement;
 		root.insertBefore(
 			doc.importNode(elements(filters)[0]!, true),
@@ -295,29 +299,4 @@ export function pivotTableXml(
 		);
 	}
 	return XML_HEADER + buildXml(root);
-}
-
-/** The first `<filter ...>` start tag of `xml`, or ''. An `indexOf` scan, linear on any input. */
-function firstFilterTag(xml: string): string {
-	for (let at = xml.indexOf('<filter'); at !== -1; at = xml.indexOf('<filter', at + 1)) {
-		if (!/\s/.test(xml.charAt(at + 7))) continue;
-		const end = xml.indexOf('>', at);
-		return end === -1 ? '' : xml.slice(at, end + 1);
-	}
-	return '';
-}
-
-/** The timeline's `filters` element: one inclusive date range on a date field. */
-function dateFilterXml(pivot: PivotTable, filter: NonNullable<PivotTable['dateFilter']>): string {
-	const x15 = 'http://schemas.microsoft.com/office/spreadsheetml/2010/11/main';
-	// Excel numbers filters across the workbook's pivot work; a loaded table keeps its number.
-	const id = Number(/\bid="(\d+)"/.exec(firstFilterTag(pivot.sourceXml ?? ''))?.[1] ?? 1);
-	return (
-		`<filters count="1"><filter${attrs({ fld: pivot.fields.indexOf(filter.field), type: 'dateBetween', evalOrder: -1, id, name: filter.field })}>` +
-		`<autoFilter ref="A1"><filterColumn colId="0"><customFilters and="1">` +
-		`<customFilter operator="greaterThanOrEqual" val="${Math.floor(filter.start)}"/>` +
-		`<customFilter operator="lessThanOrEqual" val="${Math.floor(filter.end)}"/>` +
-		`</customFilters></filterColumn></autoFilter>` +
-		`<extLst><ext uri="{0605FD5F-26C8-4aeb-8148-2DB25E43C511}" xmlns:x15="${x15}"><x15:pivotFilter useWholeDay="1"/></ext></extLst></filter></filters>`
-	);
 }

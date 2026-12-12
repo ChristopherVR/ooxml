@@ -2,6 +2,11 @@
 // (pivot cache definitions, chart parts behind chartsheets): sheet renames, deleted sheets and row
 // or column inserts and deletes made in the editor must reach them, as Excel does on save.
 import type { Band } from '../edit/shift-sheet';
+import { decodeXmlEntities } from '../../xml/lite-doc';
+import { xmlTagAttributes, xmlTagSpans } from '../../xml/tags';
+import { escapeAttr, escapeText } from './xml-out';
+import { CHART_EX_PART_CONTENT_TYPE } from '../../chart/ex/new-part';
+import { CONTENT_TYPES } from '../read/package';
 import type { Workbook, Worksheet } from '../model';
 import type { SourceIndex } from '../read/package';
 import { parseWorkbookPart } from '../read/workbook-part';
@@ -88,9 +93,10 @@ function renameAll(
 	if (!renamed.length) return formula;
 	let out = formula;
 	const temps: [string, string][] = [];
+	const references = formula.toLowerCase();
 	renamed.forEach(([from, to], i) => {
 		let temp = `zzCarriedSheet${i}`;
-		while (taken.has(temp.toLowerCase())) temp += '_';
+		while (taken.has(temp.toLowerCase()) || references.includes(temp.toLowerCase())) temp += '_';
 		temps.push([temp, to]);
 		out = renameSheetInFormula(out, from, temp);
 	});
@@ -120,144 +126,86 @@ export function patchCarriedFormula(
 	return renameAll(out, edits.renamed, takenNames(edits));
 }
 
-const unescapeXml = (text: string): string =>
-	text.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, (whole, code: string) => {
-		if (code === 'amp') return '&';
-		if (code === 'lt') return '<';
-		if (code === 'gt') return '>';
-		if (code === 'quot') return '"';
-		if (code === 'apos') return "'";
-		const n = code[1] === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-		return Number.isFinite(n) ? String.fromCodePoint(n) : whole;
-	});
-const escapeXmlText = (text: string): string =>
-	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const escapeXmlAttr = (text: string): string => escapeXmlText(text).replace(/"/g, '&quot;');
-
-/** The index of the next `char` at or after `from`, remembering the last hit so scans stay linear. */
-function indexFinder(xml: string, char: string): (from: number) => number {
-	let hit = -2;
-	let searchedFrom = 0;
-	return (from) => {
-		if (hit === -1 && from >= searchedFrom) return -1;
-		if (hit >= from && from >= searchedFrom) return hit;
-		searchedFrom = from;
-		hit = xml.indexOf(char, from);
-		return hit;
-	};
-}
-
-const FORMULA_OPEN = /([A-Za-z][\w.-]*:)?f(?=[\s>])/y;
-
-/**
- * Every `<prefix:f ...>formula</prefix:f>` in a chart or chartEx part (`c:f`, `c15:f`, `cx:f`),
- * found by a single left-to-right scan (a lazy regex goes quadratic on many unclosed tags).
- */
-function patchChartFormulas(xml: string, edits: CarriedRefEdits): string {
-	const nextGt = indexFinder(xml, '>');
+/** Rewrite only complete formula text nodes. XML comments can contain examples
+ * of formula tags, and the start tag itself may have a quoted '>' character. */
+export function patchChartFormulas(xml: string, patch: (formula: string) => string): string {
+	let open: { name: string; start: number } | undefined;
 	let out = '';
 	let copied = 0;
-	let at = xml.indexOf('<');
-	while (at !== -1) {
-		FORMULA_OPEN.lastIndex = at + 1;
-		const open = FORMULA_OPEN.exec(xml);
-		const gt = open ? nextGt(FORMULA_OPEN.lastIndex) : -1;
-		if (open && gt === -1) break;
-		if (open) {
-			const prefix = open[1] ?? '';
-			const attrs = xml.slice(FORMULA_OPEN.lastIndex, gt);
-			const lt = xml.indexOf('<', gt + 1);
-			const close = [`</${prefix}f>`, '</f>'].find((c) => lt !== -1 && xml.startsWith(c, lt));
-			if (lt !== -1 && close !== undefined) {
-				const formula = unescapeXml(xml.slice(gt + 1, lt));
-				const next = patchCarriedFormula(formula, '', edits);
-				const end = lt + close.length;
+	for (const { tag, start, end } of xmlTagSpans(xml)) {
+		if (open && tag.closing && open.name === tag.name) {
+			const raw = xml.slice(open.start, start);
+			const cdata = raw.startsWith('<![CDATA[') && raw.indexOf(']]>') === raw.length - 3;
+			const formula = cdata
+				? raw.slice(9, -3)
+				: raw.includes('<')
+					? undefined
+					: decodeXmlEntities(raw);
+			if (formula !== undefined) {
+				const next = patch(formula);
 				if (next !== formula) {
-					out += `${xml.slice(copied, at)}<${prefix}f${attrs}>${escapeXmlText(next)}</${prefix}f>`;
-					copied = end;
+					out += xml.slice(copied, open.start) + escapeText(next);
+					copied = start;
 				}
-				at = xml.indexOf('<', end);
-				continue;
 			}
 		}
-		at = xml.indexOf('<', at + 1);
+		open =
+			!tag.closing && !tag.selfClosing && tag.local === 'f'
+				? { name: tag.name, start: end }
+				: undefined;
 	}
 	return out + xml.slice(copied);
 }
 
-/** The first `<prefix:worksheetSource ...>` start tag, found by a linear scan. */
-function findWorksheetSource(xml: string): [string, string, string, string] | undefined {
-	const nextGt = indexFinder(xml, '>');
-	let name = xml.indexOf('worksheetSource');
-	while (name !== -1) {
-		const after = name + 'worksheetSource'.length;
-		let start = name;
-		while (start > 0 && /[\w.:-]/.test(xml[start - 1] ?? '')) start--;
-		const prefix = xml.slice(start, name);
-		if (
-			start > 0 &&
-			xml[start - 1] === '<' &&
-			(prefix === '' || /^[A-Za-z][\w.-]*:$/.test(prefix))
-		) {
-			if (/\s/.test(xml[after] ?? '')) {
-				const gt = nextGt(after);
-				if (gt === -1) return undefined;
-				const selfClose = xml[gt - 1] === '/' && gt - 1 > after;
-				const attrs = xml.slice(after, selfClose ? gt - 1 : gt);
-				return [
-					xml.slice(start - 1, gt + 1),
-					`${prefix}worksheetSource`,
-					attrs,
-					selfClose ? '/' : '',
-				];
-			}
-		}
-		name = xml.indexOf('worksheetSource', after);
-	}
-	return undefined;
-}
-
-const attrPattern = (name: string): RegExp => new RegExp(`(\\s${name}\\s*=\\s*)(["'])(.*?)\\2`);
-
-/**
- * Rewrites `cacheSource/worksheetSource` (`sheet` + `ref`). A `name` source (defined name or
- * table), an `r:id` (external workbook) source or a source on a deleted sheet is left as it is,
- * as Excel does; a ref whose rows or columns were all deleted is kept (the cache keeps its data).
- */
+/** Patch the local sheet and ref inside cacheSource. Preserve a named source,
+ * an external source and the cache of a deleted sheet or range. */
 function patchWorksheetSource(xml: string, edits: CarriedRefEdits): string {
-	const match = findWorksheetSource(xml);
-	if (!match) return xml;
-	const [whole, tag, attrs = '', close] = match;
-	if (/\sr:id\s*=/.test(attrs)) return xml;
-	const sheetMatch = attrPattern('sheet').exec(attrs);
-	const refMatch = attrPattern('ref').exec(attrs);
-	if (!sheetMatch || !refMatch) return xml;
-	const sheet = unescapeXml(sheetMatch[3] ?? '');
-	const ref = unescapeXml(refMatch[3] ?? '');
-	if (edits.deleted.some((name) => name.toLowerCase() === sheet.toLowerCase())) return xml;
-	let nextRef = ref;
-	for (const shifted of edits.shifts)
-		nextRef = shiftOne(nextRef, sheet, shifted.sheet, shifted.shift);
-	if (nextRef.includes('#REF!')) nextRef = ref;
-	const rename = edits.renamed.find(([from]) => from.toLowerCase() === sheet.toLowerCase());
-	const nextSheet = rename ? rename[1] : sheet;
-	if (nextRef === ref && nextSheet === sheet) return xml;
-	let nextAttrs = attrs;
-	if (nextRef !== ref)
-		nextAttrs = nextAttrs.replace(attrPattern('ref'), (_m, lead: string, q: string) => {
-			return `${lead}${q}${escapeXmlAttr(nextRef)}${q}`;
+	const parents: string[] = [];
+	for (const { tag, start } of xmlTagSpans(xml)) {
+		if (tag.closing) {
+			parents.pop();
+			continue;
+		}
+		const source = tag.local === 'worksheetSource' && parents.at(-1) === 'cacheSource';
+		if (!tag.selfClosing) parents.push(tag.local);
+		if (!source) continue;
+		const fields: { name: string; start: number; end: number }[] = [];
+		const attrs = xmlTagAttributes(tag.attributes, (name, start, end) => {
+			if (name === 'sheet' || name === 'ref') fields.push({ name, start, end });
 		});
-	if (nextSheet !== sheet)
-		nextAttrs = nextAttrs.replace(attrPattern('sheet'), (_m, lead: string, q: string) => {
-			return `${lead}${q}${escapeXmlAttr(nextSheet)}${q}`;
-		});
-	return xml.replace(whole, `<${tag}${nextAttrs}${close}>`);
+		if (
+			!attrs ||
+			fields.length !== 2 ||
+			attrs.has('name') ||
+			[...attrs.keys()].some((name) => name.endsWith(':id'))
+		)
+			return xml;
+		const sheet = decodeXmlEntities(attrs.get('sheet') ?? '');
+		const ref = decodeXmlEntities(attrs.get('ref') ?? '');
+		if (!sheet || !ref || edits.deleted.some((name) => name.toLowerCase() === sheet.toLowerCase()))
+			return xml;
+		let nextRef = ref;
+		for (const shifted of edits.shifts)
+			nextRef = shiftOne(nextRef, sheet, shifted.sheet, shifted.shift);
+		if (nextRef.includes('#REF!')) nextRef = ref;
+		const rename = edits.renamed.find(([from]) => from.toLowerCase() === sheet.toLowerCase());
+		const offset = start + 1 + tag.name.length;
+		for (const field of fields.reverse()) {
+			const value = field.name === 'sheet' ? rename?.[1] : nextRef;
+			if (value === undefined || value === (field.name === 'sheet' ? sheet : ref)) continue;
+			const end = offset + field.end;
+			const quote = xml[end - 1]!;
+			const from = xml.indexOf(quote, offset + field.start) + 1;
+			const escaped = escapeAttr(value).replace(/'/g, '&apos;');
+			xml = xml.slice(0, from) + escaped + xml.slice(end - 1);
+		}
+		return xml;
+	}
+	return xml;
 }
 
-/** Root element local name of a part, from its first start tag. */
 function rootName(xml: string): string | undefined {
-	const match = /<(?![?!])(?:[A-Za-z][\w.-]*:)?([A-Za-z][\w.-]*)/.exec(xml);
-	return match?.[1];
+	return xmlTagSpans(xml).next().value?.tag.local;
 }
 
 /**
@@ -270,11 +218,13 @@ export function patchCarriedPart(
 	xml: string,
 	edits: CarriedRefEdits,
 ): string | undefined {
-	if (!hasCarriedRefEdits(edits) || !/\.xml$/i.test(partName)) return undefined;
+	if (!hasCarriedRefEdits(edits) || !/\.xml$/i.test(partName) || /^customXml\//i.test(partName))
+		return undefined;
 	const root = rootName(xml);
 	let next: string;
 	if (root === 'pivotCacheDefinition') next = patchWorksheetSource(xml, edits);
-	else if (root === 'chartSpace') next = patchChartFormulas(xml, edits);
+	else if (root === 'chartSpace')
+		next = patchChartFormulas(xml, (formula) => patchCarriedFormula(formula, '', edits));
 	else return undefined;
 	return next === xml ? undefined : next;
 }
@@ -286,7 +236,7 @@ export function patchCarriedPart(
 export function workbookRefEdits(
 	workbook: Workbook,
 	source: SourceIndex | undefined,
-	shiftsOf: (sheet: Worksheet) => readonly CarriedShift[] = () => [],
+	shiftsOf: (sheet: Worksheet) => readonly CarriedShift[] = (sheet) => sheet.sourceShifts ?? [],
 ): CarriedRefEdits {
 	const bookPart = source?.workbookPart();
 	const xml = bookPart ? source?.text(bookPart) : undefined;
@@ -308,6 +258,16 @@ export function patchCarriedParts(writer: PackageWriter, edits: CarriedRefEdits)
 	const source = writer.source;
 	if (!source || !hasCarriedRefEdits(edits)) return;
 	for (const [output, sourceName] of writer.carriedParts()) {
+		if (!/\.xml$/i.test(output) || /^customXml\//i.test(sourceName)) continue;
+		const type = source.contentType(sourceName)?.toLowerCase();
+		if (
+			type !== CONTENT_TYPES.chart &&
+			type !== CHART_EX_PART_CONTENT_TYPE &&
+			type !==
+				'application/vnd.openxmlformats-officedocument.spreadsheetml.pivotcachedefinition+xml' &&
+			!/^xl\/(?:charts|pivotCache)\//i.test(sourceName)
+		)
+			continue;
 		const xml = source.text(sourceName);
 		if (xml === undefined) continue;
 		const patched = patchCarriedPart(output, xml, edits);

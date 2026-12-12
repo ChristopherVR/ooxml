@@ -4,8 +4,14 @@ import type { PivotTable, Slicer, SlicerCache, Table, Workbook, Worksheet } from
 import { pivotItems, pivotValueKey } from '../pivot/data';
 import { slicerFrameXml } from '../slicer/frame';
 import { slicerItems, slicerTarget } from '../slicer/items';
-import { itemFiltersHiding, slicerPivotTargets } from '../slicer/connections';
+import {
+	itemFiltersHiding,
+	linkedSlicerTargets,
+	slicerSelectionsAgree,
+} from '../slicer/connections';
+import { hiddenItemKeys } from '../pivot/item-filters';
 import { applyTableFilter } from '../slicer/table-filter';
+import { updateActiveView } from './named-views';
 import { type EditContext, sheetAt } from './context';
 import { cloneBook, markDirty, removeSlicers } from '../slicer/book';
 import { writePivot } from './pivots';
@@ -46,7 +52,7 @@ export function setSlicerSelection(
 						values: keys.filter((key) => key !== ''),
 						...(keys.includes('') ? { blank: true } : {}),
 					};
-				applyTableFilter(ctx.workbook, sheet, table);
+				if (!updateActiveView(ctx.workbook, sheet)) applyTableFilter(ctx.workbook, sheet, table);
 			},
 			{ sheet: target.sheetIndex, structural: true },
 		);
@@ -60,8 +66,27 @@ export function setSlicerSelection(
 					.filter((key) => !keep.has(key))
 			: [],
 	);
-	for (const { sheetIndex, pivot } of slicerPivotTargets(ctx.workbook, cache))
+	for (const { sheetIndex, pivot } of linkedSlicerTargets(
+		ctx.workbook,
+		target.pivot,
+		cache.sourceName,
+	))
 		filterSlicerPivot(ctx, sheetIndex, pivot, cache.sourceName, hidden, keys === null);
+}
+
+/** The field menu changes the same selection as the slicer buttons. Re-resolve the
+ * connected reports for each field because a write replaces the report object. */
+export function syncSlicerFields(ctx: EditContext, pivot: PivotTable): void {
+	const fields = new Set(ctx.workbook.slicers?.caches.map((cache) => cache.sourceName));
+	for (const field of fields) {
+		const targets = linkedSlicerTargets(ctx.workbook, pivot, field);
+		if (targets.length < 2) continue;
+		const hidden = hiddenItemKeys(pivot, field);
+		for (const target of targets) {
+			if (slicerSelectionsAgree([pivot, target.pivot], field)) continue;
+			filterSlicerPivot(ctx, target.sheetIndex, target.pivot, field, hidden, !hidden.size);
+		}
+	}
 }
 
 /** Refreshes one connected PivotTable with `field` hiding the `hidden` item keys. */
@@ -77,8 +102,14 @@ export function filterSlicerPivot(
 	const filters = itemFiltersHiding(pivot, field, hidden);
 	if (filters) next.itemFilters = filters;
 	else delete next.itemFilters;
-	writePivot(ctx, sheetIndex, next, pivot, clear ? 'Clear slicer filter' : 'Filter slicer', () =>
-		markDirty(ctx.workbook),
+	writePivot(
+		ctx,
+		sheetIndex,
+		next,
+		pivot,
+		clear ? 'Clear slicer filter' : 'Filter slicer',
+		() => markDirty(ctx.workbook),
+		true,
 	);
 }
 
@@ -189,12 +220,25 @@ export function insertSlicer(ctx: EditContext, s: number, ref: SlicerSourceRef):
 	const names = new Set([
 		...(workbook.slicers?.slicers ?? []).map((entry) => entry.name.toLowerCase()),
 		...(workbook.slicers?.caches ?? []).map((entry) => entry.name.toLowerCase()),
+		...(workbook.slicers?.timelines ?? []).map((entry) => entry.name.toLowerCase()),
+		...(workbook.slicers?.timelineCaches ?? []).map((entry) => entry.name.toLowerCase()),
 		...workbook.definedNames.map((entry) => entry.name.toLowerCase()),
 	]);
 	const slicerName = unique(field, (c) => names.has(c.toLowerCase()));
-	const cacheName = unique(`Slicer_${identifier(field)}`, (c) =>
-		names.has(c.toLowerCase()),
-	).replace(/ /g, '_');
+	const existing = workbook.slicers?.caches.find(
+		({ source, sourceName }) =>
+			sourceName === field &&
+			(source.kind === 'pivot'
+				? source.pivots.some((p) => p.tabId === sheet.sheetId && p.name === pivot?.name)
+				: table &&
+					source.tableId === table.id &&
+					table.columns.some((c) => c.name === field && c.sourceId === source.column)),
+	);
+	const cacheName =
+		existing?.name ??
+		unique(`Slicer_${identifier(field)}`, (c) =>
+			names.has(c.replace(/ /g, '_').toLowerCase()),
+		).replace(/ /g, '_');
 	const metrics = createGridMetrics(sheet, { zoom: 100 });
 	const anchorCell = table
 		? { row: table.range.start.row, col: table.range.end.col + 2 }
@@ -244,12 +288,12 @@ export function insertSlicer(ctx: EditContext, s: number, ref: SlicerSourceRef):
 					pivots: [{ tabId: sheet.sheetId, name: target.name }],
 				};
 			}
-			book.caches.push({ name: cacheName, sourceName: field, source });
+			if (!existing) book.caches.push({ name: cacheName, sourceName: field, source });
 			const slicer: Slicer = { name: slicerName, cache: cacheName, caption: field, sheet: s };
 			book.slicers.push(slicer);
 			book.dirty = true;
 			workbook.slicers = book;
-			workbook.definedNames.push({ name: cacheName, formula: '#N/A' });
+			if (!existing) workbook.definedNames.push({ name: cacheName, formula: '#N/A' });
 			sheet.drawings.push({
 				kind: 'slicer',
 				anchor,

@@ -1,5 +1,6 @@
 import { NS, elements, parseXml, type XmlElement } from '../../xml/index';
 import { columnLabel, quoteSheetName } from '../address';
+import { WORKBOOK_TAIL as KEPT_TAIL } from '../workbook-order';
 import { isCellError, type DefinedName, type Workbook } from '../model';
 import { writeFormulaText } from '../read/formula-text';
 import { selfContainedXml } from '../read/xml-util';
@@ -9,17 +10,6 @@ import { XML_HEADER, attrs, escapeAttr, escapeText, inlineFragment, xstring } fr
 
 /** CT_Workbook children kept verbatim from the source, by position in the schema sequence. */
 const KEPT_BEFORE_SHEETS = ['fileVersion', 'fileSharing'];
-const KEPT_TAIL = [
-	'oleSize',
-	'customWorkbookViews',
-	'pivotCaches',
-	'smartTagPr',
-	'smartTagTypes',
-	'webPublishing',
-	'fileRecoveryPr',
-	'webPublishObjects',
-	'extLst',
-];
 
 export interface SheetRef {
 	name: string;
@@ -31,10 +21,54 @@ export interface SheetRef {
 const copyAttrs = (node: XmlElement | undefined, skip: readonly string[]) =>
 	node
 		? Array.from(node.attributes)
-				.filter((a) => !skip.includes(a.name) && !a.name.startsWith('xmlns'))
+				.filter((a) => !skip.includes(a.name) && a.name !== 'xmlns')
 				.map((a) => ` ${a.name}="${escapeAttr(a.value)}"`)
 				.join('')
 		: '';
+
+/** Window positions are sheet indexes. Keep each window on the same tab across reorders
+ * and keep the whole view element, including visibility, extension lists and window IDs. */
+function workbookViews(
+	kept: ReadonlyMap<string, XmlElement>,
+	sheets: readonly SheetRef[],
+	activeTab: number,
+	showWindow: boolean,
+	hideWindow: boolean,
+): string {
+	const views = kept.get('bookViews');
+	const windows = views && elements(views).filter((node) => node.localName === 'workbookView');
+	if (!views || !windows?.length) {
+		const hidden = hideWindow ? ' visibility="hidden"' : '';
+		return `<bookViews><workbookView${hidden}${activeTab ? ` activeTab="${activeTab}"` : ''}/></bookViews>`;
+	}
+	if (hideWindow)
+		for (const view of windows)
+			if (view.getAttribute('visibility') !== 'veryHidden')
+				view.setAttribute('visibility', 'hidden');
+	if (
+		showWindow &&
+		windows.every((view) =>
+			['hidden', 'veryHidden'].includes(view.getAttribute('visibility') ?? ''),
+		)
+	)
+		windows[0]!.removeAttribute('visibility');
+	const original = kept.get('sheets');
+	const previous = original ? elements(original).filter((node) => node.localName === 'sheet') : [];
+	const byId = new Map(sheets.map((sheet, index) => [sheet.sheetId, index]));
+	const remap = (view: XmlElement, name: string, fallback: number) => {
+		const index = Number(view.getAttribute(name) ?? '0');
+		const id = previous[index]?.getAttribute('sheetId');
+		const current = id ? byId.get(Number(id)) : undefined;
+		return current !== undefined && sheets[current]?.state === 'visible' ? current : fallback;
+	};
+	for (const [index, view] of windows.entries()) {
+		const active = index === 0 ? activeTab : remap(view, 'activeTab', activeTab);
+		if (active || view.hasAttribute('activeTab')) view.setAttribute('activeTab', String(active));
+		if (view.hasAttribute('firstSheet'))
+			view.setAttribute('firstSheet', String(remap(view, 'firstSheet', 0)));
+	}
+	return inlineFragment(selfContainedXml(views));
+}
 
 function absoluteRange(
 	range: NonNullable<NonNullable<Workbook['sheets'][number]['pageSetup']>['printArea']>,
@@ -99,6 +133,10 @@ export function workbookXml(
 	pivotCachesXml: string | undefined,
 	strict: boolean,
 	links: {
+		/** Make the converted workbook accessible when all of the add-in's windows were hidden. */
+		showWindow?: boolean;
+		/** A newly converted add-in opens without exposing the workbook grid. */
+		hideWindow?: boolean;
 		/** Relationship ids of removed links: their `externalReference` is left out. */
 		dropRelIds?: ReadonlySet<string>;
 		/** The startup prompt set in this session (`workbookPr updateLinks`). */
@@ -106,9 +144,11 @@ export function workbookXml(
 	} = {},
 ): string {
 	const kept = new Map<string, XmlElement>();
+	let root: XmlElement | undefined;
 	if (sourceXml) {
 		try {
-			for (const node of elements(parseXml(sourceXml, { label: 'XLSX workbook' }).documentElement))
+			root = parseXml(sourceXml, { label: 'XLSX workbook' }).documentElement;
+			for (const node of elements(root))
 				if (node.localName && !kept.has(node.localName)) kept.set(node.localName, node);
 		} catch {
 			// An unreadable source workbook part contributes nothing.
@@ -121,17 +161,21 @@ export function workbookXml(
 			)
 			.join('');
 	const conformance = strict ? ' conformance="strict"' : '';
-	let out = `${XML_HEADER}<workbook xmlns="${NS.x}" xmlns:r="${NS.r}"${conformance}>`;
+	const preserved = copyAttrs(root, ['xmlns:r', 'conformance']);
+	let out = `${XML_HEADER}<workbook xmlns="${NS.x}" xmlns:r="${NS.r}"${conformance}${preserved}>`;
 	out +=
 		raw(KEPT_BEFORE_SHEETS) ||
 		'<fileVersion appName="xl" lastEdited="7" lowestEdited="7" rupBuild="27328"/>';
 	const prOwned = links.updateLinks === undefined ? ['date1904'] : ['date1904', 'updateLinks'];
+	const codeName = workbook.codeName ? ` codeName="${escapeAttr(workbook.codeName)}"` : '';
+	if (codeName) prOwned.push('codeName');
 	const updateLinks =
 		links.updateLinks === undefined || links.updateLinks === 'userSet'
 			? ''
 			: ` updateLinks="${escapeAttr(links.updateLinks)}"`;
-	out += `<workbookPr${copyAttrs(kept.get('workbookPr'), prOwned)}${updateLinks}${workbook.date1904 ? ' date1904="1"' : ''}/>`;
-	if (workbook.structureLocked) {
+	out += `<workbookPr${copyAttrs(kept.get('workbookPr'), prOwned)}${codeName}${updateLinks}${workbook.date1904 ? ' date1904="1"' : ''}/>`;
+	const protection = kept.get('workbookProtection');
+	if (workbook.structureLocked || protection) {
 		// The hashes come from the model only: a removed or changed password must not keep the
 		// source's hash attributes.
 		const skip = [
@@ -149,16 +193,18 @@ export function workbookXml(
 		const password = workbook.workbookPasswordHash
 			? ` workbookPassword="${escapeAttr(workbook.workbookPasswordHash)}"`
 			: '';
-		out += `<workbookProtection${copyAttrs(kept.get('workbookProtection'), skip)}${modern}${password} lockStructure="1"/>`;
+		const lock = workbook.structureLocked ? ' lockStructure="1"' : '';
+		const remaining = copyAttrs(protection, skip);
+		if (lock || remaining || modern || password)
+			out += `<workbookProtection${remaining}${modern}${password}${lock}/>`;
 	}
-	const views = kept.get('bookViews') ? elements(kept.get('bookViews') as XmlElement) : [];
-	// The first window follows the model's active sheet; further windows are kept verbatim.
-	const first = views[0];
-	const otherWindows = views
-		.slice(1)
-		.map((view) => inlineFragment(selfContainedXml(view)))
-		.join('');
-	out += `<bookViews><workbookView${copyAttrs(first, ['activeTab', 'firstSheet', 'xr2:uid'])}${activeTab ? ` activeTab="${activeTab}"` : ''}/>${otherWindows}</bookViews>`;
+	out += workbookViews(
+		kept,
+		sheets,
+		activeTab,
+		links.showWindow === true,
+		links.hideWindow === true,
+	);
 	out += `<sheets>${sheets
 		.map(
 			(sheet) =>
@@ -177,7 +223,12 @@ export function workbookXml(
 			)
 			.join('')}</definedNames>`;
 	const calc = kept.get('calcPr');
-	const mode = workbook.calcMode === 'manual' ? ' calcMode="manual"' : '';
+	const mode =
+		workbook.calcMode === 'manual'
+			? ' calcMode="manual"'
+			: workbook.calcMode === undefined && calc?.getAttribute('calcMode') === 'autoNoTable'
+				? ' calcMode="autoNoTable"'
+				: '';
 	const refMode = workbook.refMode ? ` refMode="${escapeAttr(workbook.refMode)}"` : '';
 	const iterate = workbook.iterate
 		? ` iterate="1" iterateCount="${workbook.iterate.count}" iterateDelta="${workbook.iterate.delta}"`

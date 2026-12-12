@@ -6,7 +6,6 @@ import { relativeTarget } from '../write/drawing';
 import type { PackageWriter, RelationshipSet } from '../write/package-writer';
 import { slicerPivotTargets } from './connections';
 import { SLICER_RELATIONSHIPS } from './read';
-import { timelineTarget } from './timeline-view';
 import { X15_NS, timelineCacheXml, timelinesPartXml } from './write-timeline';
 import { X14, X15, slicerCacheXml, slicersPartXml } from './write-xml';
 
@@ -109,12 +108,7 @@ export class SlicerWritePlan {
 		for (const cache of book.timelineCaches) {
 			this.cacheKind.set(cache.name, 'timeline');
 			const name = part(cache.partName, (n) => `xl/timelineCaches/timelineCache${n}.xml`);
-			const target = timelineTarget(workbook, cache);
-			writer.add(
-				name,
-				timelineCacheXml(cache, target?.pivot.name ?? '', target?.sheet.sheetId ?? 0),
-				SLICER_CONTENT_TYPES.timelineCache,
-			);
+			writer.add(name, timelineCacheXml(cache), SLICER_CONTENT_TYPES.timelineCache);
 			bookRels.ensure(SLICER_RELATIONSHIPS.timelineCache, relativeTarget(bookPart, name));
 			this.claimed.add(name);
 		}

@@ -51,6 +51,7 @@ function ruleKey(rule: ConditionalRule): string {
 	};
 	for (const flag of OFF_BY_DEFAULT) if (out[flag] === false) delete out[flag];
 	if (out.showValue === true) delete out.showValue;
+	if (out.stdDev === 0) delete out.stdDev;
 	if ('thresholds' in rule) out.thresholds = rule.thresholds.map(threshold);
 	if (rule.type === 'dataBar')
 		Object.assign(out, { min: threshold(rule.min), max: threshold(rule.max) });

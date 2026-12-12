@@ -30,17 +30,24 @@ const hasRelativePart = (spec: RefSpec): boolean => {
 	return !spec.start.rowAbs || !spec.start.colAbs || !spec.end.rowAbs || !spec.end.colAbs;
 };
 
-function formatShiftedRef(part: TemplateRef, dRow: number, dCol: number): string {
+function offset(index: number, delta: number, max: number, wrap: boolean): number {
+	const moved = index + delta;
+	// The dimensions of the Excel grid are powers of two. A rule stores
+	// relative offsets modulo that grid, including offsets above row one.
+	return wrap ? moved & max : moved;
+}
+
+function formatShiftedRef(part: TemplateRef, dRow: number, dCol: number, wrap: boolean): string {
 	const { kind, start, end } = part;
-	const sRow = kind === 'cols' || start.rowAbs ? start.row : start.row + dRow;
-	const sCol = kind === 'rows' || start.colAbs ? start.col : start.col + dCol;
+	const sRow = kind === 'cols' || start.rowAbs ? start.row : offset(start.row, dRow, MAX_ROW, wrap);
+	const sCol = kind === 'rows' || start.colAbs ? start.col : offset(start.col, dCol, MAX_COL, wrap);
 	if (sRow < 0 || sRow > MAX_ROW || sCol < 0 || sCol > MAX_COL) return `${part.prefix}#REF!`;
 	if (kind === 'cell') {
 		if (sRow === start.row && sCol === start.col) return part.raw;
 		return `${part.prefix}${start.colAbs ? '$' : ''}${columnLabel(sCol)}${start.rowAbs ? '$' : ''}${sRow + 1}${part.spill ? '#' : ''}`;
 	}
-	const eRow = kind === 'cols' || end.rowAbs ? end.row : end.row + dRow;
-	const eCol = kind === 'rows' || end.colAbs ? end.col : end.col + dCol;
+	const eRow = kind === 'cols' || end.rowAbs ? end.row : offset(end.row, dRow, MAX_ROW, wrap);
+	const eCol = kind === 'rows' || end.colAbs ? end.col : offset(end.col, dCol, MAX_COL, wrap);
 	if (eRow < 0 || eRow > MAX_ROW || eCol < 0 || eCol > MAX_COL) return `${part.prefix}#REF!`;
 	if (sRow === start.row && sCol === start.col && eRow === end.row && eCol === end.col)
 		return part.raw;
@@ -56,6 +63,15 @@ function formatShiftedRef(part: TemplateRef, dRow: number, dCol: number): string
  * shift integer coordinates directly without re-tokenizing on every cell.
  */
 export function compileFormulaTemplate(formula: string): FormulaTemplate {
+	return compileTemplate(formula, false);
+}
+
+/** Conditional formats and validation rules use grid-relative references. */
+export function compileRuleTemplate(formula: string): FormulaTemplate {
+	return compileTemplate(formula, true);
+}
+
+function compileTemplate(formula: string, wrap: boolean): FormulaTemplate {
 	const tokens = safeTokens(formula);
 	if (!tokens) return { translate: () => formula };
 	const parts: TemplatePart[] = [];
@@ -88,7 +104,7 @@ export function compileFormulaTemplate(formula: string): FormulaTemplate {
 			let out = '';
 			for (let i = 0; i < parts.length; i++) {
 				const part = parts[i]!;
-				out += typeof part === 'string' ? part : formatShiftedRef(part, dRow, dCol);
+				out += typeof part === 'string' ? part : formatShiftedRef(part, dRow, dCol, wrap);
 			}
 			return out;
 		},

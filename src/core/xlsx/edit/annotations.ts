@@ -9,6 +9,7 @@ import type {
 	Hyperlink,
 } from '../model';
 import { sanitizeMentions, shiftMentions } from './comment-mentions';
+import { editNoteText } from './formatted-text';
 import { writeValue } from './cell-values';
 import { type EditContext, sheetAt } from './context';
 import { formatScopes, patchRange } from './format';
@@ -63,7 +64,7 @@ export function setComment(
 			const existing = sheet.comments[index];
 			if (existing) {
 				if (existing.replies || threaded) applyText(existing, text, mentions);
-				else existing.text = text;
+				else editNoteText(existing, text);
 				existing.author = author;
 			} else {
 				const created: Comment = {

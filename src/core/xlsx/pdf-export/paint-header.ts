@@ -78,6 +78,7 @@ export function paintPrintHeaders(
 	firstNumber?: number,
 	workbookFont?: { font: Font; theme: ThemePalette },
 	packageParts?: ReadonlyMap<string, Uint8Array>,
+	metafiles?: import('./metafile-pictures').WorksheetMetafiles,
 ): number {
 	const setup = sheet.pageSetup ?? {};
 	const number =
@@ -167,10 +168,15 @@ export function paintPrintHeaders(
 						alignment,
 						variant,
 						zoom,
+						metafiles,
 					);
 					if (!picture) warn('A header or footer picture was left out.');
-					else
-						lines.at(-1)!.push({
+					else {
+						const line = lines.at(-1)!;
+						const preceding = line.at(-1);
+						// The extra width after text is about 0.13 em on Excel's print device.
+						if (preceding?.text) picture.width += preceding.size * 0.13;
+						line.push({
 							text: undefined,
 							picture,
 							width: picture.width,
@@ -182,6 +188,7 @@ export function paintPrintHeaders(
 							shift: 0,
 							decoration: false,
 						});
+					}
 					continue;
 				}
 				if (run.picture) warn('A header or footer picture was left out.');

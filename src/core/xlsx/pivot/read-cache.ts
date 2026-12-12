@@ -77,6 +77,7 @@ export function readPivotCache(
 		cache,
 		fields,
 		fields.map((field) => decodeEscapes(att(field, 'name') ?? '')),
+		shared,
 	);
 	const records = children(recordRoot, 'r', NS.x).map((record) =>
 		elements(record).map((node, field): CellValue => {

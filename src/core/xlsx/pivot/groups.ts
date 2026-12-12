@@ -97,6 +97,14 @@ export function validateFieldGroups(
 	}
 }
 
+// Only the axis projection holds labels. Formula references sum the underlying values of
+// the rows in the cell, including rows collected into a subtotal or a grand total.
+const originalRows = new WeakMap<CellValue[], CellValue[]>();
+
+export function measureRow(record: CellValue[]): CellValue[] {
+	return originalRows.get(record) ?? record;
+}
+
 /** The records with every grouped field replaced by its bucket label (the cache is unchanged). */
 export function applyPivotGroups(source: PivotTable): PivotTable {
 	const pivot = expandDateGroups(source);
@@ -107,6 +115,7 @@ export function applyPivotGroups(source: PivotTable): PivotTable {
 		...pivot,
 		records: pivot.records.map((record) => {
 			const next: CellValue[] = [...record];
+			originalRows.set(next, record);
 			for (const { group, index } of targets) {
 				const value = record[index];
 				if (typeof value === 'number') next[index] = numberGroupLabel(group, value);

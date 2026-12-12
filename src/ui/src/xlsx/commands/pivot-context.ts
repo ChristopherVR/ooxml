@@ -1,8 +1,9 @@
 import {
 	pivotColumnFields,
+	pivotFilterConnections,
+	calculatedItemFields,
 	pivotHasSlicers,
 	pivotRowFields,
-	supportsPivotCalculatedItems,
 	supportsPivotFormulaField,
 	supportsPivotCondition,
 	type PivotDisplayOptions,
@@ -81,11 +82,10 @@ export function pivotAnalyzeCommands(): Command[] {
 		pivotEdit({
 			id: `pivot.${id}`,
 			label,
-			...(id !== 'move'
+			...(id === 'source'
 				? {
 						enabled: (ctx: EditorContext) => !pivotConnection(ctx),
-						unavailable:
-							'Remove connected slicers and timelines before renaming or changing the source.',
+						unavailable: 'Remove connected slicers and timelines before changing the source.',
 					}
 				: {}),
 			run: async (ctx) => (await import('../dialogs/pivot-context')).openPivotInput(ctx, id),
@@ -114,20 +114,29 @@ export function pivotAnalyzeCommands(): Command[] {
 			unavailable: 'Refresh All requires editable PivotTables on unprotected worksheets.',
 			run: (ctx) => ctx.session()?.refreshAllPivotTables(),
 		}),
-		patchCommand(
-			'clear-filters',
-			'Clear Filters',
-			(pivot) => ({
-				condition: null,
-				moreConditions: [],
-				itemFilters: [],
-				pageFilter: pivot.pageFilter ? { field: pivot.pageFilter.field } : null,
-			}),
-			{
-				enabled: (ctx) => !pivotConnection(ctx),
-				unavailable: 'Use connected slicers and timelines to clear their filters.',
+		pivotEdit({
+			id: 'pivot.clear-filters',
+			label: 'Clear Filters',
+			run: (ctx) => {
+				const selected = selectedPivot(ctx);
+				if (!selected) return;
+				const { t, pivot } = selected;
+				t.session.batch('Clear Filters', () => {
+					for (const timeline of t.workbook.slicers?.timelineCaches ?? [])
+						if (
+							timeline.selection &&
+							timeline.pivots.some((p) => p.tabId === t.ws.sheetId && p.name === pivot.name)
+						)
+							t.session.setTimelineSelection(timeline.name, null);
+					t.session.updatePivotTable(t.sheet, pivot.name, {
+						condition: null,
+						moreConditions: [],
+						itemFilters: [],
+						pageFilter: pivot.pageFilter ? { field: pivot.pageFilter.field } : null,
+					});
+				});
 			},
-		),
+		}),
 		{
 			id: 'pivot.select',
 			label: 'Entire PivotTable',
@@ -171,14 +180,19 @@ export function pivotAnalyzeCommands(): Command[] {
 				'Label and value filters require an ungrouped PivotTable without report filters, hidden items, slicers or calculated fields.',
 			run: async (ctx) => (await import('../dialogs/pivot-context')).openPivotCondition(ctx),
 		}),
-		{
+		pivotEdit({
 			id: 'pivot.connections',
 			label: 'Filter Connections',
 			icon: icon('filter'),
-			enabled: pivotConnection,
+			enabled: (ctx) => {
+				const selected = selectedPivot(ctx);
+				if (!selected || selected.pivot.slicerCacheId === undefined) return false;
+				const { t, pivot } = selected;
+				return pivotFilterConnections(t.workbook, t.sheet, pivot.name).length > 0;
+			},
 			unavailable: 'This PivotTable has no connected slicers or timelines.',
 			run: async (ctx) => (await import('../dialogs/pivot-context')).openPivotConnections(ctx),
-		},
+		}),
 		...(
 			[
 				['drill-down', 'Drill Down'],
@@ -212,14 +226,16 @@ export function pivotAnalyzeCommands(): Command[] {
 			label: 'Calculated Item',
 			enabled: (ctx) => {
 				const pivot = selectedPivot(ctx)?.pivot;
+				if (!pivot) return false;
+				const eligible = new Set(calculatedItemFields(pivot));
 				return (
-					!!pivot &&
-					supportsPivotCalculatedItems(pivot) &&
-					pivotRowFields(pivot).length + pivotColumnFields(pivot).length > 0
+					!!pivot.calculatedItems?.length ||
+					[...pivotRowFields(pivot), ...pivotColumnFields(pivot)].some((field) =>
+						eligible.has(field),
+					)
 				);
 			},
-			unavailable:
-				'Calculated items need sum value fields and a PivotTable without groups, calculated fields, report filters or label and value filters.',
+			unavailable: 'Choose an ungrouped source field for calculated items.',
 			run: async (ctx) =>
 				(await import('../dialogs/pivot-calculated-item')).openCalculatedItem(ctx),
 		}),

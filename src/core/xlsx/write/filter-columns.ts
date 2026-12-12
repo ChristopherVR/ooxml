@@ -17,6 +17,7 @@ export function unresolvedFilter(filter: AutoFilter | undefined) {
 	return (
 		filter && {
 			range: filter.range,
+			uid: filter.uid,
 			sortState: filter.sortState && {
 				...filter.sortState,
 				conditions: filter.sortState.conditions.map(({ style: _style, ...rest }) => rest),
@@ -39,19 +40,6 @@ function sourceCriteria(xml: string) {
 	} catch {
 		return undefined;
 	}
-}
-
-function hasCriteria(column: AutoFilterColumn): boolean {
-	return !!(
-		column.values?.length ||
-		column.blank ||
-		column.dateGroups?.length ||
-		column.custom?.conditions.length ||
-		column.top10 ||
-		column.dynamic ||
-		column.color ||
-		column.icon
-	);
 }
 
 function criteriaXml(column: AutoFilterColumn, styles: StyleWriter | undefined): string {
@@ -114,7 +102,20 @@ export function filterColumnXml(column: AutoFilterColumn, styles?: StyleWriter):
 		}
 	}
 	// Criteria the model does not hold are never written as an empty `<filterColumn>`.
-	if (!hasCriteria(column)) return '';
+	if (
+		column.values === undefined &&
+		!column.blank &&
+		!column.dateGroups?.length &&
+		!column.custom?.conditions.length &&
+		!column.top10 &&
+		!column.dynamic &&
+		!column.color &&
+		!column.icon
+	) {
+		return column.hiddenButton
+			? el('filterColumn', { colId: column.offset, hiddenButton: true })
+			: '';
+	}
 	return el(
 		'filterColumn',
 		{ colId: column.offset, hiddenButton: column.hiddenButton || undefined },

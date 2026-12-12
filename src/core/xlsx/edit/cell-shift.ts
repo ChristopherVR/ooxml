@@ -1,7 +1,8 @@
 import { type CellRange, normalizeRange, rangesIntersect } from '../address';
 import { hasFilterCriteria } from '../filter-menu';
+import { pivotRegions, intersectsPivot } from '../pivot/regions';
 import { removeFilterDatabaseName } from '../filter-rows';
-import type { Worksheet } from '../model';
+import type { Workbook, Worksheet } from '../model';
 import { shiftFormulaInBand } from './band-formulas';
 import { assertInsertFits } from './insert-guard';
 import { type EditContext, isWholeColumns, isWholeRows, sheetAt } from './context';
@@ -20,6 +21,10 @@ import {
 import { type Band, shiftSheetContent } from './shift-sheet';
 import { applyAxisShift, deleteColumns, deleteRows, insertColumns, insertRows } from './structure';
 import { sweepingSlicers } from '../slicer/kept';
+import { clearHyperlinks } from './clipboard-links';
+import { clearRow } from './table-rows';
+import type { EditScope } from './history';
+import { shiftTableReferences } from './shift-table-references';
 
 /** Whether a cell band is blocked by a worksheet or table filter. */
 function refusesFilterShift(sheet: Worksheet, shift: AxisShift, band: Band): boolean {
@@ -116,7 +121,7 @@ function filteredUpDeleteSpans(
 	const overlaps = (target: CellRange) => target.start.row <= last && target.end.row >= first;
 	if (
 		sheet.tables.some((table) => overlaps(table.range)) ||
-		sheet.pivotTables?.some((pivot) => overlaps(pivot.location))
+		pivotRegions(sheet).some((pivot) => overlaps(pivot.location))
 	)
 		return undefined;
 	if (first === last) return [{ at: first, count: 1 }];
@@ -167,7 +172,7 @@ function filteredLeftBands(
 	const zone = bandZone(bandOf(range, direction).shift, { lo: range.start.row, hi: range.end.row });
 	if (
 		sheet.tables.some((table) => rangesIntersect(table.range, zone)) ||
-		sheet.pivotTables?.some((pivot) => rangesIntersect(pivot.location, zone))
+		intersectsPivot(sheet, zone)
 	)
 		return undefined;
 	const hidden: number[] = [];
@@ -267,6 +272,26 @@ export function bandShiftAllowed(
 	);
 }
 
+/** Deleting exactly the body of a table leaves one empty data row. Keep its
+ * formatting and validation, and shift the totals and following cells only
+ * by the number of rows actually removed. */
+function emptiedTableRow(sheet: Worksheet, shift: AxisShift, band: Band): CellRange | undefined {
+	if (shift.axis !== 'row' || shift.count >= 0) return undefined;
+	for (const { range, headerRow, totalsRow } of sheet.tables) {
+		if (band.lo !== range.start.col || band.hi !== range.end.col) continue;
+		if (
+			shift.at !== range.start.row + Number(headerRow) ||
+			shift.at - shift.count - 1 !== range.end.row - Number(totalsRow)
+		)
+			continue;
+		return {
+			start: { row: shift.at, col: band.lo },
+			end: { row: shift.at, col: band.hi },
+		};
+	}
+	return undefined;
+}
+
 /** Runs one atomic cell-band edit after checking the ranges that must move together. */
 function shiftBand(ctx: EditContext, s: number, range: CellRange, direction: Direction): void {
 	const sheet = sheetAt(ctx.workbook, s);
@@ -276,32 +301,57 @@ function shiftBand(ctx: EditContext, s: number, range: CellRange, direction: Dir
 	const band = widenBandForTables(sheet, shift, raw);
 	assertBandIntact(sheet, shift, band);
 	assertInsertFits(sheet, shift, band);
+	const blank = emptiedTableRow(sheet, shift, band);
+	const actual = blank ? { ...shift, at: shift.at + 1, count: shift.count + 1 } : shift;
+	const scopes: EditScope[] = actual.count
+		? [{ kind: 'shift', sheet: s, shift: actual, band }]
+		: [{ kind: 'parts', sheet: s, parts: ['hyperlinks', 'comments'] }];
+	if (blank) scopes.push({ kind: 'cells', sheet: s, ranges: [blank] });
+	if (ctx.workbook.slicers) scopes.push({ kind: 'meta' });
 	ctx.run(
 		`${insert ? 'Insert' : 'Delete'} cells`,
 		'structure',
-		// See `shiftAxis` in structure.ts: slicers the shift leaves without a column go too.
-		[
-			{ kind: 'shift', sheet: s, shift, band },
-			...(ctx.workbook.slicers ? [{ kind: 'meta' as const }] : []),
-		],
-		() => sweepingSlicers(ctx.workbook, () => applyBandShift(ctx, s, sheet, shift, band)),
+		scopes,
+		() =>
+			sweepingSlicers(ctx.workbook, () => {
+				if (actual.count) applyBandShift(ctx.workbook, sheet, actual, band);
+				if (blank) {
+					clearRow(sheet, blank.start.row, band.lo, band.hi);
+					clearHyperlinks(sheet, blank);
+					sheet.comments = sheet.comments.filter(
+						({ address }) =>
+							address.row !== blank.start.row || address.col < band.lo || address.col > band.hi,
+					);
+				}
+			}),
 		{ sheet: s, ranges: [r], structural: true },
 	);
 }
 
-function applyBandShift(
-	ctx: EditContext,
-	s: number,
+function applyBandShift(workbook: Workbook, sheet: Worksheet, shift: AxisShift, band: Band): void {
+	shiftTableReferences(workbook, sheet, shift, band);
+	rebaseRulesForDeletion(sheet, shift, band);
+	const pristine = capturePristine(sheet, shift, band);
+	rewriteFormulas(workbook, (formula, formulaSheet) =>
+		shiftFormulaInBand(formula, formulaSheet, sheet.name, shift, band),
+	);
+	if (shiftSheetContent(sheet, shift, band, pristine))
+		removeFilterDatabaseName(workbook, workbook.sheets.indexOf(sheet));
+}
+
+/** A table edit owns exactly its columns. It cannot widen the band,
+ * unmerge a neighbouring cell or skip filtered rows like a selection edit. */
+export function shiftTableCells(
+	workbook: Workbook,
 	sheet: Worksheet,
 	shift: AxisShift,
 	band: Band,
 ): void {
-	rebaseRulesForDeletion(sheet, shift, band);
-	const pristine = capturePristine(sheet, shift, band);
-	rewriteFormulas(ctx.workbook, (formula, formulaSheet) =>
-		shiftFormulaInBand(formula, formulaSheet, sheet.name, shift, band),
-	);
-	if (shiftSheetContent(sheet, shift, band, pristine)) removeFilterDatabaseName(ctx.workbook, s);
+	assertBandIntact(sheet, shift, band);
+	assertInsertFits(sheet, shift, band);
+	if (sheet.merges.some(tornByBand(shift, band)))
+		throw new Error('Cannot shift cells: a merged cell would be split.');
+	applyBandShift(workbook, sheet, shift, band);
 }
 
 function deleteVisibleLeftBands(
@@ -326,7 +376,7 @@ function deleteVisibleLeftBands(
 		],
 		() =>
 			sweepingSlicers(ctx.workbook, () => {
-				for (const band of bands) applyBandShift(ctx, s, sheet, shift, band);
+				for (const band of bands) applyBandShift(ctx.workbook, sheet, shift, band);
 			}),
 		{ sheet: s, ranges: [range], structural: true },
 	);

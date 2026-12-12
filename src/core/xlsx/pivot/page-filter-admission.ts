@@ -1,7 +1,7 @@
 import { children, elements, first, NS, type XmlElement } from '../../xml/index';
 import type { CellValue, PivotTable } from '../model';
-import { pivotItems, pivotRowFields, pivotValueKey } from './data';
-import { pivotPageProjection } from './page-filter';
+import { pivotColumnFields, pivotRowFields, pivotValueKey } from './data';
+import { pivotMeasures } from './measures';
 import { expandDateGroups } from './date-groups';
 import { groupLabelsOf } from './groups';
 import { pivotGrid, type PivotRowEntry } from './aggregate';
@@ -44,9 +44,10 @@ export function assertPageAxisItems(
 		.slice(pivot.fields.length)
 		.map((name): CellValue[] => groupLabelsOf(pivot, name) ?? []);
 	const sharedAll = [...shared, ...derived];
-	if (pivot.columnField) {
+	const columnFields = pivotColumnFields(pivot);
+	for (const name of columnFields) {
 		const column = children(first(root, 'pivotFields', NS.x)!, 'pivotField', NS.x)[
-			pivot.fields.indexOf(pivot.columnField)
+			all.indexOf(name)
 		];
 		const list = first(column, 'extLst', NS.x);
 		const extensions = list ? children(list, 'ext', NS.x) : [];
@@ -74,7 +75,7 @@ export function assertPageAxisItems(
 		integer(recordRoot.getAttribute('count')) !== pivot.records.length
 	)
 		throw new Error('Inconsistent report cache counts');
-	for (const name of [...pivotRowFields(pivot), pivot.columnField, pivot.pageFilter.field].filter(
+	for (const name of [...pivotRowFields(pivot), ...columnFields, pivot.pageFilter.field].filter(
 		Boolean,
 	)) {
 		const field = all.indexOf(name!);
@@ -90,14 +91,15 @@ export function assertPageAxisItems(
 		if (list && integer(list.getAttribute('count')) !== children(list, 'field', NS.x).length)
 			throw new Error('Inconsistent report axis counts');
 	}
-	const projected = pivotPageProjection(pivot),
-		fields = children(first(root, 'pivotFields', NS.x)!, 'pivotField', NS.x);
-	const axisValues = (name: string, axis: string) => {
+	const grid = pivotGrid(pivot);
+	const fields = children(first(root, 'pivotFields', NS.x)!, 'pivotField', NS.x);
+	const axisValues = (name: string, axis: string, visible: CellValue[]) => {
 		const f = all.indexOf(name),
 			node = fields[f]!,
 			list = first(node, 'items', NS.x),
 			items = children(list!, 'item', NS.x),
-			count = sharedAll[f]!.length;
+			values = groupLabelsOf(pivot, name) ?? sharedAll[f]!,
+			count = values.length;
 		if (node.getAttribute('axis') !== axis) throw new Error('Inconsistent report axis field');
 		const defaults = node.getAttribute('defaultSubtotal') !== '0';
 		if (
@@ -110,7 +112,7 @@ export function assertPageAxisItems(
 			const i = integer(item.getAttribute('x'));
 			if (item.hasAttribute('t') || !Number.isInteger(i) || i >= count)
 				throw new Error('Invalid page-axis cache item');
-			return sharedAll[f]![i]!;
+			return values[i]!;
 		});
 		if (
 			new Set(data.map(pivotValueKey)).size !== count ||
@@ -119,7 +121,11 @@ export function assertPageAxisItems(
 		)
 			throw new Error('Invalid page-axis default item');
 		const indices = new Map(data.map((v, i) => [pivotValueKey(v), i]));
-		return pivotItems(projected, name).map((v) => indices.get(pivotValueKey(v))!);
+		return visible.map((value) => {
+			const index = indices.get(pivotValueKey(value));
+			if (index === undefined) throw new Error('Unknown page-axis item');
+			return index;
+		});
 	};
 	const read = (name: string) => {
 		const list = first(root, name, NS.x),
@@ -128,9 +134,10 @@ export function assertPageAxisItems(
 			throw new Error('Invalid page-axis item count');
 		return items;
 	};
-	const rowAxes = pivotRowFields(pivot).map((name) => axisValues(name, 'axisRow')),
+	const rowAxes = pivotRowFields(pivot).map((name, level) =>
+			axisValues(name, 'axisRow', grid.axisItems![level]!),
+		),
 		rowItems = read('rowItems');
-	const grid = pivotGrid(pivot);
 	// Values on rows add a level (holding measure indexes, which need no remapping).
 	const valuesAt = pivotValuesIndex(pivot);
 	const levelAxes: (number[] | null)[] = [...rowAxes];
@@ -167,43 +174,56 @@ export function assertPageAxisItems(
 			throw new Error('Unmodeled page row item');
 		previousRow = expected.type === 'grand' ? [] : expected.indices;
 	});
-	const measures = valuesAt >= 0 ? 1 : 1 + (pivot.additionalValues?.length ?? 0),
-		columns = pivot.columnField ? axisValues(pivot.columnField, 'axisCol') : undefined,
-		expected: number[][] = [];
-	if (columns)
-		for (const col of columns)
-			for (let m = 0; m < measures; m++) expected.push(measures > 1 ? [col, m] : [col]);
-	else for (let m = 0; m < measures; m++) expected.push([m]);
+	const measures = valuesAt >= 0 ? 1 : pivotMeasures(pivot).length;
+	const columns = columnFields.map((name, level) =>
+		axisValues(name, 'axisCol', grid.columnAxisItems![level]!),
+	);
+	const expected: { path: number[]; type: string | null }[] = [];
+	if (columns.length) {
+		for (const entry of grid.columnEntries ?? []) {
+			const group = entry.path.map((index, level) => columns[level]![index]!);
+			const type =
+				entry.kind === 'grand'
+					? 'grand'
+					: entry.kind === 'leaf'
+						? null
+						: entry.fn
+							? PIVOT_SUBTOTALS[entry.fn].item
+							: 'default';
+			for (let m = 0; m < measures; m++)
+				expected.push({
+					type,
+					path: entry.kind === 'leaf' && measures > 1 ? [...group, m] : group,
+				});
+		}
+	} else for (let m = 0; m < measures; m++) expected.push({ path: [m], type: null });
 	const colItems = read('colItems');
-	if (
-		colItems.length !==
-		expected.length + (columns && pivot.display?.rowGrandTotals !== false ? measures : 0)
-	)
-		throw new Error('Invalid page column items');
+	if (colItems.length !== expected.length) throw new Error('Invalid page column items');
 	let previous: number[] = [];
 	colItems.forEach((item, i) => {
-		const grand = i >= expected.length,
-			measure = grand ? i - expected.length : i % measures;
+		const { path, type } = expected[i]!;
+		const measure = i % measures;
 		const xs = children(item, 'x', NS.x).map((x) => integer(x.getAttribute('v'), 0)),
 			prefix = integer(item.getAttribute('r'), 0);
 		if (
 			integer(item.getAttribute('i'), 0) !== measure ||
 			!Number.isInteger(prefix) ||
 			prefix < 0 ||
-			prefix > Math.max(0, previous.length - 1)
+			prefix > previous.length ||
+			(type !== 'grand' && prefix >= path.length)
 		)
 			throw new Error('Invalid page column prefix');
-		if (grand) {
+		if (type === 'grand') {
 			if (item.getAttribute('t') !== 'grand' || prefix !== 0 || xs.length !== 1 || xs[0] !== 0)
 				throw new Error('Unmodeled page grand item');
 			previous = [];
 			return;
 		}
 		const values =
-			!columns && measures === 1 && xs.length === 0 && prefix === 0
+			!columns.length && measures === 1 && xs.length === 0 && prefix === 0
 				? [0]
 				: [...previous.slice(0, prefix), ...xs];
-		if (item.hasAttribute('t') || JSON.stringify(values) !== JSON.stringify(expected[i]))
+		if (item.getAttribute('t') !== type || JSON.stringify(values) !== JSON.stringify(path))
 			throw new Error('Unmodeled page column item');
 		previous = values;
 	});

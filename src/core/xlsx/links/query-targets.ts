@@ -1,9 +1,13 @@
 // Where a connection's data lands: the query tables that use it, the sheet and cell range each one
 // fills (a table, or the range a hidden defined name holds) and the properties that steer a refresh.
 import { parseRange, type CellRange } from '../address';
+import { uniqueDefinedName } from '../named-range';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
+import { NS, first, elements, parseXml, relAttr } from '../../xml/index';
 import type { Table, Workbook } from '../model';
 import { SourceIndex } from '../read/source-index';
+import { queryRoot, readConnections } from './connections-read';
+import { queryFields, type QueryField } from './query-fields';
 
 export type GrowShrink = 'insertDelete' | 'insertClear' | 'overwriteClear';
 
@@ -18,6 +22,8 @@ export interface QueryTarget {
 	range: CellRange;
 	/** The table the query fills, when it loads into one. */
 	table?: Table;
+	/** Column order in the loaded sheet, including unbound and calculated fields. */
+	fields?: readonly QueryField[];
 	/** First row is a header row (`headers`, default true). */
 	headers: boolean;
 	/** Copy formulas of adjacent columns down (`fillFormulas`). */
@@ -29,18 +35,20 @@ export interface QueryTarget {
 	disabled: boolean;
 }
 
-const flag = (tag: string, name: string, fallback: boolean): boolean => {
-	const value = new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
-	return value === undefined ? fallback : value === '1' || value === 'true';
+const flag = (tag: Element, name: string, fallback: boolean): boolean => {
+	const value = tag.getAttribute(name);
+	return !tag.hasAttribute(name) ? fallback : value === '1' || value === 'true';
 };
 
 /** The sheet part of each workbook sheet, by `sheetId`. */
 function sheetPartsById(source: SourceIndex, book: string): Map<number, string> {
 	const out = new Map<number, string>();
 	const xml = source.text(book) ?? '';
-	for (const match of xml.matchAll(/<sheet\b[^>]*>/g)) {
-		const id = Number(/\bsheetId="(\d+)"/.exec(match[0])?.[1]);
-		const rid = /\b\w+:id="([^"]+)"/.exec(match[0])?.[1];
+	if (!xml) return out;
+	const list = first(parseXml(xml).documentElement, 'sheets', NS.x);
+	for (const node of list ? elements(list) : []) {
+		const id = Number(node.getAttribute('sheetId'));
+		const rid = relAttr(node, 'id');
 		const rel = rid ? source.rels(book).get(rid) : undefined;
 		const part = rel ? source.target(book, rel) : undefined;
 		if (part) out.set(id, part);
@@ -56,9 +64,13 @@ export function queryTargets(workbook: Workbook, connectionId?: number): QueryTa
 	const book = source.workbookPart();
 	if (!book) return [];
 	const byId = sheetPartsById(source, book);
+	const disabled = new Set(workbook.dataConnections?.removedIds);
+	for (const connection of workbook.dataConnections?.connections ?? readConnections(workbook))
+		if (connection.deleted) disabled.add(connection.id);
 	const out: QueryTarget[] = [];
 	for (const [sheetIndex, sheet] of workbook.sheets.entries()) {
-		const sheetPart = byId.get(sheet.sheetId);
+		const sheetPart =
+			sheet.partName ?? sheet.preserved.get('source:copiedSheet')?.[0] ?? byId.get(sheet.sheetId);
 		if (!sheetPart) continue;
 		const owned = (rels: PartRels): { part: string; table?: Table }[] =>
 			[...rels].flatMap(([owner, ownerPart]) =>
@@ -66,9 +78,10 @@ export function queryTargets(workbook: Workbook, connectionId?: number): QueryTa
 					.filter((rel) => rel.type === RELATIONSHIP_TYPES.queryTable)
 					.map((rel) => source.target(owner, rel))
 					.filter((part): part is string => !!part)
-					.map((part) => {
-						const table = sheet.tables.find((t) => t.partName === ownerPart);
-						return table ? { part, table } : { part };
+					.flatMap((part): { part: string; table?: Table }[] => {
+						const table = sheet.tables.find((t) => (t.partName ?? t.copiedFrom) === ownerPart);
+						// Removing a table must not redirect its refresh into a same-named range.
+						return table ? [{ part, table }] : ownerPart ? [] : [{ part }];
 					}),
 			);
 		const owners: PartRels = new Map([[sheetPart, '']]);
@@ -78,13 +91,13 @@ export function queryTargets(workbook: Workbook, connectionId?: number): QueryTa
 			if (target) owners.set(target, target);
 		}
 		for (const { part, table } of owned(owners)) {
-			const tag = /<(?:\w+:)?queryTable\b[^>]*>/.exec(source.text(part) ?? '')?.[0] ?? '';
-			const id = Number(/\bconnectionId="(\d+)"/.exec(tag)?.[1]);
-			if (!Number.isInteger(id) || (connectionId !== undefined && id !== connectionId)) continue;
-			const name = /\bname="([^"]*)"/.exec(tag)?.[1] ?? part;
+			const query = queryRoot(source, part);
+			if (!query || (connectionId !== undefined && query.id !== connectionId)) continue;
+			const { root: tag, id, name } = query;
 			const range = table ? table.range : nameRange(workbook, sheetIndex, name, sheet.name);
 			if (!range) continue;
-			const grow = /\bgrowShrinkType="([^"]*)"/.exec(tag)?.[1] as GrowShrink | undefined;
+			const grow = tag.getAttribute('growShrinkType');
+			const fields = queryFields(tag, range.end.col - range.start.col + 1, table);
 			out.push({
 				part,
 				name,
@@ -92,11 +105,16 @@ export function queryTargets(workbook: Workbook, connectionId?: number): QueryTa
 				sheet: sheetIndex,
 				range,
 				...(table ? { table } : {}),
-				headers: flag(tag, 'headers', true),
+				...(fields ? { fields } : {}),
+				headers: table?.headerRow ?? flag(tag, 'headers', true),
 				fillFormulas: flag(tag, 'fillFormulas', false),
 				preserveFormatting: flag(tag, 'preserveFormatting', true),
-				growShrink: grow ?? 'insertDelete',
-				disabled: flag(tag, 'disableRefresh', false),
+				growShrink: grow === 'insertClear' || grow === 'overwriteClear' ? grow : 'insertDelete',
+				disabled:
+					disabled.has(id) ||
+					!fields ||
+					flag(tag, 'disableRefresh', false) ||
+					(!!grow && !['insertDelete', 'insertClear', 'overwriteClear'].includes(grow)),
 			});
 		}
 	}
@@ -106,21 +124,24 @@ export function queryTargets(workbook: Workbook, connectionId?: number): QueryTa
 type PartRels = Map<string, string>;
 
 /** The range of the hidden name Excel keeps for a query table (named like the query table). */
-function nameRange(
+export function nameRange(
 	workbook: Workbook,
 	sheet: number,
 	queryName: string,
 	sheetName: string,
 ): CellRange | undefined {
-	const names = workbook.definedNames.filter(
-		(n) => n.localSheet === sheet || n.localSheet === undefined,
-	);
-	const wanted = names.find((n) => n.name.toLowerCase() === queryName.toLowerCase());
+	const wanted = queryRangeName(workbook, sheet, queryName);
 	const match = wanted
-		? /^(?:'((?:[^']|'')+)'|([^'!]+))!(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/.exec(wanted.formula)
+		? /^=?(?:'((?:[^']|'')+)'|([^'!]+))!(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/i.exec(
+				wanted.formula,
+			)
 		: null;
 	if (!match) return undefined;
 	const refSheet = (match[1] ?? match[2] ?? '').replace(/''/g, "'");
 	if (refSheet.toLowerCase() !== sheetName.toLowerCase()) return undefined;
 	return parseRange((match[3] ?? '').replace(/\$/g, ''));
+}
+
+export function queryRangeName(workbook: Workbook, sheet: number, queryName: string) {
+	return uniqueDefinedName(workbook.definedNames, sheet, queryName);
 }

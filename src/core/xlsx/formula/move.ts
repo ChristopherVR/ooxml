@@ -11,6 +11,8 @@ export interface MoveSpec {
 	toSheet: string;
 	dRow: number;
 	dCol: number;
+	/** Resizing a result range keeps its destination addresses live. */
+	keepDestinationReferences?: boolean;
 }
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
@@ -77,7 +79,12 @@ export function moveReferencesInFormula(
 			changed = true;
 			continue;
 		}
-		if (spec && same(target, move.toSheet) && within(spec, dest)) {
+		if (
+			spec &&
+			!move.keepDestinationReferences &&
+			same(target, move.toSheet) &&
+			within(spec, dest)
+		) {
 			token.text = '#REF!';
 			changed = true;
 			continue;

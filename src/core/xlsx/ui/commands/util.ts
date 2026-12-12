@@ -142,6 +142,7 @@ export function tableAt(ws: Worksheet, at: CellAddress) {
 /** The sheet is protected and does not allow `action` (`formatCells`, `insertRows`, ...). */
 export function sheetLocked(ctx: EditorContext, action?: string): boolean {
 	const t = target(ctx);
+	if (t?.ws.carriedSheet) return true;
 	const protection = t?.ws.protection;
 	if (!protection?.sheet) return false;
 	return !(action && protection.allow?.includes(action));

@@ -1,5 +1,6 @@
 import { NS, children, elements, first, parseXml, type XmlElement } from '../../xml/index';
 import type { PivotCondition, PivotTable } from '../model';
+import { pivotDateFilters } from './date-filters';
 import { attrs, encodeEscapes } from '../write/xml-out';
 import { att, decodeEscapes } from '../read/xml-util';
 import {
@@ -82,42 +83,51 @@ function criteriaXml(c: PivotCondition): string {
 	return `<customFilters>${custom(operator, value(c.value))}</customFilters>`;
 }
 
-/** The start tags' `id`s of the source filters, in order, scanned linearly. */
-function sourceIds(xml: string | undefined): number[] {
-	const ids: number[] = [];
-	if (!xml) return ids;
-	for (let at = xml.indexOf('<filter'); at !== -1; at = xml.indexOf('<filter', at + 1)) {
-		if (!/\s/.test(xml.charAt(at + 7))) continue;
-		const end = xml.indexOf('>', at);
-		if (end === -1) break;
-		const id = /\bid="(\d+)"/.exec(xml.slice(at, end))?.[1];
-		if (id) ids.push(Number(id));
-	}
-	return ids;
-}
-
-/** The table's `filters` element for its label, value and Top 10 filters. */
-export function pivotConditionsXml(pivot: PivotTable): string {
-	const conditions = pivotConditions(pivot);
-	const previous = sourceIds(pivot.sourceXml);
+/** Both named timeline ranges and field conditions live in the same filters collection. */
+export function pivotConditionsXml(pivot: PivotTable, previous?: XmlElement): string {
+	const old = new Map<number, XmlElement>();
 	const used = new Set<number>();
-	let next = Math.max(0, ...previous) + 1;
-	const body = conditions.map((c, index) => {
-		const reuse = previous[index];
-		const id = reuse !== undefined && !used.has(reuse) ? reuse : next++;
+	for (const node of previous ? children(previous, 'filter', NS.x) : []) {
+		const id = Number(att(node, 'id'));
+		if (!Number.isInteger(id) || id < 0 || used.has(id)) continue;
 		used.add(id);
+		old.set(Number(att(node, 'fld')), node);
+	}
+	let next = 1;
+	const entries = (c: PivotCondition, timeline = false) => {
+		const field = conditionField(pivot, c);
+		const fld = pivot.fields.indexOf(field);
+		const source = old.get(fld);
+		old.delete(fld);
+		while (used.has(next)) next++;
+		const id = source ? Number(att(source, 'id')) : next++;
 		const text = isCaptionCondition(c);
 		return `<filter${attrs({
-			fld: pivot.fields.indexOf(conditionField(pivot, c)),
+			fld,
 			type: c.kind,
 			evalOrder: -1,
 			id,
+			name: timeline ? (att(source, 'name') ?? field) : undefined,
 			iMeasureFld: 'measure' in c ? c.measure : undefined,
 			stringValue1: text ? encodeEscapes(c.value) : undefined,
 			stringValue2: text && c.value2 !== undefined ? encodeEscapes(c.value2) : undefined,
 		})}><autoFilter ref="A1"><filterColumn colId="0">${criteriaXml(c)}</filterColumn></autoFilter>${isDateComparison(c) && c.wholeDay ? WHOLE_DAY : ''}</filter>`;
-	});
-	return `<filters count="${conditions.length}">${body.join('')}</filters>`;
+	};
+	const body = pivotConditions(pivot).map((c) => entries(c));
+	for (const range of pivotDateFilters(pivot))
+		body.push(
+			entries(
+				{
+					kind: 'dateBetween',
+					field: range.field,
+					value: Math.floor(range.start),
+					value2: Math.floor(range.end),
+					wholeDay: true,
+				},
+				true,
+			),
+		);
+	return `<filters count="${body.length}">${body.join('')}</filters>`;
 }
 
 /** Element name, attributes (sorted) and children: equal trees describe the same filter. */
@@ -139,17 +149,10 @@ const KINDS = new Set<string>([
 	...PIVOT_DATE_PERIODS,
 ]);
 
-/** Whether a `filters` element holds only label, value and Top 10 filters. */
+/** Timeline entries are named. A report can also carry ordinary filters on other fields. */
 export function hasPivotConditions(root: XmlElement): boolean {
-	const entries = children(first(root, 'filters', NS.x) ?? root, 'filter', NS.x);
-	return (
-		!!first(root, 'filters', NS.x) &&
-		entries.length > 0 &&
-		// A timeline's filter carries its name; it is read as the timeline's date range.
-		entries.every(
-			(filter) => KINDS.has(filter.getAttribute('type') ?? '') && !filter.hasAttribute('name'),
-		)
-	);
+	const list = first(root, 'filters', NS.x);
+	return !!list && children(list, 'filter', NS.x).some((filter) => !filter.hasAttribute('name'));
 }
 
 const number = (raw: string | null | undefined): number => {
@@ -175,76 +178,78 @@ export function readPivotConditions(
 	if (att(list, 'count') !== String(entries.length) || elements(list).length !== entries.length)
 		throw new Error('Unsupported PivotTable filters.');
 	const fields = new Set<string>();
-	return entries.map((filter) => {
-		const kind = att(filter, 'type') ?? '';
-		const name = pivot.fields[Number(att(filter, 'fld'))];
-		const dated = (PIVOT_DATE_COMPARISONS as readonly string[])
-			.concat(PIVOT_DATE_PERIODS)
-			.includes(kind);
-		if (
-			!KINDS.has(kind) ||
-			!name ||
-			!(dated ? dateFilterFields : rowFields).includes(name) ||
-			fields.has(name)
-		)
-			throw new Error('Unsupported PivotTable filter.');
-		fields.add(name);
-		const column = first(first(filter, 'autoFilter', NS.x), 'filterColumn', NS.x);
-		const top10 = first(column, 'top10', NS.x);
-		const at = name === pivot.rowField ? {} : { field: name };
-		let condition: PivotCondition;
-		if (dated) condition = readDateCondition(filter, column, kind, at);
-		else if ((PIVOT_CAPTION_CONDITIONS as readonly string[]).includes(kind)) {
-			const value = att(filter, 'stringValue1');
-			const value2 = att(filter, 'stringValue2');
-			if (value == null) throw new Error('Unsupported PivotTable filter.');
-			condition = {
-				kind: kind as Extract<PivotCondition, { value: string }>['kind'],
-				value: decodeEscapes(value),
-				...(value2 != null ? { value2: decodeEscapes(value2) } : {}),
-				...at,
-			};
-		} else {
-			const measure = att(filter, 'iMeasureFld') ?? '';
-			if (!/^\d+$/.test(measure)) throw new Error('Unsupported PivotTable filter.');
-			if ((PIVOT_TOP_CONDITIONS as readonly string[]).includes(kind)) {
+	return entries
+		.filter((filter) => !filter.hasAttribute('name'))
+		.map((filter) => {
+			const kind = att(filter, 'type') ?? '';
+			const name = pivot.fields[Number(att(filter, 'fld'))];
+			const dated = (PIVOT_DATE_COMPARISONS as readonly string[])
+				.concat(PIVOT_DATE_PERIODS)
+				.includes(kind);
+			if (
+				!KINDS.has(kind) ||
+				!name ||
+				!(dated ? dateFilterFields : rowFields).includes(name) ||
+				fields.has(name)
+			)
+				throw new Error('Unsupported PivotTable filter.');
+			fields.add(name);
+			const column = first(first(filter, 'autoFilter', NS.x), 'filterColumn', NS.x);
+			const top10 = first(column, 'top10', NS.x);
+			const at = name === pivot.rowField ? {} : { field: name };
+			let condition: PivotCondition;
+			if (dated) condition = readDateCondition(filter, column, kind, at);
+			else if ((PIVOT_CAPTION_CONDITIONS as readonly string[]).includes(kind)) {
+				const value = att(filter, 'stringValue1');
+				const value2 = att(filter, 'stringValue2');
+				if (value == null) throw new Error('Unsupported PivotTable filter.');
 				condition = {
-					kind: kind as 'count' | 'percent' | 'sum',
-					measure: Number(measure),
-					value: number(att(top10, 'val')),
-					...(att(top10, 'top') === '0' ? { bottom: true } : {}),
+					kind: kind as Extract<PivotCondition, { value: string }>['kind'],
+					value: decodeEscapes(value),
+					...(value2 != null ? { value2: decodeEscapes(value2) } : {}),
 					...at,
 				};
 			} else {
-				const bounds = children(
-					first(column, 'customFilters', NS.x) ?? filter,
-					'customFilter',
-					NS.x,
-				);
-				const between = /Between$/.test(kind);
-				condition = {
-					kind: kind as Extract<PivotCondition, { value2?: number }>['kind'],
-					measure: Number(measure),
-					value: number(att(bounds[0], 'val')),
-					...(between ? { value2: number(att(bounds[1], 'val')) } : {}),
-					...at,
-				} as PivotCondition;
+				const measure = att(filter, 'iMeasureFld') ?? '';
+				if (!/^\d+$/.test(measure)) throw new Error('Unsupported PivotTable filter.');
+				if ((PIVOT_TOP_CONDITIONS as readonly string[]).includes(kind)) {
+					condition = {
+						kind: kind as 'count' | 'percent' | 'sum',
+						measure: Number(measure),
+						value: number(att(top10, 'val')),
+						...(att(top10, 'top') === '0' ? { bottom: true } : {}),
+						...at,
+					};
+				} else {
+					const bounds = children(
+						first(column, 'customFilters', NS.x) ?? filter,
+						'customFilter',
+						NS.x,
+					);
+					const between = /Between$/.test(kind);
+					condition = {
+						kind: kind as Extract<PivotCondition, { value2?: number }>['kind'],
+						measure: Number(measure),
+						value: number(att(bounds[0], 'val')),
+						...(between ? { value2: number(att(bounds[1], 'val')) } : {}),
+						...at,
+					} as PivotCondition;
+				}
 			}
-		}
-		const expected = parseXml(
-			`<root xmlns="${NS.x}">${pivotConditionsXml({ ...pivot, condition, sourceXml: '' } as PivotTable)}</root>`,
-		).documentElement;
-		const mine = first(first(expected, 'filters', NS.x), 'filter', NS.x)!;
-		const skip = new Set(['id', 'filterVal']);
-		if (
-			canonical(mine, skip) !== canonical(filter, skip) ||
-			(top10 &&
-				att(top10, 'filterVal') !== undefined &&
-				!Number.isFinite(number(att(top10, 'filterVal'))))
-		)
-			throw new Error('Unsupported PivotTable filter criteria.');
-		return condition;
-	});
+			const expected = parseXml(
+				`<root xmlns="${NS.x}">${pivotConditionsXml({ ...pivot, condition, sourceXml: '' } as PivotTable)}</root>`,
+			).documentElement;
+			const mine = first(first(expected, 'filters', NS.x), 'filter', NS.x)!;
+			const skip = new Set(['id', 'filterVal']);
+			if (
+				canonical(mine, skip) !== canonical(filter, skip) ||
+				(top10 &&
+					att(top10, 'filterVal') !== undefined &&
+					!Number.isFinite(number(att(top10, 'filterVal'))))
+			)
+				throw new Error('Unsupported PivotTable filter criteria.');
+			return condition;
+		});
 }
 
 /** A date filter from its `customFilters` bounds or its `dynamicFilter` range. */

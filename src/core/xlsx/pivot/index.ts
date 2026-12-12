@@ -1,4 +1,4 @@
-export { PIVOT_AGGREGATES, pivotSourceData } from './data';
+export { PIVOT_AGGREGATES, pivotPageSourceData, pivotSourceData } from './data';
 export { pivotGrid, pivotTableAt } from './aggregate';
 export {
 	pivotConditionPatch,
@@ -17,7 +17,7 @@ export {
 } from './date-condition';
 export { pivotDateFormat } from './dates';
 export { pivotFormulaReference, supportsPivotFormulaField } from './formula-fields';
-export { supportsPivotCalculatedItems } from './calculated-items';
+export { calculatedItemFields, supportsPivotCalculatedItems } from './calculated-items';
 export { calculatedItemReference } from './calculated-item-formula';
 export { pivotHasSlicers } from '../slicer/book';
 

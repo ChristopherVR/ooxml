@@ -24,6 +24,7 @@ export interface RunInfo {
 export interface EditContext {
 	readonly workbook: Workbook;
 	readonly calc: CalcEngine;
+	readonly arrays?: import('./array-areas').ArrayAreas;
 	/** Base of new sheet names (see `EditSessionOptions.defaultSheetBase`). */
 	defaultSheetBase?: string;
 	/** The clock of edits that depend on today, such as dynamic PivotTable date filters. */

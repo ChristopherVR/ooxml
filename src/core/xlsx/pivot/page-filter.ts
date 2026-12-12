@@ -11,9 +11,10 @@ import { pivotItemLabeler } from './item-labels';
 import type { PivotGrid } from './aggregate';
 import { pivotCaptions } from './captions';
 import { resolveDateGroups } from './date-groups';
-import { applyPivotGroups, groupOf, numberGroupLabel, numberGroupLabels } from './groups';
+import { groupOf, numberGroupLabel, numberGroupLabels } from './groups';
 import { applyGroupItemFilters } from './item-filters';
 import { applyCalculatedItems } from './calculated-items';
+import { applyPivotCondition } from './condition';
 
 export function validatePivotPageFilter(
 	pivot: Pick<
@@ -22,7 +23,9 @@ export function validatePivotPageFilter(
 		| 'fields'
 		| 'rowField'
 		| 'secondRowField'
+		| 'moreRowFields'
 		| 'columnField'
+		| 'moreColumnFields'
 		| 'valueField'
 		| 'additionalValues'
 	>,
@@ -40,7 +43,9 @@ export function validatePivotPageFilter(
 		[
 			pivot.rowField,
 			pivot.secondRowField,
+			...(pivot.moreRowFields ?? []),
 			pivot.columnField,
+			...(pivot.moreColumnFields ?? []),
 			pivot.valueField,
 			...extras.map((v) => v?.field),
 		].includes(filter.field)
@@ -66,7 +71,10 @@ export function pivotPageProjection(pivot: PivotTable): PivotTable {
 	const groups = pivot.dateGroups?.length
 		? { ...pivot, dateGroups: resolveDateGroups(pivot) }
 		: pivot;
-	return applyGroupItemFilters(applyPivotGroups(applyCalculatedItems(pagedProjection(groups))));
+	// GETPIVOTDATA and the grid consume the same visible records.
+	return applyPivotCondition(pagedProjection(groups), (source) =>
+		applyGroupItemFilters(applyCalculatedItems(source, groups)),
+	);
 }
 function pagedProjection(pivot: PivotTable): PivotTable {
 	const filter = pivot.pageFilter;

@@ -4,29 +4,28 @@ import type { CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
  * select, getSelection, setActiveSheet, collaboration, share, undo, redo, focusGrid). The properties and lifecycle are
  * in component.ts; the state is the EditorCore.
  */
-import { saveXlsx } from 'ooxml-core/xlsx';
 import { FileRecovery } from '../files/file-recovery';
+import { requiresConversionCopy } from './file-commands';
 import { EditorCore } from './editor-core';
 import {
+	excelPackage,
 	loadInto,
-	currentSaveFormat,
-	requiresExcelSave,
+	downloadWorkbook,
 	newInto,
 	openCloudFile,
+	requiresMacroCopy,
+	requiresSignatureCopy,
 	saveBlob,
 	saveBytes,
-	saveFormat,
-	savedExtension,
 	type FileChrome,
 } from './editor-files';
-import { downloadBytes, saveExtension, withExtension } from './file-commands';
 import { parseSelectionRef, selectionRef } from 'ooxml-core/xlsx/ui';
 import type { XlsxCollaborationOptions, XlsxCollaborationState } from './collaboration-types';
 import { spreadsheetToolbarProps, type SpreadsheetToolbarProps } from './building-blocks';
 import type { SurfaceHostActions } from './surface-actions';
 import type { GoogleFontsOption } from 'ooxml-core/text';
 import type { HostFontsOption } from '../fonts/host-fonts';
-import type { XlsxLoadLimits } from 'ooxml-core/xlsx';
+import { hasDetachedVbaEdits, type XlsxLoadLimits } from 'ooxml-core/xlsx';
 
 /** Server rendering has no HTMLElement; the class still has to be definable there. */
 export const HTMLElementBase = (
@@ -128,12 +127,19 @@ export class XlsxEditorApi extends HTMLElementBase {
 			!this.core.loading &&
 			!this.core.readOnly &&
 			!this.core.collab.active &&
+			!this.core.openedEncrypted &&
 			this.core.savePassword === undefined &&
 			!this.core.customization.commands.has('file.save'),
 		dirty: () => this.core.dirty.dirty,
+		requiresCopy: () =>
+			this.requiresMacroCopy || this.requiresSignatureCopy || this.requiresConversionCopy,
 		// Serialize the committed workbook without committing a cell draft or moving focus.
-		snapshot: async () =>
-			this.core.workbook && this.core.vba.save(await saveXlsx(this.core.workbook), true),
+		snapshot: async () => {
+			const workbook = this.core.workbook;
+			if (!workbook || hasDetachedVbaEdits(workbook)) return;
+			const bytes = await excelPackage(this.core, workbook, undefined, true);
+			return hasDetachedVbaEdits(workbook) ? undefined : bytes;
+		},
 		report: (message, failed) => this.core.shell?.toast(message, failed ? 'error' : 'info'),
 		locale: () => this.core.locale,
 		t: (text) => this.core.ctx.t(text),
@@ -175,8 +181,30 @@ export class XlsxEditorApi extends HTMLElementBase {
 		return saveBytes(this.core, format);
 	}
 
+	/** Hosts must keep the original when the writer cannot carry its macros. */
+	get requiresMacroCopy(): boolean {
+		return requiresMacroCopy(this.core.workbook);
+	}
+
+	get requiresConversionCopy(): boolean {
+		return requiresConversionCopy(this.core.workbook);
+	}
+
+	get requiresSignatureCopy(): boolean {
+		return requiresSignatureCopy(this.core);
+	}
+
+	get requiresRecoveryCopy(): boolean {
+		return this.recovery.requiresCopy;
+	}
+
 	get macroSaveExtension(): string | undefined {
 		return this.core.vba.savedExtension;
+	}
+
+	/** Hosts persisting raw bytes should not replace an encrypted original until a save password is set. */
+	get requiresSavePassword(): boolean {
+		return this.core.openedEncrypted && this.core.savePassword === undefined;
 	}
 
 	/** The workbook as an .xlsx Blob. Does not clear `dirty`; call `markClean()` after persisting. */
@@ -184,17 +212,9 @@ export class XlsxEditorApi extends HTMLElementBase {
 		return saveBlob(this.core);
 	}
 
-	/** Downloads the workbook. An ODS copy that omits macros or add-in functionality leaves it dirty. */
+	/** Download a separate copy. The active document and its recovery state stay open. */
 	async download(name?: string): Promise<void> {
-		const provisionalName =
-			name ??
-			withExtension(this.core.fileName, saveExtension(this.core.fileName, this.core.workbook));
-		const format = name ? saveFormat(name) : currentSaveFormat(this.core);
-		const bytes = await this.saveBytes(format);
-		const fileName = withExtension(provisionalName, savedExtension(this.core, format));
-		downloadBytes(this.ownerDocument, bytes, fileName);
-		if (format === 'ods' && requiresExcelSave(this.core)) return;
-		this.markClean();
+		await downloadWorkbook(this.core, this.chrome, name);
 	}
 
 	/** Clears the unsaved-changes flag (after the host persisted the bytes). */

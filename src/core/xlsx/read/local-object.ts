@@ -51,6 +51,16 @@ interface EmbeddedDeclaration {
 	progId: string;
 	previewPartName: string;
 	relationIds: string[];
+	showContent?: true;
+}
+
+export function matchesOfficePackage(part: string, contentType: string, progId: string): boolean {
+	const format = embeddableOfficePackageFormat(part.split('.').pop() ?? '');
+	return (
+		!!format &&
+		format.mime === contentType &&
+		(format.progId === progId || (format.type === 'excel' && progId === 'Worksheet'))
+	);
 }
 
 export interface EmbeddedObjectDeclarations {
@@ -74,8 +84,10 @@ export function readEmbeddedDeclarations(
 		const partName = relatedPart(source, sheetPart, id, RELATIONSHIP_TYPES.package);
 		const previewPartName = relatedPart(source, sheetPart, previewId, RELATIONSHIP_TYPES.image);
 		const contentType = partName ? source.contentType(partName) : undefined;
+		const aspect = att(child, 'dvAspect');
 		if (
-			att(child, 'dvAspect') !== 'DVASPECT_ICON' ||
+			(aspect !== 'DVASPECT_ICON' && aspect !== 'DVASPECT_CONTENT') ||
+			att(child, 'autoLoad') !== undefined ||
 			att(child, 'link') !== undefined ||
 			!Number.isSafeInteger(shapeId) ||
 			shapeId < 1 ||
@@ -87,12 +99,10 @@ export function readEmbeddedDeclarations(
 			!previewPartName
 		)
 			continue;
-		const format = embeddableOfficePackageFormat(partName.split('.').pop() ?? '');
-		const progMatches =
-			format?.progId === progId || (format?.type === 'excel' && progId === 'Worksheet');
-		if (!format || format.mime !== contentType || !progMatches) continue;
+		if (!matchesOfficePackage(partName, contentType, progId)) continue;
 		found.set(shapeId, {
 			node: child,
+			...(aspect === 'DVASPECT_CONTENT' ? { showContent: true } : {}),
 			partName,
 			contentType,
 			progId,
@@ -113,6 +123,7 @@ export function embeddedPicture(
 	objects?.read.add(found);
 	return {
 		kind: 'embeddedObject',
+		...(found.showContent ? { showContent: true } : {}),
 		name: picture.name ?? found.partName.split('/').pop() ?? '',
 		anchor: picture.anchor,
 		partName: found.partName,

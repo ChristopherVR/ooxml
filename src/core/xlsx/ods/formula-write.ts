@@ -3,10 +3,47 @@
 // (table references, field access, the spill operator) returns undefined so the cell is saved as
 // its cached value.
 import { FormulaError } from '../formula/ast';
+import { rangeContains } from '../address';
+import { resolveTableReferences } from '../formula/structured-to-a1';
+import type { Table, Workbook, Worksheet } from '../model';
 import { tokenize, type Token } from '../formula/tokenizer';
 import { odfFunctionName } from './function-names';
 
-const sheetRef = (sheet: string | undefined): string =>
+/** A database range has no Excel column selectors. Preserve the formula against
+ * its current cells, including relative rows in calculated columns. */
+export function tableFormulas(book: Workbook, loss: Set<string>) {
+	const tables = new Map<string, { table: Table; tableSheet: string }>();
+	for (const sheet of book.sheets) {
+		for (const table of sheet.tables) {
+			const target = { table, tableSheet: sheet.name };
+			tables.set(table.name.toLowerCase(), target);
+			tables.set(table.displayName.toLowerCase(), target);
+		}
+	}
+	return (text: string, sheet?: Worksheet, row?: number, col?: number) => {
+		if (!tables.size) return text;
+		const rewritten = resolveTableReferences(text, (name) => {
+			let target = tables.get(name);
+			if (!name && sheet && row !== undefined && col !== undefined) {
+				const table = sheet.tables.find((item) => rangeContains(item.range, { row, col }));
+				if (table) target = { table, tableSheet: sheet.name };
+			}
+			if (!target) return undefined;
+			return {
+				...target,
+				formulaSheet: sheet?.name ?? '',
+				...(row === undefined ? {} : { row }),
+			};
+		});
+		if (rewritten !== text) {
+			loss.add('Table formulas use cell references in .ods and do not expand with the table.');
+			if (rewritten.includes('#REF!') && !text.includes('#REF!')) return text;
+		}
+		return rewritten;
+	};
+}
+
+export const sheetRef = (sheet: string | undefined): string =>
 	sheet === undefined
 		? '.'
 		: `${sheet.includes("'") || /[^A-Za-z0-9_]/.test(sheet) ? `'${sheet.replace(/'/g, "''")}'` : sheet}.`;

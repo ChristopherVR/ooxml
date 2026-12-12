@@ -1,4 +1,6 @@
 import type { Workbook } from '../model';
+import { withWorkbookBindings } from '../document-modules';
+import { captureVbaOptions } from '../../opc/vba-sign';
 import type { SaveXlsxOptions } from './save';
 
 export type { SaveXlsxOptions } from './save';
@@ -17,5 +19,7 @@ export async function saveXlsx(
 	workbook: Workbook,
 	options: SaveXlsxOptions = {},
 ): Promise<Uint8Array> {
-	return (await import('./save')).saveXlsx(workbook, options);
+	const captured = captureVbaOptions(options);
+	const write = async () => (await import('./save')).saveXlsx(workbook, captured);
+	return captured.vbaProject === null ? write() : withWorkbookBindings(workbook, write);
 }

@@ -9,6 +9,7 @@ import type { CellView, FontView } from '../layout/types';
 import { digitPixels, printWrapWidth } from '../layout/wrap-fit';
 import { paintTextDecoration } from './paint-text-decoration';
 import { printLinePoints } from './print-line-height';
+import { richOrientation, stackedRichRuns } from './rich-text-orientation';
 
 const SCRIPT_SCALE = 2 / 3;
 const SUPERSCRIPT_RISE = 0.5;
@@ -187,34 +188,40 @@ export function paintRichCellText(
 	spillBounds?: (textWidth: number) => { left: number; right: number },
 	clip: PixelBox = box,
 ): void {
-	const runs = view.rich!;
+	const runs = view.verticalText ? stackedRichRuns(view.text, view.rich!) : view.rich!;
 	const { x, y, w, h } = box;
-	const available = Math.max(0, w - 2 * PADDING - view.indentPx);
+	const turned = !!view.rotation || !!view.verticalText;
+	const orientation = turned ? richOrientation(view, box, PADDING) : undefined;
+	const available = orientation?.along ?? Math.max(0, w - 2 * PADDING - view.indentPx);
+	const wrap = view.wrap && !view.verticalText;
 	// Excel's printer wraps text with its own margin, narrower than the padding it is drawn at.
 	const font = { ...view.font, size: view.font.sizePx };
-	const wrapWidth = view.wrap
+	const wrapWidth = wrap
 		? Math.max(
 				0,
 				printWrapWidth(
-					w,
+					orientation ? available + 2 * PADDING + view.indentPx : w,
 					view.font,
 					digitPixels(view.font, (text) => staticPdfText(text, font, fonts).width),
 				) - view.indentPx,
 			)
 		: available;
-	let lines = layoutRichLines(runs, wrapWidth, view.wrap, fonts);
-	if (view.shrink && !view.wrap) {
-		const widest = Math.max(...lines.map((line) => line.width));
-		if (widest > available && widest > 0)
-			lines = layoutRichLines(runs, available, false, fonts, available / widest);
+	function measure(scale: number) {
+		const lines = layoutRichLines(runs, wrapWidth, wrap, fonts, scale);
+		const pitches = lines.map((line) => linePitch(view.font, line.size));
+		const steps = pitches.map((pitch, index) =>
+			index ? pitches[index - 1]! * (1 - LINE_ASCENT_SHARE) + pitch * LINE_ASCENT_SHARE : 0,
+		);
+		const widest = lines.reduce((max, line) => Math.max(max, line.width), 0);
+		const textHeight = steps.reduce((sum, step) => sum + step, 0) + lines.at(-1)!.size * 1.2;
+		return { lines, steps, widest, textHeight };
 	}
-	const pitches = lines.map((line) => linePitch(view.font, line.size));
-	const steps = pitches.map((pitch, index) =>
-		index ? pitches[index - 1]! * (1 - LINE_ASCENT_SHARE) + pitch * LINE_ASCENT_SHARE : 0,
-	);
-	const last = lines.at(-1)!;
-	// As in a plain cell, the last line keeps the single-line height.
-	const textHeight = steps.reduce((sum, step) => sum + step, 0) + last.size * 1.2;
+	let block = measure(1);
+	if (view.shrink && !wrap) {
+		const scale = orientation?.shrink(block.widest, block.textHeight) ?? available / block.widest;
+		if (scale > 0 && scale < 1) block = measure(scale);
+	}
+	const { lines, steps, widest, textHeight } = block;
 	const top =
 		view.vAlign === 'center'
 			? (h - textHeight) / 2
@@ -222,8 +229,7 @@ export function paintRichCellText(
 				? h - textHeight - 1
 				: 1;
 	let baseline = y + Math.max(1, top) + lines[0]!.size * 0.92;
-	const widest = Math.max(...lines.map((line) => line.width));
-	const spill = spillBounds?.(widest + 2 * PADDING + view.indentPx);
+	const spill = turned ? undefined : spillBounds?.(widest + 2 * PADDING + view.indentPx);
 	page.save();
 	page.rect(
 		spill?.left ?? clip.x,
@@ -232,6 +238,10 @@ export function paintRichCellText(
 		clip.h,
 	);
 	page.op('W n');
+	if (orientation) {
+		orientation.position(page, widest, textHeight);
+		baseline = -textHeight / 2 + lines[0]!.size * 0.92;
+	}
 	for (const [index, line] of lines.entries()) {
 		baseline += steps[index]!;
 		const centered = view.hAlign === 'center' || view.hAlign === 'centerContinuous';
@@ -242,6 +252,13 @@ export function paintRichCellText(
 				: view.hAlign === 'right'
 					? w - PADDING - view.indentPx - line.width
 					: PADDING + view.indentPx);
+		if (orientation)
+			pen =
+				centered || view.verticalText
+					? -line.width / 2
+					: view.hAlign === 'right'
+						? widest / 2 - line.width
+						: -widest / 2;
 		for (const { layout, font, size, shift } of line.pieces) {
 			if (layout.missingGlyphs) warn('Some cell characters have no available font.');
 			const ink = parseColor(font.color);

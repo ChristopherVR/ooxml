@@ -50,7 +50,15 @@ export type ChartObjectFrame = Pick<ChartObject, 'anchor'> &
 	Partial<
 		Pick<
 			ChartObject,
-			'partName' | 'name' | 'quickLayout' | 'colorPalette' | 'styleDefinition' | 'editBlocked'
+			| 'partName'
+			| 'copiedFrom'
+			| 'description'
+			| 'hidden'
+			| 'name'
+			| 'quickLayout'
+			| 'colorPalette'
+			| 'styleDefinition'
+			| 'editBlocked'
 		>
 	>;
 
@@ -77,6 +85,9 @@ export function chartObjectFromSpace(
 		showLegend: summary.showLegend,
 	};
 	if (frame.partName !== undefined) object.partName = frame.partName;
+	if (frame.copiedFrom !== undefined) object.copiedFrom = frame.copiedFrom;
+	if (frame.description !== undefined) object.description = frame.description;
+	if (frame.hidden !== undefined) object.hidden = frame.hidden;
 	if (summary.dataTable) object.dataTable = summary.dataTable;
 	if (summary.date1904 !== undefined) object.date1904 = summary.date1904;
 	if (summary.plotLayout) object.plotLayout = summary.plotLayout;

@@ -143,8 +143,14 @@ export const shell: Record<string, string> = {
 	'Compatibility notes': 'Kompatibilitätshinweise',
 	'No compatibility notes for this workbook.':
 		'Keine Kompatibilitätshinweise für diese Arbeitsmappe.',
-	'This workbook was opened from an Excel 97-2003 file (.xls). Save writes an Excel Workbook (.xlsx); the original .xls file is not changed.':
-		'Diese Arbeitsmappe wurde aus einer Excel 97-2003-Datei (.xls) geöffnet. Beim Speichern entsteht eine Excel-Arbeitsmappe (.xlsx); die ursprüngliche .xls-Datei bleibt unverändert.',
+	'Save converts this add-in to an .xlam copy. Keep the original .xla file for features that cannot be converted.':
+		'Speichern erstellt eine .xlam-Kopie dieses Add-Ins. Behalten Sie die .xla-Originaldatei für Funktionen, die sich nicht konvertieren lassen.',
+	'Save creates an .xlsm copy with the VBA project. Keep the original Excel 97-2003 file for features that cannot be converted.':
+		'Speichern erstellt eine .xlsm-Kopie mit dem VBA-Projekt. Behalten Sie die Excel 97-2003-Originaldatei für Funktionen, die sich nicht konvertieren lassen.',
+	'Save converts this Excel 97-2003 file to .xlsx. Keep the original for features that cannot be converted.':
+		'Speichern konvertiert diese Excel 97-2003-Datei in .xlsx. Behalten Sie das Original für Funktionen, die sich nicht konvertieren lassen.',
+	'Save creates a macro-enabled workbook (.xlsm) with the VBA project and leaves the original .xlsb unchanged.':
+		'Beim Speichern wird eine Arbeitsmappe mit Makros (.xlsm) und dem VBA-Projekt erstellt. Die ursprüngliche .xlsb-Datei bleibt unverändert.',
 	'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.':
 		'Diese Arbeitsmappe wurde aus einer Excel-Binärarbeitsmappe (.xlsb) geöffnet. Beim Speichern entsteht eine Excel-Arbeitsmappe (.xlsx); die ursprüngliche .xlsb-Datei bleibt unverändert.',
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
@@ -175,7 +181,18 @@ export const shell: Record<string, string> = {
 		'Eine .ods-Kopie kann Excel-Add-Ins oder Makros nicht beibehalten. Kopie speichern und das Original geöffnet lassen?',
 	'Excel Add-In (.xlam)': 'Excel-Add-In (.xlam)',
 	'Excel Add-In (*.xlam)': 'Excel-Add-In (*.xlam)',
+	'Save an {format} copy with the original macros and supported cell values? Changed text loses rich formatting. Recalculate formulas in Excel.':
+		'Eine {format}-Kopie mit den ursprünglichen Makros und unterstützten Zellwerten speichern? Geänderter Text verliert seine Zeichenformatierung. Berechnen Sie Formeln in Excel neu.',
+	'Save an {format} copy with the edited VBA project and supported cell values? Changed text loses rich formatting. Recalculate formulas in Excel.':
+		'Eine {format}-Kopie mit dem bearbeiteten VBA-Projekt und den unterstützten Zellwerten speichern? Geänderter Text verliert die Zeichenformatierung. Berechnen Sie die Formeln in Excel neu.',
+	'Save an .xlsb copy with the edited VBA project and supported edits to cells and workbook settings? Recalculate formulas in Excel.':
+		'Eine .xlsb-Kopie mit dem bearbeiteten VBA-Projekt und unterstützten Änderungen an Zellen und Arbeitsmappeneinstellungen speichern? Berechnen Sie Formeln in Excel neu.',
+	'Save an .xlsb copy with the original macros and supported edits to cells and workbook settings? Recalculate formulas in Excel.':
+		'Eine .xlsb-Kopie mit den ursprünglichen Makros und unterstützten Änderungen an Zellen und Arbeitsmappeneinstellungen speichern? Berechnen Sie Formeln in Excel neu.',
+	'These edits cannot be saved in the original {format} format. Save a converted copy and keep the original file.':
+		'Diese Änderungen können nicht im ursprünglichen {format}-Format gespeichert werden. Speichern Sie eine konvertierte Kopie und behalten Sie die Originaldatei.',
 	'Excel Macro-Enabled Template (.xltm)': 'Excel-Vorlage mit Makros (.xltm)',
+	'Excel 97-2003 Add-In (.xla)': 'Excel 97-2003-Add-In (.xla)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003-Arbeitsmappe (.xls)',
 	'Excel Binary Workbook (.xlsb)': 'Excel-Binärarbeitsmappe (.xlsb)',
 	'OpenDocument Spreadsheet (.ods)': 'OpenDocument-Spreadsheet (.ods)',
@@ -187,8 +204,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Aufgaben mit Fälligkeitsdatum und Status',
 	Invoice: 'Rechnung',
 	'Line items, tax and total due': 'Positionen, Steuer und Gesamtbetrag',
-	'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
-		'Öffnen Sie eine Excel-Arbeitsmappe (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), eine OpenDocument-Tabelle (.ods) oder eine CSV-Datei von diesem Gerät.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls, .xla), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Öffnen Sie eine Excel-Arbeitsmappe (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls, .xla), eine OpenDocument-Tabelle (.ods) oder eine CSV-Datei von diesem Gerät.',
 	'Browse...': 'Durchsuchen...',
 	'Files are processed entirely in the browser.':
 		'Dateien werden vollständig im Browser verarbeitet.',
@@ -245,6 +262,33 @@ export const shell: Record<string, string> = {
 	'OpenDocument Spreadsheet (*.ods)': 'OpenDocument-Spreadsheet (*.ods)',
 	'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.':
 		'Als OpenDocument-Spreadsheet (.ods) gespeichert: {name}. Einige Funktionen des ursprünglichen Formats können abweichen.',
+	'Some workbook features could not be preserved in the .ods copy.':
+		'In der .ods-Kopie konnten einige Funktionen der Arbeitsmappe nicht beibehalten werden.',
+	'Some workbook features cannot be preserved in .ods. Save a separate copy and keep the original open?':
+		'Einige Funktionen der Arbeitsmappe können im .ods-Format nicht beibehalten werden. Eine separate Kopie speichern und das Original geöffnet lassen?',
+	'This copy will have no password. Anyone with the copy can open it. Set a password under File > Info to save an encrypted Excel workbook.':
+		'Diese Kopie hat kein Kennwort. Alle Personen mit Zugriff auf die Kopie können sie öffnen. Legen Sie unter Datei > Informationen ein Kennwort fest, um eine verschlüsselte Excel-Arbeitsmappe zu speichern.',
+	'Saving these changes will remove digital signatures from the copy.':
+		'Beim Speichern dieser Änderungen werden digitale Signaturen aus der Kopie entfernt.',
+	'A CSV copy keeps only the current sheet’s values. It cannot keep Excel add-ins or macros.':
+		'Eine CSV-Kopie enthält nur die Werte des aktuellen Blatts. Excel-Add-Ins und Makros gehen in der Kopie verloren.',
+	'This browser cannot start the download. The workbook is still open.':
+		'Dieser Browser kann den Download nicht starten. Die Arbeitsmappe bleibt geöffnet.',
+	'Save the recovered workbook separately to keep the original file.':
+		'Speichern Sie die wiederhergestellte Arbeitsmappe separat, um die Originaldatei zu behalten.',
+	'Recover worksheet VBA': 'VBA für Arbeitsblätter wiederherstellen',
+	'Attach to blank sheets': 'Mit leeren Blättern verknüpfen',
+	'Use Undo to restore deleted sheets and their data. Attaching VBA to blank sheets recovers only the code.':
+		'Mit „Rückgängig“ stellen Sie gelöschte Blätter und deren Daten wieder her. Die Verknüpfung mit leeren Blättern stellt nur den VBA-Code wieder her.',
+	'Restore the removed sheets with Undo or recover their VBA under File > Info before saving.':
+		'Stellen Sie vor dem Speichern die entfernten Blätter mit „Rückgängig“ oder deren VBA-Code unter „Datei > Informationen“ wieder her.',
+	'The worksheet modules cannot be restored.':
+		'Die Arbeitsblattmodule können nicht wiederhergestellt werden.',
+	'Some macro content cannot be saved safely. Keep the original file.':
+		'Einige Makroinhalte können nicht sicher gespeichert werden. Bewahren Sie die Originaldatei auf.',
+	'Save a separate copy and keep the original open?':
+		'Eine separate Kopie speichern und das Original geöffnet lassen?',
+	'Copy of {name}': 'Kopie von {name}',
 	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
 		'Als .ods gespeichert. Funktionen, die dieses Format nicht enthalten kann (zum Beispiel Diagramme, Datenüberprüfung oder bedingte Formatierung), wurden weggelassen.',
 	'Only the current sheet was saved as CSV.': 'Nur das aktuelle Blatt wurde als CSV gespeichert.',

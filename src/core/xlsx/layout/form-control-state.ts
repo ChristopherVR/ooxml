@@ -18,6 +18,7 @@ export type LinkedValue = number | boolean | string | undefined;
 
 /** Controls that change the workbook when used. */
 export const isInteractiveControl = (control: FormControlObject): boolean =>
+	(control.controlType === 'button' && !control.activeX && !!control.assignedMacro) ||
 	control.controlType === 'checkbox' ||
 	control.controlType === 'radio' ||
 	control.controlType === 'dropdown' ||

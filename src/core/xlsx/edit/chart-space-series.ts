@@ -6,6 +6,7 @@
 // so the summary derived from the edited model shows the patched colours. Edits go through the
 // `chart/edit` operations where one exists; the rest edit the draft's series in place.
 import type { ChartSpace } from '../../chart/model';
+import { chartReferences } from '../../chart/references';
 import type {
 	ChartDataSource,
 	ChartShapeProperties,
@@ -237,15 +238,5 @@ export function rewriteChartSpaceReferences(
 	space: ChartSpace,
 	rewrite: (formula: string) => string,
 ): void {
-	for (const group of space.plotArea.groups)
-		for (const series of group.series)
-			for (const source of [
-				series.tx?.reference,
-				series.categories,
-				series.values,
-				series.xValues,
-				series.yValues,
-				series.bubbleSizes,
-			])
-				if (source?.formula) source.formula = rewrite(source.formula);
+	for (const { source } of chartReferences(space)) source.formula = rewrite(source.formula!);
 }

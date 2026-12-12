@@ -1,6 +1,8 @@
 // Formula text helpers for external references (`[1]Sheet1!A1`): which links a formula reads,
 // the ranges it asks of each, and rewriting the link index when a link is removed.
-import { safeTokens } from '../formula/ref-text';
+import { formatRefSpec, safeTokens } from '../formula/ref-text';
+import type { SheetPrefix } from '../formula/ast';
+import type { externalNameTarget } from './external-names';
 import type { Workbook } from '../model';
 import { SourceIndex } from '../read/source-index';
 
@@ -17,19 +19,11 @@ export function linksReadBy(formula: string): number[] {
 	if (!formula.includes('[')) return [];
 	const found = new Set<number>();
 	for (const token of safeTokens(formula) ?? []) {
-		if (token.kind !== 'ref' && token.kind !== 'name') continue;
+		if (token.kind !== 'ref' && token.kind !== 'name' && token.kind !== 'func') continue;
 		const book = bookOf(token.text);
 		if (book !== undefined) found.add(book);
 	}
 	return [...found];
-}
-
-/** Names (lower case) a formula uses, for finding formulas that reach a link through a name. */
-export function namesUsedBy(formula: string): string[] {
-	const out: string[] = [];
-	for (const token of safeTokens(formula) ?? [])
-		if (token.kind === 'name' && !token.prefix) out.push(token.text.toLowerCase());
-	return out;
 }
 
 /** One cell range a formula asks of a linked workbook. */
@@ -41,13 +35,22 @@ export interface ExternalRequest {
 }
 
 /** The external references of a formula, split into link, sheet and reference text. */
-export function requestsOf(formula: string): ExternalRequest[] {
+export function requestsOf(
+	formula: string,
+	resolve?: (prefix: SheetPrefix, name: string) => ReturnType<typeof externalNameTarget>,
+): ExternalRequest[] {
 	if (!formula.includes('[')) return [];
 	const out: ExternalRequest[] = [];
 	for (const token of safeTokens(formula) ?? []) {
-		if (token.kind !== 'ref' || !token.prefix || token.prefix.book === undefined) continue;
+		if (!token.prefix || token.prefix.book === undefined) continue;
 		const book = Number(token.prefix.book);
-		if (!Number.isInteger(book) || !token.ref) continue;
+		if (!Number.isInteger(book)) continue;
+		if (token.kind === 'name' && typeof token.value === 'string') {
+			const target = resolve?.(token.prefix, token.value);
+			if (target) out.push({ book, sheet: target.prefix.sheet, ref: formatRefSpec(target.ref) });
+			continue;
+		}
+		if (token.kind !== 'ref' || !token.ref) continue;
 		const bang = token.text.lastIndexOf('!');
 		out.push({ book, sheet: token.prefix.sheet, ref: bang >= 0 ? token.text.slice(bang + 1) : '' });
 	}
@@ -64,7 +67,7 @@ export function renumberLinks(formula: string, map: (book: number) => number | u
 	if (!tokens) return formula;
 	let changed = false;
 	const out = tokens.map((token) => {
-		if (token.kind !== 'ref' && token.kind !== 'name') return token.text;
+		if (token.kind !== 'ref' && token.kind !== 'name' && token.kind !== 'func') return token.text;
 		const match = BOOK_PREFIX.exec(token.text);
 		if (!match) return token.text;
 		const next = map(Number(match[2]));
@@ -88,7 +91,11 @@ const EXTERNAL_REF = /(?:^|[^A-Za-z0-9_.\])])\[(\d+)\]/g;
  * (one based) or a later one. Their indexes are not rewritten, so breaking the link would leave
  * them pointing at another link.
  */
-export function carriedPartsReading(workbook: Workbook, fromBook: number): string[] {
+export function carriedPartsReading(
+	workbook: Workbook,
+	fromBook: number,
+	handled?: (part: string, xml: string) => boolean,
+): string[] {
 	const parts = workbook.source?.parts;
 	if (!parts) return [];
 	const source = new SourceIndex(parts, workbook.source?.archive);
@@ -99,7 +106,7 @@ export function carriedPartsReading(workbook: Workbook, fromBook: number): strin
 		if (!xml.includes('[')) continue;
 		for (const match of xml.matchAll(EXTERNAL_REF))
 			if (Number(match[1]) >= fromBook) {
-				out.push(part);
+				if (!handled?.(part, xml)) out.push(part);
 				break;
 			}
 	}

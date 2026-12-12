@@ -140,8 +140,14 @@ export const shell: Record<string, string> = {
 	'Inspect Workbook': '检查工作簿',
 	'Compatibility notes': '兼容性说明',
 	'No compatibility notes for this workbook.': '此工作簿没有兼容性说明。',
-	'This workbook was opened from an Excel 97-2003 file (.xls). Save writes an Excel Workbook (.xlsx); the original .xls file is not changed.':
-		'此工作簿是从 Excel 97-2003 文件 (.xls) 打开的。保存时会写入 Excel 工作簿 (.xlsx)；原始 .xls 文件不会更改。',
+	'Save converts this add-in to an .xlam copy. Keep the original .xla file for features that cannot be converted.':
+		'保存会将此加载项转换为 .xlam 副本。请保留原始 .xla 文件，以便使用无法转换的功能。',
+	'Save creates an .xlsm copy with the VBA project. Keep the original Excel 97-2003 file for features that cannot be converted.':
+		'保存会创建包含 VBA 项目的 .xlsm 副本。请保留原始 Excel 97-2003 文件，以免丢失无法转换的功能。',
+	'Save converts this Excel 97-2003 file to .xlsx. Keep the original for features that cannot be converted.':
+		'保存会将此 Excel 97-2003 文件转换为 .xlsx 格式。请保留原文件，以免丢失无法转换的功能。',
+	'Save creates a macro-enabled workbook (.xlsm) with the VBA project and leaves the original .xlsb unchanged.':
+		'保存时会创建包含 VBA 项目的启用宏的工作簿 (.xlsm)，原始 .xlsb 文件保持不变。',
 	'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.':
 		'此工作簿是从 Excel 二进制工作簿 (.xlsb) 打开的。保存时会写入 Excel 工作簿 (.xlsx)；原始 .xlsb 文件不会更改。',
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
@@ -172,7 +178,18 @@ export const shell: Record<string, string> = {
 		'.ods 副本无法保留 Excel 加载项或宏。是否保存副本并保持原文件打开？',
 	'Excel Add-In (.xlam)': 'Excel 加载项 (.xlam)',
 	'Excel Add-In (*.xlam)': 'Excel 加载项 (*.xlam)',
+	'Save an {format} copy with the original macros and supported cell values? Changed text loses rich formatting. Recalculate formulas in Excel.':
+		'是否保存包含原始宏和受支持单元格值的 {format} 副本？更改的文本将失去富文本格式。请在 Excel 中重新计算公式。',
+	'Save an {format} copy with the edited VBA project and supported cell values? Changed text loses rich formatting. Recalculate formulas in Excel.':
+		'是否保存包含编辑后的 VBA 项目和支持的单元格值的 {format} 副本？已更改的文本将丢失富文本格式。请在 Excel 中重新计算公式。',
+	'Save an .xlsb copy with the edited VBA project and supported edits to cells and workbook settings? Recalculate formulas in Excel.':
+		'是否保存包含已编辑的 VBA 项目和对单元格和工作簿设置所做的受支持更改的 .xlsb 副本？请在 Excel 中重新计算公式。',
+	'Save an .xlsb copy with the original macros and supported edits to cells and workbook settings? Recalculate formulas in Excel.':
+		'是否保存包含原始宏和对单元格和工作簿设置所做的受支持更改的 .xlsb 副本？请在 Excel 中重新计算公式。',
+	'These edits cannot be saved in the original {format} format. Save a converted copy and keep the original file.':
+		'无法将这些更改保存为原始 {format} 格式。请保存转换后的副本并保留原始文件。',
 	'Excel Macro-Enabled Template (.xltm)': 'Excel 启用宏的模板 (.xltm)',
+	'Excel 97-2003 Add-In (.xla)': 'Excel 97-2003 加载项 (.xla)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003 工作簿 (.xls)',
 	'Excel Binary Workbook (.xlsb)': 'Excel 二进制工作簿 (.xlsb)',
 	'OpenDocument Spreadsheet (.ods)': 'OpenDocument 电子表格 (.ods)',
@@ -184,8 +201,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': '带截止日期和状态的任务',
 	Invoice: '发票',
 	'Line items, tax and total due': '明细项目、税费和应付总额',
-	'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
-		'从此设备打开 Excel 工作簿（.xlsx、.xlsm、.xltx、.xltm、.xlam、.xlsb、.xls）、OpenDocument 电子表格 (.ods) 或 CSV 文件。',
+	'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls, .xla), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'从此设备打开 Excel 工作簿（.xlsx、.xlsm、.xltx、.xltm、.xlam、.xlsb、.xls、.xla）、OpenDocument 电子表格 (.ods) 或 CSV 文件。',
 	'Browse...': '浏览...',
 	'Files are processed entirely in the browser.': '文件完全在浏览器中处理。',
 	'Excel Template (*.xltx)': 'Excel 模板 (*.xltx)',
@@ -237,6 +254,31 @@ export const shell: Record<string, string> = {
 	'OpenDocument Spreadsheet (*.ods)': 'OpenDocument 电子表格 (*.ods)',
 	'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.':
 		'已另存为 OpenDocument 电子表格 (.ods)：{name}。原始格式的某些功能可能有所不同。',
+	'Some workbook features could not be preserved in the .ods copy.':
+		'部分工作簿功能无法保留在 .ods 副本中。',
+	'Some workbook features cannot be preserved in .ods. Save a separate copy and keep the original open?':
+		'部分工作簿功能无法以 .ods 格式保留。是否另存一份副本并保持原文件打开？',
+	'This copy will have no password. Anyone with the copy can open it. Set a password under File > Info to save an encrypted Excel workbook.':
+		'此副本没有密码。任何获得副本的人都可以打开它。请在“文件”>“信息”中设置密码，以保存加密的 Excel 工作簿。',
+	'Saving these changes will remove digital signatures from the copy.':
+		'保存这些更改会移除副本中的数字签名。',
+	'A CSV copy keeps only the current sheet’s values. It cannot keep Excel add-ins or macros.':
+		'CSV 副本仅保留当前工作表中的值，无法保留 Excel 加载项或宏。',
+	'This browser cannot start the download. The workbook is still open.':
+		'此浏览器无法开始下载。工作簿仍处于打开状态。',
+	'Save the recovered workbook separately to keep the original file.':
+		'请单独保存恢复的工作簿，以保留原始文件。',
+	'Recover worksheet VBA': '恢复工作表 VBA 代码',
+	'Attach to blank sheets': '附加到空白工作表',
+	'Use Undo to restore deleted sheets and their data. Attaching VBA to blank sheets recovers only the code.':
+		'使用“撤销”可恢复已删除的工作表及其数据。将 VBA 附加到空白工作表只能恢复代码。',
+	'Restore the removed sheets with Undo or recover their VBA under File > Info before saving.':
+		'保存前，请使用“撤销”还原已删除的工作表，或在“文件 > 信息”中恢复其 VBA 代码。',
+	'The worksheet modules cannot be restored.': '无法还原工作表模块。',
+	'Some macro content cannot be saved safely. Keep the original file.':
+		'部分宏内容无法安全保存。请保留原始文件。',
+	'Save a separate copy and keep the original open?': '是否另存一份副本并保持原文件打开？',
+	'Copy of {name}': '{name} 的副本',
 	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
 		'已保存为 .ods。该格式无法容纳的功能（例如图表、数据验证或条件格式）已被省略。',
 	'Only the current sheet was saved as CSV.': '仅当前工作表已保存为 CSV。',

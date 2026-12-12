@@ -2,6 +2,23 @@ import { MAX_COL, MAX_ROW, normalizeRange, type CellAddress, type CellRange } fr
 
 import type { RefCorner, RefSpec } from './formula/ast';
 
+const axisText = (axis: 'R' | 'C', at: number, base: number, absolute: boolean): string => {
+	if (absolute) return axis + (at + 1);
+	return at === base ? axis : `${axis}[${at - base}]`;
+};
+
+/** Formats a reference relative to the cell that owns the formula. */
+export function formatR1C1Ref(spec: RefSpec, base: CellAddress): string {
+	const cornerText = (corner: RefCorner) =>
+		(spec.kind === 'cols' ? '' : axisText('R', corner.row, base.row, corner.rowAbs)) +
+		(spec.kind === 'rows' ? '' : axisText('C', corner.col, base.col, corner.colAbs));
+	const start = cornerText(spec.start);
+	if (spec.kind === 'cell') return start;
+	const end = cornerText(spec.end);
+	if ((spec.kind === 'cols' || spec.kind === 'rows') && start === end) return start;
+	return `${start}:${end}`;
+}
+
 const R1C1_CORNER = /(?:R(\[[+-]?\d+\]|\d+)?(?:C(\[[+-]?\d+\]|\d+)?)?|C(\[[+-]?\d+\]|\d+)?)/iy;
 
 const dimension = (text: string | undefined, base: number, size: number): number | undefined => {

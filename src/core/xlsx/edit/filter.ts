@@ -9,6 +9,8 @@ import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
 import { applyTableFilter, tableFilterBounds } from '../slicer/table-filter';
 import { sortRows } from './sort';
 import { reapplySavedSort, savedSortAt } from './sort-reapply';
+import { reapplyNamedView, sortNamedView, updateActiveView } from './named-views';
+import { moveViewFilter } from './shift-named-views';
 
 /**
  * The current region around a cell (Ctrl+A / Ctrl+Shift+8): the smallest rectangle bounded by
@@ -18,7 +20,7 @@ export function currentRegion(sheet: Worksheet, at: CellAddress, maxProbes = Inf
 	const filled = (row: number, col: number): boolean => {
 		if (--maxProbes < 0) throw new Error('Select the source range or a table.');
 		const cell = getCell(sheet, row, col);
-		return !!cell && cell.value !== null && cell.value !== '';
+		return !!cell && (cell.formula !== undefined || (cell.value !== null && cell.value !== ''));
 	};
 	let r: CellRange = { start: { ...at }, end: { ...at } };
 	for (let grew = true; grew;) {
@@ -79,6 +81,7 @@ function filterOptions(ctx: EditContext, sheet: Worksheet, filter: AutoFilter): 
 /** Turns the auto-filter on for `range` (a single cell expands to its region) or off. */
 export function setAutoFilter(ctx: EditContext, s: number, range: CellRange | undefined): void {
 	const sheet = sheetAt(ctx.workbook, s);
+	if (sheet.activeNamedView) throw new Error('Return to Default before changing the filter range.');
 	let r = range && normalizeRange(range);
 	if (r && r.start.row === r.end.row && r.start.col === r.end.col)
 		r = currentRegion(sheet, r.start);
@@ -86,8 +89,17 @@ export function setAutoFilter(ctx: EditContext, s: number, range: CellRange | un
 	ctx.run(
 		r ? 'Filter' : 'Clear filter',
 		'view',
-		[{ kind: 'parts', sheet: s, parts: old ? ['autoFilter', 'rowInfo'] : ['autoFilter'] }],
+		[
+			{
+				kind: 'parts',
+				sheet: s,
+				parts: old
+					? ['autoFilter', 'rowInfo', 'namedSheetViews', 'namedViewsChanged']
+					: ['autoFilter'],
+			},
+		],
 		() => {
+			if (old) moveViewFilter(sheet, undefined, old.range, r);
 			if (old) applyFilter(ctx, sheet, { range: old.range });
 			if (r) sheet.autoFilter = { range: r };
 			else Reflect.deleteProperty(sheet, 'autoFilter');
@@ -125,6 +137,9 @@ export function setColumnCriteria(
 	tableName?: string,
 ): void {
 	const sheet = sheetAt(ctx.workbook, s);
+	const viewParts: SheetPart[] = sheet.activeNamedView
+		? ['namedSheetViews', 'namedViewsChanged']
+		: [];
 	if (tableName !== undefined) {
 		const table = sheet.tables.find((t) => t.name === tableName);
 		if (!table || !table.headerRow || col < table.range.start.col || col > table.range.end.col)
@@ -135,7 +150,7 @@ export function setColumnCriteria(
 		ctx.run(
 			criteria ? 'Filter column' : 'Clear column filter',
 			'view',
-			[{ kind: 'parts', sheet: s, parts: ['tables', 'rowInfo'] }],
+			[{ kind: 'parts', sheet: s, parts: ['tables', 'rowInfo', ...viewParts] }],
 			() => {
 				if (!criteria) {
 					delete tableCol.filter;
@@ -163,7 +178,7 @@ export function setColumnCriteria(
 					}
 					tableCol.filter = { values: [...kept], ...(blank ? { blank: true as const } : {}) };
 				}
-				applyTableFilter(ctx.workbook, sheet, table);
+				if (!updateActiveView(ctx.workbook, sheet)) applyTableFilter(ctx.workbook, sheet, table);
 			},
 			{ sheet: s, structural: 'layout', calc: { kind: 'filter', sheet: s } },
 		);
@@ -176,7 +191,7 @@ export function setColumnCriteria(
 	ctx.run(
 		criteria ? 'Filter column' : 'Clear column filter',
 		'view',
-		[{ kind: 'parts', sheet: s, parts: ['autoFilter', 'rowInfo'] }],
+		[{ kind: 'parts', sheet: s, parts: ['autoFilter', 'rowInfo', ...viewParts] }],
 		() => {
 			const old = filter.columns?.find((fc) => fc.offset === offset);
 			const columns = (filter.columns ?? []).filter((fc) => fc.offset !== offset);
@@ -190,7 +205,7 @@ export function setColumnCriteria(
 			if (columns.length) next.columns = columns;
 			else delete next.columns;
 			sheet.autoFilter = next;
-			applyFilter(ctx, sheet, next);
+			if (!updateActiveView(ctx.workbook, sheet)) applyFilter(ctx, sheet, next);
 		},
 		{ sheet: s, structural: 'layout', calc: { kind: 'filter', sheet: s } },
 	);
@@ -203,6 +218,7 @@ export function setColumnCriteria(
 export function reapplyFilter(ctx: EditContext, s: number, at?: CellAddress): void {
 	const sheet = sheetAt(ctx.workbook, s);
 	const filter = sheet.autoFilter;
+	if (sheet.activeNamedView) return reapplyNamedView(ctx, s);
 	const saved = savedSortAt(sheet, at);
 	if (!filter && !saved) return;
 	ctx.run(
@@ -233,6 +249,8 @@ export function sortByColumn(ctx: EditContext, s: number, col: number, descendin
 	const range = target.totals
 		? { start: target.range.start, end: { ...target.range.end, row: target.range.end.row - 1 } }
 		: target.range;
+	if (sheet.activeNamedView)
+		return sortNamedView(ctx, s, range, [{ col, descending }], target.header);
 	const parts: SheetPart[] = [];
 	if (sheet.comments.length) parts.push('comments');
 	if (sheet.hyperlinks.length) parts.push('hyperlinks');

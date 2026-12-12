@@ -1,10 +1,12 @@
 import type { CellValue, PivotItemFilter, PivotTable } from '../model';
 import { pivotItems, pivotValueKey } from './data';
+import { pivotDateFilters } from './date-filters';
 import { derivedDateFields, derivedDateLabels, expandDateGroups } from './date-groups';
 
 type FilterFields = Pick<PivotTable, 'fields' | 'records'> & {
 	itemFilters?: PivotTable['itemFilters'];
-	dateFilter?: PivotTable['dateFilter'];
+	dateFilter?: NonNullable<PivotTable['dateFilter']>;
+	moreDateFilters?: NonNullable<PivotTable['moreDateFilters']>;
 	dateFields?: PivotTable['dateFields'];
 	dateGroups?: PivotTable['dateGroups'];
 	date1904?: boolean | undefined;
@@ -61,9 +63,11 @@ export function filteredFields(pivot: Pick<PivotTable, 'itemFilters'>): Set<stri
 /** The pivot restricted to the records whose filtered fields show a visible item. */
 export function applyPivotItemFilters(pivot: PivotTable): PivotTable {
 	const active = (pivot.itemFilters ?? []).filter((entry) => entry.hidden.length);
-	const range = pivot.dateFilter;
-	if (!active.length && !range) return pivot;
-	const dateIndex = range ? pivot.fields.indexOf(range.field) : -1;
+	const ranges = pivotDateFilters(pivot).map((range) => ({
+		...range,
+		index: pivot.fields.indexOf(range.field),
+	}));
+	if (!active.length && !ranges.length) return pivot;
 	// Filters on date group fields apply once the groups are expanded (`applyGroupItemFilters`).
 	const tests = active
 		.map((entry) => ({
@@ -74,8 +78,8 @@ export function applyPivotItemFilters(pivot: PivotTable): PivotTable {
 	return {
 		...pivot,
 		records: pivot.records.filter((record) => {
-			if (range) {
-				const value = record[dateIndex];
+			for (const range of ranges) {
+				const value = record[range.index];
 				if (typeof value !== 'number' || value < range.start || value >= range.end + 1)
 					return false;
 			}
@@ -93,6 +97,7 @@ export function applyGroupItemFilters(pivot: PivotTable): PivotTable {
 	if (!derived.length) return pivot;
 	const scoped: PivotTable = { ...pivot, itemFilters: derived };
 	delete scoped.dateFilter;
+	delete scoped.moreDateFilters;
 	return { ...applyPivotItemFilters(scoped), itemFilters: pivot.itemFilters! };
 }
 
@@ -105,17 +110,25 @@ export function itemsWithData(pivot: PivotTable, field: string): Set<string> {
 }
 
 function validateDateFilter(pivot: FilterFields): void {
-	const range = pivot.dateFilter;
-	if (range === undefined) return;
 	if (
-		!range ||
-		typeof range !== 'object' ||
-		!(pivot.dateFields ?? []).includes(range.field) ||
-		!Number.isFinite(range.start) ||
-		!Number.isFinite(range.end) ||
-		range.start > range.end
+		pivot.moreDateFilters !== undefined &&
+		(!pivot.dateFilter || !Array.isArray(pivot.moreDateFilters))
 	)
 		throw new Error('Choose a valid timeline date range.');
+	const seen = new Set<string>();
+	for (const range of pivotDateFilters(pivot)) {
+		if (
+			!range ||
+			typeof range !== 'object' ||
+			seen.has(range.field) ||
+			!(pivot.dateFields ?? []).includes(range.field) ||
+			!Number.isFinite(range.start) ||
+			!Number.isFinite(range.end) ||
+			range.start > range.end
+		)
+			throw new Error('Choose a valid timeline date range.');
+		seen.add(range.field);
+	}
 }
 
 export function validatePivotItemFilters(pivot: FilterFields & { pageFilter?: { field: string } }) {

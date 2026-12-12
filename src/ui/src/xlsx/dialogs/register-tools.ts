@@ -23,6 +23,7 @@ import { openForecastSheet } from './forecast-sheet';
 import { loadChartUiKit } from '../chart-loader';
 import { openScenarioManager } from './scenario-manager';
 import { openCustomViews } from './custom-views';
+import { openSheetViews } from './sheet-views';
 import { openCreateSparklines, openSparklineSettings } from './sparklines';
 import { openPivotFieldSettings } from './pivot-field-settings';
 import { openPivotGroup } from './pivot-group';
@@ -99,6 +100,7 @@ export function registerToolDialogs(ctx: EditorContext): void {
 	d.register('forecast-sheet', (c) => openForecastSheet(c));
 	d.register('scenario-manager', (c) => openScenarioManager(c));
 	d.register('custom-views', (c) => openCustomViews(c));
+	d.register('sheet-view', (c) => openSheetViews(c));
 	d.register('edit-links', async (c) => (await import('./edit-links')).openEditLinks(c));
 	d.register('queries-connections', async (c) =>
 		(await import('./connections')).openConnections(c),

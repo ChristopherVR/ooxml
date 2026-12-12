@@ -1,9 +1,9 @@
 import { NS, parseXml } from '../../xml/index';
-import type { CellStyle, DifferentialStyle, Workbook } from '../model';
+import type { CellStyle, DifferentialStyle, Font, Workbook } from '../model';
 import { styleKey } from '../styles';
 import { defaultCellStyle } from '../workbook';
 import { builtinFormatIdOf } from '../read/builtin-formats';
-import { parseIndexedPalette } from '../read/style-parts';
+import { parseFont, parseIndexedPalette } from '../read/style-parts';
 import { parseDxf } from '../read/styles';
 import { att, numAttr, outerXml, xChildren, xFirst } from '../read/xml-util';
 import { alignmentXml, borderXml, fillXml, fontXml, numFmtXml, protectionXml } from './style-xml';
@@ -11,6 +11,7 @@ import { XML_HEADER, el, inlineFragment } from './xml-out';
 
 /** What a save keeps from the source `styles.xml` so carried parts keep valid references. */
 interface SourceStyles {
+	fonts: { xml: string; key: string }[];
 	numFmts: Map<string, number>;
 	dxfXml: string[];
 	dxfKeys: Map<string, number>;
@@ -43,7 +44,11 @@ function readSourceStyles(xml: string | undefined): SourceStyles | undefined {
 		const key = styleKey(dxf as CellStyle);
 		if (!dxfKeys.has(key)) dxfKeys.set(key, index);
 	}
-	const result: SourceStyles = { numFmts, dxfXml, dxfKeys };
+	const fonts = xChildren(xFirst(root, 'fonts') ?? root, 'font').map((node) => ({
+		xml: inlineFragment(outerXml(node)),
+		key: fontXml(parseFont(node, palette)),
+	}));
+	const result: SourceStyles = { fonts, numFmts, dxfXml, dxfKeys };
 	const tableStyles = xFirst(root, 'tableStyles');
 	if (tableStyles) result.tableStyles = inlineFragment(outerXml(tableStyles));
 	const colors = xFirst(root, 'colors');
@@ -57,6 +62,13 @@ function readSourceStyles(xml: string | undefined): SourceStyles | undefined {
 class Pool {
 	readonly items: string[] = [];
 	private readonly index = new Map<string, number>();
+
+	/** Retain even duplicate source entries when another part refers to a numeric index. */
+	seed(xml: string, key = xml): void {
+		if (!this.index.has(key)) this.index.set(key, this.items.length);
+		this.items.push(xml);
+	}
+
 	id(xml: string): number {
 		let id = this.index.get(xml);
 		if (id === undefined) {
@@ -86,8 +98,12 @@ export class StyleWriter {
 	constructor(
 		private readonly workbook: Workbook,
 		sourceXml: string | undefined,
+		binaryFonts?: readonly Font[],
 	) {
 		this.source = readSourceStyles(sourceXml);
+		// Phonetic guides address the original font table directly, including fonts no XF uses.
+		for (const font of this.source?.fonts ?? []) this.fonts.seed(font.xml, font.key);
+		if (!this.source && binaryFonts) for (const font of binaryFonts) this.fonts.seed(fontXml(font));
 		for (const [code, id] of this.source?.numFmts ?? []) {
 			this.numFmts.set(code, id);
 			this.nextNumFmt = Math.max(this.nextNumFmt, id + 1);

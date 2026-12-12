@@ -1,8 +1,10 @@
 import {
 	formatAddress,
+	isDateCondition,
 	parseAddress,
 	pivotConditionPatch,
 	pivotFieldCondition,
+	pivotFilterConnections,
 	pivotFormulaReference,
 	pivotRowFields,
 	type PivotCondition,
@@ -13,7 +15,7 @@ import {
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { selectedPivot } from '../commands/pivots';
 import { assertPivotEditingAvailable } from '../commands/pivot-availability';
-import { el, field, select, text, textInput } from './fields';
+import { checkbox, el, field, select, text, textInput } from './fields';
 import { button, showDialog } from './frame';
 
 export async function openPivotInput(
@@ -141,7 +143,8 @@ export async function openPivotCondition(ctx: EditorContext): Promise<void> {
 		value2Field.hidden = !choice.endsWith('Between');
 	};
 	const load = () => {
-		const current = pivotFieldCondition(pivot, target.value);
+		const active = pivotFieldCondition(pivot, target.value);
+		const current = active && !isDateCondition(active) ? active : undefined;
 		kind.value = choiceOf(current);
 		measure.value = String(current && 'measure' in current ? current.measure : 0);
 		value.value = current ? String(current.value) : '';
@@ -166,6 +169,8 @@ export async function openPivotCondition(ctx: EditorContext): Promise<void> {
 		submit: () => {
 			assertPivotEditingAvailable(ctx);
 			const choice = kind.value;
+			const existing = pivotFieldCondition(pivot, target.value);
+			if (!choice && existing && isDateCondition(existing)) return;
 			const between = choice.endsWith('Between');
 			let condition: PivotCondition | null = null;
 			if (choice.startsWith('caption')) {
@@ -215,30 +220,45 @@ export async function openPivotConnections(ctx: EditorContext): Promise<void> {
 	const { t, pivot } = selected;
 	const book = t.workbook.slicers;
 	if (!book) return;
-	const onPivot = (refs: readonly { name: string; tabId: number }[]) =>
-		refs.some((ref) => ref.name === pivot.name && ref.tabId === t.ws.sheetId);
-	const slicers = new Set(
-		book.caches
-			.filter(({ source }) => source.kind === 'pivot' && onPivot(source.pivots))
-			.map(({ name }) => name),
-	);
-	const timelines = new Set(
-		book.timelineCaches.filter(({ pivots }) => onPivot(pivots)).map(({ name }) => name),
-	);
-	const list = el(ctx, 'ul');
-	for (const entry of [
-		...book.slicers.filter(({ cache }) => slicers.has(cache)),
-		...book.timelines.filter(({ cache }) => timelines.has(cache)),
-	]) {
-		const item = el(ctx, 'li');
-		item.textContent = entry.caption ?? entry.name;
-		list.append(item);
-	}
+	const ids = t.workbook.sheets.map((sheet) => sheet.sheetId);
+	const list = el(ctx, 'div', 'xve-checklist');
+	list.setAttribute('role', 'group');
+	list.setAttribute('aria-label', ctx.t('Filter Connections'));
+	const boxes = pivotFilterConnections(t.workbook, t.sheet, pivot.name).map((entry) => {
+		const box = checkbox(ctx, entry.label, entry.connected);
+		box.wrapper.querySelector('span')!.textContent = entry.label;
+		box.input.setAttribute('aria-label', entry.label);
+		// A cache must always retain at least one report.
+		box.input.disabled = entry.connected && !entry.others.length;
+		list.append(box.wrapper);
+		return { entry, input: box.input };
+	});
 	await showDialog(ctx, {
 		name: 'pivot-connections',
 		heading: 'Filter Connections',
 		body: list,
-		okLabel: null,
+		opened: () => boxes.find(({ input }) => !input.disabled)?.input.focus(),
+		submit: () => {
+			assertPivotEditingAvailable(ctx);
+			const current = selectedPivot(ctx);
+			if (
+				current?.pivot !== pivot ||
+				current.t.session !== t.session ||
+				current.t.workbook.slicers !== book ||
+				current.t.workbook.sheets.length !== ids.length ||
+				ids.some((id, i) => current.t.workbook.sheets[i]?.sheetId !== id)
+			)
+				throw new Error('The workbook changed. Reopen Report Connections.');
+			t.session.batch('Filter Connections', () => {
+				for (const { entry, input } of boxes) {
+					if (entry.connected === input.checked) continue;
+					const refs = [...entry.others];
+					if (input.checked) refs.push({ sheet: t.sheet, name: pivot.name });
+					t.session.setSlicerConnections(entry.cache, refs);
+				}
+			});
+			return true;
+		},
 	});
 }
 

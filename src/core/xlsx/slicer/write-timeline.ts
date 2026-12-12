@@ -34,7 +34,7 @@ export function timelinesPartXml(timelines: readonly Timeline[]): string {
 }
 
 /** A timeline cache part: the source XML patched when there is one, else a fresh definition. */
-export function timelineCacheXml(cache: TimelineCache, pivotName: string, tabId: number): string {
+export function timelineCacheXml(cache: TimelineCache, pivotName?: string, tabId?: number): string {
 	const doc = parseXml(
 		cache.sourceXml ??
 			`<timelineCacheDefinition xmlns="${X15_NS}" xmlns:x15="${X15_NS}" xmlns:mc="${MC}" mc:Ignorable="xr10" xmlns:xr10="${XR10}"><pivotTables/><state/></timelineCacheDefinition>`,
@@ -42,14 +42,15 @@ export function timelineCacheXml(cache: TimelineCache, pivotName: string, tabId:
 	const root = doc.documentElement;
 	root.setAttribute('name', cache.name);
 	root.setAttribute('sourceName', cache.sourceName);
+	if (!cache.uid && !cache.partName) root.removeAttributeNS(XR10, 'uid');
 	const make = (name: string) => doc.createElementNS(root.namespaceURI, name);
 	let tables = elements(root).find((node) => node.localName === 'pivotTables');
 	if (!tables) tables = root.insertBefore(make('pivotTables'), root.firstChild);
 	while (tables.firstChild) tables.removeChild(tables.firstChild);
 	for (const ref of cache.pivots) {
 		const node = make('pivotTable');
-		node.setAttribute('tabId', String(tabId || ref.tabId));
-		node.setAttribute('name', pivotName || ref.name);
+		node.setAttribute('tabId', String(cache.pivots.length === 1 && tabId ? tabId : ref.tabId));
+		node.setAttribute('name', cache.pivots.length === 1 && pivotName ? pivotName : ref.name);
 		tables.appendChild(node);
 	}
 	let state = elements(root).find((node) => node.localName === 'state');
@@ -58,16 +59,22 @@ export function timelineCacheXml(cache: TimelineCache, pivotName: string, tabId:
 	state.setAttribute('lastRefreshVersion', String(cache.lastRefreshVersion ?? 6));
 	state.setAttribute('pivotCacheId', String(cache.pivotCacheId));
 	state.setAttribute('filterType', cache.filterType ?? 'unknown');
-	for (const old of elements(state)) state.removeChild(old);
+	for (const old of elements(state))
+		if (
+			old.namespaceURI === root.namespaceURI &&
+			['selection', 'bounds'].includes(old.localName ?? '')
+		)
+			state.removeChild(old);
+	const tail = elements(state)[0] ?? null;
 	if (cache.selection) {
 		const selection = make('selection');
 		selection.setAttribute('startDate', cache.selection.start);
 		selection.setAttribute('endDate', cache.selection.end);
-		state.appendChild(selection);
+		state.insertBefore(selection, tail);
 	}
 	const bounds = make('bounds');
 	bounds.setAttribute('startDate', cache.bounds.start);
 	bounds.setAttribute('endDate', cache.bounds.end);
-	state.appendChild(bounds);
+	state.insertBefore(bounds, tail);
 	return XML_HEADER + buildXml(root);
 }

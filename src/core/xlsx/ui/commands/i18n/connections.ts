@@ -3,6 +3,12 @@
 import type { Translations } from './types';
 
 export const CONNECTION_STRINGS: Translations = {
+	'A linked name could not be resolved. The saved values were kept.': [
+		'Impossible de résoudre un nom lié. Les valeurs enregistrées ont été conservées.',
+		'Ein verknüpfter Name konnte nicht aufgelöst werden. Die gespeicherten Werte wurden beibehalten.',
+		'No se pudo resolver un nombre vinculado. Se conservaron los valores guardados.',
+		'无法解析链接的名称。已保留保存的值。',
+	],
 	'Get & Transform Data': [
 		'Récupérer et transformer des données',
 		'Daten abrufen und transformieren',
@@ -67,13 +73,62 @@ export const CONNECTION_STRINGS: Translations = {
 		'Este libro no tiene vínculos con otros archivos.',
 		'此工作簿没有指向其他文件的链接。',
 	],
-	'Updating values needs the host to provide the linked files. Use Change Source to choose a file.':
-		[
-			'La mise à jour des valeurs nécessite que l’hôte fournisse les fichiers liés. Utilisez Changer la source pour choisir un fichier.',
-			'Zum Aktualisieren der Werte muss der Host die verknüpften Dateien bereitstellen. Wählen Sie mit Quelle ändern eine Datei aus.',
-			'Para actualizar los valores el host debe proporcionar los archivos vinculados. Use Cambiar origen para elegir un archivo.',
-			'更新值需要宿主提供链接的文件。请使用“更改源”选择文件。',
-		],
+	'Choose the linked file to update its values.': [
+		'Choisissez le fichier lié pour actualiser ses valeurs.',
+		'Wählen Sie die verknüpfte Datei aus, um deren Werte zu aktualisieren.',
+		'Elija el archivo vinculado para actualizar sus valores.',
+		'选择链接的文件以更新其值。',
+	],
+	'Choose the linked file or use Change Source to select another workbook.': [
+		'Choisissez le fichier lié ou utilisez Changer la source pour sélectionner un autre classeur.',
+		'Wählen Sie die verknüpfte Datei aus oder verwenden Sie Quelle ändern für eine andere Arbeitsmappe.',
+		'Elija el archivo vinculado o use Cambiar origen para seleccionar otro libro.',
+		'请选择链接的文件，或使用“更改源”选择其他工作簿。',
+	],
+	'A linked formula needs recalculation. The saved values were kept.': [
+		'Une formule liée nécessite un nouveau calcul. Les valeurs enregistrées ont été conservées.',
+		'Eine verknüpfte Formel muss neu berechnet werden. Die gespeicherten Werte wurden beibehalten.',
+		'Es necesario recalcular una fórmula vinculada. Se conservaron los valores guardados.',
+		'需要重新计算链接的公式。已保留保存的值。',
+	],
+	'Some linked sheets could not be updated. The saved values were kept.': [
+		'Certaines feuilles liées n’ont pas pu être actualisées. Les valeurs enregistrées ont été conservées.',
+		'Einige verknüpfte Blätter konnten nicht aktualisiert werden. Die gespeicherten Werte wurden beibehalten.',
+		'No se pudieron actualizar algunas hojas vinculadas. Se conservaron los valores guardados.',
+		'无法更新部分链接的工作表。已保留保存的值。',
+	],
+	'The workbook changed during refresh. Refresh again to use the current data.': [
+		'Le classeur a changé pendant l’actualisation. Relancez-la pour utiliser les données actuelles.',
+		'Die Arbeitsmappe wurde während der Aktualisierung geändert. Aktualisieren Sie die Daten erneut.',
+		'El libro cambió durante la actualización. Vuelva a actualizar para usar los datos actuales.',
+		'刷新期间工作簿发生了更改。请再次刷新以使用当前数据。',
+	],
+	'Check Status': ['Vérifier l’état', 'Status prüfen', 'Comprobar estado', '检查状态'],
+	'Open Source': ['Ouvrir la source', 'Quelle öffnen', 'Abrir origen', '打开源文件'],
+	'Source available.': [
+		'Source disponible.',
+		'Quelle verfügbar.',
+		'Origen disponible.',
+		'源文件可用。',
+	],
+	'The source has no visible sheets.': [
+		'Le classeur source n’a aucune feuille visible.',
+		'Die Quelldatei enthält keine sichtbaren Blätter.',
+		'El libro de origen no tiene hojas visibles.',
+		'源工作簿没有可见工作表。',
+	],
+	'Missing sheets in {file}: {sheets}': [
+		'Feuilles manquantes dans {file} : {sheets}',
+		'Fehlende Blätter in {file}: {sheets}',
+		'Faltan hojas en {file}: {sheets}',
+		'{file} 中缺少以下工作表：{sheets}',
+	],
+	'Selected file is readable: {file}': [
+		'Le fichier sélectionné est lisible : {file}',
+		'Die ausgewählte Datei ist lesbar: {file}',
+		'Se puede leer el archivo seleccionado: {file}',
+		'可读取选定的文件：{file}',
+	],
 	'Update Values': [
 		'Mettre à jour les valeurs',
 		'Werte aktualisieren',
@@ -142,6 +197,24 @@ export const CONNECTION_STRINGS: Translations = {
 		'Geben Sie die zu verknüpfende Datei ein.',
 		'Escriba el archivo al que vincular.',
 		'请输入要链接的文件。',
+	],
+	'The linked workbook update is too large. The saved values were kept.': [
+		'La mise à jour du classeur lié est trop volumineuse. Les valeurs enregistrées ont été conservées.',
+		'Die Aktualisierung der verknüpften Arbeitsmappe ist zu groß. Die gespeicherten Werte wurden beibehalten.',
+		'La actualización del libro vinculado es demasiado grande. Se conservaron los valores guardados.',
+		'链接工作簿的更新过大。已保留保存的值。',
+	],
+	'This link has no unique workbook source.': [
+		'Ce lien n’a pas de classeur source unique.',
+		'Dieser Verknüpfung ist keine eindeutige Quellarbeitsmappe zugeordnet.',
+		'Este vínculo no tiene un libro de origen único.',
+		'该链接没有唯一的源工作簿。',
+	],
+	'Update the linked values before breaking this link. Some formulas have no saved result.': [
+		'Actualisez les valeurs liées avant de rompre ce lien. Certaines formules n’ont aucun résultat enregistré.',
+		'Aktualisieren Sie vor dem Trennen die verknüpften Werte. Für einige Formeln ist kein Ergebnis gespeichert.',
+		'Actualice los valores vinculados antes de romper el vínculo. Algunas fórmulas no tienen un resultado guardado.',
+		'断开此链接前请更新链接值。部分公式没有保存的结果。',
 	],
 	'The link does not exist.': [
 		'Le lien n’existe pas.',
@@ -399,19 +472,20 @@ export const CONNECTION_STRINGS: Translations = {
 		'Los vínculos y las conexiones no se pueden cambiar mientras el libro está compartido.',
 		'工作簿共享期间无法更改链接和连接。',
 	],
-	'A chart or table in this workbook reads this link or a later one, so the link cannot be broken here.':
+	'A chart, table or pivot cache needs this link or a later one and cannot be converted without losing data.':
 		[
-			'Un graphique ou un tableau de ce classeur utilise ce lien ou un lien suivant ; le lien ne peut donc pas être rompu ici.',
-			'Ein Diagramm oder eine Tabelle dieser Arbeitsmappe verwendet diese oder eine spätere Verknüpfung, daher kann sie hier nicht getrennt werden.',
-			'Un gráfico o una tabla de este libro usa este vínculo o uno posterior, por lo que no se puede romper aquí.',
-			'此工作簿中的图表或表格使用了此链接或其后的链接，因此无法在此断开。',
+			'Un graphique, un tableau ou un cache de tableau croisé dynamique utilise ce lien ou un lien suivant. La conversion entraînerait une perte de données.',
+			'Ein Diagramm, eine Tabelle oder ein PivotCache benötigt diese oder eine spätere Verknüpfung. Bei der Konvertierung gingen Daten verloren.',
+			'Un gráfico, una tabla o una caché de tabla dinámica necesita este vínculo o uno posterior. La conversión provocaría una pérdida de datos.',
+			'图表、表格或数据透视表缓存需要此链接或其后的链接，转换会导致数据丢失。',
 		],
-	'A PivotTable or the data model uses this connection, so it cannot be deleted here.': [
-		'Un tableau croisé dynamique ou le modèle de données utilise cette connexion ; elle ne peut donc pas être supprimée ici.',
-		'Eine PivotTable oder das Datenmodell verwendet diese Verbindung, daher kann sie hier nicht gelöscht werden.',
-		'Una tabla dinámica o el modelo de datos usa esta conexión, por lo que no se puede eliminar aquí.',
-		'数据透视表或数据模型正在使用此连接，因此无法在此删除。',
-	],
+	'Another part of this workbook depends on this connection. Keep its name and connection settings.':
+		[
+			'Un autre élément de ce classeur utilise cette connexion. Conservez son nom et ses paramètres.',
+			'Ein anderer Teil dieser Arbeitsmappe verwendet diese Verbindung. Behalten Sie ihren Namen und ihre Einstellungen bei.',
+			'Otra parte de este libro utiliza esta conexión. Conserve su nombre y configuración.',
+			'此工作簿的其他部分依赖此连接。请保留连接名称和设置。',
+		],
 	'The data has a different number of columns than the query table, which this editor cannot change.':
 		[
 			'Les données ont un nombre de colonnes différent de celui de la table de requête, que cet éditeur ne peut pas modifier.',

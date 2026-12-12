@@ -22,9 +22,15 @@ export interface EdgeView {
 	color: string;
 }
 
+export interface CellGradient {
+	stops: { position: number; color: string }[];
+	degree: number;
+	path?: { left: number; top: number; right: number; bottom: number };
+}
+
 export type FillView =
 	| { background: string }
-	| { gradient: string /* css */ }
+	| { gradient: string /* css */; paint?: CellGradient }
 	| { pattern: PatternType; fg: string; bg: string };
 
 export interface BordersView {

@@ -2,26 +2,20 @@
 // bar, group box, label). The drawing part holds each control as an `mc:AlternateContent` anchor
 // around a hidden shape; the sheet's `<controls>` link the shape id to a `formControlPr` part, and
 // the legacy VML drawing holds the caption. The XML of every part is kept verbatim for saving.
+import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import { EMU_PER_PIXEL, TWIPS_PER_POINT } from '../../units/constants';
 import { NS, elements, first, parseXml, relAttr, type XmlElement } from '../../xml/index';
 import { MAX_COL, MAX_ROW } from '../address';
 import type { DrawingAnchor, DrawingObject, FormControlObject, Worksheet } from '../model';
-import type { FormControlType } from '../model-shapes';
 import type { SourceIndex } from './package';
+import {
+	buttonAssignment,
+	combineAssignment,
+	formControlType,
+	legacyFormControls,
+} from './form-button';
 import { att, boolAttr, selfContainedXml, xFirst } from './xml-util';
-
-const TYPES: Record<string, FormControlType> = {
-	checkbox: 'checkbox',
-	radio: 'radio',
-	drop: 'dropdown',
-	list: 'list',
-	button: 'button',
-	spin: 'spin',
-	scroll: 'scroll',
-	gbox: 'groupBox',
-	label: 'label',
-	edit: 'edit',
-};
+import { ACTIVEX_CONTENT, readActiveX } from './active-x';
 
 /** Reads a drawing-level `mc:AlternateContent` anchor that holds a form control shape. */
 export function readFormControlFrame(
@@ -43,8 +37,10 @@ export function readFormControlFrame(
 	const shapeId = Number(att(cNvPr, 'id'));
 	if (!Number.isFinite(shapeId)) return undefined;
 	const name = att(cNvPr, 'name');
+	const assigned = att(shape, 'macro');
 	return {
 		kind: 'formControl',
+		...(assigned ? { assignedMacro: buttonAssignment(assigned) } : {}),
 		anchor: anchorOf(anchorEl),
 		shapeId,
 		controlType: 'other',
@@ -63,7 +59,7 @@ function readProps(control: FormControlObject, xml: string): void {
 	const props = parseXml(xml, { label: 'XLSX form control' }).documentElement;
 	// Own type names only, so `objectType="constructor"` is an unknown type.
 	const type = (att(props, 'objectType') ?? '').toLowerCase();
-	control.controlType = (Object.hasOwn(TYPES, type) ? TYPES[type] : undefined) ?? 'other';
+	control.controlType = formControlType(type);
 	const link = att(props, 'fmlaLink');
 	if (link) control.linkedCell = link;
 	const range = att(props, 'fmlaRange');
@@ -109,6 +105,10 @@ function vmlShape(vml: string, shapeId: number): string | undefined {
 function vmlControlAnchor(shape: string): DrawingAnchor | undefined {
 	const raw = /<([\w.-]+:)?Anchor\b[^>]*>([-,+\d\s]+)<\/\1Anchor\s*>/.exec(shape)?.[2];
 	if (!raw) return undefined;
+	return parseVmlAnchor(raw);
+}
+
+export function parseVmlAnchor(raw: string): DrawingAnchor | undefined {
 	const values = raw.split(',').map((value) => value.trim());
 	if (values.length !== 8 || values.some((value) => !/^[+-]?\d+$/.test(value))) return undefined;
 	const marker = ([col, x, row, y]: number[]): DrawingAnchor['from'] | undefined => {
@@ -166,22 +166,6 @@ function captionFontInBox(box: string): FormControlObject['captionFont'] {
 	return family || sizePt ? { ...(family && { family }), ...(sizePt && { sizePt }) } : undefined;
 }
 
-const ACTIVEX_NS = 'http://schemas.microsoft.com/office/2006/activeX';
-
-/** The class id of an ActiveX control part (`ax:ocx`), '' without one; undefined for other parts. */
-function activeXClass(xml: string): string | undefined {
-	// The parsed root's namespace decides, not the text.
-	if (!xml.includes('ocx')) return undefined;
-	let root: XmlElement;
-	try {
-		root = parseXml(xml, { label: 'XLSX ActiveX control' }).documentElement;
-	} catch {
-		return undefined;
-	}
-	if (root.namespaceURI !== ACTIVEX_NS || root.localName !== 'ocx') return undefined;
-	return root.getAttributeNS(ACTIVEX_NS, 'classid') || root.getAttribute('classid') || '';
-}
-
 /**
  * Completes the form controls found in the drawing with the type and state of their
  * `formControlPr` part and their VML caption. A control the sheet does not list stays `other`.
@@ -192,37 +176,97 @@ export function attachFormControls(
 	root: XmlElement,
 	sheet: Worksheet,
 	legacyDrawing: XmlElement | undefined,
+	maxElements?: number,
 ): void {
 	const controls = sheet.drawings.filter(
 		(object): object is FormControlObject => object.kind === 'formControl',
 	);
-	if (!controls.length) return;
+	if (!controls.length && !legacyDrawing) return;
 	const rels = source.rels(sheetPart);
 	const parts = new Map<number, string>();
 	const previews = new Map<number, string>();
 	const keepOffPaper = new Set<number>();
+	const assignments = new Map<number, string | null>();
+	const names = new Map<number, string>();
 	for (const control of Array.from(root.getElementsByTagNameNS(NS.x, 'control'))) {
 		const shapeId = Number(att(control, 'shapeId'));
+		const name = att(control, 'name');
+		if (name) names.set(shapeId, name);
 		const rel = rels.get(relAttr(control, 'id') ?? '');
 		const target = rel ? source.target(sheetPart, rel) : undefined;
 		if (target) parts.set(shapeId, target);
 		const props = xFirst(control, 'controlPr');
+		const macro = att(props, 'macro');
+		if (macro) assignments.set(shapeId, combineAssignment(assignments.get(shapeId), macro));
 		// An ActiveX control's picture: what Excel shows while the control is not running.
 		const previewRel = rels.get(relAttr(props, 'id') ?? '');
-		const preview = previewRel ? source.target(sheetPart, previewRel) : undefined;
+		const preview =
+			previewRel?.type === RELATIONSHIP_TYPES.image && source.target(sheetPart, previewRel);
 		if (preview) previews.set(shapeId, preview);
 		if (boolAttr(props, 'print') === false) keepOffPaper.add(shapeId);
 	}
 	const vmlRel = legacyDrawing ? rels.get(relAttr(legacyDrawing, 'id') ?? '') : undefined;
 	const vmlPart = vmlRel ? source.target(sheetPart, vmlRel) : undefined;
 	const vml = vmlPart ? source.text(vmlPart) : undefined;
+	const byId = new Map(controls.map((control) => [control.shapeId, control]));
+	const originalIds = controls.map((control) => String(control.shapeId));
+	const legacy = vml ? legacyFormControls(vml, maxElements) : undefined;
+	legacy?.notes.attach(sheet.comments);
+	for (const [shapeId, picture] of legacy?.pictures ?? []) {
+		const part = parts.get(shapeId);
+		if (!part || !vmlPart) continue;
+		const link = source.rels(vmlPart).get(picture.id);
+		const preview =
+			previews.get(shapeId) ||
+			(link?.type === RELATIONSHIP_TYPES.image && source.target(vmlPart, link));
+		if (preview) previews.set(shapeId, preview);
+		if (byId.has(shapeId) || source.contentType(part)?.toLowerCase() !== ACTIVEX_CONTENT) continue;
+		const data = readActiveX(source.text(part) ?? '');
+		const anchor = parseVmlAnchor(picture.anchor);
+		if (!data || !anchor) continue;
+		const name = names.get(shapeId);
+		sheet.drawings.push({
+			kind: 'formControl',
+			controlType: 'other',
+			...data.control,
+			shapeId,
+			anchor,
+			vmlOnly: true,
+			sourceXml: '',
+			...(name ? { name } : {}),
+			...(preview ? { preview: { partName: preview } } : {}),
+		});
+		originalIds.push(String(shapeId));
+	}
+	for (const button of legacy?.controls ?? []) {
+		const { id, assignment } = button;
+		if (assignment !== undefined)
+			assignments.set(id, combineAssignment(assignments.get(id), assignment));
+		if (byId.has(id) || parts.has(id)) continue;
+		const anchor = parseVmlAnchor(button.anchor);
+		if (!anchor) continue;
+		const assignedMacro = assignments.get(id);
+		sheet.drawings.push({
+			kind: 'formControl',
+			...button.state,
+			shapeId: id,
+			anchor,
+			sourceXml: '',
+			vmlOnly: true,
+			caption: button.caption,
+			...(assignedMacro !== undefined ? { assignedMacro } : {}),
+			...(button.noPrint ? { printObject: false } : {}),
+		});
+		originalIds.push(String(id));
+	}
+	if (originalIds.length) sheet.preserved.set('source:controlIds', originalIds);
 	for (const control of controls) {
 		const part = parts.get(control.shapeId);
 		const xml = part ? source.text(part) : undefined;
-		const activeX = xml ? activeXClass(xml) : undefined;
+		const activeX = xml ? readActiveX(xml) : undefined;
 		if (activeX !== undefined) {
 			// The control part is the ActiveX persistence, kept verbatim; nothing here runs it.
-			control.activeX = activeX ? { classId: activeX } : {};
+			Object.assign(control, activeX.control);
 			const preview = previews.get(control.shapeId);
 			if (preview) control.preview = { partName: preview };
 		} else if (part && xml) {
@@ -234,6 +278,11 @@ export function attachFormControls(
 			}
 		}
 		const shape = vml ? vmlShape(vml, control.shapeId) : undefined;
+		if (control.controlType === 'button' && !control.activeX) {
+			const assignment = assignments.get(control.shapeId);
+			if (assignment !== undefined)
+				control.assignedMacro = combineAssignment(control.assignedMacro, assignment);
+		} else delete control.assignedMacro;
 		const box = shape && vmlTextBox(shape);
 		const caption = box && captionInBox(box);
 		if (caption) control.caption = caption;

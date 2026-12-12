@@ -1,5 +1,6 @@
 import { MAX_COL, MAX_ROW, rangeSize } from '../address';
 import { getValue } from '../cells';
+import { categoryValue } from '../chart-label';
 import { resolveSparklineRange } from '../layout/sparkline-data';
 import type { CellValue, ChartObject, Workbook, Worksheet } from '../model';
 import { chartSpaceWithSeries } from '../edit/chart-space-series';
@@ -32,15 +33,6 @@ function referenceValues(
 		for (let col = range.start.col; col <= range.end.col; col++)
 			values.push(getValue(target.sheet, row, col));
 	return values;
-}
-
-/** Chart text keeps numeric categories and spells out blanks, logicals and cell errors. */
-function categoryValue(value: CellValue): string | number {
-	if (value === null) return '';
-	if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
-	if (typeof value === 'object') return value.error;
-	if (typeof value === 'number' && !Number.isFinite(value)) return '';
-	return value;
 }
 
 /**

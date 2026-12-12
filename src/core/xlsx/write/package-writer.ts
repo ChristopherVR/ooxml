@@ -1,4 +1,8 @@
 import { keepCompressedMedia } from '../../opc/zip-save';
+import { partNameKey } from '../../opc/part-names';
+import { relativePartTarget } from '../../opc/clone-part-graph';
+import { ownsRelationshipTarget } from '../../opc/part-ownership';
+import { buildXml, elements, parseXml } from '../../xml/index';
 import type JSZip from 'jszip';
 import {
 	buildContentTypesXml,
@@ -68,7 +72,27 @@ export class PackageWriter {
 	 * (a copy) gets a part of its own.
 	 */
 	inkOwners = new Map<string, object>();
+	private readonly embeddedOwners = new Set<string>();
+	/** Each object owns its package. The preview image may still be shared. */
+	embeddedPart(name: string, mime: string): string {
+		const bytes = this.source?.bytes(name);
+		if (!bytes?.length) throw new Error(`Missing embedded document ${name}.`);
+		const key = partNameKey(name);
+		if (!this.embeddedOwners.has(key) && (!this.has(name) || this.keepsOriginal(name))) {
+			this.embeddedOwners.add(key);
+			if (!this.has(name)) this.add(name, bytes, mime);
+			return name;
+		}
+		const ext = /\.[a-z0-9]+$/i.exec(name)?.[0] ?? '.bin';
+		const part = this.uniqueName(
+			(n) => `xl/embeddings/oleObject${n}${ext}`,
+			new Set(this.source?.parts.keys()),
+		);
+		this.add(part, bytes, mime);
+		return part;
+	}
 	private readonly parts = new Map<string, Uint8Array | string>();
+	private readonly storedNames = new Map<string, string>();
 	private readonly types = new Map<string, string>();
 	/** Output parts still holding the source bytes of a carried part (output name to source name). */
 	private readonly verbatim = new Map<string, string>();
@@ -94,6 +118,11 @@ export class PackageWriter {
 	}
 
 	add(partName: string, data: Uint8Array | string, contentType?: string): void {
+		const key = partNameKey(partName);
+		const stored = this.storedNames.get(key);
+		if (stored && stored !== partName)
+			throw new Error(`Conflicting Excel part names: ${stored} and ${partName}.`);
+		this.storedNames.set(key, partName);
 		this.verbatim.delete(partName);
 		this.parts.set(partName, data);
 		const type = contentType ?? this.source?.contentType(partName);
@@ -114,34 +143,77 @@ export class PackageWriter {
 	uniqueName(pattern: (n: number) => string, reserved?: ReadonlySet<string>): string {
 		for (let n = 1; ; n++) {
 			const name = pattern(n);
-			if (!this.parts.has(name) && !reserved?.has(name)) return name;
+			if (
+				!this.storedNames.has(partNameKey(name)) &&
+				!reserved?.has(name) &&
+				!reserved?.has(this.source?.actual(name) ?? name)
+			)
+				return name;
 		}
 	}
 
-	/**
-	 * Copies a source part byte for byte, with its relationships and, recursively, every
-	 * internal part they reference that has not been written yet.
-	 */
+	/** Copy a dependency graph without consuming call stack on long chains. Only change
+	 * relationship XML if a copied part needs to point at a different relative location. */
 	carry(partName: string, as = partName): void {
 		const source = this.source;
-		if (!source || !source.has(partName) || this.parts.has(as)) return;
-		const bytes = source.deferred(partName) ? NOT_INFLATED : source.bytes(partName);
-		if (!bytes) return;
-		this.add(as, bytes, source.contentType(partName));
-		this.verbatim.set(as, partName);
-		const relsPart = relationshipsPartFor(partName);
-		const relsBytes = source.bytes(relsPart);
-		if (!relsBytes) return;
-		this.add(relationshipsPartFor(as), relsBytes, CONTENT_TYPES.rels);
-		for (const rel of source.rels(partName).values()) {
-			const target = source.target(partName, rel);
-			if (target) this.carry(target);
+		if (!source || this.parts.has(as)) return;
+		const pending = [{ from: partName, to: as }];
+		const copies = new Map([[partName, as]]);
+		for (const { from, to } of pending) {
+			if (this.parts.has(to) || !source.has(from)) continue;
+			const bytes = source.deferred(from) ? NOT_INFLATED : source.bytes(from);
+			if (!bytes) continue;
+			this.add(to, bytes, source.contentType(from));
+			this.verbatim.set(to, from);
+			const relsPart = source.actual(relationshipsPartFor(from));
+			const relsBytes = source.bytes(relsPart);
+			if (!relsBytes) continue;
+			const output = from === to ? relsPart : relationshipsPartFor(to);
+			const updates = new Map<string, string>();
+			for (const rel of source.rels(from).values()) {
+				const target = source.target(from, rel);
+				if (!target) continue;
+				let destination = from === to ? target : copies.get(target);
+				// A control's binary persistence belongs to that instance. Images can be shared.
+				if (
+					!destination &&
+					rel.type.endsWith('/activeXControlBinary') &&
+					ownsRelationshipTarget(from, rel)
+				) {
+					if (!source.has(target)) throw new Error('Cannot copy a control with missing storage.');
+					destination = this.uniqueName(
+						(n) => `xl/activeX/activeX${n}.bin`,
+						new Set([...source.parts.keys(), ...copies.values()]),
+					);
+					copies.set(target, destination);
+				}
+				destination ??= target;
+				if (source.target(to, rel) !== destination)
+					updates.set(rel.id, relativePartTarget(to, destination));
+				if (!this.parts.has(destination)) pending.push({ from: target, to: destination });
+			}
+			if (updates.size) {
+				const doc = parseXml(source.text(relsPart)!);
+				for (const node of elements(doc.documentElement)) {
+					const target = updates.get(node.getAttribute('Id') ?? '');
+					if (node.localName === 'Relationship' && target) node.setAttribute('Target', target);
+				}
+				this.add(output, buildXml(doc), CONTENT_TYPES.rels);
+			} else {
+				this.add(output, relsBytes, CONTENT_TYPES.rels);
+				this.verbatim.set(output, relsPart);
+			}
 		}
 	}
 
 	/** Carried parts written byte for byte so far, as [output name, source name] pairs. */
 	carriedParts(): [output: string, source: string][] {
 		return [...this.verbatim];
+	}
+
+	/** True for an original part still in place, including a deferred compressed entry. */
+	keepsOriginal(partName: string): boolean {
+		return this.verbatim.get(partName) === partName;
 	}
 
 	/** Replaces a part's content, keeping its content type. */

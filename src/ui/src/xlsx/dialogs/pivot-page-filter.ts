@@ -1,4 +1,6 @@
 import {
+	formatValue,
+	pivotDateFormat,
 	pivotPageItems,
 	pivotPageItemLabel,
 	type PivotPageFilter,
@@ -10,7 +12,8 @@ import { field, select } from './fields';
 export function pivotPageControls(
 	ctx: EditorContext,
 	initial: PivotPageFilter | undefined,
-	data: () => Pick<PivotTable, 'fields' | 'records'>,
+	data: () => Pick<PivotTable, 'fields' | 'records' | 'dateFields' | 'dateFormats'>,
+	date1904 = false,
 ) {
 	const source = select(ctx, [['', '(None)']], initial?.field ?? '');
 	const item = select(ctx, [['', '(All)']], '');
@@ -24,13 +27,19 @@ export function pivotPageControls(
 		if (changed) {
 			recordSource = current;
 			itemField = source.value;
-			values = source.value ? pivotPageItems(data(), source.value) : [];
+			const report = data();
+			values = source.value ? pivotPageItems(report, source.value) : [];
+			const dateFormat = report.dateFields?.includes(source.value)
+				? pivotDateFormat(report, source.value)
+				: undefined;
+			const caption = (value: CellValue) =>
+				dateFormat && typeof value === 'number'
+					? formatValue(value, dateFormat, { date1904 }).text
+					: String(pivotPageItemLabel(value));
 			item.replaceChildren();
 			for (const [value, label, placeholder] of [
 				['', '(All)', true] as const,
-				...values.map(
-					(v, i) => [String(i), String(pivotPageItemLabel(v)), v === null || v === ''] as const,
-				),
+				...values.map((v, i) => [String(i), caption(v), v === null || v === ''] as const),
 			]) {
 				const option = ctx.host.ownerDocument.createElement('option');
 				option.value = value;

@@ -8,6 +8,7 @@ import type {
 } from '../model';
 import { pivotRowFields, pivotValueKey } from './data';
 import { pivotColumnFields } from './axes';
+import { pivotDateFilters } from './date-filters';
 import {
 	dateConditionMatches,
 	isDateCondition,
@@ -71,6 +72,15 @@ export const pivotConditions = (
 export const conditionField = (pivot: Pick<PivotTable, 'rowField'>, c: PivotCondition): string =>
 	c.field ?? pivot.rowField;
 
+/** Timelines and ordinary date filters can coexist on different fields of a report. */
+export function supportsTimelineField(pivot: PivotTable, field: string): boolean {
+	return (
+		!!pivot.dateFields?.includes(field) &&
+		pivot.pageFilter?.field !== field &&
+		pivotConditions(pivot).every((c) => isDateCondition(c) && conditionField(pivot, c) !== field)
+	);
+}
+
 /** The filter on one row field, if any. */
 export const pivotFieldCondition = (
 	pivot: Pick<PivotTable, 'condition' | 'moreConditions' | 'rowField'>,
@@ -101,15 +111,9 @@ export function pivotConditionPatch(
 }
 
 export function supportsPivotCondition(pivot: PivotTable): boolean {
-	return !(
-		pivot.pageFilter ||
-		pivot.dateFilter ||
-		pivot.dateGroups?.length ||
-		pivot.fieldGroups?.length ||
-		pivot.itemFilters?.length ||
-		pivot.slicerCacheId !== undefined ||
-		pivot.calculatedField
-	);
+	// A row label is evaluated after grouping and report/item filters. A connected
+	// slicer additionally needs its own visible item set rebuilt from the report.
+	return !pivot.dateFilter && pivot.slicerCacheId === undefined && !pivot.calculatedField;
 }
 
 const MAX_TOP = 2147483647;
@@ -119,7 +123,7 @@ function validateCondition(pivot: PivotTable, c: PivotCondition, rows: string[])
 		const field = conditionField(pivot, c);
 		if (!pivotDateFilterFields(pivot, [...rows, ...pivotColumnFields(pivot)]).includes(field))
 			throw new Error('Choose a date field on the rows or columns of the PivotTable to filter.');
-		if (pivot.dateFilter?.field === field)
+		if (pivotDateFilters(pivot).some((range) => range.field === field))
 			throw new Error('A field filtered by a timeline cannot also take a date filter.');
 		validateDateCondition(c);
 		return;
@@ -294,10 +298,14 @@ function applyOne(pivot: PivotTable, records: CellValue[][], c: PivotCondition):
 	);
 }
 
-/** The records left after every label, value and Top 10 filter, in filter order. */
-export function applyPivotCondition(pivot: PivotTable): PivotTable {
+/** Date conditions target original serials. Label and value filters target displayed
+ * groups and calculated items, which need not have a source date of their own. */
+export function applyPivotCondition(
+	pivot: PivotTable,
+	project: (source: PivotTable) => PivotTable = (source) => source,
+): PivotTable {
 	const conditions = pivotConditions(pivot);
-	if (!conditions.length) return pivot;
+	if (!conditions.length) return project(pivot);
 	// Date filters only drop records, so they work with every layout and filter.
 	if (conditions.some((c) => !isDateCondition(c)) && !supportsPivotCondition(pivot))
 		throw new Error('This PivotTable layout does not support caption or value filters.');
@@ -309,7 +317,10 @@ export function applyPivotCondition(pivot: PivotTable): PivotTable {
 		if (seen.has(name)) throw new Error('Each row field takes one label or value filter.');
 		seen.add(name);
 	}
-	let records = pivot.records;
-	for (const c of conditions) records = applyOne(pivot, records, c);
-	return { ...pivot, records };
+	let raw = pivot.records;
+	for (const c of conditions) if (isDateCondition(c)) raw = applyOne(pivot, raw, c);
+	const displayed = project(raw === pivot.records ? pivot : { ...pivot, records: raw });
+	let records = displayed.records;
+	for (const c of conditions) if (!isDateCondition(c)) records = applyOne(displayed, records, c);
+	return records === displayed.records ? displayed : { ...displayed, records };
 }

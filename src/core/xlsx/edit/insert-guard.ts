@@ -1,5 +1,6 @@
 import { MAX_COL, MAX_ROW, type CellRange, rangesIntersect } from '../address';
 import { isEmptyCell } from '../cells';
+import { pivotRegions } from '../pivot/regions';
 import type { Worksheet } from '../model';
 import { normalizeColumns } from './columns';
 import type { AxisShift } from './range-math';
@@ -10,7 +11,7 @@ import { hasPreservedOverflow } from './shift-preserved';
 /** Refuses an insertion that would discard cells or clip positioned metadata at the grid edge. */
 export function assertInsertFits(sheet: Worksheet, shift: AxisShift, band?: Band): void {
 	// Preflight before a shift snapshot: inverse restoration assumes cells already moved.
-	for (const pivot of sheet.pivotTables ?? []) {
+	for (const pivot of pivotRegions(sheet)) {
 		const start = pivot.location.start[shift.axis];
 		const end = pivot.location.end[shift.axis];
 		const other = shift.axis === 'row' ? 'col' : 'row';
@@ -22,7 +23,12 @@ export function assertInsertFits(sheet: Worksheet, shift: AxisShift, band?: Band
 			shift.count > 0
 				? shift.at > start && shift.at <= end
 				: shift.at <= end && shift.at - shift.count > start;
-		if (overlap || (partial && shift.at <= end))
+		const max = shift.axis === 'row' ? MAX_ROW : MAX_COL;
+		if (
+			overlap ||
+			(partial && shift.at <= end) ||
+			(shift.count > 0 && shift.at <= start && end + shift.count > max)
+		)
 			throw new Error('Cannot move or remove part of a PivotTable. Delete the PivotTable first.');
 	}
 	if (shift.count <= 0) return;
@@ -45,6 +51,10 @@ export function assertInsertFits(sheet: Worksheet, shift: AxisShift, band?: Band
 	const clipped = (range: CellRange): boolean =>
 		(!band || (range.start[other] >= band.lo && range.end[other] <= band.hi)) &&
 		range.start[shift.axis] >= first;
+	// Split ranges move their intersection with a band even when both ends lie outside it.
+	const clippedPiece = (range: CellRange): boolean =>
+		(!band || (range.start[other] <= band.hi && range.end[other] >= band.lo)) &&
+		range.start[shift.axis] >= first;
 	/** Uses the shared, translated insertion error for every kind of boundary content. */
 	const fail = (): never => {
 		throw new Error('Cannot insert cells: non-empty cells would be pushed off the sheet.');
@@ -64,11 +74,12 @@ export function assertInsertFits(sheet: Worksheet, shift: AxisShift, band?: Band
 		sheet.hyperlinks.some((h) => rangesIntersect(h.range, lost)) ||
 		sheet.merges.some((m) => rangesIntersect(m, lost)) ||
 		sheet.tables.some((t) => rangesIntersect(t.range, lost)) ||
-		sheet.dataValidations.some((rule) => rule.ranges.some(clipped)) ||
-		sheet.conditionalFormats.some((format) => format.ranges.some(clipped)) ||
+		sheet.dataValidations.some((rule) => rule.ranges.some(clippedPiece)) ||
+		sheet.conditionalFormats.some((format) => format.ranges.some(clippedPiece)) ||
+		sheet.ignoredErrors?.some((rule) => rule.ranges.some(clippedPiece)) ||
 		(sheet.autoFilter !== undefined && clipped(sheet.autoFilter.range)) ||
 		(sheet.pageSetup?.printArea !== undefined && clipped(sheet.pageSetup.printArea)) ||
-		hasPreservedOverflow(sheet, shift, clipped, !!band)
+		hasPreservedOverflow(sheet, shift, clippedPiece, !!band)
 	)
 		fail();
 	for (const { anchor } of sheet.drawings) {

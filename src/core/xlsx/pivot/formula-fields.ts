@@ -219,17 +219,6 @@ export function validatePivotFormulaFields(
 		done.add(name);
 	};
 	for (const field of list) visit(field.name);
-	// A number group replaces its field's values by bucket labels before the measures add up.
-	const grouped = new Set((pivot.fieldGroups ?? []).map(({ field }) => field.toUpperCase()));
-	if (
-		grouped.size &&
-		list.some((field) =>
-			[...compilePivotFormula(field.formula, names)!.refs.values()].some((ref) =>
-				grouped.has(ref.toUpperCase()),
-			),
-		)
-	)
-		throw new Error('A calculated field cannot use a grouped field.');
 }
 
 function scalar(value: Value): CellValue {

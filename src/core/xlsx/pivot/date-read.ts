@@ -44,27 +44,44 @@ export function readDateFormats(
 }
 
 /**
- * The timeline date range of a PivotTable: one `dateBetween` filter with two inclusive
- * `customFilter` bounds. Any other filter is preserved unsupported.
+ * One inclusive range per timeline field. Other filter combinations stay in the source part.
  */
-export function readDateFilter(
+export function readDateFilters(
 	root: XmlElement,
 	names: string[],
 	dateFields: string[],
 	date1904: boolean,
-): PivotDateFilter | undefined {
+): PivotDateFilter[] {
 	const list = first(root, 'filters', NS.x);
-	if (!list) return undefined;
-	const entries = children(list, 'filter', NS.x);
-	const filter = entries[0];
-	if (entries.length !== 1 || att(list, 'count') !== '1' || !filter)
-		throw new Error('Only one timeline filter is modeled');
+	if (!list) return [];
+	const all = children(list, 'filter', NS.x);
+	const entries = all.filter((filter) => filter.hasAttribute('name'));
+	if (
+		!all.length ||
+		elements(list).length !== all.length ||
+		entries.length > dateFields.length ||
+		Number(att(list, 'count') ?? all.length) !== all.length
+	)
+		throw new Error('Unsupported timeline filters');
+	const filters = entries.map((filter) => readRange(filter, names, dateFields, date1904));
+	if (new Set(filters.map((range) => range.field)).size !== filters.length)
+		throw new Error('Duplicate timeline field');
+	return filters;
+}
+
+function readRange(
+	filter: XmlElement,
+	names: string[],
+	dateFields: string[],
+	date1904: boolean,
+): PivotDateFilter {
 	const field = names[Number(att(filter, 'fld'))];
-	const columns = children(first(filter, 'autoFilter', NS.x) ?? list, 'filterColumn', NS.x);
+	const columns = children(first(filter, 'autoFilter', NS.x) ?? filter, 'filterColumn', NS.x);
 	const custom = first(columns[0], 'customFilters', NS.x);
 	const bounds = custom ? children(custom, 'customFilter', NS.x) : [];
 	if (
 		att(filter, 'type') !== 'dateBetween' ||
+		!/^\d+$/.test(att(filter, 'fld') ?? '') ||
 		!field ||
 		!dateFields.includes(field) ||
 		columns.length !== 1 ||
@@ -81,7 +98,13 @@ export function readDateFilter(
 		if (value === undefined) throw new Error('Unsupported pivot filter date');
 		return value;
 	});
-	if (start === undefined || end === undefined || start > end)
+	if (
+		start === undefined ||
+		end === undefined ||
+		start > end ||
+		!Number.isInteger(start) ||
+		(!Number.isInteger(end) && Math.round((end % 1) * 86_400) !== 86_399)
+	)
 		throw new Error('Unsupported pivot filter range');
-	return { field, start, end };
+	return { field, start: Math.floor(start), end: Math.floor(end) };
 }

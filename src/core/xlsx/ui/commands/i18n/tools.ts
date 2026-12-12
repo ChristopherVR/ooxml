@@ -626,6 +626,12 @@ export const TOOLS_STRINGS: Translations = {
 		'Una tabla no puede superponerse a otra tabla.',
 		'表不能与其他表重叠。',
 	],
+	'Cannot move the totals row without replacing existing data.': [
+		'Impossible de déplacer la ligne des totaux sans remplacer des données existantes.',
+		'Die Ergebniszeile kann nicht ohne Überschreiben vorhandener Daten verschoben werden.',
+		'No se puede mover la fila de totales sin reemplazar datos existentes.',
+		'无法在不替换现有数据的情况下移动汇总行。',
+	],
 	'A table cannot contain merged cells.': [
 		'Un tableau ne peut pas contenir de cellules fusionnées.',
 		'Eine Tabelle kann keine verbundenen Zellen enthalten.',

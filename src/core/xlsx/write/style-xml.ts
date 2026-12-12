@@ -37,7 +37,15 @@ export function fillXml(fill: Fill, differential = false): string {
 		const stops = fill.stops
 			.map((stop) => `<stop position="${stop.position}">${colorXml(stop.color)}</stop>`)
 			.join('');
-		return `<fill>${el('gradientFill', { type: fill.gradient === 'path' ? 'path' : undefined, degree: fill.degree }, stops)}</fill>`;
+		const attrs = {
+			type: fill.gradient === 'path' ? 'path' : undefined,
+			degree: fill.degree,
+			left: fill.left,
+			right: fill.right,
+			top: fill.top,
+			bottom: fill.bottom,
+		};
+		return `<fill>${el('gradientFill', attrs, stops)}</fill>`;
 	}
 	if (differential && fill.pattern === 'solid') {
 		const color = fill.fgColor ?? fill.bgColor;

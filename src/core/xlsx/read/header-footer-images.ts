@@ -34,10 +34,12 @@ function* vmlShapes(vml: string): Generator<{ attributes: string; data: string |
 export function readHeaderFooterImages(
 	source: SourceIndex,
 	sheetPart: string,
-	legacyHF: XmlElement | undefined,
+	legacyHF: XmlElement | string | undefined,
 ): Record<string, HeaderFooterImage> | undefined {
 	if (!legacyHF) return undefined;
-	const rel = source.rels(sheetPart).get(relAttr(legacyHF, 'id') ?? '');
+	const rel = source
+		.rels(sheetPart)
+		.get(typeof legacyHF === 'string' ? legacyHF : (relAttr(legacyHF, 'id') ?? ''));
 	const vmlPart = rel ? source.target(sheetPart, rel) : undefined;
 	const vml = vmlPart ? source.text(vmlPart) : undefined;
 	if (!vmlPart || !vml) return undefined;

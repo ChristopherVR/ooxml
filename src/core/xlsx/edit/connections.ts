@@ -3,6 +3,7 @@
 // marked deleted. One undo step each.
 import type { DataConnection, DataConnections, Workbook } from '../model';
 import { readConnections } from '../links/connections-read';
+import { usesCubeConnection } from '../links/cube-connections';
 import type { EditContext } from './context';
 
 export type ConnectionProblem =
@@ -19,7 +20,8 @@ const MESSAGES: Record<ConnectionProblem, string> = {
 	'name-too-long': 'A connection name can have at most 255 characters.',
 	'name-taken': 'A connection with that name already exists.',
 	interval: 'Enter a whole number of minutes from 1 to 32767.',
-	'in-use': 'A PivotTable or the data model uses this connection, so it cannot be deleted here.',
+	'in-use':
+		'Another part of this workbook depends on this connection. Keep its name and connection settings.',
 };
 
 export const connectionMessage = (problem: ConnectionProblem): string => MESSAGES[problem];
@@ -41,12 +43,30 @@ export interface ConnectionPatch {
 
 const MAX_DESCRIPTION = 4096;
 
+/** Compare against the loaded connection, so reverting a change restores the
+ * original spelling, defaults and each query's own refresh policy. */
+function edited(workbook: Workbook, connection: DataConnection): DataConnection {
+	const original = readConnections(workbook).find((item) => item.id === connection.id);
+	if (!original) throw new ConnectionError('missing');
+	const fields = [
+		'name',
+		'description',
+		'interval',
+		'refreshOnLoad',
+		'background',
+		'deleted',
+	] as const;
+	const editedFields = fields.filter((key) => original[key] !== connection[key]);
+	return editedFields.length ? { ...connection, changed: true, editedFields } : original;
+}
+
 const stateOf = (workbook: Workbook): DataConnections =>
 	workbook.dataConnections ?? { connections: readConnections(workbook), removedIds: [] };
 
 function find(workbook: Workbook, id: number): DataConnection {
-	const found = stateOf(workbook).connections.find((c) => c.id === id && !c.deleted);
-	if (!found) throw new ConnectionError('missing');
+	const matches = stateOf(workbook).connections.filter((c) => c.id === id);
+	const found = matches[0];
+	if (!found || matches.length !== 1 || found.deleted) throw new ConnectionError('missing');
 	return found;
 }
 
@@ -67,6 +87,11 @@ export function setConnectionProperties(
 			(c) => c.id !== id && !c.deleted && c.name.toLowerCase() === name.toLowerCase(),
 		);
 		if (taken) throw new ConnectionError('name-taken');
+		if (
+			name !== current.name &&
+			(current.usedElsewhere || usesCubeConnection(workbook, current.name))
+		)
+			throw new ConnectionError('in-use');
 		next.name = name;
 	}
 	if (patch.description !== undefined) {
@@ -83,12 +108,12 @@ export function setConnectionProperties(
 		else next.interval = patch.interval;
 	}
 	if (JSON.stringify(next) === JSON.stringify(current)) return false;
-	next.changed = true;
+	const updated = edited(workbook, next);
 	ctx.run('Connection properties', 'view', [{ kind: 'meta' }], () => {
 		const state = stateOf(workbook);
 		workbook.dataConnections = {
 			...state,
-			connections: state.connections.map((c) => (c.id === id ? next : c)),
+			connections: state.connections.map((c) => (c.id === id ? updated : c)),
 		};
 	});
 	return true;
@@ -101,7 +126,8 @@ export function setConnectionProperties(
 export function deleteConnection(ctx: EditContext, id: number): 'removed' | 'marked' {
 	const { workbook } = ctx;
 	const current = find(workbook, id);
-	if (current.usedElsewhere) throw new ConnectionError('in-use');
+	if (current.usedElsewhere || usesCubeConnection(workbook, current.name))
+		throw new ConnectionError('in-use');
 	const inUse = current.queryTables.length > 0;
 	ctx.run('Delete connection', 'view', [{ kind: 'meta' }], () => {
 		const state = stateOf(workbook);
@@ -109,7 +135,7 @@ export function deleteConnection(ctx: EditContext, id: number): 'removed' | 'mar
 			? {
 					...state,
 					connections: state.connections.map((c) =>
-						c.id === id ? { ...c, deleted: true, changed: true } : c,
+						c.id === id ? edited(workbook, { ...c, deleted: true, refreshOnLoad: false }) : c,
 					),
 				}
 			: {

@@ -14,6 +14,7 @@ import { validatePivotPageFilter } from './page-filter';
 import { pivotFormulaField, validatePivotFormulaFields } from './formula-fields';
 import { validatePivotCalculatedItems } from './calculated-items';
 import { PIVOT_AGGREGATES } from './aggregates';
+import { pivotDateFieldsOf, pivotSourceDateFormats, roundDateRecords } from './dates';
 
 export { PIVOT_AGGREGATES };
 
@@ -45,6 +46,20 @@ export function pivotSourceData(
 		records.push(record);
 	}
 	return { source: data.source, fields, records };
+}
+
+/** Source choices for a new report use the same date precision and formats as its cache. */
+export function pivotPageSourceData(
+	workbook: Workbook,
+	sheet: number,
+	source: string,
+): Pick<PivotTable, 'fields' | 'records' | 'dateFields' | 'dateFormats'> {
+	const data = pivotSourceData(workbook, sheet, source);
+	const dateFields = pivotDateFieldsOf(workbook, sheet, data);
+	if (!dateFields.length) return data;
+	roundDateRecords(data, dateFields, workbook.date1904);
+	const dateFormats = pivotSourceDateFormats(workbook, sheet, data.source, data.fields, dateFields);
+	return { ...data, dateFields, dateFormats };
 }
 
 /** Type tags keep text "1", the number 1, booleans and blanks in distinct groups. */
@@ -136,6 +151,7 @@ export function validatePivotFields(
 		| 'pageFilter'
 		| 'itemFilters'
 		| 'dateFilter'
+		| 'moreDateFilters'
 		| 'dateFields'
 		| 'fieldGroups'
 		| 'records'
@@ -172,8 +188,6 @@ export function validatePivotFields(
 			pivot.moreColumnFields.some((name) => typeof name !== 'string'))
 	)
 		throw new Error('Choose valid PivotTable column fields.');
-	if (pivot.pageFilter && columns.length > 1)
-		throw new Error('Report filters support one column field.');
 	validateFieldSubtotals(pivot, [...rows, ...columns]);
 	const axisNames = pivotAxisFieldNames(pivot);
 	if (

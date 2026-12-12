@@ -28,6 +28,7 @@ export {
 } from './styles';
 export type { SlicerPatch, SlicerSourceRef } from '../edit/slicers';
 export {
+	pivotFilterConnections,
 	slicerConnections,
 	type SlicerConnection,
 	type SlicerConnectionRef,

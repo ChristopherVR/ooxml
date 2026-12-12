@@ -13,6 +13,7 @@ import {
 import type { EditorContext } from '../context';
 import { activeTable } from './contextual';
 import { target } from './util';
+import { supportsTimelineField } from '../../pivot/condition';
 
 export interface ActiveSlicer {
 	frame: SlicerFrameObject;
@@ -83,7 +84,7 @@ export function timelineSourceAt(
 ): { pivot: PivotTable; fields: string[] } | undefined {
 	const t = target(ctx);
 	const pivot = t ? pivotTableAt(t.ws, t.active) : undefined;
-	return pivot?.dateFields?.length && !pivot.condition
-		? { pivot, fields: [...pivot.dateFields] }
-		: undefined;
+	if (!pivot?.dateFields?.length) return undefined;
+	const fields = pivot.dateFields.filter((field) => supportsTimelineField(pivot, field));
+	return fields.length ? { pivot, fields } : undefined;
 }

@@ -165,12 +165,15 @@ export function buildShell(core: EditorCore): Shell {
 			core.savePassword = password;
 			core.recovery?.saved();
 			core.dirty.set(true);
+			emit(core.host, 'workbook-change', { workbook });
 			backstage.relocalize();
 		},
 		removePassword() {
-			if (core.readOnly) return;
+			if (core.readOnly || !core.workbook) return;
 			core.savePassword = undefined;
+			core.openedEncrypted = false;
 			core.dirty.set(true);
+			emit(core.host, 'workbook-change', { workbook: core.workbook });
 			backstage.relocalize();
 		},
 		share: {

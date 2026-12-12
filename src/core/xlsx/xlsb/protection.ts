@@ -26,25 +26,16 @@ const ACTIONS = [
 	'pivotTables',
 	'selectUnlockedCells',
 ] as const;
-const DEFAULT_ALLOWED = new Set([
-	'objects',
-	'scenarios',
-	'selectLockedCells',
-	'selectUnlockedCells',
-]);
 
-const legacyHash = (value: number): string | undefined =>
+export const legacyHash = (value: number): string | undefined =>
 	value ? value.toString(16).toUpperCase().padStart(4, '0') : undefined;
 
 /** The flags of a sheet protection record; `undefined` when the sheet is not protected. */
 function readFlags(cursor: Cursor): SheetProtection | undefined {
 	if (cursor.u32() !== 1) return undefined;
 	const allow: string[] = [];
-	for (const action of ACTIONS)
-		if (cursor.u32() === 1 && !DEFAULT_ALLOWED.has(action)) allow.push(action);
-	const protection: SheetProtection = { sheet: true };
-	if (allow.length) protection.allow = allow.sort();
-	return protection;
+	for (const action of ACTIONS) if (cursor.u32() === 1) allow.push(action);
+	return { sheet: true, allow: allow.sort() };
 }
 
 /** `BrtSheetProtection`. */
@@ -56,7 +47,7 @@ export function readSheetProtection(cursor: Cursor): SheetProtection | undefined
 }
 
 /** The hash, salt and algorithm of an agile password (`cbHash`/`cbSalt` blobs and a name). */
-function readAgile(cursor: Cursor, spinCount: number): ModernPasswordHash | undefined {
+export function readAgile(cursor: Cursor, spinCount: number): ModernPasswordHash | undefined {
 	const hash = cursor.bytes(cursor.u32());
 	const salt = cursor.bytes(cursor.u32());
 	const algorithmName = cursor.nullableWide();

@@ -48,6 +48,7 @@ export function headerPicture(
 	section: HeaderFooterSection,
 	variant: 'default' | 'first' | 'even',
 	scale: number,
+	metafiles?: import('./metafile-pictures').WorksheetMetafiles,
 ): HeaderPicture | undefined {
 	const image = images?.[headerFooterImageKey(kind, section, variant)];
 	const bytes = image && parts?.get(image.partName);
@@ -57,6 +58,7 @@ export function headerPicture(
 		resource = pdfPictureResource(bytes) ?? null;
 		resources.set(bytes, resource);
 	}
+	resource ??= metafiles?.get(bytes);
 	if (!resource) return undefined;
 	return {
 		resource,

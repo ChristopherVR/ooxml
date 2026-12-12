@@ -178,9 +178,17 @@ export interface EditSession {
 	setCellPictureAltText(sheet: number, at: CellAddress, text: string): boolean;
 	readonly workbook: Workbook;
 	readonly calc: CalcEngine;
+	/** Legacy array formulas intersecting a range, including those anchored outside it. */
+	arrayFormulas?(sheet: number, area: CellRange): readonly CellRange[];
 	setCellInput(sheet: number, row: number, col: number, text: string): void;
 	setCellValue(sheet: number, row: number, col: number, value: CellValue): void;
 	setRangeValues(sheet: number, at: CellAddress, values: CellValue[][]): void;
+	setRangeFormulas?(
+		sheet: number,
+		at: CellAddress,
+		values: CellValue[][],
+		options: import('./range-formulas').RangeFormulaOptions,
+	): void;
 	clearRange(sheet: number, range: CellRange, what: ClearWhat): void;
 	applyStyle(sheet: number, ranges: CellRange[], patch: StylePatch): void;
 	setBorders(sheet: number, range: CellRange, preset: BorderPreset, edge?: BorderEdge): void;
@@ -359,6 +367,18 @@ export interface EditSession {
 	): boolean;
 	/** Deletes the picture, chart or shape at `index` of the sheet's drawings. */
 	deleteDrawing(sheet: number, index: number): void;
+	/** Set a button's local procedure name, or clear its assignment with null. */
+	assignButtonMacro(sheet: number, index: number, procedure: string | null): void;
+	/** Commit immediately after a synchronous VBA module rename succeeds. */
+	prepareButtonMacroRename(
+		module: string,
+		newName: string,
+		procedures: readonly string[],
+	): () => void;
+	/** Attach document modules after the VBA editor creates the workbook's first project. */
+	bindNewVbaProject(): void;
+	/** Reattach edited document modules to blank tabs when undo is unavailable. */
+	recoverWorksheetModules?(): number;
 	/** Insert a local 3D model or Office document; returns its drawing index. */
 	insertLocalObject(sheet: number, input: import('./local-object').LocalObjectInsertion): number;
 	addWordArt(
@@ -554,6 +574,11 @@ export interface EditSession {
 	 * that name) and returns its guid. Refused when the workbook has tables, as in Excel.
 	 */
 	addCustomView(draft: CustomViewDraft): string;
+	/** Capture current filters, or rename a view by id. Replacing filters is explicit. */
+	saveNamedSheetView(sheet: number, name: string, id?: string, replaceFilters?: boolean): string;
+	/** Omit the id to return to the sheet's Default filters. */
+	showNamedSheetView(sheet: number, id?: string): void;
+	deleteNamedSheetView(sheet: number, id: string): void;
 	/** Applies a saved view to every sheet that recorded it. */
 	showCustomView(guid: string): void;
 	deleteCustomView(guid: string): void;

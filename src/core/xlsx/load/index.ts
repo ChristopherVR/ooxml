@@ -24,7 +24,12 @@ export {
 	type XlsbErrorCode,
 } from './errors';
 export { isEncryptedOoxmlPackage, type EncryptionOptions } from '../../crypto/index';
-export { LegacyXlsError, loadLegacyXls, type LegacyXlsErrorCode } from './legacy-xls';
+export {
+	LegacyXlsError,
+	loadLegacyXls,
+	saveLegacyXls,
+	type LegacyXlsErrorCode,
+} from './legacy-xls';
 export {
 	csvToWorkbook,
 	detectDelimiter,

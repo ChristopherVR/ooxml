@@ -2,6 +2,7 @@ import { LiteDeclinedError, NS, named, type XmlElement } from '../../xml/index';
 import { decodeXmlEntities } from '../../xml/lite-doc';
 import { normalizeXmlLineEndings } from '../../xml/line-endings';
 import type { PhoneticProperties, PhoneticRun, PhoneticText, RichTextRun } from '../model';
+import { PHONETIC_ALIGNMENTS, PHONETIC_TYPES } from '../phonetic';
 import { checkDataXml, DEFAULT_XLSX_LOAD_LIMITS, parseDataXml } from './limits';
 import { rootChildren } from './sheet-data-source';
 import { parseFont } from './style-parts';
@@ -13,14 +14,6 @@ export interface SharedString {
 	/** Phonetic guide runs (`rPh`) and `phoneticPr`, when the string has them. */
 	phonetic?: PhoneticText;
 }
-
-const PHONETIC_TYPES = [
-	'halfwidthKatakana',
-	'fullwidthKatakana',
-	'Hiragana',
-	'noConversion',
-] as const;
-const PHONETIC_ALIGNMENTS = ['noControl', 'left', 'center', 'distributed'] as const;
 
 /** The member of `allowed` that `value` spells, or undefined (unknown values are dropped). */
 const oneOf = <T extends string>(allowed: readonly T[], value: string | undefined) =>

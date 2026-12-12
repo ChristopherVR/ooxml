@@ -45,6 +45,7 @@ export async function prepareWorksheetPicture(
 	optimize: PdfOptimizeOptions,
 	onDownsampled?: () => void,
 	calcPrint = false,
+	metafiles?: import('./metafile-pictures').WorksheetMetafiles,
 ): Promise<WorksheetDrawing['paint'] | undefined> {
 	const vector = parts?.get(drawing.svgPartName ?? drawing.partName);
 	let svg =
@@ -67,6 +68,7 @@ export async function prepareWorksheetPicture(
 	}
 	const bytes = parts?.get(drawing.partName);
 	let image = bytes && pdfPictureResource(bytes);
+	if (!svg && !image && bytes) image = await metafiles?.prepare(bytes, box.w, box.h);
 	if (!svg && !image) return undefined;
 	const crop = drawing.crop;
 	// Calc stores PNG crop edges in whole hundredths of a millimetre of the source image.

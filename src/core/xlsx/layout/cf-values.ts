@@ -102,6 +102,7 @@ export interface RangeStats {
 	readonly min: number;
 	readonly max: number;
 	readonly average: number;
+	readonly populationDeviation: number;
 	/** Occurrences per {@link valueKey}. */
 	readonly counts: Map<string, number>;
 }
@@ -114,6 +115,7 @@ export function computeStats(
 	let min = 0;
 	let max = 0;
 	let average = 0;
+	let deviation: number | undefined;
 	let sorted: number[] | undefined;
 	let counts: Map<string, number> | undefined;
 	const scan = (): number[] => {
@@ -158,6 +160,15 @@ export function computeStats(
 		get average() {
 			scan();
 			return average;
+		},
+		get populationDeviation() {
+			if (deviation === undefined) {
+				const all = scan();
+				let squared = 0;
+				for (const value of all) squared += (value - average) ** 2;
+				deviation = all.length ? Math.sqrt(squared / all.length) : 0;
+			}
+			return deviation;
 		},
 		get counts() {
 			if (!counts) {

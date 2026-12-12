@@ -39,6 +39,7 @@ export interface SheetEntry {
 }
 
 export interface WorkbookPart {
+	codeName?: string;
 	sheets: SheetEntry[];
 	definedNames: DefinedName[];
 	date1904: boolean;
@@ -106,7 +107,9 @@ export function parseWorkbookPart(xml: string): WorkbookPart {
 		: undefined;
 	const oleSize = att(xFirst(root, 'oleSize'), 'ref');
 	const customViews = xFirst(root, 'customWorkbookViews');
+	const codeName = att(xFirst(root, 'workbookPr'), 'codeName');
 	return {
+		...(codeName ? { codeName } : {}),
 		...(customViews ? { customViews: readCustomWorkbookViews(customViews) } : {}),
 		...(oleSize ? { oleSize } : {}),
 		...(iterate ? { iterate } : {}),

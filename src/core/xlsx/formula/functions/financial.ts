@@ -1,16 +1,7 @@
 import type { CallContext } from '../context';
 import type { CellError } from '../../model';
-import { parseNumberText } from '../text-number';
-import {
-	chargeArrayCells,
-	chargeWork,
-	ERR,
-	fail,
-	isError,
-	Matrix,
-	RefValue,
-	type Value,
-} from '../values';
+import { xirrFlows, xirrRate } from './xirr';
+import { ERR, fail, isError, Matrix, RefValue, type Value } from '../values';
 import { collectNumbers, num, numeric, optNum, spec } from './helpers';
 import type { FunctionSpec } from './types';
 import { BOND_FUNCTIONS } from './bonds';
@@ -26,13 +17,6 @@ const C = 'Financial';
 
 const npv = (rate: number, values: number[]): number =>
 	values.reduce((acc, v, i) => acc + v / Math.pow(1 + rate, i + 1), 0);
-
-function datedFlows(ctx: CallContext, args: Value[]): { values: number[]; dates: number[] } {
-	return validateDatedFlows(
-		collectNumbers(ctx, [args[0] ?? null]),
-		collectNumbers(ctx, [args[1] ?? null]),
-	);
-}
 
 function validateDatedFlows(values: number[], serials: number[]) {
 	const dates = serials.map(Math.floor);
@@ -85,63 +69,6 @@ function xnpvFlows(ctx: CallContext, valuesArg: Value, datesArg: Value) {
 	if (isError(serials)) fail(serials);
 	if (!values || !serials) fail(ERR.NUM);
 	return validateDatedFlows(values, serials);
-}
-
-function xirrRange(ctx: CallContext, arg: Value | undefined) {
-	if (arg instanceof Matrix) return arg;
-	if (arg instanceof RefValue && arg.areas.length === 1) {
-		const area = arg.first!;
-		const { start, end } = area.range;
-		// Keep the existing sparse path for large ranges; it does not allocate every blank.
-		if ((end.row - start.row + 1) * (end.col - start.col + 1) <= 100_000) return ctx.toMatrix(arg);
-	}
-	return undefined;
-}
-
-function readXirrRange(matrix: Matrix, reference: boolean): number[] {
-	const result: number[] = [];
-	for (let row = 0; row < matrix.rows; row++) {
-		for (let col = 0; col < matrix.cols; col++) {
-			const value = matrix.get(row, col);
-			if (isError(value)) fail(value);
-			if (typeof value === 'number') result.push(value);
-			else if (reference && value === null) result.push(0);
-			else if (reference && typeof value === 'string') {
-				const number = parseNumberText(value);
-				if (number === undefined) fail(ERR.VALUE);
-				result.push(number);
-			} else fail(ERR.VALUE);
-		}
-	}
-	return result;
-}
-
-/** Read both schedules with their original positions intact. */
-function xirrFlows(ctx: CallContext, args: Value[]): { values: number[]; dates: number[] } {
-	const [valuesArg, datesArg] = args;
-	const valuesRange = xirrRange(ctx, valuesArg);
-	const datesRange = xirrRange(ctx, datesArg);
-	if (!valuesRange || !datesRange) return datedFlows(ctx, args);
-	// Interior blanks preserve pairing. A leading blank also affects Excel's root
-	// search; keep the existing path until that solver behavior is implemented.
-	if (
-		(valuesArg instanceof RefValue && valuesRange.get(0, 0) === null) ||
-		(datesArg instanceof RefValue && datesRange.get(0, 0) === null)
-	)
-		return datedFlows(ctx, args);
-	const count = valuesRange.rows * valuesRange.cols;
-	if (count === 0 || count !== datesRange.rows * datesRange.cols) fail(ERR.NUM);
-	chargeWork(count * 2);
-	chargeArrayCells(count * 2);
-	// Desktop Excel checks the date range's errors before those of the cash range.
-	const twoReferences = valuesArg instanceof RefValue && datesArg instanceof RefValue;
-	const checkedDates = twoReferences ? readXirrRange(datesRange, true) : undefined;
-	const values = readXirrRange(valuesRange, valuesArg instanceof RefValue);
-	const serials = checkedDates ?? readXirrRange(datesRange, datesArg instanceof RefValue);
-	const dates = serials.map(Math.floor);
-	const first = dates[0] as number;
-	if (dates.some((date, i) => date < 0 || (values[i] !== 0 && date < first))) fail(ERR.NUM);
-	return { values, dates };
 }
 
 const xnpv = (rate: number, values: number[], dates: number[]): number =>
@@ -284,11 +211,8 @@ export const FINANCIAL_FUNCTIONS: FunctionSpec[] = [
 		2,
 		3,
 		(args, ctx) => {
-			const { values, dates } = xirrFlows(ctx, args);
-			if (!values.some((v) => v > 0) || !values.some((v) => v < 0)) fail(ERR.NUM);
-			const guess = optNum(args, 2, 0.1);
-			if (guess <= -1) fail(ERR.NUM);
-			return solve((r) => xnpv(r, values, dates), guess);
+			const { values, times } = xirrFlows(ctx, args[0] ?? null, args[1] ?? null);
+			return xirrRate(values, times, optNum(args, 2, 0.1));
 		},
 		['any', 'any', 'value'],
 	),

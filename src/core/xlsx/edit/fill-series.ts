@@ -76,7 +76,7 @@ function matchTextNumber(text: string): string[] | null {
 }
 const QUARTER = /^(q|qtr|quarter)(\s?)([1-4])$/i;
 
-function textSeries(texts: string[]): SeriesGenerator | undefined {
+export function textSeries(texts: string[]): SeriesGenerator | undefined {
 	const lists = texts.map(listMatch);
 	const first = lists[0];
 	if (first && lists.every((m) => m && m.list === first.list)) {

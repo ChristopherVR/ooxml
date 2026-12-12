@@ -99,8 +99,12 @@ export function openSlicerSettings(ctx: EditorContext): Promise<boolean | undefi
 export function openReportConnections(ctx: EditorContext): Promise<boolean | undefined> {
 	const t = target(ctx);
 	const found = activeSlicer(ctx);
-	if (!t || !found || found.cache.source.kind !== 'pivot') return Promise.resolve(undefined);
-	const cache = found.cache.name;
+	const timeline = activeTimeline(ctx);
+	const cache =
+		timeline?.cache.name ?? (found?.cache.source.kind === 'pivot' ? found.cache.name : undefined);
+	if (!t || !cache) return Promise.resolve(undefined);
+	const book = t.session.workbook.slicers;
+	const ids = t.session.workbook.sheets.map((sheet) => sheet.sheetId);
 	const list = el(ctx, 'div', 'xve-checklist');
 	list.setAttribute('role', 'group');
 	list.setAttribute('aria-label', ctx.t('PivotTables'));
@@ -116,9 +120,25 @@ export function openReportConnections(ctx: EditorContext): Promise<boolean | und
 	return showDialog(ctx, {
 		name: 'report-connections',
 		heading: 'Report Connections',
-		body: [text(ctx, 'Select the PivotTables to connect to this slicer.'), list],
+		body: [
+			text(
+				ctx,
+				timeline
+					? 'Select the PivotTables to connect to this timeline.'
+					: 'Select the PivotTables to connect to this slicer.',
+			),
+			list,
+		],
 		opened: () => boxes[0]?.input.focus(),
 		submit: () => {
+			const current = target(ctx);
+			if (
+				current?.session !== t.session ||
+				current.workbook.slicers !== book ||
+				current.workbook.sheets.length !== ids.length ||
+				ids.some((id, i) => current.workbook.sheets[i]?.sheetId !== id)
+			)
+				throw new Error('The workbook changed. Reopen Report Connections.');
 			t.session.setSlicerConnections(
 				cache,
 				boxes

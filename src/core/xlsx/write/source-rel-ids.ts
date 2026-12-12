@@ -1,6 +1,7 @@
 // The relationship ids by which a source worksheet part points at its drawing and its legacy
 // (VML) drawing, found once per part without searching the cell data.
 import type { SourceIndex } from '../read/package';
+import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 
 /** The relationship ids a source worksheet part's `<drawing>` and `<legacyDrawing>` use. */
 export interface SourceRelIds {
@@ -22,8 +23,16 @@ export function sourceRelIds(source: SourceIndex, partName: string): SourceRelId
 	return { ...ids };
 }
 
-const DRAWING = /<(?:\w+:)?drawing\b[^>]*\br:id="([^"]+)"/;
-const LEGACY_DRAWING = /<(?:\w+:)?legacyDrawing\b[^>]*\br:id="([^"]+)"/;
+/** A worksheet can relate two VML drawings. Only legacyDrawing owns
+ * controls and notes. legacyDrawingHF belongs to headers and footers. */
+export function sourceVmlPart(source: SourceIndex, part: string): string | undefined {
+	const id = sourceRelIds(source, part).legacy;
+	const rel = id && source.rels(part).get(id);
+	return rel && rel.type === RELATIONSHIP_TYPES.vmlDrawing ? source.target(part, rel) : undefined;
+}
+
+const DRAWING = /<(?:\w+:)?drawing\b[^>]*\br:id\s*=\s*["']([^"']+)["']/;
+const LEGACY_DRAWING = /<(?:\w+:)?legacyDrawing\b[^>]*\br:id\s*=\s*["']([^"']+)["']/;
 
 /**
  * Finds the ids in the part's markup without searching its cell data, nearly all of a large

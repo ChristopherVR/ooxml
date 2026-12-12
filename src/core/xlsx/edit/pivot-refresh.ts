@@ -7,17 +7,25 @@ import {
 	validatePivotFields,
 } from '../pivot/data';
 import { normalizedPivotMeasures } from '../pivot/measures';
-import { pivotDateFieldExclusions, pivotDateFieldsOf, roundDateRecords } from '../pivot/dates';
+import { pivotDateFieldsOf, roundDateRecords } from '../pivot/dates';
 import { reconcileDateAxes } from '../pivot/date-axes';
 import { normalizedFieldSubtotals } from '../pivot/subtotals';
 import { pruneItemFilters } from '../pivot/item-filters';
 import { canonicalCalculatedItems, validatePivotCalculatedItems } from '../pivot/calculated-items';
-import { markDirty, pivotHasSlicers } from '../slicer/book';
-import { isDateCondition, pivotDateFilterFields } from '../pivot/date-condition';
+import { pivotHasSlicers, timelineOnPivot } from '../slicer/book';
+import { reconcilePivotConditions } from './pivot-conditions';
+import { pivotDateFilters, setPivotDateFilters } from '../pivot/date-filters';
+import { conditionField, pivotConditions } from '../pivot/condition';
 import { evaluatePivotDatePeriods, newCacheDateFields, setDateFormats } from './pivot-dates';
 import { sheetAt, type EditContext } from './context';
 import { checkName, pivotAt, writePivot } from './pivots';
-import { assertSharedCacheKept, pivotCacheSiblings } from './pivot-cache-group';
+import { syncSlicerFields } from './slicers';
+import {
+	assertPivotConnections,
+	pivotCacheSiblings,
+	sharedPivotChanges,
+	updateReportLinks,
+} from './pivot-cache-group';
 
 export { pivotCacheSiblings } from './pivot-cache-group';
 
@@ -29,7 +37,13 @@ export function refreshPivotTable(
 ): void {
 	const siblings = patch.source === undefined ? pivotCacheSiblings(ctx.workbook, s, name) : [];
 	rebuildPivotTable(ctx, s, name, patch, 'source');
-	for (const [sheet, other] of siblings) rebuildPivotTable(ctx, sheet, other, {}, 'source');
+	for (const [sheet, other] of siblings) {
+		const shared = sharedPivotChanges(patch, pivotAt(ctx, sheet, other));
+		rebuildPivotTable(ctx, sheet, other, shared, 'source');
+	}
+	if (patch.itemFilters !== undefined) syncSlicerFields(ctx, pivotAt(ctx, s, patch.name ?? name));
+	assertPivotConnections(ctx.workbook, s, patch.name ?? name);
+	for (const [sheet, other] of siblings) assertPivotConnections(ctx.workbook, sheet, other);
 }
 
 export function updatePivotTable(
@@ -38,7 +52,15 @@ export function updatePivotTable(
 	name: string,
 	patch: Omit<PivotTablePatch, 'source'>,
 ): void {
+	const siblings = pivotCacheSiblings(ctx.workbook, s, name);
 	rebuildPivotTable(ctx, s, name, patch, 'cache');
+	for (const [sheet, other] of siblings) {
+		const shared = sharedPivotChanges(patch, pivotAt(ctx, sheet, other));
+		if (Object.keys(shared).length) rebuildPivotTable(ctx, sheet, other, shared, 'cache');
+	}
+	if (patch.itemFilters !== undefined) syncSlicerFields(ctx, pivotAt(ctx, s, patch.name ?? name));
+	assertPivotConnections(ctx.workbook, s, patch.name ?? name);
+	for (const [sheet, other] of siblings) assertPivotConnections(ctx.workbook, sheet, other);
 }
 
 function rebuildPivotTable(
@@ -51,10 +73,8 @@ function rebuildPivotTable(
 	const old = pivotAt(ctx, s, name);
 	const sheetId = sheetAt(ctx.workbook, s).sheetId;
 	const connected = pivotHasSlicers(ctx.workbook, sheetId, old.name);
-	if ((patch.name !== undefined || patch.source !== undefined) && connected)
-		throw new Error(
-			'Remove connected slicers and timelines before renaming or changing the source.',
-		);
+	if (patch.source !== undefined && connected)
+		throw new Error('Remove connected slicers and timelines before changing the source.');
 	if (patch.name !== undefined) checkName(ctx, patch.name, old.name);
 	const aggregate = patch.aggregate ?? old.aggregate;
 	const valueField = patch.valueField ?? old.valueField;
@@ -78,21 +98,6 @@ function rebuildPivotTable(
 		if (typeof patch.valueNumberFormat === 'string' && patch.valueNumberFormat)
 			next.valueNumberFormat = patch.valueNumberFormat;
 		else delete next.valueNumberFormat;
-	}
-	if (next.rowField !== old.rowField) delete next.condition;
-	if (patch.condition !== undefined) {
-		if (patch.condition === null) delete next.condition;
-		else {
-			if (connected)
-				throw new Error('Remove connected slicers and timelines before setting a condition.');
-			next.condition = { ...patch.condition };
-		}
-	}
-	if (patch.moreConditions !== undefined) {
-		if (patch.moreConditions.length && connected)
-			throw new Error('Remove connected slicers and timelines before setting a condition.');
-		if (patch.moreConditions.length) next.moreConditions = structuredClone(patch.moreConditions);
-		else delete next.moreConditions;
 	}
 	if (patch.display) {
 		const { style, ...display } = patch.display;
@@ -178,9 +183,10 @@ function rebuildPivotTable(
 				calculatedItems: structuredClone(patch.calculatedItems),
 			});
 		else delete next.calculatedItems;
-	} else if (next.calculatedItems && !next.fields.includes(next.calculatedItems[0]!.field))
-		// A refreshed source without the field drops its calculated items.
-		delete next.calculatedItems;
+	} else if (next.calculatedItems?.some((item) => !next.fields.includes(item.field))) {
+		// A refresh must not silently discard formulas when a source column disappears.
+		throw new Error('The source no longer contains a calculated item field.');
+	}
 	if (patch.calculatedField !== undefined) {
 		if (patch.calculatedField === null) delete next.calculatedField;
 		else
@@ -189,18 +195,28 @@ function rebuildPivotTable(
 				caption: pivotCaption('sum', patch.calculatedField.name, next),
 			};
 	}
-	const dateExclusions = data === 'cache' ? pivotDateFieldExclusions(next) : undefined;
 	const dates =
-		data === 'source'
-			? pivotDateFieldsOf(ctx.workbook, s, next)
-			: (next.dateFields?.filter((field) => !dateExclusions?.has(field)) ?? []);
+		data === 'source' ? pivotDateFieldsOf(ctx.workbook, s, next) : [...(next.dateFields ?? [])];
 	if (data === 'cache')
-		dates.push(...newCacheDateFields(ctx, s, next, dates, patch.dateGroups ?? [], dateExclusions!));
+		dates.push(...newCacheDateFields(ctx, s, next, dates, patch.dateGroups ?? []));
 	if (dates.length) next.dateFields = dates;
 	else delete next.dateFields;
+	reconcilePivotConditions(next, old, patch, connected);
+	if (connected) {
+		for (const cache of ctx.workbook.slicers?.timelineCaches ?? []) {
+			if (!timelineOnPivot(ctx.workbook, cache.name, sheetId, old.name)) continue;
+			if (!dates.includes(cache.sourceName) || next.pageFilter?.field === cache.sourceName)
+				throw new Error('The timeline has no data source.');
+			if (pivotConditions(next).some((c) => conditionField(next, c) === cache.sourceName))
+				throw new Error('A field filtered by a timeline cannot also take a date filter.');
+		}
+	}
 	if (data === 'source') roundDateRecords(next, dates, ctx.workbook.date1904);
 	setDateFormats(ctx, s, next, data);
-	if (next.dateFilter && !dates.includes(next.dateFilter.field)) delete next.dateFilter;
+	setPivotDateFilters(
+		next,
+		pivotDateFilters(next).filter((range) => dates.includes(range.field)),
+	);
 	if (patch.fieldSubtotals === undefined && next.fieldSubtotals) {
 		// Moving a field off the axes drops the subtotal setting it had.
 		const onAxes = [...pivotRowFields(next), ...pivotColumnFields(next)];
@@ -216,30 +232,18 @@ function rebuildPivotTable(
 		if (next.display?.blankRows || next.display?.collapsed)
 			next.display = { ...next.display, blankRows: false, collapsed: false };
 	}
-	if (next.moreConditions) {
-		// A filter leaves with its row field (a date filter with its date field or groups).
-		const rows = pivotRowFields(next);
-		const dated = pivotDateFilterFields(next, [...rows, ...pivotColumnFields(next)]);
-		const kept = next.moreConditions.filter(
-			(c) =>
-				c.field &&
-				c.field !== next.rowField &&
-				(isDateCondition(c) ? dated : rows).includes(c.field),
-		);
-		if (kept.length) next.moreConditions = kept;
-		else delete next.moreConditions;
-	}
 	evaluatePivotDatePeriods(ctx, next);
 	validatePivotFields(next);
 	if (patch.calculatedItems?.length) validatePivotCalculatedItems(next, true);
-	if (data === 'cache') assertSharedCacheKept(ctx.workbook, s, old, next);
 	writePivot(
 		ctx,
 		s,
 		next,
 		old,
 		data === 'cache' ? 'PivotTable Settings' : undefined,
-		connected ? () => markDirty(ctx.workbook) : undefined,
+		connected
+			? () => updateReportLinks(ctx.workbook, sheetId, old.name, next, data === 'source')
+			: undefined,
 		data === 'cache',
 	);
 }
@@ -248,4 +252,7 @@ export function refreshAllPivotTables(ctx: EditContext): void {
 	for (const [sheet, ws] of ctx.workbook.sheets.entries())
 		for (const pivot of ws.pivotTables ?? [])
 			rebuildPivotTable(ctx, sheet, pivot.name, {}, 'source');
+	for (const [sheet, ws] of ctx.workbook.sheets.entries())
+		for (const pivot of ws.pivotTables ?? [])
+			assertPivotConnections(ctx.workbook, sheet, pivot.name);
 }

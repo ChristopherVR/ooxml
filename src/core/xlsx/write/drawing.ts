@@ -4,6 +4,7 @@ import { applyPictureLayout } from '../../drawingml/picture-layout';
 import { applyPictureEffects, parsePictureEffects } from '../../drawingml/picture-effects';
 import { applyPictureCrop, parsePictureCrop } from '../../drawingml/picture-crop';
 import { RELATIONSHIP_TYPES } from '../../opc/index';
+import { relativePartTarget as relativeTarget } from '../../opc/clone-part-graph';
 import { xlsxChartKit } from '../chart-engine';
 import { NS, buildXml, elements, first, parseXml } from '../../xml/index';
 import type {
@@ -36,16 +37,10 @@ import { INK_RELATIONSHIP_TYPE } from '../../drawingml/inkml/constants';
 import { patchWordArtShape } from '../word-art';
 import { droppedSmartArtDrawings, isRewrittenSmartArt } from './smart-art-rewritten';
 import { xlsxSmartArtKit } from '../smart-art-engine';
-import { movedControlDrawingXml } from './form-control-anchor';
+import { assignedButtonXml, movedControlDrawingXml } from './form-control-anchor';
 
 /** A relationship target from `fromPart` to `toPart` (both package part names). */
-export function relativeTarget(fromPart: string, toPart: string): string {
-	const from = fromPart.split('/').slice(0, -1);
-	const to = toPart.split('/');
-	let common = 0;
-	while (common < from.length && common < to.length - 1 && from[common] === to[common]) common++;
-	return [...from.slice(common).map(() => '..'), ...to.slice(common)].join('/');
-}
+export { relativeTarget };
 
 const marker = (name: string, m: DrawingAnchor['from']) =>
 	`<xdr:${name}><xdr:col>${m.col}</xdr:col><xdr:colOff>${Math.round(m.colOffset)}</xdr:colOff><xdr:row>${m.row}</xdr:row><xdr:rowOff>${Math.round(m.rowOffset)}</xdr:rowOff></xdr:${name}>`;
@@ -162,7 +157,13 @@ export const savedDrawingShape = (objects: readonly DrawingObject[]): unknown[] 
 					...(isRewrittenSmartArt(o) ? { rewritten: true } : {}),
 				}
 			: o.kind === 'formControl'
-				? { kind: o.kind, anchor: o.anchor, shapeId: o.shapeId, sourceXml: o.sourceXml }
+				? {
+						kind: o.kind,
+						anchor: o.anchor,
+						shapeId: o.shapeId,
+						sourceXml: o.sourceXml,
+						...(o.assignmentEdited ? { macro: o.assignedMacro ?? null } : {}),
+					}
 				: o.kind === 'slicer' || o.kind === 'timeline'
 					? // A frame whose slicer is not modelled is the same kept anchor as the placeholder.
 						{ kind: 'unsupported', anchor: o.anchor, description: o.kind, sourceXml: o.sourceXml }
@@ -248,9 +249,11 @@ export function writeDrawing(
 		if (object.kind === 'formControl') {
 			// The control shape sits inside `mc:AlternateContent`: a moved one has its markers and
 			// frame rewritten there, an untouched one is kept as read.
-			return object.moved && context
-				? movedControlDrawingXml(object.sourceXml, object.anchor, context.sheet)
-				: object.sourceXml;
+			const xml =
+				object.moved && context
+					? movedControlDrawingXml(object.sourceXml, object.anchor, context.sheet)
+					: object.sourceXml;
+			return object.assignmentEdited ? assignedButtonXml(xml, object) : xml;
 		}
 		if (object.kind === 'model3d' || object.kind === 'embeddedObject') {
 			const relative = (part: string) => relativeTarget(partName, part);
@@ -260,15 +263,17 @@ export function writeDrawing(
 				relative,
 				previewPartRelationship(object),
 			);
-			if (!previewId) return '';
+			if (!previewId) throw new Error(`Cannot save "${object.name}" without its preview image.`);
 			const id = nextId++;
 			const picture = pictureXml(object, id, previewId);
 			if (object.kind === 'embeddedObject') {
 				if (context?.writeEmbedded(object, id)) return anchorXml(object.anchor, picture, 'oneCell');
-				return '';
+				throw new Error(
+					`Cannot save the embedded document "${object.name}". Its package or anchor is unavailable.`,
+				);
 			}
 			const modelId = localPartRelationship(writer, rels, relative, modelPartRelationship(object));
-			if (!modelId) return '';
+			if (!modelId) throw new Error(`Cannot save "${object.name}" without its 3D model.`);
 			return object.sourceXml && sourceDrawing
 				? reanchor(object.sourceXml, object.anchor)
 				: anchorXml(
@@ -358,7 +363,7 @@ export function writeDrawing(
 			// Without the source drawing's relationships, ids inside the kept XML would dangle.
 			if (
 				object.sourceXml &&
-				(sourceDrawing || !/r:(?:id|embed|link|pict)=/.test(object.sourceXml))
+				(sourceDrawing || !/\br:(?:id|embed|link|pict)\s*=/.test(object.sourceXml))
 			)
 				return reanchor(
 					object.kind === 'unsupported' && object.shape && object.shapeEdit
@@ -366,11 +371,13 @@ export function writeDrawing(
 						: object.sourceXml,
 					object.anchor,
 				);
+			if (object.sourceXml)
+				throw new Error('The source drawing is missing. Saving would discard a drawing object.');
 			return '';
 		}
 		if (object.kind === 'image') {
 			const bytes = source?.bytes(object.partName);
-			if (!bytes) return '';
+			if (!bytes?.length) throw new Error(`Cannot save the missing image ${object.partName}.`);
 			if (!writer.has(object.partName)) writer.add(object.partName, bytes, object.contentType);
 			const relId = rels.ensure(
 				RELATIONSHIP_TYPES.image,

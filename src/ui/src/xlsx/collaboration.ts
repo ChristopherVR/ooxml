@@ -151,6 +151,11 @@ export class XlsxCollaboration {
 		if (epoch !== this.#epoch) return;
 		const edit = this.host.edit();
 		if (!edit) throw new Error('Open or create a workbook before sharing it.');
+		// The room is seeded from the shared worksheet, never a local view's hidden rows.
+		edit.workbook.sheets.forEach((sheet, index) => {
+			if (sheet.activeNamedView) edit.showNamedSheetView(index);
+		});
+		if (epoch !== this.#epoch || this.host.edit() !== edit) return;
 		const session =
 			options.session ?? createRoomSession(collab, xlsx, options, this.host.userName());
 		let leftOutShown = false;

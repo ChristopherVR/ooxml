@@ -121,6 +121,7 @@ function ruleXml(rule: ConditionalRule, styles: StyleWriter, anchor: string): st
 				...stop,
 				aboveAverage: rule.below ? false : undefined,
 				equalAverage: rule.equalAverage || undefined,
+				stdDev: rule.stdDev || undefined,
 			});
 		case 'duplicateValues':
 		case 'uniqueValues':

@@ -315,6 +315,20 @@ export interface PivotCalculatedItem {
 	name: string;
 	/** As Excel stores it, without the leading `=`: `Region[East]+Region['North East']`. */
 	formula: string;
+	/** Formulas for individual intersections. Store values so refresh can reorder the cache. */
+	overrides?: { when: { field: string; item: CellValue }[]; formula: string }[];
+}
+
+/** An original data pilot definition. Sheet identities prevent a copy from
+ * reviving a removed report or binding to a replacement source by name. */
+export interface OpenDocumentReport {
+	name: string;
+	owner: number;
+	sourceId: number;
+	source: CellRange;
+	location: CellRange;
+	xml: string;
+	editable: boolean;
 }
 
 /** A worksheet-range pivot with any number of row and column fields and sixteen measures. */
@@ -327,7 +341,7 @@ export interface PivotTable {
 	calculatedField?: PivotCalculatedField;
 	/** Calculated fields with general formulas, in cache order; exclusive with `calculatedField`. */
 	formulaFields?: PivotFormulaField[];
-	/** Calculated items, in cache order; all on one row or column field. */
+	/** Calculated items in cache order. Each formula names items from its own field. */
 	calculatedItems?: PivotCalculatedItem[];
 	/** Qualified A1 source range, rewritten with the workbook's other references. */
 	source: string;
@@ -357,9 +371,11 @@ export interface PivotTable {
 	 * Date range from a timeline. The field is one of `dateFields`.
 	 */
 	dateFilter?: PivotDateFilter;
+	/** Additional timelines on distinct date fields, applied together with `dateFilter`. */
+	moreDateFilters?: PivotDateFilter[];
 	/**
 	 * Cache fields that hold only dates, written as date items: on the axes, measured, grouped or
-	 * on no axis (for timelines). A date report filter field stays a plain number field.
+	 * on no axis (for timelines), and in the report filter.
 	 */
 	dateFields?: string[];
 	/**

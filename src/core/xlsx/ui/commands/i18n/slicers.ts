@@ -248,11 +248,35 @@ export const SLICER_STRINGS: Translations = {
 		'Solo se pueden agrupar campos que contienen números.',
 		'只有包含数字的字段才能组合。',
 	],
+	'Connected PivotTables must share the same data cache.': [
+		'Les tableaux croisés dynamiques connectés doivent partager le même cache de données.',
+		'Verbundene PivotTables müssen denselben Datencache verwenden.',
+		'Las tablas dinámicas conectadas deben compartir la misma caché de datos.',
+		'已连接的数据透视表必须共用同一个数据缓存。',
+	],
 	'Report Connections': [
 		'Connexions de rapport',
 		'Berichtsverbindungen',
 		'Conexiones de informe',
 		'报表连接',
+	],
+	'Select the PivotTables to connect to this timeline.': [
+		'Sélectionnez les tableaux croisés dynamiques à connecter à cette chronologie.',
+		'Wählen Sie die PivotTables aus, die mit dieser Zeitachse verbunden werden sollen.',
+		'Seleccione las tablas dinámicas que desea conectar a esta escala de tiempo.',
+		'选择要连接到此时间线的数据透视表。',
+	],
+	'Connect the timeline to at least one PivotTable.': [
+		'Connectez la chronologie à au moins un tableau croisé dynamique.',
+		'Verbinden Sie die Zeitachse mit mindestens einer PivotTable.',
+		'Conecte la escala de tiempo a al menos una tabla dinámica.',
+		'请将时间线至少连接到一个数据透视表。',
+	],
+	'The workbook changed. Reopen Report Connections.': [
+		'Le classeur a changé. Rouvrez les connexions de rapport.',
+		'Die Arbeitsmappe wurde geändert. Öffnen Sie die Berichtsverbindungen erneut.',
+		'El libro ha cambiado. Vuelva a abrir Conexiones de informe.',
+		'工作簿已更改。请重新打开“报表连接”。',
 	],
 	'Select the PivotTables to connect to this slicer.': [
 		'Sélectionnez les tableaux croisés dynamiques à connecter à ce segment.',

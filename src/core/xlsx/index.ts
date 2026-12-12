@@ -16,6 +16,18 @@ export * from './address';
 export { formatR1C1Address, parseR1C1Range } from './address-r1c1';
 export * from './cells';
 export * from './workbook';
+export {
+	addedWorksheetModules,
+	bindWorksheetModules,
+	hasDetachedSheetModule,
+	hasDetachedVbaEdits,
+	recoverableWorksheetModules,
+	requiresMacroCopy,
+	workbookDocumentModules,
+	workbookModulePlan,
+	worksheetBindingKey,
+	worksheetModulePlan,
+} from './document-modules';
 export * from './theme-presets';
 export * from './styles';
 export * from './cell-styles';

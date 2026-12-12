@@ -4,18 +4,20 @@
 // model, measured in `__fixtures__/excel-structural-shifts.json`): per range, as the cells move,
 // then written against the new bounding box. One rule stays when every range gives the same
 // formula; otherwise it splits into one rule per formula, each with its own ranges.
-import { type CellAddress, type CellRange, boundingStart } from '../address';
+import {
+	type CellAddress,
+	type CellRange,
+	boundingStart,
+	rangeContains,
+	rangesIntersect,
+} from '../address';
 import type { ConditionalFormat, DataValidation, Worksheet } from '../model';
 import { shiftFormulaInBand } from './band-formulas';
 import { crossesBand, deletedCells } from './band-guards';
+import { joinRuleAreas, ruleAreas, type RuleArea } from './band-rule-ranges';
 import { rewriteConditionalRule } from './conditional-formulas';
-import {
-	type AxisShift,
-	sameRange,
-	shiftRangeInBand,
-	splitRangeInBand,
-	subtractRange,
-} from './range-math';
+import { tokenize } from './deps';
+import { type AxisShift, sameRange, shiftRangeInBand, subtractRange } from './range-math';
 import type { Band } from './shift-sheet';
 import { moveValidationFormula } from './validation-ranges';
 
@@ -41,38 +43,80 @@ export function capturePristine(sheet: Worksheet, shift: AxisShift, band: Band):
 
 /** How a kind of rule exposes its formulas. */
 interface RuleKind<T> {
+	validation: boolean;
 	rewrite(rule: T, fn: (formula: string) => string): void;
 }
 
 const formatKind: RuleKind<ConditionalFormat> = {
+	validation: false,
 	rewrite: (format, fn) => {
 		for (const rule of format.rules) rewriteConditionalRule(rule, fn);
 	},
 };
 
 const validationKind: RuleKind<DataValidation> = {
+	validation: true,
 	rewrite: (rule, fn) => {
 		for (const key of ['formula1', 'formula2'] as const)
 			if (rule[key] !== undefined) rule[key] = fn(rule[key]);
 	},
 };
 
-/**
- * Whether Excel lists this range after the others once the shift has cut it: a range the shift
- * splits along its axis, or a delete that removes the cells its range starts with.
- */
-function listedLast(r: CellRange, shift: AxisShift, band: Band): boolean {
-	const other = shift.axis === 'row' ? 'col' : 'row';
-	if (r.end[other] < band.lo || r.start[other] > band.hi) return false;
-	const first = r.start[shift.axis];
-	if (first < shift.at) return r.end[shift.axis] >= shift.at;
-	return (
-		shift.count < 0 && first < shift.at - shift.count && r.end[shift.axis] >= shift.at - shift.count
-	);
+/** A selection can have its active corner in a hole between its areas.
+ * When that corner is both the relative target and the deleted cell,
+ * Excel applies the target to the first selected cell. Separate just
+ * the cells losing their targets before rebasing the surviving pieces. */
+function deletedCorner<T extends { ranges: CellRange[] }>(
+	rule: T,
+	kind: RuleKind<T>,
+	anchor: CellAddress,
+	removed: CellRange | undefined,
+): { origin: CellAddress; ranges: CellRange[] } | undefined {
+	const first = rule.ranges[0]?.start;
+	if (
+		!removed ||
+		!first ||
+		!rangeContains(removed, anchor) ||
+		rule.ranges.some((r) => rangeContains(r, anchor)) ||
+		rangeContains(removed, first)
+	)
+		return undefined;
+	let referenced = false;
+	kind.rewrite(structuredClone(rule), (formula) => {
+		try {
+			referenced ||= tokenize(formula).some(
+				({ ref, prefix }) =>
+					!prefix &&
+					ref?.kind === 'cell' &&
+					!ref.start.rowAbs &&
+					!ref.start.colAbs &&
+					ref.start.row === anchor.row &&
+					ref.start.col === anchor.col,
+			);
+		} catch {
+			// Unparsed formulas retain the ordinary range anchor.
+		}
+		return formula;
+	});
+	if (!referenced) return undefined;
+	const project = (cell: CellAddress) => ({
+		row: cell.row + first.row - anchor.row,
+		col: cell.col + first.col - anchor.col,
+	});
+	const cut = { start: project(removed.start), end: project(removed.end) };
+	const ranges = rule.ranges.flatMap((r) => {
+		if (!rangesIntersect(r, cut)) return [r];
+		const hit = {
+			start: {
+				row: Math.max(r.start.row, cut.start.row),
+				col: Math.max(r.start.col, cut.start.col),
+			},
+			end: { row: Math.min(r.end.row, cut.end.row), col: Math.min(r.end.col, cut.end.col) },
+		};
+		return [...subtractRange(r, cut), hit];
+	});
+	return { origin: first, ranges };
 }
-
-/** Row and column far enough from the origin that no relative offset leaves the sheet. */
-const BASE = { row: 5000, col: 200 };
 
 function splitRule<T extends { ranges: CellRange[] }>(
 	rule: T,
@@ -84,37 +128,49 @@ function splitRule<T extends { ranges: CellRange[] }>(
 	const anchor = boundingStart(rule.ranges);
 	if (!anchor) return [rule];
 	const removed = shift.count < 0 ? deletedCells(shift, band) : undefined;
-	const order = rule.ranges.map((_, i) => i);
-	const last = order.filter((i) => listedLast(rule.ranges[i]!, shift, band));
-	const sequence = [...order.filter((i) => !last.includes(i)), ...last];
-	const groups: { key: string; ranges: CellRange[]; proto: T; at: CellAddress; moved: boolean }[] =
-		[];
-	for (const i of sequence) {
-		const range = rule.ranges[i]!;
-		const pieces = splitRangeInBand(range, shift, band.lo, band.hi);
-		if (!pieces.length) continue;
+	const corner = deletedCorner(rule, kind, anchor, removed);
+	const origin = corner?.origin ?? anchor;
+	const groups = new Map<
+		string,
+		{ areas: RuleArea[]; proto: T; at: CellAddress; moved: boolean }
+	>();
+	for (const area of ruleAreas(corner?.ranges ?? rule.ranges, shift, band)) {
+		const { source: range, pieces } = area;
 		// The cell the formula is taken to live in: the range's first cell the shift leaves.
-		const from = boundingStart(removed ? subtractRange(range, removed) : [range]) ?? range.start;
+		const survivors = removed ? subtractRange(range, removed) : [range];
+		// The bounding box can start inside the deleted rectangle. Use a real
+		// surviving cell for the rewrite, then rebase to the group's box below.
+		const from =
+			survivors.reduce<CellAddress | undefined>(
+				(first, { start }) =>
+					!first || start.row < first.row || (start.row === first.row && start.col < first.col)
+						? start
+						: first,
+				undefined,
+			) ?? range.start;
 		const to = shiftRangeInBand({ start: from, end: from }, shift, band.lo, band.hi)?.start ?? from;
-		const proto = structuredClone(rule);
+		const proto = structuredClone({ ...rule, ranges: [] });
 		const seen: string[] = [];
 		kind.rewrite(proto, (formula) => {
-			const moved = moveValidationFormula(formula, from.row - anchor.row, from.col - anchor.col);
+			const moved = moveValidationFormula(formula, from.row - origin.row, from.col - origin.col);
 			const next = shiftFormulaInBand(moved, sheet, sheet, shift, band);
-			seen.push(moveValidationFormula(next, BASE.row - to.row, BASE.col - to.col));
+			seen.push(moveValidationFormula(next, -to.row, -to.col));
 			return next;
 		});
-		const key = seen.join('\u0000');
-		const group = groups.find((g) => g.key === key);
+		const key = JSON.stringify(seen);
+		const group = groups.get(key);
 		const moved = pieces.length !== 1 || !sameRange(pieces[0]!, range);
 		if (group) {
-			group.ranges.push(...pieces);
+			group.areas.push(area);
 			group.moved ||= moved;
-		} else groups.push({ key, ranges: [...pieces], proto, at: to, moved });
+		} else groups.set(key, { areas: [area], proto, at: to, moved });
 	}
 	// Rules whose ranges the shift moved follow the ones it left where they were.
-	groups.sort((a, b) => Number(a.moved) - Number(b.moved));
-	return groups.map(({ ranges, proto, at }) => {
+	const sorted = Array.from(groups.values());
+	if (!corner) sorted.sort((a, b) => Number(a.moved) - Number(b.moved));
+	else if (kind.validation) sorted.reverse();
+	return sorted.map(({ areas, proto, at }) => {
+		const ranges = joinRuleAreas(areas, shift, kind.validation);
 		const start = boundingStart(ranges) ?? at;
 		kind.rewrite(proto, (f) => moveValidationFormula(f, start.row - at.row, start.col - at.col));
 		return Object.assign(proto, { ranges });

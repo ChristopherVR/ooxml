@@ -64,7 +64,7 @@ const CACHE: Record<string, string> = {
 	m: '',
 	// Calculated items: one pivot area naming the item's own cache item (calculated-items-read.ts).
 	calculatedItems: 'count',
-	calculatedItem: 'formula',
+	calculatedItem: 'field formula',
 	pivotArea: 'cacheIndex outline fieldPosition',
 	references: 'count',
 	reference: 'field count',

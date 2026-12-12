@@ -1,4 +1,4 @@
-import { type CellRange, cellKey, normalizeRange } from '../address';
+import { type CellRange, cellKey, normalizeRange, rangeContains } from '../address';
 import { deleteCell, forEachCellInRange, putCell } from '../cells';
 import type { Cell, DefinedName, Workbook, Worksheet } from '../model';
 import {
@@ -371,6 +371,65 @@ export class History {
 	private readonly undone: HistoryStep[] = [];
 
 	constructor(private readonly limit: number) {}
+
+	/** A local snapshot must never undo a peer's edit after leaving a room.
+	 * Keep the contiguous, disjoint cell edits nearest the top of each stack.
+	 * A structural change can make every old coordinate refer to another cell. */
+	afterExternal(cells?: readonly Position[]): void {
+		let budget = 50_000;
+		for (const stack of [this.done, this.undone]) {
+			if (!cells?.length) {
+				stack.length = 0;
+				continue;
+			}
+			for (let i = stack.length - 1; i >= 0; i--) {
+				const step = stack[i]!;
+				if (
+					step.structural ||
+					step.entries.some(({ before }) => {
+						if (before.kind !== 'cells') return true;
+						budget -= cells.length * before.ranges.length;
+						return (
+							budget < 0 ||
+							cells.some(
+								(at) =>
+									at.sheet === before.sheet &&
+									before.ranges.some((range) => rangeContains(range, at)),
+							)
+						);
+					})
+				) {
+					stack.splice(0, i + 1);
+					break;
+				}
+				delete step.merge;
+			}
+		}
+	}
+
+	/** The VBA editor has its own history. Worksheet edits must not undo the module
+	 * identities and references assigned since their snapshots were taken. */
+	*storedSheetMetadata(): IterableIterator<Partial<Worksheet>> {
+		for (const stack of [this.done, this.undone])
+			for (const step of stack)
+				for (const entry of step.entries)
+					for (const snapshot of [entry.before, entry.after]) {
+						switch (snapshot.kind) {
+							case 'sheet':
+							case 'parts':
+								yield snapshot.data;
+								break;
+							case 'sheetList':
+							case 'workbook':
+								yield* snapshot.sheets;
+								break;
+							case 'refs':
+							case 'shift':
+								for (const data of snapshot.data.meta) yield data as Partial<Worksheet>;
+								break;
+						}
+					}
+	}
 
 	push(step: HistoryStep): void {
 		const last = this.done.at(-1);

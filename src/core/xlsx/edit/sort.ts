@@ -1,6 +1,8 @@
 import { type CellRange, formatRange, normalizeRange, rangesIntersect } from '../address';
 import { deleteCell, forEachCellInRange, putCell, usedRange } from '../cells';
 import { colorFilterCriteria } from '../filter-menu';
+import { UNSUPPORTED_VIEW } from '../named-views';
+import { sortNamedView } from './named-views';
 import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
 import type { Cell, SortCondition, SortState, Worksheet } from '../model';
 import { type EditContext, sheetAt } from './context';
@@ -40,6 +42,8 @@ export function sortRows(
 	hasHeader: boolean,
 	options: SortOptions = {},
 ): void {
+	// A physical sort would reorder Default for every user of this workbook.
+	if (sheet.activeNamedView) throw new Error(UNSUPPORTED_VIEW);
 	const across = !!options.leftToRight;
 	const r = normalizeRange(range);
 	const used = usedRange(sheet);
@@ -251,6 +255,7 @@ export function sortRange(
 ): void {
 	const sheet = sheetAt(ctx.workbook, s);
 	const r = normalizeRange(range);
+	if (sheet.activeNamedView) return sortNamedView(ctx, s, r, keys, hasHeader, options);
 	const resolved = resolveSortOptions(ctx, s, keys, options);
 	const parts: SheetPart[] = ['sortState'];
 	if (sheet.autoFilter) parts.push('autoFilter');

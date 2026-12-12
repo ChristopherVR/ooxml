@@ -4,7 +4,13 @@
 import { NS, elements, parseXml, type XmlElement } from '../../xml/index';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import { parseAddress } from '../address';
-import { isErrorCode, type CellValue, type ExternalLink, type Workbook } from '../model';
+import {
+	isErrorCode,
+	type CellValue,
+	type ExternalDefinedName,
+	type ExternalLink,
+	type Workbook,
+} from '../model';
 import { SourceIndex } from '../read/source-index';
 import { att, decodeEscapes } from '../read/xml-util';
 
@@ -13,7 +19,7 @@ export const MAX_LINK_CELLS = 250_000;
 export const MAX_LINK_SHEETS = 512;
 /** Most links read; a workbook never has this many `externalReference` elements. */
 export const MAX_LINKS = 1024;
-const MAX_LINK_PART_BYTES = 64 * 1024 * 1024;
+export const MAX_LINK_PART_BYTES = 64 * 1024 * 1024;
 
 const relId = (element: XmlElement | undefined): string | undefined =>
 	element?.getAttributeNS(NS.r, 'id') || undefined;
@@ -31,8 +37,9 @@ function cellValue(type: string | undefined, text: string): CellValue {
 
 function readSheetData(book: XmlElement, count: number): ExternalLink['sheets'] {
 	const sheets = Array.from({ length: count }, () => ({
+		uncached: true,
 		cells: new Map<string, CellValue>(),
-	})) as { refreshError?: boolean; cells: Map<string, CellValue> }[];
+	})) as { uncached?: true; refreshError?: boolean; cells: Map<string, CellValue> }[];
 	let budget = MAX_LINK_CELLS;
 	const dataSet = named(book, 'sheetDataSet');
 	if (!dataSet) return sheets;
@@ -41,19 +48,47 @@ function readSheetData(book: XmlElement, count: number): ExternalLink['sheets'] 
 		const id = Number(att(data, 'sheetId'));
 		const sheet = Number.isInteger(id) && id >= 0 ? sheets[id] : undefined;
 		if (!sheet) continue;
+		delete sheet.uncached;
 		if (att(data, 'refreshError') === '1' || att(data, 'refreshError') === 'true')
 			sheet.refreshError = true;
 		for (const row of elements(data))
 			for (const cell of elements(row)) {
-				if (cell.localName !== 'cell' || budget <= 0) continue;
+				if (cell.localName !== 'cell') continue;
+				if (budget <= 0) {
+					sheet.refreshError = true;
+					break;
+				}
 				const at = parseAddress(att(cell, 'r') ?? '');
 				if (!at) continue;
-				const value = named(cell, 'v')?.textContent ?? '';
-				sheet.cells.set(`${at.row}:${at.col}`, cellValue(att(cell, 't'), value));
+				const value = named(cell, 'v');
+				if (value)
+					sheet.cells.set(
+						`${at.row}:${at.col}`,
+						cellValue(att(cell, 't'), value.textContent ?? ''),
+					);
 				budget--;
 			}
 	}
 	return sheets;
+}
+
+/** Names remain in their original XML on save, including any unsupported formulas. */
+export function externalNameOf(
+	element: XmlElement,
+	count: number,
+): ExternalDefinedName | undefined {
+	if (element.localName !== 'definedName' || element.namespaceURI !== NS.x) return;
+	const name = att(element, 'name');
+	if (!name || name.length > 255) return;
+	const result: ExternalDefinedName = { name };
+	const scope = att(element, 'sheetId');
+	if (scope !== undefined) {
+		if (!/^\d+$/.test(scope) || Number(scope) >= count) return;
+		result.sheetId = Number(scope);
+	}
+	const refersTo = att(element, 'refersTo');
+	if (refersTo !== undefined) result.refersTo = refersTo;
+	return result;
 }
 
 function readLink(source: SourceIndex, part: string): ExternalLink {
@@ -81,11 +116,21 @@ function readLink(source: SourceIndex, part: string): ExternalLink {
 		: [];
 	const id = relId(book);
 	const rel = id ? source.rels(part).get(id) : undefined;
+	const definedNames: ExternalDefinedName[] = [];
+	const list = named(book, 'definedNames');
+	if (list) {
+		for (const entry of elements(list)) {
+			const name = externalNameOf(entry, sheetNames.length);
+			if (name) definedNames.push(name);
+			if (definedNames.length > MAX_LINK_CELLS) return empty;
+		}
+	}
 	return {
 		part,
 		kind: 'workbook',
 		target: rel?.target ?? '',
 		sheetNames,
+		...(definedNames.length ? { definedNames } : {}),
 		sheets: readSheetData(book, sheetNames.length),
 	};
 }

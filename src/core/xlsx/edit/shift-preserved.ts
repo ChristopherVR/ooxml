@@ -8,6 +8,8 @@ import type { Worksheet } from '../model';
 import { parseSqref } from '../read/sheet-props';
 import { buildXml, elements, parseXml, type XmlElement } from '../../xml/index';
 import { type AxisShift, sameRange, shiftIndex } from './range-math';
+import { joinRuleAreas, ruleAreas } from './band-rule-ranges';
+import type { Band } from './shift-sheet';
 
 const XM = 'http://schemas.microsoft.com/office/excel/2006/main';
 
@@ -19,6 +21,22 @@ export function hasPreservedOverflow(
 	banded: boolean,
 ): boolean {
 	const keys = banded ? ['extLst'] : [shift.axis === 'row' ? 'rowBreaks' : 'colBreaks', 'extLst'];
+	for (const [key, local, attr] of REFERENCE_ATTRIBUTES) {
+		for (const xml of sheet.preserved.get(key) ?? []) {
+			let root: XmlElement;
+			try {
+				root = parseXml(xml).documentElement;
+			} catch {
+				continue;
+			}
+			if (
+				namedBelow(root, local).some((node) =>
+					parseSqref(node.getAttribute(attr) ?? '').some(clipped),
+				)
+			)
+				return true;
+		}
+	}
 	for (const key of keys)
 		for (const xml of sheet.preserved.get(key) ?? []) {
 			if (!xml.includes(key === 'extLst' ? 'sqref' : 'brk')) continue;
@@ -132,15 +150,25 @@ function removeUpwards(node: XmlElement, root: XmlElement): void {
  * Shifts every `xm:sqref` in an extension list. A sparkline, conditional format or validation
  * whose cells were all deleted is removed, with any container it leaves empty.
  */
-function shiftSqrefs(root: XmlElement, moveRanges: (range: CellRange) => CellRange[]): Outcome {
+function shiftSqrefs(
+	root: XmlElement,
+	moveRanges: (range: CellRange) => CellRange[],
+	shift: AxisShift,
+	band?: Band,
+): Outcome {
 	let changed = false;
 	for (const sqref of descendants(root, XM, 'sqref')) {
 		const old = sqref.textContent ?? '';
-		const ranges = parseSqref(old).flatMap(moveRanges);
+		const owner = sqref.parentNode as XmlElement | null;
+		const parsed = parseSqref(old);
+		const validation = owner?.localName === 'dataValidation';
+		const ranges =
+			band && parsed.length > 1 && (validation || owner?.localName === 'conditionalFormatting')
+				? joinRuleAreas(ruleAreas(parsed, shift, band), shift, validation)
+				: parsed.flatMap(moveRanges);
 		const text = ranges.map(formatRange).join(' ');
 		if (text === old.trim()) continue;
 		changed = true;
-		const owner = sqref.parentNode as XmlElement | null;
 		if (ranges.length) sqref.textContent = text;
 		else if (owner) removeUpwards(owner, root);
 	}
@@ -185,7 +213,7 @@ function shiftReferenceAttributes(
 	root: XmlElement,
 	local: string,
 	attribute: string,
-	moveRange: (range: CellRange) => CellRange | undefined,
+	moveReferences: (range: CellRange) => CellRange[],
 ): Outcome {
 	let changed = false;
 	for (const node of namedBelow(root, local)) {
@@ -198,11 +226,10 @@ function shiftReferenceAttributes(
 				next.push(token);
 				continue;
 			}
-			const to = moveRange(range);
-			if (!to) moved = true;
-			else if (sameRange(to, range)) next.push(token);
+			const pieces = moveReferences(range);
+			if (pieces.length === 1 && sameRange(pieces[0]!, range)) next.push(token);
 			else {
-				next.push(formatRange(to));
+				for (const piece of pieces) next.push(formatRange(piece));
 				moved = true;
 			}
 		}
@@ -223,11 +250,12 @@ export function shiftPreservedXml(
 	sheet: Worksheet,
 	shift: AxisShift,
 	moveRange: (range: CellRange) => CellRange | undefined,
-	banded: boolean,
+	banded: boolean | Band,
 	moveRanges: (range: CellRange) => CellRange[] = (range) => {
 		const moved = moveRange(range);
 		return moved ? [moved] : [];
 	},
+	moveReferences: (range: CellRange) => CellRange[] = moveRanges,
 ): void {
 	if (!banded)
 		editEntries(
@@ -239,14 +267,14 @@ export function shiftPreservedXml(
 	editEntries(
 		sheet,
 		'extLst',
-		(root) => shiftSqrefs(root, moveRanges),
+		(root) => shiftSqrefs(root, moveRanges, shift, typeof banded === 'object' ? banded : undefined),
 		(xml) => xml.includes('sqref'),
 	);
 	for (const [key, element, attribute] of REFERENCE_ATTRIBUTES)
 		editEntries(
 			sheet,
 			key,
-			(root) => shiftReferenceAttributes(root, element, attribute, moveRange),
+			(root) => shiftReferenceAttributes(root, element, attribute, moveReferences),
 			(xml) => xml.includes(element),
 		);
 }

@@ -5,7 +5,8 @@ import {
 	defaultModel3DSceneXml,
 } from '../../drawingml/model3d';
 import { RELATIONSHIP_TYPES } from '../../opc/index';
-import { NS, elements, parseXml } from '../../xml/index';
+import { sameBytes } from '../../opc/diff-packages';
+import { NS, elements, first, parseXml } from '../../xml/index';
 import { anchorToPixelBox, pixelBoxToAnchor, pixelSizeToExtent } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
 import type { DrawingAnchor, EmbeddedDocumentObject, Model3DObject, Worksheet } from '../model';
@@ -20,7 +21,12 @@ export function localPartRelationship(
 	asset: { name: string; mime: string; relation: string },
 ): string | undefined {
 	const bytes = writer.source?.bytes(asset.name);
-	if (!bytes) return undefined;
+	if (!bytes?.length) return undefined;
+	if (writer.has(asset.name) && !writer.keepsOriginal(asset.name)) {
+		const existing = writer.peek(asset.name);
+		if (!(existing instanceof Uint8Array) || !sameBytes(existing, bytes))
+			throw new Error(`Cannot overwrite a different asset at ${asset.name}.`);
+	}
 	if (!writer.has(asset.name)) writer.add(asset.name, bytes, asset.mime);
 	return rels.ensure(asset.relation, relative(asset.name));
 }
@@ -40,11 +46,8 @@ export function embeddedObjectXml(
 	object: EmbeddedDocumentObject,
 	id: number,
 ): string | undefined {
-	const packageId = localPartRelationship(writer, rels, relative, {
-		name: object.partName,
-		mime: object.contentType,
-		relation: RELATIONSHIP_TYPES.package,
-	});
+	const packagePart = writer.embeddedPart(object.partName, object.contentType);
+	const packageId = rels.add(RELATIONSHIP_TYPES.package, relative(packagePart));
 	const previewId = localPartRelationship(writer, rels, relative, {
 		name: object.previewPartName,
 		mime: object.previewContentType,
@@ -57,7 +60,7 @@ export function embeddedObjectXml(
 		: pixelBoxToAnchor(sheet, anchorToPixelBox(sheet, object.anchor, metrics), metrics, 'twoCell');
 	if (!to) return undefined;
 	return (
-		`<oleObject progId="${escapeAttr(object.progId)}" dvAspect="DVASPECT_ICON" shapeId="${id}" r:id="${packageId}">` +
+		`<oleObject progId="${escapeAttr(object.progId)}" dvAspect="${object.showContent ? 'DVASPECT_CONTENT' : 'DVASPECT_ICON'}" shapeId="${id}" r:id="${packageId}">` +
 		`<objectPr defaultSize="0" r:id="${previewId}"><anchor moveWithCells="1">` +
 		`<from>${objectMarkerXml(from)}</from><to>${objectMarkerXml(to)}</to>` +
 		'</anchor></objectPr></oleObject>'
@@ -69,6 +72,15 @@ export function mergeOleObjects(fresh: readonly string[], kept: readonly string[
 	if (!fresh.length) return '';
 	const entries = kept.flatMap((xml) => {
 		const root = parseXml(xml, { label: 'XLSX OLE objects' }).documentElement;
+		if (root.namespaceURI === NS.mc && root.localName === 'AlternateContent') {
+			for (const branch of elements(root)) {
+				const container = first(branch, 'oleObjects', NS.x);
+				if (!container) continue;
+				for (const child of elements(container)) branch.insertBefore(child, container);
+				branch.removeChild(container);
+			}
+			return [inlineFragment(selfContainedXml(root))];
+		}
 		return elements(root).map((entry) => inlineFragment(selfContainedXml(entry)));
 	});
 	return `<oleObjects xmlns:xdr="${NS.xdr}">${entries.join('')}${fresh.join('')}</oleObjects>`;

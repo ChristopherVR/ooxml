@@ -1,5 +1,6 @@
 import type { Border, BorderEdge, BorderStyle, Fill, Font, ThemePalette } from '../model';
 import { resolveColor } from './colors';
+import { cellGradient } from './cell-gradient';
 import type { BordersView, EdgeView, FillView, FontView } from './types';
 
 const BLACK = '#000000';
@@ -81,18 +82,7 @@ export function fillView(
 	differential = false,
 ): FillView | undefined {
 	if (!fill) return undefined;
-	if (fill.type === 'gradient') {
-		const stops = [...fill.stops]
-			.sort((a, b) => a.position - b.position)
-			.map((stop) => `${resolveColor(stop.color, theme, WHITE)} ${round(stop.position * 100)}%`);
-		if (stops.length === 0) return undefined;
-		if (stops.length === 1) stops.push(stops[0] ?? WHITE);
-		const css =
-			fill.gradient === 'path'
-				? `radial-gradient(circle, ${stops.join(', ')})`
-				: `linear-gradient(${round(((fill.degree ?? 0) + 90) % 360)}deg, ${stops.join(', ')})`;
-		return { gradient: css };
-	}
+	if (fill.type === 'gradient') return cellGradient(fill, theme);
 	if (fill.pattern === 'none') {
 		// A dxf may give a bare background colour without a pattern type.
 		if (differential && fill.bgColor)
@@ -109,8 +99,6 @@ export function fillView(
 		bg: resolveColor(fill.bgColor, theme, WHITE) ?? WHITE,
 	};
 }
-
-const round = (n: number): number => Math.round(n * 100) / 100;
 
 /** Pixel width and CSS-like style of each Excel border style at 100% zoom. */
 export const BORDER_STYLES: Readonly<Record<BorderStyle, Omit<EdgeView, 'color'>>> = {

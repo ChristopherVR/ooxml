@@ -8,18 +8,32 @@ import {
 	isErrorCode,
 	type Cell,
 	type CellValue,
+	type DifferentialStyle,
 	type Font,
 	type PageSetup,
 	type RowInfo,
+	type SheetView,
 	type Worksheet,
 } from '../model';
 import { stripFuturePrefixes } from '../read/formula-text';
+import { defaultSheetView } from '../read/sheet-props';
 import { createWorksheet } from '../workbook';
+import { ConditionalFormats } from './conditional';
 import { SheetValidations } from './data-validation';
+import { FilterReader } from './filters';
 import { decodeFormula, expReference, type FormulaContext } from './formula';
 import { RT } from './ids';
+import { PrintBreaks } from './print-breaks';
 import { readSheetProtection, readSheetProtectionIso } from './protection';
-import { Cursor, MAX_COL, MAX_ROW, onGrid, readRecords, type XlsbRecord } from './records';
+import {
+	Cursor,
+	MAX_COL,
+	MAX_ROW,
+	onGrid,
+	readRecords,
+	XlsbError,
+	type XlsbRecord,
+} from './records';
 import {
 	readColumn,
 	readFormatInfo,
@@ -27,6 +41,7 @@ import {
 	readHyperlink,
 	readMargins,
 	readPageSetup,
+	PANE_NAMES,
 	readPane,
 	readSelection,
 	readView,
@@ -38,23 +53,36 @@ import { readRichStr, type XlsbString } from './strings';
 export interface SheetReadContext {
 	part: string;
 	maxRecords: number;
+	windowCount?: number;
 	strings: readonly XlsbString[];
 	fonts: readonly Font[];
+	dxfs?: readonly (DifferentialStyle | undefined)[];
 	styleOf: (xf: number) => number;
 	formulas: FormulaContext;
+	/** Table references can point at a later worksheet in the workbook. */
+	deferFormulas?: (resolve: () => void) => void;
 	/** The target of one of the part's relationships (hyperlink URLs). */
 	relTarget: (relId: string) => string | undefined;
 }
 
 /** What the sheet held that the model does not get. */
 export interface SheetReport {
+	/** BrtDrawing links the binary sheet to an ordinary DrawingML part. */
+	drawingId?: string;
+	legacyDrawingId?: string;
+	headerDrawingId?: string;
+	backgroundId?: string;
+	embedded?: { id: string; shapeId: number; progId: string; content: boolean }[];
+	activeX?: { id: string; shapeId: number; name: string }[];
+	tableIds?: Set<string>;
 	undecodedFormulas: number;
 	missingStrings: number;
 	phonetic: boolean;
+	phoneticLoss?: true;
 	unsupported: Set<string>;
 }
 
-const error = (code: number): CellValue => {
+export const binaryCellError = (code: number): CellValue => {
 	const text = BIFF_ERRORS[code];
 	return cellError(text && isErrorCode(text) ? text : '#N/A');
 };
@@ -87,10 +115,6 @@ interface Group {
 	array: boolean;
 }
 
-const UNSUPPORTED: Readonly<Partial<Record<number, string>>> = {
-	[RT.beginCondFormatting]: 'conditional formatting',
-};
-
 export function readSheet(
 	bytes: Uint8Array,
 	name: string,
@@ -107,11 +131,22 @@ export function readSheet(
 	const pending: Pending[] = [];
 	const groups = new Map<string, Group>();
 	const page: PageSetup = {};
+	const breaks = new PrintBreaks(sheet, report.unsupported);
 	let row = -1;
 	let activePane = 3;
+	let view = sheet.view;
+	const windows = new Set<number>();
 	let selection: ReturnType<typeof readSelection> | undefined;
-	let inFilter = false;
-	const validations = new SheetValidations(sheet.dataValidations);
+	const finishView = () => {
+		if (selection && !isDefaultSelection(selection, view))
+			view.selection = { active: selection.active, ranges: selection.ranges };
+		selection = undefined;
+		activePane = 3;
+	};
+	let filter: FilterReader | undefined;
+	let tables: { count: number; ids: Set<string> } | undefined;
+	const validations = new SheetValidations(sheet.dataValidations, ctx.formulas);
+	const conditional = new ConditionalFormats(sheet.conditionalFormats, ctx);
 
 	const put = (col: number, cell: Cell) => {
 		if (row < 0 || row > MAX_ROW || col > MAX_COL) return;
@@ -137,15 +172,34 @@ export function readSheet(
 	const text = (value: XlsbString, cell: Cell) => {
 		cell.value = value.text;
 		if (value.runs) cell.richText = value.runs;
-		if (value.phonetic) report.phonetic = true;
+		if (value.phonetic) {
+			cell.phonetic = value.phonetic;
+			report.phonetic = true;
+		}
+		if (value.phoneticLoss) report.phoneticLoss = true;
 	};
 
 	for (const record of readRecords(bytes, ctx.part, ctx.maxRecords) as XlsbRecord[]) {
 		const cursor = new Cursor(record.data, ctx.part);
-		validations.read(record.type, cursor);
-		if (inFilter && record.type !== 162) {
-			report.unsupported.add('filter criteria');
+		if (record.type >= RT.beginRowBreaks && record.type <= RT.pageBreak) {
+			breaks.read(record.type, cursor);
 			continue;
+		}
+		validations.read(record.type, cursor);
+		conditional.read(record);
+		if (filter && record.type === RT.endAFilter) {
+			if (!filter.complete || cursor.remaining) report.unsupported.add('filter criteria');
+			filter = undefined;
+			continue;
+		}
+		if (filter && record.type >= RT.beginFilterColumn && record.type <= RT.filterDateGroup) {
+			if (!filter.read(record.type, cursor)) report.unsupported.add('filter criteria');
+			continue;
+		}
+		// A missing end record must not swallow subsequent worksheet data.
+		if (filter) {
+			report.unsupported.add('filter criteria');
+			filter = undefined;
 		}
 		switch (record.type) {
 			case RT.rowHdr: {
@@ -169,7 +223,7 @@ export function readSheet(
 				if (record.type === RT.cellRk) cell.value = rkNumber(cursor.u32());
 				else if (record.type === RT.cellReal) cell.value = cursor.f64();
 				else if (record.type === RT.cellBool) cell.value = cursor.u8() !== 0;
-				else if (record.type === RT.cellError) cell.value = error(cursor.u8());
+				else if (record.type === RT.cellError) cell.value = binaryCellError(cursor.u8());
 				else if (record.type === RT.cellSt) cell.value = cursor.wide();
 				else if (record.type === RT.cellRString) text(readRichStr(cursor, ctx.fonts), cell);
 				else {
@@ -188,7 +242,7 @@ export function readSheet(
 				if (record.type === RT.fmlaString) cell.value = cursor.wide();
 				else if (record.type === RT.fmlaNum) cell.value = cursor.f64();
 				else if (record.type === RT.fmlaBool) cell.value = cursor.u8() !== 0;
-				else cell.value = error(cursor.u8());
+				else cell.value = binaryCellError(cursor.u8());
 				formula(cursor, col, cell);
 				break;
 			}
@@ -208,7 +262,7 @@ export function readSheet(
 				break;
 			}
 			case RT.wsProp:
-				readWsProp(cursor, sheet);
+				readWsProp(cursor, sheet, page);
 				break;
 			case RT.wsFmtInfo:
 				readFormatInfo(cursor, sheet);
@@ -218,17 +272,38 @@ export function readSheet(
 				if (column) sheet.columns.push(column);
 				break;
 			}
-			case RT.wsView:
-				readView(cursor, sheet);
+			case RT.wsView: {
+				finishView();
+				view = defaultSheetView();
+				const { id, selected } = readView(cursor, view);
+				if (windows.has(id) || id >= (ctx.windowCount ?? 1)) {
+					report.unsupported.add('invalid window views');
+					break;
+				}
+				windows.add(id);
+				if (id === 0) sheet.view = view;
+				else
+					(sheet.windowViews ??= []).push({
+						workbookViewId: id,
+						view,
+						...(selected ? { tabSelected: true as const } : {}),
+					});
 				break;
+			}
 			case RT.pane: {
-				const pane = readPane(cursor, sheet);
-				activePane = pane.active;
-				if (pane.split) report.unsupported.add('split panes');
+				const pane = readPane(cursor, view);
+				if (pane === undefined) report.unsupported.add('invalid pane settings');
+				else activePane = pane;
 				break;
 			}
 			case RT.sel: {
 				const read = readSelection(cursor);
+				const name = PANE_NAMES[read.pane];
+				if (!name || read.active.row > MAX_ROW || read.active.col > MAX_COL) break;
+				if (view.split && read.pane !== activePane) {
+					(view.split.paneSelections ??= {})[name] = { active: read.active, ranges: read.ranges };
+					break;
+				}
 				if (!selection || read.pane === activePane) selection = read;
 				break;
 			}
@@ -242,6 +317,97 @@ export function readSheet(
 				if (link) sheet.hyperlinks.push(link);
 				break;
 			}
+			case RT.activeX: {
+				try {
+					const shapeId = cursor.u32();
+					const id = cursor.nullableWide();
+					const name = cursor.wide();
+					if (
+						shapeId &&
+						shapeId <= 0x03ffd7ff &&
+						id &&
+						name &&
+						name.length <= 32 &&
+						!cursor.remaining &&
+						(report.activeX?.length ?? 0) + (report.embedded?.length ?? 0) < 65535
+					) {
+						(report.activeX ??= []).push({ id, shapeId, name });
+						break;
+					}
+				} catch (error) {
+					if (!(error instanceof XlsbError)) throw error;
+				}
+				report.unsupported.add('ActiveX controls');
+				break;
+			}
+			case RT.oleObject: {
+				// BrtOleObject. Never turn a linked object or an automatic load
+				// request into an embedded package in the converted workbook.
+				try {
+					const aspect = cursor.u32();
+					const update = cursor.u32();
+					const shapeId = cursor.u32();
+					const flags = cursor.u16();
+					if (
+						(aspect === 1 || aspect === 4) &&
+						!update &&
+						shapeId &&
+						!flags &&
+						(report.activeX?.length ?? 0) + (report.embedded?.length ?? 0) < 65535
+					) {
+						const progId = cursor.wide();
+						const id = cursor.nullableWide();
+						if (id && progId.length <= 39 && !cursor.remaining) {
+							(report.embedded ??= []).push({ id, shapeId, progId, content: aspect === 1 });
+							break;
+						}
+					}
+				} catch (error) {
+					if (!(error instanceof XlsbError)) throw error;
+				}
+				report.unsupported.add('embedded objects');
+				break;
+			}
+			case RT.legacyDrawingHF:
+			case RT.background: {
+				const key = record.type === RT.background ? 'backgroundId' : 'headerDrawingId';
+				const id = cursor.nullableWide();
+				if (id && !cursor.remaining && !report[key]) report[key] = id;
+				else report.unsupported.add('background or header pictures');
+				break;
+			}
+			case RT.legacyDrawing: {
+				const id = cursor.nullableWide();
+				if (!id || cursor.remaining || report.legacyDrawingId)
+					report.unsupported.add('legacy drawings');
+				else report.legacyDrawingId = id;
+				break;
+			}
+			case RT.drawing: {
+				const id = cursor.nullableWide();
+				if (!id || cursor.remaining || report.drawingId)
+					report.unsupported.add('pictures, charts and shapes');
+				else report.drawingId = id;
+				break;
+			}
+			case RT.beginListParts:
+				if (tables || report.tableIds || cursor.remaining !== 4)
+					report.unsupported.add('table references');
+				else tables = { count: cursor.u32(), ids: new Set() };
+				break;
+			case RT.listPart: {
+				const id = cursor.nullableWide();
+				if (!tables || !id || cursor.remaining || tables.ids.has(id))
+					report.unsupported.add('table references');
+				else tables.ids.add(id);
+				break;
+			}
+			case RT.endListParts:
+				if (!tables || tables.count !== tables.ids.size || cursor.remaining)
+					report.unsupported.add('table references');
+				else report.tableIds = tables.ids;
+				tables = undefined;
+				break;
 			case RT.sheetProtection: {
 				const protection = readSheetProtection(cursor);
 				if (protection) sheet.protection = { ...sheet.protection, ...protection };
@@ -253,46 +419,62 @@ export function readSheet(
 				break;
 			}
 			case RT.beginAFilter: {
+				if (cursor.remaining !== 16 || sheet.autoFilter) {
+					report.unsupported.add('filter criteria');
+					break;
+				}
 				const range = cursor.rfx();
-				if (onGrid(range)) sheet.autoFilter = { range: toRange(range) };
-				inFilter = true;
+				if (onGrid(range)) {
+					sheet.autoFilter = { range: toRange(range) };
+					filter = new FilterReader(sheet.autoFilter, ctx.dxfs);
+				} else report.unsupported.add('filter criteria');
 				break;
 			}
-			case 162:
-				inFilter = false;
-				break;
-			case 476:
+			case RT.margins:
 				page.margins = readMargins(cursor);
 				break;
-			case 478:
-				readPageSetup(cursor, page);
+			case RT.printOptions: {
+				const flags = cursor.u16();
+				if (flags & 15)
+					sheet.printOptions = {
+						...(flags & 1 ? { horizontalCentered: true } : {}),
+						...(flags & 2 ? { verticalCentered: true } : {}),
+						...(flags & 4 ? { headings: true } : {}),
+						...(flags & 8 ? { gridLines: true } : {}),
+					};
+				break;
+			}
+			case RT.pageSetup:
+				readPageSetup(cursor, page, sheet);
 				break;
 			case RT.beginHeaderFooter:
 				readHeaderFooter(cursor, page);
 				break;
-			default: {
-				const what = UNSUPPORTED[record.type];
-				if (what) report.unsupported.add(what);
-			}
 		}
 	}
+	breaks.finish();
+	if (filter) report.unsupported.add('filter criteria');
+	if (tables) report.unsupported.add('table references');
 	if (validations.incomplete) report.unsupported.add('data validation');
+	if (conditional.incomplete)
+		report.unsupported.add('some conditional formatting rules or settings');
 	if (Object.keys(page).length) sheet.pageSetup = page;
-	if (selection && !isDefaultSelection(selection, sheet))
-		sheet.view.selection = { active: selection.active, ranges: selection.ranges };
-	report.undecodedFormulas = resolveFormulas(pending, groups, ctx.formulas);
+	finishView();
+	const resolve = () => {
+		report.undecodedFormulas = resolveFormulas(pending, groups, ctx.formulas);
+	};
+	if (ctx.deferFormulas && pending.length) ctx.deferFormulas(resolve);
+	else resolve();
 	return { sheet, report };
 }
 
 /** Only A1 selected on an unfrozen sheet: what a sheet view without a selection means. */
-function isDefaultSelection(
-	selection: ReturnType<typeof readSelection>,
-	sheet: Worksheet,
-): boolean {
+function isDefaultSelection(selection: ReturnType<typeof readSelection>, view: SheetView): boolean {
 	const [range, ...rest] = selection.ranges;
 	const a1 = (at: { row: number; col: number }) => at.row === 0 && at.col === 0;
 	return (
-		!sheet.view.freeze &&
+		!view.freeze &&
+		!view.split &&
 		a1(selection.active) &&
 		!rest.length &&
 		(!range || (a1(range.start) && a1(range.end)))
@@ -307,8 +489,12 @@ function readRow(cursor: Cursor, row: number, sheet: Worksheet, ctx: SheetReadCo
 	if (row > MAX_ROW) return;
 	const info: RowInfo = {};
 	const custom = (flags & 0x2000) !== 0;
-	if (custom || height !== sheet.defaultRowHeight) info.height = height;
-	if (custom) info.customHeight = true;
+	// BrtRowHdr.miyRw is ignored unless fUnsynced is set. In particular,
+	// a new default-height row may legitimately have a zero in this field.
+	if (custom) {
+		info.height = height;
+		info.customHeight = true;
+	}
 	if (flags & 0x1000) info.hidden = true;
 	const level = (flags >> 8) & 0x07;
 	if (level) info.outlineLevel = level;

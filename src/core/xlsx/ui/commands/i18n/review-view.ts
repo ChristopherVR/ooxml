@@ -3,6 +3,39 @@ import type { Translations } from './types';
 // Review (notes, Check Accessibility, Spelling, Thesaurus, Translate), View > Window and Macros,
 // and the Help tab links.
 export const REVIEW_VIEW_STRINGS: Translations = {
+	'Sheet View': ['Affichage Feuille', 'Blattansicht', 'Vista de hoja', '工作表视图'],
+	Default: ['Par défaut', 'Standard', 'Predeterminada', '默认'],
+	'Rename view': ['Renommer la vue', 'Ansicht umbenennen', 'Cambiar nombre de vista', '重命名视图'],
+	'Use Sheet View on the View tab to switch between saved filters.': [
+		'Dans l’onglet Affichage, utilisez Affichage Feuille pour changer de filtre enregistré.',
+		'Wechseln Sie auf der Registerkarte Ansicht über Blattansicht zwischen gespeicherten Filtern.',
+		'Use Vista de hoja en la pestaña Vista para cambiar entre filtros guardados.',
+		'在“视图”选项卡中使用“工作表视图”切换已保存的筛选条件。',
+	],
+	'Sheet views save filters and value sorts. Return to Default before changing the layout.': [
+		'Les vues de feuille enregistrent les filtres et les tris par valeur. Revenez à la vue par défaut avant de modifier la disposition.',
+		'Blattansichten speichern Filter und Sortierungen nach Werten. Wechseln Sie vor Layoutänderungen zur Standardansicht.',
+		'Las vistas de hoja guardan filtros y ordenaciones por valores. Vuelva a la vista predeterminada antes de cambiar el diseño.',
+		'工作表视图会保存筛选条件和按值排序的设置。请先返回默认视图再更改布局。',
+	],
+	'Choose a unique sheet view name of up to 255 characters.': [
+		'Choisissez un nom de vue de feuille unique de 255 caractères maximum.',
+		'Wählen Sie einen eindeutigen Blattansichtsnamen mit bis zu 255 Zeichen.',
+		'Elija un nombre de vista de hoja único de hasta 255 caracteres.',
+		'请选择一个不超过 255 个字符的唯一工作表视图名称。',
+	],
+	'This sheet view has filters or sorts that cannot be applied here.': [
+		'Cette vue de feuille contient des filtres ou des tris qui ne peuvent pas être appliqués ici.',
+		'Die Filter oder Sortierungen dieser Blattansicht lassen sich hier nicht anwenden.',
+		'Esta vista de hoja tiene filtros u ordenaciones que no se pueden aplicar aquí.',
+		'此工作表视图包含无法在此处应用的筛选或排序条件。',
+	],
+	'Return to Default before changing the filter range.': [
+		'Revenez à la vue par défaut avant de modifier la plage de filtre.',
+		'Wechseln Sie zu Standard, bevor Sie den Filterbereich ändern.',
+		'Vuelva a la vista predeterminada antes de cambiar el rango de filtro.',
+		'更改筛选范围之前，请返回默认视图。',
+	],
 	'Delete Note': ['Supprimer la note', 'Notiz löschen', 'Eliminar nota', '删除批注'],
 	'Show/Hide Note': [
 		'Afficher/Masquer la note',
@@ -296,6 +329,26 @@ export const REVIEW_VIEW_STRINGS: Translations = {
 			'此编辑器每个工作簿只显示一个窗口。请在另一个浏览器标签页中打开该工作簿以同时查看两次。',
 		],
 	Macros: ['Macros', 'Makros', 'Macros', '宏'],
+	'Assign Macro': ['Affecter une macro', 'Makro zuweisen', 'Asignar macro', '指定宏'],
+	'Macro name:': ['Nom de la macro :', 'Makroname:', 'Nombre de la macro:', '宏名:'],
+	'Ctrl+click a form button to select it.': [
+		'Maintenez Ctrl et cliquez sur un bouton de formulaire pour le sélectionner.',
+		'Wählen Sie eine Formularschaltfläche mit Strg+Klick aus.',
+		'Pulse Ctrl y haga clic en un botón de formulario para seleccionarlo.',
+		'按住 Ctrl 并单击窗体按钮以选中它。',
+	],
+	'Enable macros in this workbook before assigning a button.': [
+		'Activez les macros de ce classeur avant d’en affecter une à un bouton.',
+		'Aktivieren Sie die Makros in dieser Arbeitsmappe, bevor Sie einer Schaltfläche ein Makro zuweisen.',
+		'Habilite las macros de este libro antes de asignar una a un botón.',
+		'为按钮指定宏之前，请先启用此工作簿中的宏。',
+	],
+	'The macro assigned to this button is unavailable.': [
+		'La macro affectée à ce bouton est indisponible.',
+		'Das dieser Schaltfläche zugewiesene Makro ist nicht verfügbar.',
+		'La macro asignada a este botón no está disponible.',
+		'分配给此按钮的宏不可用。',
+	],
 	'This workbook has macros. They are kept when you save but never run or listed here.': [
 		'Ce classeur contient des macros. Elles sont conservées à l’enregistrement, mais jamais exécutées ni listées ici.',
 		'Diese Arbeitsmappe enthält Makros. Sie bleiben beim Speichern erhalten, werden hier aber weder ausgeführt noch aufgelistet.',

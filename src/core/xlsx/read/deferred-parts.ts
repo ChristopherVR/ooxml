@@ -17,6 +17,23 @@ export const defersEntry = (name: string, declaredBytes: number): boolean =>
 export class DeferredPartMap extends Map<string, Uint8Array> {
 	private readonly pending = new Map<string, { bytes: number; inflate: () => Uint8Array }>();
 
+	/** A save can share immutable source bytes while adding its own parts.
+	 * A model copy owns independent bytes, including pending entries. */
+	copy(shareBytes = false): DeferredPartMap {
+		const result = new DeferredPartMap();
+		for (const [name, bytes] of super.entries()) {
+			const entry = this.pending.get(name);
+			if (entry)
+				result.defer(
+					name,
+					entry.bytes,
+					shareBytes ? entry.inflate : () => new Uint8Array(entry.inflate()),
+				);
+			else result.set(name, shareBytes ? bytes : new Uint8Array(bytes));
+		}
+		return result;
+	}
+
 	/** Lists `name`, inflated on first read; `bytes` is its declared uncompressed size. */
 	defer(name: string, bytes: number, inflate: () => Uint8Array): void {
 		super.set(name, PENDING);

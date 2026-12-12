@@ -109,11 +109,11 @@ export const PIVOT_CONTEXT_STRINGS: Translations = {
 		'Esta tabla dinámica no tiene segmentaciones ni escalas de tiempo conectadas.',
 		'此数据透视表没有连接的切片器或日程表。',
 	],
-	'Remove connected slicers and timelines before renaming or changing the source.': [
-		'Supprimez les segments et chronologies connectés avant de renommer le tableau ou de changer sa source.',
-		'Entfernen Sie verbundene Datenschnitte und Zeitachsen vor dem Umbenennen oder Ändern der Quelle.',
-		'Quite las segmentaciones y escalas de tiempo conectadas antes de cambiar el nombre o el origen.',
-		'请先移除连接的切片器和日程表，然后重命名或更改数据源。',
+	'Remove connected slicers and timelines before changing the source.': [
+		'Supprimez les segments et chronologies connectés avant de changer la source.',
+		'Entfernen Sie verbundene Datenschnitte und Zeitachsen vor dem Ändern der Quelle.',
+		'Quite las segmentaciones y escalas de tiempo conectadas antes de cambiar el origen.',
+		'请先移除连接的切片器和日程表，然后更改数据源。',
 	],
 	'Use connected slicers and timelines to clear their filters.': [
 		'Utilisez les segments et chronologies connectés pour effacer leurs filtres.',
@@ -162,6 +162,18 @@ export const PIVOT_CONTEXT_STRINGS: Translations = {
 		'Entfernen Sie verbundene Datenschnitte und Zeitachsen, bevor Sie einen Filter anwenden.',
 		'Quite las segmentaciones y escalas de tiempo conectadas antes de aplicar un filtro.',
 		'请先移除连接的切片器和日程表，再应用筛选。',
+	],
+	'Worksheet PivotTables with nested rows and columns, up to sixteen values and a report filter': [
+		'Tableaux croisés dynamiques sur feuille avec lignes et colonnes imbriquées, jusqu’à seize valeurs et un filtre de rapport',
+		'PivotTables mit geschachtelten Zeilen und Spalten, bis zu sechzehn Werten und einem Berichtsfilter',
+		'Tablas dinámicas con filas y columnas anidadas, hasta dieciséis valores y un filtro de informe',
+		'支持嵌套行和列、最多十六个值和一个报表筛选器的工作表数据透视表',
+	],
+	'Calculated items, date report filters and timelines connected to several PivotTables': [
+		'Éléments calculés, filtres de rapport sur des dates et chronologies connectées à plusieurs tableaux croisés dynamiques',
+		'Berechnete Elemente, Datumsberichtsfilter und Zeitachsen für mehrere PivotTables',
+		'Elementos calculados, filtros de informe de fecha y escalas de tiempo conectadas a varias tablas dinámicas',
+		'计算项、日期报表筛选器和连接多个数据透视表的时间线',
 	],
 	'PivotTable Analyze and Design for editable worksheet PivotTables': [
 		'Analyse et création pour les tableaux croisés dynamiques modifiables',

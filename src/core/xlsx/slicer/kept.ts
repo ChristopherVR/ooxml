@@ -5,7 +5,9 @@
 // slicer that a reopen, a late joiner or a download does not have.
 import type { SlicerCache, TimelineCache, Workbook } from '../model';
 import { removeSlicers, removeTimelines } from './book';
-import { slicerSelectionsAgree } from './connections';
+import { slicerPivotTargets, slicerSelectionsAgree } from './connections';
+import { pivotDateFilters } from '../pivot/date-filters';
+import { isoToSerial } from '../pivot/dates';
 
 /** `tabId:name` keys of the PivotTables a slicer or timeline cache connects to. */
 export const pivotKey = (tabId: number, name: string): string => `${tabId}:${name}`;
@@ -55,10 +57,39 @@ export function slicerCacheKept(workbook: Workbook, cache: SlicerCache): boolean
 	);
 }
 
-/** Whether the reader keeps this timeline cache: its PivotTable is still there. */
+/** All reports on a timeline must still use the same cache and date field. */
 export function timelineCacheKept(workbook: Workbook, cache: TimelineCache): boolean {
-	const found = cache.pivots.map((p) => pivotAt(workbook, p.tabId, p.name));
-	return found.length === 1 && !!found[0] && found[0].pivot.slicerCacheId === cache.pivotCacheId;
+	const found = slicerPivotTargets(workbook, cache);
+	const first = found[0]?.pivot;
+	if (!first || (found.length > 1 && first.cacheId === undefined)) return false;
+	if (new Set(found.map(({ pivot }) => pivot)).size !== cache.pivots.length) return false;
+	const expected = pivotDateFilters(first).find((range) => range.field === cache.sourceName);
+	const selection = cache.selection;
+	if (selection) {
+		const start = isoToSerial(selection.start, workbook.date1904);
+		const end = isoToSerial(selection.end, workbook.date1904);
+		if (
+			!expected ||
+			start === undefined ||
+			end === undefined ||
+			start > end ||
+			Math.floor(start) !== expected.start ||
+			Math.floor(end) !== expected.end
+		)
+			return false;
+	} else if (expected) return false;
+	return found.every(({ pivot }) => {
+		const range = pivotDateFilters(pivot).find((item) => item.field === cache.sourceName);
+		return (
+			pivot.slicerCacheId === cache.pivotCacheId &&
+			pivot.cacheId === first.cacheId &&
+			pivot.source === first.source &&
+			!!pivot.dateFields?.includes(cache.sourceName) &&
+			pivot.pageFilter?.field !== cache.sourceName &&
+			range?.start === expected?.start &&
+			range?.end === expected?.end
+		);
+	});
 }
 
 /** The slicers and timelines (by name) that a save and reload keeps. */

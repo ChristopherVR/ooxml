@@ -5,7 +5,7 @@ import { EDIT_CONTEXT } from '../edit/context-key';
 import type { EditContext } from '../edit/context';
 import type { EditSession } from '../edit/types';
 import type { ConnectionRefreshResult } from '../../embedding/data-sources';
-import type { ExternalSheetCache, UpdateLinksPrompt } from '../model';
+import type { ExternalLink, UpdateLinksPrompt } from '../model';
 import * as links from '../edit/external-links';
 import * as connections from '../edit/connections';
 import * as refresh from '../edit/connection-refresh';
@@ -28,7 +28,7 @@ export const breakLink = (session: EditSession, index: number): links.BreakLinkR
 export const setLinkValues = (
 	session: EditSession,
 	index: number,
-	cache: { sheetNames: readonly string[]; sheets: readonly ExternalSheetCache[] },
+	cache: Pick<ExternalLink, 'sheetNames' | 'sheets' | 'definedNames'>,
 ): void => links.setLinkValues(contextOf(session), index, cache);
 
 /** Startup Prompt (`workbookPr updateLinks`). */

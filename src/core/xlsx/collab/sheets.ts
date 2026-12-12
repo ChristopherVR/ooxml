@@ -3,7 +3,9 @@
 // a fractional `order` per sheet (concurrent moves of different sheets both apply); names and
 // `sheetId`s that collide after concurrent adds are made unique deterministically on read.
 import type * as Y from 'yjs';
-import type { Color, SheetState, Worksheet } from '../model';
+import { putCell } from '../cells';
+import type { Color, SheetState, Workbook, Worksheet } from '../model';
+import { moveAddedSheetBinding } from '../document-modules';
 import { PartIds } from './keyed';
 import { childMap, isRecord } from './schema';
 
@@ -39,7 +41,10 @@ export function sheetEntries(sheets: Y.Map<unknown>): SheetEntry[] {
 			key,
 			map,
 			name,
-			sheetId: isNumber(sheetId) && sheetId > 0 ? Math.floor(sheetId) : 0,
+			sheetId:
+				isNumber(sheetId) && Number.isInteger(sheetId) && sheetId > 0 && sheetId <= 0xffffffff
+					? sheetId
+					: 0,
 			order: isNumber(order) ? order : 0,
 			state: STATES.includes(state as SheetState) ? (state as SheetState) : 'visible',
 		};
@@ -57,9 +62,14 @@ export function sheetEntries(sheets: Y.Map<unknown>): SheetEntry[] {
 	// Collisions are resolved in key order so a later move or rename never flips who wins.
 	const ids = new Set<number>();
 	const names = new Set<string>();
+	const reserved = new Set(out.map((entry) => entry.sheetId));
 	let maxId = out.reduce((max, e) => Math.max(max, e.sheetId), 0);
 	for (const entry of out) {
-		if (!entry.sheetId || ids.has(entry.sheetId)) entry.sheetId = ++maxId;
+		if (!entry.sheetId || ids.has(entry.sheetId)) {
+			do maxId = maxId < 0xffffffff ? maxId + 1 : 1;
+			while (reserved.has(maxId) || ids.has(maxId));
+			entry.sheetId = maxId;
+		}
 		ids.add(entry.sheetId);
 		if (names.has(entry.name.toLowerCase())) {
 			const base = entry.name.slice(0, 26);
@@ -75,6 +85,11 @@ export function sheetEntries(sheets: Y.Map<unknown>): SheetEntry[] {
 /** Remembers which shared key each local sheet object has. */
 export class SheetKeys {
 	private readonly byObject = new WeakMap<Worksheet, string>();
+	// The room carries neither the original package parts nor VBA bindings.
+	// Retain their local metadata for a shared Undo of Delete Sheet. A new
+	// sheet with the same display name or numeric id has a different key.
+	private readonly live = new Map<string, Worksheet>();
+	private readonly removed = new Map<string, Worksheet>();
 	private counter = 0;
 	private readonly partIds = new Map<string, PartIds>();
 
@@ -82,6 +97,38 @@ export class SheetKeys {
 
 	remember(sheet: Worksheet, key: string): void {
 		this.byObject.set(sheet, key);
+		this.live.set(key, sheet);
+		this.removed.delete(key);
+	}
+
+	/** Take the snapshot at deletion, after the last local edit. The room
+	 * restores ordinary cells. Keep cells whose package-local metadata
+	 * cannot be reconstructed from a peer's value or picture hash. */
+	keepOnly(keys: ReadonlySet<string>): void {
+		for (const [key, sheet] of this.live) {
+			if (keys.has(key)) continue;
+			this.live.delete(key);
+			const saved: Worksheet = { ...sheet, rows: new Map() };
+			for (const [row, cells] of sheet.rows) {
+				for (const [col, cell] of cells) {
+					if (
+						cell.cellMetadata !== undefined ||
+						cell.valueMetadata !== undefined ||
+						cell.inCellPicture
+					)
+						putCell(saved, row, col, cell);
+				}
+			}
+			if (sheet.partName || sheet.codeName || sheet.carriedSheet || saved.rows.size)
+				this.removed.set(key, saved);
+		}
+	}
+
+	restore(entry: SheetEntry, book?: Workbook): Worksheet | undefined {
+		const saved = this.removed.get(entry.key);
+		if (!saved) return;
+		if (saved.sheetId === entry.sheetId) return saved;
+		if (book && moveAddedSheetBinding(book, saved, entry.sheetId)) return saved;
 	}
 
 	/** Item identity of a keyed part of the sheet with `sheetKey`. */
@@ -102,18 +149,26 @@ export class SheetKeys {
 		const known = this.byObject.get(sheet);
 		if (known !== undefined) return known;
 		const match = entries.find((entry) => entry.sheetId === sheet.sheetId)?.key;
-		if (match !== undefined) this.byObject.set(sheet, match);
+		if (match !== undefined) this.remember(sheet, match);
 		return match;
 	}
 
 	/** The sheet's key, minting a new one for a sheet the room does not know. */
-	resolve(sheet: Worksheet, entries: readonly SheetEntry[], taken: Y.Map<unknown>): string {
+	resolve(
+		sheet: Worksheet,
+		entries: readonly SheetEntry[],
+		taken: Y.Map<unknown>,
+		refresh = false,
+	): string {
 		const found = this.find(sheet, entries);
-		if (found !== undefined && taken.has(found)) return found;
+		if (found !== undefined && taken.has(found)) {
+			if (refresh) this.remember(sheet, found);
+			return found;
+		}
 		let key: string;
 		do key = `${this.clientId.toString(36)}-${(this.counter++).toString(36)}`;
 		while (taken.has(key));
-		this.byObject.set(sheet, key);
+		this.remember(sheet, key);
 		return key;
 	}
 }

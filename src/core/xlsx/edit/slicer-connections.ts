@@ -1,9 +1,11 @@
 import type { PivotTable, Workbook } from '../model';
 import { cloneBook } from '../slicer/book';
-import { connectablePivots, slicerPivotTargets } from '../slicer/connections';
+import { connectablePivots, linkedSlicerTargets, slicerPivotTargets } from '../slicer/connections';
 import { hiddenItemKeys } from '../pivot/item-filters';
 import type { EditContext } from './context';
-import { filterSlicerPivot } from './slicers';
+import { filterSlicerPivot, syncSlicerFields } from './slicers';
+import { filterTimelinePivot } from './timelines';
+import { timelineCacheKept } from '../slicer/kept';
 
 /** A PivotTable by sheet index and name. */
 export interface SlicerConnectionRef {
@@ -18,7 +20,39 @@ export interface SlicerConnection extends SlicerConnectionRef {
 	connected: boolean;
 }
 
+/** The inverse side of Report Connections. Widgets sharing a cache have one switch. */
+export function pivotFilterConnections(workbook: Workbook, sheet: number, name: string) {
+	const book = workbook.slicers;
+	if (!book) return [];
+	const labels = new Map<string, string[]>();
+	for (const view of [...book.slicers, ...book.timelines]) {
+		const list = labels.get(view.cache) ?? [];
+		list.push(view.caption ?? view.name);
+		labels.set(view.cache, list);
+	}
+	return [...book.caches, ...book.timelineCaches].flatMap((cache) => {
+		if ('source' in cache && cache.source.kind !== 'pivot') return [];
+		const reports = slicerConnections(workbook, cache.name);
+		const current = reports.find((entry) => entry.sheet === sheet && entry.name === name);
+		if (!current) return [];
+		const others = reports.filter((entry) => entry !== current && entry.connected);
+		return [
+			{
+				cache: cache.name,
+				label: labels.get(cache.name)?.join(', ') || cache.name,
+				connected: current.connected,
+				others: others.map((entry) => ({ sheet: entry.sheet, name: entry.name })),
+			},
+		];
+	});
+}
+
 function pivotCacheOf(workbook: Workbook, cacheName: string) {
+	const timeline = workbook.slicers?.timelineCaches.find((entry) => entry.name === cacheName);
+	if (timeline) {
+		if (!timelineCacheKept(workbook, timeline)) throw new Error('The timeline has no data source.');
+		return timeline;
+	}
 	const cache = workbook.slicers?.caches.find((entry) => entry.name === cacheName);
 	if (!cache) throw new Error('The slicer is not available.');
 	if (cache.source.kind !== 'pivot')
@@ -54,24 +88,35 @@ export function setSlicerConnections(
 	const { workbook } = ctx;
 	const cache = pivotCacheOf(workbook, cacheName);
 	const allowed = connectablePivots(workbook, cache);
+	const invalid =
+		'source' in cache
+			? 'Choose PivotTables built on the data of the slicer.'
+			: 'Choose a PivotTable with a date field.';
 	const chosen = pivots.map((ref) => {
 		const found = allowed.find(
 			({ sheetIndex, pivot }) => sheetIndex === ref.sheet && pivot.name === ref.name,
 		);
-		if (!found) throw new Error('Choose PivotTables built on the data of the slicer.');
+		if (!found) throw new Error(invalid);
 		return found;
 	});
-	if (!chosen.length) throw new Error('Connect the slicer to at least one PivotTable.');
-	if (new Set(chosen.map(({ pivot }) => pivot)).size !== chosen.length)
-		throw new Error('Choose PivotTables built on the data of the slicer.');
+	if (!chosen.length)
+		throw new Error(
+			'source' in cache
+				? 'Connect the slicer to at least one PivotTable.'
+				: 'Connect the timeline to at least one PivotTable.',
+		);
+	if (new Set(chosen.map(({ pivot }) => pivot)).size !== chosen.length) throw new Error(invalid);
 	const current = slicerPivotTargets(workbook, cache);
 	const field = cache.sourceName;
-	const hidden = current[0] ? hiddenItemKeys(current[0].pivot, field) : new Set<string>();
 	const isCurrent = (pivot: PivotTable) => current.some((entry) => entry.pivot === pivot);
 	const added = chosen.filter(({ pivot }) => !isCurrent(pivot));
-	if (added.some(({ pivot }) => pivot.condition || pivot.moreConditions?.length))
+	if (
+		'source' in cache &&
+		added.some(({ pivot }) => pivot.condition || pivot.moreConditions?.length)
+	)
 		throw new Error('Clear the PivotTable condition before connecting a slicer.');
 	const removed = current.filter(({ pivot }) => !chosen.some((entry) => entry.pivot === pivot));
+	if (!added.length && !removed.length) return;
 	const refs = chosen.map(({ sheet, pivot }) => ({ tabId: sheet.sheetId, name: pivot.name }));
 	ctx.run(
 		'Report Connections',
@@ -79,13 +124,30 @@ export function setSlicerConnections(
 		[{ kind: 'meta' }],
 		() => {
 			const book = cloneBook(workbook);
-			const entry = book.caches.find((item) => item.name === cacheName)!;
-			if (entry.source.kind === 'pivot') entry.source.pivots = refs;
+			if ('source' in cache) {
+				const entry = book.caches.find((item) => item.name === cacheName)!;
+				if (entry.source.kind === 'pivot') entry.source.pivots = refs;
+			} else {
+				book.timelineCaches.find((item) => item.name === cacheName)!.pivots = refs;
+			}
 			book.dirty = true;
 			workbook.slicers = book;
 		},
 		{ structural: false },
 	);
+	if (!('source' in cache)) {
+		for (const { sheet, pivot } of added)
+			filterTimelinePivot(
+				ctx,
+				{ tabId: sheet.sheetId, name: pivot.name },
+				field,
+				cache.selection ?? null,
+			);
+		for (const { sheet, pivot } of removed)
+			filterTimelinePivot(ctx, { tabId: sheet.sheetId, name: pivot.name }, field, null);
+		return;
+	}
+	const hidden = current[0] ? hiddenItemKeys(current[0].pivot, field) : new Set<string>();
 	for (const { sheetIndex, pivot } of added)
 		if (hidden.size || hiddenItemKeys(pivot, field).size)
 			filterSlicerPivot(
@@ -96,8 +158,12 @@ export function setSlicerConnections(
 				hidden,
 				false,
 			);
+	if (added.length) {
+		const first = chosen[0]!;
+		syncSlicerFields(ctx, livePivot(workbook, first.sheetIndex, first.pivot));
+	}
 	for (const { sheetIndex, pivot } of removed)
-		if (hiddenItemKeys(pivot, field).size)
+		if (hiddenItemKeys(pivot, field).size && !linkedSlicerTargets(workbook, pivot, field).length)
 			filterSlicerPivot(
 				ctx,
 				sheetIndex,

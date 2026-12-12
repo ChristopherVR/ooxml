@@ -3,6 +3,7 @@
 // form controls, zoom and scroll position, theme, calculation settings) is left as it was.
 import { type CellRange, formatAddress, parseAddress } from '../address';
 import { deleteCell, forEachCell, getCell, putCell } from '../cells';
+import { moveAddedSheetBinding } from '../document-modules';
 import type { ExternalChange } from '../edit/external';
 import { isSpilledCell } from '../formula/spill';
 import type { Workbook, Worksheet } from '../model';
@@ -13,7 +14,7 @@ import { readSharedCell } from './cached-cell';
 import type { Dirty } from './dirty';
 import { applyColumns, applyMerges, applyRows } from './lines';
 import { readNames } from './names';
-import { LIST_PARTS, type SharedWorkbook, childMap, jsonEqual } from './schema';
+import { LIST_PARTS, type SharedWorkbook, childMap, isRecord, jsonEqual } from './schema';
 import { applySheetParts } from './sheet-parts';
 import { applySettings } from './settings';
 import { applyBook } from './book';
@@ -62,7 +63,11 @@ export function applyShared(
 	const pictures = new PictureBridge(workbook, shared.media, false);
 	const entries = sheetEntries(shared.sheets);
 	let structural = false;
-	if (dirty.all || dirty.list) structural = applyList(workbook, keys, entries);
+	const completeList = entries.length === shared.sheets.size;
+	if (dirty.all || dirty.list) {
+		if (!completeList) refuse?.({ part: 'sheets', field: 'entry' });
+		else structural = applyList(workbook, keys, entries);
+	}
 	const date1904 = shared.meta.get('date1904');
 	if (dirty.all && typeof date1904 === 'boolean') workbook.date1904 = date1904;
 
@@ -80,6 +85,9 @@ export function applyShared(
 		const sheet = index === undefined ? undefined : workbook.sheets[index];
 		const map = childMap(shared.sheets, key);
 		if (!sheet || index === undefined || !map) continue;
+		// Chart sheets and XLM sheets have no grid. The only shared changes
+		// we can save for them are workbook-level tab properties.
+		if (sheet.carriedSheet) continue;
 		const part = dirty.sheets.get(key);
 		const full = dirty.all || !part || part.full;
 		const rows = childMap(map, 'rows');
@@ -122,14 +130,42 @@ export function applyShared(
 		if (!cells) continue;
 		const put = (address: string): void => {
 			const at = parseAddress(address);
-			if (!at) return;
+			if (!at || formatAddress(at) !== address) return;
 			const raw = readSharedCell(cells, address);
 			const local = getCell(sheet, at.row, at.col);
-			if (local && jsonEqual(encodeCell(local, styles.keyOf, pictures.refOf), raw)) return;
+			const previous = local && encodeCell(local, styles.keyOf, pictures.refOf);
+			if (local && jsonEqual(previous, raw)) return;
 			const cell = raw === undefined ? undefined : decodeCell(raw, styles.idOf, pictures.pictureOf);
-			if (raw !== undefined && !cell) refuse?.({ part: 'cells', field: 'entry' });
-			if (cell) putCell(sheet, at.row, at.col, cell);
-			else if (local && !isSpilledCell(local)) deleteCell(sheet, at.row, at.col);
+			if (!cell && cells.has(address)) {
+				// An unreadable replacement is not a deletion.
+				refuse?.({ part: 'cells', field: 'entry' });
+				return;
+			}
+			if (cell) {
+				if (isRecord(raw) && raw.p !== undefined && !cell.inCellPicture) {
+					refuse?.({ part: 'cells', field: 'picture' });
+					if (local) return;
+				}
+				// A style-only change carries no package-local metadata ids. Keep
+				// rich values, cell metadata and unshared pictures with their data.
+				if (local && previous && isRecord(raw) && jsonEqual({ ...previous, s: raw.s }, raw)) {
+					if (local.valueMetadata !== undefined) cell.valueMetadata = local.valueMetadata;
+					if (local.cellMetadata !== undefined) cell.cellMetadata = local.cellMetadata;
+					if (local.inCellPicture) cell.inCellPicture = local.inCellPicture;
+					else if (local.valueMetadata !== undefined) delete cell.inCellPicture;
+				} else if (
+					local?.cellMetadata !== undefined &&
+					local.formula !== undefined &&
+					cell.formula === local.formula &&
+					local.dynamicArray === cell.dynamicArray &&
+					local.legacyFormula === cell.legacyFormula &&
+					jsonEqual(local.arrayRange, cell.arrayRange)
+				) {
+					// A recalculation changes a cached result, not the formula's metadata.
+					cell.cellMetadata = local.cellMetadata;
+				}
+				putCell(sheet, at.row, at.col, cell);
+			} else if (local && !isSpilledCell(local)) deleteCell(sheet, at.row, at.col);
 			else return;
 			touched.push({ sheet: index, row: at.row, col: at.col });
 			ranges.push({ start: at, end: { ...at } });
@@ -145,7 +181,7 @@ export function applyShared(
 		} else for (const address of part.cells) put(address);
 	}
 	let namesChanged = false;
-	if (dirty.all || dirty.list || dirty.names) {
+	if (completeList && (dirty.all || dirty.list || dirty.names)) {
 		const names = readNames(shared.names, (key) => indexOf.get(key));
 		namesChanged = !jsonEqual(names, workbook.definedNames);
 		if (namesChanged) workbook.definedNames = names;
@@ -171,9 +207,14 @@ function applyList(workbook: Workbook, keys: SheetKeys, entries: SheetEntry[]): 
 		if (key !== undefined && !byKey.has(key)) byKey.set(key, sheet);
 	}
 	const active = workbook.sheets[workbook.activeSheet];
+	keys.keepOnly(new Set(entries.map((entry) => entry.key)));
 	let changed = entries.length !== workbook.sheets.length;
 	const next = entries.map((entry, index) => {
-		const sheet = byKey.get(entry.key) ?? createWorksheet(entry.name, entry.sheetId);
+		const known = byKey.get(entry.key);
+		if (known && known.sheetId !== entry.sheetId)
+			moveAddedSheetBinding(workbook, known, entry.sheetId);
+		const sheet =
+			known ?? keys.restore(entry, workbook) ?? createWorksheet(entry.name, entry.sheetId);
 		keys.remember(sheet, entry.key);
 		if (
 			workbook.sheets[index] !== sheet ||

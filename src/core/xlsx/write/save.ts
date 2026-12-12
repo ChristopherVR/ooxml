@@ -2,10 +2,22 @@ import { pendingXPath } from '#xpath-runtime';
 import type { VbaEditNotice } from '../../opc/vba-edit-plan';
 import { editVbaLazily } from '../../opc/vba-sign';
 import { CompressedPartMemo, RELATIONSHIP_TYPES } from '../../opc/index';
-import { DIGITAL_SIGNATURE_ORIGIN_REL_TYPE } from '../../opc/signature/constants';
-import { isSignaturePart } from '../../opc/signature/detection';
+import {
+	isSignatureContentType,
+	isSignaturePart,
+	isSignatureRelationship,
+} from '../../opc/signature/detection';
 import { mapStrictPackageParts } from '../../opc/strict-markup';
+import { partNameKey } from '../../opc/part-names';
 import type { Workbook } from '../model';
+import { defaultViewWorkbook } from '../named-views';
+import { addedWorksheetModules, withWorkbookBindings } from '../document-modules';
+import {
+	attachProjectSource,
+	requireMacroSheetSources,
+	requireProjectSource,
+	requireRibbonSource,
+} from '../vba-source';
 import { inkPartOwners } from './ink';
 import { parsePersons } from '../read/comments';
 import { CONTENT_TYPES, SourceIndex } from '../read/package';
@@ -14,9 +26,10 @@ import { relativeTarget } from './drawing';
 import { prepareXlsxChartEngine } from '../chart-engine';
 import { prepareXlsxSmartArtEngine } from '../smart-art-engine';
 import { patchCarriedParts, workbookRefEdits } from './carried-refs';
+import { bindChartSheet } from './chart-sheet-module';
 import { MetadataPlan, writeMetadataPart } from './metadata';
 import { PackageWriter, RelationshipSet } from './package-writer';
-import { xlsxPackageExtension } from './vba';
+import { requireCarriedProject, xlsxPackageExtension } from './vba';
 import { SharedStringTable } from './shared-strings';
 import { StyleWriter } from './styles';
 import { themePart } from './theme';
@@ -74,8 +87,10 @@ const SHEET_TYPES: Record<string, string> = {
 };
 
 /** The relationship type of a real special sheet type; `constructor` has none. */
-const sheetTypeRel = (type: string | undefined): string | undefined =>
-	type !== undefined && Object.hasOwn(SHEET_TYPES, type) ? SHEET_TYPES[type] : undefined;
+const sheetTypeRel = (type: string | undefined): string | undefined => {
+	const key = type?.toLowerCase();
+	return key !== undefined && Object.hasOwn(SHEET_TYPES, key) ? SHEET_TYPES[key] : undefined;
+};
 
 const ROOT_REGENERATED = new Set<string>([
 	RELATIONSHIP_TYPES.officeDocument,
@@ -84,8 +99,8 @@ const ROOT_REGENERATED = new Set<string>([
 ]);
 
 export interface SaveXlsxOptions {
-	/** Choose the workbook or template family without changing the VBA policy. Defaults to the source family. */
-	packageKind?: 'workbook' | 'template';
+	/** Choose a package family without changing the VBA policy. Defaults to the source family. */
+	packageKind?: 'workbook' | 'template' | 'addin';
 	/**
 	 * Replaces (bytes), adds (bytes, to a workbook without a project) or removes (`null`) the VBA
 	 * project. Replacement drops signatures that no longer match. Excel add-ins stay `.xlam`
@@ -93,6 +108,9 @@ export interface SaveXlsxOptions {
 	 * `xlsxSaveExtension` names the extension the saved file needs.
 	 */
 	vbaProject?: Uint8Array | null;
+	/** A live VBA editor can apply its own edits to the original project after packaging.
+	 * It must return the completed package or reject the save. Mutually exclusive with vbaProject. */
+	saveVba?: (packageBytes: Promise<Uint8Array>) => Promise<Uint8Array>;
 	/**
 	 * Called, for a save with `vbaProject`, with what the change did that the user should be told:
 	 * `signatures-removed` above all (see `VbaEditNotice` in `ooxml-core/opc/vba`).
@@ -110,19 +128,50 @@ export async function saveXlsx(
 	workbook: Workbook,
 	options: SaveXlsxOptions = {},
 ): Promise<Uint8Array> {
-	const project = options.vbaProject;
+	if (options.saveVba && options.vbaProject !== undefined)
+		throw new Error('Choose either a live VBA editor or a replacement project.');
+	if (options.vbaProject === null) return writePackage(workbook, options);
+	return withWorkbookBindings(workbook, async () => {
+		if (options.saveVba) return options.saveVba(writePackage(workbook, options));
+		if (options.vbaProject === undefined && addedWorksheetModules(workbook).length) {
+			const { worksheetProjectOptions } = await import('../load/worksheet-project');
+			const prepared = await worksheetProjectOptions(workbook);
+			return writePackage(workbook, { ...options, ...prepared.options });
+		}
+		return writePackage(workbook, options);
+	});
+}
+
+async function writePackage(workbook: Workbook, options: SaveXlsxOptions): Promise<Uint8Array> {
+	const project = options.vbaProject ? new Uint8Array(options.vbaProject) : options.vbaProject;
+	attachProjectSource(workbook);
 	const xpath = pendingXPath(workbook);
 	if (xpath) await xpath;
 	if (!workbook.sheets.length) throw new Error('A workbook needs at least one sheet');
 	// The chart writer loads only for a workbook with a chart, or one loaded with chart parts, and
 	// the SmartArt writer only for an edited or inserted diagram.
 	await Promise.all([prepareXlsxChartEngine(workbook), prepareXlsxSmartArtEngine(workbook)]);
-	const source = workbook.source
+	let source = workbook.source
 		? new SourceIndex(workbook.source.parts, workbook.source.archive)
 		: undefined;
-	const writer = new PackageWriter(source);
+	if (source && workbook.signatures) {
+		// Excel regenerates the root relationships and content types below. Apply
+		// the same ownership checks as the in-place writers before dropping signatures.
+		const { signatureRemoval } = await import('../../opc/signature/package');
+		const { mapPackageReader } = await import('../../opc/vba-reader');
+		await signatureRemoval(mapPackageReader(source.parts));
+	}
 	let memo = compressedParts.get(workbook);
 	if (!memo) compressedParts.set(workbook, (memo = new CompressedPartMemo(MAX_MEMO_BYTES)));
+	const loaded = workbook;
+	workbook = defaultViewWorkbook(workbook);
+	let copies: ReturnType<typeof import('./copied-drawings').projectCopiedDrawings> | undefined;
+	if (source && workbook.sheets.some((s) => !s.partName && s.preserved.has('source:copiedSheet'))) {
+		const { projectCopiedDrawings } = await import('./copied-drawings');
+		copies = projectCopiedDrawings(source, workbook);
+		source = copies.source;
+	}
+	const writer = new PackageWriter(source);
 	writer.compressedParts = memo;
 	if (workbook.sheets.some((sheet) => sheet.drawings.some((drawing) => drawing.kind === 'ink'))) {
 		writer.inkml = await import('#inkml-runtime');
@@ -169,6 +218,7 @@ export async function saveXlsx(
 	// a package that was macro-enabled, are kept as runnable; a macro sheet of a package that did
 	// not declare macros is written as a plain worksheet. File names and `format` play no part.
 	const vba = workbook.vba;
+	let projectLinked = false;
 	let keptVba = false;
 	const specialSheetRel = (type: string | undefined) => {
 		const rel = sheetTypeRel(type);
@@ -188,6 +238,7 @@ export async function saveXlsx(
 				// Only the trusted project is carried (a change to it is made by the shared transform
 				// below); an untrusted, external or dangling one is dropped.
 				if (!vba?.trusted || source.target(sourceBook, rel) !== vba.partName) continue;
+				projectLinked = true;
 				keptVba = true;
 			}
 			rels.keep(id, rel);
@@ -200,34 +251,49 @@ export async function saveXlsx(
 		ctx.styles.numFmtId(code),
 	);
 	ctx.slicers = new SlicerWritePlan(writer, workbook, source, bookPart, rels, reserved);
-	// Excel refuses a workbook whose sheets are all hidden.
+	// Keep an add-in's hidden sheets private. A conversion to an ordinary workbook
+	// needs a visible sheet and a visible window, even on subsequent saves.
+	const addin = xlsxPackageExtension(workbook, keptVba, options.packageKind) === 'xlam';
+	const wasAddin =
+		sourceBook &&
+		source?.contentType(sourceBook)?.toLowerCase() === CONTENT_TYPES.addin.toLowerCase();
 	const states = workbook.sheets.map((sheet) => sheet.state);
-	if (!states.includes('visible')) states[0] = 'visible';
+	if (!addin && !states.includes('visible')) states[0] = 'visible';
 	let activeTab = Math.min(Math.max(0, workbook.activeSheet), workbook.sheets.length - 1);
-	if (states[activeTab] !== 'visible') activeTab = states.indexOf('visible');
+	if (states[activeTab] !== 'visible' && states.includes('visible'))
+		activeTab = states.indexOf('visible');
 
 	const claimed = new Set<string>();
+	const claimedKeys = new Set<string>();
 	const partNames = workbook.sheets.map((sheet) => {
-		const own = sheet.partName;
+		const own = sheet.partName && (source?.actual(sheet.partName) ?? sheet.partName);
 		if (
 			own &&
-			!claimed.has(own) &&
+			!claimedKeys.has(partNameKey(own)) &&
 			(!source ||
 				!source.has(own) ||
 				source.contentType(own) === CONTENT_TYPES.worksheet ||
 				specialSheetRel(source.contentType(own)))
 		) {
 			claimed.add(own);
+			claimedKeys.add(partNameKey(own));
 			return own;
 		}
 		return undefined;
 	});
 	const sheetRefs: SheetRef[] = [];
+	const carriedCellSheets: string[] = [];
+	const macroSheets = new Map<string, number>();
 	workbook.sheets.forEach((sheet, index) => {
 		let partName = partNames[index];
 		const sourceType = partName && source?.has(partName) ? source.contentType(partName) : undefined;
 		const special = specialSheetRel(sourceType);
-		if (special?.endsWith('Macrosheet')) keptVba = true;
+		if (sheet.carriedSheet === 'other' && (!special || special.endsWith('Macrosheet')))
+			throw new Error(`Cannot preserve sheet "${sheet.name}". Its source is missing or ambiguous.`);
+		if (sheet.carriedSheet === 'macro' && vba?.macroEnabled && !special?.endsWith('Macrosheet'))
+			throw new Error(
+				'The source of an Excel macro sheet is missing or ambiguous. Keep the original file.',
+			);
 		if (!partName) {
 			partName = writer.uniqueName(
 				(n) => `xl/worksheets/sheet${n}.xml`,
@@ -235,8 +301,23 @@ export async function saveXlsx(
 			);
 			claimed.add(partName);
 		}
-		if (special) writer.carry(partName);
-		else writeWorksheet(ctx, sheet, index, partName);
+		if (special) {
+			if (special.endsWith('Macrosheet')) {
+				if (sheet.carriedSheet !== 'macro')
+					throw new Error('Cannot replace an ordinary worksheet with a macro sheet.');
+				macroSheets.set(partName, sheet.sheetId);
+				keptVba = true;
+			}
+			writer.carry(partName);
+			if (!writer.keepsOriginal(partName))
+				throw new Error(`Cannot preserve the original part for sheet "${sheet.name}".`);
+			if (special !== RELATIONSHIP_TYPES.chartsheet) carriedCellSheets.push(partName);
+			else if (sheet.carriedKind === 'chart' && sheet.codeName)
+				bindChartSheet(writer, partName, sheet.codeName);
+		} else {
+			const copy = copies?.sheets.get(sheet);
+			writeWorksheet(ctx, copy?.sheet ?? sheet, index, partName, copy?.drawing);
+		}
 		sheetRefs.push({
 			name: sheet.name,
 			sheetId: sheet.sheetId,
@@ -246,6 +327,12 @@ export async function saveXlsx(
 	});
 
 	const stringsPart = sourcePart(RELATIONSHIP_TYPES.sharedStrings) ?? 'xl/sharedStrings.xml';
+	requireMacroSheetSources(loaded, writer, macroSheets);
+	const refEdits = workbookRefEdits(workbook, source);
+	if (carriedCellSheets.length) {
+		const { remapCarriedCells } = await import('./carried-sheet-cells');
+		remapCarriedCells(writer, carriedCellSheets, ctx.strings, stylesPart, stringsPart, refEdits);
+	}
 	if (ctx.strings.size) {
 		writer.add(stringsPart, ctx.strings.xml(), CONTENT_TYPES.sharedStrings);
 		rels.add(RELATIONSHIP_TYPES.sharedStrings, relativeTarget(bookPart, stringsPart));
@@ -289,7 +376,12 @@ export async function saveXlsx(
 				sourceXml,
 				ctx.pivots.cachesXml,
 				strict,
-				{ dropRelIds: droppedLinks, updateLinks: workbook.dataLinks?.startupPrompt },
+				{
+					dropRelIds: droppedLinks,
+					updateLinks: workbook.dataLinks?.startupPrompt,
+					showWindow: !!wasAddin && !addin,
+					hideWindow: addin && !wasAddin,
+				},
 			),
 			rels,
 		),
@@ -311,10 +403,15 @@ export async function saveXlsx(
 			const target = source.target('', rel);
 			// A regenerated package invalidates any digital signature (Excel drops it too), so the
 			// origin, the signatures, their relationships and content types are never carried.
-			if (rel.type === DIGITAL_SIGNATURE_ORIGIN_REL_TYPE || (target && isSignaturePart(target)))
+			if (
+				isSignatureRelationship(rel.type) ||
+				(target &&
+					(isSignaturePart(target) || isSignatureContentType(source.contentType(target) ?? '')))
+			)
 				continue;
-			if (target && target !== 'docProps/core.xml' && target !== 'docProps/app.xml') {
-				root.add(rel.type, rel.target, rel.mode === 'External');
+			if (rel.mode === 'External') root.add(rel.type, rel.target, true);
+			else if (target && target !== 'docProps/core.xml' && target !== 'docProps/app.xml') {
+				root.add(rel.type, rel.target);
 				writer.carry(target);
 			}
 		}
@@ -322,7 +419,12 @@ export async function saveXlsx(
 	writeDocProps(writer, root, workbook, source);
 	writer.rels('', root);
 	// Carried parts (pivot caches, chartsheet charts) follow sheet renames and deletions.
-	patchCarriedParts(writer, workbookRefEdits(workbook, source));
+	patchCarriedParts(writer, refEdits);
+	requireRibbonSource(loaded, writer, root);
+	if (project !== null) {
+		requireCarriedProject(workbook, writer, projectLinked);
+		requireProjectSource(loaded, writer);
+	}
 	if (project !== undefined) writer.finish((zip) => editVbaLazily(zip, project, options));
 	if (strict) writer.finish((zip) => mapStrictPackageParts(zip, bookPart, 'write'));
 	return writer.build();

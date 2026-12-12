@@ -172,7 +172,8 @@ export class Cursor {
 	color(): XlsbColor {
 		const flags = this.u8();
 		const index = this.u8();
-		const tint = this.i16() / 32767;
+		const rawTint = this.i16();
+		const tint = rawTint / (rawTint < 0 ? 32768 : 32767);
 		const r = this.u8();
 		const g = this.u8();
 		const b = this.u8();

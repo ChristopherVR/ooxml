@@ -1,6 +1,7 @@
 // The loaded package's lookups, apart from the zip reader in `./package`, so that code which only
 // reads parts already in memory (the links entry) does not carry the archive code.
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
+import { partNameKey } from '../../opc/part-names';
 import { contentTypeForPart, parseContentTypes, type ContentTypes } from '../../opc/content-types';
 import type { ZipArchiveIndex } from '../../opc/zip-archive';
 import {
@@ -13,6 +14,7 @@ import { chartPointBudget } from '../../chart/point-limit';
 import { DeferredPartMap } from './deferred-parts';
 import { normalizeStrictMarkup } from '../../opc/strict-markup';
 import { parseXml } from '../../xml/index';
+import { decodeXmlPartText } from '../../xml/decode';
 
 const STRICT_SPREADSHEET_NS = 'http://purl.oclc.org/ooxml/spreadsheetml/main';
 const STRICT_SPREADSHEET_TAIL = '/ooxml/spreadsheetml/main';
@@ -22,7 +24,6 @@ export class SourceIndex {
 	readonly contentTypes: ContentTypes;
 	private readonly relsCache = new Map<string, Map<string, Relationship>>();
 	private readonly textCache = new Map<string, string>();
-	private readonly decoder = new TextDecoder('utf-8');
 	private readonly lowerNames = new Map<string, string>();
 	/** Pays for the blank slots of every chart view of this package. */
 	readonly chartPoints = chartPointBudget();
@@ -31,7 +32,7 @@ export class SourceIndex {
 		readonly parts: ReadonlyMap<string, Uint8Array>,
 		readonly archive?: ZipArchiveIndex,
 	) {
-		for (const name of parts.keys()) this.lowerNames.set(name.toLowerCase(), name);
+		for (const name of parts.keys()) this.lowerNames.set(partNameKey(name), name);
 		this.contentTypes = parseContentTypes(this.text('[Content_Types].xml'));
 	}
 
@@ -39,7 +40,7 @@ export class SourceIndex {
 	actual(partName: string): string {
 		return this.parts.has(partName)
 			? partName
-			: (this.lowerNames.get(partName.toLowerCase()) ?? partName);
+			: (this.lowerNames.get(partNameKey(partName)) ?? partName);
 	}
 
 	has(partName: string): boolean {
@@ -69,7 +70,7 @@ export class SourceIndex {
 	private decode(partName: string): string | undefined {
 		const bytes = this.bytes(partName);
 		if (!bytes) return undefined;
-		const text = this.decoder.decode(bytes);
+		const text = decodeXmlPartText(bytes);
 		return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 	}
 

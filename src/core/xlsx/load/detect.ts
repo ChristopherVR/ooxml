@@ -11,16 +11,18 @@ import {
 	type EncryptionOptions,
 } from '../../crypto/index';
 import type { Workbook } from '../model';
+import type { VbaProjectModel } from '../../vba/project';
 import { loadXlsx, type XlsxLoadLimits } from '../read/index';
 import { resolveLoadLimits } from '../read/limits';
 import { csvToWorkbook, sheetNameFromFileName, sheetToCsv } from './csv';
 import type { CsvImportOptions } from './csv-import';
-import { loadLegacyXls } from './legacy-xls';
+import { loadLegacyXls, saveLegacyXls } from './legacy-xls';
 import { loadOdsWorkbook, saveOdsWorkbook } from './ods-loader';
-import { loadXlsbWorkbook } from './xlsb-loader';
+import { loadXlsbWorkbook, saveXlsbWorkbook } from './xlsb-loader';
 import type { SaveOdsOptions } from '../ods/write';
 import { prepareWorkbookFormulas } from '../formula/prepare-filterxml';
 import { decodeSpreadsheetText } from './text-decode';
+import { withWorkbookBindings } from '../document-modules';
 
 /**
  * A detected spreadsheet format. `'encrypted'` is an OOXML package saved with a password to open
@@ -111,7 +113,7 @@ export function detectWorkbookFormat(
 	}
 	if (looksLikeText(bytes)) return looksLikeFlatOds(bytes) ? 'fods' : 'csv';
 	throw new Error(
-		'Unsupported file. Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), an OpenDocument Spreadsheet (.ods) or a CSV file.',
+		'Unsupported file. Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls, .xla), an OpenDocument Spreadsheet (.ods) or a CSV file.',
 	);
 }
 
@@ -219,6 +221,12 @@ export async function loadWorkbook(
 }
 
 export interface SaveWorkbookOptions {
+	/** Preserve the source package family unless Save As selected a different one. */
+	packageKind?: NonNullable<import('../write/save').SaveXlsxOptions['packageKind']>;
+	/** An edited copy of the existing unsigned project, only for an .xlsb copy. */
+	xlsbProject?: VbaProjectModel;
+	/** An edit of the original unsigned VBA project for an .xls or .xla copy. */
+	xlsProject?: VbaProjectModel;
 	/** The sheet a CSV save writes (default the active sheet). */
 	sheetIndex?: number;
 	/**
@@ -237,17 +245,44 @@ export interface SaveWorkbookOptions {
  * source is converted to .xlsx; templates and add-ins keep their kind), encrypted when `password` is
  * given; `'ods'` writes an OpenDocument Spreadsheet; `'csv'` writes one sheet (`sheetIndex`, default the active sheet) as UTF-8 CSV with a
  * byte-order mark, as Excel's "CSV UTF-8" does. A number as the third argument is the
- * `sheetIndex` (the original signature).
+ * `sheetIndex` (the original signature). `'xls'` and `'xlsb'` retain the original
+ * binary file for supported scalar edits and refuse incompatible changes.
  */
 export async function saveWorkbook(
 	workbook: Workbook,
-	format: 'xlsx' | 'csv' | 'ods',
+	format: 'xlsx' | 'csv' | 'ods' | 'xls' | 'xlsb',
 	sheetIndexOrOptions?: number | SaveWorkbookOptions,
 ): Promise<Uint8Array> {
 	const options: SaveWorkbookOptions =
 		typeof sheetIndexOrOptions === 'number'
 			? { sheetIndex: sheetIndexOrOptions }
-			: (sheetIndexOrOptions ?? {});
+			: { ...sheetIndexOrOptions };
+	if (options.encryption) options.encryption = { ...options.encryption };
+	if (options.packageKind && format !== 'xlsx')
+		throw new Error('Workbook, template and add-in package kinds require an Excel XML save.');
+	if (options.xlsbProject && format !== 'xlsb')
+		throw new Error('An Excel Binary Workbook project requires an .xlsb copy.');
+	if (options.xlsProject && format !== 'xls')
+		throw new Error('A legacy Excel project requires an .xls or .xla copy.');
+	if (format === 'xlsb') {
+		const project = options.xlsbProject;
+		return withWorkbookBindings(
+			workbook,
+			async () => {
+				const bytes = await saveXlsbWorkbook(workbook, project);
+				return options.password === undefined
+					? bytes
+					: encryptOoxmlPackage(bytes, options.password, options.encryption ?? {});
+			},
+			project,
+		);
+	}
+	if (format === 'xls') {
+		if (options.password !== undefined || options.encryption)
+			throw new Error('Save as an Excel XML workbook to add a password.');
+		const project = options.xlsProject;
+		return withWorkbookBindings(workbook, () => saveLegacyXls(workbook, project), project);
+	}
 	if (format === 'ods') {
 		if (options.password !== undefined)
 			throw new Error('An .ods file cannot be password protected here; save as .xlsx.');
@@ -255,9 +290,14 @@ export async function saveWorkbook(
 	}
 	if (format === 'xlsx') {
 		// The writer loads on first save, so opening a workbook does not download it.
-		const bytes = await (await import('../write/index')).saveXlsx(workbook);
-		if (options.password === undefined) return bytes;
-		return encryptOoxmlPackage(bytes, options.password, options.encryption ?? {});
+		return withWorkbookBindings(workbook, async () => {
+			const { saveXlsx } = await import('../write/index');
+			const bytes = await saveXlsx(workbook, {
+				...(options.packageKind && { packageKind: options.packageKind }),
+			});
+			if (options.password === undefined) return bytes;
+			return encryptOoxmlPackage(bytes, options.password, options.encryption ?? {});
+		});
 	}
 	if (options.password !== undefined) {
 		throw new Error('A CSV file cannot be password protected; save as .xlsx to set a password.');

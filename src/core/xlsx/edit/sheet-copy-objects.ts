@@ -1,10 +1,9 @@
-// What Duplicate Sheet does with the slicers, timelines and code name of the
+// What Duplicate Sheet does with the slicers and timelines of the
 // source sheet. The writer pairs a slicer or timeline with the sheet that draws it by name, so a
 // frame copied under the source's name was written for both sheets, bound to the one cache: the
 // live model had one slicer and a save and reload had two. The copy now gets its own slicers and
 // timelines, with their own names and caches, bound to the copy's own table or PivotTable.
 import type { Slicer, SlicerCache, Timeline, TimelineCache, Workbook, Worksheet } from '../model';
-import { snapshotKey } from '../read/worksheet';
 import { cloneBook } from '../slicer/book';
 import { escapeAttr } from '../write/xml-out';
 import { decodeXmlEntities } from '../../xml/lite-doc';
@@ -71,24 +70,26 @@ export function copySlicerObjects(
 		taken.add(name.toLowerCase());
 		return name;
 	};
-	/** The id the copy's PivotTable gives its slicer and timeline caches, set once per PivotTable. */
-	const pivotCacheIds = new Map<string, number>();
-	const copyPivotCacheId = (pivotName: string): number | undefined => {
-		const known = pivotCacheIds.get(pivotName);
-		if (known !== undefined) return known;
-		const pivot = copy.pivotTables?.find((entry) => entry.name === pivotName);
-		if (!pivot) return undefined;
-		pivot.slicerCacheId =
-			Math.max(
-				1_000_000,
-				...workbook.sheets.flatMap((sheet) =>
-					(sheet.pivotTables ?? []).map((p) => p.slicerCacheId ?? 0),
-				),
-				...[...pivotCacheIds.values()],
-			) + 1;
-		pivot.dirty = true;
-		pivotCacheIds.set(pivotName, pivot.slicerCacheId);
-		return pivot.slicerCacheId;
+	// A dashboard can control many reports. If any were copied, scope the new control to
+	// those copies. A dashboard with only remote reports remains another view of its cache.
+	const copiedPivots = new Map(copy.pivotTables?.map((pivot) => [pivot.name, pivot]));
+	const copyTargets = (refs: TimelineCache['pivots']) => {
+		const pivots: TimelineCache['pivots'] = [];
+		let pivotCacheId: number | undefined;
+		for (const ref of refs) {
+			if (ref.tabId !== source.sheetId) continue;
+			const name = bindings.pivots.get(ref.name);
+			const pivot = name && copiedPivots.get(name);
+			if (
+				!pivot ||
+				pivot.slicerCacheId === undefined ||
+				(pivotCacheId !== undefined && pivotCacheId !== pivot.slicerCacheId)
+			)
+				throw new Error('Connected PivotTables must share the same data cache.');
+			pivotCacheId = pivot.slicerCacheId;
+			pivots.push({ tabId: copy.sheetId, name: pivot.name });
+		}
+		return pivotCacheId === undefined ? undefined : { pivotCacheId, pivots };
 	};
 	const newCaches = new Map<string, string>();
 	const addCacheName = (cacheName: string, next: string) => {
@@ -109,19 +110,9 @@ export function copySlicerObjects(
 			const tableId = bindings.tableIds.get(origin.tableId);
 			if (tableId !== undefined)
 				next = { ...structuredClone(cache), source: { ...origin, tableId } };
-		} else if (origin.pivots.length === 1) {
-			const only = origin.pivots[0]!;
-			const pivotName = only.tabId === source.sheetId ? bindings.pivots.get(only.name) : undefined;
-			const pivotCacheId = pivotName === undefined ? undefined : copyPivotCacheId(pivotName);
-			if (pivotName !== undefined && pivotCacheId !== undefined)
-				next = {
-					...structuredClone(cache),
-					source: {
-						kind: 'pivot',
-						pivotCacheId,
-						pivots: [{ tabId: copy.sheetId, name: pivotName }],
-					},
-				};
+		} else {
+			const targets = copyTargets(origin.pivots);
+			if (targets) next = { ...structuredClone(cache), source: { kind: 'pivot', ...targets } };
 		}
 		if (!next) return cache.name;
 		next.name = uniqueCache(`Slicer_${identifier(cache.sourceName)}`);
@@ -135,16 +126,12 @@ export function copySlicerObjects(
 	const timelineCacheFor = (cache: TimelineCache): string => {
 		const known = newCaches.get(cache.name);
 		if (known) return known;
-		const only = cache.pivots.length === 1 ? cache.pivots[0]! : undefined;
-		const pivotName =
-			only && only.tabId === source.sheetId ? bindings.pivots.get(only.name) : undefined;
-		const pivotCacheId = pivotName === undefined ? undefined : copyPivotCacheId(pivotName);
-		if (pivotName === undefined || pivotCacheId === undefined) return cache.name;
+		const targets = copyTargets(cache.pivots);
+		if (!targets) return cache.name;
 		const next: TimelineCache = {
 			...structuredClone(cache),
 			name: uniqueCache(`NativeTimeline_${identifier(cache.sourceName)}`),
-			pivotCacheId,
-			pivots: [{ tabId: copy.sheetId, name: pivotName }],
+			...targets,
 		};
 		delete next.uid;
 		delete next.partName;
@@ -196,30 +183,4 @@ export function copySlicerObjects(
 	}
 	book.dirty = true;
 	workbook.slicers = book;
-}
-
-/**
- * Gives the copy a code name of its own. A worksheet's code name is the identity VBA and a
- * workbook's other tooling use, so each worksheet needs its own. The code name
- * is kept with the source `sheetPr` element, so only a sheet read from a file has one.
- */
-export function uniqueCodeName(workbook: Workbook, copy: Worksheet): void {
-	const key = snapshotKey('sheetPr');
-	const xml = copy.preserved.get(key)?.[0];
-	const current = xml && /^(<[^>]*?\scodeName=")([^"]*)(")/.exec(xml);
-	if (!xml || !current) return;
-	const taken = new Set(
-		workbook.sheets.flatMap((sheet) => {
-			const text = sheet === copy ? undefined : sheet.preserved.get(key)?.[0];
-			const name = text && /^<[^>]*?\scodeName="([^"]*)"/.exec(text)?.[1];
-			return name ? [name.toLowerCase()] : [];
-		}),
-	);
-	let n = copy.sheetId;
-	while (taken.has(`sheet${n}`)) n++;
-	const rest = copy.preserved.get(key)!.slice(1);
-	copy.preserved.set(key, [
-		xml.replace(current[0], `${current[1]}Sheet${n}${current[3]}`),
-		...rest,
-	]);
 }

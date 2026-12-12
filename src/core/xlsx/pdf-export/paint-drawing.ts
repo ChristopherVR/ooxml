@@ -169,6 +169,7 @@ export async function prepareDrawings(
 	optimize: PdfOptimizeOptions = {},
 	onDownsampled?: () => void,
 	calcDisplayScale?: number,
+	metafiles?: import('./metafile-pictures').WorksheetMetafiles,
 ): Promise<WorksheetDrawing[]> {
 	const calcPrint = calcDisplayScale !== undefined;
 	const sheet = workbook.sheets[sheetIndex]!;
@@ -264,6 +265,7 @@ export async function prepareDrawings(
 				optimize,
 				onDownsampled,
 				calcPrint,
+				metafiles,
 			);
 			if (paint) results.push({ box, bounds: rotatedBounds(box, rotation), paint });
 			else omit('picture', 'A worksheet picture could not be decoded.');

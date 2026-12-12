@@ -1,18 +1,24 @@
 // One worksheet to an OpenDocument `table:table`: columns, rows, cells, merges, notes and links.
-import { MAX_COL } from '../address';
+import { MAX_COL, keyToAddress } from '../address';
+import type { PictureWriter } from './write-pictures';
 import { columnWidthToPixels } from '../layout/units';
-import { formatValue } from '../numfmt/format';
-import { serialToDate } from '../numfmt/date';
-import { isCellError, type Cell, type CellValue, type Workbook, type Worksheet } from '../model';
-import { excelToOpenFormula } from './formula-write';
+import type { Workbook, Worksheet } from '../model';
 import { colorHex, type WrittenStyles } from './styles-write';
 import { esc, pointsToCm } from './odf';
+import { outline } from './write-groups';
+import { cellXml, noteXml } from './write-cell';
+import { validationRows, rowCells } from './write-validations';
+import { printRanges } from './print';
+import { conditionalXml } from './write-conditional';
 
 export interface SheetWriteContext {
+	tableFormula: ReturnType<typeof import('./formula-write').tableFormulas>;
 	workbook: Workbook;
 	styles: WrittenStyles;
 	/** Automatic styles of columns, rows and tables (`co`, `ro`, `ta`). */
 	auto: string[];
+	validations: string[];
+	pictures: PictureWriter;
 	loss: Set<string>;
 	/** Style name allocators, shared by every sheet so names stay unique in the document. */
 	names?: { cols: Names; rows: Names; tables: Names };
@@ -37,119 +43,6 @@ export class Names {
 		return name;
 	}
 }
-
-/** The markup of one line: tabs and runs of spaces need elements to survive. */
-const lineXml = (line: string): string =>
-	esc(line)
-		.replace(/\t/g, '<text:tab/>')
-		.replace(/ {2,}/g, (run) => ` <text:s text:c="${run.length - 1}"/>`);
-
-/**
- * The paragraphs of a cell: one `text:p` per line. A linked cell is a single paragraph whose link
- * spans the lines, joined by `text:line-break`, which is how Excel writes (and reads back) it.
- */
-const paragraphs = (text: string, link?: string): string => {
-	const lines = text.split('\n');
-	if (link === undefined || text === '')
-		return lines.map((line) => `<text:p>${lineXml(line)}</text:p>`).join('');
-	const inner = lines.map(lineXml).join('<text:line-break/>');
-	return `<text:p><text:a xlink:href="${esc(link)}">${inner}</text:a></text:p>`;
-};
-
-function dateAttr(serial: number, date1904: boolean | undefined): string | undefined {
-	if (!(serial >= 1 && serial < 2958466)) return undefined;
-	const date = serialToDate(serial, date1904 === true);
-	return Number.isNaN(date.getTime()) ? undefined : date.toISOString().slice(0, 19);
-}
-
-function timeAttr(fraction: number): string | undefined {
-	if (!(Math.abs(fraction) < 1e6)) return undefined;
-	const total = Math.round(Math.abs(fraction) * 86400);
-	return `${fraction < 0 ? '-' : ''}PT${Math.floor(total / 3600)}H${String(Math.floor((total % 3600) / 60)).padStart(2, '0')}M${String(total % 60).padStart(2, '0')}S`;
-}
-
-function display(value: CellValue, numFmt: string, workbook: Workbook): string {
-	try {
-		return formatValue(value, numFmt, { date1904: workbook.date1904 }).text;
-	} catch {
-		return String(value ?? '');
-	}
-}
-
-function cellXml(
-	cell: Cell,
-	styleName: string | undefined,
-	kind: string,
-	numFmt: string,
-	extra: string,
-	link: string | undefined,
-	note: string,
-	ctx: SheetWriteContext,
-): string {
-	const attrs: string[] = [];
-	if (styleName) attrs.push(`table:style-name="${styleName}"`);
-	const v = cell.value;
-	let body = '';
-	const formula = cell.formula === undefined ? undefined : excelToOpenFormula(cell.formula);
-	if (cell.formula !== undefined && formula === undefined)
-		ctx.loss.add('Some formulas were saved as values.');
-	if (formula !== undefined) {
-		attrs.push(`table:formula="of:=${esc(formula)}"`);
-		if (cell.arrayRange) {
-			const { start, end } = cell.arrayRange;
-			attrs.push(
-				`table:number-matrix-columns-spanned="${end.col - start.col + 1}"`,
-				`table:number-matrix-rows-spanned="${end.row - start.row + 1}"`,
-			);
-		}
-	}
-	const asText = (text: string): void => {
-		attrs.push('office:value-type="string"');
-		if (formula !== undefined) attrs.push(`office:string-value="${esc(text)}"`);
-		body = paragraphs(text, link);
-	};
-	if (typeof v === 'number' && Number.isFinite(v)) {
-		const shown = display(v, numFmt, ctx.workbook);
-		const date = kind === 'date' ? dateAttr(v, ctx.workbook.date1904) : undefined;
-		const time = kind === 'time' ? timeAttr(v) : undefined;
-		if (date) attrs.push('office:value-type="date"', `office:date-value="${date}"`);
-		else if (time) attrs.push('office:value-type="time"', `office:time-value="${time}"`);
-		else
-			attrs.push(
-				`office:value-type="${kind === 'percent' ? 'percentage' : 'float'}"`,
-				`office:value="${v}"`,
-			);
-		body = paragraphs(shown, link);
-	} else if (typeof v === 'boolean') {
-		attrs.push('office:value-type="boolean"', `office:boolean-value="${v}"`);
-		body = paragraphs(v ? 'TRUE' : 'FALSE', link);
-	} else if (typeof v === 'string') asText(v);
-	else if (isCellError(v)) {
-		// ODF has no error value type: Excel and LibreOffice write a string with this extension.
-		attrs.push(
-			'office:value-type="string"',
-			`office:string-value="${esc(v.error)}"`,
-			'calcext:value-type="error"',
-		);
-		body = paragraphs(v.error, link);
-	}
-	return `<table:table-cell ${[...attrs, extra].filter(Boolean).join(' ')}>${note}${body}</table:table-cell>`.replace(
-		' >',
-		'>',
-	);
-}
-
-const noteXml = (note: Worksheet['comments'][number] | undefined): string => {
-	if (!note) return '';
-	const date =
-		note.date && /^\d{4}-\d\d-\d\dT[\d:]{8}/.test(note.date)
-			? `<dc:date>${esc(note.date.slice(0, 19))}</dc:date>`
-			: '';
-	return `<office:annotation><dc:creator>${esc(note.author)}</dc:creator>${date}${note.text
-		.split('\n')
-		.map((line) => `<text:p>${esc(line)}</text:p>`)
-		.join('')}</office:annotation>`;
-};
 
 function linkMap(sheet: Worksheet): Map<number, string> {
 	const map = new Map<number, string>();
@@ -177,7 +70,12 @@ function linkMap(sheet: Worksheet): Map<number, string> {
 }
 
 /** The `table:table` markup of `sheet`. */
-export function sheetXml(sheet: Worksheet, ctx: SheetWriteContext, local: string): string {
+export function sheetXml(
+	sheet: Worksheet,
+	ctx: SheetWriteContext,
+	local: string,
+	master: string,
+): string {
 	ctx.names ??= {
 		cols: new Names('co', ctx.auto),
 		rows: new Names('ro', ctx.auto),
@@ -186,12 +84,13 @@ export function sheetXml(sheet: Worksheet, ctx: SheetWriteContext, local: string
 	const { cols, rows: rowsN, tables } = ctx.names;
 	const tab = colorHex(ctx.workbook, sheet.tabColor);
 	const tableStyle = tables.get(
-		`${sheet.state}|${tab}|${sheet.view.rightToLeft}`,
+		`${sheet.state}|${tab}|${sheet.view.rightToLeft}|${master}`,
 		(name) =>
-			`<style:style style:name="${name}" style:family="table"><style:table-properties table:display="${sheet.state === 'visible'}"${tab ? ` table:tab-color="${tab}"` : ''} style:writing-mode="${sheet.view.rightToLeft ? 'rl-tb' : 'lr-tb'}"/></style:style>`,
+			`<style:style style:name="${name}" style:family="table"${master}><style:table-properties table:display="${sheet.state === 'visible'}"${tab ? ` table:tab-color="${tab}"` : ''} style:writing-mode="${sheet.view.rightToLeft ? 'rl-tb' : 'lr-tb'}"/></style:style>`,
 	);
 	// Merged cells: top-left spans, the rest are covered. Huge merges are skipped.
 	const spans = new Map<number, { rows: number; cols: number }>();
+	const anchors = new Map<number, Set<number>>();
 	const covered = new Map<number, Set<number>>();
 	for (const m of sheet.merges) {
 		const rows = m.end.row - m.start.row + 1;
@@ -201,6 +100,9 @@ export function sheetXml(sheet: Worksheet, ctx: SheetWriteContext, local: string
 			continue;
 		}
 		spans.set(m.start.row * (MAX_COL + 1) + m.start.col, { rows, cols: width });
+		let starts = anchors.get(m.start.row);
+		if (!starts) anchors.set(m.start.row, (starts = new Set()));
+		starts.add(m.start.col);
 		for (let r = m.start.row; r <= m.end.row; r++)
 			for (let c = m.start.col; c <= m.end.col; c++) {
 				if (r === m.start.row && c === m.start.col) continue;
@@ -209,11 +111,27 @@ export function sheetXml(sheet: Worksheet, ctx: SheetWriteContext, local: string
 				set.add(c);
 			}
 	}
-	let lastCol = -1;
+	const validations = validationRows(sheet, ctx);
+	const pictures = ctx.pictures.forSheet(ctx.workbook, sheet, ctx.loss);
+	let lastCol = validations.lastCol;
+	for (const key of pictures.keys()) {
+		const { row, col } = keyToAddress(key);
+		let starts = anchors.get(row);
+		if (!starts) anchors.set(row, (starts = new Set()));
+		starts.add(col);
+		lastCol = Math.max(lastCol, col);
+	}
+	for (const columns of covered.values())
+		for (const col of columns) lastCol = Math.max(lastCol, col);
+	for (const note of sheet.comments) lastCol = Math.max(lastCol, note.address.col);
 	for (const row of sheet.rows.values()) for (const c of row.keys()) lastCol = Math.max(lastCol, c);
 	for (const c of sheet.columns) lastCol = Math.max(lastCol, Math.min(c.max, MAX_COL));
 	const defaultPx = columnWidthToPixels(sheet.defaultColWidth ?? 9.140625);
-	let out = `<table:table table:name="${esc(sheet.name)}" table:style-name="${tableStyle}">`;
+	const protection = sheet.protection?.sheet ? ' table:protected="true"' : '';
+	let out = `<table:table table:name="${esc(sheet.name)}" table:style-name="${tableStyle}"${protection}${printRanges(sheet)}>`;
+	const columnGroup = outline('column');
+	const rowGroup = outline('row');
+	const styledColumns = new Set<number>();
 	let run: { key: string; count: number; xml: (n: number) => string } | undefined;
 	const flush = (): void => {
 		if (run) out += run.xml(run.count);
@@ -224,12 +142,14 @@ export function sheetXml(sheet: Worksheet, ctx: SheetWriteContext, local: string
 		const px = info?.width ? columnWidthToPixels(info.width) : defaultPx;
 		const hidden = info?.hidden === true;
 		const styleId = info?.styleId ?? 0;
-		const key = `${px}|${hidden}|${styleId}`;
+		if (styleId) styledColumns.add(c);
+		const key = `${px}|${hidden}|${styleId}|${info?.outlineLevel ?? 0}`;
 		if (run?.key === key) {
 			run.count++;
 			continue;
 		}
 		flush();
+		out += columnGroup(info?.outlineLevel);
 		const name = cols.get(
 			`${px}`,
 			(n) =>
@@ -244,10 +164,13 @@ export function sheetXml(sheet: Worksheet, ctx: SheetWriteContext, local: string
 		};
 	}
 	flush();
+	out += columnGroup();
 	if (lastCol < 0) out += '<table:table-column/>';
 	const rowSet = new Set<number>([...sheet.rows.keys(), ...covered.keys()]);
 	for (const [r, info] of sheet.rowInfo)
-		if (info.hidden || info.height !== undefined) rowSet.add(r);
+		if (info.hidden || info.height !== undefined || info.styleId !== undefined || info.outlineLevel)
+			rowSet.add(r);
+	for (const r of anchors.keys()) rowSet.add(r);
 	const notes = new Map<number, Worksheet['comments'][number]>();
 	const noteCols = new Map<number, number[]>();
 	for (const note of sheet.comments) {
@@ -260,50 +183,72 @@ export function sheetXml(sheet: Worksheet, ctx: SheetWriteContext, local: string
 		rowSet.add(row);
 	}
 	const links = linkMap(sheet);
-	const rowIndexes = [...rowSet].sort((a, b) => a - b);
-	let next = 0;
-	for (const r of rowIndexes) {
-		if (r > next)
-			out += `<table:table-row${r - next > 1 ? ` table:number-rows-repeated="${r - next}"` : ''}><table:table-cell/></table:table-row>`;
+	for (const { row: r, count, columns } of validations.rows(rowSet)) {
 		const info = sheet.rowInfo.get(r);
+		out += rowGroup(info?.outlineLevel);
+		const repeat = count > 1 ? ` table:number-rows-repeated="${count}"` : '';
+		if (!rowSet.has(r)) {
+			out += `<table:table-row${repeat}>`;
+			for (const cell of rowCells(new Set(), columns, ctx.loss)) {
+				const copies = cell.count > 1 ? ` table:number-columns-repeated="${cell.count}"` : '';
+				out += `<table:table-cell${copies}${cell.validation}/>`;
+			}
+			out += '</table:table-row>';
+			continue;
+		}
 		const height = info?.height ?? sheet.defaultRowHeight;
 		const rowStyle = rowsN.get(
 			`${height}|${info?.customHeight === true}`,
 			(n) =>
 				`<style:style style:name="${n}" style:family="table-row"><style:table-row-properties style:row-height="${cm(pointsToCm(height))}" style:use-optimal-row-height="${info?.customHeight === true ? 'false' : 'true'}"/></style:style>`,
 		);
-		out += `<table:table-row table:style-name="${rowStyle}"${info?.hidden ? ' table:visibility="collapse"' : ''}>`;
+		const fallback =
+			info?.styleId === undefined
+				? ''
+				: ` table:default-cell-style-name="${ctx.styles.use(info.styleId).name}"`;
+		const hidden = info?.filteredOut && !info.manuallyHidden ? 'filter' : 'collapse';
+		out += `<table:table-row table:style-name="${rowStyle}"${fallback}${info?.hidden ? ` table:visibility="${hidden}"` : ''}>`;
 		const cells = sheet.rows.get(r);
 		const colSet = new Set<number>([...(cells?.keys() ?? []), ...(covered.get(r) ?? [])]);
 		for (const c of noteCols.get(r) ?? []) colSet.add(c);
-		let c0 = 0;
-		for (const c of [...colSet].sort((a, b) => a - b)) {
-			if (c > c0)
-				out += `<table:table-cell${c - c0 > 1 ? ` table:number-columns-repeated="${c - c0}"` : ''}/>`;
-			if (covered.get(r)?.has(c)) out += '<table:covered-table-cell/>';
-			else {
+		for (const c of anchors.get(r) ?? []) colSet.add(c);
+		for (const { col: c, count: copies, validation } of rowCells(colSet, columns, ctx.loss)) {
+			if (!colSet.has(c))
+				out += `<table:table-cell${copies > 1 ? ` table:number-columns-repeated="${copies}"` : ''}${validation}/>`;
+			else if (covered.get(r)?.has(c)) {
+				const picture = pictures.get(r * (MAX_COL + 1) + c);
+				out += picture
+					? `<table:covered-table-cell${validation}>${picture}</table:covered-table-cell>`
+					: `<table:covered-table-cell${validation}/>`;
+			} else {
 				const cell = cells?.get(c) ?? { value: null };
 				const style = ctx.styles.use(cell.styleId);
 				const span = spans.get(r * (MAX_COL + 1) + c);
 				out += cellXml(
-					cell,
-					cell.styleId ? style.name : undefined,
+					cell.formula === undefined
+						? cell
+						: {
+								...cell,
+								formula: ctx.tableFormula(cell.formula, sheet, r, c),
+							},
+					cell.styleId || (cells?.has(c) && (info?.styleId || styledColumns.has(c)))
+						? style.name
+						: undefined,
 					style.kind,
 					style.numFmt,
-					span
-						? `table:number-columns-spanned="${span.cols}" table:number-rows-spanned="${span.rows}"`
-						: '',
+					(
+						(span
+							? `table:number-columns-spanned="${span.cols}" table:number-rows-spanned="${span.rows}"`
+							: '') + validation
+					).trim(),
 					links.get(r * (MAX_COL + 1) + c),
-					noteXml(notes.get(r * (MAX_COL + 1) + c)),
+					noteXml(notes.get(r * (MAX_COL + 1) + c)) + (pictures.get(r * (MAX_COL + 1) + c) ?? ''),
 					ctx,
 				);
 			}
-			c0 = c + 1;
 		}
-		if (colSet.size === 0) out += '<table:table-cell/>';
 		out += '</table:table-row>';
-		next = r + 1;
 	}
-	if (!rowIndexes.length) out += '<table:table-row><table:table-cell/></table:table-row>';
-	return `${out}${local}</table:table>`;
+	out += rowGroup();
+	return `${out}${local}${conditionalXml(sheet, ctx)}</table:table>`;
 }

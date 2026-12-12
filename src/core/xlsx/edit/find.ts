@@ -1,11 +1,12 @@
 import { rangeContains } from '../address';
 import { forEachCell, getCell } from '../cells';
 import type { Workbook } from '../model';
-import { syncTableHeader, writeInput, writeScopes } from './cell-values';
+import { editCellInput, syncTableHeader, writeScopes } from './cell-values';
 import { type EditContext, displayText, sheetAt } from './context';
 import { isSpilledCell } from './deps';
 import type { EditScope } from './history';
 import { formulaBarText } from './input-text';
+import { editNoteText } from './formatted-text';
 import type { FindMatch, FindQuery } from './types';
 
 /** A regular expression for a find query (Excel wildcards `*`, `?`, `~` unless turned off). */
@@ -124,9 +125,9 @@ function applyReplace(
 			const comment = sheet.comments.find(
 				(c) => c.address.row === match.row && c.address.col === match.col,
 			);
-			if (comment) comment.text = next;
+			if (comment) editNoteText(comment, next);
 		} else {
-			writeInput(ctx, sheet, match.row, match.col, next);
+			editCellInput(ctx, sheet, match.row, match.col, next, match.text);
 			syncTableHeader(ctx, sheet, match.row, match.col);
 		}
 		changed++;

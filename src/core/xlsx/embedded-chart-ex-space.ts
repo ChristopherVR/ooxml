@@ -67,6 +67,8 @@ export async function writeEmbeddedChartExSpace(
 	const found = locate(book, partName);
 	if (!found) throw new Error('The embedded workbook has no extended chart.');
 	if (JSON.stringify(found.space) === JSON.stringify(space)) return bytes;
+	if (book.signatures)
+		throw new Error('Editing this chart requires an unsigned copy of the embedded workbook.');
 	// Validate before any source-cell mutation, including callers bypassing a host UI.
 	writeChartExSpaceOverSource(found.sourceXml, space);
 	createEditSession(book).editChartEx(found.sheet, found.drawing, () => space);

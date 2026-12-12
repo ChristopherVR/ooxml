@@ -6,7 +6,7 @@ import { att, decodeEscapes } from '../read/xml-util';
 import { PIVOT_AGGREGATES } from './data';
 import { readPivotCaptions } from './captions-read';
 import { pivotCaptions, trimmedCaptions } from './captions';
-import { readDateFields, readDateFilter, readDateFormats } from './date-read';
+import { readDateFields, readDateFilters, readDateFormats } from './date-read';
 import { pivotDateFilterFields } from './date-condition';
 import { readFieldGroups } from './group-read';
 import { numberGroupLabels } from './groups';
@@ -229,7 +229,7 @@ export function readPivotDefinition(
 	const conditions = hasPivotConditions(root)
 		? readPivotConditions(
 				root,
-				{ fields: names, rowField: row },
+				{ fields: axisNames, rowField: row },
 				rowNames,
 				pivotDateFilterFields({ dateFields, dateGroups }, [
 					...rowNames,
@@ -239,12 +239,13 @@ export function readPivotDefinition(
 		: [];
 	const condition = conditions.find((c) => !c.field);
 	const moreConditions = conditions.filter((c) => c.field);
-	const dateFilter = conditions.length
-		? undefined
-		: readDateFilter(root, names, dateFields, workbook.date1904);
+	const [dateFilter, ...moreDateFilters] = readDateFilters(
+		root,
+		names,
+		dateFields,
+		workbook.date1904,
+	);
 	const display = readPivotDisplay(root, tableFields, rowDefinitions, rowsAxis);
-	if (pageFilter && dateFields.includes(pageFilter.field))
-		throw new Error('A date field used as a report filter is preserved');
 	const dateFormats = readDateFormats(fields, names, dateFields, source);
 	// The first row field's None is the `subtotals` flag; every other setting is an entry.
 	const fieldSubtotals = [
@@ -267,6 +268,7 @@ export function readPivotDefinition(
 		...(dateGroups.length ? { dateGroups } : {}),
 		...((dateGroups.length || conditions.length) && workbook.date1904 ? { date1904: true } : {}),
 		...(dateFilter ? { dateFilter } : {}),
+		...(moreDateFilters.length ? { moreDateFilters } : {}),
 		...(slicerCacheId !== undefined ? { slicerCacheId } : {}),
 		name: att(root, 'name') ?? 'PivotTable',
 		source: reference,
@@ -333,7 +335,6 @@ export function readPivotDefinition(
 		}),
 	);
 	if (captions) pivot.captions = captions;
-	if (pageFilter && moreColumns.length) throw new Error('Report filters support one column field');
 	assertPageAxisItems(root, pivot, shared, cache, recordRoot);
 	return pivot;
 }

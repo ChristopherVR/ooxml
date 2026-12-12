@@ -1,5 +1,7 @@
+import { boundingStart, type CellAddress } from '../address';
 import type { DataValidation } from '../model';
-import { readAbsoluteListReference } from './formula';
+import { decodeFormula, readListReference, type FormulaContext } from './formula';
+import { stripFuturePrefixes } from '../read/formula-text';
 import { RT } from './ids';
 import { Cursor, onGrid } from './records';
 import { toRange } from './sheet-props';
@@ -28,23 +30,63 @@ function readValidationMessages(cursor: Cursor): ValidationMessages | undefined 
 	return messages;
 }
 
-function readListFormula(formula: Cursor): string | undefined {
-	const token = formula.u8();
-	if (token !== 0x17) return readAbsoluteListReference(formula, token);
-	const length = formula.u16();
-	if (length * 2 !== formula.remaining) return undefined;
-	const list = formula.chars(length);
-	return list && !/["\u0000-\u001f\ud800-\udfff\ufffe\uffff]/u.test(list)
-		? '"' + list + '"'
-		: undefined;
+const TYPES = ['none', 'whole', 'decimal', 'list', 'date', 'time', 'textLength', 'custom'] as const;
+export const COMPARISON_OPERATORS = [
+	'between',
+	'notBetween',
+	'equal',
+	'notEqual',
+	'greaterThan',
+	'lessThan',
+	'greaterThanOrEqual',
+	'lessThanOrEqual',
+] as const;
+
+// DVParsedFormula ([MS-XLSB] 2.5.98.8). Empty slots still have both lengths.
+function operand(
+	cursor: Cursor,
+	context: FormulaContext,
+	base: CellAddress,
+	required: boolean,
+	list: boolean,
+): string | undefined {
+	if (cursor.remaining < 8) return undefined;
+	const size = cursor.u32();
+	if (size > 16384 || size + 4 > cursor.remaining || (size !== 0) !== required) return undefined;
+	const tokens = cursor.bytes(size);
+	if (cursor.u32() !== 0) return undefined;
+	if (!required) return '';
+	if (list && (tokens[0] === 0x24 || tokens[0] === 0x25)) {
+		const ref = new Cursor(tokens, 'BrtDVal.formula1');
+		const token = ref.u8();
+		if (ref.remaining === (token === 0x24 ? 6 : 12)) return readListReference(ref, token);
+	}
+	if (list && tokens[0] === 0x17 && size >= 3) {
+		const value = new Cursor(tokens, 'BrtDVal.formula1');
+		value.skip(1);
+		const length = value.u16();
+		if (length * 2 === value.remaining) {
+			if (!length || length > 255) return undefined;
+			const choices = value.chars(length);
+			if (/["\u0000-\u001f\ud800-\udfff\ufffe\uffff]/u.test(choices)) return undefined;
+			return `"${choices}"`;
+		}
+	}
+	const text = decodeFormula(tokens, new Uint8Array(), context, base);
+	if (!text || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/u.test(text))
+		return undefined;
+	return stripFuturePrefixes(text);
 }
 
-// Base BIFF12 BrtDVal list with an inline string or an absolute same-sheet reference.
-function readList(cursor: Cursor): DataValidation | undefined {
+function readRule(cursor: Cursor, context: FormulaContext): DataValidation | undefined {
 	if (cursor.remaining < 40) return undefined;
 	const flags = cursor.u32();
 	const alert = (flags >>> 4) & 7;
-	if ((flags & 0xf) !== 3 || (flags & 0x3fc00) !== 0 || alert > 2) return undefined;
+	const type = TYPES[flags & 0xf];
+	if (!type || (flags & 0x3fc00) !== 0 || alert > 2) return undefined;
+	const compare = type !== 'none' && type !== 'list' && type !== 'custom';
+	const operator = compare ? COMPARISON_OPERATORS[(flags >>> 20) & 0xf] : undefined;
+	if (compare && !operator) return undefined;
 	const count = cursor.u32();
 	if (!count || count >= 8192 || cursor.remaining < count * 16 + 32) return undefined;
 	const ranges: DataValidation['ranges'] = [];
@@ -54,17 +96,19 @@ function readList(cursor: Cursor): DataValidation | undefined {
 		ranges.push(toRange(range));
 	}
 	const messages = readValidationMessages(cursor);
-	if (!messages || cursor.remaining < 4) return undefined;
-	const size = cursor.u32();
-	if (size < 5 || size > 513 || size + 12 !== cursor.remaining) return undefined;
-	const formula = new Cursor(cursor.bytes(size), 'BrtDVal.formula1');
-	const formula1 = readListFormula(formula);
-	if (!formula1 || cursor.u32() || cursor.u32() || cursor.u32()) return undefined;
+	const base = boundingStart(ranges);
+	if (!messages || !base) return undefined;
+	const formula1 = operand(cursor, context, base, type !== 'none', type === 'list');
+	const between = operator === 'between' || operator === 'notBetween';
+	const formula2 = operand(cursor, context, base, between, false);
+	if (formula1 === undefined || formula2 === undefined || cursor.remaining) return undefined;
 	return {
-		type: 'list',
+		type,
 		ranges,
-		formula1,
-		showDropDown: (flags & 0x200) === 0,
+		...(operator && operator !== 'between' ? { operator } : {}),
+		...(formula1 ? { formula1 } : {}),
+		...(formula2 ? { formula2 } : {}),
+		...(type === 'list' ? { showDropDown: (flags & 0x200) === 0 } : {}),
 		...messages,
 		...(alert === 1 ? { errorStyle: 'warning' } : alert === 2 ? { errorStyle: 'information' } : {}),
 		...(flags & 0x100 ? { allowBlank: true } : {}),
@@ -80,6 +124,7 @@ export class SheetValidations {
 	private pending:
 		| {
 				count: number;
+				seen: number;
 				rules: DataValidation[];
 				uid: UidStep;
 				unsupported: boolean;
@@ -87,7 +132,10 @@ export class SheetValidations {
 		| undefined;
 	private lost = false;
 
-	constructor(private readonly output: DataValidation[]) {}
+	constructor(
+		private readonly output: DataValidation[],
+		private readonly context: FormulaContext,
+	) {}
 
 	get incomplete(): boolean {
 		return this.lost || this.pending !== undefined;
@@ -105,6 +153,7 @@ export class SheetValidations {
 			const count = cursor.u32();
 			this.pending = {
 				count,
+				seen: 0,
 				rules: [],
 				uid: 'none',
 				unsupported: promptSettings !== 0 || count > 65534,
@@ -116,7 +165,7 @@ export class SheetValidations {
 			if (
 				current.unsupported ||
 				current.uid !== 'none' ||
-				current.rules.length !== current.count ||
+				current.seen !== current.count ||
 				cursor.remaining !== 0
 			)
 				this.lost = true;
@@ -134,12 +183,13 @@ export class SheetValidations {
 		else if (
 			type === RT.dVal &&
 			(current.uid === 'none' || current.uid === 'end') &&
-			current.rules.length < current.count
+			current.seen < current.count
 		) {
 			current.uid = 'none';
-			const rule = readList(cursor);
+			current.seen++;
+			const rule = readRule(cursor, this.context);
 			if (rule) current.rules.push(rule);
-			else current.unsupported = true;
+			else this.lost = true;
 		} else current.unsupported = true;
 	}
 }

@@ -1,9 +1,10 @@
 import { NS, buildXml, children, first, parseXml } from '../../xml/index';
 import { parseAddress } from '../address';
-import type { Comment, CommentMessage } from '../model';
+import type { Comment, CommentMessage, Worksheet } from '../model';
+import { parseRichString } from './shared-strings';
 import { att, boolAttr, selfContainedXml, xChildren, xFirst, xText } from './xml-util';
 
-/** Legacy comments (notes): the author list and each comment's plain text. */
+/** Legacy comments (notes) use the same rich strings as inline cell text. */
 export function parseLegacyComments(xml: string | undefined): Comment[] {
 	if (!xml) return [];
 	const root = parseXml(xml, { label: 'XLSX comments' }).documentElement;
@@ -13,11 +14,14 @@ export function parseLegacyComments(xml: string | undefined): Comment[] {
 		const address = parseAddress(att(node, 'ref') ?? '');
 		if (!address) continue;
 		const text = xFirst(node, 'text');
-		const runs = text ? xChildren(text, 'r') : [];
-		const body = runs.length
-			? runs.map((run) => xText(xFirst(run, 't'))).join('')
-			: xText(xFirst(text, 't'));
-		out.push({ address, author: authors[Number(att(node, 'authorId') ?? 0)] ?? '', text: body });
+		const body = text ? parseRichString(text, undefined) : undefined;
+		out.push({
+			address,
+			author: authors[Number(att(node, 'authorId') ?? 0)] ?? '',
+			text: body?.text ?? '',
+			...(body?.runs?.some((run) => run.font) ? { richText: body.runs } : {}),
+			...(body?.phonetic ? { phonetic: body.phonetic } : {}),
+		});
 	}
 	return out;
 }
@@ -115,6 +119,21 @@ export function parseThreadedComments(
 		}
 	}
 	return order;
+}
+
+/** Excel also stores a compatibility note for each thread. Merge only after
+ * both the legacy notes and the original person records are available. */
+export function attachThreads(
+	sheet: Worksheet,
+	xml: string,
+	persons: ReadonlyMap<string, string>,
+	personsXml?: string,
+): number {
+	const threads = parseThreadedComments(xml, persons, personsXml);
+	const envelope = threadedCommentEnvelope(xml);
+	sheet.comments = mergeComments(sheet.comments, threads);
+	if (envelope) sheet.threadedCommentsXml = envelope;
+	return threads.length;
 }
 
 /** Retain the container's unknown attributes and extension list independently of its messages. */

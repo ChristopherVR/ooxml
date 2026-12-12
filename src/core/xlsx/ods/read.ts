@@ -8,12 +8,14 @@ import {
 	type XlsxLoadLimits,
 } from '../read/limits';
 import { createWorkbook } from '../workbook';
+import { prepareXlsxChartEngine } from '../chart-engine';
 import type { DefinedName, Workbook } from '../model';
 import {
 	MAX_ODS_CELLS,
 	MAX_ODS_EMPTY_CELLS,
 	MAX_ODS_ROW_RECORDS,
 	NS,
+	ODS_TEMPLATE_MIME,
 	attr,
 	child,
 	is,
@@ -23,7 +25,13 @@ import {
 import { readTable, type SheetContext } from './read-sheet';
 import { createStyleBook } from './styles-read';
 import { readMeta, readSettings } from './read-extras';
+import { readValidations } from './read-validations';
 import { openFormulaToExcel } from './formula-read';
+import { rangeAddress } from './ranges';
+import { readFilters } from './filters';
+import { readReports } from './read-reports';
+import { printReader } from './print';
+import { PictureReader } from './pictures';
 
 const LABEL = 'OpenDocument Spreadsheet';
 
@@ -35,18 +43,6 @@ function parsePart(bytes: Uint8Array, rootName: string, part: string, maxNodes: 
 	if (!root || root.namespaceURI !== NS.office || root.localName !== rootName)
 		throw new Error(`Invalid ${LABEL} ${part}.`);
 	return root;
-}
-
-/** A range such as `Data.$D$2:Data.$D$4` as an Excel reference. */
-function rangeAddress(raw: string): string | undefined {
-	const parts = raw.trim().split(/\s+/);
-	const out: string[] = [];
-	for (const part of parts) {
-		const expression = openFormulaToExcel(`[${part}]`);
-		if (expression === undefined) return undefined;
-		out.push(expression);
-	}
-	return out.join(',');
 }
 
 function readNames(container: Element | undefined, workbook: Workbook, local?: number): void {
@@ -78,19 +74,39 @@ function build(
 	settings: Element | undefined,
 	meta: Element | undefined,
 	limits: Required<XlsxLoadLimits>,
-): Workbook {
+): { workbook: Workbook; pictures: PictureReader } {
 	const workbook = createWorkbook({ sheets: ['Sheet1'] });
 	workbook.sheets = [];
 	workbook.format = 'ods';
 	const warned = new Set<string>();
+	const spreadsheet = child(child(content, NS.office, 'body'), NS.office, 'spreadsheet');
+	if (!spreadsheet) throw new Error(`${LABEL} has no spreadsheet.`);
+	const warn = (message: string) => {
+		if (warned.has(message)) return;
+		warned.add(message);
+		workbook.warnings.push(message);
+	};
+	const roots = styles ? [styles, content] : [content];
+	if (kids(child(content, NS.office, 'scripts')).length) {
+		workbook.requiresMacroCopy = true;
+		warn('Embedded scripts and event handlers are not imported. Keep the original spreadsheet.');
+	}
+	if (child(spreadsheet, NS.table, 'tracked-changes'))
+		warn('The spreadsheet change history is not imported.');
+	if (child(spreadsheet, NS.office, 'forms')) warn('Form controls are not imported.');
+	if (['true', '1'].includes(attr(spreadsheet, NS.table, 'structure-protected') ?? '')) {
+		workbook.structureLocked = true;
+		if (attr(spreadsheet, NS.table, 'protection-key'))
+			warn('Workbook structure protection was imported without its OpenDocument password.');
+	}
+	const readPrint = printReader(roots);
+	const pictures = new PictureReader(warn);
 	const ctx: SheetContext = {
 		workbook,
-		styles: createStyleBook(workbook, styles ? [styles, content] : [content]),
-		warn: (message) => {
-			if (warned.has(message)) return;
-			warned.add(message);
-			workbook.warnings.push(message);
-		},
+		pictures,
+		styles: createStyleBook(workbook, roots),
+		warn,
+		validations: readValidations(spreadsheet, warn),
 		budget: {
 			// A repeat expands to at most as many cells as the XML element limit allows for.
 			cells: Math.min(MAX_ODS_CELLS, limits.maxXmlElements),
@@ -98,29 +114,26 @@ function build(
 			rows: Math.min(MAX_ODS_ROW_RECORDS, limits.maxXmlElements),
 		},
 	};
-	const spreadsheet = child(child(content, NS.office, 'body'), NS.office, 'spreadsheet');
-	if (!spreadsheet) throw new Error(`${LABEL} has no spreadsheet.`);
 	// The date system: `1904-01-01` is the Mac system; LibreOffice's 1899-12-30 is Excel's own.
-	const nullDate = attr(
-		child(spreadsheet, NS.table, 'calculation-settings'),
-		NS.table,
-		'null-date',
-	);
+	const settingsNode = child(spreadsheet, NS.table, 'calculation-settings');
+	const nullDate =
+		attr(child(settingsNode, NS.table, 'null-date'), NS.table, 'date-value') ??
+		attr(settingsNode, NS.table, 'null-date');
 	if (nullDate?.startsWith('1904')) workbook.date1904 = true;
 	for (const el of kids(spreadsheet)) {
 		if (!is(el, NS.table, 'table')) continue;
 		const sheet = readTable(el, workbook.sheets.length + 1, ctx);
+		readPrint(el, sheet, warn);
 		workbook.sheets.push(sheet);
 		readNames(child(el, NS.table, 'named-expressions'), workbook, workbook.sheets.length - 1);
 	}
 	if (!workbook.sheets.length) throw new Error(`${LABEL} has no sheets.`);
 	readNames(child(spreadsheet, NS.table, 'named-expressions'), workbook);
-	if (child(spreadsheet, NS.table, 'data-pilot-tables')) ctx.warn('PivotTables were not imported.');
-	if (child(spreadsheet, NS.table, 'content-validations'))
-		ctx.warn('Data validation was not imported.');
+	readFilters(spreadsheet, workbook, warn);
+	readReports(spreadsheet, workbook, warn, limits.maxXmlElements);
 	if (settings) readSettings(settings, workbook);
 	if (meta) workbook.properties = { ...workbook.properties, ...readMeta(meta) };
-	return workbook;
+	return { workbook, pictures };
 }
 
 /** Reads an .ods package. */
@@ -141,8 +154,8 @@ export async function loadOds(
 			),
 	});
 	const mime = zip.file('mimetype');
-	if (!mime || declaredEntrySize(mime) > 128 || !isOdsMime((await mime.async('string')).trim()))
-		throw new Error('This OpenDocument file is not a spreadsheet.');
+	const type = mime && declaredEntrySize(mime) <= 128 ? (await mime.async('string')).trim() : '';
+	if (!isOdsMime(type)) throw new Error('This OpenDocument file is not a spreadsheet.');
 	const part = async (name: string, root: string): Promise<Element | undefined> => {
 		const entry = zip.file(name);
 		if (!entry) return undefined;
@@ -150,13 +163,36 @@ export async function loadOds(
 	};
 	const content = await part('content.xml', 'document-content');
 	if (!content) throw new Error(`${LABEL} package is missing content.xml.`);
-	return build(
+	const { workbook, pictures } = build(
 		content,
 		await part('styles.xml', 'document-styles'),
 		await part('settings.xml', 'document-settings'),
 		await part('meta.xml', 'document-meta'),
 		resolved,
 	);
+	await pictures.fromZip(workbook, zip, resolved.maxXmlElements);
+	if (pictures.charts.size) await prepareXlsxChartEngine(workbook);
+	if (type === ODS_TEMPLATE_MIME)
+		workbook.warnings.push('OpenDocument templates are saved as spreadsheets.');
+	// Only inspect entry names. Script libraries, embedded documents and signature parts
+	// belong to the original package and cannot be transplanted into a rebuilt spreadsheet.
+	const names = Object.keys(zip.files);
+	if (names.some((name) => /^(?:Basic|Scripts|Dialogs)\//i.test(name))) {
+		workbook.requiresMacroCopy = true;
+		workbook.warnings.push(
+			'Macros and dialog libraries are not imported. Keep the original spreadsheet.',
+		);
+	}
+	if (names.some((name) => /^META-INF\/[^/]*signatures\.xml$/i.test(name)))
+		workbook.warnings.push('OpenDocument digital signatures are not retained on save.');
+	if (
+		names.some(
+			(name) =>
+				/^Object(?: ?\d+)?(?:\/|$)/i.test(name) && !pictures.charts.has(name.split('/')[0]!),
+		)
+	)
+		workbook.warnings.push('Embedded objects are not retained on save.');
+	return workbook;
 }
 
 /** Reads a flat OpenDocument Spreadsheet (`.fods`). */
@@ -177,11 +213,15 @@ export function loadFlatOds(
 	const mime = attr(root, NS.office, 'mimetype');
 	if (mime !== undefined && !isOdsMime(mime))
 		throw new Error('This OpenDocument file is not a spreadsheet.');
-	return build(
+	const { workbook, pictures } = build(
 		root,
 		root,
 		child(root, NS.office, 'settings'),
 		child(root, NS.office, 'meta'),
 		resolved,
 	);
+	pictures.fromFlat(workbook);
+	if (mime === ODS_TEMPLATE_MIME)
+		workbook.warnings.push('OpenDocument templates are saved as spreadsheets.');
+	return workbook;
 }

@@ -249,6 +249,12 @@ export const WHAT_IF_STRINGS: Translations = {
 		'Una celda de entrada no puede estar dentro de la tabla de datos.',
 		'输入单元格不能位于数据表内。',
 	],
+	'Cannot change part of an array.': [
+		'Impossible de modifier une partie d’une matrice.',
+		'Ein Teil einer Matrix kann nicht geändert werden.',
+		'No se puede cambiar parte de una matriz.',
+		'不能更改数组的一部分。',
+	],
 	'Cannot change part of a data table.': [
 		'Impossible de modifier une partie d’une table de données.',
 		'Ein Teil einer Datentabelle kann nicht geändert werden.',

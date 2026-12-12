@@ -1,6 +1,7 @@
 import { forEachChart } from '../drawing-charts';
 import type { Workbook, Worksheet } from '../model';
-import { boundingStart, type CellAddress } from '../address';
+import { boundingStart, formatRange, quoteSheetName, type CellAddress } from '../address';
+import { sparklineDataRange } from './sparkline-ranges';
 import { getCell } from '../cells';
 import type { CellPosition } from './deps';
 import { rewritePreservedFormulas } from './shift-preserved';
@@ -44,9 +45,31 @@ export function rewriteFormulas(
 			if (positions) positions.push(cell);
 			else bySheet.set(cell.sheet, [cell]);
 		}
-	workbook.sheets.forEach((sheet, index) =>
-		rewriteSheetFormulas(sheet, rewrite, bySheet ? (bySheet.get(index) ?? []) : undefined),
-	);
+	workbook.sheets.forEach((sheet, index) => {
+		rewriteSheetFormulas(sheet, rewrite, bySheet ? (bySheet.get(index) ?? []) : undefined);
+		for (const report of sheet.odsReports ?? []) {
+			if (report.editable) continue;
+			const source = workbook.sheets.find((s) => s.sheetId === report.sourceId);
+			if (!source) continue;
+			const ref = `${quoteSheetName(source.name)}!${formatRange(report.source)}`;
+			const next = safe(rewrite, ref, sheet.name);
+			if (ref === next) continue;
+			// A rename resolves by sheet id at save time. A structural edit can move the range.
+			if (next.startsWith('#REF!') || next.endsWith('!#REF!')) {
+				// A removed range has no live source. Do not attach its report to cells
+				// shifted into its old address. Save will report the omitted definition.
+				report.sourceId = -1;
+				continue;
+			}
+			try {
+				const moved = sparklineDataRange(workbook, index, next);
+				report.sourceId = workbook.sheets[moved.sheet]!.sheetId;
+				report.source = moved.range;
+			} catch {
+				// A sheet being renamed still has its old name during the reference rewrite.
+			}
+		}
+	});
 	for (const definedName of workbook.definedNames) {
 		const local =
 			definedName.localSheet === undefined ? undefined : workbook.sheets[definedName.localSheet];
@@ -63,8 +86,20 @@ export function rewriteSheetFormulas(
 	sheet: Worksheet,
 	rewrite: FormulaRewrite,
 	formulaCells?: readonly CellAddress[],
+	includeCharts = true,
 ): void {
 	rewritePreservedFormulas(sheet, rewrite);
+	for (const control of sheet.drawings) {
+		if (control.kind !== 'formControl' || control.activeX) continue;
+		for (const key of ['linkedCell', 'listRange'] as const) {
+			const reference = control[key];
+			if (!reference) continue;
+			const next = safe(rewrite, reference, sheet.name);
+			if (next === reference) continue;
+			control[key] = next;
+			control.edited = true;
+		}
+	}
 	for (const pivot of sheet.pivotTables ?? []) {
 		const next = safe(rewrite, pivot.source, sheet.name);
 		if (next !== pivot.source) {
@@ -75,12 +110,18 @@ export function rewriteSheetFormulas(
 	{
 		const name = sheet.name;
 		for (const table of sheet.tables)
-			for (const [index, column] of table.columns.entries())
+			for (const [index, column] of table.columns.entries()) {
+				if (column.totalsRowFormula !== undefined)
+					column.totalsRowFormula = safe(rewrite, column.totalsRowFormula, name, {
+						row: table.range.end.row,
+						col: table.range.start.col + index,
+					});
 				if (column.calculatedColumnFormula !== undefined)
 					column.calculatedColumnFormula = safe(rewrite, column.calculatedColumnFormula, name, {
 						row: table.range.start.row + (table.headerRow ? 1 : 0),
 						col: table.range.start.col + index,
 					});
+			}
 		if (formulaCells) {
 			for (const at of formulaCells) {
 				const cell = getCell(sheet, at.row, at.col);
@@ -107,6 +148,7 @@ export function rewriteSheetFormulas(
 		for (const link of sheet.hyperlinks)
 			if (link.location && /![A-Za-z$]/.test(link.location))
 				link.location = safe(rewrite, link.location, name);
+		if (!includeCharts) return;
 		forEachChart(sheet.drawings, (drawing) => {
 			for (const series of drawing.series) {
 				if (series.nameRef) series.nameRef = safe(rewrite, series.nameRef, name);

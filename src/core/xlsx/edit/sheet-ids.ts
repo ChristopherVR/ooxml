@@ -6,6 +6,12 @@ import { parseWorkbookPart } from '../read/workbook-part';
 import { nextSheetId } from '../workbook';
 
 const sourceCeilings = new WeakMap<object, number>();
+const allocated = new WeakMap<Workbook, number>();
+
+/** Remember in-memory sheets before any delete or undo can remove their identities. */
+export function reserveSheetIds(workbook: Workbook): void {
+	allocated.set(workbook, Math.max(allocated.get(workbook) ?? 0, nextSheetId(workbook) - 1));
+}
 
 /** The highest `sheetId` in the source package's `workbook.xml` (0 without a source). */
 function sourceSheetIdCeiling(workbook: Workbook): number {
@@ -34,5 +40,16 @@ function sourceSheetIdCeiling(workbook: Workbook): number {
  * as a rename of it instead of a deleted reference). No edit changes the source, so undo needs no
  * extra state.
  */
-export const newSheetId = (workbook: Workbook): number =>
-	Math.max(nextSheetId(workbook), sourceSheetIdCeiling(workbook) + 1);
+export function newSheetId(workbook: Workbook): number {
+	// A deleted sheet can still exist in history or have a parked VBA module. Reserve
+	// its id even for a workbook created in memory before its first VBA edit.
+	const id = Math.max(
+		nextSheetId(workbook),
+		sourceSheetIdCeiling(workbook) + 1,
+		(allocated.get(workbook) ?? 0) + 1,
+	);
+	if (!Number.isSafeInteger(id) || id > 0xffffffff)
+		throw new Error('No worksheet id is available.');
+	allocated.set(workbook, id);
+	return id;
+}

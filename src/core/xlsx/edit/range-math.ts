@@ -19,6 +19,7 @@ export function shiftSpan(
 	start: number,
 	end: number,
 	shift: AxisShift,
+	keepGridEdge = true,
 ): { start: number; end: number } | undefined {
 	const { at, count } = shift;
 	const max = axisMax(shift.axis);
@@ -35,7 +36,7 @@ export function shiftSpan(
 	if (start >= at && end <= last) return undefined;
 	const s = start < at ? start : start > last ? start - n : at;
 	// A span reaching the grid edge (a whole row or column reference) keeps reaching it.
-	const e = end >= max ? max : end < at ? end : end > last ? end - n : at - 1;
+	const e = keepGridEdge && end >= max ? max : end < at ? end : end > last ? end - n : at - 1;
 	return s > e ? undefined : { start: s, end: e };
 }
 
@@ -109,6 +110,7 @@ export function splitRangeInBand(
 	shift: AxisShift,
 	lo: number,
 	hi: number,
+	coverage: 'rule' | 'reference' = 'rule',
 ): CellRange[] {
 	const other = shift.axis === 'row' ? 'col' : 'row';
 	if (range.end[other] < lo || range.start[other] > hi) return [range];
@@ -116,8 +118,10 @@ export function splitRangeInBand(
 		const moved = shiftRange(range, shift);
 		return moved ? [moved] : [];
 	}
-	// Excel leaves a range alone when the deleted span runs past its far edge.
-	if (shift.count < 0 && shift.at - shift.count - 1 > range.end[shift.axis]) return [range];
+	// The far-edge exception belongs to conditional formats and validations.
+	// Cell references lose the deleted portion even when deletion continues past it.
+	if (coverage === 'rule' && shift.count < 0 && shift.at - shift.count - 1 > range.end[shift.axis])
+		return [range];
 	const zone: CellRange = {
 		start: {
 			...range.start,
@@ -143,6 +147,11 @@ export function splitRangeInBand(
 	const kept = subtractRange(range, zone);
 	if (!moved) return kept;
 	// A kept piece that joins the moved one into a rectangle is one piece in Excel.
+	return joinAdjacent(kept, moved);
+}
+
+/** Join one neighbouring rectangle when the result has no gaps. */
+export function joinAdjacent(parts: readonly CellRange[], moved: CellRange): CellRange[] {
 	const span = (r: CellRange, axis: Axis): [number, number] => [r.start[axis], r.end[axis]];
 	const joins = (piece: CellRange): boolean =>
 		(['row', 'col'] as const).some((axis) => {
@@ -153,11 +162,11 @@ export function splitRangeInBand(
 			const [d0, d1] = span(moved, cross);
 			return a0 === b0 && a1 === b1 && (c1 + 1 === d0 || d1 + 1 === c0);
 		});
-	const beside = kept.findIndex(joins);
-	if (beside < 0) return [...kept, moved];
-	const piece = kept.splice(beside, 1)[0] as CellRange;
+	const beside = parts.findIndex(joins);
+	if (beside < 0) return [...parts, moved];
+	const piece = parts[beside]!;
 	return [
-		...kept,
+		...parts.filter((_, i) => i !== beside),
 		{
 			start: {
 				row: Math.min(piece.start.row, moved.start.row),

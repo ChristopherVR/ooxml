@@ -10,7 +10,6 @@ export function supportsPivotCalculatedField(pivot: PivotTable): boolean {
 		pivot.pageFilter ||
 		pivot.valuesAxis === 'rows' ||
 		pivot.condition ||
-		pivot.fieldGroups?.length ||
 		pivot.dateGroups?.length ||
 		pivot.fieldSubtotals?.some(({ functions }) => functions.length) ||
 		(pivot.additionalValues?.length ?? 0) >= 15

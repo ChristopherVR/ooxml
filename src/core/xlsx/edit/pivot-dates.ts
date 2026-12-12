@@ -1,7 +1,7 @@
 import type { PivotDateGroup, PivotTable } from '../model';
 import { pivotColumnFields, pivotRowFields } from '../pivot/axes';
 import { evaluateDatePeriods, pivotToday } from '../pivot/date-condition';
-import { pivotGroupableDateFields, pivotSourceDateFormats, roundDateRecords } from '../pivot/dates';
+import { pivotDateColumns, pivotSourceDateFormats, roundDateRecords } from '../pivot/dates';
 import type { EditContext } from './context';
 
 /**
@@ -15,25 +15,28 @@ export function newCacheDateFields(
 	pivot: PivotTable,
 	dates: readonly string[],
 	groups: readonly PivotDateGroup[],
-	exclusions: ReadonlySet<string>,
 ): string[] {
 	const grouped = groups.map(({ field }) => field);
-	const candidates = [...grouped, ...pivotRowFields(pivot), ...pivotColumnFields(pivot)].filter(
-		(field, at, all) => {
-			const index = pivot.fields.indexOf(field);
-			return (
-				all.indexOf(field) === at &&
-				index >= 0 &&
-				!dates.includes(field) &&
-				!exclusions.has(field) &&
-				pivot.records.every((record) => typeof record[index] === 'number')
-			);
-		},
-	);
+	const pages = pivot.pageFilter ? [pivot.pageFilter.field] : [];
+	const candidates = [
+		...grouped,
+		...pages,
+		...pivotRowFields(pivot),
+		...pivotColumnFields(pivot),
+	].filter((field, at, all) => {
+		const index = pivot.fields.indexOf(field);
+		return (
+			all.indexOf(field) === at &&
+			index >= 0 &&
+			!dates.includes(field) &&
+			pivot.records.every((record) => typeof record[index] === 'number')
+		);
+	});
 	if (!candidates.length) return [];
 	let groupable: string[];
 	try {
-		groupable = pivotGroupableDateFields(ctx.workbook, s, pivot);
+		const skip = new Set(pivot.fields.filter((field) => !candidates.includes(field)));
+		groupable = pivotDateColumns(ctx.workbook, s, pivot.source, pivot.fields, skip, pivot.records);
 	} catch (error) {
 		// Grouping needs the source's formats; a field only moved keeps its type without them.
 		if (candidates.some((field) => grouped.includes(field))) throw error;

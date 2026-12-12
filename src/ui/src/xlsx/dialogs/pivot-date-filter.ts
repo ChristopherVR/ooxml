@@ -128,6 +128,8 @@ export function dateFilterSection(ctx: EditorContext, pivot: PivotTable): DateFi
 		read() {
 			if (target === undefined) return undefined;
 			const choice = kind.value;
+			const existing = pivotFieldCondition(pivot, target);
+			if (!choice && existing && !isDateCondition(existing)) return undefined;
 			if (!choice) return { field: target, condition: null };
 			if (!(PIVOT_DATE_COMPARISONS as readonly string[]).includes(choice))
 				return { field: target, condition: { kind: choice } as PivotCondition };

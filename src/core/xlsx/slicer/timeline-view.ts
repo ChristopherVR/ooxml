@@ -1,4 +1,5 @@
-import type { PivotTable, Timeline, TimelineCache, Workbook, Worksheet } from '../model';
+import type { Timeline, TimelineCache, Workbook } from '../model';
+import { pivotByRef, type SlicerPivotTarget } from './connections';
 import {
 	periodsInSelection,
 	selectionLabel,
@@ -6,27 +7,15 @@ import {
 	type TimelinePeriod,
 } from './timeline-periods';
 
-export interface TimelineTarget {
-	sheet: Worksheet;
-	sheetIndex: number;
-	pivot: PivotTable;
-}
+export type TimelineTarget = SlicerPivotTarget;
 
-/** The PivotTable a timeline cache filters. */
+/** The first report a timeline filters. Editing uses the full set of connections. */
 export function timelineTarget(
 	workbook: Workbook,
 	cache: TimelineCache,
 ): TimelineTarget | undefined {
 	const first = cache.pivots[0];
-	if (!first) return undefined;
-	for (const [sheetIndex, sheet] of workbook.sheets.entries()) {
-		const pivot =
-			sheet.sheetId === first.tabId
-				? sheet.pivotTables?.find((entry) => entry.name === first.name)
-				: undefined;
-		if (pivot) return { sheet, sheetIndex, pivot };
-	}
-	return undefined;
+	return first && pivotByRef(workbook, first);
 }
 
 export interface TimelineView {

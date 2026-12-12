@@ -2,7 +2,8 @@ import { rangeContains } from '../address';
 import type { Cell, CellValue, ConditionalOperator, DataValidation, Workbook } from '../model';
 import { isCellError } from '../model';
 import { rawText } from './context';
-import { type CalcEngine, createCalcEngine, translateFormula } from './deps';
+import { type CalcEngine, createCalcEngine } from './deps';
+import { moveValidationFormula } from './validation-ranges';
 import { listItemMatches, listSource } from './validation-list';
 import type { ValidationResult } from './types';
 
@@ -128,7 +129,7 @@ function relativeTo(dv: DataValidation, formula: string, at: { row: number; col:
 	const dCol = at.col - left;
 	if (dRow === 0 && dCol === 0) return formula;
 	const text = formula.replace(/^=/, '');
-	return translateFormula(text, dRow, dCol);
+	return moveValidationFormula(text, dRow, dCol);
 }
 
 /**

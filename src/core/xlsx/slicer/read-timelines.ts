@@ -87,6 +87,7 @@ export function parseTimelineCache(xml: string, partName: string): TimelineCache
 	const selection = byLocal(state, 'selection');
 	const from = att(selection, 'startDate');
 	const to = att(selection, 'endDate');
+	if (selection && (!from || !to)) return undefined;
 	if (from && to) cache.selection = { start: from, end: to };
 	const filter = att(state, 'filterType');
 	if (filter) cache.filterType = filter;

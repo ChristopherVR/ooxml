@@ -1,5 +1,10 @@
 /** File > New, Open, Save As, Print and Export. */
-import { saveExtension, withExtension } from '../file-commands';
+import {
+	binaryCopyExtension,
+	currentExtension,
+	saveExtension,
+	withExtension,
+} from '../file-commands';
 import { printRange } from '../print';
 import {
 	card,
@@ -12,7 +17,7 @@ import {
 	type PageContext,
 } from './parts';
 import { TEMPLATES } from 'ooxml-core/xlsx/ui';
-import { formatRange } from 'ooxml-core/xlsx';
+import { formatRange, hasDetachedVbaEdits } from 'ooxml-core/xlsx';
 
 function tile(
 	page: PageContext,
@@ -63,7 +68,15 @@ export function renderSaveAs(page: PageContext): void {
 	name.value = host.fileName().replace(/\.[^.]+$/, '');
 	const format = doc.createElement('select');
 	const workbook = host.ctx.workbook();
-	const workbookExtension = saveExtension(host.fileName(), workbook);
+	const source = currentExtension(host.fileName(), workbook);
+	const binary = binaryCopyExtension(host.fileName(), workbook);
+	const pending = host.ctx.hasVbaEdits?.();
+	const workbookExtension =
+		pending && source !== 'xlam'
+			? source === 'xltm' || source === 'xltx'
+				? 'xltm'
+				: 'xlsm'
+			: source;
 	const labels = {
 		ods: 'OpenDocument Spreadsheet (*.ods)',
 		xlsm: 'Excel Macro-Enabled Workbook (*.xlsm)',
@@ -73,17 +86,36 @@ export function renderSaveAs(page: PageContext): void {
 		xlsx: 'Excel Workbook (*.xlsx)',
 	} as const;
 	// Preserve the source first. Offer conversion without adding or silently discarding VBA.
-	const macro = saveExtension('', workbook, 'workbook') === 'xlsm';
+	const macro = pending || saveExtension('', workbook, 'workbook') === 'xlsm';
 	const workbookFormats = new Set<keyof typeof labels>([
 		workbookExtension,
 		macro ? 'xlsm' : 'xlsx',
 		macro ? 'xltm' : 'xltx',
+		'xlam',
 		'ods',
 	]);
 	format.append(
 		...[...workbookFormats].map((extension) => new Option(t(labels[extension]), extension)),
 		new Option(t('CSV UTF-8 (Comma delimited) (*.csv), current sheet only'), 'csv'),
 	);
+	if (
+		(binary === 'xls' || binary === 'xla') &&
+		(!pending ||
+			(workbook?.legacyVbaCopy && workbook.vba?.trusted && !hasDetachedVbaEdits(workbook)))
+	)
+		format.append(
+			new Option(
+				binary === 'xla' ? t('Excel 97-2003 Add-In (.xla)') : t('Excel 97-2003 Workbook (.xls)'),
+				binary,
+			),
+		);
+	if (
+		workbook?.format === 'xlsb' &&
+		!workbook.signatures &&
+		!workbook.vba?.suspicious &&
+		(!pending || (workbook.vba?.trusted && !workbook.vba.signed && !hasDetachedVbaEdits(workbook)))
+	)
+		format.append(new Option(t('Excel Binary Workbook (.xlsb)'), 'xlsb'));
 	const save = () => {
 		const base = name.value.trim();
 		if (!base) return;

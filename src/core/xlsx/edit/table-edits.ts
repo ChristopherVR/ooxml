@@ -8,26 +8,20 @@ import {
 	rangesIntersect,
 } from '../address';
 import { forEachCell, getCell } from '../cells';
+import { intersectsPivot } from '../pivot/regions';
+import { moveViewFilter } from './shift-named-views';
 import { structuredToA1 } from '../formula/structured-to-a1';
 import { renameTableInFormula } from '../formula/table-refs';
 import type { Table, TableColumn, Workbook, Worksheet } from '../model';
-import { shiftFormulaInBand } from './band-formulas';
-import { assertInsertFits } from './insert-guard';
+import { shiftTableCells } from './cell-shift';
 import { writeValue } from './cell-values';
 import { type EditContext, displayText, sheetAt } from './context';
 import type { EditScope } from './history';
 import { sweepingSlicers } from '../slicer/kept';
 import { rewriteFormulas } from './shift-formulas';
-import { shiftSheetContent } from './shift-sheet';
-import { applyTotalsRow, clearRow, rowIsEmpty } from './table-rows';
+import { applyTotalsRow, clearRow, patchColumn, relocateTotals, rowIsEmpty } from './table-rows';
+import { renameColumnReferences, trimTableReferences } from './shift-table-references';
 import { uniqueHeaders } from './table-header-names';
-
-/** Whether a slicer filters a column of the table (the slicer book exists only then). */
-function tableHasSlicer(workbook: Workbook, tableId: number): boolean {
-	return !!workbook.slicers?.caches.some(
-		(cache) => cache.source.kind === 'table' && cache.source.tableId === tableId,
-	);
-}
 
 /** A table by index in `sheet.tables` or by name (case-insensitive). */
 export type TableRef = number | string;
@@ -59,7 +53,10 @@ export function validateTableName(
 	const lower = name.toLowerCase();
 	const taken =
 		workbook.sheets.some((s) =>
-			s.tables.some((t) => t !== self && t.name.toLowerCase() === lower),
+			s.tables.some(
+				(t) =>
+					t !== self && (t.name.toLowerCase() === lower || t.displayName.toLowerCase() === lower),
+			),
 		) || workbook.definedNames.some((n) => n.name.toLowerCase() === lower);
 	return taken ? 'That name is already used by another table or name.' : undefined;
 }
@@ -68,13 +65,8 @@ export function validateTableName(
 export function renameTableIn(workbook: Workbook, table: Table, name: string): void {
 	const old = table.name;
 	if (old === name) return;
-	const rename = (f: string) => renameTableInFormula(f, old, name);
-	rewriteFormulas(workbook, rename);
-	for (const sheet of workbook.sheets)
-		for (const t of sheet.tables)
-			for (const column of t.columns)
-				if (column.calculatedColumnFormula)
-					column.calculatedColumnFormula = rename(column.calculatedColumnFormula);
+	for (const alias of new Set([old, table.displayName]))
+		if (alias) rewriteFormulas(workbook, (f) => renameTableInFormula(f, alias, name));
 	table.name = name;
 	table.displayName = name;
 }
@@ -89,14 +81,13 @@ const byId = (sheet: Worksheet, id: number): Table => {
 function insertBandRow(workbook: Workbook, sheet: Worksheet, table: Table, row: number): void {
 	const shift = { axis: 'row' as const, at: row, count: 1 };
 	const band = { lo: table.range.start.col, hi: table.range.end.col };
-	assertInsertFits(sheet, shift, band);
-	rewriteFormulas(workbook, (f, fs) => shiftFormulaInBand(f, fs, sheet.name, shift, band));
-	shiftSheetContent(sheet, shift, band);
+	shiftTableCells(workbook, sheet, shift, band);
 }
 
 function setHeaderRow(workbook: Workbook, sheet: Worksheet, id: number, on: boolean): void {
 	let table = byId(sheet, id);
 	if (table.headerRow === on) return;
+	if (sheet.activeNamedView) throw new Error('Return to Default before changing the filter range.');
 	const { start, end } = table.range;
 	if (!on) {
 		if (start.row === end.row) throw new Error('A table needs at least one row.');
@@ -126,6 +117,11 @@ function setTotalsRow(workbook: Workbook, sheet: Worksheet, id: number, on: bool
 	if (table.totalsRow === on) return;
 	const { start, end } = table.range;
 	if (!on) {
+		for (const [i, column] of table.columns.entries()) {
+			if (column.totalsRowFunction !== 'custom') continue;
+			const formula = getCell(sheet, end.row, start.col + i)?.formula;
+			if (formula !== undefined) column.totalsRowFormula = formula;
+		}
 		clearRow(sheet, end.row, start.col, end.col);
 		table.range = { start, end: { row: end.row - 1, col: end.col } };
 		table.totalsRow = false;
@@ -153,13 +149,17 @@ function resizedColumns(
 		col >= table.range.start.col && col <= table.range.end.col
 			? table.columns[col - table.range.start.col]
 			: undefined;
+	const fixed = new Set<number>();
 	const texts = Array.from({ length: width }, (_v, i) => {
 		const col = range.start.col + i;
 		const old = oldAt(col);
-		if (old) return old.name;
+		if (old) {
+			fixed.add(i);
+			return old.name;
+		}
 		return table.headerRow ? displayText(workbook, getCell(sheet, range.start.row, col)) : '';
 	});
-	return uniqueHeaders(texts).map((name, i) => {
+	return uniqueHeaders(texts, fixed).map((name, i) => {
 		const old = oldAt(range.start.col + i);
 		return old ? { ...old, name } : { name };
 	});
@@ -176,22 +176,25 @@ function resizeTableIn(workbook: Workbook, sheet: Worksheet, id: number, range: 
 		throw new Error('The table range is too small.');
 	if (sheet.tables.some((t) => t !== table && rangesIntersect(t.range, r)))
 		throw new Error('A table cannot overlap another table.');
-	if (sheet.pivotTables?.some((pivot) => rangesIntersect(pivot.location, r)))
-		throw new Error('A table cannot overlap a PivotTable.');
+	if (intersectsPivot(sheet, r)) throw new Error('A table cannot overlap a PivotTable.');
 	if (sheet.merges.some((m) => rangesIntersect(m, r)))
 		throw new Error('A table cannot contain merged cells.');
-	const oldEnd = table.range.end.row;
+	if (table.totalsRow && table.range.end.row !== r.end.row) {
+		const refuse = (): never => {
+			throw new Error('Cannot move the totals row without replacing existing data.');
+		};
+		if (!rowIsEmpty(sheet, r.end.row, r.start.col, r.end.col, table)) refuse();
+		relocateTotals(workbook, sheet, table.range, r, refuse);
+	}
+	trimTableReferences(workbook, sheet, table, r);
 	table.columns = resizedColumns(workbook, sheet, table, r);
+	moveViewFilter(sheet, table.id, table.range, r);
 	table.range = r;
 	if (table.headerRow)
 		table.columns.forEach((column, i) => {
 			const cell = getCell(sheet, r.start.row, r.start.col + i);
 			if (cell?.value !== column.name) writeValue(sheet, r.start.row, r.start.col + i, column.name);
 		});
-	if (table.totalsRow) {
-		if (oldEnd !== r.end.row) clearRow(sheet, oldEnd, r.start.col, r.end.col);
-		applyTotalsRow(sheet, table);
-	}
 }
 
 const STYLE_KEYS = [
@@ -216,14 +219,13 @@ export function updateTable(ctx: EditContext, s: number, ref: TableRef, patch: T
 		const problem = validateTableName(workbook, name, current);
 		if (problem) throw new Error(problem);
 	}
-	// A slicer of this table can lose its column or its header, and its frame may be drawn on
-	// another sheet, so undo of the step needs the whole workbook.
+	// Only styling is sheet-local. Changes to columns or totals can rewrite distant formulas.
 	const wide =
 		renaming ||
 		patch.headerRow !== undefined ||
 		patch.totalsRow !== undefined ||
-		((patch.range !== undefined || patch.columns !== undefined) &&
-			tableHasSlicer(workbook, current.id));
+		patch.range !== undefined ||
+		patch.columns !== undefined;
 	const scope: EditScope = wide ? { kind: 'workbook' } : { kind: 'sheet', sheet: s };
 	const id = current.id;
 	ctx.run(
@@ -240,23 +242,28 @@ export function updateTable(ctx: EditContext, s: number, ref: TableRef, patch: T
 					if (value === undefined) delete table[key];
 					else (table as unknown as Record<string, unknown>)[key] = value;
 				}
+				const previousColumns = table.columns;
 				if (patch.columns) {
 					const width = table.range.end.col - table.range.start.col + 1;
-					if (patch.columns.length !== width) throw new Error('Give one column per table column.');
-					const before = table.columns;
-					table.columns = structuredClone(patch.columns);
-					// Replacing properties updates the existing columns, not their source identity.
+					if (patch.columns.length !== width || previousColumns.length !== width)
+						throw new Error('Give one column per table column.');
+					const names = uniqueHeaders(patch.columns.map((column) => column.name));
+					table.columns = patch.columns.map((column, i) =>
+						patchColumn(previousColumns[i]!, column),
+					);
+					renameColumnReferences(workbook, sheet, table, names);
 					for (const [index, column] of table.columns.entries()) {
-						const sourceId = before[index]?.sourceId;
-						if (column.sourceId === undefined && sourceId !== undefined) column.sourceId = sourceId;
-						if (before[index]?.hasOpaqueFilterCriteria) column.hasOpaqueFilterCriteria = true;
-						const filter = before[index]?.filter;
-						if (column.filter === undefined && filter) column.filter = structuredClone(filter);
+						if (names[index] === column.name) continue;
+						column.name = names[index]!;
+						if (table.headerRow)
+							writeValue(sheet, table.range.start.row, table.range.start.col + index, column.name);
 					}
 				}
 				if (patch.headerRow !== undefined) setHeaderRow(workbook, sheet, id, patch.headerRow);
-				if (patch.totalsRow !== undefined) setTotalsRow(workbook, sheet, id, patch.totalsRow);
-				else if (patch.columns && table.totalsRow) applyTotalsRow(sheet, byId(sheet, id));
+				if (patch.totalsRow !== undefined && patch.totalsRow !== table.totalsRow)
+					setTotalsRow(workbook, sheet, id, patch.totalsRow);
+				else if (patch.columns && table.totalsRow)
+					applyTotalsRow(sheet, byId(sheet, id), previousColumns);
 				if (patch.range) resizeTableIn(workbook, sheet, id, patch.range);
 			}),
 		{ sheet: s, ranges: [current.range], structural: true },
@@ -270,8 +277,7 @@ export function resizeTable(ctx: EditContext, s: number, ref: TableRef, range: C
 	ctx.run(
 		'Resize table',
 		'structure',
-		// See `updateTable`.
-		[tableHasSlicer(ctx.workbook, id) ? { kind: 'workbook' } : { kind: 'sheet', sheet: s }],
+		[{ kind: 'workbook' }],
 		() => sweepingSlicers(ctx.workbook, () => resizeTableIn(ctx.workbook, sheet, id, range)),
 		{ sheet: s, ranges: [normalizeRange(range)], structural: true },
 	);
@@ -326,6 +332,7 @@ export function convertTableToRange(ctx: EditContext, s: number, ref: TableRef):
 									...base,
 									formulaSheet: ws.name,
 								});
+				moveViewFilter(sheet, live.id, live.range, undefined);
 				sheet.tables = sheet.tables.filter((t) => t.id !== live.id);
 			}),
 		{ sheet: s, ranges: [table.range], structural: true },

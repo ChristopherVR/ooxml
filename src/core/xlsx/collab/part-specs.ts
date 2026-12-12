@@ -24,6 +24,8 @@ import type {
 	Table,
 } from '../model';
 import { MAX_COMMENT_MENTIONS, sanitizeMentions } from '../edit/comment-mentions';
+import { validNoteAnchor } from '../read/note-box';
+import { decodePhonetic, decodeRuns } from './codec';
 import type { PartSpec } from './keyed';
 import { isRecord } from './schema';
 
@@ -93,6 +95,9 @@ export const commentSpec: PartSpec<Comment> = {
 		author: c.author,
 		text: c.text,
 		threaded: c.replies !== undefined,
+		...(c.richText ? { richText: clone(c.richText) } : {}),
+		...(c.phonetic ? { phonetic: clone(c.phonetic) } : {}),
+		...(c.noteBox ? { noteBox: clone(c.noteBox) } : {}),
 		...(c.date !== undefined ? { date: c.date } : {}),
 		...(c.threadedXml !== undefined ? { threadedXml: c.threadedXml } : {}),
 		...(c.mentions?.length ? { mentions: clone(c.mentions) } : {}),
@@ -134,7 +139,28 @@ export const commentSpec: PartSpec<Comment> = {
 						: {}),
 				}
 			: undefined;
-		if (comment && raw.threaded === false) explicitNotes.add(comment);
+		if (comment && raw.threaded === false) {
+			explicitNotes.add(comment);
+			const runs = decodeRuns(raw.richText, comment.text);
+			const guide = decodePhonetic(raw.phonetic, comment.text);
+			if (runs) comment.richText = runs;
+			if (guide) comment.phonetic = guide;
+			const box = raw.noteBox;
+			if (
+				isRecord(box) &&
+				validNoteAnchor(box.anchor) &&
+				typeof box.visible === 'boolean' &&
+				typeof box.move === 'boolean' &&
+				typeof box.size === 'boolean'
+			) {
+				comment.noteBox = {
+					anchor: [...box.anchor],
+					visible: box.visible,
+					move: box.move,
+					size: box.size,
+				};
+			}
+		}
 		return comment;
 	},
 	fixedKey: (e) => String((e as { a?: unknown }).a),

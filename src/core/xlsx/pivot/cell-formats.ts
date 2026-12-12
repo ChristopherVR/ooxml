@@ -42,10 +42,17 @@ export function pivotCellFormats(
 	const rowDates = dateLabelFormats(pivot, pivotRowFields(pivot));
 	const columnDates = dateLabelFormats(pivot, pivotColumnFields(pivot));
 	const formatted = measures.some((measure) => measure.numberFormat);
-	if (!formatted && !rowDates && !columnDates) return () => undefined;
+	const page = pivot.pageFilter?.field;
+	const pageFormat =
+		page && pivot.dateFields?.includes(page) ? pivotDateFormat(pivot, page) : undefined;
+	if (!formatted && !rowDates && !columnDates && !pageFormat) return () => undefined;
 	const first = grid.rowLabelColumns ?? 1;
 	const onRows = pivotValuesIndex(pivot) >= 0;
 	return (row, col) => {
+		if (page && row < 2)
+			return row === 0 && col === 1 && typeof grid.values[0]?.[1] === 'number'
+				? pageFormat
+				: undefined;
 		const labels = col < first ? rowDates : row < grid.firstDataRow ? columnDates : undefined;
 		if (labels) {
 			const value = grid.values[row]?.[col];

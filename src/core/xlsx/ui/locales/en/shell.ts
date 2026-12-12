@@ -141,8 +141,14 @@ export const shell: Record<string, string> = {
 	'Inspect Workbook': 'Inspect Workbook',
 	'Compatibility notes': 'Compatibility notes',
 	'No compatibility notes for this workbook.': 'No compatibility notes for this workbook.',
-	'This workbook was opened from an Excel 97-2003 file (.xls). Save writes an Excel Workbook (.xlsx); the original .xls file is not changed.':
-		'This workbook was opened from an Excel 97-2003 file (.xls). Save writes an Excel Workbook (.xlsx); the original .xls file is not changed.',
+	'Save converts this add-in to an .xlam copy. Keep the original .xla file for features that cannot be converted.':
+		'Save converts this add-in to an .xlam copy. Keep the original .xla file for features that cannot be converted.',
+	'Save creates an .xlsm copy with the VBA project. Keep the original Excel 97-2003 file for features that cannot be converted.':
+		'Save creates an .xlsm copy with the VBA project. Keep the original Excel 97-2003 file for features that cannot be converted.',
+	'Save converts this Excel 97-2003 file to .xlsx. Keep the original for features that cannot be converted.':
+		'Save converts this Excel 97-2003 file to .xlsx. Keep the original for features that cannot be converted.',
+	'Save creates a macro-enabled workbook (.xlsm) with the VBA project and leaves the original .xlsb unchanged.':
+		'Save creates a macro-enabled workbook (.xlsm) with the VBA project and leaves the original .xlsb unchanged.',
 	'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.':
 		'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.',
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
@@ -173,7 +179,18 @@ export const shell: Record<string, string> = {
 		'An .ods copy cannot keep Excel add-ins or macros. Save a copy and keep the original open?',
 	'Excel Add-In (.xlam)': 'Excel Add-In (.xlam)',
 	'Excel Add-In (*.xlam)': 'Excel Add-In (*.xlam)',
+	'Save an {format} copy with the original macros and supported cell values? Changed text loses rich formatting. Recalculate formulas in Excel.':
+		'Save an {format} copy with the original macros and supported cell values? Changed text loses rich formatting. Recalculate formulas in Excel.',
+	'Save an {format} copy with the edited VBA project and supported cell values? Changed text loses rich formatting. Recalculate formulas in Excel.':
+		'Save an {format} copy with the edited VBA project and supported cell values? Changed text loses rich formatting. Recalculate formulas in Excel.',
+	'Save an .xlsb copy with the edited VBA project and supported edits to cells and workbook settings? Recalculate formulas in Excel.':
+		'Save an .xlsb copy with the edited VBA project and supported edits to cells and workbook settings? Recalculate formulas in Excel.',
+	'Save an .xlsb copy with the original macros and supported edits to cells and workbook settings? Recalculate formulas in Excel.':
+		'Save an .xlsb copy with the original macros and supported edits to cells and workbook settings? Recalculate formulas in Excel.',
+	'These edits cannot be saved in the original {format} format. Save a converted copy and keep the original file.':
+		'These edits cannot be saved in the original {format} format. Save a converted copy and keep the original file.',
 	'Excel Macro-Enabled Template (.xltm)': 'Excel Macro-Enabled Template (.xltm)',
+	'Excel 97-2003 Add-In (.xla)': 'Excel 97-2003 Add-In (.xla)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003 Workbook (.xls)',
 	'Excel Binary Workbook (.xlsb)': 'Excel Binary Workbook (.xlsb)',
 	'OpenDocument Spreadsheet (.ods)': 'OpenDocument Spreadsheet (.ods)',
@@ -185,8 +202,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Tasks with due dates and status',
 	Invoice: 'Invoice',
 	'Line items, tax and total due': 'Line items, tax and total due',
-	'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
-		'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls, .xla), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls, .xla), an OpenDocument spreadsheet (.ods) or a CSV file from this device.',
 	'Browse...': 'Browse...',
 	'Files are processed entirely in the browser.': 'Files are processed entirely in the browser.',
 	'Excel Template (*.xltx)': 'Excel Template (*.xltx)',
@@ -240,6 +257,32 @@ export const shell: Record<string, string> = {
 	'OpenDocument Spreadsheet (*.ods)': 'OpenDocument Spreadsheet (*.ods)',
 	'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.':
 		'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.',
+	'Some workbook features could not be preserved in the .ods copy.':
+		'Some workbook features could not be preserved in the .ods copy.',
+	'Some workbook features cannot be preserved in .ods. Save a separate copy and keep the original open?':
+		'Some workbook features cannot be preserved in .ods. Save a separate copy and keep the original open?',
+	'This copy will have no password. Anyone with the copy can open it. Set a password under File > Info to save an encrypted Excel workbook.':
+		'This copy will have no password. Anyone with the copy can open it. Set a password under File > Info to save an encrypted Excel workbook.',
+	'Saving these changes will remove digital signatures from the copy.':
+		'Saving these changes will remove digital signatures from the copy.',
+	'A CSV copy keeps only the current sheet’s values. It cannot keep Excel add-ins or macros.':
+		'A CSV copy keeps only the current sheet’s values. It cannot keep Excel add-ins or macros.',
+	'This browser cannot start the download. The workbook is still open.':
+		'This browser cannot start the download. The workbook is still open.',
+	'Save the recovered workbook separately to keep the original file.':
+		'Save the recovered workbook separately to keep the original file.',
+	'Recover worksheet VBA': 'Recover worksheet VBA',
+	'Attach to blank sheets': 'Attach to blank sheets',
+	'Use Undo to restore deleted sheets and their data. Attaching VBA to blank sheets recovers only the code.':
+		'Use Undo to restore deleted sheets and their data. Attaching VBA to blank sheets recovers only the code.',
+	'Restore the removed sheets with Undo or recover their VBA under File > Info before saving.':
+		'Restore the removed sheets with Undo or recover their VBA under File > Info before saving.',
+	'The worksheet modules cannot be restored.': 'The worksheet modules cannot be restored.',
+	'Some macro content cannot be saved safely. Keep the original file.':
+		'Some macro content cannot be saved safely. Keep the original file.',
+	'Save a separate copy and keep the original open?':
+		'Save a separate copy and keep the original open?',
+	'Copy of {name}': 'Copy of {name}',
 	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
 		'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.',
 	'Only the current sheet was saved as CSV.': 'Only the current sheet was saved as CSV.',

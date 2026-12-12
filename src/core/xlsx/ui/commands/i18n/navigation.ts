@@ -539,11 +539,49 @@ export const NAVIGATION_STRINGS: Translations = {
 		'Relleno rápido, Subtotal y Consolidar',
 		'快速填充、分类汇总和合并计算',
 	],
-	'Opening .xlsb binary workbooks': [
-		'Ouverture des classeurs binaires .xlsb',
-		'Öffnen binärer .xlsb-Arbeitsmappen',
-		'Apertura de libros binarios .xlsb',
-		'打开 .xlsb 二进制工作簿',
+	'Worksheet buttons assigned to a local VBA macro after you enable macros': [
+		'Boutons de feuille associés à une macro VBA locale après activation des macros',
+		'Blattschaltflächen für lokale VBA-Makros nach Aktivierung der Makros',
+		'Botones de hoja asignados a una macro de VBA local tras habilitar las macros',
+		'启用宏后，使用分配了本地 VBA 宏的工作表按钮',
+	],
+	'Creating binary workbooks, editing formulas or adding, deleting or moving sheets in binary copies, and formatting .xls or .xla copies':
+		[
+			'Créer des classeurs binaires, modifier des formules, ajouter, supprimer ou déplacer des feuilles dans les copies binaires et mettre en forme les copies .xls ou .xla',
+			'Binärarbeitsmappen erstellen, Formeln ändern oder Blätter in Binärkopien hinzufügen, löschen oder verschieben und .xls- oder .xla-Kopien formatieren',
+			'Crear libros binarios, editar fórmulas o agregar, eliminar o mover hojas en copias binarias y dar formato a copias .xls o .xla',
+			'创建二进制工作簿，在二进制副本中修改公式或添加、删除、移动工作表，以及设置 .xls 或 .xla 副本的格式',
+		],
+	'Saving row heights, column widths, tab visibility and colors, display and calculation settings in an .xlsb copy':
+		[
+			'Enregistrer les hauteurs de ligne, largeurs de colonne, couleurs et visibilité des onglets et paramètres d’affichage et de calcul dans une copie .xlsb',
+			'Zeilenhöhen, Spaltenbreiten, Blattsichtbarkeit und Registerfarben sowie Anzeige- und Berechnungseinstellungen in einer .xlsb-Kopie speichern',
+			'Guardar altos de fila, anchos de columna, visibilidad y colores de pestañas y configuración de vista y cálculo en una copia .xlsb',
+			'在 .xlsb 副本中保存行高、列宽、工作表标签的可见性和颜色、显示及计算设置',
+		],
+	'ActiveX execution and buttons that call macros in other workbooks': [
+		'Exécution de contrôles ActiveX et boutons qui appellent des macros dans d’autres classeurs',
+		'Ausführung von ActiveX und Schaltflächen für Makros in anderen Arbeitsmappen',
+		'Ejecución de ActiveX y botones que llaman a macros de otros libros',
+		'运行 ActiveX 控件以及使用调用其他工作簿中宏的按钮',
+	],
+	'Opening .xls, .xla and .xlsb files and saving binary copies with supported cell value changes': [
+		'Ouvrir des fichiers .xls, .xla et .xlsb et enregistrer des copies binaires avec les modifications de valeurs prises en charge',
+		'.xls-, .xla- und .xlsb-Dateien öffnen und Binärkopien mit unterstützten Zellwertänderungen speichern',
+		'Abrir archivos .xls, .xla y .xlsb y guardar copias binarias con cambios de valores de celda compatibles',
+		'打开 .xls、.xla 和 .xlsb 文件并在二进制副本中保存支持的单元格值更改',
+	],
+	'Editing rich text and selected cell formats in an .xlsb copy': [
+		'Modifier le texte enrichi et certains formats de cellule dans une copie .xlsb',
+		'Formatierten Text und ausgewählte Zellformate in einer .xlsb-Kopie bearbeiten',
+		'Editar texto enriquecido y determinados formatos de celda en una copia .xlsb',
+		'在 .xlsb 副本中编辑富文本和部分单元格格式',
+	],
+	'Saving supported changes to existing unsigned VBA projects in .xls, .xla and .xlsb copies': [
+		'Enregistrer les modifications prises en charge des projets VBA existants non signés dans des copies .xls, .xla et .xlsb',
+		'Unterstützte Änderungen an vorhandenen unsignierten VBA-Projekten in .xls-, .xla- und .xlsb-Kopien speichern',
+		'Guardar cambios compatibles en proyectos VBA existentes sin firma en copias .xls, .xla y .xlsb',
+		'在 .xls、.xla 和 .xlsb 副本中保存对现有未签名 VBA 项目支持的更改',
 	],
 	'Editing threaded comment replies': [
 		'Modification des réponses aux commentaires',

@@ -1,6 +1,14 @@
 import { forEachChart } from '../drawing-charts';
+import { createOfficeGuid } from '../../crypto/uuid';
+import { applySheetFilters, restoreDefaultOrder, UNSUPPORTED_VIEW } from '../named-views';
 import type { Color, DefinedName, SheetState, Table, Workbook } from '../model';
-import { createWorksheet, nextSheetName, sheetByName, validateSheetName } from '../workbook';
+import {
+	createWorksheet,
+	nearestVisible,
+	nextSheetName,
+	sheetByName,
+	validateSheetName,
+} from '../workbook';
 import { type EditContext, sheetAt } from './context';
 import { newSheetId } from './sheet-ids';
 import { deleteSheetInFormula, renameSheetInFormula, renameTableInFormula } from './deps';
@@ -10,8 +18,16 @@ import { resetCommentIdentities } from './comment-identities';
 import { pivotChartSource } from '../pivot/chart-binding';
 import { applyPivotChartUpdates } from './pivot-chart-updates';
 import { chartKitFor } from '../chart-engine';
-import { copySlicerObjects, uniqueCodeName } from './sheet-copy-objects';
+import { copySlicerObjects } from './sheet-copy-objects';
+import { rekeyCopiedPivots } from './pivot-cache-group';
+import {
+	assignNewCodeName,
+	noteWorksheetDeletion,
+	recoverableWorksheetModules,
+} from '../document-modules';
+import { sharingWorkbook } from '../shared-view';
 import { sweepingSlicers } from '../slicer/kept';
+import { detachSlicerPivot } from '../slicer/book';
 
 function assertUnlocked(workbook: Workbook): void {
 	if (workbook.structureLocked) throw new Error('The workbook structure is protected.');
@@ -29,12 +45,29 @@ function remapSheets(workbook: Workbook, map: (index: number) => number | undefi
 const visibleCount = (workbook: Workbook): number =>
 	workbook.sheets.filter((s) => s.state === 'visible').length;
 
-/** The nearest visible sheet to `index`, preferring the ones after it. */
-function nearestVisible(workbook: Workbook, index: number): number {
-	for (let i = index; i < workbook.sheets.length; i++)
-		if (workbook.sheets[i]?.state === 'visible') return i;
-	for (let i = index - 1; i >= 0; i--) if (workbook.sheets[i]?.state === 'visible') return i;
-	return 0;
+/** Fallback for an expired undo entry. Reattach the retained document module to
+ * a blank tab without changing references or pretending to restore cell data. */
+export function recoverWorksheetModules(ctx: EditContext): number {
+	const { workbook } = ctx;
+	assertUnlocked(workbook);
+	const modules = recoverableWorksheetModules(workbook);
+	if (!modules.length || sharingWorkbook(workbook))
+		throw new Error('The worksheet modules cannot be restored.');
+	const start = workbook.sheets.length;
+	return ctx.run(
+		'Recover worksheet VBA',
+		'sheets',
+		[{ kind: 'sheetList' }],
+		() => {
+			for (const { id, name } of modules) {
+				const sheet = createWorksheet(nextSheetName(workbook, ctx.defaultSheetBase), id);
+				sheet.codeName = name;
+				workbook.sheets.push(sheet);
+			}
+			return start;
+		},
+		{ sheet: start, structural: true },
+	);
 }
 
 /** Adds an empty sheet (appended by default), makes it active and returns its index. */
@@ -50,7 +83,9 @@ export function addSheet(ctx: EditContext, name?: string, at?: number): number {
 		'sheets',
 		[{ kind: 'sheetList' }],
 		() => {
-			workbook.sheets.splice(index, 0, createWorksheet(sheetName, newSheetId(workbook)));
+			const sheet = createWorksheet(sheetName, newSheetId(workbook));
+			assignNewCodeName(workbook, sheet);
+			workbook.sheets.splice(index, 0, sheet);
 			remapSheets(workbook, (i) => (i >= index ? i + 1 : i));
 			workbook.activeSheet = index;
 			return index;
@@ -74,11 +109,14 @@ export function deleteSheet(ctx: EditContext, index: number): void {
 		workbook.sheets.some(
 			(other) =>
 				other !== sheet &&
-				other.pivotTables?.some(
-					(pivot) =>
-						sheet.tables.some((table) => table.name === pivot.source) ||
-						deleteSheetInFormula(pivot.source, sheet.name, []) !== pivot.source,
-				),
+				(other.odsReports?.some(
+					(report) => !report.editable && report.sourceId === sheet.sheetId,
+				) ||
+					other.pivotTables?.some(
+						(pivot) =>
+							sheet.tables.some((table) => table.name === pivot.source) ||
+							deleteSheetInFormula(pivot.source, sheet.name, []) !== pivot.source,
+					)),
 		)
 	)
 		throw new Error('Delete dependent PivotTables before deleting their source worksheet.');
@@ -89,12 +127,15 @@ export function deleteSheet(ctx: EditContext, index: number): void {
 		// Slicers whose table, PivotTable or frame was on the sheet go too.
 		() =>
 			sweepingSlicers(workbook, () => {
-				for (const pivot of sheet.pivotTables ?? [])
+				for (const pivot of sheet.pivotTables ?? []) {
+					detachSlicerPivot(workbook, sheet.sheetId, pivot.name);
 					applyPivotChartUpdates(
 						workbook,
 						chartKitFor(workbook)?.detachPivotCharts(workbook, sheet.name, pivot.name, index),
 					);
+				}
 				const tables = sheet.tables.map((t) => t.name);
+				noteWorksheetDeletion(workbook, sheet);
 				workbook.sheets.splice(index, 1);
 				remapSheets(workbook, (i) => (i === index ? undefined : i > index ? i - 1 : i));
 				rewriteFormulas(workbook, (formula) => deleteSheetInFormula(formula, sheet.name, tables));
@@ -175,7 +216,9 @@ function copyName(workbook: Workbook, base: string): string {
 /** A table name unused by tables and defined names (`Sales` gives `Sales_2`, `Sales_3`, ...). */
 function uniqueTableName(workbook: Workbook, base: string, extra: ReadonlySet<string>): string {
 	const taken = new Set([
-		...workbook.sheets.flatMap((s) => s.tables.map((t) => t.name.toLowerCase())),
+		...workbook.sheets.flatMap((s) =>
+			s.tables.flatMap((t) => [t.name.toLowerCase(), t.displayName.toLowerCase()]),
+		),
 		...workbook.definedNames.map((n) => n.name.toLowerCase()),
 		...extra,
 	]);
@@ -209,6 +252,13 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 	const { workbook } = ctx;
 	assertUnlocked(workbook);
 	const sheet = sheetAt(workbook, index);
+	if (sheet.carriedSheet || sheet.carriedPivots?.length)
+		throw new Error('This sheet type cannot be duplicated.');
+	if (
+		sheet.preserved.has('source:lockedSheetViews') ||
+		sheet.namedSheetViews?.some((view) => !view.filters)
+	)
+		throw new Error(UNSUPPORTED_VIEW);
 	const at = index + 1;
 	return ctx.run(
 		'Duplicate sheet',
@@ -219,9 +269,15 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 			const copy = structuredClone(sheet);
 			copy.name = copyName(workbook, sheet.name);
 			copy.sheetId = newSheetId(workbook);
+			delete copy.sourceShifts;
+			if (sheet.partName) copy.preserved.set('source:copiedSheet', [sheet.partName]);
 			delete copy.partName;
-			// Named sheet views live in the source sheet's own part, which the copy does not take.
-			delete copy.namedSheetViews;
+			restoreDefaultOrder(copy);
+			if (copy.activeNamedView) applySheetFilters(workbook, copy, copy.activeNamedView.defaults);
+			delete copy.activeNamedView;
+			delete copy.namedViewsChanged;
+			if (copy.autoFilter) delete copy.autoFilter.uid;
+			copy.preserved.delete('source:lockedSheetViews');
 			// In the other windows the copy is a sheet like any other, not their selected tab.
 			for (const window of copy.windowViews ?? []) {
 				delete window.tabSelected;
@@ -230,6 +286,23 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 			for (const comment of copy.comments) resetCommentIdentities(comment);
 			const pivotNames = reservedPivotNames(workbook);
 			const pivotCopies = new Map<string, string>();
+			// Editable reports are rebuilt below. Preserve the others with their original
+			// layout and redirect the copy's report and any local source to its new id.
+			if (copy.odsReports) {
+				copy.odsReports = copy.odsReports.filter((report) => !report.editable);
+				const names: string[] = [];
+				for (const report of copy.odsReports) {
+					report.owner = copy.sheetId;
+					if (report.sourceId === sheet.sheetId) report.sourceId = copy.sheetId;
+					let suffix = 2;
+					while (pivotNames.has(`${report.name}_${suffix}`.toLowerCase())) suffix++;
+					report.name = `${report.name}_${suffix}`;
+					pivotNames.add(report.name.toLowerCase());
+					names.push(report.name);
+				}
+				if (names.length) copy.preserved.set('source:unsupportedPivotNames', names);
+			}
+			rekeyCopiedPivots(workbook, copy.pivotTables ?? []);
 			for (const pivot of copy.pivotTables ?? []) {
 				let suffix = 2;
 				while (pivotNames.has(`${pivot.name}_${suffix}`.toLowerCase())) suffix++;
@@ -237,7 +310,6 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 				pivot.name = `${pivot.name}_${suffix}`;
 				pivotNames.add(pivot.name.toLowerCase());
 				delete pivot.partName;
-				delete pivot.cacheId;
 				delete pivot.sourceXml;
 				pivot.dirty = true;
 			}
@@ -250,11 +322,42 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 				const name = uniqueTableName(workbook, t.name, used);
 				used.add(name.toLowerCase());
 				renames.push([t.name, name]);
+				if (t.displayName !== t.name) renames.push([t.displayName, name]);
 				tableIds.set(t.id, nextTableId);
 				const next: Table = { ...t, id: nextTableId++, name, displayName: name };
+				if (t.partName) next.copiedFrom = t.partName;
 				delete next.partName;
+				delete next.filterUid;
+				for (const column of next.columns) delete column.uid;
 				return next;
 			});
+			// A copied view has its own identity. Its table filters must refer to the
+			// new tables. A partial copy would silently lose a saved view.
+			const filterIds = new Map<number | undefined, string>();
+			const copiedViews = copy.namedSheetViews?.map((view) => {
+				if (!view.filters) throw new Error(UNSUPPORTED_VIEW);
+				for (const filter of view.filters) {
+					const key = filter.tableId;
+					filter.id = filterIds.get(key) ?? createOfficeGuid();
+					filterIds.set(key, filter.id);
+					if (key !== undefined) {
+						const tableId = tableIds.get(key);
+						if (!tableId) throw new Error(UNSUPPORTED_VIEW);
+						filter.tableId = tableId;
+						const table = copy.tables.find((t) => t.id === tableId);
+						if (!table) throw new Error(UNSUPPORTED_VIEW);
+						table.filterUid = filter.id;
+					} else {
+						if (!copy.autoFilter) throw new Error(UNSUPPORTED_VIEW);
+						copy.autoFilter.uid = filter.id;
+					}
+				}
+				return { id: createOfficeGuid(), name: view.name, filters: view.filters };
+			});
+			if (copiedViews?.length) {
+				copy.namedSheetViews = copiedViews;
+				copy.namedViewsChanged = true;
+			} else delete copy.namedSheetViews;
 			/** Rebinds source-sheet and source-table references inside the copy only. */
 			const rewrite = (formula: string): string =>
 				renames.reduce(
@@ -263,6 +366,13 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 				);
 			rewriteSheetFormulas(copy, rewrite);
 			forEachChart(copy.drawings, (drawing) => {
+				if (drawing.chartSpace?.pivotSource) {
+					const binding = pivotChartSource(drawing.chartSpace);
+					if (binding?.sheet === sheet.name) {
+						const name = pivotCopies.get(binding.pivot);
+						if (name) drawing.chartSpace.pivotSource.name = `${binding.prefix}${copy.name}!${name}`;
+					}
+				}
 				// The copy is written from the part it was copied from.
 				const from = drawing.partName ?? drawing.copiedFrom;
 				if (from !== undefined) drawing.copiedFrom = from;
@@ -271,7 +381,7 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 			const copiedNames = namesForCopy(workbook, index, sheet.name, copy.name);
 			for (const name of copiedNames) name.formula = rewrite(name.formula);
 			// The copy's own slicers and timelines, and a code name of its own.
-			uniqueCodeName(workbook, copy);
+			assignNewCodeName(workbook, copy, sheet);
 			copySlicerObjects(workbook, sheet, copy, at, { tableIds, pivots: pivotCopies });
 			workbook.sheets.splice(at, 0, copy);
 			remapSheets(workbook, (i) => (i >= at ? i + 1 : i));

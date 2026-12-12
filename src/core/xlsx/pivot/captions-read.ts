@@ -47,6 +47,31 @@ function aggregateCaptionsOf(pivot: PivotTable): PivotCaptionOverrides['aggregat
 	return Object.keys(out).length ? out : undefined;
 }
 
+/** Only convert a view when a refresh from its cache reproduces every displayed cell. */
+export function admitPivotOutput(
+	pivot: PivotTable,
+	sheet: Worksheet,
+	named: PivotCaptionOverrides,
+): void {
+	const inferred = inferPivotCaptions(pivot, sheet, named);
+	if (inferred) pivot.captions = inferred;
+	else delete pivot.captions;
+	const { values } = pivotGrid(pivot);
+	const { start, end } = pivot.location;
+	if (
+		values.length !== end.row - start.row + 1 ||
+		values[0]?.length !== end.col - start.col + 1 ||
+		values.some((line, r) =>
+			line.some(
+				(value, c) =>
+					JSON.stringify(getCell(sheet, start.row + r, start.col + c)?.value ?? null) !==
+					JSON.stringify(value),
+			),
+		)
+	)
+		throw new Error('Unsupported cached layout');
+}
+
 const MARK = '\u0001';
 const SENTINELS: PivotCaptions = {
 	rowLabels: `${MARK}R`,

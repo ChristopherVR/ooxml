@@ -114,13 +114,27 @@ export function parseFill(
 		};
 		const degree = numAttr(gradient, 'degree');
 		if (degree !== undefined) fill.degree = degree;
+		for (const edge of ['left', 'right', 'top', 'bottom'] as const) {
+			const value = numAttr(gradient, edge);
+			if (value !== undefined) fill[edge] = value;
+		}
 		return fill;
 	}
 	const pattern = xFirst(element, 'patternFill');
 	const declared = att(pattern, 'patternType') as PatternType | undefined;
 	const fg = parseColor(xFirst(pattern, 'fgColor'), palette);
 	const bg = parseColor(xFirst(pattern, 'bgColor'), palette);
-	if (differential && pattern && (declared === undefined || declared === 'solid')) {
+	return patternFill(declared, fg, bg, differential && !!pattern);
+}
+
+/** Normalise pattern and system colours for both XML and binary style records. */
+export function patternFill(
+	declared: PatternType | undefined,
+	fg: Color | undefined,
+	bg: Color | undefined,
+	differential: boolean,
+): Fill {
+	if (differential && (declared === undefined || declared === 'solid')) {
 		if (!fg && !bg) return { type: 'pattern', pattern: 'none' };
 		// The system colours (64, 65) are "automatic", not a chosen colour: the sort and colour
 		// filter formats Excel writes pair the real colour in `fgColor` with `bgColor indexed="65"`.

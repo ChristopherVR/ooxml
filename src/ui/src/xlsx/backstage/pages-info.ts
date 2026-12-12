@@ -1,5 +1,10 @@
 /** File > Info: name and save state, compatibility notes, properties and workbook facts. */
-import type { Workbook, WorkbookProperties } from 'ooxml-core/xlsx';
+import {
+	recoverableWorksheetModules,
+	type Workbook,
+	type WorkbookProperties,
+} from 'ooxml-core/xlsx';
+import { binaryCopyExtension } from '../file-commands';
 import {
 	card,
 	facts,
@@ -17,17 +22,31 @@ type T = PageContext['t'];
 
 /** Notes about what this editor does with the opened format (shown on Info and on load). */
 export function formatNotes(workbook: Workbook, t: T): string[] {
-	if (workbook.format === 'xls')
+	if (workbook.format === 'xls' && workbook.legacyAddin)
 		return [
 			t(
-				'This workbook was opened from an Excel 97-2003 file (.xls). Save writes an Excel Workbook (.xlsx); the original .xls file is not changed.',
+				'Save converts this add-in to an .xlam copy. Keep the original .xla file for features that cannot be converted.',
 			),
+		];
+	if (workbook.format === 'xls')
+		return [
+			workbook.vba?.trusted
+				? t(
+						'Save creates an .xlsm copy with the VBA project. Keep the original Excel 97-2003 file for features that cannot be converted.',
+					)
+				: t(
+						'Save converts this Excel 97-2003 file to .xlsx. Keep the original for features that cannot be converted.',
+					),
 		];
 	if (workbook.format === 'xlsb')
 		return [
-			t(
-				'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.',
-			),
+			workbook.vba?.trusted
+				? t(
+						'Save creates a macro-enabled workbook (.xlsm) with the VBA project and leaves the original .xlsb unchanged.',
+					)
+				: t(
+						'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.',
+					),
 		];
 	if (workbook.format === 'csv')
 		return [
@@ -49,11 +68,7 @@ export function contentNotes(workbook: Workbook, t: T): string[] {
 			),
 		);
 	if (sheets.some((sheet) => sheet.namedSheetViews?.length))
-		notes.push(
-			t(
-				'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.',
-			),
-		);
+		notes.push(t('Use Sheet View on the View tab to switch between saved filters.'));
 	return notes;
 }
 
@@ -183,6 +198,51 @@ function protectCard(page: PageContext): HTMLElement | null {
 	);
 }
 
+function worksheetRecovery(page: PageContext, workbook: Workbook) {
+	const { host, t } = page;
+	const { ctx } = host;
+	const modules = recoverableWorksheetModules(workbook);
+	if (!modules.length) return;
+	const session = ctx.session();
+	const editable = () =>
+		session?.recoverWorksheetModules &&
+		ctx.session() === session &&
+		ctx.workbook() === workbook &&
+		!ctx.readOnly() &&
+		!workbook.structureLocked &&
+		!ctx.isCollaborating?.() &&
+		!ctx.collaborationActive?.();
+	const restore = primary(page, t('Attach to blank sheets'), () => {
+		if (!editable() || !session?.recoverWorksheetModules) return;
+		const current = recoverableWorksheetModules(workbook);
+		if (
+			current.length !== modules.length ||
+			current.some((item, i) => item.id !== modules[i]?.id)
+		) {
+			renderInfo(page);
+			return;
+		}
+		try {
+			const index = session.recoverWorksheetModules();
+			if (ctx.session() !== session) return;
+			ctx.setActiveSheet(index);
+			host.close();
+		} catch (error) {
+			ctx.toast(t(error instanceof Error ? error.message : String(error)), 'warning');
+		}
+	});
+	restore.disabled = !editable();
+	const message = t(
+		'Use Undo to restore deleted sheets and their data. Attaching VBA to blank sheets recovers only the code.',
+	);
+	return card(
+		page,
+		t('Recover worksheet VBA'),
+		`${message} (${modules.map((m) => m.name).join(', ')})`,
+		restore,
+	);
+}
+
 export function renderInfo(page: PageContext): void {
 	const { host, t, doc, content } = page;
 	const workbook = host.ctx.workbook();
@@ -203,6 +263,8 @@ export function renderInfo(page: PageContext): void {
 	);
 	const protect = workbook ? protectCard(page) : null;
 	if (protect) left.append(protect);
+	const recovery = workbook && worksheetRecovery(page, workbook);
+	if (recovery) left.append(recovery);
 	left.append(
 		heading(page, t('Inspect Workbook'), 'h3'),
 		paragraph(page, t('Compatibility notes'), 'xve-backstage-muted'),
@@ -233,7 +295,12 @@ export function renderInfo(page: PageContext): void {
 		right.append(
 			...properties(page, workbook),
 			facts(page, [
-				['Format', t(FORMAT_NAMES[workbook.format])],
+				[
+					'Format',
+					binaryCopyExtension(host.fileName(), workbook) === 'xla'
+						? t('Excel 97-2003 Add-In (.xla)')
+						: t(FORMAT_NAMES[workbook.format]),
+				],
 				['Created', stamp(workbook.properties.created)],
 				['Last modified', stamp(workbook.properties.modified)],
 			]),

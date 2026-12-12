@@ -10,6 +10,7 @@ import {
 import { forEachCellInRange, putCell, deleteCell } from '../cells';
 import type { PivotTable, PivotTableOptions, Workbook } from '../model';
 import { pivotGrid } from '../pivot/aggregate';
+import { intersectsPivot } from '../pivot/regions';
 import { pivotFormatter } from './pivot-formats';
 import { pivotCaption, pivotSourceData, validatePivotFields } from '../pivot/data';
 import { pivotSourceRange } from '../pivot/source';
@@ -112,7 +113,7 @@ function plan(
 		overlapsSource(ctx, s, pivot, location, fromCache) ||
 		sheet.merges.some((range) => rangesIntersect(range, location)) ||
 		sheet.tables.some((table) => rangesIntersect(table.range, location)) ||
-		sheet.pivotTables?.some((other) => other !== old && rangesIntersect(other.location, location))
+		intersectsPivot(sheet, location, old)
 	)
 		throw new Error('The PivotTable would overlap source data, another table or merged cells.');
 	let occupied = false;

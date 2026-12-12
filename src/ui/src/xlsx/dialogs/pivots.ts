@@ -4,7 +4,7 @@ import {
 	parseAddress,
 	pivotAxisChoices,
 	pivotRowFields,
-	pivotSourceData,
+	pivotPageSourceData,
 	pivotTableAt,
 	pivotValuesIndex,
 	type PivotAggregate,
@@ -160,15 +160,15 @@ export function openPivotTable(
 		},
 		pivot?.fields,
 	);
-	let pageData: Pick<import('ooxml-core/xlsx').PivotTable, 'fields' | 'records'> = pivot ?? {
+	let pageData: ReturnType<typeof pivotPageSourceData> = pivot ?? {
 		fields: [],
 		records: [],
 	};
-	const page = pivotPageControls(ctx, pivot?.pageFilter, () => pageData);
+	const page = pivotPageControls(ctx, pivot?.pageFilter, () => pageData, t.workbook.date1904);
 	const loadFields = () => {
 		let fields: string[];
 		try {
-			const data = pivot ?? pivotSourceData(t.workbook, t.sheet, source.value);
+			const data = pivot ?? pivotPageSourceData(t.workbook, t.sheet, source.value);
 			fields = data.fields;
 			pageData = pivot ?? data;
 		} catch {

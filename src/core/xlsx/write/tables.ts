@@ -1,6 +1,9 @@
+import { safeTableName } from '../table-name';
 import { NS } from '../../xml/index';
 import { formatRange } from '../address';
-import type { Table, Worksheet } from '../model';
+import { subtotalFormula } from '../table-totals';
+import type { AutoFilter, Table, Worksheet } from '../model';
+import { filterColumnXml as criteriaXml } from './filter-columns';
 import { writeFormulaText } from '../read/formula-text';
 import { filterColumnXml } from '../slicer/table-filter';
 import { sortStateXml } from './sort-state';
@@ -53,19 +56,26 @@ export function tableXml(
 	id: number,
 	names: readonly string[],
 	styles?: StyleWriter,
+	/** New parts take their custom totals from the worksheet, as patched parts do. */
+	source?: { sheet: Worksheet; filter?: AutoFilter | null },
 ): string {
 	const range = formatRange(table.range);
+	const importedFilter = source?.filter;
 	const filterEnd = { ...table.range.end, row: table.range.end.row - (table.totalsRow ? 1 : 0) };
-	const criteria = table.columns
-		.map((column, index) => (column.filter ? filterColumnXml(index, column.filter) : ''))
-		.join('');
+	const criteria = importedFilter
+		? (importedFilter.columns ?? []).map((column) => criteriaXml(column, styles)).join('')
+		: table.columns
+				.map((column, index) => (column.filter ? filterColumnXml(index, column.filter) : ''))
+				.join('');
 	const filterRef = formatRange({ start: table.range.start, end: filterEnd });
 	const sort = sortStateXml(table.sortState, styles);
-	const filter = table.headerRow
-		? criteria || sort
-			? `<autoFilter ref="${filterRef}">${criteria}${sort}</autoFilter>`
-			: `<autoFilter ref="${filterRef}"/>`
-		: '';
+	const filterId = table.filterUid ? attrs({ 'xr:uid': table.filterUid }) : '';
+	const filter =
+		table.headerRow && importedFilter !== null
+			? criteria || sort
+				? `<autoFilter ref="${filterRef}"${filterId}>${criteria}${sort}</autoFilter>`
+				: `<autoFilter ref="${filterRef}"${filterId}/>`
+			: '';
 	const ids = tableColumnIds(table, names.length);
 	const columns = names
 		.map((name, index) => {
@@ -73,14 +83,23 @@ export function tableXml(
 			const calculated = column?.calculatedColumnFormula
 				? `<calculatedColumnFormula>${escapeText(writeFormulaText(column.calculatedColumnFormula))}</calculatedColumnFormula>`
 				: '';
+			const visible = table.totalsRow
+				? source?.sheet.rows.get(table.range.end.row)?.get(table.range.start.col + index)?.formula
+				: undefined;
+			const formula =
+				column?.totalsRowFunction === 'custom' ? (visible ?? column.totalsRowFormula) : undefined;
+			const total = formula
+				? `<totalsRowFormula>${escapeText(writeFormulaText(formula))}</totalsRowFormula>`
+				: '';
 			const values = attrs({
 				id: ids[index],
+				'xr3:uid': column?.uid,
 				name: xstring(name),
-				totalsRowFunction: table.totalsRow ? column?.totalsRowFunction : undefined,
-				totalsRowLabel: xstring(table.totalsRow ? column?.totalsRowLabel : undefined),
+				totalsRowFunction: column?.totalsRowFunction,
+				totalsRowLabel: xstring(column?.totalsRowLabel),
 			});
-			return calculated
-				? `<tableColumn${values}>${calculated}</tableColumn>`
+			return calculated || total
+				? `<tableColumn${values}>${calculated}${total}</tableColumn>`
 				: `<tableColumn${values}/>`;
 		})
 		.join('');
@@ -100,20 +119,14 @@ export function tableXml(
 		totalsRowCount: table.totalsRow ? 1 : undefined,
 		totalsRowShown: table.totalsRow ? undefined : false,
 	});
-	return `${XML_HEADER}<table xmlns="${NS.x}"${head}>${filter}<tableColumns count="${names.length}">${columns}</tableColumns><tableStyleInfo${style}/></table>`;
+	const columnIds = table.columns.some((column) => column.uid);
+	const revision =
+		filterId || columnIds
+			? ` xmlns:xr="${NS.xr}" xmlns:mc="${NS.mc}"` +
+				(columnIds ? ` xmlns:xr3="${NS.xr3}" mc:Ignorable="xr xr3"` : ' mc:Ignorable="xr"')
+			: '';
+	return `${XML_HEADER}<table xmlns="${NS.x}"${revision}${head}>${filter}<tableColumns count="${names.length}">${columns}</tableColumns><tableStyleInfo${style}/></table>`;
 }
-
-/** `SUBTOTAL` function numbers Excel writes for totals-row functions. */
-const SUBTOTAL_CODES: Record<string, number> = {
-	average: 101,
-	countNums: 102,
-	count: 103,
-	max: 104,
-	min: 105,
-	stdDev: 107,
-	sum: 109,
-	var: 110,
-};
 
 /**
  * Totals-row formulas Excel requires to match the column's `totalsRowFunction`
@@ -128,13 +141,10 @@ export function totalsRowFormulas(
 	if (!table.totalsRow) return out;
 	const row = table.range.end.row;
 	names.forEach((name, index) => {
-		// Own function names only (a table part can say `constructor`).
 		const fn = table.columns[index]?.totalsRowFunction ?? '';
-		const code = Object.hasOwn(SUBTOTAL_CODES, fn) ? SUBTOTAL_CODES[fn] : undefined;
-		if (code === undefined) return;
+		const formula = subtotalFormula(fn, table.displayName || table.name, name);
+		if (formula === undefined) return;
 		const col = table.range.start.col + index;
-		const escaped = name.replace(/['#[\]]/g, "'$&");
-		const formula = `SUBTOTAL(${code},${table.displayName || table.name}[${escaped}])`;
 		if (sheet.rows.get(row)?.get(col)?.formula !== formula) out.set(`${row}:${col}`, formula);
 	});
 	return out;
@@ -162,15 +172,4 @@ export function resolveTableNames(
 	return { name, displayName };
 }
 
-/** Excel rejects table names that are not identifiers or that read as cell references. */
-export function safeTableName(name: string, index: number): string {
-	const valid =
-		/^[A-Za-z_\\][A-Za-z0-9_.\\]*$/.test(name) &&
-		!/^[A-Za-z]{1,3}\d+$/.test(name) &&
-		!/^[RrCc]$/.test(name) &&
-		!/^[Rr]\d*[Cc]\d*$/.test(name) &&
-		name.length <= 255;
-	if (valid) return name;
-	const cleaned = name.replace(/[^A-Za-z0-9_.]/g, '_');
-	return `Table_${cleaned || index}`;
-}
+export { safeTableName };

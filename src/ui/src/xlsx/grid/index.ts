@@ -107,6 +107,23 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 	};
 	const onKey = (event: KeyboardEvent) => {
 		if (editor.editing) return editorKeyDown(keyHost, event);
+		if (
+			event.isTrusted &&
+			event.ctrlKey &&
+			!event.metaKey &&
+			!event.altKey &&
+			!event.isComposing &&
+			!event.defaultPrevented &&
+			/^\p{L}$/u.test(event.key)
+		) {
+			const letter = event.shiftKey ? event.key.toUpperCase() : event.key.toLowerCase();
+			const name = ctx.macroShortcut?.(letter);
+			if (name && (event.repeat || ctx.runAssignedMacro?.(name))) {
+				event.preventDefault();
+				event.stopPropagation();
+				return;
+			}
+		}
 		if (drawingKeyDown(ctx, drawings, event)) return;
 		readyKeyDown(keyHost, event);
 	};

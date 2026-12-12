@@ -8,6 +8,9 @@ const SPECIALS: Record<string, StructuredSpecial> = {
 	'#this row': '#This Row',
 };
 
+/** Quote column text that Excel would otherwise read as syntax in a structured reference. */
+export const escapeStructuredColumn = (name: string): string => name.replace(/['#@[\]]/g, "'$&");
+
 /** Removes the `'` escapes of a structured-reference column name. */
 const unescape = (text: string): string => text.replace(/'(.)/g, '$1');
 

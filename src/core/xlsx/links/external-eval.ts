@@ -25,15 +25,24 @@ function extentOf(cache: ExternalSheetCache): { rows: number; cols: number } {
 	return known;
 }
 
-/** The value of `range` on the linked sheet `prefix` names: `#REF!` when the link or sheet is unknown. */
-export function externalRefValue(workbook: Workbook, prefix: SheetPrefix, range: CellRange): Value {
-	if (prefix.sheet2 !== undefined) return ERR.REF;
+/** An absent cache cannot answer even a single-cell reference. An empty one can. */
+export function externalSheetCache(
+	workbook: Workbook,
+	prefix: SheetPrefix,
+): ExternalSheetCache | undefined {
+	if (prefix.sheet2 !== undefined) return undefined;
 	const link = externalLinksOf(workbook)[Number(prefix.book) - 1];
-	if (!link) return ERR.REF;
+	if (!link) return undefined;
 	const lower = prefix.sheet.toLowerCase();
 	const index = link.sheetNames.findIndex((name) => name.toLowerCase() === lower);
 	const cache = index >= 0 ? link.sheets[index] : undefined;
-	if (!cache || cache.refreshError) return ERR.REF;
+	return cache?.uncached || cache?.refreshError ? undefined : cache;
+}
+
+/** The value of `range` on the linked sheet `prefix` names: `#REF!` when the link or sheet is unknown. */
+export function externalRefValue(workbook: Workbook, prefix: SheetPrefix, range: CellRange): Value {
+	const cache = externalSheetCache(workbook, prefix);
+	if (!cache) return ERR.REF;
 	const at = (row: number, col: number): Scalar => cache.cells.get(`${row}:${col}`) ?? null;
 	const { start, end } = range;
 	if (start.row === end.row && start.col === end.col) return at(start.row, start.col);

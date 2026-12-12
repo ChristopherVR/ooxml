@@ -4,6 +4,9 @@
 // reads and saves workbooks does not carry it. A workbook without a chart never loads the engine.
 // It registers itself when it is evaluated, so a bundle that imports it statically has it at once.
 import { parseChartExSpace } from '../chart/ex/parse';
+import { parseChartSpace } from '../chart/parse-space';
+import { categorySource, numberSource } from '../chart/edit/series-data';
+import { chartPointLabelWithText } from '../chart/edit/point-label-text';
 import { chartExSummaryFromModel } from '../chart/render/summary-from-chartex';
 import { registerEngineKit } from './engine-registry';
 import { chartEngineState } from './engine-state';
@@ -24,7 +27,7 @@ import {
 	pivotChartUpdates,
 	showPivotChartButtons,
 } from './edit/pivot-charts';
-import { parseChart } from './read/chart';
+import { chartObjectFromSpace, parseChart } from './read/chart';
 import { readChartPaletteId, readChartStylePart } from './read/chart-colors';
 import { chartWithCurrentCaches } from './write/chart-cache';
 import {
@@ -36,6 +39,11 @@ import {
 export const XLSX_CHART_KIT = {
 	// Reading chart parts.
 	parseChart,
+	parseChartSpace,
+	chartObjectFromSpace,
+	categorySource,
+	numberSource,
+	chartPointLabelWithText,
 	readChartPaletteId,
 	readChartStylePart,
 	parseChartExSpace,

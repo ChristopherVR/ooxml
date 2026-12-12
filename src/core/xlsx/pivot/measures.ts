@@ -9,6 +9,7 @@ import {
 import { pivotMeasureName, type CaptionHolder } from './captions';
 import { PIVOT_AGGREGATES } from './data';
 import { pivotFormulaField, pivotFormulaValue } from './formula-fields';
+import { measureRow } from './groups';
 
 export const pivotMeasures = (
 	pivot: Pick<
@@ -79,7 +80,7 @@ export function aggregateValues(
 	type: PivotAggregate,
 ): CellValue {
 	if (!records.length) return null;
-	const values = records.map((record) => record[field] ?? null);
+	const values = records.map((record) => measureRow(record)[field] ?? null);
 	if (type === 'count') return values.filter((value) => value !== null && value !== '').length;
 	if (type === 'countNums') return values.filter((value) => typeof value === 'number').length;
 	const error = values.find(isCellError);
@@ -98,11 +99,38 @@ export function aggregateValues(
 	const sum = numbers.reduce((total, value) => total + value, 0);
 	return type === 'average' ? sum / numbers.length : sum;
 }
+// A calculated item has one formula result per displayed measure. Two measures can use
+// the same source field and different aggregations, so a source column cannot store them.
+const calculatedValues = new WeakMap<CellValue[], Map<string, CellValue>>();
+const measureKey = (measure: PivotValueField) => `${measure.aggregate}\u0000${measure.field}`;
+
+export function setCalculatedValue(
+	row: CellValue[],
+	measure: PivotValueField,
+	value: CellValue,
+): void {
+	let values = calculatedValues.get(row);
+	if (!values) calculatedValues.set(row, (values = new Map()));
+	values.set(measureKey(measure), value);
+}
+
 export const pivotMeasureNumber = (
 	pivot: Pick<PivotTable, 'fields' | 'calculatedField' | 'formulaFields'>,
 	records: readonly CellValue[][],
 	measure: PivotValueField,
 ): CellValue => {
+	if (records.some((record) => calculatedValues.has(record))) {
+		const key = measureKey(measure);
+		const original: CellValue[][] = [];
+		const results: CellValue[][] = [];
+		for (const record of records) {
+			const values = calculatedValues.get(record);
+			if (values) results.push([values.get(key) ?? null]);
+			else original.push(record);
+		}
+		if (original.length) results.unshift([pivotMeasureNumber(pivot, original, measure)]);
+		return results.length === 1 ? results[0]![0]! : aggregateValues(results, 0, 'sum');
+	}
 	if (pivot.formulaFields && pivotFormulaField(pivot, measure.field))
 		return pivotFormulaValue(pivot, records, measure.field);
 	const calculated = pivot.calculatedField;

@@ -32,7 +32,11 @@ export interface SlicerCache {
 	sourceName: string;
 	source: SlicerSource;
 	sortOrder?: 'ascending' | 'descending';
-	/** `showMissing="0"` / the x15 hide flag: leave out items without data. */
+	/** Honor Excel's custom-list ordering when sorting buttons (default true). */
+	customListSort?: boolean;
+	/** Show items retained in a PivotCache after their source records disappeared. */
+	showMissing?: boolean;
+	/** x15 hide flag: leave out items without data under the other filters. */
 	hideNoData?: boolean;
 	/** `crossFilter` of the tabular data: how items without data in other slicers show. */
 	crossFilter?: 'showItemsWithDataAtTop' | 'showItemsWithNoData' | 'none';

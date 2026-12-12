@@ -19,7 +19,7 @@ import {
 	clampZoom,
 	viewKeyOf,
 } from '../view-zoom';
-import type { XmlElement } from '../../xml/index';
+import { NS, type XmlElement } from '../../xml/index';
 import { readModernHash } from './password-hash';
 import { readFilterColumn } from './filter-columns';
 import { readSortState } from './sort-state';
@@ -200,6 +200,8 @@ export function readAutoFilter(
 	const range = parseRange(att(node, 'ref') ?? '');
 	if (!node || !range) return undefined;
 	const filter: AutoFilter = { range };
+	const uid = node.getAttributeNS(NS.xr, 'uid');
+	if (uid) filter.uid = uid;
 	const columns = xChildren(node, 'filterColumn').map((column) => readFilterColumn(column, dxfs));
 	if (columns.length) filter.columns = columns;
 	const sortState = readSortState(xFirst(node, 'sortState'), dxfs);
@@ -311,6 +313,9 @@ export function readProtection(node: XmlElement | undefined): SheetProtection | 
 		if (PROTECTION_META.has(attribute.name)) continue;
 		if (attribute.value === '0' || attribute.value === 'false') allow.push(attribute.name);
 	}
-	if (allow.length) protection.allow = allow.sort();
+	// Omitted selection and object flags default to false (permitted).
+	for (const action of ['selectLockedCells', 'selectUnlockedCells', 'objects', 'scenarios'])
+		if (att(node, action) === undefined) allow.push(action);
+	protection.allow = allow.sort();
 	return protection;
 }

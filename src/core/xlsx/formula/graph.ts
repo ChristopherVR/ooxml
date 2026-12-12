@@ -1,5 +1,7 @@
 // Static dependency extraction: which areas each formula reads (graph-index.ts indexes them).
 import { type CellRange, MAX_COL, MAX_ROW } from '../address';
+import { externalLinksOf, externalSheetCache } from '../links/external-eval';
+import { externalNameTarget } from '../links/external-names';
 import type { CellError } from '../model';
 import { FormulaError, type FormulaAst } from './ast';
 import type { EvalHost } from './context';
@@ -27,7 +29,7 @@ export interface FormulaNode {
 	volatile: boolean;
 	/** Uses SUBTOTAL or AGGREGATE, which depend on filtered/hidden rows. */
 	filterDependent?: boolean;
-	/** Uses a function this engine does not implement. */
+	/** Uses an unsupported function or an external value absent from the package. */
 	unsupported: boolean;
 	/** Keep the value loaded from the file (unsupported or unparsable formulas). */
 	keepCached: boolean;
@@ -148,6 +150,11 @@ function visit(node: FormulaAst, c: DepContext): void {
 	switch (node.type) {
 		case 'ref': {
 			if (!node.ref) return;
+			if (node.prefix?.book !== undefined) {
+				// Keep the saved formula result until the user supplies the linked workbook.
+				if (!externalSheetCache(c.host.workbook, node.prefix)) c.unsupported = true;
+				return;
+			}
 			const sheets = prefixSheets(c.host, node.prefix, c.sheet);
 			if (!sheets) return;
 			const range = specRange(node.ref);
@@ -156,6 +163,12 @@ function visit(node: FormulaAst, c: DepContext): void {
 			return;
 		}
 		case 'name': {
+			if (node.prefix?.book !== undefined) {
+				const link = externalLinksOf(c.host.workbook)[Number(node.prefix.book) - 1];
+				const target = externalNameTarget(link, node.prefix, node.name);
+				if (!target || !externalSheetCache(c.host.workbook, target.prefix)) c.unsupported = true;
+				return;
+			}
 			let sheet = c.sheet;
 			if (node.prefix) {
 				const sheets = prefixSheets(c.host, node.prefix, c.sheet);
@@ -212,6 +225,8 @@ function visit(node: FormulaAst, c: DepContext): void {
 			return;
 		}
 		case 'invoke':
+			if (node.callee.type === 'name' && node.callee.prefix?.book !== undefined)
+				c.unsupported = true;
 			visit(node.callee, c);
 			for (const arg of node.args) visit(arg, c);
 			return;

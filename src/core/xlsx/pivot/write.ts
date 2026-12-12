@@ -1,5 +1,6 @@
 import { RELATIONSHIP_TYPES } from '../../opc/index';
-import { NS, children, first, parseXml, relAttr } from '../../xml/index';
+import { NS, buildXml, children, first, parseXml, relAttr } from '../../xml/index';
+import { formatRange, parseRange } from '../address';
 import type { PivotTable, Workbook } from '../model';
 import type { SourceIndex } from '../read/package';
 import { selfContainedXml } from '../read/xml-util';
@@ -196,6 +197,20 @@ export class PivotWritePlan {
 		part: string,
 		rels: RelationshipSet,
 	): void {
+		for (const entry of sheet.carriedPivots ?? []) {
+			if (!writer.has(entry.part)) continue;
+			const xml = writer.source?.text(entry.part);
+			if (!xml) continue;
+			const document = parseXml(xml);
+			const node = first(document.documentElement, 'location', NS.x);
+			const before = parseRange(node?.getAttribute('ref') ?? '');
+			if (!node || !before) continue;
+			const { start, end } = entry.location;
+			const ref = formatRange({ start: { ...start, row: start.row + entry.pageRows }, end });
+			if (ref === formatRange(before)) continue;
+			node.setAttribute('ref', ref);
+			writer.replace(entry.part, buildXml(document));
+		}
 		for (const pivot of sheet.pivotTables ?? []) {
 			const table = this.tableParts.get(pivot)!;
 			writer.carry(table);
