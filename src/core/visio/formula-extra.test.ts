@@ -154,7 +154,7 @@ describe('fixed-width ISO ShapeSheet date text', () => {
 		'2024-2-9T04:05:00',
 		'2024-02-29T23:59:59Z',
 		'2024-02-29T23:59:59+01:00',
-		'2024-02-29T23:59:59.5',
+		'2024-02-29T23:59:59.12345',
 		'2023-02-29T23:59:59',
 		'2024-02-29T24:00:00',
 		'1899-12-29T23:59:59',
@@ -632,5 +632,32 @@ describe('ShapeSheet fixed-width ISO dates with known explicit locale IDs', () =
 		'DAY("02/03/2024",2057)',
 	])('%s does not infer a locale conversion', (formula) => {
 		expect(() => run(formula)).toThrow(/locale/);
+	});
+});
+
+describe('ShapeSheet ISO fractional seconds', () => {
+	it.each(['', ',0', ',1031', ',1033', ',1041', ',1043', ',2057', ',3081'])(
+		'discards only the bounded fraction before date and clock calculations (%s)',
+		(locale) => {
+			expect(number(`SECOND("2024-02-29T23:59:59.999"${locale})`)).toBe(59);
+			expect(number(`DAY("2024-02-29T23:59:59.9999"${locale})`)).toBe(29);
+			expect(number(`TIMEVALUE("2024-02-29T14:30:15.1"${locale})`)).toBeCloseTo(52215 / 86400, 10);
+			expect(number(`DATETIME("2024-02-29T14:30:15.1234"${locale})`)).toBeCloseTo(
+				45351 + 52215 / 86400,
+				9,
+			);
+		},
+	);
+
+	it.each([
+		'2024-02-29 14:30:15.123',
+		'2024-02-29T14:30:15.',
+		'2024-02-29T14:30:15.12345',
+		'2024-02-29T14:30:15.1Z',
+		'2024-02-29T14:30:15.1+02:00',
+		'2023-02-29T14:30:15.1',
+		'2024-02-29T14:30:60.1',
+	])('does not extend recognition to unverified or invalid variants: %s', (value) => {
+		expect(() => run(`SECOND("${value}",1031)`)).toThrow(/locale/);
 	});
 });

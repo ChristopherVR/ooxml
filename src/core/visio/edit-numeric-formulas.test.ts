@@ -303,6 +303,17 @@ describe('numeric formula cache transactions', () => {
 		expect([reopened.get(day), reopened.get(hour)]).toEqual(['23', '13']);
 	});
 
+	it('updates an ISO fractional-second formula without rounding up after reopening', async () => {
+		const formula = 'SECOND("2024-02-29T23:59:5"&INT(Width/1 in)&".999",1031)';
+		const escaped = formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+		const original = await source('', user('Seconds', 53, escaped));
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		expect((await caches(resized.bytes)).formulas.get(formula)).toBe('56');
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('53');
+	});
+
 	it('retains the cache and marks locale-specific day-of-year text stale', async () => {
 		const formula = 'DAYOFYEAR("02/"&INT(Width/1 in)&"/2024")';
 		const original = await source(

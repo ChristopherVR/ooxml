@@ -43,8 +43,11 @@ typed date/time, preserving the fractional day. The supported range is
 Year-first date text with an optional space-separated 24-hour clock follows
 the same bounded calendar parsing as `DATEVALUE`, while retaining seconds.
 Desktop Visio 16 also accepts fixed-width ISO text such as
-`2024-02-29T23:59:59`. Recalculation supports this form without a time zone,
-fractional seconds or out-of-range fields. Blank input produces a value error.
+`2024-02-29T23:59:59`. For this uppercase-`T` form, one to four fractional
+digits are accepted and discarded, matching desktop Visio's
+date parsing at whole-second precision. Space-separated fractional values,
+zone suffixes, and out-of-range fields are not recalculated. Blank input
+produces a value error.
 Clock-only and locale-dependent text, other explicit locales and noncanonical or
 dimension-bearing inputs remain unsupported.
 

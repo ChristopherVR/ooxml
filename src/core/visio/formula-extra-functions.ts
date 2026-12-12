@@ -150,9 +150,10 @@ export function visioDateTime(value: VisioFormulaValue | string): VisioFormulaVa
 }
 
 export function visioFormulaIsoSerial(text: string): number | undefined {
-	// Formula support is narrower than reading an existing DATE cache: seconds are required.
-	if (text.length !== 19 || text[10] !== 'T' || text[16] !== ':') return;
-	const serial = visioIsoDateSerial(text);
+	// ShapeSheet requires a seconds field and discards a checked fractional suffix.
+	if (text.length < 19 || text.length > 24 || text[10] !== 'T' || text[16] !== ':') return;
+	if (text.length > 19 && !/^\.[0-9]{1,4}$/u.test(text.slice(19))) return;
+	const serial = visioIsoDateSerial(text.slice(0, 19));
 	return serial !== undefined && serial >= 0 ? serial : undefined;
 }
 
