@@ -1,7 +1,11 @@
 import { insertDocxField } from '../../../automation/docx-fields';
-import { findDocxText } from '../../../automation/docx-find';
+import { findDocxText, listDocxFields } from '../../../automation/docx-find';
 import { createDocument } from '../../../docx/model';
 import { saveDocx } from '../../../docx/save';
+import {
+	nestedSpanningFieldsBody,
+	spanningFieldDocx,
+} from '../../../docx/test-support/spanning-field-fixture';
 import { repeatedGroups } from '../../regex-guard-patterns.json';
 import type { SecurityCase } from '../case';
 
@@ -61,5 +65,18 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { nested: 'The regular expression is refused', stopped: true },
+	},
+	{
+		// Two thousand fields nested in each other's result, all ending in the last paragraph: finding
+		// each `end` by rescanning the paragraphs after its `begin`, and reading each field's whole
+		// range, is cubic in the fields, so listing them blocks for many seconds.
+		name: 'listing fields nested across paragraphs stays linear, each result bounded',
+		limits: { ms: 4000, heapMb: 64 },
+		async run() {
+			const bytes = await spanningFieldDocx(nestedSpanningFieldsBody(2000));
+			const { fields, total } = await listDocxFields(bytes, { maxResults: 10 });
+			return { total, first: fields[0]?.result.length };
+		},
+		expected: { total: 2000, first: 10_000 },
 	},
 ];

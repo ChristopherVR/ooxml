@@ -78,7 +78,7 @@ export const docxTools: readonly AutomationTool[] = [
 	readTool({
 		name: 'docx_list_fields',
 		description:
-			'List the fields (MERGEFIELD, IF, DATE, form fields...) of every story (body, tables, headers, footers, notes, text boxes) in document order, an outer field before those nested in it: paragraphId (naming its story, as the edit tools take it), runIndex (the run starting the field), fieldInstanceId (the id of the field in a document loaded from these bytes), instruction (a nested field appears as {its instruction}), the text it shows and whether it is a simple field. Fields spanning paragraphs are not listed. Returns at most maxResults fields (default 1000) and the total.',
+			'List the fields (MERGEFIELD, IF, DATE, form fields...) of every story (body, tables, headers, footers, notes, text boxes) in document order, an outer field before those nested in it: paragraphId (naming its story, as the edit tools take it), runIndex (the run starting the field), fieldInstanceId (the id of the field in a document loaded from these bytes), instruction (a nested field appears as {its instruction}), the text it shows and whether it is a simple field. A field of the body or a table whose result spans blocks (a TOC, a merge field whose result is a table) is listed at its begin marker with endParagraphId, the paragraph of its end marker, the paragraphs of its result joined by line breaks (a long result is truncated: it is read from the 10,000 runs from its begin marker and cut after 10,000 characters). Returns at most maxResults fields (default 1000) and the total.',
 		format,
 		extensions,
 		input: { maxResults: z.number().int().min(1).max(10_000).optional() },
@@ -318,7 +318,7 @@ export const docxTools: readonly AutomationTool[] = [
 	editTool({
 		name: 'docx_remove_field',
 		description:
-			"Remove the innermost field holding a run (a marker, its instruction or its result) of one paragraph, in any story. By default its result stays as plain text with its formatting, as Word's Unlink does; keepResult false deletes it too. Fields spanning paragraphs and fields in tracked changes are rejected.",
+			"Remove the innermost field holding a run (a marker, its instruction or its result) of one paragraph, in any story, or a field of the body or a table whose result spans blocks, from any of its runs. By default its result stays as plain content with its formatting, its tables and paragraphs included, as Word's Unlink does; keepResult false deletes it too, and the text after a spanning field joins the text before it. Fields in tracked changes, and a spanning field crossing a cell edge or (with keepResult false) a section end, are rejected.",
 		format,
 		extensions,
 		input: { paragraphId: id, runIndex: index, keepResult: z.boolean().optional() },

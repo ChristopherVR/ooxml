@@ -15,7 +15,10 @@ import { docxBodyParagraphs } from './docx';
 /** Headless Word paragraph and run structure edits, shared by MCP and other adapters. */
 
 /** The list a paragraph sits in (the body, or a cell of a body table) and its index there. */
-function placeOf(model: DocumentModel, paragraphId: string): { list: Block[]; index: number } {
+export function placeOf(
+	model: DocumentModel,
+	paragraphId: string,
+): { list: Block[]; index: number } {
 	const lists: Block[][] = [model.blocks];
 	for (const block of model.blocks)
 		if (block.type === 'table')

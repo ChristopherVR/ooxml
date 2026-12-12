@@ -1,10 +1,12 @@
+import { documentParagraphs } from '../docx/cell-blocks';
 import { isContentControlLocked } from '../docx/content-control-model';
 import { fieldFromOutside } from '../docx/field-notice';
 import { fieldResultSpans } from '../docx/field-result-spans';
 import { mergeFieldColumn } from '../docx/mail-merge/merge-field-column';
 import type { DocumentModel, Paragraph, TextRun } from '../docx/model';
 import { loadDocx } from '../docx/parse';
-import { docxParagraphLookup } from './docx';
+import { docxBodyParagraphs, docxParagraphLookup } from './docx';
+import { placeOf } from './docx-paragraphs';
 import { inField } from './docx-run-guards';
 
 /**
@@ -15,6 +17,8 @@ import { inField } from './docx-run-guards';
 /** An edit there would not be tracked, so the field tools leave tracked documents alone. */
 const tracked = (model: DocumentModel, paragraph: Paragraph): boolean =>
 	Boolean(model.trackChanges || paragraph.markRevision || paragraph.formatRevision);
+
+const TRACKED = 'A field in a tracked change, or in a document tracking changes, is left as it is';
 
 /** A run in an inline control other than an unlocked rich text one, which holds text only. */
 const inTextOnlyControl = (run: TextRun): boolean =>
@@ -138,7 +142,8 @@ const plain = (run: TextRun): TextRun => {
 /**
  * Removes the innermost field of a paragraph that holds `runIndex`: its markers and instruction
  * go, and its result stays as text with its formatting unless `keepResult` is false. A complex
- * field's result keeps the fields nested in it. Fields that span paragraphs are not found.
+ * field's result keeps the fields nested in it. A field whose result spans blocks (a TOC, a merge
+ * field whose result is a table) is reached from any of its runs, in the body or a table cell.
  */
 export async function removeDocxField(bytes: Uint8Array, removal: DocxFieldRemoval) {
 	const { paragraphId, runIndex, keepResult = true } = removal;
@@ -149,15 +154,17 @@ export async function removeDocxField(bytes: Uint8Array, removal: DocxFieldRemov
 	const span = fieldResultSpans(paragraph.runs, { resultless: true })
 		.filter((item) => item.from <= runIndex && runIndex <= item.to)
 		.sort((a, b) => a.to - a.from - (b.to - b.from))[0];
-	if (!span)
-		throw new Error('No field holds this run (a field that spans paragraphs cannot be removed)');
+	const id = paragraph.runs[runIndex]?.fieldInstanceId;
+	if (!span && id) {
+		const instruction = removeSpanningField(loaded.model, id, keepResult);
+		return { bytes: await loaded.save(), instruction, warnings: loaded.model.warnings };
+	}
+	if (!span) throw new Error('No field holds this run');
 	if (
 		tracked(loaded.model, paragraph) ||
 		paragraph.runs.slice(span.from, span.to + 1).some((run) => run.revision)
 	)
-		throw new Error(
-			'A field in a tracked change, or in a document tracking changes, is left as it is',
-		);
+		throw new Error(TRACKED);
 	const simple = paragraph.runs[span.from]!.field?.simple === true;
 	// A simple field is all result; a complex one keeps what lies between `separate` and `end`.
 	const result =
@@ -172,4 +179,65 @@ export async function removeDocxField(bytes: Uint8Array, removal: DocxFieldRemov
 	paragraph.runs.splice(span.from, span.to - span.from + 1, ...kept);
 	keepCopiesAlike(copies);
 	return { bytes: await loaded.save(), instruction: span.instr, warnings: loaded.model.warnings };
+}
+
+/**
+ * Removes a complex field whose `begin` and `end` markers are in different paragraphs of one block
+ * list (the body, or a table cell), as Word's Unlink (Ctrl+Shift+F9) does: the markers and the
+ * instruction go, and the result stays as content, its tables and paragraph marks included. With
+ * `keepResult` false the result goes too, as deleting from `begin` to `end` would: the text after
+ * `end` joins the text before `begin`, in the paragraph of `begin`. Returns the instruction.
+ */
+function removeSpanningField(model: DocumentModel, id: string, keepResult: boolean): string {
+	const paragraphs = docxBodyParagraphs(model);
+	const marker = (paragraph: Paragraph, char: TextRun['fieldChar']) =>
+		paragraph.runs.findIndex((run) => run.fieldChar === char && run.fieldInstanceId === id);
+	const first = paragraphs.find((paragraph) => marker(paragraph, 'begin') >= 0);
+	const last = paragraphs.find((paragraph) => marker(paragraph, 'end') >= 0);
+	if (!first || !last || first === last)
+		throw new Error(
+			'No field holds this run (a field spanning paragraphs is only reached in the body and its tables)',
+		);
+	const start = placeOf(model, first.id);
+	const end = placeOf(model, last.id);
+	if (start.list !== end.list || end.index < start.index)
+		throw new Error('This field begins and ends in different cells: it is left as it is');
+	const blocks = start.list.slice(start.index, end.index + 1);
+	const inside = documentParagraphs(blocks);
+	if (
+		model.trackChanges ||
+		inside.some(
+			(paragraph) =>
+				paragraph.markRevision ||
+				paragraph.formatRevision ||
+				paragraph.runs.some((run) => run.revision),
+		)
+	)
+		throw new Error(TRACKED);
+	const begin = marker(first, 'begin');
+	const separate = marker(first, 'separate');
+	const close = marker(last, 'end');
+	if (separate < 0)
+		throw new Error('The instruction of this field spans paragraphs: it is left as it is');
+	const instruction = first.runs
+		.slice(begin + 1, separate)
+		.map((run) => run.fieldCode ?? '')
+		.join('')
+		.trim();
+	if (keepResult) {
+		last.runs.splice(close, 1);
+		first.runs.splice(begin, separate - begin + 1);
+		for (const paragraph of inside)
+			paragraph.runs = paragraph.runs.map((run) =>
+				run.fieldInstanceId === id && !run.fieldChar ? plain(run) : run,
+			);
+		return instruction;
+	}
+	// The marks of the paragraphs after `begin`'s go with the result.
+	const gone = new Set(inside.slice(1).map((paragraph) => paragraph.id));
+	if (model.sections?.slice(0, -1).some((section) => gone.has(section.endsAtBlockId ?? '')))
+		throw new Error('A section ends inside this field: it is left as it is');
+	first.runs = [...first.runs.slice(0, begin), ...last.runs.slice(close + 1)];
+	start.list.splice(start.index + 1, end.index - start.index);
+	return instruction;
 }
