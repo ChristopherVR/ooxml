@@ -269,11 +269,18 @@ export const tableSpec: PartSpec<Table> = {
 	},
 };
 
+/** Frame ids, links, macro assignments and the source of a duplicate are local
+ * to the receiving workbook. Only exchange the editable chart model. */
+function sharedChart(chart: ChartObject): ChartObject {
+	const { sourceXml: _source, partName: _part, copiedFrom: _from, ...shared } = chart;
+	return clone(shared);
+}
+
 export const chartSpec: PartSpec<ChartObject> = {
-	encode: (chart) => withoutPart(chart),
+	encode: sharedChart,
 	decode: (raw) =>
 		isRecord(raw) && raw.kind === 'chart' && isRecord(raw.anchor) && isRecord(raw.anchor.from)
-			? (clone(raw) as unknown as ChartObject)
+			? sharedChart(raw as unknown as ChartObject)
 			: undefined,
 	natural: (e) => {
 		const name = (e as { name?: unknown }).name;
@@ -281,6 +288,8 @@ export const chartSpec: PartSpec<ChartObject> = {
 	},
 	adopt: (decoded, local) => {
 		if (local?.partName !== undefined) decoded.partName = local.partName;
+		if (local?.copiedFrom !== undefined) decoded.copiedFrom = local.copiedFrom;
+		if (local?.sourceXml !== undefined) decoded.sourceXml = local.sourceXml;
 	},
 };
 

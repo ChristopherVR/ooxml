@@ -1025,8 +1025,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** Form buttons can run an assigned local macro with permission in an editable,
       unshared workbook. External assignments and ActiveX events remain unavailable.
       The Excel writer now patches imported chart frames to keep assigned macros, hyperlinks
-      and locks, and carries unmodelled drawing siblings through edits. Native round trips
-      and invoking chart assignments in the editor remain open.
+      and locks, and carries unmodelled drawing siblings through edits. Local module-qualified
+      assignments follow a VBA editor rename on buttons and supported DrawingML frames,
+      including grouped members and worksheet history. Native round trips, ribbon callback
+      renames and invoking chart assignments in the editor remain open.
       Shapes draw no 3-D bevel, extrusion or
       rotation. Pictures still draw only their drop shadow of these effects. PDF export applies no
       blur or soft-edge filter and leaves out reflections (it says so in its notes).

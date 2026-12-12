@@ -6,6 +6,7 @@ import { applyPictureCrop, parsePictureCrop } from '../../drawingml/picture-crop
 import { RELATIONSHIP_TYPES } from '../../opc/index';
 import { relativePartTarget as relativeTarget } from '../../opc/clone-part-graph';
 import { xlsxChartKit } from '../chart-engine';
+import { forEachChart } from '../drawing-charts';
 import { NS, buildXml, elements, first, parseXml } from '../../xml/index';
 import type {
 	ChartObject,
@@ -344,6 +345,15 @@ export function writeDrawing(
 			if (!original) throw new Error('The source extended chart part is missing.');
 			const written = xlsxChartKit().writeChartExSpaceOverSource(original, object.chartExSpace);
 			if (written !== original) writer.add(object.chartExPartName, written);
+		}
+		if (object.kind === 'unsupported' && object.shape?.kind === 'group' && object.sourceXml) {
+			// The frame and relationship ids survive in the group XML, but the
+			// referenced chart part may have new formulas after a structural edit.
+			forEachChart([object], (chart) => {
+				if (!chart.partName || !source?.has(chart.partName))
+					throw new Error('The source chart of a worksheet group is missing.');
+				xlsxChartKit().writeChart(writer, chart);
+			});
 		}
 		if (object.kind === 'smartArt' && object.edited && sourceDrawing)
 			xlsxSmartArtKit().writeEditedSmartArt(

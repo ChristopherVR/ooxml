@@ -102,8 +102,10 @@ Excel options, interactions or visual details in that area are implemented.
    Shared interpreted previews and admitted generated caches already cover uncached diagrams.
 4. Broader workbook save fidelity across structural edits, unsupported parts,
    drawings, tables, external links and metadata. The writer now keeps the original chart
-   frame and its macro assignment on edits and carries unmodelled drawing siblings. Native
-   reopen checks are pending. No blanket lossless claim.
+   frame and its macro assignment on edits and carries unmodelled drawing siblings. A chart
+   keeps its frame on ungrouping, and shared chart edits reuse the local package's frame.
+   Local form button and drawing assignments follow VBA editor module renames, including
+   worksheet history. Native reopen checks are pending. No blanket lossless claim.
 5. Grid/font/number-format/layout edge cases and native paginated printing.
    Page Layout view and Page Break Preview are implemented (page plan, rulers,
    header/footer editing, break and print-area dragging, saved in

@@ -189,6 +189,12 @@ handlers run when you enable content. Consent applies to the current document se
 Untrusted packages show a warning without an Enable Content button. Embedded editors can set
 the `disable-macros` attribute.
 
+When you rename a standard module in Excel's VBA editor, local assignments such as
+`[0]!Tools.Refresh` on form buttons, pictures, shapes and charts follow the new module
+name. This also updates grouped objects and worksheet undo and redo entries. The procedure
+must appear in the project's macro list. Unqualified names, external references and
+expressions are left alone. Renaming does not run the macro or grant permission to run it.
+
 The editor saves module changes with the document. When an edit introduces a VBA project in a
 macro-free file, the save dialog offers the macro-enabled format. VBA can use MsgBox and InputBox.
 Debug.Print writes to the Immediate window. In each standalone PowerPoint binding, View > Macros

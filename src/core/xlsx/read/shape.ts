@@ -45,17 +45,15 @@ function readMemberNode(element: XmlElement, frames: FrameContext): ShapeNode | 
 		from: { ...EMPTY_MARKER },
 		ext: { cx: frame.width, cy: frame.height },
 	};
+	// Ungroup promotes the member to a worksheet drawing. Keep the frame's
+	// own markup so that promotion retains its actions and non-visual data.
+	const sourceXml = `<xdr:oneCellAnchor xmlns:xdr="${NS.xdr}" xmlns:a="${NS.a}" xmlns:r="${NS.r}"><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${frame.width}" cy="${frame.height}"/>${selfContainedXml(element)}<xdr:clientData/></xdr:oneCellAnchor>`;
 	const member = isPicture
-		? readPictureFrame(
-				frames,
-				element,
-				anchor,
-				`<xdr:oneCellAnchor xmlns:xdr="${NS.xdr}" xmlns:a="${NS.a}" xmlns:r="${NS.r}"><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${frame.width}" cy="${frame.height}"/>${selfContainedXml(element)}<xdr:clientData/></xdr:oneCellAnchor>`,
-				undefined,
-			)
+		? readPictureFrame(frames, element, anchor, sourceXml, undefined)
 		: readChartFrame(frames, element, anchor);
 	if (!member || member === 'unreadable') return undefined;
 	if (member.kind !== (isPicture ? 'image' : 'chart')) return undefined;
+	if (member.kind === 'chart') member.sourceXml = sourceXml;
 	const cNvPr = nonVisual(element);
 	const node: ShapeNode = {
 		kind: isPicture ? 'picture' : 'graphicFrame',

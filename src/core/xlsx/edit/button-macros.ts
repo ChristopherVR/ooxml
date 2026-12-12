@@ -1,5 +1,6 @@
 import type { FormControlObject, Workbook } from '../model';
 import { buttonAssignment } from '../read/form-button';
+import { drawingMacroRename } from './drawing-macros';
 import type { History } from './history';
 
 /** Stage the local references before changing the module. Only commit once the VBA
@@ -18,6 +19,7 @@ export function prepareButtonMacroRename(
 		qualified.set(key, qualified.has(key) ? null : `${newName}.${procedure}`);
 	}
 	const changes = new Map<FormControlObject, string>();
+	const drawings = drawingMacroRename(qualified);
 	if (qualified.size) {
 		const lists = new Set(workbook.sheets.map((sheet) => sheet.drawings));
 		for (const sheet of history.storedSheetMetadata())
@@ -26,7 +28,10 @@ export function prepareButtonMacroRename(
 			const ids = new Set<number>();
 			const duplicates = new Set<number>();
 			for (const control of list) {
-				if (control.kind !== 'formControl') continue;
+				if (control.kind !== 'formControl') {
+					drawings.visit(control);
+					continue;
+				}
 				if (ids.has(control.shapeId)) duplicates.add(control.shapeId);
 				ids.add(control.shapeId);
 			}
@@ -47,6 +52,7 @@ export function prepareButtonMacroRename(
 		}
 	}
 	return () => {
+		drawings.commit();
 		for (const [control, name] of changes) {
 			control.assignedMacro = name;
 			control.assignmentEdited = true;

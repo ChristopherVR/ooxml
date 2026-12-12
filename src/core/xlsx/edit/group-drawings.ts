@@ -10,7 +10,7 @@ import { anchorToPixelBox, pixelBoxToAnchor, type PixelBox } from '../layout/anc
 import { createGridMetrics, type GridMetrics } from '../layout/metrics';
 import { type EditContext, sheetAt } from './context';
 import { editDrawings, isWorksheetShape } from './native-shapes';
-import { drawingTree, emuFrame, groupChildren, groupable } from './group-tree';
+import { drawingTree, emuFrame, groupChildren, groupable, liftedChartXml } from './group-tree';
 
 const unique = (indices: readonly number[]) => [...new Set(indices)].sort((a, b) => a - b);
 const normalDegrees = (degrees: number) => ((degrees % 360) + 360) % 360;
@@ -175,6 +175,7 @@ function liftedDrawing(
 	}
 	if (child.kind === 'graphicFrame' && child.member?.kind === 'chart') {
 		const chart = { ...structuredClone(child.member), anchor };
+		if (chart.sourceXml) chart.sourceXml = liftedChartXml(chart.sourceXml);
 		if (child.hidden) chart.hidden = true;
 		else delete chart.hidden;
 		if (child.name !== undefined) chart.name = child.name;

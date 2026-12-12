@@ -2,7 +2,7 @@
 // tree (`drawingTree`), and the children of a group are matched to the elements of the XML they
 // were read from so a regroup keeps each shape's own markup.
 import { EMU_PER_PIXEL } from '../../units/constants';
-import { NS, elements, parseXml, type XmlElement } from '../../xml/index';
+import { NS, buildXml, elements, first, parseXml, type XmlElement } from '../../xml/index';
 import type { DrawingObject } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import type { PixelBox } from '../layout/anchors';
@@ -39,6 +39,21 @@ export function groupElement(sourceXml: string): XmlElement | undefined {
 	return elements(parseXml(sourceXml).documentElement).find(
 		(child) => child.namespaceURI === NS.xdr && child.localName === 'grpSp',
 	);
+}
+
+/** The worksheet anchor now sets placement. A chart's old transform is
+ * relative to its former group and would place it a second time. */
+export function liftedChartXml(xml: string): string {
+	const root = parseXml(xml).documentElement;
+	const frame = first(root, 'graphicFrame', NS.xdr);
+	const transform = first(frame, 'xfrm', NS.xdr);
+	const offset = first(transform, 'off', NS.a);
+	const extent = first(transform, 'ext', NS.a);
+	offset?.setAttribute('x', '0');
+	offset?.setAttribute('y', '0');
+	extent?.setAttribute('cx', '0');
+	extent?.setAttribute('cy', '0');
+	return buildXml(root);
 }
 
 /**
