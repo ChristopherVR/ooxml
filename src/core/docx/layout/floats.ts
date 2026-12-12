@@ -418,6 +418,12 @@ export function floatExceedsBottomLimit(
 		const placed = placeInFrames(float, fresh);
 		if (placed.yPx + placed.heightPx > limit) return false;
 	}
+	// Positioned well below its paragraph, the object moves up to end at the bottom margin instead
+	// (R-ancre-bas-2, M-76 p. 3; see placeAnchoredFloats).
+	if (keepWrappingFloatsAboveBottomMargin && !autoFit) {
+		const margin = page.heightPx - page.marginBottomPx;
+		if (margin - heightPx >= paragraph.topPx + paragraph.heightPx - 1e-6) return false;
+	}
 	return yPx + heightPx > limit;
 }
 

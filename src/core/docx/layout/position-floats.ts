@@ -231,6 +231,24 @@ export function positionFloats(
 						placedAt.heightPx <= page.heightPx - page.marginTopPx
 					)
 						placedAt.yPx = Math.min(placedAt.yPx, page.heightPx - placedAt.heightPx);
+					// A wrapping object positioned well below its paragraph that would pass the bottom
+					// margin moves up to end there; the paragraph stays on its page
+					// (R-ancre-bas-2: square or top-and-bottom, past the margin or the paper; M-76 p. 3).
+					else if (
+						storyTopPx === undefined &&
+						keepWrappingFloatsAboveBottomMargin &&
+						wrapsText(float) &&
+						isParagraphAnchoredV(float) &&
+						float.textBox?.autofit !== 'shape'
+					) {
+						const limit = page.heightPx - page.marginBottomPx;
+						const raised = limit - placedAt.heightPx;
+						if (
+							placedAt.yPx + placedAt.heightPx > limit + 1e-6 &&
+							raised >= paragraph.topPx + paragraph.heightPx - 1e-6
+						)
+							placedAt.yPx = raised;
+					}
 					siblings.push({ float, frames, index: float.index ?? position, position: placedAt });
 				}
 				const firstLine = block.lines[0];
