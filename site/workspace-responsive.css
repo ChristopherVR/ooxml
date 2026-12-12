@@ -259,7 +259,7 @@
 	.workspace-context-menu[open] {
 		animation: panel-in var(--open) var(--ease);
 	}
-	dialog[open]:not(.workspace-context-menu) {
+	dialog[open]:not(.workspace-context-menu, .start-screen) {
 		animation: dialog-in var(--open) var(--ease);
 	}
 	dialog[open]::backdrop {

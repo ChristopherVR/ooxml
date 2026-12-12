@@ -75,11 +75,9 @@ export function needsChooser() {
 export function showChooser({ required = false, onSuite } = {}) {
 	const preview = !!document.querySelector('meta[name="ooxml-preview"]');
 	$('start-screen')?.remove();
-	const screen = document.createElement('section');
+	const screen = document.createElement('dialog');
 	screen.id = 'start-screen';
 	screen.className = 'start-screen';
-	screen.setAttribute('role', 'dialog');
-	screen.setAttribute('aria-modal', 'true');
 	screen.setAttribute('aria-labelledby', 'start-title');
 	const step = 360 / products.length;
 	screen.innerHTML =
@@ -87,7 +85,7 @@ export function showChooser({ required = false, onSuite } = {}) {
 		`<div class="start-heading"><h1 id="start-title">Where would you like to start?</h1><p>${preview ? 'Preview every app in one workspace, or open one app separately.' : 'Open every app in one workspace, or visit one product on its own site, with its guides and live demos.'}</p></div>
 		<div class="start-stage">
 			<div class="rings rings--start" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" /><circle cx="50" cy="50" r="33" /><circle cx="50" cy="50" r="19" /></svg></div>
-			<button class="start-card start-center" data-start="office">${badges.office}<span><strong>OOXML Office</strong><small>Word, Excel, PowerPoint, Visio and Teams in one workspace</small></span></button>
+			<button class="start-card start-center" data-start="office" autofocus>${badges.office}<span><strong>OOXML Office</strong><small>Word, Excel, PowerPoint, Visio and Teams in one workspace</small></span></button>
 			${products
 				.map(
 					(c, i) =>
@@ -97,13 +95,24 @@ export function showChooser({ required = false, onSuite } = {}) {
 		</div>
 		<div class="start-more"><button class="start-card start-docs" data-start="docs">${badges.docs}<span><strong>Documentation</strong><small>Use the apps, embed an editor, or build on the library</small></span></button>${hasSamples() ? `<button class="start-card start-docs" data-start="samples">${badges.samples}<span><strong>Sample files</strong><small>Reports, models, decks and diagrams to open</small></span></button>` : ''}<button class="start-card start-docs" data-start="releases">${badges.releases}<span><strong>Release notes</strong><small>What is new in each release</small></span></button></div>`;
 	const close = () => {
+		screen.close();
 		screen.remove();
-		document.removeEventListener('keydown', onKey);
+		if (!required) $('launcher-toggle')?.focus({ preventScroll: true });
 	};
-	const onKey = (event) => {
-		if (event.key === 'Escape' && !required) close();
-	};
-	document.addEventListener('keydown', onKey);
+	screen.addEventListener('cancel', (event) => {
+		event.preventDefault();
+		if (!required) close();
+	});
+	const buttons = screen.querySelectorAll('button');
+	const first = buttons[0];
+	const last = buttons[buttons.length - 1];
+	screen.addEventListener('keydown', (event) => {
+		if (event.key !== 'Tab') return;
+		const from = event.shiftKey ? first : last;
+		if (document.activeElement !== from) return;
+		event.preventDefault();
+		(event.shiftKey ? last : first).focus();
+	});
 	screen.querySelector('.start-close')?.addEventListener('click', close);
 	// The appearance switch: the same preference the workspace's Appearance settings keep.
 	const theme = screen.querySelector('.start-theme');
@@ -130,7 +139,7 @@ export function showChooser({ required = false, onSuite } = {}) {
 		onSuite?.();
 	});
 	document.body.append(screen);
-	screen.querySelector('.start-center').focus({ preventScroll: true });
+	screen.showModal();
 	return screen;
 }
 export function mountStart() {
