@@ -857,13 +857,17 @@ export function getComputedFillStyle(
  * resolve the parent group's style through the identical pipeline.
  */
 export function resolveComputedFill(ss: ShapeStyle, element: PptxElement): ComputedFillStyle {
-	// A loaded solid snapshot is a fallback when the shape is drawn outside its stage.
+	// Loaded snapshots are fallbacks when a shape is drawn outside its stage.
 	if (paintsLiveSlideBackground(ss)) {
-		const fallback =
-			ss.fillMode === 'solid' && ss.fillColor
-				? colorWithOpacity(ss.fillColor, ss.fillOpacity)
-				: undefined;
-		return slideBackgroundShapeFill(element, fallback);
+		if (ss.fillMode === 'gradient' && ss.fillGradient) {
+			return slideBackgroundShapeFill(element, { image: ss.fillGradient });
+		}
+		if (ss.fillMode === 'solid' && ss.fillColor) {
+			return slideBackgroundShapeFill(element, {
+				color: colorWithOpacity(ss.fillColor, ss.fillOpacity),
+			});
+		}
+		return slideBackgroundShapeFill(element);
 	}
 	// 1. Image fill  -  highest priority.
 	const imageFillUrl = ss.fillMode === 'image' && ss.fillImageUrl ? ss.fillImageUrl : undefined;

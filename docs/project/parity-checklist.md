@@ -3158,7 +3158,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       visual only (tab order unchanged).
 - [ ] **P2** Format Shape > Fill: the six kinds (no fill, solid, gradient, picture, pattern, slide
       background) are one shared section in all five bindings, and a slide background fill saves
-      as `useBgFill`. Newly switched shapes and loaded solid background fills follow the current slide background live.
+      as `useBgFill`. Newly switched shapes and loaded solid or gradient background fills follow the current slide background live.
       Open: no gradient
       presets, direction gallery or per-stop brightness; the picture fill has no tile offsets,
       scale, alignment or mirror fields.

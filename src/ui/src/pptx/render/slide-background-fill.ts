@@ -202,7 +202,9 @@ export function slideBackgroundVariables(
 export function paintsLiveSlideBackground(style: ShapeStyle | undefined): boolean {
 	return (
 		style?.useBackgroundFill === true &&
-		(style.fillMode === 'solid' || (style.fillMode ?? 'none') === 'none')
+		(style.fillMode === 'solid' ||
+			(style.fillMode === 'gradient' && Boolean(style.fillGradient)) ||
+			(style.fillMode ?? 'none') === 'none')
 	);
 }
 
@@ -212,7 +214,7 @@ export function paintsLiveSlideBackground(style: ShapeStyle | undefined): boolea
  */
 export function slideBackgroundShapeFill(
 	element: PptxElement,
-	fallbackColor = 'transparent',
+	{ color = 'transparent', image }: { color?: string; image?: string } = {},
 ): {
 	backgroundColor: string;
 	backgroundImage: string;
@@ -221,11 +223,14 @@ export function slideBackgroundShapeFill(
 	backgroundPosition: string;
 } {
 	const v = SLIDE_BACKGROUND_VARIABLES;
+	const x = element.x ?? 0;
+	const y = element.y ?? 0;
+	// The cached gradient is local to the shape when no stage supplies its origin.
 	return {
-		backgroundColor: `var(${v.color}, ${fallbackColor})`,
-		backgroundImage: `var(${v.image}, none)`,
+		backgroundColor: `var(${v.color}, ${color})`,
+		backgroundImage: `var(${v.image}, ${image ?? 'none'})`,
 		backgroundSize: `var(${v.size}, 100% 100%)`,
 		backgroundRepeat: `var(${v.repeat}, no-repeat)`,
-		backgroundPosition: `calc(var(${v.x}, 0px) - ${element.x ?? 0}px) calc(var(${v.y}, 0px) - ${element.y ?? 0}px)`,
+		backgroundPosition: `calc(var(${v.x}, ${image ? x : 0}px) - ${x}px) calc(var(${v.y}, ${image ? y : 0}px) - ${y}px)`,
 	};
 }

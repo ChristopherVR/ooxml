@@ -55,4 +55,18 @@ describe('slide background fill drawn live', () => {
 		);
 		expect(fill?.backgroundColor).toBe('var(--pptx-slide-bg-color, #00ff00)');
 	});
+	it('aligns a loaded gradient background fill to the stage and keeps its standalone fallback', () => {
+		const ramp = 'linear-gradient(180deg, #001144 0%, #fed84f 100%)';
+		const fill = getComputedFillStyle(
+			shape({ useBackgroundFill: true, fillMode: 'gradient', fillGradient: ramp }),
+		);
+		expect(fill?.backgroundImage).toBe(`var(--pptx-slide-bg-image, ${ramp})`);
+		expect(fill?.backgroundSize).toBe('var(--pptx-slide-bg-size, 100% 100%)');
+		expect(fill?.backgroundPosition).toBe(
+			'calc(var(--pptx-slide-bg-x, 40px) - 40px) calc(var(--pptx-slide-bg-y, 25px) - 25px)',
+		);
+		expect(getComputedFillStyle(shape({ fillMode: 'gradient', fillGradient: ramp }))).toEqual({
+			backgroundImage: ramp,
+		});
+	});
 });

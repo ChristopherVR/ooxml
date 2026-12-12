@@ -10,10 +10,11 @@ function buildSlide(id: string): PptxSlide {
 }
 
 describe('createSlideBackgroundActions', () => {
-	it('sets the current slide background colour and records history when editable', () => {
+	it('replaces a slide gradient with a solid background and restores the gradient on undo', () => {
+		const gradient = 'linear-gradient(#fff, #000)';
 		const store = createStore({
 			...createInitialViewerState(),
-			slides: [buildSlide('a')],
+			slides: [{ ...buildSlide('a'), backgroundGradient: gradient }],
 			currentSlide: 0,
 			editable: true,
 		});
@@ -23,11 +24,13 @@ describe('createSlideBackgroundActions', () => {
 		actions.setSlideBackgroundColor('#ff0000');
 
 		expect(store.get().slides[0].backgroundColor).toBe('#ff0000');
+		expect(store.get().slides[0].backgroundGradient).toBeUndefined();
 		expect(store.get().dirty).toBeTruthy();
 		expect(ops.canUndo()).toBeTruthy();
 
 		ops.undo();
 		expect(store.get().slides[0].backgroundColor).toBeUndefined();
+		expect(store.get().slides[0].backgroundGradient).toBe(gradient);
 	});
 
 	it('clears every background field on the current slide', () => {

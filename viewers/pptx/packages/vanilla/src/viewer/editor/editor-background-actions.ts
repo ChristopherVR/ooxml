@@ -52,7 +52,14 @@ export function createSlideBackgroundActions(
 			}
 			ops.pushHistory();
 			store.set({
-				slides: updateSlide(state.slides, state.currentSlide, { backgroundColor: color }),
+				slides: updateSlide(state.slides, state.currentSlide, {
+					backgroundColor: color,
+					backgroundImage: undefined,
+					backgroundImageProperties: undefined,
+					backgroundGradient: undefined,
+					backgroundPattern: undefined,
+					backgroundStyleRef: undefined,
+				}),
 			});
 			ops.commitChange();
 		},
