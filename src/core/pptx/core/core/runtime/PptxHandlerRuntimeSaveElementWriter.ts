@@ -611,7 +611,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		// Image embedding
 		if (el.type === 'picture' || el.type === 'image') {
-			shape = this.bindCopiedRasterPicture(el, shape, ctx);
+			shape = this.bindCopiedPicture(el, shape, ctx);
 			if (typeof el.imageData === 'string')
 				shape = this.processImageEmbedding(el, shape, ctx) ?? shape;
 		}

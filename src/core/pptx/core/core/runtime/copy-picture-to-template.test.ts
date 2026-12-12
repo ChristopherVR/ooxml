@@ -1,4 +1,4 @@
-/** Save a copied raster image with a relationship owned by the receiving layout or master. */
+/** Save copied pictures with relationships owned by the receiving layout or master. */
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
@@ -9,13 +9,27 @@ import { isImageLikeElement } from '../../types';
 const png =
 	'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
+const svg =
+	'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#14a465"/></svg>';
+
 describe('copying a slide picture into a template', () => {
-	it.each(['layout', 'master'] as const)(
-		'keeps the raster picture in the %s after save and reopen',
-		async (target) => {
+	it.each([
+		['layout', false],
+		['master', false],
+		['layout', true],
+		['master', true],
+	] as const)(
+		'keeps the picture in the %s after save and reopen (SVG: %s)',
+		async (target, withSvg) => {
 			const { handler, createSlide } = await PresentationBuilder.create();
 			const builder = createSlide('Blank');
-			builder.addImage(png, { x: 20, y: 20, width: 100, height: 100 });
+			builder.addImage(withSvg ? 'data:image/svg+xml,' + encodeURIComponent(svg) : png, {
+				x: 20,
+				y: 20,
+				width: 100,
+				height: 100,
+				...(withSvg ? { svgFallback: png } : {}),
+			});
 			const source = new PptxHandler();
 			const data = await source.load(Uint8Array.from(await handler.save([builder.build()])).buffer);
 			const slide = data.slides[0];
@@ -24,6 +38,7 @@ describe('copying a slide picture into a template', () => {
 			const picture = slide?.elements.find(isImageLikeElement);
 			if (!master || !layout || !picture) throw new Error('Missing original template or picture');
 			expect(picture.imagePath).toMatch(/\.png$/u);
+			if (withSvg) expect(picture.svgPath).toMatch(/\.svg$/u);
 			const destination = target === 'master' ? master : layout;
 			destination.elements = [
 				...(destination.elements ?? []),
@@ -42,6 +57,11 @@ describe('copying a slide picture into a template', () => {
 			expect(await zip.file(copied?.imagePath ?? '')?.async('base64')).toBe(png.split(',')[1]);
 			const original = output.slides[0]?.elements.find(isImageLikeElement);
 			expect(original?.imagePath).toBe(picture.imagePath);
+			if (withSvg) {
+				expect(copied?.svgPath).toBe(picture.svgPath);
+				expect(original?.svgPath).toBe(picture.svgPath);
+				expect(await zip.file(copied?.svgPath ?? '')?.async('string')).toBe(svg);
+			}
 		},
 	);
 });

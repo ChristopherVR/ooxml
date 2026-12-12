@@ -34,7 +34,11 @@ import type { GroupChildSpaceOwner } from './group-xfrm-preservation';
 import { childByLocalName } from './image-a14-xml';
 import { mergeMediaP14Extensions } from './media-p14-extension-write';
 import { addSvgBlipExtension, TRANSPARENT_PNG_DATA_URL } from './picture-svg-blip';
-import { pictureBlipFill as readPictureBlipFill, rebindPictureBlip } from './picture-source-edit';
+import {
+	embeddedSvgBlip,
+	pictureBlipFill as readPictureBlipFill,
+	rebindPictureBlip,
+} from './picture-source-edit';
 import { withSegmentSlideJumpTargets } from './run-slide-jump-targets';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveTextWriter';
 import { shouldWritePictureGeometry } from './save-picture-geometry-gate';
@@ -270,7 +274,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 	}
 
-	protected bindCopiedRasterPicture(
+	protected bindCopiedPicture(
 		el: PptxImageLikeElement,
 		shape: XmlObject | undefined,
 		ctx: SaveSlideContext,
@@ -281,22 +285,37 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			el.relationshipSourcePath === ctx.slide.id ||
 			!el.imagePath ||
 			el.imageDataEdited ||
-			el.svgPath ||
 			!this.zip.file(el.imagePath)
 		)
 			return shape;
-		const oldId = childByLocalName(readPictureBlipFill(shape), 'blip')?.['@_r:embed'];
-		if (typeof oldId !== 'string') return shape;
+		const blip = childByLocalName(readPictureBlipFill(shape), 'blip');
+		if (!blip || typeof blip['@_r:embed'] !== 'string') return shape;
+		const svg = embeddedSvgBlip(blip);
+		if (el.svgPath && (!svg || !this.zip.file(el.svgPath))) return shape;
+
+		const id = this.relationshipForCopiedImage(el.imagePath, ctx);
+		if (!el.svgPath)
+			return id === blip['@_r:embed'] ? shape : (rebindPictureBlip(shape, id) ?? shape);
+		const svgId = this.relationshipForCopiedImage(el.svgPath, ctx);
+		if (id === blip['@_r:embed'] && svgId === svg?.['@_r:embed']) return shape;
+
+		// Keep the original SVG extension, raster fallback and any unrelated blip metadata.
+		const copy = structuredClone(shape);
+		const copyBlip = childByLocalName(readPictureBlipFill(copy), 'blip')!;
+		copyBlip['@_r:embed'] = id;
+		embeddedSvgBlip(copyBlip)!['@_r:embed'] = svgId;
+		return copy;
+	}
+
+	private relationshipForCopiedImage(path: string, ctx: SaveSlideContext): string {
 		const related = ctx.slideRelationships.find(
 			(rel) =>
 				rel['@_Type'] === ctx.slideImageRelationshipType &&
 				typeof rel['@_Target'] === 'string' &&
 				rel['@_TargetMode'] !== 'External' &&
-				resolvePartPath(ctx.slide.id, rel['@_Target']) === el.imagePath,
+				resolvePartPath(ctx.slide.id, rel['@_Target']) === path,
 		)?.['@_Id'];
-		const id =
-			typeof related === 'string' ? related : this.addSlideImageRelationship(el.imagePath, ctx);
-		return id === oldId ? shape : (rebindPictureBlip(shape, id) ?? shape);
+		return typeof related === 'string' ? related : this.addSlideImageRelationship(path, ctx);
 	}
 
 	/** Embed image data and create relationships for picture/image elements. */

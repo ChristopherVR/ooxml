@@ -1,5 +1,11 @@
 import type { XmlObject } from '../../types';
-import { attrByLocalName, childByLocalName, childrenByLocalName, localName } from './image-a14-xml';
+import {
+	attrByLocalName,
+	blipExtensionEntries,
+	childByLocalName,
+	childrenByLocalName,
+	localName,
+} from './image-a14-xml';
 import { SVG_BLIP_EXT_URI } from './picture-svg-blip';
 
 export function pictureBlipFill(shape: XmlObject | undefined): XmlObject | undefined {
@@ -31,4 +37,15 @@ export function rebindPictureBlip(shape: XmlObject, relationshipId: string): Xml
 		}
 	}
 	return edited;
+}
+
+/** Find the embedded SVG in a picture's standard SVG extension, without touching linked variants. */
+export function embeddedSvgBlip(blip: XmlObject): XmlObject | undefined {
+	for (const ext of blipExtensionEntries(blip)) {
+		if (attrByLocalName(ext, 'uri') === SVG_BLIP_EXT_URI) {
+			const svg = childByLocalName(ext, 'svgBlip');
+			if (typeof svg?.['@_r:embed'] === 'string') return svg;
+		}
+	}
+	return undefined;
 }
