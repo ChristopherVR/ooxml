@@ -177,11 +177,15 @@ export async function writeBinaryPackage(
 	const base = await readBinaryWorkbook(original, limits, false);
 	if (base.signatures || base.vba?.suspicious) refuse();
 	const settings = binarySettings(base, book);
+	const actions = book.sheets.some((sheet) => sheet.drawings.length)
+		? (await import('./write-actions')).binaryActions(base, settings.comparable, source)
+		: undefined;
 	const changes = binaryChanges(base, settings.comparable);
 	const formulasChanged = changes.some(
 		(edit) => edit.formula !== undefined || edit.replacesFormula,
 	);
-	if (!changes.length && !project && !settings.changed) return new Uint8Array(original);
+	if (!changes.length && !project && !settings.changed && !actions?.changed)
+		return new Uint8Array(original);
 	const paths = [...worksheets.values(), ...(source.chartSheets?.values() ?? [])];
 	const targets = [
 		main,
@@ -217,6 +221,7 @@ export async function writeBinaryPackage(
 	const strings = new SharedStringEdits(source.fonts);
 	const resized = new Map<string, CellRecordChanges>();
 	const changed = new Map<string, Uint8Array>();
+	await actions?.apply(zip, changed);
 	let changedProject: string | undefined;
 	const finish = async () => {
 		await requireBinaryOwners(zip, source, changed, changedProject);
@@ -265,11 +270,9 @@ export async function writeBinaryPackage(
 			changedProject = path;
 			changed.set(path, replacement);
 		}
-		if (!changes.length && !settings.changed) {
-			if (!project.changed) return new Uint8Array(original);
-			return finish();
-		}
 	}
+	if (!changes.length && !settings.changed)
+		return changed.size ? finish() : new Uint8Array(original);
 	const styles = changes.some((edit) => edit.styleId !== undefined)
 		? await (await import('./write-styles')).prepareBinaryStyles(zip, source, base, book)
 		: undefined;

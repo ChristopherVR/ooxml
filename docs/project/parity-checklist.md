@@ -630,6 +630,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Save As can preserve the original `.xlsb` package for supported scalar cell, formatting,
       dimension, pane, view, calculation and existing unsigned VBA edits. The writer checks
       ownership of the parts it patches, including the shared strings and row indexes.
+      Native copies can also keep local legacy button assignments and module renames on
+      DrawingML frames. Separate control property parts and ActiveX edits remain unsupported.
       Ordinary formulas with cached scalar results can be added or changed. Dependency edits
       discard an exclusively owned `calcChain.bin` cache so Excel can rebuild it.
       The writer supports arithmetic, comparisons, selected functions and whole rows

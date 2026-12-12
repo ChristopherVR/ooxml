@@ -163,7 +163,7 @@ function assignment(control: FormControlObject): string | undefined {
 	return name && `[0]!${name}`;
 }
 
-function changeMacro(node: XmlElement, control: FormControlObject): void {
+export function changeMacro(node: XmlElement, control: FormControlObject): void {
 	const name = assignment(control);
 	if (name) node.setAttribute('macro', name);
 	else node.removeAttribute('macro');

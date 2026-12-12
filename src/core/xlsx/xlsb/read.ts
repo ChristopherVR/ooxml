@@ -213,6 +213,7 @@ export async function readBinaryWorkbook(
 		? new (await import('./drawings')).BinaryChartSheets(book.windows?.length || 1)
 		: undefined;
 	const legacyDrawings = new Map<Worksheet, string>();
+	const actions = new Map<number, { drawing?: string; vml?: string }>();
 	const objects = new Map<Worksheet, BinaryObjects>();
 	const activeX = new Map<Worksheet, BinaryObjects>();
 	const controlFrames = new Map<Worksheet, FormControlObject[]>();
@@ -372,6 +373,28 @@ export async function readBinaryWorkbook(
 			const comments = part && source.bytes(part);
 			if (comments) sheet.comments = readComments(comments, part, max, styles.fonts, report);
 		}
+		const vml = legacyDrawings.get(sheet);
+		if (
+			keepSource &&
+			worksheetParts.has(sheets.length) &&
+			(drawingPart || vml) &&
+			!report.unsupported.has('pictures, charts and shapes') &&
+			!report.unsupported.has('legacy drawings') &&
+			(!drawingPart ||
+				source.contentType(drawingPart)?.toLowerCase() === CONTENT_TYPES.drawing.toLowerCase())
+		) {
+			// A control with separate binary properties or ActiveX persistence
+			// cannot be reassigned by changing VML alone.
+			const buttons =
+				!report.activeX?.length &&
+				!report.unsupported.has('ActiveX controls') &&
+				!report.unsupported.has('form controls') &&
+				report.headerDrawingId !== report.legacyDrawingId;
+			actions.set(sheets.length, {
+				...(drawingPart ? { drawing: drawingPart } : {}),
+				...(vml && buttons ? { vml } : {}),
+			});
+		}
 		sheetIndex.set(index, sheets.length);
 		sheets.push(sheet);
 		reports.push({ name: entry.name, report });
@@ -461,6 +484,7 @@ export async function readBinaryWorkbook(
 			limits: resolved,
 			main: bookPart,
 			worksheets: worksheetParts,
+			actions,
 			formulaSheets: formulaSheetIndexes(book, sheetIndex, worksheetParts),
 			chartSheets: chartSheetParts,
 			tabPositions: sheetIndex,

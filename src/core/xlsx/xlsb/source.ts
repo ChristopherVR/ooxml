@@ -13,6 +13,8 @@ interface BinaryPackage {
 	main: string;
 	strings?: string;
 	worksheets: ReadonlyMap<number, string>;
+	/** Original drawing paths for sheets with unambiguous drawing records. */
+	actions?: ReadonlyMap<number, { drawing?: string; vml?: string }>;
 	/** Existing local BrtExternSheet slots, indexed by case-folded A1 sheet prefix. */
 	formulaSheets?: ReadonlyMap<string, number>;
 	chartSheets?: ReadonlyMap<number, string>;

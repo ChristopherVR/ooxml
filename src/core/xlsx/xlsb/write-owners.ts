@@ -37,6 +37,12 @@ export async function requireBinaryOwners(
 	expect(project, rel.vbaProject);
 	for (const path of source.worksheets.values()) expect(path, rel.worksheet);
 	for (const path of source.chartSheets?.values() ?? []) expect(path, rel.chartsheet);
+	for (const [tab, paths] of source.actions ?? []) {
+		const owner = source.worksheets.get(tab);
+		if (!owner) refuse();
+		expect(paths.drawing, rel.drawing, owner);
+		expect(paths.vml, rel.vmlDrawing, owner);
+	}
 	for (const [owner, path] of source.indexes) {
 		if (path) expect(path, 'xlBinaryIndex', owner);
 	}

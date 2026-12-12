@@ -545,13 +545,25 @@ export const NAVIGATION_STRINGS: Translations = {
 		'Botones de hoja asignados a una macro de VBA local tras habilitar las macros',
 		'启用宏后，使用分配了本地 VBA 宏的工作表按钮',
 	],
-	'Creating binary workbooks, editing formulas or adding, deleting or moving sheets in binary copies, and formatting .xls or .xla copies':
+	'Creating binary workbooks, adding, deleting or moving sheets in binary copies, and editing formulas or formatting in .xls or .xla copies':
 		[
-			'Créer des classeurs binaires, modifier des formules, ajouter, supprimer ou déplacer des feuilles dans les copies binaires et mettre en forme les copies .xls ou .xla',
-			'Binärarbeitsmappen erstellen, Formeln ändern oder Blätter in Binärkopien hinzufügen, löschen oder verschieben und .xls- oder .xla-Kopien formatieren',
-			'Crear libros binarios, editar fórmulas o agregar, eliminar o mover hojas en copias binarias y dar formato a copias .xls o .xla',
-			'创建二进制工作簿，在二进制副本中修改公式或添加、删除、移动工作表，以及设置 .xls 或 .xla 副本的格式',
+			'Créer des classeurs binaires, ajouter, supprimer ou déplacer des feuilles dans les copies binaires et modifier les formules ou la mise en forme dans les copies .xls ou .xla',
+			'Binärarbeitsmappen erstellen, Blätter in Binärkopien hinzufügen, löschen oder verschieben und Formeln oder Formatierungen in .xls- oder .xla-Kopien ändern',
+			'Crear libros binarios, agregar, eliminar o mover hojas en copias binarias y editar fórmulas o formatos en copias .xls o .xla',
+			'创建二进制工作簿，在二进制副本中添加、删除或移动工作表，以及在 .xls 或 .xla 副本中编辑公式或格式',
 		],
+	'Saving supported formulas with cached results in an .xlsb copy': [
+		'Enregistrer les formules prises en charge avec leurs résultats en cache dans une copie .xlsb',
+		'Unterstützte Formeln mit zwischengespeicherten Ergebnissen in einer .xlsb-Kopie speichern',
+		'Guardar fórmulas compatibles con resultados en caché en una copia .xlsb',
+		'在 .xlsb 副本中保存支持的公式及其缓存结果',
+	],
+	'Saving local button assignments and drawing macro links after module renames in an .xlsb copy': [
+		'Enregistrer les affectations de boutons locaux et les liens de macros de dessin après avoir renommé des modules dans une copie .xlsb',
+		'Lokale Schaltflächenzuweisungen und Makroverknüpfungen von Zeichnungsobjekten nach dem Umbenennen von Modulen in einer .xlsb-Kopie speichern',
+		'Guardar asignaciones de botones locales y vínculos de macros de objetos de dibujo tras cambiar el nombre de módulos en una copia .xlsb',
+		'在 .xlsb 副本中保存本地按钮分配和模块重命名后的绘图对象宏链接',
+	],
 	'Saving row heights, column widths, tab visibility and colors, display and calculation settings in an .xlsb copy':
 		[
 			'Enregistrer les hauteurs de ligne, largeurs de colonne, couleurs et visibilité des onglets et paramètres d’affichage et de calcul dans une copie .xlsb',
@@ -619,11 +631,11 @@ export const NAVIGATION_STRINGS: Translations = {
 		'Ejecución de consultas de Power Query (M)',
 		'运行 Power Query (M) 查询',
 	],
-	'Opening and saving OpenDocument spreadsheets (.ods)': [
-		'Ouverture et enregistrement de feuilles de calcul OpenDocument (.ods)',
-		'Öffnen und Speichern von OpenDocument-Tabellen (.ods)',
-		'Apertura y guardado de hojas de cálculo OpenDocument (.ods)',
-		'打开和保存 OpenDocument 电子表格 (.ods)',
+	'Opening and saving OpenDocument spreadsheets (.ods and .fods)': [
+		'Ouverture et enregistrement de feuilles de calcul OpenDocument (.ods et .fods)',
+		'Öffnen und Speichern von OpenDocument-Tabellen (.ods und .fods)',
+		'Apertura y guardado de hojas de cálculo OpenDocument (.ods y .fods)',
+		'打开和保存 OpenDocument 电子表格（.ods 和 .fods）',
 	],
 	'Queries & Connections and Edit Links, refreshed with data the host supplies': [
 		'Requêtes et connexions et Modifier les liens, actualisés avec les données fournies par l’hôte',
