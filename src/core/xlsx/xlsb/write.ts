@@ -177,11 +177,9 @@ export async function writeBinaryPackage(
 	if (base.signatures || base.vba?.suspicious) refuse();
 	const settings = binarySettings(base, book);
 	const changes = binaryChanges(base, settings.comparable);
-	if (
-		source.hasCalcChain !== false &&
-		changes.some((edit) => edit.formula !== undefined || edit.replacesFormula)
-	)
-		refuse();
+	const formulasChanged = changes.some(
+		(edit) => edit.formula !== undefined || edit.replacesFormula,
+	);
 	if (!changes.length && !project && !settings.changed) return new Uint8Array(original);
 	const paths = [...worksheets.values(), ...(source.chartSheets?.values() ?? [])];
 	const targets = [
@@ -222,6 +220,16 @@ export async function writeBinaryPackage(
 	const finish = async () => {
 		await requireBinaryOwners(zip, source, changed, changedProject);
 		let size = snapshot.base.totalUncompressedBytes;
+		if (formulasChanged) {
+			const { invalidateCalculationChain } = await import('./write-calc-chain');
+			const path = await invalidateCalculationChain(zip, main, changed);
+			if (path) {
+				const entry = snapshot.base.entries.get(path);
+				if (!entry || entry.directory) refuse();
+				size -= entry.uncompressedSize;
+				zip.remove(path);
+			}
+		}
 		for (const [path, bytes] of changed) {
 			const entry = snapshot.base.entries.get(path);
 			if (!entry || entry.directory || bytes.length > limits.maxPartBytes) refuse();

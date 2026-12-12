@@ -230,8 +230,9 @@ Excel options, interactions or visual details in that area are implemented.
     number formats, merges, sizes, names, sheet visibility, hyperlinks, notes, views, protection
     and page setup. Save As can keep a binary copy for supported cell, style, view,
     dimension, calculation and VBA changes. The writer requires a unique owner for each
-    changed part, including a sheet index or shared string table. In files without a
-    calculation chain, the binary writer can insert, change or clear ordinary formulas.
+    changed part, including a sheet index or shared string table. The binary writer can
+    insert, change or clear ordinary formulas. It removes the workbook's optional
+    `calcChain.bin` on a formula edit if the cache is unambiguous and has no other owners.
     New expressions require a cached scalar result. They support constants, arithmetic,
     comparisons, same-sheet cell references, ranges in aggregates such as SUM and
     selected functions such as ABS and ROUND. Grouped formulas and edits to formulas

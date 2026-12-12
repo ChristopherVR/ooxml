@@ -627,10 +627,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Save As can preserve the original `.xlsb` package for supported scalar cell, formatting,
       dimension, pane, view, calculation and existing unsigned VBA edits. The writer checks
       ownership of the parts it patches, including the shared strings and row indexes.
-      Ordinary formulas with cached scalar results can be added or changed in workbooks
-      without a calculation chain. The writer supports same-sheet arithmetic, comparisons
+      Ordinary formulas with cached scalar results can be added or changed. Dependency edits
+      discard an exclusively owned `calcChain.bin` cache so Excel can rebuild it.
+      The writer supports same-sheet arithmetic, comparisons
       and selected functions. Shared, array, table and cross-sheet formula authoring,
-      calculation chain updates and native reopen checks remain open.
+      nonstandard calculation chain locations and native reopen checks remain open.
       Converted copies can omit records or use cached values for undecoded formulas.
 - [ ] **P1** OpenDocument reads and writes packaged `.ods` and flat `.fods`. Both include supported
       validations, conditional formats, charts, pictures, pivot reports, filters, groups and
