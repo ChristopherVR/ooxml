@@ -47,9 +47,10 @@ export class OfficeUiPeoplePicker extends TeamsElement {
 	}
 
 	protected override render() {
-		const q = this.query.trim().toLocaleLowerCase();
+		const q = this.query.trim().normalize().toLocaleLowerCase();
 		const offered = this.contacts.filter(
-			(c) => !this.exclude.includes(c.id) && (!q || c.name.toLocaleLowerCase().includes(q)),
+			(c) =>
+				!this.exclude.includes(c.id) && (!q || c.name.normalize().toLocaleLowerCase().includes(q)),
 		);
 		const chosen = this.contacts.filter((c) => this.selected.includes(c.id));
 		const label = this.label || this.t('people.label');
