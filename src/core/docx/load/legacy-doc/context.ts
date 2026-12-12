@@ -6,6 +6,7 @@ import type { DocModel } from '@christophervr/ole2/doc-model-types';
 import type { DocParaProps } from '@christophervr/ole2/doc-para-props';
 import type { DocStyle } from '@christophervr/ole2/doc-styles';
 import { RELATIONSHIP_TYPES } from '../../../opc/index';
+import type { EmbeddedObjects } from './objects';
 
 export interface Relationship {
 	id: string;
@@ -33,6 +34,7 @@ const EXTENSIONS: Partial<Record<DocBlip['format'], string>> = {
 	emf: 'emf',
 	wmf: 'wmf',
 	tiff: 'tiff',
+	pict: 'pict',
 };
 
 /** Image bytes of the package, named once per picture. */
@@ -172,13 +174,19 @@ export class Conversion {
 	readonly warnings: string[] = [];
 	readonly media = new MediaStore();
 	readonly styles: StyleTable;
+	readonly symbolFonts = new Set<string>();
 	/** Relationships of the part being written; `forPart` switches them. */
 	rels = new PartRelationships();
 	private docPr = 0;
 	private readonly bases = new Map<string, DocCharProps>();
 	private zOrder = 0;
-	constructor(readonly model: DocModel) {
+	constructor(
+		readonly model: DocModel,
+		readonly objects?: EmbeddedObjects,
+	) {
 		this.styles = new StyleTable(model);
+		for (const font of model.fonts)
+			if (font.charset === 2 && font.name) this.symbolFonts.add(font.name.toLowerCase());
 	}
 	warn(message: string): void {
 		if (!this.warnings.includes(message)) this.warnings.push(message);
@@ -211,6 +219,10 @@ export class Conversion {
 	}
 	imageRelationship(blip: DocBlip): string | undefined {
 		const name = this.media.add(blip);
+		if (name && blip.format === 'pict')
+			this.warn(
+				'Macintosh PICT images are kept in the converted file but cannot be displayed here.',
+			);
 		return name ? this.rels.add(RELATIONSHIP_TYPES.image, name) : undefined;
 	}
 }

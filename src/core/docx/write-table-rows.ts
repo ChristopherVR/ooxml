@@ -3,6 +3,8 @@
 // borders, merges and every XML child the model does not hold. Only the cells' paragraphs are
 // then written from the model.
 import { rowEditKey, type BlockCopies } from './block-copies';
+import { mapStoryBlocks } from './cell-blocks';
+import { writeNestedTables, type TableWriter } from './write-nested-tables';
 import type { Paragraph, Table } from './model';
 import { flatCellParagraphs, flatCells, flatRows } from './parse-content-control';
 import { placeCellParagraphs, placeControlledById } from './write-block-placement';
@@ -34,6 +36,7 @@ export function writeMergedRows(
 	base: Table,
 	writeParagraph: ParagraphWriter,
 	rows: RowCopies,
+	writeTable: TableWriter,
 ): XmlElement {
 	const flat = flatRows(node);
 	const oldRows = flat.map((entry) => entry.element);
@@ -56,6 +59,17 @@ export function writeMergedRows(
 		if (!copy && usedRows.has(source)) throw new Error('A source row is written twice.');
 		if (!copy) usedRows.add(source);
 		const tr = copy ? rows.clone(oldRows[source]!, first!) : oldRows[source]!;
+		const rekey = copy && rows.copies.get(first!)?.rekey;
+		const nestedBase =
+			rekey && sourceRow.some((cell) => cell.sourceBlocks)
+				? (
+						mapStoryBlocks(
+							[{ ...base, rows: [sourceRow] }],
+							(p) => ({ ...p, id: rekey(p.id) }),
+							rekey,
+						)[0] as Table
+					).rows[0]!
+				: sourceRow;
 		const cells = flatCells(tr).map((entry) => entry.element);
 		row.forEach((cell, index) => {
 			const tc = cells[index];
@@ -73,6 +87,7 @@ export function writeMergedRows(
 				return writeParagraph(doc, paragraph, old ?? makeW(doc, 'p'), before);
 			});
 			placeCellParagraphs(doc, tc, flatParagraphs, cell.paragraphs, next);
+			writeNestedTables(doc, tc, cell, nestedBase[index], writeParagraph, writeTable);
 			// A copied cell control is the copy's own (`placeTableControl` gives it its new id).
 			placeTableControl(doc, tc, cell.contentControl, baseCell.contentControl);
 		});

@@ -40,6 +40,14 @@ export const enApp = {
 	'Save As': 'Save As',
 	'Save a copy of this document to your device.': 'Save a copy of this document to your device.',
 	'Word Document (*.docx)': 'Word Document (*.docx)',
+	'Word Macro-Enabled Document (*.docm)': 'Word Macro-Enabled Document (*.docm)',
+	'Word Template (*.dotx)': 'Word Template (*.dotx)',
+	'Word Macro-Enabled Template (*.dotm)': 'Word Macro-Enabled Template (*.dotm)',
+	'Enter the password to open this document. Word will use it to protect saved copies while the document is open.':
+		'Enter the password to open this document. Word will use it to protect saved copies while the document is open.',
+	'Word 97-2003 Document (*.doc)': 'Word 97-2003 Document (*.doc)',
+	'Downloads a separate .doc copy with supported text, formatting and VBA edits. Keep the original file.':
+		'Downloads a separate .doc copy with supported text, formatting and VBA edits. Keep the original file.',
 	'Paper size': 'Paper size',
 	'Printing uses the browser print dialog. Page breaks come from Print Layout, which approximates Word.':
 		'Printing uses the browser print dialog. Page breaks come from Print Layout, which approximates Word.',

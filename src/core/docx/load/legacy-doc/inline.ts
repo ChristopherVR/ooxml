@@ -3,9 +3,15 @@
 import type { DocInline } from '@christophervr/ole2/doc-model-types';
 import { RELATIONSHIP_TYPES } from '../../../opc/index';
 import type { DocCharProps } from '@christophervr/ole2/doc-char-props';
-import { floatingPictureXml, inlinePictureXml, textBoxXml, type StoryWriter } from './drawing';
+import { floatingShapeXml, inlinePictureXml, textBoxXml, type StoryWriter } from './drawing';
 import { runPropertiesXml, wrapRunProperties } from './run-props';
+import { embeddedObjectXml } from './objects';
 import { attrs, el, esc } from './xml';
+
+// [MS-DOC] 2.9.110. The legacy model puts these on the field end. WordprocessingML
+// carries the corresponding properties on the begin marker.
+const RESULTS_DIRTY = 0x04;
+const LOCKED = 0x10;
 
 const SPECIAL_CHARACTERS: Record<string, string> = {
 	'\t': '<w:tab/>',
@@ -14,7 +20,7 @@ const SPECIAL_CHARACTERS: Record<string, string> = {
 };
 
 /** `<w:t>`, `<w:tab/>` and the hyphen elements for a stretch of text. */
-export function textContentXml(text: string): string {
+export function textContentXml(text: string, symbolFont?: string): string {
 	let out = '';
 	let plain = '';
 	const flush = () => {
@@ -22,6 +28,12 @@ export function textContentXml(text: string): string {
 		plain = '';
 	};
 	for (const character of text) {
+		const code = character.charCodeAt(0);
+		if (symbolFont && code >= 0xf020 && code <= 0xf0ff) {
+			flush();
+			out += el('w:sym', { 'w:font': symbolFont, 'w:char': code.toString(16).toUpperCase() });
+			continue;
+		}
 		const special = SPECIAL_CHARACTERS[character];
 		if (special) {
 			flush();
@@ -84,12 +96,15 @@ class InlineWriter {
 	): { xml: string; end: number } | undefined {
 		const start = items[begin];
 		if (start?.type !== 'fieldBegin' || start.field?.kind !== 'hyperlink') return undefined;
-		const { url, anchor, tooltip } = start.field;
+		const { url, anchor, tooltip, target, endFlags } = start.field;
+		// A plain hyperlink cannot carry field state or nested instructions.
+		if (endFlags & (LOCKED | RESULTS_DIRTY)) return undefined;
 		if (!url && !anchor) return undefined;
 		let separate = -1;
 		let end = -1;
 		for (let j = begin + 1; j < items.length; j++) {
 			const item = items[j]!;
+			if (separate < 0 && item.type === 'fieldBegin') return undefined;
 			if (item.type === 'fieldSeparate' && item.id === start.id && separate < 0) separate = j;
 			if (item.type === 'fieldEnd' && item.id === start.id) {
 				end = j;
@@ -104,6 +119,7 @@ class InlineWriter {
 			'r:id': relationship,
 			'w:anchor': anchor,
 			'w:tooltip': tooltip,
+			'w:tgtFrame': target,
 			'w:history': '1',
 		})}>`;
 		return { xml: `${open}${this.items(items.slice(separate + 1, end))}</w:hyperlink>`, end };
@@ -112,8 +128,13 @@ class InlineWriter {
 	private item(item: DocInline): string {
 		const { conversion } = this;
 		switch (item.type) {
-			case 'text':
-				return this.run(item.props, textContentXml(item.text));
+			case 'text': {
+				const base = conversion.charBase(this.paragraphStyle, item.props?.styleId);
+				const fonts = item.props?.fonts;
+				const font = fonts?.hAnsi ?? fonts?.ascii ?? base.fonts?.hAnsi ?? base.fonts?.ascii;
+				const symbol = font && conversion.symbolFonts.has(font.toLowerCase()) ? font : undefined;
+				return this.run(item.props, textContentXml(item.text, symbol));
+			}
 			case 'break':
 				return this.run(
 					item.props,
@@ -122,6 +143,8 @@ class InlineWriter {
 			case 'picture':
 				return this.run(item.props, inlinePictureXml(conversion, item.picture));
 			case 'ole': {
+				const embedded = embeddedObjectXml(conversion, item.object);
+				if (embedded) return this.run(item.props, embedded);
 				const progId = item.object.progId ?? 'an embedded object';
 				conversion.warn(
 					`Embedded OLE objects are shown as their preview picture; the object data (${progId}) is not kept.`,
@@ -130,8 +153,17 @@ class InlineWriter {
 					? this.run(item.props, inlinePictureXml(conversion, item.object.preview, 'Object'))
 					: '';
 			}
-			case 'fieldBegin':
-				return this.run(undefined, '<w:fldChar w:fldCharType="begin"/>');
+			case 'fieldBegin': {
+				const flags = item.field?.endFlags ?? 0;
+				return this.run(
+					item.props,
+					el('w:fldChar', {
+						'w:fldCharType': 'begin',
+						'w:fldLock': flags & LOCKED ? '1' : undefined,
+						'w:dirty': flags & RESULTS_DIRTY ? '1' : undefined,
+					}),
+				);
+			}
 			case 'fieldInstruction':
 				return this.run(
 					item.props,
@@ -174,14 +206,11 @@ class InlineWriter {
 					this.run(item.props, el('w:commentReference', { 'w:id': item.id }))
 				);
 			case 'separator':
-				return '';
-			case 'shapeAnchor':
-				if (item.shape.isPicture)
-					return this.run(item.props, floatingPictureXml(conversion, item.shape));
-				conversion.warn(
-					'Drawing shapes other than pictures and text boxes (lines, rectangles, groups) are not converted from .doc files.',
-				);
-				return '';
+				return this.run(item.props, el(`w:${item.kind}`));
+			case 'shapeAnchor': {
+				const drawing = floatingShapeXml(conversion, item.shape);
+				return drawing ? this.run(item.props, drawing) : '';
+			}
 			case 'textBoxAnchor':
 				return this.run(
 					item.props,

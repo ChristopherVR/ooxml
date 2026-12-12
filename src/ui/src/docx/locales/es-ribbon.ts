@@ -455,6 +455,9 @@ export const esRibbon: RibbonStrings = {
 	Comments: 'Comentarios',
 	'Close comments': 'Cerrar comentarios',
 	'New comment': 'Nuevo comentario',
+	'Edit comment': 'Editar comentario',
+	'This comment changed. Copy your draft before cancelling.':
+		'Este comentario ha cambiado. Copie su borrador antes de cancelar.',
 	Comment: 'Comentario',
 	Media: 'Multimedia',
 	'Online Video': 'Vídeo en línea',

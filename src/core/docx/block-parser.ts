@@ -34,6 +34,7 @@ import {
 	type FieldResultMetadata,
 } from './field-runs';
 import { parseEquation } from './equation';
+import { parseRuby } from './ruby';
 import { parseInlineControl, flatChildren } from './parse-content-control';
 import { parseFieldFlags } from './field-flags';
 import { parseFormField } from './form-fields';
@@ -138,12 +139,14 @@ function parseRun(node: XmlElement, revision?: Revision): TextRun {
 			if (type === 'begin' || type === 'separate' || type === 'end') fieldChar = type;
 		}
 	}
+	const ruby = only && named(only, 'ruby') ? parseRuby(only) : undefined;
 	const payload =
-		breakKind || noteReference || noteMark || fieldChar || fieldCode !== undefined
+		ruby || breakKind || noteReference || noteMark || fieldChar || fieldCode !== undefined
 			? { text: '' }
 			: runTextAndHyphens(content);
 	const run: TextRun = {
 		...payload,
+		...(ruby ? { ruby } : {}),
 		...parseDirectRunProperties(props),
 	};
 	const symbol = runSymbol(content);
@@ -288,6 +291,7 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 				(run) =>
 					!run.text &&
 					!run.equation &&
+					!run.ruby &&
 					!run.image &&
 					!run.break &&
 					!run.noteReference &&

@@ -455,6 +455,9 @@ export const deRibbon: RibbonStrings = {
 	Comments: 'Kommentare',
 	'Close comments': 'Kommentare schließen',
 	'New comment': 'Neuer Kommentar',
+	'Edit comment': 'Kommentar bearbeiten',
+	'This comment changed. Copy your draft before cancelling.':
+		'Dieser Kommentar wurde geändert. Kopieren Sie Ihren Entwurf vor dem Abbrechen.',
 	Comment: 'Kommentar',
 	Media: 'Medien',
 	'Online Video': 'Onlinevideo',

@@ -1,6 +1,6 @@
 import type { PageBorders } from 'ooxml-core/docx';
 import { pageBorderRect, type BorderPage } from 'ooxml-core/docx/pdf-export';
-import { cssBorderSide } from 'ooxml-core/docx/ui';
+import { borderShadowCss, cssBorderSide } from 'ooxml-core/docx/ui';
 
 export { pageBorderRect, type BorderPage } from 'ooxml-core/docx/pdf-export';
 
@@ -25,6 +25,7 @@ export function pageBorderBox(page: BorderPage, borders: PageBorders): HTMLEleme
 	Object.assign(box.style, {
 		position: 'absolute',
 		boxSizing: 'border-box',
+		boxShadow: borderShadowCss(borders) ?? '',
 		pointerEvents: 'none',
 		left: `${rect.leftPx}px`,
 		top: `${rect.topPx}px`,

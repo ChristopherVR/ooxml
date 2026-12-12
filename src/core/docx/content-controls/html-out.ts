@@ -12,9 +12,16 @@ const escape = (text: string) =>
 /** Whether a run shows text (not a field's code or marker). */
 const shown = (run: TextRun) => !run.fieldChar && run.fieldCode === undefined;
 
-function runHtml(run: TextRun): string {
+function runHtml(run: TextRun, typography: boolean): string {
 	let html = escape(run.text).replace(/\n/g, '<br>');
 	if (!html) return '';
+	if (typography) {
+		const css: string[] = [];
+		if (run.fontFamily && /^[\p{L}\p{N} ._-]{1,128}$/u.test(run.fontFamily))
+			css.push(`font-family:${escape(run.fontFamily)}`);
+		if (run.fontSize && Number.isFinite(run.fontSize)) css.push(`font-size:${run.fontSize}pt`);
+		if (css.length) html = `<span style="${css.join(';')}">${html}</span>`;
+	}
 	if (run.verticalAlign === 'superscript') html = `<sup>${html}</sup>`;
 	else if (run.verticalAlign === 'subscript') html = `<sub>${html}</sub>`;
 	if (run.strike) html = `<s>${html}</s>`;
@@ -32,8 +39,11 @@ function runHtml(run: TextRun): string {
 }
 
 /** The HTML of runs, for an inline control. */
-export const runsHtml = (runs: readonly TextRun[]): string =>
-	runs.filter(shown).map(runHtml).join('');
+export const runsHtml = (runs: readonly TextRun[], typography = false): string =>
+	runs
+		.filter(shown)
+		.map((run) => runHtml(run, typography))
+		.join('');
 
 function listKind(model: DocumentModel, paragraph: Paragraph): 'ul' | 'ol' {
 	const numbering = paragraph.numbering;
@@ -46,16 +56,20 @@ function listKind(model: DocumentModel, paragraph: Paragraph): 'ul' | 'ol' {
 	return level && level.numFmt === 'bullet' ? 'ul' : 'ol';
 }
 
-function paragraphHtml(paragraph: Paragraph): string {
+function paragraphHtml(paragraph: Paragraph, typography: boolean): string {
 	const heading = /^Heading([1-6])$/.exec(paragraph.style ?? '')?.[1];
 	const tag = heading ? `h${heading}` : 'p';
 	const align =
 		paragraph.align && paragraph.align !== 'left' ? ` style="text-align:${paragraph.align}"` : '';
-	return `<${tag}${align}>${runsHtml(paragraph.runs)}</${tag}>`;
+	return `<${tag}${align}>${runsHtml(paragraph.runs, typography)}</${tag}>`;
 }
 
 /** The HTML of blocks, for a block, cell or row control. */
-export function blocksHtml(blocks: readonly Block[], model: DocumentModel): string {
+export function blocksHtml(
+	blocks: readonly Block[],
+	model: DocumentModel,
+	typography = false,
+): string {
 	let html = '';
 	const open: { tag: 'ul' | 'ol'; level: number }[] = [];
 	const close = (level: number) => {
@@ -70,7 +84,7 @@ export function blocksHtml(blocks: readonly Block[], model: DocumentModel): stri
 						`<tr>${row
 							.map((cell) => {
 								const span = (cell.gridSpan ?? 1) > 1 ? ` colspan="${cell.gridSpan}"` : '';
-								return `<td${span}>${blocksHtml(cellBlocks(cell), model)}</td>`;
+								return `<td${span}>${blocksHtml(cellBlocks(cell), model, typography)}</td>`;
 							})
 							.join('')}</tr>`,
 				)
@@ -80,7 +94,7 @@ export function blocksHtml(blocks: readonly Block[], model: DocumentModel): stri
 		const numbering = block.numbering;
 		if (!numbering) {
 			close(0);
-			html += paragraphHtml(block);
+			html += paragraphHtml(block, typography);
 			continue;
 		}
 		close(numbering.level + 1);
@@ -89,7 +103,7 @@ export function blocksHtml(blocks: readonly Block[], model: DocumentModel): stri
 			open.push({ tag, level: numbering.level });
 			html += `<${tag}>`;
 		}
-		html += `<li>${runsHtml(block.runs)}</li>`;
+		html += `<li>${runsHtml(block.runs, typography)}</li>`;
 	}
 	close(0);
 	return html;

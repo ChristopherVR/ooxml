@@ -71,10 +71,12 @@ import { readPlaceholderTexts } from './glossary';
 import { readGlossaryEntries } from './glossary-document';
 import { readPackageProperties } from './package-properties';
 import { LiteDocument, parseReadOnlyXml } from '../xml/lite';
+import { officeFileExtension } from '../opc/vba-content-types';
 
 export interface PackageContext {
 	original: Uint8Array;
 	mainPart: string;
+	packageExtension?: LoadedDocument['packageExtension'];
 	strict?: true;
 	/** The limits the package was opened under, which its saves reopen it with. */
 	zipLimits: ZipLimits;
@@ -178,6 +180,10 @@ export async function readPackage(
 		{
 			mainPart,
 			mainType: contentTypeForPart(drawings.contentTypes, mainPart),
+			declaredTypes: [
+				...drawings.contentTypes.defaults.values(),
+				...drawings.contentTypes.overrides.values(),
+			],
 			relationships: drawings.rels.values(),
 			root: parseRelationships(await zip.file('_rels/.rels')?.async('string')).values(),
 			names: mediaParts,
@@ -469,9 +475,12 @@ export async function readPackage(
 		}
 	}
 	if (vba.warning) model.warnings.push(vba.warning);
+	const extension = officeFileExtension(contentTypeForPart(drawings.contentTypes, mainPart));
 	const context: PackageContext = {
 		original,
 		mainPart,
+		packageExtension:
+			extension === 'dotx' || extension === 'dotm' || extension === 'docm' ? extension : 'docx',
 		...(strict ? { strict: true } : {}),
 		zipLimits: limits.zip,
 		sourceXml,
@@ -495,6 +504,7 @@ export async function loadDocx(
 	return {
 		model,
 		media,
+		packageExtension: context.packageExtension ?? 'docx',
 		...(vba ? { vba } : {}),
 		vbaProject: async () =>
 			vba?.hasProject

@@ -33,6 +33,8 @@ import { capCompensatedDashArray, dashPatternUnits } from '../drawingml/dash-pat
 import { appendSvg, createSvg, setSvgAttributes } from '../drawingml/svg-elements';
 import { appendShapeEffectFilter } from '../drawingml/shape-effect-filter';
 import { appendShapeReflection } from '../drawingml/shape-reflection';
+import { resolveChartGradient } from '../drawingml/gradient-definition';
+import { shapeGradient } from '../drawingml/svg-shape-gradient';
 import { buildXml, parseXml, type XmlElement } from '../xml/index';
 import { wordShapeExtentPx } from './drawing-units';
 import { EMU_PER_PIXEL } from './units';
@@ -52,7 +54,7 @@ function linePaint(fill: DrawingFill | undefined, theme?: ThemeCatalog): string 
 	return DEFAULT_SHAPE_LINE;
 }
 
-/** The paint of a fill: a CSS colour, or `none`. A gradient takes its first stop. */
+/** Flat fallback for text contrast and shapes without drawable area. */
 function fillPaint(fill: DrawingFill | undefined, theme?: ThemeCatalog): string {
 	if (!fill) return DEFAULT_SHAPE_FILL;
 	if (fill.kind === 'none') return 'none';
@@ -96,6 +98,13 @@ function resolvedShapeLine(spec: ShapeSpec, theme?: ThemeCatalog): DrawingLine |
 		theme?.formatScheme && resolveThemeLineStyle(theme.formatScheme, ref.index, ref.color);
 	const fallback = ref.color ? { fill: { kind: 'solid' as const, color: ref.color } } : undefined;
 	return { ...(themed ?? fallback), ...spec.line };
+}
+
+export function shapeUsesGradient(spec: ShapeSpec, theme?: ThemeCatalog): boolean {
+	return (
+		resolvedShapeFill(spec, theme)?.kind === 'gradient' ||
+		resolvedShapeLine(spec, theme)?.fill?.kind === 'gradient'
+	);
 }
 
 /** The paint a shape ends up with, with Word's default style behind whatever the shape sets. */
@@ -318,14 +327,29 @@ function appendShapeContent(
 	const placement = transform ? appendSvg(parent, 'g', { transform }) : parent;
 	const group = appendSvg(placement, 'g', hasEffects ? { filter: `url(#${filterId})` } : {});
 	const look = shapeAppearance(spec, theme);
+	const gradient = (fill: DrawingFill | undefined, outline: boolean) => {
+		if (fill?.kind !== 'gradient') return;
+		const palette = diagramColorTheme(theme);
+		return shapeGradient(
+			defs,
+			`${idPrefix}-${outline ? 'outline' : 'fill'}`,
+			resolveChartGradient(fill, (color) => resolveDrawingColor(color, palette)),
+			{ width: w, height: h, ...(spec.preset === 'rect' && { shape: 'rect' as const }) },
+			outline,
+		);
+	};
+	const field = look.fill !== 'none' ? gradient(resolvedShapeFill(spec, theme), false) : undefined;
+	const outline = gradient(resolvedShapeLine(spec, theme)?.fill, true);
 	for (const path of geometry.paths) {
 		const rectangle = spec.preset === 'rect' && !customPaths && w >= 1 && h >= 1;
 		const groupedRectangle = grouped && rectangle;
+		const filled = !geometry.fillNone && path.fill !== 'none';
+		if (filled) field?.clip?.(group, path.d, !!spec.vmlPaths);
 		appendSvg(group, groupedRectangle ? 'rect' : 'path', {
 			...(groupedRectangle ? { width: w, height: h } : { d: path.d }),
-			...(rectangle && !grouped && { 'data-word-rectangle': `${w} ${h}` }),
-			fill: geometry.fillNone || path.fill === 'none' ? 'none' : look.fill,
-			stroke: path.stroke === false ? 'none' : look.stroke,
+			...(rectangle && !grouped && !field && !outline && { 'data-word-rectangle': `${w} ${h}` }),
+			fill: filled ? (field?.paint ?? look.fill) : 'none',
+			stroke: path.stroke === false ? 'none' : (outline?.paint ?? look.stroke),
 			'stroke-width': look.strokeWidthPx,
 			'stroke-linejoin': look.strokeJoin,
 			...(spec.vmlPaths

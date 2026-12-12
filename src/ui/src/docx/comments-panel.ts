@@ -8,6 +8,8 @@ export interface CommentsPanelOptions {
 	getModel: () => DocumentModel;
 	canAdd: () => boolean;
 	canEdit?: () => boolean;
+	currentAuthor?: () => string;
+	onEdit?: (id: string, previous: string, text: string) => void;
 	/** Whether a thread may be resolved or reopened, and a comment deleted (comment ids). */
 	canResolve?: (id: string) => boolean;
 	canDelete?: (id: string) => boolean;
@@ -36,6 +38,8 @@ export function wordCommentThreads(comments: readonly Comment[]): OfficeCommentT
 		id: comment.id,
 		author: comment.author,
 		text: comment.text,
+		...(comment.textReadOnly || comment.contentXml ? { textReadOnly: true } : {}),
+		...(comment.displayRuns && { displayRuns: comment.displayRuns }),
 		...(comment.initials ? { initials: comment.initials } : {}),
 		...(comment.date ? { created: comment.date } : {}),
 	});
@@ -60,6 +64,10 @@ function labels(locale: EditorLocale): Partial<OfficeCommentsLabels> {
 		newComment: t('New comment'),
 		add: t('Add comment'),
 		reply: t('Reply'),
+		edit: t('Edit comment'),
+		save: t('Save'),
+		cancel: t('Cancel'),
+		editConflict: t('This comment changed. Copy your draft before cancelling.'),
 		resolve: t('Resolve'),
 		reopen: t('Reopen'),
 		resolved: t('Resolved'),
@@ -90,6 +98,13 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 	panel.addEventListener('comment-reply', (event) =>
 		options.onReply(detail(event).threadId, detail(event).text),
 	);
+	panel.addEventListener('comment-edit', (event) => {
+		const { commentId, threadId, text } = detail(event);
+		const thread = panel.threads.find((item) => item.id === threadId);
+		const comment = thread?.comments.find((item) => item.id === commentId);
+		if (comment && !comment.textReadOnly && comment.author === panel.currentAuthor)
+			options.onEdit?.(comment.id, comment.text, text);
+	});
 	panel.addEventListener('thread-resolve', (event) =>
 		options.onResolve(detail(event).threadId, true),
 	);
@@ -108,6 +123,7 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 	}
 	function refresh() {
 		panel.readOnly = !(options.canEdit?.() ?? true);
+		panel.currentAuthor = options.onEdit ? (options.currentAuthor?.() ?? null) : null;
 		panel.addDisabled = !options.canAdd();
 		panel.canResolve = options.canResolve ? (thread) => options.canResolve!(thread.id) : null;
 		panel.canDelete = options.canDelete

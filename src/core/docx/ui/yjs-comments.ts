@@ -3,7 +3,7 @@ import type { CollabSession } from '../../collab/index';
 import type { Comment } from '../model';
 import type { EditorView } from 'prosemirror-view';
 import { ySyncPluginKey } from 'y-prosemirror';
-import { addComment } from './comment-commands';
+import { addComment, editCommentText } from './comment-commands';
 import type { CommentThreadStore } from './comment-lifecycle';
 import { WordYjsInlineCommentAnchors } from './yjs-inline-comment-anchors';
 
@@ -95,6 +95,15 @@ export class WordYjsComments {
 		return this.change(() => this.records.set(id, { id, parentId, author, text }));
 	}
 
+	edit(id: string, author: string, previous: string, text: string): boolean {
+		const current = this.records.get(id);
+		if (!current || this.deleted.get(id)) return false;
+		const rootId = current.parentId ?? id;
+		if (this.deleted.get(rootId) || !this.records.has(rootId)) return false;
+		const changed = editCommentText(current, author, previous, text);
+		return !!changed && this.change(() => this.records.set(id, changed));
+	}
+
 	resolve(id: string, resolved: boolean): boolean {
 		const root = this.records.get(id);
 		if (!root || root.parentId || this.deleted.get(id)) return false;
@@ -109,7 +118,7 @@ export class WordYjsComments {
 	threadStore(newId?: (kind: string) => string): CommentThreadStore {
 		return {
 			threads: () => (this.writable() ? this.all() : undefined),
-			commit: (next, previous) => {
+			commit: (next, previous, paste) => {
 				if (!this.writable() || !this.session.canWrite()) return;
 				const kept = new Set(next.map((comment) => comment.id));
 				const known = new Set(previous.map((comment) => comment.id));
@@ -119,6 +128,9 @@ export class WordYjsComments {
 						if (known.has(comment.id) || this.records.has(comment.id)) continue;
 						const { resolved, ...record } = comment;
 						this.records.set(comment.id, record);
+						const positions = paste?.positions.get(comment.id);
+						if (paste && positions && this.inlineEnabled())
+							this.inlineAnchors.addPasted(paste.state, comment.id, positions);
 						if (resolved !== undefined) this.resolved.set(comment.id, resolved);
 					}
 				});

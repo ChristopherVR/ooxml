@@ -3,7 +3,9 @@ import {
 	createDocument,
 	type Block,
 	type LoadedDocument,
+	type Paragraph,
 	type PendingMediaPart,
+	type TableCell,
 	type TextRun,
 } from '../model';
 import type { HeaderFooterContent, SectionProperties } from '../section-model';
@@ -27,6 +29,17 @@ export class ImportedDocument {
 
 	id(): string {
 		return `import${++this.nextId}`;
+	}
+
+	/** Preserve the order of paragraphs and nested tables. Word requires a
+	 * final paragraph even in a cell whose only content is another table. */
+	tableCell(blocks: Block[]): TableCell {
+		if (blocks.at(-1)?.type !== 'paragraph')
+			blocks.push({ type: 'paragraph', id: this.id(), runs: [{ text: '' }] });
+		const paragraphs = blocks.filter((block): block is Paragraph => block.type === 'paragraph');
+		return paragraphs.length === blocks.length
+			? { paragraphs }
+			: { paragraphs, sourceBlocks: blocks };
 	}
 
 	note(kind: 'footnote' | 'endnote', blocks: Block[]): TextRun {

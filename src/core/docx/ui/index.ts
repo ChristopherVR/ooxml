@@ -1,5 +1,6 @@
 export * from './backstage-focus';
 export * from './break-note-schema';
+export * from './ruby-schema';
 export * from './collaboration-authority';
 export * from './collaboration-identity';
 export * from './collaboration-protocol';

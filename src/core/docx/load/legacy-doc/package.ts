@@ -7,6 +7,7 @@ import { buildRelationshipsXml, RELATIONSHIP_TYPES } from '../../../opc/index';
 import { BlockWriter } from './blocks';
 import { Conversion, PartRelationships } from './context';
 import { numberingPart } from './numbering-part';
+import type { EmbeddedObjects } from './objects';
 import { SectionWriter } from './sections';
 import { stylesPart } from './styles-part';
 import { el, esc, ROOT_NAMESPACES, XML_DECLARATION } from './xml';
@@ -14,6 +15,7 @@ import { el, esc, ROOT_NAMESPACES, XML_DECLARATION } from './xml';
 const CONTENT_TYPES = {
 	document: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml',
 	styles: 'application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml',
+	fontTable: 'application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml',
 	numbering: 'application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml',
 	settings: 'application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml',
 	header: 'application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml',
@@ -29,6 +31,7 @@ const IMAGE_TYPES: Record<string, string> = {
 	emf: 'image/x-emf',
 	wmf: 'image/x-wmf',
 	tiff: 'image/tiff',
+	pict: 'image/x-pict',
 };
 const SEPARATOR_PARAGRAPH = (inner: string) =>
 	`<w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r>${inner}</w:r></w:p>`;
@@ -40,6 +43,36 @@ interface PackagePart {
 	rels?: PartRelationships;
 }
 
+function noteStories(model: DocModel, kind: 'footnote' | 'endnote') {
+	const separators = model.noteSeparators;
+	const notes = kind === 'footnote' ? model.footnotes : model.endnotes;
+	const notice = separators?.[`${kind}ContinuationNotice`];
+	return [
+		{
+			type: 'separator',
+			id: -1,
+			story: separators?.[`${kind}Separator`],
+			fallback: SEPARATOR_PARAGRAPH('<w:separator/>'),
+		},
+		{
+			type: 'continuationSeparator',
+			id: 0,
+			story: separators?.[`${kind}ContinuationSeparator`],
+			fallback: SEPARATOR_PARAGRAPH('<w:continuationSeparator/>'),
+		},
+		...(notice?.blocks.length && notice.cpEnd > notice.cpStart
+			? [
+					{
+						type: 'continuationNotice',
+						id: notes.reduce((max, note) => Math.max(max, note.id + 1), 0) + 1,
+						story: notice,
+						fallback: '',
+					},
+				]
+			: []),
+	];
+}
+
 function noteParts(
 	kind: 'footnote' | 'endnote',
 	notes: readonly DocModelNote[],
@@ -49,14 +82,13 @@ function noteParts(
 	if (notes.length === 0) return undefined;
 	const rels = new PartRelationships();
 	const tag = `w:${kind}`;
-	let body =
-		el(tag, { 'w:type': 'separator', 'w:id': -1 }, SEPARATOR_PARAGRAPH('<w:separator/>')) +
-		el(
-			tag,
-			{ 'w:type': 'continuationSeparator', 'w:id': 0 },
-			SEPARATOR_PARAGRAPH('<w:continuationSeparator/>'),
-		);
+	let body = '';
 	conversion.forPart(rels, () => {
+		for (const { type, id, story, fallback } of noteStories(conversion.model, kind)) {
+			const content =
+				story?.blocks.length && story.cpEnd > story.cpStart ? writer.storyXml(story) : fallback;
+			body += el(tag, { 'w:type': type, 'w:id': id }, content);
+		}
 		for (const note of notes) body += el(tag, { 'w:id': note.id + 1 }, writer.storyXml(note.story));
 	});
 	return {
@@ -93,15 +125,37 @@ function commentsPart(conversion: Conversion, writer: BlockWriter): PackagePart 
 	};
 }
 
+/** Font fallback and symbol encoding belong to the family, across all stories. */
+function fontTablePart(model: DocModel): string | undefined {
+	const families = ['auto', 'roman', 'swiss', 'modern', 'script', 'decorative'];
+	const pitches = ['default', 'fixed', 'variable'];
+	const seen = new Set<string>();
+	let body = '';
+	for (const font of model.fonts) {
+		const key = font.name.trim().toLowerCase();
+		if (!key || seen.has(key)) continue;
+		seen.add(key);
+		const charset = font.charset.toString(16).toUpperCase().padStart(2, '0');
+		const properties =
+			el('w:charset', { 'w:val': charset }) +
+			el('w:family', { 'w:val': families[font.family] ?? 'auto' }) +
+			(font.trueType ? '' : el('w:notTrueType')) +
+			el('w:pitch', { 'w:val': pitches[font.pitch] ?? 'default' });
+		body += el('w:font', { 'w:name': font.name }, properties);
+	}
+	return body ? `${XML_DECLARATION}<w:fonts ${ROOT_NAMESPACES}>${body}</w:fonts>` : undefined;
+}
+
 function settingsPart(model: DocModel): string {
 	let inner = '';
 	if (model.properties.defaultTabStopTwips)
 		inner += el('w:defaultTabStop', { 'w:val': model.properties.defaultTabStopTwips });
 	if (model.facingPages) inner += el('w:evenAndOddHeaders');
-	if (model.footnotes.length > 0)
-		inner += `<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>`;
-	if (model.endnotes.length > 0)
-		inner += `<w:endnotePr><w:endnote w:id="-1"/><w:endnote w:id="0"/></w:endnotePr>`;
+	for (const kind of ['footnote', 'endnote'] as const) {
+		if (!model[`${kind}s`].length) continue;
+		const refs = noteStories(model, kind).map(({ id }) => el(`w:${kind}`, { 'w:id': id }));
+		inner += el(`w:${kind}Pr`, {}, refs.join(''));
+	}
 	return `${XML_DECLARATION}<w:settings ${ROOT_NAMESPACES}>${inner}</w:settings>`;
 }
 
@@ -111,8 +165,11 @@ export interface ConvertedDocx {
 }
 
 /** Converts a read .doc model into a .docx package. */
-export async function buildDocxPackage(model: DocModel): Promise<ConvertedDocx> {
-	const conversion = new Conversion(model);
+export async function buildDocxPackage(
+	model: DocModel,
+	objects?: EmbeddedObjects,
+): Promise<ConvertedDocx> {
+	const conversion = new Conversion(model, objects);
 	const documentRels = conversion.rels;
 	const sections = new SectionWriter(conversion);
 	const lastSection = model.sections.length - 1;
@@ -137,6 +194,15 @@ export async function buildDocxPackage(model: DocModel): Promise<ConvertedDocx> 
 	];
 	documentRels.add(RELATIONSHIP_TYPES.styles, 'styles.xml');
 	documentRels.add(RELATIONSHIP_TYPES.settings, 'settings.xml');
+	const fontTable = fontTablePart(model);
+	if (fontTable) {
+		parts.push({
+			path: 'word/fontTable.xml',
+			xml: fontTable,
+			contentType: CONTENT_TYPES.fontTable,
+		});
+		documentRels.add(RELATIONSHIP_TYPES.fontTable, 'fontTable.xml');
+	}
 	const numbering = numberingPart(conversion);
 	if (numbering) {
 		parts.push({
@@ -198,6 +264,10 @@ export async function buildDocxPackage(model: DocModel): Promise<ConvertedDocx> 
 		}
 	}
 	for (const [name, data] of conversion.media.files) zip.file(`word/${name}`, data);
+	for (const [name, data] of objects?.files ?? []) {
+		types += `<Override PartName="/word/${name}" ContentType="application/vnd.openxmlformats-officedocument.oleObject"/>`;
+		zip.file(`word/${name}`, data);
+	}
 	zip.file(
 		'[Content_Types].xml',
 		`${XML_DECLARATION}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${types}</Types>`,

@@ -1,11 +1,47 @@
 import { mergeOpcSnapshots, type SnapshotMergeResult } from '../opc/merge-snapshots';
 import { mergeXmlThreeWay } from '../xml/merge-three-way';
+import { decodeXmlPartText } from '../xml/decode';
 import { NS } from '../xml/namespaces';
+import { normalizeNamespaceUri } from '../xml/strict-namespace-map';
+import { RPR_ORDER, SECTPR_ORDER } from './element-order';
+import { PPR_ORDER } from './tab-stops';
+import { CELL_BORDER_ORDER, CELL_ORDER, ROW_ORDER, TABLE_ORDER } from './write-table-properties';
 
 const WORD_2010 = 'http://schemas.microsoft.com/office/word/2010/wordml';
 const TEXT_PART =
 	/^word\/(?:document|header\d*|footer\d*|footnotes|endnotes|comments|styles)\.xml$/u;
-const POSITIONAL = new Set(['body', 'p', 'r', 'hyperlink', 'sdtContent', 'tbl', 'tr', 'tc']);
+const POSITIONAL = new Set([
+	'body',
+	'p',
+	'r',
+	'hyperlink',
+	'sdtContent',
+	'tbl',
+	'tr',
+	'tc',
+	'hdr',
+	'ftr',
+	'footnote',
+	'endnote',
+	'comment',
+	'txbxContent',
+]);
+const propertyOrders = new Map<string, readonly (string | readonly string[])[]>([
+	['rPr', RPR_ORDER],
+	['pPr', PPR_ORDER],
+	['sectPr', SECTPR_ORDER],
+	['tblPr', TABLE_ORDER],
+	['trPr', ROW_ORDER],
+	['tcPr', CELL_ORDER],
+	['tcBorders', CELL_BORDER_ORDER],
+]);
+const word = (node: Element) => normalizeNamespaceUri(node.namespaceURI ?? '') === NS.w;
+
+function childOrder(element: Element, parent: Element): number | undefined {
+	if (!word(element) || !word(parent)) return;
+	const index = propertyOrders.get(parent.localName)?.indexOf(element.localName);
+	return index !== undefined && index >= 0 ? index : undefined;
+}
 const IDS: Readonly<Record<string, string>> = {
 	comment: 'id',
 	footnote: 'id',
@@ -14,14 +50,14 @@ const IDS: Readonly<Record<string, string>> = {
 };
 
 function keyElement(element: Element): string | undefined {
-	if (element.namespaceURI !== NS.w) return undefined;
+	if (!word(element)) return undefined;
 	if (element.localName === 'p') {
 		const id = element.getAttributeNS(WORD_2010, 'paraId');
 		return id ? `paragraph:${id}` : undefined;
 	}
-	const attribute = IDS[element.localName];
+	const attribute = Object.hasOwn(IDS, element.localName) ? IDS[element.localName] : undefined;
 	if (!attribute) return undefined;
-	const id = element.getAttributeNS(NS.w, attribute);
+	const id = element.getAttributeNS(element.namespaceURI, attribute);
 	return id ? `${element.localName}:${id}` : undefined;
 }
 
@@ -43,17 +79,22 @@ export function mergeDocxSnapshots(
 					status: 'unresolved',
 					issues: [`Concurrent unsupported DOCX part: ${input.path}`],
 				};
-			const decoder = new TextDecoder();
 			const result = mergeXmlThreeWay(
-				decoder.decode(input.base),
-				decoder.decode(input.local),
-				decoder.decode(input.remote),
+				decodeXmlPartText(input.base, true),
+				decodeXmlPartText(input.local, true),
+				decodeXmlPartText(input.remote, true),
 				{
 					keyElement,
-					allowPositional: (parent) =>
-						parent.namespaceURI === NS.w && POSITIONAL.has(parent.localName),
+					childOrder,
+					propertyGroup: (element) =>
+						word(element) &&
+						element.localName !== 'sectPr' &&
+						propertyOrders.has(element.localName),
+					allowPositional: (parent) => word(parent) && POSITIONAL.has(parent.localName),
+					allowResize: (_parent, child) =>
+						word(child) && (child.localName === 'p' || child.localName === 'r'),
 					allowText: (element) =>
-						(element.namespaceURI === NS.w || element.namespaceURI === NS.a) &&
+						(word(element) || normalizeNamespaceUri(element.namespaceURI ?? '') === NS.a) &&
 						element.localName === 't',
 				},
 			);

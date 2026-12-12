@@ -1,12 +1,12 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Page borders (`w:sectPr/w:pgBorders`): parsed into the section model and patched back side by
 // side, so art borders and other attributes the model does not edit stay as they were.
-import type { PageBorders, PageBorderSide } from './section-model';
+import type { PageBorders } from './section-model';
 import { borderSide } from './table-borders';
 import { orderChildren } from './element-order';
 import { parseUnsignedInteger } from './simple-types';
-import { fractionToThemeByte } from './theme-color';
-import { children, first, getW, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
+import { patchBorderSide } from './table-defaults';
+import { children, first, getW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 const SIDES = ['top', 'left', 'bottom', 'right'] as const;
 const ATTRIBUTES = ['offsetFrom', 'display', 'zOrder'] as const;
@@ -38,22 +38,6 @@ export function parsePageBorders(element: XmlElement | undefined): PageBorders |
 	return result;
 }
 
-function buildSide(doc: XmlDocument, name: string, side: PageBorderSide): XmlElement {
-	const edge = makeW(doc, name);
-	setW(edge, 'val', side.style ?? 'single');
-	setW(edge, 'sz', String(side.sizeEighthPoints ?? 4));
-	setW(edge, 'space', String(side.spacePoints ?? 24));
-	setW(edge, 'color', side.color ? side.color.replace(/^#/, '').toUpperCase() : 'auto');
-	if (side.themeColor) {
-		setW(edge, 'themeColor', side.themeColor);
-		if (side.themeTint !== undefined) setW(edge, 'themeTint', fractionToThemeByte(side.themeTint));
-		if (side.themeShade !== undefined)
-			setW(edge, 'themeShade', fractionToThemeByte(side.themeShade));
-	}
-	if (side.art) setW(edge, 'art', side.art);
-	return edge;
-}
-
 /**
  * Makes `sectPr`'s `w:pgBorders` match `next`, rewriting only the sides and attributes that differ
  * from `base`. `create` places a newly needed element in schema order.
@@ -73,9 +57,15 @@ export function patchPageBorders(
 	const element = create(doc, sectPr, 'pgBorders');
 	for (const side of SIDES) {
 		if (JSON.stringify(next[side]) === JSON.stringify(base?.[side])) continue;
-		for (const old of children(element, side)) element.removeChild(old);
 		const value = next[side];
-		if (value) element.appendChild(buildSide(doc, side, value));
+		const edge = patchBorderSide(
+			doc,
+			element,
+			side,
+			value && { ...value, spacePoints: value.spacePoints ?? 24 },
+		);
+		if (edge && value?.art) setW(edge, 'art', value.art);
+		else edge?.removeAttributeNS(WORD_NS, 'art');
 	}
 	for (const name of ATTRIBUTES) {
 		if (next[name] === base?.[name]) continue;

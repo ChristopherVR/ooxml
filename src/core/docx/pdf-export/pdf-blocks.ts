@@ -5,6 +5,7 @@
  * vertically, clipped to the cell. Coordinates are CSS pixels, y down. DOM-free.
  */
 import {
+	borderShadowRects,
 	cellTextFrameTransform,
 	cellVerticalOffset,
 	paragraphBorderBands,
@@ -16,6 +17,7 @@ import {
 	type LayoutParagraphBox,
 	type LayoutParagraphFrame,
 	type LayoutTableBox,
+	type ParagraphShadowRect,
 } from '../layout/index';
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfHooks } from './pdf-hooks';
@@ -196,6 +198,23 @@ function paintPageParagraphRule(
 	return true;
 }
 
+export function paintBorderShadows(
+	page: PdfVectorPage,
+	left: number,
+	y: number,
+	rects: readonly ParagraphShadowRect[],
+): void {
+	for (const rect of rects)
+		drawBorder(
+			page,
+			{ widthPx: rect.heightPx, style: 'solid', color: rect.color },
+			left + rect.xPx,
+			y + rect.yPx,
+			rect.widthPx,
+			true,
+		);
+}
+
 /** Shading and borders inside a box `frame.widthPx` wide and `height` tall (a CSS border box). */
 export function paragraphFrame(
 	page: PdfVectorPage,
@@ -216,15 +235,7 @@ export function paragraphFrame(
 		const border = frame.borders[side];
 		if (border) borders[side] = !quantize || border.compound ? border : deviceBorder(border);
 	}
-	for (const rect of paragraphShadowRects({ ...frame, borders }, height))
-		drawBorder(
-			page,
-			{ widthPx: rect.heightPx, style: 'solid', color: rect.color },
-			left + rect.xPx,
-			y + rect.yPx,
-			rect.widthPx,
-			true,
-		);
+	paintBorderShadows(page, left, y, paragraphShadowRects({ ...frame, borders }, height));
 	for (const side of ['top', 'bottom', 'left', 'right'] as const) {
 		const line = borders[side];
 		if (!line) continue;
@@ -511,9 +522,22 @@ export function paintParagraph(
 				const { object } = fragment;
 				if (object.inlineText) {
 					const { hooks: _hooks, ...inlinePainter } = painter;
+					const rotated = object.inlineText.rotation === 270;
+					if (rotated) {
+						page.save();
+						page.concat([0, -1, 1, 0, left, top + object.heightPx]);
+					}
 					for (const block of object.inlineText.blocks)
 						if (block.kind === 'paragraph')
-							paintParagraph(inlinePainter, block, left, top, false, true);
+							paintParagraph(
+								inlinePainter,
+								block,
+								rotated ? 0 : left,
+								rotated ? 0 : top,
+								false,
+								true,
+							);
+					if (rotated) page.restore();
 					text.paragraphXPx = x;
 				} else {
 					const picture =
@@ -774,6 +798,8 @@ function paintTable(
 			const width = geometry.widthPx;
 			const height = row.heightPx;
 			const borders = geometry.borders;
+			if (borders?.right?.shadow || borders?.bottom?.shadow)
+				paintBorderShadows(page, x, rowY, borderShadowRects(borders, width, height));
 			const lastCell = cellIndex === row.cells.length - 1;
 			const pageHeight = painter.pageHeightPx;
 			const pageCoordinates = pageHeight && withText && !painter.text.origin;

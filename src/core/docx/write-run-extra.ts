@@ -3,6 +3,7 @@ import type { TextRun } from './model';
 import { children, makeW, type XmlDocument, type XmlElement, WORD_NS } from './xml';
 import { fractionToThemeByte } from './theme-color';
 import { runPropertyChanged } from './run-properties';
+import { writeEastAsianLayout } from './east-asian-layout';
 
 function setAttribute(element: XmlElement, local: string, value: string): void {
 	element.setAttributeNS(WORD_NS, `w:${local}`, value);
@@ -49,6 +50,7 @@ export function setExtendedRunProperties(
 	if (changed('vanish')) setToggle(doc, props, 'vanish', run.vanish);
 	for (const [key, local] of [
 		['textScalePercent', 'w'],
+		['emphasis', 'em'],
 		['kerningHalfPoints', 'kern'],
 		['positionHalfPoints', 'position'],
 	] as const) {
@@ -58,6 +60,19 @@ export function setExtendedRunProperties(
 		const element = makeW(doc, local);
 		setAttribute(element, 'val', String(run[key]));
 		props.appendChild(element);
+	}
+	if (changed('eastAsianLayout')) {
+		removeChildren(props, 'eastAsianLayout');
+		if (run.eastAsianLayout) props.appendChild(writeEastAsianLayout(doc, run.eastAsianLayout));
+	}
+	if (changed('fitText')) {
+		removeChildren(props, 'fitText');
+		if (run.fitText) {
+			const fit = makeW(doc, 'fitText');
+			setAttribute(fit, 'val', String(run.fitText.widthTwips));
+			if (run.fitText.id !== undefined) setAttribute(fit, 'id', String(run.fitText.id));
+			props.appendChild(fit);
+		}
 	}
 	if (changed('characterSpacingTwips')) {
 		removeChildren(props, 'spacing');

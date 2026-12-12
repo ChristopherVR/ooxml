@@ -99,7 +99,7 @@ export async function finishWorkflow(
 	else if (destination === 'print') print(result.document);
 	else {
 		const name = (core.shell.chrome?.fileName ?? 'Document').replace(/\.[^./\\]+$/, '');
-		const bytes = await saveEditorModel(core, result.document);
+		const bytes = await saveEditorModel(core, result.document, 'merged');
 		if (current()) openMergedDocument(core.element, bytes, `${name}-merged.docx`);
 	}
 }

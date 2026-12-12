@@ -137,6 +137,7 @@ const STRUCTURE = [
 	'noteReference',
 	'noteMark',
 	'noteSeparator',
+	'ruby',
 	'equation',
 	'image',
 ] as const;
@@ -199,7 +200,7 @@ export function replaceFieldResult(
 	text: string,
 	charFormat: boolean,
 ): TextRun[] | undefined {
-	if (field.resultless) return undefined;
+	if (field.resultless || field.runs.some((at) => runs[at]?.ruby)) return undefined;
 	const current = field.runs.map((at) => runs[at]!.text).join('') === text;
 	const next = [...runs];
 	const [first, ...rest] = field.runs;

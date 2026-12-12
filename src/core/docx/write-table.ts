@@ -4,7 +4,7 @@ import {
 	patchTableFloating,
 	patchTableWritten,
 } from './write-table-extra-properties';
-import { writeNestedTables } from './write-nested-tables';
+import { writeNestedTables, type TableWriter } from './write-nested-tables';
 import { expectDefined } from './expect-defined';
 import type { Paragraph, Table, TableCell } from './model';
 import {
@@ -93,8 +93,10 @@ export function writeTable(
 	if (base && deepEqual(table, base)) return node;
 	// The model read legacy horizontal merges as gridSpan cells; an edited table is written so too.
 	normalizeHorizontalMerges(node);
+	const nestedWriter: TableWriter = (d, child, element, original, writer) =>
+		writeTable(d, child, element, original, writer, true, rows);
 	if (base && hasMergedRows(table, rows))
-		return writeMergedRows(doc, table, node, base, writeParagraph, rows);
+		return writeMergedRows(doc, table, node, base, writeParagraph, rows, nestedWriter);
 	// Merged tables, tables nested in a cell, edits that merge or split cells and edits that leave
 	// rows short of the grid restructure through the merge-aware writer; plain rectangular tables
 	// keep the row and column writer below.
@@ -113,7 +115,7 @@ export function writeTable(
 	) {
 		assertNoDescriptorEdits(table, base, true);
 		return writeRestructuredTable(doc, table, node, base, writeParagraph, (d, tc, cell, before) =>
-			writeNestedTables(d, tc, cell, before, writeParagraph, writeTable),
+			writeNestedTables(d, tc, cell, before, writeParagraph, nestedWriter),
 		);
 	}
 	assertNoDescriptorEdits(table, base);
@@ -250,7 +252,7 @@ export function writeTable(
 			});
 			// A block control around a cell's paragraphs follows the model as in the body.
 			placeCellParagraphs(doc, tc, flatParagraphs, cell.paragraphs, nextParagraphs);
-			writeNestedTables(doc, tc, cell, source?.model, writeParagraph, writeTable);
+			writeNestedTables(doc, tc, cell, source?.model, writeParagraph, nestedWriter);
 			return tc;
 		});
 		replaceSlots(tr, oldCells, nextCells);

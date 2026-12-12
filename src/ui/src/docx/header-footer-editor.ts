@@ -18,6 +18,8 @@ import { keyboardCaretPlugin } from './keyboard-caret';
 import { renderStoryPreview } from './story-render';
 import type { PictureSource } from './picture-paint';
 import { translateUiText } from './localization';
+import { wordPastePlugin } from './word-paste';
+import { PasteController, pasteOptionsPlugin } from './paste-options';
 
 export type HeaderFooterSlotName = 'default' | 'first' | 'even';
 
@@ -84,6 +86,7 @@ export function openBlocksEditor(
 	options: InlineEditorOptions = {},
 ): void {
 	let model = { ...createDocument(), blocks: structuredClone(blocks) };
+	const paste = new PasteController();
 	const host = document.createElement('div');
 	host.className = 'dve-header-footer-editor';
 	body.replaceChildren(host);
@@ -95,6 +98,12 @@ export function openBlocksEditor(
 				history(),
 				browserClickCountPlugin(),
 				keyboardCaretPlugin(),
+				wordPastePlugin(
+					() => options.contextModel?.() ?? model,
+					() => (paste.option === 'merge' ? 'merge' : 'source'),
+					() => paste.payload?.pictures,
+				),
+				pasteOptionsPlugin(paste),
 				...(options.history
 					? [
 							keymap({

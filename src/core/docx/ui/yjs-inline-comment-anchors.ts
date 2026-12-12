@@ -69,6 +69,19 @@ export class WordYjsInlineCommentAnchors {
 		return true;
 	}
 
+	/** Pasted elements have their own Yjs identities after the fragment
+	 * transaction. Never borrow the relative positions of the original. */
+	addPasted(state: EditorState, id: string, positions: readonly number[]): void {
+		const binding = ySyncPluginKey.getState(state)?.binding;
+		if (!binding || binding.type !== this.fragment || this.ranges.has(id)) return;
+		const ranges = positions.flatMap((pos) => {
+			const node = state.doc.nodeAt(pos);
+			if (!node || !supported(node)) return [];
+			return this.capture(state.doc, pos, pos + node.nodeSize, binding.mapping);
+		});
+		if (ranges.length) this.ranges.set(id, ranges);
+	}
+
 	project(doc: Node, mapping: Mapping): Node {
 		const markType = doc.type.schema.marks.inlineCommentAnchors;
 		if (!markType) return doc;

@@ -130,23 +130,62 @@ function updateKeepOptions(
 	}
 }
 
-/** `w:framePr` for a drop cap; other frame attributes of a loaded frame are kept as they are. */
-function updateDropCap(
+const FRAME_ATTRIBUTES = [
+	['widthTwips', 'w'],
+	['heightTwips', 'h'],
+	['heightRule', 'hRule'],
+	['xTwips', 'x'],
+	['yTwips', 'y'],
+	['xAlign', 'xAlign'],
+	['yAlign', 'yAlign'],
+	['hAnchor', 'hAnchor'],
+	['vAnchor', 'vAnchor'],
+	['hSpaceTwips', 'hSpace'],
+	['vSpaceTwips', 'vSpace'],
+	['wrap', 'wrap'],
+] as const;
+
+/** Drop caps and floating paragraphs share w:framePr. Only replace the known
+ * properties that changed, leaving extensions and untouched source values alone. */
+function updateFrame(
 	doc: XmlDocument,
 	props: XmlElement,
 	paragraph: Paragraph,
 	base?: Paragraph,
 ): void {
-	if (base && JSON.stringify(paragraph.dropCap) === JSON.stringify(base.dropCap)) return;
+	if (
+		base &&
+		JSON.stringify(paragraph.dropCap) === JSON.stringify(base.dropCap) &&
+		FRAME_ATTRIBUTES.every(([key]) => paragraph.frame?.[key] === base.frame?.[key])
+	)
+		return;
 	let frame = first(props, 'framePr');
 	const cap = paragraph.dropCap;
 	if (!cap) {
-		if (frame) props.removeChild(frame);
+		if (!paragraph.frame && !base?.frame && !base?.dropCap) return;
+		if (!frame) {
+			if (!paragraph.frame) return;
+			frame = makeW(doc, 'framePr');
+			props.appendChild(frame);
+		}
+		if (base?.dropCap) {
+			setWordValue(frame, 'dropCap', undefined);
+			setWordValue(frame, 'lines', undefined);
+		}
+		for (const [key, attr] of FRAME_ATTRIBUTES) {
+			const value = paragraph.frame?.[key];
+			if (base?.dropCap || value !== base?.frame?.[key]) setWordValue(frame, attr, value);
+		}
+		if (!frame.attributes.length && !frame.childNodes.length) props.removeChild(frame);
 		return;
 	}
-	if (!frame) {
-		frame = makeW(doc, 'framePr');
-		props.appendChild(frame);
+	if (!frame || base?.frame) {
+		if (!frame) {
+			frame = makeW(doc, 'framePr');
+			props.appendChild(frame);
+		} else {
+			for (const [, attr] of FRAME_ATTRIBUTES) setWordValue(frame, attr, undefined);
+		}
 		setAttribute(frame, 'wrap', 'around');
 		setAttribute(frame, 'vAnchor', 'text');
 		setAttribute(frame, 'hAnchor', 'text');
@@ -176,7 +215,7 @@ export function writeParagraphProperties(
 	}
 	updatePageBreakBefore(doc, props, paragraph, base);
 	updateKeepOptions(doc, props, paragraph, base);
-	updateDropCap(doc, props, paragraph, base);
+	updateFrame(doc, props, paragraph, base);
 	updateDirection(doc, props, paragraph, base);
 	writeParagraphDecoration(doc, props, paragraph, base);
 	const spacingKeys = [

@@ -22,6 +22,7 @@ export function positionText(run: TextRun): string {
 		run.fieldCode !== undefined ||
 		run.image ||
 		run.equation ||
+		run.ruby ||
 		run.noteReference ||
 		run.noteMark ||
 		run.noteSeparator ||

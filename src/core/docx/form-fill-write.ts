@@ -49,6 +49,7 @@ const STRUCTURE = [
 	'noteReference',
 	'noteMark',
 	'noteSeparator',
+	'ruby',
 	'break',
 	'symbol',
 	'positionalTab',

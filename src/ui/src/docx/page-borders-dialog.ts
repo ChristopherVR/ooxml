@@ -152,7 +152,10 @@ export function createPageBordersDialog(host: PageBordersHost): FormatDialog {
 			};
 			const borders: PageBorders = {
 				...Object.fromEntries(
-					SIDES.filter((side) => sides[side].input.checked).map((side) => [side, pen]),
+					SIDES.filter((side) => sides[side].input.checked).map((side) => {
+						const shadow = existing?.[side]?.shadow;
+						return [side, shadow === undefined ? pen : { ...pen, shadow }];
+					}),
 				),
 				offsetFrom: from.value as 'page' | 'text',
 				...(display.value !== 'allPages' ? { display: display.value as 'firstPage' } : {}),

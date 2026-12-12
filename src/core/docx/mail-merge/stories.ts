@@ -1,3 +1,4 @@
+import { mapMergeTextBoxes } from './text-boxes';
 // Every list of blocks in a document, with the story it belongs to: the body, each header and
 // footer, the footnotes and endnotes, the paragraphs of each table cell and the content of each
 // text box. The headless merge reads and rewrites a document through these lists.
@@ -66,22 +67,9 @@ function mapList(blocks: Block[], list: BlockList, fn: ListMapper): Block[] {
 }
 
 function mapTextBoxes(paragraph: Paragraph, fn: ListMapper): Paragraph {
-	let changed = false;
-	const runs = paragraph.runs.map((run) => {
-		const content = run.image?.textBoxContent;
-		// Editable text boxes are edited as their own story, as the editor's merge leaves them.
-		if (!content?.blocks.length || run.image?.textBoxEditable) return run;
-		const blocks = mapList(content.blocks, { story: 'textBox', cell: false }, fn);
-		if (blocks === content.blocks) return run;
-		changed = true;
-		const image = { ...run.image!, textBoxContent: { ...content, blocks } };
-		if (image.textBoxText)
-			image.textBoxText = blocks.flatMap((block) =>
-				block.type === 'paragraph' ? [block.runs.map((item) => item.text).join('')] : [],
-			);
-		return { ...run, image };
-	});
-	return changed ? { ...paragraph, runs } : paragraph;
+	return mapMergeTextBoxes(paragraph, (blocks) =>
+		mapList(blocks, { story: 'textBox', cell: false }, fn),
+	);
 }
 
 /** `model` with `fn` applied to every block list, innermost first. */

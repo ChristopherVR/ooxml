@@ -9,6 +9,7 @@ export function isEmptyParagraph(paragraph: Paragraph): boolean {
 				!run.text &&
 				!run.image &&
 				!run.equation &&
+				!run.ruby &&
 				!run.field &&
 				!run.fieldChar &&
 				run.fieldCode === undefined &&

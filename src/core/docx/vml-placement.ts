@@ -185,13 +185,29 @@ const points = (px: number): string => `${(px * 0.75).toFixed(6).replace(/\.?0+$
 
 /** Writes the geometry, placement, wrapping and stacking edits of an existing VML float. */
 export function patchVmlFloat(pict: XmlElement, image: InlineImage, base: InlineImage): void {
-	const shape = elements(pict).find(isVmlShape) ?? vmlPictureShape(pict);
+	const shape =
+		first(pict, 'group', VML_NS) ?? elements(pict).find(isVmlShape) ?? vmlPictureShape(pict);
 	const previous = base.placement;
 	const next = image.placement;
 	if (!shape || !previous) return;
 	if (!image.anchored || !next)
 		throw new Error('Inline conversion is unavailable for legacy VML pictures.');
 	const changes = new Map<string, string>();
+	const before = base.shape ?? base.transform;
+	const after = image.shape ?? image.transform;
+	if (before?.rotation !== after?.rotation) {
+		const degrees = after?.rotation ?? 0;
+		if (!Number.isFinite(degrees)) throw new Error('Invalid VML rotation.');
+		changes.set('rotation', String(degrees));
+	}
+	if (
+		Boolean(before?.flipH) !== Boolean(after?.flipH) ||
+		Boolean(before?.flipV) !== Boolean(after?.flipV)
+	)
+		changes.set(
+			'flip',
+			[after?.flipH && 'x', after?.flipV && 'y'].filter(Boolean).join(' ') || 'none',
+		);
 	if (image.widthPx !== base.widthPx) changes.set('width', points(image.widthPx));
 	if (image.heightPx !== base.heightPx) changes.set('height', points(image.heightPx));
 	if (next.align !== previous.align)

@@ -13,6 +13,7 @@ import {
 } from '../index';
 import {
 	DEFAULT_FONT_SIZE_PT,
+	borderShadowRects,
 	inFlow,
 	layoutBorder,
 	type LayoutFragment,
@@ -26,7 +27,7 @@ import {
 	suppressedLineNumberParagraphs,
 	type LineNumberMark,
 } from './page-marks';
-import { paragraphFrame, type DocxPdfPainter } from './pdf-blocks';
+import { paintBorderShadows, paragraphFrame, type DocxPdfPainter } from './pdf-blocks';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import { inWordPdfPagePoints, wordPdfPx } from './pdf-units';
 import {
@@ -161,9 +162,28 @@ function paintBorders(
 ): void {
 	const rect = pageBorderRect(page, borders);
 	if (!rect) return;
+	const side = (name: 'top' | 'left' | 'bottom' | 'right') => {
+		const resolved = layoutBorder(borders[name], model.theme);
+		if (borders[name]?.art && resolved)
+			report.note('Page art borders are written to PDF as plain lines.');
+		return resolved && { ...resolved, spacePx: 0 };
+	};
+	const sides = {
+		top: side('top'),
+		left: side('left'),
+		bottom: side('bottom'),
+		right: side('right'),
+	};
+	const present = Object.fromEntries(Object.entries(sides).filter(([, value]) => value));
 	const { bands } = rect;
 	if (bands) {
 		const pdf = painter.page;
+		paintBorderShadows(
+			pdf,
+			rect.leftPx,
+			rect.topPx,
+			borderShadowRects(present, rect.widthPx, rect.heightPx),
+		);
 		const pt = 72 / 96;
 		inWordPdfPagePoints(pdf, page.heightPx, () => {
 			for (const band of bands) {
@@ -179,23 +199,15 @@ function paintBorders(
 		});
 		return;
 	}
-	const side = (name: 'top' | 'left' | 'bottom' | 'right') => {
-		const resolved = layoutBorder(borders[name], model.theme);
-		if (borders[name]?.art && resolved)
-			report.note('Page art borders are written to PDF as plain lines.');
-		return resolved && { ...resolved, spacePx: 0 };
-	};
-	const sides = {
-		top: side('top'),
-		left: side('left'),
-		bottom: side('bottom'),
-		right: side('right'),
-	};
-	const present = Object.fromEntries(Object.entries(sides).filter(([, value]) => value));
 	if (!Object.keys(present).length) return;
 	paragraphFrame(
 		painter.page,
-		{ leftPx: rect.leftPx, widthPx: rect.widthPx, borders: present },
+		{
+			leftPx: rect.leftPx,
+			widthPx: rect.widthPx,
+			borders: present,
+			...(sides.top?.shadow ? { shadowTopPx: sides.top.widthPx } : {}),
+		},
 		0,
 		rect.topPx,
 		rect.heightPx,

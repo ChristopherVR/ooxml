@@ -608,6 +608,21 @@ function parseVmlPicture(node: XmlElement, context: DrawingContext): InlineImage
 			horizontalRule,
 			unsupported: 'Horizontal line',
 		};
+	const resolve = (id: string) => resolvePicture(id, context);
+	// A descendant bitmap is only one member. Taking it as the whole w:pict
+	// loses the group's coordinate space and hides every sibling story.
+	if (firstNS(node, VML_NS, 'group')) {
+		return (
+			parseVmlTextBox(node, context, resolve) ?? {
+				relId: '',
+				partName: '',
+				contentType: '',
+				widthPx: 0,
+				heightPx: 0,
+				unsupported: 'Legacy VML drawing group',
+			}
+		);
+	}
 	const shape = vmlPictureShape(node);
 	const shapeImage = firstNS(shape, VML_NS, 'imagedata');
 	const imagedata = shapeImage ?? descendantNS(node, VML_NS, 'imagedata');
@@ -644,7 +659,7 @@ function parseVmlPicture(node: XmlElement, context: DrawingContext): InlineImage
 			...cropFill,
 			...(signatureLine ? { signatureLine } : {}),
 		};
-	const box = parseVmlTextBox(node, context);
+	const box = parseVmlTextBox(node, context, resolve);
 	if (box) return box;
 	const line = parseVmlLine(node);
 	if (line) return line;

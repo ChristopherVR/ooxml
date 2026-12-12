@@ -47,6 +47,14 @@ export const zhCNApp: AppStrings = {
 	'Save As': '另存为',
 	'Save a copy of this document to your device.': '将此文档的副本保存到您的设备。',
 	'Word Document (*.docx)': 'Word 文档 (*.docx)',
+	'Word Macro-Enabled Document (*.docm)': '启用宏的 Word 文档 (*.docm)',
+	'Word Template (*.dotx)': 'Word 模板 (*.dotx)',
+	'Word Macro-Enabled Template (*.dotm)': '启用宏的 Word 模板 (*.dotm)',
+	'Enter the password to open this document. Word will use it to protect saved copies while the document is open.':
+		'请输入密码以打开此文档。文档打开期间，Word 将使用此密码保护保存的副本。',
+	'Word 97-2003 Document (*.doc)': 'Word 97-2003 文档 (*.doc)',
+	'Downloads a separate .doc copy with supported text, formatting and VBA edits. Keep the original file.':
+		'下载单独的 .doc 副本，包含支持的文本、格式和 VBA 更改。请保留原始文件。',
 	'Paper size': '纸张大小',
 	'Printing uses the browser print dialog. Page breaks come from Print Layout, which approximates Word.':
 		'打印使用浏览器的打印对话框。分页来自页面视图，它只是近似 Word 的分页。',

@@ -192,6 +192,7 @@ export function border(
 		widthPx,
 		style,
 		color: themed ?? hex ?? '#000000',
+		...(side.shadow ? { shadow: true } : {}),
 		...(side.style === 'dashSmallGap' ? { shortDash: true } : {}),
 		...(compound ? { compound } : {}),
 	};

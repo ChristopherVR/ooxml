@@ -79,6 +79,7 @@ export function applyBlocks(
 	scope?: WriteScope,
 ): void {
 	const nextId = annotationIdAllocator(doc, scope?.blocks ?? blocks, scope?.documentMaxId);
+	if (allocator && copies) allocator.blockCopies = copies;
 	const spans: CommentSpans = {
 		next: commentContinuations(scope?.blocks ?? blocks),
 		original: commentContinuations(scope?.original ?? original),

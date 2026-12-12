@@ -15,7 +15,11 @@ import { buildSignatureLineRun } from './signature-line';
 import { applyWebVideo } from './web-video';
 import { buildTextBoxDrawing, patchTextBox } from './write-text-box';
 import { blocksArePlainLines, writeTextBoxBlocks } from './write-text-box-blocks';
-import { patchTextBoxBlocks, textBoxBlocksChanged } from './patch-text-box-blocks';
+import {
+	patchGroupStories,
+	patchTextBoxBlocks,
+	textBoxBlocksChanged,
+} from './patch-text-box-blocks';
 import { buildShapeDrawing, rebuildShapeDrawing } from './write-shape';
 import { patchGroupMembers } from './write-group-members';
 import { chartRun } from './write-chart-drawing';
@@ -30,6 +34,7 @@ import {
 } from './write-drawing-patch';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { patchFallbackSize } from './write-fallback';
+import { captureTextBoxFallback } from './text-box-fallback';
 import {
 	patchDrawingOrder,
 	patchDrawingWrap,
@@ -262,10 +267,31 @@ export function createImageRun(
 	allocator?: RelationshipAllocator,
 	styles?: ParagraphStyleCatalog,
 ): XmlElement {
+	const sync =
+		loaded && (loaded.textBoxContent || loaded.shape)
+			? captureTextBoxFallback(drawingContainer(old))
+			: undefined;
+	const node = writeImageRun(doc, image, loaded, old, allocator, styles);
+	sync?.();
+	return node;
+}
+
+function writeImageRun(
+	doc: XmlDocument,
+	image: InlineImage,
+	loaded: InlineImage | undefined,
+	old: XmlElement | undefined,
+	allocator?: RelationshipAllocator,
+	styles?: ParagraphStyleCatalog,
+): XmlElement {
 	const node = old ?? makeW(doc, 'r');
 	const oldDrawing = findDrawingChild(old);
 	const oldContainer = drawingContainer(old);
 	let base = loaded;
+	if (base?.shape?.groupChildren && image.shape?.groupChildren && oldDrawing) {
+		const shape = patchGroupStories(doc, oldDrawing, base.shape, image.shape, allocator, styles);
+		if (shape !== base.shape) base = { ...base, shape };
+	}
 	// A merge or field update changed the text inside a kept text box: write it, then compare the
 	// rest of the drawing as if its text were unchanged.
 	if (
@@ -287,6 +313,8 @@ export function createImageRun(
 		return writeSourceDrawing(doc, node, { ...image, sourceXml: image.sourceXml }, allocator);
 	if (base && oldDrawing && image.textBoxEditable && base.textBoxEditable) {
 		patchTextBox(doc, oldDrawing, image, base);
+		if (oldContainer?.localName === 'AlternateContent')
+			patchFallbackSize(oldContainer, image, base);
 		patchArrangement(doc, oldDrawing, image, base);
 		clearNonProperties(node, oldContainer);
 		return node;
@@ -365,6 +393,13 @@ export function createImageRun(
 		clearNonProperties(node, oldContainer);
 		return node;
 	}
+	if (
+		base?.shape?.legacyVml &&
+		oldDrawing &&
+		named(oldDrawing, 'pict') &&
+		(!image.shape || shapeArtwork(image) !== shapeArtwork(base))
+	)
+		throw new Error('Cannot replace legacy VML artwork without losing the source drawing.');
 	if (
 		base?.shape &&
 		oldDrawing &&

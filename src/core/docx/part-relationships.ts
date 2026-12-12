@@ -134,6 +134,17 @@ export async function writeNewRelationships(
 		if (!pending && zip.file(relationship.partName)) continue;
 		if (!pending)
 			throw new Error(`Missing bytes for newly inserted media part: ${relationship.partName}`);
+		if (/^word\/media\/merge-[0-9a-f]{64}\.(png|jpeg)$/.test(relationship.partName)) {
+			const existing = await zip.file(relationship.partName)?.async('uint8array');
+			if (existing) {
+				if (
+					existing.length !== pending.bytes.length ||
+					existing.some((b, i) => b !== pending.bytes[i])
+				)
+					throw new Error('A merge picture would overwrite existing document media.');
+				continue;
+			}
+		}
 		zip.file(relationship.partName, pending.bytes);
 		contentTypesXml = ensureContentTypeDefault(
 			contentTypesXml,

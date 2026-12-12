@@ -1,5 +1,6 @@
 import { complexBreakAllowed } from '../../text/complex-breaks';
 import { isEastAsianChar } from '../../text/east-asian';
+import { graphemeSegmenter } from '../../text/graphemes';
 import { prohibitedAtLineEnd, prohibitedAtLineStart, type KinsokuSets } from '../../text/kinsoku';
 
 /**
@@ -10,6 +11,7 @@ import { prohibitedAtLineEnd, prohibitedAtLineStart, type KinsokuSets } from '..
  * the line breaker moves it down together with the token before it.
  */
 export { isEastAsianChar };
+export { graphemesOf } from '../../text/graphemes';
 
 /**
  * Why a token may not start a line on its own: `kinsoku` (a prohibited character at the
@@ -73,15 +75,6 @@ export function kinsokuForbids(
 		(afterSets !== undefined && prohibitedAtLineStart(after, afterSets)) ||
 		(beforeSets !== undefined && prohibitedAtLineEnd(before, beforeSets))
 	);
-}
-
-const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-
-/** The grapheme clusters of `text`. */
-export function graphemesOf(text: string): string[] {
-	const out: string[] = [];
-	for (const part of graphemeSegmenter.segment(text)) out.push(part.segment);
-	return out;
 }
 
 function isPlainAscii(text: string): boolean {

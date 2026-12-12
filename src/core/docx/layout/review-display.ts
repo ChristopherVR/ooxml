@@ -32,6 +32,7 @@ export interface LayoutReviewOptions {
 /** Inline atoms occupy one source position even when their display text is empty. */
 export function reviewSourceLength(run: TextRun): number {
 	return run.equation ||
+		run.ruby ||
 		run.break ||
 		run.fieldChar ||
 		run.fieldCode !== undefined ||

@@ -54,6 +54,12 @@ export interface Comment {
 	initials?: string;
 	date?: string;
 	text: string;
+	/** The source contains objects or structures a plain text replacement could discard. */
+	textReadOnly?: true;
+	/** Direct formatting for display. The source paragraphs own the complete run properties. */
+	displayRuns?: CommentDisplayRun[];
+	/** Same-document paste. Copy the loaded comment body with fresh identities. */
+	copiedFromId?: string;
 	/** commentsExtended.xml `w15:done`. */
 	resolved?: boolean;
 	/** commentsExtended.xml parent linkage for threaded replies. */
@@ -69,6 +75,15 @@ export interface Comment {
 	 * part the package holds or the external target. Not read back on load.
 	 */
 	contentRelationships?: Record<string, { type: string; partName?: string; target?: string }>;
+}
+
+export interface CommentDisplayRun {
+	text: string;
+	bold?: boolean;
+	italic?: boolean;
+	underline?: boolean;
+	strike?: boolean;
+	verticalAlign?: 'subscript' | 'superscript';
 }
 export type {
 	ThemeColorSlot,
@@ -328,6 +343,8 @@ export interface DocxLoadOptions {
  * SmartArt model ids) and the date of every ZIP entry (1980-01-01 by default, as Word writes).
  */
 export interface SaveOptions extends ReproducibleSaveOptions {
+	/** Explicit Save As. Absent preserves the source kind. VBA retention is independent. */
+	packageKind?: 'document' | 'template';
 	/**
 	 * Stamps `dcterms:modified` (and `cp:lastModifiedBy` when `author` is given) in
 	 * `docProps/core.xml` of a package whose content changed. Off unless given (a save keeps every
@@ -357,10 +374,27 @@ export interface SaveOptions extends ReproducibleSaveOptions {
 }
 export interface LoadedDocument {
 	model: DocumentModel;
+	/** A binary Word source whose save() patches the original compound file. */
+	binarySource?: 'doc';
+	/** A separate .doc copy, available only for eligible legacy projects. */
+	saveBinaryWithVba?(
+		model: DocumentModel,
+		project: import('../vba/project').VbaProjectModel,
+	): Promise<Uint8Array>;
+	/** The editor must protect copies after applying any VBA changes. */
+	encryptedSource?: true;
+	/** WordprocessingML package type derived from the main part, independent of the file name. */
+	packageExtension?: 'docx' | 'docm' | 'dotx' | 'dotm';
+	/** Saving as WordprocessingML changes the input format or removes encryption. */
+	requiresConversionCopy?: boolean;
 	/** The package's VBA project, read-only; present when the package has macros. Never run. */
 	vba?: VbaDescriptor;
 	/** The bytes of the VBA project as loaded, if there is one (never parsed or run). */
 	vbaProject?(): Promise<Uint8Array | undefined>;
+	/** Original OOXML projection for imports whose default save format is binary. */
+	convertedVbaPackage?(): Uint8Array;
+	/** A conversion cannot carry every macro binding or signature. Keep the source. */
+	requiresMacroCopy?: boolean;
 	/** Original image/media bytes keyed by package part name, kept off the JSON model so diffs stay small.
 	 *  Absent (equivalent to empty) for loaders that never model inline media, such as legacy DOC. */
 	media?: ReadonlyMap<string, Uint8Array>;

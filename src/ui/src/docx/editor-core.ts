@@ -5,6 +5,7 @@ import { DEFAULT_REVIEW_MARKUP, type ReviewMarkup } from './review-balloons';
 import { reviewersOf, syncShowMarkupMenu, toggleReviewMarkup } from './review-markup-controls';
 import { alertDialog, confirmDialog } from '../dialog/message-dialogs';
 import { ProductVba } from '../vba/product';
+import { wordOutputExtension } from './file-commands';
 import type { OnlineVideoSearchProvider } from './online-video-search';
 import { SharedBuildingBlocks } from './building-blocks-shared';
 import type { signature } from 'ooxml-core/opc';
@@ -14,7 +15,11 @@ import { bodyImageNodeViews } from './body-image-node-views';
 import { WORD_DESIGN_DEFAULT, type WordDesignPreferences } from './design-preferences';
 import { withStyleCatalogs } from './style-catalog-state';
 import type { ContextMenu } from './context-menu';
-import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
+import {
+	hasUntrustedVbaProject,
+	type CloudFileProvider,
+	type DocumentStorage,
+} from 'ooxml-core/embedding';
 import type { SurfaceHostActions } from './building-blocks-actions';
 import type { RibbonAddInTab } from '../ribbon/add-in-tabs';
 import { FormatDialogs } from './format-dialogs';
@@ -119,6 +124,29 @@ export class EditorCore {
 	ribbonAddIns: readonly RibbonAddInTab[] = [];
 	view?: EditorView | undefined;
 	loaded?: LoadedDocument | undefined;
+
+	get requiresMacroCopy(): boolean {
+		return (
+			!!this.loaded?.requiresMacroCopy ||
+			!!this.loaded?.vba?.suspicious ||
+			hasUntrustedVbaProject(this.loaded?.vba)
+		);
+	}
+
+	get requiresSignatureCopy(): boolean {
+		return this.vba.removesSignature || !!this.loaded?.model.signatures;
+	}
+
+	/** Predict the format for Save As. The serialized package determines the final name. */
+	get wordExtension(): NonNullable<LoadedDocument['packageExtension']> {
+		const source = this.loaded?.packageExtension;
+		const template = source === 'dotx' || source === 'dotm';
+		const macros =
+			this.vba.hasProjectChanges ||
+			(!hasUntrustedVbaProject(this.loaded?.vba) &&
+				(source === 'docm' || source === 'dotm' || !!this.loaded?.vba?.macroEnabled));
+		return wordOutputExtension(template, macros);
+	}
 	loadGeneration = 0;
 	loading = false;
 	mailings?: MailingsController;
@@ -262,7 +290,8 @@ export class EditorCore {
 							this.shell.chrome?.fileName ?? this.pendingFileName ?? DEFAULT_FILE_NAME,
 						locale: () => this.locale,
 						readOnly: () => this.readOnly || this.collab.active,
-						officeHost: async () => (await import('./vba-host')).documentVbaHost(this),
+						officeHost: async (signal) =>
+							(await import('./vba-host')).documentVbaHost(this, signal),
 						onChange: () => this.notifyChange(),
 						onNotice: (message) => {
 							void alertDialog({ host: element, title: 'Microsoft Word', message });

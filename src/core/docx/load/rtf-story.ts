@@ -1,15 +1,7 @@
-import type {
-	Block,
-	Paragraph,
-	ParagraphFormatting,
-	RunFormatting,
-	Table,
-	TableCell,
-	TextRun,
-} from '../model';
-import { twips } from '../units';
+import type { Block, Paragraph, ParagraphFormatting, RunFormatting, TextRun } from '../model';
 import type { ImportedDocument } from './import-document';
-import { control, rtfBinaryData, type RtfGroup } from './rtf-syntax';
+import { RtfRow } from './rtf-row';
+import { control, rtfBinaryData, type RtfControl, type RtfGroup } from './rtf-syntax';
 
 /** Scoped formatting and parser flags. Output buffers are shared across groups in one story. */
 export interface RtfState {
@@ -21,6 +13,7 @@ export interface RtfState {
 	level: number;
 	uc: number;
 	inTable: boolean;
+	tableDepth?: number;
 	field?: TextRun['field'];
 	fieldInstanceId?: string;
 	link?: TextRun['link'];
@@ -29,18 +22,31 @@ export interface RtfState {
 export class RtfStory {
 	readonly blocks: Block[] = [];
 	runs: TextRun[] = [];
-	widths: number[] = [];
 	fallback = 0;
-	private cell: Paragraph[] = [];
-	private row: TableCell[] = [];
-	private table: Table | undefined;
+	private readonly levels: RtfRow[] = [];
+	private sectionStart = 0;
 
 	constructor(
 		private readonly document: ImportedDocument,
-		readonly noteKind?: 'footnote' | 'endnote',
+		readonly noteKind?: 'footnote' | 'endnote' | 'comment',
 	) {}
 
-	paragraph(state: RtfState): void {
+	private row(depth: number): RtfRow {
+		if (!Number.isInteger(depth) || depth < 1 || depth > 32)
+			throw new Error('RTF table nesting exceeds the supported depth.');
+		while (this.levels.length < depth) this.levels.push(new RtfRow());
+		return this.levels[depth - 1]!;
+	}
+
+	get nestedDepth(): number {
+		return Math.max(2, this.levels.length);
+	}
+
+	property(item: RtfControl, depth = 1): void {
+		this.row(depth).property(item);
+	}
+
+	paragraph(state: RtfState, depth = state.inTable ? state.tableDepth || 1 : 0): void {
 		const paragraph: Paragraph = {
 			...state.para,
 			type: 'paragraph',
@@ -50,40 +56,50 @@ export class RtfStory {
 			...(state.numId && { numbering: { numId: state.numId, level: state.level } }),
 		};
 		this.runs = [];
-		if (state.inTable) this.cell.push(paragraph);
-		else {
-			this.table = undefined;
-			this.blocks.push(paragraph);
+		this.closeTo(depth);
+		if (depth) this.row(depth).cell.push(paragraph);
+		else this.blocks.push(paragraph);
+	}
+
+	endCell(state: RtfState, depth = 1): void {
+		this.closeTo(depth);
+		const level = this.row(depth);
+		if (this.runs.length || !level.cell.length) this.paragraph(state, depth);
+		level.endCell();
+	}
+
+	private closeTo(depth: number): void {
+		while (this.levels.length > depth) {
+			const level = this.levels.pop()!;
+			if (!level.pending) continue;
+			const parent = this.levels.at(-1);
+			const blocks = parent?.cell ?? this.blocks;
+			const last = blocks.at(-1);
+			const row = level.finish(this.document);
+			if (last?.type === 'table' && (parent || blocks.length > this.sectionStart)) {
+				last.rows.push(row);
+			} else {
+				blocks.push({
+					type: 'table',
+					id: this.document.id(),
+					rows: [row],
+					structureEditable: true,
+				});
+			}
 		}
 	}
 
-	endCell(state: RtfState): void {
-		if (this.runs.length || !this.cell.length) this.paragraph({ ...state, inTable: true });
-		const edge = this.widths[this.row.length];
-		const previous = this.widths[this.row.length - 1] ?? 0;
-		this.row.push({
-			paragraphs: this.cell,
-			...(edge !== undefined && edge > previous && { widthTwips: twips(edge - previous) }),
-		});
-		this.cell = [];
-	}
-
-	endRow(state: RtfState): void {
-		if (this.runs.length || this.cell.length || !this.row.length) this.endCell(state);
-		if (!this.table) {
-			this.table = { type: 'table', id: this.document.id(), rows: [], structureEditable: true };
-			this.blocks.push(this.table);
-		}
-		this.table.rows.push(this.row);
-		this.row = [];
-		this.widths = [];
+	endRow(state: RtfState, depth = 1): void {
+		this.closeTo(depth);
+		const level = this.row(depth);
+		if (this.runs.length || level.cell.length || !level.cells.length) this.endCell(state, depth);
+		this.closeTo(depth - 1);
 	}
 
 	finish(state: RtfState): void {
-		if (this.row.length || this.cell.length || (state.inTable && this.runs.length))
-			this.endRow(state);
 		if (this.runs.length) this.paragraph(state);
-		this.table = undefined;
+		this.closeTo(0);
+		this.sectionStart = this.blocks.length;
 	}
 }
 

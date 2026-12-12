@@ -29,7 +29,7 @@ function borderElement(doc: XmlDocument, name: string, side: TableBorderSide): X
 			if (side.themeTint !== undefined) set('themeTint', fractionToThemeByte(side.themeTint));
 			if (side.themeShade !== undefined) set('themeShade', fractionToThemeByte(side.themeShade));
 		}
-		if (side.shadow) set('shadow', '1');
+		if (side.shadow !== undefined) set('shadow', side.shadow ? '1' : '0');
 	}
 	return element;
 }

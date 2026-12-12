@@ -6,6 +6,7 @@ import { alternateContentDrawing } from './write-drawing';
 import { isSdt, sdtContent } from './content-control';
 import { customNoteReference } from './custom-note-mark';
 import { isEquationElement } from './equation';
+import { parseRuby } from './ruby';
 import { isModeledFormFieldData } from './form-fields';
 import { runFieldInstruction } from './field-runs';
 import { annotationEdge } from './inline-annotations';
@@ -42,6 +43,7 @@ function runIsSafe(run: XmlElement): boolean {
 			isElement(child) && !named(child, 'rPr') && !isCachedPageBreak(child),
 	);
 	const only = content.length === 1 ? content[0] : undefined;
+	if (only && named(only, 'ruby')) return !!parseRuby(only);
 	if (only && named(only, 'br') && isModeledBreak(only)) return true;
 	if (customNoteReference(content)) return true;
 	// Note references and a note's own number mark are modeled runs (see block-parser.ts).

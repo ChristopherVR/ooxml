@@ -2,9 +2,11 @@
 // allow-list is read: paragraphs and headings, bold, italic, underline, strikethrough, super- and
 // subscript, colour, line breaks, links (http, https, mailto and in-document anchors), lists and
 // tables. Every other element gives only its text; script and style content, comments and
-// pictures are dropped, and nothing is ever fetched.
+// unsupported pictures are dropped, and nothing is ever fetched.
 import { parseCssDeclarations, tokenizeHtml } from '../../text/html-tokens';
-import type { Block, Paragraph, Table, TableCell, TextRun } from '../model';
+import type { Block, InlineImage, Paragraph, TextRun } from '../model';
+import { htmlSpan } from '../../text/html-table-grid';
+import { finishTable, startRow, type TableBuilder } from './html-table';
 import { DEFAULT_TABLE_BORDERS } from '../table-defaults';
 import {
 	BLOCKS,
@@ -27,6 +29,7 @@ export interface HtmlMergeContext {
 	list(kind: 'bullet' | 'decimal'): number;
 	/** The paragraph style id of heading `level` (1 to 6), when the document has one. */
 	headingStyle(level: number): string | undefined;
+	picture?(attrs: ReadonlyMap<string, string>): InlineImage | undefined;
 }
 
 export interface HtmlMergeContent {
@@ -42,12 +45,6 @@ export interface HtmlMergeContent {
 interface ListLevel {
 	numId: number;
 	level: number;
-}
-
-interface TableBuilder {
-	table: Table;
-	row?: TableCell[] | undefined;
-	cell?: TableCell | undefined;
 }
 
 /**
@@ -115,9 +112,9 @@ export function readHtmlMergeValue(
 		else {
 			// Text inside a table but outside its cells goes into a cell of its own.
 			if (!builder.cell) {
-				if (!builder.row) builder.table.rows.push((builder.row = []));
+				const row = builder.row ?? startRow(builder);
 				builder.cell = { paragraphs: [] };
-				builder.row.push(builder.cell);
+				row.push(builder.cell);
 			}
 			builder.cell.paragraphs.push(paragraph);
 		}
@@ -135,7 +132,9 @@ export function readHtmlMergeValue(
 		const { name } = token;
 		if (token.kind === 'open') {
 			if (name === 'img') {
-				issues.add('image-refused');
+				const image = context.picture?.(token.attrs);
+				if (image) runs.push({ ...baseRun, ...current(), text: '', image });
+				else issues.add('image-refused');
 				continue;
 			}
 			if (name === 'br') {
@@ -178,6 +177,9 @@ export function readHtmlMergeValue(
 				} else {
 					const border = Number(token.attrs.get('border') ?? '0');
 					tables.push({
+						group: 0,
+						groups: [],
+						spans: new Map(),
 						table: {
 							type: 'table',
 							id: context.id(),
@@ -187,25 +189,24 @@ export function readHtmlMergeValue(
 						},
 					});
 				}
+			} else if (name === 'thead' || name === 'tbody' || name === 'tfoot') {
+				if (tables.length === 1) tables[0]!.group++;
 			} else if (name === 'tr') {
 				const builder = tables.at(-1);
 				if (builder && tables.length === 1) {
 					flush();
-					builder.row = [];
-					builder.table.rows.push(builder.row);
-					builder.cell = undefined;
+					startRow(builder);
 				}
 			} else if (name === 'td' || name === 'th') {
 				const builder = tables.at(-1);
 				if (builder && tables.length === 1) {
 					flush();
-					if (!builder.row) {
-						builder.row = [];
-						builder.table.rows.push(builder.row);
-					}
-					const span = Math.min(Math.max(Number(token.attrs.get('colspan') ?? '1') | 0, 1), 63);
+					const row = builder.row ?? startRow(builder);
+					const span = htmlSpan(token.attrs.get('colspan'), 63);
+					const height = htmlSpan(token.attrs.get('rowspan'), MAX_HTML_TOKENS, true);
 					builder.cell = { paragraphs: [], ...(span > 1 && { gridSpan: span }) };
-					builder.row.push(builder.cell);
+					if (height !== 1) builder.spans.set(builder.cell, height);
+					row.push(builder.cell);
 				} else if (builder) addText(' ');
 			}
 			formats.push({ name, format: tagFormat(name, token.attrs, issues) });
@@ -230,21 +231,29 @@ export function readHtmlMergeValue(
 				flush(!builder.cell.paragraphs.length);
 				builder.cell = undefined;
 			}
+		} else if (name === 'thead' || name === 'tbody' || name === 'tfoot') {
+			if (tables.length === 1) tables[0]!.group++;
+		} else if (name === 'tr' && tables.length === 1) {
+			flush();
+			tables[0]!.cell = undefined;
+			tables[0]!.row = undefined;
 		} else if (name === 'table') {
+			if (tables.length === 1) flush();
 			const builder = tables.pop();
 			if (builder && !tables.length) {
 				flush();
-				const table = finishTable(builder.table, baseRun, context);
+				const table = finishTable(builder, baseRun, context, issues);
 				if (table) blocks.push(table);
 			}
 		}
 		closeFormat(name);
 	}
 	while (tables.length) {
+		if (tables.length === 1) flush();
 		const builder = tables.pop()!;
 		if (!tables.length) {
 			flush();
-			const table = finishTable(builder.table, baseRun, context);
+			const table = finishTable(builder, baseRun, context, issues);
 			if (table) blocks.push(table);
 		}
 	}
@@ -259,23 +268,4 @@ function alignment(attrs: Map<string, string>, props: Partial<Paragraph>): Parti
 	return /^(left|center|right|justify)$/.test(align)
 		? { ...rest, align: align as Paragraph['align'] & string }
 		: rest;
-}
-
-/** A table with every row padded to the widest, or undefined when it has no cells. */
-function finishTable(table: Table, baseRun: TextRun, context: HtmlMergeContext): Table | undefined {
-	const rows = table.rows.filter((row) => row.length);
-	if (!rows.length) return undefined;
-	const width = (row: TableCell[]) => row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), 0);
-	const columns = Math.max(...rows.map(width));
-	for (const row of rows) {
-		while (width(row) < columns) row.push({ paragraphs: [] });
-		for (const cell of row)
-			if (!cell.paragraphs.length)
-				cell.paragraphs.push({
-					type: 'paragraph',
-					id: context.id(),
-					runs: [{ ...baseRun, text: '' }],
-				});
-	}
-	return { ...table, rows };
 }

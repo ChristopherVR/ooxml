@@ -5,7 +5,8 @@ import {
 	tryIndexZipArchive,
 	type ZipSaveSnapshot,
 } from '../opc/zip-save';
-import { editVbaLazily } from '../opc/vba-sign';
+import { captureVbaOptions, editVbaLazily } from '../opc/vba-sign';
+import { setWordPackageKind } from './package-kind';
 import { bindSaveEnvironment, dateZipEntries, saveEnvironment } from '../opc/reproducible';
 import { applyStyleCatalogs } from './style-catalog-save';
 import { hasDocxCharts } from './chart-model';
@@ -19,6 +20,7 @@ import { dropAddedFolders, entryNames } from '../opc/zip-folders';
 import { stripPackageSignatures } from '../opc/signature/package';
 import type { DocumentModel, PendingMediaPart, SaveOptions } from './model';
 import { blockCopiesOf } from './block-copies';
+import { withMergeMedia } from './merge-media';
 import { deepEqual } from './deep-equal';
 import { stampModified } from './save-modified';
 import { applyDataBindings } from './data-binding';
@@ -122,6 +124,7 @@ export async function saveDocx(
 	pendingMedia?: ReadonlyMap<string, PendingMediaPart>,
 	options?: SaveOptions,
 ): Promise<Uint8Array> {
+	if (options) options = captureVbaOptions(options);
 	const ids = new Set<string>();
 	for (const block of model.blocks) {
 		if (ids.has(block.id)) throw new Error(`Duplicate document block id: ${block.id}`);
@@ -137,16 +140,25 @@ export async function saveDocx(
 	}
 	const binding = packageContextOf(model);
 	const copies = blockCopiesOf(model);
+	pendingMedia = withMergeMedia(model, pendingMedia);
 	// Macros the package does not trust are removed by every save (one decision, taken at load).
 	const vbaProject =
 		options?.vbaProject === undefined && binding?.untrustedVba ? null : options?.vbaProject;
-	if (binding && vbaProject === undefined && deepEqual(model, binding.base))
+	const sourceKind = binding?.packageExtension?.startsWith('dot') ? 'template' : 'document';
+	if (
+		binding &&
+		vbaProject === undefined &&
+		(!options?.packageKind || options.packageKind === sourceKind) &&
+		deepEqual(model, binding.base)
+	)
 		return new Uint8Array(binding.original);
 	assertValidDocxSaveModel(model, binding?.base);
 	const textBody = binding && textBodyForSave(model, binding);
 	const previousTextBody = textBody && binding ? takeSavedTextBody(binding, textBody) : undefined;
 	const maxSourceId = binding ? (binding.sourceMaxWordId ??= maxWordId(binding.sourceXml)) : -1;
-	model = numberMoveNames(numberRevisionIds(numberCommentIds(model), maxSourceId));
+	model = numberMoveNames(
+		numberRevisionIds(numberCommentIds(model, binding?.base.comments), maxSourceId),
+	);
 	// The source DOM is parsed only when the body cannot be spliced (save-body-splice.ts).
 	let source: { document: XmlDocument; serialize: (document: XmlDocument) => string } | undefined =
 		previousTextBody;
@@ -351,7 +363,7 @@ export async function saveDocx(
 		if ((model[key] !== false) !== (binding?.base[key] !== false))
 			await applySettingsFlag(zip, flag, model[key] === false);
 	if (!deepEqual(model.comments ?? [], binding?.base.comments ?? []))
-		await applyComments(zip, model.comments ?? []);
+		await applyComments(zip, model.comments ?? [], docPrIds);
 	await applyPackageInformation(zip, model.packageInformation, binding?.base.packageInformation);
 	// Bound edits go last, so the package information writer cannot overwrite them; bindings are read
 	// from the document as written, so a control inserted in this session counts.
@@ -386,6 +398,7 @@ export async function saveDocx(
 		);
 	if (binding) await stripPackageSignatures(zip);
 	if (vbaProject !== undefined) await editVbaLazily(zip, vbaProject, { ...options, mainPart });
+	if (options?.packageKind) await setWordPackageKind(zip, mainPart, options.packageKind);
 	await mapStrictPackageParts?.(zip, mainPart, 'write');
 	dropAddedFolders(zip, sourceEntries);
 	keepCompressedMedia(zip);

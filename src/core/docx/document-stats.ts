@@ -17,7 +17,7 @@ function visibleText(paragraph: Paragraph): string {
 	return paragraph.runs
 		.filter((run) => !run.fieldCode && !run.fieldChar)
 		.filter((run) => run.revision?.kind !== 'delete' && run.revision?.kind !== 'moveFrom')
-		.map((run) => run.text)
+		.map((run) => run.ruby?.base ?? run.text)
 		.join('');
 }
 

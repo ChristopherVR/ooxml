@@ -65,7 +65,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	declare classNames: OfficeCommentsClassNames;
 	declare locale: string | null;
 	private focusedId: string | undefined;
-	private editingId: string | undefined;
+	private editing: Pick<OfficeComment, 'id' | 'author' | 'text'> | undefined;
 
 	constructor() {
 		super();
@@ -137,22 +137,36 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		this.fire('comment-reply', { threadId, text });
 	}
 
-	private startEdit(commentId: string): void {
-		this.editingId = commentId;
+	private startEdit({ id, author, text }: OfficeComment): void {
+		this.editing = { id, author, text };
 		this.requestUpdate();
 		this.renderRoot.querySelector<HTMLTextAreaElement>('textarea.edit-box')?.focus();
 	}
 
 	private stopEdit(): void {
-		this.editingId = undefined;
+		this.editing = undefined;
 		this.requestUpdate();
 	}
 
+	private editConflict(comment: OfficeComment): boolean {
+		return (
+			!!this.text.editConflict &&
+			this.editing?.id === comment.id &&
+			(this.editing.text !== comment.text ||
+				this.editing.author !== comment.author ||
+				comment.author !== this.currentAuthor ||
+				!!comment.textReadOnly)
+		);
+	}
+
 	private saveEdit(thread: OfficeCommentThread, comment: OfficeComment): void {
+		if (this.editConflict(comment) || comment.textReadOnly || comment.author !== this.currentAuthor)
+			return;
 		const box = this.renderRoot.querySelector<HTMLTextAreaElement>('textarea.edit-box');
-		const text = box?.value.trim();
+		const text = box?.value;
+		if (!text?.trim()) return;
 		this.stopEdit();
-		if (!text || text === comment.text || this.locked) return;
+		if (text === comment.text || this.locked) return;
 		this.fire('comment-edit', { threadId: thread.id, commentId: comment.id, text });
 	}
 
@@ -213,13 +227,14 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		if (present(this.listOnly)) return nothing;
 		const l = this.text;
 		const locked = this.locked;
-		const own = Boolean(this.currentAuthor) && comment.author === this.currentAuthor;
+		const own =
+			Boolean(this.currentAuthor) && comment.author === this.currentAuthor && !comment.textReadOnly;
 		const threadId = thread.id;
 		const status = thread.resolved ? 'reopen' : 'resolve';
 		const resolvable = first && (this.canResolve?.(thread) ?? true);
 		const deletable = this.canDelete?.(thread, comment) ?? true;
 		return html`<div class="actions"
-			>${resolvable ? html`<button type="button" data-action=${status} ?disabled=${locked} @click=${() => (thread.resolved ? this.fire('thread-reopen', { threadId }) : this.fire('thread-resolve', { threadId }))}>${thread.resolved ? l.reopen : l.resolve}</button>` : nothing}${own && this.editingId !== comment.id ? html`<button type="button" data-action="edit" ?disabled=${locked} @click=${() => this.startEdit(comment.id)}>${l.edit}</button>` : nothing}${
+			>${resolvable ? html`<button type="button" data-action=${status} ?disabled=${locked} @click=${() => (thread.resolved ? this.fire('thread-reopen', { threadId }) : this.fire('thread-resolve', { threadId }))}>${thread.resolved ? l.reopen : l.resolve}</button>` : nothing}${own && this.editing?.id !== comment.id ? html`<button type="button" data-action="edit" ?disabled=${locked} @click=${() => this.startEdit(comment)}>${l.edit}</button>` : nothing}${
 				deletable
 					? html`<button
 							type="button"
@@ -233,8 +248,22 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		>`;
 	}
 
-	/** The text with its mentions in spans; the plain string when there are none. */
+	/** Use the plain text if the displayed runs are stale. */
 	private commentBody(comment: OfficeComment): unknown {
+		if (
+			!comment.mentions?.length &&
+			comment.displayRuns?.map((run) => run.text).join('') === comment.text
+		)
+			return comment.displayRuns.map((run) => {
+				let value: string | TemplateResult = run.text;
+				if (run.bold) value = html`<strong>${value}</strong>`;
+				if (run.italic) value = html`<em>${value}</em>`;
+				if (run.underline) value = html`<u>${value}</u>`;
+				if (run.strike) value = html`<s>${value}</s>`;
+				if (run.verticalAlign === 'subscript') value = html`<sub>${value}</sub>`;
+				if (run.verticalAlign === 'superscript') value = html`<sup>${value}</sup>`;
+				return value;
+			});
 		if (!comment.mentions?.length) return comment.text;
 		return commentSegments(comment.text, comment.mentions).map((segment) =>
 			segment.kind === 'mention'
@@ -251,18 +280,20 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		const l = this.text;
 		const time = formatCommentTime(comment.created, this.locale ?? undefined);
 		const body =
-			this.editingId === comment.id && !this.locked
+			this.editing?.id === comment.id && !this.locked
 				? html`<div class="edit">
 						<textarea
 							class="edit-box"
 							aria-label=${l.edit}
-							.value=${comment.text}
+							.value=${l.editConflict ? this.editing.text : comment.text}
 							@keydown=${(event: KeyboardEvent) => this.onEditKey(event, thread, comment)}
 						></textarea
-						><div class="actions"
+						>${this.editConflict(comment) ? html`<div role="alert">${l.editConflict}</div>` : nothing}<div
+							class="actions"
 							><button
 								type="button"
 								data-action="save"
+								?disabled=${this.editConflict(comment)}
 								@click=${() => this.saveEdit(thread, comment)}
 								>${l.save}</button
 							><button type="button" data-action="cancel" @click=${() => this.stopEdit()}

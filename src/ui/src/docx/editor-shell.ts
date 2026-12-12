@@ -47,7 +47,7 @@ export interface ShellApi {
 	setReadOnly(readOnly: boolean): void;
 	setDocumentModel(model: DocumentModel | null): void;
 	load(bytes: Uint8Array | ArrayBuffer, fileName: string, cloud?: CloudOpenedFile): Promise<void>;
-	saveBytes(): Promise<Uint8Array>;
+	saveBytes(kind?: 'document' | 'template' | 'doc'): Promise<Uint8Array>;
 	exportPdf(options?: EditorPdfOptions): Promise<{ bytes: Uint8Array }>;
 }
 
@@ -57,6 +57,17 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 	return new EditorChrome({
 		element,
 		model: () => core.model,
+		loadGeneration: () => core.loadGeneration,
+		saveCopyOnly: () =>
+			!!core.recovery?.requiresCopy ||
+			!!core.loaded?.requiresConversionCopy ||
+			core.requiresMacroCopy ||
+			core.requiresSignatureCopy,
+		wordExtension: () => core.wordExtension,
+		binaryCopyAvailable: () =>
+			core.loaded?.binarySource === 'doc' &&
+			(!core.vba.hasProjectChanges ||
+				!!(core.loaded.saveBinaryWithVba && core.vba.binaryProjectEdit('word'))),
 		ribbon: () => shell.toolbar,
 		manageAddIns: () => core.inserts.handle({ type: 'officeAddIns', mode: 'myAddIns' }),
 		wordCount: () => {
@@ -71,7 +82,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 		newDocument: () => api.setDocumentModel(null),
 		load: (bytes, name, cloud) => api.load(bytes, name, cloud),
 		...(core.recovery ? { recovery: core.recovery } : {}),
-		save: () => api.saveBytes(),
+		save: (kind) => api.saveBytes(kind),
 		exportPdf: (options) => api.exportPdf(options),
 		pdfContext: () => editorPdfContext(core),
 		storage: () => core.cloudFile?.storage ?? core.storage,

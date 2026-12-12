@@ -60,7 +60,7 @@ export function writeTabStops(
 }
 
 /** `CT_PPr` child order (ECMA-376 §17.3.1.26); Word rejects paragraph properties out of order. */
-const PPR_ORDER = [
+export const PPR_ORDER = [
 	'pStyle',
 	'keepNext',
 	'keepLines',

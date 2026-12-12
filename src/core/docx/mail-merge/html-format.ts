@@ -6,7 +6,11 @@ import type { TextRun } from '../model';
 /** At most this many tokens of one value are read; the rest is kept as text. */
 export const MAX_HTML_TOKENS = 20_000;
 
-export type HtmlMergeIssue = 'image-refused' | 'link-refused' | 'nested-table-flattened';
+export type HtmlMergeIssue =
+	| 'image-refused'
+	| 'link-refused'
+	| 'nested-table-flattened'
+	| 'table-simplified';
 
 export type RunFormat = Partial<
 	Pick<TextRun, 'bold' | 'italic' | 'underline' | 'strike' | 'verticalAlign' | 'color' | 'link'>
@@ -61,9 +65,7 @@ function linkOf(href: string | undefined): TextRun['link'] | null | undefined {
 	return null;
 }
 
-function styleFormat(style: string | undefined): RunFormat {
-	if (!style) return {};
-	const css = parseCssDeclarations(style);
+export function cssRunFormat(css: ReadonlyMap<string, string>): RunFormat {
 	const format: RunFormat = {};
 	const weight = css.get('font-weight');
 	if (weight) format.bold = weight === 'bold' || weight === 'bolder' || Number(weight) >= 600;
@@ -85,7 +87,8 @@ export function tagFormat(
 	attrs: Map<string, string>,
 	issues: Set<HtmlMergeIssue>,
 ): RunFormat {
-	const format = styleFormat(attrs.get('style'));
+	const style = attrs.get('style');
+	const format: RunFormat = style ? cssRunFormat(parseCssDeclarations(style)) : {};
 	if (name === 'b' || name === 'strong' || name === 'th') format.bold = true;
 	else if (name === 'i' || name === 'em') format.italic = true;
 	else if (name === 'u' || name === 'ins') format.underline = true;

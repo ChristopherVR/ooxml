@@ -2,7 +2,7 @@
 // Ranges that span paragraphs: each comment gets one w:commentRangeStart in the first paragraph it
 // touches and one w:commentRangeEnd (plus its reference) in the last; move ranges
 // (w:moveFromRangeStart/w:moveToRangeStart) work the same way.
-import type { Block, DocumentModel, Paragraph, TextRun } from './model';
+import type { Block, Comment, DocumentModel, Paragraph, TextRun } from './model';
 
 /** Range keys a run belongs to: `comment:<id>` and, for moved text, `moveFrom:<name>`/`moveTo:<name>`. */
 export function rangeKeys(run: TextRun): string[] {
@@ -63,11 +63,18 @@ const DECIMAL_ID = /^\d{1,9}$/;
  * `dve-comment-…`; this renumbers those (and duplicates) to unused decimals everywhere they appear:
  * the comment list, reply parents and run anchors. Returns the model unchanged when all are valid.
  */
-export function numberCommentIds(model: DocumentModel): DocumentModel {
+export function numberCommentIds(
+	model: DocumentModel,
+	source: readonly Comment[] = [],
+): DocumentModel {
 	const comments = model.comments ?? [];
 	const valid = new Set(comments.map((comment) => comment.id).filter((id) => DECIMAL_ID.test(id)));
 	if (valid.size === comments.length) return model;
-	let next = Math.max(-1, ...[...valid].map(Number)) + 1;
+	// A newly posted thread must never inherit the body or durable id of
+	// a deleted comment that is still present in the source package.
+	for (const { id } of source) if (DECIMAL_ID.test(id)) valid.add(id);
+	let next = 0;
+	for (const id of valid) next = Math.max(next, Number(id) + 1);
 	const renamed = new Map<string, string>();
 	for (const comment of comments)
 		if (!DECIMAL_ID.test(comment.id) && !renamed.has(comment.id))

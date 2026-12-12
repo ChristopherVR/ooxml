@@ -2,6 +2,7 @@
 import { deleteFieldSelection } from 'ooxml-core/docx/ui';
 import type { EditorView } from 'prosemirror-view';
 import { pastePayload } from './paste-options';
+import { readClipboardRtf } from '../files/clipboard-rtf';
 import { deleteCollapsedOutlineBranches } from './view-outline-selection';
 
 /**
@@ -79,6 +80,7 @@ async function readClipboardItems(clipboard: Clipboard): Promise<ClipboardItems>
 export interface ClipboardContents {
 	html: string | null;
 	text: string | null;
+	rtf?: { html: string; text: string };
 }
 
 /**
@@ -95,7 +97,17 @@ export async function readClipboardContents(): Promise<ClipboardContents | null>
 			contents.html = await (await item.getType('text/html')).text();
 		if (contents.text === null && item.types.includes('text/plain'))
 			contents.text = await (await item.getType('text/plain')).text();
+		const type = item.types.find((key) => key === 'text/rtf' || key === 'application/rtf');
+		if (type && !contents.rtf) {
+			try {
+				const rich = await readClipboardRtf(await (await item.getType(type)).text());
+				if (rich?.html) contents.rtf = rich;
+			} catch {
+				// A browser may advertise but refuse the optional rich representation.
+			}
+		}
 	}
+	if (contents.text === null && contents.rtf) contents.text = contents.rtf.text;
 	return contents;
 }
 
@@ -105,9 +117,13 @@ export async function readClipboardContents(): Promise<ClipboardContents | null>
  */
 export async function pasteClipboard(view: EditorView, plainText = false): Promise<boolean> {
 	if (!view.editable) return false;
+	const { doc, selection } = view.state;
 	try {
 		const contents = await readClipboardContents();
 		if (!contents || !view.editable || view.isDestroyed) return false;
+		if (view.state.doc !== doc || !selection.eq(view.state.selection)) return false;
+		if (!plainText && !contents.html && contents.rtf)
+			return pastePayload(view, contents.rtf, 'source');
 		const payload = { html: contents.html, text: contents.text ?? '' };
 		if (!plainText && contents.html !== null)
 			return contents.html ? pastePayload(view, payload, 'source') : true;

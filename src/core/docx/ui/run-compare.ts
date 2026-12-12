@@ -58,6 +58,12 @@ export function sameRuns(left: TextRun[], right: TextRun[]) {
 				!normalized.image &&
 				!previous.equation &&
 				!normalized.equation &&
+				!previous.ruby &&
+				!normalized.ruby &&
+				!previous.fitText &&
+				!normalized.fitText &&
+				!previous.eastAsianLayout &&
+				!normalized.eastAsianLayout &&
 				sameJson(previous.link, normalized.link) &&
 				fields.every((field) => previous[field] === normalized[field]) &&
 				sameRevisionMeta(previous, normalized)
@@ -100,6 +106,7 @@ export function sameRuns(left: TextRun[], right: TextRun[]) {
 				sameJson(run.link, other.link) &&
 				sameJson(run.image, other.image) &&
 				sameJson(run.equation, other.equation) &&
+				sameJson(run.ruby, other.ruby) &&
 				sameRevisionMeta(run, other)
 			);
 		})

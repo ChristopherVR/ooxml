@@ -56,7 +56,12 @@ interface FlattenedBlocks {
 
 function isObjectRun(run: TextRun): boolean {
 	return Boolean(
-		run.break === 'column' || run.image || run.noteReference || run.equation || run.noteSeparator,
+		run.break === 'column' ||
+		run.image ||
+		run.noteReference ||
+		run.equation ||
+		run.ruby ||
+		run.noteSeparator,
 	);
 }
 

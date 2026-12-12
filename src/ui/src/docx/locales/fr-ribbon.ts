@@ -448,6 +448,9 @@ export const frRibbon: RibbonStrings = {
 	Comments: 'Commentaires',
 	'Close comments': 'Fermer les commentaires',
 	'New comment': 'Nouveau commentaire',
+	'Edit comment': 'Modifier le commentaire',
+	'This comment changed. Copy your draft before cancelling.':
+		'Ce commentaire a changé. Copiez votre brouillon avant d’annuler.',
 	Comment: 'Commentaire',
 	Media: 'Média',
 	'Online Video': 'Vidéo en ligne',

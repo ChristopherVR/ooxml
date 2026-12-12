@@ -1,40 +1,15 @@
-import type { DrawingFill, DrawingPath, DrawingPathCommand } from '../drawingml/types';
-import { parseCssColorHex, parseCssDeclarations } from '../text/html-tokens';
-import { EMU_PER_PIXEL, EMU_PER_POINT } from '../units/constants';
+import { parseCssDeclarations } from '../text/html-tokens';
+import { EMU_PER_PIXEL } from '../units/constants';
 import { elements, first, NS } from '../xml/index';
 import type { DrawingContext } from './drawing';
 import type { InlineImage, TextBoxContent } from './inline-model';
-import type { GroupShapeChild, ShapeSpec } from './shape-model';
-import { isVmlShape, vmlFloat, vmlLengthPx, VML_NS } from './vml-placement';
-import { vmlShapeSpec } from './vml-shape';
-import { vmlPathPolylines } from './vml-ink';
+import type { GroupPicture, GroupShapeChild, ShapeSpec } from './shape-model';
+import type { VmlTypeLookup } from '../drawingml/vml-types';
+import { isVmlShape, vmlFloat, vmlLengthPx, vmlPictureCrop, VML_NS } from './vml-placement';
+import { vmlShapeSpec, vmlShapeTypes, vmlTransform } from './vml-shape';
+import { vmlLineGeometry } from './vml-line';
 import { vmlAlignmentBounds } from './vml-alignment-bounds';
-import type { XmlElement } from './xml';
-
-const OFFICE_NS = 'urn:schemas-microsoft-com:office:office';
-// Word's exported stroke when a VML freeform requests zero width.
-const VML_HAIRLINE_EMU = 0.14 * EMU_PER_POINT;
-const PRESETS = new Map([
-	['rect', 'rect'],
-	['roundrect', 'roundRect'],
-	['oval', 'ellipse'],
-	['1', 'rect'],
-	['2', 'roundRect'],
-	['3', 'ellipse'],
-	['202', 'rect'],
-]);
-const off = (input: string | null | undefined): boolean => /^(?:f|false|0)$/i.test(input ?? '');
-function paint(color: string | null | undefined, fallback: string, enabled: boolean): DrawingFill {
-	if (!enabled || color?.toLowerCase() === 'none') return { kind: 'none' };
-	return {
-		kind: 'solid',
-		color: {
-			kind: 'srgb',
-			value: parseCssColorHex(color?.replace(/(?<!\s)\s*\[\d+\]\s*$/, '') ?? '') ?? fallback,
-			transforms: [],
-		},
-	};
-}
+import { getR, type XmlElement } from './xml';
 
 function textBoxInsets(box: XmlElement): Partial<TextBoxContent> {
 	const inset = box.getAttribute('inset')?.split(',');
@@ -50,65 +25,6 @@ function textBoxInsets(box: XmlElement): Partial<TextBoxContent> {
 	};
 }
 
-function literalFreeform(shape: XmlElement): DrawingPath[] | undefined {
-	const path = first(shape, 'path', VML_NS)?.getAttribute('v') ?? shape.getAttribute('path');
-	if (!path || !/^[mtrlxe\d,+.\s-]+$/i.test(path)) return undefined;
-	const [x = 0, y = 0] = (shape.getAttribute('coordorigin') ?? '0,0')
-		.trim()
-		.split(/[\s,]+/)
-		.map(Number);
-	const [width = 0, height = 0] = (shape.getAttribute('coordsize') ?? '21600,21600')
-		.trim()
-		.split(/[\s,]+/)
-		.map(Number);
-	if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return undefined;
-	const commands: DrawingPathCommand[] = [];
-	for (const points of vmlPathPolylines(path)) {
-		const start = points[0]!;
-		const end = points.at(-1)!;
-		const closed = start.x === end.x && start.y === end.y;
-		for (let index = 0; index < points.length - Number(closed); index++) {
-			const point = points[index]!;
-			commands.push({ op: index ? 'L' : 'M', x: point.x - x, y: point.y - y });
-		}
-		if (closed) commands.push({ op: 'Z' });
-	}
-	return commands.length ? [{ width, height, commands }] : undefined;
-}
-
-function shapeStyle(shape: XmlElement): ShapeSpec | undefined {
-	const type =
-		shape.getAttributeNS(OFFICE_NS, 'spt') ||
-		/_t(\d+)$/.exec(shape.getAttribute('type') ?? '')?.[1];
-	const preset = PRESETS.get(shape.localName) ?? PRESETS.get(type ?? '');
-	const vmlPaths = preset ? undefined : literalFreeform(shape);
-	if (!preset && !vmlPaths) return undefined;
-	const fill = first(shape, 'fill', VML_NS);
-	const stroke = first(shape, 'stroke', VML_NS);
-	const weight = Math.max(
-		0,
-		vmlLengthPx(shape.getAttribute('strokeweight') ?? '0.75pt') * EMU_PER_PIXEL,
-	);
-	return {
-		preset: preset ?? 'custom',
-		...(vmlPaths ? { vmlPaths } : {}),
-		fill: paint(
-			fill?.getAttribute('color') ?? shape.getAttribute('fillcolor'),
-			'FFFFFF',
-			!off(shape.getAttribute('filled')) && !off(fill?.getAttribute('on')),
-		),
-		line: {
-			widthEmu: vmlPaths && weight === 0 ? VML_HAIRLINE_EMU : weight,
-			join: { kind: vmlPaths ? 'round' : 'miter' },
-			fill: paint(
-				stroke?.getAttribute('color') ?? shape.getAttribute('strokecolor'),
-				'000000',
-				!off(shape.getAttribute('stroked')) && !off(stroke?.getAttribute('on')),
-			),
-		},
-	};
-}
-
 const textFrameOnly: ShapeSpec = {
 	preset: 'rect',
 	legacyVml: true,
@@ -116,23 +32,102 @@ const textFrameOnly: ShapeSpec = {
 	line: { fill: { kind: 'none' } },
 };
 
-function vmlGroup(group: XmlElement): InlineImage | undefined {
+type PictureResolver = (id: string) => GroupPicture | undefined;
+
+function groupLength(value: string | undefined, scale: number, extent: number, origin = 0) {
+	const token = value?.trim().toLowerCase() ?? '';
+	if (token.endsWith('%')) {
+		const pct = Number(token.slice(0, -1));
+		return Number.isFinite(pct) ? (extent * pct) / 100 : 0;
+	}
+	if (/[a-z]$/.test(token)) return vmlLengthPx(token);
+	return (vmlLengthPx(token) - origin) * scale;
+}
+
+function vmlGroup(
+	group: XmlElement,
+	context: DrawingContext,
+	resolve: PictureResolver,
+	parent: VmlTypeLookup<XmlElement>,
+	prefix: string,
+	size?: { widthPx: number; heightPx: number },
+	depth = 0,
+): InlineImage | undefined {
+	if (depth >= 64) return;
+	const lookup = vmlShapeTypes(group, parent);
 	const [baseX = 0, baseY = 0] = (group.getAttribute('coordorigin') ?? '').split(',').map(Number);
 	const [coordWidth, coordHeight] = (group.getAttribute('coordsize') ?? '21600,21600')
 		.split(',')
 		.map(Number);
 	const style = parseCssDeclarations(group.getAttribute('style') ?? '');
-	const widthPx = vmlLengthPx(style.get('width'));
-	const heightPx = vmlLengthPx(style.get('height'));
-	if (!coordWidth || !coordHeight || widthPx <= 0 || heightPx <= 0) return undefined;
+	const widthPx = size?.widthPx ?? vmlLengthPx(style.get('width'));
+	const heightPx = size?.heightPx ?? vmlLengthPx(style.get('height'));
+	if (
+		!coordWidth ||
+		!coordHeight ||
+		widthPx <= 0 ||
+		heightPx <= 0 ||
+		![baseX, baseY, coordWidth, coordHeight].every(Number.isFinite)
+	)
+		return;
 	const scaleX = widthPx / coordWidth;
 	const scaleY = heightPx / coordHeight;
 	const children: GroupShapeChild[] = [];
-	const members = elements(group).filter(
-		(child) => child.namespaceURI === VML_NS && child.localName !== 'shapetype',
-	);
+	const source = elements(group);
 	let hasText = false;
-	for (const child of members.filter(isVmlShape)) {
+	for (const [sourceIndex, child] of source.entries()) {
+		if (child.namespaceURI !== VML_NS) continue;
+		if (child.localName === 'line') {
+			const line = vmlLineGeometry(child);
+			if (line)
+				children.push({
+					sourceIndex,
+					shape: line.shape,
+					xPx: (line.xPx - baseX) * scaleX,
+					yPx: (line.yPx - baseY) * scaleY,
+					widthPx: line.widthPx * scaleX,
+					heightPx: line.heightPx * scaleY,
+				});
+			continue;
+		}
+		const pos = parseCssDeclarations(child.getAttribute('style') ?? '');
+		const frame = {
+			sourceIndex,
+			xPx: groupLength(pos.get('left'), scaleX, widthPx, baseX),
+			yPx: groupLength(pos.get('top'), scaleY, heightPx, baseY),
+			widthPx: groupLength(pos.get('width'), scaleX, widthPx),
+			heightPx: groupLength(pos.get('height'), scaleY, heightPx),
+		};
+		if (frame.widthPx <= 0 || frame.heightPx <= 0) continue;
+		const childPrefix = `${prefix}${sourceIndex}-`;
+		if (child.localName === 'group') {
+			const inner = vmlGroup(child, context, resolve, lookup, childPrefix, frame, depth + 1);
+			if (inner?.shape) children.push({ ...frame, shape: inner.shape });
+			if (inner?.unsupported === 'Legacy VML text box group') hasText = true;
+			continue;
+		}
+		if (!isVmlShape(child) && child.localName !== 'image') continue;
+		const data =
+			first(child, 'imagedata', VML_NS) ?? (child.localName === 'image' ? child : undefined);
+		if (data) {
+			const id =
+				getR(data, 'id') || data.getAttributeNS('urn:schemas-microsoft-com:office:office', 'relid');
+			const picture = id && resolve(id);
+			const crop = vmlPictureCrop(data);
+			const altText = child.getAttribute('alt') || data.getAttribute('title');
+			if (picture)
+				children.push({
+					...frame,
+					picture: {
+						...picture,
+						transform: vmlTransform(child),
+						...(crop && { pictureFill: { kind: 'picture', crop } }),
+						...(altText && { altText }),
+						...(child.localName === 'oval' && { geometry: { preset: 'ellipse' } }),
+					},
+				});
+			if (picture || !first(child, 'textbox', VML_NS)) continue;
+		}
 		const box = first(child, 'textbox', VML_NS);
 		const content = box && first(box, 'txbxContent', NS.w);
 		const text =
@@ -140,22 +135,16 @@ function vmlGroup(group: XmlElement): InlineImage | undefined {
 			Array.from(content.getElementsByTagNameNS(NS.w, 'p'), (p) =>
 				Array.from(p.getElementsByTagNameNS(NS.w, 't'), (t) => t.textContent ?? '').join(''),
 			);
-		const shape = shapeStyle(child) ?? vmlShapeSpec(child);
-		if (!shape && !text?.some(Boolean)) continue;
-		const pos = parseCssDeclarations(child.getAttribute('style') ?? '');
-		const childWidth = vmlLengthPx(pos.get('width')) * scaleX;
-		const childHeight = vmlLengthPx(pos.get('height')) * scaleY;
-		if (childWidth <= 0 || childHeight <= 0) continue;
-		if (text?.some(Boolean)) hasText = true;
+		const shape = vmlShapeSpec(child, lookup);
+		if (!shape && !content) continue;
+		const blocks = content && context.parseBlocks?.(content, childPrefix);
+		if (blocks?.length || text?.some(Boolean)) hasText = true;
 		children.push({
-			xPx: (vmlLengthPx(pos.get('left')) - baseX) * scaleX,
-			yPx: (vmlLengthPx(pos.get('top')) - baseY) * scaleY,
-			widthPx: childWidth,
-			heightPx: childHeight,
+			...frame,
+			...(blocks && box && { textBoxContent: { blocks, ...textBoxInsets(box) } }),
 			shape: { ...(shape ?? textFrameOnly), ...(text ? { text } : {}) },
 		});
 	}
-	if (!children.length || (!hasText && children.length !== members.length)) return undefined;
 	const floating = vmlFloat(group, group);
 	const placement = floating?.placement;
 	const outline =
@@ -168,7 +157,7 @@ function vmlGroup(group: XmlElement): InlineImage | undefined {
 		contentType: '',
 		widthPx,
 		heightPx,
-		...(floating?.anchored ? { anchored: true } : {}),
+		...(floating?.anchored ? { anchored: true, vmlFloat: true } : {}),
 		...(placement
 			? {
 					placement: outline
@@ -177,7 +166,14 @@ function vmlGroup(group: XmlElement): InlineImage | undefined {
 				}
 			: {}),
 		unsupported: hasText ? 'Legacy VML text box group' : 'Legacy VML drawing group',
-		shape: { ...textFrameOnly, groupChildren: children },
+		...(children.length && {
+			shape: {
+				...textFrameOnly,
+				...vmlTransform(group),
+				groupChildren: children,
+				groupExtent: { xPx: 0, yPx: 0, widthPx, heightPx },
+			},
+		}),
 	};
 }
 
@@ -185,9 +181,17 @@ function vmlGroup(group: XmlElement): InlineImage | undefined {
 export function parseVmlTextBox(
 	pict: XmlElement,
 	context: DrawingContext,
+	resolve: PictureResolver,
 ): InlineImage | undefined {
 	const group = first(pict, 'group', VML_NS);
-	if (group) return vmlGroup(group);
+	if (group)
+		return vmlGroup(
+			group,
+			context,
+			resolve,
+			vmlShapeTypes(pict),
+			`vml${group.getAttribute('id') ?? 'group'}-`,
+		);
 	const shape = elements(pict).find(isVmlShape);
 	if (!shape || !context.parseBlocks) return undefined;
 	const box = first(shape, 'textbox', VML_NS);
@@ -198,7 +202,7 @@ export function parseVmlTextBox(
 	const widthPx = floating?.widthPx ?? vmlLengthPx(style.get('width'));
 	const heightPx = floating?.heightPx ?? vmlLengthPx(style.get('height'));
 	if (!(widthPx > 0 && heightPx > 0)) return undefined;
-	const artwork = vmlShapeSpec(shape);
+	const artwork = vmlShapeSpec(shape, vmlShapeTypes(pict));
 	const id = shape.getAttribute('id') ?? 'shape';
 	const textboxStyle = parseCssDeclarations(box.getAttribute('style') ?? '');
 	const layoutFlow = textboxStyle.get('layout-flow')?.toLowerCase();
@@ -214,7 +218,7 @@ export function parseVmlTextBox(
 		contentType: '',
 		widthPx,
 		heightPx,
-		...(floating?.anchored ? { anchored: true } : {}),
+		...(floating?.anchored ? { anchored: true, vmlFloat: true } : {}),
 		...(floating?.placement ? { placement: floating.placement } : {}),
 		...(!artwork ? { unsupported: 'Legacy VML text box outline' } : {}),
 		shape: artwork ?? textFrameOnly,

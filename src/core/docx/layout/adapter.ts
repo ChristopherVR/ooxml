@@ -34,6 +34,7 @@ import { floatsOf } from './adapt-floats';
 import { blankPageBeforeSection, pageNumberValues } from './page-fields';
 import { equationObject } from './equation-object';
 import { overstrikeFields, overstrikeObject } from './legacy-eq';
+import { rubyRuns } from '../ruby';
 import type { TextMeasurer } from './measure';
 import { standaloneMathAlignment } from '../equation';
 import { resolveStyleListIndents } from '../paragraph-styles';
@@ -81,6 +82,8 @@ import { first, parseXml } from '../xml';
 import { isEmptyParagraph } from '../paragraph-content';
 import { isLineHeightSpacing } from './line-metrics';
 import { fontOf } from './paragraph-tokens';
+import { fitTextRuns } from './fit-text';
+import { eastAsianRuns } from './east-asian';
 import { adaptTable, border, suppressTableStartSpacing } from './adapt-table';
 import {
 	adaptBlockContentControlTags,
@@ -732,6 +735,9 @@ export function adaptDocumentModel(
 		)
 			adapted.lineBreakFontSizeComplexScriptPt = formatting.fontSizeComplexScript;
 		if (scale !== 100) adapted.textScalePercent = scale;
+		if (formatting.fitText) adapted.fitText = { ...formatting.fitText };
+		if (formatting.emphasis) adapted.emphasis = formatting.emphasis;
+		if (formatting.eastAsianLayout) adapted.eastAsianLayout = { ...formatting.eastAsianLayout };
 		if (formatting.ligatures !== undefined) adapted.ligatures = formatting.ligatures;
 		if (openType && formatting.numSpacing !== undefined) adapted.numSpacing = formatting.numSpacing;
 		if (openType && formatting.numForm !== undefined) adapted.numForm = formatting.numForm;
@@ -999,6 +1005,13 @@ export function adaptDocumentModel(
 						tableStyleRun,
 						dropHyperlinkStyle,
 					);
+					if (segment.ruby && formatting && !formatting.vanish) {
+						const rows = rubyRuns(segment.ruby, formatting.fontSize ?? DEFAULT_FONT_SIZE_PT);
+						const object = textMeasurer && overstrikeObject(rows, adaptOperand, textMeasurer);
+						if (object) adapted.object = object;
+						else adapted.text = segment.ruby.base;
+						return [adapted];
+					}
 					// Fields, note markers and symbol codes have their own display/source rules.
 					if (
 						!formatting ||
@@ -1090,7 +1103,14 @@ export function adaptDocumentModel(
 			...(compatibility.doNotExpandShiftReturn && resolved.justification !== 'distribute'
 				? { doNotExpandShiftReturn: true }
 				: {}),
-			runs: (marker ? [marker, ...taggedRuns] : taggedRuns).flatMap(glyphRuns),
+			runs: eastAsianRuns(
+				fitTextRuns(
+					(marker ? [marker, ...taggedRuns] : taggedRuns).flatMap(glyphRuns),
+					textMeasurer,
+				),
+				textMeasurer,
+				resolved.direction === 'rtl',
+			),
 			...(footnotes.length ? { footnotes } : {}),
 			...box,
 			...(resolved.tabStops?.length || labelTabTwips !== undefined

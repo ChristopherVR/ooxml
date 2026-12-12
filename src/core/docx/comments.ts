@@ -1,8 +1,15 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type { Comment } from './model';
-import { getW, parseReadOnly, type XmlElement, WORD_NS, WORD_DATE_UTC_NS } from './xml';
-import { paragraphText } from './paragraph-text';
+import { getW, isElement, parseReadOnly, type XmlElement, WORD_NS, WORD_DATE_UTC_NS } from './xml';
+import { commentDisplayRuns } from './comment-text-runs';
+import { paragraphText, plainParagraphEditable } from './paragraph-text';
 import { W14_NS, W15_NS, W16CID_NS, W16CEX_NS } from './comment-parts';
+
+/** The text patcher can preserve run and paragraph formatting. Tables,
+ * fields, tracked edits, objects and unknown wrappers need a richer editor. */
+export function commentTextEditable(element: XmlElement): boolean {
+	return Array.from(element.childNodes).filter(isElement).every(plainParagraphEditable);
+}
 
 /** The modern metadata parts identify a comment by its last paragraph. */
 export function commentParagraphId(element: XmlElement): string | undefined {
@@ -29,6 +36,11 @@ export function parseComments(
 			.map((p) => paragraphText(p as XmlElement))
 			.join('\n');
 		const comment: Comment = { id, author: getW(element, 'author') || 'Unknown', text };
+		if (!commentTextEditable(element)) comment.textReadOnly = true;
+		else {
+			const runs = commentDisplayRuns(element, text);
+			if (runs) comment.displayRuns = runs;
+		}
 		const initials = getW(element, 'initials');
 		if (initials) comment.initials = initials;
 		const dateUtc = element.getAttributeNS(WORD_DATE_UTC_NS, 'dateUtc');

@@ -4,6 +4,7 @@
 import { RELATIONSHIP_TYPES, isSafeHyperlinkHref, nextRelationshipId } from '../opc/index';
 import type { ChartExSpace, ChartSpace } from '../chart/index';
 import type { DocxDiagram } from './diagram';
+import type { BlockCopies } from './block-copies';
 import { INK_RELATIONSHIP, type DocxInk } from './ink';
 import { DocPrIdAllocator } from './docpr-ids';
 import { isWordNavigableHref } from './hyperlink';
@@ -70,6 +71,8 @@ export function scanUsedRelationshipIds(doc: XmlDocument): Set<string> {
 
 /** Allocates unused `rIdN` ids for new relationships introduced while applying a model diff. */
 export class RelationshipAllocator {
+	/** Nested text boxes write into the same part and use the same merge source ids. */
+	blockCopies?: BlockCopies;
 	private readonly used: Set<string>;
 	private readonly created: NewRelationship[] = [];
 	private readonly binaryPartIds = new Map<string, string>();

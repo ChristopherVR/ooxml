@@ -6,7 +6,7 @@ import type { Table } from './model';
 import type { StJcTable } from './generated/wml-simple-types';
 import type { TableBorderSide, TableBorders, TableCellMargins, TableLook } from './table-model';
 import { eighthPoints } from './units';
-import { makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
+import { children, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 export const TABLE_LOOK_FLAGS = [
 	['firstRow', 0x0020],
@@ -45,6 +45,9 @@ function setW(element: XmlElement, name: string, value: string): void {
 }
 
 export function writeBorderSide(edge: XmlElement, value: TableBorderSide): void {
+	for (const name of ['themeColor', 'themeTint', 'themeShade', 'shadow'])
+		edge.removeAttributeNS(WORD_NS, name);
+	if (value.shadow !== undefined) setW(edge, 'shadow', value.shadow ? '1' : '0');
 	setW(edge, 'val', value.style ?? 'single');
 	setW(edge, 'sz', String(value.sizeEighthPoints ?? 4));
 	setW(edge, 'space', String(value.spacePoints ?? 0));
@@ -73,6 +76,25 @@ export function buildBorders(
 		element.appendChild(edge);
 	}
 	return element;
+}
+
+/** Patch the source edge in place so logical side names, frame flags and extensions survive. */
+export function patchBorderSide(
+	doc: XmlDocument,
+	borders: XmlElement,
+	side: keyof TableBorders,
+	value: TableBorderSide | undefined,
+): XmlElement | undefined {
+	const edges = children(borders, side);
+	if (side === 'left') edges.push(...children(borders, 'start'));
+	if (side === 'right') edges.push(...children(borders, 'end'));
+	const edge = value ? edges.shift() : undefined;
+	for (const old of edges) borders.removeChild(old);
+	if (!value) return undefined;
+	const target = edge ?? makeW(doc, side);
+	writeBorderSide(target, value);
+	if (!edge) borders.appendChild(target);
+	return target;
 }
 
 /** `w:tblCellMar` / `w:tcMar` with children in schema order (top, left, bottom, right). */

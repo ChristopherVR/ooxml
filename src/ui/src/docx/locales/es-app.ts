@@ -48,6 +48,14 @@ export const esApp: AppStrings = {
 	'Save a copy of this document to your device.':
 		'Guarde una copia de este documento en su dispositivo.',
 	'Word Document (*.docx)': 'Documento de Word (*.docx)',
+	'Word Macro-Enabled Document (*.docm)': 'Documento de Word habilitado para macros (*.docm)',
+	'Word Template (*.dotx)': 'Plantilla de Word (*.dotx)',
+	'Word Macro-Enabled Template (*.dotm)': 'Plantilla de Word habilitada para macros (*.dotm)',
+	'Enter the password to open this document. Word will use it to protect saved copies while the document is open.':
+		'Escriba la contraseña para abrir este documento. Word la usará para proteger las copias guardadas mientras el documento esté abierto.',
+	'Word 97-2003 Document (*.doc)': 'Documento de Word 97-2003 (*.doc)',
+	'Downloads a separate .doc copy with supported text, formatting and VBA edits. Keep the original file.':
+		'Descarga una copia .doc independiente con los cambios de texto, formato y código VBA admitidos. Conserve el archivo original.',
 	'Paper size': 'Tamaño del papel',
 	'Printing uses the browser print dialog. Page breaks come from Print Layout, which approximates Word.':
 		'La impresión usa el cuadro de diálogo del navegador. Los saltos de página provienen del diseño de impresión, que aproxima a Word.',

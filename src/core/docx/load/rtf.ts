@@ -1,9 +1,11 @@
 import type { LoadedDocument, TextRun } from '../model';
-import { isWordNavigableHref, parseSimpleHyperlinkField } from '../hyperlink';
+import { blocksText } from '../content-controls/controls';
 import { resolveDocxLimits, type DocxLoadLimits } from '../package-limits';
 import type { HeaderFooterSlots, SectionProperties } from '../section-model';
 import { ImportedDocument } from './import-document';
-import { groupText, RtfFormatting, subgroups } from './rtf-format';
+import { COMMENT_GROUPS, RtfComments } from './rtf-comments';
+import { RtfFormatting, subgroups } from './rtf-format';
+import { rtfField } from './rtf-fields';
 import { RtfStory, rtfPicture, type RtfState } from './rtf-story';
 import {
 	control,
@@ -35,6 +37,7 @@ const SKIP = new Set([
 	'colorschememapping',
 	'xmlnstbl',
 	'mmathPr',
+	'nonesttables',
 ]);
 const CHARACTERS = new Map([
 	['line', '\n'],
@@ -66,6 +69,16 @@ const PAGE_KEYS = {
 } as const;
 
 export async function loadRtf(bytes: Uint8Array, limits?: DocxLoadLimits): Promise<LoadedDocument> {
+	const imported = await readRtf(bytes, limits, false);
+	return imported.open(NOTICE);
+}
+
+/** A clipboard fragment needs only the formatted body, without a DOCX conversion. */
+export async function readRtf(
+	bytes: Uint8Array,
+	limits: DocxLoadLimits | undefined,
+	clipboard: boolean,
+): Promise<ImportedDocument> {
 	const { zip, maxDocumentPartBytes } = resolveDocxLimits(limits);
 	if (bytes.length > Math.min(zip.maxInputBytes, maxDocumentPartBytes))
 		throw new Error('RTF exceeds the document size limit.');
@@ -79,7 +92,7 @@ export async function loadRtf(bytes: Uint8Array, limits?: DocxLoadLimits): Promi
 		imported.model.warnings.push('The RTF code page is unsupported; Windows-1252 was used.');
 	}
 	const formatting = new RtfFormatting(root, decode);
-	for (const { id, group } of formatting.embeddedFonts) {
+	for (const { id, group } of clipboard ? [] : formatting.embeddedFonts) {
 		const family = formatting.fonts.get(id);
 		const data = rtfBinaryData(group, zip.maxEntryBytes);
 		if (!family || !data || !(await imported.fonts.add(family, data)))
@@ -89,6 +102,7 @@ export async function loadRtf(bytes: Uint8Array, limits?: DocxLoadLimits): Promi
 	const lists = rtfLists(root, imported.model, formatting, decode);
 	const state: RtfState = { run: {}, para: {}, uc: 1, level: 0, inTable: false };
 	const body = new RtfStory(imported);
+	const comments = clipboard ? undefined : new RtfComments(imported.model);
 	const sections: SectionProperties[] = [];
 	let headers: HeaderFooterSlots = {};
 	let footers: HeaderFooterSlots = {};
@@ -113,10 +127,14 @@ export async function loadRtf(bytes: Uint8Array, limits?: DocxLoadLimits): Promi
 	function walk(group: RtfGroup, current: RtfState, story: RtfStory): void {
 		let raw: string[] = [];
 		let preferredPicture = false;
+		const append = (run: TextRun) => {
+			if (story === body) comments?.track(run);
+			story.runs.push(run);
+		};
 		const emit = (text: string) => {
 			text = text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '\ufffd');
 			if (text) {
-				story.runs.push({
+				append({
 					...current.run,
 					text,
 					...(current.characterStyle && { style: current.characterStyle }),
@@ -140,31 +158,52 @@ export async function loadRtf(bytes: Uint8Array, limits?: DocxLoadLimits): Promi
 				story.fallback = 0;
 				const dest = destination(item);
 				const child = { ...current, run: { ...current.run }, para: { ...current.para } };
-				if (dest === 'field') {
-					const parts = subgroups(item);
-					const instruction = parts.find((part) => destination(part) === 'fldinst');
-					const result = parts.find((part) => destination(part) === 'fldrslt');
-					const instr = instruction ? decode(groupText(instruction)).trim() : '';
-					const link = parseSimpleHyperlinkField(instr);
-					if (link && (link.anchor || isWordNavigableHref(link.href))) {
-						child.link = link;
-					} else if (
-						/^(?:PAGE|NUMPAGES|SECTION|SECTIONPAGES|DATE|TIME|TITLE|AUTHOR|REF|PAGEREF|SEQ)\b/i.test(
-							instr,
-						)
-					) {
-						child.field = { instr, simple: true };
-						child.fieldInstanceId = imported.id();
+				if (dest && COMMENT_GROUPS.has(dest)) {
+					if (story === body && comments) {
+						comments.group(
+							dest,
+							item,
+							() => {
+								const part = new RtfStory(imported, 'comment');
+								const initial = { ...state, run: {}, para: {}, uc: current.uc, inTable: false };
+								walk(item, initial, part);
+								part.finish(initial);
+								return blocksText(part.blocks);
+							},
+							story.runs,
+						);
+					} else if (!clipboard && dest === 'annotation') {
+						imported.model.warnings.push('An RTF comment outside the main text was skipped.');
 					}
-					if (result) walk(result, child, story);
+				} else if (dest === 'nesttableprops') {
+					// Nested definitions follow the cell contents. The surrounding
+					// paragraph may already have returned to the parent depth.
+					const depth = story.nestedDepth;
+					for (const token of item.items) {
+						if (token.kind !== 'control') continue;
+						if (token.word === 'nestrow') story.endRow(current, depth);
+						else story.property(token, depth);
+					}
+				} else if (dest === 'field') {
+					const field = rtfField(
+						item,
+						child,
+						imported,
+						decode,
+						clipboard || story.noteKind === 'comment',
+					);
+					for (const run of field.code) story.runs.push(run);
+					if (field.result) walk(field.result, child, story);
+					if (field.end) story.runs.push(field.end);
 				} else if (dest === 'pict' || dest === 'shppict' || dest === 'nonshppict') {
+					if (clipboard || story.noteKind === 'comment') continue;
 					const part =
 						dest === 'pict' ? item : subgroups(item).find((group) => destination(group) === 'pict');
 					const picture: TextRun | undefined =
 						part && !(dest === 'nonshppict' && preferredPicture)
 							? rtfPicture(part, imported, zip.maxEntryBytes)
 							: undefined;
-					if (picture) story.runs.push(picture);
+					if (picture) append(picture);
 					else if (dest !== 'nonshppict' || !preferredPicture)
 						imported.model.warnings.push('An unsupported RTF picture was skipped.');
 					preferredPicture = dest === 'shppict' && !!picture;
@@ -179,13 +218,8 @@ export async function loadRtf(bytes: Uint8Array, limits?: DocxLoadLimits): Promi
 					delete noteState.numId;
 					walk(item, noteState, note);
 					note.finish(noteState);
-					story.runs.push(imported.note(kind, note.blocks));
-				} else if (
-					dest === 'object' ||
-					dest === 'annotation' ||
-					dest === 'shp' ||
-					dest === 'footnote'
-				) {
+					append(imported.note(kind, note.blocks));
+				} else if (dest === 'object' || dest === 'shp' || dest === 'footnote') {
 					imported.model.warnings.push('Some RTF objects or annotations were skipped.');
 				} else if (story === body && /^(header|footer)[lrf]?$/.test(dest ?? '')) {
 					const kind = dest!.startsWith('header') ? 'header' : 'footer';
@@ -238,7 +272,8 @@ export async function loadRtf(bytes: Uint8Array, limits?: DocxLoadLimits): Promi
 			}
 			switch (word) {
 				case 'chftn':
-					if (story.noteKind) story.runs.push({ text: '', noteMark: story.noteKind });
+					if (story.noteKind && story.noteKind !== 'comment')
+						append({ text: '', noteMark: story.noteKind });
 					break;
 				case 'u':
 					if (value !== undefined && Number.isInteger(value)) {
@@ -264,6 +299,7 @@ export async function loadRtf(bytes: Uint8Array, limits?: DocxLoadLimits): Promi
 					delete current.numId;
 					current.level = 0;
 					current.inTable = false;
+					delete current.tableDepth;
 					break;
 				case 's': {
 					const id = styles.paragraph.get(value ?? -1);
@@ -289,16 +325,34 @@ export async function loadRtf(bytes: Uint8Array, limits?: DocxLoadLimits): Promi
 					break;
 				case 'page':
 				case 'column':
-					story.runs.push({ text: '', break: word });
+					append({ text: '', break: word });
 					break;
 				case 'trowd':
-					story.widths = [];
-					break;
+				case 'trleft':
+				case 'clmgf':
+				case 'clmrg':
+				case 'clvmgf':
+				case 'clvmrg':
+				case 'clvertalt':
+				case 'clvertalc':
+				case 'clvertalb':
 				case 'cellx':
-					if (value !== undefined && Math.abs(value) <= 31680) story.widths.push(value);
+					story.property(item);
 					break;
 				case 'intbl':
-					current.inTable = true;
+					current.inTable = value !== 0;
+					break;
+				case 'itap':
+					if (value === undefined || value < 0) break;
+					if (value > 32) throw new Error('RTF table nesting exceeds the supported depth.');
+					current.tableDepth = value;
+					current.inTable = value > 0;
+					break;
+				case 'nestcell':
+					story.endCell(current, Math.max(2, current.tableDepth ?? story.nestedDepth));
+					break;
+				case 'nestrow':
+					story.endRow(current, Math.max(2, current.tableDepth ?? story.nestedDepth));
 					break;
 				case 'cell':
 					story.endCell(current);
@@ -306,6 +360,7 @@ export async function loadRtf(bytes: Uint8Array, limits?: DocxLoadLimits): Promi
 				case 'row':
 					story.endRow(current);
 					current.inTable = false;
+					delete current.tableDepth;
 					break;
 				case 'sect':
 					if (story === body) {
@@ -341,10 +396,11 @@ export async function loadRtf(bytes: Uint8Array, limits?: DocxLoadLimits): Promi
 
 	walk(root, state, body);
 	body.finish(state);
+	comments?.finish();
 	section();
 	imported.model.blocks = body.blocks;
 	if (sections.length) imported.model.sections = sections;
-	return imported.open(NOTICE);
+	return imported;
 }
 
 function destinationOfEncoding(root: RtfGroup): number {

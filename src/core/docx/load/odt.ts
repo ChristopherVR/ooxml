@@ -9,6 +9,7 @@ import { OdfAssets } from './odf-assets';
 import { isOdfTextMime } from './odf-mimetype';
 import { ODF, OdtStyles, attr, child, elements, lengthPx } from './odt-styles';
 import { OdtStructures } from './odt-structures';
+import { odtTextFrame } from './odt-frame';
 
 const NOTICE =
 	'This OpenDocument Text file was converted to DOCX. Some source formatting and objects may differ.';
@@ -178,7 +179,8 @@ class OdtReader {
 								this.master = master;
 							}
 						}
-						output.push(await this.paragraph(node));
+						const paragraph = await this.paragraph(node, false, body ? output : undefined);
+						output.push(paragraph);
 						break;
 					}
 					case 'section':
@@ -196,13 +198,26 @@ class OdtReader {
 				const table = await this.structure.table(node);
 				if (table.rows.length) output.push(table);
 			} else if (node.namespaceURI === ODF.draw && node.localName === 'frame') {
-				output.push(await this.paragraph(node, true));
+				if (!body || !(await this.textFrame(node, output)))
+					output.push(await this.paragraph(node, true));
 			}
 		}
 		return output;
 	}
 
-	private async paragraph(node: Element, frame = false): Promise<Paragraph> {
+	private async textFrame(node: Element, output: Block[]): Promise<boolean> {
+		const box = odtTextFrame(node, this.styles);
+		if (!box) return false;
+		for (const item of box.children) {
+			this.charge();
+			const paragraph = await this.paragraph(item);
+			paragraph.frame = { ...box.frame };
+			output.push(paragraph);
+		}
+		return true;
+	}
+
+	private async paragraph(node: Element, frame = false, floating?: Block[]): Promise<Paragraph> {
 		const runs: TextRun[] = [];
 		const style = this.styles.paragraphId(node);
 		let pendingSpace: InlineFormatting | undefined;
@@ -267,6 +282,7 @@ class OdtReader {
 					continue;
 				}
 				if (el.namespaceURI === ODF.draw && el.localName === 'frame') {
+					if (floating && (await this.textFrame(el, floating))) continue;
 					flushSpace();
 					await this.frame(el, runs, walk, format);
 					leading = false;

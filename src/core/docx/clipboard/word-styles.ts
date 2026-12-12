@@ -8,6 +8,8 @@ export interface WordStyleSheet {
 	classes: Map<string, { name: string; kind: WordStyleKind }>;
 	/** Paragraph style formatting by class, for list levels that inherit their indent. */
 	classDeclarations: Map<string, Map<string, string>>;
+	characterDeclarations: Map<string, Map<string, string>>;
+	headings: Map<string, Map<string, string>>;
 	/** `@list l0:level1` declarations: list id, then the 0-based level. */
 	lists: Map<string, Map<number, Map<string, string>>>;
 }
@@ -38,6 +40,8 @@ export function readWordStyleSheet(html: string): WordStyleSheet {
 	const sheet: WordStyleSheet = {
 		classes: new Map(),
 		classDeclarations: new Map(),
+		characterDeclarations: new Map(),
+		headings: new Map(),
 		lists: new Map(),
 	};
 	for (const rule of readStyleRules(html)) {
@@ -48,15 +52,24 @@ export function readWordStyleSheet(html: string): WordStyleSheet {
 			sheet.lists.set(list[1]!, levels);
 			continue;
 		}
+		for (const selector of rule.selector.split(',')) {
+			const tag = selector.trim().toLowerCase();
+			if (/^h[1-6]$/.test(tag)) sheet.headings.set(tag, rule.declarations);
+		}
 		for (const { element, className } of classSelectors(rule)) {
 			const named = rule.declarations.get('mso-style-name');
-			const kind: WordStyleKind = element === 'span' ? 'character' : 'paragraph';
-			if (!sheet.classes.has(className))
+			const kind: WordStyleKind =
+				element === 'span' || rule.declarations.get('mso-style-type') === 'personal'
+					? 'character'
+					: 'paragraph';
+			if (!sheet.classes.has(className) || element === 'p')
 				sheet.classes.set(className, {
 					name: named ? cssStringValue(named) : styleNameFromClass(className),
 					kind,
 				});
-			if (kind === 'paragraph') sheet.classDeclarations.set(className, rule.declarations);
+			const declarations =
+				kind === 'paragraph' ? sheet.classDeclarations : sheet.characterDeclarations;
+			declarations.set(className, rule.declarations);
 		}
 	}
 	return sheet;

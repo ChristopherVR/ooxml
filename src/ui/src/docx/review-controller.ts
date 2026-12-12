@@ -9,6 +9,7 @@ import {
 	forcesTrackChanges,
 	toggleTrackChanges,
 	commentThreadsFromDoc,
+	editCommentText,
 	updateCommentThreads,
 	removeCommentThread,
 } from 'ooxml-core/docx/ui';
@@ -67,6 +68,20 @@ export class ReviewController {
 		this.commentsPanel = createCommentsPanel({
 			getModel: () => host.getModel(),
 			canEdit: () => host.canEditComments(),
+			currentAuthor: () => host.getReviewAuthor(),
+			onEdit: (id, previous, text) => {
+				if (!host.canEditComments()) return;
+				const author = host.getReviewAuthor();
+				const yjs = host.getYjs();
+				if (yjs) {
+					yjs.comments.edit(id, author, previous, text);
+					return;
+				}
+				const comments = host.getModel().comments ?? [];
+				const current = comments.find((entry) => entry.id === id);
+				const next = current && editCommentText(current, author, previous, text);
+				if (next) this.updateComments(comments.map((entry) => (entry === current ? next : entry)));
+			},
 			canResolve: (id) => this.mayResolve(id),
 			canDelete: (id) => this.mayDelete(id),
 			canAdd: () => {

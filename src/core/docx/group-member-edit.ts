@@ -43,6 +43,7 @@ export function hasEditableMembers(shape: ShapeSpec | undefined): boolean {
 	return Boolean(
 		shape?.groupChildren?.some((child) => child.sourceIndex !== undefined) &&
 		shape.groupExtent &&
+		!shape.legacyVml &&
 		!shape.lockedCanvas &&
 		!shape.rotation &&
 		!shape.flipH &&

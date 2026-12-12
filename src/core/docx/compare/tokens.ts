@@ -31,6 +31,7 @@ export function isAtomicRun(run: TextRun): boolean {
 	return Boolean(
 		run.image ||
 		run.equation ||
+		run.ruby ||
 		run.fieldChar ||
 		run.fieldCode !== undefined ||
 		run.noteReference ||
@@ -73,6 +74,10 @@ function drawingText(run: TextRun): string {
 }
 
 const atomicKey = (run: TextRun): string => {
+	if (run.ruby) {
+		const { sourceXml: _source, ...tiers } = run.ruby;
+		return '\uFFFCRuby:' + JSON.stringify(tiers);
+	}
 	const ref = run.noteReference;
 	return ref
 		? '\uFFFCnote:' + JSON.stringify([ref.kind, ref.id, ref.customMark])

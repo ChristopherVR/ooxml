@@ -1,4 +1,4 @@
-import type { LayoutParagraphBorders } from './input';
+import type { LayoutCellBorders, LayoutParagraphBorders } from './input';
 import type { LayoutParagraphFrame } from './result';
 
 /**
@@ -30,23 +30,33 @@ export function paragraphShadowRects(
 	frame: Pick<LayoutParagraphFrame, 'widthPx' | 'borders' | 'shadowTopPx'>,
 	heightPx: number,
 ): ParagraphShadowRect[] {
-	const { right, bottom } = frame.borders ?? {};
+	return borderShadowRects(frame.borders, frame.widthPx, heightPx, Boolean(frame.shadowTopPx));
+}
+
+/** Outside strips for a page, paragraph group or table cell, in local box coordinates. */
+export function borderShadowRects(
+	borders: LayoutCellBorders | undefined,
+	widthPx: number,
+	heightPx: number,
+	offsetTop = Boolean(borders?.top?.shadow),
+): ParagraphShadowRect[] {
+	const { right, bottom } = borders ?? {};
 	const rects: ParagraphShadowRect[] = [];
-	// Only the first paragraph of a border group has a top line the shadow starts below.
-	const startPx = frame.shadowTopPx ? (right?.widthPx ?? 0) : 0;
+	const startPx = offsetTop ? (right?.widthPx ?? 0) : 0;
 	if (right?.shadow && heightPx > startPx)
 		rects.push({
-			xPx: frame.widthPx,
+			xPx: widthPx,
 			yPx: startPx,
 			widthPx: right.widthPx,
 			heightPx: heightPx - startPx,
 			color: right.color,
 		});
-	if (bottom?.shadow)
+	const endPx = widthPx + (right?.shadow ? right.widthPx : 0);
+	if (bottom?.shadow && endPx > bottom.widthPx)
 		rects.push({
 			xPx: bottom.widthPx,
 			yPx: heightPx,
-			widthPx: frame.widthPx - bottom.widthPx + (right?.shadow ? right.widthPx : 0),
+			widthPx: endPx - bottom.widthPx,
 			heightPx: bottom.widthPx,
 			color: bottom.color,
 		});

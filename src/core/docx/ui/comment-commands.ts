@@ -1,4 +1,5 @@
 import type { Comment } from '../model';
+import { editedCommentRuns } from '../comment-text-runs';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
 import { TextSelection, type Transaction } from 'prosemirror-state';
@@ -122,6 +123,37 @@ export function replyToComment(
 ): Comment[] {
 	const id = nextCommentId(idGenerator);
 	return [...comments, { id, author, text, parentId }];
+}
+
+/** Edit one author's own text, without replacing the thread, anchor or identity.
+ * A stale draft must never overwrite another editor's update. */
+export function editCommentText(
+	comment: Comment,
+	author: string,
+	previous: string,
+	text: string,
+): Comment | undefined {
+	if (
+		!author ||
+		author !== comment.author ||
+		comment.text !== previous ||
+		comment.textReadOnly ||
+		comment.contentXml ||
+		!text.trim() ||
+		previous === text
+	)
+		return;
+	const next = { ...comment, text };
+	if (comment.displayRuns) {
+		const values = editedCommentRuns(
+			comment.displayRuns.map((run) => run.text),
+			text,
+		);
+		next.displayRuns = comment.displayRuns
+			.map((run, i) => ({ ...run, text: values[i]! }))
+			.filter((run) => run.text);
+	}
+	return next;
 }
 
 /** Comment ids anchored at the selection, in stable order (replies are not anchored). */

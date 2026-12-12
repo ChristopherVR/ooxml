@@ -5,7 +5,8 @@
 // it, after it otherwise, or splitting the host paragraph around them when they are the result of
 // a kept field).
 import { documentParagraphs } from '../cell-blocks';
-import type { Block, DocumentModel, Paragraph, TextRun } from '../model';
+import type { Block, DocumentModel, InlineImage, Paragraph, TextRun } from '../model';
+import { MergePictures, type MergePicture } from './merge-pictures';
 import { ensureListDefinition } from '../numbering-editing';
 import { readHtmlMergeValue, type HtmlMergeContext } from './html-content';
 import { isInlineHtml, type HtmlMergeIssue } from './html-format';
@@ -23,8 +24,12 @@ const SPLIT = /([-])/u;
  * What HTML values read into `model` need: new block ids no block of it has, the lists they
  * create (added to its numbering, `catalog()` after reading) and its heading styles.
  */
-export function htmlMergeContext(model: DocumentModel): {
+export function htmlMergeContext(
+	model: DocumentModel,
+	pictures = new MergePictures(),
+): {
 	context: HtmlMergeContext;
+	pictures: MergePictures;
 	catalog(): DocumentModel['numberingCatalog'];
 } {
 	let catalog = model.numberingCatalog;
@@ -34,6 +39,7 @@ export function htmlMergeContext(model: DocumentModel): {
 	while ([...ids].some((id) => id.includes(suffix))) suffix += 'l';
 	let serial = 0;
 	const context: HtmlMergeContext = {
+		picture: (attrs) => pictures.html(attrs),
 		id: () => `p${suffix}${serial++}`,
 		list: (kind) => {
 			const created = ensureListDefinition(catalog, kind);
@@ -43,7 +49,7 @@ export function htmlMergeContext(model: DocumentModel): {
 		headingStyle: (level) =>
 			model.paragraphStyles?.styles[`Heading${level}`] ? `Heading${level}` : undefined,
 	};
-	return { context, catalog: () => catalog };
+	return { context, pictures, catalog: () => catalog };
 }
 
 /**
@@ -81,20 +87,21 @@ function complexFields(runs: readonly TextRun[], holdsBlocks: (text: string) => 
 }
 
 export class HtmlValues {
-	private readonly values: string[] = [];
-	private readonly indexes = new Map<string, number>();
+	private readonly values: (string | InlineImage)[] = [];
+	private readonly indexes = new Map<string | MergePicture, number>();
+	readonly pictures = new MergePictures();
 	readonly issues = new Set<HtmlMergeIssue>();
 
 	/** `fieldResult`: block HTML in a kept field's result stays its result, across paragraphs. */
 	constructor(private readonly fieldResult = false) {}
 
 	/** The placeholder standing for `html` in a field result. */
-	placeholder(html: string): string {
+	placeholder(html: string | MergePicture): string {
 		let index = this.indexes.get(html);
 		if (index === undefined) {
 			if (this.values.length >= MAX_HTML_VALUES) throw new RangeError('Too many HTML values.');
 			index = this.values.length;
-			this.values.push(html);
+			this.values.push(typeof html === 'string' ? html : this.pictures.picture(html));
 			this.indexes.set(html, index);
 		}
 		return `${OPEN}${String.fromCharCode(FIRST + index)}${CLOSE}`;
@@ -102,19 +109,21 @@ export class HtmlValues {
 
 	/** Whether a field result holds block HTML, which cannot stay inside a field. */
 	holdsBlocks(text: string): boolean {
-		return text
-			.split(SPLIT)
-			.some((part) => PLACEHOLDER.test(part) && !isInlineHtml(this.valueOf(part)));
+		return text.split(SPLIT).some((part) => {
+			if (!PLACEHOLDER.test(part)) return false;
+			const value = this.valueOf(part);
+			return typeof value === 'string' && !isInlineHtml(value);
+		});
 	}
 
-	private valueOf(placeholder: string): string {
-		return this.values[placeholder.charCodeAt(1) - FIRST] ?? '';
+	private valueOf(placeholder: string) {
+		return this.values[placeholder.charCodeAt(1) - FIRST];
 	}
 
 	/** `model` with every placeholder replaced by its content. */
 	expand(model: DocumentModel): DocumentModel {
 		if (!this.values.length) return model;
-		const { context, catalog: catalogOf } = htmlMergeContext(model);
+		const { context, catalog: catalogOf } = htmlMergeContext(model, this.pictures);
 		const expanded = mapBlockLists(model, (blocks, list) => {
 			let changed = false;
 			const output: Block[] = [];
@@ -133,7 +142,13 @@ export class HtmlValues {
 					continue;
 				}
 				const shown = paragraph.runs.some(
-					(run) => run.text.trim() || run.image || run.break || run.noteReference || run.equation,
+					(run) =>
+						run.text.trim() ||
+						run.image ||
+						run.break ||
+						run.noteReference ||
+						run.equation ||
+						run.ruby,
 				);
 				if (!flat.length || shown) output.push(paragraph, ...flat);
 				else if (flat[0]?.type === 'paragraph') {
@@ -174,7 +189,12 @@ export class HtmlValues {
 					runs.push({ ...run, text: part });
 					continue;
 				}
-				const content = readHtmlMergeValue(this.valueOf(part), run, paragraph, context);
+				const value = this.valueOf(part);
+				if (typeof value !== 'string') {
+					runs.push(value ? { ...run, text: '', image: { ...value } } : { ...run, text: part });
+					continue;
+				}
+				const content = readHtmlMergeValue(value, run, paragraph, context);
 				for (const issue of content.issues) this.issues.add(issue);
 				if (!content.inline && this.fieldResult && open.length) {
 					const id = before.length ? context.id() : paragraph.id;
@@ -194,6 +214,7 @@ export class HtmlValues {
 				const field = {
 					...(run.field && { field: run.field }),
 					...(run.fieldInstanceId && { fieldInstanceId: run.fieldInstanceId }),
+					...(run.fieldFlags && { fieldFlags: run.fieldFlags }),
 				};
 				runs.push(...content.runs.map((item) => ({ ...item, ...field })));
 			}

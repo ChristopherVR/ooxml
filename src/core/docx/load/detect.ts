@@ -41,7 +41,7 @@ export interface LoadDocumentOptions {
 	limits?: DocxLoadLimits;
 }
 
-const ENCRYPTED_WARNING =
+export const ENCRYPTED_WARNING =
 	'This document was opened with a password. Saving writes it without the password; encrypt the saved bytes again to keep it protected.';
 
 /** Sniff content, never trust a user-supplied filename extension. */
@@ -61,7 +61,7 @@ export async function loadDocument(
 					: await (await import('./odt')).loadFlatOdt(bytes, options.limits);
 		// Their list formats are drawn by the same formatters `loadDocx` prepares.
 		await prepareListNumberFormats(loaded.model.numberingCatalog);
-		return loaded;
+		return { ...loaded, requiresConversionCopy: true };
 	}
 	const docxOptions = options.limits ? { limits: options.limits } : {};
 	if (format === 'docx') return loadDocx(input, docxOptions);
@@ -74,5 +74,10 @@ export async function loadDocument(
 	if (!isZip(plain)) throw new Error('The decrypted file is not a Word document package.');
 	const loaded = await loadDocx(plain, docxOptions);
 	loaded.model.warnings.push(ENCRYPTED_WARNING);
-	return loaded;
+	return {
+		...loaded,
+		encryptedSource: true,
+		requiresConversionCopy: true,
+		...(loaded.vba?.hasProject ? { convertedVbaPackage: () => plain.slice() } : {}),
+	};
 }

@@ -29,6 +29,8 @@ type StoredSide = {
 	style?: string;
 	sizeEighthPoints?: number;
 	color?: string;
+	shadow?: boolean;
+	spacePoints?: number;
 } & ReturnType<typeof borderThemeFields>;
 type StoredBorders = Partial<Record<CellSide, StoredSide>>;
 export interface TableBorderContext {
@@ -174,10 +176,15 @@ function applyEdits(
 				const visual = parse(cell.attrs.borders);
 				const direct = parse(cell.attrs.directBorders);
 				for (const edit of group) {
+					const previous = direct[edit.side] ?? visual[edit.side];
 					const stored: StoredSide = edit.pen
 						? {
 								style: edit.pen.style,
 								sizeEighthPoints: edit.pen.sizeEighthPoints,
+								...(previous?.shadow !== undefined ? { shadow: previous.shadow } : {}),
+								...(previous?.spacePoints !== undefined
+									? { spacePoints: previous.spacePoints }
+									: {}),
 								...(edit.pen.color
 									? { color: edit.pen.color, ...borderThemeFields(edit.pen.theme) }
 									: {}),

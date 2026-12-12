@@ -3,6 +3,7 @@
 // and an already filled document filled again from its template. See
 // docs/docx/dev/content-controls.md.
 import { rememberBlockCopies } from '../block-copies';
+import { rememberMergeMedia } from '../merge-media';
 import type { ContentControl } from '../content-control-model';
 import { htmlMergeContext } from '../mail-merge/html-values';
 import { mapBlockLists } from '../mail-merge/stories';
@@ -85,7 +86,7 @@ export function fillContentControls(
 	options: ContentControlFillOptions = {},
 ): FillContentControlsResult {
 	const source = options.template ? reconcile(model, options.template) : model;
-	const { context, catalog } = htmlMergeContext(source);
+	const { context, catalog, pictures } = htmlMergeContext(source);
 	const env: FillEnvironment = {
 		data,
 		options,
@@ -125,5 +126,11 @@ export function fillContentControls(
 	if (numbering !== next.numberingCatalog && numbering)
 		next = { ...next, numberingCatalog: numbering };
 	rememberBlockCopies(next, env.copies);
-	return { model: next, results: env.results, htmlIssues: [...env.issues] };
+	const pendingMedia = rememberMergeMedia(model, next, pictures.media);
+	return {
+		model: next,
+		results: env.results,
+		htmlIssues: [...env.issues],
+		...(pendingMedia && { pendingMedia }),
+	};
 }

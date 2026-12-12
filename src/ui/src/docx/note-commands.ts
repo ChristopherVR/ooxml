@@ -58,16 +58,8 @@ function referenceFormatting(
 	};
 }
 
-/**
- * Word's Insert Footnote/Endnote: adds a note (number mark plus a space, in the note text style
- * when the document defines one) and inserts its superscript reference at the selection.
- * Returns the updated model and the new note's id.
- */
-export function insertNote(
-	view: EditorView,
-	model: DocumentModel,
-	kind: NoteKind,
-): { model: DocumentModel; id: string } {
+/** Create the reference and number mark together, reserving ids of separator stories. */
+export function createNote(model: DocumentModel, kind: NoteKind, body?: Paragraph[]) {
 	const key = kind === 'footnote' ? 'footnotes' : 'endnotes';
 	const id = nextNoteId(model[key], specialNoteIds(model, kind));
 	const formatting = referenceFormatting(model, kind);
@@ -78,15 +70,36 @@ export function insertNote(
 		runs: [{ text: '', noteMark: kind, ...formatting }, { text: ' ' }],
 		...(model.paragraphStyles?.styles[textStyle] ? { style: textStyle } : {}),
 	};
-	const next: DocumentModel = {
-		...model,
-		[key]: [...(model[key] ?? []), { id, blocks: [paragraph] }],
+	const [first, ...rest] = body ?? [];
+	if (first) {
+		const runs = first.runs;
+		if (/^\s/.test(runs[0]?.text ?? '')) paragraph.runs.pop();
+		paragraph.runs.push(...runs);
+	}
+	const note: Note = {
+		id,
+		blocks: [
+			{ ...paragraph, ...first, id: paragraph.id, runs: paragraph.runs },
+			...rest.map((block, i) => ({ ...block, id: `${paragraph.id.slice(0, -1)}${i + 1}` })),
+		],
 	};
+	return { key, note, format: JSON.stringify(formatting) } as const;
+}
+
+/** Insert a note and its superscript reference as a single edit. */
+export function insertNote(
+	view: EditorView,
+	model: DocumentModel,
+	kind: NoteKind,
+): { model: DocumentModel; id: string } {
+	const { note, key, format } = createNote(model, kind);
+	const { id } = note;
+	const next: DocumentModel = { ...model, [key]: [...(model[key] ?? []), note] };
 	const reference = schema.nodes.noteReference.create({
 		kind,
 		id,
 		number: 1,
-		format: JSON.stringify(formatting),
+		format,
 	});
 	view.dispatch(
 		view.state.tr

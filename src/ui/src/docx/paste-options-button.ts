@@ -30,13 +30,16 @@ const OPTIONS: Array<[PasteOption, LocalizationKey]> = [
 
 type MenuElement = HTMLElement & { state: OfficeMenuState };
 
+const shortcuts: Record<PasteOption, string> = { source: 'K', merge: 'M', text: 'T' };
+
 /** The menu rows for `range`: the current choice is checked, HTML choices need HTML. */
 export function pasteOptionItems(range: PastedRange, locale: EditorLocale): OfficeMenuItem[] {
 	return OPTIONS.map(([id, label]) => ({
 		id,
 		label: translate(locale, label),
+		shortcut: shortcuts[id],
 		checked: range.option === id,
-		disabled: id !== 'text' && !range.payload.html,
+		disabled: id === 'text' ? !range.payload.text : !range.payload.html,
 	}));
 }
 
@@ -135,11 +138,28 @@ class PasteOptionsView {
 			label: translate(locale, 'Paste Options (Ctrl)'),
 			items: pasteOptionItems(range, locale),
 		};
-		menu.addEventListener('office-menu-request', (event) => {
-			const id = (event as CustomEvent<{ id: string }>).detail.id as PasteOption;
+		const select = (id: PasteOption) => {
+			if (menu !== this.menu || this.shown !== range || this.view.isDestroyed) return;
 			this.closeMenu();
 			applyPasteOption(this.view, id);
 			this.view.focus();
+		};
+		menu.addEventListener(
+			'keydown',
+			(event) => {
+				if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+				const key = event.key.toUpperCase();
+				const choice = OPTIONS.find(([id]) => shortcuts[id] === key);
+				if (!choice) return;
+				event.preventDefault();
+				event.stopPropagation();
+				const [id] = choice;
+				if (id === 'text' ? range.payload.text : range.payload.html) select(id);
+			},
+			true,
+		);
+		menu.addEventListener('office-menu-request', (event) => {
+			select((event as CustomEvent<{ id: PasteOption }>).detail.id);
 		});
 		menu.addEventListener('office-menu-close', () => {
 			this.closeMenu();

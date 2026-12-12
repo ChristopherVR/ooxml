@@ -1,10 +1,16 @@
 import type { InlineImage, TextBoxContent } from '../inline-model';
 import type { ShapeSpec } from '../shape-model';
-import { drawingShapeSvg, shapeAppearance, shapeDefaultTextColor } from '../shape-svg';
+import {
+	drawingShapeSvg,
+	shapeAppearance,
+	shapeDefaultTextColor,
+	shapeUsesGradient,
+} from '../shape-svg';
 import type { ThemeCatalog } from '../theme-model';
 import type { LayoutObject } from './input';
 import type { TextBoxLayout, TextBoxLayouts } from './text-box-layout';
 import type { TextMeasurer } from './measure';
+import { rotateDelta } from '../../geometry/element-transform';
 
 /** One child text box inside a `wpg:wgp` group, positioned in the group's output pixel space. */
 export interface GroupTextBoxPaint {
@@ -27,18 +33,41 @@ function collectGroupTextBoxes(
 	theme: ThemeCatalog | undefined,
 	textBoxes: TextBoxLayouts,
 	out: GroupTextBoxPaint[],
+	parentTurn = 0,
+	parentFlipH = false,
+	parentFlipV = false,
 ): void {
 	if (!spec.groupChildren?.length) return;
 	const extent = spec.groupExtent ?? { xPx: 0, yPx: 0, widthPx, heightPx };
 	const sx = extent.widthPx > 0 ? widthPx / extent.widthPx : 1;
 	const sy = extent.heightPx > 0 ? heightPx / extent.heightPx : 1;
+	const turn = parentTurn + (parentFlipH !== parentFlipV ? -1 : 1) * (spec.rotation ?? 0);
+	const flipH = parentFlipH !== !!spec.flipH;
+	const flipV = parentFlipV !== !!spec.flipV;
 	for (const child of spec.groupChildren) {
-		const childX = originX + (child.xPx - extent.xPx) * sx;
-		const childY = originY + (child.yPx - extent.yPx) * sy;
 		const childW = Math.max(0.01, child.widthPx * sx);
 		const childH = Math.max(0.01, child.heightPx * sy);
+		// The shape SVG turns each group around its own centre. Move the
+		// text frame's centre with it without mirroring the glyphs.
+		const dx = (child.xPx - extent.xPx) * sx + (childW - widthPx) / 2;
+		const dy = (child.yPx - extent.yPx) * sy + (childH - heightPx) / 2;
+		const centre = rotateDelta(flipH ? -dx : dx, flipV ? -dy : dy, -turn);
+		const childX = originX + centre.x + (widthPx - childW) / 2;
+		const childY = originY + centre.y + (heightPx - childH) / 2;
 		if (child.shape?.groupChildren?.length) {
-			collectGroupTextBoxes(child.shape, childW, childH, childX, childY, theme, textBoxes, out);
+			collectGroupTextBoxes(
+				child.shape,
+				childW,
+				childH,
+				childX,
+				childY,
+				theme,
+				textBoxes,
+				out,
+				turn,
+				flipH,
+				flipV,
+			);
 			continue;
 		}
 		if (!child.textBoxContent) continue;
@@ -49,6 +78,7 @@ function collectGroupTextBoxes(
 			heightPx: childH,
 		});
 		if (!layout) continue;
+		const rotation = (turn + (flipH !== flipV ? -1 : 1) * (child.shape.rotation ?? 0)) % 360;
 		out.push({
 			xPx: childX,
 			yPx: childY,
@@ -57,7 +87,7 @@ function collectGroupTextBoxes(
 			textBox: child.textBoxContent,
 			layout,
 			textColor: shapeDefaultTextColor(child.shape, theme),
-			...(child.shape.rotation ? { rotation: child.shape.rotation } : {}),
+			...(rotation ? { rotation } : {}),
 		});
 	}
 }
@@ -129,6 +159,8 @@ export function shapePaint(
 				: undefined;
 	const solid =
 		kind &&
+		!spec.vmlPaths &&
+		!shapeUsesGradient(spec, theme) &&
 		!spec.customGeometryXml &&
 		!spec.groupChildren?.length &&
 		!spec.rotation &&

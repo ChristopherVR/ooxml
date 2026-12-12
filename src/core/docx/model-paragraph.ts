@@ -15,7 +15,7 @@ import type { ContentControl } from './content-control-model';
 import type { Revision, TextRun } from './model-run';
 import type { SignedTwips, Twips } from './units';
 
-/** Text frame properties (`w:framePr`) for a non-drop-cap framed paragraph; read-only. */
+/** Text frame properties (`w:framePr`) for a non-drop-cap framed paragraph. */
 export interface ParagraphFrame {
 	widthTwips?: Twips;
 	heightTwips?: Twips;
@@ -127,10 +127,7 @@ export interface Paragraph {
 	 * paragraph that follows. `lines` is the number of text lines it spans.
 	 */
 	dropCap?: { style: 'drop' | 'margin'; lines: number; distanceTwips?: Twips };
-	/**
-	 * `w:framePr` for a non-drop-cap text frame; read-only (preserved in the source XML, not
-	 * written for new paragraphs). Drop caps use `dropCap` instead.
-	 */
+	/** Floating paragraph properties. Drop caps use `dropCap` instead. */
 	frame?: ParagraphFrame;
 	/** `w:pBdr`; read-only (preserved in the source XML, not written for new paragraphs). */
 	borders?: import('./table-model').ParagraphBorders;

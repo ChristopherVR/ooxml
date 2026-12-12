@@ -2,13 +2,16 @@
 import { elements, first, getW, type XmlElement, WORD_NS, WORD_DATE_UTC_NS } from './xml';
 import { isWordHighlightToken } from './highlight';
 import { isWordLanguageId } from './language';
+import { eastAsianAttributes, readEastAsianLayout } from './east-asian-layout';
 import { isWordUnderlineStyle } from './underline';
 import { isThemeColorToken } from './theme-color';
 import { isLigatures, WORD_2010_NS } from './ligatures';
 import { isNumberForm, isNumberSpacing } from './number-typography';
-import { isStVerticalAlignRun } from './generated/wml-simple-types';
+import { isStEm, isStVerticalAlignRun } from './generated/wml-simple-types';
 import {
 	parseHalfPoints,
+	parseInteger,
+	parseTwips,
 	parseHexColor,
 	parseOnOff,
 	parseSignedTwips,
@@ -40,6 +43,9 @@ const modeledRunProperties = new Set([
 	'noProof',
 	'spacing',
 	'w',
+	'em',
+	'fitText',
+	'eastAsianLayout',
 	'kern',
 	'position',
 	'shd',
@@ -78,6 +84,9 @@ const allowedRunPropertyAttributes: Record<string, string[]> = {
 	rStyle: ['val'],
 	spacing: ['val'],
 	w: ['val'],
+	em: ['val'],
+	fitText: ['val', 'id'],
+	eastAsianLayout: eastAsianAttributes,
 	kern: ['val'],
 	position: ['val'],
 	u: ['val', 'color', 'themeColor', 'themeTint', 'themeShade'],
@@ -159,6 +168,13 @@ export function runPropertiesHaveUnknownContent(properties: XmlElement | undefin
 		if (property.localName === 'noProof' && value !== undefined && parseOnOff(value) === undefined)
 			return true;
 		if (property.localName === 'w' && parseTextScale(value ?? '100') === undefined) return true;
+		if (property.localName === 'em' && !isStEm(value)) return true;
+		if (property.localName === 'eastAsianLayout' && !readEastAsianLayout(property)) return true;
+		if (property.localName === 'fitText') {
+			const id = getW(property, 'id');
+			if (parseTwips(value) === undefined || (id !== undefined && parseInteger(id) === undefined))
+				return true;
+		}
 		if (property.localName === 'kern' && parseHalfPoints(value) === undefined) return true;
 		if (property.localName === 'position' && parseSignedHalfPoints(value) === undefined)
 			return true;

@@ -5,12 +5,15 @@
 // features around them.
 import { rememberBlockCopies } from '../block-copies';
 import { refreshComputedFields } from '../computed-fields';
-import type { DocumentModel, Paragraph } from '../model';
+import type { DocumentModel, Paragraph, PendingMediaPart } from '../model';
+import { rememberMergeMedia } from '../merge-media';
+import type { MergePicture } from './merge-pictures';
 import type { MailMergeRecord } from './data-source';
 import type { MergeFieldEvent } from './field-values';
 import type { HtmlMergeIssue } from './html-content';
 import { HtmlValues } from './html-values';
 import { projectMerge } from './project';
+import { regionRecords, type MergeRegionData, type MergeValues } from './region-data';
 import {
 	expandRegions,
 	joinRegionSeams,
@@ -20,11 +23,20 @@ import {
 } from './regions';
 import { forEachBlockList, mapBlockLists, type HeaderFooterSlot, type MergeStory } from './stories';
 
-export type { HeaderFooterSlot, MergeRegionInfo, MergeRegionResult, MergeStory, HtmlMergeIssue };
+export type {
+	HeaderFooterSlot,
+	MergeRegionInfo,
+	MergeRegionResult,
+	MergeStory,
+	HtmlMergeIssue,
+	MergePicture,
+};
+
+export type { MergeRegionData, MergeRegionRecord, MergeValues } from './region-data';
 
 export interface MergeFieldsData {
-	values: Readonly<Record<string, string>>;
-	regions?: Readonly<Record<string, ReadonlyArray<Readonly<Record<string, string>>>>>;
+	values: MergeValues;
+	regions?: MergeRegionData;
 	/** The names whose values are HTML; any other value is plain text, whatever it holds. */
 	html?: ReadonlyArray<string>;
 }
@@ -35,6 +47,8 @@ export interface MergeFieldsOptions {
 	 * possible. An IF containing a table is replaced by the selected branch as document blocks.
 	 */
 	unlink?: boolean;
+	/** Lock kept merge results against F9 updates until the field is unlocked in Word. */
+	lockResults?: boolean;
 	/** `empty` (default): an unmatched field shows nothing; `keep`: it keeps its current result. */
 	missing?: 'empty' | 'keep';
 	/** Remove the paragraphs left empty because every merge field in them was empty. */
@@ -94,6 +108,8 @@ function reasonOf(event: MergeFieldEvent, place: { region: string; row: number }
 
 export interface MergeFieldsResult {
 	model: DocumentModel;
+	/** Already attached to model for save. Pass explicitly if the model is cloned. */
+	pendingMedia?: ReadonlyMap<string, PendingMediaPart>;
 	results: MergeFieldResult[];
 	regions: MergeRegionResult[];
 	/** What an HTML value lost on the way in (refused pictures and links, flattened tables). */
@@ -121,6 +137,7 @@ const isBlank = (paragraph: Paragraph) =>
 			!run.break &&
 			!run.noteReference &&
 			!run.equation &&
+			!run.ruby &&
 			!run.fieldChar &&
 			run.fieldCode === undefined,
 	);
@@ -136,27 +153,23 @@ export function mergeFields(
 ): MergeFieldsResult {
 	const html = new HtmlValues(options.htmlBlocks === 'field-result' && !options.unlink);
 	const htmlNames = new Set(data.html ?? []);
-	const record = (values: Readonly<Record<string, string>>): MailMergeRecord =>
+	const record = (values: MergeValues): MailMergeRecord =>
 		Object.fromEntries(
 			Object.entries(values).map(([key, value]) => [
 				key,
-				htmlNames.has(key) ? html.placeholder(String(value)) : String(value ?? ''),
+				typeof value === 'object' && value !== null
+					? html.placeholder(value)
+					: htmlNames.has(key)
+						? html.placeholder(String(value))
+						: String(value ?? ''),
 			]),
 		);
 	const values = record(data.values);
-	const regionRows = Object.fromEntries(
-		Object.entries(data.regions ?? {}).map(([name, rows]) => [
-			name,
-			rows.map((row) => ({ ...values, ...record(row) })),
-		]),
-	);
-	const expanded = expandRegions(model, regionRows);
+	const { rowsFor, places } = regionRecords(data.regions ?? {}, values, record);
+	const expanded = expandRegions(model, rowsFor);
 	const regionOf = new Map<string, { region: string; row: number }>();
-	const rowsByRecord = new Map<MailMergeRecord, { region: string; row: number }>();
-	for (const [name, rows] of Object.entries(regionRows))
-		rows.forEach((row, index) => rowsByRecord.set(row, { region: name, row: index }));
 	for (const [id, row] of expanded.scope) {
-		const place = rowsByRecord.get(row);
+		const place = places.get(row);
 		if (place) regionOf.set(id, place);
 	}
 	const stripped = withoutRegionMarkers(expanded.model);
@@ -171,6 +184,7 @@ export function mergeFields(
 		{ locale: options.locale ?? 'en-US' },
 		{
 			keepFields: !options.unlink,
+			lockResults: options.lockResults === true,
 			missing: options.missing ?? 'empty',
 			record: (blockId) => expanded.scope.get(blockId) ?? values,
 			unlink: (text, blockId) =>
@@ -208,8 +222,10 @@ export function mergeFields(
 		});
 	if (options.updateFields !== false) merged = refreshComputedFields(merged);
 	rememberBlockCopies(merged, expanded.copies);
+	const pendingMedia = rememberMergeMedia(model, merged, html.pictures.media);
 	return {
 		model: merged,
+		...(pendingMedia && { pendingMedia }),
 		results,
 		regions: expanded.regions,
 		htmlIssues: [...html.issues],

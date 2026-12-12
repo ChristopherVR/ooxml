@@ -1,7 +1,7 @@
 import type { Table, TableCell } from './model';
 import type { TableBorders, TableCellMargins, TableRowProperties } from './table-model';
 import { buildCellProperties, buildRowProperties } from './table-cell-write';
-import { buildBorders } from './table-defaults';
+import { patchBorderSide } from './table-defaults';
 import { patchMarginProperties } from './write-table-margins';
 import { orderChildren } from './element-order';
 import { patchWrittenProperties, ROW_WRITTEN } from './table-written-properties';
@@ -146,7 +146,7 @@ export const CELL_BORDER_ORDER = [
 	'insideH',
 	'insideV',
 ];
-const CELL_SIDES = ['top', 'left', 'bottom', 'right'] as const;
+const CELL_SIDES = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'] as const;
 
 /** Patches only vertical alignment; undefined restores table/style default inheritance. */
 export function patchCellVerticalAlignment(
@@ -228,12 +228,7 @@ export function patchCellBorders(
 		borders = makeW(doc, 'tcBorders');
 		props.appendChild(borders);
 	}
-	const built = buildBorders(doc, next ?? {}, 'tcBorders');
-	for (const side of changed) {
-		for (const old of children(borders, side)) borders.removeChild(old);
-		const replacement = first(built, side);
-		if (replacement) borders.appendChild(replacement);
-	}
+	for (const side of changed) patchBorderSide(doc, borders, side, next?.[side]);
 	if (!Array.from(borders.childNodes).some((node) => node.nodeType === 1))
 		props.removeChild(borders);
 	else orderChildren(borders, CELL_BORDER_ORDER);

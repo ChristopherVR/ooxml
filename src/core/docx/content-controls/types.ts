@@ -56,6 +56,8 @@ export interface ContentControlFillResult {
 }
 
 export interface FillContentControlsResult {
+	/** Already attached to model for save. Pass explicitly if the model is cloned. */
+	pendingMedia?: ReadonlyMap<string, import('../model').PendingMediaPart>;
 	model: DocumentModel;
 	results: ContentControlFillResult[];
 	/** What an HTML value lost on the way in (refused pictures and links, flattened tables). */

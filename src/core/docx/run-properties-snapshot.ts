@@ -13,6 +13,7 @@ export function runPropertiesElement(source: TextRun): XmlElement {
 	// Only serialize properties here. The drawing/OMML has its own source and needs no allocator.
 	delete run.image;
 	delete run.equation;
+	delete run.ruby;
 	delete run.revision;
 	delete run.formatRevision;
 	const doc = parseXml(`<w:r xmlns:w="${WORD_NS}"/>`);

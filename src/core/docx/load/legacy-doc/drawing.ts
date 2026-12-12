@@ -7,6 +7,7 @@ import type {
 	DocInlinePicture,
 } from '@christophervr/ole2/doc-objects-types';
 import type { DocModelTextBox } from '@christophervr/ole2/doc-model-types';
+import { CONNECTOR_TYPES, officeArtPreset } from '../../../drawingml/office-art-presets';
 import type { Conversion } from './context';
 import { attrs, EMU_PER_TWIP, el, hex6, NS } from './xml';
 
@@ -39,6 +40,7 @@ function pictureGraphic(
 	cx: number,
 	cy: number,
 	name: string,
+	shape?: DocFloatingShape,
 ): string | undefined {
 	const id = conversion.imageRelationship(blip);
 	if (!id) {
@@ -50,7 +52,7 @@ function pictureGraphic(
 	return (
 		`<a:graphic><a:graphicData uri="${PIC_URI}"><pic:pic><pic:nvPicPr><pic:cNvPr id="0"${attrs({ name })}/><pic:cNvPicPr/></pic:nvPicPr>` +
 		`<pic:blipFill><a:blip r:embed="${id}"/>${srcRect(crop)}<a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
-		`<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>`
+		`<pic:spPr>${transform(shape, cx, cy)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>`
 	);
 }
 
@@ -151,6 +153,7 @@ export function floatingPictureXml(conversion: Conversion, shape: DocFloatingSha
 		emu(shape.widthTwips),
 		emu(shape.heightTwips),
 		name,
+		shape,
 	);
 	return graphic ? `<w:drawing>${anchorWrapper(conversion, shape, name, graphic)}</w:drawing>` : '';
 }
@@ -166,20 +169,62 @@ export function textBoxXml(
 		conversion.warn('A text box whose content could not be found was left out.');
 		return '';
 	}
-	const cx = emu(shape.widthTwips);
-	const cy = emu(shape.heightTwips);
+	return shapeDrawing(
+		conversion,
+		shape,
+		shape.name || `Text Box ${textBox.id + 1}`,
+		writer.storyXml(textBox.content),
+	);
+}
+
+/** Preserve native editable presets. A group or custom path needs geometry the reader
+ * does not expose and cannot safely be inferred from its bounding rectangle. */
+export function floatingShapeXml(conversion: Conversion, shape: DocFloatingShape): string {
+	if (shape.isPicture) return floatingPictureXml(conversion, shape);
+	const preset = shape.shapeType === undefined ? undefined : officeArtPreset(shape.shapeType);
+	if (!preset) {
+		conversion.warn('A group or unsupported drawing shape was left out of the converted document.');
+		return '';
+	}
+	return shapeDrawing(conversion, shape, shape.name || `Shape ${shape.spid}`, undefined, preset);
+}
+
+function transform(shape: DocFloatingShape | undefined, cx: number, cy: number): string {
+	const rot = shape?.rotationDegrees
+		? Math.round((shape.rotationDegrees % 360) * 60000)
+		: undefined;
+	return `<a:xfrm${attrs({ rot })}><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>`;
+}
+
+function shapeDrawing(
+	conversion: Conversion,
+	shape: DocFloatingShape,
+	name: string,
+	content?: string,
+	preset = officeArtPreset(shape.shapeType ?? 1) ?? 'rect',
+): string {
+	const text = content !== undefined;
+	const connector = shape.shapeType !== undefined && CONNECTOR_TYPES.has(shape.shapeType);
+	const opacity = shape.fill?.opacity;
+	const alpha =
+		opacity === undefined || opacity >= 1
+			? ''
+			: el('a:alpha', { val: Math.round(Math.max(0, opacity) * 100000) });
 	const fill =
-		shape.fill?.enabled && shape.fill.colorRgb !== undefined
-			? `<a:solidFill><a:srgbClr val="${hex6(shape.fill.colorRgb)}"/></a:solidFill>`
-			: '<a:noFill/>';
+		connector || shape.fill?.enabled === false || (text && shape.fill?.colorRgb === undefined)
+			? '<a:noFill/>'
+			: `<a:solidFill><a:srgbClr val="${hex6(shape.fill?.colorRgb ?? 0xffffff)}">${alpha}</a:srgbClr></a:solidFill>`;
+	const width = Math.min(20116800, Math.max(0, shape.line?.widthEmu ?? 9525));
 	const line =
-		shape.line?.enabled !== false && shape.line?.colorRgb !== undefined
-			? `<a:ln w="${shape.line?.widthEmu ?? 9525}"><a:solidFill><a:srgbClr val="${hex6(shape.line.colorRgb)}"/></a:solidFill></a:ln>`
-			: '<a:ln><a:noFill/></a:ln>';
+		shape.line?.enabled === false || (text && shape.line?.colorRgb === undefined)
+			? '<a:ln><a:noFill/></a:ln>'
+			: `<a:ln w="${width}"><a:solidFill><a:srgbClr val="${hex6(shape.line?.colorRgb ?? 0)}"/></a:solidFill></a:ln>`;
+	const xfrm = transform(shape, emu(shape.widthTwips), emu(shape.heightTwips));
+	const box = text ? `<wps:txbx><w:txbxContent>${content}</w:txbxContent></wps:txbx>` : '';
 	const graphic =
-		`<a:graphic><a:graphicData uri="${WPS_URI}"><wps:wsp><wps:cNvSpPr txBox="1"/>` +
-		`<wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fill}${line}</wps:spPr>` +
-		`<wps:txbx><w:txbxContent>${writer.storyXml(textBox.content)}</w:txbxContent></wps:txbx><wps:bodyPr rot="0" vert="horz" wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="t"><a:noAutofit/></wps:bodyPr></wps:wsp></a:graphicData></a:graphic>`;
-	const name = shape.name || `Text Box ${textBox.id + 1}`;
+		`<a:graphic><a:graphicData uri="${WPS_URI}"><wps:wsp>` +
+		(text && preset === 'rect' ? '<wps:cNvSpPr txBox="1"/>' : '<wps:cNvSpPr/>') +
+		`<wps:spPr>${xfrm}<a:prstGeom prst="${preset}"><a:avLst/></a:prstGeom>${fill}${line}</wps:spPr>` +
+		`${box}<wps:bodyPr rot="0" vert="horz" wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="t"><a:noAutofit/></wps:bodyPr></wps:wsp></a:graphicData></a:graphic>`;
 	return `<mc:AlternateContent xmlns:mc="${NS.mc}"><mc:Choice Requires="wps"><w:drawing>${anchorWrapper(conversion, shape, name, graphic)}</w:drawing></mc:Choice><mc:Fallback/></mc:AlternateContent>`;
 }

@@ -15,6 +15,7 @@ import {
 } from './xml';
 import { allocatorForPart, writeNewRelationships } from './part-relationships';
 import type { RelationshipAllocator } from './relationship-allocator';
+import type { DocPrIdAllocator } from './docpr-ids';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
 import { COMMENT_PARTS, readCommentParts, W14_NS, type CommentPartKind } from './comment-parts';
 import { commentParagraphId, parseComments } from './comments';
@@ -61,7 +62,11 @@ function copyCommentContent(
 }
 
 /** Edit comment bodies and metadata in their source parts, retaining unchanged formatting and IDs. */
-export async function applyComments(zip: JSZip, comments: Comment[]): Promise<void> {
+export async function applyComments(
+	zip: JSZip,
+	comments: Comment[],
+	docPrIds?: DocPrIdAllocator,
+): Promise<void> {
 	const parts = await readCommentParts(zip);
 	const previous = parts.comments.xml
 		? parseComments(parts.comments.xml, parts.extended.xml, parts.ids.xml, parts.extensible.xml)
@@ -79,9 +84,18 @@ export async function applyComments(zip: JSZip, comments: Comment[]): Promise<vo
 	const elements = Array.from(doc.getElementsByTagNameNS(WORD_NS, 'comment')) as XmlElement[];
 	const sourceElements = new Map(elements.map((element) => [getW(element, 'id'), element]));
 	const retained = new Set<XmlElement>();
-	const allocator = comments.some((comment) => comment.contentRelationships)
-		? await allocatorForPart(zip, parts.comments.path, doc)
-		: undefined;
+	// Freeze the original bodies before patching any edited thread. A paste
+	// and its source can have different text by the time the user saves.
+	const copies = new Map<string, XmlElement>();
+	for (const { copiedFromId } of comments) {
+		if (!copiedFromId || copies.has(copiedFromId)) continue;
+		const original = sourceElements.get(copiedFromId);
+		if (original) copies.set(copiedFromId, original.cloneNode(true) as XmlElement);
+	}
+	const allocator =
+		copies.size || comments.some((comment) => comment.contentRelationships)
+			? await allocatorForPart(zip, parts.comments.path, doc, docPrIds)
+			: undefined;
 	const identities: CommentIdentity[] = [];
 	for (const comment of comments) {
 		const old = byId.get(comment.id);
@@ -99,7 +113,21 @@ export async function applyComments(zip: JSZip, comments: Comment[]): Promise<vo
 				else if (utc) utc.value = value!;
 			}
 		}
-		if (!sourceElements.has(comment.id) && comment.contentXml)
+		const copied = !old && comment.copiedFromId && copies.get(comment.copiedFromId);
+		if (copied && allocator) {
+			// The part is unchanged, so all relationship ids stay local. Only
+			// the new drawing, paragraph and durable identities must differ.
+			for (const child of Array.from(copied.childNodes)) element.appendChild(child.cloneNode(true));
+			for (const node of Array.from(element.getElementsByTagName('*'))) {
+				if (node.localName === 'docPr') node.setAttribute('id', allocator.docPrIds.next());
+				if (node.localName === 'p' && node.namespaceURI === WORD_NS) {
+					node.removeAttributeNS(W14_NS, 'paraId');
+					node.removeAttributeNS(W14_NS, 'textId');
+				}
+			}
+			if (byId.get(comment.copiedFromId!)?.text !== comment.text)
+				patchCommentText(element, comment.text);
+		} else if (!sourceElements.has(comment.id) && comment.contentXml)
 			copyCommentContent(doc, element, comment.contentXml, comment.contentRelationships, allocator);
 		else if (!old || old.text !== comment.text) patchCommentText(element, comment.text);
 		const paragraphs = Array.from(element.getElementsByTagNameNS(WORD_NS, 'p'));

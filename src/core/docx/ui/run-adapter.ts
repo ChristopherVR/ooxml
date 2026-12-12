@@ -21,6 +21,15 @@ export function runToInlineNodes(
 	schema: Schema,
 	noteNumber?: NoteNumberLookup,
 ): ProseMirrorNode[] {
+	if (run.ruby) {
+		const { text: _text, ruby, ...format } = run;
+		return [
+			schema.node('ruby', {
+				guide: ruby,
+				format: Object.keys(format).length ? JSON.stringify(format) : null,
+			}),
+		];
+	}
 	if (run.equation) {
 		const { text: _text, equation, ...format } = run;
 		return [
@@ -195,6 +204,12 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 	if (child.type.name === 'commentPoint') {
 		const commentIds = commentIdsFromNode(child);
 		if (commentIds.length) runs.push({ text: '', commentIds });
+		return;
+	}
+	if (child.type.name === 'ruby') {
+		const run: TextRun = { text: '', ruby: child.attrs.guide };
+		applyInlineFormat(run, child);
+		runs.push(run);
 		return;
 	}
 	if (child.type.name === 'equation') {

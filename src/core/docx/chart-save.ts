@@ -11,6 +11,12 @@ import type JSZip from 'jszip';
 import { applyChartExPartEdits } from './chart-ex-save';
 import {
 	CHART_MEDIA_FOLDERS,
+	appendChartWorkbookSheet,
+	chartIssuesLostOnWrite,
+	chartSpaceRangeConflicts,
+	isEmbeddedXlsxPart,
+	needsChartDataSheet,
+	rebaseChartData,
 	embedChartPartPictures,
 	embedChartSpacePictures,
 	parseChartSpace,
@@ -76,6 +82,27 @@ async function saveEditedChart(
 		CHART_MEDIA_FOLDERS.docx,
 		chart.chartSpace,
 	);
+	const previous = parseChartSpace(source);
+	const writes = chartSpaceWorkbookWrites(space, previous.chartSpace);
+	const structural =
+		needsChartDataSheet(writes) || chartSpaceRangeConflicts(space, previous.chartSpace).length > 0;
+	const name = chart.workbookPartName;
+	if (structural && space.externalDataRelId && name && isEmbeddedXlsxPart(name)) {
+		if (chartIssuesLostOnWrite([...previous.issues, ...chart.issues]).length)
+			throw new Error('Cannot move incomplete chart data onto a new worksheet.');
+		const bytes = await zip.file(name)?.async('uint8array');
+		if (!bytes) throw new Error('The embedded chart workbook is missing.');
+		let rebased: ChartSpace | undefined;
+		const allocated = await appendChartWorkbookSheet(bytes, (sheet) => {
+			const layout = rebaseChartData(space, sheet);
+			rebased = layout.chartSpace;
+			return layout.rows;
+		});
+		const xml = writeChartSpaceOverSource(source, rebased!);
+		zip.file(name, allocated.bytes);
+		zip.file(chart.partName, xml);
+		return;
+	}
 	zip.file(chart.partName, writeChartSpaceOverSource(source, space));
 	await saveChartWorkbookUpdates(
 		{
@@ -90,7 +117,7 @@ async function saveEditedChart(
 				? { partName: chart.workbookPartName }
 				: { external: true }
 			: undefined,
-		chartSpaceWorkbookWrites(chart.chartSpace, parseChartSpace(source).chartSpace),
+		writes,
 		{ report },
 	);
 }

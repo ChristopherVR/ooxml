@@ -21,6 +21,7 @@ function runStyleTemplate(run: LayoutRun): RunFragmentStyle {
 	if (run.blockContentControlTag !== undefined)
 		style.blockContentControlTag = run.blockContentControlTag;
 	if (run.textScalePercent !== undefined) style.textScalePercent = run.textScalePercent;
+	if (run.emphasis) style.emphasis = run.emphasis;
 	if (run.ligatures !== undefined) style.ligatures = run.ligatures;
 	if (run.numSpacing !== undefined) style.numSpacing = run.numSpacing;
 	if (run.numForm !== undefined) style.numForm = run.numForm;

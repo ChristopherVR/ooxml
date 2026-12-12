@@ -11,6 +11,8 @@ import { ADD_IN_TEXT_LIMIT } from '../ribbon/add-in-protocol';
 const PARAGRAPH_IDENTITY_ATTRS: Readonly<Record<string, unknown>> = {
 	id: '',
 	markRevision: null,
+	markInsertion: null,
+	numberingRevision: null,
 	formatRevision: null,
 	restoredParagraphPropertiesXml: null,
 	sourceParagraphPropertiesXml: null,
@@ -19,9 +21,10 @@ const PARAGRAPH_IDENTITY_ATTRS: Readonly<Record<string, unknown>> = {
 	bookmarkAnchors: null,
 	permissions: null,
 	contentControl: null,
+	outerContentControls: null,
 };
 
-function insertedParagraphAttrs(attrs: Readonly<Record<string, unknown>>) {
+export function insertedParagraphAttrs(attrs: Readonly<Record<string, unknown>>) {
 	const next: Record<string, unknown> = { ...attrs };
 	for (const [name, value] of Object.entries(PARAGRAPH_IDENTITY_ATTRS))
 		if (name in next) next[name] = value;

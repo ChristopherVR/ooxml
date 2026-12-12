@@ -5,7 +5,8 @@ import {
 	type CloudFileProvider,
 	type CloudOpenedFile,
 	documentSaveMeta,
-	saveToStorage,
+	documentSaveReason,
+	saveToStorageResult,
 	type DocumentSaveReason,
 	type DocumentStorage,
 } from 'ooxml-core/embedding';
@@ -18,6 +19,8 @@ import {
 	downloadText,
 	docxFileName,
 	savedWordFileName,
+	wordCopyName,
+	wordOutputExtension,
 	withExtension,
 	type FileCommand,
 } from './file-commands';
@@ -44,6 +47,11 @@ import type { PdfOptionsContext } from './pdf/pdf-options-form';
 export interface ChromeHost {
 	element: HTMLElement;
 	model(): DocumentModel;
+	loadGeneration?(): number;
+	/** The serializer must remove an untrusted project. Leave the source and recovery data intact. */
+	saveCopyOnly?(): boolean;
+	wordExtension?(): 'docx' | 'docm' | 'dotx' | 'dotm';
+	binaryCopyAvailable?(): boolean;
 	ribbon(): HTMLElement | undefined;
 	wordCount(): number;
 	locale(): EditorLocale;
@@ -51,7 +59,7 @@ export interface ChromeHost {
 	setReadOnly(readOnly: boolean): void;
 	newDocument(): void;
 	load(bytes: Uint8Array, fileName: string, cloud?: CloudOpenedFile): Promise<void>;
-	save(): Promise<Uint8Array>;
+	save(kind?: 'document' | 'template' | 'doc'): Promise<Uint8Array>;
 	/** The document as a PDF (File > Export > Create a PDF), with the Options step's choices. */
 	exportPdf(options?: EditorPdfOptions): Promise<{ bytes: Uint8Array }>;
 	/** What the PDF Options step can offer (current page, selection). */
@@ -108,6 +116,7 @@ export class EditorChrome {
 	private ribbon: RibbonElement | undefined;
 	private shareDialog: ShareDialogController | undefined;
 	private _fileName = DEFAULT_FILE_NAME;
+	private sourceName = DEFAULT_FILE_NAME;
 	private state: SaveState = 'saved';
 
 	constructor(private readonly host: ChromeHost) {
@@ -134,6 +143,8 @@ export class EditorChrome {
 			close: () => this.closeBackstage(),
 			summary: () => ({
 				fileName: this._fileName,
+				extension: host.wordExtension?.() ?? 'docx',
+				binaryCopyAvailable: host.binaryCopyAvailable?.() === true,
 				model: host.model(),
 				words: host.wordCount(),
 				stats: documentStats(host.model()),
@@ -178,7 +189,7 @@ export class EditorChrome {
 		this.statusBar.element.append(this.signatures.badge);
 		this.fileInput = document.createElement('input');
 		this.fileInput.type = 'file';
-		this.fileInput.accept = '.docx,.doc,.rtf,.odt,.ott,.fodt,.pdf';
+		this.fileInput.accept = '.docx,.docm,.dotx,.dotm,.doc,.rtf,.odt,.ott,.fodt,.pdf';
 		this.fileInput.hidden = true;
 		this.fileInput.className = 'dve-file-input';
 		this.fileInput.addEventListener('change', () => void this.openSelectedFile());
@@ -221,6 +232,7 @@ export class EditorChrome {
 		return this._fileName;
 	}
 	set fileName(value: string) {
+		this.sourceName = value || DEFAULT_FILE_NAME;
 		this._fileName = docxFileName(value) || DEFAULT_FILE_NAME;
 		this.titleBar.setFileName(this._fileName);
 	}
@@ -286,6 +298,15 @@ export class EditorChrome {
 		if (this.host.customization().fileCommands.has(command)) return;
 		// One save at a time: Save or Save As while a save is pending is ignored, not queued.
 		if ((command === 'save' || command === 'saveAs') && this.saving) return;
+		const binary = command === 'saveAs' && /\.doc$/i.test(fileName?.trim() ?? '');
+		if (command === 'saveAs' && fileName?.trim() && !binary) {
+			const current = this.host.wordExtension?.() ?? 'docx';
+			const chosen = /\.(do[ct][xm])$/i.exec(fileName.trim())?.[1]?.toLowerCase() ?? current;
+			fileName = withExtension(
+				fileName.trim(),
+				wordOutputExtension(chosen.startsWith('dot'), current.endsWith('m')),
+			);
+		}
 		if (!announceFileCommand(this.host.element, command, fileName)) return;
 		try {
 			if (command === 'new') await this.newDocument();
@@ -297,25 +318,44 @@ export class EditorChrome {
 			else if (command === 'exportText')
 				downloadText(plainText(this.host.model()), withExtension(this._fileName, 'txt'));
 			else if (command === 'saveAs') {
-				const name = (fileName ?? '').trim();
-				if (!name) return;
-				// The editor saves WordprocessingML only (a .doc is converted when opened).
-				this.fileName = withExtension(name, 'docx');
+				const target = fileName?.trim();
+				if (!target) return;
+				if (binary) {
+					if (!this.host.binaryCopyAvailable?.())
+						throw new Error('The original Word 97-2003 format cannot carry these changes.');
+					// This is a local export. Never replace the connected file or
+					// acknowledge an edit to the converted WordprocessingML session.
+					const generation = this.host.loadGeneration?.();
+					const source = this.sourceName;
+					this.saving = true;
+					try {
+						const bytes = await this.host.save('doc');
+						if (generation === this.host.loadGeneration?.() && this.host.binaryCopyAvailable())
+							downloadBytes(bytes, wordCopyName(target, source));
+					} finally {
+						this.saving = false;
+					}
+					return;
+				}
 				// Save As then saves, announced as its own `save` so a host that takes over Save sees it.
 				// A host that removed Save (`save: false`) gets neither that event nor `storage.save`:
 				// Save As then only downloads, as an export.
 				if (this.host.customization().fileCommands.has('save'))
-					await this.saveDocument('saveAs', false);
-				else if (announceFileCommand(this.host.element, 'save')) await this.saveDocument('saveAs');
+					await this.saveDocument('saveAs', false, target);
+				else if (announceFileCommand(this.host.element, 'save', target))
+					await this.saveDocument('saveAs', true, target);
 			} else if (command === 'save') await this.saveDocument('save');
-			// The session's own save keeps what the standalone writer cannot create (the opened
-			// document's styles, media, parts), and is .docx for every format the editor opens.
+			// Export the session's package, including its media, template type and trusted VBA.
 			else if (command === 'export') {
+				const generation = this.host.loadGeneration?.();
+				const source = this.sourceName;
+				const copyOnly = this.host.saveCopyOnly?.();
 				const bytes = await this.host.save();
-				downloadBytes(bytes, await savedWordFileName(this._fileName, bytes));
+				const name = await savedWordFileName(source, bytes);
+				if (generation === this.host.loadGeneration?.())
+					downloadBytes(bytes, copyOnly ? wordCopyName(name, source) : name);
 			}
 		} catch (cause) {
-			if (command === 'save' || command === 'saveAs') this.setSaveState('dirty');
 			this.host.reportError(cause instanceof Error ? cause : new Error(String(cause)));
 		}
 	}
@@ -346,8 +386,21 @@ export class EditorChrome {
 	 * Saves to the host's storage when there is one, else downloads a copy. An edit made while the
 	 * save runs keeps the document dirty: the saved bytes do not contain it.
 	 */
-	private async saveDocument(reason: DocumentSaveReason, useStorage = true): Promise<void> {
+	private async saveDocument(
+		reason: DocumentSaveReason,
+		useStorage = true,
+		target = this._fileName,
+	): Promise<void> {
 		const element = this.host.element;
+		const generation = this.host.loadGeneration?.();
+		const current = () => this.host.loadGeneration?.() === generation;
+		const storage = useStorage ? this.host.storage?.() : undefined;
+		const source = this.sourceName;
+		const template = /\.dot[xm]$/i.test(target);
+		const converting =
+			reason === 'saveAs' && template !== (this.host.wordExtension?.() ?? 'docx').startsWith('dot');
+		const copyOnly = converting || this.host.saveCopyOnly?.() === true;
+		const previous = this.state;
 		const acknowledge = this.host.recovery?.saveAcknowledgement();
 		let edited = false;
 		const changed = () => (edited = true);
@@ -355,22 +408,44 @@ export class EditorChrome {
 		this.setSaveState('saving');
 		element.addEventListener('document-change', changed);
 		try {
-			const bytes = await this.host.save();
-			// Named by what was saved: a project removed on save makes a .docm a .docx.
-			this.fileName = await savedWordFileName(this._fileName, bytes);
-			const storage = useStorage ? this.host.storage?.() : undefined;
-			if (storage)
-				this.fileName = await saveToStorage(storage, bytes, {
-					...documentSaveMeta(this._fileName, reason),
-					onProgress: (progress) =>
+			const bytes = await (converting
+				? this.host.save(template ? 'template' : 'document')
+				: this.host.save());
+			// Name the file by the saved package, including the final VBA state.
+			let name = await savedWordFileName(target, bytes);
+			if (!current()) return;
+			if (copyOnly) name = wordCopyName(name, source);
+			if (storage) {
+				const result = await saveToStorageResult(storage, bytes, {
+					...documentSaveMeta(name, copyOnly ? 'saveAs' : documentSaveReason(source, name, reason)),
+					...(copyOnly ? { keepOriginal: true } : {}),
+					onProgress: (progress) => {
+						if (!current()) return;
 						this.titleBar.setSaveState(
 							'saving',
 							saveProgressLabel(progress, (text) => translateUiText(this.titleBar.element, text)),
-						),
+						);
+					},
 				});
-			else downloadBytes(bytes, this._fileName);
+				if (copyOnly || result.keepOriginal) {
+					if (current()) this.setSaveState(edited ? 'dirty' : previous);
+					return;
+				}
+				name = result.fileName;
+			} else {
+				downloadBytes(bytes, name);
+				if (copyOnly) {
+					if (current()) this.setSaveState(edited ? 'dirty' : previous);
+					return;
+				}
+			}
+			if (!current()) return;
+			this.fileName = name;
 			this.setSaveState(edited ? 'dirty' : storage ? 'saved' : 'saved-local');
 			if (!edited) acknowledge?.(this.fileName);
+		} catch (error) {
+			if (current()) this.setSaveState(edited ? 'dirty' : previous);
+			throw error;
 		} finally {
 			element.removeEventListener('document-change', changed);
 			this.saving = false;

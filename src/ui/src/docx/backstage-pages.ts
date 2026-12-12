@@ -2,7 +2,7 @@ import type { FileRecovery } from '../files/file-recovery';
 import { PROPERTY_FIELDS, type DocumentModel } from 'ooxml-core/docx';
 import { icon } from './chrome-icons';
 import type { DocumentStats } from 'ooxml-core/docx';
-import type { FileCommand } from './file-commands';
+import { withExtension, wordOutputExtension, type FileCommand } from './file-commands';
 import { pageSizeOf } from 'ooxml-core/docx';
 import { sectionsOf } from './section-commands';
 import type { BackstageOptions, BackstageOptionKey } from './backstage-options';
@@ -20,6 +20,8 @@ export interface BackstageHandlers {
 	close(): void;
 	summary(): {
 		fileName: string;
+		extension?: 'docx' | 'docm' | 'dotx' | 'dotm';
+		binaryCopyAvailable?: boolean;
 		model: DocumentModel;
 		words: number;
 		stats: DocumentStats;
@@ -238,19 +240,47 @@ export function renderOpen(context: PageContext): void {
 }
 
 export function renderSaveAs({ handlers, t, content }: PageContext): void {
-	const { fileName } = handlers.summary();
+	const { fileName, extension = 'docx', binaryCopyAvailable } = handlers.summary();
 	const name = document.createElement('input');
 	name.type = 'text';
-	name.value = fileName;
-	const format = document.createElement('input');
-	format.type = 'text';
-	format.readOnly = true;
-	// A Word 97-2003 .doc is converted when it is opened; the editor saves .docx only.
-	format.value = t('Word Document (*.docx)');
+	name.value = withExtension(fileName, extension);
+	const format = document.createElement('select');
+	const labels = {
+		docx: 'Word Document (*.docx)',
+		docm: 'Word Macro-Enabled Document (*.docm)',
+		dotx: 'Word Template (*.dotx)',
+		dotm: 'Word Macro-Enabled Template (*.dotm)',
+	};
+	for (const template of [false, true]) {
+		const key = wordOutputExtension(template, extension.endsWith('m'));
+		const option = document.createElement('option');
+		option.value = key;
+		option.textContent = t(labels[key]);
+		format.append(option);
+	}
+	if (binaryCopyAvailable) {
+		const option = document.createElement('option');
+		option.value = 'doc';
+		option.textContent = t('Word 97-2003 Document (*.doc)');
+		format.append(option);
+	}
+	const limits = paragraph(
+		t(
+			'Downloads a separate .doc copy with supported text, formatting and VBA edits. Keep the original file.',
+		),
+		'dve-backstage-muted',
+	);
+	limits.hidden = true;
+	format.value = extension;
+	format.addEventListener('change', () => {
+		limits.hidden = format.value !== 'doc';
+		if (name.value.trim()) name.value = withExtension(name.value.trim(), format.value);
+	});
 	const save = () => {
 		if (!name.value.trim()) return;
+		const target = withExtension(name.value.trim(), format.value);
 		handlers.close();
-		handlers.fileCommand('saveAs', name.value);
+		handlers.fileCommand('saveAs', target);
 	};
 	name.addEventListener('keydown', (event) => {
 		if (event.key === 'Enter') save();
@@ -260,6 +290,7 @@ export function renderSaveAs({ handlers, t, content }: PageContext): void {
 		paragraph(t('Save a copy of this document to your device.'), 'dve-backstage-muted'),
 		labelled(t('File name'), name),
 		labelled(t('Format'), format),
+		limits,
 		primary(t('Save'), save),
 	);
 }
@@ -296,6 +327,8 @@ export function renderPrint({ handlers, t, content }: PageContext): void {
 }
 
 export function renderExport({ handlers, t, content }: PageContext): void {
+	const { extension = 'docx' } = handlers.summary();
+	const copy = t('Save a copy as DOCX').replace(/docx/i, extension.toUpperCase());
 	const run = (command: FileCommand) => () => {
 		handlers.close();
 		handlers.fileCommand(command);
@@ -308,9 +341,9 @@ export function renderExport({ handlers, t, content }: PageContext): void {
 			primary(t('Create PDF'), run('exportPdf')),
 		),
 		card(
-			t('Save a copy as DOCX'),
-			t('Download the document as a Word .docx file.'),
-			primary(t('Save a copy as DOCX'), run('export')),
+			copy,
+			t('Download the document as a Word .docx file.').replace(/\.docx/i, `.${extension}`),
+			primary(copy, run('export')),
 		),
 		card(
 			t('Export as plain text'),

@@ -419,6 +419,7 @@ const OBJECT_RUN_KEYS = [
 	'noteReference',
 	'noteMark',
 	'noteSeparator',
+	'ruby',
 	'field',
 	'fieldChar',
 	'fieldCode',

@@ -7,9 +7,12 @@ import type { Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { isHistoryTransaction } from 'prosemirror-history';
 import { commentIdsFromNode } from './comment-anchors';
+import { hasInlineRunAttributes } from './inline-formatting';
 import { commentThreadsFromDoc, setCommentThreads } from './comment-history';
 import { fromRoom, pastedRanges } from './pasted-ranges';
 import type { Comment } from '../model';
+
+export type PastedInlineComments = ReadonlyMap<string, readonly number[]>;
 
 /** Comment threads kept outside the document, such as a collaboration room's. */
 export interface CommentThreadStore {
@@ -19,7 +22,11 @@ export interface CommentThreadStore {
 	 * Makes the change from `previous` to `next` (deleted and added threads), after the edit that
 	 * made it is applied; threads in neither, such as a coauthor's new one, stay.
 	 */
-	commit(next: readonly Comment[], previous: readonly Comment[]): void;
+	commit(
+		next: readonly Comment[],
+		previous: readonly Comment[],
+		paste?: { state: EditorState; positions: PastedInlineComments },
+	): void;
 	/** A new comment id for a pasted copy. */
 	newId?(): string;
 }
@@ -72,6 +79,7 @@ function pasteComments(
 	transactions: readonly Transaction[],
 	threads: readonly Comment[],
 	newId: () => string,
+	inline: Map<string, number[]>,
 ): Comment[] | undefined {
 	const ranges = pastedRanges(transactions);
 	if (!ranges.length) return undefined;
@@ -98,7 +106,33 @@ function pasteComments(
 				else tr.delete(at, at + node.nodeSize);
 				return;
 			}
-			if (!node.isText || !commentMark) return;
+			if (node.isInline && hasInlineRunAttributes(node)) {
+				const ids = commentIdsFromNode(node);
+				if (!ids.some((id) => renamed.has(id))) return;
+				const next = ids.flatMap((id) => (renamed.has(id) ? (renamed.get(id) ?? []) : [id]));
+				const at = tr.mapping.map(pos);
+				// The imported basis owns the local anchor. Leave individual
+				// formatting overrides and the object's identity alone.
+				const format: Record<string, unknown> =
+					typeof node.attrs.format === 'string' ? JSON.parse(node.attrs.format) : {};
+				if (next.length) format.commentIds = next;
+				else delete format.commentIds;
+				tr.setNodeAttribute(
+					at,
+					'format',
+					Object.keys(format).length ? JSON.stringify(format) : null,
+				);
+				for (const mark of node.marks)
+					if (mark.type.name === 'inlineCommentAnchors' || mark.type === commentMark)
+						tr.removeNodeMark(at, mark);
+				for (const id of next) {
+					const positions = inline.get(id) ?? [];
+					positions.push(at);
+					inline.set(id, positions);
+				}
+				return;
+			}
+			if ((!node.isText && node.type.name !== 'hardBreak') || !commentMark) return;
 			const start = tr.mapping.map(Math.max(from, pos));
 			const end = tr.mapping.map(Math.min(to, pos + node.nodeSize));
 			for (const mark of node.marks) {
@@ -111,12 +145,17 @@ function pasteComments(
 			}
 		});
 	const copies: Comment[] = [];
+	const duplicate = (comment: Comment, id: string): Comment => ({
+		...comment,
+		id,
+		...(!comment.contentXml && { copiedFromId: comment.copiedFromId ?? comment.id }),
+	});
 	for (const [id, copy] of renamed) {
 		if (!copy) continue;
 		for (const comment of threads)
-			if (comment.id === id) copies.push({ ...comment, id: copy });
+			if (comment.id === id) copies.push(duplicate(comment, copy));
 			else if (comment.parentId === id)
-				copies.push({ ...comment, id: `${copy}-${comment.id}`, parentId: copy });
+				copies.push({ ...duplicate(comment, `${copy}-${comment.id}`), parentId: copy });
 	}
 	return [...threads, ...copies];
 }
@@ -130,7 +169,11 @@ const pasteId = () => `dve-comment-paste-${Date.now().toString(36)}-${++pasteSer
 export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
 	const threadsOf = (state: EditorState) =>
 		store ? store.threads(state) : commentThreadsFromDoc(state.doc);
-	type Change = { next: readonly Comment[]; previous: readonly Comment[] };
+	type Change = {
+		next: readonly Comment[];
+		previous: readonly Comment[];
+		inline: PastedInlineComments;
+	};
 	const key = new PluginKey<Change | null>('docx-comment-lifecycle');
 	return new Plugin<Change | null>({
 		key,
@@ -147,7 +190,14 @@ export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
 					if (!store || !change || change === committed) return;
 					committed = change;
 					// After the view and the room have taken the edit, as part of its undo step.
-					queueMicrotask(() => store.commit(change.next, change.previous));
+					const state = view.state;
+					queueMicrotask(() => {
+						const paste =
+							change.inline.size && !view.isDestroyed && view.state.doc === state.doc
+								? { state, positions: change.inline }
+								: undefined;
+						store.commit(change.next, change.previous, paste);
+					});
 				},
 			};
 		},
@@ -160,7 +210,8 @@ export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
 			const threads = threadsOf(newState);
 			if (!threads?.length) return null;
 			const tr = newState.tr;
-			const pasted = pasteComments(tr, transactions, threads, store?.newId ?? pasteId);
+			const inline = new Map<string, number[]>();
+			const pasted = pasteComments(tr, transactions, threads, store?.newId ?? pasteId, inline);
 			let current = pasted ?? threads;
 			const candidates = transactions.some((item) => item.getMeta('uiEvent') === 'cut')
 				? new Set<string>()
@@ -174,7 +225,7 @@ export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
 				if (current.some(deleted)) current = current.filter((comment) => !deleted(comment));
 			}
 			if (current === threads) return null;
-			if (store) return tr.setMeta(key, { next: current, previous: threads });
+			if (store) return tr.setMeta(key, { next: current, previous: threads, inline });
 			setCommentThreads(tr, current);
 			return tr;
 		},

@@ -84,7 +84,7 @@ export function controlShowsValue(control: ContentControl, text: string): boolea
 }
 
 const runText = (runs: readonly TextRun[]) =>
-	runs.map((run) => (run.image || run.equation ? '￼' : run.text)).join('');
+	runs.map((run) => (run.image || run.equation || run.ruby ? '￼' : run.text)).join('');
 
 /** The text of blocks: paragraphs on lines, cells apart by tabs. */
 export function blocksText(blocks: readonly Block[]): string {

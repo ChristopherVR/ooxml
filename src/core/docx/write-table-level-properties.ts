@@ -5,8 +5,8 @@
 import type { Table, TableCell } from './model';
 import type { TableBorders } from './table-model';
 import {
-	buildBorders,
 	buildTableLook,
+	patchBorderSide,
 	TABLE_LOOK_FLAGS,
 	tableJustification,
 } from './table-defaults';
@@ -43,14 +43,7 @@ function patchTableBorders(
 		borders = makeW(doc, 'tblBorders');
 		props.appendChild(borders);
 	}
-	const built = buildBorders(doc, next ?? {}, 'tblBorders');
-	for (const side of changed) {
-		for (const old of children(borders, side)) borders.removeChild(old);
-		if (side === 'left') for (const old of children(borders, 'start')) borders.removeChild(old);
-		if (side === 'right') for (const old of children(borders, 'end')) borders.removeChild(old);
-		const replacement = first(built, side);
-		if (replacement) borders.appendChild(replacement);
-	}
+	for (const side of changed) patchBorderSide(doc, borders, side, next?.[side]);
 	if (!Array.from(borders.childNodes).some((node) => node.nodeType === 1))
 		props.removeChild(borders);
 	else orderChildren(borders, CELL_BORDER_ORDER);

@@ -166,9 +166,11 @@ export function tokenExtent(
 		const room = effectRoomPx(run, run?.fontSizePt ?? DEFAULT_FONT_SIZE_PT, { ascent, descent });
 		const border = run?.textBorder;
 		const inset = border ? border.widthPx + border.spacePx : 0;
+		const mark = run?.emphasis;
+		const roomForMark = mark && mark !== 'none' ? font.sizePx * 0.5 : 0;
 		return {
-			above: ascent + lineShift + room.above + inset,
-			below: descent - lineShift + room.below + inset,
+			above: ascent + lineShift + room.above + inset + (mark === 'underDot' ? 0 : roomForMark),
+			below: descent - lineShift + room.below + inset + (mark === 'underDot' ? roomForMark : 0),
 			ascent,
 			descent,
 		};

@@ -53,7 +53,8 @@ export function standaloneMathAlignment(
 		!equation ||
 		runs.some(
 			(run) =>
-				!run.equation && (run.text || run.image || run.symbol || run.break || run.noteReference),
+				!run.equation &&
+				(run.text || run.image || run.ruby || run.symbol || run.break || run.noteReference),
 		)
 	)
 		return undefined;

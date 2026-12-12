@@ -4,11 +4,15 @@
 // time (see tsup.config.ts).
 export {
 	detectDocumentFormat,
+	ENCRYPTED_WARNING,
 	loadDocument,
 	type DocumentFormat,
 	type LoadDocumentOptions,
 } from './detect';
 export { LegacyDocError, loadLegacyDoc } from './legacy-doc';
+export async function rtfClipboardContent(rtf: string) {
+	return (await import('./rtf-clipboard')).rtfClipboardContent(rtf);
+}
 export {
 	DataIntegrityError,
 	IncorrectPasswordError,

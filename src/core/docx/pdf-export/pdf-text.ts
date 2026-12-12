@@ -36,6 +36,7 @@ export type DocxPdfSymbolTables = Pick<
 import { cssRgba, wordPdfColorChannel } from './pdf-css-color';
 import type { PdfTextSpacing, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { paintContentControlTag } from './pdf-content-control-tag';
+import { paintEmphasis } from './pdf-emphasis';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import { smallCapsRuns } from '../caps-display';
 import { wordPdfPx } from './pdf-units';
@@ -279,6 +280,8 @@ export class DocxPdfText {
 			!fragment.leader && fragment.bidiDirection === 'rtl'
 				? visualBidiText(rawText, 'rtl', fragment.bidiOverride)
 				: rawText;
+		if (fragment.emphasis && !fragment.leader && !mark && fillWith(page, fragment.color))
+			paintEmphasis(page, fragment, text, font, this.measurer, x, baseline);
 		if (fragment.leader === 'heavy') {
 			this.#rule(page, fragment, x, baseline + font.sizePx * 0.1, 2);
 		} else if (

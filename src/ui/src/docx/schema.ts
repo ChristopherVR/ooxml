@@ -2,6 +2,7 @@ import { Schema, type DOMOutputSpec } from 'prosemirror-model';
 import {
 	fieldMarkerNodeSpec,
 	noteReferenceNodeSpec,
+	rubyNodeSpec,
 	pageBreakNodeSpec,
 	hardBreakNodeSpec,
 	commentHistoryAttributes,
@@ -294,6 +295,7 @@ export const schema = new Schema({
 		commentPoint: commentPointNodeSpec,
 		image: imageNodeSpec,
 		equation: equationNodeSpec,
+		ruby: rubyNodeSpec,
 		table: {
 			content: 'tableRow+',
 			group: 'block',

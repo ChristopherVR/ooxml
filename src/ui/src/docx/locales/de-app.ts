@@ -48,6 +48,14 @@ export const deApp: AppStrings = {
 	'Save a copy of this document to your device.':
 		'Speichern Sie eine Kopie dieses Dokuments auf Ihrem Gerät.',
 	'Word Document (*.docx)': 'Word-Dokument (*.docx)',
+	'Word Macro-Enabled Document (*.docm)': 'Word-Dokument mit Makros (*.docm)',
+	'Word Template (*.dotx)': 'Word-Vorlage (*.dotx)',
+	'Word Macro-Enabled Template (*.dotm)': 'Word-Vorlage mit Makros (*.dotm)',
+	'Enter the password to open this document. Word will use it to protect saved copies while the document is open.':
+		'Geben Sie das Kennwort zum Öffnen dieses Dokuments ein. Solange das Dokument geöffnet ist, schützt Word gespeicherte Kopien mit diesem Kennwort.',
+	'Word 97-2003 Document (*.doc)': 'Word 97-2003-Dokument (*.doc)',
+	'Downloads a separate .doc copy with supported text, formatting and VBA edits. Keep the original file.':
+		'Lädt eine separate .doc-Kopie mit unterstützten Änderungen an Text, Formatierung und VBA-Code herunter. Bewahren Sie die Originaldatei auf.',
 	'Paper size': 'Papierformat',
 	'Printing uses the browser print dialog. Page breaks come from Print Layout, which approximates Word.':
 		'Der Druck verwendet den Druckdialog des Browsers. Seitenumbrüche stammen aus dem Seitenlayout, das Word nur annähert.',

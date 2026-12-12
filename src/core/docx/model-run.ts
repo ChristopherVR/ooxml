@@ -78,6 +78,8 @@ export interface TextRun extends NumberTypography {
 	restoredRunPropertiesXml?: string;
 	/** Imported, display-only equation. Source OMML is preserved; equation editing is unsupported. */
 	equation?: { omml: string; display: boolean };
+	/** Both tiers of a phonetic guide occupy a single inline position. */
+	ruby?: import('./ruby').RubyGuide;
 	bold?: boolean;
 	italic?: boolean;
 	underline?: boolean;
@@ -231,6 +233,11 @@ export interface TextRun extends NumberTypography {
 	snapToGrid?: boolean;
 	/** `w:w` horizontal text scaling, in whole percent; 100 explicitly cancels inherited scaling. */
 	textScalePercent?: number;
+	/** The total width shared by adjacent runs with the same w:fitText id. */
+	fitText?: { widthTwips: import('./units').Twips; id?: number };
+	/** East Asian emphasis marks (w:em). An explicit none cancels the inherited mark. */
+	emphasis?: import('./generated/wml-simple-types').StEm;
+	eastAsianLayout?: import('./east-asian-layout').EastAsianLayout;
 	/** Office 2010 OpenType ligature selection; undefined inherits. */
 	ligatures?: import('./ligatures').Ligatures;
 	/**

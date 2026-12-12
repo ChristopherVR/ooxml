@@ -243,7 +243,7 @@ export async function deliverEmail(
 			if (!current() || !job.to) return { sent };
 			const base = { recipients: [job.to], subject: selection.subject };
 			if (selection.format === 'docx') {
-				const bytes = await saveEditorModel(core, job.document);
+				const bytes = await saveEditorModel(core, job.document, 'merged');
 				size += bytes.length;
 				messages.push({
 					...base,

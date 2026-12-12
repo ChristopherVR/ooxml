@@ -15,7 +15,7 @@ import {
 	wordDesignSeed,
 	type WordDesignPreferences,
 } from './design-preferences';
-import { loadDocument } from 'ooxml-core/docx/load';
+import { isOoxmlCryptoError, loadDocument } from 'ooxml-core/docx/load';
 import { isPdfBytes } from './file-commands';
 import { setRibbonLocale } from './ribbon';
 import { closeRibbonOverflow } from './ribbon-overflow';
@@ -28,6 +28,7 @@ import { normalizeEditorLocale } from './localization';
 import { optionStrings } from 'ooxml-core/i18n';
 import type { CloudOpenedFile } from 'ooxml-core/embedding';
 import { FileRecovery } from '../files/file-recovery';
+import type { RecoveryEntry } from '../files/recovery-store';
 import { alertDialog } from '../dialog/message-dialogs';
 import { hasEditorStrings, loadEditorStrings } from './localization-strings';
 import {
@@ -99,7 +100,7 @@ async function openPdf(bytes: Uint8Array): Promise<LoadedDocument> {
 	const converted = await convertPdf(bytes);
 	const session = await loadDocument(converted.docx);
 	session.model.warnings.unshift(...converted.warnings);
-	return session;
+	return { ...session, requiresConversionCopy: true };
 }
 
 export class DocxEditorElement extends DocxEditorApi {
@@ -161,15 +162,19 @@ export class DocxEditorElement extends DocxEditorApi {
 	}
 
 	protected readonly core = new EditorCore(this);
+	private passwordPrompt: AbortController | undefined;
 	private readonly recovery = (this.core.recovery = new FileRecovery('docx', {
 		element: this,
 		storage: () => this.core.cloudFile?.storage ?? this.storage,
 		canRecover: () =>
 			!this.core.loading &&
+			!this.core.loaded?.encryptedSource &&
 			!this.core.readOnly &&
 			!this.core.collab.active &&
 			!this.core.viewOptions.customization.fileCommands.has('save'),
 		dirty: () => this.dirty,
+		requiresCopy: () =>
+			this.requiresMacroCopy || this.requiresSignatureCopy || this.requiresConversionCopy,
 		snapshot: () => this.serializeDocument(true),
 		report: (message, failed) => {
 			if (failed)
@@ -190,7 +195,7 @@ export class DocxEditorElement extends DocxEditorApi {
 			this.documentModel = model;
 		},
 		load: (bytes, name, cloud) => this.openBytes(bytes, name, cloud),
-		saveBytes: () => this.saveBytes(),
+		saveBytes: (kind) => (kind ? this.serializeDocument(false, kind) : this.saveBytes()),
 		exportPdf: (options) => this.exportPdf(options),
 	};
 
@@ -387,6 +392,7 @@ export class DocxEditorElement extends DocxEditorApi {
 	}
 
 	disconnectedCallback() {
+		this.passwordPrompt?.abort();
 		this.recovery.disconnect();
 		this.stopAddIns?.();
 		this.stopChartPainter?.();
@@ -444,11 +450,20 @@ export class DocxEditorElement extends DocxEditorApi {
 		input: Uint8Array | ArrayBuffer,
 		fileName?: string,
 		cloud?: CloudOpenedFile,
-		restoring = false,
+		restored?: RecoveryEntry,
 	): Promise<void> {
 		const { core } = this;
 		this.assertDocumentReplaceable();
+		const restoring = !!restored;
+		const protectOriginal =
+			restoring &&
+			(this.requiresConversionCopy ||
+				this.requiresMacroCopy ||
+				this.requiresSignatureCopy ||
+				!!core.loaded?.vba?.hasProject ||
+				!!core.model?.signatures);
 		const generation = ++core.loadGeneration;
+		this.passwordPrompt?.abort();
 		core.loading = true;
 		core.readAloud.stop();
 		core.refreshControls();
@@ -458,7 +473,23 @@ export class DocxEditorElement extends DocxEditorApi {
 			const { limits } = this;
 			const parsing = isPdfBytes(bytes)
 				? openPdf(bytes)
-				: loadDocument(input, limits === undefined ? {} : { limits });
+				: loadDocument(input, limits === undefined ? {} : { limits }).catch(async (error) => {
+						if (
+							!isOoxmlCryptoError(error) ||
+							error.code !== 'password-required' ||
+							!this.isConnected ||
+							generation !== core.loadGeneration
+						)
+							throw error;
+						const controller = new AbortController();
+						this.passwordPrompt = controller;
+						try {
+							const { openProtected } = await import('./open-protected');
+							return await openProtected(this, bytes, limits, core.locale, controller.signal);
+						} finally {
+							if (this.passwordPrompt === controller) this.passwordPrompt = undefined;
+						}
+					});
 			// While it parses, the host's `fonts` finish loading, so they are in the page's font set
 			// before anything is measured, and then the file's other fonts start downloading (the
 			// webfont lookup counts the host's as installed).
@@ -477,7 +508,13 @@ export class DocxEditorElement extends DocxEditorApi {
 			core.imageMedia.release();
 			this.replaceDocument(session.model, session, false);
 			if (session.vba?.hasProject || session.vba?.suspicious)
-				core.vba.document({ bytes: () => bytes, suspicious: session.vba.suspicious }, true);
+				core.vba.document(
+					{
+						bytes: session.convertedVbaPackage ?? (() => bytes),
+						suspicious: session.vba.suspicious,
+					},
+					true,
+				);
 			if (fileName) this.fileName = fileName;
 			if (cloud) {
 				core.cloudFile = { storage: cloud.storage, canEdit: cloud.canEdit };
@@ -487,7 +524,8 @@ export class DocxEditorElement extends DocxEditorApi {
 			if (this.isConnected) renderDocument(core);
 		} catch (cause) {
 			const error = cause instanceof Error ? cause : new Error(String(cause));
-			if (generation === core.loadGeneration) emit(this, 'document-error', error);
+			if (generation === core.loadGeneration && error.name !== 'AbortError')
+				emit(this, 'document-error', error);
 			throw error;
 		} finally {
 			if (generation === core.loadGeneration) {
@@ -497,11 +535,15 @@ export class DocxEditorElement extends DocxEditorApi {
 			}
 		}
 		if (generation !== core.loadGeneration || !fileName) return;
-		this.recovery.opened({
-			name: fileName,
-			original: input instanceof Uint8Array ? input : new Uint8Array(input),
-			restore: (bytes) => this.openBytes(bytes, fileName, cloud, true),
-		});
+		this.recovery.opened(
+			{
+				name: fileName,
+				original: input instanceof Uint8Array ? input : new Uint8Array(input),
+				protectOriginal: protectOriginal || (restoring && !!core.loaded?.vba?.hasProject),
+				restore: (bytes, entry) => this.openBytes(bytes, fileName, cloud, entry),
+			},
+			restored,
+		);
 		if (restoring) {
 			core.shell.chrome?.setSaveState('dirty');
 			core.notifyChange();
@@ -513,7 +555,10 @@ export class DocxEditorElement extends DocxEditorApi {
 		this.replaceDocument(session.model, session);
 		if (session.vba?.hasProject || session.vba?.suspicious)
 			this.core.vba.document(
-				{ bytes: () => session.save(session.model), suspicious: session.vba.suspicious },
+				{
+					bytes: session.convertedVbaPackage ?? (() => session.save(session.model)),
+					suspicious: session.vba.suspicious,
+				},
 				true,
 			);
 		if (this.isConnected) renderDocument(this.core);
@@ -565,6 +610,7 @@ export class DocxEditorElement extends DocxEditorApi {
 	/** Swaps in a new model (and the session that produced it) and invalidates in-flight loads. */
 	private replaceDocument(model: DocumentModel, session?: LoadedDocument, bumpGeneration = true) {
 		const { core } = this;
+		this.passwordPrompt?.abort();
 		core.vba.document();
 		core.mailings?.disconnect();
 		delete core.mailings;

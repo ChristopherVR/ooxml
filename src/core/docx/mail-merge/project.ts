@@ -1,3 +1,4 @@
+import { mapMergeTextBoxes } from './text-boxes';
 import { computedFields, type ComputedFieldResult } from '../computed-fields';
 import { fieldResultSpans, type FieldResultSpan } from '../field-result-spans';
 import { isFieldLocked } from '../field-lock';
@@ -195,6 +196,16 @@ function projectParagraph(
 			const child = codeChildren[index]!.span;
 			kept.splice(child.from - span.from, child.to - child.from + 1, ...replacement);
 		}
+		if (fields.hooks.lockResults && node.containsMerge) {
+			// fldLock belongs on the opening character of a complex field, or
+			// the wrapper shared by all runs of a simple field.
+			const count = kept[0]?.field?.simple ? kept.length : Math.min(1, kept.length);
+			for (let index = 0; index < count; index++) {
+				const run = kept[index]!;
+				if (run.fieldChar === 'begin' || run.field?.simple)
+					kept[index] = { ...run, fieldFlags: { locked: true, dirty: false } };
+			}
+		}
 		return { result: value, kept };
 	};
 	const next: TextRun[] = [];
@@ -248,13 +259,6 @@ function projectParagraph(
 	return { ...paragraph, runs: next.length ? next : [{ text: '' }] };
 }
 
-/** The text of a text box's top-level paragraphs, as `InlineImage.textBoxText` keeps it. */
-function textBoxLines(blocks: readonly Block[]): string[] {
-	return blocks.flatMap((block) =>
-		block.type === 'paragraph' ? [block.runs.map((run) => run.text).join('')] : [],
-	);
-}
-
 export function projectMerge(
 	model: DocumentModel,
 	data: MailMergeData,
@@ -266,20 +270,8 @@ export function projectMerge(
 	const fields = new MergeFields(data, start, sequence, options, hooks);
 	const computed = computedFields(model);
 	let storyIndex = 0;
-	const textBoxes = (value: Paragraph): Paragraph => {
-		let changed = false;
-		const runs = value.runs.map((run) => {
-			const content = run.image?.textBoxContent;
-			if (!content?.blocks.length || run.image?.textBoxEditable) return run;
-			const blocks = project(content.blocks, false, false);
-			if (blocks === content.blocks) return run;
-			changed = true;
-			const image = { ...run.image!, textBoxContent: { ...content, blocks } };
-			if (image.textBoxText) image.textBoxText = textBoxLines(blocks);
-			return { ...run, image };
-		});
-		return changed ? { ...value, runs } : value;
-	};
+	const textBoxes = (value: Paragraph) =>
+		mapMergeTextBoxes(value, (blocks) => project(blocks, false, false));
 	function project(blocks: Block[], body: boolean, boxes = true): Block[] {
 		const story = { openFields: 0, index: storyIndex++ };
 		const paragraph = (value: Paragraph, tableMarks?: ReadonlySet<string>) =>

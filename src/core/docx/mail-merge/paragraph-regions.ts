@@ -1,7 +1,9 @@
 import type { Block } from '../model';
 import type { MailMergeRecord } from './data-source';
+import type { RegionRows } from './region-data';
 
-interface Region {
+export interface Region {
+	children: Region[];
 	name: string;
 	from: number;
 	to: number;
@@ -42,28 +44,34 @@ function sliceBlocks(blocks: Block[], from: Position, to: Position): Block[] {
 export function* paragraphRegionFragments(
 	blocks: Block[],
 	regions: Region[],
-	rowsFor: (name: string) => readonly MailMergeRecord[],
+	rowsFor: RegionRows,
+	cursor: Position = { block: 0, run: 0 },
+	stop: Position = { block: blocks.length, run: 0 },
+	parent?: MailMergeRecord,
+	continues = false,
 ): Generator<Fragment> {
-	let cursor: Position = { block: 0, run: 0 };
-	let continues = false;
-	const joinsPrevious = (piece: Block[]) => continues && piece[0]?.id === blocks[cursor.block]?.id;
+	const piece = (part: Block[]): Fragment => ({
+		blocks: part,
+		join: continues && part[0]?.id === blocks[cursor.block]?.id,
+		...(parent && { record: parent }),
+	});
 	for (const region of regions) {
 		const start = { block: region.from, run: region.firstRun };
 		const end = { block: region.to, run: region.lastRun + 1 };
 		const before = sliceBlocks(blocks, cursor, start);
-		if (before.length) yield { blocks: before, join: joinsPrevious(before) };
+		if (before.length) yield piece(before);
 		const joinsBefore: boolean = before.length
 			? before.at(-1)?.id === blocks[start.block]?.id
 			: continues && cursor.block === start.block;
-		const rows = rowsFor(region.name);
-		const source = sliceBlocks(blocks, start, end);
+		const rows = rowsFor(region.name, parent);
 		for (const [index, record] of rows.entries()) {
-			yield { blocks: source, join: index === 0 ? joinsBefore : region.from !== region.to, record };
+			const join = index === 0 ? joinsBefore : region.from !== region.to;
+			yield* paragraphRegionFragments(blocks, region.children, rowsFor, start, end, record, join);
 		}
-		// Removing a region also removes the paragraph breaks in it, leaving one continuous range.
+		// Removing a region also removes the paragraph breaks in it.
 		continues = rows.length > 0 || joinsBefore;
 		cursor = end;
 	}
-	const after = sliceBlocks(blocks, cursor, { block: blocks.length, run: 0 });
-	if (after.length) yield { blocks: after, join: joinsPrevious(after) };
+	const after = sliceBlocks(blocks, cursor, stop);
+	if (after.length) yield piece(after);
 }

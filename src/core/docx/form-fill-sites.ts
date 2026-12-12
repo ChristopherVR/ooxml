@@ -91,7 +91,7 @@ export function fieldEnd(runs: readonly TextRun[], begin: number): number | unde
 
 /** Whether a run is more than text: a field marker or code, a picture, an equation, a note. */
 const isObject = (run: TextRun) =>
-	Boolean(run.fieldChar || run.fieldCode !== undefined || run.image || run.equation) ||
+	Boolean(run.fieldChar || run.fieldCode !== undefined || run.image || run.equation || run.ruby) ||
 	Boolean(run.noteReference || run.noteMark || run.noteSeparator);
 
 type Base = Omit<FieldSite, 'kind' | 'paragraph' | 'from' | 'to'>;

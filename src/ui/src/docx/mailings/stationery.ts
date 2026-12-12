@@ -288,7 +288,7 @@ export async function openLabels(
 	model: DocumentModel,
 	current: () => boolean,
 ): Promise<void> {
-	const bytes = await saveDocx(model);
+	const bytes = await saveDocx(model, undefined, { packageKind: 'document', vbaProject: null });
 	if (current()) openMergedDocument(core.element, bytes, 'labels.docx');
 }
 

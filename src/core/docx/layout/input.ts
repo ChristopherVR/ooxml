@@ -33,6 +33,9 @@ export interface LayoutRun extends NumberTypography {
 	/** Complex-script point size of a manual line break written to PDF. */
 	lineBreakFontSizeComplexScriptPt?: number;
 	textScalePercent?: number;
+	fitText?: NonNullable<TextRun['fitText']>;
+	emphasis?: NonNullable<TextRun['emphasis']>;
+	eastAsianLayout?: NonNullable<TextRun['eastAsianLayout']>;
 	ligatures?: import('../ligatures').Ligatures;
 	smallCaps?: boolean;
 	/** Effective language when the run uses All caps, including for generated field text. */
@@ -175,7 +178,7 @@ export interface LayoutObject {
 	textBox?: import('../inline-model').TextBoxContent;
 	/** That content laid out by this engine inside the shape (`text-box-layout.ts`), for Print Layout. */
 	textBoxLayout?: import('./text-box-layout').TextBoxLayout;
-	/** Formatted text drawn inside an inline equation field. */
+	/** Independently formatted lines in an equation field or phonetic guide. */
 	inlineText?: import('./text-box-layout').TextBoxLayout;
 	/** Child text boxes of a `wpg:wgp` group, laid out inside their respective child shapes. */
 	groupTextBoxes?: import('./shape-paint').GroupTextBoxPaint[];
@@ -261,8 +264,6 @@ export interface LayoutTabStop {
 /** A paragraph border side: the line and its `w:space` gap to the text. */
 export interface LayoutParagraphBorder extends LayoutBorder {
 	spacePx: number;
-	/** The border casts a shadow (`w:shadow`): drawn to the right and below, as wide as the line. */
-	shadow?: true;
 }
 export interface LayoutParagraphBorders {
 	top?: LayoutParagraphBorder;
@@ -454,6 +455,8 @@ export interface LayoutParagraph {
 /** A resolved cell border, ready to draw. */
 export interface LayoutBorder {
 	widthPx: number;
+	/** The border casts a shadow (`w:shadow`) to the right and below, as wide as the line. */
+	shadow?: true;
 	style: 'solid' | 'double' | 'dotted' | 'dashed';
 	color: string;
 	/** The authored WordprocessingML dashSmallGap variant. */

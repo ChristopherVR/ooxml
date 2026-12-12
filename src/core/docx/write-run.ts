@@ -1,5 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { keptAlternates } from './alternate-text';
+import { writeRuby } from './ruby';
 import { orderChildren, RPR_ORDER } from './element-order';
 import { writeLigatures } from './ligatures';
 import { writeNumberTypography } from './number-typography';
@@ -146,6 +147,9 @@ export function setRunProperties(
 			run.underlineStyle ||
 			run.characterSpacingTwips !== undefined ||
 			run.textScalePercent !== undefined ||
+			run.fitText !== undefined ||
+			run.emphasis !== undefined ||
+			run.eastAsianLayout !== undefined ||
 			run.ligatures !== undefined ||
 			run.numSpacing !== undefined ||
 			run.numForm !== undefined ||
@@ -409,6 +413,7 @@ function isPlainText(run: TextRun): boolean {
 		!run.noteReference &&
 		!run.noteMark &&
 		!run.noteSeparator &&
+		!run.ruby &&
 		!run.symbol &&
 		!run.symbols &&
 		!run.positionalTab &&
@@ -439,6 +444,11 @@ function writeRunContent(
 	const alternates = isPlainText(run) ? keptAlternates(node, run.text) : undefined;
 	for (const child of Array.from(node.childNodes))
 		if (child.nodeType !== 1 || (child as XmlElement).localName !== 'rPr') node.removeChild(child);
+	if (run.ruby) {
+		if (run.text) throw new Error('A phonetic guide must occupy its own run.');
+		node.appendChild(writeRuby(doc, run.ruby));
+		return node;
+	}
 	if (run.break) {
 		const br = makeW(doc, 'br');
 		setAttribute(br, 'type', run.break);

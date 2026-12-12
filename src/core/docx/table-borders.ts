@@ -26,12 +26,17 @@ export function borderSide(element: XmlElement | undefined): TableBorderSide | u
 	const style = enumValue(isStBorder, getW(element, 'val'), 'w:val (border style)');
 	const size = parseEighthPoints(getW(element, 'sz'));
 	const color = parseRgbColor(getW(element, 'color'));
+	const shadow = parseOnOff(getW(element, 'shadow'));
+	const space = parseUnsignedInteger(getW(element, 'space'));
 	const themeColor = enumValue(isStThemeColor, getW(element, 'themeColor'), 'w:themeColor');
-	if (!style && size === undefined && !color && !themeColor) return undefined;
+	if (!style && size === undefined && !color && !themeColor && shadow === undefined && !space)
+		return undefined;
 	const side: TableBorderSide = {};
 	if (style) side.style = style;
 	if (size !== undefined) side.sizeEighthPoints = size;
 	if (color) side.color = color;
+	if (shadow !== undefined) side.shadow = shadow;
+	if (space) side.spacePoints = space;
 	if (themeColor) {
 		side.themeColor = themeColor;
 		const tint = parseTintShade(getW(element, 'themeTint'));
@@ -93,7 +98,6 @@ export function parseParagraphBorders(pBdr: XmlElement | undefined): ParagraphBo
 		if (!value) continue;
 		const space = parseUnsignedInteger(getW(element, 'space'));
 		if (space !== undefined) value.spacePoints = space;
-		if (parseOnOff(getW(element, 'shadow'))) value.shadow = true;
 		result[side] = value;
 	}
 	return Object.keys(result).length ? result : undefined;

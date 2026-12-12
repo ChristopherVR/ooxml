@@ -82,10 +82,14 @@ export class DocxPdfBalloonComments {
 		const meta = [comment.author, shortDate(comment.date), comment.resolved ? 'Resolved' : '']
 			.filter(Boolean)
 			.join(', ');
+		const runs =
+			comment.displayRuns?.map((run) => run.text).join('') === comment.text
+				? comment.displayRuns
+				: [{ text: comment.text }];
 		const own: BalloonPiece[][] = [
 			[
 				{ text: label, bold: true, family: this.fonts.label, ...color },
-				{ text: comment.text, family: this.fonts.text, ...color },
+				...runs.map((run) => ({ ...run, family: this.fonts.text, ...color })),
 			],
 			...(meta ? [[{ text: meta, color: META, family: this.fonts.label }]] : []),
 		];

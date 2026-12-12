@@ -42,6 +42,8 @@ import {
 	setPictureWrap,
 } from './picture-format-commands';
 import { pictureClipboardPlugin } from './picture-drop';
+import { stageWordPictures, wordPicturesPlugin } from './word-pictures';
+import { pastePayload } from './paste-options';
 import { SmartArtSlot } from './smartart-slot';
 import { EquationController } from './equation-controller';
 import type { RibbonAction } from './ribbon';
@@ -285,6 +287,10 @@ export class InsertController {
 			pageAnchorPlugin(),
 			groupMemberPlugin(),
 			...this.equations.plugins(),
+			wordPicturesPlugin(this.host, this.pendingMedia, (view, html, text, fallback) => {
+				const pictures = stageWordPictures(view, html, fallback) ?? [];
+				pastePayload(view, { html, text, pictures }, 'source');
+			}),
 			pictureClipboardPlugin(
 				(view) => view === this.host.view(),
 				(file) => this.insertPictureFile(file),
@@ -589,13 +595,21 @@ export class InsertController {
 	private async insertPictureFiles(files: readonly File[]): Promise<boolean> {
 		const view = this.host.view();
 		if (!view?.editable || !files.length) return false;
+		const { doc, selection } = view.state;
 		try {
 			const staged = await Promise.all(
 				files.map((file) =>
 					stagePicture(file, this.host.contentWidth(), this.host.newMediaPartName),
 				),
 			);
-			if (this.host.view() !== view || !view.editable) return false;
+			if (
+				this.host.view() !== view ||
+				view.isDestroyed ||
+				!view.editable ||
+				view.state.doc !== doc ||
+				!selection.eq(view.state.selection)
+			)
+				return false;
 			for (const { image, media, svg } of staged) {
 				this.host.stageMedia?.(image.partName, media);
 				this.pendingMedia.set(image.partName, media);

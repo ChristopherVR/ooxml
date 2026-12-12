@@ -1,0 +1,84 @@
+import { buildXml, elements, first } from '../xml/index';
+import { commentTextEditable } from './comments';
+import { paragraphText } from './paragraph-text';
+import { patchParagraphText } from './write-comment-text';
+import { named, WORD_NS, type XmlElement } from './xml';
+
+const MC_NS = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+
+/** Each outer story owns any nested drawings, including their compatibility branches. */
+function stories(root: XmlElement): XmlElement[] {
+	const found: XmlElement[] = [];
+	const stack = elements(root).reverse();
+	while (stack.length) {
+		const child = stack.pop()!;
+		if (named(child, 'txbxContent')) found.push(child);
+		else {
+			const children = elements(child);
+			for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]!);
+		}
+	}
+	return found;
+}
+
+function plainParagraphs(story: XmlElement) {
+	if (!commentTextEditable(story)) return;
+	return Array.from(story.getElementsByTagNameNS(WORD_NS, 'p')) as XmlElement[];
+}
+
+function conflict(): never {
+	throw new Error(
+		'The legacy and modern versions of this text box differ. Saving this edit could discard alternate content.',
+	);
+}
+
+/** Hold the pre-edit correspondence across both in-place edits and a rebuilt drawing.
+ * Never discard a fallback bitmap, group, or another producer's alternate story. */
+export function captureTextBoxFallback(container: XmlElement | undefined) {
+	if (container?.localName !== 'AlternateContent') return;
+	const choice = first(container, 'Choice', MC_NS);
+	const fallback = first(container, 'Fallback', MC_NS);
+	if (!choice || !fallback) return;
+	const legacy = stories(fallback);
+	if (!legacy.length) return;
+	const before = stories(choice).map((story) => ({
+		xml: buildXml(story),
+		lines: plainParagraphs(story)?.map(paragraphText),
+	}));
+	if (!before.length) return;
+	return () => {
+		const after = stories(choice);
+		if (after.length !== before.length) conflict();
+		for (const [index, story] of after.entries()) {
+			const original = before[index]!;
+			const xml = buildXml(story);
+			if (xml === original.xml) continue;
+			const alternate = legacy[index];
+			if (legacy.length !== before.length || !alternate?.parentNode) conflict();
+			const oldXml = buildXml(alternate);
+			if (oldXml === xml) continue;
+			if (oldXml === original.xml) {
+				alternate.parentNode.replaceChild(story.cloneNode(true), alternate);
+				continue;
+			}
+			// Independent run splits, paragraph ids and direct formatting are common.
+			// Only patch equivalent plain paragraphs, keeping the fallback's own markup.
+			const source = original.lines;
+			const target = plainParagraphs(alternate);
+			const edited = plainParagraphs(story);
+			if (
+				!source ||
+				!target ||
+				!edited ||
+				source.length !== target.length ||
+				source.length !== edited.length ||
+				target.some((p, i) => paragraphText(p) !== source[i])
+			)
+				conflict();
+			for (const [i, paragraph] of target.entries()) {
+				const value = paragraphText(edited[i]!);
+				if (value !== source[i]) patchParagraphText(paragraph, value);
+			}
+		}
+	};
+}

@@ -41,6 +41,9 @@ export const extraRunFields = [
 	'characterSpacingTwips',
 	'snapToGrid',
 	'textScalePercent',
+	'fitText',
+	'emphasis',
+	'eastAsianLayout',
 	'ligatures',
 	'numSpacing',
 	'numForm',
@@ -79,8 +82,30 @@ export function extraRunProperties(run: TextRun): ExtraRunProperties | undefined
 const cssColor = (value: unknown): string | undefined =>
 	typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : undefined;
 
+/** CSS positions emphasis above horizontal text or to the right of vertical text. */
+export function emphasisStyle(mark: TextRun['emphasis']): string {
+	switch (mark) {
+		case 'none':
+			return 'text-emphasis-style:none';
+		case 'comma':
+			return 'text-emphasis-style:filled sesame;text-emphasis-position:over right';
+		case 'circle':
+			return 'text-emphasis-style:open circle;text-emphasis-position:over right';
+		case 'dot':
+		case 'underDot':
+			return `text-emphasis-style:filled dot;text-emphasis-position:${mark === 'dot' ? 'over' : 'under'} right`;
+		default:
+			return '';
+	}
+}
+
 function extraRunStyle(props: ExtraRunProperties): string {
 	const css: string[] = [];
+	if (props.emphasis) css.push(emphasisStyle(props.emphasis));
+	if (!props.fitText && props.eastAsianLayout?.vert && !props.eastAsianLayout.combine)
+		css.push(
+			'display:inline-block;writing-mode:vertical-rl;text-orientation:sideways;transform:rotate(180deg)',
+		);
 	if (props.ligatures) css.push(ligatureStyle(props.ligatures));
 	if (props.caps) css.push('text-transform:uppercase');
 	if (props.smallCaps) css.push('font-variant-caps:small-caps');

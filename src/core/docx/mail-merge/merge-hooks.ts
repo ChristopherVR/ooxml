@@ -18,6 +18,8 @@ export interface MergeFieldEvent {
 export interface MergeHooks {
 	/** Keep each field and give it a new cached result instead of replacing it by its result. */
 	keepFields?: boolean;
+	/** Lock fields evaluated against a detached recipient list. */
+	lockResults?: boolean;
 	/** The record the fields of a paragraph read; replaces the recipient list. */
 	record?(blockId: string): MailMergeRecord;
 	/** `keep`: a field the record does not provide keeps the result it has. */

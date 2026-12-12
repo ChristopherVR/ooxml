@@ -42,6 +42,14 @@ export const frApp: AppStrings = {
 	'Save a copy of this document to your device.':
 		'Enregistrez une copie de ce document sur votre appareil.',
 	'Word Document (*.docx)': 'Document Word (*.docx)',
+	'Word Macro-Enabled Document (*.docm)': 'Document Word prenant en charge les macros (*.docm)',
+	'Word Template (*.dotx)': 'Modèle Word (*.dotx)',
+	'Word Macro-Enabled Template (*.dotm)': 'Modèle Word prenant en charge les macros (*.dotm)',
+	'Enter the password to open this document. Word will use it to protect saved copies while the document is open.':
+		'Entrez le mot de passe pour ouvrir ce document. Word l’utilisera pour protéger les copies enregistrées tant que le document sera ouvert.',
+	'Word 97-2003 Document (*.doc)': 'Document Word 97-2003 (*.doc)',
+	'Downloads a separate .doc copy with supported text, formatting and VBA edits. Keep the original file.':
+		'Télécharge une copie .doc distincte avec les modifications de texte, de mise en forme et de code VBA prises en charge. Conservez le fichier d’origine.',
 	'Paper size': 'Taille du papier',
 	'Printing uses the browser print dialog. Page breaks come from Print Layout, which approximates Word.':
 		'L’impression utilise la boîte de dialogue du navigateur. Les sauts de page viennent de la mise en page Impression, qui approche Word.',

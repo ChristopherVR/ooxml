@@ -7,10 +7,12 @@
  */
 import {
 	fileCommandDetail,
+	documentMimeType,
 	type FileCommandDetail as SharedFileCommandDetail,
 	type WordFileCommand,
 } from 'ooxml-core/embedding';
 import { emit } from './events';
+import { protectedExtension } from './protected-copies';
 
 /** The File commands this editor announces (the shared `ooxml-core/embedding` type). */
 export type FileCommand = WordFileCommand;
@@ -41,18 +43,14 @@ export function announceFileCommand(
 	return emit(host, 'file-command', fileCommandDetail(command, fileName), { cancelable: true });
 }
 
-const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-const WORD_TYPES: Record<string, string> = {
-	doc: 'application/msword',
-	docx: DOCX_TYPE,
-	pdf: 'application/pdf',
-	thmx: 'application/vnd.ms-officetheme',
-};
-
-/** Wraps saved bytes in a Blob typed from the file name's extension (docx unless `.doc`). */
+/** Wraps saved bytes in a Blob typed from the package's saved extension. */
 export function wordBlob(bytes: Uint8Array, fileName: string): Blob {
-	const extension = fileName.split('.').pop()?.toLowerCase() ?? 'docx';
-	return new Blob([new Uint8Array(bytes)], { type: WORD_TYPES[extension] ?? DOCX_TYPE });
+	const type = /\.pdf$/i.test(fileName)
+		? 'application/pdf'
+		: /\.thmx$/i.test(fileName)
+			? 'application/vnd.ms-officetheme'
+			: documentMimeType(/\.do[ct][xm]?$/i.test(fileName) ? fileName : 'Document.docx');
+	return new Blob([new Uint8Array(bytes)], { type });
 }
 
 /** Starts a browser download of `bytes` named `fileName`. */
@@ -93,6 +91,11 @@ export function withExtension(fileName: string, extension: string): string {
 	return `${base}.${extension}`;
 }
 
+/** A template choice changes the package kind only. The VBA state chooses x or m. */
+export function wordOutputExtension(template: boolean, macros: boolean) {
+	return template ? (macros ? 'dotm' : 'dotx') : macros ? 'docm' : 'docx';
+}
+
 /**
  * The name a document is saved under. The editor converts imported formats to WordprocessingML.
  */
@@ -100,6 +103,12 @@ export function docxFileName(fileName: string): string {
 	return /\.(doc|rtf|odt|ott|fodt|pdf)$/i.test(fileName)
 		? withExtension(fileName, 'docx')
 		: fileName;
+}
+
+export function wordCopyName(target: string, source: string): string {
+	return target.toLowerCase() === source.toLowerCase()
+		? target.replace(/(\.[^./\\]+)$/, '-copy$1')
+		: target;
 }
 
 /**
@@ -110,6 +119,8 @@ export function docxFileName(fileName: string): string {
  */
 export async function savedWordFileName(fileName: string, bytes: Uint8Array): Promise<string> {
 	const name = docxFileName(fileName);
+	const protectedFormat = protectedExtension(bytes);
+	if (protectedFormat) return withExtension(name, protectedFormat);
 	try {
 		const { officePackageExtension } = await import('ooxml-core/opc/vba');
 		const extension = await officePackageExtension(bytes);

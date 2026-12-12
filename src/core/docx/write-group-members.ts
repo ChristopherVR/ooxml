@@ -25,7 +25,7 @@ const child = (parent: XmlElement | undefined, ns: string, local: string) =>
 	elements(parent).find((node) => node.namespaceURI === ns && node.localName === local);
 
 /** The group element of a drawing: a canvas, or the first group. */
-function groupNode(drawing: XmlElement): XmlElement | undefined {
+export function groupNode(drawing: XmlElement): XmlElement | undefined {
 	return (drawing.getElementsByTagNameNS(WPC_NS, 'wpc')[0] ??
 		drawing.getElementsByTagNameNS(WPG_NS, 'wgp')[0]) as XmlElement | undefined;
 }

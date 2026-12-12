@@ -26,6 +26,7 @@ export interface LayoutFragment extends NumberTypography {
 	/** A paragraph, row or cell tag rather than an inline control's. */
 	blockContentControlTag?: true;
 	textScalePercent?: number;
+	emphasis?: import('../model').TextRun['emphasis'];
 	ligatures?: import('../ligatures').Ligatures;
 	textScene3d?: import('../model').TextRun['textScene3d'];
 	textEffects?: import('./input').LayoutTextEffects;

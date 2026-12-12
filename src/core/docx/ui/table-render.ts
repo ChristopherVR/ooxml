@@ -7,6 +7,7 @@ interface BorderSide {
 	style?: string;
 	sizeEighthPoints?: number;
 	color?: string;
+	shadow?: boolean;
 }
 interface Borders {
 	top?: BorderSide;
@@ -145,6 +146,7 @@ function cellPadding(value: unknown): string {
 
 export function tableCellStyle(attrs: Record<string, unknown>): string {
 	const borders = parseBordersJson(attrs.borders);
+	const shadow = borders && borderShadowCss(borders);
 	// Word aligns cell content to the top unless `w:vAlign` says otherwise.
 	const align = attrs.verticalAlign ?? attrs.styleVerticalAlign;
 	const verticalAlign = align === 'center' ? 'middle' : align === 'bottom' ? 'bottom' : 'top';
@@ -155,6 +157,7 @@ export function tableCellStyle(attrs: Record<string, unknown>): string {
 				: attrs.margins,
 		),
 		`vertical-align:${verticalAlign}`,
+		shadow && `box-shadow:${shadow}`,
 		twipsPx(attrs.widthTwips) && `width:${twipsPx(attrs.widthTwips)}`,
 		// Draft's stylesheet keeps cells at least 44px wide (#322); a narrower preferred width wins,
 		// or an auto-fit grid of narrow columns runs past the paper (#713).
@@ -177,7 +180,7 @@ export interface ParagraphBoxGroup extends ParagraphBorderJoin {
 	readonly insideBelowPx?: number;
 }
 
-type ParagraphBorderLine = BorderSide & { spacePoints?: number; shadow?: boolean };
+type ParagraphBorderLine = BorderSide & { spacePoints?: number };
 
 const pointsPx = (points: number | undefined) => ((points ?? 0) * 4) / 3;
 const linePx = (line: string) => Number.parseFloat(line);
@@ -226,7 +229,7 @@ export function paragraphBoxCss(
 	padding.bottom += group?.insideBelowPx ?? 0;
 	for (const side of ['top', 'bottom', 'left', 'right'] as const)
 		if (padding[side] || group) css.push(`padding-${side}:${padding[side]}px`);
-	const shadow = paragraphShadowCss(sides, join);
+	const shadow = borderShadowCss(sides, join);
 	if (shadow || group) css.push(`box-shadow:${shadow ?? 'none'}`);
 	const shadingFill = percentageShadingColor(
 		typeof fill === 'string' ? fill : undefined,
@@ -241,9 +244,9 @@ export function paragraphBoxCss(
  * `w:shadow` as box shadows: a strip as wide as the right line along the right edge of every
  * paragraph of the group, and one as high as the bottom line under the last, offset by its width.
  */
-function paragraphShadowCss(
-	sides: Partial<Record<'top' | 'bottom' | 'left' | 'right', ParagraphBorderLine>>,
-	join: ParagraphBorderJoin,
+export function borderShadowCss(
+	sides: Borders,
+	join: ParagraphBorderJoin = { joinPrevious: false, joinNext: false },
 ): string | undefined {
 	const strip = (side: 'right' | 'bottom') => {
 		const line = sides[side]?.shadow ? cssBorderSide(sides[side]) : null;
@@ -252,7 +255,13 @@ function paragraphShadowCss(
 	const right = strip('right');
 	const bottom = join.joinNext ? undefined : strip('bottom');
 	// One offset copy of a lone box draws both strips, the right one starting below its top line.
-	if (right && bottom && !join.joinPrevious && right.width === bottom.width)
+	if (
+		right &&
+		bottom &&
+		!join.joinPrevious &&
+		right.width === bottom.width &&
+		right.color === bottom.color
+	)
 		return `${right.width}px ${right.width}px 0 0 ${right.color}`;
 	const shadows: string[] = [];
 	if (right) shadows.push(`${right.width}px 0 0 0 ${right.color}`);

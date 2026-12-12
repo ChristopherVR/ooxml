@@ -150,12 +150,12 @@ function codeAsText(table: Table, depth = { open: 0 }): Table {
 	return { ...table, rows };
 }
 
-function mapTable(table: Table, paragraph: MapParagraph): Table {
+function mapTable(table: Table, paragraph: MapParagraph, inspect = false): Table {
 	let changed = false;
 	const rows = table.rows.map((row) =>
 		row.map((cell): TableCell => {
 			const original = cellSourceBlocks(cell);
-			const source = mapMergeStory(original, paragraph);
+			const source = mapMergeStory(original, paragraph, inspect);
 			if (source === original) return cell;
 			changed = true;
 			return {
@@ -173,7 +173,11 @@ function mapTable(table: Table, paragraph: MapParagraph): Table {
  * as one joined paragraph. Unclosed fields and fields beyond the join limit reach the mapper
  * one paragraph at a time.
  */
-export function mapMergeStory(blocks: readonly Block[], paragraph: MapParagraph): Block[] {
+export function mapMergeStory(
+	blocks: readonly Block[],
+	paragraph: MapParagraph,
+	inspect = false,
+): Block[] {
 	const output: Block[] = [];
 	let changed = false;
 	let open = 0;
@@ -181,7 +185,7 @@ export function mapMergeStory(blocks: readonly Block[], paragraph: MapParagraph)
 	for (let index = 0; index < blocks.length; index++) {
 		const block = blocks[index]!;
 		if (block.type === 'table') {
-			const next = mapTable(block, paragraph);
+			const next = mapTable(block, paragraph, inspect);
 			output.push(next);
 			changed ||= next !== block;
 			open = blockOpenAfter(block, open);
@@ -208,6 +212,9 @@ export function mapMergeStory(blocks: readonly Block[], paragraph: MapParagraph)
 		) {
 			const joined = joinBlocks(group);
 			const projected = paragraph(joined, tableMarks);
+			// Inventory must see both branches, even tables the enclosing field hides.
+			if (inspect && tableMarks)
+				for (const item of group) if (item.type === 'table') mapTable(item, paragraph, true);
 			if (projected === joined) output.push(...group);
 			else {
 				output.push(

@@ -6,6 +6,8 @@ import { buildXml, elements, first } from '../xml/index';
 import type { InlineImage, ParagraphStyleCatalog } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { applyBlocks } from './write';
+import { groupNode } from './write-group-members';
+import type { ShapeSpec } from './shape-model';
 import { W_NS, WPS_NS } from './shape-parse';
 import { isVmlShape, VML_NS } from './vml-placement';
 import type { XmlDocument, XmlElement } from './xml';
@@ -64,10 +66,7 @@ export function hasUnmatchedTextBoxFallback(doc: XmlDocument): boolean {
 	return false;
 }
 
-/**
- * Rewrites a standalone native text box's changed blocks, leaving the source shape in place.
- * A byte-identical standalone VML fallback follows the same edits; unrelated fallbacks stay unsupported.
- */
+/** Rewrites the changed story. The containing run synchronizes matching alternate stories. */
 export function patchTextBoxBlocks(
 	doc: XmlDocument,
 	drawing: XmlElement,
@@ -82,9 +81,6 @@ export function patchTextBoxBlocks(
 	const blocks = image.textBoxContent?.blocks;
 	const original = base.textBoxContent?.blocks;
 	if (!content || !blocks || !original) return false;
-	const fallback = container && first(container, 'Fallback', MC_NS);
-	const alternateStory = fallback && fallbackStory(fallback);
-	const sameAlternate = sameStory(alternateStory, content);
 	applyBlocks(
 		doc,
 		content,
@@ -93,14 +89,71 @@ export function patchTextBoxBlocks(
 		allocator,
 		Math.round(image.widthPx * 15),
 		null,
-		undefined,
+		allocator?.blockCopies,
 		styles,
 	);
-	if (sameAlternate && alternateStory?.parentNode) {
-		// Markup compatibility selects only one branch, so both views use the same nested revisions.
-		alternateStory.parentNode.replaceChild(content.cloneNode(true), alternateStory);
-	} else if (fallback) {
-		container?.removeChild(fallback);
-	}
 	return true;
+}
+
+/** Apply only the rich stories to the source members. Return the original
+ * artwork with those stories accounted for, so unrelated edits still go
+ * through the group writer. */
+export function patchGroupStories(
+	doc: XmlDocument,
+	drawing: XmlElement,
+	before: ShapeSpec,
+	after: ShapeSpec,
+	allocator: RelationshipAllocator | undefined,
+	styles?: ParagraphStyleCatalog,
+): ShapeSpec {
+	const root = drawing.localName === 'pict' ? first(drawing, 'group', VML_NS) : groupNode(drawing);
+	if (!root) return before;
+	function patch(parent: XmlElement, base: ShapeSpec, next: ShapeSpec): ShapeSpec {
+		if (!base.groupChildren || !next.groupChildren || base.groupChildren === next.groupChildren)
+			return base;
+		const byIndex = new Map(next.groupChildren.map((child) => [child.sourceIndex, child]));
+		const nodes = elements(parent);
+		let changed = false;
+		const groupChildren = base.groupChildren.map((old) => {
+			if (old.sourceIndex === undefined || !old.shape) return old;
+			const member = byIndex.get(old.sourceIndex);
+			const node = nodes[old.sourceIndex];
+			if (!node || !member?.shape) return old;
+			const shape = patch(node, old.shape, member.shape);
+			const original = old.textBoxContent?.blocks;
+			const content = member.textBoxContent;
+			if (
+				!original ||
+				!content ||
+				original === content.blocks ||
+				JSON.stringify(original) === JSON.stringify(content.blocks)
+			) {
+				if (shape === old.shape) return old;
+				changed = true;
+				return { ...old, shape };
+			}
+			const box = isVmlShape(node) ? first(node, 'textbox', VML_NS) : first(node, 'txbx', WPS_NS);
+			const story = box && first(box, 'txbxContent', W_NS);
+			if (!story) throw new Error('Missing source text box in drawing group.');
+			applyBlocks(
+				doc,
+				story,
+				content.blocks,
+				original,
+				allocator,
+				Math.round(member.widthPx * 15),
+				null,
+				allocator?.blockCopies,
+				styles,
+			);
+			changed = true;
+			return {
+				...old,
+				shape: member.shape.text ? { ...shape, text: member.shape.text } : shape,
+				textBoxContent: { ...old.textBoxContent, blocks: content.blocks },
+			};
+		});
+		return changed ? { ...base, groupChildren } : base;
+	}
+	return patch(root, before, after);
 }

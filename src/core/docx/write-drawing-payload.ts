@@ -53,14 +53,15 @@ export function model3dAlternateContent(
 	return alternate;
 }
 
-/** A native embedded Office OPC package, displayed as a VML picture icon. */
+/** A native embedded Office package or OLE object, displayed by a VML preview. */
 export function officePackageDrawing(
 	doc: XmlDocument,
-	image: InlineImage,
+	image: Pick<InlineImage, 'widthPx' | 'heightPx' | 'title'>,
 	progId: string,
 	packageId: string,
-	previewId: string,
+	previewId: string | undefined,
 	id: string,
+	aspect: 'Icon' | 'Content' = 'Icon',
 ): XmlElement {
 	const object = makeW(doc, 'object');
 	const widthPt = image.widthPx * 0.75;
@@ -83,15 +84,17 @@ export function officePackageDrawing(
 	shape.setAttribute('style', `width:${widthPt}pt;height:${heightPt}pt`);
 	if (image.title) shape.setAttribute('alt', image.title);
 	shape.setAttributeNS(OFFICE_VML_NS, 'o:ole', '');
-	const imagedata = makeNS(doc, VML_NS, 'v:imagedata');
-	imagedata.setAttributeNS(REL_NS, 'r:id', previewId);
-	shape.appendChild(imagedata);
+	if (previewId) {
+		const imagedata = makeNS(doc, VML_NS, 'v:imagedata');
+		imagedata.setAttributeNS(REL_NS, 'r:id', previewId);
+		shape.appendChild(imagedata);
+	}
 	object.appendChild(shape);
 	const ole = makeNS(doc, OFFICE_VML_NS, 'o:OLEObject');
 	ole.setAttribute('Type', 'Embed');
 	ole.setAttribute('ProgID', progId);
 	ole.setAttribute('ShapeID', shapeId);
-	ole.setAttribute('DrawAspect', 'Icon');
+	ole.setAttribute('DrawAspect', aspect);
 	ole.setAttribute('ObjectID', `_${1024 + Number(id)}`);
 	ole.setAttributeNS(REL_NS, 'r:id', packageId);
 	object.appendChild(ole);

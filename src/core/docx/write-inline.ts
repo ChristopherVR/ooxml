@@ -97,6 +97,7 @@ function runNodes(
 	for (const edge of [...closes].reverse()) nodes.push(...rangeEndNodes(doc, edge));
 	const text =
 		!run.equation &&
+		!run.ruby &&
 		!run.image &&
 		!run.fieldChar &&
 		run.fieldCode === undefined &&

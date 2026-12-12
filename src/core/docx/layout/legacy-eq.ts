@@ -5,14 +5,14 @@ import { layoutParagraph } from './paragraph-layout';
 import type { LayoutParagraphBox } from './result';
 import { ptToPx } from './units';
 
-interface Operand {
+interface Operand<T = TextRun> {
 	offsetPt: number;
-	runs: TextRun[];
+	runs: T[];
 }
 
-interface Overstrike {
+interface Overstrike<T = TextRun> {
 	align: 'l' | 'c' | 'r';
-	operands: Operand[];
+	operands: Operand<T>[];
 }
 
 /** EQ display-only fields store their output as formatted instruction runs. */
@@ -111,9 +111,9 @@ function skipBlanks(code: string, position: number): number {
 	return position;
 }
 
-export function overstrikeObject(
-	field: Overstrike,
-	adapt: (run: TextRun) => LayoutRun[],
+export function overstrikeObject<T>(
+	field: Overstrike<T>,
+	adapt: (run: T) => LayoutRun[],
 	measurer: TextMeasurer,
 ): LayoutObject | undefined {
 	const fieldMeasurer: TextMeasurer = {

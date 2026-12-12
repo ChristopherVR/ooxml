@@ -19,6 +19,14 @@ import { elementEnd, listReference, scanWordLists, type WordClipboardList } from
 import { wordRunStyle, type PastedRunProperties } from './word-runs';
 import { characterStyleName, paragraphStyleName, readWordStyleSheet } from './word-styles';
 import { FieldTracker } from './word-fields';
+import {
+	noteBodies,
+	noteBodyId,
+	noteReference,
+	type ClipboardNoteKind,
+	type ClipboardNoteReference,
+} from './word-notes';
+import type { InlineImage } from '../model';
 
 /**
  * Word's Paste Options: `source` keeps the copied styles and direct formatting; `merge` keeps
@@ -29,12 +37,16 @@ export type WordPasteMode = 'source' | 'merge';
 
 export interface WordClipboardOptions {
 	mode?: WordPasteMode;
+	/** Resolve visible images in fragment order. Never open a Word clip file or web URL. */
+	picture?(source: string, index: number): InlineImage | undefined;
+	/** Allocate a fresh reference only if the destination can keep the note's paragraphs. */
+	note?(kind: ClipboardNoteKind, html: string): ClipboardNoteReference | undefined;
 	/** The `numId` to give one pasted list (called once per list), or `undefined` for none. */
 	numId?(list: WordClipboardList): number | undefined;
 	/** The id of the destination's paragraph style named `name`, or `undefined` when it has none. */
-	paragraphStyleId?(name: string): string | undefined;
+	paragraphStyleId?(name: string, css?: ReadonlyMap<string, string>): string | undefined;
 	/** The id of the destination's character style named `name`. */
-	characterStyleId?(name: string): string | undefined;
+	characterStyleId?(name: string, css?: ReadonlyMap<string, string>): string | undefined;
 }
 
 const PARAGRAPHS = /^(p|h[1-6])$/;
@@ -68,7 +80,13 @@ function paragraphAttributes(
 		options.mode === 'merge'
 			? undefined
 			: paragraphStyleName(sheet, token.attrs.get('class'), token.name);
-	const style = styleName ? options.paragraphStyleId?.(styleName) : undefined;
+	const style = styleName
+		? options.paragraphStyleId?.(
+				styleName,
+				sheet.classDeclarations.get(token.attrs.get('class') ?? '') ??
+					sheet.headings.get(token.name),
+			)
+		: undefined;
 	return {
 		style:
 			align && /^(left|right|center|justify)$/i.test(align)
@@ -126,7 +144,12 @@ function runTag(
 	const own = Object.keys(run.props).length > 0;
 	const props = own ? { ...inherited, ...run.props } : inherited;
 	const characterName = characterStyleName(sheet, token.attrs.get('class'));
-	const characterStyle = characterName ? options.characterStyleId?.(characterName) : undefined;
+	const characterStyle = characterName
+		? options.characterStyleId?.(
+				characterName,
+				sheet.characterDeclarations.get(token.attrs.get('class') ?? ''),
+			)
+		: undefined;
 	const css = serializeDeclarations(run.css);
 	const attrs = {
 		style: css || undefined,
@@ -136,12 +159,6 @@ function runTag(
 	};
 	const tag = EMPHASIS.has(name) && !(name === 's' && run.dropStrike) ? name : null;
 	return { tag, attrs, props };
-}
-
-/** Whether a Word footnote or endnote reference anchor (`mso-footnote-id:ftn1`). */
-function noteAnchor(token: Extract<HtmlToken, { kind: 'open' }>): boolean {
-	const declarations = parseDeclarations(token.attrs.get('style'));
-	return declarations.has('mso-footnote-id') || declarations.has('mso-endnote-id');
 }
 
 function linkAttributes(
@@ -165,12 +182,27 @@ export function normalizeWordClipboardHtml(
 	if (!isWordClipboardHtml(html)) return null;
 	const sheet = readWordStyleSheet(html);
 	const tokens = tokenizeHtml(clipboardFragment(html));
+	const notes =
+		options.note && /mso-element\s*:\s*(?:footnote|endnote)/i.test(html)
+			? noteBodies(tokenizeHtml(html))
+			: undefined;
+	return normalizeTokens(tokens, sheet, options, notes);
+}
+
+function normalizeTokens(
+	tokens: HtmlToken[],
+	sheet: ReturnType<typeof readWordStyleSheet>,
+	options: WordClipboardOptions,
+	notes?: Map<string, HtmlToken[]>,
+): string {
+	const inserted = new Set<string>();
 	const numIds = new Map<string, number | undefined>();
 	for (const [key, list] of scanWordLists(tokens, sheet)) numIds.set(key, options.numId?.(list));
 	let out = '';
 	const stack: Open[] = [];
 	const hidden: boolean[] = [];
 	const fields = new FieldTracker();
+	let picture = 0;
 	const props = (): PastedRunProperties => stack.at(-1)?.props ?? {};
 	const close = (entry: Open) => {
 		out += entry.closing;
@@ -208,17 +240,57 @@ export function normalizeWordClipboardHtml(
 			index = elementEnd(tokens, index) - 1;
 			continue;
 		}
-		if (name === 'a' && noteAnchor(token)) {
-			// The reference's number; the note itself follows as text (footnote-list below).
+		if (name === 'div' && inserted.has(noteBodyId(token) ?? '')) {
+			index = elementEnd(tokens, index) - 1;
+			continue;
+		}
+		const reference = noteReference(token);
+		if (reference) {
 			const end = elementEnd(tokens, index);
 			const number = /\d+/.exec(tokensText(tokens.slice(index + 1, end)))?.[0] ?? '*';
-			out += `<sup>${escapeText(number)}</sup>`;
+			const body = notes?.get(reference.id);
+			const note =
+				body && !inserted.has(reference.id)
+					? options.note?.(reference.kind, normalizeTokens(body, sheet, options))
+					: undefined;
+			if (note) inserted.add(reference.id);
+			out +=
+				startTag(
+					'sup',
+					note
+						? {
+								'data-docx-note-kind': reference.kind,
+								'data-docx-note-id': note.id,
+								'data-run-properties': note.format,
+							}
+						: {},
+				) +
+				escapeText(number) +
+				'</sup>';
 			index = end - 1;
 			continue;
 		}
 		if (name === 'br' || name === 'img' || name === 'hr') {
 			if (name === 'br') out += '<br>';
-			if (name === 'img')
+			if (name === 'img' && options.picture) {
+				const image = options.picture(token.attrs.get('src') ?? '', picture++);
+				const alt = token.attrs.get('alt') ?? '';
+				if (!image) {
+					out += escapeText(alt);
+					continue;
+				}
+				const w = Number(token.attrs.get('width'));
+				const h = Number(token.attrs.get('height'));
+				const resize = w > 0 && h > 0 && w <= image.widthPx && h <= image.heightPx;
+				out += startTag('img', {
+					'data-docx-image': '1',
+					'data-part-name': image.partName,
+					'data-content-type': image.contentType,
+					'data-width-px': String(resize ? w : image.widthPx),
+					'data-height-px': String(resize ? h : image.heightPx),
+					alt,
+				});
+			} else if (name === 'img')
 				out += startTag('img', {
 					src: token.attrs.get('src'),
 					alt: token.attrs.get('alt'),

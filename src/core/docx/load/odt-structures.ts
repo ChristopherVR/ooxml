@@ -1,4 +1,4 @@
-import type { Block, Paragraph, Table, TableCell } from '../model';
+import type { Block, Table, TableCell } from '../model';
 import type { NumberingCatalog, NumberingLevelDefinition } from '../numbering-model';
 import type { ImportedDocument } from './import-document';
 import { signedTwips, twips } from '../units';
@@ -183,20 +183,8 @@ export class OdtStructures {
 							const rowSpan = positive(attr(el, ODF.table, 'number-rows-spanned'));
 							if (rowSpan > 1) vertical.set(column, { span, end: rowIndex + rowSpan });
 							else if (!continuation) vertical.delete(column);
-							const sourceBlocks = await this.blocks(elements(el));
-							if (sourceBlocks.at(-1)?.type !== 'paragraph')
-								sourceBlocks.push({
-									type: 'paragraph',
-									id: this.document.id(),
-									runs: [{ text: '' }],
-								});
-							const paragraphs = sourceBlocks.filter(
-								(block): block is Paragraph => block.type === 'paragraph',
-							);
 							cells.push({
-								paragraphs,
-								...(sourceBlocks.length &&
-									sourceBlocks.some((block) => block.type === 'table') && { sourceBlocks }),
+								...this.document.tableCell(await this.blocks(elements(el))),
 								...(span > 1 && { gridSpan: span }),
 								...(continuation
 									? { verticalMerge: 'continue' }

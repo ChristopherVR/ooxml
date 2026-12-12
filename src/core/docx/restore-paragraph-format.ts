@@ -29,6 +29,7 @@ export const PARAGRAPH_FORMAT_KEYS = [
 	'suppressLineNumbers',
 	'outlineLevel',
 	'dropCap',
+	'frame',
 	'borders',
 	'shadingFill',
 	'percentageShading',

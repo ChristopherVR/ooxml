@@ -6,6 +6,7 @@
  * through `pdf-drawings.ts`. Remaining pictures use the host decoder or are reported. DOM-free.
  */
 import { RASTER_IMAGE_LIMITS } from '../../drawingml/index';
+import { pdfRgbaPicture as fromRgba } from '../../pdf/write/pdf-picture-resource';
 import { imageContentType as guessContentType } from '../../drawingml/image-content-type';
 import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
 import { inspectRasterImageStructure } from '../../drawingml/raster-image';
@@ -98,32 +99,6 @@ function isWashout(fill: DocxPdfPicture['pictureFill']): boolean {
 			effect.brightness === WASHOUT_LUMINANCE.brightness &&
 			effect.contrast === WASHOUT_LUMINANCE.contrast,
 	);
-}
-
-function fromRgba(picture: DecodedPicture): PdfImageResource | undefined {
-	const { width, height, rgba } = picture;
-	if (
-		!Number.isSafeInteger(width) ||
-		!Number.isSafeInteger(height) ||
-		width <= 0 ||
-		height <= 0 ||
-		width > RASTER_IMAGE_LIMITS.maxDimension ||
-		height > RASTER_IMAGE_LIMITS.maxDimension ||
-		width * height > RASTER_IMAGE_LIMITS.maxPixels ||
-		rgba.length !== width * height * 4
-	)
-		return undefined;
-	const rgb = new Uint8Array(width * height * 3);
-	const alpha = new Uint8Array(width * height);
-	let translucent = false;
-	for (let pixel = 0; pixel < width * height; pixel++) {
-		rgb[pixel * 3] = rgba[pixel * 4]!;
-		rgb[pixel * 3 + 1] = rgba[pixel * 4 + 1]!;
-		rgb[pixel * 3 + 2] = rgba[pixel * 4 + 2]!;
-		alpha[pixel] = rgba[pixel * 4 + 3]!;
-		if (alpha[pixel] !== 255) translucent = true;
-	}
-	return { width, height, data: rgb, ...(translucent ? { alpha: { data: alpha } } : {}) };
 }
 
 /** Reads, decodes and caches each picture part once per export. */

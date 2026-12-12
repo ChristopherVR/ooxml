@@ -95,27 +95,6 @@ export function patchStyleParagraph(
 			setStyleAttribute(spacing, attr, after[key]);
 			if (!spacing.attributes.length && !spacing.childNodes.length) pPr.removeChild(spacing);
 		}
-		if (JSON.stringify(after.frame) !== JSON.stringify(before.frame)) {
-			const frame = styleChild(pPr, 'framePr');
-			for (const [key, attr] of [
-				['widthTwips', 'w'],
-				['heightTwips', 'h'],
-				['heightRule', 'hRule'],
-				['xTwips', 'x'],
-				['yTwips', 'y'],
-				['xAlign', 'xAlign'],
-				['yAlign', 'yAlign'],
-				['hAnchor', 'hAnchor'],
-				['vAnchor', 'vAnchor'],
-				['hSpaceTwips', 'hSpace'],
-				['vSpaceTwips', 'vSpace'],
-				['wrap', 'wrap'],
-			] as const) {
-				if (after.frame?.[key] !== before.frame?.[key])
-					setStyleAttribute(frame, attr, after.frame?.[key]);
-			}
-			if (!frame.attributes.length && !frame.childNodes.length) pPr.removeChild(frame);
-		}
 	}
 	orderParagraphProperties(pPr);
 	if (!pPr.childNodes.length && !pPr.attributes.length) style.removeChild(pPr);

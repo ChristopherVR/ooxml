@@ -18,7 +18,7 @@ import {
 	type LayoutResult,
 	type TextMeasurer,
 } from 'ooxml-core/docx/layout';
-import { leaderCharacter, tabLeaderRun, textEffectStyle } from 'ooxml-core/docx/ui';
+import { emphasisStyle, leaderCharacter, tabLeaderRun, textEffectStyle } from 'ooxml-core/docx/ui';
 import { renderTable } from './print-table';
 import { appendSmallCaps } from './small-caps-dom';
 import { PrintPageWindow } from './print-page-window';
@@ -144,6 +144,7 @@ function styleFragment(
 	if (fragment.italic && !syntheticItalic) el.style.fontStyle = 'italic';
 	// The same metric-compatible stack the measurer used, so rendered text matches its line breaks.
 	el.style.fontFamily = cssFontStack(fragment.fontFamily, fragment.fontFallback);
+	if (fragment.emphasis) el.style.cssText += `;${emphasisStyle(fragment.emphasis)}`;
 	el.style.fontSize = `${runFontSizePt(fragment.fontSizePt, !!fragment.script)}pt`;
 	const scale = effectiveTextScalePercent(fragment.textScalePercent) / 100;
 	if (!fragment.text) el.style.width = `${fragment.widthPx / scale}px`;

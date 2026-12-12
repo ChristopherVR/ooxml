@@ -7,21 +7,29 @@
 import {
 	createListDefinition,
 	normalizeWordClipboardHtml,
-	styleIdForName,
+	styleCatalogsOf,
+	WordPasteStyles,
 	type DocumentModel,
+	type InlineImage,
 	type WordPasteMode,
 } from 'ooxml-core/docx';
-import { Slice } from 'prosemirror-model';
+import { Slice, type Node } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
+import { PastedWordNotes } from './word-paste-notes';
 
 /** Word's HTML in the editor's terms, registering its lists in `model`; `null` when not Word's. */
 export function wordHtmlForPaste(
 	html: string,
 	model: DocumentModel,
 	mode: WordPasteMode = 'source',
+	pictures?: readonly (InlineImage | undefined)[],
+	styles = new WordPasteStyles(styleCatalogsOf(model), false),
+	notes?: PastedWordNotes,
 ): string | null {
 	return normalizeWordClipboardHtml(html, {
 		mode,
+		picture: (_source, index) => pictures?.[index],
+		...(notes && { note: notes.add.bind(notes) }),
 		numId: (list) => {
 			try {
 				const created = createListDefinition(model.numberingCatalog, list.levels);
@@ -32,13 +40,8 @@ export function wordHtmlForPaste(
 				return undefined;
 			}
 		},
-		paragraphStyleId: (name) => {
-			const styles = model.paragraphStyles?.styles;
-			const id = styleIdForName(styles, name);
-			// The default style (Normal) is what an unstyled paragraph has already.
-			return id && !styles?.[id]?.isDefault ? id : undefined;
-		},
-		characterStyleId: (name) => styleIdForName(model.characterStyles?.styles, name),
+		paragraphStyleId: (name, css) => styles.resolve('paragraph', name, css),
+		characterStyleId: (name, css) => styles.resolve('character', name, css),
 	});
 }
 
@@ -48,13 +51,57 @@ export const wordPasteKey = new PluginKey('dveWordPaste');
 export function wordPastePlugin(
 	model: () => DocumentModel,
 	mode: () => WordPasteMode = () => 'source',
+	pictures?: () => readonly (InlineImage | undefined)[] | undefined,
+	allowDocumentParts = false,
 ): Plugin {
 	let fromWord = false;
+	let pending: { doc: Node; styles: WordPasteStyles; notes: PastedWordNotes } | undefined;
 	return new Plugin({
 		key: wordPasteKey,
+		appendTransaction(transactions, oldState, next) {
+			const staged = pending;
+			pending = undefined;
+			if (
+				!staged ||
+				staged.doc !== oldState.doc ||
+				model().protection?.enforced ||
+				oldState.doc.attrs.styleCatalogs !== next.doc.attrs.styleCatalogs ||
+				oldState.doc.attrs.noteParts !== next.doc.attrs.noteParts ||
+				!transactions.some((tr) => tr.docChanged && tr.getMeta('uiEvent') === 'paste')
+			)
+				return null;
+			// The slice can merge into the destination paragraph and lose its first style.
+			const used = new Set<string>();
+			const references = new Set<string>();
+			const from = oldState.selection.from;
+			const to = next.selection.to;
+			if (from > to) return null;
+			next.doc.nodesBetween(from, to, (node) => {
+				if (node.type.name === 'paragraph') used.add(node.attrs.style);
+				if (node.type.name === 'noteReference')
+					references.add(`${node.attrs.kind}:${node.attrs.id}`);
+				for (const mark of node.marks)
+					if (mark.type.name === 'characterStyle') used.add(mark.attrs.id);
+			});
+			const parts = staged.notes.insertedParts(references, used);
+			const catalogs = staged.styles.insertedCatalogs(used);
+			const tr = next.tr;
+			if (parts) tr.setDocAttribute('noteParts', parts);
+			if (catalogs) tr.setDocAttribute('styleCatalogs', catalogs);
+			return tr.docChanged ? tr : null;
+		},
 		props: {
-			transformPastedHTML: (html) => {
-				const normalized = wordHtmlForPaste(html, model(), mode());
+			transformPastedHTML: (html, view) => {
+				pending = undefined;
+				const target = model();
+				const allowParts = allowDocumentParts && !target.protection?.enforced;
+				const styles = new WordPasteStyles(styleCatalogsOf(target), allowParts);
+				const notes = allowParts
+					? new PastedWordNotes(view.state.doc, view.dom.ownerDocument, target)
+					: undefined;
+				const normalized = wordHtmlForPaste(html, target, mode(), pictures?.(), styles, notes);
+				if (notes && (styles.created.size || notes.size))
+					pending = { doc: view.state.doc, styles, notes };
 				fromWord = normalized !== null;
 				return normalized ?? html;
 			},

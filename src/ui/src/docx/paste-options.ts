@@ -3,12 +3,14 @@
  * clipboard held, so Keep Source Formatting, Merge Formatting and Keep Text Only can paste it
  * again in place, as one undoable change. Typing, or Escape, ends the offer, as in Word.
  */
-import type { WordPasteMode } from 'ooxml-core/docx';
+import type { InlineImage, WordPasteMode } from 'ooxml-core/docx';
 import { closeHistory } from 'prosemirror-history';
 import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection, type Transaction } from 'prosemirror-state';
 import { ReplaceStep } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
+import { clipboardRtf } from '../files/clipboard-rtf';
+import { stageWordPictures } from './word-pictures';
 
 export type PasteOption = WordPasteMode | 'text';
 
@@ -16,6 +18,7 @@ export type PasteOption = WordPasteMode | 'text';
 export interface PastePayload {
 	html: string | null;
 	text: string;
+	pictures?: readonly (InlineImage | undefined)[];
 }
 
 export interface PastedRange {
@@ -83,6 +86,7 @@ function endsOffer(tr: Transaction): boolean {
 
 /** Tracks the last paste; `controller` is filled by the paste event and the clipboard commands. */
 export function pasteOptionsPlugin(controller: PasteController): Plugin<PastedRange | null> {
+	let pasteGeneration = 0;
 	return new Plugin<PastedRange | null>({
 		key: pasteOptionsKey,
 		controller,
@@ -113,11 +117,33 @@ export function pasteOptionsPlugin(controller: PasteController): Plugin<PastedRa
 		},
 		props: {
 			handleDOMEvents: {
-				paste(_view, event) {
+				paste(view, event) {
+					const generation = ++pasteGeneration;
 					const data = event.clipboardData;
 					controller.payload = data
 						? { html: data.getData('text/html') || null, text: data.getData('text/plain') }
 						: null;
+					const payload = controller.payload;
+					if (!view.editable || !payload || data?.files?.length) return false;
+					const rtf = clipboardRtf(data, payload.html ?? '', payload.text);
+					if (rtf) {
+						event.preventDefault();
+						const { doc, selection } = view.state;
+						controller.payload = null;
+						void rtf.then((content) => {
+							if (
+								generation !== pasteGeneration ||
+								view.isDestroyed ||
+								!view.hasFocus() ||
+								view.state.doc !== doc ||
+								!selection.eq(view.state.selection)
+							)
+								return;
+							if (content.html || content.text)
+								pastePayload(view, content, content.html ? 'source' : 'text');
+						});
+						return true;
+					}
 					return false;
 				},
 			},
@@ -156,22 +182,26 @@ export function pastePayload(
 ): boolean {
 	if (!view.editable) return false;
 	const controller = controllerOf(view);
-	if (option !== 'text' && !payload.html) return false;
+	if (option === 'text' ? !payload.text : !payload.html) return false;
 	if (controller) {
+		if (option !== 'text' && payload.html && !payload.pictures) {
+			const pictures = stageWordPictures(view, payload.html);
+			if (pictures?.length) payload = { ...payload, pictures };
+		}
 		controller.payload = payload;
 		controller.option = option;
 		controller.targetStyle = targetStyle;
 	}
 	view.focus();
-	const pasted =
-		option === 'text' ? view.pasteText(payload.text) : view.pasteHTML(payload.html ?? '');
-	// A paste that changed nothing leaves the controller ready for the next real one.
-	if (controller) {
-		controller.payload = null;
-		controller.option = 'source';
-		controller.targetStyle = null;
+	try {
+		return option === 'text' ? view.pasteText(payload.text) : view.pasteHTML(payload.html ?? '');
+	} finally {
+		if (controller) {
+			controller.payload = null;
+			controller.option = 'source';
+			controller.targetStyle = null;
+		}
 	}
-	return pasted;
 }
 
 /** The last paste, while its Paste Options are on offer. */
@@ -182,7 +212,7 @@ export const pastedRange = (view: EditorView): PastedRange | null =>
 export function applyPasteOption(view: EditorView, option: PasteOption): boolean {
 	const range = pastedRange(view);
 	if (!range || !view.editable || range.option === option) return false;
-	if (option !== 'text' && !range.payload.html) return false;
+	if (option === 'text' ? !range.payload.text : !range.payload.html) return false;
 	const { doc } = view.state;
 	const selection = TextSelection.between(doc.resolve(range.from), doc.resolve(range.to));
 	// The selection carries no change of its own; closing the group keeps the swap one step.

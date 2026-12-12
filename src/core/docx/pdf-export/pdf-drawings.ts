@@ -42,7 +42,6 @@ import type { DecodedPicture, DocxPdfPicture, DocxPdfPictures } from './pdf-pict
 import type { DocxPdfReportBuilder } from './pdf-report';
 import type { DocxPdfText } from './pdf-text';
 import { paintPageGroup, paintPageShape } from './pdf-page-shape';
-import { wordPdfColumnRows } from './pdf-word-baseline';
 import {
 	DocxPdfOutlineText,
 	paintTextGlow,
@@ -289,21 +288,7 @@ export class DocxPdfDrawings {
 		} else if (object.textBox)
 			this.report.omitted('textBox', 'A text box the page engine did not lay out was left out.');
 		if (object.groupTextBoxes?.length) {
-			const groupRot = chart.rotation;
-			const onPage = !groupRot && !this.text.origin;
-			// A group starts on its own device column before Word adds the child text offset.
-			const _textX = onPage ? (wordPdfColumnRows(x) * 96) / 600 : x;
-			if (groupRot) {
-				const cx = x + object.widthPx / 2;
-				const cy = y + object.heightPx / 2;
-				const rad = (groupRot * Math.PI) / 180;
-				const cos = Math.cos(rad);
-				const sin = Math.sin(rad);
-				page.save();
-				page.concat([1, 0, 0, 1, cx, cy]);
-				page.concat([cos, sin, -sin, cos, 0, 0]);
-				page.concat([1, 0, 0, 1, -cx, -cy]);
-			}
+			// Layout has already composed the ancestor turns into each frame.
 			for (const child of object.groupTextBoxes) {
 				const childObj: DocxPdfPicture = {
 					partName: '',
@@ -321,6 +306,8 @@ export class DocxPdfDrawings {
 				};
 				const childEnvelope = this.#usesStyledEnvelope(childObj);
 				if (wordArt?.isDrawnAsWordArt(child.textBox) && !childEnvelope) {
+					page.save();
+					wordArt.turnTextBox(page, childObj, x + child.xPx, y + child.yPx, (px, py) => [px, py]);
 					wordArt.paintWordArt(
 						page,
 						this.text,
@@ -331,18 +318,18 @@ export class DocxPdfDrawings {
 						child.widthPx,
 						child.heightPx,
 					);
+					page.restore();
 				} else {
 					this.#paintTextBox(
 						page,
 						childObj,
 						x + child.xPx,
 						y + child.yPx,
-						!groupRot,
+						!child.rotation,
 						childEnvelope,
 					);
 				}
 			}
-			if (groupRot) page.restore();
 		}
 	}
 

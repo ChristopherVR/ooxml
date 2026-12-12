@@ -17,12 +17,13 @@ import { pastePayload, type PasteOption } from './paste-options';
 /** The formats Paste Special offers for what the browser let the editor read. */
 export function pasteSpecialFormats(
 	contents: ClipboardContents,
-): Array<{ option: PasteOption; label: LocalizationKey }> {
+): Array<{ option: PasteOption | 'rtf'; label: LocalizationKey }> {
 	return [
 		...(contents.html ? [{ option: 'source' as const, label: 'HTML Format' as const }] : []),
-		...(contents.text !== null
-			? [{ option: 'text' as const, label: 'Unformatted Text' as const }]
+		...(contents.rtf?.html
+			? [{ option: 'rtf' as const, label: 'Formatted Text (RTF)' as const }]
 			: []),
+		...(contents.text ? [{ option: 'text' as const, label: 'Unformatted Text' as const }] : []),
 	];
 }
 
@@ -36,20 +37,24 @@ export function createPasteSpecialDialog(viewOf: () => EditorView | undefined): 
 	const ok = dialogButton('OK', true);
 	let locale: EditorLocale = 'en';
 	let contents: ClipboardContents | null = null;
+	let currentTarget: (() => EditorView | undefined) | undefined;
 	let opening = 0;
 	const hide = () => {
 		opening++;
+		currentTarget = undefined;
+		contents = null;
 		setDialogOpen(element, false);
 		element.replaceChildren();
 		viewOf()?.focus();
 	};
 	const submit = () => {
-		const view = viewOf();
-		const option = formats.value as PasteOption;
-		if (!view || !contents || !formats.value) return;
-		const payload = { html: contents.html, text: contents.text ?? '' };
+		const view = currentTarget?.();
+		const option = formats.value as PasteOption | 'rtf';
+		if (!view || !contents || !formats.value) return hide();
+		const payload =
+			option === 'rtf' ? contents.rtf : { html: contents.html, text: contents.text ?? '' };
 		hide();
-		pastePayload(view, payload, option);
+		if (payload) pastePayload(view, payload, option === 'rtf' ? 'source' : option);
 	};
 	const show = (message: LocalizationKey | null) => {
 		const content = message
@@ -82,13 +87,22 @@ export function createPasteSpecialDialog(viewOf: () => EditorView | undefined): 
 		open() {
 			const view = viewOf();
 			if (!view?.editable) return;
+			const { doc, selection } = view.state;
+			currentTarget = () =>
+				viewOf() === view &&
+				!view.isDestroyed &&
+				view.editable &&
+				view.state.doc === doc &&
+				selection.eq(view.state.selection)
+					? view
+					: undefined;
 			const attempt = ++opening;
 			contents = null;
 			void readClipboardContents()
 				.then((read) => (read ? { read } : { denied: true }))
 				.catch(() => ({ denied: true }))
 				.then((result) => {
-					if (attempt !== opening) return;
+					if (attempt !== opening || !currentTarget?.()) return;
 					if ('denied' in result) {
 						show(
 							'The browser did not let the editor read the clipboard. Press Ctrl+V to paste instead.',

@@ -3,13 +3,19 @@
 import {
 	isStBrType,
 	isStFldCharType,
+	isStHAnchor,
+	isStHeightRule,
 	isStHighlightColor,
 	isStJc,
 	isStLineSpacingRule,
 	isStTabJc,
 	isStTabTlc,
 	isStUnderline,
+	isStVAnchor,
 	isStVerticalAlignRun,
+	isStWrap,
+	isStXAlign,
+	isStYAlign,
 } from './generated/wml-simple-types';
 import type { Paragraph, Revision, TabStop, TextRun } from './model';
 import type { ThemeColorReference } from './theme-model';
@@ -123,6 +129,25 @@ function validateTabStop(c: Checker, stop: TabStop): void {
 }
 
 export function validateParagraph(c: Checker, paragraph: Paragraph): void {
+	if (paragraph.frame) {
+		const frame = paragraph.frame;
+		const at = c.at('.frame');
+		for (const key of ['widthTwips', 'heightTwips', 'hSpaceTwips', 'vSpaceTwips'] as const)
+			at.check(
+				key,
+				frame[key],
+				(v) => Number.isSafeInteger(v) && (v as number) >= 0,
+				'must be a nonnegative whole number of twips',
+			);
+		at.signed('xTwips', frame.xTwips, 'CT_FramePr/@x');
+		at.signed('yTwips', frame.yTwips, 'CT_FramePr/@y');
+		at.enum('xAlign', frame.xAlign, isStXAlign, 'ST_XAlign');
+		at.enum('yAlign', frame.yAlign, isStYAlign, 'ST_YAlign');
+		at.enum('heightRule', frame.heightRule, isStHeightRule, 'ST_HeightRule');
+		at.enum('hAnchor', frame.hAnchor, isStHAnchor, 'ST_HAnchor');
+		at.enum('vAnchor', frame.vAnchor, isStVAnchor, 'ST_VAnchor');
+		at.enum('wrap', frame.wrap, isStWrap, 'ST_Wrap');
+	}
 	if (paragraph.dropCap) {
 		const at = c.at('.dropCap');
 		at.check(

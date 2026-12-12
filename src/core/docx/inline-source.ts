@@ -43,6 +43,11 @@ export function inlineSourceLookup(
 		const run = runs[index]!;
 		// A drawing a comparison carried over from the other document has no source here.
 		if (run.image?.sourceXml) return undefined;
+		if (run.ruby) {
+			const match = base?.findIndex((source) => source.ruby?.sourceXml === run.ruby?.sourceXml);
+			return match !== undefined && match >= 0 ? match : undefined;
+		}
+		if (base?.[index]?.ruby && !run.image && !run.equation) return undefined;
 		if (run.equation)
 			return base?.findIndex(
 				(source) =>

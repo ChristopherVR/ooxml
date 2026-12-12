@@ -47,20 +47,24 @@ export function listMergeFields(model: DocumentModel): {
 	regions: MergeRegionInfo[];
 } {
 	const fields: MergeFieldInfo[] = [];
-	// Lists are visited innermost first, a table's cells row by row, so a region in table rows
-	// covers the cells between its markers.
-	let region: string | undefined;
 	forEachBlockList(model, (blocks, list) => {
+		// Walk cells in their enclosing story so a table can inherit an outer region.
+		if (list.cell) return;
+		const regions: string[] = [];
 		const visit = (paragraph: Paragraph) => {
-			const spans = fieldResultSpans(paragraph.runs, { resultless: true });
+			const spans = fieldResultSpans(paragraph.runs, { resultless: true }).sort(
+				(a, b) => a.from - b.from || b.to - a.to,
+			);
 			for (const span of spans) {
 				const marker = regionMarker(span.instr);
 				if (marker) {
-					region = marker.start ? marker.name : undefined;
+					if (marker.start) regions.push(marker.name);
+					else if (regions.at(-1) === marker.name) regions.pop();
 					continue;
 				}
 				const name = mergeFieldColumn(span.instr);
 				if (!name) continue;
+				const region = regions.at(-1);
 				const nested = spans.some(
 					(other) => other !== span && other.from < span.from && other.to > span.to,
 				);
@@ -79,8 +83,7 @@ export function listMergeFields(model: DocumentModel): {
 			return paragraph;
 		};
 		// Fields whose code or result crosses paragraphs are read as one joined paragraph.
-		const top = blocks.filter((block): block is Paragraph => block.type === 'paragraph');
-		mapMergeStory(top, visit);
+		mapMergeStory(blocks, visit, true);
 	});
 	return { fields, regions: listMergeRegions(model) };
 }

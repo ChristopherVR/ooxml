@@ -1,4 +1,8 @@
-import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
+import {
+	type CloudFileProvider,
+	type CloudOpenedFile,
+	type DocumentStorage,
+} from 'ooxml-core/embedding';
 import type { RibbonAddInTab } from '../ribbon/add-in-tabs';
 import { applyRibbonAddIns } from './editor-shell';
 import type { CollabSession } from 'ooxml-core/collab/light';
@@ -7,13 +11,13 @@ import { joinYjs } from './collaboration-room';
 import type { DocxCollaborationState } from './collaboration-types';
 import { yjsPresenceProfile } from './presence-profile';
 import { saveEditorModel } from './editor-save';
+import { protectWordCopy } from './protected-copies';
 import type { EditorCore } from './editor-core';
-import { saveDocx } from 'ooxml-core/docx';
 import { currentModel } from './current-model';
 import type { EditorPdfOptions } from './pdf/editor-pdf';
 import type { DocxPdfResult } from 'ooxml-core/docx/pdf-export';
 import { reflectAttribute } from './editor-attributes';
-import { downloadBytes, savedWordFileName, wordBlob } from './file-commands';
+import { downloadBytes, savedWordFileName, wordBlob, wordCopyName } from './file-commands';
 import {
 	normalizeRibbonActions,
 	type RibbonActionId,
@@ -421,21 +425,54 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 		return this.serializeDocument(false);
 	}
 
-	protected async serializeDocument(recovery: boolean): Promise<Uint8Array> {
+	protected async serializeDocument(
+		recovery: boolean,
+		kind?: 'document' | 'template' | 'doc',
+	): Promise<Uint8Array> {
 		const { core } = this;
 		const pending = core.pendingWordDesign;
 		if (pending) {
-			const model = currentModel(core);
-			const loaded = core.loaded;
 			const generation = core.loadGeneration;
 			await pending;
-			if (generation !== core.loadGeneration) return loaded ? loaded.save(model) : saveDocx(model);
+			if (generation !== core.loadGeneration) throw new Error('The document changed during save.');
 		}
-		return core.vba.save(await saveEditorModel(core, currentModel(core)), recovery);
+		const loaded = core.loaded;
+		const requireCurrent = core.vba.saveCheckpoint();
+		const saved = saveEditorModel(core, currentModel(core), kind);
+		// The binary copy keeps the source project in its original storage.
+		// Only WordprocessingML bytes can go through the package VBA editor.
+		const packageBytes = kind === 'doc' ? await saved : await core.vba.save(saved, recovery);
+		const bytes =
+			kind !== 'doc' && loaded?.encryptedSource
+				? await protectWordCopy(loaded, packageBytes)
+				: packageBytes;
+		requireCurrent();
+		if (core.loaded !== loaded) throw new Error('The document changed during save.');
+		return bytes;
+	}
+
+	/** Hosts must keep the original when the writer cannot carry its VBA project. */
+	get requiresMacroCopy(): boolean {
+		return this.core.requiresMacroCopy;
+	}
+
+	get requiresSignatureCopy(): boolean {
+		return this.core.requiresSignatureCopy;
+	}
+
+	get requiresConversionCopy(): boolean {
+		return !!this.core.loaded?.requiresConversionCopy;
+	}
+
+	get requiresRecoveryCopy(): boolean {
+		return !!this.core.recovery?.requiresCopy;
 	}
 
 	get macroSaveExtension(): string | undefined {
-		return this.core.vba.savedExtension;
+		return (
+			this.core.vba.savedExtension ??
+			(this.core.loaded?.encryptedSource ? this.core.wordExtension : undefined)
+		);
 	}
 
 	/** The saved document as a Blob. Does not change `dirty`; call `markClean()` after persisting it. */
@@ -458,11 +495,27 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	/** Saves and starts a browser download, then marks the document clean. */
 	async download(fileName?: string): Promise<void> {
 		const name = fileName || this.fileName;
-		const bytes = await this.saveBytes();
-		downloadBytes(
-			bytes,
-			await savedWordFileName(/\.[^./\\]+$/.test(name) ? name : `${name}.docx`, bytes),
-		);
-		this.markClean();
+		const source = this.fileName;
+		const copyOnly =
+			this.requiresMacroCopy ||
+			this.requiresSignatureCopy ||
+			this.requiresRecoveryCopy ||
+			this.requiresConversionCopy;
+		const generation = this.core.loadGeneration;
+		let edited = false;
+		const changed = () => (edited = true);
+		this.addEventListener('document-change', changed);
+		try {
+			const bytes = await this.saveBytes();
+			const target = await savedWordFileName(
+				/\.[^./\\]+$/.test(name) ? name : `${name}.docx`,
+				bytes,
+			);
+			if (generation !== this.core.loadGeneration) return;
+			downloadBytes(bytes, copyOnly ? wordCopyName(target, source) : target);
+			if (!edited && !copyOnly) this.markClean();
+		} finally {
+			this.removeEventListener('document-change', changed);
+		}
 	}
 }

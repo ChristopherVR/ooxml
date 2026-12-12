@@ -1,5 +1,7 @@
 import { diffText } from '../text/text-diff';
-import { first, makeW, named, WORD_NS, type XmlElement } from './xml';
+import { editedCommentRuns } from './comment-text-runs';
+import { elements, first, makeW, named, WORD_NS, type XmlElement } from './xml';
+import { commentTextEditable } from './comments';
 import { paragraphText, paragraphTextNodes } from './paragraph-text';
 import { runContentText } from './special-characters';
 import { createRun } from './write-run';
@@ -30,7 +32,7 @@ function replaceTextNode(node: XmlElement, value: string): void {
 }
 
 /** Patch surviving text nodes in place so their run properties, links and surrounding markup stay. */
-function patchParagraph(paragraph: XmlElement, text: string): void {
+export function patchParagraphText(paragraph: XmlElement, text: string): void {
 	let nodes = paragraphTextNodes(paragraph);
 	if (!nodes.length) {
 		const run = makeW(paragraph.ownerDocument!, 'r');
@@ -39,26 +41,10 @@ function patchParagraph(paragraph: XmlElement, text: string): void {
 		paragraph.appendChild(run);
 		nodes = [node];
 	}
-	const values = nodes.map((node) => runContentText(node)!);
-	const lengths = values.map((value) => value.length);
-	const old = values.join('');
-	// Apply changes backwards: offsets into the original styled nodes remain valid.
-	for (const change of diffText(old, text).reverse()) {
-		let offset = 0;
-		let inserted = false;
-		for (let index = 0; index < nodes.length; index++) {
-			const value = values[index]!;
-			const end = offset + lengths[index]!;
-			if (end >= change.fromStart && offset <= change.fromEnd) {
-				const from = Math.max(0, change.fromStart - offset);
-				const to = Math.min(lengths[index]!, change.fromEnd - offset);
-				const replacement = inserted ? '' : text.slice(change.toStart, change.toEnd);
-				values[index] = value.slice(0, from) + replacement + value.slice(Math.max(from, to));
-				inserted = true;
-			}
-			offset = end;
-		}
-	}
+	const values = editedCommentRuns(
+		nodes.map((node) => runContentText(node)!),
+		text,
+	);
 	nodes.forEach((node, index) => replaceTextNode(node, values[index]!));
 }
 
@@ -96,10 +82,104 @@ function commentParagraphs(paragraphs: XmlElement[], text: string): string[] {
 	return lines;
 }
 
+/** A paragraph split or join can change the owner of every subsequent
+ * run. Diff the whole comment with a slot for each paragraph boundary,
+ * then distribute the surviving leaves, including tabs and inline breaks. */
+function reflowComment(element: XmlElement, paragraphs: XmlElement[], lines: string[]): void {
+	const doc = element.ownerDocument!;
+	const slots: { paragraph: XmlElement; run?: XmlElement; node?: XmlElement; value: string }[] = [];
+	for (const [i, paragraph] of paragraphs.entries()) {
+		if (i) slots.push({ paragraph, value: '\n' });
+		for (const run of elements(paragraph)) {
+			if (named(run, 'pPr')) continue;
+			if (!named(run, 'r')) {
+				slots.push({ paragraph, node: run, value: '' });
+				continue;
+			}
+			for (const node of elements(run)) {
+				if (!named(node, 'rPr'))
+					slots.push({ paragraph, run, node, value: runContentText(node) ?? '' });
+			}
+		}
+	}
+	if (!slots.length) slots.push({ paragraph: paragraphs[0]!, value: '' });
+	const values = editedCommentRuns(
+		slots.map(({ value }) => value),
+		lines.join('\n'),
+	);
+	const used = new Set<XmlElement>();
+	const output: XmlElement[] = [];
+	let line = 0;
+	let offset = 0;
+	let last: { source: XmlElement; target: XmlElement } | undefined;
+	function target(source: XmlElement) {
+		if (output[line]) return output[line]!;
+		const next = used.has(source) ? makeW(doc, 'p') : (source.cloneNode(false) as XmlElement);
+		used.add(source);
+		const props = first(source, 'pPr');
+		if (props) next.appendChild(props.cloneNode(true));
+		output.push(next);
+		last = undefined;
+		return next;
+	}
+	for (const [i, { paragraph, run, node }] of slots.entries()) {
+		const text = values[i]!;
+		let at = 0;
+		const original = node && runContentText(node);
+		if (node && original === undefined) {
+			const parent = target(paragraph);
+			last = undefined;
+			if (run) {
+				const copy = run.cloneNode(false) as XmlElement;
+				const props = first(run, 'rPr');
+				if (props) copy.appendChild(props.cloneNode(true));
+				copy.appendChild(node.cloneNode(true));
+				parent.appendChild(copy);
+			} else parent.appendChild(node.cloneNode(true));
+		}
+		while (at < text.length) {
+			const parent = target(paragraph);
+			const room = lines[line]!.length - offset;
+			if (!room) {
+				if (text[at++] !== '\n') throw new Error('Invalid comment paragraph boundary.');
+				line++;
+				offset = 0;
+				last = undefined;
+				continue;
+			}
+			const piece = text.slice(at, at + room);
+			if (run && node && original !== undefined) {
+				if (last?.source !== run) {
+					const copy = run.cloneNode(false) as XmlElement;
+					const props = first(run, 'rPr');
+					if (props) copy.appendChild(props.cloneNode(true));
+					parent.appendChild(copy);
+					last = { source: run, target: copy };
+				}
+				const leaf = node.cloneNode(true) as XmlElement;
+				last.target.appendChild(leaf);
+				replaceTextNode(leaf, piece);
+			} else {
+				parent.appendChild(createRun(doc, { text: piece }));
+				last = undefined;
+			}
+			at += piece.length;
+			offset += piece.length;
+		}
+	}
+	target(paragraphs.at(-1)!);
+	if (output.length !== lines.length || output.some((p, i) => paragraphText(p) !== lines[i]))
+		throw new Error('The comment edit could not preserve its paragraph text.');
+	for (const paragraph of paragraphs) element.removeChild(paragraph);
+	for (const paragraph of output) element.appendChild(paragraph);
+}
+
 export function patchCommentText(element: XmlElement, text: string): void {
 	const doc = element.ownerDocument!;
 	const paragraphs = Array.from(element.getElementsByTagNameNS(WORD_NS, 'p')) as XmlElement[];
 	const lines = commentParagraphs(paragraphs, text);
+	if (paragraphs.length && lines.length !== paragraphs.length && commentTextEditable(element))
+		return reflowComment(element, paragraphs, lines);
 	for (let index = 0; index < Math.max(lines.length, paragraphs.length); index++) {
 		let paragraph = paragraphs[index];
 		if (!paragraph) {
@@ -109,6 +189,6 @@ export function patchCommentText(element: XmlElement, text: string): void {
 			element.appendChild(paragraph);
 		}
 		if (index >= lines.length && paragraph.parentNode === element) element.removeChild(paragraph);
-		else patchParagraph(paragraph, lines[index] ?? '');
+		else patchParagraphText(paragraph, lines[index] ?? '');
 	}
 }

@@ -446,6 +446,9 @@ export const enRibbon = {
 	Comments: 'Comments',
 	'Close comments': 'Close comments',
 	'New comment': 'New comment',
+	'Edit comment': 'Edit comment',
+	'This comment changed. Copy your draft before cancelling.':
+		'This comment changed. Copy your draft before cancelling.',
 	Comment: 'Comment',
 	Media: 'Media',
 	'Online Video': 'Online Video',

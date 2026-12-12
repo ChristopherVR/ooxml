@@ -1,9 +1,11 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { isWordLanguageId } from './language';
+import { readEastAsianLayout } from './east-asian-layout';
 import type { RunFormatting } from './run-style-model';
 import type { TextRun } from './model';
 import {
 	isStHighlightColor,
+	isStEm,
 	isStTheme,
 	isStThemeColor,
 	isStVerticalAlignRun,
@@ -12,6 +14,8 @@ import { enumValue } from './parse-diagnostics';
 import {
 	onOffElement,
 	parseHalfPoints,
+	parseInteger,
+	parseTwips,
 	parseRgbColor,
 	parseSignedTwips,
 	parseSignedHalfPoints,
@@ -255,6 +259,18 @@ function parseIndexedRunProperties(
 	const scaleElement = properties.get('w');
 	const scale = scaleElement ? parseTextScale(getW(scaleElement, 'val') ?? '100') : undefined;
 	if (scale !== undefined) result.textScalePercent = scale;
+	const mark = getW(properties.get('em'), 'val');
+	if (isStEm(mark)) result.emphasis = mark;
+	const eastAsian = properties.get('eastAsianLayout');
+	const layout = eastAsian && readEastAsianLayout(eastAsian);
+	if (layout) result.eastAsianLayout = layout;
+	const fit = properties.get('fitText');
+	if (fit) {
+		const widthTwips = parseTwips(getW(fit, 'val'));
+		const id = parseInteger(getW(fit, 'id'));
+		if (widthTwips !== undefined)
+			result.fitText = { widthTwips, ...(id !== undefined ? { id } : {}) };
+	}
 	const kerning = parseHalfPoints(getW(properties.get('kern'), 'val'));
 	if (kerning !== undefined) result.kerningHalfPoints = kerning;
 	const position = parseSignedHalfPoints(getW(properties.get('position'), 'val'));

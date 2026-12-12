@@ -19,6 +19,17 @@ export interface OfficeComment {
 	/** Spans of `text` drawn as mentions. */
 	mentions?: readonly OfficeCommentMention[];
 	edited?: boolean;
+	/** The product cannot safely apply a plain-text edit to this comment. */
+	textReadOnly?: boolean;
+	/** Inline formatting of the displayed text, including paragraph breaks. */
+	displayRuns?: readonly {
+		text: string;
+		bold?: boolean;
+		italic?: boolean;
+		underline?: boolean;
+		strike?: boolean;
+		verticalAlign?: 'subscript' | 'superscript';
+	}[];
 }
 
 /** A conversation anchored to one place in the document: its first comment and the replies. */
@@ -50,6 +61,8 @@ export interface OfficeCommentsLabels {
 	/** Badge on a resolved thread; empty hides it. */
 	resolved: string;
 	edit: string;
+	/** When supplied, keep a stale draft open for copying instead of overwriting a peer. */
+	editConflict?: string;
 	save: string;
 	cancel: string;
 	delete: string;

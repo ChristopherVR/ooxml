@@ -30,6 +30,7 @@ const STRUCTURE = [
 	'noteReference',
 	'noteMark',
 	'noteSeparator',
+	'ruby',
 	'break',
 	'symbol',
 	'positionalTab',
@@ -141,7 +142,7 @@ export function valueContent(
 	if (env.cell) blocks = flattenTables(blocks, env);
 	const text = (block: Block): string =>
 		block.type === 'paragraph'
-			? block.runs.map((run) => run.text).join('')
+			? block.runs.map((run) => (run.image ? '\ufffc' : run.text)).join('')
 			: block.rows
 					.flat()
 					.flatMap((cell) => cell.paragraphs.map(text))

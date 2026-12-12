@@ -9,6 +9,7 @@ import {
 	type Schema,
 } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
+import { insertedParagraphAttrs } from './add-in-selection';
 import {
 	hasFormatCriteria,
 	hasReplaceFormat,
@@ -301,7 +302,10 @@ export function replaceTargets(
 		const marks = patch ? applyFormatPatchToMarks(schema, baseMarks, patch) : baseMarks;
 		const blocks = replacementParagraphs(schema, target.parts, marks);
 		const nodes = blocks.map((content, index) =>
-			paragraph.create(index === 0 ? patchedAttrs : { ...patchedAttrs, id: nextId() }, content),
+			paragraph.create(
+				index === 0 ? patchedAttrs : { ...insertedParagraphAttrs(patchedAttrs), id: nextId() },
+				content,
+			),
 		);
 		transaction = transaction.replace(
 			target.from,

@@ -1,5 +1,9 @@
 import { measuredBorderWidth } from './print-border-width';
-import { cellTextFrameTransform, cellVerticalOffset } from 'ooxml-core/docx/layout';
+import {
+	borderShadowRects,
+	cellTextFrameTransform,
+	cellVerticalOffset,
+} from 'ooxml-core/docx/layout';
 import type {
 	LayoutBorder,
 	LayoutCellGeometry,
@@ -92,6 +96,24 @@ export function renderTable(
 			});
 			if (geometry.shading) cell.style.background = geometry.shading;
 			const borders = geometry.borders;
+			if (borders?.right?.shadow || borders?.bottom?.shadow) {
+				for (const rect of borderShadowRects(borders, geometry.widthPx, row.heightPx)) {
+					const strip = document.createElement('div');
+					strip.className = 'dve-print-cell-shadow';
+					strip.setAttribute('aria-hidden', 'true');
+					Object.assign(strip.style, {
+						position: 'absolute',
+						left: `${geometry.xPx + rect.xPx}px`,
+						top: `${rect.yPx}px`,
+						width: `${rect.widthPx}px`,
+						height: `${rect.heightPx}px`,
+						backgroundColor: rect.color,
+						pointerEvents: 'none',
+						zIndex: '1',
+					});
+					rules.push(strip);
+				}
+			}
 			const lastCell = cellIndex === row.cells.length - 1;
 			cell.style.borderTop = cssBorder(borders?.top);
 			if (lastRow) cell.style.borderBottom = cssBorder(borders?.bottom);

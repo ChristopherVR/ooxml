@@ -7,6 +7,8 @@
  * page's CSS pixels, y down, before the shrink. DOM-free.
  */
 import type { LayoutFragment, LayoutLine, LayoutPageBox, TextMeasurer } from '../layout/index';
+import { runFontSizePt } from '../layout/index';
+import type { CommentDisplayRun } from '../model';
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { cssRgba, type DocxPdfText } from './pdf-text';
 
@@ -43,9 +45,7 @@ export function balloonFrame(
 }
 
 /** A run of balloon text in one font. */
-export interface BalloonPiece {
-	text: string;
-	bold?: boolean;
+export interface BalloonPiece extends CommentDisplayRun {
 	family?: string;
 	color?: string;
 }
@@ -80,8 +80,9 @@ interface PlacedPiece {
 const fontSize = () => (BALLOON_FONT_PT * 96) / 72;
 const spec = (piece: BalloonPiece) => ({
 	family: piece.family ?? LABEL_FAMILY,
-	sizePx: fontSize(),
+	sizePx: piece.verticalAlign ? runFontSizePt(BALLOON_FONT_PT, true) / PT_PER_PX : fontSize(),
 	...(piece.bold ? { bold: true } : {}),
+	...(piece.italic ? { italic: true } : {}),
 });
 
 /** Greedy word wrap of a balloon's paragraphs into lines no wider than `width`. */
@@ -112,7 +113,7 @@ export function wrapBalloon(
 			x += advance;
 		};
 		for (const piece of paragraph)
-			for (const token of piece.text.match(/\n|[^\s]+\s*|[^\S\n]+/g) ?? []) {
+			for (const token of piece.text.match(/\n|\S+[^\S\n]*|[^\S\n]+/g) ?? []) {
 				if (token === '\n') {
 					lines.push(line);
 					line = [];
@@ -260,7 +261,12 @@ export function paintBalloons(
 					fontSizePt: BALLOON_FONT_PT,
 					color: placed.piece.color ?? '#000000',
 					...(placed.piece.bold ? { bold: true } : {}),
+					...(placed.piece.italic ? { italic: true } : {}),
+					...(placed.piece.underline ? { underline: true } : {}),
+					...(placed.piece.strike ? { strike: true } : {}),
 				};
+				if (placed.piece.verticalAlign)
+					fragment.script = placed.piece.verticalAlign === 'superscript' ? 'super' : 'sub';
 				text.draw(page, fragment, box.x + BALLOON_PADDING_X_PX + placed.x, line, top);
 			}
 		});

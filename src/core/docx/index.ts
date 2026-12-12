@@ -7,6 +7,7 @@ export type {
 	MailMergeSourceReference,
 } from './mail-merge/settings';
 export * from './model';
+export { editRubyText, type RubyGuide } from './ruby';
 export * from './highlight';
 export { listNumberDecoration, type ListNumberDecoration } from './numbering-marker-run';
 export { LIGATURE_VALUES, isLigatures, type Ligatures } from './ligatures';
@@ -294,8 +295,12 @@ export type {
 	HtmlMergeIssue,
 	MergeFieldResult,
 	MergeFieldsData,
+	MergeRegionData,
+	MergeRegionRecord,
+	MergeValues,
 	MergeFieldsOptions,
 	MergeFieldsResult,
+	MergePicture,
 	MergeRegionInfo,
 	MergeRegionResult,
 	MergeStory,
