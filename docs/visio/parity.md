@@ -24,6 +24,15 @@ refresh their own dependent cache when an endpoint is moved or the rectangle is
 resized. Both save and reopen without replacing the formula. Page, group,
 inherited and foreign shape contexts are not inferred.
 
+## Fixed-width ISO ShapeSheet dates with explicit locales
+
+Desktop Visio 16 returns the same date and time for a valid
+`YYYY-MM-DDTHH:mm:ss` string with LCIDs 0, 1031, 1033, 1041, 1043, 2057
+and 3081. The editor accepts these literal IDs when recalculating date and
+clock functions from fixed-width ISO text, including text assembled by a
+formula. Locale-dependent layouts (such as slash-separated dates), zone
+suffixes, computed LCIDs and other locale IDs still do not get recalculated.
+
 ## Bounded ShapeSheet DATETIME
 
 `DATETIME` converts a plain OLE serial or an existing date/time value to a
@@ -36,7 +45,7 @@ the same bounded calendar parsing as `DATEVALUE`, while retaining seconds.
 Desktop Visio 16 also accepts fixed-width ISO text such as
 `2024-02-29T23:59:59`. Recalculation supports this form without a time zone,
 fractional seconds or out-of-range fields. Blank input produces a value error.
-Clock-only and locale-dependent text, explicit locales and noncanonical or
+Clock-only and locale-dependent text, other explicit locales and noncanonical or
 dimension-bearing inputs remain unsupported.
 
 See [Visio DATETIME](https://learn.microsoft.com/en-us/office/client-developer/visio/datetime-function).
@@ -50,7 +59,7 @@ supported date/time values or year-first calendar text. A negative plain
 serial or a plain serial above 4,294,967,295 returns `#VALUE!`. Resizing a shape
 refreshes dependent weekday and schedule caches without replacing formulas.
 
-Explicit locales, dimensional coercions, negative typed dates and large
+Other explicit locales, dimensional coercions, negative typed dates and large
 noncanonical dates within the numeric range remain unsupported. Text uses
 the same bounded year-first parsing as `DATEVALUE`.
 
@@ -68,7 +77,7 @@ midnight without changing their formulas. Blank and invalid dates in the
 space-separated notation return `#VALUE!`; invalid ISO timestamps retain
 their existing caches.
 
-Explicit locale arguments, two-digit years, other date layouts, and clocks
+Other explicit locale arguments, two-digit years, other date layouts, and clocks
 with a timezone or meridiem are not evaluated. Negative serials and dates
 that cannot be stored in the canonical cache remain unsupported.
 
@@ -86,7 +95,7 @@ does, while retaining the formula. Blank text and out-of-range components in
 the supported clock forms return `#VALUE!`.
 
 An omitted locale argument (a trailing comma) behaves like no locale argument.
-Explicit locale arguments, omitted date values, other date layouts and nonstandard clock spellings,
+Other explicit locale arguments, omitted date values, other date layouts and nonstandard clock spellings,
 elapsed-unit spellings such as `eh`, negative serials, and fractions whose
 saved time would carry across midnight remain outside this support.
 
@@ -284,7 +293,7 @@ next day. A VSDX edit test resizes a shape and reopens the output package to che
 formula cache. These calendar functions also accept unambiguous year-month-day text,
 including an optional 24-hour clock (for example, `2024-02-29 23:59:59`);
 Visio 16 confirmed leap days, invalid dates and the upper text-date limit of 8900-01-01.
-Locale-sensitive date text, explicit locale arguments, non-date units and
+Locale-sensitive date text, other explicit locale arguments, non-date units and
 pre-epoch typed dates remain out of scope.
 
 `HOUR`, `MINUTE` and `SECOND` also recalculate from numeric date serials and supported typed
@@ -298,7 +307,7 @@ or `7 PM`. A bare hour without a suffix is not a clock and returns `#VALUE!`.
 confirmed recalculation after resizing and reopening. The clock fields also accept year-first
 date text such as `2026-06-06 19:15:30` and return zero for date-only text. A resize and reopen
 regression test verifies that formulas built from date text retain their updated caches.
-Localized punctuation and explicit locale arguments are not covered.
+Localized punctuation and other explicit locale arguments are not covered.
 [Visio DAYOFYEAR](https://learn.microsoft.com/en-us/office/client-developer/visio/dayofyear-function)
 
 `TIME(hour, minute, second)` recalculates from plain numeric components. It truncates each

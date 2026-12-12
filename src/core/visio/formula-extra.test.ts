@@ -582,3 +582,33 @@ describe('clock parts from year-first calendar text', () => {
 		expect(number(formula)).toBe(value);
 	});
 });
+
+describe('ShapeSheet fixed-width ISO dates with known explicit locale IDs', () => {
+	it.each([
+		['DATETIME("2024-02-29T14:30:15",1033)', 45351 + 52215 / 86400],
+		['DATEVALUE("2024-02-29T14:30:15",1031)', 45351],
+		['TIMEVALUE("2024-02-29T14:30:15",2057)', 52215 / 86400],
+		['YEAR("2024-02-29T14:30:15",3081)', 2024],
+		['MONTH("2024-02-29T14:30:15",1043)', 2],
+		['DAY("2024-02-29T14:30:15",1041)', 29],
+		['DAYOFYEAR("2024-02-29T14:30:15",0)', 60],
+		['HOUR("2024-02-29T14:30:15",1033)', 14],
+		['MINUTE("2024-02-29T14:30:15",1031)', 30],
+		['SECOND("2024-02-29T14:30:15",2057)', 15],
+		['WEEKDAY("2024-02-29T14:30:15",3081)', 4],
+	] as const)('%s matches desktop Visio', (formula, expected) => {
+		expect(number(formula)).toBeCloseTo(expected, 9);
+	});
+	it.each([
+		'DAY("2024-02-29T14:30:15",99999)',
+		'DAY("2024-02-29T14:30:15",1033 in)',
+		'DAY("2024-02-29T14:30:15","1033")',
+		'DAY("2024-02-29T14:30:15",1032+1)',
+		'DAY("2024-02-29T14:30:15Z",1033)',
+		'DAY("2023-02-29T14:30:15",1033)',
+		'DAY("02/03/2024",1033)',
+		'DAY("02/03/2024",2057)',
+	])('%s does not infer a locale conversion', (formula) => {
+		expect(() => run(formula)).toThrow(/locale/);
+	});
+});

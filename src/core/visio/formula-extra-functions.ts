@@ -148,6 +148,13 @@ export function visioDateTime(value: VisioFormulaValue | string): VisioFormulaVa
 	return { value: value.value, unit: 'time' };
 }
 
+export function visioFormulaIsoSerial(text: string): number | undefined {
+	// Formula support is narrower than reading an existing DATE cache: seconds are required.
+	if (text.length !== 19 || text[10] !== 'T' || text[16] !== ':') return;
+	const serial = visioIsoDateSerial(text);
+	return serial !== undefined && serial >= 0 ? serial : undefined;
+}
+
 /** DATEVALUE strips the time; DATETIME shares the calendar-text validation and keeps the clock. */
 export function visioDateValue(
 	value: VisioFormulaValue | string,
@@ -157,12 +164,8 @@ export function visioDateValue(
 	if (typeof value === 'string') {
 		if (includeClock ? !value.trim() : /^ *$/u.test(value))
 			return formulaFailure('value', 'A date is required');
-		// Formula support is narrower than reading an existing DATE cache: seconds are required.
-		if (value.length === 19 && value[10] === 'T' && value[16] === ':') {
-			const days = visioIsoDateSerial(value);
-			if (days !== undefined && days >= 0)
-				return { value: includeClock ? days : Math.floor(days), unit: 'time' };
-		}
+		const days = visioFormulaIsoSerial(value);
+		if (days !== undefined) return { value: includeClock ? days : Math.floor(days), unit: 'time' };
 		const date = value.length <= 64 ? dateValueText.exec(value) : null;
 		if (!date) return formulaFailure('unsupported', 'DATEVALUE with locale-dependent date text');
 		const [, year, month, day, hour = '0', minute = '0', second = '0'] = date;

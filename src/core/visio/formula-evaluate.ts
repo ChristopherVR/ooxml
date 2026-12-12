@@ -25,6 +25,7 @@ import {
 	visioDateTimePart,
 	visioDateSerial,
 	visioDateValue,
+	visioFormulaIsoSerial,
 	visioTimeSerial,
 	visioTimeValue,
 	visioWeekday,
@@ -39,6 +40,8 @@ import type {
 } from './formula';
 
 const MAX_REPEATED_TEXT_UNITS = 8192;
+// These LCIDs give identical fixed-width ISO results in desktop Visio 16.
+const ISO_DATE_LCIDS = new Set([0, 1031, 1033, 1041, 1043, 2057, 3081]);
 
 export function evaluateVisioFormula(
 	source: string | VisioFormulaAst,
@@ -167,17 +170,6 @@ export function evaluateVisioFormula(
 				throw error;
 			}
 		}
-		if (dateTimePartFunctions.has(name)) {
-			arity(1, 2);
-			const first = node.args[0]!;
-			const locale = node.args[1];
-			if (locale && !(locale.kind === 'string' && locale.omitted))
-				return formulaFailure('unsupported', name + ' with a locale argument');
-			return visioDateTimePart(
-				name,
-				isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0),
-			);
-		}
 		if (name === 'DATE') {
 			// DATE(year, month, day): an OLE date serial; the unit keeps it from posing as a plain number.
 			arity(3);
@@ -194,20 +186,41 @@ export function evaluateVisioFormula(
 				return formulaFailure('unsupported', 'TIME with text arguments');
 			return visioTimeSerial({ hour: arg(0), minute: arg(1), second: arg(2) });
 		}
-		if (name === 'DATEVALUE' || name === 'DATETIME' || name === 'TIMEVALUE' || name === 'WEEKDAY') {
+		if (
+			dateTimePartFunctions.has(name) ||
+			name === 'DATEVALUE' ||
+			name === 'DATETIME' ||
+			name === 'TIMEVALUE' ||
+			name === 'WEEKDAY'
+		) {
 			if (name === 'DATETIME' && node.args.length === 0)
 				return formulaFailure('value', 'DATETIME requires a date');
 			arity(1, 2);
 			const locale = node.args[1];
-			if (locale && (locale.kind !== 'string' || !locale.omitted))
-				return formulaFailure('unsupported', name + ' with a locale argument');
 			const first = node.args[0]!;
+			const explicit = locale && !(locale.kind === 'string' && locale.omitted);
+			if (
+				explicit &&
+				(locale.kind !== 'number' || locale.unit !== 'scalar' || !ISO_DATE_LCIDS.has(locale.value))
+			)
+				return formulaFailure('unsupported', name + ' with an unverified locale argument');
 			if (name === 'TIMEVALUE' && first.kind === 'string' && first.omitted)
 				return formulaFailure('unsupported', 'TIMEVALUE with an omitted date');
-			const date = isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0);
+			let date = isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0);
+			if (explicit) {
+				const value = typeof date === 'string' ? visioFormulaIsoSerial(date) : undefined;
+				if (value === undefined)
+					return formulaFailure(
+						'unsupported',
+						name + ' with a locale requires fixed-width ISO text',
+					);
+				date = { value, unit: 'time' };
+			}
 			if (name === 'DATETIME') return visioDateTime(date);
 			if (name === 'DATEVALUE') return visioDateValue(date);
-			return name === 'WEEKDAY' ? visioWeekday(date) : visioTimeValue(date);
+			if (name === 'TIMEVALUE') return visioTimeValue(date);
+			if (name === 'WEEKDAY') return visioWeekday(date);
+			return visioDateTimePart(name, date);
 		}
 		if (name === 'SHEETREF' || name === 'LOCTOPAR')
 			return formulaFailure('unsupported', `${name} does not return a number`);

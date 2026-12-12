@@ -523,37 +523,41 @@ describe('numeric formula cache transactions', () => {
 		},
 	);
 
-	it('refreshes and reopens DATE and clock caches computed from fixed-width ISO text', async () => {
-		const instant = 'DATETIME("2024-02-29T0"&(Width/(1 in))&":15:30")';
-		const dateOnly = 'DATEVALUE("2024-02-0"&(Width/(1 in))&"T14:30:15")';
-		const hour = 'HOUR("2024-02-29T0"&(Width/(1 in))&":15:30")';
-		const escape = (formula: string) => formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
-		const dateCell = (name: string, value: string, formula: string) =>
-			'<Row N="' +
-			name +
-			'"><Cell N="Value" V="' +
-			value +
-			'" U="DATE" F="' +
-			escape(formula) +
-			'"/></Row>';
-		const original = await source(
-			'',
-			dateCell('Instant', '2024-02-29T03:15:30', instant) +
-				dateCell('Calendar', '2024-02-03T00:00:00', dateOnly) +
-				user('Hour', 3, escape(hour)),
-		);
-		const resized = await editVsdx(original, [resize]);
-		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
-		const changed = (await caches(resized.bytes)).formulas;
-		expect(changed.get(instant)).toBe('2024-02-29T06:15:30');
-		expect(changed.get(dateOnly)).toBe('2024-02-06T00:00:00');
-		expect(changed.get(hour)).toBe('6');
-		const reopened = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
-		const restored = (await caches(reopened.bytes)).formulas;
-		expect(restored.get(instant)).toBe('2024-02-29T03:15:30');
-		expect(restored.get(dateOnly)).toBe('2024-02-03T00:00:00');
-		expect(restored.get(hour)).toBe('3');
-	});
+	it.each(['', ',1033', ',2057'])(
+		'refreshes DATE and clock caches from ISO text with suffix %s',
+		async (locale) => {
+			const instant = `DATETIME("2024-02-29T0"&(Width/(1 in))&":15:30"${locale})`;
+			const dateOnly = `DATEVALUE("2024-02-0"&(Width/(1 in))&"T14:30:15"${locale})`;
+			const hour = `HOUR("2024-02-29T0"&(Width/(1 in))&":15:30"${locale})`;
+			const escape = (formula: string) =>
+				formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+			const dateCell = (name: string, value: string, formula: string) =>
+				'<Row N="' +
+				name +
+				'"><Cell N="Value" V="' +
+				value +
+				'" U="DATE" F="' +
+				escape(formula) +
+				'"/></Row>';
+			const original = await source(
+				'',
+				dateCell('Instant', '2024-02-29T03:15:30', instant) +
+					dateCell('Calendar', '2024-02-03T00:00:00', dateOnly) +
+					user('Hour', 3, escape(hour)),
+			);
+			const resized = await editVsdx(original, [resize]);
+			expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+			const changed = (await caches(resized.bytes)).formulas;
+			expect(changed.get(instant)).toBe('2024-02-29T06:15:30');
+			expect(changed.get(dateOnly)).toBe('2024-02-06T00:00:00');
+			expect(changed.get(hour)).toBe('6');
+			const reopened = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+			const restored = (await caches(reopened.bytes)).formulas;
+			expect(restored.get(instant)).toBe('2024-02-29T03:15:30');
+			expect(restored.get(dateOnly)).toBe('2024-02-03T00:00:00');
+			expect(restored.get(hour)).toBe('3');
+		},
+	);
 
 	it('refreshes clock parts from computed date text after resizing and reopening', async () => {
 		const clockText = '"2026-06-06 "&(Width/(1 in))&":"&(10+Width/(1 in))&":30"';
