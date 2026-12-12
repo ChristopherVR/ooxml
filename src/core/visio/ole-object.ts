@@ -8,8 +8,6 @@ import { fail } from './package-common';
 import { attribute, children, yes, type Report } from './sheet';
 import { officeMainTypeForExtension, officeFileExtension } from '../opc/vba-content-types';
 import { inspectVbaPackageBytes } from '../opc/vba-edit-apply';
-import { inspectSvgPicture, svgPictureBytes } from '../drawingml/static-svg-picture';
-import { RASTER_IMAGE_LIMITS } from '../drawingml/raster-image';
 import { elements, NS } from '../xml/index';
 
 const PACKAGE = `${NS.r}/package`;
@@ -104,37 +102,6 @@ export interface VisioOlePreview {
 	vector?: VisioForeignVector;
 }
 
-const icons = new WeakMap<VisioPackage, Map<VisioOleObjectFormat, VisioImage>>();
-
-/** Keep an object selectable even when there is no usable preview. Neither
- * the file name nor any part of the embedded document goes into this SVG. */
-function fileIcon(pkg: VisioPackage, object: VisioOleObject): VisioOlePreview {
-	const cache = icons.get(pkg) ?? new Map<VisioOleObjectFormat, VisioImage>();
-	icons.set(pkg, cache);
-	let image = cache.get(object.format);
-	if (!image) {
-		const label =
-			object.format === 'macro-enabled'
-				? 'VBA'
-				: object.format === 'other'
-					? 'FILE'
-					: object.format.toUpperCase();
-		const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
-			<path d="M18 4H58L78 24V92H18Z" fill="#ffffff" stroke="#46566a" stroke-width="3"/>
-			<path d="M58 4V24H78" fill="#dbe6ef" stroke="#46566a" stroke-width="3"/>
-			<rect x="8" y="40" width="80" height="34" rx="3" fill="#285580"/>
-			<text x="48" y="63" text-anchor="middle" font-size="18" fill="#ffffff">${label}</text>
-		</svg>`;
-		const { root, pixelWidth, pixelHeight } = inspectSvgPicture(
-			new TextEncoder().encode(svg),
-			RASTER_IMAGE_LIMITS,
-		);
-		image = { bytes: svgPictureBytes(root), mimeType: 'image/svg+xml', pixelWidth, pixelHeight };
-		cache.set(object.format, image);
-	}
-	return { object, image };
-}
-
 /**
  * An embedded OLE object (Foreign shape, ForeignType Object) that is not a chart or an equation:
  * Visio draws it from the picture it saved with the object (an `image` relationship of the
@@ -186,19 +153,19 @@ export async function readEmbeddedOleObject(
 			'ole-object-no-preview',
 			'The embedded object has no saved picture. A file icon is shown.',
 		);
-		return fileIcon(pkg, object);
+		return { object };
 	}
 	const target = preview.target.toLowerCase();
 	if (target.endsWith('.emf')) {
 		const vector = await inspectVisioMetafilePart(pkg, preview.target, report, converter);
-		return vector ? { object, vector } : fileIcon(pkg, object);
+		return vector ? { object, vector } : { object };
 	}
 	if (target.endsWith('.wmf')) {
 		report('ole-object-wmf-preview', 'The saved WMF preview is preserved. A file icon is shown.');
-		return fileIcon(pkg, object);
+		return { object };
 	}
 	const image = await readVisioImagePart(pkg, preview.target, report, options);
-	return image ? { object, image } : fileIcon(pkg, object);
+	return image ? { object, image } : { object };
 }
 
 /** The largest embedded document `readVisioEmbeddedObject` hands back to open. */

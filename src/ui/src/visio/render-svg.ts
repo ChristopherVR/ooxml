@@ -353,7 +353,13 @@ function drawOwn(
 		(shape.style.rotation3d?.keepTextFlat ? outer : flat).append(
 			renderText(shape.text, warnings, context.textBudget),
 		);
-	if (shape.kind === 'foreign' && !shape.image && !shape.foreignVector && !shape.embeddedObject)
+	if (
+		shape.kind === 'foreign' &&
+		!shape.image &&
+		!shape.foreignVector &&
+		!shape.embeddedObject &&
+		!shape.oleObject
+	)
 		warnings.add('Embedded or foreign objects are not rendered in this build.');
 	if (flat !== group) group.append(flat);
 }

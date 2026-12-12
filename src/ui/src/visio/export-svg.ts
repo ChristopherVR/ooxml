@@ -147,6 +147,7 @@ export function estimatePageSvgBytes(
 		}
 		if (shape.style.fillPattern)
 			reserve(1536 + 4 * Math.ceil(shape.style.fillPattern.bytes.byteLength / 3));
+		if (shape.oleObject && !shape.image && !shape.foreignVector) reserve(1536);
 		if (shape.image) {
 			reserve(1536);
 			const image = shape.image;

@@ -30,12 +30,43 @@ function adjustmentFilter(image: VisioImage): SVGFilterElement | undefined {
 	return filter;
 }
 
+/** An object without a usable preview remains selectable. The icon is display
+ * only, so Picture Format and image export never treat it as a saved picture. */
+function fileIcon(shape: VisioShape): SVGGElement | undefined {
+	if (!shape.oleObject || shape.foreignVector || shape.embeddedObject) return undefined;
+	const { format } = shape.oleObject;
+	const group = svgElement('g');
+	const scale = Math.min(shape.width, shape.height) / 96;
+	group.setAttribute(
+		'transform',
+		`translate(${shape.width / 2} ${shape.height / 2}) scale(${scale} ${-scale}) translate(-48 -48)`,
+	);
+	const page = svgElement('path');
+	page.setAttribute('d', 'M18 4H58L78 24V92H18Z M58 4V24H78');
+	page.setAttribute('fill', '#ffffff');
+	page.setAttribute('stroke', '#46566a');
+	page.setAttribute('stroke-width', '3');
+	const badge = svgElement('path');
+	badge.setAttribute('d', 'M8 40H88V74H8Z');
+	badge.setAttribute('fill', '#285580');
+	const label = svgElement('text');
+	label.setAttribute('x', '48');
+	label.setAttribute('y', '63');
+	label.setAttribute('text-anchor', 'middle');
+	label.setAttribute('font-size', '18');
+	label.setAttribute('fill', '#ffffff');
+	label.textContent =
+		format === 'macro-enabled' ? 'VBA' : format === 'other' ? 'FILE' : format.toUpperCase();
+	group.append(page, badge, label);
+	return group;
+}
+
 /** URLs are created only from bounded embedded raster bytes, never from document strings. */
 export function renderImage(
 	shape: VisioShape,
 	resources: RenderResources,
 ): SVGGElement | undefined {
-	if (!shape.image) return undefined;
+	if (!shape.image) return fileIcon(shape);
 	const image = shape.image;
 	const url = resources.imageUrl(image);
 	const node = resources.portable ? svgElement('use') : svgElement('image');
