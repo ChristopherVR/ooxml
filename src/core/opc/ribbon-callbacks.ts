@@ -1,4 +1,4 @@
-import { buildXml, elements, parseXml } from '../xml/index';
+import { rewriteXmlAttributes } from '../xml/rewrite-attributes';
 import { contentTypeForPart } from './content-types';
 import { ribbonLinks } from './macro-parts';
 import { partNameKey } from './part-names';
@@ -43,24 +43,16 @@ const callbacks = new Set([
 ]);
 
 function patchRibbon(xml: string, namespace: string, names: ReadonlyMap<string, string>) {
-	const doc = parseXml(xml, { label: 'Office custom ribbon' });
-	const root = doc.documentElement;
-	if (root.localName !== 'customUI' || root.namespaceURI !== namespace)
-		throw new Error('The custom ribbon does not match its declared Office format.');
-	let changed = false;
-	const pending = [root];
-	for (const node of pending) {
-		if (node.namespaceURI !== namespace) continue;
-		for (const attr of Array.from(node.attributes)) {
+	return rewriteXmlAttributes(xml, 'Office custom ribbon', (node, replace) => {
+		if (!node.parentNode && (node.localName !== 'customUI' || node.namespaceURI !== namespace))
+			throw new Error('The custom ribbon does not match its declared Office format.');
+		if (node.namespaceURI !== namespace) return false;
+		for (const attr of node.attributes) {
 			if (attr.namespaceURI || !callbacks.has(attr.name)) continue;
 			const replacement = names.get(attr.value.toLowerCase());
-			if (!replacement || replacement === attr.value) continue;
-			node.setAttribute(attr.name, replacement);
-			changed = true;
+			if (replacement) replace(attr, replacement);
 		}
-		for (const child of elements(node)) pending.push(child);
-	}
-	return changed ? buildXml(doc) : undefined;
+	});
 }
 
 /** Prepare ribbon changes alongside the project. Only the package root may

@@ -11,7 +11,10 @@ async function macroSnapshot(bytes: Uint8Array) {
 	const source = await bytesReader(bytes, {});
 	const info = await inspectVbaPackage(source.reader);
 	if (info.suspicious) throw new Error('Ambiguous macro relationships');
-	const { parts, ribbonParts, ribbonBindings, metadata } = await macroParts(source.reader, info);
+	const { parts, customizationParts, customizationBindings, metadata } = await macroParts(
+		source.reader,
+		info,
+	);
 	const digests = [];
 	const signatures = new Map<string, string>();
 	let projectDigest: string | undefined;
@@ -26,8 +29,8 @@ async function macroSnapshot(bytes: Uint8Array) {
 	return {
 		packageSigned: (await inspectSignatureParts(source.reader)).hasSignatures,
 		enabled: info.macroEnabled,
-		ribbonParts,
-		ribbonBindings,
+		customizationParts,
+		customizationBindings,
 		extension: officeFileExtension(info.mainContentType),
 		project: info.partName,
 		projectDigest,
@@ -75,14 +78,14 @@ export async function macroMergeIssue(
 			return 'Signed packages require explicit signature handling before merging.';
 		if (versions.some((v) => v.extension !== original.extension))
 			return 'The Office file format changed during editing.';
-		if (!versions.some((v) => v.enabled || v.ribbonParts.size)) return;
+		if (!versions.some((v) => v.enabled || v.customizationParts.size)) return;
 		for (const version of versions) {
-			for (const binding of version.ribbonBindings)
-				if (!result.ribbonBindings.has(binding))
-					return 'Combining the edits would disconnect a custom ribbon relationship.';
-			for (const name of version.ribbonParts)
-				if (!result.ribbonParts.has(name))
-					return 'Combining the edits would remove a custom ribbon or one of its images.';
+			for (const binding of version.customizationBindings)
+				if (!result.customizationBindings.has(binding))
+					return 'Combining the edits would disconnect a custom ribbon, shortcut or toolbar relationship.';
+			for (const name of version.customizationParts)
+				if (!result.customizationParts.has(name))
+					return 'Combining the edits would remove a custom ribbon, image, shortcut table or toolbar.';
 		}
 		if (
 			original.signed &&
@@ -109,8 +112,8 @@ export async function macroMergeIssue(
 				left.content !== right.content) ||
 			result.content !== expected
 		)
-			return versions.some((v) => v.ribbonParts.size)
-				? 'The custom ribbon and macro changes require a single consistent version.'
+			return versions.some((v) => v.customizationParts.size)
+				? 'The custom ribbon, shortcut, toolbar and macro changes require a single consistent version.'
 				: 'The macro changes cannot be combined without altering code or its related parts.';
 		if (checkBindings && (original.project || original.sheets.length))
 			return await checkBindings(base, merged);

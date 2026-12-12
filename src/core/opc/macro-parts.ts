@@ -9,7 +9,7 @@ import {
 	resolvePartPath,
 	type Relationship,
 } from './relationships';
-import { RIBBONS } from './ribbon-types';
+import { ATTACHED_TOOLBARS, RIBBONS, WORD_SHORTCUTS } from './ribbon-types';
 import { contentTypeKey } from './vba-content-types';
 import {
 	PackageNameIndex,
@@ -18,15 +18,22 @@ import {
 	type VbaPackageReader,
 } from './vba-part';
 
-export async function ribbonLinks(reader: VbaPackageReader, index: PackageNameIndex) {
-	const root = index.find('_rels/.rels');
-	const xml = root && (await reader.text(root));
+async function customizationLinks(
+	reader: VbaPackageReader,
+	index: PackageNameIndex,
+	owner: string,
+	accepts: (type: string) => boolean,
+) {
+	const item = index.find(relationshipsPartFor(owner));
+	const xml = item && (await reader.text(item));
 	return xml &&
-		elements(parseXml(xml).documentElement).some((node) =>
-			RIBBONS.has(node.getAttribute('Type') ?? ''),
-		)
-		? parseRelationshipsPart(xml).filter((link) => RIBBONS.has(link.type))
+		elements(parseXml(xml).documentElement).some((node) => accepts(node.getAttribute('Type') ?? ''))
+		? parseRelationshipsPart(xml).filter((link) => accepts(link.type))
 		: [];
+}
+
+export function ribbonLinks(reader: VbaPackageReader, index: PackageNameIndex) {
+	return customizationLinks(reader, index, '', (type) => RIBBONS.has(type));
 }
 
 /** The package root references RibbonX implicitly. Its relationship ID can
@@ -35,11 +42,22 @@ export async function ribbonLinks(reader: VbaPackageReader, index: PackageNameIn
 export async function macroParts(reader: VbaPackageReader, info: VbaPackageInfo) {
 	const index = new PackageNameIndex(reader.names);
 	const ribbons = await ribbonLinks(reader, index);
+	const main = info.mainPart;
+	const commands =
+		main && (info.product === 'word' || info.product === 'excel')
+			? await customizationLinks(
+					reader,
+					index,
+					main,
+					(type) => type === (info.product === 'word' ? WORD_SHORTCUTS : ATTACHED_TOOLBARS),
+				)
+			: [];
 	const parts = new Set([...info.relatedParts, ...info.macroSheetParts]);
 	if (info.partName) parts.add(info.partName);
-	const ribbonParts = new Set<string>();
-	const ribbonBindings = new Set<string>();
-	if (!parts.size && !ribbons.length) return { parts, ribbonParts, ribbonBindings, metadata: '' };
+	const customizationParts = new Set<string>();
+	const customizationBindings = new Set<string>();
+	if (!parts.size && !ribbons.length && !commands.length)
+		return { parts, customizationParts, customizationBindings, metadata: '' };
 	const types = await readContentTypes(reader);
 	const links: string[] = [];
 	const required = new Set<string>(['_rels/.rels', '[content_types].xml']);
@@ -48,10 +66,10 @@ export async function macroParts(reader: VbaPackageReader, info: VbaPackageInfo)
 			rel.mode === 'Internal' && rel.target && !/[?#]/u.test(rel.target)
 				? index.find(resolvePartPath(owner, rel.target))
 				: undefined;
-		if (!path) throw new Error('A custom ribbon or its image is missing.');
+		if (!path) throw new Error('A custom ribbon, shortcut table, toolbar or image is missing.');
 		return path;
 	};
-	const readLinks = async (owner: string, ribbon: boolean) => {
+	const readLinks = async (owner: string, dependency?: string) => {
 		const name = index.find(relationshipsPartFor(owner));
 		if (!name) return;
 		required.add(partNameKey(name));
@@ -60,27 +78,31 @@ export async function macroParts(reader: VbaPackageReader, info: VbaPackageInfo)
 		for (const link of parseRelationshipsPart(data)) {
 			const type = normalizeNamespaceUri(link.type);
 			links.push(JSON.stringify([owner, link.id, type, link.target, link.mode]));
-			if (ribbon) ribbonBindings.add(JSON.stringify([owner, link.id, type, link.mode]));
-			if (ribbon && type === RELATIONSHIP_TYPES.image && link.mode === 'Internal') {
-				const image = target(owner, link);
-				ribbonParts.add(image);
-				parts.add(image);
+			if (dependency) customizationBindings.add(JSON.stringify([owner, link.id, type, link.mode]));
+			if (type === dependency && link.mode === 'Internal') {
+				const child = target(owner, link);
+				customizationParts.add(child);
+				parts.add(child);
 			}
 		}
 	};
 	const schemas = new Set<string>();
-	for (const link of ribbons) {
-		if (schemas.has(link.type)) throw new Error('Ambiguous custom ribbon relationships.');
+	for (const link of [...ribbons, ...commands]) {
+		if (schemas.has(link.type)) throw new Error('Ambiguous ribbon or command relationships.');
 		schemas.add(link.type);
-		const path = target('', link);
-		ribbonBindings.add(JSON.stringify(['', link.type, path]));
-		links.push(JSON.stringify(['', link.type, path]));
-		ribbonParts.add(path);
+		const owner = RIBBONS.has(link.type) ? '' : main!;
+		if (owner) required.add(partNameKey(relationshipsPartFor(owner)));
+		const path = target(owner, link);
+		const binding = JSON.stringify([owner, link.type, path]);
+		customizationBindings.add(binding);
+		links.push(binding);
+		customizationParts.add(path);
 		parts.add(path);
-		await readLinks(path, true);
+		if (link.type !== ATTACHED_TOOLBARS)
+			await readLinks(path, owner ? ATTACHED_TOOLBARS : RELATIONSHIP_TYPES.image);
 	}
-	if (info.partName) await readLinks(info.partName, false);
-	for (const path of new Set(info.macroSheetParts)) await readLinks(path, false);
+	if (info.partName) await readLinks(info.partName);
+	for (const path of new Set(info.macroSheetParts)) await readLinks(path);
 	for (const path of parts) {
 		required.add(partNameKey(path));
 		links.push(JSON.stringify([path, contentTypeKey(contentTypeForPart(types, path) ?? '')]));
@@ -89,8 +111,13 @@ export async function macroParts(reader: VbaPackageReader, info: VbaPackageInfo)
 	for (const name of reader.names) {
 		const key = partNameKey(name);
 		if (!required.has(key)) continue;
-		if (seen.has(key)) throw new Error('Ambiguous macro or custom ribbon part name.');
+		if (seen.has(key)) throw new Error('Ambiguous macro or customization part name.');
 		seen.add(key);
 	}
-	return { parts, ribbonParts, ribbonBindings, metadata: JSON.stringify(links.sort()) };
+	return {
+		parts,
+		customizationParts,
+		customizationBindings,
+		metadata: JSON.stringify(links.sort()),
+	};
 }

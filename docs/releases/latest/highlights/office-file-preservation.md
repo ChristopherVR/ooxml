@@ -15,6 +15,10 @@ follows the module if you rename it in the VBA editor. Saving a module rename al
 updates supported custom ribbon callbacks such as `Tools.Refresh`. Running the macro
 still requires permission for that workbook.
 
+In Word, renaming a module also updates matching local keyboard shortcuts and
+legacy form entry and exit references when you save. The editor keeps these
+bindings for use in Word without running the form macros.
+
 When you edit a document embedded in a presentation, the editor also checks for changes
 that would remove a VBA project or invalidate a document signature. If the edit cannot
 be applied safely, open the embedded file separately and save a copy.

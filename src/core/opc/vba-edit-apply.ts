@@ -105,15 +105,15 @@ export async function preservedOfficeExtension(
 	const nextParts = await macroParts(target.reader, after);
 	if (previousParts.metadata !== nextParts.metadata)
 		throw new Error(
-			'The edit would change a macro or custom ribbon relationship. Keep the original file.',
+			'The edit would change a macro, custom ribbon, shortcut or toolbar relationship. Keep the original file.',
 		);
 	for (const name of previousParts.parts) {
 		const previous = await source.part(name);
 		const next = await target.part(name);
 		if (!previous || !next || !sameBytes(previous, next))
 			throw new Error(
-				previousParts.ribbonParts.has(name)
-					? 'The edit would change the custom ribbon or its images. The original is unchanged.'
+				previousParts.customizationParts.has(name)
+					? 'The edit would change a custom ribbon, image, keyboard shortcut or toolbar. The original is unchanged.'
 					: 'The edit would change macros or their signatures. The original is unchanged.',
 			);
 	}

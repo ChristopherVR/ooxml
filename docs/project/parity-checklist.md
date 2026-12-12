@@ -265,7 +265,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       line the host evaluates, resizable panes), the macro trust bar and
       VBA `MsgBox` and `InputBox`: available through the VBA document session when a project
       has been enabled. Saving a standard module rename also updates supported local
-      `Module.Procedure` callbacks in both custom ribbon schemas. Native callback checks,
+      `Module.Procedure` callbacks in both custom ribbon schemas. Word also updates local
+      macro names in supplemental data, keyboard shortcuts and legacy form bindings.
+      Native callback checks, binary toolbar commands, MACROBUTTON field instructions,
       references in VBA source, debugging (breakpoints, stepping, Locals and Watch) and UserForm
       design remain open (`src/ui/src/vba/`).
 - [ ] **P1** Running VBA macros: the project model (`ooxml-core/vba`: read, list macros, add,
@@ -1842,8 +1844,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       instruction, Remove Link unlinks it, and PDF export links it (`docx/hyperlink.ts`
       `fieldHyperlink`, `docx/ui/field-links.ts`).
 - [ ] **P2** Legacy form fields (FORMTEXT, FORMCHECKBOX, FORMDROPDOWN) are filled, toggled and
-      picked, but their entry and exit macros, calculated results and number or date formats are
-      not applied (`docx/parse-warnings.ts`).
+      picked. Qualified local entry and exit names follow standard module renames on save.
+      The editor still does not run these events or apply calculated results and number or
+      date formats (`docx/parse-warnings.ts`).
 - [x] **P2** Refresh unlocked legacy form date and time results from their nested fields when
       paginating. The PDF for `tdf79435_legacyInputFields` matches Word line by line when
       replaying the reference export time.

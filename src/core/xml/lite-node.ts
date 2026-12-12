@@ -378,7 +378,7 @@ export function escapeText(value: string): string {
 		.replace(/\r/g, '&#13;');
 }
 
-function escapeAttr(value: string): string {
+export function escapeAttr(value: string): string {
 	if (!ESC_ATTR.test(value)) return value;
 	return value
 		.replace(/&/g, '&amp;')

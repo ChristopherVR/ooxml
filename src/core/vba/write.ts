@@ -11,6 +11,7 @@ import { bytesReader, editVbaSnapshot } from '../opc/vba-edit-apply';
 import { prepareVbaEdit } from '../opc/vba-edit';
 import { sameBytes } from '../opc/diff-packages';
 import { ribbonCallbackEdits } from '../opc/ribbon-callbacks';
+import { wordMacroEdits } from '../opc/word-macro-bindings';
 import { DEFAULT_ZIP_LIMITS } from '../opc/zip-limits';
 import { VbaModelError } from './errors';
 import { resolveVbaModelLimits, type VbaModelLimits } from './limits';
@@ -180,9 +181,18 @@ export async function saveVbaProject(
 	const keepData = project.host === 'word' && options.keepWordVbaData !== false;
 	if (keepData && info.dataParts.length > 1)
 		throw new VbaModelError('invalid-argument', 'The document has conflicting VBA event bindings.');
-	const data = keepData && info.dataParts[0] ? await source.part(info.dataParts[0]) : undefined;
-	if (keepData && info.dataParts.length && !data)
+	const originalData =
+		keepData && info.dataParts[0] ? await source.part(info.dataParts[0]) : undefined;
+	if (keepData && info.dataParts.length && !originalData)
 		throw new VbaModelError('invalid-argument', 'The document’s VBA event bindings are missing.');
+	const word =
+		project.host === 'word' && info.mainPart && renames.size
+			? await wordMacroEdits(source.reader, info.mainPart, originalData, project.name, renames)
+			: undefined;
+	const data = word?.data ?? originalData;
+	const limit = options.zip?.maxEntryBytes ?? DEFAULT_ZIP_LIMITS.maxEntryBytes;
+	if (data && data.byteLength > limit)
+		throw new VbaModelError('limit-exceeded', 'The Word macro data exceeds the package limit.');
 	requireCurrent();
 	const plan = prepareVbaEdit(replacement, {
 		...(options.mainPart ? { mainPart: options.mainPart } : {}),
@@ -191,17 +201,14 @@ export async function saveVbaProject(
 	const { bytes: saved, edit } = await editVbaSnapshot(source, async (reader) => {
 		const edit = await plan(reader);
 		const ribbons = await ribbonCallbackEdits(reader, renames);
-		if (!ribbons.size) return edit;
+		if (!ribbons.size && !word?.edits.size) return edit;
 		const writes = new Map(edit.writes);
-		for (const [path, { xml }] of ribbons) {
-			const data = new TextEncoder().encode(xml);
-			if (
-				edit.removes.has(path) ||
-				writes.has(path) ||
-				data.byteLength > (options.zip?.maxEntryBytes ?? DEFAULT_ZIP_LIMITS.maxEntryBytes)
-			)
-				throw new VbaModelError('invalid-argument', 'The custom ribbon cannot be updated safely.');
-			writes.set(path, data);
+		const encoder = new TextEncoder();
+		for (const [path, { xml }] of [...ribbons, ...(word?.edits ?? [])]) {
+			const content = encoder.encode(xml);
+			if (edit.removes.has(path) || writes.has(path) || content.byteLength > limit)
+				throw new VbaModelError('invalid-argument', 'The macro bindings cannot be updated safely.');
+			writes.set(path, content);
 		}
 		requireCurrent();
 		return { ...edit, writes };
