@@ -3806,9 +3806,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       their shape moves (`visio/edit-master-scope.ts` only proves that unrelated shapes may move).
 - [ ] **P2** Dragging a cross-functional frame by its title moves only the title shapes, so the
       frame slides away from its lanes (seen in the `order-to-delivery-flowchart` sample).
-- [ ] **P2** Duplicate on the page tab menu is disabled: the core cannot yet copy a page with its
-      shapes, relationships and connections (Insert, Delete, Rename, Move Left/Right, Reorder
-      Pages and Page Setup work there).
+- [x] **P2** Duplicate on the page tab menu was disabled: the core now copies a page after its
+      source with its shapes, connections, sheet and background (`edit-page-duplicate.ts`), names
+      it `<name> (2)`, `(3)` and so on, drops copied unique IDs and copies owned parts such as
+      embedded packages while citing shared ones. Evidence:
+      `src/core/visio/edit-page-duplicate.test.ts`, `src/ui/src/visio/viewer-page-tab-menu.test.ts`.
 - [ ] **P2** Shape IDs repeat on the background (title block) page of the
       `order-to-delivery-flowchart` sample; editing such a shape once was refused with "An existing
       formula already refers to the new shape ID". Not yet investigated.
