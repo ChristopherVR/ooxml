@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { NS } from '../../xml/index';
 import { documentParagraphs } from '../cell-blocks';
-import type { Block, DocumentModel } from '../model';
+import type { Block, DocumentModel, TextRun } from '../model';
 import { listFormFields } from '../form-fill-fields';
 import { fillFormFields } from '../form-fill-write';
 import { loadDocx } from '../parse';
@@ -17,6 +17,7 @@ import {
 	saveAndReload,
 	section,
 	sdt,
+	styled,
 	table,
 	template,
 } from './test-fixture';
@@ -335,5 +336,111 @@ describe('filling an already filled document', () => {
 		);
 		expect(readContentControls(result.model)).toEqual(readContentControls(fresh.model));
 		expect(result.xml.match(/<w15:repeatingSectionItem\b/g)).toHaveLength(1);
+	});
+});
+
+describe('keeping the formatting of controls filled again', () => {
+	const build = () =>
+		template(
+			paragraph(styled('Total', '<w:b/><w:color w:val="FF0000"/><w:u w:val="single"/>')) +
+				paragraph(styled('Value', '<w:i/>')) +
+				paragraph(run('A: ') + sdt('a', run('x'))) +
+				sdt('b', paragraph(run('y'))) +
+				sdt('c', paragraph(run('z'))) +
+				sdt('d', paragraph(styled('w', '<w:i/>'))) +
+				sdt('e', paragraph(run('v'))) +
+				sdt('items', sdt(undefined, paragraph(sdt('item_template_name', run('i'))), item), section),
+		);
+	const props = ({ text: _text, ...rest }: TextRun) => rest;
+	/** The runs of the control tagged `tag`: a block control's paragraphs or an inline control's. */
+	const runsOf = (model: DocumentModel, tag: string) =>
+		documentParagraphs(model.blocks).flatMap((entry) =>
+			entry.contentControl?.tag === tag
+				? entry.runs
+				: entry.runs.filter((r) => r.contentControl?.tag === tag),
+		);
+	const values = (n: number) => ({ a: `${n}a`, b: `${n}b`, c: `${n}c`, d: `${n}d`, e: `${n}e` });
+	const fill = (model: DocumentModel, n: number, names: string[], extra = {}) =>
+		fillContentControls(
+			model,
+			{ values: values(n), repeat: { items: names.map((name) => ({ name })) } },
+			extra,
+		).model;
+
+	/** The first fill, then the user's formatting: what a document filled again starts from. */
+	async function formatted() {
+		const loaded = await build();
+		const first = await saveAndReload(loaded, fill(loaded.model, 1, ['A', 'B']));
+		const [emphasis, other] = first.model.blocks
+			.slice(0, 2)
+			.map((block) => props((block as { runs: TextRun[] }).runs[0]!));
+		const style = (runs: TextRun[]) => runs.map((r) => ({ ...r, ...emphasis }));
+		const byTag: Record<string, (runs: TextRun[]) => TextRun[]> = {
+			a: style,
+			item_1_name: style,
+			// Two runs: only the first one's formatting is kept.
+			b: (runs) => [...style(runs), { ...runs[0]!, ...other, text: ' more' }],
+			// No run at all.
+			d: () => [],
+		};
+		const blocks = first.model.blocks.flatMap((block): Block[] => {
+			if (block.type !== 'paragraph') return [block];
+			const tag = block.contentControl?.tag;
+			// Missing from the document.
+			if (tag === 'c') return [];
+			// The same tag under another id: not the template's control.
+			if (tag === 'e')
+				return [
+					{
+						...block,
+						runs: style(block.runs),
+						contentControl: { ...block.contentControl!, id: '9' },
+					},
+				];
+			const own = tag === undefined ? undefined : byTag[tag];
+			if (own) return [{ ...block, runs: own(block.runs) }];
+			const runs = block.runs.flatMap((r) => {
+				const fn = byTag[r.contentControl?.tag ?? ''];
+				return fn ? fn([r]) : [r];
+			});
+			return [{ ...block, runs }];
+		});
+		return {
+			loaded,
+			first,
+			edited: { ...first.model, blocks },
+			emphasis: emphasis!,
+			other: other!,
+		};
+	}
+
+	it('fills each control in the first run formatting its value had', async () => {
+		const { loaded, first, edited, emphasis, other } = await formatted();
+		const refilled = fill(edited, 2, ['C', 'D', 'E'], {
+			template: loaded.model,
+			keepControlFormatting: true,
+		});
+		const result = await saveAndReload(await loadDocx(first.bytes), refilled);
+		const model = result.model;
+		expect(runsOf(model, 'a')).toEqual([expect.objectContaining({ ...emphasis, text: '2a' })]);
+		// Several runs: the value is one run in the first run's formatting.
+		const b = runsOf(model, 'b');
+		expect(b).toEqual([expect.objectContaining({ ...emphasis, text: '2b' })]);
+		expect(b[0]).not.toMatchObject(other);
+		// Every copy of the repeated item is formatted like the first copy was.
+		for (const tag of ['item_1_name', 'item_2_name', 'item_3_name'])
+			expect(runsOf(model, tag)).toEqual([expect.objectContaining(emphasis)]);
+		// No run, missing, or matched to no template control: the template's formatting.
+		expect(runsOf(model, 'd')).toEqual([expect.objectContaining({ ...other, text: '2d' })]);
+		expect(runsOf(model, 'c')[0]).not.toMatchObject(emphasis);
+		expect(runsOf(model, 'e')[0]).not.toMatchObject(emphasis);
+		expect(readContentControls(model)).toMatchObject({ c: '2c', e: '2e', item_3_name: 'E' });
+	});
+
+	it('keeps the template formatting without the option', async () => {
+		const { loaded, edited, emphasis } = await formatted();
+		const model = fill(edited, 2, ['C'], { template: loaded.model });
+		expect(runsOf(model, 'a')[0]).not.toMatchObject(emphasis);
+		expect(runsOf(model, 'item_1_name')[0]).not.toMatchObject(emphasis);
 	});
 });

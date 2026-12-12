@@ -4,11 +4,13 @@
 // again from the new items), and every block without one is the document's: the text the user
 // typed outside the controls stays, between the controlled blocks it followed. The template's
 // blocks get ids of their own and are written from the model.
-import { mapStoryBlocks } from '../cell-blocks';
+import { documentParagraphs, mapStoryBlocks } from '../cell-blocks';
+import type { ContentControl } from '../content-control-model';
 import { mapBlockLists } from '../mail-merge/stories';
-import type { Block, DocumentModel } from '../model';
-import { chainOf, groupAt } from './chains';
+import type { Block, DocumentModel, Paragraph, TextRun } from '../model';
+import { chainOf, groupAt, runGroups } from './chains';
 import { forEachControl } from './controls';
+import { sourceRun } from './fill-value';
 
 interface Node {
 	blocks: Block[];
@@ -94,4 +96,37 @@ export function reconcile(document: DocumentModel, template: DocumentModel): Doc
 	// The document's lists include the template's (and the ones earlier HTML values added).
 	const numbering = document.numberingCatalog ?? template.numberingCatalog;
 	return numbering ? { ...reconciled, numberingCatalog: numbering } : reconciled;
+}
+
+/**
+ * By id, for each control of `ids` that `document` holds, the run its value starts with there (the
+ * run `fill-value` formats new content like). None for a control showing its placeholder or
+ * holding no run: it takes the template's formatting.
+ */
+export function valueRuns(document: DocumentModel, ids: ReadonlySet<string>): Map<string, TextRun> {
+	const content = new Map<string, { control: ContentControl; paragraphs: Paragraph[] }>();
+	const add = (control: ContentControl, paragraphs: readonly Paragraph[]) => {
+		if (!ids.has(control.id)) return;
+		const entry = content.get(control.id) ?? { control, paragraphs: [] };
+		entry.paragraphs.push(...paragraphs);
+		content.set(control.id, entry);
+	};
+	mapBlockLists(document, (blocks) => {
+		for (const block of blocks) {
+			for (const control of chainOf(block)) add(control, documentParagraphs([block]));
+			if (block.type === 'paragraph') {
+				for (const group of runGroups(block))
+					if (group.control) add(group.control, [{ ...block, runs: group.runs }]);
+			} else
+				for (const cell of block.rows.flat())
+					if (cell.contentControl) add(cell.contentControl, cell.paragraphs);
+		}
+		return blocks;
+	});
+	const runs = new Map<string, TextRun>();
+	for (const [id, { control, paragraphs }] of content) {
+		const run = control.showingPlaceholder ? undefined : sourceRun(paragraphs);
+		if (run) runs.set(id, run);
+	}
+	return runs;
 }

@@ -21,6 +21,11 @@ export interface ContentControlFillOptions {
 	lock?: Readonly<Record<string, ContentControlLock | 'none'>>;
 	/** When filling an already filled document: the template its structure comes from. */
 	template?: DocumentModel;
+	/**
+	 * With `template`: a control filled again takes the run formatting its value has in the
+	 * document (its first run with text), not the template's. Off by default.
+	 */
+	keepControlFormatting?: boolean;
 }
 
 export type ContentControlFillStatus =
