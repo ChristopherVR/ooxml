@@ -133,6 +133,7 @@ export function visioDateSerial(year: number, month: number, day: number): numbe
 	return (date.getTime() - dateEpochMs) / millisecondsPerDay;
 }
 
+const lastTextDateSerial = 2_556_700; // 8900-01-01
 const dateValueText = /^ *(\d{4})-(\d{1,2})-(\d{1,2})(?: +(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)? *$/u;
 
 /**
@@ -153,6 +154,19 @@ export function visioFormulaIsoSerial(text: string): number | undefined {
 	if (text.length !== 19 || text[10] !== 'T' || text[16] !== ':') return;
 	const serial = visioIsoDateSerial(text);
 	return serial !== undefined && serial >= 0 ? serial : undefined;
+}
+
+/** Locale-neutral, fixed-width ShapeSheet dates allowed with a verified LCID. */
+export function visioFormulaLocaleDateSerial(text: string): number | undefined {
+	if (text.length > 64) return;
+	const date = text.replace(/^ +| +$/gu, '');
+	if (date[10] === 'T') return visioFormulaIsoSerial(date);
+	if (date.length !== 10 && !(date.length === 19 && date[10] === ' ' && date[16] === ':')) return;
+	const canonical = date.length === 10 ? date : date.slice(0, 10) + 'T' + date.slice(11);
+	const serial = visioIsoDateSerial(canonical);
+	return serial !== undefined && serial >= 0 && Math.floor(serial) <= lastTextDateSerial
+		? serial
+		: undefined;
 }
 
 /** DATEVALUE strips the time; DATETIME shares the calendar-text validation and keeps the clock. */
@@ -176,7 +190,7 @@ export function visioDateValue(
 			return formulaFailure('value', 'DATEVALUE clock component is out of range');
 		serial = visioDateSerial(Number(year), Number(month), Number(day));
 		// Desktop Visio parses calendar text through 8900-01-01, unlike numeric serials.
-		if (serial > 2_556_700) return formulaFailure('value', 'Date text is out of range');
+		if (serial > lastTextDateSerial) return formulaFailure('value', 'Date text is out of range');
 		if (includeClock) serial += (+hour * 3600 + +minute * 60 + +second) / secondsPerDay;
 	} else {
 		if ((value.unit !== 'scalar' && value.unit !== 'time') || value.value < 0)

@@ -286,6 +286,23 @@ describe('numeric formula cache transactions', () => {
 		expect(formulas.map((formula) => reopened.formulas.get(formula))).toEqual(['13', '43', '23']);
 	});
 
+	it('refreshes year-first date and time caches with a verified locale after reopening', async () => {
+		const day = 'DAY("2024-02-2"&INT(Width/1 in),1031)';
+		const hour = 'HOUR("2024-02-29 1"&INT(Width/1 in)&":30:15",1041)';
+		const escaped = (formula: string) => formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+		const original = await source(
+			'',
+			user('Day', 23, escaped(day)) + user('Hour', 13, escaped(hour)),
+		);
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		const saved = (await caches(resized.bytes)).formulas;
+		expect([saved.get(day), saved.get(hour)]).toEqual(['26', '16']);
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const reopened = (await caches(restored.bytes)).formulas;
+		expect([reopened.get(day), reopened.get(hour)]).toEqual(['23', '13']);
+	});
+
 	it('retains the cache and marks locale-specific day-of-year text stale', async () => {
 		const formula = 'DAYOFYEAR("02/"&INT(Width/1 in)&"/2024")';
 		const original = await source(

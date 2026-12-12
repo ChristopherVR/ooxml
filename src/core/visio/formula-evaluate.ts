@@ -25,7 +25,7 @@ import {
 	visioDateTimePart,
 	visioDateSerial,
 	visioDateValue,
-	visioFormulaIsoSerial,
+	visioFormulaLocaleDateSerial,
 	visioTimeSerial,
 	visioTimeValue,
 	visioWeekday,
@@ -40,8 +40,8 @@ import type {
 } from './formula';
 
 const MAX_REPEATED_TEXT_UNITS = 8192;
-// These LCIDs give identical fixed-width ISO results in desktop Visio 16.
-const ISO_DATE_LCIDS = new Set([0, 1031, 1033, 1041, 1043, 2057, 3081]);
+// These LCIDs give identical fixed-width year-first date results in desktop Visio 16.
+const YEAR_FIRST_DATE_LCIDS = new Set([0, 1031, 1033, 1041, 1043, 2057, 3081]);
 
 export function evaluateVisioFormula(
 	source: string | VisioFormulaAst,
@@ -201,18 +201,20 @@ export function evaluateVisioFormula(
 			const explicit = locale && !(locale.kind === 'string' && locale.omitted);
 			if (
 				explicit &&
-				(locale.kind !== 'number' || locale.unit !== 'scalar' || !ISO_DATE_LCIDS.has(locale.value))
+				(locale.kind !== 'number' ||
+					locale.unit !== 'scalar' ||
+					!YEAR_FIRST_DATE_LCIDS.has(locale.value))
 			)
 				return formulaFailure('unsupported', name + ' with an unverified locale argument');
 			if (name === 'TIMEVALUE' && first.kind === 'string' && first.omitted)
 				return formulaFailure('unsupported', 'TIMEVALUE with an omitted date');
 			let date = isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0);
 			if (explicit) {
-				const value = typeof date === 'string' ? visioFormulaIsoSerial(date) : undefined;
+				const value = typeof date === 'string' ? visioFormulaLocaleDateSerial(date) : undefined;
 				if (value === undefined)
 					return formulaFailure(
 						'unsupported',
-						name + ' with a locale requires fixed-width ISO text',
+						name + ' with a locale requires fixed-width year-first date text',
 					);
 				date = { value, unit: 'time' };
 			}

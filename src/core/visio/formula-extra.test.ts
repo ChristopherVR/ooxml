@@ -325,7 +325,7 @@ describe('calendar components on unambiguous Gregorian date text', () => {
 		expect(number('IFERROR(DAY("2024-01-01 24:00:00"),-1)')).toBe(-1);
 		expect(number('IFERROR(YEAR("8900-01-02"),-1)')).toBe(-1);
 		expect(() => run('DAYOFYEAR("02/03/2024")')).toThrow(/locale-dependent/);
-		expect(() => run('DAYOFYEAR("2024-02-29",1033)')).toThrow(/locale/);
+		expect(() => run('DAYOFYEAR("02/29/2024",1033)')).toThrow(/locale/);
 	});
 });
 
@@ -580,6 +580,28 @@ describe('clock parts from year-first calendar text', () => {
 		['HOUR("2026-06-06 "&"19:15:30")', 19],
 	] as const)('%s returns the native clock component', (formula, value) => {
 		expect(number(formula)).toBe(value);
+	});
+});
+
+describe('ShapeSheet year-first dates with known explicit locale IDs', () => {
+	it.each([0, 1031, 1033, 1041, 1043, 2057, 3081])(
+		'accepts native year-first date and time forms with LCID %s',
+		(lcid) => {
+			expect(number(`DAY("2024-02-29",${lcid})`)).toBe(29);
+			expect(number(`HOUR("2024-02-29 14:30:15",${lcid})`)).toBe(14);
+			expect(number(`SECOND(" 2024-02-29T14:30:15 ",${lcid})`)).toBe(15);
+			expect(number(`TIMEVALUE("2024-02-29",${lcid})`)).toBe(0);
+			expect(number(`WEEKDAY("2024-02-29",${lcid})`)).toBe(4);
+		},
+	);
+	it.each([
+		'HOUR("2024-02-29T14:30",1031)',
+		'HOUR("2024-02-29t14:30:15",1031)',
+		'DAY("2023-02-29",1031)',
+		'YEAR("8900-01-02",1031)',
+		'DAY("2024-02-29",99999)',
+	])('%s stays outside support', (formula) => {
+		expect(() => run(formula)).toThrow(/locale/);
 	});
 });
 
