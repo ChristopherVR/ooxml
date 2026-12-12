@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
@@ -74,46 +74,41 @@ test('the accepted type list matches cliff.toml commit_parsers', () => {
 	}
 });
 
-test('the last 200 commits on this repo produce no hard errors', (t) => {
-	// A rule that would reject this project's own history is a rule that gets
-	// switched off. This test is the guard against tightening one too far.
-	//
-	// CI checks out at depth 1 (actions/checkout's default), so there is no
-	// history to inspect there; the assertion only means anything on a full clone.
-	const shallow =
-		execFileSync('git', ['rev-parse', '--is-shallow-repository'], { encoding: 'utf8' }).trim() ===
-		'true';
-
-	if (shallow) {
-		t.skip('shallow clone: no history available');
-		return;
-	}
-
-	// First-parent history skips the imported viewers' conventions. Git-generated merge subjects
-	// have their own cases above, so check the commits that carry release types here.
-	const subjects = execFileSync(
-		'git',
-		['log', '--first-parent', '--no-merges', '-200', '--format=%s'],
-		{ encoding: 'utf8' },
-	)
+function subjectsFor(...args) {
+	return execFileSync('git', ['log', '--no-merges', '--format=%s', ...args], { encoding: 'utf8' })
 		.split('\n')
 		.filter(Boolean);
+}
 
-	// Published history cannot be rewritten: subjects that predate the check are named here, never
-	// added to for new commits.
-	const LEGACY = new Set([
-		'Update .gitignore',
-		'Merge origin/main',
-		"Merge branches 'docsync-plans', 'docsync-reference', 'docsync-xlsx', 'docsync-pptx-en' and 'docsync-pptx-fw' into docsync",
-	]);
-	const failures = validateAll(subjects.filter((subject) => !LEGACY.has(subject))).filter(
-		(r) => r.errors.length > 0,
-	);
+function assertValidSubjects(subjects) {
+	const failures = validateAll(subjects).filter((r) => r.errors.length > 0);
 	assert.deepEqual(
 		failures.map((f) => f.subject),
 		[],
 		'real commits must not fail the check',
 	);
+}
+
+test('the validator still accepts 200 real release subjects', (t) => {
+	// Freeze the sample at the commit that restored this guard. A rolling window makes
+	// unrelated changes fail on already published subjects that cannot be rewritten.
+	const sample = '024a98f368af88db8a28e31901e0c2d07f25607c';
+	if (
+		execFileSync('git', ['rev-parse', '--is-shallow-repository'], { encoding: 'utf8' }).trim() ===
+		'true'
+	)
+		return t.skip('shallow clone: no historical sample');
+	const subjects = subjectsFor('--first-parent', '-200', sample);
+	assert.equal(subjects.length, 200);
+	assertValidSubjects(subjects);
+});
+
+test('every outgoing non-merge commit has a valid release subject', () => {
+	// Check all parents and the whole outgoing range. A shallow checkout can still check HEAD.
+	const base = 'refs/remotes/origin/main';
+	const hasBase = spawnSync('git', ['show-ref', '--verify', '--quiet', base]).status === 0;
+	const subjects = hasBase ? subjectsFor(`${base}..HEAD`) : subjectsFor('-1', 'HEAD');
+	assertValidSubjects(subjects);
 });
 
 test("dependabot's doubled scope warns rather than failing", () => {
