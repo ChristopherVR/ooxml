@@ -78,11 +78,21 @@ export function runFormattingCss(
 			formatting.underlineColorTheme &&
 			safeColor(resolveThemeColorReference(formatting.underlineColorTheme, theme));
 		if (underline) css.push(`text-decoration-color:${underline}`);
-		const shading =
-			formatting.shadingThemeFill &&
-			safeColor(resolveThemeColorReference(formatting.shadingThemeFill, theme));
-		if (shading) css.push(`background-color:${shading}`);
 	}
+	const themedShading =
+		theme && formatting.shadingThemeFill
+			? safeColor(resolveThemeColorReference(formatting.shadingThemeFill, theme))
+			: undefined;
+	// Literal run shading is already on the outer mark when direct. Inherited
+	// shading needs a decoration, but a direct highlight must remain visible.
+	const shading =
+		themedShading ??
+		(direct.shadingFill === undefined &&
+		direct.shadingThemeFill === undefined &&
+		direct.highlight === undefined
+			? safeColor(formatting.shadingFill)
+			: undefined);
+	if (shading) css.push(`background-color:${shading}`);
 	if (formatting.characterSpacingTwips !== undefined)
 		css.push(`letter-spacing:${formatting.characterSpacingTwips / 20}pt`);
 	// Direct position lives on its mark, including in read-only previews. Applying it to an inner

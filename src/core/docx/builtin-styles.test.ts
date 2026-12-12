@@ -515,3 +515,35 @@ it.each([1, 2, 3, 4, 5])('applies plain Word List style %i without numbering', a
 	expect(reopened.model.blocks[0]).toMatchObject({ type: 'paragraph', style: id });
 	expect(computeListLabels(reopened.model).size).toBe(0);
 });
+
+it.each([
+	['Hashtag', 'Hashtag', '#2B579A'],
+	['Mention', 'Mention', '#2B579A'],
+	['UnresolvedMention', 'Unresolved Mention', '#605E5C'],
+] as const)('materializes native inline color and shading for %s', async (id, name, color) => {
+	const latent = `<w:latentStyles w:defSemiHidden="1"><w:lsdException w:name="${name}" w:semiHidden="0" w:unhideWhenUsed="1"/></w:latentStyles>`;
+	const loaded = await opened(latent + NORMAL);
+	expect(latentStyleChoices(loaded.model, undefined).map((style) => style.id)).not.toContain(id);
+	expect(latentStyleChoices(loaded.model, loaded.model.latentStyles)).toContainEqual(
+		expect.objectContaining({ id, name, kind: 'character' }),
+	);
+	const installed = stylesForApply(loaded.model, loaded.model.latentStyles, id);
+	expect(installed?.characterStyles?.styles[id]).toMatchObject({
+		name,
+		type: 'character',
+		basedOn: 'DefaultParagraphFont',
+		formatting: { color, shadingFill: '#E1DFDD' },
+	});
+	Object.assign(loaded.model, installed);
+	loaded.model.blocks = [{ type: 'paragraph', id: 'p', runs: [{ text: 'Sample', style: id }] }];
+	const docx = await loaded.save();
+	const reopened = await loadDocx(docx);
+	expect(reopened.model.blocks[0]).toMatchObject({
+		type: 'paragraph',
+		runs: [{ text: 'Sample', style: id }],
+	});
+	expect(reopened.model.characterStyles?.styles[id]?.formatting).toMatchObject({
+		color,
+		shadingFill: '#E1DFDD',
+	});
+});

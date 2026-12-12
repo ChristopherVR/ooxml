@@ -22,6 +22,7 @@ $names = @(
 	'HTML Keyboard', 'HTML Preformatted', 'HTML Sample', 'HTML Typewriter', 'HTML Variable',
 	'List Continue', 'List Continue 2', 'List Continue 3', 'List Continue 4', 'List Continue 5',
 	'Macro Text', 'Message Header', 'Note Heading', 'Normal (Web)',
+	'Hashtag', 'Mention', 'Unresolved Mention',
 	'Date', 'Signature', 'Envelope Address', 'Envelope Return',
 	'Normal Indent', 'Comment Subject', 'Placeholder Text', 'z-Top of Form', 'z-Bottom of Form'
 )

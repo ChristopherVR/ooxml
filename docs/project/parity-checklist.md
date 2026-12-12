@@ -1886,6 +1886,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P3** The plain List through List 5 paragraph styles materialize when offered by the
       latent settings. They keep Word's progressive left indents, fixed hanging indent and
       contextual spacing without creating a numbering definition or marker.
+- [x] **P3** Hashtag, Mention and Unresolved Mention materialize as Word 16 character
+      formatting with the native text color and shading. Applying a style does not add a link
+      or create an Office mention.
 - [ ] **P3** Built-in styles other than those captured are not offered until a document defines
       them. Remaining groups include legacy styles and other list families.
       List definitions also need numbering, not just style XML.

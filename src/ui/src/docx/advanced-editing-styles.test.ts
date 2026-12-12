@@ -149,3 +149,15 @@ describe('advanced editing styles', () => {
 		).not.toContain('vertical-align');
 	});
 });
+
+it('paints inherited literal run shading without overriding direct marks', () => {
+	const inherited = { shadingFill: '#E1DFDD' };
+	expect(runFormattingCss(inherited)).toContain('background-color:#E1DFDD');
+	expect(runFormattingCss(inherited, undefined, { shadingFill: '#E1DFDD' })).not.toContain(
+		'background-color',
+	);
+	expect(runFormattingCss(inherited, undefined, { highlight: 'yellow' })).not.toContain(
+		'background-color',
+	);
+	expect(runFormattingCss({ shadingFill: 'bad-value' })).not.toContain('background-color');
+});
