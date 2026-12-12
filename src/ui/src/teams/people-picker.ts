@@ -41,6 +41,11 @@ export class OfficeUiPeoplePicker extends TeamsElement {
 		this.fire('office-people-change', { selected: next });
 	}
 
+	private removeChosen(id: string): void {
+		this.toggle(id);
+		this.renderRoot.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+	}
+
 	protected override render() {
 		const q = this.query.trim().toLocaleLowerCase();
 		const offered = this.contacts.filter(
@@ -59,7 +64,7 @@ export class OfficeUiPeoplePicker extends TeamsElement {
 											type="button"
 											class="chip"
 											aria-label=${this.t('people.remove', { name: c.name })}
-											@click=${() => this.toggle(c.id)}
+											@click=${() => this.removeChosen(c.id)}
 										>
 											${c.name} <span aria-hidden="true">×</span>
 										</button>

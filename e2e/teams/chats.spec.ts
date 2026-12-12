@@ -233,3 +233,26 @@ test('phone: chat list and conversation are full screen views with the bottom ba
 	await bob.close();
 	await context.close();
 });
+
+test('removing the last selected person returns keyboard focus to people search', async ({
+	browser,
+}) => {
+	const room = 'people-focus-' + Date.now();
+	const context = await browser.newContext();
+	try {
+		const ada = await open(context, 'Ada', room);
+		await open(context, 'Bob', room);
+		await rail(ada).getByRole('button', { name: 'Chat', exact: true }).click();
+		await sidebar(ada).getByRole('button', { name: 'New chat', exact: true }).click();
+		const dialog = ada.getByRole('dialog', { name: 'New chat', exact: true });
+		await dialog.getByRole('checkbox', { name: /Bob/u }).check();
+		const remove = dialog.getByRole('button', { name: /Remove Bob/u });
+		await remove.focus();
+		await remove.press('Enter');
+		await expect(remove).toHaveCount(0);
+		await expect(dialog.getByRole('searchbox')).toBeFocused();
+		await expect(dialog.getByRole('checkbox', { name: /Bob/u })).not.toBeChecked();
+	} finally {
+		await context.close();
+	}
+});
