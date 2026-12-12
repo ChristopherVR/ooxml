@@ -1,37 +1,47 @@
 <div align="center">
 
-# Word viewer
+# Word viewer and editor
 
-**A Word document editor for the browser: one `<docx-editor>` element over one document model, with thin packages for React, Vue, Angular, Svelte, Solid and plain JavaScript.**
+**Open, edit and save Word documents in the browser. Review tracked changes and reply to comments in place.**
 
-For applications that need to open, edit and save Word documents in the page, without a server and without uploading the file.
-
-[![npm version](https://img.shields.io/npm/v/docx-react-viewer.svg)](https://www.npmjs.com/package/docx-react-viewer)
-[![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![CI](https://github.com/ChristopherVR/ooxml/actions/workflows/ci.yml/badge.svg)](https://github.com/ChristopherVR/ooxml/actions/workflows/ci.yml)
+[![docx-react-viewer on npm](https://img.shields.io/npm/v/docx-react-viewer?label=docx-react-viewer)](https://www.npmjs.com/package/docx-react-viewer)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-[**Live demo**](https://christophervr.github.io/ooxml/docx/demo/) &middot; [**Docs**](https://christophervr.github.io/ooxml/docx/) &middot; [**Samples**](https://christophervr.github.io/ooxml/samples/) &middot; [**Packages**](#packages) &middot; [**Changelog**](CHANGELOG.md)
+[**Open Word**](https://christophervr.github.io/ooxml/apps/word/) · [**Try a sample**](#samples) · [**Packages**](#packages) · [**Quick start**](#quick-start) · [**Live demo**](https://christophervr.github.io/ooxml/docx/demo/) · [**Docs**](https://christophervr.github.io/ooxml/docx/) · [**Changelog**](CHANGELOG.md)
 
-[![The Word editor in use: typing a heading and a paragraph, then making the heading bold and larger and highlighting two words from the ribbon](../../docs/docx/public/hero-editor.gif)](https://christophervr.github.io/ooxml/apps/word/)
+<a href="https://christophervr.github.io/ooxml/apps/word/?sample=technical-report">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="../../docs/docx/public/hero-editor.webp">
+    <img src="../../docs/docx/public/hero-editor.gif" width="900" alt="Formatting a heading and highlighting text in the Word editor">
+  </picture>
+</a>
+
+[OOXML Office](../../.github/README.md) · **Word** · [Excel](../xlsx/README.md) · [PowerPoint](../pptx/README.md) · [Visio](../visio/README.md) · [OpenTeams](../teams/README.md)
 
 </div>
 
 ## Packages
 
-| Package                                                                    | Framework   | What it is                                                                                      |
-| -------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------- |
-| [`docx-react-viewer`](https://www.npmjs.com/package/docx-react-viewer)     | React 18+   | The editor as a React component ([README](packages/react/README.md)).                           |
-| [`docx-vue-viewer`](https://www.npmjs.com/package/docx-vue-viewer)         | Vue 3.5+    | The editor as a Vue component ([README](packages/vue/README.md)).                               |
-| [`docx-angular-viewer`](https://www.npmjs.com/package/docx-angular-viewer) | Angular 19+ | A standalone Angular component ([README](packages/angular/README.md)).                          |
-| [`docx-svelte-viewer`](https://www.npmjs.com/package/docx-svelte-viewer)   | Svelte 5    | The editor as a Svelte 5 component ([README](packages/svelte/README.md)).                       |
-| [`docx-solid-viewer`](https://www.npmjs.com/package/docx-solid-viewer)     | Solid 1.9   | A Solid component, with server rendering ([README](packages/solid/README.md)).                  |
-| [`docx-vanilla-viewer`](https://www.npmjs.com/package/docx-vanilla-viewer) | None        | `mountEditor` and the plain `<docx-editor>` element ([README](packages/vanilla/README.md)).     |
-| [`docx-core`](https://www.npmjs.com/package/docx-core)                     | None        | The Word model, parser and preserving serializer, headless ([README](packages/core/README.md)). |
-| [`docx-viewer-mcp`](https://www.npmjs.com/package/docx-viewer-mcp)         | Node.js     | An MCP server with Word tools for AI assistants ([README](mcp/README.md)).                      |
+**Install one package for your framework.** Each package includes the Word editor and the document API. Import `WordEditor` and `createDocument` from the same React package, or use `mountEditor` in plain JavaScript.
 
-Each editor package is self-contained: it brings `docx-core`, `ooxml-core` and `ooxml-ui` with it and re-exports the model API, so an application installs one package. The editor element itself lives in `ooxml-ui/docx` and the Word logic in `ooxml-core/docx`; the private `web-component` and `bindings` packages here are bundled into each editor package at build time.
+| Framework guide                                | Install                           | Component or function | Registry                                                 |
+| ---------------------------------------------- | --------------------------------- | --------------------- | -------------------------------------------------------- |
+| [React 18+](packages/react/README.md)          | `npm install docx-react-viewer`   | `WordEditor`          | [npm](https://www.npmjs.com/package/docx-react-viewer)   |
+| [Vue 3.5+](packages/vue/README.md)             | `npm install docx-vue-viewer`     | `WordEditor`          | [npm](https://www.npmjs.com/package/docx-vue-viewer)     |
+| [Angular 19+](packages/angular/README.md)      | `npm install docx-angular-viewer` | `WordEditorComponent` | [npm](https://www.npmjs.com/package/docx-angular-viewer) |
+| [Svelte 5](packages/svelte/README.md)          | `npm install docx-svelte-viewer`  | `WordEditor`          | [npm](https://www.npmjs.com/package/docx-svelte-viewer)  |
+| [Solid 1.9](packages/solid/README.md)          | `npm install docx-solid-viewer`   | `WordEditor`          | [npm](https://www.npmjs.com/package/docx-solid-viewer)   |
+| [Plain JavaScript](packages/vanilla/README.md) | `npm install docx-vanilla-viewer` | `mountEditor`         | [npm](https://www.npmjs.com/package/docx-vanilla-viewer) |
+
+### Word without the editor
+
+- [`docx-core`](https://www.npmjs.com/package/docx-core) lets you read and write documents in a script or worker. See the [core examples](packages/core/README.md).
+- [`docx-viewer-mcp`](https://www.npmjs.com/package/docx-viewer-mcp) gives an MCP client access to Word tools. See [server setup](mcp/README.md).
 
 ## Quick start
+
+Start with a blank document in React 18 or newer. Give the editor a height in your stylesheet with `.editor { height: 80vh; }`.
 
 ```bash
 npm install docx-react-viewer
@@ -42,12 +52,24 @@ import { useState } from 'react';
 import { createDocument, WordEditor } from 'docx-react-viewer';
 
 export function Editor() {
-	const [model, setModel] = useState(createDocument);
+	const [model, setModel] = useState(() => createDocument());
 	return <WordEditor className="editor" documentModel={model} onDocumentChange={setModel} />;
 }
 ```
 
-Give the editor's container a height; the editor fills it. Every framework has the same shape: the same props, the same events (in that framework's style) and the same handle (`element`, `load(bytes)`, `save()`, `download(fileName?)`, `markClean()`, `openCloudFile(file)` and `dirty`). Each package's README has its quick start, and the [bindings guide](../../docs/docx/bindings.md) has every prop and event.
+Use a ref to call `load(bytes)` for an existing file, `save()` for a `.docx` Blob or `download('report.docx')` for a local copy. The [React example](packages/react/README.md#quick-start) shows file input and saving. See the [bindings guide](../../docs/docx/bindings.md) for events and storage options.
+
+## Samples
+
+Choose a sample to open it in Word, or [download the files](https://christophervr.github.io/ooxml/samples/) to try in your own app.
+
+<table>
+<tr>
+<td align="center" width="33%"><a href="https://christophervr.github.io/ooxml/apps/word/?sample=technical-report"><img alt="Technical report in Word" src="../../samples/thumbnails/technical-report.webp"><br><strong>Technical report</strong></a></td>
+<td align="center" width="33%"><a href="https://christophervr.github.io/ooxml/apps/word/?sample=community-newsletter"><img alt="Community newsletter in Word" src="../../samples/thumbnails/community-newsletter.webp"><br><strong>Community newsletter</strong></a></td>
+<td align="center" width="33%"><a href="https://christophervr.github.io/ooxml/apps/word/?sample=services-agreement-form"><img alt="Services agreement form in Word" src="../../samples/thumbnails/services-agreement-form.webp"><br><strong>Services agreement form</strong></a></td>
+</tr>
+</table>
 
 ## Features
 
@@ -75,10 +97,6 @@ The [support roadmap](../../docs/docx/parity-roadmap.md) and the [parity checkli
 ## Privacy and network use
 
 By default the Word packages open, render, edit and save documents on the device: linked pictures are not fetched, linked data is not refreshed, and nothing collects analytics or telemetry. Font files a host passes in the `fonts` option are registered in the page only. Missing fonts are downloaded from Google Fonts (or a mirror) only when the host sets the element's `googleFonts` property or the reader turns on font downloads in File > Options > Trust Center, which is off by default; mail merge delivery and collaboration go only where the host's `emailProvider` and `collaboration` send them. See [PRIVACY.md](../../PRIVACY.md#word-excel-and-visio) for every request and what is kept on the device.
-
-## Samples
-
-Sample files to try: https://christophervr.github.io/ooxml/samples/
 
 ## Documentation
 

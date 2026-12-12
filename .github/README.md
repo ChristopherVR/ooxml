@@ -19,17 +19,21 @@
 
 </div>
 
-OOXML Office is an open-source office suite built in TypeScript. Use the [web app](https://christophervr.github.io/ooxml/) to work with local files, add an [editor](#packages) to a web application, or process documents in Node.js with [`ooxml-core`](../src/core#readme). Local editing requires neither an Office installation nor a conversion server.
+OOXML Office is an open-source office suite built in TypeScript. Use the [web app](https://christophervr.github.io/ooxml/) to work with local files without installing Office or running a conversion server.
+
+**Each product is available separately on npm.** Choose the product and framework you use, then install its viewer package in your project. It brings in the shared engine and UI. You can embed a single editor or combine several without installing the Office workspace.
 
 ## The products
 
-| App                                                                      | Try it in the browser                                                                          | Resources                                                                                                         |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| [**Word**](https://christophervr.github.io/ooxml/apps/word/)             | Review tracked changes, add comments and format tables in a `.docx` file.                      | [Demo](https://christophervr.github.io/ooxml/docx/demo/) · [Guide](https://christophervr.github.io/ooxml/docx/)   |
-| [**Excel**](https://christophervr.github.io/ooxml/apps/excel/)           | Recalculate formulas, filter a table and chart `.xlsx` data.                                   | [Demo](https://christophervr.github.io/ooxml/xlsx/demo/) · [Guide](https://christophervr.github.io/ooxml/xlsx/)   |
-| [**PowerPoint**](https://christophervr.github.io/ooxml/apps/powerpoint/) | Arrange shapes, edit slide text and present a `.pptx` deck.                                    | [Demo](https://christophervr.github.io/ooxml/pptx/demo/) · [Guide](https://christophervr.github.io/ooxml/pptx/)   |
-| [**Visio**](https://christophervr.github.io/ooxml/apps/visio/)           | Explore `.vsdx` pages, inspect shape data and edit supported text.                             | [Demo](https://christophervr.github.io/ooxml/visio/demo/) · [Guide](https://christophervr.github.io/ooxml/visio/) |
-| [**OpenTeams**](https://christophervr.github.io/ooxml/apps/teams/)       | Try a channel conversation in two browser panes. Connect your own server for a team workspace. | [Demo](https://christophervr.github.io/ooxml/teams/demo/) · [Guide](https://christophervr.github.io/ooxml/teams/) |
+Select an app name to see its README and examples. The commands below assume an existing React project. [Browse all packages](#packages) for Vue, Angular, Svelte, Solid and plain JavaScript.
+
+| App                                         | What you can do                                    | Install for React                              | In the browser                                                                                                                                                                   |
+| ------------------------------------------- | -------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [**Word**](../viewers/docx/README.md)       | Review changes and format tables in `.docx` files. | `npm install docx-react-viewer`                | [Open](https://christophervr.github.io/ooxml/apps/word/) · [Demo](https://christophervr.github.io/ooxml/docx/demo/) · [Guide](https://christophervr.github.io/ooxml/docx/)       |
+| [**Excel**](../viewers/xlsx/README.md)      | Calculate formulas and chart `.xlsx` data.         | `npm install @christophervr/xlsx-react-viewer` | [Open](https://christophervr.github.io/ooxml/apps/excel/) · [Demo](https://christophervr.github.io/ooxml/xlsx/demo/) · [Guide](https://christophervr.github.io/ooxml/xlsx/)      |
+| [**PowerPoint**](../viewers/pptx/README.md) | Edit and present `.pptx` slide decks.              | `npm install pptx-react-viewer`                | [Open](https://christophervr.github.io/ooxml/apps/powerpoint/) · [Demo](https://christophervr.github.io/ooxml/pptx/demo/) · [Guide](https://christophervr.github.io/ooxml/pptx/) |
+| [**Visio**](../viewers/visio/README.md)     | Inspect shapes and edit text in `.vsdx` drawings.  | `npm install visio-react-viewer`               | [Open](https://christophervr.github.io/ooxml/apps/visio/) · [Demo](https://christophervr.github.io/ooxml/visio/demo/) · [Guide](https://christophervr.github.io/ooxml/visio/)    |
+| [**OpenTeams**](../viewers/teams/README.md) | Chat in two panes or connect your own server.      | `npm install openteams-react-viewer`           | [Open](https://christophervr.github.io/ooxml/apps/teams/) · [Demo](https://christophervr.github.io/ooxml/teams/demo/) · [Guide](https://christophervr.github.io/ooxml/teams/)    |
 
 **Microsoft Office compatibility** is a goal we track feature by feature. Word and Excel are stable, Visio and OpenTeams are in beta, and PowerPoint is awaiting assessment under the [stability policy](../docs/project/stability.md). Check [known gaps](../docs/project/parity-checklist.md) before relying on a particular feature.
 
@@ -48,7 +52,29 @@ Open a sample directly in its editor or [browse and download all twelve files](h
 
 ## Quick start
 
+### Embed a Word editor in React
+
+In a React 18 or newer project, install the [Word package](../viewers/docx/README.md). It exports both the editor and the function that creates a blank document.
+
+```bash
+npm install docx-react-viewer
+```
+
+```tsx
+import { useState } from 'react';
+import { createDocument, WordEditor } from 'docx-react-viewer';
+
+export function Editor() {
+	const [model, setModel] = useState(() => createDocument());
+	return <WordEditor className="word" documentModel={model} onDocumentChange={setModel} />;
+}
+```
+
+Give the editor room to display the page with `.word { height: 80vh; }` in your stylesheet. See the [React example](../viewers/docx/packages/react/README.md#quick-start) to open and save files.
+
 ### Read a Word document in Node.js
+
+For scripts and backend services, install `ooxml-core` once and import the formats you need. It runs without a browser or a viewer package.
 
 ```bash
 npm install ooxml-core
@@ -68,24 +94,6 @@ await writeFile('copy.docx', await document.save());
 
 The [core guide](../src/core#readme) also covers workbooks, presentations, diagrams, signatures and file comparison.
 
-### Embed a Word editor in React
-
-In a React 18 or newer project, install the [Word binding](https://christophervr.github.io/ooxml/docx/frameworks/react).
-
-```bash
-npm install docx-react-viewer
-```
-
-```tsx
-import { useState } from 'react';
-import { createDocument, WordEditor } from 'docx-react-viewer';
-
-export function Editor() {
-	const [model, setModel] = useState(() => createDocument());
-	return <WordEditor documentModel={model} onDocumentChange={setModel} />;
-}
-```
-
 ### Connect an MCP client
 
 Install [`ooxml-mcp`](../mcp#readme) and the format servers you need. This example enables all four formats. Replace the example path with the document folder you want the client to use.
@@ -97,15 +105,17 @@ npx ooxml-tools --root /path/to/documents
 
 ## Packages
 
-Each framework link opens its package on npm. The product names link to setup instructions and examples. PowerPoint supports five bindings. The other four products also support Solid.
+Each framework link opens a separate npm package. All five products support React, Vue, Angular, Svelte and plain JavaScript. Word, Excel, Visio and OpenTeams also support Solid. For example, use `npm install xlsx-vue-viewer` for an Excel grid in Vue or `npm install visio-vanilla-viewer` for a diagram in plain JavaScript. Follow the product link for code examples and required peer dependencies, including [PowerPoint’s React dependencies](../viewers/pptx/packages/react/README.md#install).
 
-| Product                              | Editor packages                                                                                                                                                                                                                                                                                                                                                                                        | Core or server                                                                       | MCP                                                                  |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| [Word](../viewers/docx#readme)       | [React](https://www.npmjs.com/package/docx-react-viewer) · [Vue](https://www.npmjs.com/package/docx-vue-viewer) · [Angular](https://www.npmjs.com/package/docx-angular-viewer) · [Svelte](https://www.npmjs.com/package/docx-svelte-viewer) · [Solid](https://www.npmjs.com/package/docx-solid-viewer) · [Vanilla JS](https://www.npmjs.com/package/docx-vanilla-viewer)                               | [`docx-core`](https://www.npmjs.com/package/docx-core)                               | [`docx-viewer-mcp`](https://www.npmjs.com/package/docx-viewer-mcp)   |
-| [Excel](../viewers/xlsx#readme)      | [React](https://www.npmjs.com/package/@christophervr/xlsx-react-viewer) · [Vue](https://www.npmjs.com/package/xlsx-vue-viewer) · [Angular](https://www.npmjs.com/package/xlsx-angular-viewer) · [Svelte](https://www.npmjs.com/package/xlsx-svelte-viewer) · [Solid](https://www.npmjs.com/package/xlsx-solid-viewer) · [Vanilla JS](https://www.npmjs.com/package/xlsx-vanilla-viewer)                | [`@christophervr/xlsx-core`](https://www.npmjs.com/package/@christophervr/xlsx-core) | [`xlsx-viewer-mcp`](https://www.npmjs.com/package/xlsx-viewer-mcp)   |
-| [PowerPoint](../viewers/pptx#readme) | [React](https://www.npmjs.com/package/pptx-react-viewer) · [Vue](https://www.npmjs.com/package/pptx-vue-viewer) · [Angular](https://www.npmjs.com/package/pptx-angular-viewer) · [Svelte](https://www.npmjs.com/package/pptx-svelte-viewer) · [Vanilla JS](https://www.npmjs.com/package/pptx-vanilla-viewer)                                                                                          | [`pptx-viewer-core`](https://www.npmjs.com/package/pptx-viewer-core)                 | [`pptx-viewer-mcp`](https://www.npmjs.com/package/pptx-viewer-mcp)   |
-| [Visio](../viewers/visio#readme)     | [React](https://www.npmjs.com/package/visio-react-viewer) · [Vue](https://www.npmjs.com/package/visio-vue-viewer) · [Angular](https://www.npmjs.com/package/visio-angular-viewer) · [Svelte](https://www.npmjs.com/package/visio-svelte-viewer) · [Solid](https://www.npmjs.com/package/visio-solid-viewer) · [Vanilla JS](https://www.npmjs.com/package/visio-vanilla-viewer)                         | [`visio-core`](https://www.npmjs.com/package/visio-core)                             | [`visio-viewer-mcp`](https://www.npmjs.com/package/visio-viewer-mcp) |
-| [OpenTeams](../viewers/teams#readme) | [React](https://www.npmjs.com/package/openteams-react-viewer) · [Vue](https://www.npmjs.com/package/openteams-vue-viewer) · [Angular](https://www.npmjs.com/package/openteams-angular-viewer) · [Svelte](https://www.npmjs.com/package/openteams-svelte-viewer) · [Solid](https://www.npmjs.com/package/openteams-solid-viewer) · [Vanilla JS](https://www.npmjs.com/package/openteams-vanilla-viewer) | [`openteams-server`](https://www.npmjs.com/package/openteams-server)                 | N/A                                                                  |
+The **Core or server** and **MCP** columns list separate tools for processing files without an editor, hosting OpenTeams or connecting an AI client. You can skip them when embedding an editor.
+
+| Product                                 | Editor packages                                                                                                                                                                                                                                                                                                                                                                                        | Core or server                                                                       | MCP                                                                  |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| [Word](../viewers/docx/README.md)       | [React](https://www.npmjs.com/package/docx-react-viewer) · [Vue](https://www.npmjs.com/package/docx-vue-viewer) · [Angular](https://www.npmjs.com/package/docx-angular-viewer) · [Svelte](https://www.npmjs.com/package/docx-svelte-viewer) · [Solid](https://www.npmjs.com/package/docx-solid-viewer) · [Vanilla JS](https://www.npmjs.com/package/docx-vanilla-viewer)                               | [`docx-core`](https://www.npmjs.com/package/docx-core)                               | [`docx-viewer-mcp`](https://www.npmjs.com/package/docx-viewer-mcp)   |
+| [Excel](../viewers/xlsx/README.md)      | [React](https://www.npmjs.com/package/@christophervr/xlsx-react-viewer) · [Vue](https://www.npmjs.com/package/xlsx-vue-viewer) · [Angular](https://www.npmjs.com/package/xlsx-angular-viewer) · [Svelte](https://www.npmjs.com/package/xlsx-svelte-viewer) · [Solid](https://www.npmjs.com/package/xlsx-solid-viewer) · [Vanilla JS](https://www.npmjs.com/package/xlsx-vanilla-viewer)                | [`@christophervr/xlsx-core`](https://www.npmjs.com/package/@christophervr/xlsx-core) | [`xlsx-viewer-mcp`](https://www.npmjs.com/package/xlsx-viewer-mcp)   |
+| [PowerPoint](../viewers/pptx/README.md) | [React](https://www.npmjs.com/package/pptx-react-viewer) · [Vue](https://www.npmjs.com/package/pptx-vue-viewer) · [Angular](https://www.npmjs.com/package/pptx-angular-viewer) · [Svelte](https://www.npmjs.com/package/pptx-svelte-viewer) · [Vanilla JS](https://www.npmjs.com/package/pptx-vanilla-viewer)                                                                                          | [`pptx-viewer-core`](https://www.npmjs.com/package/pptx-viewer-core)                 | [`pptx-viewer-mcp`](https://www.npmjs.com/package/pptx-viewer-mcp)   |
+| [Visio](../viewers/visio/README.md)     | [React](https://www.npmjs.com/package/visio-react-viewer) · [Vue](https://www.npmjs.com/package/visio-vue-viewer) · [Angular](https://www.npmjs.com/package/visio-angular-viewer) · [Svelte](https://www.npmjs.com/package/visio-svelte-viewer) · [Solid](https://www.npmjs.com/package/visio-solid-viewer) · [Vanilla JS](https://www.npmjs.com/package/visio-vanilla-viewer)                         | [`visio-core`](https://www.npmjs.com/package/visio-core)                             | [`visio-viewer-mcp`](https://www.npmjs.com/package/visio-viewer-mcp) |
+| [OpenTeams](../viewers/teams/README.md) | [React](https://www.npmjs.com/package/openteams-react-viewer) · [Vue](https://www.npmjs.com/package/openteams-vue-viewer) · [Angular](https://www.npmjs.com/package/openteams-angular-viewer) · [Svelte](https://www.npmjs.com/package/openteams-svelte-viewer) · [Solid](https://www.npmjs.com/package/openteams-solid-viewer) · [Vanilla JS](https://www.npmjs.com/package/openteams-vanilla-viewer) | [`openteams-server`](https://www.npmjs.com/package/openteams-server)                 | N/A                                                                  |
 
 - [`ooxml-core`](https://www.npmjs.com/package/ooxml-core) reads, edits, validates and writes Office files without a DOM.
 - [`ooxml-ui`](https://www.npmjs.com/package/ooxml-ui) provides the editors and shared web components. The framework packages include it.

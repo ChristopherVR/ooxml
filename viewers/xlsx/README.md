@@ -1,31 +1,50 @@
-# xlsx-viewer
+<div align="center">
 
-**An Excel spreadsheet editor that runs entirely in the browser: one `<xlsx-editor>` web component over one workbook model, with thin packages for React, Vue, Angular, Svelte, Solid and plain JavaScript.**
-For web applications that need to open, edit, calculate and save workbooks without a server or an Office install.
+# Excel viewer and editor
 
-[Live demo](https://christophervr.github.io/ooxml/xlsx/demo/) · [Docs](https://christophervr.github.io/ooxml/xlsx/) · [Samples](https://christophervr.github.io/ooxml/samples/) · [Packages](#packages) · [Changelog](CHANGELOG.md)
+**Edit spreadsheets in the browser. Change a value and see formulas and charts update together.**
 
-[![The Excel editor in use: selecting a range, inserting a column chart, adding a SUM formula and changing values while the chart and the total update](../../docs/xlsx/public/hero-editor.gif)](https://christophervr.github.io/ooxml/apps/excel/)
+[![CI](https://github.com/ChristopherVR/ooxml/actions/workflows/ci.yml/badge.svg)](https://github.com/ChristopherVR/ooxml/actions/workflows/ci.yml)
+[![@christophervr/xlsx-react-viewer on npm](https://img.shields.io/npm/v/%40christophervr%2Fxlsx-react-viewer?label=%40christophervr%2Fxlsx-react-viewer)](https://www.npmjs.com/package/@christophervr/xlsx-react-viewer)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+[**Open Excel**](https://christophervr.github.io/ooxml/apps/excel/) · [**Try a sample**](#samples) · [**Packages**](#packages) · [**Quick start**](#quick-start) · [**Live demo**](https://christophervr.github.io/ooxml/xlsx/demo/) · [**Docs**](https://christophervr.github.io/ooxml/xlsx/) · [**Changelog**](CHANGELOG.md)
+
+<a href="https://christophervr.github.io/ooxml/apps/excel/?sample=financial-model">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="../../samples/thumbnails/financial-model.webp">
+    <img src="../../docs/xlsx/public/hero-editor.gif" width="900" alt="Adding a chart and a SUM formula, then changing the values in Excel">
+  </picture>
+</a>
+
+[OOXML Office](../../.github/README.md) · [Word](../docx/README.md) · **Excel** · [PowerPoint](../pptx/README.md) · [Visio](../visio/README.md) · [OpenTeams](../teams/README.md)
+
+</div>
 
 ## Packages
 
-| Package                                                     | Framework | npm                                                                   | What it is                                           |
-| ----------------------------------------------------------- | --------- | --------------------------------------------------------------------- | ---------------------------------------------------- |
-| [`@christophervr/xlsx-react-viewer`](packages/react#readme) | React     | [npm](https://www.npmjs.com/package/@christophervr/xlsx-react-viewer) | `SpreadsheetEditor` component.                       |
-| [`xlsx-vue-viewer`](packages/vue#readme)                    | Vue 3     | [npm](https://www.npmjs.com/package/xlsx-vue-viewer)                  | `SpreadsheetEditor` component.                       |
-| [`xlsx-angular-viewer`](packages/angular#readme)            | Angular   | [npm](https://www.npmjs.com/package/xlsx-angular-viewer)              | `SpreadsheetEditorComponent` standalone component.   |
-| [`xlsx-svelte-viewer`](packages/svelte#readme)              | Svelte 5  | [npm](https://www.npmjs.com/package/xlsx-svelte-viewer)               | Default-export component, helpers in `/runtime`.     |
-| [`xlsx-solid-viewer`](packages/solid#readme)                | Solid     | [npm](https://www.npmjs.com/package/xlsx-solid-viewer)                | `SpreadsheetEditor` component.                       |
-| [`xlsx-vanilla-viewer`](packages/vanilla#readme)            | None      | [npm](https://www.npmjs.com/package/xlsx-vanilla-viewer)              | `mountEditor` and the plain `<xlsx-editor>` element. |
-| [`@christophervr/xlsx-core`](packages/core#readme)          | Headless  | [npm](https://www.npmjs.com/package/@christophervr/xlsx-core)         | The workbook model for Node.js, workers and scripts. |
-| [`xlsx-viewer-mcp`](mcp#readme)                             | Headless  | [npm](https://www.npmjs.com/package/xlsx-viewer-mcp)                  | MCP server with Excel tools for AI agents.           |
+**Install one package for your framework.** Each package includes the spreadsheet editor and workbook API. For React, keep the `@christophervr/` prefix in both the install command and the import. The other five viewer packages use unscoped names.
 
-Each editor package bundles the editor, depends on `@christophervr/xlsx-core`, `ooxml-core` and `ooxml-ui`, and re-exports the model API, so an application needs one install. The Excel packages keep the `@christophervr` scope because the unscoped names belong to others.
+| Framework guide                                | Install                                        | Component or function        | Registry                                                              |
+| ---------------------------------------------- | ---------------------------------------------- | ---------------------------- | --------------------------------------------------------------------- |
+| [React 18+](packages/react/README.md)          | `npm install @christophervr/xlsx-react-viewer` | `SpreadsheetEditor`          | [npm](https://www.npmjs.com/package/@christophervr/xlsx-react-viewer) |
+| [Vue 3.5+](packages/vue/README.md)             | `npm install xlsx-vue-viewer`                  | `SpreadsheetEditor`          | [npm](https://www.npmjs.com/package/xlsx-vue-viewer)                  |
+| [Angular 19+](packages/angular/README.md)      | `npm install xlsx-angular-viewer`              | `SpreadsheetEditorComponent` | [npm](https://www.npmjs.com/package/xlsx-angular-viewer)              |
+| [Svelte 5](packages/svelte/README.md)          | `npm install xlsx-svelte-viewer`               | `XlsxEditor`                 | [npm](https://www.npmjs.com/package/xlsx-svelte-viewer)               |
+| [Solid 1.9](packages/solid/README.md)          | `npm install xlsx-solid-viewer`                | `SpreadsheetEditor`          | [npm](https://www.npmjs.com/package/xlsx-solid-viewer)                |
+| [Plain JavaScript](packages/vanilla/README.md) | `npm install xlsx-vanilla-viewer`              | `mountEditor`                | [npm](https://www.npmjs.com/package/xlsx-vanilla-viewer)              |
+
+### Excel without the editor
+
+- [`@christophervr/xlsx-core`](https://www.npmjs.com/package/@christophervr/xlsx-core) lets you read and write workbooks in a script or worker. See the [core examples](packages/core/README.md).
+- [`xlsx-viewer-mcp`](https://www.npmjs.com/package/xlsx-viewer-mcp) gives an MCP client access to Excel tools. See [server setup](mcp/README.md).
 
 ## Quick start
 
+Start with a blank workbook in React 18 or newer. Add `.sheet { height: 80vh; }` to your stylesheet, enter a formula and download the result.
+
 ```bash
-npm install @christophervr/xlsx-react-viewer react
+npm install @christophervr/xlsx-react-viewer
 ```
 
 ```tsx
@@ -37,13 +56,25 @@ export function Budget() {
 	return (
 		<>
 			<button onClick={() => void editor.current?.download('Budget.xlsx')}>Download</button>
-			<SpreadsheetEditor ref={editor} src="/files/budget.xlsx" className="sheet" />
+			<SpreadsheetEditor ref={editor} className="sheet" />
 		</>
 	);
 }
 ```
 
-Give `.sheet` a height in your CSS; the grid fills it. Every framework has the same shape: the same props (`workbook`, `bytes`, `src`, `fileName`, `readOnly`, `locale`, ...), the same events in that framework's style and the same handle (`load`, `save`, `saveBytes`, `download`, ...). See each [package's README](#packages) and the [bindings guide](https://christophervr.github.io/ooxml/xlsx/bindings).
+To open an existing workbook, pass a URL in `src`, file contents in `bytes` or a model in `workbook`. Use `saveBytes()` on the editor ref to send the result to your own storage. See the [bindings guide](../../docs/xlsx/bindings.md).
+
+## Samples
+
+Choose a sample to open it in Excel, or [download the files](https://christophervr.github.io/ooxml/samples/) to try in your own app.
+
+<table>
+<tr>
+<td align="center" width="33%"><a href="https://christophervr.github.io/ooxml/apps/excel/?sample=financial-model"><img alt="Five-year financial model in Excel" src="../../samples/thumbnails/financial-model.webp"><br><strong>Five-year financial model</strong></a></td>
+<td align="center" width="33%"><a href="https://christophervr.github.io/ooxml/apps/excel/?sample=sales-analysis"><img alt="Sales analysis in Excel" src="../../samples/thumbnails/sales-analysis.webp"><br><strong>Sales analysis</strong></a></td>
+<td align="center" width="33%"><a href="https://christophervr.github.io/ooxml/apps/excel/?sample=operations-tracker"><img alt="Operations tracker in Excel" src="../../samples/thumbnails/operations-tracker.webp"><br><strong>Operations tracker</strong></a></td>
+</tr>
+</table>
 
 ## Features
 
@@ -51,22 +82,18 @@ Give `.sheet` a height in your CSS; the grid fills it. Every framework has the s
 - **Formulas:** more than 500 functions with dynamic arrays, `LET` and `LAMBDA`; automatic or manual and iterative calculation. Each formula has a work budget, and a slow calculation on open runs in a worker.
 - **Formatting:** fonts, fills, borders, number formats, merged cells, tables, outline groups, data validation and conditional formatting with colour scales, data bars and icon sets.
 - **Objects:** charts drawn from live values with Chart Design and a Format pane, SmartArt, shapes, pictures, sparklines, worksheet PivotTables, slicers, form controls linked to cells, and ink from the Draw tab.
-- **Files:** `.xlsx`, `.xlsm` (macros never run, kept on save), `.xltx`, password-protected workbooks, legacy `.xls` (read; saved as `.xlsx`) and `.csv`.
+- **Files:** `.xlsx`, `.xlsm` (macros require Enable Content), `.xltx`, password-protected workbooks, legacy `.xls` and `.xlsb` (saved as `.xlsx`), `.ods`, `.fods` and `.csv`.
 - **Collaboration:** optional real-time co-editing between tabs or through a y-websocket compatible server you run ([collaboration](../../docs/xlsx/collaboration.md)).
 - **Your storage:** `storage` and `fileProviders` send File > Save and Open to your backend, OneDrive or your own cloud places ([OneDrive](../../docs/xlsx/onedrive.md)).
 - **Accessibility and languages:** F6 regions, Excel's shortcuts, a grid that reads as a table, forced-colours support; interface in English, French, German, Spanish and Simplified Chinese.
 
 ## Status and limits
 
-Excel is **Stable** under the [stability policy](../../docs/project/stability.md): a frozen API under semver, a [preservation guarantee](../../docs/xlsx/preservation.md), a written feature list and native Excel save and reopen checks. It does not match Microsoft Excel feature for feature: `.xlsb` and `.ods` do not open, external links, data connections and Power Query are kept but never refreshed, PivotTables from external or OLAP sources are not editable, ink has no Ink to Math, and older OLE objects show as placeholders. See [features and limitations](../../docs/xlsx/features.md) and the [parity checklist](../../docs/project/parity-checklist.md).
+Excel is **Stable** under the [stability policy](../../docs/project/stability.md): a frozen API under semver, a [preservation guarantee](../../docs/xlsx/preservation.md), a written feature list and native Excel save and reopen checks. Importing `.xlsb`, `.ods` or `.fods` can drop charts and validation rules. Check the load notices before saving. Power Query stays inactive, PivotTables from external or OLAP sources are read-only, ink has no Ink to Math, and older OLE objects appear as placeholders. See [features and limitations](../../docs/xlsx/features.md) and the [parity checklist](../../docs/project/parity-checklist.md).
 
 ## Privacy and network use
 
 Workbooks open, calculate, edit and save on the device, and nothing collects analytics or telemetry. The editor loads workers and on-demand code (languages, chart, PivotTable, picture and shape tools) from the page's own origin, downloads fonts only when the reader or the host (`googleFonts`) turns that on, registers font files the host supplies (`fonts`) without fetching anything unless an entry is a URL the host names, and otherwise contacts only destinations the host configures (`src`, `collaboration`, `fileProviders`, `imageProvider`, `customization.dataSources`, and the `customization.proofing` Spelling, Thesaurus and Translate providers, which receive text only after the reader starts the command; `customization.account` and `customization.help` links open only when clicked) or a sharing server the reader types in File > Share. Typing `@` in a comment asks only the host's `customization.people` provider, when there is one. See [PRIVACY.md](../../PRIVACY.md#word-excel-and-visio).
-
-## Samples
-
-Sample files to try: https://christophervr.github.io/ooxml/samples/
 
 ## Documentation
 

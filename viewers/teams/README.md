@@ -2,78 +2,89 @@
 
 # OpenTeams
 
-**An open-source team workspace on the server you run: channels and chat, presence and WebRTC meetings, as one web component with a thin binding for your framework.**
+**Add channels, chat and video calls to your app. Try a local conversation or connect a server you run.**
 
-For teams and products that want chat and calls they host themselves, with no hosted service in between.
-
-[![npm](https://img.shields.io/npm/v/openteams-react-viewer.svg?label=openteams-react-viewer)](https://www.npmjs.com/package/openteams-react-viewer)
-[![npm](https://img.shields.io/npm/v/openteams-server.svg?label=openteams-server)](https://www.npmjs.com/package/openteams-server)
+[![CI](https://github.com/ChristopherVR/ooxml/actions/workflows/ci.yml/badge.svg)](https://github.com/ChristopherVR/ooxml/actions/workflows/ci.yml)
+[![openteams-react-viewer on npm](https://img.shields.io/npm/v/openteams-react-viewer?label=openteams-react-viewer)](https://www.npmjs.com/package/openteams-react-viewer)
+[![openteams-server on npm](https://img.shields.io/npm/v/openteams-server?label=openteams-server)](https://www.npmjs.com/package/openteams-server)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![status: beta](https://img.shields.io/badge/status-beta-orange.svg)](../../docs/project/stability.md)
 
-[**Live demo**](https://christophervr.github.io/ooxml/teams/demo/) &middot;
-[**Docs**](https://christophervr.github.io/ooxml/teams/) &middot;
-[**Samples**](https://christophervr.github.io/ooxml/samples/) &middot;
-[**Packages**](#packages) &middot;
-[**Changelog**](CHANGELOG.md)
+[**Open the workspace**](https://christophervr.github.io/ooxml/apps/teams/) · [**Try chat**](#samples) · [**Packages**](#packages) · [**Quick start**](#quick-start) · [**Live demo**](https://christophervr.github.io/ooxml/teams/demo/) · [**Docs**](https://christophervr.github.io/ooxml/teams/) · [**Changelog**](CHANGELOG.md)
 
-[![OpenTeams in use: posting two messages in a channel and reacting to one](../../docs/teams/public/hero-workspace.gif)](https://christophervr.github.io/ooxml/apps/teams/)
+<a href="https://christophervr.github.io/ooxml/apps/teams/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="../../docs/teams/public/hero-workspace.webp">
+    <img src="../../docs/teams/public/hero-workspace.gif" width="900" alt="Posting messages and reacting in an OpenTeams channel">
+  </picture>
+</a>
+
+[OOXML Office](../../.github/README.md) · [Word](../docx/README.md) · [Excel](../xlsx/README.md) · [PowerPoint](../pptx/README.md) · [Visio](../visio/README.md) · **OpenTeams**
 
 </div>
 
-OpenTeams is in **beta**. It is not Microsoft Teams and is not affiliated with Microsoft, and it
-has no end-to-end encryption: your server can read chat and files.
+**Beta.** OpenTeams is independent of Microsoft and does not connect to Microsoft Teams. Chat and files have no end-to-end encryption. Your server can read them.
 
 ## Packages
 
-Seven packages are published, each versioned on its own. The names are `openteams-*` because the
-plain `openteams` npm name belongs to an unrelated project.
+**Install one package for your framework.** Each package includes the workspace UI and a client API for building your own interface. Use one OpenTeams package per page. Local mode works across tabs of the same browser without a server.
 
-| Package                                                                              | Framework     | What it is                                                                                      |
-| ------------------------------------------------------------------------------------ | ------------- | ----------------------------------------------------------------------------------------------- |
-| [`openteams-react-viewer`](https://www.npmjs.com/package/openteams-react-viewer)     | React 18+     | `<Teams>` component and `useTeams` hooks ([README](packages/react)).                            |
-| [`openteams-vue-viewer`](https://www.npmjs.com/package/openteams-vue-viewer)         | Vue 3.4+      | `<Teams>` component and `useTeams` composable ([README](packages/vue)).                         |
-| [`openteams-angular-viewer`](https://www.npmjs.com/package/openteams-angular-viewer) | Angular 17+   | `<teams-workspace>` standalone component and `TeamsService` ([README](packages/angular)).       |
-| [`openteams-svelte-viewer`](https://www.npmjs.com/package/openteams-svelte-viewer)   | Svelte 5      | `Teams.svelte` and the `teamsStore` store ([README](packages/svelte)).                          |
-| [`openteams-solid-viewer`](https://www.npmjs.com/package/openteams-solid-viewer)     | SolidJS 1.9   | `Teams(props)` and `createTeamsClient` ([README](packages/solid)).                              |
-| [`openteams-vanilla-viewer`](https://www.npmjs.com/package/openteams-vanilla-viewer) | none          | `mountTeams()`, the plain `<teams-app>` element and `createTeams` ([README](packages/vanilla)). |
-| [`openteams-server`](https://www.npmjs.com/package/openteams-server)                 | Node.js 22.3+ | The reference server: sync, signaling, files and accounts ([README](server)).                   |
+| Framework guide                                | Install                                | Component or function     | Registry                                                      |
+| ---------------------------------------------- | -------------------------------------- | ------------------------- | ------------------------------------------------------------- |
+| [React 18+](packages/react/README.md)          | `npm install openteams-react-viewer`   | `Teams`                   | [npm](https://www.npmjs.com/package/openteams-react-viewer)   |
+| [Vue 3.4+](packages/vue/README.md)             | `npm install openteams-vue-viewer`     | `Teams`                   | [npm](https://www.npmjs.com/package/openteams-vue-viewer)     |
+| [Angular 17+](packages/angular/README.md)      | `npm install openteams-angular-viewer` | `TeamsWorkspaceComponent` | [npm](https://www.npmjs.com/package/openteams-angular-viewer) |
+| [Svelte 5](packages/svelte/README.md)          | `npm install openteams-svelte-viewer`  | `Teams`                   | [npm](https://www.npmjs.com/package/openteams-svelte-viewer)  |
+| [Solid 1.9](packages/solid/README.md)          | `npm install openteams-solid-viewer`   | `Teams`                   | [npm](https://www.npmjs.com/package/openteams-solid-viewer)   |
+| [Plain JavaScript](packages/vanilla/README.md) | `npm install openteams-vanilla-viewer` | `mountTeams`              | [npm](https://www.npmjs.com/package/openteams-vanilla-viewer) |
 
-Each binding brings [`ooxml-core`](https://www.npmjs.com/package/ooxml-core) (the workspace logic,
-`ooxml-core/teams`), [`ooxml-ui`](https://www.npmjs.com/package/ooxml-ui) (`<teams-app>`) and
-`lit`. Use one binding per page, and the bindings and server of the same major version.
+For a shared deployment, run [`openteams-server`](https://www.npmjs.com/package/openteams-server) separately on Node.js 22.3 or newer. Use the same major version as the client. The [server guide](server/README.md) covers accounts, sync, call signaling and file storage.
 
 ## Quick start
 
+In React 18 or newer, start a local workspace. Open the page in two tabs of the same browser to see messages sync between them.
+
 ```bash
 npm install openteams-react-viewer
-npx openteams-server --insecure-dev     # local development only: no accounts, 127.0.0.1:8787
 ```
 
 ```tsx
 import { Teams } from 'openteams-react-viewer';
 
-const config = {
-	mode: 'server' as const,
-	syncUrl: 'ws://127.0.0.1:8787/sync',
-	signalingUrl: 'ws://127.0.0.1:8787/signal',
-	iceServers: [], // add your STUN and TURN servers for calls across networks
-};
+const config = { mode: 'local' as const, iceServers: [] };
 
 export function Workspace() {
 	return (
-		<div style={{ height: '100vh' }}>
+		<div style={{ height: '80vh' }}>
 			<Teams workspaceId="acme" userName="Ada" config={config} />
 		</div>
 	);
 }
 ```
 
-Every framework has the same shape: the same props and events, plus a raw hook over the same
-client for building your own UI. See each package's README above, or the
-[framework guides](https://christophervr.github.io/ooxml/teams/frameworks/react). For a real
-deployment (accounts, session secret, origins, TLS) start from the
-[server README](server/README.md#install-and-run).
+### Connect to a server
+
+For local development, start the reference server in a second terminal. This mode runs on loopback without accounts.
+
+```bash
+npx openteams-server --insecure-dev
+```
+
+Replace the local `config` above to connect to that server.
+
+```ts
+const config = {
+	mode: 'server' as const,
+	syncUrl: 'ws://127.0.0.1:8787/sync',
+	signalingUrl: 'ws://127.0.0.1:8787/signal',
+	iceServers: [],
+};
+```
+
+For other devices, follow the [deployment guide](server/README.md#deploying) to configure accounts, allowed origins and TLS. Use your server's `wss://` URLs and supply your own STUN and TURN servers for calls across networks.
+
+## Samples
+
+Open [Ada in Vue](https://christophervr.github.io/ooxml/teams/demo-vue/?name=Ada&room=acme) and [Bob in Svelte](https://christophervr.github.io/ooxml/teams/demo-svelte/?name=Bob&room=acme) in separate tabs of the same browser. Post a message as Ada, then reply as Bob. Both demos share the `acme` room in local mode. [Try another framework](../../docs/teams/demos.md).
 
 ## Features
 
@@ -113,10 +124,6 @@ mode stays in the browser. Calls use Google's public STUN server unless you set 
 your own servers, or `[]`), and a website tab loads the URL a member added. The reference server
 makes no outbound requests, and nothing collects analytics or telemetry. See
 [PRIVACY.md](../../PRIVACY.md#teams-ooxml-coreteams-ooxml-uiteams-the-openteams--packages).
-
-## Samples
-
-Sample files to try: https://christophervr.github.io/ooxml/samples/
 
 ## Documentation
 

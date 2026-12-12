@@ -1,27 +1,47 @@
-# Visio for the web
+<div align="center">
 
-**View and edit Visio drawings in the browser from React, Vue, Angular, Svelte, Solid or plain JavaScript: one SVG renderer, one `<visio-viewer>` element, and nothing uploaded.** For web apps that need to open, review or lightly edit `.vsdx` diagrams without Microsoft Visio installed, and for Node or agent workflows that read and change them.
+# Visio viewer and editor
 
-[Live demo](https://christophervr.github.io/ooxml/visio/demo/) · [Docs](https://christophervr.github.io/ooxml/visio/) · [Samples](https://christophervr.github.io/ooxml/samples/) · [Packages](#packages) · [Changelog](CHANGELOG.md)
+**Explore Visio drawings in the browser. Follow connectors, inspect shape data and edit diagram text.**
 
-[![The Visio editor in use: selecting a shape in a cross-functional flowchart, zooming in, scrolling and opening another page](../../docs/visio/public/hero-viewer.gif)](https://christophervr.github.io/ooxml/apps/visio/?sample=order-to-delivery-flowchart)
+[![CI](https://github.com/ChristopherVR/ooxml/actions/workflows/ci.yml/badge.svg)](https://github.com/ChristopherVR/ooxml/actions/workflows/ci.yml)
+[![visio-react-viewer on npm](https://img.shields.io/npm/v/visio-react-viewer?label=visio-react-viewer)](https://www.npmjs.com/package/visio-react-viewer)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+[**Open Visio**](https://christophervr.github.io/ooxml/apps/visio/) · [**Try a sample**](#samples) · [**Packages**](#packages) · [**Quick start**](#quick-start) · [**Live demo**](https://christophervr.github.io/ooxml/visio/demo/) · [**Docs**](https://christophervr.github.io/ooxml/visio/) · [**Changelog**](CHANGELOG.md)
+
+<a href="https://christophervr.github.io/ooxml/apps/visio/?sample=order-to-delivery-flowchart">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="../../docs/visio/public/hero-viewer.webp">
+    <img src="../../docs/visio/public/hero-viewer.gif" width="900" alt="Selecting a flowchart shape, zooming in and changing pages in Visio">
+  </picture>
+</a>
+
+[OOXML Office](../../.github/README.md) · [Word](../docx/README.md) · [Excel](../xlsx/README.md) · [PowerPoint](../pptx/README.md) · **Visio** · [OpenTeams](../teams/README.md)
+
+</div>
 
 ## Packages
 
-| Package                                    | Framework        | npm                                                       | What it is                                                          |
-| ------------------------------------------ | ---------------- | --------------------------------------------------------- | ------------------------------------------------------------------- |
-| [`visio-react-viewer`](packages/react)     | React 18+        | [npm](https://www.npmjs.com/package/visio-react-viewer)   | `forwardRef` component, `useVisioViewerState`, building blocks.     |
-| [`visio-vue-viewer`](packages/vue)         | Vue 3.5+         | [npm](https://www.npmjs.com/package/visio-vue-viewer)     | Component with emits, an exposed handle and composables.            |
-| [`visio-angular-viewer`](packages/angular) | Angular 21 or 22 | [npm](https://www.npmjs.com/package/visio-angular-viewer) | Standalone component with inputs, outputs and a state signal.       |
-| [`visio-svelte-viewer`](packages/svelte)   | Svelte 5         | [npm](https://www.npmjs.com/package/visio-svelte-viewer)  | Component with exported handle methods and a state store.           |
-| [`visio-solid-viewer`](packages/solid)     | `solid-js` 1.9   | [npm](https://www.npmjs.com/package/visio-solid-viewer)   | Component with a `viewerRef` and state accessors.                   |
-| [`visio-vanilla-viewer`](packages/vanilla) | None             | [npm](https://www.npmjs.com/package/visio-vanilla-viewer) | `mountViewer` and the `<visio-viewer>` element.                     |
-| [`visio-core`](packages/core)              | None (DOM-free)  | [npm](https://www.npmjs.com/package/visio-core)           | Parse, create and edit drawings in Node, browsers and workers.      |
-| [`visio-viewer-mcp`](mcp)                  | Node.js          | [npm](https://www.npmjs.com/package/visio-viewer-mcp)     | MCP tools that let an agent inspect and edit `.vsdx` in one folder. |
+**Install one package for your framework.** Each package includes the viewer, its browser workers and the drawing API. Set `readOnly` to let people explore a drawing without changing it.
 
-Each viewer package is self-contained: it ships the shared viewer, its adapter and both browser workers, re-exports the `visio-core` API, and installs `ooxml-core`, `ooxml-ui` and `emf-converter`. The logic lives in the core's [`visio` area](../../src/core/visio/README.md) and the element in `ooxml-ui/visio` (`src/ui/src/visio`); this folder holds the thin framework adapters, the docs site and the package build.
+| Framework guide                                | Install                            | Component or function  | Registry                                                  |
+| ---------------------------------------------- | ---------------------------------- | ---------------------- | --------------------------------------------------------- |
+| [React 18+](packages/react/README.md)          | `npm install visio-react-viewer`   | `VisioViewer`          | [npm](https://www.npmjs.com/package/visio-react-viewer)   |
+| [Vue 3.5+](packages/vue/README.md)             | `npm install visio-vue-viewer`     | `VisioViewer`          | [npm](https://www.npmjs.com/package/visio-vue-viewer)     |
+| [Angular 21 or 22](packages/angular/README.md) | `npm install visio-angular-viewer` | `VisioViewerComponent` | [npm](https://www.npmjs.com/package/visio-angular-viewer) |
+| [Svelte 5](packages/svelte/README.md)          | `npm install visio-svelte-viewer`  | `VisioViewer`          | [npm](https://www.npmjs.com/package/visio-svelte-viewer)  |
+| [Solid 1.9](packages/solid/README.md)          | `npm install visio-solid-viewer`   | `VisioViewer`          | [npm](https://www.npmjs.com/package/visio-solid-viewer)   |
+| [Plain JavaScript](packages/vanilla/README.md) | `npm install visio-vanilla-viewer` | `mountViewer`          | [npm](https://www.npmjs.com/package/visio-vanilla-viewer) |
+
+### Visio without the editor
+
+- [`visio-core`](https://www.npmjs.com/package/visio-core) lets you read and write drawings in a script or worker. See the [core examples](packages/core/README.md).
+- [`visio-viewer-mcp`](https://www.npmjs.com/package/visio-viewer-mcp) gives an MCP client access to Visio tools. See [server setup](mcp/README.md).
 
 ## Quick start
+
+In a React 18 or newer project, let the reader choose a local `.vsdx` file. The viewer opens it in the browser.
 
 ```bash
 npm install visio-react-viewer
@@ -43,13 +63,25 @@ export function Diagram() {
 					if (file) await viewer.current?.load(file);
 				}}
 			/>
-			<VisioViewer ref={viewer} showToolbar style={{ height: 600 }} />
+			<VisioViewer ref={viewer} readOnly showToolbar style={{ height: 600 }} />
 		</>
 	);
 }
 ```
 
-Every framework has the same shape: the same properties, the same events and the same handle (`load`, `exportVsdx`, `applyEdits`, `undo` and the rest), in that framework's own idiom. Saving is the application's job: `exportVsdx()` returns `{ bytes, dirty, diagnostics }` and `controller.markClean()` marks them saved, or pass `storage` and File > Save hands you the bytes. Each [package](#packages) README has the quick start for its framework, and each framework has a live demo: [React](https://christophervr.github.io/ooxml/visio/demo-react/), [Vue](https://christophervr.github.io/ooxml/visio/demo-vue/), [Angular](https://christophervr.github.io/ooxml/visio/demo-angular/), [Svelte](https://christophervr.github.io/ooxml/visio/demo-svelte/), [Solid](https://christophervr.github.io/ooxml/visio/demo-solid/) and [vanilla](https://christophervr.github.io/ooxml/visio/demo/).
+For editing, remove `readOnly` and call `exportVsdx()` on the viewer ref. It returns `{ bytes, dirty, diagnostics }`. Call `controller.markClean()` after storing the bytes, or pass `storage` to handle File > Save. See the [React save example](packages/react/README.md#quick-start) and the [bindings guide](../../docs/visio/bindings.md).
+
+## Samples
+
+Choose a sample to open it in Visio, or [download the files](https://christophervr.github.io/ooxml/samples/) to try in your own app.
+
+<table>
+<tr>
+<td align="center" width="33%"><a href="https://christophervr.github.io/ooxml/apps/visio/?sample=order-to-delivery-flowchart"><img alt="Order to delivery flowchart in Visio" src="../../samples/thumbnails/order-to-delivery-flowchart.webp"><br><strong>Order to delivery flowchart</strong></a></td>
+<td align="center" width="33%"><a href="https://christophervr.github.io/ooxml/apps/visio/?sample=platform-architecture"><img alt="Platform architecture in Visio" src="../../samples/thumbnails/platform-architecture.webp"><br><strong>Platform architecture</strong></a></td>
+<td align="center" width="33%"><a href="https://christophervr.github.io/ooxml/apps/visio/?sample=institute-org-chart"><img alt="Institute organisation chart in Visio" src="../../samples/thumbnails/institute-org-chart.webp"><br><strong>Institute organisation chart</strong></a></td>
+</tr>
+</table>
 
 ## Features
 
@@ -78,11 +110,9 @@ The [capability ledger](../../docs/visio/parity.md) separates implemented code, 
 
 Drawings open, render, edit and save on the device; nothing is uploaded, linked pictures and data are never fetched, and nothing collects telemetry. Font downloads (the `googleFonts` element property or the reader's Trust Center toggle) are off by default, the `fonts` option registers only font files the host supplies (fetching nothing but a URL the host names), bundled decoders and stencil tools load only from the app's own origin, and sharing reaches a server only when the host or reader configures one. [PRIVACY.md](../../PRIVACY.md#word-excel-and-visio) lists every request and what is kept on the device.
 
-## Samples
-
-Sample files to try: https://christophervr.github.io/ooxml/samples/
-
 ## Documentation
+
+Try the viewer in [React](https://christophervr.github.io/ooxml/visio/demo-react/), [Vue](https://christophervr.github.io/ooxml/visio/demo-vue/), [Angular](https://christophervr.github.io/ooxml/visio/demo-angular/), [Svelte](https://christophervr.github.io/ooxml/visio/demo-svelte/), [Solid](https://christophervr.github.io/ooxml/visio/demo-solid/) or [plain JavaScript](https://christophervr.github.io/ooxml/visio/demo/).
 
 [Guide](https://christophervr.github.io/ooxml/visio/) · [Getting started](../../docs/visio/getting-started.md) · [Viewer API](../../docs/visio/api.md) · [Bindings](../../docs/visio/bindings.md) · [Framework guides](../../docs/visio/frameworks/) · [Building blocks](../../docs/visio/building-blocks.md) · [Theming](../../docs/visio/theming.md) · [Collaboration](../../docs/visio/collaboration.md) · [OneDrive](../../docs/visio/onedrive.md) · [Architecture](../../docs/visio/architecture.md) · [Capability ledger](../../docs/visio/parity.md) · [Verification record](../../docs/visio/verification.md) · [Corpus setup](../../docs/visio/corpus.md) · [Releasing](../../docs/visio/releasing.md)
 
