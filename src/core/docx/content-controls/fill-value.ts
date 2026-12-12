@@ -49,10 +49,10 @@ export function textRun(source: TextRun | undefined, text: string): TextRun {
 }
 
 /** The run new content is formatted like: the first one with text, else the first plain run. */
-export function baseRun(paragraphs: readonly Paragraph[]): TextRun {
+export function sourceRun(paragraphs: readonly Paragraph[]): TextRun | undefined {
 	const runs = paragraphs.flatMap((paragraph) => paragraph.runs);
 	const plain = (run: TextRun) => !run.fieldChar && run.fieldCode === undefined && !run.image;
-	return textRun(runs.find((run) => plain(run) && run.text) ?? runs.find(plain), '');
+	return runs.find((run) => plain(run) && run.text) ?? runs.find(plain);
 }
 
 /** Paragraph properties that belong to the paragraph itself, not to its formatting. */
@@ -95,6 +95,8 @@ export interface ValueEnvironment {
 	issues: Set<HtmlMergeIssue>;
 	/** The blocks go in a table cell, which cannot hold a table here. */
 	cell: boolean;
+	/** The run new content is formatted like, instead of the control's own (`keepControlFormatting`). */
+	run?: TextRun;
 }
 
 const blank = (text: string) => !text.replace(/ /g, ' ').trim();
@@ -126,7 +128,7 @@ export function valueContent(
 	paragraphs: readonly Paragraph[],
 	env: ValueEnvironment,
 ): ValueContent {
-	const base = baseRun(paragraphs);
+	const base = textRun(env.run ?? sourceRun(paragraphs), '');
 	const host = paragraphs[0] ?? { type: 'paragraph', id: env.html.id(), runs: [base] };
 	let blocks: Block[];
 	if (html) {

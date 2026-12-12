@@ -22,6 +22,9 @@ export function freshControls(
 		if (keep(control)) return control;
 		let id = ids.get(control.id);
 		if (!id) ids.set(control.id, (id = freshId(env)));
+		// A copy is formatted like the control it copies.
+		const kept = env.keptRuns?.get(control.id);
+		if (kept) env.keptRuns!.set(id, kept);
 		return { ...control, id };
 	});
 }

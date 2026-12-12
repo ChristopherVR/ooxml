@@ -154,6 +154,22 @@ written from the model, so XML the model does not hold of those blocks (unmodele
 table properties) comes from neither file; text edited inside a controlled block is replaced too.
 Without `template`, copies are retagged and cannot be matched to the records again.
 
+With `keepControlFormatting: true` as well, a control filled again keeps the run formatting its
+value has in the document (bold, a colour, an underline the user applied) instead of taking the
+template's: the new value is formatted like the first run with text of the value in the document,
+where it is otherwise formatted like the template's. A value of several runs is written in the
+first one's formatting, and an HTML value still adds its own emphasis on top. Controls are matched
+by id, as the blocks are: a control the document lacks, one whose id is not the template's, one
+showing its placeholder and one holding no run take the template's formatting. The copies of a
+repeated control are formatted like its first copy, which keeps the template's ids.
+
+```ts
+const again = fillContentControls(filled.model, newData, {
+	template: template.model,
+	keepControlFormatting: true,
+});
+```
+
 ## In the editor
 
 A host that shows the filled document in `<docx-editor>` and fills it again whenever a form

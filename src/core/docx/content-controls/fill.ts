@@ -11,7 +11,7 @@ import type { Block, DocumentModel } from '../model';
 import { forEachControl, mapControls } from './controls';
 import { report, type FillEnvironment } from './environment';
 import { fillBlocks } from './fill-blocks';
-import { reconcile } from './refill';
+import { reconcile, valueRuns } from './refill';
 import type {
 	ContentControlFillData,
 	ContentControlFillOptions,
@@ -87,6 +87,7 @@ export function fillContentControls(
 ): FillContentControlsResult {
 	const source = options.template ? reconcile(model, options.template) : model;
 	const { context, catalog, pictures } = htmlMergeContext(source);
+	const used = controlIds(source);
 	const env: FillEnvironment = {
 		data,
 		options,
@@ -98,10 +99,11 @@ export function fillContentControls(
 		seen: new Set(),
 		lockAliases: new Map(),
 		copies: new Map(),
-		used: controlIds(source),
+		used,
 		serial: 0,
 		suffix: idSuffix(source),
 		removed: 0,
+		...(options.template && options.keepControlFormatting && { keptRuns: valueRuns(model, used) }),
 	};
 	let next = mapStories(source, (blocks, where) => {
 		env.where = where;
