@@ -23,7 +23,7 @@ import {
 	localToParent,
 	visioDateTime,
 	visioDateTimePart,
-	visioDateSerial,
+	visioDateFromComponents,
 	visioDateValue,
 	visioFormulaLocaleDateSerial,
 	visioTimeSerial,
@@ -178,7 +178,7 @@ export function evaluateVisioFormula(
 				if (part.unit !== 'scalar') return formulaFailure('unit', 'DATE requires plain numbers');
 				return part.value;
 			});
-			return { value: visioDateSerial(year!, month!, day!), unit: 'time' };
+			return { value: visioDateFromComponents(year!, month!, day!), unit: 'time' };
 		}
 		if (name === 'TIME') {
 			arity(3);

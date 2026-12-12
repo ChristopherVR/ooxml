@@ -72,13 +72,11 @@ describe('DATE', () => {
 		expect(run('DATE(2000,3,1)-DATE(2000,2,1)')).toEqual({ value: 29, unit: 'time' });
 		expect(() => run('DATE(2000,3,1)+1')).toThrow(/Incompatible/);
 	});
-	it('rejects impossible days', () => {
-		for (const call of ['DATE(2001,2,29)', 'DATE(2000,13,1)', 'DATE(2000,0,1)', 'DATE(0,1,1)'])
-			expect(() => run(call), call).toThrow();
-		expect(() => run('DATE(2000,1.5,1)')).toThrow(/whole/);
+	it('keeps out-of-scope year aliases, missing arguments and units unsupported', () => {
+		expect(() => run('DATE(0,1,1)')).toThrow();
 		expect(() => run('DATE(2000,1)')).toThrow(/argument count/);
 		expect(() => run('DATE(1 in,1,1)')).toThrow(/plain/);
-		expect(number('IFERROR(DATE(2001,2,29),-1)')).toBe(-1);
+		expect(number('MONTH(IFERROR(DATE(2001,2,29),DATE(2000,1,1)))')).toBe(3);
 	});
 });
 
@@ -580,6 +578,32 @@ describe('clock parts from year-first calendar text', () => {
 		['HOUR("2026-06-06 "&"19:15:30")', 19],
 	] as const)('%s returns the native clock component', (formula, value) => {
 		expect(number(formula)).toBe(value);
+	});
+});
+
+describe('ShapeSheet DATE numeric components', () => {
+	it.each([
+		['DATE(2024.9,2,29)', 45351],
+		['DATE(2024,2.9,29.9)', 45351],
+		['DATE(2024,2,0)', 45322],
+		['DATE(2024,2,30)', 45352],
+		['DATE(2024,13,1)', 45658],
+		['DATE(2024,0,1)', 45261],
+		['DATE(2024,-1.9,1)', 45231],
+		['DATE(2024,2,-1.9)', 45321],
+		['DATE(2024,2,90)', 45412],
+		['DATE(5500,-32768,1)', 317488],
+		['DATE(5500,32767,32767)', 2344934],
+		['YEAR(DATE(2024,13,1))', 2025],
+		['DAY(DATE(2023,2,29))', 1],
+	] as const)('%s matches Visio numeric calendar arithmetic', (formula, expected) => {
+		expect(number(formula)).toBe(expected);
+	});
+	it('does not normalize invalid text dates or assume wraparound outside the numeric subset', () => {
+		expect(number('IFERROR(YEAR("2024-02-30"),-1)')).toBe(-1);
+		expect(() => run('DATE(2024,2,-32768)')).toThrow(/DATE/);
+		expect(() => run('DATE(9999,13,1)')).toThrow(/DATE/);
+		expect(() => run('DATE(2024,65538,65565)')).toThrow(/DATE/);
 	});
 });
 

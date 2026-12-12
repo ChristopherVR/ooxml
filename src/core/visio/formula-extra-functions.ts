@@ -133,6 +133,26 @@ export function visioDateSerial(year: number, month: number, day: number): numbe
 	return (date.getTime() - dateEpochMs) / millisecondsPerDay;
 }
 
+/** Numeric DATE truncates and normalizes components, unlike date text. */
+export function visioDateFromComponents(year: number, month: number, day: number): number {
+	const wholeYear = Math.trunc(year);
+	const wholeMonth = Math.trunc(month);
+	const wholeDay = Math.trunc(day);
+	if (
+		wholeYear < 1900 ||
+		wholeYear > 9999 ||
+		wholeMonth < -0x8000 ||
+		wholeMonth > 0x7fff ||
+		wholeDay <= -0x8000 ||
+		wholeDay > 0x7fff
+	)
+		return visioDateSerial(year, month, day);
+	const serial = (Date.UTC(wholeYear, wholeMonth - 1, wholeDay) - dateEpochMs) / millisecondsPerDay;
+	if (serial < 0 || serial > lastCanonicalDate)
+		return formulaFailure('unsupported', 'DATE is outside the canonical VSDX date range');
+	return serial;
+}
+
 const lastTextDateSerial = 2_556_700; // 8900-01-01
 const dateValueText = /^ *(\d{4})-(\d{1,2})-(\d{1,2})(?: +(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)? *$/u;
 const dateValueMeridiem =

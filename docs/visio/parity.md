@@ -36,6 +36,17 @@ also matches these LCIDs, including midnight and clocks without seconds.
 Locale-dependent layouts (such as slash-separated dates), zone
 suffixes, computed LCIDs and other locale IDs still do not get recalculated.
 
+## Numeric ShapeSheet DATE rollover
+
+Desktop Visio 16 truncates fractional numeric components toward zero and
+normalizes month and day offsets. For example, `DATE(2024,2,30)` is March 1,
+and `DATE(2024,13,0)` is December 31. Editing a shape refreshes a dependent
+date and its calendar fields without replacing the formulas. This path
+covers plain numbers with full years 1900–9999 and non-wrapping components
+whose result fits the saved VSDX date range. It does not infer year aliases,
+locale coercions, integer wraparound or dimensional inputs. Text date
+parsing still rejects invalid dates.
+
 ## Bounded ShapeSheet DATETIME
 
 `DATETIME` converts a plain OLE serial or an existing date/time value to a

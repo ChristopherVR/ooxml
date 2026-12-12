@@ -710,6 +710,35 @@ describe('numeric formula cache transactions', () => {
 		},
 	);
 
+	it('refreshes a normalized DATE and its dependent ShapeSheet fields on save and reopen', async () => {
+		const calendar = 'DATE(2024,12+INT(Width/(1 in)),0)';
+		const year = 'YEAR(User.Calendar)';
+		const month = 'MONTH(User.Calendar)';
+		const day = 'DAY(User.Calendar)';
+		const weekday = 'WEEKDAY(User.Calendar)';
+		const original = await source(
+			'',
+			'<Row N="Calendar"><Cell N="Value" V="2024-12-31T00:00:00" U="DATE" F="' +
+				calendar +
+				'"/></Row>' +
+				user('Year', 2024, year) +
+				user('Month', 12, month) +
+				user('Day', 31, day) +
+				user('Weekday', 2, weekday),
+		);
+		const changed = await editVsdx(original, [resize]);
+		expect(changed.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect(changed.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		const saved = (await caches(changed.bytes)).formulas;
+		expect(saved.get(calendar)).toBe('2025-05-31T00:00:00');
+		expect(saved.get(year)).toBe('2025');
+		expect(saved.get(month)).toBe('5');
+		expect(saved.get(day)).toBe('31');
+		expect(saved.get(weekday)).toBe('6');
+		const reopened = await parseVsdx(changed.bytes);
+		expect(reopened.pages[0]!.shapes[0]!.width).toBe(6);
+	});
+
 	it('refreshes transitive weekday and schedule values when a shape is resized', async () => {
 		const weekday = 'WEEKDAY(36582.75+Width/(1 in))';
 		const date = 'WEEKDAY(DATEVALUE(36582.75+Width/(1 in)))';
