@@ -37,10 +37,7 @@ button {
 	border-radius: var(--office-radius);
 	text-align: start;
 }
-.latest:hover,
-.count:hover,
-.jump:hover,
-.unpin:hover {
+button:hover {
 	background: var(--office-selected);
 }
 .mark {
@@ -113,8 +110,8 @@ li {
 	outline-offset: var(--office-focus-offset);
 }
 @media (pointer: coarse) {
-	.latest,
-	.count,
+	.summary button,
+	.jump,
 	.unpin {
 		min-height: var(--office-touch-target, 44px);
 	}

@@ -50,3 +50,32 @@ test('pins a message for everyone and shows richer presence with a status messag
 		.toBe('dnd|In a design review');
 	await context.close();
 });
+
+test('uses the configured touch target for the pinned message jump button', async ({ browser }) => {
+	const context = await browser.newContext({
+		hasTouch: true,
+		viewport: { width: 390, height: 844 },
+	});
+	try {
+		const page = await context.newPage();
+		await page.goto(`/?local=1&name=Ada&room=pinned-touch-${Date.now()}`);
+		await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+		expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+		await page.locator('teams-app').evaluate((element) => {
+			const app = element as TeamsApp;
+			app.style.setProperty('--office-touch-target', '72px');
+			const client = app.client!;
+			const channel = client.getState().selectedChannelId;
+			const message = client.workspace.chat.post(channel, { text: 'Deployment update' })!;
+			client.pinMessage(message.id);
+		});
+		const bar = page.getByRole('region', { name: 'Pinned messages', exact: true });
+		const count = bar.getByRole('button', { name: '1 pinned', exact: true });
+		await count.tap();
+		const jump = bar.getByRole('list').getByRole('button', { name: /Deployment update/u });
+		expect((await count.boundingBox())?.height).toBeGreaterThanOrEqual(72);
+		expect((await jump.boundingBox())?.height).toBeGreaterThanOrEqual(72);
+	} finally {
+		await context.close();
+	}
+});
