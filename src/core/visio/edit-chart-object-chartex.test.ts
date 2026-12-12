@@ -7,6 +7,7 @@ import {
 	createEditSession,
 	createWorkbook,
 	loadXlsx,
+	loadXlsxChartEngine,
 	saveXlsx,
 	type CellValue,
 } from '../xlsx/index';
@@ -97,6 +98,7 @@ async function buildEmbeddedChartExWorkbook(
 	family: ChartExFamily,
 	title: string,
 ): Promise<Uint8Array> {
+	await loadXlsxChartEngine();
 	const rows = SAMPLE_ROWS[family];
 	const workbook = createWorkbook();
 	const session = createEditSession(workbook);
