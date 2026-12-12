@@ -72,11 +72,17 @@ export function formatComplex({ re, im, suffix }: Complex, explicit = false): st
 	return formatCoefficients(r, i, suffix, explicit);
 }
 
-function formatCoefficients(r: number, i: number, suffix = 'i', explicit = false): string {
-	if (i === 0) return digits(r, explicit);
-	const imaginary = i === 1 ? suffix : i === -1 ? `-${suffix}` : `${digits(i, explicit)}${suffix}`;
+function formatCoefficients(
+	r: number,
+	i: number,
+	suffix = 'i',
+	explicit = false,
+	print = digits,
+): string {
+	if (i === 0) return print(r, explicit);
+	const imaginary = i === 1 ? suffix : i === -1 ? `-${suffix}` : `${print(i, explicit)}${suffix}`;
 	if (r === 0) return imaginary;
-	return `${digits(r, explicit)}${i > 0 ? '+' : ''}${imaginary}`;
+	return `${print(r, explicit)}${i > 0 ? '+' : ''}${imaginary}`;
 }
 
 const make = (re: number, im: number, suffix: ComplexSuffix): Complex => ({ re, im, suffix });
@@ -101,7 +107,7 @@ function readExcelCoefficient(text: string): number {
 	return Number(`${negative ? '-' : ''}${digits}e${magnitude - digits.length + 1}`);
 }
 
-function readSubtractionCoefficient(text: string): number {
+function readNormalCoefficient(text: string): number {
 	const value = readExcelCoefficient(text);
 	return Math.abs(value) <= MIN_NORMAL ? 0 : value;
 }
@@ -190,11 +196,26 @@ function complexPart(name: string, description: string, part: 're' | 'im'): Func
 	});
 }
 
+function formatSum({ re, im, suffix }: Complex): string {
+	if (!Number.isFinite(re) || !Number.isFinite(im)) return fail(ERR.NUM);
+	// A computed subnormal formats as signed zero, but still occupies its component.
+	return formatCoefficients(re, im, suffix, true, (n) =>
+		Math.abs(n) <= MIN_NORMAL ? (n < 0 ? '-0' : '0') : digits(n, true),
+	);
+}
+
 const fold = (
 	name: string,
 	description: string,
 	identity: Complex,
 	step: (acc: Complex, next: Complex) => Complex,
+	{
+		read,
+		format = formatComplex,
+	}: {
+		read?: (text: string) => number;
+		format?: (value: Complex) => string;
+	} = {},
 ): FunctionSpec =>
 	spec(
 		name,
@@ -210,7 +231,7 @@ const fold = (
 				let visited = 0;
 				ctx.forEach(arg, (value) => {
 					visited++;
-					const next = parseComplex(value);
+					const next = parseComplex(value, read);
 					acc = acc === undefined ? next : step(acc, next);
 				});
 				if (name === 'IMPRODUCT' && arg instanceof RefValue) {
@@ -219,7 +240,7 @@ const fold = (
 				}
 			}
 			// A missing cell contributes zero, but errors and suffix conflicts still have to be read.
-			return hasBlankReference ? '0' : formatComplex(acc ?? identity);
+			return hasBlankReference ? '0' : format(acc ?? identity);
 		},
 		['any'],
 	);
@@ -314,8 +335,12 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 			return divideForExcel(a, b);
 		},
 	),
-	fold('IMSUM', 'The sum of complex numbers.', make(0, 0, undefined), (a, b) =>
-		make(a.re + b.re, a.im + b.im, joined(a, b)),
+	fold(
+		'IMSUM',
+		'The sum of complex numbers.',
+		make(0, 0, undefined),
+		(a, b) => make(a.re + b.re, a.im + b.im, joined(a, b)),
+		{ read: readNormalCoefficient, format: formatSum },
 	),
 	fold('IMPRODUCT', 'The product of complex numbers.', make(1, 0, undefined), (a, b) =>
 		make(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re, joined(a, b)),
@@ -328,8 +353,8 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 		2,
 		2,
 		(args) => {
-			const a = parseComplex(scalar(args[0]), readSubtractionCoefficient);
-			const b = parseComplex(scalar(args[1]), readSubtractionCoefficient);
+			const a = parseComplex(scalar(args[0]), readNormalCoefficient);
+			const b = parseComplex(scalar(args[1]), readNormalCoefficient);
 			const suffix = joined(a, b, ERR.NUM);
 			const re = a.re - b.re;
 			const im = a.im - b.im;

@@ -28,6 +28,28 @@ describe('complex numbers', () => {
 		expect(calc('IMDIV("1+2j","0")')).toEqual(E.NUM);
 	});
 
+	it('preserves Excel IMSUM coefficient precision and overflow', () => {
+		// Observed in desktop Excel 16 before and after saving and reopening.
+		for (const [formula, expected] of [
+			['IMSUM("1E-16+2j","-j")', '0.0000000000000001+j'],
+			['IMSUM("2+1E-16j",-1)', '1+0.0000000000000001j'],
+			['IMSUM("1E-200+1j","-j")', '1E-200'],
+			['IMSUM("1.234567890123456+2j",0)', '1.23456789012345+2j'],
+			['IMSUM("1.000000000000001+2j","-1-j")', 'j'],
+			['IMSUM("1E-309j",1)', '1'],
+			['IMSUM("-3E-308+1j","2.5E-308")', '-0+j'],
+			['IMSUM("1+2.5E-308j","-3E-308j")', '1-0j'],
+			['IMSUM("3E-308","-2.5E-308","3E-308")', '3.5E-308'],
+			['IMSUM("9E307i","2E307i")', '1.1E+308i'],
+			['IMSUM(9E307,8E307,-8E307)', '9E+307'],
+		] as const) {
+			expect(calc(formula), formula).toBe(expected);
+		}
+		expect(calc('IMSUM("1E308+3i",0)')).toEqual(E.NUM);
+		expect(calc('IMSUM("1E-999j",0)')).toEqual(E.NUM);
+		expect(calc('IMSUM(9E307,9E307,-9E307)')).toEqual(E.NUM);
+		expect(calc('IMSUM(A1:A4)', { A1: '1E-16+2j', A4: '-j' })).toBe('0.0000000000000001+j');
+	});
 	it('COMPLEX builds the text form, omitting a coefficient of 1', () => {
 		expect(calc('COMPLEX(3,4)')).toBe('3+4i');
 		expect(calc('COMPLEX(3,4,"j")')).toBe('3+4j');
