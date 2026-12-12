@@ -93,7 +93,7 @@ The chrome inherits the shared `--office-*` tokens: put `data-office-theme="ligh
 
 ## Localisation
 
-English (built in), French, Spanish, German, Simplified Chinese, Japanese and Korean. Register a language with `registerTranslations(locale, dictionary)` from `pptx-svelte-viewer/i18n`, using the dictionaries at `pptx-svelte-viewer/i18n/fr`, `/es`, `/de`, `/zh-CN`, `/ja` and `/ko`, then set the `locale` prop. See [i18n](https://christophervr.github.io/ooxml/pptx/svelte/i18n).
+English (built in), French, Spanish, German, Simplified Chinese, Traditional Chinese (Hong Kong), Japanese and Korean. Register a language with `registerTranslations(locale, dictionary)` from `pptx-svelte-viewer/i18n`, using the dictionaries at `pptx-svelte-viewer/i18n/fr`, `/es`, `/de`, `/zh-CN`, `/zh-HK`, `/ja` and `/ko`, then set the `locale` prop. See [i18n](https://christophervr.github.io/ooxml/pptx/svelte/i18n).
 
 ## Status and limits
 

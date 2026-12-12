@@ -6,12 +6,14 @@ import {
 	translationsEs,
 	translationsFr,
 	translationsZhCN,
+	translationsZhHK,
 	translationsJa,
 	translationsKo,
 } from 'pptx-viewer-locales';
 
 import {
 	demoStringsZhCN,
+	demoStringsZhHK,
 	demoStringsJa,
 	demoStringsKo,
 	demoStringsDe,
@@ -44,6 +46,7 @@ export const viewerMessages: TranslationMessages = {
 	es: { ...translationsEs, ...demoStringsEs },
 	de: { ...translationsDe, ...demoStringsDe },
 	'zh-CN': { ...translationsZhCN, ...demoStringsZhCN },
+	'zh-HK': { ...translationsZhHK, ...demoStringsZhHK },
 	ja: { ...translationsJa, ...demoStringsJa },
 	ko: { ...translationsKo, ...demoStringsKo },
 };

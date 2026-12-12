@@ -97,7 +97,7 @@ The chrome inherits the shared `--office-*` tokens: put `data-office-theme="ligh
 
 ## Localisation
 
-English, French, Spanish, German, Simplified Chinese, Japanese and Korean. Labels go through your `react-i18next` instance (without one the viewer shows its built-in English): register `translationsEn` from `pptx-react-viewer/i18n` and the other dictionaries from `pptx-react-viewer/i18n/fr`, `/es`, `/de`, `/zh-CN`, `/ja` and `/ko`. For another library, wrap the viewer in `PptxI18nProvider` with your own `translate(key, params)`, and import from `pptx-react-viewer/no-i18next` to leave i18next out of the bundle. See [localisation](https://christophervr.github.io/ooxml/pptx/guide/localization).
+English, French, Spanish, German, Simplified Chinese, Traditional Chinese (Hong Kong), Japanese and Korean. Labels go through your `react-i18next` instance (without one the viewer shows its built-in English): register `translationsEn` from `pptx-react-viewer/i18n` and the other dictionaries from `pptx-react-viewer/i18n/fr`, `/es`, `/de`, `/zh-CN`, `/zh-HK`, `/ja` and `/ko`. For another library, wrap the viewer in `PptxI18nProvider` with your own `translate(key, params)`, and import from `pptx-react-viewer/no-i18next` to leave i18next out of the bundle. See [localisation](https://christophervr.github.io/ooxml/pptx/guide/localization).
 
 ## Status and limits
 

@@ -16,6 +16,8 @@ describe('resolveLocaleParam', () => {
 
 	it('is case-insensitive', () => {
 		expect(resolveLocaleParam('?locale=FR')).toBe('fr');
+		expect(resolveLocaleParam('?locale=zh-hk')).toBe('zh-HK');
+		expect(resolveLocaleParam('?locale=zh-TW')).toBe('en');
 		expect(resolveLocaleParam('?locale=Zh-Cn')).toBe('zh-CN');
 	});
 

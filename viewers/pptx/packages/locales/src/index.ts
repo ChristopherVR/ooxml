@@ -1,6 +1,7 @@
 export { translationsFr } from './fr';
 export { translationsEs } from './es';
 export { translationsZhCN } from './zh-CN';
+export { translationsZhHK } from './zh-HK';
 export { translationsDe } from './de';
 export { translationsJa } from './ja';
 export { translationsKo } from './ko';

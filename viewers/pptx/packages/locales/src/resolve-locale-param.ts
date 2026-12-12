@@ -2,9 +2,9 @@
  * The viewer locale ids every binding's demo app can register a dictionary
  * for. `en` needs no dictionary from this package (it is built into
  * `pptx-viewer-shared`); the rest match this package's exports (`./fr`,
- * `./es`, `./de`, `./zh-CN`, `./ja`, `./ko`).
+ * `./es`, `./de`, `./zh-CN`, `./zh-HK`, `./ja`, `./ko`).
  */
-export const VIEWER_LOCALE_CODES = ['en', 'fr', 'es', 'de', 'zh-CN', 'ja', 'ko'] as const;
+export const VIEWER_LOCALE_CODES = ['en', 'fr', 'es', 'de', 'zh-CN', 'zh-HK', 'ja', 'ko'] as const;
 
 export type ViewerLocaleCode = (typeof VIEWER_LOCALE_CODES)[number];
 

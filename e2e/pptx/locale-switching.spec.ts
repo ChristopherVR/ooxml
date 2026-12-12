@@ -7,7 +7,7 @@
  * accessible names, so before this spec a locale regression was structurally
  * invisible: a binding could stop translating entirely and the suite would go
  * greener, not redder. The expected strings are imported from
- * `pptx-viewer-locales` (de/es/fr/zh-CN/ja/ko) and the shared English dictionary rather
+ * `pptx-viewer-locales` (de/es/fr/zh-CN/zh-HK/ja/ko) and the shared English dictionary rather
  * than restated here, so the spec cannot drift from what the demos register.
  *
  * The asserted keys are deliberately few and deliberately chosen: the ribbon
@@ -38,6 +38,7 @@ import {
 	translationsJa,
 	translationsKo,
 	translationsZhCN,
+	translationsZhHK,
 } from '../../viewers/pptx/packages/locales/src';
 import { loadDeck, resetTabSession } from './support/deck';
 import {
@@ -60,6 +61,7 @@ const LOCALES: readonly LocaleUnderTest[] = [
 	{ code: 'fr', dictionary: translationsFr },
 	{ code: 'es', dictionary: translationsEs },
 	{ code: 'zh-CN', dictionary: translationsZhCN },
+	{ code: 'zh-HK', dictionary: translationsZhHK },
 	{ code: 'ja', dictionary: translationsJa },
 	{ code: 'ko', dictionary: translationsKo },
 ];

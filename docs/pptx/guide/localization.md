@@ -5,7 +5,7 @@ description: How pptx-viewer's UI strings work across React, Vue 3, Angular, Van
 
 # Localization (i18n)
 
-**The viewer looks up every UI label through a `pptx.*` translation key; your app supplies the dictionary.** Each binding ships English. Complete French, Spanish, German, and Simplified Chinese reference dictionaries are also shipped through each viewer package's `i18n/<locale>` subpaths. Their source is maintained once in the private `pptx-viewer-locales` workspace, which is bundled into the viewer packages and does not need to be installed separately. React, Vue, and Angular delegate to their host framework's own i18n library (React can also take your own `translate` function through `PptxI18nProvider`); Vanilla and Svelte ship a small built-in translator:
+**The viewer looks up every UI label through a `pptx.*` translation key; your app supplies the dictionary.** Each binding ships English. Complete French, Spanish, German, Japanese, Korean, Simplified Chinese and Traditional Chinese (Hong Kong) reference dictionaries are also shipped through each viewer package's `i18n/<locale>` subpaths. Their source is maintained once in the private `pptx-viewer-locales` workspace, which is bundled into the viewer packages and does not need to be installed separately. React, Vue, and Angular delegate to their host framework's own i18n library (React can also take your own `translate` function through `PptxI18nProvider`); Vanilla and Svelte ship a small built-in translator:
 
 | Binding | Translation call the viewer makes                                                    | Library you provide                                                                                                          |
 | ------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -294,7 +294,7 @@ Every binding's Settings dialog also has a **Language** tab: a list of locales t
 | Vanilla | the `messages` dictionary passed to `createPptxViewer`, plus `'en'`                                                                 |
 | Svelte  | every locale passed to `registerTranslations`                                                                                       |
 
-So if you've only ever registered `en` and `fr`, the Language tab offers exactly those two - never a locale with no dictionary behind it. Codes are labeled via the shared `LOCALE_CATALOG` (English/French/Spanish/German/Simplified Chinese display names) when recognized, or shown as the raw code otherwise.
+So if you've only ever registered `en` and `fr`, the Language tab offers exactly those two - never a locale with no dictionary behind it. Codes are labeled via the shared `LOCALE_CATALOG` when recognized, or shown as the raw code otherwise.
 
 Precedence mirrors the Appearance tab: a picked locale applies immediately by calling into your i18n instance directly (`i18n.changeLanguage`, `locale.value =`, `TranslateService.use`, etc.) and persists to `localStorage` (`pptx-viewer-prefs`) - unless you pass `onLocaleChange`, in which case the viewer never touches your i18n instance itself and only calls that callback, leaving persistence and application entirely up to you. Inside a `PptxI18nProvider` the viewer never applies or persists a pick: it calls `onLocaleChange`, and without it the Language tab is left out. See [Theming](/guide/theming) for the full `defaultLocale`/`availableLocales`/`onLocaleChange` prop reference (same shape as the theme props, documented there once rather than twice).
 
@@ -333,18 +333,25 @@ reference dictionary's `{{name}}` placeholders to Vue's `{name}` syntax.
 The language picker recognizes `zh-CN` and displays **简体中文** once the
 application registers the dictionary.
 
+## Traditional Chinese (Hong Kong)
+
+Use `zh-HK` and `translationsZhHK` in the registration examples above. For React, import
+`translationsZhHK` from `pptx-react-viewer/i18n/zh-HK`. The demos list **繁體中文（香港）**
+separately from **简体中文**. The bare `?locale=zh` alias still selects Simplified Chinese.
+
 ## Other reference languages
 
 All five viewer packages provide the same optional locale subpaths:
 
-| Locale             | Subpath      | Export             |
-| ------------------ | ------------ | ------------------ |
-| French             | `i18n/fr`    | `translationsFr`   |
-| Spanish            | `i18n/es`    | `translationsEs`   |
-| German             | `i18n/de`    | `translationsDe`   |
-| Simplified Chinese | `i18n/zh-CN` | `translationsZhCN` |
-| Japanese           | `i18n/ja`    | `translationsJa`   |
-| Korean             | `i18n/ko`    | `translationsKo`   |
+| Locale                          | Subpath      | Export             |
+| ------------------------------- | ------------ | ------------------ |
+| French                          | `i18n/fr`    | `translationsFr`   |
+| Spanish                         | `i18n/es`    | `translationsEs`   |
+| German                          | `i18n/de`    | `translationsDe`   |
+| Simplified Chinese              | `i18n/zh-CN` | `translationsZhCN` |
+| Traditional Chinese (Hong Kong) | `i18n/zh-HK` | `translationsZhHK` |
+| Japanese                        | `i18n/ja`    | `translationsJa`   |
+| Korean                          | `i18n/ko`    | `translationsKo`   |
 
 For example, `import { translationsFr } from 'pptx-vue-viewer/i18n/fr'`.
 Vue applications should pass these dictionaries through `toVueI18nSyntax`
@@ -381,7 +388,7 @@ Each language is organized into named product-area files such as `charts.ts`,
 
 Native and fluent speakers can help without reviewing an entire dictionary:
 
-1. Pick one product-area file under `packages/locales/src/fr`, `src/es`, `src/de`, `src/zh-CN`, `src/ja`, or `src/ko`.
+1. Pick one product-area file under `packages/locales/src/fr`, `src/es`, `src/de`, `src/zh-CN`, `src/zh-HK`, `src/ja`, or `src/ko`.
 2. Compare each value with the matching key in `src/ui/src/pptx/i18n/translations-en.ts`.
 3. Improve translated values while leaving dotted keys and every `{{token}}` placeholder unchanged.
 4. Prefer terminology from the localized Microsoft PowerPoint UI, especially for SmartArt, morph transitions, charts, and master views.
@@ -399,7 +406,7 @@ enforced by `packages/locales/src/locales.test.ts`.
 
 ## Try it in the demos
 
-The [React](https://christophervr.github.io/ooxml/pptx/demo/), [Vue](https://christophervr.github.io/ooxml/pptx/demo-vue/), [Angular](https://christophervr.github.io/ooxml/pptx/demo-angular/), Vanilla, and Svelte demos each include a language picker that switches between English, French, Spanish, German, and Simplified Chinese. All four non-English dictionaries cover every canonical viewer key through the repository's private locale workspace.
+The [React](https://christophervr.github.io/ooxml/pptx/demo/), [Vue](https://christophervr.github.io/ooxml/pptx/demo-vue/), [Angular](https://christophervr.github.io/ooxml/pptx/demo-angular/), Vanilla, and Svelte demos each include a language picker that switches between English and the seven reference languages listed above. Their dictionaries cover every canonical viewer key through the repository's private locale workspace.
 
 The picker wiring is demo code; the dictionaries are referenced from `packages/locales` through the Bun workspace:
 
