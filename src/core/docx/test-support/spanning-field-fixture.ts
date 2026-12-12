@@ -37,6 +37,14 @@ export const PARAGRAPHS_FIELD_BODY = [
 	paragraph(text('after')),
 ].join('');
 
+/**
+ * `count` fields `QUOTE x` nested in each other's result, one paragraph each holding its `begin`,
+ * `separate` and `text here`, then one paragraph with all their `end` markers.
+ */
+export const nestedSpanningFieldsBody = (count: number): string =>
+	paragraph(begin('QUOTE x'), text('text here')).repeat(count) +
+	paragraph(char('end').repeat(count));
+
 /** A document whose body is `body`. */
 export async function spanningFieldDocx(body: string): Promise<Uint8Array> {
 	const zip = await JSZip.loadAsync(await saveDocx(createDocument()));

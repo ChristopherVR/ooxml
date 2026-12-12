@@ -215,14 +215,16 @@ export async function findDocxText(bytes: Uint8Array, text: string, options: Doc
 /**
  * A complex field's instruction as Word shows it with field codes on: a field nested in it shows
  * its own instruction in braces, `IF { MERGEFIELD Status } = "open" "Yes" "No"`. `open` says, for
- * each nested field open at a run, whether that run is past its `separate` marker.
+ * each nested field open at a run, whether that run is past its `separate` marker, and `past`
+ * counts those that are, so that deep nesting costs nothing per run.
  */
 function instructionOf(runs: readonly TextRun[], from: number, to: number): string {
 	let code = '';
 	const open: boolean[] = [];
+	let past = 0;
 	let simple: string | undefined;
 	for (const run of runs.slice(from + 1, to)) {
-		const hidden = open.includes(true);
+		const hidden = past > 0;
 		// Word writes a field nested in an instruction as a simple one, its result as code text.
 		const instance = run.field?.simple ? (run.fieldInstanceId ?? run.field.instr) : undefined;
 		if (instance !== undefined) {
@@ -231,10 +233,11 @@ function instructionOf(runs: readonly TextRun[], from: number, to: number): stri
 			if (!hidden) code += '{';
 			open.push(false);
 		} else if (run.fieldChar === 'end') {
-			open.pop();
-			if (!open.includes(true)) code += '}';
+			if (open.pop()) past--;
+			if (!past) code += '}';
 		} else if (run.fieldChar === 'separate') {
 			if (!open.length) break;
+			if (!open[open.length - 1]) past++;
 			open[open.length - 1] = true;
 		} else if (!hidden && run.fieldCode !== undefined) code += run.fieldCode;
 		simple = instance;
@@ -245,16 +248,24 @@ function instructionOf(runs: readonly TextRun[], from: number, to: number): stri
 /**
  * The text a field shows: its result runs and the results of the fields nested there, not their
  * instructions. The result of a field nested in another's instruction is read as instruction
- * text, so it is taken from there.
+ * text, so it is taken from there. Reading stops once the text reaches `limit` characters.
  */
-function resultOf(runs: readonly TextRun[]): string {
+function resultOf(runs: readonly TextRun[], limit = Infinity): string {
 	let text = '';
+	// For each nested field open at a run, whether it is past `separate`; `before` counts those not.
 	const open: boolean[] = [];
+	let before = 0;
 	for (const run of runs) {
-		if (run.fieldChar === 'begin') open.push(false);
-		else if (run.fieldChar === 'end') open.pop();
-		else if (run.fieldChar === 'separate') open[open.length - 1] = true;
-		else if (open.every(Boolean)) text += run.fieldCode ?? shownText(run);
+		if (text.length >= limit) break;
+		if (run.fieldChar === 'begin') {
+			open.push(false);
+			before++;
+		} else if (run.fieldChar === 'end') {
+			if (open.pop() === false) before--;
+		} else if (run.fieldChar === 'separate') {
+			if (open.length && !open[open.length - 1]) before--;
+			open[open.length - 1] = true;
+		} else if (!before) text += run.fieldCode ?? shownText(run);
 	}
 	return text;
 }
@@ -266,7 +277,8 @@ function resultOf(runs: readonly TextRun[]): string {
  * as a document loaded from the same bytes gives it, which an editor's `reveal` takes). A field of
  * the body or a table cell whose result spans blocks (a TOC, a merge field whose result is a
  * table) is listed at its `begin` marker with `endParagraphId`, the paragraph of its `end` marker,
- * its result's paragraphs joined by line breaks. Bounded by `maxResults` (1 to 10,000, 1,000 by default).
+ * its result's paragraphs joined by line breaks, read from at most 10,000 runs from its `begin`
+ * and cut after 10,000 characters. Bounded by `maxResults` (1 to 10,000, 1,000 by default).
  */
 export async function listDocxFields(
 	bytes: Uint8Array,
@@ -296,64 +308,83 @@ export async function listDocxFields(
 		].sort((a, b) => a.runIndex - b.runIndex),
 	);
 	return {
-		fields: fields.slice(0, max),
+		fields: fields.slice(0, max).map((field) => ('read' in field ? field.read() : field)),
 		total: fields.length,
 		truncated: fields.length > max,
 		warnings: model.warnings,
 	};
 }
 
+interface SpanningField {
+	paragraphId: string;
+	runIndex: number;
+	fieldInstanceId: string;
+	instruction: string;
+	result: string;
+	simple: false;
+	endParagraphId: string;
+}
+
+/**
+ * Characters of a spanning field's result that are listed (the rest is cut), and runs read past its
+ * `begin` marker to find its instruction and result: as many as `docx_find_text` searches per
+ * paragraph, so that listing nested or long fields stays linear in the document.
+ */
+const SPANNING_LIMIT = DOCX_FIND_REGEX_LIMITS.paragraph;
+
 /**
  * The complex fields of the body and its tables whose `end` marker is in a later paragraph than
- * their `begin` marker, by the paragraph of `begin`: their instruction, the text of their result
- * (a line break between its paragraphs) and the paragraph where they end.
+ * their `begin` marker, by the paragraph of `begin`, each with `read`, which gives its instruction,
+ * the text of its result (a line break between its paragraphs, cut after `SPANNING_LIMIT`
+ * characters) and the paragraph where it ends. `read` runs only for the fields that are returned.
  */
 function spanningFields(model: DocumentModel) {
 	const paragraphs = docxBodyParagraphs(model);
-	const found = new Map<
-		string,
-		{
-			paragraphId: string;
-			runIndex: number;
-			fieldInstanceId: string;
-			instruction: string;
-			result: string;
-			simple: false;
-			endParagraphId: string;
-		}[]
-	>();
+	// Ids are unique per field, so one pass finds every `end`; an unclosed `begin` is not listed.
+	const ends = new Map<string, number>();
+	paragraphs.forEach((paragraph, at) => {
+		for (const run of paragraph.runs)
+			if (run.fieldChar === 'end' && run.fieldInstanceId && !ends.has(run.fieldInstanceId))
+				ends.set(run.fieldInstanceId, at);
+	});
+	const found = new Map<string, { runIndex: number; read: () => SpanningField }[]>();
 	paragraphs.forEach((paragraph, at) =>
 		paragraph.runs.forEach((run, runIndex) => {
 			const id = run.fieldInstanceId;
-			const closes = (runs: readonly TextRun[]) =>
-				runs.findIndex((item) => item.fieldChar === 'end' && item.fieldInstanceId === id);
-			if (run.fieldChar !== 'begin' || !id || closes(paragraph.runs) >= 0) return;
-			const last = paragraphs.findIndex((other, index) => index > at && closes(other.runs) >= 0);
-			if (last < 0) return;
-			const runs = paragraphs
-				.slice(at, last + 1)
-				.flatMap((item, index) =>
-					index ? [{ text: '\n' }, ...item.runs] : item.runs.slice(runIndex),
+			const last = id === undefined ? undefined : ends.get(id);
+			if (run.fieldChar !== 'begin' || !id || last === undefined || last <= at) return;
+			const read = (): SpanningField => {
+				const runs: TextRun[] = paragraph.runs.slice(runIndex, runIndex + SPANNING_LIMIT);
+				for (let index = at + 1; index <= last && runs.length < SPANNING_LIMIT; index++)
+					runs.push({ text: '\n' }, ...paragraphs[index]!.runs.slice(0, SPANNING_LIMIT));
+				runs.length = Math.min(runs.length, SPANNING_LIMIT);
+				const end = runs.findIndex(
+					(item) => item.fieldChar === 'end' && item.fieldInstanceId === id,
 				);
-			const close = closes(runs);
-			const separate = runs.findIndex(
-				(item, index) =>
-					index < close && item.fieldChar === 'separate' && item.fieldInstanceId === id,
-			);
-			found.set(paragraph.id, [
-				...(found.get(paragraph.id) ?? []),
-				{
+				const close = end < 0 ? runs.length : end;
+				const separate = runs.findIndex(
+					(item, index) =>
+						index < close && item.fieldChar === 'separate' && item.fieldInstanceId === id,
+				);
+				return {
 					paragraphId: paragraph.id,
 					runIndex,
 					fieldInstanceId: id,
 					instruction: instructionOf(runs, 0, close),
 					// The breaks just after `separate` and just before `end` are not part of the text.
 					result:
-						separate < 0 ? '' : resultOf(runs.slice(separate + 1, close)).replace(/^\n|\n$/gu, ''),
+						separate < 0
+							? ''
+							: resultOf(runs.slice(separate + 1, close), SPANNING_LIMIT + 1)
+									.replace(/^\n|\n$/gu, '')
+									.slice(0, SPANNING_LIMIT),
 					simple: false,
 					endParagraphId: paragraphs[last]!.id,
-				},
-			]);
+				};
+			};
+			const listed = found.get(paragraph.id);
+			if (listed) listed.push({ runIndex, read });
+			else found.set(paragraph.id, [{ runIndex, read }]);
 		}),
 	);
 	return found;

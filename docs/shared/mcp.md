@@ -76,7 +76,8 @@ is a visible diff. See [stability.md](../project/stability.md).
   `docx_list_fields` (each field's paragraph id, first run, id (`fieldInstanceId`, as the editor's
   `reveal` takes it), instruction and shown result, in every story, at most 10,000, default 1,000; a field of the body
   or a table whose result spans blocks, such as a TOC or a merge field whose result is a table,
-  also gives `endParagraphId`, the paragraph of its `end` marker), `docx_create`, `docx_set_run_text` (ordinary runs only),
+  also gives `endParagraphId`, the paragraph of its `end` marker; its result is read from the
+  10,000 runs from its `begin` marker and cut after 10,000 characters), `docx_create`, `docx_set_run_text` (ordinary runs only),
   `docx_suggest_run_text` (the same edit as tracked changes), `docx_fill_form_fields`,
   `docx_insert_field` (a `w:fldSimple` such as a MERGEFIELD, IF or DATE at a character offset of an
   ordinary run, taking its formatting and its rich text content controls; fields whose result comes
