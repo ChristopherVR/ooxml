@@ -5,7 +5,7 @@ import { declaredEntrySize, openZip } from '../opc/zip-limits';
 import { NS, buildXml, first, parseXml } from '../xml/index';
 import type { VisioImage } from './model';
 import type { VisioPackage } from './package';
-import { children, type Report } from './sheet';
+import { attribute, children, yes, type Report } from './sheet';
 
 const MAX_EMBED_BYTES = 2 * 1024 * 1024;
 const MAX_EMBEDDINGS = 16;
@@ -20,7 +20,7 @@ export async function readEmbeddedEquationPreview(
 	foreignData: Element,
 	report: Report,
 ): Promise<VisioImage | undefined> {
-	if (foreignData.getAttribute('ShowAsIcon') === '1') return;
+	if (yes(attribute(foreignData, 'ShowAsIcon'))) return;
 	const refs = children(foreignData, 'Rel');
 	const id = refs.length === 1 ? refs[0]?.getAttributeNS(NS.r, 'id') : undefined;
 	const rel = id ? (await pkg.relationships(source)).get(id) : undefined;

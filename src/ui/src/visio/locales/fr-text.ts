@@ -63,8 +63,15 @@ export const frText: Readonly<Record<string, string>> = {
 		"Les graphiques de données sont placés à leur position par défaut ; cette option n'est pas encore disponible.",
 	'Embedded Excel charts are not supported.':
 		'Les graphiques Excel incorporés ne sont pas pris en charge.',
-	'Embedded OLE objects are not supported; only pictures can be inserted.':
-		'Les objets OLE incorporés ne sont pas pris en charge ; seules les images peuvent être insérées.',
+	'Insert Object': 'Insérer un objet',
+	Cancel: 'Annuler',
+	'Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.':
+		'Choisissez un fichier DOCX, XLSX ou PPTX sans macros de 16 Mio maximum.',
+	'Document embedded as an icon.': 'Document incorporé sous forme d’icône.',
+	'The document could not be embedded.': 'Impossible d’incorporer le document.',
+	'Embed a local Office document as an icon.':
+		'Incorporez un document Office local sous forme d’icône.',
+	'Open a .vsdx file to insert an object.': 'Ouvrez un fichier .vsdx pour insérer un objet.',
 	'Feedback is not collected by this viewer.':
 		'Cette visionneuse ne recueille pas de commentaires.',
 	'Ink strokes are not supported.': "Les traits d'encre ne sont pas pris en charge.",

@@ -894,7 +894,7 @@ Weiterhin deaktiviert, mit je einem schlichten Satz:
   wurde nicht aufgezeichnet, daher gibt es keine ehrliche Bearbeitung des Alternativtexts, die dazu
   passt), die Registerkarte Tabs des Dialogs Text, Data Graphics Position, Configure und Auto Space,
   Data Graphic Fields, Advanced Data Graphics und Link Data.
-- Keine mitgelieferten Daten oder kein Codec: Review > Thesaurus, Insert > Object und CAD Drawing,
+- Keine mitgelieferten Daten oder kein Codec: Review > Thesaurus und CAD Drawing,
   Import Rules From.
 - In einem Browser-Editor nicht möglich: SharePoint Workflow, New Window, Arrange All, Cascade, Switch
   Windows, Macros, Add-Ons und Ink.
@@ -1809,8 +1809,9 @@ Comment-Zelle der Form, angezeigt als SVG-Tooltip und im Fenster „Formdaten“
 Beide lehnen Mastershape-Instanzen (geerbte Abschnitte), formelgesteuerte Zellen und
 Zeichnungen ab, deren Formeln `Comment`- oder `Hyperlink`-Zellen lesen. QuickInfos und
 Linkfelder sind einzeilig (höchstens 4096 Zeichen), weil der XML-Schreiber
-Zeilenumbrüche in Attributen nicht erhalten kann. Objekt und CAD-Zeichnung bleiben deaktiviert
-mit ihren Begründungen: OLE-Objekte und DWG/DXF-Import werden nicht unterstützt. Einfügen >
+Zeilenumbrüche in Attributen nicht erhalten kann. Einfügen > Objekt bettet lokale
+DOCX-, XLSX- oder PPTX-Dateien ohne Makros bis 16 MiB als Symbol ein. Der Import von
+DWG/DXF bleibt deaktiviert. Einfügen >
 Diagramm ist verfügbar (siehe den nächsten Abschnitt).
 
 ## Einfügen > Diagramm, 2026-10-17 {#insert--chart-2026-10-17}

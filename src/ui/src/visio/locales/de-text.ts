@@ -64,8 +64,14 @@ export const deText: Readonly<Record<string, string>> = {
 		'Datengrafiken werden an ihrer Standardposition platziert; diese Option ist noch nicht verfügbar.',
 	'Embedded Excel charts are not supported.':
 		'Eingebettete Excel-Diagramme werden nicht unterstützt.',
-	'Embedded OLE objects are not supported; only pictures can be inserted.':
-		'Eingebettete OLE-Objekte werden nicht unterstützt; es können nur Bilder eingefügt werden.',
+	'Insert Object': 'Objekt einfügen',
+	Cancel: 'Abbrechen',
+	'Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.':
+		'Wählen Sie eine DOCX-, XLSX- oder PPTX-Datei ohne Makros mit höchstens 16 MiB aus.',
+	'Document embedded as an icon.': 'Dokument als Symbol eingebettet.',
+	'The document could not be embedded.': 'Das Dokument konnte nicht eingebettet werden.',
+	'Embed a local Office document as an icon.': 'Ein lokales Office-Dokument als Symbol einbetten.',
+	'Open a .vsdx file to insert an object.': 'Öffnen Sie eine VSDX-Datei, um ein Objekt einzufügen.',
 	'Feedback is not collected by this viewer.': 'Dieser Viewer sammelt kein Feedback.',
 	'Ink strokes are not supported.': 'Freihandstriche werden nicht unterstützt.',
 	'Add-ons cannot run in this viewer.': 'Add-Ons können in diesem Viewer nicht ausgeführt werden.',

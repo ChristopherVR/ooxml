@@ -17,7 +17,8 @@ const INSERTIONS = [
 async function insertLocal(ctx: EditorContext, kind: 'model3d' | 'object'): Promise<void> {
 	const current = target(ctx);
 	if (!current) return;
-	const { pickLocalModelObject } = await import('../../form/local-model-object');
+	const { pickLocalModelObject, localObjectIconBytes } =
+		await import('../../form/local-model-object');
 	const live = () => {
 		const active = target(ctx);
 		return (
@@ -44,8 +45,7 @@ async function insertLocal(ctx: EditorContext, kind: 'model3d' | 'object'): Prom
 		});
 		if (!item || !live()) return;
 		const bytes = new Uint8Array(item.bytes);
-		const png = atob(item.preview.slice('data:image/png;base64,'.length));
-		const preview = Uint8Array.from(png, (letter) => letter.charCodeAt(0));
+		const preview = localObjectIconBytes(item);
 		const size = kind === 'model3d' ? 160 : 96;
 		const anchor = pictureAnchorAt(current.active, size, size);
 		const drawing = current.session.insertLocalObject(current.sheet, {

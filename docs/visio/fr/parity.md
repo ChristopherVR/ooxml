@@ -812,7 +812,7 @@ Toujours désactivés, avec une phrase simple chacun :
   de remplacement d'une forme n'a pas été consignée, il n'y a donc pas de véritable modification Alt Text à lui associer),
   l'onglet Tabs de la boîte de dialogue Texte, Data Graphics Position, Configure et Auto Space,
   Data Graphic Fields, Advanced Data Graphics et Link Data.
-- Aucune donnée ni aucun codec fourni : Review > Thesaurus, Insert > Object et CAD Drawing,
+- Aucune donnée ni aucun codec fourni : Review > Thesaurus et CAD Drawing,
   Import Rules From.
 - Impossible dans un éditeur de navigateur : SharePoint Workflow, New Window, Arrange
   All, Cascade, Switch Windows, Macros, Add-Ons et Ink.
@@ -1679,8 +1679,9 @@ cellule Comment de la forme, affichée comme l'info-bulle SVG et dans la fenêtr
 Les deux refusent les instances de masque (sections héritées), les cellules pilotées par formule et les
 dessins dont les formules lisent des cellules `Comment` ou `Hyperlink`. Les ScreenTips et
 les champs de lien sont sur une seule ligne (4096 caractères au plus) parce que l'écrivain XML
-ne peut pas conserver les sauts de ligne dans les attributs. Object et CAD Drawing restent désactivés
-avec leurs raisons : les objets OLE et l'import DWG/DXF ne sont pas pris en charge. Insert >
+ne peut pas conserver les sauts de ligne dans les attributs. Insertion > Objet incorpore des
+fichiers locaux DOCX, XLSX ou PPTX sans macros de 16 Mio maximum sous forme d’icônes.
+L’import DWG/DXF reste désactivé. Insert >
 Chart est disponible (voir la section suivante).
 
 ## Insert > Chart, 2026-10-17 {#insert--chart-2026-10-17}

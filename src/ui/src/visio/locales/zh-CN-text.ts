@@ -56,8 +56,14 @@ export const zhCNText: Readonly<Record<string, string>> = {
 	'Data graphics are placed at their default position; this option is not built yet.':
 		'数据图形放置在默认位置；尚未提供此选项。',
 	'Embedded Excel charts are not supported.': '不支持嵌入的 Excel 图表。',
-	'Embedded OLE objects are not supported; only pictures can be inserted.':
-		'不支持嵌入的 OLE 对象；只能插入图片。',
+	'Insert Object': '插入对象',
+	Cancel: '取消',
+	'Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.':
+		'请选择不含宏且不超过 16 MiB 的 DOCX、XLSX 或 PPTX 文件。',
+	'Document embedded as an icon.': '已将文档嵌入为图标。',
+	'The document could not be embedded.': '无法嵌入文档。',
+	'Embed a local Office document as an icon.': '将本地 Office 文档嵌入为图标。',
+	'Open a .vsdx file to insert an object.': '打开 .vsdx 文件以插入对象。',
 	'Feedback is not collected by this viewer.': '此查看器不收集反馈。',
 	'Ink strokes are not supported.': '不支持墨迹笔画。',
 	'Add-ons cannot run in this viewer.': '加载项无法在此查看器中运行。',

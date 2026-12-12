@@ -1,11 +1,42 @@
 import type { VisioDocument, VisioPage, VisioShape } from '../model';
 import type { VisioPictureInsertEdit } from '../edit-metadata-commands';
-import type { VisioChartObjectInsertEdit } from '../edit-chart-object-commands';
+import type {
+	VisioChartObjectInsertEdit,
+	VisioDocumentObjectInsertEdit,
+} from '../edit-chart-object-commands';
+import { DEFAULTS } from '../package-common';
 import type { VisioRasterImageInfo } from '../media';
 import { visioNextShapeId } from './shape-id';
 
 /** Pixels per inch used for a picture's natural size (Visio's default for untagged images). */
 export const VISIO_PICTURE_DPI = 96;
+export const VISIO_DOCUMENT_OBJECT_MAX_BYTES = DEFAULTS.maxEntryBytes;
+
+/** Use the same placement as a one-inch picture. The PNG is the attachment's preview only. */
+export function visioDocumentObjectInsertCommand(
+	page: VisioPage,
+	name: string,
+	document: Uint8Array,
+	preview: Uint8Array,
+): VisioDocumentObjectInsertEdit {
+	const { pageId, shapeId, x, y, width, height } = visioPictureInsertCommand(
+		page,
+		{ pixelWidth: VISIO_PICTURE_DPI, pixelHeight: VISIO_PICTURE_DPI },
+		preview,
+	);
+	return {
+		type: 'insert-document-object',
+		pageId,
+		shapeId,
+		x,
+		y,
+		width,
+		height,
+		name,
+		document,
+		preview,
+	};
+}
 
 /**
  * Centre a picture on the page at its natural size, scaled down (aspect kept) to fit within

@@ -84,7 +84,7 @@ Unsupported: theme effects and transforms beyond the resolved set, radial and no
 | Diagram parts        | `insert-container`, `insert-callout`, `set-container-members`, `set-container-options`, `fit-container`, `reconcile-containers`, `create-swimlanes`, `insert-swimlane`, `delete-swimlane`, `resize-swimlane`, `insert-separator`, `set-swimlane-options`, `create-subprocess` |
 | Pages                | `insert-page`, `delete-page`, `rename-page`, `reorder-page`, `set-page-size`, `set-page-setup`, `set-page-properties`, `set-page-layout`, `set-page-theme`, `set-page-decoration`, `set-page-alt-text`, `create-guide`, `move-guide`, `delete-guide`                          |
 | Metadata and data    | `set-shape-data`, `set-shape-hyperlink`, `set-shape-screentip`, `set-shape-alt-text`, `import-data-recordset`, `refresh-data-recordset`, `delete-data-recordset`, `link-data-rows`, `unlink-data-rows`, `set-data-graphic`, `set-control`, `run-action`                       |
-| Objects and comments | `insert-picture`, `crop-picture`, `set-picture-adjust`, `insert-chart-object`, `replace-chart-object`, `add-comment`, `edit-comment`, `delete-comment`                                                                                                                        |
+| Objects and comments | `insert-picture`, `crop-picture`, `set-picture-adjust`, `insert-document-object`, `insert-chart-object`, `replace-chart-object`, `add-comment`, `edit-comment`, `delete-comment`                                                                                              |
 
 The types are in `edit-*-commands.ts` and `edit.ts`. The rest of this section keeps the admission rules that are not written down anywhere else; the ledger lists the admitted set per family.
 

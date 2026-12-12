@@ -1,22 +1,26 @@
 import { NS, parseXml } from '../xml/index';
-import { relationshipsPartFor } from '../opc/relationships';
+import { relationshipsPartFor, nextRelationshipId } from '../opc/relationships';
+import { relativePartTarget } from '../opc/clone-part-graph';
+import { readEmbeddableOfficePackage } from '../opc/embeddable-office-package';
+import { preservedOfficeExtension } from '../opc/vba-edit-apply';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
 import { VisioPackage } from './package';
 import { decodePath, fail, type VisioPackageLimits } from './package-common';
 import { related, visioXml } from './parts';
-import { attribute, children } from './sheet';
+import { attribute, children, yes } from './sheet';
+import { chartObjectTarget } from './edit-chart-object-target';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
 import { serializeEditedXml } from './edit-text';
 import { cloneRoot, foreignFrameShape } from './edit-picture';
 import { assertShapeIdUnreferenced } from './edit-shape-references';
 import type {
-	VisioChartObjectEdit,
+	VisioObjectEdit,
 	VisioChartObjectInsertEdit,
+	VisioDocumentObjectInsertEdit,
 	VisioChartObjectReplaceEdit,
 } from './edit-chart-object-commands';
 import type { EditVsdxResult } from './edit';
 
-const WORKBOOK_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const EMF_TYPE = 'image/x-emf';
 /** ForeignData ObjectType of an embedded OLE object Visio draws from a cached preview. */
 const OBJECT_TYPE = '33280';
@@ -79,50 +83,53 @@ async function stage(pkg: VisioPackage, parts: Map<string, Uint8Array>): Promise
 	return { pkg, parts, dirty: new Map(), added: new Map(), types, taken };
 }
 
-/** Stage the EMF preview of `workbookPart`: its own `image` relationship, as Visio writes it. */
-function stagePreview(
-	staged: Staged,
-	workbookPart: string,
-	preview: Uint8Array,
-	existing: Element | undefined,
-): void {
-	const relsPart = relationshipsPartFor(workbookPart);
-	const rels = existing ?? parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement;
-	const media = freeName(staged.taken, 'visio/media/', 'image', 'emf', 1);
-	staged.taken.add(media.toLowerCase());
+function appendRelationship(rels: Element, type: string, target: string): string {
 	const ids = new Set(
-		Array.from(rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship')).map(
+		Array.from(
+			rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship'),
 			(node) => node.getAttribute('Id') ?? '',
 		),
 	);
-	let index = 1;
-	while (ids.has(`rId${index}`)) index++;
+	const id = nextRelationshipId(ids);
 	const relationship = rels.ownerDocument!.createElementNS(rels.namespaceURI, 'Relationship');
-	relationship.setAttribute('Id', `rId${index}`);
-	relationship.setAttribute('Type', RELATIONSHIP_TYPES.image);
-	relationship.setAttribute('Target', relativeTarget(workbookPart, media));
+	relationship.setAttribute('Id', id);
+	relationship.setAttribute('Type', type);
+	relationship.setAttribute('Target', target);
 	rels.appendChild(relationship);
-	declareType(staged.types, 'emf', EMF_TYPE, media);
-	staged.dirty.set(relsPart, rels);
-	staged.added.set(media, preview);
+	return id;
 }
 
-/** A relationship Target from the folder of `source` to `part`, as native packages write it. */
-function relativeTarget(source: string, part: string): string {
-	const from = source.split('/').slice(0, -1);
-	const to = part.split('/');
-	while (from.length && to.length > 1 && from[0] === to[0]) {
-		from.shift();
-		to.shift();
-	}
-	return [...from.map(() => '..'), ...to].join('/');
+/** The preview belongs to the object part, independently of the page's other pictures. */
+function stagePreview(
+	staged: Staged,
+	objectPart: string,
+	preview: Uint8Array,
+	existing: Element | undefined,
+	extension: 'png' | 'emf' = 'emf',
+	replaceId?: string,
+): void {
+	const relsPart = relationshipsPartFor(objectPart);
+	const rels = existing ?? parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement;
+	const media = freeName(staged.taken, 'visio/media/', 'image', extension, 1);
+	staged.taken.add(media.toLowerCase());
+	const target = relativePartTarget(objectPart, media);
+	if (replaceId) {
+		const image = Array.from(rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship')).find(
+			(node) => node.getAttribute('Id') === replaceId,
+		);
+		if (!image) fail('INVALID_EDIT', 'The chart preview relationship has changed.');
+		image.setAttribute('Target', target);
+	} else appendRelationship(rels, RELATIONSHIP_TYPES.image, target);
+	declareType(staged.types, extension, extension === 'emf' ? EMF_TYPE : 'image/png', media);
+	staged.dirty.set(relsPart, rels);
+	staged.added.set(media, preview);
 }
 
 async function insert(
 	pkg: VisioPackage,
 	parts: Map<string, Uint8Array>,
 	pages: ReadonlyMap<string, string>,
-	edit: VisioChartObjectInsertEdit,
+	edit: VisioChartObjectInsertEdit | VisioDocumentObjectInsertEdit,
 	check: () => void,
 ): Promise<{ staged: Staged; pagePart: string }> {
 	const pagePart = pages.get(edit.pageId);
@@ -135,38 +142,37 @@ async function insert(
 	const rels = parts.has(pageRels)
 		? cloneRoot(await pkg.readXml(pageRels, 'Relationships'))
 		: parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement;
-	const workbookPart = freeName(
-		staged.taken,
-		'visio/embeddings/',
-		'Microsoft_Excel_Worksheet',
-		'xlsx',
+	const icon = edit.type === 'insert-document-object';
+	const bytes = icon ? edit.document : edit.workbook;
+	const format = await readEmbeddableOfficePackage(
+		bytes,
+		icon ? (edit.name.split('.').pop() ?? '') : 'xlsx',
 	);
-	staged.taken.add(workbookPart.toLowerCase());
-	const ids = new Set(
-		Array.from(rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship')).map(
-			(node) => node.getAttribute('Id') ?? '',
-		),
+	const stem = icon
+		? edit.name
+				.replace(/\.[^.]+$/u, '')
+				.replace(/[^A-Za-z0-9_-]+/gu, '_')
+				.slice(0, 96) || 'Object'
+		: 'Microsoft_Excel_Worksheet';
+	const objectPart = freeName(staged.taken, 'visio/embeddings/', stem, format.extension);
+	staged.taken.add(lower(objectPart));
+	const relId = appendRelationship(
+		rels,
+		RELATIONSHIP_TYPES.package,
+		relativePartTarget(pagePart!, objectPart),
 	);
-	let index = 1;
-	while (ids.has(`rId${index}`)) index++;
-	const relId = `rId${index}`;
 	foreignFrameShape(root, document, edit, relId, {
 		ForeignType: 'Object',
 		ObjectType: OBJECT_TYPE,
-		ShowAsIcon: '0',
+		ShowAsIcon: icon ? '1' : '0',
 		ObjectWidth: String(edit.width),
 		ObjectHeight: String(edit.height),
 	});
-	const relationship = rels.ownerDocument!.createElementNS(rels.namespaceURI, 'Relationship');
-	relationship.setAttribute('Id', relId);
-	relationship.setAttribute('Type', RELATIONSHIP_TYPES.package);
-	relationship.setAttribute('Target', relativeTarget(pagePart!, workbookPart));
-	rels.appendChild(relationship);
-	declareType(staged.types, 'xlsx', WORKBOOK_TYPE, workbookPart);
+	declareType(staged.types, format.extension, format.mime, objectPart);
 	staged.dirty.set(pagePart!, root);
 	staged.dirty.set(pageRels, rels);
-	staged.added.set(workbookPart, edit.workbook);
-	if (edit.preview) stagePreview(staged, workbookPart, edit.preview, undefined);
+	staged.added.set(objectPart, bytes);
+	if (edit.preview) stagePreview(staged, objectPart, edit.preview, undefined, icon ? 'png' : 'emf');
 	return { staged, pagePart: pagePart! };
 }
 
@@ -175,30 +181,35 @@ async function locate(
 	pkg: VisioPackage,
 	pages: ReadonlyMap<string, string>,
 	edit: VisioChartObjectReplaceEdit,
-): Promise<{ pagePart: string; workbookPart: string; previewPart: string | undefined }> {
+): Promise<{ pagePart: string; workbookPart: string }> {
 	const pagePart = pages.get(edit.pageId);
 	if (!pagePart) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	const root = await visioXml(pkg, pagePart!, 'PageContents');
-	const shape = Array.from(root.getElementsByTagNameNS(root.namespaceURI, 'Shape')).find(
+	const shapes = Array.from(root.getElementsByTagNameNS(root.namespaceURI, 'Shape')).filter(
 		(node) => node.getAttribute('ID') === edit.shapeId,
 	);
-	const data = shape && children(shape, 'ForeignData')[0];
-	const id = data && children(data, 'Rel')[0]?.getAttributeNS(NS.r, 'id');
+	const shape = shapes.length === 1 ? shapes[0] : undefined;
+	const foreign = children(shape, 'ForeignData');
+	const data = foreign.length === 1 ? foreign[0] : undefined;
+	const refs = children(data, 'Rel');
+	const id = refs.length === 1 ? refs[0]?.getAttributeNS(NS.r, 'id') : undefined;
 	if (
 		!shape ||
 		attribute(shape, 'Type') !== 'Foreign' ||
 		attribute(data, 'ForeignType') !== 'Object' ||
+		yes(attribute(data, 'ShowAsIcon')) ||
 		!id
 	)
 		fail('EDIT_TARGET_NOT_FOUND', 'The shape is not an embedded chart object.');
+	const uses = Array.from(root.getElementsByTagNameNS('*', '*')).filter(
+		(node) => node.getAttributeNS(NS.r, 'id') === id,
+	);
+	if (uses.length !== 1)
+		fail('INVALID_EDIT', 'This chart relationship is shared by multiple shapes.');
 	const rel = (await pkg.relationships(pagePart!)).get(id!);
 	if (!rel || rel.mode !== 'Internal' || rel.type !== RELATIONSHIP_TYPES.package)
 		fail('EDIT_TARGET_NOT_FOUND', 'The shape does not embed a package.');
-	const workbookPart = rel!.target;
-	const image = [...(await pkg.relationships(workbookPart)).values()].find(
-		(candidate) => candidate.type === RELATIONSHIP_TYPES.image && candidate.mode === 'Internal',
-	);
-	return { pagePart: pagePart!, workbookPart, previewPart: image?.target };
+	return { pagePart: pagePart!, workbookPart: rel.target };
 }
 
 async function replace(
@@ -207,7 +218,11 @@ async function replace(
 	pages: ReadonlyMap<string, string>,
 	edit: VisioChartObjectReplaceEdit,
 ): Promise<{ staged: Staged; pagePart: string }> {
-	const { pagePart, workbookPart, previewPart } = await locate(pkg, pages, edit);
+	const { pagePart, workbookPart } = await locate(pkg, pages, edit);
+	const { previewPart, replaceId } = await chartObjectTarget(pkg, parts, pagePart, workbookPart);
+	const previous = parts.get(workbookPart);
+	if (!previous || (await preservedOfficeExtension(previous, edit.workbook)) !== 'xlsx')
+		return fail('INVALID_EDIT', 'Only an embedded Excel chart workbook can be replaced.');
 	const staged = await stage(pkg, parts);
 	staged.added.set(workbookPart, edit.workbook);
 	if (edit.preview) {
@@ -217,35 +232,39 @@ async function replace(
 			const existing = parts.has(relsPart)
 				? cloneRoot(await pkg.readXml(relsPart, 'Relationships'))
 				: undefined;
-			stagePreview(staged, workbookPart, edit.preview, existing);
+			stagePreview(staged, workbookPart, edit.preview, existing, 'emf', replaceId);
 		}
 	}
 	return { staged, pagePart };
 }
 
-/** Insert or replace an embedded chart object (see {@link VisioChartObjectInsertEdit}). */
-export async function editVsdxChartObject(
+/** Stage an embedded file or chart as a single undoable drawing edit. */
+export async function editVsdxObject(
 	pkg: VisioPackage,
 	parts: Map<string, Uint8Array>,
 	pages: ReadonlyMap<string, string>,
-	edit: VisioChartObjectEdit,
+	edit: VisioObjectEdit,
 	limits: VisioPackageLimits,
 	maxOutput: number,
 	deadline: number,
 	check: () => void,
 ): Promise<EditVsdxResult> {
 	const { staged, pagePart } =
-		edit.type === 'insert-chart-object'
-			? await insert(pkg, parts, pages, edit, check)
-			: await replace(pkg, parts, pages, edit);
+		edit.type === 'replace-chart-object'
+			? await replace(pkg, parts, pages, edit)
+			: await insert(pkg, parts, pages, edit, check);
 	staged.dirty.set('[Content_Types].xml', staged.types);
 	if (
 		new Set([...parts.keys(), ...staged.dirty.keys(), ...staged.added.keys()]).size >
 		limits.maxEntries
 	)
-		fail('LIMIT_ENTRIES', 'Chart insertion exceeds the package entry limit.');
+		fail('LIMIT_ENTRIES', 'Object insertion exceeds the package entry limit.');
 	let total = [...parts.values()].reduce((sum, bytes) => sum + bytes.length, 0);
-	for (const [name, bytes] of staged.added) total += bytes.length - (parts.get(name)?.length ?? 0);
+	for (const [name, bytes] of staged.added) {
+		if (bytes.length > limits.maxEntryBytes)
+			fail('LIMIT_ENTRY', 'The object exceeds the drawing part size limit.');
+		total += bytes.length - (parts.get(name)?.length ?? 0);
+	}
 	let nodes = 0;
 	for (const [name, xml] of staged.dirty) {
 		const serialized = serializeEditedXml(xml, limits, check);
@@ -268,12 +287,15 @@ export async function editVsdxChartObject(
 	return {
 		bytes,
 		changedParts: [...staged.dirty.keys(), ...staged.added.keys()],
-		diagnostics: [
-			{
-				code: 'edit-chart-object-embedded',
-				message:
-					'The chart was embedded as an Excel workbook object with a metafile preview, as Visio stores Insert > Chart.',
-			},
-		],
+		diagnostics:
+			edit.type === 'insert-document-object'
+				? []
+				: [
+						{
+							code: 'edit-chart-object-embedded',
+							message:
+								'The chart was embedded as an Excel workbook object with a metafile preview, as Visio stores Insert > Chart.',
+						},
+					],
 	};
 }

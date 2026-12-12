@@ -35,6 +35,11 @@ function resolveTarget(source: string, target: string): string {
 	return safePath(parts.join('/'));
 }
 
+/** Reject an updated container before storage if it exceeds the reader's archive limits. */
+export async function assertVisioPackageFits(bytes: Uint8Array): Promise<void> {
+	await VisioPackage.openReadOnly(bytes);
+}
+
 /** Read-only, bounded OPC access. External relationship targets are never fetched. */
 export class VisioPackage {
 	private readonly cache = new Map<string, Promise<Element>>();

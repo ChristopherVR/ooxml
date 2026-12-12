@@ -40,6 +40,7 @@ export function pickLocalModelObject(
 	host: HTMLElement | ShadowRoot,
 	kind: LocalObjectKind,
 	labels: LocalObjectLabels,
+	maxBytes = MAX_LOCAL_OBJECT_BYTES,
 ): Promise<LocalModelObject | undefined> {
 	const doc = host.ownerDocument;
 	const body = doc.createElement('div');
@@ -94,6 +95,7 @@ export function pickLocalModelObject(
 			status.textContent = '';
 			sync();
 			try {
+				if (file.size > maxBytes) throw new Error(labels.error);
 				const item = await localObject(doc, file, kind);
 				if (frame.dialog.open && frame.dialog.isConnected) {
 					resolve(item);
@@ -139,6 +141,11 @@ async function localObject(
 		format,
 		preview: iconPreview(doc, format.extension.toUpperCase()),
 	};
+}
+
+export function localObjectIconBytes(item: LocalModelObject): Uint8Array {
+	const png = atob(item.preview.slice('data:image/png;base64,'.length));
+	return Uint8Array.from(png, (letter) => letter.charCodeAt(0));
 }
 
 function iconPreview(doc: Document, extension: string): string {

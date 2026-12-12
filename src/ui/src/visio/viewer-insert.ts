@@ -11,6 +11,8 @@ import {
 	isEditCancellation,
 	normalizeVisioHyperlinkAddress,
 	visioChartObjectInsertCommand,
+	visioDocumentObjectInsertCommand,
+	VISIO_DOCUMENT_OBJECT_MAX_BYTES,
 	visioFollowTarget,
 	visioIconInsertCommands,
 	visioPictureInsertCommand,
@@ -25,6 +27,7 @@ import { oleObjectShape, openOleObject } from './viewer-ole-object';
 import type { ChartObjectData, ChartTarget, InsertChartDialog } from './viewer-insert-chart';
 import type { ChartEditMode, ChartObjectEditor } from './viewer-chart-editor';
 import { loadVisioChartPainter } from './chart-painter';
+import { normalizeVisioLocale, translateRibbonText } from './ribbon-locale';
 
 type Run = (action: () => Promise<void>, success: string) => void;
 type ChartDialogs = { chart: InsertChartDialog; editor: ChartObjectEditor };
@@ -45,6 +48,7 @@ export class ViewerInsert {
 		private readonly controller: ViewerController,
 		private readonly announce: (message: string) => void,
 		private readonly run: Run,
+		private readonly locale: () => string = () => 'en',
 	) {
 		const doc = root.ownerDocument;
 		this.input = doc.createElement('input');
@@ -116,6 +120,10 @@ export class ViewerInsert {
 			return;
 		}
 		if (!this.#editable(state)) return;
+		if (item === 'object') {
+			void this.#object();
+			return;
+		}
 		if (item === 'picture') {
 			if (state.document?.pages[state.pageIndex]) this.input.click();
 			return;
@@ -302,6 +310,45 @@ export class ViewerInsert {
 		}
 	}
 
+	async #object(): Promise<void> {
+		const state = this.controller.state;
+		const page = state.document?.pages[state.pageIndex];
+		if (!page || !this.#editable(state)) return;
+		const token = this.controller.captureCreationToken(page.id);
+		const t = (text: string) => translateRibbonText(normalizeVisioLocale(this.locale()), text);
+		try {
+			const { pickLocalModelObject, localObjectIconBytes } =
+				await import('../form/local-model-object');
+			if (!this.root.host.isConnected || state.document !== this.controller.state.document) return;
+			const item = await pickLocalModelObject(
+				this.root,
+				'object',
+				{
+					heading: t('Insert Object'),
+					browse: t('Browse'),
+					close: t('Close'),
+					cancel: t('Cancel'),
+					insert: t('Insert'),
+					error: t('Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.'),
+				},
+				VISIO_DOCUMENT_OBJECT_MAX_BYTES,
+			);
+			if (!item || item.kind !== 'object') return;
+			const command = visioDocumentObjectInsertCommand(
+				page,
+				item.name,
+				new Uint8Array(item.bytes),
+				localObjectIconBytes(item),
+			);
+			this.run(
+				() => this.controller.applyCreationEdits([command], token),
+				t('Document embedded as an icon.'),
+			);
+		} catch {
+			this.announce(t('The document could not be embedded.'));
+		}
+	}
+
 	async #picture(file: File): Promise<void> {
 		const state = this.controller.state;
 		const page = state.document?.pages[state.pageIndex];
@@ -450,6 +497,13 @@ export class ViewerInsert {
 			pictures.title = editing
 				? 'Insert a picture from this device (up to 8 MB).'
 				: 'Open a .vsdx file to insert pictures.';
+		}
+		const object = button('object');
+		if (object) {
+			object.disabled = !editing || !page;
+			object.title = editing
+				? 'Embed a local Office document as an icon.'
+				: 'Open a .vsdx file to insert an object.';
 		}
 		const chart = button('chart');
 		if (chart) {

@@ -5,7 +5,11 @@ import type { VisioImage, VisioOleObject, VisioOleObjectFormat } from './model';
 import { inspectVisioMetafilePart } from './prepare-metafiles';
 import { VisioPackage } from './package';
 import { fail } from './package-common';
-import { children, type Report } from './sheet';
+import { attribute, children, yes, type Report } from './sheet';
+import { officeMainTypeForExtension, officeFileExtension } from '../opc/vba-content-types';
+import { inspectVbaPackageBytes } from '../opc/vba-edit-apply';
+import { inspectSvgPicture, svgPictureBytes } from '../drawingml/static-svg-picture';
+import { RASTER_IMAGE_LIMITS } from '../drawingml/raster-image';
 import { elements, NS } from '../xml/index';
 
 const PACKAGE = `${NS.r}/package`;
@@ -66,6 +70,9 @@ export function classifyVisioOleEmbedding(
 	contentType: string | undefined,
 ): VisioOleObjectFormat {
 	const type = contentType?.toLowerCase();
+	const ext = part.split('.').pop()?.toLowerCase() ?? '';
+	if (type?.includes('macroenabled') || officeMainTypeForExtension(ext)?.macroEnabled)
+		return 'macro-enabled';
 	const byType = FORMATS.find((entry) => type && entry.types.some((t) => t.toLowerCase() === type));
 	if (byType) return byType.format;
 	// A declared content type that names none of these is trusted over the part's extension.
@@ -95,6 +102,37 @@ export interface VisioOlePreview {
 	object: VisioOleObject;
 	image?: VisioImage;
 	vector?: VisioForeignVector;
+}
+
+const icons = new WeakMap<VisioPackage, Map<VisioOleObjectFormat, VisioImage>>();
+
+/** Keep an object selectable even when there is no usable preview. Neither
+ * the file name nor any part of the embedded document goes into this SVG. */
+function fileIcon(pkg: VisioPackage, object: VisioOleObject): VisioOlePreview {
+	const cache = icons.get(pkg) ?? new Map<VisioOleObjectFormat, VisioImage>();
+	icons.set(pkg, cache);
+	let image = cache.get(object.format);
+	if (!image) {
+		const label =
+			object.format === 'macro-enabled'
+				? 'VBA'
+				: object.format === 'other'
+					? 'FILE'
+					: object.format.toUpperCase();
+		const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+			<path d="M18 4H58L78 24V92H18Z" fill="#ffffff" stroke="#46566a" stroke-width="3"/>
+			<path d="M58 4V24H78" fill="#dbe6ef" stroke="#46566a" stroke-width="3"/>
+			<rect x="8" y="40" width="80" height="34" rx="3" fill="#285580"/>
+			<text x="48" y="63" text-anchor="middle" font-size="18" fill="#ffffff">${label}</text>
+		</svg>`;
+		const { root, pixelWidth, pixelHeight } = inspectSvgPicture(
+			new TextEncoder().encode(svg),
+			RASTER_IMAGE_LIMITS,
+		);
+		image = { bytes: svgPictureBytes(root), mimeType: 'image/svg+xml', pixelWidth, pixelHeight };
+		cache.set(object.format, image);
+	}
+	return { object, image };
 }
 
 /**
@@ -137,7 +175,7 @@ export async function readEmbeddedOleObject(
 		part: rel.target,
 		format,
 		fileName: rel.target.slice(rel.target.lastIndexOf('/') + 1),
-		showAsIcon: foreignData.getAttribute('ShowAsIcon') === '1',
+		showAsIcon: yes(attribute(foreignData, 'ShowAsIcon')),
 		...(refusal ? { refusal } : {}),
 	};
 	const preview = [...(await pkg.relationships(rel.target)).values()].find(
@@ -146,24 +184,21 @@ export async function readEmbeddedOleObject(
 	if (!preview || !pkg.has(preview.target)) {
 		report(
 			'ole-object-no-preview',
-			'The embedded object has no saved picture, so it is not drawn; it is kept as it is.',
+			'The embedded object has no saved picture. A file icon is shown.',
 		);
-		return { object };
+		return fileIcon(pkg, object);
 	}
 	const target = preview.target.toLowerCase();
 	if (target.endsWith('.emf')) {
 		const vector = await inspectVisioMetafilePart(pkg, preview.target, report, converter);
-		return vector ? { object, vector } : { object };
+		return vector ? { object, vector } : fileIcon(pkg, object);
 	}
 	if (target.endsWith('.wmf')) {
-		report(
-			'ole-object-wmf-preview',
-			'The embedded object is saved with a WMF picture, which is not drawn yet; it is kept as it is.',
-		);
-		return { object };
+		report('ole-object-wmf-preview', 'The saved WMF preview is preserved. A file icon is shown.');
+		return fileIcon(pkg, object);
 	}
 	const image = await readVisioImagePart(pkg, preview.target, report, options);
-	return image ? { object, image } : { object };
+	return image ? { object, image } : fileIcon(pkg, object);
 }
 
 /** The largest embedded document `readVisioEmbeddedObject` hands back to open. */
@@ -195,5 +230,9 @@ export async function readVisioEmbeddedObject(
 	const bytes = await pkg.readBytes(part);
 	if (bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04)
 		refuse('The embedded document is not a valid Office package.');
+	const info = await inspectVbaPackageBytes(bytes);
+	if (info.hasMacros || info.macroEnabled) refuse(REFUSALS['macro-enabled']!);
+	if (info.suspicious || officeFileExtension(info.mainContentType) !== format)
+		refuse('The embedded document does not match its declared Office format.');
 	return { bytes: Uint8Array.from(bytes), fileName: part.slice(part.lastIndexOf('/') + 1), format };
 }

@@ -809,7 +809,7 @@ Siguen deshabilitados, con una frase simple cada uno:
   así que no hay una edición Alt Text honesta con la que emparejarlo),
   la pestaña Tabs del cuadro de diálogo Text, Data Graphics Position, Configure y Auto Space,
   Data Graphic Fields, Advanced Data Graphics y Link Data.
-- Sin datos ni códec incluidos: Review > Thesaurus, Insert > Object y CAD Drawing,
+- Sin datos ni códec incluidos: Review > Thesaurus y CAD Drawing,
   Import Rules From.
 - No es posible en un editor de navegador: SharePoint Workflow, New Window, Arrange
   All, Cascade, Switch Windows, Macros, Add-Ons e Ink.
@@ -1680,8 +1680,9 @@ celda Comment de la forma, que se muestra como información del SVG y en la vent
 Ambos rechazan las instancias de patrón (secciones heredadas), las celdas dirigidas por fórmula y los
 dibujos cuyas fórmulas leen celdas `Comment` o `Hyperlink`. Los ScreenTips y
 los campos de vínculo son de una sola línea (como máximo 4096 caracteres) porque el escritor XML
-no puede conservar los saltos de línea en los atributos. Object y CAD Drawing siguen deshabilitados
-con sus motivos: los objetos OLE y la importación DWG/DXF no se admiten. Insert >
+no puede conservar los saltos de línea en los atributos. Insertar > Objeto incrusta archivos
+DOCX, XLSX o PPTX locales sin macros de hasta 16 MiB como iconos.
+La importación de DWG/DXF sigue deshabilitada. Insert >
 Chart está disponible (véase la sección siguiente).
 
 ## Insert > Chart, 2026-10-17 {#insert-chart-2026-10-17}

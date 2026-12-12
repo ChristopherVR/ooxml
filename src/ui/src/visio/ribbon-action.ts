@@ -63,6 +63,7 @@ export type VisioTextFeature =
  */
 export type VisioInsertItem =
 	| 'picture'
+	| 'object'
 	| 'icons'
 	| 'chart'
 	| 'chart-data'

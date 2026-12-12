@@ -167,6 +167,10 @@ export class SuiteSessions {
 					throw new Error('The parent changed. Reopen the embedded document before saving.');
 				const { replaceEmbeddedPackage } = await import('ooxml-core/opc');
 				const bytes = await replaceEmbeddedPackage(parent.bytes, p.path, next.bytes);
+				if (parent.kind === 'vsdx') {
+					const { assertVisioPackageFits } = await import('ooxml-core/visio');
+					await assertVisioPackageFits(bytes);
+				}
 				next.parent = { ...p, revision: parent.revision + 1 };
 				changes.push({ document: next, expected: next.revision - 1 });
 				next = {

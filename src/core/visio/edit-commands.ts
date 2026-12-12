@@ -11,9 +11,9 @@ import {
 	type VisioConnectorRoute,
 } from './edit-connector-commands';
 import {
-	isVisioChartObjectEdit,
-	snapshotChartObjectEdit,
-	type VisioChartObjectEdit,
+	isVisioObjectEdit,
+	snapshotObjectEdit,
+	type VisioObjectEdit,
 } from './edit-chart-object-commands';
 export { snapshotConnectorGlue } from './edit-connector-commands';
 export type {
@@ -294,7 +294,7 @@ export type VisioEdit =
 	| VisioChangeShapeEdit
 	| VisioMetadataEdit
 	| VisioPictureInsertEdit
-	| VisioChartObjectEdit
+	| VisioObjectEdit
 	| VisioGroupEdit
 	| VisioPageThemeEdit
 	| VisioCommentEdit
@@ -418,7 +418,7 @@ export function snapshotVisioEdits(
 		if (edit.type === 'paste-shapes') return snapshotPasteShapes(edit);
 		if (edit.type === 'change-shape') return snapshotChangeShape(edit);
 		if (edit.type === 'insert-picture') return snapshotPictureInsert(edit);
-		if (isVisioChartObjectEdit(edit)) return snapshotChartObjectEdit(edit);
+		if (isVisioObjectEdit(edit)) return snapshotObjectEdit(edit);
 		if (edit.type === 'set-page-theme') return snapshotPageTheme(edit);
 		if (edit.type === 'assign-layers') return snapshotAssignLayers(edit);
 		if (edit.type === 'set-layer-properties') return snapshotLayerProperties(edit);

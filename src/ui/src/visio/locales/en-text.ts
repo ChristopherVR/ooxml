@@ -58,8 +58,14 @@ export const enText: Readonly<Record<string, string>> = {
 	'Data graphics are placed at their default position; this option is not built yet.':
 		'Data graphics are placed at their default position; this option is not built yet.',
 	'Embedded Excel charts are not supported.': 'Embedded Excel charts are not supported.',
-	'Embedded OLE objects are not supported; only pictures can be inserted.':
-		'Embedded OLE objects are not supported; only pictures can be inserted.',
+	'Insert Object': 'Insert Object',
+	Cancel: 'Cancel',
+	'Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.':
+		'Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.',
+	'Document embedded as an icon.': 'Document embedded as an icon.',
+	'The document could not be embedded.': 'The document could not be embedded.',
+	'Embed a local Office document as an icon.': 'Embed a local Office document as an icon.',
+	'Open a .vsdx file to insert an object.': 'Open a .vsdx file to insert an object.',
 	'Feedback is not collected by this viewer.': 'Feedback is not collected by this viewer.',
 	'Ink strokes are not supported.': 'Ink strokes are not supported.',
 	'Add-ons cannot run in this viewer.': 'Add-ons cannot run in this viewer.',

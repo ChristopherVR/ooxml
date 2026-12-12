@@ -6,8 +6,6 @@ import { diagramPartGallery } from './ribbon-diagram-parts';
 import type { VisioDataCommand } from './ribbon-action';
 import { layoutGroup, reLayoutGallery } from './ribbon-layout';
 
-const OBJECTS = 'Embedded OLE objects are not supported; only pictures can be inserted.';
-
 const POSITIONS: readonly [string, string][] = [
 	['top-left', 'Top Left'],
 	['top', 'Top Center'],
@@ -153,7 +151,13 @@ export function buildInsertPanel(doc: Document, panel: HTMLElement): void {
 						size: 'small',
 						action: { type: 'text-feature', feature: 'field' },
 					}),
-					command(doc, unsupported('object', 'Object', 'visioPicture', OBJECTS, 'small')),
+					command(doc, {
+						id: 'object',
+						label: 'Object',
+						icon: 'visioPicture',
+						size: 'small',
+						action: { type: 'insert', item: 'object' },
+					}),
 				]),
 				command(doc, {
 					id: 'symbol',

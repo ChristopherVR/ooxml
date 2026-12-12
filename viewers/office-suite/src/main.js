@@ -48,7 +48,10 @@ const sessions = new SuiteSessions(store, $('editors'), renderTabs, async (comma
 		} else if (command === 'open') chooseOpen();
 		else if (command === 'share') await share(id);
 		else if (command === 'openMergedDocument' || command === 'openEmbeddedDocument') {
-			const doc = await store.create(detail.fileName, detail.bytes);
+			const doc =
+				command === 'openEmbeddedDocument' && /^visio\/embeddings\/[^/]+$/u.test(detail.path)
+					? await openAttachment(id, detail)
+					: await store.create(detail.fileName, detail.bytes);
 			await open(doc.id, undefined, { focus: true });
 			void refresh();
 		} else await create((await store.get(id)).kind);
@@ -491,6 +494,41 @@ async function importFiles(items) {
 			),
 		);
 }
+async function openAttachment(id, { path, bytes }) {
+	const parent = await sessions.save(id, { cloud: false });
+	const { readEmbeddedPackage, sameBytes } = await import('ooxml-core/opc');
+	const item = await readEmbeddedPackage(parent.bytes, path);
+	if (item.kind === 'unsupported' || !sameBytes(item.bytes, bytes) || sessions.isEdited(id))
+		throw new Error('The drawing changed. Open the embedded document again.');
+	return embeddedSession(parent, item);
+}
+
+const openingAttachments = new Map();
+async function embeddedSession(doc, item) {
+	const key = JSON.stringify([doc.id, doc.revision, item.path]);
+	if (openingAttachments.has(key)) return openingAttachments.get(key);
+	const pending = store.listInfo().then((all) => {
+		const existing = all.find(
+			(d) =>
+				d.parent?.id === doc.id &&
+				d.parent.path === item.path &&
+				d.parent.revision === doc.revision,
+		);
+		return (
+			existing ??
+			store.create(item.name, item.bytes, {
+				parent: { id: doc.id, path: item.path, revision: doc.revision },
+			})
+		);
+	});
+	openingAttachments.set(key, pending);
+	try {
+		return await pending;
+	} finally {
+		openingAttachments.delete(key);
+	}
+}
+
 async function embeddings() {
 	const doc = await sessions.save(active);
 	const { listEmbeddedPackages } = await import('ooxml-core/opc');
@@ -517,17 +555,7 @@ async function embeddings() {
 						download(item);
 						return;
 					}
-					const existing = (await store.listInfo()).find(
-						(d) =>
-							d.parent?.id === doc.id &&
-							d.parent.path === item.path &&
-							d.parent.revision === doc.revision,
-					);
-					child =
-						existing ??
-						(await store.create(item.name, item.bytes, {
-							parent: { id: doc.id, path: item.path, revision: doc.revision },
-						}));
+					child = await embeddedSession(doc, item);
 				} catch {
 					if (dialog.open && content.isConnected)
 						feedback.textContent = downloadOnly

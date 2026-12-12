@@ -905,6 +905,7 @@ export class ViewerController {
 				'create-path',
 				'insert-picture',
 				'insert-chart-object',
+				'insert-document-object',
 				'insert-master-instance',
 				'drop-stencil-master',
 			].includes(command.type),

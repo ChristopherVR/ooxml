@@ -45,7 +45,7 @@ export {
 export { loadVisio } from './load';
 export { mergeVisioPages, parseVsdxPages } from './parse-incremental';
 export { parseLegacyVsd, type ParseLegacyVsdOptions } from './legacy';
-export { VisioPackageError, type VisioPackageLimits } from './package';
+export { assertVisioPackageFits, VisioPackageError, type VisioPackageLimits } from './package';
 export {
 	resolveVisioPageVisibility,
 	VISIO_VISIBILITY_LIMITS,
@@ -423,6 +423,8 @@ export {
 	type VisioChartObjectEdit,
 	type VisioChartObjectInsertEdit,
 	type VisioChartObjectReplaceEdit,
+	type VisioDocumentObjectInsertEdit,
+	type VisioObjectEdit,
 } from './edit-chart-object-commands';
 export { encodeBitmapEmf, EmfBitmapError } from './emf-bitmap';
 export {

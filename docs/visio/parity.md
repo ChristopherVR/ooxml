@@ -1150,7 +1150,7 @@ Still disabled, with one plain sentence each:
   text was not recorded, so there is no honest Alt Text edit to pair it with),
   the Text dialog's Tabs tab, Data Graphics Position, Configure and Auto Space,
   Data Graphic Fields, Advanced Data Graphics and Link Data.
-- No bundled data or codec: Review > Thesaurus, Insert > Object and CAD Drawing,
+- No bundled data or codec: Review > Thesaurus and CAD Drawing,
   Import Rules From.
 - Not possible in a browser editor: SharePoint Workflow, New Window, Arrange
   All, Cascade, Switch Windows, Macros, Add-Ons and Ink.
@@ -2038,9 +2038,16 @@ shape's Comment cell, shown as the SVG tooltip and in the Shape Data window.
 Both refuse master instances (inherited sections), formula-driven cells and
 drawings whose formulas read `Comment` or `Hyperlink` cells. ScreenTips and
 link fields are single-line (at most 4096 characters) because the XML writer
-cannot preserve line breaks in attributes. Object and CAD Drawing stay disabled
-with their reasons: OLE objects and DWG/DXF import are not supported. Insert >
-Chart is available (see the next section).
+cannot preserve line breaks in attributes. CAD Drawing stays disabled because DWG/DXF
+import is unavailable.
+
+## Insert > Object, 2026-12-13
+
+Choose a local macro-free DOCX, XLSX or PPTX up to 16 MiB to embed it as a file icon.
+Double-click the icon in the suite to open the attached file. Saving the attachment
+updates the drawing only if the parent revision is current and the drawing has no
+unsaved changes. The standalone viewer offers a download. Unavailable previews use
+a file icon. Native reopen and editing back into the drawing still need verification.
 
 ## Insert > Chart, 2026-10-17
 

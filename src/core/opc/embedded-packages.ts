@@ -21,12 +21,31 @@ export interface EmbeddedPackage {
 	bytes: Uint8Array;
 }
 
+const nativePath = /^(word|ppt|xl|visio)\/embeddings\/[^/]+$/u;
+
+/** Read a single attachment from the revision its editor will save into. */
+export async function readEmbeddedPackage(
+	bytes: Uint8Array,
+	path: string,
+): Promise<EmbeddedPackage> {
+	if (!nativePath.test(path)) throw new Error('The embedded document has an unsupported path.');
+	const zip = await openZip(bytes, EMBEDDED_ZIP_LIMITS);
+	const file = zip.file(path);
+	if (!file) throw new Error('The embedded document no longer exists.');
+	return {
+		path,
+		name: path.slice(path.lastIndexOf('/') + 1),
+		kind: officePackageKind(path) ?? 'unsupported',
+		bytes: await file.async('uint8array'),
+	};
+}
+
 /** Direct package parts only. CFB-wrapped OLE objects are deliberately not treated as ZIP files. */
 export async function listEmbeddedPackages(bytes: Uint8Array): Promise<EmbeddedPackage[]> {
 	const zip = await openZip(bytes, EMBEDDED_ZIP_LIMITS);
 	const result: EmbeddedPackage[] = [];
 	for (const file of Object.values(zip.files)) {
-		if (file.dir || !/^(word|ppt|xl|visio)\/embeddings\/[^/]+$/u.test(file.name)) continue;
+		if (file.dir || !nativePath.test(file.name)) continue;
 		const kind = officePackageKind(file.name) ?? 'unsupported';
 		result.push({
 			path: file.name,
@@ -44,7 +63,7 @@ export async function replaceEmbeddedPackage(
 	path: string,
 	child: Uint8Array,
 ): Promise<Uint8Array> {
-	if (!/^(word|ppt|xl|visio)\/embeddings\/[^/]+$/u.test(path) || !officePackageKind(path))
+	if (!nativePath.test(path) || !officePackageKind(path))
 		throw new Error('Only native Office package embeddings can be saved back');
 	const zip = await openZip(parent, EMBEDDED_ZIP_LIMITS);
 	const entry = zip.file(path);

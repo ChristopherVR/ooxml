@@ -65,8 +65,8 @@ import { isVisioMetadataEdit } from './edit-metadata-commands';
 import { applyMetadataEdit } from './edit-metadata';
 import { applyShapeAltText } from './edit-alt-text-scope';
 import { editVsdxPicture } from './edit-picture';
-import { editVsdxChartObject } from './edit-chart-object';
-import { isVisioChartObjectEdit } from './edit-chart-object-commands';
+import { editVsdxObject } from './edit-chart-object';
+import { isVisioObjectEdit } from './edit-chart-object-commands';
 import { isVisioGroupEdit } from './edit-group-commands';
 import { groupVisioShapes, ungroupVisioShape } from './edit-group';
 import { autoSizePageIds, growAutoSizePages } from './edit-page-auto-size';
@@ -569,11 +569,11 @@ async function runTransaction(
 			fail('EDIT_MIXED_PICTURE_TRANSACTION', 'Picture insertion requires its own transaction.');
 		return editVsdxPicture(pkg, parts, pages, picture, limits, maxOutput, deadline, check);
 	}
-	const chartObject = allCommands.find(isVisioChartObjectEdit);
+	const chartObject = allCommands.find(isVisioObjectEdit);
 	if (chartObject) {
 		if (allCommands.length !== 1)
-			fail('EDIT_MIXED_CHART_TRANSACTION', 'Chart insertion requires its own transaction.');
-		return editVsdxChartObject(pkg, parts, pages, chartObject, limits, maxOutput, deadline, check);
+			fail('EDIT_MIXED_CHART_TRANSACTION', 'Object insertion requires its own transaction.');
+		return editVsdxObject(pkg, parts, pages, chartObject, limits, maxOutput, deadline, check);
 	}
 	const theme = allCommands.find((command) => command.type === 'set-page-theme');
 	if (theme) {
@@ -674,7 +674,7 @@ async function runTransaction(
 			command.type !== 'paste-shapes' &&
 			command.type !== 'change-shape' &&
 			command.type !== 'insert-picture' &&
-			!isVisioChartObjectEdit(command) &&
+			!isVisioObjectEdit(command) &&
 			command.type !== 'set-page-theme' &&
 			!isVisioMetadataEdit(command) &&
 			command.type !== 'set-shape-data' &&
@@ -1044,7 +1044,7 @@ async function runTransaction(
 			duplicateChanged = true;
 		} else if (
 			command.type !== 'insert-picture' &&
-			!isVisioChartObjectEdit(command) &&
+			!isVisioObjectEdit(command) &&
 			command.type !== 'set-page-theme' &&
 			command.type !== 'create-subprocess' &&
 			!isVisioCommentEdit(command) &&

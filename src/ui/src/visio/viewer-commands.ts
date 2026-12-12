@@ -49,6 +49,7 @@ import { ViewerTextFeatures } from './viewer-text-features';
 
 export type { CanvasTool } from './ribbon-action';
 interface CommandHost {
+	locale?(): string;
 	macros?(): void;
 	/** True when a host capability refuses the action (`customization.capabilities`). */
 	blocked?(action: VisioRibbonAction): boolean;
@@ -143,9 +144,15 @@ export class ViewerCommands {
 		this.#formatting = new ViewerFormatting(host.root, host.controller, (run, success) => {
 			void this.#edit(run, success);
 		});
-		this.#insert = new ViewerInsert(host.root, host.controller, host.announce, (run, message) => {
-			void this.#edit(run, message);
-		});
+		this.#insert = new ViewerInsert(
+			host.root,
+			host.controller,
+			host.announce,
+			(run, message) => {
+				void this.#edit(run, message);
+			},
+			host.locale,
+		);
 		this.#pageSetup = new ViewerPageSetup(
 			host.root,
 			host.controller,

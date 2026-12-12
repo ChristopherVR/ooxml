@@ -10,6 +10,8 @@ import type { ViewerController } from './controller';
 /** The detail of the cancelable `file-command` event Open on an embedded document raises. */
 export interface OpenEmbeddedDocumentDetail {
 	command: 'openEmbeddedDocument';
+	/** The owning drawing's package part, for hosts that support saving back. */
+	path: string;
 	fileName: string;
 	bytes: Uint8Array;
 }
@@ -55,6 +57,7 @@ export async function openOleObject(
 		);
 		const detail: OpenEmbeddedDocumentDetail = {
 			command: 'openEmbeddedDocument',
+			path: object.part,
 			fileName,
 			bytes,
 		};

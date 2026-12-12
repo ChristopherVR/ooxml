@@ -61,8 +61,14 @@ export const esText: Readonly<Record<string, string>> = {
 	'Data graphics are placed at their default position; this option is not built yet.':
 		'Los gráficos de datos se colocan en su posición predeterminada; esta opción aún no está disponible.',
 	'Embedded Excel charts are not supported.': 'No se admiten los gráficos de Excel incrustados.',
-	'Embedded OLE objects are not supported; only pictures can be inserted.':
-		'No se admiten los objetos OLE incrustados; solo se pueden insertar imágenes.',
+	'Insert Object': 'Insertar objeto',
+	Cancel: 'Cancelar',
+	'Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.':
+		'Elige un archivo DOCX, XLSX o PPTX sin macros de hasta 16 MiB.',
+	'Document embedded as an icon.': 'Se ha insertado el documento como icono.',
+	'The document could not be embedded.': 'No se pudo insertar el documento.',
+	'Embed a local Office document as an icon.': 'Inserta un documento de Office local como icono.',
+	'Open a .vsdx file to insert an object.': 'Abre un archivo .vsdx para insertar un objeto.',
 	'Feedback is not collected by this viewer.': 'Este visor no recopila comentarios.',
 	'Ink strokes are not supported.': 'No se admiten los trazos de tinta.',
 	'Add-ons cannot run in this viewer.': 'Los complementos no se pueden ejecutar en este visor.',

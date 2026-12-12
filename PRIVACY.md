@@ -735,6 +735,9 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   file list loads without reading any document. Opening a library written by an earlier version
   builds the index once, on this device, and drops version 2's `cloud` index, which it replaces;
   removing a document removes its index entry.
+  Opening a supported embedded Office document from a Visio shape saves pending drawing edits
+  locally and uses the same attachment record as the Embedded documents menu. Saving the
+  attachment updates the parent drawing and follows its existing connected-file sync settings.
   Profiles, favourites, theme (`ooxml-suite-theme`), fonts (`ooxml-suite-fonts`), the
   other Settings (`ooxml-suite-settings`) and AI preferences in localStorage; AI keys in session
   storage only. Settings > Privacy shows how

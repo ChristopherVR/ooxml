@@ -3,7 +3,7 @@ import { NS } from '../xml/index';
 import { VISIO_CHART_OBJECT_MAX_BYTES } from './edit-chart-object-commands';
 import type { VisioEmbeddedObject } from './model';
 import type { VisioPackage } from './package';
-import { children, type Report } from './sheet';
+import { attribute, children, yes, type Report } from './sheet';
 
 const CHART_EX_VIEW_TYPES = new Set<ChartViewModel['type']>([
 	'waterfall',
@@ -49,6 +49,9 @@ export async function readEmbeddedChartObject(
 	foreignData: Element,
 	report: Report,
 ): Promise<VisioEmbeddedObject | undefined> {
+	// A workbook inserted as a file can itself contain charts. The icon opens
+	// the complete document and must never become a chart editing target.
+	if (yes(attribute(foreignData, 'ShowAsIcon'))) return undefined;
 	const refs = children(foreignData, 'Rel');
 	const id = refs.length === 1 ? refs[0]?.getAttributeNS(NS.r, 'id') : undefined;
 	const rel = id ? (await pkg.relationships(sourcePart)).get(id) : undefined;
