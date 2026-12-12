@@ -680,6 +680,33 @@ describe('numeric formula cache transactions', () => {
 		expect(restored.get(hour)).toBe('3');
 	});
 
+	it('refreshes a year-first PM timestamp and its dependent ShapeSheet fields', async () => {
+		const timestamp = 'DATETIME("2026-12-11 "&(Width/(1 in))&":34:05 PM")';
+		const hour = 'HOUR(User.Timestamp)';
+		const weekday = 'WEEKDAY(User.Timestamp)';
+		const original = await source(
+			'',
+			'<Row N="Timestamp"><Cell N="Value" V="2026-12-11T15:34:05" U="DATE" F="' +
+				timestamp.replaceAll('&', '&amp;').replaceAll('"', '&quot;') +
+				'"/></Row>' +
+				user('Hour', 15, hour) +
+				user('Weekday', 5, weekday),
+		);
+		const changed = await editVsdx(original, [resize]);
+		expect(changed.changedParts).toEqual(['visio/pages/page1.xml']);
+		const saved = (await caches(changed.bytes)).formulas;
+		expect(saved.get(timestamp)).toBe('2026-12-11T18:34:05');
+		expect(saved.get(hour)).toBe('18');
+		expect(saved.get(weekday)).toBe('5');
+		const reopened = await parseVsdx(changed.bytes);
+		expect(reopened.pages[0]!.shapes[0]!.width).toBe(6);
+		const restored = (
+			await caches((await editVsdx(changed.bytes, [{ ...resize, width: 3, height: 4 }])).bytes)
+		).formulas;
+		expect(restored.get(timestamp)).toBe('2026-12-11T15:34:05');
+		expect(restored.get(hour)).toBe('15');
+	});
+
 	it('refreshes transitive weekday and schedule values when a shape is resized', async () => {
 		const weekday = 'WEEKDAY(36582.75+Width/(1 in))';
 		const date = 'WEEKDAY(DATEVALUE(36582.75+Width/(1 in)))';

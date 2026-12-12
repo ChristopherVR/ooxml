@@ -661,3 +661,47 @@ describe('ShapeSheet ISO fractional seconds', () => {
 		expect(() => run(`SECOND("${value}",1031)`)).toThrow(/locale/);
 	});
 });
+
+describe('ShapeSheet year-first dates with a standard AM or PM clock', () => {
+	it.each([
+		['2026-12-11 1:24:05 PM', 46367, 2026, 5, 13, 24, 5],
+		['2026-12-11 01:24:05 PM', 46367, 2026, 5, 13, 24, 5],
+		['2026-12-11 12:00 AM', 46367, 2026, 5, 0, 0, 0],
+		['2026-12-11 12:00 PM', 46367, 2026, 5, 12, 0, 0],
+		['2026-12-11 7:30 pm', 46367, 2026, 5, 19, 30, 0],
+		['2026-12-11  7:30 PM ', 46367, 2026, 5, 19, 30, 0],
+		['2026-12-11 7:30PM', 46367, 2026, 5, 19, 30, 0],
+		['2026-12-11 7:3 PM', 46367, 2026, 5, 19, 3, 0],
+		['2026-12-11 7 PM', 46367, 2026, 5, 19, 0, 0],
+		['2024-02-29 11:59:59 PM', 45351, 2024, 4, 23, 59, 59],
+	])('matches native Visio for %s', (text, day, year, weekday, hour, minute, second) => {
+		const fraction = (hour * 3600 + minute * 60 + second) / 86400;
+		expect(number(`DATETIME("${text}")`)).toBeCloseTo(day + fraction, 8);
+		expect(number(`DATEVALUE("${text}")`)).toBe(day);
+		expect(number(`TIMEVALUE("${text}")`)).toBeCloseTo(fraction, 8);
+		expect(number(`WEEKDAY("${text}")`)).toBe(weekday);
+		expect(number(`YEAR("${text}")`)).toBe(year);
+		expect(number(`HOUR("${text}")`)).toBe(hour);
+		expect(number(`MINUTE("${text}")`)).toBe(minute);
+		expect(number(`SECOND("${text}")`)).toBe(second);
+	});
+
+	it.each(['2026-12-11 7:60 PM', '2026-12-11 7:30:60 PM', '2023-02-29 11:59:59 PM'])(
+		'retains the native value error for %s',
+		(text) => {
+			expect(number(`IFERROR(HOUR("${text}"),-1)`)).toBe(-1);
+		},
+	);
+
+	it.each([
+		'2026-12-11 00:24 PM',
+		'2026-12-11 13:24 PM',
+		'2026-12-11T07:30:00 PM',
+		'2026-12-11 7:30 A.M.',
+		'2026/12/11 7:30 PM',
+	])('does not broaden the supported spelling to %s', (text) => {
+		expect(() => run(`HOUR("${text}")`)).toThrow(
+			/locale-dependent (?:date|clock) text|nonstandard meridiem hour/u,
+		);
+	});
+});

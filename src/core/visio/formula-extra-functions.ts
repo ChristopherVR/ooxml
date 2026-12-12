@@ -135,6 +135,8 @@ export function visioDateSerial(year: number, month: number, day: number): numbe
 
 const lastTextDateSerial = 2_556_700; // 8900-01-01
 const dateValueText = /^ *(\d{4})-(\d{1,2})-(\d{1,2})(?: +(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)? *$/u;
+const dateValueMeridiem =
+	/^ *(\d{4})-(\d{1,2})-(\d{1,2}) +(\d{1,2})(?::(\d{1,2})(?::(\d{1,2}))?)? *([ap])m *$/iu;
 
 /**
  * DATETIME accepts an OLE serial and retains both the day and fractional clock.
@@ -181,18 +183,25 @@ export function visioDateValue(
 			return formulaFailure('value', 'A date is required');
 		const days = visioFormulaIsoSerial(value);
 		if (days !== undefined) return { value: includeClock ? days : Math.floor(days), unit: 'time' };
-		const date = value.length <= 64 ? dateValueText.exec(value) : null;
+		const date =
+			value.length <= 64 ? (dateValueText.exec(value) ?? dateValueMeridiem.exec(value)) : null;
 		if (!date) return formulaFailure('unsupported', 'DATEVALUE with locale-dependent date text');
-		const [, year, month, day, hour = '0', minute = '0', second = '0'] = date;
+		const [, year, month, day, hours = '0', minute = '0', second = '0', meridiem] = date;
+		let hour = Number(hours);
+		if (meridiem) {
+			if (hour < 1 || hour > 12)
+				return formulaFailure('unsupported', 'DATEVALUE with a nonstandard meridiem hour');
+			hour = (hour % 12) + (meridiem.toLowerCase() === 'p' ? 12 : 0);
+		}
 		// Pre-epoch dates cannot be saved by the canonical writer.
 		if (Number(year) < 1899)
 			return formulaFailure('unsupported', 'DATEVALUE text outside the supported calendar');
-		if (Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59)
+		if (hour > 23 || Number(minute) > 59 || Number(second) > 59)
 			return formulaFailure('value', 'DATEVALUE clock component is out of range');
 		serial = visioDateSerial(Number(year), Number(month), Number(day));
 		// Desktop Visio parses calendar text through 8900-01-01, unlike numeric serials.
 		if (serial > lastTextDateSerial) return formulaFailure('value', 'Date text is out of range');
-		if (includeClock) serial += (+hour * 3600 + +minute * 60 + +second) / secondsPerDay;
+		if (includeClock) serial += (hour * 3600 + +minute * 60 + +second) / secondsPerDay;
 	} else {
 		if ((value.unit !== 'scalar' && value.unit !== 'time') || value.value < 0)
 			return formulaFailure('unsupported', 'DATEVALUE requires a nonnegative date serial');

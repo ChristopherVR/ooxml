@@ -40,7 +40,7 @@ typed date/time, preserving the fractional day. The supported range is
 1899-12-30 through 9999-12-31. Visio shape edits can refresh a dependent
 `DATE` cache and its clock fields without replacing the formula.
 
-Year-first date text with an optional space-separated 24-hour clock follows
+Year-first date text with an optional space-separated clock follows
 the same bounded calendar parsing as `DATEVALUE`, while retaining seconds.
 Desktop Visio 16 also accepts fixed-width ISO text such as
 `2024-02-29T23:59:59`. For this uppercase-`T` form, one to four fractional
@@ -80,8 +80,9 @@ midnight without changing their formulas. Blank and invalid dates in the
 space-separated notation return `#VALUE!`; invalid ISO timestamps retain
 their existing caches.
 
-Other explicit locale arguments, two-digit years, other date layouts, and clocks
-with a timezone or meridiem are not evaluated. Negative serials and dates
+With no explicit locale, a space-separated clock can also use standard AM/PM
+text, such as `2026-12-11 7:30 PM` or `2026-12-11 7 PM`. Two-digit years,
+other date layouts, zone suffixes and nonstandard meridiem remain unsupported. Negative serials and dates
 that cannot be stored in the canonical cache remain unsupported.
 
 See [Visio DATEVALUE](https://learn.microsoft.com/en-us/office/client-developer/visio/datevalue-function-visioshapesheet).
@@ -90,7 +91,7 @@ See [Visio DATEVALUE](https://learn.microsoft.com/en-us/office/client-developer/
 
 `TIMEVALUE` accepts nonnegative numeric date serials and ASCII clock text such
 as `14:30`, `03:45:27` and `7:30 PM`. It also accepts the same bounded
-year-first date and 24-hour clock text as `DATETIME`; date-only text returns
+year-first date and clock text as `DATETIME`, including standard AM/PM; date-only text returns
 midnight. It discards the date portion without rounding the live fraction used
 by other formulas. A direct `TIMEVALUE` result
 saved in a DATE cell rounds its cache to whole seconds, as desktop Visio 16
