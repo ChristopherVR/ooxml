@@ -79,6 +79,7 @@ export function renderSaveAs(page: PageContext): void {
 			: source;
 	const labels = {
 		ods: 'OpenDocument Spreadsheet (*.ods)',
+		fods: 'Flat OpenDocument Spreadsheet (*.fods)',
 		xlsm: 'Excel Macro-Enabled Workbook (*.xlsm)',
 		xltx: 'Excel Template (*.xltx)',
 		xltm: 'Excel Macro-Enabled Template (*.xltm)',
@@ -93,6 +94,7 @@ export function renderSaveAs(page: PageContext): void {
 		macro ? 'xltm' : 'xltx',
 		'xlam',
 		'ods',
+		'fods',
 	]);
 	format.append(
 		...[...workbookFormats].map((extension) => new Option(t(labels[extension]), extension)),

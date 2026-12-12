@@ -13,7 +13,12 @@ export function reportLosses(workbook: Workbook, loss: Set<string>): void {
 		loss.add('Very hidden sheets are saved as hidden in .ods.');
 	if (workbook.format === 'xlam' || (workbook.format === 'xls' && workbook.legacyAddin))
 		loss.add('Excel add-in functionality is not saved in .ods.');
-	if (workbook.vba?.hasProject || workbook.vba?.macroSheets)
+	if (
+		workbook.vba?.hasProject ||
+		workbook.vba?.macroSheets ||
+		workbook.vba?.suspicious ||
+		workbook.requiresMacroCopy
+	)
 		loss.add('VBA projects and macro sheets are not preserved in .ods.');
 	if (sheets.some((s) => s.drawings.some((d) => d.kind !== 'image' && d.kind !== 'chart')))
 		loss.add('Shapes and unsupported drawing objects are not saved in .ods.');

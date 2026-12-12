@@ -629,11 +629,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       ownership of the parts it patches, including the shared strings and row indexes.
       Broader binary edits, formula encoding and native reopen checks remain open.
       Converted copies can omit records or use cached values for undecoded formulas.
-- [ ] **P1** OpenDocument import reads `.ods` and `.fods`. The `.ods` writer includes supported
+- [ ] **P1** OpenDocument reads and writes packaged `.ods` and flat `.fods`. Both include supported
       validations, conditional formats, charts, pictures, pivot reports, filters, groups and
       print settings. Unsupported drawing types, custom ribbon data, VBA, sheet passwords
-      and named views do not transfer. Flat output, broader conversion and native comparisons
-      are open ([format coverage](../xlsx/dev/parity-status.md)).
+      and named views do not transfer. Broader conversion and native comparisons for both
+      formats are open ([format coverage](../xlsx/dev/parity-status.md)).
 - [x] **P1** x14 data validation uses the shared validation model and editor. Cross-sheet lists,
       both formula operands, messages, flags, reference updates, clearing and undo survive save;
       unknown rule markup and collection settings are retained. Evidence: the Excel-authored

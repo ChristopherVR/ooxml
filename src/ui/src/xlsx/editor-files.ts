@@ -323,7 +323,7 @@ const outputExtensions = new WeakMap<Uint8Array, string>();
 async function serializeWorkbook(
 	core: EditorCore,
 	workbook: Workbook,
-	format: 'xlsx' | 'csv' | 'ods',
+	format: 'xlsx' | 'csv' | 'ods' | 'fods',
 	packageKind?: SaveXlsxOptions['packageKind'],
 	onOdsLoss?: (messages: string[]) => void,
 ): Promise<Uint8Array> {
@@ -351,7 +351,7 @@ async function serializeWorkbook(
 	const { saveWorkbook } = await import('ooxml-core/xlsx/load');
 	return saveWorkbook(workbook, format, {
 		sheetIndex,
-		...(format === 'ods'
+		...(format === 'ods' || format === 'fods'
 			? {
 					ods: {
 						onLoss:
@@ -626,6 +626,8 @@ async function saveDownload(
 	const packageKind =
 		!directDownload && reason === 'saveAs' ? saveAsPackageKind(requestedName) : undefined;
 	const format = reason === 'saveAs' ? saveFormat(requestedName) : currentSaveFormat(core);
+	const flat = reason === 'saveAs' && format === 'ods' && extensionOf(requestedName) === 'fods';
+	const copyMessage = (text: string) => (flat ? text.replaceAll('.ods', '.fods') : text);
 	const warnings = copyWarnings(core, format);
 	let copyOnly = warnings.length > 0;
 	let name = requestedName;
@@ -639,7 +641,7 @@ async function saveDownload(
 	saving.add(core);
 	try {
 		if (copyOnly) {
-			const confirmed = await confirmCopy(core, copyPrompt(core, warnings, format));
+			const confirmed = await confirmCopy(core, copyMessage(copyPrompt(core, warnings, format)));
 			if (!confirmed || core.workbook !== workbook) return;
 		}
 		const committed = commitDraft(core);
@@ -647,16 +649,24 @@ async function saveDownload(
 		chrome?.setSaveState('saving');
 		core.host.addEventListener('workbook-change', changed);
 		let odsLoss = source === 'ods' && !!committed.warnings.length;
-		const bytes = await serializeWorkbook(core, committed, format, packageKind, () => {
-			odsLoss = true;
-		});
+		const bytes = await serializeWorkbook(
+			core,
+			committed,
+			flat ? 'fods' : format,
+			packageKind,
+			() => {
+				odsLoss = true;
+			},
+		);
 		if (core.workbook !== workbook) return;
 		checkCopyWarnings(core, format, warnings);
 		if (format === 'ods' && !copyOnly && odsLoss) {
 			const confirmed = await confirmCopy(
 				core,
-				core.ctx.t(
-					'Some workbook features cannot be preserved in .ods. Save a separate copy and keep the original open?',
+				copyMessage(
+					core.ctx.t(
+						'Some workbook features cannot be preserved in .ods. Save a separate copy and keep the original open?',
+					),
 				),
 			);
 			if (core.workbook !== workbook) return;
@@ -667,7 +677,12 @@ async function saveDownload(
 			copyOnly = true;
 		}
 		checkCopyWarnings(core, format, warnings);
-		const extension = outputExtensions.get(bytes) ?? savedExtension(core, format, packageKind);
+		// Flat XML is always a separate export. Keep recovery data and the original
+		// binding even when the workbook uses only supported OpenDocument features.
+		copyOnly ||= flat;
+		const extension = flat
+			? 'fods'
+			: (outputExtensions.get(bytes) ?? savedExtension(core, format, packageKind));
 		name = withExtension(name, extension);
 		const converted = convertedSource(committed);
 		if ((copyOnly || converted) && name.toLowerCase() === core.fileName.toLowerCase())

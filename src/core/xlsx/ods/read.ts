@@ -86,7 +86,7 @@ function build(
 		warned.add(message);
 		workbook.warnings.push(message);
 	};
-	const roots = styles ? [styles, content] : [content];
+	const roots = styles && styles !== content ? [styles, content] : [content];
 	if (kids(child(content, NS.office, 'scripts')).length) {
 		workbook.requiresMacroCopy = true;
 		warn('Embedded scripts and event handlers are not imported. Keep the original spreadsheet.');

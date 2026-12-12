@@ -18,8 +18,8 @@ The browser tests (`e2e/xlsx/*.spec.ts`) cover opening `.xlsx`, `.xls` and `.csv
 | `.xls` (97-2003)   | yes  | as `.xlsx` | Read through the shared ole2 codecs: values, formulas where they decode, basic formatting, merges, column widths, row heights, frozen panes.                                                                                 |
 | `.csv`             | yes  | yes        | RFC 4180, delimiter auto-detected; fields beginning with = stay text on import. Export writes the active sheet's displayed values and protects against formula injection.                                                    |
 | Password-protected | yes  | yes        | Encrypted .xlsx/.xlsm files prompt for a password. File > Info > Encrypt Workbook sets a password for subsequent Excel saves. Opening an encrypted file does not retain its password for saving; set it again before saving. |
-| `.ods`, `.fods`    | yes  | `.ods`     | Cells, formulas, styles, merges, notes and names; charts, validation and conditional formats are dropped with a notice, and a save lists the other features it cannot hold.                                                  |
-| `.xlsb`            | yes  | as `.xlsx` | Cells, formulas, styles, merges, sizes, names, links and notes; validation, conditional formats, tables and drawings are dropped with a notice.                                                                              |
+| `.ods`, `.fods`    | yes  | yes        | Save As offers flat XML as a separate copy. Both formats include supported charts, validation, conditional formats and pictures. Neither keeps VBA or Excel add-in behavior.                                                 |
+| `.xlsb`            | yes  | copy       | Save As keeps the binary format for supported cell, style, view and existing unsigned VBA edits. Unsupported edits require a converted copy.                                                                                 |
 
 Under **File > Options > Data**, choose whether Excel converts leading zeros, long numbers,
 scientific notation and compact dates when opening a text or CSV file or using **Data > Get Data >

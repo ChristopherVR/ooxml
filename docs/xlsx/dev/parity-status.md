@@ -234,8 +234,10 @@ Excel options, interactions or visual details in that area are implemented.
     separate converted copy. Conversion can omit unsupported features and use cached results
     for formulas that cannot be decoded. Keep the original file.
 
-    OpenDocument import accepts `.ods` and flat `.fods`. The `ooxml-core/xlsx/ods` writer creates
-    `.ods` files. It covers selected validation rules, conditional formats, charts, pictures,
+    OpenDocument import and export support `.ods` and flat `.fods`. Use `saveFlatOds` from
+    `ooxml-core/xlsx/ods` or `saveWorkbook(book, 'fods')` to produce one XML file.
+    File > Save As offers flat XML as a separate copy. Both writers cover selected
+    validation rules, conditional formats, charts, pictures,
     pivot reports, filters, groups, protection and print settings. Passwords, VBA projects,
     add-in behavior and other named sheet views do not transfer. The writer reports losses
     through `onLoss`. These conversions still need native comparisons.

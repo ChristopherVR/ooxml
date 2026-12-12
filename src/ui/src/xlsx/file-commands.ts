@@ -20,6 +20,7 @@ const TYPES: Record<string, string> = {
 	xla: documentMimeType('.xla'),
 	xlsb: documentMimeType('.xlsb'),
 	ods: ODS_TYPE,
+	fods: 'application/vnd.oasis.opendocument.spreadsheet-flat-xml',
 };
 
 /** File types the Open picker accepts. */

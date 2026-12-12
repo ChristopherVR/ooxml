@@ -6,6 +6,7 @@ import { OFFICE_ZIP_DATE } from '../../opc/reproducible';
 import { tokenize } from '../formula/tokenizer';
 import type { Workbook } from '../model';
 import { defaultViewWorkbook } from '../named-views';
+import { DEFAULT_XLSX_LOAD_LIMITS } from '../read/limits';
 import { excelToOpenFormula, sheetRef, tableFormulas } from './formula-write';
 import { writeFilters } from './filters';
 import { writeReports } from './write-reports';
@@ -90,8 +91,13 @@ export interface SaveOdsOptions {
 export async function saveOds(
 	workbook: Workbook,
 	options: SaveOdsOptions = {},
+	flat = false,
 ): Promise<Uint8Array> {
 	workbook = defaultViewWorkbook(workbook);
+	const flatLimit = Math.min(
+		DEFAULT_XLSX_LOAD_LIMITS.maxInputBytes,
+		DEFAULT_XLSX_LOAD_LIMITS.maxPartBytes,
+	);
 	const styles = createStyleWriter(workbook);
 	styles.use(0);
 	const loss = new Set<string>();
@@ -100,7 +106,7 @@ export async function saveOds(
 		styles,
 		auto: [],
 		validations: [],
-		pictures: new PictureWriter(),
+		pictures: new PictureWriter(flat ? flatLimit : undefined),
 		loss,
 		tableFormula: tableFormulas(workbook, loss),
 	};
@@ -129,8 +135,32 @@ export async function saveOds(
 	const color = (normal && colorHex(workbook, normal.font.color)) ?? '#000000';
 	const defaultStyle = `<style:style style:name="Default" style:family="table-cell"><style:text-properties style:font-name="${esc(font)}" fo:font-size="${size}pt" fo:color="${color}"/></style:style>`;
 	const protection = workbook.structureLocked ? ' table:structure-protected="true"' : '';
-	const content = `${XML}<office:document-content ${NAMESPACES} office:version="1.3"><office:font-face-decls>${fontFaces}</office:font-face-decls><office:automatic-styles>${styles.xml.join('')}${ctx.auto.join('')}</office:automatic-styles><office:body><office:spreadsheet${protection}>${calc}${validations}${tables}${global}${filters}${reports}</office:spreadsheet></office:body></office:document-content>`;
-	const stylesPart = `${XML}<office:document-styles ${NAMESPACES} office:version="1.3"><office:font-face-decls>${fontFaces}</office:font-face-decls><office:styles>${defaultStyle}${styles.named.join('')}</office:styles><office:automatic-styles>${print.layouts.join('')}</office:automatic-styles><office:master-styles>${print.masters.join('')}</office:master-styles></office:document-styles>`;
+	const faces = `<office:font-face-decls>${fontFaces}</office:font-face-decls>`;
+	const named = `<office:styles>${defaultStyle}${styles.named.join('')}</office:styles>`;
+	const automatic = styles.xml.join('') + ctx.auto.join('');
+	const layouts = print.layouts.join('');
+	const masters = `<office:master-styles>${print.masters.join('')}</office:master-styles>`;
+	const body = `<office:body><office:spreadsheet${protection}>${calc}${validations}${tables}${global}${filters}${reports}</office:spreadsheet></office:body>`;
+	if (flat) {
+		const xml =
+			`${XML}<office:document ${NAMESPACES} xmlns:config="${NS.config}" office:version="1.3" office:mimetype="${ODS_MIME}">` +
+			metaXml(workbook, true) +
+			settingsXml(workbook, true) +
+			faces +
+			named +
+			`<office:automatic-styles>${layouts}${automatic}</office:automatic-styles>` +
+			masters +
+			body +
+			'</office:document>';
+		const bytes = xml.length <= flatLimit ? new TextEncoder().encode(xml) : undefined;
+		if (!bytes || bytes.length > flatLimit)
+			throw new Error('The flat spreadsheet exceeds the document size limit.');
+		if (ctx.loss.size)
+			options.onLoss?.([...ctx.loss].map((message) => message.replaceAll('.ods', '.fods')));
+		return bytes;
+	}
+	const content = `${XML}<office:document-content ${NAMESPACES} office:version="1.3">${faces}<office:automatic-styles>${automatic}</office:automatic-styles>${body}</office:document-content>`;
+	const stylesPart = `${XML}<office:document-styles ${NAMESPACES} office:version="1.3">${faces}${named}<office:automatic-styles>${layouts}</office:automatic-styles>${masters}</office:document-styles>`;
 	const manifest = `${XML}<manifest:manifest xmlns:manifest="${NS.manifest}" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="${ODS_MIME}"/>${[
 		'content.xml',
 		'styles.xml',

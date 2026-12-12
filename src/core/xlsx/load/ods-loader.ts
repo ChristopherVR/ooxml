@@ -19,11 +19,12 @@ export async function loadOdsWorkbook(
 	return workbook;
 }
 
-/** Serializes a workbook as an .ods package. */
+/** Serializes an OpenDocument spreadsheet as a ZIP package or flat XML. */
 export async function saveOdsWorkbook(
 	workbook: Workbook,
 	options?: SaveOdsOptions,
+	flat = false,
 ): Promise<Uint8Array> {
 	const ods = await import('ooxml-core/xlsx/ods');
-	return ods.saveOds(workbook, options);
+	return flat ? ods.saveFlatOds(workbook, options) : ods.saveOds(workbook, options);
 }

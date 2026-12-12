@@ -260,6 +260,8 @@ export const shell: Record<string, string> = {
 	'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.':
 		'Als Excel-Arbeitsmappe (.xlsx) gespeichert: {name}. Einige Funktionen des ursprünglichen Formats können abweichen.',
 	'OpenDocument Spreadsheet (*.ods)': 'OpenDocument-Spreadsheet (*.ods)',
+	'Flat OpenDocument Spreadsheet (*.fods)':
+		'OpenDocument-Tabellendokument als flaches XML (*.fods)',
 	'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.':
 		'Als OpenDocument-Spreadsheet (.ods) gespeichert: {name}. Einige Funktionen des ursprünglichen Formats können abweichen.',
 	'Some workbook features could not be preserved in the .ods copy.':

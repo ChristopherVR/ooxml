@@ -252,6 +252,7 @@ export const shell: Record<string, string> = {
 	'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.':
 		'已另存为 Excel 工作簿 (.xlsx)：{name}。原始格式的某些功能可能有所不同。',
 	'OpenDocument Spreadsheet (*.ods)': 'OpenDocument 电子表格 (*.ods)',
+	'Flat OpenDocument Spreadsheet (*.fods)': '单一 XML 文件格式的 OpenDocument 电子表格 (*.fods)',
 	'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.':
 		'已另存为 OpenDocument 电子表格 (.ods)：{name}。原始格式的某些功能可能有所不同。',
 	'Some workbook features could not be preserved in the .ods copy.':

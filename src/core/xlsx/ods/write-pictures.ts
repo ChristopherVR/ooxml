@@ -1,4 +1,5 @@
 import type JSZip from 'jszip';
+import { encodeBase64 } from '../../digest/base64';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
 import { cellKey, formatAddress } from '../address';
 import { IMAGE_EXTENSIONS } from '../edit/images';
@@ -14,8 +15,13 @@ const points = (emu: number) => `${Number((emu / EMU_PER_POINT).toFixed(6))}pt`;
 
 /** Collect each picture once, even when several sheets reference the same media part. */
 export class PictureWriter {
-	private readonly charts = new ChartWriter();
+	private readonly charts: ChartWriter;
+	private embeddedBytes = 0;
 	private readonly images = new Map<string, { path: string; mime: string; bytes: Uint8Array }>();
+
+	constructor(private readonly flatLimit?: number) {
+		this.charts = new ChartWriter(flatLimit !== undefined);
+	}
 
 	private image(book: Workbook, image: ImageObject, loss: Set<string>): string | undefined {
 		let item = this.images.get(image.partName);
@@ -50,6 +56,13 @@ export class PictureWriter {
 			loss.add(
 				'Some pictures are saved in .ods as their original raster images without formatting.',
 			);
+		if (this.flatLimit !== undefined) {
+			// Flat XML repeats every reference, even when the package shares one image.
+			this.embeddedBytes += 4 * Math.ceil(item.bytes.length / 3);
+			if (this.embeddedBytes > this.flatLimit)
+				throw new Error('The inline pictures exceed the flat spreadsheet size limit.');
+			return `<draw:image><office:binary-data>${encodeBase64(item.bytes)}</office:binary-data></draw:image>`;
+		}
 		return `<draw:image xlink:href="${item.path}" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>`;
 	}
 

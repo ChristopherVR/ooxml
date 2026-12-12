@@ -4,6 +4,7 @@
 // content; a file name only distinguishes macro-enabled and binary packages and never overrides
 // what the bytes are.
 import { PasswordRequiredError } from '../../crypto/errors';
+import { decodeXmlBytes } from '../../xml/decode';
 import {
 	decryptOoxmlPackage,
 	encryptOoxmlPackage,
@@ -92,8 +93,9 @@ const FLAT_ODS =
 /** A flat OpenDocument Spreadsheet announces its type on the root element. */
 function looksLikeFlatOds(bytes: Uint8Array): boolean {
 	const head = bytes.subarray(0, 8192);
-	if (head[0] === 0xff || head[0] === 0xfe) return false;
-	return FLAT_ODS.test(new TextDecoder('utf-8', { fatal: false }).decode(head));
+	// A flat document can be UTF-16, with or without a BOM. The sample may
+	// end midway through a character. The full XML reader is strict.
+	return FLAT_ODS.test(decodeXmlBytes(head, { fatal: false }));
 }
 
 /** Sniffs a spreadsheet's format from its bytes (and, for macro-enabled packages, its name). */
@@ -111,7 +113,8 @@ export function detectWorkbookFormat(
 		if (fileName && /\.xl[st]m$/i.test(fileName)) return 'xlsm';
 		return names.has('xl/vbaproject.bin') ? 'xlsm' : 'xlsx';
 	}
-	if (looksLikeText(bytes)) return looksLikeFlatOds(bytes) ? 'fods' : 'csv';
+	if (looksLikeFlatOds(bytes)) return 'fods';
+	if (looksLikeText(bytes)) return 'csv';
 	throw new Error(
 		'Unsupported file. Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls, .xla), an OpenDocument Spreadsheet (.ods) or a CSV file.',
 	);
@@ -236,21 +239,22 @@ export interface SaveWorkbookOptions {
 	password?: string;
 	/** Advanced encryption settings for a password save (scheme, key size, spin count). */
 	encryption?: EncryptionOptions;
-	/** For an `'ods'` save: told what the .ods file cannot hold (charts, validation, ...). */
+	/** Loss reporting for both packaged and flat OpenDocument copies. */
 	ods?: SaveOdsOptions;
 }
 
 /**
  * Serializes a workbook. `'xlsx'` writes the whole workbook as an OOXML package (an .xls or CSV
  * source is converted to .xlsx; templates and add-ins keep their kind), encrypted when `password` is
- * given; `'ods'` writes an OpenDocument Spreadsheet; `'csv'` writes one sheet (`sheetIndex`, default the active sheet) as UTF-8 CSV with a
+ * given. `'ods'` writes a packaged OpenDocument spreadsheet and `'fods'` writes its flat XML form.
+ * `'csv'` writes one sheet (`sheetIndex`, default the active sheet) as UTF-8 CSV with a
  * byte-order mark, as Excel's "CSV UTF-8" does. A number as the third argument is the
  * `sheetIndex` (the original signature). `'xls'` and `'xlsb'` retain the original
  * binary file for supported scalar edits and refuse incompatible changes.
  */
 export async function saveWorkbook(
 	workbook: Workbook,
-	format: 'xlsx' | 'csv' | 'ods' | 'xls' | 'xlsb',
+	format: 'xlsx' | 'csv' | 'ods' | 'fods' | 'xls' | 'xlsb',
 	sheetIndexOrOptions?: number | SaveWorkbookOptions,
 ): Promise<Uint8Array> {
 	const options: SaveWorkbookOptions =
@@ -283,10 +287,10 @@ export async function saveWorkbook(
 		const project = options.xlsProject;
 		return withWorkbookBindings(workbook, () => saveLegacyXls(workbook, project), project);
 	}
-	if (format === 'ods') {
-		if (options.password !== undefined)
-			throw new Error('An .ods file cannot be password protected here; save as .xlsx.');
-		return saveOdsWorkbook(workbook, options.ods);
+	if (format === 'ods' || format === 'fods') {
+		if (options.password !== undefined || options.encryption)
+			throw new Error(`An .${format} file cannot be password protected here. Save as .xlsx.`);
+		return saveOdsWorkbook(workbook, options.ods, format === 'fods');
 	}
 	if (format === 'xlsx') {
 		// The writer loads on first save, so opening a workbook does not download it.

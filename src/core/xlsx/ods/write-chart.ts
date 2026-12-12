@@ -48,6 +48,7 @@ function content(
 	width: string,
 	height: string,
 	loss: Set<string>,
+	flat: boolean,
 ): string | undefined {
 	const kind = chartClasses.get(chart.chartType);
 	if (!kind || !chart.series.length || chart.extraGroups?.length) return undefined;
@@ -126,19 +127,25 @@ function content(
 		? `<chart:legend chart:legend-position="${legendPositions[chart.legendPosition ?? 'r']}"/>`
 		: '';
 	loss.add('Chart formatting, axes and annotations may differ in .ods.');
+	const start = flat
+		? `<office:document ${namespaces} office:version="1.3" office:mimetype="${mime}">`
+		: `<?xml version="1.0" encoding="UTF-8"?><office:document-content ${namespaces} office:version="1.3">`;
 	return (
-		`<?xml version="1.0" encoding="UTF-8"?><office:document-content ${namespaces} office:version="1.3">` +
+		start +
 		'<office:automatic-styles><style:style style:name="plot" style:family="chart">' +
 		`<style:chart-properties chart:vertical="${vertical}" chart:stacked="${stacked}" chart:percentage="${percent}"/>` +
 		'</style:style></office:automatic-styles><office:body><office:chart>' +
 		`<chart:chart chart:class="chart:${kind}" svg:width="${width}" svg:height="${height}" xlink:type="simple" xlink:href="${table ? '.' : '..'}">` +
 		`${title}${legend}<chart:plot-area chart:style-name="plot">${axes}${series}</chart:plot-area>${table}` +
-		'</chart:chart></office:chart></office:body></office:document-content>'
+		'</chart:chart></office:chart></office:body>' +
+		(flat ? '</office:document>' : '</office:document-content>')
 	);
 }
 
 export class ChartWriter {
 	private readonly objects = new Map<string, string>();
+
+	constructor(private readonly flat = false) {}
 
 	object(
 		book: Workbook,
@@ -148,11 +155,12 @@ export class ChartWriter {
 		height: string,
 		loss: Set<string>,
 	): string | undefined {
-		const xml = content(book, sheet, chart, width, height, loss);
+		const xml = content(book, sheet, chart, width, height, loss, this.flat);
 		if (!xml) {
 			loss.add('Some charts have an unsupported type or data source and were not saved in .ods.');
 			return undefined;
 		}
+		if (this.flat) return `<draw:object>${xml}</draw:object>`;
 		const path = `Object${this.objects.size + 1}`;
 		this.objects.set(path, xml);
 		return `<draw:object xlink:href="./${path}" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>`;
