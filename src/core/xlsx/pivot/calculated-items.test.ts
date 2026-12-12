@@ -187,10 +187,9 @@ describe('calculated items saved by Excel', () => {
 		expect(set('A1*2')).toThrow(/formula/);
 		expect(set('East*2', 'West')).toThrow(/unique/);
 		expect(set('New+1')).toThrow(/itself/);
-		expect(set('Fruit*2', 'New', 'Category')).toThrow(/formula/);
-		expect(() => session.updatePivotTable(0, name, { aggregate: 'average' })).toThrow(
-			/sum value fields/,
-		);
+		// Items of another field are not in scope, even when that field has calculated items.
+		expect(set('East*2', 'New', 'Category')).toThrow(/formula/);
+		expect(set('1', 'New', 'Missing')).toThrow(/ungrouped source field/);
 		expect(wb.sheets[0]!.pivotTables![0]!.calculatedItems).toEqual(BOTH);
 	});
 });

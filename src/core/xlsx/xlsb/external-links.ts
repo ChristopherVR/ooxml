@@ -92,7 +92,7 @@ function readLink(
 					!name ||
 					name.length > 31 ||
 					seen.has(name.toLowerCase()) ||
-					/[\u0000-\u001f\\/:?*\[\]]/.test(name)
+					/[\u0000-\u001f\\/:?*[\]]/.test(name)
 				)
 					return;
 				seen.add(name.toLowerCase());

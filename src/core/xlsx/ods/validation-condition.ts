@@ -105,7 +105,7 @@ export function readCondition(raw: string): DataValidation | undefined {
 			formula2,
 		};
 	}
-	const comparison = /^\(\)\s*(<=|>=|!=|<>|=|<|>)\s*(.+)$/s.exec(test);
+	const comparison = /^\(\)\s*(<=|>=|!=|<>|=|<|>)\s*(\S.*)$/s.exec(test);
 	const operator = comparisonOperator(comparison?.[1] ?? '');
 	const formula1 = comparison && openFormulaToExcel(comparison[2] ?? '');
 	return operator && formula1 ? { type, ranges: [], operator, formula1 } : undefined;

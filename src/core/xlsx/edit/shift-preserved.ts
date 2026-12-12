@@ -21,22 +21,6 @@ export function hasPreservedOverflow(
 	banded: boolean,
 ): boolean {
 	const keys = banded ? ['extLst'] : [shift.axis === 'row' ? 'rowBreaks' : 'colBreaks', 'extLst'];
-	for (const [key, local, attr] of REFERENCE_ATTRIBUTES) {
-		for (const xml of sheet.preserved.get(key) ?? []) {
-			let root: XmlElement;
-			try {
-				root = parseXml(xml).documentElement;
-			} catch {
-				continue;
-			}
-			if (
-				namedBelow(root, local).some((node) =>
-					parseSqref(node.getAttribute(attr) ?? '').some(clipped),
-				)
-			)
-				return true;
-		}
-	}
 	for (const key of keys)
 		for (const xml of sheet.preserved.get(key) ?? []) {
 			if (!xml.includes(key === 'extLst' ? 'sqref' : 'brk')) continue;

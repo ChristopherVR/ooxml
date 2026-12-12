@@ -80,7 +80,9 @@ describe('PivotTables sharing one cache', () => {
 		expect(second!.name).toBe('RegionPivot');
 	});
 
-	it('splits the cache when one report gets a calculated field of its own', async () => {
+	// A calculated field belongs to the cache, as in Excel: the other report keeps the cache and
+	// gains the field, without the new measure.
+	it('shares a calculated field added to one report with the cache', async () => {
 		const wb = await loadXlsx(fixture('shared-cache'));
 		const session = createEditSession(wb);
 		const [first] = pivots(wb);
@@ -89,10 +91,14 @@ describe('PivotTables sharing one cache', () => {
 			formulaFields: [{ name: 'Double', formula: 'Amount*2' }],
 			additionalValues: [{ field: 'Double', caption: 'Sum of Double' }],
 		});
+		const second = pivots(wb)[1]!;
+		expect(second.formulaFields).toEqual([{ name: 'Double', formula: 'Amount*2' }]);
+		expect(second.additionalValues ?? []).toEqual([]);
 		const out = await saveXlsx(wb);
-		expect(await cacheLinks(out)).toEqual({ caches: 2, definitions: 2, targets: 2, tables: 2 });
+		expect(await cacheLinks(out)).toEqual({ caches: 1, definitions: 1, targets: 1, tables: 2 });
 		const reloaded = await loadXlsx(out);
 		expect(reloaded.warnings).toEqual([]);
 		expect(pivotGrid(pivots(reloaded)[0]!).values.at(-1)).toEqual(['Grand Total', 87, 174]);
+		expect(pivotGrid(pivots(reloaded)[1]!).values.at(-1)).toEqual(pivotGrid(second).values.at(-1));
 	});
 });

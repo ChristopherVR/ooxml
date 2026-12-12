@@ -106,7 +106,8 @@ describe('readRichStr', () => {
 
 	it('marks phonetic data and refuses a forged run count', () => {
 		const phonetic = readRichStr(new Cursor(new Uint8Array([2, ...wide('x')]), 'p'), []);
-		expect(phonetic).toEqual({ text: 'x', phonetic: true });
+		// The flag promises phonetic guides the record does not hold: reported as lost, not invented.
+		expect(phonetic).toEqual({ text: 'x', phoneticLoss: true });
 		const forged = new Cursor(new Uint8Array([1, ...wide('x'), ...u32(0x7fffffff)]), 'p');
 		expect(() => readRichStr(forged, [])).toThrow(XlsbError);
 	});

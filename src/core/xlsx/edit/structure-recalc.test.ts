@@ -149,8 +149,9 @@ function synthetic(legacy: boolean): Workbook {
 		'=SHEET("Report")',
 	];
 	formulas.forEach((formula, i) => put(wb, 0, `F${i + 1}`, formula as `=${string}`, f));
-	put(wb, 0, 'H1', '=A1:A3*2', {
-		arrayRange: { start: { row: 0, col: 7 }, end: { row: 2, col: 7 } },
+	// Below every row edit, so each one moves the whole array (cutting one is refused).
+	put(wb, 0, 'H25', '=A1:A3*2', {
+		arrayRange: { start: { row: 24, col: 7 }, end: { row: 26, col: 7 } },
 	});
 	wb.definedNames.push({ name: 'Data', formula: 'Data!$A$1:$A$20' });
 	for (let r = 1; r <= 8; r++) {
@@ -176,16 +177,22 @@ describe('structural edits recalculate in place', () => {
 
 	for (const legacy of [true, false])
 		it(`match a full recalculation on a synthetic workbook (${legacy ? 'legacy' : 'dynamic'})`, () => {
-			// Besides undoing row and column edits, only edits that cut the array formula H1:H3
-			// (H2:H4 after the first insert) rebuild.
+			// Only undoing a row or column edit rebuilds: every edit moves the array formula whole.
 			const rebuilds = checkEdits(synthetic(legacy));
-			expect(rebuilds.filter((edit) => !edit.startsWith('undo '))).toEqual([
-				'insert rows inside on sheet 0',
-				'delete a row on sheet 0',
-				'redo on sheet 0',
-				'delete rows inside on sheet 0',
-			]);
+			expect(rebuilds.filter((edit) => !edit.startsWith('undo '))).toEqual([]);
 		});
+
+	it('refuses a row edit that would cut a legacy array formula, and changes nothing', () => {
+		const wb = synthetic(true);
+		const session = createEditSession(wb, { autoRowHeight: false });
+		const before = structuredClone(wb.sheets[0]);
+		expect(() => session.insertRows(0, 25, 1)).toThrow('Cannot change part of an array.');
+		expect(() => session.deleteRows(0, 25, 1)).toThrow('Cannot change part of an array.');
+		expect(wb.sheets[0]).toEqual(before);
+		expect(session.canUndo()).toBe(false);
+		session.deleteRows(0, 24, 3);
+		expect(getCell(wb.sheets[0]!, 24, 7)).toBeUndefined();
+	});
 
 	it('match a full recalculation with spills, tables and iterated circular references', () => {
 		const wb = synthetic(false);
@@ -200,12 +207,7 @@ describe('structural edits recalculate in place', () => {
 		put(wb, 2, 'F1', `=SUM(${table}[Column1])` as `=${string}`);
 		// Edits on the sheet with the spill rebuild; the others still follow in place.
 		const rebuilds = checkEdits(wb, 1e-6).filter((edit) => !edit.startsWith('undo '));
-		expect(rebuilds.filter((edit) => !edit.endsWith('sheet 2'))).toEqual([
-			'insert rows inside on sheet 0',
-			'delete a row on sheet 0',
-			'redo on sheet 0',
-			'delete rows inside on sheet 0',
-		]);
+		expect(rebuilds.filter((edit) => !edit.endsWith('sheet 2'))).toEqual([]);
 	});
 
 	it('evaluates only what the edit can change', () => {

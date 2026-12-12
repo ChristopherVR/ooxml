@@ -25,6 +25,7 @@
 	"neutraliseCsvFormula",
 	"parseCsv",
 	"readLinkedValues",
+	"saveLegacyXls",
 	"saveWorkbook",
 	"sheetNameFromFileName",
 	"sheetToCsv"

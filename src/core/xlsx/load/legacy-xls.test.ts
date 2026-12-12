@@ -29,7 +29,9 @@ describe('loadLegacyXls: values, sheets and formulas', async () => {
 		]);
 		expect(workbook.date1904).toBe(false);
 		expect(workbook.activeSheet).toBe(0);
-		expect(workbook.warnings[0]).toMatch(/saving writes \.xlsx/);
+		expect(workbook.warnings[0]).toMatch(
+			/Save converts it to \.xlsx\. Save As can keep the original format/,
+		);
 		expect(workbook.properties.title).toBe('Fixture workbook-features.xls');
 	});
 

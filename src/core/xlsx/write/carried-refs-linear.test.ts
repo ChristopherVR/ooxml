@@ -25,9 +25,15 @@ describe('carried part scans stay linear', () => {
 			'<c:chartSpace><c:f>Renamed!$A$1</c:f><c:f x="1">Other!$A$1</c:f><c:f>Renamed!$B$1</c:f></c:chartSpace>',
 		);
 		const pivot =
-			'<pivotCacheDefinition><worksheetSource ref="A1:C7" sheet="Data"/></pivotCacheDefinition>';
+			'<pivotCacheDefinition><cacheSource type="worksheet"><worksheetSource ref="A1:C7" sheet="Data"/></cacheSource></pivotCacheDefinition>';
 		expect(patchCarriedPart('xl/pivotCache/pivotCacheDefinition1.xml', pivot, edits)).toContain(
 			'sheet="Renamed"',
 		);
+		// Only the cache source is a worksheet source; a stray element elsewhere is left alone.
+		const stray =
+			'<pivotCacheDefinition><worksheetSource ref="A1:C7" sheet="Data"/></pivotCacheDefinition>';
+		expect(
+			patchCarriedPart('xl/pivotCache/pivotCacheDefinition1.xml', stray, edits),
+		).toBeUndefined();
 	});
 });

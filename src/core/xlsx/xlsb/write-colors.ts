@@ -15,7 +15,7 @@ export function writeColor(record: DataView, offset: number, color: Color = {}):
 		refuseStyle();
 	record.setUint32(offset, 0);
 	record.setUint32(offset + 4, 0);
-	record.setInt16(offset + 2, Math.round(tint * (tint < 0 ? 32768 : 32767)), true);
+	record.setInt16(offset + 2, Math.round(tint * 32767), true);
 	if (rgb !== undefined) {
 		if (!/^(?:[a-f0-9]{2})?[a-f0-9]{6}$/i.test(rgb)) refuseStyle();
 		record.setUint8(offset, 5);

@@ -477,10 +477,10 @@ export function writeDrawing(
 		}
 		const chartPart = xlsxChartKit().writeChart(writer, object);
 		const relId = rels.ensure(RELATIONSHIP_TYPES.chart, relativeTarget(partName, chartPart));
-		if (object.sourceXml) {
-			if (!sourceDrawing) throw new Error('The source drawing for this chart is missing.');
+		// Without its source drawing (a chart moved into another workbook), the frame's other
+		// relationship ids would dangle, so the chart gets a new frame instead.
+		if (object.sourceXml && sourceDrawing)
 			return patchChartFrame(reanchor(object.sourceXml, object.anchor), object, relId);
-		}
 		return anchorXml(object.anchor, frameXml(object, nextId++, relId));
 	};
 	let sibling = 0;

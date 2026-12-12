@@ -399,9 +399,16 @@ describe('saveXlsx for new workbooks', () => {
 			'conditionalFormats',
 			'dataValidations',
 			'hyperlinks',
-			'comments',
 		] as const)
 			expect(comparable(one[key]), key).toEqual(comparable(wb.sheets[0]![key]));
+		// A note reads back the box the writer placed it in; a threaded comment has none.
+		const [note, thread] = one.comments;
+		expect(note?.noteBox).toMatchObject({ visible: false, move: true, size: true });
+		expect(note?.noteBox?.anchor).toHaveLength(8);
+		expect(thread?.noteBox).toBeUndefined();
+		expect(comparable(one.comments.map(({ noteBox: _box, ...rest }) => rest)), 'comments').toEqual(
+			comparable(wb.sheets[0]!.comments),
+		);
 		expect(one.view.freeze).toEqual({ rows: 1, cols: 0 });
 		expect(comparable(back.sheets[1]!.tables)).toEqual(
 			comparable(wb.sheets[1]!.tables.map((t) => ({ ...t, partName: 'xl/tables/table1.xml' }))),

@@ -489,12 +489,12 @@ function readRow(cursor: Cursor, row: number, sheet: Worksheet, ctx: SheetReadCo
 	if (row > MAX_ROW) return;
 	const info: RowInfo = {};
 	const custom = (flags & 0x2000) !== 0;
-	// BrtRowHdr.miyRw is ignored unless fUnsynced is set. In particular,
-	// a new default-height row may legitimately have a zero in this field.
+	// A row Excel auto-fitted (taller font, wrapped text) keeps its height without fUnsynced, as
+	// the SpreadsheetML `ht` without `customHeight`. A new default-height row may hold a zero here.
 	if (custom) {
 		info.height = height;
 		info.customHeight = true;
-	}
+	} else if (height && height !== sheet.defaultRowHeight) info.height = height;
 	if (flags & 0x1000) info.hidden = true;
 	const level = (flags >> 8) & 0x07;
 	if (level) info.outlineLevel = level;

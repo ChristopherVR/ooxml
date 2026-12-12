@@ -319,7 +319,13 @@ describe('bindWorkbookSession', () => {
 		expect(names(b)).toEqual(['First', 'Later']);
 		expect(value(b, 'A20')).toBe(19);
 		expect(value(a, 'D1')).toBe('offline');
-		expect(b.edit.canUndo()).toBe(true); // Only its own offline edit.
+		// While connected the binding owns undo: only its own offline edit is on its stack.
+		expect(b.edit.canUndo()).toBe(false);
+		expect(b.binding.canUndo()).toBe(true);
+		expect(b.binding.undo()).toBe(true);
+		expect(b.binding.canUndo()).toBe(false);
+		expect(value(b, 'D1') ?? null).toBeNull();
+		expect(value(b, 'A20')).toBe(19);
 	});
 
 	it('publishes edits made while writes were blocked once they are allowed', () => {

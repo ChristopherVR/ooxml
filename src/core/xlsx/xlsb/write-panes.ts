@@ -98,7 +98,8 @@ function paneRecords(
 			col: Math.max(topLeft?.col ?? 0, freeze?.cols ?? 0),
 		});
 		data.setUint32(24, active, true);
-		data.setUint8(28, freeze ? 2 : 0);
+		// fFrozen | fFrozenNoSplit, as Excel saves a freeze.
+		data.setUint8(28, freeze ? 3 : 0);
 		chunks.push(bytes);
 	}
 	const selections = new Map<number, Uint8Array>();

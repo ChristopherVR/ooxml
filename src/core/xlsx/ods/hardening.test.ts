@@ -4,6 +4,7 @@ import { parseReadOnlyXml } from '../../xml/index';
 import { MAX_COL, MAX_ROW } from '../address';
 import { getValue, putCell } from '../cells';
 import { isCellError } from '../model';
+import { internStyle, styleAt } from '../styles';
 import { createWorkbook } from '../workbook';
 import { loadFlatOds, loadOds } from './read';
 import { odsPackage, table } from './test-support';
@@ -75,7 +76,9 @@ describe('values the format has no type for', () => {
 		const sheet = book.sheets[0]!;
 		putCell(sheet, 0, 0, { value: 100 });
 		const xml = await parts(await saveOds(book));
-		expect(xml).toContain('table:null-date="1904-01-01"');
+		expect(xml).toContain(
+			'<table:calculation-settings><table:null-date table:date-value="1904-01-01"/></table:calculation-settings>',
+		);
 		expect((await loadOds(await saveOds(book))).date1904).toBe(true);
 	});
 
@@ -162,17 +165,29 @@ describe('repeated rows', () => {
 });
 
 describe('what a save cannot hold', () => {
-	it('reports protection, filters, groups, whole-row formats and print settings', async () => {
+	it('keeps protection, filters, groups, whole-row formats and print settings, and reports passwords', async () => {
 		const book = createWorkbook();
 		const sheet = book.sheets[0]!;
-		sheet.protection = { sheet: true };
-		sheet.autoFilter = { ref: { start: { row: 0, col: 0 }, end: { row: 3, col: 1 } } } as never;
-		sheet.rowInfo.set(1, { outlineLevel: 1, styleId: 1 });
-		sheet.printOptions = { gridLines: true } as never;
+		for (let row = 0; row < 4; row++) putCell(sheet, row, 0, { value: row });
+		sheet.protection = { sheet: true, passwordHash: 'CC3D' };
+		sheet.autoFilter = { range: { start: { row: 0, col: 0 }, end: { row: 3, col: 1 } } };
+		const bold = internStyle(book, {
+			...styleAt(book, 0),
+			font: { ...styleAt(book, 0).font, bold: true },
+		});
+		sheet.rowInfo.set(1, { outlineLevel: 1, styleId: bold });
+		sheet.printOptions = { gridLines: true };
 		let lost: string[] = [];
-		await saveOds(book, { onLoss: (m) => (lost = m) });
-		const text = lost.join(' ');
-		for (const word of ['protection', 'AutoFilters', 'groups', 'whole rows', 'Page setup'])
-			expect(text).toContain(word);
+		const bytes = await saveOds(book, { onLoss: (m) => (lost = m) });
+		expect(lost).toEqual([
+			'Sheet passwords and custom protection permissions are not saved in .ods.',
+		]);
+		const reloaded = await loadOds(bytes);
+		const back = reloaded.sheets[0]!;
+		expect(back.protection?.sheet).toBe(true);
+		expect(back.autoFilter?.range).toEqual(sheet.autoFilter.range);
+		expect(back.rowInfo.get(1)?.outlineLevel).toBe(1);
+		expect(styleAt(reloaded, back.rowInfo.get(1)?.styleId).font?.bold).toBe(true);
+		expect(back.printOptions?.gridLines).toBe(true);
 	});
 });

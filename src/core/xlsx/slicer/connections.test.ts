@@ -150,7 +150,9 @@ describe('one slicer connected to several PivotTables (Report Connections)', () 
 		expect(saved.definitions[0]).toContain('pivotCacheId=');
 	});
 
-	it('splits off an unconnected report without its slicer identity', async () => {
+	// A calculated field belongs to the pivot cache, so it reaches every report on it and the
+	// cache, with its slicer identity, stays whole.
+	it('keeps the cache whole when an unconnected report gains a calculated field', async () => {
 		const wb = await loadXlsx(fixture('slicer-one'));
 		const session = createEditSession(wb);
 		session.updatePivotTable(0, 'RegionPivot', {
@@ -159,8 +161,9 @@ describe('one slicer connected to several PivotTables (Report Connections)', () 
 		});
 		const out = await saveXlsx(wb);
 		const saved = await parts(out);
-		expect(saved.definitions).toHaveLength(2);
-		expect(saved.definitions.filter((xml) => xml.includes('pivotCacheId=')).length).toBe(1);
+		expect(saved.definitions).toHaveLength(1);
+		expect(saved.definitions[0]).toContain('pivotCacheId=');
+		expect(saved.definitions[0]).toContain('formula="Quantity*2"');
 		const reloaded = await loadXlsx(out);
 		expect(reloaded.warnings).toEqual([]);
 		expect(reloaded.slicers!.caches).toHaveLength(1);
@@ -177,14 +180,17 @@ describe('one slicer connected to several PivotTables (Report Connections)', () 
 		expect((await loadXlsx(out)).warnings).toEqual([]);
 	});
 
-	it('refuses to split a cache whose reports share a slicer', async () => {
+	it('keeps a slicer shared by reports whose cache gains a calculated field', async () => {
 		const wb = await loadXlsx(fixture('slicer-both'));
 		const session = createEditSession(wb);
-		expect(() =>
-			session.updatePivotTable(0, 'CatPivot', {
-				formulaFields: [{ name: 'Twice', formula: 'Amount*2' }],
-				additionalValues: [{ field: 'Twice', caption: 'Sum of Twice' }],
-			}),
-		).toThrow('Disconnect the slicers shared with other PivotTables');
+		session.updatePivotTable(0, 'CatPivot', {
+			formulaFields: [{ name: 'Twice', formula: 'Amount*2' }],
+			additionalValues: [{ field: 'Twice', caption: 'Sum of Twice' }],
+		});
+		const out = await saveXlsx(wb);
+		const saved = await parts(out);
+		expect(saved.definitions).toHaveLength(1);
+		expect(connected(saved.slicerCache).sort()).toEqual(['CatPivot', 'RegionPivot']);
+		expect((await loadXlsx(out)).warnings).toEqual([]);
 	});
 });

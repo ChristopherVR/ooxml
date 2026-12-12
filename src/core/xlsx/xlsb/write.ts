@@ -130,7 +130,6 @@ function patchSheet(
 			const next = cursor.u32();
 			if (next <= row || next > MAX_ROW || metadata) refuse();
 			row = next;
-			additions.row(data, edits.get(row));
 			continue;
 		}
 		// BrtTable starts with an RfX too. Its cells hold cached results of

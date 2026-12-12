@@ -105,7 +105,11 @@ export function applyWorkbookResidual(
 		replaceResidual(sheet, SHEET_MAPPED, residual.properties);
 		for (const [row, values] of sheet.rows)
 			for (const [col, cell] of values)
-				replaceResidual(cell, CELL_MAPPED, residual.cells[`${row},${col}`] ?? {});
+				replaceResidual(
+					cell,
+					CELL_MAPPED,
+					(residual.cells[`${row},${col}`] ?? {}) as Record<string, unknown>,
+				);
 	}
 }
 

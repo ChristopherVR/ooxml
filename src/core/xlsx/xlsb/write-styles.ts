@@ -113,6 +113,7 @@ export async function prepareBinaryStyles(
 		[...source.worksheets.values()].includes(path)
 	)
 		refuseStyle();
+	const stylesPath = path;
 	const raw = await zip.file(path)?.async('uint8array');
 	if (!raw) refuseStyle();
 	const bytes = Uint8Array.from(raw);
@@ -147,7 +148,7 @@ export async function prepareBinaryStyles(
 			refuseStyle();
 		let flags = record.getUint16(14, true);
 		if (old.numFmt !== next.numFmt || old.declaredNumFmt !== next.declaredNumFmt) {
-			formats ??= new BinaryNumberFormats(records, path);
+			formats ??= new BinaryNumberFormats(records, stylesPath);
 			record.setUint16(2, formats.resolve(next), true);
 			flags |= 1;
 		}

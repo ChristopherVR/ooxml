@@ -76,6 +76,8 @@ const WORKBOOK_RELS =
 const CONTENT_TYPES =
 	'<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/>' +
 	'<Default Extension="dat" ContentType="application/octet-stream"/>' +
+	// As Excel writes it: the `bin` default is the project's type, so printer settings override it.
+	'<Override PartName="/xl/printerSettings/printerSettings1.bin" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.printerSettings"/>' +
 	'<Override PartName="/customXml/item1.xml" ContentType="application/xml"/>' +
 	'<Override PartName="/customXml/itemProps1.xml" ContentType="application/vnd.openxmlformats-officedocument.customXmlProperties+xml"/>' +
 	'<Override PartName="/xl/externalLinks/externalLink1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.externalLink+xml"/>' +
@@ -252,7 +254,7 @@ describe('preservation of unmodelled content through an edit and a save', () => 
 	it('reports what it keeps without running or refreshing', async () => {
 		const wb = await loadXlsx(await buildSource());
 		expect(wb.warnings).toContain(
-			'The workbook contains VBA macros; they are kept on save but never run.',
+			'The workbook contains VBA macros. They are kept on save and do not run automatically.',
 		);
 		expect(wb.warnings).toContain(
 			'External workbook links keep their cached values until Data > Edit Links updates them.',

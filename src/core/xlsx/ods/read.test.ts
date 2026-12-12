@@ -261,10 +261,11 @@ describe('structure', () => {
 		const book = await loadOds(
 			await odsPackage({
 				body: table(
-					'<table:content-validations/><calcext:conditional-formats xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0"/><table:shapes/><table:table-row><table:table-cell/></table:table-row>',
+					'<table:content-validations/><calcext:conditional-formats xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0"/><x:conditional-formats xmlns:x="urn:example:unknown"/><table:shapes/><table:table-row><table:table-cell/></table:table-row>',
 				),
 			}),
 		);
+		// calcext conditional formats are read; only an unknown dialect is reported.
 		expect(book.warnings).toEqual([
 			'Data validation was not imported.',
 			'Conditional formatting was not imported.',

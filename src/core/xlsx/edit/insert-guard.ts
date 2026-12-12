@@ -51,10 +51,6 @@ export function assertInsertFits(sheet: Worksheet, shift: AxisShift, band?: Band
 	const clipped = (range: CellRange): boolean =>
 		(!band || (range.start[other] >= band.lo && range.end[other] <= band.hi)) &&
 		range.start[shift.axis] >= first;
-	// Split ranges move their intersection with a band even when both ends lie outside it.
-	const clippedPiece = (range: CellRange): boolean =>
-		(!band || (range.start[other] <= band.hi && range.end[other] >= band.lo)) &&
-		range.start[shift.axis] >= first;
 	/** Uses the shared, translated insertion error for every kind of boundary content. */
 	const fail = (): never => {
 		throw new Error('Cannot insert cells: non-empty cells would be pushed off the sheet.');
@@ -74,12 +70,12 @@ export function assertInsertFits(sheet: Worksheet, shift: AxisShift, band?: Band
 		sheet.hyperlinks.some((h) => rangesIntersect(h.range, lost)) ||
 		sheet.merges.some((m) => rangesIntersect(m, lost)) ||
 		sheet.tables.some((t) => rangesIntersect(t.range, lost)) ||
-		sheet.dataValidations.some((rule) => rule.ranges.some(clippedPiece)) ||
-		sheet.conditionalFormats.some((format) => format.ranges.some(clippedPiece)) ||
-		sheet.ignoredErrors?.some((rule) => rule.ranges.some(clippedPiece)) ||
+		sheet.dataValidations.some((rule) => rule.ranges.some(clipped)) ||
+		sheet.conditionalFormats.some((format) => format.ranges.some(clipped)) ||
+		sheet.ignoredErrors?.some((rule) => rule.ranges.some(clipped)) ||
 		(sheet.autoFilter !== undefined && clipped(sheet.autoFilter.range)) ||
 		(sheet.pageSetup?.printArea !== undefined && clipped(sheet.pageSetup.printArea)) ||
-		hasPreservedOverflow(sheet, shift, clippedPiece, !!band)
+		hasPreservedOverflow(sheet, shift, clipped, !!band)
 	)
 		fail();
 	for (const { anchor } of sheet.drawings) {

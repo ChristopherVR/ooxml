@@ -108,7 +108,7 @@ describe('connections in use elsewhere', () => {
 		const wb = await patched('excel-connections-oledb.xlsx', (zip) => {
 			zip.file(
 				'xl/pivotCache/pivotCacheDefinition1.xml',
-				'<pivotCacheDefinition><cacheSource type="external" connectionId="1"/></pivotCacheDefinition>',
+				'<pivotCacheDefinition xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cacheSource type="external" connectionId="1"/></pivotCacheDefinition>',
 			);
 		});
 		expect(() => deleteConnection(createEditSession(wb), 1)).toThrow(ConnectionError);

@@ -229,7 +229,9 @@ describe('sharing comments, rules, links, tables and charts', () => {
 		a.edit.convertNotesToComments();
 		sync(a, b);
 		expect(find(b, 'a note')?.replies).toEqual([]);
-		a.edit.undo();
+		// While connected the binding owns undo; the session's private history does not replay.
+		expect(a.edit.undo()).toBe(false);
+		expect(a.binding.undo()).toBe(true);
 		sync(a, b);
 		expect(find(b, 'a note')?.replies).toBeUndefined();
 	});

@@ -30,7 +30,7 @@ describe('embedded chart as a ChartSpace', () => {
 		expect(await readEmbeddedChartSpace(new Uint8Array([1, 2, 3]))).toBeUndefined();
 	});
 
-	it('writes data edits into the cells and the series references', async () => {
+	it('writes data edits that grow the ranges to a new sheet and keeps the old cells', async () => {
 		const bytes = (await gridChartWorkbook(ROWS, 'column'))!;
 		const { space } = (await readEmbeddedChartSpace(bytes))!;
 		const edited = applyChartSpaceDataSheetEdits(space, [
@@ -41,20 +41,38 @@ describe('embedded chart as a ChartSpace', () => {
 		]);
 		const out = await writeEmbeddedChartSpace(bytes, edited);
 		const book = await loadXlsx(out);
-		const sheet = book.sheets[0]!;
-		expect(getCell(sheet, 0, 1)?.value).toBe('Budget');
-		expect(getCell(sheet, 1, 2)?.value).toBe(9);
-		expect(getCell(sheet, 3, 0)?.value).toBe('Cat 3');
-		expect(getCell(sheet, 0, 3)?.value).toBe('Series 3');
-		const chart = sheet.drawings.find((d): d is ChartObject => d.kind === 'chart')!;
+		const [sheet, data] = book.sheets;
+		// Adding a series and a category would grow the source ranges, so the chart's data moves
+		// to a fresh sheet and the original cells stay as they were.
+		expect(book.sheets.map((s) => s.name)).toEqual(['Sheet1', 'ChartData1']);
+		expect(getCell(sheet!, 0, 1)?.value).toBe('Plan');
+		expect(getCell(sheet!, 1, 2)?.value).toBe(2);
+		// Each series gets a category column and a value column on the new sheet.
+		expect(getCell(data!, 0, 1)?.value).toBe('Budget');
+		expect(getCell(data!, 1, 3)?.value).toBe(9);
+		expect(getCell(data!, 3, 0)?.value).toBe('Cat 3');
+		expect(getCell(data!, 0, 5)?.value).toBe('Series 3');
+		const chart = sheet!.drawings.find((d): d is ChartObject => d.kind === 'chart')!;
 		expect(chart.series.map((series) => series.valuesRef)).toEqual([
-			'Sheet1!$B$2:$B$4',
-			'Sheet1!$C$2:$C$4',
-			'Sheet1!$D$2:$D$4',
+			'ChartData1!$B$2:$B$4',
+			'ChartData1!$D$2:$D$4',
+			'ChartData1!$F$2:$F$4',
 		]);
-		expect(chart.series[0]?.nameRef).toBe('Sheet1!$B$1');
+		expect(chart.series[0]?.nameRef).toBe('ChartData1!$B$1');
+		expect(chart.series[0]?.categoriesRef).toBe('ChartData1!$A$2:$A$4');
 		const view = (await readEmbeddedChart(out))!;
 		expect(view.view.series.map((series) => series.name)).toEqual(['Budget', 'Actual', 'Series 3']);
+	});
+
+	it('writes a value edit into the cell the series reads', async () => {
+		const bytes = (await gridChartWorkbook(ROWS, 'column'))!;
+		const { space } = (await readEmbeddedChartSpace(bytes))!;
+		const edited = applyChartSpaceDataSheetEdits(space, [
+			{ kind: 'value', series: 1, category: 0, value: 9 },
+		]);
+		const book = await loadXlsx(await writeEmbeddedChartSpace(bytes, edited));
+		expect(book.sheets.map((s) => s.name)).toEqual(['Sheet1']);
+		expect(getCell(book.sheets[0]!, 1, 2)?.value).toBe(9);
 	});
 
 	it('writes formatting edits without touching the cells', async () => {

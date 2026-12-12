@@ -14,6 +14,7 @@ import { createRefEvaluator } from './layout/ref-evaluator';
 import { loadWorkbook } from './load/index';
 import type { CellValue, Workbook } from './model';
 import { loadXlsx } from './read/index';
+import { pivotRegions } from './pivot/regions';
 import { saveXlsx } from './write/index';
 
 const DIR = path.join(import.meta.dirname, '__fixtures__');
@@ -72,9 +73,10 @@ function viewEverything(workbook: Workbook): number {
 /** A sequence of edits touching structure, sheets, formulas and clipboard. */
 function edit(workbook: Workbook): void {
 	const s = createEditSession(workbook);
-	// Ordinary cell edits belong outside PivotTable output, which has its own edit tests.
+	// Ordinary cell edits belong outside PivotTable output, which has its own edit tests. That
+	// includes reports kept as written (`carriedPivots`), which structural edits refuse to split.
 	const first = workbook.sheets.findIndex(
-		(sheet) => sheet.state === 'visible' && !sheet.pivotTables?.length,
+		(sheet) => sheet.state === 'visible' && !pivotRegions(sheet).length,
 	);
 	s.insertRows(first, 1, 2);
 	s.insertColumns(first, 0, 1);

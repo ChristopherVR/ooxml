@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createEditSession } from '../edit/session';
 import { loadXlsx } from '../read/index';
@@ -82,8 +83,32 @@ describe('refreshing a query table', () => {
 		expect(wb.definedNames[0]?.formula).toBe('Sheet1!$A$1:$B$2');
 	});
 
-	it('refuses to overwrite data outside the query table', async () => {
+	it('inserts room for a grown result in insert mode, keeping the cells below', async () => {
 		const wb = await load();
+		const s = createEditSession(wb);
+		s.setCellInput(0, 3, 0, 'keep me');
+		applyConnectionData(s, 1, {
+			columns: ['Name', 'Age'],
+			rows: [
+				['a', 1],
+				['b', 2],
+				['c', 3],
+			],
+		});
+		expect(getCell(wb.sheets[0]!, 3, 0)?.value).toBe('c');
+		expect(getCell(wb.sheets[0]!, 4, 0)?.value).toBe('keep me');
+	});
+
+	it('refuses to overwrite data outside the query table in overwrite mode', async () => {
+		const zip = await JSZip.loadAsync(
+			readFileSync(
+				path.join(import.meta.dirname, '..', '__fixtures__', 'excel-connection-text-query.xlsx'),
+			),
+		);
+		const part = 'xl/queryTables/queryTable1.xml';
+		const xml = await zip.file(part)!.async('string');
+		zip.file(part, xml.replace('<queryTable ', '<queryTable growShrinkType="overwriteClear" '));
+		const wb = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
 		const s = createEditSession(wb);
 		s.setCellInput(0, 3, 0, 'keep me');
 		expect(() =>

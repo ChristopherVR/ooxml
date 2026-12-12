@@ -154,8 +154,13 @@ describe('Edit Links', () => {
 		const cache = await readLinkedValues(wb, 0, await saveXlsx(linked));
 		expect(cache.sheets[0]?.refreshError).toBe(true);
 		const s = createEditSession(wb);
-		setLinkValues(s, 0, cache);
-		expect(getCell(wb.sheets[0]!, 0, 0)?.value).toEqual({ error: '#REF!' });
+		const before = getCell(wb.sheets[0]!, 0, 0)?.value;
+		// An incomplete update is refused and the saved values are kept.
+		expect(() => setLinkValues(s, 0, cache)).toThrow(
+			'Some linked sheets could not be updated. The saved values were kept.',
+		);
+		expect(getCell(wb.sheets[0]!, 0, 0)?.value).toEqual(before);
+		expect(before).not.toEqual({ error: '#REF!' });
 	});
 
 	it('saves the startup prompt as workbookPr updateLinks', async () => {

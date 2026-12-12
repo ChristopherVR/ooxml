@@ -206,10 +206,14 @@ describe('date fields and date filters in an edit session', () => {
 				condition: { kind: 'dateEqual', value: serial(2024, 1, 5) },
 			}),
 		).toThrow('Choose a date field on the rows or columns');
+		const between = { kind: 'dateBetween', value: 1, value2: 2, field: 'Date' } as const;
+		expect(() => edit.updatePivotTable(1, name, { moreConditions: [between] })).toThrow(
+			'Choose a date field on the rows or columns',
+		);
 		// A filter on a date field that leaves the axes goes with it.
-		edit.updatePivotTable(1, name, {
-			moreConditions: [{ kind: 'dateBetween', value: 1, value2: 2, field: 'Date' }],
-		});
+		edit.updatePivotTable(1, name, { secondRowField: 'Date', moreConditions: [between] });
+		expect(pivotOf(wb).moreConditions).toEqual([between]);
+		edit.updatePivotTable(1, name, { secondRowField: '' });
 		expect(pivotOf(wb).moreConditions).toBeUndefined();
 		edit.updatePivotTable(1, name, { rowField: 'Date' });
 		expect(() =>

@@ -175,7 +175,15 @@ describe('readSheet', () => {
 		expect(sheet.protection).toEqual({
 			sheet: true,
 			passwordHash: 'CC3D',
-			allow: ['formatCells', 'sort'],
+			// Every allowed action is listed, as the SpreadsheetML reader lists them.
+			allow: [
+				'formatCells',
+				'objects',
+				'scenarios',
+				'selectLockedCells',
+				'selectUnlockedCells',
+				'sort',
+			],
 		});
 	});
 
@@ -191,10 +199,11 @@ describe('readSheet', () => {
 		expect(sheet.autoFilter).toEqual({
 			range: { start: { row: 0, col: 0 }, end: { row: 4, col: 1 } },
 		});
+		// Conditional formats are read now; this block is truncated, so it is reported as incomplete.
 		expect([...report.unsupported]).toEqual([
-			'conditional formatting',
 			'filter criteria',
 			'data validation',
+			'some conditional formatting rules or settings',
 		]);
 	});
 });
@@ -221,8 +230,8 @@ describe('readBook', () => {
 		expect(book.date1904).toBe(true);
 		expect(book.activeTab).toBe(1);
 		expect(book.sheets).toEqual([
-			{ name: 'One', relId: 'rId1', state: 'visible' },
-			{ name: 'Two', relId: 'rId2', state: 'veryHidden' },
+			{ name: 'One', relId: 'rId1', sheetId: 1, state: 'visible' },
+			{ name: 'Two', relId: 'rId2', sheetId: 2, state: 'veryHidden' },
 		]);
 		expect(book.calcMode).toBe('manual');
 		expect(book.refMode).toBe('R1C1');

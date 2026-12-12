@@ -38,12 +38,14 @@ describe('merged workbook snapshots', () => {
 			vbaProject: SYNTHETIC_PROJECT,
 		});
 		expect((await loadXlsx(base)).vba?.trusted).toBe(true);
-		// The remote snapshot declares no macros but still relates the project.
+		// The remote snapshot declares no macros but still relates the project: a project that is
+		// not macro-enabled is suspicious, so the merge is refused rather than guessing its trust.
 		const remote = await edited(base, (zip) => replaceIn(zip, '[Content_Types].xml', XLSM, XLSX));
 		const merged = await mergeWorkbookSnapshots(base, base, remote);
-		expect(merged.status).toBe('merged');
-		if (merged.status !== 'merged') return;
-		expect(await saved(merged.bytes)).toEqual({ type: XLSX, project: false });
+		expect(merged).toEqual({
+			status: 'unresolved',
+			issues: ['The macro relationships could not be reconciled.'],
+		});
 	});
 
 	it('never make runnable a project neither snapshot declared', async () => {
@@ -59,10 +61,12 @@ describe('merged workbook snapshots', () => {
 				`<Relationship Id="rId900" Type="${VBA_REL}" Target="vbaProject.bin"/></Relationships>`,
 			);
 		});
+		// Neither side is a consistent macro package, so no merged package (runnable or not) is made.
 		const merged = await mergeWorkbookSnapshots(base, local, remote);
-		expect(merged.status).toBe('merged');
-		if (merged.status !== 'merged') return;
-		expect(await saved(merged.bytes)).toEqual({ type: XLSX, project: false });
+		expect(merged).toEqual({
+			status: 'unresolved',
+			issues: ['The macro relationships could not be reconciled.'],
+		});
 	});
 
 	it('carry the project bytes a snapshot changed in a package both declare', async () => {

@@ -130,11 +130,12 @@ export function readPane(cursor: Cursor, view: SheetView): number | undefined {
 	const top = cursor.u32();
 	const left = cursor.u32();
 	const active = cursor.u32();
-	const frozen = cursor.u8() & 3;
+	// [MS-XLSB] BrtPane: bit 0 is fFrozen, bit 1 fFrozenNoSplit (only meaningful when frozen).
+	// Excel saves an ordinary freeze as 3.
+	const frozen = cursor.u8() & 1;
 	const activePane = PANE_NAMES[active];
 	if (
 		!activePane ||
-		frozen === 3 ||
 		!Number.isFinite(cols) ||
 		!Number.isFinite(rows) ||
 		left > MAX_COL ||

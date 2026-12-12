@@ -31,11 +31,17 @@ export function reconcilePivotConditions(
 	const retained: PivotCondition[] = [];
 	delete next.condition;
 	delete next.moreConditions;
-	for (const condition of pivotConditions(old)) {
+	// The patch replaces the slot a condition was stored in (the outer condition or the
+	// others), wherever its field sits after the edit.
+	const kept = [
+		...(old.condition && patch.condition === undefined ? [old.condition] : []),
+		...(patch.moreConditions === undefined ? (old.moreConditions ?? []) : []),
+	];
+	for (const condition of kept) {
 		const field = conditionField(old, condition);
 		if (!(isDateCondition(condition) ? dates : rows).includes(field)) continue;
 		const outer = field === next.rowField;
-		if (outer ? patch.condition !== undefined : patch.moreConditions !== undefined) continue;
+		if (outer && patch.condition !== undefined) continue;
 		const copy: PivotCondition = { ...condition, field };
 		if ('measure' in copy) {
 			const target = previous[copy.measure];

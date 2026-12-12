@@ -60,11 +60,19 @@ describe('extra sheet views', () => {
 		expect(again.sheets[0]!.view.zoom).toBe(100);
 	});
 
-	it('does not carry a window selection or named views into a duplicated sheet', async () => {
+	it('does not carry a window selection into a duplicated sheet, and copies named views anew', async () => {
 		const book = await loadXlsx(fixture());
 		const copy = createEditSession(book).duplicateSheet(0);
 		expect(book.sheets[copy]!.windowViews?.[0]?.tabSelected).toBeUndefined();
-		expect(book.sheets[copy]!.namedSheetViews).toBeUndefined();
+		// The copy gets its own named views: same name and filters, a new identity and no source XML.
+		const [original] = book.sheets[0]!.namedSheetViews!;
+		const views = book.sheets[copy]!.namedSheetViews!;
+		expect(views).toHaveLength(1);
+		expect(views[0]).toMatchObject({ name: 'Mine', filters: [] });
+		expect(views[0]!.id).toMatch(/^\{[0-9A-F-]{36}\}$/);
+		expect(views[0]!.id).not.toBe(original!.id);
+		expect(views[0]!.sourceXml).toBeUndefined();
+		expect(book.sheets[copy]!.namedViewsChanged).toBe(true);
 	});
 });
 
@@ -72,7 +80,13 @@ describe('named sheet views', () => {
 	it('lists the names and keeps the part', async () => {
 		const book = await loadXlsx(fixture());
 		expect(book.sheets[0]!.namedSheetViews).toEqual([
-			{ id: '{E382966E-0064-44D5-86D2-881DF31BCD70}', name: 'Mine' },
+			{
+				id: '{E382966E-0064-44D5-86D2-881DF31BCD70}',
+				name: 'Mine',
+				filters: [],
+				sourceXml:
+					'<namedSheetView name="Mine" id="{E382966E-0064-44D5-86D2-881DF31BCD70}" xmlns="http://schemas.microsoft.com/office/spreadsheetml/2019/namedsheetviews"/>',
+			},
 		]);
 		const saved = await saveXlsx(book);
 		expect(await part(saved, 'xl/namedSheetViews/namedSheetView1.xml')).toBe(

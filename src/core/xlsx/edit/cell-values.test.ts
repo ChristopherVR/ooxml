@@ -126,13 +126,45 @@ describe('setCellInput parsing', () => {
 		s.undo();
 		expect(cell(wb, 'A1')).toBeUndefined();
 	});
-	it('drops rich text when the value is replaced', () => {
+	it('gives replaced text the font of the first replaced character', () => {
+		const { wb, s } = setup();
+		const bold = { bold: true };
+		const italic = { italic: true };
+		sheet0(wb).rows.set(
+			0,
+			new Map([
+				[
+					0,
+					{
+						value: 'ab',
+						richText: [
+							{ text: 'a', font: bold },
+							{ text: 'b', font: italic },
+						],
+					},
+				],
+			]),
+		);
+		s.setCellInput(0, 0, 0, 'c');
+		expect(cell(wb, 'A1')?.richText).toEqual([{ text: 'c', font: bold }]);
+	});
+	it('keeps the runs of untouched characters when the text is edited', () => {
+		const { wb, s } = setup();
+		const bold = { bold: true };
+		sheet0(wb).rows.set(
+			0,
+			new Map([[0, { value: 'ab', richText: [{ text: 'a', font: bold }, { text: 'b' }] }]]),
+		);
+		s.setCellInput(0, 0, 0, 'abc');
+		expect(cell(wb, 'A1')?.richText).toEqual([{ text: 'a', font: bold }, { text: 'bc' }]);
+	});
+	it('drops rich text when a formula replaces the value', () => {
 		const { wb, s } = setup();
 		sheet0(wb).rows.set(
 			0,
 			new Map([[0, { value: 'ab', richText: [{ text: 'a' }, { text: 'b' }] }]]),
 		);
-		s.setCellInput(0, 0, 0, 'c');
+		s.setCellInput(0, 0, 0, '=1+1');
 		expect(cell(wb, 'A1')?.richText).toBeUndefined();
 	});
 });

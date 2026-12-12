@@ -109,7 +109,6 @@ describe('loadXlsb on an Excel-saved workbook', () => {
 			'protection',
 			'pageSetup',
 			'tabColor',
-			'autoFilter',
 			'defaultRowHeight',
 			'defaultColWidth',
 			'format',
@@ -118,6 +117,11 @@ describe('loadXlsb on an Excel-saved workbook', () => {
 			const sheetB = binary.sheets[index]!;
 			for (const prop of props)
 				expect(canonical(sheetB[prop]), `${sheetX.name} ${prop}`).toBe(canonical(sheetX[prop]));
+			// The xr:uid revision identity exists only in SpreadsheetML; BrtBeginAFilter has none.
+			const { uid: _uid, ...filterX } = sheetX.autoFilter ?? {};
+			expect(canonical(sheetB.autoFilter ?? {}), `${sheetX.name} autoFilter`).toBe(
+				canonical(filterX),
+			);
 			expect(canonical([...sheetB.rowInfo]), `${sheetX.name} rows`).toBe(
 				canonical([...sheetX.rowInfo]),
 			);
@@ -136,15 +140,16 @@ describe('loadXlsb on an Excel-saved workbook', () => {
 	});
 
 	it('reports what it does not load', () => {
+		// Conditional formats, tables and structured references are loaded now, so only the copy
+		// notice remains.
 		expect(binary.warnings).toEqual([
-			'Opened an Excel Binary Workbook (.xlsb) as a converted copy; saving writes .xlsx.',
-			'Sheet "Data" has conditional formatting that the .xlsb import does not load; they are not shown and are dropped on save.',
-			'Sheet "My Sheet" has tables (their cells are kept) that the .xlsb import does not load; they are not shown and are dropped on save.',
-			'1 formula could not be decoded from the .xlsb file (for example references to tables or other workbooks) and is kept as cached values.',
+			'Opened an Excel Binary Workbook (.xlsb) as a converted copy. Save As can also keep supported cell, formatting, view and calculation changes in an .xlsb copy.',
 		]);
+		expect(binary.sheets[0]!.conditionalFormats).toHaveLength(1);
+		expect(binary.sheets[1]!.tables.map((table) => table.name)).toEqual(['Prices']);
 		const structured = binary.sheets[1]!.rows.get(4)?.get(6);
 		expect(structured?.value).toBe(3);
-		expect(structured?.formula).toBeUndefined();
+		expect(structured?.formula).toBe('SUM(Prices[Value])');
 	});
 });
 

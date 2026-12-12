@@ -178,14 +178,29 @@ describe('cellView fonts, fills and borders', () => {
 				},
 				theme,
 			),
-		).toEqual({ gradient: 'linear-gradient(180deg, #FF0000 0%, #4472C4 100%)' });
-		expect(
-			fillView(
-				{ type: 'gradient', gradient: 'path', stops: [{ position: 0, color: { rgb: 'FFFFFF' } }] },
-				theme,
-			),
 		).toEqual({
-			gradient: 'radial-gradient(circle, #FFFFFF 0%, #FFFFFF 0%)',
+			gradient: 'linear-gradient(180deg, #FF0000 0%, #4472C4 100%)',
+			// The resolved stops a canvas painter draws the same linear gradient from.
+			paint: {
+				degree: 90,
+				stops: [
+					{ color: '#FF0000', position: 0 },
+					{ color: '#4472C4', position: 1 },
+				],
+			},
+		});
+		// A path gradient is rectangular in Excel, so CSS gets an SVG image of it, not a radial one.
+		const path = fillView(
+			{ type: 'gradient', gradient: 'path', stops: [{ position: 0, color: { rgb: 'FFFFFF' } }] },
+			theme,
+		);
+		if (!path || !('gradient' in path)) throw new Error('expected a gradient fill');
+		expect(path.gradient).toMatch(/^url\("data:image\/svg\+xml,%3Csvg/);
+		expect(decodeURIComponent(path.gradient)).toContain('stop-color="#FFFFFF"');
+		expect(path.paint).toEqual({
+			degree: 0,
+			path: { bottom: 0, left: 0, right: 0, top: 0 },
+			stops: [{ color: '#FFFFFF', position: 0 }],
 		});
 		expect(
 			fillView({ type: 'pattern', pattern: 'solid', bgColor: { rgb: 'C6EFCE' } }, theme, true),
