@@ -19,6 +19,7 @@ import { cellRecord } from './write-record';
 import { binarySettings, type LayoutEdits } from './write-settings';
 import { patchColumns } from './write-dimensions';
 import { patchPanes } from './write-panes';
+import { requireBinaryOwners } from './write-owners';
 
 function refuse(): never {
 	throw new Error('This edit cannot be preserved in an Excel Binary Workbook copy.');
@@ -280,7 +281,9 @@ export async function writeBinaryPackage(
 	const strings = new SharedStringEdits(source.fonts);
 	const resized = new Map<string, CellRecordChanges>();
 	const changed = new Map<string, Uint8Array>();
+	let changedProject: string | undefined;
 	const finish = async () => {
+		await requireBinaryOwners(zip, source, changed, changedProject);
 		let size = snapshot.base.totalUncompressedBytes;
 		for (const [path, bytes] of changed) {
 			const entry = snapshot.base.entries.get(path);
@@ -312,7 +315,10 @@ export async function writeBinaryPackage(
 		const current = await zip.file(path)?.async('uint8array');
 		if (!current) refuse();
 		const replacement = project.binaryWorkbookReplacement(current);
-		if (project.changed) changed.set(path, replacement);
+		if (project.changed) {
+			changedProject = path;
+			changed.set(path, replacement);
+		}
 		if (!changes.length && !settings.changed) {
 			if (!project.changed) return new Uint8Array(original);
 			return finish();

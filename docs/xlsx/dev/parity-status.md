@@ -228,16 +228,19 @@ Excel options, interactions or visual details in that area are implemented.
     checked against the same workbook saved by Excel 16 as `.xlsx`): cells, shared and rich
     strings, formulas decoded from their tokens (shared and array formulas included), styles,
     number formats, merges, sizes, names, sheet visibility, hyperlinks, notes, views, protection
-    and page setup; it saves as `.xlsx`. Still open for `.xlsb`: conditional formatting, data
-    validation, filter criteria, tables, drawings, charts, pivots and external links are reported
-    on open and dropped, and formulas with structured or external references keep their cached
-    values. `.ods` and flat `.fods`
-    are read and `.ods` is written through the lazy `ooxml-core/xlsx/ods` subpath (cell values,
-    OpenFormula, styles, number formats, merges, sizes, hidden rows and columns, notes, names,
-    freeze panes read from settings.xml, which Excel's own export does not write); data
-    validation, conditional formats, charts, images and pivots are warned about on open and
-    reported on save, not converted; sheet protection, autofilters, row and column groups,
-    whole-row formats and print settings are not written, and a save lists them. A save keeps the loaded `calcPr` and writes `fullCalcOnLoad="1"` only when a
+    and page setup. Save As can keep a binary copy for supported cell, style, view,
+    dimension, calculation and VBA changes. The writer requires a unique owner for each
+    changed part, including a sheet index or shared string table. Unsupported edits need a
+    separate converted copy. Conversion can omit unsupported features and use cached results
+    for formulas that cannot be decoded. Keep the original file.
+
+    OpenDocument import accepts `.ods` and flat `.fods`. The `ooxml-core/xlsx/ods` writer creates
+    `.ods` files. It covers selected validation rules, conditional formats, charts, pictures,
+    pivot reports, filters, groups, protection and print settings. Passwords, VBA projects,
+    add-in behavior and other named sheet views do not transfer. The writer reports losses
+    through `onLoss`. These conversions still need native comparisons.
+
+    A SpreadsheetML save keeps the loaded `calcPr` and writes `fullCalcOnLoad="1"` only when a
     cached formula result may be stale (no cached value, or an edit not recalculated), so Excel
     recalculates those workbooks on open. x14 data validation is modelled and editable, including
     lists over another sheet. Excel rich-data parts and value metadata are kept byte-for-byte
@@ -255,9 +258,10 @@ Excel options, interactions or visual details in that area are implemented.
     but not displayed, edited or copied,
     Power Query (M) scripts are carried verbatim and never run (connections and query tables are
     listed, edited and refreshed with host-supplied data, and Edit Links changes, updates and breaks
-    external workbook links; see the connections item of the checklist), named sheet views are listed
-    by name but not switched to (the Default view is shown), and ActiveX controls are drawn from
-    their saved picture but never run.
+    external workbook links; see the connections item of the checklist). The Sheet Views
+    dialog manages supported named views outside collaboration. ActiveX controls are drawn
+    from their saved picture and never run.
+
 12. Ribbon. Insert offers a preset Shapes gallery, editable text boxes, Equation, New Note, and
     Header & Footer. Recommended Charts is available through the Charts group when the ribbon
     folds it. Equation inserts a text box with Office Math and a linear text fallback.
