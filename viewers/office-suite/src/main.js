@@ -447,7 +447,13 @@ async function importFiles(items) {
 			reportSuiteError(error, 'A selected file could not be opened. Try opening it again.');
 		}
 	}
-	if (items.length) await refresh();
+	if (items.length)
+		await refresh().catch(() =>
+			reportSuiteError(
+				undefined,
+				'The Home list did not refresh after importing. Save any open edits before reloading Office.',
+			),
+		);
 }
 async function embeddings() {
 	const doc = await sessions.save(active);

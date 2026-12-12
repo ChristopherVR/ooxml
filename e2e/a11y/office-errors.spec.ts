@@ -1367,3 +1367,28 @@ test('an interrupted file read reports the error and allows retrying the same fi
 	await expect(page.locator('xlsx-editor')).toBeVisible();
 	await expect(errors).toBeHidden();
 });
+
+test('an imported document stays open when its Home list refresh is interrupted', async ({
+	page,
+}) => {
+	await openHome(page);
+	await page.evaluate(() => {
+		const { transaction } = IDBDatabase.prototype;
+		IDBDatabase.prototype.transaction = function (stores, mode, options) {
+			if (this.name === 'ooxml-suite-documents' && stores === 'info' && !mode) {
+				IDBDatabase.prototype.transaction = transaction;
+				throw new DOMException('Private synthetic import refresh failure', 'AbortError');
+			}
+			return transaction.call(this, stores, mode, options);
+		};
+	});
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await page.locator('#file-input').setInputFiles(await wordDocument());
+	await expect(page.locator('docx-editor .ProseMirror').first()).toContainText('Annual report');
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'The Home list did not refresh after importing. Save any open edits before reloading Office.',
+	);
+	await expect(page.getByText('Private synthetic import refresh failure')).toHaveCount(0);
+	await page.reload();
+	await expect(page.getByText('Accessible report.docx', { exact: true }).first()).toBeVisible();
+});
