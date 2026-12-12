@@ -1,7 +1,13 @@
 import type { Node } from 'prosemirror-model';
 import type { EditorState, Selection, Transaction } from 'prosemirror-state';
+import { calculateFormText, type FormOperand } from '../form-calculation';
 import { formatTypedFormText } from '../form-fill-values';
-import { formFieldLocked, formTextResults, type FormTextResult } from './form-field-commands';
+import {
+	formFieldLocked,
+	formFieldOfNode,
+	formTextResults,
+	type FormTextResult,
+} from './form-field-commands';
 import { inlineRunProperties } from './inline-run-properties';
 import { inlineNodeRun } from './run-adapter';
 
@@ -43,7 +49,7 @@ export function typedField(
 		formTextResults(old.doc).find(
 			(range) =>
 				range.field.enabled !== false &&
-				range.field.textInput?.format &&
+				(range.field.textInput?.format || range.field.calcOnExit) &&
 				inside(old.selection, range),
 		);
 	if (!before) return;
@@ -58,26 +64,59 @@ export function typedField(
 
 /** A single plain result can keep all its marks. Never flatten a nested
  * field, an object, a tracked revision or differently formatted runs. */
-export function formatLeavingField(state: EditorState, edit: TypedField): Transaction | null {
-	const { begin, field, from, to } = edit.result;
-	const input = field.textInput;
+function plainResult(state: EditorState, result: FormTextResult) {
+	const { begin, from, to } = result;
 	const marker = state.doc.nodeAt(begin);
 	const node = state.doc.nodeAt(from);
-	if (
-		!input ||
-		!marker ||
-		!node?.isText ||
-		node.nodeSize !== to - from ||
-		field.enabled === false ||
-		formFieldLocked(state, begin)
-	)
-		return null;
+	if (!marker || !node?.isText || node.nodeSize !== to - from) return;
 	const properties = inlineRunProperties(marker);
 	const run = inlineNodeRun(node);
-	if (properties.fieldFlags?.locked || run?.fieldFlags?.locked || run?.revision) return null;
-	const shown = formatTypedFormText(input, node.text!, run?.language ?? properties.language);
-	if (!shown) return null;
-	return state.tr
-		.replaceWith(from, to, state.schema.text(shown, node.marks))
-		.setMeta(FORM_FORMAT, true);
+	if (properties.fieldFlags?.locked || run?.fieldFlags?.locked || run?.revision) return;
+	return { text: node.text!, locale: run?.language ?? properties.language };
+}
+
+interface Operand extends FormOperand {
+	result?: FormTextResult;
+}
+
+/** Apply the typed value and dependent results in one history transaction.
+ * Do not let an earlier replacement move a later field. */
+export function finishFormEdit(
+	state: EditorState,
+	leaving: FormTextResult | undefined,
+	recalculate: boolean,
+): Transaction | null {
+	const changes = new Map<FormTextResult, string>();
+	let formatted: string | undefined;
+	if (leaving) {
+		const plain = plainResult(state, leaving);
+		if (!plain || leaving.field.enabled === false || formFieldLocked(state, leaving.begin))
+			return null;
+		const input = leaving.field.textInput;
+		if (input) formatted = formatTypedFormText(input, plain.text, plain.locale);
+		if (formatted) changes.set(leaving, formatted);
+	}
+	if (recalculate || leaving?.field.calcOnExit) {
+		const fields: Operand[] = formTextResults(state.doc).map((result) => {
+			const { field, begin } = result;
+			const plain = plainResult(state, result);
+			if (!plain || (field.textInput?.type === 'calculated' && formFieldLocked(state, begin)))
+				return { field };
+			const text = begin === leaving?.begin && formatted ? formatted : plain.text;
+			return { field, result, text, locale: plain.locale };
+		});
+		state.doc.descendants((node) => {
+			const field = formFieldOfNode(node);
+			if (field && field.kind !== 'text') fields.push({ field });
+		});
+		for (const [{ result }, text] of calculateFormText(fields))
+			if (result) changes.set(result, text);
+	}
+	if (!changes.size) return null;
+	const tr = state.tr;
+	for (const [{ from, to }, text] of [...changes].sort(([a], [b]) => b.from - a.from)) {
+		const node = state.doc.nodeAt(from)!;
+		tr.replaceWith(from, to, state.schema.text(text, node.marks));
+	}
+	return tr.setMeta(FORM_FORMAT, true);
 }

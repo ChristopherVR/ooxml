@@ -43,6 +43,24 @@ function commaDecimal(section: string, locale?: string): boolean {
 const swapSeparators = (value: string) =>
 	value.replace(/[.,]/gu, (mark) => (mark === ',' ? '.' : ','));
 
+/** Numeric form values, including the grouping, currency and percentage
+ * signs in a saved result. Require the entire value to be numeric. */
+export function formNumber(text: string, picture = '', locale?: string): number | undefined {
+	if (text.length > 128 || picture.length > 512) return undefined;
+	const numeric = commaDecimal(picture.split(';', 1)[0]!, locale) ? swapSeparators(text) : text;
+	const value = numeric.trim();
+	const parens = value.startsWith('(') && value.endsWith(')');
+	const match =
+		/^([+-]?)([$€£¥]?)(-?)(\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+(?:\.\d*)?|\.\d+)(%?)$/u.exec(
+			parens ? value.slice(1, -1) : value,
+		);
+	if (!match || (match[1] && match[3]) || (parens && (match[1] || match[3]))) return undefined;
+	const raw = match[4]!.replace(/,/g, '');
+	if (raw.replace('.', '').replace(/^0+/u, '').length > 15) return undefined;
+	const sign = parens || match[1] === '-' || match[3] ? -1 : 1;
+	return (sign * Number(raw)) / (match[5] ? 100 : 1);
+}
+
 /**
  * A number written with a Word number picture (`0`, `0.00`, `#,##0.00`, `0%`, with text around
  * it, and a second `;` section for negative numbers). Undefined for a picture it cannot read.
@@ -115,15 +133,10 @@ export function formatTypedFormText(
 	if (!picture || picture.length > 512 || !text.trim()) return undefined;
 	let shown: string | undefined;
 	if (input.type === 'number') {
-		if (text.length > 128) return undefined;
-		const numeric = commaDecimal(picture.split(';', 1)[0]!, locale) ? swapSeparators(text) : text;
-		const match = /^([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|[+-]?\.\d+)(%?)$/u.exec(
-			numeric.trim(),
-		);
-		if (!match || (match[2] && !picture.includes('%'))) return undefined;
-		const raw = match[1]!.replace(/,/g, '');
-		if (raw.replace('.', '').replace(/^[+-]?0*/u, '').length > 15) return undefined;
-		shown = formatNumber(Number(raw) / (match[2] ? 100 : 1), picture, locale);
+		for (const symbol of ['$', '€', '£', '¥', '%'])
+			if (text.includes(symbol) && !picture.includes(symbol)) return undefined;
+		const amount = formNumber(text, picture, locale);
+		if (amount !== undefined) shown = formatNumber(amount, picture, locale);
 	} else if (input.type === 'date') {
 		const tokens = picture.replace(/'[^']*'|"[^"]*"|d{3,4}|E{3,4}/gu, '');
 		if (/[A-Za-z]/u.test(tokens.replace(/yyyy|yy|M{1,4}|dd?/gu, ''))) return undefined;

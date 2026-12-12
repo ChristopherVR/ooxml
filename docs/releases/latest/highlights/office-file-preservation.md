@@ -22,6 +22,8 @@ bindings for use in Word without running the form macros.
 When you fill in a legacy Word form, leaving an edited plain text field applies
 common number, date and capitalization formats. For example, typing `2026-12-13`
 in a field formatted as `dd/MM/yyyy` gives `13/12/2026`.
+If the form uses **Calculate on exit**, changing a quantity can also refresh
+a total such as `=Price*Quantity`.
 
 When you edit a document embedded in a presentation, the editor also checks for changes
 that would remove a VBA project or invalidate a document signature. If the edit cannot

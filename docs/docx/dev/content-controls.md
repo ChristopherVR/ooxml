@@ -18,6 +18,14 @@ formatting would exceed the length limit, the input cannot be interpreted or the
 result contains multiple differently formatted runs. It skips locked fields and
 tracked revisions. Entry and exit macros do not run.
 
+With [Calculate on exit](https://learn.microsoft.com/en-us/office/vba/api/word.formfield.calculateonexit)
+enabled on an input, the editor and `fillFormFields` refresh supported calculated text
+fields after a change. For example, `=Price*Quantity` reads the two named inputs and
+uses the calculated field's own number format. A calculation can refer to another
+calculation. Ambiguous names, circular references, nonnumeric inputs and unsupported
+expressions leave the saved result in place. The editor resolves names in its current
+story. General bookmark references and nested results still need Word.
+
 `ooxml-core/docx/content-controls` exports the three functions synchronously. `ooxml-core/docx`
 (and `docx-core`) exports the same functions loaded on first use, so there they return
 promises; the main entry carries only the loaders, which import `ooxml-core/docx/content-controls`

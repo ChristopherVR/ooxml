@@ -1846,8 +1846,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Legacy form fields (FORMTEXT, FORMCHECKBOX, FORMDROPDOWN) are filled, toggled and
       picked. Qualified local entry and exit names follow standard module renames on save.
       Leaving an edited plain text result applies supported number and date pictures and
-      text case. Entry and exit events, calculated results, formatting mixed runs, other
-      pictures and native checks remain open (`docx/parse-warnings.ts`).
+      text case. Calculate on exit updates plain numeric calculations with unambiguous
+      form references in the editor and `fillFormFields`. Entry and exit events, general
+      bookmark references, nested fields, mixed runs, other pictures and native checks
+      remain open (`docx/parse-warnings.ts`).
 - [x] **P2** Refresh unlocked legacy form date and time results from their nested fields when
       paginating. The PDF for `tdf79435_legacyInputFields` matches Word line by line when
       replaying the reference export time.

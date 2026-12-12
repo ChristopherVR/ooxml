@@ -156,6 +156,17 @@ function lockedControls(doc: ProseMirrorNode): Occurrence[] {
 	];
 }
 
+// Several calculated fields can consult the same immutable editor document
+// on one field exit. Only walk its controls once for that version.
+const locksByDocument = new WeakMap<ProseMirrorNode, readonly Occurrence[]>();
+function locksFor(doc: ProseMirrorNode): readonly Occurrence[] {
+	const known = locksByDocument.get(doc);
+	if (known) return known;
+	const locks = lockedControls(doc);
+	locksByDocument.set(doc, locks);
+	return locks;
+}
+
 /**
  * Whether a step breaks a lock. `contentLocked` forbids editing what is inside the control (it can
  * still be deleted whole); `sdtLocked` forbids deleting the control (its content stays editable).
@@ -164,7 +175,7 @@ function lockedControls(doc: ProseMirrorNode): Occurrence[] {
  * does; they are held to content locks as any other step is.
  */
 export function violatesControlLock(tr: Transaction, state: EditorState, history = false): boolean {
-	const locked = lockedControls(state.doc);
+	const locked = locksFor(state.doc);
 	return tr.steps.some((step, index) => {
 		const before = tr.mapping.slice(0, index);
 		if (step instanceof AttrStep) {

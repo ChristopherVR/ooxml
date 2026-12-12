@@ -14,6 +14,8 @@ import {
 	type ControlChange,
 } from './content-control-edit';
 import { selectFormDropDownEntry, setFormCheckbox } from './form-fields';
+import { calculateFormText } from './form-calculation';
+import { isContentControlLocked } from './content-control-model';
 import { describeSites, siteText as siteTextOf, type FormFieldInfo } from './form-fill-fields';
 import { formFieldSites, legacyResult, siteCell, type FieldSite } from './form-fill-sites';
 import { prepareValue, type FormFieldValue, type PreparedValue } from './form-fill-values';
@@ -273,7 +275,47 @@ export function fillFormFields(
 		edit.result.reason = reason;
 		delete edit.result.value;
 	}
+	if (edits.some(({ at, result }) => result.ok && sites[at]?.formField?.calcOnExit))
+		refreshFormCalculations(next);
 	const filled =
 		options.updateStyleRefs === false ? next : refreshStyleRefFields(next, { body: true });
 	return { model: filled, results };
+}
+
+/** Re-read the sites after filling. Earlier edits may have moved a marker. */
+function refreshFormCalculations(model: DocumentModel) {
+	const fields = formFieldSites(model).flatMap((site) => {
+		const field = site.formField;
+		if (!field) return [];
+		const runs = site.paragraph.runs;
+		const begin = runs[site.from]!;
+		const range = legacyResult(site);
+		const run = range && range.from === range.to ? runs[range.from] : undefined;
+		const plain =
+			run &&
+			!STRUCTURE.some(
+				(key) => key !== 'contentControl' && key !== 'fieldInstanceId' && run[key] !== undefined,
+			);
+		const locked =
+			begin.fieldFlags?.locked ||
+			run?.fieldFlags?.locked ||
+			isContentControlLocked(site.paragraph.contentControl, 'content') ||
+			(site.place && isContentControlLocked(siteCell(site)?.contentControl, 'content')) ||
+			isContentControlLocked(begin.contentControl, 'content') ||
+			isContentControlLocked(run?.contentControl, 'content');
+		return [
+			{
+				site,
+				field,
+				range,
+				locale: run?.language ?? begin.language,
+				text: plain && !locked ? run?.text : undefined,
+			},
+		];
+	});
+	for (const [{ site, range }, text] of calculateFormText(fields)) {
+		if (!range) continue;
+		const runs = site.paragraph.runs;
+		runs[range.from] = { ...runs[range.from]!, text };
+	}
 }

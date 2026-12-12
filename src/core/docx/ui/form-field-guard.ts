@@ -17,12 +17,13 @@ import { controlSpans } from './content-control-spans';
 import { FIELD_RESULT_REPAIR_META } from './field-guard';
 import {
 	FORM_FIELD_EDIT_META,
+	formFieldOfNode,
 	formTextResults,
 	operatesFormField,
 	type FormTextResult,
 } from './form-field-commands';
 import { isBlankFormText, replacedBlanks } from './form-text-blank';
-import { FORM_BLUR, formatLeavingField, typedField, type TypedField } from './form-text-format';
+import { FORM_BLUR, finishFormEdit, typedField, type TypedField } from './form-text-format';
 import { keepsSections, renamesBlock, unprotectedSections } from './form-protection-sections';
 import { pasteIntoFormText, storesFormatting, writesFormatting } from './form-text-paste';
 import { trackChangesPluginKey } from './track-changes-mode';
@@ -162,7 +163,7 @@ function textFieldsOf(doc: Node): FieldState {
 	return {
 		text: results.length > 0,
 		limited: results.some((result) => result.field.textInput?.maxLength),
-		formats: results.some((result) => result.field.textInput?.format),
+		formats: results.some(({ field }) => field.textInput?.format || field.calcOnExit),
 	};
 }
 
@@ -240,8 +241,20 @@ export function formFieldGuardPlugin(protection: () => DocumentProtection | unde
 			if (transactions.some(isRemote)) return null;
 			if (!textFields.getState(old)?.text) return null;
 			const pending = textFields.getState(state)?.pending;
-			if (pending?.leaving) {
-				const format = formatLeavingField(state, pending);
+			const recalculate = transactions.some(
+				(tr) =>
+					tr.getMeta(FORM_FIELD_EDIT_META) &&
+					tr.steps.some(
+						(step) =>
+							step instanceof AttrStep && formFieldOfNode(tr.doc.nodeAt(step.pos))?.calcOnExit,
+					),
+			);
+			if (pending?.leaving || recalculate) {
+				const format = finishFormEdit(
+					state,
+					pending?.leaving ? pending.result : undefined,
+					recalculate,
+				);
 				if (format) return format;
 			}
 			if (!transactions.some((tr) => tr.docChanged)) return null;
