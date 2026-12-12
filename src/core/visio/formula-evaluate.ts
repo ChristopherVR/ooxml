@@ -214,7 +214,7 @@ export function evaluateVisioFormula(
 				if (value === undefined)
 					return formulaFailure(
 						'unsupported',
-						name + ' with a locale requires fixed-width year-first date text',
+						name + ' with a locale requires supported year-first date text',
 					);
 				date = { value, unit: 'time' };
 			}

@@ -24,13 +24,16 @@ refresh their own dependent cache when an endpoint is moved or the rectangle is
 resized. Both save and reopen without replacing the formula. Page, group,
 inherited and foreign shape contexts are not inferred.
 
-## Fixed-width year-first ShapeSheet dates with explicit locales
+## Year-first ShapeSheet dates with explicit locales
 
 Desktop Visio 16 returns the same date and time with LCIDs 0, 1031, 1033,
 1041, 1043, 2057 and 3081 for valid fixed-width year-first text:
 `YYYY-MM-DD`, `YYYY-MM-DD HH:mm:ss`, or `YYYY-MM-DDTHH:mm:ss` with optional
 surrounding ASCII spaces. The editor accepts these literal IDs when
-recalculating date and clock functions, including text assembled by a formula. Locale-dependent layouts (such as slash-separated dates), zone
+recalculating date and clock functions, including text assembled by a formula. A year-first
+date followed by a standard ASCII AM/PM clock (for example `2024-02-29 2:30:15 PM`)
+also matches these LCIDs, including midnight and clocks without seconds.
+Locale-dependent layouts (such as slash-separated dates), zone
 suffixes, computed LCIDs and other locale IDs still do not get recalculated.
 
 ## Bounded ShapeSheet DATETIME

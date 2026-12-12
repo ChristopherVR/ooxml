@@ -159,11 +159,35 @@ export function visioFormulaIsoSerial(text: string): number | undefined {
 	return serial !== undefined && serial >= 0 ? serial : undefined;
 }
 
-/** Locale-neutral, fixed-width ShapeSheet dates allowed with a verified LCID. */
+function yearFirstDateSerial(date: RegExpExecArray): number {
+	const [, year, month, day, hours = '0', minute = '0', second = '0', meridiem] = date;
+	let hour = Number(hours);
+	if (meridiem) {
+		if (hour < 1 || hour > 12)
+			return formulaFailure('unsupported', 'DATEVALUE with a nonstandard meridiem hour');
+		hour = (hour % 12) + (meridiem.toLowerCase() === 'p' ? 12 : 0);
+	}
+	// Pre-epoch dates cannot be saved by the canonical writer.
+	if (Number(year) < 1899)
+		return formulaFailure('unsupported', 'DATEVALUE text outside the supported calendar');
+	if (hour > 23 || Number(minute) > 59 || Number(second) > 59)
+		return formulaFailure('value', 'DATEVALUE clock component is out of range');
+	const serial = visioDateSerial(Number(year), Number(month), Number(day));
+	// Desktop Visio parses calendar text through 8900-01-01, unlike numeric serials.
+	if (serial > lastTextDateSerial) return formulaFailure('value', 'Date text is out of range');
+	return serial + (hour * 3600 + +minute * 60 + +second) / secondsPerDay;
+}
+
+/** Locale-neutral year-first ShapeSheet dates allowed with a verified LCID. */
 export function visioFormulaLocaleDateSerial(text: string): number | undefined {
 	if (text.length > 64) return;
 	const date = text.replace(/^ +| +$/gu, '');
 	if (date[10] === 'T') return visioFormulaIsoSerial(date);
+	const meridiem = dateValueMeridiem.exec(date);
+	if (meridiem) {
+		const serial = yearFirstDateSerial(meridiem);
+		return serial >= 0 ? serial : undefined;
+	}
 	if (date.length !== 10 && !(date.length === 19 && date[10] === ' ' && date[16] === ':')) return;
 	const canonical = date.length === 10 ? date : date.slice(0, 10) + 'T' + date.slice(11);
 	const serial = visioIsoDateSerial(canonical);
@@ -186,22 +210,8 @@ export function visioDateValue(
 		const date =
 			value.length <= 64 ? (dateValueText.exec(value) ?? dateValueMeridiem.exec(value)) : null;
 		if (!date) return formulaFailure('unsupported', 'DATEVALUE with locale-dependent date text');
-		const [, year, month, day, hours = '0', minute = '0', second = '0', meridiem] = date;
-		let hour = Number(hours);
-		if (meridiem) {
-			if (hour < 1 || hour > 12)
-				return formulaFailure('unsupported', 'DATEVALUE with a nonstandard meridiem hour');
-			hour = (hour % 12) + (meridiem.toLowerCase() === 'p' ? 12 : 0);
-		}
-		// Pre-epoch dates cannot be saved by the canonical writer.
-		if (Number(year) < 1899)
-			return formulaFailure('unsupported', 'DATEVALUE text outside the supported calendar');
-		if (hour > 23 || Number(minute) > 59 || Number(second) > 59)
-			return formulaFailure('value', 'DATEVALUE clock component is out of range');
-		serial = visioDateSerial(Number(year), Number(month), Number(day));
-		// Desktop Visio parses calendar text through 8900-01-01, unlike numeric serials.
-		if (serial > lastTextDateSerial) return formulaFailure('value', 'Date text is out of range');
-		if (includeClock) serial += (hour * 3600 + +minute * 60 + +second) / secondsPerDay;
+		serial = yearFirstDateSerial(date);
+		if (!includeClock) serial = Math.floor(serial);
 	} else {
 		if ((value.unit !== 'scalar' && value.unit !== 'time') || value.value < 0)
 			return formulaFailure('unsupported', 'DATEVALUE requires a nonnegative date serial');

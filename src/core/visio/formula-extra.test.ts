@@ -605,6 +605,34 @@ describe('ShapeSheet year-first dates with known explicit locale IDs', () => {
 	});
 });
 
+describe('ShapeSheet year-first meridiem dates with known explicit locale IDs', () => {
+	it.each([0, 1031, 1033, 1041, 1043, 2057, 3081])(
+		'preserves the native calendar and clock with LCID %s',
+		(lcid) => {
+			const text = '"2024-02-29 2:30:15 PM"';
+			expect(number(`DAY(${text},${lcid})`)).toBe(29);
+			expect(number(`DAYOFYEAR(${text},${lcid})`)).toBe(60);
+			expect(number(`WEEKDAY(${text},${lcid})`)).toBe(4);
+			expect(number(`DATEVALUE(${text},${lcid})`)).toBe(45351);
+			expect(number(`DATETIME(${text},${lcid})`)).toBeCloseTo(45351 + 52215 / 86400, 9);
+			expect(number(`TIMEVALUE(${text},${lcid})`)).toBeCloseTo(52215 / 86400, 10);
+			expect(number(`HOUR(${text},${lcid})`)).toBe(14);
+			expect(number(`MINUTE(${text},${lcid})`)).toBe(30);
+			expect(number(`SECOND(${text},${lcid})`)).toBe(15);
+			expect(number(`HOUR("2024-02-29 12:30:15 AM",${lcid})`)).toBe(0);
+			expect(number(`HOUR("2024-02-29 2 PM",${lcid})`)).toBe(14);
+			expect(number(`HOUR("2024-2-9 02:30 pm",${lcid})`)).toBe(14);
+		},
+	);
+	it.each([
+		'HOUR("2024-02-29 14:30 PM",1033)',
+		'HOUR("2024-02-29 2:30 PM",99999)',
+		'HOUR("02/29/2024 2:30 PM",1033)',
+	])('does not infer support for %s', (formula) => {
+		expect(() => run(formula)).toThrow(/locale|meridiem/);
+	});
+});
+
 describe('ShapeSheet fixed-width ISO dates with known explicit locale IDs', () => {
 	it.each([
 		['DATETIME("2024-02-29T14:30:15",1033)', 45351 + 52215 / 86400],
