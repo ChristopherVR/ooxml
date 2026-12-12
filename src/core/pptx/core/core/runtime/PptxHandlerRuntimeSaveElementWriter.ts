@@ -611,7 +611,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		// Image embedding
 		if (el.type === 'picture' || el.type === 'image') {
-			shape = this.bindCopiedPicture(el, shape, ctx);
+			// An inherited shape records its layout or master as its relationship source, and it is
+			// written back into that part: its blip already names that part's relationships.
+			if (!ownTemplate) shape = this.bindCopiedPicture(el, shape, ctx);
 			if (typeof el.imageData === 'string')
 				shape = this.processImageEmbedding(el, shape, ctx) ?? shape;
 		}

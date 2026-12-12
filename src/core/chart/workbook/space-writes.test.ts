@@ -7,7 +7,7 @@ import { chartSeriesEntries } from '../edit/draft';
 import { loadXlsx } from '../../xlsx/read/index';
 import { createChartWorkbookFromRows } from './create';
 import { chartSpaceRangeConflicts, chartSpaceWorkbookWrites } from './space-writes';
-import { writeChartWorkbookUpdates } from './writer';
+import { needsChartDataSheet, writeChartWorkbookUpdates } from './writer';
 
 /** A new chart with `edit` applied to a copy of its first series. */
 function withFirstSeries(
@@ -66,7 +66,7 @@ describe('chartSpaceRangeConflicts', () => {
 });
 
 describe('chartSpaceWorkbookWrites for a range the chart did not read before', () => {
-	it('leaves the range holding only what the chart caches', async () => {
+	it('sends a range the chart did not read before to a separate sheet, keeping its cells', async () => {
 		// Column B was a series removed earlier; a later save brings it back with blank points.
 		const before = withFirstSeries((series) => {
 			series.values!.formula = 'Sheet1!$E$2:$E$5';
@@ -76,6 +76,7 @@ describe('chartSpaceWorkbookWrites for a range the chart did not read before', (
 		});
 		const writes = chartSpaceWorkbookWrites(after, before);
 		expect(writes.find((write) => write.formula === 'Sheet1!$B$2:$B$5')?.only).toBe(true);
+		expect(needsChartDataSheet(writes)).toBe(true);
 		const bytes = await createChartWorkbookFromRows([
 			[null, 'Series 1'],
 			['a', 1],
@@ -83,10 +84,11 @@ describe('chartSpaceWorkbookWrites for a range the chart did not read before', (
 			['c', 'note'],
 			['d', 4],
 		]);
-		const book = await loadXlsx((await writeChartWorkbookUpdates(bytes, writes)).bytes!);
+		// The cells may hold anything another editor put there: the writer changes none of them.
+		expect(await writeChartWorkbookUpdates(bytes, writes)).toEqual({ unresolved: writes.length });
+		const book = await loadXlsx(bytes);
 		const column = [1, 2, 3, 4].map((row) => book.sheets[0]!.rows.get(row)?.get(1)?.value ?? null);
-		// The cached points are written; under the blanks a stale number is emptied, text stays.
-		expect(column).toEqual([4.3, null, 'note', 4.5]);
+		expect(column).toEqual([1, 99, 'note', 4]);
 	});
 });
 

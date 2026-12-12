@@ -415,6 +415,9 @@ describe('legacy .ppt writer: OLE embeds', () => {
 			width: 200,
 			height: 150,
 			fileName: 'notes.txt',
+			// A linked object carries no payload; an embedded one needs its own part to save.
+			isLinked: true,
+			externalPath: 'file:///C:/Data/notes.txt',
 		} as PptxElement;
 		slide.elements = [oleElement];
 		data.slides = [slide];

@@ -108,14 +108,17 @@ describe('pptx VBA main part', () => {
 		const { handler, data } = await load(pptm);
 		const pptx = await handler.save(data.slides, { outputFormat: 'pptx' });
 		expect((await JSZip.loadAsync(pptx)).file('ppt/vbaProject.bin')).toBeNull();
-		const later = await handler.save(data.slides);
+		const later = await handler.save(data.slides, { outputFormat: 'pptx' });
 		expect(await inspectVbaPackageBytes(later)).toMatchObject({ hasMacros: false });
 		expect((await JSZip.loadAsync(later)).file('ppt/vbaProject.bin')).toBeNull();
-		// The deck keeps its project for a later macro-enabled save.
-		const again = await inspectVbaPackageBytes(
+		// The .pptx is a copy: the deck keeps its project, and a save without a format keeps the
+		// macro-enabled format it was loaded in.
+		const again = await inspectVbaPackageBytes(await handler.save(data.slides));
+		expect(again).toMatchObject({ hasProject: true, trusted: true });
+		const explicit = await inspectVbaPackageBytes(
 			await handler.save(data.slides, { outputFormat: 'pptm' }),
 		);
-		expect(again).toMatchObject({ hasProject: true, trusted: true });
+		expect(explicit).toMatchObject({ hasProject: true, trusted: true });
 	});
 
 	it('never trusts a type with parameters or padding, which PowerPoint refuses', async () => {

@@ -6,7 +6,7 @@ import { DEFAULT_CHART_DATA_SHEET, newChartSpace } from '../edit/new-chart';
 import { createChartWorkbook } from './create';
 import { standardChartLayoutSheet } from './layout';
 import { chartSpaceWorkbookWrites } from './space-writes';
-import { chartWorkbookCells, writeChartWorkbookUpdates } from './writer';
+import { chartWorkbookCells, needsChartDataSheet, writeChartWorkbookUpdates } from './writer';
 
 /** `ref -> value` of every cell of the first worksheet. */
 async function cells(bytes: Uint8Array): Promise<Record<string, string>> {
@@ -73,7 +73,7 @@ describe('the embedded workbook of a new chart', () => {
 		expect(result.unresolved).toBeGreaterThan(0);
 	});
 
-	it('drops a formula and empties a blank point when writing over a cell', async () => {
+	it('leaves a formula cell intact and reports it rather than typing over it', async () => {
 		const zip = await JSZip.loadAsync(await createChartWorkbook(DEFAULT_CHART_DATA_SHEET));
 		const path = 'xl/worksheets/sheet1.xml';
 		zip.file(
@@ -83,8 +83,38 @@ describe('the embedded workbook of a new chart', () => {
 				'<c r="B2" s="3"><f>1+1</f><v>2</v></c>',
 			),
 		);
+		const writes = [
+			{
+				formula: 'Sheet1!$B$2:$B$3',
+				isNumeric: true,
+				cells: chartWorkbookCells(['7', '']),
+				cellCount: 2,
+			},
+		];
+		const bytes = await zip.generateAsync({ type: 'uint8array' });
+		expect(await writeChartWorkbookUpdates(bytes, writes)).toEqual({ unresolved: 1 });
+		await expect(writeChartWorkbookUpdates(bytes, writes, { atomic: true })).rejects.toThrow(
+			'formula',
+		);
+		// A write it cannot apply never keeps another from landing.
+		const rename = {
+			formula: 'Sheet1!$C$1',
+			isNumeric: false,
+			cells: chartWorkbookCells(['Renamed']),
+			cellCount: 1,
+		};
+		const partial = await writeChartWorkbookUpdates(bytes, [...writes, rename]);
+		expect(partial.unresolved).toBe(1);
+		expect(partial.changes?.map((change) => change.ref)).toEqual(['C1']);
+		const sheet = await (await JSZip.loadAsync(partial.bytes!)).file(path)!.async('string');
+		expect(sheet).toContain('<c r="B2" s="3"><f>1+1</f><v>2</v></c>');
+		expect(sheet).toContain('Renamed');
+	});
+
+	it('empties a blank point when writing over a literal cell', async () => {
+		const path = 'xl/worksheets/sheet1.xml';
 		const result = await writeChartWorkbookUpdates(
-			await zip.generateAsync({ type: 'uint8array' }),
+			await createChartWorkbook(DEFAULT_CHART_DATA_SHEET),
 			[
 				{
 					formula: 'Sheet1!$B$2:$B$3',
@@ -94,8 +124,9 @@ describe('the embedded workbook of a new chart', () => {
 				},
 			],
 		);
+		expect(result.unresolved).toBe(0);
 		const xml = await (await JSZip.loadAsync(result.bytes!)).file(path)!.async('string');
-		expect(xml).toContain('<c r="B2" s="3"><v>7</v></c>');
+		expect(xml).toContain('<c r="B2"><v>7</v></c>');
 		expect(xml).toContain('<c r="B3"/>');
 	});
 });
@@ -133,7 +164,7 @@ describe('the data table Word and PowerPoint put behind a chart', () => {
 		return zip.generateAsync({ type: 'uint8array' });
 	}
 
-	it('renames and grows the table with the data and keeps unchanged shared strings', async () => {
+	it('renames a table column with its header but never grows the table over adjacent data', async () => {
 		const edited = applyChartSpaceDataSheetEdits(newChartSpace(), [
 			{ kind: 'series-name', series: 1, name: 'Renamed' },
 			{ kind: 'add-series' },
@@ -146,11 +177,11 @@ describe('the data table Word and PowerPoint put behind a chart', () => {
 		expect(result.unresolved).toBe(0);
 		const zip = await JSZip.loadAsync(result.bytes!);
 		const table = await zip.file('xl/tables/table1.xml')!.async('string');
-		expect(table).toContain('ref="A1:E6"');
-		expect(table).toContain('<tableColumns count="5">');
-		expect(table).toContain('name="Renamed"');
+		expect(table).toContain('ref="A1:D5"');
+		expect(table).toContain('<tableColumns count="4">');
+		expect(table).toContain('<tableColumn id="3" name="Renamed"/>');
 		expect(table).toContain('<tableColumn id="1" name=" "/>');
-		expect(table).toContain('<tableColumn id="5" name="Series 4"/>');
+		expect(table).not.toContain('Series 4');
 		const sheet = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
 		expect(sheet).toContain('<c r="B1" t="s"><v>0</v></c>');
 		expect(sheet).toContain('<dimension ref="A1:E6"/>');
@@ -206,92 +237,32 @@ describe('the data table Word and PowerPoint put behind a chart', () => {
 		return zip.generateAsync({ type: 'uint8array' });
 	}
 
-	it('shifts rows upward, preserves formulas and outside cells, and vacates trailing rows on row removal', async () => {
-		const space = newChartSpace();
-		const edited = applyChartSpaceDataSheetEdits(space, [{ kind: 'remove-category', category: 1 }]);
-		const writes = chartSpaceWorkbookWrites(edited, space);
-		const initialBytes = await withTableAndFormulas();
-		const result = await writeChartWorkbookUpdates(initialBytes, writes);
-		expect(result.unresolved).toBe(0);
-		expect(result.bytes).toBeDefined();
-
-		const zip = await JSZip.loadAsync(result.bytes!);
-		const sheetXml = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
-		const doc = parseXml(sheetXml);
-
-		const b3 = Array.from(doc.getElementsByTagName('c')).find((c) => c.getAttribute('r') === 'B3');
-		expect(b3).toBeDefined();
-		expect(b3?.getElementsByTagName('f')[0]?.textContent).toBe('SUM(B2:B3)');
-		expect(b3?.getElementsByTagName('v')[0]?.textContent).toBe('6.8');
-
-		const e3 = Array.from(doc.getElementsByTagName('c')).find((c) => c.getAttribute('r') === 'E3');
-		expect(e3).toBeDefined();
-		expect(e3?.getElementsByTagName('t')[0]?.textContent).toBe('Note 3');
-
-		const e4 = Array.from(doc.getElementsByTagName('c')).find((c) => c.getAttribute('r') === 'E4');
-		expect(e4).toBeDefined();
-		expect(e4?.getElementsByTagName('t')[0]?.textContent).toBe('Note 4');
-
-		const row5 = Array.from(doc.getElementsByTagName('row')).find(
-			(r) => r.getAttribute('r') === '5',
-		);
-		expect(row5).toBeUndefined();
-
-		const tableXml = await zip.file('xl/tables/table1.xml')!.async('string');
-		expect(tableXml).toContain('ref="A1:D4"');
-		expect(tableXml).toContain('<autoFilter ref="A1:D4"/>');
-	});
-
-	it('shrinks tableColumns and clears old last column cells when removing a series', async () => {
-		const space = newChartSpace();
-		const edited = applyChartSpaceDataSheetEdits(space, [{ kind: 'remove-series', series: 2 }]);
-		const writes = chartSpaceWorkbookWrites(edited, space);
-		const initialBytes = await withTableAndFormulas();
-		const result = await writeChartWorkbookUpdates(initialBytes, writes);
-		expect(result.unresolved).toBe(0);
-		expect(result.bytes).toBeDefined();
-
-		const zip = await JSZip.loadAsync(result.bytes!);
-		const tableXml = await zip.file('xl/tables/table1.xml')!.async('string');
-		expect(tableXml).toContain('ref="A1:C5"');
-		expect(tableXml).toContain('<autoFilter ref="A1:C5"/>');
-		expect(tableXml).toContain('<tableColumns count="3">');
-		expect(tableXml).not.toContain('name="Series 3"');
-
-		const sheetXml = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
-		const doc = parseXml(sheetXml);
-		const dCells = Array.from(doc.getElementsByTagName('c')).filter((c) =>
-			c.getAttribute('r')?.startsWith('D'),
-		);
-		expect(dCells).toEqual([]);
-	});
-
-	it('handles simultaneous row and series removal from table-layout charts', async () => {
-		const space = newChartSpace();
-		const edited = applyChartSpaceDataSheetEdits(space, [
-			{ kind: 'remove-category', category: 1 },
-			{ kind: 'remove-series', series: 2 },
-		]);
-		const writes = chartSpaceWorkbookWrites(edited, space);
-		const initialBytes = await withTableAndFormulas();
-		const result = await writeChartWorkbookUpdates(initialBytes, writes);
-		expect(result.unresolved).toBe(0);
-		expect(result.bytes).toBeDefined();
-
-		const zip = await JSZip.loadAsync(result.bytes!);
-		const tableXml = await zip.file('xl/tables/table1.xml')!.async('string');
-		expect(tableXml).toContain('ref="A1:C4"');
-		expect(tableXml).toContain('<autoFilter ref="A1:C4"/>');
-		expect(tableXml).toContain('<tableColumns count="3">');
-
-		const sheetXml = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
-		const doc = parseXml(sheetXml);
-		const dCells = Array.from(doc.getElementsByTagName('c')).filter((c) =>
-			c.getAttribute('r')?.startsWith('D'),
-		);
-		expect(dCells).toEqual([]);
-
-		const b3 = Array.from(doc.getElementsByTagName('c')).find((c) => c.getAttribute('r') === 'B3');
-		expect(b3?.getElementsByTagName('f')[0]?.textContent).toBe('SUM(B2:B3)');
-	});
+	it.each([
+		['a removed category row', [{ kind: 'remove-category', category: 1 }]],
+		['a removed series', [{ kind: 'remove-series', series: 2 }]],
+		[
+			'a removed row and series together',
+			[
+				{ kind: 'remove-category', category: 1 },
+				{ kind: 'remove-series', series: 2 },
+			],
+		],
+	] as const)(
+		'leaves the table and its formulas alone for %s, which needs a separate data sheet',
+		async (_, edits) => {
+			const space = newChartSpace();
+			const writes = chartSpaceWorkbookWrites(
+				applyChartSpaceDataSheetEdits(space, [...edits]),
+				space,
+			);
+			expect(needsChartDataSheet(writes)).toBe(true);
+			const initialBytes = await withTableAndFormulas();
+			expect(await writeChartWorkbookUpdates(initialBytes, writes)).toEqual({
+				unresolved: writes.length,
+			});
+			await expect(
+				writeChartWorkbookUpdates(initialBytes, writes, { atomic: true }),
+			).rejects.toThrow('separate data sheet');
+		},
+	);
 });

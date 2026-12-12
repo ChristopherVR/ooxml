@@ -2,7 +2,8 @@ import { chartPointBudget } from '../../../../chart/point-limit';
 import { isRelationshipsItem, parseRelationshipsPart } from '../../../../opc/relationships';
 import { readPptxVbaState } from './vba-project-state';
 import { verifySignedPackage } from '../../../../opc/signature/verify/inspect';
-import { inspectPackageSignatures } from '../../../../opc/signature/package';
+import { inspectSignatureParts } from '../../../../opc/signature/package';
+import { readPartText } from './load-part-reader';
 import { openZip } from '../../../../opc/zip-limits';
 import { snapshotZipForIncrementalSave } from '../../../../opc/zip-save';
 
@@ -211,7 +212,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 	/** Protect incomplete signature sets and origins outside the conventional directory too. */
 	protected async detectDigitalSignatureParts(): Promise<void> {
-		const inspected = await inspectPackageSignatures(this.zip);
+		// Through the load's part reader: the VBA check has already read the content types and root
+		// relationships, so they are not inflated a second time.
+		const inspected = await inspectSignatureParts({
+			names: Object.keys(this.zip.files).filter((name) => !this.zip.files[name]?.dir),
+			text: (name) => readPartText(this.zip, name),
+		});
 		this.signatureDetection = {
 			...detectDigitalSignatures([...inspected.parts]),
 			hasSignatures: inspected.hasSignatures,

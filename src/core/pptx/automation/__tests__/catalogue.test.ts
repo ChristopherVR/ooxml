@@ -29,7 +29,8 @@ describe('pptx tool catalogue', () => {
 			expect(t.format).toBe('pptx');
 			expect(t.input).not.toHaveProperty('filePath');
 			expect(t.fileInput).toHaveProperty('filePath');
-			expect(t.extensions).toEqual(t.kind === 'read' ? ['.pptx', '.ppt'] : ['.pptx']);
+			const editable = ['.pptx', '.pptm', '.ppsx', '.ppsm', '.potx', '.potm', '.ppam'];
+			expect(t.extensions).toEqual(t.kind === 'read' ? [...editable, '.ppt'] : editable);
 			if (t.kind === 'read') expect(t.description.endsWith(UNTRUSTED_NOTE)).toBe(true);
 		}
 		expect(tool('find_text').kind).toBe('read');

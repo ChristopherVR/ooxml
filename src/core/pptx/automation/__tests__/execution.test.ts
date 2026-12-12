@@ -78,11 +78,12 @@ describe('savePresentation', () => {
 		const ctx: ExecutionContext = { filesystem: fs };
 		const { pptxData, rawBytes } = await loadPresentation('/test.pptx', ctx);
 
-		const result = await savePresentation('/output.pptx', pptxData, rawBytes, ctx);
+		// A save writes back over the file it was loaded from, once that file is unchanged.
+		const result = await savePresentation('/test.pptx', pptxData, rawBytes, ctx);
 		expect(result.savedToDisk).toBeTruthy();
 		expect(result.routedThroughCollaboration).toBeFalsy();
-		expect(files.has('/output.pptx')).toBeTruthy();
-		expect(files.get('/output.pptx')!.length).toBeGreaterThan(0);
+		expect(files.get('/test.pptx')).not.toBe(rawBytes);
+		expect(files.get('/test.pptx')!.length).toBeGreaterThan(0);
 	});
 
 	it('saved file can be loaded again', async () => {
@@ -90,10 +91,10 @@ describe('savePresentation', () => {
 		const ctx: ExecutionContext = { filesystem: fs };
 		const { pptxData, rawBytes } = await loadPresentation('/test.pptx', ctx);
 
-		await savePresentation('/output.pptx', pptxData, rawBytes, ctx);
+		await savePresentation('/test.pptx', pptxData, rawBytes, ctx);
 
 		const handler = new PptxHandler();
-		const reloaded = await handler.load(files.get('/output.pptx')!.buffer as ArrayBuffer);
+		const reloaded = await handler.load(files.get('/test.pptx')!.buffer as ArrayBuffer);
 		expect(reloaded.slides).toHaveLength(2);
 	});
 

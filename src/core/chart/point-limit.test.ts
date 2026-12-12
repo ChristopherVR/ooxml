@@ -269,7 +269,9 @@ describe('embedded workbook writes of a sparse chart', () => {
 
 	it('empties the cell of a point the edit removed', () => {
 		const edited = setChartSeriesValues(space(), 0, [1, null, null, null, null, null, null, null]);
-		expect(chartSpaceWorkbookWrites(edited, space())[0]!.cells).toEqual([{ index: 2, value: '' }]);
+		expect(chartSpaceWorkbookWrites(edited, space())[0]!.cells).toEqual([
+			{ index: 2, value: '', previous: '3' },
+		]);
 	});
 
 	it('names every cell of the range when a cut view reaches only the first', () => {

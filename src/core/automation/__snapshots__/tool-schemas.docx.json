@@ -4,7 +4,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -51,7 +52,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -73,7 +75,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -102,7 +105,8 @@
 		"kind": "export",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -137,7 +141,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -179,7 +184,8 @@
 		"kind": "read",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -213,7 +219,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -257,7 +264,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -296,7 +304,8 @@
 		"kind": "read",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -310,7 +319,8 @@
 		"kind": "read",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -324,7 +334,8 @@
 		"kind": "read",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -344,7 +355,8 @@
 		"kind": "read",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -358,7 +370,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -383,7 +396,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -414,7 +428,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -482,7 +497,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -505,7 +521,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -659,7 +676,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -692,7 +710,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -713,7 +732,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -747,7 +767,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -799,7 +820,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -821,7 +843,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".docx"
+			".docx",
+			".docm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",

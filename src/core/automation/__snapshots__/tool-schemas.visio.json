@@ -4,7 +4,8 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".vsdx"
+			".vsdx",
+			".vsdm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -191,7 +192,8 @@
 		"kind": "read",
 		"version": 1,
 		"extensions": [
-			".vsdx"
+			".vsdx",
+			".vsdm"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",

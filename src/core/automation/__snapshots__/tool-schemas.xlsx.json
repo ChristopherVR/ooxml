@@ -5,7 +5,10 @@
 		"version": 2,
 		"extensions": [
 			".xlsx",
-			".xlsm"
+			".xlsm",
+			".xltx",
+			".xltm",
+			".xlam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -474,7 +477,10 @@
 		"version": 1,
 		"extensions": [
 			".xlsx",
-			".xlsm"
+			".xlsm",
+			".xltx",
+			".xltm",
+			".xlam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -528,7 +534,10 @@
 		"version": 1,
 		"extensions": [
 			".xlsx",
-			".xlsm"
+			".xlsm",
+			".xltx",
+			".xltm",
+			".xlam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -543,7 +552,10 @@
 		"version": 2,
 		"extensions": [
 			".xlsx",
-			".xlsm"
+			".xlsm",
+			".xltx",
+			".xltm",
+			".xlam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -966,7 +978,10 @@
 		"version": 1,
 		"extensions": [
 			".xlsx",
-			".xlsm"
+			".xlsm",
+			".xltx",
+			".xltm",
+			".xlam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -996,7 +1011,10 @@
 		"version": 1,
 		"extensions": [
 			".xlsx",
-			".xlsm"
+			".xlsm",
+			".xltx",
+			".xltm",
+			".xlam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1025,7 +1043,10 @@
 		"version": 1,
 		"extensions": [
 			".xlsx",
-			".xlsm"
+			".xlsm",
+			".xltx",
+			".xltm",
+			".xlam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1048,7 +1069,10 @@
 		"version": 2,
 		"extensions": [
 			".xlsx",
-			".xlsm"
+			".xlsm",
+			".xltx",
+			".xltm",
+			".xlam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",

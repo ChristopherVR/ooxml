@@ -10,7 +10,12 @@
 import type { ChartSpace } from '../model';
 import type { ChartDataCache, ChartDataSource, ChartSpaceSeries } from '../model-series';
 import { parseChartSpace } from '../parse-space';
-import { chartPointsLength, slottedPoints, type ChartPointCache } from '../point-limit';
+import {
+	chartPointsEnd,
+	chartPointsLength,
+	slottedPoints,
+	type ChartPointCache,
+} from '../point-limit';
 import { parseChartFormulaRange, rangeCellAddress } from './cellref';
 import type { ChartWorkbookCell, ChartWorkbookWrite } from './writer';
 
@@ -56,15 +61,32 @@ export function chartShiftedCacheCellChanges(
 	return cells;
 }
 
-function maxRowCount(seriesList: readonly ChartSpaceSeries[]): number {
+function maxRowCount(
+	seriesList: readonly ChartSpaceSeries[],
+	count: (cache: TextCache) => number = chartCacheCellCount,
+): number {
 	let max = 0;
 	for (const s of seriesList) {
 		const c = s.categories ?? s.xValues;
-		if (c?.cache) max = Math.max(max, chartCacheCellCount(c.cache));
+		if (c?.cache) max = Math.max(max, count(c.cache));
 		const v = s.values ?? s.yValues;
-		if (v?.cache) max = Math.max(max, chartCacheCellCount(v.cache));
+		if (v?.cache) max = Math.max(max, count(v.cache));
 	}
 	return max;
+}
+
+/**
+ * The rows `before` and `after` hold. A range over a whole column declares every row of it before
+ * and after a row is removed, so when the declared counts agree the rows the points reach decide.
+ */
+function rowCounts(
+	before: readonly ChartSpaceSeries[],
+	after: readonly ChartSpaceSeries[],
+): [number, number] {
+	const declared: [number, number] = [maxRowCount(before), maxRowCount(after)];
+	if (declared[0] !== declared[1]) return declared;
+	const reached = (cache: TextCache) => chartPointsEnd(cache.points);
+	return [maxRowCount(before, reached), maxRowCount(after, reached)];
 }
 
 function alignRows(
@@ -79,8 +101,7 @@ function alignRows(
 	| undefined {
 	const seriesBefore = allSeries(before);
 	const seriesAfter = allSeries(space);
-	const totalBefore = maxRowCount(seriesBefore);
-	const totalAfter = maxRowCount(seriesAfter);
+	const [totalBefore, totalAfter] = rowCounts(seriesBefore, seriesAfter);
 
 	if (totalBefore <= 0 || totalAfter >= totalBefore) return undefined;
 
@@ -183,6 +204,8 @@ function alignRows(
 	for (let b = 0; b < totalBefore; b++) {
 		if (!matchedBefore.has(b)) removedRows.push(b);
 	}
+	// Rows removed only from the end move no row: their cells are emptied where they are.
+	if ([...survivingAfterToBefore].every(([after, before]) => after === before)) return undefined;
 
 	return { removedRows, totalRowsBefore: totalBefore, survivingAfterToBefore };
 }

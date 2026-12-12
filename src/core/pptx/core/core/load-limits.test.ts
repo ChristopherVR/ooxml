@@ -300,10 +300,12 @@ describe('PptxHandler.load limits', () => {
 		expect(runtime.zip).toBeNull();
 		expect((runtime.slideMap as Map<string, unknown>).size).toBe(0);
 		expect(runtime.presentationData).toBeNull();
-		expect(() => handler.dispose()).not.toThrow();
 		// The same handler still loads the next deck.
 		await expect(loadWith({}, handler)).resolves.toHaveProperty('slides.length', SLIDES);
-		handler.dispose();
+		expect(() => handler.dispose()).not.toThrow();
+		expect(() => handler.dispose()).not.toThrow();
+		// A disposed handler refuses further loads rather than reviving its runtime.
+		await expect(loadWith({}, handler)).rejects.toThrow('has been disposed');
 	});
 
 	it('leaves a loaded deck in place when the next input is rejected up front', async () => {

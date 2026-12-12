@@ -28,6 +28,7 @@ describe('oLE element save round-trip (CH-H1)', () => {
 			oleClsId: '00020830-0000-0000-C000-000000000046',
 			oleObjectType: 'excel',
 			fileName: 'budget.xlsx',
+			oleEmbeddedData: `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${Buffer.from([0x50, 0x4b, 0x03, 0x04]).toString('base64')}`,
 		};
 		data.slides.push(createSlide('Blank').addElement(ole).build());
 
@@ -40,6 +41,24 @@ describe('oLE element save round-trip (CH-H1)', () => {
 		expect(slideXml).toContain('<p:graphicFrame');
 		expect(slideXml).toContain('p:oleObj');
 		expect(slideXml).toContain('Excel.Sheet.12');
+	});
+
+	it('refuses to save an SDK object with neither a payload nor a relationship', async () => {
+		const { handler, data, createSlide } = await PresentationBuilder.create();
+		const ole: OlePptxElement = {
+			id: 'ole-without-payload',
+			type: 'ole',
+			x: 50,
+			y: 60,
+			width: 240,
+			height: 180,
+			oleProgId: 'Excel.Sheet.12',
+		};
+		data.slides.push(createSlide('Blank').addElement(ole).build());
+		// A frame pointing at a relationship that does not exist would corrupt the package.
+		await expect(handler.save(data.slides)).rejects.toThrow(
+			"Cannot find a unique file relationship for object 'ole-without-payload'.",
+		);
 	});
 
 	it('authors the embedded payload, relationship, and content type', async () => {
@@ -333,6 +352,7 @@ describe('oLE element save round-trip (CH-H1)', () => {
 		const { handler, data, createSlide } = await PresentationBuilder.create();
 		const ole: OlePptxElement = {
 			id: 'ole-linked-followcolor',
+			externalPath: 'file:///C:/Data/budget.xlsx',
 			type: 'ole',
 			x: 10,
 			y: 10,
@@ -349,6 +369,10 @@ describe('oLE element save round-trip (CH-H1)', () => {
 		const slideXml = await zip.file('ppt/slides/slide1.xml')!.async('string');
 		expect(slideXml).toContain('<p:link');
 		expect(slideXml).toContain('followColorScheme="textAndBackground"');
+		const rels = await zip.file('ppt/slides/_rels/slide1.xml.rels')!.async('string');
+		expect(rels).toMatch(
+			/<Relationship [^>]*Target="file:\/\/\/C:\/Data\/budget\.xlsx"[^>]*TargetMode="External"/u,
+		);
 	});
 
 	it('parses and round-trips `p:link/@followColorScheme` from rawXml', async () => {
@@ -459,6 +483,7 @@ describe('oLE element save round-trip (CH-H1)', () => {
 		const { handler, data, createSlide } = await PresentationBuilder.create();
 		const ole: OlePptxElement = {
 			id: 'ole-linked-default-update',
+			externalPath: 'file:///C:/Data/budget.xlsx',
 			type: 'ole',
 			x: 10,
 			y: 10,
@@ -482,6 +507,7 @@ describe('oLE element save round-trip (CH-H1)', () => {
 		const { handler, data, createSlide } = await PresentationBuilder.create();
 		const ole: OlePptxElement = {
 			id: 'ole-linked-explicit-update',
+			externalPath: 'file:///C:/Data/budget.xlsx',
 			type: 'ole',
 			x: 10,
 			y: 10,

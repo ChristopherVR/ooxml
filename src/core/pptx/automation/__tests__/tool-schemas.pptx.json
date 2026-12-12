@@ -4,7 +4,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -50,7 +56,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -206,7 +218,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -231,7 +249,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -263,7 +287,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -289,7 +319,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -311,7 +347,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -373,7 +415,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -423,7 +471,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -477,7 +531,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -605,6 +665,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -634,7 +700,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -670,7 +742,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -801,7 +879,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -843,6 +927,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -895,7 +985,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -993,7 +1089,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1023,7 +1125,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1055,7 +1163,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1083,7 +1197,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1109,7 +1229,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1140,6 +1266,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -1173,6 +1305,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -1193,6 +1331,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -1230,6 +1374,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -1245,6 +1395,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -1284,7 +1440,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1419,7 +1581,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1526,7 +1694,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1733,6 +1907,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -1748,6 +1928,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -1763,6 +1949,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -1778,6 +1970,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -1803,6 +2001,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -1817,7 +2021,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1849,7 +2059,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1871,7 +2087,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1918,7 +2140,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1995,7 +2223,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2068,7 +2302,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2128,7 +2368,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2188,7 +2434,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2244,6 +2496,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -2273,7 +2531,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2311,7 +2575,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2357,7 +2627,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2398,7 +2674,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2432,7 +2714,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2480,7 +2768,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2516,7 +2810,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2550,7 +2850,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2578,7 +2884,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2592,7 +2904,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2647,7 +2965,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2689,6 +3013,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {
@@ -2703,7 +3033,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2732,7 +3068,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2779,7 +3121,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2841,7 +3189,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2883,7 +3237,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2937,7 +3297,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2986,7 +3352,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3598,7 +3970,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3626,7 +4004,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3769,7 +4153,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3813,7 +4203,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3993,7 +4389,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4227,7 +4629,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4302,7 +4710,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4376,7 +4790,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4420,7 +4840,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4478,7 +4904,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4541,7 +4973,13 @@
 		"kind": "edit",
 		"version": 1,
 		"extensions": [
-			".pptx"
+			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam"
 		],
 		"inputSchema": {
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4565,6 +5003,12 @@
 		"version": 1,
 		"extensions": [
 			".pptx",
+			".pptm",
+			".ppsx",
+			".ppsm",
+			".potx",
+			".potm",
+			".ppam",
 			".ppt"
 		],
 		"inputSchema": {

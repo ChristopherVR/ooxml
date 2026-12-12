@@ -82,7 +82,7 @@ describe('undoing a chart row edit after the chart was saved', () => {
 		const history = data.slides.map(cloneSlide);
 		removeRow(data.slides);
 		const edited = await saved(await handler.save(data.slides));
-		expect(edited.formulas).toContain('Sheet1!$A$2:$A$5');
+		expect(edited.formulas).toContain('ChartData1!$A$2:$A$5');
 		expect(await saved(await handler.save(history.map(cloneSlide)))).toEqual(loaded);
 		expect(await saved(await handler.save(data.slides))).toEqual(edited);
 		handler.dispose();

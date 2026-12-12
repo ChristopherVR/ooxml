@@ -123,7 +123,7 @@ export async function validateAtomicChartWorkbookWrites(
 				write.isNumeric &&
 				value !== '' &&
 				!isErrorCode(value) &&
-				(!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$/.test(value) ||
+				(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/.test(value) ||
 					!Number.isFinite(Number(value)))
 			)
 				unsupported('a numeric cache value is not finite');
@@ -161,13 +161,17 @@ export async function validateAtomicChartWorkbookWrites(
 					: type === 'str' && raw !== undefined
 						? decodeXstring(raw)
 						: raw;
+				// Excel caches a text cell of a value range as 0.
+				const cachedAsZero = (expected: string) =>
+					!!text && Number(expected) === 0 && /\S/u.test(expected);
 				const matches = (expected: string | null) =>
 					expected === null || expected === ''
 						? current === undefined || current === ''
 						: write.isNumeric
 							? isErrorCode(expected)
 								? type === 'e' && current === expected
-								: type === 'n' && !!current?.trim() && Number(current) === Number(expected)
+								: (type === 'n' && !!current?.trim() && Number(current) === Number(expected)) ||
+									cachedAsZero(expected)
 							: current === expected;
 				if (
 					(requireCurrentValues && !matches(value)) ||

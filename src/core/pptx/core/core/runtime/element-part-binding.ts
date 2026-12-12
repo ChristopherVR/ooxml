@@ -51,6 +51,9 @@ import {
 	sharedChartId,
 } from './element-source-parts';
 
+/** A slide part, as opposed to a layout, master or other template part. */
+const SLIDE_PART = /^ppt\/slides\/[^/]+\.xml$/u;
+
 /** Relationships of one part, keyed by id. */
 export type PartRelationships = Map<string, Relationship>;
 
@@ -302,7 +305,10 @@ export async function bindElementParts(input: ElementPartBindingInput): Promise<
 			const slideRels = await ensureSlideRelationships();
 			// The other template can be absent from the save options. Its original bytes and
 			// all parts they reference still belong to it, even without an in-memory claimant.
-			const crossesTemplate = source !== slide.id && (slide.template || !slidePaths.has(source));
+			// A slide deleted this save keeps nothing: what moves off it keeps its parts.
+			const crossesTemplate =
+				source !== slide.id &&
+				(slide.template || (!slidePaths.has(source) && !SLIDE_PART.test(source)));
 			const declared = source === slide.id ? slideRels : await readRelationships(source);
 			const binding: Binding = { renames: new Map(), copies: new Map() };
 			const envelope = element.rawXml && alternateContentBlocks.get(element.rawXml);

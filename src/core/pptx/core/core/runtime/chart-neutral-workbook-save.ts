@@ -13,10 +13,14 @@ import {
 } from '../../../../chart';
 import { readChartSpaceSource, writeParsedChartSpace } from '../../../../chart/keep-source';
 import { chartSpaceWorkbookWrites } from '../../../../chart/workbook/space-writes';
+import { parseChartFormulaRange } from '../../../../chart/workbook/cellref';
+import { chartRangeOnlyCells, chartWorkbookHolds } from '../../../../chart/workbook/holds';
+import type { ChartWorkbookWrite } from '../../../../chart/workbook/writer';
 import type { PptxChartData, XmlObject } from '../../types';
 import type { NeutralChartSave } from '../../utils/chart-neutral-save';
 import {
 	chartPartSheets,
+	ownChartDataSheets,
 	placeChartData,
 	type ChartDataSheets,
 } from '../../utils/chart-workbook-sheets';
@@ -40,11 +44,109 @@ export function chartSourcesForSave(): ReadChartSource {
 	};
 }
 
-export function workbookWritesForChart(readSource: ReadChartSource, before: string, after: string) {
+const seriesOf = (space: ChartSpace) => space.plotArea.groups.flatMap((group) => group.series);
+
+/** The ranges a series reads its points from. */
+const seriesRanges = (series: ChartSpace['plotArea']['groups'][number]['series'][number]) =>
+	[series.values, series.yValues, series.categories, series.xValues].flatMap((source) =>
+		source?.formula ? [source.formula] : [],
+	);
+
+const escapeXml = (text: string) =>
+	text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/'/gu, '&apos;');
+
+/**
+ * Whether the part `xml` (read as `after`) lost a series of `before` together with its ranges. A
+ * series the chart hides keeps its ranges in its filtered-series extension and its cells stay
+ * where they are, so the other series keep theirs.
+ */
+function dropsSeries(after: ChartSpace, xml: string, before: ChartSpace): boolean {
+	if (seriesOf(after).length >= seriesOf(before).length) return false;
+	const kept = new Set(seriesOf(after).flatMap(seriesRanges));
+	return seriesOf(before).some((series) =>
+		seriesRanges(series).some(
+			(range) => !kept.has(range) && !xml.includes(range) && !xml.includes(escapeXml(range)),
+		),
+	);
+}
+
+/**
+ * The workbook writes that bring the cells the part `before` read in line with the part `after`
+ * (`chartSpaceWorkbookWrites`). A series hidden rather than removed is no structural change.
+ */
+export function workbookWritesForChart(
+	readSource: ReadChartSource,
+	before: string,
+	after: string,
+): ChartWorkbookWrite[] {
 	try {
-		return chartSpaceWorkbookWrites(readSource(after).chartSpace, readSource(before).chartSpace);
+		const space = readSource(after).chartSpace;
+		const prior = readSource(before).chartSpace;
+		const writes = chartSpaceWorkbookWrites(space, prior);
+		return dropsSeries(space, after, prior)
+			? writes
+			: writes.map(({ seriesCount: _count, ...write }) => write);
 	} catch {
 		return [];
+	}
+}
+
+/**
+ * `writes` as the embedded workbook still needs them. A write the workbook already holds is left
+ * out: every point the cache lists is in its cell, and for a range the chart did not read before
+ * every other cell of it is empty (`chartWorkbookHolds`). Such a write changes nothing, so it needs
+ * neither a cell written nor a sheet of its own: a state undo brings back still reads the cells it
+ * was saved over. A range of a chart data sheet the session allocated (`allocated`) holds only the
+ * session's data, so one the chart did not read before is written where it is, its other cells
+ * emptied. Removed rows and a series removed from ranges the chart keeps reading always need a
+ * sheet of their own (`needsChartDataSheet`). Any write that cannot be checked is kept.
+ */
+export async function pendingWorkbookWrites(
+	zip: JSZip,
+	chart: PptxChartData,
+	resolve: ResolvePath,
+	writes: readonly ChartWorkbookWrite[],
+	allocated?: ChartDataSheets['allocated'],
+): Promise<ChartWorkbookWrite[]> {
+	const target = chart.externalData;
+	if (!writes.length || !target?.targetPath || target.isExternal || !chart.chartPartPath)
+		return [...writes];
+	try {
+		const path = resolve(chart.chartPartPath, target.targetPath);
+		const bytes = await zip.file(path)?.async('uint8array');
+		if (!bytes) return [...writes];
+		const workbook = await openEmbeddedPackage(bytes);
+		const paths = await worksheetPathsByName(workbook);
+		const own = new Set(await ownChartDataSheets(zip, path, allocated));
+		const pending: ChartWorkbookWrite[] = [];
+		for (const write of writes) {
+			// In ranges the chart keeps reading, removed rows move every cell below them, and a
+			// removed series leaves the others where a fresh sheet would not put them: the listed
+			// cells show neither. A range it did not read before lists every point it holds.
+			if (!write.only && (write.removedRows?.length || write.seriesCount !== undefined)) {
+				pending.push(write);
+				continue;
+			}
+			if (await chartWorkbookHolds(workbook, paths, write)) continue;
+			const sheet = parseChartFormulaRange(write.formula)?.sheetName.toLowerCase();
+			const cells =
+				write.only && !write.resized && sheet !== undefined && own.has(sheet)
+					? await chartRangeOnlyCells(workbook, paths, write)
+					: undefined;
+			if (cells) {
+				const {
+					only: _only,
+					seriesCount: _count,
+					removedRows: _rows,
+					totalRowsBefore: _total,
+					...plain
+				} = write;
+				pending.push({ ...plain, cells });
+			} else pending.push(write);
+		}
+		return pending;
+	} catch {
+		return [...writes];
 	}
 }
 
@@ -131,7 +233,8 @@ async function namesRemovedSheet(
  * `xml`, a chart part about to be saved, with its data moved onto a sheet of its own in its
  * embedded workbook when its ranges cannot hold its caches where those of `from` (the part the save
  * started from) and `inStep` (the one the workbook is in step with) could
- * (`chartSpaceRangeConflicts`), or name a sheet this session removed: a writer that changed the
+ * (`chartSpaceRangeConflicts`), when its rows, series or range extents changed
+ * (`needsChartDataSheet`), or when it names a sheet this session removed: a writer that changed the
  * rows or series without new ranges, or data saved over a part it was not edited from, or a state
  * undo brought back after its sheet was removed. `undefined` when the ranges hold the caches, or
  * when the part has no embedded workbook or cannot be written by the shared writer; the
@@ -154,9 +257,26 @@ export async function rebaseConflictingChartRanges(
 		const before = [from, inStep].flatMap((part) =>
 			part === undefined ? [] : [readSource(part).chartSpace],
 		);
+		const writes = await pendingWorkbookWrites(
+			zip,
+			chart,
+			resolve,
+			workbookWritesForChart(readSource, inStep ?? from, xml),
+			sheets.allocated,
+		);
+		// Data whose rows, series or range extents changed against the part it was edited from moves
+		// to a fresh sheet whichever part the workbook is in step with, so saving it again, after an
+		// undo or a redo, gives the same part.
+		const edited = workbookWritesForChart(readSource, from, xml).some(
+			(write) =>
+				write.removedRows?.length ||
+				write.resized ||
+				(write.seriesCount !== undefined && !write.only),
+		);
 		if (
+			!edited &&
 			chartSpaceRangeConflicts(chartSpace, ...before).length === 0 &&
-			!needsChartDataSheet(chartSpaceWorkbookWrites(chartSpace, before.at(-1))) &&
+			!needsChartDataSheet(writes) &&
 			!(await namesRemovedSheet(zip, chart, xml, inStep, resolve))
 		)
 			return undefined;

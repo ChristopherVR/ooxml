@@ -52,6 +52,41 @@ async function sheetsReadElsewhere(zip: JSZip, workbook: string, part: string) {
 	return sheets;
 }
 
+const sameDigest = (a: Uint8Array, b: Uint8Array) =>
+	a.length === b.length && a.every((byte, i) => byte === b[i]);
+
+/**
+ * A write of this session over `workbook` once the package holds `before`. When the session left
+ * the workbook as `before`, its chart data sheets stay its own after `after` is written; a workbook
+ * edited elsewhere in between stays disowned.
+ */
+export function followWorkbookWrite(
+	allocated: ChartDataSheets['allocated'] | undefined,
+	workbook: string,
+	before: Uint8Array | undefined,
+	after: Uint8Array,
+): void {
+	const allocation = allocated?.get(workbook);
+	if (!allocated || !allocation || !before || !sameDigest(allocation.digest, sha256(before)))
+		return;
+	allocated.set(workbook, { names: allocation.names, digest: sha256(after) });
+}
+
+/**
+ * The chart data sheets of `workbook` the session allocated, while the workbook is as the session
+ * last wrote it. A workbook can be edited independently between saves: a known name and a literal
+ * worksheet layout alone cannot tell user edits from the session's data.
+ */
+export async function ownChartDataSheets(
+	zip: JSZip,
+	workbook: string,
+	allocated: ChartDataSheets['allocated'] | undefined,
+): Promise<string[]> {
+	const allocation = allocated?.get(workbook);
+	const current = allocation && (await zip.file(workbook)?.async('uint8array'));
+	return current && sameDigest(allocation.digest, sha256(current)) ? [...allocation.names] : [];
+}
+
 /**
  * Where the chart part `part` about to move its data in `workbook` puts it: over the sheet this
  * session allocated that the part as it is now reads, when no other part reads it, or else on a new
@@ -68,15 +103,7 @@ export async function placeChartData(
 	options: Pick<AppendChartWorkbookSheetOptions, 'reuse' | 'drop'>;
 	written(sheetName: string, bytes: Uint8Array): void;
 }> {
-	// A workbook can be edited independently between saves. A known name and
-	// literal worksheet layout alone cannot distinguish user edits from our data.
-	const allocation = sheets.allocated.get(workbook);
-	const current = allocation && (await zip.file(workbook)?.async('uint8array'));
-	const digest = current && sha256(current);
-	const ours =
-		allocation && digest && allocation.digest.every((byte, i) => byte === digest[i])
-			? [...allocation.names]
-			: [];
+	const ours = await ownChartDataSheets(zip, workbook, sheets.allocated);
 	const elsewhere = await sheetsReadElsewhere(zip, workbook, part);
 	const held = sheets.held(part);
 	const replaced = chartPartSheets((await zip.file(part)?.async('string')) ?? '');

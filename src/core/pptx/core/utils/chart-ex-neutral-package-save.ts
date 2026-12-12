@@ -16,7 +16,7 @@ import {
 } from '../../../opc/relationships';
 import type { PptxChartData } from '../types';
 import { planChartExNeutralSave } from './chart-ex-neutral-save';
-import { placeChartData, type ChartDataSheets } from './chart-workbook-sheets';
+import { followWorkbookWrite, placeChartData, type ChartDataSheets } from './chart-workbook-sheets';
 /** A refused ChartEx save must reach the host instead of silently exporting the old chart. */
 export class ChartExSaveRefusedError extends Error {}
 /** Undefined means the view edit is not claimed. Claimed data failures throw before either part changes. */
@@ -84,7 +84,12 @@ async function saveChartExPackage(
 					chartExSpaceWorkbookWrites(space, undefined, original),
 					{ atomic: true },
 				);
-				workbook = { part: target, bytes: updated.bytes ?? bytes };
+				const after = updated.bytes ?? bytes;
+				workbook = {
+					part: target,
+					bytes: after,
+					written: () => followWorkbookWrite(sheets.allocated, target, bytes, after),
+				};
 			} else {
 				const place = await placeChartData(zip, target, part, sheets);
 				const rebased = await appendChartExWorkbookData(bytes, original, space, place.options);

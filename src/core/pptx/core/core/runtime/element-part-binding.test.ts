@@ -78,15 +78,20 @@ describe('element part binding', () => {
 		const pasted = { ...structuredClone(chart), id: 'pasted' } as ChartPptxElement;
 		destination.elements.push(pasted);
 		const zip = await JSZip.loadAsync(await handler.save(data.slides));
+		// The save binds a copy of an element borrowed from another slide, never the source's own
+		// object; the slide's element list holds that copy afterwards.
+		const saved = destination.elements.find((e) => e.id === 'pasted') as ChartPptxElement;
+		expect(saved).not.toBe(pasted);
 
 		expect(await findSharedOwnedParts(zip)).toStrictEqual([]);
-		const pastedPart = await target(zip, destination.id, chartId(pasted));
+		const pastedPart = await target(zip, destination.id, chartId(saved));
 		const sourcePart = await target(zip, source.id, chartId(chart));
 		expect(pastedPart).not.toBe(sourcePart);
 		expect(await zip.file(pastedPart)!.async('string')).toBe(
 			await zip.file(sourcePart)!.async('string'),
 		);
-		expect(pasted.relationshipSourcePath).toBe(destination.id);
+		expect(saved.relationshipSourcePath).toBe(destination.id);
+		expect(pasted.relationshipSourcePath).toBe(source.id);
 	});
 
 	it('moves a chart off a slide that is then deleted, keeping its part', async () => {

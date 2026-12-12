@@ -23,6 +23,11 @@ const SHEET1_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 async function buildMinimalXlsx(): Promise<Uint8Array> {
 	const zip = new JSZip();
 	zip.file('xl/workbook.xml', WORKBOOK_XML);
+	// Worksheets are found through the workbook's relationships, in tab order.
+	zip.file(
+		'xl/_rels/workbook.xml.rels',
+		'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+	);
 	zip.file('xl/sharedStrings.xml', SHARED_STRINGS_XML);
 	zip.file('xl/worksheets/sheet1.xml', SHEET1_XML);
 	return zip.generateAsync({ type: 'uint8array' });

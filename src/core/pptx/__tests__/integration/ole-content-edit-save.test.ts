@@ -22,8 +22,29 @@ const SHEET1_XML = `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsh
 async function buildEmbeddedXlsx(): Promise<Uint8Array> {
 	const zip = new JSZip();
 	zip.file('xl/workbook.xml', WORKBOOK_XML);
+	// Worksheets are found through the workbook's relationships, in tab order.
+	zip.file(
+		'xl/_rels/workbook.xml.rels',
+		'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+	);
 	zip.file('xl/worksheets/sheet1.xml', SHEET1_XML);
 	return zip.generateAsync({ type: 'uint8array' });
+}
+
+/**
+ * The preview picture the saved object shows. An edited preview goes to a new image part (the old
+ * one may be shared with another element), so it is found through the blip's relationship.
+ */
+async function savedPreview(zip: JSZip): Promise<Uint8Array> {
+	const slide = await zip.file('ppt/slides/slide1.xml')!.async('string');
+	const rels = await zip.file('ppt/slides/_rels/slide1.xml.rels')!.async('string');
+	const id = /<p:oleObj[\s\S]*?<a:blip r:embed="(?<id>[^"]+)"/u.exec(slide)?.groups?.id;
+	const target = new RegExp(
+		`<Relationship [^>]*Id="${id}"[^>]*Target="\\.\\./(?<target>[^"]+)"`,
+		'u',
+	).exec(rels)?.groups?.target;
+	expect(target).toMatch(/^media\/image\d+\.png$/u);
+	return zip.file(`ppt/${target}`)!.async('uint8array');
 }
 
 /** A tiny valid 1x1 PNG, standing in for PowerPoint's authored preview picture. */
@@ -110,7 +131,7 @@ describe('oLE content edit save round-trip', () => {
 		const savedGrid = await readOleSheetGrid(savedXlsxBytes);
 		expect(savedGrid!.rows[0]!.cells[0]!.value).toBe('250');
 
-		const savedPreviewBytes = await savedZip.file('ppt/media/image1.png')!.async('uint8array');
+		const savedPreviewBytes = await savedPreview(savedZip);
 		expect(savedPreviewBytes).not.toStrictEqual(previewPngBytes);
 		expect(decodePngDimensions(savedPreviewBytes)).toBeDefined();
 
@@ -328,7 +349,7 @@ describe('oLE content edit save round-trip', () => {
 			'Fourth and final paragraph.',
 		]);
 
-		const savedPreviewBytes = await savedZip.file('ppt/media/image1.png')!.async('uint8array');
+		const savedPreviewBytes = await savedPreview(savedZip);
 		expect(savedPreviewBytes).not.toStrictEqual(previewPngBytes);
 		expect(decodePngDimensions(savedPreviewBytes)).toBeDefined();
 

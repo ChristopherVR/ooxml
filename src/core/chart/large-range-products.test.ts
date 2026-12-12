@@ -226,7 +226,7 @@ describe.each([
 	['Word', editInWord],
 	['PowerPoint', editInPowerPoint],
 	['Visio', editInVisio],
-] as const)('%s edits of a whole-column chart', (_product, edit) => {
+] as const)('%s edits of a whole-column chart', (product, edit) => {
 	it('changes a value of a series shorter than the sheet', async () => {
 		const out = await edit([{ kind: 'value', series: 0, category: 1, value: 42 }]);
 		expect(counts(out.xml).filter((count) => count === FULL)).toHaveLength(5);
@@ -251,6 +251,14 @@ describe.each([
 	}, 60_000);
 
 	it('removes a category and keeps the point in the last row of the range', async () => {
+		if (product === 'Visio') {
+			// Visio reads the chart through a cut view, so moving its data to a new sheet would drop
+			// the points past the view, and the source rows are never shifted in place: it refuses.
+			await expect(edit([{ kind: 'remove-category', category: 0 }])).rejects.toThrow(
+				'could not be updated',
+			);
+			return;
+		}
 		const out = await edit([{ kind: 'remove-category', category: 0 }]);
 		expect(counts(out.xml).filter((count) => count === FULL)).toHaveLength(5);
 		expect(hasPoint(out.xml, 2, LAST - 1)).toBe(true);
@@ -355,19 +363,26 @@ describe('series edits of a chart with a workbook', () => {
 		60_000,
 	);
 
-	it('removes a series through the PowerPoint SDK as Excel removes it, on the same sheet', async () => {
+	it('removes a series through the PowerPoint SDK onto a new data sheet, keeping the source sheet', async () => {
 		const { slides, chartIn, save } = await openInPowerPoint();
 		removeChartSeries(chartIn(slides), 1);
 		const out = await save(slides);
-		expect(out.book.sheets).toHaveLength(1);
+		// A structural edit moves the chart's data to a sheet of its own; Sheet1 keeps its cells.
+		expect(out.book.sheets.map((sheet) => sheet.name)).toEqual(['Sheet1', 'ChartData1']);
+		expect(cell(out, 0, 2)).toBe('Two');
+		expect(cell(out, FULL, 3)).toBe(99);
 		expect([...out.xml.matchAll(/<c:order val="(\d+)"/g)].map((m) => m[1])).toEqual([
 			'0',
 			'1',
 			'2',
 			'3',
 		]);
-		expect(out.xml).toContain('<c:f>Sheet1!$D$2:$D$1048576</c:f>');
+		expect(out.xml).not.toContain('<c:f>Sheet1!');
+		expect(out.xml).toContain('<c:f>ChartData1!$B$2:$B$1048576</c:f>');
 		expect(hasPoint(out.xml, 1, LAST)).toBe(true);
+		const data = out.book.sheets[1]!;
+		expect(getCell(data, 0, 1)?.value).toBe('Three');
+		expect(getCell(data, FULL, 1)?.value).toBe(99);
 	}, 60_000);
 
 	it('writes a fresh sheet for 200,000 rows without a dense copy', async () => {

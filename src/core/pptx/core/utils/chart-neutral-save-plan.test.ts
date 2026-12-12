@@ -271,7 +271,8 @@ describe('saveChartPartThroughNeutral: title and legend', () => {
 			{
 				formula: 'Sheet1!$B$1',
 				isNumeric: false,
-				cells: [{ index: 0, value: 'Revenue' }],
+				// The cached value the cell must still hold, so a write never lands on an edited workbook.
+				cells: [{ index: 0, value: 'Revenue', previous: 'North' }],
 				cellCount: 1,
 			},
 		]);
@@ -343,7 +344,7 @@ describe('saveChartPartThroughNeutral: series data', () => {
 		expect(writesOf(saved)[0]).toEqual({
 			formula: 'Sheet1!$B$1',
 			isNumeric: false,
-			cells: [{ index: 0, value: 'South' }],
+			cells: [{ index: 0, value: 'South', previous: 'North' }],
 			cellCount: 1,
 		});
 	});
@@ -356,8 +357,8 @@ describe('saveChartPartThroughNeutral: series data', () => {
 		})!;
 		const written = series(saved.xml);
 		expect(writesOf(saved).find((item) => item.isNumeric)?.cells).toEqual([
-			{ index: 0, value: '7' },
-			{ index: 1, value: '' },
+			{ index: 0, value: '7', previous: '4.4000000000000004' },
+			{ index: 1, value: '', previous: '2' },
 		]);
 		expect(written.values?.cache).toMatchObject({
 			pointCount: 2,

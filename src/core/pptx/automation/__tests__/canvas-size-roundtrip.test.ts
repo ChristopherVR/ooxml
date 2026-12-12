@@ -15,7 +15,7 @@ describe('set_canvas_size round trip', () => {
 		const input = await createTestPptxBytes(1);
 		const result = await canvasTool().run(input, { width: 720, height: 480.5 });
 		const { bytes, ...report } = result;
-		expect(report).toEqual({ canvasWidth: 720, canvasHeight: 480.5 });
+		expect(report).toEqual({ canvasWidth: 720, canvasHeight: 480.5, outputExtension: '.pptx' });
 		if (!bytes) throw new Error('The canvas edit did not save');
 
 		const handler = new PptxHandler();

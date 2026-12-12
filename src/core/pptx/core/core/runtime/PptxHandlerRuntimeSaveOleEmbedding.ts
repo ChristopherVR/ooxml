@@ -5,6 +5,7 @@ import { relativePartTarget } from '../../../../opc/clone-part-graph';
 import { RELATIONSHIP_TYPES } from '../../../../opc/relationship-types';
 import { officeMainTypeForExtension } from '../../../../opc/vba-content-types';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
+import { isOleRelationshipType } from './save-shape-xml-ole';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveOleContent';
 
 const DEFAULT_OLE_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.oleObject';
@@ -43,12 +44,37 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return `ppt/embeddings/oleObject${index}.${extension}`;
 	}
 
+	/**
+	 * A linked object made in the SDK names its source file in `externalPath`. It gets an external
+	 * relationship of its own unless the slide already links that exact file, which the caller reuses.
+	 */
+	private createLinkedOleElement(el: OlePptxElement, ctx: SaveSlideContext): XmlObject | undefined {
+		const target = el.externalPath;
+		if (!target) return undefined;
+		const linked = ctx.slideRelationships.some(
+			(rel) =>
+				isOleRelationshipType(rel['@_Type']) &&
+				rel['@_TargetMode'] === 'External' &&
+				rel['@_Target'] === target,
+		);
+		if (linked) return undefined;
+		const relationshipId = ctx.slideRelationshipRegistry.nextRelationshipId();
+		ctx.slideRelationships.push({
+			'@_Id': relationshipId,
+			'@_Type': RELATIONSHIP_TYPES.oleObject,
+			'@_Target': target,
+			'@_TargetMode': 'External',
+		});
+		return this.createOleGraphicFrameXml(el, relationshipId);
+	}
+
 	/** Write an SDK-authored OLE payload and return its graphic-frame envelope. */
 	protected createOleElementWithPayload(
 		el: OlePptxElement,
 		ctx: SaveSlideContext,
 	): XmlObject | undefined {
-		if (!el.oleEmbeddedData || el.isLinked) {
+		if (el.isLinked) return this.createLinkedOleElement(el, ctx);
+		if (!el.oleEmbeddedData) {
 			return undefined;
 		}
 		const parsed = parseDataUrlToBytes(el.oleEmbeddedData);

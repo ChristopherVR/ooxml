@@ -14,7 +14,7 @@ async function workbook(
 	);
 	zip.file(
 		'xl/_rels/workbook.xml.rels',
-		'<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>',
+		'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
 	);
 	zip.file(
 		'xl/worksheets/sheet1.xml',

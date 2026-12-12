@@ -10,7 +10,7 @@
  * @module chart/workbook/sheet-cells
  */
 import { buildXml, elements, parseXml, type XmlDocument, type XmlElement } from '../../xml/index';
-import { formatCellAddress, parseCellAddress } from './cellref';
+import { parseCellAddress } from './cellref';
 import { decodeXstring, encodeXstring } from '../../xml/xstring';
 import { isErrorCode } from '../../xlsx/model';
 

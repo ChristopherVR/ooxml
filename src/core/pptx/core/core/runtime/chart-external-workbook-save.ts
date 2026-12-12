@@ -19,12 +19,15 @@ import {
 import type { CompatibilityWarningInput } from '../../services/PptxCompatibilityService';
 import type { PptxExternalData } from '../../types';
 import type { PptxChartWorkbookWrite } from '../../utils/chart-xlsx-writer';
+import { followWorkbookWrite, type ChartDataSheets } from '../../utils/chart-workbook-sheets';
 
 /** The runtime primitives this module needs, kept explicit for testability. */
 export interface ChartExternalWorkbookSaveDeps {
 	zip: JSZip;
 	resolveImagePath(basePath: string, target: string): string;
 	reportWarning(warning: CompatibilityWarningInput): void;
+	/** The session's chart data sheets, which stay its own through its writes. */
+	sheets?: ChartDataSheets['allocated'];
 }
 
 /** The cells one write-back changed in an embedded workbook. */
@@ -46,10 +49,13 @@ export interface ChartExternalWorkbookSaveResult {
 export async function restoreChartWorkbookWrite(
 	zip: JSZip,
 	written: ChartWorkbookCellsWritten,
+	sheets?: ChartDataSheets['allocated'],
 ): Promise<void> {
 	const bytes = await zip.file(written.partName)?.async('uint8array');
 	const restored = bytes && (await restoreChartWorkbookCells(bytes, written.changes));
-	if (restored) zip.file(written.partName, restored);
+	if (!restored) return;
+	followWorkbookWrite(sheets, written.partName, bytes, restored);
+	zip.file(written.partName, restored);
 }
 
 /**
@@ -73,10 +79,16 @@ export async function saveChartExternalWorkbookUpdates(
 			}
 		: undefined;
 	let written: ChartWorkbookCellsWritten | undefined;
+	const read = new Map<string, Uint8Array | undefined>();
 	const complete = await saveChartWorkbookUpdates(
 		{
-			read: async (partName) => await deps.zip.file(partName)?.async('uint8array'),
+			read: async (partName) => {
+				const bytes = await deps.zip.file(partName)?.async('uint8array');
+				read.set(partName, bytes);
+				return bytes;
+			},
 			write: (partName, bytes, changes) => {
+				followWorkbookWrite(deps.sheets, partName, read.get(partName), bytes);
 				deps.zip.file(partName, bytes);
 				written = { partName, changes };
 			},

@@ -2,7 +2,7 @@ import type { PptxElement, PptxSlide } from '../../index';
 import { describe, expect, it, test, vi } from 'vitest';
 import * as Y from 'yjs';
 
-import { getAssetsMap } from './collaboration-assets';
+import { assetKey, getAssetsMap } from './collaboration-assets';
 import {
 	LOCAL_SYNC_ORIGIN,
 	reconcileSlidesInYDoc,
@@ -434,7 +434,10 @@ describe('reconcileSlidesInYDoc: asset map', () => {
 		reconcileSlidesInYDoc(moved, asDoc(doc), factories);
 
 		expect(setCalls).toBe(0);
-		expect((assets as unknown as { get: (k: string) => unknown }).get('vid_1:mediaData')).toBe(
+		// Shape ids are local to a slide, so the payload is keyed by slide, element and field.
+		const key = assetKey('vid_1', 'mediaData', 's1');
+		expect(key).toBe(JSON.stringify(['s1', 'vid_1', 'mediaData']));
+		expect((assets as unknown as { get: (k: string) => unknown }).get(key)).toBe(
 			'data:video/mp4;base64,AAA',
 		);
 		expect((readSlidesFromYDoc(asDoc(doc))[0].elements[0] as unknown as { x: number }).x).toBe(500);

@@ -121,6 +121,7 @@ import {
 	prepareNeutralChartWorkbook,
 	rebaseConflictingChartRanges,
 	NeutralChartSaveRefusedError,
+	pendingWorkbookWrites,
 	workbookWritesForChart,
 	type ChartRefreshSource,
 	type ReadChartSource,
@@ -440,7 +441,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 			// A write-back that did not fully land puts back the cells it changed and starts again.
 			const retryWrite = this.chartWorkbookDataBaselines.get(chartPartPath)?.retry?.written;
-			if (retryWrite) await restoreChartWorkbookWrite(this.zip, retryWrite);
+			if (retryWrite) await restoreChartWorkbookWrite(this.zip, retryWrite, this.chartDataSheets);
 			try {
 				// Data that undo or redo brought back saves from the part it was edited from, against
 				// the data that part describes.
@@ -1461,13 +1462,20 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					zip: this.zip,
 					resolveImagePath: (basePath, target) => this.resolveImagePath(basePath, target),
 					reportWarning: (warning) => this.compatibilityService.reportWarning(warning),
+					sheets: this.chartDataSheets,
 				},
 				chartPartPath,
 				slidePath,
 				chartData.externalData,
 				workbookRebased || inStep === undefined
 					? []
-					: workbookWritesForChart(readSource, inStep, xml),
+					: await pendingWorkbookWrites(
+							this.zip,
+							chartData,
+							(base, target) => this.resolveImagePath(base, target),
+							workbookWritesForChart(readSource, inStep, xml),
+							this.chartDataSheets,
+						),
 				chartData.dataLabelTextOnly ?? false,
 			);
 			this.chartWorkbookDataBaselines.set(chartPartPath, {

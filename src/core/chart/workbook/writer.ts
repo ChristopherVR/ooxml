@@ -10,9 +10,10 @@
  *
  * Scope: a straight vector reference (one row or one column) of `cellCount` cells is written;
  * anything else (a structural change the formula was not updated for, a defined name, a
- * reference this module does not parse, a missing worksheet) is counted in
- * {@link ChartWorkbookWriteResult.unresolved} for the caller to report. The non-atomic mode never
- * throws on an unresolved source. Formula cells and structural changes require a separate sheet.
+ * reference this module does not parse, a missing worksheet, a formula cell) is left as it is and
+ * counted in {@link ChartWorkbookWriteResult.unresolved} for the caller to report, while the other
+ * writes land. The non-atomic mode never throws on an unresolved source. Structural changes
+ * require a separate sheet.
  *
  * Moved from the PowerPoint area (`pptx/core/utils/chart-xlsx-writer.ts`) and ported from the
  * `fast-xml-parser` object tree to the shared DOM (`xml` area).
@@ -24,7 +25,7 @@ import { openZip } from '../../opc/zip-limits';
 import { dateZipEntries } from '../../opc/reproducible';
 import { worksheetEntries } from './parts';
 import { inspectPackageSignatures } from '../../opc/signature/package';
-import { buildXml, parseXml, type XmlDocument } from '../../xml/index';
+import { buildXml, parseXml } from '../../xml/index';
 import { parseChartFormulaRange, rangeCellAddress } from './cellref';
 import {
 	childrenNamed,
@@ -129,6 +130,47 @@ interface ResolvedWrite {
 }
 
 /**
+ * The writes to apply. An atomic batch is checked whole and throws when any write cannot be applied
+ * exactly. Otherwise each write is checked on its own: one that cannot be applied (a formula or
+ * protected cell, a range of another size, a missing sheet) is left out and counted unresolved, so
+ * it never keeps the others from landing; writes that conflict with each other land none.
+ */
+async function applicableWrites(
+	zip: JSZip,
+	paths: ReadonlyMap<string, string>,
+	writes: readonly ChartWorkbookWrite[],
+	options: ChartWorkbookWriteOptions,
+): Promise<readonly ChartWorkbookWrite[]> {
+	const check = (batch: readonly ChartWorkbookWrite[]) =>
+		validateAtomicChartWorkbookWrites(
+			zip,
+			paths,
+			batch,
+			options.requireCurrentValues ?? false,
+			options.literalCellsOnly ?? !options.atomic,
+		);
+	if (options.atomic) {
+		await check(writes);
+		return writes;
+	}
+	try {
+		await check(writes);
+		return writes;
+	} catch {
+		const valid: ChartWorkbookWrite[] = [];
+		for (const write of writes)
+			try {
+				await check([write]);
+				valid.push(write);
+			} catch {
+				// Left as it is and reported as unresolved.
+			}
+		await check(valid);
+		return valid;
+	}
+}
+
+/**
  * Rewrites an embedded workbook's cells to match a chart's edited data. Without `atomic` it never
  * throws: a corrupt package, a missing worksheet or a formula it cannot resolve is counted in
  * `unresolved`, so the caller keeps the chart's cache-only edit and reports it.
@@ -152,22 +194,17 @@ export async function writeChartWorkbookUpdates(
 		return { unresolved: writes.length };
 	}
 	const sheetPathByName = await worksheetPathsByName(zip);
+	let accepted: readonly ChartWorkbookWrite[];
 	try {
 		await requireUnsignedChartWorkbook(zip);
-		await validateAtomicChartWorkbookWrites(
-			zip,
-			sheetPathByName,
-			writes,
-			options.requireCurrentValues ?? false,
-			options.literalCellsOnly ?? !options.atomic,
-		);
+		accepted = await applicableWrites(zip, sheetPathByName, writes, options);
 	} catch (error) {
 		if (options.atomic) throw error;
 		return { unresolved: writes.length };
 	}
 	const writesBySheet = new Map<string, ResolvedWrite[]>();
-	let unresolved = 0;
-	for (const write of writes) {
+	let unresolved = writes.length - accepted.length;
+	for (const write of accepted) {
 		const range = parseChartFormulaRange(write.formula);
 		const sheetPath = range ? sheetPathByName.get(range.sheetName.toLowerCase()) : undefined;
 		const address = range ? rangeCellAddress(range, write.cellCount) : undefined;

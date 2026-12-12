@@ -173,6 +173,8 @@ export const SCALAR_ELEMENT_KEYS: ReadonlySet<string> = new Set([
 	'pathHeight',
 	'mediaType',
 	'mediaPath',
+	// The modern clip's own part when it differs from the DrawingML compatibility one.
+	'embeddedMediaPath',
 	'mediaMimeType',
 	'mediaReferenceKind',
 	'mediaReferenceName',

@@ -3,7 +3,7 @@ import { partNameKey } from '../../opc/part-names';
 import { relationshipsPartFor, resolvePartPath } from '../../opc/relationships';
 import { inspectVbaPackage, zipPackageReader } from '../../opc/vba-part';
 import { dateZipEntries } from '../../opc/reproducible';
-import { NS, buildXml, children, first, parseXml, type XmlElement } from '../../xml';
+import { NS, buildXml, children, elements, first, parseXml, type XmlElement } from '../../xml';
 import { parseCellAddress } from './cellref';
 import { decodeXstring, encodeXstring } from '../../xml/xstring';
 import { chartWorkbookRowsXml } from './create';
@@ -25,28 +25,44 @@ export interface AppendChartWorkbookSheetOptions {
 const DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const WORKBOOK = 'xl/workbook.xml';
 
-/** A sheet still in the literal layout emitted by this allocator. Reconstruct
- * only the represented cells, then require the entire part to match. */
+const only = (element: XmlElement, names: readonly string[]) =>
+	Array.from(element.attributes).every(
+		(attribute) => names.includes(attribute.name) || attribute.name.startsWith('xmlns'),
+	);
+const SHEET_PARTS = ['dimension', 'sheetData', 'pageMargins'];
+
+/**
+ * A sheet still in the layout this allocator writes, as the cell writer leaves it: a dimension,
+ * literal cells (numbers, errors, inline strings or emptied cells) and page margins, nothing else.
+ * Another editor's formula, style, merge, protection or other worksheet feature makes it no longer
+ * the session's to write over or remove.
+ */
 function isChartDataSheet(xml: string): boolean {
 	const root = parseXml(xml, { label: 'Chart data worksheet' }).documentElement;
+	if (root?.localName !== 'worksheet' || root.namespaceURI !== NS.x) return false;
+	const parts = elements(root);
+	if (parts.some((part) => part.namespaceURI !== NS.x || !SHEET_PARTS.includes(part.localName)))
+		return false;
 	const data = first(root, 'sheetData', NS.x);
-	const range = first(root, 'dimension', NS.x)?.getAttribute('ref');
-	const end = range?.startsWith('A1:') && parseCellAddress(range.slice(3));
-	if (!data || !end || end.row < 0 || end.row >= 1048576 || end.col >= 16384) return false;
-	const rows: (string | number | null)[][] = [[]];
-	rows.length = end.row + 1;
-	rows[0]!.length = end.col + 1;
-	for (const row of children(data, 'row', NS.x)) {
-		for (const cell of children(row, 'c', NS.x)) {
-			const at = parseCellAddress(cell.getAttribute('r') ?? '');
-			if (!at || at.row < 0 || at.row > end.row || at.col > end.col) return false;
-			const value = first(cell, 'v', NS.x);
-			(rows[at.row] ??= [])[at.col] = value
-				? Number(value.textContent)
-				: decodeXstring(first(cell, 'is', NS.x)?.textContent ?? '');
+	if (!data || elements(data).some((row) => row.localName !== 'row' || !only(row, ['r'])))
+		return false;
+	for (const row of elements(data))
+		for (const cell of elements(row)) {
+			const type = cell.getAttribute('t') ?? 'n';
+			const values = elements(cell).map((child) => child.localName);
+			if (
+				cell.localName !== 'c' ||
+				!only(cell, ['r', 't']) ||
+				!parseCellAddress(cell.getAttribute('r') ?? '') ||
+				!['n', 'e', 'inlineStr'].includes(type) ||
+				values.length > 1 ||
+				(values[0] !== undefined && values[0] !== (type === 'inlineStr' ? 'is' : 'v'))
+			)
+				return false;
+			const text = first(cell, 'is', NS.x);
+			if (text && elements(text).some((child) => child.localName !== 't')) return false;
 		}
-	}
-	return chartWorkbookRowsXml(rows) === xml;
+	return true;
 }
 function element(parent: XmlElement, local: string): XmlElement {
 	return parent.ownerDocument!.createElementNS(

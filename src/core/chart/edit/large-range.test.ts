@@ -188,7 +188,7 @@ describe('a ChartEx chart with a large declared range', () => {
 			{
 				formula: 'S!$C$2:$C$1048576',
 				isNumeric: true,
-				cells: [{ index: 2, value: '8' }],
+				cells: [{ index: 2, value: '8', previous: '3' }],
 				cellCount: FULL,
 			},
 		]);
@@ -205,7 +205,7 @@ describe('the workbook writes of a chart edit', () => {
 			{
 				formula: 'S!$E$2:$E$1048576',
 				isNumeric: true,
-				cells: [{ index: 2, value: '8' }],
+				cells: [{ index: 2, value: '8', previous: '3' }],
 				cellCount: FULL,
 			},
 		]);
@@ -222,9 +222,9 @@ describe('the workbook writes of a chart edit', () => {
 		expect(write.cellCount).toBe(FULL);
 		expect(write.cells).toEqual(
 			expect.arrayContaining([
-				{ index: FAR - 1, value: String(FAR + 1) },
-				{ index: FAR, value: '' },
-				{ index: 2, value: '' },
+				{ index: FAR - 1, value: String(FAR + 1), previous: null },
+				{ index: FAR, value: '', previous: String(FAR + 1) },
+				{ index: 2, value: '', previous: '3' },
 			]),
 		);
 	});
