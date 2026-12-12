@@ -5,7 +5,11 @@ import { loadDocument } from 'ooxml-core/docx/load';
 import { DocxEditorElement } from './index';
 import { at, paragraphAt } from './test-support';
 
-vi.mock('ooxml-core/docx/load', () => ({ loadDocument: vi.fn() }));
+// The real error guard stays, so a rejected load takes the same path as in the product.
+vi.mock('ooxml-core/docx/load', async (importOriginal) => ({
+	...(await importOriginal<typeof import('ooxml-core/docx/load')>()),
+	loadDocument: vi.fn(),
+}));
 const loadMock = vi.mocked(loadDocument);
 
 describe('DocxEditorElement loading', () => {

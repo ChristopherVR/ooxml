@@ -22,7 +22,9 @@ const STYLE = `
 .pptx-pdf-export input { box-sizing: border-box; width: 5em; min-height: 28px; padding: 2px 6px; border: var(--office-border-width, 1px) solid var(--office-border, #8a8886); border-radius: var(--office-radius, 4px); background: var(--office-background, Field); color: var(--office-foreground, FieldText); font: inherit; }
 .pptx-pdf-export input:focus-visible { outline: var(--office-focus-width, 2px) solid var(--office-ring, Highlight); outline-offset: 1px; }
 .pptx-pdf-export input:disabled { opacity: .5; }
-.pptx-pdf-export select { max-width: 16em; min-height: 28px; font: inherit; color: var(--office-foreground, FieldText); background: var(--office-background, Field); }
+.pptx-pdf-export pptx-ui-select { max-width: 16em; }
+.pptx-pdf-export .pptx-pdf-export-selection { display: flex; flex-wrap: wrap; gap: var(--office-space-1, 4px) var(--office-space-3, 12px); max-height: 8em; overflow: auto; padding-inline-start: var(--office-space-4, 24px); }
+.pptx-pdf-export .pptx-pdf-export-selection[hidden] { display: none; }
 .pptx-pdf-export .pptx-pdf-export-error { margin: 0; color: var(--office-destructive, #a4262c); }
 .pptx-pdf-export .pptx-pdf-export-error:empty { display: none; }
 `;
@@ -125,21 +127,25 @@ export function createPdfExportDialogBody(
 	showSelect.dataset.testid = 'pptx-pdf-export-custom-show';
 	showSelect.addEventListener('change', onChange);
 	showRow.append(showSelect);
-	const selected = doc.createElement('select');
-	selected.multiple = true;
-	selected.size = 4;
-	selected.addEventListener('change', onChange);
+	// The selected slides, one shared checkbox per slide (a native multiple select is OS-drawn, #342).
+	const selected = doc.createElement('div');
+	selected.className = 'pptx-pdf-export-selection';
+	selected.setAttribute('role', 'group');
+	selected.dataset.testid = 'pptx-pdf-export-selection';
+	let slideBoxes: Checkable[] = [];
 	radios.get('selection')!.row.append(selected);
 
 	const publish = doc.createElement('label');
 	const publishLabel = doc.createTextNode('');
-	const layout = doc.createElement('select');
+	const layout = doc.createElement('pptx-ui-select');
+	layout.dataset.testid = 'pptx-pdf-export-publish';
 	const layouts = ['slides', 'notes', 'outline', 1, 2, 3, 4, 6, 9] as const;
-	for (const kind of layouts) {
+	const layoutOptions = layouts.map((kind) => {
 		const option = doc.createElement('option');
 		option.value = String(kind);
 		layout.append(option);
-	}
+		return option;
+	});
 	layout.addEventListener('change', onChange);
 	publish.append(publishLabel, layout);
 	function checkbox() {
@@ -193,7 +199,7 @@ export function createPdfExportDialogBody(
 		const custom = range() === 'customShow';
 		showSelect.disabled = !custom;
 		selected.hidden = range() !== 'selection';
-		selected.disabled = selected.hidden;
+		for (const box of slideBoxes) box.disabled = selected.hidden;
 		hidden.disabled = custom || range() === 'current';
 		onChange();
 	}
@@ -202,13 +208,17 @@ export function createPdfExportDialogBody(
 		element,
 		set(choice, slideCount, input) {
 			const chosen = new Set(input.selected);
-			selected.replaceChildren();
-			for (let i = 0; i < slideCount; i++) {
-				const option = doc.createElement('option');
-				option.textContent = String(i + 1);
-				option.selected = chosen.has(i);
-				selected.append(option);
-			}
+			slideBoxes = Array.from({ length: slideCount }, (_, i) => {
+				const label = doc.createElement('label');
+				const box = doc.createElement('pptx-ui-checkbox') as Checkable;
+				box.checked = chosen.has(i);
+				box.setAttribute('aria-label', String(i + 1));
+				box.addEventListener('change', onChange);
+				label.append(box, doc.createTextNode(String(i + 1)));
+				forwardLabel(label, box);
+				return box;
+			});
+			selected.replaceChildren(...slideBoxes.map((box) => box.parentElement!));
 			radios.get('selection')!.radio.disabled = !slideCount;
 			layout.selectedIndex = 0;
 			for (const item of [archive, properties, tagged]) item.box.checked = false;
@@ -225,7 +235,7 @@ export function createPdfExportDialogBody(
 			return {
 				range: selectedRange,
 				...(selectedRange === 'selection' && {
-					indexes: Array.from(selected.selectedOptions, (option) => option.index),
+					indexes: slideBoxes.flatMap((box, index) => (box.checked ? [index] : [])),
 				}),
 				...((kind !== 'slides' ||
 					archive.box.checked ||
@@ -275,7 +285,7 @@ export function createPdfExportDialogBody(
 			properties.name(text.properties);
 			tagged.name(text.tagged);
 			for (const [i, kind] of layouts.entries())
-				layout.options[i]!.textContent =
+				layoutOptions[i]!.textContent =
 					typeof kind === 'number' ? `${text.handouts} (${kind})` : text[kind];
 			radios.get('slides')!.text.textContent = text.slides;
 			for (const [id, entry] of radios)

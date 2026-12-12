@@ -153,17 +153,55 @@ describe('choosePdfExportSelection', () => {
 		await expect(chosen).resolves.toBeNull();
 	});
 
-	it('asks nothing for the picture export', async () => {
+	it('asks for the range for the picture export too and marks it as pictures', async () => {
 		const container = document.createElement('div');
+		document.body.append(container);
+		const chosen = choosePdfExportSelection(container, {
+			settings: { mode: 'pictures', includeHiddenSlides: false },
+			slides: [{}, {}],
+			currentSlide: 1,
+		});
+		const host = container.querySelector('pptx-ui-pdf-export-dialog') as HTMLElement;
+		expect(host).not.toBeNull();
+		pick(host, 'current');
+		footerButton(host, 'insert').click();
+		await expect(chosen).resolves.toEqual({
+			slideIndexes: [1],
+			includeHiddenSlides: true,
+			publication: { pictures: true },
+		});
+		expect(container.childElementCount).toBe(0);
+	});
+
+	it('asks nothing without a container to mount the dialog in', async () => {
 		await expect(
-			choosePdfExportSelection(container, {
+			choosePdfExportSelection(undefined, {
 				settings: { mode: 'pictures', includeHiddenSlides: false },
 				slides: [{}],
 				currentSlide: 0,
 			}),
 		).resolves.toEqual({});
-		expect(container.childElementCount).toBe(0);
 	});
+});
+
+it('exports the slides ticked in the selection list, a shared checkbox per slide', () => {
+	const host = dialog();
+	host.sources = { selected: [0, 2] };
+	host.open = true;
+	const confirmed = vi.fn();
+	host.addEventListener('pdf-export-confirm', (event) => confirmed((event as CustomEvent).detail));
+	pick(host, 'selection');
+	const list = byTestId<HTMLElement>(host, 'pptx-pdf-export-selection');
+	expect(list.hidden).toBe(false);
+	expect(list.querySelector('select')).toBeNull();
+	const boxes = [...list.querySelectorAll<Checkable>('pptx-ui-checkbox')];
+	expect(boxes.map((box) => box.checked)).toStrictEqual([true, false, true, false]);
+	boxes[0]!.click();
+	boxes[3]!.click();
+	footerButton(host, 'insert').click();
+	expect(confirmed).toHaveBeenCalledExactlyOnceWith(
+		expect.objectContaining({ selection: { slideIndexes: [2, 3], includeHiddenSlides: false } }),
+	);
 });
 
 it('offers the named show and keeps ordered repetitions while excluding hidden members', async () => {

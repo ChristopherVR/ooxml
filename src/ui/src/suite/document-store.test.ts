@@ -23,9 +23,15 @@ it('keeps recovery separate for same-name files and invalidates copies on a revi
 	await expect(secondRecovery.readRecovery(second.name)).resolves.toBeUndefined();
 	await expect(store.get(first.id)).resolves.toEqual(first);
 	await store.commit([{ document: { ...first, revision: 2 }, expected: 1 }]);
-	await firstRecovery.writeRecovery(snapshot);
+	// A writer still on the old revision is refused.
+	await firstRecovery.writeRecovery({ ...snapshot, bytes: new Uint8Array([4]) });
+	await expect(firstRecovery.readRecovery(first.name)).resolves.toBeUndefined();
+	// A commit keeps the older snapshot, but it can only be recovered as a copy.
 	const current = store.recovery(first.id, () => 2);
-	await expect(current.readRecovery(first.name)).resolves.toBeUndefined();
+	await expect(current.readRecovery(first.name)).resolves.toEqual({
+		...snapshot,
+		requiresCopy: true,
+	});
 	await current.writeRecovery(snapshot);
 	await expect(current.readRecovery(first.name)).resolves.toEqual(snapshot);
 	await store.remove(first.id, 2);

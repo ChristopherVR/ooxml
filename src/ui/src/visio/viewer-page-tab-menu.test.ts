@@ -40,8 +40,8 @@ it('enables the page tab commands for the current page and its place', async () 
 	expect(disabled(menu, 'tab-delete-page')).toBe(false);
 	expect(disabled(menu, 'tab-move-left')).toBe(true);
 	expect(disabled(menu, 'tab-move-right')).toBe(false);
-	// Duplicate needs core support and says so.
-	expect(disabled(menu, 'tab-duplicate-page')).toBe(true);
+	// Duplicate copies the current page with its shapes whenever the drawing is editable.
+	expect(disabled(menu, 'tab-duplicate-page')).toBe(false);
 	controller.setPage(2);
 	syncPageTabMenu(menu, controller);
 	expect(disabled(menu, 'tab-move-left')).toBe(false);

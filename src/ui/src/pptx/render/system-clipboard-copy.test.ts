@@ -27,7 +27,7 @@ describe('writeSystemClipboard', () => {
 		);
 		expect(status).toBe('image-and-text');
 		const item = (write.mock.calls[0] as unknown as [FakeItem[]])[0][0] as FakeItem;
-		expect(Object.keys(item.items)).toEqual(['image/png', 'text/plain']);
+		expect(Object.keys(item.items)).toEqual(['text/plain', 'image/png']);
 		expect(await item.items['image/png']).toBe(png);
 	});
 

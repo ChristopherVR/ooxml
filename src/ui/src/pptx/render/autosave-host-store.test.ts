@@ -40,7 +40,10 @@ describe('autosave store with a host recovery store', () => {
 		expect(storage.writeRecovery).toHaveBeenCalledTimes(1);
 		const stored = entries.get('decks/a.pptx')!;
 		expect(stored.bytes).toBe(bytes);
-		expect(wasWrittenByThisPage('decks/a.pptx', stored.savedAt)).toBe(true);
+		// Host writes are tracked per host store, so the browser store's
+		// own-write ledger does not claim them.
+		expect(wasWrittenByThisPage('decks/a.pptx', stored.savedAt, storage)).toBe(true);
+		expect(wasWrittenByThisPage('decks/a.pptx', stored.savedAt)).toBe(false);
 
 		const record = await getAutosaveSnapshot('decks/a.pptx', storage);
 		expect(record).toEqual({

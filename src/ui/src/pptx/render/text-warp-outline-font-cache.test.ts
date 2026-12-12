@@ -38,7 +38,11 @@ function buildTestFont(): Font {
 	});
 }
 
-/** A font whose 'A' is a rectangle `width` units wide, so two files draw differently. */
+/**
+ * A font whose 'A' is a rectangle `width` units wide, so two files draw differently. Each call
+ * stamps the current second into the head table, so compare files by keeping the bytes, never by
+ * building the same font again.
+ */
 function rectangleFontBytes(width: number): Uint8Array {
 	const path = new Path();
 	path.moveTo(100, 0);
@@ -256,10 +260,15 @@ describe('the GlyphOutlineFontCache class', () => {
 	it('falls back to the newest file left when the drawn one leaves', () => {
 		const cache = new GlyphOutlineFontCache();
 		const older = rectangleFontBytes(200);
+		// Keep the file: opentype.js stamps the head table's modified time in seconds, so a
+		// second rectangleFontBytes(400) built after the clock ticks is a different file.
+		const newer = rectangleFontBytes(400);
 		cache.registerFontBytes('WarpOutlineTestFont', false, false, older);
-		cache.registerFontBytes('WarpOutlineTestFont', false, false, rectangleFontBytes(400));
+		cache.registerFontBytes('WarpOutlineTestFont', false, false, newer);
 		expect(outlineOf(cache)).toContain('"x":500');
-		cache.unregisterFontBytes('WarpOutlineTestFont', false, false, rectangleFontBytes(400));
+		expect(cache.unregisterFontBytes('WarpOutlineTestFont', false, false, newer.slice())).toBe(
+			true,
+		);
 		expect(outlineOf(cache)).toContain('"x":300');
 	});
 

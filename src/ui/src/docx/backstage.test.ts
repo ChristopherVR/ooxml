@@ -202,7 +202,8 @@ describe('File backstage', () => {
 		expect(name.value).toBe('Report.docx');
 		name.value = 'Final draft';
 		click(backstage.element, 'Save');
-		expect(calls).toEqual([['saveAs', 'Final draft']]);
+		// The chosen format's extension is added to a bare name.
+		expect(calls).toEqual([['saveAs', 'Final draft.docx']]);
 		backstage.open('saveAs');
 		const again = backstage.element.querySelector<HTMLInputElement>(
 			'input[aria-label="File name"]',

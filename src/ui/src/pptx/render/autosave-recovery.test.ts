@@ -158,10 +158,10 @@ describe('formatSnapshotSize', () => {
  * Write a snapshot the way another tab's copy of the module would, so that this page did not
  * write it: the probe offers snapshots from other tabs and ignores the page's own.
  */
-async function savedByAnotherTab(key: string, data: Uint8Array): Promise<void> {
+async function savedByAnotherTab(key: string, data: Uint8Array): Promise<boolean> {
 	vi.resetModules();
 	const other = await import('./autosave-store');
-	await other.saveAutosaveSnapshot(key, data);
+	return other.saveAutosaveSnapshot(key, data);
 }
 
 describe('probeAutosaveRecovery against a real store', () => {
@@ -190,14 +190,34 @@ describe('probeAutosaveRecovery against a real store', () => {
 		await expect(getAutosaveSnapshot('deck.pptx')).resolves.toBeDefined();
 	});
 
-	it('offers a snapshot another tab wrote after this page last autosaved', async () => {
+	it('does not let another tab replace a fresh snapshot this page wrote', async () => {
 		await saveAutosaveSnapshot('deck.pptx', new Uint8Array([1, 2, 3, 4]));
-		await new Promise((done) => setTimeout(done, 5));
-		await savedByAnotherTab('deck.pptx', new Uint8Array([5, 6, 7, 8]));
 
-		await expect(probeAutosaveRecovery('deck.pptx')).resolves.toMatchObject({
-			record: { key: 'deck.pptx' },
+		await expect(savedByAnotherTab('deck.pptx', new Uint8Array([5, 6, 7, 8]))).resolves.toBe(false);
+		const kept = await getAutosaveSnapshot('deck.pptx');
+		expect(Array.from(kept!.data)).toStrictEqual([1, 2, 3, 4]);
+	});
+
+	it('offers a snapshot another tab wrote after this page last autosaved', async () => {
+		const start = Date.now();
+		const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+		try {
+			await saveAutosaveSnapshot('deck.pptx', new Uint8Array([1, 2, 3, 4]));
+			// Once this page's copy has left the freshness window another tab may replace it.
+			clock.mockReturnValue(start + AUTOSAVE_RECOVERY_WINDOW_MS);
+			await expect(savedByAnotherTab('deck.pptx', new Uint8Array([5, 6, 7, 8]))).resolves.toBe(
+				true,
+			);
+		} finally {
+			clock.mockRestore();
+		}
+
+		const offer = await probeAutosaveRecovery('deck.pptx', start + AUTOSAVE_RECOVERY_WINDOW_MS + 1);
+		expect(offer?.record).toMatchObject({
+			key: 'deck.pptx',
+			timestamp: start + AUTOSAVE_RECOVERY_WINDOW_MS,
 		});
+		expect(Array.from(acceptAutosaveRecovery(offer!.record))).toStrictEqual([5, 6, 7, 8]);
 	});
 
 	it('offers back the bytes the autosave engine wrote', async () => {

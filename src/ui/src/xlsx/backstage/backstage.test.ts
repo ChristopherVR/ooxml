@@ -142,11 +142,18 @@ describe('File backstage', () => {
 		expect(calls).toContainEqual(['file', 'exportCsv', 'Values.csv']);
 	});
 
-	it('offers templates and OpenDocument Spreadsheet in Save As with their extensions', () => {
+	it('offers templates, add-ins and OpenDocument Spreadsheet in Save As with their extensions', () => {
 		const { backstage, el, calls } = setup();
 		backstage.open('saveAs');
 		const format = el.querySelector<HTMLSelectElement>('select[aria-label="Format"]')!;
-		expect([...format.options].map((o) => o.value)).toEqual(['xlsx', 'xltx', 'ods', 'csv']);
+		expect([...format.options].map((o) => o.value)).toEqual([
+			'xlsx',
+			'xltx',
+			'xlam',
+			'ods',
+			'fods',
+			'csv',
+		]);
 		el.querySelector<HTMLInputElement>('input[aria-label="File name"]')!.value = 'Sheet';
 		format.value = 'ods';
 		button(el, 'Save').click();
@@ -156,6 +163,11 @@ describe('File backstage', () => {
 		el.querySelector<HTMLSelectElement>('select[aria-label="Format"]')!.value = 'xltx';
 		button(el, 'Save').click();
 		expect(calls).toContainEqual(['file', 'saveAs', 'Budget.xltx']);
+		backstage.open('saveAs');
+		el.querySelector<HTMLInputElement>('input[aria-label="File name"]')!.value = 'Flat';
+		el.querySelector<HTMLSelectElement>('select[aria-label="Format"]')!.value = 'fods';
+		button(el, 'Save').click();
+		expect(calls).toContainEqual(['file', 'saveAs', 'Flat.fods']);
 	});
 
 	it('offers Export and Options for language, theme, author and calculation', async () => {

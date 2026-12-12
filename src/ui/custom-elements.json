@@ -3032,6 +3032,13 @@
 						},
 						{
 							"kind": "field",
+							"name": "passwordPrompt",
+							"type": {
+								"text": "boolean"
+							}
+						},
+						{
+							"kind": "field",
 							"name": "placeholder",
 							"type": {
 								"text": "string"
@@ -5798,6 +5805,13 @@
 						},
 						{
 							"kind": "field",
+							"name": "passwordPrompt",
+							"type": {
+								"text": "boolean"
+							}
+						},
+						{
+							"kind": "field",
 							"name": "placeholder",
 							"type": {
 								"text": "string"
@@ -6017,6 +6031,13 @@
 							"name": "message",
 							"type": {
 								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "passwordPrompt",
+							"type": {
+								"text": "boolean"
 							}
 						},
 						{

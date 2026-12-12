@@ -178,8 +178,12 @@ describe('chart object Edit Data and Format Chart', () => {
 		expect(target).toBe(TARGET);
 		expect(isEmf(data.preview)).toBe(true);
 		const embedded = (await readEmbeddedChart(data.workbook))!;
-		expect(embedded.rows[2]).toEqual(['South', 8, 5]);
+		// Adding a category grows the source range, so the edited data goes to a fresh sheet and the
+		// cells the chart read before are left as they were.
+		expect(embedded.rows[2]).toEqual(['South', 3, 5]);
+		expect(embedded.chart.series[0]?.valuesRef).toBe('ChartData1!$B$2:$B$4');
 		expect(embedded.view.series[0]?.values).toEqual([4, 8, 0]);
+		expect(embedded.view.series[1]?.values).toEqual([2, 5, 0]);
 		expect(editor.dialog.open).toBe(false);
 	});
 

@@ -184,7 +184,8 @@ describe('saving a pending cell edit', () => {
 		await runFileCommand(core, 'save', undefined, {
 			chrome: { setSaveState, fileNameChanged: vi.fn() },
 		});
-		expect(setSaveState.mock.calls.map(([state]) => state)).toEqual(['saving', 'dirty']);
+		// The cell edit fails to commit before serialization starts, so Saving is never shown.
+		expect(setSaveState.mock.calls.map(([state]) => state)).toEqual(['dirty']);
 		expect(core.dirty.dirty).toBe(true);
 		expect(events.filter((event) => event.type === 'workbook-error')).toHaveLength(1);
 		expect(download).not.toHaveBeenCalled();

@@ -36,6 +36,7 @@ it('announces an embedded document as the cancelable openEmbeddedDocument file c
 	expect(seen).toEqual([
 		{
 			command: 'openEmbeddedDocument',
+			path: 'visio/embeddings/Microsoft_Word_Document.docx',
 			fileName: 'Microsoft_Word_Document.docx',
 			bytes: new Uint8Array([0x50, 0x4b, 3, 4]),
 		},

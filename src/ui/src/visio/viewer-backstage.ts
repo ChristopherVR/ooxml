@@ -512,7 +512,9 @@ export class ViewerBackstage {
 			);
 			if (source !== this.host.sourceGeneration?.() || keepOriginal || result.keepOriginal) return;
 			this.host.savedToStorage?.(result.fileName, revision);
-			if (revision === this.host.revision?.()) this.#say('Saved the drawing.');
+			// The host stored the drawing as it was when Save was chosen. Say so even when it was
+			// edited meanwhile: those edits keep it dirty, but the save itself succeeded.
+			this.#say('Saved the drawing.');
 		} catch (error) {
 			this.#reportFileFailure(error);
 		} finally {

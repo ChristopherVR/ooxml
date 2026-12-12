@@ -53,9 +53,12 @@ describe('help dialogs', () => {
 		await help;
 		const about = ctx.dialogs.open('feature-status');
 		const text = dialogEl(ctx, 'feature-status').textContent ?? '';
-		expect(text).toContain('Worksheet-range PivotTables');
-		expect(text).toContain('up to two row fields and sixteen values');
-		expect(text).toContain('one optional column field and one cached report filter');
+		expect(text).toContain(
+			'Worksheet PivotTables with nested rows and columns, up to sixteen values and a report filter',
+		);
+		expect(text).toContain(
+			'Calculated items, date report filters and timelines connected to several PivotTables',
+		);
 		expect(text).toContain('Unmodeled PivotTable layouts');
 		expect(text).toContain(
 			'Multiple/dynamic report filters and repeated column captions (preserved)',

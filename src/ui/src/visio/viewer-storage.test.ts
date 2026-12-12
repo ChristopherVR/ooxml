@@ -227,14 +227,32 @@ describe('<visio-viewer> host saves that fail or race edits', () => {
 
 	it('marks the drawing saved and clears recovery only after the host save succeeds', async () => {
 		const pending = deferred();
-		const clearRecovery = vi.fn(async () => undefined);
+		const kept = new Map<string, DocumentRecoveryEntry>();
+		const writeRecovery = vi.fn(
+			async (entry: DocumentRecoveryEntry) => void kept.set(entry.id, entry),
+		);
+		const clearRecovery = vi.fn(async (id: string) => void kept.delete(id));
 		const save = vi.fn(() => pending.promise);
-		const { viewer, root } = await editable({
-			save,
-			readRecovery: async () => undefined,
-			writeRecovery: async () => undefined,
-			clearRecovery,
-		});
+		// AutoRecover on, so the editor keeps (and owns) a copy of the unsaved edits. A save only
+		// clears the copy this editor wrote, never an unrelated one under the same name.
+		localStorage.setItem('ooxml-visio-options', JSON.stringify({ autoRecover: true }));
+		const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+		let viewer: Awaited<ReturnType<typeof editable>>['viewer'];
+		let root: ShadowRoot;
+		try {
+			({ viewer, root } = await editable({
+				save,
+				readRecovery: async (id) => kept.get(id),
+				writeRecovery,
+				clearRecovery,
+			}));
+			document.dispatchEvent(new Event('visibilitychange'));
+			await vi.waitFor(() => expect(writeRecovery).toHaveBeenCalledTimes(1));
+		} finally {
+			visibility.mockRestore();
+			localStorage.removeItem('ooxml-visio-options');
+		}
+		expect(kept.has('Plan.vsdx')).toBe(true);
 		clickSave(root);
 		await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
 		expect(clearRecovery).not.toHaveBeenCalled();
@@ -243,7 +261,8 @@ describe('<visio-viewer> host saves that fail or race edits', () => {
 		expect(save).toHaveBeenCalledTimes(1);
 		pending.resolve();
 		await vi.waitFor(() => expect(viewer.controller.state.edit.dirty).toBe(false));
-		expect(clearRecovery).toHaveBeenCalledWith('Plan.vsdx');
+		await vi.waitFor(() => expect(clearRecovery).toHaveBeenCalledWith('Plan.vsdx'));
+		expect(kept.has('Plan.vsdx')).toBe(false);
 		viewer.destroy();
 	});
 

@@ -19,7 +19,7 @@ describe('the open allow-list', () => {
 	 */
 	it('advertises legacy binary .ppt alongside the OpenXML family', () => {
 		expect(PRESENTATION_OPEN_EXTENSIONS).toContain('.ppt');
-		expect(PPTX_OPEN_ACCEPT).toBe('.pptx,.ppsx,.pptm,.potx,.ppt,.json');
+		expect(PPTX_OPEN_ACCEPT).toBe('.pptx,.ppsx,.pptm,.ppsm,.potx,.potm,.ppam,.ppt,.json');
 	});
 
 	it('accepts every advertised extension, case-insensitively', () => {

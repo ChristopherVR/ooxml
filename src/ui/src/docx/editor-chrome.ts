@@ -444,7 +444,8 @@ export class EditorChrome {
 			this.setSaveState(edited ? 'dirty' : storage ? 'saved' : 'saved-local');
 			if (!edited) acknowledge?.(this.fileName);
 		} catch (error) {
-			if (current()) this.setSaveState(edited ? 'dirty' : previous);
+			// A failed copy leaves the document's state as it was; a failed Save never reads as saved.
+			if (current()) this.setSaveState(edited || !copyOnly ? 'dirty' : previous);
 			throw error;
 		} finally {
 			element.removeEventListener('document-change', changed);

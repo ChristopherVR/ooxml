@@ -101,8 +101,10 @@ describe('slide package system clipboard controller', () => {
 			current = await deck('Source'),
 			commit = vi.fn();
 		const controller = createSlidePackageClipboard({ getSnapshot: () => current, commit });
-		clipboard.write.mockRejectedValueOnce(new Error('Clipboard permission denied'));
+		// A denied permission refuses every write, including the retries without the rich formats.
+		clipboard.write.mockRejectedValue(new Error('Clipboard permission denied'));
 		await expect(controller.copy([0])).rejects.toThrow('Clipboard permission denied');
+		expect(readInPageSlidePackage()).toBeNull();
 		await expect(controller.paste(0)).rejects.toThrow('does not contain copied');
 		expect(commit).not.toHaveBeenCalled();
 		controller.dispose();
@@ -142,8 +144,11 @@ describe('slide package system clipboard controller', () => {
 		const controller = createSlidePackageClipboard({ getSnapshot: () => current, commit });
 		await controller.copy([0]);
 		const items = await clipboard.read();
-		expect(items[0]!.types).toEqual(['text/plain']);
+		// Other applications get the text as plain text, HTML and RTF where the browser offers them.
+		expect(items[0]!.types).toEqual(['text/plain', 'text/html', 'text/rtf']);
 		expect(await (await items[0]!.getType('text/plain')).text()).toBe('Source');
+		expect(await (await items[0]!.getType('text/html')).text()).toContain('Source');
+		expect(await (await items[0]!.getType('text/rtf')).text()).toContain('Source');
 		expect(readInPageSlidePackage()?.preview).toBe('Source');
 		current = destination;
 		await controller.paste(1);

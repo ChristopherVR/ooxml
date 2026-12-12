@@ -71,6 +71,11 @@ describe('buildOleContentUpdatePatch', () => {
 			fileName: 'budget.xlsx',
 			previewImageData: 'data:image/png;base64,AA',
 			oleContentDirty: true,
+			oleFileReplacement: true,
+			oleFileExtension: 'xlsm',
+			oleObjectType: 'excel',
+			oleProgId: 'Excel.SheetMacroEnabled.12',
+			oleClsId: '{00020830-0000-0000-C000-000000000046}',
 		};
 		expect(buildOleContentUpdatePatch(updated)).toStrictEqual({
 			oleName: 'Budget',
@@ -81,6 +86,11 @@ describe('buildOleContentUpdatePatch', () => {
 			fileName: 'budget.xlsx',
 			previewImageData: 'data:image/png;base64,AA',
 			oleContentDirty: true,
+			oleFileReplacement: true,
+			oleFileExtension: 'xlsm',
+			oleObjectType: 'excel',
+			oleProgId: 'Excel.SheetMacroEnabled.12',
+			oleClsId: '{00020830-0000-0000-C000-000000000046}',
 		});
 	});
 });

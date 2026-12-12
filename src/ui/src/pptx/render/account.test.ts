@@ -87,8 +87,9 @@ describe('clearAllLocalViewerData', () => {
 
 		await clearAllLocalViewerData();
 
-		expect(mockDelete).toHaveBeenCalledWith('a', undefined);
-		expect(mockDelete).toHaveBeenCalledWith('b', undefined);
+		// Each delete names the version it listed, so a copy rewritten since is kept.
+		expect(mockDelete).toHaveBeenCalledWith('a', undefined, { key: 'a', timestamp: 1, size: 100 });
+		expect(mockDelete).toHaveBeenCalledWith('b', undefined, { key: 'b', timestamp: 2, size: 250 });
 		expect(mockClearPrefs).toHaveBeenCalledOnce();
 	});
 });

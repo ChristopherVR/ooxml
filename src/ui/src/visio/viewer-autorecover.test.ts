@@ -108,6 +108,10 @@ describe('AutoRecover saving', () => {
 		const first = recover.saveNow();
 		setBytes(bytes(4, 5));
 		const second = recover.saveNow();
+		// The first write checks the stored version before it writes, so wait for it to start; the
+		// second must not start until the first has finished.
+		await vi.waitFor(() => expect(writes).toBe(1));
+		await new Promise((resolve) => setTimeout(resolve, 10));
 		expect(writes).toBe(1);
 		finish();
 		expect(await first).toBe(true);
@@ -271,7 +275,7 @@ describe('AutoRecover offering', () => {
 		expect(offers).toHaveLength(0);
 	});
 
-	it('restores by opening the kept bytes, and discards by deleting them', async () => {
+	it('restores by opening the kept bytes, and keeps the copy until a save', async () => {
 		const { recover, store, offers, load } = rig({ dirty: false });
 		await store.put(kept);
 		recover.opened();
@@ -279,8 +283,28 @@ describe('AutoRecover offering', () => {
 		await offers[0]!.restore();
 		expect([...load.mock.calls[0]![0]]).toEqual([9, 9]);
 		expect(store.entries.has('Plan.vsdx')).toBe(true);
+		// The restored drawing is now what is open, so discarding the offer cannot remove its copy.
+		await expect(offers[0]!.discard()).rejects.toThrow('The drawing changed.');
+		expect(store.entries.has('Plan.vsdx')).toBe(true);
+		// The editor restored that copy, so it owns it: an explicit save removes it.
+		recover.saved();
+		await vi.waitFor(() => expect(store.entries.has('Plan.vsdx')).toBe(false));
+	});
+
+	it('discards by deleting the kept copy, unless another editor replaced it', async () => {
+		const { recover, store, offers } = rig({ dirty: false });
+		await store.put(kept);
+		recover.opened();
+		await vi.waitFor(() => expect(offers).toHaveLength(1));
 		await offers[0]!.discard();
 		expect(store.entries.has('Plan.vsdx')).toBe(false);
+
+		await store.put(kept);
+		recover.opened();
+		await vi.waitFor(() => expect(offers).toHaveLength(2));
+		await store.put({ ...kept, savedAt: 6_000 });
+		await expect(offers[1]!.discard()).rejects.toThrow('The drawing changed.');
+		expect(store.entries.get('Plan.vsdx')?.savedAt).toBe(6_000);
 	});
 
 	it('does not offer the restored copy back to itself', async () => {

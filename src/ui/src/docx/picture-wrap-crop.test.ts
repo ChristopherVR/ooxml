@@ -11,7 +11,12 @@ import { at, paragraphAt } from './test-support';
 import { computeMenuItems } from './context-menu-items';
 import { buildPictureFormatPanel, syncPictureFormat } from './picture-format-ribbon';
 import { strings } from './localization-strings';
-import { isPictureNode, setPictureCropAt, setPictureWrap } from './picture-format-commands';
+import {
+	isPictureNode,
+	setPictureCropAt,
+	setPictureShapeAt,
+	setPictureWrap,
+} from './picture-format-commands';
 import { createPictureDialog } from './picture-dialog';
 import { docToModel, modelToDoc } from './model-adapter';
 import { defineRibbon } from '../ribbon/ribbon-tabs';
@@ -277,7 +282,7 @@ describe('picture Wrap Text and Crop', () => {
 		expect(isPictureNode(image({ relId: '' }))).toBe(true);
 	});
 
-	it('allows wrapping a VML float and explains why Crop is disabled', async () => {
+	it('crops and wraps a legacy VML picture, and explains why Crop to Shape is disabled', async () => {
 		const path =
 			'../core/docx/layout/fixtures/vml-floats/issue-345-vml-absolute-picture-offset.docx';
 		const loaded = await loadDocx(await readFile(path));
@@ -299,18 +304,24 @@ describe('picture Wrap Text and Crop', () => {
 			toolbar.innerHTML = '<div data-ribbon-tab="picture-format"></div>';
 			buildPictureFormatPanel(toolbar.firstElementChild as HTMLElement);
 			syncPictureFormat(toolbar, view.state, true);
+			expect(view.state.doc.nodeAt(pos)?.attrs.vmlPicture).toBe(true);
+			// The original VML shape carries a crop, so Crop stays available; Crop to Shape does not.
 			const crop = toolbar.querySelector<HTMLButtonElement>('[aria-label="Crop"]');
-			expect(crop?.disabled).toBe(true);
-			expect(crop?.getAttribute('aria-description')).toMatch(/VML/i);
+			expect(crop?.disabled).toBe(false);
+			expect(crop?.hasAttribute('aria-description')).toBe(false);
+			const shape = toolbar.querySelector<HTMLElement>('[data-picture-crop="shape"]');
+			expect(shape?.matches(':disabled')).toBe(true);
+			expect(shape?.getAttribute('aria-description')).toMatch(/VML/i);
+			expect(setPictureShapeAt(view, pos, 'ellipse')).toBe(false);
 			const dialog = createPictureDialog(() => view);
 			dialog.open(pos);
 			expect(dialog.element.querySelector<HTMLFieldSetElement>('.dve-picture-crop')?.disabled).toBe(
-				true,
+				false,
 			);
-			expect(dialog.element.textContent).toContain(crop?.getAttribute('aria-description'));
 			expect(
 				setPictureCropAt(view, pos, { cropLeft: 0.1, cropTop: 0, cropRight: 0, cropBottom: 0 }),
-			).toBe(false);
+			).toBe(true);
+			dialog.open(pos);
 			const width = dialog.element.querySelector<HTMLInputElement>('[aria-label="Width"]');
 			if (!width) throw new Error('Expected a width field');
 			width.value = '320';
@@ -326,8 +337,10 @@ describe('picture Wrap Text and Crop', () => {
 			expect(images).toEqual([
 				expect.objectContaining({
 					vmlFloat: true,
+					vmlPicture: true,
 					widthPx: 320,
 					placement: expect.objectContaining({ wrap: 'square' }),
+					pictureFill: expect.objectContaining({ crop: { cropLeft: 0.1 } }),
 				}),
 			]);
 		} finally {
