@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { BUILTIN_STYLE_DEFINITIONS } from './builtin-style-definitions.generated';
 import { latentStyleChoices, stylesForApply } from './builtin-styles';
 import { loadDocx } from './index';
-import { computeListLabels } from './numbering-format';
+import { computeListLabels, displayListLabel } from './numbering-format';
 import { para, wordPackage } from './test-support/styles-numbering-fixture';
 
 const NORMAL =
@@ -442,4 +442,40 @@ it.each([1, 2, 3, 4, 5])('creates the native package for List Number level %i', 
 		'1.',
 		'2.',
 	]);
+});
+
+it('creates Word’s List Bullet style and keeps its Symbol marker after saving', async () => {
+	const id = 'ListBullet';
+	const loaded = await opened(NORMAL, para('First') + para('Second'));
+	expect(latentStyleChoices(loaded.model, undefined).some((style) => style.id === id)).toBe(false);
+	const installed = stylesForApply(loaded.model, undefined, id);
+	if (!installed?.numberingToInstall) throw new Error('List Bullet definition missing.');
+	const model = {
+		...loaded.model,
+		paragraphStyles: installed.paragraphStyles!,
+		characterStyles: installed.characterStyles!,
+		numberingCatalog: installed.numberingToInstall,
+		blocks: loaded.model.blocks.map((block) =>
+			block.type === 'paragraph' ? { ...block, style: id } : block,
+		),
+	};
+	expect(stylesForApply(model, undefined, id)).toBeUndefined();
+	const saved = await loadDocx(await loaded.save(model));
+	expect(saved.model.numberingCatalog?.abstractNums['0']).toMatchObject({
+		singleLevel: true,
+		levels: {
+			0: {
+				paragraphStyleId: id,
+				tabStopTwips: 360,
+				indentLeftTwips: 360,
+				hangingTwips: 360,
+			},
+		},
+	});
+	for (const label of computeListLabels(saved.model).values()) {
+		expect(label.text).toBe('\uf0b7');
+		expect(label.markerFormat?.fontFamily).toBe('Symbol');
+		expect(displayListLabel(label.text, label.markerFormat?.fontFamily)).toBe('•');
+	}
+	expect(computeListLabels(saved.model).size).toBe(2);
 });

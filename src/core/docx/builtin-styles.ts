@@ -25,14 +25,17 @@ export interface LatentStyleChoice extends StyleMetadata {
 type Definitions = Pick<StyleCatalogs, 'paragraphStyles' | 'characterStyles'>;
 type Install = { numberingToInstall?: NumberingCatalog };
 // Native Word 16 writes these style and single-level numbering definitions together.
-const numberedStyles = [1, 2, 3, 4, 5].map((level) => {
-	const id = level === 1 ? 'ListNumber' : `ListNumber${level}`;
-	const name = level === 1 ? 'List Number' : `List Number ${level}`;
-	return { id, name, indent: level * 360 };
-});
+const listStyles = [
+	...[1, 2, 3, 4, 5].map((level) => {
+		const id = level === 1 ? 'ListNumber' : `ListNumber${level}`;
+		const name = level === 1 ? 'List Number' : `List Number ${level}`;
+		return { id, name, indent: level * 360, format: 'decimal' as const, text: '%1.' };
+	}),
+	{ id: 'ListBullet', name: 'List Bullet', indent: 360, format: 'bullet', text: '\uf0b7' },
+] as const;
 const entries = [
 	...Object.values(BUILTIN_STYLE_DEFINITIONS),
-	...numberedStyles.map(({ id, name }) => ({
+	...listStyles.map(({ id, name }) => ({
 		id,
 		xml: [
 			`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr><w:contextualSpacing/></w:pPr></w:style>`,
@@ -40,8 +43,12 @@ const entries = [
 	})),
 ];
 
-function nativeNumberedLevel(id: string, indent: number) {
-	const xml = `<w:lvl xmlns:w="${WORD_NS}" w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:pStyle w:val="${id}"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:tabs><w:tab w:val="num" w:pos="${indent}"/></w:tabs><w:ind w:left="${indent}" w:hanging="360"/></w:pPr></w:lvl>`;
+function nativeListLevel({ id, indent, format, text }: (typeof listStyles)[number]) {
+	const markerFont =
+		format === 'bullet'
+			? '<w:rPr><w:rFonts w:ascii="Symbol" w:hAnsi="Symbol" w:hint="default"/></w:rPr>'
+			: '';
+	const xml = `<w:lvl xmlns:w="${WORD_NS}" w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:pStyle w:val="${id}"/><w:lvlText w:val="${text}"/><w:lvlJc w:val="left"/><w:pPr><w:tabs><w:tab w:val="num" w:pos="${indent}"/></w:tabs><w:ind w:left="${indent}" w:hanging="360"/></w:pPr>${markerFont}</w:lvl>`;
 	return parseNumberingLevel(parseXml(xml).documentElement as XmlElement);
 }
 
@@ -74,7 +81,7 @@ const latentOf = (latent: LatentStyles | undefined): LatentStyles =>
 			wrap([
 				WORD_LATENT_STYLES.replace(
 					'</w:latentStyles>',
-					numberedStyles
+					listStyles
 						.map(
 							({ name }) =>
 								`<w:lsdException w:name="${name}" w:semiHidden="1" w:unhideWhenUsed="1"/>`,
@@ -138,9 +145,9 @@ export function stylesForApply<T extends Definitions>(
 	}
 	const entry = entries.find((item) => item.id === id);
 	if (!entry) return undefined;
-	const numbered = numberedStyles.find((style) => style.id === id);
-	const list = numbered
-		? createListDefinition(numbering, [nativeNumberedLevel(id, numbered.indent)])
+	const listStyle = listStyles.find((style) => style.id === id);
+	const list = listStyle
+		? createListDefinition(numbering, [nativeListLevel(listStyle)])
 		: undefined;
 	const xml = wrap(
 		entry.xml
