@@ -79,6 +79,11 @@ export class OfficeUiActivityFeed extends TeamsElement {
 		return this.items.filter((item) => !item.read).length;
 	}
 
+	private focusCurrentFilterFrom(event: Event): void {
+		if (this.shadowRoot?.activeElement === event.currentTarget) {
+			this.renderRoot.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
+		}
+	}
 	protected override render() {
 		const shown = filterActivity(this.items, this.filter);
 		const unread = this.unread;
@@ -90,7 +95,10 @@ export class OfficeUiActivityFeed extends TeamsElement {
 					class="read-all"
 					aria-keyshortcuts=${this.keyboardShortcuts ? activityShortcutLabel('readAll') : nothing}
 					?disabled=${unread === 0}
-					@click=${() => this.fire('office-activity-read-all', {})}
+					@click=${(event: Event) => {
+						this.focusCurrentFilterFrom(event);
+						this.fire('office-activity-read-all', {});
+					}}
 				>
 					${this.t('activity.markAllRead')}
 				</button>
@@ -156,7 +164,10 @@ export class OfficeUiActivityFeed extends TeamsElement {
 				class="toggle"
 				title=${toggle}
 				aria-label=${toggle}
-				@click=${() => this.fire('office-activity-read', { id: item.id, read: !item.read })}
+				@click=${(event: Event) => {
+					if (this.filter === 'unread' && !item.read) this.focusCurrentFilterFrom(event);
+					this.fire('office-activity-read', { id: item.id, read: !item.read });
+				}}
 			>
 				${icon(item.read ? 'bell' : 'check')}
 			</button>

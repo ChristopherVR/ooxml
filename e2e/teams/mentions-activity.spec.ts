@@ -416,3 +416,44 @@ test('keeps picked mentions after Turkish text and a browser reload', async ({ b
 		await context.close();
 	}
 });
+
+test('Activity returns keyboard focus to Unread after marking notifications as read', async ({
+	browser,
+}) => {
+	const room = 'activity-read-focus-' + Date.now();
+	const context = await browser.newContext();
+	try {
+		const ada = await open(context, 'Ada', room);
+		const bob = await open(context, 'Bob', room);
+		await post(bob, '@Ada please review this');
+		await post(bob, '@Ada the example is ready');
+		await expect(activityButton(ada)).toContainText('2');
+		await activityButton(ada).click();
+
+		const unread = ada
+			.getByRole('group', { name: 'Filter activity' })
+			.getByRole('button', { name: /^Unread/u });
+		await unread.click();
+		const feed = ada.getByRole('list', { name: 'Activity feed' });
+		const latest = feed.getByRole('listitem').filter({ hasText: 'the example is ready' });
+		await latest.getByRole('button', { name: /the example is ready/u }).focus();
+		await ada.keyboard.press('Tab');
+		const first = latest.getByRole('button', { name: 'Mark as read', exact: true });
+		await expect(first).toBeFocused();
+		await first.press('Enter');
+		await expect(first).toHaveCount(0);
+		await expect(feed.getByRole('listitem')).toHaveCount(1);
+		await expect(unread).toBeFocused();
+
+		const markAll = ada.getByRole('button', { name: 'Mark all as read', exact: true });
+		await markAll.focus();
+		await markAll.press('Space');
+		await expect(markAll).toBeDisabled();
+		await expect(
+			ada.getByRole('status').filter({ hasText: 'You are all caught up.' }),
+		).toBeVisible();
+		await expect(unread).toBeFocused();
+	} finally {
+		await context.close();
+	}
+});

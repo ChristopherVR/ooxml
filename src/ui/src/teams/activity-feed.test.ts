@@ -116,6 +116,32 @@ describe('office-ui-activity-feed', () => {
 		expect(el.shadowRoot!.querySelector('.preview')!.textContent).toContain('<img');
 	});
 
+	it('keeps keyboard focus on the active filter when read controls disappear', async () => {
+		const el = await mount(items);
+		el.filter = 'unread';
+		await el.updateComplete;
+		el.addEventListener('office-activity-read', () => {
+			el.items = items.map((entry) => (entry.id === 'a' ? { ...entry, read: true } : entry));
+		});
+		el.addEventListener('office-activity-read-all', () => {
+			el.items = items.map((entry) => ({ ...entry, read: true }));
+		});
+		const activeFilter = qa<HTMLButtonElement>(el, '.filters [aria-pressed="true"]')[0]!;
+		const first = qa<HTMLButtonElement>(el, '.toggle')[0]!;
+		first.focus();
+		first.click();
+		await el.updateComplete;
+		expect(qa(el, 'li')).toHaveLength(1);
+		expect(el.shadowRoot?.activeElement).toBe(activeFilter);
+
+		const all = qa<HTMLButtonElement>(el, '.read-all')[0]!;
+		all.focus();
+		all.click();
+		await el.updateComplete;
+		expect(all.disabled).toBe(true);
+		expect(qa(el, 'li')).toHaveLength(0);
+		expect(el.shadowRoot?.activeElement).toBe(activeFilter);
+	});
 	it('only advertises the keyboard shortcuts when the host enables them', async () => {
 		const el = await mount(items);
 
