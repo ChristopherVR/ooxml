@@ -11,7 +11,7 @@ import { bytesReader, editVbaSnapshot } from '../opc/vba-edit-apply';
 import { prepareVbaEdit } from '../opc/vba-edit';
 import { sameBytes } from '../opc/diff-packages';
 import { ribbonCallbackEdits } from '../opc/ribbon-callbacks';
-import { wordMacroEdits } from '../opc/word-macro-bindings';
+import { wordMacroEdits } from '../docx/word-macro-bindings';
 import { DEFAULT_ZIP_LIMITS } from '../opc/zip-limits';
 import { VbaModelError } from './errors';
 import { resolveVbaModelLimits, type VbaModelLimits } from './limits';

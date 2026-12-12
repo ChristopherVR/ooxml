@@ -1,21 +1,20 @@
 import { decodeXmlPartText } from '../xml/decode';
-import type { LiteElement } from '../xml/lite-node';
-import { NS } from '../xml/namespaces';
-import { rewriteXmlAttributes } from '../xml/rewrite-attributes';
+import { editWordFieldBindings } from './field-macro-bindings';
+import { rewriteXmlValues } from '../xml/rewrite-values';
 import { normalizeNamespaceUri } from '../xml/strict-namespace-map';
-import { contentTypeForPart } from './content-types';
-import { partNameKey } from './part-names';
-import { assertExclusiveTargets } from './part-references';
-import { RELATIONSHIP_TYPES as rel } from './relationship-types';
-import { isRelationshipsItem } from './relationships';
-import { WORD_SHORTCUTS as KEYS } from './ribbon-types';
+import { contentTypeForPart } from '../opc/content-types';
+import { partNameKey } from '../opc/part-names';
+import { assertExclusiveTargets } from '../opc/part-references';
+import { RELATIONSHIP_TYPES as rel } from '../opc/relationship-types';
+import { isRelationshipsItem } from '../opc/relationships';
+import { WORD_SHORTCUTS as KEYS } from '../opc/ribbon-types';
 import {
 	MAIN_PART_RELATIONSHIPS,
 	PackageNameIndex,
 	readContentTypes,
 	readPartRelationships,
 	type VbaPackageReader,
-} from './vba-part';
+} from '../opc/vba-part';
 
 const WNE = 'http://schemas.microsoft.com/office/word/2006/wordml';
 const stories = new Map<string, string>([
@@ -41,19 +40,11 @@ function localNames(project: string, names: ReadonlyMap<string, string>): Rename
 	};
 }
 
-function wordElement(node: LiteElement | null, name?: string) {
-	return (
-		node &&
-		(!name || node.localName === name) &&
-		normalizeNamespaceUri(node.namespaceURI ?? '') === NS.w
-	);
-}
-
 // [MS-OFFMACRO2] CT_Mcd stores both the qualified name and its uppercase key.
 // Keep the event list, help strings and encryption metadata as written.
 function supplemental(bytes: Uint8Array, rename: Rename) {
 	const xml = decodeXmlPartText(bytes, true);
-	const changed = rewriteXmlAttributes(xml, 'Word VBA data', (node, replace) => {
+	const changed = rewriteXmlValues(xml, 'Word VBA data', (node, replace) => {
 		if (!node.parentNode && (node.namespaceURI !== WNE || node.localName !== 'vbaSuppData'))
 			throw new Error('The Word macro data has an unexpected root.');
 		if (node.namespaceURI !== WNE) return false;
@@ -79,7 +70,7 @@ function supplemental(bytes: Uint8Array, rename: Rename) {
 // [MS-OI29500] 3.1.2.1.1.11. Leave built-in commands, WLL bindings and
 // the binary toolbar data alone, even when they use the same name.
 function shortcuts(xml: string, rename: Rename) {
-	return rewriteXmlAttributes(xml, 'Word shortcuts', (node, replace) => {
+	return rewriteXmlValues(xml, 'Word shortcuts', (node, replace) => {
 		if (!node.parentNode && (node.namespaceURI !== WNE || node.localName !== 'tcg'))
 			throw new Error('The Word shortcut part has an unexpected root.');
 		if (node.namespaceURI !== WNE) return false;
@@ -95,24 +86,6 @@ function shortcuts(xml: string, rename: Rename) {
 		if (!key) return;
 		const next = rename(key.value);
 		if (next) replace(key, next.toUpperCase());
-	});
-}
-
-function formMacros(xml: string, root: string, rename: Rename) {
-	if (!xml.includes('entryMacro') && !xml.includes('exitMacro')) return;
-	return rewriteXmlAttributes(xml, 'Word form fields', (node, replace) => {
-		if (!node.parentNode && !wordElement(node, root))
-			throw new Error('The Word story has an unexpected root.');
-		if (
-			(node.localName !== 'entryMacro' && node.localName !== 'exitMacro') ||
-			!wordElement(node) ||
-			!wordElement(node.parentNode, 'ffData')
-		)
-			return;
-		const attr = node.attributes.getNamedItemNS(node.namespaceURI, 'val');
-		if (!attr) return;
-		const next = rename(attr.value);
-		if (next) replace(attr, next);
 	});
 }
 
@@ -132,7 +105,7 @@ export async function wordMacroEdits(
 	const owners = new Map<string, string>();
 	const original = await reader.text(main);
 	if (!original) throw new Error('The Word document part is missing.');
-	const body = formMacros(original, 'document', rename);
+	const body = editWordFieldBindings(original, 'document', rename);
 	if (body) edits.set(main, { xml: body });
 	let keys = false;
 	for (const { relationship, target } of await readPartRelationships(reader, index, main)) {
@@ -146,7 +119,7 @@ export async function wordMacroEdits(
 			throw new Error('A Word macro binding has no local XML part.');
 		const xml = await reader.text(path);
 		if (!xml) throw new Error('A Word macro binding part is missing.');
-		const changed = root ? formMacros(xml, root, rename) : shortcuts(xml, rename);
+		const changed = root ? editWordFieldBindings(xml, root, rename) : shortcuts(xml, rename);
 		if (!changed) continue;
 		const expected = root
 			? `application/vnd.openxmlformats-officedocument.wordprocessingml.${type.slice(type.lastIndexOf('/') + 1)}+xml`

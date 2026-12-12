@@ -213,11 +213,13 @@ changes when the original unsigned project can be updated. Native callback check
 
 In Word, the same save updates the [macro names in the supplemental data](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-offmacro2/8b8c1c5f-ba88-4685-9410-6c30a315b632)
 and [keyboard shortcuts](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/0ab7a8b6-842d-4bda-8c72-62ac9dd16b0d).
-It also updates legacy form entry and exit references in the body, headers, footers,
-footnotes and endnotes. These Word bindings accept both `Tools.Refresh` and
+It also updates legacy form entry and exit references and literal `MACROBUTTON`
+targets in the body, headers, footers, footnotes and endnotes. The macro name
+can be quoted or split across instruction runs. The button label and saved field
+result stay in place. These Word bindings accept both `Tools.Refresh` and
 `Project.Tools.Refresh` when `Project` names this document's project. A conflicting
-lookup key stops the save. Macros in attached templates, binary toolbar commands and
-field instructions such as `MACROBUTTON` still need manual review. The editor does
+lookup key stops the save. Macros in attached templates, binary toolbar commands,
+tracked and dynamically constructed field instructions still need manual review. The editor does
 not run form events or install keyboard shortcuts.
 
 Content-only package edits and merges also protect the shortcut table and

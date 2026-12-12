@@ -1,4 +1,4 @@
-import { rewriteXmlAttributes } from '../xml/rewrite-attributes';
+import { rewriteXmlValues } from '../xml/rewrite-values';
 import { contentTypeForPart } from './content-types';
 import { ribbonLinks } from './macro-parts';
 import { partNameKey } from './part-names';
@@ -43,7 +43,7 @@ const callbacks = new Set([
 ]);
 
 function patchRibbon(xml: string, namespace: string, names: ReadonlyMap<string, string>) {
-	return rewriteXmlAttributes(xml, 'Office custom ribbon', (node, replace) => {
+	return rewriteXmlValues(xml, 'Office custom ribbon', (node, replace) => {
 		if (!node.parentNode && (node.localName !== 'customUI' || node.namespaceURI !== namespace))
 			throw new Error('The custom ribbon does not match its declared Office format.');
 		if (node.namespaceURI !== namespace) return false;

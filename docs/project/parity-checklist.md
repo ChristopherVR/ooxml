@@ -266,8 +266,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       VBA `MsgBox` and `InputBox`: available through the VBA document session when a project
       has been enabled. Saving a standard module rename also updates supported local
       `Module.Procedure` callbacks in both custom ribbon schemas. Word also updates local
-      macro names in supplemental data, keyboard shortcuts and legacy form bindings.
-      Native callback checks, binary toolbar commands, MACROBUTTON field instructions,
+      macro names in supplemental data, keyboard shortcuts, legacy form bindings and
+      literal MACROBUTTON targets across instruction runs. Native callback checks,
+      binary toolbar commands, tracked and dynamically constructed field instructions,
       references in VBA source, debugging (breakpoints, stepping, Locals and Watch) and UserForm
       design remain open (`src/ui/src/vba/`).
 - [ ] **P1** Running VBA macros: the project model (`ooxml-core/vba`: read, list macros, add,
