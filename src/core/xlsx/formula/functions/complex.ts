@@ -303,8 +303,19 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 			// Numeric cells (and a finite magnitude) are not subject to that text limit.
 			modulus(parseComplex(scalar(args[0]), readNormalCoefficient)),
 	),
-	unary('IMARGUMENT', 'The argument theta, an angle in radians.', (z) =>
-		z.re === 0 && z.im === 0 ? fail(ERR.DIV0) : argument(z),
+	spec(
+		'IMARGUMENT',
+		C,
+		'IMARGUMENT(inumber)',
+		'The argument theta, an angle in radians.',
+		1,
+		1,
+		(args) => {
+			const { re, im } = parseComplex(scalar(args[0]), readNormalCoefficient);
+			if (re === 0 && im === 0) return fail(ERR.DIV0);
+			// Excel takes the positive side of the branch cut even for an imaginary -0.
+			return Math.atan2(im || 0, re);
+		},
 	),
 	spec('IMCONJUGATE', C, 'IMCONJUGATE(inumber)', 'The complex conjugate.', 1, 1, (args) => {
 		const input = scalar(args[0]);

@@ -3,6 +3,29 @@ import { describe, expect, it } from 'vitest';
 import { calc, E } from '../test-helpers';
 
 describe('complex numbers', () => {
+	it('normalizes IMARGUMENT text coefficients before choosing the quadrant', () => {
+		// Captured in desktop Excel 16 after saving and reopening the workbook.
+		for (const [formula, expected] of [
+			['IMARGUMENT("1e-308")', E.DIV0],
+			['IMARGUMENT("0+1e-309i")', E.DIV0],
+			['IMARGUMENT("1e-310")', E.NUM],
+			['IMARGUMENT("0e309")', E.NUM],
+			['IMARGUMENT("1e308")', E.NUM],
+			['IMARGUMENT("1e-305-1e-310j")', E.NUM],
+			['IMARGUMENT("-1-0i")', Math.PI],
+			['IMARGUMENT("-1-1e-309i")', Math.PI],
+			['IMARGUMENT("1-1e-308i")', 0],
+			['IMARGUMENT("1-2.22507385850720e-308i")', 0],
+			['IMARGUMENT("1e-308+1e307i")', Math.PI / 2],
+			['IMARGUMENT(-1e307*10)', Math.PI],
+			['IMARGUMENT(1.79e307*10)', 0],
+			['IMARGUMENT(NA())', E.NA],
+			['IMARGUMENT(TRUE)', E.VALUE],
+		] as const) {
+			expect(calc(formula), formula).toEqual(expected);
+		}
+	});
+
 	it('keeps finite IMDIV quotients at extreme decimal scales', () => {
 		// Desktop Excel 16, pure text operands; small components remain significant here.
 		for (const [formula, expected] of [
