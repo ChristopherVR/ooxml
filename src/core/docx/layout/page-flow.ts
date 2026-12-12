@@ -1,7 +1,7 @@
 import { SectionFlow } from './section-flow';
 import type { FloatingTablePin } from './flow-floating-table';
 import { FOOTNOTE_SEPARATOR_PX } from './page-cursor';
-import { balanceColumns, canBalanceBlock } from './balance-columns';
+import { balanceColumns, balancedByWeight, balanceTrial, canBalanceBlock } from './balance-columns';
 import type { TextMeasurer } from './measure';
 import { withParagraphCache } from './paragraph-cache';
 import type {
@@ -384,15 +384,15 @@ export function layoutSections(
 					!block.footnotes?.length &&
 					!block.runs.some((run) => run.breakAfter === 'column'),
 			);
+			// A two-column text band weighs its columns as Word does; its second column may end lower.
+			const byWeight = paragraphSpacing && section.columns?.count === 2;
 			const balancedNotes = new WeakMap<SectionFlow, string[]>();
-			const balanced = balanceColumns(
-				basePages,
-				last.index,
-				flow.cursor.physicalColumnHeightPx,
-				(trialPages, heightPx) => {
+			const runTrial =
+				(trialSection: LayoutSection, lastFull = false) =>
+				(trialPages: LayoutPageBox[], heightPx: number) => {
 					const trialNotes: string[] = [];
 					const trial = new SectionFlow(
-						section,
+						trialSection,
 						trialPages,
 						sectionMeasurer,
 						(message) => trialNotes.push(message),
@@ -403,6 +403,7 @@ export function layoutSections(
 							pageIndex: last.index,
 							heightPx,
 							...(paragraphSpacing && { paragraphSpacing: true }),
+							...(lastFull && { lastColumnFull: true }),
 						},
 						undefined,
 						input.storyMargins,
@@ -413,7 +414,41 @@ export function layoutSections(
 					trial.run();
 					balancedNotes.set(trial, trialNotes);
 					return trial;
-				},
+				};
+			const fits = (trial: { pages: LayoutPageBox[]; flow: SectionFlow }) =>
+				trial.pages.length <= last.index + 1 && trial.flow.balanceValid;
+			let balanced: { pages: LayoutPageBox[]; flow: SectionFlow } | undefined;
+			if (byWeight) {
+				// Word weighs the split its lines would take without widow control and keeps, then lays
+				// the band out at that first column height: a moved line or paragraph lengthens the
+				// second column (no-column-break: the orphaned first line takes its paragraph across;
+				// balanced-keep: a keepNext line follows the next paragraph).
+				const ideal = balanceColumns(
+					basePages,
+					last.index,
+					flow.cursor.physicalColumnHeightPx,
+					runTrial(
+						{
+							...section,
+							blocks: section.blocks.map((block) =>
+								block.kind === 'paragraph'
+									? { ...block, widowControl: false, keepNext: false, keepLines: false }
+									: block,
+							),
+						},
+						true,
+					),
+					baseTail,
+					(trialPages) => balancedByWeight(trialPages[last.index]),
+				);
+				const trial = balanceTrial(basePages, ideal.heightPx, runTrial(section, true), baseTail);
+				if (fits(ideal) && fits(trial)) balanced = trial;
+			}
+			balanced ??= balanceColumns(
+				basePages,
+				last.index,
+				flow.cursor.physicalColumnHeightPx,
+				runTrial(section),
 				baseTail,
 			);
 			if (balanced.flow.balanceValid) {
