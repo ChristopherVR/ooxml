@@ -18,6 +18,7 @@ import {
 import { h, svgNode } from './dom';
 import type { GridView } from './grid-view';
 import { trackPointerGesture } from '../../pointer-gesture';
+import { macroButton } from './macro-button';
 import { mountShapeEquations } from './shape-equations';
 
 /** Paints a shape, connector or group into `node` from its drawing box. */
@@ -97,35 +98,15 @@ export function paintFormControl(
 	}
 	const svg = svgNode(view.doc, markup);
 	if (control.controlType === 'button' && control.assignedMacro !== undefined) {
-		const name = control.assignedMacro;
-		const button = h(view.doc, 'button', 'xg-macro-button', {
-			type: 'button',
-			'aria-label': control.caption || control.name || control.controlType,
-		});
+		const button = macroButton(
+			view,
+			node,
+			control,
+			control.assignedMacro,
+			control.caption || control.name || control.controlType,
+		);
 		svg.setAttribute('aria-hidden', 'true');
 		button.append(svg);
-		button.addEventListener('click', (event) => {
-			event.stopPropagation();
-			// Only a direct pointer or keyboard activation can invoke an assignment.
-			// The drawing may have been recycled or selected for moving since pointerdown.
-			if (
-				!event.isTrusted ||
-				event.ctrlKey ||
-				event.shiftKey ||
-				event.metaKey ||
-				event.altKey ||
-				!button.isConnected ||
-				node.classList.contains('xg-obj-sel') ||
-				workbook !== view.workbook() ||
-				sheet !== view.sheet() ||
-				view.ctx.readOnly() ||
-				!sheet.drawings.includes(control) ||
-				name !== control.assignedMacro
-			)
-				return;
-			if (!name || !view.ctx.runAssignedMacro?.(name))
-				view.ctx.toast(view.ctx.t('The macro assigned to this button is unavailable.'), 'warning');
-		});
 		node.append(button);
 	} else node.append(svg);
 	node.setAttribute('role', 'group');

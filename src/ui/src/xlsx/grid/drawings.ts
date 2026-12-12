@@ -15,6 +15,7 @@ import {
 	anchorToPixelBox,
 	createRefEvaluator,
 	currentXlsxGeometryKit,
+	drawingMacro,
 	drawingNeedsGeometry,
 	loadXlsxGeometryEngine,
 	loadXlsxShapePaintEngine,
@@ -36,6 +37,7 @@ import { paintTimeline, periodAt, timelineOf } from './timeline';
 import { paintSlicer, slicerClickResult, slicerOf, type SlicerUiState } from './slicer';
 import { loadSmartArtKit, loadedSmartArtKit } from '../smartart-loader';
 import { paintFormControl, paintShape, pressFormControl } from './shapes';
+import { paintDrawingMacro } from './macro-button';
 import { loadChartPainter, loadedChartPainter, type ChartPainter } from './chart-painter';
 import { selectionOfPeriods } from 'ooxml-core/xlsx';
 import { applyDragDelta, applyResize, type ResizeHandleId } from 'ooxml-core/geometry';
@@ -57,6 +59,7 @@ export const pictureHas3d = (picture: ImageObject): boolean =>
 
 interface ObjectNode extends HTMLDivElement {
 	xgSig?: string | undefined;
+	xgAction?: HTMLButtonElement | undefined;
 	xgSeriesHit?: number | undefined;
 	xgChartPart?: ChartFillPart | undefined;
 }
@@ -155,8 +158,20 @@ export class DrawingLayer {
 		const sheet = view.sheet();
 		const keep = new Set<string>();
 		const g = view.geometry;
+		const actions =
+			view.ctx.runAssignedMacro &&
+			!view.ctx.readOnly() &&
+			!view.ctx.collaborationActive?.() &&
+			!view.ctx.host.hasAttribute('disable-macros') &&
+			(view.workbook()?.vba?.trusted || view.ctx.hasVbaEdits?.());
 		sheet?.drawings.forEach((drawing, index) => {
 			if (drawingHidden(drawing)) return;
+			const macro =
+				drawing.kind === 'formControl'
+					? drawing.assignedMacro
+					: actions
+						? drawingMacro(drawing)
+						: undefined;
 			const box = anchorToPixelBox(sheet, drawing.anchor, view.metrics);
 			// An object may cross the frozen-pane split: paint it in every pane (each clips its part).
 			for (const quadrant of QUADRANTS) {
@@ -238,10 +253,14 @@ export class DrawingLayer {
 						? `rotate(${drawing.rotation ?? 0}deg) scale(${drawing.flipH ? -1 : 1}, ${drawing.flipV ? -1 : 1})`
 						: '';
 				const multi = drawing.kind === 'slicer' && this.#slicerState(drawing.name).multi;
-				const sig = `${drawing.kind}:${Math.round(box.w)}x${Math.round(box.h)}:${this.#generation}:${multi}:${open}`;
+				const sig = `${drawing.kind}:${Math.round(box.w)}x${Math.round(box.h)}:${this.#generation}:${multi}:${open}:${macro ?? ''}`;
 				if (node.xgSig !== sig) {
 					node.xgSig = sig;
 					this.#paint(node, drawing, box);
+					node.xgAction =
+						macro && drawing.kind !== 'formControl'
+							? paintDrawingMacro(view, node, drawing, macro)
+							: undefined;
 				}
 				this.#selection(node, index);
 			}
@@ -545,10 +564,11 @@ export class DrawingLayer {
 		if (drawing.chartSpace?.pivotSource) paintPivotChartButtons(view, node, drawing);
 	}
 
-	#selection(node: HTMLElement, index: number): void {
+	#selection(node: ObjectNode, index: number): void {
 		const indices = selectedDrawings(this.#view.ctx);
 		const selected = indices.includes(index);
 		node.classList.toggle('xg-obj-sel', selected);
+		if (node.xgAction && node.xgAction.disabled !== selected) node.xgAction.disabled = selected;
 		if (!selected || indices.length > 1) {
 			for (const grip of node.querySelectorAll('.xg-grip')) grip.remove();
 		} else if (!node.querySelector('.xg-grip')) {
@@ -587,6 +607,7 @@ export class DrawingLayer {
 			return;
 		}
 		// As in Excel, a press works a control; once Ctrl+click has selected it, a press moves it.
+		if ((event.target as Element).closest('.xg-drawing-action')) return;
 		if (
 			drawing.kind === 'formControl' &&
 			this.#selected !== index &&

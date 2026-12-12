@@ -3,6 +3,7 @@ import { drawingLineXml } from '../../drawingml/write-line';
 import { NS, buildXml, elements, first, parseXml, type XmlElement } from '../../xml/index';
 import type { ShapeNode } from '../model-shapes';
 import { attrs, escapeText } from './xml-out';
+import { drawingMacroValue } from '../edit/drawing-macros';
 import { wordArtShapeXml } from '../word-art';
 import { equationShapeBranches, wrapEquationShape } from '../shape-equations';
 import { applyDrawingDescription, applyDrawingExtent } from './drawing-format';
@@ -51,6 +52,7 @@ export function nativeShapeXml(
 ): string {
 	const id = nextId();
 	if (shape.kind === 'picture' || shape.kind === 'graphicFrame') return member?.(shape, id) ?? '';
+	const macro = shape.localMacro ? drawingMacroValue(shape.localMacro) : undefined;
 	const nv = `<xdr:cNvPr${attrs({ id, name: shape.name ?? `Shape ${id}`, hidden: shape.hidden, descr: shape.description })}/>`;
 	if (shape.sourceShapeXml) {
 		const doc = parseXml(shape.sourceShapeXml);
@@ -69,6 +71,7 @@ export function nativeShapeXml(
 		const node = elements(doc.documentElement)[0];
 		if (node) {
 			patchTransform(node, shape, true);
+			if (macro) node.setAttribute('macro', macro);
 			if (shape.description !== undefined) applyDrawingDescription(node, shape.description);
 			if (shape.hidden) doc.getElementsByTagNameNS(NS.xdr, 'cNvPr')[0]?.setAttribute('hidden', '1');
 			return buildXml(node);
@@ -83,7 +86,7 @@ export function nativeShapeXml(
 	const fill = shape.fill ? (drawingFillXml(shape.fill) ?? '') : '';
 	const line = shape.line ? drawingLineXml(shape.line) : '';
 	const text = shape.textBox ? textBody(shape.text?.text ?? '') : '';
-	const base = `<xdr:${tag}><xdr:nv${nonVisual}>${nv}<xdr:cNv${nonVisual}${shape.textBox ? ' txBox="1"' : ''}/></xdr:nv${nonVisual}><xdr:spPr>${transform(shape)}${geometry}${fill}${line}</xdr:spPr>`;
+	const base = `<xdr:${tag}${attrs({ macro })}><xdr:nv${nonVisual}>${nv}<xdr:cNv${nonVisual}${shape.textBox ? ' txBox="1"' : ''}/></xdr:nv${nonVisual}><xdr:spPr>${transform(shape)}${geometry}${fill}${line}</xdr:spPr>`;
 	const equation = shape.equationParagraphs?.[0]?.[0];
 	if (equation?.kind === 'equation' && equation.omml)
 		return wrapEquationShape(base, { omml: equation.omml, fallback: equation.fallback });

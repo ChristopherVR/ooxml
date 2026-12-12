@@ -152,9 +152,11 @@ export const GRID_CSS = `
 .xg-obj.xg-formcontrol{overflow:visible}
 .xg-formcontrol svg [data-control-part]{pointer-events:auto;cursor:pointer}
 .xg-formcontrol[data-control-type=button] svg{pointer-events:auto}
-.xg-formcontrol .xg-macro-button{display:block;box-sizing:border-box;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
-.xg-formcontrol .xg-macro-button:focus-visible{outline:2px solid var(--office-accent,#217346);outline-offset:1px}
-.xg-formcontrol .xg-macro-button:active{filter:brightness(.92)}
+.xg-obj .xg-macro-button{display:block;box-sizing:border-box;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
+.xg-obj .xg-macro-button:focus-visible{outline:2px solid var(--office-accent,#217346);outline-offset:1px}
+.xg-obj .xg-macro-button:active{filter:brightness(.92)}
+.xg-obj .xg-drawing-action{position:absolute;inset:0;pointer-events:auto}
+.xg-obj .xg-drawing-action:disabled{pointer-events:none}
 .xg-fc-pop{position:absolute;left:0;z-index:5;max-height:160px;overflow:auto;background:#fff;border:1px solid #7a7a7a;box-sizing:border-box;font:12px 'Segoe UI',Arial,sans-serif}
 .xg-fc-item{padding:2px 4px;cursor:pointer;white-space:nowrap}
 .xg-fc-item:hover,.xg-fc-on{background:#0078d7;color:#fff}

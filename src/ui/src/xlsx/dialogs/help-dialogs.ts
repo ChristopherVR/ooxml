@@ -76,7 +76,7 @@ export const SUPPORTED_FEATURES = [
 	'Saving local button assignments and drawing macro links after module renames in an .xlsb copy',
 	'Saving row heights, column widths, tab visibility and colors, display and calculation settings in an .xlsb copy',
 	'Saving supported changes to existing unsigned VBA projects in .xls, .xla and .xlsb copies',
-	'Worksheet buttons assigned to a local VBA macro after you enable macros',
+	'Running local VBA macros from buttons, pictures, shapes and charts after you enable macros',
 	'Queries & Connections and Edit Links, refreshed with data the host supplies',
 	'Freeze panes',
 	'Formula auditing: Trace Precedents and Dependents, Remove Arrows, Evaluate Formula, Error Checking and Watch Window',

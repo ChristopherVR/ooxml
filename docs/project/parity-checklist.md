@@ -630,7 +630,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Save As can preserve the original `.xlsb` package for supported scalar cell, formatting,
       dimension, pane, view, calculation and existing unsigned VBA edits. The writer checks
       ownership of the parts it patches, including the shared strings and row indexes.
-      Native copies can also keep local legacy button assignments and module renames on
+      Native copies can also keep local legacy button assignments and assignment edits on
       DrawingML frames. Separate control property parts and ActiveX edits remain unsupported.
       Ordinary formulas with cached scalar results can be added or changed. Dependency edits
       discard an exclusively owned `calcChain.bin` cache so Excel can rebuild it.
@@ -1024,13 +1024,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       drawing anchor, the sheet `controlPr` anchor and the VML `x:Anchor`
       (`xlsx/write/form-control-anchor.ts`). Checked against Excel 16 renders and reopened in Excel
       without repair (`excel-shape-effects.xlsx`, `generate-excel-shape-effects.ps1`).
-- [ ] **P1** Form buttons can run an assigned local macro with permission in an editable,
-      unshared workbook. External assignments and ActiveX events remain unavailable.
+- [ ] **P1** Form buttons, pictures, individual shapes, connectors and ordinary charts can run
+      an assigned local macro with permission in an editable, unshared workbook. External
+      assignments and ActiveX events remain unavailable.
       The Excel writer now patches imported chart frames to keep assigned macros, hyperlinks
       and locks, and carries unmodelled drawing siblings through edits. Local module-qualified
       assignments follow a VBA editor rename on buttons and supported DrawingML frames,
       including grouped members and worksheet history. Native round trips, ribbon callback
-      renames and invoking chart assignments in the editor remain open.
+      renames and activation inside groups or on PivotCharts remain open.
       Shapes draw no 3-D bevel, extrusion or
       rotation. Pictures still draw only their drop shadow of these effects. PDF export applies no
       blur or soft-edge filter and leaves out reflections (it says so in its notes).

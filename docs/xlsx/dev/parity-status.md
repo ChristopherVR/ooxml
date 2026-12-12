@@ -104,7 +104,8 @@ Excel options, interactions or visual details in that area are implemented.
    drawings, tables, external links and metadata. The writer now keeps the original chart
    frame and its macro assignment on edits and carries unmodelled drawing siblings. A chart
    keeps its frame on ungrouping, and shared chart edits reuse the local package's frame.
-   Local form button and drawing assignments follow VBA editor module renames, including
+   View > Assign Macro sets or clears a local procedure on a form button, picture, shape,
+   connector or ordinary chart. The assignment follows VBA editor module renames, including
    worksheet history. Native reopen checks are pending. No blanket lossless claim.
 5. Grid/font/number-format/layout edge cases and native paginated printing.
    Page Layout view and Page Break Preview are implemented (page plan, rulers,
@@ -245,7 +246,7 @@ Excel options, interactions or visual details in that area are implemented.
     and page setup. Save As can keep a binary copy for supported cell, style, view,
     dimension, calculation and VBA changes. The writer requires a unique owner for each
     changed part, including a sheet index or shared string table. A binary copy can update
-    local VML form button assignments and qualified DrawingML actions on a module rename.
+    local VML form button assignments and supported DrawingML actions.
     Conflicting button assignments, separate control properties and ActiveX edits are refused.
     The binary writer can
     insert, change or clear ordinary formulas. It removes the workbook's optional

@@ -16,6 +16,8 @@ import type { ChartObject, DrawingAnchor, ImageObject } from './model';
  */
 export interface ShapeNode {
 	kind: 'shape' | 'connector' | 'group' | 'picture' | 'graphicFrame';
+	/** Assigned local procedure for a new shape. Imported shapes keep it in their frame XML. */
+	localMacro?: string;
 	/** The picture or chart behind a `picture` or `graphicFrame` member of a group. */
 	member?: ImageObject | ChartObject;
 	name?: string;

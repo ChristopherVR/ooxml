@@ -39,6 +39,7 @@ import { patchWordArtShape } from '../word-art';
 import { droppedSmartArtDrawings, isRewrittenSmartArt } from './smart-art-rewritten';
 import { xlsxSmartArtKit } from '../smart-art-engine';
 import { assignedButtonXml, movedControlDrawingXml } from './form-control-anchor';
+import { drawingMacroValue } from '../edit/drawing-macros';
 import { drawingShell, patchChartFrame } from './drawing-source';
 
 /** A relationship target from `fromPart` to `toPart` (both package part names). */
@@ -120,14 +121,15 @@ function reanchor(xml: string, anchor: DrawingAnchor): string {
 }
 
 function pictureXml(
-	image: Pick<ImageObject, 'anchor' | 'name' | 'description'>,
+	image: Pick<ImageObject, 'anchor' | 'name' | 'description' | 'localMacro'>,
 	id: number,
 	relId: string,
 ): string {
 	const ext = image.anchor.ext ?? { cx: 0, cy: 0 };
 	const descr = image.description ? ` descr="${escapeAttr(image.description)}"` : '';
+	const macro = image.localMacro ? ` macro="${drawingMacroValue(image.localMacro)}"` : '';
 	return (
-		`<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${id}" name="${escapeAttr(image.name ?? `Picture ${id}`)}"${descr}/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>` +
+		`<xdr:pic${macro}><xdr:nvPicPr><xdr:cNvPr id="${id}" name="${escapeAttr(image.name ?? `Picture ${id}`)}"${descr}/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>` +
 		`<xdr:blipFill><a:blip r:embed="${relId}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>` +
 		`<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${Math.round(ext.cx)}" cy="${Math.round(ext.cy)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>`
 	);
@@ -137,7 +139,7 @@ function frameXml(chart: ChartObject, id: number, relId: string): string {
 	const descr = chart.description ? ` descr="${escapeAttr(chart.description)}"` : '';
 	const hidden = chart.hidden ? ' hidden="1"' : '';
 	return (
-		`<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id}" name="${escapeAttr(chart.name ?? `Chart ${id}`)}"${descr}${hidden}/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>` +
+		`<xdr:graphicFrame macro="${chart.localMacro ? drawingMacroValue(chart.localMacro) : ''}"><xdr:nvGraphicFramePr><xdr:cNvPr id="${id}" name="${escapeAttr(chart.name ?? `Chart ${id}`)}"${descr}${hidden}/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>` +
 		'<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>' +
 		`<a:graphic><a:graphicData uri="${NS.c}"><c:chart xmlns:c="${NS.c}" r:id="${relId}"/></a:graphicData></a:graphic></xdr:graphicFrame>`
 	);

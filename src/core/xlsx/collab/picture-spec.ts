@@ -17,7 +17,7 @@ export interface PictureMedia {
 }
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-const LOCAL = ['partName', 'contentType', 'svgPartName', 'sourceXml'] as const;
+const LOCAL = ['partName', 'contentType', 'svgPartName', 'sourceXml', 'localMacro'] as const;
 
 /** Whether the room may carry `image` (its bytes are a shareable raster picture). */
 export const pictureShareable = (media: PictureMedia, image: ImageObject): boolean =>
@@ -59,6 +59,8 @@ export function pictureSpec(media: PictureMedia): PartSpec<ImageObject> {
 			// The anchor XML as read keeps extensions; the writer applies the model over it.
 			if (local?.sourceXml !== undefined && local.partName === decoded.partName)
 				decoded.sourceXml = local.sourceXml;
+			if (local?.localMacro !== undefined && local.partName === decoded.partName)
+				decoded.localMacro = local.localMacro;
 			if (local?.svgPartName !== undefined && local.partName === decoded.partName)
 				decoded.svgPartName = local.svgPartName;
 		},

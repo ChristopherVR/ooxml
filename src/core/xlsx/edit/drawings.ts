@@ -4,6 +4,7 @@ import { createGridMetrics } from '../layout/metrics';
 import type { DrawingAnchor, DrawingObject } from '../model';
 import { removeSlicers } from '../slicer/book';
 import { buttonAssignment } from '../read/form-button';
+import { drawingMacro, drawingWithMacro } from './drawing-macros';
 import { type EditContext, sheetAt, sheetDrawingAt } from './context';
 import {
 	normalizeWordArtGradient,
@@ -160,6 +161,28 @@ export function setDrawingAnchor(
 			? pixelSizeToExtent(after.w, after.h)
 			: undefined;
 	}
+}
+
+export function assignDrawingMacro(
+	ctx: EditContext,
+	s: number,
+	index: number,
+	name: string | null,
+): void {
+	const drawing = drawingAt(ctx, s, index);
+	if (drawing.kind === 'formControl') return assignButtonMacro(ctx, s, index, name);
+	if (drawingMacro(drawing) === (name ?? '')) return;
+	const next = drawingWithMacro(drawing, name);
+	const sheet = sheetAt(ctx.workbook, s);
+	ctx.run(
+		'Assign Macro',
+		'annotations',
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
+		() => {
+			sheet.drawings[index] = next;
+		},
+		{ sheet: s },
+	);
 }
 
 export function assignButtonMacro(

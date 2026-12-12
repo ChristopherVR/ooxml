@@ -22,6 +22,7 @@ export type ChartPatch = Partial<
 		| 'kind'
 		| 'partName'
 		| 'sourceXml'
+		| 'localMacro'
 		| 'styleDefinition'
 		| 'formatting'
 		| 'chartSpace'
@@ -51,6 +52,7 @@ export function addChart(ctx: EditContext, s: number, chart: Omit<ChartObject, '
 	delete base.partName;
 	// A new chart must not inherit the original frame's identity or local actions.
 	delete base.sourceXml;
+	delete base.localMacro;
 	const added = chartObjectFromSpace(base.chartSpace ?? newChartSpaceOf(base), base);
 	return ctx.run(
 		'Insert chart',
@@ -129,6 +131,7 @@ function patchedSummary(chart: ChartObject, patch: ChartPatch): ChartObject {
 				'kind',
 				'partName',
 				'sourceXml',
+				'localMacro',
 				'chartSpace',
 				'editBlocked',
 				'__proto__',

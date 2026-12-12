@@ -539,11 +539,11 @@ export const NAVIGATION_STRINGS: Translations = {
 		'Relleno rápido, Subtotal y Consolidar',
 		'快速填充、分类汇总和合并计算',
 	],
-	'Worksheet buttons assigned to a local VBA macro after you enable macros': [
-		'Boutons de feuille associés à une macro VBA locale après activation des macros',
-		'Blattschaltflächen für lokale VBA-Makros nach Aktivierung der Makros',
-		'Botones de hoja asignados a una macro de VBA local tras habilitar las macros',
-		'启用宏后，使用分配了本地 VBA 宏的工作表按钮',
+	'Running local VBA macros from buttons, pictures, shapes and charts after you enable macros': [
+		'Exécuter des macros VBA locales depuis des boutons, images, formes et graphiques après activation des macros',
+		'Lokale VBA-Makros nach der Aktivierung über Schaltflächen, Bilder, Formen und Diagramme ausführen',
+		'Ejecutar macros de VBA locales desde botones, imágenes, formas y gráficos tras habilitar las macros',
+		'启用宏后，通过按钮、图片、形状和图表运行本地 VBA 宏',
 	],
 	'Creating binary workbooks, adding, deleting or moving sheets in binary copies, and editing formulas or formatting in .xls or .xla copies':
 		[

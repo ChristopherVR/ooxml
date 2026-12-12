@@ -369,6 +369,8 @@ export interface EditSession {
 	deleteDrawing(sheet: number, index: number): void;
 	/** Set a button's local procedure name, or clear its assignment with null. */
 	assignButtonMacro(sheet: number, index: number, procedure: string | null): void;
+	/** Set a local assignment on a form button, chart, picture, shape or connector. */
+	assignDrawingMacro(sheet: number, index: number, procedure: string | null): void;
 	/** Stage qualified button and drawing references, including history. Commit
 	 * immediately after a synchronous VBA module rename succeeds. */
 	prepareButtonMacroRename(

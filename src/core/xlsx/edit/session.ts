@@ -468,6 +468,7 @@ export function createEditSession(
 			else drawings.deleteDrawing(ctx, s, index);
 		},
 		assignButtonMacro: (s, index, name) => drawings.assignButtonMacro(ctx, s, index, name),
+		assignDrawingMacro: (s, index, name) => drawings.assignDrawingMacro(ctx, s, index, name),
 		prepareButtonMacroRename: (module, name, procedures) =>
 			prepareButtonMacroRename(workbook, history, module, name, procedures),
 		bindNewVbaProject: () => bindNewProject(workbook, history.storedSheetMetadata()),

@@ -52,6 +52,7 @@ export type ChartObjectFrame = Pick<ChartObject, 'anchor'> &
 			ChartObject,
 			| 'partName'
 			| 'sourceXml'
+			| 'localMacro'
 			| 'copiedFrom'
 			| 'description'
 			| 'hidden'
@@ -87,6 +88,7 @@ export function chartObjectFromSpace(
 	};
 	if (frame.partName !== undefined) object.partName = frame.partName;
 	if (frame.sourceXml !== undefined) object.sourceXml = frame.sourceXml;
+	if (frame.localMacro !== undefined) object.localMacro = frame.localMacro;
 	if (frame.copiedFrom !== undefined) object.copiedFrom = frame.copiedFrom;
 	if (frame.description !== undefined) object.description = frame.description;
 	if (frame.hidden !== undefined) object.hidden = frame.hidden;

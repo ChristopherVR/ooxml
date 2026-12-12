@@ -1,6 +1,7 @@
 // View > Window and Macros. The browser editor shows one window per workbook, so New Window,
 // Arrange All, Hide, Unhide, View Side by Side and Switch Windows are present as in Excel but
 // disabled with that reason: they would need a host that can show the same workbook twice.
+import { drawingMacro } from 'ooxml-core/xlsx';
 import {
 	editing,
 	icon,
@@ -10,21 +11,25 @@ import {
 	type EditorContext,
 } from 'ooxml-core/xlsx/ui';
 import { requestVbaCommand } from '../../vba/product';
+import { selectedDrawings } from '../drawing-selection';
 
 const ONE_WINDOW =
 	'This editor shows one window per workbook. Open the workbook in another browser tab to see it twice.';
 
 function selectedButton(ctx: EditorContext) {
 	const t = target(ctx);
-	const index = ctx.selection.get().drawing;
-	if (!t || index === undefined || ctx.host.hasAttribute('disable-macros')) return undefined;
+	const indices = selectedDrawings(ctx);
+	const index = indices[0];
+	if (
+		!t ||
+		index === undefined ||
+		indices.length !== 1 ||
+		ctx.collaborationActive?.() ||
+		ctx.host.hasAttribute('disable-macros')
+	)
+		return undefined;
 	const button = t.ws.drawings[index];
-	return button?.kind === 'formControl' &&
-		button.controlType === 'button' &&
-		!button.activeX &&
-		button.assignedMacro !== null
-		? { t, index, button }
-		: undefined;
+	return button && drawingMacro(button) !== undefined ? { t, index, button } : undefined;
 }
 
 export function windowCommands(): Command[] {
@@ -57,7 +62,7 @@ export function windowCommands(): Command[] {
 			icon: icon('macros'),
 			lock: 'objects',
 			enabled: (ctx) => !!selectedButton(ctx) && !!ctx.buttonMacros,
-			unavailable: 'Ctrl+click a form button to select it.',
+			unavailable: 'Ctrl+click a button, picture, shape or chart to select it.',
 			run: async (ctx) => {
 				const selected = selectedButton(ctx);
 				if (!selected) return;

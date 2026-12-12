@@ -331,17 +331,29 @@ export const REVIEW_VIEW_STRINGS: Translations = {
 	Macros: ['Macros', 'Makros', 'Macros', '宏'],
 	'Assign Macro': ['Affecter une macro', 'Makro zuweisen', 'Asignar macro', '指定宏'],
 	'Macro name:': ['Nom de la macro :', 'Makroname:', 'Nombre de la macro:', '宏名:'],
-	'Ctrl+click a form button to select it.': [
-		'Maintenez Ctrl et cliquez sur un bouton de formulaire pour le sélectionner.',
-		'Wählen Sie eine Formularschaltfläche mit Strg+Klick aus.',
-		'Pulse Ctrl y haga clic en un botón de formulario para seleccionarlo.',
-		'按住 Ctrl 并单击窗体按钮以选中它。',
+	'Ctrl+click a button, picture, shape or chart to select it.': [
+		'Maintenez Ctrl et cliquez sur un bouton, une image, une forme ou un graphique pour le sélectionner.',
+		'Wählen Sie eine Schaltfläche, ein Bild, eine Form oder ein Diagramm mit Strg+Klick aus.',
+		'Pulse Ctrl y haga clic en un botón, una imagen, una forma o un gráfico para seleccionarlo.',
+		'按住 Ctrl 并单击按钮、图片、形状或图表以选中它。',
 	],
-	'Enable macros in this workbook before assigning a button.': [
-		'Activez les macros de ce classeur avant d’en affecter une à un bouton.',
-		'Aktivieren Sie die Makros in dieser Arbeitsmappe, bevor Sie einer Schaltfläche ein Makro zuweisen.',
-		'Habilite las macros de este libro antes de asignar una a un botón.',
-		'为按钮指定宏之前，请先启用此工作簿中的宏。',
+	'Enable macros in this workbook before assigning a macro.': [
+		'Activez les macros de ce classeur avant d’en affecter une.',
+		'Aktivieren Sie die Makros in dieser Arbeitsmappe, bevor Sie ein Makro zuweisen.',
+		'Habilite las macros de este libro antes de asignar una.',
+		'请先启用此工作簿中的宏，再指定宏。',
+	],
+	'Run macro {name}': [
+		'Exécuter la macro {name}',
+		'Makro {name} ausführen',
+		'Ejecutar la macro {name}',
+		'运行宏 {name}',
+	],
+	'The macro assigned to this drawing is unavailable.': [
+		'La macro affectée à ce dessin est indisponible.',
+		'Das diesem Zeichnungsobjekt zugewiesene Makro ist nicht verfügbar.',
+		'La macro asignada a este objeto de dibujo no está disponible.',
+		'分配给此绘图对象的宏不可用。',
 	],
 	'The macro assigned to this button is unavailable.': [
 		'La macro affectée à ce bouton est indisponible.',

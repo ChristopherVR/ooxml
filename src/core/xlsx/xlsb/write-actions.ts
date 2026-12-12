@@ -2,7 +2,12 @@ import type JSZip from 'jszip';
 import { deepEqual } from '../../opc/model-equality';
 import { decodeXmlPartText } from '../../xml/decode';
 import { NS, buildXml, children, elements, first, type XmlElement } from '../../xml/index';
-import { drawingMacroFrames, drawingMacroRename } from '../edit/drawing-macros';
+import {
+	drawingMacro,
+	drawingMacroFrames,
+	drawingMacroRename,
+	drawingWithMacro,
+} from '../edit/drawing-macros';
 import type { DrawingObject, FormControlObject, Workbook } from '../model';
 import { nonVisual } from '../read/drawing-frames';
 import { buttonAssignment, formControlType } from '../read/form-button';
@@ -13,7 +18,7 @@ import { withoutEdits } from './write-view';
 
 interface Actions {
 	buttons: Map<number, { before: string | undefined; after: FormControlObject }>;
-	frames: Map<number, { before: string; after: string }>;
+	frames: Map<number, { before: string | null; after: string | null }>;
 }
 
 function refuse(): never {
@@ -41,6 +46,20 @@ function rename(before: DrawingObject, after: DrawingObject, actions: Actions): 
 	const old = read(before.sourceXml);
 	const next = read(after.sourceXml);
 	if (old.length !== next.length) refuse();
+	// A direct assignment may add or remove the attribute. Replay the same
+	// edit to prove that the frame and the model have no other changes.
+	if (old.length === 1 && drawingMacro(before) !== undefined) {
+		const assigned = drawingMacro(after);
+		if (assigned === undefined) refuse();
+		if (deepEqual(drawingWithMacro(before, assigned || null), after)) {
+			const id = frameId(old[0]!);
+			if (actions.frames.has(id) || actions.buttons.has(id)) refuse();
+			const from = old[0]!.getAttribute('macro');
+			const to = next[0]!.getAttribute('macro');
+			if (from !== to) actions.frames.set(id, { before: from, after: to });
+			return;
+		}
+	}
 	const names = new Map<string, string>();
 	for (const [i, frame] of old.entries()) {
 		const from = frame.getAttribute('macro');
@@ -171,7 +190,8 @@ function patchFrames(xml: string, { buttons, frames }: Actions, max: number): st
 			const change = frames.get(id);
 			if (!change) continue;
 			if (!expected.delete(id) || frame.getAttribute('macro') !== change.before) refuse();
-			frame.setAttribute('macro', change.after);
+			if (change.after) frame.setAttribute('macro', change.after);
+			else frame.removeAttribute('macro');
 		}
 	}
 	if (expected.size) refuse();

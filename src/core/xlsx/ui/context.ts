@@ -95,7 +95,7 @@ export interface EditorContext {
 	readonly root: ShadowRoot;
 	/** Undefined until a workbook is loaded. */
 	session(): EditSession | undefined;
-	/** Activate a worksheet button in the current document's enabled VBA session. */
+	/** Activate a worksheet button or drawing in the current document's VBA session. */
 	runAssignedMacro?(name: string): boolean;
 	/** Qualified local names offered for assignment by the enabled workbook. */
 	buttonMacros?(): readonly string[] | undefined;

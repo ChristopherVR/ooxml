@@ -9,6 +9,11 @@ Excel add-in, the editor uses the workbook's declared format to keep the add-in 
 and its VBA project together. Conversions that need a separate copy leave the original
 file available.
 
+In an editable, unshared Excel workbook, Ctrl+click a button, picture, shape or chart
+and choose **View > Assign Macro** to set or clear its local macro. The assignment
+follows the module if you rename it in the VBA editor. Running the macro still
+requires permission for that workbook.
+
 When you edit a document embedded in a presentation, the editor also checks for changes
 that would remove a VBA project or invalidate a document signature. If the edit cannot
 be applied safely, open the embedded file separately and save a copy.

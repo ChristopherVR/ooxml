@@ -672,6 +672,8 @@ export interface DrawingAnchor {
 }
 
 export interface ImageObject {
+	/** Assigned local procedure for a new picture. Imported pictures keep it in sourceXml. */
+	localMacro?: string;
 	/** DrawingML transform and visibility. */
 	rotation?: number;
 	flipH?: boolean;
@@ -742,6 +744,8 @@ export interface ChartSeries extends ChartSummarySeries {
 /** A chart anchored on a sheet: the neutral chart summary plus its anchor and package part. */
 export interface ChartObject extends ChartSummary<ChartSeries> {
 	kind: 'chart';
+	/** Assigned local procedure for a new chart. Imported charts keep it in sourceXml. */
+	localMacro?: string;
 	anchor: DrawingAnchor;
 	/** Original worksheet anchor, including chart macro, locks, hyperlinks and client data. */
 	sourceXml?: string;

@@ -189,6 +189,13 @@ handlers run when you enable content. Consent applies to the current document se
 Untrusted packages show a warning without an Enable Content button. Embedded editors can set
 the `disable-macros` attribute.
 
+In an editable, unshared Excel workbook, Ctrl+click a form button, picture, shape,
+connector or chart and use **View > Assign Macro**. Choose **(None)** to clear it.
+Click an unselected object or use its keyboard button to invoke the assigned procedure.
+The procedure must belong to the current workbook, and the normal document consent
+policy applies. A drawing with a click hyperlink, an external assignment or a legacy
+control marker is excluded from independent drawing actions.
+
 When you rename a standard module in Excel's VBA editor, local assignments such as
 `[0]!Tools.Refresh` on form buttons, pictures, shapes and charts follow the new module
 name. This also updates grouped objects and worksheet undo and redo entries. The procedure
