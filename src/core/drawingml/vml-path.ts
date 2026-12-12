@@ -189,7 +189,8 @@ export function vmlDrawingPaths(input: string, space: VmlPathSpace): DrawingPath
 		}
 		return true;
 	}
-	const tokens = /\s+|nf|ns|ae|al|at|ar|wa|wr|qx|qy|qb|[a-z]|[@#]\d+|[+-]?(?:\d+(?:\.\d*)?|\.\d+)|,/iy;
+	const tokens =
+		/\s+|nf|ns|ae|al|at|ar|wa|wr|qx|qy|qb|[a-z]|[@#]\d+|[+-]?(?:\d+(?:\.\d*)?|\.\d+)|,/iy;
 	let op = '';
 	let args: number[] = [];
 	let comma = false;
