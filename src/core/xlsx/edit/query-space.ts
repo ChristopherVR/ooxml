@@ -5,7 +5,7 @@ import type { Worksheet } from '../model';
 import { intersectsPivot } from '../pivot/regions';
 import type { QueryTarget } from '../links/query-targets';
 import { bandZone } from './band-guards';
-import { shiftTableCells } from './cell-shift';
+import { shiftTableCells } from './shift-band';
 import type { EditContext } from './context';
 import { shiftRange, type AxisShift } from './range-math';
 import { relocateTotals } from './table-rows';

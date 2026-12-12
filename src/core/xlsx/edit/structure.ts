@@ -4,6 +4,7 @@ import { removeFilterDatabaseName } from '../filter-rows';
 import { deletesFilterHeaderUp } from './band-guards';
 import type { Worksheet } from '../model';
 import { type EditContext, type RunInfo, sheetAt } from './context';
+import type { EditScope } from './history';
 import { shiftFormula } from './deps';
 import { assertInsertFits } from './insert-guard';
 import { type Axis, type AxisShift, shiftRange } from './range-math';
@@ -12,6 +13,7 @@ import { rebaseRulesForDeletion } from './shift-rule-anchors';
 import { sweepingSlicers } from '../slicer/kept';
 import { shiftSheetContent } from './shift-sheet';
 import { shiftTableReferences } from './shift-table-references';
+import { emptiedTableBodies, restoreTableBodies } from './table-body-delete';
 
 /** Validates an inclusive axis span before opening an edit transaction. */
 function checkSpan(axis: Axis, at: number, count: number): void {
@@ -28,7 +30,12 @@ function checkSpan(axis: Axis, at: number, count: number): void {
 }
 
 /** Applies an axis shift to a sheet and every formula in the workbook (no undo step). */
-export function applyAxisShift(ctx: EditContext, sheet: Worksheet, shift: AxisShift): void {
+export function applyAxisShift(
+	ctx: EditContext,
+	sheet: Worksheet,
+	shift: AxisShift,
+	deferredTableViews?: ReadonlySet<number>,
+): void {
 	assertInsertFits(sheet, shift);
 	shiftTableReferences(ctx.workbook, sheet, shift);
 	rebaseRulesForDeletion(sheet, shift);
@@ -36,7 +43,7 @@ export function applyAxisShift(ctx: EditContext, sheet: Worksheet, shift: AxisSh
 	rewriteFormulas(ctx.workbook, (formula, formulaSheet) =>
 		shiftFormula(formula, formulaSheet, spec),
 	);
-	if (shiftSheetContent(sheet, shift))
+	if (shiftSheetContent(sheet, shift, undefined, undefined, deferredTableViews))
 		removeFilterDatabaseName(ctx.workbook, ctx.workbook.sheets.indexOf(sheet));
 }
 
@@ -77,25 +84,30 @@ function shiftAxis(
 	const shift: AxisShift = { axis, at, count: insert ? count : -count };
 	assertInsertFits(sheet, shift);
 	const info: RunInfo = { sheet: s, structural: true };
+	const empty = emptiedTableBodies(sheet, shift);
+	if (empty.size) ctx.arrays?.requireShift(s, shift);
+	// A retained body can require a second, table-width shift. Its inverse
+	// cannot be described by one whole-row shift in history or calculation.
+	const scopes: EditScope[] = empty.size
+		? [{ kind: 'refs' }, { kind: 'sheet', sheet: s }]
+		: [{ kind: 'shift', sheet: s, shift }];
+	if (ctx.workbook.slicers) scopes.push({ kind: 'meta' });
 	// Removing a filter changes row visibility, so SUBTOTAL also needs a fresh calculation.
 	if (
-		!sheet.autoFilter ||
-		(shiftRange(sheet.autoFilter.range, shift) &&
-			!deletesFilterHeaderUp(shift, sheet.autoFilter.range))
+		!empty.size &&
+		(!sheet.autoFilter ||
+			(shiftRange(sheet.autoFilter.range, shift) &&
+				!deletesFilterHeaderUp(shift, sheet.autoFilter.range)))
 	)
 		info.calc = { kind: 'shift', sheet: s, shift };
 	ctx.run(
 		`${insert ? 'Insert' : 'Delete'} ${noun}`,
 		'structure',
-		// A delete can remove a table or its column and, with it, a slicer;
-		// `meta` restores the slicer book and the shift's own snapshot every sheet's frames.
-		[
-			{ kind: 'shift', sheet: s, shift },
-			...(ctx.workbook.slicers ? [{ kind: 'meta' as const }] : []),
-		],
+		scopes,
 		() =>
 			sweepingSlicers(ctx.workbook, () => {
-				applyAxisShift(ctx, sheet, shift);
+				applyAxisShift(ctx, sheet, shift, empty.size ? new Set(empty.keys()) : undefined);
+				if (empty.size) restoreTableBodies(ctx.workbook, sheet, empty);
 				if (insert) inheritFormats(sheet, axis, at, count);
 			}),
 		info,

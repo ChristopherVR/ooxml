@@ -166,7 +166,11 @@ Excel options, interactions or visual details in that area are implemented.
    `columnSort`) and round-trip, a table's sort in its own part (`table.sortState`, patched into
    `xl/tables/tableN.xml`). Data > Reapply re-runs the saved sort (table, filter or sheet) and
    the filter criteria (`edit/sort-reapply.ts`); row and column inserts and deletes move the saved
-   sort's references (`edit/shift-sort-states.ts`, measured against Excel). File > Options >
+   sort's references (`edit/shift-sort-states.ts`, measured against Excel). Deleting all data
+   rows under a surviving table header keeps one blank row and narrows the table's sort keys
+   to that row. Partial header deletion is refused. The expected sort is recorded in
+   `excel-structural-shifts.json`. Native reopen, totals and adjacent content need comparison.
+   File > Options >
    Advanced > Edit Custom Lists adds, edits, deletes and imports lists from cells
    (`backstage/options-custom-lists.ts`). Not done: custom lists persist in browser localStorage
    (`dialogs/custom-lists.ts`, session memory when it is blocked), not a roaming store; hidden

@@ -13,7 +13,7 @@ import { moveViewFilter } from './shift-named-views';
 import { structuredToA1 } from '../formula/structured-to-a1';
 import { renameTableInFormula } from '../formula/table-refs';
 import type { Table, TableColumn, Workbook, Worksheet } from '../model';
-import { shiftTableCells } from './cell-shift';
+import { shiftTableCells } from './shift-band';
 import { writeValue } from './cell-values';
 import { type EditContext, displayText, sheetAt } from './context';
 import type { EditScope } from './history';

@@ -49,6 +49,7 @@ export function shiftSheetContent(
 	shift: AxisShift,
 	band?: Band,
 	pristine?: PristineRules,
+	deferredTableViews?: ReadonlySet<number>,
 ): boolean {
 	const removedFilter =
 		!!sheet.autoFilter && deletesFilterHeaderUp(shift, sheet.autoFilter.range, band);
@@ -128,7 +129,9 @@ export function shiftSheetContent(
 		const range = moveRange({ start: c.address, end: c.address });
 		return range ? [{ ...c, address: range.start }] : [];
 	});
-	sheet.tables = sheet.tables.flatMap((t) => shiftTable(sheet, t, shift, moveRange, !!band));
+	sheet.tables = sheet.tables.flatMap((t) =>
+		shiftTable(sheet, t, shift, moveRange, !!band, deferredTableViews?.has(t.id)),
+	);
 	shiftDataTables(sheet, moveRange);
 	shiftScenarios(sheet, moveRange);
 	for (const report of sheet.carriedPivots ?? [])
@@ -238,6 +241,7 @@ function shiftTable(
 	shift: AxisShift,
 	moveRange: (range: CellRange) => CellRange | undefined,
 	banded: boolean,
+	deferView = false,
 ): Table[] {
 	const old = table.range;
 	const range = moveRange(old);
@@ -248,7 +252,9 @@ function shiftTable(
 		const span = shiftSpan(old.start[axis], old.end[axis], shift, false);
 		if (span) range.end[axis] = span.end;
 	}
-	moveViewFilter(sheet, table.id, old, range, shift);
+	// A whole-body deletion restores the final range before moving named
+	// views, so a temporary header-only span cannot erase their sort levels.
+	if (!deferView) moveViewFilter(sheet, table.id, old, range, shift);
 	if (!range) return [];
 	const next: Table = { ...table, range, columns: [...table.columns] };
 	// Deleting the totals row's own row (or its cells across the table) turns the totals row off.

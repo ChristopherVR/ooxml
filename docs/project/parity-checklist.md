@@ -818,8 +818,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       worksheet filter, Shift Up likewise deletes an explicitly selected single row or only the
       visible rows of a mixed filter-hidden selection; the filter stays active. The body rule does
       not cover table or PivotTable overlaps, all-hidden selections, multi-row selections with
-      manually hidden rows, or selections extending past the filter body. Excel keeps one blank
-      data row in a table (the model's table loses it).
+      manually hidden rows, or selections extending past the filter body. Deleting all body rows
+      under a surviving table header now keeps a blank row and its sort keys. Native reopen,
+      adjoining filtered ranges and mixed totals selections still need comparison
+      (`xlsx/edit/table-body-delete.ts`).
       Left-to-right sorts (`columnSort`) move like plain ranges (not measured).
 
 ### Calculation
