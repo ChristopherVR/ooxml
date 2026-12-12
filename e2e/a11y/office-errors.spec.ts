@@ -1063,7 +1063,7 @@ test('embedded file failures are explained in the open dialog and can be retried
 	});
 	await legacy.click();
 	await expect(page.locator('body')).toHaveAttribute('data-embedded-download-canceled', '');
-	await expect(dialog.getByText('Could not download the embedded file. Try again.')).toHaveCount(0);
+	await expect(message).toHaveText('Could not download the embedded file. Try again.');
 	await expect(page.locator('#workspace-error-panel')).toBeHidden();
 	await legacy.click();
 	await expect(message).toHaveText('Could not download the embedded file. Try again.');

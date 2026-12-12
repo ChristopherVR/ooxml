@@ -498,8 +498,8 @@ async function embeddings() {
 						(await store.create(item.name, item.bytes, {
 							parent: { id: doc.id, path: item.path, revision: doc.revision },
 						}));
-				} catch (error) {
-					if (dialog.open && content.isConnected && (!downloadOnly || error?.name !== 'AbortError'))
+				} catch {
+					if (dialog.open && content.isConnected)
 						feedback.textContent = downloadOnly
 							? 'Could not download the embedded file. Try again.'
 							: 'Could not prepare the embedded file. Try again.';
