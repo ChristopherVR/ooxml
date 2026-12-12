@@ -253,7 +253,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`src/core/email/pdf-render.ts`).
 - [ ] **P1** VBA Macros dialog (`<office-ui-vba-macros-dialog>`): Excel, Word and Visio open
       it from View > Macros and Alt+F8. PowerPoint exposes the same commands in the suite and
-      each standalone binding. Macro Options persistence and stepping are open
+      each standalone binding. Macro Options writes procedure descriptions and Excel keyboard
+      shortcuts. Native reopen and stepping are open
       (`src/ui/src/vba/session/`).
 - [ ] **P1** VBA editor (`<office-ui-vba-editor>`: Project Explorer, highlighted code pane with
       line numbers, Object and Procedure boxes, squiggles and error list, Find and Replace, insert,
@@ -269,8 +270,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       per-document consent from the document, Macros dialog or VBA editor. Excel exposes workbook,
       worksheet and range values with bounded scalar and array edits. Word exposes main-body
       ranges, paragraphs and inline text edits. PowerPoint exposes slides, title placeholders and
-      shape text. Visio exposes drawing pages and shape text. PowerPoint and Visio writes, wider
-      object model coverage and worksheet document-module binding remain open
+      shape text. Visio exposes drawing pages, shape text and selected ShapeSheet cells. Both
+      have editor-backed writes. Excel binds worksheet modules by unique code name. Wider
+      object model coverage and native comparisons remain open
       ([VBA](../shared/vba.md)).
 - [ ] **P2** VBA UserForms (`form` modules) are read, kept and listed, but never shown or run:
       there is no forms runtime and no designer.
@@ -279,8 +281,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `VBScript.RegExp`, and the network are refused in the sandbox (errors 445 and 429) by
       design; macros that depend on them do not run.
 - [ ] **P2** VBA document modules cannot be added, renamed or removed (they follow their sheet or
-      document), the Immediate window runs against a fresh copy of the project (module variables
-      of earlier runs are not seen), `WithEvents` on product objects is not wired, and locked
+      document). Immediate uses live state for direct public standard-module calls with literal
+      arguments and selected scalar reads and writes. Compound expressions and multi-line input
+      still use a fresh program. `WithEvents` on product objects is not wired, and locked
       projects are never unlocked (their macros still run).
 
 ## Excel
@@ -727,8 +730,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       them (EMF replayed through the shared metafile converter, `layout/control-preview.ts`), kept
       with their binary persistence, and the load notice and File > Info say they do not run and
       that the Default view is shown (`excel-sheet-views.xlsx`, `generate-excel-sheet-views.ps1`).
-- [ ] **P2** Named sheet views cannot be switched to, created or edited (the editor shows the
-      Default view), and ActiveX controls never run: their properties and events are not read.
+- [ ] **P2** The Sheet Views dialog can switch, create, rename, update and delete supported
+      views. Unsupported filter types and shared editing still restrict view changes.
+      ActiveX controls never run and their properties and events are not read.
 - [x] **P2** Collaboration does not share filters, panes and views, page setup, protection,
       floating images and drawings or document properties (PivotTables and in-cell pictures are
       shared, see above and Ribbon). Closed: the AutoFilter with its criteria, the saved sort,
@@ -998,7 +1002,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       drawing anchor, the sheet `controlPr` anchor and the VML `x:Anchor`
       (`xlsx/write/form-control-anchor.ts`). Checked against Excel 16 renders and reopened in Excel
       without repair (`excel-shape-effects.xlsx`, `generate-excel-shape-effects.ps1`).
-- [ ] **P1** Form control buttons run no macros, and shapes draw no 3-D bevel, extrusion or
+- [ ] **P1** Form buttons can run an assigned local macro with permission in an editable,
+      unshared workbook. External assignments and ActiveX events remain unavailable.
+      Shapes draw no 3-D bevel, extrusion or
       rotation. Pictures still draw only their drop shadow of these effects. PDF export applies no
       blur or soft-edge filter and leaves out reflections (it says so in its notes).
 - [x] **P1** Page Layout view and Page Break Preview copy, cut, paste and undo through the same

@@ -167,9 +167,17 @@ runaway macro stopped by the deadline, and a Worker refused the network.
 
 ### Immediate window
 
-`runner.immediate(code)` runs statements (`?expr` prints a value) as the body of one procedure
-compiled with the project, against a fresh copy of the program: module variables set by earlier
-runs are not seen. Declarations and code that leaves the procedure are refused.
+`runner.immediate(code)` accepts statements and prints values with `?expr`. A single direct
+call to an unambiguous public Sub or Function in a standard module can use the loaded
+program, including module and Static variables from earlier runs. Arguments must be
+positional literals. For example, after running a macro that changes `Public Count As Long`,
+enter `?Count` to see the value or `Count = 0` to reset it.
+
+The worker makes up to 256 explicitly typed public scalars available this way. Its temporary
+accessor is excluded from the macro list and saved file. Reset clears the running program's
+state. Multiple statements, compound expressions, private variables and other unsupported
+forms still use a fresh copy of the program. They can still edit the open document through
+the same host. Declarations and code that leaves the procedure are refused.
 
 ## VBA in the editors
 
@@ -206,7 +214,12 @@ Numeric collection indexes start at one.
   ending mark. A range captures its positions when created. Assign plain text within one
   paragraph in an editable, non-collaborative document with Track Changes off. The editor applies
   its normal protection and undo rules. [Word Range object](https://learn.microsoft.com/en-us/office/vba/api/word.range)
-- The PowerPoint and Visio object models currently expose reads.
+- Excel worksheet and chart document modules bind by a unique code name. For an Excel add-in,
+  `ThisWorkbook` refers to the add-in. The host does not expose a caller workbook, so it
+  refuses implicit range writes that would otherwise edit the add-in by mistake.
+- In editable sessions, PowerPoint can replace supported shape text, and Visio can replace
+  plain shape text and set supported ShapeSheet cell results. These writes go through the
+  editor's edit and undo commands. A stale object or a document change can stop a write.
 
 ## Remaining features
 

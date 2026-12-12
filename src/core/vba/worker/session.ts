@@ -6,7 +6,7 @@
  */
 import { refsOf, type VbaProgram, type VbaRunResult as InterpResult } from 'vba-interpreter/exec';
 import { createInterpreter } from 'vba-interpreter/interp';
-import { VbaAbort, VbaRuntimeError, type VbaObject } from 'vba-interpreter/runtime';
+import { printValue, VbaAbort, VbaRuntimeError, type VbaObject } from 'vba-interpreter/runtime';
 import {
 	VBA_RUN_PROTOCOL,
 	type VbaHostRequest,
@@ -19,6 +19,7 @@ import {
 import { parsePageMessage } from '../run/validate';
 import type { VbaWireValue } from '../run/wire';
 import { immediateModule } from './immediate';
+import { immediateState, liveImmediateCall, type ImmediateState } from './immediate-state';
 import { ProxyTable } from './proxies';
 import { toValue, toWire } from './values';
 
@@ -35,6 +36,7 @@ interface Loaded {
 	readonly request: VbaLoadRequest;
 	readonly program: VbaProgram;
 	readonly objects: ProxyTable;
+	readonly state?: ImmediateState;
 }
 
 class WorkerSession {
@@ -116,8 +118,8 @@ class WorkerSession {
 		this.#loaded?.program.dispose();
 		this.#loaded = undefined;
 		const objects = new ProxyTable(request.classes, (call) => this.#host(call));
-		const program = this.#compile(request, request.modules, objects);
-		this.#loaded = { request, program, objects };
+		this.#loaded = this.#loadProgram(request, objects);
+		const { program, state } = this.#loaded;
 		this.#post({
 			type: 'loaded',
 			id,
@@ -129,15 +131,38 @@ class WorkerSession {
 				line: d.span.start.line,
 				column: d.span.start.column,
 			})),
-			procedures: program.procedures().map((p) => ({
-				module: p.module,
-				name: p.name,
-				kind: p.kind,
-				isMacro: p.isMacro,
-				...(p.macroName ? { macroName: p.macroName } : {}),
-				canRun: p.canRun,
-			})),
+			procedures: program
+				.procedures()
+				.filter((p) => p.module !== state?.module.name)
+				.map((p) => ({
+					module: p.module,
+					name: p.name,
+					kind: p.kind,
+					isMacro: p.isMacro,
+					...(p.macroName ? { macroName: p.macroName } : {}),
+					canRun: p.canRun,
+				})),
 		});
+	}
+
+	#loadProgram(request: VbaLoadRequest, objects: ProxyTable): Loaded {
+		// The optional accessor is disposable. A project with incompatible names,
+		// types or compile limits must still load exactly as supplied by its host.
+		try {
+			const state = immediateState(request.modules);
+			if (state) {
+				const program = this.#compile(request, [...request.modules, state.module], objects);
+				if (
+					!program.diagnostics.length &&
+					program.procedures().some((p) => p.module === state.module.name && p.canRun)
+				)
+					return { request, program, objects, state };
+				program.dispose();
+			}
+		} catch {
+			// A parser limit here is independent of the original project.
+		}
+		return { request, objects, program: this.#compile(request, request.modules, objects) };
 	}
 
 	#compile(
@@ -239,6 +264,14 @@ class WorkerSession {
 				result: { status: 'compile', ok: false, error: { number: 0, description: module.error } },
 			});
 			return;
+		}
+		const call = liveImmediateCall(module.module, loaded.program, loaded.state);
+		if (call) {
+			return this.#run(id, async (program) => {
+				const { value, ...result } = await program.run(call.name, call.args);
+				if (call.print && result.ok && value !== undefined) this.#debug(printValue(value));
+				return result;
+			});
 		}
 		const program = this.#compile(
 			loaded.request,

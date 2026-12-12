@@ -174,8 +174,9 @@ export class VbaRunner {
 	}
 
 	/**
-	 * Runs Immediate window code (`?expr` prints a value) against a fresh copy of the project:
-	 * module variables of earlier runs are not seen.
+	 * Direct calls to public standard-module procedures with literal arguments and simple
+	 * public scalar reads and writes use the loaded session. More complex statements run
+	 * in a fresh copy of the project. `?expr` prints a value.
 	 */
 	immediate(code: string): Promise<VbaRunResult> {
 		return this.#serial(
