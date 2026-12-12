@@ -2,6 +2,7 @@ import type { BinaryChange } from '../binary-changes';
 import type { CellValue } from '../model';
 import { RT } from './ids';
 import { rkNumber } from './sheet';
+import type { BinaryPackage } from './source';
 import { binaryErrorCode, formulaRecord, ordinaryFormulaHeader } from './write-formula';
 import { type SharedStringEdits, wideStringRecord } from './write-strings';
 
@@ -68,10 +69,14 @@ function scalarRecord(type: number, cell: Uint8Array, value: CellValue): Uint8Ar
 	return bytes;
 }
 
-export function newCellRecord(header: Uint8Array, edit: BinaryChange): Uint8Array {
+export function newCellRecord(
+	header: Uint8Array,
+	edit: BinaryChange,
+	sheets: BinaryPackage['formulaSheets'],
+): Uint8Array {
 	return edit.formula === undefined
 		? scalarRecord(RT.cellBlank, header, edit.value)
-		: formulaRecord(header, edit.formula, edit.value);
+		: formulaRecord(header, edit.formula, edit.value, sheets);
 }
 
 /** An undecoded formula may look exactly like an ordinary value in the grid.
@@ -82,8 +87,10 @@ export function replaceCellRecord(
 	data: Uint8Array,
 	edit: BinaryChange,
 	strings: SharedStringEdits,
+	sheets: BinaryPackage['formulaSheets'],
 ): Uint8Array | undefined {
-	if (edit.replacesFormula) return newCellRecord(ordinaryFormulaHeader(type, data, part), edit);
+	if (edit.replacesFormula)
+		return newCellRecord(ordinaryFormulaHeader(type, data, part), edit, sheets);
 	if (type === RT.cellRString) {
 		if (edit.formula !== undefined) refuse();
 		return strings.inline(part, data, edit);
@@ -99,5 +106,5 @@ export function replaceCellRecord(
 	}
 	return edit.formula === undefined
 		? scalarRecord(type, header, edit.value)
-		: formulaRecord(header, edit.formula, edit.value);
+		: formulaRecord(header, edit.formula, edit.value, sheets);
 }

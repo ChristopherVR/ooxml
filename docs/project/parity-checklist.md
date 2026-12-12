@@ -629,8 +629,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       ownership of the parts it patches, including the shared strings and row indexes.
       Ordinary formulas with cached scalar results can be added or changed. Dependency edits
       discard an exclusively owned `calcChain.bin` cache so Excel can rebuild it.
-      The writer supports same-sheet arithmetic, comparisons
-      and selected functions. Shared, array, table and cross-sheet formula authoring,
+      The writer supports arithmetic, comparisons, selected functions and whole rows
+      and columns in aggregates. Cross-sheet cells and ranges reuse existing local
+      `BrtExternSheet` entries. New sheet links, shared, array and table formula authoring,
       nonstandard calculation chain locations and native reopen checks remain open.
       Converted copies can omit records or use cached values for undecoded formulas.
 - [ ] **P1** OpenDocument reads and writes packaged `.ods` and flat `.fods`. Both include supported

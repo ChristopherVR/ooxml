@@ -234,8 +234,11 @@ Excel options, interactions or visual details in that area are implemented.
     insert, change or clear ordinary formulas. It removes the workbook's optional
     `calcChain.bin` on a formula edit if the cache is unambiguous and has no other owners.
     New expressions require a cached scalar result. They support constants, arithmetic,
-    comparisons, same-sheet cell references, ranges in aggregates such as SUM and
-    selected functions such as ABS and ROUND. Grouped formulas and edits to formulas
+    comparisons, cell references, ranges and whole rows or columns in aggregates such
+    as SUM and selected functions such as ABS and ROUND. References to other worksheets
+    can reuse an existing local `BrtExternSheet` entry. A reference spanning multiple
+    tabs requires an aggregate and a range of readable worksheets. The writer refuses
+    new links and external workbook references. Grouped formulas and edits to formulas
     inside tables are refused. Native comparisons remain open. Unsupported edits need a
     separate converted copy. Conversion can omit unsupported features and use cached results
     for formulas that cannot be decoded. Keep the original file.

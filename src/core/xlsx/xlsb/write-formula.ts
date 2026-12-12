@@ -5,6 +5,7 @@ import type { CellValue } from '../model';
 import { functionInfo } from './functions';
 import { RT } from './ids';
 import { Cursor, MAX_COL, MAX_ROW } from './records';
+import type { BinaryPackage } from './source';
 import { binaryRecord } from './write-record';
 import { writeWide } from './write-rich-string';
 
@@ -73,7 +74,7 @@ function column(at: RefCorner): number {
 
 /** [MS-XLSB] CellParsedFormula. Plain cell formulas store the target row and
  * column even for relative references. Only shared formulas use offsets. */
-function tokens(text: string): Uint8Array {
+function tokens(text: string, sheets: BinaryPackage['formulaSheets']): Uint8Array {
 	if (!text || text.length > 8192 || /[\uD800-\uDFFF]/u.test(text)) refuse();
 	const out: number[] = [];
 	const word = (n: number) => out.push(n & 255, (n >>> 8) & 255);
@@ -109,19 +110,30 @@ function tokens(text: string): Uint8Array {
 				for (let i = 0; i < node.value.length; i++) word(node.value.charCodeAt(i));
 				return;
 			case 'ref': {
-				if (node.prefix || node.spill || !node.ref) refuse();
+				if (node.spill || !node.ref) refuse();
 				const { kind, start, end } = node.ref;
+				const cell = kind === 'cell';
+				if (!cell && (!reference || end.row < start.row || end.col < start.col)) refuse();
+				if (node.prefix) {
+					const { sheet, sheet2, book } = node.prefix;
+					if (book !== undefined || !sheet || (sheet2 !== undefined && (!reference || !sheet2)))
+						refuse();
+					const key = sheet2 === undefined ? sheet : `${sheet}:${sheet2}`;
+					// PtgRef3d / PtgArea3d store the XTI index, never the sheet ID.
+					out.push(cell ? (reference ? 0x3a : 0x5a) : 0x3b);
+					word(sheets?.get(key.toLowerCase()) ?? refuse());
+				} else out.push(cell ? (reference ? 0x24 : 0x44) : 0x25);
 				if (kind === 'cell') {
-					out.push(reference ? 0x24 : 0x44);
 					row(start.row);
 					word(column(start));
 				} else {
-					if (!reference || kind !== 'area' || end.row < start.row || end.col < start.col) refuse();
-					out.push(0x25);
 					row(start.row);
 					row(end.row);
-					word(column(start));
-					word(column(end));
+					// Whole columns have fixed row bounds, whole rows fixed columns.
+					const fixed =
+						kind === 'cols' ? { rowAbs: true } : kind === 'rows' ? { colAbs: true } : {};
+					word(column({ ...start, ...fixed }));
+					word(column({ ...end, ...fixed }));
 				}
 				return;
 			}
@@ -187,9 +199,14 @@ export function ordinaryFormulaHeader(type: number, bytes: Uint8Array, part: str
 
 /** BrtFmla* requires a cache of the declared type. Do not make up a result
  * for a pending formula in a workbook with manual calculation. */
-export function formulaRecord(cell: Uint8Array, text: string, value: CellValue): Uint8Array {
+export function formulaRecord(
+	cell: Uint8Array,
+	text: string,
+	value: CellValue,
+	sheets: BinaryPackage['formulaSheets'],
+): Uint8Array {
 	if (cell.length !== 8 || value === null) refuse();
-	const code = tokens(text);
+	const code = tokens(text, sheets);
 	const type =
 		typeof value === 'string'
 			? RT.fmlaString

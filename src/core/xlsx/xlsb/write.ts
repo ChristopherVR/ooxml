@@ -81,6 +81,7 @@ function patchSheet(
 	strings: SharedStringEdits,
 	records: CellRecordChanges,
 	styles: Styles | undefined,
+	sheets: BinaryPackage['formulaSheets'],
 	layout?: LayoutEdits,
 ): void {
 	const seen = new Set<number>();
@@ -101,7 +102,7 @@ function patchSheet(
 			const blank = new Uint8Array(8);
 			new DataView(blank.buffer).setUint32(0, edit.col, true);
 			applyStyle(blank, edit, styles);
-			return newCellRecord(blank, edit);
+			return newCellRecord(blank, edit, sheets);
 		},
 		edits,
 		!input.some(({ type }) => cellRecord(type)),
@@ -157,7 +158,7 @@ function patchSheet(
 			seen.add(key);
 			continue;
 		}
-		const replacement = replaceCellRecord(part, type, data, edit, strings);
+		const replacement = replaceCellRecord(part, type, data, edit, strings, sheets);
 		if (replacement) records.replace(start, offset, replacement);
 		seen.add(key);
 	}
@@ -285,6 +286,7 @@ export async function writeBinaryPackage(
 			strings,
 			records,
 			styles,
+			source.formulaSheets,
 			layout.get(path),
 		);
 		resized.set(path, records);

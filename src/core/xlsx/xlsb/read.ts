@@ -27,7 +27,7 @@ import { decodeFormula, type FormulaContext } from './formula';
 import { XlsbError } from './records';
 import { readSheet, type SheetReport } from './sheet';
 import { readSharedStrings } from './strings';
-import { rememberBinaryPackage, worksheetIndexes } from './source';
+import { formulaSheetIndexes, rememberBinaryPackage, worksheetIndexes } from './source';
 import { readStyles } from './styles';
 import { BinaryTables } from './tables';
 import { isLocalXti, readBook, xtiPrefix, type XlsbBook } from './workbook';
@@ -461,6 +461,7 @@ export async function readBinaryWorkbook(
 			limits: resolved,
 			main: bookPart,
 			worksheets: worksheetParts,
+			formulaSheets: formulaSheetIndexes(book, sheetIndex, worksheetParts),
 			chartSheets: chartSheetParts,
 			tabPositions: sheetIndex,
 			xfMap: styles.xfMap,

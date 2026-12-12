@@ -5,6 +5,7 @@ import type { Workbook } from '../model';
 import type { XlsxLoadLimits } from '../read/limits';
 import type { VbaProjectModel } from '../../vba/project';
 import type { SourceIndex } from '../read/source-index';
+import type { XlsbBook } from './workbook';
 
 interface BinaryPackage {
 	original: Uint8Array;
@@ -12,6 +13,8 @@ interface BinaryPackage {
 	main: string;
 	strings?: string;
 	worksheets: ReadonlyMap<number, string>;
+	/** Existing local BrtExternSheet slots, indexed by case-folded A1 sheet prefix. */
+	formulaSheets?: ReadonlyMap<string, number>;
 	chartSheets?: ReadonlyMap<number, string>;
 	/** Original tab position to projected sheet index. Some macro and dialog sheets are opaque. */
 	tabPositions?: ReadonlyMap<number, number>;
@@ -21,6 +24,49 @@ interface BinaryPackage {
 	styles?: string;
 	/** Absent on a sheet without an index, null if ownership cannot be established. */
 	indexes: ReadonlyMap<string, string | null>;
+}
+
+/** BrtExternSheet refers to original tabs, unlike projected worksheet indexes.
+ * A range may not cross a skipped macro sheet, chart or unresolved tab. */
+export function formulaSheetIndexes(
+	book: XlsbBook,
+	positions: ReadonlyMap<number, number>,
+	worksheets: ReadonlyMap<number, string>,
+): ReadonlyMap<string, number> {
+	const indexes = new Map<string, number>();
+	if (!book.xti.length) return indexes;
+	const names = book.sheets.map(({ name }) => (name.length <= 31 ? name.toLowerCase() : ''));
+	const seen = new Set<string>();
+	const duplicate = new Set<string>();
+	for (const name of names) {
+		if (seen.has(name)) duplicate.add(name);
+		seen.add(name);
+	}
+	const skipped = [0];
+	for (const [position, name] of names.entries()) {
+		const tab = positions.get(position);
+		const valid =
+			name &&
+			!duplicate.has(name) &&
+			!/[:[\]]/u.test(name) &&
+			tab !== undefined &&
+			worksheets.has(tab);
+		skipped.push(skipped[position]! + (valid ? 0 : 1));
+	}
+	for (const [slot, { link, first, last }] of book.xti.entries()) {
+		if (slot >= 0xffff) break;
+		if (
+			book.links[link] !== 'self' ||
+			first < 0 ||
+			last < first ||
+			last >= names.length ||
+			skipped[first] !== skipped[last + 1]
+		)
+			continue;
+		const key = first === last ? names[first]! : `${names[first]}:${names[last]}`;
+		if (!indexes.has(key)) indexes.set(key, slot);
+	}
+	return indexes;
 }
 
 export function worksheetIndexes(source: SourceIndex, sheets: Iterable<string>) {
