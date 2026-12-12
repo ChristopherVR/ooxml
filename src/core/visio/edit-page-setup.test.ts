@@ -63,13 +63,33 @@ describe('page setup cells', () => {
 		expect(xml).toContain('N="DrawingScaleType" V="3"');
 	});
 
-	it('refuses a scale change that page-dependent formulas would need to follow', async () => {
+	it('recalculates the page-dependent formulas a scale change reaches', async () => {
 		const bytes = await fixture({
 			pages: [
 				{
 					id: '0',
 					pageCells: fixed,
 					contents: `<Shapes>${shape('1', cell('PinX', 1) + cell('Width', 1, 'ThePage!DrawingScale'))}</Shapes>`,
+				},
+			],
+		});
+		const saved = await editVsdx(bytes, [
+			{ type: 'set-page-setup', pageId: '0', scale: { page: 1, drawing: 12 } },
+		]);
+		expect(saved.changedParts).toEqual(['visio/pages/page1.xml', 'visio/pages/pages.xml']);
+		expect(
+			await (await JSZip.loadAsync(saved.bytes)).file('visio/pages/page1.xml')!.async('string'),
+		).toContain('<Cell N="Width" V="12" F="ThePage!DrawingScale"/>');
+		expect(await pagesXml(saved.bytes)).toContain('<Cell N="DrawingScale" V="12" U="IN"/>');
+	});
+
+	it('refuses a scale change a dynamic page-dependent formula reads', async () => {
+		const bytes = await fixture({
+			pages: [
+				{
+					id: '0',
+					pageCells: fixed,
+					contents: `<Shapes>${shape('1', cell('PinX', 1) + cell('Width', 1, 'INDIRECT(&quot;ThePage!DrawingScale&quot;)'))}</Shapes>`,
 				},
 			],
 		});

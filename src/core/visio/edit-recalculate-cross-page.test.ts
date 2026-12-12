@@ -48,7 +48,7 @@ const drawing = () =>
 							'User',
 							user('Page', 8.5, 'ThePage!PageWidth') +
 								user('Doc', 6, 'TheDoc!User.Base+1') +
-								user('Named', 8.5, 'Pages[Page 1]!ThePage!PageWidth') +
+								lengthUser('Named', 8.5, 'Pages[Page 1]!ThePage!PageWidth') +
 								'<Row N="Chain"><Cell N="Value" V="12" U="DL" F="Width*2"/></Row>',
 						),
 				)}</Shapes>`,
@@ -88,10 +88,31 @@ describe('cross-page and document formulas follow an edit', () => {
 });
 
 describe('page cells another page reads', () => {
-	it('refuses a page resize that a Pages[...]!ThePage! reader depends on', async () => {
+	it('refreshes a Pages[...]!ThePage! reader when that page is resized', async () => {
+		const saved = await editVsdx(await drawing(), [
+			{ type: 'set-page-size', pageId: '0', width: 9, height: 11 },
+		]);
+		const second = await values(saved.bytes, 'visio/pages/page2.xml');
+		expect(second.get('Pages[Page 1]!ThePage!PageWidth')).toBe('9');
+		// The second page's own width is unchanged, so its local reader keeps its cache.
+		expect(second.get('ThePage!PageWidth')).toBe('8.5');
+		expect(saved.changedParts).toEqual(['visio/pages/page2.xml', 'visio/pages/pages.xml']);
+	});
+	it('refuses a page resize whose reader cache has no length unit', async () => {
+		const bytes = await JSZip.loadAsync(await drawing());
+		const part = 'visio/pages/page2.xml';
+		bytes.file(
+			part,
+			(await bytes.file(part)!.async('string')).replace(
+				'<Cell N="Value" V="8.5" U="DL" F="Pages[Page 1]!ThePage!PageWidth"/>',
+				'<Cell N="Value" V="8.5" F="Pages[Page 1]!ThePage!PageWidth"/>',
+			),
+		);
 		await expect(
-			editVsdx(await drawing(), [{ type: 'set-page-size', pageId: '0', width: 9, height: 11 }]),
-		).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_PAGE_SIZE_DEPENDENCY' });
+			editVsdx(await bytes.generateAsync({ type: 'uint8array' }), [
+				{ type: 'set-page-size', pageId: '0', width: 9, height: 11 },
+			]),
+		).rejects.toMatchObject({ code: 'EDIT_FORMULA_UNIT' });
 	});
 });
 

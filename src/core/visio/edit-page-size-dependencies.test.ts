@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import JSZip from 'jszip';
 import { editVsdx } from './edit';
 import { fixture, cell, shape } from './test-fixtures';
 
@@ -8,24 +9,33 @@ const pageCells =
 	cell('DrawingResizeType', 0) +
 	cell('PageScale', 1) +
 	cell('DrawingScale', 1);
-it.each(['Page.1', '[x]', 'A+B', 'Foo(1)'])(
-	'keeps literal other-page names independent: %s',
-	async (name) => {
-		const bytes = await fixture({
-			pages: [
-				{
-					id: '0',
-					contents: `<Shapes>${shape('1', cell('PinX', 1, `Pages[${name}]!ThePage!PageWidth`))}</Shapes>`,
-					pageCells,
-				},
-				{ id: '1', contents: '<Shapes/>', attributes: `NameU="${name}"`, pageCells },
-			],
-		});
-		expect((await editVsdx(bytes, [command])).changedParts).toEqual(['visio/pages/pages.xml']);
-	},
-);
-it.each(['Page.1', '[x]', 'A+B', 'Foo(1)'])(
-	'does not mask literal target-page names: %s',
+const otherPage = (name: string, qualifier: string) =>
+	fixture({
+		pages: [
+			{
+				id: '0',
+				contents: `<Shapes>${shape('1', cell('PinX', 1, `Pages[${qualifier}]!ThePage!PageWidth`))}</Shapes>`,
+				pageCells,
+			},
+			{ id: '1', contents: '<Shapes/>', attributes: `NameU="${name}"`, pageCells },
+		],
+	});
+it.each([
+	['Page.1', 'Page.1'],
+	['[x]', "'[x]'"],
+	['A+B', 'A+B'],
+	['Foo(1)', 'Foo(1)'],
+])('keeps literal other-page names independent: %s', async (name, qualifier) => {
+	const bytes = await otherPage(name, qualifier);
+	expect((await editVsdx(bytes, [command])).changedParts).toEqual(['visio/pages/pages.xml']);
+});
+it('refuses an unquoted bracketed page name the qualifier reader cannot read', async () => {
+	await expect(editVsdx(await otherPage('[x]', '[x]'), [command])).rejects.toMatchObject({
+		code: 'EDIT_UNSUPPORTED_PAGE_SIZE_DEPENDENCY',
+	});
+});
+it.each(['Page.1', 'A+B', 'Foo(1)'])(
+	'refreshes formulas that read literal target-page names: %s',
 	async (name) => {
 		const bytes = await fixture({
 			pages: [
@@ -36,11 +46,30 @@ it.each(['Page.1', '[x]', 'A+B', 'Foo(1)'])(
 				},
 			],
 		});
-		await expect(editVsdx(bytes, [command])).rejects.toMatchObject({
-			code: 'EDIT_UNSUPPORTED_PAGE_SIZE_DEPENDENCY',
-		});
+		const saved = await editVsdx(bytes, [command]);
+		expect(saved.changedParts).toEqual(['visio/pages/page2.xml', 'visio/pages/pages.xml']);
+		const page = await (
+			await JSZip.loadAsync(saved.bytes)
+		)
+			.file('visio/pages/page2.xml')!
+			.async('string');
+		expect(page).toContain(`<Cell N="Width" V="6.25" F="Pages[${name}]!ThePage!PageWidth"/>`);
 	},
 );
+it('refuses a target-page reference whose bracketed name the qualifier reader cannot read', async () => {
+	const bytes = await fixture({
+		pages: [
+			{ id: '0', contents: '<Shapes/>', attributes: 'NameU="[x]"', pageCells },
+			{
+				id: '1',
+				contents: `<Shapes>${shape('1', cell('Width', 1, 'Pages[[x]]!ThePage!PageWidth'))}</Shapes>`,
+			},
+		],
+	});
+	await expect(editVsdx(bytes, [command])).rejects.toMatchObject({
+		code: 'EDIT_UNSUPPORTED_PAGE_SIZE_DEPENDENCY',
+	});
+});
 it('does not mask case-folded aliases shared by target and independent page names', async () => {
 	const bytes = await fixture({
 		pages: [

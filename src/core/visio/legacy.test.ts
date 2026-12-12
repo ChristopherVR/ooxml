@@ -33,6 +33,8 @@ function drawing(
 						masterPageId: 0xffffffff,
 						masterShapeId: 0xffffffff,
 						unsupportedGeometry: false,
+						// Empty: the flat move/line rows below stand for the one stored section.
+						geometrySections: [],
 						text: 'Hello <script> & world\n',
 						transform: {
 							pinX: 2,
@@ -120,7 +122,7 @@ describe('legacy VSD scene adapter', () => {
 		{ masterPageId: undefined },
 		{ masterShapeId: undefined },
 		{ unsupportedGeometry: true },
-		{ geometry: [] },
+		{ geometry: [], text: '' },
 		{ transform: undefined },
 		{ coordinateSpace: 'page-local' },
 		{ transformCoordinateSpace: 'page-local' },
@@ -137,8 +139,18 @@ describe('legacy VSD scene adapter', () => {
 			expect(() => normalizeLegacyVsd(drawing({}, page))).toThrow('dimensions');
 		},
 	);
-	it.each([undefined, 0, 2])('refuses unresolved/scaled page coordinates %s', (scale) => {
+	it('keeps a text-only shape without stored geometry', () => {
+		const shape = normalizeLegacyVsd(drawing({ geometry: [] })).pages[0]!.shapes[0]!;
+		expect(shape.geometry).toEqual([]);
+		expect(shape.text.plainText).toBe('Hello <script> & world\n');
+	});
+	it.each([undefined, 0, -1, NaN])('refuses unresolved page drawing scale %s', (scale) => {
 		expect(() => normalizeLegacyVsd(drawing({}, { scale }))).toThrow('drawing scale');
+	});
+	it('maps a scaled page to physical page size and records the drawing scale', () => {
+		const page = normalizeLegacyVsd(drawing({}, { scale: 2 })).pages[0]!;
+		expect(page).toMatchObject({ width: 16, height: 22, drawingToPageScale: 2 });
+		expect(normalizeLegacyVsd(drawing()).pages[0]).not.toHaveProperty('drawingToPageScale');
 	});
 	it('bounds geometry/text/diagnostics and rejects invalid limits', () => {
 		expect(() => normalizeLegacyVsd(drawing(), { maxGeometryCommands: 1 })).toThrow(

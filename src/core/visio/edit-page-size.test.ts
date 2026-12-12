@@ -122,8 +122,24 @@ describe('fixed drawing-page size', () => {
 		expect(saved.changedParts).toEqual([]);
 		expect(saved.bytes).toEqual(bytes);
 	});
-	it.each(['ThePage!PageWidth/2', 'PageHeight/2', 'INDIRECT(&quot;ThePage!PageWidth&quot;)'])(
-		'refuses affected or dynamic local dependency %s',
+	it('refreshes a resolvable local page dependency', async () => {
+		const saved = await editVsdx(
+			await source(
+				undefined,
+				`<Shapes>${shape('1', cell('PinX', 1, 'ThePage!PageWidth/2'))}</Shapes>`,
+			),
+			[command],
+		);
+		expect(saved.changedParts).toEqual(['visio/pages/page1.xml', 'visio/pages/pages.xml']);
+		const page = await (
+			await JSZip.loadAsync(saved.bytes)
+		)
+			.file('visio/pages/page1.xml')!
+			.async('string');
+		expect(page).toContain('<Cell N="PinX" V="3.125" F="ThePage!PageWidth/2"/>');
+	});
+	it.each(['PageHeight/2', 'INDIRECT(&quot;ThePage!PageWidth&quot;)'])(
+		'refuses unresolvable or dynamic local dependency %s',
 		async (formula) => {
 			await expect(
 				editVsdx(
@@ -148,7 +164,7 @@ describe('fixed drawing-page size', () => {
 			).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_PAGE_SIZE_DEPENDENCY' });
 		},
 	);
-	it('refuses static cross-page references and unknown formula-bearing Visio metadata', async () => {
+	it('refreshes static cross-page references and refuses unknown formula-bearing Visio metadata', async () => {
 		const bytes = await fixture({
 			pages: [
 				{ id: '0', contents, pageCells: fixed + scales() },
@@ -158,9 +174,14 @@ describe('fixed drawing-page size', () => {
 				},
 			],
 		});
-		await expect(editVsdx(bytes, [command])).rejects.toMatchObject({
-			code: 'EDIT_UNSUPPORTED_PAGE_SIZE_DEPENDENCY',
-		});
+		const saved = await editVsdx(bytes, [command]);
+		expect(saved.changedParts).toEqual(['visio/pages/page2.xml', 'visio/pages/pages.xml']);
+		const other = await (
+			await JSZip.loadAsync(saved.bytes)
+		)
+			.file('visio/pages/page2.xml')!
+			.async('string');
+		expect(other).toContain('<Cell N="Width" V="6.25" F="Pages[Page 1]!ThePage!PageWidth"/>');
 		const zip = await JSZip.loadAsync(await source());
 		zip.file('visio/custom.xml', '<Extra><Value F="ThePage!PageWidth"/></Extra>');
 		await expect(

@@ -1,4 +1,4 @@
-import { attribute } from './sheet';
+import { attribute, children } from './sheet';
 import { editableVisioPageRoots } from './edit-page-roots';
 import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
 import { analyzeVisioFormula, type VisioFormulaReference } from './formula';

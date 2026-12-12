@@ -66,10 +66,24 @@ describe('Edit Master on a drawing master', () => {
 		expect((await parseVsdx(result.bytes)).pages[0]!.shapes[0]!.text.plainText).toBe('Step');
 	});
 
-	it('refuses to resize a master whose instances take their size from it', async () => {
-		await expect(editVsdx(await drawing(), [edit({ width: 3 })])).rejects.toThrow(
-			/take their size from this master/,
-		);
+	it('resizes a master and the instances that take their size from it', async () => {
+		const result = await editVsdx(await drawing(), [edit({ width: 3 })]);
+		expect(result.changedParts).toEqual(['visio/pages/page1.xml', 'visio/masters/master1.xml']);
+		const xml = await masterXml(result.bytes);
+		expect(xml).toContain('<Cell N="Width" V="3" U="IN"/>');
+		expect(xml).toContain('<Cell N="LocPinX" V="1.5" F="Width*0.5"/>');
+		const page = await (
+			await JSZip.loadAsync(result.bytes)
+		)
+			.file('visio/pages/page1.xml')!
+			.async('string');
+		// The instance keeps inheriting its size, with refreshed caches, at the same position.
+		expect(page).toContain('<Cell N="Width" V="3" U="IN" F="Inh"/>');
+		expect(page).toContain('<Cell N="LocPinX" V="1.5" U="IN" F="Inh"/>');
+		expect(page).toContain('<Cell N="PinX" V="2"/>');
+		const shape = (await parseVsdx(result.bytes)).pages[0]!.shapes[0]!;
+		expect(shape.width).toBe(3);
+		expect(shape.height).toBe(0.75);
 	});
 
 	it('refuses a mixed transaction and invalid formats', async () => {
@@ -122,7 +136,7 @@ describe('master format helpers', () => {
 
 	it('refuses a size change a cell computes in a way it cannot follow', () => {
 		expect(() => applyVisioMasterFormat(shape(), document, { width: 2 })).toThrow(
-			/Width\+User\.Pad/,
+			/computes odd with a formula this editor cannot evaluate/i,
 		);
 	});
 

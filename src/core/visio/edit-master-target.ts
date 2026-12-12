@@ -8,6 +8,9 @@ import type { VisioPackage } from './package';
 import { fail } from './package-common';
 import { attribute, child, children } from './sheet';
 
+const MASTER_RELATIONSHIP = 'http://schemas.microsoft.com/visio/2010/relationships/master';
+const PAGE_RELATIONSHIP = 'http://schemas.microsoft.com/visio/2010/relationships/page';
+
 /** Two entries can share a relationship id, or separate relationships can
  * point at the same master. Neither permits changing just the selected one. */
 export async function requireMasterOwner(
@@ -28,15 +31,23 @@ export async function requireMasterOwner(
 		)
 			fail('UNSUPPORTED_EDIT_PACKAGE', 'Another master entry uses this master part.');
 	}
+	const pages = new Set<string>();
+	const users: { source: string; type: string }[] = [];
 	for (const source of ['', ...parts.keys()]) {
 		check();
 		if (!parts.has(relationshipsPartFor(source))) continue;
 		for (const rel of (await pkg.relationships(source)).values()) {
-			if (rel.mode === 'External' || rel.target !== path) continue;
-			if (source !== index || rel.id !== id)
-				fail('UNSUPPORTED_EDIT_PACKAGE', 'Another part uses this master part.');
+			if (rel.mode === 'External') continue;
+			if (rel.type === PAGE_RELATIONSHIP) pages.add(rel.target);
+			if (rel.target !== path || (source === index && rel.id === id)) continue;
+			users.push({ source, type: rel.type });
 		}
 	}
+	// A page's master relationship records that its instances use the master; Visio
+	// writes one for every page with an instance, and the edit updates those instances.
+	for (const user of users)
+		if (user.type !== MASTER_RELATIONSHIP || !pages.has(user.source))
+			fail('UNSUPPORTED_EDIT_PACKAGE', 'Another part uses this master part.');
 }
 
 function unsupported(): never {

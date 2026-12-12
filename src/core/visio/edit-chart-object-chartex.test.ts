@@ -199,6 +199,10 @@ describe('embedded ChartEx workbooks in Visio', () => {
 		const sourceZip = await JSZip.loadAsync(fullWorkbook);
 		const chartExXml = await sourceZip.file('xl/charts/chartEx1.xml')!.async('string');
 		const standalone = new JSZip();
+		// Insertion admits only a real workbook package: keep its content types and main part,
+		// but no workbook relationships, so no worksheet drawing leads to the chart.
+		for (const path of ['[Content_Types].xml', 'xl/workbook.xml'])
+			standalone.file(path, await sourceZip.file(path)!.async('string'));
 		standalone.file('xl/charts/chartEx1.xml', chartExXml);
 		const themeFile = sourceZip.file('xl/theme/theme1.xml');
 		if (themeFile) standalone.file('xl/theme/theme1.xml', await themeFile.async('string'));

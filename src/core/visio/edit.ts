@@ -750,7 +750,7 @@ async function runTransaction(
 			roots,
 			[...parts.values()].reduce((sum, bytes) => sum + bytes.length, 0),
 		);
-		for (const [pageId, root] of roots) {
+		for (const [pageId] of roots) {
 			const ids = new Set(
 				geometryCommands
 					.filter((command) => command.type === 'create-text-box' && command.pageId === pageId)
