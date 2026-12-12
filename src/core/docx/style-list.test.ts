@@ -34,3 +34,13 @@ it('lists styles as Word 16 does: hidden ones out, by priority, aliases shown', 
 		'Quick',
 	]);
 });
+
+it.each([
+	['CommentText', 'annotation text', 'Comment Text'],
+	['CommentReference', 'annotation reference', 'Comment Reference'],
+	['CommentSubject', 'annotation subject', 'Comment Subject'],
+])('displays %s under its native Word name only if built in', (id, name, display) => {
+	expect(styleDisplayName({ id, name })).toBe(display);
+	expect(styleDisplayName({ id, name, aliases: 'Alt' })).toBe(display + ',Alt');
+	expect(styleDisplayName({ id, name, customStyle: true })).toBe(name);
+});

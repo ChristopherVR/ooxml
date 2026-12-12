@@ -1867,6 +1867,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P3** Date, Signature, Envelope Address and Envelope Return materialize on first apply.
       Envelope Address keeps Word's frame definition in the saved style; layout of that frame
       in the editor and PDF export is not verified here.
+- [x] **P3** Normal Indent, Comment Subject and Placeholder Text materialize with Word 16's
+      native definitions. Normal Indent keeps its half-inch indent, Comment Subject keeps its
+      linked and next styles, and Placeholder Text stays semi-hidden without unhide-on-use.
 - [ ] **P3** Built-in styles other than those captured are not offered until a document defines
       them. Remaining groups include numbered and bulleted list styles and other legacy styles.
       List definitions also need numbering, not just style XML.

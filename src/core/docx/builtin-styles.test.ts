@@ -298,3 +298,76 @@ it.each([
 		);
 	},
 );
+
+it('materializes Normal Indent with the native half-inch left indent', async () => {
+	const loaded = await opened(NORMAL);
+	const catalogs = stylesForApply(loaded.model, undefined, 'NormalIndent');
+	expect(catalogs?.paragraphStyles?.styles.NormalIndent).toMatchObject({ basedOn: 'Normal' });
+	if (!catalogs) throw new Error('Expected Normal Indent');
+	Object.assign(loaded.model, catalogs);
+	loaded.model.blocks = [
+		{ type: 'paragraph', id: 'p', style: 'NormalIndent', runs: [{ text: 'Sample' }] },
+	];
+	const saved = await loaded.save();
+	const zip = await JSZip.loadAsync(saved);
+	const xml = await zip.file('word/styles.xml')!.async('string');
+	expect(xml).toContain(BUILTIN_STYLE_DEFINITIONS['Normal Indent']!.xml[0]);
+	expect((await loadDocx(saved)).model.blocks[0]).toMatchObject({
+		type: 'paragraph',
+		style: 'NormalIndent',
+	});
+});
+
+it('materializes Comment Subject with its native linked and next styles', async () => {
+	const loaded = await opened(NORMAL);
+	const catalogs = stylesForApply(loaded.model, undefined, 'CommentSubject');
+	expect(catalogs?.paragraphStyles?.styles.CommentSubject).toMatchObject({
+		name: 'annotation subject',
+		basedOn: 'CommentText',
+		next: 'CommentText',
+	});
+	expect(catalogs?.paragraphStyles?.styles.CommentText?.semiHidden).toBe(true);
+	expect(catalogs?.characterStyles?.styles.CommentSubjectChar).toMatchObject({
+		basedOn: 'CommentTextChar',
+		linkedStyle: 'CommentSubject',
+	});
+	if (!catalogs) throw new Error('Expected Comment Subject');
+	Object.assign(loaded.model, catalogs);
+	loaded.model.blocks = [
+		{ type: 'paragraph', id: 'p', style: 'CommentSubject', runs: [{ text: 'Sample' }] },
+	];
+	const saved = await loaded.save();
+	const zip = await JSZip.loadAsync(saved);
+	const xml = await zip.file('word/styles.xml')!.async('string');
+	for (const style of BUILTIN_STYLE_DEFINITIONS['Comment Subject']!.xml)
+		expect(xml).toContain(style);
+	const reopened = await loadDocx(saved);
+	expect(reopened.model.blocks[0]).toMatchObject({ style: 'CommentSubject' });
+	expect(reopened.model.paragraphStyles?.styles.CommentSubject?.next).toBe('CommentText');
+});
+
+it('keeps native Placeholder Text semi-hidden on application, save and reopen', async () => {
+	const loaded = await opened(NORMAL);
+	const priorIds = latentStyleChoices(loaded.model, undefined).map(({ id }) => id);
+	for (const id of ['NormalIndent', 'CommentSubject', 'PlaceholderText']) {
+		expect(priorIds).not.toContain(id);
+	}
+	const catalogs = stylesForApply(loaded.model, undefined, 'PlaceholderText');
+	expect(catalogs?.characterStyles?.styles.PlaceholderText).toMatchObject({
+		type: 'character',
+		basedOn: 'DefaultParagraphFont',
+		semiHidden: true,
+	});
+	if (!catalogs) throw new Error('Expected Placeholder Text');
+	Object.assign(loaded.model, catalogs);
+	loaded.model.blocks = [
+		{ type: 'paragraph', id: 'p', runs: [{ text: 'Sample', style: 'PlaceholderText' }] },
+	];
+	const saved = await loaded.save();
+	const zip = await JSZip.loadAsync(saved);
+	const xml = await zip.file('word/styles.xml')!.async('string');
+	expect(xml).toContain(BUILTIN_STYLE_DEFINITIONS['Placeholder Text']!.xml[0]);
+	const reopened = await loadDocx(saved);
+	expect(reopened.model.blocks[0]).toMatchObject({ runs: [{ style: 'PlaceholderText' }] });
+	expect(reopened.model.characterStyles?.styles.PlaceholderText?.semiHidden).toBe(true);
+});

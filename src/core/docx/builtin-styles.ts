@@ -119,11 +119,12 @@ export function stylesForApply<T extends Definitions>(
 	};
 	const own = builtins().get(id)!;
 	const settings = latentSettings(latentOf(latent), own.name ?? id);
+	const unhideWhenUsed = settings.unhideWhenUsed ?? own.unhideWhenUsed;
 	return withMetadata(installed, id, {
 		uiPriority: settings.uiPriority ?? own.uiPriority,
 		quickFormat: settings.qFormat ?? own.quickFormat,
-		unhideWhenUsed: settings.unhideWhenUsed ?? own.unhideWhenUsed,
-		semiHidden: undefined,
+		unhideWhenUsed,
+		semiHidden: unhideWhenUsed ? undefined : (settings.semiHidden ?? own.semiHidden),
 	});
 }
 

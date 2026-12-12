@@ -22,11 +22,13 @@ $names = @(
 	'HTML Keyboard', 'HTML Preformatted', 'HTML Sample', 'HTML Typewriter', 'HTML Variable',
 	'List Continue', 'List Continue 2', 'List Continue 3', 'List Continue 4', 'List Continue 5',
 	'Macro Text', 'Message Header', 'Note Heading', 'Normal (Web)',
-	'Date', 'Signature', 'Envelope Address', 'Envelope Return'
+	'Date', 'Signature', 'Envelope Address', 'Envelope Return',
+	'Normal Indent', 'Comment Subject', 'Placeholder Text'
 )
 Add-Type -AssemblyName System.IO.Compression
 New-Item -ItemType Directory -Force $Out | Out-Null
 $word = New-Object -ComObject Word.Application
+$word.AutomationSecurity = 3
 $word.Visible = $false
 $word.DisplayAlerts = 0
 function Save-Document($doc, $file) {

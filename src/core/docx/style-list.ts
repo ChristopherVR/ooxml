@@ -51,7 +51,16 @@ export function isGalleryStyle(
 	return isListedStyle(style) && (!marked || style.quickFormat === true);
 }
 
+const ANNOTATION_STYLE_NAMES: ReadonlyMap<string, string> = new Map([
+	['annotation text', 'Comment Text'],
+	['annotation reference', 'Comment Reference'],
+	['annotation subject', 'Comment Subject'],
+]);
+
 function builtinUiName(name: string, custom: boolean | undefined): string {
-	if (custom || !/^[a-z]/.test(name)) return name;
+	if (custom) return name;
+	const commentName = ANNOTATION_STYLE_NAMES.get(name.toLowerCase());
+	if (commentName) return commentName;
+	if (!/^[a-z]/.test(name)) return name;
 	return name.replace(/^toc\b/, 'TOC').replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }
