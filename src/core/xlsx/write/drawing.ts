@@ -38,6 +38,7 @@ import { patchWordArtShape } from '../word-art';
 import { droppedSmartArtDrawings, isRewrittenSmartArt } from './smart-art-rewritten';
 import { xlsxSmartArtKit } from '../smart-art-engine';
 import { assignedButtonXml, movedControlDrawingXml } from './form-control-anchor';
+import { drawingShell, patchChartFrame } from './drawing-source';
 
 /** A relationship target from `fromPart` to `toPart` (both package part names). */
 export { relativeTarget };
@@ -187,6 +188,8 @@ export function writeDrawing(
 ): boolean {
 	const rels = new RelationshipSet();
 	const source = writer.source;
+	const shell = drawingShell(sourceDrawing ? source?.text(sourceDrawing) : undefined);
+	if (!objects.length && !shell.siblings.length) return false;
 	// Cached drawings of edited SmartArt are dropped: Excel lays an edited diagram out again.
 	const dropped = droppedSmartArtDrawings(objects);
 	if (sourceDrawing && source) {
@@ -205,16 +208,14 @@ export function writeDrawing(
 		}
 	}
 	const kept = objects.flatMap((o) => ('sourceXml' in o && o.sourceXml ? [o.sourceXml] : []));
-	let nextId =
-		Math.max(
-			1,
-			...kept.flatMap((xml) =>
-				[...xml.matchAll(/cNvPr([^>]*)/g)].flatMap((m) => {
-					const id = /\sid="(\d+)"/.exec(m[1] ?? '');
-					return id ? [Number(id[1])] : [];
-				}),
-			),
-		) + 1;
+	for (const sibling of shell.siblings) kept.push(sibling.xml);
+	let nextId = 2;
+	for (const xml of kept) {
+		for (const match of xml.matchAll(/cNvPr([^>]*)/g)) {
+			const id = /\sid="(\d+)"/.exec(match[1] ?? '');
+			if (id) nextId = Math.max(nextId, Number(id[1]) + 1);
+		}
+	}
 	let body = '';
 	const writeOne = (object: DrawingObject): string => {
 		const cacheContext =
@@ -464,9 +465,19 @@ export function writeDrawing(
 		}
 		const chartPart = xlsxChartKit().writeChart(writer, object);
 		const relId = rels.ensure(RELATIONSHIP_TYPES.chart, relativeTarget(partName, chartPart));
+		if (object.sourceXml) {
+			if (!sourceDrawing) throw new Error('The source drawing for this chart is missing.');
+			return patchChartFrame(reanchor(object.sourceXml, object.anchor), object, relId);
+		}
 		return anchorXml(object.anchor, frameXml(object, nextId++, relId));
 	};
-	for (const object of objects) body += writeOne(object);
+	let sibling = 0;
+	for (const [index, object] of objects.entries()) {
+		while (sibling < shell.siblings.length && shell.siblings[sibling]!.before <= index)
+			body += shell.siblings[sibling++]!.xml;
+		body += writeOne(object);
+	}
+	for (; sibling < shell.siblings.length; sibling++) body += shell.siblings[sibling]!.xml;
 	if (!body) return false;
 	// Drop relationships to charts, images and ink no longer drawn.
 	for (const [id, rel] of [...rels.entries]) {
@@ -481,7 +492,7 @@ export function writeDrawing(
 	}
 	writer.add(
 		partName,
-		`${XML_HEADER}<xdr:wsDr xmlns:xdr="${NS.xdr}" xmlns:a="${NS.a}" xmlns:r="${NS.r}">${body}</xdr:wsDr>`,
+		`${XML_HEADER}<xdr:wsDr xmlns:xdr="${NS.xdr}" xmlns:a="${NS.a}" xmlns:r="${NS.r}"${shell.attributes}>${body}</xdr:wsDr>`,
 		CONTENT_TYPES.drawing,
 	);
 	writer.rels(partName, rels);

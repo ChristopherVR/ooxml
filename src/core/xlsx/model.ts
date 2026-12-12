@@ -743,6 +743,8 @@ export interface ChartSeries extends ChartSummarySeries {
 export interface ChartObject extends ChartSummary<ChartSeries> {
 	kind: 'chart';
 	anchor: DrawingAnchor;
+	/** Original worksheet anchor, including chart macro, locks, hyperlinks and client data. */
+	sourceXml?: string;
 	/** Hidden in the Selection Pane (`xdr:cNvPr/@hidden`). */
 	hidden?: boolean;
 	/** Package part of the chart (`xl/charts/chart1.xml`), kept so unmodelled detail survives. */

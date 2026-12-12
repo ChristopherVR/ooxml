@@ -262,7 +262,7 @@ export function writeSheetDrawing(
 ): { drawing: string; oleObjects: string } {
 	const empty = { drawing: '', oleObjects: '' };
 	const frames = sheet.drawings.filter((o) => o.kind !== 'formControl' || !o.vmlOnly);
-	if (!frames.length) return empty;
+	if (!frames.length && !sourceDrawing) return empty;
 	const { writer, source } = ctx;
 	const hasEmbedded = sheet.drawings.some((object) => object.kind === 'embeddedObject');
 	if (sheet.partName && source && sourceDrawing && source.has(sourceDrawing) && !hasEmbedded) {

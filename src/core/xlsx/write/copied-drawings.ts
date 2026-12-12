@@ -21,7 +21,7 @@ export function projectCopiedDrawings(source: SourceIndex, workbook: Workbook) {
 	const encoder = new TextEncoder();
 	for (const sheet of workbook.sheets) {
 		const from = sheet.preserved.get('source:copiedSheet')?.[0];
-		if (!from || sheet.partName || !sheet.drawings.length) continue;
+		if (!from || sheet.partName) continue;
 		const id = sourceRelIds(source, from).drawing;
 		const link = id ? source.rels(from).get(id) : undefined;
 		if (!link || link.type !== REL.drawing) continue;

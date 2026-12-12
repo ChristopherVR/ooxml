@@ -1,9 +1,8 @@
 import { NS, buildXml, elements, first, parseXml, type XmlElement } from '../../xml/index';
 import type { ShapeNode } from '../model-shapes';
+import { drawingContent } from '../read/drawing';
 import { attrs } from './xml-out';
 import { transform } from './native-shape';
-
-const ANCHOR_PARTS = new Set(['from', 'to', 'ext', 'pos', 'clientData']);
 
 /**
  * A picture or chart member of a group, written from the anchor XML of the drawing object it stands
@@ -16,7 +15,7 @@ export function groupMemberXml(anchored: string, node: ShapeNode, id: number): s
 		`<root xmlns:xdr="${NS.xdr}" xmlns:a="${NS.a}" xmlns:r="${NS.r}">${anchored}</root>`,
 	);
 	const anchor = elements(doc.documentElement)[0];
-	const content = anchor && elements(anchor).find((item) => !ANCHOR_PARTS.has(item.localName));
+	const content = anchor && drawingContent(anchor);
 	if (!content) return '';
 	const identity = content.getElementsByTagNameNS(NS.xdr, 'cNvPr')[0];
 	if (identity) {

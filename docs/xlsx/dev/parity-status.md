@@ -101,7 +101,9 @@ Excel options, interactions or visual details in that area are implemented.
    authoring in the text pane (it sets bold, italic and colours per line today), and improve unsupported/partial layouts and native typography/3D fidelity.
    Shared interpreted previews and admitted generated caches already cover uncached diagrams.
 4. Broader workbook save fidelity across structural edits, unsupported parts,
-   drawings, tables, external links and metadata. No blanket lossless claim.
+   drawings, tables, external links and metadata. The writer now keeps the original chart
+   frame and its macro assignment on edits and carries unmodelled drawing siblings. Native
+   reopen checks are pending. No blanket lossless claim.
 5. Grid/font/number-format/layout edge cases and native paginated printing.
    Page Layout view and Page Break Preview are implemented (page plan, rulers,
    header/footer editing, break and print-area dragging, saved in

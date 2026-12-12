@@ -19,7 +19,13 @@ import { newChartSpaceOf } from '../write/chart';
 export type ChartPatch = Partial<
 	Omit<
 		ChartObject,
-		'kind' | 'partName' | 'styleDefinition' | 'formatting' | 'chartSpace' | 'editBlocked'
+		| 'kind'
+		| 'partName'
+		| 'sourceXml'
+		| 'styleDefinition'
+		| 'formatting'
+		| 'chartSpace'
+		| 'editBlocked'
 	>
 > & { elementFills?: ChartElementFills };
 
@@ -43,6 +49,8 @@ export function addChart(ctx: EditContext, s: number, chart: Omit<ChartObject, '
 	const sheet = sheetAt(ctx.workbook, s);
 	const base: ChartObject = { ...structuredClone(chart), kind: 'chart' };
 	delete base.partName;
+	// A new chart must not inherit the original frame's identity or local actions.
+	delete base.sourceXml;
 	const added = chartObjectFromSpace(base.chartSpace ?? newChartSpaceOf(base), base);
 	return ctx.run(
 		'Insert chart',
@@ -120,6 +128,7 @@ function patchedSummary(chart: ChartObject, patch: ChartPatch): ChartObject {
 			[
 				'kind',
 				'partName',
+				'sourceXml',
 				'chartSpace',
 				'editBlocked',
 				'__proto__',

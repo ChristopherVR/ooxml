@@ -49,6 +49,13 @@ export function readAnchor(anchor: XmlElement): DrawingAnchor {
 
 const ANCHOR_PARTS = new Set(['from', 'to', 'ext', 'pos', 'clientData']);
 
+/** Shared with the writer so an opaque sibling is never mistaken for a deleted object. */
+export function drawingContent(anchor: XmlElement): XmlElement | undefined {
+	if (!['twoCellAnchor', 'oneCellAnchor', 'absoluteAnchor'].includes(anchor.localName ?? ''))
+		return undefined;
+	return elements(anchor).find((node) => !ANCHOR_PARTS.has(node.localName ?? ''));
+}
+
 function describe(content: XmlElement): string {
 	switch (content.localName) {
 		case 'sp':
@@ -90,11 +97,9 @@ export function parseDrawing(
 			if (control) out.push(control);
 			continue;
 		}
-		if (!['twoCellAnchor', 'oneCellAnchor', 'absoluteAnchor'].includes(anchorEl.localName ?? ''))
-			continue;
-		const anchor = readAnchor(anchorEl);
-		const content = elements(anchorEl).find((node) => !ANCHOR_PARTS.has(node.localName ?? ''));
+		const content = drawingContent(anchorEl);
 		if (!content) continue;
+		const anchor = readAnchor(anchorEl);
 		const hiddenFrame = boolAttr(nonVisual(content), 'hidden');
 		const unsupported = (description: string, hidden = hiddenFrame): DrawingObject => ({
 			kind: 'unsupported',
@@ -131,6 +136,7 @@ export function parseDrawing(
 				continue;
 			}
 			if (chart) {
+				chart.sourceXml = selfContainedXml(anchorEl);
 				out.push(chart);
 				continue;
 			}
