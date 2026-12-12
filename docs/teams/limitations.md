@@ -36,6 +36,7 @@ and Enter or Space opens the focused tab.
 In the expanded pinned messages list, Escape closes the list and returns focus to the pinned count.
 In Activity, Ctrl+Alt+U shows unread items, Ctrl+Alt+M shows @mentions, and Ctrl+Alt+K marks all
 items as read. These shortcuts do not run when typing in a field or interacting with a dialog.
+The calendar marks today as the current date for assistive technology when it is in view.
 In Followed threads, a post without text is identified by its first attachment's filename.
 The read and unfollow buttons give assistive technology the channel and post preview as context.
 When unfollowing or marking a thread as read removes a row, focus moves to a remaining thread

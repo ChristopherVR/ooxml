@@ -228,7 +228,7 @@ export class OfficeUiCalendarView extends TeamsElement {
 		return html`<button
 			type="button"
 			class="head"
-			data-today=${String(today)}
+			aria-current=${today ? 'date' : nothing}
 			aria-label=${`${this.t('calendar.newMeeting')}: ${date}`}
 			@click=${() =>
 				this.fire('office-calendar-new', { start: this.slotStart(day, FIRST_VISIBLE_HOUR * 60) })}

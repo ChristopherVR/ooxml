@@ -72,6 +72,23 @@ async function scheduleMeeting(
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
+test('calendar exposes only the current local date as today', async ({ browser }) => {
+	const context = await browser.newContext({ timezoneId: 'America/New_York' });
+	const page = await open(context, 'Ada', `cal-current-date-${Date.now()}`, true);
+	await page.clock.setFixedTime(new Date('2026-10-16T01:00:00Z'));
+	await rail(page).getByRole('button', { name: 'Calendar', exact: true }).click();
+	const grid = calendar(page);
+	const current = grid.locator('button[aria-current="date"]');
+	await expect(current).toHaveCount(1);
+	await expect(current).toHaveAccessibleName(/October 15, 2026/u);
+	await grid.getByRole('button', { name: 'Day', exact: true }).press('Enter');
+	await grid.getByRole('button', { name: 'Next day', exact: true }).press('Enter');
+	await expect(current).toHaveCount(0);
+	await grid.getByRole('button', { name: 'Today', exact: true }).press('Enter');
+	await expect(current).toHaveAccessibleName(/October 15, 2026/u);
+	await context.close();
+});
+
 test('calendar: toolbar schedules on the date being viewed', async ({ browser }) => {
 	const context = await browser.newContext({ timezoneId: 'America/New_York' });
 	const page = await open(context, 'Ada', 'cal-new-on-viewed-date', true);

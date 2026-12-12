@@ -43,12 +43,12 @@ describe('office-ui-calendar-view', () => {
 	it('shows the work week of the anchor day with today marked', async () => {
 		const el = await mount([]);
 		expect(qa(el, '.head .dom').map((d) => d.textContent)).toEqual(['12', '13', '14', '15', '16']);
-		expect(qa<HTMLElement>(el, '.head').map((h) => h.dataset.today)).toEqual([
-			'false',
-			'false',
-			'false',
-			'true',
-			'false',
+		expect(qa(el, '.head').map((h) => h.getAttribute('aria-current'))).toEqual([
+			null,
+			null,
+			null,
+			'date',
+			null,
 		]);
 		expect(el.shadowRoot!.querySelector('.range')!.textContent).toMatch(/^October 12\D+16, 2026$/u);
 		expect(qa(el, '.column')).toHaveLength(5);

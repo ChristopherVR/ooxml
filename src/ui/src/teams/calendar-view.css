@@ -110,7 +110,7 @@ button:hover {
 	border-radius: var(--office-radius-full);
 	font-size: var(--office-font-size-lg);
 }
-.head[data-today='true'] .dom {
+.head[aria-current='date'] .dom {
 	background: var(--office-teams-brand);
 	color: var(--office-teams-brand-foreground);
 }
