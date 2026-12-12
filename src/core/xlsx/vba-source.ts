@@ -2,21 +2,11 @@ import { sha256 } from '../digest/sha256';
 import { sameBytes } from '../opc/diff-packages';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
 import { relationshipsPartFor } from '../opc/relationships';
+import { RIBBONS } from '../opc/ribbon-types';
 import { sharedWeakMap } from '../opc/shared-state';
 import type { Workbook } from './model';
 import { SourceIndex } from './read/source-index';
 import type { PackageWriter, RelationshipSet } from './write/package-writer';
-
-export const RIBBONS = new Map([
-	[
-		'http://schemas.microsoft.com/office/2006/relationships/ui/extensibility',
-		'http://schemas.microsoft.com/office/2006/01/customui',
-	],
-	[
-		'http://schemas.microsoft.com/office/2007/relationships/ui/extensibility',
-		'http://schemas.microsoft.com/office/2009/07/customui',
-	],
-]);
 
 interface RibbonSource {
 	links: string[];

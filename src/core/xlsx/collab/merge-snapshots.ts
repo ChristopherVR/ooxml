@@ -202,7 +202,7 @@ export async function mergeWorkbookSnapshots(
 		}
 		if (requiresMacroCopy(workbook)) return { status: 'unresolved', issues: [detached] };
 		const bytes = await saveXlsx(workbook);
-		if (books.some((book) => book.vba || book.format !== 'xlsx')) {
+		if (books.some((book) => book.vba || book.hasCustomRibbon || book.format !== 'xlsx')) {
 			const { preservedOfficeExtension } = await import('../../opc/vba-edit-apply');
 			await preservedOfficeExtension(opaque.bytes, bytes);
 		}

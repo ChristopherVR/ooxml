@@ -12,3 +12,7 @@ file available.
 When you edit a document embedded in a presentation, the editor also checks for changes
 that would remove a VBA project or invalidate a document signature. If the edit cannot
 be applied safely, open the embedded file separately and save a copy.
+
+OneDrive recovery also keeps custom ribbon buttons and their local images with the
+VBA project. If two versions change the buttons and the code independently, you can
+review both versions before deciding which to keep.

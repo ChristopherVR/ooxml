@@ -14,6 +14,12 @@ The reader identifies an `.xlam` by the workbook part's content type. Saving kee
 type even without a VBA project. Save As can convert it to a workbook or template. Opening an
 add-in for editing does not install it in Excel.
 
+The built-in OneDrive merger checks both RibbonX schemas and their local images,
+including for an add-in without a project. It keeps the VBA project and ribbon
+changes from the same revision. Content-only automation and embedded-file edits
+also compare the original ribbon, icons and relationships before returning a
+replacement. Native reopen and concurrent recovery checks for these paths are pending.
+
 Save As asks before writing an OpenDocument copy of an add-in or workbook with macros.
 The copy omits macros. The Excel file stays open and retains its unsaved changes. Headless
 exports report omitted macros and add-in functionality through the ODS writer's `onLoss` callback.

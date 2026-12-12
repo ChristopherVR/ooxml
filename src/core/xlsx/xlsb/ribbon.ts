@@ -2,6 +2,7 @@
 // callback. Preserve their XML and local images together, without running callbacks.
 import { buildContentTypesXml } from '../../opc/content-types';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
+import { RIBBONS } from '../../opc/ribbon-types';
 import {
 	buildRelationshipsXml,
 	nextRelationshipId,
@@ -12,7 +13,7 @@ import {
 import { parseXml } from '../../xml/index';
 import type { Workbook } from '../model';
 import { CONTENT_TYPES, SourceIndex } from '../read/package';
-import { RIBBONS, rememberProjectSource } from '../vba-source';
+import { rememberProjectSource } from '../vba-source';
 import { isPackageImage } from './package-image';
 
 function ribbonParts(source: SourceIndex, rel: Relationship, namespace: string) {

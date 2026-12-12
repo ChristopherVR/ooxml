@@ -318,6 +318,13 @@ parts stay unresolved. Excel and Visio reuse their collaboration mappings, with 
 three-way checks for overlapping fields and unsupported content. These files contain snapshots,
 so this process does not reconstruct a missing real-time CRDT operation history.
 
+The built-in mergers treat a custom ribbon, its local images and the workbook or
+document's macro project as a unit. For example, a ribbon update can accompany
+an independent cell edit. If one revision changes a button's callback and the
+other changes VBA, recovery keeps both versions available for review. Removing a
+ribbon, its image relationships or a project also requires recovery. The merge
+does not execute callbacks or fetch linked images.
+
 Remote changes during a merge trigger a fresh rebase, bounded by `maxMergeAttempts` (default 3).
 If the content cannot be combined, the session retains the baseline, local bytes and latest
 remote bytes in a structured `OneDriveConflictError`, including optional diagnostic `issues`.

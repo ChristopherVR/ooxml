@@ -12,6 +12,7 @@ import {
 } from './zip-archive';
 import { openZip } from './zip-limits';
 import { sameBytes } from './diff-packages';
+import { macroParts } from './macro-parts';
 import { inspectSignatureParts } from './signature/package';
 import { prepareVbaEdit } from './vba-edit';
 import type { VbaEditOptions, VbaPackageEdit } from './vba-edit-plan';
@@ -100,14 +101,20 @@ export async function preservedOfficeExtension(
 	const before = await inspectVbaPackage(source.reader);
 	const after = await inspectVbaPackage(target.reader);
 	const extension = requireSameMacroRelationships(before, after);
-	const parts = new Set([...before.relatedParts, ...before.macroSheetParts]);
-	if (before.partName) parts.add(before.partName);
-	for (const name of parts) {
+	const previousParts = await macroParts(source.reader, before);
+	const nextParts = await macroParts(target.reader, after);
+	if (previousParts.metadata !== nextParts.metadata)
+		throw new Error(
+			'The edit would change a macro or custom ribbon relationship. Keep the original file.',
+		);
+	for (const name of previousParts.parts) {
 		const previous = await source.part(name);
 		const next = await target.part(name);
 		if (!previous || !next || !sameBytes(previous, next))
 			throw new Error(
-				'The edit would change macros or their signatures. The original is unchanged.',
+				previousParts.ribbonParts.has(name)
+					? 'The edit would change the custom ribbon or its images. The original is unchanged.'
+					: 'The edit would change macros or their signatures. The original is unchanged.',
 			);
 	}
 	return extension;

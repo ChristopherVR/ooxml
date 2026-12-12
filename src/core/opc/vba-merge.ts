@@ -1,5 +1,6 @@
 import { sha256 } from '../digest/sha256';
 import { sameBytes } from './diff-packages';
+import { macroParts } from './macro-parts';
 import { officeFileExtension } from './vba-content-types';
 import { bytesReader } from './vba-edit-apply';
 import { inspectVbaPackage } from './vba-part';
@@ -10,8 +11,7 @@ async function macroSnapshot(bytes: Uint8Array) {
 	const source = await bytesReader(bytes, {});
 	const info = await inspectVbaPackage(source.reader);
 	if (info.suspicious) throw new Error('Ambiguous macro relationships');
-	const parts = new Set([...info.relatedParts, ...info.macroSheetParts]);
-	if (info.partName) parts.add(info.partName);
+	const { parts, ribbonParts, ribbonBindings, metadata } = await macroParts(source.reader, info);
 	const digests = [];
 	const signatures = new Map<string, string>();
 	let projectDigest: string | undefined;
@@ -26,6 +26,8 @@ async function macroSnapshot(bytes: Uint8Array) {
 	return {
 		packageSigned: (await inspectSignatureParts(source.reader)).hasSignatures,
 		enabled: info.macroEnabled,
+		ribbonParts,
+		ribbonBindings,
 		extension: officeFileExtension(info.mainContentType),
 		project: info.partName,
 		projectDigest,
@@ -34,6 +36,7 @@ async function macroSnapshot(bytes: Uint8Array) {
 		related: info.relatedParts,
 		sheets: info.macroSheetParts,
 		content: JSON.stringify([
+			metadata,
 			info.partName,
 			[...info.dataParts].sort(),
 			[...info.signatureParts].sort(),
@@ -72,7 +75,15 @@ export async function macroMergeIssue(
 			return 'Signed packages require explicit signature handling before merging.';
 		if (versions.some((v) => v.extension !== original.extension))
 			return 'The Office file format changed during editing.';
-		if (!versions.some((v) => v.enabled)) return;
+		if (!versions.some((v) => v.enabled || v.ribbonParts.size)) return;
+		for (const version of versions) {
+			for (const binding of version.ribbonBindings)
+				if (!result.ribbonBindings.has(binding))
+					return 'Combining the edits would disconnect a custom ribbon relationship.';
+			for (const name of version.ribbonParts)
+				if (!result.ribbonParts.has(name))
+					return 'Combining the edits would remove a custom ribbon or one of its images.';
+		}
 		if (
 			original.signed &&
 			result.projectDigest !== original.projectDigest &&
@@ -98,7 +109,9 @@ export async function macroMergeIssue(
 				left.content !== right.content) ||
 			result.content !== expected
 		)
-			return 'The macro changes cannot be combined without altering code or its related parts.';
+			return versions.some((v) => v.ribbonParts.size)
+				? 'The custom ribbon and macro changes require a single consistent version.'
+				: 'The macro changes cannot be combined without altering code or its related parts.';
 		if (checkBindings && (original.project || original.sheets.length))
 			return await checkBindings(base, merged);
 	} catch {

@@ -47,7 +47,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `src/core/embedding/onedrive/merge-session.test.ts`, each format's `merge-snapshots.test.ts`
       and `scripts/test-support/onedrive-merge-checks.mjs`.
 - [ ] **P1** Ambiguous structural or same-content overlaps in OneDrive saves require
-      retained-version recovery. See [concurrent save merging](../suite/onedrive-integration.md#automatically-combine-concurrent-edits-during-save).
+      retained-version recovery. The built-in mergers keep custom ribbons, local ribbon
+      images and VBA changes together. Conflicting changes to these parts still require
+      version selection. Cross-application reopen and conflict recovery checks are pending.
+      See [concurrent save merging](../suite/onedrive-integration.md#automatically-combine-concurrent-edits-during-save).
 - [ ] **P1** OneDrive collaboration with Microsoft Office lacks a live operation stream.
       [Concurrent save merging](../suite/onedrive-integration.md#automatically-combine-concurrent-edits-during-save)
       combines compatible saved snapshots.

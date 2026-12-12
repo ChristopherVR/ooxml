@@ -1,0 +1,11 @@
+/** Root relationships and XML namespaces for the two RibbonX schemas. */
+export const RIBBONS: ReadonlyMap<string, string> = new Map([
+	[
+		'http://schemas.microsoft.com/office/2006/relationships/ui/extensibility',
+		'http://schemas.microsoft.com/office/2006/01/customui',
+	],
+	[
+		'http://schemas.microsoft.com/office/2007/relationships/ui/extensibility',
+		'http://schemas.microsoft.com/office/2009/07/customui',
+	],
+]);
