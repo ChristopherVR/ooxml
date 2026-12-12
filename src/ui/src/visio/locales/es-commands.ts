@@ -388,6 +388,5 @@ export const esCommands: Readonly<Record<string, string>> = {
 	'Reorder Pages...': 'Reordenar páginas...',
 	'Page Setup...': 'Configurar página...',
 	'Page tab': 'Pestaña de página',
-	'Copying a page with its shapes and relationships needs core support.':
-		'Copiar una página con sus formas y relaciones requiere compatibilidad en el núcleo.',
+	'Duplicated the page.': 'Se ha duplicado la página.',
 };

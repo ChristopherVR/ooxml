@@ -385,6 +385,5 @@ export const zhCNCommands: Readonly<Record<string, string>> = {
 	'Reorder Pages...': '重新排列页...',
 	'Page Setup...': '页面设置...',
 	'Page tab': '页标签',
-	'Copying a page with its shapes and relationships needs core support.':
-		'复制页面及其形状和关系需要核心支持。',
+	'Duplicated the page.': '已复制页面。',
 };

@@ -35,9 +35,14 @@ export const zhCNBackstage: Readonly<Record<string, string>> = {
 	'Add Comment': '添加批注',
 	'Comment on the current page or selected shape.': '对当前页面或所选形状添加批注。',
 	Browse: '浏览',
-	'Open a .vsdx drawing or a legacy .vsd preview from this device.':
-		'从此设备打开 .vsdx 图表或旧版 .vsd 预览。',
+	'Open a Visio drawing or preview a .vsd or .vdx file from this device.':
+		'从此设备打开 Visio 绘图或预览 .vsd 或 .vdx 文件。',
 	'Download a copy': '下载副本',
+	'Replace text in a .vsd copy': '替换 .vsd 副本中的文本',
+	'Select shapes with identical plain text. The replacement must have the same length.':
+		'请选择纯文本相同的形状。替换文本的长度必须相同。',
+	'Only the downloaded copy changes. Some compressed records cannot fit the new text.':
+		'仅更改下载的副本。某些压缩记录可能无法容纳新文本。',
 	'Save the drawing, with your edits, as a .vsdx file.':
 		'将图表（包括您的修改）保存为 .vsdx 文件。',
 	'Export the current page as SVG': '将当前页面导出为 SVG',
@@ -77,6 +82,7 @@ export const zhCNBackstage: Readonly<Record<string, string>> = {
 	'No drawing open': '未打开图表',
 	'Untitled drawing': '未命名图表',
 	'Legacy VSD preview (read only)': '旧版 VSD 预览（只读）',
+	'Legacy VDX preview (read only)': '旧版 VDX 预览（只读）',
 	'Preview (read-only)': '预览（只读）',
 	'Edited copy (not saved)': '已编辑的副本（未保存）',
 	Original: '原始',
@@ -89,6 +95,7 @@ export const zhCNBackstage: Readonly<Record<string, string>> = {
 	'No compatibility notes.': '没有兼容性说明。',
 	'Wait for the current document operation.': '请等待当前文档操作完成。',
 	'Legacy VSD drawings are read only here.': '此处的旧版 VSD 图表为只读。',
+	'Legacy VDX drawings are read only here.': '此处的旧版 VDX 图表为只读。',
 	'Open a .vsdx file to save a copy.': '打开 .vsdx 文件以保存副本。',
 	'Open a .vsdx file to change the page setup.': '打开 .vsdx 文件以更改页面设置。',
 	'Downloaded a copy of the drawing.': '已下载图表副本。',

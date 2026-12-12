@@ -1,3 +1,4 @@
+import { rowReferenceNames } from './row-reference-names';
 import { executableCellFormula } from './cell-formula';
 import type { MasterTemplate } from './edit-text-instance';
 import { fail, VisioPackageError } from './package-common';
@@ -26,50 +27,9 @@ export interface InstanceSheet {
 }
 
 const deleted = (node: Element) => ['1', 'true'].includes(attribute(node, 'Del') ?? '');
-const rowKey = (row: Element) => attribute(row, 'IX') ?? attribute(row, 'N') ?? '0';
-const sectionKey = (section: Element) =>
+export const rowKey = (row: Element) => attribute(row, 'IX') ?? attribute(row, 'N') ?? '0';
+export const sectionKey = (section: Element) =>
 	`${attribute(section, 'N') ?? ''}:${attribute(section, 'IX') ?? '0'}`;
-
-/** How formulas name a cell of a section row. */
-function referenceNames(section: Element, row: Element, cell: string): string[] {
-	const name = attribute(section, 'N') ?? '';
-	const ix = attribute(row, 'IX');
-	const named = attribute(row, 'N');
-	const number = String(Number(ix ?? '0'));
-	if (name === 'Geometry')
-		return [`Geometry${Number(attribute(section, 'IX') ?? '0') + 1}.${cell}${number}`];
-	const prefix =
-		name === 'Property'
-			? 'Prop'
-			: name === 'Connection'
-				? 'Connections'
-				: name === 'Control'
-					? 'Controls'
-					: name === 'Character'
-						? 'Char'
-						: name === 'Paragraph'
-							? 'Para'
-							: name;
-	if (['User', 'Prop'].includes(prefix) && named !== undefined)
-		return cell === 'Value'
-			? [`${prefix}.${named}`, `${prefix}.${named}.Value`]
-			: [`${prefix}.${named}.${cell}`];
-	if (['Scratch', 'Connections', 'Controls'].includes(prefix)) {
-		// Rows are numbered from one in formulas; a named row is also reached by its name.
-		const index = String(Number(ix ?? '0') + 1);
-		return [
-			...(ix !== undefined ? [`${prefix}.${cell}${index}`] : []),
-			...(named !== undefined
-				? cell === 'X'
-					? [`${prefix}.${named}`, `${prefix}.${named}.X`]
-					: [`${prefix}.${named}.${cell}`]
-				: []),
-		];
-	}
-	if (['Char', 'Para'].includes(prefix))
-		return number === '0' ? [`${prefix}.${cell}`] : [`${prefix}.${cell}[${Number(number) + 1}]`];
-	return [`${prefix}.${named ?? number}.${cell}`];
-}
 
 function unique(items: readonly Element[], key: (node: Element) => string, what: string) {
 	const result = new Map<string, Element>();
@@ -181,7 +141,13 @@ export function instanceSheet(
 				const own = local.get(name),
 					base = inherited.get(name);
 				cells.push({
-					names: referenceNames(section, row, name).map((item) => item.toLowerCase()),
+					names: rowReferenceNames(
+						identity.name,
+						identity.index ?? '0',
+						attribute(row, 'IX'),
+						attribute(row, 'N'),
+						name,
+					).map((item) => item.toLowerCase()),
 					name,
 					section: identity,
 					row,

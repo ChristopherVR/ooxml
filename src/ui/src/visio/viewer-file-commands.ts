@@ -1,8 +1,9 @@
 import {
 	FILE_COMMAND_EVENT,
 	documentSaveMeta,
+	documentSaveReason,
 	fileCommandDetail,
-	saveToStorage,
+	saveToStorageResult,
 	type DocumentSaveMeta,
 	type DocumentStorage,
 	type VisioFileCommand,
@@ -64,9 +65,29 @@ export async function saveDrawingToStorage(
 	fileName: string,
 	onProgress?: DocumentSaveMeta['onProgress'],
 ): Promise<string> {
+	return (await saveDrawingResult(storage, bytes, fileName, onProgress)).fileName;
+}
+
+/** A provider can deliver a separate file without switching the editor to that copy. */
+export async function saveDrawingResult(
+	storage: DocumentStorage,
+	bytes: Uint8Array,
+	fileName: string,
+	onProgress?: DocumentSaveMeta['onProgress'],
+	keepOriginal = false,
+) {
 	const extension = await savedDrawingExtension(fileName, bytes);
-	const meta = documentSaveMeta(storageFileName(fileName, extension));
-	return saveToStorage(storage, bytes, onProgress ? { ...meta, onProgress } : meta);
+	const name = storageFileName(fileName, extension);
+	const target = keepOriginal ? name.replace(/\.[^.]+$/, `-copy.${extension}`) : name;
+	const meta = documentSaveMeta(
+		target,
+		keepOriginal ? 'saveAs' : documentSaveReason(fileName, target),
+	);
+	return saveToStorageResult(storage, bytes, {
+		...meta,
+		...(keepOriginal && { keepOriginal: true }),
+		...(onProgress && { onProgress }),
+	});
 }
 
 /** File > Open through the host's storage: the chosen drawing as a named File, or undefined. */

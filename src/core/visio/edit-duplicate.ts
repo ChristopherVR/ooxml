@@ -12,7 +12,7 @@ import {
 } from './edit-style-admission';
 import { assertDuplicateScope } from './edit-duplicate-scope';
 import { executableCellFormula } from './cell-formula';
-import { mapVisioFormulaSyntax } from './formula-source';
+import { remapSheetIds } from './formula-source';
 import { analyzeVisioFormula } from './formula';
 import { indexCells, key } from './edit-recalculate-index';
 import { createVisioCellEvaluator } from './edit-recalculate-values';
@@ -87,7 +87,7 @@ export async function duplicateVisioShapes(
 		const source = pageShapes(sourceRoot).find((shape) => attribute(shape, 'ID') === copy.shapeId);
 		structural ||= !source || (await shapeIsStructural(source, template));
 	}
-	await assertDuplicateScope(pkg, pagePaths, root, newIds, check, structural);
+	await assertDuplicateScope(pkg, pagePaths, roots, edit.pageId, newIds, check, structural);
 	// A glued target is copied alone, so its own cells are read as any other shape's.
 	const glueTargets = new Set(
 		children(sourceRoot, 'Connects').flatMap((container) =>
@@ -216,19 +216,11 @@ export async function duplicateVisioShapes(
 			// A stencil shape's formulas may use functions the analyser does not know; a sheet
 			// reference is still recognisable by its syntax.
 			const named = plan.template
-				? /\bSheet\.\d+!/i.test(source)
+				? /\bSheet\.\d+\s*!/i.test(source)
 				: analyzeVisioFormula(source).references.some(
 						(ref) => ref.shapeId !== undefined && mapping.has(ref.shapeId),
 					);
-			if (named)
-				node.setAttribute(
-					'F',
-					mapVisioFormulaSyntax(source, (segment) =>
-						segment.replace(/\bSheet\.(\d+)!/gi, (match, id: string) =>
-							mapping.has(id) ? `Sheet.${mapping.get(id)}!` : match,
-						),
-					),
-				);
+			if (named) node.setAttribute('F', remapSheetIds(source, mapping));
 		}
 		if (plan.line) {
 			container.appendChild(shape);

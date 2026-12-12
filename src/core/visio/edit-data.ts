@@ -1,4 +1,6 @@
 import { registerVisioRecalculationContext } from './edit-recalculate-context';
+import { registerStencilShapes } from './edit-stencil-connector';
+import { masterTemplate } from './edit-text-scope';
 import { NS } from '../xml/index';
 import { relAttr } from '../xml/index';
 import { VisioPackage } from './package';
@@ -64,6 +66,7 @@ export async function editVsdxData(
 	}
 	// Formulas of the page and document sheets read what the linked data changes as well.
 	await registerVisioRecalculationContext(pkg, roots);
+	await registerStencilShapes(roots, masterTemplate(pkg), check);
 	const dirtyPages = new Set<string>();
 	let recordsetsPart = await related(pkg, documentPart, 'recordsets', false);
 	if (recordsetsPart) await visioXml(pkg, recordsetsPart, 'DataRecordSets');

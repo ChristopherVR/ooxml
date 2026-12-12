@@ -66,8 +66,19 @@ export function visioMovePreviewTransform(
 }
 /** The selection plus the movable members of selected containers, which move with them. */
 export function visioMoveTargets(page: VisioPage, ids: readonly string[]): string[] {
-	const extra = new Set(visioWithContainerMembers(page, ids).slice(ids.length));
-	return [...ids, ...[...extra].filter((id) => visioMovementShape(page, id))];
+	const expanded = visioWithContainerMembers(page, ids);
+	if (expanded.length > 1000) return [];
+	const frame = ids.some((id) => {
+		const structure = uniqueTopShape(page, id)?.structure;
+		return structure?.type === 'container' && structure.swimlane?.role === 'frame';
+	});
+	const targets = [...ids];
+	for (const id of expanded.slice(ids.length)) {
+		if (visioMovementShape(page, id)) targets.push(id);
+		// A locked lane cannot be left behind by a frame move. Glued links follow their ends.
+		else if (frame && !connectorsFromShape(page, id).length) return [];
+	}
+	return targets;
 }
 /** One common translation over the entire eligible selection (and the members of selected
  * containers); callers commit it atomically. */

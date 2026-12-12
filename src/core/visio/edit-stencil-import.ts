@@ -5,6 +5,7 @@ import { fail, type VisioPackageLimits } from './package-common';
 import { indexedPart, related, visioXml } from './parts';
 import { attribute, child, children } from './sheet';
 import { addMasterToDrawing, copy, type EnsuredStencilMaster } from './edit-master-add';
+import { formattingFont, takeAddedFaceNames } from './edit-formatting-font';
 
 const STYLE_ATTRIBUTES = ['LineStyle', 'FillStyle', 'TextStyle'] as const;
 const MAX_STYLE_DEPTH = 8;
@@ -14,6 +15,39 @@ const MAX_STYLE_DEPTH = 8;
  * is reused; any other is copied with a new ID, with the styles it is based on. Style 0 stays 0.
  */
 export function mapStencilStyles(stencilDocument: Element, document: Element, touch: () => void) {
+	const fonts = new Map(
+		children(child(stencilDocument, 'FaceNames'), 'FaceName').map((face, i) => [
+			attribute(face, 'ID') ?? String(i),
+			attribute(face, 'Name') ?? attribute(face, 'NameU'),
+		]),
+	);
+	const mappedFonts = new Map<string, ReturnType<typeof formattingFont>>();
+	const mapFonts = (node: Element) => {
+		for (const section of children(node, 'Section')) {
+			const kind = attribute(section, 'N');
+			if (kind !== 'Character' && kind !== 'Paragraph') continue;
+			for (const row of children(section, 'Row')) {
+				for (const cell of children(row, 'Cell')) {
+					if (attribute(cell, 'N') !== (kind === 'Character' ? 'Font' : 'BulletFont')) continue;
+					const value = attribute(cell, 'V');
+					if (!value || value === 'Themed') continue;
+					const family = fonts.get(value) ?? (!/^\d+$/.test(value) ? value : undefined);
+					if (!family) {
+						if (value === '0') continue;
+						fail('UNSUPPORTED_EDIT_PACKAGE', 'The stencil font cannot be resolved.');
+					}
+					let mapped = mappedFonts.get(family);
+					if (!mapped) {
+						mapped = formattingFont(document, family);
+						mappedFonts.set(family, mapped);
+						if (takeAddedFaceNames(document)) touch();
+					}
+					cell.setAttribute('V', mapped.value);
+					if (mapped.formula && !cell.hasAttribute('F')) cell.setAttribute('F', mapped.formula);
+				}
+			}
+		}
+	};
 	const sheets = (root: Element) => children(child(root, 'StyleSheets'), 'StyleSheet');
 	const source = new Map(sheets(stencilDocument).map((sheet) => [attribute(sheet, 'ID'), sheet]));
 	const nameOf = (sheet: Element) => attribute(sheet, 'NameU') ?? attribute(sheet, 'Name');
@@ -35,6 +69,7 @@ export function mapStencilStyles(stencilDocument: Element, document: Element, to
 		done.set(id, created);
 		const clone = document.ownerDocument!.importNode(sheet, true) as Element;
 		clone.setAttribute('ID', created);
+		mapFonts(clone);
 		for (const based of STYLE_ATTRIBUTES) {
 			const mapped = map(attribute(sheet, based), depth + 1);
 			if (mapped !== undefined) clone.setAttribute(based, mapped);
@@ -49,6 +84,7 @@ export function mapStencilStyles(stencilDocument: Element, document: Element, to
 		return created;
 	};
 	return (node: Element) => {
+		mapFonts(node);
 		for (const name of STYLE_ATTRIBUTES) {
 			const mapped = map(attribute(node, name));
 			if (mapped !== undefined) node.setAttribute(name, mapped);

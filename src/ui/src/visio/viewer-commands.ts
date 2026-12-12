@@ -289,6 +289,7 @@ export class ViewerCommands {
 			insertPage: () => this.#insertPage(),
 			managePage: (command) => {
 				if (command === 'rename') this.#pageRename.show();
+				else if (command === 'duplicate') this.#insertPage(true);
 				else if (command === 'delete') this.#pageDelete.show();
 				else if (command === 'reorder') this.#pageOrder.show();
 				else {
@@ -516,35 +517,38 @@ export class ViewerCommands {
 		};
 		void this.#edit(() => this.host.controller.applyEdits([command]), 'Moved the page.');
 	}
-	#insertPage(): void {
+	#insertPage(duplicate = false): void {
 		const state = this.host.controller.state;
 		const page = state.document?.pages[state.pageIndex];
 		if (!page || !state.document || !this.#canEdit(state)) return;
 		const sourceGeneration = this.host.controller.sourceGeneration;
 		const documentGeneration = this.host.controller.documentGeneration;
-		void this.#edit(async () => {
-			const command = visioPageInsertCommand(state.document!, page.id);
-			const current = this.host.controller.state;
-			if (
-				current.document !== state.document ||
-				current.pageIndex !== state.pageIndex ||
-				current.selectedShapes !== state.selectedShapes
-			)
-				return;
-			await this.host.controller.applyEdits([command]);
-			const after = this.host.controller.state;
-			if (
-				this.host.controller.sourceGeneration !== sourceGeneration ||
-				this.host.controller.documentGeneration !== documentGeneration + 1 ||
-				after.pageIndex !== state.pageIndex ||
-				after.selectedShapes !== state.selectedShapes
-			)
-				return;
-			const index = this.host.controller.state.document!.pages.findIndex(
-				(page) => page.id === command.pageId,
-			);
-			if (index >= 0) this.host.controller.setPage(index);
-		}, 'Inserted a blank page.');
+		void this.#edit(
+			async () => {
+				const command = visioPageInsertCommand(state.document!, page.id, duplicate);
+				const current = this.host.controller.state;
+				if (
+					current.document !== state.document ||
+					current.pageIndex !== state.pageIndex ||
+					current.selectedShapes !== state.selectedShapes
+				)
+					return;
+				await this.host.controller.applyEdits([command]);
+				const after = this.host.controller.state;
+				if (
+					this.host.controller.sourceGeneration !== sourceGeneration ||
+					this.host.controller.documentGeneration !== documentGeneration + 1 ||
+					after.pageIndex !== state.pageIndex ||
+					after.selectedShapes !== state.selectedShapes
+				)
+					return;
+				const index = this.host.controller.state.document!.pages.findIndex(
+					(page) => page.id === command.pageId,
+				);
+				if (index >= 0) this.host.controller.setPage(index);
+			},
+			duplicate ? 'Duplicated the page.' : 'Inserted a blank page.',
+		);
 	}
 	#transform(action: Extract<VisioRibbonAction, { type: 'rotate' | 'flip' }>): void {
 		const state = this.host.controller.state;

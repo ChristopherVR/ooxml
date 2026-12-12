@@ -35,10 +35,13 @@ export function connectorCurveSpans(points: readonly VisioRoutePoint[]): VisioRo
 	];
 }
 
-/** The point halfway along a nonempty polyline, used for connector text placement. */
-export function connectorPolylineMiddle(points: readonly VisioRoutePoint[]): VisioRoutePoint {
+/** The point at a fraction of the length of a nonempty polyline. */
+export function connectorPolylinePoint(
+	points: readonly VisioRoutePoint[],
+	fraction: number,
+): VisioRoutePoint {
 	const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i]!.x, p.y - points[i]!.y));
-	let remaining = lengths.reduce((sum, length) => sum + length, 0) / 2;
+	let remaining = lengths.reduce((sum, length) => sum + length, 0) * fraction;
 	for (const [i, length] of lengths.entries()) {
 		if (remaining <= length && length > 0)
 			return mix(points[i]!, points[i + 1]!, remaining / length);
@@ -46,6 +49,9 @@ export function connectorPolylineMiddle(points: readonly VisioRoutePoint[]): Vis
 	}
 	return points.at(-1)!;
 }
+
+export const connectorPolylineMiddle = (points: readonly VisioRoutePoint[]) =>
+	connectorPolylinePoint(points, 0.5);
 
 /** Sample the native corner geometry for text placement and conservative collision checks. */
 export function flattenCornerCurve(

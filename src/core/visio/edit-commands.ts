@@ -240,12 +240,14 @@ export type VisioGeometryEdit =
 			deferred?: boolean;
 	  })
 	| VisioConnectorEdit;
-/** Insert a blank foreground page after an existing page, copying its PageSheet settings. */
+/** Insert a new page after an existing page. By default only PageSheet settings are copied. */
 export interface VisioPageInsert {
 	type: 'insert-page';
 	pageId: string;
 	afterPageId: string;
 	name: string;
+	/** Copy the entire preceding page, with its shapes, connections and related parts. */
+	duplicate?: boolean;
 }
 /** Move an existing page to a zero-based index in the complete page list. */
 export interface VisioPageReorder {
@@ -453,6 +455,7 @@ export function snapshotVisioEdits(
 		if (edit.type === 'insert-page') {
 			const name = text(edit.name);
 			if (
+				(edit.duplicate !== undefined && typeof edit.duplicate !== 'boolean') ||
 				!/^(0|[1-9]\d{0,9})$/.test(edit.pageId) ||
 				Number(edit.pageId) > 4294967295 ||
 				typeof edit.afterPageId !== 'string' ||
@@ -463,7 +466,13 @@ export function snapshotVisioEdits(
 				/[\t\n]/.test(name)
 			)
 				fail('INVALID_EDIT', 'Invalid new page ID, name or insertion target.');
-			return { type: edit.type, pageId: edit.pageId, afterPageId: edit.afterPageId, name };
+			return {
+				type: edit.type,
+				pageId: edit.pageId,
+				afterPageId: edit.afterPageId,
+				name,
+				...(edit.duplicate && { duplicate: true }),
+			};
 		}
 		if (edit.type === 'rename-page') {
 			const name = text(edit.name);

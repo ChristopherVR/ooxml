@@ -40,6 +40,7 @@
   export function redo() { return handle.redo(); }
   export function cancelEdit() { handle.cancelEdit(); }
   export function exportVsdx() { return handle.exportVsdx(); }
+  export function saveDrawing() { return handle.saveDrawing(); }
   export function fit() { handle.fit(); }
   export function setLayerVisibility(pageId: string, layerId: string, visible: boolean | null) { handle.setLayerVisibility(pageId, layerId, visible); }
   export function resetLayerVisibility(pageId?: string) { handle.resetLayerVisibility(pageId); }

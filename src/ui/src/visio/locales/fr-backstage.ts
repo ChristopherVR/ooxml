@@ -36,9 +36,14 @@ export const frBackstage: Readonly<Record<string, string>> = {
 	'Comment on the current page or selected shape.':
 		'Commentez la page actuelle ou la forme sélectionnée.',
 	Browse: 'Parcourir',
-	'Open a .vsdx drawing or a legacy .vsd preview from this device.':
-		'Ouvrez un dessin .vsdx ou un aperçu .vsd ancien depuis cet appareil.',
+	'Open a Visio drawing or preview a .vsd or .vdx file from this device.':
+		'Ouvrez un dessin Visio ou affichez un aperçu d’un fichier .vsd ou .vdx sur cet appareil.',
 	'Download a copy': 'Télécharger une copie',
+	'Replace text in a .vsd copy': 'Remplacer le texte dans une copie .vsd',
+	'Select shapes with identical plain text. The replacement must have the same length.':
+		'Sélectionnez des formes ayant le même texte brut. Le texte de remplacement doit avoir la même longueur.',
+	'Only the downloaded copy changes. Some compressed records cannot fit the new text.':
+		'Seule la copie téléchargée sera modifiée. Certains enregistrements compressés ne peuvent pas contenir le nouveau texte.',
 	'Save the drawing, with your edits, as a .vsdx file.':
 		'Enregistrez le dessin, avec vos modifications, dans un fichier .vsdx.',
 	'Export the current page as SVG': 'Exporter la page actuelle en SVG',
@@ -81,6 +86,7 @@ export const frBackstage: Readonly<Record<string, string>> = {
 	'No drawing open': 'Aucun dessin ouvert',
 	'Untitled drawing': 'Dessin sans titre',
 	'Legacy VSD preview (read only)': 'Aperçu VSD ancien (lecture seule)',
+	'Legacy VDX preview (read only)': 'Aperçu VDX ancien (lecture seule)',
 	'Preview (read-only)': 'Aperçu (lecture seule)',
 	'Edited copy (not saved)': 'Copie modifiée (non enregistrée)',
 	Original: 'Original',
@@ -94,6 +100,7 @@ export const frBackstage: Readonly<Record<string, string>> = {
 	'Wait for the current document operation.':
 		'Attendez la fin de l’opération en cours sur le document.',
 	'Legacy VSD drawings are read only here.': 'Les dessins VSD anciens sont en lecture seule ici.',
+	'Legacy VDX drawings are read only here.': 'Les dessins VDX anciens sont en lecture seule ici.',
 	'Open a .vsdx file to save a copy.': 'Ouvrez un fichier .vsdx pour enregistrer une copie.',
 	'Open a .vsdx file to change the page setup.':
 		'Ouvrez un fichier .vsdx pour modifier la mise en page.',

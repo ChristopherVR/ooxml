@@ -58,16 +58,16 @@ export function createWorkspace(doc: Document = document): Workspace {
 		if (!viewer) return;
 		const state = viewer.controller.state;
 		get('edit-label').textContent =
-			state.document?.format === 'vsd'
-				? 'LEGACY VSD PREVIEW'
+			state.document && state.document.format !== 'vsdx'
+				? `LEGACY ${state.document.format.toUpperCase()} PREVIEW`
 				: !state.edit.sourceAvailable
 					? 'MODEL PREVIEW'
 					: state.edit.dirty
 						? 'EDITED COPY'
 						: 'ORIGINAL';
 		fileState.textContent =
-			state.document?.format === 'vsd'
-				? 'Legacy VSD preview: editing and VSDX export are unavailable'
+			state.document && state.document.format !== 'vsdx'
+				? `Legacy ${state.document.format.toUpperCase()} preview · Editing and VSDX export are unavailable`
 				: !state.edit.sourceAvailable
 					? 'Model-only preview · Cannot save VSDX'
 					: state.edit.dirty
@@ -94,10 +94,8 @@ export function createWorkspace(doc: Document = document): Workspace {
 		viewer.controller.cancelLoad();
 		errorBox.hidden = true;
 		try {
-			if (!/\.vsdx?$/i.test(file.name))
-				throw new Error(
-					'Choose a .vsdx or supported legacy .vsd drawing. Macro-enabled files are not supported.',
-				);
+			if (!/\.(?:vsdx?|vdx)$/i.test(file.name))
+				throw new Error('Choose a .vsdx drawing or a .vsd or .vdx preview.');
 			if (file.size > 32 * 1024 * 1024) throw new Error('This preview accepts files up to 32 MiB.');
 			await viewer.load(file);
 			if (request !== requestId) return;

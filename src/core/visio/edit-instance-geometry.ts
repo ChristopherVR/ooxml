@@ -1,6 +1,7 @@
 import { executableCellFormula } from './cell-formula';
 import type { VisioGeometryEdit } from './edit-commands';
 import { glueParticipants } from './edit-connector';
+import { registerStencilShape } from './edit-stencil-connector';
 import { rerouteConnector } from './edit-connector-reroute';
 import {
 	assertOverridable,
@@ -99,7 +100,7 @@ function reader(sheet: InstanceSheet) {
 
 /**
  * Glued connectors follow the shape. Visio does not lay a connector out again when it opens a
- * file, so one this editor cannot reroute (Visio's own Dynamic connector, today) refuses the
+ * file, so one this editor cannot reroute refuses the
  * edit instead of being left behind.
  */
 export function followConnectors(
@@ -111,13 +112,14 @@ export function followConnectors(
 	const root = roots.get(pageId)!;
 	const pages = new Set<string>();
 	try {
-		for (const connector of glueParticipants(root, shapeId).connectors)
+		for (const connector of glueParticipants(root, shapeId, true).connectors)
 			for (const page of rerouteConnector(roots, pageId, connector, check)) pages.add(page);
 	} catch (error) {
-		if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
+		if (!(error instanceof VisioPackageError) || error.code !== 'UNSUPPORTED_GEOMETRY_EDIT')
+			throw error;
 		fail(
 			'UNSUPPORTED_INSTANCE_EDIT',
-			'A connector glued to this stencil shape cannot follow it yet.',
+			`A connector glued to this stencil shape cannot follow it. ${error.message}`,
 		);
 	}
 	return [...pages];
@@ -180,6 +182,8 @@ export async function applyInstanceGeometryEdit(
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	const scope = await instanceScope(root, edit.shapeId, template);
 	if (!scope) fail('EDIT_TARGET_NOT_FOUND', 'A unique top-level stencil shape is required.');
+	for (const member of scope.sheets.slice(1))
+		registerStencilShape(member.instance, member.template);
 	check();
 	const sheet = scope.root;
 	const target = { instance: sheet.instance };

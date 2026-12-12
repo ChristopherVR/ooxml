@@ -393,6 +393,5 @@ export const frCommands: Readonly<Record<string, string>> = {
 	'Reorder Pages...': 'Réorganiser les pages...',
 	'Page Setup...': 'Mise en page...',
 	'Page tab': 'Onglet de page',
-	'Copying a page with its shapes and relationships needs core support.':
-		'La copie d’une page avec ses formes et ses relations nécessite une prise en charge dans le cœur.',
+	'Duplicated the page.': 'La page a été dupliquée.',
 };

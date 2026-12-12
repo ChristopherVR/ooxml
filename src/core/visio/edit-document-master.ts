@@ -1,4 +1,6 @@
 import type { EditVsdxResult } from './edit';
+import type { VisioGeometryEdit } from './edit-commands';
+import { cells, numeric } from './edit-geometry-cells';
 import { copy, shapesOf } from './edit-master-add';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
 import { serializeEditedXml } from './edit-text';
@@ -20,9 +22,8 @@ import { attribute, children } from './sheet';
 /**
  * Edit Master on a master of the drawing's Document Stencil: its default text, size, fill, line
  * and text formatting change in the master, and every instance on every page shows the change
- * where it inherits the cell (its own formatting stays, as in Visio). Changing the size of a
- * master that instances take their size from is refused for now: their pins, text blocks and
- * glued connectors would have to be laid out again.
+ * where it inherits the cell. A resize follows the ordinary geometry and glue transaction,
+ * then restores inheritance on just the dimensions supplied by the master.
  */
 export interface VisioDocumentMasterEdit {
 	type: 'edit-document-master';
@@ -64,6 +65,52 @@ function instances(root: Element, masterId: string): Element[] {
 	return found;
 }
 
+type Resize = Extract<VisioGeometryEdit, { type: 'resize-shape' }>;
+
+/** Resize against the old master, so dependent caches and glued endpoints see the
+ * full change. No intermediate package escapes if any instance cannot follow. */
+async function instanceSizes(
+	pkg: VisioPackage,
+	pages: ReadonlyMap<string, string>,
+	edit: VisioDocumentMasterEdit,
+	template: Element,
+	check: () => void,
+) {
+	const sizes: Resize[] = [];
+	const inherited = new Map<string, string[]>();
+	const defaults = cells(template);
+	for (const [pageId, path] of pages) {
+		check();
+		const root = await visioXml(pkg, path, 'PageContents');
+		const top = new Set(shapesOf(root));
+		for (const instance of instances(root, edit.masterId)) {
+			check();
+			const width = edit.format.width !== undefined && inheritsMasterSize(instance, 'Width');
+			const height = edit.format.height !== undefined && inheritsMasterSize(instance, 'Height');
+			if (!width && !height) continue;
+			const shapeId = attribute(instance, 'ID');
+			if (!shapeId || !top.has(instance))
+				fail('UNSUPPORTED_MASTER_EDIT', 'A nested instance cannot follow a master resize.');
+			const local = cells(instance);
+			const size = (name: string) => {
+				const cell = local.get(name);
+				return numeric(cell?.hasAttribute('V') ? cell : defaults.get(name));
+			};
+			const beforeWidth = size('Width'),
+				beforeHeight = size('Height');
+			const nextWidth = width ? edit.format.width! : beforeWidth;
+			const nextHeight = height ? edit.format.height! : beforeHeight;
+			if (nextWidth === beforeWidth && nextHeight === beforeHeight) continue;
+			sizes.push({ type: 'resize-shape', pageId, shapeId, width: nextWidth, height: nextHeight });
+			inherited.set(`${pageId}/${shapeId}`, [
+				...(width ? ['Width'] : []),
+				...(height ? ['Height'] : []),
+			]);
+		}
+	}
+	return { sizes, inherited };
+}
+
 export async function editVsdxDocumentMaster(
 	pkg: VisioPackage,
 	parts: Map<string, Uint8Array>,
@@ -73,6 +120,7 @@ export async function editVsdxDocumentMaster(
 	maxOutput: number,
 	deadline: number,
 	check: () => void,
+	resize: (sizes: readonly Resize[]) => Promise<EditVsdxResult>,
 ): Promise<EditVsdxResult> {
 	if (!pages.has(edit.pageId)) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	const documentPart = await related(pkg, '', 'document');
@@ -88,25 +136,43 @@ export async function editVsdxDocumentMaster(
 	if (roots.length !== 1)
 		fail('UNSUPPORTED_MASTER_EDIT', 'Edit Master changes a master with one top-level shape.');
 	const document = await visioXml(pkg, documentPart!, 'VisioDocument');
+	const plan = changesMasterSize(edit.format)
+		? await instanceSizes(pkg, pages, edit, roots[0]!, check)
+		: undefined;
 	const releaseText = edit.format.text !== undefined && !masterPlainText(roots[0]!);
-	const { changes, changed } = applyVisioMasterFormat(roots[0]!, document, edit.format);
+	const { changes, changed } = applyVisioMasterFormat(roots[0]!, document, edit.format, check);
 	if (!changed)
 		return {
 			bytes: await writeEditedPackage(parts, maxOutput, deadline, check),
 			changedParts: [],
 			diagnostics: [],
 		};
+	const resized = plan?.sizes.length ? await resize(plan.sizes) : undefined;
+	if (resized) {
+		check();
+		const next = await openEditablePackage(
+			resized.bytes,
+			{ ...limits, maxInputBytes: maxOutput, maxRuntimeMs: Math.max(1, deadline - Date.now()) },
+			check,
+		);
+		pkg = next.pkg;
+		parts = next.parts;
+	}
 	const dirty = new Map<string, Element>([[masterPart, contents]]);
-	for (const [, path] of pages) {
+	for (const [pageId, path] of pages) {
 		check();
 		const root = copy(await visioXml(pkg, path, 'PageContents'));
 		let touched = false;
 		for (const instance of instances(root, edit.masterId)) {
-			if (changesMasterSize(edit.format) && inheritsMasterSize(instance))
-				fail(
-					'UNSUPPORTED_MASTER_EDIT',
-					'Shapes on the drawing take their size from this master; resize them instead of the master.',
-				);
+			const dimensions = plan?.inherited.get(`${pageId}/${attribute(instance, 'ID')}`);
+			if (dimensions) {
+				const local = cells(instance);
+				for (const name of dimensions) {
+					const cell = local.get(name);
+					if (cell) cell.setAttribute('F', 'Inh');
+				}
+				touched = true;
+			}
 			if (refreshInheritedCaches(instance, changes)) touched = true;
 			if (releaseText && releasePlaceholderText(instance)) touched = true;
 		}
@@ -128,5 +194,9 @@ export async function editVsdxDocumentMaster(
 	);
 	await visioXml(verified.pkg, masterPart, 'MasterContents');
 	check();
-	return { bytes, changedParts: [...dirty.keys()], diagnostics: [] };
+	return {
+		bytes,
+		changedParts: [...new Set([...(resized?.changedParts ?? []), ...dirty.keys()])],
+		diagnostics: resized?.diagnostics ?? [],
+	};
 }

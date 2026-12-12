@@ -4,6 +4,7 @@ import { analyzeVisioFormula } from './formula';
 import type { VisioFormulaAnalysis } from './formula-evaluate';
 import { visioFormulaFunctions } from './formula-functions';
 import { unquotedVisioFormula } from './formula-source';
+import { mapPageQualifiers } from './formula-page-qualifier';
 import { fail } from './package-common';
 import { attribute, VISIO_LEGACY_NS, VISIO_NS } from './sheet';
 
@@ -43,7 +44,7 @@ export function eachGroupFormula(
 			const analysis = analyzeVisioFormula(source, { onStep: check });
 			facts = { references: analysis.references, functions, analysis };
 		} catch {
-			const text = unquotedVisioFormula(source);
+			const text = unquotedVisioFormula(mapPageQualifiers(source, () => 'Pages[other]!'));
 			facts = {
 				functions,
 				references: [

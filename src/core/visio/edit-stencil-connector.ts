@@ -190,14 +190,29 @@ export function isDynamicConnectorMaster(template: Element): boolean {
 	);
 	if (geometry.length !== 1 || deleted(geometry[0]!)) return false;
 	const rows = children(geometry[0]!, 'Row');
+	// A routable master can describe the unit diagonal in relative coordinates. Its
+	// instances override those rows with the absolute bends of their saved routes.
+	const relative = attribute(rows[0], 'T') === 'RelMoveTo';
+	if (relative && (rows.length !== 2 || Number(attribute(cells.get('ObjType'), 'V')) !== 2))
+		return false;
 	if (
 		!rows.length ||
-		attribute(rows[0]!, 'T') !== 'MoveTo' ||
+		(!relative && attribute(rows[0]!, 'T') !== 'MoveTo') ||
 		rows.some(
 			(row, index) =>
 				attribute(row, 'IX') !== String(index + 1) ||
 				deleted(row) ||
-				(index > 0 && attribute(row, 'T') !== 'LineTo') ||
+				(index > 0 && attribute(row, 'T') !== (relative ? 'RelLineTo' : 'LineTo')) ||
+				(relative &&
+					['X', 'Y'].some((axis) => {
+						const node = cellMap(row).get(axis);
+						return (
+							!node ||
+							node.hasAttribute('E') ||
+							!!normal(attribute(node, 'F')) ||
+							Number(attribute(node, 'V')) !== index
+						);
+					})) ||
 				children(row, 'Cell').some((cell) => {
 					const formula = normal(attribute(cell, 'F'));
 					if (!formula) return false;

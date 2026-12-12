@@ -48,11 +48,10 @@ export function assertNoCrossPageReaders(
 					if (resolveVisioPage(context, name) === pageId) refuse();
 				continue;
 			}
-			const lower = formula.toLowerCase();
-			for (let at = lower.indexOf('pages'); at >= 0; at = lower.indexOf('pages', at + 5)) {
-				const qualifier = readPageQualifier(formula, at);
+			for (const match of formula.matchAll(/pages/gi)) {
+				const qualifier = readPageQualifier(formula, match.index);
 				if (!qualifier || resolveVisioPage(context, qualifier.name) !== pageId) continue;
-				const read = /^sheet\.(\d+)!([A-Za-z_][\w.]*)?/i.exec(
+				const read = /^sheet\.(\d+)\s*!\s*([A-Za-z_][\w.]*)?/i.exec(
 					formula.slice(qualifier.end, qualifier.end + 300),
 				);
 				if (!read || !changed.has(read[1]!)) continue;

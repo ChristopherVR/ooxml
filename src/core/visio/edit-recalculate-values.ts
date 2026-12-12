@@ -10,6 +10,7 @@ import {
 } from './formula';
 import { VisioFormulaError } from './formula';
 import { referenceKey } from './edit-recalculate-context';
+import { inheritedInput } from './edit-recalculate-inherited';
 import {
 	indexContext,
 	bound,
@@ -81,6 +82,23 @@ export function createVisioCellEvaluator(
 		const item = cells.get(id);
 		if (
 			options.follow &&
+			!verifyCaches &&
+			options.affected?.has(id) === false &&
+			(!item || item.unsafe)
+		) {
+			const input = inheritedInput(cells, id, item, options.check);
+			if (typeof input === 'string') return evaluate(input);
+			if (input) {
+				active.add(id);
+				try {
+					return evaluateCell(id, input, true);
+				} finally {
+					active.delete(id);
+				}
+			}
+		}
+		if (
+			options.follow &&
 			item?.fixedInput &&
 			item.unsafe &&
 			item.node &&
@@ -149,7 +167,7 @@ export function createVisioCellEvaluator(
 		if (!options.diagnostics?.some((item) => item.message === message))
 			options.diagnostics?.push({ code: 'FORMULA_STALE', message });
 	};
-	const evaluateCell = (id: string, item: IndexedCell): VisioFormulaValue => {
+	const evaluateCell = (id: string, item: IndexedCell, inherited = false): VisioFormulaValue => {
 		let result: VisioFormulaValue;
 		if (options.follow && item.keepCache && item.node) {
 			// A formula this evaluator cannot run: the cached result stands in, and the cell is reported.
@@ -195,7 +213,7 @@ export function createVisioCellEvaluator(
 				);
 			} catch (error) {
 				// A function the evaluator does not model at run time keeps the cached result.
-				if (!options.follow || !item.node || !isUnsupportedFormula(error)) {
+				if (inherited || !options.follow || !item.node || !isUnsupportedFormula(error)) {
 					// A formula the evaluator cannot read (a computed page or document read) refuses as such.
 					if (error instanceof VisioFormulaError && error.code === 'syntax')
 						fail(
@@ -211,10 +229,11 @@ export function createVisioCellEvaluator(
 			result = visioFormulaCachedValue(
 				attribute(item.node, 'V') ?? '',
 				attribute(item.node, 'U') ??
+					item.inheritedUnit ??
 					(item.unit === 'length' ? 'DL' : item.unit === 'angle' ? 'DA' : undefined),
 			);
 		if (result.unit === 'scalar' && item.unit !== 'scalar') result = { ...result, unit: item.unit };
-		const declared = attribute(item.node, 'U');
+		const declared = attribute(item.node, 'U') ?? item.inheritedUnit;
 		const expected = declared ? visioFormulaCachedValue('0', declared).unit : item.unit;
 		if (result.unit !== expected)
 			fail('EDIT_FORMULA_UNIT', 'Affected formula cache has incompatible units.');

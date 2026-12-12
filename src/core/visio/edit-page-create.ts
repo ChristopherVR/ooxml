@@ -1,4 +1,5 @@
 import { parseXml } from '../xml/index';
+import { relationshipsPartFor } from '../opc/relationships';
 
 const officeRel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const pageType = 'http://schemas.microsoft.com/visio/2010/relationships/page';
@@ -34,7 +35,10 @@ export function createVisioPagePart(
 	do {
 		check();
 		path = `${parts.directory}page${parts.nextPart++}.xml`;
-	} while (parts.paths.has(path.toLowerCase()));
+	} while (
+		parts.paths.has(path.toLowerCase()) ||
+		parts.paths.has(relationshipsPartFor(path).toLowerCase())
+	);
 	parts.paths.add(path.toLowerCase());
 	parts.pagePaths.set(pageId, path);
 	let relId: string;

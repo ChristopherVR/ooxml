@@ -159,18 +159,15 @@ function scanFormula(
 	into: CrossPageReads | undefined,
 ): CrossPageReads | undefined {
 	let result = into;
-	const lower = formula.toLowerCase();
-	for (let at = lower.indexOf('pages'); at >= 0; at = lower.indexOf('pages', at + 5)) {
-		const qualifier = readPageQualifier(formula, at);
+	// Case folding can change string length, so scan the original formula for offsets.
+	// Include strings here because INDIRECT may turn a string into a reference.
+	for (const match of formula.matchAll(/pages/gi)) {
+		const qualifier = readPageQualifier(formula, match.index);
 		if (qualifier)
 			(result ??= { pages: new Set(), document: false }).pages.add(qualifier.name.toLowerCase());
 	}
-	for (let at = lower.indexOf('thedoc'); at >= 0; at = lower.indexOf('thedoc', at + 6)) {
-		let end = at + 6;
-		while ([32, 9, 10, 13].includes(lower.charCodeAt(end))) end++;
-		if (lower.charCodeAt(end) === 33)
-			(result ??= { pages: new Set(), document: false }).document = true;
-	}
+	if (/\bTheDoc\s*!/i.test(formula))
+		(result ??= { pages: new Set(), document: false }).document = true;
 	return result;
 }
 

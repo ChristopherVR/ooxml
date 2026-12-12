@@ -1,5 +1,9 @@
 import { elements } from '../xml/index';
 import { executableCellFormula } from './cell-formula';
+import { assertPartsFollow } from './edit-instance-checks';
+import { masterScope } from './edit-instance-scope';
+import type { InstanceCell } from './edit-instance-sheet';
+import { assertOverridable, recalculateInstanceCaches } from './edit-instance-recalculate';
 import { assertShapeLocks } from './edit-style-admission';
 import { fail } from './package-common';
 import { decodeVisioPlainText, encodeVisioPlainText } from './plain-text';
@@ -117,58 +121,43 @@ function textRows(shape: Element, name: 'Character' | 'Paragraph'): Element[] {
 	return rows.filter((row) => attribute(row, 'Del') !== '1');
 }
 
-const SIZE_RATIO = /^\s*(Width|Height)\s*\*\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)\s*$/i;
-const SIZE_REFERENCE = /(?<![.!\w])(Width|Height)(?![\w(])/i;
-
-/**
- * Resize a master's shape, as editing Width and Height in its ShapeSheet does: cells computed as
- * a ratio of the size (`Width*0.5`, the usual pin, text block, control and absolute geometry
- * form) are recalculated; relative geometry follows by itself. A cell that computes from the
- * size in any other way is refused rather than left stale.
- */
-function resize(shape: Element, format: VisioMasterFormat): VisioMasterCellChange[] {
+/** Recompute the entire dependency chain, including member transforms, geometry,
+ * text blocks, controls and connection points. Keep formulas on their original cells. */
+function resize(
+	shape: Element,
+	format: VisioMasterFormat,
+	check: () => void,
+): VisioMasterCellChange[] {
+	const scope = masterScope(shape, check);
+	assertPartsFollow(scope);
 	const changes: VisioMasterCellChange[] = [];
-	const current = (name: string) =>
-		Number(
-			attribute(
-				children(shape, 'Cell').find((cell) => attribute(cell, 'N') === name),
-				'V',
-			),
-		);
-	const size = {
-		width: format.width ?? current('Width'),
-		height: format.height ?? current('Height'),
-	};
-	if (!Number.isFinite(size.width) || !Number.isFinite(size.height))
-		fail('UNSUPPORTED_MASTER_EDIT', 'The master has no size to change.');
-	for (const cell of Array.from(shape.getElementsByTagNameNS(shape.namespaceURI, 'Cell'))) {
-		const name = attribute(cell, 'N') ?? '';
-		if (name === 'Width' || name === 'Height') continue;
-		const formula = executableCellFormula(attribute(cell, 'F'));
-		if (!formula || !SIZE_REFERENCE.test(formula)) continue;
-		const ratio = SIZE_RATIO.exec(formula);
-		if (!ratio)
-			fail(
-				'UNSUPPORTED_MASTER_EDIT',
-				`The master computes ${name} from its size (${formula}), which Edit Master cannot update.`,
-			);
-		const dimension = ratio![1]!.toLowerCase() === 'width' ? size.width : size.height;
-		cell.setAttribute('V', String(dimension * Number(ratio![2])));
-	}
+	const overrides = new Map<InstanceCell, number>();
 	for (const [name, value] of [
 		['Width', format.width],
 		['Height', format.height],
 	] as const) {
 		if (value === undefined) continue;
-		const cell = cellOf(shape, name);
-		cell.setAttribute('V', String(value));
-		cell.setAttribute('U', 'IN');
-		cell.removeAttribute('F');
+		const cell = scope.root.byName.get(name.toLowerCase());
+		if (!cell?.local) fail('UNSUPPORTED_MASTER_EDIT', 'The master has no size to change.');
+		assertOverridable(cell, name);
+		overrides.set(cell, value);
 		changes.push({ name, value: String(value), unit: 'IN' });
-		// The master's pin stays at the middle of its master page, as Visio keeps it.
-		const pin = children(shape, 'Cell').find((node) => attribute(node, 'N') === `Pin${name[0]}`);
-		if (pin && !executableCellFormula(attribute(pin, 'F')))
-			pin.setAttribute('V', String(value / 2));
+		const pin = scope.root.byName.get(name === 'Width' ? 'pinx' : 'piny');
+		if (pin?.local && !executableCellFormula(attribute(pin.local, 'F')))
+			overrides.set(pin, value / 2);
+	}
+	const { writes } = recalculateInstanceCaches(scope, overrides, check);
+	for (const [item, value] of overrides) {
+		const cell = item.local!;
+		cell.setAttribute('V', String(value));
+		if (item.name === 'Width' || item.name === 'Height') {
+			cell.setAttribute('U', 'IN');
+			cell.removeAttribute('F');
+		}
+	}
+	for (const { cell, value } of writes) {
+		cell.local!.setAttribute('V', String(value));
+		cell.local!.removeAttribute('E');
 	}
 	return changes;
 }
@@ -185,7 +174,12 @@ function setText(shape: Element, text: string): boolean {
 	if (decodeVisioPlainText(existing?.textContent ?? '') === text) return false;
 	const node = existing ?? shape.ownerDocument!.createElementNS(shape.namespaceURI, 'Text');
 	node.textContent = encodeVisioPlainText(text);
-	if (!existing) shape.appendChild(node);
+	if (!existing) {
+		const tail = elements(shape).find((item) =>
+			['Data1', 'Data2', 'Data3', 'ForeignData', 'Shapes'].includes(item.localName),
+		);
+		shape.insertBefore(node, tail ?? null);
+	}
 	return true;
 }
 
@@ -199,8 +193,9 @@ export function applyVisioMasterFormat(
 	shape: Element,
 	document: Element,
 	format: VisioMasterFormat,
+	check: () => void = () => {},
 ): { changes: VisioMasterCellChange[]; changed: boolean } {
-	if (shape.hasAttribute('Master') || attribute(shape, 'Type') !== 'Shape')
+	if (shape.hasAttribute('Master') || !['Shape', 'Group'].includes(attribute(shape, 'Type') ?? ''))
 		fail('UNSUPPORTED_MASTER_EDIT', 'Edit Master changes a master with one top-level shape.');
 	const locks = [
 		...(format.text !== undefined ? ['LockTextEdit'] : []),
@@ -211,7 +206,9 @@ export function applyVisioMasterFormat(
 	];
 	if (locks.length) assertShapeLocks(shape, document, locks);
 	let changed = format.text !== undefined && setText(shape, format.text);
-	const changes: VisioMasterCellChange[] = changesMasterSize(format) ? resize(shape, format) : [];
+	const changes: VisioMasterCellChange[] = changesMasterSize(format)
+		? resize(shape, format, check)
+		: [];
 	const write = (
 		owner: Element,
 		name: string,
@@ -328,10 +325,11 @@ export function releasePlaceholderText(instance: Element): boolean {
 	return true;
 }
 
-/** True when the instance takes the master's size: it stores no Width or Height of its own. */
-export function inheritsMasterSize(instance: Element): boolean {
-	return ['Width', 'Height'].some((name) => {
+/** A local width and an inherited height (or the reverse) are independent. */
+export function inheritsMasterSize(instance: Element, dimension?: 'Width' | 'Height'): boolean {
+	const inherited = (name: string) => {
 		const cell = children(instance, 'Cell').find((node) => attribute(node, 'N') === name);
 		return !cell || attribute(cell, 'F') === 'Inh';
-	});
+	};
+	return dimension ? inherited(dimension) : inherited('Width') || inherited('Height');
 }

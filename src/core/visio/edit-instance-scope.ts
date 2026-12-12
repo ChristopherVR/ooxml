@@ -61,6 +61,32 @@ export function singleScope(sheet: InstanceSheet): InstanceScope {
 	return scopeOf([sheet], new Map(master === undefined ? [] : [[master, sheet]]));
 }
 
+/** In the master itself all cells are local and shape IDs belong to the same drawing. */
+export function masterScope(shape: Element, check: () => void): InstanceScope {
+	const sheets: InstanceSheet[] = [];
+	const byId = new Map<string, InstanceSheet>();
+	const pending = [shape];
+	for (const node of pending) {
+		check();
+		const id = attribute(node, 'ID');
+		if (
+			!id ||
+			byId.has(id) ||
+			node.hasAttribute('Master') ||
+			node.hasAttribute('MasterShape') ||
+			sheets.length >= MAX_MEMBERS ||
+			attribute(node, 'Type') === 'Foreign'
+		)
+			fail('UNSUPPORTED_MASTER_EDIT', 'The master contains an unsupported or ambiguous member.');
+		const empty = node.ownerDocument!.createElementNS(node.namespaceURI, 'Shape');
+		const sheet = instanceSheet(node, empty, { group: true });
+		sheets.push(sheet);
+		byId.set(id, sheet);
+		for (const part of members(node)) pending.push(part);
+	}
+	return scopeOf(sheets, byId);
+}
+
 const members = (shape: Element): Element[] =>
 	children(shape, 'Shapes').flatMap((container) => children(container, 'Shape'));
 

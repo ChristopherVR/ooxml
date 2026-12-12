@@ -129,6 +129,9 @@ const BaseElement = (
 export class VisioViewerElement extends BaseElement {
 	readonly #vba: ProductVba;
 	#vbaDirty = false;
+	#signedSource = false;
+	#recoveredCopy = false;
+	#vbaRevision = 0;
 	/** False while the drawing cannot be edited: `canEdit`, `readOnly`, a `viewer` role or `capabilities.edit`. */
 	get canEdit(): boolean {
 		return this.controller.canEdit;
@@ -372,26 +375,15 @@ export class VisioViewerElement extends BaseElement {
 						fileName: () => this.#fileName,
 						locale: () => this.#locale(),
 						readOnly: () => !this.canEdit || !!this.collaboration,
-						officeHost: async () => {
-							const { visioVbaHost } = await import('ooxml-core/vba/run');
-							return visioVbaHost({
-								name: () => this.#fileName,
-								activePage: () => this.pageIndex,
-								pages: () =>
-									(this.document?.pages ?? []).map((page) => ({
-										name: page.name,
-										id: Number(page.id),
-										get shapes() {
-											return page.shapes.map((shape) => ({
-												name: shape.name,
-												id: Number(shape.id),
-												text: shape.text.plainText,
-											}));
-										},
-									})),
-							});
-						},
+						officeHost: async (signal) =>
+							(await import('./vba-host')).drawingVbaHost(
+								this.controller,
+								() => this.#fileName,
+								() => this.#vba.enabled && !this.collaboration,
+								signal,
+							),
 						onChange: () => {
+							this.#vbaRevision++;
 							this.#vbaDirty = true;
 							this.dispatchEvent(
 								new CustomEvent('document-change', {
@@ -435,7 +427,36 @@ export class VisioViewerElement extends BaseElement {
 			(offer) => recoverDialog.show(offer),
 			undefined,
 			undefined,
-			(bytes) => this.controller.applyRemoteSource(bytes),
+			async (bytes, requiresCopy) => {
+				const source = this.controller.sourceGeneration;
+				const revision = this.controller.documentGeneration;
+				const project = this.#vbaRevision;
+				const protect =
+					this.#signedSource || this.requiresMacroCopy || !!this.document?.vba?.hasProject;
+				await this.controller.restoreRecovery(
+					bytes,
+					() =>
+						!this.#disposed &&
+						!this.collaboration &&
+						project === this.#vbaRevision &&
+						!this.#vbaDirty &&
+						!this.controller.state.edit.dirty,
+				);
+				if (
+					this.#disposed ||
+					source !== this.controller.sourceGeneration ||
+					this.controller.documentGeneration !== revision + 1
+				)
+					return;
+				this.#recoveredCopy = requiresCopy || protect || !!this.document?.vba?.hasProject;
+				this.#loadProject(bytes);
+			},
+			{
+				dirty: () => this.#vbaDirty,
+				requiresCopy: () =>
+					this.#recoveredCopy || this.requiresSignatureCopy || this.requiresMacroCopy,
+				snapshot: (bytes) => this.#vba.save(bytes, true),
+			},
 		);
 		this.#mini = new ViewerMiniToolbar(this.#root, this.#toolbar);
 		this.#livePreview = new ViewerLivePreview(
@@ -596,6 +617,7 @@ export class VisioViewerElement extends BaseElement {
 			createBlankDrawing: () => this.createBlankDrawing(),
 			createFromTemplate: (template) => this.createFromTemplate(template),
 			exportVsdx: () => this.saveDrawing(),
+			exportLegacyCopy: (edits) => this.controller.exportLegacyCopy(edits),
 			// A downloaded copy exists as a file: the AutoRecover copy has done its job.
 			downloaded: () => this.#recover.saved(),
 			exportSvg: () => this.exportSvg(),
@@ -615,6 +637,8 @@ export class VisioViewerElement extends BaseElement {
 			},
 			closeDocument: () => {
 				this.#fileName = '';
+				this.#recoveredCopy = false;
+				this.#signedSource = false;
 				this.#vbaDirty = false;
 				this.#vba.document();
 				this.#forgetOpenedFile();
@@ -632,16 +656,15 @@ export class VisioViewerElement extends BaseElement {
 			fileCommand: (command) => announceFileCommand(this, command),
 			storage: () => this.#openedStorage ?? this.#storage,
 			openCloudFile: (file) => this.openCloudFile(file),
-			revision: () => this.controller.state.document,
+			sourceGeneration: () => this.controller.sourceGeneration,
+			revision: () => this.#saveRevision(),
 			savedToStorage: (name, revision) => {
-				this.#fileName = name;
 				const { state } = this.controller;
 				// The host stored it: the drawing is saved, unless it was edited while the save ran.
 				// Then it stays dirty and keeps its AutoRecover copy, which may hold the newer edits.
-				if (state.document === revision && !state.edit.busy && !state.loading) {
-					this.controller.markClean();
-					this.#recover.saved();
-				}
+				if (this.#saveRevision() === revision && !state.edit.busy && !state.loading)
+					this.markClean();
+				this.#fileName = name;
 				this.#render(this.controller.state);
 			},
 			saveProgress: (label, announce) => {
@@ -701,6 +724,10 @@ export class VisioViewerElement extends BaseElement {
 	set document(value: VisioDocument | null) {
 		++this.#loadToken;
 		this.#fileName = '';
+		this.#recoveredCopy = false;
+		this.#signedSource = false;
+		this.#vbaDirty = false;
+		this.#vba.document();
 		this.#forgetOpenedFile();
 		this.controller.setDocument(value);
 		void this.#refreshWebfonts();
@@ -819,17 +846,8 @@ export class VisioViewerElement extends BaseElement {
 		if (this.#disposed || token !== this.#loadToken) return;
 		this.#fileName =
 			typeof File !== 'undefined' && source instanceof File ? source.name : (fileName ?? '');
-		const vba = this.document?.vba;
-		this.#vbaDirty = false;
-		this.#vba.document(
-			vba?.hasProject || vba?.suspicious
-				? {
-						bytes: () => (source instanceof Blob ? source.arrayBuffer() : source),
-						suspicious: vba.suspicious,
-					}
-				: undefined,
-			true,
-		);
+		this.#recoveredCopy = false;
+		this.#loadProject(source);
 		// Said once it opens, not on the first refused edit: the drawing is read-only here.
 		const tooLarge = editSizeLimit(this.controller.state.document);
 		if (tooLarge)
@@ -840,6 +858,23 @@ export class VisioViewerElement extends BaseElement {
 		this.#render(this.controller.state);
 		// Now the drawing has its name: offer back a copy kept from an earlier, unsaved session.
 		this.#recover.opened();
+	}
+	#saveRevision(): string {
+		return `${this.controller.documentGeneration}/${this.#vbaRevision}`;
+	}
+	#loadProject(source: VsdxSource): void {
+		const vba = this.document?.vba;
+		this.#signedSource = !!this.document?.signatures;
+		this.#vbaDirty = false;
+		this.#vba.document(
+			vba?.hasProject || vba?.suspicious
+				? {
+						bytes: () => (source instanceof Blob ? source.arrayBuffer() : source),
+						suspicious: vba.suspicious,
+					}
+				: undefined,
+			true,
+		);
 	}
 	/** Load the open drawing's webfonts, then redraw it once they arrived (relayout, same view). */
 	async #refreshWebfonts(): Promise<void> {
@@ -905,6 +940,8 @@ export class VisioViewerElement extends BaseElement {
 		)
 			return;
 		this.#fileName = 'New drawing.vsdx';
+		this.#recoveredCopy = false;
+		this.#signedSource = false;
 		this.#vbaDirty = false;
 		this.#vba.document();
 		this.#backstage.hide();
@@ -1009,21 +1046,50 @@ export class VisioViewerElement extends BaseElement {
 	}
 	exportVsdx(): ReturnType<ViewerController['exportVsdx']> {
 		this.#assertAlive();
-		return this.controller.exportVsdx();
+		if (this.#vba.hasProjectChanges)
+			throw new Error('Use saveDrawing() to include the pending VBA project edits.');
+		const drawing = this.controller.exportVsdx();
+		return this.requiresSignatureCopy || this.requiresMacroCopy || this.requiresRecoveryCopy
+			? { ...drawing, keepOriginal: true }
+			: drawing;
 	}
 
 	/** Saves the drawing with any edits from the VBA editor. */
 	async saveDrawing(): Promise<ReturnType<ViewerController['exportVsdx']>> {
-		const drawing = this.exportVsdx();
+		this.#assertAlive();
+		const revision = this.#saveRevision();
+		const drawing = this.controller.exportVsdx();
+		const keepOriginal =
+			this.requiresSignatureCopy || this.requiresMacroCopy || this.requiresRecoveryCopy;
+		const bytes = await this.#vba.save(drawing.bytes);
+		this.#assertAlive();
+		if (this.#saveRevision() !== revision)
+			throw new Error('The drawing or its VBA project changed while saving.');
 		return {
 			...drawing,
+			...(keepOriginal && { keepOriginal: true }),
 			dirty: drawing.dirty || this.#vbaDirty,
-			bytes: await this.#vba.save(drawing.bytes),
+			bytes,
 		};
 	}
 
 	get macroSaveExtension(): string | undefined {
 		return this.#vba.savedExtension;
+	}
+
+	get requiresSignatureCopy(): boolean {
+		return (
+			this.#vba.removesSignature ||
+			(this.#signedSource && (this.#vbaDirty || this.controller.state.edit.dirty))
+		);
+	}
+
+	get requiresMacroCopy(): boolean {
+		return !!this.document?.vba?.suspicious;
+	}
+
+	get requiresRecoveryCopy(): boolean {
+		return this.#recoveredCopy;
 	}
 
 	/** Acknowledge a save performed by the host. */

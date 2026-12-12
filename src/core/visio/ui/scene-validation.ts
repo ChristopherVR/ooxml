@@ -44,7 +44,7 @@ function assertViewableComments(comments: VisioDocument['comments']): void {
 /** Defensive display limits also protect callers supplying their own typed scenes. */
 export function assertViewableDocument(model: VisioDocument): void {
 	if (
-		(model.format !== 'vsdx' && model.format !== 'vsd') ||
+		(model.format !== 'vsdx' && model.format !== 'vsd' && model.format !== 'vdx') ||
 		!Array.isArray(model.pages) ||
 		model.pages.length > 256 ||
 		!Array.isArray(model.diagnostics) ||

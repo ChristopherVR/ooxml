@@ -336,6 +336,9 @@ export interface VisioShapeVisibility {
 export interface VisioShape {
 	id: string;
 	name: string;
+	/** Universal name and persistent GUID, when explicitly recorded on the instance. */
+	nameU?: string;
+	uniqueId?: string;
 	kind: 'shape' | 'group' | 'connector' | 'foreign';
 	/** Cached group data ordering: 0 hides own data, 1 behind members, 2 in front. */
 	groupDisplayMode?: 0 | 1 | 2;
@@ -552,6 +555,8 @@ export interface VisioPage {
 	/** Stored line jump, grid and ruler cells; `visioPageLayout(page)` adds Visio's defaults. */
 	layout?: Partial<VisioPageLayout>;
 	name: string;
+	/** Page name used in universal ShapeSheet formulas, when different from the displayed name. */
+	nameU?: string;
 	width: number;
 	height: number;
 	isBackground: boolean;
@@ -585,7 +590,7 @@ export interface VisioMaster {
 	shapes: VisioShape[];
 }
 export interface VisioDocument {
-	format: 'vsdx' | 'vsd';
+	format: 'vsdx' | 'vsd' | 'vdx';
 	/** The document stencil: visible masters in file order. Absent when the drawing has none. */
 	masters?: VisioMaster[];
 	/** File names of the stencils docked in the drawing window when it was saved (no folders). */

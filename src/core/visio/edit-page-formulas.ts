@@ -9,7 +9,7 @@ import { recalculateVisioCells } from './edit-recalculate';
 function pageFunctions(source: string): Set<string> {
 	const result = new Set<string>();
 	if (!/\bPAGE(?:NUMBER|COUNT)\s*\(/i.test(source)) return result;
-	const pending: VisioFormulaAst[] = [parseVisioFormula(source)];
+	const pending: VisioFormulaAst[] = [parseVisioFormula(source, { qualified: true })];
 	while (pending.length) {
 		const node = pending.pop()!;
 		if (node.kind === 'call') {
@@ -21,7 +21,7 @@ function pageFunctions(source: string): Set<string> {
 	return result;
 }
 const background = (page: Element) => ['1', 'true'].includes(attribute(page, 'Background') ?? '');
-function contexts(pages: Element) {
+export function pageFormulaContexts(pages: Element) {
 	const list = children(pages, 'Page');
 	const pageCount = list.filter((page) => !background(page)).length;
 	let pageNumber = 0;
@@ -45,8 +45,8 @@ export async function recalculatePageFormulas(
 	dirty: Map<string, Element>,
 	check: () => void,
 ): Promise<void> {
-	const before = contexts(await visioXml(pkg, pagesPart, 'Pages'));
-	const after = contexts(pages);
+	const before = pageFormulaContexts(await visioXml(pkg, pagesPart, 'Pages'));
+	const after = pageFormulaContexts(pages);
 	const roots = new Map<string, Element>();
 	const sheets = new Map<string, Element>();
 	let needed = false;

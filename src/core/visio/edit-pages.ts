@@ -7,6 +7,7 @@ import { serializeEditedXml } from './edit-text';
 import { updatePageAppProperties } from './edit-page-properties';
 import { recalculatePageFormulas } from './edit-page-formulas';
 import { renameVisioPage } from './edit-page-rename';
+import { duplicateVisioPage } from './edit-page-duplicate';
 import { deleteVisioPage } from './edit-page-delete';
 import { setVisioPageSize } from './edit-page-size';
 import { setVisioPageProperties, setVisioPageSetup } from './edit-page-setup';
@@ -48,6 +49,7 @@ export async function editVsdxPages(
 	const types = copy(await pkg.readXml('[Content_Types].xml', 'Types'));
 	const dirty = new Map<string, Element>();
 	const removed = new Set<string>();
+	const added = new Set<string>();
 	const paths = new Set([...parts.keys()].map((path) => decodePath(path).toLowerCase()));
 	// An unused content-type override also reserves its part name.
 	for (const node of Array.from(types.childNodes)) {
@@ -163,6 +165,15 @@ export async function editVsdxPages(
 		const after = existing.find((page) => attribute(page, 'ID') === command.afterPageId);
 		if (!after) fail('EDIT_TARGET_NOT_FOUND', 'Insertion target page does not exist.');
 		const { page } = createVisioPagePart(parts_, pages, command.pageId, check);
+		if (command.duplicate) {
+			await duplicateVisioPage(
+				{ pkg, parts, pages, state: parts_, added, limits, check },
+				after,
+				page,
+				command.name,
+			);
+			continue;
+		}
 		page.setAttribute('Name', command.name);
 		page.setAttribute('NameU', command.name);
 		page.setAttribute('IsCustomName', '1');
@@ -216,7 +227,7 @@ export async function editVsdxPages(
 	check();
 	return {
 		bytes,
-		changedParts: [...new Set([...removed, ...dirty.keys()])],
+		changedParts: [...new Set([...removed, ...added, ...dirty.keys()])],
 		diagnostics: [
 			{
 				code: commands.every((command) => command.type === 'set-page-size')

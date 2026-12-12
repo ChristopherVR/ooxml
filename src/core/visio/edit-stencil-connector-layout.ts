@@ -1,4 +1,5 @@
-import { executableCellFormula } from './cell-formula';
+import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
+import { unquotedVisioFormula } from './formula-source';
 import type { VisioConnectorRoute } from './edit-connector-commands';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
 import { visioWalkRoute, type VisioWalkEnd } from './connector-route-walk';
@@ -43,11 +44,17 @@ export function stencilConnectorPath(
 
 /** Other shapes that compute cells from this connector are not recalculated here. */
 export function assertNoStencilDependents(root: Element, shape: Element, check: () => void): void {
-	const mention = new RegExp(`\\bSheet\\.${attribute(shape, 'ID')}!`, 'i');
-	for (const node of Array.from(root.getElementsByTagName('Cell'))) {
+	const mention = new RegExp(`\\bSheet\\.${attribute(shape, 'ID')}\\s*!`, 'i');
+	for (const node of Array.from(root.getElementsByTagName('*'))) {
 		check();
 		const source = executableCellFormula(attribute(node, 'F'));
-		if (!source || !mention.test(source)) continue;
+		if (
+			!source ||
+			!mention.test(source) ||
+			inertDoubleClickFormula(attribute(node, 'N') ?? '', source)
+		)
+			continue;
+		if (!mention.test(unquotedVisioFormula(source)) && !/\bINDIRECT\s*\(/i.test(source)) continue;
 		let owner: Node | null = node;
 		while (owner && owner !== shape) owner = owner.parentNode;
 		// The connector's own cells (an unglued trigger names its own sheet) follow the layout.

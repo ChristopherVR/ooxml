@@ -4,7 +4,7 @@ import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
 import { VisioPackage } from './package';
 import { decodePath, fail, type VisioPackageLimits } from './package-common';
 import { related, visioXml } from './parts';
-import { attribute } from './sheet';
+import { assertShapeIdUnreferenced } from './edit-shape-references';
 import { setCell } from './edit-geometry-cells';
 import { applyShapeCreationStyles, createShape } from './edit-shape-create';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
@@ -97,24 +97,6 @@ export function foreignFrameShape(
 	shape.appendChild(foreign);
 }
 
-/** A dangling Sheet.N! reference must not start resolving to a newly created shape. */
-export async function assertShapeIdUnreferenced(
-	pkg: VisioPackage,
-	pages: ReadonlyMap<string, string>,
-	shapeId: string,
-	check: () => void,
-): Promise<void> {
-	const reference = new RegExp(`\\bSheet\\.${shapeId}!`, 'i');
-	for (const pagePath of pages.values()) {
-		const pageRoot = await visioXml(pkg, pagePath, 'PageContents');
-		for (const cell of Array.from(pageRoot.getElementsByTagNameNS(pageRoot.namespaceURI, 'Cell'))) {
-			check();
-			if (reference.test(attribute(cell, 'F') ?? ''))
-				fail('INVALID_SHAPE_ID', 'An existing formula already refers to the new shape ID.');
-		}
-	}
-}
-
 /** Embed one validated picture as visio/media part, page relationship and Foreign shape. */
 export async function editVsdxPicture(
 	pkg: VisioPackage,
@@ -138,7 +120,7 @@ export async function editVsdxPicture(
 	const format = FORMATS[info.mimeType];
 	const path = pages.get(edit.pageId);
 	if (!path) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
-	await assertShapeIdUnreferenced(pkg, pages, edit.shapeId, check);
+	await assertShapeIdUnreferenced(pkg, edit.pageId, edit.shapeId, check);
 	const root = cloneRoot(await visioXml(pkg, path!, 'PageContents'));
 	const document = await visioXml(pkg, (await related(pkg, '', 'document'))!, 'VisioDocument');
 	const relsPart = relationshipsPartFor(path!);

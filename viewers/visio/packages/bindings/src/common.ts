@@ -33,6 +33,7 @@ export type ViewerHandle = Pick<
 	| 'redo'
 	| 'cancelEdit'
 	| 'exportVsdx'
+	| 'saveDrawing'
 	| 'fit'
 	| 'setLayerVisibility'
 	| 'resetLayerVisibility'
@@ -69,6 +70,7 @@ export const VIEWER_CONTRACT: BindingContract<never, ViewerProperties, ViewerHan
 		redo: 'async',
 		cancelEdit: 'call',
 		exportVsdx: 'call',
+		saveDrawing: 'async',
 		fit: 'call',
 		setLayerVisibility: 'call',
 		resetLayerVisibility: 'call',

@@ -131,7 +131,7 @@ export async function openEditablePackage(
 	}
 	// A project the drawing does not trust (related from another part, one of several, unresolved)
 	// is never carried byte for byte into the saved package.
-	await refuseUntrustedVisioVba(pkg, mainType, documentPart);
+	await refuseUntrustedVisioVba(pkg, mainType, documentPart, types);
 	const archiveIndex = tryIndexZipArchive(bytes, {
 		maxInputBytes: limits.maxInputBytes,
 		maxEntries: limits.maxEntries,

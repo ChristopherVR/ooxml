@@ -1,14 +1,16 @@
 /** Legacy VSD import uses the shared binary codec, never an OOXML conversion. */
 import { parseVsd, type VsdDocument } from '@christophervr/ole2';
 import { transform } from './geometry';
+import { legacyGeometry, legacyTree } from './legacy-geometry';
+import { normalizeVisioPageGeometry } from './page-scale';
 import { diagnosticCollector } from './diagnostics';
 import { VisioPackageError } from './package';
 import type { ParseVsdxOptions } from './parser';
-import type { VisioDocument, VisioGeometry, VisioShape, VisioText } from './model';
+import type { VisioDocument, VisioShape, VisioText } from './model';
 
 export type ParseLegacyVsdOptions = Pick<
 	ParseVsdxOptions,
-	'maxShapes' | 'maxGeometryCommands' | 'maxTextCharacters' | 'maxDiagnostics'
+	'maxShapes' | 'maxShapeDepth' | 'maxGeometryCommands' | 'maxTextCharacters' | 'maxDiagnostics'
 > & {
 	limits?: Pick<NonNullable<ParseVsdxOptions['limits']>, 'maxInputBytes' | 'maxRuntimeMs'>;
 };
@@ -28,9 +30,11 @@ function limit(value: number | undefined, fallback: number): number {
  */
 function normalizeLegacyVsd(
 	document: VsdDocument,
+	check: () => void,
 	options: ParseLegacyVsdOptions = {},
 ): VisioDocument {
 	const maxShapes = limit(options.maxShapes, 25_000);
+	const maxDepth = limit(options.maxShapeDepth, 64);
 	const maxGeometry = limit(options.maxGeometryCommands, 500_000);
 	const maxText = limit(options.maxTextCharacters, 5_000_000);
 	const diagnostics = diagnosticCollector(limit(options.maxDiagnostics, 2_000));
@@ -43,8 +47,10 @@ function normalizeLegacyVsd(
 		'Legacy VSD v11 preview uses explicit stored values; masters, styles, layers, connections and background assignments are unresolved.',
 	);
 	const pages = document.pages.map((page) => {
+		check();
 		const pageId = String(page.id);
-		if (page.scale !== 1)
+		const scale = page.scale;
+		if (scale === undefined || !Number.isFinite(scale) || scale <= 0)
 			throw new VisioPackageError(
 				'LEGACY_PAGE_SCALE',
 				`Legacy page ${pageId} has an unresolved or unsupported drawing scale.`,
@@ -59,17 +65,22 @@ function normalizeLegacyVsd(
 				'LEGACY_PAGE_GEOMETRY',
 				`Legacy page ${pageId} has no usable explicit dimensions.`,
 			);
-		const shapes: VisioShape[] = page.shapes.map((shape) => {
+		const width = page.width! * scale;
+		const height = page.height! * scale;
+		if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
+			throw new VisioPackageError('LEGACY_PAGE_SCALE', 'The scaled page dimensions are invalid.');
+		const flat: VisioShape[] = page.shapes.map((shape) => {
+			check();
 			const shapeId = String(shape.id),
 				context = { pageId, shapeId };
 			if (++shapeCount > maxShapes)
 				throw new VisioPackageError('LIMIT_SHAPES', 'Legacy shape limit exceeded.');
-			if (shape.kind !== 'shape')
+			if (shape.kind === 'foreign')
 				throw new VisioPackageError(
 					'LEGACY_SHAPE_KIND',
 					`Legacy shape ${shapeId} requires unresolved group ownership or foreign content.`,
 				);
-			if ([shape.parentId, shape.masterPageId, shape.masterShapeId].some((id) => id !== 0xffffffff))
+			if ([shape.masterPageId, shape.masterShapeId].some((id) => id !== 0xffffffff))
 				throw new VisioPackageError(
 					'LEGACY_SHAPE_DEPENDENCY',
 					`Legacy shape ${shapeId} depends on an unresolved parent or master.`,
@@ -89,34 +100,16 @@ function normalizeLegacyVsd(
 					'LEGACY_SHAPE_GEOMETRY',
 					`Legacy shape ${shapeId} has no usable explicit transform.`,
 				);
-			const rows = shape.geometry;
-			geometryCount += rows.length;
-			if (geometryCount > maxGeometry)
-				throw new VisioPackageError('LIMIT_GEOMETRY', 'Legacy geometry limit exceeded.');
-			if (
-				shape.unsupportedGeometry !== false ||
-				!rows.length ||
-				rows[0]?.kind !== 'moveTo' ||
-				rows.some(
-					(row) =>
-						!['moveTo', 'lineTo'].includes(row.kind) ||
-						!Number.isFinite(row.x) ||
-						!Number.isFinite(row.y),
-				)
-			)
-				throw new VisioPackageError(
-					'LEGACY_SHAPE_GEOMETRY',
-					`Legacy shape ${shapeId} has no supported explicit move/line geometry.`,
-				);
-			const geometry: VisioGeometry[] = [
-				{
-					path: rows
-						.map((row) => `${row.kind === 'moveTo' ? 'M' : 'L'} ${row.x} ${row.y}`)
-						.join(' '),
-					fill: false,
-					stroke: true,
+			const geometry = legacyGeometry(
+				shape,
+				t.width,
+				t.height,
+				(code, message) => report(code, message, context),
+				() => {
+					if (++geometryCount > maxGeometry)
+						throw new VisioPackageError('LIMIT_GEOMETRY', 'Legacy geometry limit exceeded.');
 				},
-			];
+			);
 			const plainText = shape.text ?? '';
 			if (/[\u0000-\u0008\u000b-\u001f\u007f\ufffc]/u.test(plainText))
 				throw new VisioPackageError(
@@ -171,7 +164,8 @@ function normalizeLegacyVsd(
 			return {
 				id: shapeId,
 				name: `Shape ${shapeId}`,
-				kind: 'shape',
+				kind: shape.kind,
+				rotation: { pinX: t.pinX, pinY: t.pinY, angle: t.angle },
 				width: t.width,
 				height: t.height,
 				transform: matrix,
@@ -191,11 +185,14 @@ function normalizeLegacyVsd(
 				children: [],
 			};
 		});
+		const shapes = legacyTree(page, flat, maxDepth);
+		normalizeVisioPageGeometry(shapes, scale, check);
 		return {
 			id: pageId,
 			name: `Page ${pageId}`,
-			width: page.width!,
-			height: page.height!,
+			width,
+			height,
+			...(scale === 1 ? {} : { drawingToPageScale: scale }),
 			isBackground: page.background,
 			shapes,
 			connectors: [],
@@ -206,25 +203,26 @@ function normalizeLegacyVsd(
 	return { format: 'vsd', pages, diagnostics: diagnostics.finish() };
 }
 
-/** Read-only preview. The shared decoder performs bounded binary traversal.
- * Runtime checks surround synchronous decoding; they cannot preempt that call.
- */
-export function parseLegacyVsd(
+/** Use the same source and deadlines for an explicit binary copy and the preview. */
+export function openLegacyVsd(
 	input: Uint8Array | ArrayBuffer,
 	options: ParseLegacyVsdOptions = {},
-): VisioDocument {
+) {
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
 	const maxInput = limit(options.limits?.maxInputBytes, 32 * 1024 * 1024);
 	const maxRuntime = limit(options.limits?.maxRuntimeMs, 10_000),
 		start = Date.now();
 	if (bytes.byteLength > maxInput)
 		throw new VisioPackageError('LIMIT_INPUT', 'Legacy Visio input exceeds limit.');
-	try {
-		const document = parseVsd(bytes);
-		const scene = normalizeLegacyVsd(document, options);
+	const check = () => {
 		if (Date.now() - start >= maxRuntime)
 			throw new VisioPackageError('LIMIT_RUNTIME', 'Legacy Visio processing deadline exceeded.');
-		return scene;
+	};
+	try {
+		const document = parseVsd(bytes);
+		const scene = normalizeLegacyVsd(document, check, options);
+		check();
+		return { document, scene, check };
 	} catch (error) {
 		if (error instanceof VisioPackageError) throw error;
 		throw new VisioPackageError(
@@ -232,4 +230,13 @@ export function parseLegacyVsd(
 			`Cannot decode legacy VSD: ${error instanceof Error ? error.message : String(error)}`,
 		);
 	}
+}
+
+/** The shared decoder performs bounded binary traversal. Runtime checks
+ * surround synchronous decoding and cannot preempt that call. */
+export function parseLegacyVsd(
+	input: Uint8Array | ArrayBuffer,
+	options: ParseLegacyVsdOptions = {},
+): VisioDocument {
+	return openLegacyVsd(input, options).scene;
 }

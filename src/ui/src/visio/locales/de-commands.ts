@@ -395,6 +395,5 @@ export const deCommands: Readonly<Record<string, string>> = {
 	'Reorder Pages...': 'Seiten neu anordnen...',
 	'Page Setup...': 'Seite einrichten...',
 	'Page tab': 'Seitenregister',
-	'Copying a page with its shapes and relationships needs core support.':
-		'Das Kopieren einer Seite mit ihren Formen und Beziehungen erfordert Unterstützung im Kern.',
+	'Duplicated the page.': 'Die Seite wurde dupliziert.',
 };

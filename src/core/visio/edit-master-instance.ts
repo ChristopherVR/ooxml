@@ -3,6 +3,7 @@ import { relationshipsPartFor, resolvePartPath } from '../opc/relationships';
 import { VisioPackage } from './package';
 import { fail, type VisioPackageLimits } from './package-common';
 import { indexedPart, related, visioXml } from './parts';
+import { referencedShapeIds } from './edit-shape-references';
 import { attribute, children } from './sheet';
 import { setCell } from './edit-geometry-cells';
 import { groupFraction, masterGroupLayout } from './edit-master-instance-group';
@@ -155,21 +156,12 @@ export async function editVsdxMasterInstance(
 	const type = layout ? 'Group' : (attribute(base, 'Type') ?? 'Shape');
 
 	// A dangling Sheet.N! reference must not start resolving to a new shape.
-	const formulas: string[] = [];
-	for (const pagePath of pages.values()) {
-		const pageRoot = await visioXml(pkg, pagePath, 'PageContents');
-		for (const cell of Array.from(pageRoot.getElementsByTagNameNS(pageRoot.namespaceURI, 'Cell'))) {
-			check();
-			const formula = attribute(cell, 'F');
-			if (formula?.includes('!')) formulas.push(formula);
-		}
-	}
+	const referenced = await referencedShapeIds(pkg, edit.pageId, check);
 	const root = copy(await visioXml(pkg, path!, 'PageContents'));
 	const taken = pageIds(root);
 	const claim = (id: string): string => {
 		if (taken.has(id)) fail('INVALID_SHAPE_ID', 'Shape ID already exists.');
-		const reference = new RegExp(`\\bSheet\\.${id}!`, 'i');
-		if (formulas.some((formula) => reference.test(formula)))
+		if (referenced.has(id))
 			fail('INVALID_SHAPE_ID', 'An existing formula already refers to the new shape ID.');
 		taken.add(id);
 		return id;
@@ -177,7 +169,7 @@ export async function editVsdxMasterInstance(
 	let next = Number(edit.shapeId);
 	const fresh = (): string => {
 		do next++;
-		while (taken.has(String(next)));
+		while (taken.has(String(next)) || referenced.has(String(next)));
 		if (next > 2 ** 31) fail('INVALID_SHAPE_ID', 'The page has no free shape IDs.');
 		return claim(String(next));
 	};

@@ -1,4 +1,7 @@
 import type { ViewerState } from './controller';
+import type { LegacyVsdEdit } from 'ooxml-core/visio/load';
+import { promptDialog } from '../dialog/message-dialogs';
+import { documentMimeType } from 'ooxml-core/embedding';
 import type {
 	CloudFileProvider,
 	CloudOpenedFile,
@@ -11,11 +14,7 @@ import { ConnectedServices } from './viewer-connected-services';
 import { isVisioTemplateId, type VisioTemplateId, type VsdxSource } from 'ooxml-core/visio/ui';
 import { backstageItems, type BackstagePage } from './backstage';
 import { saveProgressLabel, saveProgressStepChanged } from '../files/save-progress-label';
-import {
-	openFromStorage,
-	saveDrawingToStorage,
-	savedDrawingExtension,
-} from './viewer-file-commands';
+import { openFromStorage, saveDrawingResult, savedDrawingExtension } from './viewer-file-commands';
 import { fillTemplateThumbnails } from './template-thumbnails';
 import { localizeWording } from './ribbon-localize';
 import type { OfficeUiSignatureStatus } from '../notices/signature-status';
@@ -48,8 +47,9 @@ export interface BackstageHost {
 	createBlankDrawing(): Promise<void>;
 	createFromTemplate(template: VisioTemplateId): Promise<void>;
 	exportVsdx():
-		| { bytes: Uint8Array; dirty: boolean }
-		| Promise<{ bytes: Uint8Array; dirty: boolean }>;
+		| { bytes: Uint8Array; dirty: boolean; keepOriginal?: boolean }
+		| Promise<{ bytes: Uint8Array; dirty: boolean; keepOriginal?: boolean }>;
+	exportLegacyCopy?(edits: readonly LegacyVsdEdit[]): Promise<Uint8Array>;
 	exportSvg(): { svg: string; pageIndex: number };
 	/**
 	 * A vector PDF of the chosen foreground pages with its per-page report, or a PNG of the
@@ -73,6 +73,7 @@ export interface BackstageHost {
 	openCloudFile?(file: CloudOpenedFile): Promise<void>;
 	/** What the drawing is now; compared after an awaited save to see whether it changed. */
 	revision?(): unknown;
+	sourceGeneration?(): number;
 	/** The drawing (as it was at `revision`) was saved to host storage under `fileName`. */
 	savedToStorage?(fileName: string, revision: unknown): void;
 	/** The progress of a host save as status text (undefined when it ends); `announce` for a live region. */
@@ -313,6 +314,7 @@ export class ViewerBackstage {
 			const id = action.slice('new-template:'.length);
 			if (isVisioTemplateId(id)) this.#newDrawing?.run(id);
 		} else if (action === 'download') this.#download();
+		else if (action === 'legacy-text-copy') void this.#legacyTextCopy();
 		else if (action === 'export-svg') this.#exportSvg();
 		else if (action === 'export-pdf' || action === 'export-png')
 			void this.#exportPicture(action === 'export-pdf' ? 'pdf' : 'png');
@@ -353,6 +355,92 @@ export class ViewerBackstage {
 	#base(): string {
 		return this.host.fileName().replace(/\.vs[dt][xm]?$/i, '') || 'Drawing';
 	}
+	#legacyTarget(state: ViewerState) {
+		if (
+			!state.canEdit ||
+			!this.host.exportLegacyCopy ||
+			this.#custom().commands.has('download') ||
+			state.document?.format !== 'vsd' ||
+			!state.selectedShapes.length
+		)
+			return;
+		const page = state.document.pages[state.pageIndex];
+		if (!page || state.selectedShapes.some((s) => s.pageId && s.pageId !== page.id)) return;
+		const ids = new Set(state.selectedShapes.map((s) => s.id));
+		const pending = [...page.shapes];
+		let original: string | undefined;
+		while (pending.length && ids.size) {
+			const shape = pending.pop()!;
+			if (ids.delete(shape.id)) {
+				const value = shape.text.plainText;
+				if (
+					!value ||
+					/[\u0000-\u001f\u007f\ufffc]/u.test(value) ||
+					(original !== undefined && original !== value)
+				)
+					return;
+				original = value;
+			}
+			for (const child of shape.children) pending.push(child);
+		}
+		if (ids.size || !original) return;
+		return { pageId: page.id, original };
+	}
+	async #legacyTextCopy(): Promise<void> {
+		const state = this.#state;
+		if (!state || state.loading || state.edit.busy || this.#saving || !this.host.exportLegacyCopy)
+			return;
+		const target = this.#legacyTarget(state);
+		if (!target) return;
+		const { pageId, original } = target;
+		const source = this.host.sourceGeneration?.();
+		const current = () =>
+			source === this.host.sourceGeneration?.() &&
+			this.#state?.document === state.document &&
+			!!this.#state?.canEdit &&
+			this.#state.selectedShapes === state.selectedShapes &&
+			this.#state.pageIndex === state.pageIndex &&
+			!this.#custom().commands.has('download');
+		this.#saving = true;
+		try {
+			const text = await promptDialog({
+				host: this.host.root,
+				title: `${this.#t('Replace text in a .vsd copy')} (${state.selectedShapes.length})`,
+				message: this.#t(
+					'Only the downloaded copy changes. Some compressed records cannot fit the new text.',
+				),
+				label: this.#t('Text'),
+				defaultValue: original,
+				confirmLabel: this.#t('Download a copy'),
+				cancelLabel: this.#t('Close'),
+			});
+			if (text === null || !current()) return;
+			if (text.length !== original.length)
+				return this.#say(
+					'Select shapes with identical plain text. The replacement must have the same length.',
+				);
+			const bytes = await this.host.exportLegacyCopy(
+				state.selectedShapes.map(({ id }) => ({
+					type: 'replace-plain-text',
+					pageId,
+					shapeId: id,
+					original,
+					text,
+				})),
+			);
+			if (!current()) return;
+			this.#save(
+				new Blob([new Uint8Array(bytes)], { type: 'application/vnd.visio' }),
+				`${this.#base()}-copy.vsd`,
+			);
+			this.hide();
+			this.#say('Downloaded a copy of the drawing.');
+		} catch (error) {
+			this.#reportFileFailure(error);
+		} finally {
+			this.#saving = false;
+		}
+	}
 	/** Save: download the edited drawing as a copy (File > Save and the Quick Access Toolbar). */
 	download(): void {
 		this.#download();
@@ -372,18 +460,26 @@ export class ViewerBackstage {
 		void this.#downloadCopy();
 	}
 	async #downloadCopy(): Promise<void> {
+		this.#saving = true;
 		try {
+			const source = this.host.sourceGeneration?.();
+			const revision = this.host.revision?.();
 			const result = await this.host.exportVsdx();
 			const extension = await savedDrawingExtension(this.host.fileName(), result.bytes);
+			if (source !== this.host.sourceGeneration?.()) return;
 			this.#save(
-				new Blob([new Uint8Array(result.bytes)], { type: 'application/vnd.ms-visio.drawing' }),
+				new Blob([new Uint8Array(result.bytes)], {
+					type: documentMimeType(`Drawing.${extension}`),
+				}),
 				`${this.#base()}-${result.dirty ? 'edited' : 'original'}-copy.${extension}`,
 			);
-			this.host.downloaded?.();
+			if (!result.keepOriginal && revision === this.host.revision?.()) this.host.downloaded?.();
 			this.hide();
 			this.#say('Downloaded a copy of the drawing.');
 		} catch (error) {
 			this.#reportFileFailure(error);
+		} finally {
+			this.#saving = false;
 		}
 	}
 	/** True while a host save is pending. */
@@ -393,20 +489,30 @@ export class ViewerBackstage {
 	async #saveToStorage(storage: DocumentStorage): Promise<void> {
 		this.#saving = true;
 		try {
+			const source = this.host.sourceGeneration?.();
 			const revision = this.host.revision?.();
-			const { bytes } = await this.host.exportVsdx();
+			const { bytes, keepOriginal } = await this.host.exportVsdx();
+			if (source !== this.host.sourceGeneration?.()) return;
 			this.hide();
 			let last: DocumentSaveProgress | undefined;
-			const name = await saveDrawingToStorage(storage, bytes, this.host.fileName(), (progress) => {
-				const announce = saveProgressStepChanged(last, progress);
-				last = progress;
-				this.host.saveProgress?.(
-					saveProgressLabel(progress, (text) => this.#t(text)),
-					announce,
-				);
-			});
-			this.host.savedToStorage?.(name, revision);
-			this.#say('Saved the drawing.');
+			const result = await saveDrawingResult(
+				storage,
+				bytes,
+				this.host.fileName(),
+				(progress) => {
+					if (source !== this.host.sourceGeneration?.()) return;
+					const announce = saveProgressStepChanged(last, progress);
+					last = progress;
+					this.host.saveProgress?.(
+						saveProgressLabel(progress, (text) => this.#t(text)),
+						announce,
+					);
+				},
+				keepOriginal,
+			);
+			if (source !== this.host.sourceGeneration?.() || keepOriginal || result.keepOriginal) return;
+			this.host.savedToStorage?.(result.fileName, revision);
+			if (revision === this.host.revision?.()) this.#say('Saved the drawing.');
 		} catch (error) {
 			this.#reportFileFailure(error);
 		} finally {
@@ -527,8 +633,10 @@ export class ViewerBackstage {
 		set('shapes', page ? `${page.shapes.length} top-level` : 'None');
 		set(
 			'state',
-			state.document?.format === 'vsd'
-				? 'Legacy VSD preview (read only)'
+			state.document && state.document.format !== 'vsdx'
+				? state.document.format === 'vdx'
+					? 'Legacy VDX preview (read only)'
+					: 'Legacy VSD preview (read only)'
 				: !state.edit.sourceAvailable
 					? state.document
 						? 'Preview (read-only)'
@@ -556,10 +664,22 @@ export class ViewerBackstage {
 			tile.title = busy ? 'Wait for the current document operation.' : '';
 		}
 		const saveReason =
-			state.document?.format === 'vsd'
-				? 'Legacy VSD drawings are read only here.'
+			state.document && state.document.format !== 'vsdx'
+				? state.document.format === 'vdx'
+					? 'Legacy VDX drawings are read only here.'
+					: 'Legacy VSD drawings are read only here.'
 				: 'Open a .vsdx file to save a copy.';
 		const saveDisabled = !state.edit.sourceAvailable || busy;
+		const binary = this.#root.querySelector<HTMLButtonElement>(
+			'[data-backstage-action="legacy-text-copy"]',
+		);
+		if (binary) {
+			binary.hidden =
+				state.document?.format !== 'vsd' ||
+				!this.host.exportLegacyCopy ||
+				this.#custom().commands.has('download');
+			binary.disabled = busy || !this.#legacyTarget(state);
+		}
 		for (const download of this.#root.querySelectorAll<HTMLButtonElement>(
 			'[data-backstage-action="download"]',
 		)) {

@@ -2,13 +2,16 @@ import { createOfficeGuid } from '../crypto/uuid';
 import { parseXml } from '../xml/index';
 import { clipboardId } from './clipboard-types';
 import { captureVisioClipboard } from './clipboard';
+import { assertClipboardResourceReferences } from './clipboard-resources';
+import { masterTemplate } from './edit-text-scope';
+import { standaloneInstance } from './stencil-instance';
 import { cells, numeric, setCell } from './edit-geometry-cells';
 import { addMasterToDrawing } from './edit-master-add';
 import { mapStencilStyles } from './edit-stencil-import';
 import { fail } from './package-common';
 import { VisioPackage } from './package';
 import { related, visioXml } from './parts';
-import { attribute, children } from './sheet';
+import { attribute } from './sheet';
 import { ensureStencilIcon } from './stencil-icon';
 import { stencilMasterEntry } from './stencil-master-part';
 import type { StencilSession } from './stencil-edit-session';
@@ -23,9 +26,13 @@ export async function addSelectedStencilShape(
 	const shapeId = clipboardId(edit.shapeId);
 	const snapshot = await captureVisioClipboard(drawing, pageId, [shapeId], { limits });
 	const selected = snapshot.shapes[0];
-	if (!selected || snapshot.masters)
-		fail('UNSUPPORTED_EDIT_PACKAGE', 'Select a standalone shape or copy its original master.');
-	const shape = parseXml(selected.xml).documentElement;
+	if (!selected) fail('UNSUPPORTED_EDIT_PACKAGE', 'Select a 2D shape.');
+	const pkg = await VisioPackage.open(drawing, limits);
+	const local = parseXml(selected.xml).documentElement;
+	const master = attribute(local, 'Master');
+	const shape =
+		master === undefined ? local : await standaloneInstance(local, masterTemplate(pkg), check);
+	shape.removeAttribute('UniqueID');
 	const sheet = cells(shape);
 	if (sheet.has('BeginX') || sheet.has('EndX') || sheet.has('LayerMember'))
 		fail('UNSUPPORTED_EDIT_PACKAGE', 'Select a standalone 2D shape without a layer.');
@@ -39,12 +46,12 @@ export async function addSelectedStencilShape(
 	const locY = numeric(sheet.get('LocPinY'), height / 2);
 	setCell(shape, 'PinX', locX, 'LocPinX');
 	setCell(shape, 'PinY', locY, 'LocPinY');
-	const pkg = await VisioPackage.open(drawing, limits);
 	const sourceDocument = await visioXml(
 		pkg,
 		(await related(pkg, '', 'document'))!,
 		'VisioDocument',
 	);
+	assertClipboardResourceReferences(shape, sourceDocument);
 	const uniqueId = createOfficeGuid();
 	const result = await addMasterToDrawing(
 		source,
@@ -71,21 +78,10 @@ export async function addSelectedStencilShape(
 				const contents = parseXml(
 					`<MasterContents xmlns="${document.namespaceURI}" xml:space="preserve"><Shapes/></MasterContents>`,
 				).documentElement;
-				mapStencilStyles(sourceDocument, document, touch)(shape);
-				// Clipboard admission checks the source. Where the destination cannot represent a
-				// font or palette index identically, refuse the copy instead of changing the look.
-				for (const [section, cell] of [
-					['Character', 'Font'],
-					['Paragraph', 'BulletFont'],
-				] as const)
-					for (const rowSet of children(shape, 'Section').filter(
-						(item) => attribute(item, 'N') === section,
-					))
-						for (const row of children(rowSet, 'Row')) {
-							const font = children(row, 'Cell').find((item) => attribute(item, 'N') === cell);
-							if (font && attribute(font, 'V') !== '0')
-								fail('UNSUPPORTED_EDIT_PACKAGE', 'The selected shape uses a non-default font.');
-						}
+				const map = mapStencilStyles(sourceDocument, document, touch);
+				map(shape);
+				for (const member of Array.from(shape.getElementsByTagNameNS(shape.namespaceURI, 'Shape')))
+					map(member);
 				contents.firstChild?.appendChild(contents.ownerDocument!.importNode(shape, true));
 				return contents;
 			},

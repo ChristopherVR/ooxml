@@ -44,6 +44,7 @@ export {
 } from './edit-recalculate-types';
 
 import { DEFAULT_SHAPE_CELLS, followStoredFormula } from './edit-recalculate-stored';
+import { registerInheritedInputs } from './edit-recalculate-inherited';
 
 const isVisioEl = (node: ChildNode): node is Element =>
 	node.nodeType === 1 &&
@@ -341,6 +342,8 @@ export function indexCells(
 			}
 			if (sheet.shapeId) {
 				const shapePrefix = `${pageId}\0${sheet.shapeId}\0`;
+				if (options.follow && sheet.unsafe)
+					registerInheritedInputs(cells, shapePrefix, sheet.node, maxCells);
 				for (const def of DEFAULT_SHAPE_CELLS) {
 					const id = `${shapePrefix}${def.cellLower}`;
 					if (!cells.has(id)) {

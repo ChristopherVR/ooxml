@@ -2,7 +2,8 @@ import { attribute, child, children, yes } from './sheet';
 import { uniqueFormattingCells } from './edit-style-admission';
 import { setCell } from './edit-geometry-cells';
 import { fail } from './package-common';
-import { assertPageCellsIndependent, pageSettingConstant } from './edit-page-size';
+import { pageSettingConstant } from './edit-page-size';
+import { preparePageCellChange } from './edit-page-dependencies';
 import type { VisioPackage } from './package';
 import type { VisioPagePropertiesEdit, VisioPageSetupEdit } from './edit-page-setup-commands';
 
@@ -97,7 +98,7 @@ export async function setVisioPageSetup(
 	const unitChanged =
 		unit !== undefined && (attribute(cells.get('DrawingScale'), 'U') ?? 'IN') !== unit;
 	if (!changed.length && !unitChanged) return;
-	await assertPageCellsIndependent(
+	const refresh = await preparePageCellChange(
 		pkg,
 		pagesPart,
 		pages,
@@ -115,6 +116,7 @@ export async function setVisioPageSetup(
 			.setAttribute('U', unit ?? attribute(fresh.get('DrawingScale'), 'U') ?? 'IN');
 		if (!fresh.get('PageScale')!.hasAttribute('U')) fresh.get('PageScale')!.setAttribute('U', 'IN');
 	}
+	refresh();
 	dirty.set(pagesPart, pages);
 }
 

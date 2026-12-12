@@ -112,7 +112,7 @@ async function convertVsdxToTemplateWith(
 		}
 		zip.file(path, new Uint8Array(await pkg.readBytes(path)), { createFolders: false });
 	}
-	await refuseUntrustedVisioVba(pkg, mainType, documentPart);
+	await refuseUntrustedVisioVba(pkg, mainType, documentPart, types);
 	await visioXml(pkg, documentPart, 'VisioDocument');
 
 	const signatureRemoved = await stripVisioSignatures(zip);

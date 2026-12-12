@@ -7,7 +7,8 @@ import { related, visioXml } from './parts';
 import { attribute, children } from './sheet';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
 import { serializeEditedXml } from './edit-text';
-import { assertShapeIdUnreferenced, cloneRoot, foreignFrameShape } from './edit-picture';
+import { cloneRoot, foreignFrameShape } from './edit-picture';
+import { assertShapeIdUnreferenced } from './edit-shape-references';
 import type {
 	VisioChartObjectEdit,
 	VisioChartObjectInsertEdit,
@@ -126,7 +127,7 @@ async function insert(
 ): Promise<{ staged: Staged; pagePart: string }> {
 	const pagePart = pages.get(edit.pageId);
 	if (!pagePart) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
-	await assertShapeIdUnreferenced(pkg, pages, edit.shapeId, check);
+	await assertShapeIdUnreferenced(pkg, edit.pageId, edit.shapeId, check);
 	const staged = await stage(pkg, parts);
 	const root = cloneRoot(await visioXml(pkg, pagePart!, 'PageContents'));
 	const document = await visioXml(pkg, (await related(pkg, '', 'document'))!, 'VisioDocument');

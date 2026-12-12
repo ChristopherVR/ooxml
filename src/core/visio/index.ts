@@ -5,6 +5,7 @@ export type { VisioMasterFormat } from './master-format';
 export type { VisioDocumentMasterEdit } from './edit-document-master';
 
 export type * from './model';
+export { readVisioPageCells, visioResultEdit, type VisioSheetCell } from './sheet-lookup';
 export { visioSmallCapsRuns, type SmallCapsRun } from '../text/small-caps';
 export type { VisioShapeData, VisioHyperlink, VisioMetadataOptions } from './shape-metadata';
 export {

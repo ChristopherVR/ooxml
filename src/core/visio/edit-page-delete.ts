@@ -3,6 +3,7 @@ import { related, visioXml } from './parts';
 import { fail, decodePath } from './package-common';
 import type { VisioPackage } from './package';
 import { unquotedVisioFormula } from './formula-source';
+import { mapPageQualifiers } from './formula-page-qualifier';
 import { editableVisioPageRoots } from './edit-page-roots';
 import {
 	relationshipsPartFor as pageRelationshipsPath,
@@ -12,7 +13,6 @@ import { parseXml } from '../xml/index';
 
 const officeRel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const pageType = 'http://schemas.microsoft.com/visio/2010/relationships/page';
-const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Delete(0) freezes static references and clears backgrounds, retaining cached values. */
 export async function deleteVisioPage(
@@ -34,10 +34,9 @@ export async function deleteVisioPage(
 	const path = pagePaths.get(pageId)!;
 	const names = new Set(
 		['Name', 'NameU']
-			.map((key) => attribute(page, key))
+			.map((key) => attribute(page, key)?.toLowerCase())
 			.filter((value): value is string => !!value),
 	);
-	const reference = new RegExp(`Pages\\[(?:${[...names].map(escape).join('|')})\\]!`, 'i');
 	const documentPart = (await related(pkg, '', 'document'))!;
 	const roots = await editableVisioPageRoots(
 		pkg,
@@ -59,7 +58,13 @@ export async function deleteVisioPage(
 			if (ancestor === page) continue;
 			const formula = attribute(node, 'F');
 			if (!formula) continue;
-			const code = unquotedVisioFormula(formula);
+			let referencesPage = false;
+			const code = unquotedVisioFormula(
+				mapPageQualifiers(formula, (name) => {
+					if (names.has(name.toLowerCase())) referencesPage = true;
+					return '';
+				}),
+			);
 			if (
 				/\b(?:INDIRECT|EVALCELL|EVALTEXT|GETREF|REF|SETATREF|SETATREFEXPR|SETATREFEVAL|SHAPETEXT|CALL|RUNADDON)\s*\(/i.test(
 					code,
@@ -69,7 +74,7 @@ export async function deleteVisioPage(
 					'EDIT_UNSUPPORTED_PAGE_DELETE_DEPENDENCY',
 					'Dynamic page deletion dependencies cannot be safely frozen.',
 				);
-			if (!reference.test(code)) continue;
+			if (!referencesPage) continue;
 			if (node.localName !== 'Cell' || !node.hasAttribute('V') || node.hasAttribute('E'))
 				fail(
 					'EDIT_UNSUPPORTED_PAGE_DELETE_CACHE',

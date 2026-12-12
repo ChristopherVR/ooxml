@@ -167,11 +167,16 @@ export async function editVisioStencil(
 		);
 		const contents = copy(await visioXml(pkg, path, 'MasterContents'));
 		const shape = shapesOf(contents).find((node) => attribute(node, 'ID') === edit.shapeId);
-		if (!shape || shape.hasAttribute('Master') || attribute(shape, 'Type') !== 'Shape')
+		if (
+			!shape ||
+			shape.hasAttribute('Master') ||
+			!['Shape', 'Group'].includes(attribute(shape, 'Type') ?? '')
+		)
 			fail('UNSUPPORTED_TEXT_EDIT', 'Select a top-level shape with editable plain text.');
 		const documentPart = (await related(pkg, '', 'document'))!;
 		const document = await visioXml(pkg, documentPart, 'VisioDocument');
-		if (!applyVisioMasterFormat(shape!, document, format).changed) return finish(workspace.source);
+		if (!applyVisioMasterFormat(shape!, document, format, check).changed)
+			return finish(workspace.source);
 		dirty.set(path, contents);
 	}
 	// Visio distinguishes revised copies by UniqueID and keeps the family's BaseID.

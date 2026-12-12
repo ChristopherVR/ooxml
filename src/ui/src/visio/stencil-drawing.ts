@@ -19,7 +19,9 @@ export function stencilDrawing(controller: ViewerController) {
 				: undefined;
 		return page &&
 			shape &&
-			(shape.masterId || (shape.kind === 'shape' && !shape.layerIds?.length && !shape.lineEnds))
+			(shape.kind === 'shape' || (shape.kind === 'group' && shape.masterId)) &&
+			!shape.layerIds?.length &&
+			!shape.lineEnds
 			? { pageId: page.id, shape }
 			: undefined;
 	};
@@ -37,7 +39,7 @@ export function stencilDrawing(controller: ViewerController) {
 			const master = documentMaster(controller.state.document, id);
 			if (!controller.canEdit || !sourceAvailable())
 				return 'Open the drawing for editing to change its masters.';
-			return master?.rootCount === 1 && master.shapes[0]?.kind === 'shape'
+			return master?.rootCount === 1 && ['shape', 'group'].includes(master.shapes[0]?.kind ?? '')
 				? undefined
 				: 'Edit Master changes a master with one top-level shape.';
 		},
@@ -58,7 +60,6 @@ export function stencilDrawing(controller: ViewerController) {
 		selection(name: string): VisioStencilEdit {
 			const selected = selectedShape();
 			if (!controller.canEdit || !sourceAvailable() || !selected) throw new Error(SELECTION_REASON);
-			if (selected.shape.masterId) return captureMaster(selected.shape.masterId);
 			return {
 				type: 'add-shape',
 				drawing: controller.exportVsdx().bytes,

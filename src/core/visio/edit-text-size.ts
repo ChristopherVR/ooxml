@@ -13,6 +13,7 @@ import type { MasterTemplate } from './edit-text-instance';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
 import { serializeEditedXml } from './edit-text';
 import { masterTemplate } from './edit-text-scope';
+import { registerStencilShapes } from './edit-stencil-connector';
 import { textTarget } from './edit-text-target';
 import type { VisioDocument, VisioShape } from './model';
 import { DEFAULTS, VisioPackageError, type VisioPackageLimits } from './package-common';
@@ -118,6 +119,7 @@ export async function refreshTextSizes<T extends Result>(
 			const cached = roots.get(pageId);
 			if (cached) return cached;
 			const root = await visioXml(pkg, path, 'PageContents');
+			await registerStencilShapes(new Map([[pageId, root]]), template, check);
 			roots.set(pageId, root);
 			return root;
 		};

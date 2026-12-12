@@ -1,7 +1,10 @@
 import * as Y from 'yjs';
+import { isSignaturePart } from '../../opc/signature/detection';
+import { unchangedBranch } from '../../opc/merge-snapshots';
 import { mergeSnapshotMaps, mergeSnapshotValue, snapshotEqual } from '../../collab/merge-values';
 import { composeDrawing } from './compose';
 import { DrawingKeys } from './keys';
+import { mergeShapeText } from './merge-text';
 import { fromBase64, isLocalOnlyPart, toBase64 } from './package';
 import { readSharedDrawing } from './read';
 import { sharedDrawing } from './schema';
@@ -83,6 +86,8 @@ export async function mergeDrawingSnapshots(
 ): Promise<MergeResult> {
 	const docs: Y.Doc[] = [];
 	try {
+		const existing = await unchangedBranch(base, local, remote);
+		if (existing) return existing;
 		const seed = new Y.Doc();
 		docs.push(seed);
 		const seedKeys = new DrawingKeys('snapshot-base');
@@ -107,7 +112,7 @@ export async function mergeDrawingSnapshots(
 			right = branches[1]!;
 		const issues = deletionIssues(seed, left.doc, right.doc);
 		for (const snapshot of [baseline, left.snapshot, right.snapshot])
-			if ([...snapshot.parts.keys()].some((path) => path.startsWith('_xmlsignatures/')))
+			if ([...snapshot.parts.keys()].some(isSignaturePart))
 				issues.push('Signed drawings require explicit signature handling before merging.');
 		mergeSnapshotValue(
 			...([baseline, left.snapshot, right.snapshot].map((snapshot) =>
@@ -116,7 +121,13 @@ export async function mergeDrawingSnapshots(
 			'Visio media parts',
 			issues,
 		);
-		const merged = mergeSnapshotMaps(seed, left.doc, right.doc, [...seed.share.keys()]);
+		const merged = mergeSnapshotMaps(
+			seed,
+			left.doc,
+			right.doc,
+			[...seed.share.keys()],
+			mergeShapeText,
+		);
 		docs.push(merged.doc);
 		issues.push(...merged.issues);
 		const drawing = readSharedDrawing(sharedDrawing(merged.doc));
@@ -140,10 +151,12 @@ export async function mergeDrawingSnapshots(
 		}
 		if (issues.length || !drawing) return { status: 'unresolved', issues };
 		const bytes = await carrier.generateAsync({ type: 'uint8array' });
-		return {
-			status: 'merged',
-			bytes: (await composeDrawing(drawing, bytes, new DrawingKeys('snapshot-result'))).bytes,
-		};
+		const result = await composeDrawing(drawing, bytes, new DrawingKeys('snapshot-result'));
+		const { macroMergeIssue } = await import('../../opc/vba-merge');
+		const issue = await macroMergeIssue(base, local, remote, result.bytes);
+		return issue
+			? { status: 'unresolved', issues: [issue] }
+			: { status: 'merged', bytes: result.bytes };
 	} catch {
 		return {
 			status: 'unresolved',

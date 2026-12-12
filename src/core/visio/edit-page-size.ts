@@ -1,15 +1,12 @@
 import { attribute, child, children } from './sheet';
-import { editableVisioPageRoots } from './edit-page-roots';
+import { preparePageCellChange } from './edit-page-dependencies';
 import { uniqueFormattingCells } from './edit-style-admission';
-import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
+import { executableCellFormula } from './cell-formula';
 import { analyzeVisioFormula, evaluateVisioFormula, visioFormulaCachedValue } from './formula';
-import { mapVisioFormulaSyntax, unquotedVisioFormula } from './formula-source';
 import { setCell } from './edit-geometry-cells';
 import { fail } from './package-common';
 import type { VisioPackage } from './package';
 import type { VisioPageSizeEdit } from './edit-commands';
-import { visioGlueTriggerTarget } from './edit-connector-glue';
-import { textSizeFormula } from './edit-text-size-formula';
 
 /** A proven explicit numeric page setting: no inheritance, error or dependent formula. */
 export function pageSettingConstant(node: Element | undefined, length: boolean): number {
@@ -41,165 +38,6 @@ export function pageSettingConstant(node: Element | undefined, length: boolean):
 			fail('EDIT_PROTECTED_CELL', 'Page setting formula cache cannot be proven.');
 	}
 	return value.value;
-}
-const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** Initial bounded policy refuses affected local/inherited/cross-page caches instead of guessing. */
-function assertDependencies(
-	roots: ReadonlyMap<string, Element>,
-	pagesPart: string,
-	pages: Element,
-	pagePaths: ReadonlyMap<string, string>,
-	pageId: string,
-	changed: readonly string[],
-	check: () => void,
-): void {
-	const page = children(pages, 'Page').find((node) => attribute(node, 'ID') === pageId)!;
-	const targetNames = new Set(
-		['Name', 'NameU'].map((name) => attribute(page, name)?.toLowerCase()),
-	);
-	const otherNames = children(pages, 'Page')
-		.filter((node) => node !== page)
-		.flatMap((node) => ['Name', 'NameU'].map((name) => attribute(node, name)))
-		.filter((name): name is string => !!name && !targetNames.has(name.toLowerCase()));
-	const cells = changed.map(escape).join('|');
-	const reference = new RegExp(`(?:^|[^a-z0-9_.])(?:${cells})(?:$|[^a-z0-9_.])`, 'i');
-	const other = otherNames.length
-		? new RegExp(
-				`Pages\\[(?:${otherNames.map(escape).join('|')})\\]!(?:ThePage!)?(?:${cells})(?![a-z0-9_.])`,
-				'gi',
-			)
-		: undefined;
-	const paths = new Map([...pagePaths].map(([id, path]) => [path, id]));
-	const jumpDecorationOnly = changed.every((name) =>
-		/^(LineJumpCode|LineJumpStyle|PageLineJumpDir[XY]|LineJumpFactor[XY])$/.test(name),
-	);
-	for (const [path, root] of roots)
-		for (const node of [root, ...Array.from(root.getElementsByTagName('*'))]) {
-			check();
-			const formula = executableCellFormula(attribute(node, 'F'));
-			if (!formula) continue;
-			let code = unquotedVisioFormula(formula);
-			const name = attribute(node, 'N') ?? '';
-			if (inertDoubleClickFormula(name, formula)) continue;
-			// These exact native connector trigger/routing formulas retained all caches in the
-			// owned fixed-page corpus. Broader routing functions are not authorized here.
-			const owner = node.parentNode as Element | null,
-				container = owner?.parentNode as Element | null;
-			const ownerId = attribute(owner ?? undefined, 'ID');
-			const connected =
-				ownerId &&
-				/^[1-9]\d{0,9}$/.test(ownerId) &&
-				owner?.localName === 'Shape' &&
-				owner.namespaceURI === root.namespaceURI &&
-				(!attribute(owner, 'Type') || attribute(owner, 'Type') === 'Shape') &&
-				!owner.hasAttribute('Master') &&
-				!owner.hasAttribute('MasterShape') &&
-				!children(owner, 'Shapes').length &&
-				['BeginX', 'BeginY', 'EndX', 'EndY'].every(
-					(name) =>
-						children(owner, 'Cell').filter((cell) => attribute(cell, 'N') === name).length === 1,
-				) &&
-				container?.localName === 'Shapes' &&
-				container.parentNode === root &&
-				children(root, 'Connects').some((connections) =>
-					children(connections, 'Connect').some(
-						(connection) => attribute(connection, 'FromSheet') === ownerId,
-					),
-				);
-			const nativeGlue =
-				paths.has(path) &&
-				connected &&
-				node.localName === 'Cell' &&
-				node.namespaceURI === root.namespaceURI &&
-				((/^(BeginX|BeginY|EndX|EndY)$/.test(name) &&
-					/^\s*_WALKGLUE\((?:BegTrigger,EndTrigger|EndTrigger,BegTrigger),WalkPreference\)\s*$/i.test(
-						code,
-					)) ||
-					(/^(BegTrigger|EndTrigger)$/.test(name) &&
-						/^\s*_XFTRIGGER\(Sheet\.[1-9]\d*!EventXFMod\)\s*$/i.test(code)));
-			// Unglued native master instances keep self-transform notifications. Jump
-			// decorations do not alter their endpoints or transform caches.
-			const nativeJumpTrigger =
-				jumpDecorationOnly &&
-				paths.has(path) &&
-				node.localName === 'Cell' &&
-				node.namespaceURI === root.namespaceURI &&
-				/^(BegTrigger|EndTrigger)$/.test(name) &&
-				owner?.localName === 'Shape' &&
-				owner.namespaceURI === root.namespaceURI &&
-				container?.localName === 'Shapes' &&
-				container.parentNode === root &&
-				!!ownerId &&
-				visioGlueTriggerTarget(formula) === ownerId;
-			// Native connector text controls read only the named local cells/text.
-			// Retain them for decoration-only edits; every referenced formula elsewhere
-			// in the package still passes this same dependency scan.
-			const nativeJumpText =
-				jumpDecorationOnly &&
-				node.localName === 'Cell' &&
-				node.namespaceURI === root.namespaceURI &&
-				((/^(TxtPinX|TxtPinY)$/.test(name) &&
-					/^\s*SETATREF\(Controls\.TextPosition(?:\.Y)?\)\s*$/i.test(formula)) ||
-					!!textSizeFormula(formula) ||
-					(name === 'XCon' &&
-						/^\s*IF\(OR\(STRSAME\(SHAPETEXT\(TheText\),""\),HideText\),5,0\)\s*$/i.test(formula)));
-			let dynamic = false;
-			if (!nativeGlue && !nativeJumpTrigger && !nativeJumpText) {
-				try {
-					dynamic = analyzeVisioFormula(
-						mapVisioFormulaSyntax(formula, (part) =>
-							(other ? part.replace(other, '0') : part)
-								.replace(/Pages\[[^\]]+\]!/gi, '')
-								.replace(/ThePage!/gi, ''),
-						),
-					).dynamic;
-				} catch {
-					dynamic = true;
-				}
-			}
-			if (dynamic)
-				fail(
-					'EDIT_UNSUPPORTED_PAGE_SIZE_DEPENDENCY',
-					`Dynamic or unknown page-size dependencies cannot be safely refreshed (${path}, ${name}).`,
-				);
-			let local = paths.get(path);
-			if (path === pagesPart) {
-				let ancestor: Node | null = node;
-				while (ancestor && (ancestor as Element).localName !== 'Page')
-					ancestor = ancestor.parentNode;
-				local = ancestor ? attribute(ancestor as Element, 'ID') : undefined;
-			}
-			if (other) code = code.replace(other, '0');
-			if (!reference.test(code)) continue;
-			// Other pages' own page cells remain independent. Explicit target references do not.
-			if (local && local !== pageId && !/\bPages\[/i.test(code)) continue;
-			fail(
-				'EDIT_UNSUPPORTED_PAGE_SIZE_DEPENDENCY',
-				'Page-size formula caches cannot be safely refreshed.',
-			);
-		}
-}
-
-/** Refuse when any formula in the package may depend on the page cells about to change. */
-export async function assertPageCellsIndependent(
-	pkg: VisioPackage,
-	pagesPart: string,
-	pages: Element,
-	pagePaths: ReadonlyMap<string, string>,
-	dirty: Map<string, Element>,
-	pageId: string,
-	changed: readonly string[],
-	check: () => void,
-): Promise<void> {
-	const roots = await editableVisioPageRoots(pkg, pagesPart, pages, pagePaths, dirty, check);
-	// Include unknown Visio XML metadata, not just canonical sheets and inherited definitions.
-	for (const path of pkg.paths())
-		if (/^visio\/.*\.xml$/i.test(path) && !roots.has(path)) {
-			check();
-			roots.set(path, dirty.get(path) ?? (await pkg.readXml(path)));
-		}
-	assertDependencies(roots, pagesPart, pages, pagePaths, pageId, changed, check);
 }
 
 /** Set physical dimensions and explicit fixed/custom mode, preserving shapes and printer settings. */
@@ -278,7 +116,7 @@ export async function setVisioPageSize(
 					: resize !== 0,
 	);
 	if (!changed.length) return;
-	await assertPageCellsIndependent(
+	const refresh = await preparePageCellChange(
 		pkg,
 		pagesPart,
 		pages,
@@ -289,5 +127,6 @@ export async function setVisioPageSize(
 		check,
 	);
 	for (const name of changed) setCell(sheet, name, values.get(name)!);
+	refresh();
 	dirty.set(pagesPart, pages);
 }

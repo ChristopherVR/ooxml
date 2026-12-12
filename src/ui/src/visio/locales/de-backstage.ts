@@ -36,9 +36,14 @@ export const deBackstage: Readonly<Record<string, string>> = {
 	'Comment on the current page or selected shape.':
 		'Kommentieren Sie die aktuelle Seite oder die ausgewählte Form.',
 	Browse: 'Durchsuchen',
-	'Open a .vsdx drawing or a legacy .vsd preview from this device.':
-		'Öffnen Sie eine .vsdx-Zeichnung oder eine ältere .vsd-Vorschau von diesem Gerät.',
+	'Open a Visio drawing or preview a .vsd or .vdx file from this device.':
+		'Öffnen Sie eine Visio-Zeichnung oder zeigen Sie eine .vsd- oder .vdx-Datei von diesem Gerät in der Vorschau an.',
 	'Download a copy': 'Kopie herunterladen',
+	'Replace text in a .vsd copy': 'Text in einer .vsd-Kopie ersetzen',
+	'Select shapes with identical plain text. The replacement must have the same length.':
+		'Wählen Sie Formen mit identischem einfachem Text aus. Der Ersatztext muss genauso lang sein.',
+	'Only the downloaded copy changes. Some compressed records cannot fit the new text.':
+		'Nur die heruntergeladene Kopie wird geändert. Bei manchen komprimierten Datensätzen reicht der Platz für den neuen Text nicht aus.',
 	'Save the drawing, with your edits, as a .vsdx file.':
 		'Speichern Sie die Zeichnung mit Ihren Änderungen als .vsdx-Datei.',
 	'Export the current page as SVG': 'Aktuelle Seite als SVG exportieren',
@@ -81,6 +86,7 @@ export const deBackstage: Readonly<Record<string, string>> = {
 	'No drawing open': 'Keine Zeichnung geöffnet',
 	'Untitled drawing': 'Unbenannte Zeichnung',
 	'Legacy VSD preview (read only)': 'Vorschau einer älteren VSD-Datei (nur lesbar)',
+	'Legacy VDX preview (read only)': 'Vorschau einer älteren VDX-Datei (nur lesbar)',
 	'Preview (read-only)': 'Vorschau (nur lesbar)',
 	'Edited copy (not saved)': 'Bearbeitete Kopie (nicht gespeichert)',
 	Original: 'Original',
@@ -93,6 +99,7 @@ export const deBackstage: Readonly<Record<string, string>> = {
 	'No compatibility notes.': 'Keine Kompatibilitätshinweise.',
 	'Wait for the current document operation.': 'Warten Sie auf den laufenden Dokumentvorgang.',
 	'Legacy VSD drawings are read only here.': 'Ältere VSD-Zeichnungen sind hier nur lesbar.',
+	'Legacy VDX drawings are read only here.': 'Ältere VDX-Zeichnungen sind hier nur lesbar.',
 	'Open a .vsdx file to save a copy.': 'Öffnen Sie eine .vsdx-Datei, um eine Kopie zu speichern.',
 	'Open a .vsdx file to change the page setup.':
 		'Öffnen Sie eine .vsdx-Datei, um die Seiteneinrichtung zu ändern.',

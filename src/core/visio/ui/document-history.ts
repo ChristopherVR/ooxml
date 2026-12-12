@@ -6,6 +6,8 @@ export interface EditDiagnostic {
 export interface VsdxExportResult {
 	bytes: Uint8Array;
 	dirty: boolean;
+	/** Persist this export separately and keep the original document and recovery state. */
+	keepOriginal?: boolean;
 	diagnostics: readonly EditDiagnostic[];
 }
 export interface ViewerEditState {
@@ -68,6 +70,13 @@ export class DocumentHistory {
 	/** Declare the current snapshot saved: it becomes the reference `dirty` is measured against. */
 	markClean(): void {
 		this.#baseline = this.current;
+	}
+	/** The VBA session belongs to the recovered package. Keep its original pinned for
+	 * dirty tracking, but do not restore a different project through drawing undo. */
+	startRecoveryHistory(): void {
+		this.#entries = [this.current];
+		this.#index = 0;
+		this.#truncated = false;
 	}
 	get current(): SourceSnapshot {
 		return this.#entries[this.#index]!;

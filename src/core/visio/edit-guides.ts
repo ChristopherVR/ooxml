@@ -21,23 +21,13 @@ function guideShape(root: Element, shapeId: string): Element {
 }
 
 /** Shapes glued to a guide carry formulas or Connect rows naming it; those need Visio's solver. */
-function assertUnreferenced(
-	roots: ReadonlyMap<string, Element>,
-	shapeId: string,
-	check: () => void,
-): void {
-	const reference = new RegExp(`\\bSheet\\.${shapeId}!`, 'i');
-	for (const root of roots.values()) {
-		for (const cell of Array.from(root.getElementsByTagNameNS(root.namespaceURI, 'Cell'))) {
+function assertUnglued(root: Element, shapeId: string, check: () => void): void {
+	for (const connects of children(root, 'Connects'))
+		for (const row of children(connects, 'Connect')) {
 			check();
-			if (reference.test(executableCellFormula(attribute(cell, 'F')) ?? ''))
-				fail('UNSUPPORTED_GUIDE_EDIT', 'A shape formula refers to this guide.');
+			if (attribute(row, 'ToSheet') === shapeId || attribute(row, 'FromSheet') === shapeId)
+				fail('UNSUPPORTED_GUIDE_EDIT', 'Shapes are glued to this guide.');
 		}
-		for (const connects of children(root, 'Connects'))
-			for (const row of children(connects, 'Connect'))
-				if (attribute(row, 'ToSheet') === shapeId || attribute(row, 'FromSheet') === shapeId)
-					fail('UNSUPPORTED_GUIDE_EDIT', 'Shapes are glued to this guide.');
-	}
 }
 
 /** The native guide sheet: zero-size, an infinite line, rotated a quarter turn when vertical. */
@@ -89,23 +79,21 @@ export function applyGuideEdit(
 	roots: ReadonlyMap<string, Element>,
 	edit: VisioGuideEdit,
 	check: () => void,
+	references: ReadonlySet<string>,
 ): void {
 	const root = roots.get(edit.pageId);
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	if (children(root, 'Shapes').length > 1)
 		fail('UNSUPPORTED_GUIDE_EDIT', 'Duplicate Shapes containers.');
 	if (edit.type === 'create-guide') {
-		const reference = new RegExp(`\\bSheet\\.${edit.shapeId}!`, 'i');
-		for (const page of roots.values())
-			for (const cell of Array.from(page.getElementsByTagNameNS(page.namespaceURI, 'Cell'))) {
-				check();
-				if (reference.test(attribute(cell, 'F') ?? ''))
-					fail('INVALID_SHAPE_ID', 'An existing formula already refers to the new shape ID.');
-			}
+		if (references.has(edit.shapeId))
+			fail('INVALID_SHAPE_ID', 'An existing formula already refers to the new shape ID.');
 		return createGuide(root!, edit);
 	}
 	const shape = guideShape(root!, edit.shapeId);
-	assertUnreferenced(roots, edit.shapeId, check);
+	if (references.has(edit.shapeId))
+		fail('UNSUPPORTED_GUIDE_EDIT', 'A shape formula refers to this guide.');
+	assertUnglued(root, edit.shapeId, check);
 	if (edit.type === 'delete-guide') {
 		shape.parentNode!.removeChild(shape);
 		return;

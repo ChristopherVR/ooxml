@@ -98,7 +98,9 @@ export function bindStencilMenus(
 			const active = editing.has(current.id);
 			const reason = active ? undefined : 'Turn on Edit Stencil to change its masters.';
 			items.push(disabled('rename', 'Rename Master', reason));
-			const plain = file.master.rootCount === 1 && file.master.shapes[0]?.kind === 'shape';
+			const plain =
+				file.master.rootCount === 1 &&
+				['shape', 'group'].includes(file.master.shapes[0]?.kind ?? '');
 			items.push(
 				disabled(
 					'edit',

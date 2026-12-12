@@ -75,6 +75,8 @@ export interface IndexedCell extends VisioCellKey {
 	crossUnresolved?: boolean;
 	/** `follow` only: the cell sits on an unsafe shape but is a plain input when no edit reaches it. */
 	fixedInput?: boolean;
+	/** An Inh cache can omit the unit declared by its master. */
+	inheritedUnit?: string;
 	/** The cell sits on a page or document sheet stored outside the page parts, and is rewritten there. */
 	stored?: 'pages' | 'document';
 	unit: VisioFormulaValue['unit'];
@@ -97,6 +99,12 @@ export function bound(value: number | undefined, fallback: number): number {
 }
 export function cellUnit(name: string, relative: boolean): VisioFormulaValue['unit'] {
 	if (/^(Angle|TxtAngle)$/i.test(name)) return 'angle';
+	if (
+		/^(PageWidth|PageHeight|PageScale|DrawingScale|LineToLine[XY]|[XY](GridSpacing|GridOrigin|RulerOrigin))$/i.test(
+			name,
+		)
+	)
+		return 'length';
 	if (
 		/^(Width|Height|PinX|PinY|LocPinX|LocPinY|BeginX|BeginY|EndX|EndY|TxtPinX|TxtPinY|TxtWidth|TxtHeight|TxtLocPinX|TxtLocPinY|LineWeight|Rounding|ImgOffsetX|ImgOffsetY|ImgWidth|ImgHeight)$/i.test(
 			name,

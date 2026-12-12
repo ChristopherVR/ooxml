@@ -4,6 +4,8 @@ import { attribute } from './sheet';
 import { executableCellFormula } from './cell-formula';
 import { unquotedVisioFormula } from './formula-source';
 import { fail } from './package-common';
+import { referencedShapeIds } from './edit-shape-references';
+import { related } from './parts';
 
 /**
  * Adding shapes can resolve formerly missing references. A formula that already names a new
@@ -14,11 +16,14 @@ import { fail } from './package-common';
 export async function assertDuplicateScope(
 	pkg: VisioPackage,
 	pagePaths: ReadonlySet<string>,
-	targetPage: Element,
+	roots: ReadonlyMap<string, Element>,
+	pageId: string,
 	newIds: ReadonlySet<string>,
 	check: () => void,
 	structural = true,
 ): Promise<void> {
+	const targetPage = roots.get(pageId);
+	if (!targetPage) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	const existing = new Set<string>();
 	for (const node of Array.from(targetPage.getElementsByTagName('*'))) {
 		check();
@@ -41,10 +46,16 @@ export async function assertDuplicateScope(
 	};
 	// Sheet IDs are page-local. Independent pages can already contain these IDs and references,
 	// and a master's `Sheet.N!` names a shape of that master, never one of a page.
-	inspect(targetPage);
+	const references = await referencedShapeIds(pkg, pageId, check, roots);
+	for (const id of newIds)
+		if (references.has(id))
+			fail('EDIT_DUPLICATE_DEPENDENCY', 'New IDs are already referenced by existing formulas.');
+	const document = (await related(pkg, '', 'document'))!;
+	const pages = await related(pkg, document, 'pages');
 	for (const path of pkg.paths())
 		if (
 			/^visio\/.*\.xml$/i.test(path) &&
+			path !== pages &&
 			!pagePaths.has(path) &&
 			!/^visio\/masters\/master\d+\.xml$/i.test(path)
 		)

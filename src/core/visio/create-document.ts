@@ -25,13 +25,17 @@ export interface CreateVsdxOptions {
 	themeFonts?: { minor?: string | undefined };
 }
 
-function element(parent: Element, name: string, attributes: Record<string, string> = {}): Element {
+export function element(
+	parent: Element,
+	name: string,
+	attributes: Record<string, string> = {},
+): Element {
 	const child = parent.ownerDocument!.createElementNS(VISIO_NS, name);
 	for (const [key, value] of Object.entries(attributes)) child.setAttribute(key, value);
 	parent.appendChild(child);
 	return child;
 }
-function root(name: string): Element {
+export function root(name: string): Element {
 	const result = parseXml(`<${name} xmlns="${VISIO_NS}"/>`).documentElement;
 	result.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
 	return result;
@@ -110,6 +114,24 @@ function documentPart(font: string): Element {
 	return document;
 }
 
+export function relationships(entries: readonly (readonly [string, string])[]): string {
+	return buildRelationshipsXml(
+		new Map(
+			entries.map(([type, target], index) => [
+				`rId${index + 1}`,
+				{
+					type:
+						type === 'image'
+							? `${NS.r}/image`
+							: `http://schemas.microsoft.com/visio/2010/relationships/${type}`,
+					target,
+					mode: 'Internal' as const,
+				},
+			]),
+		),
+	);
+}
+
 /** Create an editable single-page VSDX using shared XML/OPC writers and bounded ZIP output. */
 export async function createVsdx(options: CreateVsdxOptions = {}): Promise<Uint8Array> {
 	return createVisioPackage(options, false);
@@ -136,19 +158,6 @@ export async function createVisioPackage(
 	};
 	const parts = new Map<string, Uint8Array>();
 	const put = (path: string, xml: string) => parts.set(path, new TextEncoder().encode(xml));
-	const relationships = (entries: readonly (readonly [string, string])[]) =>
-		buildRelationshipsXml(
-			new Map(
-				entries.map(([type, target], index) => [
-					`rId${index + 1}`,
-					{
-						type: `http://schemas.microsoft.com/visio/2010/relationships/${type}`,
-						target,
-						mode: 'Internal' as const,
-					},
-				]),
-			),
-		);
 	put(
 		'[Content_Types].xml',
 		buildContentTypesXml({

@@ -32,6 +32,8 @@ export interface MountedViewer {
 	redo(): Promise<void>;
 	cancelEdit(): void;
 	exportVsdx(): VsdxExportResult;
+	/** Includes pending VBA project edits. */
+	saveDrawing(): Promise<VsdxExportResult>;
 	fit(): void;
 	setLayerVisibility(pageId: string, layerId: string, visible: boolean | null): void;
 	resetLayerVisibility(pageId?: string): void;
@@ -168,6 +170,10 @@ export function mountViewer(container: HTMLElement, initial: ViewerOptions = {})
 		exportVsdx() {
 			assertAlive();
 			return element.exportVsdx();
+		},
+		saveDrawing() {
+			assertAlive();
+			return element.saveDrawing();
 		},
 		fit() {
 			assertAlive();

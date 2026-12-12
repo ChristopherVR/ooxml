@@ -1,4 +1,5 @@
-import { detectDigitalSignatures, verifySignedPackage } from '../opc/signature/index';
+import { verifySignedPackage } from '../opc/signature/index';
+import { hasSignatureMetadata, isSignatureRelationship } from '../opc/signature/detection';
 import type { SignatureSummary } from '../opc/signature/state';
 import type { VisioMetafileTreeConverter } from './convert-metafile';
 import { connections, indexedPart, related, validateBackgrounds, visioXml } from './parts';
@@ -100,6 +101,15 @@ export async function parseVsdx(
 	input: Uint8Array | ArrayBuffer,
 	options: ParseVsdxOptions = {},
 ): Promise<VisioDocument> {
+	return parseVsdxWithSheets(input, options);
+}
+
+/** Optional source inspection during the same bounded read, before page scaling. */
+export async function parseVsdxWithSheets(
+	input: Uint8Array | ArrayBuffer,
+	options: ParseVsdxOptions,
+	visitSheet?: ShapeContext['visitSheet'],
+): Promise<VisioDocument> {
 	const deadline = Date.now() + (options.limits?.maxRuntimeMs ?? 10_000);
 	const checkTime = () => {
 		if (Date.now() >= deadline)
@@ -137,10 +147,10 @@ export async function parseVsdx(
 	if (!documentType || !allowed.has(documentType))
 		throw new VisioPackageError(
 			'UNSUPPORTED_FORMAT',
-			'Only VSDX, VSDM, VSTX, VSTM, VSSX and VSSM packages are supported (stencils open for their masters only); VSD and VDX are not.',
+			'Expected a VSDX, VSDM, VSTX, VSTM, VSSX or VSSM package. Use loadVisio for VSD and VDX previews.',
 		);
 	// A project the file type does not declare is never run, nor edited (unless removed).
-	const { vba, warning } = await readVisioVba(pkg, documentType, documentPart);
+	const { vba, warning } = await readVisioVba(pkg, documentType, documentPart, types);
 	if (warning)
 		report(vba?.suspicious ? 'macros-untrusted' : 'macros-not-run', warning, {
 			severity: vba?.suspicious ? 'warning' : 'info',
@@ -154,9 +164,11 @@ export async function parseVsdx(
 		relTargets.push({ path, source });
 	}
 	const relMaps = await Promise.all(relTargets.map(({ source }) => pkg.relationships(source)));
+	let signatureRelationship = false;
 	for (let i = 0; i < relTargets.length; i++) {
 		const path = relTargets[i]!.path;
 		for (const rel of relMaps[i]!.values()) {
+			if (isSignatureRelationship(rel.type)) signatureRelationship = true;
 			if (rel.mode === 'External')
 				report(
 					'external-resource-ignored',
@@ -353,7 +365,12 @@ export async function parseVsdx(
 			options.images,
 			options.metafileConverter,
 		);
+		if (visitSheet) {
+			visitSheet(undefined, sheet, sheet);
+			context.visitSheet = visitSheet;
+		}
 		const shapes = normalizeShapes(rawShapes, context);
+		delete context.visitSheet;
 		normalizeVisioPageGeometry(shapes, drawingToPageScale, checkTime);
 		adoptSwimlaneContents(shapes);
 		const seen = new Set<string>();
@@ -399,6 +416,8 @@ export async function parseVsdx(
 			},
 		};
 		const layout = readVisioPageLayout(sheet.cells);
+		const localName = attribute(page, 'Name');
+		const universalName = attribute(page, 'NameU');
 		for (const connection of connectors)
 			if (!seen.has(connection.fromShapeId) || !seen.has(connection.toShapeId))
 				localReport('dangling-connection', 'A connection references a missing shape.');
@@ -409,11 +428,12 @@ export async function parseVsdx(
 			...(drawingToPageScale === 1 ? {} : { drawingToPageScale }),
 			...(pageSetup ? { pageSetup } : {}),
 			...(layout ? { layout } : {}),
-			name: metadata(
-				attribute(page, 'Name') ?? attribute(page, 'NameU') ?? `Page ${id}`,
-				4096,
-				'Page name',
-			),
+			name: metadata(localName ?? universalName ?? `Page ${id}`, 4096, 'Page name'),
+			...(universalName &&
+				localName &&
+				universalName !== localName && {
+					nameU: metadata(universalName, 4096, 'Universal page name'),
+				}),
 			width,
 			height,
 			isBackground: yes(attribute(page, 'Background')),
@@ -457,7 +477,15 @@ export async function parseVsdx(
 		{ severity: 'info' },
 	);
 	const snapGlue = readVisioSnapGlue(documentRoot);
-	const signatures = await verifyVisioSignatures(pkg);
+	const signatures =
+		signatureRelationship ||
+		hasSignatureMetadata(
+			pkg.paths(),
+			elements(types).map((node) => node.getAttribute('ContentType') ?? ''),
+			[],
+		)
+			? await verifyVisioSignatures(pkg)
+			: undefined;
 	// The caller keeps the model, not the XML, unless a document cache holds on to its parts.
 	if (!cache) pkg.releaseXml();
 	return {
@@ -481,9 +509,8 @@ export async function parseVsdx(
 }
 
 /** The verified state of a signed drawing's signatures, read through the package limits. */
-async function verifyVisioSignatures(pkg: VisioPackage): Promise<SignatureSummary | undefined> {
+async function verifyVisioSignatures(pkg: VisioPackage): Promise<SignatureSummary> {
 	const paths = pkg.paths();
-	if (!detectDigitalSignatures(paths).hasSignatures) return undefined;
 	const parts = new Map<string, Uint8Array>();
 	for (const path of paths) parts.set(path, await pkg.readBytes(path));
 	return verifySignedPackage(parts);

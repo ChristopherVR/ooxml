@@ -131,19 +131,20 @@ export function visioCalloutCommand(
 }
 
 /**
- * Containers move their members: the selection plus every listed member that is still a
- * top-level shape on the page. Callouts are left out; their glued leaders follow on their own.
+ * Cross-functional frames contain lists, which contain the lanes and separators. Walk both
+ * kinds of membership so the frame, list bounds and lane contents translate together.
  */
 export function visioWithContainerMembers(page: VisioPage, ids: readonly string[]): string[] {
 	const result = [...ids];
 	const seen = new Set(ids);
 	for (let index = 0; index < result.length && result.length <= 1000; index++) {
 		const structure = topLevel(page, result[index]!)?.structure;
-		if (structure?.type !== 'container') continue;
+		if (structure?.type !== 'container' && structure?.type !== 'list') continue;
 		for (const member of structure.memberIds)
 			if (!seen.has(member) && topLevel(page, member)) {
 				seen.add(member);
 				result.push(member);
+				if (result.length > 1000) return result;
 			}
 	}
 	return result;

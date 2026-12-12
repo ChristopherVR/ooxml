@@ -3,6 +3,8 @@ export type { RecoveryOffer } from '../files/recover-dialog';
 import { createRecoveryScheduler } from '../recovery-scheduler';
 import {
 	indexedDbRecoveryStore as openRecoveryStore,
+	RecoverySlot,
+	replaceRecovery,
 	type RecoveryEntry,
 	type RecoveryStore,
 } from '../files/recovery-store';
@@ -43,6 +45,8 @@ export class ViewerAutoRecover {
 	#enabled = false;
 	readonly #scheduler: ReturnType<typeof createRecoveryScheduler>;
 	#lookup = 0;
+	#slot = new RecoverySlot();
+	#source = -1;
 	constructor(
 		private readonly controller: ViewerController,
 		private readonly fileName: () => string,
@@ -51,8 +55,14 @@ export class ViewerAutoRecover {
 		private readonly offer: (offer: RecoveryOffer) => void,
 		private readonly now: () => number = () => Date.now(),
 		timers: Timers = globalThis as unknown as Timers,
-		private readonly restore: (bytes: Uint8Array) => Promise<void> = (bytes) =>
-			controller.load(bytes),
+		private readonly restore: (bytes: Uint8Array, requiresCopy: boolean) => Promise<void> = (
+			bytes,
+		) => controller.load(bytes),
+		private readonly project?: {
+			dirty(): boolean;
+			requiresCopy?(): boolean;
+			snapshot(bytes: Uint8Array): Promise<Uint8Array>;
+		},
 	) {
 		this.#store = typeof store === 'function' ? store : () => store;
 		this.#scheduler = createRecoveryScheduler({
@@ -88,10 +98,11 @@ export class ViewerAutoRecover {
 	}
 	async #save(): Promise<boolean> {
 		const state = this.controller.state;
+		const store = this.store;
 		if (
 			!this.#enabled ||
-			!this.store ||
-			!state.edit.dirty ||
+			!store ||
+			(!state.edit.dirty && !this.project?.dirty()) ||
 			!state.edit.sourceAvailable ||
 			state.canEdit === false ||
 			state.loading ||
@@ -99,12 +110,23 @@ export class ViewerAutoRecover {
 		)
 			return false;
 		try {
-			await this.store.put({
-				name: this.#name(),
+			const name = this.#name();
+			const source = this.controller.sourceGeneration;
+			if (source !== this.#source) {
+				this.#slot = new RecoverySlot();
+				this.#source = source;
+			}
+			const slot = this.#slot;
+			const drawing = this.controller.exportVsdx().bytes;
+			const bytes = this.project ? await this.project.snapshot(drawing) : drawing;
+			if (!this.#enabled || source !== this.controller.sourceGeneration || name !== this.#name())
+				return false;
+			return await slot.replace(store, name, {
+				name,
 				savedAt: this.now(),
-				bytes: this.controller.exportVsdx().bytes,
+				bytes,
+				...(this.project?.requiresCopy?.() ? { requiresCopy: true } : {}),
 			});
-			return true;
 		} catch {
 			return false;
 		}
@@ -114,8 +136,10 @@ export class ViewerAutoRecover {
 		// An older recovery write must finish before its copy is removed by an explicit save.
 		const store = this.store;
 		const name = this.#name();
+		const slot = this.#slot;
+		++this.#lookup;
 		void this.#scheduler.run(async () => {
-			await store?.delete(name).catch(() => {});
+			if (store) await slot.replace(store, name).catch(() => {});
 		});
 	}
 	/**
@@ -123,8 +147,17 @@ export class ViewerAutoRecover {
 	 * once the name is known (the controller reports the document before that).
 	 */
 	opened(): void {
+		this.#slot = new RecoverySlot();
+		this.#source = this.controller.sourceGeneration;
 		const state = this.controller.state;
-		if (!state.document || state.loading || !state.edit.sourceAvailable || state.edit.dirty) return;
+		if (
+			!state.document ||
+			state.loading ||
+			!state.edit.sourceAvailable ||
+			state.edit.dirty ||
+			this.project?.dirty()
+		)
+			return;
 		void this.#look();
 	}
 	async #look(): Promise<void> {
@@ -144,20 +177,24 @@ export class ViewerAutoRecover {
 				!state.loading &&
 				!state.edit.busy &&
 				!state.edit.dirty &&
+				!this.project?.dirty() &&
 				state.canEdit !== false &&
 				state.edit.sourceAvailable
 			);
 		};
 		let entry: RecoveryEntry | undefined;
 		try {
-			entry = await store.get(name);
+			entry = await this.#scheduler.run(() => store.get(name));
 		} catch {
 			return;
 		}
 		if (!entry || !current()) return;
 		// A copy identical to what just opened has nothing to give back (it is also what a restore
 		// opens), so it is neither offered nor removed: it stays until a copy is saved.
-		if (sameBytes(entry.bytes, this.controller.exportVsdx().bytes)) return;
+		if (sameBytes(entry.bytes, this.controller.exportVsdx().bytes)) {
+			this.#slot.accept(entry);
+			return;
+		}
 		const kept = entry;
 		this.offer({
 			name: kept.name,
@@ -165,10 +202,22 @@ export class ViewerAutoRecover {
 			restore: async () => {
 				if (!current())
 					throw new Error('The drawing changed. Reopen the file to recover its copy.');
-				await this.restore(kept.bytes);
+				await this.restore(kept.bytes, kept.requiresCopy === true);
+				if (
+					lookup === this.#lookup &&
+					name === this.#name() &&
+					sameBytes(kept.bytes, this.controller.exportVsdx().bytes)
+				) {
+					this.#source = this.controller.sourceGeneration;
+					this.#slot.accept(kept);
+				}
 			},
 			discard: async () => {
-				await store.delete(name).catch(() => {});
+				const discarded = await this.#scheduler.run(() =>
+					current() ? replaceRecovery(store, name, kept) : Promise.resolve(false),
+				);
+				if (!discarded)
+					throw new Error('The drawing changed. Reopen the file to recover its copy.');
 			},
 		});
 	}

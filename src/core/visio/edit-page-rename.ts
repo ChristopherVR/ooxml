@@ -2,7 +2,8 @@ import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import type { VisioPackage } from './package';
 import { editableVisioPageRoots } from './edit-page-roots';
-import { mapVisioFormulaSyntax as syntax, unquotedVisioFormula } from './formula-source';
+import { unquotedVisioFormula } from './formula-source';
+import { mapPageQualifiers } from './formula-page-qualifier';
 import { shapeDataFormulaSection } from './cell-formula';
 
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -28,13 +29,15 @@ export async function renameVisioPage(
 	pageId: string,
 	name: string,
 	check: () => void,
+	duplicateContents?: Element,
 ): Promise<void> {
 	const page = children(pages, 'Page').find((node) => attribute(node, 'ID') === pageId);
 	if (!page) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	const oldName = attribute(page, 'Name') ?? attribute(page, 'NameU') ?? '';
 	if (oldName === name) return;
 	const oldUniversal = attribute(page, 'NameU') ?? oldName;
-	const customUniversal = ['1', 'true'].includes(attribute(page, 'IsCustomNameU') ?? '');
+	const customUniversal =
+		!duplicateContents && ['1', 'true'].includes(attribute(page, 'IsCustomNameU') ?? '');
 	const universal = customUniversal ? oldUniversal : name;
 	for (const other of children(pages, 'Page')) {
 		if (other === page) continue;
@@ -46,9 +49,17 @@ export async function renameVisioPage(
 		)
 			fail('EDIT_DUPLICATE_PAGE_NAME', 'Page name already exists.');
 	}
-	const roots = await editableVisioPageRoots(pkg, pagesPart, pages, pagePaths, dirty, check);
+	// A duplicate starts with its original's name. Only its own references should follow it.
+	const roots = duplicateContents
+		? new Map([
+				[pagesPart, page],
+				[pagePaths.get(pageId)!, duplicateContents],
+			])
+		: await editableVisioPageRoots(pkg, pagesPart, pages, pagePaths, dirty, check);
 	const changedCells: { node: Element; cell: string }[] = [];
-	const prefix = new RegExp(`Pages\\[${escape(oldUniversal)}\\]!`, 'gi');
+	const matchesPage = (value: string) =>
+		value.toLowerCase() === oldUniversal.toLowerCase() ||
+		value.toLowerCase() === oldName.toLowerCase();
 	const targetByPath = new Map([...pagePaths].map(([id, path]) => [path, id]));
 	for (const [path, root] of roots) {
 		let changed = false;
@@ -56,7 +67,14 @@ export async function renameVisioPage(
 			check();
 			const formula = attribute(node, 'F');
 			if (formula) {
-				const code = unquotedVisioFormula(formula);
+				let referencesPage = false;
+				const code = unquotedVisioFormula(
+					mapPageQualifiers(formula, (value) => {
+						if (!matchesPage(value)) return 'Pages[other]!';
+						referencesPage = true;
+						return 'Pages[target]!';
+					}),
+				);
 				let target = targetByPath.get(path);
 				if (path === pagesPart) {
 					let ancestor: Node | null = node;
@@ -64,13 +82,11 @@ export async function renameVisioPage(
 						ancestor = ancestor.parentNode;
 					target = ancestor ? attribute(ancestor as Element, 'ID') : undefined;
 				}
-				const direct = /^=?\s*(?:Pages\[([^\]]+)\]!ThePage!)?PAGENAME\(\s*(0|750)?\s*\)\s*$/i.exec(
-					code,
-				);
-				const isTarget =
-					direct?.[1] !== undefined
-						? direct[1].toLowerCase() === oldUniversal.toLowerCase()
-						: target === pageId;
+				const direct =
+					/^=?\s*(?:Pages\[(target|other)\]!ThePage!\s*)?PAGENAME\(\s*(0|750)?\s*\)\s*$/i.exec(
+						code,
+					);
+				const isTarget = direct?.[1] !== undefined ? direct[1] === 'target' : target === pageId;
 				if (direct && isTarget) {
 					if (node.localName !== 'Cell' || node.hasAttribute('E'))
 						fail(
@@ -84,23 +100,22 @@ export async function renameVisioPage(
 						const cell = localCell(node);
 						if (cell) changedCells.push({ node, cell });
 					}
-				} else if (/\bPAGENAME\s*\(/i.test(code)) {
-					if (
-						target === pageId ||
-						!target ||
-						new RegExp(`Pages\\[${escape(oldUniversal)}\\]!`, 'i').test(code)
-					)
+				} else if (!direct && /\bPAGENAME\s*\(/i.test(code)) {
+					if (target === pageId || !target || referencesPage)
 						fail(
 							'EDIT_UNSUPPORTED_PAGE_NAME_FORMULA',
 							'Complex page-name formula caches cannot be safely refreshed.',
 						);
 				}
-				if (universal !== oldUniversal) {
-					const updated = syntax(formula, (part) =>
-						part.replace(prefix, () => `Pages[${universal}]!`),
-					);
+				if (referencesPage) {
+					const updated = mapPageQualifiers(formula, (value, raw) => {
+						if (!matchesPage(value) || value === universal) return raw;
+						const quote = /\[\s*(['"])/.exec(raw)?.[1] ?? (/['"\]]/.test(universal) ? "'" : '');
+						const encoded = quote ? universal.replaceAll(quote, quote + quote) : universal;
+						return `Pages[${quote}${encoded}${quote}]!`;
+					});
 					if (updated !== formula) {
-						if (/[\]\r\n]/.test(universal))
+						if (/[\r\n]/.test(universal))
 							fail(
 								'EDIT_UNSUPPORTED_PAGE_REFERENCE',
 								'Page name cannot be encoded in a static page reference.',
@@ -128,7 +143,7 @@ export async function renameVisioPage(
 				}
 			}
 		}
-		if (changed) dirty.set(path, root);
+		if (changed) dirty.set(path, path === pagesPart ? pages : root);
 	}
 	// Numeric recalculation cannot safely refresh string-valued dependent formulas yet.
 	for (const root of roots.values())

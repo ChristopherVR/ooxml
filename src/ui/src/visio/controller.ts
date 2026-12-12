@@ -18,6 +18,7 @@ import {
 	visioWithContainerMembers,
 } from 'ooxml-core/visio/ui';
 import type { VisioCalloutStyle, VisioContainerStyle } from 'ooxml-core/visio';
+import type { LegacyVsdEdit } from 'ooxml-core/visio/load';
 import {
 	loadVisio,
 	createVsdx,
@@ -585,7 +586,7 @@ export class ViewerController {
 			if (this.#destroyed || id !== this.#loadId) return;
 			assertViewableDocument(document);
 			markValidatedDocument(document);
-			// Retain original binary source privately, including preview-only VSD.
+			// Retain original source bytes privately, including preview-only VSD and VDX.
 			history = new DocumentHistory(
 				owned,
 				this.#undoLevels === undefined ? undefined : this.#undoLevels + 1,
@@ -668,12 +669,19 @@ export class ViewerController {
 		});
 	}
 	/** Replace one source-backed local plain-text target. Core decides target support. */
-	async replacePlainText(pageId: string, shapeId: string, text: string): Promise<void> {
-		return this.applyEdits([{ type: 'replace-plain-text', pageId, shapeId, text }]);
+	async replacePlainText(
+		pageId: string,
+		shapeId: string,
+		text: string,
+		mayCommit?: () => boolean,
+	): Promise<void> {
+		const command = { type: 'replace-plain-text' as const, pageId, shapeId, text };
+		return this.applyEdits([command], mayCommit);
 	}
 	/** Atomic source-backed edits. Core owns protection, dependency and target validation. */
-	async applyEdits(edits: readonly VisioEdit[]): Promise<void> {
+	async applyEdits(edits: readonly VisioEdit[], mayCommit?: () => boolean): Promise<void> {
 		if (!this.canEdit) throw new Error('The drawing is read-only.');
+		if (mayCommit) return this.#mutate({ kind: 'edit', mayCommit }, snapshotEdits(edits));
 		const preview = this.#previewSink;
 		if (!preview) return this.#mutate('edit', snapshotEdits(edits));
 		// A preview of an edit the editor would refuse is no preview, not an error.
@@ -1133,6 +1141,11 @@ export class ViewerController {
 	async applyRemoteSource(bytes: Uint8Array, change?: RemoteSourceChange): Promise<void> {
 		return this.#mutate('remote', undefined, bytes, undefined, false, undefined, undefined, change);
 	}
+
+	/** Adopt an AutoRecover snapshot only while the document is still editable and clean. */
+	async restoreRecovery(bytes: Uint8Array, current: () => boolean): Promise<void> {
+		return this.#mutate({ kind: 'remote', mayCommit: current }, undefined, bytes);
+	}
 	/**
 	 * Reads a shared package. With `change` (only the content of these pages differs from the open
 	 * drawing) and a parser that can read pages, just those pages are read and spliced into the
@@ -1196,6 +1209,35 @@ export class ViewerController {
 		history.markClean();
 		this.#change({ edit: this.#sourceEditState() });
 		if (was) this.#emit('document-change', { document, dirty: false, kind: 'save' });
+	}
+	/** A binary copy is an export only. It cannot advance VSDX history. */
+	async exportLegacyText(pageId: string, shapeId: string, text: string): Promise<Uint8Array> {
+		return this.exportLegacyCopy([{ type: 'replace-plain-text', pageId, shapeId, text }]);
+	}
+	async exportLegacyCopy(edits: readonly LegacyVsdEdit[]): Promise<Uint8Array> {
+		this.#assertAlive();
+		const history = this.#history;
+		const snapshot = history?.current;
+		const available = () =>
+			this.canEdit &&
+			!this.#state.loading &&
+			!this.#state.edit.busy &&
+			history === this.#history &&
+			history?.current === snapshot &&
+			this.#sourceFormat === 'vsd' &&
+			this.#state.document?.format === 'vsd';
+		if (!snapshot || !available()) throw new Error('A binary Visio source is required.');
+		const commands = edits.map((item) => ({ ...item }));
+		const { saveLegacyVsdCopy } = await import('ooxml-core/visio/load');
+		if (!available()) throw new Error('The drawing changed while creating the copy.');
+		const bytes = await saveLegacyVsdCopy(
+			snapshot.bytes,
+			commands,
+			this.limits ? { limits: this.limits } : {},
+		);
+		this.#assertAlive();
+		if (!available()) throw new Error('The drawing changed while creating the copy.');
+		return bytes;
 	}
 	exportVsdx(): VsdxExportResult {
 		this.#assertAlive();
@@ -1347,7 +1389,12 @@ export class ViewerController {
 		);
 	}
 	async #mutate(
-		kind: 'edit' | 'undo' | 'redo' | 'remote',
+		operation:
+			| 'edit'
+			| 'undo'
+			| 'redo'
+			| 'remote'
+			| { kind: 'edit' | 'remote'; mayCommit: () => boolean },
 		commands?: readonly VisioEdit[],
 		remote?: Uint8Array,
 		postSelection?: PostEditSelection,
@@ -1358,6 +1405,7 @@ export class ViewerController {
 		geometry?: VisioGeometryExpectation,
 	): Promise<void> {
 		this.#assertAlive();
+		const kind = typeof operation === 'string' ? operation : operation.kind;
 		if (kind !== 'remote' && !this.canEdit) throw new Error('The drawing is read-only.');
 		const history = this.#history;
 		if (!history || this.#sourceFormat !== 'vsdx' || this.#state.document?.format !== 'vsdx')
@@ -1502,6 +1550,8 @@ export class ViewerController {
 			if (usePostSelection && characters > 1_000_000)
 				throw new Error('The selection exceeds the bounded duplicate undo metadata limit.');
 			// No external callbacks occur between history acceptance and model acceptance.
+			if (typeof operation !== 'string' && (!operation.mayCommit() || !this.canEdit))
+				throw new DOMException('The text edit was cancelled.', 'AbortError');
 			assertCurrent();
 			if (creation && !this.#creationCurrent(creation, id)) throw creationCancelled();
 			if (replacement)
@@ -1512,8 +1562,17 @@ export class ViewerController {
 			)
 				throw new DOMException('The selection edit was superseded or cancelled.', 'AbortError');
 			if (edited) history.append(edited.bytes, edited.diagnostics);
-			else if (kind === 'remote') history.append(remote!, []);
-			else history.move(target!);
+			else if (kind === 'remote') {
+				history.append(remote!, []);
+				if (
+					typeof operation !== 'string' &&
+					(document.vba?.hasProject ||
+						document.vba?.suspicious ||
+						this.#state.document?.vba?.hasProject ||
+						this.#state.document?.vba?.suspicious)
+				)
+					history.startRecoveryHistory();
+			} else history.move(target!);
 			if (
 				(edited || kind === 'remote') &&
 				foundPageIndex >= 0 &&
@@ -1560,7 +1619,11 @@ export class ViewerController {
 		} catch (cause) {
 			if (!current())
 				throw new DOMException('The diagram edit was superseded or cancelled.', 'AbortError');
-			if (strictSelectionIntent && cause instanceof DOMException && cause.name === 'AbortError') {
+			if (
+				(strictSelectionIntent || typeof operation !== 'string') &&
+				cause instanceof DOMException &&
+				cause.name === 'AbortError'
+			) {
 				this.#change({ edit: history.state });
 				throw cause;
 			}

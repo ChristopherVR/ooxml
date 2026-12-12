@@ -24,7 +24,7 @@ export function createPageTabMenu(doc: Document): HTMLElement {
 			id: 'tab-duplicate-page',
 			label: 'Duplicate',
 			icon: 'copy',
-			unsupported: 'Copying a page with its shapes and relationships needs core support.',
+			action: { type: 'page-manage', command: 'duplicate' },
 		},
 		'-',
 		{
@@ -73,6 +73,7 @@ export function syncPageTabMenu(
 		'tab-insert-page': editable,
 		'tab-delete-page': editable && pages.length > 1,
 		'tab-rename-page': editable,
+		'tab-duplicate-page': editable,
 		'tab-move-left': editable && place > 0,
 		'tab-move-right': editable && place >= 0 && place < kind.length - 1,
 		'tab-reorder-pages': editable && pages.length > 1,

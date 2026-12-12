@@ -7,7 +7,8 @@ import { connectRows, proveConnector, topShape } from './edit-connector';
 import { isVisioWalkGlue, visioGlueTrigger } from './edit-connector-glue';
 import { connectorObstacles, obstacleBox } from './edit-connector-obstacles';
 import { isRoutedConnector, rerouteConnector, routeOf } from './edit-connector-reroute';
-import { effectiveCells, effectiveRows, isStencilConnector } from './edit-stencil-connector';
+import { effectiveCells, isStencilConnector } from './edit-stencil-connector';
+import { stencilPath } from './edit-stencil-path';
 import { pageShapes } from './edit-instance-shape';
 import { freeConnectorObstaclePath } from './connector-route-free';
 import { layoutStencilConnector } from './edit-stencil-connector-layout';
@@ -21,32 +22,10 @@ import { executableCellFormula } from './cell-formula';
 export function connectorPolyline(shape: Element): VisioRoutePoint[] | undefined {
 	const stencil = isStencilConnector(shape);
 	const own = stencil ? effectiveCells(shape) : cells(shape);
-	const read = (rows: Iterable<Map<string, Element>>): VisioRoutePoint[] => {
-		const origin = stencil
-			? {
-					x: numeric(own.get('PinX')) - numeric(own.get('LocPinX')),
-					y: numeric(own.get('PinY')) - numeric(own.get('LocPinY')),
-				}
-			: { x: numeric(own.get('BeginX')), y: numeric(own.get('BeginY')) };
-		return [...rows].map((row) => ({
-			x: origin.x + numeric(row.get('X')),
-			y: origin.y + numeric(row.get('Y')),
-		}));
-	};
 	if (stencil) {
-		// ArcTo rows on right-angle routes are saved jumps; their chords are the route.
-		const section = children(shape, 'Section').find((node) => attribute(node, 'N') === 'Geometry');
-		if (
-			children(section, 'Row').some((row) => {
-				const type = attribute(row, 'T');
-				return type && !['MoveTo', 'LineTo', 'ArcTo'].includes(type);
-			})
-		)
-			return undefined;
-		const rows = effectiveRows(shape, 'Geometry');
-		return rows.size >= 2
-			? read([...rows.entries()].sort((a, b) => a[0] - b[0]).map(([, row]) => row))
-			: undefined;
+		const x = numeric(own.get('PinX')) - numeric(own.get('LocPinX'));
+		const y = numeric(own.get('PinY')) - numeric(own.get('LocPinY'));
+		return stencilPath(shape)?.map((point) => ({ x: x + point.x, y: y + point.y }));
 	}
 	const sections = children(shape, 'Section').filter((node) => attribute(node, 'N') === 'Geometry');
 	if (sections.length !== 1) return undefined;
@@ -57,7 +36,12 @@ export function connectorPolyline(shape: Element): VisioRoutePoint[] | undefined
 		rows.slice(1).some((row) => attribute(row, 'T') !== 'LineTo')
 	)
 		return undefined;
-	return read(rows.map((row) => cells(row)));
+	const x = numeric(own.get('BeginX')),
+		y = numeric(own.get('BeginY'));
+	return rows.map((row) => {
+		const local = cells(row);
+		return { x: x + numeric(local.get('X')), y: y + numeric(local.get('Y')) };
+	});
 }
 
 const benign = (error: unknown) =>

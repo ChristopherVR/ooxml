@@ -1,7 +1,8 @@
 import { attribute } from './sheet';
 import { setCell } from './edit-geometry-cells';
 import { fail } from './package-common';
-import { assertPageCellsIndependent, pageSettingConstant } from './edit-page-size';
+import { pageSettingConstant } from './edit-page-size';
+import { preparePageCellChange } from './edit-page-dependencies';
 import { explicitPageSheet, pageById } from './edit-page-setup';
 import type { VisioPackage } from './package';
 import {
@@ -100,7 +101,7 @@ export async function setVisioPageLayout(
 		if (current !== value) changed.push([name, value, length]);
 	}
 	if (!changed.length) return;
-	await assertPageCellsIndependent(
+	const refresh = await preparePageCellChange(
 		pkg,
 		pagesPart,
 		pages,
@@ -118,5 +119,6 @@ export async function setVisioPageLayout(
 		const unit = attribute(node, 'U');
 		if (!unit || !/^(IN|MM|CM|M|FT|PT|DL|IN_F)$/i.test(unit)) node.setAttribute('U', 'IN');
 	}
+	refresh();
 	dirty.set(pagesPart, pages);
 }

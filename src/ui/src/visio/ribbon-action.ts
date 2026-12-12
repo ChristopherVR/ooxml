@@ -237,7 +237,13 @@ export type VisioRibbonAction =
 	| { type: 'review'; command: VisioReviewCommand; ruleSet?: VisioRuleSetId };
 
 /** Rename, Delete and Reorder Pages open their dialogs; the moves shift the page one place. */
-export type VisioPageManageCommand = 'rename' | 'delete' | 'reorder' | 'move-left' | 'move-right';
+export type VisioPageManageCommand =
+	| 'rename'
+	| 'delete'
+	| 'duplicate'
+	| 'reorder'
+	| 'move-left'
+	| 'move-right';
 
 /** Event name shared by every ribbon control; detail is the typed action. */
 export const RIBBON_ACTION_EVENT = 'ribbon-action';

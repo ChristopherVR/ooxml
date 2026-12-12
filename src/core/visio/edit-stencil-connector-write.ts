@@ -12,6 +12,7 @@ import {
 	proveStencilConnector,
 } from './edit-stencil-connector';
 import { fail } from './package-common';
+import { movedStencilLabel } from './edit-stencil-path';
 import { attribute, children } from './sheet';
 
 /** Visio gives a connector that runs level or plumb a quarter-inch box across its run. */
@@ -133,6 +134,10 @@ export function writeStencilConnector(
 		flatY = Math.abs(dy) < FLAT - EPSILON;
 	const width = flatX ? FLAT : dx,
 		height = flatY ? FLAT : dy;
+	const label =
+		route === 'curved' || hasTextPositionControl(template)
+			? undefined
+			: movedStencilLabel(shape, vertices);
 	put(shape, template, 'PinX', (begin.x + end.x) / 2, 'Inh');
 	put(shape, template, 'PinY', (begin.y + end.y) / 2, 'Inh');
 	put(shape, undefined, 'Width', width, flatX ? 'GUARD(0.25DL)' : 'GUARD(EndX-BeginX)');
@@ -232,10 +237,16 @@ export function writeStencilConnector(
 		}
 	}
 	drop(shape, geometry);
-	const middle = curved ? connectorCurveMiddle(local) : connectorPolylineMiddle(local);
+	const middle = label
+		? at(label)
+		: curved
+			? connectorCurveMiddle(local)
+			: connectorPolylineMiddle(local);
 	if (!hasTextPositionControl(template)) {
-		put(shape, template, 'TxtPinX', middle.x);
-		put(shape, template, 'TxtPinY', middle.y);
+		// A master formula can evaluate differently at the new size even if its stored value
+		// happens to match the label's coordinate. Keep an explicitly positioned label local.
+		put(shape, label ? undefined : template, 'TxtPinX', middle.x);
+		put(shape, label ? undefined : template, 'TxtPinY', middle.y);
 		return;
 	}
 	const masterControl = children(template, 'Section')

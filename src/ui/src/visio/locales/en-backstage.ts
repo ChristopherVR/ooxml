@@ -36,9 +36,14 @@ export const enBackstage: Readonly<Record<string, string>> = {
 	'Comment on the current page or selected shape.':
 		'Comment on the current page or selected shape.',
 	Browse: 'Browse',
-	'Open a .vsdx drawing or a legacy .vsd preview from this device.':
-		'Open a .vsdx drawing or a legacy .vsd preview from this device.',
+	'Open a Visio drawing or preview a .vsd or .vdx file from this device.':
+		'Open a Visio drawing or preview a .vsd or .vdx file from this device.',
 	'Download a copy': 'Download a copy',
+	'Replace text in a .vsd copy': 'Replace text in a .vsd copy',
+	'Select shapes with identical plain text. The replacement must have the same length.':
+		'Select shapes with identical plain text. The replacement must have the same length.',
+	'Only the downloaded copy changes. Some compressed records cannot fit the new text.':
+		'Only the downloaded copy changes. Some compressed records cannot fit the new text.',
 	'Save the drawing, with your edits, as a .vsdx file.':
 		'Save the drawing, with your edits, as a .vsdx file.',
 	'Export the current page as SVG': 'Export the current page as SVG',
@@ -81,6 +86,7 @@ export const enBackstage: Readonly<Record<string, string>> = {
 	'No drawing open': 'No drawing open',
 	'Untitled drawing': 'Untitled drawing',
 	'Legacy VSD preview (read only)': 'Legacy VSD preview (read only)',
+	'Legacy VDX preview (read only)': 'Legacy VDX preview (read only)',
 	'Preview (read-only)': 'Preview (read-only)',
 	'Edited copy (not saved)': 'Edited copy (not saved)',
 	Original: 'Original',
@@ -93,6 +99,7 @@ export const enBackstage: Readonly<Record<string, string>> = {
 	'No compatibility notes.': 'No compatibility notes.',
 	'Wait for the current document operation.': 'Wait for the current document operation.',
 	'Legacy VSD drawings are read only here.': 'Legacy VSD drawings are read only here.',
+	'Legacy VDX drawings are read only here.': 'Legacy VDX drawings are read only here.',
 	'Open a .vsdx file to save a copy.': 'Open a .vsdx file to save a copy.',
 	'Open a .vsdx file to change the page setup.': 'Open a .vsdx file to change the page setup.',
 	'Downloaded a copy of the drawing.': 'Downloaded a copy of the drawing.',

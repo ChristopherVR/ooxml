@@ -1,19 +1,33 @@
 import type { VisioEdit, VisioPageInsert } from '../edit-commands';
 import type { VisioPage, VisioDocument } from '../model';
 
-/** Allocate a stable page ID and a unique default name for a blank inserted page. */
+/** Allocate a stable page ID and a unique name for a blank page or a duplicate. */
 export function visioPageInsertCommand(
 	document: VisioDocument,
 	afterPageId: string,
+	duplicate = false,
 ): VisioPageInsert {
-	if (!document.pages.some((page) => page.id === afterPageId))
-		throw new Error('Insertion target page does not exist.');
+	const source = document.pages.find((page) => page.id === afterPageId);
+	if (!source) throw new Error('Insertion target page does not exist.');
 	let largest = -1;
 	const names = new Set(document.pages.map((page) => page.name.toLowerCase()));
 	for (const page of document.pages) {
+		if (page.nameU) names.add(page.nameU.toLowerCase());
 		if (/^(0|[1-9]\d{0,9})$/.test(page.id)) largest = Math.max(largest, Number(page.id));
 	}
 	if (largest >= 4294967295) throw new Error('No page IDs remain available.');
+	if (duplicate) {
+		const stem = (source.name || 'Page').slice(0, 238).replace(/[\uD800-\uDBFF]$/u, '');
+		let copy = 2;
+		while (names.has(`${stem} (${copy})`.toLowerCase())) copy++;
+		return {
+			type: 'insert-page',
+			pageId: String(largest + 1),
+			afterPageId,
+			name: `${stem} (${copy})`,
+			duplicate: true,
+		};
+	}
 	let index = document.pages.length + 1;
 	while (names.has(`page-${index}`)) ++index;
 	return { type: 'insert-page', pageId: String(largest + 1), afterPageId, name: `Page-${index}` };

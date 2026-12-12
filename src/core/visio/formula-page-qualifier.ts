@@ -48,3 +48,35 @@ export function readPageQualifier(
 	while (isSpace(text.charCodeAt(i))) i++;
 	return { name, end: i };
 }
+
+/** Visit only real qualifiers. A double quote may open a string literal, or be part of
+ * the page name inside a qualifier. Consume the entire qualifier before scanning on. */
+export function mapPageQualifiers(
+	formula: string,
+	map: (name: string, source: string) => string,
+): string {
+	const tokens = /"|\bPages\b/gi;
+	let start = 0;
+	const parts: string[] = [];
+	for (let match = tokens.exec(formula); match; match = tokens.exec(formula)) {
+		if (match[0] === '"') {
+			let end = formula.indexOf('"', tokens.lastIndex);
+			while (end !== -1 && formula[end + 1] === '"') end = formula.indexOf('"', end + 2);
+			if (end === -1) break;
+			tokens.lastIndex = end + 1;
+			continue;
+		}
+		const qualifier = readPageQualifier(formula, match.index);
+		if (!qualifier) continue;
+		const raw = formula.slice(match.index, qualifier.end);
+		const next = map(qualifier.name, raw);
+		if (next !== raw) {
+			parts.push(formula.slice(start, match.index), next);
+			start = qualifier.end;
+		}
+		tokens.lastIndex = qualifier.end;
+	}
+	if (!parts.length) return formula;
+	parts.push(formula.slice(start));
+	return parts.join('');
+}

@@ -2,7 +2,7 @@ import { executableCellFormula } from './cell-formula';
 import { connectRows } from './edit-connector';
 import { isStencilConnector, planConnectorCopy } from './edit-duplicate-line';
 import { assertInstanceUnlocked, instancePin, type StencilInstance } from './edit-instance-shape';
-import { mapVisioFormulaSyntax } from './formula-source';
+import { remapSheetIds } from './formula-source';
 import type { VisioPackage } from './package';
 import { fail } from './package-common';
 import { attribute, children } from './sheet';
@@ -73,14 +73,6 @@ export function renumberInstanceMembers(
 	if (mapping.size)
 		for (const node of Array.from(clone.getElementsByTagName('*'))) {
 			const source = executableCellFormula(attribute(node, 'F'));
-			if (!source || !/\bSheet\.\d+!/i.test(source)) continue;
-			node.setAttribute(
-				'F',
-				mapVisioFormulaSyntax(source, (segment) =>
-					segment.replace(/\bSheet\.(\d+)!/gi, (match, id: string) =>
-						mapping.has(id) ? `Sheet.${mapping.get(id)}!` : match,
-					),
-				),
-			);
+			if (source) node.setAttribute('F', remapSheetIds(source, mapping));
 		}
 }

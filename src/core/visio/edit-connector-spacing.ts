@@ -9,6 +9,7 @@ import { connectRows, type ConnectorGlue } from './edit-connector';
 import { cells, numeric } from './edit-geometry-cells';
 import { isLineSheet } from './edit-geometry-admission';
 import { effectiveCells, isStencilConnector } from './edit-stencil-connector';
+import { stencilPath } from './edit-stencil-path';
 import type { VisioPackage } from './package';
 import { related, visioXml } from './parts';
 import { attribute, children } from './sheet';
@@ -59,11 +60,13 @@ function drawnRoute(shape: Element): VisioRoutePoint[] | undefined {
 	if (numeric(local.get('Angle'), 0) !== 0 || numeric(local.get('FlipX'), 0) !== 0)
 		return undefined;
 	if (numeric(local.get('FlipY'), 0) !== 0) return undefined;
-	const sections = children(shape, 'Section').filter((node) => attribute(node, 'N') === 'Geometry');
-	if (sections.length !== 1) return undefined;
 	const originX = numeric(local.get('PinX'), NaN) - numeric(local.get('LocPinX'), NaN),
 		originY = numeric(local.get('PinY'), NaN) - numeric(local.get('LocPinY'), NaN);
 	if (!Number.isFinite(originX) || !Number.isFinite(originY)) return undefined;
+	if (isStencilConnector(shape))
+		return stencilPath(shape)?.map(({ x, y }) => ({ x: originX + x, y: originY + y }));
+	const sections = children(shape, 'Section').filter((node) => attribute(node, 'N') === 'Geometry');
+	if (sections.length !== 1) return undefined;
 	const points: VisioRoutePoint[] = [];
 	for (const row of children(sections[0], 'Row')) {
 		const type = attribute(row, 'T');

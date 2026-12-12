@@ -200,7 +200,7 @@ export function createBackstage(doc: Document): HTMLElement {
 	templates.append(slot);
 	const input = el(doc, 'input', 'backstage-file-input');
 	input.type = 'file';
-	input.accept = '.vsdx,.vsdm,.vstx,.vstm,.vsd';
+	input.accept = '.vsdx,.vsdm,.vstx,.vstm,.vsd,.vdx';
 	input.hidden = true;
 	input.setAttribute('aria-label', 'Choose a Visio drawing');
 	// File > Open places: the shared switcher; it shows only its children without providers.
@@ -210,11 +210,18 @@ export function createBackstage(doc: Document): HTMLElement {
 			doc,
 			'open',
 			'Browse',
-			'Open a .vsdx drawing or a legacy .vsd preview from this device.',
+			'Open a Visio drawing or preview a .vsd or .vdx file from this device.',
 		),
 		input,
 		el(doc, 'p', 'backstage-muted', `Recent drawings are not tracked. ${LOCAL}`),
 	);
+	const binaryCopy = action(
+		doc,
+		'legacy-text-copy',
+		'Replace text in a .vsd copy',
+		'Select shapes with identical plain text. The replacement must have the same length.',
+	);
+	binaryCopy.hidden = true;
 	const preview = doc.createElement('office-ui-print-preview');
 	preview.className = 'backstage-print-preview';
 	preview.setAttribute('label', 'Print preview of the current page');
@@ -242,6 +249,7 @@ export function createBackstage(doc: Document): HTMLElement {
 				'Download a copy',
 				'Save the drawing, with your edits, as a .vsdx file.',
 			),
+			binaryCopy,
 			action(
 				doc,
 				'export-svg',

@@ -74,7 +74,7 @@ function expectedUnit(cell: InstanceCell): VisioFormulaUnit | undefined {
 function untaggedLength(cell: InstanceCell): VisioFormulaUnit | undefined {
 	if (cell.section?.name !== 'User') return undefined;
 	const formula = effectiveFormula(cell);
-	return formula && /^\s*[\d.]+\s*(?:MM|CM|IN|FT|M)/i.test(formula) ? 'length' : undefined;
+	return formula && /^\s*[\d.]+\s*(?:MM|CM|IN|FT|M)\b/i.test(formula) ? 'length' : undefined;
 }
 
 interface Dependencies {
@@ -170,30 +170,30 @@ export function recalculateInstanceCaches(
 		dependencies.set(cell, result);
 		return result;
 	};
-	const affected = new Map<InstanceCell, boolean>();
-	const isAffected = (cell: InstanceCell, active: Set<InstanceCell>): boolean => {
+	// Walk outwards from the inputs. This also reaches every member of a cycle
+	// fed by a changed dimension, independent of the order of its XML cells.
+	const affected = new Set(overrides.keys());
+	const readers = new Map<InstanceCell, Set<InstanceCell>>();
+	for (const cell of scope.cells) {
 		check();
-		if (overrides.has(cell)) return true;
-		const known = affected.get(cell);
-		if (known !== undefined) return known;
-		// A cycle cannot be recomputed; treating it as unaffected keeps its saved cache.
-		if (active.has(cell)) return false;
-		active.add(cell);
+		if (overrides.has(cell)) continue;
 		const own = dependenciesOf(cell);
-		const result = !!own?.text || !!own?.references.some((item) => isAffected(item, active));
-		active.delete(cell);
-		affected.set(cell, result);
-		return result;
-	};
-	for (let again = true; again;) {
-		again = false;
-		for (const [cell, value] of pins)
-			if (!overrides.has(cell) && isAffected(cell, new Set())) {
-				overrides.set(cell, value);
-				pinned.set(cell, value);
-				affected.clear();
-				again = true;
-			}
+		if (!own) continue;
+		if (own.text) affected.add(cell);
+		for (const input of own.references) {
+			let dependents = readers.get(input);
+			if (!dependents) readers.set(input, (dependents = new Set()));
+			dependents.add(cell);
+		}
+	}
+	for (const cell of affected) {
+		check();
+		for (const reader of readers.get(cell) ?? []) affected.add(reader);
+	}
+	for (const [cell, value] of pins) {
+		if (overrides.has(cell) || !affected.has(cell)) continue;
+		overrides.set(cell, value);
+		pinned.set(cell, value);
 	}
 	const values = new Map<InstanceCell, VisioFormulaValue>();
 	const evaluating = new Set<InstanceCell>();
@@ -234,7 +234,7 @@ export function recalculateInstanceCaches(
 			if (tainted.has(cell)) sawDeferred = true;
 			return known;
 		}
-		if (!isAffected(cell, new Set())) return cached(cell);
+		if (!affected.has(cell)) return cached(cell);
 		const own = dependenciesOf(cell);
 		// Without a measurer the saved text extent stays; the text size pass measures it afterwards.
 		if (own?.deferText) {
@@ -243,6 +243,8 @@ export function recalculateInstanceCaches(
 		}
 		const ast = own?.ast;
 		if (!ast || evaluating.has(cell)) throw new Unevaluable();
+		if (evaluating.size >= 128)
+			fail('LIMIT_FORMULA_STEPS', 'The stencil formula dependency chain is too deep.');
 		evaluating.add(cell);
 		let result: VisioFormulaValue;
 		try {
@@ -285,7 +287,7 @@ export function recalculateInstanceCaches(
 	};
 	const writes: InstanceCacheWrite[] = [];
 	for (const cell of scope.cells) {
-		if (overrides.has(cell) || !isAffected(cell, new Set())) continue;
+		if (overrides.has(cell) || !affected.has(cell)) continue;
 		let value: number;
 		let length: boolean;
 		try {

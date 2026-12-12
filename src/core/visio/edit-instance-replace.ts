@@ -12,6 +12,7 @@ import {
 } from './edit-instance-sheet';
 import { assertInstanceUnlocked, stencilInstance } from './edit-instance-shape';
 import { nameMasterInstance } from './edit-master-instance-extras';
+import { registerStencilShape } from './edit-stencil-connector';
 import type { MasterTemplate } from './edit-text-instance';
 import { serializeEditedXml } from './edit-text';
 import { visioFormulaCachedValue } from './formula';
@@ -214,6 +215,7 @@ export async function replaceInstanceMaster(
 			overrides.set(cell, kept);
 		});
 	const { writes } = recalculateInstanceCaches(sheet, overrides, check);
+	registerStencilShape(instance, replacement);
 	for (const write of writes) {
 		check();
 		writeInstanceCell(sheet, write.cell, String(Object.is(write.value, -0) ? 0 : write.value), {

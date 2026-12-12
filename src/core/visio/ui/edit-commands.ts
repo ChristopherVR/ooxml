@@ -115,6 +115,7 @@ export function snapshotEdits(edits: readonly VisioEdit[]): VisioEdit[] {
 			return { type: command.type, pageId: command.pageId, name: text(command.name) };
 		if (command.type === 'insert-page') {
 			if (
+				(command.duplicate !== undefined && typeof command.duplicate !== 'boolean') ||
 				typeof command.afterPageId !== 'string' ||
 				!command.afterPageId ||
 				command.afterPageId.length > 256
@@ -125,6 +126,7 @@ export function snapshotEdits(edits: readonly VisioEdit[]): VisioEdit[] {
 				pageId: command.pageId,
 				afterPageId: command.afterPageId,
 				name: text(command.name),
+				...(command.duplicate && { duplicate: true }),
 			};
 		}
 		if (typeof command.shapeId !== 'string' || !command.shapeId || command.shapeId.length > 256)

@@ -100,6 +100,7 @@ import { editVsdxMasterDrops, isVisioMasterDrop } from './edit-master-drop';
 import { changeStencilShapeToBuiltIn } from './edit-change-shape-builtin';
 import { isVisioGuideEdit } from './edit-guide-commands';
 import { applyGuideEdit } from './edit-guides';
+import { referencedShapeIds } from './edit-shape-references';
 export type {
 	VisioEdit,
 	VisioTextEdit,
@@ -209,9 +210,10 @@ export async function editVsdx(
 		// The project changes first (`opc/vba`, loaded here), so removing an undeclared project
 		// lets the edits open a drawing they would otherwise refuse.
 		const { vbaProject, ...rest } = given;
+		const replacement = vbaProject && new Uint8Array(vbaProject);
 		return (await import('../opc/vba')).changeVbaFirst(
 			input,
-			vbaProject,
+			replacement,
 			rest.limits ?? {},
 			(bytes) => editVsdx(bytes, edits, rest),
 			await visioDocumentPart(input, rest.limits),
@@ -482,6 +484,16 @@ async function runTransaction(
 			maxOutput,
 			deadline,
 			check,
+			(sizes) =>
+				editVsdxTransaction(
+					original,
+					sizes,
+					{
+						...options,
+						limits: { ...options.limits, maxRuntimeMs: Math.max(1, deadline - Date.now()) },
+					},
+					clock,
+				),
 		);
 	}
 	if (allCommands.some(isVisioMasterDrop))
@@ -745,7 +757,7 @@ async function runTransaction(
 					.map((command) => command.shapeId),
 			);
 			// A text box is never a container, so container lookups elsewhere do not matter.
-			if (ids.size) await assertDuplicateScope(pkg, pagePaths, root, ids, check, false);
+			if (ids.size) await assertDuplicateScope(pkg, pagePaths, roots, pageId, ids, check, false);
 		}
 		// Glue and routing read stencil shapes through their masters, resolved before the edits run.
 		await registerStencilShapes(roots, masterTemplate(pkg), check);
@@ -997,7 +1009,12 @@ async function runTransaction(
 				dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 			partChanged = true;
 		} else if (isVisioGuideEdit(command)) {
-			applyGuideEdit(roots, command, check);
+			applyGuideEdit(
+				roots,
+				command,
+				check,
+				await referencedShapeIds(pkg, command.pageId, check, roots),
+			);
 			dirty.set(path, root);
 			guideChanged = true;
 		} else if (command.type === 'paste-shapes') {

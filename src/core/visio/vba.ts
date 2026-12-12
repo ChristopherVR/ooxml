@@ -8,18 +8,23 @@ import type { VbaLoad } from '../opc/vba-product';
 import { VisioPackage, type VisioPackageLimits } from './package';
 import { fail } from './package-common';
 import { related } from './parts';
+import { elements, type XmlElement } from '../xml/index';
 
 /** The macros of a package whose main part has `mainType`, and the warning a load shows. */
 export async function readVisioVba(
 	pkg: VisioPackage,
 	mainType: string | undefined,
 	documentPart: string,
+	types?: XmlElement,
 ): Promise<VbaLoad> {
 	const rels = (await pkg.relationships(documentPart)).values();
 	return readShownVba(
 		{
 			mainPart: documentPart,
 			mainType,
+			...(types
+				? { declaredTypes: elements(types).map((node) => node.getAttribute('ContentType') ?? '') }
+				: {}),
 			relationships: rels,
 			root: (await pkg.relationships('')).values(),
 			names: pkg.paths(),
@@ -38,8 +43,9 @@ export async function refuseUntrustedVisioVba(
 	pkg: VisioPackage,
 	mainType: string,
 	documentPart: string,
+	types?: XmlElement,
 ): Promise<void> {
-	if (hasUntrustedVbaProject((await readVisioVba(pkg, mainType, documentPart)).vba))
+	if (hasUntrustedVbaProject((await readVisioVba(pkg, mainType, documentPart, types)).vba))
 		fail(
 			'UNSUPPORTED_EDIT_PACKAGE',
 			'The package has a VBA project it does not trust; remove it (vbaProject: null) first.',

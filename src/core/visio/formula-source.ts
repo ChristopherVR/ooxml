@@ -14,3 +14,13 @@ export const unquotedVisioFormula = (source: string) =>
 		.split(/("(?:[^"]|"")*")/g)
 		.map((part, index) => (index % 2 ? ' ' : part))
 		.join('');
+
+/** Remap references within a copied selection without changing literal text. */
+export function remapSheetIds(source: string, mapping: ReadonlyMap<string, string>): string {
+	return mapVisioFormulaSyntax(source, (segment) =>
+		segment.replace(/\bSheet\.(\d+)(?=\s*!)/gi, (match, id: string) => {
+			const next = mapping.get(String(Number(id)));
+			return next === undefined ? match : `Sheet.${next}`;
+		}),
+	);
+}

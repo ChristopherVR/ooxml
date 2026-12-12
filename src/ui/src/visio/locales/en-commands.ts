@@ -387,6 +387,5 @@ export const enCommands: Readonly<Record<string, string>> = {
 	'Reorder Pages...': 'Reorder Pages...',
 	'Page Setup...': 'Page Setup...',
 	'Page tab': 'Page tab',
-	'Copying a page with its shapes and relationships needs core support.':
-		'Copying a page with its shapes and relationships needs core support.',
+	'Duplicated the page.': 'Duplicated the page.',
 };
