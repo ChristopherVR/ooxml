@@ -9,3 +9,23 @@ export function testEvidence(
 ): OpenXmlCoverageEvidence {
 	return { test, anchors, facets };
 }
+
+/** Dirty-save round trip of table cell merge, direction, anchoring, overflow and diagonal borders. */
+export const TABLE_CELL_DIRTY_SAVE_EVIDENCE = testEvidence(
+	'src/__tests__/integration/table-cell-properties-dirty-save.test.ts',
+	[
+		'keeps merge state, text direction, anchoring, overflow and diagonal borders',
+		'writes the same cells again from the saved deck',
+	],
+	['preserve'],
+);
+
+/** Dirty-save round trip of non-visual properties, locks, connection sites, crop, fill overlay and anchors. */
+export const SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE = testEvidence(
+	'src/__tests__/integration/shape-properties-dirty-save.test.ts',
+	[
+		'keeps non-visual properties and locks, connection sites, crop, fill overlay and anchors',
+		'writes the same shapes again from the saved deck',
+	],
+	['preserve'],
+);

@@ -4,7 +4,7 @@
  * 300-line file-size limit).
  */
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import { SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -16,11 +16,12 @@ function assign(ids: readonly string[], facets: OpenXmlCoverageFacets): void {
 
 assign(['drawing:element:fillOverlay'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'native',
 	serialize: 'native',
-	note: "a:effectLst/a:fillOverlay as a direct sibling of shadow/glow/blur (CT_EffectList) is now extracted (extractFillOverlayStyle: @blend plus the overlay's own solid or first-gradient-stop colour and opacity) and written back (buildFillOverlayXml), so a shape whose only listed effect is a fill overlay renders its colour tint/blend instead of being silently dropped (issue D1-G3). This is a distinct code path from the a:effectDag form of fillOverlay and the a:blip/a:fillOverlay picture form, both already native under their own construct handling; the extractor keeps its own shapeFillOverlay* property names specifically so the two do not collide. No dedicated round-trip test evidencing preserve was found, so preserve is left unassessed rather than assumed.",
+	note: "a:effectLst/a:fillOverlay as a direct sibling of shadow/glow/blur (CT_EffectList) is now extracted (extractFillOverlayStyle: @blend plus the overlay's own solid or first-gradient-stop colour and opacity) and written back (buildFillOverlayXml), so a shape whose only listed effect is a fill overlay renders its colour tint/blend instead of being silently dropped (issue D1-G3). This is a distinct code path from the a:effectDag form of fillOverlay and the a:blip/a:fillOverlay picture form, both already native under their own construct handling; the extractor keeps its own shapeFillOverlay* property names specifically so the two do not collide. A dirty save of a native deck writes the overlay back as authored.",
 	evidence: [
+		SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/builders/shape-effect-codec-spec.test.ts',
 			[
@@ -61,6 +62,36 @@ assign(
 				'src/core/geometry/custom-geometry.test.ts',
 				['preserves raw adjustment, guide, handle, connection, and text-rect data'],
 				['parse', 'preserve', 'edit', 'serialize'],
+			),
+		],
+	},
+);
+
+assign(
+	[
+		'drawing:element:cNvPr',
+		'drawing:element:cNvSpPr',
+		'drawing:element:cNvGrpSpPr',
+		'drawing:element:cNvPicPr',
+	],
+	{
+		parse: 'native',
+		preserve: 'native',
+		edit: 'native',
+		serialize: 'native',
+		note: 'Non-visual property containers are resolved per shape kind (sp/pic/cxnSp/graphicFrame/grpSp) and carry typed lock children through edits. A dirty save of a native deck writes the containers, their attributes and their lock children back as authored.',
+		evidence: [
+			SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE,
+			testEvidence(
+				'src/core/core/runtime/PptxHandlerRuntimeElementActions.test.ts',
+				[
+					'should resolve p:cNvPr from p:nvSpPr for p:sp key',
+					'should resolve p:cNvPr from p:nvPicPr for p:pic key',
+					'should resolve p:cNvPr from p:nvGrpSpPr for p:grpSp key',
+					'writes a:spLocks onto p:cNvSpPr for a shape',
+					'writes a:grpSpLocks onto p:cNvGrpSpPr for a group',
+				],
+				['parse', 'edit', 'serialize'],
 			),
 		],
 	},

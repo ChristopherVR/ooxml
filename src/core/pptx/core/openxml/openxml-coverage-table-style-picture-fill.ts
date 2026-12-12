@@ -1,5 +1,9 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import {
+	SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE,
+	TABLE_CELL_DIRTY_SAVE_EVIDENCE,
+	testEvidence,
+} from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -94,11 +98,12 @@ assign(
 	],
 	{
 		parse: 'native',
-		preserve: 'unassessed',
+		preserve: 'native',
 		edit: 'native',
 		serialize: 'native',
-		note: 'Table cell merge state (gridSpan, rowSpan, hMerge, vMerge) parses and is recomputed on save from the current merge model, including L-shaped merge origins and continuation cells. No dedicated round-trip test evidencing preserve was found, so preserve is left unassessed rather than assumed.',
+		note: 'Table cell merge state (gridSpan, rowSpan, hMerge, vMerge) parses and is recomputed on save from the current merge model, including L-shaped merge origins and continuation cells. A dirty save of a native deck writes each back as authored, and again from the saved deck.',
 		evidence: [
+			TABLE_CELL_DIRTY_SAVE_EVIDENCE,
 			testEvidence(
 				'src/core/core/builders/table-data-parser.test.ts',
 				['parses gridSpan for horizontal merge', 'parses rowSpan and vMerge for vertical merge'],
@@ -119,11 +124,12 @@ assign(
 
 assign(['drawing:element:lnTlToBr', 'drawing:element:lnBlToTr'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'native',
 	serialize: 'native',
-	note: 'Table cell diagonal borders (top-left-to-bottom-right and bottom-left-to-top-right) parse and re-serialize independently. No dedicated round-trip test evidencing preserve was found, so preserve is left unassessed rather than assumed.',
+	note: 'Table cell diagonal borders (top-left-to-bottom-right and bottom-left-to-top-right) parse and re-serialize independently, and a dirty save of a native deck writes both back as authored.',
 	evidence: [
+		TABLE_CELL_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/builders/table-cell-fill-border-helpers.test.ts',
 			['applies diagonal borders'],
@@ -150,11 +156,12 @@ assign(
 	],
 	{
 		parse: 'native',
-		preserve: 'unassessed',
+		preserve: 'native',
 		edit: 'native',
 		serialize: 'native',
-		note: 'Table cell text direction, vertical anchor, anchor-centering, and horizontal-overflow attributes are typed and re-serialized. No dedicated round-trip test evidencing preserve was found, so preserve is left unassessed rather than assumed. This id is shared with other non-table usages of the same attribute name elsewhere in the manifest.',
+		note: 'Table cell text direction, vertical anchor, anchor-centering, and horizontal-overflow attributes are typed and re-serialized, and a dirty save of a native deck writes them back as authored. This id is shared with other non-table usages of the same attribute name elsewhere in the manifest; the preserve evidence covers the table cell use.',
 		evidence: [
+			TABLE_CELL_DIRTY_SAVE_EVIDENCE,
 			testEvidence(
 				'src/core/core/builders/table-cell-text-style-helpers.test.ts',
 				[
@@ -207,11 +214,12 @@ assign(['drawing:complexType:CT_Cell3D', 'drawing:element:cell3D'], {
 
 assign(['drawing:complexType:CT_RelativeRect', 'drawing:element:srcRect'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'native',
 	serialize: 'native',
-	note: 'Picture source-rect crop is a signed ST_Percentage: a negative inset (PowerPoint dragging a crop handle outward past the source bitmap) pads the image inside its frame instead of clamping to 0, matching the sibling a:fillRect handling. The sign now survives parse, the render-side clamp (fill-style.ts clampCropValue), the interactive crop-editor patch (image-adjustments.ts), and save, not just parse; srcRect is deleted when no crop values remain. No dedicated round-trip test evidencing preserve was found, so preserve is left unassessed rather than assumed.',
+	note: 'Picture source-rect crop is a signed ST_Percentage: a negative inset (PowerPoint dragging a crop handle outward past the source bitmap) pads the image inside its frame instead of clamping to 0, matching the sibling a:fillRect handling. The sign now survives parse, the render-side clamp (fill-style.ts clampCropValue), the interactive crop-editor patch (image-adjustments.ts), and save, not just parse; srcRect is deleted when no crop values remain. A dirty save of a native deck writes a signed crop back as authored.',
 	evidence: [
+		SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/runtime/PptxHandlerRuntimeGeometryParsing.test.ts',
 			[
@@ -257,35 +265,6 @@ assign(
 					'keeps a:srcRect and a:stretch/a:fillRect as independent axes',
 				],
 				['parse', 'preserve'],
-			),
-		],
-	},
-);
-
-assign(
-	[
-		'drawing:element:cNvPr',
-		'drawing:element:cNvSpPr',
-		'drawing:element:cNvGrpSpPr',
-		'drawing:element:cNvPicPr',
-	],
-	{
-		parse: 'native',
-		preserve: 'unassessed',
-		edit: 'native',
-		serialize: 'native',
-		note: 'Non-visual property containers are resolved per shape kind (sp/pic/cxnSp/graphicFrame/grpSp) and carry typed lock children through edits. No dedicated round-trip test evidencing preserve was found, so preserve is left unassessed rather than assumed.',
-		evidence: [
-			testEvidence(
-				'src/core/core/runtime/PptxHandlerRuntimeElementActions.test.ts',
-				[
-					'should resolve p:cNvPr from p:nvSpPr for p:sp key',
-					'should resolve p:cNvPr from p:nvPicPr for p:pic key',
-					'should resolve p:cNvPr from p:nvGrpSpPr for p:grpSp key',
-					'writes a:spLocks onto p:cNvSpPr for a shape',
-					'writes a:grpSpLocks onto p:cNvGrpSpPr for a group',
-				],
-				['parse', 'edit', 'serialize'],
 			),
 		],
 	},

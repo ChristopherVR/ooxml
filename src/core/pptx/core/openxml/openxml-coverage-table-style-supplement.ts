@@ -6,7 +6,7 @@
  * had nowhere else with headroom.
  */
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import { SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -77,11 +77,12 @@ assign(['drawing:complexType:CT_TableProperties'], {
 
 assign(['drawing:attribute:preferRelativeResize'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'a:cNvPicPr/@preferRelativeResize (ST_Boolean, spec default true, issue G13) now parses onto the picture element (surfaced as undefined, not true, when absent, so "not authored" stays distinguishable from "explicitly true"). Nothing yet reinterprets crop-then-resize arithmetic against it, so it is round-tripped as inert metadata; edit/serialize are left unassessed since no writer independently re-emits it from the typed field.',
+	note: 'a:cNvPicPr/@preferRelativeResize (ST_Boolean, spec default true, issue G13) now parses onto the picture element (surfaced as undefined, not true, when absent, so "not authored" stays distinguishable from "explicitly true"). Nothing yet reinterprets crop-then-resize arithmetic against it, so it is round-tripped as inert metadata (a dirty save of a native deck writes it back as authored); edit/serialize are left unassessed since no writer independently re-emits it from the typed field.',
 	evidence: [
+		SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/runtime/picture-non-visual-parse.test.ts',
 			[

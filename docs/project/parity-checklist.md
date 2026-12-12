@@ -3113,9 +3113,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       "PowerPoint has blocked automatic download of this picture" placeholder, intranet hosts are
       blocked too (PowerPoint downloads them), and after Enable Content an online video's frame
       loads with its slide (when PowerPoint first contacts the provider was not observed).
-- [ ] **P1** Of the assessed constructs, 66 still have `preserve: unassessed` and 51 have `edit: unassessed`
-      (`src/core/pptx/core/openxml/openxml-coverage*.ts`): add a dirty-save round trip with unknown
-      elements on every part type, and ratchet the counts in CI.
+- [x] **P1** Of the assessed constructs, 66 had `preserve: unassessed` and 51 had `edit: unassessed`
+      (`src/core/pptx/core/openxml/openxml-coverage*.ts`) with no dirty-save round trip of unknown
+      elements: an unknown extension now survives a dirty save and a clean save on every part type
+      (presentation, presProps, viewProps, master, layout, slide, notes master, notes slide, theme,
+      chart, chart style, chart colours and the four diagram parts), table cell and shape properties
+      survive a dirty save twice, and the CI ratchet is down to 44 preserve. Evidence:
+      `src/core/pptx/__tests__/integration/unknown-extension-every-part-roundtrip.test.ts`,
+      `src/core/pptx/__tests__/integration/table-cell-properties-dirty-save.test.ts`,
+      `src/core/pptx/__tests__/integration/shape-properties-dirty-save.test.ts`,
+      `src/core/pptx/core/openxml/openxml-coverage.test.ts`.
+- [ ] **P2** Of the assessed constructs, 44 still have `preserve: unassessed` and 51 have
+      `edit: unassessed` (`src/core/pptx/core/openxml/openxml-coverage*.ts`): add construct-level
+      dirty-save evidence and lower the ratchet in `openxml-coverage.test.ts`.
 - [ ] **P1** Chart save is not native-certified for every fresh template. New ChartEx parts now
       carry the chart style and colour style parts Office requires (without them Word and PowerPoint
       refuse the file): a fresh PowerPoint deck, Word document and Excel workbook with one chart of

@@ -1,5 +1,5 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import { SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -260,11 +260,12 @@ assign(
 
 assign(['drawing:simpleType:ST_TextAnchoringType'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'native',
 	serialize: 'native',
-	note: "a:bodyPr/@anchor's dist (distributed) and just (justified) values, previously collapsed into plain centering (ctr) on both parse and re-save, now round-trip as their own typed vAlign values (issue D2-G5) instead of being silently rewritten to ctr on any edit that touches the shape. The shared render layer still lays the two out as vertically centered, not PowerPoint's true inter-line distribution/justification, which is a render-only approximation this manifest does not score. No dedicated round-trip integration test was found, so preserve is left unassessed rather than assumed.",
+	note: "a:bodyPr/@anchor's dist (distributed) and just (justified) values, previously collapsed into plain centering (ctr) on both parse and re-save, now round-trip as their own typed vAlign values (issue D2-G5) instead of being silently rewritten to ctr on any edit that touches the shape. The shared render layer still lays the two out as vertically centered, not PowerPoint's true inter-line distribution/justification, which is a render-only approximation this manifest does not score. A dirty save of a native deck writes dist and just back as authored.",
 	evidence: [
+		SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/runtime/PptxHandlerRuntimeShapeImageFill.test.ts',
 			[

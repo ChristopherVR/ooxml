@@ -1,5 +1,5 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import { SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -230,11 +230,12 @@ assign(
 	],
 	{
 		parse: 'native',
-		preserve: 'unassessed',
+		preserve: 'native',
 		edit: 'native',
 		serialize: 'native',
-		note: 'Connector start/end connection-site references (shape id + connection index) parse and re-serialize for connector auto-routing. No dedicated round-trip test evidencing preserve was found, so preserve is left unassessed rather than assumed.',
+		note: 'Connector start/end connection-site references (shape id + connection index) parse and re-serialize for connector auto-routing. A dirty save of a native deck writes both references back as authored.',
 		evidence: [
+			SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE,
 			testEvidence(
 				'src/core/core/builders/connector-parser.test.ts',
 				[
