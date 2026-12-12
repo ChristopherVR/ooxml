@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { parseComments } from './comments';
+import type { Comment } from './model';
 import { loadDocx } from './parse';
 import { patchCommentText } from './write-comment-text';
 import { buildXml, parseXml, WORD_NS } from './xml';
@@ -13,6 +14,22 @@ const body =
 	'<w:p><w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve"> end </w:t></w:r></w:p>';
 const source = `<w:comments xmlns:w="${WORD_NS}"><w:comment w:id="0" w:author="Ada">${body}</w:comment></w:comments>`;
 const original = ' lead \tA\nB\nC\u2011D\u00adE\n end ';
+
+/**
+ * The comment with `from` replaced by `to` in its text and in the display run holding it: a
+ * reload derives the display runs from the saved paragraphs, so they show the edit too.
+ */
+function replaced(comment: Comment, from: string, to: string): Comment {
+	const at = comment.displayRuns?.findIndex((run) => run.text.includes(from)) ?? -1;
+	expect(at).toBeGreaterThanOrEqual(0);
+	return {
+		...comment,
+		text: comment.text.replace(from, to),
+		displayRuns: comment.displayRuns!.map((run, i) =>
+			i === at ? { ...run, text: run.text.replace(from, to) } : run,
+		),
+	};
+}
 
 function edit(text: string) {
 	const doc = parseXml(source);
@@ -30,7 +47,7 @@ describe('comment text whitespace and inline characters', () => {
 		const loaded = await loadDocx(new Uint8Array(bytes));
 		expect(loaded.model.comments![0]!.text).toBe(original);
 		const comments = loaded.model.comments!.map((item, index) =>
-			index === 0 ? { ...item, text: item.text.replace('A', 'Alpha') } : item,
+			index === 0 ? replaced(item, 'A', 'Alpha') : item,
 		);
 		const saved = await loaded.save({ ...loaded.model, comments });
 		expect((await loadDocx(saved)).model.comments).toEqual(comments);
@@ -92,7 +109,7 @@ describe('comment text whitespace and inline characters', () => {
 		zip.file('word/comments.xml', buildXml(doc));
 		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
 		const edited = loaded.model.comments!.map((item, index) =>
-			index === 0 ? { ...item, text: item.text.replace('A\nB', 'Alpha\nBeta') } : item,
+			index === 0 ? replaced(item, 'A\nB', 'Alpha\nBeta') : item,
 		);
 		const saved = await loaded.save({ ...loaded.model, comments: edited });
 		expect((await loadDocx(saved)).model.comments).toEqual(edited);

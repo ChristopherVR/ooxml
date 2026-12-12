@@ -109,7 +109,7 @@ export class RangeReferences {
 		const address = rangeAddress(area, row, col, format, base);
 		if (!flag(external, false)) return address;
 		const file = workbook().split(/[\\/]/).at(-1) ?? '';
-		if (!file || /[\[\]]/.test(file)) throw new VbaHostError(1004);
+		if (!file || /[[\]]/.test(file)) throw new VbaHostError(1004);
 		const prefix = `[${file}]${sheet.name}`;
 		const quoted =
 			/^[\w.]+$/.test(file) && quoteSheetName(sheet.name) === sheet.name

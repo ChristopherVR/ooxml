@@ -12,6 +12,14 @@ function partPath(base: string, target: string): string {
 	return resolvePartPath(base, target);
 }
 
+function decodedTarget(path: string): string {
+	try {
+		return decodeURIComponent(path);
+	} catch {
+		return path;
+	}
+}
+
 /** Signature metadata only: no cryptographic verification or certificate trust decision. */
 export interface PackageSignatures {
 	hasSignatures: boolean;
@@ -28,7 +36,10 @@ export async function inspectPackageSignatures(zip: JSZip): Promise<PackageSigna
 export async function inspectSignatureParts(reader: VbaPackageReader): Promise<PackageSignatures> {
 	const parts = new Set<string>();
 	const names = new Map(reader.names.map((name) => [partNameKey(name), name]));
-	const stored = (path: string) => names.get(partNameKey(path)) ?? path;
+	// Relationship targets are URIs; a writer may store the item under the decoded name
+	// (`certificate one.cer` for `certificate%20one.cer`), and that part is still a signature part.
+	const stored = (path: string) =>
+		names.get(partNameKey(path)) ?? names.get(partNameKey(decodedTarget(path))) ?? path;
 	const types = parseContentTypes(await reader.text(stored('[Content_Types].xml')));
 	let hasSignatures = [...types.defaults.values(), ...types.overrides.values()].some(
 		isSignatureContentType,

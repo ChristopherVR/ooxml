@@ -40,12 +40,22 @@ export function captureTextBoxFallback(container: XmlElement | undefined) {
 	const fallback = first(container, 'Fallback', MC_NS);
 	if (!choice || !fallback) return;
 	const legacy = stories(fallback);
-	if (!legacy.length) return;
 	const before = stories(choice).map((story) => ({
 		xml: buildXml(story),
 		lines: plainParagraphs(story)?.map(paragraphText),
 	}));
 	if (!before.length) return;
+	// A fallback without a story of its own cannot follow a text edit, and old readers would show
+	// the text as it was: drop it once the text changes rather than keep stale content.
+	if (!legacy.length)
+		return () => {
+			const after = stories(choice);
+			if (
+				after.length !== before.length ||
+				after.some((story, index) => buildXml(story) !== before[index]!.xml)
+			)
+				fallback.parentNode?.removeChild(fallback);
+		};
 	return () => {
 		const after = stories(choice);
 		if (after.length !== before.length) conflict();

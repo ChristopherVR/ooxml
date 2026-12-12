@@ -168,10 +168,28 @@ export const cases: readonly SecurityCase[] = [
 				await replaceIn(zip, '[Content_Types].xml', '</Types>', BIN_DEFAULT);
 				await replaceIn(zip, '[Content_Types].xml', PPTX, PPTM);
 			});
-			const saved = await JSZip.loadAsync(await savedDeck(pptm, [{ outputFormat: 'pptx' }, {}]));
-			return { strayProject: saved.file('ppt/vbaProject.bin') !== null };
+			// A .pptx save is a separate macro-free copy: the deck stays macro-enabled, so a later
+			// default save keeps its trusted project, declared and related. A project part is stray
+			// when a saved package holds it without declaring macros and relating it.
+			const handler = new PptxHandler();
+			const loaded = await handler.load(pptm.slice().buffer);
+			const observed = [];
+			for (const options of [{ outputFormat: 'pptx' as const }, {}]) {
+				const bytes = await handler.save(loaded.slides, options);
+				const declared = await runnable(bytes, 'ppt/_rels/presentation.xml.rels');
+				const part = (await JSZip.loadAsync(bytes)).file('ppt/vbaProject.bin') !== null;
+				observed.push({
+					...declared,
+					strayProject: part && !(declared.macroType && declared.project),
+				});
+			}
+			handler.dispose();
+			return observed;
 		},
-		expected: { strayProject: false },
+		expected: [
+			{ macroType: false, project: false, strayProject: false },
+			{ macroType: true, project: true, strayProject: false },
+		],
 	},
 	{
 		name: 'a Visio edit never carries a VBA project the drawing does not trust',

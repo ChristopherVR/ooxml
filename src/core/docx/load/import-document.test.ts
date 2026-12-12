@@ -87,9 +87,22 @@ describe('RTF import', () => {
 		});
 		expect(loaded.model.sections?.[1]?.pageWidthTwips).toBe(9000);
 		const header = loaded.model.sections?.[0]?.headers?.default?.blocks[0] as Paragraph;
-		expect(header?.runs).toContainEqual(
-			expect.objectContaining({ field: { instr: 'PAGE', simple: true } }),
-		);
+		// A local field becomes a live complex Word field keeping its cached result.
+		expect(
+			header?.runs.map(({ text, fieldChar, fieldCode, field }) => ({
+				text,
+				fieldChar,
+				fieldCode,
+				field,
+			})),
+		).toEqual([
+			{ text: 'Header ' },
+			{ text: '', fieldChar: 'begin' },
+			{ text: '', fieldCode: 'PAGE' },
+			{ text: '', fieldChar: 'separate' },
+			{ text: '1', field: { instr: 'PAGE' } },
+			{ text: '', fieldChar: 'end' },
+		]);
 		expect(loaded.model.blocks[0]).toMatchObject({ numbering: { numId: 1, level: 0 } });
 		expect(loaded.model.numberingCatalog?.abstractNums['1']?.levels[0]?.lvlText).toBe('%1.');
 		const table = loaded.model.blocks[1];

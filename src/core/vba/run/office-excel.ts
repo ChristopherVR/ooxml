@@ -9,7 +9,7 @@ import { defineExcelClasses } from './excel-classes';
 import { excelSheets, sheetTypes, sheetVisibility, type CarriedTab } from './excel-sheets';
 import { excelFlag } from './excel-groups';
 import { RangeReferences, referenceStyles } from './excel-range';
-import { VbaHostError, type VbaHostHandler } from './host-objects';
+import { VbaHostError } from './host-objects';
 import {
 	officeCollection,
 	officeGetters,

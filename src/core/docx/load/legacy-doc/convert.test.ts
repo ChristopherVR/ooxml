@@ -27,7 +27,7 @@ describe('legacy .doc conversion', () => {
 		const loaded = await open('formatting-rich');
 		expect(loaded.model.warnings[0]).toBe(LEGACY_DOC_NOTICE);
 		expect(LEGACY_DOC_NOTICE).toMatch(/\.docx/);
-		expect(LEGACY_DOC_NOTICE).toMatch(/paragraph text edits only/);
+		expect(LEGACY_DOC_NOTICE).toMatch(/supported paragraph text and direct formatting edits/);
 	});
 
 	it('maps the stylesheet with inheritance, links and built-in ids', async () => {
@@ -226,11 +226,19 @@ describe('legacy .doc conversion', () => {
 	it('maps hyperlinks, bookmarks and pictures, keeping the image bytes', async () => {
 		const first = await open('objects');
 		const loaded = await reopened(first);
-		const links = paragraphs(loaded).flatMap((p) => p.runs.filter((run) => run.link));
-		expect(links.map((run) => run.link)).toEqual([
-			{ href: 'https://example.com/path?x=1', tooltip: 'Example tip' },
-			{ anchor: 'BM_Target', tooltip: 'Local tip' },
+		// The fixture's hyperlinks have dirty results ([MS-DOC] field end flags), which a plain
+		// w:hyperlink cannot carry, so they stay HYPERLINK fields with the flag on their begin.
+		const runs = paragraphs(loaded).flatMap((p) => p.runs);
+		const hyperlinks = runs.filter((run) => run.fieldCode?.startsWith('HYPERLINK'));
+		expect(hyperlinks.map((run) => run.fieldCode)).toEqual([
+			'HYPERLINK "https://example.com/path?x=1" \\o "Example tip"',
+			'HYPERLINK  \\l "BM_Target" \\o "Local tip"',
 		]);
+		for (const { fieldInstanceId } of hyperlinks)
+			expect(
+				runs.find((run) => run.fieldChar === 'begin' && run.fieldInstanceId === fieldInstanceId)
+					?.fieldFlags,
+			).toEqual({ dirty: true });
 		const images = paragraphs(loaded).flatMap((p) => p.runs.filter((run) => run.image?.partName));
 		const media = [...(loaded.media?.values() ?? [])];
 		const png = new Uint8Array(await fixture('objects-input-a.png'));
@@ -242,9 +250,12 @@ describe('legacy .doc conversion', () => {
 			.map((run) => run.image!.placement);
 		expect(placements.map((p) => p?.wrap)).toContain('square');
 		expect(images.some((run) => run.image?.contentType === 'image/x-emf')).toBe(true);
-		expect(first.model.warnings.join('\n')).toMatch(
-			/OLE objects are shown as their preview picture/,
+		// The embedded Excel object is kept as its own compound file, not only its preview.
+		expect(first.model.warnings.join('\n')).not.toMatch(
+			/OLE objects are shown as their preview picture|kept without a displayable preview/,
 		);
+		const saved = await JSZip.loadAsync(await first.saveDocx!());
+		expect(saved.file(/^word\/embeddings\/oleObject\d+\.bin$/)).toHaveLength(1);
 	});
 
 	it('maps floating text boxes', async () => {

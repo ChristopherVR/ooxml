@@ -116,8 +116,10 @@ describe('adding a project', () => {
 			OTHER_PROJECT,
 		);
 		expect(plan.notices.map((notice) => notice.code)).toContain('unreferenced-project-removed');
-		expect(parts.get('xl/vbaProject.bin')).toEqual(OTHER_PROJECT);
-		expect(info.suspicious).toBe(false);
+		// The removed project's name is not reused: a stale relationship could still name it.
+		expect(parts.has('xl/vbaProject.bin')).toBe(false);
+		expect(parts.get('xl/vbaProject1.bin')).toEqual(OTHER_PROJECT);
+		expect(info).toMatchObject({ partName: 'xl/vbaProject1.bin', suspicious: false });
 	});
 });
 
@@ -242,17 +244,20 @@ describe('removing a project', () => {
 		expect(contentTypeForPart(types, 'xl/workbook.xml')).toBe(XLAM);
 	});
 
-	it('keeps a .bin default another part still relies on', async () => {
+	it('treats another part the .bin default types as a project, removing it and the default', async () => {
 		const source = vbaPackageParts({
 			mainPart: 'xl/workbook.xml',
 			mainType: XLSM,
 			project: SYNTHETIC_PROJECT,
 			binDefault: true,
 		});
+		// Typed a VBA project by the default and related by nothing: an unreferenced project.
 		source.set('xl/embeddings/oleObject1.bin', Uint8Array.of(1));
 		const plan = await planVbaProjectEdit(mapPackageReader(source), null);
+		expect(plan.removes).toContain('xl/embeddings/oleObject1.bin');
+		expect(plan.notices.map((notice) => notice.code)).toContain('unreferenced-project-removed');
 		const types = parseContentTypes(plan.writes.get('[Content_Types].xml') as string);
-		expect(types.defaults.get('bin')).toBe(VBA_CONTENT_TYPES.vbaProject);
+		expect(types.defaults.has('bin')).toBe(false);
 	});
 
 	it('drops a suspicious project without changing a macro-free type', async () => {

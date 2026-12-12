@@ -1,11 +1,31 @@
 import { Buffer } from 'node:buffer';
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createOneDriveClient, encodeOneDriveSharingUrl } from './index';
 import { createTestDrive } from './__fixtures__/graph';
 import type { OneDriveClientOptions } from './types';
 
 const link = 'https://1drv.ms/p/test';
-const bytes = new Uint8Array([80, 75, 3, 4]);
+/** A minimal package whose main content type makes it a .pptx, as a save checks. */
+async function officePackage(mainType: string): Promise<Uint8Array<ArrayBuffer>> {
+	const zip = new JSZip();
+	zip.file(
+		'[Content_Types].xml',
+		'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+			'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+			`<Override PartName="/ppt/presentation.xml" ContentType="${mainType}"/></Types>`,
+	);
+	zip.file(
+		'_rels/.rels',
+		'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+			'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>',
+	);
+	zip.file('ppt/presentation.xml', '<p:presentation/>');
+	return new Uint8Array(await zip.generateAsync({ type: 'arraybuffer' }));
+}
+const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml';
+const PPTM = 'application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml';
+const bytes = await officePackage(PPTX);
 const item = {
 	id: 'item',
 	name: 'Deck.pptx',
@@ -148,6 +168,16 @@ describe('OneDrive host adapter', () => {
 		expect((await mock.client.open(mock.shareUrl)).file.access).toBe('read');
 	});
 
+	it('never overwrites an item with a package of another extension or an unreadable one', async () => {
+		const mock = createTestDrive({ bytes });
+		const opened = await mock.client.open(mock.shareUrl);
+		for (const other of [await officePackage(PPTM), Uint8Array.of(80, 75, 3, 4)])
+			await expect(mock.client.save(opened.file, other)).rejects.toMatchObject({
+				code: 'unsupported',
+			});
+		expect(mock.getBytes()).toEqual(bytes);
+	});
+
 	it('uses If-Match on session creation and never sends Graph auth to upload URLs', async () => {
 		const requests: RequestInit[] = [];
 		const connection = client(
@@ -165,7 +195,9 @@ describe('OneDrive host adapter', () => {
 		await connection.save(opened.file, bytes);
 		expect(new Headers(requests[2]?.headers).get('If-Match')).toBe('"v1"');
 		expect(new Headers(requests[3]?.headers).has('Authorization')).toBe(false);
-		expect(new Headers(requests[3]?.headers).get('Content-Range')).toBe('bytes 0-3/4');
+		expect(new Headers(requests[3]?.headers).get('Content-Range')).toBe(
+			`bytes 0-${bytes.length - 1}/${bytes.length}`,
+		);
 	});
 
 	it('uploads a file in one request by default: each extra fragment costs OneDrive seconds', async () => {

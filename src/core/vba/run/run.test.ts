@@ -260,6 +260,13 @@ describe('VbaRunner with the Worker session', () => {
 						'Sub Oversized()',
 						'Debug.Print Range("A1:XFD1048576").Count',
 						'End Sub',
+						'Function OversizedCount() As Double',
+						'OversizedCount = Range("A1:XFD1048576").CountLarge',
+						'End Function',
+						'Sub OversizedValues()',
+						'Dim values As Variant',
+						'values = Range("A1:XFD1048576").Value2',
+						'End Sub',
 					].join(CRLF),
 				),
 			],
@@ -277,7 +284,16 @@ describe('VbaRunner with the Worker session', () => {
 		]);
 		readOnly = true;
 		expect(await r.run('FillData')).toMatchObject({ status: 'runtime', error: { number: 1004 } });
-		expect(await r.run('Oversized')).toMatchObject({ status: 'runtime', error: { number: 1004 } });
+		// Range.Count overflows a Long as in Excel (run-time error 6); CountLarge gives the size.
+		expect(await r.run('Oversized')).toMatchObject({ status: 'runtime', error: { number: 6 } });
+		expect(await r.run('OversizedCount')).toMatchObject({
+			value: { t: 'double', v: 16384 * 1048576 },
+		});
+		// Reading every value of a range that size stays refused.
+		expect(await r.run('OversizedValues')).toMatchObject({
+			status: 'runtime',
+			error: { number: 1004 },
+		});
 	});
 
 	it('reads named Word range arguments and replaces text through the document host', async () => {

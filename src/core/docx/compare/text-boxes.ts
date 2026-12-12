@@ -72,7 +72,8 @@ function candidates(blocks: Block[], context: CompareContext): Map<string, Inlin
 				!image ||
 				!content?.blocks.length ||
 				content.wordArt ||
-				image.vmlFloat ||
+				// A legacy VML text box is also a source-backed float; its story compares in place.
+				(image.vmlFloat && !image.shape?.legacyVml) ||
 				image.partName ||
 				image.shape?.groupChildren ||
 				content.blocks.some(

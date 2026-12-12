@@ -69,10 +69,14 @@ function replaceChart(model: DocumentModel, edit: (chart: DocxChart) => DocxChar
 	throw new Error('No chart');
 }
 
-/** `ref -> value` of the first worksheet of a workbook part. */
-async function workbookCells(zip: JSZip, part: string): Promise<Record<string, string>> {
+/** `ref -> value` of a worksheet (the first by default) of a workbook part. */
+async function workbookCells(
+	zip: JSZip,
+	part: string,
+	sheet = 'xl/worksheets/sheet1.xml',
+): Promise<Record<string, string>> {
 	const workbook = await JSZip.loadAsync(await zip.file(part)!.async('uint8array'));
-	const doc = parseXml(await workbook.file('xl/worksheets/sheet1.xml')!.async('string'));
+	const doc = parseXml(await workbook.file(sheet)!.async('string'));
 	const cells: Record<string, string> = {};
 	for (const cell of Array.from(doc.getElementsByTagName('c'))) {
 		const value = cell.getElementsByTagName('v')[0] ?? cell.getElementsByTagName('t')[0];
@@ -112,17 +116,33 @@ describe('saving edited Word charts', () => {
 		expect(sheet.series.map((series) => series.name)).toEqual(['Sales', 'Spend']);
 		expect(sheet.series[0]!.values[2]).toBe(999);
 		expect(sheet.categories).toHaveLength(5);
-		// The workbook Word's Edit Data opens holds what the chart caches.
-		const cells = await workbookCells(zip, WORKBOOK);
-		expect(cells.C1).toBe('Spend');
+		// A structural edit (the added category) moves the chart's data to a new sheet of the
+		// workbook Word's Edit Data opens, leaving the original sheet's cells as they were.
+		const sourceCells = await workbookCells(zip, WORKBOOK);
+		expect(sourceCells.C1).toBe('Cost');
+		expect(sourceCells.B4).toBe('150');
+		expect(sourceCells.A6).toBeUndefined();
+		const chartXml = await zip.file('word/charts/chart1.xml')!.async('string');
+		expect(chartXml.match(/<c:f>[^<]*<\/c:f>/g)).toEqual([
+			'<c:f>ChartData1!$B$1</c:f>',
+			'<c:f>ChartData1!$A$2:$A$6</c:f>',
+			'<c:f>ChartData1!$B$2:$B$6</c:f>',
+			'<c:f>ChartData1!$D$1</c:f>',
+			'<c:f>ChartData1!$C$2:$C$6</c:f>',
+			'<c:f>ChartData1!$D$2:$D$6</c:f>',
+		]);
+		// The new sheet holds what the chart caches.
+		const cells = await workbookCells(zip, WORKBOOK, 'xl/worksheets/sheet2.xml');
+		expect(cells.D1).toBe('Spend');
 		expect(cells.B4).toBe('999');
 		expect(cells.A6).toBe('Cat 5');
-		sheet.categories.forEach((label, row) => expect(cells[`A${row + 2}`]).toBe(label));
-		sheet.series.forEach((series, col) =>
-			series.values.forEach((value, row) =>
-				expect(cells[`${'BC'[col]}${row + 2}`]).toBe(String(value)),
-			),
-		);
+		sheet.series.forEach((series, index) => {
+			const [category, value] = index === 0 ? ['A', 'B'] : ['C', 'D'];
+			sheet.categories.forEach((label, row) => expect(cells[`${category}${row + 2}`]).toBe(label));
+			series.values.forEach((point, row) =>
+				expect(cells[`${value}${row + 2}`]).toBe(String(point)),
+			);
+		});
 	});
 
 	it('writes a type and title change and keeps the drawing markup', async () => {

@@ -7,7 +7,7 @@ import { readDocFib, readFcLcbAt } from '@christophervr/ole2/ole-document-doc-fi
 import { readDocModel } from '@christophervr/ole2/doc-model';
 import { parseOle2 } from '@christophervr/ole2/ole2-parser-read';
 import { ENTRY_TYPE_STORAGE } from '@christophervr/ole2/ole2-parser-types';
-import type { LoadedDocument } from '../model';
+import type { DocumentModel, LoadedDocument } from '../model';
 import { loadDocx } from '../parse';
 import { binaryDocSaver } from './legacy-doc/binary-save';
 import { LegacyDocError } from './legacy-doc/error';

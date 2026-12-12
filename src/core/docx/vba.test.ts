@@ -70,7 +70,7 @@ describe('docx VBA projects', () => {
 		expect(reloaded.vba).toMatchObject({ hasProject: true, macroEnabled: true, suspicious: false });
 		expect(await reloaded.vbaProject?.()).toEqual(SYNTHETIC_PROJECT);
 		expect(reloaded.model.warnings).toContain(
-			'The document contains VBA macros; they are kept on save but never run.',
+			'The document contains VBA macros. They are kept on save and do not run automatically.',
 		);
 	});
 

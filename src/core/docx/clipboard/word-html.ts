@@ -161,6 +161,11 @@ function runTag(
 	return { tag, attrs, props };
 }
 
+/** Whether a Word note anchor (`mso-footnote-id:ftn1`); a reference or a body's link back. */
+function noteBacklink(declarations: ReadonlyMap<string, string>): boolean {
+	return declarations.has('mso-footnote-id') || declarations.has('mso-endnote-id');
+}
+
 function linkAttributes(
 	token: Extract<HtmlToken, { kind: 'open' }>,
 ): Record<string, string> | null {
@@ -245,6 +250,14 @@ function normalizeTokens(
 			continue;
 		}
 		const reference = noteReference(token);
+		if (!reference && name === 'a' && noteBacklink(declarations)) {
+			// A note body kept as text (not inserted as a note) keeps its number before the text.
+			const end = elementEnd(tokens, index);
+			const number = /\d+/.exec(tokensText(tokens.slice(index + 1, end)))?.[0] ?? '*';
+			out += `<sup>${escapeText(number)}</sup>`;
+			index = end - 1;
+			continue;
+		}
 		if (reference) {
 			const end = elementEnd(tokens, index);
 			const number = /\d+/.exec(tokensText(tokens.slice(index + 1, end)))?.[0] ?? '*';

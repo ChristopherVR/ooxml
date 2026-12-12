@@ -63,7 +63,8 @@ it.each(['tight', 'through', 'topAndBottom', 'none'])(
 		});
 		expect(image.placement?.offsetXPx).toBeCloseTo(-0.8);
 		expect(image.placement?.behindText).toBeUndefined();
-		expect(image.pictureFill).toBeUndefined();
+		// A VML picture always carries its (here empty) picture fill, so crops can be edited.
+		expect(image.pictureFill).toEqual({ kind: 'picture' });
 	},
 );
 

@@ -90,8 +90,11 @@ describe('the PowerPoint fixture', () => {
 		expect(await readVbaProject(bytes, { mainPart: 'ppt/presentation.xml' })).toMatchObject({
 			status: 'ok',
 		});
+		// Another part's project is reported as untrusted, never read, rather than ignored.
 		expect(await readVbaProject(bytes, { mainPart: 'ppt/slides/slide1.xml' })).toEqual({
-			status: 'none',
+			status: 'untrusted',
+			suspicion: ['main-part-mismatch', 'not-macro-enabled', 'unreferenced-project'],
+			message: 'The package does not declare a trusted VBA project.',
 		});
 	});
 });

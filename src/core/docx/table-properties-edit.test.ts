@@ -304,8 +304,10 @@ describe('table-properties-edit saveDocx / loadDocx round-trip', () => {
 		expect(xml).toContain('<w:tblLayout w:type="fixed"/>');
 		expect(xml).toContain('<w:tblDescription w:val="Preserve me"/>');
 		expect(xml).toContain('<w:noWrap/>');
-		// Replaced w:start alias cleanly with w:left
-		expect(xml).not.toContain('<w:start');
+		// The left edge is patched in place, keeping the source's logical w:start name
+		expect(xml.match(/<w:start /g)).toHaveLength(1);
+		expect(xml).toContain('<w:start w:val="thick" w:sz="16" w:space="0" w:color="FF0000"/>');
+		expect(xml).not.toContain('<w:left');
 		expect(xml).toContain('<w:tblW w:w="3000" w:type="pct"/>');
 		expect(xml).toContain('<w:tblStyle w:val="NewStyle"/>');
 		expect(xml).toContain('<w:jc w:val="right"/>');

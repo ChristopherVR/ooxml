@@ -25,7 +25,10 @@ const itemPath = (file: OneDriveFile) => itemUrl(file);
 async function requirePackageName(bytes: Uint8Array, name: string) {
 	if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) return;
 	const { officePackageExtension } = await import('../../opc/vba-edit-apply');
-	const extension = await officePackageExtension(bytes);
+	// An unreadable package is the document's fault, never a connection failure.
+	const extension = await officePackageExtension(bytes).catch(() => {
+		throw new OneDriveError('unsupported', 'The document is not a readable Office package.');
+	});
 	if (!extension || !name.toLowerCase().endsWith('.' + extension))
 		throw new OneDriveError(
 			'unsupported',

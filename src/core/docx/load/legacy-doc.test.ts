@@ -110,7 +110,7 @@ describe('legacy .doc', () => {
 	it('rejects structural edits beyond the supported subset', async () => {
 		const loaded = await loadLegacyDoc(new Uint8Array(await readFile(fixture)));
 		loaded.model.blocks.push({ type: 'paragraph', id: 'extra', runs: [{ text: 'new' }] });
-		await expect(loaded.save()).rejects.toThrow(/Only paragraph text edits/);
+		await expect(loaded.save()).rejects.toThrow(/cannot be preserved in the original \.doc format/);
 	});
 
 	it('rejects formatting and page-layout edits it cannot represent safely', async () => {
@@ -118,11 +118,15 @@ describe('legacy .doc', () => {
 		const first = formatted.model.blocks[0];
 		if (first?.type !== 'paragraph') throw new Error('fixture has no paragraph');
 		first.runs[0]!.bold = true;
-		await expect(formatted.save()).rejects.toThrow(/Only paragraph text edits/);
+		await expect(formatted.save()).rejects.toThrow(
+			/cannot be preserved in the original \.doc format/,
+		);
 
 		const pageChanged = await loadLegacyDoc(new Uint8Array(await readFile(fixture)));
 		pageChanged.model.page.marginTop += 1;
-		await expect(pageChanged.save()).rejects.toThrow(/Only paragraph text edits/);
+		await expect(pageChanged.save()).rejects.toThrow(
+			/cannot be preserved in the original \.doc format/,
+		);
 	});
 
 	it.each([1 << 8, 1 << 15])(
@@ -175,7 +179,7 @@ describe('legacy .doc', () => {
 		const [run] = paragraph.runs;
 		if (!run) throw new Error('Expected run');
 		Object.assign(run, { [String(key)]: value });
-		await expect(loaded.save()).rejects.toThrow(/Only paragraph text edits/);
+		await expect(loaded.save()).rejects.toThrow(/cannot be preserved in the original \.doc format/);
 	});
 
 	it('rejects paragraph direction, spacing and new line breaks in legacy DOC output', async () => {
@@ -184,7 +188,9 @@ describe('legacy .doc', () => {
 			const block = loaded.model.blocks[0];
 			if (!block) throw new Error('Expected block');
 			Object.assign(block, change);
-			await expect(loaded.save()).rejects.toThrow(/Only paragraph text edits/);
+			await expect(loaded.save()).rejects.toThrow(
+				/cannot be preserved in the original \.doc format/,
+			);
 		}
 		const loaded = await loadLegacyDoc(new Uint8Array(await readFile(fixture)));
 		const paragraph = loaded.model.blocks[0];
@@ -198,7 +204,7 @@ describe('legacy .doc', () => {
 	it('rejects a style catalog added to a legacy DOC model', async () => {
 		const loaded = await loadLegacyDoc(new Uint8Array(await readFile(fixture)));
 		loaded.model.paragraphStyles = { docDefaults: { align: 'center' }, styles: {}, warnings: [] };
-		await expect(loaded.save()).rejects.toThrow(/Only paragraph text edits/);
+		await expect(loaded.save()).rejects.toThrow(/cannot be preserved in the original \.doc format/);
 	});
 	it('saves supported paragraph text edits and can reopen them', async () => {
 		const loaded = await loadLegacyDoc(new Uint8Array(await readFile(fixture)));
