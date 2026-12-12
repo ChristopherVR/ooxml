@@ -25,15 +25,15 @@ import type { DocumentStorage } from 'ooxml-core/embedding';
 
 import { acknowledgeAutosaveRecovery } from './autosave-recovery-acknowledgement';
 import { getAutosaveSnapshot } from './autosave-store';
-import { secureRandomToken } from './secure-random';
+import { getSessionTabId } from './session-tab';
+import { acceptAutosaveRecovery, isRecoveredPresentation } from './autosave-recovery';
+
+export { getSessionTabId } from './session-tab';
 
 /** IndexedDB database name. Kept identical across bindings. */
 const DB_NAME = 'pptx-viewer-session';
 const DB_VERSION = 1;
 const STORE_NAME = 'openDeck';
-
-/** `sessionStorage` key holding this tab's id (survives reload, not a new tab). */
-const TAB_ID_KEY = 'pptx-viewer-session-tab';
 
 /** Records older than this are abandoned (the tab that wrote them is gone). */
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -50,6 +50,7 @@ export interface SessionDeck {
 
 interface SessionDeckRecord extends SessionDeck {
 	key: string;
+	recovered?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -58,33 +59,6 @@ interface SessionDeckRecord extends SessionDeck {
 
 function hasIndexedDb(): boolean {
 	return typeof indexedDB !== 'undefined';
-}
-
-/**
- * This tab's session id, or `null` when `sessionStorage` is unavailable (a
- * sandboxed iframe, or a browser with storage disabled).
- *
- * @param create Mint and persist an id when the tab does not have one yet.
- *   Reads pass `false` so a fresh tab never claims another tab's record.
- */
-export function getSessionTabId(create = false): string | null {
-	try {
-		if (typeof sessionStorage === 'undefined') {
-			return null;
-		}
-		const existing = sessionStorage.getItem(TAB_ID_KEY);
-		if (existing) {
-			return existing;
-		}
-		if (!create) {
-			return null;
-		}
-		const id = secureRandomToken(12);
-		sessionStorage.setItem(TAB_ID_KEY, id);
-		return id;
-	} catch {
-		return null;
-	}
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -112,11 +86,8 @@ function toBytes(value: unknown): Uint8Array | null {
 	return null;
 }
 
-/**
- * Write `record`, evicting other tabs' entries along the way: stale ones
- * always, every one of them when `dropOthers` is set (the quota-recovery pass).
- */
-function writeRecord(record: SessionDeckRecord, dropOthers: boolean): Promise<boolean> {
+/** Only abandoned sessions are eligible for eviction, even under quota pressure. */
+function writeRecord(record: SessionDeckRecord): Promise<boolean> {
 	return openDb().then(
 		(db) =>
 			new Promise<boolean>((resolve, reject) => {
@@ -131,7 +102,7 @@ function writeRecord(record: SessionDeckRecord, dropOthers: boolean): Promise<bo
 					}
 					const value = cursor.value as Partial<SessionDeckRecord>;
 					const stale = typeof value.timestamp !== 'number' || value.timestamp < cutoff;
-					if (value.key !== record.key && (dropOthers || stale)) {
+					if (value.key !== record.key && stale) {
 						cursor.delete();
 					}
 					cursor.continue();
@@ -145,6 +116,7 @@ function writeRecord(record: SessionDeckRecord, dropOthers: boolean): Promise<bo
 					db.close();
 					reject(tx.error);
 				};
+				tx.onabort = tx.onerror;
 			}),
 	);
 }
@@ -170,20 +142,12 @@ export async function rememberSessionDeck(fileName: string, data: Uint8Array): P
 		fileName,
 		data: new Uint8Array(data),
 		timestamp: Date.now(),
+		...(isRecoveredPresentation(data) && { recovered: true }),
 	};
 	try {
-		return await writeRecord(record, false);
-	} catch (err) {
-		const name = err instanceof Error || err instanceof DOMException ? err.name : '';
-		if (name !== 'QuotaExceededError') {
-			return false;
-		}
-		try {
-			// Second pass drops every other tab's deck, then retries once.
-			return await writeRecord(record, true);
-		} catch {
-			return false;
-		}
+		return await writeRecord(record);
+	} catch {
+		return false;
 	}
 }
 
@@ -217,7 +181,7 @@ export async function loadSessionDeck(): Promise<SessionDeck | null> {
 		}
 		return {
 			fileName: typeof record.fileName === 'string' ? record.fileName : '',
-			data,
+			data: record.recovered ? acceptAutosaveRecovery({ data }) : data,
 			timestamp,
 		};
 	} catch {
@@ -267,9 +231,19 @@ export async function restoreSessionDeck(
 	try {
 		const snapshot = await getAutosaveSnapshot(deck.fileName, storage);
 		const bytes = snapshot ? toBytes(snapshot.data) : null;
-		if (snapshot && bytes && bytes.byteLength > 0 && snapshot.timestamp > deck.timestamp) {
-			acknowledgeAutosaveRecovery(snapshot);
-			return { fileName: deck.fileName, data: bytes, timestamp: snapshot.timestamp };
+		if (
+			snapshot?.tabId &&
+			snapshot.tabId === getSessionTabId() &&
+			bytes &&
+			bytes.byteLength > 0 &&
+			snapshot.timestamp > deck.timestamp
+		) {
+			acknowledgeAutosaveRecovery(snapshot, storage);
+			return {
+				fileName: deck.fileName,
+				data: acceptAutosaveRecovery({ data: bytes }),
+				timestamp: snapshot.timestamp,
+			};
 		}
 	} catch {
 		// Autosave store unavailable: the remembered bytes still stand.

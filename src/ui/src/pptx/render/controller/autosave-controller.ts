@@ -35,6 +35,7 @@ import type { DocumentStorage } from 'ooxml-core/embedding';
 
 import type { AutosaveDisabledReason } from '../autosave-policy';
 import { nextAutosaveDelayMs } from '../autosave-policy';
+import { hostRecoveryStore } from '../autosave-host-store';
 import { saveAutosaveSnapshot } from '../autosave-store';
 import { autosaveSnapshotMark, autosaveSourcesChanged } from '../autosave-tick';
 import type { AutosaveSnapshotMark } from '../autosave-tick';
@@ -198,6 +199,7 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 		return inlineDraft;
 	};
 	let destroyed = false;
+	let generation = 0;
 	const scheduler = createRecoveryScheduler({
 		timers: {
 			set: (handler, ms) => timers.setTimeout(handler, ms),
@@ -239,22 +241,28 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 		if (!filePath || destroyed) {
 			return;
 		}
+		const storage = deps.getStorage?.();
+		const started = generation;
+		const current = () =>
+			!destroyed &&
+			started === generation &&
+			filePath === deps.getFilePath() &&
+			hostRecoveryStore(storage) === hostRecoveryStore(deps.getStorage?.());
 		editedDuringSave = null;
 		clearTimer();
 		patch({ status: { state: 'saving' } });
 		try {
 			const bytes = await deps.serialize(liveDraft());
-			if (destroyed) return;
+			if (!current()) return;
 			if (!bytes) {
 				if (!destroyed) {
 					patch({ status: idleOrDisabled() });
 				}
 				return;
 			}
-			await write(filePath, bytes, deps.getStorage?.());
-			if (destroyed) {
-				return;
-			}
+			const result = await write(filePath, bytes, storage);
+			if (!current()) return;
+			if (result === false) throw new Error('Another recovery copy exists. Save a separate copy.');
 			const savedAt = now();
 			const outstanding = editedDuringSave;
 			firstDirtyAt = outstanding;
@@ -268,7 +276,7 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 			}
 			deps.onSaved?.(bytes);
 		} catch (error) {
-			if (!destroyed) {
+			if (current()) {
 				patch({
 					status: {
 						state: 'error',
@@ -280,21 +288,40 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 				});
 			}
 		} finally {
+			if (!current() && !destroyed && store.getSnapshot().status.state === 'saving') {
+				patch({ status: idleOrDisabled() });
+			}
 			editedDuringSave = null;
 		}
 	};
 
 	const saveNow = async (): Promise<void> => {
 		// Requests queue behind a write in flight rather than overlapping it.
+		const requested = generation;
+		const filePath = deps.getFilePath();
+		const host = hostRecoveryStore(deps.getStorage?.());
 		while (inFlight) {
 			await inFlight;
 		}
+		if (
+			destroyed ||
+			requested !== generation ||
+			filePath !== deps.getFilePath() ||
+			host !== hostRecoveryStore(deps.getStorage?.())
+		)
+			return;
 		const pending = scheduler.run(run).then(() => {});
 		inFlight = pending;
 		try {
 			await pending;
 		} finally {
 			inFlight = null;
+			// A clean mark during serialization cancels that generation. Any edits
+			// since the mark still need a timer. Back off a full interval on failure.
+			if (!destroyed && timer === null && isActive() && store.getSnapshot().dirty) {
+				if (requested === generation) firstDirtyAt = now();
+				schedule();
+			}
 		}
 	};
 
@@ -314,6 +341,7 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 	};
 
 	const markClean = (options?: { saved?: boolean }): void => {
+		generation++;
 		clearTimer();
 		firstDirtyAt = null;
 		editedDuringSave = null;

@@ -12,6 +12,7 @@
  * @module render/html-text-paste
  */
 import { htmlToDrawingParagraphs } from 'ooxml-core/drawingml';
+import { EMU_PER_PIXEL, EMU_PER_POINT } from 'ooxml-core/units';
 import type {
 	DrawingParagraph,
 	DrawingParagraphProperties,
@@ -25,7 +26,6 @@ import { isParagraphSeparatorSegment } from './text-segment-paragraph-break';
 /** The text paste choices PowerPoint offers (Picture applies to shapes only). */
 export type TextPasteFormat = 'keep-source-formatting' | 'use-destination-theme' | 'keep-text-only';
 
-const EMU_PER_PX = 9525;
 const ALIGN: Record<string, TextStyle['align']> = {
 	l: 'left',
 	ctr: 'center',
@@ -50,7 +50,7 @@ function runStyle(
 	if (props.underline !== undefined) style.underline = props.underline !== 'none';
 	if (props.strike !== undefined) style.strikethrough = props.strike !== 'noStrike';
 	if (props.baseline !== undefined) style.baseline = Math.round(props.baseline * 100000);
-	if (props.sizePt !== undefined) style.fontSize = props.sizePt;
+	if (props.sizePt !== undefined) style.fontSize = (props.sizePt * EMU_PER_POINT) / EMU_PER_PIXEL;
 	if (props.latin?.typeface) style.fontFamily = props.latin.typeface;
 	if (props.caps === 'all') style.textCaps = 'all';
 	if (props.caps === 'small') style.textCaps = 'small';
@@ -88,9 +88,9 @@ function paragraphMetadata(props: DrawingParagraphProperties | undefined): Parti
 	const align = props?.align ? ALIGN[props.align] : undefined;
 	if (align) paragraph.align = align;
 	if (props?.marginLeftEmu !== undefined) {
-		paragraph.paragraphMarginLeft = props.marginLeftEmu / EMU_PER_PX;
+		paragraph.paragraphMarginLeft = props.marginLeftEmu / EMU_PER_PIXEL;
 	}
-	if (props?.indentEmu !== undefined) paragraph.paragraphIndent = props.indentEmu / EMU_PER_PX;
+	if (props?.indentEmu !== undefined) paragraph.paragraphIndent = props.indentEmu / EMU_PER_PIXEL;
 	if (Object.keys(paragraph).length) meta.paragraphProperties = paragraph;
 	return meta;
 }
@@ -157,9 +157,10 @@ export function htmlToPasteSegments(
 	destination: TextStyle,
 	format: TextPasteFormat = 'keep-source-formatting',
 	limits?: Partial<HtmlTextPasteLimits>,
+	target: 'inline' | 'text-box' = 'inline',
 ): { segments: TextSegment[]; text: string; rich: boolean } | undefined {
-	const { paragraphs, hyperlinks } = htmlToDrawingParagraphs(html, limits);
-	if (!paragraphs.some((p) => p.items.length)) {
+	const { paragraphs, hyperlinks, truncated } = htmlToDrawingParagraphs(html, limits);
+	if (truncated || !paragraphs.some((p) => p.items.length)) {
 		return undefined;
 	}
 	const segments: TextSegment[] = [];
@@ -188,7 +189,7 @@ export function htmlToPasteSegments(
 		if (segments.length === start) {
 			segments.push({ text: '', style: { ...destination } });
 		}
-		if (index > 0) Object.assign(segments[start] as TextSegment, meta);
+		if (index > 0 || target === 'text-box') Object.assign(segments[start] as TextSegment, meta);
 	}
 	const text = segments.map((segment) => segment.text).join('');
 	return { segments, text, rich: format !== 'keep-text-only' && hasRichPasteContent(paragraphs) };

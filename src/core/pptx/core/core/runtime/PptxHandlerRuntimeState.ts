@@ -49,7 +49,6 @@ import type {
 } from '../../types';
 import { SignatureDetectionResult, normalizeStrictXml, detectStrictConformance } from '../../utils';
 import type { SignatureSummary } from '../../../../opc/signature/state';
-import type { AlternateContentBlock } from '../../utils';
 import { partRelsPath } from '../../utils/part-rels-path';
 import type {
 	IPptxColorStyleCodec,
@@ -78,9 +77,7 @@ import type { ChartDataSheets } from '../../utils/chart-workbook-sheets';
 import { LoadPartReader, readPartText, readPartXml } from './load-part-reader';
 import { TemplateElementBaselineTracker } from './template-element-baselines';
 
-// Automation can save elements parsed by a different handler. Keep the
-// original Choice and Fallback with the raw node for as long as it is retained.
-const alternateContentBlocks = new WeakMap<XmlObject, AlternateContentBlock>();
+import { alternateContentBlocks } from './package-save-copy';
 
 /**
  * Root state class for the PptxHandlerRuntime mixin chain.
@@ -466,9 +463,15 @@ export class PptxHandlerRuntime {
 
 	/** The package's macros as `opc/vba` read them; undefined for a deck without macros. */
 	protected vbaDescriptor: VbaDescriptor | undefined;
+	protected presentationFormat: PptxVbaState['format'];
+
+	getPresentationFormat(): PptxVbaState['format'] {
+		return this.presentationFormat;
+	}
 
 	/** Takes the VBA state a load or a project-changing save read from the package. */
 	protected adoptVbaState(state: PptxVbaState): void {
+		this.presentationFormat = state.format;
 		this.vbaDescriptor = state.descriptor;
 		this.vbaProjectBin = state.bytes;
 		this.vbaProjectPart = state.part ?? 'ppt/vbaProject.bin';
@@ -477,7 +480,7 @@ export class PptxHandlerRuntime {
 
 	/** The bytes of the trusted VBA project as loaded or last saved, if any. Never parsed or run. */
 	getVbaProject(): Uint8Array | undefined {
-		return this.vbaProjectBin ?? undefined;
+		return this.vbaProjectBin ? new Uint8Array(this.vbaProjectBin) : undefined;
 	}
 
 	getVbaDescriptor(): VbaDescriptor | undefined {

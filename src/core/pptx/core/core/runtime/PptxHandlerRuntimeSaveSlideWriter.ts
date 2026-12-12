@@ -16,6 +16,7 @@ import type { PptxSaveConstants } from '../factories';
 import { slideBackgroundOrigin } from './authored-slide-background';
 import { relativePartTarget } from './chart-part-registration';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveElementWriter';
+import { hasPendingOleEdits } from './PptxHandlerRuntimeSaveOleContent';
 import type { SlideShapeCollectors, SaveSlideContext } from './PptxHandlerRuntimeSaveElementWriter';
 import { applyShapeIdMapToSlide } from './save-structural-id-gate';
 import { fingerprintSlide, slideMatchesFingerprint } from './slide-fingerprint';
@@ -103,7 +104,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * 4. Otherwise the fingerprint decides: unchanged model, unchanged bytes.
 	 */
 	protected canSkipSlideSave(slide: PptxSlide, pass?: SlideFingerprintPass): boolean {
-		if (slide.isDirty === true) {
+		if (slide.isDirty === true || hasPendingOleEdits(slide.elements)) {
 			return false;
 		}
 		if (!this.slideMap.has(slide.id) || !this.zip.file(slide.id)) {
@@ -735,7 +736,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 
 			if (block.selectedBranch === 'choice') {
-				const choices = this.ensureArray(clonedAc['mc:Choice']) as XmlObject[];
+				const choices = [...this.ensureArray(clonedAc['mc:Choice'])] as XmlObject[];
 				const targetIdx = block.choiceIndex ?? 0;
 				const original = choices[targetIdx];
 				if (original) {

@@ -3,12 +3,15 @@ import {
 	pdfALevel,
 	renderPdfSlideScene,
 	type PdfDestination,
+	type PdfStructElement,
+	type PdfOutlineItem,
 } from '../../pdf/write';
 import type { PdfSceneReport, PdfSlideScene, PdfVectorPage } from 'ooxml-core/pdf/write';
 import { isOpenableHyperlinkHref } from '../../opc';
 import type { PdfTextLink } from '../../pdf/write/pdf-text-links';
-import type { PptxElement, PptxSlide } from '../core/types';
+import type { PptxCoreProperties, PptxElement, PptxSlide } from '../core/types';
 import { deriveSlideTitle } from '../core/utils/slide-title';
+import { visibleElementText } from '../editor/render/slide-search';
 import {
 	createSlidePage,
 	paintHandoutRules,
@@ -27,6 +30,8 @@ interface PptxPdfPagesOptions {
 	preserveRepeatedSlides?: boolean;
 	layout?: PptxPdfLayout;
 	title?: string;
+	properties?: PptxCoreProperties;
+	tagged?: boolean;
 	date?: Date;
 	pdfA?: boolean;
 	signal?: AbortSignal;
@@ -35,7 +40,12 @@ interface PptxPdfPagesOptions {
 	prepareSlide: (index: number) => Promise<PdfSlideScene | undefined>;
 	onSlideRendered?: (index: number, report: PdfSceneReport) => void;
 	paintPrintFields?: (page: PdfVectorPage, index: number, sheetNumber: number) => Promise<void>;
-	paintNotes?: (page: PdfVectorPage, box: SlideBox, index: number) => PdfVectorPage[];
+	paintNotes?: (
+		page: PdfVectorPage,
+		box: SlideBox,
+		index: number,
+		section?: PdfStructElement,
+	) => PdfVectorPage[];
 }
 
 function checkAbort(signal: AbortSignal | undefined): void {
@@ -66,14 +76,17 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 	validatePptxPdfPageSize(data);
 	checkAbort(signal);
 	const pages: PdfVectorPage[] = [];
+	const structure: PdfStructElement | undefined = options.tagged
+		? { type: 'Document', kids: [] }
+		: undefined;
 	const destinations = new Map<number, PdfDestination>();
-	const rendered: {
+	const rendered: Array<{
 		index: number;
 		destination: PdfDestination;
 		box: SlideBox;
 		slide: PdfSlideMetadata | undefined;
 		links: readonly PdfTextLink[];
-	}[] = [];
+	}> = [];
 	const slots = typeof layout === 'object' ? layout.handouts : 1;
 	for (let start = 0; start < indexes.length; start += slots) {
 		const { page, boxes } = createSlidePage(data, layout, data.slides[indexes[start]!]);
@@ -91,7 +104,28 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 			if (!painted) {
 				pages.push(page);
 				painted = true;
+				if (structure) page.beginArtifact('Pagination');
 				await options.paintPrintFields?.(page, index, pages.length);
+				if (structure) page.endMarked();
+			}
+			const section: PdfStructElement | undefined = structure
+				? { type: 'Sect', kids: [] }
+				: undefined;
+			if (section && structure) {
+				const slide = data.slides[index];
+				const alt =
+					slide?.elements
+						?.map((element) => visibleElementText(element, true))
+						.filter(Boolean)
+						.join('\n') ||
+					slide?.name ||
+					`Slide ${index + 1}`;
+				section.kids.push({
+					type: 'Figure',
+					alt,
+					kids: [{ page, mcid: page.beginMarked('Figure') }],
+				});
+				structure.kids.push(section);
 			}
 			page.save();
 			page.rect(box.x, box.y, box.width, box.height);
@@ -102,14 +136,17 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 			});
 			page.restore();
 			paintHandoutRules(page, data, layout, box);
+			if (section) page.endMarked();
 			options.onSlideRendered?.(index, report);
 			const destination = { page, x: box.x, y: page.height - box.y };
 			if (!destinations.has(index)) destinations.set(index, destination);
 			rendered.push({ index, destination, box, slide: data.slides[index], links });
 			if (layout === 'notes' && options.paintNotes) {
-				for (const sheet of options.paintNotes(page, box, index)) {
+				for (const sheet of options.paintNotes(page, box, index, section)) {
 					pages.push(sheet);
+					if (structure) sheet.beginArtifact('Pagination');
 					await options.paintPrintFields?.(sheet, index, pages.length);
+					if (structure) sheet.endMarked();
 				}
 			}
 		}
@@ -201,15 +238,31 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 	}
 	const outline = rendered.map(({ index, slide, destination }) => ({
 		title:
-			(slide?.elements && deriveSlideTitle({ elements: slide.elements })) ||
+			(slide?.elements &&
+				deriveSlideTitle({ elements: slide.elements.filter((element) => !element.hidden) })) ||
 			slide?.name?.trim() ||
 			`Slide ${index + 1}`,
 		dest: destination,
 	}));
+	return finishPresentationPdf(pages, outline, options, structure);
+}
+
+export function finishPresentationPdf(
+	pages: PdfVectorPage[],
+	outline: PdfOutlineItem[],
+	options: Pick<PptxPdfPagesOptions, 'properties' | 'title' | 'pdfA' | 'date'>,
+	structure?: PdfStructElement,
+) {
 	const level = pdfALevel(pages);
+	const { creator, subject, keywords } = options.properties ?? {};
+	const title = options.properties?.title || options.title;
 	const bytes = buildVectorPdf(pages, {
 		outline,
-		...(options.title && { title: options.title }),
+		...(creator && { author: creator }),
+		...(subject && { subject }),
+		...(keywords && { keywords }),
+		...(structure && { structure }),
+		...(title && { title }),
 		...(options.date && { date: options.date }),
 		...(options.pdfA && { pdfA: true, pdfALevel: level }),
 	});

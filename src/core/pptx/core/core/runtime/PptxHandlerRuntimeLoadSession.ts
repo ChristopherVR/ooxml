@@ -1,7 +1,8 @@
 import { chartPointBudget } from '../../../../chart/point-limit';
 import { isRelationshipsItem, parseRelationshipsPart } from '../../../../opc/relationships';
 import { readPptxVbaState } from './vba-project-state';
-import { verifyPackageSignatureSummary } from '../../../../opc/signature/verify/inspect';
+import { verifySignedPackage } from '../../../../opc/signature/verify/inspect';
+import { inspectPackageSignatures } from '../../../../opc/signature/package';
 import { openZip } from '../../../../opc/zip-limits';
 import { snapshotZipForIncrementalSave } from '../../../../opc/zip-save';
 
@@ -184,6 +185,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.vbaProjectBin = null;
 		this.vbaRelatedParts.clear();
 		this.vbaDescriptor = undefined;
+		this.presentationFormat = undefined;
 		this.signatureDetection = null;
 		this.customXmlParts = [];
 		this.loadedEmbeddedFonts = [];
@@ -206,17 +208,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.adoptVbaState(await readPptxVbaState(this.zip));
 	}
 
-	/**
-	 * Scan ZIP entry paths for `_xmlsignatures/` parts to detect digital
-	 * signatures. Stores the result in runtime state so it can be checked
-	 * during build and stripped during save.
-	 */
-	protected detectDigitalSignatureParts(): void {
-		const entryPaths: string[] = [];
-		this.zip.forEach((relativePath) => {
-			entryPaths.push(relativePath);
-		});
-		this.signatureDetection = detectDigitalSignatures(entryPaths);
+	/** Protect incomplete signature sets and origins outside the conventional directory too. */
+	protected async detectDigitalSignatureParts(): Promise<void> {
+		const inspected = await inspectPackageSignatures(this.zip);
+		this.signatureDetection = {
+			...detectDigitalSignatures([...inspected.parts]),
+			hasSignatures: inspected.hasSignatures,
+		};
 	}
 
 	/**
@@ -231,7 +229,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!this.signatureDetection?.hasSignatures) {
 			return;
 		}
-		this.signatureSummary = await verifyPackageSignatureSummary(this.zip);
+		this.signatureSummary = await verifySignedPackage(this.zip);
 		const relationshipParts: string[] = [];
 		this.zip.forEach((relativePath, file) => {
 			if (!file.dir && isRelationshipsItem(relativePath)) {

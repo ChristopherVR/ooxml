@@ -56,7 +56,17 @@ export interface OleUnwrapResult {
  * Per MS-OLEDS the canonical name is prefixed with a U+0001 control character;
  * some writers omit it, so both forms are tried.
  */
-const OLE10_NATIVE_STREAM_NAMES = [`${String.fromCharCode(1)}Ole10Native`, 'Ole10Native'] as const;
+export const OLE10_NATIVE_STREAM_NAMES = [
+	`${String.fromCharCode(1)}Ole10Native`,
+	'Ole10Native',
+] as const;
+/** A native document can itself contain packaged objects in child storages. */
+export const NATIVE_DOCUMENT_STREAMS = [
+	'Workbook',
+	'Book',
+	'WordDocument',
+	'PowerPoint Document',
+] as const;
 /** Stream name used by some hosts (e.g. Acrobat) for the native payload. */
 const CONTENTS_STREAM = 'CONTENTS';
 
@@ -183,9 +193,10 @@ export function unwrapOleEmbedding(bytes: Uint8Array): OleUnwrapResult {
 			bytes.byteOffset + bytes.byteLength,
 		) as ArrayBuffer;
 		const ole = parseOle2(buffer);
+		if (NATIVE_DOCUMENT_STREAMS.some((name) => ole.getStreamByPath([name]))) return { data: bytes };
 
 		for (const name of OLE10_NATIVE_STREAM_NAMES) {
-			const ole10 = ole.getStream(name);
+			const ole10 = ole.getStreamByPath([name]);
 			if (!ole10) {
 				continue;
 			}
@@ -197,7 +208,7 @@ export function unwrapOleEmbedding(bytes: Uint8Array): OleUnwrapResult {
 			return { data: ole10 };
 		}
 
-		const contents = ole.getStream(CONTENTS_STREAM);
+		const contents = ole.getStreamByPath([CONTENTS_STREAM]);
 		if (contents && contents.length > 0) {
 			return { data: contents };
 		}

@@ -12,6 +12,7 @@ import {
 	createEmbeddedOutlineFontsSlot,
 	createPresenterShowGuard,
 	clearAutosaveSnapshots,
+	clearClosedAutosaveSnapshot,
 	createSlidePackageClipboard,
 	DEFAULT_VIEWER_OPTIONS,
 	deleteAutosaveSnapshot,
@@ -395,6 +396,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			locale: () => this.getLocale(),
 			readOnly: () => !this.canMutate(),
 			slides: () => this.getSlides(),
+			editingText: () => !!this.container.querySelector('[data-inline-editor]'),
+			updateElements: (updates) => this.updateElements(updates),
 			onChange: () => {
 				this.store.set({ dirty: true });
 				options.onChange?.();
@@ -566,6 +569,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getDialogRegions: () => this.getDialogRegions(),
 			getScale: () => this.renderer.effectiveScale(),
 			getStorage: () => this.documentView().storage,
+			getSourceName: () => this.getFileName(),
+			afterSave: (format) => this.afterSuccessfulSave(format),
 			discardRecoveryOnHostSave: () => this.discardRecoveryAfterHostSave(),
 			getHandler: () => this.loading.getHandler(),
 			setHandler: (handler, keepPrevious) => this.loading.setHandler(handler, keepPrevious),
@@ -1157,6 +1162,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		options?: { skipProtectedView?: boolean },
 	): Promise<void> {
 		this.signatureWarningAcknowledged = false;
+		this.lifecycle.chrome.root.querySelector('.pptxv-version-history')?.remove();
 		await this.loading.load(file, 'user', options);
 	}
 
@@ -2375,7 +2381,6 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			this.reportSaveFailure(format, error);
 			return;
 		}
-		this.afterSuccessfulSave(format);
 	}
 
 	/** File > Save (host storage sees `save`); failures are reported as in {@link downloadAs}. */
@@ -2386,7 +2391,6 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			this.reportSaveFailure('pptx', error);
 			return;
 		}
-		this.afterSuccessfulSave('pptx');
 	}
 
 	/** A failed Save / Save As: the host's `onError`, and the save-failed notice for the user. */
@@ -2404,11 +2408,13 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	 */
 	private discardRecoveryAfterHostSave(): void {
 		if (shouldDiscardAutosaveOnSuccessfulSave(this.optionsController.getOptions())) {
-			void deleteAutosaveSnapshot(this.autosaveFilePath(), this.documentView().storage).catch(
-				() => {
-					// The host save succeeded; recovery cleanup is best-effort here.
-				},
-			);
+			void deleteAutosaveSnapshot(
+				this.autosaveFilePath(),
+				this.documentView().storage,
+				'owned',
+			).catch(() => {
+				// The host save succeeded; recovery cleanup is best-effort here.
+			});
 		}
 	}
 
@@ -2418,11 +2424,13 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			format === 'pptx' &&
 			shouldDiscardAutosaveOnSuccessfulSave(this.optionsController.getOptions())
 		) {
-			void deleteAutosaveSnapshot(this.autosaveFilePath(), this.documentView().storage).catch(
-				() => {
-					// Saving succeeded; recovery cleanup is best-effort here.
-				},
-			);
+			void deleteAutosaveSnapshot(
+				this.autosaveFilePath(),
+				this.documentView().storage,
+				'owned',
+			).catch(() => {
+				// Saving succeeded; recovery cleanup is best-effort here.
+			});
 		}
 	}
 
@@ -2536,7 +2544,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		// File > Options > Save > "clear cache on close": wipe recovery snapshots
 		// before the options store that answers the question is disposed below.
 		if (shouldClearAutosaveCacheOnClose(this.optionsController.getOptions())) {
-			this.clearOptionsCache();
+			clearClosedAutosaveSnapshot(this.autosaveFilePath(), this.documentView().storage);
 		}
 		this.aiChat?.destroy();
 		this.aiChat = null;

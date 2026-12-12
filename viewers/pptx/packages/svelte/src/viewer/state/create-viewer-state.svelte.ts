@@ -4,6 +4,7 @@ import {
 	buildFieldSubstitutionContext,
 	createCloudDocumentController,
 	createSaveProgressController,
+	clearClosedAutosaveSnapshot,
 	deleteAutosaveSnapshot,
 	isFeatureEnabled,
 	resolve3DRenderingFlags,
@@ -384,11 +385,13 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		() => {
 			const filePath = options.getFilePath();
 			if (filePath && editorUi.optionsState.shouldDiscardAutosaveOnSave) {
-				void deleteAutosaveSnapshot(filePath, options.getStorage?.()).catch(() => {
+				void deleteAutosaveSnapshot(filePath, options.getStorage?.(), 'owned').catch(() => {
 					// The host save succeeded; recovery cleanup is best-effort here.
 				});
 			}
 		},
+		() => options.getFileName?.() ?? options.getFilePath() ?? undefined,
+		(format) => afterSuccessfulSave(format),
 	);
 	// Options > Accessibility > "feedback with sound", and Options > Save >
 	// "keep the last AutoRecover version": once a `.pptx` Save/Save-As download
@@ -399,7 +402,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		editorUi.optionsState.playFeedback();
 		const filePath = options.getFilePath();
 		if (format === 'pptx' && filePath && editorUi.optionsState.shouldDiscardAutosaveOnSave) {
-			void deleteAutosaveSnapshot(filePath, options.getStorage?.()).catch(() => {
+			void deleteAutosaveSnapshot(filePath, options.getStorage?.(), 'owned').catch(() => {
 				// Saving succeeded; recovery cleanup is best-effort here.
 			});
 		}
@@ -425,7 +428,6 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 				reportSaveFailure(format, error);
 				return;
 			}
-			afterSuccessfulSave(format);
 		},
 		downloadPptx: async (fileName?: string) => {
 			try {
@@ -434,7 +436,6 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 				reportSaveFailure('pptx', error);
 				return;
 			}
-			afterSuccessfulSave('pptx');
 		},
 	};
 	const exportingApi = createExportingApi(exportNotes.exportWiring.controller);
@@ -463,20 +464,18 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 
 	// File > Options > Save > "clear cache on close": wipe recovery snapshots
 	// when the tab closes/navigates away, and when this viewer is destroyed.
-	function clearCacheOnUnload(): void {
-		if (editorUi.optionsState.shouldClearCacheOnClose) {
-			void editorUi.optionsState.clearCache().catch(() => {
-				// Browser lifecycle cleanup cannot report an IndexedDB failure.
-			});
+	function clearCacheOnUnload(event?: PageTransitionEvent): void {
+		if (!event?.persisted && editorUi.optionsState.shouldClearCacheOnClose) {
+			clearClosedAutosaveSnapshot(options.getFilePath(), options.getStorage?.());
 		}
 	}
 	if (typeof window !== 'undefined') {
-		window.addEventListener('beforeunload', clearCacheOnUnload);
+		window.addEventListener('pagehide', clearCacheOnUnload);
 	}
 
 	function destroy(): void {
 		if (typeof window !== 'undefined') {
-			window.removeEventListener('beforeunload', clearCacheOnUnload);
+			window.removeEventListener('pagehide', clearCacheOnUnload);
 		}
 		clearCacheOnUnload();
 		editorUi.controller.destroy();

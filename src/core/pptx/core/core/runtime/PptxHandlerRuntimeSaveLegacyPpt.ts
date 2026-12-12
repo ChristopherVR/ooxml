@@ -1,70 +1,50 @@
 import type { PptxMasterTextStyles, PptxSlide } from '../../types';
 import type { PptxHandlerSaveOptions } from '../types';
+import { estimateWavDurationMs } from '../../utils/media-duration-wav';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveHandoutInfrastructure';
 
 /** Serialises the deck being saved as a Transitional `.pptx` (see `saveAsLegacyPpt`). */
 export type LegacyPptxSerializer = () => Promise<Uint8Array>;
 
-/** True when `path` names a WAV file by extension (the only audio format `media-writer.ts` embeds). */
-function isWavPath(path: string): boolean {
-	return /\.wav$/iu.test(path);
-}
+/** Limit the extra PCM kept while the binary writer assembles one presentation. */
+const MAX_CONVERTED_AUDIO_BYTES = 64 * 1024 * 1024;
 
-/**
- * The `'ppt'` output-format branch of the save pipeline.
- *
- * A legacy binary `.ppt` is not an OOXML ZIP package at all, so this bypasses
- * every other save mixin entirely (no XML builder, no OOXML relationship
- * bookkeeping) rather than reusing the OOXML pipeline and converting its
- * output: it builds the `write-ppt.ts` intermediate model directly from the
- * live `PptxSlide[]` and hands it to the binary writer. `this.zip` (the
- * loaded archive, still populated even on this branch: see
- * `PptxHandlerRuntimeLoadSession.ts`) is read from, never written to, purely
- * to resolve `media`-`audio` elements loaded from a real `.pptx` (see
- * `resolveAudioMediaBytes`'s doc).
- */
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
-	/**
-	 * A `media`-`audio` element loaded from a real `.pptx` carries only
-	 * `mediaPath` (a lazy reference into `this.zip`), never `mediaData`
-	 * (unlike `imageData`, which the loader eagerly base64-encodes): see
-	 * `PptxSlideLoaderService.ts`. Resolve every such path's WAV bytes here,
-	 * before conversion, so `element-to-write-model.ts`'s `ConvertContext.
-	 * resolvedMedia` can embed them without mutating the live element tree
-	 * (the OOXML save pipeline's `PptxHandlerRuntimeSaveElementEmbedding.ts`
-	 * reads from the exact same `this.zip` path for the equivalent case, but
-	 * mutates the live element in place, which this branch avoids since
-	 * nothing else about the live model is touched by a `.ppt` save).
-	 */
-	private async resolveAudioMediaBytes(slides: PptxSlide[]): Promise<Map<string, Uint8Array>> {
-		const paths = new Set<string>();
+	/** Collect embedded audio for the binary writer. Leave linked media alone. */
+	private async resolveAudioMediaBytes(
+		slides: PptxSlide[],
+		convert: PptxHandlerSaveOptions['pptAudioToWav'],
+	): Promise<Map<string, Uint8Array>> {
+		const paths = new Map<string, () => Promise<Uint8Array | undefined>>();
 		const walk = (elements: PptxSlide['elements']): void => {
 			for (const el of elements) {
-				if (
-					el.type === 'media' &&
-					el.mediaType === 'audio' &&
-					!el.mediaData &&
-					el.mediaPath &&
-					isWavPath(el.mediaPath)
-				) {
-					paths.add(el.mediaPath);
-				} else if (el.type === 'group') {
-					walk(el.children);
+				if (el.type === 'group') walk(el.children);
+				if (el.type !== 'media' || el.mediaType !== 'audio' || el.isLinked) continue;
+				const { mediaData, mediaPath } = el;
+				if (mediaPath && this.zip.file(mediaPath)) {
+					paths.set(mediaPath, async () => this.zip.file(mediaPath)?.async('uint8array'));
+				} else if (mediaData?.startsWith('data:audio/')) {
+					paths.set(mediaData, async () => this.parseDataUrlToBytes(mediaData)?.bytes);
 				}
 			}
 		};
-		for (const slide of slides) {
-			walk(slide.elements);
-		}
+		for (const slide of slides) walk(slide.elements);
 		const resolved = new Map<string, Uint8Array>();
-		await Promise.all(
-			[...paths].map(async (path) => {
-				const bytes = await this.zip.file(path)?.async('uint8array');
-				if (bytes) {
-					resolved.set(path, bytes);
-				}
-			}),
-		);
+		let remaining = MAX_CONVERTED_AUDIO_BYTES;
+		// Decode one clip at a time. A failed decode follows convertMedia's normal warning path.
+		for (const [key, read] of paths) {
+			const bytes = await read();
+			if (!bytes?.length) continue;
+			if (estimateWavDurationMs(bytes)) {
+				resolved.set(key, bytes);
+				continue;
+			}
+			if (!convert || remaining <= 44) continue;
+			const wav = await convert(bytes, remaining).catch(() => undefined);
+			if (!wav || wav.length > remaining || !estimateWavDurationMs(wav)) continue;
+			remaining -= wav.length;
+			resolved.set(key, wav);
+		}
 		return resolved;
 	}
 
@@ -126,7 +106,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				: undefined;
 		const deckMasters = pptxBytes ? await buildDeckMasterRoundTripsFromPptx(pptxBytes) : undefined;
 		this.compatibilityService.resetWarnings();
-		const resolvedMedia = await this.resolveAudioMediaBytes(slides);
+		if (this.vbaProjectBin || options?.vbaProject) {
+			this.compatibilityService.reportWarning({
+				code: 'PPT_EXPORT_WITHOUT_VBA',
+				severity: 'warning',
+				scope: 'save',
+				message: 'The PowerPoint 97-2003 copy excludes VBA. Keep the macro-enabled original.',
+			});
+		}
+		const resolvedMedia = await this.resolveAudioMediaBytes(slides, options?.pptAudioToWav);
 		const resolvedPictures = await resolvePictureSources(
 			slides,
 			async (path) => this.zip.file(path)?.async('uint8array'),

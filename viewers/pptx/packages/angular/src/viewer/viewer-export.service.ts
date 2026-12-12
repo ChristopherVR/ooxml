@@ -134,6 +134,9 @@ export class ViewerExportService {
 			settings: host.pdfExportSettings?.() ?? { mode: 'vector', includeHiddenSlides: false },
 			slides: host.slides?.() ?? host.mergedSlides(),
 			customShows: this.loader.customShows?.(),
+			notesMaster: this.loader.notesMaster(),
+			coreProperties: this.loader.coreProperties(),
+			notesCanvasSize: this.loader.notesCanvasSize(),
 			currentSlide: host.activeSlideIndex(),
 			translate: (key, params) => this.translate.instant(key, params),
 		});
@@ -155,7 +158,7 @@ export class ViewerExportService {
 		const controller = this.beginExport(this.translate.instant('pptx.mobileMenu.exportPdf'));
 		const { width, height } = this.loader.canvasSize();
 		const settings = host.pdfExportSettings?.() ?? { mode: 'vector', includeHiddenSlides: false };
-		if (settings.mode === 'vector') {
+		if (settings.mode === 'vector' || selection.publication?.pictures) {
 			const original = host.activeSlideIndex();
 			const slides = host.slides?.() ?? host.mergedSlides();
 			try {

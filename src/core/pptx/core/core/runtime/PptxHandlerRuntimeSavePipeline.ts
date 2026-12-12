@@ -3,7 +3,7 @@ import {
 	keepCompressedMedia,
 	writeZipText,
 } from '../../../../opc/zip-save';
-import { hasUntrustedVbaProject } from '../../../../opc/vba-sign';
+import { captureVbaOptions } from '../../../../opc/vba-sign';
 import { nextRelationshipId } from '../../../../opc/relationships';
 import {
 	bindSaveEnvironment,
@@ -21,7 +21,12 @@ import { PptxSaveStateBuilder } from '../builders';
 import { createPptxSaveConstants } from '../factories';
 import type { PptxHandlerSaveOptions } from '../types';
 import { withValidCustomShowIds } from './custom-show-save-ids';
-import { readElementSourceRelationships } from './element-part-binding';
+import {
+	detachBorrowedElements,
+	readElementSourceRelationships,
+	type ElementPart,
+} from './element-part-binding';
+import { masterPartElementsChanged } from './master-part-element-signature';
 import { shouldKeepSourceCommentAuthors } from './comment-authors-retention';
 import { refreshZoomPreviews } from './refresh-zoom-previews';
 import { selectedSlidesError } from './slide-selection';
@@ -31,9 +36,7 @@ import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRunti
 import { validateElementGeometry, validateSlideGeometry } from './save-geometry-validation';
 import { archiveWithEditedPictures } from './save-picture-media';
 import { SlideFingerprintPass } from './slide-fingerprint';
-
-/** Output formats that cannot carry macros. */
-const MACRO_FREE_FORMATS: ReadonlySet<string | undefined> = new Set(['pptx', 'ppsx']);
+import { SharedPresentationSave } from './shared-presentation-save';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
@@ -64,12 +67,33 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * one that fails does not hold up the next.
 	 */
 	async save(slides: PptxSlide[], options?: PptxHandlerSaveOptions): Promise<Uint8Array> {
+		return this.saveWithEnvelope(slides, options);
+	}
+
+	async saveWithEnvelope(
+		slides: PptxSlide[],
+		options: PptxHandlerSaveOptions | undefined,
+		wrap?: (bytes: Uint8Array) => Promise<Uint8Array>,
+	): Promise<Uint8Array> {
 		// The archive still holds every slide, but the model holds only the selected ones, so the
 		// save would drop the rest.
 		if (this.selectedSlidePositions) throw selectedSlidesError('save');
-		const valid = withValidCustomShowIds(slides, options);
+		if (options) options = captureVbaOptions(options);
+		const shared = SharedPresentationSave.capture(this.zip, slides);
 		// `saveQueue` never rejects (the catch below), so a failed save does not hold up this one.
-		const run = this.saveQueue.then(() => this.saveNow(valid.slides, valid.options));
+		const run = this.saveQueue.then(async () => {
+			let success = false;
+			try {
+				shared?.prepare(this.slideMap);
+				const valid = withValidCustomShowIds(shared?.slides ?? slides, options);
+				const bytes = await this.saveNow(valid.slides, valid.options, shared, wrap);
+				shared?.commit(valid.slides);
+				success = true;
+				return bytes;
+			} finally {
+				this.finishOleChanges(success);
+			}
+		});
 		this.saveQueue = run.catch(() => undefined);
 		return run;
 	}
@@ -78,6 +102,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	private async saveNow(
 		slides: PptxSlide[],
 		options?: PptxHandlerSaveOptions,
+		shared?: SharedPresentationSave,
+		wrap?: (bytes: Uint8Array) => Promise<Uint8Array>,
 	): Promise<Uint8Array> {
 		validateSlideGeometry(slides);
 		this.saveFixedDate = validFixedDate(options?.fixedDate);
@@ -91,8 +117,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		});
 		const templates = [
 			...(options?.slideMasters ?? []),
-			...(options?.slideLayouts ?? []),
 			...(options?.slideMasters?.flatMap((master) => master.layouts ?? []) ?? []),
+			...(options?.slideLayouts ?? []),
 			...(options?.notesMaster ? [options.notesMaster] : []),
 			...(options?.handoutMaster ? [options.handoutMaster] : []),
 		];
@@ -106,14 +132,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// an already-produced .pptx. See `PptxHandlerRuntimeSaveLegacyPpt`.
 		if (options?.outputFormat === 'ppt') {
 			// Already inside the queue: the inner OOXML save must not wait for this one.
-			return this.saveAsLegacyPpt(slides, options, () =>
-				this.saveNow(slides, {
-					...options,
-					pptPassword: undefined,
-					outputFormat: 'pptx',
-					conformance: 'transitional',
-				}),
+			// The copy used for shape fallbacks must never replace or remove the live project.
+			const fallback: PptxHandlerSaveOptions = {
+				...options,
+				outputFormat: 'pptx',
+				conformance: 'transitional',
+			};
+			delete fallback.pptPassword;
+			delete fallback.vbaProject;
+			const legacy = await this.saveAsLegacyPpt(slides, options, () =>
+				this.saveNow(slides, fallback, shared),
 			);
+			return wrap ? wrap(legacy) : legacy;
 		}
 		if (options?.renderZoomPreview) {
 			const emu = PptxHandlerRuntime.EMU_PER_PX;
@@ -149,15 +179,38 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			.withCommentAuthorsRootXml(this.commentAuthorsRootXml)
 			.withEmuPerPx(PptxHandlerRuntime.EMU_PER_PX)
 			.build();
-		const elementSources = await readElementSourceRelationships(this.zip, slides);
+		// Include only edited shape trees. Untouched templates retain their original ZIP
+		// entries. An explicit layout takes precedence over its copy nested in a master.
+		const editedTemplates = new Map<string, ElementPart>();
+		for (const template of templates) {
+			if (template.elements && masterPartElementsChanged(this, template.path, template.elements)) {
+				template.elements = detachBorrowedElements(template.elements, template.path);
+				editedTemplates.set(template.path, {
+					id: template.path,
+					elements: template.elements,
+					template: true,
+				});
+			}
+		}
+		for (const slide of slides) {
+			slide.elements = detachBorrowedElements(slide.elements, slide.id);
+		}
+		const parts: ElementPart[] = [...slides, ...editedTemplates.values()];
+		const elementSources = await readElementSourceRelationships(this.zip, parts);
 		const slideReferenceRemap = await this.reconcilePresentationSlidesForSave({
 			slides,
+			...(shared && { shared }),
 			saveSession,
 			slideRelationshipType,
 			slideLayoutRelationshipType,
 			relationshipsNamespace,
 		});
-		await this.bindSlideElementParts(slides, elementSources);
+		await this.bindSlideElementParts(
+			[...slides, ...editedTemplates.values()],
+			elementSources,
+			saveConstants.slideImageRelationshipType,
+			shared,
+		);
 		// Reconciliation and binding can copy media, ink, chart and comment parts.
 		// Reserve their names before new elements allocate parts during this save.
 		saveSession.refreshPackageState(this.zip);
@@ -411,7 +464,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			saveSession,
 			saveConstants,
 		);
-		await this.processPendingChartUpdates(slides);
+		await this.processPendingChartUpdates([...slides, ...editedTemplates.values()]);
 		await this.ensureChartPartContentTypes();
 		await this.ensureOleEmbeddingContentTypes();
 		await this.processPendingOleContentUpdates();
@@ -436,30 +489,21 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		await this.applyCustomerDataChanges(options?.customerData, slides);
 
 		await this.applyThumbnailPreservation();
-		// A project the content type does not declare is dropped before the output format can
-		// make the package macro-enabled: it is never saved as runnable.
-		if (options?.vbaProject === undefined && hasUntrustedVbaProject(this.vbaDescriptor)) {
-			await this.changeVbaProject(null);
-		}
-		const outputFormat = options?.outputFormat ?? 'pptx';
+		const outputFormat = options?.outputFormat ?? this.presentationFormat ?? 'pptx';
 		await this.applyVbaProjectPreservation(outputFormat);
 		await this.stripDigitalSignatures();
-
-		await this.applyOutputFormatOverrides(outputFormat);
-		if (options?.vbaProject === undefined && MACRO_FREE_FORMATS.has(options?.outputFormat)) {
-			// An explicit macro-free format saves no project; the deck keeps it for later saves.
-			await this.dropVbaForFormat();
-		} else if (options?.vbaProject !== undefined) {
-			await this.changeVbaProject(options.vbaProject);
-		}
 		await this.repairStructuralIdsBeforeExport(slides);
+		const { archive, commit } = await this.prepareOutputArchive(
+			options?.outputFormat,
+			options?.vbaProject,
+		);
 
 		// ── Strict conformance conversion ────────────────────────
 		// If the effective conformance is Strict, we need to convert all
 		// the XML parts in the ZIP from Transitional namespace URIs back
 		// to Strict URIs before generating the final output.
 		if (effectiveConformance === 'strict') {
-			await this.convertZipToStrictConformance();
+			await this.convertZipToStrictConformance(archive);
 		}
 
 		// Strip ZIP directory/folder entries. JSZip auto-creates a `dir: true`
@@ -470,24 +514,27 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// triggers the file-corruption / repair dialog on open, even though
 		// schema validation passes (validators iterate logical parts, so they
 		// never see directory entries).
-		for (const name of Object.keys(this.zip.files)) {
-			if (this.zip.files[name]?.dir) {
-				delete this.zip.files[name];
+		for (const name of Object.keys(archive.files)) {
+			if (archive.files[name]?.dir) {
+				delete archive.files[name];
 			}
 		}
 
 		// Keep existing compressed media and avoid deflating newly embedded compressed formats.
 		// New and edited parts use level 6, zlib's default: PowerPoint DEFLATEs its own packages, so
 		// a saved deck stays the size of the one the user opened. Unchanged parts keep their bytes.
-		keepCompressedMedia(this.zip);
+		keepCompressedMedia(archive);
 		// Every ZIP entry gets one date (1980-01-01 by default, as PowerPoint
 		// writes), not the time each part was last written.
-		dateZipEntries(this.zip, saveEnvironmentOf(this.zip).zipDate);
-		const output = await archiveWithEditedPictures(this.zip, slides);
-		return await generateZipIncremental(output, this.zipSaveSnapshot, {
+		const output = await archiveWithEditedPictures(archive, slides);
+		dateZipEntries(output, saveEnvironmentOf(this.zip).zipDate);
+		const bytes = await generateZipIncremental(output, this.zipSaveSnapshot, {
 			date: saveEnvironmentOf(this.zip).zipDate,
 			level: 3,
 		});
+		const result = wrap ? await wrap(bytes) : bytes;
+		commit?.();
+		return result;
 	}
 
 	/**

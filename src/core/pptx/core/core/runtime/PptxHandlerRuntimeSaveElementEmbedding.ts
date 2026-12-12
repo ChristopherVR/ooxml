@@ -25,6 +25,7 @@ import type {
 import { applyDiagramRelationshipIds } from '../../utils/diagram-relationship-ids';
 import {
 	applyDrawingMediaReference,
+	getMediaReferenceContainer,
 	parseDrawingMediaReference,
 } from '../../utils/drawing-media-reference';
 import { ensureXmlChild } from '../../utils/xml-access';
@@ -95,17 +96,6 @@ export interface SaveSlideContext {
 	 * the ordinary comparison applies.
 	 */
 	readonly preserveGroupChildSpace?: GroupChildSpaceOwner;
-}
-
-function getMediaReferenceContainer(shape: XmlObject | undefined): XmlObject | undefined {
-	if (!shape) {
-		return undefined;
-	}
-	const nvPr = (shape['p:nvPicPr'] as XmlObject | undefined)?.['p:nvPr'] as XmlObject | undefined;
-	if (nvPr) {
-		return nvPr;
-	}
-	return (shape['a:graphic'] as XmlObject | undefined)?.['a:graphicData'] as XmlObject | undefined;
 }
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -421,13 +411,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return relationshipId;
 	}
 
-	private embedEditedPictureBytes(
+	protected embedEditedPictureBytes(
 		image: { bytes: Uint8Array; extension: string },
 		ctx: SaveSlideContext,
 	): string {
 		const media = ctx.saveSession.mediaPathForContent(image.bytes, image.extension);
 		if (!media.reused) this.zip.file(media.path, image.bytes);
-		const target = media.path.replace(/^ppt\//u, '../');
+		const target = relativePartTarget(ctx.slide.id, media.path);
 		const existing = ctx.slideRelationships.find(
 			(rel) => rel['@_Type'] === ctx.slideImageRelationshipType && rel['@_Target'] === target,
 		)?.['@_Id'];

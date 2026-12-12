@@ -29,6 +29,7 @@ import {
 	type TextPasteFormat,
 } from './html-text-paste';
 import { remapTextToSegments } from './remap-text';
+import { clipboardRtf } from '../../files/clipboard-rtf';
 
 /** The body after a rich paste, and where the caret goes. */
 export interface InlineRichPasteResult {
@@ -163,6 +164,7 @@ export function attachInlineRichPaste(
 	options: InlineRichPasteOptions,
 ): () => void {
 	let plainNext = false;
+	let generation = 0;
 	const onKeyDown = (event: KeyboardEvent): void => {
 		plainNext =
 			(event.ctrlKey || event.metaKey) &&
@@ -170,7 +172,7 @@ export function attachInlineRichPaste(
 			event.key.toLowerCase() === 'v' &&
 			editorFromEvent(event) !== null;
 	};
-	const onPaste = (event: ClipboardEvent): void => {
+	const onPaste = async (event: ClipboardEvent): Promise<void> => {
 		const editor = editorFromEvent(event);
 		if (!editor || event.defaultPrevented || !root.contains(editor)) {
 			return;
@@ -181,12 +183,35 @@ export function attachInlineRichPaste(
 		const data = event.clipboardData;
 		const element = options.getEditingElement();
 		const format = plain ? 'keep-text-only' : (options.getFormat?.() ?? 'keep-source-formatting');
-		const result = resolveInlineRichPaste(
-			editor,
-			element,
-			data?.getData('text/html') ?? '',
-			format,
-		);
+		const request = ++generation;
+		let html = data?.getData('text/html') ?? '';
+		let text = data?.getData('text/plain') ?? '';
+		const rtf = clipboardRtf(data, html, text, format === 'keep-text-only');
+		if (rtf) {
+			const selection = editor.ownerDocument.defaultView?.getSelection();
+			const anchor = selection?.anchorNode;
+			const focus = selection?.focusNode;
+			const start = selection?.anchorOffset;
+			const end = selection?.focusOffset;
+			const before = readEditableText(editor);
+			({ html, text } = await rtf);
+			// A slow converter must never paste into a later selection.
+			if (
+				request !== generation ||
+				!editor.isConnected ||
+				!root.contains(editor) ||
+				options.getEditingElement() !== element ||
+				!selection ||
+				!editor.contains(anchor ?? null) ||
+				selection.anchorNode !== anchor ||
+				selection.focusNode !== focus ||
+				selection.anchorOffset !== start ||
+				selection.focusOffset !== end ||
+				readEditableText(editor) !== before
+			)
+				return;
+		}
+		const result = resolveInlineRichPaste(editor, element, html, format);
 		if (result) {
 			// Leave the editor the ordinary way first: its blur commits the draft (which the
 			// result already contains) now, so no blur fired later by unmounting the focused
@@ -205,7 +230,6 @@ export function attachInlineRichPaste(
 			setTimeout(reopen, 0);
 			return;
 		}
-		const text = data?.getData('text/plain') ?? '';
 		if (text) {
 			insertInlineEditorText(editor.ownerDocument, text.replace(/\r\n?/g, '\n'));
 		}
@@ -213,6 +237,7 @@ export function attachInlineRichPaste(
 	root.addEventListener('keydown', onKeyDown, true);
 	root.addEventListener('paste', onPaste);
 	return () => {
+		++generation;
 		root.removeEventListener('keydown', onKeyDown, true);
 		root.removeEventListener('paste', onPaste);
 	};

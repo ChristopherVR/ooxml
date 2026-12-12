@@ -133,6 +133,7 @@ export function useIOHandlers(input: UseIOHandlersInput): IOHandlersResult {
 		customProperties: state.customProperties,
 		tagCollections: state.tagCollections,
 		notesMaster: state.notesMaster,
+		notesCanvasSize: state.notesCanvasSize,
 		handoutMaster: state.handoutMaster,
 		theme: state.theme,
 		canvasSize,

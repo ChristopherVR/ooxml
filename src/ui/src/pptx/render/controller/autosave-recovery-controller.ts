@@ -19,17 +19,16 @@
 
 import type { DocumentStorage } from 'ooxml-core/embedding';
 
+import { hostRecoveryStore } from '../autosave-host-store';
+import { clearAutosaveRecoveryAcknowledgement } from '../autosave-recovery-acknowledgement';
 import {
-	acceptAutosaveRecovery,
+	AutosaveRecoveryChanged,
+	restoreAutosaveVersion,
 	discardAutosaveRecovery,
 	probeAutosaveRecovery,
 	shouldProbeAutosaveRecovery,
 } from '../autosave-recovery';
 import type { AutosaveRecoveryOffer, AutosaveRecoveryPrompt } from '../autosave-recovery';
-import {
-	acknowledgeAutosaveRecovery,
-	clearAutosaveRecoveryAcknowledgement,
-} from '../autosave-recovery-acknowledgement';
 import type { AutosaveRecord } from '../autosave-store';
 import type { PptxController } from './controller';
 import { createControllerStore } from './controller';
@@ -50,6 +49,8 @@ export interface AutosaveRecoveryCheckInput {
 	readonly loading: boolean;
 	readonly error: string | null | undefined;
 	readonly slideCount: number;
+	/** Includes uncommitted text and document VBA edits. */
+	readonly dirty?: boolean | undefined;
 	/** The host ceiling alone (`autosave !== false`), not the user's toggle. */
 	readonly autosaveAllowed: boolean;
 	/** Changes with each loaded deck; the probe runs once per key. */
@@ -97,8 +98,12 @@ export function createAutosaveRecoveryController(
 	const discardRecord = deps.discardRecord ?? discardAutosaveRecovery;
 	let record: AutosaveRecord | null = null;
 	let checkedKey: unknown = NEVER;
+	let checkedPath: string | undefined;
+	let checkedStorage: DocumentStorage | undefined;
+	let lastInput: AutosaveRecoveryCheckInput | undefined;
 	let probeSeq = 0;
 	let restoring = false;
+	let accepted: { key: string; timestamp: number; loading: boolean } | undefined;
 	let actionPending = false;
 	let destroyed = false;
 
@@ -118,19 +123,57 @@ export function createAutosaveRecoveryController(
 		set({ prompt: null });
 	};
 
-	return {
+	const controller: AutosaveRecoveryController = {
 		getSnapshot: store.getSnapshot,
 		subscribe: store.subscribe,
 		check(input) {
 			if (destroyed) {
 				return;
 			}
-			if (restoring) {
+			lastInput = input;
+			const storage = deps.getStorage?.();
+			const sameStore = hostRecoveryStore(storage) === hostRecoveryStore(checkedStorage);
+			// State-driven bindings return from load() when they set the source.
+			// A failed parse arrives later through the loader's error state.
+			if (accepted) {
+				if (!sameStore || accepted.key !== input.filePath) accepted = undefined;
+				else if (input.error) {
+					clearAutosaveRecoveryAcknowledgement(accepted, storage);
+					accepted = undefined;
+				} else if (input.loading) accepted.loading = true;
+				else if (accepted.loading || input.dirty) accepted = undefined;
+			}
+			if (input.dirty && !input.loading && !input.error) {
+				// Invalidate a late probe and leave the snapshot in Version History.
+				// A subsequent manual save is not a new load of this presentation.
+				++probeSeq;
+				checkedKey = input.loadKey;
+				checkedPath = input.filePath;
+				checkedStorage = storage;
+				if (record) dismiss();
+				return;
+			}
+			if (restoring && checkedPath === input.filePath && sameStore) {
 				// The restore's own load is not a deck to offer the snapshot for again.
 				checkedKey = input.loadKey;
 				return;
 			}
 			const filePath = input.filePath;
+			if (
+				!sameStore ||
+				checkedPath !== filePath ||
+				!Object.is(input.loadKey, checkedKey) ||
+				input.loading ||
+				input.error ||
+				!input.autosaveAllowed ||
+				!input.slideCount
+			) {
+				++probeSeq;
+				checkedKey = NEVER;
+				checkedPath = filePath;
+				checkedStorage = storage;
+				if (record) dismiss();
+			}
 			if (
 				!filePath ||
 				!shouldProbeAutosaveRecovery({
@@ -146,34 +189,44 @@ export function createAutosaveRecoveryController(
 			}
 			checkedKey = input.loadKey;
 			const seq = ++probeSeq;
-			void probe(filePath, (deps.now ?? Date.now)(), input.fileName, deps.getStorage?.()).then(
-				(offer) => {
-					// A newer load probed while this one was answering: its answer owns the prompt.
-					if (destroyed || seq !== probeSeq || !offer) {
-						return;
-					}
-					record = offer.record;
-					set({ prompt: offer.prompt });
-					deps.onOffered?.(offer.record);
-				},
-			);
+			void probe(filePath, (deps.now ?? Date.now)(), input.fileName, storage).then((offer) => {
+				// A newer load probed while this one was answering: its answer owns the prompt.
+				if (
+					destroyed ||
+					seq !== probeSeq ||
+					!offer ||
+					offer.record.key !== filePath ||
+					hostRecoveryStore(storage) !== hostRecoveryStore(deps.getStorage?.())
+				) {
+					return;
+				}
+				record = offer.record;
+				set({ prompt: offer.prompt });
+				deps.onOffered?.(offer.record);
+			});
 		},
 		async restore() {
 			if (actionPending) {
 				return;
 			}
 			const found = record;
+			const storage = checkedStorage;
 			dismiss();
-			if (!found) {
+			if (
+				destroyed ||
+				!found ||
+				hostRecoveryStore(storage) !== hostRecoveryStore(deps.getStorage?.())
+			) {
 				return;
 			}
 			actionPending = true;
 			restoring = true;
-			acknowledgeAutosaveRecovery(found);
+			accepted = { key: found.key, timestamp: found.timestamp, loading: false };
 			try {
-				await deps.load(acceptAutosaveRecovery(found));
+				await restoreAutosaveVersion(found, storage, (bytes) => deps.load(bytes));
 			} catch (error) {
-				clearAutosaveRecoveryAcknowledgement(found);
+				accepted = undefined;
+				checkedKey = NEVER;
 				throw error;
 			} finally {
 				restoring = false;
@@ -185,19 +238,28 @@ export function createAutosaveRecoveryController(
 				return;
 			}
 			const found = record;
-			if (!found) {
+			if (
+				destroyed ||
+				!found ||
+				hostRecoveryStore(checkedStorage) !== hostRecoveryStore(deps.getStorage?.())
+			) {
 				dismiss();
 				return;
 			}
+			const storage = checkedStorage;
 			actionPending = true;
 			set({ discarding: true });
 			try {
-				await discardRecord(found, deps.getStorage?.());
+				await discardRecord(found, storage);
 				if (record === found) {
 					dismiss();
 				}
-			} catch {
-				// Leave the prompt open so a failed discard can be retried.
+			} catch (error) {
+				// A storage error can be retried. A replacement needs its own decision.
+				if (error instanceof AutosaveRecoveryChanged && record === found && lastInput) {
+					checkedKey = NEVER;
+					controller.check(lastInput);
+				}
 			} finally {
 				actionPending = false;
 				set({ discarding: false });
@@ -206,6 +268,8 @@ export function createAutosaveRecoveryController(
 		dismiss,
 		destroy() {
 			destroyed = true;
+			record = null;
 		},
 	};
+	return controller;
 }

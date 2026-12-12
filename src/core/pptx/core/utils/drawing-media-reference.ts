@@ -25,6 +25,17 @@ export interface ParsedDrawingMediaReference {
 	rawXml: XmlObject;
 }
 
+export function getMediaReferenceContainer(shape: XmlObject | undefined): XmlObject | undefined {
+	if (!shape) {
+		return undefined;
+	}
+	const nvPr = (shape['p:nvPicPr'] as XmlObject | undefined)?.['p:nvPr'] as XmlObject | undefined;
+	if (nvPr) {
+		return nvPr;
+	}
+	return (shape['a:graphic'] as XmlObject | undefined)?.['a:graphicData'] as XmlObject | undefined;
+}
+
 export function parseDrawingMediaReference(
 	container: XmlObject | undefined,
 	externalRelIds?: ReadonlySet<string>,

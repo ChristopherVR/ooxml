@@ -3,6 +3,7 @@ import { partRelsPath } from '../../utils/part-rels-path';
 import { stripParentDirSegments } from '../../utils/strip-parent-dir-segments';
 import { xmlAttr, xmlChild, xmlPath } from '../../utils/xml-access';
 import { partFileToken } from './master-part-tags';
+import { recordRelationshipSource } from './element-relationship-ids';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeAuxiliaryMasterElements';
 import type { PlaceholderInfo } from './PptxHandlerRuntimeTypes';
 
@@ -262,6 +263,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// Restore colour map override only after master shapes have been parsed.
 			this.currentSlideClrMapOverride = prevClrMapOverride;
 
+			// A promoted inherited element must still resolve its original relationships.
+			recordRelationshipSource(elements, layoutPath, true);
 			const allElements = [...masterElements, ...elements];
 
 			// These objects are handed to EVERY slide on this layout and share one

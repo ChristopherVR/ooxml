@@ -3,7 +3,7 @@
  * collaboration stack.
  *
  * Large binary element fields (media/OLE/3D-model payloads) are synced once
- * via a separate `pptx:assets` Y.Map keyed by `${elementId}:${fieldName}`,
+ * via a separate `pptx:assets` Y.Map keyed by slide, element and field,
  * instead of being re-embedded as base64 inside every element write. This
  * avoids re-transmitting multi-MB payloads on every unrelated edit to the
  * same element: `writeAssetFields` only touches the assets map when the
@@ -72,8 +72,12 @@ export function isAssetVersionKey(key: string): boolean {
 	return ASSET_ELEMENT_FIELDS.has(key.slice(0, -ASSET_VERSION_SUFFIX.length));
 }
 
-export function assetKey(elementId: string, fieldName: string): string {
-	return `${elementId}:${fieldName}`;
+export function assetKey(elementId: string, fieldName: string, slideId?: string): string {
+	// Shape ids are local to a slide. A tuple also distinguishes ids containing
+	// separators, and cannot collide with a legacy key ending in ":field".
+	return slideId === undefined
+		? `${elementId}:${fieldName}`
+		: JSON.stringify([slideId, elementId, fieldName]);
 }
 
 export function getAssetsMap(ydoc: YDocLike): YMapLike {
@@ -98,12 +102,13 @@ export function writeAssetFields(
 	rec: Record<string, unknown>,
 	ymap: YMapLike,
 	assets: YMapLike,
+	slideId?: string,
 ): void {
 	for (const field of ASSET_ELEMENT_FIELDS) {
 		// A page-local URL is written as its media token (collaboration-media-token.ts).
 		const value = sharedValue(rec[field]);
 		if (typeof value === 'string' && value.length > 0) {
-			const key = assetKey(elementId, field);
+			const key = assetKey(elementId, field, slideId);
 			if (assets.get(key) !== value) {
 				assets.set(key, value);
 			}
@@ -123,12 +128,13 @@ export function reconcileAssetFields(
 	rec: Record<string, unknown>,
 	ymap: YMapLike,
 	assets: YMapLike,
+	slideId?: string,
 ): void {
 	for (const field of ASSET_ELEMENT_FIELDS) {
 		const refKey = ASSET_REF_KEYS[field];
 		const value = sharedValue(rec[field]);
 		if (typeof value === 'string' && value.length > 0) {
-			const key = assetKey(elementId, field);
+			const key = assetKey(elementId, field, slideId);
 			if (assets.get(key) !== value) {
 				assets.set(key, value);
 				// The payload changed for an existing element. When the ref key is
@@ -146,7 +152,9 @@ export function reconcileAssetFields(
 			const existingRef = ymap.get(refKey);
 			if (typeof existingRef === 'string') {
 				ymap.delete(refKey);
-				assets.delete(existingRef);
+				// Another slide may still reference a legacy entry. Never remove
+				// someone else's data via a stale pointer in a moved shape.
+				if (existingRef === assetKey(elementId, field, slideId)) assets.delete(existingRef);
 			}
 		}
 	}

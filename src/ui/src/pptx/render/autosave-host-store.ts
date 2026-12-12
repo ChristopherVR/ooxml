@@ -16,6 +16,8 @@ import {
 /** A stored recovery snapshot (the IndexedDB record shape). */
 export interface AutosaveRecord {
 	key: string;
+	/** Local session that made the snapshot, when known. Never sent to host storage. */
+	tabId?: string;
 	data: Uint8Array;
 	timestamp: number;
 	size: number;

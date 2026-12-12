@@ -12,7 +12,12 @@
 
 import { ChangeDetectionStrategy, Component, effect, input, output, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { formatVersionTimestamp, formatRelativeTime } from 'ooxml-ui/pptx';
+import {
+	formatVersionTimestamp,
+	formatRelativeTime,
+	restoreAutosaveVersion,
+	type DocumentStorage,
+} from 'ooxml-ui/pptx';
 
 import { deleteVersion, formatFileSize, getVersions } from './version-history-helpers';
 import type { RecoveryVersion } from './version-history-helpers';
@@ -227,6 +232,8 @@ export class VersionHistoryPanelComponent {
 
 	/** The current file's key into the recovery store. */
 	readonly filePath = input<string | undefined>(undefined);
+	readonly storage = input<DocumentStorage | undefined>(undefined);
+	private request = 0;
 
 	/** Fired when the panel is dismissed. */
 	readonly close = output<void>();
@@ -249,44 +256,58 @@ export class VersionHistoryPanelComponent {
 		effect(() => {
 			if (this.open()) {
 				void this.fetchVersions();
+			} else {
+				++this.request;
+				this.versions.set([]);
 			}
 		});
 	}
 
 	private async fetchVersions(): Promise<void> {
+		const request = ++this.request;
 		const path = this.filePath();
+		const storage = this.storage();
+		this.versions.set([]);
 		if (!path) {
+			this.loading.set(false);
 			return;
 		}
 		this.loading.set(true);
 		try {
-			const result = await getVersions(path);
-			this.versions.set(result);
-		} catch {
-			this.versions.set([]);
+			const result = await getVersions(path, storage);
+			if (request === this.request) this.versions.set(result);
 		} finally {
-			this.loading.set(false);
+			if (request === this.request) this.loading.set(false);
 		}
 	}
 
-	onRestore(version: RecoveryVersion): void {
+	async onRestore(version: RecoveryVersion): Promise<void> {
+		if (this.deletingKey() || !this.versions().includes(version) || this.filePath() !== version.key)
+			return;
 		this.restoringKey.set(version.key);
 		try {
-			if (version.data) {
-				this.restore.emit(version.data);
-				this.close.emit();
-			}
+			await restoreAutosaveVersion(version, this.storage(), (bytes) => this.restore.emit(bytes));
+			this.close.emit();
 		} finally {
 			this.restoringKey.set(null);
 		}
 	}
 
 	onDelete(version: RecoveryVersion): void {
+		if (
+			this.restoringKey() ||
+			!this.versions().includes(version) ||
+			this.filePath() !== version.key
+		)
+			return;
+		const request = this.request;
 		this.deletingKey.set(version.key);
 		void (async () => {
 			try {
-				await deleteVersion(version.key);
-				await this.fetchVersions();
+				await deleteVersion(version.key, this.storage(), version);
+				if (request === this.request) await this.fetchVersions();
+			} catch {
+				// Leave the version visible for retry.
 			} finally {
 				this.deletingKey.set(null);
 			}

@@ -1,7 +1,9 @@
-import type { ImagePptxElement } from 'ooxml-core/pptx';
+import type { ImagePptxElement, TextPptxElement } from 'ooxml-core/pptx';
 
 import type { CanvasSize } from '../types';
 import { createImageElementFromFile } from './image-file-insertion';
+import { clipboardTextBox } from './canvas-text-paste';
+import { clipboardRtf } from '../../files/clipboard-rtf';
 
 /** A currently editable slide. Return null while loading or outside canvas editing. */
 export interface EditorImagePasteTarget {
@@ -15,6 +17,8 @@ export interface EditorImagePasteOptions {
 	getTarget(): EditorImagePasteTarget | null;
 	/** Use the normal editor command so selection, dirty state and Undo stay consistent. */
 	insertElement(element: ImagePptxElement): void;
+	/** A native HTML or text paste outside an inline editor creates a text box. */
+	insertTextBox?(element: TextPptxElement): void;
 }
 
 const ROOT_ATTRIBUTE = 'data-pptx-image-paste-root';
@@ -99,7 +103,14 @@ export function attachEditorImagePaste(
 		}
 	};
 
+	let plainNext = false;
+	const onKeyDown = (event: KeyboardEvent): void => {
+		plainNext =
+			(event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'v';
+	};
 	const onPaste = (event: ClipboardEvent): void => {
+		const textOnly = plainNext;
+		plainNext = false;
 		const canvas = options.getCanvas();
 		if (
 			disposed ||
@@ -124,6 +135,31 @@ export function attachEditorImagePaste(
 		}
 		const { documentId, slideId } = target;
 		const file = imageFile(event.clipboardData);
+		if (options.insertTextBox && event.clipboardData) {
+			const html = event.clipboardData.getData('text/html');
+			const plain = !file || textOnly ? event.clipboardData.getData('text/plain') : '';
+			const rtf = !file && clipboardRtf(event.clipboardData, html, plain, textOnly);
+			if (rtf) {
+				event.preventDefault();
+				const abort = new AbortController();
+				pending.add(abort);
+				void rtf.then((content) => {
+					pending.delete(abort);
+					if (disposed || abort.signal.aborted || !root.isConnected) return;
+					const current = options.getTarget();
+					if (current?.documentId !== documentId || current.slideId !== slideId) return;
+					const box = clipboardTextBox(content.html, content.text, current.canvasSize, textOnly);
+					if (box) options.insertTextBox?.(box);
+				});
+				return;
+			}
+			const box = clipboardTextBox(html, plain, target.canvasSize, textOnly);
+			if (box) {
+				event.preventDefault();
+				options.insertTextBox(box);
+				return;
+			}
+		}
 		if (!file || file.size === 0) {
 			return;
 		}
@@ -142,6 +178,7 @@ export function attachEditorImagePaste(
 			return undefined;
 		});
 	};
+	root.addEventListener('keydown', onKeyDown, true);
 	root.addEventListener('paste', onPaste);
 	root.addEventListener('pointerdown', onPointerDown, true);
 	root.addEventListener('focusin', onFocusIn);
@@ -150,6 +187,7 @@ export function attachEditorImagePaste(
 			return;
 		}
 		disposed = true;
+		root.removeEventListener('keydown', onKeyDown, true);
 		root.removeEventListener('paste', onPaste);
 		root.removeEventListener('pointerdown', onPointerDown, true);
 		root.removeEventListener('focusin', onFocusIn);

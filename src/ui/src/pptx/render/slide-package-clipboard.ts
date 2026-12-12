@@ -7,9 +7,12 @@ import {
 	serializeSlidePackageClipboard,
 } from 'ooxml-core/pptx';
 import { cloneSlide } from './clone';
+import { clipboardTextFormats, writeClipboardFormats } from './clipboard-text-formats';
+import { recoverySnapshotIntent, saveDeckWithPassword } from './deck-save-encryption';
+import { presentationCopies, presentationProjects } from './vba-save';
 import { clearInPageSlidePackage, storeInPageSlidePackage } from './slide-package-page-store';
 import { readSlidePackage, writeSystemPreview } from './slide-package-transport';
-import { collectElementText } from './slide-search';
+import { presentationClipboardPreview } from 'ooxml-core/pptx/ui';
 import { buildSaveSlides, partitionTemplateElements } from './template-editing';
 import {
 	collectMediaElements,
@@ -66,14 +69,19 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 	): Promise<void> {
 		const before = snapshot();
 		if (before.editable === false) throw new Error('Presentation is read-only');
+		const project = presentationProjects.get(before.handler);
+		const revision = project?.revision;
 		pending = true;
 		let handler: Handler | undefined,
 			committed = false;
 		const urls: string[] = [];
 		try {
 			const source = await getSource();
-			const destination = await before.handler.save(
+			const destination = await saveDeckWithPassword(
+				before.handler,
 				buildSaveSlides(before.slides, before.templateElementsBySlideId).map(cloneSlide),
+				undefined,
+				recoverySnapshotIntent(),
 			);
 			const imported = await importSlidePackage(destination, source, {
 				insertAt,
@@ -85,7 +93,11 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 					imported.bytes.byteOffset,
 					imported.bytes.byteOffset + imported.bytes.byteLength,
 				) as ArrayBuffer,
-				{ eagerDecodeImages: true, allowExternalImages: before.allowExternalImages ?? false },
+				{
+					eagerDecodeImages: true,
+					allowExternalImages: before.allowExternalImages ?? false,
+					recoveryCopy: presentationCopies.has(destination),
+				},
 			);
 			data.slides = await resolveTableCellImageUrls(data.slides, (path) =>
 				handler!.getImageData(path),
@@ -108,6 +120,8 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 			const current = host.getSnapshot();
 			if (
 				disposed ||
+				project !== presentationProjects.get(before.handler) ||
+				revision !== project?.revision ||
 				current?.editable === false ||
 				current?.handler !== before.handler ||
 				current?.templateElementsBySlideId !== before.templateElementsBySlideId ||
@@ -115,6 +129,9 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 			)
 				throw new Error('Presentation changed while importing slides. Try again');
 			const partition = partitionTemplateElements(data.slides);
+			// Only a replacement built from the live destination may inherit its
+			// project session. The copied slides never supply the VBA project.
+			if (project) presentationProjects.set(handler, project);
 			host.commit({
 				handler,
 				data,
@@ -129,6 +146,7 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 		} finally {
 			pending = false;
 			if (!committed) {
+				if (handler) presentationProjects.delete(handler);
 				handler?.dispose();
 				for (const url of urls) URL.revokeObjectURL(url);
 			}
@@ -153,24 +171,39 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 					.then((bytes) => createSlideClipboardPackage(bytes, indexes))
 					.then(serializeSlidePackageClipboard);
 				const preview = indexes
-					.map(
-						(index) =>
-							slides[index]?.elements.map(collectElementText).filter(Boolean).join('\n') ?? '',
-					)
+					.map((index) => presentationClipboardPreview(slides[index]?.elements ?? []))
 					.join('\n\n');
 				const canWriteItems = typeof ClipboardItem !== 'undefined' && !!clipboard?.write;
+				const rich =
+					canWriteItems && preview
+						? clipboardTextFormats(
+								ClipboardItem,
+								indexes.map((i) => slides[i]?.elements ?? []),
+							)
+						: {};
+				const first = indexes[0]!;
+				const render = host.renderSlidePng?.bind(host);
 				const picture =
-					canWriteItems && host.renderSlidePng && (ClipboardItem.supports?.('image/png') ?? true)
-						? host
-								.renderSlidePng(indexes[0] as number)
-								.then((png) => (png ? png : Promise.reject(new Error('No slide picture'))))
+					canWriteItems &&
+					(ClipboardItem.supports?.('image/png') ?? true) &&
+					(render ||
+						(typeof Image !== 'undefined' && typeof before.handler.exportSlides === 'function'))
+						? (async () => {
+								const png = render
+									? await render(first)
+									: await (
+											await import('../export/slide-clipboard-picture')
+										).slideClipboardPicture(before.handler, slides, first);
+								if (!png) throw new Error('No slide picture');
+								return png;
+							})()
 						: undefined;
 				picture?.catch(() => undefined);
 				if (!canWriteItems || ClipboardItem.supports?.(SLIDE_PACKAGE_CLIPBOARD_MIME) !== true) {
 					// Safari and iPadOS have no custom clipboard formats: keep the package in the page so
 					// slides still paste between decks here, and give other applications the text and
 					// picture. The system write starts synchronously, inside the user's gesture.
-					const system = writeSystemPreview(clipboard, canWriteItems, preview, picture);
+					const system = writeSystemPreview(clipboard, canWriteItems, preview, picture, rich);
 					storeInPageSlidePackage({ text: await text, preview });
 					await system;
 					return;
@@ -182,16 +215,16 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 					[SLIDE_PACKAGE_CLIPBOARD_MIME]: blob,
 					'text/plain': new Blob([preview], { type: 'text/plain' }),
 				};
-				if (picture) formats['image/png'] = picture;
-				const write = clipboard!.write([new ClipboardItem(formats)]);
+				blob.catch(() => undefined);
+				const write = writeClipboardFormats(
+					(data) => clipboard!.write([new ClipboardItem(data)]),
+					formats,
+					rich,
+					picture,
+				);
 				const settled = await Promise.allSettled([write, text]);
 				if (settled[1]?.status === 'rejected') throw settled[1].reason;
-				if (settled[0]?.status === 'rejected') {
-					if (!picture) throw settled[0].reason;
-					// The picture failed: the package and its text still go to the clipboard.
-					delete formats['image/png'];
-					await clipboard!.write([new ClipboardItem(formats)]);
-				}
+				if (settled[0]?.status === 'rejected') throw settled[0].reason;
 				storeInPageSlidePackage({ text: await text, preview });
 			} catch (error) {
 				clearInPageSlidePackage();

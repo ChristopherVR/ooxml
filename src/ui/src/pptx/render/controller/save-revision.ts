@@ -29,6 +29,7 @@
  */
 
 import { autosaveSnapshotMark, autosaveSourcesChanged } from '../autosave-tick';
+import { presentationCopies } from '../vba-save';
 import type { AutosaveSnapshotMark } from '../autosave-tick';
 
 /** Serialised bytes together with the revision they were taken at. */
@@ -37,6 +38,8 @@ export interface PptxSaveSnapshot {
 	readonly revision: number;
 	/** The presentation as `.pptx` bytes. */
 	readonly content: Uint8Array;
+	/** Persist separately when the export omits source features or a signature. */
+	readonly keepOriginal?: boolean;
 }
 
 /** What `acknowledgeSave` did with a revision. */
@@ -102,7 +105,11 @@ export function createSaveRevisionController(
 			// Read before serialising: an edit made while the bytes are produced is newer.
 			const at = observe();
 			const content = await deps.serialize();
-			return { revision: at, content };
+			return {
+				revision: at,
+				content,
+				...(presentationCopies.has(content) && { keepOriginal: true }),
+			};
 		},
 		acknowledge(acknowledged) {
 			const current = observe();

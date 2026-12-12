@@ -84,6 +84,7 @@ export interface ExportPdfOptions {
 	/** Explicit 0-based slide indexes (the current slide); overrides `from`/`to` (vector export). */
 	slideIndexes?: readonly number[];
 	orderedSlideIndexes?: readonly number[];
+	publication?: import('ooxml-ui/pptx').PdfSlideSelection['publication'];
 	/** `pictures` writes one image per slide (the compatibility export); default from the options. */
 	mode?: PdfExportSettings['mode'];
 	/** Told what the vector PDF approximated (effects drawn as pictures, substituted fonts). */
@@ -145,7 +146,7 @@ export function useExport(options: UseExportOptions): UseExportResult {
 		const reporters = [opts.onReport, options.onReport].filter(
 			(report): report is (result: VectorPdfExportResult) => void => report !== undefined,
 		);
-		if (mode === 'vector' && options.mountSlide) {
+		if ((mode === 'vector' || opts.publication?.pictures) && options.mountSlide) {
 			exporting.value = true;
 			try {
 				const baseName = resolveBaseName(options.fileName);
@@ -165,6 +166,7 @@ export function useExport(options: UseExportOptions): UseExportResult {
 						...(opts.to !== undefined ? { to: opts.to } : {}),
 						...(opts.slideIndexes ? { slideIndexes: opts.slideIndexes } : {}),
 						...(opts.orderedSlideIndexes ? { orderedSlideIndexes: opts.orderedSlideIndexes } : {}),
+						...(opts.publication ? { publication: opts.publication } : {}),
 						...(signal ? { signal } : {}),
 						...(onProgress ? { onProgress } : {}),
 					},

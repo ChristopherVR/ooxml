@@ -25,6 +25,7 @@
 
 import type { PptxHandler, PptxSlide } from 'ooxml-core/pptx';
 import { detectFileFormat } from 'ooxml-core/pptx';
+import { captureVbaOptions } from '../../../opc/vba-sign';
 
 /**
  * The slice of `PptxHandler` a deck save needs. Bindings pass the live handler;
@@ -34,6 +35,13 @@ export type DeckSaveSerializer = Pick<PptxHandler, 'save' | 'saveEncrypted'>;
 
 /** The save options `PptxHandler.save` accepts (format, docProps, masters, ...). */
 export type DeckSaveOptions = NonNullable<Parameters<PptxHandler['save']>[1]>;
+
+/** Capture the export choice and any binary replacement before waiting on the editor. */
+export function captureDeckSaveOptions(
+	options: DeckSaveOptions | undefined,
+): DeckSaveOptions | undefined {
+	return options && captureVbaOptions(options);
+}
 
 /**
  * Why the deck is being serialised, which is a separate question from whether

@@ -429,6 +429,8 @@ export interface MediaPptxElement extends PptxElementBase {
 	type: 'media';
 	mediaType?: PptxMediaType | undefined;
 	mediaPath?: string | undefined;
+	/** The modern clip may differ from its DrawingML compatibility version. */
+	embeddedMediaPath?: string | undefined;
 	mediaData?: string | undefined;
 	mediaMimeType?: string | undefined;
 	mediaReferenceKind?: PptxMediaReferenceKind | undefined;

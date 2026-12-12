@@ -3,8 +3,16 @@
 	import Download from '@lucide/svelte/icons/download';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import X from '@lucide/svelte/icons/x';
-	import { deleteAutosaveSnapshot, formatBackstageSize, formatRelativeTime, formatVersionTimestamp, getAutosaveSnapshot } from 'ooxml-ui/pptx';
-import type { AutosaveRecord, DocumentStorage } from 'ooxml-ui/pptx';
+	import {
+		deleteAutosaveSnapshot,
+		formatRecoverySize as formatBackstageSize,
+		formatRelativeTime,
+		formatVersionTimestamp,
+		getRecoveryVersions,
+		restoreAutosaveVersion,
+		type AutosaveRecord,
+		type DocumentStorage,
+	} from 'ooxml-ui/pptx';
 	import { useTranslator } from '../../i18n/context';
 
 	const { filePath, storage, onclose, onrestore }: { filePath?: string; storage?: DocumentStorage; onclose: () => void; onrestore: (data: Uint8Array) => void | Promise<void> } = $props();
@@ -12,22 +20,29 @@ import type { AutosaveRecord, DocumentStorage } from 'ooxml-ui/pptx';
 	let version = $state<AutosaveRecord>();
 	let loading = $state(true);
 	let busy = $state(false);
+	let refresh = $state(0);
 
 	$effect(() => {
+		void refresh;
+		let active = true;
 		loading = true;
-		void (filePath ? getAutosaveSnapshot(filePath, storage) : Promise.resolve(undefined)).then((record) => {
+		version = undefined;
+		void (filePath ? getRecoveryVersions(filePath, storage) : Promise.resolve([])).then(([record]) => {
+			if (!active) return;
 			version = record;
 			loading = false;
 			return record;
 		});
+		return () => { active = false; };
 	});
 
 	async function restore(): Promise<void> {
 		if (!version) {return;}
 		busy = true;
 		try {
-			await onrestore(version.data);
-			onclose();
+			const shown = version;
+			await restoreAutosaveVersion(shown, storage, onrestore);
+			if (version === shown) onclose();
 		} finally {
 			busy = false;
 		}
@@ -37,8 +52,9 @@ import type { AutosaveRecord, DocumentStorage } from 'ooxml-ui/pptx';
 		if (!version) {return;}
 		busy = true;
 		try {
-			await deleteAutosaveSnapshot(version.key, storage);
-			version = undefined;
+			const shown = version;
+			await deleteAutosaveSnapshot(shown.key, storage, shown);
+			if (version === shown) refresh++;
 		} catch {
 			// Keep the entry visible so deletion can be retried.
 		} finally {

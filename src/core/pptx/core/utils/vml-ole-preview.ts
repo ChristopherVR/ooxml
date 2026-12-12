@@ -51,6 +51,7 @@ function readImageDataRelationshipId(imageData: XmlObject): string | undefined {
 function scanForVmlImageDataRelationshipId(
 	node: XmlObject | undefined,
 	depth: number,
+	replace?: string,
 ): string | undefined {
 	if (!node || depth > MAX_SCAN_DEPTH) {
 		return undefined;
@@ -61,6 +62,10 @@ function scanForVmlImageDataRelationshipId(
 		for (const candidate of ensureArrayLike(directImageData)) {
 			const relId = readImageDataRelationshipId(candidate);
 			if (relId) {
+				if (replace) {
+					if (candidate['@_r:id']) candidate['@_r:id'] = replace;
+					if (candidate['@_o:relid']) candidate['@_o:relid'] = replace;
+				}
 				return relId;
 			}
 		}
@@ -74,7 +79,7 @@ function scanForVmlImageDataRelationshipId(
 			continue;
 		}
 		for (const child of ensureArrayLike(value as XmlObject | XmlObject[])) {
-			const relId = scanForVmlImageDataRelationshipId(child, depth + 1);
+			const relId = scanForVmlImageDataRelationshipId(child, depth + 1, replace);
 			if (relId) {
 				return relId;
 			}
@@ -82,6 +87,11 @@ function scanForVmlImageDataRelationshipId(
 	}
 
 	return undefined;
+}
+
+/** Rebind the preview within one OLE branch, preserving the original attribute spelling. */
+export function rebindVmlOlePreview(node: XmlObject, relationshipId: string): void {
+	scanForVmlImageDataRelationshipId(node, 0, relationshipId);
 }
 
 /**

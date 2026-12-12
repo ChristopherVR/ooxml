@@ -23,11 +23,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const tooltipAttr = String(hlinkNode['@_tooltip'] || '').trim();
 		const highlightClickAttr = String(hlinkNode['@_highlightClick'] || '').trim();
 		const endSndAttr = String(hlinkNode['@_endSnd'] || '').trim();
+		const sndNode = hlinkNode['a:snd'] as XmlObject | undefined;
+		const soundRId = String(sndNode?.['@_r:embed'] || sndNode?.['@_r:link'] || '').trim();
 
 		if (
 			rId.length === 0 &&
 			actionAttr.length === 0 &&
 			tooltipAttr.length === 0 &&
+			soundRId.length === 0 &&
 			endSndAttr.length === 0
 		) {
 			return undefined;
@@ -51,10 +54,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			action.endSnd = true;
 		}
 
-		const sndNode = hlinkNode['a:snd'] as XmlObject | undefined;
-		const soundRId = String(sndNode?.['@_r:embed'] || sndNode?.['@_r:link'] || '').trim();
 		if (soundRId.length > 0) {
 			action.soundRId = soundRId;
+			if (!sndNode?.['@_r:embed'] && sndNode?.['@_r:link']) action.soundLinked = true;
 		}
 
 		// Resolve relationship target

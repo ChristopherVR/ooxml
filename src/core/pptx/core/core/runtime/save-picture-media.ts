@@ -1,4 +1,5 @@
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
+import { exportArchive } from './export-archive';
 import { removeContentTypeOverride } from '../../../../opc/package';
 import { partNameKey } from '../../../../opc/part-names';
 import {
@@ -77,8 +78,7 @@ export async function archiveWithEditedPictures(
 		}
 		if (!candidates.size) break;
 	}
-	const output = new JSZip();
-	output.files = Object.assign(Object.create(null), zip.files);
+	const output = exportArchive(zip);
 	for (const [path, rels] of replacements)
 		output.file(path, buildRelationshipsXml(rels), { createFolders: false });
 	for (const name of candidates.values()) {

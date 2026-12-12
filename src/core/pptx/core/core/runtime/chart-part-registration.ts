@@ -117,11 +117,15 @@ export async function rewriteChartRelationship(
 	const tree = deps.parser.parse(xml) as XmlObject;
 	const root = tree['Relationships'] as XmlObject | undefined;
 	const relationships = asArray(root?.['Relationship']);
+	const candidates = relationships.filter(
+		(rel) =>
+			rel['@_TargetMode'] !== 'External' &&
+			/\/chart(?:Ex)?$/u.test(String(rel['@_Type'])) &&
+			resolvePartTarget(slidePath, String(rel['@_Target'] ?? '')) === rewrite.oldPartPath,
+	);
 	const match =
-		relationships.find((rel) => String(rel['@_Id']) === rewrite.relationshipId) ??
-		relationships.find(
-			(rel) => resolvePartTarget(slidePath, String(rel['@_Target'] ?? '')) === rewrite.oldPartPath,
-		);
+		candidates.find((rel) => String(rel['@_Id']) === rewrite.relationshipId) ??
+		(candidates.length === 1 ? candidates[0] : undefined);
 	if (!match || !root) {
 		return undefined;
 	}

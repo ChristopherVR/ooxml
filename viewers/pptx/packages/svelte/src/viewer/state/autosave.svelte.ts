@@ -225,6 +225,10 @@ export class AutosaveController {
 		this.#engine.noteInlineDraft(draft);
 	}
 
+	markVbaEdited(): void {
+		this.#engine.markEdited();
+	}
+
 	/** File > Save landed with no edit in flight: the document is clean (and saved, if autosave runs). */
 	markSaved(): void {
 		this.#engine.markClean({ saved: true });

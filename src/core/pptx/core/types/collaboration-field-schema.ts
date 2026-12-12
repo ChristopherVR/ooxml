@@ -165,6 +165,7 @@ export const ELEMENT_FIELD_KIND: Record<AnyElementKey, CollabFieldKind> = {
 	// MediaPptxElement
 	mediaType: 'scalar',
 	mediaPath: 'scalar',
+	embeddedMediaPath: 'scalar',
 	mediaData: 'asset',
 	mediaMimeType: 'scalar',
 	mediaReferenceKind: 'scalar',

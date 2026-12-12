@@ -198,6 +198,8 @@ export interface PptMasterTextLevel {
 
 /** The parsed deck. */
 export interface PptDeck {
+	/** The live DocumentContainer has a VBAInfoContainer, which may name project storage. */
+	hasVbaInfo?: boolean;
 	widthEmu: number;
 	heightEmu: number;
 	slides: PptSlideModel[];

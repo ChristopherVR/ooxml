@@ -56,6 +56,7 @@ export interface ExportPdfOptions {
 	slideIndexes?: readonly number[];
 	/** Preserve the authored order and repeats of a custom show. */
 	orderedSlideIndexes?: readonly number[];
+	publication?: import('ooxml-ui/pptx').PdfSlideSelection['publication'];
 	/** `pictures` writes one image per slide (the compatibility export); default from the options. */
 	mode?: PdfExportSettings['mode'];
 	/** Told what the vector PDF approximated (effects drawn as pictures, substituted fonts). */
@@ -282,7 +283,7 @@ export function createExportController(deps: ExportControllerDeps): ExportContro
 			mode: deps.mountSlide ? (options.mode ?? defaults.mode) : 'pictures',
 			includeHiddenSlides: options.includeHiddenSlides ?? defaults.includeHiddenSlides,
 		};
-		if (settings.mode === 'vector' && deps.mountSlide) {
+		if ((settings.mode === 'vector' || options.publication?.pictures) && deps.mountSlide) {
 			const mountSlide = deps.mountSlide;
 			return guarded(undefined, async () => {
 				await runPdfExport({
@@ -298,6 +299,7 @@ export function createExportController(deps: ExportControllerDeps): ExportContro
 						...(options.orderedSlideIndexes
 							? { orderedSlideIndexes: options.orderedSlideIndexes }
 							: {}),
+						...(options.publication ? { publication: options.publication } : {}),
 						mountSlide,
 						rasterScale: 2 * (deps.getImageResolutionScale?.() ?? 1),
 						title: capture.baseName,

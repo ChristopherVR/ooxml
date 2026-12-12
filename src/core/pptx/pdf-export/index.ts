@@ -24,6 +24,8 @@ import { selectPptxPdfSlides, type PptxPdfSelection } from './selection';
 import { validatePptxPdfLayout, validatePptxPdfPageSize, writePptxPdfPages } from './write-pages';
 
 export { writePptxPdfPages } from './write-pages';
+export { paintPptxPdfNotes } from './notes-pages';
+export { writePptxPdfOutline } from './outline';
 export type { PptxPdfLayout } from './page-layout';
 export type { PptxPdfSelection } from './selection';
 export type { PptxPdfImageLoader } from './pictures';
@@ -33,6 +35,10 @@ export interface PptxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions
 	slides?: PptxPdfSelection;
 	includeHidden?: boolean;
 	layout?: PptxPdfLayout;
+	/** Include the deck's title, author, subject and keywords in PDF metadata. */
+	documentProperties?: boolean;
+	/** Tag each slide figure and its speaker notes in presentation order. */
+	tagged?: boolean;
 	/** Load an embedded raster part on a selected slide, for example `handler.getMediaArrayBuffer`. */
 	loadImage?: PptxPdfImageLoader;
 	now?: Date;
@@ -176,6 +182,8 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		data,
 		indexes: selected,
 		layout,
+		...(options.documentProperties && data.coreProperties && { properties: data.coreProperties }),
+		...(options.tagged && { tagged: true }),
 		...(options.pdfA && { pdfA: true }),
 		...(options.now && { date: options.now }),
 		async prepareSlide(index) {
@@ -307,9 +315,10 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				}),
 		}),
 		...(notesPainter && {
-			paintNotes: (page, box, index) =>
+			paintNotes: (page, box, index, section) =>
 				notesPainter.paintPptxPdfNotes({
 					page,
+					section,
 					slideBox: box,
 					slide: data.slides[index]!,
 					master: data.notesMaster,

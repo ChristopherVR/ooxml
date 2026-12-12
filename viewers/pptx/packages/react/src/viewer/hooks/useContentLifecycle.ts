@@ -1,3 +1,4 @@
+import { presentationVbaRevision } from 'ooxml-ui/pptx';
 import type {
 	CompatibilityWarningToast,
 	DocumentStorage,
@@ -252,6 +253,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 	// else yet.
 	const getChangeSources = (): readonly unknown[] => [
 		slides,
+		presentationVbaRevision(handlerRef.current),
 		state.templateElementsBySlideId,
 		state.guides,
 		state.headerFooter,

@@ -1,6 +1,7 @@
 import {
 	compatibilityWarningToasts,
 	createProgressiveSlidePreview,
+	isRecoveredPresentation,
 	describeFontEmbedding,
 	partitionTemplateElements,
 	pptxLoadErrorMessage,
@@ -190,6 +191,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 			// The model keeps the deck's linked addresses; the stage decides per viewer what is
 			// fetched (`linkedContent`), so Enable Content only redraws.
 			const loaded = await loadPresentation(buffer, {
+				recoveryCopy: isRecoveredPresentation(source),
 				allowExternalImages: true,
 				limits: options.limits,
 				onSlidesParsed: ({ slides, embeddedFonts }) => startWebfonts(slides, embeddedFonts),

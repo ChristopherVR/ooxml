@@ -253,7 +253,13 @@ export async function parseDeck(streams: PptStreams): Promise<PptDeck> {
 		}
 	}
 
+	// MS-PPT 2.4.4 and 2.4.10. Only a declaration in the live document counts. A project
+	// found in a nested spreadsheet or in an earlier edit does not belong to this presentation.
+	// The record reader does not yet expose the decoded VBAInfoAtom or its project storage.
+	const docInfo = findChild(view, docContainer, RT.List);
+	const hasVbaInfo = docInfo && findChild(view, docInfo, 0x03ff);
 	return {
+		...(hasVbaInfo && { hasVbaInfo: true }),
 		widthEmu,
 		heightEmu,
 		slides,

@@ -1,8 +1,7 @@
 import { XmlObject } from '../../types';
 import type { PptxPresentationProperties } from '../../types';
 import { safeResolveZipPath } from '../../utils/safe-path';
-import { DIGITAL_SIGNATURE_ORIGIN_REL_TYPE } from '../../utils/signature-constants';
-import { getSignaturePathsToStrip } from '../../utils/signature-detection';
+import { stripPackageSignatures } from '../../../../opc/signature/package';
 import { serializePrintProperties, setPresentationPropertiesChild } from './pptx-print-properties';
 import { rebuildShowProperties } from './pptx-show-properties';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveDocumentParts';
@@ -117,54 +116,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		const signatureCount = this.signatureDetection.signatureCount;
 
-		// Collect all entry paths
-		const entryPaths: string[] = [];
-		this.zip.forEach((relativePath) => {
-			entryPaths.push(relativePath);
-		});
-
-		// Remove all _xmlsignatures/ entries
-		const pathsToRemove = getSignaturePathsToStrip(entryPaths);
-		for (const sigPath of pathsToRemove) {
-			this.zip.remove(sigPath);
-		}
-
-		// Remove the digital-signature-origin relationship from _rels/.rels
-		const relsXml = await this.zip.file('_rels/.rels')?.async('string');
-		if (relsXml) {
-			const relsData = this.parser.parse(relsXml) as XmlObject;
-			const relsRoot = (relsData?.Relationships ?? {}) as XmlObject;
-			const relationships = this.ensureArray(relsRoot.Relationship) as XmlObject[];
-
-			const filtered = relationships.filter(
-				(rel) => String(rel?.['@_Type'] || '') !== DIGITAL_SIGNATURE_ORIGIN_REL_TYPE,
-			);
-
-			if (filtered.length !== relationships.length) {
-				relsRoot.Relationship = filtered;
-				relsData.Relationships = relsRoot;
-				this.zip.file('_rels/.rels', this.builder.build(relsData));
-			}
-		}
-
-		// Remove signature content types from [Content_Types].xml
-		const ctXml = await this.zip.file('[Content_Types].xml')?.async('string');
-		if (ctXml) {
-			const ctData = this.parser.parse(ctXml) as XmlObject;
-			const typesRoot = (ctData?.Types ?? {}) as XmlObject;
-			const overrides = this.ensureArray(typesRoot.Override) as XmlObject[];
-
-			const filteredOverrides = overrides.filter((o) => {
-				const partName = String(o?.['@_PartName'] || '');
-				return !partName.startsWith('/_xmlsignatures/');
-			});
-
-			if (filteredOverrides.length !== overrides.length) {
-				typesRoot.Override = filteredOverrides;
-				ctData.Types = typesRoot;
-				this.zip.file('[Content_Types].xml', this.builder.build(ctData));
-			}
-		}
+		await stripPackageSignatures(this.zip);
 
 		// Surface the strip as a typed save-scope warning so callers can prompt
 		// the user or re-sign. Editing any part of a signed OOXML package
@@ -173,9 +125,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.compatibilityService.reportWarning({
 			code: 'SAVE_SIGNATURES_STRIPPED',
 			message:
-				signatureCount === 1
-					? 'A digital signature was removed on save. Editing a signed presentation invalidates its signature; re-sign the file to restore it.'
-					: `${signatureCount} digital signatures were removed on save. Editing a signed presentation invalidates its signatures; re-sign the file to restore them.`,
+				signatureCount === 0
+					? 'Digital signature metadata was removed from the edited presentation. Keep the signed original.'
+					: signatureCount === 1
+						? 'A digital signature was removed on save. Editing a signed presentation invalidates its signature; re-sign the file to restore it.'
+						: `${signatureCount} digital signatures were removed on save. Editing a signed presentation invalidates its signatures; re-sign the file to restore them.`,
 			severity: 'warning',
 			scope: 'save',
 		});

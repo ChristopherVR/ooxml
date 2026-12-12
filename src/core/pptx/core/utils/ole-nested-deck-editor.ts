@@ -16,7 +16,10 @@
  *
  * @module ole-nested-deck-editor
  */
+import { diffText } from '../../../text/text-diff';
+import { editSegmentsText, segmentsPlainText } from '../../editor/render/segments-text-edit';
 import type { PptxHandler } from '../PptxHandler';
+import { isTemplateElementId } from './group-ops';
 import type { PptxElement, PptxSlide, ShapePptxElement, TextPptxElement } from '../types';
 
 /** One text-bearing shape on a nested slide, addressable for editing. */
@@ -34,7 +37,11 @@ export interface OleNestedDeckSlideDetail {
 type TextBearingElement = TextPptxElement | ShapePptxElement;
 
 function isTextBearingElement(el: PptxElement): el is TextBearingElement {
-	return el.type === 'text' || el.type === 'shape';
+	return (el.type === 'text' || el.type === 'shape') && !isTemplateElementId(el.id);
+}
+
+function shapeText(el: TextBearingElement): string {
+	return el.textSegments?.length ? segmentsPlainText(el.textSegments) : (el.text ?? '');
 }
 
 /** Every text-bearing shape on a slide, recursing into groups (document order). */
@@ -74,16 +81,18 @@ function findTextBearingElementById(
 async function loadNestedDeck(
 	pptxBytes: Uint8Array,
 ): Promise<{ handler: PptxHandler; slides: PptxSlide[] } | undefined> {
+	let handler: PptxHandler | undefined;
 	try {
 		// Imported lazily: a static import here closes a cycle (utils barrel ->
 		// this module -> PptxHandler -> runtime save mixins -> utils barrel) that
 		// left `SMART_ART_DEFINITION_PARTS` undefined at module-evaluation time
 		// for any consumer whose import graph entered through the runtime.
 		const { PptxHandler } = await import('../PptxHandler');
-		const handler = new PptxHandler();
-		const data = await handler.load(pptxBytes.buffer.slice(0) as ArrayBuffer);
+		handler = new PptxHandler();
+		const data = await handler.load(new Uint8Array(pptxBytes).buffer);
 		return { handler, slides: data.slides };
 	} catch {
+		handler?.dispose();
 		return undefined;
 	}
 }
@@ -101,13 +110,17 @@ export async function readOleNestedDeckDetail(
 	if (!loaded) {
 		return undefined;
 	}
-	return loaded.slides.map((slide, index) => ({
-		index,
-		elements: collectTextBearingElements(slide.elements).map((el) => ({
-			elementId: el.id,
-			text: el.text ?? '',
-		})),
-	}));
+	try {
+		return loaded.slides.map((slide, index) => ({
+			index,
+			elements: collectTextBearingElements(slide.elements).map((el) => ({
+				elementId: el.id,
+				text: shapeText(el),
+			})),
+		}));
+	} finally {
+		loaded.handler.dispose();
+	}
 }
 
 /**
@@ -120,25 +133,16 @@ export async function readOleNestedDeckDetail(
 export async function readOleNestedDeckFirstSlideTextLines(
 	pptxBytes: Uint8Array,
 ): Promise<string[]> {
-	const loaded = await loadNestedDeck(pptxBytes);
-	const firstSlide = loaded?.slides[0];
-	if (!firstSlide) {
-		return ['Embedded presentation'];
-	}
-	const lines = collectTextBearingElements(firstSlide.elements)
-		.map((el) => el.text?.trim())
-		.filter((text): text is string => Boolean(text));
+	const elements = (await readOleNestedDeckDetail(pptxBytes))?.[0]?.elements ?? [];
+	const lines = elements.map((el) => el.text.trim()).filter(Boolean);
 	return lines.length > 0 ? lines : ['Embedded presentation'];
 }
 
 /**
  * Replace ONE text-bearing shape's plain text (found by slide index +
  * element id, recursing into groups) and re-save the nested deck through
- * its own full `PptxHandler.save` pipeline. Clears any rich `textSegments`
- * on that shape so the plain overwrite is not immediately overridden by
- * stale styled runs, the same rule a plain-text edit anywhere else in this
- * codebase follows. Returns the original bytes unchanged when the slide
- * index is out of range or no such element exists on that slide.
+ * its own save pipeline. Leave atomic fields and equations to the full
+ * editor. A refused edit always returns the original bytes.
  */
 export async function writeOleNestedDeckElementText(
 	pptxBytes: Uint8Array,
@@ -146,18 +150,35 @@ export async function writeOleNestedDeckElementText(
 	elementId: string,
 	text: string,
 ): Promise<Uint8Array> {
+	const loaded = await loadNestedDeck(pptxBytes);
+	if (!loaded) return pptxBytes;
 	try {
-		const loaded = await loadNestedDeck(pptxBytes);
-		const slide = loaded?.slides[slideIndex];
+		const slide = loaded.slides[slideIndex];
 		const target = slide ? findTextBearingElementById(slide.elements, elementId) : undefined;
-		if (!loaded || !slide || !target) {
-			return pptxBytes;
+		if (!slide || !target || loaded.handler.requiresPresentationCopy()) return pptxBytes;
+		if (loaded.handler.getVbaDescriptor()?.suspicious) return pptxBytes;
+		const previous = shapeText(target);
+		if (previous === text) return pptxBytes;
+		let runs = target.textSegments;
+		if (runs?.length) {
+			if (runs.some((run) => run.fieldType != null || run.fieldGuid || run.equationXml))
+				return pptxBytes;
+			// Apply from the end so each original offset still points to its run.
+			const edits = diffText(previous, text);
+			let current = previous;
+			for (const edit of edits.reverse()) {
+				const prefix = current.slice(0, edit.fromStart) + text.slice(edit.toStart, edit.toEnd);
+				current = prefix + current.slice(edit.fromEnd);
+				runs = editSegmentsText(runs, current, Array.from(prefix).length);
+			}
+			target.textSegments = runs;
 		}
 		target.text = text;
-		target.textSegments = undefined;
 		slide.isDirty = true;
 		return await loaded.handler.save(loaded.slides);
 	} catch {
 		return pptxBytes;
+	} finally {
+		loaded.handler.dispose();
 	}
 }

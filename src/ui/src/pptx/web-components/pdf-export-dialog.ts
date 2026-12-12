@@ -4,7 +4,11 @@ import {
 	resolvePdfExportSelection,
 	validatePdfExportChoice,
 } from '../render/pdf-export-range';
-import type { PdfExportChoice, PdfExportCustomShow } from '../render/pdf-export-range';
+import type {
+	PdfExportChoice,
+	PdfExportCustomShow,
+	PdfExportSources,
+} from '../render/pdf-export-range';
 import type { PdfSlideSelection } from '../export/pdf-vector-select';
 import { createInsertDialogFrame } from '../../dialog/insert-dialog-frame';
 import type { InsertDialogFrame } from '../../dialog/insert-dialog-frame';
@@ -26,6 +30,7 @@ export type PdfExportDialogConfirmEvent = CustomEvent<PdfExportDialogDetail>;
 
 export interface PptxUiPdfExportDialogElement extends HTMLElement {
 	open: boolean;
+	sources: PdfExportSources;
 	/** The deck's slides (only `hidden` is read), for the range check. */
 	slides: readonly { hidden?: boolean }[];
 	customShows: readonly PdfExportCustomShow[];
@@ -42,6 +47,14 @@ const FALLBACK: Record<string, string> = {
 	'pptx.pdfExport.dialog.all': 'All',
 	'pptx.pdfExport.dialog.current': 'Current slide',
 	'pptx.pdfExport.dialog.customShow': 'Custom show',
+	'pptx.pdfExport.dialog.selection': 'Selection',
+	'pptx.pdfExport.dialog.publish': 'Publish what',
+	'pptx.pdfExport.dialog.notes': 'Notes pages',
+	'pptx.pdfExport.dialog.handouts': 'Handouts',
+	'pptx.pdfExport.dialog.outline': 'Outline',
+	'pptx.pdfExport.dialog.properties': 'Document properties',
+	'pptx.pdfExport.dialog.tagged': 'Document structure tags for accessibility',
+	'pptx.pdfExport.dialog.tooMany': 'Choose up to 2,000 slides per PDF.',
 	'pptx.pdfExport.dialog.slides': 'Slides',
 	'pptx.pdfExport.dialog.from': 'From:',
 	'pptx.pdfExport.dialog.to': 'To:',
@@ -75,6 +88,7 @@ export function definePptxPdfExportDialog(registry: CustomElementRegistry): void
 		#translate: PdfExportDialogTranslate | undefined;
 		#slides: readonly { hidden?: boolean }[] = [];
 		#customShows: readonly PdfExportCustomShow[] = [];
+		sources: PdfExportSources = { selected: [] };
 		#current = 0;
 		#includeHidden = false;
 		/** The user changed a control since the dialog opened; until then new inputs re-seed it. */
@@ -184,6 +198,13 @@ export function definePptxPdfExportDialog(registry: CustomElementRegistry): void
 				all: this.#text('pptx.pdfExport.dialog.all'),
 				current: this.#text('pptx.pdfExport.dialog.current'),
 				customShow: this.#text('pptx.pdfExport.dialog.customShow'),
+				selection: this.#text('pptx.pdfExport.dialog.selection'),
+				publish: this.#text('pptx.pdfExport.dialog.publish'),
+				notes: this.#text('pptx.pdfExport.dialog.notes'),
+				handouts: this.#text('pptx.pdfExport.dialog.handouts'),
+				outline: this.#text('pptx.pdfExport.dialog.outline'),
+				properties: this.#text('pptx.pdfExport.dialog.properties'),
+				tagged: this.#text('pptx.pdfExport.dialog.tagged'),
 				slides: this.#text('pptx.pdfExport.dialog.slides'),
 				from: this.#text('pptx.pdfExport.dialog.from'),
 				to: this.#text('pptx.pdfExport.dialog.to'),
@@ -240,6 +261,7 @@ export function definePptxPdfExportDialog(registry: CustomElementRegistry): void
 				this.#body.set(
 					initialPdfExportChoice(this.#slides.length, this.#includeHidden),
 					this.#slides.length,
+					this.sources,
 				);
 			} finally {
 				this.#seeding = false;

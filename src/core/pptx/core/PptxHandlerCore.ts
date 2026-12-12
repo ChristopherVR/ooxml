@@ -8,9 +8,10 @@ import type {
 	IPptxHandlerRuntimeFactory,
 	PptxHandlerLoadOptions,
 	PptxHandlerSaveOptions,
+	PptxSaveFormat,
 } from './core';
 import { assertPptxInputWithinLimits, resolvePptxLoadLimits } from './core/load-limits';
-import { convertPptToPptx, isEncryptedLegacyPpt, isLegacyPpt } from './ppt';
+import { convertPptForEditing, isEncryptedLegacyPpt, isLegacyPpt } from './ppt/ppt-to-pptx';
 import type {
 	PptxChartData,
 	PptxCompatibilityWarning,
@@ -87,6 +88,21 @@ export interface PptxHandlerCoreDependencies {
  */
 export class PptxHandlerCore {
 	private readonly runtime: IPptxHandlerRuntime;
+	private sourceWarning: PptxCompatibilityWarning | undefined;
+	/** The runtime may already have stripped signatures for a preview or recovery snapshot. */
+	private signedSource = false;
+	private legacySource = false;
+	private recoveryCopy = false;
+	private loading = false;
+	private incomplete = false;
+	private disposed = false;
+	private pendingSaves = 0;
+	private presentationRevision = 0;
+
+	/** Identifies the package across asynchronous preparation of a save. */
+	public getPresentationRevision(): number {
+		return this.presentationRevision;
+	}
 
 	/**
 	 * Create a new handler, optionally injecting a custom runtime.
@@ -131,7 +147,15 @@ export class PptxHandlerCore {
 	 * a new `PptxHandler` instance instead.
 	 */
 	public dispose(): void {
-		this.runtime.dispose();
+		if (this.disposed) return;
+		this.disposed = true;
+		this.presentationRevision++;
+		this.releaseIfIdle();
+	}
+
+	private releaseIfIdle(): void {
+		// The runtime owns an in-place ZIP. Do not tear it down under an active writer.
+		if (this.disposed && !this.loading && !this.pendingSaves) this.runtime.dispose();
 	}
 
 	/**
@@ -143,7 +167,13 @@ export class PptxHandlerCore {
 	 * @returns Array of {@link PptxCompatibilityWarning} objects.
 	 */
 	public getCompatibilityWarnings(): PptxCompatibilityWarning[] {
-		return this.runtime.getCompatibilityWarnings();
+		const warnings = this.runtime.getCompatibilityWarnings();
+		return this.sourceWarning ? [{ ...this.sourceWarning }, ...warnings] : warnings;
+	}
+
+	/** A conversion or an unsigned export must leave the original intact. */
+	public requiresPresentationCopy(): boolean {
+		return this.legacySource || this.signedSource || this.recoveryCopy || !!this.sourceWarning;
 	}
 
 	/** The bytes of the deck's trusted VBA project as loaded or last saved, if any. Never run. */
@@ -153,6 +183,11 @@ export class PptxHandlerCore {
 
 	public getVbaDescriptor(): import('../../opc/vba-part').VbaDescriptor | undefined {
 		return this.runtime.getVbaDescriptor?.();
+	}
+
+	/** The format declared by the loaded package, including macro-enabled shows and add-ins. */
+	public getPresentationFormat(): PptxSaveFormat | undefined {
+		return this.runtime.getPresentationFormat?.();
 	}
 
 	/**
@@ -550,6 +585,45 @@ export class PptxHandlerCore {
 	 * ```
 	 */
 	public async load(data: ArrayBuffer, options: PptxHandlerLoadOptions = {}): Promise<PptxData> {
+		return this.withLoad((open) => open(data, { ...options }));
+	}
+
+	/** Include asynchronously generated packages (JSON imports) in the same load session. */
+	protected async withLoad(
+		read: (
+			open: (data: ArrayBuffer, options: PptxHandlerLoadOptions) => Promise<PptxData>,
+		) => Promise<PptxData>,
+	): Promise<PptxData> {
+		if (this.disposed) throw new Error('The presentation handler has been disposed.');
+		if (this.loading || this.pendingSaves)
+			throw new Error(
+				'Wait for the current presentation load or save to finish before opening another file.',
+			);
+		this.loading = true;
+		this.presentationRevision++;
+		try {
+			const result = await read((data, options) => this.openPresentation(data, options));
+			if (this.disposed) throw new Error('The presentation was closed while opening.');
+			this.incomplete = false;
+			return result;
+		} finally {
+			this.loading = false;
+			this.presentationRevision++;
+			this.releaseIfIdle();
+		}
+	}
+
+	private loadPackage(data: ArrayBuffer, options: PptxHandlerLoadOptions): Promise<PptxData> {
+		// A failed password attempt leaves the previous deck intact. Once the runtime
+		// starts replacing parts, only another successful load can make it safe to save.
+		this.incomplete = true;
+		return this.runtime.load(data, options);
+	}
+
+	private async openPresentation(
+		data: ArrayBuffer,
+		options: PptxHandlerLoadOptions,
+	): Promise<PptxData> {
 		// `limits.maxInputBytes` (and the validity of every limit) is checked
 		// before the input is sniffed, decrypted, converted or unzipped.
 		assertPptxInputWithinLimits(data.byteLength, resolvePptxLoadLimits(options));
@@ -570,8 +644,22 @@ export class PptxHandlerCore {
 			// usual; saving produces a .pptx (like modern PowerPoint does).
 			if (ole && isLegacyPpt(ole)) {
 				const wasEncrypted = isEncryptedLegacyPpt(ole);
-				const pptxBytes = await convertPptToPptx(ole, options.password);
-				const result = await this.runtime.load(pptxBytes, options);
+				const converted = await convertPptForEditing(ole, options.password);
+				const result = await this.loadPackage(converted.bytes, options);
+				this.legacySource = true;
+				this.recoveryCopy = options.recoveryCopy === true;
+				this.signedSource = !!result.hasDigitalSignatures;
+				this.sourceWarning = converted.hasVbaInfo
+					? {
+							code: 'PPT_LEGACY_VBA_NOT_CONVERTED',
+							scope: 'presentation',
+							severity: 'warning',
+							message:
+								'This presentation contains legacy VBA information. Any macros stay in the original file. Save edits as a separate copy.',
+						}
+					: undefined;
+				if (this.sourceWarning)
+					result.warnings = [{ ...this.sourceWarning }, ...(result.warnings ?? [])];
 				if (wasEncrypted) {
 					result.isPasswordProtected = true;
 				}
@@ -589,12 +677,21 @@ export class PptxHandlerCore {
 			const decryptedData = await decryptPptx(data, options.password);
 
 			// Parse the decrypted data
-			const result = await this.runtime.load(decryptedData, options);
+			const result = await this.loadPackage(decryptedData, options);
+			this.legacySource = false;
+			this.recoveryCopy = options.recoveryCopy === true;
+			this.signedSource = !!result.hasDigitalSignatures;
+			this.sourceWarning = undefined;
 			result.isPasswordProtected = true;
 			return result;
 		}
 
-		return this.runtime.load(data, options);
+		const result = await this.loadPackage(data, options);
+		this.legacySource = false;
+		this.recoveryCopy = options.recoveryCopy === true;
+		this.signedSource = !!result.hasDigitalSignatures;
+		this.sourceWarning = undefined;
+		return result;
 	}
 
 	/**
@@ -659,7 +756,20 @@ export class PptxHandlerCore {
 	 * ```
 	 */
 	public async save(slides: PptxSlide[], options?: PptxHandlerSaveOptions): Promise<Uint8Array> {
-		return this.runtime.save(slides, options);
+		return this.serialize(() => this.runtime.save(slides, options));
+	}
+
+	private async serialize(write: () => Promise<Uint8Array>): Promise<Uint8Array> {
+		if (this.disposed) throw new Error('The presentation handler has been disposed.');
+		if (this.loading || this.incomplete)
+			throw new Error('Finish opening the presentation before saving.');
+		this.pendingSaves++;
+		try {
+			return await write();
+		} finally {
+			this.pendingSaves--;
+			this.releaseIfIdle();
+		}
 	}
 
 	/**
@@ -686,13 +796,19 @@ export class PptxHandlerCore {
 		password: string,
 		options?: PptxHandlerSaveOptions & { encryption?: EncryptionOptions },
 	): Promise<Uint8Array> {
-		const pptxBytes = await this.runtime.save(slides, options);
-		const encryptedBuffer = await encryptPptx(
-			pptxBytes.buffer as ArrayBuffer,
-			password,
-			options?.encryption,
-		);
-		return new Uint8Array(encryptedBuffer);
+		if (!password) throw new Error('A password is required for encrypted PowerPoint export.');
+		// A .ppt already is a compound file. Its own writer protects the record streams.
+		if (options?.outputFormat === 'ppt') {
+			return this.save(slides, { ...options, pptPassword: password });
+		}
+		return this.serialize(async () => {
+			const encryption = options?.encryption && { ...options.encryption };
+			const protect = async (bytes: Uint8Array) =>
+				new Uint8Array(await encryptPptx(new Uint8Array(bytes).buffer, password, encryption));
+			return this.runtime.saveWithEnvelope
+				? this.runtime.saveWithEnvelope(slides, options, protect)
+				: protect(await this.runtime.save(slides, options));
+		});
 	}
 
 	/**

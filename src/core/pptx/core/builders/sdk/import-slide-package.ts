@@ -3,6 +3,9 @@ import { openPptxZip } from '../../utils/zip-open';
 import { buildBlankPresentationArchive } from './PresentationBuilder';
 import { PptxHandler } from '../../PptxHandler';
 import { clonePartGraph, relativePartTarget } from '../../../../opc/clone-part-graph';
+import { inspectVbaPackage, zipPackageReader } from '../../../../opc/vba-part';
+import { requireSameMacroRelationships } from '../../../../opc/vba-edit-apply';
+import { inspectPackageSignatures } from '../../../../opc/signature/package';
 import {
 	buildRelationshipsXml,
 	nextRelationshipId,
@@ -103,6 +106,20 @@ export async function importSlidePackage(
 	)
 		throw new Error('Source slide indexes must be unique valid integers');
 	if (!indexes.length) return { bytes: new Uint8Array(destination), slidePaths: [] };
+	if ((await inspectPackageSignatures(zip)).hasSignatures)
+		throw new Error(
+			'Importing slides would invalidate the presentation signature. Save a copy first.',
+		);
+	const original = await inspectVbaPackage(zipPackageReader(zip));
+	const project = new Map<string, JSZip.JSZipObject | null>();
+	if (original.partName) {
+		for (const name of [
+			original.partName,
+			relationshipsPartFor(original.partName),
+			...original.relatedParts,
+		])
+			project.set(name, zip.file(name));
+	}
 	const selected = indexes.map((index) => {
 		const rel = sourceRels.get(
 			sourceSlides[index]!.getAttributeNS(relationshipNs, 'id') ??
@@ -134,6 +151,8 @@ export async function importSlidePackage(
 			targetPart: copies.get(path)!,
 			shouldClone: (rel, part) => {
 				const type = rel.type.slice(rel.type.lastIndexOf('/') + 1);
+				if (/^vba/iu.test(type) || part === presentationPath)
+					throw new Error('Slide dependencies cannot include another presentation or VBA project.');
 				if (type === 'slideMaster' || type === 'notesMaster') masterParts.set(part, type);
 				if (/comment/iu.test(type)) throw new Error('Cross-deck comments are not supported');
 				if (type === 'slide' && !selectedSet.has(part))
@@ -212,6 +231,10 @@ export async function importSlidePackage(
 	}
 	zip.file(presentationPath, buildXml(destinationDoc));
 	zip.file(presentationRels, buildRelationshipsXml(destinationRels));
+	requireSameMacroRelationships(original, await inspectVbaPackage(zipPackageReader(zip)));
+	for (const [name, part] of project)
+		if (zip.file(name) !== part)
+			throw new Error('Importing slides would replace part of the destination VBA project.');
 	return {
 		bytes: await zip.generateAsync({ type: 'uint8array' }),
 		slidePaths: selected.map((path) => copies.get(path)!),

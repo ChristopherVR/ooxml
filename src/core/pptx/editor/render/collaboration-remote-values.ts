@@ -15,6 +15,7 @@
 import type { PptxCompatibilityWarning, PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
 import { MAX_PICTURE_EDIT_BYTES } from '../../core/utils/picture-raster-header';
+import { shareModel } from '../../core/utils/shared-model';
 import { safeIdToken } from '../../../opc/part-name';
 import {
 	isAllowedResourceUrl,
@@ -199,6 +200,7 @@ export function sanitizeRemoteSlide(
  * this client recorded, which describe its own view and are not part of the deck.
  */
 export function sharedSlideRecord(slide: PptxSlide): Record<string, unknown> {
+	shareModel(slide);
 	const record = slide as unknown as Record<string, unknown>;
 	if (!slide.warnings?.some((warning) => VIEW_ONLY_CODES.has(warning.code))) {
 		return record;

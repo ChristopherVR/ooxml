@@ -1,5 +1,6 @@
 import {
 	describeEmbeddedFontRestrictions,
+	type DocumentStorage,
 	isDialogAvailable,
 	isPanelVisible,
 	printPropertiesFrameSlides,
@@ -60,6 +61,7 @@ export interface ViewerDialogGroupProps {
 	activeSlideIndex: number;
 	canvasSize: CanvasSize;
 	filePath: string | undefined;
+	storage?: DocumentStorage | undefined;
 	coreProperties: PptxCoreProperties | undefined;
 	customProperties: PptxCustomProperty[];
 	appProperties: PptxAppProperties | undefined;
@@ -99,6 +101,7 @@ export function ViewerDialogGroup(props: ViewerDialogGroupProps) {
 		activeSlideIndex,
 		canvasSize,
 		filePath,
+		storage,
 		coreProperties,
 		customProperties,
 		appProperties,
@@ -125,6 +128,7 @@ export function ViewerDialogGroup(props: ViewerDialogGroupProps) {
 			<VersionHistoryPanel
 				isOpen={propertyHandlers.isVersionHistoryOpen}
 				filePath={filePath}
+				storage={storage}
 				onClose={() => propertyHandlers.setIsVersionHistoryOpen(false)}
 				onRestore={propertyHandlers.handleRestoreVersion}
 			/>

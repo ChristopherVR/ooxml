@@ -44,6 +44,7 @@ export interface AutosaveRecoveryHost {
 	 * snapshot; a host that forbade the feature is not.
 	 */
 	readonly autosaveAllowed: () => boolean;
+	readonly dirty?: () => boolean;
 	/** Load the recovered bytes into the viewer. */
 	readonly restore: (bytes: Uint8Array) => void;
 	/** Called with the stored record when a snapshot is offered (the host's `autosaveRecovery`). */
@@ -75,6 +76,8 @@ export class AutosaveRecoveryService {
 		this.destroyRef.onDestroy(() => this.controller.destroy());
 		effect(
 			() => {
+				// A provider change can leave the same path pointing at a different file.
+				host.storage?.();
 				const input = {
 					filePath: host.filePath(),
 					fileName: host.fileName(),
@@ -82,6 +85,7 @@ export class AutosaveRecoveryService {
 					error: host.error() ?? null,
 					slideCount: host.slideCount(),
 					autosaveAllowed: host.autosaveAllowed(),
+					dirty: host.dirty?.(),
 				};
 				untracked(() => this.controller.check(input));
 			},

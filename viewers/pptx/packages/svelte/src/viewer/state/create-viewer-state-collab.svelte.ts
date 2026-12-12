@@ -279,6 +279,7 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 		getFileName: options.getFileName,
 		getStorage: options.getStorage,
 		getAutosaveAllowed: () => options.getAutosave() !== false,
+		getDirty: () => editor.dirty || !!deps.getInlineEditingId?.(),
 		getLoading: () => loader.loading,
 		getError: () => loader.error,
 		getSlideCount: () => loader.slides.length,

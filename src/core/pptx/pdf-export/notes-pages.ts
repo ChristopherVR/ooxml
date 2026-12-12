@@ -1,4 +1,10 @@
-import { PdfVectorPage, parseColor, staticPdfText, type PdfFontSet } from '../../pdf/write';
+import {
+	PdfVectorPage,
+	parseColor,
+	staticPdfText,
+	type PdfFontSet,
+	type PdfStructElement,
+} from '../../pdf/write';
 import type { PptxNotesMaster, PptxSlide } from '../core/types';
 import { svgTextLines } from '../converter/svg-text-lines';
 import { svgBulletSegments } from '../converter/svg-bullet-markers';
@@ -13,10 +19,11 @@ import {
 interface PaintNotesOptions {
 	page: PdfVectorPage;
 	slideBox: SlideBox;
-	slide: PptxSlide;
+	slide: Pick<PptxSlide, 'notes' | 'notesSegments' | 'notesShapes'>;
 	master: PptxNotesMaster | undefined;
 	fonts: PdfFontSet;
 	onMissingGlyphs: () => void;
+	section?: PdfStructElement | undefined;
 }
 
 /** Place selectable speaker notes in the authored master body, preserving overflow pages. */
@@ -27,6 +34,7 @@ export function paintPptxPdfNotes({
 	master,
 	fonts,
 	onMissingGlyphs,
+	section,
 }: PaintNotesOptions): PdfVectorPage[] {
 	const richNotes = slide.notesSegments
 		?.map((segment) => segment.text)
@@ -186,6 +194,7 @@ export function paintPptxPdfNotes({
 					? (availWidth - textWidth) / 2
 					: 0);
 		const baseline = y + lineSize;
+		section?.kids.push({ type: 'P', kids: [{ page: sheet, mcid: sheet.beginMarked('P') }] });
 		for (const run of runs) {
 			const r = run.color?.r ?? 0;
 			const g = run.color?.g ?? 0;
@@ -204,6 +213,7 @@ export function paintPptxPdfNotes({
 			cursor += run.text.width;
 			if (run.text.missingGlyphs) onMissingGlyphs();
 		}
+		if (section) sheet.endMarked();
 		y += pitch;
 	}
 	return continuations;

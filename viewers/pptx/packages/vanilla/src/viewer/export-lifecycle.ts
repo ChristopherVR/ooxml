@@ -208,6 +208,9 @@ export function createExportLifecycle(deps: ExportLifecycleDeps): ExportLifecycl
 				settings: deps.getPdfExportSettings?.() ?? { mode: 'vector', includeHiddenSlides: false },
 				slides: state.slides,
 				customShows: state.customShows,
+				notesMaster: state.notesMaster,
+				coreProperties: state.coreProperties,
+				notesCanvasSize: state.notesCanvasSize,
 				currentSlide: state.currentSlide,
 				translate: deps.getTranslator(),
 			});

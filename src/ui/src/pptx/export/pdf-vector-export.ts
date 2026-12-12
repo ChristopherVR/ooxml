@@ -10,12 +10,17 @@
  */
 import { collectLocalFontFiles } from '../../export/pdf-font-faces';
 import { PdfFontSet, type PdfFontFile } from 'ooxml-core/pdf/write';
-import { writePptxPdfPages } from 'ooxml-core/pptx/pdf-export';
+import {
+	paintPptxPdfNotes,
+	writePptxPdfOutline,
+	writePptxPdfPages,
+} from 'ooxml-core/pptx/pdf-export';
+import { readElementParagraphs, resolveSlideOutlineElements } from '../render/outline-view';
 import type { PptxSlide } from 'ooxml-core/pptx';
 import type { SlideSizeEmu } from '../render/slide-size';
 import type { CanvasSize } from '../types';
 import { distinctPdfDiagnostics, type PdfExportDiagnostic } from './pdf-export-diagnostics';
-import { collectSlide } from './pdf-vector-collect';
+import { collectSlide, type CollectedSlide } from './pdf-vector-collect';
 import type { DisplayItem } from './pdf-vector-display-list';
 import { IDENTITY } from './pdf-vector-display-list';
 import { rasterizeIsolated } from './pdf-vector-raster';
@@ -28,7 +33,9 @@ export interface VectorPdfExportOptions extends PdfSlideSelection {
 	/** The document the stages are mounted in (fonts are read from its `@font-face` rules). */
 	document: Document;
 	/** The deck's slides, with optional metadata for links and bookmarks. */
-	slides: readonly Partial<Pick<PptxSlide, 'hidden' | 'name' | 'elements'>>[];
+	slides: readonly Partial<
+		Pick<PptxSlide, 'hidden' | 'name' | 'elements' | 'notes' | 'notesSegments' | 'notesShapes'>
+	>[];
 	canvasSize: CanvasSize;
 	/** `p:sldSz`, for an exact page size; the canvas size otherwise. */
 	slideSize?: Pick<SlideSizeEmu, 'widthEmu' | 'heightEmu'>;
@@ -87,7 +94,9 @@ export async function exportSlidesVectorPdf(
 	const indexes = selectPdfSlides(options.slides, options);
 	if (!indexes.length) throw new Error('There are no slides to export.');
 	const localFonts = await collectLocalFontFiles(options.document);
-	const fonts = new PdfFontSet([...(options.fonts ?? []), ...localFonts]);
+	const fonts = new PdfFontSet([...(options.fonts ?? []), ...localFonts], {
+		embedAll: options.publication?.pdfA === true,
+	});
 	const W = options.canvasSize.width,
 		H = options.canvasSize.height;
 	const externalFonts = externalFontCache(options.document);
@@ -96,78 +105,150 @@ export async function exportSlidesVectorPdf(
 		options.slideSize && options.slideSize.widthEmu > 0 && options.slideSize.heightEmu > 0
 			? options.slideSize
 			: undefined;
-	const { bytes, pages } = await writePptxPdfPages({
-		data: { ...options.canvasSize, ...slideSize, slides: options.slides },
-		indexes,
-		preserveRepeatedSlides: options.orderedSlideIndexes !== undefined,
-		title: options.title,
-		signal: options.signal,
-		onProgress: options.onProgress,
-		async prepareSlide(index) {
-			const mounted = await options.mountSlide(index);
-			if (!mounted) return undefined;
-			const stage = 'stage' in mounted ? mounted.stage : mounted;
-			const html2canvasFallback =
-				('stage' in mounted ? mounted.html2canvasFallback : undefined) ??
-				options.html2canvasFallback;
-			const collected = await collectSlide(stage, {
-				canvasWidth: W,
-				canvasHeight: H,
-				fonts,
-				externalFonts,
-				...(options.rasterScale ? { rasterScale: options.rasterScale } : {}),
-				...(html2canvasFallback ? { html2canvasFallback } : {}),
-				...(options.ignoreElement ? { ignoreElement: options.ignoreElement } : {}),
+	const publication = options.publication;
+	// Use the writer's US Letter fallback when the viewer has no authored paper size.
+	const paper =
+		publication?.layout && publication.layout !== 'slides'
+			? {
+					notesWidthEmu: (publication.paper?.width ?? 816) * 9525,
+					notesHeightEmu: (publication.paper?.height ?? 1056) * 9525,
+					...(publication.notesMaster && { notesMaster: publication.notesMaster }),
+				}
+			: {};
+	function* outlineSlides() {
+		for (const [progress, index] of indexes.entries()) {
+			options.onProgress?.(progress, indexes.length);
+			const slide = options.slides[index]!;
+			const { title, body } = resolveSlideOutlineElements({
+				elements: slide.elements?.filter((element) => !element.hidden) ?? [],
 			});
-			let items: DisplayItem[] = collected.items;
-			let mode: VectorPdfSlideReport['mode'] = 'vector';
-			if (collected.picture) {
-				mode = 'picture';
-				const image = await rasterizeIsolated(
-					stage,
-					stage,
-					'subtree',
-					{ x: 0, y: 0, width: stage.offsetWidth || W, height: stage.offsetHeight || H },
-					stage.offsetWidth || W,
-					stage.offsetHeight || H,
-					{
-						scale: ((options.rasterScale ?? 2) * W) / (stage.offsetWidth || W),
-						...(html2canvasFallback ? { html2canvasFallback } : {}),
-						externalFonts,
-					},
-				);
-				items = image
-					? [
-							{
-								kind: 'image',
-								matrix: IDENTITY,
-								clips: [],
-								alpha: 1,
-								x: 0,
-								y: 0,
-								width: W,
-								height: H,
-								image,
-							},
-							...items,
-						]
-					: items;
-				if (!image) collected.diagnostics.push({ code: 'slideNotCaptured' });
-			}
-			reports.push({
+			reports.push({ index, mode: 'vector', pictures: 0, diagnostics: [] });
+			yield {
 				index,
-				mode,
-				pictures: mode === 'vector' ? collected.pictures : 0,
-				diagnostics: collected.diagnostics,
+				title: title
+					? readElementParagraphs(title)
+							.map((row) => row.text)
+							.join(' ')
+					: '',
+				body: body.flatMap(readElementParagraphs),
+			};
+		}
+		options.onProgress?.(indexes.length, indexes.length);
+	}
+	const { bytes, pages, level } = publication?.outline
+		? writePptxPdfOutline({
+				slides: outlineSlides(),
+				fonts,
+				width: (publication.paper?.width ?? 816) * 0.75,
+				height: (publication.paper?.height ?? 1056) * 0.75,
+				title: options.title,
+				properties: publication.includeProperties ? publication.properties : undefined,
+				pdfA: publication.pdfA,
+				tagged: publication.tagged,
+				signal: options.signal,
+				onMissingGlyphs() {
+					const report = reports.at(-1);
+					if (report && !report.diagnostics.length)
+						report.diagnostics.push({ code: 'unsearchableText' });
+				},
+			})
+		: await writePptxPdfPages({
+				data: { ...options.canvasSize, ...slideSize, ...paper, slides: options.slides },
+				indexes,
+				...(publication?.layout && { layout: publication.layout }),
+				...(options.orderedSlideIndexes !== undefined && { preserveRepeatedSlides: true }),
+				...(publication?.pdfA && { pdfA: true }),
+				...(publication?.tagged && { tagged: true }),
+				...(publication?.includeProperties &&
+					publication.properties && { properties: publication.properties }),
+				paintNotes(page, slideBox, index, section) {
+					return paintPptxPdfNotes({
+						page,
+						slideBox,
+						section,
+						slide: options.slides[index]!,
+						fonts,
+						master: publication?.notesMaster,
+						onMissingGlyphs: () => reports.at(-1)?.diagnostics.push({ code: 'unsearchableText' }),
+					});
+				},
+				title: options.title,
+				signal: options.signal,
+				onProgress: options.onProgress,
+				async prepareSlide(index) {
+					const mounted = await options.mountSlide(index);
+					if (!mounted && publication) throw new Error('Unable to capture a selected slide.');
+					if (!mounted) return undefined;
+					const stage = 'stage' in mounted ? mounted.stage : mounted;
+					const html2canvasFallback =
+						('stage' in mounted ? mounted.html2canvasFallback : undefined) ??
+						options.html2canvasFallback;
+					const collected: CollectedSlide = publication?.pictures
+						? { items: [], pictures: 0, diagnostics: [] }
+						: await collectSlide(stage, {
+								canvasWidth: W,
+								canvasHeight: H,
+								fonts,
+								externalFonts,
+								...(options.rasterScale ? { rasterScale: options.rasterScale } : {}),
+								...(html2canvasFallback ? { html2canvasFallback } : {}),
+								...(options.ignoreElement ? { ignoreElement: options.ignoreElement } : {}),
+							});
+					let items: DisplayItem[] = collected.items;
+					let mode: VectorPdfSlideReport['mode'] = 'vector';
+					if (collected.picture || publication?.pictures) {
+						mode = 'picture';
+						const image = await rasterizeIsolated(
+							stage,
+							stage,
+							'subtree',
+							{ x: 0, y: 0, width: stage.offsetWidth || W, height: stage.offsetHeight || H },
+							stage.offsetWidth || W,
+							stage.offsetHeight || H,
+							{
+								scale: ((options.rasterScale ?? 2) * W) / (stage.offsetWidth || W),
+								...(html2canvasFallback ? { html2canvasFallback } : {}),
+								externalFonts,
+							},
+						);
+						items = image
+							? [
+									{
+										kind: 'image',
+										matrix: IDENTITY,
+										clips: [],
+										alpha: 1,
+										x: 0,
+										y: 0,
+										width: W,
+										height: H,
+										image,
+									},
+									...items,
+								]
+							: items;
+						if (!image && publication)
+							throw new Error('Unable to capture the selected slide picture.');
+						if (!image) collected.diagnostics.push({ code: 'slideNotCaptured' });
+					}
+					reports.push({
+						index,
+						mode,
+						pictures: mode === 'vector' ? collected.pictures : 0,
+						diagnostics: collected.diagnostics,
+					});
+					return { items, fonts };
+				},
+				onSlideRendered(index, { diagnostics }) {
+					const report = reports.at(-1);
+					if (report?.index === index)
+						report.diagnostics = distinctPdfDiagnostics([...report.diagnostics, ...diagnostics]);
+				},
 			});
-			return { items, fonts };
-		},
-		onSlideRendered(index, { diagnostics }) {
-			const report = reports.at(-1);
-			if (report?.index === index)
-				report.diagnostics = distinctPdfDiagnostics([...report.diagnostics, ...diagnostics]);
-		},
-	});
+	if (publication?.pdfA && level !== 'U')
+		throw new Error(
+			'The selected content cannot be exported as PDF/A-2u with the available fonts.',
+		);
 	const embedded = new Set(
 		pages.flatMap((page) =>
 			[...page.embeddedFonts.values()]

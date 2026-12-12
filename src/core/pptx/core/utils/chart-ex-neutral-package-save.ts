@@ -92,7 +92,7 @@ async function saveChartExPackage(
 				workbook = {
 					part: target,
 					bytes: rebased.bytes,
-					written: () => place.written(rebased.sheetName),
+					written: () => place.written(rebased.sheetName, rebased.bytes),
 				};
 			}
 		} else {

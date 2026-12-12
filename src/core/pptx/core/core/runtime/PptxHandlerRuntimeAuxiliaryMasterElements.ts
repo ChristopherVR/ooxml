@@ -30,6 +30,7 @@ import type {
 import { rememberAuxiliaryMasterUnparsedNodes } from './auxiliary-master-node-cache';
 import { rememberMasterPartBackground } from './master-part-background-cache';
 import { rememberMasterPartElementSignature } from './master-part-element-signature';
+import { recordRelationshipSource } from './element-relationship-ids';
 import { masterPartIdPrefix } from './master-part-tags';
 import type { MasterPartRootTag } from './master-part-tags';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeMasterElements';
@@ -125,6 +126,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		// Keep native identities just as the slide loader does, before editing can clone them.
 		reconcileAnimationTargets(part.elements, undefined, undefined);
+		recordRelationshipSource(part.elements, partPath);
 		rememberMasterPartElementSignature(this, partPath, part.elements);
 		this.rememberUnparsedMasterNodes(partPath, spTree, part.elements);
 	}

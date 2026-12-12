@@ -1,6 +1,6 @@
 import type { DocumentSaveReason, DocumentStorage, SlideSizeEmu } from 'ooxml-ui/pptx';
 import {
-	deliverSavedPresentation,
+	deliverPresentationResult,
 	exportDeckJson,
 	resolveSlideSizeSelection,
 	savedPresentationFileName,
@@ -122,14 +122,15 @@ export function useExportSaveAs(input: UseExportSaveAsInput): ExportSaveAsResult
 			}
 			// The host's storage when the viewer has one, else a download; the shared
 			// helper also picks the MIME type (`.ppt` is OLE2, not the OOXML package).
-			await deliverSavedPresentation({
+			const result = await deliverPresentationResult({
 				storage,
 				bytes: data,
 				format,
 				fileName: downloadName,
+				sourceName: filePath,
 				reason,
 			});
-			return true;
+			return !result.keepOriginal;
 		} catch (err) {
 			console.error(`[PowerPointViewer] Save as .${format} failed:`, err);
 			onSaveError?.(err);

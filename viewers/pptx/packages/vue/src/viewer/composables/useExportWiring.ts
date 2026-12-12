@@ -15,7 +15,7 @@ import {
 	choosePdfExportSelection,
 	copyPngToClipboard,
 	deleteAutosaveSnapshot,
-	deliverSavedPresentation,
+	deliverPresentationResult,
 	exportDeckJson,
 	isCleanAfterSave,
 	playFeedbackSound,
@@ -183,10 +183,18 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 		if (isExporting.value || slides.value.length === 0) {
 			return;
 		}
+		const { customShows, notesMaster, coreProperties, notesWidthEmu, notesHeightEmu } =
+			input.getDeckData();
 		const selection = await choosePdfExportSelection(input.dialogContainer?.(), {
 			settings: getPdfExportSettings(),
 			slides: slides.value,
-			customShows: input.getDeckData().customShows,
+			customShows,
+			notesMaster,
+			coreProperties,
+			notesCanvasSize:
+				notesWidthEmu && notesHeightEmu
+					? { width: notesWidthEmu / 9525, height: notesHeightEmu / 9525 }
+					: undefined,
 			currentSlide: activeSlideIndex.value,
 			...(input.translate ? { translate: input.translate } : {}),
 		});
@@ -223,18 +231,23 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 	): Promise<void> {
 		const storage = input.storage?.();
 		const revision = savedPresentationRevision(input.changeSources?.() ?? []);
+		const sourceName = input.fileName?.() ?? input.filePath?.();
 		try {
 			const bytes = await saveAs(reason === 'save' ? undefined : format);
-			await deliverSavedPresentation({
+			const result = await deliverPresentationResult({
 				storage,
 				bytes,
 				format,
-				fileName: savedPresentationFileName(input.fileName?.(), format),
+				fileName: savedPresentationFileName(sourceName, format),
+				sourceName,
 				reason,
 			});
-			if (input.changeSources && isCleanAfterSave(revision, input.changeSources())) {
-				input.onSavedClean?.();
-			}
+			if (
+				result.keepOriginal ||
+				(input.changeSources && !isCleanAfterSave(revision, input.changeSources()))
+			)
+				return;
+			if (input.changeSources) input.onSavedClean?.();
 			// Options > Accessibility > "feedback with sound", and Options > Save >
 			// "keep the last AutoRecover version": once a `.pptx` save lands, the
 			// crash-recovery snapshot for this file is stale (the real file already
@@ -244,7 +257,7 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 				playFeedbackSound(options);
 				const filePath = input.filePath?.();
 				if (format === 'pptx' && filePath && shouldDiscardAutosaveOnSuccessfulSave(options)) {
-					void deleteAutosaveSnapshot(filePath, storage).catch(() => {
+					void deleteAutosaveSnapshot(filePath, storage, 'owned').catch(() => {
 						// Saving succeeded; recovery cleanup is best-effort here.
 					});
 				}

@@ -11,8 +11,11 @@ import type { VbaEditNotice } from '../../../../opc/vba-edit-plan';
 import { showsVba, type VbaSigns } from '../../../../opc/vba-sign';
 import { readPartText } from './load-part-reader';
 import type { VbaDescriptor } from '../../../../opc/vba-part';
+import { officeMainType } from '../../../../opc/vba-content-types';
+import type { PptxSaveFormat } from '../types';
 
 export interface PptxVbaState {
+	format: PptxSaveFormat | undefined;
 	descriptor: VbaDescriptor | undefined;
 	/** The trusted project's ZIP item, when it is kept. */
 	part: string | undefined;
@@ -34,26 +37,25 @@ export async function readPresentationVbaSigns(zip: JSZip): Promise<VbaSigns> {
 	return {
 		mainPart: PRESENTATION,
 		mainType: contentTypeForPart(types, PRESENTATION),
+		declaredTypes: [...types.defaults.values(), ...types.overrides.values()],
 		relationships: [...rels.values()],
 		root: [...parseRelationships(await readPartText(zip, '_rels/.rels')).values()],
 		names: Object.keys(zip.files),
 	};
 }
 
-/** Whether the deck shows a sign of macros (see `showsVba`); only then is `opc/vba` loaded. */
-async function mayHoldMacros(zip: JSZip): Promise<boolean> {
-	return showsVba(await readPresentationVbaSigns(zip));
-}
-
 /** Reads the deck's macros; a deck without a sign of them reads (and loads `opc/vba`) nothing. */
 export async function readPptxVbaState(zip: JSZip): Promise<PptxVbaState> {
+	const signs = await readPresentationVbaSigns(zip);
+	const type = officeMainType(signs.mainType);
 	const state: PptxVbaState = {
+		format: type?.product === 'powerpoint' ? (type.extension as PptxSaveFormat) : undefined,
 		descriptor: undefined,
 		part: undefined,
 		bytes: null,
 		related: new Map(),
 	};
-	if (!(await mayHoldMacros(zip))) return state;
+	if (!showsVba(signs)) return state;
 	const { inspectVbaPackage, vbaDescriptor, zipPackageReader } =
 		await import('../../../../opc/vba');
 	const info = await inspectVbaPackage(zipPackageReader(zip), PRESENTATION);
@@ -62,10 +64,10 @@ export async function readPptxVbaState(zip: JSZip): Promise<PptxVbaState> {
 	// Only the trusted project is kept, whatever its part is called.
 	if (!info.trusted || !info.partName || !file) return state;
 	state.part = info.partName;
-	state.bytes = await file.async('uint8array');
+	state.bytes = new Uint8Array(await file.async('uint8array'));
 	for (const path of [...info.relatedParts, relationshipsPartFor(info.partName)]) {
 		const related = zip.file(path);
-		if (related) state.related.set(path, await related.async('uint8array'));
+		if (related) state.related.set(path, new Uint8Array(await related.async('uint8array')));
 	}
 	return state;
 }

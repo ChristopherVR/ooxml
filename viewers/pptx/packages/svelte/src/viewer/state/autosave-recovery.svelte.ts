@@ -38,6 +38,7 @@ export interface AutosaveRecoveryDeps {
 	 * was written while it was on.
 	 */
 	getAutosaveAllowed: () => boolean;
+	getDirty?: () => boolean;
 	getLoading: () => boolean;
 	getError: () => string | null;
 	getSlideCount: () => number;
@@ -63,6 +64,7 @@ export class AutosaveRecoveryController {
 		});
 		this.#state = controllerState(this.#controller);
 		$effect(() => {
+			deps.getStorage?.();
 			const input = {
 				loadKey: deps.getLoadCount(),
 				filePath: deps.getFilePath(),
@@ -71,6 +73,7 @@ export class AutosaveRecoveryController {
 				error: deps.getError(),
 				slideCount: deps.getSlideCount(),
 				autosaveAllowed: deps.getAutosaveAllowed(),
+				dirty: deps.getDirty?.(),
 			};
 			untrack(() => this.#controller.check(input));
 		});

@@ -26,11 +26,13 @@ import {
 	attachViewerHyperlinks,
 	attachDrawCanvas,
 	mountPowerPointVba,
+	presentationVbaRevision,
 	createDrawCanvasPort,
 	notifyDrawCanvas,
 	applyPreferenceToOptions,
 	buildRasterPictureElement,
 	createBackstagePresentation,
+	clearClosedAutosaveSnapshot,
 	deleteAutosaveSnapshot,
 	downloadBlob,
 	elementPictureFilename,
@@ -1298,6 +1300,7 @@ const noopClose = (): void => undefined;
 				[activeSlideIndex]="activeSlideIndex()"
 				[selectedElementId]="selectedElement()?.id ?? null"
 				[filePath]="filePath()"
+				[storage]="storage()"
 				[customShows]="customShowsCtl.pptxCustomShows()"
 				[themeKey]="themeKey()"
 				[availableThemes]="resolvedThemes()"
@@ -2146,6 +2149,7 @@ export class PowerPointViewerComponent
 	/** The `<main>` host; used to locate the live `.pptx-ng-canvas-stage`. */
 	private readonly mainEl = viewChild<ElementRef<HTMLElement>>('mainEl');
 	private readonly viewerRoot = viewChild<ElementRef<HTMLElement>>('viewerRoot');
+	private readonly vbaEdit = signal(0);
 	private readonly vbaSession = signal<ReturnType<typeof mountPowerPointVba> | undefined>(
 		undefined,
 	);
@@ -2157,7 +2161,12 @@ export class PowerPointViewerComponent
 			locale: () => this.localeCode(),
 			readOnly: () => !this.canEdit(),
 			slides: () => this.editor.slides(),
-			onChange: () => this.editor.dirty.set(true),
+			editingText: () => this.canvasEditing.editingId() !== null,
+			updateElements: (updates) => this.updateElements(updates),
+			onChange: () => {
+				this.editor.dirty.set(true);
+				this.vbaEdit.update((value) => value + 1);
+			},
 		});
 		this.vbaSession.set(mounted);
 		onCleanup(() => mounted.dispose());
@@ -3440,7 +3449,7 @@ export class PowerPointViewerComponent
 			discardRecovery: () => {
 				const filePath = this.filePath();
 				if (filePath && this.viewerOpts.shouldDiscardAutosaveOnSave()) {
-					void deleteAutosaveSnapshot(filePath, this.storage()).catch(() => {
+					void deleteAutosaveSnapshot(filePath, this.storage(), 'owned').catch(() => {
 						// The host save succeeded; recovery cleanup is best-effort here.
 					});
 				}
@@ -3449,7 +3458,7 @@ export class PowerPointViewerComponent
 				this.viewerOpts.playFeedback();
 				const filePath = this.filePath();
 				if (format === 'pptx' && filePath && this.viewerOpts.shouldDiscardAutosaveOnSave()) {
-					void deleteAutosaveSnapshot(filePath, this.storage()).catch(() => {
+					void deleteAutosaveSnapshot(filePath, this.storage(), 'owned').catch(() => {
 						// Saving succeeded; recovery cleanup is best-effort here.
 					});
 				}
@@ -3507,17 +3516,13 @@ export class PowerPointViewerComponent
 		});
 
 		// File > Options > Save > "clear cache on close": also cover the viewer
-		// being destroyed without a page unload (the `beforeunload` listener
+		// being destroyed without a page unload (the `pagehide` listener
 		// above covers the tab actually closing/navigating away).
 		// One id scheme for every painted copy of a slide: see `installSvgIdScope`.
 		this.destroyRef.onDestroy(installSvgIdScope());
 		this.destroyRef.onDestroy(() => {
 			this.slidePackageClipboard.dispose();
-			if (this.viewerOpts.shouldClearCacheOnClose()) {
-				void this.viewerOpts.clearCache().catch(() => {
-					// Browser lifecycle cleanup cannot report an IndexedDB failure.
-				});
-			}
+			this.clearCacheOnUnload();
 		});
 
 		// Hand the canvas-editing controller the accessors it alone needs from the
@@ -3618,6 +3623,7 @@ export class PowerPointViewerComponent
 			error: () => this.loader.error(),
 			slideCount: () => this.displaySlidesMut().length,
 			autosaveAllowed: () => this.autosaveInput() !== false,
+			dirty: () => this.editor.dirty() || !!this.canvasEditing.editingId(),
 			restore: (bytes) => this.fileIO.contentOverride.set(bytes),
 			offered: (record) => this.autosaveRecovery.emit(record),
 		});
@@ -4098,6 +4104,8 @@ export class PowerPointViewerComponent
 	 */
 	private saveChangeSources(): readonly unknown[] {
 		return [
+			this.vbaEdit(),
+			presentationVbaRevision(this.loader.getHandler()),
 			this.editor.slides(),
 			this.editor.templateElementsBySlideId(),
 			this.editor.sections(),
@@ -4744,12 +4752,10 @@ export class PowerPointViewerComponent
 	}
 
 	/** Options > Save > "clear cache on close": wipe recovery snapshots when the tab closes. */
-	@HostListener('window:beforeunload')
-	protected clearCacheOnUnload(): void {
-		if (this.viewerOpts.shouldClearCacheOnClose()) {
-			void this.viewerOpts.clearCache().catch(() => {
-				// Browser lifecycle cleanup cannot report an IndexedDB failure.
-			});
+	@HostListener('window:pagehide', ['$event'])
+	protected clearCacheOnUnload(event?: PageTransitionEvent): void {
+		if (!event?.persisted && this.viewerOpts.shouldClearCacheOnClose()) {
+			clearClosedAutosaveSnapshot(this.filePath(), this.storage());
 		}
 	}
 

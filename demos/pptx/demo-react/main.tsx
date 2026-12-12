@@ -760,7 +760,11 @@ function App() {
 		}
 		try {
 			const snapshot = await getAutosaveSnapshot(recoveryOffer.filePath);
-			if (snapshot) {
+			if (
+				snapshot &&
+				snapshot.timestamp === recoveryOffer.timestamp &&
+				snapshot.size === recoveryOffer.size
+			) {
 				setContent(snapshot.data);
 				setFileName(snapshot.key);
 				acknowledgeAutosaveRecovery(snapshot);
@@ -781,7 +785,7 @@ function App() {
 			return;
 		}
 		try {
-			await deleteAutosaveSnapshot(recoveryOffer.filePath);
+			await deleteAutosaveSnapshot(recoveryOffer.filePath, undefined, recoveryOffer);
 			setRecoveryOffer(null);
 		} catch {
 			// Keep the offer open so deletion can be retried.

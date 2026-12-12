@@ -19,6 +19,12 @@ export function usePowerPointVba(
 			locale: () => latest.current.locale(),
 			readOnly: () => latest.current.readOnly(),
 			slides: () => latest.current.slides(),
+			editingText: () => !!latest.current.editingText?.(),
+			updateElements: async (updates, mayCommit) => {
+				const write = latest.current.updateElements;
+				if (!write) throw new Error('The presentation is read-only.');
+				await write(updates, mayCommit);
+			},
 			onChange: () => latest.current.onChange(),
 		});
 		session.current = mounted;

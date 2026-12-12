@@ -302,7 +302,12 @@
 			locale: () => themeLocale.effectiveLocale,
 			readOnly: () => !vm.editingActive,
 			slides: () => editor.slides,
-			onChange: () => { editor.dirty = true; },
+			editingText: () => vm.controller.editingId !== null,
+			updateElements: (updates) => vm.deck.updateElements(updates),
+			onChange: () => {
+				editor.dirty = true;
+				vm.autosaveCtl.markVbaEdited();
+			},
 		});
 		vbaSession = mounted;
 		return () => mounted.dispose();

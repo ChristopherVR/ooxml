@@ -1,104 +1,24 @@
-import { formatVersionTimestamp as formatTimestamp, formatRelativeTime } from 'ooxml-ui/pptx';
-import React, { useCallback, useEffect, useState } from 'react';
+import {
+	deleteAutosaveSnapshot,
+	formatVersionTimestamp as formatTimestamp,
+	formatRelativeTime,
+	formatRecoverySize as formatFileSize,
+	getRecoveryVersions,
+	restoreAutosaveVersion,
+	type AutosaveRecord as RecoveryVersion,
+	type DocumentStorage,
+} from 'ooxml-ui/pptx';
+import React, { useEffect, useState } from 'react';
 import { LuClock, LuDownload, LuTrash2, LuX } from 'react-icons/lu';
 
 import { useTranslation } from '../i18n/use-translation';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-interface RecoveryVersion {
-	key: string;
-	timestamp: number;
-	size: number;
-	data: Uint8Array;
-}
-
 export interface VersionHistoryPanelProps {
 	isOpen: boolean;
 	filePath: string | undefined;
+	storage?: DocumentStorage | undefined;
 	onClose: () => void;
 	onRestore: (versionData: Uint8Array) => void;
-}
-
-// ---------------------------------------------------------------------------
-// IndexedDB access (mirrors the DB used by useAutosave)
-// ---------------------------------------------------------------------------
-
-const DB_NAME = 'pptx-viewer-autosave';
-const DB_VERSION = 1;
-const STORE_NAME = 'recoveryVersions';
-
-function openAutosaveDb(): Promise<IDBDatabase> {
-	return new Promise((resolve, reject) => {
-		const req = indexedDB.open(DB_NAME, DB_VERSION);
-		req.onupgradeneeded = () => {
-			const db = req.result;
-			if (!db.objectStoreNames.contains(STORE_NAME)) {
-				db.createObjectStore(STORE_NAME, { keyPath: 'key' });
-			}
-		};
-		req.onsuccess = () => resolve(req.result);
-		req.onerror = () => reject(req.error);
-	});
-}
-
-async function getVersions(filePath: string): Promise<RecoveryVersion[]> {
-	try {
-		const db = await openAutosaveDb();
-		return new Promise((resolve) => {
-			const tx = db.transaction(STORE_NAME, 'readonly');
-			const store = tx.objectStore(STORE_NAME);
-			const req = store.get(filePath);
-			req.onsuccess = () => {
-				db.close();
-				const result = req.result as RecoveryVersion | undefined;
-				resolve(result ? [result] : []);
-			};
-			req.onerror = () => {
-				db.close();
-				resolve([]);
-			};
-		});
-	} catch {
-		return [];
-	}
-}
-
-async function deleteVersion(filePath: string): Promise<void> {
-	try {
-		const db = await openAutosaveDb();
-		return new Promise((resolve) => {
-			const tx = db.transaction(STORE_NAME, 'readwrite');
-			const store = tx.objectStore(STORE_NAME);
-			store.delete(filePath);
-			tx.oncomplete = () => {
-				db.close();
-				resolve();
-			};
-			tx.onerror = () => {
-				db.close();
-				resolve();
-			};
-		});
-	} catch {
-		// ignore
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function formatFileSize(bytes: number): string {
-	if (bytes < 1024) {
-		return `${bytes} B`;
-	}
-	if (bytes < 1024 * 1024) {
-		return `${(bytes / 1024).toFixed(1)} KB`;
-	}
-	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 // ---------------------------------------------------------------------------
@@ -108,75 +28,58 @@ function formatFileSize(bytes: number): string {
 export function VersionHistoryPanel({
 	isOpen,
 	filePath,
+	storage,
 	onClose,
 	onRestore,
 }: VersionHistoryPanelProps): React.ReactElement | null {
 	const { t } = useTranslation();
-	const [versions, setVersions] = useState<RecoveryVersion[]>([]);
-	const [loading, setLoading] = useState(false);
+	const [shown, setShown] = useState<{
+		storage: DocumentStorage | undefined;
+		path: string;
+		versions: RecoveryVersion[];
+	}>();
+	const [refresh, setRefresh] = useState(0);
 	const [restoringKey, setRestoringKey] = useState<string | null>(null);
 	const [deletingKey, setDeletingKey] = useState<string | null>(null);
-
-	// ── Fetch versions ──────────────────────────────────────────────
-	const fetchVersions = useCallback(async () => {
-		if (!filePath) {
-			return;
-		}
-		setLoading(true);
-		try {
-			const result = await getVersions(filePath);
-			setVersions(result);
-		} catch {
-			setVersions([]);
-		} finally {
-			setLoading(false);
-		}
-	}, [filePath]);
+	const current = shown && shown.path === filePath && shown.storage === storage;
+	const versions = current ? shown.versions : [];
+	const loading = !!filePath && !current;
 
 	useEffect(() => {
-		if (isOpen) {
-			void fetchVersions();
+		setShown(undefined);
+		if (!isOpen || !filePath) return;
+		let active = true;
+		void getRecoveryVersions(filePath, storage).then((entries) => {
+			if (active) setShown({ path: filePath, storage, versions: entries });
+		});
+		return () => {
+			active = false;
+		};
+	}, [isOpen, filePath, storage, refresh]);
+
+	const handleRestore = async (version: RecoveryVersion) => {
+		if (deletingKey || !versions.includes(version)) return;
+		setRestoringKey(version.key);
+		try {
+			await restoreAutosaveVersion(version, storage, onRestore);
+			onClose();
+		} finally {
+			setRestoringKey(null);
 		}
-	}, [isOpen, fetchVersions]);
+	};
 
-	// ── Restore ─────────────────────────────────────────────────────
-	const handleRestore = useCallback(
-		async (version: RecoveryVersion) => {
-			setRestoringKey(version.key);
-			try {
-				if (version.data) {
-					onRestore(version.data);
-					onClose();
-				}
-			} finally {
-				setRestoringKey(null);
-			}
-		},
-		// `onRestore`/`onClose` ARE read above (inside the `try`), but the analyzer
-		// doesn't see through a try/finally block and flags them as unused;
-		// verified as a false positive with a minimal repro (see useLayoutSwitching.ts).
-		// oxlint-disable-next-line react/memo-dependencies -- see comment above
-		[onRestore, onClose],
-	);
-
-	// ── Delete ──────────────────────────────────────────────────────
-	const handleDelete = useCallback(
-		async (version: RecoveryVersion) => {
-			setDeletingKey(version.key);
-			try {
-				await deleteVersion(version.key);
-				await fetchVersions();
-			} finally {
-				setDeletingKey(null);
-			}
-		},
-		// `fetchVersions` IS read above (inside the `try`), but the analyzer
-		// doesn't see through an `await` call wrapped in try/finally and flags it
-		// as unused; verified as a false positive with a minimal repro (see
-		// useLayoutSwitching.ts).
-		// oxlint-disable-next-line react/memo-dependencies -- see comment above
-		[fetchVersions],
-	);
+	const handleDelete = async (version: RecoveryVersion) => {
+		if (restoringKey || !versions.includes(version)) return;
+		setDeletingKey(version.key);
+		try {
+			await deleteAutosaveSnapshot(version.key, storage, version);
+			setRefresh((value) => value + 1);
+		} catch {
+			// Keep the displayed version available for retry.
+		} finally {
+			setDeletingKey(null);
+		}
+	};
 
 	if (!isOpen) {
 		return null;

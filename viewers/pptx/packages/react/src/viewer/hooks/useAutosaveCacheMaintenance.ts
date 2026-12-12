@@ -1,6 +1,7 @@
 import type { DocumentStorage, ViewerOptions } from 'ooxml-ui/pptx';
 import {
 	clearAutosaveSnapshots,
+	clearClosedAutosaveSnapshot,
 	pruneExpiredAutosaveSnapshots,
 	shouldClearAutosaveCacheOnClose,
 } from 'ooxml-ui/pptx';
@@ -22,9 +23,12 @@ function clearOptionsCache(storage: DocumentStorage | undefined): void {
 export function useAutosaveCacheMaintenance(
 	viewerOptions: ViewerOptions,
 	storage?: DocumentStorage,
+	filePath?: string,
 ): () => void {
 	const storageRef = useRef(storage);
 	storageRef.current = storage;
+	const closing = useRef({ viewerOptions, filePath });
+	closing.current = { viewerOptions, filePath };
 	// File > Options > Save > "cache retention": a one-time sweep per mount is
 	// enough, since a fresh snapshot only ever lands with a fresh timestamp.
 	useEffect(() => {
@@ -34,20 +38,19 @@ export function useAutosaveCacheMaintenance(
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- one sweep per mount, not per option edit
 	}, []);
 
-	// File > Options > Save > "clear cache on close": wipe recovery snapshots
-	// when the tab closes/navigates away, and when this viewer unmounts.
+	// An options change or a cancelled navigation must never count as closing a deck.
 	useEffect(() => {
-		const clearIfRequested = (): void => {
-			if (shouldClearAutosaveCacheOnClose(viewerOptions)) {
-				clearOptionsCache(storageRef.current);
+		const clearIfRequested = (event?: PageTransitionEvent): void => {
+			if (!event?.persisted && shouldClearAutosaveCacheOnClose(closing.current.viewerOptions)) {
+				clearClosedAutosaveSnapshot(closing.current.filePath, storageRef.current);
 			}
 		};
-		window.addEventListener('beforeunload', clearIfRequested);
+		window.addEventListener('pagehide', clearIfRequested);
 		return () => {
-			window.removeEventListener('beforeunload', clearIfRequested);
+			window.removeEventListener('pagehide', clearIfRequested);
 			clearIfRequested();
 		};
-	}, [viewerOptions]);
+	}, []);
 
 	const clearHostCache = useCallback(() => clearOptionsCache(storageRef.current), []);
 	// Without a host store the callback is one module-level function, stable across mounts.

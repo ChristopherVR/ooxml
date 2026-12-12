@@ -12,10 +12,25 @@
  */
 import type { PptxElement, XmlObject } from '../../types';
 import { isTemplateElementId } from '../../utils/group-ops';
+import { alternateContentBlocks, packageSaveCopy } from './package-save-copy';
+import { SHAPE_TREE_ELEMENT_TAGS, type AlternateContentBlock } from '../../utils/alternate-content';
 import { GROUP_CHILD_TAGS } from './save-group-shape-xml';
 
-/** Element fields holding markup of the element's own part. */
-const OWN_MARKUP_KEYS = ['rawXml', 'rawMediaReferenceXml', 'extLstXml'] as const;
+/** Each of these fields can re-emit a relationship independently of rawXml.
+ * Chart, diagram and ink part contents have separate relationship scopes. */
+const OWN_MARKUP_KEYS = [
+	'rawXml',
+	'rawMediaReferenceXml',
+	'extLstXml',
+	'extensionXml',
+	'actionClick',
+	'actionHover',
+	'imageEffects',
+	'shapeStyle',
+	'textStyle',
+	'textSegments',
+	'tableData',
+] as const;
 
 /** A group's children are elements of their own; its markup also holds them. */
 const GROUP_CHILD_KEYS: ReadonlySet<string> = new Set([...GROUP_CHILD_TAGS, 'mc:AlternateContent']);
@@ -28,7 +43,13 @@ const SMART_ART_ID_KEYS = [
 	'drawingRelId',
 ] as const;
 
-const isRelationshipAttribute = (key: string): boolean => key.startsWith('@_r:');
+const isRelationshipAttribute = (key: string): boolean =>
+	key.startsWith('@_r:') ||
+	key === '@_o:relid' ||
+	key === 'soundRId' ||
+	key === 'hyperlinkRId' ||
+	key === 'imageRelId' ||
+	key === 'originalImageRelId';
 
 const EMPTY_IDS = new Set<string>();
 
@@ -36,21 +57,25 @@ function visitMarkup(
 	node: unknown,
 	skipKeys: ReadonlySet<string> | undefined,
 	visit: (holder: XmlObject, key: string) => void,
+	seen: WeakSet<object>,
 ): void {
+	if (!node || typeof node !== 'object' || seen.has(node) || ArrayBuffer.isView(node)) return;
+	// A run, its bullet and the paragraph default may share the same XML.
+	// In a swap of rId1 and rId2 each holder must be changed exactly once.
+	seen.add(node);
 	if (Array.isArray(node)) {
-		for (let i = 0; i < node.length; i++) visitMarkup(node[i], skipKeys, visit);
+		for (let i = 0; i < node.length; i++) visitMarkup(node[i], skipKeys, visit, seen);
 		return;
 	}
-	if (!node || typeof node !== 'object') return;
 	const record = node as XmlObject;
 	for (const key in record) {
 		if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
 		if (skipKeys?.has(key)) continue;
 		const value = record[key];
-		if (key.charCodeAt(0) === 64 && isRelationshipAttribute(key) && typeof value === 'string') {
+		if (typeof value === 'string' && isRelationshipAttribute(key)) {
 			visit(record, key);
 		} else if (value && typeof value === 'object') {
-			visitMarkup(value, undefined, visit);
+			visitMarkup(value, undefined, visit, seen);
 		}
 	}
 }
@@ -61,10 +86,78 @@ function visitOwnMarkup(
 ): void {
 	const skip = element.type === 'group' ? GROUP_CHILD_KEYS : undefined;
 	const fields = element as unknown as Record<string, unknown>;
-	for (let i = 0; i < OWN_MARKUP_KEYS.length; i++) {
-		const raw = fields[OWN_MARKUP_KEYS[i]!];
-		if (raw !== undefined) visitMarkup(raw, skip, visit);
+	const seen = new WeakSet<object>();
+	for (const key of OWN_MARKUP_KEYS) {
+		const raw = fields[key];
+		if (raw === undefined) continue;
+		if (
+			(key === 'actionClick' || key === 'actionHover') &&
+			raw &&
+			typeof raw === 'object' &&
+			!seen.has(raw) &&
+			typeof (raw as XmlObject)['rId'] === 'string'
+		)
+			visit(raw as XmlObject, 'rId');
+		visitMarkup(raw, key === 'rawXml' ? skip : undefined, visit, seen);
 	}
+}
+
+/** The active branch is rebuilt from live elements. Only its non-shape
+ * metadata and the inactive branches are additional sources of ids. */
+function visitEnvelope(
+	block: AlternateContentBlock,
+	visit: (holder: XmlObject, key: string) => void,
+): void {
+	const seen = new WeakSet<object>();
+	for (const key of ['mc:Choice', 'mc:Fallback']) {
+		const value = block.rawAc[key];
+		if (!value) continue;
+		const branches = Array.isArray(value) ? value : [value];
+		for (const [index, branch] of branches.entries()) {
+			const selected =
+				key === 'mc:Choice'
+					? block.selectedBranch === 'choice' && index === (block.choiceIndex ?? 0)
+					: block.selectedBranch === 'fallback';
+			visitMarkup(branch, selected ? SHAPE_TREE_ELEMENT_TAGS : undefined, visit, seen);
+		}
+	}
+}
+
+/** Siblings from the same choice must still share a single envelope on the
+ * receiving part. Never rewrite the original fallback, even if ids match. */
+export type EnvelopeCopies = Map<AlternateContentBlock, AlternateContentBlock>;
+
+/** In a multi-shape choice the inactive branch belongs to the envelope
+ * once. Its parts must not be cloned once per visible sibling. */
+export function envelopeIds(block: AlternateContentBlock): ReadonlySet<string> {
+	const ids = new Set<string>();
+	visitEnvelope(block, (holder, key) => {
+		const id = holder[key] as string;
+		if (id) ids.add(id);
+	});
+	return ids;
+}
+
+function bindEnvelope(
+	element: PptxElement,
+	renames: ReadonlyMap<string, string>,
+	copies?: EnvelopeCopies,
+) {
+	const raw = element.rawXml;
+	const block = raw && alternateContentBlocks.get(raw);
+	if (!raw || !block) return;
+	const previous = copies?.get(block);
+	if (previous) {
+		alternateContentBlocks.set(raw, previous);
+		return;
+	}
+	const copy = { ...block, rawAc: packageSaveCopy(block.rawAc) };
+	visitEnvelope(copy, (holder, key) => {
+		const id = renames.get(holder[key] as string);
+		if (id) holder[key] = id;
+	});
+	if (block.childRefs.length > 1) copies?.set(block, copy);
+	alternateContentBlocks.set(raw, copy);
 }
 
 /** Typed id holders: the object and key of each id copy the model keeps outside markup. */
@@ -81,13 +174,16 @@ function typedIdHolders(element: PptxElement): Array<[Record<string, unknown>, s
 /** Every relationship id the element names on its own part. */
 export function elementRelationshipIds(element: PptxElement): Set<string> {
 	let ids: Set<string> | undefined;
-	visitOwnMarkup(element, (holder, key) => {
+	const collect = (holder: XmlObject, key: string) => {
 		const value = holder[key] as string;
 		if (value) {
 			ids ??= new Set<string>();
 			ids.add(value);
 		}
-	});
+	};
+	visitOwnMarkup(element, collect);
+	const alternate = element.rawXml && alternateContentBlocks.get(element.rawXml);
+	if (alternate) visitEnvelope(alternate, collect);
 	if (element.type === 'chart' && element.chartData) {
 		const value = (element.chartData as unknown as Record<string, unknown>)['chartRelationshipId'];
 		if (typeof value === 'string' && value) {
@@ -114,11 +210,15 @@ export function elementRelationshipIds(element: PptxElement): Set<string> {
 export function renameElementRelationshipIds(
 	element: PptxElement,
 	renames: ReadonlyMap<string, string>,
+	envelopes?: EnvelopeCopies,
 ): void {
-	if (renames.size === 0) return;
+	const alternate = element.rawXml && alternateContentBlocks.has(element.rawXml);
+	if (renames.size === 0 && !alternate) return;
 	const fields = element as unknown as Record<string, unknown>;
 	for (const key of OWN_MARKUP_KEYS)
-		if (fields[key] !== undefined) fields[key] = structuredClone(fields[key]);
+		if (fields[key] !== undefined) fields[key] = packageSaveCopy(fields[key]);
+	bindEnvelope(element, renames, envelopes);
+	if (!renames.size) return;
 	visitOwnMarkup(element, (holder, key) => {
 		const renamed = renames.get(holder[key] as string);
 		if (renamed) holder[key] = renamed;
@@ -133,10 +233,14 @@ export function renameElementRelationshipIds(
  * Record `part` as the relationship source of every element (group members too) that names ids.
  * Layout and master elements shown on a slide belong to their own part and are left alone.
  */
-export function recordRelationshipSource(elements: readonly PptxElement[], part: string): void {
+export function recordRelationshipSource(
+	elements: readonly PptxElement[],
+	part: string,
+	template = false,
+): void {
 	for (const element of elements) {
-		if (isTemplateElementId(element.id)) continue;
-		if (element.type === 'group') recordRelationshipSource(element.children, part);
+		if (!template && isTemplateElementId(element.id)) continue;
+		if (element.type === 'group') recordRelationshipSource(element.children, part, template);
 		if (elementRelationshipIds(element).size > 0) element.relationshipSourcePath = part;
 	}
 }

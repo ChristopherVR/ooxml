@@ -135,7 +135,7 @@ export function extractVmlRotation(styleMap: Record<string, string>): number | u
 	if (!rot) {
 		return undefined;
 	}
-	const deg = parseFloat(rot);
+	const deg = parseFloat(rot) / (/fd$/i.test(rot.trim()) ? 65536 : 1);
 	return Number.isFinite(deg) && deg !== 0 ? deg : undefined;
 }
 

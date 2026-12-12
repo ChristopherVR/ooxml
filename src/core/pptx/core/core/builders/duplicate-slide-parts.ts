@@ -46,8 +46,20 @@ function remapChartWorkbookTarget(
 }
 
 /** Remap typed package paths without changing text, URLs or XML relationship IDs. */
-export function remapPartPaths(value: unknown, copies: ReadonlyMap<string, string>): void {
-	if (!value || typeof value !== 'object') return;
+export function remapPartPaths(
+	value: unknown,
+	copies: ReadonlyMap<string, string>,
+	seen = new WeakSet<object>(),
+): void {
+	if (
+		!copies.size ||
+		!value ||
+		typeof value !== 'object' ||
+		seen.has(value) ||
+		ArrayBuffer.isView(value)
+	)
+		return;
+	seen.add(value);
 	remapChartWorkbookTarget(value as Record<string, unknown>, copies);
 	for (const [key, child] of Object.entries(value)) {
 		if (RAW_XML_KEYS.has(key)) continue;
@@ -55,7 +67,7 @@ export function remapPartPaths(value: unknown, copies: ReadonlyMap<string, strin
 			const destination = copies.get(child);
 			if (destination) (value as Record<string, unknown>)[key] = destination;
 		} else {
-			remapPartPaths(child, copies);
+			remapPartPaths(child, copies, seen);
 		}
 	}
 }

@@ -2,7 +2,7 @@
  * Copy shapes to the system clipboard as well as the viewer's own clipboard: PowerPoint offers
  * other applications a picture of the selection and its text, so a copied shape can be pasted
  * into a chat, a mail or an image editor. The viewer keeps its in-memory element snapshot for
- * pasting back into a deck; this module only adds the `image/png` and `text/plain` formats.
+ * pasting back into a deck. Other apps can receive PNG, plain text, HTML and RTF.
  *
  * Best effort and quiet: a browser without the asynchronous Clipboard API, a denied permission
  * or a failed rendering never throws and never blocks the internal copy. Nothing is sent
@@ -13,7 +13,8 @@
 import type { PptxElement } from 'ooxml-core/pptx';
 
 import { findCanvasElementNode } from './canvas-element-node';
-import { collectElementText } from './slide-search';
+import { clipboardTextFormats, writeClipboardFormats } from './clipboard-text-formats';
+import { presentationClipboardPreview } from 'ooxml-core/pptx/ui';
 
 /** What reached the system clipboard. */
 export type SystemClipboardCopyStatus = 'image-and-text' | 'text' | 'unavailable' | 'failed';
@@ -31,7 +32,7 @@ interface ClipboardItemConstructor {
 
 /** The plain text PowerPoint puts beside copied shapes: each shape's text, one per line. */
 export function elementsClipboardText(elements: readonly PptxElement[]): string {
-	return elements.map(collectElementText).filter(Boolean).join('\n');
+	return presentationClipboardPreview(elements);
 }
 
 /**
@@ -40,7 +41,7 @@ export function elementsClipboardText(elements: readonly PptxElement[]): string 
  * image is unsupported or fails.
  */
 export async function writeSystemClipboard(
-	input: { text: string; image?: Promise<Blob | null> },
+	input: { text: string; image?: Promise<Blob | null>; elements?: readonly PptxElement[] },
 	target: SystemClipboardTarget | undefined = globalThis.navigator?.clipboard,
 	Item: ClipboardItemConstructor | undefined = (
 		globalThis as { ClipboardItem?: ClipboardItemConstructor }
@@ -51,47 +52,38 @@ export async function writeSystemClipboard(
 	if (!target) {
 		return 'unavailable';
 	}
-	const writeText = async (): Promise<SystemClipboardCopyStatus> => {
-		if (!input.text) {
-			return 'failed';
-		}
+	if (!Item || !target.write) {
+		if (!input.text) return 'failed';
+		if (!target.writeText) return 'unavailable';
 		try {
-			if (Item && target.write) {
-				await target.write([
-					new Item({ 'text/plain': new Blob([input.text], { type: 'text/plain' }) }),
-				]);
-			} else if (target.writeText) {
-				await target.writeText(input.text);
-			} else {
-				return 'unavailable';
-			}
+			await target.writeText(input.text);
 			return 'text';
 		} catch {
 			return 'failed';
 		}
-	};
-	const imageSupported = Item && target.write && (Item.supports?.('image/png') ?? true);
-	if (!input.image || !imageSupported) {
-		return writeText();
 	}
-	const image = input.image.then((blob) => {
-		if (!blob) {
-			throw new Error('The selection could not be rendered');
-		}
-		return blob.type === 'image/png' ? blob : new Blob([blob], { type: 'image/png' });
-	});
-	// The clipboard may never read the picture (it refuses the item, or the text fallback runs), so
-	// a failed render must not surface as an unhandled rejection; the write still sees it reject.
-	image.catch(() => undefined);
-	const formats: Record<string, Blob | PromiseLike<Blob>> = { 'image/png': image };
-	if (input.text) {
-		formats['text/plain'] = new Blob([input.text], { type: 'text/plain' });
-	}
+	const image =
+		input.image && (Item.supports?.('image/png') ?? true)
+			? input.image.then((blob) => {
+					if (!blob) throw new Error('The selection could not be rendered');
+					return blob.type === 'image/png' ? blob : new Blob([blob], { type: 'image/png' });
+				})
+			: undefined;
+	image?.catch(() => undefined);
+	if (!input.text && !image) return 'failed';
+	const base: Record<string, Blob> = {};
+	if (input.text) base['text/plain'] = new Blob([input.text], { type: 'text/plain' });
+	const rich = input.text && input.elements ? clipboardTextFormats(Item, [input.elements]) : {};
 	try {
-		await target.write!([new Item!(formats)]);
-		return 'image-and-text';
+		const copied = await writeClipboardFormats(
+			(formats) => target.write!([new Item(formats)]),
+			base,
+			rich,
+			image,
+		);
+		return copied ? 'image-and-text' : 'text';
 	} catch {
-		return writeText();
+		return 'failed';
 	}
 }
 
@@ -193,7 +185,7 @@ export function copyElementsToSystemClipboard(input: {
 				).catch(() => null)
 			: undefined;
 	return writeSystemClipboard(
-		{ text, ...(image ? { image } : {}) },
+		{ text, elements: input.elements, ...(image ? { image } : {}) },
 		'target' in input ? input.target : globalThis.navigator?.clipboard,
 	);
 }

@@ -2,6 +2,7 @@ import { getElementOrientationMatrix } from '../../geometry/transform-utils';
 import { XmlObject, PptxElement } from '../../types';
 import type { GroupPptxElement } from '../../types';
 import { xmlPath } from '../../utils/xml-access';
+import { vmlShapeTypes } from '../../utils/vml-parser';
 import {
 	applyAncestorGroupTextTransform,
 	applyGroupFillInheritance,
@@ -57,6 +58,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			'p:grpSp',
 		);
 		const elements: PptxElement[] = [];
+		const lookup = group['v:shapetype'] ? vmlShapeTypes(group) : undefined;
 
 		for (const entry of childOrder) {
 			if (entry.tag === 'p:grpSp') {
@@ -84,6 +86,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					group as Record<string, unknown>,
 					slidePath,
 					`${baseId}-`,
+					undefined,
+					lookup,
 				);
 				if (element) {
 					const childNode = this.ensureArray(group[entry.tag])[entry.indexInType] as

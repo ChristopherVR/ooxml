@@ -3,11 +3,12 @@
 import type JSZip from 'jszip';
 import type { AppendChartWorkbookSheetOptions } from '../../../chart';
 import { parseRelationships, resolvePartPath } from '../../../opc/relationships';
+import { sha256 } from '../../../digest/sha256';
 
 /** What a session knows of the chart data sheets of its embedded workbooks. Names are lower case. */
 export interface ChartDataSheets {
 	/** The sheets the session allocated for chart data, by embedded workbook path. */
-	allocated: Map<string, Set<string>>;
+	allocated: Map<string, { names: ReadonlySet<string>; digest: Uint8Array }>;
 	/** The sheets read by the saved states of a chart part that undo can still bring back. */
 	held(chartPartPath: string): ReadonlySet<string>;
 }
@@ -65,9 +66,17 @@ export async function placeChartData(
 	sheets: ChartDataSheets,
 ): Promise<{
 	options: Pick<AppendChartWorkbookSheetOptions, 'reuse' | 'drop'>;
-	written(sheetName: string): void;
+	written(sheetName: string, bytes: Uint8Array): void;
 }> {
-	const ours = [...(sheets.allocated.get(workbook) ?? [])];
+	// A workbook can be edited independently between saves. A known name and
+	// literal worksheet layout alone cannot distinguish user edits from our data.
+	const allocation = sheets.allocated.get(workbook);
+	const current = allocation && (await zip.file(workbook)?.async('uint8array'));
+	const digest = current && sha256(current);
+	const ours =
+		allocation && digest && allocation.digest.every((byte, i) => byte === digest[i])
+			? [...allocation.names]
+			: [];
 	const elsewhere = await sheetsReadElsewhere(zip, workbook, part);
 	const held = sheets.held(part);
 	const replaced = chartPartSheets((await zip.file(part)?.async('string')) ?? '');
@@ -78,7 +87,10 @@ export async function placeChartData(
 			...(reuse.length === 1 ? { reuse: reuse[0] } : {}),
 			drop: ours.filter((sheet) => !read(sheet)),
 		},
-		written: (sheetName) =>
-			sheets.allocated.set(workbook, new Set([sheetName.toLowerCase(), ...ours.filter(read)])),
+		written: (sheetName, bytes) =>
+			sheets.allocated.set(workbook, {
+				names: new Set([sheetName.toLowerCase(), ...ours.filter(read)]),
+				digest: sha256(bytes),
+			}),
 	};
 }

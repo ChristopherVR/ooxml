@@ -348,12 +348,20 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 	});
 
 	// ── I/O handlers (export, print, theme, properties) ───────────
+	// Observe another VBA edit even while the dirty flag is already set.
+	const [, refreshVba] = useState(0);
+	const updateElements = useElementUpdateBatch(input);
 	usePowerPointVba(state.containerRef, handlerRef, !state.loading && !state.error, loadVersion, {
 		name: () => input.fileName ?? filePath,
 		locale: () => state.containerRef.current?.closest<HTMLElement>('[lang]')?.lang || 'en',
 		readOnly: () => !canEdit,
-		slides: () => slides,
-		onChange: () => state.setIsDirty(true),
+		slides: () => state.slidesRef.current,
+		editingText: () => !!state.inlineEditingElementIdRef.current,
+		updateElements: (updates, mayCommit) => updateElements(updates, undefined, mayCommit),
+		onChange: () => {
+			state.setIsDirty(true);
+			refreshVba((value) => value + 1);
+		},
 	});
 
 	const { exportHandlers, printHandlers, themeHandlers, propertyHandlers } = useIOHandlers({
@@ -412,6 +420,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 	const recovery = useRecoveryDetection({
 		filePath,
 		fileName,
+		dirty: state.isDirty || !!state.inlineEditingElementId,
 		loading,
 		error,
 		slideCount: slides.length,
@@ -421,7 +430,6 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		onRestore: setContent,
 	});
 
-	const updateElements = useElementUpdateBatch(input);
 	// Callers without a customisation store (headless building blocks) still
 	// get a complete handle; their helpers drive an unobserved controller.
 	const fallbackCustomizationRef = useRef<ViewerCustomizationApi | null>(null);

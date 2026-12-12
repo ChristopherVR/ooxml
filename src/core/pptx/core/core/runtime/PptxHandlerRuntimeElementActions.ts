@@ -52,7 +52,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			delete cNvPr[nodeName];
 			return;
 		}
-		const node: XmlObject = {};
+		// Keep unmodelled metadata such as history, target frame and extensions.
+		const previous = cNvPr[nodeName] as XmlObject | undefined;
+		const node: XmlObject = { ...previous };
+		for (const attr of ['@_action', '@_tooltip', '@_highlightClick', '@_endSnd', '@_id', 'a:snd'])
+			delete node[attr];
 		// Where the action points: its address, or for a slide jump made in the editor (no address
 		// yet) the slide at its index.
 		const slideJumpIndex =
@@ -113,9 +117,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		const soundRId = action.soundRId;
 		if (soundRId) {
-			node['a:snd'] = {
-				'@_r:embed': soundRId,
-			};
+			const sound: XmlObject = { ...(previous?.['a:snd'] as XmlObject | undefined) };
+			delete sound['@_r:embed'];
+			delete sound['@_r:link'];
+			sound[action.soundLinked ? '@_r:link' : '@_r:embed'] = soundRId;
+			node['a:snd'] = sound;
 		}
 		cNvPr[nodeName] = node;
 	}

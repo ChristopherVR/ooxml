@@ -11,6 +11,7 @@ import { partRelsPath } from '../../utils/part-rels-path';
 import { stripParentDirSegments } from '../../utils/strip-parent-dir-segments';
 import { xmlPath } from '../../utils/xml-access';
 import { partFileToken } from './master-part-tags';
+import { recordRelationshipSource } from './element-relationship-ids';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimePlaceholderDefaults';
 import type { PlaceholderInfo } from './PptxHandlerRuntimeTypes';
 import { at } from '../../../../geometry/indexed';
@@ -374,6 +375,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				// but could be added here if needed.
 			}
 
+			recordRelationshipSource(elements, masterPath, true);
 			this.masterCache.set(masterPath, elements);
 			return elements;
 		} catch (e) {

@@ -756,7 +756,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				optionsStore.setOptions(next);
 			}
 		}, [settings, optionsStore]);
-		const handleClearOptionsCache = useAutosaveCacheMaintenance(viewerOptions, storage);
+		const handleClearOptionsCache = useAutosaveCacheMaintenance(viewerOptions, storage, filePath);
 
 		// ── Mobile / responsive ─────────────────────────────────────
 		const mobile = useIsMobile();
@@ -1197,7 +1197,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			// copy goes unless Options > Save asks to keep the last AutoRecover version.
 			discardRecoveryOnHostSave: () => {
 				if (filePath && shouldDiscardAutosaveOnSuccessfulSave(viewerOptions)) {
-					void deleteAutosaveSnapshot(filePath, storage).catch(() => {
+					void deleteAutosaveSnapshot(filePath, storage, 'owned').catch(() => {
 						// The host save succeeded; recovery cleanup is best-effort here.
 					});
 				}
@@ -1400,7 +1400,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			const afterSuccessfulSave = (format: PptxSaveFormat): void => {
 				playFeedbackSound(viewerOptions);
 				if (format === 'pptx' && filePath && shouldDiscardAutosaveOnSuccessfulSave(viewerOptions)) {
-					void deleteAutosaveSnapshot(filePath, storage).catch(() => {
+					void deleteAutosaveSnapshot(filePath, storage, 'owned').catch(() => {
 						// Saving succeeded; recovery cleanup is best-effort here.
 					});
 				}
@@ -1579,7 +1579,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 
 		// What every host region renderer receives besides its own fields. The
 		// selection is keyed by value so a re-render alone is not a context change.
-		const selectionKey = state.effectiveSelectedIds.join(' ');
+		const selectionKey = state.effectiveSelectedIds.join('\u0000');
 		const regionBase = useMemo<ViewerRegionBase>(
 			() => ({
 				viewer: viewerApi,
@@ -1878,6 +1878,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					activeSlideIndex={activeSlideIndex}
 					canvasSize={canvasSize}
 					filePath={filePath}
+					storage={storage}
 					coreProperties={state.coreProperties}
 					customProperties={state.customProperties}
 					appProperties={state.appProperties}

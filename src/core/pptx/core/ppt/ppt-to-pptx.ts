@@ -64,6 +64,11 @@ export function isEncryptedLegacyPpt(ole: Ole2File): boolean {
  * @throws PptParseError when the file is structurally invalid.
  */
 export async function convertPptToPptx(ole: Ole2File, password?: string): Promise<ArrayBuffer> {
+	return (await convertPptForEditing(ole, password)).bytes;
+}
+
+/** Keep source-only content visible to the editor even when it cannot be put in the .pptx. */
+export async function convertPptForEditing(ole: Ole2File, password?: string) {
 	const currentUserStream = ole.getStream(CURRENT_USER_STREAM);
 	if (!currentUserStream) {
 		throw new PptParseError('Legacy .ppt file is missing the "Current User" stream');
@@ -106,5 +111,5 @@ export async function convertPptToPptx(ole: Ole2File, password?: string): Promis
 		decrypted,
 	});
 
-	return buildPptxPackage(deck);
+	return { bytes: await buildPptxPackage(deck), hasVbaInfo: deck.hasVbaInfo === true };
 }

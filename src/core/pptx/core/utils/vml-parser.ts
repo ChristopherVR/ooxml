@@ -20,7 +20,8 @@ import type {
 	XmlObject,
 } from '../types';
 import { extractVmlFill, extractVmlStroke } from './vml-fill-stroke-parser';
-import { convertVmlPathToSvg, parseVmlLine, parseVmlPolylinePoints } from './vml-path-converter';
+import { vmlCustomGeometry, parseVmlLine, parseVmlPolylinePoints } from './vml-path-converter';
+import { vmlTypes, type VmlTypeLookup } from '../../../drawingml/vml-types';
 import { mapVmlShapeType, vmlTagToShapeType } from './vml-shape-type-map';
 import {
 	parseVmlStyle,
@@ -59,6 +60,31 @@ export const VML_SHAPE_TAGS = new Set([
 	'v:image',
 ]);
 
+export function vmlShapeTypes(
+	container: Record<string, unknown>,
+	parent?: VmlTypeLookup<XmlObject>,
+) {
+	const defs = container['v:shapetype'];
+	const list = (Array.isArray(defs) ? defs : defs ? [defs] : []) as XmlObject[];
+	return vmlTypes(list, (node) => String(node?.['@_id'] ?? ''), parent);
+}
+
+function inheritPaint(base: XmlObject | undefined, node: XmlObject): XmlObject {
+	if (!base) return node;
+	const merged: XmlObject = { ...base, ...node };
+	for (const part of ['fill', 'stroke']) {
+		const tag = `v:${part}`;
+		if (!base[tag]) continue;
+		const color = node[`@_${part}color`];
+		merged[tag] = {
+			...(base[tag] as XmlObject),
+			...(color != null && { '@_color': color }),
+			...(node[tag] as XmlObject | undefined),
+		};
+	}
+	return merged;
+}
+
 /**
  * Parse a single VML shape element into a {@link PptxElement}.
  *
@@ -72,12 +98,15 @@ export function parseVmlElement(
 	node: XmlObject,
 	idPrefix: string,
 	index: number,
+	lookup?: VmlTypeLookup<XmlObject>,
+	depth = 0,
 ): PptxElement | null {
 	try {
 		if (tag === 'v:group') {
-			return parseVmlGroup(node, idPrefix, index);
+			return depth >= 64 ? null : parseVmlGroup(node, idPrefix, index, depth, lookup);
 		}
 
+		const base = lookup?.(String(node['@_type'] ?? ''));
 		const id = `${idPrefix}vml-${index}`;
 		const styleMap = parseVmlStyle(String(node['@_style'] || ''));
 
@@ -89,18 +118,6 @@ export function parseVmlElement(
 			bounds = extractVmlBounds(styleMap);
 		}
 
-		// coordsize for path scaling
-		const coordsize = String(node['@_coordsize'] || '').trim();
-		let coordW = bounds.width;
-		let coordH = bounds.height;
-		if (coordsize.length > 0) {
-			const parts = coordsize.split(/[\s,]+/);
-			if (parts.length >= 2) {
-				coordW = parseInt(parts[0] ?? '', 10) || bounds.width;
-				coordH = parseInt(parts[1] ?? '', 10) || bounds.height;
-			}
-		}
-
 		// Rotation and flip
 		const rotation = extractVmlRotation(styleMap);
 		const { flipHorizontal, flipVertical } = extractVmlFlip(styleMap);
@@ -109,7 +126,7 @@ export function parseVmlElement(
 		let shapeType: string;
 		if (tag === 'v:shape' || tag === 'v:image') {
 			shapeType = mapVmlShapeType(
-				String(node['@_o:spt'] || node['@_spt'] || ''),
+				String(node['@_o:spt'] || node['@_spt'] || base?.['@_o:spt'] || base?.['@_spt'] || ''),
 				String(node['@_type'] || ''),
 			);
 		} else {
@@ -131,34 +148,18 @@ export function parseVmlElement(
 			}
 		}
 
-		// Path data
-		let pathData: string | undefined;
-		let pathWidth: number | undefined;
-		let pathHeight: number | undefined;
-
-		if (tag === 'v:shape') {
-			const vmlPath = String(node['@_path'] || '').trim();
-			if (vmlPath.length > 0) {
-				pathData = convertVmlPathToSvg(vmlPath, coordW, coordH, bounds.width, bounds.height);
-				if (pathData) {
-					shapeType = 'custom';
-					pathWidth = bounds.width;
-					pathHeight = bounds.height;
-				}
-			}
-		} else if (tag === 'v:polyline') {
-			pathData = parseVmlPolylinePoints(node, bounds.width, bounds.height);
-			if (pathData) {
-				shapeType = 'custom';
-				pathWidth = bounds.width;
-				pathHeight = bounds.height;
-			}
-		}
-
-		// Fill and stroke
-		const fillStyle = extractVmlFill(node);
-		const strokeStyle = extractVmlStroke(node);
-		const shapeStyle: ShapeStyle = { ...fillStyle, ...strokeStyle };
+		const paint = inheritPaint(base, node);
+		const shapeStyle: ShapeStyle = { ...extractVmlFill(paint), ...extractVmlStroke(paint) };
+		const geometry =
+			tag === 'v:shape'
+				? vmlCustomGeometry(node, base, bounds, shapeStyle.strokeWidth ?? 0)
+				: undefined;
+		const polyline =
+			tag === 'v:polyline' ? parseVmlPolylinePoints(node, bounds.width, bounds.height) : undefined;
+		if (geometry || polyline) shapeType = 'custom';
+		if (geometry?.customGeometryPaths.every((p) => p.fillMode === 'none'))
+			shapeStyle.fillMode = 'none';
+		if (geometry?.customGeometryPaths.every((p) => p.stroke === false)) shapeStyle.strokeWidth = 0;
 
 		// Visibility
 		const visibilityHidden = styleMap['visibility'] === 'hidden' || styleMap['display'] === 'none';
@@ -176,9 +177,8 @@ export function parseVmlElement(
 			shapeType,
 			shapeStyle,
 			shapeAdjustments,
-			pathData,
-			pathWidth,
-			pathHeight,
+			...geometry,
+			...(polyline && { pathData: polyline, pathWidth: bounds.width, pathHeight: bounds.height }),
 			rotation,
 			flipHorizontal,
 			flipVertical,
@@ -200,7 +200,13 @@ export function parseVmlElement(
  * Parse a `v:group` element as a {@link GroupPptxElement}.
  * Groups contain nested VML shapes and apply a coordinate transform.
  */
-function parseVmlGroup(node: XmlObject, idPrefix: string, index: number): GroupPptxElement | null {
+function parseVmlGroup(
+	node: XmlObject,
+	idPrefix: string,
+	index: number,
+	depth: number,
+	parent?: VmlTypeLookup<XmlObject>,
+): GroupPptxElement | null {
 	try {
 		const id = `${idPrefix}vml-group-${index}`;
 		const styleMap = parseVmlStyle(String(node['@_style'] || ''));
@@ -226,6 +232,7 @@ function parseVmlGroup(node: XmlObject, idPrefix: string, index: number): GroupP
 		}
 
 		const children: PptxElement[] = [];
+		const lookup = vmlShapeTypes(node, parent);
 		for (const childTag of VML_SHAPE_TAGS) {
 			const childNodes = node[childTag];
 			if (!childNodes) {
@@ -233,7 +240,14 @@ function parseVmlGroup(node: XmlObject, idPrefix: string, index: number): GroupP
 			}
 			const arr = Array.isArray(childNodes) ? childNodes : [childNodes];
 			for (let ci = 0; ci < arr.length; ci++) {
-				const child = parseVmlElement(childTag, arr[ci] as XmlObject, `${id}-`, ci);
+				const child = parseVmlElement(
+					childTag,
+					arr[ci] as XmlObject,
+					`${id}-`,
+					children.length,
+					lookup,
+					depth + 1,
+				);
 				if (child) {
 					child.x = (child.x - originX) * childScaleX;
 					child.y = (child.y - originY) * childScaleY;
@@ -258,6 +272,7 @@ function parseVmlGroup(node: XmlObject, idPrefix: string, index: number): GroupP
 			height: bounds.height || Math.max(...children.map((c) => c.y + c.height)),
 			children,
 			rotation,
+			...extractVmlFlip(styleMap),
 			rawXml: node,
 		};
 	} catch (e) {
@@ -282,6 +297,7 @@ export function parseVmlElements(
 	idPrefix: string = '',
 ): PptxElement[] {
 	const elements: PptxElement[] = [];
+	const lookup = vmlShapeTypes(container);
 
 	for (const tag of VML_SHAPE_TAGS) {
 		const nodes = container[tag];
@@ -290,7 +306,7 @@ export function parseVmlElements(
 		}
 		const arr = Array.isArray(nodes) ? nodes : [nodes];
 		for (let i = 0; i < arr.length; i++) {
-			const element = parseVmlElement(tag, arr[i] as XmlObject, idPrefix, i);
+			const element = parseVmlElement(tag, arr[i] as XmlObject, idPrefix, elements.length, lookup);
 			if (element) {
 				elements.push(element);
 			}

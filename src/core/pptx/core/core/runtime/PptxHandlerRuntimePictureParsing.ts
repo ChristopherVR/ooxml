@@ -6,6 +6,7 @@ import { isCNvPrMarkedDecorative } from '../../utils/decorative-extension';
 import { parseDrawingMediaReference } from '../../utils/drawing-media-reference';
 import { xmlAttr, xmlChild } from '../../utils/xml-access';
 import {
+	embeddedClipId,
 	resolveExternalOrPackagePath,
 	resolveP14MediaForPicture,
 } from './media-p14-extension-resolve';
@@ -93,7 +94,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				| undefined;
 			const mediaReference = parseDrawingMediaReference(nvPr, this.externalRelsMap.get(slidePath));
 
-			if (mediaReference) {
+			if (mediaReference || embeddedClipId(nvPr)) {
 				// `p:nvPicPr/p:cNvPr/@descr` / `@title`: the same alt-text pair a
 				// picture's own `p:cNvPr` carries (see `altTextRaw` further below).
 				// A `p:pic`-shaped media element (real PowerPoint's usual form, as
@@ -117,12 +118,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				const mediaSlideRels = this.slideRelsMap.get(slidePath);
 				const { actionClick: mediaActionClick, actionHover: mediaActionHover } =
 					this.parseElementActions(mediaCNvPr, mediaSlideRels, this.orderedSlidePaths);
-				this.compatibilityService.inspectMediaReferenceCompatibility(
-					mediaReference.kind,
-					slidePath,
-					id,
-				);
-				const mediaRelId = mediaReference.relationshipId;
+				if (mediaReference) {
+					this.compatibilityService.inspectMediaReferenceCompatibility(
+						mediaReference.kind,
+						slidePath,
+						id,
+					);
+				}
+				const mediaRelId = mediaReference?.relationshipId;
 
 				let mediaPath: string | undefined;
 				let mediaMimeType: string | undefined;
@@ -143,7 +146,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					mediaPath,
 					mediaMimeType,
 					(relationshipId) =>
-						this.mediaDataParser.resolveRelationshipTarget(slidePath, relationshipId),
+						this.externalRelsMap.get(slidePath)?.has(relationshipId)
+							? undefined
+							: this.mediaDataParser.resolveRelationshipTarget(slidePath, relationshipId),
 					(path) => this.mediaDataParser.getMediaMimeType(path),
 				);
 				mediaPath = p14Media.mediaPath;
@@ -198,16 +203,23 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					skewY,
 					flipHorizontal,
 					flipVertical,
-					mediaType: mediaReference.mediaType,
+					mediaType:
+						mediaReference?.mediaType ??
+						(mediaMimeType?.startsWith('audio/')
+							? 'audio'
+							: mediaMimeType?.startsWith('video/')
+								? 'video'
+								: 'unknown'),
 					mediaPath,
+					embeddedMediaPath: p14Media.embeddedMediaPath,
 					mediaMimeType,
-					mediaReferenceKind: mediaReference.kind,
-					mediaReferenceName: mediaReference.name,
-					mediaReferenceContentType: mediaReference.contentType,
-					audioCdStart: mediaReference.audioCdStart,
-					audioCdEnd: mediaReference.audioCdEnd,
-					rawMediaReferenceXml: mediaReference.rawXml,
-					isLinked: mediaReference.isLinked,
+					mediaReferenceKind: mediaReference?.kind,
+					mediaReferenceName: mediaReference?.name,
+					mediaReferenceContentType: mediaReference?.contentType,
+					audioCdStart: mediaReference?.audioCdStart,
+					audioCdEnd: mediaReference?.audioCdEnd,
+					rawMediaReferenceXml: mediaReference?.rawXml,
+					isLinked: mediaReference?.isLinked,
 					trimStartMs: p14Media.trimStartMs,
 					trimEndMs: p14Media.trimEndMs,
 					...(p14Media.fadeInDuration !== undefined && { fadeInDuration: p14Media.fadeInDuration }),

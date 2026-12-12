@@ -17,9 +17,8 @@ import type { WAnyShape } from './write-model';
 /**
  * Convert an audio media element with WAV data into a `WMedia` shape (see
  * `media-writer.ts` for why this embeds real playable bytes even though
- * PowerPoint's own 97-2003 exporter does not); anything else with no binary
- * `.ppt` equivalent (video, or audio in a non-WAV container) degrades to its
- * preview picture or a placeholder, same as every other unsupported element.
+ * PowerPoint's own 97-2003 exporter does not). The save pre-pass can also supply decoded
+ * audio as WAV. Video and undecodable clips retain their preview and report a warning.
  */
 export function convertMedia(element: PptxElement, ctx: ConvertContext): WAnyShape {
 	const el = element as PptxElement & {
@@ -29,8 +28,9 @@ export function convertMedia(element: PptxElement, ctx: ConvertContext): WAnySha
 	};
 	if (el.mediaType === 'audio') {
 		const wavBytes =
-			dataUrlToWav(el.mediaData) ??
-			(el.mediaPath ? ctx.resolvedMedia?.get(el.mediaPath) : undefined);
+			(el.mediaPath ? ctx.resolvedMedia?.get(el.mediaPath) : undefined) ??
+			(el.mediaData ? ctx.resolvedMedia?.get(el.mediaData) : undefined) ??
+			dataUrlToWav(el.mediaData);
 		if (wavBytes) {
 			return {
 				kind: 'media',

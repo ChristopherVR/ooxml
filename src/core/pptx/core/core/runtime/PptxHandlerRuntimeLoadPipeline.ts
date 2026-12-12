@@ -328,6 +328,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.thumbnailData = null;
 		this.vbaProjectBin = null;
 		this.vbaDescriptor = undefined;
+		this.presentationFormat = undefined;
 		this.customXmlParts = [];
 		this.loadedEmbeddedFonts = [];
 		this.loadedEmbeddedFontList = undefined;
@@ -370,7 +371,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		onSlideLoaded,
 	}: PptxHandlerLoadOptions): Promise<PptxData> {
 		await this.detectAndPreserveVbaProject();
-		this.detectDigitalSignatureParts();
+		await this.detectDigitalSignatureParts();
 		await this.verifySignedPackage();
 		await this.parseCustomXmlParts();
 		const presentationState = await this.loadPresentationState(slideIndices);

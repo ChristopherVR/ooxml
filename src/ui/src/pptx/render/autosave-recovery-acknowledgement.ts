@@ -1,9 +1,21 @@
-/** Per-tab acknowledgements: reloads keep them, a fresh tab starts clean. */
+import type { DocumentStorage } from 'ooxml-core/embedding';
+import { hostRecoveryStore } from './autosave-host-store';
+
+/** Browser acknowledgements survive reloads when session storage is available. */
 const AUTOSAVE_RECOVERY_ACKNOWLEDGEMENTS_KEY = 'pptx-viewer-autosave-recovery-acknowledgements';
 
 type AutosaveRecoveryAcknowledgement = readonly [filePath: string, timestamp: number];
 
-function readAutosaveRecoveryAcknowledgements(): Map<string, number> {
+// Separate host stores can use identical document keys and timestamps.
+const hostAcknowledgements = new WeakMap<object, Map<string, number>>();
+let fallback: Map<string, number> | undefined;
+
+function readAutosaveRecoveryAcknowledgements(
+	storage?: DocumentStorage | null,
+): Map<string, number> {
+	const host = hostRecoveryStore(storage);
+	if (host) return hostAcknowledgements.get(host) ?? new Map();
+	if (fallback) return fallback;
 	try {
 		if (typeof sessionStorage === 'undefined') {
 			return new Map();
@@ -28,53 +40,53 @@ function readAutosaveRecoveryAcknowledgements(): Map<string, number> {
 }
 
 /** The exact snapshot this tab has already loaded for `filePath`, if any. */
-export function getAcknowledgedAutosaveRecoveryTimestamp(filePath: string): number | undefined {
-	return readAutosaveRecoveryAcknowledgements().get(filePath);
+export function getAcknowledgedAutosaveRecoveryTimestamp(
+	filePath: string,
+	storage?: DocumentStorage | null,
+): number | undefined {
+	return readAutosaveRecoveryAcknowledgements(storage).get(filePath);
 }
 
-/** Remember that this tab has loaded this exact snapshot without deleting it. */
-export function acknowledgeAutosaveRecovery(record: { key: string; timestamp: number }): void {
-	if (!record.key || !Number.isFinite(record.timestamp)) {
+function remember(acknowledgements: Map<string, number>, storage?: DocumentStorage | null): void {
+	const host = hostRecoveryStore(storage);
+	if (host) {
+		hostAcknowledgements.set(host, acknowledgements);
 		return;
 	}
 	try {
-		if (typeof sessionStorage === 'undefined') {
-			return;
+		if (acknowledgements.size === 0) {
+			sessionStorage.removeItem(AUTOSAVE_RECOVERY_ACKNOWLEDGEMENTS_KEY);
+		} else {
+			sessionStorage.setItem(
+				AUTOSAVE_RECOVERY_ACKNOWLEDGEMENTS_KEY,
+				JSON.stringify([...acknowledgements]),
+			);
 		}
-		const acknowledgements = readAutosaveRecoveryAcknowledgements();
-		acknowledgements.set(record.key, record.timestamp);
-		sessionStorage.setItem(
-			AUTOSAVE_RECOVERY_ACKNOWLEDGEMENTS_KEY,
-			JSON.stringify([...acknowledgements]),
-		);
+		fallback = undefined;
 	} catch {
-		// A blocked sessionStorage must not prevent recovery from loading.
+		// Keep both accepts and rollbacks when sessionStorage is unavailable or full.
+		fallback = acknowledgements;
 	}
 }
 
+/** Remember that this tab has loaded this exact snapshot without deleting it. */
+export function acknowledgeAutosaveRecovery(
+	record: { key: string; timestamp: number },
+	storage?: DocumentStorage | null,
+): void {
+	if (!record.key || !Number.isFinite(record.timestamp)) return;
+	const acknowledgements = readAutosaveRecoveryAcknowledgements(storage);
+	acknowledgements.set(record.key, record.timestamp);
+	remember(acknowledgements, storage);
+}
+
 /** Undo an acknowledgement when loading that exact snapshot failed. */
-export function clearAutosaveRecoveryAcknowledgement(record: {
-	key: string;
-	timestamp: number;
-}): void {
-	try {
-		if (typeof sessionStorage === 'undefined') {
-			return;
-		}
-		const acknowledgements = readAutosaveRecoveryAcknowledgements();
-		if (acknowledgements.get(record.key) !== record.timestamp) {
-			return;
-		}
-		acknowledgements.delete(record.key);
-		if (acknowledgements.size === 0) {
-			sessionStorage.removeItem(AUTOSAVE_RECOVERY_ACKNOWLEDGEMENTS_KEY);
-			return;
-		}
-		sessionStorage.setItem(
-			AUTOSAVE_RECOVERY_ACKNOWLEDGEMENTS_KEY,
-			JSON.stringify([...acknowledgements]),
-		);
-	} catch {
-		// A blocked sessionStorage already behaves as if nothing was acknowledged.
-	}
+export function clearAutosaveRecoveryAcknowledgement(
+	record: { key: string; timestamp: number },
+	storage?: DocumentStorage | null,
+): void {
+	const acknowledgements = readAutosaveRecoveryAcknowledgements(storage);
+	if (acknowledgements.get(record.key) !== record.timestamp) return;
+	acknowledgements.delete(record.key);
+	remember(acknowledgements, storage);
 }

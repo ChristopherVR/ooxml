@@ -1,233 +1,157 @@
-/**
- * In-place cell editing for an embedded Excel workbook (`Excel.Sheet.12` /
- * `.xlsx` OLE payload).
- *
- * Reuses the same SpreadsheetML primitives the chart embedded-workbook
- * write-back path already relies on (`chart/workbook/sheet-cells.ts`,
- * `chart/workbook/cellref.ts`): only the specific `<c>` element a write targets
- * is touched, so an untouched cell's styles, formulas, and formatting
- * survive the round-trip byte-for-byte.
- *
- * @module ole-sheet-xlsx-editor
- */
-import { XMLBuilder, XMLParser } from 'fast-xml-parser';
+/** An embedded spreadsheet uses its workbook order, including after sheet
+ * moves and renames. Preview and edit always resolve the same visible tab. */
+import type JSZip from 'jszip';
+import { quoteChartSheetName } from '../../../chart/workbook/layout';
+import { worksheetEntries } from '../../../chart/workbook/parts';
+import {
+	childNamed,
+	childrenNamed,
+	worksheetData,
+	writeWorksheetCells,
+} from '../../../chart/workbook/sheet-cells';
+import { cellText, sharedStringTexts, syncWorksheetTables } from '../../../chart/workbook/tables';
+import { validateAtomicChartWorkbookWrites } from '../../../chart/workbook/validation';
+import { inspectPackageSignatures } from '../../../opc/signature/package';
+import { buildXml, elements, parseXml } from '../../../xml/index';
+import { MAX_COL, MAX_ROW } from '../../../xlsx/address';
+import { keepsDigits } from '../../../xlsx/load/csv-traits';
+import { WORKBOOK_TAIL } from '../../../xlsx/workbook-order';
+import { formatCellAddress, parseCellAddress } from './chart-xlsx-cellref';
 import { openNestedZip } from './zip-open';
 
-import type { XmlObject } from '../types';
-import { formatCellAddress, parseCellAddress } from './chart-xlsx-cellref';
-import { applyCellWritesToWorksheet } from '../../../chart/workbook/sheet-cells';
-import { buildXml, parseXml } from '../../../xml/index';
-import { xmlAttr, xmlChild, xmlChildren, xmlText } from './xml-access';
-import { preservesSpreadsheetXmlWhitespace } from './xml-whitespace';
-
-const FIRST_SHEET_PATH = 'xl/worksheets/sheet1.xml';
-const DEFAULT_MAX_ROWS = 50;
-const DEFAULT_MAX_COLS = 26;
-
-/** One cell in a preview/edit grid. */
 export interface OleSheetCell {
-	/** Display text (already resolved from any shared-string reference). */
 	value: string;
 	isNumeric: boolean;
 }
 
-/** One row of an {@link OleSheetGrid}. */
 export interface OleSheetRow {
 	cells: OleSheetCell[];
 }
 
-/** A read-only snapshot of an embedded workbook's first sheet for editing UI. */
 export interface OleSheetGrid {
 	sheetName: string;
 	rows: OleSheetRow[];
 }
 
-function createSpreadsheetXmlParser(): XMLParser {
-	return new XMLParser({
-		ignoreAttributes: false,
-		attributeNamePrefix: '@_',
-		trimValues: false,
-		// `xmlAttr`/`xmlText` (`xml-access.ts`) assume every leaf is a string
-		// (matching the main PPTX parser's config); without this a bare
-		// numeric cell value like `<v>42</v>` parses to the NUMBER 42, which
-		// neither helper's type guard accepts.
-		parseTagValue: false,
-		parseAttributeValue: false,
-		tagValueProcessor: (tagName: string, tagValue: string) =>
-			preservesSpreadsheetXmlWhitespace(tagName) ? tagValue : tagValue.trim(),
-	});
+async function firstSheet(zip: JSZip) {
+	const entry = (await worksheetEntries(zip)).find((tab) => tab.visible);
+	if (!entry) return;
+	const xml = await zip.file(entry.path)?.async('string');
+	if (!xml) return;
+	const doc = parseXml(xml, { label: 'Embedded worksheet' });
+	const data = worksheetData(doc);
+	if (data) return { ...entry, doc, data };
 }
 
-function createSpreadsheetXmlBuilder(): XMLBuilder {
-	return new XMLBuilder({
-		ignoreAttributes: false,
-		attributeNamePrefix: '@_',
-		suppressBooleanAttributes: false,
-		format: false,
-	});
-}
-
-function parseSharedStrings(tree: XmlObject | undefined): string[] {
-	if (!tree) {
-		return [];
-	}
-	const sst = xmlChild(tree, 'sst');
-	if (!sst) {
-		return [];
-	}
-	return xmlChildren(sst, 'si').map((si) => {
-		const direct = xmlText(xmlChild(si, 't') ?? si['t']);
-		if (direct !== undefined) {
-			return direct;
-		}
-		const runs = xmlChildren(si, 'r');
-		if (runs.length > 0) {
-			return runs.map((run) => xmlText(xmlChild(run, 't') ?? run['t']) ?? '').join('');
-		}
-		return '';
-	});
-}
-
-function cellDisplayValue(cell: XmlObject, sharedStrings: string[]): OleSheetCell {
-	const type = xmlAttr(cell, 't') ?? 'n';
-	if (type === 's') {
-		const idx = Number.parseInt(xmlText(cell['v']) ?? '', 10);
-		const text = Number.isFinite(idx) ? (sharedStrings[idx] ?? '') : '';
-		return { value: text, isNumeric: false };
-	}
-	if (type === 'inlineStr') {
-		const inline = xmlChild(cell, 'is');
-		return { value: xmlText(xmlChild(inline, 't')) ?? '', isNumeric: false };
-	}
-	if (type === 'str' || type === 'b') {
-		return { value: xmlText(cell['v']) ?? '', isNumeric: false };
-	}
-	return { value: xmlText(cell['v']) ?? '', isNumeric: true };
-}
-
-/**
- * Read the first worksheet of an embedded `.xlsx` payload as a bounded grid
- * suitable for a spreadsheet-style edit dialog.
- *
- * Returns `undefined` when the payload is not a readable xlsx workbook.
- */
 export async function readOleSheetGrid(
 	xlsxBytes: Uint8Array,
-	maxRows = DEFAULT_MAX_ROWS,
-	maxCols = DEFAULT_MAX_COLS,
+	maxRows = 50,
+	maxCols = 26,
 ): Promise<OleSheetGrid | undefined> {
 	try {
+		if (
+			!Number.isSafeInteger(maxRows) ||
+			!Number.isSafeInteger(maxCols) ||
+			maxRows < 1 ||
+			maxCols < 1 ||
+			maxRows > MAX_ROW + 1 ||
+			maxCols > MAX_COL + 1 ||
+			maxRows * maxCols > 1_000_000
+		)
+			return;
 		const zip = await openNestedZip(xlsxBytes);
-		const sheetFile = zip.file(FIRST_SHEET_PATH);
-		if (!sheetFile) {
-			return undefined;
-		}
-		const parser = createSpreadsheetXmlParser();
-
-		let sharedStrings: string[] = [];
-		const sharedStringsFile = zip.file('xl/sharedStrings.xml');
-		if (sharedStringsFile) {
-			sharedStrings = parseSharedStrings(
-				parser.parse(await sharedStringsFile.async('string')) as XmlObject,
-			);
-		}
-
-		const sheetTree = parser.parse(await sheetFile.async('string')) as XmlObject;
-		const worksheet = xmlChild(sheetTree, 'worksheet');
-		const sheetData = worksheet ? xmlChild(worksheet, 'sheetData') : undefined;
-		if (!sheetData) {
-			return { sheetName: 'Sheet1', rows: [] };
-		}
-
+		const sheet = await firstSheet(zip);
+		if (!sheet) return;
+		const shared = await sharedStringTexts(zip);
 		const rows: OleSheetRow[] = Array.from({ length: maxRows }, () => ({
 			cells: Array.from({ length: maxCols }, () => ({ value: '', isNumeric: false })),
 		}));
-		for (const rowNode of xmlChildren(sheetData, 'row')) {
-			for (const cellNode of xmlChildren(rowNode, 'c')) {
-				const address = parseCellAddress(xmlAttr(cellNode, 'r') ?? '');
-				if (!address || address.row >= maxRows || address.col >= maxCols) {
-					continue;
-				}
-				rows[address.row]!.cells[address.col] = cellDisplayValue(cellNode, sharedStrings);
+		let used = 1;
+		for (const row of childrenNamed(sheet.data, 'row')) {
+			for (const cell of childrenNamed(row, 'c')) {
+				const at = parseCellAddress(cell.getAttribute('r') ?? '');
+				if (!at || at.row >= maxRows || at.col >= maxCols) continue;
+				const value = cellText(cell, shared);
+				const isNumeric = (cell.getAttribute('t') || 'n') === 'n';
+				rows[at.row]!.cells[at.col] = { value, isNumeric };
+				if (value) used = Math.max(used, at.row + 1);
 			}
 		}
-		// Trim fully-blank trailing rows so a tiny sheet does not render maxRows
-		// of empty grid.
-		let lastNonEmpty = -1;
-		for (let r = 0; r < rows.length; r++) {
-			if (rows[r]!.cells.some((c) => c.value !== '')) {
-				lastNonEmpty = r;
-			}
-		}
-		return { sheetName: 'Sheet1', rows: rows.slice(0, Math.max(1, lastNonEmpty + 1)) };
+		return { sheetName: sheet.name, rows: rows.slice(0, used) };
 	} catch {
 		return undefined;
 	}
 }
 
-/** Mark the workbook to fully recalculate the next time Excel opens it. */
-function markFullCalcOnLoad(workbookXml: string, parser: XMLParser, builder: XMLBuilder): string {
-	try {
-		const tree = parser.parse(workbookXml) as XmlObject;
-		const workbook = xmlChild(tree, 'workbook');
-		if (!workbook) {
-			return workbookXml;
-		}
-		const calcPr = xmlChild(workbook, 'calcPr') ?? {};
-		calcPr['@_fullCalcOnLoad'] = '1';
-		workbook['calcPr'] = calcPr;
-		return builder.build(tree) as string;
-	} catch {
-		return workbookXml;
-	}
+/** Keep identifiers with leading zeroes and values that would lose digits as text. */
+export function numericOleValue(value: string): boolean {
+	if (!/^[+-]?(?:(?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/u.test(value)) return false;
+	const number = Number(value);
+	return Number.isFinite(number) && keepsDigits(value, number);
 }
 
-/**
- * Apply a single cell edit to the first worksheet of an embedded `.xlsx`
- * payload and return the updated workbook bytes.
- *
- * `value` is written as a numeric cell when it parses as a finite number and
- * the caller has not forced text; otherwise as a self-contained
- * `inlineStr` cell (never touching the shared-string table, so other cells
- * that reference the same shared string are unaffected). Returns the
- * original bytes unchanged if the edit could not be applied (corrupt
- * payload, missing worksheet).
- */
+async function recalculate(zip: JSZip): Promise<void> {
+	const part = 'xl/workbook.xml';
+	const file = zip.file(part);
+	if (!file) throw new Error('Missing embedded workbook.');
+	const doc = parseXml(await file.async('string'), { label: 'Embedded workbook' });
+	const root = doc.documentElement;
+	if (!root) throw new Error('Missing embedded workbook settings.');
+	let calc = childNamed(root, 'calcPr');
+	if (calc?.getAttribute('fullCalcOnLoad') === '1') return;
+	if (!calc) {
+		calc = doc.createElementNS(root.namespaceURI, root.prefix ? `${root.prefix}:calcPr` : 'calcPr');
+		const following = elements(root).find((node) => WORKBOOK_TAIL.includes(node.localName));
+		root.insertBefore(calc, following ?? null);
+	}
+	calc.setAttribute('fullCalcOnLoad', '1');
+	zip.file(part, buildXml(doc));
+}
+
+/** Return the original bytes when an edit could discard a formula, an existing
+ * signature or formatting the cell dialog does not represent. */
 export async function writeOleSheetCellEdit(
 	xlsxBytes: Uint8Array,
 	edit: { row: number; col: number; value: string; forceText?: boolean },
 ): Promise<Uint8Array> {
 	try {
+		const { row, col, value, forceText } = edit;
+		if (
+			!Number.isInteger(row) ||
+			row < 0 ||
+			row > MAX_ROW ||
+			!Number.isInteger(col) ||
+			col < 0 ||
+			col > MAX_COL ||
+			value.length > 32767
+		)
+			return xlsxBytes;
 		const zip = await openNestedZip(xlsxBytes);
-		const sheetFile = zip.file(FIRST_SHEET_PATH);
-		if (!sheetFile) {
-			return xlsxBytes;
-		}
-		const parser = createSpreadsheetXmlParser();
-		const builder = createSpreadsheetXmlBuilder();
-		const sheetDoc = parseXml(await sheetFile.async('string'), { label: 'Worksheet' });
-
-		const ref = formatCellAddress({ col: edit.col, row: edit.row });
-		const numeric =
-			!edit.forceText && edit.value.trim().length > 0 && Number.isFinite(Number(edit.value));
-		const changed = applyCellWritesToWorksheet(sheetDoc, [
-			{ ref, isNumeric: numeric, value: edit.value },
-		]);
-		if (!changed) {
-			return xlsxBytes;
-		}
-		zip.file(FIRST_SHEET_PATH, buildXml(sheetDoc));
-
-		const workbookFile = zip.file('xl/workbook.xml');
-		if (workbookFile) {
-			const updatedWorkbookXml = markFullCalcOnLoad(
-				await workbookFile.async('string'),
-				parser,
-				builder,
-			);
-			zip.file('xl/workbook.xml', updatedWorkbookXml);
-		}
-
+		const sheet = await firstSheet(zip);
+		if (!sheet || (await inspectPackageSignatures(zip)).hasSignatures) return xlsxBytes;
+		const ref = formatCellAddress({ row, col });
+		const isNumeric = !forceText && numericOleValue(value);
+		const paths = new Map([[sheet.name.toLowerCase(), sheet.path]]);
+		await validateAtomicChartWorkbookWrites(
+			zip,
+			paths,
+			[
+				{
+					formula: `${quoteChartSheetName(sheet.name)}!${ref}`,
+					isNumeric,
+					cellCount: 1,
+					cells: [{ index: 0, value }],
+				},
+			],
+			false,
+			true,
+		);
+		const writes = [{ ref, isNumeric, value }];
+		const shared = await sharedStringTexts(zip);
+		if (!writeWorksheetCells(sheet.doc, writes, shared).length) return xlsxBytes;
+		await syncWorksheetTables(zip, sheet.path, sheet.doc, writes, shared);
+		zip.file(sheet.path, buildXml(sheet.doc));
+		await recalculate(zip);
 		return await zip.generateAsync({
 			type: 'uint8array',
 			compression: 'DEFLATE',

@@ -326,6 +326,18 @@ const shared = {
 		docxLazyEnginesInline,
 		visioChartReaderInline,
 		{
+			name: 'worksheet-vba-entry',
+			setup(build) {
+				// Keep the project codec and ole2 out of the spreadsheet entry.
+				build.onResolve({ filter: /^\.\.\/\.\.\/vba\/index$/ }, (args) =>
+					args.kind === 'dynamic-import' &&
+					/[\\/]xlsx[\\/]load[\\/]worksheet-project\.ts$/.test(args.importer)
+						? { path: 'ooxml-core/vba', external: true }
+						: undefined,
+				);
+			},
+		},
+		{
 			name: 'teams-workbook-entry',
 			setup(build) {
 				build.onResolve({ filter: /^\.\.\/xlsx\/index$/ }, (args) =>

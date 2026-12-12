@@ -4,14 +4,22 @@
  * (`pptx-ui-pdf-export-dialog`) edits a {@link PdfExportChoice}; the binding turns the confirmed
  * choice into the slide selection the vector export reads.
  */
-import { selectPdfSlides, type PdfSlideSelection } from '../export/pdf-vector-select';
+import {
+	MAX_PDF_SLIDES,
+	selectPdfSlides,
+	type PdfSlideSelection,
+} from '../export/pdf-vector-select';
 
-export type PdfExportRange = 'all' | 'current' | 'slides' | 'customShow';
+export type PdfExportRange = 'all' | 'current' | 'slides' | 'selection' | 'customShow';
 
 export interface PdfExportCustomShow {
 	id: string;
 	name: string;
 	slideIndexes: readonly number[];
+}
+
+export interface PdfExportSources {
+	selected: readonly number[];
 }
 
 /** What the PDF options dialog asks. Slide numbers are 1-based. */
@@ -21,10 +29,12 @@ export interface PdfExportChoice {
 	from: number;
 	to: number;
 	includeHiddenSlides: boolean;
+	indexes?: readonly number[];
+	publication?: PdfSlideSelection['publication'];
 }
 
 /** Why a choice cannot be exported (a dictionary key suffix under `pptx.pdfExport.dialog.`). */
-export type PdfExportChoiceError = 'rangeInvalid' | 'rangeEmpty' | 'customShowEmpty';
+export type PdfExportChoiceError = 'rangeInvalid' | 'rangeEmpty' | 'tooMany' | 'customShowEmpty';
 
 /** The choice the dialog opens with: every slide, hidden ones as Options > Advanced says. */
 export function initialPdfExportChoice(
@@ -43,23 +53,36 @@ export function resolvePdfExportSelection(
 	currentIndex: number,
 	customShows: readonly PdfExportCustomShow[] = [],
 ): PdfSlideSelection {
+	const publication = choice.publication ? { publication: choice.publication } : {};
 	switch (choice.range) {
+		case 'selection':
+			return {
+				slideIndexes: choice.indexes ?? [],
+				includeHiddenSlides: choice.includeHiddenSlides,
+				...publication,
+			};
 		case 'current':
-			return { slideIndexes: [Math.max(0, Math.floor(currentIndex))], includeHiddenSlides: true };
+			return {
+				...publication,
+				slideIndexes: [Math.max(0, Math.floor(currentIndex))],
+				includeHiddenSlides: true,
+			};
 		case 'customShow':
 			return {
+				...publication,
 				orderedSlideIndexes:
 					customShows.find((show) => show.id === choice.customShowId)?.slideIndexes ?? [],
 				includeHiddenSlides: false,
 			};
 		case 'slides':
 			return {
+				...publication,
 				from: choice.from,
 				to: choice.to,
 				includeHiddenSlides: choice.includeHiddenSlides,
 			};
 		default:
-			return { includeHiddenSlides: choice.includeHiddenSlides };
+			return { ...publication, includeHiddenSlides: choice.includeHiddenSlides };
 	}
 }
 
@@ -82,6 +105,15 @@ export function validatePdfExportChoice(
 			return 'rangeInvalid';
 	}
 	const selection = resolvePdfExportSelection(choice, currentIndex, customShows);
+	const indexes = selection.orderedSlideIndexes ?? selection.slideIndexes;
+	if (indexes?.some((n) => !Number.isInteger(n) || n < 0 || n >= slides.length))
+		return 'rangeInvalid';
+	const count = indexes
+		? indexes.filter((i) => selection.includeHiddenSlides || !slides[i]?.hidden).length
+		: slides
+				.slice((selection.from ?? 1) - 1, selection.to)
+				.filter((slide) => selection.includeHiddenSlides || !slide.hidden).length;
+	if (count > MAX_PDF_SLIDES) return 'tooMany';
 	if (selectPdfSlides(slides, selection).length) return undefined;
 	return choice.range === 'customShow' ? 'customShowEmpty' : 'rangeEmpty';
 }
@@ -92,11 +124,7 @@ export function parsePdfSlideNumber(value: string): number {
 	return /^\d+$/u.test(text) ? Number(text) : Number.NaN;
 }
 
-/**
- * Whether File > Export > PDF asks for a range first. The picture export ("Save slides as
- * pictures") always writes every slide, so it gets no options step rather than controls that
- * would do nothing.
- */
+/** Both output modes can publish the selected slides through the shared capture stage. */
 export function pdfExportAsksForRange(settings: { mode: 'vector' | 'pictures' }): boolean {
-	return settings.mode === 'vector';
+	return settings.mode === 'vector' || settings.mode === 'pictures';
 }

@@ -26,8 +26,10 @@ export async function clearAutosaveSnapshots(storage?: DocumentStorage | null): 
 		return 0;
 	}
 	const snapshots = await listAutosaveSnapshots(storage);
-	await Promise.all(snapshots.map((entry) => deleteAutosaveSnapshot(entry.key, storage)));
-	return snapshots.length;
+	const deleted = await Promise.all(
+		snapshots.map((entry) => deleteAutosaveSnapshot(entry.key, storage, entry)),
+	);
+	return deleted.filter(Boolean).length;
 }
 
 /** Delete the snapshots older than Options > Save > "cache retention"; resolves with their keys. */
@@ -39,11 +41,11 @@ export async function pruneExpiredAutosaveSnapshots(
 	if (!canSweepAutosaveSnapshots(storage)) {
 		return [];
 	}
-	const expired = resolveExpiredAutosaveSnapshots(
-		await listAutosaveSnapshots(storage),
-		options,
-		now,
+	const entries = await listAutosaveSnapshots(storage);
+	const versions = new Map(entries.map((entry) => [entry.key, entry]));
+	const expired = resolveExpiredAutosaveSnapshots(entries, options, now);
+	const deleted = await Promise.all(
+		expired.map((key) => deleteAutosaveSnapshot(key, storage, versions.get(key)!)),
 	);
-	await Promise.all(expired.map((key) => deleteAutosaveSnapshot(key, storage)));
-	return expired;
+	return expired.filter((_, index) => deleted[index]);
 }

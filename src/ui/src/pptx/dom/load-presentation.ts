@@ -130,6 +130,8 @@ export interface LoadedPresentation {
 }
 
 export interface LoadPresentationOptions {
+	/** Preserve the source separately on recovery. */
+	recoveryCopy?: boolean;
 	/** Bound the expanded archive for embedded viewers. */
 	maxUncompressedBytes?: number;
 	/**
@@ -173,6 +175,7 @@ export async function loadPresentation(
 		| undefined;
 	try {
 		const parsed = await handler.load(buffer, {
+			recoveryCopy: options?.recoveryCopy,
 			allowExternalImages: options?.allowExternalImages,
 			maxUncompressedBytes: options?.maxUncompressedBytes,
 			limits: options?.limits,

@@ -6,10 +6,18 @@ import { PptxHandler } from '../../index';
 import { arrayBufferOf, saveDeckBytes } from '../execution';
 import type { ToolContext, ToolResult } from '../types';
 
-/** Decks the tools read: PowerPoint files and legacy `.ppt`, which the core converts on load. */
-export const DECK_READ_EXTENSIONS: readonly string[] = ['.pptx', '.ppt'];
-/** Edits save PresentationML, so they only write `.pptx`. */
-export const DECK_EDIT_EXTENSIONS: readonly string[] = ['.pptx'];
+/** Only PresentationML files can be edited in place. */
+export const DECK_EDIT_EXTENSIONS: readonly string[] = [
+	'.pptx',
+	'.pptm',
+	'.ppsx',
+	'.ppsm',
+	'.potx',
+	'.potm',
+	'.ppam',
+];
+/** Legacy presentations are converted on load. */
+export const DECK_READ_EXTENSIONS: readonly string[] = [...DECK_EDIT_EXTENSIONS, '.ppt'];
 
 type FileShape = z.ZodRawShape & { filePath: z.ZodTypeAny };
 type DeckParams<S extends FileShape> = z.infer<z.ZodObject<Omit<S, 'filePath'>>>;

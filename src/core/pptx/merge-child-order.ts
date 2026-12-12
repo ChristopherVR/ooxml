@@ -1,4 +1,5 @@
 import { NS } from '../xml/namespaces';
+import { normalizeNamespaceUri } from '../xml/strict-namespace-map';
 import { FILL_CHOICE_ELEMENTS } from './core/core/runtime/fill-choice-group';
 import {
 	BLIP_FILL_ORDER,
@@ -46,9 +47,10 @@ const cell = sequence(TC_PR_BORDERS_ORDER, [FILL_CHOICE_ELEMENTS]);
 
 /** Singleton DrawingML sequences used by slide and notes shapes; equal ranks are choices. */
 export function pptxChildOrder(element: Element, parent: Element): number | undefined {
-	if (element.namespaceURI !== NS.a) return undefined;
+	if (normalizeNamespaceUri(element.namespaceURI ?? '') !== NS.a) return undefined;
 	let ranks: ReadonlyMap<string, number> | undefined;
-	if (parent.namespaceURI === NS.p) {
+	const parentNamespace = normalizeNamespaceUri(parent.namespaceURI ?? '');
+	if (parentNamespace === NS.p) {
 		switch (parent.localName) {
 			case 'spPr':
 				ranks = shape;
@@ -63,7 +65,7 @@ export function pptxChildOrder(element: Element, parent: Element): number | unde
 				ranks = style;
 				break;
 		}
-	} else if (parent.namespaceURI === NS.a) {
+	} else if (parentNamespace === NS.a) {
 		switch (parent.localName) {
 			case 'ln':
 				ranks = line;

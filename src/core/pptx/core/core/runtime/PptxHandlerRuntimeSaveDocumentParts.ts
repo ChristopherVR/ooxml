@@ -1,7 +1,9 @@
 import { createOfficeGuid } from '../../../../crypto/uuid';
+import type JSZip from 'jszip';
+import { exportArchive } from './export-archive';
 import { saveEnvironmentOf } from '../../../../opc/reproducible';
 import { writeZipBytes, writeZipText } from '../../../../opc/zip-save';
-import { mayBeMacroEnabledType } from '../../../../opc/vba-sign';
+import { hasUntrustedVbaProject, mayBeMacroEnabledType } from '../../../../opc/vba-sign';
 import {
 	applyPptxVbaProject,
 	readPptxVbaState,
@@ -659,22 +661,44 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/**
-	 * Replace, add (bytes) or remove (`null`) the VBA project through the shared
-	 * `opc/vba` transform, then read the package's VBA state again so later saves
-	 * keep what this one wrote.
+	 * A changed project can affect the main type, relationships, signature parts and the
+	 * binary itself. Publish those together only after ZIP generation has succeeded.
+	 * A macro-free export from a macro-enabled source is always a separate copy.
 	 */
-	protected async changeVbaProject(project: Uint8Array | null): Promise<void> {
-		await this.reportVbaNotices(project);
-		this.adoptVbaState(await readPptxVbaState(this.zip));
-	}
+	protected async prepareOutputArchive(
+		requested: PptxSaveFormat | undefined,
+		project: Uint8Array | null | undefined,
+	): Promise<{ archive: JSZip; commit?: () => void }> {
+		const sanitize = project === undefined && hasUntrustedVbaProject(this.vbaDescriptor);
+		const macroFree =
+			project === undefined &&
+			(requested === 'pptx' || requested === 'ppsx' || requested === 'potx');
+		const copy = macroFree && (!!this.vbaProjectBin || (await this.packageIsMacroEnabled()));
+		if (
+			!sanitize &&
+			!copy &&
+			project === undefined &&
+			(!requested || requested === this.presentationFormat)
+		)
+			return { archive: this.zip };
 
-	/**
-	 * Takes the project out of this save's package for a macro-free output format, when there is
-	 * one or the package is still macro-enabled from an earlier save. The deck keeps its project.
-	 */
-	protected async dropVbaForFormat(): Promise<void> {
-		if (this.vbaProjectBin || (await this.packageIsMacroEnabled()))
-			await this.reportVbaNotices(null);
+		const archive = exportArchive(this.zip);
+		// Remove undeclared macros before any change can promote them to runnable code.
+		if (sanitize || copy) await this.reportVbaNotices(null, archive);
+		if (requested) await this.applyOutputFormatOverrides(requested, archive);
+		if (project !== undefined) await this.reportVbaNotices(project, archive);
+		if (copy) return { archive };
+
+		const state = await readPptxVbaState(archive);
+		if ((project || (project === undefined && this.vbaProjectBin)) && !state.bytes)
+			throw new Error('The output package lost its VBA project. Keep the original presentation.');
+		return {
+			archive,
+			commit: () => {
+				this.zip.files = archive.files;
+				this.adoptVbaState(state);
+			},
+		};
 	}
 
 	/** Whether this save's package declares macros, from its parsed presentation content type. */
@@ -683,8 +707,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/** Applies the change; its notices become save warnings (signatures removed and so on). */
-	private async reportVbaNotices(project: Uint8Array | null): Promise<void> {
-		for (const { diagnostic, message, severity } of await applyPptxVbaProject(this.zip, project))
+	private async reportVbaNotices(project: Uint8Array | null, zip = this.zip): Promise<void> {
+		for (const { diagnostic, message, severity } of await applyPptxVbaProject(zip, project))
 			this.compatibilityService.reportWarning({
 				code: diagnostic,
 				message,
@@ -702,7 +726,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!this.vbaProjectBin) {
 			return;
 		}
-		if (format !== 'pptm' && !(await this.packageIsMacroEnabled())) {
+		if (!format.endsWith('m') && !(await this.packageIsMacroEnabled())) {
 			return;
 		}
 
@@ -719,15 +743,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * Rewrite `[Content_Types].xml` and presentation relationships
 	 * to match the chosen output format (PPSX / PPTM).
 	 */
-	protected async applyOutputFormatOverrides(format: PptxSaveFormat): Promise<void> {
-		if (format === 'pptx') {
-			return;
-		}
-
+	private async applyOutputFormatOverrides(format: PptxSaveFormat, zip: JSZip): Promise<void> {
 		const hasVba = this.vbaProjectBin !== null;
 
 		// Update [Content_Types].xml with format-specific overrides
-		const ctXml = await this.zip.file('[Content_Types].xml')?.async('string');
+		const ctXml = await zip.file('[Content_Types].xml')?.async('string');
 		if (ctXml) {
 			const ctData = this.parser.parse(ctXml) as XmlObject;
 			this.contentTypesBuilder.applyOutputFormatOverride(
@@ -736,12 +756,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				hasVba,
 				this.vbaProjectPart,
 			);
-			this.zip.file('[Content_Types].xml', this.builder.build(ctData));
+			zip.file('[Content_Types].xml', this.builder.build(ctData));
 		}
 
-		// For PPTM, ensure the VBA relationship exists in presentation.xml.rels
-		if (format === 'pptm' && hasVba) {
-			await this.ensureVbaRelationship();
+		if (format.endsWith('m') && hasVba) {
+			await this.ensureVbaRelationship(zip);
 		}
 	}
 
@@ -1024,9 +1043,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * Ensure `ppt/_rels/presentation.xml.rels` contains a relationship
 	 * entry for `vbaProject.bin` (required for macro-enabled output).
 	 */
-	protected async ensureVbaRelationship(): Promise<void> {
+	private async ensureVbaRelationship(zip: JSZip): Promise<void> {
 		const relsPath = 'ppt/_rels/presentation.xml.rels';
-		const relsXml = await this.zip.file(relsPath)?.async('string');
+		const relsXml = await zip.file(relsPath)?.async('string');
 		if (!relsXml) {
 			return;
 		}
@@ -1061,7 +1080,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		relsRoot.Relationship = relationships;
 		relsData.Relationships = relsRoot;
-		this.zip.file(relsPath, this.builder.build(relsData));
+		zip.file(relsPath, this.builder.build(relsData));
 	}
 
 	/**
@@ -1075,9 +1094,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * The `p:presentation` root element receives `conformance="strict"` to
 	 * satisfy the ISO/IEC 29500 Strict schema.
 	 */
-	protected async convertZipToStrictConformance(): Promise<void> {
+	protected async convertZipToStrictConformance(zip: JSZip): Promise<void> {
 		const xmlPaths: string[] = [];
-		this.zip.forEach((relativePath) => {
+		zip.forEach((relativePath) => {
 			if (relativePath.endsWith('.xml') || relativePath.endsWith('.rels')) {
 				xmlPaths.push(relativePath);
 			}
@@ -1094,7 +1113,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				: this.parser.parse.bind(this.parser);
 
 		for (const path of xmlPaths) {
-			const file = this.zip.file(path);
+			const file = zip.file(path);
 			if (!file) {
 				continue;
 			}
@@ -1123,7 +1142,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 				convertXmlToStrict(parsed, isPresentationXml);
 
-				this.zip.file(path, this.builder.build(parsed));
+				zip.file(path, this.builder.build(parsed));
 			} catch {
 				// If a part fails to parse (binary content with .xml extension, etc.)
 				// leave it unchanged — this is a best-effort conversion.

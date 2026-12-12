@@ -35,6 +35,15 @@ export function findOleObjNode(graphicData: XmlObject | undefined): XmlObject | 
 	return findAllOleObjNodes(graphicData)[0];
 }
 
+/** The payload id can be on the link/embed child or on the object itself. */
+export function olePayloadId(node: XmlObject | undefined): string {
+	const link = node?.['p:link'] as XmlObject | undefined;
+	const embed = node?.['p:embed'] as XmlObject | undefined;
+	return String(
+		link?.['@_r:id'] || embed?.['@_r:id'] || node?.['@_r:id'] || node?.['@_id'] || '',
+	).trim();
+}
+
 /**
  * Every `<p:oleObj>` node reachable from `graphicData`: the "direct" one, or
  * (for an `mc:AlternateContent`-wrapped object) both the `mc:Fallback` one

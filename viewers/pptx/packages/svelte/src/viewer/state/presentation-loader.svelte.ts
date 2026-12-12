@@ -11,6 +11,7 @@ import {
 	DEFAULT_CANVAS_WIDTH,
 	createEmbeddedOutlineFontsSlot,
 	createPresentationLoadResources,
+	isRecoveredPresentation,
 	createProgressiveSlidePreview,
 	pptxLoadErrorMessage,
 	prefetchDeckWebfonts,
@@ -276,6 +277,7 @@ export class PresentationLoader {
 			}
 			const parsed = await newHandler.load(buffer as ArrayBuffer, {
 				...this.getLoadOptions(),
+				recoveryCopy: isRecoveredPresentation(raw),
 				onSlidesParsed: (deck) => startWebfonts([...deck.slides], [...deck.embeddedFonts]),
 				...(preview && { onSlideLoaded: (progress) => preview.show(newHandler, progress) }),
 			});

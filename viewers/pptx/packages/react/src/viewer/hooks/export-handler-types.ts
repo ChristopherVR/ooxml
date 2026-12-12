@@ -59,6 +59,7 @@ export interface UseExportHandlersInput {
 	customProperties: PptxCustomProperty[];
 	tagCollections: PptxTagCollection[];
 	notesMaster: PptxNotesMaster | undefined;
+	notesCanvasSize?: CanvasSize | undefined;
 	handoutMaster: PptxHandoutMaster | undefined;
 	/** Live theme, carried into the deck-JSON export document. */
 	theme: PptxTheme | undefined;

@@ -21,6 +21,8 @@
  * @module ole-edit-api
  */
 import type { OleObjectType, OlePptxElement } from '../types/elements';
+import { preservedOfficeExtension } from '../../../opc/vba-edit-apply';
+import { preserveLegacyStorages } from '../../../vba/legacy-preservation';
 import { parseDataUrlToBytes } from './data-url-utils';
 import { readOleDocParagraphs, writeOleDocParagraphEdit } from './ole-document-doc-editor';
 import {
@@ -36,7 +38,7 @@ import { detectOlePayloadEditorKind } from './ole-payload-kind';
 import type { OlePayloadEditorKind } from './ole-payload-kind';
 import { readOleXlsGrid, writeOleXlsNumericCellEdit } from './ole-sheet-xls-biff8';
 import { writeOleXlsStringCellEdit } from './ole-sheet-xls-biff8-writer';
-import { readOleSheetGrid, writeOleSheetCellEdit } from './ole-sheet-xlsx-editor';
+import { numericOleValue, readOleSheetGrid, writeOleSheetCellEdit } from './ole-sheet-xlsx-editor';
 import type { OleSheetGrid } from './ole-sheet-xlsx-editor';
 import { mimeTypeForOleFile } from './ole-utils';
 
@@ -149,13 +151,15 @@ export async function applyOleNestedDeckElementTextEdit(
 		return element;
 	}
 	const updated = await writeOleNestedDeckElementText(bytes, slideIndex, elementId, text);
-	return bytesEqual(bytes, updated) ? element : commitPayload(element, 'deck-pptx', updated);
+	if (bytesEqual(bytes, updated)) return element;
+	await preservedOfficeExtension(bytes, updated);
+	return commitPayload(element, 'deck-pptx', updated);
 }
 
 /** Apply one cell edit to an Excel-payload OLE element's first worksheet. */
 export async function applyOleSheetCellEdit(
 	element: OlePptxElement,
-	edit: { row: number; col: number; value: string },
+	edit: { row: number; col: number; value: string; forceText?: boolean },
 ): Promise<OlePptxElement> {
 	const bytes = decodePayload(element);
 	if (!bytes) {
@@ -168,9 +172,10 @@ export async function applyOleSheetCellEdit(
 	} else if (kind === 'sheet-xls') {
 		const numeric = Number(edit.value);
 		updated =
-			edit.value.trim().length > 0 && Number.isFinite(numeric)
+			!edit.forceText && numericOleValue(edit.value)
 				? writeOleXlsNumericCellEdit(bytes, { row: edit.row, col: edit.col, value: numeric })
 				: writeOleXlsStringCellEdit(bytes, edit);
+		if (!bytesEqual(bytes, updated)) preserveLegacyStorages(bytes, updated, ['workbook', 'book']);
 	} else {
 		return element;
 	}
@@ -194,6 +199,8 @@ export async function applyOleDocumentParagraphEdit(
 	}
 	if (kind === 'document-doc') {
 		const updated = writeOleDocParagraphEdit(bytes, paragraphIndex, text);
+		if (!bytesEqual(bytes, updated))
+			preserveLegacyStorages(bytes, updated, ['worddocument', '0table', '1table']);
 		return bytesEqual(bytes, updated) ? element : commitPayload(element, kind, updated);
 	}
 	return element;
@@ -204,7 +211,13 @@ export async function applyOleNestedDeckBytes(
 	element: OlePptxElement,
 	savedDeckBytes: Uint8Array,
 ): Promise<OlePptxElement> {
-	return commitPayload(element, 'deck-pptx', savedDeckBytes);
+	const updated = new Uint8Array(savedDeckBytes);
+	const original = await getOleNestedDeckBytes(element);
+	if (!original || bytesEqual(original, updated)) return element;
+	if ((await detectOlePayloadEditorKind(updated)) !== 'deck-pptx')
+		throw new Error('The replacement must be a PowerPoint presentation.');
+	await preservedOfficeExtension(original, updated);
+	return commitPayload(element, 'deck-pptx', updated);
 }
 
 /**
@@ -223,6 +236,7 @@ export async function replaceOleFile(
 	return {
 		...element,
 		oleEmbeddedData: oleBytesToDataUrl(fileBytes, mimeType),
+		oleEmbeddedMimeType: mimeType,
 		oleEmbeddedByteSize: fileBytes.length,
 		...(fileName ? { oleEmbeddedFileName: fileName, fileName } : {}),
 		previewImageData,

@@ -43,6 +43,7 @@ import {
 	attachViewerHyperlinks,
 	attachDrawCanvas,
 	mountPowerPointVba,
+	presentationVbaRevision,
 	createDrawCanvasPort,
 	notifyDrawCanvas,
 	buildDeckSaveOptions,
@@ -52,6 +53,7 @@ import {
 	createBackstagePresentation,
 	createCloudDocumentController,
 	clearAutosaveSnapshots,
+	clearClosedAutosaveSnapshot,
 	INSPECTOR_PANEL_DEFAULT_WIDTH,
 	pruneExpiredAutosaveSnapshots,
 	MAX_ZOOM_SCALE,
@@ -1036,7 +1038,11 @@ const exporter = useExportWiring({
 		compatToasts.notify(SAVE_FAILED_TOAST);
 	},
 	// The stores autosave watches; `autosave` is declared further down and only read once a save runs.
-	changeSources: () => [slides.value, templateElementsBySlideId.value],
+	changeSources: () => [
+		slides.value,
+		templateElementsBySlideId.value,
+		presentationVbaRevision(handler.value),
+	],
 	onSavedClean: () => {
 		autosave.isDirty.value = false;
 	},
@@ -1298,6 +1304,7 @@ const autosaveRecovery = useAutosaveRecovery({
 	error,
 	slideCount: () => slides.value.length,
 	autosaveAllowed: () => props.autosave !== false,
+	dirty: () => autosave.isDirty.value || !!inlineEdit.inlineEditingElementId.value,
 	onOffered: (record) => emit('autosave-recovery', record),
 	onRestore: (bytes) => {
 		source.internalContent.value = bytes;
@@ -1581,6 +1588,8 @@ watchEffect(
 			locale: () => locale.value,
 			readOnly: () => !canEditEffective.value,
 			slides: () => slides.value,
+			editingText: () => !!inlineEdit.inlineEditingElementId.value,
+			updateElements: (updates) => exposedHandle.updateElements(updates),
 			onChange: () => {
 				autosave.isDirty.value = true;
 			},
@@ -1966,17 +1975,17 @@ onMounted(() => {
 
 // File > Options > Save > "clear cache on close": wipe recovery snapshots
 // when the tab closes/navigates away, and when this viewer unmounts.
-function clearCacheIfRequested(): void {
-	if (shouldClearAutosaveCacheOnClose(viewerOptions.value)) {
-		onOptionsClearCache();
+function clearCacheIfRequested(event?: PageTransitionEvent): void {
+	if (!event?.persisted && shouldClearAutosaveCacheOnClose(viewerOptions.value)) {
+		clearClosedAutosaveSnapshot(documentPath(), cloudView.value.storage);
 	}
 }
 if (typeof window !== 'undefined') {
-	window.addEventListener('beforeunload', clearCacheIfRequested);
+	window.addEventListener('pagehide', clearCacheIfRequested);
 }
 onBeforeUnmount(() => {
 	if (typeof window !== 'undefined') {
-		window.removeEventListener('beforeunload', clearCacheIfRequested);
+		window.removeEventListener('pagehide', clearCacheIfRequested);
 	}
 	clearCacheIfRequested();
 });
@@ -2285,6 +2294,7 @@ useCanvasImagePaste(viewerRootRef, {
 		};
 	},
 	insertElement: ops.addElement,
+	insertTextBox: ops.addElement,
 });
 useInlineRichTextPaste(viewerRootRef, {
 	editingElement: () => inlineEdit.inlineEditingElement.value,
@@ -2295,7 +2305,11 @@ useInlineRichTextPaste(viewerRootRef, {
 
 // Host-persisted Save: revision token + acknowledgement (shared controller).
 const saveRevision = useSaveRevision({
-	changeSources: () => [slides.value, templateElementsBySlideId.value],
+	changeSources: () => [
+		slides.value,
+		templateElementsBySlideId.value,
+		presentationVbaRevision(handler.value),
+	],
 	getContent,
 	markClean: () => {
 		autosave.isDirty.value = false;

@@ -159,11 +159,14 @@ export function useExportHandlers(input: UseExportHandlersInput): ExportHandlers
 			return;
 		}
 		const host = pdfHostRef.current;
-		// File > Export > PDF asks for the range first (vector pages only); Cancel exports nothing.
+		// Cancel leaves both vector and picture exports untouched.
 		const selection = await choosePdfExportSelection(host.input.pdfExportContainerRef?.current, {
 			settings: pdfInputRef.current.settings,
 			slides: pdfInputRef.current.slides,
 			customShows: pdfInputRef.current.customShows,
+			notesMaster: host.input.notesMaster,
+			notesCanvasSize: host.input.notesCanvasSize,
+			coreProperties: host.input.coreProperties,
 			currentSlide: activeSlideIndex,
 			translate: host.t,
 		});

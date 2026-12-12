@@ -36,7 +36,7 @@ export function useSaveRevision(input: UseSaveRevisionInput): SaveRevisionContro
 			const filePath = input.filePath();
 			const options = input.getOptions();
 			if (filePath && (!options || shouldDiscardAutosaveOnSuccessfulSave(options))) {
-				void deleteAutosaveSnapshot(filePath, input.storage()).catch(() => {
+				void deleteAutosaveSnapshot(filePath, input.storage(), 'owned').catch(() => {
 					// The host save succeeded; recovery cleanup is best-effort here.
 				});
 			}

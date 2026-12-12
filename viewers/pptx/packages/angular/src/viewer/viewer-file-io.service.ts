@@ -31,7 +31,7 @@ import {
 	createCloudDocumentController,
 	createSaveRevisionController,
 	resolveCloudDocumentView,
-	deliverSavedPresentation,
+	deliverPresentationResult,
 	isCleanAfterSave,
 	savedPresentationRevision,
 	exportDeckJson,
@@ -253,26 +253,34 @@ export class ViewerFileIOService {
 	private async writeSave(format: PptxSaveFormat, reason: DocumentSaveReason): Promise<void> {
 		const host = this.requireHost();
 		const revision = savedPresentationRevision(host.changeSources?.() ?? []);
+		const sourceName = host.fileName?.();
+		const storage = host.storage?.();
 		const intent = host.saveIntent();
 		const slides = buildSaveSlides(host.slides(), host.templateElementsBySlideId());
 		const targetFormat = reason === 'save' ? undefined : format;
 		const bytes = host.canEdit()
 			? await this.loader.saveSlides(slides, targetFormat, host.sections(), intent)
 			: await this.loader.saveSlides(this.loader.slides(), targetFormat, undefined, intent);
-		host.emitContentChange(bytes);
 		const savedFormat = presentationSavedFormat(bytes, format);
-		const fileName = savedPresentationFileName(host.fileName?.(), savedFormat);
-		const storage = host.storage?.();
-		if (storage) {
-			// The host keeps the file; a rejection propagates and skips the recovery cleanup.
-			await deliverSavedPresentation({ storage, bytes, format: savedFormat, fileName, reason });
-		} else {
-			this.exportSvc.savePresentation(bytes, fileName, savedFormat);
-		}
-		if (host.changeSources && isCleanAfterSave(revision, host.changeSources())) {
-			host.markSaved?.();
-		}
-		host.afterSuccessfulSave(format);
+		const fileName = savedPresentationFileName(sourceName, savedFormat);
+		const result = await deliverPresentationResult({
+			storage,
+			bytes,
+			format: savedFormat,
+			fileName,
+			sourceName,
+			reason,
+			download: (name, kind) => this.exportSvc.savePresentation(bytes, name, kind),
+		});
+		if (
+			result.keepOriginal ||
+			(host.changeSources && !isCleanAfterSave(revision, host.changeSources()))
+		)
+			return;
+		host.emitContentChange(bytes);
+		if (host.changeSources && !isCleanAfterSave(revision, host.changeSources())) return;
+		if (host.changeSources) host.markSaved?.();
+		host.afterSuccessfulSave(savedFormat);
 	}
 
 	async saveAsPptx(): Promise<void> {

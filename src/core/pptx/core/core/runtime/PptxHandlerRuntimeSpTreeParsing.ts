@@ -5,7 +5,7 @@ import {
 } from '../../utils/alternate-content';
 import { readModel3DGraphic } from '../../utils/model3d-writing';
 import { readZoomFrame, readZoomFrameGeometry } from './zoom-graphic-frame';
-import { VML_SHAPE_TAGS, parseVmlElement } from '../../utils/vml-parser';
+import { VML_SHAPE_TAGS, parseVmlElement, vmlShapeTypes } from '../../utils/vml-parser';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimePictureParsing';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -352,6 +352,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		slidePath: string,
 		idPrefix: string,
 		rawXmlStr?: string,
+		vmlLookup?: ReturnType<typeof vmlShapeTypes>,
 	): Promise<PptxElement | null> {
 		const arr = this.ensureArray(spTree[tag]);
 		const node = arr[indexInType];
@@ -419,7 +420,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			default:
 				// Handle VML legacy shape tags
 				if (VML_SHAPE_TAGS.has(tag)) {
-					return parseVmlElement(tag, node as XmlObject, idPrefix, indexInType);
+					const prefix =
+						tag === 'v:shape' || tag === 'v:group' ? idPrefix : `${idPrefix}${tag.slice(2)}-`;
+					return parseVmlElement(tag, node as XmlObject, prefix, indexInType, vmlLookup);
 				}
 				return null;
 		}
@@ -438,6 +441,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	): Promise<PptxElement[]> {
 		const order = this.extractSpTreeChildOrder(xmlStr, spTree, containerTag);
 		const elements: PptxElement[] = [];
+		const lookup = spTree['v:shapetype'] ? vmlShapeTypes(spTree) : undefined;
 
 		for (const entry of order) {
 			const element = await this.parseSpTreeChild(
@@ -447,6 +451,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				slidePath,
 				idPrefix,
 				xmlStr,
+				lookup,
 			);
 			if (element) {
 				elements.push(element);

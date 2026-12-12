@@ -64,7 +64,9 @@ const SHARED_RAW_XML_KEYS: ReadonlySet<string> = new Set([
 	'rawMediaReferenceXml',
 ]);
 
-function cloneValue<T>(value: T, seen: WeakMap<object, unknown>): T {
+type CopyXml = (original: XmlObject, copy: XmlObject) => void;
+
+function cloneValue<T>(value: T, seen: WeakMap<object, unknown>, copyXml?: CopyXml): T {
 	if (value === null || typeof value !== 'object') {
 		return value;
 	}
@@ -78,7 +80,8 @@ function cloneValue<T>(value: T, seen: WeakMap<object, unknown>): T {
 		seen.set(value, copy);
 		for (let index = 0; index < len; index++) {
 			const item = value[index];
-			copy[index] = item !== null && typeof item === 'object' ? cloneValue(item, seen) : item;
+			copy[index] =
+				item !== null && typeof item === 'object' ? cloneValue(item, seen, copyXml) : item;
 		}
 		return copy as T;
 	}
@@ -99,11 +102,17 @@ function cloneValue<T>(value: T, seen: WeakMap<object, unknown>): T {
 		}
 		const child = rec[key];
 		copy[key] =
-			child === null || typeof child !== 'object' || SHARED_RAW_XML_KEYS.has(key)
+			child === null || typeof child !== 'object' || (!copyXml && SHARED_RAW_XML_KEYS.has(key))
 				? child
-				: cloneValue(child, seen);
+				: cloneValue(child, seen, copyXml);
 	}
+	copyXml?.(rec as XmlObject, copy as XmlObject);
 	return copy as T;
+}
+
+/** Save writers can patch even verbatim XML. Carry node-indexed metadata onto the new tree. */
+export function cloneForSave<T>(value: T, copyXml: CopyXml): T {
+	return cloneValue(value, new WeakMap(), copyXml);
 }
 
 /**

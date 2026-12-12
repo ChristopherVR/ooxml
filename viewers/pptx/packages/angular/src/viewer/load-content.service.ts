@@ -7,6 +7,7 @@ import {
 	buildDeckSaveOptions,
 	collectImagePaths,
 	createPresentationLoadResources,
+	isRecoveredPresentation,
 	createProgressiveSlidePreview,
 	describeFontEmbedding,
 	overlayInlineTextSnapshot,
@@ -536,6 +537,7 @@ export class LoadContentService {
 				});
 			}
 			const parsed = await newHandler.load(buffer as ArrayBuffer, {
+				recoveryCopy: isRecoveredPresentation(raw),
 				// The model keeps linked web addresses as deck content; what is fetched is
 				// decided where it is drawn (`ExternalContentService`).
 				allowExternalImages: true,

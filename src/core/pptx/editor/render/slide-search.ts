@@ -89,6 +89,22 @@ export function collectElementText(element: PptxElement): string {
 	return parts.join(' ');
 }
 
+/** A public text alternative has a narrower scope than search. In particular,
+ * hidden group children must not surface through the text of their parent. */
+export function visibleElementText(element: PptxElement, accessible = false): string {
+	if (element.hidden) return '';
+	if (accessible && 'isDecorative' in element && element.isDecorative && !element.actionClick)
+		return '';
+	if (element.type === 'group')
+		return element.children
+			.map((child) => visibleElementText(child, accessible))
+			.filter(Boolean)
+			.join(' ');
+	const text = collectElementText(element);
+	if (text || !accessible || !('altText' in element)) return text;
+	return element.altText ?? '';
+}
+
 /**
  * Collect all visible text from a {@link PptxSlide}, including speaker notes.
  */

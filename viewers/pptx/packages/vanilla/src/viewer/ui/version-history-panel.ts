@@ -1,9 +1,10 @@
 import {
 	deleteAutosaveSnapshot,
-	formatBackstageSize,
+	formatRecoverySize as formatBackstageSize,
 	formatRelativeTime,
 	formatVersionTimestamp,
 	getAutosaveSnapshot,
+	restoreAutosaveVersion,
 } from 'ooxml-ui/pptx';
 import type { DocumentStorage } from 'ooxml-ui/pptx';
 
@@ -64,16 +65,26 @@ export function openVersionHistoryPanel(
 			restore.type = 'button';
 			restore.textContent = t('pptx.versionHistory.restore');
 			restore.addEventListener('click', () => {
-				void Promise.resolve(options.onRestore(version.data)).then(() => panel.remove());
+				if (!panel.isConnected) return;
+				restore.disabled = remove.disabled = true;
+				void restoreAutosaveVersion(version, options.storage, options.onRestore)
+					.then(() => panel.remove())
+					.catch(() => {
+						restore.disabled = remove.disabled = false;
+					});
 			});
 			const remove = createEl(doc, 'button', 'is-danger');
 			remove.type = 'button';
 			remove.textContent = t('pptx.common.delete');
 			remove.addEventListener('click', () => {
-				void deleteAutosaveSnapshot(version.key, options.storage)
-					.then(() => card.remove())
+				if (!panel.isConnected) return;
+				restore.disabled = remove.disabled = true;
+				void deleteAutosaveSnapshot(version.key, options.storage, version)
+					.then(() => {
+						if (panel.isConnected) openVersionHistoryPanel(doc, mount, t, options);
+					})
 					.catch(() => {
-						// Keep the entry visible so deletion can be retried.
+						restore.disabled = remove.disabled = false;
 					});
 			});
 			actions.append(restore, remove);

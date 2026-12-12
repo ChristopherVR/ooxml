@@ -794,9 +794,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						| XmlObject
 						| undefined;
 					const oleObjNode = findOleObjNode(graphicData);
-					if (oleObjNode) {
-						this.applyOleContentUpdateToShape(oleObjNode, oleEl, ctx);
-					}
+					if (!oleObjNode)
+						throw new Error(`Cannot locate embedded object '${oleEl.id}' for editing.`);
+					this.applyOleContentUpdateToShape(oleObjNode, oleEl, ctx, graphicData);
 				}
 			} else {
 				shape = this.createOleElementWithPayload(oleEl, ctx);

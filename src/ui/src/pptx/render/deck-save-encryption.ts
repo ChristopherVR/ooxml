@@ -1,14 +1,23 @@
 // Compatibility exports: document operations live in ooxml-core.
-import { saveDeckWithPassword as saveDeckThroughPlan } from 'ooxml-core/pptx/editor/render/deck-save-encryption';
+import {
+	captureDeckSaveOptions,
+	saveDeckWithPassword as saveDeckThroughPlan,
+} from 'ooxml-core/pptx/editor/render/deck-save-encryption';
 import type {
 	DeckSaveIntent,
 	DeckSaveOptions,
 	DeckSaveSerializer,
 } from 'ooxml-core/pptx/editor/render/deck-save-encryption';
-import type { PptxSlide } from 'ooxml-core/pptx';
+import type { PptxHandler, PptxSlide } from 'ooxml-core/pptx';
 
 import { settleThemeWrites } from './theme-history';
-import { macroEnabledOutputs, presentationMacroSave } from './vba-save';
+import { legacyPresentationAudio } from './legacy-audio';
+import {
+	presentationOutputFormats,
+	presentationCopies,
+	presentationMacroSave,
+	presentationProjects,
+} from './vba-save';
 
 export {
 	planDeckSave,
@@ -30,15 +39,54 @@ export type {
  * can write a theme an undo or a Design gallery pick is still replacing (`render/theme-history`).
  */
 export async function saveDeckWithPassword(
-	serializer: DeckSaveSerializer,
+	serializer: DeckSaveSerializer &
+		Partial<
+			Pick<
+				PptxHandler,
+				| 'getPresentationFormat'
+				| 'getPresentationRevision'
+				| 'getVbaDescriptor'
+				| 'requiresPresentationCopy'
+				| 'getCompatibilityWarnings'
+			>
+		>,
 	slides: PptxSlide[],
 	options: DeckSaveOptions | undefined,
 	intent: DeckSaveIntent | string | null | undefined,
 ): Promise<Uint8Array> {
+	const packageRevision = serializer.getPresentationRevision?.();
+	const project = presentationProjects.get(serializer);
+	const revision = project?.revision;
+	const changed = () =>
+		packageRevision !== serializer.getPresentationRevision?.() ||
+		project !== presentationProjects.get(serializer) ||
+		revision !== project?.revision;
+	options = captureDeckSaveOptions(options);
+	if (intent && typeof intent === 'object') intent = { ...intent };
 	await settleThemeWrites(serializer);
+	if (changed()) throw new Error('The presentation changed before saving.');
 	const recovery = typeof intent === 'object' && intent?.purpose === 'recovery-snapshot';
+	const source = serializer.getVbaDescriptor?.();
 	const prepared = await presentationMacroSave(serializer, options, recovery);
-	const bytes = await saveDeckThroughPlan(serializer, slides, prepared, intent);
-	if (prepared?.outputFormat === 'pptm') macroEnabledOutputs.add(bytes);
+	if (changed()) throw new Error('The presentation changed while preparing its VBA project.');
+	const output =
+		prepared?.outputFormat === 'ppt' && !prepared.pptAudioToWav
+			? { ...prepared, pptAudioToWav: legacyPresentationAudio }
+			: prepared;
+	const bytes = await saveDeckThroughPlan(serializer, slides, output, intent);
+	if (changed()) throw new Error('The presentation changed while saving.');
+	const format = prepared?.outputFormat ?? serializer.getPresentationFormat?.() ?? project?.format;
+	if (format) presentationOutputFormats.set(bytes, format);
+	if (
+		serializer.requiresPresentationCopy?.() ||
+		(format === 'ppt' &&
+			serializer.getCompatibilityWarnings?.().some((warning) => warning.severity === 'warning')) ||
+		project?.copyOnly ||
+		project?.untrusted ||
+		source?.suspicious ||
+		((project?.hasProject || project?.macroEnabled || source?.macroEnabled) &&
+			!format?.endsWith('m'))
+	)
+		presentationCopies.add(bytes);
 	return bytes;
 }

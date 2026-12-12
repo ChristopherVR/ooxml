@@ -24,7 +24,7 @@ import {
 	signal,
 } from '@angular/core';
 import { signatureStatusView, THEME_CATALOG } from 'ooxml-ui/pptx';
-import type { ThemeCatalogEntry, ViewerAddinStatus } from 'ooxml-ui/pptx';
+import type { DocumentStorage, ThemeCatalogEntry, ViewerAddinStatus } from 'ooxml-ui/pptx';
 import { LOCALE_CATALOG } from 'ooxml-ui/pptx/i18n';
 import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
 import type { PptxCustomShow, PptxPresentationProperties } from 'pptx-viewer-core';
@@ -136,6 +136,7 @@ import { ViewerOptionsService } from './viewer-options.service';
 		<pptx-version-history-panel
 			[open]="svc.showVersionHistory()"
 			[filePath]="filePath()"
+			[storage]="storage()"
 			(restore)="restoreContent.emit($event)"
 			(close)="svc.showVersionHistory.set(false)"
 		/>
@@ -194,6 +195,7 @@ export class ViewerExtraDialogsComponent {
 	readonly selectedElementId = input<string | null>(null);
 	/** Host file path used by the version-history panel to key IndexedDB. */
 	readonly filePath = input<string | undefined>(undefined);
+	readonly storage = input<DocumentStorage | undefined>(undefined);
 	/** Custom shows offered in the set-up-slide-show "show slides" fieldset. */
 	readonly customShows = input<PptxCustomShow[]>([]);
 	// Settings dialog Appearance/Language tab state; see PowerPointViewerComponent.

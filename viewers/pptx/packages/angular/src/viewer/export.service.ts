@@ -19,6 +19,7 @@ import {
 	canCopyImageToClipboard,
 	copyPngToClipboard,
 	downloadBlob,
+	presentationSaveMimeType,
 	videoFileName,
 } from 'ooxml-ui/pptx';
 import type { RasterizeElementTilesResult, SvgFileOptions } from 'ooxml-ui/pptx';
@@ -46,13 +47,6 @@ import { recordWebm } from './video-export-helpers';
 
 @Injectable()
 export class ExportService {
-	private static readonly PRESENTATION_MIME: Record<PptxSaveFormat, string> = {
-		pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-		ppsx: 'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
-		pptm: 'application/vnd.ms-powerpoint.presentation.macroEnabled.12',
-		ppt: 'application/vnd.ms-powerpoint',
-	};
-
 	/** Build a resolution-independent SVG string directly from slide data. */
 	exportSlideToSvg(
 		slide: PptxSlide,
@@ -91,7 +85,7 @@ export class ExportService {
 	/** Download serialized presentation bytes using the matching package MIME type. */
 	savePresentation(bytes: Uint8Array, fileName: string, format: PptxSaveFormat): void {
 		const blob = new Blob([bytes as unknown as BlobPart], {
-			type: ExportService.PRESENTATION_MIME[format],
+			type: presentationSaveMimeType(format),
 		});
 		downloadBlob(blob, fileName);
 	}

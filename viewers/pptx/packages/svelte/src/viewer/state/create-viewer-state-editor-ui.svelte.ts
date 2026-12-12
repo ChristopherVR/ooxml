@@ -214,6 +214,7 @@ export function useEditorUiCluster(deps: EditorUiClusterDeps): EditorUiCluster {
 			}
 			return { documentId: loader.handler, slideId: slide.id, canvasSize: loader.canvasSize };
 		},
+		insertTextBox: (element) => editor.insertElement(element),
 		insertElement: (element) => {
 			editor.insertElement(element);
 		},

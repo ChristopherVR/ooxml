@@ -6,7 +6,8 @@
 import {
 	documentMimeType,
 	documentSaveMeta,
-	saveToStorage,
+	documentSaveReason,
+	saveToStorageResult,
 	type DocumentSaveReason,
 	type DocumentStorage,
 } from 'ooxml-core/embedding';
@@ -17,13 +18,17 @@ import {
 	type AutosaveSnapshotMark,
 } from '../render/autosave-tick';
 import type { CompatibilityWarningToast } from '../render/compatibility-warning-toasts';
-import { macroEnabledOutputs } from '../render/vba-save';
+import { presentationOutputFormats, presentationCopies } from '../render/vba-save';
+import {
+	savedPresentationFileName,
+	type SavedPresentationFormat,
+} from '../render/presentation-file-kinds';
 import { downloadBlob } from './download-helpers';
 
 export type { DocumentSaveMeta, DocumentSaveReason, DocumentStorage } from 'ooxml-core/embedding';
 
 /** The formats a viewer saves (`SavedPresentationFormat` of the render layer). */
-export type PresentationSaveFormat = 'pptx' | 'ppsx' | 'pptm' | 'ppt';
+export type PresentationSaveFormat = SavedPresentationFormat;
 
 /**
  * The MIME type a saved presentation is offered under, by format: legacy `.ppt` is an OLE2
@@ -37,7 +42,7 @@ export function presentationSavedFormat(
 	bytes: Uint8Array,
 	requested: PresentationSaveFormat,
 ): PresentationSaveFormat {
-	return macroEnabledOutputs.has(bytes) ? 'pptm' : requested;
+	return presentationOutputFormats.get(bytes) ?? requested;
 }
 
 export interface DeliverSavedPresentationInput {
@@ -47,6 +52,10 @@ export interface DeliverSavedPresentationInput {
 	format: PresentationSaveFormat;
 	/** The name to save under, normally `savedPresentationFileName(source, format)`. */
 	fileName: string;
+	/** Before conversion or normalization of the extension. */
+	sourceName?: string | undefined;
+	/** A binding with its own download service may supply it here. */
+	download?: (name: string, format: PresentationSaveFormat) => void;
 	/** The command that saved: File > Save (`save`) or a Save As entry (`saveAs`), whatever the format. */
 	reason: DocumentSaveReason;
 }
@@ -59,16 +68,30 @@ export interface DeliverSavedPresentationInput {
 export async function deliverSavedPresentation(
 	input: DeliverSavedPresentationInput,
 ): Promise<string> {
+	return (await deliverPresentationResult(input)).fileName;
+}
+
+/** Only an adopted save may clear the open deck's dirty state and recovery snapshot. */
+export async function deliverPresentationResult(input: DeliverSavedPresentationInput) {
 	const { storage, bytes } = input;
 	const format = presentationSavedFormat(bytes, input.format);
-	const fileName =
-		format === input.format ? input.fileName : input.fileName.replace(/\.pptx$/iu, '.pptm');
+	let fileName =
+		format === input.format ? input.fileName : savedPresentationFileName(input.fileName, format);
+	const keepOriginal = presentationCopies.has(bytes);
+	const source = input.sourceName?.split(/[\\/]/).pop() ?? '';
+	if (keepOriginal && (!source || fileName.toLowerCase() === source.toLowerCase()))
+		fileName = fileName.replace(/(\.[^./\\]+)$/, '-copy$1');
 	const mimeType = presentationSaveMimeType(format);
 	if (storage) {
-		return saveToStorage(storage, bytes, documentSaveMeta(fileName, input.reason, mimeType));
+		const reason = keepOriginal ? 'saveAs' : documentSaveReason(source, fileName, input.reason);
+		return saveToStorageResult(storage, bytes, {
+			...documentSaveMeta(fileName, reason, mimeType),
+			...(keepOriginal ? { keepOriginal: true } : {}),
+		});
 	}
-	downloadBlob(new Blob([bytes as BlobPart], { type: mimeType }), fileName);
-	return fileName;
+	if (input.download) input.download(fileName, format);
+	else downloadBlob(new Blob([bytes as BlobPart], { type: mimeType }), fileName);
+	return { fileName, keepOriginal };
 }
 
 /** Toast code of a failed Save / Save As (the host's storage rejected, or serialising failed). */

@@ -139,6 +139,7 @@ export function reconcileElementYMap(
 	factories: YjsFactories,
 	assets: YMapLike,
 	media?: CollaborationMedia,
+	slideId?: string,
 ): void {
 	const rec = sharedElementRecord(element, media);
 	const ownsText = hasCollaborationTextLease(ymap, element);
@@ -147,7 +148,7 @@ export function reconcileElementYMap(
 	if (!ownsText) {
 		reconcileElementTextBody(ymap, rec, factories);
 	}
-	reconcileAssetFields(rec.id as string, rec, ymap, assets);
+	reconcileAssetFields(rec.id as string, rec, ymap, assets, slideId);
 }
 
 interface ReconcileAdapter<T> {
@@ -290,10 +291,10 @@ export function reconcileSlideYMap(
 		idOf: (el) => (typeof el.id === 'string' ? el.id : undefined),
 		create: (el) => {
 			const map = factories.createMap();
-			writeElementToYMap(el, map, factories, assets, media);
+			writeElementToYMap(el, map, factories, assets, media, slide.id);
 			return map;
 		},
-		update: (map, el) => reconcileElementYMap(map, el, factories, assets, media),
+		update: (map, el) => reconcileElementYMap(map, el, factories, assets, media, slide.id),
 	});
 }
 

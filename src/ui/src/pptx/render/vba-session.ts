@@ -1,6 +1,17 @@
-import { getElementTextContent, type PptxHandler, type PptxSlide } from 'ooxml-core/pptx';
-import type { VbaOfficeHost } from 'ooxml-core/vba/run';
+import {
+	getElementTextContent,
+	type GroupPptxElement,
+	type PptxElement,
+	type PptxHandler,
+	type PptxSlide,
+} from 'ooxml-core/pptx';
+import { hasUntrustedVbaProject } from 'ooxml-core/embedding';
+import type { PresentationShapePort, VbaOfficeHost, VbaOfficeShape } from 'ooxml-core/vba/run';
 import { ProductVba } from '../../vba/product';
+import { canDrillDown, canInteractWithElement } from './element-locks';
+import { walkAndPatchElements } from '../loader/element-patch-walker';
+import type { ElementUpdate } from './element-update-batch';
+import { buildInlineTextCommitPatch } from './inline-text-commit';
 import { presentationProjects } from './vba-save';
 
 type PowerPointVbaOptions = {
@@ -8,28 +19,188 @@ type PowerPointVbaOptions = {
 	readonly locale: () => string;
 	readonly readOnly: () => boolean;
 	readonly slides: () => readonly PptxSlide[];
+	readonly updateElements?: (
+		updates: readonly ElementUpdate[],
+		mayCommit: () => boolean,
+	) => Promise<void>;
+	readonly editingText?: () => boolean;
 	readonly onChange: () => void;
 };
 
 export async function presentationOfficeHost(
-	options: Pick<PowerPointVbaOptions, 'name' | 'slides'>,
+	options: Pick<PowerPointVbaOptions, 'name' | 'slides'> &
+		Partial<Pick<PowerPointVbaOptions, 'readOnly' | 'updateElements' | 'editingText'>>,
+	signal?: AbortSignal,
 ): Promise<VbaOfficeHost> {
-	const { powerPointVbaHost } = await import('ooxml-core/vba/run');
+	const { powerPointVbaHost, VbaHostError } = await import('ooxml-core/vba/run');
+	const { presentationShapeProperties, presentationShapePatch } =
+		await import('ooxml-core/pptx/editor/render/vba-shape');
+	const revisions = new WeakMap<PptxElement, object>();
+	const revision = (item: PptxElement) => {
+		let token = revisions.get(item);
+		if (!token) revisions.set(item, (token = {}));
+		return token;
+	};
+	const currentSlide = (id: string) => {
+		if (signal?.aborted) throw new VbaHostError(424);
+		const matches = options.slides().filter((slide) => slide.id === id);
+		if (matches.length !== 1 || !matches[0]) throw new VbaHostError(424);
+		return matches[0];
+	};
+	function shapes(slideId: string, ancestors: readonly GroupPptxElement[] = []): VbaOfficeShape[] {
+		if (ancestors.length > 64) throw new VbaHostError(7);
+		const parent = ancestors.at(-1);
+		const siblings = parent ? parent.children : currentSlide(slideId).elements;
+		return siblings.map((shape) => {
+			const resolve = () => {
+				let list: readonly PptxElement[] = currentSlide(slideId).elements;
+				const path: GroupPptxElement[] = [];
+				const find = (original: PptxElement) => {
+					const matches = list.filter((candidate) => candidate.id === original.id);
+					const item = matches[0];
+					if (
+						matches.length !== 1 ||
+						!item ||
+						item.type !== original.type ||
+						item.shapeId !== original.shapeId
+					)
+						throw new VbaHostError(424);
+					return item;
+				};
+				for (const ancestor of ancestors) {
+					const group = find(ancestor);
+					if (group.type !== 'group') throw new VbaHostError(424);
+					path.push(group);
+					list = group.children;
+				}
+				return { path, item: find(shape) };
+			};
+			const commit = async (
+				target: PptxElement,
+				patch: Partial<PptxElement>,
+				path: GroupPptxElement[],
+				run?: AbortSignal,
+			) => {
+				if (!options.updateElements || !options.readOnly) throw new VbaHostError(70);
+				const root = path[0];
+				const update: ElementUpdate = root
+					? {
+							slideId,
+							elementId: root.id,
+							patch: {
+								children: walkAndPatchElements(root.children, (element) =>
+									element === target ? ({ ...element, ...patch } as PptxElement) : element,
+								),
+							},
+						}
+					: { slideId, elementId: target.id, patch };
+				const mayCommit = () => {
+					if (
+						signal?.aborted ||
+						run?.aborted ||
+						options.readOnly?.() !== false ||
+						options.editingText?.()
+					)
+						return false;
+					const latest = resolve();
+					return latest.item === target && latest.path[0] === root;
+				};
+				try {
+					if (!mayCommit()) throw new VbaHostError(70);
+					await options.updateElements([update], mayCommit);
+				} catch {
+					throw new VbaHostError(70);
+				}
+			};
+			const presentation: PresentationShapePort = {
+				properties: () => presentationShapeProperties(resolve().item),
+				async change(edit, run) {
+					const { item, path } = resolve();
+					if (path.length) throw new VbaHostError(70);
+					const patch = presentationShapePatch(item, edit);
+					if (!patch) throw new VbaHostError(70);
+					const previous = revision(item);
+					await commit(item, patch, path, run);
+					const accepted = resolve().item;
+					if (
+						(item.type === 'shape' || item.type === 'text') &&
+						(accepted.type === 'shape' || accepted.type === 'text') &&
+						getElementTextContent(item) === getElementTextContent(accepted)
+					) {
+						revisions.set(accepted, previous);
+					}
+				},
+			};
+			const identity = {
+				presentation,
+				name: shape.name ?? shape.id,
+				title: ['title', 'ctrtitle'].includes(shape.placeholderType?.toLowerCase() ?? ''),
+				...(shape.shapeId !== undefined && { id: Number(shape.shapeId) }),
+			};
+			if (shape.type === 'group')
+				return {
+					...identity,
+					get children() {
+						const { path, item } = resolve();
+						if (item.type !== 'group') throw new VbaHostError(424);
+						return shapes(slideId, [...path, item]);
+					},
+				};
+			if (shape.type !== 'shape' && shape.type !== 'text') return identity;
+			const live = () => {
+				const { item } = resolve();
+				if (item.type !== 'shape' && item.type !== 'text') throw new VbaHostError(424);
+				return item;
+			};
+			return {
+				...identity,
+				revision: () => revision(live()),
+				get text() {
+					return getElementTextContent(live());
+				},
+				async replaceText(value: string, run?: AbortSignal) {
+					if (
+						!options.updateElements ||
+						!options.readOnly ||
+						options.readOnly() ||
+						options.editingText?.()
+					)
+						throw new VbaHostError(70);
+					const target = live();
+					const { path } = resolve();
+					if (
+						path.some((group) => !canDrillDown(group) || !canInteractWithElement(group, 'textEdit'))
+					)
+						throw new VbaHostError(70);
+					const text = value.replace(/\r\n?|\v/g, '\n');
+					if (getElementTextContent(target) === text) return;
+					if (
+						!canInteractWithElement(target, 'textEdit') ||
+						target.textSegments?.some(
+							(run) => run.fieldType !== undefined || run.equationXml !== undefined,
+						)
+					)
+						throw new VbaHostError(70);
+					const patch = buildInlineTextCommitPatch(target, text);
+					if (!patch) return;
+					await commit(target, patch, path, run);
+				},
+			};
+		});
+	}
 	return powerPointVbaHost({
 		name: () => options.name() ?? '',
+		writableText: !!options.updateElements && !!options.readOnly,
+		writableShapes: !!options.updateElements && !!options.readOnly,
 		pages: () =>
 			options.slides().map((slide, index) => ({
 				name: slide.name || `Slide ${index + 1}`,
+				get index() {
+					return options.slides().indexOf(currentSlide(slide.id)) + 1;
+				},
 				...(slide.slideId !== undefined && { id: Number(slide.slideId) }),
 				get shapes() {
-					return slide.elements.map((shape) => ({
-						name: shape.name ?? shape.id,
-						title: shape.placeholderType === 'title' || shape.placeholderType === 'ctrTitle',
-						...(shape.shapeId !== undefined && { id: Number(shape.shapeId) }),
-						...((shape.type === 'shape' || shape.type === 'text') && {
-							text: getElementTextContent(shape),
-						}),
-					}));
+					return shapes(slide.id);
 				},
 			})),
 	});
@@ -47,6 +218,7 @@ export function mountPowerPointVba(host: HTMLElement, options: PowerPointVbaOpti
 	message.setAttribute('role', 'status');
 	notices.append(message);
 	let current: PptxHandler | null = null;
+	let revision: object | undefined;
 	const vba = new ProductVba(
 		host,
 		() =>
@@ -58,17 +230,25 @@ export function mountPowerPointVba(host: HTMLElement, options: PowerPointVbaOpti
 				fileName: () => options.name() ?? '',
 				locale: options.locale,
 				readOnly: options.readOnly,
-				onChange: options.onChange,
+				onChange: () => {
+					revision = {};
+					options.onChange();
+				},
 				onNotice: (notice) => {
 					message.textContent = notice;
 				},
-				officeHost: () => presentationOfficeHost(options),
+				officeHost: (signal) => presentationOfficeHost(options, signal),
 			},
 	);
 	const document = (handler: PptxHandler | null | undefined) => {
 		if (current === (handler ?? null)) return;
+		const previous = current && presentationProjects.get(current);
 		if (current) presentationProjects.delete(current);
 		current = handler ?? null;
+		// Import Slides refreshes the package backing the same open deck. Its
+		// existing editor still owns the project, including unsaved module edits.
+		if (previous && handler && presentationProjects.get(handler) === previous) return;
+		revision = undefined;
 		message.textContent = '';
 		const descriptor = handler?.getVbaDescriptor();
 		const bytes = handler?.getVbaProject();
@@ -95,8 +275,25 @@ export function mountPowerPointVba(host: HTMLElement, options: PowerPointVbaOpti
 		if (handler)
 			presentationProjects.set(handler, {
 				macroEnabled: descriptor?.macroEnabled ?? false,
-				prepareSave: (macroEnabled, recovery) =>
-					vba.preparePresentationSave(macroEnabled, recovery),
+				get format() {
+					return current?.getPresentationFormat?.();
+				},
+				untrusted: hasUntrustedVbaProject(descriptor ?? undefined),
+				get copyOnly() {
+					return (
+						vba.removesSignature ||
+						!!descriptor?.suspicious ||
+						!!current?.requiresPresentationCopy?.()
+					);
+				},
+				get revision() {
+					return revision ?? handler;
+				},
+				get hasProject() {
+					return !!descriptor?.hasProject || vba.hasProjectChanges;
+				},
+				prepareSave: (macroEnabled, recovery, extension) =>
+					vba.preparePresentationSave(macroEnabled, recovery, extension),
 			});
 	};
 	return {

@@ -1,4 +1,5 @@
 import type { OleObjectType } from '../types';
+import { documentMimeType } from '../../../embedding/storage';
 
 /**
  * Map of well-known OLE progIds to application types and file extensions.
@@ -90,20 +91,8 @@ export function inferOleExtensionFromTarget(oleTarget: string | undefined): stri
  * Lower-case extension (no leading dot) -> MIME type.
  */
 const OLE_EXTENSION_MIME_MAP: ReadonlyMap<string, string> = new Map([
-	['xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
-	['xlsm', 'application/vnd.ms-excel.sheet.macroEnabled.12'],
-	['xls', 'application/vnd.ms-excel'],
-	['docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-	['docm', 'application/vnd.ms-word.document.macroEnabled.12'],
-	['doc', 'application/msword'],
-	['pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
-	['ppt', 'application/vnd.ms-powerpoint'],
-	['vsdx', 'application/vnd.ms-visio.drawing'],
-	['vsd', 'application/vnd.visio'],
 	['pdf', 'application/pdf'],
 	['rtf', 'application/rtf'],
-	['txt', 'text/plain'],
-	['csv', 'text/csv'],
 	['png', 'image/png'],
 	['jpg', 'image/jpeg'],
 	['jpeg', 'image/jpeg'],
@@ -126,7 +115,7 @@ export function mimeTypeForOleFile(fileNameOrExtension: string | undefined): str
 	const ext = (lastDot === -1 ? fileNameOrExtension : fileNameOrExtension.slice(lastDot + 1))
 		.toLowerCase()
 		.trim();
-	return OLE_EXTENSION_MIME_MAP.get(ext) ?? fallback;
+	return OLE_EXTENSION_MIME_MAP.get(ext) ?? documentMimeType(`.${ext}`);
 }
 
 /**

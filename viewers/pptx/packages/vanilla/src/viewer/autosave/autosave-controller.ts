@@ -14,6 +14,7 @@ import {
 	createAutosaveController as createSharedAutosaveController,
 	createAutosaveRecoveryController,
 	discardAutosaveRecovery,
+	presentationVbaRevision,
 	probeAutosaveRecovery,
 	recoverySnapshotIntent,
 	saveAutosaveSnapshot,
@@ -165,9 +166,11 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 		discardRecord: discardAutosaveRecovery,
 	});
 
+	let inlineDraft = false;
 	const checkRecovery = (state: ViewerState): void => {
 		recovery.check({
 			loadKey,
+			dirty: state.dirty || inlineDraft,
 			filePath: currentDocument().filePath,
 			fileName: currentDocument().fileName,
 			loading: state.loading,
@@ -182,10 +185,11 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 		// A fresh load is a fresh deck: it gets its own recovery probe.
 		if (state.loading && !previous.loading) {
 			loadKey += 1;
+			inlineDraft = false;
 		}
 		// A hover preview swaps the slides for a moment; neither it nor the restore is an edit.
 		if (!state.deckStyleHeld && !previous.deckStyleHeld) {
-			engine.observe(state.dirty, [state.slides]);
+			engine.observe(state.dirty, [state.slides, presentationVbaRevision(deps.getHandler())]);
 		}
 		if (!state.dirty && previous.dirty && engine.getSnapshot().status.state !== 'saving') {
 			// A manual save cleared the dirty flag: reflect it in the indicator.
@@ -197,13 +201,20 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 	// Seed the comparison with the state the controller was built on, so only
 	// later local edits count. A deck may already be open (a host that
 	// re-created it after a load, for instance).
-	engine.observe(store.get().dirty, [store.get().slides]);
+	engine.observe(store.get().dirty, [
+		store.get().slides,
+		presentationVbaRevision(deps.getHandler()),
+	]);
 	checkRecovery(store.get());
 
 	return {
 		saveNow: () =>
 			engine.getSnapshot().dirty && activation().active ? engine.saveNow() : Promise.resolve(),
-		noteInlineDraft: (draft) => engine.noteInlineDraft(draft),
+		noteInlineDraft: (draft) => {
+			inlineDraft = !!draft;
+			checkRecovery(store.get());
+			engine.noteInlineDraft(draft);
+		},
 		getStatus: () => status,
 		refresh: () => engine.refresh(),
 		isEnabled: () => activation().active,

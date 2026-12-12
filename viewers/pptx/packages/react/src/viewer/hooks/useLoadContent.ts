@@ -11,6 +11,7 @@ import {
 	applyImagePathPatches,
 	compatibilityWarningToasts,
 	createPresentationLoadResources,
+	isRecoveredPresentation,
 	createProgressiveSlidePreview,
 	pptxLoadErrorMessage,
 	prefetchDeckWebfonts,
@@ -335,6 +336,7 @@ export function useLoadContent({
 				// core's own SSRF/privacy-safe default): only pass `true` through
 				// when the option is explicitly on.
 				const parsed = await handler.load(buffer as ArrayBuffer, {
+					recoveryCopy: isRecoveredPresentation(content),
 					allowExternalImages,
 					limits: limitsRef.current,
 					onSlidesParsed: (deck) => startWebfonts([...deck.slides], [...deck.embeddedFonts]),

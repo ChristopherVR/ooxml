@@ -39,6 +39,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		constants: PptxSaveConstants,
 		slidePaths: readonly string[],
 	): Promise<void> {
+		const changedLayouts = new Map<string, PptxSlideLayout>();
+		const remember = (layout: PptxSlideLayout) => {
+			if (masterPartElementsChanged(this, layout.path, layout.elements))
+				changedLayouts.set(layout.path, layout);
+		};
 		for (const master of masters ?? []) {
 			await this.applyMasterPartElements(
 				master.path,
@@ -49,11 +54,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				constants,
 				slidePaths,
 			);
-			for (const layout of master.layouts ?? []) {
-				await this.applyLayoutPartElements(layout, saveSession, constants, slidePaths);
-			}
+			for (const layout of master.layouts ?? []) remember(layout);
 		}
-		for (const layout of layouts ?? []) {
+		for (const layout of layouts ?? []) remember(layout);
+		for (const layout of changedLayouts.values()) {
 			await this.applyLayoutPartElements(layout, saveSession, constants, slidePaths);
 		}
 	}
@@ -88,19 +92,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return;
 		}
 		this.dirtyTemplatePaths.add(partPath);
-		try {
-			await this.applyAuxiliaryMasterElementChanges(
-				partPath,
-				rootTag,
-				data,
-				elements,
-				saveSession,
-				constants,
-				slidePaths,
-			);
-		} catch (e) {
-			console.warn(`Failed to apply master-view element changes for ${partPath}:`, e);
-		}
+		await this.applyAuxiliaryMasterElementChanges(
+			partPath,
+			rootTag,
+			data,
+			elements,
+			saveSession,
+			constants,
+			slidePaths,
+		);
 	}
 
 	/** Rewrite a master/layout shape tree from its typed element collection. */

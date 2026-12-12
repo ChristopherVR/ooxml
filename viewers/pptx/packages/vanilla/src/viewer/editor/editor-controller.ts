@@ -4,7 +4,8 @@ import {
 	announceSlideObject,
 	cycleSelectableElement,
 	editSlideObjectText,
-	deliverSavedPresentation,
+	deliverPresentationResult,
+	presentationVbaRevision,
 	isCleanAfterSave,
 	isDialogAvailable,
 	mapCustomizedEditorKey,
@@ -92,6 +93,8 @@ export interface EditorControllerDeps {
 	getHandler(): PptxHandler | null;
 	/** Host `storage` option: Save / Save As go to `storage.save()` instead of a download. */
 	getStorage?(): import('ooxml-ui/pptx').DocumentStorage | undefined;
+	getSourceName?(): string | undefined;
+	afterSave?(format: PptxSaveFormat): void;
 	/** The host acknowledged the current save revision: drop the crash-recovery copy. */
 	discardRecoveryOnHostSave?(): void;
 	/** Adopt a handler produced by an in-session mutation (Slide Master view CRUD). */
@@ -765,7 +768,13 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 	// keeps the document unsaved, and so does an edit made while it was in flight.
 	const saveChangeSources = (): readonly unknown[] => {
 		const state = store.get();
-		return [state.slides, state.templateElementsBySlideId, state.slideMasters, state.sections];
+		return [
+			state.slides,
+			state.templateElementsBySlideId,
+			state.slideMasters,
+			state.sections,
+			presentationVbaRevision(deps.getHandler()),
+		];
 	};
 	const saveRevision = createSaveRevisionController({
 		getSources: saveChangeSources,
@@ -779,16 +788,20 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		reason: 'save' | 'saveAs',
 	): Promise<void> => {
 		const revision = savedPresentationRevision(saveChangeSources());
+		const storage = deps.getStorage?.();
+		const sourceName = deps.getSourceName?.();
 		const bytes = await ops.serialize(reason === 'save' ? undefined : format);
-		await deliverSavedPresentation({
-			storage: deps.getStorage?.(),
+		const result = await deliverPresentationResult({
+			storage,
+			sourceName,
 			bytes,
 			format,
 			fileName,
 			reason,
 		});
-		if (isCleanAfterSave(revision, saveChangeSources())) {
+		if (!result.keepOriginal && isCleanAfterSave(revision, saveChangeSources())) {
 			store.set({ dirty: false });
+			deps.afterSave?.(format);
 		}
 	};
 

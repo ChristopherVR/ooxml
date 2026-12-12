@@ -57,6 +57,7 @@ import type { YTextEditableLike } from './collaboration-text-merge';
 import type { TrackedTextPosition } from './collaboration-text-positions';
 import type { TextSessionPositions } from './collaboration-text-session';
 import { inlineListBodyText } from './inline-list-body';
+import { shareModel } from '../../core/utils/shared-model';
 
 export * from './collaboration-assets';
 export * from './collaboration-media';
@@ -366,6 +367,7 @@ export function sharedElementRecord(
 	element: PptxElement,
 	media: CollaborationMedia | undefined,
 ): Record<string, unknown> {
+	shareModel(element);
 	const rec = element as unknown as Record<string, unknown>;
 	if (rec.type !== 'media' || rec.mediaData !== undefined || typeof rec.mediaPath !== 'string') {
 		return rec;
@@ -380,6 +382,7 @@ export function writeElementToYMap(
 	factories: YjsFactories,
 	assets: YMapLike,
 	media?: CollaborationMedia,
+	slideId?: string,
 ): void {
 	const rec = sharedElementRecord(element, media);
 	for (const [key, value] of Object.entries(rec)) {
@@ -398,7 +401,7 @@ export function writeElementToYMap(
 			ymap.set(COMPLEX_ELEMENT_FIELDS[key], stringifyShared(value));
 		}
 	}
-	writeAssetFields(rec.id as string, rec, ymap, assets);
+	writeAssetFields(rec.id as string, rec, ymap, assets, slideId);
 }
 
 /** Pass the top-level string fields of `record` through {@link inboundString}. */
@@ -461,7 +464,7 @@ export function readElementFromYMap(
 	if (Array.isArray(element.textSegments) && element.textSegments.length > 0) {
 		element.text = inlineListBodyText(element.textSegments as TextSegment[]);
 	}
-	return element as unknown as PptxElement;
+	return shareModel(element as unknown as PptxElement);
 }
 
 // ---------------------------------------------------------------------------
@@ -489,7 +492,7 @@ export function writeSlideToYMap(
 	const elemArr = factories.createArray();
 	for (const el of slide.elements) {
 		const elemMap = factories.createMap();
-		writeElementToYMap(el, elemMap, factories, assets, media);
+		writeElementToYMap(el, elemMap, factories, assets, media, slide.id);
 		elemArr.push([elemMap]);
 	}
 	ymap.set('elements', elemArr);
@@ -546,7 +549,7 @@ export function readSlideFromYMap(
 	}
 	slide.elements = sanitizeRemoteElements(elements, rejected, media);
 	sanitizeRemoteSlide(slide, rejected, media);
-	return slide as unknown as PptxSlide;
+	return shareModel(slide as unknown as PptxSlide);
 }
 
 // ---------------------------------------------------------------------------

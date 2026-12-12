@@ -66,6 +66,9 @@ export function setupViewerImagePaste(
 		dispose = attachEditorImagePaste(root, {
 			getCanvas: () => main?.querySelector<HTMLElement>('.pptx-ng-canvas-stage') ?? null,
 			getTarget,
+			insertTextBox: (element) => {
+				if (getTarget()) editor.addElement(host.activeSlideIndex(), element);
+			},
 			insertElement: (element) => {
 				if (getTarget()) {
 					editor.addElement(host.activeSlideIndex(), element);

@@ -70,10 +70,10 @@ export async function detectOlePayloadEditorKind(bytes: Uint8Array): Promise<Ole
 				bytes.byteOffset + bytes.byteLength,
 			) as ArrayBuffer;
 			const ole = parseOle2(buffer);
-			if (ole.getStream('Workbook') || ole.getStream('Book')) {
+			if (ole.getStreamByPath(['Workbook']) || ole.getStreamByPath(['Book'])) {
 				return 'sheet-xls';
 			}
-			if (ole.getStream('WordDocument')) {
+			if (ole.getStreamByPath(['WordDocument'])) {
 				return 'document-doc';
 			}
 		} catch {

@@ -46,6 +46,7 @@ export const pptxEditorEntries = {
 	'pptx/editor/render/editor-history': 'pptx/editor/render/editor-history.ts',
 	'pptx/editor/render/editor-mutations': 'pptx/editor/render/editor-mutations.ts',
 	'pptx/editor/render/element-locks': 'pptx/editor/render/element-locks.ts',
+	'pptx/editor/render/vba-shape': 'pptx/editor/render/vba-shape.ts',
 	'pptx/editor/render/element-operations': 'pptx/editor/render/element-operations.ts',
 	'pptx/editor/render/element': 'pptx/editor/render/element.ts',
 	'pptx/editor/render/find-replace': 'pptx/editor/render/find-replace.ts',

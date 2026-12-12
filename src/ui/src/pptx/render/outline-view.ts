@@ -208,7 +208,9 @@ export interface SlideOutlineElements {
  * outline creates when someone types into an empty title row. Without that the
  * newly created title would be re-read as body text on the very next render.
  */
-export function resolveSlideOutlineElements(slide: PptxSlide): SlideOutlineElements {
+export function resolveSlideOutlineElements(
+	slide: Partial<Pick<PptxSlide, 'elements'>>,
+): SlideOutlineElements {
 	const elements = (slide.elements ?? []).filter(isTextBearing);
 
 	const placeholderTitle = elements.find((element) => {

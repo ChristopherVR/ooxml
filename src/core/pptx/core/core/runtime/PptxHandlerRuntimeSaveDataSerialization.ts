@@ -1,9 +1,9 @@
 import { chartWorkbookDataSignature } from '../../utils/chart-workbook-data-signature';
 import { XmlObject } from '../../types';
+import type { ElementPart } from './element-part-binding';
 import type {
 	PptxChartChrome,
 	PptxElement,
-	PptxSlide,
 	PptxChartData,
 	PptxChartOfPieOptions,
 	PptxChartSeries,
@@ -375,7 +375,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
 	 * Process all pending chart data updates (called from the async save method).
 	 */
-	protected async processPendingChartUpdates(slides?: readonly PptxSlide[]): Promise<void> {
+	protected async processPendingChartUpdates(slides?: readonly ElementPart[]): Promise<void> {
 		if (!this.pendingChartUpdates || this.pendingChartUpdates.length === 0) {
 			return;
 		}

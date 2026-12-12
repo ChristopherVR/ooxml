@@ -8,7 +8,8 @@ import type {
 	TablePptxElement,
 	XmlObject,
 } from '../../types';
-import { findOleObjNode } from '../../utils/ole-alternate-content';
+import { findOleObjNode, olePayloadId } from '../../utils/ole-alternate-content';
+import { resolvePartPath } from '../../../../opc/relationships';
 import { detectOleObjectType, inferOleExtensionFromTarget } from '../../utils/ole-utils';
 import { findVmlOlePreviewRelationshipId } from '../../utils/vml-ole-preview';
 import { resolveP14MediaForGraphicFrame } from '../runtime/media-p14-extension-resolve';
@@ -571,8 +572,15 @@ export class PptxGraphicFrameParser implements IPptxGraphicFrameParser {
 				const nvPr = (frame['p:nvGraphicFramePr'] as XmlObject | undefined)?.['p:nvPr'] as
 					| XmlObject
 					| undefined;
-				const p14Media = resolveP14MediaForGraphicFrame(nvPr, id, (value) =>
-					ensureArrayLike(value as XmlObject | XmlObject[] | undefined),
+				const p14Media = resolveP14MediaForGraphicFrame(
+					nvPr,
+					id,
+					(value) => ensureArrayLike(value as XmlObject | XmlObject[] | undefined),
+					(rel) => {
+						if (this.context.externalRelsMap.get(slidePath)?.has(rel)) return;
+						const target = this.context.slideRelsMap.get(slidePath)?.get(rel);
+						return target && resolvePartPath(slidePath, target);
+					},
 				);
 				return {
 					...baseElement,
@@ -623,13 +631,7 @@ export class PptxGraphicFrameParser implements IPptxGraphicFrameParser {
 				// for a linked object. Only meaningful on the `p:link` form.
 				const oleUpdateAutomatic = parseOleUpdateAutomatic(oleLinkNode);
 
-				const oleRelationshipId = String(
-					oleLinkNode?.['@_r:id'] ||
-						oleEmbedNode?.['@_r:id'] ||
-						oleObject?.['@_r:id'] ||
-						oleObject?.['@_id'] ||
-						'',
-				).trim();
+				const oleRelationshipId = olePayloadId(oleObject);
 				let externalPath: string | undefined;
 				let isLinked = Boolean(oleLinkNode) && !oleEmbedNode;
 				if (oleRelationshipId && slidePath) {

@@ -25,3 +25,13 @@ export * from './openxml';
 
 // Legacy PowerPoint 97-2003 (.ppt) import
 export { EncryptedPptError, isLegacyPpt, isEncryptedLegacyPpt, convertPptToPptx } from './ppt';
+export {
+	inspectLegacyPpt,
+	inspectLegacyPptRuns,
+	editLegacyPptCopy,
+	type LegacyPptEdit,
+	type LegacyPptSlide,
+	type LegacyPptBounds,
+	type LegacyPptRun,
+	type LegacyPptTextRuns,
+} from './ppt/legacy-copy';

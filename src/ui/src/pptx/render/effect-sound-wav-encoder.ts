@@ -11,12 +11,18 @@
 import { SAMPLE_RATE } from './effect-sound-dsp';
 
 const BITS_PER_SAMPLE = 16;
-const NUM_CHANNELS = 1;
 const HEADER_BYTES = 44;
 
-/** Encode float samples (expected range roughly [-1, 1]) as a 16-bit mono WAV file. */
-export function encodeWav(samples: Float32Array, sampleRate: number = SAMPLE_RATE): Uint8Array {
-	const blockAlign = (NUM_CHANNELS * BITS_PER_SAMPLE) / 8;
+/** Encode float samples as 16-bit PCM, interleaving both channels for a stereo recording. */
+export function encodeWav(
+	samples: Float32Array,
+	sampleRate: number = SAMPLE_RATE,
+	right?: Float32Array,
+): Uint8Array {
+	if (right && right.length !== samples.length)
+		throw new RangeError('Unequal audio channel lengths.');
+	const channels = right ? 2 : 1;
+	const blockAlign = (channels * BITS_PER_SAMPLE) / 8;
 	const byteRate = sampleRate * blockAlign;
 	const dataSize = samples.length * blockAlign;
 	const buffer = new ArrayBuffer(HEADER_BYTES + dataSize);
@@ -28,7 +34,7 @@ export function encodeWav(samples: Float32Array, sampleRate: number = SAMPLE_RAT
 	writeAscii(view, 12, 'fmt ');
 	view.setUint32(16, 16, true);
 	view.setUint16(20, 1, true); // PCM
-	view.setUint16(22, NUM_CHANNELS, true);
+	view.setUint16(22, channels, true);
 	view.setUint32(24, sampleRate, true);
 	view.setUint32(28, byteRate, true);
 	view.setUint16(32, blockAlign, true);
@@ -37,10 +43,14 @@ export function encodeWav(samples: Float32Array, sampleRate: number = SAMPLE_RAT
 	view.setUint32(40, dataSize, true);
 
 	let offset = HEADER_BYTES;
-	for (const sample of samples) {
+	const writeSample = (sample: number) => {
 		const clamped = Math.max(-1, Math.min(1, sample));
 		view.setInt16(offset, Math.round(clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff), true);
 		offset += 2;
+	};
+	for (let i = 0; i < samples.length; i++) {
+		writeSample(samples[i]!);
+		if (right) writeSample(right[i]!);
 	}
 	return new Uint8Array(buffer);
 }

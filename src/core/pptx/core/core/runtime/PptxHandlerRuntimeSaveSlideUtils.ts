@@ -6,8 +6,13 @@ import { objectTextSpacing } from '../../utils/paragraph-properties-neutral';
 import type { PptxSlideReferenceRemap } from '../../utils/presentation-collections';
 import type { PptxSaveState, IPptxSlideRelationshipRegistry } from '../builders';
 import { copiesRelationshipTarget, remapPartPaths } from '../builders/duplicate-slide-parts';
-import { bindElementParts, type ElementSourceRelationships } from './element-part-binding';
+import {
+	bindElementParts,
+	type ElementPart,
+	type ElementSourceRelationships,
+} from './element-part-binding';
 import { editChartDataBaseline, type ChartDataBaseline } from './chart-data-baseline';
+import type { SharedPresentationSave } from './shared-presentation-save';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimePresentationProps';
 
 /** Context {@link PptxHandlerRuntime.embedTransitionSound} needs from the slide save writer. */
@@ -94,6 +99,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 	protected async reconcilePresentationSlidesForSave(params: {
 		slides: PptxSlide[];
+		shared?: SharedPresentationSave;
 		saveSession: PptxSaveState;
 		slideRelationshipType: string;
 		slideLayoutRelationshipType: string;
@@ -115,7 +121,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			findSourceSlidePath: (sourceSlideId) => this.findSourceSlidePath(sourceSlideId),
 			loadSlideRelationships: (slidePath, slideRelsPath) =>
 				this.loadSlideRelationships(slidePath, slideRelsPath),
-			onSlidePartsDuplicated: (copies) => this.adoptCopiedParts(copies),
+			onSlidePartsDuplicated: (copies) => {
+				this.adoptCopiedParts(copies);
+				params.shared?.recordDuplicate(copies);
+			},
 		});
 	}
 
@@ -139,7 +148,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			this.chartPartRevisions.copy(source, destination);
 			// A copied workbook holds copies of the chart data sheets this session allocated.
 			const allocated = this.chartDataSheets.get(source);
-			if (allocated) this.chartDataSheets.set(destination, new Set(allocated));
+			if (allocated) this.chartDataSheets.set(destination, allocated);
 			const baseline = this.chartDataBaselines.get(source);
 			if (baseline) this.chartDataBaselines.set(destination, remapped(baseline));
 		}
@@ -147,11 +156,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 	/** Give every slide element its own owned parts and relationships; see `element-part-binding`. */
 	protected async bindSlideElementParts(
-		slides: readonly PptxSlide[],
+		slides: readonly ElementPart[],
 		sourceRelationships: ElementSourceRelationships,
+		imageRelationshipType: string,
+		shared?: SharedPresentationSave,
 	): Promise<void> {
 		await bindElementParts({
 			zip: this.zip,
+			...(shared && { onBound: shared.recordBinding.bind(shared) }),
+			imageRelationshipType,
 			slides,
 			sourceRelationships,
 			shouldClone: copiesRelationshipTarget,
@@ -159,7 +172,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			onCopyFailed: (element, part, error) =>
 				this.compatibilityService.reportWarning({
 					code: 'SAVE_OWNED_PART_COPY_FAILED',
-					message: `Element '${element.id}' shares '${part}' with another element: it could not be copied (${String(error)}).`,
+					message: `Element '${element.id}' needs a separate copy of '${part}' (${String(error)}).`,
 					scope: 'save',
 					elementId: element.id,
 				}),

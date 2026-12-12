@@ -12,6 +12,7 @@ import type {
 import {
 	applyInlineTextDraft,
 	createPresentationLoadResources,
+	isRecoveredPresentation,
 	createProgressiveSlidePreview,
 	applyImagePathPatches,
 	buildDeckSaveOptions,
@@ -416,6 +417,7 @@ export function useLoadContent(
 				});
 			}
 			const parsed = await newHandler.load(buffer as ArrayBuffer, {
+				recoveryCopy: isRecoveredPresentation(raw),
 				allowExternalImages: options?.getAllowExternalImages?.(),
 				limits: options?.getLimits?.(),
 				onSlidesParsed: (deck) => startWebfonts([...deck.slides], [...deck.embeddedFonts]),

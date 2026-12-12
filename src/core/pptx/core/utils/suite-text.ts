@@ -44,15 +44,23 @@ export async function setPresentationRunText(
 	)
 		throw new Error('Invalid slide or run index');
 	const handler = new PptxHandler();
-	const data = await handler.load(new Uint8Array(bytes).buffer);
-	const element = data.slides[slideIndex]?.elements.find((item) => item.id === elementId);
-	if (!element || !('textSegments' in element) || !element.textSegments?.[runIndex])
-		throw new Error('Only existing top-level text runs can be edited');
-	if (element.textSegments[runIndex].fieldType || element.textSegments[runIndex].equationXml)
-		throw new Error('Fields and equations must be edited in the presentation editor');
-	element.textSegments[runIndex].text = text;
-	element.text = element.textSegments.map((segment) => segment.text).join('');
-	return handler.save(data.slides);
+	try {
+		const data = await handler.load(new Uint8Array(bytes).buffer);
+		if (handler.requiresPresentationCopy() || handler.getVbaDescriptor()?.suspicious)
+			throw new Error(
+				'Save a separate copy to protect the original presentation’s macros or signatures.',
+			);
+		const element = data.slides[slideIndex]?.elements.find((item) => item.id === elementId);
+		if (!element || !('textSegments' in element) || !element.textSegments?.[runIndex])
+			throw new Error('Only existing top-level text runs can be edited');
+		if (element.textSegments[runIndex].fieldType || element.textSegments[runIndex].equationXml)
+			throw new Error('Fields and equations must be edited in the presentation editor');
+		element.textSegments[runIndex].text = text;
+		element.text = element.textSegments.map((segment) => segment.text).join('');
+		return await handler.save(data.slides);
+	} finally {
+		handler.dispose();
+	}
 }
 
 export interface PresentationOutlineSlide {

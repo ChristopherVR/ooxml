@@ -33,6 +33,7 @@ export interface UseAutosaveRecoveryOptions {
 	 * snapshot; a host that forbade the feature is not.
 	 */
 	autosaveAllowed: () => boolean;
+	dirty?: () => boolean;
 	/** The host's `autosave-recovery` event: called with the record when a snapshot is offered. */
 	onOffered?: (record: AutosaveRecord) => void;
 	/** Load the recovered bytes into the viewer. */
@@ -61,7 +62,15 @@ export function useAutosaveRecovery(
 	onScopeDispose(() => controller.destroy());
 
 	watch(
-		() => [options.loading.value, options.error.value, options.slideCount(), options.filePath()],
+		() => [
+			options.loading.value,
+			options.error.value,
+			options.slideCount(),
+			options.filePath(),
+			options.storage?.(),
+			options.autosaveAllowed(),
+			options.dirty?.(),
+		],
 		() =>
 			controller.check({
 				filePath: options.filePath(),
@@ -70,6 +79,7 @@ export function useAutosaveRecovery(
 				error: options.error.value ?? null,
 				slideCount: options.slideCount(),
 				autosaveAllowed: options.autosaveAllowed(),
+				dirty: options.dirty?.(),
 			}),
 		{ immediate: true },
 	);

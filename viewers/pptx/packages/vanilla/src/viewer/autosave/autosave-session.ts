@@ -7,7 +7,6 @@ import type {
 	DocumentStorage,
 } from 'ooxml-ui/pptx';
 import {
-	discardAutosaveRecovery,
 	resolveAutosaveActivation,
 	resolveAutosaveIntervalMs,
 	shouldShowAutosaveRecoveryPrompt,
@@ -120,14 +119,21 @@ export function createAutosaveSession(deps: AutosaveSessionDeps): AutosaveSessio
 	const offerRecovery = async (offer: AutosaveRecoveryOffer): Promise<void> => {
 		dialogOpen = true;
 		const recovery = controller.getRecovery();
+		const current = () => recovery.getSnapshot().prompt === offer.prompt;
 		try {
+			if (!current()) return;
 			// The dialog owns the discard retry (it stays open when the delete fails).
 			const choice = await openAutosaveRecoveryDialog(
 				deps.doc,
 				deps.getTranslator(),
 				offer.prompt,
-				() => discardAutosaveRecovery(offer.record, deps.getStorage?.()),
+				async () => {
+					if (!current()) return;
+					await recovery.discard();
+					if (current()) throw new Error('Could not discard recovery snapshot.');
+				},
 			);
+			if (!current()) return;
 			if (choice === 'restore') {
 				await recovery.restore();
 			} else {
@@ -135,6 +141,7 @@ export function createAutosaveSession(deps: AutosaveSessionDeps): AutosaveSessio
 			}
 		} finally {
 			dialogOpen = false;
+			flushRecoveryOffer();
 		}
 	};
 

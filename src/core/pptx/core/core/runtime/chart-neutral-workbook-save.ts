@@ -5,6 +5,7 @@ import {
 	chartIssuesLostOnWrite,
 	chartSeriesEntries,
 	chartSpaceRangeConflicts,
+	needsChartDataSheet,
 	openEmbeddedPackage,
 	rebaseChartData,
 	worksheetPathsByName,
@@ -88,7 +89,7 @@ async function prepareWorkbook(
 	);
 	const xml = writeParsedChartSpace(readSource(saved.xml), model!);
 	zip.file(path, written.bytes);
-	place.written(written.sheetName);
+	place.written(written.sheetName, written.bytes);
 	syncIds();
 	return { xml, workbookRebased: true };
 }
@@ -155,6 +156,7 @@ export async function rebaseConflictingChartRanges(
 		);
 		if (
 			chartSpaceRangeConflicts(chartSpace, ...before).length === 0 &&
+			!needsChartDataSheet(chartSpaceWorkbookWrites(chartSpace, before.at(-1))) &&
 			!(await namesRemovedSheet(zip, chart, xml, inStep, resolve))
 		)
 			return undefined;

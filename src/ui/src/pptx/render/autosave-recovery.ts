@@ -19,16 +19,21 @@
 import type { DocumentStorage } from 'ooxml-core/embedding';
 
 import { hostRecoveryStore } from './autosave-host-store';
-import { getAcknowledgedAutosaveRecoveryTimestamp } from './autosave-recovery-acknowledgement';
+import {
+	acknowledgeAutosaveRecovery,
+	clearAutosaveRecoveryAcknowledgement,
+	getAcknowledgedAutosaveRecoveryTimestamp,
+} from './autosave-recovery-acknowledgement';
 import {
 	deleteAutosaveSnapshot,
 	getAutosaveSnapshot,
+	RECOVERY_FRESH_MS,
 	wasWrittenByThisPage,
 } from './autosave-store';
 import type { AutosaveRecord } from './autosave-store';
 
 /** Snapshots older than this are not offered: the session they belong to is gone. */
-export const AUTOSAVE_RECOVERY_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const AUTOSAVE_RECOVERY_WINDOW_MS = RECOVERY_FRESH_MS;
 
 // ---------------------------------------------------------------------------
 // Probe guard
@@ -212,6 +217,44 @@ export interface AutosaveRecoveryOffer {
 	readonly record: AutosaveRecord;
 }
 
+/** Format a byte count as a human-readable size (B / KB / MB). */
+export function formatRecoverySize(bytes: number): string {
+	if (bytes < 1024) {
+		return `${bytes} B`;
+	}
+	if (bytes < 1024 * 1024) {
+		return `${(bytes / 1024).toFixed(1)} KB`;
+	}
+	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Version History includes older snapshots outside the automatic offer window. */
+export async function getRecoveryVersions(
+	filePath: string,
+	storage?: DocumentStorage,
+): Promise<AutosaveRecord[]> {
+	try {
+		const record = await getAutosaveSnapshot(filePath, storage);
+		return record?.key === filePath ? [record] : [];
+	} catch {
+		return [];
+	}
+}
+
+export async function restoreAutosaveVersion(
+	record: AutosaveRecord,
+	storage: DocumentStorage | undefined,
+	load: (bytes: Uint8Array) => void | Promise<void>,
+): Promise<void> {
+	acknowledgeAutosaveRecovery(record, storage);
+	try {
+		await load(acceptAutosaveRecovery(record));
+	} catch (error) {
+		clearAutosaveRecoveryAcknowledgement(record, storage);
+		throw error;
+	}
+}
+
 /**
  * Look up the snapshot for `filePath` and decide whether to offer it.
  *
@@ -232,7 +275,7 @@ export async function probeAutosaveRecovery(
 		// What this page autosaved a moment ago is its own work, not something to recover: a deck
 		// that loads in two steps, or one that autosaves before its first probe settles, would
 		// otherwise be offered back to itself.
-		if (record && wasWrittenByThisPage(record.key, record.timestamp)) {
+		if (record && wasWrittenByThisPage(record.key, record.timestamp, storage)) {
 			return null;
 		}
 		const prompt = autosaveRecoveryPrompt({
@@ -241,7 +284,7 @@ export async function probeAutosaveRecovery(
 				: undefined,
 			now,
 			displayName,
-			acknowledgedTimestamp: getAcknowledgedAutosaveRecoveryTimestamp(filePath),
+			acknowledgedTimestamp: getAcknowledgedAutosaveRecoveryTimestamp(filePath, storage),
 		});
 		if (!prompt || !record) {
 			return null;
@@ -252,12 +295,23 @@ export async function probeAutosaveRecovery(
 	}
 }
 
+const recovered = new WeakSet<object>();
+
+/** A recovery snapshot cannot establish that the original project and signatures survived. */
+export function isRecoveredPresentation(input: unknown): boolean {
+	return !!input && typeof input === 'object' && recovered.has(input);
+}
+
 /**
  * The user accepted: hand back the bytes for the binding to load. The snapshot
  * remains recoverable until the user explicitly discards it.
  */
-export function acceptAutosaveRecovery(record: AutosaveRecord): Uint8Array {
-	return record.data instanceof Uint8Array ? record.data : new Uint8Array(record.data);
+export function acceptAutosaveRecovery<T extends Pick<AutosaveRecord, 'data'>>(
+	record: T,
+): Uint8Array {
+	const bytes = record.data instanceof Uint8Array ? record.data : new Uint8Array(record.data);
+	recovered.add(bytes);
+	return bytes;
 }
 
 /**
@@ -272,5 +326,14 @@ export async function discardAutosaveRecovery(
 	},
 	storage?: DocumentStorage | null,
 ): Promise<void> {
-	await deleteAutosaveSnapshot(record.key, storage);
+	if (!(await deleteAutosaveSnapshot(record.key, storage, record))) {
+		throw new AutosaveRecoveryChanged();
+	}
+}
+
+/** The displayed version is gone. Get a new decision for its replacement. */
+export class AutosaveRecoveryChanged extends Error {
+	constructor() {
+		super('The recovery copy changed. Review the newer version before discarding it.');
+	}
 }

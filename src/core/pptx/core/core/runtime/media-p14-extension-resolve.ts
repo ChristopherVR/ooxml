@@ -8,6 +8,14 @@ import { xmlAttr, xmlChild, xmlChildren } from '../../utils/xml-access';
 import { parseMediaExtensionData } from './PptxHandlerRuntimeMediaParsingUtils';
 import type { EnsureArrayFn } from './PptxHandlerRuntimeMediaParsingUtils';
 
+export function embeddedClipId(nvPr: XmlObject | undefined): string | undefined {
+	for (const ext of xmlChildren(xmlChild(nvPr, 'p:extLst'), 'p:ext')) {
+		const id = xmlChild(ext, 'p14:media')?.['@_r:embed'];
+		if (typeof id === 'string' && id.trim()) return id.trim();
+	}
+	return undefined;
+}
+
 /**
  * The fields a picture element needs from its own `p14:media` extension
  * (G18), plus the media path/mime type after applying the `@r:embed`
@@ -19,6 +27,7 @@ import type { EnsureArrayFn } from './PptxHandlerRuntimeMediaParsingUtils';
  */
 export interface P14MediaResolution {
 	mediaPath: string | undefined;
+	embeddedMediaPath?: string;
 	mediaMimeType: string | undefined;
 	/** `p14:trim/@st`: absolute milliseconds from the clip's start. */
 	trimStartMs: number | undefined;
@@ -59,13 +68,15 @@ export function resolveP14MediaForPicture(
 
 	let mediaPath = primaryMediaPath;
 	let mediaMimeType = primaryMediaMimeType;
-	if (mediaExt?.embedRId && (!mediaPath || mediaPath.length === 0)) {
-		mediaPath = resolveEmbedRelationship(mediaExt.embedRId);
+	const embeddedMediaPath = mediaExt?.embedRId && resolveEmbedRelationship(mediaExt.embedRId);
+	if (embeddedMediaPath && !mediaPath) {
+		mediaPath = embeddedMediaPath;
 		mediaMimeType = getMediaMimeType(mediaPath);
 	}
 
 	return {
 		mediaPath,
+		...(embeddedMediaPath && { embeddedMediaPath }),
 		mediaMimeType,
 		trimStartMs: mediaExt?.trimStartMs,
 		trimEndMs: mediaExt?.trimEndMs,
@@ -97,12 +108,15 @@ export function resolveP14MediaForGraphicFrame(
 	nvPr: XmlObject | undefined,
 	shapeId: string,
 	ensureArray: EnsureArrayFn,
+	resolveEmbed?: (id: string) => string | undefined,
 ): Partial<MediaPptxElement> {
 	if (!nvPr) {
 		return {};
 	}
 	const mediaExt = parseMediaExtensionData(nvPr, {}, shapeId, ensureArray);
+	const embeddedMediaPath = mediaExt.embedRId && resolveEmbed?.(mediaExt.embedRId);
 	return {
+		...(embeddedMediaPath && { embeddedMediaPath }),
 		...(mediaExt.trimStartMs !== undefined ? { trimStartMs: mediaExt.trimStartMs } : {}),
 		...(mediaExt.trimEndMs !== undefined ? { trimEndMs: mediaExt.trimEndMs } : {}),
 		...(mediaExt.fadeInDuration !== undefined ? { fadeInDuration: mediaExt.fadeInDuration } : {}),

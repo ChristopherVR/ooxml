@@ -50,7 +50,7 @@ export const PDF_EXPORT_REPORT_PREFIX = '[pptx-viewer] PDF export:';
 export async function runPdfExport(
 	options: RunPdfExportOptions,
 ): Promise<VectorPdfExportResult | undefined> {
-	if (options.settings.mode === 'pictures') {
+	if (options.settings.mode === 'pictures' && !options.vector.publication?.pictures) {
 		await options.pictures();
 		options.dismissNotice?.(PDF_EXPORT_NOTICE_ID);
 		return undefined;

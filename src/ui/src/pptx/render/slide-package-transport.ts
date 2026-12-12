@@ -6,6 +6,7 @@
  */
 import { deserializeSlidePackageClipboard, SLIDE_PACKAGE_CLIPBOARD_MIME } from 'ooxml-core/pptx';
 import { readInPageSlidePackage } from './slide-package-page-store';
+import { writeClipboardFormats } from './clipboard-text-formats';
 
 /**
  * Offer the copied slides' text (and picture) to other applications when the package itself cannot
@@ -17,14 +18,19 @@ export async function writeSystemPreview(
 	canWriteItems: boolean,
 	preview: string,
 	picture: Promise<Blob> | undefined,
+	rich: Record<string, Blob> = {},
 ): Promise<void> {
 	if (canWriteItems && clipboard) {
 		const formats: Record<string, Blob | Promise<Blob>> = {
 			'text/plain': new Blob([preview], { type: 'text/plain' }),
 		};
-		if (picture) formats['image/png'] = picture;
 		try {
-			await clipboard.write([new ClipboardItem(formats)]);
+			await writeClipboardFormats(
+				(data) => clipboard.write([new ClipboardItem(data)]),
+				formats,
+				rich,
+				picture,
+			);
 			return;
 		} catch {
 			// Fall through to plain text below.

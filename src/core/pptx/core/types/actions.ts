@@ -41,6 +41,8 @@ export interface PptxAction {
 	targetSlideIndex?: number;
 	/** Relationship ID of an optional click sound (`a:snd/@r:embed`). */
 	soundRId?: string;
+	/** Preserve a source sound link without converting it into an embedded recording. */
+	soundLinked?: boolean;
 	/** Resolved media target path for the optional click sound. */
 	soundPath?: string;
 	/**

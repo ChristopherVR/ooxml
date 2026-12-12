@@ -4,6 +4,8 @@
  * included).
  */
 import { selectPptxPdfSlides } from 'ooxml-core/pptx/ui';
+import type { PptxPdfLayout } from 'ooxml-core/pptx/pdf-export';
+import type { PptxCoreProperties, PptxNotesMaster } from 'ooxml-core/pptx';
 
 /** Which slides to export. */
 export interface PdfSlideSelection {
@@ -17,12 +19,23 @@ export interface PdfSlideSelection {
 	slideIndexes?: readonly number[];
 	/** Ordered 0-based targets of a custom show; repeated slides remain distinct pages. */
 	orderedSlideIndexes?: readonly number[];
+	publication?: {
+		layout?: PptxPdfLayout;
+		notesMaster?: PptxNotesMaster;
+		paper?: { width: number; height: number };
+		includeProperties?: boolean;
+		properties?: PptxCoreProperties;
+		tagged?: boolean;
+		outline?: boolean;
+		pictures?: boolean;
+		pdfA?: boolean;
+	};
 }
 
 /** The most pages one export writes. */
 export const MAX_PDF_SLIDES = 2000;
 
-/** The 0-based indexes to export, in deck order or the authored custom show order. */
+/** The 0-based indexes in deck order, or in an explicitly chosen show's order. */
 export function selectPdfSlides(
 	slides: readonly { hidden?: boolean }[],
 	selection: PdfSlideSelection = {},

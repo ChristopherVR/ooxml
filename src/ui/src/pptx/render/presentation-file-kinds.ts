@@ -14,7 +14,7 @@
  *
  * ## Read many, write several
  *
- * Input is a superset of output. We READ `.pptx`, `.ppsx`, `.pptm`, `.potx`,
+ * Input is a superset of output. We read presentations, shows, templates and add-ins,
  * legacy binary `.ppt` and portable `pptx-viewer-json`; we WRITE the OpenXML
  * family plus legacy binary `.ppt` (via `ooxml-core/src/pptx/core/ppt/writer/`,
  * a real MS-PPT/OLE2 encoder, not a stub). `savedPresentationFileName`
@@ -42,7 +42,10 @@ export const PRESENTATION_OPEN_EXTENSIONS = [
 	'.pptx',
 	'.ppsx',
 	'.pptm',
+	'.ppsm',
 	'.potx',
+	'.potm',
+	'.ppam',
 	'.ppt',
 	'.json',
 ] as const;
@@ -57,7 +60,7 @@ export const PPTX_OPEN_ACCEPT = PRESENTATION_OPEN_EXTENSIONS.join(',');
  * recognised here but intentionally left out of {@link PRESENTATION_OPEN_EXTENSIONS}
  * so the picker advertises only what the test corpus actually covers.
  */
-const LOADABLE_EXTENSION_PATTERN = /\.(?:pptx|ppsx|pptm|potx|ppt|pps|pot|json)$/iu;
+const LOADABLE_EXTENSION_PATTERN = /\.(?:ppt[xm]|pps[xm]|pot[xm]|ppam|ppt|pps|pot|json)$/iu;
 
 /** Strip any directory prefix from a path, handling both separators. */
 function baseNameOf(path: string): string {
@@ -94,7 +97,7 @@ export function isLegacyBinaryPresentation(name: string | null | undefined): boo
 }
 
 /** The formats the save path can produce. */
-export type SavedPresentationFormat = 'pptx' | 'ppsx' | 'pptm' | 'ppt';
+export type SavedPresentationFormat = import('ooxml-core/pptx').PptxSaveFormat;
 
 /** Fallback stem when the host supplies no source file name. */
 const DEFAULT_BASE_NAME = 'presentation';

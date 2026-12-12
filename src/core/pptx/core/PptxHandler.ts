@@ -155,20 +155,17 @@ export class PptxHandler extends PptxHandlerCore {
 			shapes = countPptxShapesWithinLimits(shapes, elements, limits);
 		}
 		const imported = pptxDataFromJsonDocument(document);
-		const blankBytes = await buildBlankPresentationArchive({
-			width: imported.widthEmu,
-			height: imported.heightEmu,
-			// Saving writes presentation.xml from the loaded archive, not from
-			// the overlaid model, so the archive must carry the value itself.
-			firstSlideNumber: imported.firstSlideNumber,
+		return this.withLoad(async (open) => {
+			const generated = { ...options, limits: undefined, slideIndices: undefined };
+			const blankBytes = await buildBlankPresentationArchive({
+				width: imported.widthEmu,
+				height: imported.heightEmu,
+				// Saving writes presentation.xml from the archive, so it must carry this value.
+				firstSlideNumber: imported.firstSlideNumber,
+			});
+			// Limits already applied to the imported model. Load the blank with defaults.
+			const base = await open(blankBytes, generated);
+			return applyImportedPptxData(base, imported);
 		});
-		// The limits were applied to the imported model above; the generated
-		// blank package is not the host's input, so it loads with the defaults.
-		const base = await super.load(blankBytes, {
-			...options,
-			limits: undefined,
-			slideIndices: undefined,
-		});
-		return applyImportedPptxData(base, imported);
 	}
 }

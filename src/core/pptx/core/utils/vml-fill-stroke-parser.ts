@@ -11,6 +11,7 @@
 import type { ShapeStyle, XmlObject } from '../types';
 import { parseVmlColor, parseVmlOpacity } from './vml-color-parser';
 import { parseCssDimension } from './vml-style-parser';
+import { readVmlGradient } from '../../../drawingml/vml-fill';
 
 // ── Fill parsing ─────────────────────────────────────────────────────
 
@@ -29,7 +30,7 @@ export function extractVmlFill(node: XmlObject): Partial<ShapeStyle> {
 	const style: Partial<ShapeStyle> = {};
 
 	const filled = String(node['@_filled'] ?? '').toLowerCase();
-	if (filled === 'f' || filled === 'false') {
+	if (filled === 'f' || filled === 'false' || filled === '0') {
 		style.fillMode = 'none';
 		return style;
 	}
@@ -42,21 +43,23 @@ export function extractVmlFill(node: XmlObject): Partial<ShapeStyle> {
 			parseVmlColor(String(vFill['@_color'] || '')) ||
 			parseVmlColor(String(node['@_fillcolor'] || ''));
 
-		if (fillType === 'gradient' || fillType === 'gradientradial') {
+		if (/^(?:false|f|0)$/i.test(String(vFill['@_on'] ?? ''))) return { fillMode: 'none' };
+		const gradient = readVmlGradient((key) => {
+			const raw = vFill[`@_${key}`] ?? vFill[`@_o:${key}`];
+			return raw == null ? undefined : String(raw);
+		}, fillColor);
+		if (gradient) {
 			style.fillMode = 'gradient';
-			style.fillColor = fillColor;
-			const color2 = parseVmlColor(String(vFill['@_color2'] || ''));
-			if (fillColor && color2) {
-				style.fillGradientType = fillType === 'gradientradial' ? 'radial' : 'linear';
-				style.fillGradientStops = [
-					{ color: fillColor, position: 0 },
-					{ color: color2, position: 1 },
-				];
-				const angle = parseFloat(String(vFill['@_angle'] || '0'));
-				if (Number.isFinite(angle)) {
-					style.fillGradientAngle = angle;
-				}
+			style.fillColor = fillColor ?? gradient.stops[0]?.color;
+			style.fillGradientStops = gradient.stops;
+			style.fillGradientType = gradient.type;
+			if (gradient.angle !== undefined) style.fillGradientAngle = gradient.angle;
+			if (gradient.fillToRect) {
+				style.fillGradientPathType = 'rect';
+				style.fillGradientFillToRect = gradient.fillToRect;
+				style.fillGradientFocalPoint = gradient.focalPoint;
 			}
+			return style;
 		} else if (fillType === 'pattern' || fillType === 'tile') {
 			style.fillMode = 'pattern';
 			style.fillColor = fillColor;

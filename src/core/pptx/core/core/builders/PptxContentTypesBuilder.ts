@@ -1,5 +1,6 @@
 import type { XmlObject, PptxCustomXmlPart } from '../../types';
 import type { PptxSaveFormat } from '../types';
+import { officeMainTypeForExtension, VBA_CONTENT_TYPES } from '../../../../opc/vba-content-types';
 
 export interface PptxContentTypesSlideMediaBuildInput {
 	contentTypesData: XmlObject;
@@ -296,22 +297,9 @@ export class PptxContentTypesBuilder implements IPptxContentTypesBuilder {
 		init.contentTypesData['Types'] = typesRoot;
 	}
 
-	/** Content type for the main presentation part keyed by output format. */
-	private static readonly PRESENTATION_CONTENT_TYPES: Record<PptxSaveFormat, string> = {
-		pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml',
-		ppsx: 'application/vnd.openxmlformats-officedocument.presentationml.slideshow.main+xml',
-		pptm: 'application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml',
-		// Never reached: a 'ppt' save bypasses this OOXML content-types builder
-		// entirely (see PptxHandlerRuntimeSaveLegacyPpt). Present only so this
-		// lookup stays exhaustive over PptxSaveFormat.
-		ppt: 'application/vnd.ms-powerpoint',
-	};
-
-	private static readonly VBA_PROJECT_CONTENT_TYPE = 'application/vnd.ms-office.vbaProject';
-
 	/**
 	 * Rewrite the main presentation content type for the chosen output format.
-	 * For PPTM, also ensures a vbaProject.bin content type override exists.
+	 * For a macro-enabled format, also ensure the project has an override.
 	 */
 	public applyOutputFormatOverride(
 		contentTypesData: XmlObject,
@@ -319,26 +307,26 @@ export class PptxContentTypesBuilder implements IPptxContentTypesBuilder {
 		hasVba: boolean,
 		vbaProjectPart = 'ppt/vbaProject.bin',
 	): void {
-		if (format === 'pptx') {
-			return;
-		}
-
 		const typesRoot = this.ensureTypesRoot(contentTypesData);
 		const overrides = this.ensureArray(typesRoot['Override']);
-		const targetContentType = PptxContentTypesBuilder.PRESENTATION_CONTENT_TYPES[format];
+		const type = officeMainTypeForExtension(format);
+		if (type?.product !== 'powerpoint') throw new Error(`Invalid presentation format '${format}'.`);
+		const targetContentType = type.macroEnabled ? type.macroType : type.macroFreeType!;
 
 		// Replace the main presentation part content type
+		let replaced = false;
 		for (const entry of overrides) {
 			const partName = String(entry?.['@_PartName'] || '');
 			const normalised = this.normalizePartName(partName);
 			if (normalised === '/ppt/presentation.xml') {
 				entry['@_ContentType'] = targetContentType;
-				break;
+				replaced = true;
 			}
 		}
+		if (!replaced)
+			overrides.push({ '@_PartName': '/ppt/presentation.xml', '@_ContentType': targetContentType });
 
-		// For PPTM, ensure vbaProject.bin has a content type override
-		if (format === 'pptm' && hasVba) {
+		if (type.macroEnabled && hasVba) {
 			const vbaPartName = this.normalizePartName(vbaProjectPart);
 			const hasVbaOverride = overrides.some((entry) => {
 				const pn = String(entry?.['@_PartName'] || '');
@@ -347,7 +335,7 @@ export class PptxContentTypesBuilder implements IPptxContentTypesBuilder {
 			if (!hasVbaOverride) {
 				overrides.push({
 					'@_PartName': vbaPartName,
-					'@_ContentType': PptxContentTypesBuilder.VBA_PROJECT_CONTENT_TYPE,
+					'@_ContentType': VBA_CONTENT_TYPES.vbaProject,
 				});
 			}
 		}

@@ -1,7 +1,8 @@
 import {
 	createSaveRevisionController,
-	deliverSavedPresentation,
+	deliverPresentationResult,
 	isCleanAfterSave,
+	presentationVbaRevision,
 	savedPresentationFileName,
 	savedPresentationRevision,
 } from 'ooxml-ui/pptx';
@@ -14,6 +15,7 @@ import type { EditorState } from './editor-state.svelte';
 function saveChangeSources(editor: EditorState): readonly unknown[] {
 	return [
 		editor.slides,
+		presentationVbaRevision(editor.getHandler?.()),
 		editor.templateElementsBySlideId,
 		editor.slideMasters,
 		editor.notesMaster,
@@ -56,6 +58,8 @@ export function createEditingApi(
 	onSavedClean: () => void = () => undefined,
 	/** The host acknowledged the current revision: drop the crash-recovery copy. */
 	discardRecovery: () => void = () => undefined,
+	getSourceName: () => string | undefined = () => undefined,
+	afterSave?: (format: PptxSaveFormat) => void,
 ): EditingApi {
 	const saveRevision = createSaveRevisionController({
 		getSources: () => saveChangeSources(editor),
@@ -74,11 +78,21 @@ export function createEditingApi(
 		reason: 'save' | 'saveAs',
 	): Promise<void> => {
 		const revision = savedPresentationRevision(saveChangeSources(editor));
+		const storage = getStorage();
+		const sourceName = getSourceName();
 		const bytes = await editor.serialize(reason === 'save' ? undefined : format);
-		await deliverSavedPresentation({ storage: getStorage(), bytes, format, fileName, reason });
-		if (isCleanAfterSave(revision, saveChangeSources(editor))) {
+		const result = await deliverPresentationResult({
+			storage,
+			bytes,
+			format,
+			fileName,
+			sourceName,
+			reason,
+		});
+		if (!result.keepOriginal && isCleanAfterSave(revision, saveChangeSources(editor))) {
 			editor.dirty = false;
 			onSavedClean();
+			afterSave?.(format);
 		}
 	};
 	return {

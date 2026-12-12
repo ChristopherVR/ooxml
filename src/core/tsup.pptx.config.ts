@@ -9,6 +9,7 @@ import { pptxEditorCommonJs, pptxEditorEntries } from './tsup.pptx-editor.config
 const coreRoot = dirname(fileURLToPath(import.meta.url));
 /** Shared areas the pptx bundle imports by their published entry (`../../text` in the source). */
 const SHARED_ENTRIES = new Set([
+	'docx/embedded',
 	'drawingml',
 	'drawingml/index',
 	'diagram/builtin',

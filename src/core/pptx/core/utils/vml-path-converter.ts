@@ -11,34 +11,54 @@
 import type { XmlObject } from '../types';
 import { parseCssDimension } from './vml-style-parser';
 
-// ── VML path → SVG path ──────────────────────────────────────────────
+import { drawingPathData } from '../../../drawingml/path-data';
+import { vmlDrawingPaths } from '../../../drawingml/vml-path';
+import type { DrawingPath, DrawingPathCommand } from '../../../drawingml/types';
+import type { CustomGeometryPath, CustomGeometrySegment } from '../types/geometry';
 
-/**
- * Convert a VML `path` attribute (the `v` attribute on `v:shape`) to an
- * SVG path data string.
- *
- * VML path commands are similar to SVG but use different keywords:
- * - `m` — moveTo
- * - `l` — lineTo (multiple pairs)
- * - `c` — curveTo (3 coordinate pairs)
- * - `x` — close path
- * - `e` — end
- * - `qb` — quadratic bezier
- * - `t` — relative lineTo
- * - `r` — relative curveTo
- * - `nf` / `ns` — no fill / no stroke hints (skipped)
- *
- * Coordinates are scaled from the VML `coordsize` space to the target
- * pixel dimensions.
- *
- * @param vmlPath - Raw VML path string.
- * @param coordSizeW - Width of the VML coordinate space.
- * @param coordSizeH - Height of the VML coordinate space.
- * @param targetW - Target width in pixels.
- * @param targetH - Target height in pixels.
- * @returns SVG path data string, or `undefined` if the input is empty or
- *   produces no commands.
- */
+function segment(cmd: DrawingPathCommand): CustomGeometrySegment {
+	switch (cmd.op) {
+		case 'M':
+		case 'L':
+			return { type: cmd.op === 'M' ? 'moveTo' : 'lineTo', pt: { x: cmd.x, y: cmd.y } };
+		case 'C':
+			return {
+				type: 'cubicBezTo',
+				pts: [
+					{ x: cmd.x1, y: cmd.y1 },
+					{ x: cmd.x2, y: cmd.y2 },
+					{ x: cmd.x, y: cmd.y },
+				],
+			};
+		case 'Q':
+			return {
+				type: 'quadBezTo',
+				pts: [
+					{ x: cmd.x1, y: cmd.y1 },
+					{ x: cmd.x, y: cmd.y },
+				],
+			};
+		case 'A':
+			return {
+				type: 'arcTo',
+				wR: cmd.wR,
+				hR: cmd.hR,
+				stAng: Math.round(cmd.startAngle * 60000),
+				swAng: Math.round(cmd.swingAngle * 60000),
+			};
+		case 'Z':
+			return { type: 'close' };
+	}
+}
+
+function svg(paths: DrawingPath[], w: number, h: number): string {
+	return paths
+		.map((path) => drawingPathData(path, w, h))
+		.join(' ')
+		.replace(/([MLCQA])(?=[-.\d])/g, '$1 ');
+}
+
+/** Public conversion helper for paths without a shape definition. */
 export function convertVmlPathToSvg(
 	vmlPath: string | undefined,
 	coordSizeW: number,
@@ -46,137 +66,70 @@ export function convertVmlPathToSvg(
 	targetW: number,
 	targetH: number,
 ): string | undefined {
-	if (!vmlPath) {
-		return undefined;
-	}
+	if (!vmlPath) return;
+	const paths = vmlDrawingPaths(vmlPath, {
+		width: coordSizeW > 0 ? coordSizeW : targetW,
+		height: coordSizeH > 0 ? coordSizeH : targetH,
+		widthPx: targetW,
+		heightPx: targetH,
+	});
+	return paths && svg(paths, targetW, targetH);
+}
 
-	const scaleX = coordSizeW > 0 ? targetW / coordSizeW : 1;
-	const scaleY = coordSizeH > 0 ? targetH / coordSizeH : 1;
+function pathOf(node?: XmlObject) {
+	return (node?.['v:path'] as XmlObject | undefined)?.['@_v'] || node?.['@_path'];
+}
 
-	// Tokenize the VML path
-	const tokens = vmlPath.match(/[a-zA-Z]+|[-+]?\d+/g);
-	if (!tokens) {
-		return undefined;
-	}
-
-	// Every read below is bounds-checked first; parseInt and the digit test treat a missing
-	// token (undefined) and the empty string alike.
-	const tok = (k: number): string => tokens[k] ?? '';
-	const parts: string[] = [];
-	let i = 0;
-
-	while (i < tokens.length) {
-		const cmd = tokens[i];
-		switch (cmd) {
-			case 'm': {
-				// moveTo
-				if (i + 2 < tokens.length) {
-					const x = parseInt(tok(i + 1), 10) * scaleX;
-					const y = parseInt(tok(i + 2), 10) * scaleY;
-					parts.push(`M ${x} ${y}`);
-					i += 3;
-				} else {
-					i++;
-				}
-				break;
-			}
-			case 'l': {
-				// lineTo — can have multiple coordinate pairs
-				i++;
-				while (
-					i + 1 < tokens.length &&
-					/^[-+]?\d+$/.test(tok(i)) &&
-					/^[-+]?\d+$/.test(tok(i + 1))
-				) {
-					const x = parseInt(tok(i), 10) * scaleX;
-					const y = parseInt(tok(i + 1), 10) * scaleY;
-					parts.push(`L ${x} ${y}`);
-					i += 2;
-				}
-				break;
-			}
-			case 'c': {
-				// curveTo — 3 coordinate pairs per curve
-				i++;
-				while (i + 5 < tokens.length && /^[-+]?\d+$/.test(tok(i))) {
-					const x1 = parseInt(tok(i), 10) * scaleX;
-					const y1 = parseInt(tok(i + 1), 10) * scaleY;
-					const x2 = parseInt(tok(i + 2), 10) * scaleX;
-					const y2 = parseInt(tok(i + 3), 10) * scaleY;
-					const x = parseInt(tok(i + 4), 10) * scaleX;
-					const y = parseInt(tok(i + 5), 10) * scaleY;
-					parts.push(`C ${x1} ${y1} ${x2} ${y2} ${x} ${y}`);
-					i += 6;
-				}
-				break;
-			}
-			case 'x':
-				// close path
-				parts.push('Z');
-				i++;
-				break;
-			case 'e':
-				// end — just stop
-				i = tokens.length;
-				break;
-			case 't': {
-				// relative lineTo
-				i++;
-				while (
-					i + 1 < tokens.length &&
-					/^[-+]?\d+$/.test(tok(i)) &&
-					/^[-+]?\d+$/.test(tok(i + 1))
-				) {
-					const dx = parseInt(tok(i), 10) * scaleX;
-					const dy = parseInt(tok(i + 1), 10) * scaleY;
-					parts.push(`l ${dx} ${dy}`);
-					i += 2;
-				}
-				break;
-			}
-			case 'r': {
-				// relative curveTo
-				i++;
-				while (i + 5 < tokens.length && /^[-+]?\d+$/.test(tok(i))) {
-					const dx1 = parseInt(tok(i), 10) * scaleX;
-					const dy1 = parseInt(tok(i + 1), 10) * scaleY;
-					const dx2 = parseInt(tok(i + 2), 10) * scaleX;
-					const dy2 = parseInt(tok(i + 3), 10) * scaleY;
-					const dx = parseInt(tok(i + 4), 10) * scaleX;
-					const dy = parseInt(tok(i + 5), 10) * scaleY;
-					parts.push(`c ${dx1} ${dy1} ${dx2} ${dy2} ${dx} ${dy}`);
-					i += 6;
-				}
-				break;
-			}
-			case 'qb': {
-				// quad bezier
-				i++;
-				while (
-					i + 1 < tokens.length &&
-					/^[-+]?\d+$/.test(tok(i)) &&
-					/^[-+]?\d+$/.test(tok(i + 1))
-				) {
-					const x = parseInt(tok(i), 10) * scaleX;
-					const y = parseInt(tok(i + 1), 10) * scaleY;
-					parts.push(`Q ${x} ${y}`);
-					i += 2;
-				}
-				break;
-			}
-			case 'nf':
-			case 'ns':
-				// no fill / no stroke hints — skip
-				i++;
-				break;
-			default:
-				// Unknown command or coordinate — skip
-				i++;
-				break;
-		}
-	}
-
-	return parts.length > 0 ? parts.join(' ') : undefined;
+/** Keep separate subpaths for edit points, per-path paint and DrawingML export.
+ * The SVG form serves surfaces that only need the combined outline. */
+export function vmlCustomGeometry(
+	node: XmlObject,
+	base: XmlObject | undefined,
+	bounds: { width: number; height: number },
+	strokePx: number,
+) {
+	const path = String(pathOf(node) || pathOf(base) || '').trim();
+	if (!path) return;
+	const pair = (key: string, fallback: string) =>
+		String(node[key] || base?.[key] || fallback)
+			.trim()
+			.split(/[\s,]+/)
+			.map(Number);
+	const [width = 0, height = 0] = pair('@_coordsize', '21600,21600');
+	const [left = 0, top = 0] = pair('@_coordorigin', '0,0');
+	const list = (node['v:formulas'] ?? base?.['v:formulas']) as XmlObject | undefined;
+	const entries = list?.['v:f'];
+	const formulas = (Array.isArray(entries) ? entries : entries ? [entries] : [])
+		.slice(0, 1024)
+		.map((f) => String((f as XmlObject)?.['@_eqn'] ?? ''));
+	const pathWidth = bounds.width || width;
+	const pathHeight = bounds.height || height;
+	const paths = vmlDrawingPaths(path, {
+		width,
+		height,
+		top,
+		left,
+		formulas,
+		strokePx,
+		widthPx: pathWidth,
+		heightPx: pathHeight,
+		adjustments: String(node['@_adj'] ?? ''),
+		defaultAdjustments: String(base?.['@_adj'] ?? ''),
+	});
+	if (!paths) return;
+	const customGeometryPaths = paths.map((p): CustomGeometryPath => ({
+		width,
+		height,
+		segments: p.commands.map(segment),
+		...(p.fill === 'none' && { fillMode: 'none' }),
+		...(p.stroke === false && { stroke: false }),
+	}));
+	return {
+		customGeometryPaths,
+		pathWidth,
+		pathHeight,
+		pathData: svg(paths, pathWidth, pathHeight),
+	};
 }
 
 // ── VML line parsing ─────────────────────────────────────────────────

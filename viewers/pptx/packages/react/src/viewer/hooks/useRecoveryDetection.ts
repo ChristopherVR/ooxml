@@ -25,6 +25,7 @@ export interface UseRecoveryDetectionInput {
 	loading: boolean;
 	error: string | null;
 	slideCount: number;
+	dirty?: boolean;
 	/**
 	 * Whether the host permits autosave (the shared `resolveAutosaveActivation`
 	 * ceiling). A host that passed `autosave={false}` is never offered snapshots
@@ -75,8 +76,26 @@ export function useRecoveryDetection(input: UseRecoveryDetectionInput): UseRecov
 	const { prompt, discarding } = useController(controller);
 
 	useEffect(() => {
-		controller.check({ filePath, fileName, loading, error, slideCount, autosaveAllowed });
-	}, [controller, filePath, fileName, loading, error, slideCount, autosaveAllowed]);
+		controller.check({
+			filePath,
+			fileName,
+			loading,
+			error,
+			slideCount,
+			autosaveAllowed,
+			dirty: input.dirty,
+		});
+	}, [
+		controller,
+		filePath,
+		fileName,
+		loading,
+		error,
+		slideCount,
+		autosaveAllowed,
+		input.storage,
+		input.dirty,
+	]);
 
 	return {
 		prompt,

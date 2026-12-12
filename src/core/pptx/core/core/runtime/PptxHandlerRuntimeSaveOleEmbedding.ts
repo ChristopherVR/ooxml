@@ -1,5 +1,7 @@
 import type { OlePptxElement, XmlObject } from '../../types';
 import { parseDataUrlToBytes } from '../../utils/data-url-utils';
+import { documentMimeType } from '../../../../embedding/storage';
+import { officeMainTypeForExtension } from '../../../../opc/vba-content-types';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveOleContent';
 
@@ -7,11 +9,6 @@ const OLE_OBJECT_RELATIONSHIP_TYPE =
 	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject';
 const PACKAGE_RELATIONSHIP_TYPE =
 	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/package';
-const PACKAGE_CONTENT_TYPES = new Set([
-	'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-	'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-	'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-]);
 const DEFAULT_OLE_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.oleObject';
 
 function safeExtension(el: OlePptxElement, parsedExtension: string): string {
@@ -19,16 +16,25 @@ function safeExtension(el: OlePptxElement, parsedExtension: string): string {
 	const fileExtension = fileName?.includes('.')
 		? fileName.slice(fileName.lastIndexOf('.') + 1)
 		: '';
-	const candidate = el.oleFileExtension || fileExtension || parsedExtension;
+	const named = fileExtension.toLowerCase();
+	const candidate =
+		officeMainTypeForExtension(named) || named === 'xlsb'
+			? named
+			: el.oleFileExtension || fileExtension || parsedExtension;
 	return /^[a-z0-9]+$/iu.test(candidate) ? candidate.toLowerCase() : 'bin';
 }
 
 function dataUrlMimeType(dataUrl: string): string | undefined {
-	return /^data:(?<mime>[^;,]+)[;,]/u.exec(dataUrl)?.groups?.mime?.toLowerCase();
+	return /^data:(?<mime>[^;,]+)[;,]/u.exec(dataUrl)?.groups?.mime;
 }
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	private pendingOleContentTypes?: Map<string, string> | undefined;
+
+	protected override finishOleChanges(success: boolean): void {
+		this.pendingOleContentTypes = undefined;
+		super.finishOleChanges(success);
+	}
 
 	private nextOleEmbeddingPath(extension: string): string {
 		const used = new Set<number>();
@@ -51,25 +57,33 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		el: OlePptxElement,
 		ctx: SaveSlideContext,
 	): XmlObject | undefined {
-		if (!el.oleEmbeddedData) {
+		if (!el.oleEmbeddedData || el.isLinked) {
 			return undefined;
 		}
 		const parsed = parseDataUrlToBytes(el.oleEmbeddedData);
 		if (!parsed || parsed.bytes.length === 0) {
-			return undefined;
+			throw new Error(`Cannot decode the embedded file for '${el.id}'.`);
 		}
 		const extension = safeExtension(el, parsed.extension);
 		const partPath = this.nextOleEmbeddingPath(extension);
 		this.zip.file(partPath, parsed.bytes);
 
+		const office = extension === 'xlsb' || !!officeMainTypeForExtension(extension);
+		const supplied = el.oleEmbeddedMimeType ?? dataUrlMimeType(el.oleEmbeddedData);
 		const contentType =
-			el.oleEmbeddedMimeType ?? dataUrlMimeType(el.oleEmbeddedData) ?? DEFAULT_OLE_CONTENT_TYPE;
+			office &&
+			(!supplied ||
+				supplied === 'application/octet-stream' ||
+				supplied.toLowerCase() === documentMimeType(partPath).toLowerCase())
+				? documentMimeType(partPath)
+				: (supplied ?? DEFAULT_OLE_CONTENT_TYPE);
 		const relationshipId = ctx.slideRelationshipRegistry.nextRelationshipId();
 		ctx.slideRelationships.push({
 			'@_Id': relationshipId,
-			'@_Type': PACKAGE_CONTENT_TYPES.has(contentType)
-				? PACKAGE_RELATIONSHIP_TYPE
-				: OLE_OBJECT_RELATIONSHIP_TYPE,
+			'@_Type':
+				office && contentType === documentMimeType(partPath)
+					? PACKAGE_RELATIONSHIP_TYPE
+					: OLE_OBJECT_RELATIONSHIP_TYPE,
 			'@_Target': `../embeddings/${partPath.slice(partPath.lastIndexOf('/') + 1)}`,
 		});
 		(this.pendingOleContentTypes ??= new Map()).set(partPath, contentType);

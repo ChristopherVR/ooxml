@@ -50,6 +50,8 @@ import type {
 import type { PptxLoadLimits } from './load-limits';
 
 export interface PptxHandlerLoadOptions {
+	/** A recovery snapshot may omit content carried only by the original source. */
+	recoveryCopy?: boolean | undefined;
 	eagerDecodeImages?: boolean | undefined;
 	/**
 	 * Parse only these slides: zero-based positions in `p:sldIdLst` (deck order), as
@@ -146,7 +148,7 @@ export interface PptxHandlerLoadOptions {
 export { DEFAULT_MAX_UNCOMPRESSED_BYTES, MAX_ZIP_ENTRY_COUNT, ZipBombError } from './zip-bomb';
 
 /** Output format for the save pipeline. */
-export type PptxSaveFormat = 'pptx' | 'ppsx' | 'pptm' | 'ppt';
+export type PptxSaveFormat = 'pptx' | 'ppsx' | 'potx' | 'pptm' | 'ppsm' | 'potm' | 'ppam' | 'ppt';
 
 export type { PptxSvgRasterizer } from './svg-rasterizer';
 
@@ -258,9 +260,10 @@ export interface PptxHandlerSaveOptions extends ReproducibleSaveOptions {
 	tableStylesToDelete?: string[];
 	/**
 	 * Target output format.
-	 * - `'pptx'` (default): Standard presentation.
+	 * - Omitted keeps the loaded package kind. `'pptx'` writes a standard presentation.
 	 * - `'ppsx'`: Slide-show file (opens in presentation mode).
-	 * - `'pptm'`: Macro-enabled presentation (requires VBA data).
+	 * - `'potx'`: Presentation template.
+	 * - `'pptm'`, `'ppsm'`, `'potm'`, `'ppam'`: Macro-enabled presentation, show, template or add-in.
 	 * - `'ppt'`: Legacy binary PowerPoint 97-2003 presentation. Bypasses the
 	 *   OOXML ZIP pipeline entirely; see `PptxHandlerRuntimeSaveLegacyPpt`.
 	 *   Elements with no binary equivalent (charts, SmartArt, media, OLE, ink,
@@ -286,6 +289,12 @@ export interface PptxHandlerSaveOptions extends ReproducibleSaveOptions {
 	 * already-produced package.
 	 */
 	pptPassword?: string | undefined;
+	/**
+	 * Decode embedded non-WAV audio for a PowerPoint 97-2003 copy. Return a complete PCM
+	 * WAV file within the supplied byte budget, or undefined for an unsupported clip.
+	 * Linked audio is never fetched. The original media stays in the OOXML presentation.
+	 */
+	pptAudioToWav?: (bytes: Uint8Array, maxBytes: number) => Promise<Uint8Array | undefined>;
 	/**
 	 * Rasteriser for SVG pictures with no raster fallback in a `'ppt'`-format
 	 * save; ignored for every other {@link outputFormat}. When omitted the
@@ -341,6 +350,7 @@ export interface IPptxHandlerRuntime {
 	/** The bytes of the trusted VBA project as loaded or last saved, if any. Never parsed or run. */
 	getVbaProject?(): Uint8Array | undefined;
 	getVbaDescriptor?(): import('../../../opc/vba-part').VbaDescriptor | undefined;
+	getPresentationFormat?(): PptxSaveFormat | undefined;
 	getLayoutOptions(): PptxLayoutOption[];
 	/** Resolve SDK text through the same placeholder cascade as loaded shapes. */
 	createPlaceholderElement?(
@@ -413,6 +423,12 @@ export interface IPptxHandlerRuntime {
 	 */
 	getMediaArrayBuffer(mediaPath: string): Promise<ArrayBuffer | undefined>;
 	save(slides: PptxSlide[], options?: PptxHandlerSaveOptions): Promise<Uint8Array>;
+	/** Finish wrapping a generated package before committing its changed project. */
+	saveWithEnvelope?(
+		slides: PptxSlide[],
+		options: PptxHandlerSaveOptions | undefined,
+		wrap: (bytes: Uint8Array) => Promise<Uint8Array>,
+	): Promise<Uint8Array>;
 	exportSlides(slides: PptxSlide[], options: PptxExportOptions): Promise<Map<number, Uint8Array>>;
 	/**
 	 * Get the available slide layouts for a specific slide, based on the

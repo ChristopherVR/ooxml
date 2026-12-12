@@ -56,6 +56,7 @@ export interface ExportPdfOptions {
 	/** Explicit 0-based slides (the current slide); overrides `from`/`to` (vector export). */
 	slideIndexes?: readonly number[];
 	orderedSlideIndexes?: readonly number[];
+	publication?: import('ooxml-ui/pptx').PdfSlideSelection['publication'];
 	/** `pictures` writes one image per slide (the compatibility export); default from the options. */
 	mode?: PdfExportSettings['mode'];
 	/** Told what the vector PDF approximated (effects drawn as pictures, substituted fonts). */
@@ -230,7 +231,7 @@ export class ExportController {
 		};
 		const mountSlide = this.#deps.mountSlide;
 		const mode = mountSlide ? (options.mode ?? defaults.mode) : 'pictures';
-		if (mode === 'vector' && mountSlide) {
+		if ((mode === 'vector' || options.publication?.pictures) && mountSlide) {
 			this.exporting = true;
 			try {
 				const baseName = resolveExportBaseName(this.#deps.fileName);
@@ -252,6 +253,7 @@ export class ExportController {
 						...(options.orderedSlideIndexes
 							? { orderedSlideIndexes: options.orderedSlideIndexes }
 							: {}),
+						...(options.publication ? { publication: options.publication } : {}),
 						...(signal ? { signal } : {}),
 						...(onProgress ? { onProgress } : {}),
 					},

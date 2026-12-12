@@ -26,14 +26,16 @@ export async function rasterResultToPngBlob(result: RasterizeElementResult): Pro
 	}
 	const canvas = result.canvas;
 	return new Promise<Blob>((resolve, reject) => {
-		canvas.toBlob((blob) => {
+		try {
+			canvas.toBlob((blob) => {
+				releaseCanvas(canvas);
+				if (blob) resolve(blob);
+				else reject(new Error('Canvas toBlob returned null'));
+			}, 'image/png');
+		} catch (error) {
 			releaseCanvas(canvas);
-			if (blob) {
-				resolve(blob);
-			} else {
-				reject(new Error('Canvas toBlob returned null'));
-			}
-		}, 'image/png');
+			reject(error);
+		}
 	});
 }
 
