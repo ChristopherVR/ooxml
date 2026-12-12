@@ -62,16 +62,18 @@ export function renderSaveAs(page: PageContext): void {
 	name.type = 'text';
 	name.value = host.fileName().replace(/\.[^.]+$/, '');
 	const format = doc.createElement('select');
-	const workbookExtension = saveExtension(host.fileName(), host.ctx.workbook());
+	const workbook = host.ctx.workbook();
+	const workbookExtension = saveExtension(host.fileName(), workbook);
 	const labels = {
 		ods: 'OpenDocument Spreadsheet (*.ods)',
 		xlsm: 'Excel Macro-Enabled Workbook (*.xlsm)',
 		xltx: 'Excel Template (*.xltx)',
 		xltm: 'Excel Macro-Enabled Template (*.xltm)',
+		xlam: 'Excel Add-In (*.xlam)',
 		xlsx: 'Excel Workbook (*.xlsx)',
 	} as const;
 	// Preserve the source first. Offer conversion without adding or silently discarding VBA.
-	const macro = workbookExtension === 'xlsm' || workbookExtension === 'xltm';
+	const macro = saveExtension('', workbook, 'workbook') === 'xlsm';
 	const workbookFormats = new Set<keyof typeof labels>([
 		workbookExtension,
 		macro ? 'xlsm' : 'xlsx',

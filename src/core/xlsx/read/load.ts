@@ -31,6 +31,7 @@ const WORKBOOK_KINDS = new Map<string, Workbook['format']>([
 	[contentTypeKey(CONTENT_TYPES.workbookMacro), 'xlsm'],
 	[contentTypeKey(CONTENT_TYPES.template), 'xltx'],
 	[contentTypeKey(CONTENT_TYPES.templateMacro), 'xltm'],
+	[contentTypeKey(CONTENT_TYPES.addin), 'xlam'],
 ]);
 export interface LoadXlsxOptions {
 	/**
@@ -43,7 +44,7 @@ export interface LoadXlsxOptions {
 }
 
 /**
- * Reads an `.xlsx`, `.xlsm`, `.xltx` or `.xltm` package into the workbook model. Parts the model does not
+ * Reads an `.xlsx`, `.xlsm`, `.xltx`, `.xltm` or `.xlam` package into the workbook model. Parts the model does not
  * represent stay in `workbook.source.parts` and are written back by `saveXlsx`.
  */
 export async function loadXlsx(

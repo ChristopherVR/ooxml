@@ -170,6 +170,8 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Libro de Excel (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Libro de Excel habilitado para macros (.xlsm)',
 	'Excel Template (.xltx)': 'Plantilla de Excel (.xltx)',
+	'Excel Add-In (.xlam)': 'Complemento de Excel (.xlam)',
+	'Excel Add-In (*.xlam)': 'Complemento de Excel (*.xlam)',
 	'Excel Macro-Enabled Template (.xltm)': 'Plantilla de Excel habilitada para macros (.xltm)',
 	'Excel 97-2003 Workbook (.xls)': 'Libro de Excel 97-2003 (.xls)',
 	'Excel Binary Workbook (.xlsb)': 'Libro binario de Excel (.xlsb)',
@@ -182,8 +184,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Tareas con fechas de vencimiento y estado',
 	Invoice: 'Factura',
 	'Line items, tax and total due': 'Partidas, impuestos y total a pagar',
-	'Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
-		'Abra un libro de Excel (.xlsx, .xlsm, .xlsb, .xls), una hoja de cálculo OpenDocument (.ods) o un archivo CSV desde este dispositivo.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Abra un libro de Excel (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), una hoja de cálculo OpenDocument (.ods) o un archivo CSV desde este dispositivo.',
 	'Browse...': 'Examinar...',
 	'Files are processed entirely in the browser.':
 		'Los archivos se procesan íntegramente en el navegador.',

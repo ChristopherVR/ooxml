@@ -13,6 +13,8 @@ export function xlsxPackageExtension(
 	macroEnabled: boolean,
 	packageKind?: SaveXlsxOptions['packageKind'],
 ) {
+	// Excel has no macro-free add-in extension, even when the project is removed.
+	if (packageKind === undefined && workbook.format === 'xlam') return 'xlam';
 	if (
 		packageKind === 'template' ||
 		(packageKind === undefined && (workbook.format === 'xltx' || workbook.format === 'xltm'))
@@ -21,7 +23,7 @@ export function xlsxPackageExtension(
 	return macroEnabled ? 'xlsm' : 'xlsx';
 }
 
-/** The extension `saveXlsx` writes: templates stay templates and only retained macros enable VBA. */
+/** The extension `saveXlsx` writes for this package family and VBA policy. */
 export function xlsxSaveExtension(
 	workbook: Workbook,
 	options: SaveXlsxOptions = {},

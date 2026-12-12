@@ -169,6 +169,8 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Excel Workbook (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel Macro-Enabled Workbook (.xlsm)',
 	'Excel Template (.xltx)': 'Excel Template (.xltx)',
+	'Excel Add-In (.xlam)': 'Excel Add-In (.xlam)',
+	'Excel Add-In (*.xlam)': 'Excel Add-In (*.xlam)',
 	'Excel Macro-Enabled Template (.xltm)': 'Excel Macro-Enabled Template (.xltm)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003 Workbook (.xls)',
 	'Excel Binary Workbook (.xlsb)': 'Excel Binary Workbook (.xlsb)',
@@ -181,8 +183,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Tasks with due dates and status',
 	Invoice: 'Invoice',
 	'Line items, tax and total due': 'Line items, tax and total due',
-	'Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
-		'Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.',
 	'Browse...': 'Browse...',
 	'Files are processed entirely in the browser.': 'Files are processed entirely in the browser.',
 	'Excel Template (*.xltx)': 'Excel Template (*.xltx)',

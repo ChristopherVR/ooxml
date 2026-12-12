@@ -8,6 +8,19 @@ native comparison corpus. Compatibility is verified for specific cases, not
 for every Excel feature, workbook or UI interaction. We have not established
 lossless saving or whole-workbook pixel equivalence.
 
+## Excel add-ins
+
+The reader identifies an `.xlam` by the workbook part's content type. Saving keeps the add-in
+type even without a VBA project. Save As can convert it to a workbook or template. Opening an
+add-in for editing does not install it in Excel.
+
+On 2026-12-12, Excel 16.0 saved the repository's `vba-excel.xlsm` fixture as an add-in
+(`IsAddin = true`, file format 55). After a cell edit and save through the core, Excel reopened
+the result with macros disabled. It reported format 55, an add-in with a VBA project, and the
+updated value in A11. All 15,872 project bytes matched and no repair log appeared.
+Automated tests in `src/core/xlsx/write/vba.test.ts` also check preservation of an unchanged
+project signature, removal of the project and conversion to a workbook.
+
 ## Current assessment
 
 The [Excel workbook and PDF corpus](../../project/public-corpus.md#excel) measures workbook round trips and

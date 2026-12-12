@@ -604,10 +604,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are not drawn: Excel downloads
       them on open, the Excel packages never do
       ([powerpoint-external-content.md](../shared/external-content.md), observed 2026-11-19).
-- [ ] **P1** An Excel add-in (`.xlam`) loads as a plain workbook (`format: 'xlsx'`) and a save
-      drops its VBA project; the add-in content type is not kept. Open: load it as an add-in,
-      keep the project byte for byte and save it as `.xlam` (the shared `opc/vba` transform already
-      keeps add-ins macro-enabled).
+- [x] **P1** Excel add-ins retain their `.xlam` package type and unchanged VBA project on save.
+      Excel 16 reopened an edited add-in as format 55 with the edited cell and original project
+      ([native check](../xlsx/dev/parity-status.md#excel-add-ins), `src/core/xlsx/write/vba.test.ts`).
 - [x] **P2** Existing Excel templates retain their package kind on save. In standalone Excel,
       File > Save As also converts between a workbook and a template. It uses .xlsx/.xltx
       without retained macros and .xlsm/.xltm when macros are retained. A file name alone never

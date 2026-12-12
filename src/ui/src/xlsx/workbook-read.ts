@@ -45,14 +45,7 @@ export async function readWorkbook(
 		}
 		const parts = new Set([...(workbook?.source?.parts.keys() ?? [])].map(lowerName));
 		// An Excel Binary Workbook goes on to the format loader, which reads it.
-		if (workbook && !parts.has('xl/workbook.bin')) {
-			// As `loadWorkbook` does, a macro name marks only a package that declares macros (an
-			// add-in loads as a workbook): a name or a project part never makes macros runnable.
-			const named = options.fileName !== undefined && /\.xl[st]m$/i.test(options.fileName);
-			if (named && workbook.vba?.macroEnabled && workbook.format === 'xlsx')
-				workbook.format = 'xlsm';
-			return workbook;
-		}
+		if (workbook && !parts.has('xl/workbook.bin')) return workbook;
 	}
 	const { loadWorkbook } = await import('ooxml-core/xlsx/load');
 	return loadWorkbook(bytes, loadOptions(options));

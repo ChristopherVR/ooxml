@@ -46,7 +46,7 @@ export function suiteFileKind(name: string): SuiteFileKind {
 	const ext = name.split('.').pop()?.toLowerCase();
 	if (ext === 'docx' || ext === 'xlsx' || ext === 'pptx' || ext === 'vsdx') return ext;
 	if (ext === 'docm') return 'docx';
-	if (ext === 'xlsm') return 'xlsx';
+	if (ext === 'xlsm' || ext === 'xlam' || ext === 'xltx' || ext === 'xltm') return 'xlsx';
 	if (ext === 'pptm') return 'pptx';
 	if (ext === 'vsdm') return 'vsdx';
 	throw new Error('Choose a Word, Excel, PowerPoint or Visio document.');

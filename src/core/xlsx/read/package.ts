@@ -24,6 +24,7 @@ export const CONTENT_TYPES = {
 	workbookMacro: 'application/vnd.ms-excel.sheet.macroEnabled.main+xml',
 	template: 'application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml',
 	templateMacro: 'application/vnd.ms-excel.template.macroEnabled.main+xml',
+	addin: 'application/vnd.ms-excel.addin.macroEnabled.main+xml',
 	worksheet: 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml',
 	chartsheet: 'application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml',
 	sharedStrings: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml',

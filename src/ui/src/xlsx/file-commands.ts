@@ -3,7 +3,7 @@
  * as a cancelable `file-command` event so hosts can take over file I/O; when no host cancels it the
  * editor runs a browser-only default (file picker, download, print).
  */
-import { fileCommandDetail } from 'ooxml-core/embedding';
+import { documentMimeType, fileCommandDetail } from 'ooxml-core/embedding';
 import { xlsxSaveExtension, type SaveXlsxOptions, type Workbook } from 'ooxml-core/xlsx';
 import { emit, type FileCommand } from './events';
 
@@ -11,16 +11,17 @@ export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsh
 export const ODS_TYPE = 'application/vnd.oasis.opendocument.spreadsheet';
 const TYPES: Record<string, string> = {
 	xlsx: XLSX_TYPE,
-	xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
-	xltx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.template',
-	xltm: 'application/vnd.ms-excel.template.macroEnabled.12',
+	xlsm: documentMimeType('.xlsm'),
+	xlam: documentMimeType('.xlam'),
+	xltx: documentMimeType('.xltx'),
+	xltm: documentMimeType('.xltm'),
 	csv: 'text/csv;charset=utf-8',
 	xls: 'application/vnd.ms-excel',
 	ods: ODS_TYPE,
 };
 
 /** File types the Open picker accepts. */
-export const OPEN_ACCEPT = '.xlsx,.xlsm,.xltx,.xltm,.xlsb,.xls,.ods,.fods,.csv,.tsv,.txt';
+export const OPEN_ACCEPT = '.xlsx,.xlsm,.xltx,.xltm,.xlam,.xlsb,.xls,.ods,.fods,.csv,.tsv,.txt';
 
 /** Dispatches `file-command`; false when a host canceled it. */
 export function announceFileCommand(

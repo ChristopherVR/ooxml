@@ -3,7 +3,7 @@
 import JSZip from 'jszip';
 import { createWorkbook, loadXlsx, saveXlsx } from 'ooxml-core/xlsx';
 import { describe, expect, it } from 'vitest';
-import { blobFor, saveExtension, withExtension } from './file-commands';
+import { blobFor, OPEN_ACCEPT, saveExtension, withExtension } from './file-commands';
 import { readWorkbook } from './workbook-read';
 
 const PROJECT = Uint8Array.of(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 1, 2, 3);
@@ -25,6 +25,24 @@ async function smuggled(): Promise<Uint8Array> {
 }
 
 describe('Excel save names', () => {
+	it('opens and saves an Excel add-in with its declared type even under a workbook name', async () => {
+		expect(OPEN_ACCEPT.split(',')).toContain('.xlam');
+		const zip = await JSZip.loadAsync(await saveXlsx(createWorkbook(), { vbaProject: PROJECT }));
+		const types = await zip.file('[Content_Types].xml')!.async('string');
+		zip.file('[Content_Types].xml', types.replace('ms-excel.sheet.', 'ms-excel.addin.'));
+		const book = await readWorkbook(await zip.generateAsync({ type: 'uint8array' }), {
+			fileName: 'Tools.xlsm',
+		});
+		expect(book.format).toBe('xlam');
+		const name = withExtension('Tools.xlsm', saveExtension('Tools.xlsm', book));
+		expect(name).toBe('Tools.xlam');
+		expect(blobFor(await saveXlsx(book), name).type).toBe(
+			'application/vnd.ms-excel.addin.macroenabled.12',
+		);
+		expect(saveExtension(name, book, 'workbook')).toBe('xlsm');
+		expect(saveExtension(name, book, 'template')).toBe('xltm');
+	});
+
 	it('names a workbook that keeps its macros .xlsm, whatever it was opened as', async () => {
 		const plain = await saveXlsx(createWorkbook({ sheets: ['Sheet1'] }));
 		const macro = await loadXlsx(await saveXlsx(await loadXlsx(plain), { vbaProject: PROJECT }));

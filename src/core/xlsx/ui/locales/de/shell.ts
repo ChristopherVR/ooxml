@@ -171,6 +171,8 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Excel-Arbeitsmappe (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel-Arbeitsmappe mit Makros (.xlsm)',
 	'Excel Template (.xltx)': 'Excel-Vorlage (.xltx)',
+	'Excel Add-In (.xlam)': 'Excel-Add-In (.xlam)',
+	'Excel Add-In (*.xlam)': 'Excel-Add-In (*.xlam)',
 	'Excel Macro-Enabled Template (.xltm)': 'Excel-Vorlage mit Makros (.xltm)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003-Arbeitsmappe (.xls)',
 	'Excel Binary Workbook (.xlsb)': 'Excel-Binärarbeitsmappe (.xlsb)',
@@ -183,8 +185,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Aufgaben mit Fälligkeitsdatum und Status',
 	Invoice: 'Rechnung',
 	'Line items, tax and total due': 'Positionen, Steuer und Gesamtbetrag',
-	'Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
-		'Öffnen Sie eine Excel-Arbeitsmappe (.xlsx, .xlsm, .xlsb, .xls), eine OpenDocument-Tabelle (.ods) oder eine CSV-Datei von diesem Gerät.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Öffnen Sie eine Excel-Arbeitsmappe (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), eine OpenDocument-Tabelle (.ods) oder eine CSV-Datei von diesem Gerät.',
 	'Browse...': 'Durchsuchen...',
 	'Files are processed entirely in the browser.':
 		'Dateien werden vollständig im Browser verarbeitet.',

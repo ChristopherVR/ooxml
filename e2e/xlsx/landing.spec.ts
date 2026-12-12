@@ -12,7 +12,7 @@ test('landing page offers browse, new workbook and the sample', async ({ page })
 	await expect(page.locator('#sample')).toHaveText('Open the sample workbook');
 	await expect(page.locator('#landing-file')).toHaveAttribute(
 		'accept',
-		'.xlsx,.xlsm,.xlsb,.xls,.csv',
+		'.xlsx,.xlsm,.xltx,.xltm,.xlam,.xlsb,.xls,.csv',
 	);
 	await expect(page.locator('#landing-error')).toBeHidden();
 	await expect(page.locator('#workspace')).toBeHidden();

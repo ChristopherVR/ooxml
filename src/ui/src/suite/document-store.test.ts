@@ -150,6 +150,9 @@ describe('suite document identity', () => {
 	});
 	it('routes only supported native file types', () => {
 		expect(suiteFileKind('Budget.XLSX')).toBe('xlsx');
+		expect(suiteFileKind('Tools.XLAM')).toBe('xlsx');
+		expect(suiteFileKind('Budget.xltm')).toBe('xlsx');
+		expect(suiteFileKind('Budget.xltx')).toBe('xlsx');
 		expect(() => suiteFileKind('legacy.doc')).toThrow();
 	});
 });

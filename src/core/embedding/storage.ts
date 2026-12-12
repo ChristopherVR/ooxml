@@ -168,6 +168,8 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
 	doc: 'application/msword',
 	xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 	xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
+	xlam: 'application/vnd.ms-excel.addin.macroEnabled.12',
+	xltm: 'application/vnd.ms-excel.template.macroEnabled.12',
 	xltx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.template',
 	xlsb: 'application/vnd.ms-excel.sheet.binary.macroEnabled.12',
 	xls: 'application/vnd.ms-excel',

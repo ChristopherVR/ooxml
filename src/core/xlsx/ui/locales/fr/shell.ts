@@ -170,6 +170,8 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Classeur Excel (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Classeur Excel prenant en charge les macros (.xlsm)',
 	'Excel Template (.xltx)': 'Modèle Excel (.xltx)',
+	'Excel Add-In (.xlam)': 'Complément Excel (.xlam)',
+	'Excel Add-In (*.xlam)': 'Complément Excel (*.xlam)',
 	'Excel Macro-Enabled Template (.xltm)': 'Modèle Excel prenant en charge les macros (.xltm)',
 	'Excel 97-2003 Workbook (.xls)': 'Classeur Excel 97-2003 (.xls)',
 	'Excel Binary Workbook (.xlsb)': 'Classeur binaire Excel (.xlsb)',
@@ -182,8 +184,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Tâches avec échéances et état',
 	Invoice: 'Facture',
 	'Line items, tax and total due': 'Lignes, taxe et total dû',
-	'Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
-		'Ouvrez un classeur Excel (.xlsx, .xlsm, .xlsb, .xls), une feuille de calcul OpenDocument (.ods) ou un fichier CSV depuis cet appareil.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Ouvrez un classeur Excel (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), une feuille de calcul OpenDocument (.ods) ou un fichier CSV depuis cet appareil.',
 	'Browse...': 'Parcourir...',
 	'Files are processed entirely in the browser.':
 		'Les fichiers sont traités entièrement dans le navigateur.',

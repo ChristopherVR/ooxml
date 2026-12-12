@@ -111,7 +111,7 @@ export function detectWorkbookFormat(
 	}
 	if (looksLikeText(bytes)) return looksLikeFlatOds(bytes) ? 'fods' : 'csv';
 	throw new Error(
-		'Unsupported file. Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument Spreadsheet (.ods) or a CSV file.',
+		'Unsupported file. Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), an OpenDocument Spreadsheet (.ods) or a CSV file.',
 	);
 }
 
@@ -171,7 +171,7 @@ async function decryptWorkbook(bytes: Uint8Array, password: string | undefined) 
 }
 
 /**
- * Loads any supported spreadsheet: .xlsx, .xlsm, .xltx, .xltm, .xlsb (also password-protected), .xls,
+ * Loads any supported spreadsheet: .xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb (also password-protected), .xls,
  * .ods or CSV.
  */
 export async function loadWorkbook(
@@ -214,10 +214,6 @@ export async function loadWorkbook(
 		return workbook;
 	}
 	const workbook = await loadXlsx(bytes, limits ? { limits } : {});
-	// A file name never makes macros runnable: only a package that declares them (an add-in, which
-	// loads as a workbook) is called macro-enabled by its name.
-	if (format === 'xlsm' && workbook.format === 'xlsx' && workbook.vba?.macroEnabled)
-		workbook.format = 'xlsm';
 	if (encrypted) workbook.warnings.push(ENCRYPTED_WARNING);
 	return workbook;
 }
@@ -238,7 +234,7 @@ export interface SaveWorkbookOptions {
 
 /**
  * Serializes a workbook. `'xlsx'` writes the whole workbook as an OOXML package (an .xls or CSV
- * source is converted to .xlsx; templates keep .xltx/.xltm content), encrypted when `password` is
+ * source is converted to .xlsx; templates and add-ins keep their kind), encrypted when `password` is
  * given; `'ods'` writes an OpenDocument Spreadsheet; `'csv'` writes one sheet (`sheetIndex`, default the active sheet) as UTF-8 CSV with a
  * byte-order mark, as Excel's "CSV UTF-8" does. A number as the third argument is the
  * `sheetIndex` (the original signature).

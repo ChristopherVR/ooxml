@@ -11,6 +11,7 @@ import { saveXlsx, workbookVbaProject, xlsxSaveExtension } from './index';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
 const XLSM_TYPE = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml';
+const XLAM_TYPE = 'application/vnd.ms-excel.addin.macroEnabled.main+xml';
 const XLSX_TEMPLATE =
 	'application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml';
 const XLSM_TEMPLATE = 'application/vnd.ms-excel.template.macroEnabled.main+xml';
@@ -135,6 +136,51 @@ describe('xlsx VBA projects', () => {
 		const saved = await unzip(await saveXlsx(workbook));
 		expect(saved.zip.file('xl/vbaProject.bin')).toBeNull();
 		expect(await saved.text('[Content_Types].xml')).not.toContain('macroEnabled');
+	});
+});
+
+describe('Excel add-in saves', () => {
+	async function addInBytes(project: boolean) {
+		const zip = await JSZip.loadAsync(project ? await withProject({ signed: true }) : plainBytes());
+		const types = await zip.file('[Content_Types].xml')!.async('string');
+		zip.file('[Content_Types].xml', types.replace(project ? XLSM_TYPE : XLSX_TYPE, XLAM_TYPE));
+		return zip.generateAsync({ type: 'uint8array' });
+	}
+
+	it('keeps the add-in type, project, and project signature through a cell edit', async () => {
+		const workbook = await loadWorkbook(await addInBytes(true), { fileName: 'renamed.xlsx' });
+		expect(workbook.format).toBe('xlam');
+		expect(xlsxSaveExtension(workbook)).toBe('xlam');
+		createEditSession(workbook).setCellValue(0, 10, 0, 'Updated');
+		const bytes = await saveXlsx(workbook);
+		const saved = await unzip(bytes);
+		expect(await saved.text('[Content_Types].xml')).toContain(XLAM_TYPE);
+		expect(await saved.bytes('xl/vbaProject.bin')).toEqual(SYNTHETIC_PROJECT);
+		expect(await saved.bytes('xl/vbaProjectSignatureAgile.bin')).toEqual(Uint8Array.of(0x30, 0x82));
+		const reopened = await loadWorkbook(bytes);
+		expect(reopened.format).toBe('xlam');
+		expect(reopened.vba).toMatchObject({ trusted: true, signed: true });
+		expect(getCell(reopened.sheets[0]!, 10, 0)?.value).toBe('Updated');
+	});
+
+	it('keeps an add-in with no project, including after explicit project removal', async () => {
+		const empty = await loadXlsx(await addInBytes(false));
+		expect(xlsxSaveExtension(empty)).toBe('xlam');
+		expect((await loadXlsx(await saveXlsx(empty))).format).toBe('xlam');
+		const workbook = await loadXlsx(await addInBytes(true));
+		const removed = await loadXlsx(await saveXlsx(workbook, { vbaProject: null }));
+		expect(removed.format).toBe('xlam');
+		expect(workbookVbaProject(removed)).toBeUndefined();
+	});
+
+	it('converts only on request and ignores a misleading add-in file name', async () => {
+		const workbook = await loadXlsx(await addInBytes(true));
+		const converted = await loadXlsx(await saveXlsx(workbook, { packageKind: 'workbook' }));
+		expect(converted.format).toBe('xlsm');
+		expect(workbookVbaProject(converted)).toEqual(SYNTHETIC_PROJECT);
+		const plain = await loadWorkbook(plainBytes(), { fileName: 'renamed.xlam' });
+		expect(plain.format).toBe('xlsx');
+		expect(xlsxSaveExtension(plain)).toBe('xlsx');
 	});
 });
 

@@ -44,6 +44,7 @@ const WORKBOOK_CONTENT_TYPE = {
 	xlsm: CONTENT_TYPES.workbookMacro,
 	xltx: CONTENT_TYPES.template,
 	xltm: CONTENT_TYPES.templateMacro,
+	xlam: CONTENT_TYPES.addin,
 } as const;
 
 const INTL_MACROSHEET = 'http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet';
@@ -87,8 +88,8 @@ export interface SaveXlsxOptions {
 	packageKind?: 'workbook' | 'template';
 	/**
 	 * Replaces (bytes), adds (bytes, to a workbook without a project) or removes (`null`) the VBA
-	 * project. Bytes make the file macro-enabled (`.xlsm` or `.xltm`) and drop its signatures, which
-	 * no longer match; `null` makes it macro-free. Absent keeps what was loaded (see `saveXlsx`).
+	 * project. Replacement drops signatures that no longer match. Excel add-ins stay `.xlam`
+	 * even without a project. Absent keeps what was loaded (see `saveXlsx`).
 	 * `xlsxSaveExtension` names the extension the saved file needs.
 	 */
 	vbaProject?: Uint8Array | null;
@@ -100,7 +101,7 @@ export interface SaveXlsxOptions {
 }
 
 /**
- * Writes a workbook as `.xlsx` or `.xlsm`, or preserves its `.xltx` or `.xltm` template kind.
+ * Writes a workbook, preserving its template or add-in kind unless conversion was requested.
  * Workbook, sheet, style, string, table, comment and property parts are regenerated from
  * the model; other referenced source parts are copied unchanged. A VBA project
  * is kept byte for byte (never run) only when the workbook was loaded as macro-enabled.

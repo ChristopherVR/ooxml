@@ -168,6 +168,8 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Excel 工作簿 (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel 启用宏的工作簿 (.xlsm)',
 	'Excel Template (.xltx)': 'Excel 模板 (.xltx)',
+	'Excel Add-In (.xlam)': 'Excel 加载项 (.xlam)',
+	'Excel Add-In (*.xlam)': 'Excel 加载项 (*.xlam)',
 	'Excel Macro-Enabled Template (.xltm)': 'Excel 启用宏的模板 (.xltm)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003 工作簿 (.xls)',
 	'Excel Binary Workbook (.xlsb)': 'Excel 二进制工作簿 (.xlsb)',
@@ -180,8 +182,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': '带截止日期和状态的任务',
 	Invoice: '发票',
 	'Line items, tax and total due': '明细项目、税费和应付总额',
-	'Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
-		'从此设备打开 Excel 工作簿（.xlsx、.xlsm、.xlsb、.xls）、OpenDocument 电子表格 (.ods) 或 CSV 文件。',
+	'Open an Excel workbook (.xlsx, .xlsm, .xltx, .xltm, .xlam, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'从此设备打开 Excel 工作簿（.xlsx、.xlsm、.xltx、.xltm、.xlam、.xlsb、.xls）、OpenDocument 电子表格 (.ods) 或 CSV 文件。',
 	'Browse...': '浏览...',
 	'Files are processed entirely in the browser.': '文件完全在浏览器中处理。',
 	'Excel Template (*.xltx)': 'Excel 模板 (*.xltx)',

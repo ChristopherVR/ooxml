@@ -86,6 +86,7 @@ const FORMAT_NAMES: Record<Workbook['format'], string> = {
 	xlsm: 'Excel Macro-Enabled Workbook (.xlsm)',
 	xltx: 'Excel Template (.xltx)',
 	xltm: 'Excel Macro-Enabled Template (.xltm)',
+	xlam: 'Excel Add-In (.xlam)',
 	xls: 'Excel 97-2003 Workbook (.xls)',
 	xlsb: 'Excel Binary Workbook (.xlsb)',
 	csv: 'CSV (Comma delimited)',
