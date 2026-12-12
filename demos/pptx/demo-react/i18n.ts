@@ -15,6 +15,7 @@ import {
 	translationsEs,
 	translationsFr,
 	translationsZhCN,
+	translationsZhHK,
 	translationsJa,
 	translationsKo,
 } from 'pptx-viewer-locales';
@@ -22,6 +23,7 @@ import { initReactI18next } from 'react-i18next';
 
 import {
 	demoStringsZhCN,
+	demoStringsZhHK,
 	demoStringsJa,
 	demoStringsKo,
 	demoStringsDe,
@@ -39,6 +41,7 @@ i18nInstance.use(initReactI18next).init({
 		es: { translation: { ...translationsEs, ...demoStringsEs } },
 		de: { translation: { ...translationsDe, ...demoStringsDe } },
 		'zh-CN': { translation: { ...translationsZhCN, ...demoStringsZhCN } },
+		'zh-HK': { translation: { ...translationsZhHK, ...demoStringsZhHK } },
 		ja: { translation: { ...translationsJa, ...demoStringsJa } },
 		ko: { translation: { ...translationsKo, ...demoStringsKo } },
 	},

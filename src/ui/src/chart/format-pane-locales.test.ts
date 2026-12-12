@@ -28,6 +28,7 @@ describe('chart Format pane dictionary', () => {
 	it('maps tags onto its locales and lets a product override a caption', () => {
 		expect(chartFormatLocale('fr-CA')).toBe('fr');
 		expect(chartFormatLocale('zh-Hans')).toBe('zh-CN');
+		expect(chartFormatLocale('zh-HK')).toBe('zh-HK');
 		expect(chartFormatLocale('ja-JP')).toBe('ja');
 		expect(chartFormatLocale('ko-KR')).toBe('ko');
 		expect(chartFormatLocale('it')).toBe('en');

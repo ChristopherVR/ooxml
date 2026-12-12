@@ -98,6 +98,24 @@ export const demoStringsZhCN = {
 	'demo.editToggle.label': '编辑',
 } satisfies Record<keyof typeof demoStringsEn, string>;
 
+export const demoStringsZhHK = {
+	'demo.dropzone.hint': '將 .pptx 或 .ppt 檔案拖曳到此處，或按一下以瀏覽',
+	'demo.dropzone.processed': '檔案完全在瀏覽器內處理',
+	'demo.dropzone.browse': '瀏覽檔案',
+	'demo.dropzone.newPresentation': '或建立新簡報',
+	'demo.dropzone.creating': '正在建立…',
+	'demo.dropzone.uploadAriaLabel': '上載簡報',
+	'demo.viewer.loadError': '無法載入簡報',
+	'demo.pickers.switchTheme': '切換主題',
+	'demo.pickers.switchLanguage': '切換語言',
+	'demo.export.png': '匯出 PNG',
+	'demo.export.pdf': '匯出 PDF',
+	'demo.export.gif': '匯出 GIF 動畫',
+	'demo.export.video': '匯出影片',
+	'demo.export.print': '列印',
+	'demo.editToggle.label': '編輯',
+} satisfies Record<keyof typeof demoStringsEn, string>;
+
 export const demoStringsJa = {
 	'demo.dropzone.hint': '.pptx または .ppt ファイルをここにドロップするか、クリックして参照します',
 	'demo.dropzone.processed': 'ファイルはすべてブラウザー内で処理されます',

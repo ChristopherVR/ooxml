@@ -32,6 +32,7 @@ import {
 	translationsEs,
 	translationsFr,
 	translationsZhCN,
+	translationsZhHK,
 	translationsJa,
 	translationsKo,
 } from 'pptx-viewer-locales';
@@ -54,6 +55,7 @@ import {
 } from './collab-utils';
 import {
 	demoStringsZhCN,
+	demoStringsZhHK,
 	demoStringsJa,
 	demoStringsKo,
 	demoStringsDe,
@@ -217,6 +219,7 @@ export class AppComponent {
 		this.translate.setTranslation('es', { ...translationsEs, ...demoStringsEs });
 		this.translate.setTranslation('de', { ...translationsDe, ...demoStringsDe });
 		this.translate.setTranslation('zh-CN', { ...translationsZhCN, ...demoStringsZhCN });
+		this.translate.setTranslation('zh-HK', { ...translationsZhHK, ...demoStringsZhHK });
 		this.translate.setTranslation('ja', { ...translationsJa, ...demoStringsJa });
 		this.translate.setTranslation('ko', { ...translationsKo, ...demoStringsKo });
 		this.translate.use(this.languageKey());

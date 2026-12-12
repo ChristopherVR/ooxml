@@ -24,6 +24,7 @@ const locales = {
 	es: 'translationsEs',
 	de: 'translationsDe',
 	'zh-CN': 'translationsZhCN',
+	'zh-HK': 'translationsZhHK',
 	ja: 'translationsJa',
 	ko: 'translationsKo',
 };

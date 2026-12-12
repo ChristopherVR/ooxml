@@ -13,6 +13,7 @@ import {
 	translationsEs,
 	translationsFr,
 	translationsZhCN,
+	translationsZhHK,
 	translationsJa,
 	translationsKo,
 } from '../../../../../../viewers/pptx/packages/locales/src';
@@ -73,6 +74,7 @@ const locales: Record<string, Record<string, string>> = {
 	es: translationsEs,
 	fr: translationsFr,
 	'zh-CN': translationsZhCN,
+	'zh-HK': translationsZhHK,
 	ja: translationsJa,
 	ko: translationsKo,
 };

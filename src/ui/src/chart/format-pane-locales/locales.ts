@@ -4,7 +4,7 @@
  *
  * @module chart/format-pane-locales/locales
  */
-export const CHART_FORMAT_LOCALES = ['en', 'fr', 'de', 'es', 'zh-CN', 'ja', 'ko'] as const;
+export const CHART_FORMAT_LOCALES = ['en', 'fr', 'de', 'es', 'zh-CN', 'zh-HK', 'ja', 'ko'] as const;
 export type ChartFormatLocale = (typeof CHART_FORMAT_LOCALES)[number];
 
 /** `strings` with every key prefixed (PowerPoint's dictionary keeps them as `pptx.chartFormat.*`). */

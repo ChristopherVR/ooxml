@@ -7,6 +7,7 @@ import {
 	translationsEs,
 	translationsFr,
 	translationsZhCN,
+	translationsZhHK,
 } from '../../viewers/pptx/packages/locales/src';
 import { elementWithText, loadDeck, selectElement } from './support/deck';
 import {
@@ -24,6 +25,7 @@ for (const { dictionary, nativeLabel } of [
 	{ dictionary: translationsEs, nativeLabel: 'Español' },
 	{ dictionary: translationsFr, nativeLabel: 'Français' },
 	{ dictionary: translationsZhCN, nativeLabel: '简体中文' },
+	{ dictionary: translationsZhHK, nativeLabel: '繁體中文（香港）' },
 ]) {
 	test(`${nativeLabel} translates inspector navigation, alignment, and record commands`, async ({
 		page,

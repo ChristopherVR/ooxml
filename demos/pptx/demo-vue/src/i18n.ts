@@ -3,6 +3,7 @@ import {
 	translationsEs,
 	translationsFr,
 	translationsZhCN,
+	translationsZhHK,
 	translationsJa,
 	translationsKo,
 } from 'pptx-viewer-locales';
@@ -21,6 +22,7 @@ import { createI18n } from 'vue-i18n';
 
 import {
 	demoStringsZhCN,
+	demoStringsZhHK,
 	demoStringsJa,
 	demoStringsKo,
 	demoStringsDe,
@@ -42,6 +44,7 @@ const i18n = createI18n({
 		es: { ...toVueI18nSyntax(translationsEs), ...demoStringsEs },
 		de: { ...toVueI18nSyntax(translationsDe), ...demoStringsDe },
 		'zh-CN': { ...toVueI18nSyntax(translationsZhCN), ...demoStringsZhCN },
+		'zh-HK': { ...toVueI18nSyntax(translationsZhHK), ...demoStringsZhHK },
 		ja: { ...toVueI18nSyntax(translationsJa), ...demoStringsJa },
 		ko: { ...toVueI18nSyntax(translationsKo), ...demoStringsKo },
 	},
