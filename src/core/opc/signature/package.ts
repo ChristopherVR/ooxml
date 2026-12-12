@@ -1,23 +1,15 @@
 import type JSZip from 'jszip';
-import { buildXml, elements, parseXml, type XmlDocument } from '../../xml/index';
+import { buildXml, elements, parseXml } from '../../xml/index';
 import { contentTypeForPart, parseContentTypes } from '../content-types';
+import { partNameKey } from '../part-names';
+import { assertExclusiveTargets } from '../part-references';
 import { parseRelationships, relationshipsPartFor, resolvePartPath } from '../relationships';
-import { DIGITAL_SIGNATURE_ORIGIN_REL_TYPE, DIGITAL_SIGNATURE_REL_TYPE } from './constants';
-import { isSignaturePart } from './detection';
-
-const signatureTypes = new Set([
-	'application/vnd.openxmlformats-package.digital-signature-origin',
-	'application/vnd.openxmlformats-package.digital-signature-xmlsignature+xml',
-	'application/vnd.openxmlformats-package.digital-signature-certificate',
-]);
-const signatureRelationships = new Set([
-	DIGITAL_SIGNATURE_ORIGIN_REL_TYPE,
-	DIGITAL_SIGNATURE_REL_TYPE,
-	'http://schemas.openxmlformats.org/package/2006/relationships/digital-signature/certificate',
-]);
+import { isSignatureContentType, isSignaturePart, isSignatureRelationship } from './detection';
+import { zipPackageReader } from '../vba-reader';
+import type { VbaPackageReader } from '../vba-part';
 
 function partPath(base: string, target: string): string {
-	return resolvePartPath(base, decodeURIComponent(target));
+	return resolvePartPath(base, target);
 }
 
 /** Signature metadata only: no cryptographic verification or certificate trust decision. */
@@ -29,70 +21,87 @@ export interface PackageSignatures {
 
 /** Inspect an already bounded package, including signatures outside `_xmlsignatures/`. */
 export async function inspectPackageSignatures(zip: JSZip): Promise<PackageSignatures> {
+	return inspectSignatureParts(zipPackageReader(zip));
+}
+
+/** Inspect signatures without requiring a second ZIP reader or inflating the document. */
+export async function inspectSignatureParts(reader: VbaPackageReader): Promise<PackageSignatures> {
 	const parts = new Set<string>();
-	const types = parseContentTypes(await zip.file('[Content_Types].xml')?.async('string'));
-	let hasSignatures = [...types.defaults.values(), ...types.overrides.values()].some((type) =>
-		signatureTypes.has(type),
+	const names = new Map(reader.names.map((name) => [partNameKey(name), name]));
+	const stored = (path: string) => names.get(partNameKey(path)) ?? path;
+	const types = parseContentTypes(await reader.text(stored('[Content_Types].xml')));
+	let hasSignatures = [...types.defaults.values(), ...types.overrides.values()].some(
+		isSignatureContentType,
 	);
-	for (const path of Object.keys(zip.files)) {
-		if (isSignaturePart(path) || signatureTypes.has(contentTypeForPart(types, path) ?? ''))
+	for (const path of reader.names) {
+		if (isSignaturePart(path) || isSignatureContentType(contentTypeForPart(types, path) ?? ''))
 			parts.add(path);
 	}
 	// Overrides can also identify missing parts in an incomplete signed package.
 	for (const [path, type] of types.overrides)
-		if (signatureTypes.has(type)) parts.add(partPath('', path));
-	const rootRels = parseRelationships(await zip.file('_rels/.rels')?.async('string'));
+		if (isSignatureContentType(type)) parts.add(stored(partPath('', path)));
+	const rootRels = parseRelationships(await reader.text(stored('_rels/.rels')));
 	for (const rel of rootRels.values()) {
-		if (!signatureRelationships.has(rel.type)) continue;
+		if (!isSignatureRelationship(rel.type)) continue;
 		hasSignatures = true;
-		if (rel.mode === 'Internal') parts.add(partPath('', rel.target));
+		if (rel.mode === 'Internal') parts.add(stored(partPath('', rel.target)));
 	}
 	// Set iteration visits newly discovered parts too, and terminates on cyclic relationships.
 	for (const path of parts) {
-		if (path.endsWith('/') || path.endsWith('.rels')) continue;
-		const relsPath = relationshipsPartFor(path);
-		const file = zip.file(relsPath);
-		if (!file) continue;
+		if (!path || path.endsWith('/') || partNameKey(path).endsWith('.rels')) continue;
+		const relsPath = stored(relationshipsPartFor(path));
+		const xml = await reader.text(relsPath);
+		if (xml === undefined) continue;
 		parts.add(relsPath);
-		for (const rel of parseRelationships(await file.async('string')).values())
-			if (rel.mode === 'Internal' && signatureRelationships.has(rel.type))
-				parts.add(partPath(path, rel.target));
+		for (const rel of parseRelationships(xml).values())
+			if (rel.mode === 'Internal' && isSignatureRelationship(rel.type))
+				parts.add(stored(partPath(path, rel.target)));
 	}
 	return { hasSignatures: hasSignatures || parts.size > 0, parts };
 }
 
-/** Remove invalidated package signatures, preserving unrelated XML and package parts. */
-export async function stripPackageSignatures(zip: JSZip): Promise<void> {
-	const signatures = await inspectPackageSignatures(zip);
-	if (!signatures.hasSignatures) return;
-	const documents = new Map<string, XmlDocument>();
-	for (const path of ['_rels/.rels', '[Content_Types].xml']) {
-		const file = zip.file(path);
-		if (!file) continue;
-		const document = parseXml(await file.async('string'));
+/** Plan the signature changes before mutating any part, including for incremental ZIP saves. */
+export async function signatureRemoval(reader: VbaPackageReader) {
+	const signatures = await inspectSignatureParts(reader);
+	if (!signatures.hasSignatures) return undefined;
+	const keys = new Set(Array.from(signatures.parts, partNameKey));
+	await assertExclusiveTargets(
+		reader,
+		keys,
+		(type, _target, source) => isSignatureRelationship(type) && (source === '' || keys.has(source)),
+	);
+	const writes = new Map<string, string>();
+	const removes = new Set<string>();
+	for (const path of reader.names) {
+		const key = partNameKey(path);
+		if (keys.has(key)) removes.add(path);
+		if (key !== '_rels/.rels' && key !== '[content_types].xml') continue;
+		const document = parseXml((await reader.text(path))!);
 		let changed = false;
 		for (const node of elements(document.documentElement)) {
 			let remove = false;
-			if (path === '_rels/.rels' && node.localName === 'Relationship') {
-				const target = node.getAttribute('Target');
-				remove =
-					signatureRelationships.has(node.getAttribute('Type') ?? '') ||
-					(node.getAttribute('TargetMode') !== 'External' &&
-						target !== null &&
-						signatures.parts.has(partPath('', target)));
+			if (key === '_rels/.rels' && node.localName === 'Relationship') {
+				remove = isSignatureRelationship(node.getAttribute('Type') ?? '');
 			} else if (node.localName === 'Default' || node.localName === 'Override') {
 				const part = node.getAttribute('PartName');
 				remove =
-					signatureTypes.has(node.getAttribute('ContentType') ?? '') ||
-					(part !== null && (isSignaturePart(part) || signatures.parts.has(partPath('', part))));
+					isSignatureContentType(node.getAttribute('ContentType') ?? '') ||
+					(part !== null && (isSignaturePart(part) || keys.has(partNameKey(part))));
 			}
 			if (remove) {
 				document.documentElement.removeChild(node);
 				changed = true;
 			}
 		}
-		if (changed) documents.set(path, document);
+		if (changed) writes.set(path, buildXml(document));
 	}
-	for (const path of signatures.parts) zip.remove(path);
-	for (const [path, document] of documents) zip.file(path, buildXml(document));
+	return { writes, removes };
+}
+
+/** Remove invalidated package signatures, preserving unrelated XML and package parts. */
+export async function stripPackageSignatures(zip: JSZip): Promise<void> {
+	const edit = await signatureRemoval(zipPackageReader(zip));
+	if (!edit) return;
+	for (const path of edit.removes) zip.remove(path);
+	for (const [path, xml] of edit.writes) zip.file(path, xml);
 }

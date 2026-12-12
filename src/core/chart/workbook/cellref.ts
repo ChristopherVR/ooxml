@@ -43,11 +43,13 @@ export function formatCellAddress(address: CellAddress): string {
 
 /** Parse a plain cell reference like "A1", "$A$1" or "AA10" (no sheet name). */
 export function parseCellAddress(ref: string): CellAddress | undefined {
-	const match = /^\$?([A-Z]+)\$?(\d+)$/u.exec(ref.trim());
+	const match = /^\$?([A-Z]{1,3})\$?([1-9]\d{0,6})$/u.exec(ref.trim().toUpperCase());
 	if (!match) {
 		return undefined;
 	}
-	return { col: columnLetterToIndex(match[1]!), row: Number.parseInt(match[2]!, 10) - 1 };
+	const col = columnLetterToIndex(match[1]!);
+	const row = Number(match[2]) - 1;
+	return col < 16384 && row < 1048576 ? { col, row } : undefined;
 }
 
 /** A parsed `c:f` chart formula range: sheet name plus start/end cell addresses. */
@@ -81,7 +83,8 @@ export function parseChartFormulaRange(formula: string): ChartFormulaRange | und
 	}
 
 	const rangePart = trimmed.slice(bangIndex + 1).trim();
-	const [startRef, endRef] = rangePart.split(':');
+	const [startRef, endRef, extra] = rangePart.split(':', 3);
+	if (extra !== undefined || endRef === '') return;
 	const start = startRef ? parseCellAddress(startRef) : undefined;
 	if (!start) {
 		return undefined;

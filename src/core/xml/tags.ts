@@ -34,7 +34,10 @@ const isNameChar = (code: number): boolean =>
 	code > 127;
 
 /** Attributes from one tag, with raw quoted values; undefined for malformed markup. */
-export function xmlTagAttributes(text: string): ReadonlyMap<string, string> | undefined {
+export function xmlTagAttributes(
+	text: string,
+	visit?: (name: string, start: number, end: number) => void,
+): ReadonlyMap<string, string> | undefined {
 	const attributes = new Map<string, string>();
 	const skipSpace = (start: number): number => {
 		while (start < text.length) {
@@ -63,6 +66,7 @@ export function xmlTagAttributes(text: string): ReadonlyMap<string, string> | un
 		const value = text.slice(index + 1, end);
 		if (value.includes('<')) return undefined;
 		attributes.set(name, value);
+		visit?.(name, start, end + 1);
 		index = end + 1;
 	}
 	return attributes;
@@ -76,6 +80,11 @@ function skip(xml: string, from: number, open: string, close: string): number {
 
 /** The tags of `xml` in document order. */
 export function* xmlTags(xml: string): Generator<XmlTag> {
+	for (const { tag } of xmlTagSpans(xml)) yield tag;
+}
+
+/** Raw source spans, including the delimiters, for byte-preserving patches. */
+export function* xmlTagSpans(xml: string): Generator<{ tag: XmlTag; start: number; end: number }> {
 	let index = xml.indexOf('<');
 	while (index >= 0) {
 		let after: number;
@@ -104,7 +113,7 @@ export function* xmlTags(xml: string): Generator<XmlTag> {
 			if (cursor >= xml.length) return;
 			const selfClosing = !closing && xml.charCodeAt(cursor - 1) === 47;
 			const name = xml.slice(nameStart, nameEnd);
-			yield {
+			const tag = {
 				name,
 				local: name.slice(name.indexOf(':') + 1),
 				attributes: xml.slice(nameEnd, selfClosing ? cursor - 1 : cursor),
@@ -112,6 +121,7 @@ export function* xmlTags(xml: string): Generator<XmlTag> {
 				selfClosing,
 			};
 			after = cursor + 1;
+			yield { tag, start: index, end: after };
 		}
 		if (after < 0) return;
 		index = xml.indexOf('<', after);

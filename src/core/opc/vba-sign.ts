@@ -10,6 +10,45 @@ import type JSZip from 'jszip';
 export const isVbaProjectPartName = (name: string): boolean =>
 	/(?:^|\/)vbaProject\.bin$/i.test(name);
 
+export const VBA_PROJECT_TYPE = 'application/vnd.ms-office.vbaProject';
+
+/** Accept Buffer and typed arrays from other windows, without coercing array-like values. */
+export const isVbaBuffer = (value: unknown): value is Uint8Array =>
+	ArrayBuffer.isView(value) && Object.prototype.toString.call(value) === '[object Uint8Array]';
+
+/** Capture the chosen container and removal/replacement policy before a lazy
+ * import or a queued save. Buffer.slice() would share the caller's storage. */
+export function captureVbaOptions<
+	T extends {
+		vbaProject?: Uint8Array | null | undefined;
+		wordVbaData?: Uint8Array | string | undefined;
+	},
+>(options: T): T {
+	const copy = { ...options };
+	if (copy.vbaProject != null) {
+		if (!isVbaBuffer(copy.vbaProject) || !copy.vbaProject.byteLength)
+			throw new TypeError('Supply nonempty VBA project bytes, or null to remove the project.');
+		copy.vbaProject = new Uint8Array(copy.vbaProject);
+	}
+	if (copy.wordVbaData !== undefined && typeof copy.wordVbaData !== 'string') {
+		if (!isVbaBuffer(copy.wordVbaData))
+			throw new TypeError('Supply Word VBA data as bytes or text.');
+		copy.wordVbaData = new Uint8Array(copy.wordVbaData);
+	}
+	return copy;
+}
+
+/** A content type can identify an orphaned project even under a custom name.
+ * It is a reason to inspect the package, never a reason to run the project. */
+export function declaresVbaProject(types: Iterable<string>): boolean {
+	for (const type of types) if (isVbaProjectType(type)) return true;
+	return false;
+}
+
+export function isVbaProjectType(type: string | undefined): boolean {
+	return type !== undefined && contentTypeKey(type) === contentTypeKey(VBA_PROJECT_TYPE);
+}
+
 /**
  * Whether a main-part content type may be macro-enabled: every Office macro-enabled type, and none
  * of the macro-free ones, contains `macroEnabled`. `isMacroEnabledMainType` gives the exact answer.
@@ -65,6 +104,7 @@ export interface VbaSigns {
 	}>;
 	/** Every item name of the package. */
 	readonly names: Iterable<string>;
+	readonly declaredTypes?: Iterable<string>;
 }
 
 const rootKey = (name: string): string => contentTypeKey(name.replace(/^\/+/u, ''));
@@ -89,6 +129,7 @@ export const showsVba = (signs: VbaSigns): boolean =>
 	mayBeMacroEnabledType(signs.mainType) ||
 	[...signs.relationships].some((rel) => isMacroRelationshipType(rel.type)) ||
 	[...signs.names].some(isVbaProjectPartName) ||
+	(!!signs.declaredTypes && declaresVbaProject(signs.declaredTypes)) ||
 	!isSoleMainPart(signs);
 
 /**

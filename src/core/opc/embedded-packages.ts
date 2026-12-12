@@ -1,4 +1,6 @@
 import { openZip, type ZipLimits } from './zip-limits';
+import { officePackageKind } from './office-file-kind';
+import { inspectPackageSignatures } from './signature/package';
 
 /** Limits for a host package and each embedded package opened inside it. */
 const EMBEDDED_ZIP_LIMITS: ZipLimits = {
@@ -25,9 +27,7 @@ export async function listEmbeddedPackages(bytes: Uint8Array): Promise<EmbeddedP
 	const result: EmbeddedPackage[] = [];
 	for (const file of Object.values(zip.files)) {
 		if (file.dir || !/^(word|ppt|xl|visio)\/embeddings\/[^/]+$/u.test(file.name)) continue;
-		const ext = file.name.split('.').pop()?.toLowerCase();
-		const kind =
-			ext === 'docx' || ext === 'xlsx' || ext === 'pptx' || ext === 'vsdx' ? ext : 'unsupported';
+		const kind = officePackageKind(file.name) ?? 'unsupported';
 		result.push({
 			path: file.name,
 			name: file.name.split('/').pop()!,
@@ -44,13 +44,50 @@ export async function replaceEmbeddedPackage(
 	path: string,
 	child: Uint8Array,
 ): Promise<Uint8Array> {
-	if (!/^(word|ppt|xl|visio)\/embeddings\/[^/]+\.(docx|xlsx|pptx|vsdx)$/u.test(path))
+	if (!/^(word|ppt|xl|visio)\/embeddings\/[^/]+$/u.test(path) || !officePackageKind(path))
 		throw new Error('Only native Office package embeddings can be saved back');
 	const zip = await openZip(parent, EMBEDDED_ZIP_LIMITS);
-	if (!zip.file(path)) throw new Error('The embedded document no longer exists');
+	const entry = zip.file(path);
+	if (!entry) throw new Error('The embedded document no longer exists');
+	if ((await inspectPackageSignatures(zip)).hasSignatures)
+		throw new Error(
+			'Replacing the embedded file would invalidate the parent signature. Save a copy.',
+		);
 	const nested = await openZip(child, NESTED_ZIP_LIMITS);
 	if (!nested.file('[Content_Types].xml'))
 		throw new Error('The replacement is not an Office package');
+	// The parent still declares the original package type. A macro-enabled
+	// replacement needs its own file, not a mismatched embedded package.
+	const { inspectVbaPackage, officeFileExtension, zipPackageReader } = await import('./vba');
+	const previous = await openZip(await entry.async('uint8array'), NESTED_ZIP_LIMITS);
+	if ((await inspectPackageSignatures(previous)).hasSignatures)
+		throw new Error('The embedded file is signed. Download a separate copy to keep the original.');
+	const before = await inspectVbaPackage(zipPackageReader(previous));
+	const info = await inspectVbaPackage(zipPackageReader(nested));
+	const extension = officeFileExtension(info.mainContentType);
+	if (
+		!extension ||
+		extension !== officeFileExtension(before.mainContentType) ||
+		!path.toLowerCase().endsWith(`.${extension}`)
+	)
+		throw new Error(
+			'The embedded document changed format. Download a separate copy to keep your edits.',
+		);
+	const sheets = new Set(info.macroSheetParts);
+	const related = new Set(info.relatedParts);
+	if (
+		before.suspicious ||
+		info.suspicious ||
+		(before.trusted && !info.trusted) ||
+		before.relatedParts.some((name) => !related.has(name)) ||
+		(before.signed && !info.signed) ||
+		before.macroSheetParts.some((name) => !sheets.has(name))
+	)
+		throw new Error('The embedded file could lose macros or signatures. Download a separate copy.');
+	if (before.signed) {
+		const { preservedOfficeExtension } = await import('./vba-edit-apply');
+		await preservedOfficeExtension(await entry.async('uint8array'), child, NESTED_ZIP_LIMITS);
+	}
 	zip.file(path, child);
 	return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

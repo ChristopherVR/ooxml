@@ -67,6 +67,8 @@ export interface DocumentSaveMeta {
 	/** The MIME type of the bytes. */
 	mimeType: string;
 	reason: DocumentSaveReason;
+	/** A Save As export that leaves the open file and its revision as the next Save target. */
+	keepOriginal?: boolean;
 	/**
 	 * Set by an editor that shows save progress: a storage that uploads reports each step here, so
 	 * a long upload is never silent. Optional on both sides.
@@ -89,6 +91,8 @@ export type DocumentSaveProgress =
 export interface DocumentSaveResult {
 	/** The name the document now has, when the host chose another (a Save As dialog of its own). */
 	fileName?: string;
+	/** The host delivered a separate copy and kept the current file open. */
+	keepOriginal?: boolean;
 }
 
 /** A document the host opened for the editor. */
@@ -101,6 +105,8 @@ export interface DocumentOpenResult {
 export interface DocumentRecoveryEntry {
 	/** The document id it is kept under (the editors use the file name or the host's file path). */
 	id: string;
+	/** Restore separately when the source changed or cannot safely be replaced. */
+	requiresCopy?: boolean;
 	/** When it was written, in milliseconds since the epoch. */
 	savedAt: number;
 	bytes: Uint8Array;
@@ -134,6 +140,13 @@ export interface DocumentStorage {
 	writeRecovery?(entry: DocumentRecoveryEntry): Promise<void>;
 	/** Remove the recovery copy kept under `id` (the document was saved or the copy discarded). */
 	clearRecovery?(id: string): Promise<void>;
+	/** Atomically replace or remove a specific version. Undefined expected means the
+	 * slot must be empty. Return false if another window has changed it. */
+	replaceRecovery?(
+		id: string,
+		expected: DocumentRecoveryEntry | undefined,
+		next: DocumentRecoveryEntry | undefined,
+	): Promise<boolean>;
 	/** Every kept recovery copy, for a version-history or recovery list. Optional even then. */
 	listRecovery?(): Promise<DocumentRecoveryInfo[]>;
 }
@@ -142,7 +155,7 @@ export interface DocumentStorage {
 export type DocumentRecoveryStore = Required<
 	Pick<DocumentStorage, 'readRecovery' | 'writeRecovery' | 'clearRecovery'>
 > &
-	Pick<DocumentStorage, 'listRecovery'>;
+	Pick<DocumentStorage, 'listRecovery' | 'replaceRecovery'>;
 
 /** The storage's recovery store, or undefined when it does not provide one (use the default). */
 export function recoveryStoreOf(
@@ -165,6 +178,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
 	docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 	docm: 'application/vnd.ms-word.document.macroEnabled.12',
 	dotx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.template',
+	dotm: 'application/vnd.ms-word.template.macroEnabled.12',
 	doc: 'application/msword',
 	xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 	xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
@@ -173,24 +187,43 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
 	xltx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.template',
 	xlsb: 'application/vnd.ms-excel.sheet.binary.macroEnabled.12',
 	xls: 'application/vnd.ms-excel',
+	xla: 'application/vnd.ms-excel',
 	ods: 'application/vnd.oasis.opendocument.spreadsheet',
 	csv: 'text/csv',
 	pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 	pptm: 'application/vnd.ms-powerpoint.presentation.macroEnabled.12',
 	ppsx: 'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
+	ppsm: 'application/vnd.ms-powerpoint.slideshow.macroEnabled.12',
 	potx: 'application/vnd.openxmlformats-officedocument.presentationml.template',
+	potm: 'application/vnd.ms-powerpoint.template.macroEnabled.12',
+	ppam: 'application/vnd.ms-powerpoint.addin.macroEnabled.12',
 	ppt: 'application/vnd.ms-powerpoint',
 	vsdx: 'application/vnd.ms-visio.drawing',
 	vsdm: 'application/vnd.ms-visio.drawing.macroEnabled.12',
+	vstx: 'application/vnd.ms-visio.template',
+	vstm: 'application/vnd.ms-visio.template.macroEnabled.12',
 	vsd: 'application/vnd.visio',
 	txt: 'text/plain',
 	json: 'application/json',
 };
 
+const fileExtension = (name: string) => /\.([^./\\]+)$/.exec(name.trim())?.[1]?.toLowerCase() ?? '';
+
+/** A provider may update its open file by ID even when the editor supplies a new name. */
+export function documentSaveReason(
+	original: string,
+	target: string,
+	requested: DocumentSaveReason = 'save',
+): DocumentSaveReason {
+	const from = fileExtension(original);
+	const to = fileExtension(target);
+	return from && to && from !== to ? 'saveAs' : requested;
+}
+
 /** The MIME type of an Office file name by its extension; `application/octet-stream` otherwise. */
 export function documentMimeType(fileName: string): string {
-	const extension = /\.([^./\\]+)$/.exec(fileName)?.[1]?.toLowerCase() ?? '';
-	return MIME_TYPES[extension] ?? 'application/octet-stream';
+	const extension = fileExtension(fileName);
+	return Object.hasOwn(MIME_TYPES, extension) ? MIME_TYPES[extension]! : 'application/octet-stream';
 }
 
 /** The {@link DocumentSaveMeta} for saving `fileName`, its MIME type taken from the extension. */
@@ -211,7 +244,19 @@ export async function saveToStorage(
 	bytes: Uint8Array,
 	meta: DocumentSaveMeta,
 ): Promise<string> {
+	return (await saveToStorageResult(storage, bytes, meta)).fileName;
+}
+
+/** Editors that can export copies also need to know whether to acknowledge the open document. */
+export async function saveToStorageResult(
+	storage: DocumentStorage,
+	bytes: Uint8Array,
+	meta: DocumentSaveMeta,
+): Promise<Required<DocumentSaveResult>> {
 	const result = await storage.save(bytes, meta);
 	const name = result?.fileName?.trim();
-	return name ? name : meta.fileName;
+	return {
+		fileName: name || meta.fileName,
+		keepOriginal: !!(meta.keepOriginal || result?.keepOriginal),
+	};
 }

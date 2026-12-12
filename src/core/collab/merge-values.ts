@@ -24,6 +24,15 @@ export function snapshotEqual(a: unknown, b: unknown): boolean {
 	return ak.length === bk.length && ak.every((key) => snapshotEqual(a[key], b[key]));
 }
 
+/** Product policies can keep a group of fields atomic or merge a known text leaf. */
+export type SnapshotResolver = (
+	base: unknown,
+	local: unknown,
+	remote: unknown,
+	path: string,
+	issues: string[],
+) => { value: unknown } | undefined;
+
 /**
  * Reconciles saved snapshots, not invented CRDT history. Independent object fields combine;
  * conflicting values, ordered arrays and delete-versus-edit remain explicitly unresolved.
@@ -34,10 +43,13 @@ export function mergeSnapshotValue(
 	remote: unknown,
 	path: string,
 	issues: string[],
+	resolve?: SnapshotResolver,
 ): unknown {
 	if (snapshotEqual(local, remote)) return structuredClone(local);
 	if (snapshotEqual(local, base)) return structuredClone(remote);
 	if (snapshotEqual(remote, base)) return structuredClone(local);
+	const resolved = resolve?.(base, local, remote, path, issues);
+	if (resolved) return resolved.value;
 	if (base instanceof Map && local instanceof Map && remote instanceof Map) {
 		const out = new Map<unknown, unknown>();
 		for (const key of new Set([...base.keys(), ...local.keys(), ...remote.keys()])) {
@@ -51,6 +63,7 @@ export function mergeSnapshotValue(
 				remote.get(key),
 				`${path}/${key}`,
 				issues,
+				resolve,
 			);
 			if (value !== undefined) out.set(key, value);
 		}
@@ -69,6 +82,7 @@ export function mergeSnapshotValue(
 				remote[key],
 				`${path}/${key}`,
 				issues,
+				resolve,
 			);
 			if (value !== undefined) out[key] = value;
 		}
@@ -105,6 +119,7 @@ export function mergeSnapshotMaps(
 	local: Y.Doc,
 	remote: Y.Doc,
 	names: readonly string[],
+	resolve?: SnapshotResolver,
 ): { doc: Y.Doc; issues: string[] } {
 	const issues: string[] = [];
 	const values = names.map((name) =>
@@ -114,6 +129,7 @@ export function mergeSnapshotMaps(
 			remote.getMap(name).toJSON(),
 			name,
 			issues,
+			resolve,
 		),
 	);
 	const doc = new Y.Doc();

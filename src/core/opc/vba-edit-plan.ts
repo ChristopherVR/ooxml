@@ -5,7 +5,8 @@
 import { type ContentTypes } from './content-types';
 import {
 	buildRelationshipsXml,
-	parseRelationships,
+	parseRelationshipsPart,
+	isRelationshipsItem,
 	relationshipsPartFor,
 	resolvePartPath,
 	type Relationship,
@@ -20,6 +21,7 @@ export type VbaEditNoticeCode =
 	| 'project-replaced'
 	| 'project-removed'
 	| 'signatures-removed'
+	| 'package-signatures-removed'
 	| 'made-macro-enabled'
 	| 'made-macro-free'
 	| 'unreferenced-project-removed'
@@ -94,6 +96,8 @@ const NOTICES: Record<VbaEditNoticeCode, string> = {
 	'project-replaced': 'The VBA project was replaced.',
 	'project-removed': 'The VBA project was removed.',
 	'signatures-removed': 'The VBA project changed, so its digital signatures were removed.',
+	'package-signatures-removed':
+		'Changing VBA invalidated the document signatures. Keep the signed original.',
 	'made-macro-enabled': 'The file type was changed to its macro-enabled form.',
 	'made-macro-free': 'The file type was changed to its form without macros.',
 	'unreferenced-project-removed':
@@ -131,7 +135,7 @@ export class PlanBuilder {
 			this.notices.push({
 				code,
 				diagnostic: `VBA_${code.toUpperCase().replaceAll('-', '_')}`,
-				severity: code === 'signatures-removed' ? 'warning' : 'info',
+				severity: code.endsWith('signatures-removed') ? 'warning' : 'info',
 				message: NOTICES[code],
 			});
 	}
@@ -168,8 +172,10 @@ export class PlanBuilder {
 	}
 	/** Removes an item, its overrides and its relationships part. */
 	remove(item: string): void {
+		if (isRelationshipsItem(item) || partNameKey(item) === '[content_types].xml')
+			throw new Error(`Cannot remove package metadata as a VBA part: ${item}.`);
+		if (this.writes.has(item)) throw new Error(`Conflicting VBA edits to ${item}.`);
 		this.removes.add(item);
-		this.writes.delete(item);
 		this.#dropOverride(item);
 		const rels = this.index.find(relationshipsPartFor(item));
 		if (rels) this.removes.add(rels);
@@ -196,7 +202,7 @@ export class PlanBuilder {
 				: this.removes.has(relsItem)
 					? undefined
 					: await this.reader.text(relsItem);
-		for (const relationship of parseRelationships(xml).values()) {
+		for (const relationship of xml === undefined ? [] : parseRelationshipsPart(xml)) {
 			const target =
 				relationship.mode === 'Internal' ? resolvePartPath(part, relationship.target) : '';
 			if (drop(relationship, target)) changed = true;
@@ -213,12 +219,13 @@ export class PlanBuilder {
 			this.writes.set(relsItem, buildRelationshipsXml(kept));
 		} else if (this.index.find(relsItem)) this.removes.add(relsItem);
 	}
-	/** A new item name in `folder` that no item still in the package takes. */
+	/** Do not reuse a removed project name. Its old relationships may still refer to it. */
 	freeName(folder: string, stem: string, extension: string): string {
 		for (let n = 0; ; n++) {
 			const name = `${folder}${stem}${n || ''}.${extension}`;
 			const existing = this.index.find(name);
-			if (!existing || this.removes.has(existing)) return name;
+			if (!existing && !this.index.find(relationshipsPartFor(name)) && !this.writes.has(name))
+				return name;
 		}
 	}
 }

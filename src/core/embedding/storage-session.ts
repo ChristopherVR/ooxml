@@ -1,4 +1,5 @@
 import { runStorageMerge } from './storage-merge';
+import { documentSaveReason } from './storage';
 import { StorageConflictError } from './versioned-storage';
 import type {
 	VersionedFile,
@@ -81,7 +82,11 @@ export function createStorageSession<F extends VersionedFile>(
 			options?.onSaveProgress?.({ phase: 'checking' });
 			if (client.latest && client.sameContent) {
 				const current = await client.latest(ancestor.file, options);
-				if (client.sameContent(ancestor.file, current)) {
+				if (
+					current.kind === ancestor.file.kind &&
+					documentSaveReason(ancestor.file.name, current.name) !== 'saveAs' &&
+					client.sameContent(ancestor.file, current)
+				) {
 					// Only the revision moved (the service touched the file): retry, nothing to merge.
 					if (rebases >= maxRebases) {
 						conflict = {
@@ -100,7 +105,10 @@ export function createStorageSession<F extends VersionedFile>(
 				}
 			}
 			const remote = await client.read(ancestor.file, options);
-			if (remote.file.kind !== ancestor.file.kind) {
+			if (
+				remote.file.kind !== ancestor.file.kind ||
+				documentSaveReason(ancestor.file.name, remote.file.name) === 'saveAs'
+			) {
 				conflict = {
 					base: clone(ancestor),
 					local: candidate.slice(),
@@ -167,6 +175,17 @@ export function createStorageSession<F extends VersionedFile>(
 		}
 		return result.bytes.slice();
 	}
+	async function writeCopy(
+		bytes?: Uint8Array,
+		name?: string,
+		options?: StorageRequestOptions,
+		keepOriginal = false,
+	) {
+		if (!client.saveCopy) throw new Error('This storage provider does not support saving copies.');
+		const next = await client.saveCopy(base.file, bytes ?? local, name, options);
+		if (!keepOriginal) adopt(next);
+		return clone(next);
+	}
 	const session: StorageSession<F> = {
 		getSnapshot: () => ({
 			file: cloneFile(base.file),
@@ -186,26 +205,25 @@ export function createStorageSession<F extends VersionedFile>(
 		},
 		saveCopy(bytes, name, options) {
 			const snapshot = bytes?.slice();
-			return enqueue(async () => {
-				if (!client.saveCopy)
-					throw new Error('This storage provider does not support saving copies.');
-				const next = await client.saveCopy(base.file, snapshot ?? local, name, options);
-				adopt(next);
-				return clone(next);
-			});
+			return enqueue(() => writeCopy(snapshot, name, options));
 		},
 		storage: {
 			async save(bytes, meta) {
-				settings.validateSave?.(meta, cloneFile(base.file));
-				if (meta.reason === 'saveAs') {
-					const result = await session.saveCopy(bytes, meta.fileName);
-					return { fileName: result.file.name };
-				}
-				const result = await session.save(
-					bytes,
-					meta.onProgress ? { onSaveProgress: meta.onProgress } : undefined,
-				);
-				return { fileName: result.name };
+				const snapshot = bytes.slice();
+				const request = { ...meta };
+				return enqueue(async () => {
+					// A preceding Save As may have changed the provider's current file.
+					const reason = request.keepOriginal
+						? 'saveAs'
+						: documentSaveReason(base.file.name, request.fileName, request.reason);
+					settings.validateSave?.({ ...request, reason }, cloneFile(base.file));
+					const options = request.onProgress ? { onSaveProgress: request.onProgress } : undefined;
+					const file =
+						reason === 'saveAs'
+							? (await writeCopy(snapshot, request.fileName, options, request.keepOriginal)).file
+							: await save(snapshot, options);
+					return { fileName: file.name };
+				});
 			},
 		},
 	};

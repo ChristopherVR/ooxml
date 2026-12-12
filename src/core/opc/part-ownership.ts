@@ -18,6 +18,7 @@ const OWNED_RELATIONSHIP_TYPES: ReadonlySet<string> = new Set([
 	'chartStyle',
 	'package',
 	'oleObject',
+	'activeXControlBinary',
 	'diagramData',
 	'diagramLayout',
 	'diagramQuickStyle',

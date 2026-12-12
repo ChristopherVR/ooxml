@@ -3,6 +3,7 @@
 // columns, and the room left shared out in proportion.
 
 import type { EmailBlock, EmailTableCell } from './html-blocks';
+import { htmlTableGrid, type HtmlGrid } from '../text/html-table-grid';
 import type { LayoutContext } from './layout-blocks';
 import { horizontalFrame, intrinsic, type Intrinsic } from './layout-intrinsic';
 
@@ -10,26 +11,24 @@ export type Table = Extract<EmailBlock, { kind: 'table' }>;
 
 const MAX_COLUMNS = 100;
 
-export interface Grid {
-	columns: number;
-	/** Each row's cells with their first column. */
-	rows: { cell: EmailTableCell; column: number }[][];
-}
+export type Grid = HtmlGrid<EmailTableCell>;
 
 export function grid(table: Table): Grid {
-	let columns = 0;
-	const rows = table.rows.map((row) => {
-		let column = 0;
-		const placed: { cell: EmailTableCell; column: number }[] = [];
-		for (const cell of row.cells) {
-			if (column >= MAX_COLUMNS) break;
-			placed.push({ cell, column });
-			column += Math.min(cell.colSpan, MAX_COLUMNS - column);
-		}
-		columns = Math.max(columns, column);
-		return placed;
+	const cells = table.rows.map((row) => row.cells);
+	const layout = htmlTableGrid(
+		cells,
+		() => 0,
+		(cell) => ({ colSpan: cell.colSpan, rowSpan: cell.rowSpan ?? 1 }),
+		MAX_COLUMNS,
+	);
+	if (layout) return { ...layout, columns: Math.max(1, layout.columns) };
+	// Oversized or malformed spans must not displace the rest of a message.
+	const rows = cells.map((row) => {
+		if (!row.length) return [];
+		const cell = { ...row[0]!, blocks: row.flatMap((item) => item.blocks), colSpan: 1, rowSpan: 1 };
+		return [{ cell, column: 0, colSpan: 1, rowSpan: 1 }];
 	});
-	return { columns: Math.max(columns, 1), rows };
+	return { columns: 1, rows };
 }
 
 export const span = (cell: EmailTableCell, column: number, columns: number) =>

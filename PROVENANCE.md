@@ -1,5 +1,12 @@
 # Provenance
 
+## Visio ShapeSheet references
+
+`src/core/visio/row-reference-names.ts` extracts the section and row aliases
+from `src/core/visio/edit-instance-sheet.ts` in `ChristopherVR/ooxml` at
+`77c4bc842f`. The shared helper takes row attributes directly so stencil edits
+and the read-only ShapeSheet lookup resolve the same names.
+
 ## Word PDF JPEG encoder
 
 `src/core/drawingml/jpeg-wasm/runtime.mjs` embeds libjpeg-turbo 3.2.1
@@ -3350,3 +3357,22 @@ saved files. A new built-in style is saved from this XML so Word reads it as its
 for including Microsoft-authored definitions is the one recorded under "Built-in SmartArt layout
 definitions (2026-10-07)", with the same residual risk; if Microsoft objects, remove the table
 and author the definitions in the repository's own words.
+
+### OfficeArt preset geometry (2026-12-13)
+
+The preset and connector maps in `src/core/drawingml/office-art-presets.ts` come from
+`ChristopherVR/ooxml`, `src/core/pptx/core/ppt/escher/geometry-map.ts` at `77c4bc842f`.
+The shared lookup returns undefined for unknown shape types so Word can report them.
+PowerPoint retains its rectangle fallback.
+
+### Model equality (2026-12-13)
+
+`src/core/opc/model-equality.ts` shares the equality routine from `ChristopherVR/ooxml`,
+`src/core/docx/deep-equal.ts` at `77c4bc842f`, with the binary workbook copy writers.
+The Word entry re-exports the same function.
+
+### Raster picture headers (2026-12-13)
+
+`src/core/drawingml/picture-raster-header.ts` shares the PNG and JPEG reader and authoring limits
+from `ChristopherVR/ooxml`, `src/core/pptx/core/utils/picture-raster-header.ts` at `77c4bc842f`.
+The PowerPoint entry re-exports it. Word uses the same limits for clipboard pictures.

@@ -4,7 +4,7 @@ import { number } from './pdf-svg-style';
 /** Bezier constant for a quarter ellipse. */
 const K = 0.5522847498;
 
-function ellipse(cx: number, cy: number, rx: number, ry: number): string | undefined {
+export function ellipse(cx: number, cy: number, rx: number, ry: number): string | undefined {
 	if (!(rx > 0 && ry > 0)) return undefined;
 	const ox = rx * K,
 		oy = ry * K;

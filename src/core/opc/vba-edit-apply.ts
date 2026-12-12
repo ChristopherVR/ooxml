@@ -2,6 +2,7 @@
  * Applies a VBA package edit to a package held in memory, in JSZip or as ZIP bytes.
  */
 import type JSZip from 'jszip';
+import { decodeXmlPartText } from '../xml/decode';
 import {
 	indexZipArchive,
 	inflateZipEntry,
@@ -10,7 +11,9 @@ import {
 	type ZipArchiveLimits,
 } from './zip-archive';
 import { openZip } from './zip-limits';
-import { planVbaProjectEdit } from './vba-edit';
+import { sameBytes } from './diff-packages';
+import { inspectSignatureParts } from './signature/package';
+import { prepareVbaEdit } from './vba-edit';
 import type { VbaEditOptions, VbaPackageEdit } from './vba-edit-plan';
 import { officeFileExtension } from './vba-content-types';
 import {
@@ -40,35 +43,104 @@ export interface SetVbaProjectOptions extends VbaEditOptions {
 }
 
 /** A reader over package bytes: the archive index when it takes them, else JSZip. */
-async function bytesReader(
+export async function bytesReader(
 	input: Uint8Array,
 	limits: ZipArchiveLimits,
 ): Promise<
-	{ reader: VbaPackageReader; archive: ZipArchiveIndex } | { reader: VbaPackageReader; zip: JSZip }
+	{
+		reader: VbaPackageReader;
+		part(name: string): Uint8Array | undefined | Promise<Uint8Array>;
+	} & ({ archive: ZipArchiveIndex } | { zip: JSZip })
 > {
 	const archive = indexZipArchive(input, limits);
 	if (!archive) {
 		// ZIP64 and other archives the index does not take go through JSZip.
 		const zip = await openZip(input, limits);
-		return { reader: zipPackageReader(zip), zip };
+		return {
+			reader: zipPackageReader(zip),
+			zip,
+			part: (name) => zip.file(name)?.async('uint8array'),
+		};
 	}
-	const decoder = new TextDecoder();
 	let read = 0;
+	const part = (name: string) => {
+		const entry = archive.entries.get(name);
+		if (!entry || entry.directory) return undefined;
+		const bytes = inflateZipEntry(entry, { limits, alreadyRead: read, verifyCrc: true });
+		read += bytes.byteLength;
+		return bytes;
+	};
+	// Macro and package signature inspection share the same bounded XML reads.
+	const metadata = new Map<string, string>();
 	const reader: VbaPackageReader = {
 		names: archive.order.filter((name) => !archive.entries.get(name)?.directory),
 		text(name) {
-			const entry = archive.entries.get(name);
-			if (!entry || entry.directory) return undefined;
-			const bytes = inflateZipEntry(entry, { limits, alreadyRead: read, verifyCrc: true });
-			read += bytes.byteLength;
-			return decoder.decode(bytes);
+			const cached = metadata.get(name);
+			if (cached !== undefined) return cached;
+			const bytes = part(name);
+			if (!bytes) return undefined;
+			const text = decodeXmlPartText(bytes, true);
+			if (name === '[Content_Types].xml' || /\.rels$/i.test(name)) metadata.set(name, text);
+			return text;
 		},
 	};
-	return { reader, archive };
+	return { reader, archive, part };
+}
+
+/** A content-only edit cannot change the Office format or rewrite a VBA project. */
+export async function preservedOfficeExtension(
+	original: Uint8Array,
+	edited: Uint8Array,
+	limits: ZipArchiveLimits = {},
+): Promise<string> {
+	const source = await bytesReader(original, limits);
+	if ((await inspectSignatureParts(source.reader)).hasSignatures && !sameBytes(original, edited))
+		throw new Error('Editing this signed package requires a separate copy to keep its signature.');
+	const target = await bytesReader(edited, limits);
+	const before = await inspectVbaPackage(source.reader);
+	const after = await inspectVbaPackage(target.reader);
+	const extension = requireSameMacroRelationships(before, after);
+	const parts = new Set([...before.relatedParts, ...before.macroSheetParts]);
+	if (before.partName) parts.add(before.partName);
+	for (const name of parts) {
+		const previous = await source.part(name);
+		const next = await target.part(name);
+		if (!previous || !next || !sameBytes(previous, next))
+			throw new Error(
+				'The edit would change macros or their signatures. The original is unchanged.',
+			);
+	}
+	return extension;
+}
+
+/** Edits to document content must leave the destination's project graph intact. */
+export function requireSameMacroRelationships(
+	before: VbaPackageInfo,
+	after: VbaPackageInfo,
+): string {
+	const extension = officeFileExtension(before.mainContentType);
+	if (!extension || extension !== officeFileExtension(after.mainContentType))
+		throw new Error('The edit would change the Office file format. Save a separate copy.');
+	const sameParts = (a: readonly string[], b: readonly string[]) => {
+		const names = new Set(b);
+		return a.length === b.length && a.every((name) => names.has(name));
+	};
+	if (
+		before.suspicious ||
+		after.suspicious ||
+		before.partName !== after.partName ||
+		!sameParts(before.signatureParts, after.signatureParts) ||
+		!sameParts(before.dataParts, after.dataParts) ||
+		!sameParts(before.macroSheetParts, after.macroSheetParts)
+	)
+		throw new Error(
+			'The edit cannot safely preserve the macro relationships. The original is unchanged.',
+		);
+	return extension;
 }
 
 /**
- * {@link planVbaProjectEdit} on package bytes: returns the edited package, copying every entry the
+ * Applies the VBA edit plan to package bytes, copying every entry the
  * plan does not touch without recompressing it.
  */
 export async function setVbaProjectInPackage(
@@ -76,8 +148,17 @@ export async function setVbaProjectInPackage(
 	project: Uint8Array | null,
 	options: SetVbaProjectOptions = {},
 ): Promise<{ bytes: Uint8Array; edit: VbaPackageEdit }> {
-	const source = await bytesReader(input, options.zip ?? {});
-	const edit = await planVbaProjectEdit(source.reader, project, options);
+	const plan = prepareVbaEdit(project, options);
+	const source = await bytesReader(new Uint8Array(input), { ...options.zip });
+	return editVbaSnapshot(source, plan);
+}
+
+/** The model saver has already inspected this snapshot and checked its project identity. */
+export async function editVbaSnapshot(
+	source: Awaited<ReturnType<typeof bytesReader>>,
+	plan: ReturnType<typeof prepareVbaEdit>,
+): Promise<{ bytes: Uint8Array; edit: VbaPackageEdit }> {
+	const edit = await plan(source.reader);
 	if ('zip' in source) {
 		applyVbaEditToZip(source.zip, edit);
 		const bytes = await source.zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });

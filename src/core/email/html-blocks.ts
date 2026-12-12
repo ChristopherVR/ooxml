@@ -71,6 +71,8 @@ export interface EmailParagraph extends EmailBlockSpacing {
 export interface EmailTableCell {
 	blocks: EmailBlock[];
 	colSpan: number;
+	/** Rows occupied, including this one. Limited to the source row group. */
+	rowSpan?: number;
 	style: EmailBoxStyle;
 	valign: 'top' | 'middle' | 'bottom';
 	/** The minimum height, in points. */

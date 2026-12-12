@@ -13,6 +13,38 @@
  */
 
 import { partNameKey } from '../part-names';
+import { DIGITAL_SIGNATURE_ORIGIN_REL_TYPE, DIGITAL_SIGNATURE_REL_TYPE } from './constants';
+
+const signatureTypes = new Set([
+	'application/vnd.openxmlformats-package.digital-signature-origin',
+	'application/vnd.openxmlformats-package.digital-signature-xmlsignature+xml',
+	'application/vnd.openxmlformats-package.digital-signature-certificate',
+]);
+
+export function isSignatureContentType(type: string): boolean {
+	return signatureTypes.has(type.trim().toLowerCase());
+}
+
+export function isSignatureRelationship(type: string): boolean {
+	return (
+		type === DIGITAL_SIGNATURE_ORIGIN_REL_TYPE ||
+		type === DIGITAL_SIGNATURE_REL_TYPE ||
+		type ===
+			'http://schemas.openxmlformats.org/package/2006/relationships/digital-signature/certificate'
+	);
+}
+
+/** An origin alone warrants protecting the source, even when no signature can be verified. */
+export function hasSignatureMetadata(
+	paths: Iterable<string>,
+	types: Iterable<string>,
+	relationships: Iterable<{ type: string }>,
+): boolean {
+	for (const rel of relationships) if (isSignatureRelationship(rel.type)) return true;
+	for (const type of types) if (isSignatureContentType(type)) return true;
+	for (const path of paths) if (isSignaturePart(path)) return true;
+	return false;
+}
 
 /** Result of signature detection. */
 export interface SignatureDetectionResult {

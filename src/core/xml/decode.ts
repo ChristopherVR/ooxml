@@ -45,11 +45,11 @@ const DECLARATION_WINDOW = 1024;
  * names is rewritten to `UTF-8`: the text is saved as UTF-8, and a declaration that still named
  * UTF-16 would make the saved part malformed.
  */
-export function decodeXmlPartText(bytes: Uint8Array): string {
+export function decodeXmlPartText(bytes: Uint8Array, fatal = false): string {
 	const encoding = xmlEncodingOf(bytes);
-	if (encoding === 'utf-8') return decodeUtf8KeepingBom(bytes);
-	const text =
-		encoding === 'utf-16le' ? decodeUtf16LeReplacing(bytes) : decodeUtf16BeReplacing(bytes);
+	if (encoding === 'utf-8')
+		return fatal ? decodeXmlBytesStrict(bytes) : decodeUtf8KeepingBom(bytes);
+	const text = decodeXmlBytes(bytes, { fatal });
 	// Only a declaration at the very start names the encoding, so the rewrite reads a bounded
 	// prefix: a regular expression over a long malformed prolog would be slow.
 	const head = text.slice(0, DECLARATION_WINDOW);

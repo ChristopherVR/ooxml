@@ -12,6 +12,7 @@ export * from './safe-href';
 export * from './safe-resource-url';
 export * from './picture-url';
 export * from './embedded-packages';
+export { officePackageKind } from './office-file-kind';
 export * from './properties/index';
 export * as signature from './signature/index';
 export * from './zip-limits';

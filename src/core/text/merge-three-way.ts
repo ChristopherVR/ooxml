@@ -8,7 +8,12 @@ interface Edit {
 }
 
 /** Combine non-overlapping changes against one shared ancestor, without inventing edit history. */
-export function mergeTextThreeWay(base: string, local: string, remote: string): TextMergeResult {
+export function mergeTextThreeWay(
+	base: string,
+	local: string,
+	remote: string,
+	options: { rejectInsertionTies?: boolean } = {},
+): TextMergeResult {
 	if (local === remote || base === remote) return { status: 'merged', text: local };
 	if (base === local) return { status: 'merged', text: remote };
 	if (Math.max(base.length, local.length, remote.length) > 1_000_000)
@@ -30,7 +35,8 @@ export function mergeTextThreeWay(base: string, local: string, remote: string): 
 		if (
 			edits.some((edit) => {
 				// Concurrent insertions both survive; a deterministic text order breaks snapshot ties.
-				if (edit.start === edit.end && next.start === next.end) return false;
+				if (edit.start === edit.end && next.start === next.end)
+					return options.rejectInsertionTies === true && edit.start === next.start;
 				if (edit.start === edit.end) return edit.start > next.start && edit.start < next.end;
 				if (next.start === next.end) return next.start > edit.start && next.start < edit.end;
 				return edit.start < next.end && next.start < edit.end;

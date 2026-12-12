@@ -91,21 +91,24 @@ export function resolveChartGradient(
 	};
 }
 
+export function svgGradientStops(fill: ChartGradientFill): ChartSvgGradientStop[] {
+	const sourceStops = sortGradientStops(fill.stops).map((stop) => ({
+		offset: Math.min(Math.max(stop.position / 100, 0), 1),
+		color: stop.color,
+		...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}),
+	}));
+	return fill.interpolation === 'sigma-gamma22'
+		? (sigmaGradientStops(sourceStops) ?? sourceStops)
+		: sourceStops;
+}
+
 /** Extracted from PowerPoint's COM-verified chart gradient painter. */
 export function buildChartGradientDef(
 	id: string,
 	fill: ChartGradientFill,
 	bounds?: ChartGradientBounds,
 ): ChartSvgGradientDef {
-	const sourceStops = sortGradientStops(fill.stops).map((stop) => ({
-		offset: Math.min(Math.max(stop.position / 100, 0), 1),
-		color: stop.color,
-		...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}),
-	}));
-	const stops =
-		fill.interpolation === 'sigma-gamma22'
-			? (sigmaGradientStops(sourceStops) ?? sourceStops)
-			: sourceStops;
+	const stops = svgGradientStops(fill);
 	if (
 		fill.type === 'radial' &&
 		(fill.path === 'rect' || (fill.path === 'shape' && bounds?.shape === 'rect'))

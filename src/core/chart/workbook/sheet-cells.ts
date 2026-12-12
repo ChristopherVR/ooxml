@@ -11,6 +11,8 @@
  */
 import { buildXml, elements, parseXml, type XmlDocument, type XmlElement } from '../../xml/index';
 import { formatCellAddress, parseCellAddress } from './cellref';
+import { decodeXstring, encodeXstring } from '../../xml/xstring';
+import { isErrorCode } from '../../xlsx/model';
 
 /** One resolved cell write: a concrete "A1"-style ref plus its new value. */
 export interface ChartCellWrite {
@@ -103,10 +105,14 @@ function ensureCell(sheet: SheetIndex, ref: string): XmlElement | undefined {
 	return cell;
 }
 
-/** The text of an `inlineStr` cell (`<is><t>...</t></is>`), if any. */
-function inlineText(cell: XmlElement): string | undefined {
-	const text = childNamed(childNamed(cell, 'is'), 't');
-	return text ? (text.textContent ?? '') : undefined;
+/** Each run is an independent ST_Xstring. Exclude phonetic annotations. */
+export function stringItemText(item: XmlElement | undefined): string | undefined {
+	if (!item) return;
+	const text = childNamed(item, 't');
+	if (text) return decodeXstring(text.textContent ?? '');
+	return childrenNamed(item, 'r')
+		.map((run) => decodeXstring(childNamed(run, 't')?.textContent ?? ''))
+		.join('');
 }
 
 /**
@@ -123,19 +129,16 @@ function holds(
 	const current = childNamed(cell, 'v')?.textContent ?? undefined;
 	if (value === '') return current === undefined && !childNamed(cell, 'is');
 	if (isNumeric) {
-		if (isCellError(value)) return type === 'e' && current === value;
+		if (isErrorCode(value)) return type === 'e' && current === value;
 		if (type !== 'n' || current === undefined) return false;
 		const before = Number.parseFloat(current);
 		const after = Number.parseFloat(value);
 		return Number.isFinite(before) && Number.isFinite(after) ? before === after : current === value;
 	}
 	if (type === 's') return sharedStrings[Number(childNamed(cell, 'v')?.textContent)] === value;
-	if (type === 'str') return childNamed(cell, 'v')?.textContent === value;
-	return type === 'inlineStr' && inlineText(cell) === value;
+	if (type === 'str') return current !== undefined && decodeXstring(current) === value;
+	return type === 'inlineStr' && stringItemText(childNamed(cell, 'is')) === value;
 }
-
-/** A worksheet error (`#N/A`), which a numeric chart cache holds as its text. */
-const isCellError = (value: string) => value.startsWith('#');
 
 /** Overwrite a cell's type and value to hold `value`, dropping any prior value shape. */
 function writeCell(cell: XmlElement, isNumeric: boolean, value: string): void {
@@ -146,7 +149,7 @@ function writeCell(cell: XmlElement, isNumeric: boolean, value: string): void {
 	// A blank point empties the cell, as Excel stores a cleared cell.
 	if (value === '') return;
 	if (isNumeric) {
-		if (isCellError(value)) cell.setAttribute('t', 'e');
+		if (isErrorCode(value)) cell.setAttribute('t', 'e');
 		const v = create(cell, 'v');
 		v.textContent = value;
 		cell.appendChild(v);
@@ -159,7 +162,7 @@ function writeCell(cell: XmlElement, isNumeric: boolean, value: string): void {
 	const is = create(cell, 'is');
 	const t = create(is, 't');
 	t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
-	t.textContent = value;
+	t.textContent = encodeXstring(value, { carriageReturn: true });
 	is.appendChild(t);
 	cell.appendChild(is);
 }
@@ -245,112 +248,4 @@ export function restoreWorksheetCells(
 		restored.push(change.ref);
 	}
 	return restored;
-}
-
-/**
- * Shifts worksheet rows upward when rows are removed via chart Edit Data.
- *
- * Removes the rows listed in `removedRows` (0-based offsets from `startRow`), shifts surviving
- * rows upward by the number of deleted rows before them, updating row numbers and cell references
- * (`<c r="...">`) while preserving formulas, formatting, text, and cells outside the chart's range.
- * Clears and removes vacated trailing rows.
- *
- * @param doc The parsed worksheet XML document.
- * @param startRow The 1-based worksheet row number where data rows start.
- * @param removedRows 0-based indices of removed rows relative to `startRow`.
- * @param totalRowsBefore The total number of data rows before removal.
- * @returns Whether any row was shifted or removed.
- */
-export function shiftWorksheetRows(
-	doc: XmlDocument,
-	startRow: number,
-	removedRows: readonly number[],
-	totalRowsBefore: number,
-): boolean {
-	if (removedRows.length === 0 || totalRowsBefore <= 0) return false;
-	const sheetData = worksheetData(doc);
-	if (!sheetData) return false;
-
-	const endRowBefore = startRow + totalRowsBefore - 1;
-	const removedRowSet = new Set(removedRows.map((r) => startRow + r));
-	const removedSorted = [...removedRowSet].sort((a, b) => a - b);
-
-	const rowElements = childrenNamed(sheetData, 'row');
-	let changed = false;
-
-	for (const row of rowElements) {
-		const rowNumAttr = row.getAttribute('r');
-		if (!rowNumAttr) continue;
-		const rowNum = Number(rowNumAttr);
-		if (rowNum < startRow || rowNum > endRowBefore) continue;
-
-		if (removedRowSet.has(rowNum)) {
-			row.parentNode?.removeChild(row);
-			changed = true;
-			continue;
-		}
-
-		let shift = 0;
-		for (const rem of removedSorted) {
-			if (rem < rowNum) shift++;
-			else break;
-		}
-
-		if (shift > 0) {
-			const newRowNum = rowNum - shift;
-			row.setAttribute('r', String(newRowNum));
-			row.removeAttribute('spans');
-			for (const cell of childrenNamed(row, 'c')) {
-				const ref = cell.getAttribute('r');
-				if (!ref) continue;
-				const addr = parseCellAddress(ref);
-				if (!addr) continue;
-				cell.setAttribute('r', formatCellAddress({ col: addr.col, row: newRowNum - 1 }));
-			}
-			changed = true;
-		}
-	}
-
-	const endRowAfter = endRowBefore - removedRowSet.size;
-	for (const row of childrenNamed(sheetData, 'row')) {
-		const rowNum = Number(row.getAttribute('r'));
-		if (rowNum > endRowAfter && rowNum <= endRowBefore) {
-			row.parentNode?.removeChild(row);
-			changed = true;
-		}
-	}
-
-	return changed;
-}
-
-/**
- * Clears all cells in columns between `startCol` and `endCol` (inclusive, 0-based).
- * If `startRow` and `endRow` are provided (1-based), only cells within those rows are cleared.
- */
-export function clearWorksheetColumns(
-	doc: XmlDocument,
-	startCol: number,
-	endCol: number,
-	startRow?: number,
-	endRow?: number,
-): boolean {
-	const sheetData = worksheetData(doc);
-	if (!sheetData) return false;
-	let changed = false;
-	for (const row of childrenNamed(sheetData, 'row')) {
-		const rowNum = Number(row.getAttribute('r'));
-		if (startRow !== undefined && rowNum < startRow) continue;
-		if (endRow !== undefined && rowNum > endRow) continue;
-		for (const cell of childrenNamed(row, 'c')) {
-			const ref = cell.getAttribute('r');
-			if (!ref) continue;
-			const addr = parseCellAddress(ref);
-			if (addr && addr.col >= startCol && addr.col <= endCol) {
-				row.removeChild(cell);
-				changed = true;
-			}
-		}
-		row.removeAttribute('spans');
-	}
-	return changed;
 }

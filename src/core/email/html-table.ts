@@ -9,6 +9,7 @@ import type { EmailBlock, EmailTableCell, EmailTableRow } from './html-blocks';
 import { boxStyle, spacing, type FlowContext } from './html-flow-style';
 import { elementDeclarations, type Declarations } from './html-style';
 import type { HtmlElement, HtmlNode } from './html-tree';
+import { htmlSpan } from '../text/html-table-grid';
 
 export const EMAIL_TABLE_LIMITS = {
 	maxRows: 5000,
@@ -25,6 +26,7 @@ const blank = (node: HtmlNode) => typeof node === 'string' && !node.trim();
 
 interface RowSource {
 	row?: HtmlElement;
+	group: number;
 	nodes: HtmlNode[];
 }
 
@@ -33,22 +35,25 @@ function rowSources(table: HtmlElement): { rows: RowSource[]; caption: HtmlNode[
 	const rows: RowSource[] = [];
 	const caption: HtmlNode[] = [];
 	let loose: RowSource | undefined;
+	let group = 0;
 	const add = (node: HtmlNode) => {
 		if (blank(node)) return;
 		if (typeof node !== 'string' && node.name === 'tr') {
 			loose = undefined;
-			rows.push({ row: node, nodes: node.children });
+			rows.push({ row: node, nodes: node.children, group });
 		} else if (typeof node !== 'string' && (node.name === 'colgroup' || node.name === 'col')) {
 			// Column elements carry no content.
 		} else {
-			if (!loose) rows.push((loose = { nodes: [] }));
+			if (!loose) rows.push((loose = { nodes: [], group }));
 			loose.nodes.push(node);
 		}
 	};
 	for (const child of table.children) {
 		if (typeof child !== 'string' && ROW_GROUPS.has(child.name)) {
 			loose = undefined;
+			group++;
 			for (const grand of child.children) add(grand);
+			group++;
 			loose = undefined;
 		} else if (typeof child !== 'string' && child.name === 'caption') caption.push(child);
 		else add(child);
@@ -87,9 +92,23 @@ export function emailTable(
 			cellExtra.push(['border', '1px inset #808080']);
 		const spacingAttr = cssLength(node.attrs.get('cellspacing') ?? '2') ?? 1.5;
 		const rows: EmailTableRow[] = [];
+		const groups: number[] = [];
 		for (const source of sources.slice(0, EMAIL_TABLE_LIMITS.maxRows)) {
 			const row = tableRow(source, text, cellExtra, context, blocksOf);
-			if (row) rows.push(row);
+			if (row) {
+				rows.push(row);
+				groups.push(source.group);
+			}
+		}
+		let end = rows.length;
+		for (let index = rows.length - 1; index >= 0; index--) {
+			if (groups[index] !== groups[index + 1]) end = index + 1;
+			for (const cell of rows[index]!.cells) {
+				if (cell.rowSpan === undefined) continue;
+				const count = Math.min(cell.rowSpan || end - index, end - index);
+				if (count > 1) cell.rowSpan = count;
+				else delete cell.rowSpan;
+			}
 		}
 		if (sources.length > EMAIL_TABLE_LIMITS.maxRows)
 			context.simplified.add(`Rows past ${EMAIL_TABLE_LIMITS.maxRows} in a table are not printed.`);
@@ -153,15 +172,13 @@ function tableRow(
 		);
 		if (box.hidden) continue;
 		context.cells++;
-		const span = Number.parseInt(node.attrs.get('colspan') ?? '1', 10);
-		if (Number(node.attrs.get('rowspan') ?? '1') > 1)
-			context.simplified.add('Cells that span rows are printed one row high.');
+		const span = htmlSpan(node.attrs.get('colspan'), EMAIL_TABLE_LIMITS.maxColumns);
+		const rowSpan = htmlSpan(node.attrs.get('rowspan'), EMAIL_TABLE_LIMITS.maxRows, true);
 		const style = boxStyle(box, cellText) ?? {};
 		const cell: EmailTableCell = {
 			blocks: blocksOf(node.children, cellText, context),
-			colSpan: Number.isFinite(span)
-				? Math.min(Math.max(span, 1), EMAIL_TABLE_LIMITS.maxColumns)
-				: 1,
+			colSpan: span,
+			...(rowSpan !== 1 && { rowSpan }),
 			style: {
 				...(style.background && { background: style.background }),
 				...(style.borders && { borders: style.borders }),
@@ -176,7 +193,7 @@ function tableRow(
 		else cells.push(cell);
 	}
 	addLoose();
-	if (!cells.length) return undefined;
+	if (!cells.length && !source.row) return undefined;
 	return {
 		cells,
 		...(rowBox?.background && { background: rowBox.background }),

@@ -90,6 +90,12 @@ export function parseRelationshipsPart(xml: string): Relationship[] {
 /** Whether a stored item is read as a relationships part. */
 export const isRelationshipsItem = (name: string): boolean => partNameKey(name).endsWith('.rels');
 
+/** The source of a relationships item (`ppt/_rels/a.xml.rels` is `ppt/a.xml`, the root ''). */
+export function relationshipSource(relsItem: string): string | undefined {
+	const match = /^(.*\/)?_rels\/([^/]*)\.rels$/iu.exec(relsItem);
+	return match ? `${match[1] ?? ''}${match[2]}` : undefined;
+}
+
 // A function declaration, not a `const` arrow: a bundle that wraps this module in a lazy initialiser
 // (the SmartArt entry does, through its import cycle) hoists the declarations but can drop the
 // `const` assignment, leaving `escapeAttr` undefined when `buildRelationshipsXml` runs.

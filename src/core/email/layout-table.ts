@@ -1,6 +1,6 @@
 // Tables as rows of cells, laid out the way a browser's automatic table layout does in
 // outline: fixed cell widths (`width`, percentages), then content widths, spans shared across
-// their columns; the table fits its column unless its own width says less. Each row is one slice
+// their columns; the table fits its column unless its own width says less. Connected rows share a slice
 // (cut between lines only when taller than a page), carrying the table's background and borders.
 
 import { layoutBlocks, type LayoutContext } from './layout-blocks';
@@ -83,9 +83,9 @@ export function layoutTable(
 	const slices: Slice[] = [];
 	const head = (top?.width ?? 0) + padTop;
 	if (head > 0) slices.push({ height: head, ops: tableFrame(head, true, false) });
-	table.rows.forEach((row, index) => {
+	const measured = table.rows.map((row, index) => {
 		const rowFill = context.backgrounds ? row.background : undefined;
-		const cells = layout.rows[index]!.map(({ cell, column }) => {
+		const cells = layout.rows[index]!.map(({ cell, column, rowSpan }) => {
 			const count = span(cell, column, layout.columns);
 			const cellX = columnX[column]!;
 			const cellWidth =
@@ -106,6 +106,7 @@ export function layoutTable(
 				cell.height ?? 0,
 			);
 			return {
+				rowSpan,
 				cell,
 				cellX,
 				cellWidth,
@@ -116,69 +117,98 @@ export function layoutTable(
 				extra: inset(2) + cBottom,
 			};
 		});
-		const rowHeight = Math.max(row.height ?? 0, ...cells.map((cell) => cell.height), 0);
-		const ops: Op[] = [...tableFrame(rowHeight + spacing, false, false)];
-		const y = spacing;
-		if (rowFill && cells.length) {
-			const first = cells[0]!;
-			const last = cells.at(-1)!;
-			ops.push({
-				kind: 'rect',
-				x: first.cellX,
-				y,
-				w: last.cellX + last.cellWidth - first.cellX,
-				h: rowHeight,
-				color: rowFill,
-			});
-		}
-		for (const { cell, cellX, cellWidth, content, cellFill, offset, extra } of cells) {
-			if (cellFill)
-				ops.push({ kind: 'rect', x: cellX, y, w: cellWidth, h: rowHeight, color: cellFill });
-			const room = rowHeight - offset - extra - content.height;
-			const shift = cell.valign === 'top' ? 0 : cell.valign === 'bottom' ? room : room / 2;
-			ops.push(...moveOps(content.ops, 0, y + offset + Math.max(0, shift)));
-			const [bTop, bRight, bBottom, bLeft] = cell.style.borders ?? [];
-			const half = (border: { width: number } | undefined) =>
-				table.collapse && border ? border.width / 2 : 0;
-			if (bTop)
-				ops.push({
-					kind: 'rect',
-					x: cellX - half(bLeft),
-					y: y - half(bTop),
-					w: cellWidth + half(bLeft) + half(bRight),
-					h: bTop.width,
-					color: bTop.color,
-				});
-			if (bBottom)
-				ops.push({
-					kind: 'rect',
-					x: cellX - half(bLeft),
-					y: y + rowHeight - bBottom.width + half(bBottom),
-					w: cellWidth + half(bLeft) + half(bRight),
-					h: bBottom.width,
-					color: bBottom.color,
-				});
-			if (bLeft)
-				ops.push({
-					kind: 'rect',
-					x: cellX - half(bLeft),
-					y,
-					w: bLeft.width,
-					h: rowHeight,
-					color: bLeft.color,
-				});
-			if (bRight)
-				ops.push({
-					kind: 'rect',
-					x: cellX + cellWidth - bRight.width + half(bRight),
-					y,
-					w: bRight.width,
-					h: rowHeight,
-					color: bRight.color,
-				});
-		}
-		slices.push({ height: rowHeight + spacing, ops });
+		const heights = cells.map((cell) => (cell.rowSpan === 1 ? cell.height : 0));
+		return { cells, rowFill, height: Math.max(row.height ?? 0, ...heights, 0) };
 	});
+	// A tall cell contributes only the space that ordinary cells and the gaps
+	// between rows do not already provide. Never shrink a row sized by another span.
+	for (const [index, row] of measured.entries()) {
+		for (const cell of row.cells) {
+			if (cell.rowSpan === 1) continue;
+			const end = index + cell.rowSpan;
+			let room = spacing * (cell.rowSpan - 1);
+			for (let r = index; r < end; r++) room += measured[r]!.height;
+			if (room >= cell.height) continue;
+			const add = (cell.height - room) / cell.rowSpan;
+			for (let r = index; r < end; r++) measured[r]!.height += add;
+		}
+	}
+	const starts = [0];
+	for (const row of measured) starts.push(starts.at(-1)! + row.height + spacing);
+	for (let first = 0; first < measured.length;) {
+		let end = first + 1;
+		for (let r = first; r < end; r++)
+			for (const cell of measured[r]!.cells) end = Math.max(end, r + cell.rowSpan);
+		const height = starts[end]! - starts[first]!;
+		const ops: Op[] = tableFrame(height, false, false);
+		// Paint all row backgrounds before any spanning foreground.
+		for (let r = first; r < end; r++) {
+			const { rowFill, height: h } = measured[r]!;
+			if (rowFill)
+				ops.push({
+					kind: 'rect',
+					x: columnX[0]!,
+					y: starts[r]! - starts[first]! + spacing,
+					w: at - spacing - columnX[0]!,
+					h,
+					color: rowFill,
+				});
+		}
+		for (let r = first; r < end; r++) {
+			const y = starts[r]! - starts[first]! + spacing;
+			for (const { cell, cellX, cellWidth, content, cellFill, offset, extra, rowSpan } of measured[
+				r
+			]!.cells) {
+				const rowHeight = starts[r + rowSpan]! - starts[r]! - spacing;
+				if (cellFill)
+					ops.push({ kind: 'rect', x: cellX, y, w: cellWidth, h: rowHeight, color: cellFill });
+				const room = rowHeight - offset - extra - content.height;
+				const shift = cell.valign === 'top' ? 0 : cell.valign === 'bottom' ? room : room / 2;
+				ops.push(...moveOps(content.ops, 0, y + offset + Math.max(0, shift)));
+				const [bTop, bRight, bBottom, bLeft] = cell.style.borders ?? [];
+				const half = (border: { width: number } | undefined) =>
+					table.collapse && border ? border.width / 2 : 0;
+				if (bTop)
+					ops.push({
+						kind: 'rect',
+						x: cellX - half(bLeft),
+						y: y - half(bTop),
+						w: cellWidth + half(bLeft) + half(bRight),
+						h: bTop.width,
+						color: bTop.color,
+					});
+				if (bBottom)
+					ops.push({
+						kind: 'rect',
+						x: cellX - half(bLeft),
+						y: y + rowHeight - bBottom.width + half(bBottom),
+						w: cellWidth + half(bLeft) + half(bRight),
+						h: bBottom.width,
+						color: bBottom.color,
+					});
+				if (bLeft)
+					ops.push({
+						kind: 'rect',
+						x: cellX - half(bLeft),
+						y,
+						w: bLeft.width,
+						h: rowHeight,
+						color: bLeft.color,
+					});
+				if (bRight)
+					ops.push({
+						kind: 'rect',
+						x: cellX + cellWidth - bRight.width + half(bRight),
+						y,
+						w: bRight.width,
+						h: rowHeight,
+						color: bRight.color,
+					});
+			}
+		}
+		slices.push({ height, ops });
+		first = end;
+	}
 	const foot = spacing + (bottom?.width ?? 0) + padBottom;
 	if (foot > 0) slices.push({ height: foot, ops: tableFrame(foot, false, true) });
 	return slices;

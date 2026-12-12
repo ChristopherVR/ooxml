@@ -1,5 +1,7 @@
 import { mergeXmlThreeWay } from '../xml/merge-three-way';
+import { decodeXmlPartText } from '../xml/decode';
 import { openZip } from './zip-limits';
+import { isSignaturePart } from './signature/detection';
 import { parseRelationships, resolvePartPath } from './relationships';
 
 export type SnapshotMergeResult =
@@ -21,7 +23,6 @@ const equal = (a: Uint8Array | undefined, b: Uint8Array | undefined) =>
 	a === b ||
 	Boolean(a && b && a.length === b.length && a.every((value, index) => value === b[index]));
 const CORE_PROPERTIES = 'http://schemas.openxmlformats.org/package/2006/metadata/core-properties';
-const decoder = new TextDecoder('utf-8', { fatal: true });
 const encoder = new TextEncoder();
 
 function mergeManifest(input: PartMergeInput): PartMergeResult | undefined {
@@ -31,9 +32,9 @@ function mergeManifest(input: PartMergeInput): PartMergeResult | undefined {
 		return undefined;
 	try {
 		const result = mergeXmlThreeWay(
-			decoder.decode(base),
-			decoder.decode(local),
-			decoder.decode(remote),
+			decodeXmlPartText(base, true),
+			decodeXmlPartText(local, true),
+			decodeXmlPartText(remote, true),
 			{
 				keyElement: (element, parent) => {
 					// Core properties are an unordered set of singletons (xsd:all), so each is keyed by
@@ -70,6 +71,25 @@ function mergeManifest(input: PartMergeInput): PartMergeResult | undefined {
 	}
 }
 
+/** Return an existing revision intact when there is no divergent edit. A one-sided
+ * downgrade or removal of macro parts still needs an explicit recovery decision. */
+export async function unchangedBranch(
+	base: Uint8Array,
+	local: Uint8Array,
+	remote: Uint8Array,
+	checkBindings?: (base: Uint8Array, merged: Uint8Array) => Promise<string | undefined>,
+): Promise<SnapshotMergeResult | undefined> {
+	const same = equal(local, remote);
+	const chosen = same || equal(base, remote) ? local : equal(base, local) ? remote : undefined;
+	if (!chosen) return undefined;
+	if (!same || !equal(base, chosen)) {
+		const { macroMergeIssue } = await import('./vba-merge');
+		const issue = await macroMergeIssue(base, base, chosen, chosen, checkBindings);
+		if (issue) return { status: 'unresolved', issues: [issue] };
+	}
+	return { status: 'merged', bytes: Uint8Array.from(chosen) };
+}
+
 /** Three-way OPC part preservation. A product must explicitly resolve any double-edited content. */
 export async function mergeOpcSnapshots(
 	baseBytes: Uint8Array,
@@ -77,9 +97,8 @@ export async function mergeOpcSnapshots(
 	remoteBytes: Uint8Array,
 	options: OpcMergeOptions = {},
 ): Promise<SnapshotMergeResult> {
-	if (equal(localBytes, remoteBytes) || equal(baseBytes, remoteBytes))
-		return { status: 'merged', bytes: localBytes.slice() };
-	if (equal(baseBytes, localBytes)) return { status: 'merged', bytes: remoteBytes.slice() };
+	const existing = await unchangedBranch(baseBytes, localBytes, remoteBytes);
+	if (existing) return existing;
 	try {
 		const [base, local, remote] = await Promise.all([
 			openZip(baseBytes, { label: 'Merge' }),
@@ -93,7 +112,7 @@ export async function mergeOpcSnapshots(
 				),
 			),
 		].sort();
-		if (paths.some((path) => path.startsWith('_xmlsignatures/')))
+		if (paths.some(isSignaturePart))
 			return {
 				status: 'unresolved',
 				issues: ['Signed packages require explicit signature handling before merging'],
@@ -128,7 +147,7 @@ export async function mergeOpcSnapshots(
 			const source =
 				path === '_rels/.rels' ? '' : path.replace(/(^|\/)_rels\/([^/]+)\.rels$/u, '$1$2');
 			for (const relation of parseRelationships(
-				await remote.file(path)!.async('string'),
+				decodeXmlPartText(await remote.file(path)!.async('uint8array'), true),
 			).values()) {
 				if (relation.mode === 'External') continue;
 				const target = resolvePartPath(source, relation.target.split('#')[0] ?? '');
@@ -137,10 +156,10 @@ export async function mergeOpcSnapshots(
 			}
 		}
 		if (issues.length) return { status: 'unresolved', issues };
-		return {
-			status: 'merged',
-			bytes: await remote.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }),
-		};
+		const bytes = await remote.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+		const { macroMergeIssue } = await import('./vba-merge');
+		const issue = await macroMergeIssue(baseBytes, localBytes, remoteBytes, bytes);
+		return issue ? { status: 'unresolved', issues: [issue] } : { status: 'merged', bytes };
 	} catch {
 		return { status: 'unresolved', issues: ['Invalid or oversized Office package'] };
 	}

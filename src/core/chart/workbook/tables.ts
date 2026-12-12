@@ -2,8 +2,7 @@
  * Keeps the Excel tables of a worksheet consistent with cells the chart write-back changed. Word
  * and PowerPoint put a chart's data in a table (`Table1` over `A1:D5`); Excel repairs a table
  * whose column names differ from its header cells, so a renamed series renames its column, and a
- * write that extends the data right or down past the table's edge (an added series or category)
- * grows the table over it, as Excel's own data window does.
+ * structural edit instead gets a new sheet. Never grow an unrelated table by proximity.
  *
  * @module chart/workbook/tables
  */
@@ -11,10 +10,12 @@ import type JSZip from 'jszip';
 import { parseRelationships, relationshipsPartFor, resolvePartPath } from '../../opc/relationships';
 import { buildXml, parseXml, type XmlDocument, type XmlElement } from '../../xml/index';
 import { formatCellAddress, parseCellAddress, type CellAddress } from './cellref';
+import { decodeXstring, encodeXstring } from '../../xml/xstring';
+import { sharedStringItems } from './parts';
 import {
 	childNamed,
 	childrenNamed,
-	clearWorksheetColumns,
+	stringItemText,
 	worksheetData,
 	type ChartCellWrite,
 } from './sheet-cells';
@@ -38,13 +39,6 @@ function parseBox(ref: string | null): Box | undefined {
 
 const formatBox = (box: Box) => `${formatCellAddress(box.start)}:${formatCellAddress(box.end)}`;
 
-/** The furthest index past `end` reached by consecutive written indexes `end + 1, end + 2...`. */
-function grown(end: number, written: ReadonlySet<number>): number {
-	let next = end;
-	while (written.has(next + 1)) next++;
-	return next;
-}
-
 /** The text a cell shows. */
 export function worksheetCellText(
 	doc: XmlDocument,
@@ -54,106 +48,43 @@ export function worksheetCellText(
 	for (const row of childrenNamed(worksheetData(doc), 'row'))
 		for (const cell of childrenNamed(row, 'c')) {
 			if (cell.getAttribute('r') !== ref) continue;
-			const type = cell.getAttribute('t');
-			const value = childNamed(cell, 'v')?.textContent ?? '';
-			if (type === 's') return shared[Number(value)] ?? '';
-			if (type === 'inlineStr') return childNamed(childNamed(cell, 'is'), 't')?.textContent ?? '';
-			return value;
+			return cellText(cell, shared);
 		}
 	return '';
 }
 
-/** Applies the header and size changes to one table part; returns whether it changed. */
-function syncTable(
-	table: XmlElement,
-	doc: XmlDocument,
-	writes: ReadonlyMap<string, string>,
-	shared: readonly string[],
-	meta?: SyncTableMeta,
-): boolean {
-	const initialBox = parseBox(table.getAttribute('ref'));
+/** Display a single literal or cached result without its phonetic guides. */
+export function cellText(cell: XmlElement, shared: readonly string[]): string {
+	const type = cell.getAttribute('t');
+	const value = childNamed(cell, 'v')?.textContent ?? '';
+	if (type === 's') return /^\d+$/.test(value) ? (shared[Number(value)] ?? '') : '';
+	if (type === 'inlineStr') return stringItemText(childNamed(cell, 'is')) ?? '';
+	return type === 'str' ? decodeXstring(value) : value;
+}
+
+/** Only a write to an existing header can change a table. Data cells and
+ * adjacent ranges do not grant permission to resize it or discard columns. */
+function syncTable(table: XmlElement, writes: ReadonlyMap<string, string>): boolean {
+	const box = parseBox(table.getAttribute('ref'));
 	const columns = childNamed(table, 'tableColumns');
-	if (!initialBox || !columns) return false;
-	const box: Box = {
-		start: { col: initialBox.start.col, row: initialBox.start.row },
-		end: { col: initialBox.end.col, row: initialBox.end.row },
-	};
-	let changed = false;
-
-	let list = childrenNamed(columns, 'tableColumn');
-	if (meta?.seriesCount !== undefined) {
-		const targetColumns = 1 + meta.seriesCount;
-		if (list.length > targetColumns) {
-			for (let i = list.length - 1; i >= targetColumns; i--) {
-				const col = list[i];
-				if (col) {
-					columns.removeChild(col);
-					changed = true;
-				}
-			}
-			clearWorksheetColumns(doc, box.start.col + targetColumns, box.start.col + list.length - 1);
-			box.end.col = box.start.col + targetColumns - 1;
-			columns.setAttribute('count', String(targetColumns));
-			list = childrenNamed(columns, 'tableColumn');
-		}
-	}
-
-	if (meta?.removedRowCount !== undefined && meta.removedRowCount > 0) {
-		const newEndRow = Math.max(box.start.row, box.end.row - meta.removedRowCount);
-		if (newEndRow !== box.end.row) {
-			box.end.row = newEndRow;
-			changed = true;
-		}
-	}
-
-	const cells = [...writes.keys()].flatMap((ref) => parseCellAddress(ref) ?? []);
-	const cols = new Set(
-		cells
-			.filter((cell) => cell.row >= box.start.row && cell.row <= box.end.row + 1)
-			.map((cell) => cell.col),
-	);
-	const rows = new Set(
-		cells
-			.filter((cell) => cell.col >= box.start.col && cell.col <= box.end.col + 1)
-			.map((cell) => cell.row),
-	);
-	const next: Box = {
-		start: box.start,
-		end: { col: grown(box.end.col, cols), row: grown(box.end.row, rows) },
-	};
+	if (!box || !columns || table.getAttribute('headerRowCount') === '0') return false;
+	const list = childrenNamed(columns, 'tableColumn');
 	const used = new Set<string>();
-	let id = list.reduce((max, column) => Math.max(max, Number(column.getAttribute('id')) || 0), 0);
-	for (let col = next.start.col; col <= next.end.col; col++) {
-		const ref = formatCellAddress({ col, row: next.start.row });
-		let column = list[col - next.start.col];
-		const header =
-			writes.get(ref) ?? column?.getAttribute('name') ?? worksheetCellText(doc, ref, shared);
-		// An existing column keeps its name (Word names the category column ' ') unless its header
-		// was written; a new column with an empty header gets Excel's ColumnN.
-		let name =
-			header.trim() || (column && !writes.has(ref)) ? header : `Column${col - next.start.col + 1}`;
-		for (let n = 2; used.has(name.toLowerCase()); n++) name = `${header}${n}`;
+	let changed = false;
+	for (const [index, column] of list.entries()) {
+		const col = box.start.col + index;
+		const ref = formatCellAddress({ col, row: box.start.row });
+		const current = decodeXstring(column.getAttribute('name') ?? '');
+		const name = writes.get(ref) ?? current;
+		if (writes.has(ref) && (!name.trim() || name.length > 255))
+			throw new Error('Invalid chart table header.');
+		if (used.has(name.toLowerCase())) throw new Error('Duplicate chart table header.');
 		used.add(name.toLowerCase());
-		if (!column) {
-			column = table.ownerDocument!.createElementNS(
-				table.namespaceURI,
-				columns.prefix ? `${columns.prefix}:tableColumn` : 'tableColumn',
-			);
-			column.setAttribute('id', String(++id));
-			columns.appendChild(column);
+		if (name !== current) {
+			if (col > box.end.col) throw new Error('Chart table columns do not match its range.');
+			column.setAttribute('name', encodeXstring(name, { carriageReturn: true }));
 			changed = true;
 		}
-		if (column.getAttribute('name') !== name) {
-			column.setAttribute('name', name);
-			changed = true;
-		}
-	}
-	if (changed || next.end.col !== initialBox.end.col || next.end.row !== initialBox.end.row) {
-		const ref = formatBox(next);
-		table.setAttribute('ref', ref);
-		childNamed(table, 'autoFilter')?.setAttribute('ref', ref);
-		columns.setAttribute('count', String(childrenNamed(columns, 'tableColumn').length));
-		changed = true;
 	}
 	return changed;
 }
@@ -167,21 +98,20 @@ export async function syncWorksheetTables(
 	sheetPath: string,
 	doc: XmlDocument,
 	writes: readonly ChartCellWrite[],
-	shared: readonly string[],
+	_shared: readonly string[],
 	meta?: SyncTableMeta,
 ): Promise<boolean> {
+	if (meta?.removedRowCount || meta?.seriesCount !== undefined)
+		throw new Error('Structural chart edits need a separate data worksheet.');
 	const values = new Map(writes.map((write) => [write.ref, write.value]));
 	const dimension = childNamed(doc.documentElement ?? undefined, 'dimension');
 	const area = parseBox(dimension?.getAttribute('ref') ?? null);
 	if (dimension && area) {
-		if (meta?.seriesCount !== undefined) {
-			const targetEndCol = area.start.col + meta.seriesCount;
-			if (area.end.col > targetEndCol) area.end.col = targetEndCol;
-		}
-		if (meta?.removedRowCount !== undefined && meta.removedRowCount > 0) {
-			area.end.row = Math.max(area.start.row, area.end.row - meta.removedRowCount);
-		}
 		for (const cell of [...values.keys()].flatMap((ref) => parseCellAddress(ref) ?? [])) {
+			area.start = {
+				col: Math.min(area.start.col, cell.col),
+				row: Math.min(area.start.row, cell.row),
+			};
 			area.end = { col: Math.max(area.end.col, cell.col), row: Math.max(area.end.row, cell.row) };
 		}
 		dimension.setAttribute('ref', formatBox(area));
@@ -195,7 +125,7 @@ export async function syncWorksheetTables(
 		if (!xml) continue;
 		const tableDoc = parseXml(xml, { label: 'Table' });
 		const table = tableDoc.documentElement;
-		if (table && syncTable(table, doc, values, shared, meta)) {
+		if (table && syncTable(table, values)) {
 			zip.file(path, buildXml(tableDoc));
 			changed = true;
 		}
@@ -205,13 +135,5 @@ export async function syncWorksheetTables(
 
 /** The texts of the workbook's shared strings, in index order (rich runs joined). */
 export async function sharedStringTexts(zip: JSZip): Promise<string[]> {
-	const xml = await zip.file('xl/sharedStrings.xml')?.async('string');
-	if (!xml) return [];
-	return childrenNamed(parseXml(xml).documentElement ?? undefined, 'si').map((item) => {
-		const direct = childNamed(item, 't');
-		if (direct) return direct.textContent ?? '';
-		return childrenNamed(item, 'r')
-			.map((run) => childNamed(run, 't')?.textContent ?? '')
-			.join('');
-	});
+	return (await sharedStringItems(zip)).map((item) => stringItemText(item) ?? '');
 }

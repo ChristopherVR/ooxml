@@ -1,4 +1,5 @@
 import { mergeTextThreeWay } from '../text/merge-three-way';
+import { alignSequence } from './merge-sequence';
 import { buildXml, elements, parseXml } from './xml';
 
 export interface XmlMergeOptions {
@@ -6,6 +7,10 @@ export interface XmlMergeOptions {
 	/** Singleton child position; equal positions are mutually exclusive alternatives. */
 	childOrder?: (element: Element, parent: Element) => number | undefined;
 	allowPositional?: (parent: Element) => boolean;
+	/** Permit uniquely anchored insertions and deletions in this positional list. */
+	allowResize?: (parent: Element, child: Element) => boolean;
+	/** A newly added formatting container can combine independent child properties. */
+	propertyGroup?: (element: Element) => boolean;
 	allowText?: (element: Element) => boolean;
 	resolveText?: (base: Element, local: Element, remote: Element) => string | undefined;
 }
@@ -19,6 +24,7 @@ function childrenByKey(
 	parent: Element,
 	options: XmlMergeOptions,
 	repeated: Set<string>,
+	positions: ReadonlyMap<Element, string>,
 ): Map<string, Element> {
 	const result = new Map<string, Element>();
 	const counts = new Map<string, number>();
@@ -29,7 +35,7 @@ function childrenByKey(
 		counts.set(name, index + 1);
 		if (!explicit && repeated.has(name) && !options.allowPositional?.(parent))
 			throw new Error('Ambiguous repeated elements');
-		const key = explicit ? `${name}@${explicit}` : `${name}#${index}`;
+		const key = explicit ? `${name}@${explicit}` : `${name}#${positions.get(child) ?? index}`;
 		if (result.has(key)) throw new Error('Duplicate element identity');
 		result.set(key, child);
 	}
@@ -122,6 +128,8 @@ export function mergeXmlThreeWay(
 					return node;
 				}
 			}
+			if (!b && l && r && tag(l) === tag(r) && options.propertyGroup?.(l))
+				b = base.createElementNS(l.namespaceURI, l.tagName);
 			if (!b || !l || !r || tag(b) !== tag(l) || tag(b) !== tag(r)) {
 				issues.push(`${path}: overlapping structural changes`);
 				return undefined;
@@ -200,30 +208,27 @@ export function mergeXmlThreeWay(
 				}
 				return grouped;
 			});
+			const positions = new Map<Element, string>();
+			const parents = [b, l, r];
 			for (const name of repeated) {
-				const rows = groups.map((group) => group.get(name) ?? []);
-				if (rows.some((row) => row.some((child) => options.keyElement?.(child, b) !== undefined)))
-					continue;
-				if (rows.some((row) => row.length !== rows[0]!.length)) {
-					issues.push(`${path}: unkeyed structural changes`);
+				const rows = groups.map((group, i) =>
+					(group.get(name) ?? []).filter((child) => !options.keyElement?.(child, parents[i]!)),
+				);
+				const sample = rows[0]![0] ?? rows[1]![0] ?? rows[2]![0];
+				if (!sample) continue;
+				const problem = alignSequence(rows, positions, options.allowResize?.(b, sample) === true);
+				if (problem) {
+					issues.push(
+						problem === 'structural'
+							? `${path}: unkeyed structural changes`
+							: `${path}: reordered unkeyed elements`,
+					);
 					return undefined;
 				}
-				const before = rows[0]!.map((child) => buildXml(child));
-				const known = new Set(before);
-				for (const row of rows.slice(1))
-					if (
-						row.some((child, i) => {
-							const value = buildXml(child);
-							return before[i] !== value && known.has(value);
-						})
-					) {
-						issues.push(`${path}: reordered unkeyed elements`);
-						return undefined;
-					}
 			}
 			let maps: Map<string, Element>[];
 			try {
-				maps = [b, l, r].map((parent) => childrenByKey(parent, options, repeated));
+				maps = parents.map((parent) => childrenByKey(parent, options, repeated, positions));
 			} catch {
 				issues.push(`${path}: ambiguous element identities`);
 				return undefined;

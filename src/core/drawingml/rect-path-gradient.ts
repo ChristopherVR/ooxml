@@ -150,7 +150,7 @@ interface Rect100 {
  * this collapses to a single point (the resolved centre), matching this
  * module's previous point-based behaviour for that case.
  */
-function resolveInnerRect(
+export function resolveInnerRect(
 	fillToRect: RectPathGradientFillToRect | undefined,
 	focalPoint: RectPathGradientFocalPoint | undefined,
 ): Rect100 {
@@ -275,24 +275,7 @@ export function buildRectPathGradientExactSvg(
 				`<stop offset="${n(Math.min(Math.max(stop.position, 0), 100) / 100)}" stop-color="${stop.color}"${alpha(stop.opacity, 'stop-opacity')}/>`,
 		)
 		.join('');
-	// Each side: its polygon, then the gradient vector from the inner edge
-	// (stop offset 0) out to the matching box edge (offset 1).
-	const sides = [
-		{ id: 't', pts: [0, 0, 100, 0, right, top, left, top], v: [0, top, 0, 0], size: top },
-		{
-			id: 'b',
-			pts: [0, 100, 100, 100, right, bottom, left, bottom],
-			v: [0, bottom, 0, 100],
-			size: 100 - bottom,
-		},
-		{ id: 'l', pts: [0, 0, left, top, left, bottom, 0, 100], v: [left, 0, 0, 0], size: left },
-		{
-			id: 'r',
-			pts: [100, 0, right, top, right, bottom, 100, 100],
-			v: [right, 0, 100, 0],
-			size: 100 - right,
-		},
-	].filter((side) => side.size > 0.001);
+	const sides = rectPathGradientSides({ left, top, right, bottom });
 	const defs = sides
 		.map(
 			(side) =>
@@ -312,6 +295,38 @@ export function buildRectPathGradientExactSvg(
 			? `<rect x="${n(left)}" y="${n(top)}" width="${n(right - left)}" height="${n(bottom - top)}" fill="${first.color}"${alpha(first.opacity, 'fill-opacity')}/>`
 			: '';
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none" shape-rendering="crispEdges"><defs>${defs}</defs>${polygons}${plateau}</svg>`;
+}
+
+/** Geometry shared by SVG and vector PDF. Coordinates are percentages. */
+export function rectPathGradientSides({
+	left,
+	top,
+	right,
+	bottom,
+}: {
+	left: number;
+	top: number;
+	right: number;
+	bottom: number;
+}) {
+	// Each side: its polygon, then the gradient vector from the inner edge
+	// (stop offset 0) out to the matching box edge (offset 1).
+	return [
+		{ id: 't', pts: [0, 0, 100, 0, right, top, left, top], v: [0, top, 0, 0], size: top },
+		{
+			id: 'b',
+			pts: [0, 100, 100, 100, right, bottom, left, bottom],
+			v: [0, bottom, 0, 100],
+			size: 100 - bottom,
+		},
+		{ id: 'l', pts: [0, 0, left, top, left, bottom, 0, 100], v: [left, 0, 0, 0], size: left },
+		{
+			id: 'r',
+			pts: [100, 0, right, top, right, bottom, 100, 100],
+			v: [right, 0, 100, 0],
+			size: 100 - right,
+		},
+	].filter((side) => side.size > 0.001);
 }
 
 /**

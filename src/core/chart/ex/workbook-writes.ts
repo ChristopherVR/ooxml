@@ -107,7 +107,14 @@ export function chartExSpaceWorkbookWrites(
 	const writes: ChartWorkbookWrite[] = [];
 	for (const { formula, isNumeric, level, cellCount } of levelRanges(space, resolve)) {
 		const cells = chartCacheCellChanges(level, prior.get(formula));
-		if (cells.length || !before) writes.push({ formula, isNumeric, cells, cellCount });
+		if (cells.length || !before)
+			writes.push({
+				formula,
+				isNumeric,
+				cells,
+				cellCount,
+				...(before && !prior.has(formula) && { only: true }),
+			});
 	}
 	const textOf = (tx: ChartExText) => tx.value ?? tx.rich?.text ?? '';
 	const texts = (from: ChartExSpace) => [from.title?.tx, ...from.plotArea.series.map((s) => s.tx)];
@@ -122,11 +129,13 @@ export function chartExSpaceWorkbookWrites(
 			if (r.start.row !== r.end.row || r.start.col !== r.end.col)
 				throw new Error('ChartEx text source must be one cell.');
 			const value = textOf(text);
-			if (before && priorTexts.get(text.formula.formula) === value) continue;
+			const previous = priorTexts.get(text.formula.formula);
+			if (before && previous === value) continue;
 			writes.push({
 				formula: `${quoteChartSheetName(r.sheetName)}!${absolute(r.start.col, r.start.row)}`,
 				isNumeric: false,
-				cells: [{ index: 0, value }],
+				cells: [{ index: 0, value, ...(previous !== undefined && { previous }) }],
+				...(before && previous === undefined && { only: true }),
 				cellCount: 1,
 			});
 		}

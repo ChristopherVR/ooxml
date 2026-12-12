@@ -5,7 +5,7 @@
 import type { ChartSpace } from '../model';
 import type { ChartDataSource } from '../model-series';
 import { formatCellAddress, parseChartFormulaRange } from '../workbook/cellref';
-import { chartSeriesEntries } from './draft';
+import { chartReferences } from '../references';
 
 /** Reads the numbers of a `Sheet!Range` formula, or undefined when any cell is unknown. */
 export type ChartRangeNumbers = (formula: string) => readonly number[] | undefined;
@@ -29,19 +29,9 @@ function cellKeys(formula: string): string[] | undefined {
 }
 
 function sources(space: ChartSpace): ChartDataSource[] {
-	return chartSeriesEntries(space)
-		.flatMap(({ series }) => [
-			...[
-				series.tx?.reference,
-				series.categories,
-				series.values,
-				series.xValues,
-				series.yValues,
-				series.bubbleSizes,
-			],
-			...(series.errorBars ?? []).flatMap((bars) => [bars.plus, bars.minus]),
-		])
-		.filter((source): source is ChartDataSource => !!source?.formula && !!source.cache);
+	return chartReferences(space)
+		.filter(({ source, owner, seriesName }) => !!source.cache && (!owner || seriesName))
+		.map(({ source }) => source);
 }
 
 /**

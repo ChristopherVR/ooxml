@@ -27,8 +27,12 @@ export function chartCacheCellChanges(
 	const after = cellTexts(cache);
 	const prior = cellTexts(before);
 	const cells: ChartWorkbookCell[] = [];
-	for (const [index, value] of after) if (prior.get(index) !== value) cells.push({ index, value });
-	for (const index of prior.keys()) if (!after.has(index)) cells.push({ index, value: '' });
+	for (const [index, value] of after) {
+		const old = prior.get(index);
+		if (old !== value) cells.push({ index, value, ...(before && { previous: old ?? null }) });
+	}
+	for (const [index, previous] of prior)
+		if (!after.has(index)) cells.push({ index, value: '', previous });
 	return cells;
 }
 
@@ -225,8 +229,10 @@ export function chartSpaceWorkbookWrites(
 	before?: ChartSpace,
 ): ChartWorkbookWrite[] {
 	const prior = new Map<string, ChartDataCache>();
+	const references = new Set<string>();
 	for (const series of before ? allSeries(before) : [])
 		for (const source of writableSources(series)) {
+			references.add(source.formula);
 			const start = rangeStart(source.formula);
 			if (!prior.has(start)) prior.set(start, source.cache);
 		}
@@ -253,13 +259,24 @@ export function chartSpaceWorkbookWrites(
 			// A range `before` did not read may hold anything (a series removed and brought back by
 			// undo, data put back on a sheet it had left): the cache is all it holds.
 			const only = before !== undefined && earlier === undefined;
-			if (cells.length || !before || only || (alignment && isDataRowRange) || seriesRemoved)
+			const resized =
+				!!earlier &&
+				(!references.has(formula) || chartCacheCellCount(earlier) !== chartCacheCellCount(cache));
+			if (
+				cells.length ||
+				!before ||
+				only ||
+				resized ||
+				(alignment && isDataRowRange) ||
+				seriesRemoved
+			)
 				writes.push({
 					formula,
 					isNumeric: cache.type === 'number',
 					cells,
 					cellCount: chartCacheCellCount(cache),
 					...(only ? { only } : {}),
+					...(resized ? { resized: true } : {}),
 					...(alignment && isDataRowRange
 						? {
 								removedRows: alignment.removedRows,

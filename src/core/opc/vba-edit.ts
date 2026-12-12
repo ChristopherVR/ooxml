@@ -4,12 +4,15 @@
  * representation. Any change to the project invalidates its signatures, so they are dropped.
  * The project bytes are opaque here; nothing is parsed or run.
  */
-import { buildContentTypesXml } from './content-types';
+import { buildContentTypesXml, contentTypeForPart } from './content-types';
+import { captureVbaOptions, isVbaBuffer, isVbaProjectType } from './vba-sign';
+import { isRelationshipsItem } from './relationships';
 import type { Relationship } from './relationships';
 import { partNameKey } from './part-names';
 import {
 	VBA_CONTENT_TYPES,
 	VBA_RELATIONSHIP_TYPES,
+	isVbaSignatureRelationship,
 	officeMainType,
 	type OfficeMainType,
 } from './vba-content-types';
@@ -24,7 +27,12 @@ import {
 	type VbaEditOptions,
 	type VbaPackageEdit,
 } from './vba-edit-plan';
-import { adoptMainPart, stripForeignProjects } from './vba-edit-package';
+import {
+	adoptMainPart,
+	protectDocumentParts,
+	removeInvalidatedSignatures,
+	stripForeignProjects,
+} from './vba-edit-package';
 import {
 	PackageNameIndex,
 	inspectVbaPackage,
@@ -47,12 +55,41 @@ export async function planVbaProjectEdit(
 	project: Uint8Array | null,
 	options: VbaEditOptions = {},
 ): Promise<VbaPackageEdit> {
+	return prepareVbaEdit(project, options)(reader);
+}
+
+/** Validate before allocating, and detach the replacement buffers before the
+ * first asynchronous package read. Only an explicit null requests removal. */
+export function prepareVbaEdit(project: Uint8Array | null, options: VbaEditOptions) {
+	if (project !== null && (!isVbaBuffer(project) || project.byteLength === 0))
+		throw new TypeError('Supply nonempty VBA project bytes, or null to remove the project.');
 	const maxBytes = options.maxProjectBytes ?? DEFAULT_MAX_PROJECT_BYTES;
 	const data = options.wordVbaData;
 	const dataBytes = typeof data === 'string' ? data.length : (data?.byteLength ?? 0);
-	if ((project && project.byteLength > maxBytes) || dataBytes > maxBytes)
+	if (
+		!Number.isSafeInteger(maxBytes) ||
+		maxBytes < 0 ||
+		(project && project.byteLength > maxBytes) ||
+		dataBytes > maxBytes ||
+		(typeof data === 'string' && new TextEncoder().encode(data).byteLength > maxBytes)
+	)
 		throw new VbaPackageError('project-too-large', `The VBA project is over ${maxBytes} bytes.`);
-	const info = await inspectVbaPackage(reader, options.mainPart);
+	const captured = captureVbaOptions({ ...options, vbaProject: project });
+	return (reader: VbaPackageReader) =>
+		planCapturedEdit(reader, captured.vbaProject, captured.wordVbaData, captured.mainPart);
+}
+
+async function planCapturedEdit(
+	reader: VbaPackageReader,
+	project: Uint8Array | null,
+	data: Uint8Array | string | undefined,
+	mainPart: string | undefined,
+): Promise<VbaPackageEdit> {
+	const info = await inspectVbaPackage(reader, mainPart);
+	for (const name of [info.partName, ...info.relatedParts]) {
+		if (name && (isRelationshipsItem(name) || partNameKey(name) === '[content_types].xml'))
+			throw new Error(`Cannot use package metadata as a VBA part: ${name}.`);
+	}
 	const main = officeMainType(info.mainContentType);
 	// Taking macros out needs no main type: a package Office would not open still loses them.
 	if (project && (!info.mainPart || !main))
@@ -79,6 +116,8 @@ export async function planVbaProjectEdit(
 		plan.writes.set(item, buildContentTypesXml(plan.types));
 	}
 	const extension = officeMainType(mainContentType)?.extension ?? main?.extension;
+	await protectDocumentParts(plan, info.mainPart);
+	await removeInvalidatedSignatures(plan);
 	return {
 		writes: plan.writes,
 		removes: plan.removes,
@@ -109,7 +148,7 @@ async function putProject(
 	const folder = folderOf(mainPart);
 	const item = info.partName ?? plan.freeName(folder, 'vbaProject', 'bin');
 	plan.writes.set(item, project);
-	if (plan.types.defaults.get('bin') !== VBA_CONTENT_TYPES.vbaProject)
+	if (!isVbaProjectType(contentTypeForPart(plan.types, item)))
 		plan.setType(item, VBA_CONTENT_TYPES.vbaProject);
 	const key = partNameKey(item);
 	// A package may hold only one project: any other the main part relates to goes.
@@ -125,7 +164,10 @@ async function putProject(
 	await plan.relink(
 		mainPart,
 		(relationship, target) =>
-			isProjectRelationship(relationship) && (!info.partName || partNameKey(target) !== key),
+			isProjectRelationship(relationship) &&
+			(!info.partName ||
+				partNameKey(target) !== key ||
+				relationship.id !== info.projectRelationshipId),
 		info.partName
 			? []
 			: [
@@ -138,7 +180,15 @@ async function putProject(
 	);
 	plan.notice(info.partName ? 'project-replaced' : 'project-added');
 	const word = main.product === 'word';
-	const kept = info.dataParts[0];
+	// Supplemental data belongs to a specific project. Never borrow another
+	// project's event bindings when consolidating duplicate relationships.
+	const bindings =
+		word && info.partName ? await readPartRelationships(plan.reader, plan.index, item) : [];
+	const binding = bindings.find(
+		({ relationship, target }) =>
+			relationship.type === VBA_RELATIONSHIP_TYPES.wordVbaData && plan.index.find(target),
+	);
+	const kept = binding && plan.index.find(binding.target);
 	const dataItem = word && !kept ? plan.freeName(folder, 'vbaData', 'xml') : undefined;
 	if (dataItem) {
 		plan.writes.set(dataItem, data ?? EMPTY_VBA_DATA);
@@ -146,15 +196,18 @@ async function putProject(
 	} else if (word && kept) {
 		// The data part binds the old project's macros to document events: it is replaced too.
 		plan.writes.set(kept, data ?? EMPTY_VBA_DATA);
+		plan.setType(kept, VBA_CONTENT_TYPES.wordVbaData);
 		if (data === undefined) plan.notice('word-vba-data-reset');
 	}
-	const extras = new Set(info.dataParts.slice(1).map(partNameKey));
-	for (const extra of info.dataParts.slice(1)) plan.remove(extra);
-	// The project keeps its data part; signatures go, since they no longer match the project.
+	for (const extra of info.dataParts) if (extra !== kept) plan.remove(extra);
+	// Preserve unrelated extensions on the project. Only its signatures and superseded
+	// supplemental data relationships are invalidated by the replacement.
 	await plan.relink(
 		item,
-		(relationship, target) =>
-			relationship.type !== VBA_RELATIONSHIP_TYPES.wordVbaData || extras.has(partNameKey(target)),
+		(relationship) =>
+			isVbaSignatureRelationship(relationship.type) ||
+			(relationship.type === VBA_RELATIONSHIP_TYPES.wordVbaData &&
+				relationship.id !== binding?.relationship.id),
 		dataItem
 			? [
 					{
@@ -196,7 +249,7 @@ async function takeProject(
 			inUse.add(key.slice(dot + 1));
 	}
 	for (const [extension, type] of [...plan.types.defaults])
-		if (type === VBA_CONTENT_TYPES.vbaProject && !inUse.has(extension)) {
+		if (isVbaProjectType(type) && !inUse.has(extension)) {
 			plan.types.defaults.delete(extension);
 			plan.typesChanged = true;
 		}

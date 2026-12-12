@@ -17,7 +17,7 @@ export interface DiffOpcPackagesOptions extends ZipLimits {
 	equivalent?(part: string, a: Uint8Array, b: Uint8Array): boolean;
 }
 
-const sameBytes = (a: Uint8Array, b: Uint8Array) =>
+export const sameBytes = (a: Uint8Array, b: Uint8Array) =>
 	a.length === b.length && a.every((value, index) => value === b[index]);
 
 /**

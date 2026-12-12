@@ -5,49 +5,15 @@
 // keeps its source bytes: only reference moves (rows inserted, a sheet renamed) are patched into it,
 // formula by formula, the way the DOM patch path always did; any other edit must be refused by the
 // caller.
-import { NS, buildXml, elements, first, parseXml, type XmlElement } from '../xml/index';
+import { buildXml, parseXml, type XmlElement } from '../xml/index';
 import type { ChartSpace, ChartSpaceParseResult } from './model';
 import { parseChartSpace } from './parse-space';
 import { writeChartSpace, type WriteChartSpaceOptions } from './write-space';
 import { withUnmodelledChartChildren } from './keep-unmodelled';
-import type { ChartDataSource } from './model-series';
+import { chartReferences } from './references';
 import { chartIssuesLostOnWrite } from './lost-on-write';
 
 export { chartIssuesLostOnWrite };
-
-/** Series data sources in a fixed order: name, categories, values, x, y, bubble sizes. */
-const SOURCES = ['tx', 'categories', 'values', 'xValues', 'yValues', 'bubbleSizes'] as const;
-const ELEMENT: Record<(typeof SOURCES)[number], string> = {
-	tx: 'tx',
-	categories: 'cat',
-	values: 'val',
-	xValues: 'xVal',
-	yValues: 'yVal',
-	bubbleSizes: 'bubbleSize',
-};
-
-const sourceOf = (
-	series: ChartSpace['plotArea']['groups'][number]['series'][number],
-	key: (typeof SOURCES)[number],
-): ChartDataSource | undefined => (key === 'tx' ? series.tx?.reference : series[key]);
-
-/** `space` with every series formula replaced by `formula(groupIndex, seriesIndex, key)`. */
-function withFormulas(
-	space: ChartSpace,
-	formula: (g: number, s: number, key: (typeof SOURCES)[number]) => string | undefined,
-): ChartSpace {
-	const copy = structuredClone(space);
-	copy.plotArea.groups.forEach((group, g) =>
-		group.series.forEach((series, s) => {
-			for (const key of SOURCES) {
-				const source = sourceOf(series, key);
-				const next = formula(g, s, key);
-				if (source && next !== undefined) source.formula = next;
-			}
-		}),
-	);
-	return copy;
-}
 
 /** A model as the file states it: how much of a cache a view shows depends on the loader. */
 const stable = (value: unknown): unknown =>
@@ -66,7 +32,7 @@ export const sameChartModel = (a: unknown, b: unknown) =>
 	JSON.stringify(stable(a)) === JSON.stringify(stable(b));
 
 /**
- * `source` with the series formulas of `current` written into its `c:f` elements, when `current`
+ * `source` with the chart formulas of `current` written into its `c:f` elements, when `current`
  * differs from `loaded` (the model of `source`) in those formulas only; `undefined` otherwise (or
  * when nothing changed).
  */
@@ -75,44 +41,25 @@ export function patchChartFormulas(
 	loaded: ChartSpace,
 	current: ChartSpace,
 ): string | undefined {
-	const groupsOf = (space: ChartSpace) => space.plotArea.groups;
-	if (groupsOf(loaded).length !== groupsOf(current).length) return undefined;
-	const formulaAt =
-		(space: ChartSpace) => (g: number, s: number, key: (typeof SOURCES)[number]) => {
-			const series = groupsOf(space)[g]?.series[s];
-			return series ? sourceOf(series, key)?.formula : undefined;
-		};
-	// Only the formulas may differ: give `current` the loaded formulas and compare.
-	if (!sameChartModel(withFormulas(current, formulaAt(loaded)), loaded)) return undefined;
+	const restored = structuredClone(current);
+	const refs = chartReferences(restored);
 	const doc = parseXml(source, { label: 'Chart part' });
-	const plotArea = first(first(doc.documentElement, 'chart', NS.c), 'plotArea', NS.c);
-	const groupElements = plotArea
-		? elements(plotArea).filter(
-				(node) => node.namespaceURI === NS.c && /Chart$/.test(node.localName),
-			)
-		: [];
+	const before = chartReferences(loaded, doc.documentElement);
+	if (refs.length !== before.length) return undefined;
 	let changed = false;
-	groupElements.forEach((groupElement, g) =>
-		elementsNamed(groupElement, 'ser').forEach((ser, s) => {
-			for (const key of SOURCES) {
-				const next = formulaAt(current)(g, s, key);
-				const holder = first(ser, ELEMENT[key], NS.c);
-				const reference = holder && elements(holder).find((node) => /Ref$/.test(node.localName));
-				const f = first(reference, 'f', NS.c);
-				if (f && next !== undefined && f.textContent !== next) {
-					f.textContent = next;
-					changed = true;
-				}
-			}
-		}),
-	);
-	if (!changed) return undefined;
+	for (const [i, { source: prior, node }] of before.entries()) {
+		const next = refs[i]!.source;
+		if (next.formula === prior.formula) continue;
+		// An unmatched move must not leave a part with only some of its references moved.
+		if (!node) return undefined;
+		node.textContent = next.formula!;
+		next.formula = prior.formula!;
+		changed = true;
+	}
+	if (!changed || !sameChartModel(restored, loaded)) return undefined;
 	const declaration = /^<\?xml[^>]*\?>(\r\n|\n)?/.exec(source)?.[0] ?? '';
 	return declaration + buildXml(doc.documentElement);
 }
-
-const elementsNamed = (parent: XmlElement, local: string) =>
-	elements(parent).filter((node) => node.namespaceURI === NS.c && node.localName === local);
 
 export interface ChartXmlSource {
 	text: string;

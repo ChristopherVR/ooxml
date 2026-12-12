@@ -168,16 +168,30 @@ export function htmlClipboardFragment(html: string): string {
 }
 
 /** Index of the `>` closing a tag opened at `from`, honouring quoted attribute values. */
-function tagEnd(html: string, from: number): number {
+function tagEnd(html: string, from: number, picture = false): number {
 	let quote = '';
-	// A start tag longer than this is not markup a clipboard writes; the cap keeps the scan linear.
-	const limit = Math.min(html.length, from + MAX_TAG_LENGTH);
+	let limit = Math.min(html.length, from + MAX_TAG_LENGTH);
 	for (let i = from; i < limit; i++) {
 		const ch = html[i];
 		if (quote) {
 			if (ch === quote) quote = '';
-		} else if (ch === '"' || ch === "'") quote = ch;
-		else if (ch === '>') return i;
+		} else if (ch === '"' || ch === "'") {
+			quote = ch;
+			// Charge a single quoted inline raster separately. Only skip base64,
+			// so an unterminated attribute cannot consume another opening tag.
+			if (!picture) continue;
+			const prefix = /^data:image\/(?:png|jpeg);base64,/i.exec(html.slice(i + 1, i + 25));
+			if (!prefix) continue;
+			picture = false;
+			const start = i + 1 + prefix[0].length;
+			let end = start;
+			while (end < html.length && /[a-zA-Z0-9+/= \t\r\n]/.test(html[end]!)) {
+				if (end - start >= 48 * 1024 * 1024) throw new RangeError('Inline picture is too large.');
+				end++;
+			}
+			limit = Math.min(html.length, limit + end - start);
+			i = end - 1;
+		} else if (ch === '>') return i;
 		else if (ch === '<') return -1;
 	}
 	return -1;
@@ -237,7 +251,9 @@ export function tokenizeHtml(html: string, maxTokens = Number.POSITIVE_INFINITY)
 		}
 		const closing = next === '/';
 		const nameMatch = /^[a-zA-Z][\w:-]{0,63}/.exec(html.slice(i + (closing ? 2 : 1), i + 70));
-		const end = nameMatch ? tagEnd(html, i + 1) : -1;
+		const end = nameMatch
+			? tagEnd(html, i + 1, !closing && nameMatch[0].toLowerCase() === 'img')
+			: -1;
 		if (!nameMatch || end < 0) {
 			text += '<';
 			i += 1;

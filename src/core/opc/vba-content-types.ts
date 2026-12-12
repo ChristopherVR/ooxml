@@ -4,7 +4,7 @@
  * main-part content type of every Office document kind with its macro-enabled and macro-free
  * counterparts (ECMA-376 Part 1, 11.3.10, 12.3.23, 13.3.6). DOM-free and format-neutral.
  */
-import { contentTypeKey } from './vba-sign';
+import { contentTypeKey, VBA_PROJECT_TYPE } from './vba-sign';
 
 export {
 	isMacroRelationshipType,
@@ -35,7 +35,7 @@ export const VBA_RELATIONSHIP_TYPES = {
 
 /** Content types of the VBA project and the parts related to it. */
 export const VBA_CONTENT_TYPES = {
-	vbaProject: 'application/vnd.ms-office.vbaProject',
+	vbaProject: VBA_PROJECT_TYPE,
 	wordVbaData: 'application/vnd.ms-word.vbaData+xml',
 	vbaProjectSignature: 'application/vnd.ms-office.vbaProjectSignature',
 	vbaProjectSignatureAgile: 'application/vnd.ms-office.vbaProjectSignatureAgile',
@@ -210,3 +210,11 @@ export const isMacroEnabledMainType = (contentType: string | undefined): boolean
 /** The file extension (no dot) Office gives a package with this main-part content type. */
 export const officeFileExtension = (contentType: string | undefined): string | undefined =>
 	officeMainType(contentType)?.extension;
+
+/** Resolve an explicitly requested output extension. Input trust always comes from the package. */
+export function officeMainTypeForExtension(extension: string): OfficeMainType | undefined {
+	for (const type of MAIN_TYPES().values()) {
+		if (type.extension === extension) return type;
+	}
+	return undefined;
+}

@@ -4,6 +4,7 @@
  * warning a load shows, the project bytes, and a project change applied to an open package.
  */
 import type JSZip from 'jszip';
+import { decodeXmlPartText } from '../xml/decode';
 import { openZip, type ZipLimits } from './zip-limits';
 import { planVbaProjectEdit } from './vba-edit';
 import { applyVbaEditToZip, setVbaProjectInPackage } from './vba-edit-apply';
@@ -36,6 +37,11 @@ export async function readVbaForLoad(
 ): Promise<VbaLoad> {
 	const vba = vbaDescriptor(await inspectVbaPackage(reader, mainPart));
 	if (!vba) return {};
+	if (vba.suspicion.includes('unresolved-macro-part'))
+		return {
+			vba,
+			warning: `The ${noun} has missing macro or signature parts. Keep the original file and save edits separately.`,
+		};
 	if (vba.suspicious)
 		return {
 			vba,
@@ -44,7 +50,7 @@ export async function readVbaForLoad(
 	if (vba.hasProject)
 		return {
 			vba,
-			warning: `The ${noun} contains VBA macros; they are kept on save but never run.`,
+			warning: `The ${noun} contains VBA macros. They are kept on save and do not run automatically.`,
 		};
 	return { vba };
 }
@@ -83,10 +89,10 @@ export function bytesPackageReader(pkg: {
 }): VbaPackageReader {
 	const names = pkg.paths();
 	const present = new Set(names);
-	const utf8 = new TextDecoder();
 	return {
 		names,
-		text: async (name) => (present.has(name) ? utf8.decode(await pkg.readBytes(name)) : undefined),
+		text: async (name) =>
+			present.has(name) ? decodeXmlPartText(await pkg.readBytes(name), true) : undefined,
 	};
 }
 

@@ -13,15 +13,18 @@ import {
 export function relativePartTarget(basePart: string, targetPart: string): string {
 	const base = basePart.split('/').slice(0, -1);
 	const target = targetPart.split('/');
-	while (base.length > 0 && base[0] === target[0]) {
-		base.shift();
-		target.shift();
-	}
-	return [...base.map(() => '..'), ...target].join('/');
+	let common = 0;
+	while (common < base.length && common < target.length - 1 && base[common] === target[common])
+		common++;
+	return [...base.slice(common).map(() => '..'), ...target.slice(common)].join('/');
 }
 
 /** The first free `<stem><n><extension>` name for a copy of `source`, which `reserved` then holds. */
-function allocatePartName(reserved: Set<string>, source: string): string {
+export function allocatePartName(
+	reserved: Set<string>,
+	source: string,
+	key: (path: string) => string = (path) => path,
+): string {
 	const dot = source.lastIndexOf('.');
 	const extension =
 		dot > source.lastIndexOf('/') && dot < source.length - 1 ? source.slice(dot) : '';
@@ -35,9 +38,9 @@ function allocatePartName(reserved: Set<string>, source: string): string {
 	}
 	const stem = source.slice(0, stemEnd);
 	let index = 1;
-	while (reserved.has(`${stem}${index}${extension}`)) index += 1;
+	while (reserved.has(key(`${stem}${index}${extension}`))) index += 1;
 	const path = `${stem}${index}${extension}`;
-	reserved.add(path);
+	reserved.add(key(path));
 	return path;
 }
 

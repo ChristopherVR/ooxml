@@ -116,6 +116,37 @@ export function pdfPictureResource(
 	return undefined;
 }
 
+/** Convert a decoded raster to PDF colour samples and an optional soft mask. */
+export function pdfRgbaPicture(picture: {
+	width: number;
+	height: number;
+	rgba: Uint8Array | Uint8ClampedArray;
+}): PdfImageResource | undefined {
+	const { width, height, rgba } = picture;
+	if (
+		!Number.isSafeInteger(width) ||
+		!Number.isSafeInteger(height) ||
+		width <= 0 ||
+		height <= 0 ||
+		width > RASTER_IMAGE_LIMITS.maxDimension ||
+		height > RASTER_IMAGE_LIMITS.maxDimension ||
+		width * height > RASTER_IMAGE_LIMITS.maxPixels ||
+		rgba.length !== width * height * 4
+	)
+		return undefined;
+	const rgb = new Uint8Array(width * height * 3);
+	const alpha = new Uint8Array(width * height);
+	let translucent = false;
+	for (let pixel = 0; pixel < width * height; pixel++) {
+		rgb[pixel * 3] = rgba[pixel * 4]!;
+		rgb[pixel * 3 + 1] = rgba[pixel * 4 + 1]!;
+		rgb[pixel * 3 + 2] = rgba[pixel * 4 + 2]!;
+		alpha[pixel] = rgba[pixel * 4 + 3]!;
+		if (alpha[pixel] !== 255) translucent = true;
+	}
+	return { width, height, data: rgb, ...(translucent ? { alpha: { data: alpha } } : {}) };
+}
+
 /** Only embedded raster data is read. External URLs are left to the host. */
 export function pdfDataPictureResource(url: string): PdfImageResource | undefined {
 	const prefix = /^data:image\/(?:png|jpe?g);base64,/i.exec(url);

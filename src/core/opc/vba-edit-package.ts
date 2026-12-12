@@ -5,8 +5,10 @@
  */
 import { contentTypeForPart } from './content-types';
 import { partNameKey } from './part-names';
+import { assertExclusiveTargets } from './part-references';
+import { signatureRemoval } from './signature/package';
 import { RELATIONSHIP_TYPES } from './relationship-types';
-import { isRelationshipsItem } from './relationships';
+import { isRelationshipsItem, relationshipSource } from './relationships';
 import {
 	VBA_RELATIONSHIP_TYPES,
 	isVbaSignatureRelationship,
@@ -16,6 +18,57 @@ import type { PlanBuilder } from './vba-edit-plan';
 import { MAIN_PART_RELATIONSHIPS, readPartRelationships } from './vba-part';
 
 const VISIO_DOCUMENT = 'http://schemas.microsoft.com/visio/2010/relationships/document';
+
+/** Apply signature cleanup to the planned metadata, so edits to the same XML compose. */
+export async function removeInvalidatedSignatures(plan: PlanBuilder): Promise<void> {
+	if (!plan.writes.size && !plan.removes.size) return;
+	const names = new Set(plan.reader.names);
+	for (const item of plan.removes) names.delete(item);
+	for (const item of plan.writes.keys()) names.add(item);
+	const edit = await signatureRemoval({
+		names: [...names],
+		text(name) {
+			if (!names.has(name)) return undefined;
+			const written = plan.writes.get(name);
+			if (written === undefined) return plan.reader.text(name);
+			if (typeof written === 'string') return written;
+			throw new Error(`Invalid signature metadata in ${name}.`);
+		},
+	});
+	if (!edit) return;
+	for (const item of edit.removes) {
+		if (plan.writes.has(item)) throw new Error(`Conflicting signature and VBA edits to ${item}.`);
+		plan.removes.add(item);
+	}
+	for (const [item, xml] of edit.writes) plan.writes.set(item, xml);
+	plan.notice('package-signatures-removed');
+}
+
+/** Refuse a plan in which a VBA part doubles as document content or another VBA part. */
+export async function protectDocumentParts(plan: PlanBuilder, main?: string): Promise<void> {
+	const targets = new Set<string>();
+	for (const name of plan.removes) {
+		if (plan.writes.has(name)) throw new Error(`Conflicting VBA edits to ${name}.`);
+		if (!isRelationshipsItem(name)) targets.add(partNameKey(name));
+	}
+	for (const name of plan.writes.keys())
+		if (!isRelationshipsItem(name) && partNameKey(name) !== '[content_types].xml')
+			targets.add(partNameKey(name));
+	if (main && targets.has(partNameKey(main)))
+		throw new Error('The document main part is also a VBA target.');
+	const roles = new Map<string, string>();
+	await assertExclusiveTargets(plan.reader, targets, (type, target) => {
+		if (
+			type !== VBA_RELATIONSHIP_TYPES.vbaProject &&
+			type !== VBA_RELATIONSHIP_TYPES.wordVbaData &&
+			!isVbaSignatureRelationship(type)
+		)
+			return false;
+		if (roles.has(target)) return roles.get(target) === type;
+		roles.set(target, type);
+		return true;
+	});
+}
 
 /**
  * Points the package's main-part relationship at `loaded`, the part the product read and saves,
@@ -41,12 +94,6 @@ export async function adoptMainPart(plan: PlanBuilder, loaded: string): Promise<
 	plan.notice('main-part-restored');
 }
 
-/** The source part of a relationships item (`ppt/_rels/a.xml.rels` is `ppt/a.xml`, the root ''). */
-const sourceOf = (relsItem: string): string | undefined => {
-	const match = /^(.*\/)?_rels\/([^/]*)\.rels$/iu.exec(relsItem);
-	return match ? `${match[1] ?? ''}${match[2]}` : undefined;
-};
-
 /**
  * Takes every project relationship out of every part but `mainPart` (whose own are the edit's),
  * and removes the projects they name with their data and signature parts, except `keep`.
@@ -60,7 +107,7 @@ export async function stripForeignProjects(
 	const keepKey = keep === undefined ? undefined : partNameKey(keep);
 	for (const relsItem of plan.reader.names) {
 		if (!isRelationshipsItem(relsItem) || plan.removes.has(relsItem)) continue;
-		const source = sourceOf(relsItem);
+		const source = relationshipSource(relsItem);
 		if (source === undefined || partNameKey(source) === mainKey) continue;
 		let relationships;
 		try {

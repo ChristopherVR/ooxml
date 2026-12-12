@@ -8,6 +8,7 @@
  * it, so how a token is obtained (an app registration, an existing session) is never product UI.
  */
 import type { DocumentStorage } from './storage';
+import { officePackageKind } from '../opc/office-file-kind';
 
 /** The Office formats a cloud place can open into an editor. */
 export type CloudFileKind = 'docx' | 'xlsx' | 'pptx' | 'vsdx';
@@ -104,11 +105,5 @@ export interface CloudFileProvider {
 
 /** File extension to the Office format a cloud place opens, or undefined for anything else. */
 export function cloudFileKind(name: string): CloudFileKind | undefined {
-	const extension = /\.([a-z0-9]+)$/iu.exec(name)?.[1]?.toLowerCase();
-	return extension === 'docx' ||
-		extension === 'xlsx' ||
-		extension === 'pptx' ||
-		extension === 'vsdx'
-		? extension
-		: undefined;
+	return officePackageKind(name);
 }

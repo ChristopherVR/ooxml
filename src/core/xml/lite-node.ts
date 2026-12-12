@@ -369,7 +369,7 @@ export function sliceInnerSourceXml(element: XmlElement, source?: string): strin
 const ESC_TEXT = /[&<>\r]/;
 const ESC_ATTR = /[&<>"\r\n\t]/;
 
-function escapeText(value: string): string {
+export function escapeText(value: string): string {
 	if (!ESC_TEXT.test(value)) return value;
 	return value
 		.replace(/&/g, '&amp;')

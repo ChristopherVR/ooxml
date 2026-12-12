@@ -1,4 +1,5 @@
 import { itemUrl, listingFromPage, pagePath, searchPath } from './browse';
+import { documentSaveReason } from '../storage';
 import { copyName, fileFromMetadata, validateFile } from './metadata';
 import {
 	checkResponse,
@@ -19,6 +20,19 @@ import type {
 } from './types';
 
 const itemPath = (file: OneDriveFile) => itemUrl(file);
+
+/** An item upload cannot change the extension. Encrypted containers are opaque to storage. */
+async function requirePackageName(bytes: Uint8Array, name: string) {
+	if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) return;
+	const { officePackageExtension } = await import('../../opc/vba-edit-apply');
+	const extension = await officePackageExtension(bytes);
+	if (!extension || !name.toLowerCase().endsWith('.' + extension))
+		throw new OneDriveError(
+			'unsupported',
+			'Save a separate copy with the correct Office extension.',
+		);
+}
+
 // Opens ask for the whole item, without $select: the response is only a few KB, and with
 // $select some responses (personal OneDrive sharing links among them) drop the download URL,
 // which costs a second round trip (measured live: about 440 ms).
@@ -151,9 +165,10 @@ export function createOneDriveClient(options: OneDriveClientOptions): OneDriveCl
 		},
 		save(file, bytes, input) {
 			const target = { ...file };
-			const snapshot = bytes.slice();
+			const snapshot = new Uint8Array(bytes);
 			return operation(input, async (signal) => {
 				await writable(target);
+				await requirePackageName(snapshot, target.name);
 				const updated = fileFromMetadata(
 					await uploadBytes(
 						transport,
@@ -168,7 +183,8 @@ export function createOneDriveClient(options: OneDriveClientOptions): OneDriveCl
 				if (
 					updated.itemId !== target.itemId ||
 					updated.driveId !== target.driveId ||
-					updated.kind !== target.kind
+					updated.kind !== target.kind ||
+					documentSaveReason(target.name, updated.name) === 'saveAs'
 				)
 					throw new OneDriveError(
 						'invalid-response',
@@ -179,10 +195,11 @@ export function createOneDriveClient(options: OneDriveClientOptions): OneDriveCl
 		},
 		saveCopy(file, bytes, name, input) {
 			const target = { ...file };
-			const snapshot = bytes.slice();
+			const snapshot = new Uint8Array(bytes);
 			const candidate = copyName(target, name);
 			return operation(input, async (signal) => {
 				await writable(target);
+				await requirePackageName(snapshot, candidate);
 				if (!target.parentId)
 					throw new OneDriveError(
 						'unsupported',
@@ -193,7 +210,8 @@ export function createOneDriveClient(options: OneDriveClientOptions): OneDriveCl
 				if (
 					updated.itemId === target.itemId ||
 					updated.driveId !== target.driveId ||
-					updated.kind !== target.kind
+					updated.kind !== target.kind ||
+					documentSaveReason(candidate, updated.name) === 'saveAs'
 				)
 					throw new OneDriveError('invalid-response', 'OneDrive did not create a separate copy.');
 				return { file: await access(updated), bytes: snapshot };

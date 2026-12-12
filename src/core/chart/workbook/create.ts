@@ -9,6 +9,7 @@
 import JSZip from 'jszip';
 import { OFFICE_THEME_FONTS } from '../../drawingml/office-theme-fonts';
 import { dateZipEntries } from '../../opc/reproducible';
+import { encodeXstring } from '../../xml/xstring';
 import type { ChartDataSheet } from '../data-sheet';
 import { formatCellAddress } from './cellref';
 import { DEFAULT_CHART_SHEET_NAME } from './layout';
@@ -19,8 +20,10 @@ const PKG_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
 const escape = (text: string) =>
-	text
+	encodeXstring(text, { carriageReturn: true })
 		.replace(/&/gu, '&amp;')
+		.replace(/\t/gu, '&#9;')
+		.replace(/\n/gu, '&#10;')
 		.replace(/</gu, '&lt;')
 		.replace(/>/gu, '&gt;')
 		.replace(/"/gu, '&quot;');

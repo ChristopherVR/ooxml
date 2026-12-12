@@ -27,6 +27,7 @@ export {
 	applyVbaEditToZip,
 	inspectVbaPackageBytes,
 	officePackageExtension,
+	preservedOfficeExtension,
 	setVbaProjectInPackage,
 	type SetVbaProjectOptions,
 } from './vba-edit-apply';

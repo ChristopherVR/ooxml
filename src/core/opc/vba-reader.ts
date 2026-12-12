@@ -1,8 +1,7 @@
 // Package readers for the VBA inspection: parts already in memory, or an open JSZip package.
 import type JSZip from 'jszip';
+import { decodeXmlPartText } from '../xml/decode';
 import type { VbaPackageReader } from './vba-part';
-
-const utf8 = new TextDecoder();
 
 /** A reader over package parts already in memory, keyed by ZIP item name. */
 export function mapPackageReader(
@@ -12,7 +11,7 @@ export function mapPackageReader(
 		names: [...parts.keys()],
 		text(name) {
 			const data = parts.get(name);
-			return data === undefined || typeof data === 'string' ? data : utf8.decode(data);
+			return data === undefined || typeof data === 'string' ? data : decodeXmlPartText(data, true);
 		},
 	};
 }
@@ -21,6 +20,9 @@ export function mapPackageReader(
 export function zipPackageReader(zip: JSZip): VbaPackageReader {
 	return {
 		names: Object.keys(zip.files).filter((name) => !zip.files[name]?.dir),
-		text: (name) => zip.file(name)?.async('string'),
+		async text(name) {
+			const data = await zip.file(name)?.async('uint8array');
+			return data && decodeXmlPartText(data, true);
+		},
 	};
 }

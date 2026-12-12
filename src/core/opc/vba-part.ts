@@ -7,6 +7,7 @@
 import { contentTypeForPart, parseContentTypes, type ContentTypes } from './content-types';
 import { partNameKey } from './part-names';
 import { RELATIONSHIP_TYPES } from './relationship-types';
+import { isVbaProjectType } from './vba-sign';
 import {
 	parseRelationships,
 	relationshipsPartFor,
@@ -14,8 +15,8 @@ import {
 	type Relationship,
 } from './relationships';
 import {
-	VBA_CONTENT_TYPES,
 	VBA_RELATIONSHIP_TYPES,
+	contentTypeKey,
 	isMacroSheetRelationship,
 	isVbaProjectPartName,
 	isVbaSignatureRelationship,
@@ -39,7 +40,8 @@ export interface VbaPackageReader {
  * or macro sheets but its main content type does not advertise macros), `unreferenced-project` (a
  * project part the main part does not relate to), `multiple-projects` (more than one project
  * relationship; [MS-OFFMACRO2] allows at most one), `unresolved-project` (a project relationship
- * that is external or names no part), `malformed-relationships` (relationships that do not parse).
+ * that is external or names no part), `unresolved-macro-part` (a missing macro sheet, host
+ * data or signature target), `malformed-relationships` (relationships that do not parse).
  */
 export type VbaSuspicion =
 	| 'main-part-mismatch'
@@ -47,6 +49,7 @@ export type VbaSuspicion =
 	| 'unreferenced-project'
 	| 'multiple-projects'
 	| 'unresolved-project'
+	| 'unresolved-macro-part'
 	| 'malformed-relationships';
 
 /** The plain, read-only VBA state a product exposes on its loaded model. */
@@ -178,6 +181,20 @@ export async function inspectVbaPackage(
 	reader: VbaPackageReader,
 	loadedPart?: string,
 ): Promise<VbaPackageInfo> {
+	return inspectPackage(reader, loadedPart, false);
+}
+
+/** Only the BIFF12 converter can accept the binary workbook main type. The XML
+ * loaders and package editor must continue to require their own main types. */
+export function inspectBinaryWorkbookVba(reader: VbaPackageReader, loadedPart: string) {
+	return inspectPackage(reader, loadedPart, true);
+}
+
+async function inspectPackage(
+	reader: VbaPackageReader,
+	loadedPart: string | undefined,
+	binaryWorkbook: boolean,
+): Promise<VbaPackageInfo> {
 	const index = new PackageNameIndex(reader.names);
 	const types = await readContentTypes(reader);
 	let malformed = false;
@@ -194,7 +211,12 @@ export async function inspectVbaPackage(
 		packageMain !== undefined &&
 		partNameKey(mainPart) === partNameKey(packageMain);
 	const mainContentType = mainPart ? contentTypeForPart(types, mainPart) : undefined;
-	const main = officeMainType(mainContentType);
+	const main = binaryWorkbook
+		? contentTypeKey(mainContentType ?? '') ===
+			'application/vnd.ms-excel.sheet.binary.macroenabled.main'
+			? ({ product: 'excel', kind: 'document', macroEnabled: true } as const)
+			: undefined
+		: officeMainType(mainContentType);
 	// Relationships that do not parse make the macros untrusted rather than the load fail.
 	const relationshipsOf = async (part: string) => {
 		try {
@@ -207,12 +229,16 @@ export async function inspectVbaPackage(
 	const projects: { id: string; item: string }[] = [];
 	const macroSheetParts: string[] = [];
 	let unresolved = 0;
+	let missingRelated = false;
 	for (const { relationship, target } of mainPart ? await relationshipsOf(mainPart) : []) {
 		const item = target ? index.find(target) : undefined;
 		if (relationship.type === VBA_RELATIONSHIP_TYPES.vbaProject) {
 			if (item) projects.push({ id: relationship.id, item });
 			else unresolved++;
-		} else if (item && isMacroSheetRelationship(relationship.type)) macroSheetParts.push(item);
+		} else if (isMacroSheetRelationship(relationship.type)) {
+			if (item) macroSheetParts.push(item);
+			else missingRelated = true;
+		}
 	}
 	// Projects another main part relates: Office may open that part, and run them, instead.
 	let foreignProjects = 0;
@@ -229,7 +255,14 @@ export async function inspectVbaPackage(
 	for (const { item: projectItem } of projects.slice(0, MAX_PROJECTS))
 		for (const { relationship, target } of await relationshipsOf(projectItem)) {
 			const item = target ? index.find(target) : undefined;
-			if (!item) continue;
+			if (!item) {
+				if (
+					relationship.type === VBA_RELATIONSHIP_TYPES.wordVbaData ||
+					isVbaSignatureRelationship(relationship.type)
+				)
+					missingRelated = true;
+				continue;
+			}
 			if (relationship.type === VBA_RELATIONSHIP_TYPES.wordVbaData) dataParts.push(item);
 			else if (isVbaSignatureRelationship(relationship.type)) signatureParts.push(item);
 		}
@@ -237,11 +270,11 @@ export async function inspectVbaPackage(
 	const unreferencedProjects = reader.names.filter(
 		(name) =>
 			!referenced.has(name) &&
-			(isVbaProjectPartName(name) ||
-				types.overrides.get(`/${name}`) === VBA_CONTENT_TYPES.vbaProject),
+			(isVbaProjectPartName(name) || isVbaProjectType(contentTypeForPart(types, name))),
 	);
 	const macroEnabled = isPackageMain && main?.macroEnabled === true;
 	const hasMacros =
+		missingRelated ||
 		projects.length > 0 ||
 		macroSheetParts.length > 0 ||
 		unreferencedProjects.length > 0 ||
@@ -253,6 +286,7 @@ export async function inspectVbaPackage(
 	if (unreferencedProjects.length) suspicion.push('unreferenced-project');
 	if (projects.length > 1) suspicion.push('multiple-projects');
 	if (unresolved) suspicion.push('unresolved-project');
+	if (missingRelated) suspicion.push('unresolved-macro-part');
 	if (malformed) suspicion.push('malformed-relationships');
 	const trusted =
 		project !== undefined && macroEnabled && projects.length === 1 && !unresolved && !malformed;

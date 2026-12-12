@@ -1,11 +1,12 @@
+import { cloudFileKind } from '../cloud-files';
 import { OneDriveError } from './types';
 import type { OneDriveFile, OneDriveKind } from './types';
 
 export function officeKind(name: string): OneDriveKind {
-	const extension = /\.(docx|xlsx|pptx|vsdx)$/iu.exec(name)?.[1]?.toLowerCase();
-	if (!extension)
-		throw new OneDriveError('unsupported', 'Choose a .docx, .xlsx, .pptx or .vsdx file.');
-	return extension as OneDriveKind;
+	const kind = cloudFileKind(name);
+	if (!kind)
+		throw new OneDriveError('unsupported', 'Choose a Word, Excel, PowerPoint or Visio document.');
+	return kind;
 }
 
 export function fileFromMetadata(
@@ -77,7 +78,7 @@ export function copyName(file: OneDriveFile, name?: string): string {
 	)
 		throw new OneDriveError(
 			'unsupported',
-			'Use a valid copy filename with the same Office extension.',
+			'Use a valid copy filename for the same Office product.',
 		);
 	return candidate;
 }

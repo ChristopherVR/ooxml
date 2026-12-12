@@ -1,9 +1,13 @@
 // Allocate fresh chart data without rewriting existing worksheet cells or unknown package parts.
-import { resolvePartPath } from '../../opc/relationships';
+import { partNameKey } from '../../opc/part-names';
+import { relationshipsPartFor, resolvePartPath } from '../../opc/relationships';
+import { inspectVbaPackage, zipPackageReader } from '../../opc/vba-part';
 import { dateZipEntries } from '../../opc/reproducible';
 import { NS, buildXml, children, first, parseXml, type XmlElement } from '../../xml';
+import { parseCellAddress } from './cellref';
+import { decodeXstring, encodeXstring } from '../../xml/xstring';
 import { chartWorkbookRowsXml } from './create';
-import { openEmbeddedPackage } from './writer';
+import { openEmbeddedPackage, requireUnsignedChartWorkbook, worksheetPathsByName } from './writer';
 
 export interface AppendChartWorkbookSheetOptions {
 	nameBase?: string;
@@ -20,6 +24,30 @@ export interface AppendChartWorkbookSheetOptions {
 }
 const DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const WORKBOOK = 'xl/workbook.xml';
+
+/** A sheet still in the literal layout emitted by this allocator. Reconstruct
+ * only the represented cells, then require the entire part to match. */
+function isChartDataSheet(xml: string): boolean {
+	const root = parseXml(xml, { label: 'Chart data worksheet' }).documentElement;
+	const data = first(root, 'sheetData', NS.x);
+	const range = first(root, 'dimension', NS.x)?.getAttribute('ref');
+	const end = range?.startsWith('A1:') && parseCellAddress(range.slice(3));
+	if (!data || !end || end.row < 0 || end.row >= 1048576 || end.col >= 16384) return false;
+	const rows: (string | number | null)[][] = [[]];
+	rows.length = end.row + 1;
+	rows[0]!.length = end.col + 1;
+	for (const row of children(data, 'row', NS.x)) {
+		for (const cell of children(row, 'c', NS.x)) {
+			const at = parseCellAddress(cell.getAttribute('r') ?? '');
+			if (!at || at.row < 0 || at.row > end.row || at.col > end.col) return false;
+			const value = first(cell, 'v', NS.x);
+			(rows[at.row] ??= [])[at.col] = value
+				? Number(value.textContent)
+				: decodeXstring(first(cell, 'is', NS.x)?.textContent ?? '');
+		}
+	}
+	return chartWorkbookRowsXml(rows) === xml;
+}
 function element(parent: XmlElement, local: string): XmlElement {
 	return parent.ownerDocument!.createElementNS(
 		parent.namespaceURI,
@@ -29,7 +57,6 @@ function element(parent: XmlElement, local: string): XmlElement {
 const freeName = (taken: (candidate: string) => boolean, make: (n: number) => string) => {
 	for (let n = 1; ; n++) if (!taken(make(n))) return make(n);
 };
-const relsPartFor = (part: string) => part.replace(/([^/]+)$/u, '_rels/$1.rels');
 
 /**
  * Write chart rows to one visible worksheet, a fresh one or `options.reuse`, and select it; remove
@@ -41,6 +68,10 @@ export async function appendChartWorkbookSheet(
 	options: AppendChartWorkbookSheetOptions = {},
 ): Promise<{ bytes: Uint8Array; sheetName: string }> {
 	const zip = await openEmbeddedPackage(bytes);
+	await requireUnsignedChartWorkbook(zip);
+	const vba = await inspectVbaPackage(zipPackageReader(zip), WORKBOOK);
+	if (vba.hasProject || vba.suspicious || vba.macroSheets)
+		throw new Error('Change the sheet structure in Excel to preserve the workbook’s macros.');
 	const read = async (path: string) => {
 		const text = await zip.file(path)?.async('string');
 		if (!text) throw new Error(`Chart workbook part is missing: ${path}`);
@@ -60,28 +91,40 @@ export async function appendChartWorkbookSheet(
 		throw new Error('The chart workbook has invalid sheet identifiers.');
 	const relationships = children(rels, 'Relationship', NS.rels);
 	const overrides = children(types, 'Override', NS.contentTypes);
+	const paths = await worksheetPathsByName(zip);
+	if (entries.length && !paths.size)
+		throw new Error('The chart workbook has no unambiguous worksheet relationships.');
+	const taken = new Set(Object.keys(zip.files).map(partNameKey));
+	for (const rel of relationships)
+		if (rel.getAttribute('TargetMode') !== 'External')
+			taken.add(partNameKey(resolvePartPath(WORKBOOK, rel.getAttribute('Target') ?? '')));
+	for (const override of overrides) taken.add(partNameKey(override.getAttribute('PartName') ?? ''));
+	const nameOf = (sheet: XmlElement) => decodeXstring(sheet.getAttribute('name') ?? '');
 	const named = (name: string | undefined) =>
 		name === undefined
 			? undefined
-			: entries.find((sheet) => sheet.getAttribute('name')?.toLowerCase() === name.toLowerCase());
-	/** The worksheet part and relationship of `sheet`, when it has an internal one. */
-	const partOf = (sheet: XmlElement) => {
+			: entries.find((sheet) => nameOf(sheet).toLowerCase() === name.toLowerCase());
+	// Session ownership is necessary but no longer sufficient if another editor
+	// has added a drawing, a formula, protection or other worksheet features.
+	const partOf = async (sheet: XmlElement) => {
+		const part = paths.get(nameOf(sheet).toLowerCase());
+		if (!part || taken.has(partNameKey(relationshipsPartFor(part)))) return;
 		const rel = relationships.find(
 			(item) => item.getAttribute('Id') === sheet.getAttributeNS(NS.r, 'id'),
 		);
-		const target = rel?.getAttribute('Target');
-		return rel && target && rel.getAttribute('TargetMode') !== 'External'
-			? { rel, part: resolvePartPath(WORKBOOK, target) }
-			: undefined;
+		if (!rel || sheet.hasAttribute('state')) return;
+		const xml = await zip.file(part)?.async('string');
+		if (!xml || !isChartDataSheet(xml)) return;
+		return { rel, part };
 	};
 	const reused = named(options.reuse);
-	const reusedPart = reused && partOf(reused);
+	const reusedPart = reused && (await partOf(reused));
 	let target: XmlElement, part: string;
 	if (reused && reusedPart) {
 		target = reused;
 		part = reusedPart.part;
 	} else {
-		const names = new Set(entries.map((sheet) => (sheet.getAttribute('name') ?? '').toLowerCase()));
+		const names = new Set(entries.map((sheet) => nameOf(sheet).toLowerCase()));
 		const base = options.nameBase ?? 'ChartData';
 		if (!base.trim() || /[\\/?*[\]:]/u.test(base) || base.startsWith("'") || base.endsWith("'"))
 			throw new RangeError('Invalid chart data sheet name.');
@@ -89,9 +132,10 @@ export async function appendChartWorkbookSheet(
 			(candidate) => names.has(candidate.toLowerCase()),
 			(n) => `${base.slice(0, 31 - String(n).length)}${n}`,
 		);
-		const taken = new Set(Object.keys(zip.files).map((name) => name.toLowerCase()));
 		part = freeName(
-			(candidate) => taken.has(candidate.toLowerCase()),
+			(candidate) =>
+				taken.has(partNameKey(candidate)) ||
+				taken.has(partNameKey(relationshipsPartFor(candidate))),
 			(n) => `xl/worksheets/sheet${n}.xml`,
 		);
 		const ids = new Set(relationships.map((rel) => rel.getAttribute('Id')));
@@ -100,7 +144,7 @@ export async function appendChartWorkbookSheet(
 			(n) => `rId${n}`,
 		);
 		target = element(sheets, 'sheet');
-		target.setAttribute('name', sheetName);
+		target.setAttribute('name', encodeXstring(sheetName));
 		target.setAttribute('sheetId', String(Math.max(0, ...sheetIds) + 1));
 		target.setAttributeNS(NS.r, 'r:id', id);
 		sheets.appendChild(target);
@@ -117,7 +161,7 @@ export async function appendChartWorkbookSheet(
 		);
 		types.appendChild(override);
 	}
-	const sheetName = target.getAttribute('name')!;
+	const sheetName = nameOf(target);
 	const rows = rowsForName(sheetName);
 	if (rows.length > 1048576 || rows.some((row) => row.length > 16384))
 		throw new RangeError('Chart data exceeds worksheet bounds.');
@@ -130,7 +174,7 @@ export async function appendChartWorkbookSheet(
 	const definedNames = first(workbook, 'definedNames', NS.x);
 	for (const name of options.drop ?? []) {
 		const sheet = named(name);
-		const dropped = sheet && sheet !== target && partOf(sheet);
+		const dropped = sheet && sheet !== target && (await partOf(sheet));
 		if (!sheet || !dropped || !sheet.parentNode) continue;
 		// Sheet-scoped names follow their sheet; the ones after it move up one place.
 		const index = children(sheets, 'sheet', NS.x).indexOf(sheet);
@@ -144,7 +188,7 @@ export async function appendChartWorkbookSheet(
 		for (const override of overrides)
 			if (override.getAttribute('PartName')?.toLowerCase() === `/${dropped.part}`.toLowerCase())
 				types.removeChild(override);
-		removed.push(dropped.part, relsPartFor(dropped.part));
+		removed.push(dropped.part);
 	}
 	if (definedNames && children(definedNames, 'definedName', NS.x).length === 0)
 		workbook.removeChild(definedNames);

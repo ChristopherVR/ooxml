@@ -54,6 +54,7 @@ export const NS = {
 	x14ac: 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac',
 	/** SpreadsheetML revision ids (`xr:uid`). */
 	xr: 'http://schemas.microsoft.com/office/spreadsheetml/2014/revision',
+	xr3: 'http://schemas.microsoft.com/office/spreadsheetml/2016/revision3',
 	/** Excel threaded comments and persons. */
 	tc: 'http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments',
 	/** Legacy VML Excel client data (`x:ClientData`). */
