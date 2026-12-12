@@ -567,3 +567,37 @@ describe('IMABS complex text range', () => {
 		expect(calc('IMABS(NA())')).toEqual(E.NA);
 	});
 });
+
+describe('IMEXP Excel coefficient range', () => {
+	it.each([
+		['IMEXP(0)', '1'],
+		['IMEXP(1)', '2.71828182845905'],
+		['IMEXP(-1)', '0.367879441171442'],
+		['IMEXP(709)', '8.21840746155497E+307'],
+		['IMEXP(709.78)', E.NUM],
+		['IMEXP(710)', E.NUM],
+		['IMEXP(-708)', '3.30755300363841E-308'],
+		['IMEXP(-709)', '0'],
+		['IMEXP(-744)', '0'],
+		['IMEXP("1E+308")', E.NUM],
+		['IMEXP("-1E+308")', E.NUM],
+		['IMEXP("710+1.5707963267949i")', E.NUM],
+		['IMEXP("709+i")', '4.44042450204208E+307+6.91555142022723E+307i'],
+		['IMEXP("709.5+0.785398163397448i")', '9.58120014802378E+307+9.58120014802377E+307i'],
+		['IMEXP("0+1E-20i")', '1+1E-20i'],
+		['IMEXP("0+1E-28j")', '1+1E-28j'],
+		['IMEXP("0+1E-30i")', '1+1E-30i'],
+		['IMEXP("0+1E-308i")', '1'],
+		['IMEXP("0+1E-307i")', '1+1E-307i'],
+		['IMEXP("0+1E-320i")', E.NUM],
+		['IMEXP("1E-320")', E.NUM],
+		['IMEXP("-708+i")', '2.78320988327593E-308i'],
+		['IMEXP("-708.3+i")', '0'],
+		['IMEXP("3+4j")', '-13.1287830814622-15.200784463068j'],
+		['IMEXP(TRUE)', E.VALUE],
+		['IMEXP(NA())', E.NA],
+		['IMEXP(A1)', '1'],
+	] as const)('matches desktop Excel for %s', (formula, expected) => {
+		expect(calc(formula)).toEqual(expected);
+	});
+});

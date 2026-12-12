@@ -154,7 +154,19 @@ function integerPower(z: Complex, n: number): Complex {
 	return n < 0 ? divide(one(z), result) : result;
 }
 
-const exp = (z: Complex): Complex => polar(Math.exp(z.re), z.im, z.suffix);
+function expForExcel(input: Scalar): string {
+	const z = parseComplex(input, readExcelCoefficient);
+	const { re, im } = polar(Math.exp(z.re), z.im, z.suffix);
+	if (!excelComplexMagnitude(re, im)) return fail(ERR.NUM);
+	// Excel discards subnormal results independently, without dropping normal
+	// coefficients just because the other component is much larger.
+	return formatCoefficients(
+		Math.abs(re) <= MIN_NORMAL ? 0 : re,
+		Math.abs(im) <= MIN_NORMAL ? 0 : im,
+		z.suffix,
+		true,
+	);
+}
 function ln(z: Complex): Complex {
 	if (z.re === 0 && z.im === 0) fail(ERR.NUM);
 	return make(Math.log(modulus(z)), argument(z), z.suffix);
@@ -329,7 +341,9 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 			true,
 		);
 	}),
-	unary('IMEXP', 'The exponential of a complex number.', exp),
+	spec('IMEXP', C, 'IMEXP(inumber)', 'The exponential of a complex number.', 1, 1, (args) =>
+		expForExcel(scalar(args[0])),
+	),
 	unary('IMLN', 'The natural logarithm of a complex number.', ln),
 	unary('IMLOG10', 'The base-10 logarithm of a complex number.', (z) =>
 		scale(ln(z), 1 / Math.LN10),
