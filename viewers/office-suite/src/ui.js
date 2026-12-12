@@ -36,7 +36,6 @@ export function download(doc) {
 		a.click();
 	} catch (cause) {
 		if (url) URL.revokeObjectURL(url);
-		if (cause?.name === 'AbortError') throw cause;
 		throw new Error('The browser could not start the download. Try downloading the file again.', {
 			cause,
 		});

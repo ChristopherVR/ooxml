@@ -894,37 +894,39 @@ test('Version history can be reopened after the local history database fails to 
 	);
 });
 
-test('the shared Download action explains a failed browser handoff and allows a retry', async ({
-	page,
-}) => {
-	await openDocument(page, 'docx');
-	await page.evaluate(() => {
-		const click = HTMLAnchorElement.prototype.click;
-		HTMLAnchorElement.prototype.click = function () {
-			if (this.download === 'Accessible report.docx') {
-				HTMLAnchorElement.prototype.click = click;
-				throw new Error('PRIVATE-DOWNLOAD-DIAGNOSTIC');
-			}
-			click.call(this);
+for (const errorName of ['NotAllowedError', 'AbortError']) {
+	test(`the shared Download action explains a failed browser handoff (${errorName}) and allows a retry`, async ({
+		page,
+	}) => {
+		await openDocument(page, 'docx');
+		await page.evaluate((name) => {
+			const click = HTMLAnchorElement.prototype.click;
+			HTMLAnchorElement.prototype.click = function () {
+				if (this.download === 'Accessible report.docx') {
+					HTMLAnchorElement.prototype.click = click;
+					throw new DOMException('PRIVATE-DOWNLOAD-DIAGNOSTIC', name);
+				}
+				click.call(this);
+			};
+		}, errorName);
+		const downloadCopy = async () => {
+			await page.locator('#actions-more').click();
+			await page.getByRole('menuitem', { name: 'Download', exact: true }).click();
 		};
+		await downloadCopy();
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'The browser could not start the download. Try downloading the file again.',
+		);
+		await expect(page.locator('docx-editor')).toBeVisible();
+		await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+		const [file] = await Promise.all([page.waitForEvent('download'), downloadCopy()]);
+		expect(file.suggestedFilename()).toBe('Accessible report.docx');
+		const bytes = await readFile(await file.path());
+		expect(bytes.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+		await expect(errors).toBeHidden();
 	});
-	const downloadCopy = async () => {
-		await page.locator('#actions-more').click();
-		await page.getByRole('menuitem', { name: 'Download', exact: true }).click();
-	};
-	await downloadCopy();
-	const errors = page.getByRole('region', { name: 'Office errors' });
-	await expect(errors.getByRole('listitem')).toHaveText(
-		'The browser could not start the download. Try downloading the file again.',
-	);
-	await expect(page.locator('docx-editor')).toBeVisible();
-	await errors.getByRole('button', { name: 'Dismiss errors' }).click();
-	const [file] = await Promise.all([page.waitForEvent('download'), downloadCopy()]);
-	expect(file.suggestedFilename()).toBe('Accessible report.docx');
-	const bytes = await readFile(await file.path());
-	expect(bytes.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
-	await expect(errors).toBeHidden();
-});
+}
 
 test('connected file open and share report failures in their dialogs and keep retry usable', async ({
 	page,
