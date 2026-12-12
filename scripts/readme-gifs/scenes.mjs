@@ -56,13 +56,14 @@ export const SCENES = [
 	{
 		name: 'chooser',
 		out: '.github/assets/suite-chooser.gif',
-		width: 800,
-		viewport: { width: 1280, height: 800 },
+		width: 900,
+		fps: 12,
+		viewport: { width: 1360, height: 850 },
 		async setup(page, base) {
 			await page.goto(base);
 			await page.locator('#start-screen [data-start="office"]').waitFor();
 			await page.waitForTimeout(1200);
-			pointer = { x: 640, y: 120 };
+			pointer = { x: 680, y: 120 };
 			await page.mouse.move(pointer.x, pointer.y);
 		},
 		async play(page) {
@@ -70,16 +71,11 @@ export const SCENES = [
 				const card = page.locator(`#start-screen [data-start="${id}"]`);
 				const { x, y } = await center(card);
 				await glide(page, x, y, 420);
-				await page.waitForTimeout(380);
+				await page.waitForTimeout(950);
 			}
-			await page.waitForTimeout(200);
-			await clickOn(page, page.locator('#start-screen [data-start="office"]'), { ms: 500 });
-			// The suite opens on Chat; the file home is one click away.
-			await page.locator('#chat-input').waitFor();
-			await page.waitForTimeout(900);
-			await clickOn(page, page.locator('#rail [data-home]').first());
-			await page.locator('[data-create="docx"]').first().waitFor();
-			await page.waitForTimeout(1500);
+			// Let the final preview settle back to the opening frame before the loop repeats.
+			await glide(page, 680, 120, 500);
+			await page.waitForTimeout(1100);
 		},
 	},
 	{
