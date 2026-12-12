@@ -25,14 +25,17 @@ export interface LatentStyleChoice extends StyleMetadata {
 type Definitions = Pick<StyleCatalogs, 'paragraphStyles' | 'characterStyles'>;
 type Install = { numberingToInstall?: NumberingCatalog };
 // Native Word 16 writes these style and single-level numbering definitions together.
-const listStyles = [
-	...[1, 2, 3, 4, 5].map((level) => {
-		const id = level === 1 ? 'ListNumber' : `ListNumber${level}`;
-		const name = level === 1 ? 'List Number' : `List Number ${level}`;
-		return { id, name, indent: level * 360, format: 'decimal' as const, text: '%1.' };
-	}),
-	{ id: 'ListBullet', name: 'List Bullet', indent: 360, format: 'bullet', text: '\uf0b7' },
-] as const;
+const listStyles = (['decimal', 'bullet'] as const).flatMap((format) => {
+	const kind = format === 'bullet' ? 'Bullet' : 'Number';
+	const text = format === 'bullet' ? '\uf0b7' : '%1.';
+	return [1, 2, 3, 4, 5].map((level) => ({
+		id: level === 1 ? `List${kind}` : `List${kind}${level}`,
+		name: level === 1 ? `List ${kind}` : `List ${kind} ${level}`,
+		indent: level * 360,
+		format,
+		text,
+	}));
+});
 const entries = [
 	...Object.values(BUILTIN_STYLE_DEFINITIONS),
 	...listStyles.map(({ id, name }) => ({

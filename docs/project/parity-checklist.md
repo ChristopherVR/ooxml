@@ -1879,8 +1879,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       document's latent settings. Each has an independent decimal list and native indentation,
       leaving existing lists unchanged. Undo removes the
       paragraph assignment but keeps the installed definition, as desktop Word does.
+- [x] **P3** List Bullet through List Bullet 5 materialize when offered by the document's latent
+      settings. Each has its own native single-level numbering, with a Symbol marker and
+      progressively deeper left indents. The browser displays the bullet, and downloaded
+      documents preserve the style and indentation when reopened in Word.
 - [ ] **P3** Built-in styles other than those captured are not offered until a document defines
-      them. Remaining groups include bulleted list styles and other legacy styles.
+      them. Remaining groups include legacy styles and other list families.
       List definitions also need numbering, not just style XML.
       Compare all-style visibility, localization of built-in names, and unsupported formatting
       properties separately from first-use materialization.
