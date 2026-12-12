@@ -24,16 +24,26 @@ export interface LatentStyleChoice extends StyleMetadata {
 
 type Definitions = Pick<StyleCatalogs, 'paragraphStyles' | 'characterStyles'>;
 type Install = { numberingToInstall?: NumberingCatalog };
-const LIST_NUMBER = 'ListNumber';
-const listNumberStyle =
-	'<w:style w:type="paragraph" w:styleId="ListNumber"><w:name w:val="List Number"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr><w:contextualSpacing/></w:pPr></w:style>';
-const listNumberLevel =
-	'<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:pStyle w:val="ListNumber"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:tabs><w:tab w:val="num" w:pos="360"/></w:tabs><w:ind w:left="360" w:hanging="360"/></w:pPr></w:lvl>';
-// Word 16.0.20625 writes these two parts together when List Number is first applied.
+// Native Word 16 writes these style and single-level numbering definitions together.
+const numberedStyles = [1, 2, 3, 4, 5].map((level) => {
+	const id = level === 1 ? 'ListNumber' : `ListNumber${level}`;
+	const name = level === 1 ? 'List Number' : `List Number ${level}`;
+	return { id, name, indent: level * 360 };
+});
 const entries = [
 	...Object.values(BUILTIN_STYLE_DEFINITIONS),
-	{ id: LIST_NUMBER, xml: [listNumberStyle] },
+	...numberedStyles.map(({ id, name }) => ({
+		id,
+		xml: [
+			`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr><w:contextualSpacing/></w:pPr></w:style>`,
+		],
+	})),
 ];
+
+function nativeNumberedLevel(id: string, indent: number) {
+	const xml = `<w:lvl xmlns:w="${WORD_NS}" w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:pStyle w:val="${id}"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:tabs><w:tab w:val="num" w:pos="${indent}"/></w:tabs><w:ind w:left="${indent}" w:hanging="360"/></w:pPr></w:lvl>`;
+	return parseNumberingLevel(parseXml(xml).documentElement as XmlElement);
+}
 
 const wrap = (xml: readonly string[]) =>
 	`<w:styles xmlns:w="${WORD_NS}">${xml.join('')}</w:styles>`;
@@ -64,7 +74,12 @@ const latentOf = (latent: LatentStyles | undefined): LatentStyles =>
 			wrap([
 				WORD_LATENT_STYLES.replace(
 					'</w:latentStyles>',
-					'<w:lsdException w:name="List Number" w:semiHidden="1" w:unhideWhenUsed="1"/></w:latentStyles>',
+					numberedStyles
+						.map(
+							({ name }) =>
+								`<w:lsdException w:name="${name}" w:semiHidden="1" w:unhideWhenUsed="1"/>`,
+						)
+						.join('') + '</w:latentStyles>',
 				),
 			]),
 		).documentElement as XmlElement,
@@ -123,15 +138,10 @@ export function stylesForApply<T extends Definitions>(
 	}
 	const entry = entries.find((item) => item.id === id);
 	if (!entry) return undefined;
-	const list =
-		id === LIST_NUMBER
-			? createListDefinition(numbering, [
-					parseNumberingLevel(
-						parseXml(`<w:lvl xmlns:w="${WORD_NS}"${listNumberLevel.slice(6)}`)
-							.documentElement as XmlElement,
-					),
-				])
-			: undefined;
+	const numbered = numberedStyles.find((style) => style.id === id);
+	const list = numbered
+		? createListDefinition(numbering, [nativeNumberedLevel(id, numbered.indent)])
+		: undefined;
 	const xml = wrap(
 		entry.xml
 			.map((style) =>

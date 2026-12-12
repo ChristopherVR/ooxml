@@ -409,12 +409,11 @@ it.each([
 	},
 );
 
-it('creates a single native numbering package for latent List Number in a fresh document', async () => {
+it.each([1, 2, 3, 4, 5])('creates the native package for List Number level %i', async (level) => {
+	const id = level === 1 ? 'ListNumber' : `ListNumber${level}`;
 	const loaded = await opened(NORMAL, para('First') + para('Second'));
-	expect(
-		latentStyleChoices(loaded.model, undefined).some((style) => style.id === 'ListNumber'),
-	).toBe(false);
-	const installed = stylesForApply(loaded.model, undefined, 'ListNumber');
+	expect(latentStyleChoices(loaded.model, undefined).some((style) => style.id === id)).toBe(false);
+	const installed = stylesForApply(loaded.model, undefined, id);
 	expect(installed?.numberingToInstall?.nums['1']).toEqual({ id: '1', abstractNumId: '0' });
 	if (!installed?.numberingToInstall) throw new Error('List Number definition missing.');
 	const model = {
@@ -423,11 +422,22 @@ it('creates a single native numbering package for latent List Number in a fresh 
 		characterStyles: installed.characterStyles!,
 		numberingCatalog: installed.numberingToInstall,
 		blocks: loaded.model.blocks.map((block) =>
-			block.type === 'paragraph' ? { ...block, style: 'ListNumber' } : block,
+			block.type === 'paragraph' ? { ...block, style: id } : block,
 		),
 	};
-	expect(stylesForApply(model, undefined, 'ListNumber')).toBeUndefined();
+	expect(stylesForApply(model, undefined, id)).toBeUndefined();
 	const saved = await loadDocx(await loaded.save(model));
+	expect(saved.model.numberingCatalog?.abstractNums['0']).toMatchObject({
+		singleLevel: true,
+		levels: {
+			0: {
+				paragraphStyleId: id,
+				tabStopTwips: level * 360,
+				indentLeftTwips: level * 360,
+				hangingTwips: 360,
+			},
+		},
+	});
 	expect([...computeListLabels(saved.model).values()].map((label) => label.text)).toEqual([
 		'1.',
 		'2.',

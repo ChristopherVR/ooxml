@@ -34,16 +34,17 @@ export function withStyleCatalogs(model: DocumentModel, doc: Node): DocumentMode
 	if (!paragraphStyles || !current) return { ...rest, ...catalogs };
 	let styles = paragraphStyles.styles;
 	// Undo reverts paragraph assignment, but Word retains built-in list definitions.
-	const retained = current.styles.ListNumber;
-	const num = model.numberingCatalog?.nums[String(retained?.numbering?.numId)];
-	if (
-		retained &&
-		!styles.ListNumber &&
-		num &&
-		model.numberingCatalog?.abstractNums[num.abstractNumId]?.levels[0]?.paragraphStyleId ===
-			'ListNumber'
-	)
-		styles = { ...styles, ListNumber: retained };
+	for (const [id, retained] of Object.entries(current.styles)) {
+		if (!/^ListNumber[2-5]?$/u.test(id) || styles[id] || !retained.numbering) continue;
+		const num = model.numberingCatalog?.nums[String(retained.numbering.numId)];
+		if (
+			num &&
+			model.numberingCatalog?.abstractNums[num.abstractNumId]?.levels[0]?.paragraphStyleId === id
+		) {
+			if (styles === paragraphStyles.styles) styles = { ...styles };
+			styles[id] = retained;
+		}
+	}
 
 	for (const [id, style] of Object.entries(paragraphStyles.styles)) {
 		const existing = current.styles[id];
