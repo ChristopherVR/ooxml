@@ -40,7 +40,9 @@ import {
 	matchesProjectSource,
 	moduleNameScope,
 	provideProjectModel,
+	recordStandardModule,
 	referenceInfo,
+	sourceModuleRenames,
 	type VbaProjectState,
 } from './project-state';
 import {
@@ -186,6 +188,28 @@ export class VbaProjectModel {
 		return module ? this.#procedures(module) : [];
 	}
 
+	/** Local callback names in the package's project, mapped to the same
+	 * procedure after a module rename. Ribbon callbacks may take parameters. */
+	qualifiedProcedureRenames(current: Uint8Array): ReadonlyMap<string, string> {
+		const changes = new Map<string, string>();
+		if (this.locked) return changes;
+		for (const [before, after] of sourceModuleRenames(this, current)) {
+			const seen = new Set<string>();
+			for (const proc of this.procedures(after)) {
+				const key = `${before}.${proc.name}`.toLowerCase();
+				if (
+					!seen.has(key) &&
+					proc.scope === 'Public' &&
+					(proc.kind === 'Sub' || proc.kind === 'Function')
+				)
+					changes.set(key, `${after}.${proc.name}`);
+				else changes.delete(key);
+				seen.add(key);
+			}
+		}
+		return changes;
+	}
+
 	/** What the host's Macros dialog lists, locked projects included (as in Office). */
 	macros(): readonly VbaMacroInfo[] {
 		return this.#project.modules.flatMap((module) => {
@@ -278,6 +302,7 @@ export class VbaProjectModel {
 		});
 		this.#checkSource(module.source, undefined);
 		this.#project.modules.push(module);
+		if (module.kind === 'procedural') recordStandardModule(this, undefined, module.name);
 		this.#changed = true;
 		this.#editRevision++;
 		return this.#parse(module).info;
@@ -314,6 +339,7 @@ export class VbaProjectModel {
 		this.#project.modules = pending.modules;
 		this.#project.workspace = pending.workspace;
 		this.#project.preserved = pending.preserved;
+		if (module.kind === 'procedural') recordStandardModule(this, module.name, renamed.name);
 		const history = this.#history.get(module);
 		if (history) this.#history.set(renamed, history);
 		this.#parsed.delete(module);
@@ -333,6 +359,7 @@ export class VbaProjectModel {
 		} catch (error) {
 			throw codecError(error);
 		}
+		if (module.kind === 'procedural') recordStandardModule(this, module.name);
 		this.#parsed.delete(module);
 		this.#changed = true;
 		this.#editRevision++;

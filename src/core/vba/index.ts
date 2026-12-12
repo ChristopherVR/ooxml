@@ -50,6 +50,7 @@ export type {
 } from './types';
 export {
 	createVbaProjectModel,
+	preparePresentationProject,
 	saveVbaProject,
 	type CreateVbaProjectOptions,
 	type VbaDocumentModule,

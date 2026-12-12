@@ -4,7 +4,7 @@ import { generateZipIncremental, snapshotZipForIncrementalSave } from '../../opc
 import { binaryChanges, type BinaryChange } from '../binary-changes';
 import { MAX_COL, MAX_ROW, cellKey } from '../address';
 import type { Workbook } from '../model';
-import { zipLimitsFor } from '../read/limits';
+import { checkDataXml, zipLimitsFor } from '../read/limits';
 import { RT } from './ids';
 import { readBinaryWorkbook } from './read';
 import { Cursor, readRecords } from './records';
@@ -173,6 +173,7 @@ export async function writeBinaryPackage(
 	project?: VbaProjectModel,
 ): Promise<Uint8Array> {
 	const { original, limits, worksheets, main } = source;
+	const revision = project?.editRevision;
 	if (book.signatures || book.vba?.suspicious) refuse();
 	const base = await readBinaryWorkbook(original, limits, false);
 	if (base.signatures || base.vba?.suspicious) refuse();
@@ -223,8 +224,9 @@ export async function writeBinaryPackage(
 	const changed = new Map<string, Uint8Array>();
 	await actions?.apply(zip, changed);
 	let changedProject: string | undefined;
+	const ribbonOwners = new Map<string, string>();
 	const finish = async () => {
-		await requireBinaryOwners(zip, source, changed, changedProject);
+		await requireBinaryOwners(zip, source, changed, changedProject, ribbonOwners);
 		let size = snapshot.base.totalUncompressedBytes;
 		if (formulasChanged) {
 			const { invalidateCalculationChain } = await import('./write-calc-chain');
@@ -244,7 +246,7 @@ export async function writeBinaryPackage(
 		if (size > limits.maxTotalBytes) refuse();
 		for (const [path, bytes] of changed) zip.file(path, bytes, { createFolders: false });
 		const output = await generateZipIncremental(zip, snapshot);
-		if (output.length > limits.maxInputBytes) refuse();
+		if (output.length > limits.maxInputBytes || revision !== project?.editRevision) refuse();
 		return output;
 	};
 	if (project) {
@@ -264,11 +266,22 @@ export async function writeBinaryPackage(
 		)
 			refuse();
 		const current = await zip.file(path)?.async('uint8array');
-		if (!current) refuse();
+		if (!current || revision !== project.editRevision) refuse();
 		const replacement = project.binaryWorkbookReplacement(current);
 		if (project.changed) {
 			changedProject = path;
 			changed.set(path, replacement);
+			const renames = project.qualifiedProcedureRenames(current);
+			if (renames.size) {
+				const { ribbonCallbackEdits } = await import('../../opc/ribbon-callbacks');
+				const edits = await ribbonCallbackEdits(zipPackageReader(zip), renames);
+				for (const [name, { type, xml }] of edits) {
+					if (changed.has(name)) refuse();
+					checkDataXml(xml, name, limits.maxXmlElements);
+					ribbonOwners.set(name, type);
+					changed.set(name, new TextEncoder().encode(xml));
+				}
+			}
 		}
 	}
 	if (!changes.length && !settings.changed)

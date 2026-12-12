@@ -18,20 +18,23 @@ import {
 	type VbaPackageReader,
 } from './vba-part';
 
+export async function ribbonLinks(reader: VbaPackageReader, index: PackageNameIndex) {
+	const root = index.find('_rels/.rels');
+	const xml = root && (await reader.text(root));
+	return xml &&
+		elements(parseXml(xml).documentElement).some((node) =>
+			RIBBONS.has(node.getAttribute('Type') ?? ''),
+		)
+		? parseRelationshipsPart(xml).filter((link) => RIBBONS.has(link.type))
+		: [];
+}
+
 /** The package root references RibbonX implicitly. Its relationship ID can
  * change when a writer rebuilds the root. The ribbon's own image IDs are
  * referenced by the markup and must keep pointing at the same pictures. */
 export async function macroParts(reader: VbaPackageReader, info: VbaPackageInfo) {
 	const index = new PackageNameIndex(reader.names);
-	const root = index.find('_rels/.rels');
-	const xml = root && (await reader.text(root));
-	const ribbons =
-		xml &&
-		elements(parseXml(xml).documentElement).some((node) =>
-			RIBBONS.has(node.getAttribute('Type') ?? ''),
-		)
-			? parseRelationshipsPart(xml).filter((link) => RIBBONS.has(link.type))
-			: [];
+	const ribbons = await ribbonLinks(reader, index);
 	const parts = new Set([...info.relatedParts, ...info.macroSheetParts]);
 	if (info.partName) parts.add(info.partName);
 	const ribbonParts = new Set<string>();

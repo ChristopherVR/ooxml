@@ -249,13 +249,17 @@ export class ProductVba {
 	}
 
 	async preparePresentationSave(macroEnabled: boolean, recovery: boolean, extension = 'pptm') {
+		return (await this.preparePresentationEdit(macroEnabled, recovery, extension))?.vbaProject;
+	}
+
+	async preparePresentationEdit(macroEnabled: boolean, recovery: boolean, extension = 'pptm') {
 		const generation = this.#generation;
 		const session = await this.#savingSession(generation);
 		if (!session) return undefined;
-		const bytes = await session.preparePresentationSave(macroEnabled, recovery, extension);
+		const edit = await session.preparePresentationEdit(macroEnabled, recovery, extension);
 		if (generation !== this.#generation || !this.enabled)
 			throw new Error('The presentation changed while saving its VBA project.');
-		return bytes;
+		return edit;
 	}
 
 	dispose(): void {

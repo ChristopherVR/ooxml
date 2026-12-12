@@ -140,6 +140,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			};
 			delete fallback.pptPassword;
 			delete fallback.vbaProject;
+			delete fallback.vbaBindings;
 			const legacy = await this.saveAsLegacyPpt(slides, options, () =>
 				this.saveNow(slides, fallback, shared),
 			);
@@ -498,6 +499,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			options?.outputFormat,
 			options?.vbaProject,
 			staged,
+			options?.vbaBindings,
 		);
 
 		// ── Strict conformance conversion ────────────────────────

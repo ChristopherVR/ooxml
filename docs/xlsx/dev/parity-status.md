@@ -106,7 +106,8 @@ Excel options, interactions or visual details in that area are implemented.
    keeps its frame on ungrouping, and shared chart edits reuse the local package's frame.
    View > Assign Macro sets or clears a local procedure on a form button, picture, shape,
    connector or ordinary chart. The assignment follows VBA editor module renames, including
-   worksheet history. Native reopen checks are pending. No blanket lossless claim.
+   worksheet history. Standard module renames update supported local callbacks in custom
+   ribbons on package save. Native reopen checks are pending. No blanket lossless claim.
 5. Grid/font/number-format/layout edge cases and native paginated printing.
    Page Layout view and Page Break Preview are implemented (page plan, rulers,
    header/footer editing, break and print-area dragging, saved in

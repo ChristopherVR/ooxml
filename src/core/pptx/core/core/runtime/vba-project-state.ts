@@ -88,3 +88,12 @@ export async function applyPptxVbaProject(
 	vba.applyVbaEditToZip(zip, edit);
 	return edit.notices;
 }
+
+/** Update only the staged copy. A failed save leaves the handler's current
+ * ribbon and the module names in its project in agreement. */
+export async function updatePresentationCallbacks(zip: JSZip, names: ReadonlyMap<string, string>) {
+	const { ribbonCallbackEdits } = await import('../../../../opc/ribbon-callbacks');
+	const { zipPackageReader } = await import('../../../../opc/vba');
+	const edits = await ribbonCallbackEdits(zipPackageReader(zip), names);
+	for (const [name, { xml }] of edits) zip.file(name, xml, { createFolders: false });
+}

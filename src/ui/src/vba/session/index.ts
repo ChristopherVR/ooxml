@@ -1,6 +1,7 @@
 import {
 	createVbaProjectModel,
 	highlightVbaCode,
+	preparePresentationProject,
 	readVbaProject,
 	saveVbaProject,
 	splitVbaModuleSource,
@@ -692,13 +693,17 @@ export class VbaDocumentSession {
 
 	/** The core presentation writer applies this project before any encryption. */
 	async preparePresentationSave(macroEnabled: boolean, recovery: boolean, extension = 'pptm') {
+		return (await this.preparePresentationEdit(macroEnabled, recovery, extension))?.vbaProject;
+	}
+
+	async preparePresentationEdit(macroEnabled: boolean, recovery: boolean, extension = 'pptm') {
 		const project = this.#project;
 		if (!project?.changed || this.#disposed) return undefined;
 		const revision = this.#revision;
 		if (!macroEnabled && !recovery) await this.#confirmMacroFormat(extension, revision);
 		if (!recovery && project.signaturesWillBeRemoved)
 			this.options.onNotice(this.#t('noticeSignaturesRemoved'));
-		return project.toBytes();
+		return preparePresentationProject(project);
 	}
 
 	async #confirmMacroFormat(extension: string, revision: number): Promise<void> {

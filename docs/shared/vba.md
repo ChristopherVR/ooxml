@@ -202,6 +202,15 @@ name. This also updates grouped objects and worksheet undo and redo entries. The
 must appear in the project's macro list. Unqualified names, external references and
 expressions are left alone. Renaming does not run the macro or grant permission to run it.
 
+The project saver also updates local `Module.Procedure` references in supported custom
+ribbon callbacks, including public procedures with parameters. The two schemas use
+[Office 2007 callback attributes](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-customui/5f3e35d6-70d6-47ee-9e11-f5499559f93a)
+and [Office 2010 callback names](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-customui2/705d7883-e92a-467b-b5f6-b363f9d6918e).
+Labels, control IDs and images are left in place. References in VBA source, dynamic XML
+and project-qualified names still need manual review. PowerPoint stages the ribbon and
+project together before encryption. Save As an Excel Binary Workbook also applies these
+changes when the original unsigned project can be updated. Native callback checks are pending.
+
 The editor saves module changes with the document. When an edit introduces a VBA project in a
 macro-free file, the save dialog offers the macro-enabled format. VBA can use MsgBox and InputBox.
 Debug.Print writes to the Immediate window. In each standalone PowerPoint binding, View > Macros

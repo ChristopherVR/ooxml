@@ -12,7 +12,11 @@ type MacroProject = {
 		macroEnabled: boolean,
 		recovery: boolean,
 		extension: string,
-	): Promise<Uint8Array | undefined>;
+	): Promise<
+		| Uint8Array
+		| { vbaProject: Uint8Array; vbaBindings: NonNullable<DeckSaveOptions['vbaBindings']> }
+		| undefined
+	>;
 };
 
 export const presentationProjects = new WeakMap<object, MacroProject>();
@@ -51,7 +55,11 @@ export async function presentationMacroSave(
 	if (presentationProjects.get(handler) !== session)
 		throw new Error('The presentation changed while preparing its VBA project.');
 	return project
-		? { ...options, outputFormat: macroFormat, vbaProject: project }
+		? {
+				...options,
+				outputFormat: macroFormat,
+				...('vbaProject' in project ? project : { vbaProject: project }),
+			}
 		: session.macroEnabled || format
 			? { ...options, outputFormat: macroFormat }
 			: options;

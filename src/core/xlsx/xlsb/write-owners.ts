@@ -15,6 +15,7 @@ export async function requireBinaryOwners(
 	source: BinaryPackage,
 	changed: ReadonlyMap<string, Uint8Array>,
 	project: string | undefined,
+	ribbonOwners: ReadonlyMap<string, string> = new Map(),
 ): Promise<void> {
 	const expected = new Map<string, { parent: string; type: string }>();
 	const targets = new Set([...changed.keys()].map(partNameKey));
@@ -35,6 +36,7 @@ export async function requireBinaryOwners(
 	expect(source.styles, rel.styles);
 	expect(source.strings, rel.sharedStrings);
 	expect(project, rel.vbaProject);
+	for (const [path, type] of ribbonOwners) expect(path, type, '');
 	for (const path of source.worksheets.values()) expect(path, rel.worksheet);
 	for (const path of source.chartSheets?.values() ?? []) expect(path, rel.chartsheet);
 	for (const [tab, paths] of source.actions ?? []) {

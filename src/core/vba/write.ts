@@ -10,6 +10,8 @@ import type { ZipLimits } from '../opc/zip-limits';
 import { bytesReader, editVbaSnapshot } from '../opc/vba-edit-apply';
 import { prepareVbaEdit } from '../opc/vba-edit';
 import { sameBytes } from '../opc/diff-packages';
+import { ribbonCallbackEdits } from '../opc/ribbon-callbacks';
+import { DEFAULT_ZIP_LIMITS } from '../opc/zip-limits';
 import { VbaModelError } from './errors';
 import { resolveVbaModelLimits, type VbaModelLimits } from './limits';
 import { checkVbaModuleName, vbaNameProblemMessage } from './names';
@@ -96,6 +98,37 @@ export interface SaveVbaProjectResult {
 	readonly extension?: string;
 }
 
+/** PowerPoint stages its package and optional encryption together. Publish
+ * the new callback baseline only when that exact project has been saved. */
+export function preparePresentationProject(project: VbaProjectModel) {
+	if (project.host !== 'powerpoint' || project.locked)
+		throw new VbaModelError('invalid-argument', 'An editable presentation project is required.');
+	const revision = project.editRevision;
+	const bytes = project.toBytes();
+	const requireCurrent = () => {
+		if (revision !== project.editRevision)
+			throw new VbaModelError('invalid-argument', 'The VBA project changed while saving.');
+	};
+	return {
+		vbaProject: new Uint8Array(bytes),
+		vbaBindings(current: Uint8Array | null, replacement: Uint8Array) {
+			requireCurrent();
+			if (!sameBytes(bytes, replacement) || (current && !matchesProjectSource(project, current)))
+				throw new VbaModelError(
+					'invalid-argument',
+					'The presentation contains a different VBA project.',
+				);
+			return {
+				renames: current ? project.qualifiedProcedureRenames(current) : new Map<string, string>(),
+				commit() {
+					requireCurrent();
+					rememberSavedProject(project, bytes);
+				},
+			};
+		},
+	};
+}
+
 /**
  * Writes `project` into the package it was read from (or adds it to one without a project). An
  * unchanged project leaves the package as it is.
@@ -129,6 +162,7 @@ export async function saveVbaProject(
 			'This package cannot safely accept the VBA project.',
 		);
 	const replacement = project.toBytes();
+	let renames: ReadonlyMap<string, string> = new Map();
 	if (info.partName) {
 		const current = await source.part(info.partName);
 		requireCurrent();
@@ -141,6 +175,7 @@ export async function saveVbaProject(
 				'invalid-argument',
 				'The document contains a different VBA project. Save a separate copy to keep both versions.',
 			);
+		renames = project.qualifiedProcedureRenames(current);
 	}
 	const keepData = project.host === 'word' && options.keepWordVbaData !== false;
 	if (keepData && info.dataParts.length > 1)
@@ -153,7 +188,24 @@ export async function saveVbaProject(
 		...(options.mainPart ? { mainPart: options.mainPart } : {}),
 		...(data === undefined ? {} : { wordVbaData: data }),
 	});
-	const { bytes: saved, edit } = await editVbaSnapshot(source, plan);
+	const { bytes: saved, edit } = await editVbaSnapshot(source, async (reader) => {
+		const edit = await plan(reader);
+		const ribbons = await ribbonCallbackEdits(reader, renames);
+		if (!ribbons.size) return edit;
+		const writes = new Map(edit.writes);
+		for (const [path, { xml }] of ribbons) {
+			const data = new TextEncoder().encode(xml);
+			if (
+				edit.removes.has(path) ||
+				writes.has(path) ||
+				data.byteLength > (options.zip?.maxEntryBytes ?? DEFAULT_ZIP_LIMITS.maxEntryBytes)
+			)
+				throw new VbaModelError('invalid-argument', 'The custom ribbon cannot be updated safely.');
+			writes.set(path, data);
+		}
+		requireCurrent();
+		return { ...edit, writes };
+	});
 	requireCurrent();
 	rememberSavedProject(project, replacement);
 	return {

@@ -42,13 +42,62 @@ export function projectModel(state: VbaProjectState, source?: Uint8Array): VbaPr
 		throw new Error('Import VbaProjectModel from ooxml-core/vba before reading a project.');
 	const model = construct(state);
 	if (source) original.set(model, sha256(source));
+	const names = new Map<string, ModuleNames>();
+	for (const module of state.project.modules) {
+		if (module.kind !== 'procedural') continue;
+		const name = module.name;
+		names.set(name.toLowerCase(), source ? { current: name, original: name } : { current: name });
+	}
+	moduleNames.set(model, names);
 	return model;
 }
 
 // Hosts may regenerate from the loaded package on every save or adopt the last saved bytes.
-// Keep only digests, without retaining another copy of the project or any document content.
+// Keep digests and standard module names without retaining a second copy of the project.
 const original = new WeakMap<VbaProjectModel, Uint8Array>();
 const written = new WeakMap<VbaProjectModel, Uint8Array>();
+
+/** Same two baselines as the source digests. Keep identities through chains
+ * of renames, swaps via a temporary name and deletion followed by reuse. */
+interface ModuleNames {
+	current: string;
+	original?: string;
+	saved?: string;
+}
+const moduleNames = new WeakMap<VbaProjectModel, Map<string, ModuleNames>>();
+
+export function recordStandardModule(model: VbaProjectModel, previous?: string, next?: string) {
+	const names = moduleNames.get(model);
+	if (!names) return;
+	const old = previous?.toLowerCase();
+	const identity = old ? names.get(old) : undefined;
+	if (old) names.delete(old);
+	if (next) names.set(next.toLowerCase(), { ...identity, current: next });
+}
+
+export function sourceModuleRenames(model: VbaProjectModel, bytes: Uint8Array) {
+	const changes = new Map<string, string>();
+	const entries = moduleNames.get(model);
+	if (
+		!entries?.size ||
+		![...entries.values()].some(
+			(entry) =>
+				(entry.original !== undefined && entry.original !== entry.current) ||
+				(entry.saved !== undefined && entry.saved !== entry.current),
+		)
+	)
+		return changes;
+	const hash = sha256(bytes);
+	const initial = original.get(model);
+	const saved = written.get(model);
+	const loaded = initial && sameBytes(hash, initial);
+	if (!loaded && !(saved && sameBytes(hash, saved))) return changes;
+	for (const entry of entries.values()) {
+		const before = loaded ? entry.original : entry.saved;
+		if (before && before !== entry.current) changes.set(before, entry.current);
+	}
+	return changes;
+}
 
 export function matchesProjectSource(model: VbaProjectModel, bytes: Uint8Array): boolean {
 	const hash = sha256(bytes);
@@ -57,6 +106,7 @@ export function matchesProjectSource(model: VbaProjectModel, bytes: Uint8Array):
 
 export function rememberSavedProject(model: VbaProjectModel, bytes: Uint8Array): void {
 	written.set(model, sha256(bytes));
+	for (const entry of moduleNames.get(model)?.values() ?? []) entry.saved = entry.current;
 }
 
 export const MODULE_KIND: Record<CodecModule['kind'], VbaModuleKind> = {

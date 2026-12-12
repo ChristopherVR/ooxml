@@ -264,7 +264,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       remove and rename modules, undo and redo, Run Sub and Reset, Immediate window with an input
       line the host evaluates, resizable panes), the macro trust bar and
       VBA `MsgBox` and `InputBox`: available through the VBA document session when a project
-      has been enabled. Debugging (breakpoints, stepping, Locals and Watch) and UserForm
+      has been enabled. Saving a standard module rename also updates supported local
+      `Module.Procedure` callbacks in both custom ribbon schemas. Native callback checks,
+      references in VBA source, debugging (breakpoints, stepping, Locals and Watch) and UserForm
       design remain open (`src/ui/src/vba/`).
 - [ ] **P1** Running VBA macros: the project model (`ooxml-core/vba`: read, list macros, add,
       rename, remove and edit modules, save; checked in Excel, Word, PowerPoint and Visio) and a
@@ -1030,8 +1032,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       The Excel writer now patches imported chart frames to keep assigned macros, hyperlinks
       and locks, and carries unmodelled drawing siblings through edits. Local module-qualified
       assignments follow a VBA editor rename on buttons and supported DrawingML frames,
-      including grouped members and worksheet history. Native round trips, ribbon callback
-      renames and activation inside groups or on PivotCharts remain open.
+      including grouped members and worksheet history. Native round trips and activation
+      inside groups or on PivotCharts remain open.
       Shapes draw no 3-D bevel, extrusion or
       rotation. Pictures still draw only their drop shadow of these effects. PDF export applies no
       blur or soft-edge filter and leaves out reflections (it says so in its notes).

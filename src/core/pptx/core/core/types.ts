@@ -280,6 +280,15 @@ export interface PptxHandlerSaveOptions extends ReproducibleSaveOptions {
 	 * content type does not declare is never saved. Ignored for a `'ppt'` save.
 	 */
 	vbaProject?: Uint8Array | null;
+	/** Paired with the replacement by preparePresentationProject. Resolves
+	 * local ribbon bindings against the project actually present at save time. */
+	vbaBindings?: (
+		current: Uint8Array | null,
+		replacement: Uint8Array,
+	) => {
+		readonly renames: ReadonlyMap<string, string>;
+		commit(): void;
+	};
 	/**
 	 * Password for RC4 CryptoAPI encryption of a `'ppt'`-format save. Ignored
 	 * for every other {@link outputFormat}; encrypting a `.pptx`/`.ppsx`/`.pptm`

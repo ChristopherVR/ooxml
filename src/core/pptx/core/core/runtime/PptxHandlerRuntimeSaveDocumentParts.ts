@@ -8,6 +8,7 @@ import {
 	applyPptxVbaProject,
 	readPptxVbaState,
 	readPresentationVbaSigns,
+	updatePresentationCallbacks,
 } from './vba-project-state';
 import { XmlObject, PptxElement } from '../../types';
 import type {
@@ -35,7 +36,7 @@ import { obfuscateFont, generateFontGuid } from '../../utils/font-deobfuscation'
 import { safeResolveZipPath } from '../../utils/safe-path';
 import { applySmartArtConnectorLabels } from '../../utils/smartart-connector-labels';
 import { writeTagCollections } from '../../utils/tag-package';
-import type { PptxSaveFormat } from '../types';
+import type { PptxHandlerSaveOptions, PptxSaveFormat } from '../types';
 import {
 	masterPartBackgroundEdited,
 	masterPartLoadedBackground,
@@ -669,6 +670,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		requested: PptxSaveFormat | undefined,
 		project: Uint8Array | null | undefined,
 		source = this.zip,
+		bindings?: PptxHandlerSaveOptions['vbaBindings'],
 	): Promise<{ archive: JSZip; commit?: () => void }> {
 		const sanitize = project === undefined && hasUntrustedVbaProject(this.vbaDescriptor);
 		const macroFree =
@@ -687,6 +689,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Remove undeclared macros before any change can promote them to runnable code.
 		if (sanitize || copy) await this.reportVbaNotices(null, archive);
 		if (requested) await this.applyOutputFormatOverrides(requested, archive);
+		const callbacks =
+			project && bindings
+				? bindings(
+						this.vbaProjectBin ? new Uint8Array(this.vbaProjectBin) : null,
+						new Uint8Array(project),
+					)
+				: undefined;
+		if (callbacks?.renames.size) await updatePresentationCallbacks(archive, callbacks.renames);
 		if (project !== undefined) await this.reportVbaNotices(project, archive);
 		if (copy) return { archive };
 
@@ -696,6 +706,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		return {
 			archive,
 			commit: () => {
+				callbacks?.commit();
 				this.zip.files = archive.files;
 				this.adoptVbaState(state);
 			},
