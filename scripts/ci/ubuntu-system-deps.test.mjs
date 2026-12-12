@@ -10,6 +10,10 @@ const action = parse(
 	readFileSync(new URL('../../.github/actions/chromium-deps/action.yml', import.meta.url), 'utf8'),
 );
 const [step] = action.runs.steps;
+const scan = parse(
+	readFileSync(new URL('../../.github/workflows/repo-malware-files.yml', import.meta.url), 'utf8'),
+);
+const installClam = scan.jobs.scan.steps.find((entry) => entry.run?.includes('clamav-freshclam'));
 
 test('Chromium system packages cannot be installed from a workflow cache', () => {
 	assert.ok(action.runs.steps.every((entry) => !entry.uses));
@@ -38,6 +42,7 @@ bun() {
 }
 sudo() {
 	printf 'sudo %s\\n' "$*" >> "$trace"
+	if [[ "$1" = systemctl || "$1" = freshclam ]]; then return 0; fi
 	[[ "$1" = apt-get ]] || return 99
 	if [[ "$2" = update ]]; then
 		[[ "$CHROMIUM_TEST_MODE" != mirror-failure ]]
@@ -48,10 +53,10 @@ sudo() {
 	fi
 }`;
 
-function run(mode) {
+function run(mode, script = step.run) {
 	const cwd = mkdtempSync(join(tmpdir(), 'chromium-system-deps-'));
 	try {
-		const result = spawnSync('bash', ['--noprofile', '--norc', '-c', `${mocks}\n${step.run}`], {
+		const result = spawnSync('bash', ['--noprofile', '--norc', '-ec', `${mocks}\n${script}`], {
 			cwd,
 			encoding: 'utf8',
 			env: { ...process.env, CHROMIUM_TEST_MODE: mode },
@@ -67,7 +72,22 @@ function run(mode) {
 }
 
 const CHECK = 'bun x playwright install-deps --dry-run chromium';
-const APT_UPDATE = 'sudo apt-get update -o Acquire::Retries=3';
+const OPTIONS =
+	'-o Acquire::Retries=3 -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-';
+const APT_UPDATE = `sudo apt-get update ${OPTIONS}`;
+
+test('ClamAV uses only Ubuntu packages and still refreshes signatures', hasBash, () => {
+	assert.deepEqual(run('missing', installClam.run), {
+		status: 0,
+		trace: [
+			APT_UPDATE,
+			`sudo apt-get install --yes --no-install-recommends ${OPTIONS} clamav clamav-freshclam`,
+			'sudo systemctl stop clamav-freshclam.service',
+			'sudo freshclam --stdout',
+		],
+	});
+	assert.deepEqual(run('mirror-failure', installClam.run), { status: 1, trace: [APT_UPDATE] });
+});
 
 test('an already provisioned runner does no network or privileged work', hasBash, () => {
 	assert.deepEqual(run('installed'), { status: 0, trace: [CHECK] });
@@ -82,7 +102,7 @@ test(
 			trace: [
 				CHECK,
 				APT_UPDATE,
-				'sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 fonts-liberation libx11-6',
+				`sudo apt-get install -y --no-install-recommends ${OPTIONS} fonts-liberation libx11-6`,
 				CHECK,
 			],
 		});

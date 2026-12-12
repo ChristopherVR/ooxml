@@ -25,8 +25,10 @@ runs:
         mapfile -t packages < <(sed -nE 's/^  ([a-z0-9][a-z0-9+.-]*)$/\1/p' "$report")
         if (( ${#packages[@]} )); then
           echo "Fetching: ${packages[*]}"
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 "${packages[@]}"
+          # Keep unrelated third-party feeds out of both APT invocations.
+          apt_options=(-o Acquire::Retries=3 -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get update "${apt_options[@]}"
+          sudo apt-get install -y --no-install-recommends "${apt_options[@]}" "${packages[@]}"
         fi
         # Anything still missing (or a check that could not run) takes Playwright's own installer.
         installed || bun x playwright install-deps chromium
