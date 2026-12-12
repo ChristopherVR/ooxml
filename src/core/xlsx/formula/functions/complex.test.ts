@@ -406,3 +406,36 @@ describe('complex numbers', () => {
 		expect(calc('IMSUM(A1:A2)', { A1: '1+i', A2: '2-3i' })).toBe('3-2i');
 	});
 });
+
+describe('IMPRODUCT overflow and sparse operand order', () => {
+	it.each([
+		['IMPRODUCT("1E200","1E200")', E.VALUE],
+		['IMPRODUCT("1E200","1E200",NA())', E.VALUE],
+		['IMPRODUCT(1E200,1E200,0)', E.VALUE],
+		['IMPRODUCT(1E200,"1E200",NA())', E.VALUE],
+		['IMPRODUCT("1E200",1E200,NA())', E.VALUE],
+		['IMPRODUCT("1E200i","1E200i",NA())', E.VALUE],
+		['IMPRODUCT("1E200+1E200i","1E200-1E200i",NA())', E.VALUE],
+		['IMPRODUCT({1E200,1E200},NA())', E.VALUE],
+		['IMPRODUCT(NA(),1E200,1E200)', E.NA],
+		['IMPRODUCT(1E200,NA(),1E200)', E.NA],
+		['IMPRODUCT(0,1E200,1E200,NA())', E.NA],
+		['IMPRODUCT(1E155,1E153,NA())', E.NA],
+		['IMPRODUCT(1E155,1E153)', '1E+308'],
+		['IMPRODUCT("1E-200","1E-200","1E+200")', '0'],
+	] as const)('matches Excel for %s', (formula, expected) => {
+		expect(calc(formula)).toEqual(expected);
+	});
+
+	it('applies missing referenced cells where they occur, without densifying large ranges', () => {
+		const cells = { A2: 1e200, A3: 1e200, A4: '=NA()', A5: 1e200, A6: 1e200, A8: '=NA()' };
+		expect(calc('IMPRODUCT(A1:A3)', cells)).toBe('0');
+		expect(calc('IMPRODUCT(A1:A4)', cells)).toEqual(E.NA);
+		expect(calc('IMPRODUCT(A5:A7)', cells)).toEqual(E.VALUE);
+		expect(calc('IMPRODUCT(A5:A8)', cells)).toEqual(E.VALUE);
+		expect(calc('IMPRODUCT(A1:A3,"j","i")', cells)).toEqual(E.VALUE);
+		expect(calc('IMPRODUCT(A1:A1048576)', { A1048576: 2 })).toBe('0');
+		expect(calc('IMPRODUCT(A1:B2)', { A1: 1e200, A2: 1e200, B2: 1 })).toBe('0');
+		expect(calc('IMPRODUCT(A1:B2)', { A1: 1e200, B1: 1e200, B2: 1 })).toEqual(E.VALUE);
+	});
+});

@@ -107,6 +107,9 @@ Excel options, interactions or visual details in that area are implemented.
    `IMSUM`, `IMPRODUCT`, `IMDIV` and `IMSUB`. Within a sum or product, suffix conflicts and operand
    errors are reported in order. `IMPRODUCT` treats blank cells inside referenced ranges as zero,
    including cells not stored in the sheet. Empty text is distinct from a blank cell.
+   Excel 16 stops at the first running-product overflow with `#VALUE!`, irrespective of the
+   operand type. A blank that comes before overflow zeroes the product; a later blank does not
+   erase an error. Reopened workbooks verified this ordering for sparse and rectangular ranges.
    `IMREAL` and `IMAGINARY` reject text when either coefficient is outside the tested upper
    magnitude limit, without applying that text limit to worksheet numbers.
    Desktop checks for `IMDIV` also cover finite quotients at extreme scales and tiny nonzero

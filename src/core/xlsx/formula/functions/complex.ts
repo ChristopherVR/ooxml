@@ -1,5 +1,6 @@
 import { rangeSize } from '../../address';
 import { toText } from '../coerce';
+import type { CallContext } from '../context';
 import { ERR, fail, isError, RefValue, type Scalar } from '../values';
 import { num, scalar, spec } from './helpers';
 import type { FunctionSpec } from './types';
@@ -206,6 +207,30 @@ function addForExcel(a: Complex, b: Complex, operand: Scalar): Complex {
 	return make(re, im, suffix);
 }
 
+function multiplyForExcel(a: Complex, b: Complex): Complex {
+	const suffix = joined(a, b);
+	const re = a.re * b.re - a.im * b.im;
+	const im = a.re * b.im + a.im * b.re;
+	if (!Number.isFinite(re) || !Number.isFinite(im)) return fail(ERR.VALUE);
+	return make(re, im, suffix);
+}
+
+/** Visits blanks in order without allocating or walking each cell of an empty span. */
+function productReference(ref: RefValue, ctx: CallContext, visit: (value: Scalar) => void): void {
+	for (const { sheet, range } of ref.areas) {
+		const { start, end } = range;
+		const width = end.col - start.col + 1;
+		let next = 0;
+		ctx.frame.host.forEachStored(sheet, range, (value, row, col) => {
+			const offset = (row - start.row) * width + col - start.col;
+			if (offset > next) visit(null);
+			visit(value);
+			next = offset + 1;
+		});
+		if (next < rangeSize(range)) visit(null);
+	}
+}
+
 function formatSum({ re, im, suffix }: Complex): string {
 	if (!Number.isFinite(re) || !Number.isFinite(im)) return fail(ERR.NUM);
 	// A computed subnormal formats as signed zero, but still occupies its component.
@@ -236,21 +261,15 @@ const fold = (
 		255,
 		(args, ctx) => {
 			let acc: Complex | undefined;
-			let hasBlankReference = false;
+			const visit = (value: Scalar) => {
+				const next = parseComplex(value, read);
+				acc = acc === undefined ? next : step(acc, next, value);
+			};
 			for (const arg of args) {
-				let visited = 0;
-				ctx.forEach(arg, (value) => {
-					visited++;
-					const next = parseComplex(value, read);
-					acc = acc === undefined ? next : step(acc, next, value);
-				});
-				if (name === 'IMPRODUCT' && arg instanceof RefValue) {
-					const cells = arg.areas.reduce((sum, area) => sum + rangeSize(area.range), 0);
-					if (visited < cells) hasBlankReference = true;
-				}
+				if (name === 'IMPRODUCT' && arg instanceof RefValue) productReference(arg, ctx, visit);
+				else ctx.forEach(arg, visit);
 			}
-			// A missing cell contributes zero, but errors and suffix conflicts still have to be read.
-			return hasBlankReference ? '0' : format(acc ?? identity);
+			return format(acc ?? identity);
 		},
 		['any'],
 	);
@@ -349,9 +368,7 @@ export const COMPLEX_FUNCTIONS: FunctionSpec[] = [
 		read: readNormalCoefficient,
 		format: formatSum,
 	}),
-	fold('IMPRODUCT', 'The product of complex numbers.', make(1, 0, undefined), (a, b) =>
-		make(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re, joined(a, b)),
-	),
+	fold('IMPRODUCT', 'The product of complex numbers.', make(1, 0, undefined), multiplyForExcel),
 	spec(
 		'IMSUB',
 		C,
