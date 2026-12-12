@@ -1,3 +1,4 @@
+import { relativePartTarget } from '../../../../opc/clone-part-graph';
 import { resolveConnectorShapeIds } from '../../services';
 import type {
 	PptxElement,
@@ -36,6 +37,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		layouts: PptxSlideLayout[] | undefined,
 		saveSession: PptxSaveState,
 		constants: PptxSaveConstants,
+		slidePaths: readonly string[],
 	): Promise<void> {
 		for (const master of masters ?? []) {
 			await this.applyMasterPartElements(
@@ -45,13 +47,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				master.elements,
 				saveSession,
 				constants,
+				slidePaths,
 			);
 			for (const layout of master.layouts ?? []) {
-				await this.applyLayoutPartElements(layout, saveSession, constants);
+				await this.applyLayoutPartElements(layout, saveSession, constants, slidePaths);
 			}
 		}
 		for (const layout of layouts ?? []) {
-			await this.applyLayoutPartElements(layout, saveSession, constants);
+			await this.applyLayoutPartElements(layout, saveSession, constants, slidePaths);
 		}
 	}
 
@@ -59,6 +62,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		layout: PptxSlideLayout,
 		saveSession: PptxSaveState,
 		constants: PptxSaveConstants,
+		slidePaths: readonly string[],
 	): Promise<void> {
 		await this.applyMasterPartElements(
 			layout.path,
@@ -67,6 +71,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			layout.elements,
 			saveSession,
 			constants,
+			slidePaths,
 		);
 	}
 
@@ -77,6 +82,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		elements: PptxElement[] | undefined,
 		saveSession: PptxSaveState,
 		constants: PptxSaveConstants,
+		slidePaths: readonly string[],
 	): Promise<void> {
 		if (!data || !masterPartElementsChanged(this, partPath, elements)) {
 			return;
@@ -90,6 +96,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				elements,
 				saveSession,
 				constants,
+				slidePaths,
 			);
 		} catch (e) {
 			console.warn(`Failed to apply master-view element changes for ${partPath}:`, e);
@@ -104,6 +111,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		elements: PptxElement[] | undefined,
 		saveSession: PptxSaveState,
 		constants: PptxSaveConstants,
+		slidePaths?: readonly string[],
 	): Promise<void> {
 		if (elements === undefined) {
 			return;
@@ -138,6 +146,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			resolveHyperlinkRelationshipId: (target, forceExternal) =>
 				relationshipRegistry.resolveHyperlinkRelationshipId(target, forceExternal),
 			getSlideRelationshipMap: () => relationshipRegistry.toRelationshipMap(),
+			slideTargetAt: slidePaths
+				? (index) => {
+						const target = slidePaths[index];
+						return target ? relativePartTarget(partPath, target) : undefined;
+					}
+				: undefined,
 			resolvedMediaBytes: new Map(),
 			saveSession,
 			slideImageRelationshipType: constants.slideImageRelationshipType,

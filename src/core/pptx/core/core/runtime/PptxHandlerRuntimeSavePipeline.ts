@@ -281,6 +281,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			options?.slideLayouts,
 			saveSession,
 			saveConstants,
+			slidePaths,
 		);
 
 		// Persist template/master updates. Untouched templates keep their original
