@@ -684,7 +684,7 @@ test('a temporary failure loading connected folders can be retried without reloa
 		IDBFactory.prototype.open = function (name, version) {
 			if (name === 'ooxml-suite-documents-locations') {
 				if (++failures === 2) IDBFactory.prototype.open = open;
-				throw new DOMException('Private saved folder diagnostic', 'UnknownError');
+				throw new DOMException('Private saved folder diagnostic', 'AbortError');
 			}
 			return version === undefined ? open.call(this, name) : open.call(this, name, version);
 		};
@@ -774,6 +774,50 @@ for (const failure of ['put', 'transaction'] as const) {
 		await page.keyboard.press('Escape');
 		await expect(search.getByRole('button', { name: /^New sheet\.xlsx/u })).toBeVisible();
 		await expect(search.getByRole('button', { name: /^Old sheet\.xlsx/u })).toHaveCount(0);
+	});
+}
+
+for (const method of ['getAll', 'put'] as const) {
+	test(`an aborted saved-folder ${method} after selection is visible and retryable`, async ({
+		page,
+	}) => {
+		await openHome(page);
+		await page.evaluate(async () => {
+			const root = await navigator.storage.getDirectory();
+			const folder = await root.getDirectoryHandle('Selected folder', { create: true });
+			Object.defineProperty(window, 'showDirectoryPicker', { value: async () => folder });
+		});
+		const storage = page.locator('#storage-menu');
+		await page.locator('#storage-toggle').click();
+		await expect(storage.getByText('No folders connected.', { exact: true })).toBeVisible();
+		await page.evaluate((operation) => {
+			if (operation === 'getAll') {
+				const get = IDBObjectStore.prototype.getAll;
+				IDBObjectStore.prototype.getAll = function (...args) {
+					if (this.name !== 'folders') return get.apply(this, args);
+					IDBObjectStore.prototype.getAll = get;
+					throw new DOMException('PRIVATE-FOLDER-LOOKUP', 'AbortError');
+				};
+			} else {
+				const put = IDBObjectStore.prototype.put;
+				IDBObjectStore.prototype.put = function (...args) {
+					if (this.name !== 'folders') return put.apply(this, args);
+					IDBObjectStore.prototype.put = put;
+					throw new DOMException('PRIVATE-FOLDER-WRITE', 'AbortError');
+				};
+			}
+		}, method);
+		const connect = storage.locator('[data-connect-folder]');
+		const message = storage.getByRole('alert');
+		await connect.click();
+		await expect(message).toHaveText('Could not save the folder connection. Try connecting again.');
+		await expect(storage.getByText('No folders connected.', { exact: true })).toBeVisible();
+		await connect.click();
+		await expect(storage.getByText('Selected folder', { exact: true })).toBeVisible();
+		await expect(message).toBeEmpty();
+		await page.reload();
+		await page.locator('#storage-toggle').click();
+		await expect(storage.getByText('Selected folder', { exact: true })).toBeVisible();
 	});
 }
 
@@ -1373,7 +1417,24 @@ test('an interrupted file read reports the error and allows retrying the same fi
 test('an imported document stays open when its Home list refresh is interrupted', async ({
 	page,
 }) => {
+	// Wait for the first Home read so it cannot consume the one-shot import failure.
+	await page.addInitScript(() => {
+		const { transaction } = IDBDatabase.prototype;
+		IDBDatabase.prototype.transaction = function (stores, mode, options) {
+			const result = transaction.call(this, stores, mode, options);
+			if (this.name === 'ooxml-suite-documents' && stores === 'info' && !mode) {
+				IDBDatabase.prototype.transaction = transaction;
+				result.addEventListener(
+					'complete',
+					() => (document.body.dataset.testInitialLibraryLoaded = 'true'),
+					{ once: true },
+				);
+			}
+			return result;
+		};
+	});
 	await openHome(page);
+	await expect(page.locator('body')).toHaveAttribute('data-test-initial-library-loaded', 'true');
 	await page.evaluate(() => {
 		const { transaction } = IDBDatabase.prototype;
 		IDBDatabase.prototype.transaction = function (stores, mode, options) {

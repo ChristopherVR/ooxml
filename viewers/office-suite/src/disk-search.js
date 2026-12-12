@@ -5,6 +5,7 @@ import {
 	native,
 	forgetSnapshot,
 	chooseFolder,
+	savedFolderConnection,
 	entries,
 	readEntry,
 	locationRecords,
@@ -40,19 +41,21 @@ export function mountDiskSearch({ store, open, refresh }) {
 			return;
 		}
 		if (!folder) return;
-		const previous =
-			typeof replaceId === 'string' && replaceId !== folder.id ? replaceId : undefined;
+		const replacing = typeof replaceId === 'string' ? replaceId : undefined;
+		let previous;
 		try {
+			folder = await savedFolderConnection(folder);
+			previous = replacing !== folder.id ? replacing : undefined;
 			if (previous) await replaceFolderConnection(previous, folder);
 			else if (folder.type !== 'snapshot') await locationRecords('folders', 'put', folder);
-		} catch (error) {
+		} catch {
 			if (folder.type === 'snapshot') forgetSnapshot(folder.id);
-			if (error?.name !== 'AbortError')
-				showFolderError(
-					previous
-						? 'Could not save the folder connection. Your previous connection is unchanged. Try reconnecting again.'
-						: 'Could not save the folder connection. Try connecting again.',
-				);
+			// The picker already returned: an aborted lookup or write is not a cancellation.
+			showFolderError(
+				replacing
+					? 'Could not save the folder connection. Your previous connection is unchanged. Try reconnecting again.'
+					: 'Could not save the folder connection. Try connecting again.',
+			);
 			return;
 		}
 		if (previous) forgetSnapshot(previous);
@@ -73,9 +76,8 @@ export function mountDiskSearch({ store, open, refresh }) {
 				if (refreshFocused) menu.querySelector('[data-refresh-folders]').focus();
 				return true;
 			})
-			.catch((error) => {
-				if (error?.name !== 'AbortError')
-					showFolderError('Could not load saved folders. Refresh folder search to try again.');
+			.catch(() => {
+				showFolderError('Could not load saved folders. Refresh folder search to try again.');
 				return false;
 			})
 			.finally(() => {

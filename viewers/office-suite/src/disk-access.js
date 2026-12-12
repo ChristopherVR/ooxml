@@ -61,8 +61,6 @@ export async function chooseFolder() {
 	}
 	if (window.showDirectoryPicker) {
 		const handle = await window.showDirectoryPicker({ mode: 'read' });
-		for (const folder of await locationRecords('folders', 'getAll'))
-			if (folder.handle && (await folder.handle.isSameEntry(handle))) return folder;
 		return { id: crypto.randomUUID(), name: handle.name, handle, type: 'browser' };
 	}
 	return new Promise((resolve) => {
@@ -86,6 +84,13 @@ export async function chooseFolder() {
 		};
 		input.click();
 	});
+}
+/** After the picker returns, reuse the saved identity of a matching browser folder. */
+export async function savedFolderConnection(folder) {
+	if (folder.type !== 'browser') return folder;
+	for (const saved of await locationRecords('folders', 'getAll'))
+		if (saved.handle && (await saved.handle.isSameEntry(folder.handle))) return saved;
+	return folder;
 }
 export async function* entries(folder, signal) {
 	if (folder.type === 'native') {
