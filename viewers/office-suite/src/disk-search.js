@@ -99,7 +99,15 @@ export function mountDiskSearch({ store, open, refresh }) {
 			(b) =>
 				(b.onclick = () =>
 					task(async () => {
-						await locationRecords('folders', 'delete', b.dataset.disconnect);
+						showFolderError();
+						try {
+							await locationRecords('folders', 'delete', b.dataset.disconnect);
+						} catch {
+							showFolderError(
+								'Could not disconnect the folder. It is still connected. Try disconnecting again.',
+							);
+							return;
+						}
 						forgetSnapshot(b.dataset.disconnect);
 						folders = folders.filter((f) => f.id !== b.dataset.disconnect);
 						renderStorage();

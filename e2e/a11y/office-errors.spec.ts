@@ -821,6 +821,60 @@ for (const method of ['getAll', 'put'] as const) {
 	});
 }
 
+test('an aborted folder disconnect retains the connection and allows retry', async ({ page }) => {
+	await openHome(page);
+	const workbook = await excelWorkbook();
+	await page.evaluate(
+		async ({ name, bytes }) => {
+			const root = await navigator.storage.getDirectory();
+			const folder = await root.getDirectoryHandle('Searchable folder', { create: true });
+			const handle = await folder.getFileHandle(name, { create: true });
+			const writer = await handle.createWritable();
+			await writer.write(Uint8Array.from(bytes));
+			await writer.close();
+			Object.defineProperty(window, 'showDirectoryPicker', { value: async () => folder });
+		},
+		{ name: workbook.name, bytes: Array.from(workbook.buffer) },
+	);
+	const storage = page.locator('#storage-menu');
+	const toggle = page.locator('#storage-toggle');
+	const search = page.locator('#disk-search');
+	const file = search.getByRole('button', { name: /^Accessible sales\.xlsx/u });
+	await toggle.click();
+	await storage.locator('[data-connect-folder]').click();
+	await expect(storage.getByText('Searchable folder', { exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(file).toBeVisible();
+
+	await page.evaluate(() => {
+		const remove = IDBObjectStore.prototype.delete;
+		IDBObjectStore.prototype.delete = function (key) {
+			if (this.name !== 'folders') return remove.call(this, key);
+			IDBObjectStore.prototype.delete = remove;
+			throw new DOMException('PRIVATE-FOLDER-DISCONNECT', 'AbortError');
+		};
+	});
+	await toggle.click();
+	const disconnect = storage.getByRole('button', { name: 'Disconnect', exact: true });
+	await disconnect.click();
+	await expect(storage.getByRole('alert')).toHaveText(
+		'Could not disconnect the folder. It is still connected. Try disconnecting again.',
+	);
+	await expect(storage.getByText('Searchable folder', { exact: true })).toBeVisible();
+	await expect(disconnect).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(file).toBeVisible();
+
+	await toggle.click();
+	await disconnect.click();
+	await expect(storage.getByText('No folders connected.', { exact: true })).toBeVisible();
+	await expect(storage.getByRole('alert')).toBeEmpty();
+	await page.keyboard.press('Escape');
+	await expect(file).toHaveCount(0);
+	await page.reload();
+	await toggle.click();
+	await expect(storage.getByText('No folders connected.', { exact: true })).toBeVisible();
+});
 test('canceling the connected-folder picker does not report an error', async ({ page }) => {
 	await openHome(page);
 	await page.evaluate(() => {
