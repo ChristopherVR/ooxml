@@ -3,7 +3,8 @@ import { onTheme, currentTheme, setThemeMode } from './themes.js';
 import { editorColors, applyOfficeTheme } from './theme-tokens.js';
 import { setEditorReadOnly } from './editor-read-only.js';
 import { cloudReadOnly } from './cloud-files.js';
-import { download, notify } from './ui.js';
+import { download } from './ui.js';
+import { hasUntrustedVbaProject } from 'ooxml-core/embedding';
 import { reportSuiteError } from './errors.js';
 import { editorGoogleFonts, googleFontsOption } from './font-downloads.js';
 import {
@@ -134,9 +135,9 @@ function mountAddInPreferences(host) {
 export async function mountEditor(host, doc, changed, command, moved = () => {}, recovery) {
 	let accessReadOnly = cloudReadOnly(doc);
 	if (doc.kind === 'pptx') {
-		const [{ createPptxViewer }, { createPresentationVba }] = await Promise.all([
+		const [{ createPptxViewer }, { presentationSavedFormat }] = await Promise.all([
 			import('pptx-vanilla-viewer'),
-			import('ooxml-ui/vba/product'),
+			import('ooxml-ui/pptx'),
 		]);
 		// True while the deck shows the assistant's suggestions (`hold`).
 		let held = false;
@@ -152,17 +153,8 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 		const externalContent = externalContentOption(prefs);
 		const authorFor = author(prefs);
 		const stopAddIns = mountAddInPreferences(host);
-		const vba = createPresentationVba(host, {
-			fileName: () => doc.name,
-			locale: () => editorLocale(settings()) ?? 'en',
-			readOnly: () => held || accessReadOnly,
-			onChange: changed,
-			onNotice: notify,
-			officeHost: async () => {
-				const { presentationOfficeHost } = await import('ooxml-ui/pptx');
-				return presentationOfficeHost({ name: () => doc.name, slides: () => viewer.getSlides() });
-			},
-		});
+		// The viewer owns one VBA session. Its serializer applies edits before encryption.
+		const revisions = new WeakMap();
 		const viewer = createPptxViewer(host, {
 			// Settings > Fonts; unset keeps the viewer's own Trust Center choice.
 			...(googleFonts === undefined ? {} : { googleFonts }),
@@ -181,12 +173,10 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 			onOpenFile: () => command('open'),
 			storage: {
 				async save(bytes, meta) {
-					if (meta.reason !== 'saveAs') await command('save');
-					else if (held) throw previewRefusal(doc.name);
-					else {
-						const saved = /\.pptm$/i.test(meta.fileName) ? await vba.saveMacroCopy(bytes) : bytes;
-						download({ bytes: saved, name: meta.fileName });
-					}
+					if (meta.reason !== 'saveAs') return command('save');
+					if (held) throw previewRefusal(doc.name);
+					download({ bytes, name: meta.fileName });
+					return { keepOriginal: true };
 				},
 			},
 			onChange: changed,
@@ -213,12 +203,15 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 			],
 			onThemeChange: () => {},
 		});
-		const setVbaDocument = (bytes) =>
-			vba.document({
-				bytes,
-				macroEnabled:
-					!!viewer.getHandler()?.getVbaProject() || /\.(pptm|ppsm|potm)$/i.test(doc.name),
-			});
+		const mustKeepSource = () => {
+			const handler = viewer.getHandler();
+			const descriptor = handler?.getVbaDescriptor();
+			return (
+				!!handler?.requiresPresentationCopy?.() ||
+				!!descriptor?.suspicious ||
+				hasUntrustedVbaProject(descriptor)
+			);
+		};
 		const stopTheme = onTheme((theme) => {
 			applyOfficeTheme(host, theme);
 			viewer.setTheme({ colors: editorColors(theme), radius: editorRadius() });
@@ -239,17 +232,30 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 		await viewer.loadFile(doc.bytes);
 		loading = false;
 		if (loadFailed) {
-			vba.dispose();
 			stopTheme();
 			stopSettings();
 			viewer.destroy();
 			stopAddIns();
 			throw new Error('The presentation could not be opened.');
 		}
-		setVbaDocument(doc.bytes);
+		// Capture before any export can remove an undeclared project from the working package.
+		let copyOnly = mustKeepSource();
+		const copies = new WeakSet();
 		return {
-			save: () => vba.save((format) => viewer.save(format)),
-			savedExtension: () => vba.savedExtension(),
+			async save({ copy = false } = {}) {
+				const { content, revision, keepOriginal } = await viewer.getSaveSnapshot();
+				if (keepOriginal && !copy)
+					throw new Error('This presentation needs a separate copy to preserve the original file.');
+				if (keepOriginal) copies.add(content);
+				if (!copy) revisions.set(content, revision);
+				return content;
+			},
+			requiresMacroCopy: (bytes) => copyOnly || copies.has(bytes),
+			savedExtension: (bytes) => presentationSavedFormat(bytes, 'pptx'),
+			clean(_name, bytes) {
+				const revision = revisions.get(bytes);
+				if (revision !== undefined) viewer.acknowledgeSave(revision);
+			},
 			load: async (bytes) => {
 				loading = true;
 				loadFailed = false;
@@ -259,7 +265,7 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 					loading = false;
 				}
 				if (loadFailed) throw new Error('The presentation could not be opened.');
-				setVbaDocument(bytes);
+				copyOnly = mustKeepSource();
 			},
 			/** Notes the slide in view; the returned function goes back to it after a reload. */
 			keep: () => {
@@ -296,7 +302,6 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 				}),
 			},
 			dispose: () => {
-				vba.dispose();
 				stopTheme();
 				stopSettings();
 				viewer.destroy();
@@ -318,7 +323,16 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 		element = document.createElement('visio-viewer');
 	}
 	if (doc.kind !== 'vsdx') element.fileName = doc.name;
-	if (recovery) element.storage = { ...recovery, save: () => command('save') };
+	if (recovery)
+		element.storage = {
+			...recovery,
+			async save(bytes, meta) {
+				if (meta.reason !== 'saveAs') return command('save');
+				if (host.hasAttribute('data-preview')) throw previewRefusal(doc.name);
+				download({ bytes, name: meta.fileName });
+				return { keepOriginal: true };
+			},
+		};
 	// Settings > Fonts: missing fonts download for every app, read when a document loads.
 	element.googleFonts = editorGoogleFonts();
 	const stopTheme = onTheme((theme) => {
@@ -399,6 +413,9 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 	// (`ooxml-core/embedding`); the suite takes them over so files stay in its profile storage.
 	element.addEventListener('file-command', (event) => {
 		const { detail } = event;
+		// Word announces a named Save after Save As. Let its writer deliver
+		// those bytes to storage instead of saving over the library item.
+		if (doc.kind === 'docx' && detail.command === 'save' && detail.fileName) return;
 		if (OPEN_BYTES_COMMANDS.has(detail.command) || SUITE_FILE_COMMANDS.has(detail.command)) {
 			event.preventDefault();
 			// Native custom-element events are fire-and-forget; the suite callback reports failures.
@@ -409,10 +426,18 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 	});
 	return {
 		save: async () => {
+			if (element.requiresSavePassword)
+				throw new Error(
+					'Set a password under File > Info before saving this encrypted workbook. Use Save As to download an unencrypted copy.',
+				);
 			if (element.commitEdit && !element.commitEdit())
 				throw new Error('Finish the current cell edit before saving.');
 			return doc.kind === 'vsdx' ? (await element.saveDrawing()).bytes : element.saveBytes();
 		},
+		requiresMacroCopy: () => element.requiresMacroCopy,
+		requiresConversionCopy: () => element.requiresConversionCopy,
+		requiresRecoveryCopy: () => element.requiresRecoveryCopy,
+		requiresSignatureCopy: () => element.requiresSignatureCopy,
 		savedExtension: () => element.macroSaveExtension,
 		load: async (bytes) => {
 			await element.load(bytes, doc.name);

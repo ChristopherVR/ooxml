@@ -2,7 +2,7 @@ import { SuiteOneDrive } from './cloud-files.js';
 import { mountCloudBrowser } from './cloud-browser.js';
 import { resolveCloudOptions } from './cloud-options.js';
 import { takeLaunchLink } from './launch-link.js';
-import { conflictDetailsHtml } from './onedrive-conflict.js';
+import { conflictArchive, conflictDetailsHtml } from './onedrive-conflict.js';
 import { reportSuiteError } from './errors.js';
 
 let labels;
@@ -53,6 +53,7 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 		},
 		adopted: (doc) => sessions.reload(doc),
 		dirty: (id) => sessions.isDirty(id),
+		withLocalEdits: sessions.withLocalEdits?.bind(sessions),
 		notice: (text) => notify(message(text)),
 		// A save to OneDrive can take a while: show each step in the status bar of the open file.
 		progress: (doc, step) => {
@@ -103,7 +104,7 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 					content.innerHTML = `<p>Some edits in <strong>${escape(doc.name)}</strong> could not be combined automatically. Independent changes are merged during Save; the remaining changes overlap or cannot be matched safely. Your edits are saved on this device.</p>
 				<p>The OneDrive version is ${escape(conflict.remote.file.name)}. Saving a copy keeps the original unchanged. Opening the latest first keeps your edits as a separate file in your library.</p>
 				<details id="onedrive-conflict-details"><summary>Details</summary><div class="cloud-conflict-details">Loading...</div></details>
-				<div class="cloud-recovery-actions"><button data-cloud-recovery="copy" class="primary">Save my edits as a OneDrive copy</button><button data-cloud-recovery="latest">Keep local copy and open latest</button><button data-cloud-recovery="download">Download my edits</button><button data-cloud-recovery="download-latest">Download latest OneDrive version</button><button data-cloud-recovery="cancel">Keep editing</button></div>`;
+				<div class="cloud-recovery-actions"><button data-cloud-recovery="copy" class="primary">Save my edits as a OneDrive copy</button><button data-cloud-recovery="latest">Keep local copy and open latest</button><button data-cloud-recovery="download">Download my edits</button><button data-cloud-recovery="download-latest">Download latest OneDrive version</button><button data-cloud-recovery="archive">Download all versions (.zip)</button><button data-cloud-recovery="cancel">Keep editing</button></div>`;
 					content.innerHTML = html(content.innerHTML);
 					showConflictDetails(content.querySelector('#onedrive-conflict-details'), conflict);
 					content.querySelector('[data-cloud-recovery="copy"]').disabled =
@@ -128,7 +129,23 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 					dialog.addEventListener('close', closed);
 					content.addEventListener('click', (event) => {
 						const action = event.target.closest('[data-cloud-recovery]')?.dataset.cloudRecovery;
-						if (action === 'download') download(doc);
+						if (action === 'archive') {
+							const button = content.querySelector('[data-cloud-recovery="archive"]');
+							button.disabled = true;
+							void task(async () => {
+								try {
+									const archive = await conflictArchive(doc, conflict);
+									if (!done) download(archive);
+								} catch (cause) {
+									throw new Error(
+										'Could not create the recovery archive. Download each version separately.',
+										{ cause },
+									);
+								} finally {
+									button.disabled = false;
+								}
+							});
+						} else if (action === 'download') download(doc);
 						else if (action === 'download-latest')
 							download({
 								name: conflict.remote.file.name.replace(/(\.[^.]+)$/u, ' (OneDrive version)$1'),

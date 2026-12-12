@@ -1,6 +1,7 @@
 // Shared types and small validators for the `teams` area: channels, messages, attachments and the
 // Office-file kinds a channel can link to. Pure data, no DOM, no Yjs. New code.
 import { stripHtmlTags } from '../collab/validation';
+import { officePackageKind } from '../opc/office-file-kind';
 import type { Mention } from './mentions';
 
 export type ChannelKind = 'channel' | 'direct';
@@ -57,32 +58,20 @@ export const MAX_CHANNEL_TOPIC_CHARS = 1024;
 export const MAX_ATTACHMENTS = 20;
 const MAX_EMOJI_CHARS = 16;
 
-const OFFICE_EXTENSIONS: Record<string, OfficeKind> = {
-	docx: 'docx',
-	docm: 'docx',
-	dotx: 'docx',
-	xlsx: 'xlsx',
-	xlsm: 'xlsx',
-	xltx: 'xlsx',
-	pptx: 'pptx',
-	pptm: 'pptx',
-	potx: 'pptx',
-	ppsx: 'pptx',
-	vsdx: 'vsdx',
-	vsdm: 'vsdx',
-	vssx: 'vsdx',
-	vstx: 'vsdx',
-};
-
 /** Which Office viewer opens a file, from its name (the extension wins over the MIME type). */
 export function detectOfficeKind(name: string, mime?: string): OfficeKind {
 	const ext = name.split('.').pop()?.toLowerCase() ?? '';
-	// A file named x.constructor must not read Object.prototype.
-	const byExt = Object.hasOwn(OFFICE_EXTENSIONS, ext) ? OFFICE_EXTENSIONS[ext] : undefined;
+	const byExt = officePackageKind(`.${ext}`);
 	if (byExt) return byExt;
-	const m = mime?.toLowerCase() ?? '';
+	if (ext === 'xlsb') return 'xlsx';
+	if (ext === 'vssx' || ext === 'vsd' || ext === 'vdx') return 'vsdx';
+	const m = mime?.split(';')[0]?.trim().toLowerCase() ?? '';
 	if (m.includes('wordprocessingml')) return 'docx';
-	if (m.includes('spreadsheetml')) return 'xlsx';
+	if (
+		m.includes('spreadsheetml') ||
+		/^application\/vnd\.ms-excel\.(?:sheet(?:\.binary)?|template|addin)\.macroenabled\.12$/.test(m)
+	)
+		return 'xlsx';
 	if (m.includes('presentationml')) return 'pptx';
 	if (m.includes('visio')) return 'vsdx';
 	return 'other';

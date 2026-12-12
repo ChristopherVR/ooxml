@@ -235,7 +235,8 @@ export async function prepareChanges(changes, docs, proposals = {}) {
 			reviewed && JSON.stringify(reviewed.edits) === JSON.stringify(edits)
 				? reviewed
 				: (await proposeXlsxEdits(original.bytes, edits)).proposal;
-		const { bytes } = await applyXlsxProposal(original.bytes, proposal);
+		const { bytes, outputExtension } = await applyXlsxProposal(original.bytes, proposal);
+		requireOriginalFormat(original, outputExtension);
 		updates.set(original.id, {
 			...original,
 			bytes,
@@ -262,7 +263,19 @@ export async function prepareChanges(changes, docs, proposals = {}) {
 			).setPresentationRunText(doc.bytes, c.slideIndex, c.elementId, c.runIndex, c.text);
 		updates.set(doc.id, { ...doc, bytes, revision: original.revision + 1, modified: Date.now() });
 	}
+	for (const doc of updates.values()) {
+		if (doc.kind === 'xlsx') continue;
+		const original = docs.find((item) => item.id === doc.id);
+		const { preservedOfficeExtension } = await import('ooxml-core/opc/vba');
+		const extension = await preservedOfficeExtension(original.bytes, doc.bytes);
+		requireOriginalFormat(original, `.${extension}`);
+	}
 	return [...updates.values()];
+}
+
+function requireOriginalFormat(doc, extension) {
+	if (doc.name && !doc.name.toLowerCase().endsWith(extension))
+		throw new Error(`This edit requires a ${extension} copy. The original is unchanged.`);
 }
 
 /** The bytes of a new file the assistant proposed (see `validateCreate` in ai/protocol.js). */

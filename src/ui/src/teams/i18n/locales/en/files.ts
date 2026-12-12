@@ -50,6 +50,12 @@ export const enFiles = {
 	'preview.badEmbed': 'The viewer returned an invalid embed URL',
 	'preview.blocksEmbedding': 'If this site blocks embedding, use Open externally.',
 	'preview.close': 'Close preview',
+	'preview.macroCopy':
+		'This copy may omit macros or their worksheet bindings. Keep the original workbook.',
+	'preview.signatureCopy': 'The copy will lose digital signatures.',
+	'preview.plainCopy': 'Anyone with the copy can open it without the original password.',
+	'preview.confirmDownload': 'Download this copy and keep your edits open?',
+	'preview.confirmShare': 'Share this copy with the channel and keep your edits open?',
 	'preview.copyShared': 'Workbook copy shared in the channel.',
 	'preview.discardEdits': 'Discard unsaved workbook edits?',
 	'preview.downloadStarted': 'Workbook download started. Your changes remain local.',

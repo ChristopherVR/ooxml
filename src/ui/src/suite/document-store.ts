@@ -1,4 +1,9 @@
-import type { DocumentRecoveryEntry, DocumentRecoveryStore } from 'ooxml-core/embedding';
+import {
+	cloudFileKind,
+	type DocumentRecoveryEntry,
+	type DocumentRecoveryStore,
+} from 'ooxml-core/embedding';
+import { sameRecoveryVersion } from '../files/recovery-store';
 import {
 	DOCUMENTS,
 	INFO_STORE,
@@ -10,6 +15,7 @@ import {
 } from './document-store-db';
 
 export type SuiteFileKind = 'docx' | 'xlsx' | 'pptx' | 'vsdx';
+type LibraryRecovery = DocumentRecoveryEntry & { revision?: number };
 /** Host-serialized safe identity/revision fields for a connected provider. */
 export interface SuiteCloudFile {
 	[key: string]: unknown;
@@ -43,12 +49,8 @@ export interface SuiteDocument {
 }
 
 export function suiteFileKind(name: string): SuiteFileKind {
-	const ext = name.split('.').pop()?.toLowerCase();
-	if (ext === 'docx' || ext === 'xlsx' || ext === 'pptx' || ext === 'vsdx') return ext;
-	if (ext === 'docm') return 'docx';
-	if (ext === 'xlsm' || ext === 'xlam' || ext === 'xltx' || ext === 'xltm') return 'xlsx';
-	if (ext === 'pptm') return 'pptx';
-	if (ext === 'vsdm') return 'vsdx';
+	const kind = cloudFileKind(name);
+	if (kind) return kind;
 	throw new Error('Choose a Word, Excel, PowerPoint or Visio document.');
 }
 
@@ -133,7 +135,7 @@ export class SuiteDocumentStore {
 	recovery(id: string, revision: () => number): DocumentRecoveryStore {
 		const use = async <T>(
 			mode: IDBTransactionMode,
-			work: (store: IDBObjectStore) => IDBRequest<T>,
+			work: (store: IDBObjectStore, source: number) => IDBRequest<T>,
 		): Promise<T | undefined> => {
 			const expected = revision();
 			const db = await this.db;
@@ -143,20 +145,45 @@ export class SuiteDocumentStore {
 				let result: IDBRequest<T> | undefined;
 				info.onsuccess = () => {
 					const file: SuiteDocumentInfo | undefined = info.result;
-					if (file?.revision === expected) result = work(tx.objectStore(RECOVERY_STORE));
+					if (file?.revision === expected && expected === revision())
+						result = work(tx.objectStore(RECOVERY_STORE), expected);
 				};
 				tx.oncomplete = () => resolve(result?.result);
 				tx.onabort = () => reject(tx.error);
 			});
 		};
 		return {
-			readRecovery: (name) =>
-				use<DocumentRecoveryEntry>('readonly', (store) => store.get(id)).then(
-					(entry) => entry && { ...entry, id: name },
-				),
+			readRecovery: async (name) => {
+				const source = revision();
+				const entry = await use<LibraryRecovery>('readonly', (store) => store.get(id));
+				if (!entry || source !== revision()) return undefined;
+				return {
+					id: name,
+					bytes: entry.bytes,
+					savedAt: entry.savedAt,
+					...(entry.requiresCopy || entry.revision !== source ? { requiresCopy: true } : {}),
+				};
+			},
 			writeRecovery: async (entry) =>
-				void (await use('readwrite', (store) => store.put({ ...entry, id }))),
+				void (await use('readwrite', (store, source) =>
+					store.put({ ...entry, id, revision: source }),
+				)),
 			clearRecovery: async () => void (await use('readwrite', (store) => store.delete(id))),
+			replaceRecovery: async (_name, expected, next) => {
+				let replaced = false;
+				await use<DocumentRecoveryEntry>('readwrite', (store, source) => {
+					const request = store.get(id);
+					request.onsuccess = () => {
+						const current = request.result as DocumentRecoveryEntry | undefined;
+						if (!sameRecoveryVersion(current, expected)) return;
+						if (next) store.put({ ...next, id, revision: source });
+						else store.delete(id);
+						replaced = true;
+					};
+					return request;
+				});
+				return replaced;
+			},
 		};
 	}
 	async create(
@@ -226,7 +253,9 @@ export class SuiteDocumentStore {
 		}));
 		const db = await this.db;
 		return new Promise((resolve, reject) => {
-			const tx = db.transaction([DOCUMENTS, INFO_STORE, RECOVERY_STORE], 'readwrite');
+			// The editor clears the exact snapshot it saved after commit. Other tabs'
+			// versions and copies kept for later must remain available to recover.
+			const tx = db.transaction([DOCUMENTS, INFO_STORE], 'readwrite');
 			const records = tx.objectStore(DOCUMENTS);
 			const index = tx.objectStore(INFO_STORE);
 			let failure: Error | undefined;
@@ -244,7 +273,6 @@ export class SuiteDocumentStore {
 					}
 					records.put(document);
 					index.put(infoRecord(document));
-					tx.objectStore(RECOVERY_STORE).delete(document.id);
 				};
 			}
 		});

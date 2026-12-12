@@ -15,7 +15,7 @@ import type { OpenFileDetail } from './teams-app';
 import { localizeCoreText } from '../i18n/core-text';
 import css from './content-preview.css?raw';
 import { blobFor, downloadBytes, saveExtension, withExtension } from '../../xlsx/file-commands';
-import type { Workbook } from 'ooxml-core/xlsx';
+import type { XlsxEditorElement } from '../../xlsx';
 import { workbookActions } from './workbook-actions';
 import { markdownPreview } from './markdown-preview';
 import { confirmTeams } from './dialogs';
@@ -220,31 +220,49 @@ export class TeamsContentPreview extends TeamsLitElement {
 			this.saveError = this.t('preview.finishEditSave');
 			return;
 		}
-		const viewer = this.shadowRoot?.querySelector<
-			HTMLElement & {
-				saveBytes(): Promise<Uint8Array>;
-				markClean(): void;
-				readonly workbook: Workbook | null;
-			}
-		>('xlsx-editor');
+		const viewer = this.shadowRoot?.querySelector<XlsxEditorElement>('xlsx-editor');
 		if (!viewer) return;
+		const workbook = viewer.workbook;
+		const detail = this.detail;
 		const callback = this.saveCopy;
 		const request = this.abort;
 		const controller = new AbortController();
 		this.saveAbort = controller;
-		const name = withExtension(
-			this.detail.attachment.name,
-			saveExtension(this.detail.attachment.name, viewer.workbook ?? undefined),
-		);
+		const stale = () =>
+			request?.signal.aborted ||
+			controller.signal.aborted ||
+			this.detail !== detail ||
+			viewer.workbook !== workbook;
 		this.saving = true;
 		this.saveError = '';
 		this.saved = false;
 		this.downloaded = false;
 		try {
-			const pendingBytes = viewer.saveBytes();
+			const macros = viewer.requiresMacroCopy;
+			const signed = viewer.requiresSignatureCopy;
+			const plain = viewer.requiresSavePassword;
+			const pendingBytes = viewer.saveBytes('xlsx');
 			const revision = this.revision;
 			const bytes = await pendingBytes;
-			if (request?.signal.aborted || controller.signal.aborted) return;
+			if (stale()) return;
+			// The session may have created or removed a project while writing this copy.
+			// saveBytes('xlsx') always emits an Excel package, even for a misleading file name.
+			const extension = viewer.macroSaveExtension ?? saveExtension('', workbook ?? undefined);
+			const name = withExtension(detail.attachment.name, extension);
+			const warnings: string[] = [];
+			if (macros || viewer.requiresMacroCopy) warnings.push(this.t('preview.macroCopy'));
+			if (signed || viewer.requiresSignatureCopy) warnings.push(this.t('preview.signatureCopy'));
+			if (plain || viewer.requiresSavePassword) warnings.push(this.t('preview.plainCopy'));
+			if (warnings.length) {
+				const confirmed = await confirmTeams(
+					{ t: (key, params) => this.t(key, params), host: this },
+					[...warnings, this.t(download ? 'preview.confirmDownload' : 'preview.confirmShare')].join(
+						'\n\n',
+					),
+					{ danger: true },
+				);
+				if (!confirmed || stale()) return;
+			}
 			if (download) {
 				downloadBytes(this.ownerDocument, bytes, name);
 				this.downloaded = true;
@@ -252,8 +270,8 @@ export class TeamsContentPreview extends TeamsLitElement {
 			}
 			const blob = blobFor(bytes, name);
 			await callback!(new File([blob], name, { type: blob.type }), { signal: controller.signal });
-			if (request?.signal.aborted || controller.signal.aborted) return;
-			if (revision === this.revision) viewer.markClean();
+			if (stale()) return;
+			if (!warnings.length && revision === this.revision) viewer.markClean();
 			this.saveError = '';
 			this.saved = true;
 		} catch (error) {

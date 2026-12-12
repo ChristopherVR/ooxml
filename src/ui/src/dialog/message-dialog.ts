@@ -36,6 +36,7 @@ export class OfficeUiMessageDialog extends OfficeElement {
 		confirmLabel: { type: String, attribute: 'confirm-label' },
 		cancelLabel: { type: String, attribute: 'cancel-label' },
 		inputLabel: { type: String, attribute: 'input-label' },
+		passwordPrompt: { type: Boolean, attribute: false },
 		value: { type: String },
 		placeholder: { type: String },
 	};
@@ -46,6 +47,7 @@ export class OfficeUiMessageDialog extends OfficeElement {
 	declare confirmLabel: string;
 	declare cancelLabel: string;
 	declare inputLabel: string;
+	declare passwordPrompt: boolean;
 	declare value: string;
 	declare placeholder: string;
 	private settled = false;
@@ -61,6 +63,7 @@ export class OfficeUiMessageDialog extends OfficeElement {
 		this.confirmLabel = 'OK';
 		this.cancelLabel = 'Cancel';
 		this.inputLabel = '';
+		this.passwordPrompt = false;
 		this.value = '';
 		this.placeholder = '';
 		this.addEventListener('keydown', (event) => this.onKey(event));
@@ -122,9 +125,22 @@ export class OfficeUiMessageDialog extends OfficeElement {
 		if (this.kind === 'prompt') this.input?.select();
 	}
 
+	/** A masked prompt returns its answer directly to the waiting caller.
+	 * Neither a public value property nor an event transports the password. */
+	takePassword(): string {
+		const input = this.input;
+		if (!this.passwordPrompt || input?.type !== 'password') return '';
+		const answer = input.value;
+		input.value = '';
+		return answer;
+	}
+
 	/** The result event's detail; a subclass adds its own fields. */
 	protected resultDetail(confirmed: boolean): OfficeMessageDialogResult {
-		const value = confirmed && this.kind === 'prompt' ? (this.input?.value ?? this.value) : '';
+		const value =
+			confirmed && this.kind === 'prompt' && !this.passwordPrompt
+				? (this.input?.value ?? this.value)
+				: '';
 		return { confirmed, value };
 	}
 
@@ -211,7 +227,7 @@ export class OfficeUiMessageDialog extends OfficeElement {
 				this.kind === 'prompt'
 					? html`<label
 							>${this.inputLabel ? html`<span>${this.inputLabel}</span>` : nothing}<input
-								type="text"
+								type=${this.passwordPrompt ? 'password' : 'text'}
 								.value=${this.value}
 								placeholder=${this.placeholder}
 								aria-label=${this.inputLabel || this.heading}

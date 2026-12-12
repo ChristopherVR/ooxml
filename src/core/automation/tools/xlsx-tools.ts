@@ -15,7 +15,7 @@ import { createTool, editTool, id, index, readTool } from './define';
 import type { AutomationTool } from './types';
 
 const format = 'xlsx';
-const readable = ['.xlsx', '.xlsm'];
+const readable = ['.xlsx', '.xlsm', '.xltx', '.xltm', '.xlam'];
 
 const sheet = index;
 const range = id;
@@ -238,7 +238,11 @@ export function createXlsxTools(options: XlsxFormulaOptions = {}): readonly Auto
 					{ ...p.proposal, edits: p.proposal.edits as XlsxEdit[] },
 					options,
 				);
-				return { bytes: applied.bytes, ...reviewResult(applied) };
+				return {
+					bytes: applied.bytes,
+					outputExtension: applied.outputExtension,
+					...reviewResult(applied),
+				};
 			},
 		}),
 	];

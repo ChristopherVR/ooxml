@@ -1,3 +1,29 @@
+/** Keep every input to conflict resolution. After repeated rebases the
+ * submitted candidate and its ancestor can differ from the editor's own
+ * bytes and the originally opened version. Use fixed archive paths. */
+export async function conflictArchive(doc, conflict) {
+	const { writeZipIncremental, officePackageKind } = await import('ooxml-core/opc');
+	const parts = new Map();
+	const add = (label, name, bytes) => {
+		if (!(bytes instanceof Uint8Array)) throw new Error('Missing file version.');
+		const suffix = officePackageKind(name) ? name.slice(name.lastIndexOf('.')) : '.bin';
+		parts.set(label + suffix, bytes);
+	};
+	const differs = (a, b) => a.length !== b.length || a.some((value, i) => value !== b[i]);
+	const baseline = doc.cloud?.baseline;
+	if (baseline && differs(baseline, conflict.base.bytes))
+		add('Originally opened', doc.cloud.file.name, baseline);
+	add('Before conflicting edits', conflict.base.file.name, conflict.base.bytes);
+	add('My edits', doc.name, doc.bytes);
+	if (differs(doc.bytes, conflict.local))
+		add('Combined before conflict', conflict.base.file.name, conflict.local);
+	add('Cloud version', conflict.remote.file.name, conflict.remote.bytes);
+	return {
+		name: doc.name.replace(/\.[^./\\]+$/u, '') + ' (recovery).zip',
+		bytes: await writeZipIncremental(null, parts, undefined, { extraStore: new Set(parts.keys()) }),
+	};
+}
+
 const describe = (diff) => [
 	...diff.changed.map((name) => `${name} (changed)`),
 	...diff.added.map((name) => `${name} (added)`),

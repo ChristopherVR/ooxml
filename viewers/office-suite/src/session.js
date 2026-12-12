@@ -5,9 +5,34 @@ import { isLocked, lockInput, takeComposed, takeQueued } from './session-lock.js
 import { deepActive, focusPlace, holds, returnFocus } from './focus-place.js';
 import { displayLanguage, onSettings } from './settings.js';
 
-function savedName(session) {
-	const extension = session.editor.savedExtension?.();
-	return extension ? session.doc.name.replace(/\.[^./\\]+$/, `.${extension}`) : session.doc.name;
+function requireWritableOriginal(session, bytes) {
+	const { editor } = session;
+	if (session.preview) throw previewRefusal(session.doc.name);
+	if (editor.requiresRecoveryCopy?.())
+		throw new Error('Download the recovered document separately to keep the original file.');
+	if (editor.requiresConversionCopy?.())
+		throw new Error('Download the converted file separately to keep the original file.');
+	if (editor.requiresSignatureCopy?.())
+		throw new Error(
+			'Saving would remove digital signatures. Download a separate copy to keep the signed original.',
+		);
+	if (editor.requiresMacroCopy?.(bytes))
+		throw new Error(
+			'Some macro content cannot be preserved. Download a separate copy to keep your edits and the original file.',
+		);
+}
+
+async function savedName(session, bytes) {
+	const name = session.doc.name;
+	let extension = session.editor.savedExtension?.(bytes);
+	// A project already in the file can change the package type without
+	// edits in the VBA dialog. Encrypted output uses the editor's answer.
+	if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+		const { officePackageExtension } = await import('ooxml-core/opc/vba');
+		extension = (await officePackageExtension(bytes)) ?? extension;
+	}
+	if (!extension || name.toLowerCase().endsWith(`.${extension}`)) return name;
+	return `${name.replace(/\.[^./\\]+$/, '')}.${extension}`;
 }
 
 /**
@@ -63,6 +88,10 @@ export class SuiteSessions {
 				clearRecovery: async (key) => {
 					if (!session.preview) await recovery.clearRecovery(key);
 				},
+				...(recovery.replaceRecovery && {
+					replaceRecovery: async (key, expected, next) =>
+						!session.preview && recovery.replaceRecovery(key, expected, next),
+				}),
 			},
 		)
 			.then(async (editor) => {
@@ -86,24 +115,43 @@ export class SuiteSessions {
 		// The assistant's suggestions on screen are a preview: only their review panel saves them.
 		if (s.preview) throw previewRefusal(s.doc.name);
 		const run = async () => {
+			if (s.preview) throw previewRefusal(s.doc.name);
 			await s.editor.flush?.();
-			if (s.version === s.saved) {
+			const version = s.version;
+			const source = s.doc;
+			// A queued save can outlive its tab, an assistant review or a reload.
+			const requireCurrent = () => {
+				if (s.preview) throw previewRefusal(s.doc.name);
+				if (s.loading || this.sessions.get(id) !== s || s.doc !== source || s.version !== version)
+					throw new Error('The document changed during save. Please save again.');
+			};
+			requireCurrent();
+			if (version === s.saved) {
 				const latest = await this.store.get(id);
-				if (latest.revision !== s.doc.revision) await this.reload(latest);
+				requireCurrent();
+				if (latest.revision !== source.revision) {
+					const unlock = this.lock([id]);
+					try {
+						await this.reload(latest);
+					} finally {
+						unlock();
+					}
+				}
 				return cloud ? this.saveRemote(latest) : latest;
 			}
-			const version = s.version;
 			if (await this.readOnly(s.doc))
 				throw new Error(
 					'This connected document is read-only. Download a copy to edit separately.',
 				);
+			requireCurrent();
+			requireWritableOriginal(s);
 			const bytes = await s.editor.save();
-			if (s.version !== version)
-				throw new Error('The document changed during save. Please save again.');
+			requireCurrent();
+			requireWritableOriginal(s, bytes);
 			const changes = [];
 			let next = {
 				...s.doc,
-				name: savedName(s),
+				name: await savedName(s, bytes),
 				bytes,
 				revision: s.doc.revision + 1,
 				modified: Date.now(),
@@ -130,11 +178,13 @@ export class SuiteSessions {
 				};
 			}
 			changes.push({ document: next, expected: next.revision - 1 });
-			if (
-				s.version !== version ||
-				changes.some((c) => c.document.id !== id && this.isEdited(c.document.id))
-			)
+			requireCurrent();
+			if (changes.some((c) => c.document.id !== id && this.isEdited(c.document.id)))
 				throw new Error('A document changed while saving. Please try again.');
+			for (const { document } of changes) {
+				const open = this.sessions.get(document.id);
+				if (open) requireWritableOriginal(open, document.bytes);
+			}
 			const unlock = this.lock(changes.map((c) => c.document.id));
 			try {
 				try {
@@ -154,7 +204,7 @@ export class SuiteSessions {
 				s.doc = child;
 				s.saved = version;
 				s.node.setAttribute('aria-label', child.name);
-				s.editor.clean?.(child.name);
+				if (s.version === version) s.editor.clean?.(child.name, bytes);
 				for (const change of changes)
 					if (change.document.id !== id) await this.reload(change.document);
 			} finally {
@@ -190,6 +240,28 @@ export class SuiteSessions {
 	isDirty(id) {
 		return this.isEdited(id) || Boolean(this.sessions.get(id)?.doc.cloud?.pending);
 	}
+	/** Reopening a cloud file can replace a live editor. Flush pending input
+	 * before asking about it and hold the editor through copying and reload. */
+	async withLocalEdits(id, replace) {
+		const session = await this.sessions.get(id)?.ready;
+		if (!session) return replace();
+		const unlock = this.lock([id]);
+		try {
+			await session.pending;
+			if (session.preview) throw previewRefusal(session.doc.name);
+			await session.editor.flush?.();
+			if (session.loading || this.sessions.get(id) !== session)
+				throw new Error('The open document changed. Please open the cloud file again.');
+			return await replace(async () => {
+				const local = await this.save(id, { cloud: false });
+				if (session.preview || this.sessions.get(id) !== session || this.isEdited(id))
+					throw new Error('The document changed while preparing a local copy. Please try again.');
+				return local;
+			});
+		} finally {
+			unlock();
+		}
+	}
 	/** Export works even when a stale local revision or cloud conflict prevents saving. */
 	async export(id) {
 		const session = await this.sessions.get(id)?.ready;
@@ -198,8 +270,16 @@ export class SuiteSessions {
 		const unlock = this.lock([id]);
 		try {
 			await session.editor.flush?.();
-			const bytes = await session.editor.save();
-			return { ...session.doc, name: savedName(session), bytes };
+			const bytes = await session.editor.save({ copy: true });
+			const copyOnly =
+				session.editor.requiresMacroCopy?.(bytes) ||
+				session.editor.requiresSignatureCopy?.() ||
+				session.editor.requiresRecoveryCopy?.() ||
+				session.editor.requiresConversionCopy?.();
+			let name = await savedName(session, bytes);
+			if (copyOnly && name.toLowerCase() === session.doc.name.toLowerCase())
+				name = name.replace(/(\.[^./\\]+)$/, '-copy$1');
+			return { ...session.doc, name, bytes };
 		} finally {
 			unlock();
 		}

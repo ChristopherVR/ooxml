@@ -420,6 +420,32 @@ async function openSample() {
 		return false;
 	}
 }
+function confirmExcelImport(name, target, warnings) {
+	const content = document.createElement('div');
+	const summary = document.createElement('p');
+	summary.textContent = `Import ${name} as ${target}? Only the converted copy will be stored in this workspace. Keep the original file for features that may be lost.`;
+	content.append(summary);
+	for (const warning of warnings) {
+		const paragraph = document.createElement('p');
+		paragraph.textContent = warning;
+		content.append(paragraph);
+	}
+	const cancel = document.createElement('button');
+	cancel.textContent = 'Cancel';
+	const accept = document.createElement('button');
+	accept.textContent = 'Import converted copy';
+	content.append(cancel, accept);
+	const dialog = choose('Convert Excel file', content);
+	return new Promise((resolve) => {
+		let approved = false;
+		cancel.onclick = () => dialog.close();
+		accept.onclick = () => {
+			approved = true;
+			dialog.close();
+		};
+		dialog.addEventListener('close', () => resolve(approved), { once: true });
+	});
+}
 async function importFiles(items) {
 	for (const file of items) {
 		try {
@@ -435,8 +461,11 @@ async function importFiles(items) {
 				continue;
 			}
 			let item = { name: file.name, bytes: new Uint8Array(bytes) };
-			if (/\.xlsb$/i.test(item.name))
-				item = await (await import('./xlsb-import.js')).convertXlsb(item.name, item.bytes);
+			if (/\.xl(?:sb?|a)$/i.test(item.name)) {
+				const { convertXlsb } = await import('./xlsb-import.js');
+				item = await convertXlsb(item.name, item.bytes, confirmExcelImport);
+				if (!item) continue;
+			}
 			let doc;
 			try {
 				doc = await store.create(item.name, item.bytes);
@@ -449,6 +478,7 @@ async function importFiles(items) {
 				continue;
 			}
 			await open(doc.id, undefined, { focus: true });
+			if (item.warnings?.length) notify(item.warnings.join(' '));
 		} catch (error) {
 			reportSuiteError(error, 'A selected file could not be opened. Try opening it again.');
 		}
@@ -477,7 +507,7 @@ async function embeddings() {
 		const button = document.createElement('button');
 		const downloadOnly = item.kind === 'unsupported';
 		button.className = 'embedded-file';
-		button.textContent = `${item.name}${downloadOnly ? ' (legacy OLE: download only)' : ''}`;
+		button.textContent = `${item.name}${downloadOnly ? ' (download only)' : ''}`;
 		button.onclick = () =>
 			task(async () => {
 				feedback.textContent = '';

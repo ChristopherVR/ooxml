@@ -1,6 +1,7 @@
 import { createWorkbook, validateSheetName } from '../xlsx/workbook';
 import { loadXlsx } from '../xlsx/read/load';
 import { saveXlsx } from '../xlsx/write/save';
+import { automationWorkbookOptions, saveAutomationWorkbook } from './xlsx-save';
 import { createEditSession } from '../xlsx/edit/session';
 import {
 	parseAddress,
@@ -81,7 +82,8 @@ export async function setXlsxCells(
 	session.batch('Automation cell edits', () => {
 		for (const cell of positions) session.setCellInput(sheetIndex, cell.row, cell.col, cell.input);
 	});
-	return { bytes: await saveXlsx(workbook), warnings: workbook.warnings };
+	const save = await automationWorkbookOptions(workbook);
+	return { ...(await saveAutomationWorkbook(workbook, save)), warnings: workbook.warnings };
 }
 
 export interface XlsxFilledCellsOptions {

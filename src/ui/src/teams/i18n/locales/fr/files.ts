@@ -54,6 +54,14 @@ export const frFiles: Record<keyof typeof enFiles, string> = {
 	'preview.badEmbed': "Le visualiseur a renvoyé une URL d'intégration non valide",
 	'preview.blocksEmbedding': "Si ce site bloque l'intégration, utilisez Ouvrir en externe.",
 	'preview.close': "Fermer l'aperçu",
+	'preview.macroCopy':
+		'Certaines macros ou leurs liaisons aux feuilles peuvent manquer dans la copie. Conservez le classeur d’origine.',
+	'preview.signatureCopy': 'La copie perdra les signatures numériques.',
+	'preview.plainCopy':
+		'Toute personne disposant de la copie pourra l’ouvrir sans le mot de passe d’origine.',
+	'preview.confirmDownload': 'Télécharger cette copie et garder vos modifications ouvertes ?',
+	'preview.confirmShare':
+		'Partager cette copie dans le canal et garder vos modifications ouvertes ?',
 	'preview.copyShared': 'Copie du classeur partagée dans le canal.',
 	'preview.discardEdits': 'Abandonner les modifications non enregistrées du classeur ?',
 	'preview.downloadStarted':

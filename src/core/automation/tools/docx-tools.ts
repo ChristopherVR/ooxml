@@ -28,7 +28,7 @@ import { createTool, editTool, exportTool, id, index, longText, readTool } from 
 import type { AutomationTool } from './types';
 
 const format = 'docx';
-const extensions = ['.docx'];
+const extensions = ['.docx', '.docm'];
 const toggle = z.boolean().nullable().optional();
 const rgb = z.string().regex(/^#?[0-9a-fA-F]{6}$/u);
 
@@ -88,7 +88,7 @@ export const docxTools: readonly AutomationTool[] = [
 		name: 'docx_create',
 		description: 'Create a Word document with one paragraph per string.',
 		format,
-		extensions,
+		extensions: ['.docx'],
 		input: { paragraphs: z.array(longText).max(10_000).default([]) },
 		run: (p) => createDocx(p.paragraphs),
 	}),

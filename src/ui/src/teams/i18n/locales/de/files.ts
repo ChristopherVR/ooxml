@@ -55,6 +55,13 @@ export const deFiles: Record<keyof typeof enFiles, string> = {
 	'preview.blocksEmbedding':
 		'Wenn diese Website das Einbetten blockiert, verwenden Sie „Extern öffnen“.',
 	'preview.close': 'Vorschau schließen',
+	'preview.macroCopy':
+		'In dieser Kopie können Makros oder deren Blattzuordnungen fehlen. Behalten Sie die Originalarbeitsmappe.',
+	'preview.signatureCopy': 'Die Kopie verliert digitale Signaturen.',
+	'preview.plainCopy':
+		'Alle Personen mit dieser Kopie können sie ohne das ursprüngliche Kennwort öffnen.',
+	'preview.confirmDownload': 'Diese Kopie herunterladen und die Änderungen geöffnet lassen?',
+	'preview.confirmShare': 'Diese Kopie im Kanal teilen und die Änderungen geöffnet lassen?',
 	'preview.copyShared': 'Kopie der Arbeitsmappe im Kanal freigegeben.',
 	'preview.discardEdits': 'Nicht gespeicherte Änderungen an der Arbeitsmappe verwerfen?',
 	'preview.downloadStarted': 'Download der Arbeitsmappe gestartet. Ihre Änderungen bleiben lokal.',

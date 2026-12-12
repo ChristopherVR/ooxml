@@ -32,6 +32,8 @@ export interface MessageDialogOptions {
 }
 
 export interface PromptDialogOptions extends MessageDialogOptions {
+	/** Use a masked input and omit its contents from the dialog result event. */
+	password?: boolean;
 	/** Translated caption above the input (also its accessible name). */
 	label?: string;
 	defaultValue?: string;
@@ -173,15 +175,26 @@ function ask(
 	kind: OfficeMessageDialogKind,
 	options: MessageDialogOptions & Partial<PromptDialogOptions>,
 ): Promise<OfficeMessageDialogResult> {
+	let masked: OfficeUiMessageDialog | undefined;
 	return queueMessageDialog({
 		tag: 'office-ui-message-dialog',
 		define: defineMessageDialog,
 		host: options.host,
 		...(options.signal ? { signal: options.signal } : {}),
 		fallback: { confirmed: false, value: '' },
-		result: (detail) => detail,
+		result: (detail) => {
+			if (!masked) return detail;
+			const value = masked.takePassword();
+			return { confirmed: detail.confirmed, value: detail.confirmed ? value : '' };
+		},
 		configure: (element) => {
 			const dialog = element as OfficeUiMessageDialog;
+			if (kind === 'prompt' && options.password) {
+				if (typeof dialog.takePassword !== 'function')
+					throw new Error('Masked prompts are unavailable.');
+				masked = dialog;
+				dialog.passwordPrompt = true;
+			}
 			dialog.kind = kind;
 			dialog.tone = options.tone ?? 'default';
 			dialog.heading = options.title;
@@ -189,7 +202,7 @@ function ask(
 			if (options.confirmLabel) dialog.confirmLabel = options.confirmLabel;
 			if (options.cancelLabel) dialog.cancelLabel = options.cancelLabel;
 			if (options.label) dialog.inputLabel = options.label;
-			dialog.value = options.defaultValue ?? '';
+			dialog.value = masked ? '' : (options.defaultValue ?? '');
 			dialog.placeholder = options.placeholder ?? '';
 		},
 	});

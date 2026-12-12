@@ -3,14 +3,22 @@ import { createRecoveryScheduler } from '../recovery-scheduler';
 import type { OfficeOptionValues } from '../dialog/options-dialog';
 import { RecoverDialog } from './recover-dialog';
 import { DEFAULT_RECOVERY_OPTIONS, recoverMinutes } from './recovery-options';
-import { indexedDbRecoveryStore, storageRecoveryStore } from './recovery-store';
+import {
+	indexedDbRecoveryStore,
+	type RecoveryEntry,
+	RecoverySlot,
+	replaceRecovery,
+	storageRecoveryStore,
+} from './recovery-store';
 
 type RecoveryOptions = typeof DEFAULT_RECOVERY_OPTIONS;
 type Product = 'docx' | 'xlsx';
 interface OpenedFile {
 	name: string;
 	original: Uint8Array;
-	restore(bytes: Uint8Array): Promise<void>;
+	/** A recovery snapshot cannot establish ownership of the original macro project. */
+	protectOriginal?: boolean;
+	restore(bytes: Uint8Array, source: RecoveryEntry): Promise<void>;
 }
 
 interface RecoveryHost {
@@ -18,6 +26,7 @@ interface RecoveryHost {
 	storage(): DocumentStorage | undefined;
 	canRecover(): boolean;
 	dirty(): boolean;
+	requiresCopy?(): boolean;
 	snapshot(): Promise<Uint8Array | undefined>;
 	report(message: string, failed?: boolean): void;
 	locale(): string;
@@ -38,6 +47,7 @@ export class FileRecovery {
 	#original: Uint8Array | undefined;
 	#dialog: RecoverDialog | undefined;
 	#lookup = 0;
+	#slot = new RecoverySlot();
 	constructor(
 		product: Product,
 		private readonly host: RecoveryHost,
@@ -48,6 +58,9 @@ export class FileRecovery {
 	}
 	get options(): RecoveryOptions {
 		return { ...this.#options };
+	}
+	get requiresCopy(): boolean {
+		return this.#file?.protectOriginal === true;
 	}
 	apply(values: OfficeOptionValues, changed: readonly string[]): void {
 		if (!changed.includes('autoRecover') && !changed.includes('autoRecoverMinutes')) return;
@@ -91,14 +104,20 @@ export class FileRecovery {
 		doc.defaultView?.removeEventListener('storage', this.#storageChanged);
 	}
 	reset(): void {
+		this.#slot = new RecoverySlot();
 		this.#file = undefined;
 		this.#original = undefined;
 		++this.#lookup;
 		this.#dialog?.close();
 	}
-	opened({ original, ...file }: OpenedFile): void {
+	opened({ original, ...file }: OpenedFile, restored?: RecoveryEntry): void {
 		this.reset();
 		this.#file = file;
+		if (restored) {
+			if (restored.requiresCopy) file.protectOriginal = true;
+			this.#slot.accept(restored);
+			return;
+		}
 		this.#original = original;
 		this.#check();
 	}
@@ -109,12 +128,16 @@ export class FileRecovery {
 	saveAcknowledgement(): (name?: string) => void {
 		const file = this.#file;
 		const store = this.#store();
+		const slot = this.#slot;
 		return (name) => {
 			if (!file || file !== this.#file) return;
 			++this.#lookup;
 			this.#dialog?.close();
-			if (name && name !== file.name) this.#file = { ...file, name };
-			if (store) void this.#scheduler.run(() => store.delete(file.name)).catch(() => {});
+			if (name && name !== file.name) {
+				this.#file = { ...file, name };
+				this.#slot = new RecoverySlot();
+			}
+			if (store) void this.#scheduler.run(() => slot.replace(store, file.name)).catch(() => {});
 		};
 	}
 	#readOptions(): RecoveryOptions {
@@ -181,7 +204,12 @@ export class FileRecovery {
 				if (!file || !store || !ready()) return;
 				const bytes = await this.host.snapshot();
 				if (bytes && lookup === this.#lookup && ready())
-					await store.put({ name: file.name, bytes, savedAt: Date.now() });
+					await this.#slot.replace(store, file.name, {
+						name: file.name,
+						bytes,
+						savedAt: Date.now(),
+						...(file.protectOriginal || this.host.requiresCopy?.() ? { requiresCopy: true } : {}),
+					});
 			});
 		} catch {
 			// A failed recovery write leaves the document dirty; normal Save is still available.
@@ -197,10 +225,15 @@ export class FileRecovery {
 		const store = this.#store();
 		const lookup = ++this.#lookup;
 		const current = () => lookup === this.#lookup && this.host.canRecover() && !this.host.dirty();
-		if (!store || !current()) return;
+		if (!store || !this.host.canRecover()) return;
 		const entry = await this.#scheduler.run(() => store.get(file.name));
 		const root = this.host.element.shadowRoot;
-		if (!entry || !current() || !root || sameBytes(original, entry.bytes)) return;
+		if (!entry || lookup !== this.#lookup) return;
+		if (sameBytes(original, entry.bytes)) {
+			this.#slot.accept(entry);
+			return;
+		}
+		if (!current() || !root) return;
 		this.#dialog ??= new RecoverDialog(
 			root,
 			this.host.report,
@@ -215,10 +248,14 @@ export class FileRecovery {
 			restore: async () => {
 				if (!current())
 					throw new Error(this.host.t('Reopen the file to restore the recovery copy.'));
-				await file.restore(entry.bytes);
+				await file.restore(entry.bytes, entry);
 			},
 			discard: async () => {
-				if (current()) await this.#scheduler.run(() => store.delete(file.name));
+				const discarded = await this.#scheduler.run(() =>
+					current() ? replaceRecovery(store, file.name, entry) : Promise.resolve(false),
+				);
+				if (!discarded)
+					throw new Error(this.host.t('Reopen the file to restore the recovery copy.'));
 			},
 		});
 	}

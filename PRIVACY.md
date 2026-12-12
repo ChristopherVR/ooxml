@@ -657,7 +657,9 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
 
 - **PowerPoint:** autosave and recovery snapshots, the session, presenter and audience state in
   IndexedDB (`pptx-viewer-autosave`, `pptx-viewer-session`, `pptx-viewer-presentation`,
-  `pptx-viewer-audience`). A host that sets the viewer's `presenterSession` option takes over the
+  `pptx-viewer-audience`). Local snapshots can include the existing tab identifier so only that
+  session automatically reopens them. A remembered deck records whether it came from recovery
+  so saves keep the original separate. A host that sets the viewer's `presenterSession` option takes over the
   audience-window hand-off: the deck bytes go to its `storeDeck` hook instead of
   `pptx-viewer-presentation`, and the presenter's slide-show state (slide, pointer, blackout, ink,
   captions) goes over its `channel` instead of `BroadcastChannel`. The viewer sends no request of
@@ -689,14 +691,17 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   copies and sets the interval. Word and Excel remember the choice and interval in localStorage
   (`ooxml.docx.recoveryOptions` and `ooxml.xlsx.recoveryOptions`). Visio uses `ooxml-visio-options`.
   An open named file with unsaved edits is copied at that interval and when the page is hidden.
-  In standalone editors, IndexedDB stores the Office file bytes, the file name and the time
+  In standalone editors, IndexedDB stores the Office file bytes, the file name, the time
+  and whether the original must be kept separately
   (`ooxml-docx-recovery` and `ooxml-xlsx-recovery`, store `files`, or `ooxml-visio-recovery`, store
   `drawings`). Reopening the file offers the copy back. Saving or discarding it deletes it.
   Turning off the setting stops new copies. Excel skips password-protected workbooks. A host can
   redirect recovery through `storage.readRecovery`, `storage.writeRecovery` and
   `storage.clearRecovery`. The suite stores the copies locally in the profile's document library
-  database (`recovery` store), keyed by document ID. Saving, replacing or removing the library
-  file clears its copy. Recovery makes no network requests.
+  database (`recovery` store), keyed by document ID with the source revision. Saving clears
+  only the recovery version the editor wrote or restored. Copies kept for later survive a
+  replacement and open separately if the source revision changed. Removing the library file
+  removes its recovery copy. Recovery makes no network requests.
 - **Teams:** chat snapshots, read state, drafts, presence and follows in the storage the host
   provides; the server configuration in localStorage. Session tokens are kept in memory only.
 - **Word document design:** Set as Default writes the document theme palette and names, font

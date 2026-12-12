@@ -1,11 +1,12 @@
 import { link, open, realpath, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, parse, relative, resolve, sep } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { docxFromTemplate } from './docx-template';
 import { isUnsafePathSegment, pathSegments } from './node-paths';
 import type { AutomationEditTool, AutomationTool } from './tools/types';
 
 const OUTSIDE_ROOT = 'Path is outside the configured root';
+const fingerprint = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 const leavesRoot = (path: string) =>
 	path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path);
@@ -56,6 +57,7 @@ async function realPathOfExisting(path: string): Promise<string> {
 export interface ByteEditResult {
 	/** Absent when the edit changed nothing. */
 	bytes?: Uint8Array | undefined;
+	outputExtension?: string;
 }
 
 /** Local filesystem boundary used by the repository-owned MCP adapters. */
@@ -137,7 +139,7 @@ export function createFileOperations(rootDir = process.cwd()) {
 			await handle.close();
 		}
 	}
-	async function write(path: string, bytes: Uint8Array, replace: boolean) {
+	async function write(path: string, bytes: Uint8Array, replace: boolean, original?: string) {
 		if (bytes.length > maxBytes) throw new Error('Output exceeds 64 MiB');
 		const temp = `${path}.${randomUUID()}.tmp`;
 		const handle = await open(temp, 'wx', 0o600);
@@ -151,6 +153,12 @@ export function createFileOperations(rootDir = process.cwd()) {
 		}
 		await handle.close();
 		try {
+			// Re-read after staging. A local editor can change the file outside our per-path queue.
+			if (original !== undefined) {
+				const current = await pathFor(path, [extname(path).toLowerCase()]);
+				if (current !== path || fingerprint(await read(current)) !== original)
+					throw new Error('The file changed during editing. Reopen it before applying the edit.');
+			}
 			if (replace) await rename(temp, path);
 			else await link(temp, path);
 		} finally {
@@ -204,9 +212,16 @@ export function createFileOperations(rootDir = process.cwd()) {
 			if (extname(output).toLowerCase() !== extname(path).toLowerCase())
 				throw new Error('Save-as must keep the source file extension');
 			return serial(path, async () => {
-				const { bytes, ...result } = await edit(await read(path));
+				const source = await read(path);
+				const original = output === path ? fingerprint(source) : undefined;
+				const edited = await edit(source);
+				const { bytes, ...result } = edited;
 				if (!bytes) return { ...result, filePath: await rel(path), saved: false };
-				await write(output, bytes, output === path);
+				if (edited.outputExtension && edited.outputExtension !== extname(output).toLowerCase())
+					throw new Error(
+						`The edited package requires a ${edited.outputExtension} file. The original is unchanged.`,
+					);
+				await write(output, bytes, output === path, original);
 				return { ...result, filePath: await rel(output), saved: true };
 			});
 		},
@@ -231,8 +246,13 @@ export function createFileOperations(rootDir = process.cwd()) {
 			return read(await pathFor(file, extensions));
 		},
 		/** Atomically replace a confined file (no serialisation; use inside {@link exclusive}). */
-		async writeFile(file: string, extensions: readonly string[], bytes: Uint8Array) {
-			await write(await pathFor(file, extensions), bytes, true);
+		async writeFile(
+			file: string,
+			extensions: readonly string[],
+			bytes: Uint8Array,
+			original?: Uint8Array,
+		) {
+			await write(await pathFor(file, extensions), bytes, true, original && fingerprint(original));
 		},
 		/** Run `action` holding the per-path lock of a confined file. */
 		async exclusive<T>(file: string, extensions: readonly string[], action: () => Promise<T>) {

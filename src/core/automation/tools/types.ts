@@ -58,6 +58,8 @@ export interface AutomationEditTool extends AutomationToolBase {
 export interface AutomationEditResult {
 	/** The changed file; absent when the call changed nothing. */
 	bytes?: Uint8Array | undefined;
+	/** The actual package extension, with the dot, when the writer determines it. */
+	outputExtension?: string;
 }
 
 /**

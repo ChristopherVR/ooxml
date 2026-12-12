@@ -28,6 +28,7 @@ export class SuiteCloudStorage {
 		adopted,
 		changed,
 		dirty,
+		withLocalEdits,
 		stale,
 		notice,
 		progress,
@@ -46,6 +47,7 @@ export class SuiteCloudStorage {
 			adopted,
 			changed,
 			dirty,
+			withLocalEdits,
 			stale,
 			notice,
 			progress,
@@ -89,6 +91,22 @@ export class SuiteCloudStorage {
 	/** Adds an opened cloud file ({ file, bytes }) to the library, or reuses its existing document. */
 	async adopt(opened) {
 		const existing = await this.find(opened.file);
+		if (!existing || !this.withLocalEdits) return this.adoptOpened(opened, existing);
+		return this.withLocalEdits(existing.id, async (saveLocal) => {
+			const current = await this.store.get(existing.id);
+			if (
+				!current.cloud ||
+				current.revision !== existing.revision ||
+				this.keyOf(current.cloud.file) !== this.keyOf(opened.file) ||
+				current.cloud.file.eTag !== existing.cloud.file.eTag
+			)
+				throw this.error('The local file changed while opening OneDrive. Please try again.');
+			return this.adoptOpened(opened, current, saveLocal);
+		});
+	}
+	async adoptOpened(opened, existing, saveLocal) {
+		if (existing && existing.kind !== opened.file.kind)
+			throw this.error('The OneDrive file changed format. Your local document is still available.');
 		// Edits on this device that OneDrive does not have yet are never replaced silently.
 		if (existing && (existing.cloud.pending || this.dirty?.(existing.id))) {
 			const unchanged = existing.cloud.file?.eTag === opened.file.eTag;
@@ -104,6 +122,9 @@ export class SuiteCloudStorage {
 				return existing;
 			}
 			// Open the newer cloud version, keeping the local edits as a separate library file.
+			if (saveLocal) existing = await saveLocal();
+			if (!existing.cloud || this.keyOf(existing.cloud.file) !== this.keyOf(opened.file))
+				throw this.error('The connected file changed. Your edits are still on this device.');
 			await this.store.create(
 				existing.name.replace(/(\.[^.]+)$/u, ' (local edits)$1'),
 				existing.bytes,
@@ -163,6 +184,16 @@ export class SuiteCloudStorage {
 		}
 	}
 	async upload(doc) {
+		// The versioned provider writes by item ID and cannot rename the
+		// original to match a new package type during an in-place update.
+		const original = doc.cloud.file.name;
+		if (
+			original &&
+			original.split('.').pop().toLowerCase() !== doc.name.split('.').pop().toLowerCase()
+		)
+			throw this.error(
+				'The file format changed. Your edits are saved on this device. Download a separate copy to keep the original cloud file intact.',
+			);
 		const connection = this.connection(doc);
 		// Each step of the upload (and of a merge) for the host's status; null when it ends.
 		const onSaveProgress = (step) => this.progress?.(doc, step);

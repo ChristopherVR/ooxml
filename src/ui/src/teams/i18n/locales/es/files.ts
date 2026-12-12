@@ -54,6 +54,12 @@ export const esFiles: Record<keyof typeof enFiles, string> = {
 	'preview.badEmbed': 'El visor devolvió una dirección URL de inserción no válida',
 	'preview.blocksEmbedding': 'Si este sitio bloquea la inserción, usa Abrir externamente.',
 	'preview.close': 'Cerrar vista previa',
+	'preview.macroCopy':
+		'Esta copia puede omitir macros o sus vínculos a hojas de cálculo. Conserve el libro original.',
+	'preview.signatureCopy': 'La copia perderá las firmas digitales.',
+	'preview.plainCopy': 'Cualquier persona con la copia podrá abrirla sin la contraseña original.',
+	'preview.confirmDownload': '¿Descargar esta copia y mantener abiertos los cambios?',
+	'preview.confirmShare': '¿Compartir esta copia en el canal y mantener abiertos los cambios?',
 	'preview.copyShared': 'Copia del libro compartida en el canal.',
 	'preview.discardEdits': '¿Descartar los cambios sin guardar del libro?',
 	'preview.downloadStarted': 'Se inició la descarga del libro. Tus cambios siguen siendo locales.',

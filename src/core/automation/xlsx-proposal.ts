@@ -2,7 +2,7 @@ import { compareWorkbooks } from '../xlsx/compare/compare';
 import { comparisonText } from '../xlsx/compare/text';
 import type { WorkbookComparison } from '../xlsx/compare/types';
 import { loadXlsx } from '../xlsx/read/load';
-import { saveXlsx } from '../xlsx/write/save';
+import { automationWorkbookOptions, saveAutomationWorkbook } from './xlsx-save';
 import { checkEditProposal, createEditProposal, type EditProposal } from './proposal';
 import { applyXlsxEdits, type XlsxEdit, type XlsxFormulaOptions } from './xlsx-edits';
 
@@ -25,10 +25,11 @@ async function review(bytes: Uint8Array, edits: readonly XlsxEdit[], options: Xl
 	const before = await loadXlsx(bytes);
 	const after = await loadXlsx(bytes);
 	applyXlsxEdits(after, edits, options);
+	const save = await automationWorkbookOptions(after);
 	const comparison = compareWorkbooks(before, after, {
 		maxDifferences: options.maxDifferences ?? 1000,
 	});
-	return { after, comparison, report: comparisonText(comparison), warnings: after.warnings };
+	return { after, save, comparison, report: comparisonText(comparison), warnings: after.warnings };
 }
 
 /**
@@ -56,8 +57,12 @@ export async function applyXlsxProposal(
 	bytes: Uint8Array,
 	proposal: XlsxEditProposal,
 	options: XlsxReviewOptions = {},
-): Promise<XlsxReview & { bytes: Uint8Array }> {
+): Promise<XlsxReview & { bytes: Uint8Array; outputExtension: string }> {
 	checkEditProposal(proposal, 'xlsx', bytes);
-	const { after, comparison, report, warnings } = await review(bytes, proposal.edits, options);
-	return { bytes: await saveXlsx(after), comparison, report, warnings };
+	const { after, save, comparison, report, warnings } = await review(
+		bytes,
+		proposal.edits,
+		options,
+	);
+	return { ...(await saveAutomationWorkbook(after, save)), comparison, report, warnings };
 }

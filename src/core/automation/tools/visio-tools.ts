@@ -6,7 +6,7 @@ import { editTool, id, longText, readTool } from './define';
 import type { AutomationTool } from './types';
 
 const format = 'visio';
-const extensions = ['.vsdx'];
+const extensions = ['.vsdx', '.vsdm'];
 const target = { pageId: id, shapeId: id };
 const finite = z.number().finite();
 
@@ -35,7 +35,7 @@ const edit = z.discriminatedUnion('type', [
 export const visioTools: readonly AutomationTool[] = [
 	readTool({
 		name: 'visio_inspect',
-		description: 'Inspect VSDX pages, shape ids, text, geometry and core diagnostics.',
+		description: 'Inspect Visio drawing pages, shape ids, text, geometry and core diagnostics.',
 		format,
 		extensions,
 		input: {},

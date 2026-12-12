@@ -86,7 +86,14 @@ export function editTool<S extends z.ZodRawShape>(
 		...tool,
 		description: definition.description + (definition.returnsText ? UNTRUSTED_NOTE : ''),
 		kind: 'edit',
-		run: async (bytes, params) => definition.run(bytes, parse(params)),
+		run: async (bytes, params) => {
+			const edited = await definition.run(bytes, parse(params));
+			// Excel also supports deliberate worksheet module changes through its own save policy.
+			if (!edited.bytes || (definition.format === 'xlsx' && edited.outputExtension)) return edited;
+			const { preservedOfficeExtension } = await import('../../opc/vba-edit-apply');
+			const extension = await preservedOfficeExtension(bytes, edited.bytes);
+			return { ...edited, outputExtension: `.${extension}` };
+		},
 	};
 }
 
