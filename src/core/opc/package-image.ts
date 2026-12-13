@@ -8,6 +8,7 @@
  * @module opc/package-image
  */
 import type JSZip from 'jszip';
+import { equalByteSlices } from './byte-equality';
 import { relativePartTarget } from './clone-part-graph';
 import { ensureRelationship } from './package';
 import { RELATIONSHIP_TYPES } from './relationship-types';
@@ -63,15 +64,6 @@ export function decodeImageDataUrl(url: string): PackageImage | undefined {
 	}
 }
 
-function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
-	const len = a.length;
-	if (len !== b.length) return false;
-	for (let i = 0; i < len; i++) {
-		if (a[i] !== b[i]) return false;
-	}
-	return true;
-}
-
 /** Adds `<Default Extension>` for the picture's extension unless one exists (string surgery). */
 async function ensureImageDefault(zip: JSZip, extension: string): Promise<void> {
 	const contentType = PACKAGE_IMAGE_CONTENT_TYPES[extension];
@@ -114,7 +106,7 @@ export async function embedPackageImage(
 		const declared = declaredEntrySize(entry);
 		if (declared > 0 && declared !== image.bytes.length) continue;
 		const existing = await entry.async('uint8array');
-		if (equalBytes(existing, image.bytes)) return rel.id;
+		if (equalByteSlices(existing, image.bytes)) return rel.id;
 	}
 	const folder = mediaFolder.endsWith('/') ? mediaFolder : `${mediaFolder}/`;
 	const taken = new Set(Object.keys(zip.files).map((name) => name.toLowerCase()));
