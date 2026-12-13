@@ -131,6 +131,11 @@ export function writeCellFill(
 	}
 }
 
+/** Whether the cell reader takes a width or a colour from a diagonal line. */
+function isReadDiagonal(line: XmlObject): boolean {
+	return parseInt(String(line['@_w'] ?? '0'), 10) > 0 || line['a:solidFill'] !== undefined;
+}
+
 /** Write diagonal border lines, keeping unchanged sRGB paint and its transforms. */
 export function writeDiagonalBorders(
 	tcPr: XmlObject,
@@ -140,6 +145,12 @@ export function writeDiagonalBorders(
 ): void {
 	const write = (tag: string, width: number | undefined, color: string | undefined): void => {
 		if (width === undefined && color === undefined) {
+			// The reader took a width or a colour from this line, so the style losing both
+			// means the diagonal was removed (Table Design > Borders > No Border).
+			const existing = tcPr[tag];
+			if (existing && typeof existing === 'object' && isReadDiagonal(existing as XmlObject)) {
+				delete tcPr[tag];
+			}
 			return;
 		}
 		const line = ensureXmlChildOrCreate(tcPr, tag);
