@@ -126,10 +126,11 @@ it('names a chart by its alt text and offers its data to assistive technology', 
 it('paints the shapes laid over a chart on top of the chart', async () => {
 	await loadChartPainter();
 	const wb = createWorkbook();
+	const frame = { x: 0, y: 0, width: 914400, height: 457200 };
 	wb.sheets[0]!.drawings.push({
 		kind: 'chart',
 		chartType: 'column',
-		title: 'Sales',
+		title: 'Sales & stock',
 		showLegend: false,
 		series: [{ name: 'Week', categories: ['One', 'Two'], values: [10, 20] }],
 		anchor: {
@@ -141,10 +142,18 @@ it('paints the shapes laid over a chart on top of the chart', async () => {
 				from: { x: 0.1, y: 0.1 },
 				to: { x: 0.5, y: 0.3 },
 				node: {
-					kind: 'shape',
-					geometry: 'wedgeRectCallout',
-					frame: { x: 0, y: 0, width: 914400, height: 457200 },
-					fill: { kind: 'solid', color: { kind: 'srgb', value: 'FFC000', transforms: [] } },
+					kind: 'group',
+					geometry: 'group',
+					frame,
+					childFrame: frame,
+					children: [
+						{
+							kind: 'shape',
+							geometry: 'wedgeRectCallout',
+							frame,
+							fill: { kind: 'solid', color: { kind: 'srgb', value: 'FFC000', transforms: [] } },
+						},
+					],
 				},
 			},
 		],
@@ -158,6 +167,9 @@ it('paints the shapes laid over a chart on top of the chart', async () => {
 	const svg = container.querySelector('.xg-chart svg')!;
 	const overlay = svg.querySelector('[data-chart-user-shapes]');
 	expect(overlay).not.toBeNull();
+	expect(svg.namespaceURI).toBe('http://www.w3.org/2000/svg');
+	expect(svg.querySelector('title')?.textContent).toBe('Sales & stock');
+	expect(overlay?.namespaceURI).toBe(svg.namespaceURI);
 	// Drawn after the chart's own content, so it sits on top of the bars.
 	expect(svg.lastElementChild).toBe(overlay);
 	expect(overlay?.querySelector('path')?.getAttribute('fill')?.toUpperCase()).toBe('#FFC000');

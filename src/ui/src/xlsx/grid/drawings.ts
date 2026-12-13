@@ -1,5 +1,6 @@
 import { needsPicturePixels } from '../../picture-pixels';
 import { pictureSvg } from '../../picture-view';
+import { parseSvgPreview } from '../../ribbon/safe-svg';
 import { drawingHidden } from 'ooxml-core/xlsx/ui';
 import { selectedDrawings, selectDrawing } from '../drawing-selection';
 import { imageContentType, inspectRasterImage } from 'ooxml-core/drawingml';
@@ -31,7 +32,7 @@ import {
 	type ShapeNode,
 	type SmartArtObject,
 } from 'ooxml-core/xlsx';
-import { h, place, svgNode, viewOf } from './dom';
+import { h, place, viewOf } from './dom';
 import { QUADRANTS, type Box } from 'ooxml-core/xlsx/ui';
 import type { GridView } from './grid-view';
 import { paintTimeline, periodAt, timelineOf } from './timeline';
@@ -545,7 +546,9 @@ export class DrawingLayer {
 					scale: view.zoom() / 100,
 					idPrefix: `xcu${view.sheetIndex()}_${node.dataset.index}_`,
 				});
-				node.append(svgNode(doc, overlay));
+				const chartNode = parseSvgPreview(doc, overlay);
+				if (!chartNode) throw new Error('Cannot parse the rendered chart SVG');
+				node.append(chartNode);
 			} catch {
 				node.textContent = view.ctx.t('This chart could not be displayed.');
 			}
