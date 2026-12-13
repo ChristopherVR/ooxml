@@ -129,7 +129,11 @@ export function tablePropertiesFromNode(node: ProseMirrorNode, prior?: Table): P
 	const widthTwips = readWidthTwips(attrs.widthTwips) ?? fallback?.widthTwips;
 	const widthPercent = readWidthPercent(attrs.widthPercent) ?? fallback?.widthPercent;
 	const borders = parseBordersJson(attrs.borders) ?? fallback?.borders;
+	const alignment = attrs.alignment;
 	return {
+		// A change writes a physical alignment; otherwise keep the source's logical start/end.
+		...((alignment === 'left' || alignment === 'center' || alignment === 'right') &&
+			alignment !== prior?.alignment && { alignment, justification: alignment }),
 		...(look && { look }),
 		...(layout && { layout }),
 		...(grid && { grid }),

@@ -460,14 +460,11 @@ function convertDocToModel(
 							contentControl: undefined,
 						}
 					: {
-							// Indent and alignment have no table-tab control; read them from the node.
+							// Indent has no table-tab control; read it from the node for new tables.
 							...(typeof node.attrs.indentTwips === 'number' &&
 								Number.isSafeInteger(node.attrs.indentTwips) && {
 									indentTwips: signedTwips(node.attrs.indentTwips),
 								}),
-							...(['left', 'center', 'right'].includes(node.attrs.alignment) && {
-								alignment: node.attrs.alignment,
-							}),
 						}),
 				type: 'table',
 				id,

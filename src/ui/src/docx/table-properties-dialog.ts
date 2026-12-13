@@ -32,6 +32,11 @@ import {
 
 export function createTablePropertiesDialog(viewOf: () => EditorView | undefined): FormatDialog {
 	const element = createDialogShell('Table properties', 'dve-format-dialog');
+	const alignment = selectOf([
+		['left', 'Left'],
+		['center', 'Center'],
+		['right', 'Right'],
+	]);
 	const specified = checkbox('Specify height');
 	const height = numberInput(0.01, 22, 0.01);
 	const rule = selectOf([
@@ -55,6 +60,7 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 	const cellMargins = createCellMarginFields(() => validate());
 	const cellAlignment = createCellAlignmentField();
 	const content = [
+		fieldset('Table', labelled('Table alignment', alignment)),
 		fieldset(
 			'Row',
 			specified.wrapper,
@@ -76,6 +82,7 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 	let locale: EditorLocale = 'en';
 	const changed = new Set<string>();
 	const controls = {
+		alignment,
 		specified: specified.input,
 		height,
 		rule,
@@ -150,7 +157,21 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 		for (const side of sides)
 			if (changed.has(side))
 				marginPatch[side] = signedTwips(Math.round(Number(margins[side].value) * 1440));
-		if (applyTableProperties(view, patch, marginPatch, cellMargins.patch(), cellAlignment.patch()))
+		const selected = alignment.value;
+		const horizontal =
+			changed.has('alignment') && (selected === 'left' || selected === 'center' || selected === 'right')
+				? selected
+				: undefined;
+		if (
+			applyTableProperties(
+				view,
+				patch,
+				marginPatch,
+				cellMargins.patch(),
+				cellAlignment.patch(),
+				horizontal,
+			)
+		)
 			hide(false);
 	};
 	cancel.addEventListener('click', () => hide());
@@ -178,6 +199,7 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 			changed.clear();
 			element.replaceChildren(...content);
 			localizeDialog(element, locale);
+			alignment.value = context.table.attrs.alignment ?? context.table.attrs.styleAlignment ?? 'left';
 			const common = <T>(read: (properties: TableRowProperties) => T): T | null => {
 				const values = context.rows.map((row) => read(row.properties));
 				return values.every((value) => value === values[0]) ? values[0]! : null;

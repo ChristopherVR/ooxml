@@ -40,6 +40,11 @@ describe('tableCellStyle', () => {
 });
 
 describe('tableStyle', () => {
+	it('ignores the stored indent when the table is right aligned, retaining it for left alignment', () => {
+		expect(tableStyle({ alignment: 'right', indentTwips: 600 })).toMatch(/margin-left:auto(?:;|$)/);
+		expect(tableStyle({ alignment: 'right', indentTwips: 600 })).not.toContain('margin-left:40px');
+		expect(tableStyle({ alignment: 'left', indentTwips: 600 })).toContain('margin-left:40px');
+	});
 	it('aligns and indents a table from its style when it sets neither', () => {
 		expect(tableStyle({ styleAlignment: 'center' })).toContain(
 			'margin-left:auto;margin-right:auto',

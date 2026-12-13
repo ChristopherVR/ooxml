@@ -3772,6 +3772,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (style, weight, colour) does not exist yet, picking an edge that is already drawn does not
       remove it as PowerPoint does, and the choices show as tiles with names rather than
       PowerPoint's labelled list.
+- [x] **P2** Table Layout > Properties changes the whole table's horizontal alignment for
+      editable rectangular tables. Center and right ignore the stored left indent; Left uses it
+      again. Unedited logical alignment and other table properties survive export
+      (`src/ui/src/docx/table-properties.test.ts`, measured in Word 16).
 - [x] **P2** Table Layout > Cell Margins is a drop-down with Normal, None, Narrow and Wide on the
       selected cells or the whole table (`ribbon-galleries/table-cell-margins-gallery.ts`,
       `table-layout-commands.test.ts`, `e2e/pptx/table-layout-tab.spec.ts`). Normal clears the

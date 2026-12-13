@@ -67,7 +67,10 @@ export function tableStyle(attrs: Record<string, unknown>): string {
 			'width:max-content;max-width:100%',
 		alignment === 'center' && 'margin-left:auto;margin-right:auto',
 		alignment === 'right' && 'margin-left:auto',
-		twipsPx(indent) && alignment !== 'center' && `margin-left:${twipsPx(indent)}`,
+		twipsPx(indent) &&
+			alignment !== 'center' &&
+			alignment !== 'right' &&
+			`margin-left:${twipsPx(indent)}`,
 		// Cells without their own resolved borders (e.g. a table inserted in the editor) draw the
 		// table's inside line; tables with no border information fall back to dashed gridlines.
 		borders && `--dve-cell-border:${cssBorderSide(borders.insideH ?? borders.top) ?? 'none'}`,

@@ -22,11 +22,16 @@ afterEach(() => {
 	views.length = 0;
 	document.body.replaceChildren();
 });
-function setup(allRows = false, complex = false) {
+function setup(
+	allRows = false,
+	complex = false,
+	alignment: Pick<Table, 'alignment' | 'justification' | 'indentTwips'> = {},
+) {
 	const model = createDocument();
 	const table: Table = {
 		type: 'table',
 		id: 'table',
+		...alignment,
 		structureEditable: !complex,
 		cellMargins: { left: signedTwips(108) },
 		rowProperties: [
@@ -96,6 +101,34 @@ describe('Table Properties', () => {
 		expect((reopened.model.blocks[0] as Table).rowProperties![0]).toEqual({ header: false });
 		expect((reopened.model.blocks[0] as Table).cellMargins).toEqual({ left: 108, bottom: 144 });
 	});
+	it('edits whole-table alignment independently of rows and cells and keeps logical alignment until changed', async () => {
+		const { view, model, dialog, input, change, submit, read } = setup(false, false, {
+			alignment: 'left',
+			justification: 'start',
+			indentTwips: signedTwips(600),
+		});
+		const before = read();
+		dialog.open();
+		expect(input('Table alignment').value).toBe('left');
+		submit();
+		expect(read()).toEqual(before);
+		dialog.open();
+		change('Table alignment', 'right');
+		submit();
+		const after = read();
+		expect(after).toEqual({ ...before, alignment: 'right', justification: 'right' });
+		expect(after.rows).toEqual(before.rows);
+		const loaded = await loadDocx(await saveDocx(model));
+		const edited = await loadDocx(await loaded.save(docToModel(view.state.doc, loaded.model)));
+		expect(edited.model.blocks[0]).toMatchObject({
+			alignment: 'right',
+			justification: 'right',
+			indentTwips: 600,
+		});
+		expect(undo(view.state, view.dispatch)).toBe(true);
+		expect(read()).toEqual(before);
+	});
+
 	it('applies row and default margin changes in one undo step and keeps cell overrides', () => {
 		const { view, read } = setup();
 		const before = read();

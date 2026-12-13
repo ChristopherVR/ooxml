@@ -81,7 +81,7 @@ detail and limits of each feature already built.
    text-box layout, vertical and East Asian text, complex scripts and font substitution
    against Word-rendered references.
 2. **Document preservation under richer edits.** Merge and split cells and row and
-   column commands exist. Work remains on table justification and indentation controls,
+   column commands exist. Table Properties sets left, center and right table alignment. An indentation control remains open, along with
    contextual formatting for merged or nested tables, and modelled table-structure revisions (`cellIns`, `cellDel`,
    `cellMerge`, `tblPrChange`, `trPrChange`, `tcPrChange`), the tables that stay
    refused (`gridBefore`/`gridAfter`, `hMerge`, row SDTs, inline markup in cells),

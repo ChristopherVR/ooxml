@@ -90,6 +90,7 @@ export function applyTableProperties(
 	cellMarginPatch?: TableCellMargins | null,
 	/** Null removes the direct alignment override; omitted leaves it untouched. */
 	cellAlignment?: TableCell['verticalAlign'] | null,
+	tableAlignment?: Table['alignment'],
 ): boolean {
 	const context = tablePropertiesContext(view.state);
 	if (!view.editable || !context) return false;
@@ -97,11 +98,14 @@ export function applyTableProperties(
 		!Object.keys(rowPatch).length &&
 		!Object.keys(marginPatch).length &&
 		cellMarginPatch === undefined &&
-		cellAlignment === undefined
+		cellAlignment === undefined &&
+		tableAlignment === undefined
 	)
 		return true;
 	const tr = view.state.tr;
-	for (const row of context.rows) {
+	if (tableAlignment !== undefined && tableAlignment !== context.table.attrs.alignment)
+		tr.setNodeAttribute(context.pos, 'alignment', tableAlignment);
+	for (const row of Object.keys(rowPatch).length ? context.rows : []) {
 		const properties = { ...row.properties, ...rowPatch };
 		for (const key of Object.keys(properties) as Array<keyof TableRowProperties>)
 			if (properties[key] === undefined) delete properties[key];
