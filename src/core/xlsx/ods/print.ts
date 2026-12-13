@@ -6,6 +6,26 @@ import { readPageText, writePageText } from './print-text';
 
 const edges = ['left', 'right', 'top', 'bottom'] as const;
 
+const pageBands = [
+	{ edge: 'top', region: 'header', gap: 'bottom' },
+	{ edge: 'bottom', region: 'footer', gap: 'top' },
+] as const;
+
+function readPageBands(layout: Element, margins: NonNullable<PageSetup['margins']>): void {
+	for (const { edge, region, gap } of pageBands) {
+		const props = child(
+			child(layout, NS.style, `${region}-style`),
+			NS.style,
+			'header-footer-properties',
+		);
+		const height = lengthToPoints(attr(props, NS.fo, 'min-height'));
+		if (height === undefined || height < 0) continue;
+		const spacing = lengthToPoints(attr(props, NS.fo, `margin-${gap}`)) ?? 0;
+		margins[region] = margins[edge];
+		margins[edge] += (height + Math.max(0, spacing)) / 72;
+	}
+}
+
 function readLayout(
 	props: Element,
 	page: PageSetup,
@@ -88,6 +108,7 @@ export function printReader(roots: readonly Element[]) {
 		const layout = layouts.get(attr(master, NS.style, 'page-layout-name') ?? '');
 		const props = child(layout, NS.style, 'page-layout-properties');
 		if (props) readLayout(props, page, options, warn);
+		if (layout && page.margins) readPageBands(layout, page.margins);
 		if (master) readPageText(master, page, warn);
 		if (Object.keys(page).length) sheet.pageSetup = page;
 		if (Object.keys(options).length) sheet.printOptions = options;
@@ -111,8 +132,20 @@ export class PrintStyles {
 			attrs.push(`fo:page-width="${rotate ? h : w}in"`, `fo:page-height="${rotate ? w : h}in"`);
 		} else if (page.paperSize) loss.add('Some paper sizes are not saved in .ods.');
 		if (page.orientation) attrs.push(`style:print-orientation="${page.orientation}"`);
-		if (page.margins)
-			for (const edge of edges) attrs.push(`fo:margin-${edge}="${page.margins[edge]}in"`);
+		let bands = '';
+		const margins = page.margins;
+		if (margins) {
+			const outer = { ...margins };
+			for (const { edge, region, gap } of pageBands) {
+				// ODF separates the paper-edge margin from the height of the print band.
+				const offset = Math.max(0, Math.min(margins[edge], margins[region]));
+				if (offset !== margins[region])
+					loss.add('Header or footer margins beyond the print body were reduced in .ods.');
+				outer[edge] = offset;
+				bands += `<style:${region}-style><style:header-footer-properties fo:min-height="${margins[edge] - offset}in" fo:margin-${gap}="0in"/></style:${region}-style>`;
+			}
+			for (const edge of edges) attrs.push(`fo:margin-${edge}="${outer[edge]}in"`);
+		}
 		if (page.firstPageNumber) attrs.push(`style:first-page-number="${page.firstPageNumber}"`);
 		if (page.pageOrder)
 			attrs.push(`style:print-page-order="${page.pageOrder === 'overThenDown' ? 'ltr' : 'ttb'}"`);
@@ -136,7 +169,7 @@ export class PrintStyles {
 		if (opts.headings) print.push('headers');
 		attrs.push(`style:print="${print.join(' ')}"`);
 		this.layouts.push(
-			`<style:page-layout style:name="pm${id}"><style:page-layout-properties ${attrs.join(' ')}/></style:page-layout>`,
+			`<style:page-layout style:name="pm${id}"><style:page-layout-properties ${attrs.join(' ')}/>${bands}</style:page-layout>`,
 		);
 		this.masters.push(
 			`<style:master-page style:name="mp${id}" style:page-layout-name="pm${id}">${writePageText(page, loss)}</style:master-page>`,

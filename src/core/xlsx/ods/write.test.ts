@@ -418,3 +418,61 @@ describe('different first-page print headers and footers', () => {
 		expect(loss).toContain('Blank first-page headers and footers are not kept separate in .ods.');
 	});
 });
+
+describe('printed header and footer margins', () => {
+	it.each([
+		{ top: 1, bottom: 1.25, header: 0.25, footer: 0.375 },
+		{ top: 1, bottom: 1.25, header: 0, footer: 0 },
+	])('round-trips body and edge distances independently ($header/$footer)', async (edges) => {
+		const book = createWorkbook();
+		const sheet = book.sheets[0]!;
+		const margins = { left: 0.7, right: 0.7, ...edges };
+		sheet.pageSetup = { margins, header: '&CStatus summary', footer: '&CEnd of report' };
+		const bytes = await saveOds(book);
+		const zip = await JSZip.loadAsync(bytes);
+		const styles = await zip.file('styles.xml')!.async('string');
+		expect(styles).toContain(
+			`fo:margin-top="${edges.header}in" fo:margin-bottom="${edges.footer}in"`,
+		);
+		expect(styles).toContain(`fo:min-height="${edges.top - edges.header}in"`);
+		expect(styles).toContain(`fo:min-height="${edges.bottom - edges.footer}in"`);
+		const saved = (await loadOds(bytes)).sheets[0];
+		expect(saved?.pageSetup?.margins).toEqual(margins);
+		expect(saved?.pageSetup?.header).toContain('Status summary');
+		expect(saved?.pageSetup?.footer).toContain('End of report');
+	});
+});
+
+it('includes the ODS header-to-body gap in the top print margin', async () => {
+	const book = createWorkbook();
+	book.sheets[0]!.pageSetup = {
+		margins: { top: 1, bottom: 1.25, header: 0.25, footer: 0.375, left: 0.7, right: 0.7 },
+	};
+	const zip = await JSZip.loadAsync(await saveOds(book));
+	const styles = await zip.file('styles.xml')!.async('string');
+	zip.file(
+		'styles.xml',
+		styles.replace(
+			'fo:min-height="0.75in" fo:margin-bottom="0in"',
+			'fo:min-height="0.5in" fo:margin-bottom="0.25in"',
+		),
+	);
+	const imported = await loadOds(await zip.generateAsync({ type: 'uint8array' }));
+	expect(imported.sheets[0]?.pageSetup?.margins).toMatchObject({ top: 1, header: 0.25 });
+});
+
+it('warns about an ODS header or footer margin beyond the body', async () => {
+	const book = createWorkbook();
+	book.sheets[0]!.pageSetup = {
+		margins: { top: 1, bottom: 1.25, header: 1.5, footer: 1.75, left: 0.7, right: 0.7 },
+	};
+	const loss: string[] = [];
+	const saved = await saveOds(book, { onLoss: (messages) => loss.push(...messages) });
+	expect(loss).toContain('Header or footer margins beyond the print body were reduced in .ods.');
+	expect((await loadOds(saved)).sheets[0]?.pageSetup?.margins).toMatchObject({
+		top: 1,
+		bottom: 1.25,
+		header: 1,
+		footer: 1.25,
+	});
+});
