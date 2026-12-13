@@ -51,16 +51,20 @@ export function isGalleryStyle(
 	return isListedStyle(style) && (!marked || style.quickFormat === true);
 }
 
-const ANNOTATION_STYLE_NAMES: ReadonlyMap<string, string> = new Map([
+const BUILTIN_STYLE_UI_NAMES: ReadonlyMap<string, string> = new Map([
 	['annotation text', 'Comment Text'],
 	['annotation reference', 'Comment Reference'],
 	['annotation subject', 'Comment Subject'],
+	['macro', 'Macro Text'],
+	['table of authorities', 'Table of Authorities'],
+	['table of figures', 'Table of Figures'],
+	['toa heading', 'TOA Heading'],
 ]);
 
 function builtinUiName(name: string, custom: boolean | undefined): string {
 	if (custom) return name;
-	const commentName = ANNOTATION_STYLE_NAMES.get(name.toLowerCase());
-	if (commentName) return commentName;
+	const uiName = BUILTIN_STYLE_UI_NAMES.get(name.toLowerCase());
+	if (uiName) return uiName;
 	if (!/^[a-z]/.test(name)) return name;
 	return name.replace(/^toc\b/, 'TOC').replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }

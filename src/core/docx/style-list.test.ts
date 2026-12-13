@@ -39,8 +39,26 @@ it.each([
 	['CommentText', 'annotation text', 'Comment Text'],
 	['CommentReference', 'annotation reference', 'Comment Reference'],
 	['CommentSubject', 'annotation subject', 'Comment Subject'],
+	['MacroText', 'macro', 'Macro Text'],
+	['TableofAuthorities', 'table of authorities', 'Table of Authorities'],
+	['TableofFigures', 'table of figures', 'Table of Figures'],
+	['TOAHeading', 'toa heading', 'TOA Heading'],
 ])('displays %s under its native Word name only if built in', (id, name, display) => {
 	expect(styleDisplayName({ id, name })).toBe(display);
 	expect(styleDisplayName({ id, name, aliases: 'Alt' })).toBe(display + ',Alt');
 	expect(styleDisplayName({ id, name, customStyle: true })).toBe(name);
+});
+
+it('shows the native reference labels without changing the underlying style names', async () => {
+	const styles =
+		'<w:style w:type="paragraph" w:styleId="TableofFigures"><w:name w:val="table of figures"/><w:aliases w:val="Figures"/></w:style>';
+	const loaded = await loadDocx(
+		await wordPackage({ styles, body: para('Sample', '<w:pStyle w:val="TableofFigures"/>') }),
+	);
+	for (const doc of [loaded, await loadDocx(await loaded.save())]) {
+		const style = doc.model.paragraphStyles!.styles.TableofFigures!;
+		expect(styleDisplayName(style)).toBe('Table of Figures,Figures');
+		expect(style.name).toBe('table of figures');
+		expect(doc.model.blocks[0]).toMatchObject({ style: 'TableofFigures' });
+	}
 });
