@@ -101,4 +101,25 @@ describe('shape properties through a dirty save', () => {
 		expect(picture).toMatch(/preferRelativeResize="0"/);
 		expect(picture).toMatch(/<a:srcRect\b[^>]*l="-10000"/);
 	});
+
+	it('writes a changed preferRelativeResize on a loaded picture and reloads it', async () => {
+		const handler = new PptxHandler();
+		const data = await handler.load(buffer(await deck()));
+		const picture = data.slides[0]?.elements.find(
+			(candidate) => candidate.type === 'picture' && candidate.name === 'Cropped picture',
+		) as { preferRelativeResize?: boolean } | undefined;
+		expect(picture?.preferRelativeResize).toBe(false);
+		picture!.preferRelativeResize = true;
+		data.slides[0]!.isDirty = true;
+		const saved = await handler.save(data.slides);
+		const xml = await (await JSZip.loadAsync(saved)).file('ppt/slides/slide1.xml')!.async('string');
+		const written = element(xml, 'p:pic', 'Cropped picture');
+		expect(written).toMatch(/<p:cNvPicPr\b[^>]*preferRelativeResize="1"/);
+		expect(written).toMatch(/<a:picLocks\b(?=[^>]*noChangeAspect="1")(?=[^>]*noCrop="1")/);
+		const reloaded = await new PptxHandler().load(buffer(saved));
+		const again = reloaded.slides[0]?.elements.find(
+			(candidate) => candidate.name === 'Cropped picture',
+		) as { preferRelativeResize?: boolean } | undefined;
+		expect(again?.preferRelativeResize).toBe(true);
+	});
 });
