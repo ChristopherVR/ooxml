@@ -3,7 +3,7 @@
 // gives, so each format paints them with the shape painter it already has. An anchor places its
 // shape by fractions of the chart (`cdr:relSizeAnchor`), or by a fraction and an absolute size
 // (`cdr:absSizeAnchor`); `chartUserShapesDrawing` resolves both for the chart's drawn size.
-import { readDrawingShapeTree } from '../diagram/drawing';
+import { readDrawingShapeTree } from '../drawingml/shape-tree';
 import type { DiagramDrawing, DiagramDrawingShape, DiagramIssue } from '../diagram/types';
 import { parseTransform } from '../drawingml/drawing-geometry';
 import { NS, first, parseReadOnlyXml, type XmlDocument, type XmlElement } from '../xml/index';
@@ -128,7 +128,7 @@ export function parseChartUserShapes(source: string | XmlDocument, part?: string
 	for (const { anchor, element } of chartDrawingAnchors(source)) {
 		const holder = element.parentNode as XmlElement;
 		// An anchor holds one shape beside its markers, which the tree reader passes over.
-		const shapes = readDrawingShapeTree(holder, CHART_DRAWING_NS, issues, counter);
+		const shapes = readDrawingShapeTree(holder, CHART_DRAWING_NS, issues, {}, counter);
 		const box = anchoredBox(element, shapes);
 		if (!box || !shapes.length) {
 			issues.push({

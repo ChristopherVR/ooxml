@@ -1,7 +1,7 @@
 // DOM parsers for the three definition parts of a diagram: colours (`dgm:colorsDef`), quick style
 // (`dgm:styleDef`) and layout (`dgm:layoutDef`, header and root algorithm only).
 import { buildXml, parseReadOnlyXml, type XmlDocument } from '../xml/index';
-import { parseDrawingColorIn, parseDrawingColorList } from '../drawingml/drawing-color';
+import { parseDrawingColorList } from '../drawingml/drawing-color';
 import {
 	NS,
 	children,
@@ -12,6 +12,9 @@ import {
 	type XmlElement,
 } from './dom';
 import { resolveDiagramLayoutCategory } from './layout-category';
+import { parseStyleReferences } from '../drawingml/style-references';
+
+export { parseStyleReferences } from '../drawingml/style-references';
 import type {
 	DiagramColorList,
 	DiagramColorStyleLabel,
@@ -20,7 +23,6 @@ import type {
 	DiagramLayoutSummary,
 	DiagramQuickStyleDefinition,
 	DiagramStyleLabel,
-	DiagramStyleRef,
 } from './types';
 
 const rootOf = (source: string | XmlDocument): XmlElement =>
@@ -63,37 +65,6 @@ export function parseDiagramColors(source: string | XmlDocument): DiagramColorsD
 		textEffect: colorList(first(label, 'txEffectClrLst', NS.dgm)),
 	}));
 	return { ...parseDefinitionHeader(root), labels };
-}
-
-function styleRef(element: XmlElement | undefined): DiagramStyleRef | undefined {
-	if (!element) return undefined;
-	const raw = element.getAttribute('idx');
-	const ref: DiagramStyleRef = {};
-	if (element.localName === 'fontRef') {
-		if (raw) ref.fontIndex = raw;
-	} else {
-		const index = Number.parseInt(raw ?? '', 10);
-		if (Number.isFinite(index)) ref.index = index;
-	}
-	const color = parseDrawingColorIn(element);
-	if (color) ref.color = color;
-	return ref;
-}
-
-/** The four style-matrix references of a `dgm:style` / `dsp:style` element. */
-export function parseStyleReferences(
-	style: XmlElement | undefined,
-): Pick<DiagramStyleLabel, 'line' | 'fill' | 'effect' | 'font'> {
-	const refs: Pick<DiagramStyleLabel, 'line' | 'fill' | 'effect' | 'font'> = {};
-	const line = styleRef(first(style, 'lnRef', NS.a));
-	const fill = styleRef(first(style, 'fillRef', NS.a));
-	const effect = styleRef(first(style, 'effectRef', NS.a));
-	const font = styleRef(first(style, 'fontRef', NS.a));
-	if (line) refs.line = line;
-	if (fill) refs.fill = fill;
-	if (effect) refs.effect = effect;
-	if (font) refs.font = font;
-	return refs;
 }
 
 const hasContent = (element: XmlElement | undefined): boolean =>
