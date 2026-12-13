@@ -28,6 +28,45 @@ function fixed(value: number, decimals: number, commas: boolean): string {
 	return rounded < 0 ? `-${text}` : text;
 }
 
+/** Text-to-number conversion with explicit separator grammar, separate from VALUE coercion. */
+function numberValue(input: string, decimal: string, group: string): number {
+	if (!decimal || !group || decimal === group) return fail(ERR.VALUE);
+	let text = input.replace(/[ \t\r\n]/g, '');
+	let percents = 0;
+	// An explicitly selected '%' is a delimiter, not a percentage suffix.
+	function stripPercentEdges() {
+		if (decimal === '%' || group === '%') return;
+		let start = 0;
+		let end = text.length;
+		while (start < end && text[start] === '%') start++;
+		while (end > start && text[end - 1] === '%') end--;
+		percents += start + text.length - end;
+		text = text.slice(start, end);
+	}
+	stripPercentEdges();
+	const negative = text.startsWith('(') && text.endsWith(')');
+	if (negative) {
+		text = text.slice(1, -1);
+		stripPercentEdges();
+		if (!text || /^[+-]/.test(text)) return fail(ERR.VALUE);
+	}
+	const decimalAt = text.indexOf(decimal);
+	if (decimalAt >= 0 && text.indexOf(group, decimalAt + 1) >= 0) return fail(ERR.VALUE);
+	text = text.split(group).join('');
+	if (!text) return negative ? fail(ERR.VALUE) : 0;
+	if (decimal !== '.') text = text.replace(decimal, '.');
+	if (!/^[+-]?(\d+(?:\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(text)) return fail(ERR.VALUE);
+	const value = Number(text);
+	if (!Number.isFinite(value)) return fail(ERR.VALUE);
+	// Scale in chunks so 100^n cannot overflow before the division.
+	let result = negative ? -value : value;
+	while (percents > 100 && result !== 0) {
+		result /= 1e200;
+		percents -= 100;
+	}
+	return result === 0 ? 0 : result / 100 ** percents;
+}
+
 /** Conversions between numbers, codes and text. */
 export const TEXT_CONVERT: FunctionSpec[] = [
 	spec(
@@ -65,23 +104,11 @@ export const TEXT_CONVERT: FunctionSpec[] = [
 		1,
 		3,
 		(args) => {
-			const decimal = (args.length > 1 ? str(args[1]) : '.').charAt(0) || '.';
-			const group = (args.length > 2 ? str(args[2]) : ',').charAt(0) || ',';
-			let text = str(args[0]).replace(/\s+/g, '');
-			if (text === '') return 0;
-			let percent = 0;
-			while (text.endsWith('%')) {
-				percent++;
-				text = text.slice(0, -1);
-			}
-			const decimalAt = text.indexOf(decimal);
-			if (decimalAt >= 0 && text.slice(decimalAt + 1).includes(group)) fail(ERR.VALUE);
-			text = text.split(group).join('');
-			if (decimal !== '.') text = text.replace(decimal, '.');
-			const value = Number(text);
-			if (!/^[+-]?(\d+(?:\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(text) || !Number.isFinite(value))
-				fail(ERR.VALUE);
-			return value / Math.pow(100, percent);
+			const text = str(args[0]);
+			const decimal = (args.length > 1 ? str(args[1]) : '.').charAt(0);
+			// An explicitly selected comma decimal uses a dot grouping default.
+			const group = (args.length > 2 ? str(args[2]) : decimal === ',' ? '.' : ',').charAt(0);
+			return numberValue(text, decimal, group);
 		},
 	),
 	spec(
