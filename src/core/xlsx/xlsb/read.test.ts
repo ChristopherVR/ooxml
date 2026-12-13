@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { getCell, putCell } from '../cells';
 import { listValidationOptions } from '../edit/index';
 import { loadWorkbook, saveWorkbook } from '../load';
 import type { Cell, Workbook } from '../model';
@@ -262,4 +263,23 @@ describe('XLSB list data validation sourced from absolute cell references', () =
 			expect(listValidationOptions(workbook, 0, 2, 2)).toEqual(['Orange', 'Purple', 'Yellow']);
 		}
 	});
+});
+
+it('edits linked formulas when the native index base is the worksheet data record', async () => {
+	const name = 'linked-formulas.xlsb';
+	const book = await loadWorkbook(fixture(name), { fileName: name });
+	const sheet = book.sheets[0]!;
+	expect(getCell(sheet, 0, 0)?.value).toBe(9);
+	expect(getCell(sheet, 1, 0)?.value).toBe(2);
+	const total = { value: 35, formula: 'SUM(Jan:Mar!$B$2:$B$3)+Jan!$B$4' };
+	const rounded = { value: 5, formula: 'ROUND(Jan!$B$3,2)' };
+	putCell(sheet, 0, 0, total);
+	putCell(sheet, 1, 0, rounded);
+
+	const saved = await saveWorkbook(book, 'xlsb');
+	const reopened = await loadWorkbook(saved, { fileName: 'edited.xlsb' });
+	const summary = reopened.sheets[0]!;
+	expect(getCell(summary, 0, 0)).toMatchObject(total);
+	expect(getCell(summary, 1, 0)).toMatchObject(rounded);
+	expect(getCell(summary, 3, 2)?.value).toBe('Unchanged');
 });

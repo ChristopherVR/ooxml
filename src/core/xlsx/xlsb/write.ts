@@ -118,6 +118,7 @@ function patchSheet(
 		if (type === RT.beginSheetData || type === RT.endSheetData) {
 			if (inTable === (type === RT.beginSheetData) || metadata) refuse();
 			inTable = type === RT.beginSheetData;
+			if (inTable) records.markSheetDataStart(start);
 			row = -1;
 			continue;
 		}

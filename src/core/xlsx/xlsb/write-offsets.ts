@@ -20,11 +20,17 @@ function refuse(): never {
 export class CellRecordChanges {
 	private readonly edits: Replacement[] = [];
 	private delta = 0;
+	private sheetDataStart?: number;
 
 	constructor(
 		private readonly original: Uint8Array,
 		private readonly limit: number,
 	) {}
+
+	markSheetDataStart(offset: number): void {
+		if (this.sheetDataStart !== undefined) refuse();
+		this.sheetDataStart = offset;
+	}
 
 	replace(start: number, end: number, bytes: Uint8Array): void {
 		if (start < (this.edits.at(-1)?.end ?? 0) || end < start || end > this.original.length)
@@ -77,7 +83,10 @@ export class CellRecordChanges {
 		if (position + offsets * 4 !== data.length) refuse();
 		if (!offsets) return;
 		const base = Number(view.getBigUint64(4, true));
-		const translated = this.translate(base);
+		// Excel may anchor the offsets to BrtBeginSheetData instead of to the first cell.
+		// Use the verified record boundary, then normalize the base to the first indexed cell.
+		const first = base === this.sheetDataStart ? base + view.getUint32(position, true) : base;
+		const translated = this.translate(first);
 		view.setBigUint64(4, BigInt(translated), true);
 		for (; position < data.length; position += 4) {
 			const start = base + view.getUint32(position, true);

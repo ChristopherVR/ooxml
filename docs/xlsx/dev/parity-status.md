@@ -258,7 +258,9 @@ Excel options, interactions or visual details in that area are implemented.
     can reuse an existing local `BrtExternSheet` entry. A reference spanning multiple
     tabs requires an aggregate and a range of readable worksheets. The writer refuses
     new links and external workbook references. Grouped formulas and edits to formulas
-    inside tables are refused. Native comparisons remain open. Unsupported edits need a
+    inside tables are refused. Native Excel reopens and recalculates edits that reuse existing
+    single-tab and three-tab links in the ordinary formula fixture. Other native comparisons
+    remain open. Unsupported edits need a
     separate converted copy. Conversion can omit unsupported features and use cached results
     for formulas that cannot be decoded. Keep the original file.
 
