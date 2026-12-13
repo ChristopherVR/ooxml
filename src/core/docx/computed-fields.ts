@@ -65,6 +65,8 @@ export interface ComputedFields {
 		field: Pick<FieldResultSpan, 'from' | 'instr'>,
 		paragraph: Paragraph,
 	): ComputedFieldResult | undefined;
+	/** The language (`w:lang`) of the run that shows `field`'s result, styles included. */
+	language(field: Pick<FieldResultSpan, 'from'>, paragraph: Paragraph): string | undefined;
 }
 
 const CHARFORMAT = /\*\s*charformat\b/i;
@@ -173,6 +175,7 @@ export function computedFields(
 	let sequences: ReturnType<typeof sequenceFieldResults> | undefined;
 	let tables: ((paragraph: Paragraph) => FormulaReferences | undefined) | undefined;
 	return {
+		language: (field, paragraph) => resultLanguage(model, paragraph, field.from),
 		result(field, paragraph) {
 			const name = normalizedFieldName(field.instr);
 			if (options.pages && PAGE_FIELD_NAMES.has(name)) {
@@ -234,12 +237,20 @@ export function computedFields(
 				};
 			}
 			if (name === 'DOCPROPERTY') {
-				const text = docPropertyResult(field.instr, (properties ??= fieldProperties(model)));
+				const text = docPropertyResult(
+					field.instr,
+					(properties ??= fieldProperties(model)),
+					resultLanguage(model, paragraph, field.from),
+				);
 				const error = text === UNKNOWN_PROPERTY || text === NO_PROPERTY_NAME;
 				return text === undefined || (error && !options.errors) ? undefined : { text };
 			}
 			if (name in DOC_INFO_FIELD_MAP) {
-				const text = docInfoFieldResult(field.instr, (properties ??= fieldProperties(model)));
+				const text = docInfoFieldResult(
+					field.instr,
+					(properties ??= fieldProperties(model)),
+					resultLanguage(model, paragraph, field.from),
+				);
 				return text === undefined ? undefined : { text };
 			}
 			if (name === 'IF' || name === 'COMPARE' || name === 'QUOTE') {

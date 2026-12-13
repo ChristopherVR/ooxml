@@ -124,11 +124,13 @@ const OVERRIDABLE_INFO_FIELDS = new Set(['AUTHOR', 'TITLE', 'SUBJECT', 'KEYWORDS
 
 /**
  * Evaluates a document-information field (`AUTHOR`, `TITLE`, `SUBJECT`, `KEYWORDS`, `COMMENTS`,
- * `LASTSAVEDBY`, `REVNUM`, `CREATEDATE`, `SAVEDATE`, `PRINTDATE`).
+ * `LASTSAVEDBY`, `REVNUM`, `CREATEDATE`, `SAVEDATE`, `PRINTDATE`). A date's `\@` picture names
+ * months and weekdays in `locale`, the result run's language.
  */
 export function docInfoFieldResult(
 	instr: string,
 	properties: DocumentPropertySet,
+	locale?: string,
 ): string | undefined {
 	const field = parseFieldInstruction(instr);
 	if (!field) return undefined;
@@ -141,7 +143,7 @@ export function docInfoFieldResult(
 	if (raw === undefined) return undefined;
 	const value = builtIn(propKey, properties.core, properties.app);
 	if (!value || value.kind === 'stale') return undefined;
-	if (value.kind === 'date') return fieldDateResult(value.date, field.format);
+	if (value.kind === 'date') return fieldDateResult(value.date, field.format, locale);
 	return applyFieldFormat(value.text, field.format);
 }
 
@@ -175,11 +177,13 @@ function rawDocInfoProperty(key: string, core: CoreProperties): string | undefin
 /**
  * A DOCPROPERTY result, with its `\*` formats and, for a date, its `\@` picture. Undefined when
  * the field keeps its saved result: another field, an unevaluated switch, a statistic or a date
- * without a picture (Word draws those in the system's regional format).
+ * without a picture (Word draws those in the system's regional format). A date's month and day
+ * names follow `locale`, the result run's language.
  */
 export function docPropertyResult(
 	instr: string,
 	properties: DocumentPropertySet,
+	locale?: string,
 ): string | undefined {
 	const field = parseFieldInstruction(instr);
 	if (field?.name !== 'DOCPROPERTY') return undefined;
@@ -194,7 +198,7 @@ export function docPropertyResult(
 		})();
 	if (!value) return UNKNOWN_PROPERTY;
 	if (value.kind === 'stale') return undefined;
-	if (value.kind === 'date') return fieldDateResult(value.date, field.format);
+	if (value.kind === 'date') return fieldDateResult(value.date, field.format, locale);
 	return applyFieldFormat(value.text, field.format);
 }
 

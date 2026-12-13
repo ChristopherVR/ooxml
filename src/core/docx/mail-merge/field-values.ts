@@ -48,6 +48,10 @@ export type MailMergeIssue =
 	  };
 
 export interface MailMergeOptions {
+	/**
+	 * The locale of `\@` date pictures. Without it, each field names months and weekdays in its
+	 * result run's language (`w:lang`), as Word does, and in en-US when the run names none.
+	 */
 	locale?: string;
 	/** Set to false for output addressed to the starting recipient alone. */
 	allowRecordAdvance?: boolean;
@@ -114,7 +118,12 @@ function formatMergeValue(value: MailMergeValue, format: FieldFormat, locale: st
 	let text = textOf(value);
 	if (format.datePicture !== undefined) {
 		const date = validDate(value);
-		if (date) text = formatDatePicture(date, format.datePicture, { locale, utc: true });
+		if (date)
+			text = formatDatePicture(date, format.datePicture, {
+				locale,
+				utc: true,
+				monthAfterDay: true,
+			});
 	} else if (format.numberPicture !== undefined) {
 		const number = validNumber(text);
 		if (number !== undefined) text = formatMergeNumber(number, format.numberPicture);
@@ -191,6 +200,8 @@ export class MergeFields {
 		nestedMerge: boolean;
 		tablesInCode?: readonly string[];
 		position: string;
+		/** The result run's language, for `\@` pictures when the options name no locale. */
+		language?: string | undefined;
 		resolve: (arg: string) => string;
 	}): FieldResult | undefined {
 		const { instruction, blockId, cached, allowRecordRules, nestedMerge, tablesInCode, resolve } =
@@ -234,7 +245,7 @@ export class MergeFields {
 		if (!field) return isRef ? undefined : issue('invalid-instruction');
 		const [first, second, third] = field.args;
 		const format = (value: MailMergeValue) =>
-			formatMergeValue(value, field.format, this.options.locale ?? 'en-US');
+			formatMergeValue(value, field.format, this.options.locale ?? input.language ?? 'en-US');
 		const result = (text: string): FieldResult => ({
 			text,
 			...(field.format.charFormat && { charFormat: true }),

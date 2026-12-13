@@ -157,6 +157,7 @@ function projectParagraph(
 			nestedMerge,
 			...(tablesInCode && { tablesInCode }),
 			position: `${story.index}:${span.from}`,
+			language: computed.language(span, paragraph),
 			resolve: (arg) =>
 				arg.replace(/\uE000(\d+)\uE001/g, (placeholder: string, index: string) => {
 					const id = Number(index);

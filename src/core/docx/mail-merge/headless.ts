@@ -55,7 +55,9 @@ export interface MergeFieldsOptions {
 	removeEmptyParagraphs?: boolean;
 	/** Refresh the computed fields (DOCPROPERTY, IF, `=`, numbering fields) afterwards. */
 	updateFields?: boolean;
-	/** The locale of `\@` date pictures. */
+	/**
+	 * The locale of `\@` date pictures; without it each field follows its result run's language.
+	 */
 	locale?: string;
 	/**
 	 * What a kept field does with an HTML value holding blocks (paragraphs, a table). `unlink`
@@ -181,7 +183,7 @@ export function mergeFields(
 		{ records: [values] },
 		0,
 		1,
-		{ locale: options.locale ?? 'en-US' },
+		options.locale ? { locale: options.locale } : {},
 		{
 			keepFields: !options.unlink,
 			lockResults: options.lockResults === true,
