@@ -83,7 +83,36 @@ describe('openBaseOverlay', () => {
 		writer.doc.getText('title').insert(1, 'B');
 		writer.destroy();
 		o.room.getArray('base-overlay:v1:changes').delete(0, 1);
-		expect(() => openBaseOverlay(o)).toThrow(/dependencies/u);
+		expect(() => openBaseOverlay(o)).toThrow(/history/u);
+	});
+
+	it('rejects a deleted tail even when no surviving edit references it', () => {
+		const o = options();
+		const writer = openBaseOverlay({ ...o, initialize: true });
+		writer.doc.getText('title').insert(0, 'A');
+		writer.doc.getText('title').insert(1, 'B');
+		o.room.getArray('base-overlay:v1:changes').delete(1, 1);
+		expect(writer.error).toBeDefined();
+		expect(() => openBaseOverlay({ ...o, room: copy(o.room) })).toThrow(/history/u);
+		writer.destroy();
+	});
+
+	it('detects missing dependencies in either layer', () => {
+		const o = options();
+		const writer = openBaseOverlay({ ...o, initialize: true });
+		const incomplete = copy(o.room);
+		const peer = copy(o.room);
+		const live = openBaseOverlay({ ...o, room: peer });
+		writer.doc.getText('title').insert(0, 'A');
+		const vector = Y.encodeStateVector(o.room);
+		writer.doc.getText('title').insert(1, 'B');
+		Y.applyUpdate(incomplete, Y.encodeStateAsUpdate(o.room, vector));
+		expect(() => openBaseOverlay({ ...o, room: copy(incomplete) })).toThrow(/dependencies/u);
+		const key = 'base-overlay:v1:changes';
+		peer.getArray(key).push([o.room.getArray(key).get(1)]);
+		expect(live.error?.message).toContain('dependencies');
+		writer.destroy();
+		live.destroy();
 	});
 
 	it('stops on base replacement and releases listeners exactly once', () => {
