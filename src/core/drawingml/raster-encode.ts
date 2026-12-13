@@ -25,7 +25,7 @@ export function encodePng(
 	const stride = width * channels;
 	const raw = new Uint8Array((stride + 1) * height);
 	let previous = new Uint8Array(stride);
-	const row = new Uint8Array(stride);
+	let row = new Uint8Array(stride);
 	for (let y = 0; y < height; y++) {
 		for (let x = 0; x < width; x++) {
 			const pixel = y * width + x;
@@ -38,7 +38,9 @@ export function encodePng(
 		raw[at] = 2;
 		for (let index = 0; index < stride; index++)
 			raw[at + 1 + index] = (row[index]! - previous[index]!) & 0xff;
-		previous = row.slice();
+		const reusable = previous;
+		previous = row;
+		row = reusable;
 	}
 	const header = new Uint8Array(13);
 	const view = new DataView(header.buffer);
