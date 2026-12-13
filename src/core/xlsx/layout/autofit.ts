@@ -1,3 +1,4 @@
+import type { CellRange } from '../address';
 import { isCellError, type CellValue, type Font, type Workbook, type Worksheet } from '../model';
 import { displayFormula } from '../formula/reference-style';
 import { formatValue } from '../numfmt/index';
@@ -26,6 +27,42 @@ interface ColStyleInfo {
 	readonly fontView: FontView;
 }
 
+interface MergedRows {
+	start: number;
+	through: number;
+}
+
+const NO_MERGED_ROWS: readonly MergedRows[] = [];
+
+/** Each start records the farthest row reached by any merge starting there or earlier. */
+function mergedRowsInColumn(merges: readonly CellRange[], col: number): MergedRows[] | undefined {
+	let rows: MergedRows[] | undefined;
+	for (const { start, end } of merges) {
+		if (start.col !== end.col && col >= start.col && col <= end.col && start.row <= end.row)
+			(rows ??= []).push({ start: start.row, through: end.row });
+	}
+	if (!rows || rows.length === 1) return rows;
+	rows.sort((a, b) => a.start - b.start);
+	let through = -Infinity;
+	for (const span of rows) {
+		through = Math.max(through, span.through);
+		span.through = through;
+	}
+	return rows;
+}
+
+function isMergedRow(merges: readonly MergedRows[], row: number): boolean {
+	let lo = 0;
+	let hi = merges.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >>> 1;
+		if (merges[mid]!.start <= row) lo = mid + 1;
+		else hi = mid;
+	}
+	const span = merges[lo - 1];
+	return span !== undefined && row <= span.through;
+}
+
 /**
  * The file width (as `ColumnInfo.width`) that fits every cell in column `col`, like Excel's
  * AutoFit: the widest display text plus the 5 px cell padding and the 1 px gridline. Cells inside merges spanning several
@@ -42,10 +79,8 @@ export function autoFitColumnWidth(
 	const sheetIndex = typeof sheet === 'number' ? sheet : workbook.sheets.indexOf(sheet);
 	const ws = workbook.sheets[sheetIndex];
 	if (!ws) return pixelsToColumnWidth(defaultColumnPixels(undefined, mdw), mdw);
-	// Pre-filter merges to only multi-column merges covering `col`.
-	const colMerges = ws.merges.filter(
-		(m) => m.start.col !== m.end.col && col >= m.start.col && col <= m.end.col,
-	);
+	const colMerges =
+		(ws.merges.length ? mergedRowsInColumn(ws.merges, col) : undefined) ?? NO_MERGED_ROWS;
 	const showFormulas = ws.view.showFormulas === true;
 	const showZeros = ws.view.showZeros;
 	const fmtOpts = { date1904: workbook.date1904 };
@@ -74,17 +109,7 @@ export function autoFitColumnWidth(
 	for (const [row, cells] of ws.rows) {
 		const cell = cells.get(col);
 		if (!cell) continue;
-		if (colMerges.length) {
-			let merged = false;
-			for (let i = 0; i < colMerges.length; i++) {
-				const m = colMerges[i]!;
-				if (row >= m.start.row && row <= m.end.row) {
-					merged = true;
-					break;
-				}
-			}
-			if (merged) continue;
-		}
+		if (colMerges.length && isMergedRow(colMerges, row)) continue;
 		const info = styleInfo(cell.styleId ?? 0);
 		const value: CellValue = cell.value;
 		const formulaText =
