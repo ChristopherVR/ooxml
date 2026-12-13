@@ -274,7 +274,7 @@ function applyExtraToRunProps(
 ): void {
 	if ('characterSpacing' in extra) {
 		const spc = extra.characterSpacing;
-		if (typeof spc === 'number' && spc !== 0) {
+		if (typeof spc === 'number' && Number.isFinite(spc)) {
 			rPr['@_spc'] = String(Math.round(spc));
 		} else {
 			delete rPr['@_spc'];

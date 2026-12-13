@@ -91,7 +91,7 @@ function applyRunProperties(
 		run.baseline = baseline;
 	}
 	const spacing = parseInt(String(runProperties['@_spc'] ?? ''), 10);
-	if (Number.isFinite(spacing) && spacing !== 0) {
+	if (Number.isFinite(spacing)) {
 		run.characterSpacing = spacing;
 	}
 	const caps = runProperties['@_cap'];
