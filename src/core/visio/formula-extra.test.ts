@@ -402,7 +402,6 @@ describe('ShapeSheet clock components from text', () => {
 		expect(number('IFERROR(HOUR("6"),-1)')).toBe(-1);
 		expect(number('IFERROR(HOUR("7:66 PM"),-1)')).toBe(-1);
 		expect(() => run('HOUR("7:30 A.M.")')).toThrow(/locale/);
-		expect(() => run('MINUTE("15:45",1033)')).toThrow(/locale/);
 	});
 });
 
@@ -557,7 +556,7 @@ describe('TIMEVALUE', () => {
 		});
 	});
 
-	it.each(['"2020-01-01T13:15"', '"07:30",1033', '"07:30",""', ',', '2 in', '-0.5', '1.9999996'])(
+	it.each(['"2020-01-01T13:15"', '"07:30",""', ',', '2 in', '-0.5', '1.9999996'])(
 		'leaves unverified conversion %s unsupported rather than using an IFERROR fallback',
 		(argument) => {
 			expect(() => run(`IFERROR(HOUR(TIMEVALUE(${argument})),-99)`)).toThrow(
@@ -786,4 +785,39 @@ describe('ShapeSheet clock-only text with a mixed 24-hour value and AM/PM', () =
 			}
 		},
 	);
+});
+
+describe('ShapeSheet clock-only text with known explicit locale IDs', () => {
+	it.each([0, 1031, 1033, 1041, 1043, 2057, 3081])('matches Visio 16 for LCID %s', (lcid) => {
+		const clocks = [
+			['14:30:15', 14, 30, 15],
+			['7:05', 7, 5, 0],
+			['07:30', 7, 30, 0],
+			['00 AM', 0, 0, 0],
+			['0:23:45 PM', 12, 23, 45],
+			['19:23:45 AM', 19, 23, 45],
+			['7:30 PM', 19, 30, 0],
+			['23:59:59', 23, 59, 59],
+			['7 p', 19, 0, 0],
+		] as const;
+		for (const [clock, hour, minute, second] of clocks) {
+			const args = '"' + clock + '",' + lcid;
+			const fraction = (hour * 3600 + minute * 60 + second) / 86400;
+			expect(number('TIMEVALUE(' + args + ')')).toBeCloseTo(fraction, 10);
+			expect(number('HOUR(' + args + ')')).toBe(hour);
+			expect(number('MINUTE(' + args + ')')).toBe(minute);
+			expect(number('SECOND(' + args + ')')).toBe(second);
+		}
+		for (const clock of ['24:00:00', '7:60', '7']) {
+			for (const name of ['TIMEVALUE', 'HOUR', 'MINUTE', 'SECOND']) {
+				expect(number('IFERROR(' + name + '("' + clock + '",' + lcid + '),-1)')).toBe(-1);
+			}
+		}
+	});
+
+	it('does not guess an unverified locale, alternate clock syntax or calendar handling', () => {
+		expect(() => run('TIMEVALUE("7:30",99999)')).toThrow(/locale/);
+		expect(() => run('TIMEVALUE("7:30 A.M.",1033)')).toThrow(/locale/);
+		expect(() => run('DATEVALUE("7:30",1033)')).toThrow(/locale/);
+	});
 });

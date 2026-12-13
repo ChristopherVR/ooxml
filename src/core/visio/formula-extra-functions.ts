@@ -80,12 +80,15 @@ export const dateTimePartFunctions = new Set([
 	'SECOND',
 ]);
 
+export const isVisioClockPart = (name: string): boolean =>
+	name === 'HOUR' || name === 'MINUTE' || name === 'SECOND';
+
 /** Read a calendar or clock component from a Visio date serial or supported text. */
 export function visioDateTimePart(
 	name: string,
 	serial: VisioFormulaValue | string,
 ): VisioFormulaValue {
-	const clockPart = name === 'HOUR' || name === 'MINUTE' || name === 'SECOND';
+	const clockPart = isVisioClockPart(name);
 	if (typeof serial === 'string')
 		serial = clockPart ? visioTimeValue(serial) : visioDateValue(serial);
 	if (serial.unit !== 'scalar' && serial.unit !== 'time')

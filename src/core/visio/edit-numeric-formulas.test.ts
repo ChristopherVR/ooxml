@@ -527,10 +527,15 @@ describe('numeric formula cache transactions', () => {
 		expect(restoredCaches.get(seconds)).toBe('24');
 	});
 
-	it.each(['', ','])(
-		'refreshes a TIMEVALUE cache with optional locale %j without retaining the date',
-		async (locale) => {
-			const clock = 'TIMEVALUE("2026-06-06 "&(Width/(1 in))&":15:30"' + locale + ')';
+	it.each([
+		['2026-06-06 ', ''],
+		['2026-06-06 ', ','],
+		['', ',1031'],
+		['', ',1041'],
+	])(
+		'refreshes a TIMEVALUE cache from date prefix %j and locale %j without retaining the date',
+		async (date, locale) => {
+			const clock = 'TIMEVALUE("' + date + '"&(Width/(1 in))&":15:30"' + locale + ')';
 			const hour = 'HOUR(User.Clock)';
 			const original = await source(
 				'',

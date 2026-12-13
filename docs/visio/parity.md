@@ -138,8 +138,10 @@ does, while retaining the formula. Blank text and out-of-range components in
 the supported clock forms return `#VALUE!`.
 
 An omitted locale argument (a trailing comma) behaves like no locale argument.
-Other explicit locale arguments, omitted date values, other date layouts and nonstandard clock spellings,
-elapsed-unit spellings such as `eh`, negative serials, and fractions whose
+The supported ASCII clock forms also work with the explicit locale IDs 0, 1031,
+1033, 1041, 1043, 2057 and 3081 in TIMEVALUE, HOUR, MINUTE and SECOND.
+Other locale IDs, omitted date values, other date layouts and nonstandard clock
+spellings, elapsed-unit spellings such as `eh`, negative serials, and fractions whose
 saved time would carry across midnight remain outside this support.
 
 See [Visio TIMEVALUE](https://learn.microsoft.com/en-us/office/client-developer/visio/timevalue-function-visioshapesheet).

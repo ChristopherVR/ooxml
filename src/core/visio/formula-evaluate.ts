@@ -20,6 +20,7 @@ import {
 import {
 	angleToLocal,
 	dateTimePartFunctions,
+	isVisioClockPart,
 	localToParent,
 	visioDateTime,
 	visioDateTimePart,
@@ -40,8 +41,8 @@ import type {
 } from './formula';
 
 const MAX_REPEATED_TEXT_UNITS = 8192;
-// These LCIDs give identical fixed-width year-first date results in desktop Visio 16.
-const YEAR_FIRST_DATE_LCIDS = new Set([0, 1031, 1033, 1041, 1043, 2057, 3081]);
+// Desktop Visio 16 gives the same results for supported year-first dates and ASCII clocks.
+const VERIFIED_DATE_TIME_LCIDS = new Set([0, 1031, 1033, 1041, 1043, 2057, 3081]);
 
 export function evaluateVisioFormula(
 	source: string | VisioFormulaAst,
@@ -203,13 +204,20 @@ export function evaluateVisioFormula(
 				explicit &&
 				(locale.kind !== 'number' ||
 					locale.unit !== 'scalar' ||
-					!YEAR_FIRST_DATE_LCIDS.has(locale.value))
+					!VERIFIED_DATE_TIME_LCIDS.has(locale.value))
 			)
 				return formulaFailure('unsupported', name + ' with an unverified locale argument');
 			if (name === 'TIMEVALUE' && first.kind === 'string' && first.omitted)
 				return formulaFailure('unsupported', 'TIMEVALUE with an omitted date');
 			let date = isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0);
 			if (explicit) {
+				if (
+					typeof date === 'string' &&
+					!date.includes('-') &&
+					(name === 'TIMEVALUE' || isVisioClockPart(name))
+				) {
+					return name === 'TIMEVALUE' ? visioTimeValue(date) : visioDateTimePart(name, date);
+				}
 				const value = typeof date === 'string' ? visioFormulaLocaleDateSerial(date) : undefined;
 				if (value === undefined)
 					return formulaFailure(
