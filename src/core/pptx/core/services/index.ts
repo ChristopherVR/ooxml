@@ -70,6 +70,10 @@ export {
 } from './native-animation-edit';
 export type { NativeAnimationStartRefusal } from './native-animation-edit-start';
 export { nativeAnimationClickOrders } from './animation-timeline-anchors';
+export {
+	groupParagraphBuildSteps,
+	type NativeAnimationBuild,
+} from './native-animation-paragraph-steps';
 export { captureNativeAnimationTemplate } from './animation-paint-template';
 export {
 	capturedPresetIds,

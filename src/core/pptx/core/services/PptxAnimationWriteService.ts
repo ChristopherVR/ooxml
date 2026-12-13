@@ -11,6 +11,12 @@ import {
 	buildMainSequenceNode,
 	markGroupAutoStart,
 } from './animation-write-sequence-builders';
+import {
+	expandParagraphBuildNode,
+	paragraphRangesFor,
+	type ParagraphRangesByShape,
+	startsOwnClick,
+} from './animation-write-paragraph-build';
 
 export type { IPptxAnimationWriteService } from './animation-write-mappings';
 
@@ -30,10 +36,15 @@ export class PptxAnimationWriteService implements IPptxAnimationWriteService {
 	 * be destroyed by a full rebuild.
 	 *
 	 * Falls back to full regeneration when no existing tree is available.
+	 *
+	 * `paragraphRanges` gives the paragraph steps of each animated shape's text,
+	 * keyed by `elementId`: a by-paragraph build is written as one effect per
+	 * step, as PowerPoint writes it. Without it such a build is one effect.
 	 */
 	public buildTimingXml(
 		animations: PptxElementAnimation[],
 		existingRawTiming: XmlObject | undefined,
+		paragraphRanges?: ParagraphRangesByShape,
 	): XmlObject | undefined {
 		// Filter to animations that have at least one effect
 		const validAnimations = animations
@@ -50,7 +61,7 @@ export class PptxAnimationWriteService implements IPptxAnimationWriteService {
 					? structuredClone(existingRawTiming)
 					: JSON.parse(JSON.stringify(existingRawTiming))
 			) as XmlObject;
-			return surgicallyUpdateTimingTree(cloned, animations);
+			return surgicallyUpdateTimingTree(cloned, animations, paragraphRanges);
 		}
 
 		if (validAnimations.length === 0) {
@@ -71,8 +82,10 @@ export class PptxAnimationWriteService implements IPptxAnimationWriteService {
 		);
 
 		// Build the animation sequence nodes grouped by trigger
-		const { nodes: animationNodes, firstGroupAutoStarts } =
-			this.buildAnimationSequence(regularAnimations);
+		const { nodes: animationNodes, firstGroupAutoStarts } = this.buildAnimationSequence(
+			regularAnimations,
+			paragraphRanges,
+		);
 		if (
 			animationNodes.length === 0 &&
 			interactiveAnimations.length === 0 &&
@@ -98,13 +111,11 @@ export class PptxAnimationWriteService implements IPptxAnimationWriteService {
 		const mainSeqNode = buildMainSequenceNode(mainSeqId, [...animationNodes]);
 
 		// Build interactive sequence nodes
+		const buildNodes = (a: PptxElementAnimation): XmlObject[] =>
+			this.buildParagraphStepNodes(a, paragraphRanges);
 		const interactiveSeqNodes = [
-			...buildInteractiveSequences(interactiveAnimations, this.allocateId.bind(this)),
-			...buildBookmarkSequences(
-				bookmarkAnimations,
-				(a) => buildEffectNodesForAnimation(a, this.allocateId.bind(this)),
-				this.allocateId.bind(this),
-			),
+			...buildInteractiveSequences(interactiveAnimations, this.allocateId.bind(this), buildNodes),
+			...buildBookmarkSequences(bookmarkAnimations, buildNodes, this.allocateId.bind(this)),
 		];
 
 		// Combine main seq + interactive sequences into the child list
@@ -147,7 +158,10 @@ export class PptxAnimationWriteService implements IPptxAnimationWriteService {
 	 * click-group (p:par container), while afterPrevious/withPrevious
 	 * animations are nested within the current group.
 	 */
-	private buildAnimationSequence(animations: PptxElementAnimation[]): {
+	private buildAnimationSequence(
+		animations: PptxElementAnimation[],
+		paragraphRanges: ParagraphRangesByShape | undefined,
+	): {
 		nodes: XmlObject[];
 		firstGroupAutoStarts: boolean;
 	} {
@@ -157,24 +171,30 @@ export class PptxAnimationWriteService implements IPptxAnimationWriteService {
 		let firstTrigger: PptxElementAnimation['trigger'];
 
 		for (const anim of animations) {
-			const effectNodes = this.buildEffectNodesForAnimation(anim);
+			const effectNodes = this.buildParagraphStepNodes(anim, paragraphRanges);
 			if (effectNodes.length === 0) {
 				continue;
 			}
+			const ranges = paragraphRangesFor(anim, paragraphRanges);
 
 			const trigger = anim.trigger ?? 'onClick';
 			firstTrigger ??= trigger;
 
-			if (trigger === 'onClick' || currentGroup.length === 0) {
-				if (currentGroup.length > 0) {
-					clickGroups.push(currentGroup);
+			effectNodes.forEach((effectNode, index) => {
+				// The animation's own trigger opens a click group; a later paragraph
+				// step of an "On Click" build waits for a click of its own.
+				const opensGroup =
+					index === 0
+						? trigger === 'onClick' || currentGroup.length === 0
+						: ranges !== undefined && startsOwnClick(effectNode);
+				if (opensGroup) {
+					if (currentGroup.length > 0) {
+						clickGroups.push(currentGroup);
+					}
+					currentGroup = [];
 				}
-				currentGroup = [];
-			}
-
-			for (const effectNode of effectNodes) {
 				currentGroup.push(effectNode);
-			}
+			});
 		}
 
 		if (currentGroup.length > 0) {
@@ -192,8 +212,18 @@ export class PptxAnimationWriteService implements IPptxAnimationWriteService {
 		};
 	}
 
-	private buildEffectNodesForAnimation(anim: PptxElementAnimation): XmlObject[] {
-		return buildEffectNodesForAnimation(anim, this.allocateId.bind(this));
+	/** The animation's effect nodes, one per paragraph step for a by-paragraph build. */
+	private buildParagraphStepNodes(
+		anim: PptxElementAnimation,
+		paragraphRanges: ParagraphRangesByShape | undefined,
+	): XmlObject[] {
+		const effectNodes = buildEffectNodesForAnimation(anim, this.allocateId.bind(this));
+		const ranges = paragraphRangesFor(anim, paragraphRanges);
+		return ranges
+			? effectNodes.flatMap((node) =>
+					expandParagraphBuildNode(node, anim.elementId, ranges, this.allocateId.bind(this)),
+				)
+			: effectNodes;
 	}
 
 	private allocateId(): number {

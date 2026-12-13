@@ -1,6 +1,7 @@
 import { createOfficeGuid } from '../../../../crypto/uuid';
 import { saveEnvironmentOf } from '../../../../opc/reproducible';
 import { remapEditorAnimationsToShapeIds, resolveConnectorShapeIds } from '../../services';
+import { paragraphRangesForAnimations } from '../../services/animation-paragraph-ranges';
 import { writeCommonSlideDataName } from '../../services/slide-name';
 import { XmlObject, PptxComment, PptxSlide } from '../../types';
 import type { MediaPptxElement, PptxElementAnimation } from '../../types';
@@ -316,6 +317,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const generatedTiming = this.animationWriteService.buildTimingXml(
 				shapeIdAnimations,
 				slide.rawTiming,
+				paragraphRangesForAnimations(slide.elements, slide.animations ?? [], shapeIdAnimations),
 			);
 			timingToWrite = generatedTiming ?? slide.rawTiming;
 		} else {

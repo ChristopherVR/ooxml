@@ -276,6 +276,8 @@ export function buildMainSequenceNode(mainSeqId: number, children: XmlObject[]):
 export function buildInteractiveSequences(
 	animations: PptxElementAnimation[],
 	allocateId: () => number,
+	buildNodes: (anim: PptxElementAnimation) => XmlObject[] = (anim) =>
+		buildEffectNodesForAnimation(anim, allocateId),
 ): XmlObject[] {
 	if (animations.length === 0) {
 		return [];
@@ -295,7 +297,7 @@ export function buildInteractiveSequences(
 	const seqNodes: XmlObject[] = [];
 
 	for (const [triggerShapeId, anims] of byTrigger) {
-		const effectNodes = anims.flatMap((a) => buildEffectNodesForAnimation(a, allocateId));
+		const effectNodes = anims.flatMap(buildNodes);
 		if (effectNodes.length === 0) {
 			continue;
 		}

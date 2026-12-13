@@ -20,6 +20,12 @@ import {
 import { bookmarkTriggerOf, wrapInBookmarkSequence } from './animation-write-bookmark-sequence';
 import { buildMotionPathNode, buildSingleEffectNode } from './animation-write-node-builders';
 import {
+	effectCTnOf,
+	expandParagraphBuildNode,
+	type ParagraphRange,
+	startsOwnClick,
+} from './animation-write-paragraph-build';
+import {
 	buildClickGroupNode,
 	buildMainSequenceNode,
 	wrapInInteractiveSequence,
@@ -28,6 +34,23 @@ import { ensureArray, isXmlObject } from './native-animation-helpers';
 
 /** The OOXML preset class an authored effect occupies. */
 export type AuthoredPresetClass = 'entr' | 'exit' | 'emph' | 'path';
+
+/** The preset name that fills a given class on an editor animation. */
+export function presetNameForClass(
+	anim: PptxElementAnimation,
+	presetClass: string,
+): PptxAnimationPreset | undefined {
+	switch (presetClass) {
+		case 'entr':
+			return anim.entrance && anim.entrance !== 'none' ? anim.entrance : undefined;
+		case 'exit':
+			return anim.exit && anim.exit !== 'none' ? anim.exit : undefined;
+		case 'emph':
+			return anim.emphasis && anim.emphasis !== 'none' ? anim.emphasis : undefined;
+		default:
+			return undefined;
+	}
+}
 
 /** Build the OOXML effect node for one authored slot, or `undefined` if unmapped. */
 function buildEffectNode(
@@ -55,12 +78,25 @@ export function insertAuthoredEffect(args: {
 	presetClass: AuthoredPresetClass;
 	presetName: PptxAnimationPreset | undefined;
 	allocateId: () => number;
+	/** Paragraph steps of a by-paragraph build: one effect is written per step. */
+	paragraphRanges?: readonly ParagraphRange[] | undefined;
+	/** `@grpId` for the new effect, to keep matching an existing `p:bldP`. */
+	groupId?: string | undefined;
 }): void {
-	const { rawTiming, anim, presetClass, presetName, allocateId } = args;
+	const { rawTiming, anim, presetClass, presetName, allocateId, paragraphRanges, groupId } = args;
 	const effectNode = buildEffectNode(anim, presetClass, presetName, allocateId);
 	if (!effectNode) {
 		return;
 	}
+	if (groupId !== undefined) {
+		const effectCTn = effectCTnOf(effectNode);
+		if (effectCTn) {
+			effectCTn['@_grpId'] = groupId;
+		}
+	}
+	const effectNodes = paragraphRanges
+		? expandParagraphBuildNode(effectNode, anim.elementId, paragraphRanges, allocateId)
+		: [effectNode];
 
 	const mainSeqCTn = ensureMainSequence(rawTiming, allocateId, (id) =>
 		buildMainSequenceNode(id, []),
@@ -73,7 +109,7 @@ export function insertAuthoredEffect(args: {
 	if (bookmark) {
 		const holder = sequenceHolderOf(rawTiming, mainSeqCTn);
 		if (holder) {
-			appendContainer(holder, 'p:seq', wrapInBookmarkSequence([effectNode], bookmark, allocateId));
+			appendContainer(holder, 'p:seq', wrapInBookmarkSequence(effectNodes, bookmark, allocateId));
 			return;
 		}
 	}
@@ -86,7 +122,7 @@ export function insertAuthoredEffect(args: {
 			appendContainer(
 				holder,
 				'p:seq',
-				wrapInInteractiveSequence([effectNode], anim.triggerShapeId, allocateId),
+				wrapInInteractiveSequence(effectNodes, anim.triggerShapeId, allocateId),
 			);
 			return;
 		}
@@ -96,7 +132,11 @@ export function insertAuthoredEffect(args: {
 		? (mainSeqCTn['p:childTnLst'] as XmlObject)
 		: {};
 	mainSeqCTn['p:childTnLst'] = childTnLst;
-	appendContainer(childTnLst, 'p:par', buildClickGroupNode([effectNode], allocateId));
+	// Each step of an "On Click" build waits for its own click.
+	const groups = startsOwnClick(effectNode) ? effectNodes.map((node) => [node]) : [effectNodes];
+	for (const group of groups) {
+		appendContainer(childTnLst, 'p:par', buildClickGroupNode(group, allocateId));
+	}
 }
 
 /** The `p:childTnLst` (or `p:tnLst`) that holds the sequence owning `mainSeqCTn`. */

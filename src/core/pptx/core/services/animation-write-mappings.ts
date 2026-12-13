@@ -32,6 +32,7 @@ import {
 	timingCurveToAccelDecel,
 } from './animation-write-mappings-motion';
 import type { OoxmlPresetMapping } from './animation-write-mappings-types';
+import type { ParagraphRangesByShape } from './animation-write-paragraph-build';
 
 export type { OoxmlPresetMapping } from './animation-write-mappings-types';
 export { DIRECTION_TO_SUBTYPE, triggerToNodeType, timingCurveToAccelDecel };
@@ -150,5 +151,6 @@ export interface IPptxAnimationWriteService {
 	buildTimingXml(
 		animations: PptxElementAnimation[],
 		existingRawTiming: XmlObject | undefined,
+		paragraphRanges?: ParagraphRangesByShape,
 	): XmlObject | undefined;
 }

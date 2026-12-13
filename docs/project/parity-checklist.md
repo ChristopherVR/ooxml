@@ -3363,10 +3363,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Cameo or inserting a live placeholder when the slide lacks one.
 - [ ] **P1** Slide-show narration, recording directly into a styled Cameo, native PowerPoint
       recording interoperability and Insert > Record Audio remain open.
-- [ ] **P1** Animation: a by-paragraph build (`sequence: 'byParagraph'`) is written as one
-      whole-shape effect with `p:bldP build="p"`, where PowerPoint writes one effect per paragraph
-      (`p:txEl/p:pRg`), and such per-paragraph timing trees are not read back as one high-level
-      animation (`pptx/core/services/animation-write-sequence-builders.ts`).
+- [x] **P1** Animation: a by-paragraph build (`sequence: 'byParagraph'`) is written the way
+      PowerPoint writes it, one effect per first-level paragraph targeted with `p:txEl/p:pRg`
+      (deeper paragraphs join the step above them), each waiting for its own click when the build
+      starts On Click, with `p:bldP build="p"`. New timing trees, surgical saves of existing ones and
+      shape-click or bookmark sequences all split the build; a retime keeps each step on its
+      paragraphs and a text change rebuilds the steps. The Animation Pane reads such steps back as
+      one row (2026-12-13). Evidence:
+      `pptx/core/services/animation-write-paragraph-build.test.ts`,
+      `pptx/__tests__/integration/by-paragraph-animation-save.test.ts`,
+      `pptx/core/services/native-animation-paragraph-steps.test.ts`,
+      `src/ui/src/pptx/render/controller/animation-pane-controller.test.ts`.
 - [x] **P1** Animation: Effect Options directions for Split, Zoom, Blinds and the shape reveals,
       Color Typewriter, emphasis effects from the file's own behaviours, and Blink timing
       (2026-11-27).

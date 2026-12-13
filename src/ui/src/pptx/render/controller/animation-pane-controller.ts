@@ -1,5 +1,6 @@
 import {
 	getAnimationPresetInfo,
+	groupParagraphBuildSteps,
 	hasTextProperties,
 	nativeAnimationClickOrders,
 	type PptxElement,
@@ -38,7 +39,9 @@ function buildNativeRows(context: RibbonAnimationsViewState): AnimationPaneRow[]
 	const orders = nativeAnimationClickOrders(slide.rawTiming);
 	const anchors = new Set(slide.animationTimelineAnchors?.map((anchor) => anchor.order));
 	const labels = shapeLabels(slide.elements ?? []);
-	return (slide.nativeAnimations ?? []).flatMap((effect) => {
+	// A by-paragraph build is one effect per paragraph step in the file; like
+	// PowerPoint, the pane lists it once.
+	return groupParagraphBuildSteps(slide.nativeAnimations ?? []).flatMap(({ first: effect }) => {
 		const { nodeId, targetId, presetClass, presetId } = effect;
 		if (nodeId === undefined || !targetId || !presetClass || !orders.has(nodeId)) return [];
 		const order = orders.get(nodeId);

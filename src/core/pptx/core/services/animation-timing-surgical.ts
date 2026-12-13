@@ -8,16 +8,12 @@
  * `p:cTn` that already targets the same shape with the same `@presetClass` and
  * patched in place; only a genuinely new effect creates nodes, and only an
  * effect this editor previously authored (see `animation-timing-ownership`) is
- * ever deleted.
- *
- * Until this existed the surgical path updated attributes ONLY, so adding an
- * effect in the animation panel wrote nothing but the private
- * `pptx:editorMeta` extension, deleting one wrote nothing at all, and both
- * looked correct on reload here while PowerPoint showed the original sequence.
+ * ever deleted. The paragraph steps of a by-paragraph build count as one
+ * effect (see `animation-timing-paragraph-sets`).
  *
  * @module services/animation-timing-surgical
  */
-import type { PptxAnimationPreset, PptxElementAnimation, XmlObject } from '../types';
+import type { PptxElementAnimation, XmlObject } from '../types';
 import { buildPaintedAnimationChildren } from './animation-paint-template';
 import { hasAuthoredAnimationEffect } from './editor-animation-entry';
 import {
@@ -34,13 +30,23 @@ import {
 	writeOwnedEffectKeys,
 } from './animation-timing-ownership';
 import type { AuthoredPresetClass } from './animation-timing-place';
-import { insertAuthoredEffect, reorderOwnedGroups } from './animation-timing-place';
+import {
+	insertAuthoredEffect,
+	presetNameForClass,
+	reorderOwnedGroups,
+} from './animation-timing-place';
 import { refreshEffectBehaviors } from './animation-timing-surgical-behaviors';
-import type { EffectNodeRef } from './animation-timing-tree';
-import { indexEffectNodes, maxTimeNodeId, removeEffectNode } from './animation-timing-tree';
+import {
+	effectSetMatches,
+	indexEffectSets,
+	removeEffectSet,
+	updateEffectSet,
+} from './animation-timing-paragraph-sets';
+import { indexEffectNodes, maxTimeNodeId } from './animation-timing-tree';
 import { desiredTriggerContainer, triggerContainerOf } from './animation-timing-trigger-container';
 import { resolveOoxmlPresetMapping, triggerToNodeType } from './animation-write-mappings';
 import { applySoundToEffectCTn } from './animation-write-node-builders';
+import { paragraphRangesFor, type ParagraphRangesByShape } from './animation-write-paragraph-build';
 import { ensureArray, isXmlObject } from './native-animation-helpers';
 
 /** One effect the editor list asks the timing tree to contain. */
@@ -91,23 +97,6 @@ function collectDesiredEffects(animations: readonly PptxElementAnimation[]): Des
  */
 export function ownedEffectKeysFor(animations: readonly PptxElementAnimation[]): Set<string> {
 	return new Set(collectDesiredEffects(animations).map((entry) => entry.key));
-}
-
-/** The preset name that fills a given class on an editor animation. */
-function presetNameForClass(
-	anim: PptxElementAnimation,
-	presetClass: string,
-): PptxAnimationPreset | undefined {
-	switch (presetClass) {
-		case 'entr':
-			return anim.entrance && anim.entrance !== 'none' ? anim.entrance : undefined;
-		case 'exit':
-			return anim.exit && anim.exit !== 'none' ? anim.exit : undefined;
-		case 'emph':
-			return anim.emphasis && anim.emphasis !== 'none' ? anim.emphasis : undefined;
-		default:
-			return undefined;
-	}
 }
 
 /**
@@ -196,6 +185,7 @@ function updateEffectNodeAttributes(
 export function surgicallyUpdateTimingTree(
 	rawTiming: XmlObject,
 	animations: PptxElementAnimation[],
+	paragraphRanges?: ParagraphRangesByShape,
 ): XmlObject {
 	// After-state-only entries must not create, retime, reorder or take ownership of
 	// the deck's effects. Undefined leaves imported native after-state intact.
@@ -239,16 +229,8 @@ export function surgicallyUpdateTimingTree(
 		return rawTiming;
 	}
 
-	const byKey = new Map<string, EffectNodeRef>();
-	for (const ref of indexEffectNodes(rawTiming)) {
-		if (!ref.spid) {
-			continue;
-		}
-		const key = effectOwnershipKey(ref.spid, ref.presetClass);
-		if (!byKey.has(key)) {
-			byKey.set(key, ref);
-		}
-	}
+	// A by-paragraph build is one node per paragraph step: treat them as one set.
+	const sets = indexEffectSets(indexEffectNodes(rawTiming));
 
 	let nextId = maxTimeNodeId(rawTiming) + 1;
 	const allocateId = (): number => {
@@ -261,25 +243,25 @@ export function surgicallyUpdateTimingTree(
 	for (const entry of desired) {
 		ownedNow.add(entry.key);
 		orderByKey.set(entry.key, entry.order);
-		const existing = byKey.get(entry.key);
+		const existing = sets.get(entry.key);
 		const desiredContainer = desiredTriggerContainer(entry.anim);
+		const ranges = paragraphRangesFor(entry.anim, paragraphRanges);
+		let groupId: unknown;
 		if (
 			existing &&
-			desiredContainer !== undefined &&
-			desiredContainer !== triggerContainerOf(existing)
+			((desiredContainer !== undefined && desiredContainer !== triggerContainerOf(existing[0]!)) ||
+				(entry.anim.sequence !== undefined && !effectSetMatches(existing, ranges)))
 		) {
-			// The trigger moved the effect to another sequence: rebuild it there.
-			removeEffectNode(existing);
-			byKey.delete(entry.key);
+			// The trigger moved the effect to another sequence, or the build now
+			// has another number of paragraph steps: rebuild it.
+			groupId = existing[0]!.cTn['@_grpId'];
+			removeEffectSet(existing);
+			sets.delete(entry.key);
 		}
-		const current = byKey.get(entry.key);
+		const current = sets.get(entry.key);
 		if (current) {
-			updateEffectNodeAttributes(
-				current.cTn,
-				entry.anim,
-				entry.presetClass,
-				current.spid ?? entry.anim.elementId,
-				allocateId,
+			updateEffectSet(current, entry.anim.elementId, (cTn, spid) =>
+				updateEffectNodeAttributes(cTn, entry.anim, entry.presetClass, spid, allocateId),
 			);
 			continue;
 		}
@@ -289,6 +271,8 @@ export function surgicallyUpdateTimingTree(
 			presetClass: entry.presetClass,
 			presetName: presetNameForClass(entry.anim, entry.presetClass),
 			allocateId,
+			paragraphRanges: ranges,
+			groupId: groupId === undefined ? undefined : String(groupId),
 		});
 	}
 
@@ -296,9 +280,9 @@ export function surgicallyUpdateTimingTree(
 		if (ownedNow.has(key)) {
 			continue;
 		}
-		const stale = byKey.get(key);
+		const stale = sets.get(key);
 		if (stale) {
-			removeEffectNode(stale);
+			removeEffectSet(stale);
 		}
 	}
 
