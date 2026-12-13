@@ -359,8 +359,8 @@ describe('numeric formula cache transactions', () => {
 		expect(restoredCaches.get(category)).toBe('1');
 	});
 
-	it('preserves a cached MAGNITUDE with unsupported unit-bearing inputs', async () => {
-		const formula = 'MAGNITUDE(1,Width,1,Height)';
+	it('preserves a cached MAGNITUDE with an unsupported unit-bearing weight', async () => {
+		const formula = 'MAGNITUDE(1IN,Width,1,Height)';
 		const original = await source('', user('Distance', 5, formula));
 		const resized = await editVsdx(original, [resize]);
 		expect((await caches(resized.bytes)).formulas.get(formula)).toBe('5');

@@ -105,11 +105,24 @@ export function evaluateMathFormulaFunction(
 	}
 	if (name === 'MAGNITUDE') {
 		arity(4);
-		if (args.some((part) => part.unit !== 'scalar'))
-			return formulaFailure('unsupported', 'MAGNITUDE requires plain numbers');
-		const rise = value.value * args[1]!.value;
-		const run = args[2]!.value * args[3]!.value;
-		return scalar(Math.sqrt(rise ** 2 + run ** 2));
+		const rise = args[1]!;
+		const runWeight = args[2]!;
+		const run = args[3]!;
+		if (
+			value.unit !== 'scalar' ||
+			runWeight.unit !== 'scalar' ||
+			(rise.unit !== 'scalar' && rise.unit !== 'length') ||
+			(run.unit !== 'scalar' && run.unit !== 'length')
+		)
+			return formulaFailure(
+				'unsupported',
+				'MAGNITUDE requires scalar weights and lengths or numbers',
+			);
+		// Visio promotes a bare coordinate to internal inches when the other is a length.
+		return finiteFormulaValue({
+			value: Math.sqrt((value.value * rise.value) ** 2 + (runWeight.value * run.value) ** 2),
+			unit: rise.unit === 'length' || run.unit === 'length' ? 'length' : 'scalar',
+		});
 	}
 	if (name === 'SUM') {
 		// Adds its arguments, which must share a dimension (`SUM(1 in,2 in)` is 3 in).

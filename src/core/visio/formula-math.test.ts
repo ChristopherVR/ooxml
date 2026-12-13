@@ -131,9 +131,24 @@ describe('ShapeSheet rounding, power, logarithm and inverse trigonometric functi
 		expect(run(formula)).toEqual(scalar(expected));
 	});
 
+	// Internal-inch values and dimensional results were recorded from Visio 16.
+	it.each([
+		['MAGNITUDE(1,3IN,1,4IN)', 5],
+		['MAGNITUDE(1,3IN,1,4)', 5],
+		['MAGNITUDE(1,3,1,4IN)', 5],
+		['MAGNITUDE(1,76.2MM,1,10.16CM)', 5],
+		['MAGNITUDE(-2,3IN,0.5,4IN)', 6.324555320336759],
+		['MAGNITUDE(0,3IN,0,4IN)', 0],
+	])('matches native length MAGNITUDE for %s', (formula, expected) => {
+		const result = run(formula);
+		expect(result.unit).toBe('length');
+		expect(result.value).toBeCloseTo(expected, 12);
+	});
+
 	it('does not coerce out-of-scope arguments or overflow for MAGNITUDE', () => {
 		expect(() => run('MAGNITUDE(1,3,1)')).toThrow(/argument count/);
-		expect(() => run('MAGNITUDE(1,Width,1,4)')).toThrow(/plain numbers/);
+		expect(() => run('MAGNITUDE(1,3DEG,1,4IN)')).toThrow(/requires/);
+		expect(() => run('MAGNITUDE(1IN,3,1,4)')).toThrow(/requires/);
 		expect(() => run('MAGNITUDE(1,1e308,1,4)')).toThrow(/not finite/);
 		expect(analyzeVisioFormula('MAGNITUDE(1,Width/1IN,1,Height/1IN)').unsupportedFunctions).toEqual(
 			[],
@@ -195,6 +210,8 @@ describe('a resize recalculates cells that use them', () => {
 									user('FractionalDigits', 0.8, 'ROUND(Width/Height,1.9)') +
 									user('Cells', 3, 'INT(Width/Height*4)') +
 									user('Square', 0.5625, 'POW(Width/Height,2)') +
+									'<Row N="Diagonal"><Cell N="Value" V="5" U="DL" F="MAGNITUDE(1,Width,1,Height)"/></Row>' +
+									user('NormalizedDiagonal', 5, 'MAGNITUDE(1,Width,1,Height)/(1 IN)') +
 									user('Level', 1, 'IF(ROUND(Width/Height,1)>1,2,1)') +
 									user('Flag', 0.75, 'IF(FALSE,0,Width/Height)'),
 							),
@@ -218,6 +235,13 @@ describe('a resize recalculates cells that use them', () => {
 		expect(caches.get('ROUND(Width/Height,1.9)')).toBe(3.2);
 		expect(caches.get('INT(Width/Height*4)')).toBe(12);
 		expect(caches.get('POW(Width/Height,2)')).toBeCloseTo((6.35 / 2) ** 2, 12);
+		const diagonal = 6.657514551242078;
+		expect(caches.get('MAGNITUDE(1,Width,1,Height)')).toBeCloseTo(diagonal, 12);
+		expect(caches.get('MAGNITUDE(1,Width,1,Height)/(1 IN)')).toBeCloseTo(diagonal, 12);
+		const diagonalCell = Array.from(root.documentElement.getElementsByTagName('Cell')).find(
+			(node) => node.getAttribute('F') === 'MAGNITUDE(1,Width,1,Height)',
+		);
+		expect(diagonalCell?.getAttribute('U')).toBe('DL');
 		expect(caches.get('IF(ROUND(Width/Height,1)>1,2,1)')).toBe(2);
 		// TRUE and FALSE are the constants 1 and 0, not cells.
 		expect(caches.get('IF(FALSE,0,Width/Height)')).toBeCloseTo(3.175, 12);
