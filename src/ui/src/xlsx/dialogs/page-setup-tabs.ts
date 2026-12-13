@@ -22,6 +22,7 @@ import {
 	text,
 	textInput,
 } from './fields';
+import { referenceShown, referenceTyped, usesR1C1 } from './reference-style';
 
 export interface SetupTab {
 	panel: HTMLElement;
@@ -185,11 +186,15 @@ export function sheetTab(ctx: EditorContext, setup: PageSetup, ws: Worksheet): S
 	const existingTitles = printTitles(ctx.workbook()!, ctx.activeSheet());
 	const repeatRows = textInput(
 		ctx,
-		existingTitles.rows ? formatPrintTitleSpan(existingTitles.rows, 'row') : '',
+		existingTitles.rows
+			? referenceShown(ctx, formatPrintTitleSpan(existingTitles.rows, 'row'))
+			: '',
 	);
 	const repeatColumns = textInput(
 		ctx,
-		existingTitles.columns ? formatPrintTitleSpan(existingTitles.columns, 'col') : '',
+		existingTitles.columns
+			? referenceShown(ctx, formatPrintTitleSpan(existingTitles.columns, 'col'))
+			: '',
 	);
 	let titlesChanged = false;
 	for (const input of [repeatRows, repeatColumns]) {
@@ -208,7 +213,11 @@ export function sheetTab(ctx: EditorContext, setup: PageSetup, ws: Worksheet): S
 		],
 		setup.pageOrder ?? 'downThenOver',
 	);
-	const area = textInput(ctx, setup.printArea ? formatRange(setup.printArea) : '');
+	const areaText = setup.printArea ? formatRange(setup.printArea) : '';
+	const area = textInput(
+		ctx,
+		usesR1C1(ctx) ? referenceShown(ctx, areaText.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')) : areaText,
+	);
 	const gridlines = checkbox(ctx, 'Gridlines', !!ws.printOptions?.gridLines);
 	const headings = checkbox(ctx, 'Row and column headings', !!ws.printOptions?.headings);
 	return {
@@ -233,8 +242,8 @@ export function sheetTab(ctx: EditorContext, setup: PageSetup, ws: Worksheet): S
 			if (!titlesChanged) return undefined;
 			try {
 				return {
-					rows: parsePrintTitleSpan(repeatRows.value, 'row'),
-					columns: parsePrintTitleSpan(repeatColumns.value, 'col'),
+					rows: parsePrintTitleSpan(referenceTyped(ctx, repeatRows.value), 'row'),
+					columns: parsePrintTitleSpan(referenceTyped(ctx, repeatColumns.value), 'col'),
 				};
 			} catch {
 				return 'Print titles must be whole rows or whole columns.';
@@ -242,7 +251,7 @@ export function sheetTab(ctx: EditorContext, setup: PageSetup, ws: Worksheet): S
 		},
 		headings: () => headings.input.checked,
 		read() {
-			const value = area.value.trim().replace(/^=/, '').replace(/^.*!/, '').replace(/\$/g, '');
+			const value = referenceTyped(ctx, area.value).replace(/^.*!/, '').replace(/\$/g, '');
 			if (!value)
 				return {
 					printArea: undefined as never,

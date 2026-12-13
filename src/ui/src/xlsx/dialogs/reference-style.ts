@@ -20,6 +20,19 @@ export function formulaTyped(ctx: EditorContext, text: string, base: CellAddress
 	return usesR1C1(ctx) ? formulaFromR1C1(formula, base) : formula;
 }
 
+/** An absolute A1 reference (`$A$1:$C$9`, `$1:$2`) as a range field shows it. */
+export function referenceShown(ctx: EditorContext, reference: string): string {
+	return usesR1C1(ctx) && reference
+		? formulaToR1C1(reference, ctx.selection.get().active)
+		: reference;
+}
+
+/** A typed range reference in A1, R1C1 references read from the active cell. */
+export function referenceTyped(ctx: EditorContext, text: string): string {
+	const value = text.trim().replace(/^=/, '');
+	return usesR1C1(ctx) && value ? formulaFromR1C1(value, ctx.selection.get().active) : value;
+}
+
 /** The top left cell of `ranges`, which a rule's relative references are measured from. */
 export function rangesAnchor(ranges: readonly CellRange[]): CellAddress {
 	let row = Infinity;

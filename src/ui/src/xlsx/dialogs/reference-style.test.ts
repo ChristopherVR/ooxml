@@ -10,6 +10,7 @@ import {
 } from '../commands/test-support';
 import { registerNavigationDialogs } from './register-navigation';
 import { registerRuleDialogs } from './register-rules';
+import { registerToolDialogs } from './register-tools';
 
 // File > Options > Formulas > R1C1 reference style also changes the formula fields of dialogs.
 
@@ -19,6 +20,7 @@ function setup(select: string) {
 	const ctx = createTestContext(createWorkbook({ sheets: ['Sheet1'] }));
 	registerNavigationDialogs(ctx);
 	registerRuleDialogs(ctx);
+	registerToolDialogs(ctx);
 	ctx.session()!.setReferenceStyle('R1C1');
 	ctx.select(select);
 	return ctx;
@@ -120,5 +122,27 @@ describe('value scale thresholds in R1C1', () => {
 		expect(ctx.workbook()!.sheets[0]!.conditionalFormats[0]!.rules[0]).toMatchObject({
 			thresholds: [{ type: 'formula', value: '$A$2' }, { type: 'max' }],
 		});
+	});
+});
+
+describe('page setup ranges in R1C1', () => {
+	it('reads a print area and print titles typed in R1C1 and shows them again', async () => {
+		const ctx = setup('E5');
+		const result = ctx.dialogs.open('page-setup');
+		const dialog = dialogEl(ctx, 'page-setup');
+		setValue(inputByLabel(dialog, 'Print area'), 'R1C1:R20C4');
+		setValue(inputByLabel(dialog, 'Rows to repeat at top'), 'R1:R2');
+		setValue(inputByLabel(dialog, 'Columns to repeat at left'), 'C1');
+		clickButton(dialog, 'OK');
+		await result;
+		expect(ctx.workbook()!.sheets[0]!.pageSetup?.printArea).toEqual({
+			start: { row: 0, col: 0 },
+			end: { row: 19, col: 3 },
+		});
+		void ctx.dialogs.open('page-setup');
+		const again = dialogEl(ctx, 'page-setup');
+		expect(inputByLabel(again, 'Print area').value).toBe('R1C1:R20C4');
+		expect(inputByLabel(again, 'Rows to repeat at top').value).toBe('R1:R2');
+		expect(inputByLabel(again, 'Columns to repeat at left').value).toBe('C1');
 	});
 });

@@ -314,9 +314,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Excel applies the reference style in additional formula and range dialogs.
       The editor covers cell editing, the formula bar, Show Formulas, the Name Box, Go To, New
       Name and the Name Manager's Refers To, the formula rule, cell value operands and value
-      scale formula thresholds of conditional formatting and the Data Validation formulas
-      (`src/ui/src/xlsx/dialogs/reference-style.ts`). Still A1 only: Print Area and Print
-      Titles, Consolidate, Advanced Filter and Create Table ranges.
+      scale formula thresholds of conditional formatting, the Data Validation formulas and Page
+      Setup's print area and print titles (`src/ui/src/xlsx/dialogs/reference-style.ts`). Still
+      A1 only: Consolidate, Advanced Filter and Create Table ranges.
 - [x] **P1** Export a workbook to PDF in Node with selectable text, shared print pagination,
       worksheet selection, repeated titles, headers and footers, and vector charts and shapes
       (`ooxml-core/xlsx/pdf-export`, #487).
