@@ -117,7 +117,7 @@ describe('slide transition conformance', () => {
 			type: 'wheel',
 			spokes: 4_294_967_296,
 			advanceAfterMs: 4_294_967_296,
-			durationMs: 0,
+			durationMs: -1,
 		});
 		expect((xml?.['p:wheel'] as XmlObject | undefined)?.['@_spokes']).toBeUndefined();
 		expect(xml?.['@_advTm']).toBeUndefined();

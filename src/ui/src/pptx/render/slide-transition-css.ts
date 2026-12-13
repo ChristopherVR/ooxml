@@ -375,12 +375,17 @@ export function getSlideTransitionAnimations(
 /**
  * Convenience wrapper that reads everything off a {@link PptxSlideTransition},
  * applying the React/Vue default duration when none is set. `none`/`cut` and a
- * transition with a non-positive duration resolve to {@link INSTANT}.
+ * transition with an explicit zero duration resolve to {@link INSTANT}.
  */
 export function resolveSlideTransition(
 	transition: PptxSlideTransition | undefined,
 ): SlideTransitionAnimations {
-	if (!transition || transition.type === 'none' || transition.type === 'cut') {
+	if (
+		!transition ||
+		transition.type === 'none' ||
+		transition.type === 'cut' ||
+		transition.durationMs === 0
+	) {
 		return INSTANT;
 	}
 	const durationMs =
@@ -403,7 +408,12 @@ export function resolveSlideTransition(
  * unset/invalid. `none`/`cut` resolve to `0` (instant).
  */
 export function resolveTransitionDurationMs(transition: PptxSlideTransition | undefined): number {
-	if (!transition || transition.type === 'none' || transition.type === 'cut') {
+	if (
+		!transition ||
+		transition.type === 'none' ||
+		transition.type === 'cut' ||
+		transition.durationMs === 0
+	) {
 		return 0;
 	}
 	if (typeof transition.durationMs === 'number' && transition.durationMs > 0) {

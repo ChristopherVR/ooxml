@@ -431,13 +431,19 @@ describe('resolveSlideTransition', () => {
 		expect(resolveSlideTransition(transition).incoming).toContain('1234ms');
 	});
 
-	it('applies the default duration when unset or non-positive', () => {
+	it('applies the default duration when unset or negative', () => {
 		expect(resolveSlideTransition({ type: 'fade' }).incoming).toContain(
 			`${DEFAULT_TRANSITION_DURATION_MS}ms`,
 		);
-		expect(resolveSlideTransition({ type: 'fade', durationMs: 0 }).incoming).toContain(
+		expect(resolveSlideTransition({ type: 'fade', durationMs: -5 }).incoming).toContain(
 			`${DEFAULT_TRANSITION_DURATION_MS}ms`,
 		);
+	});
+
+	it('treats explicitly zero duration as instant even for Fade', () => {
+		const transition: PptxSlideTransition = { type: 'fade', durationMs: 0, speed: 'slow' };
+		expect(resolveSlideTransition(transition)).toStrictEqual(INSTANT);
+		expect(resolveTransitionDurationMs(transition)).toBe(0);
 	});
 
 	it('forwards direction and orient', () => {
@@ -462,7 +468,7 @@ describe('resolveTransitionDurationMs', () => {
 		expect(resolveTransitionDurationMs({ type: 'fade', durationMs: 800 })).toBe(800);
 	});
 
-	it('falls back to the default when unset or non-positive', () => {
+	it('falls back to the default when unset or negative', () => {
 		expect(resolveTransitionDurationMs({ type: 'fade' })).toBe(DEFAULT_TRANSITION_DURATION_MS);
 		expect(resolveTransitionDurationMs({ type: 'fade', durationMs: -5 })).toBe(
 			DEFAULT_TRANSITION_DURATION_MS,

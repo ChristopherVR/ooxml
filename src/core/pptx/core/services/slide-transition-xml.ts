@@ -144,7 +144,7 @@ export function parseTransitionAttributes(
 	const speed = SPEEDS.has(speedToken as PptxTransitionSpeed)
 		? (speedToken as PptxTransitionSpeed)
 		: undefined;
-	const durationMs = unsignedInteger(node['@_dur'] ?? node['@_p14:dur'], 1);
+	const durationMs = unsignedInteger(node['@_dur'] ?? node['@_p14:dur']);
 	const advanceOnClick = optionalBoolean(node['@_advClick']);
 	const advanceAfterMs = unsignedInteger(node['@_advTm']);
 	return { speed, durationMs, advanceOnClick, advanceAfterMs };
@@ -241,7 +241,7 @@ export function applyTransitionAttributes(node: XmlObject, transition: PptxSlide
 	if (transition.speed && SPEEDS.has(transition.speed)) {
 		node['@_spd'] = transition.speed;
 	}
-	if (validUnsignedInteger(transition.durationMs, 1)) {
+	if (validUnsignedInteger(transition.durationMs)) {
 		node['@_dur'] = String(transition.durationMs);
 	}
 	if (typeof transition.advanceOnClick === 'boolean') {

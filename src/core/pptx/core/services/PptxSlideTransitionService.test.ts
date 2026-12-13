@@ -342,12 +342,11 @@ describe('pptxSlideTransitionService.buildSlideTransitionXml', () => {
 		expect(result!['@_dur']).toBeUndefined();
 	});
 
-	it('omits duration when zero or negative', () => {
-		const result = service.buildSlideTransitionXml({
-			type: 'fade',
-			durationMs: 0,
-		});
-		expect(result!['@_dur']).toBeUndefined();
+	it('keeps explicit zero duration but omits negative duration', () => {
+		const instant = service.buildSlideTransitionXml({ type: 'fade', durationMs: 0 });
+		const negative = service.buildSlideTransitionXml({ type: 'fade', durationMs: -1 });
+		expect(instant?.['@_dur']).toBe('0');
+		expect(negative?.['@_dur']).toBeUndefined();
 	});
 });
 
