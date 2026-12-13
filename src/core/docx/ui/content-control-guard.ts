@@ -11,7 +11,6 @@ import {
 	ReplaceStep,
 } from 'prosemirror-transform';
 import { isContentControlLocked, type ContentControl } from '../content-control-model';
-import { RUN_FORMAT_MARKS } from './inline-formatting';
 import { inlineRunProperties } from './inline-run-properties';
 import {
 	CONTROL_EDIT_META,
@@ -19,6 +18,7 @@ import {
 	pasteInCell,
 	typeOverPlaceholder,
 } from './content-control-commands';
+import { changesFormattingOnly } from './content-control-formatting';
 import { controlOccurrences, type Occurrence } from './content-control-occurrences';
 import { nodeControlOf, otherControlSourcesOf, pastedControlSlice } from './content-control-paste';
 import { controlSourcesOf, pastedControlSources } from './content-control-sources';
@@ -173,8 +173,8 @@ function locksFor(doc: ProseMirrorNode): readonly Occurrence[] {
  * still be deleted whole); `sdtLocked` forbids deleting the control (its content stays editable).
  * Changing a node's attributes (a form field's data, the formatting of a picture) edits that node.
  * Undo and redo (`history`) may take a control away whole, as undoing the paste that brought it
- * does; they are held to content locks as any other step is. With `formatting`, adding or removing
- * a run formatting mark (bold, a colour, a font) is not an edit: it changes no text and no control.
+ * does; they are held to content locks as any other step is. With `formatting`, a step that only
+ * changes run formatting (`changesFormattingOnly`) is not an edit: it changes no text and no control.
  */
 export function violatesControlLock(
 	tr: Transaction,
@@ -184,11 +184,7 @@ export function violatesControlLock(
 ): boolean {
 	const locked = locksFor(state.doc);
 	return tr.steps.some((step, index) => {
-		if (
-			formatting &&
-			(step instanceof AddMarkStep || step instanceof RemoveMarkStep) &&
-			RUN_FORMAT_MARKS.has(step.mark.type.name)
-		)
+		if (formatting && changesFormattingOnly(step, tr.docs[index]!, tr.docs[index + 1] ?? tr.doc))
 			return false;
 		const before = tr.mapping.slice(0, index);
 		if (step instanceof AttrStep) {
