@@ -84,6 +84,10 @@ const common = {
 				replacement: fileURLToPath(new URL('./docx/content-controls/index.ts', import.meta.url)),
 			},
 			{
+				find: /^ooxml-core\/opc$/,
+				replacement: fileURLToPath(new URL('./opc/index.ts', import.meta.url)),
+			},
+			{
 				find: /^ooxml-core\/chart$/,
 				replacement: fileURLToPath(new URL('./chart/index.ts', import.meta.url)),
 			},
