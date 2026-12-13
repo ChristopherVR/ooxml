@@ -2071,8 +2071,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Edits retain surviving inline characters and write new tabs as Word elements, with native
       Word reopen/save evidence (`docx/comment-text.test.ts`, `word-comment-whitespace-native.docx`)
       and display/save coverage in all six bindings (`e2e/docx/comments-pane.spec.ts`).
-- [ ] **P2** The comments pane cannot edit existing comment text. Rich comment content
-      (formatting, pictures and tables) is retained in source parts, but not rendered or authored.
+- [x] **P2** The comments pane edits the text of the reviewer's own comments: Edit on their
+      comment only, Save or Ctrl+Enter applies it, Cancel or Escape drops it, a stale draft never
+      overwrites a newer edit, and the saved file holds the new text
+      (`docx/ui/comment-commands.test.ts`, `src/ui/src/docx/comment-edit.test.ts`).
+- [ ] **P2** Rich comment content (formatting, pictures and tables) is retained in source parts,
+      but not rendered or authored, and a comment holding pictures or tables cannot be edited.
 - [ ] **P2** Embedded fonts are kept, not used for rendering; `altChunk` and art page borders
       are kept, not drawn.
 - [x] **P2** Solid theme page backgrounds resolve their theme colour, logical mapping and

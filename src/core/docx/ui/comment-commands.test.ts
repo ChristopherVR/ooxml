@@ -17,6 +17,7 @@ import {
 	commentAnchors,
 	commentIdsAtSelection,
 	deleteComment,
+	editCommentText,
 	removeCommentAnchor,
 	replyToComment,
 	resolveComment,
@@ -144,5 +145,42 @@ describe('shared Word comment commands', () => {
 		expect(replied[0]?.resolved).toBeUndefined();
 		expect(resolved[0]?.resolved).toBe(true);
 		expect(deleteComment(resolved, 'c1')).toEqual([]);
+	});
+});
+
+describe('editCommentText', () => {
+	const comment = { id: 'c1', author: 'Ann', text: 'Mine', parentId: 'c0' };
+
+	it('changes the text of the author’s own comment and keeps its identity and thread', () => {
+		expect(editCommentText(comment, 'Ann', 'Mine', 'Mine, revised')).toEqual({
+			...comment,
+			text: 'Mine, revised',
+		});
+	});
+
+	it('refuses another author, a stale draft, an empty or unchanged text, and rich content', () => {
+		expect(editCommentText(comment, 'Ben', 'Mine', 'Hijacked')).toBeUndefined();
+		expect(editCommentText(comment, '', 'Mine', 'Nobody')).toBeUndefined();
+		expect(editCommentText(comment, 'Ann', 'Older', 'Stale')).toBeUndefined();
+		expect(editCommentText(comment, 'Ann', 'Mine', '   ')).toBeUndefined();
+		expect(editCommentText(comment, 'Ann', 'Mine', 'Mine')).toBeUndefined();
+		expect(
+			editCommentText({ ...comment, textReadOnly: true }, 'Ann', 'Mine', 'Changed'),
+		).toBeUndefined();
+		expect(
+			editCommentText({ ...comment, contentXml: '<w:p/>' }, 'Ann', 'Mine', 'Changed'),
+		).toBeUndefined();
+	});
+
+	it('spreads an edit over the saved runs, dropping a run the edit empties', () => {
+		const formatted = {
+			...comment,
+			text: 'Bold plain',
+			displayRuns: [{ text: 'Bold', bold: true }, { text: ' plain' }],
+		};
+		const next = editCommentText(formatted, 'Ann', 'Bold plain', 'Bold plain text');
+		expect(next?.text).toBe('Bold plain text');
+		expect(next?.displayRuns?.map((run) => run.text).join('')).toBe('Bold plain text');
+		expect(next?.displayRuns?.[0]).toMatchObject({ text: 'Bold', bold: true });
 	});
 });
