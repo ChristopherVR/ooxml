@@ -1,8 +1,10 @@
 /**
- * A gradient, texture or picture page fill (`PageFill`) in the PDF, painted over the page colour
+ * A gradient, texture, picture or pattern page fill (`PageFill`) in the PDF, painted over the page colour
  * on every page. A fill the PDF cannot draw leaves the page colour, with a note in the report.
  */
 import { pageGradientSvg, type PageFill } from '../page-fill';
+import { pagePatternPng } from '../page-pattern';
+import { pdfPictureResource } from '../../pdf/write/pdf-picture-resource';
 import { paintPdfImage } from '../../pdf/write/pdf-drawing';
 import { drawSvgSubtree } from '../../pdf/write/pdf-svg';
 import { parseSvgMarkup } from '../../pdf/write/pdf-svg-dom';
@@ -22,6 +24,9 @@ const PT_PER_PX = 0.75;
 /** Tiny textures are stretched over the page beyond this many tiles. */
 const MAX_TILES = 4096;
 
+/** The side of the picture a pattern is tiled with, in CSS pixels. */
+const PATTERN_TILE_PX = 128;
+
 const NOT_PAINTED = 'The page background fill could not be drawn, so pages show the page colour.';
 
 /** Prepares `fill` once per export; undefined when it cannot be drawn (the note says so). */
@@ -30,6 +35,16 @@ export async function preparePdfPageFill(
 	sources: PageFillSources,
 ): Promise<PdfPageFillPainter | undefined> {
 	if (!fill) return undefined;
+	if (fill.kind === 'pattern') {
+		// A tile of several pattern repeats keeps the number of pictures on a page small.
+		const repeat = Math.max(1, Math.ceil(PATTERN_TILE_PX / Math.max(fill.width, fill.height)));
+		const image = pdfPictureResource(pagePatternPng(fill, repeat));
+		if (!image) {
+			sources.note(NOT_PAINTED);
+			return undefined;
+		}
+		return (page) => paintPicture(page, image, true);
+	}
 	if (fill.kind === 'picture') {
 		const image = await sources.partResource(fill.partName);
 		if (!image) {

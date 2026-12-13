@@ -50,6 +50,27 @@ describe('print page fill', () => {
 		expect(property(element, '--dve-page-image-size')).toBe('100% 100%');
 	});
 
+	it('repeats a pattern tile in its two colours, a CSS pixel per bitmap pixel', () => {
+		const element = document.createElement('div');
+		applyPrintPageFill(
+			element,
+			model({
+				kind: 'pattern',
+				foreground: '#C00000',
+				background: '#FFC000',
+				width: 2,
+				height: 2,
+				mask: '1001',
+			}),
+		);
+		const svg = decodeURIComponent(property(element, '--dve-page-image'));
+		expect(svg).toContain('width="2" height="2"');
+		expect(svg).toContain('fill="#FFC000"');
+		expect(svg).toContain('<path d="M0 0h1v1h-1zM1 1h1v1h-1z" fill="#C00000"/>');
+		expect(property(element, '--dve-page-image-size')).toBe('auto');
+		expect(property(element, '--dve-page-image-repeat')).toBe('repeat');
+	});
+
 	it('clears the fill when the document has none or its picture has no address', () => {
 		const element = document.createElement('div');
 		applyPrintPageFill(element, model(picture(false)), () => 'blob:x');

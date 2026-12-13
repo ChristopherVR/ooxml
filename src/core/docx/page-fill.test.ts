@@ -7,7 +7,7 @@ import { parseXml } from './xml';
 import type { Relationship } from './package-parts';
 
 // Design > Page Color > Fill Effects: `w:background/v:background/v:fill` gradients, textures and
-// pictures are read for painting; patterns and unfilled backgrounds are not.
+// pictures and patterns are read for painting; unfilled backgrounds are not.
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const V = 'urn:schemas-microsoft-com:vml';
@@ -80,7 +80,24 @@ describe('page fill', () => {
 		});
 	});
 
-	it('paints nothing for a pattern, an unfilled background, a missing or linked picture', () => {
+	it('reads a pattern in the background fill colour and color2 from its bitmap', () => {
+		const pattern = encodePng(2, 1, new Uint8Array([0, 0, 0, 255, 255, 255]));
+		const fill = parsePageFill(
+			parseXml(documentXml(background('<v:fill r:id="rId9" type="pattern" color2="black"/>')))
+				.documentElement,
+			{ ...context, patternBytes: pattern },
+		);
+		expect(fill).toEqual({
+			kind: 'pattern',
+			foreground: '#FFCC00',
+			background: '#000000',
+			width: 2,
+			height: 1,
+			mask: '10',
+		});
+	});
+
+	it('paints nothing for an unread pattern, an unfilled background, a missing or linked picture', () => {
 		expect(parse('<v:fill r:id="rId9" type="pattern" color2="black"/>')).toBeUndefined();
 		expect(parse('<v:fill color2="#06f" type="gradient"/>', ' filled="f"')).toBeUndefined();
 		expect(parse('<v:fill r:id="rIdMissing" type="frame"/>')).toBeUndefined();
@@ -107,6 +124,11 @@ describe('page fill', () => {
 		expect(loaded.model.pageFill).toMatchObject({ kind: 'picture', tile: true });
 		expect(loaded.media?.get('word/media/image1.png')).toEqual(PNG);
 		expect(await loaded.save()).toEqual(bytes);
+	});
+
+	it('loads a pattern from the picture its fill names', async () => {
+		const loaded = await loadDocx(await packageWith('<v:fill r:id="rId9" type="pattern"/>'));
+		expect(loaded.model.pageFill).toMatchObject({ kind: 'pattern', width: 2, height: 2 });
 	});
 
 	it('drops the fill from the saved file when the page colour changes', async () => {

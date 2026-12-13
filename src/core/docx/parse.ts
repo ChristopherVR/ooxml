@@ -44,7 +44,7 @@ import {
 	parseTrackChangesFromRoot,
 } from './settings';
 import { parsePageBackground, parsePageBackgroundTheme } from './page-background';
-import { parsePageFill } from './page-fill';
+import { pagePatternPartName, parsePageFill } from './page-fill';
 import { parseRunStyleCatalog } from './character-styles';
 import { readLatentStyles } from './latent-styles';
 import { parseTableStyleCatalog } from './table-styles';
@@ -392,7 +392,9 @@ export async function readPackage(
 	if (pageColor) model.pageColor = pageColor;
 	const pageColorTheme = pageColor && parsePageBackgroundTheme(document.documentElement);
 	if (pageColorTheme && model.theme) model.pageColorTheme = pageColorTheme;
-	const pageFill = parsePageFill(document.documentElement, drawings);
+	const patternPart = pagePatternPartName(document.documentElement, drawings);
+	const patternBytes = patternPart ? await zip.file(patternPart)?.async('uint8array') : undefined;
+	const pageFill = parsePageFill(document.documentElement, { ...drawings, patternBytes });
 	if (pageFill) model.pageFill = pageFill;
 	model.warnings.push(...parts.warnings);
 	if (

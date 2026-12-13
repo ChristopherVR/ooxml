@@ -7,7 +7,7 @@ import { createFakeMeasurer } from '../layout/index';
 import { loadDocx } from '../parse';
 import { exportDocxPdf } from './export-pdf';
 
-// Gradient, texture and picture page fills (Design > Page Color > Fill Effects) over the page
+// Gradient, texture, picture and pattern page fills (Design > Page Color > Fill Effects) over the page
 // colour on every page.
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -69,6 +69,14 @@ describe('exportDocxPdf page fills', () => {
 		const tile = await exported('<v:fill r:id="rId9" type="tile"/>', png);
 		expect(draws(tile.content)).toBe(99);
 		expect(tile.content).toContain('72 0 0 -72 72 216 cm');
+	});
+
+	it('repeats a pattern over the page in its two colours', async () => {
+		const png = encodePng(8, 8, new Uint8Array(8 * 8 * 3).fill(0));
+		const { content } = await exported('<v:fill r:id="rId9" type="pattern" color2="white"/>', png);
+		// The 8 px pattern is drawn as 128 px pictures (96 pt): 7 columns by 9 rows.
+		expect(draws(content)).toBe(63);
+		expect(content).toContain('96 0 0 -96 96 192 cm');
 	});
 
 	it('keeps the page colour when the picture cannot be read', async () => {

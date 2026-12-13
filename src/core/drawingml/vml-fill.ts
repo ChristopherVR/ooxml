@@ -3,7 +3,8 @@ import { parseCssColorHex } from '../text/html-tokens';
 import type { ChartGradientFill } from './gradient-definition';
 import type { AttributeReader, DrawingColor, DrawingFill } from './types';
 
-function rgb(raw?: string): string | undefined {
+/** A VML colour (`#fc0`, `red`, `#RRGGBB [index]`) as `#RRGGBB`, if it names one. */
+export function vmlRgb(raw?: string): string | undefined {
 	const value = raw?.replace(/\[\d+\]\s*$/, '').trim();
 	if (!value) return;
 	const css = parseCssColorHex(value);
@@ -30,7 +31,7 @@ export function vmlSolidPaint(
 	alpha?: string | null,
 ): DrawingFill {
 	if (!enabled || color?.trim().toLowerCase() === 'none') return { kind: 'none' };
-	return { kind: 'solid', color: srgb(rgb(color ?? '') ?? fallback, opacity(alpha ?? '')) };
+	return { kind: 'solid', color: srgb(vmlRgb(color ?? '') ?? fallback, opacity(alpha ?? '')) };
 }
 
 function fraction(input: string): number {
@@ -71,8 +72,8 @@ export function readVmlGradient(
 ): ChartGradientFill | undefined {
 	const type = attr('type')?.trim().toLowerCase();
 	if (type !== 'gradient' && type !== 'gradientradial') return;
-	const from = rgb(attr('color')) ?? rgb(primary) ?? '#FFFFFF';
-	const to = rgb(attr('color2')) ?? '#FFFFFF';
+	const from = vmlRgb(attr('color')) ?? vmlRgb(primary) ?? '#FFFFFF';
+	const to = vmlRgb(attr('color2')) ?? '#FFFFFF';
 	const a = opacity(attr('opacity'));
 	const b = opacity(attr('opacity2'));
 	const stops: Stops = [];
@@ -80,7 +81,7 @@ export function readVmlGradient(
 	for (const pair of (attr('colors') ?? '').split(/;|,(?=\s*[\d.]+[%f]?\s)/i, 4096)) {
 		const match = /^\s*([\d.]+[%f]?)\s+(\S.*)$/i.exec(pair);
 		if (!match) continue;
-		const color = rgb(match[2]);
+		const color = vmlRgb(match[2]);
 		if (!color) continue;
 		const t = fraction(match[1]!);
 		stops.push({ color, position: t * 100, opacity: a * (1 - t) + b * t });

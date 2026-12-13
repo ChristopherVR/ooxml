@@ -5,7 +5,7 @@
  * only; the source XML is kept as it is until the page colour changes, which replaces
  * `w:background` (`applyPageBackground`).
  */
-import { readVmlGradient } from '../drawingml/vml-fill';
+import { readVmlGradient, vmlRgb } from '../drawingml/vml-fill';
 import { buildChartGradientDef, type ChartGradientFill } from '../drawingml/gradient-definition';
 import { chartGradientMarkup } from '../drawingml/gradient-markup';
 import { imageContentType as guessContentType } from '../drawingml/image-content-type';
@@ -15,11 +15,14 @@ import {
 	type ContentTypes,
 	type Relationship,
 } from './package-parts';
+import { parsePageBackground } from './page-background';
+import { readPagePattern, type PagePattern } from './page-pattern';
 import { vmlImageId, VML_NS } from './vml-placement';
 import { first, isElement, type XmlElement } from './xml';
 
-/** A page fill that can be painted. Patterns are not: they show the page colour instead. */
+/** A page fill that can be painted. */
 export type PageFill =
+	| PagePattern
 	| { kind: 'gradient'; gradient: ChartGradientFill }
 	| {
 			kind: 'picture';
@@ -33,6 +36,8 @@ interface PageFillContext {
 	rels: ReadonlyMap<string, Relationship>;
 	contentTypes: ContentTypes;
 	mediaParts: ReadonlySet<string>;
+	/** The bytes of the pattern bitmap (`pagePatternPartName`), read by the caller. */
+	patternBytes?: Uint8Array | undefined;
 }
 
 function vmlChild(parent: XmlElement | undefined, local: string): XmlElement | undefined {
@@ -51,25 +56,61 @@ function attributes(element: XmlElement): (name: string) => string | undefined {
 	};
 }
 
-/** The painted fill of `w:document/w:background`, if it has a gradient, texture or picture. */
-export function parsePageFill(
-	root: XmlElement | null | undefined,
-	context: PageFillContext,
-): PageFill | undefined {
+/** The background's VML fill and the reader of its attributes, when the page is filled. */
+function backgroundFill(root: XmlElement | null | undefined) {
 	const background = vmlChild(first(root, 'background'), 'background');
 	const fill = vmlChild(background, 'fill');
 	if (!background || !fill || background.getAttribute('filled')?.toLowerCase() === 'f') return;
 	const attr = attributes(fill);
-	const type = attr('type')?.trim().toLowerCase();
+	return { background, fill, attr, type: attr('type')?.trim().toLowerCase() };
+}
+
+/** The package part of the fill's picture, when it is in the package. */
+function fillPart(fill: XmlElement, context: PageFillContext): string | undefined {
+	const rel = context.rels.get(vmlImageId(fill) ?? '');
+	if (!rel || rel.mode === 'External') return;
+	const partName = resolveInternalTarget(rel.target);
+	return context.mediaParts.has(partName) ? partName : undefined;
+}
+
+/** The part holding the bitmap of a pattern page fill, for the caller to read its bytes. */
+export function pagePatternPartName(
+	root: XmlElement | null | undefined,
+	context: PageFillContext,
+): string | undefined {
+	const read = backgroundFill(root);
+	return read?.type === 'pattern' ? fillPart(read.fill, context) : undefined;
+}
+
+/**
+ * The painted fill of `w:document/w:background`: a gradient, texture, picture or pattern. A
+ * pattern needs `context.patternBytes`; without them, or when they cannot be read, the page
+ * shows its colour.
+ */
+export function parsePageFill(
+	root: XmlElement | null | undefined,
+	context: PageFillContext,
+): PageFill | undefined {
+	const read = backgroundFill(root);
+	if (!read) return;
+	const { background, fill, attr, type } = read;
 	if (type === 'gradient' || type === 'gradientradial') {
 		const gradient = readVmlGradient(attr, background.getAttribute('fillcolor') ?? undefined);
 		return gradient && { kind: 'gradient', gradient };
 	}
+	if (type === 'pattern') {
+		if (!context.patternBytes || !fillPart(fill, context)) return;
+		// The foreground is the background's fill colour, then the page colour Word writes beside it.
+		const pageColor = parsePageBackground(root);
+		const foreground =
+			vmlRgb(background.getAttribute('fillcolor') ?? undefined) ??
+			(pageColor ? `#${pageColor}` : '#FFFFFF');
+		const back = vmlRgb(attr('color2')) ?? '#FFFFFF';
+		return readPagePattern(context.patternBytes, foreground.toUpperCase(), back.toUpperCase());
+	}
 	if (type !== 'tile' && type !== 'frame') return;
-	const rel = context.rels.get(vmlImageId(fill) ?? '');
-	if (!rel || rel.mode === 'External') return;
-	const partName = resolveInternalTarget(rel.target);
-	if (!context.mediaParts.has(partName)) return;
+	const partName = fillPart(fill, context);
+	if (!partName) return;
 	return {
 		kind: 'picture',
 		partName,

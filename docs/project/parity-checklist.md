@@ -2102,10 +2102,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Evidence: `src/core/docx/page-fill.test.ts`,
       `src/core/docx/pdf-export/export-pdf-page-fill.test.ts`,
       `src/ui/src/docx/print-page-fill.test.ts`, `src/ui/src/docx/model-adapter.test.ts`.
-- [ ] **P2** Pattern page backgrounds (`v:fill type="pattern"`) are preserved but show the page
-      colour: Word recolours the pattern bitmap with the fill's two colours (`docx/page-fill.ts`).
-- [ ] **P2** Verify gradient, texture and picture page fills against Word's own rendering (tile
-      size at the picture's resolution, radial gradient profiles, picture aspect).
+- [x] **P2** Pattern page backgrounds (`v:fill type="pattern"`) were preserved but showed the page
+      colour: the pattern bitmap (PNG, GIF or BMP, up to 64 pixels a side) is now read into a
+      two-colour mask (`docx/page-pattern.ts`), dark pixels in the background's fill colour and
+      light ones in `color2`, and repeated over each page at a CSS pixel per bitmap pixel in
+      Print Layout and the PDF export (2026-12-13). Evidence: `src/core/docx/page-pattern.test.ts`,
+      `src/core/docx/page-fill.test.ts`, `src/core/docx/pdf-export/export-pdf-page-fill.test.ts`,
+      `src/ui/src/docx/print-page-fill.test.ts`.
+- [ ] **P2** Verify gradient, texture, picture and pattern page fills against Word's own rendering
+      (tile size at the picture's resolution, pattern pixel size when printed, radial gradient
+      profiles, picture aspect).
 
 ### Editing and behaviour
 

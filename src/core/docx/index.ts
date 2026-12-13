@@ -8,6 +8,7 @@ export type {
 } from './mail-merge/settings';
 export * from './model';
 export type { PageFill } from './page-fill';
+export type { PagePattern } from './page-pattern';
 export { editRubyText, type RubyGuide } from './ruby';
 export * from './highlight';
 export { listNumberDecoration, type ListNumberDecoration } from './numbering-marker-run';
