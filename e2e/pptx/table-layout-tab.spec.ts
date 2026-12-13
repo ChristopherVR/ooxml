@@ -67,9 +67,24 @@ test('Merge Cells is disabled for one cell and merges a two-cell range', async (
 	await expect(table(page).locator('tr').first().locator('td')).toHaveCount(columns - 1);
 });
 
-test('Cell Margins and Select stay disabled with a reason', async ({ page }) => {
+test('Cell Margins sets the padding of the selected cell', async ({ page }) => {
 	await openTableLayout(page);
-	for (const id of ['tableLayout.alignment.cellMargins', 'tableLayout.table.select']) {
+	const padding = () => cellAt(page, 0, 0).evaluate((cell) => getComputedStyle(cell).paddingLeft);
+	const pick = async (preset: string) => {
+		await command(page, 'tableLayout.alignment.cellMargins').click();
+		await page
+			.locator(`[data-ribbon-gallery-popup] [data-gallery-item="${preset}"]:visible`)
+			.click();
+	};
+	await pick('none');
+	await expect.poll(padding).toBe('0px');
+	await pick('wide');
+	await expect.poll(async () => Number.parseFloat(await padding())).toBeGreaterThan(0);
+});
+
+test('Table Size and Select stay disabled with a reason', async ({ page }) => {
+	await openTableLayout(page);
+	for (const id of ['tableLayout.tableSize.size', 'tableLayout.table.select']) {
 		const button = command(page, id);
 		await expect(button).toBeDisabled();
 		await expect(button).toHaveAttribute('title', /.+/u);

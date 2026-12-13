@@ -212,14 +212,6 @@ const SPECS: readonly CommandSpec[] = [
 		run: valign('bottom'),
 	},
 	{
-		id: 'tableCellMargins',
-		key: 'cellMargins',
-		label: 'Cell Margins',
-		iconPath: 'M3 3h14v14H3zM6.5 6.5h7v7h-7z',
-		large: true,
-		unavailable: IN_INSPECTOR,
-	},
-	{
 		id: 'tableSize',
 		key: 'tableSize',
 		label: 'Table Size',
@@ -308,7 +300,6 @@ export type TableLayoutCommandGalleryId = Extract<
 	| 'tableAlignTop'
 	| 'tableAlignMiddle'
 	| 'tableAlignBottom'
-	| 'tableCellMargins'
 	| 'tableSize'
 	| 'tableArrange'
 >;

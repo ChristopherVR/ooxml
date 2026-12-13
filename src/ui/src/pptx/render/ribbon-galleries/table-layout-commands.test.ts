@@ -127,14 +127,45 @@ describe('Table Layout commands', () => {
 		expect(cleared.rows[0]?.cells[0]?.style?.textDirection).toBeUndefined();
 	});
 
+	it('applies the cell margin presets and shows which one is in force', () => {
+		const ctx = { element: table(), selectedTableCells: [{ row: 2, column: 1 }] };
+		const narrow = dataOf(run('tableCellMargins', ctx, 'narrow'));
+		expect(narrow.rows[2]?.cells[1]?.style).toMatchObject({
+			marginLeft: 4.8,
+			marginRight: 4.8,
+			marginTop: 4.8,
+			marginBottom: 4.8,
+		});
+		expect(narrow.rows[0]?.cells[0]?.style?.marginLeft).toBeUndefined();
+		const next = {
+			element: { ...table(), tableData: narrow } as PptxElement,
+			selectedTableCells: ctx.selectedTableCells,
+		};
+		const applied = () =>
+			buildRibbonGallery('tableCellMargins', next).sections[0]?.items.find((i) => i.applied)?.id;
+		expect(applied()).toBe('narrow');
+		const normal = dataOf(run('tableCellMargins', next, 'normal'));
+		const style = normal.rows[2]?.cells[1]?.style;
+		expect([style?.marginLeft, style?.marginRight, style?.marginTop, style?.marginBottom]).toEqual([
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+		]);
+		expect(
+			buildRibbonGallery('tableCellMargins', { element: table() }).sections[0]?.items.find(
+				(i) => i.applied,
+			)?.id,
+		).toBe('normal');
+		const none = dataOf(run('tableCellMargins', { element: table() }, 'none'));
+		expect(none.rows.flatMap((r) => r.cells).every((c) => c.style?.marginTop === 0)).toBe(true);
+		const wide = dataOf(run('tableCellMargins', { element: table() }, 'wide'));
+		expect(wide.rows[1]?.cells[1]?.style?.marginBottom).toBe(9.6);
+		expect(run('tableCellMargins', { element: null }, 'wide')).toBeNull();
+	});
+
 	it('keeps the commands the viewer cannot back disabled with a reason', () => {
-		for (const id of [
-			'tableSelect',
-			'tableViewGridlines',
-			'tableCellMargins',
-			'tableSize',
-			'tableArrange',
-		] as const) {
+		for (const id of ['tableSelect', 'tableViewGridlines', 'tableSize', 'tableArrange'] as const) {
 			const gallery = buildRibbonGallery(id, { element: table() });
 			expect(gallery.disabled, id).toBe(true);
 			expect(gallery.command?.hintKey, id).toBeTruthy();

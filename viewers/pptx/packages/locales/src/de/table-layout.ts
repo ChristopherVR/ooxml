@@ -34,6 +34,10 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableLayout.direction.rotate90': 'Gesamten Text um 90° drehen',
 	'pptx.gallery.tableLayout.direction.rotate270': 'Gesamten Text um 270° drehen',
 	'pptx.gallery.tableLayout.direction.stacked': 'Gestapelt',
+	'pptx.gallery.tableLayout.margins.normal': 'Normal',
+	'pptx.gallery.tableLayout.margins.none': 'Keine',
+	'pptx.gallery.tableLayout.margins.narrow': 'Schmal',
+	'pptx.gallery.tableLayout.margins.wide': 'Breit',
 	'pptx.gallery.tableLayout.needsCells':
 		'Wählen Sie Zellen in der Tabelle aus, um diesen Befehl zu verwenden',
 	'pptx.gallery.tableLayout.selectHint':

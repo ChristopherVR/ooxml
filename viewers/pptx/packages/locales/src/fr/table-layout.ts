@@ -34,6 +34,10 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableLayout.direction.rotate90': 'Faire pivoter tout le texte de 90°',
 	'pptx.gallery.tableLayout.direction.rotate270': 'Faire pivoter tout le texte de 270°',
 	'pptx.gallery.tableLayout.direction.stacked': 'Empilé',
+	'pptx.gallery.tableLayout.margins.normal': 'Normal',
+	'pptx.gallery.tableLayout.margins.none': 'Aucune',
+	'pptx.gallery.tableLayout.margins.narrow': 'Étroites',
+	'pptx.gallery.tableLayout.margins.wide': 'Larges',
 	'pptx.gallery.tableLayout.needsCells':
 		'Sélectionnez des cellules du tableau pour utiliser cette commande',
 	'pptx.gallery.tableLayout.selectHint':

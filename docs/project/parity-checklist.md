@@ -3729,7 +3729,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`ribbon-galleries/smartart-commands.ts`, `smartart-layout.ts`, `smartart-commands.test.ts`
       and per-binding ribbon gallery regressions).
 - [ ] **P2** Table Design lacks Shading, Borders, Effects and Draw Borders; Table Layout's Select,
-      View Gridlines, Cell Margins, Table Size and Arrange are disabled.
+      View Gridlines, Table Size and Arrange are disabled.
+- [x] **P2** Table Layout > Cell Margins is a drop-down with Normal, None, Narrow and Wide on the
+      selected cells or the whole table (`ribbon-galleries/table-cell-margins-gallery.ts`,
+      `table-layout-commands.test.ts`, `e2e/pptx/table-layout-tab.spec.ts`). Normal clears the
+      margins, and saving now drops the cleared `a:tcPr` margin and `vert` attributes
+      (`table-cell-margins-edit.test.ts`).
+- [ ] **P3** Table Layout > Cell Margins: Narrow (0.05 inch on every side) and Wide (0.1 inch) are
+      this viewer's values, because Microsoft's documentation names the presets without their
+      sizes; compare them with a table PowerPoint saves with each preset. Custom Margins stays in
+      the Inspector.
 - [x] **P2** Ribbon Display Options (Always show Ribbon, Show tabs only, Full-screen mode,
       Ctrl+F1, double click on a tab) and Options > General > "Collapse the ribbon
       automatically", in all five bindings on the shared `createRibbonDisplayController`.
