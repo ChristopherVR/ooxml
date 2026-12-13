@@ -1,6 +1,5 @@
 // Data > Advanced Filter: filter a list in place or copy matching rows using a criteria range.
 import {
-	formatRange,
 	type AdvancedFilterAction,
 	type AdvancedFilterOptions,
 	type AdvancedFilterResult,
@@ -10,6 +9,7 @@ import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, field, invalid, radios, textInput } from './fields';
 import { showDialog } from './frame';
 import { resolveReference } from './go-to';
+import { r1c1Base, rangeShown } from './reference-style';
 
 export function openAdvancedFilter(ctx: EditorContext): Promise<AdvancedFilterResult | undefined> {
 	const t = target(ctx);
@@ -25,7 +25,7 @@ export function openAdvancedFilter(ctx: EditorContext): Promise<AdvancedFilterRe
 		],
 		'filter-in-place',
 	);
-	const listRange = textInput(ctx, formatRange(region));
+	const listRange = textInput(ctx, rangeShown(ctx, region));
 	const criteriaRange = textInput(ctx);
 	const copyTo = textInput(ctx);
 	const uniqueOnly = checkbox(ctx, 'Unique records only', false);
@@ -48,14 +48,19 @@ export function openAdvancedFilter(ctx: EditorContext): Promise<AdvancedFilterRe
 		],
 		opened: () => listRange.focus(),
 		submit: () => {
-			const list = resolveReference(ctx, listRange.value);
+			const list = resolveReference(ctx, listRange.value, 0, r1c1Base(ctx));
 			if (!list) return invalid(ctx, listRange, 'The reference is not valid.');
 			const rawCriteria = criteriaRange.value.trim();
-			const criteria = rawCriteria ? resolveReference(ctx, rawCriteria) : undefined;
+			const criteria = rawCriteria
+				? resolveReference(ctx, rawCriteria, 0, r1c1Base(ctx))
+				: undefined;
 			if (rawCriteria && !criteria)
 				return invalid(ctx, criteriaRange, 'The reference is not valid.');
 			const mode = action.get() as AdvancedFilterAction;
-			const copy = mode === 'copy-to-location' ? resolveReference(ctx, copyTo.value) : undefined;
+			const copy =
+				mode === 'copy-to-location'
+					? resolveReference(ctx, copyTo.value, 0, r1c1Base(ctx))
+					: undefined;
 			if (mode === 'copy-to-location' && !copy)
 				return invalid(ctx, copyTo, 'The reference is not valid.');
 			const options: AdvancedFilterOptions = {

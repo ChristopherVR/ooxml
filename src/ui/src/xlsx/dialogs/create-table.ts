@@ -4,6 +4,7 @@ import { guessHeader, regionOf, target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, field, textInput } from './fields';
 import { showDialog } from './frame';
+import { referenceShown, referenceTyped } from './reference-style';
 
 export interface CreateTableProps {
 	styleName?: string;
@@ -19,7 +20,8 @@ export function openCreateTable(
 	const t = target(ctx);
 	if (!t) return Promise.resolve(undefined);
 	const region = regionOf(t);
-	const ref = textInput(ctx, `=${formatRange(region).replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}`);
+	const absolute = formatRange(region).replace(/([A-Z]+)(\d+)/g, '$$$1$$$2');
+	const ref = textInput(ctx, `=${referenceShown(ctx, absolute)}`);
 	const headers = checkbox(ctx, 'My table has headers', guessHeader(t.ws, region));
 	return showDialog<Table>(ctx, {
 		name: 'create-table',
@@ -30,7 +32,7 @@ export function openCreateTable(
 			ref.select();
 		},
 		submit: () => {
-			const range = parseRange(cleanRef(ref.value));
+			const range = parseRange(cleanRef(referenceTyped(ctx, ref.value)));
 			if (!range) {
 				ctx.toast(ctx.t('The reference is not valid.'), 'warning');
 				ref.focus();

@@ -1,6 +1,5 @@
 // Data > Consolidate: aggregate values across multiple source ranges into the active cell.
 import {
-	formatRange,
 	type CellRange,
 	type ConsolidateResult,
 	type ConsolidateSource,
@@ -21,13 +20,14 @@ import {
 } from './fields';
 import { button, showDialog } from './frame';
 import { resolveReference } from './go-to';
+import { r1c1Base, rangeShown } from './reference-style';
 import { SUBTOTAL_FUNCTION_OPTIONS } from './subtotal';
 
-function formatSourceKey(sheetName: string, range: CellRange): string {
+function formatSourceKey(ctx: EditorContext, sheetName: string, range: CellRange): string {
 	const quoted = /^[A-Za-z_][A-Za-z0-9_.]*$/.test(sheetName)
 		? sheetName
 		: `'${sheetName.replace(/'/g, "''")}'`;
-	return `${quoted}!${formatRange(range)}`;
+	return `${quoted}!${rangeShown(ctx, range)}`;
 }
 
 export function openConsolidate(ctx: EditorContext): Promise<ConsolidateResult | undefined> {
@@ -48,10 +48,10 @@ export function openConsolidate(ctx: EditorContext): Promise<ConsolidateResult |
 		delBtn.disabled = sources.length === 0;
 	};
 	const addRef = (raw: string): boolean => {
-		const resolved = resolveReference(ctx, raw);
+		const resolved = resolveReference(ctx, raw, 0, r1c1Base(ctx));
 		if (!resolved) return false;
 		const sheetName = t.workbook.sheets[resolved.sheet]?.name ?? `Sheet${resolved.sheet + 1}`;
-		const key = formatSourceKey(sheetName, resolved.range);
+		const key = formatSourceKey(ctx, sheetName, resolved.range);
 		if (!sources.some((s) => s.key === key)) {
 			sources.push({ key, source: { sheet: resolved.sheet, range: resolved.range } });
 			syncList();

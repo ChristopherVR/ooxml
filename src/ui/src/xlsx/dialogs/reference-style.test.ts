@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createWorkbook } from 'ooxml-core/xlsx';
+import { createWorkbook, getCell } from 'ooxml-core/xlsx';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
 	clickButton,
@@ -25,6 +25,9 @@ function setup(select: string) {
 	ctx.select(select);
 	return ctx;
 }
+
+const value = (ctx: ReturnType<typeof setup>, row: number, col: number) =>
+	getCell(ctx.workbook()!.sheets[0]!, row, col)?.value;
 
 describe('dialogs in R1C1 reference style', () => {
 	it('shows and reads a name in R1C1', async () => {
@@ -144,5 +147,59 @@ describe('page setup ranges in R1C1', () => {
 		expect(inputByLabel(again, 'Print area').value).toBe('R1C1:R20C4');
 		expect(inputByLabel(again, 'Rows to repeat at top').value).toBe('R1:R2');
 		expect(inputByLabel(again, 'Columns to repeat at left').value).toBe('C1');
+	});
+});
+
+describe('range fields in R1C1', () => {
+	it('shows the Advanced Filter list range in R1C1 and reads criteria and copy-to', async () => {
+		const ctx = setup('A1');
+		ctx.session()!.setRangeValues(0, { row: 0, col: 0 }, [
+			['Region', 'Sales'],
+			['East', 10],
+			['West', 30],
+		]);
+		ctx.session()!.setRangeValues(0, { row: 0, col: 3 }, [['Sales'], ['>20']]);
+		const done = ctx.dialogs.open('advanced-filter');
+		const dialog = dialogEl(ctx, 'advanced-filter');
+		expect(inputByLabel(dialog, 'List range:').value).toBe('R1C1:R3C2');
+		inputByLabel(dialog, 'Copy to another location').click();
+		// Relative references are read from the active cell, A1.
+		setValue(inputByLabel(dialog, 'Criteria range:'), 'R1C4:R2C4');
+		setValue(inputByLabel(dialog, 'Copy to:'), 'RC[5]');
+		clickButton(dialog, 'OK');
+		await done;
+		expect(value(ctx, 0, 5)).toBe('Region');
+		expect(value(ctx, 1, 5)).toBe('West');
+		expect(value(ctx, 2, 5)).toBeUndefined();
+	});
+
+	it('lists and reads Consolidate references in R1C1', () => {
+		const ctx = setup('A6');
+		void ctx.dialogs.open('consolidate');
+		const dialog = dialogEl(ctx, 'consolidate');
+		setValue(inputByLabel(dialog, 'Reference:'), 'R1C1:R3C2');
+		clickButton(dialog, 'Add');
+		setValue(inputByLabel(dialog, 'Reference:'), 'R[-5]C[3]:R[-3]C[4]');
+		clickButton(dialog, 'Add');
+		const options = [...dialog.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+		expect(options).toEqual(['Sheet1!R1C1:R3C2', 'Sheet1!R1C4:R3C5']);
+	});
+
+	it('shows and reads the Create Table range in R1C1', async () => {
+		const ctx = setup('A1');
+		ctx.session()!.setRangeValues(0, { row: 0, col: 0 }, [
+			['Item', 'Qty'],
+			['a', 1],
+		]);
+		const done = ctx.dialogs.open('create-table');
+		const dialog = dialogEl(ctx, 'create-table');
+		const input = inputByLabel(dialog, 'Where is the data for your table?');
+		expect(input.value).toBe('=R1C1:R2C2');
+		setValue(input, '=R1C1:R[2]C[1]');
+		clickButton(dialog, 'OK');
+		await done;
+		expect(ctx.workbook()!.sheets[0]!.tables[0]).toMatchObject({
+			range: { start: { row: 0, col: 0 }, end: { row: 2, col: 1 } },
+		});
 	});
 });
