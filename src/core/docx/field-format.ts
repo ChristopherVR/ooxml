@@ -68,7 +68,7 @@ function numberFormat(argument: string): string | undefined {
 export function parseFieldInstruction(
 	instr: string,
 	own: Readonly<Record<string, 'arg' | 'flag'>> = {},
-	options: { numberPictures?: boolean } = {},
+	options: { numberPictures?: boolean; dollarText?: boolean } = {},
 ): ParsedField | undefined {
 	const tokens = fieldTokens(instr);
 	const head = tokens[0];
@@ -101,7 +101,8 @@ export function parseFieldInstruction(
 			if (lower === 'charformat') field.format.charFormat = true;
 			else if (isFieldTextCase(lower)) field.format.steps.push({ kind: 'case', textCase: lower });
 			else {
-				const numFmt = numberFormat(format);
+				const numFmt =
+					options.dollarText && lower === 'dollartext' ? 'dollarText' : numberFormat(format);
 				if (!numFmt) return undefined;
 				field.format.steps.push({ kind: 'number', numFmt });
 			}

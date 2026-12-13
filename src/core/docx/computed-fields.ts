@@ -21,7 +21,12 @@ import { documentParagraphs } from './cell-blocks';
 import { fieldTokens } from './field-instruction';
 import { pageReference, relativePageReferenceKey } from './page-reference-field';
 import { textBoxBookmarks } from './text-box-bookmarks';
-import { ZERO_DIVIDE_ERROR, formulaFieldResult, type NumberPictureFormat } from './formula-field';
+import {
+	DOLLAR_TEXT_RANGE_ERROR,
+	ZERO_DIVIDE_ERROR,
+	formulaFieldResult,
+	type NumberPictureFormat,
+} from './formula-field';
 import type { FormulaReferences } from './formula-table';
 import type { ListNumberFields } from './list-number-fields';
 import { computeListNumbering } from './numbering-format';
@@ -52,7 +57,7 @@ export interface ComputedFieldResult {
 	charFormat?: boolean;
 	fontFamily?: string;
 	fontSizePt?: number;
-	/** An explicit DOCVARIABLE update writes Word's error in bold. */
+	/** Some explicit field updates write Word's errors in bold. */
 	bold?: true;
 	/** A SYMBOL with the \h switch draws without changing its line spacing. */
 	keepLineSpacing?: true;
@@ -294,9 +299,15 @@ export function computedFields(
 					options.errors && options.tableReferences
 						? (tables ??= options.tableReferences(model.blocks))(paragraph)
 						: undefined;
-				const text = formulaFieldResult(field.instr, references, options.numberPicture);
-				if (text === undefined || (text === ZERO_DIVIDE_ERROR && !options.errors)) return undefined;
-				return { text };
+				const text = formulaFieldResult(field.instr, references, options.numberPicture, () =>
+					resultLanguage(model, paragraph, field.from),
+				);
+				if (text === undefined) return undefined;
+				const dollarTextError =
+					text.length === DOLLAR_TEXT_RANGE_ERROR.length &&
+					text.toLowerCase() === DOLLAR_TEXT_RANGE_ERROR.toLowerCase();
+				if (!options.errors && (text === ZERO_DIVIDE_ERROR || dollarTextError)) return undefined;
+				return dollarTextError ? { text, bold: true } : { text };
 			}
 			if (AUTO_NUMBER_FIELDS.has(name)) {
 				const state = (autoNumbers ??= autoNumberStates(model)).get(paragraph.id);

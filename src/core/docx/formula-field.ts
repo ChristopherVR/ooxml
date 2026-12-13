@@ -1,7 +1,9 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Word `=` formula field (ECMA-376 Part 1, 17.16.3): arithmetic, comparisons, and built-in
 // scalar/list functions, and table references when the caller resolves them (formula-table.ts).
-import { applyFieldFormat, parseFieldInstruction } from './field-format';
+import { applyFieldFormat, parseFieldInstruction, type FieldFormatStep } from './field-format';
+import { applyFieldTextCase } from './field-instruction';
+import { cardinalWords } from './numbering-text';
 import type { FormulaReferences } from './formula-table';
 
 /** Formats a value with a Word `\#` number picture (`formatMergeNumber` of the mail merge). */
@@ -293,6 +295,33 @@ function splitFormulaAndSwitches(instr: string): { expr: string; switches: strin
 }
 
 export const ZERO_DIVIDE_ERROR = '!Zero Divide';
+export const DOLLAR_TEXT_RANGE_ERROR = 'Error! Number cannot be represented in specified format.';
+
+/** Word truncates the whole part and rounds the absolute cents without carrying them. */
+function dollarText(value: number, formats: readonly FieldFormatStep[]): string {
+	const whole = Math.trunc(value);
+	let result = DOLLAR_TEXT_RANGE_ERROR;
+	if (whole >= 0 && whole < 1_000_000) {
+		const absolute = Math.abs(value);
+		// Below half a cent the result is zero, including small values printed with an exponent.
+		const fraction = absolute < 0.005 ? '' : (String(absolute).split('.')[1] ?? '');
+		const [tens = '0', ones = '0', third = '0'] = fraction;
+		const cents = (Number(tens + ones) + (third >= '5' ? 1 : 0)) % 100;
+		result = `${cardinalWords(whole)} and ${String(cents).padStart(2, '0')}/100`;
+	}
+	for (const step of formats) {
+		if (step.kind !== 'case') continue;
+		// Word's Caps capitalizes both halves of a hyphenated number word.
+		result =
+			step.textCase === 'caps'
+				? result
+						.split('-')
+						.map((word) => applyFieldTextCase(word, 'caps'))
+						.join('-')
+				: applyFieldTextCase(result, step.textCase);
+	}
+	return result;
+}
 
 /**
  * Evaluates a Word `=` formula field, with `references` for the table cells it may name. Returns
@@ -304,20 +333,36 @@ export function formulaFieldResult(
 	instr: string,
 	references?: FormulaReferences,
 	numberPicture?: NumberPictureFormat,
+	language?: () => string | undefined,
 ): string | undefined {
 	const parts = splitFormulaAndSwitches(instr);
 	if (!parts || !parts.expr) return undefined;
 	const format = parts.switches
-		? parseFieldInstruction(`= ${parts.switches}`, {}, { numberPictures: true })?.format
+		? parseFieldInstruction(`= ${parts.switches}`, {}, { numberPictures: true, dollarText: true })
+				?.format
 		: undefined;
 	if (parts.switches && !format) return undefined;
-	if (format?.numberPicture !== undefined && !numberPicture) return undefined;
+	let lastNumber = (format?.steps.length ?? 0) - 1;
+	while (lastNumber >= 0 && format?.steps[lastNumber]?.kind !== 'number') lastNumber--;
+	const lastStep = format?.steps[lastNumber];
+	const spellsDollars = lastStep?.kind === 'number' && lastStep.numFmt === 'dollarText';
+	// Other locale-specific number words and mixed number formats with a later switch stay cached.
+	if (spellsDollars) {
+		const locale = language?.();
+		if (locale && !/^en(?:-|$)/i.test(locale)) return undefined;
+	} else {
+		if (format?.steps.some((step) => step.kind === 'number' && step.numFmt === 'dollarText'))
+			return undefined;
+		if (format?.numberPicture !== undefined && !numberPicture) return undefined;
+	}
 	const tokens = tokenize(parts.expr);
 	if (!tokens || tokens.length === 0) return undefined;
 	try {
 		const value = evaluateTokens(tokens, references);
 		if (value === undefined) return undefined;
 		const normalized = Object.is(value, -0) ? 0 : Math.round(value * 1e12) / 1e12;
+		// Word ignores the numeric picture when the last numeric switch is DollarText.
+		if (spellsDollars && format) return dollarText(normalized, format.steps.slice(lastNumber + 1));
 		const text =
 			format?.numberPicture !== undefined && numberPicture
 				? numberPicture(normalized, format.numberPicture)

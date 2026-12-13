@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { computedFields, refreshComputedFields } from './computed-fields';
 import { docInfoFieldResult } from './doc-property-field';
 import { compareFieldResult, ifFieldResult, quoteFieldResult } from './conditional-field';
-import { ZERO_DIVIDE_ERROR, formulaFieldResult } from './formula-field';
+import { DOLLAR_TEXT_RANGE_ERROR, ZERO_DIVIDE_ERROR, formulaFieldResult } from './formula-field';
 import { formatMergeNumber } from './mail-merge/number-picture';
 import type { DocumentModel, Paragraph } from './model';
 
@@ -126,6 +126,24 @@ describe('Word = formula field', () => {
 		expect(formulaFieldResult('= 42 \\* ROMAN')).toBe('XLII');
 	});
 
+	it.each([
+		['23.45 \\* DollarText', 'twenty-three and 45/100'],
+		['23.45 \\* DollarText \\* Caps', 'Twenty-Three And 45/100'],
+		['1.005 \\* DollarText', 'one and 01/100'],
+		['1.995 \\* DollarText', 'one and 00/100'],
+		['-0.04 \\* DollarText', 'zero and 04/100'],
+		['-1.25 \\* DollarText \\* Upper', DOLLAR_TEXT_RANGE_ERROR.toUpperCase()],
+		['0.00000001 \\* DollarText', 'zero and 00/100'],
+		[
+			'999999.999 \\* DollarText',
+			'nine hundred ninety-nine thousand nine hundred ninety-nine and 00/100',
+		],
+		['1000000.25 \\* DollarText', DOLLAR_TEXT_RANGE_ERROR],
+		['1234.58 \\# "#,##0" \\* DollarText', 'one thousand two hundred thirty-four and 58/100'],
+	] as const)('matches native English Word when updating %s', (instruction, expected) => {
+		expect(formulaFieldResult('= ' + instruction)).toBe(expected);
+	});
+
 	it('reports zero divide, applies \\# pictures and needs the table for its references', () => {
 		expect(formulaFieldResult('= 10 / 0')).toBe(ZERO_DIVIDE_ERROR);
 		expect(formulaFieldResult('= SUM(ABOVE)')).toBeUndefined();
@@ -137,6 +155,24 @@ describe('Word = formula field', () => {
 });
 
 describe('computedFields and refreshComputedFields integration', () => {
+	it('keeps local language and old errors on save and writes a bold range error on an explicit update', () => {
+		const foreign = para('foreign', '= 23.45 \\* DollarText', 'vingt-trois et 45/100');
+		foreign.runs[0]!.language = 'fr-FR';
+		const invalid = para('invalid', '= -1.5 \\* DollarText', 'previous result');
+		const model = emptyModel([foreign, invalid]);
+		const options = { from: 0, instr: '= 23.45 \\* DollarText' };
+		expect(computedFields(model, { errors: true }).result(options, foreign)).toBeUndefined();
+		expect(
+			(refreshComputedFields(model, { body: true }).blocks[0] as Paragraph).runs[3]?.text,
+		).toBe('vingt-trois et 45/100');
+		const invalidOptions = { from: 0, instr: '= -1.5 \\* DollarText' };
+		expect(computedFields(model).result(invalidOptions, invalid)).toBeUndefined();
+		expect(computedFields(model, { errors: true }).result(invalidOptions, invalid)).toEqual({
+			text: DOLLAR_TEXT_RANGE_ERROR,
+			bold: true,
+		});
+	});
+
 	it('evaluates AUTHOR, IF, and = in body and keeps errors suppressed unless requested', () => {
 		const pAuthor = para('p1', 'AUTHOR');
 		const pIf = para('p2', 'IF 3 >= 3 "pass" "fail"');

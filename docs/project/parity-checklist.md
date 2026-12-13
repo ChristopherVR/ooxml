@@ -2408,6 +2408,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       pictures, `docx/doc-property-number-picture.test.ts`); AUTONUM and LISTNUM count the main document only; LISTNUM resolves
       only NumberDefault, OutlineDefault and LegalDefault by name; DOCPROPERTY shows the current value
       where Word keeps the stale result until F9.
+- [x] **P2** English Word formula fields support the `\* DollarText` field switch.
+      Update Fields spells out the whole part, rounds the cents without carrying them, and
+      shows an out-of-range error in bold. Non-English field results are preserved
+      (`docx/computed-fields-extra.test.ts`, measured in Word 16).
 - [x] **P2** SYMBOL `\h` keeps the surrounding
       Print Layout line spacing without changing glyph size or width (`docx/layout/line-height-effects.test.ts`).
 - [ ] **P1** Right-to-left text: paragraph direction is applied but runs are not reordered by
