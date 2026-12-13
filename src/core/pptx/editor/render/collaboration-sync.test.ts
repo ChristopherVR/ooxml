@@ -480,6 +480,7 @@ describe('collaboration-sync: slide field coverage', () => {
 				backgroundColor: '#fff',
 			} as never,
 			notesShapes: [],
+			notesShowMasterShapes: false,
 			notesClrMapOverride: { bg1: 'lt1' },
 			headerFooterFlags: { showDate: true } as never,
 			elements: [],

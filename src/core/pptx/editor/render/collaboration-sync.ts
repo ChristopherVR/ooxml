@@ -321,6 +321,7 @@ export const SCALAR_SLIDE_KEYS: ReadonlySet<string> = new Set([
 	'backgroundShadeToTitle',
 	'notes',
 	'notesCSldName',
+	'notesShowMasterShapes',
 	'backgroundShowAnimation',
 	'showMasterShapes',
 	'showMasterPhAnim',

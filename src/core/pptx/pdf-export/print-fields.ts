@@ -58,7 +58,12 @@ export async function paintPptxPrintFields({
 	const source = isNotes ? (slide.notesShapes ?? []) : masterElements;
 	const hasNotesBody =
 		isNotes && source.some((shape) => shape.placeholderType?.toLowerCase() === 'body');
-	const elements: PptxElement[] = [];
+	const elements: PptxElement[] =
+		isNotes && slide.notesShowMasterShapes !== false
+			? masterElements.filter(
+					(element) => !element.placeholderType && !element.hidden && hasFrame(element),
+				)
+			: [];
 	for (const element of source) {
 		const role = element.placeholderType?.toLowerCase();
 		if (element.hidden) continue;

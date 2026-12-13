@@ -264,6 +264,7 @@ export const SLIDE_FIELD_KIND: Record<keyof PptxSlide, CollabFieldKind> = {
 	notes: 'scalar',
 	notesSegments: 'complex',
 	notesShapes: 'complex',
+	notesShowMasterShapes: 'scalar',
 	notesClrMapOverride: 'complex',
 	notesCSldName: 'scalar',
 	comments: 'complex',

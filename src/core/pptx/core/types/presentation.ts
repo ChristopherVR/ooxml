@@ -277,6 +277,8 @@ export interface PptxSlide {
 	 * untouched on save and only `notes` / `notesSegments` are written.
 	 */
 	notesShapes?: PptxElement[] | undefined;
+	/** Whether the loaded notes page displays artwork from its Notes Master. */
+	notesShowMasterShapes?: boolean | undefined;
 	/**
 	 * Per-notes-slide colour map override parsed from `<p:notes>/<p:clrMapOvr>`.
 	 * Captured for lossless round-trip of the notes-slide's colour scheme.

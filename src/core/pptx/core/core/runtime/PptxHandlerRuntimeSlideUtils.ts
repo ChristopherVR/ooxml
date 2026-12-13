@@ -1,6 +1,7 @@
 import { XmlObject, TextSegment, PptxElement } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
 import { stripParentDirSegments } from '../../utils/strip-parent-dir-segments';
+import { xmlAttrBool } from '../../utils/xml-access';
 import { selectNotesBodyShapes } from './notes-body-shapes';
 import { paragraphContentEntries } from './paragraph-sibling-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeBackgroundParsing';
@@ -330,6 +331,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		notes?: string | undefined;
 		notesSegments?: TextSegment[] | undefined;
 		notesShapes?: PptxElement[] | undefined;
+		notesShowMasterShapes?: boolean | undefined;
 		notesClrMapOverride?: Record<string, string> | undefined;
 		notesCSldName?: string | undefined;
 	}> {
@@ -356,10 +358,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		const notesObj = this.parser.parse(notesXml) as XmlObject;
 		const notesNode = notesObj?.['p:notes'] as XmlObject | undefined;
+		const notesShowMasterShapes = xmlAttrBool(notesNode, 'showMasterSp');
 		const cSld = notesNode?.['p:cSld'] as XmlObject | undefined;
 		const spTree = cSld?.['p:spTree'] as XmlObject | undefined;
 		if (!spTree) {
-			return {};
+			return { notesShowMasterShapes };
 		}
 
 		const shapes = this.ensureArray(spTree['p:sp']) as XmlObject[];
@@ -442,6 +445,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			notes: merged.length > 0 ? merged : undefined,
 			notesSegments: allSegments.length > 0 ? allSegments : undefined,
 			notesShapes: parsedShapes.length > 0 ? parsedShapes : undefined,
+			notesShowMasterShapes,
 			notesClrMapOverride,
 			notesCSldName,
 		};
