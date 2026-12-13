@@ -435,11 +435,20 @@ test('Activity returns keyboard focus to Unread after marking notifications as r
 			.getByRole('button', { name: /^Unread/u });
 		await unread.click();
 		const feed = ada.getByRole('list', { name: 'Activity feed' });
+		const older = feed.getByRole('listitem').filter({ hasText: 'please review this' });
+		await older.getByRole('button', { name: /please review this/u }).focus();
+		await ada.keyboard.press('Tab');
+		await expect(
+			older.getByRole('button', { name: 'Mark as read', exact: true }),
+		).toHaveAccessibleDescription(/^Bob mentioned you in # General\. .*please review this$/u);
 		const latest = feed.getByRole('listitem').filter({ hasText: 'the example is ready' });
 		await latest.getByRole('button', { name: /the example is ready/u }).focus();
 		await ada.keyboard.press('Tab');
 		const first = latest.getByRole('button', { name: 'Mark as read', exact: true });
 		await expect(first).toBeFocused();
+		await expect(first).toHaveAccessibleDescription(
+			/^Bob mentioned you in # General\. .*the example is ready$/u,
+		);
 		await first.press('Enter');
 		await expect(first).toHaveCount(0);
 		await expect(feed.getByRole('listitem')).toHaveCount(1);
@@ -453,6 +462,14 @@ test('Activity returns keyboard focus to Unread after marking notifications as r
 			ada.getByRole('status').filter({ hasText: 'You are all caught up.' }),
 		).toBeVisible();
 		await expect(unread).toBeFocused();
+
+		await ada.getByRole('button', { name: 'All', exact: true }).click();
+		await latest.getByRole('button', { name: /the example is ready/u }).focus();
+		await ada.keyboard.press('Tab');
+		const unreadAgain = latest.getByRole('button', { name: 'Mark as unread', exact: true });
+		await expect(unreadAgain).toHaveAccessibleDescription(
+			/^Bob mentioned you in # General\. .*the example is ready$/u,
+		);
 	} finally {
 		await context.close();
 	}

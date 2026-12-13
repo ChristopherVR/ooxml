@@ -45,6 +45,7 @@ and Enter or Space opens the focused tab.
 Removing the active shared tab returns keyboard focus to Posts.
 Archiving the active channel focuses the heading of the channel selected in its place.
 In the expanded pinned messages list, Escape closes the list and returns focus to the pinned count.
+Activity read and unread buttons describe the notification they act on.
 Unpin buttons identify the author and message preview, or the filename for a file-only post.
 In Activity, Ctrl+Alt+U shows unread items, Ctrl+Alt+M shows @mentions, and Ctrl+Alt+K marks all
 items as read. These shortcuts do not run when typing in a field or interacting with a dialog.

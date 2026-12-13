@@ -164,6 +164,7 @@ export class OfficeUiActivityFeed extends TeamsElement {
 				class="toggle"
 				title=${toggle}
 				aria-label=${toggle}
+				aria-description=${item.preview ? `${line}. ${item.preview}` : line}
 				@click=${(event: Event) => {
 					if (this.filter === 'unread' && !item.read) this.focusCurrentFilterFrom(event);
 					this.fire('office-activity-read', { id: item.id, read: !item.read });
