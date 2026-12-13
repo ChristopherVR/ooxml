@@ -283,3 +283,33 @@ test('message search matches composed and decomposed accents and preserves the p
 	await search.fill('CAFÉ');
 	await expect(results.getByText(posted, { exact: true })).toBeVisible();
 });
+
+test('workspace search announces no matching messages without moving keyboard focus', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=search-status-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+	await composer.fill('Planning handover');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await expect(page.getByText('Planning handover', { exact: true })).toBeVisible();
+
+	const search = page.getByRole('searchbox', { name: 'Search messages', exact: true });
+	const status = page.locator('teams-app .search-status[aria-atomic="true"]');
+	const results = page.getByRole('list', { name: 'Search results', exact: true });
+	await expect(status).toBeEmpty();
+	const announcement = await status.elementHandle();
+	await search.fill('nothing matches this phrase');
+	await expect(status).toHaveText('No results');
+	await expect(status).toHaveAttribute('aria-live', 'polite');
+	await expect(search).toBeFocused();
+	await expect(results.getByText('No results', { exact: true })).toBeVisible();
+	await search.fill('Planning');
+	await expect(results.getByRole('button', { name: /Planning handover/u })).toBeVisible();
+	await expect(status).toBeEmpty();
+	await search.fill('nothing matches this phrase');
+	await expect(status).toHaveText('No results');
+	await expect(search).toBeFocused();
+	expect(await announcement?.evaluate((element) => element.isConnected)).toBe(true);
+	await announcement?.dispose();
+});

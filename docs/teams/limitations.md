@@ -21,6 +21,7 @@ parity. It implements:
 Press Ctrl+Alt+E while focused in the workspace to jump to message search. Use Up and Down to
 move between results, then press Enter to open the conversation and focus the matching post or reply.
 Press Escape in the search box or on a result to clear search and return focus to the box.
+When no messages match, the search status announces that without moving focus.
 Search matches message text, sender names or shared filenames. It does not read file contents.
 Press Alt+Shift+R to focus the visible conversation or thread composer, following the
 [Microsoft Teams web shortcut](https://support.microsoft.com/en-us/accessibility/teams/keyboard-shortcuts-for-microsoft-teams).

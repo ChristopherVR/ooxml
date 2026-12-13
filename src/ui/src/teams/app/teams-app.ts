@@ -924,6 +924,7 @@ export class TeamsApp extends TeamsLitElement {
 	}
 
 	private topbar(s: TeamsState) {
+		const noSearchResults = s.searchQuery !== '' && s.searchResults.length === 0;
 		return html`
 			<header class="topbar">
 				<div class="brand"><span class="logo">T</span><span>${this.t('rail.teams')}</span></div>
@@ -936,12 +937,15 @@ export class TeamsApp extends TeamsLitElement {
 						.value=${s.searchQuery}
 						@input=${(e: Event) => this.teams.client?.search((e.target as HTMLInputElement).value)}
 					/>
+					<div class="search-status" aria-live="polite" aria-atomic="true">
+						${noSearchResults ? this.t('search.none') : nothing}
+					</div>
 					${
 						s.searchQuery
 							? html`<ul class="results" role="list" aria-label=${this.t('search.results')}>
 									${
-										s.searchResults.length === 0
-											? html`<li class="none">${this.t('search.none')}</li>`
+										noSearchResults
+											? html`<li class="none" aria-hidden="true">${this.t('search.none')}</li>`
 											: s.searchResults.map(
 													(h) =>
 														html`<li>
