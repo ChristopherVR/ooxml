@@ -146,6 +146,8 @@ export const translations = {
 	'pptx.slideBackground.templateBackgroundsHeading': 'Vorlagenhintergründe',
 	'pptx.slideDiff.changeCount': '{{count}} Änderung(en)',
 	'pptx.slides.ungroupedSlides': 'Nicht gruppierte Folien',
+	'pptx.slideSize.firstSlideNumber': 'Folien nummerieren ab',
+	'pptx.slideSize.invalidFirstSlideNumber': 'Geben Sie eine ganze Zahl zwischen 0 und 9999 ein.',
 	'pptx.slideSize.orientation': 'Ausrichtung',
 	'pptx.slideSize.landscape': 'Querformat',
 	'pptx.slideSize.portrait': 'Hochformat',

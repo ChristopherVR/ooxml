@@ -93,6 +93,8 @@ export const translations = {
 	'pptx.slideBackground.templateBackgroundsHeading': 'テンプレートの背景',
 	'pptx.slideDiff.changeCount': '{{count}} 件の変更',
 	'pptx.slides.ungroupedSlides': 'セクションなしのスライド',
+	'pptx.slideSize.firstSlideNumber': 'スライド番号の開始番号',
+	'pptx.slideSize.invalidFirstSlideNumber': '0 から 9999 までの整数を入力してください。',
 	'pptx.slideSize.orientation': '向き',
 	'pptx.slideSize.landscape': '横',
 	'pptx.slideSize.portrait': '縦',

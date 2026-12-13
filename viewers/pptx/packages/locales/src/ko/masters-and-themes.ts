@@ -93,6 +93,8 @@ export const translations = {
 	'pptx.slideBackground.templateBackgroundsHeading': '서식 파일 배경',
 	'pptx.slideDiff.changeCount': '변경 {{count}}개',
 	'pptx.slides.ungroupedSlides': '그룹화되지 않은 슬라이드',
+	'pptx.slideSize.firstSlideNumber': '슬라이드 번호 시작 값',
+	'pptx.slideSize.invalidFirstSlideNumber': '0부터 9999까지의 정수를 입력하세요.',
 	'pptx.slideSize.orientation': '방향',
 	'pptx.slideSize.landscape': '가로',
 	'pptx.slideSize.portrait': '세로',

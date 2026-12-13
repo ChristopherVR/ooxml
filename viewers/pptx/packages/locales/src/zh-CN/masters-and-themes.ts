@@ -92,6 +92,8 @@ export const translations = {
 	'pptx.slideBackground.templateBackgroundsHeading': '模板背景',
 	'pptx.slideDiff.changeCount': '{{count}} 处更改',
 	'pptx.slides.ungroupedSlides': '未分组的幻灯片',
+	'pptx.slideSize.firstSlideNumber': '幻灯片编号起始值',
+	'pptx.slideSize.invalidFirstSlideNumber': '请输入 0 到 9999 之间的整数。',
 	'pptx.slideSize.orientation': '方向',
 	'pptx.slideSize.landscape': '横向',
 	'pptx.slideSize.portrait': '纵向',

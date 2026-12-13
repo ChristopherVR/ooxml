@@ -145,6 +145,8 @@ export const translations = {
 	'pptx.slideBackground.templateBackgroundsHeading': 'Arrière-plans de modèles',
 	'pptx.slideDiff.changeCount': 'Modification(s) {{count}}',
 	'pptx.slides.ungroupedSlides': 'Diapositives non groupées',
+	'pptx.slideSize.firstSlideNumber': 'Numéroter les diapositives à partir de',
+	'pptx.slideSize.invalidFirstSlideNumber': 'Saisissez un nombre entier compris entre 0 et 9999.',
 	'pptx.slideSize.orientation': 'Orientation',
 	'pptx.slideSize.landscape': 'Paysage',
 	'pptx.slideSize.portrait': 'Portrait',
