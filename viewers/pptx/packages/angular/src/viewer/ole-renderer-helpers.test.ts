@@ -442,6 +442,14 @@ describe('buildOleActionModel', () => {
 		expect(model.downloadHref).toBeUndefined();
 	});
 
+	it('keeps a package part path from becoming a download or open action', () => {
+		const model = buildOleActionModel(makeOle({ oleEmbeddedData: 'ppt/embeddings/report.pdf' }));
+
+		expect(model.canDownload).toBeFalsy();
+		expect(model.canOpen).toBeFalsy();
+		expect(model.downloadHref).toBeUndefined();
+	});
+
 	it('treats an empty embedded data-URL as not downloadable', () => {
 		const model = buildOleActionModel(makeOle({ oleEmbeddedData: '' }));
 		expect(model.canDownload).toBeFalsy();

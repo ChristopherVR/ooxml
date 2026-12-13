@@ -46,6 +46,19 @@ describe('oleRenderer', () => {
 		expect(wrapper.text()).toContain('EXCEL');
 	});
 
+	it('does not offer attachment actions for a package part path', () => {
+		const wrapper = mount(OleRenderer, {
+			props: {
+				element: ole({ oleEmbeddedData: 'ppt/embeddings/report.pdf' }),
+				zIndex: 0,
+				interactive: true,
+			},
+		});
+
+		expect(wrapper.find('a[download]').exists()).toBeFalsy();
+		expect(wrapper.find('button').exists()).toBeFalsy();
+	});
+
 	it('shows no action bar when there is no embedded payload', () => {
 		const wrapper = mount(OleRenderer, { props: { element: ole(), zIndex: 0 } });
 		expect(wrapper.find('a[download]').exists()).toBeFalsy();

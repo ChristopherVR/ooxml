@@ -15,6 +15,7 @@
  */
 import type { TranslateService } from '@ngx-translate/core';
 import {
+	embeddedOleDataUrl,
 	formatBytes,
 	getOleTypeLabel,
 	isBrowserOpenableDataUrl,
@@ -131,16 +132,16 @@ export interface OleActionModel {
 
 /**
  * Build the full action model for an OLE element. Download is offered whenever a
- * non-empty embedded data-URL exists; Open is additionally offered when the
+ * well-formed embedded data-URL exists; Open is additionally offered when the
  * payload's MIME type is one a browser can render inline (PDF / image / text).
  */
 export function buildOleActionModel(
 	el: OlePptxElement,
 	translate?: TranslateService,
 ): OleActionModel {
-	const downloadHref = el.oleEmbeddedData;
-	const canDownload = typeof downloadHref === 'string' && downloadHref.length > 0;
-	const canOpen = canDownload && isBrowserOpenableDataUrl(el.oleEmbeddedData);
+	const downloadHref = embeddedOleDataUrl(el.oleEmbeddedData);
+	const canDownload = downloadHref !== undefined;
+	const canOpen = isBrowserOpenableDataUrl(downloadHref);
 	return {
 		canDownload,
 		canOpen,

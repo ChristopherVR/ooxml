@@ -1,6 +1,7 @@
 import type { OlePptxElement } from 'ooxml-core/pptx';
 import type { ResolvedOleType } from '../../index';
 import {
+	embeddedOleDataUrl,
 	formatBytes,
 	getContainerStyle,
 	getOleAriaLabel,
@@ -68,8 +69,9 @@ export const renderOleElement: ElementRenderer = (element, zIndex, context) => {
 			presenting: context.presenting,
 		}),
 	);
-	if (element.oleEmbeddedData && showActions) {
-		const bar = buildActionBar(doc, element, typeLabel, context);
+	const data = embeddedOleDataUrl(element.oleEmbeddedData);
+	if (data !== undefined && showActions) {
+		const bar = buildActionBar(doc, element, data, typeLabel, context);
 		el.appendChild(bar);
 		revealOnHover(el, bar);
 	}
@@ -237,10 +239,10 @@ const ACTION_STYLE = {
 function buildActionBar(
 	doc: Document,
 	el: OlePptxElement,
+	data: string,
 	typeLabel: string,
 	context: ElementRenderContext,
 ): HTMLElement {
-	const data = el.oleEmbeddedData ?? '';
 	const downloadName = el.oleEmbeddedFileName ?? el.fileName ?? typeLabel;
 
 	const bar = createEl(doc, 'div', 'pptxv-ole-actions', {
@@ -287,7 +289,7 @@ function buildActionBar(
 	download.textContent = context.t('pptx.ole.download');
 	bar.appendChild(download);
 
-	if (isBrowserOpenableDataUrl(el.oleEmbeddedData)) {
+	if (isBrowserOpenableDataUrl(data)) {
 		const open = createEl(doc, 'button', 'pptxv-ole-action', ACTION_STYLE);
 		open.type = 'button';
 		const openTitle = context.t('pptx.ole.openName', { name: downloadName });

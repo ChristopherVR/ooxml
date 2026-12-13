@@ -1,5 +1,6 @@
 import type { ResolvedOleType } from 'ooxml-ui/pptx';
 import {
+	embeddedOleDataUrl,
 	formatBytes,
 	getOleAriaLabel,
 	getOleBadgeLabel,
@@ -56,6 +57,7 @@ export function buildOleView(element: OlePptxElement): OleView {
 	const typeColor = getOleTypeColor(type);
 	const typeLabel = getOleTypeLabel(type);
 	const badgeLabel = getOleBadgeLabel(type);
+	const embeddedData = embeddedOleDataUrl(element.oleEmbeddedData);
 	return {
 		type,
 		typeColor,
@@ -80,10 +82,10 @@ export function buildOleView(element: OlePptxElement): OleView {
 			pointerEvents: 'none',
 			boxSizing: 'border-box',
 		}),
-		embeddedData: element.oleEmbeddedData,
+		embeddedData,
 		downloadName: element.oleEmbeddedFileName ?? element.fileName ?? typeLabel,
 		size: formatBytes(element.oleEmbeddedByteSize),
-		canOpen: isBrowserOpenableDataUrl(element.oleEmbeddedData),
+		canOpen: isBrowserOpenableDataUrl(embeddedData),
 	};
 }
 

@@ -83,6 +83,13 @@ describe('oleRenderer download/open actions', () => {
 		expect(html).toContain('download="embedded-object"');
 	});
 
+	it('does not offer an attachment action for a package part path', () => {
+		const html = render(makeOle({ oleEmbeddedData: 'ppt/embeddings/report.pdf' }));
+
+		expect(html).not.toContain('download=');
+		expect(html).not.toContain('>Open<');
+	});
+
 	it('renders no actions when there is no embedded payload', () => {
 		const html = render(makeOle({ oleObjectType: 'word', fileName: 'doc.docx' }));
 		expect(html).not.toContain('download=');

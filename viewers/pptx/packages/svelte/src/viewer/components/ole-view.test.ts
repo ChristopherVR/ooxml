@@ -149,6 +149,12 @@ describe('oleView', () => {
 		expect(bar?.querySelector('button.pptx-svelte-ole-action')).toBeNull();
 	});
 
+	it('keeps a package part path out of the attachment action bar', () => {
+		const target = mountEl(oleElement({ oleEmbeddedData: 'ppt/embeddings/report.pdf' }));
+
+		expect(target.querySelector('.pptx-svelte-ole-actions')).toBeNull();
+	});
+
 	it('renders no action bar without an embedded payload', () => {
 		const target = mountEl(oleElement({ oleObjectType: 'word' }));
 		expect(target.querySelector('.pptx-svelte-ole-actions')).toBeNull();

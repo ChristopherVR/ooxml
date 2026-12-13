@@ -39,6 +39,11 @@ export function isSafeMediaSrc(src: unknown): src is string {
 	return isObjectUrl(src) || isAllowedResourceUrl(src, { kind: 'media', web: true });
 }
 
+/** A recovered OLE attachment is inline file data, not a link to another resource. */
+export function embeddedOleDataUrl(src: unknown): string | undefined {
+	return typeof src === 'string' && parseDataUrlHeader(src) ? src : undefined;
+}
+
 /** Whether `src` may be the source of a caption `<track>`. */
 export function isSafeCaptionSrc(src: unknown): src is string {
 	if (typeof src !== 'string') return false;

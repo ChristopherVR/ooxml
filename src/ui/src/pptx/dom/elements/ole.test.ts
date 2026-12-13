@@ -181,6 +181,16 @@ describe('renderOleElement', () => {
 		expect(bar?.querySelector('button.pptxv-ole-action')).toBeNull();
 	});
 
+	it('keeps a package part path out of the attachment action bar', () => {
+		const node = renderOleElement(
+			oleElement({ oleEmbeddedData: 'ppt/embeddings/report.pdf' }),
+			0,
+			makeContext(),
+		);
+
+		expect(node?.querySelector('.pptxv-ole-actions')).toBeNull();
+	});
+
 	it('renders no action bar without an embedded payload', () => {
 		const node = renderOleElement(
 			oleElement({ oleObjectType: 'word' }),

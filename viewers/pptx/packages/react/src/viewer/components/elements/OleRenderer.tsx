@@ -1,4 +1,5 @@
 import {
+	embeddedOleDataUrl,
 	formatBytes,
 	isBrowserOpenableDataUrl,
 	openUrlInNewTab,
@@ -33,23 +34,19 @@ interface OleEmbedInfo {
 	progId?: string;
 	/** Human-readable object-type label (e.g. "Excel Spreadsheet"). */
 	typeLabel: string;
-	/** True when an embedded data-URL is present and can be downloaded. */
-	canDownload: boolean;
-	/** True when the payload can be opened directly in a browser tab. */
-	canOpenInBrowser: boolean;
+	/** Inline file data, if the OLE object contains a recovered attachment. */
+	attachmentUrl: string | undefined;
 }
 
 /** Build the display info from an OLE element's recovered embedded fields. */
 function buildEmbedInfo(el: OlePptxElement): OleEmbedInfo {
-	const canDownload = Boolean(el.oleEmbeddedData);
 	return {
 		fileName: el.oleEmbeddedFileName ?? el.fileName,
 		displayName: getOleDisplayName(el),
 		readableSize: formatBytes(el.oleEmbeddedByteSize),
 		progId: el.oleProgId,
 		typeLabel: getOleTypeLabel(resolveOleType(el)),
-		canDownload,
-		canOpenInBrowser: canDownload && isBrowserOpenableDataUrl(el.oleEmbeddedData),
+		attachmentUrl: embeddedOleDataUrl(el.oleEmbeddedData),
 	};
 }
 
@@ -75,7 +72,6 @@ function stopPointer(e: React.PointerEvent | React.MouseEvent): void {
 }
 
 interface OleActionFooterProps {
-	el: OlePptxElement;
 	info: OleEmbedInfo;
 }
 
@@ -86,12 +82,12 @@ interface OleActionFooterProps {
  * / "Open", never "Edit".
  */
 function OleActionFooter({
-	el,
 	info,
 	showActions,
 }: OleActionFooterProps & { showActions: boolean }): React.ReactNode {
 	const { t } = useTranslation();
-	if (!showActions || !info.canDownload || !el.oleEmbeddedData) {
+	const data = info.attachmentUrl;
+	if (!showActions || data === undefined) {
 		return null;
 	}
 	const downloadName = info.fileName ?? 'embedded-object';
@@ -110,17 +106,17 @@ function OleActionFooter({
 			</span>
 			<span className='flex shrink-0 items-center gap-1'>
 				<a
-					href={el.oleEmbeddedData}
+					href={data}
 					download={downloadName}
 					className='rounded px-1.5 py-0.5 bg-white/15 hover:bg-white/25 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white'
 					title={`Download ${downloadName}`}
 				>
 					{t('pptx.ole.download')}
 				</a>
-				{info.canOpenInBrowser && el.oleEmbeddedData && (
+				{isBrowserOpenableDataUrl(data) && (
 					<button
 						type='button'
-						onClick={() => openUrlInNewTab(el.oleEmbeddedData as string)}
+						onClick={() => openUrlInNewTab(data)}
 						className='rounded px-1.5 py-0.5 bg-white/15 hover:bg-white/25 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white'
 						title={`Open ${downloadName} in a new tab`}
 					>
@@ -178,7 +174,7 @@ export function OleRenderer({
 					draggable={false}
 				/>
 				{renderOleBadge(oleType)}
-				<OleActionFooter el={el} info={info} showActions={showActions} />
+				<OleActionFooter info={info} showActions={showActions} />
 			</div>
 		);
 	}
@@ -207,7 +203,7 @@ export function OleRenderer({
 			<span className='mt-0.5 text-[10px] text-white/50 max-w-[90%] truncate'>
 				{info.readableSize ? `${label} · ${info.readableSize}` : label}
 			</span>
-			<OleActionFooter el={el} info={info} showActions={showActions} />
+			<OleActionFooter info={info} showActions={showActions} />
 		</div>
 	);
 }

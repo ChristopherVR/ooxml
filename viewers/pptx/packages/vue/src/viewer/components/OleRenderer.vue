@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+	embeddedOleDataUrl,
 	formatBytes,
 	getOleAriaLabel,
 	getOleBadgeLabel,
@@ -108,7 +109,7 @@ const previewSrc = computed<string | undefined>(() => safeImageSrc(ole.value?.pr
 const fileName = computed<string | undefined>(() => ole.value?.fileName);
 
 /** Recovered embedded payload data-URL, if core extracted one on load. */
-const embeddedData = computed<string | undefined>(() => ole.value?.oleEmbeddedData);
+const embeddedData = computed(() => embeddedOleDataUrl(ole.value?.oleEmbeddedData));
 
 /** Name to use for the download / info caption: embedded name wins, then the
  * OLE link file name, then a type-derived default. */
