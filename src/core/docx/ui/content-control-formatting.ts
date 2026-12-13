@@ -27,13 +27,26 @@ function sameHidden(doc: ProseMirrorNode, other: ProseMirrorNode, from: number, 
 	return same;
 }
 
-/** Whether an inline atom's `format` attribute changes only run formatting properties. */
+/** The keys Track Changes records a formatting change in (`trackRunFormatting`). */
+const FORMAT_REVISION_KEYS = new Set(['formatRevision', 'revision']);
+const formatChangeOrNone = (value: unknown): boolean =>
+	value === undefined || (value as { kind?: unknown } | null)?.kind === 'formatChange';
+
+/**
+ * Whether an inline atom's `format` attribute changes only run formatting properties, and the
+ * record of a tracked formatting change (none of another revision kind).
+ */
 function formatKeysOnly(node: ProseMirrorNode, value: unknown): boolean {
 	const parse = (format: unknown): Record<string, unknown> =>
 		typeof format === 'string' ? JSON.parse(format) : {};
 	const [old, next] = [parse(node.attrs.format), parse(value)];
 	return [...new Set([...Object.keys(old), ...Object.keys(next)])].every(
-		(key) => FORMAT_KEYS.has(key) || JSON.stringify(old[key]) === JSON.stringify(next[key]),
+		(key) =>
+			FORMAT_KEYS.has(key) ||
+			JSON.stringify(old[key]) === JSON.stringify(next[key]) ||
+			(FORMAT_REVISION_KEYS.has(key) &&
+				formatChangeOrNone(old[key]) &&
+				formatChangeOrNone(next[key])),
 	);
 }
 
