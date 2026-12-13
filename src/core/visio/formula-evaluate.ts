@@ -41,6 +41,23 @@ import type {
 	VisioFormulaValue,
 } from './formula';
 
+/** ShapeSheet uses rounded integer channel offsets, not a final rounded HSL hue. */
+function visioRgbHue(red: number, green: number, blue: number): number {
+	const highest = Math.max(red, green, blue);
+	const span = highest - Math.min(red, green, blue);
+	if (span === 0) return 0;
+	// Desktop Visio adds the upper half of the span before integer division, including odd spans.
+	const half = Math.ceil(span / 2);
+	const offset = (channel: number) => Math.floor(((highest - channel) * 40 + half) / span);
+	const hue =
+		highest === red
+			? offset(blue) - offset(green)
+			: highest === green
+				? 80 + offset(red) - offset(blue)
+				: 160 + offset(green) - offset(red);
+	return (hue + 240) % 240;
+}
+
 const MAX_REPEATED_TEXT_UNITS = 8192;
 // Desktop Visio 16 gives the same results for supported year-first dates and ASCII clocks.
 const VERIFIED_DATE_TIME_LCIDS = new Set([0, 1031, 1033, 1041, 1043, 2057, 3081]);
@@ -269,6 +286,12 @@ export function evaluateVisioFormula(
 					return formulaFailure('unsupported', 'RGB channels must be integers from 0 to 255');
 				return value;
 			});
+			if (name === 'HUE') {
+				return {
+					value: visioRgbHue(components[0]!, components[1]!, components[2]!),
+					unit: 'scalar',
+				};
+			}
 			if (name === 'SAT' || name === 'LUM') {
 				const darkest = Math.min(...components);
 				const lightest = Math.max(...components);

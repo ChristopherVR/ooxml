@@ -8,7 +8,7 @@ import { mathFormulaFunctions } from './formula-math-functions';
 import { formulaFailure, formulaLimit, parseVisioFormula } from './formula';
 import type { VisioFormulaAst, VisioFormulaLimits, VisioFormulaReference } from './formula';
 
-export const explicitRgbReaders = ['RED', 'GREEN', 'BLUE', 'SAT', 'LUM'];
+export const explicitRgbReaders = ['RED', 'GREEN', 'BLUE', 'SAT', 'LUM', 'HUE'];
 
 export function directRgbArgument(node: VisioFormulaAst | undefined) {
 	if (node?.kind !== 'call' || node.args.length !== 1 || !explicitRgbReaders.includes(node.name))

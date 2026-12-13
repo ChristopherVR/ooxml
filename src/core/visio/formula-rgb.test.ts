@@ -111,11 +111,49 @@ describe('saturation and luminosity of an explicit ShapeSheet RGB color', () => 
 	});
 });
 
-it('refreshes native saturation and luminosity caches without changing the RGB formula or palette', async () => {
+describe('hue of an explicit ShapeSheet RGB color', () => {
+	it.each([
+		[255, 0, 0, 0],
+		[0, 255, 0, 80],
+		[0, 0, 255, 160],
+		[255, 255, 0, 40],
+		[0, 255, 255, 120],
+		[255, 0, 255, 200],
+		[130, 130, 130, 0],
+		[255, 0, 1, 0],
+		[255, 0, 5, 239],
+		[0, 80, 1, 80],
+		[1, 0, 80, 160],
+		[17, 89, 132, 135],
+		[2, 5, 4, 106],
+		[58, 94, 27, 62],
+		[98, 137, 118, 100],
+		[175, 150, 106, 25],
+	])('RGB(%s,%s,%s) returns desktop Visio hue %s', (r, g, b, expected) => {
+		const formula = 'HUE(RGB(' + [r, g, b].join(',') + '))';
+		expect(evaluateVisioFormula(formula, resolve)).toEqual({ value: expected, unit: 'scalar' });
+		expect(analyzeVisioFormula(formula).unsupportedFunctions).toEqual([]);
+	});
+
+	it('tracks RGB input dependencies without guessing the palette or other colors', () => {
+		const formula = 'HUE(RGB(INT(Width/1IN)*30,25,160))';
+		expect(analyzeVisioFormula(formula).references).toEqual([{ cell: 'Width' }]);
+		for (const input of ['7', 'FillForegnd', 'HSL(10,20,30)']) {
+			expect(() => evaluateVisioFormula('HUE(' + input + ')', resolve)).toThrow(/explicit RGB/);
+		}
+		for (const input of ['RGB(-1,0,0)', 'RGB(0,256,0)', 'RGB(0,0,2.5)', 'RGB(Width,0,0)']) {
+			expect(() => evaluateVisioFormula('HUE(' + input + ')', resolve)).toThrow(/integers/);
+		}
+	});
+});
+
+it('refreshes native hue, saturation and luminosity caches without changing the RGB formula or palette', async () => {
 	const path = 'visio/pages/page1.xml';
 	const rows = [
 		['Saturation', 'SAT(RGB((Width/1IN)*35,32,125))', 142, 177],
 		['Luminosity', 'LUM(RGB((Width/1IN)*35,32,125))', 74, 114],
+		['Hue', 'HUE(RGB(INT(Width/1IN)*30,25,160))', 179, 205],
+		['HueWrap', 'HUE(RGB(255,0,IF(Width>4IN,18,1)))', 0, 237],
 	] as const;
 	const user =
 		'<Section N="User">' +
