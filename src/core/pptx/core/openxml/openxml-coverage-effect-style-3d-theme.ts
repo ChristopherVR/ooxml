@@ -12,9 +12,9 @@ function assign(ids: readonly string[], facets: OpenXmlCoverageFacets): void {
 assign(['drawing:simpleType:ST_TileFlipMode', 'drawing:simpleType:ST_RectAlignment'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: "Tile flip mode (none/x/y/xy) and rectangle alignment enumerations are validated and parsed to typed values. A dirty save of a native deck writes a picture tile's flip and alignment back as authored.",
+	edit: 'partial',
+	serialize: 'partial',
+	note: "Tile flip mode (none/x/y/xy) and rectangle alignment enumerations are validated and parsed to typed values. A dirty save of a native deck writes a picture tile's flip and alignment back as authored. A new picture fill's tile writes the flip and alignment it is given and reloads with them; a loaded picture keeps its authored tile rather than being rewritten from the typed values, so edit and serialize are partial.",
 	evidence: [
 		DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
@@ -28,6 +28,11 @@ assign(['drawing:simpleType:ST_TileFlipMode', 'drawing:simpleType:ST_RectAlignme
 				'should parse tile alignment',
 			],
 			['parse'],
+		),
+		testEvidence(
+			'src/core/core/runtime/save-picture-fill.test.ts',
+			['writes a tile with every attribute given'],
+			['edit', 'serialize'],
 		),
 	],
 });

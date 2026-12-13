@@ -256,9 +256,9 @@ assign(
 	{
 		parse: 'native',
 		preserve: 'native',
-		edit: 'unassessed',
-		serialize: 'unassessed',
-		note: 'Stretch fillRect (including negative insets) and tile placement parse into typed fields and are read by shared rendering. Per the picture/table audit, neither is independently re-serialized from those typed fields on save and no binding exposes them as editable, so edit/serialize are left unassessed rather than a fabricated grade; an authored value survives only because save mutates the preserved raw XML in place.',
+		edit: 'partial',
+		serialize: 'partial',
+		note: 'Stretch fillRect (including negative insets) and tile placement parse into typed fields and are read by shared rendering. A new picture, or a shape newly filled with a picture, writes its tile (offset, scale, flip, alignment) or its stretch rectangle from those typed fields (save-picture-fill.ts) and reloads with the same values. A loaded picture or picture fill keeps its authored a:blipFill instead of being rewritten from the typed fields, so changing them there is not saved: edit and serialize are partial.',
 		evidence: [
 			testEvidence(
 				'src/core/core/runtime/PptxHandlerRuntimeGeometryParsing.test.ts',
@@ -267,6 +267,16 @@ assign(
 					'keeps a:srcRect and a:stretch/a:fillRect as independent axes',
 				],
 				['parse', 'preserve'],
+			),
+			testEvidence(
+				'src/core/core/runtime/save-picture-fill.test.ts',
+				[
+					'writes a tile with every attribute given',
+					'writes stretch insets, negative ones included',
+					'tiles a picture',
+					'stretches a picture into an inset rectangle',
+				],
+				['edit', 'serialize'],
 			),
 		],
 	},
