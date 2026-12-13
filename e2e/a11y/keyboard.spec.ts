@@ -6,9 +6,66 @@
 import { SUITE, type SuiteProduct } from './support/contracts';
 import { dialogRun, focusStop, regionCycle, tabCycle } from './support/keyboard';
 import { gate } from './support/known';
-import { expect, openSurface, test } from './support/suite';
+import { expect, openHome, openSurface, test } from './support/suite';
 
 test.use({ viewport: { width: 1440, height: 900 } });
+
+test.describe('Office popup keyboard exit', () => {
+	test.beforeEach(async ({ page }) => {
+		await openHome(page);
+		await expect(page.locator('html[data-boot]')).toHaveCount(0);
+		await page.locator('#create-row [data-create="docx"]').click();
+		await expect(page.getByRole('tab', { name: /Document 1\.docx/u })).toBeVisible();
+		await expect(page.locator('#status')).toHaveText(/^(?:Ready|Local|Saved)/u);
+	});
+
+	test('Tab closes document More actions and advances outside the popup', async ({ page }) => {
+		const trigger = page.getByRole('button', { name: 'More actions', exact: true });
+		const menu = page.locator('#actions-menu');
+		await trigger.focus();
+		const here = await focusStop(page, SUITE.docx);
+		await page.keyboard.press('Tab');
+		const next = await focusStop(page, SUITE.docx);
+		expect(next.key).not.toBe(here.key);
+
+		await trigger.focus();
+		await page.keyboard.press('Enter');
+		const items = menu.locator('button:not(:disabled)');
+		await expect(items.first()).toBeFocused();
+		await page.keyboard.press('ArrowDown');
+		await expect(items.nth(1)).toBeFocused();
+
+		await page.keyboard.press('Tab');
+		await expect(menu).toBeHidden();
+		await expect.poll(async () => (await focusStop(page, SUITE.docx)).key).toBe(next.key);
+	});
+
+	test('Shift+Tab closes a Home file popup and backs up outside the menu', async ({ page }) => {
+		await page.locator('#tabs').getByRole('tab', { name: 'Home', exact: true }).click();
+		const trigger = page.getByRole('button', { name: 'File actions: Document 1.docx' });
+		const menu = page.locator('.workspace-context-menu');
+		await trigger.focus();
+		await page.keyboard.press('Enter');
+		const items = menu.locator('button:not(:disabled)');
+		await expect(items.first()).toBeFocused();
+		await page.keyboard.press('ArrowDown');
+		await expect(items.nth(1)).toBeFocused();
+
+		await page.keyboard.press('Shift+Tab');
+		await expect(menu).toBeHidden();
+		await expect(
+			page.getByRole('button', { name: 'Download Document 1.docx', exact: true }),
+		).toBeFocused();
+		await expect(page.getByRole('tab', { name: /Document 1\.docx/u })).toBeVisible();
+
+		await trigger.focus();
+		await page.keyboard.press('Enter');
+		await expect(items.first()).toBeFocused();
+		await page.keyboard.press('Escape');
+		await expect(menu).toBeHidden();
+		await expect(trigger).toBeFocused();
+	});
+});
 
 const unsaved = (page: import('@playwright/test').Page) =>
 	page.evaluate(() =>

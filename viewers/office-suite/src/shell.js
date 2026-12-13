@@ -87,7 +87,10 @@ export function mountShell(state) {
 function mountMoreMenu() {
 	const menu = $('actions-menu');
 	const more = $('actions-more');
-	menuArrowKeys(menu);
+	menuArrowKeys(menu, () => {
+		menu.hidePopover();
+		more.focus({ preventScroll: true });
+	});
 	// Escape or a choice hands focus back to the More button, as the other suite menus do.
 	menu.addEventListener('toggle', (event) => {
 		if (event.newState === 'closed' && menu.contains(document.activeElement))

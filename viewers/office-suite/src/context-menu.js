@@ -32,13 +32,19 @@ export function contextMenu(event, items) {
 	}
 	const source =
 		event.currentTarget instanceof HTMLElement ? event.currentTarget : document.activeElement;
+	const opener = event.target.closest('button') ?? document.activeElement;
+	let tabbingOut = false;
 	menu.addEventListener('toggle', (e) => {
 		if (e.newState === 'closed') {
 			menu.remove();
-			if (source?.isConnected) source.focus({ preventScroll: true });
+			if (!tabbingOut && source?.isConnected) source.focus({ preventScroll: true });
 		}
 	});
-	menuArrowKeys(menu);
+	menuArrowKeys(menu, () => {
+		tabbingOut = true;
+		menu.hidePopover();
+		if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+	});
 	document.body.append(menu);
 	menu.showPopover();
 	const anchor = event.target.getBoundingClientRect();
@@ -49,9 +55,13 @@ export function contextMenu(event, items) {
 	menu.querySelector('button:not(:disabled)')?.focus();
 }
 
-/** Up and Down move through a menu's enabled buttons (wrapping), Home and End jump to the ends. */
-export function menuArrowKeys(menu) {
+/** Arrows move inside the menu; Tab closes it without canceling normal browser focus movement. */
+export function menuArrowKeys(menu, leaveByTab) {
 	menu.addEventListener('keydown', (e) => {
+		if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+			leaveByTab();
+			return;
+		}
 		const buttons = [...menu.querySelectorAll('button:not(:disabled)')];
 		const index = buttons.indexOf(document.activeElement);
 		if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
