@@ -25,6 +25,7 @@ import {
 	textInput,
 } from './fields';
 import { showDialog } from './frame';
+import { referenceListShown, referenceTyped } from './reference-style';
 
 const cellText = (value: unknown): string =>
 	value === null || value === undefined
@@ -71,7 +72,7 @@ export function openTextToColumns(ctx: EditorContext): Promise<number | undefine
 	);
 	const breaks = textInput(ctx);
 	breaks.placeholder = '5, 12';
-	const destination = textInput(ctx, formatAddress(r.start));
+	const destination = textInput(ctx, referenceListShown(ctx, [formatAddress(r.start)], ''));
 	const preview = el(ctx, 'div', 'xve-results');
 	preview.setAttribute('aria-label', ctx.t('Data preview'));
 	const options = (): SplitOptions => ({
@@ -164,7 +165,7 @@ export function openTextToColumns(ctx: EditorContext): Promise<number | undefine
 		opened: () => kind.inputs[0]?.focus(),
 		submit: () => {
 			const dest: CellAddress | undefined = parseAddress(
-				destination.value.trim().replace(/^=/, '').replace(/^.*!/, ''),
+				referenceTyped(ctx, destination.value).replace(/^.*!/, '').replaceAll('$', ''),
 			);
 			if (!dest) {
 				ctx.toast(ctx.t('The reference is not valid.'), 'warning');

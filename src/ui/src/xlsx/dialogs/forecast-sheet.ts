@@ -22,6 +22,7 @@ import {
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, field, fieldset, numberInput, radios, row, select, textInput } from './fields';
 import { showDialog } from './frame';
+import { referenceShown, referenceTyped } from './reference-style';
 
 /** A range typed in the dialog (`$A$1:$A$10`, optionally with a sheet prefix). */
 function readRange(text: string): CellRange | undefined {
@@ -68,8 +69,8 @@ export function openForecastSheet(ctx: EditorContext): Promise<number | undefine
 	const t = target(ctx);
 	if (!t) return Promise.resolve(undefined);
 	const guess = suggestedRanges(regionOf(t));
-	const timeline = textInput(ctx, guess ? addressOf(guess.timeline) : '');
-	const values = textInput(ctx, guess ? addressOf(guess.values) : '');
+	const timeline = textInput(ctx, guess ? referenceShown(ctx, addressOf(guess.timeline)) : '');
+	const values = textInput(ctx, guess ? referenceShown(ctx, addressOf(guess.values)) : '');
 	const date1904 = Boolean(t.workbook.date1904);
 	const suggestion = guess
 		? suggestForecastEnd(t.session, { sheet: t.sheet, ...guess })
@@ -141,8 +142,8 @@ export function openForecastSheet(ctx: EditorContext): Promise<number | undefine
 		],
 		opened: () => end.focus(),
 		submit: () => {
-			const timelineRange = readRange(timeline.value);
-			const valuesRange = readRange(values.value);
+			const timelineRange = readRange(referenceTyped(ctx, timeline.value));
+			const valuesRange = readRange(referenceTyped(ctx, values.value));
 			if (!timelineRange || !valuesRange) {
 				ctx.toast(ctx.t('Reference is not valid.'), 'warning');
 				(timelineRange ? values : timeline).focus();

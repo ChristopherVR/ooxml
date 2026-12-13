@@ -26,6 +26,7 @@ import {
 	pivotValueControls,
 	PIVOT_AGGREGATE_OPTIONS,
 } from './pivot-values';
+import { referenceListShown, referenceTyped, usesR1C1 } from './reference-style';
 
 /** The Values placement choice of a report: 'first', 'last', 'between' or the fields before it. */
 function placementValue(pivot: PivotTable): string {
@@ -43,6 +44,15 @@ function placementValue(pivot: PivotTable): string {
 const positionOf = (value: string): PivotValuesPosition =>
 	value === 'first' || value === 'last' || value === 'between' ? value : Number(value);
 
+/** A source as the field shows it: a table name as is, a range in R1C1 when that style is on. */
+function sourceShown(ctx: EditorContext, text: string): string {
+	return /[:!]/.test(text) ? referenceListShown(ctx, [text], '') : text;
+}
+
+/** A typed source back in A1, R1C1 references read from the active cell. */
+function sourceTyped(ctx: EditorContext, text: string): string {
+	return usesR1C1(ctx) ? referenceTyped(ctx, text) : text;
+}
 export type PivotDialogMode =
 	| { kind: 'table' }
 	| {
@@ -63,12 +73,21 @@ export function openPivotTable(
 	const pivot = settings ? (binding?.pivot ?? pivotTableAt(t.ws, t.active)) : undefined;
 	if (settings && !pivot) return Promise.resolve(undefined);
 	const chart = mode.kind === 'chart';
-	const source = textInput(ctx, pivot?.source ?? (chart ? mode.source : formatRange(t.range)));
+	const source = textInput(
+		ctx,
+		sourceShown(ctx, pivot?.source ?? (chart ? mode.source : formatRange(t.range))),
+	);
 	const destination = textInput(
 		ctx,
-		formatAddress(
-			pivot?.location.start ??
-				(chart ? { row: 2, col: 0 } : { row: t.range.start.row, col: t.range.end.col + 2 }),
+		referenceListShown(
+			ctx,
+			[
+				formatAddress(
+					pivot?.location.start ??
+						(chart ? { row: 2, col: 0 } : { row: t.range.start.row, col: t.range.end.col + 2 }),
+				),
+			],
+			'',
 		),
 	);
 	source.disabled = settings;
@@ -168,7 +187,8 @@ export function openPivotTable(
 	const loadFields = () => {
 		let fields: string[];
 		try {
-			const data = pivot ?? pivotPageSourceData(t.workbook, t.sheet, source.value);
+			const data =
+				pivot ?? pivotPageSourceData(t.workbook, t.sheet, sourceTyped(ctx, source.value));
 			fields = data.fields;
 			pageData = pivot ?? data;
 		} catch {
@@ -354,10 +374,14 @@ export function openPivotTable(
 				)
 					t.session.updatePivotTable(sheet, pivot.name, { ...options, pageFilter });
 			} else {
-				const at = parseAddress(destination.value.trim().replaceAll('$', ''));
+				const at = parseAddress(referenceTyped(ctx, destination.value).replaceAll('$', ''));
 				if (!at) throw new Error('The reference is not valid.');
 				// A new report is captioned in the editor's language, as Excel does in its UI language.
-				const insertion = { ...options, source: source.value, locale: ctx.locale() };
+				const insertion = {
+					...options,
+					source: sourceTyped(ctx, source.value),
+					locale: ctx.locale(),
+				};
 				if (chart) mode.create(at, insertion);
 				else {
 					t.session.createPivotTable(t.sheet, at, insertion);

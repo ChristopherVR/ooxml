@@ -11,6 +11,7 @@ import { target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { field, text, textInput } from './fields';
 import { showDialog } from './frame';
+import { referenceListShown, referenceTyped, usesR1C1 } from './reference-style';
 
 /** Parses a typed number the way the dialog fields accept it (blank or text is NaN). */
 const toNumber = (input: string): number => {
@@ -27,7 +28,7 @@ interface GoalSeekOutcome {
 export async function openGoalSeek(ctx: EditorContext): Promise<boolean | undefined> {
 	const t = target(ctx);
 	if (!t) return undefined;
-	const setCell = textInput(ctx, formatAddress(t.active));
+	const setCell = textInput(ctx, referenceListShown(ctx, [formatAddress(t.active)], ''));
 	const goal = textInput(ctx);
 	const changing = textInput(ctx);
 	const outcome = await showDialog<GoalSeekOutcome>(ctx, {
@@ -40,13 +41,14 @@ export async function openGoalSeek(ctx: EditorContext): Promise<boolean | undefi
 		],
 		opened: () => goal.focus(),
 		submit: () => {
-			const set = parseInputCell(t.ws, setCell.value);
+			const typed = (text: string): string => (usesR1C1(ctx) ? referenceTyped(ctx, text) : text);
+			const set = parseInputCell(t.ws, typed(setCell.value));
 			if (!set) {
 				ctx.toast(ctx.t('Reference is not valid.'), 'warning');
 				setCell.focus();
 				return undefined;
 			}
-			const by = parseInputCell(t.ws, changing.value);
+			const by = parseInputCell(t.ws, typed(changing.value));
 			if (!by) {
 				ctx.toast(ctx.t('Reference is not valid.'), 'warning');
 				changing.focus();
@@ -103,10 +105,11 @@ export function openDataTable(ctx: EditorContext): Promise<boolean | undefined> 
 		],
 		opened: () => rowInput.focus(),
 		submit: () => {
+			const typed = (text: string): string => (usesR1C1(ctx) ? referenceTyped(ctx, text) : text);
 			t.session.createDataTable(t.sheet, {
 				range: t.range,
-				...(rowInput.value.trim() ? { rowInput: rowInput.value } : {}),
-				...(colInput.value.trim() ? { colInput: colInput.value } : {}),
+				...(rowInput.value.trim() ? { rowInput: typed(rowInput.value) } : {}),
+				...(colInput.value.trim() ? { colInput: typed(colInput.value) } : {}),
 			});
 			return true;
 		},

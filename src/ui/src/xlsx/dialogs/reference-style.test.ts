@@ -8,6 +8,7 @@ import {
 	dialogEl,
 	inputByLabel,
 	setValue,
+	waitForDialog,
 } from '../commands/test-support';
 import { registerNavigationDialogs } from './register-navigation';
 import { registerRuleDialogs } from './register-rules';
@@ -299,5 +300,90 @@ describe('more range fields in R1C1', () => {
 		setValue(input, 'Sheet1!R[1]C');
 		clickButton(dialog, 'Add');
 		expect(auditState(ctx).watches).toMatchObject([{ sheet: 0, row: 2, col: 1 }]);
+	});
+
+	it('shows and reads the PivotTable source and destination', async () => {
+		const ctx = setup('A1:B3');
+		const s = ctx.session()!;
+		s.setRangeValues(0, { row: 0, col: 0 }, [
+			['Item', 'Qty'],
+			['a', 1],
+			['b', 2],
+		]);
+		const done = ctx.dialogs.open('create-pivot-table');
+		const dialog = await waitForDialog(ctx, 'create-pivot-table');
+		expect(inputByLabel(dialog, 'Source Range:').value).toBe('R1C1:R3C2');
+		expect(inputByLabel(dialog, 'Destination Cell:').value).toBe('R1C4');
+		setValue(inputByLabel(dialog, 'Destination Cell:'), 'R[5]C[5]');
+		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Value Field:'), 'Qty');
+		clickButton(dialog, 'OK');
+		await done;
+		const pivot = ctx.workbook()!.sheets[0]!.pivotTables![0]!;
+		expect(pivot.source).toBe('Sheet1!A1:B3');
+		expect(pivot.location.start).toEqual({ row: 5, col: 5 });
+	});
+
+	it('shows and reads Goal Seek cells', async () => {
+		const ctx = setup('A2');
+		const s = ctx.session()!;
+		s.setCellValue(0, 0, 0, 2);
+		s.setCellInput(0, 1, 0, '=A1*3+4');
+		const done = ctx.dialogs.open('goal-seek');
+		const dialog = dialogEl(ctx, 'goal-seek');
+		expect(inputByLabel(dialog, 'Set cell:').value).toBe('R2C1');
+		setValue(inputByLabel(dialog, 'To value:'), '25');
+		setValue(inputByLabel(dialog, 'By changing cell:'), 'R[-1]C');
+		clickButton(dialog, 'OK');
+		const status = await vi.waitFor(() => dialogEl(ctx, 'goal-seek-status'));
+		clickButton(status, 'OK');
+		expect(await done).toBe(true);
+		expect(value(ctx, 0, 0) as number).toBeCloseTo(7, 3);
+	});
+
+	it('reads Data Table input cells', async () => {
+		const ctx = setup('B1:C3');
+		const s = ctx.session()!;
+		s.setCellValue(0, 0, 0, 3);
+		s.setCellInput(0, 0, 2, '=A1*10');
+		[1, 2].forEach((n, i) => s.setCellValue(0, 1 + i, 1, n));
+		const done = ctx.dialogs.open('data-table');
+		const dialog = dialogEl(ctx, 'data-table');
+		setValue(inputByLabel(dialog, 'Column input cell:'), 'R1C1');
+		clickButton(dialog, 'OK');
+		expect(await done).toBe(true);
+		expect(value(ctx, 1, 2)).toBe(10);
+		expect(value(ctx, 2, 2)).toBe(20);
+	});
+
+	it('shows and reads the Text to Columns destination', async () => {
+		const ctx = setup('A1:A2');
+		ctx.session()!.setRangeValues(0, { row: 0, col: 0 }, [['x,1'], ['y,2']]);
+		const done = ctx.dialogs.open('text-to-columns');
+		const dialog = dialogEl(ctx, 'text-to-columns');
+		expect(inputByLabel(dialog, 'Destination:').value).toBe('R1C1');
+		inputByLabel(dialog, 'Comma').click();
+		setValue(inputByLabel(dialog, 'Destination:'), 'RC[3]');
+		clickButton(dialog, 'OK');
+		await done;
+		expect([value(ctx, 0, 3), value(ctx, 0, 4), value(ctx, 1, 3)]).toEqual(['x', 1, 'y']);
+	});
+
+	it('shows and reads the Forecast Sheet ranges', async () => {
+		const ctx = setup('A1:B9');
+		const s = ctx.session()!;
+		s.setCellValue(0, 0, 0, 'Day');
+		s.setCellValue(0, 0, 1, 'Sales');
+		for (let i = 1; i <= 8; i++) {
+			s.setCellValue(0, i, 0, i);
+			s.setCellValue(0, i, 1, 10 + 4 * i);
+		}
+		const done = ctx.dialogs.open('forecast-sheet');
+		const dialog = dialogEl(ctx, 'forecast-sheet');
+		expect(inputByLabel(dialog, 'Timeline range:').value).toBe('R1C1:R9C1');
+		expect(inputByLabel(dialog, 'Values range:').value).toBe('R1C2:R9C2');
+		setValue(inputByLabel(dialog, 'Values range:'), 'R1C[1]:R9C[1]');
+		clickButton(dialog, 'OK');
+		expect(await done).toBe(1);
+		expect(ctx.workbook()!.sheets).toHaveLength(2);
 	});
 });

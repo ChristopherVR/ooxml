@@ -311,14 +311,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** R1C1 reference style is available in File > Options > Formulas. The editor
       displays and accepts relative, mixed and absolute references, numbers column headings,
       and saves the setting in `calcPr refMode`. SpreadsheetML formulas use A1 as specified.
-- [ ] **P2** Excel applies the reference style in additional formula and range dialogs.
-      The editor covers cell editing, the formula bar, Show Formulas, the Name Box, Go To, New
-      Name and the Name Manager's Refers To, the formula rule, cell value operands and value
-      scale formula thresholds of conditional formatting, the Data Validation formulas, Page
-      Setup's print area and print titles, and the Consolidate, Advanced Filter and Create Table
-      ranges, conditional formatting's Applies To, Resize Table, sparkline data and locations,
-      Scenario changing cells and Add Watch (`src/ui/src/xlsx/dialogs/reference-style.ts`).
-      Still A1 only: the PivotTable source and destination.
+- [x] **P2** Excel applies the reference style in additional formula and range dialogs.
+      Besides cell editing, the formula bar, Show Formulas, the Name Box and Go To, the formula
+      and range fields of dialogs show and read R1C1 (relative references from the active cell,
+      or a rule's top left cell): New Name and the Name Manager, conditional formatting rules,
+      operands, value scale thresholds and Applies To, Data Validation, Page Setup's print area
+      and titles, Consolidate, Advanced Filter, Create Table, Resize Table, Create Sparklines,
+      Scenario changing cells, Add Watch, PivotTable source and destination, Goal Seek, Data
+      Table, Text to Columns and Forecast Sheet (`src/ui/src/xlsx/dialogs/reference-style.ts`).
+- [ ] **P3** Check whether Excel shows Insert Hyperlink's "Type the cell reference" in R1C1;
+      the editor keeps it in A1.
 - [x] **P1** Export a workbook to PDF in Node with selectable text, shared print pagination,
       worksheet selection, repeated titles, headers and footers, and vector charts and shapes
       (`ooxml-core/xlsx/pdf-export`, #487).
