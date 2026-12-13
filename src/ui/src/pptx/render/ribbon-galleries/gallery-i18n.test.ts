@@ -93,6 +93,7 @@ const ELEMENT_FOR: Record<RibbonGalleryId, PptxElement | null> = {
 	tableAlignBottom: table,
 	tableTextDirection: table,
 	tableCellMargins: table,
+	tableBorders: table,
 	tableSize: table,
 	tableArrange: table,
 	chartStyles: chart,

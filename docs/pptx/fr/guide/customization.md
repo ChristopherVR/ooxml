@@ -1281,6 +1281,7 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `pictureFormat.arrange.rotateLeft`                | Rotation à gauche de 90°                                                                   |
 | `pictureFormat.arrange.selectionPane`             | Volet Sélection                                                                            |
 | `tableDesign.tableStyles.gallery`                 | Galerie Styles de tableau                                                                  |
+| `tableDesign.tableStyles.borders`                 | Bordures                                                                                   |
 | `tableLayout.table.select`                        | Sélectionner                                                                               |
 | `tableLayout.table.viewGridlines`                 | Afficher le quadrillage                                                                    |
 | `tableLayout.rowsColumns.deleteRows`              | Supprimer les lignes                                                                       |

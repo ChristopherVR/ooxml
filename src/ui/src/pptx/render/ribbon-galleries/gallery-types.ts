@@ -62,6 +62,7 @@ export type RibbonGalleryId =
 	| 'tableAlignMiddle'
 	| 'tableAlignBottom'
 	| 'tableTextDirection'
+	| 'tableBorders'
 	| 'tableCellMargins'
 	| 'tableSize'
 	| 'tableArrange'

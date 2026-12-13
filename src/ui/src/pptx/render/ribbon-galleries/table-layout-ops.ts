@@ -272,3 +272,31 @@ export function styleCells(
 		})),
 	});
 }
+
+/**
+ * Restyle cells one by one: `restyle` returns a cell's new style, or `undefined` to leave the
+ * cell as it is. For edits whose patch depends on where the cell sits, such as borders.
+ */
+export function mapCellStyles(
+	element: TablePptxElement,
+	restyle: (
+		row: number,
+		column: number,
+		style: PptxTableCellStyle | undefined,
+	) => PptxTableCellStyle | undefined,
+): RibbonGalleryApplyResult | null {
+	const data = element.tableData;
+	if (!data) {
+		return null;
+	}
+	return dataResult(element, {
+		...data,
+		rows: data.rows.map((row, r) => ({
+			...row,
+			cells: row.cells.map((cell, c) => {
+				const style = restyle(r, c, cell.style);
+				return style ? { ...cell, style } : cell;
+			}),
+		})),
+	});
+}

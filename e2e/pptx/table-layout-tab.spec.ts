@@ -82,6 +82,26 @@ test('Cell Margins sets the padding of the selected cell', async ({ page }) => {
 	await expect.poll(async () => Number.parseFloat(await padding())).toBeGreaterThan(0);
 });
 
+test('Table Design > Borders draws and removes the lines of the selected cell', async ({
+	page,
+}) => {
+	await loadDeck(page, fixture('table-styling.pptx'));
+	await selectTableCell(page, cellAt(page, 1, 1));
+	await page.locator('[data-ribbon-contextual-tab="tableDesign"]').first().click();
+	const width = () =>
+		cellAt(page, 1, 1).evaluate((cell) => Number.parseFloat(getComputedStyle(cell).borderTopWidth));
+	const pick = async (border: string) => {
+		await command(page, 'tableDesign.tableStyles.borders').click();
+		await page
+			.locator(`[data-ribbon-gallery-popup] [data-gallery-item="${border}"]:visible`)
+			.click();
+	};
+	await pick('noBorder');
+	await expect.poll(width).toBe(0);
+	await pick('topBorder');
+	await expect.poll(width).toBeGreaterThan(0);
+});
+
 test('Table Size and Select stay disabled with a reason', async ({ page }) => {
 	await openTableLayout(page);
 	for (const id of ['tableLayout.tableSize.size', 'tableLayout.table.select']) {

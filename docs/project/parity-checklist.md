@@ -3728,8 +3728,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Convert (to shapes) are enabled and wired across all five bindings
       (`ribbon-galleries/smartart-commands.ts`, `smartart-layout.ts`, `smartart-commands.test.ts`
       and per-binding ribbon gallery regressions).
-- [ ] **P2** Table Design lacks Shading, Borders, Effects and Draw Borders; Table Layout's Select,
+- [ ] **P2** Table Design lacks Shading, Effects and Draw Borders; Table Layout's Select,
       View Gridlines, Table Size and Arrange are disabled.
+- [x] **P2** Table Design > Borders offers PowerPoint's twelve choices (No Border, All, Outside,
+      Inside, Top, Bottom, Left, Right, Inside Horizontal, Inside Vertical, Diagonal Down and Up)
+      on the selected cell range or the whole table; an outside edge is also written on the
+      neighbouring cell (`ribbon-galleries/table-borders-gallery.ts`,
+      `table-borders-gallery.test.ts`, `e2e/pptx/table-layout-tab.spec.ts`). Saving now drops a
+      diagonal that No Border removed (`table-cell-borders-edit.test.ts`).
+- [ ] **P3** Table Design > Borders draws a solid 1 pt black line because the Draw Borders pen
+      (style, weight, colour) does not exist yet, picking an edge that is already drawn does not
+      remove it as PowerPoint does, and the choices show as tiles with names rather than
+      PowerPoint's labelled list.
 - [x] **P2** Table Layout > Cell Margins is a drop-down with Normal, None, Narrow and Wide on the
       selected cells or the whole table (`ribbon-galleries/table-cell-margins-gallery.ts`,
       `table-layout-commands.test.ts`, `e2e/pptx/table-layout-tab.spec.ts`). Normal clears the
