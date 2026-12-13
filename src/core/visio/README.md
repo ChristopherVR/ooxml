@@ -159,6 +159,7 @@ Numeric ShapeSheet interpretation uses a bounded AST, never JavaScript evaluatio
 - Native dimensional SIGN results carry units even when returning -1, 0, or 1. Recalculating dimensional SIGN with negative fuzz is not supported.
 - Native four-argument STRSAMEEX supports explicit invariant locale (0) for printable ASCII and its full-width counterparts, with exact, ignore-case, ignore-width, or both flags. Other locales, scripts, and flag combinations are not inferred.
 - HASCATEGORY follows a proven local constant category list on a plain top-level shape. It compares one unpadded printable ASCII tag case-sensitively, trimming spaces around list entries. Computed lists, broader queries, and inherited shape context are not guessed.
+- [INDEX](https://learn.microsoft.com/en-us/office/client-developer/visio/index-function) has an optional text delimiter with signed 32-bit indexes, including exact multi-character delimiters and empty entries. Omitting the delimiter or passing empty text uses a semicolon. The fourth fallback argument is not evaluated.
 - Limits: 8,192 formula characters, 1,024 AST nodes, depth 64, the indexed cells above (at least 100,000), 10,000 affected cells and 100,000 evaluation steps per recalculation; master proof construction 100,000 steps and 10,000 bindings, traversal 100,000 steps at depth 64; move preparation 100,000 work units. These are cooperative bounds within the package deadline.
 
 ### Exclusions and next expansions

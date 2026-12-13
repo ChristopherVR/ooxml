@@ -309,10 +309,19 @@ export function evaluateFormulaText(
 			unit(args[3]),
 		);
 	}
-	// INDEX(i, list): the zero-based item, or an empty string when there is none.
-	arity(2);
+	// INDEX(i, list[, delimiter]): the zero-based item, or empty if not present.
+	arity(2, 3);
 	const index = integer(context, args[0]!, name);
-	const items = text(args[1], name).split(LIST_SEPARATOR);
+	if (args.length === 3 && (index < -0x8000_0000 || index > 0x7fff_ffff))
+		return unsupported('INDEX with a delimiter requires a signed 32-bit index');
+	const list = text(args[1], name);
+	const separator = args[2];
+	let delimiter = LIST_SEPARATOR;
+	if (hasArgument(separator)) {
+		if (!isFormulaTextValue(separator)) return unsupported('INDEX requires a text delimiter');
+		delimiter = text(separator, name) || LIST_SEPARATOR;
+	}
+	const items = list.split(delimiter);
 	return index >= 0 && index < items.length ? items[index]! : '';
 }
 

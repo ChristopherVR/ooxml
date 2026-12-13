@@ -434,6 +434,26 @@ describe('numeric formula cache transactions', () => {
 		expect(resized.diagnostics.map(({ code }) => code)).toContain('FORMULA_STALE');
 	});
 
+	it('refreshes custom-delimiter INDEX caches on resize without changing the formulas', async () => {
+		const text = 'LEN(INDEX(INT(Width/(3IN))-1,"red|blues","|"))';
+		const numeric = 'INT(INDEX(INT(Width/(3IN))-1,"12::345","::"))';
+		const escape = (formula: string) => formula.replaceAll('"', '&quot;');
+		const original = await source(
+			'',
+			user('Selected', 3, escape(text)) + user('Code', 12, escape(numeric)),
+		);
+		const resized = await editVsdx(original, [{ ...resize, width: 6, height: 4 }]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect(resized.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		const updated = (await caches(resized.bytes)).formulas;
+		expect(updated.get(text)).toBe('5');
+		expect(updated.get(numeric)).toBe('345');
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const reverted = (await caches(restored.bytes)).formulas;
+		expect(reverted.get(text)).toBe('3');
+		expect(reverted.get(numeric)).toBe('12');
+	});
+
 	it('rounds a width-derived scalar up without replacing the ShapeSheet formula', async () => {
 		const formula = 'INTUP(Width/7IN)';
 		const original = await source('', user('Whole', 1, formula));

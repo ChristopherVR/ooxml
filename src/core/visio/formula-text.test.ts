@@ -323,6 +323,28 @@ describe('ShapeSheet string functions on literal text', () => {
 		expect(number('LEN(1.5)')).toBe(3);
 	});
 
+	it.each([
+		['LEN(INDEX(1,"red|blues","|"))', 5],
+		['LEN(INDEX(1,"a:b::long","::"))', 4],
+		['LEN(INDEX(1,"red||gold","|"))', 0],
+		['LEN(INDEX(0,"|red|gold","|"))', 0],
+		['LEN(INDEX(2,"red|gold|","|"))', 0],
+		['LEN(INDEX(9,"red|gold","|"))', 0],
+		['LEN(INDEX(0,"red;blues","|"))', 9],
+		['LEN(INDEX(1,"red"&UNICHAR(8226)&"blues",UNICHAR(8226)))', 5],
+		['LEN(INDEX(1,"red;blues",""))', 5],
+		['LEN(INDEX(1,"red;blues",))', 5],
+		['INT(INDEX(1,"12|34|56","|"))', 34],
+	])('matches native INDEX delimiter semantics for %s', (formula, expected) => {
+		expect(number(formula)).toBe(expected);
+	});
+
+	it('keeps unusual INDEX coercions and the fourth error-value argument unsupported', () => {
+		expect(() => run('LEN(INDEX(4294967297,"red|blues","|"))')).toThrow(/signed 32-bit/);
+		expect(() => run('LEN(INDEX(0,"red|blues",1))')).toThrow(/text delimiter/);
+		expect(() => run('LEN(INDEX(9,"red|blues","|",77))')).toThrow(/argument count/);
+	});
+
 	it('reports ISERROR and IFERROR as the sheet does', () => {
 		expect(number('ISERROR(FIND("z","hello"))')).toBe(1);
 		expect(number('ISERROR(FIND("l","hello"))')).toBe(0);
