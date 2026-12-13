@@ -23,9 +23,9 @@ function assign(ids: readonly string[], facets: OpenXmlCoverageFacets): void {
 assign(['drawing:element:tr2bl', 'drawing:element:tl2br'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: "Table-style-level anti-diagonal border (a:tblStyleLst/.../a:tcStyle/a:tcBdr/a:tr2bl). Distinct from the per-cell a:lnTlToBr/a:lnBlToTr pair (openxml-coverage-table-style-picture-fill.ts): this construct sits inside a table STYLE definition, not a cell. Before issue G4 the parser read a never-real `a:bl2tr` key (this repo's own generated schema inventory lists only `tr2bl`), so every real-world `<a:tr2bl>` diagonal was silently dropped; it now reads the real element (and leniently still accepts a legacy `a:bl2tr` this app itself previously wrote). None of PowerPoint's 74 built-in gallery styles use a style-level diagonal, so this only affects a hand-authored or third-party tableStyles.xml. No editor authors a custom table style's diagonal border, so edit/serialize are left unassessed rather than assumed. A dirty save of a native deck keeps a custom style's tl2br and tr2bl borders.",
+	edit: 'native',
+	serialize: 'native',
+	note: "Table-style-level anti-diagonal border (a:tblStyleLst/.../a:tcStyle/a:tcBdr/a:tr2bl). Distinct from the per-cell a:lnTlToBr/a:lnBlToTr pair (openxml-coverage-table-style-picture-fill.ts): this construct sits inside a table STYLE definition, not a cell. Before issue G4 the parser read a never-real `a:bl2tr` key (this repo's own generated schema inventory lists only `tr2bl`), so every real-world `<a:tr2bl>` diagonal was silently dropped; it now reads the real element (and leniently still accepts a legacy `a:bl2tr` this app itself previously wrote). None of PowerPoint's 74 built-in gallery styles use a style-level diagonal, so this only affects a hand-authored or third-party tableStyles.xml. Editing a table style's whole-table borders writes both diagonals and they reload as set. A dirty save of a native deck keeps a custom style's tl2br and tr2bl borders.",
 	evidence: [
 		TABLE_STYLE_DIAGONAL_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
@@ -37,6 +37,13 @@ assign(['drawing:element:tr2bl', 'drawing:element:tl2br'], {
 				'still parses tl2br (the other diagonal) alongside tr2bl',
 			],
 			['parse'],
+		),
+		testEvidence(
+			'src/core/core/runtime/table-style-full-roundtrip.test.ts',
+			[
+				'round-trips the edited style with fill, text, corner cells, borders, cell3D, and background',
+			],
+			['edit', 'serialize'],
 		),
 	],
 });

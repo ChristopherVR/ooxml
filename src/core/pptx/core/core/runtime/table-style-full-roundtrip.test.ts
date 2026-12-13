@@ -69,6 +69,7 @@ describe('table style edit: full load -> edit -> save -> re-parse (W3-E)', () =>
 		existing.wholeTblBorders = {
 			left: { width: 1, dash: 'solid', fill: { schemeColor: 'tx1' } },
 			tr2bl: { color: '#123456' },
+			tl2br: { color: '#654321' },
 		};
 		existing.firstColCell3D = { material: 'metal', bevelWidth: 2, bevelPreset: 'circle' };
 		existing.tableBackground = { fillRef: { idx: 2, color: { schemeColor: 'accent1' } } };
@@ -111,6 +112,7 @@ describe('table style edit: full load -> edit -> save -> re-parse (W3-E)', () =>
 			fill: { schemeColor: 'tx1' },
 		});
 		expect(entry?.wholeTblBorders?.tr2bl).toMatchObject({ color: '#123456' });
+		expect(entry?.wholeTblBorders?.tl2br).toMatchObject({ color: '#654321' });
 		expect(entry?.firstColCell3D).toMatchObject({
 			material: 'metal',
 			bevelWidth: 2,

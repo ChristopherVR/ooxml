@@ -185,9 +185,9 @@ assign(
 assign(['drawing:complexType:CT_Cell3D', 'drawing:element:cell3D'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: 'Cell 3-D bevel width/height/preset, material, and light-rig fields parse into a typed style, both per-cell (a:tcPr/a:cell3D) and, since issue G5, at the table-style level (a:tblStyleLst/a:tblStyle/.../a:tcStyle/a:cell3D), resolved per band by the shared cascade the same way fill and borders are. A dirty save of a native deck writes a per-cell bevel back as authored; no test was found demonstrating re-serialization after an edit, so edit and serialize are left unassessed rather than assumed.',
+	edit: 'partial',
+	serialize: 'partial',
+	note: "Cell 3-D bevel width/height/preset, material, and light-rig fields parse into a typed style, both per-cell (a:tcPr/a:cell3D) and, since issue G5, at the table-style level (a:tblStyleLst/a:tblStyle/.../a:tcStyle/a:cell3D), resolved per band by the shared cascade the same way fill and borders are. Editing a table style's section bevel writes a:tcStyle/a:cell3D (writeTableStyleSectionCell3D) and it reloads as set. A per-cell bevel is never authored, only written back as loaded on a dirty save, so edit and serialize are partial.",
 	evidence: [
 		DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
@@ -210,6 +210,13 @@ assign(['drawing:complexType:CT_Cell3D', 'drawing:element:cell3D'], {
 				'leaves wholeTblCell3D undefined when no section defines one',
 			],
 			['parse'],
+		),
+		testEvidence(
+			'src/core/core/runtime/table-style-full-roundtrip.test.ts',
+			[
+				'round-trips the edited style with fill, text, corner cells, borders, cell3D, and background',
+			],
+			['edit', 'serialize'],
 		),
 	],
 });
