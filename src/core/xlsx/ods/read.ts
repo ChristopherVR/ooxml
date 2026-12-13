@@ -30,7 +30,9 @@ import { openFormulaToExcel } from './formula-read';
 import { rangeAddress } from './ranges';
 import { readFilters } from './filters';
 import { readReports } from './read-reports';
+import { PRINT_TITLES_NAME } from '../layout/print-titles';
 import { printReader } from './print';
+import { ODS_PRINT_TITLES_NAME, readOdsPrintTitles } from './print-titles';
 import { PictureReader } from './pictures';
 
 const LABEL = 'OpenDocument Spreadsheet';
@@ -61,7 +63,14 @@ function readNames(container: Element | undefined, workbook: Workbook, local?: n
 			workbook.warnings.push(`The named item "${name}" could not be converted and was skipped.`);
 			continue;
 		}
-		const item: DefinedName = { name, formula };
+		const sheet = local === undefined ? undefined : workbook.sheets[local];
+		const titles =
+			sheet && name === ODS_PRINT_TITLES_NAME
+				? readOdsPrintTitles(sheet.name, attr(el, NS.table, 'cell-range-address'), formula)
+				: undefined;
+		const item: DefinedName = titles
+			? { name: PRINT_TITLES_NAME, formula: titles }
+			: { name, formula };
 		if (local !== undefined) item.localSheet = local;
 		workbook.definedNames.push(item);
 	}

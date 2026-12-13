@@ -10,7 +10,9 @@ import { DEFAULT_XLSX_LOAD_LIMITS } from '../read/limits';
 import { excelToOpenFormula, sheetRef, tableFormulas } from './formula-write';
 import { writeFilters } from './filters';
 import { writeReports } from './write-reports';
+import { PRINT_TITLES_NAME } from '../layout/print-titles';
 import { PrintStyles } from './print';
+import { writeOdsPrintTitles } from './print-titles';
 import { PictureWriter } from './write-pictures';
 import { NS, ODS_MIME, esc } from './odf';
 import { createStyleWriter, colorHex } from './styles-write';
@@ -63,6 +65,13 @@ function names(workbook: Workbook, local: number | undefined, ctx: SheetWriteCon
 	let out = '';
 	for (const name of workbook.definedNames) {
 		if (name.localSheet !== local) continue;
+		if (name.name === PRINT_TITLES_NAME) {
+			const sheet = local === undefined ? undefined : workbook.sheets[local];
+			const titles = sheet && writeOdsPrintTitles(sheet.name, name.formula);
+			if (titles) out += titles;
+			else ctx.loss.add('Some print title ranges are not saved in .ods.');
+			continue;
+		}
 		if (name.hidden) continue;
 		const formula = ctx.tableFormula(name.formula);
 		const range = rangeAddress(formula);

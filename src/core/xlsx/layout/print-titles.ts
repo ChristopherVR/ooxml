@@ -1,6 +1,5 @@
 import { MAX_COL, MAX_ROW, columnLabel, quoteSheetName } from '../address';
 import { parseFormula } from '../formula/parser';
-import type { FormulaAst } from '../formula/ast';
 import type { Workbook } from '../model';
 
 export interface PrintTitleSpan {
@@ -14,27 +13,28 @@ export interface PrintTitles {
 }
 export const PRINT_TITLES_NAME = '_xlnm.Print_Titles';
 
-function refs(ast: FormulaAst): FormulaAst[] {
-	return ast.type === 'binary' && ast.op === ',' ? [...refs(ast.left), ...refs(ast.right)] : [ast];
-}
-
 /** Reads the native scoped name without replacing unsupported references. */
 export function printTitles(workbook: Workbook, sheetIndex: number): PrintTitles {
 	const name = workbook.definedNames.find(
 		(entry) => entry.name === PRINT_TITLES_NAME && entry.localSheet === sheetIndex,
 	);
 	if (!name) return {};
+	return parsePrintTitlesFormula(name.formula, workbook.sheets[sheetIndex]?.name ?? '');
+}
+
+export function parsePrintTitlesFormula(formula: string, sheet: string): PrintTitles {
 	try {
 		const result: PrintTitles = {};
-		for (const node of refs(parseFormula(`(${name.formula})`))) {
+		const ast = parseFormula(`(${formula})`);
+		const refs = ast.type === 'binary' && ast.op === ',' ? [ast.left, ast.right] : [ast];
+		for (const node of refs) {
 			if (
 				node.type !== 'ref' ||
 				!node.ref ||
 				node.prefix?.book ||
 				node.prefix?.sheet2 ||
 				node.spill ||
-				(node.prefix &&
-					node.prefix.sheet.toLowerCase() !== workbook.sheets[sheetIndex]?.name.toLowerCase())
+				(node.prefix && node.prefix.sheet.toLowerCase() !== sheet.toLowerCase())
 			)
 				throw new Error('Unsupported print title reference');
 			const key =

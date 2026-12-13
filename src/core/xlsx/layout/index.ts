@@ -167,7 +167,15 @@ export {
 	type PrintPage,
 } from './print-layout';
 export * from './print-breaks';
-export * from './print-titles';
+export {
+	PRINT_TITLES_NAME,
+	formatPrintTitleSpan,
+	parsePrintTitleSpan,
+	printTitles,
+	printTitlesFormula,
+	type PrintTitleSpan,
+	type PrintTitles,
+} from './print-titles';
 export * from './header-footer';
 export * from './print-merges';
 export * from './page-view';
