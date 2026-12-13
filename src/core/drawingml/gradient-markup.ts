@@ -1,10 +1,16 @@
+import { isAllowedResourceUrl } from '../opc/safe-resource-url';
 import { escapeXmlAttr as esc } from '../opc/signature/xml-utils';
 import type { ChartSvgGradientDef } from './gradient-definition';
 
 /** Shared serialization for standalone chart SVGs and Office gallery previews. */
 export function chartGradientMarkup(def: ChartSvgGradientDef): string {
-	if (def.kind === 'rectPath')
-		return `<pattern id="${esc(def.id)}" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width="1" height="1"><image href="${esc(def.href)}" width="1" height="1" preserveAspectRatio="none"/></pattern>`;
+	if (def.kind === 'rectPath') {
+		const href = def.href;
+		const image = isAllowedResourceUrl(href, { kind: 'image' })
+			? `<image href="${esc(href)}" width="1" height="1" preserveAspectRatio="none"/>`
+			: '';
+		return `<pattern id="${esc(def.id)}" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width="1" height="1">${image}</pattern>`;
+	}
 	const geometry =
 		def.kind === 'linearGradient'
 			? `${def.gradientUnits ? `gradientUnits="${def.gradientUnits}" ` : ''}x1="${def.x1}" y1="${def.y1}" x2="${def.x2}" y2="${def.y2}"`

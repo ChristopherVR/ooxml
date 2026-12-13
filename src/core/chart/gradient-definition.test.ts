@@ -61,3 +61,32 @@ it('writes gradientUnits only for a user-space def', () => {
 		'<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="10"',
 	);
 });
+
+it('keeps a generated rectangular gradient as an inline pattern image', () => {
+	const def = buildChartGradientDef('g-rect', {
+		type: 'radial',
+		path: 'rect',
+		stops: [
+			{ position: 0, color: '#FFFF00' },
+			{ position: 100, color: '#0066FF' },
+		],
+	});
+	if (def.kind !== 'rectPath') throw new Error('expected a rectangular gradient pattern');
+
+	const svg = chartGradientMarkup(def);
+
+	expect(svg).toContain('<pattern id="g-rect"');
+	expect(svg).toContain(`<image href="${def.href}"`);
+});
+
+it('keeps a package part name from becoming an image in a rectangular gradient', () => {
+	const svg = chartGradientMarkup({
+		kind: 'rectPath',
+		id: 'g-rect',
+		href: 'ppt/media/gradient.svg',
+		stops: [],
+	});
+
+	expect(svg).toContain('<pattern id="g-rect"');
+	expect(svg).not.toContain('<image');
+});
