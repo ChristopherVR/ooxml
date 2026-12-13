@@ -1,7 +1,12 @@
 import { windows1252CodePoint } from '../text/windows-1252';
 import { formulaFailure, VisioFormulaError } from './formula';
 import type { VisioFormulaAst, VisioFormulaReference, VisioFormulaValue } from './formula';
-import { formatNumberPicture, formatNumericPictureEx, strSameEx } from './formula-extra-functions';
+import {
+	formatNumberPicture,
+	formatNumericPictureEx,
+	strSameEx,
+	strSameExInvariant,
+} from './formula-extra-functions';
 
 /**
  * ShapeSheet string functions that work on text written in the formula itself. A cell's own text
@@ -366,10 +371,18 @@ export function evaluateTextNumberFunction(
 		return scalar(ignoreCase ? Number(a.toLowerCase() === b.toLowerCase()) : Number(a === b));
 	}
 	if (name === 'STRSAMEEX') {
-		// STRSAMEEX(a, b, flags): flags are Windows NORM_* bits; a locale argument is unsupported.
-		if (args.length === 4) return formulaFailure('unsupported', 'STRSAMEEX with a locale');
-		arity(3);
-		return scalar(Number(strSameEx(text(0), text(1), context.number(args[2]!).value)));
+		arity(3, 4);
+		// Keep compatibility with existing three-argument callers; Visio writes locale, flags.
+		if (args.length === 3)
+			return scalar(Number(strSameEx(text(0), text(1), context.number(args[2]!).value)));
+		const locale = args[2]!;
+		if (locale.kind !== 'number' || locale.unit !== 'scalar' || locale.value !== 0)
+			return unsupported('STRSAMEEX requires the invariant locale (0)');
+		const flagsNode = args[3]!;
+		if (flagsNode.kind === 'string') return unsupported('STRSAMEEX requires scalar flags');
+		const flags = context.number(flagsNode);
+		if (flags.unit !== 'scalar') return unsupported('STRSAMEEX requires scalar flags');
+		return scalar(Number(strSameExInvariant(text(0), text(1), flags.value)));
 	}
 	// LOOKUP(text, list): the zero-based place of the first item that matches without regard to
 	// case, or -1.

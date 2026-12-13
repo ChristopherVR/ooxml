@@ -388,6 +388,27 @@ describe('numeric formula cache transactions', () => {
 		for (const [formula] of cases) expect(restoredCaches.get(formula)).toBe('0');
 	});
 
+	it('refreshes invariant string comparison caches on resize without rewriting formulas', async () => {
+		const widthFormula = 'STRSAMEEX(UNICHAR(65310+Width/(1IN)),"A",0,131072)';
+		const flagsFormula = 'STRSAMEEX(UNICHAR(65313),"a",0,131072+(Width/(1IN)>4))';
+		const escape = (formula: string) => formula.replaceAll('"', '&quot;').replaceAll('>', '&gt;');
+		const original = await source(
+			'',
+			user('WidthComparison', 1, escape(widthFormula)) +
+				user('FlagsComparison', 0, escape(flagsFormula)),
+		);
+		const resized = await editVsdx(original, [{ ...resize, width: 6, height: 4 }]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect(resized.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		const edited = (await caches(resized.bytes)).formulas;
+		expect(edited.get(widthFormula)).toBe('0');
+		expect(edited.get(flagsFormula)).toBe('1');
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const reverted = (await caches(restored.bytes)).formulas;
+		expect(reverted.get(widthFormula)).toBe('1');
+		expect(reverted.get(flagsFormula)).toBe('0');
+	});
+
 	it('rounds a width-derived scalar up without replacing the ShapeSheet formula', async () => {
 		const formula = 'INTUP(Width/7IN)';
 		const original = await source('', user('Whole', 1, formula));

@@ -23,6 +23,28 @@ const run = (source: string, table = resolve) => evaluateVisioFormula(source, ta
 const number = (source: string) => run(source).value;
 
 describe('STRSAMEEX', () => {
+	it.each([
+		['STRSAMEEX("Draft","DRAFT",0,1)', 1],
+		['STRSAMEEX("Draft","DRAFT",0,0)', 0],
+		['STRSAMEEX(UNICHAR(65313),"A",0,0)', 0],
+		['STRSAMEEX(UNICHAR(65313),"A",0,131072)', 1],
+		['STRSAMEEX(UNICHAR(65313),"a",0,131072)', 0],
+		['STRSAMEEX(UNICHAR(65313),"a",0,131073)', 1],
+		['STRSAMEEX("A"&UNICHAR(12288)&"B","A B",0,131072)', 1],
+		['STRSAMEEX(UNICHAR(65281),"!",0,131072)', 1],
+		['STRSAMEEX("A"&UNICHAR(65281),"A",0,131072)', 0],
+	])('matches native invariant-culture comparisons for %s', (formula, expected) => {
+		expect(number(formula)).toBe(expected);
+	});
+
+	it('does not guess kana, other flags or explicit locale collation', () => {
+		expect(() => run('STRSAMEEX("a","A",1033,1)')).toThrow(/locale/);
+		expect(() => run('STRSAMEEX("a","A",0,65536)')).toThrow(/flags/);
+		expect(() => run('STRSAMEEX("a","A",0,1IN)')).toThrow(/flags/);
+		expect(() => run('STRSAMEEX(UNICHAR(65398),UNICHAR(12459),0,131072)')).toThrow(/ASCII/);
+		expect(() => run('STRSAMEEX(UNICHAR(9312),"1",0,131072)')).toThrow(/ASCII/);
+	});
+
 	it('compares with Windows NORM flags', () => {
 		expect(number('STRSAMEEX("abc","ABC",0)')).toBe(0);
 		expect(number('STRSAMEEX("abc","ABC",1)')).toBe(1);

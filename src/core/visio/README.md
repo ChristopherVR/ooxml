@@ -157,6 +157,7 @@ Numeric ShapeSheet interpretation uses a bounded AST, never JavaScript evaluatio
 - `RED`, `GREEN`, and `BLUE` can read direct integer-channel `RGB` expressions without allocating a palette entry. Indexed colors, theme colors and standalone `RGB` palette-index evaluation are not guessed.
 - With scalar weights, [MAGNITUDE](https://learn.microsoft.com/en-us/office/client-developer/visio/magnitude-function) retains the length dimension when either vector coordinate is a length. Bare coordinates in a mixed pair are internal inches. Other dimensions and unit-bearing weights are not inferred.
 - Native dimensional SIGN results carry units even when returning -1, 0, or 1. Recalculating dimensional SIGN with negative fuzz is not supported.
+- Native four-argument STRSAMEEX supports explicit invariant locale (0) for printable ASCII and its full-width counterparts, with exact, ignore-case, ignore-width, or both flags. Other locales, scripts, and flag combinations are not inferred.
 - Limits: 8,192 formula characters, 1,024 AST nodes, depth 64, the indexed cells above (at least 100,000), 10,000 affected cells and 100,000 evaluation steps per recalculation; master proof construction 100,000 steps and 10,000 bindings, traversal 100,000 steps at depth 64; move preparation 100,000 work units. These are cooperative bounds within the package deadline.
 
 ### Exclusions and next expansions

@@ -29,6 +29,35 @@ export function strSameEx(a: string, b: string, flags: number): boolean {
 	return fold(a) === fold(b);
 }
 
+const IGNORE_WIDTH = 0x20000;
+const invariantWidthText = /^[\x20-\x7e\u3000\uff01-\uff5e]*$/u;
+
+/**
+ * Documented four-argument STRSAMEEX with the invariant LCID, restricted to printable ASCII
+ * and its full-width counterparts. The alphabet check makes NFKC a width-only fold here.
+ * https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/8591a495-a06a-4d90-a966-06ef21224706
+ */
+export function strSameExInvariant(a: string, b: string, flags: number): boolean {
+	if (
+		flags !== 0 &&
+		flags !== IGNORE_CASE &&
+		flags !== IGNORE_WIDTH &&
+		flags !== (IGNORE_WIDTH | IGNORE_CASE)
+	)
+		return formulaFailure('unsupported', 'STRSAMEEX requires supported invariant flags');
+	if (!invariantWidthText.test(a) || !invariantWidthText.test(b))
+		return formulaFailure(
+			'unsupported',
+			'STRSAMEEX invariant comparison requires printable ASCII or full-width ASCII',
+		);
+	const foldWidth = (flags & IGNORE_WIDTH) !== 0;
+	return strSameEx(
+		foldWidth ? a.normalize('NFKC') : a,
+		foldWidth ? b.normalize('NFKC') : b,
+		flags & IGNORE_CASE,
+	);
+}
+
 /**
  * FORMAT(number, picture) for numeric pictures made of `0`, `#`, `.`, `,` and a trailing `%`
  * (for example `0.00`, `#,##0.0`, `0%`). Section lists, dates, exponents and literals are refused.
