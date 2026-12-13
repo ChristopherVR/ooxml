@@ -11,7 +11,7 @@ import {
 import { editorFields, fieldLinkAt } from 'ooxml-core/docx/ui';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { history } from 'prosemirror-history';
+import { history, undo } from 'prosemirror-history';
 import JSZip from 'jszip';
 import {
 	fieldCodeDisplay,
@@ -121,6 +121,40 @@ describe('Update Field (F9) on a selection', () => {
 		const all = editorFields(view.state.doc).map((field) => field.result!);
 		updateFields(view, () => undefined, model, { now, pages, ranges: all });
 		expect(view.state.doc.firstChild!.textContent).toBe('2026 iv 2026');
+		view.destroy();
+	});
+
+	it('replaces stale DOCVARIABLE results with the original Word errors, in bold, on update', async () => {
+		const model = documentWith(
+			...complex('DOCVARIABLE Missing \\* Upper', 'stale named lookup'),
+			{ text: ' / ' },
+			...complex('DOCVARIABLE ""', 'stale unnamed lookup'),
+			{ text: ' / ' },
+			...complex('DOCVARIABLE Client', 'stale valid lookup'),
+			{ text: ' / ' },
+			...complex('DOCVARIABLE Locked', 'locked result', true),
+		);
+		model.documentVariables = { Client: 'Acme Ltd' };
+		const view = mount(model);
+		expect(view.state.doc.firstChild!.textContent).toBe(
+			'stale named lookup / stale unnamed lookup / stale valid lookup / locked result',
+		);
+		expect(updateFields(view, () => undefined, model)).toBe(true);
+		expect(updateFields(view, () => undefined, model)).toBe(false);
+		const fields = firstRuns(view, model).filter((run) => run.field);
+		expect(fields.map(({ text, bold }) => [text, !!bold])).toEqual([
+			['Error! No document variable supplied.', true],
+			['Error! Document Variable not defined.', true],
+			['Acme Ltd', false],
+			['locked result', false],
+		]);
+		const saved = await loadDocx(await saveDocx(docToModel(view.state.doc, model)));
+		const first = saved.model.blocks[0];
+		expect(first?.type === 'paragraph' && first.runs.filter((run) => run.field).map(({ text, bold }) => [text, !!bold])).toEqual(
+			fields.map(({ text, bold }) => [text, !!bold]),
+		);
+		expect(undo(view.state, view.dispatch)).toBe(true);
+		expect(view.state.doc.firstChild!.textContent).toContain('stale named lookup');
 		view.destroy();
 	});
 

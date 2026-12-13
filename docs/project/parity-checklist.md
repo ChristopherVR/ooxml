@@ -1853,8 +1853,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `ui/src/docx/field-commands.test.ts`).
 - [ ] **P2** Fields an update leaves as saved: INCLUDETEXT, INCLUDEPICTURE, LINK, DDE, DATABASE,
       FILESIZE, TEMPLATE, USERNAME and the other sources outside the document, FILENAME `\p` and
-      FILENAME of an unnamed document, a DOCVARIABLE naming a variable the document does not hold
-      (one it holds shows the `w:docVars` value, `docx/document-variables.ts`), formulas naming a
+      FILENAME of an unnamed document, DOCVARIABLE with unsupported switches, formulas naming a
       missing bookmark (Word shows "!Undefined Bookmark") and other fields this editor does not
       compute; a formula's result
       does not take the currency format of the cells it sums as Word's does (`$1,010.00`); bookmark
@@ -1864,6 +1863,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Mailings, as in Word; a MERGEFIELD in a header or footer of a document without mail merge
       settings shows «Name» in Print Layout and PDF, as Word 16 does (#368); Update Fields skips
       the `\n \r \w \p` switches.
+- [x] **P2** Explicitly updating a DOCVARIABLE field with an unknown or missing name writes
+      Word's bold error. Opening the document without updating keeps the saved result
+      (`docx/document-variables.test.ts`, `ui/src/docx/field-commands.test.ts`).
 - [x] **P2** Show Word's bold error text in Print Layout and PDF when a body REF, PAGEREF
       or NOTEREF field names a missing bookmark. Locked fields retain their saved results.
       The native Word PDF for `hyperlink.docx` matches line by line.

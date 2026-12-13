@@ -25,11 +25,38 @@ it('reads the document variables of the settings part', () => {
 
 it('shows a variable with the field formats, and keeps the result of an unknown one', () => {
 	const variables = { Client: 'acme ltd' };
-	expect(docVariableResult('DOCVARIABLE Client', variables)).toBe('acme ltd');
-	expect(docVariableResult('DOCVARIABLE "client" \\* Upper', variables)).toBe('ACME LTD');
+	expect(docVariableResult('DOCVARIABLE Client', variables)).toEqual({ text: 'acme ltd' });
+	expect(docVariableResult('DOCVARIABLE "client" \\* Upper', variables)).toEqual({
+		text: 'ACME LTD',
+	});
 	expect(docVariableResult('DOCVARIABLE Missing', variables)).toBeUndefined();
 	expect(docVariableResult('DOCVARIABLE', variables)).toBeUndefined();
 	expect(docVariableResult('DOCVARIABLE Client', undefined)).toBeUndefined();
+});
+
+it('reports the two distinct Word errors only on explicit updates', () => {
+	const expected = { text: 'Error! No document variable supplied.', bold: true };
+	const variables = { Client: 'acme ltd', Empty: '' };
+	expect(docVariableResult('DOCVARIABLE Missing', undefined, true)).toEqual(expected);
+	expect(docVariableResult('DOCVARIABLE Missing \\* Upper', variables, true)).toEqual(expected);
+	expect(docVariableResult('DOCVARIABLE " "', variables, true)).toEqual(expected);
+	for (const instr of ['DOCVARIABLE', 'DOCVARIABLE ""'])
+		expect(docVariableResult(instr, variables, true)).toEqual({
+			text: 'Error! Document Variable not defined.',
+			bold: true,
+		});
+	expect(docVariableResult('DOCVARIABLE Empty', variables, true)).toEqual({ text: '' });
+	expect(docVariableResult('DOCVARIABLE Missing \\z', variables, true)).toBeUndefined();
+});
+
+it('keeps a missing variable result until the user asks to update', async () => {
+	const loaded = await template(paragraph(complex(code(' DOCVARIABLE Missing '), 'old label')));
+	const refreshed = refreshComputedFields(loaded.model, { body: true });
+	expect(refreshed).toBe(loaded.model);
+	const saved = await loadDocx(await loaded.save(refreshed));
+	expect((saved.model.blocks[0] as Paragraph).runs.map((run) => run.text).join('')).toBe(
+		'old label',
+	);
 });
 
 it('updates a DOCVARIABLE field from the loaded settings, saves it and drops it from the notice', async () => {

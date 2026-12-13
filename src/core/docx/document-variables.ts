@@ -20,20 +20,26 @@ export function readDocumentVariables(
 }
 
 /**
- * A DOCVARIABLE result: the named variable's value with the field's `\*` formats, a name matched
- * exactly first and then without regard to case. Undefined when the field names no variable or one the
- * document does not hold, or uses a switch this package does not evaluate: such a field keeps
- * the result it was saved with.
+ * A DOCVARIABLE result: the named variable's value with the field's formats, a name matched
+ * exactly first and then without regard to case. Only an explicit update replaces the saved
+ * result of a missing or nameless variable with Word's bold error. Unknown switches are left alone.
  */
 export function docVariableResult(
 	instr: string,
 	variables: Readonly<Record<string, string>> | undefined,
-): string | undefined {
+	errors = false,
+): { text: string; bold?: true } | undefined {
 	const field = parseFieldInstruction(instr);
-	const name = field?.name === 'DOCVARIABLE' ? field.args[0] : undefined;
-	if (!field || !name || !variables) return undefined;
-	const value = Object.hasOwn(variables, name)
-		? variables[name]
-		: Object.entries(variables).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1];
-	return value === undefined ? undefined : applyFieldFormat(value, field.format);
+	if (field?.name !== 'DOCVARIABLE') return undefined;
+	const name = field.args[0];
+	if (!name)
+		return errors ? { text: 'Error! Document Variable not defined.', bold: true } : undefined;
+	const value = !variables
+		? undefined
+		: Object.hasOwn(variables, name)
+			? variables[name]
+			: Object.entries(variables).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1];
+	if (value === undefined)
+		return errors ? { text: 'Error! No document variable supplied.', bold: true } : undefined;
+	return { text: applyFieldFormat(value, field.format) };
 }

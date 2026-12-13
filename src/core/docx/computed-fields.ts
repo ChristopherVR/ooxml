@@ -52,6 +52,8 @@ export interface ComputedFieldResult {
 	charFormat?: boolean;
 	fontFamily?: string;
 	fontSizePt?: number;
+	/** An explicit DOCVARIABLE update writes Word's error in bold. */
+	bold?: true;
 	/** A SYMBOL with the \h switch draws without changing its line spacing. */
 	keepLineSpacing?: true;
 	/** Word inverts bold on the result of a broken cross-reference. */
@@ -260,10 +262,8 @@ export function computedFields(
 				const error = text === UNKNOWN_PROPERTY || text === NO_PROPERTY_NAME;
 				return text === undefined || (error && !options.errors) ? undefined : { text };
 			}
-			if (name === 'DOCVARIABLE') {
-				const text = docVariableResult(field.instr, model.documentVariables);
-				return text === undefined ? undefined : { text };
-			}
+			if (name === 'DOCVARIABLE')
+				return docVariableResult(field.instr, model.documentVariables, options.errors);
 			if (name in DOC_INFO_FIELD_MAP) {
 				const text = docInfoFieldResult(
 					field.instr,

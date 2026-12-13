@@ -461,7 +461,13 @@ function refreshPass(
 			const field =
 				paragraph && runsAt(paragraph, run.from - $from.start(), run.to - $from.start());
 			const result = paragraph && field && computed.result({ from: field.from, instr }, paragraph);
-			if (result && result.text !== run.text) changes.push({ run, text: result.text });
+			if (result) {
+				const formatted = result.bold
+					? runToInlineNodes({ ...run.run, text: result.text, bold: true }, schema)
+					: undefined;
+				if (result.text !== run.text || (formatted && !formattedAs(tr.doc, run, formatted)))
+					changes.push({ run, text: result.text, ...(formatted ? { formatted } : {}) });
+			}
 			continue;
 		}
 		const match = REFERENCE.exec(instr);
