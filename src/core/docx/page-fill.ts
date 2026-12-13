@@ -8,6 +8,7 @@
 import { readVmlGradient, vmlRgb } from '../drawingml/vml-fill';
 import { buildChartGradientDef, type ChartGradientFill } from '../drawingml/gradient-definition';
 import { chartGradientMarkup } from '../drawingml/gradient-markup';
+import { finiteNumberText } from '../units/finite';
 import { imageContentType as guessContentType } from '../drawingml/image-content-type';
 import {
 	contentTypeForPart,
@@ -130,8 +131,9 @@ export function pageGradientSvg(
 	height: number,
 	circular = false,
 ): string {
-	const pageWidth = Number.isFinite(width) && width > 0 ? width : 0;
-	const pageHeight = Number.isFinite(height) && height > 0 ? height : 0;
+	// Converted, not passed through: the sides are written into the markup below.
+	const pageWidth = Math.max(0, Number(finiteNumberText(width)));
+	const pageHeight = Math.max(0, Number(finiteNumberText(height)));
 	const { path, ...unbanded } = gradient;
 	const fill = circular && path === 'rect' ? unbanded : gradient;
 	const def = buildChartGradientDef('dve-page-fill', fill, {

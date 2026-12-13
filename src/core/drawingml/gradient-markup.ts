@@ -1,5 +1,6 @@
 import { isAllowedResourceUrl } from '../opc/safe-resource-url';
 import { escapeXmlAttr as esc } from '../opc/signature/xml-utils';
+import { finiteNumberText as num } from '../units/finite';
 import type { ChartSvgGradientDef } from './gradient-definition';
 
 /** Shared serialization for standalone chart SVGs and Office gallery previews. */
@@ -13,17 +14,18 @@ export function chartGradientMarkup(def: ChartSvgGradientDef): string {
 	}
 	const geometry =
 		def.kind === 'linearGradient'
-			? `${def.gradientUnits ? `gradientUnits="${def.gradientUnits}" ` : ''}x1="${def.x1}" y1="${def.y1}" x2="${def.x2}" y2="${def.y2}"`
-			: `cx="${def.cx}" cy="${def.cy}" r="${def.r}"`;
+			? `${def.gradientUnits === 'userSpaceOnUse' ? 'gradientUnits="userSpaceOnUse" ' : ''}x1="${num(def.x1)}" y1="${num(def.y1)}" x2="${num(def.x2)}" y2="${num(def.y2)}"`
+			: `cx="${num(def.cx)}" cy="${num(def.cy)}" r="${num(def.r)}"`;
 	const stops = def.stops
 		.map(
 			(stop) =>
-				`<stop offset="${stop.offset}" stop-color="${esc(stop.color)}" stop-opacity="${stop.opacity ?? 1}"/>`,
+				`<stop offset="${num(stop.offset)}" stop-color="${esc(stop.color)}" stop-opacity="${num(stop.opacity ?? 1, 1)}"/>`,
 		)
 		.join('');
 	const transform =
 		def.kind === 'radialGradient' && def.gradientTransform
 			? ` gradientTransform="${esc(def.gradientTransform)}"`
 			: '';
-	return `<${def.kind} id="${esc(def.id)}" ${geometry}${transform}>${stops}</${def.kind}>`;
+	const tag = def.kind === 'linearGradient' ? 'linearGradient' : 'radialGradient';
+	return `<${tag} id="${esc(def.id)}" ${geometry}${transform}>${stops}</${tag}>`;
 }
