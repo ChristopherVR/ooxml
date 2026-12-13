@@ -186,6 +186,7 @@ export class TeamsFilesPanel extends TeamsLitElement {
 			this.sortField,
 			this.sortDirection,
 		);
+		const noMatch = files.length === 0 && this.query.trim() ? this.t('files.noMatch') : undefined;
 		const disabled = this.busy || !this.canUpload || !this.channelId;
 		return html`<div class="toolbar" role="toolbar" aria-label=${this.t('files.actions')}>
 				<office-ui-menu-button
@@ -228,6 +229,9 @@ export class TeamsFilesPanel extends TeamsLitElement {
 					@input=${(e: Event) => (this.query = (e.target as HTMLInputElement).value)}
 				/>
 			</div>
+			<span aria-live="polite" aria-atomic="true" class="visually-hidden"
+				>${noMatch ?? nothing}</span
+			>
 			<p class="hint">
 				${this.canUpload ? this.t('files.sharedIn', { channel: this.channelName }) : this.t('files.configureStorage')}
 			</p>
@@ -341,9 +345,7 @@ export class TeamsFilesPanel extends TeamsLitElement {
 											</tr>`,
 									)
 								: html`<tr>
-										<td colspan="5" class="none">
-											${this.t(this.query.trim() ? 'files.noMatch' : 'files.none')}
-										</td>
+										<td colspan="5" class="none">${noMatch ?? this.t('files.none')}</td>
 									</tr>`
 						}
 					</tbody>

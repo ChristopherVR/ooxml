@@ -77,6 +77,7 @@ never translated.
 Files views support direct upload, blank Excel creation and metadata search when
 storage is configured. In Shared, the current sort column exposes its direction to assistive
 technology. Uploads show a busy state and allow cancellation and retry, with no byte progress.
+In Shared, a search with no matching files announces that without moving focus.
 Retrying from the same Shared pane reuses files whose upload already completed.
 An abandoned batch or an upload that ends without confirmation can leave files that are not
 referenced by any message; the reference server removes its partial uploads and lets the uploader or a

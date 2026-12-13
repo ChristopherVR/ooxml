@@ -152,7 +152,7 @@ test('creates a workbook and uploads, retries and searches channel files', async
 	);
 	expect(new Set(budgets).size).toBe(2);
 	await page.getByRole('searchbox', { name: 'Search files', exact: true }).fill('absent');
-	await expect(page.getByText('No matching files.', { exact: true })).toBeVisible();
+	await expect(page.getByRole('cell', { name: 'No matching files.', exact: true })).toBeVisible();
 });
 
 test('finds equivalent accented filenames in Shared and Add a tab without renaming attachments', async ({
@@ -175,7 +175,7 @@ test('finds equivalent accented filenames in Shared and Add a tab without renami
 	await expect(file).toHaveCount(1);
 	expect((await file.textContent())?.trim()).toBe(decomposed);
 	await search.fill('resume');
-	await expect(page.getByText('No matching files.', { exact: true })).toBeVisible();
+	await expect(page.getByRole('cell', { name: 'No matching files.', exact: true })).toBeVisible();
 	await search.fill('');
 	await expect(file).toHaveCount(1);
 	await page.getByRole('button', { name: 'Add tab', exact: true }).click();

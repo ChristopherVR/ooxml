@@ -79,3 +79,35 @@ test('announces only the current Shared file sort and keeps keyboard focus on it
 	await expect(authorButton).toBeFocused();
 	await expect(sorted).toHaveCount(1);
 });
+
+test('announces no Shared file results without leaving the search box', async ({ page }) => {
+	await page.goto(`/?local=1&name=Ada&room=shared-search-status-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	await page.locator('teams-app').evaluate((element) => {
+		const client = (element as TeamsApp).client!;
+		client.workspace.chat.post(client.getState().selectedChannelId, {
+			text: 'Project files',
+			attachments: [
+				{ name: 'Project notes.md', kind: 'other', url: `${location.origin}/notes.md` },
+			],
+		});
+	});
+	await page.getByRole('tab', { name: 'Shared', exact: true }).click();
+
+	const files = page.locator('teams-files-panel');
+	const search = files.getByRole('searchbox', { name: 'Search files', exact: true });
+	const table = files.getByRole('table', { name: 'Shared files', exact: true });
+	const announcement = files.locator('[aria-live="polite"][aria-atomic="true"]');
+	await expect(table.getByText('Project notes.md', { exact: true })).toBeVisible();
+	await expect(announcement).toBeEmpty();
+
+	await search.fill('no such file');
+	await expect(table.getByText('No matching files.', { exact: true })).toBeVisible();
+	await expect(announcement).toHaveText('No matching files.');
+	await expect(search).toBeFocused();
+
+	await search.fill('notes');
+	await expect(table.getByText('Project notes.md', { exact: true })).toBeVisible();
+	await expect(announcement).toBeEmpty();
+	await expect(search).toBeFocused();
+});
