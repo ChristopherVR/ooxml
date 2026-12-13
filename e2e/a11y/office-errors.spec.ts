@@ -46,6 +46,64 @@ test('a failure to load the Office workspace is visible instead of leaving a bla
 	);
 });
 
+for (const [route, errorName] of [
+	['Home', 'AbortError'],
+	['a direct document', 'UnknownError'],
+] as const) {
+	test(`startup explains an interrupted Home file list when opening ${route}`, async ({ page }) => {
+		await openHome(page);
+		await expect(page.locator('html[data-boot]')).toHaveCount(0);
+		await page.locator('#create-row [data-create="docx"]').click();
+		const tab = page.getByRole('tab', { name: /Document 1\.docx/u });
+		const editor = page.locator('docx-editor .ProseMirror').first();
+		await expect(tab).toBeVisible();
+		await expect(page.locator('#status')).toHaveText(/^(?:Ready|Local|Saved)/u);
+		await editor.focus();
+		await page.keyboard.type('Saved before the library was interrupted.');
+		await page.keyboard.press('Control+s');
+		await expect(page.locator('#status')).toHaveText('Saved to this device');
+		if (route === 'Home')
+			await page.locator('#tabs').getByRole('tab', { name: 'Home', exact: true }).click();
+
+		await page.addInitScript((name) => {
+			const key = 'office-test-initial-file-list-fault';
+			if (sessionStorage.getItem(key)) return;
+			const getAll = IDBObjectStore.prototype.getAll;
+			IDBObjectStore.prototype.getAll = function (query, count) {
+				if (this.name !== 'info' || this.transaction.mode !== 'readonly')
+					return getAll.call(this, query, count);
+				IDBObjectStore.prototype.getAll = getAll;
+				sessionStorage.setItem(key, name);
+				document.documentElement.dataset.startupFileListFailure = name;
+				if (name === 'AbortError') {
+					const request = getAll.call(this, query, count);
+					this.transaction.abort();
+					return request;
+				}
+				throw new DOMException('PRIVATE-STARTUP-FILE-LIST-DETAIL', name);
+			};
+		}, errorName);
+
+		await page.reload();
+		await expect(page.locator('html')).toHaveAttribute('data-startup-file-list-failure', errorName);
+		await expect(page.locator('html[data-boot]')).toHaveCount(0);
+		if (route === 'Home')
+			await expect(page.getByRole('heading', { name: 'Your documents' })).toBeVisible();
+		else await expect(editor).toContainText('Saved before the library was interrupted.');
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'Office could not load the Home file list. Save any open edits before reloading Office.',
+		);
+		await expect(errors).not.toContainText('PRIVATE-STARTUP-FILE-LIST-DETAIL');
+
+		await page.reload();
+		if (route === 'Home')
+			await page.locator('#files [data-open]').filter({ hasText: 'Document 1.docx' }).click();
+		await expect(editor).toContainText('Saved before the library was interrupted.');
+		await expect(errors).toBeHidden();
+	});
+}
+
 test('canceling Word PDF options does not report an error', async ({ page }) => {
 	await openDocument(page, 'docx');
 	const editor = page.locator('docx-editor');

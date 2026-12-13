@@ -914,7 +914,12 @@ task(async () => {
 	const policy = loadPolicy().then(() => showAi(assistantEnabled()));
 	// Start direct document opens in parallel with the hidden Home library refresh so
 	// `#/file/<id>` and `?sample=...` links don't stall on IndexedDB listing.
-	const libraryReady = refresh();
+	const libraryReady = refresh().catch(() =>
+		reportSuiteError(
+			undefined,
+			'Office could not load the Home file list. Save any open edits before reloading Office.',
+		),
+	);
 	try {
 		if (hasSample || id) {
 			view = 'editor';
