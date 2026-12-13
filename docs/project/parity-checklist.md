@@ -3178,7 +3178,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `hasCustomPrompt`), the presenter's scheme pen colour and a browsed show's hidden scrollbar
       survive a dirty save twice, so those 6 constructs are preserve native and the ratchet is down
       from 21 to 15. Evidence: `src/core/pptx/__tests__/integration/placeholder-show-dirty-save.test.ts`.
-- [ ] **P2** Of the assessed constructs, 15 still have `preserve: unassessed` and 51 have
+- [x] **P2** A chart data edit rewrites the chart part with its 1904 date system, rounded corners,
+      a rich title with manual layout and its user-shapes drawing kept, edit after edit, so those 4
+      constructs are preserve native and the ratchet is down from 15 to 11. Evidence:
+      `src/core/pptx/__tests__/integration/chart-space-dirty-save.test.ts`.
+- [ ] **P2** Of the assessed constructs, 11 still have `preserve: unassessed` and 51 have
       `edit: unassessed` (`src/core/pptx/core/openxml/openxml-coverage*.ts`): add construct-level
       dirty-save evidence and lower the ratchet in `openxml-coverage.test.ts`.
 - [ ] **P1** Chart save is not native-certified for every fresh template. New ChartEx parts now

@@ -5,7 +5,7 @@
  * parity wave.
  */
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import { CHART_SPACE_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -17,11 +17,12 @@ function assign(ids: readonly string[], facets: OpenXmlCoverageFacets): void {
 
 assign(['chart:element:date1904'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: "c:chartSpace/c:date1904 (CT_Boolean, default false) is now read directly and takes precedence over an embedded workbook's own workbookPr/@date1904 when both exist, matching the spec (the chartSpace element is the chart's own declaration). Before issue C1-G3 only the embedded workbook's flag was consulted, misdating any chart with no usable embedded workbook. No editor writes this flag independently, so preserve/edit/serialize are left unassessed rather than assumed.",
+	note: "c:chartSpace/c:date1904 (CT_Boolean, default false) is now read directly and takes precedence over an embedded workbook's own workbookPr/@date1904 when both exist, matching the spec (the chartSpace element is the chart's own declaration). Before issue C1-G3 only the embedded workbook's flag was consulted, misdating any chart with no usable embedded workbook. No editor writes this flag independently, so edit/serialize are left unassessed rather than assumed; a chart data edit rewrites the part with the authored flag kept.",
 	evidence: [
+		CHART_SPACE_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/utils/chart-space-flags.test.ts',
 			[
@@ -36,11 +37,12 @@ assign(['chart:element:date1904'], {
 
 assign(['chart:element:roundedCorners'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'c:chartSpace/c:roundedCorners (CT_Boolean, default false; PowerPoint\'s Format Chart Area "Rounded corners" checkbox) is now parsed onto PptxChartData; previously unread anywhere (issue C1-G6). The shared chart renderer now also paints it (a rounded background rect in all five bindings), but this manifest tracks parse/preserve/edit/serialize only, not render, so only parse is scored here. No editor writes this flag independently, so preserve/edit/serialize are left unassessed rather than assumed.',
+	note: 'c:chartSpace/c:roundedCorners (CT_Boolean, default false; PowerPoint\'s Format Chart Area "Rounded corners" checkbox) is now parsed onto PptxChartData; previously unread anywhere (issue C1-G6). The shared chart renderer now also paints it (a rounded background rect in all five bindings), but this manifest tracks parse/preserve/edit/serialize only, not render, so only parse is scored here. No editor writes this flag independently, so edit/serialize are left unassessed rather than assumed; a chart data edit rewrites the part with the authored flag kept.',
 	evidence: [
+		CHART_SPACE_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/utils/chart-space-flags.test.ts',
 			[
@@ -134,11 +136,12 @@ assign(['chart:element:clrMapOvr'], {
 
 assign(['chart:complexType:CT_Title'], {
 	parse: 'partial',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'partial',
 	serialize: 'partial',
-	note: "c:title's manual layout and shape properties were already typed; since this wave, its text style (c:tx/c:rich a:defRPr font family/size/bold/colour, falling back to a bare c:txPr default run when the title has no rich body) is also parsed into PptxChartData style.title* fields and written back into either the rich body's defRPr plus every run rPr, or the txPr defRPr, preserving the title's child order and an existing spPr's position. Graded partial because not every CT_TextCharacterProperties field is carried (e.g. italic, underline) and the title's full rich-text run structure (multiple differently-styled runs) is not independently editable, only its dominant style.",
+	note: "c:title's manual layout and shape properties were already typed; since this wave, its text style (c:tx/c:rich a:defRPr font family/size/bold/colour, falling back to a bare c:txPr default run when the title has no rich body) is also parsed into PptxChartData style.title* fields and written back into either the rich body's defRPr plus every run rPr, or the txPr defRPr, preserving the title's child order and an existing spPr's position. Graded partial because not every CT_TextCharacterProperties field is carried (e.g. italic, underline) and the title's full rich-text run structure (multiple differently-styled runs) is not independently editable, only its dominant style. A chart data edit rewrites the part with a rich title, its manual layout and overlay kept.",
 	evidence: [
+		CHART_SPACE_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/utils/chart-title-style-parser.test.ts',
 			[

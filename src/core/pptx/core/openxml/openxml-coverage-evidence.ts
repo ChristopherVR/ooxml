@@ -59,3 +59,13 @@ export const PLACEHOLDER_SHOW_DIRTY_SAVE_EVIDENCE = testEvidence(
 	],
 	['preserve'],
 );
+
+/** Chart edit round trip of the 1904 date system, rounded corners, a rich title and user shapes. */
+export const CHART_SPACE_DIRTY_SAVE_EVIDENCE = testEvidence(
+	'src/__tests__/integration/chart-space-dirty-save.test.ts',
+	[
+		'keeps the 1904 date system, rounded corners, the title and user shapes',
+		'keeps them through a second edit of the saved deck',
+	],
+	['preserve'],
+);
