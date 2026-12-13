@@ -1,5 +1,5 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import { PLACEHOLDER_SHOW_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -189,11 +189,12 @@ assign(
 
 assign(['presentation:attribute:showScrollbar'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'native',
 	serialize: 'native',
-	note: 'p:browse/@showScrollbar (CT_ShowInfoBrowse, default true) now round-trips: previously any unrelated show-property edit unconditionally replaced p:browse with an empty node, silently dropping an authored value (issue P1-G1). Rebuild now preserves the existing attribute when the caller does not set showScrollbar and only writes "0" when explicitly false, omitting the attribute (schema default true applies) otherwise.',
+	note: 'p:browse/@showScrollbar (CT_ShowInfoBrowse, default true) now round-trips: previously any unrelated show-property edit unconditionally replaced p:browse with an empty node, silently dropping an authored value (issue P1-G1). Rebuild now preserves the existing attribute when the caller does not set showScrollbar and only writes "0" when explicitly false, omitting the attribute (schema default true applies) otherwise. A dirty save of a native deck writes an authored showScrollbar="0" back.',
 	evidence: [
+		PLACEHOLDER_SHOW_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/runtime/pptx-presentation-props-helpers.test.ts',
 			[
@@ -218,11 +219,12 @@ assign(['presentation:attribute:showScrollbar'], {
 
 assign(['presentation:element:penClr'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'native',
 	serialize: 'native',
-	note: "p:penClr (EG_ColorChoice) now resolves through the shared theme-aware colour parser instead of only reading a bare a:srgbClr, so a scheme colour (e.g. accent2) picked as the presenter's pen colour parses correctly instead of silently being dropped (issue P1-G2). An edit that leaves the pen colour unchanged from parse re-emits the original colour XML verbatim (preserving a scheme reference); an actual colour change rebuilds a fresh a:srgbClr.",
+	note: "p:penClr (EG_ColorChoice) now resolves through the shared theme-aware colour parser instead of only reading a bare a:srgbClr, so a scheme colour (e.g. accent2) picked as the presenter's pen colour parses correctly instead of silently being dropped (issue P1-G2). An edit that leaves the pen colour unchanged from parse re-emits the original colour XML verbatim (preserving a scheme reference); an actual colour change rebuilds a fresh a:srgbClr. A dirty save of a native deck writes a scheme pen colour back as authored.",
 	evidence: [
+		PLACEHOLDER_SHOW_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/runtime/pptx-presentation-props-helpers.test.ts',
 			[

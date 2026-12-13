@@ -49,3 +49,13 @@ export const DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE = testEvidence(
 	],
 	['preserve'],
 );
+
+/** Dirty-save round trip of placeholder identity, the show pen colour and the browse scrollbar. */
+export const PLACEHOLDER_SHOW_DIRTY_SAVE_EVIDENCE = testEvidence(
+	'src/__tests__/integration/placeholder-show-dirty-save.test.ts',
+	[
+		'keeps placeholder type and index, the pen colour and the hidden scrollbar',
+		'keeps them through a second dirty save of the saved deck',
+	],
+	['preserve'],
+);

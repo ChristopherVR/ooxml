@@ -1,5 +1,5 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import { PLACEHOLDER_SHOW_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -159,11 +159,12 @@ assign(
 	],
 	{
 		parse: 'native',
-		preserve: 'unassessed',
+		preserve: 'native',
 		edit: 'unassessed',
 		serialize: 'unassessed',
-		note: '`p:ph`/@idx-driven inheritance matching (idx primary, type secondary) is typed and tested. Placeholder identity is not independently edited or re-serialized in this codebase, so only parse is assessed.',
+		note: '`p:ph`/@idx-driven inheritance matching (idx primary, type secondary) is typed and tested. Placeholder identity is not independently edited or re-serialized in this codebase, so edit and serialize are left unassessed; a dirty save of a native deck writes type, idx, orient, sz and hasCustomPrompt back as authored.',
 		evidence: [
+			PLACEHOLDER_SHOW_DIRTY_SAVE_EVIDENCE,
 			testEvidence(
 				'src/core/core/runtime/PptxHandlerRuntimePlaceholderLookup.test.ts',
 				[
@@ -180,11 +181,12 @@ assign(
 
 assign(['presentation:simpleType:ST_PlaceholderType'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'All 16 spec placeholder types plus extended values are validated and normalised on parse. No dedicated round-trip test was found for this enum specifically.',
+	note: 'All 16 spec placeholder types plus extended values are validated and normalised on parse. A dirty save of a native deck writes title, body and sldNum placeholders back with their type.',
 	evidence: [
+		PLACEHOLDER_SHOW_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/utils/placeholder-validation.test.ts',
 			[
