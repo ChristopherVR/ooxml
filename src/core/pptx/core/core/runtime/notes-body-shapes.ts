@@ -40,6 +40,15 @@ export function notesShapeRole(shape: XmlObject | undefined): NotesShapeRole {
 	return NON_BODY_NOTES_PLACEHOLDERS.has(placeholderType) ? 'field' : 'other';
 }
 
+/** A deliberately drawn text box, not a substitute speaker-notes placeholder. */
+export function isNotesArtworkTextBox(shape: XmlObject | undefined): boolean {
+	const properties = (shape?.['p:nvSpPr'] as XmlObject | undefined)?.['p:cNvSpPr'] as
+		| XmlObject
+		| undefined;
+	const value = String(properties?.['@_txBox'] ?? '');
+	return value === '1' || value === 'true';
+}
+
 /**
  * Pick the shapes on a notes page whose text is the slide's speaker notes.
  *
@@ -54,15 +63,15 @@ export function notesShapeRole(shape: XmlObject | undefined): NotesShapeRole {
  * Filtering by placeholder type rather than by what the text looks like is
  * deliberate: a note whose real text is "12" must survive.
  *
- * A notes page with no body placeholder at all falls back to its
- * non-placeholder shapes, which mirrors the save side
- * (`updateNotesXmlText` prefers `body`, then the first shape with a text body)
- * so parse and save agree on which shape carries the notes.
+ * Some older generators put speaker notes in unmarked shapes. Keep that fallback
+ * when there is no body, but not for explicitly drawn text boxes.
  */
 export function selectNotesBodyShapes(shapes: XmlObject[]): XmlObject[] {
 	const bodyShapes = shapes.filter((shape) => notesShapeRole(shape) === 'body');
 	if (bodyShapes.length > 0) {
 		return bodyShapes;
 	}
-	return shapes.filter((shape) => notesShapeRole(shape) === 'other');
+	return shapes.filter(
+		(shape) => notesShapeRole(shape) === 'other' && !isNotesArtworkTextBox(shape),
+	);
 }

@@ -181,6 +181,20 @@ describe('updateNotesXmlText body-shape selection', () => {
 		expect(bodyXml(notesXml)).toContain('fresh note');
 	});
 
+	it('does not write speaker notes into notes-page artwork or a page number', () => {
+		const notesXml = parser.parse(
+			'<p:notes><p:cSld><p:spTree>' +
+				'<p:sp><p:nvSpPr><p:nvPr><p:ph type="sldNum"/></p:nvPr></p:nvSpPr>' +
+				'<p:txBody><a:p><a:r><a:t>12</a:t></a:r></a:p></p:txBody></p:sp>' +
+				'<p:sp><p:nvSpPr><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>' +
+				'<p:txBody><a:p><a:r><a:t>Artwork</a:t></a:r></a:p></p:txBody></p:sp>' +
+				'</p:spTree></p:cSld></p:notes>',
+		) as XmlObject;
+		const before = structuredClone(notesXml);
+		expect(runtime.updateNotes(notesXml, 'Edited note', undefined)).toBe(false);
+		expect(notesXml).toEqual(before);
+	});
+
 	it('reports failure when the notes part has no shape tree', () => {
 		expect(runtime.updateNotes({}, 'note', undefined)).toBeFalsy();
 		expect(

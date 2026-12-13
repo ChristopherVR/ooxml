@@ -85,6 +85,15 @@ describe('selectNotesBodyShapes', () => {
 		expect(selectNotesBodyShapes([placeholderShape('sldNum', '4'), drawn])).toStrictEqual([drawn]);
 	});
 
+	it('does not treat an authored text box as speaker notes', () => {
+		const field = placeholderShape('sldNum', '4');
+		const artwork = plainShape('Notes artwork');
+		(artwork['p:nvSpPr'] as XmlObject)['p:cNvSpPr'] = { '@_txBox': '1' };
+		const legacy = plainShape('Legacy unmarked notes');
+		expect(selectNotesBodyShapes([field, artwork])).toEqual([]);
+		expect(selectNotesBodyShapes([field, artwork, legacy])).toEqual([legacy]);
+	});
+
 	it('never falls back to a field placeholder', () => {
 		expect(selectNotesBodyShapes([placeholderShape('sldNum', '4')])).toStrictEqual([]);
 	});

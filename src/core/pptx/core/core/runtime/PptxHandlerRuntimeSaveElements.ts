@@ -5,6 +5,7 @@ import type {
 	PptxElementWithText,
 	PptxImageLikeElement,
 } from '../../types';
+import { selectNotesBodyShapes } from './notes-body-shapes';
 import { preserveNotesParagraphXml } from './notes-paragraph-scoped-xml';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveParagraphs';
 
@@ -27,18 +28,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return false;
 		}
 
-		const notesBodyShape =
-			shapes.find((shape) => {
-				const placeholder = (
-					(shape?.['p:nvSpPr'] as XmlObject | undefined)?.['p:nvPr'] as XmlObject | undefined
-				)?.['p:ph'] as XmlObject | undefined;
-				const placeholderType = String(placeholder?.['@_type'] || '')
-					.trim()
-					.toLowerCase();
-				return placeholderType === 'body';
-			}) ||
-			shapes.find((shape) => Boolean(shape?.['p:txBody'])) ||
-			shapes[0];
+		const noteShapes = selectNotesBodyShapes(shapes);
+		const notesBodyShape = noteShapes.find((shape) => Boolean(shape['p:txBody'])) ?? noteShapes[0];
 
 		if (!notesBodyShape) {
 			return false;

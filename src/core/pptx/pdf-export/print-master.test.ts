@@ -59,6 +59,41 @@ it('positions a selectable notes page with its authored slide and body placehold
 	expect(page.spans[0]).toMatchObject({ text: 'Notes caption 1', x: 97, y: 349, fontSize: 12 });
 });
 
+it('keeps local notes-page artwork when the speaker-notes body is absent', async () => {
+	const textbox = {
+		type: 'text',
+		id: 'artwork',
+		x: 120,
+		y: 430,
+		width: 360,
+		height: 45,
+		text: 'Notes artwork only',
+		textStyle: { fontSize: 20 },
+	} as const;
+	const slide = { ...data.slides[0]!, notes: undefined };
+	const deck: PptxData = {
+		...data,
+		slides: [
+			{
+				...slide,
+				notesShapes: [
+					textbox,
+					{ ...textbox, id: 'hidden', text: 'Hidden notes artwork', hidden: true },
+				],
+			},
+		],
+		notesMaster,
+	};
+	async function printedText(layout: 'notes' | { handouts: 2 }) {
+		const { bytes } = await exportPptxPdf(deck, { layout });
+		return (await (await openPdf(bytes)).page(0)).spans.map(({ text }) => text).join(' ');
+	}
+	const notes = await printedText('notes');
+	expect(notes).toContain(textbox.text);
+	expect(notes).not.toContain('Hidden notes artwork');
+	expect(await printedText({ handouts: 2 })).not.toContain(textbox.text);
+});
+
 it('prints rich speaker-note runs and ignores stale runs after a plain-text edit', async () => {
 	const slides = data.slides.slice(0, 2).map((slide, index) => ({
 		...slide,

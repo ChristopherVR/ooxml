@@ -10,6 +10,7 @@ import {
 } from '../../pdf/write';
 import { SvgExporter } from '../converter/index';
 import { formatDatePicture } from '../../text';
+import { isNotesArtworkTextBox } from '../core/core/runtime/notes-body-shapes';
 import type { PptxData, PptxElement, PptxHeaderFooterFlags } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
@@ -58,6 +59,8 @@ export async function paintPptxPrintFields({
 	const source = isNotes ? (slide.notesShapes ?? []) : masterElements;
 	const hasNotesBody =
 		isNotes && source.some((shape) => shape.placeholderType?.toLowerCase() === 'body');
+	// Legacy decks may use an unmarked shape as the notes body. Avoid printing it twice.
+	const hasSpeakerNotes = Boolean(slide.notes || slide.notesSegments?.some(({ text }) => text));
 	const elements: PptxElement[] =
 		isNotes && slide.notesShowMasterShapes !== false
 			? masterElements.filter(
@@ -68,7 +71,11 @@ export async function paintPptxPrintFields({
 		const role = element.placeholderType?.toLowerCase();
 		if (element.hidden) continue;
 		if (!role) {
-			if ((!isNotes || hasNotesBody) && hasFrame(element)) elements.push(element);
+			if (
+				hasFrame(element) &&
+				(!isNotes || hasNotesBody || !hasSpeakerNotes || isNotesArtworkTextBox(element.rawXml))
+			)
+				elements.push(element);
 			continue;
 		}
 		if (!Object.hasOwn(fieldFlag, role)) continue;
