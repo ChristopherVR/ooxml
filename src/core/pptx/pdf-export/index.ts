@@ -120,6 +120,8 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				const slide = data.slides[index]!;
 				return (
 					slide.backgroundImage?.startsWith('blob:') ||
+					(slide.backgroundImage?.startsWith('data:') &&
+						slide.backgroundImageProperties?.imageEffects !== undefined) ||
 					slide.backgroundImageProperties?.tileScaleX !== undefined ||
 					slide.backgroundImageProperties?.tileScaleY !== undefined
 				);

@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
+import { encodeBase64 } from '../../digest';
+import { decodePng } from '../../drawingml/raster-decode';
 import { encodePng } from '../../drawingml/raster-encode';
 import { openPdf } from '../../pdf';
 import { PptxHandler } from '../index';
@@ -103,3 +105,33 @@ it.each(['image-master-solid-layout', 'image-master-solid-slide', 'gradient-mast
 		}
 	},
 );
+
+it('keeps color and grayscale distinct when two programmatic slides share a background picture', async () => {
+	const png = encodePng(1, 1, Uint8Array.of(200, 60, 30));
+	const backgroundImage = `data:image/png;base64,${encodeBase64(png)}`;
+	const slide = { id: '1', rId: 'rId1', slideNumber: 1, backgroundImage, elements: [] };
+	const data: PptxData = {
+		width: 200,
+		height: 100,
+		slides: [
+			slide,
+			{
+				...slide,
+				id: '2',
+				rId: 'rId2',
+				slideNumber: 2,
+				backgroundImageProperties: { imageEffects: { grayscale: true, alphaModFix: 60 } },
+			},
+		],
+	};
+	const { bytes, report } = await exportPptxPdf(data);
+	expect(report.omitted).toEqual([]);
+	expect(report.notes).toEqual([]);
+	const pdf = await openPdf(bytes);
+	expect(pdf.pageCount).toBe(2);
+	const color = (await pdf.page(0, { images: true })).images[0];
+	const gray = (await pdf.page(1, { images: true })).images[0];
+	expect(color && decodePng(color.data)?.rgb).toEqual(Uint8Array.of(200, 60, 30));
+	expect(gray && decodePng(gray.data)?.rgb).toEqual(Uint8Array.of(88, 88, 88));
+	expect(new TextDecoder().decode(bytes)).toContain('/ca 0.6');
+});

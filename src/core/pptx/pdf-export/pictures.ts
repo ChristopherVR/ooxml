@@ -3,7 +3,7 @@ import { decodeBase64 } from '../../digest';
 import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { safeZipPath } from '../../opc/zip-headers';
-import type { PptxElement, PptxSlide } from '../core/types';
+import type { PptxElement, PptxImageEffects, PptxSlide } from '../core/types';
 import {
 	applyBakedEffects,
 	hasBakeablePictureEffects,
@@ -181,22 +181,25 @@ export function presentationPictures(
 		effectPictures.set(href, variants);
 		return converted;
 	}
+	async function bakeColor(href: string | undefined, effects: PptxImageEffects | undefined) {
+		if (!href || !effects || !hasBakeablePictureEffects(effects)) return undefined;
+		const spec = resolveBakedEffectSpec(effects);
+		const converted = spec && (await bakedSource(href, spec));
+		if (!converted) onUnsupportedEffect();
+		return converted;
+	}
 	async function preparePicture(element: Extract<PptxElement, { type: 'image' | 'picture' }>) {
 		const imageData = await source(element.imagePath, element.imageData, element);
 		const effects = element.imageEffects;
-		if (imageData && hasBakeablePictureEffects(effects)) {
-			const spec = resolveBakedEffectSpec(effects!);
-			const converted = spec && (await bakedSource(imageData, spec));
-			if (converted)
-				return {
+		const converted = effects && (await bakeColor(imageData, effects));
+		return converted
+			? {
 					...element,
 					imageData: converted,
 					imageEffects:
-						effects!.alphaModFix === undefined ? undefined : { alphaModFix: effects!.alphaModFix },
-				};
-			onUnsupportedEffect();
-		}
-		return { ...element, imageData };
+						effects?.alphaModFix === undefined ? undefined : { alphaModFix: effects.alphaModFix },
+				}
+			: { ...element, imageData };
 	}
 	async function prepare(elements: PptxElement[]) {
 		const ready: PptxElement[] = [];
@@ -248,6 +251,13 @@ export function presentationPictures(
 			}
 			backgroundImage = href;
 		}
-		return { ...slide, backgroundImage, elements: await prepare(slide.elements) };
+		// Loaded decks may already have baked colors. Apply only effects still on the slide.
+		const effects = slide.backgroundImageProperties?.imageEffects;
+		const recolored = effects && (await bakeColor(backgroundImage, effects));
+		return {
+			...slide,
+			backgroundImage: recolored ?? backgroundImage,
+			elements: await prepare(slide.elements),
+		};
 	};
 }
