@@ -9,6 +9,7 @@ import type {
 } from '../../types';
 import { parseKinsoku as parseKinsokuUtil } from '../../utils/kinsoku-parser';
 import { extractSectionMap as parseSectionMap } from '../../utils/presentation-section-parser';
+import { xmlAttrBool } from '../../utils/xml-access';
 import { readHeaderFooterFromMaster } from './header-footer-parts';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeChartParsing';
 
@@ -75,11 +76,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 */
 	protected extractHeaderFooter(): PptxHeaderFooter | undefined {
 		const masterRoot = this.firstSlideMasterRoot();
-		if (!masterRoot) {
+		const showOnTitleSlide = xmlAttrBool(
+			this.presentationData?.['p:presentation'],
+			'showSpecialPlsOnTitleSld',
+		);
+		if (!masterRoot && showOnTitleSlide === undefined) {
 			return undefined;
 		}
-		const result = readHeaderFooterFromMaster(masterRoot);
-		return Object.keys(result).length > 0 ? result : undefined;
+		const result = masterRoot ? readHeaderFooterFromMaster(masterRoot) : {};
+		if (showOnTitleSlide !== undefined) {
+			result.showOnTitleSlide = showOnTitleSlide;
+		}
+		return result;
 	}
 
 	/** The `p:sldMaster` node of the first master, in archive-path order. */

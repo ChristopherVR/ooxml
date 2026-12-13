@@ -20,6 +20,7 @@ import {
 } from '../../utils/presentation-collections';
 import type { PptxSlideReferenceRemap } from '../../utils/presentation-collections';
 import { extractSectionMap } from '../../utils/presentation-section-parser';
+import { xmlAttrBool } from '../../utils/xml-access';
 import { PRESENTATION_CHILD_ORDER, reorderObjectKeysByLocalName } from '../../utils/xml-reorder';
 import { applyFirstSlideNumber } from './presentation-first-slide-number';
 
@@ -152,24 +153,26 @@ export class PptxPresentationSaveBuilder implements IPptxPresentationSaveBuilder
 
 	private applyHeaderFooter(
 		presentation: XmlObject,
-		_headerFooter: PptxHeaderFooter | undefined,
+		headerFooter: PptxHeaderFooter | undefined,
 	): void {
 		// `<p:hf>` is not a valid child of `<p:presentation>` per the OOXML
 		// schema (ECMA-376 CT_Presentation): it belongs on slide masters,
 		// notes masters, handout masters and slide layouts. Emitting it here
 		// produces `Sch_InvalidElementContentExpectingComplex` and triggers
-		// PowerPoint's file-corruption / repair dialog on open. So all this
-		// step does is strip any `p:hf` a prior (broken) save left at the
-		// presentation root.
-		//
-		// The dialog's state is NOT discarded any more: the save pipeline
-		// applies it to every slide master through `applyHeaderFooterToMaster`
-		// (`runtime/header-footer-parts.ts`), which is where PowerPoint keeps
-		// both the flags and the footer/date text. The parameter stays on this
-		// signature so the option's shape is visible at the presentation
-		// level, where callers pass it.
+		// PowerPoint's file-corruption / repair dialog on open. Master fields
+		// are handled by the save pipeline; strip only any invalid root child.
 		if (presentation['p:hf'] !== undefined) {
 			delete presentation['p:hf'];
+		}
+
+		// This preference is the exception: PowerPoint authors it on the
+		// presentation root, with true represented by omitting the attribute.
+		const titlePreference = headerFooter?.showOnTitleSlide;
+		const current = xmlAttrBool(presentation, 'showSpecialPlsOnTitleSld') ?? true;
+		if (titlePreference === false && current) {
+			presentation['@_showSpecialPlsOnTitleSld'] = '0';
+		} else if (titlePreference === true && !current) {
+			delete presentation['@_showSpecialPlsOnTitleSld'];
 		}
 	}
 

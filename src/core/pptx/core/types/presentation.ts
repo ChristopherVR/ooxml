@@ -382,6 +382,8 @@ export interface PptxLayoutOption {
  * ```
  */
 export interface PptxHeaderFooter {
+	/** Native preference for special placeholders on title slides; defaults to true. */
+	showOnTitleSlide?: boolean;
 	hasHeader?: boolean;
 	headerText?: string;
 	hasFooter?: boolean;

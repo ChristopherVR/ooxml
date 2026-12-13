@@ -3218,6 +3218,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       supported. Bindings still lack picture tile and stretch controls.
 - [ ] **P3** React's Slide Size card edits Number slides from (0 to 9999, as in native
       PowerPoint). The other bindings read and preserve the setting but do not offer an editor.
+- [x] The PowerPoint SDK reads and edits the native title-slide footer preference through
+      `PptxHeaderFooter.showOnTitleSlide`. It leaves existing slide placeholders and master
+      text in place, as PowerPoint 16 does when setting the preference. No dialog is added.
 - [ ] **P1** Chart save is not native-certified for every fresh template. New ChartEx parts now
       carry the chart style and colour style parts Office requires (without them Word and PowerPoint
       refuse the file): a fresh PowerPoint deck, Word document and Excel workbook with one chart of
