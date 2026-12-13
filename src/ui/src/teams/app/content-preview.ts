@@ -28,6 +28,7 @@ export class TeamsContentPreview extends TeamsLitElement {
 	static override styles = unsafeCSS(withTokens(css));
 	static override properties = {
 		detail: { attribute: false },
+		focusHeadingOnOpen: { attribute: false },
 		embeds: { attribute: false },
 		saveCopy: { attribute: false },
 		editing: { state: true },
@@ -43,6 +44,7 @@ export class TeamsContentPreview extends TeamsLitElement {
 		error: { state: true },
 	};
 	declare detail: OpenFileDetail | null;
+	declare focusHeadingOnOpen: boolean;
 	declare embeds: FileEmbeds;
 	declare saveCopy: SaveFileCopy | undefined;
 	declare editing: boolean;
@@ -71,6 +73,7 @@ export class TeamsContentPreview extends TeamsLitElement {
 	constructor() {
 		super();
 		this.detail = null;
+		this.focusHeadingOnOpen = false;
 		this.embeds = {};
 		this.saveCopy = undefined;
 		this.editing = false;
@@ -87,6 +90,8 @@ export class TeamsContentPreview extends TeamsLitElement {
 	}
 
 	protected override updated(changed: PropertyValues<this>): void {
+		if (changed.has('detail') && this.detail && this.focusHeadingOnOpen)
+			this.renderRoot.querySelector('h2')?.focus();
 		if (changed.has('detail') || changed.has('embeds')) void this.load();
 	}
 
@@ -302,7 +307,7 @@ export class TeamsContentPreview extends TeamsLitElement {
 		const url = contentUrl(detail.url, this.ownerDocument.baseURI);
 		return html`<section aria-label=${this.t('preview.title')}>
 			<header>
-				<h2>${detail.attachment.name}</h2>
+				<h2 tabindex="-1">${detail.attachment.name}</h2>
 				${
 					this.native === 'xlsx' && this.status === 'ready'
 						? workbookActions(

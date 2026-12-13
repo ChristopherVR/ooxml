@@ -25,6 +25,10 @@ h2 {
 	flex: 1;
 	overflow-wrap: anywhere;
 }
+h2:focus-visible {
+	outline: var(--office-focus-width) solid var(--office-ring);
+	outline-offset: var(--office-focus-offset);
+}
 button,
 a {
 	font: inherit;

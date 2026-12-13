@@ -84,3 +84,45 @@ test('opens actual workbook bytes in a browser viewer, downloads and copies link
 	await page.getByRole('button', { name: 'Open in OpenTeams', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Edit workbook', exact: true })).toBeVisible();
 });
+
+test('keyboard opening a Shared file focuses the preview title once', async ({ page }) => {
+	let releaseFile = () => {};
+	const loaded = new Promise<void>((resolve) => {
+		releaseFile = resolve;
+	});
+	await page.route('**/content/Opening-notes.txt', async (route) => {
+		await loaded;
+		await route.fulfill({ contentType: 'text/plain', body: 'Synthetic planning notes' });
+	});
+	try {
+		await page.goto(`/?local=1&name=Ada&room=file-preview-focus-${Date.now()}`);
+		await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+		await page.locator('teams-app').evaluate((element) => {
+			const client = (element as TeamsApp).client!;
+			client.workspace.chat.post(client.getState().selectedChannelId, {
+				text: 'Shared planning notes',
+				attachments: [
+					{
+						name: 'Opening-notes.txt',
+						kind: 'other',
+						url: `${location.origin}/content/Opening-notes.txt`,
+					},
+				],
+			});
+		});
+		await page.getByRole('tab', { name: 'Shared', exact: true }).press('Enter');
+		await page.getByRole('button', { name: 'Open Opening-notes.txt', exact: true }).press('Enter');
+		const preview = page.getByRole('region', { name: 'Content preview', exact: true });
+		await expect(
+			preview.getByRole('heading', { name: 'Opening-notes.txt', exact: true }),
+		).toBeFocused();
+		await page.keyboard.press('Tab');
+		const external = preview.getByRole('link', { name: 'Open externally', exact: true });
+		await expect(external).toBeFocused();
+		releaseFile();
+		await expect(preview.getByText('Synthetic planning notes', { exact: true })).toBeVisible();
+		await expect(external).toBeFocused();
+	} finally {
+		releaseFile();
+	}
+});

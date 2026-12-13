@@ -1120,6 +1120,7 @@ export class TeamsApp extends TeamsLitElement {
 		if (this.preview)
 			return html`<teams-content-preview
 				.detail=${this.preview}
+				.focusHeadingOnOpen=${true}
 				.embeds=${this.embeds}
 				.saveCopy=${this.saveCopyFor(this.preview, s)}
 				@teams-preview-close=${() => void this.closePreview(() => void this.closePreview())}
