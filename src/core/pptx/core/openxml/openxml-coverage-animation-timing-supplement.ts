@@ -121,15 +121,20 @@ assign(['presentation:attribute:calcmode'], {
 assign(['presentation:attribute:evt', 'presentation:simpleType:ST_TLTriggerEvent'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: 'p:cond/@evt (the trigger-condition event domain) recognises all 11 ST_TLTriggerEvent values PowerPoint can author: onBegin/onEnd/begin/end, onClick/onDblClick, onMouseOver/onMouseOut, onNext/onPrev, and onStopAudio (VALID_CONDITION_EVENTS in native-animation-helpers.ts). W3 confirmed this is already fully native; the previous "partial, onMouseOver/onMouseOut missing" note was stale. A dirty save of a native deck writes it back as authored.',
+	edit: 'partial',
+	serialize: 'partial',
+	note: 'p:cond/@evt (the trigger-condition event domain) recognises all 11 ST_TLTriggerEvent values PowerPoint can author: onBegin/onEnd/begin/end, onClick/onDblClick, onMouseOver/onMouseOut, onNext/onPrev, and onStopAudio (VALID_CONDITION_EVENTS in native-animation-helpers.ts). Parsing all of them is native. A dirty save of a native deck writes it back as authored. Authoring writes onBegin, onClick (Trigger > On Click of a shape), onPrev, onNext and end; the editor has no way to author onDblClick, onMouseOver, onMouseOut or onStopAudio, so edit and serialize are partial.',
 	evidence: [
 		ANIMATION_TIMING_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/services/animation-condition-parsing.test.ts',
 			['parses onMouseOver event', 'parses onMouseOut event', 'parses onDblClick event'],
 			['parse'],
+		),
+		testEvidence(
+			'src/__tests__/integration/shape-click-trigger-edit.test.ts',
+			['writes onClick conditions on the trigger shape and reloads the trigger'],
+			['edit', 'serialize'],
 		),
 	],
 });

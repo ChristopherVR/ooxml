@@ -202,9 +202,9 @@ assign(['presentation:simpleType:ST_PlaceholderType'], {
 assign(['presentation:element:sldLayoutIdLst', 'presentation:element:sldLayoutId'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: 'Layout ordering follows `p:sldLayoutIdLst`/`p:sldLayoutId` rather than raw relationship order, including the single-entry (non-array) XML shape. Renaming an existing master keeps its ordered layout IDs and relationship targets on save and reopen.',
+	edit: 'native',
+	serialize: 'native',
+	note: "Layout ordering follows `p:sldLayoutIdLst`/`p:sldLayoutId` rather than raw relationship order, including the single-entry (non-array) XML shape. Renaming an existing master keeps its ordered layout IDs and relationship targets on save and reopen. Inserting or duplicating a layout writes a new p:sldLayoutId, unique among the package's master and layout ids, and deleting one removes its entry from the list.",
 	evidence: [
 		testEvidence(
 			'src/__tests__/integration/master-layout-order-roundtrip.test.ts',
@@ -219,6 +219,14 @@ assign(['presentation:element:sldLayoutIdLst', 'presentation:element:sldLayoutId
 				'handles a single sldLayoutId parsed as an object rather than an array',
 			],
 			['parse'],
+		),
+		testEvidence(
+			'src/core/builders/sdk/master-layout-crud.test.ts',
+			[
+				'removes an unused layout and prunes sldLayoutIdLst',
+				'keeps every master and layout id unique through inserts and duplicates, so slides still paste',
+			],
+			['edit', 'serialize'],
 		),
 	],
 });

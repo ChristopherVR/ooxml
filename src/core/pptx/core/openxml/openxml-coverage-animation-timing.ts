@@ -72,10 +72,18 @@ assign(
 assign(['presentation:element:push'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: 'Parses and survives the direct-child transition reconcile pipeline verbatim; no dedicated build/serialize test was found for its direction attribute, so edit/serialize are left unassessed rather than inferred.',
+	edit: 'native',
+	serialize: 'native',
+	note: "Parses and survives the direct-child transition reconcile pipeline verbatim. Changing a loaded Push transition's direction, or giving a slide a new Push, writes p:push/@dir on save and it reloads as set.",
 	evidence: [
+		testEvidence(
+			'src/__tests__/integration/push-transition-edit.test.ts',
+			[
+				'writes a changed direction on a loaded Push transition',
+				'writes the direction of a newly added Push transition',
+			],
+			['edit', 'serialize'],
+		),
 		testEvidence(
 			'src/core/services/PptxSlideTransitionService.test.ts',
 			['parses a push transition'],
