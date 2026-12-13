@@ -4,7 +4,7 @@
  *
  * Used by PresenterView for current-slide and next-slide previews.
  */
-import { deviceStrokeStageStyle, safeImageSrc, visibleTemplateElements } from 'ooxml-ui/pptx';
+import { deviceStrokeStageStyle, isSafeImageSrc, visibleTemplateElements } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -38,6 +38,7 @@ function ScaledSlidePreviewImpl({
 	onElementRenderError,
 }: ScaledSlidePreviewProps): React.ReactElement {
 	const slide = useLinkedContentView(modelSlide);
+	const { backgroundImage } = slide;
 	const containerRef = useRef<HTMLDivElement>(null);
 	const [containerWidth, setContainerWidth] = useState(0);
 
@@ -79,9 +80,9 @@ function ScaledSlidePreviewImpl({
 					}}
 				/>
 			)}
-			{safeImageSrc(slide.backgroundImage) && (
+			{isSafeImageSrc(backgroundImage) && (
 				<img
-					src={safeImageSrc(slide.backgroundImage)}
+					src={backgroundImage}
 					alt=''
 					className='absolute inset-0 w-full h-full object-cover pointer-events-none'
 					draggable={false}

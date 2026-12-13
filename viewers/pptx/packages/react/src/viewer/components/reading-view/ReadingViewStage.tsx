@@ -1,4 +1,4 @@
-import { deviceStrokeStageStyle, READING_VIEW_STAGE_ATTR, safeImageSrc } from 'ooxml-ui/pptx';
+import { deviceStrokeStageStyle, READING_VIEW_STAGE_ATTR, isSafeImageSrc } from 'ooxml-ui/pptx';
 /**
  * The slide surface inside Reading View.
  *
@@ -39,6 +39,7 @@ export function ReadingViewStage({
 		// Before the first layout pass there is no honest size to draw at.
 		return null;
 	}
+	const { backgroundImage } = slide;
 	const width = Math.max(canvasSize.width, 1);
 	const height = Math.max(canvasSize.height, 1);
 	const elements = [...templateElements, ...slide.elements];
@@ -56,9 +57,9 @@ export function ReadingViewStage({
 					style={{ backgroundColor: normalizeHexColor(slide.backgroundColor, '#ffffff') }}
 				/>
 			)}
-			{safeImageSrc(slide.backgroundImage) && (
+			{isSafeImageSrc(backgroundImage) && (
 				<img
-					src={safeImageSrc(slide.backgroundImage)}
+					src={backgroundImage}
 					alt=''
 					className='absolute inset-0 h-full w-full object-cover'
 					draggable={false}
