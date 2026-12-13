@@ -142,6 +142,7 @@ export function filterMenuModel(
 	const fills = new Set<string>();
 	const fonts = new Set<string>();
 	const iconMap = new Map<string, FilterMenuIcon>();
+	const directColorStyles = formatAt ? undefined : new Set<number>();
 	let blanks: { checked: boolean } | undefined;
 	let noFill = false;
 	for (let row = filter.range.start.row + 1; row <= filter.range.end.row; row++) {
@@ -170,6 +171,11 @@ export function filterMenuModel(
 					...(date ? { date } : {}),
 				});
 			}
+		}
+		if (directColorStyles) {
+			const styleId = cell?.styleId ?? 0;
+			if (directColorStyles.has(styleId)) continue;
+			directColorStyles.add(styleId);
 		}
 		const fill = cellFillColor(workbook, cell, cf);
 		if (fill) fills.add(fill);
