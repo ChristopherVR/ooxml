@@ -110,13 +110,15 @@ export const DATETIME_FUNCTIONS: FunctionSpec[] = [
 		3,
 		3,
 		(args) => {
-			const h = Math.trunc(num(args[0]));
-			const m = Math.trunc(num(args[1]));
-			const s = Math.trunc(num(args[2]));
-			if (h > 32_767 || m > 32_767 || s > 32_767) fail(ERR.NUM);
+			// Excel floors each signed component separately before carrying seconds and minutes.
+			const h = Math.floor(num(args[0]));
+			const m = Math.floor(num(args[1]));
+			const s = Math.floor(num(args[2]));
+			if (Math.min(h, m, s) < -32_768 || Math.max(h, m, s) > 32_767) fail(ERR.NUM);
 			const total = h * 3600 + m * 60 + s;
 			if (total < 0) fail(ERR.NUM);
-			return (total % 86_400) / 86_400;
+			// Excel converts to a day serial before taking the fractional part.
+			return (total / 86_400) % 1;
 		},
 	),
 	spec(
