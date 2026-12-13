@@ -46,8 +46,24 @@ test('pins a message for everyone and shows richer presence with a status messag
 	const profile = ada.getByRole('dialog', { name: 'Your profile', exact: true });
 	await profile.getByRole('combobox', { name: 'Reset status after' }).selectOption('1h');
 	await profile.getByRole('combobox', { name: 'Availability', exact: true }).selectOption('dnd');
-	await profile.getByRole('textbox', { name: 'Status message' }).fill('In a design review');
-	await profile.getByRole('button', { name: 'Save message', exact: true }).click();
+	const statusMessage = profile.getByRole('textbox', { name: 'Status message' });
+	await statusMessage.fill('Design');
+	const allowed = await statusMessage.evaluate((field) =>
+		field.dispatchEvent(
+			new KeyboardEvent('keydown', {
+				key: 'Enter',
+				isComposing: true,
+				bubbles: true,
+				cancelable: true,
+				composed: true,
+			}),
+		),
+	);
+	expect(allowed).toBe(true);
+	await expect(statusMessage).toHaveValue('Design');
+	await expect(profile.getByText('Design', { exact: true })).toHaveCount(0);
+	await statusMessage.fill('In a design review');
+	await statusMessage.press('Enter');
 	await expect(profile.getByText('In a design review').first()).toBeVisible();
 	await expect(profile).toContainText('Until');
 	await expect

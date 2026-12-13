@@ -210,7 +210,7 @@ export class TeamsProfileMenu extends TeamsLitElement {
 						.value=${this.draft ?? presence.message}
 						@input=${(event: Event) => (this.draft = (event.target as HTMLInputElement).value)}
 						@keydown=${(event: KeyboardEvent) => {
-							if (event.key !== 'Enter') return;
+							if (event.key !== 'Enter' || event.isComposing) return;
 							event.preventDefault();
 							this.saveMessage();
 						}}
