@@ -243,6 +243,7 @@ export function computedFields(
 					field.instr,
 					(properties ??= fieldProperties(model)),
 					resultLanguage(model, paragraph, field.from),
+					options.numberPicture,
 				);
 				const error = text === UNKNOWN_PROPERTY || text === NO_PROPERTY_NAME;
 				return text === undefined || (error && !options.errors) ? undefined : { text };

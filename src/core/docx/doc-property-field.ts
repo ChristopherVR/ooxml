@@ -8,6 +8,7 @@ import type {
 	DocumentPropertySet,
 } from '../opc/properties/types';
 import { applyFieldFormat, fieldDateResult, parseFieldInstruction } from './field-format';
+import type { NumberPictureFormat } from './formula-field';
 import type { DocumentModel } from './model';
 
 /** Word's results when a DOCPROPERTY names nothing it knows (English Word's wording). */
@@ -178,14 +179,17 @@ function rawDocInfoProperty(key: string, core: CoreProperties): string | undefin
  * A DOCPROPERTY result, with its `\*` formats and, for a date, its `\@` picture. Undefined when
  * the field keeps its saved result: another field, an unevaluated switch, a statistic or a date
  * without a picture (Word draws those in the system's regional format). A date's month and day
- * names follow `locale`, the result run's language.
+ * names follow `locale`, the result run's language. A `\#` number picture formats a numeric
+ * value with `numberPicture`; without that formatter, or for a value that is not a number, the
+ * field keeps its result.
  */
 export function docPropertyResult(
 	instr: string,
 	properties: DocumentPropertySet,
 	locale?: string,
+	numberPicture?: NumberPictureFormat,
 ): string | undefined {
-	const field = parseFieldInstruction(instr);
+	const field = parseFieldInstruction(instr, {}, { numberPictures: true });
 	if (field?.name !== 'DOCPROPERTY') return undefined;
 	const name = field.args[0];
 	if (name === undefined) return NO_PROPERTY_NAME;
@@ -198,8 +202,20 @@ export function docPropertyResult(
 		})();
 	if (!value) return UNKNOWN_PROPERTY;
 	if (value.kind === 'stale') return undefined;
+	const picture = field.format.numberPicture;
+	if (picture !== undefined) {
+		const number = value.kind === 'text' ? numericValue(value.text) : undefined;
+		if (number === undefined || !numberPicture) return undefined;
+		return applyFieldFormat(numberPicture(number, picture), field.format);
+	}
 	if (value.kind === 'date') return fieldDateResult(value.date, field.format, locale);
 	return applyFieldFormat(value.text, field.format);
+}
+
+/** A property's text as a number, when it is one (`42`, `-3.5`). */
+function numericValue(text: string): number | undefined {
+	if (!/^\s*-?\d+(\.\d+)?\s*$/.test(text)) return undefined;
+	return Number(text);
 }
 
 /** The core fields a document's editable `properties` hold; they win over the parsed part. */
