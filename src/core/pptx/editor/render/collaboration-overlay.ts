@@ -33,6 +33,9 @@ export interface PptxOverlay extends BaseOverlay {
  */
 export async function openPptxOverlay(options: PptxOverlayOptions): Promise<PptxOverlay> {
 	const { source, limits, ...host } = options;
+	if (host.room.clientID === 0) {
+		throw new Error('The room client ID is reserved for the immutable base.');
+	}
 	const bytes = Uint8Array.from(source);
 	const baseId = 'pptx:1:' + encodeBase64(sha256(bytes));
 	const handler = new PptxHandler();
@@ -66,6 +69,9 @@ export async function openPptxOverlay(options: PptxOverlayOptions): Promise<Pptx
 			host.onError(error);
 		},
 	});
+	// y-websocket asks awareness for room.clientID at handshake and disconnect.
+	// Use the host's unique, per-peer ID in both documents, never the seed writer.
+	overlay.doc.clientID = host.room.clientID;
 	const awareness = new Awareness(overlay.doc);
 	return {
 		doc: overlay.doc,

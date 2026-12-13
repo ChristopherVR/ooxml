@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { PptxHandler, PresentationBuilder } from 'ooxml-core/pptx';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { encodeAwarenessUpdate } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
 import { openPptxOverlay, type PptxOverlay } from './collaboration-overlay';
@@ -115,13 +116,15 @@ describe('PowerPoint base overlays', () => {
 
 	it('passes the host connection through and withdraws readiness on an unsaved edit', async () => {
 		const source = new Uint8Array(await createSlideClipboardDeck(false));
-		const a = await open(source, new Y.Doc(), true, 1);
+		const room = new Y.Doc();
+		const a = await open(source, room, true, 1);
 		const unsubscribe = vi.fn();
 		const session = a.session({
 			getSnapshot: () => ({ status: 'connected', synced: true }),
 			subscribe: () => unsubscribe,
 		});
 		expect(session.awareness.clientID).toBe(session.doc.clientID);
+		expect(encodeAwarenessUpdate(a.awareness, [room.clientID]).length).toBeGreaterThan(0);
 		expect(session.getSnapshot().synced).toBe(true);
 		const listener = vi.fn();
 		const off = session.subscribe(listener);
