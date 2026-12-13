@@ -148,7 +148,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			textStyle.columnCount = bodyColumnCount;
 		}
 
-		if (body.columnSpacingEmu !== undefined && body.columnSpacingEmu > 0) {
+		// A zero gap is explicit and can override the layout's nonzero spacing.
+		if (body.columnSpacingEmu !== undefined && body.columnSpacingEmu >= 0) {
 			textStyle.columnSpacing = body.columnSpacingEmu / PptxHandlerRuntime.EMU_PER_PX;
 		}
 

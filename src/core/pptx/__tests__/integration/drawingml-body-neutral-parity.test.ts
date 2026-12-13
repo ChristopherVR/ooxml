@@ -80,7 +80,7 @@ const OVERFLOWS = new Set(['overflow', 'clip', 'ellipsis']);
 function savedFamilies(value: DrawingBodyProperties): DrawingBodyProperties {
 	const out = { ...value };
 	if (out.columnCount !== undefined && out.columnCount <= 1) delete out.columnCount;
-	if (out.columnSpacingEmu !== undefined && out.columnSpacingEmu <= 0) delete out.columnSpacingEmu;
+	if (out.columnSpacingEmu !== undefined && out.columnSpacingEmu < 0) delete out.columnSpacingEmu;
 	if (out.horizontalOverflow && !['overflow', 'clip'].includes(out.horizontalOverflow))
 		delete out.horizontalOverflow;
 	if (out.verticalOverflow && !OVERFLOWS.has(out.verticalOverflow)) delete out.verticalOverflow;
