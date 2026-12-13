@@ -1079,6 +1079,7 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `pictureFormat.arrange.rotateLeft`                | Girar 90° a la izquierda                                                          |
 | `pictureFormat.arrange.selectionPane`             | Panel de selección                                                                |
 | `tableDesign.tableStyles.gallery`                 | Galería de Estilos de tabla                                                       |
+| `tableDesign.tableStyles.shading`                 | Sombreado                                                                         |
 | `tableDesign.tableStyles.borders`                 | Bordes                                                                            |
 | `tableLayout.table.select`                        | Seleccionar                                                                       |
 | `tableLayout.table.viewGridlines`                 | Ver líneas de cuadrícula                                                          |

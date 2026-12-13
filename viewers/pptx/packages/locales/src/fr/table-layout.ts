@@ -39,6 +39,8 @@ export const translations: Record<string, string> = {
 	'pptx.gallery.tableLayout.margins.narrow': 'Étroites',
 	'pptx.gallery.tableLayout.margins.wide': 'Larges',
 	'pptx.gallery.tableDesign.borders': 'Bordures',
+	'pptx.gallery.tableDesign.shading': 'Trame de fond',
+	'pptx.gallery.tableDesign.shading.noFill': 'Aucun remplissage',
 	'pptx.gallery.tableDesign.border.noBorder': 'Aucune bordure',
 	'pptx.gallery.tableDesign.border.allBorders': 'Toutes les bordures',
 	'pptx.gallery.tableDesign.border.outsideBorders': 'Bordures extérieures',

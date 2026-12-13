@@ -1312,6 +1312,7 @@ Arrange-Steuerelement-IDs.
 | `pictureFormat.arrange.rotateLeft`                | Um 90° nach links drehen                                                                        |
 | `pictureFormat.arrange.selectionPane`             | Auswahlbereich                                                                                  |
 | `tableDesign.tableStyles.gallery`                 | Katalog Tabellenformatvorlagen                                                                  |
+| `tableDesign.tableStyles.shading`                 | Schattierung                                                                                    |
 | `tableDesign.tableStyles.borders`                 | Rahmenlinien                                                                                    |
 | `tableLayout.table.select`                        | Auswählen                                                                                       |
 | `tableLayout.table.viewGridlines`                 | Gitternetzlinien anzeigen                                                                       |

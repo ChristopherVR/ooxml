@@ -30,6 +30,7 @@ import { SMARTART_COMMAND_MODULES } from './smartart-commands';
 import { SMARTART_LAYOUTS_GALLERY } from './smartart-layouts-gallery';
 import { SMARTART_STYLES_GALLERY } from './smartart-styles-gallery';
 import { TABLE_BORDERS_GALLERY } from './table-borders-gallery';
+import { TABLE_SHADING_GALLERY } from './table-shading-gallery';
 import { TABLE_CELL_MARGINS_GALLERY } from './table-cell-margins-gallery';
 import { TABLE_LAYOUT_COMMAND_MODULES } from './table-layout-commands';
 import { TABLE_STYLES_GALLERY } from './table-styles-gallery';
@@ -61,6 +62,7 @@ const MODULES: Record<RibbonGalleryId, RibbonGalleryModule> = {
 	...TABLE_LAYOUT_COMMAND_MODULES,
 	tableTextDirection: TABLE_TEXT_DIRECTION_GALLERY,
 	tableCellMargins: TABLE_CELL_MARGINS_GALLERY,
+	tableShading: TABLE_SHADING_GALLERY,
 	tableBorders: TABLE_BORDERS_GALLERY,
 	chartStyles: CHART_STYLES_GALLERY,
 	chartColors: CHART_COLORS_GALLERY,

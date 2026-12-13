@@ -1080,6 +1080,7 @@ const portal: ViewerCustomization = {
 | `pictureFormat.arrange.rotateLeft`                | Rotate Left 90°                                                               |
 | `pictureFormat.arrange.selectionPane`             | Selection Pane                                                                |
 | `tableDesign.tableStyles.gallery`                 | Table Styles gallery                                                          |
+| `tableDesign.tableStyles.shading`                 | Shading                                                                       |
 | `tableDesign.tableStyles.borders`                 | Borders                                                                       |
 | `tableLayout.table.select`                        | Select                                                                        |
 | `tableLayout.table.viewGridlines`                 | View Gridlines                                                                |

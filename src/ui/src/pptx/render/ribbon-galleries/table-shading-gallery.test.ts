@@ -1,0 +1,171 @@
+import type { PptxElement, PptxTableCellStyle, PptxTableData } from 'ooxml-core/pptx';
+import { describe, expect, it } from 'vitest';
+
+import { applyRibbonGalleryItem, buildRibbonGallery } from './gallery-registry';
+import type { RibbonGalleryContext } from './gallery-types';
+
+const THEME: Record<string, string> = {
+	dk1: '#000000',
+	lt1: '#ffffff',
+	dk2: '#44546a',
+	lt2: '#e7e6e6',
+	tx1: '#000000',
+	bg1: '#ffffff',
+	tx2: '#44546a',
+	bg2: '#e7e6e6',
+	accent1: '#4472c4',
+	accent2: '#ed7d31',
+	accent3: '#a5a5a5',
+	accent4: '#ffc000',
+	accent5: '#5b9bd5',
+	accent6: '#70ad47',
+	hlink: '#0563c1',
+	folHlink: '#954f72',
+};
+
+/** A 2 x 2 table whose first cell carries a gradient fill. */
+function table(): PptxElement {
+	const rows = [0, 1].map((r) => ({
+		height: 20,
+		cells: [0, 1].map((c) => ({
+			text: `${r}${c}`,
+			...(r === 0 &&
+				c === 0 && {
+					style: {
+						fillMode: 'gradient',
+						gradientFillStops: [{ color: '#ff0000', position: 0 }],
+						gradientFillCss: 'linear-gradient(red, blue)',
+						bold: true,
+					} satisfies PptxTableCellStyle,
+				}),
+		})),
+	}));
+	const data: PptxTableData = { columnWidths: [0.5, 0.5], rows };
+	return {
+		id: 't1',
+		type: 'table',
+		x: 0,
+		y: 0,
+		width: 200,
+		height: 40,
+		tableData: data,
+	} as unknown as PptxElement;
+}
+
+function apply(item: string, ctx: RibbonGalleryContext): PptxTableData {
+	const result = applyRibbonGalleryItem('tableShading', item, ctx);
+	if (result?.kind !== 'element') throw new Error('expected an element result');
+	return (result.patch as { tableData: PptxTableData }).tableData;
+}
+
+const style = (data: PptxTableData, r: number, c: number): PptxTableCellStyle =>
+	data.rows[r]?.cells[c]?.style ?? {};
+
+const ctx = (extra: Partial<RibbonGalleryContext> = {}): RibbonGalleryContext => ({
+	element: table(),
+	themeColorMap: THEME,
+	...extra,
+});
+
+describe('Table Design > Shading', () => {
+	it('shows the theme grid, the ten Standard Colors and a No Fill command', () => {
+		const gallery = buildRibbonGallery('tableShading', ctx());
+		expect(gallery.disabled).toBe(false);
+		const [theme, standard] = gallery.sections;
+		expect(theme?.titleKey).toBe('pptx.colorPicker.themeColors');
+		expect(theme?.columns).toBe(10);
+		expect(theme?.items).toHaveLength(60);
+		expect(theme?.items[0]?.id).toBe('theme-bg1');
+		expect(theme?.items[4]).toMatchObject({
+			id: 'theme-accent1',
+			labelKey: 'pptx.themeColor.accent1',
+		});
+		expect(theme?.items[14]).toMatchObject({
+			id: 'theme-accent1-lighter-80',
+			labelKey: 'pptx.themeColor.swatchLighter',
+			labelParams: { percent: 80 },
+			labelParamKeys: { color: { key: 'pptx.themeColor.accent1', fallback: 'Accent 1' } },
+			label: 'Accent 1, Lighter 80%',
+		});
+		expect(standard?.items.map((item) => item.id)).toStrictEqual([
+			'standard-darkRed',
+			'standard-red',
+			'standard-orange',
+			'standard-yellow',
+			'standard-lightGreen',
+			'standard-green',
+			'standard-lightBlue',
+			'standard-blue',
+			'standard-darkBlue',
+			'standard-purple',
+		]);
+		expect(standard?.items[0]).toMatchObject({
+			labelKey: 'pptx.colorPicker.officeStandard.darkRed',
+			label: 'Dark Red',
+		});
+		expect(gallery.footer?.map((action) => action.id)).toStrictEqual(['noFill']);
+		for (const item of [...(theme?.items ?? []), ...(standard?.items ?? [])]) {
+			expect(item.previewSvg).toMatch(/fill="#[0-9a-f]{6}"/i);
+		}
+	});
+
+	it('leaves out the theme grid when the deck has no theme colours', () => {
+		const gallery = buildRibbonGallery('tableShading', { element: table() });
+		expect(gallery.sections.map((section) => section.id)).toStrictEqual(['standard']);
+	});
+
+	it('is disabled without a table', () => {
+		expect(buildRibbonGallery('tableShading', { element: null }).disabled).toBe(true);
+		expect(applyRibbonGalleryItem('tableShading', 'noFill', { element: null })).toBeNull();
+		expect(applyRibbonGalleryItem('tableShading', 'standard-pink', ctx())).toBeNull();
+	});
+
+	it('fills every cell with a theme step when the table frame is selected', () => {
+		const data = apply('theme-accent1-lighter-80', ctx());
+		for (const [r, c] of [
+			[0, 0],
+			[0, 1],
+			[1, 0],
+			[1, 1],
+		] as const) {
+			expect(style(data, r, c)).toMatchObject({
+				fillMode: 'solid',
+				backgroundColorRef: { scheme: 'accent1', lumMod: 0.2, lumOff: 0.8 },
+			});
+		}
+		// The gradient is replaced; the cell's text formatting stays.
+		expect(style(data, 0, 0).gradientFillCss).toBeUndefined();
+		expect(style(data, 0, 0).gradientFillStops).toBeUndefined();
+		expect(style(data, 0, 0).bold).toBe(true);
+	});
+
+	it('fills only the selected cells with a standard colour and marks it applied', () => {
+		const selectedTableCells = [{ row: 1, column: 1 }];
+		const data = apply('standard-darkRed', ctx({ selectedTableCells }));
+		expect(style(data, 1, 1)).toStrictEqual({ fillMode: 'solid', backgroundColor: '#c00000' });
+		expect(style(data, 1, 0)).toStrictEqual({});
+
+		const element = { ...table(), tableData: data } as PptxElement;
+		const gallery = buildRibbonGallery('tableShading', ctx({ element, selectedTableCells }));
+		const applied = gallery.sections.flatMap((section) =>
+			section.items.filter((item) => item.applied).map((item) => item.id),
+		);
+		expect(applied).toStrictEqual(['standard-darkRed']);
+	});
+
+	it('marks the theme swatch a cell carries', () => {
+		const data = apply('theme-accent2-darker-25', ctx());
+		const element = { ...table(), tableData: data } as PptxElement;
+		const gallery = buildRibbonGallery('tableShading', ctx({ element }));
+		const applied = gallery.sections.flatMap((section) =>
+			section.items.filter((item) => item.applied).map((item) => item.id),
+		);
+		expect(applied).toStrictEqual(['theme-accent2-darker-25']);
+	});
+
+	it('No Fill writes an explicit none and drops the old fill', () => {
+		const data = apply('noFill', ctx({ selectedTableCells: [{ row: 0, column: 0 }] }));
+		expect(style(data, 0, 0)).toStrictEqual({ fillMode: 'none', bold: true });
+		expect(style(data, 0, 1)).toStrictEqual({});
+	});
+});

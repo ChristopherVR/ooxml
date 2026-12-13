@@ -38,6 +38,8 @@ export const translations = {
 	'pptx.gallery.tableLayout.margins.narrow': '狭い',
 	'pptx.gallery.tableLayout.margins.wide': '広い',
 	'pptx.gallery.tableDesign.borders': '罫線',
+	'pptx.gallery.tableDesign.shading': '塗りつぶし',
+	'pptx.gallery.tableDesign.shading.noFill': '塗りつぶしなし',
 	'pptx.gallery.tableDesign.border.noBorder': '枠なし',
 	'pptx.gallery.tableDesign.border.allBorders': '格子',
 	'pptx.gallery.tableDesign.border.outsideBorders': '外枠',

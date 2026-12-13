@@ -166,6 +166,7 @@ export const CONTEXTUAL_TAB_GROUPS: Record<
 			label: 'Table Styles',
 			galleries: [
 				{ gallery: 'tableStyles', control: 'tableDesign.tableStyles.gallery', mode: 'inline' },
+				{ gallery: 'tableShading', control: 'tableDesign.tableStyles.shading', mode: 'dropdown' },
 				{ gallery: 'tableBorders', control: 'tableDesign.tableStyles.borders', mode: 'dropdown' },
 			],
 		},

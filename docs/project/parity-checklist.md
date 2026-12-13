@@ -3728,8 +3728,23 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Convert (to shapes) are enabled and wired across all five bindings
       (`ribbon-galleries/smartart-commands.ts`, `smartart-layout.ts`, `smartart-commands.test.ts`
       and per-binding ribbon gallery regressions).
-- [ ] **P2** Table Design lacks Shading, Effects and Draw Borders; Table Layout's Select,
+- [ ] **P2** Table Design lacks Effects and Draw Borders; Table Layout's Select,
       View Gridlines, Table Size and Arrange are disabled.
+- [x] **P2** Table Design > Shading fills the selected cells, or the whole table, with a theme
+      colour (stored as the scheme reference with its lighter or darker step, so it follows a
+      theme change), one of Office's ten Standard Colors, or No Fill, which writes an explicit
+      `a:noFill` (`ribbon-galleries/table-shading-gallery.ts`, `table-shading-gallery.test.ts`,
+      `table-cell-shading-edit.test.ts`, `e2e/pptx/table-layout-tab.spec.ts`). A cell's own No
+      Fill now hides the table style's band and emphasis fill on the slide, as in PowerPoint
+      (`table-cell-css.test.ts`).
+- [ ] **P3** Table Design > Shading lacks PowerPoint's More Fill Colors, Eyedropper, Picture,
+      Gradient, Texture and Table Background entries (the Inspector keeps custom colour, gradient
+      and pattern fills), and it has no Recent Colors row.
+- [ ] **P3** The Standard Colors row of PowerPoint's other colour pickers (font colour, the
+      Inspector's swatches: `OFFICE_COLOR_SWATCHES` in `src/ui/src/form/color-swatches.ts`) lists
+      Black, White, Red, Green, Blue, Orange, Purple, Cyan, Pink and Gray, not Office's Dark Red to
+      Purple row (`OFFICE_STANDARD_COLORS` in `ooxml-core/color`) that Table Design > Shading
+      uses.
 - [x] **P2** Table Design > Borders offers PowerPoint's twelve choices (No Border, All, Outside,
       Inside, Top, Bottom, Left, Right, Inside Horizontal, Inside Vertical, Diagonal Down and Up)
       on the selected cell range or the whole table; an outside edge is also written on the

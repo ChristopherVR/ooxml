@@ -102,6 +102,21 @@ test('Table Design > Borders draws and removes the lines of the selected cell', 
 	await expect.poll(width).toBeGreaterThan(0);
 });
 
+test('Table Design > Shading fills and clears the selected cell', async ({ page }) => {
+	await loadDeck(page, fixture('table-styling.pptx'));
+	await selectTableCell(page, cellAt(page, 1, 1));
+	await page.locator('[data-ribbon-contextual-tab="tableDesign"]').first().click();
+	const fill = () => cellAt(page, 1, 1).evaluate((cell) => getComputedStyle(cell).backgroundColor);
+	await command(page, 'tableDesign.tableStyles.shading').click();
+	await page
+		.locator('[data-ribbon-gallery-popup] [data-gallery-item="standard-darkRed"]:visible')
+		.click();
+	await expect.poll(fill).toBe('rgb(192, 0, 0)');
+	await command(page, 'tableDesign.tableStyles.shading').click();
+	await page.locator('[data-ribbon-gallery-popup] [data-gallery-footer="noFill"]:visible').click();
+	await expect.poll(fill).toBe('rgba(0, 0, 0, 0)');
+});
+
 test('Table Size and Select stay disabled with a reason', async ({ page }) => {
 	await openTableLayout(page);
 	for (const id of ['tableLayout.tableSize.size', 'tableLayout.table.select']) {

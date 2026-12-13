@@ -38,6 +38,8 @@ export const translations = {
 	'pptx.gallery.tableLayout.margins.narrow': '좁게',
 	'pptx.gallery.tableLayout.margins.wide': '넓게',
 	'pptx.gallery.tableDesign.borders': '테두리',
+	'pptx.gallery.tableDesign.shading': '음영',
+	'pptx.gallery.tableDesign.shading.noFill': '채우기 없음',
 	'pptx.gallery.tableDesign.border.noBorder': '테두리 없음',
 	'pptx.gallery.tableDesign.border.allBorders': '모든 테두리',
 	'pptx.gallery.tableDesign.border.outsideBorders': '바깥쪽 테두리',
