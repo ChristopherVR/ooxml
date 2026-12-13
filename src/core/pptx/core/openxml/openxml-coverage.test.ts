@@ -295,7 +295,7 @@ describe('open XML schema coverage inventory', () => {
 		).toBe(OPENXML_COVERAGE.length * 4);
 		expect(listUnassessedOpenXmlCoverage('chart')).toHaveLength(287);
 		expect(listUnassessedOpenXmlCoverage('presentation')).toHaveLength(473);
-		expect(listUnassessedOpenXmlCoverage('drawing')).toHaveLength(553);
+		expect(listUnassessedOpenXmlCoverage('drawing')).toHaveLength(550);
 		expect(listUnassessedOpenXmlCoverage('diagram')).toHaveLength(134);
 	});
 
@@ -309,7 +309,7 @@ describe('open XML schema coverage inventory', () => {
 		expect(assessed.every((entry) => Boolean(entry.note))).toBeTruthy();
 		// Track remaining save facets among the constructs that have been assessed at all.
 		expect(assessed.filter((entry) => entry.preserve === 'unassessed')).toEqual([]);
-		expect(assessed.filter((entry) => entry.edit === 'unassessed').length).toBeLessThanOrEqual(46);
+		expect(assessed.filter((entry) => entry.edit === 'unassessed').length).toBeLessThanOrEqual(43);
 	});
 
 	it('requires anchored test evidence for every assessed facet', () => {

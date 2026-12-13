@@ -272,10 +272,18 @@ assign(
 assign(['drawing:element:fillToRect'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: "The focal-point rectangle of a radial/path gradient parses into 0..1 fractions on real authored fixtures; no dedicated edit/serialize test was found for it. A dirty save of a native deck writes it back as authored, with the gradient's tileRect, flip and rotWithShape.",
+	edit: 'native',
+	serialize: 'native',
+	note: "The focal-point rectangle of a radial/path gradient parses into 0..1 fractions on real authored fixtures. Editing fillGradientFillToRect writes the new rectangle on save and it reloads as set. A dirty save of a native deck writes an unedited one back as authored, with the gradient's tileRect, flip and rotWithShape.",
 	evidence: [
+		testEvidence(
+			'src/__tests__/integration/gradient-shade-edit.test.ts',
+			[
+				'writes an edited path gradient focus rectangle',
+				'keeps both shades as authored when the gradient is not edited',
+			],
+			['edit', 'serialize'],
+		),
 		DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/builders/drawing-fill-roundtrip.test.ts',
@@ -293,10 +301,18 @@ assign(['drawing:element:fillToRect'], {
 assign(['drawing:element:lin', 'drawing:complexType:CT_LinearShadeProperties'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: 'Linear gradient shade angle and scaled flag parse into structured stops rather than a single flattened solid colour. A dirty save of a native deck writes it back as authored.',
+	edit: 'native',
+	serialize: 'native',
+	note: 'Linear gradient shade angle and scaled flag parse into structured stops rather than a single flattened solid colour. Editing fillGradientAngle and fillGradientScaled writes a new a:lin on save and it reloads as set; a dirty save of a native deck writes an unedited one back as authored.',
 	evidence: [
+		testEvidence(
+			'src/__tests__/integration/gradient-shade-edit.test.ts',
+			[
+				'writes an edited linear gradient angle and scaled flag',
+				'keeps both shades as authored when the gradient is not edited',
+			],
+			['edit', 'serialize'],
+		),
 		DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/__tests__/integration/issue-132-gradient-fill.test.ts',
