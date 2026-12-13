@@ -394,6 +394,8 @@ export const zhCNRibbon: RibbonStrings = {
 	'Manual Line Break': '手动换行符',
 	'Page Break': '分页符',
 	'Optional Hyphen': '可选连字符',
+	'Em Dash': '全角破折号',
+	'En Dash': '半角破折号',
 	'Nonbreaking Hyphen': '不间断连字符',
 	'Nonbreaking Space': '不间断空格',
 	'White Space': '空白字符',

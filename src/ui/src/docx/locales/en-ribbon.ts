@@ -388,6 +388,8 @@ export const enRibbon = {
 	'Manual Line Break': 'Manual Line Break',
 	'Page Break': 'Page Break',
 	'Optional Hyphen': 'Optional Hyphen',
+	'Em Dash': 'Em Dash',
+	'En Dash': 'En Dash',
 	'Nonbreaking Hyphen': 'Nonbreaking Hyphen',
 	'Nonbreaking Space': 'Nonbreaking Space',
 	'White Space': 'White Space',

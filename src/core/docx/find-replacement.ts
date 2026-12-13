@@ -1,7 +1,7 @@
 // The Replace with text of the Find and Replace dialog, expanded for one match: the found text
 // (`^&`), the groups of a wildcard pattern (`\1` to `\9`) and the Find codes that stand for breaks,
 // tabs and special characters.
-import { FindPatternError } from './find-syntax';
+import { FIND_DASH_CODES, FindPatternError } from './find-syntax';
 
 export type ReplacementBreak =
 	| 'paragraph'
@@ -51,6 +51,7 @@ export function replacementParts(
 			index++;
 			if (code === '&') text(match.text);
 			else if (code === '^') text('^');
+			else if (code === '+' || code === '=') text(FIND_DASH_CODES[code]);
 			else {
 				const kind = BREAK_CODES[code.toLowerCase()];
 				if (!kind) throw new FindPatternError(`Unknown replacement code ^${code}`);

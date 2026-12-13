@@ -397,6 +397,8 @@ export const esRibbon: RibbonStrings = {
 	'Manual Line Break': 'Salto de línea manual',
 	'Page Break': 'Salto de página',
 	'Optional Hyphen': 'Guion condicional',
+	'Em Dash': 'Raya',
+	'En Dash': 'Semirraya',
 	'Nonbreaking Hyphen': 'Guion no separable',
 	'Nonbreaking Space': 'Espacio no separable',
 	'White Space': 'Espacio en blanco',

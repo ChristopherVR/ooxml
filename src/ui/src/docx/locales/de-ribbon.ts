@@ -397,6 +397,8 @@ export const deRibbon: RibbonStrings = {
 	'Manual Line Break': 'Manueller Zeilenumbruch',
 	'Page Break': 'Seitenwechsel',
 	'Optional Hyphen': 'Bedingter Trennstrich',
+	'Em Dash': 'Geviertstrich',
+	'En Dash': 'Halbgeviertstrich',
 	'Nonbreaking Hyphen': 'Geschützter Bindestrich',
 	'Nonbreaking Space': 'Geschütztes Leerzeichen',
 	'White Space': 'Leerraum',

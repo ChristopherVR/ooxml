@@ -81,6 +81,19 @@ describe('findMatches: Find codes', () => {
 		expect(found('a^b', 'a^^b')).toEqual(['a^b']);
 	});
 
+	it.each([false, true])('finds and inserts en and em dashes with wildcards=%s', (wildcards) => {
+		const text = 'a—b c–d e-f';
+		expect(findMatches(text, '^+', { wildcards })).toMatchObject([
+			{ start: 1, end: 2, text: '—' },
+		]);
+		expect(findMatches(text, '^=', { wildcards })).toMatchObject([
+			{ start: 5, end: 6, text: '–' },
+		]);
+		expect(replacementParts('x^+y^=z', { text: 'replaced', groups: [] }, wildcards)).toEqual([
+			{ kind: 'text', text: 'x—y–z' },
+		]);
+	});
+
 	it('matches any character, digit, letter and white space', () => {
 		expect(found('a1', '^?^?')).toEqual(['a1']);
 		expect(found('a1 b2', '^$^#')).toEqual(['a1', 'b2']);

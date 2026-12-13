@@ -23,7 +23,11 @@ export function escapeFindChar(char: string): string {
 	return SYNTAX_CHARACTERS.includes(char) ? `\\${char}` : char;
 }
 
+/** Literal dash characters shared by Find and Replace. */
+export const FIND_DASH_CODES = { '+': '\u2014', '=': '\u2013' } as const;
+
 const FIND_CODE_SOURCE: Readonly<Record<string, string>> = {
+	...FIND_DASH_CODES,
 	p: FIND_PARAGRAPH_MARK,
 	t: '\t',
 	l: FIND_LINE_BREAK,

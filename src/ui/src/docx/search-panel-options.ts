@@ -11,6 +11,8 @@ export const SPECIAL_CODES: ReadonlyArray<readonly [label: string, code: string]
 	['Caret Character', '^^'],
 	['Manual Line Break', '^l'],
 	['Page Break', '^m'],
+	['Em Dash', '^+'],
+	['En Dash', '^='],
 	['Optional Hyphen', '^-'],
 	['Nonbreaking Hyphen', '^~'],
 	['Nonbreaking Space', '^s'],

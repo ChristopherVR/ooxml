@@ -390,6 +390,8 @@ export const frRibbon: RibbonStrings = {
 	'Manual Line Break': 'Saut de ligne manuel',
 	'Page Break': 'Saut de page',
 	'Optional Hyphen': 'Trait d’union conditionnel',
+	'Em Dash': 'Tiret cadratin',
+	'En Dash': 'Tiret demi-cadratin',
 	'Nonbreaking Hyphen': 'Trait d’union insécable',
 	'Nonbreaking Space': 'Espace insécable',
 	'White Space': 'Espace blanc',
