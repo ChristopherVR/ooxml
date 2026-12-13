@@ -59,15 +59,19 @@ export class TeamsNewChatDialog extends TeamsDialog {
 			html`<form @submit=${this.submit}>
 				<div class="field">
 					${this.t('newChat.to')}
-					<office-ui-people-picker
-						label=${this.t('newChat.peopleLabel')}
-						.contacts=${this.contacts}
-						.selected=${this.selected}
-						@office-people-change=${(e: CustomEvent<{ selected: string[] }>) => {
-							this.selected = e.detail.selected.slice(0, MAX_CHAT_MEMBERS - 1);
-							this.issue = '';
-						}}
-					></office-ui-people-picker>
+					${
+						this.open
+							? html`<office-ui-people-picker
+									label=${this.t('newChat.peopleLabel')}
+									.contacts=${this.contacts}
+									.selected=${this.selected}
+									@office-people-change=${(e: CustomEvent<{ selected: string[] }>) => {
+										this.selected = e.detail.selected.slice(0, MAX_CHAT_MEMBERS - 1);
+										this.issue = '';
+									}}
+								></office-ui-people-picker>`
+							: nothing
+					}
 				</div>
 				${
 					group

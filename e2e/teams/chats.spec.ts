@@ -257,6 +257,37 @@ test('removing the last selected person returns keyboard focus to people search'
 	}
 });
 
+test('reopening New chat starts with an unfiltered people list', async ({ browser }) => {
+	const room = 'people-reopen-' + Date.now();
+	const context = await browser.newContext();
+	try {
+		const ada = await open(context, 'Ada', room);
+		await open(context, 'Bob', room);
+		await rail(ada).getByRole('button', { name: 'Chat', exact: true }).click();
+		const opener = sidebar(ada).getByRole('button', { name: 'New chat', exact: true });
+		const dialog = ada.getByRole('dialog', { name: 'New chat', exact: true });
+		const search = dialog.getByRole('searchbox');
+		const bob = dialog.getByRole('checkbox', { name: /Bob/u });
+		await opener.click();
+		await expect(bob).toBeVisible();
+		await search.fill('No such person');
+		await expect(bob).toHaveCount(0);
+		await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+		await expect(dialog).toBeHidden();
+		await expect(opener).toBeFocused();
+
+		await opener.press('Enter');
+		await expect(search).toHaveValue('');
+		await expect(bob).toBeVisible();
+		await expect(bob).not.toBeChecked();
+		await bob.check();
+		await dialog.getByRole('button', { name: 'Start chat', exact: true }).click();
+		await expect(ada.getByRole('heading', { name: 'Bob', exact: true })).toBeVisible();
+	} finally {
+		await context.close();
+	}
+});
+
 test('New chat finds a name with an equivalent Unicode spelling', async ({ browser }) => {
 	const room = 'people-search-accent-' + Date.now();
 	const context = await browser.newContext();

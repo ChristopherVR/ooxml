@@ -28,6 +28,7 @@ The shortcut does not move focus out of a text field or dialog and leaves the dr
 If someone leaves while @mention suggestions are open, any remaining options keep a valid
 keyboard selection without moving focus out of the draft.
 Confirming a character with an input method editor does not publish a profile status message.
+Reopening New chat starts with an empty search and no selected people.
 When F6 or Shift+F6 enters a message pane, focus lands on its latest message. Up and Down
 then move between messages without leaving that conversation or thread. A focus ring follows the
 focused message or system notice, including in high contrast. Arrow keys on message buttons
