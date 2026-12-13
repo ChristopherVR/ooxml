@@ -202,7 +202,10 @@ test('identifies followed file-only threads by their attachment name', async ({ 
 		const client = (element as TeamsApp).client!;
 		const channel = client.getState().selectedChannelId;
 		for (const name of ['Budget.xlsx', 'Forecast.xlsx']) {
-			const post = client.workspace.chat.post(channel, { attachments: [{ name, kind: 'xlsx' }] })!;
+			const post = client.workspace.chat.post(channel, {
+				text: '',
+				attachments: [{ name, kind: 'xlsx' }],
+			})!;
 			client.followThread(channel, post.id, true);
 			client.workspace.chat.post(channel, { text: `Review ${name}`, replyTo: post.id });
 		}
@@ -270,6 +273,7 @@ test('finds a shared filename and opens its owning reply from the keyboard', asy
 		const channel = client.getState().selectedChannelId;
 		const post = client.workspace.chat.post(channel, { text: 'Delivery discussion' })!;
 		return client.workspace.chat.post(channel, {
+			text: '',
 			replyTo: post.id,
 			attachments: [
 				{ name: 'Readme.docx', kind: 'docx' },
@@ -341,4 +345,42 @@ test('keeps focus in Followed threads when a keyboard action removes a row', asy
 	await followed.getByRole('button', { name: 'Unfollow thread', exact: true }).press('Enter');
 	await expect(followed.getByRole('button', { name: /^Open thread/u })).toHaveCount(0);
 	await expect(title).toBeFocused();
+});
+
+test('Escape closes the reply emoji picker without closing the thread or changing the draft', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=thread-emoji-escape-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+	await composer.fill('Synthetic release update');
+	await composer.press('Enter');
+	const post = page.getByRole('article').filter({ hasText: 'Synthetic release update' });
+	await post.focus();
+	await post.getByRole('button', { name: 'Reply', exact: true }).press('Enter');
+
+	const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
+	const draft = thread.getByRole('textbox', { name: 'Message', exact: true });
+	const launcher = thread.getByRole('button', { name: 'Emoji', exact: true });
+	const menu = thread.getByRole('menu');
+	const smile = menu.getByRole('menuitem', { name: '😀', exact: true });
+	await draft.fill('Unsent reply');
+	await launcher.press('Enter');
+	await expect(launcher).toHaveAttribute('aria-expanded', 'true');
+	await page.keyboard.press('Tab');
+	await expect(smile).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await expect(thread).toBeVisible();
+	await expect(launcher).toBeFocused();
+	await expect(launcher).toHaveAttribute('aria-expanded', 'false');
+	await expect(draft).toHaveValue('Unsent reply');
+
+	await launcher.press('Enter');
+	await page.keyboard.press('Tab');
+	await expect(smile).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(menu).toHaveCount(0);
+	await expect(draft).toBeFocused();
+	await expect(draft).toHaveValue('Unsent reply😀');
 });

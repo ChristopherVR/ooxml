@@ -208,6 +208,17 @@ export class OfficeUiChatComposer extends TeamsElement {
 		return true;
 	}
 
+	private onEmojiKeydown(event: KeyboardEvent): void {
+		if (!this.emojiOpen || event.key !== 'Escape' || event.defaultPrevented || event.isComposing)
+			return;
+		event.preventDefault();
+		event.stopPropagation();
+		this.emojiOpen = false;
+		this.renderRoot
+			.querySelector<HTMLButtonElement>('[data-emoji-toggle]')
+			?.focus({ preventScroll: true });
+	}
+
 	private onKeydown(event: KeyboardEvent): void {
 		// The IME owns navigation, confirmation and dismissal until its composition ends.
 		if (event.isComposing) return;
@@ -411,12 +422,13 @@ export class OfficeUiChatComposer extends TeamsElement {
 					>
 						${icon('paperclip')}
 					</button>
-					<div class="emoji">
+					<div class="emoji" @keydown=${this.onEmojiKeydown}>
 						<button
 							type="button"
 							title=${this.t('composer.emoji')}
 							aria-label=${this.t('composer.emoji')}
 							aria-expanded=${String(this.emojiOpen)}
+							data-emoji-toggle
 							?disabled=${this.disabled}
 							@click=${() => (this.emojiOpen = !this.emojiOpen)}
 						>
