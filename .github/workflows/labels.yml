@@ -29,11 +29,12 @@ jobs:
           script: |
             const labels = JSON.parse(require('node:fs').readFileSync('.github/labels.json', 'utf8'));
             core.info(`Syncing ${labels.length} labels.`);
-            for (const label of labels) {
+            for (const { name, color, description } of labels) {
+              const params = { ...context.repo, name, color, description };
               try {
-                await github.rest.issues.updateLabel({ ...context.repo, ...label });
+                await github.rest.issues.updateLabel(params);
               } catch (error) {
                 if (error.status !== 404) throw error;
-                await github.rest.issues.createLabel({ ...context.repo, ...label });
+                await github.rest.issues.createLabel(params);
               }
             }
