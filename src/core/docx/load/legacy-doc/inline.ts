@@ -3,6 +3,7 @@
 import type { DocInline } from '@christophervr/ole2/doc-model-types';
 import { RELATIONSHIP_TYPES } from '../../../opc/index';
 import type { DocCharProps } from '@christophervr/ole2/doc-char-props';
+import { isWordNavigableHref } from '../../hyperlink';
 import { floatingShapeXml, inlinePictureXml, textBoxXml, type StoryWriter } from './drawing';
 import { runPropertiesXml, wrapRunProperties } from './run-props';
 import { embeddedObjectXml } from './objects';
@@ -97,8 +98,10 @@ class InlineWriter {
 		const start = items[begin];
 		if (start?.type !== 'fieldBegin' || start.field?.kind !== 'hyperlink') return undefined;
 		const { url, anchor, tooltip, target, endFlags } = start.field;
-		// A plain hyperlink cannot carry field state or nested instructions.
-		if (endFlags & (LOCKED | RESULTS_DIRTY)) return undefined;
+		// A dirty cache is normal for legacy hyperlinks. Keep locked fields and targets outside
+		// the editor's navigation policy as fields; they are not ordinary clickable relationships.
+		if (endFlags & LOCKED) return undefined;
+		if (endFlags & RESULTS_DIRTY && url && !isWordNavigableHref(url)) return undefined;
 		if (!url && !anchor) return undefined;
 		let separate = -1;
 		let end = -1;

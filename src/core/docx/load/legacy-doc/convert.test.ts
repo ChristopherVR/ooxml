@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises';
+import { readDocModel } from '@christophervr/ole2/doc-model';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import type { LoadedDocument, Paragraph, Table } from '../../model';
 import { loadDocx } from '../../parse';
 import { LEGACY_DOC_NOTICE, loadLegacyDoc } from '../legacy-doc';
+import { buildDocxPackage } from './package';
 
 // Word-generated fixtures copied from the ole2 repository (see PROVENANCE.md, "docx legacy .doc").
 const fixture = async (name: string) =>
@@ -223,22 +225,55 @@ describe('legacy .doc conversion', () => {
 		}
 	});
 
-	it('maps hyperlinks, bookmarks and pictures, keeping the image bytes', async () => {
+	it('retains ordinary links with dirty cached fields on open and converted save', async () => {
+		const first = await open('objects');
+		for (const loaded of [first, await reopened(first)]) {
+			const links = paragraphs(loaded).flatMap((p) => p.runs.filter((run) => run.link));
+			expect(links.map(({ text, link }) => [text, link])).toEqual([
+				['ext link', { href: 'https://example.com/path?x=1', tooltip: 'Example tip' }],
+				['to bookmark', { anchor: 'BM_Target', tooltip: 'Local tip' }],
+			]);
+		}
+	});
+
+	it('keeps a locked hyperlink field in field form', async () => {
+		const source = readDocModel(await fixture('objects.doc'));
+		if (!source) throw new Error('Expected the legacy fixture to load');
+		const blocks = source.body.blocks.map((block) =>
+			block.type === 'paragraph'
+				? {
+						...block,
+						inlines: block.inlines.map((item) =>
+							item.type === 'fieldBegin' &&
+							item.field?.kind === 'hyperlink' &&
+							item.field.url === 'https://example.com/path?x=1'
+								? { ...item, field: { ...item.field, endFlags: item.field.endFlags | 0x10 } }
+								: item,
+						),
+					}
+				: block,
+		);
+		const { bytes } = await buildDocxPackage({ ...source, body: { ...source.body, blocks } });
+		const loaded = await loadDocx(bytes);
+		const runs = paragraphs(loaded).flatMap((p) => p.runs);
+		const code = runs.find((run) => run.fieldCode?.startsWith('HYPERLINK'));
+		expect(code).toBeDefined();
+		expect(
+			runs.find((run) => run.fieldChar === 'begin' && run.fieldInstanceId === code?.fieldInstanceId)
+				?.fieldFlags,
+		).toMatchObject({ locked: true, dirty: true });
+		expect(runs.find((run) => run.text === 'ext link')).toMatchObject({
+			field: { instr: expect.stringMatching(/^HYPERLINK/u) },
+		});
+		expect(runs.find((run) => run.text === 'ext link')?.link).toBeUndefined();
+		expect(runs.find((run) => run.text === 'to bookmark')?.link).toMatchObject({
+			anchor: 'BM_Target',
+		});
+	});
+
+	it('maps pictures, keeping the image bytes and the OLE package', async () => {
 		const first = await open('objects');
 		const loaded = await reopened(first);
-		// The fixture's hyperlinks have dirty results ([MS-DOC] field end flags), which a plain
-		// w:hyperlink cannot carry, so they stay HYPERLINK fields with the flag on their begin.
-		const runs = paragraphs(loaded).flatMap((p) => p.runs);
-		const hyperlinks = runs.filter((run) => run.fieldCode?.startsWith('HYPERLINK'));
-		expect(hyperlinks.map((run) => run.fieldCode)).toEqual([
-			'HYPERLINK "https://example.com/path?x=1" \\o "Example tip"',
-			'HYPERLINK  \\l "BM_Target" \\o "Local tip"',
-		]);
-		for (const { fieldInstanceId } of hyperlinks)
-			expect(
-				runs.find((run) => run.fieldChar === 'begin' && run.fieldInstanceId === fieldInstanceId)
-					?.fieldFlags,
-			).toEqual({ dirty: true });
 		const images = paragraphs(loaded).flatMap((p) => p.runs.filter((run) => run.image?.partName));
 		const media = [...(loaded.media?.values() ?? [])];
 		const png = new Uint8Array(await fixture('objects-input-a.png'));
