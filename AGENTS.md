@@ -190,6 +190,11 @@ Unit tests in the folder you changed are not what CI runs. Every one of these sl
 - **Verify and push from your own worktree**, never the shared checkout: `verify` refuses
   uncommitted changes, and another session's commits or half-edited files must not be tested or
   pushed with yours. Push with `git push origin HEAD:main`.
+- **Worktrees live inside the checkout, under `.claude/worktrees/<name>`**, never beside it or
+  anywhere else on the disk: `git worktree add --detach .claude/worktrees/<name> origin/main`
+  (Claude Code's own worktrees use the same folder). The folder is git-ignored and skipped by
+  oxlint and oxfmt, so a root `lint` or `fmt` never reads another worktree's files. Remove a
+  worktree with `git worktree remove` when its work has landed.
 - **Parallel agents each take their own worktree and port** (`PLAYWRIGHT_PORT` for the viewers'
   browser suites, `PPTX_E2E_PORT_OFFSET` for pptx), or their servers and timeouts collide and real failures hide among flaky ones.
 - **Integrate, verify once, push once.** Each push to `main` runs its own incremental CI plan,
@@ -215,7 +220,7 @@ next scheduled run.
 > session may switch the checkout underneath you. Before committing, run
 > `git branch --show-current` and `git status`. To land work on `main` without
 > moving a shared checkout, push `HEAD:main` (or use an isolated
-> `git worktree`) rather than `git checkout main`.
+> `git worktree` under `.claude/worktrees/`) rather than `git checkout main`.
 
 ## Commit conventions
 

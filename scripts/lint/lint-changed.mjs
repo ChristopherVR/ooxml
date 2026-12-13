@@ -51,15 +51,39 @@ const requested = args.includes('--staged')
 		: hook
 			? stdinFiles()
 			: [];
-const files = requested
+const resolved = requested
 	.map((file) => path.resolve(root, file))
-	.filter((file) => existsSync(file))
+	.filter((file) => existsSync(file));
+// A worktree inside this checkout (`.claude/worktrees/<name>`, see AGENTS.md) has its own
+// configuration and baseline: its own copy of this script lints its files.
+const NESTED = /^\.claude\/worktrees\/[^/]+\//;
+const nested = new Map();
+for (const file of resolved) {
+	const relative = path.relative(root, file).replaceAll('\\', '/');
+	const worktree = NESTED.exec(relative)?.[0];
+	if (worktree) nested.set(worktree, [...(nested.get(worktree) ?? []), file]);
+}
+let nestedFailed = false;
+for (const [worktree, worktreeFiles] of nested) {
+	const script = path.join(root, worktree, 'scripts/lint/lint-changed.mjs');
+	if (!existsSync(script)) continue;
+	const run = spawnSync(process.execPath, [script, ...worktreeFiles], {
+		cwd: path.join(root, worktree),
+		encoding: 'utf8',
+	});
+	if (run.status !== 0) {
+		console.error(`${run.stdout}${run.stderr}`.trim());
+		nestedFailed = true;
+	}
+}
+const files = resolved
 	.map((file) => path.relative(root, file).replaceAll('\\', '/'))
+	.filter((file) => !NESTED.test(file))
 	.filter((file) => LINTED.test(file) || WORKFLOW.test(file))
 	// Files outside this checkout (another worktree, the scratchpad) are not ours to lint here.
 	.filter((file) => !file.startsWith('..') && !path.isAbsolute(file))
 	.filter((file) => !/(?:^|\/)(?:dist|node_modules|__fixtures__)\//.test(file));
-if (!files.length) process.exit(0);
+if (!files.length) process.exit(nestedFailed ? (hook ? 2 : 1) : 0);
 
 const oxlint = path.join(
 	path.dirname(createRequire(import.meta.url).resolve('oxlint/package.json')),
@@ -85,7 +109,7 @@ const security = spawnSync(process.execPath, [path.join(here, 'security-lint.mjs
 if (security.status !== 0) reports.push(`${security.stdout}${security.stderr}`.trim());
 else if (/now lower than recorded/.test(security.stderr)) console.error(security.stderr.trim());
 
-if (reports.length) {
-	console.error(reports.join('\n\n'));
+if (reports.length || nestedFailed) {
+	if (reports.length) console.error(reports.join('\n\n'));
 	process.exit(hook ? 2 : 1);
 }

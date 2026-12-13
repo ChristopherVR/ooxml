@@ -1,6 +1,8 @@
 {
 	// Release-written changelogs and captured test artefacts are not hand-formatted.
 	"ignorePatterns": [
+		// Agent worktrees inside the checkout (AGENTS.md): each formats its own tree.
+		".claude/worktrees/**",
 		"**/CHANGELOG.md",
 		"**/__fixtures__/**",
 		"**/__snapshots__/**",

@@ -33,7 +33,8 @@
 		"site/",
 		"**/__fixtures__/**",
 		"src/core/drawingml/jpeg-wasm/runtime.mjs",
-		".playwright-mcp/"
+		".playwright-mcp/",
+		".claude/worktrees/"
 	],
 	"overrides": [
 		{

@@ -17,6 +17,9 @@ release-plan.json
 
 # Machine-specific agent notes (checkout paths and the like); see AGENTS.md
 CLAUDE.local.md
+
+# Agent worktrees: every worktree of this repository lives here, inside the checkout (AGENTS.md)
+.claude/worktrees/
 .playwright-mcp/
 
 # Session handover notes stay local, never committed
