@@ -13,12 +13,10 @@ import type { DrawingFill } from '../drawingml/types';
 import type { DiagramDataModel, DiagramDrawing, DiagramIssue } from './types';
 import type { DiagramLayoutSource } from './layout-preview';
 import type { RenderedNode } from './layout/smartart-layout-types';
-import {
-	parseRelationships,
-	buildRelationshipsXml,
-	resolvePartPath,
-	RELATIONSHIP_TYPES,
-} from '../opc/index';
+// Direct files, not the opc index: its lazily imported modules make the SmartArt bundle wrap these
+// in an initialiser the tree shaking drops (check-esm-initialisers).
+import { buildRelationshipsXml, parseRelationships, resolvePartPath } from '../opc/relationships';
+import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
 
 export type DiagramPictureFill = Extract<DrawingFill, { kind: 'picture' }>;
 export interface DiagramPictureSource {
