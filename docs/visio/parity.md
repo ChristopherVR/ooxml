@@ -1,5 +1,18 @@
 # Visio capability ledger
 
+## Legacy VSD plain text paragraph boundaries
+
+Native Visio saves a structural line feed at the end of nonempty binary shape
+text. The preview hides that marker, but retains deliberate trailing breaks,
+leading breaks, tabs and spaces. Saving an allowed same-length text edit to a
+separate VSD preserves the original marker and still refuses stale text or
+changes to its control characters. The original file is not changed.
+
+Generate the native test inputs with
+`scripts/office/visio/record-visio-vsd-text.ps1`, then set
+`VISIO_NATIVE_VSD_TEXT_DIR` to that output directory. This check does not cover
+legacy text fields or unresolved control characters.
+
 ## Edit Master in grouped shapes
 
 Edit Master can target a group or an individual shape in a drawing's Document

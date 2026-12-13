@@ -1,10 +1,14 @@
 import { fitsLegacyText, preserveLegacyStorages } from '../../vba/legacy-preservation';
 import { openLegacyVsd, type ParseLegacyVsdOptions } from '../legacy';
 import { VisioPackageError } from '../package-common';
+import { decodeVisioPlainText } from '../plain-text';
 import type { VisioGeometryEdit, VisioTextEdit } from '../edit-commands';
 
 export type LegacyVsdEdit =
-	| (VisioTextEdit & { original?: string })
+	| (VisioTextEdit & {
+			/** The visible text from the preview, excluding its structural terminator. */
+			original?: string;
+	  })
 	| Extract<VisioGeometryEdit, { type: 'move-shape' | 'rotate-shape' | 'flip-shape' }>;
 
 function refuse(): never {
@@ -24,13 +28,15 @@ function applyEdit(document: Drawing, edit: LegacyVsdEdit): void {
 	const shape = shapes[0]!;
 	if (edit.type === 'replace-plain-text') {
 		const original = shape.text;
+		if (original === undefined) refuse();
+		const visible = decodeVisioPlainText(original);
+		const replacement = original === visible ? edit.text : edit.text + '\n';
 		if (
-			original === undefined ||
-			(edit.original !== undefined && edit.original !== original) ||
-			!fitsLegacyText(original, edit.text)
+			(edit.original !== undefined && edit.original !== visible) ||
+			!fitsLegacyText(original, replacement)
 		)
 			refuse();
-		if (original !== edit.text) shape.text = edit.text;
+		if (original !== replacement) shape.text = replacement;
 		return;
 	}
 	const t = shape.transform ?? refuse();

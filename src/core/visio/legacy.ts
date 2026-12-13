@@ -1,6 +1,7 @@
 /** Legacy VSD import uses the shared binary codec, never an OOXML conversion. */
 import { parseVsd, type VsdDocument } from '@christophervr/ole2';
 import { transform } from './geometry';
+import { decodeVisioPlainText } from './plain-text';
 import { legacyGeometry, legacyTree } from './legacy-geometry';
 import { normalizeVisioPageGeometry } from './page-scale';
 import { diagnosticCollector } from './diagnostics';
@@ -110,13 +111,13 @@ function normalizeLegacyVsd(
 						throw new VisioPackageError('LIMIT_GEOMETRY', 'Legacy geometry limit exceeded.');
 				},
 			);
-			const plainText = shape.text ?? '';
-			if (/[\u0000-\u0008\u000b-\u001f\u007f\ufffc]/u.test(plainText))
+			const storedText = shape.text ?? '';
+			if (/[\u0000-\u0008\u000b-\u001f\u007f\ufffc]/u.test(storedText))
 				throw new VisioPackageError(
 					'LEGACY_TEXT_CONTROL',
 					`Legacy shape ${shapeId} contains unresolved text fields or controls.`,
 				);
-			textCount += plainText.length;
+			textCount += storedText.length;
 			if (textCount > maxText)
 				throw new VisioPackageError('LIMIT_TEXT', 'Legacy text limit exceeded.');
 			report(
@@ -124,6 +125,7 @@ function normalizeLegacyVsd(
 				'Shape fill, line style and visibility are unresolved; preview uses an unfilled black outline.',
 				context,
 			);
+			const plainText = decodeVisioPlainText(storedText);
 			if (plainText)
 				report(
 					'legacy-vsd-text-fallback',

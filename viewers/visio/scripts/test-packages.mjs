@@ -101,7 +101,9 @@ for (const name of ${JSON.stringify(names)}) {
  assert.equal(document.pages[0].shapes[0].text.plainText, 'Published consumer');
  const legacyDocument = await api.loadVisio(legacy);
  assert.equal(legacyDocument.format, 'vsd');
- assert.equal(legacyDocument.pages[0].shapes[0].text.plainText, 'Hello\\n');
+ const legacyText = legacyDocument.pages[0].shapes[0].text.plainText;
+ if (${workspaceRuntime}) assert.equal(legacyText, 'Hello');
+ else assert.ok(legacyText === 'Hello' || legacyText === 'Hello\\n');
  if (name !== 'visio-core') {
   assert.equal(typeof api.mountViewer, 'function', name);
   if (${workspaceRuntime}) for (const key of ['mountDiagramCanvas', 'mountDiagramInspector', 'diagramToolbarProps']) assert.equal(typeof api[key], 'function', name + ': ' + key);

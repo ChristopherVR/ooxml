@@ -99,7 +99,11 @@ try {
 			text: controller.state.document.pages[0].shapes[0].text.plainText,
 		};
 	});
-	assert.deepEqual(legacyState, { sourceAvailable: false, refused: true, text: 'Hello\n' });
+	// Older registry runtimes expose the stored line feed; workspace builds must hide it.
+	const { text, ...editing } = legacyState;
+	assert.deepEqual(editing, { sourceAvailable: false, refused: true });
+	if (workspaceRuntime) assert.equal(text, 'Hello');
+	else assert.ok(text === 'Hello' || text === 'Hello\n');
 	assert.deepEqual(errors, []);
 	await page.evaluate(() => window.viewer.destroy());
 	console.log(

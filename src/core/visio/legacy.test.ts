@@ -83,7 +83,7 @@ describe('legacy VSD scene adapter', () => {
 		});
 		expect(shape.transform).toEqual([1, 0, -0, 1, 0, 2]);
 		expect(shape.geometry).toEqual([{ path: 'M 0 0 L 4 2', fill: false, stroke: true }]);
-		expect(shape.text.plainText).toBe('Hello <script> & world\n');
+		expect(shape.text.plainText).toBe('Hello <script> & world');
 		expect(shape.text.runs[0]?.text).toBe(shape.text.plainText);
 		expect(shape.style).toMatchObject({ fill: 'none', lineColor: '#000000' });
 		expect(document.diagnostics.map((d) => d.code)).toEqual([
@@ -91,6 +91,19 @@ describe('legacy VSD scene adapter', () => {
 			'legacy-vsd-style-fallback',
 			'legacy-vsd-text-fallback',
 		]);
+	});
+	it.each(['', 'abc', 'abc\n', 'abc\n\n', '\nabc', 'a\nb', '\t  abc  '])(
+		'decodes only the structural terminator from stored text %j',
+		(text) => {
+			const stored = text ? text + '\n' : text;
+			const shape = normalizeLegacyVsd(drawing({ text: stored })).pages[0]!.shapes[0]!;
+			expect(shape.text.plainText).toBe(text);
+			expect(shape.text.runs.map((run) => run.text).join('')).toBe(text);
+		},
+	);
+	it('preserves legacy text lacking a structural terminator', () => {
+		const shape = normalizeLegacyVsd(drawing({ text: 'abc' })).pages[0]!.shapes[0]!;
+		expect(shape.text.plainText).toBe('abc');
 	});
 	it('uses the existing shape transform implementation for rotation, flips and explicit local pins', () => {
 		const transform = {
@@ -142,7 +155,7 @@ describe('legacy VSD scene adapter', () => {
 	it('keeps a text-only shape without stored geometry', () => {
 		const shape = normalizeLegacyVsd(drawing({ geometry: [] })).pages[0]!.shapes[0]!;
 		expect(shape.geometry).toEqual([]);
-		expect(shape.text.plainText).toBe('Hello <script> & world\n');
+		expect(shape.text.plainText).toBe('Hello <script> & world');
 	});
 	it.each([undefined, 0, -1, NaN])('refuses unresolved page drawing scale %s', (scale) => {
 		expect(() => normalizeLegacyVsd(drawing({}, { scale }))).toThrow('drawing scale');

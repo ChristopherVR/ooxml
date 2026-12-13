@@ -70,7 +70,10 @@ try {
 	assert.equal(legacyResult.ok, true, legacyResult.message);
 	assert.equal(legacyResult.document.format, 'vsd');
 	assert.equal(legacyResult.document.pages[0].shapes[0].id, '7');
-	assert.equal(legacyResult.document.pages[0].shapes[0].text.plainText, 'Hello\n');
+	const legacyText = legacyResult.document.pages[0].shapes[0].text.plainText;
+	// Only older registry runtimes may expose the stored line feed.
+	if (registryRuntime) assert.ok(legacyText === 'Hello' || legacyText === 'Hello\n');
+	else assert.equal(legacyText, 'Hello');
 	for (const unsupported of [false, true]) {
 		const metafileReply = new Promise((resolve, reject) => {
 			worker.once('message', resolve);
