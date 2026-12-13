@@ -7,10 +7,10 @@ import { mathFormulaFunctions } from './formula-math-functions';
 import { formulaFailure, formulaLimit, parseVisioFormula } from './formula';
 import type { VisioFormulaAst, VisioFormulaLimits, VisioFormulaReference } from './formula';
 
-export const rgbChannels = ['RED', 'GREEN', 'BLUE'];
+export const explicitRgbReaders = ['RED', 'GREEN', 'BLUE', 'SAT', 'LUM'];
 
 export function directRgbArgument(node: VisioFormulaAst | undefined) {
-	if (node?.kind !== 'call' || node.args.length !== 1 || !rgbChannels.includes(node.name))
+	if (node?.kind !== 'call' || node.args.length !== 1 || !explicitRgbReaders.includes(node.name))
 		return undefined;
 	const argument = node.args[0];
 	return argument?.kind === 'call' && argument.name === 'RGB' && argument.args.length === 3
@@ -19,7 +19,7 @@ export function directRgbArgument(node: VisioFormulaAst | undefined) {
 }
 
 export const supported = new Set([
-	...rgbChannels,
+	...explicitRgbReaders,
 	'GUARD',
 	'IF',
 	'ABS',
@@ -234,7 +234,7 @@ export function analyzeVisioFormula(
 				}
 			}
 			// RGB is evaluable here only as the immediate, explicitly constructed input of a
-			// channel extractor. Its standalone palette-index behavior remains unsupported.
+			// color component reader. Its standalone palette-index behavior remains unsupported.
 			if (
 				!supported.has(node.name) &&
 				!(node.name === 'RGB' && directRgbArgument(sourceCall) === node)

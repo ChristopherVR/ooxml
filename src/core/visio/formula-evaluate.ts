@@ -1,4 +1,4 @@
-import { directRgbArgument, rgbChannels, supported, traverse } from './formula-analyze';
+import { directRgbArgument, explicitRgbReaders, supported, traverse } from './formula-analyze';
 import { evaluateBound } from './formula-bound';
 import { binaryOperator as binary, evaluatedShapeFrame } from './formula-operators';
 import {
@@ -226,8 +226,8 @@ export function evaluateVisioFormula(
 		}
 		if (name === 'SHEETREF' || name === 'LOCTOPAR')
 			return formulaFailure('unsupported', `${name} does not return a number`);
-		if (name === 'RED' || name === 'GREEN' || name === 'BLUE') {
-			// Read the RGB components directly; no document palette index is allocated or guessed.
+		if (explicitRgbReaders.includes(name)) {
+			// Work directly from the RGB channels; do not allocate or guess a document palette index.
 			// https://learn.microsoft.com/en-us/office/client-developer/visio/red-function
 			arity(1);
 			const rgb = directRgbArgument(node);
@@ -238,7 +238,18 @@ export function evaluateVisioFormula(
 					return formulaFailure('unsupported', 'RGB channels must be integers from 0 to 255');
 				return value;
 			});
-			return { value: components[rgbChannels.indexOf(name)]!, unit: 'scalar' };
+			if (name === 'SAT' || name === 'LUM') {
+				const darkest = Math.min(...components);
+				const lightest = Math.max(...components);
+				const sum = lightest + darkest;
+				const luminosity = Math.round((sum * 120) / 255);
+				if (name === 'LUM') return { value: luminosity, unit: 'scalar' };
+				if (lightest === darkest) return { value: 0, unit: 'scalar' };
+				// Native Visio selects the saturation denominator using the rounded luminosity.
+				const scale = luminosity <= 120 ? sum : 510 - sum;
+				return { value: Math.round(((lightest - darkest) * 240) / scale), unit: 'scalar' };
+			}
+			return { value: components[explicitRgbReaders.indexOf(name)]!, unit: 'scalar' };
 		}
 		if (name === 'ANGLETOLOC') {
 			arity(2);

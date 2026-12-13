@@ -150,6 +150,15 @@ saved time would carry across midnight remain outside this support.
 
 See [Visio TIMEVALUE](https://learn.microsoft.com/en-us/office/client-developer/visio/timevalue-function-visioshapesheet).
 
+## Bounded ShapeSheet RGB saturation and luminosity
+
+[SAT](https://learn.microsoft.com/en-us/office/client-developer/visio/sat-function)
+and [LUM](https://learn.microsoft.com/en-us/office/client-developer/visio/lum-function)
+return native 0–240 values for an explicit RGB expression containing integer
+channels in 0–255. A shape edit refreshes the numeric results without changing
+the formulas or document palette. Palette references, HSL input and arbitrary
+color coercions remain unsupported.
+
 ## Bounded ShapeSheet FORMATEX length pictures
 
 ShapeSheet formulas can use [FORMATEX](https://learn.microsoft.com/en-us/office/client-developer/visio/formatex-function)
