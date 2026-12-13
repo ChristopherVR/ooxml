@@ -37,6 +37,7 @@ When F6 or Shift+F6 enters a message pane, focus lands on its latest message. Up
 then move between messages without leaving that conversation or thread. A focus ring follows the
 focused message or system notice, including in high contrast. Arrow keys on message buttons
 keep their normal behavior.
+Quick reaction buttons indicate whether you have added that reaction, independently of other people.
 In a channel's tab strip, Left and Right move focus, Home and End jump to the ends,
 and Enter or Space opens the focused tab.
 Removing the active shared tab returns keyboard focus to Posts.

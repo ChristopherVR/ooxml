@@ -308,6 +308,7 @@ export class OfficeUiChatList extends TeamsElement {
 						html`<button
 							type="button"
 							aria-label=${this.t('chat.react', { emoji })}
+							aria-pressed=${String(m.reactions?.[emoji]?.includes(this.selfId) ?? false)}
 							@click=${() => this.fire('office-chat-react', { messageId: m.id, emoji })}
 						>
 							${emoji}
