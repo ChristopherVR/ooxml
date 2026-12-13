@@ -7,7 +7,7 @@
 import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
@@ -156,4 +156,44 @@ export async function measureSuiteSite(site, { onRoute } = {}) {
 		server.close();
 	}
 	return sizes;
+}
+
+const byName = (a, b) => (a < b ? -1 : Number(a > b));
+const MAX_SOURCES = 12;
+
+function localModule(root, id) {
+	const file = id.split('?', 1)[0];
+	if (id.startsWith('\0') || !isAbsolute(file)) return undefined;
+	const path = relative(root, file);
+	if (!path || path === '..' || path.startsWith('..' + sep) || isAbsolute(path)) return undefined;
+	return path.replaceAll(sep, '/');
+}
+
+/** Rendered length is bundler metadata, not the final minified or compressed byte count. */
+export function chunkSourceSizes(root, { modules }) {
+	const sources = new Map();
+	let renderedLength = 0;
+	for (const [id, info] of Object.entries(modules)) {
+		const length = info.renderedLength;
+		if (!Number.isSafeInteger(length) || length <= 0) continue;
+		renderedLength += length;
+		const source = localModule(root, id);
+		if (source) sources.set(source, (sources.get(source) ?? 0) + length);
+	}
+	const largest = [...sources]
+		.map(([source, renderedLength]) => ({ source, renderedLength }))
+		.sort((a, b) => b.renderedLength - a.renderedLength || byName(a.source, b.source))
+		.slice(0, MAX_SOURCES);
+	return {
+		sources: largest,
+		otherRenderedLength:
+			renderedLength - largest.reduce((sum, item) => sum + item.renderedLength, 0),
+	};
+}
+
+export function requestedChunkSources(files, chunks) {
+	const names = [...new Set(Object.values(files).flat())].sort(byName);
+	return Object.fromEntries(
+		names.filter((name) => chunks.has(name)).map((name) => [name, chunks.get(name)]),
+	);
 }

@@ -33,6 +33,12 @@ To diagnose a route regression, run `node scripts/perf/perf-budgets.mjs measure 
 Each route lists the gzipped bytes charged to its requested assets, largest first. Add `--files`
 to include the original filename lists as well. This changes the report, not the limits.
 
+Add `--asset-sources` to trace those requested bundle files to the largest modules the bundler
+rendered into each one. The report lists at most 12 checkout-relative sources per file and groups
+other contributors separately. Rendered length helps find code to inspect; it is not a share of
+the minified or gzipped bytes. Hand-authored files outside the bundle are not listed as chunks.
+This report is not written into the built site.
+
 ### Limits
 
 A limit is the measurement plus 3%, at least 1 KiB more, rounded up to a whole KiB. The check

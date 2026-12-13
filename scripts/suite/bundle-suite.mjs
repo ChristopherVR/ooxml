@@ -14,9 +14,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /**
  * @param {string} outfile where to write the module
- * @param {{ logLevel?: 'info' | 'warn' | 'error' | 'silent' }} [options]
+ * @param {{ logLevel?: 'info' | 'warn' | 'error' | 'silent', onChunk?: (chunk: { fileName: string, modules: Record<string, { renderedLength: number }> }) => void }} [options]
  */
-export async function bundleSuite(outfile, { logLevel = 'info' } = {}) {
+export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) {
 	// Remove only the known generated chunk directory inside this build's output directory.
 	const output = resolve(dirname(outfile));
 	const chunks = resolve(output, 'suite-assets');
@@ -73,15 +73,12 @@ export async function bundleSuite(outfile, { logLevel = 'info' } = {}) {
 			},
 		},
 	});
-	const entry = [result]
-		.flat()
-		.flatMap((r) => r.output)
-		.find(
-			(chunk) =>
-				chunk.type === 'chunk' &&
-				chunk.isEntry &&
-				!workers.isWorkerEntry(chunk.facadeModuleId ?? ''),
-		);
+	const outputs = [result].flat().flatMap((r) => r.output);
+	if (onChunk) for (const chunk of outputs) if (chunk.type === 'chunk') onChunk(chunk);
+	const entry = outputs.find(
+		(chunk) =>
+			chunk.type === 'chunk' && chunk.isEntry && !workers.isWorkerEntry(chunk.facadeModuleId ?? ''),
+	);
 	if (!entry) throw new Error('The suite build produced no entry chunk');
 	await writeFile(outfile, `import './${entry.fileName}';\n`);
 }

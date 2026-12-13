@@ -19,7 +19,12 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { measurePackage } from './bundle-size.mjs';
 import { measurePptxOpeningWork, PPTX_OPEN_WORK } from './perf-budget-pptx.mjs';
-import { measureSuiteSite, scriptFiles } from './perf-budget-routes.mjs';
+import {
+	chunkSourceSizes,
+	measureSuiteSite,
+	requestedChunkSources,
+	scriptFiles,
+} from './perf-budget-routes.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const BUDGETS_FILE = join(ROOT, 'scripts', 'perf', 'perf-budgets.json');
@@ -40,7 +45,7 @@ export function assertNoCheckoutPath(name, code, root = ROOT) {
 }
 
 /** Every measurement: the published entry points of ooxml-core and ooxml-ui, and the suite. */
-export async function measure({ onRoute } = {}) {
+export async function measure({ onRoute, onChunk } = {}) {
 	const sizes = {};
 	for (const dir of ['src/core', 'src/ui']) {
 		for (const file of scriptFiles(join(ROOT, dir, 'dist')))
@@ -53,7 +58,7 @@ export async function measure({ onRoute } = {}) {
 	);
 	const site = mkdtempSync(join(tmpdir(), 'ooxml-perf-budgets-'));
 	try {
-		await buildSuite(site, { logLevel: 'warn' });
+		await buildSuite(site, { logLevel: 'warn', onChunk });
 		for (const file of scriptFiles(site))
 			assertNoCheckoutPath(relative(site, file), readFileSync(file, 'utf8'));
 		Object.assign(sizes, await measureSuiteSite(site, { onRoute }));
@@ -115,16 +120,28 @@ export function writeLimits(sizes, file = BUDGETS_FILE, previous = {}) {
 export async function measurementReport(flags, collect = measure) {
 	const includeFiles = flags.includes('--files');
 	const includeAssets = flags.includes('--asset-sizes');
+	const includeSources = flags.includes('--asset-sources');
+	const chunks = new Map();
 	const files = {};
 	const assets = {};
 	const sizes = await collect({
+		...(includeSources && {
+			onChunk(chunk) {
+				chunks.set(chunk.fileName, chunkSourceSizes(ROOT, chunk));
+			},
+		}),
 		onRoute(name, list, getAssets) {
-			if (includeFiles) files[name] = list;
+			if (includeFiles || includeSources) files[name] = list;
 			if (includeAssets) assets[name] = getAssets();
 		},
 	});
-	return includeFiles || includeAssets
-		? { sizes, ...(includeFiles && { files }), ...(includeAssets && { assets }) }
+	return includeFiles || includeAssets || includeSources
+		? {
+				sizes,
+				...(includeFiles && { files }),
+				...(includeAssets && { assets }),
+				...(includeSources && { sources: requestedChunkSources(files, chunks) }),
+			}
 		: sizes;
 }
 
@@ -156,7 +173,7 @@ async function main(command, flags) {
 		return 1;
 	}
 	console.error(
-		'Usage: node scripts/perf/perf-budgets.mjs check | update | measure [--files] [--asset-sizes]',
+		'Usage: node scripts/perf/perf-budgets.mjs check | update | measure [--files] [--asset-sizes] [--asset-sources]',
 	);
 	return 2;
 }

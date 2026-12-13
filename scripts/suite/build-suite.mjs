@@ -13,10 +13,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
  * The suite site (shell, bundle and installable apps) in `out`, `suite-dist` by default.
  * `samples: false` (`--no-samples` on the command line) leaves the samples gallery and its files
  * out: the desktop app is built that way, so its installer does not carry them.
+ * An optional onChunk callback can inspect production bundle metadata without emitting it.
  */
 export async function buildSuite(
 	out = join(root, 'suite-dist'),
-	{ logLevel, samples = true } = {},
+	{ logLevel, samples = true, onChunk } = {},
 ) {
 	await mkdir(out, { recursive: true });
 	for (const name of [
@@ -55,7 +56,7 @@ export async function buildSuite(
 	// earlier build's copy must not survive a build without it.
 	if (samples) writeSamplesPage(out);
 	else await rm(join(out, 'samples'), { recursive: true, force: true });
-	await bundleSuite(join(out, 'suite.js'), { logLevel });
+	await bundleSuite(join(out, 'suite.js'), { logLevel, onChunk });
 	// The policy goes in before the PWA build, which copies the shell and hashes every file.
 	applyContentSecurityPolicy(out);
 	await buildPwa(out);
