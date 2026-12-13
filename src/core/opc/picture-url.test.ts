@@ -25,6 +25,27 @@ describe('pictureUrl', () => {
 		);
 	});
 
+	it.each([
+		['ordinary', () => new ArrayBuffer(5)],
+		['shared', () => new SharedArrayBuffer(5)],
+	])('snapshots only the requested view (%s buffer)', async (_kind, buffer) => {
+		const bytes = new Uint8Array(buffer());
+		bytes.set([1, 2, 3, 4, 5]);
+		const makeUrl = vi.fn((_blob: Blob) => 'blob:https://app.example/snapshot');
+
+		expect(pictureUrl(bytes.subarray(1, 4), 'image/png', makeUrl)).toBe(
+			'blob:https://app.example/snapshot',
+		);
+		bytes.fill(0);
+
+		expect(makeUrl).toHaveBeenCalledOnce();
+		const blob = makeUrl.mock.calls[0]?.[0];
+		if (!blob) throw new Error('Expected the picture Blob');
+		expect(blob.type).toBe('image/png');
+		expect(blob.size).toBe(3);
+		expect(new Uint8Array(await blob.arrayBuffer())).toEqual(Uint8Array.of(2, 3, 4));
+	});
+
 	it('treats every type that is not an inert raster image as needing an opaque origin', () => {
 		for (const type of ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp'])
 			expect(mayUseOriginBlobUrl(type)).toBe(true);

@@ -35,6 +35,13 @@ export function pictureUrl(
 	objectUrl: ObjectUrlFactory | null = globalObjectUrl(),
 ): string {
 	const type = normalizeMimeType(mime) ?? 'application/octet-stream';
-	if (objectUrl && mayUseOriginBlobUrl(type)) return objectUrl(new Blob([bytes.slice()], { type }));
+	if (objectUrl && mayUseOriginBlobUrl(type)) {
+		// Blob snapshots the view. Only shared or cross-realm buffers need a separate copy.
+		const part =
+			bytes.buffer instanceof ArrayBuffer
+				? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+				: new Uint8Array(bytes);
+		return objectUrl(new Blob([part], { type }));
+	}
 	return `data:${type};base64,${encodeBase64(bytes)}`;
 }
