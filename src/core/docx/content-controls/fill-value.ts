@@ -97,29 +97,39 @@ export interface ValueEnvironment {
 	issues: Set<HtmlMergeIssue>;
 	/** The blocks go in a table cell, which cannot hold a table here. */
 	cell: boolean;
-	/** Run properties new content takes over the control's own (`keepControlFormatting`). */
-	formatting?: Partial<TextRun>;
+	/** What new content keeps of the control's earlier value (`keepControlFormatting`). */
+	kept?: KeptFormatting;
 }
 
 const blank = (text: string) => !text.replace(/ /g, ' ').trim();
 const LINE = /\r\n?|\n/;
 
+/** The formatting of a value that a control filled again keeps (`keepControlFormatting`). */
+export interface KeptFormatting {
+	/** The run properties every run with text has alike. */
+	shared: Partial<TextRun>;
+	/** Every run property some run with text has: the template's others were removed. */
+	keys: ReadonlySet<string>;
+}
+
 /**
- * The run properties every run with visible text of `paragraphs` has alike (runs of spaces do not
- * count), without what makes a run more than text; none without such a run.
+ * What `paragraphs` give a value filled again, from their runs with visible text (runs of spaces
+ * do not count) without what makes a run more than text; none without such a run.
  */
-export function sharedFormatting(paragraphs: readonly Paragraph[]): Partial<TextRun> | undefined {
-	const [first, ...rest] = paragraphs
+export function keptFormatting(paragraphs: readonly Paragraph[]): KeptFormatting | undefined {
+	const runs = paragraphs
 		.flatMap((paragraph) => paragraph.runs)
 		.filter((run) => plain(run) && !blank(run.text))
-		.map((run) => textRun(run, '') as TextRun & Record<string, unknown>);
+		.map((run) => Object.entries(textRun(run, '')).filter(([, value]) => value !== undefined));
+	const [first, ...rest] = runs.map((entries) => new Map(entries));
 	if (!first) return undefined;
-	return Object.fromEntries(
-		Object.entries(first).filter(
-			([key, value]) =>
-				key !== 'text' && value !== undefined && rest.every((run) => deepEqual(run[key], value)),
-		),
+	const shared = [...first].filter(
+		([key, value]) => key !== 'text' && rest.every((run) => deepEqual(run.get(key), value)),
 	);
+	return {
+		shared: Object.fromEntries(shared),
+		keys: new Set(runs.flatMap((entries) => entries.map(([key]) => key))),
+	};
 }
 
 /** Tables in a cell become one paragraph per row, cells apart by tabs. */
@@ -148,7 +158,13 @@ export function valueContent(
 	paragraphs: readonly Paragraph[],
 	env: ValueEnvironment,
 ): ValueContent {
-	const base = { ...baseRun(paragraphs), ...env.formatting };
+	let base = baseRun(paragraphs);
+	if (env.kept) {
+		// A property of the template's run that no run of the value has any more was removed.
+		const { keys, shared } = env.kept;
+		const own = Object.entries(base).filter(([key]) => key === 'text' || keys.has(key));
+		base = { ...(Object.fromEntries(own) as TextRun), ...shared };
+	}
 	const host = paragraphs[0] ?? { type: 'paragraph', id: env.html.id(), runs: [base] };
 	let blocks: Block[];
 	if (html) {

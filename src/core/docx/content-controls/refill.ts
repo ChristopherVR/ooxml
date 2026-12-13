@@ -7,10 +7,10 @@
 import { documentParagraphs, mapStoryBlocks } from '../cell-blocks';
 import type { ContentControl } from '../content-control-model';
 import { mapBlockLists } from '../mail-merge/stories';
-import type { Block, DocumentModel, Paragraph, TextRun } from '../model';
+import type { Block, DocumentModel, Paragraph } from '../model';
 import { chainOf, groupAt, runGroups } from './chains';
 import { forEachControl } from './controls';
-import { sharedFormatting } from './fill-value';
+import { keptFormatting, type KeptFormatting } from './fill-value';
 
 interface Node {
 	blocks: Block[];
@@ -99,14 +99,14 @@ export function reconcile(document: DocumentModel, template: DocumentModel): Doc
 }
 
 /**
- * By id, for each control of `ids` that `document` holds, the run properties every run with text of
- * its value shares there. None for a control showing its placeholder or whose runs share nothing:
- * it takes the template's formatting.
+ * By id, for each control of `ids` that `document` holds, what its value there gives the value it
+ * is filled with again (`keptFormatting`). None for a control showing its placeholder or without
+ * text: it takes the template's formatting.
  */
 export function valueFormatting(
 	document: DocumentModel,
 	ids: ReadonlySet<string>,
-): Map<string, Partial<TextRun>> {
+): Map<string, KeptFormatting> {
 	const content = new Map<string, { control: ContentControl; paragraphs: Paragraph[] }>();
 	const add = (control: ContentControl, paragraphs: readonly Paragraph[]) => {
 		if (!ids.has(control.id)) return;
@@ -126,10 +126,10 @@ export function valueFormatting(
 		}
 		return blocks;
 	});
-	const kept = new Map<string, Partial<TextRun>>();
+	const kept = new Map<string, KeptFormatting>();
 	for (const [id, { control, paragraphs }] of content) {
-		const formatting = control.showingPlaceholder ? undefined : sharedFormatting(paragraphs);
-		if (formatting && Object.keys(formatting).length) kept.set(id, formatting);
+		const formatting = control.showingPlaceholder ? undefined : keptFormatting(paragraphs);
+		if (formatting) kept.set(id, formatting);
 	}
 	return kept;
 }

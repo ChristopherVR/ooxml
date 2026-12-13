@@ -155,16 +155,22 @@ table properties) comes from neither file; text edited inside a controlled block
 Without `template`, copies are retagged and cannot be matched to the records again.
 
 With `keepControlFormatting: true` as well, a control filled again keeps the run formatting its
-whole value has in the document (bold, a colour, an underline the user applied) instead of taking
-the template's again: the run properties every run with text of the value has alike (runs of
-spaces do not count) go over the template's formatting, which gives the rest (the font and size
-the control had). A property only part of the value has is not kept: a value red throughout with
-one bold word keeps the red only, and a value whose first word alone is bold, such as a bold label
-an HTML value gave it, keeps nothing (the new value's HTML gives its label its emphasis again).
-Controls are matched by id, as the blocks are: a control the document lacks, one whose id is not
-the template's, one showing its placeholder and one holding no text take the template's
-formatting. The copies of a repeated control are formatted like its first copy, which keeps the
-template's ids.
+whole value has in the document instead of taking the template's again. The runs with text of the
+value are compared (runs of spaces do not count), and the template's run, which gives the font,
+the size and every other property, changes in two ways:
+
+- a property every one of them has alike is set: a value made bold throughout stays bold, and a
+  value red throughout with one bold word keeps the red only;
+- a property of the template's run that none of them has any more is dropped: italic the user
+  removed from the whole value does not come back.
+
+A property only part of the value has, such as a first word alone in bold, is neither kept nor
+dropped. Nothing is kept for a control whose new value is HTML (named in `data.html`), as that
+value brings its own formatting. A plain text value filled after an HTML one keeps the formatting
+the HTML gave the whole value as if the user had applied it. Controls are matched by id, as the
+blocks are: a control the document lacks, one whose id is not the template's, one showing its
+placeholder and one without text take the template's formatting. The copies of a repeated control
+or row are formatted like its first copy, which keeps the template's ids.
 
 ```ts
 const again = fillContentControls(filled.model, newData, {

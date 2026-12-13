@@ -490,7 +490,7 @@ describe('keeping the formatting of controls filled again', () => {
 			template: loaded.model,
 			keepControlFormatting: true,
 		});
-		// The label is bold in the HTML, not the value: nothing is common, nothing is imposed.
+		// A value filled as HTML keeps nothing: its label is bold from the new HTML only.
 		const a = runsOf(model, 'a');
 		expect(a.find((r) => r.text.includes('Label'))).toMatchObject(bold!);
 		expect(a.find((r) => r.text.includes('2'))?.bold).toBeFalsy();
@@ -498,5 +498,98 @@ describe('keeping the formatting of controls filled again', () => {
 		const c = runsOf(model, 'c');
 		expect(c).toEqual([expect.objectContaining({ ...red, text: '2c' })]);
 		expect(c[0]!.bold).toBeFalsy();
+	});
+
+	it('keeps nothing for a control the new fill gives HTML', async () => {
+		const loaded = await template(sdt('a', paragraph(run('x'))));
+		const first = await saveAndReload(
+			loaded,
+			fillContentControls(loaded.model, { values: { a: '<b>Total</b>' }, html: ['a'] }).model,
+		);
+		expect(runsOf(first.model, 'a')).toEqual([expect.objectContaining({ bold: true })]);
+		const again = (html: string[]) =>
+			runsOf(
+				fillContentControls(
+					first.model,
+					{ values: { a: 'Plain' }, html },
+					{ template: loaded.model, keepControlFormatting: true },
+				).model,
+				'a',
+			);
+		expect(again(['a'])).toEqual([expect.objectContaining({ text: 'Plain' })]);
+		expect(again(['a'])[0]!.bold).toBeFalsy();
+		// As plain text, the bold an earlier HTML value gave the whole value counts as the user's.
+		expect(again([])).toEqual([expect.objectContaining({ text: 'Plain', bold: true })]);
+	});
+
+	it('drops a property the template has that the user removed from the whole value', async () => {
+		const loaded = await template(sdt('a', paragraph(styled('x', '<w:i/><w:sz w:val="28"/>'))));
+		const first = await saveAndReload(
+			loaded,
+			fillContentControls(loaded.model, { values: { a: 'One' } }).model,
+		);
+		const blocks = first.model.blocks.map((block): Block => {
+			if (block.type !== 'paragraph' || block.contentControl?.tag !== 'a') return block;
+			// The user removes italic: the runs no longer have the property at all.
+			return { ...block, runs: block.runs.map(({ italic: _italic, ...rest }) => rest) };
+		});
+		const again = (options: { keepControlFormatting?: boolean }) =>
+			runsOf(
+				fillContentControls(
+					{ ...first.model, blocks },
+					{ values: { a: 'Two' } },
+					{ template: loaded.model, ...options },
+				).model,
+				'a',
+			)[0]!;
+		const fromTemplate = runsOf(loaded.model, 'a')[0]!;
+		expect(fromTemplate.italic).toBe(true);
+		const kept = again({ keepControlFormatting: true });
+		expect(kept.italic).toBeUndefined();
+		// What the user did not remove still comes from the template.
+		expect(kept.fontSize).toBe(fromTemplate.fontSize);
+		expect(again({}).italic).toBe(true);
+	});
+
+	it('formats every repeated table row like the first row', async () => {
+		const loaded = await template(
+			table(`<w:tr>${cell(paragraph(sdt('line_template_text', run('l'))))}</w:tr>`) +
+				paragraph(styled('Total', '<w:b/>')),
+		);
+		const data = (lines: string[]) => ({
+			values: {},
+			repeat: { line: lines.map((text) => ({ text })) },
+		});
+		const first = await saveAndReload(
+			loaded,
+			fillContentControls(loaded.model, data(['A', 'B'])).model,
+		);
+		const bold = props((first.model.blocks.at(-1) as { runs: TextRun[] }).runs[0]!);
+		// The user makes the first row's value bold.
+		const blocks = first.model.blocks.map((block): Block => {
+			if (block.type !== 'table') return block;
+			const rows = block.rows.map((row) =>
+				row.map((entry) => ({
+					...entry,
+					paragraphs: entry.paragraphs.map((p) => ({
+						...p,
+						runs: p.runs.map((r) =>
+							r.contentControl?.tag === 'line_1_text' ? { ...r, ...bold } : r,
+						),
+					})),
+				})),
+			);
+			return { ...block, rows };
+		});
+		const { model } = fillContentControls({ ...first.model, blocks }, data(['C', 'D', 'E']), {
+			template: loaded.model,
+			keepControlFormatting: true,
+		});
+		for (const [tag, text] of [
+			['line_1_text', 'C'],
+			['line_2_text', 'D'],
+			['line_3_text', 'E'],
+		] as const)
+			expect(runsOf(model, tag)).toEqual([expect.objectContaining({ ...bold, text })]);
 	});
 });
