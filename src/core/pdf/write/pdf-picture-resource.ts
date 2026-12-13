@@ -1,5 +1,6 @@
 import { decodeBase64 } from '../../digest';
-import { decodeInspectedPng, jpegComponents } from '../../drawingml/raster-decode';
+import { decodeInspectedPng } from '../../drawingml/raster-decode';
+import { jpegComponents } from '../../drawingml/jpeg-components';
 import type { opaquePngStream } from '../../drawingml/png-stream';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import type { PdfImageResource } from './pdf-vector';

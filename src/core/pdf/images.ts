@@ -8,7 +8,7 @@
  * JBIG2 images to 1-bit samples (`jbig2-pdf.ts`).
  */
 import { encodePng } from '../drawingml/raster-encode';
-import { jpegComponents } from '../drawingml/raster-decode';
+import { jpegComponents } from '../drawingml/jpeg-components';
 import { decodeCcitt } from './ccitt';
 import type { PdfDocument } from './document';
 import { colorSpace, gray, rgb as rgbSpace, type ColorSpace } from './image-color';

@@ -1,7 +1,8 @@
 import { zlibSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { crc32 } from '../digest/crc32';
-import { decodePng, jpegComponents } from './raster-decode';
+import { decodePng } from './raster-decode';
+import { jpegComponents } from './jpeg-components';
 
 function chunk(type: string, data: Uint8Array): Uint8Array {
 	const body = new Uint8Array(4 + data.length);
