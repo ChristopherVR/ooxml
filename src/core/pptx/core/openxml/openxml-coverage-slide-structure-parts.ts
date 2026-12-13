@@ -160,9 +160,9 @@ assign(
 	{
 		parse: 'native',
 		preserve: 'native',
-		edit: 'unassessed',
-		serialize: 'unassessed',
-		note: '`p:ph`/@idx-driven inheritance matching (idx primary, type secondary) is typed and tested. Placeholder identity is not independently edited or re-serialized in this codebase, so edit and serialize are left unassessed; a dirty save of a native deck writes type, idx, orient, sz and hasCustomPrompt back as authored.',
+		edit: 'partial',
+		serialize: 'partial',
+		note: '`p:ph`/@idx-driven inheritance matching (idx primary, type secondary) is typed and tested. Adding a placeholder to a slide (SlideBuilder.addPlaceholder) writes a p:ph with its type and idx, and it reloads with the same placeholder type; orient, sz and hasCustomPrompt are never authored, only kept, so edit and serialize are partial. A dirty save of a native deck writes type, idx, orient, sz and hasCustomPrompt back as authored.',
 		evidence: [
 			PLACEHOLDER_SHOW_DIRTY_SAVE_EVIDENCE,
 			testEvidence(
@@ -175,6 +175,14 @@ assign(
 				],
 				['parse'],
 			),
+			testEvidence(
+				'src/core/builders/sdk/SlideBuilder-placeholder.test.ts',
+				[
+					'inherits %s / %s without authoring overrides',
+					'targets both content indices and preserves explicit rich text only',
+				],
+				['edit', 'serialize'],
+			),
 		],
 	},
 );
@@ -182,9 +190,9 @@ assign(
 assign(['presentation:simpleType:ST_PlaceholderType'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: 'All 16 spec placeholder types plus extended values are validated and normalised on parse. A dirty save of a native deck writes title, body and sldNum placeholders back with their type.',
+	edit: 'partial',
+	serialize: 'partial',
+	note: 'All 16 spec placeholder types plus extended values are validated and normalised on parse. A dirty save of a native deck writes title, body and sldNum placeholders back with their type. Adding a placeholder to a slide writes ctrTitle, subTitle, title, body, dt, ftr or sldNum and reloads with the same type; the other types are never authored, so edit and serialize are partial.',
 	evidence: [
 		PLACEHOLDER_SHOW_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
@@ -195,6 +203,14 @@ assign(['presentation:simpleType:ST_PlaceholderType'], {
 				'returns false for invalid placeholder types',
 			],
 			['parse'],
+		),
+		testEvidence(
+			'src/core/builders/sdk/SlideBuilder-placeholder.test.ts',
+			[
+				'inherits %s / %s without authoring overrides',
+				'targets both content indices and preserves explicit rich text only',
+			],
+			['edit', 'serialize'],
 		),
 	],
 });
