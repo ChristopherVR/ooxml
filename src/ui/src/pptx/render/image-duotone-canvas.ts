@@ -13,6 +13,7 @@
 import type { RgbColor, ColorChangeResult } from './image-color-change';
 import { parseHexToRgb } from './image-color-change';
 import { setBoundedRenderCache } from './render-cache';
+import { isSafeImageSrc } from './resource-src';
 
 // ---------------------------------------------------------------------------
 // Pixel mapping (pure logic, operates on raw Uint8ClampedArray)
@@ -70,6 +71,11 @@ export function applyDuotone(
 		const highlight = parseHexToRgb(highlightHex);
 		if (!shadow || !highlight) {
 			reject(new Error(`Invalid hex colour: shadow="${shadowHex}" highlight="${highlightHex}"`));
+			return;
+		}
+
+		if (!isSafeImageSrc(imageDataUrl)) {
+			reject(new Error('Unsupported image source'));
 			return;
 		}
 

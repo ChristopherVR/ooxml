@@ -15,6 +15,7 @@
  */
 
 import { setBoundedRenderCache } from './render-cache';
+import { isSafeImageSrc } from './resource-src';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -153,6 +154,11 @@ export function applyColorChange(
 		const toColor = parseHexToRgb(toHex);
 		if (!fromColor || !toColor) {
 			reject(new Error(`Invalid hex colour: from="${fromHex}" to="${toHex}"`));
+			return;
+		}
+
+		if (!isSafeImageSrc(imageDataUrl)) {
+			reject(new Error('Unsupported image source'));
 			return;
 		}
 
