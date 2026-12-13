@@ -51,6 +51,23 @@ describe('bounded Visio ShapeSheet formulas', () => {
 		expect(evaluateVisioFormula('SIGN(-0.000000002)', resolve)).toEqual(scalar(-1));
 		expect(evaluateVisioFormula('SIGN(0.01,0.1)', resolve)).toEqual(scalar(0));
 	});
+	it.each([
+		['SIGN(3,-3)', 0],
+		['SIGN(-3,-3)', 0],
+		['SIGN(4,-3)', 1],
+		['SIGN(-4,-3)', -1],
+		['SIGN(0,-3)', 0],
+		['SIGN(1E-12,0)', 1],
+		['SIGN(Width/(1IN),-6)', 0],
+		['SIGN(Width/(1IN),-4)', 1],
+	])('matches native SIGN fuzz magnitude for %s', (formula, expected) => {
+		expect(evaluateVisioFormula(formula, resolve)).toEqual(scalar(expected));
+	});
+	it('does not widen SIGN fuzz support to dimensional values', () => {
+		expect(() => evaluateVisioFormula('SIGN(Width,-3IN)', resolve)).toThrow(/SIGN fuzz/);
+		expect(() => evaluateVisioFormula('SIGN(Width,-3)', resolve)).toThrow(/SIGN fuzz/);
+		expect(() => evaluateVisioFormula('SIGN(Width,-3DEG)', resolve)).toThrow(/SIGN fuzz/);
+	});
 	it('complements the low 16 bits after truncating native scalar BITNOT inputs', () => {
 		const cases = [
 			['BITNOT(6)', 65529],

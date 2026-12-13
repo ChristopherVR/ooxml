@@ -367,6 +367,27 @@ describe('numeric formula cache transactions', () => {
 		expect(resized.diagnostics.map((notice) => notice.code)).toContain('FORMULA_STALE');
 	});
 
+	it('updates SIGN with negative scalar fuzz on resize and restore', async () => {
+		const cases = [
+			['SIGN(Width/(1IN),-4)', 1],
+			['SIGN(-Width/(1IN),-4)', -1],
+			['SIGN(Width/(1IN),-6)', 0],
+		] as const;
+		const original = await source(
+			'',
+			cases.map(([formula], i) => user('SignedFuzz' + i, 0, formula)).join(''),
+		);
+		const resized = await editVsdx(original, [{ ...resize, width: 6, height: 4 }]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect(resized.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		const resizedCaches = (await caches(resized.bytes)).formulas;
+		for (const [formula, expected] of cases)
+			expect(resizedCaches.get(formula)).toBe(String(expected));
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const restoredCaches = (await caches(restored.bytes)).formulas;
+		for (const [formula] of cases) expect(restoredCaches.get(formula)).toBe('0');
+	});
+
 	it('rounds a width-derived scalar up without replacing the ShapeSheet formula', async () => {
 		const formula = 'INTUP(Width/7IN)';
 		const original = await source('', user('Whole', 1, formula));

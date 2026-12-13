@@ -396,10 +396,15 @@ export function evaluateVisioFormula(
 			arity(1, 2);
 			const value = arg(0);
 			const fuzz = node.args.length === 2 ? arg(1) : { value: 1e-9, unit: 'scalar' as const };
-			if (fuzz.value < 0 || (fuzz.unit !== 'scalar' && fuzz.unit !== value.unit))
+			// Native dimensional SIGN carries a result unit. Do not extend that path
+			// to signed fuzz without also proving its dependent expressions.
+			if (
+				(fuzz.unit !== 'scalar' && fuzz.unit !== value.unit) ||
+				(fuzz.value < 0 && value.unit !== 'scalar')
+			)
 				return formulaFailure('unit', 'Invalid SIGN fuzz');
 			return {
-				value: Math.abs(value.value) <= fuzz.value ? 0 : Math.sign(value.value),
+				value: Math.abs(value.value) <= Math.abs(fuzz.value) ? 0 : Math.sign(value.value),
 				unit: 'scalar',
 			};
 		}
