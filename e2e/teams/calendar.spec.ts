@@ -176,6 +176,47 @@ test('calendar: an open agenda refreshes its Join button and expires a finished 
 	}
 });
 
+test('calendar distinguishes same-title Join buttons by their meeting times', async ({
+	browser,
+}) => {
+	const context = await browser.newContext({ timezoneId: 'UTC', locale: 'en-US' });
+	try {
+		const page = await context.newPage();
+		await page.clock.install({ time: new Date('2026-10-15T14:00:00Z') });
+		await page.goto('/?local=1&name=Ada&room=agenda-join-same-title');
+		await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+		await rail(page).getByRole('button', { name: 'Calendar', exact: true }).click();
+		for (const [start, end] of [
+			['14:05', '14:35'],
+			['14:10', '14:40'],
+		] as const) {
+			await calendar(page).getByRole('button', { name: 'New meeting', exact: true }).click();
+			const dialog = page.getByRole('dialog', { name: 'New meeting', exact: true });
+			await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill('Agenda review');
+			await dialog.getByLabel('Start', { exact: true }).fill('2026-10-15T' + start);
+			await dialog.getByLabel('End', { exact: true }).fill('2026-10-15T' + end);
+			await dialog.getByRole('button', { name: 'Send', exact: true }).click();
+			await expect(dialog).toBeHidden();
+		}
+
+		const list = agenda(page);
+		const earlier = list.getByRole('button', {
+			name: 'Join Agenda review, 2:05 PM - 2:35 PM',
+			exact: true,
+		});
+		const later = list.getByRole('button', {
+			name: 'Join Agenda review, 2:10 PM - 2:40 PM',
+			exact: true,
+		});
+		await expect(earlier).toBeVisible();
+		await expect(later).toBeVisible();
+		await later.press('Enter');
+		await expect(page.locator('office-ui-prejoin')).toBeVisible();
+		await expect(page.locator('office-ui-prejoin')).toHaveAttribute('heading', 'Agenda review');
+	} finally {
+		await context.close();
+	}
+});
 test('calendar: week view, scheduling, details, join and .ics', async ({ browser }) => {
 	const room = `cal-${Date.now()}`;
 	const context = await browser.newContext({ acceptDownloads: true });

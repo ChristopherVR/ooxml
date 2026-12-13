@@ -136,7 +136,7 @@ export class OfficeUiCalendarAgenda extends TeamsElement {
 					? html`<button
 							type="button"
 							class="join"
-							aria-label=${this.t('agenda.join', { title })}
+							aria-label=${`${this.t('agenda.join', { title })}, ${time}`}
 							@click=${() => this.fire('office-agenda-join', { meetingId: m.id })}
 						>
 							${this.t(m.live ? 'call.joinNow' : 'call.join')}

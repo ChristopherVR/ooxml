@@ -29,6 +29,7 @@ If someone leaves while @mention suggestions are open, any remaining options kee
 keyboard selection without moving focus out of the draft.
 Confirming a character with an input method editor does not publish a profile status message.
 Reopening New chat starts with an empty search and no selected people.
+Calendar agenda Join buttons include the meeting time to distinguish meetings with the same title.
 When F6 or Shift+F6 enters a message pane, focus lands on its latest message. Up and Down
 then move between messages without leaving that conversation or thread. A focus ring follows the
 focused message or system notice, including in high contrast. Arrow keys on message buttons
