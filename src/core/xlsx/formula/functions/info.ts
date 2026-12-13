@@ -143,6 +143,7 @@ export const INFO_FUNCTIONS: FunctionSpec[] = [
 			const v = args[0];
 			if (v === undefined) return ctx.sheet + 1;
 			if (v instanceof RefValue) return (v.areas[0]?.sheet ?? ctx.sheet) + 1;
+			if (v instanceof Matrix) return ERR.NA;
 			const index = sheetIndex(ctx.frame.host, str(v));
 			return index < 0 ? ERR.NA : index + 1;
 		},
@@ -159,7 +160,7 @@ export const INFO_FUNCTIONS: FunctionSpec[] = [
 			const v = args[0];
 			if (v === undefined) return ctx.workbook.sheets.length;
 			if (v instanceof RefValue) return new Set(v.areas.map((a) => a.sheet)).size;
-			return ERR.VALUE;
+			return isError(v) ? v : ERR.NA;
 		},
 		['any'],
 	),
