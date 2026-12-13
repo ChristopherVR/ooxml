@@ -35,7 +35,13 @@ function createService(): ViewerExportService {
 			{ provide: EmbeddedFontsService, useValue: { hostFonts } },
 			{
 				provide: LoadContentService,
-				useValue: { canvasSize: () => ({ width: 960, height: 540 }) },
+				useValue: {
+					canvasSize: () => ({ width: 960, height: 540 }),
+					// The options dialog also reads what the notes and handout layouts need.
+					notesMaster: () => undefined,
+					coreProperties: () => undefined,
+					notesCanvasSize: () => undefined,
+				},
 			},
 			{ provide: PrintService, useValue: { print: vi.fn() } },
 			{ provide: TranslateService, useValue: { instant: (key: string) => key } },

@@ -392,6 +392,9 @@ describe('native image paste insertion', () => {
 				value: {
 					files: [new File(['image'], 'image.png', { type: 'image/png' })],
 					items: [],
+					types: ['Files'],
+					// The paste handler also reads the text flavours, since the binding inserts text boxes.
+					getData: () => '',
 				},
 			});
 			target.dispatchEvent(event);

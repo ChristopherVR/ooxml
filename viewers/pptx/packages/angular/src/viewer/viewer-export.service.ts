@@ -123,7 +123,7 @@ export class ViewerExportService {
 
 	/**
 	 * File > Export > PDF from the viewer's own UI: ask for the range (the shared options dialog,
-	 * vector export only), then export it. Cancel exports nothing.
+	 * for the vector and the picture export), then export it. Cancel exports nothing.
 	 */
 	async exportPdfWithOptions(): Promise<void> {
 		const host = this.requireHost();

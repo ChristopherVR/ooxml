@@ -232,8 +232,11 @@ describe('the crash-recovery prompt', () => {
 				expect.objectContaining({ key: 'deck.pptx', timestamp: 10 }),
 			),
 		);
+		// The prompt closes once the delete has committed, not when it starts.
+		await vi.waitFor(() =>
+			expect(document.querySelector('[data-pptx-autosave-recovery]')).toBeNull(),
+		);
 		expect(loadFile).not.toHaveBeenCalled();
-		expect(document.querySelector('[data-pptx-autosave-recovery]')).toBeNull();
 		session.destroy();
 	});
 

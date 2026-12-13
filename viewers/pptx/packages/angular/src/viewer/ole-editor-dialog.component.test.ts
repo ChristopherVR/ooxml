@@ -99,11 +99,25 @@ async function flushAndSettle(flush: () => void): Promise<void> {
 	}
 }
 
+/**
+ * Flush, then wait for the load to finish. The first document load imports the Word reader,
+ * which takes longer than a fixed number of ticks.
+ */
+async function flushAndLoad(component: OleEditorDialogComponent, flush: () => void): Promise<void> {
+	await flushAndSettle(flush);
+	await vi.waitFor(() => expect(component['loading']()).toBe(false), { timeout: 15_000 });
+}
+
 async function makeXlsxElement(): Promise<OlePptxElement> {
 	const zip = new JSZip();
 	zip.file(
 		'xl/workbook.xml',
 		'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></sheets></workbook>',
+	);
+	// Worksheets are found through the workbook's relationships, in tab order.
+	zip.file(
+		'xl/_rels/workbook.xml.rels',
+		'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
 	);
 	zip.file(
 		'xl/worksheets/sheet1.xml',
@@ -232,14 +246,14 @@ describe('oleEditorDialogComponent load-on-open', () => {
 	it('loads document paragraphs into the paragraphs signal', async () => {
 		const element = await makeDocxElement();
 		const { component, flush } = harness(element);
-		await flushAndSettle(flush);
+		await flushAndLoad(component, flush);
 		expect(component['paragraphs']()).toStrictEqual(['Hello']);
 	});
 
 	it('edits a document paragraph, committing an oleContentDirty patch', async () => {
 		const element = await makeDocxElement();
 		const { component, flush, patches } = harness(element);
-		await flushAndSettle(flush);
+		await flushAndLoad(component, flush);
 
 		await (
 			component as unknown as {

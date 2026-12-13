@@ -58,7 +58,9 @@ describe('collaboration media in the React binding', () => {
 		await act(async () => root.render(<Probe initial={deck(video)} />));
 		await vi.waitFor(() => expect(doc.getArray('pptx:slides')).toHaveLength(1));
 		const assets = doc.getMap('pptx:assets').toJSON() as Record<string, string>;
-		expect(assets['vid:mediaData']).toMatch(/^ooxml-media:[0-9a-f]{32}$/u);
+		expect(assets[JSON.stringify(['s1', 'vid', 'mediaData'])]).toMatch(
+			/^ooxml-media:[0-9a-f]{32}$/u,
+		);
 		expect(JSON.stringify(doc.toJSON())).not.toContain('blob:');
 	});
 });

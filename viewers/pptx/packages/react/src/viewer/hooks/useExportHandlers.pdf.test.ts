@@ -130,12 +130,26 @@ describe('pdf export options step (react)', () => {
 		expect(api.exportModalOpen).toBeFalsy();
 	});
 
-	it('asks nothing for the picture export', async () => {
+	it('asks for the range for the picture export too and marks it as pictures', async () => {
 		const { container } = setup({
 			pdfExportSettings: { mode: 'pictures', includeHiddenSlides: false },
 		});
-		await act(async () => api.handleExportPdf());
+		let pending!: Promise<void>;
+		act(() => {
+			pending = api.handleExportPdf();
+		});
+		const dialog = container.querySelector('pptx-ui-pdf-export-dialog')!;
+		expect(dialog).not.toBeNull();
+		dialog.querySelector<HTMLElement>('[data-testid="pptx-pdf-export-range-current"]')!.click();
+		await act(async () => {
+			footerButton(dialog, 'insert').click();
+			await pending;
+		});
 		expect(container.childElementCount).toBe(0);
-		expect(pdfMock.exportPresentationPdf.mock.calls[0]![4].selection).toStrictEqual({});
+		expect(pdfMock.exportPresentationPdf.mock.calls[0]![4].selection).toStrictEqual({
+			slideIndexes: [1],
+			includeHiddenSlides: true,
+			publication: { pictures: true },
+		});
 	});
 });

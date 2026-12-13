@@ -51,9 +51,14 @@ async function flush(rounds = 10): Promise<void> {
 	});
 }
 
-/** Poll until the dialog's "Loading content..." placeholder disappears (a nested-deck load runs the full save/load pipeline, slower than a plain xlsx/docx parse). */
-async function waitForLoadingToFinish(maxRounds = 50): Promise<void> {
-	for (let i = 0; i < maxRounds; i++) {
+/**
+ * Poll until the dialog's "Loading content..." placeholder disappears. A nested-deck load runs the
+ * full save/load pipeline, and a document load imports the Word reader on first use, so both can
+ * take far longer than a fixed number of flushes; the bound is time, not rounds.
+ */
+async function waitForLoadingToFinish(timeoutMs = 15_000): Promise<void> {
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
 		if (!container.textContent?.includes(translationsEn['pptx.ole.editDialog.loading']!)) {
 			return;
 		}
@@ -81,6 +86,11 @@ async function makeXlsxElement(): Promise<OlePptxElement> {
 	zip.file(
 		'xl/workbook.xml',
 		'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></sheets></workbook>',
+	);
+	// Worksheets are found through the workbook's relationships, in tab order.
+	zip.file(
+		'xl/_rels/workbook.xml.rels',
+		'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
 	);
 	zip.file(
 		'xl/worksheets/sheet1.xml',
@@ -176,7 +186,7 @@ describe('oleEditorDialog', () => {
 				/>,
 			);
 		});
-		await flush();
+		await waitForLoadingToFinish();
 
 		const cellInput = container.querySelector('table input');
 		expect(cellInput).toBeInstanceOf(HTMLInputElement);
@@ -216,7 +226,7 @@ describe('oleEditorDialog', () => {
 				<OleEditorDialog isOpen onClose={() => {}} element={element} onUpdateElement={() => {}} />,
 			);
 		});
-		await flush();
+		await waitForLoadingToFinish();
 
 		const textarea = container.querySelector('textarea');
 		expect(textarea).toBeInstanceOf(HTMLTextAreaElement);

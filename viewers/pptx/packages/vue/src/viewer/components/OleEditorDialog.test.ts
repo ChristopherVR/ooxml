@@ -50,6 +50,11 @@ async function makeXlsxElement(): Promise<OlePptxElement> {
 		'xl/workbook.xml',
 		'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></sheets></workbook>',
 	);
+	// Worksheets are found through the workbook's relationships, in tab order.
+	zip.file(
+		'xl/_rels/workbook.xml.rels',
+		'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+	);
 	zip.file(
 		'xl/worksheets/sheet1.xml',
 		'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><v>10</v></c></row></sheetData></worksheet>',
@@ -134,7 +139,7 @@ describe('oleEditorDialog', () => {
 			props: { open: true, element },
 			attachTo: document.body,
 		});
-		await flush();
+		await waitUntil(() => document.body.querySelector('table input') !== null, 15000);
 
 		const cellInput = document.body.querySelector<HTMLInputElement>('table input');
 		expect(cellInput).toBeInstanceOf(HTMLInputElement);
@@ -158,7 +163,8 @@ describe('oleEditorDialog', () => {
 			props: { open: true, element },
 			attachTo: document.body,
 		});
-		await flush();
+		// The first document load imports the Word reader, which takes longer than a fixed tick count.
+		await waitUntil(() => document.body.querySelector('textarea') !== null, 15000);
 
 		const textarea = document.body.querySelector('textarea');
 		expect(textarea).toBeInstanceOf(HTMLTextAreaElement);

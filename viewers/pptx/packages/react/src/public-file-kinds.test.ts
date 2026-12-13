@@ -14,7 +14,7 @@ import { PPTX_OPEN_ACCEPT, isSupportedPresentationFile, renderToCanvas } from '.
  */
 describe('react public file-kind surface', () => {
 	it('exports the accept list and the loadable-file predicate', () => {
-		expect(PPTX_OPEN_ACCEPT).toBe('.pptx,.ppsx,.pptm,.potx,.ppt,.json');
+		expect(PPTX_OPEN_ACCEPT).toBe('.pptx,.ppsx,.pptm,.ppsm,.potx,.potm,.ppam,.ppt,.json');
 		expect(isSupportedPresentationFile).toBeTypeOf('function');
 	});
 

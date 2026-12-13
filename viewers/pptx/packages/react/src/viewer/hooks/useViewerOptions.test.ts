@@ -4,6 +4,7 @@ import {
 	DEFAULT_VIEWER_OPTIONS,
 	VIEWER_PREFS_STORAGE_KEY,
 	clearAutosaveSnapshots,
+	clearClosedAutosaveSnapshot,
 	mergeViewerOptions,
 	pruneExpiredAutosaveSnapshots,
 } from 'ooxml-ui/pptx';
@@ -21,6 +22,7 @@ vi.mock(import('ooxml-ui/pptx'), async (importOriginal) => ({
 	// `autosave-maintenance` tests; here only when the hook runs them matters.
 	pruneExpiredAutosaveSnapshots: vi.fn(),
 	clearAutosaveSnapshots: vi.fn(),
+	clearClosedAutosaveSnapshot: vi.fn(),
 }));
 
 let container: HTMLDivElement;
@@ -29,6 +31,7 @@ let root: Root;
 beforeEach(() => {
 	vi.mocked(pruneExpiredAutosaveSnapshots).mockReset().mockResolvedValue(0);
 	vi.mocked(clearAutosaveSnapshots).mockReset().mockResolvedValue(0);
+	vi.mocked(clearClosedAutosaveSnapshot).mockReset();
 	globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 	localStorage.clear();
 	container = document.createElement('div');
@@ -120,19 +123,20 @@ describe('useViewerOptions', () => {
 		const hook = mountHook();
 		await act(async () => {
 			hook.current().store.setValue('save', 'clearCacheOnClose', true);
-			window.dispatchEvent(new Event('beforeunload'));
+			window.dispatchEvent(new Event('pagehide'));
 			root.render(null);
 		});
 		expect(pruneExpiredAutosaveSnapshots).not.toHaveBeenCalled();
 		expect(clearAutosaveSnapshots).not.toHaveBeenCalled();
-		expect(add.mock.calls.filter(([name]) => name === 'beforeunload')).toHaveLength(0);
+		expect(clearClosedAutosaveSnapshot).not.toHaveBeenCalled();
+		expect(add.mock.calls.filter(([name]) => name === 'pagehide')).toHaveLength(0);
 	});
 });
 
-function mountMaintenance(initial = DEFAULT_VIEWER_OPTIONS) {
+function mountMaintenance(initial = DEFAULT_VIEWER_OPTIONS, filePath?: string) {
 	let clear: () => void;
 	function Probe({ options }: { options: ViewerOptions }): null {
-		clear = useAutosaveCacheMaintenance(options);
+		clear = useAutosaveCacheMaintenance(options, undefined, filePath);
 		return null;
 	}
 	const render = (options: ViewerOptions): void => {
@@ -181,43 +185,46 @@ describe('full-viewer autosave cache maintenance', () => {
 		expect(clearAutosaveSnapshots).toHaveBeenCalledWith(storage);
 	});
 
-	it('removes the exact listener on option changes and unmount without clearing by default', async () => {
+	it('keeps one listener across option changes, removes it on unmount and clears nothing by default', async () => {
 		const add = vi.spyOn(window, 'addEventListener');
 		const remove = vi.spyOn(window, 'removeEventListener');
 		const hook = mountMaintenance();
 		hook.render(mergeViewerOptions({ general: { showMiniToolbar: false } }));
 		await act(async () => {
-			window.dispatchEvent(new Event('beforeunload'));
+			window.dispatchEvent(new Event('pagehide'));
 			root.render(null);
 		});
-		const added = add.mock.calls.filter(([name]) => name === 'beforeunload');
-		const removed = remove.mock.calls.filter(([name]) => name === 'beforeunload');
-		expect(added).toHaveLength(2);
+		const added = add.mock.calls.filter(([name]) => name === 'pagehide');
+		const removed = remove.mock.calls.filter(([name]) => name === 'pagehide');
+		expect(added).toHaveLength(1);
 		expect(removed).toStrictEqual(added);
 		expect(pruneExpiredAutosaveSnapshots).toHaveBeenCalledOnce();
+		expect(clearClosedAutosaveSnapshot).not.toHaveBeenCalled();
 		expect(clearAutosaveSnapshots).not.toHaveBeenCalled();
 	});
 
-	it('preserves clearing on requested close and option-effect cleanup', async () => {
+	it('clears only this deck on a real close or unmount, never on an options change', async () => {
 		const enabled = mergeViewerOptions({ save: { clearCacheOnClose: true } });
-		const hook = mountMaintenance(enabled);
+		const hook = mountMaintenance(enabled, 'deck.pptx');
 		await act(async () => {
-			window.dispatchEvent(new Event('beforeunload'));
+			// A page kept in the back/forward cache has not been closed.
+			window.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: true }));
 		});
-		expect(clearAutosaveSnapshots).toHaveBeenCalledOnce();
+		expect(clearClosedAutosaveSnapshot).not.toHaveBeenCalled();
+		await act(async () => {
+			window.dispatchEvent(new Event('pagehide'));
+		});
+		expect(clearClosedAutosaveSnapshot).toHaveBeenCalledExactlyOnceWith('deck.pptx', undefined);
 		await act(async () => hook.render(DEFAULT_VIEWER_OPTIONS));
-		expect(clearAutosaveSnapshots).toHaveBeenCalledTimes(2);
+		expect(clearClosedAutosaveSnapshot).toHaveBeenCalledOnce();
 		await act(async () => {
-			window.dispatchEvent(new Event('beforeunload'));
+			window.dispatchEvent(new Event('pagehide'));
 		});
-		expect(clearAutosaveSnapshots).toHaveBeenCalledTimes(2);
+		expect(clearClosedAutosaveSnapshot).toHaveBeenCalledOnce();
 		await act(async () => hook.render(enabled));
 		await act(async () => root.render(null));
-		expect(clearAutosaveSnapshots).toHaveBeenCalledTimes(3);
-		await act(async () => {
-			window.dispatchEvent(new Event('beforeunload'));
-		});
-		expect(clearAutosaveSnapshots).toHaveBeenCalledTimes(3);
+		expect(clearClosedAutosaveSnapshot).toHaveBeenCalledTimes(2);
+		expect(clearAutosaveSnapshots).not.toHaveBeenCalled();
 	});
 
 	it.each(['prune', 'clear'] as const)('ignores background %s failures', async (operation) => {

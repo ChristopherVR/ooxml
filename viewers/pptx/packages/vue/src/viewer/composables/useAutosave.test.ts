@@ -57,6 +57,14 @@ describe('useAutosave', () => {
 		const slides = ref<PptxSlide[]>([slide('a')]);
 		const save = vi.fn(async () => undefined);
 		const writeRecovery = vi.fn(async () => undefined);
+		// One host store for the whole session, as the viewer's `storage` prop is: the engine drops
+		// a write whose host store changed while it was queued.
+		const storage = {
+			save,
+			writeRecovery,
+			readRecovery: async () => undefined,
+			clearRecovery: async () => undefined,
+		};
 		const scope = effectScope();
 		try {
 			const api = scope.run(() =>
@@ -65,12 +73,7 @@ describe('useAutosave', () => {
 					intervalMs: 1000,
 					filePath: () => 'vue-document-dirty-regression.pptx',
 					serialize: async () => new Uint8Array([1]),
-					storage: () => ({
-						save,
-						writeRecovery,
-						readRecovery: async () => undefined,
-						clearRecovery: async () => undefined,
-					}),
+					storage: () => storage,
 				}),
 			);
 			if (!api) throw new Error('Expected an active autosave scope');
