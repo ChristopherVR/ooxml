@@ -49,6 +49,32 @@ describe('dPt fill override rendering (issue #72)', () => {
 		expect(plain?.fill).toBe('#123456');
 	});
 
+	it('keeps the first authored paint and negative override for a repeated clustered-bar point', () => {
+		const vm = buildChartViewModel(
+			chartElement({
+				chartType: 'bar',
+				categories: ['North', 'South', 'West'],
+				series: [
+					{
+						name: 'Volume',
+						values: [-30, -10, 20],
+						color: '#224466',
+						invertIfNegative: true,
+						dataPoints: [
+							{ idx: 1, invertIfNegative: false, spPr: { fillColor: OVERRIDE } },
+							{ idx: 2, spPr: { fillColor: '#196A58' } },
+							{ idx: 1, invertIfNegative: true, spPr: { fillColor: '#BC1F60' } },
+						],
+					},
+				],
+			}),
+		);
+		const fills = vm.primitives.flatMap((p) =>
+			p.kind === 'rect' && p.part?.role === 'dataPoint' ? [p.fill] : [],
+		);
+		expect(fills).toEqual(['#91A2B3', OVERRIDE, '#196A58']);
+	});
+
 	it('overrides a stacked-bar segment with its c:dPt fill', () => {
 		const data: PptxChartData = {
 			chartType: 'bar',

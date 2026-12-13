@@ -10,9 +10,10 @@
  *
  * @module chart-cartesian-bars
  */
-import type { PptxChartData, PptxChartSeries } from 'ooxml-core/pptx';
+import type { PptxChartData, PptxChartDataPoint, PptxChartSeries } from 'ooxml-core/pptx';
 
 import { clusteredBarGeometry } from './chart-bar-cluster-geometry';
+import { indexChartBarPoints } from './chart-bar-point-lookups';
 import { buildPercentStackedBars } from './chart-cartesian-percent-stacked';
 import type { SeriesPlotResult } from './chart-cartesian-plots';
 import { pushStackedBarLabels } from './chart-cartesian-stacked-labels';
@@ -23,7 +24,7 @@ import {
 	dataLabelFontOverride,
 	resolveDataLabelTextStyle,
 } from './chart-data-label-text';
-import { resolveDataPointFill, resolveVaryColorFill } from './chart-datapoint-style';
+import { resolveDataPointFill } from './chart-datapoint-style';
 import { DEFAULT_CHART_DATA_LABEL_PX } from './chart-font';
 import type { PlotLayout, SvgPrimitive, SvgRect, SvgText, ValueRange } from './chart-view-model';
 import {
@@ -65,11 +66,15 @@ function invertNegativeFill(
 	pointIndex: number,
 	value: number,
 	baseFill: string,
+	resolvedPoint?: PptxChartDataPoint | null,
 ): string {
 	if (value >= 0) {
 		return baseFill;
 	}
-	const point = series.dataPoints?.find((p) => p.idx === pointIndex),
+	const point =
+			resolvedPoint === undefined
+				? series.dataPoints?.find((p) => p.idx === pointIndex)
+				: resolvedPoint,
 		invert = point?.invertIfNegative ?? series.invertIfNegative ?? false;
 	return invert ? blendToWhite(baseFill) : baseFill;
 }
@@ -119,13 +124,15 @@ export function buildBars(
 			return { ...g, groupOffset: (barGroupWidth - g.clusterWidth) / 2 };
 		});
 		const order = groups.flat();
-		const geometryOf = (si: number) => geometry[split && secondaryIdx.has(si) ? 1 : 0]!;
+		const geometryOf = (si: number) => geometry[split && secondaryIdx.has(si) ? 1 : 0]!,
+			indexedPoints = indexChartBarPoints(series);
 
 		for (let displayIndex = 0; displayIndex < catCount; displayIndex++) {
 			const sourceIndex = sourceIndices[displayIndex] ?? displayIndex;
 			for (const si of order) {
 				const { singleBarWidth, step, groupOffset } = geometryOf(si);
-				const val = series[si].values[sourceIndex] ?? 0,
+				const entry = series[si],
+					val = entry.values[sourceIndex] ?? 0,
 					x =
 						layout.plotLeft +
 						barGroupWidth * displayIndex +
@@ -136,17 +143,22 @@ export function buildBars(
 					valY = valueToY(val, activeRange, layout.plotTop, layout.plotBottom),
 					y = Math.min(zeroY, valY),
 					h = Math.max(Math.abs(zeroY - valY), 1),
-					baseFill = varyColorsSingle
-						? resolveVaryColorFill(series[si], sourceIndex, paletteColor(sourceIndex, palette))
-						: (resolveDataPointFill(series[si], sourceIndex, paletteColor(si, palette)) ??
-							seriesColor(series[si], si, palette));
+					pointIndex = indexedPoints?.[si],
+					point = pointIndex
+						? pointIndex.get(sourceIndex)
+						: entry.dataPoints?.find((item) => item.idx === sourceIndex),
+					baseFill =
+						point?.spPr?.fillColor ??
+						(varyColorsSingle
+							? paletteColor(sourceIndex, palette)
+							: (entry.color ?? paletteColor(si, palette) ?? seriesColor(entry, si, palette)));
 				primitives.push({
 					kind: 'rect',
 					x,
 					y,
 					w: singleBarWidth,
 					h,
-					fill: invertNegativeFill(series[si], sourceIndex, val, baseFill),
+					fill: invertNegativeFill(entry, sourceIndex, val, baseFill, point ?? null),
 					rx: 1,
 					part: { role: 'dataPoint', seriesIndex: si, pointIndex: sourceIndex },
 					title: buildMarkTooltip(
