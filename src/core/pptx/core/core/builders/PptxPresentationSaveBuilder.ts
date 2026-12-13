@@ -21,6 +21,7 @@ import {
 import type { PptxSlideReferenceRemap } from '../../utils/presentation-collections';
 import { extractSectionMap } from '../../utils/presentation-section-parser';
 import { PRESENTATION_CHILD_ORDER, reorderObjectKeysByLocalName } from '../../utils/xml-reorder';
+import { applyFirstSlideNumber } from './presentation-first-slide-number';
 
 export interface PptxPresentationSaveBuilderOptions {
 	headerFooter?: PptxHeaderFooter | undefined;
@@ -38,6 +39,11 @@ export interface PptxPresentationSaveBuilderOptions {
 	slideSize?: PptxSlideSize | undefined;
 	/** `p:presentation/@embedTrueTypeFonts` to write. `undefined` preserves the loaded value. */
 	embedTrueTypeFonts?: boolean | undefined;
+	/**
+	 * `p:presentation/@firstSlideNum` to write. `null` removes it (the schema
+	 * default, 1); `undefined` or a value outside `xsd:int` preserves the loaded one.
+	 */
+	firstSlideNumber?: number | null | undefined;
 	/** `p:defaultTextStyle` level edits to merge in. `undefined` preserves the loaded value. */
 	defaultTextStyle?: PptxTextStyleLevels | undefined;
 }
@@ -119,6 +125,7 @@ export class PptxPresentationSaveBuilder implements IPptxPresentationSaveBuilder
 		presentation = this.applyKinsoku(presentation, init.options?.kinsoku);
 		this.applyModifyVerifier(presentation, init.options?.modifyVerifier);
 		this.applyEmbedTrueTypeFonts(presentation, init.options?.embedTrueTypeFonts);
+		applyFirstSlideNumber(presentation, init.options?.firstSlideNumber);
 		if (init.options?.defaultTextStyle) {
 			applyPresentationDefaultTextStyle(presentation, init.options.defaultTextStyle);
 		}

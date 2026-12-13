@@ -153,9 +153,9 @@ assign(['presentation:attribute:embedTrueTypeFonts'], {
 assign(['presentation:attribute:firstSlideNum'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: '`p:presentation/@firstSlideNum` is parsed onto `PptxData.firstSlideNumber` (absent or non-integer stays `undefined`, spec default 1) and the shared field substitution shows `firstSlideNumber + index` for `slidenum` fields. A save keeps the attribute because the loaded presentation.xml object is rewritten in place; there is no save option to change it.',
+	edit: 'native',
+	serialize: 'native',
+	note: '`p:presentation/@firstSlideNum` is parsed onto `PptxData.firstSlideNumber` (absent or non-integer stays `undefined`, spec default 1) and the shared field substitution shows `firstSlideNumber + index` for `slidenum` fields. A save keeps the attribute because the loaded presentation.xml object is rewritten in place. `PptxSaveOptions.firstSlideNumber` changes it on save: a whole number in the `xsd:int` range writes it, `null` removes it (back to the default of 1), and any other value keeps the loaded one. The Slide Size dialog has no Number slides from field yet.',
 	evidence: [
 		testEvidence(
 			'src/__tests__/integration/presentation-first-slide-number.test.ts',
@@ -170,6 +170,15 @@ assign(['presentation:attribute:firstSlideNum'], {
 			'src/__tests__/integration/presentation-first-slide-number.test.ts',
 			['survives a save that rewrites presentation.xml and reloads as the same value'],
 			['preserve'],
+		),
+		testEvidence(
+			'src/__tests__/integration/presentation-first-slide-number.test.ts',
+			[
+				'writes the number a save is given and reloads it',
+				'removes the number when a save is given null, back to the default of 1',
+				'keeps the loaded number when a save is given one outside xsd:int or not whole',
+			],
+			['edit', 'serialize'],
 		),
 	],
 });

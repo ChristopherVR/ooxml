@@ -399,6 +399,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					modifyVerifier: options?.modifyVerifier,
 					slideSize: options?.slideSize,
 					embedTrueTypeFonts: options?.embedTrueTypeFonts,
+					firstSlideNumber: options?.firstSlideNumber,
 					defaultTextStyle: options?.defaultTextStyle,
 				},
 				rawSlideWidthEmu: this.rawSlideWidthEmu,

@@ -98,4 +98,38 @@ describe('p:presentation/@firstSlideNum', () => {
 		const reopened = await load(saved);
 		expect(reopened.data.firstSlideNumber).toBe(45);
 	});
+
+	it('writes the number a save is given and reloads it', async () => {
+		const presentationXmlOf = async (bytes: Uint8Array) =>
+			(await JSZip.loadAsync(bytes)).file('ppt/presentation.xml')!.async('string');
+		const { handler, data } = await load(await deckWithPresentationAttributes(''));
+		const saved = await handler.save(data.slides, { firstSlideNumber: 7 });
+		expect(await presentationXmlOf(saved)).toContain('firstSlideNum="7"');
+		expect((await load(saved)).data.firstSlideNumber).toBe(7);
+
+		const renumbered = await load(await deckWithPresentationAttributes('firstSlideNum="45"'));
+		const zero = await renumbered.handler.save(renumbered.data.slides, { firstSlideNumber: 0 });
+		expect(await presentationXmlOf(zero)).toContain('firstSlideNum="0"');
+		expect((await load(zero)).data.firstSlideNumber).toBe(0);
+	});
+
+	it('removes the number when a save is given null, back to the default of 1', async () => {
+		const { handler, data } = await load(
+			await deckWithPresentationAttributes('firstSlideNum="45"'),
+		);
+		const saved = await handler.save(data.slides, { firstSlideNumber: null });
+		const zip = await JSZip.loadAsync(saved);
+		expect(await zip.file('ppt/presentation.xml')!.async('string')).not.toContain('firstSlideNum=');
+		expect((await load(saved)).data.firstSlideNumber).toBeUndefined();
+	});
+
+	it('keeps the loaded number when a save is given one outside xsd:int or not whole', async () => {
+		for (const firstSlideNumber of [4.5, 2_147_483_648, Number.NaN, Number.POSITIVE_INFINITY]) {
+			const { handler, data } = await load(
+				await deckWithPresentationAttributes('firstSlideNum="45"'),
+			);
+			const saved = await handler.save(data.slides, { firstSlideNumber });
+			expect((await load(saved)).data.firstSlideNumber, String(firstSlideNumber)).toBe(45);
+		}
+	});
 });

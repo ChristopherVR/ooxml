@@ -224,6 +224,14 @@ export interface PptxHandlerSaveOptions extends ReproducibleSaveOptions {
 	 */
 	embedTrueTypeFonts?: boolean;
 	/**
+	 * `p:presentation/@firstSlideNum` to write: the number the first slide's
+	 * slide-number field shows (PowerPoint's Slide Size > Number slides from).
+	 * A whole number in the `xsd:int` range writes it; `null` removes it, which
+	 * means the schema default, 1; `undefined` preserves whatever was loaded.
+	 * Any other number is ignored, keeping the loaded value.
+	 */
+	firstSlideNumber?: number | null;
+	/**
 	 * Presentation-level default text style edits to save back to
 	 * `p:defaultTextStyle`. Only the levels present in the map are touched;
 	 * omitted levels and any unmodelled XML on an edited level survive

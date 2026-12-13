@@ -3196,13 +3196,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `src/core/pptx/__tests__/integration/table-style-diagonal-dirty-save.test.ts`,
       `src/core/pptx/__tests__/integration/ole-link-video-dirty-save.test.ts`,
       `src/core/pptx/__tests__/integration/smartart-parts-dirty-save.test.ts`.
-- [ ] **P2** Of the assessed constructs, 23 have `edit: unassessed`
+- [ ] **P2** Of the assessed constructs, 22 have `edit: unassessed`
       (`src/core/pptx/core/openxml/openxml-coverage*.ts`): add construct-level edit evidence and
       lower the edit ratchet in `openxml-coverage.test.ts`.
 - [ ] **P3** Changing a loaded picture's tile or stretch fields (`tileScaleX`, `fillRectLeft`
       and the rest) is not saved: a loaded picture keeps its authored `a:blipFill`, and only a new
       picture or picture fill is written from those fields (`save-picture-fill.ts`). No binding
       edits them today.
+- [ ] **P3** PowerPoint's Slide Size dialog has no Number slides from field. The first slide's
+      number is read and kept, and `PptxSaveOptions.firstSlideNumber` changes it on save, but no
+      binding offers it.
 - [ ] **P1** Chart save is not native-certified for every fresh template. New ChartEx parts now
       carry the chart style and colour style parts Office requires (without them Word and PowerPoint
       refuse the file): a fresh PowerPoint deck, Word document and Excel workbook with one chart of
