@@ -1,12 +1,12 @@
-import {
-	buildVectorPdf,
-	pdfALevel,
-	renderPdfSlideScene,
-	type PdfDestination,
-	type PdfStructElement,
-	type PdfOutlineItem,
-} from '../../pdf/write';
-import type { PdfSceneReport, PdfSlideScene, PdfVectorPage } from 'ooxml-core/pdf/write';
+import { buildVectorPdf, pdfALevel, renderPdfSlideScene } from '../../pdf/write';
+import type {
+	PdfDestination,
+	PdfOutlineItem,
+	PdfSceneReport,
+	PdfSlideScene,
+	PdfStructElement,
+	PdfVectorPage,
+} from 'ooxml-core/pdf/write';
 import { isOpenableHyperlinkHref } from '../../opc';
 import type { PdfTextLink } from '../../pdf/write/pdf-text-links';
 import type { PptxCoreProperties, PptxElement, PptxSlide } from '../core/types';

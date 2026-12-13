@@ -1,10 +1,7 @@
-import {
-	PdfVectorPage,
-	parseColor,
-	staticPdfText,
-	type PdfFontSet,
-	type PdfStructElement,
-} from '../../pdf/write';
+import { PdfVectorPage as NotesPage, parseColor, staticPdfText } from '../../pdf/write';
+// Public types from the entry, as in write-pages.ts: the declaration bundle keeps them as imports, so
+// the pages and fonts a host passes in are the same types as its own.
+import type { PdfFontSet, PdfStructElement, PdfVectorPage } from 'ooxml-core/pdf/write';
 import type { PptxNotesMaster, PptxSlide } from '../core/types';
 import { svgTextLines } from '../converter/svg-text-lines';
 import { svgBulletSegments } from '../converter/svg-bullet-markers';
@@ -155,7 +152,7 @@ export function paintPptxPdfNotes({
 	}
 	for (const { line, lineSize, pitch } of layout) {
 		if (y + lineSize > lastBaseline) {
-			sheet = new PdfVectorPage(page.width, page.height);
+			sheet = new NotesPage(page.width, page.height);
 			sheet.concat([1, 0, 0, -1, 0, sheet.height]);
 			continuations.push(sheet);
 			y = PDF_SLIDE_MARGIN;

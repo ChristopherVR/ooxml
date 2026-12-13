@@ -1,11 +1,7 @@
-import {
-	PdfVectorPage,
-	staticPdfText,
-	wrapPdfText,
-	type PdfFontSet,
-	type PdfOutlineItem,
-	type PdfStructElement,
-} from '../../pdf/write';
+import { PdfVectorPage, staticPdfText, wrapPdfText } from '../../pdf/write';
+// Public types from the entry, as in write-pages.ts: the declaration bundle keeps them as imports, so
+// a host's own PdfFontSet (a class with private fields) is the same type.
+import type { PdfFontSet, PdfOutlineItem, PdfStructElement } from 'ooxml-core/pdf/write';
 import type { PptxCoreProperties } from '../core/types';
 import { finishPresentationPdf } from './write-pages';
 
