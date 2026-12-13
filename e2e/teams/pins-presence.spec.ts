@@ -82,6 +82,43 @@ test('pins a message for everyone and shows richer presence with a status messag
 	await context.close();
 });
 
+test('profile lets the input method dismiss a composition without closing the status editor', async ({
+	browser,
+}) => {
+	const context = await browser.newContext();
+	try {
+		const page = await context.newPage();
+		await page.goto('/?local=1&name=Ada&room=profile-status-ime-escape');
+		await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+		const opener = page.getByRole('button', { name: 'Profile for Ada', exact: true });
+		await opener.press('Enter');
+		const profile = page.getByRole('dialog', { name: 'Your profile', exact: true });
+		const input = profile.getByRole('textbox', { name: 'Status message' });
+		await input.fill('Review draft');
+
+		const allowed = await input.evaluate((field) =>
+			field.dispatchEvent(
+				new KeyboardEvent('keydown', {
+					key: 'Escape',
+					isComposing: true,
+					bubbles: true,
+					cancelable: true,
+					composed: true,
+				}),
+			),
+		);
+		expect(allowed).toBe(true);
+		await expect(profile).toBeVisible();
+		await expect(input).toBeFocused();
+		await expect(input).toHaveValue('Review draft');
+
+		await input.press('Escape');
+		await expect(profile).toBeHidden();
+		await expect(opener).toBeFocused();
+	} finally {
+		await context.close();
+	}
+});
 test('uses the configured touch target for the pinned message jump button', async ({ browser }) => {
 	const context = await browser.newContext({
 		hasTouch: true,

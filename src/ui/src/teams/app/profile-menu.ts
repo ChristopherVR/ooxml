@@ -148,7 +148,7 @@ export class TeamsProfileMenu extends TeamsLitElement {
 				role="dialog"
 				aria-label=${this.t('profile.yours')}
 				@keydown=${(event: KeyboardEvent) => {
-					if (event.key !== 'Escape') return;
+					if (event.key !== 'Escape' || event.isComposing) return;
 					event.preventDefault();
 					this.renderRoot.querySelector<HTMLElement>('[popover]')?.hidePopover();
 					this.renderRoot.querySelector('button')?.focus();
