@@ -19,9 +19,9 @@ assign(
 	{
 		parse: 'partial',
 		preserve: 'passthrough',
-		edit: 'unassessed',
-		serialize: 'unassessed',
-		note: 'System, preset, scRGB (with linear-to-sRGB gamma companding), and HSL colours parse and extract verbatim; no dedicated edit/serialize test exists for these color choices specifically.',
+		edit: 'partial',
+		serialize: 'partial',
+		note: 'System, preset, scRGB (with linear-to-sRGB gamma companding), and HSL colours parse and extract verbatim, and a saved shape keeps each colour choice while its colour is unchanged. Editing the colour replaces the choice: the new colour is written as a:srgbClr, because the model has no way to author a new system, preset, scRGB or HSL colour.',
 		evidence: [
 			testEvidence(
 				'src/core/core/builders/PptxColorTransformCodec.test.ts',
@@ -42,6 +42,14 @@ assign(
 				'src/core/utils/color-xml-preservation.test.ts',
 				['extracts a:sysClr / a:prstClr / a:scrgbClr / a:hslClr'],
 				['preserve'],
+			),
+			testEvidence(
+				'src/__tests__/integration/legacy-color-choice-edit.test.ts',
+				[
+					'keeps each colour choice while its colour is unchanged',
+					'writes a changed colour as sRGB in place of the original choice',
+				],
+				['edit', 'serialize'],
 			),
 		],
 	},

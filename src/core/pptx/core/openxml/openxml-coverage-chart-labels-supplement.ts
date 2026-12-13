@@ -38,9 +38,9 @@ assign(['chart:element:date1904'], {
 assign(['chart:element:roundedCorners'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: 'c:chartSpace/c:roundedCorners (CT_Boolean, default false; PowerPoint\'s Format Chart Area "Rounded corners" checkbox) is now parsed onto PptxChartData; previously unread anywhere (issue C1-G6). The shared chart renderer now also paints it (a rounded background rect in all five bindings), but this manifest tracks parse/preserve/edit/serialize only, not render, so only parse is scored here. No editor writes this flag independently, so edit/serialize are left unassessed rather than assumed; a chart data edit rewrites the part with the authored flag kept.',
+	edit: 'native',
+	serialize: 'native',
+	note: 'c:chartSpace/c:roundedCorners (CT_Boolean, default false; PowerPoint\'s Format Chart Area "Rounded corners" checkbox) is now parsed onto PptxChartData; previously unread anywhere (issue C1-G6). The shared chart renderer now also paints it (a rounded background rect in all five bindings), but this manifest tracks parse/preserve/edit/serialize only, not render, so render is not scored here. The Format Chart Area edit (setChartAreaFormat) writes or removes the flag in schema order, and it reloads.',
 	evidence: [
 		CHART_SPACE_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
@@ -50,6 +50,16 @@ assign(['chart:element:roundedCorners'], {
 				'treats a present element with no @val as true (CT_Boolean default)',
 			],
 			['parse'],
+		),
+		testEvidence(
+			'src/__tests__/integration/chart-layout-roundtrip.test.ts',
+			['applies setChart* edits on save and survives a reload'],
+			['edit', 'serialize'],
+		),
+		testEvidence(
+			'src/core/builders/sdk/chart-layout-operations.test.ts',
+			['sets fill, gradient, border and rounded corners, and clears them with null'],
+			['edit'],
 		),
 	],
 });
