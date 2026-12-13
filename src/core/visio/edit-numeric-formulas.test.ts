@@ -680,33 +680,38 @@ describe('numeric formula cache transactions', () => {
 		expect(restored.get(hour)).toBe('3');
 	});
 
-	it.each(['', ',1031'])(
-		'refreshes a year-first PM timestamp and its dependent ShapeSheet fields (%s)',
-		async (locale) => {
-			const timestamp = `DATETIME("2026-12-11 "&(Width/(1 in))&":34:05 PM"${locale})`;
+	it.each([
+		['', 0, 15, 18],
+		[',1031', 0, 15, 18],
+		['', 10, 13, 16],
+		[',1031', 10, 13, 16],
+	])(
+		'refreshes a year-first PM timestamp and its dependent ShapeSheet fields (locale %s, hour offset %s)',
+		async (locale, offset, before, after) => {
+			const timestamp = `DATETIME("2026-12-11 "&(${offset}+Width/(1 in))&":34:05 PM"${locale})`;
 			const hour = 'HOUR(User.Timestamp)';
 			const weekday = 'WEEKDAY(User.Timestamp)';
 			const original = await source(
 				'',
-				'<Row N="Timestamp"><Cell N="Value" V="2026-12-11T15:34:05" U="DATE" F="' +
+				`<Row N="Timestamp"><Cell N="Value" V="2026-12-11T${before}:34:05" U="DATE" F="` +
 					timestamp.replaceAll('&', '&amp;').replaceAll('"', '&quot;') +
 					'"/></Row>' +
-					user('Hour', 15, hour) +
+					user('Hour', before, hour) +
 					user('Weekday', 5, weekday),
 			);
 			const changed = await editVsdx(original, [resize]);
 			expect(changed.changedParts).toEqual(['visio/pages/page1.xml']);
 			const saved = (await caches(changed.bytes)).formulas;
-			expect(saved.get(timestamp)).toBe('2026-12-11T18:34:05');
-			expect(saved.get(hour)).toBe('18');
+			expect(saved.get(timestamp)).toBe(`2026-12-11T${after}:34:05`);
+			expect(saved.get(hour)).toBe(String(after));
 			expect(saved.get(weekday)).toBe('5');
 			const reopened = await parseVsdx(changed.bytes);
 			expect(reopened.pages[0]!.shapes[0]!.width).toBe(6);
 			const restored = (
 				await caches((await editVsdx(changed.bytes, [{ ...resize, width: 3, height: 4 }])).bytes)
 			).formulas;
-			expect(restored.get(timestamp)).toBe('2026-12-11T15:34:05');
-			expect(restored.get(hour)).toBe('15');
+			expect(restored.get(timestamp)).toBe(`2026-12-11T${before}:34:05`);
+			expect(restored.get(hour)).toBe(String(before));
 		},
 	);
 

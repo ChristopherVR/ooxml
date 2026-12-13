@@ -402,7 +402,6 @@ describe('ShapeSheet clock components from text', () => {
 		expect(number('IFERROR(HOUR("6"),-1)')).toBe(-1);
 		expect(number('IFERROR(HOUR("7:66 PM"),-1)')).toBe(-1);
 		expect(() => run('HOUR("7:30 A.M.")')).toThrow(/locale/);
-		expect(() => run('HOUR("13:00 PM")')).toThrow(/unsupported|meridiem/i);
 		expect(() => run('MINUTE("15:45",1033)')).toThrow(/locale/);
 	});
 });
@@ -634,6 +633,9 @@ describe('ShapeSheet year-first meridiem dates with known explicit locale IDs', 
 		'preserves the native calendar and clock with LCID %s',
 		(lcid) => {
 			const text = '"2024-02-29 2:30:15 PM"';
+			expect(number('HOUR("2024-02-29 0:30 AM",' + lcid + ')')).toBe(0);
+			expect(number('HOUR("2024-02-29 14:30 AM",' + lcid + ')')).toBe(14);
+			expect(number('IFERROR(HOUR("2024-02-29 24:30 AM",' + lcid + '),-1)')).toBe(-1);
 			expect(number(`DAY(${text},${lcid})`)).toBe(29);
 			expect(number(`DAYOFYEAR(${text},${lcid})`)).toBe(60);
 			expect(number(`WEEKDAY(${text},${lcid})`)).toBe(4);
@@ -648,13 +650,12 @@ describe('ShapeSheet year-first meridiem dates with known explicit locale IDs', 
 			expect(number(`HOUR("2024-2-9 02:30 pm",${lcid})`)).toBe(14);
 		},
 	);
-	it.each([
-		'HOUR("2024-02-29 14:30 PM",1033)',
-		'HOUR("2024-02-29 2:30 PM",99999)',
-		'HOUR("02/29/2024 2:30 PM",1033)',
-	])('does not infer support for %s', (formula) => {
-		expect(() => run(formula)).toThrow(/locale|meridiem/);
-	});
+	it.each(['HOUR("2024-02-29 2:30 PM",99999)', 'HOUR("02/29/2024 2:30 PM",1033)'])(
+		'does not infer support for %s',
+		(formula) => {
+			expect(() => run(formula)).toThrow(/locale|meridiem/);
+		},
+	);
 });
 
 describe('ShapeSheet fixed-width ISO dates with known explicit locale IDs', () => {
@@ -714,7 +715,7 @@ describe('ShapeSheet ISO fractional seconds', () => {
 	});
 });
 
-describe('ShapeSheet year-first dates with a standard AM or PM clock', () => {
+describe('ShapeSheet year-first dates with AM or PM', () => {
 	it.each([
 		['2026-12-11 1:24:05 PM', 46367, 2026, 5, 13, 24, 5],
 		['2026-12-11 01:24:05 PM', 46367, 2026, 5, 13, 24, 5],
@@ -726,6 +727,11 @@ describe('ShapeSheet year-first dates with a standard AM or PM clock', () => {
 		['2026-12-11 7:3 PM', 46367, 2026, 5, 19, 3, 0],
 		['2026-12-11 7 PM', 46367, 2026, 5, 19, 0, 0],
 		['2024-02-29 11:59:59 PM', 45351, 2024, 4, 23, 59, 59],
+		['2026-12-11 0:23:45 AM', 46367, 2026, 5, 0, 23, 45],
+		['2026-12-11 00:24 PM', 46367, 2026, 5, 12, 24, 0],
+		['2026-12-11 13:24 PM', 46367, 2026, 5, 13, 24, 0],
+		['2026-12-11 19:23:45 AM', 46367, 2026, 5, 19, 23, 45],
+		['2026-12-11 23:23:45 PM', 46367, 2026, 5, 23, 23, 45],
 	])('matches native Visio for %s', (text, day, year, weekday, hour, minute, second) => {
 		const fraction = (hour * 3600 + minute * 60 + second) / 86400;
 		expect(number(`DATETIME("${text}")`)).toBeCloseTo(day + fraction, 8);
@@ -745,15 +751,39 @@ describe('ShapeSheet year-first dates with a standard AM or PM clock', () => {
 		},
 	);
 
+	it.each(['2026-12-11T07:30:00 PM', '2026-12-11 7:30 A.M.', '2026/12/11 7:30 PM'])(
+		'does not broaden the supported spelling to %s',
+		(text) => {
+			expect(() => run(`HOUR("${text}")`)).toThrow(
+				/locale-dependent (?:date|clock) text|nonstandard meridiem hour/u,
+			);
+		},
+	);
+});
+
+describe('ShapeSheet clock-only text with a mixed 24-hour value and AM/PM', () => {
 	it.each([
-		'2026-12-11 00:24 PM',
-		'2026-12-11 13:24 PM',
-		'2026-12-11T07:30:00 PM',
-		'2026-12-11 7:30 A.M.',
-		'2026/12/11 7:30 PM',
-	])('does not broaden the supported spelling to %s', (text) => {
-		expect(() => run(`HOUR("${text}")`)).toThrow(
-			/locale-dependent (?:date|clock) text|nonstandard meridiem hour/u,
-		);
+		['0:23:45 AM', 0],
+		['0:23:45 PM', 12],
+		['13:23:45 PM', 13],
+		['19:23:45 AM', 19],
+		['23:23:45 PM', 23],
+	])('matches the native clock for %s', (text, hour) => {
+		expect(number('TIMEVALUE("' + text + '")')).toBeCloseTo((hour * 3600 + 1425) / 86400, 9);
+		expect(number('HOUR("' + text + '")')).toBe(hour);
+		expect(number('MINUTE("' + text + '")')).toBe(23);
+		expect(number('SECOND("' + text + '")')).toBe(45);
 	});
+
+	it.each(['24:23:45 AM', '25:23:45 PM', '99:23:45 PM'])(
+		'returns the native value error for %s',
+		(clock) => {
+			for (const func of ['TIMEVALUE', 'HOUR', 'MINUTE', 'SECOND']) {
+				expect(number('IFERROR(' + func + '("' + clock + '"),-1)')).toBe(-1);
+			}
+			for (const func of ['DATETIME', 'DATEVALUE', 'TIMEVALUE', 'HOUR', 'WEEKDAY']) {
+				expect(number('IFERROR(' + func + '("2026-12-11 ' + clock + '"),-1)')).toBe(-1);
+			}
+		},
+	);
 });

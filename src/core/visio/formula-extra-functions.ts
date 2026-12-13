@@ -179,14 +179,14 @@ export function visioFormulaIsoSerial(text: string): number | undefined {
 	return serial !== undefined && serial >= 0 ? serial : undefined;
 }
 
+function clockHour(hour: number, meridiem?: string): number {
+	// Visio applies AM/PM to 0–12 but keeps an explicit 24-hour value from 13–23.
+	return meridiem && hour <= 12 ? (hour % 12) + (meridiem.toLowerCase() === 'p' ? 12 : 0) : hour;
+}
+
 function yearFirstDateSerial(date: RegExpExecArray): number {
 	const [, year, month, day, hours = '0', minute = '0', second = '0', meridiem] = date;
-	let hour = Number(hours);
-	if (meridiem) {
-		if (hour < 1 || hour > 12)
-			return formulaFailure('unsupported', 'DATEVALUE with a nonstandard meridiem hour');
-		hour = (hour % 12) + (meridiem.toLowerCase() === 'p' ? 12 : 0);
-	}
+	const hour = clockHour(Number(hours), meridiem);
 	// Pre-epoch dates cannot be saved by the canonical writer.
 	if (Number(year) < 1899)
 		return formulaFailure('unsupported', 'DATEVALUE text outside the supported calendar');
@@ -292,16 +292,11 @@ function clockTextSeconds(source: string): number {
 	const match = clockText.exec(clock);
 	if (!match) return formulaFailure('unsupported', 'TIMEVALUE with locale-dependent clock text');
 	const [, hours, minutes, seconds, meridiem] = match;
-	let hour = Number(hours);
+	const hour = clockHour(Number(hours), meridiem);
 	const minute = Number(minutes ?? 0),
 		second = Number(seconds ?? 0);
 	if ((minutes === undefined && meridiem === undefined) || hour > 23 || minute > 59 || second > 59)
 		return formulaFailure('value', 'TIMEVALUE clock component is out of range');
-	if (meridiem !== undefined) {
-		if (hour < 1 || hour > 12)
-			return formulaFailure('unsupported', 'TIMEVALUE with a nonstandard meridiem hour');
-		hour = (hour % 12) + (meridiem.toLowerCase() === 'p' ? 12 : 0);
-	}
 	return hour * 3600 + minute * 60 + second;
 }
 

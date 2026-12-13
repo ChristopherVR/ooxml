@@ -118,9 +118,11 @@ space-separated notation return `#VALUE!`; invalid ISO timestamps retain
 their existing caches.
 
 With no explicit locale, a space-separated clock can also use standard AM/PM
-text, such as `2026-12-11 7:30 PM` or `2026-12-11 7 PM`. Two-digit years,
-other date layouts, zone suffixes and nonstandard meridiem remain unsupported. Negative serials and dates
-that cannot be stored in the canonical cache remain unsupported.
+text, such as `2026-12-11 7:30 PM` or `2026-12-11 7 PM`. Like Visio, recognized year-first date text and supported time-only text apply AM/PM
+to hours 0–12, keep an explicit hour from 13–23, and return a value error for hours
+24 and above. Two-digit years, other date layouts, zone suffixes and nonstandard AM/PM
+spellings remain unsupported. Negative serials and dates that cannot be stored in the
+canonical cache remain unsupported.
 
 See [Visio DATEVALUE](https://learn.microsoft.com/en-us/office/client-developer/visio/datevalue-function-visioshapesheet).
 
