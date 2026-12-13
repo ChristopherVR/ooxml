@@ -150,6 +150,18 @@ saved time would carry across midnight remain outside this support.
 
 See [Visio TIMEVALUE](https://learn.microsoft.com/en-us/office/client-developer/visio/timevalue-function-visioshapesheet).
 
+## Bounded ShapeSheet FORMATEX length pictures
+
+ShapeSheet formulas can use [FORMATEX](https://learn.microsoft.com/en-us/office/client-developer/visio/formatex-function)
+inside text consumers such as STRSAME and FIND. Simple zero-padded numeric pictures
+such as 0.00 and #,##0.00 support literal in, inch, cm, mm, ft and m. Provide both
+units when converting a plain number (for example, 5.5 cm to 0.18 ft), or only a
+destination for a length which already has a unit. Shape resizing updates
+dependent caches without changing the formulas.
+
+The editor does not guess missing display units, locale conversions, percent
+pictures, localized unit suffixes, calendar pictures or text operands.
+
 ## Bounded scalar ShapeSheet REPT
 
 `REPT` supplies repeated text to functions such as `LEN`, `LEFT` and

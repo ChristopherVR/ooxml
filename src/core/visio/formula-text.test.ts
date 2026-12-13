@@ -374,7 +374,7 @@ describe('ShapeSheet angle, sum and point functions', () => {
 	});
 
 	it('still refuses what Visio documents but this evaluator does not run', () => {
-		for (const name of ['ANGLETOPAR', 'LOCTOLOC', 'FORMATEX', 'EVALTEXT'])
+		for (const name of ['ANGLETOPAR', 'LOCTOLOC', 'EVALTEXT'])
 			expect(() => run(`${name}(1)`)).toThrow();
 	});
 });
@@ -674,4 +674,92 @@ it('refreshes numeric REPT-dependent values and keeps the original VSDX formulas
 	for (const [formula, , after] of formulas)
 		expect(values.get(formula), formula).toBe(String(after));
 	expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
+});
+
+describe('bounded ShapeSheet FORMATEX numeric length pictures', () => {
+	it.each([
+		['FORMATEX(5.5,"0.00","cm","ft")', '0.18'],
+		['FORMATEX(1,"0.000","IN","CM")', '2.540'],
+		['FORMATEX(1,"0.000","inch","cm")', '2.540'],
+		['FORMATEX(1,"0.000","cm","mm")', '10.000'],
+		['FORMATEX(1,"0.000","m","ft")', '3.281'],
+		['FORMATEX(1,"0.000","mm","in")', '0.039'],
+		['FORMATEX(1,"0.000","ft","m")', '0.305'],
+		['FORMATEX(1,"0.00","cm")', '1.00'],
+		['FORMATEX(1,"0.00","cm",)', '1.00'],
+		['FORMATEX(2 in,"0.00","cm","mm")', '50.80'],
+		['FORMATEX(2 in,"0.00",,"ft")', '0.17'],
+		['FORMATEX(Width,"0.00",,"cm")', '7.62'],
+		['FORMATEX(1234.5,"#,##0.00")', '1,234.50'],
+		['FORMATEX(-2.5,"0")', '-3'],
+		['FORMATEX(1.005,"0.00")', '1.01'],
+		['FORMATEX(3/2,"0.000","in","cm")', '3.810'],
+	])('matches native Visio 16 for %s', (formula, value) => {
+		expect(number('STRSAME(' + formula + ',"' + value + '")')).toBe(1);
+		expect(analyzeVisioFormula('LEN(' + formula + ')').unsupportedFunctions).toEqual([]);
+	});
+
+	it.each([
+		'FORMATEX(1,"0%")',
+		'FORMATEX(1e21,"0.00")',
+		'FORMATEX(1,"0.00 u","in","cm")',
+		'FORMATEX(1,"0.00",,"cm")',
+		'FORMATEX(1,"0.00","cm","unknown")',
+		'FORMATEX(2 in,"0.00")',
+		'FORMATEX(2 deg,"0.00","in","cm")',
+		'FORMATEX("2","0.00","in","cm")',
+		'FORMATEX(1,"0.00","cm","ft",1031)',
+	])('does not guess display semantics outside the supported subset: %s', (formula) => {
+		expect(() => run('LEN(' + formula + ')')).toThrow(/FORMATEX/);
+	});
+});
+
+it('refreshes FORMATEX-derived values after native-scale width edits without rewriting expressions', async () => {
+	const entries = [
+		['Matches', 'STRSAME(FORMATEX(Width,"0.00",,"cm"),"15.24")', 0, 1],
+		['DecimalPosition', 'FIND(".",FORMATEX(Width,"0.00",,"mm"))', 3, 4],
+		['ScalarMatch', 'STRSAME(FORMATEX(Width/(1 in),"0.00","in","cm"),"15.24")', 0, 1],
+	] as const;
+	const inputs = entries
+		.map(
+			([name, formula, before]) =>
+				'<Row N="' +
+				name +
+				'">' +
+				cell('Value', before, formula.replaceAll('"', '&quot;')) +
+				'</Row>',
+		)
+		.join('');
+	const dimensions = cell('PinX', 2) + cell('PinY', 2) + cell('Width', 3) + cell('Height', 4);
+	const original = await fixture({
+		pages: [
+			{
+				id: '0',
+				contents:
+					'<Shapes>' + shape('1', dimensions + rectangle + section('User', inputs)) + '</Shapes>',
+			},
+		],
+	});
+	const resize = { type: 'resize-shape' as const, pageId: '0', shapeId: '1', width: 6, height: 2 };
+	const edited = await editVsdx(original, [resize]);
+	expect(edited.changedParts).toEqual(['visio/pages/page1.xml']);
+	expect(edited.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+	const saved = async (bytes: Uint8Array) => {
+		const archive = await JSZip.loadAsync(bytes);
+		return new Map(
+			Array.from(
+				parseXml(
+					await archive.file('visio/pages/page1.xml')!.async('string'),
+				).documentElement.getElementsByTagName('Cell'),
+			).map((node) => [node.getAttribute('F'), node.getAttribute('V')]),
+		);
+	};
+	const next = await saved(edited.bytes);
+	const restored = await saved(
+		(await editVsdx(edited.bytes, [{ ...resize, width: 3, height: 4 }])).bytes,
+	);
+	for (const [, formula, before, after] of entries) {
+		expect(next.get(formula)).toBe(String(after));
+		expect(restored.get(formula)).toBe(String(before));
+	}
 });

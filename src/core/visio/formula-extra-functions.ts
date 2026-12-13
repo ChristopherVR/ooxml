@@ -66,6 +66,54 @@ export function formatNumberPicture(value: VisioFormulaValue, picture: string): 
 	return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}${percent ? '%' : ''}`;
 }
 
+// These literal length-unit spellings were checked against FORMATEX in Visio 16.
+const formatLengthInches = new Map([
+	['in', 1],
+	['inch', 1],
+	['cm', 1 / 2.54],
+	['mm', 1 / 25.4],
+	['ft', 12],
+	['m', 100 / 2.54],
+]);
+
+function formatLengthScale(unit: string | undefined): number | undefined {
+	if (!unit) return undefined;
+	const scale = formatLengthInches.get(unit.toLowerCase());
+	if (scale === undefined)
+		return formulaFailure('unsupported', 'FORMATEX unit outside the supported length units');
+	return scale;
+}
+
+/** FORMATEX for invariant zero-padded numeric pictures with explicit length conversions. */
+export function formatNumericPictureEx(
+	value: VisioFormulaValue,
+	picture: string,
+	sourceUnit: string | undefined,
+	destinationUnit: string | undefined,
+): string {
+	if (picture.length > 64 || !/^(?:0+|#,##0)(?:\.0+)?$/u.test(picture))
+		return formulaFailure('unsupported', 'FORMATEX picture outside the supported numeric formats');
+	const source = formatLengthScale(sourceUnit);
+	const destination = formatLengthScale(destinationUnit);
+	let amount: number;
+	if (value.unit === 'length' && destination !== undefined) {
+		// The evaluator already stores a typed length in inches; the source unit is ignored.
+		amount = value.value / destination;
+	} else if (value.unit === 'scalar' && destination === undefined) {
+		amount = value.value;
+	} else if (value.unit === 'scalar' && source !== undefined && destination !== undefined) {
+		amount = value.value * (source / destination);
+	} else {
+		return formulaFailure(
+			'unsupported',
+			'FORMATEX requires explicit units for the length conversion',
+		);
+	}
+	if (!Number.isFinite(amount) || Math.abs(amount) >= 1e21)
+		return formulaFailure('unsupported', 'FORMATEX result outside the supported numeric range');
+	return formatNumberPicture({ value: amount, unit: 'scalar' }, picture);
+}
+
 const dateEpochMs = Date.UTC(1899, 11, 30);
 const secondsPerDay = 86_400;
 const millisecondsPerDay = secondsPerDay * 1000;

@@ -1,7 +1,7 @@
 import { windows1252CodePoint } from '../text/windows-1252';
 import { formulaFailure, VisioFormulaError } from './formula';
 import type { VisioFormulaAst, VisioFormulaReference, VisioFormulaValue } from './formula';
-import { formatNumberPicture, strSameEx } from './formula-extra-functions';
+import { formatNumberPicture, formatNumericPictureEx, strSameEx } from './formula-extra-functions';
 
 /**
  * ShapeSheet string functions that work on text written in the formula itself. A cell's own text
@@ -26,6 +26,7 @@ export const textResultFunctions: ReadonlySet<string> = new Set([
 	'UNICHAR',
 	'INDEX',
 	'FORMAT',
+	'FORMATEX',
 	'SHAPETEXT',
 ]);
 /** Functions that read text and return a number. */
@@ -287,6 +288,21 @@ export function evaluateFormulaText(
 		// FORMAT(number, picture): numeric pictures only (formula-extra-functions.ts).
 		arity(2);
 		return formatNumberPicture(context.number(args[0]!), text(args[1], name));
+	}
+	if (name === 'FORMATEX') {
+		arity(2, 4);
+		const unit = (node: VisioFormulaAst | undefined) => {
+			if (!hasArgument(node)) return undefined;
+			if (node.kind !== 'string') return unsupported('FORMATEX requires literal unit names');
+			return node.value;
+		};
+		if (isFormulaTextValue(args[0]!)) return unsupported('FORMATEX with text expression');
+		return formatNumericPictureEx(
+			context.number(args[0]!),
+			text(args[1], name),
+			unit(args[2]),
+			unit(args[3]),
+		);
 	}
 	// INDEX(i, list): the zero-based item, or an empty string when there is none.
 	arity(2);
