@@ -9,6 +9,13 @@ import { left, lower, proper, right, upper } from './text-case';
 
 const C = 'Text';
 const MAX_TEXT = MAX_CELL_TEXT;
+const MAX_LONG_COUNT = 0x7fff_ffff;
+
+/** Reject negative fractional counts before truncating toward zero. */
+function textCount(value: number, max = Infinity): number {
+	const count = Math.trunc(value);
+	return value < 0 || count > max ? fail(ERR.VALUE) : count;
+}
 
 /** SUBSTITUTE, REPLACE and REPT refuse a result longer than a cell holds. */
 const limit = (text: string): string =>
@@ -90,15 +97,13 @@ export const TEXT_FUNCTIONS: FunctionSpec[] = [
 	),
 	...(['LEFT', 'LEFTB'] as const).map((name) =>
 		spec(name, C, `${name}(text, [num_chars])`, 'The first characters of a text.', 1, 2, (args) => {
-			const n = optNum(args, 1, 1);
-			if (n < 0) fail(ERR.VALUE);
-			return left(str(args[0]), Math.trunc(n));
+			const n = textCount(optNum(args, 1, 1));
+			return left(str(args[0]), n);
 		}),
 	),
 	...(['RIGHT', 'RIGHTB'] as const).map((name) =>
 		spec(name, C, `${name}(text, [num_chars])`, 'The last characters of a text.', 1, 2, (args) => {
-			const n = Math.trunc(optNum(args, 1, 1));
-			if (n < 0) fail(ERR.VALUE);
+			const n = textCount(optNum(args, 1, 1));
 			return right(str(args[0]), n);
 		}),
 	),
@@ -112,8 +117,8 @@ export const TEXT_FUNCTIONS: FunctionSpec[] = [
 			3,
 			(args) => {
 				const start = Math.trunc(num(args[1]));
-				const n = Math.trunc(num(args[2]));
-				if (start < 1 || n < 0) fail(ERR.VALUE);
+				const n = textCount(num(args[2]), MAX_LONG_COUNT);
+				if (start < 1) fail(ERR.VALUE);
 				return str(args[0]).substr(start - 1, n);
 			},
 		),
@@ -185,8 +190,8 @@ export const TEXT_FUNCTIONS: FunctionSpec[] = [
 			(args) => {
 				const text = str(args[0]);
 				const start = Math.trunc(num(args[1]));
-				const n = Math.trunc(num(args[2]));
-				if (start < 1 || n < 0) fail(ERR.VALUE);
+				const n = textCount(num(args[2]), MAX_TEXT);
+				if (start < 1 || start > MAX_TEXT) fail(ERR.VALUE);
 				return limit(text.slice(0, start - 1) + str(args[3]) + text.slice(start - 1 + n));
 			},
 		),
@@ -214,9 +219,10 @@ export const TEXT_FUNCTIONS: FunctionSpec[] = [
 		),
 	),
 	spec('REPT', C, 'REPT(text, number_times)', 'Repeats a text.', 2, 2, (args) => {
-		const n = Math.trunc(num(args[1]));
+		const count = num(args[1]);
 		const text = str(args[0]);
-		if (n < 0 || text.length * n > MAX_TEXT) fail(ERR.VALUE);
+		const n = textCount(count, MAX_LONG_COUNT);
+		if (text.length * n > MAX_TEXT) fail(ERR.VALUE);
 		return chargeText(text.repeat(n));
 	}),
 	spec(
