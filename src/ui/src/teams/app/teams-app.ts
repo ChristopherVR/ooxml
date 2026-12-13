@@ -561,10 +561,10 @@ export class TeamsApp extends TeamsLitElement {
 		this.rail = 'teams';
 		this.meeting = false;
 		this.mobileView = 'conversation';
-		void this.focusCreatedChannel();
+		void this.focusChannelHeading();
 		return true;
 	}
-	private async focusCreatedChannel(): Promise<void> {
+	private async focusChannelHeading(): Promise<void> {
 		await this.updateComplete;
 		await this.renderRoot.querySelector<LitElement>('teams-create-channel-dialog')?.updateComplete;
 		const heading = this.renderRoot.querySelector<HTMLElement>('main h1');
@@ -1335,7 +1335,8 @@ export class TeamsApp extends TeamsLitElement {
 															this.t('app.confirmArchiveChannel', { name: channel.name }),
 															{ danger: true },
 														).then((ok) => {
-															if (ok) c?.archiveChannel(channel.id);
+															if (ok && c === this.client && c?.archiveChannel(channel.id))
+																void this.focusChannelHeading();
 														});
 													}
 												}}

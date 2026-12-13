@@ -57,3 +57,31 @@ test('creates standard channels through a dialog with descriptions and cancel re
 			),
 	).toBe(false);
 });
+
+test('archiving the active channel by keyboard focuses the remaining channel', async ({ page }) => {
+	await page.goto(`/?local=1&name=Ada&room=archive-channel-focus-${Date.now()}`);
+	const general = page.getByRole('heading', { name: '# General', exact: true });
+	await expect(general).toBeVisible();
+	for (const width of [1280, 390]) {
+		await page.setViewportSize({ width, height: 844 });
+		const back = page.getByRole('button', { name: 'Back to channels', exact: true });
+		if (width === 390 && (await back.isVisible())) await back.click();
+		await page.getByRole('button', { name: 'Add channel', exact: true }).click();
+		const dialog = page.getByRole('dialog', { name: 'Create a channel', exact: true });
+		const channelName = `Archive me ${width}`;
+		await dialog.getByRole('textbox', { name: 'Channel name', exact: true }).fill(channelName);
+		await dialog.getByRole('button', { name: 'Create', exact: true }).press('Enter');
+		await expect(
+			page.getByRole('heading', { name: `# ${channelName}`, exact: true }),
+		).toBeVisible();
+		await page.getByRole('button', { name: 'Channel options', exact: true }).press('Enter');
+		await page.getByRole('menuitem', { name: 'Archive channel', exact: true }).press('Enter');
+		await page
+			.getByRole('alertdialog')
+			.getByRole('button', { name: 'OK', exact: true })
+			.press('Enter');
+		await expect(general).toBeVisible();
+		await expect(general).toBeFocused();
+		await expect(page.getByRole('button', { name: channelName, exact: true })).toHaveCount(0);
+	}
+});
