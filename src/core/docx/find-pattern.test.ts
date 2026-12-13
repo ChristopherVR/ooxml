@@ -82,15 +82,17 @@ describe('findMatches: Find codes', () => {
 	});
 
 	it.each([false, true])('finds and inserts en and em dashes with wildcards=%s', (wildcards) => {
-		const text = 'a—b c–d e-f';
+		const emDash = '\u2014';
+		const enDash = '\u2013';
+		const text = `a${emDash}b c${enDash}d e-f`;
 		expect(findMatches(text, '^+', { wildcards })).toMatchObject([
-			{ start: 1, end: 2, text: '—' },
+			{ start: 1, end: 2, text: emDash },
 		]);
 		expect(findMatches(text, '^=', { wildcards })).toMatchObject([
-			{ start: 5, end: 6, text: '–' },
+			{ start: 5, end: 6, text: enDash },
 		]);
 		expect(replacementParts('x^+y^=z', { text: 'replaced', groups: [] }, wildcards)).toEqual([
-			{ kind: 'text', text: 'x—y–z' },
+			{ kind: 'text', text: `x${emDash}y${enDash}z` },
 		]);
 	});
 
