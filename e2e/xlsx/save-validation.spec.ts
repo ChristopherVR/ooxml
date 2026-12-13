@@ -1,5 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import type { Workbook } from 'ooxml-core/xlsx';
+import { loadXlsx, type Workbook } from 'ooxml-core/xlsx';
 import {
 	editor,
 	editorProperty,
@@ -80,6 +81,18 @@ for (const framework of FRAMEWORKS) {
 			editor(page).evaluate((node) => (node as SaveEditor).download()),
 		]);
 		expect(download.suggestedFilename()).toMatch(/\.xlsx$/);
-		expect(await editorProperty(page, 'dirty')).toBe(false);
+		// A direct download exports a copy. It does not acknowledge the open document.
+		expect(await editorProperty(page, 'dirty')).toBe(true);
+		const copy = await loadXlsx(await readFile(await download.path()));
+		expect(copy.sheets[0]!.rows.get(0)?.get(0)?.value).toBe(1);
+		const [saved] = await Promise.all([
+			page.waitForEvent('download'),
+			editor(page)
+				.getByRole('toolbar', { name: 'Quick access', exact: true })
+				.getByRole('button', { name: 'Save', exact: true })
+				.click(),
+		]);
+		expect(saved.suggestedFilename()).toMatch(/\.xlsx$/);
+		await expect.poll(() => editorProperty(page, 'dirty')).toBe(false);
 	});
 }

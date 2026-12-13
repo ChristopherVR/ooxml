@@ -57,12 +57,20 @@ for (const framework of FRAMEWORKS) {
 		await openFromData(page, 'data.edit-links');
 		const links = dialog(page, 'edit-links');
 		await expect(links.getByRole('option')).toHaveText(['[1] srcA.xlsx', '[2] srcC.xlsx']);
-		// Without a host provider Update Values is off, with its reason.
-		await expect(button(page, 'edit-links', 'Update Values')).toBeDisabled();
-		await expect(button(page, 'edit-links', 'Update Values')).toHaveAttribute(
-			'title',
-			/provide the linked files/,
+		// Without a provider the user picks a file. Update Values must not silently switch sources.
+		const update = button(page, 'edit-links', 'Update Values');
+		await expect(update).toBeEnabled();
+		await expect(update).toHaveAttribute('title', /Choose the linked file/);
+		const [chooser] = await Promise.all([page.waitForEvent('filechooser'), update.click()]);
+		await chooser.setFiles({
+			name: 'srcB.xlsx',
+			mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			buffer: Buffer.from(excelFixture('excel-link-source-b.xlsx')),
+		});
+		await expect(links.getByRole('status')).toContainText(
+			'Choose the linked file or use Change Source',
 		);
+		await expect(links.getByRole('option')).toHaveText(['[1] srcA.xlsx', '[2] srcC.xlsx']);
 		await button(page, 'edit-links', 'Close').click();
 
 		// A read only workbook lists its links but changes none of them.
@@ -71,6 +79,8 @@ for (const framework of FRAMEWORKS) {
 		});
 		await openFromData(page, 'data.edit-links');
 		await links.getByRole('option').first().click();
+		await expect(update).toBeDisabled();
+		await expect(update).toHaveAttribute('title', /read only/);
 		await expect(button(page, 'edit-links', 'Break Link')).toBeDisabled();
 		await expect(button(page, 'edit-links', 'Break Link')).toHaveAttribute('title', /read only/);
 		await button(page, 'edit-links', 'Close').click();
