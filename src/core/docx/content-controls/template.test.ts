@@ -378,7 +378,7 @@ describe('keeping the formatting of controls filled again', () => {
 		const byTag: Record<string, (runs: TextRun[]) => TextRun[]> = {
 			a: style,
 			item_1_name: style,
-			// Two runs: only the first one's formatting is kept.
+			// Two runs with no formatting in common.
 			b: (runs) => [...style(runs), { ...runs[0]!, ...other, text: ' more' }],
 			// No run at all.
 			d: () => [],
@@ -414,7 +414,7 @@ describe('keeping the formatting of controls filled again', () => {
 		};
 	}
 
-	it('fills each control in the first run formatting its value had', async () => {
+	it('fills each control in the formatting its value had', async () => {
 		const { loaded, first, edited, emphasis, other } = await formatted();
 		const refilled = fill(edited, 2, ['C', 'D', 'E'], {
 			template: loaded.model,
@@ -423,9 +423,10 @@ describe('keeping the formatting of controls filled again', () => {
 		const result = await saveAndReload(await loadDocx(first.bytes), refilled);
 		const model = result.model;
 		expect(runsOf(model, 'a')).toEqual([expect.objectContaining({ ...emphasis, text: '2a' })]);
-		// Several runs: the value is one run in the first run's formatting.
+		// Two runs with nothing in common: the template's formatting.
 		const b = runsOf(model, 'b');
-		expect(b).toEqual([expect.objectContaining({ ...emphasis, text: '2b' })]);
+		expect(b).toEqual([expect.objectContaining({ text: '2b' })]);
+		expect(b[0]).not.toMatchObject(emphasis);
 		expect(b[0]).not.toMatchObject(other);
 		// Every copy of the repeated item is formatted like the first copy was.
 		for (const tag of ['item_1_name', 'item_2_name', 'item_3_name'])
@@ -442,5 +443,60 @@ describe('keeping the formatting of controls filled again', () => {
 		const model = fill(edited, 2, ['C'], { template: loaded.model });
 		expect(runsOf(model, 'a')[0]).not.toMatchObject(emphasis);
 		expect(runsOf(model, 'item_1_name')[0]).not.toMatchObject(emphasis);
+	});
+
+	it('keeps only the formatting every run with text of the value shares', async () => {
+		const loaded = await template(
+			sdt('a', paragraph(run('x'))) +
+				sdt('b', paragraph(run('y'))) +
+				sdt('c', paragraph(run('z'))) +
+				paragraph(styled('Total', '<w:b/>')) +
+				paragraph(styled('Value', '<w:color w:val="FF0000"/>')),
+		);
+		const data = (n: number) => ({
+			values: { a: `<b>Label:</b> ${n}`, b: `${n}b`, c: `${n}c` },
+			html: ['a'],
+		});
+		const first = await saveAndReload(loaded, fillContentControls(loaded.model, data(1)).model);
+		const [bold, red] = first.model.blocks
+			.slice(3)
+			.map((block) => props((block as { runs: TextRun[] }).runs[0]!));
+		const blocks = first.model.blocks.map((block): Block => {
+			if (block.type !== 'paragraph') return block;
+			const base = block.runs[0]!;
+			const tag = block.contentControl?.tag;
+			// All bold, with an unformatted space between the words: a run of spaces does not count.
+			if (tag === 'b')
+				return {
+					...block,
+					runs: [
+						{ ...base, ...bold, text: 'All' },
+						{ ...base, text: ' ' },
+						{ ...base, ...bold, text: 'bold' },
+					],
+				};
+			// All red, one word also bold.
+			if (tag === 'c')
+				return {
+					...block,
+					runs: [
+						{ ...base, ...red, text: 'Red and ' },
+						{ ...base, ...red, ...bold, text: 'bold' },
+					],
+				};
+			return block;
+		});
+		const { model } = fillContentControls({ ...first.model, blocks }, data(2), {
+			template: loaded.model,
+			keepControlFormatting: true,
+		});
+		// The label is bold in the HTML, not the value: nothing is common, nothing is imposed.
+		const a = runsOf(model, 'a');
+		expect(a.find((r) => r.text.includes('Label'))).toMatchObject(bold!);
+		expect(a.find((r) => r.text.includes('2'))?.bold).toBeFalsy();
+		expect(runsOf(model, 'b')).toEqual([expect.objectContaining({ ...bold, text: '2b' })]);
+		const c = runsOf(model, 'c');
+		expect(c).toEqual([expect.objectContaining({ ...red, text: '2c' })]);
+		expect(c[0]!.bold).toBeFalsy();
 	});
 });

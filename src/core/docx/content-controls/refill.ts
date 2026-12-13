@@ -10,7 +10,7 @@ import { mapBlockLists } from '../mail-merge/stories';
 import type { Block, DocumentModel, Paragraph, TextRun } from '../model';
 import { chainOf, groupAt, runGroups } from './chains';
 import { forEachControl } from './controls';
-import { sourceRun } from './fill-value';
+import { sharedFormatting } from './fill-value';
 
 interface Node {
 	blocks: Block[];
@@ -99,11 +99,14 @@ export function reconcile(document: DocumentModel, template: DocumentModel): Doc
 }
 
 /**
- * By id, for each control of `ids` that `document` holds, the run its value starts with there (the
- * run `fill-value` formats new content like). None for a control showing its placeholder or
- * holding no run: it takes the template's formatting.
+ * By id, for each control of `ids` that `document` holds, the run properties every run with text of
+ * its value shares there. None for a control showing its placeholder or whose runs share nothing:
+ * it takes the template's formatting.
  */
-export function valueRuns(document: DocumentModel, ids: ReadonlySet<string>): Map<string, TextRun> {
+export function valueFormatting(
+	document: DocumentModel,
+	ids: ReadonlySet<string>,
+): Map<string, Partial<TextRun>> {
 	const content = new Map<string, { control: ContentControl; paragraphs: Paragraph[] }>();
 	const add = (control: ContentControl, paragraphs: readonly Paragraph[]) => {
 		if (!ids.has(control.id)) return;
@@ -123,10 +126,10 @@ export function valueRuns(document: DocumentModel, ids: ReadonlySet<string>): Ma
 		}
 		return blocks;
 	});
-	const runs = new Map<string, TextRun>();
+	const kept = new Map<string, Partial<TextRun>>();
 	for (const [id, { control, paragraphs }] of content) {
-		const run = control.showingPlaceholder ? undefined : sourceRun(paragraphs);
-		if (run) runs.set(id, run);
+		const formatting = control.showingPlaceholder ? undefined : sharedFormatting(paragraphs);
+		if (formatting && Object.keys(formatting).length) kept.set(id, formatting);
 	}
-	return runs;
+	return kept;
 }

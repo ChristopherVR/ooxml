@@ -155,13 +155,16 @@ table properties) comes from neither file; text edited inside a controlled block
 Without `template`, copies are retagged and cannot be matched to the records again.
 
 With `keepControlFormatting: true` as well, a control filled again keeps the run formatting its
-value has in the document (bold, a colour, an underline the user applied) instead of taking the
-template's: the new value is formatted like the first run with text of the value in the document,
-where it is otherwise formatted like the template's. A value of several runs is written in the
-first one's formatting, and an HTML value still adds its own emphasis on top. Controls are matched
-by id, as the blocks are: a control the document lacks, one whose id is not the template's, one
-showing its placeholder and one holding no run take the template's formatting. The copies of a
-repeated control are formatted like its first copy, which keeps the template's ids.
+whole value has in the document (bold, a colour, an underline the user applied) instead of taking
+the template's again: the run properties every run with text of the value has alike (runs of
+spaces do not count) go over the template's formatting, which gives the rest (the font and size
+the control had). A property only part of the value has is not kept: a value red throughout with
+one bold word keeps the red only, and a value whose first word alone is bold, such as a bold label
+an HTML value gave it, keeps nothing (the new value's HTML gives its label its emphasis again).
+Controls are matched by id, as the blocks are: a control the document lacks, one whose id is not
+the template's, one showing its placeholder and one holding no text take the template's
+formatting. The copies of a repeated control are formatted like its first copy, which keeps the
+template's ids.
 
 ```ts
 const again = fillContentControls(filled.model, newData, {
