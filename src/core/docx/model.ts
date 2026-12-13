@@ -235,6 +235,8 @@ export interface DocumentModel {
 	gutterAtTop?: boolean;
 	/** `w:autoHyphenation` in settings.xml: Word hyphenates words at line ends. */
 	autoHyphenation?: boolean;
+	/** Document variables (`w:docVars` in settings.xml) by name, as DOCVARIABLE shows them; read-only. */
+	documentVariables?: Readonly<Record<string, string>>;
 	/** Document default interval for tab stops. */
 	defaultTabStopTwips?: Twips;
 	/** `w:hyphenationZone` in settings.xml (twips; Word defaults to 360 twips / 0.25 in); read-only. */

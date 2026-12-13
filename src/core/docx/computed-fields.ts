@@ -41,6 +41,7 @@ import {
 export type { FieldPageLookup } from './page-field-result';
 import { dateFieldResult } from './field-date';
 import { resolveRunFormatting } from './run-formatting';
+import { docVariableResult } from './document-variables';
 import type { DocumentPropertySet } from '../opc/properties/types';
 import type { Block, DocumentModel, Paragraph } from './model';
 
@@ -110,6 +111,7 @@ function hasNestedCode(paragraph: Paragraph, from: number): boolean {
 /** The names of the fields `computedFields` evaluates. */
 export const COMPUTED_FIELD_NAMES: ReadonlySet<string> = new Set([
 	'DOCPROPERTY',
+	'DOCVARIABLE',
 	...DOC_INFO_NAMES,
 	'IF',
 	'COMPARE',
@@ -245,6 +247,10 @@ export function computedFields(
 				const error = text === UNKNOWN_PROPERTY || text === NO_PROPERTY_NAME;
 				return text === undefined || (error && !options.errors) ? undefined : { text };
 			}
+			if (name === 'DOCVARIABLE') {
+				const text = docVariableResult(field.instr, model.documentVariables);
+				return text === undefined ? undefined : { text };
+			}
 			if (name in DOC_INFO_FIELD_MAP) {
 				const text = docInfoFieldResult(
 					field.instr,
@@ -307,6 +313,7 @@ export function computedFields(
 /** The computed fields whose results do not depend on where they are in the main document. */
 const STORY_FIELD_NAMES: ReadonlySet<string> = new Set([
 	'DOCPROPERTY',
+	'DOCVARIABLE',
 	...DOC_INFO_NAMES,
 	'IF',
 	'=',

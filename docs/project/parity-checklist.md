@@ -1843,8 +1843,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `ui/src/docx/field-commands.test.ts`).
 - [ ] **P2** Fields an update leaves as saved: INCLUDETEXT, INCLUDEPICTURE, LINK, DDE, DATABASE,
       FILESIZE, TEMPLATE, USERNAME and the other sources outside the document, FILENAME `\p` and
-      FILENAME of an unnamed document, DOCVARIABLE, formulas naming a missing bookmark (Word shows
-      "!Undefined Bookmark") and other fields this editor does not compute; a formula's result
+      FILENAME of an unnamed document, a DOCVARIABLE naming a variable the document does not hold
+      (one it holds shows the `w:docVars` value, `docx/document-variables.ts`), formulas naming a
+      missing bookmark (Word shows "!Undefined Bookmark") and other fields this editor does not
+      compute; a formula's result
       does not take the currency format of the cells it sums as Word's does (`$1,010.00`); bookmark
       numbers come from the paragraph a bookmark starts in. The load notice names those a document
       holds

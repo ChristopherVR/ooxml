@@ -64,6 +64,7 @@ import {
 	storyRelationships,
 } from './package-parts';
 import { withParseWarnings } from './parse-diagnostics';
+import { readDocumentVariables } from './document-variables';
 import { picturePartNames } from './picture-part-names';
 import { imageWarnings, indexWordElements, warningsFor } from './parse-warnings';
 import { diagramsIn, diagramWarnings } from './diagram-document';
@@ -415,6 +416,8 @@ export async function readPackage(
 	}
 	if (settingsRoot) {
 		model.trackChanges = parseTrackChangesFromRoot(settingsRoot);
+		const variables = readDocumentVariables(settingsRoot);
+		if (variables) model.documentVariables = variables;
 		const tabStop = parseTwips(getW(first(settingsRoot, 'defaultTabStop'), 'val'));
 		if (tabStop !== undefined) model.defaultTabStopTwips = tabStop >= 65536 ? twips(0) : tabStop;
 		Object.assign(

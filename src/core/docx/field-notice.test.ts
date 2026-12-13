@@ -28,13 +28,13 @@ describe('fieldNotice', () => {
 	it('names the fields whose saved result stays, in any story', () => {
 		const body = story(
 			...complex('NUMWORDS'),
-			...complex('DOCVARIABLE Client'),
+			...complex('AUTOTEXT Signature'),
 			...complex('INCLUDETEXT "c:\\a.docx"'),
 			...complex('=FOO(1)'),
 		);
 		const footer = story({ text: 'a.docx', field: { instr: 'FILENAME \\p', simple: true } });
 		expect(fieldNotice([body, footer])).toBe(
-			'Some fields keep the result Word last saved when updated: INCLUDETEXT (their source is outside the document); = (formulas the editor cannot evaluate), DOCVARIABLE (not recalculated by this editor).',
+			'Some fields keep the result Word last saved when updated: INCLUDETEXT (their source is outside the document); = (formulas the editor cannot evaluate), AUTOTEXT (not recalculated by this editor).',
 		);
 	});
 
