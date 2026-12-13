@@ -1093,6 +1093,52 @@ test('Version history can be reopened after the local history database fails to 
 	);
 });
 
+for (const errorName of ['AbortError', 'UnknownError']) {
+	test(`Home explains a closed file's failed download read (${errorName}) and retries once`, async ({
+		page,
+	}) => {
+		const original = await wordDocument();
+		await openHome(page);
+		await page.locator('#file-input').setInputFiles(original);
+		await expect(page.locator('#status')).toHaveText(/^(?:Ready|Local|Saved)/u);
+		await page.getByRole('button', { name: 'Close Accessible report.docx', exact: true }).click();
+		const download = page.getByRole('button', { name: 'Download Accessible report.docx' });
+		await expect(download).toBeVisible();
+		const downloads: string[] = [];
+		page.on('download', (file) => downloads.push(file.suggestedFilename()));
+		await page.evaluate((name) => {
+			const get = IDBObjectStore.prototype.get;
+			IDBObjectStore.prototype.get = function (key) {
+				if (this.name !== 'documents' || this.transaction.mode !== 'readonly')
+					return get.call(this, key);
+				IDBObjectStore.prototype.get = get;
+				if (name === 'AbortError') {
+					const request = get.call(this, key);
+					this.transaction.abort();
+					return request;
+				}
+				throw new DOMException('PRIVATE-STORAGE-DETAIL', name);
+			};
+		}, errorName);
+		const downloadCopy = async () => {
+			if (errorName === 'UnknownError') return download.click();
+			await page.getByRole('button', { name: 'File actions: Accessible report.docx' }).click();
+			await page.getByRole('menuitem', { name: 'Download a copy' }).click();
+		};
+		await downloadCopy();
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'Office could not read the saved file. Try downloading it again.',
+		);
+		expect(downloads).toEqual([]);
+		await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+		const [file] = await Promise.all([page.waitForEvent('download'), downloadCopy()]);
+		expect(await readFile(await file.path())).toEqual(original.buffer);
+		expect(downloads).toEqual(['Accessible report.docx']);
+		await expect(errors).toBeHidden();
+	});
+}
+
 for (const errorName of ['NotAllowedError', 'AbortError']) {
 	test(`the shared Download action explains a failed browser handoff (${errorName}) and allows a retry`, async ({
 		page,

@@ -269,7 +269,16 @@ export class SuiteSessions {
 	/** Export works even when a stale local revision or cloud conflict prevents saving. */
 	async export(id) {
 		const session = await this.sessions.get(id)?.ready;
-		if (!session) return this.store.get(id);
+		if (!session) {
+			// A local read can abort without a user cancelling a picker.
+			try {
+				return await this.store.get(id);
+			} catch (cause) {
+				throw new Error('Office could not read the saved file. Try downloading it again.', {
+					cause,
+				});
+			}
+		}
 		if (session.preview) throw previewRefusal(session.doc.name);
 		const unlock = this.lock([id]);
 		try {
