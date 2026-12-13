@@ -226,7 +226,7 @@ describe.each([
 	['Word', editInWord],
 	['PowerPoint', editInPowerPoint],
 	['Visio', editInVisio],
-] as const)('%s edits of a whole-column chart', (product, edit) => {
+] as const)('%s edits of a whole-column chart', (_product, edit) => {
 	it('changes a value of a series shorter than the sheet', async () => {
 		const out = await edit([{ kind: 'value', series: 0, category: 1, value: 42 }]);
 		expect(counts(out.xml).filter((count) => count === FULL)).toHaveLength(5);
@@ -251,14 +251,6 @@ describe.each([
 	}, 60_000);
 
 	it('removes a category and keeps the point in the last row of the range', async () => {
-		if (product === 'Visio') {
-			// Visio reads the chart through a cut view, so moving its data to a new sheet would drop
-			// the points past the view, and the source rows are never shifted in place: it refuses.
-			await expect(edit([{ kind: 'remove-category', category: 0 }])).rejects.toThrow(
-				'could not be updated',
-			);
-			return;
-		}
 		const out = await edit([{ kind: 'remove-category', category: 0 }]);
 		expect(counts(out.xml).filter((count) => count === FULL)).toHaveLength(5);
 		expect(hasPoint(out.xml, 2, LAST - 1)).toBe(true);

@@ -75,9 +75,15 @@ function maxRowCount(
 	return max;
 }
 
+/** The most rows the points may reach for the rows a range over a whole column lost to be aligned. */
+const MAX_REACHED_ROWS = 4096;
+
 /**
  * The rows `before` and `after` hold. A range over a whole column declares every row of it before
- * and after a row is removed, so when the declared counts agree the rows the points reach decide.
+ * and after a row is removed, so when the declared counts agree the rows the points reach decide,
+ * as long as they are few enough to align row by row. Past that (a point far down such a column)
+ * the declared counts stand and the edit is written cell for cell, so the alignment's time and
+ * memory never grow with the length of the column.
  */
 function rowCounts(
 	before: readonly ChartSpaceSeries[],
@@ -86,7 +92,8 @@ function rowCounts(
 	const declared: [number, number] = [maxRowCount(before), maxRowCount(after)];
 	if (declared[0] !== declared[1]) return declared;
 	const reached = (cache: TextCache) => chartPointsEnd(cache.points);
-	return [maxRowCount(before, reached), maxRowCount(after, reached)];
+	const counts: [number, number] = [maxRowCount(before, reached), maxRowCount(after, reached)];
+	return counts[0] > MAX_REACHED_ROWS ? declared : counts;
 }
 
 function alignRows(
