@@ -1,4 +1,4 @@
-import { SuiteDocumentStore } from 'ooxml-ui/suite';
+import { SuiteDocumentStore, suiteFileKind } from 'ooxml-ui/suite';
 import { SuiteSessions } from './session.js';
 import { showVersions, withVersions } from './versions.js';
 import { assistantEnabled, currentPolicy, lastKnownEnabled, loadPolicy } from './ai/policy.js';
@@ -455,6 +455,13 @@ function confirmExcelImport(name, target, warnings) {
 async function importFiles(items) {
 	for (const file of items) {
 		try {
+			const excelBinary = /\.xl(?:sb?|a)$/i.test(file.name);
+			if (/\.doc$/i.test(file.name))
+				throw new Error(
+					'Office Home cannot open Word 97-2003 .doc files. Keep the original and save a separate .docx copy in Word, or .docm if you need to keep macros.',
+				);
+			// Reject unsupported types before a workspace write can mask the reason.
+			if (!excelBinary) suiteFileKind(file.name);
 			if (file.size > 32 * 1024 * 1024) throw new Error('Choose a file smaller than 32 MB.');
 			let bytes;
 			try {
@@ -467,7 +474,7 @@ async function importFiles(items) {
 				continue;
 			}
 			let item = { name: file.name, bytes: new Uint8Array(bytes) };
-			if (/\.xl(?:sb?|a)$/i.test(item.name)) {
+			if (excelBinary) {
 				const { convertXlsb } = await import('./xlsb-import.js');
 				item = await convertXlsb(item.name, item.bytes, confirmExcelImport);
 				if (!item) continue;

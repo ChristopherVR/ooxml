@@ -27,7 +27,7 @@ Local profiles are organizational conveniences, not authentication or authorizat
 - Import native DOCX, XLSX, PPTX and VSDX files into one IndexedDB library. One persistent document id maps to one live editor tab. Tabs preserve edits while switching applications. Save and Download serialize the current editor model.
 - Create blank documents, workbooks and presentations using the existing engines.
 - If a new file cannot be saved to the workspace, stay on the current screen and retry Create.
-- If Office cannot read or save a selected file, Office errors tells you to choose the file again. Office still imports the other selected files.
+- If Office cannot read or save a selected file, Office errors tells you to choose the file again. Office still imports the other selected files. Unsupported file types are reported before saving. For Word 97–2003 .doc files, keep the original and save a separate .docx copy in Word, or .docm if you need to keep macros. Home does not convert .doc files.
 - If opening a saved workspace file is interrupted, Office errors tells you to reopen it from Home without removing the file.
 - Connected-folder search keeps the files it could read and reports both a scan limit and skipped items if both affect the results. A complete refresh clears the warnings.
 - If Office cannot save a favourite, the star stays unchanged and Office errors tells you to try the star again.

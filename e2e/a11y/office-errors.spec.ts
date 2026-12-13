@@ -569,6 +569,69 @@ for (const order of ['first', 'last']) {
 		await expect(errors.getByRole('listitem')).toHaveCount(1);
 	});
 }
+test('Home explains an unsupported legacy Word file without hiding a valid import', async ({
+	page,
+}) => {
+	const legacy = await readFile(
+		new URL(
+			'../../src/core/docx/load/__fixtures__/legacy-doc/structure-table-simple.doc',
+			import.meta.url,
+		),
+	);
+	const workbook = await excelWorkbook();
+	await openHome(page);
+	await page
+		.locator('#file-input')
+		.setInputFiles([
+			{ name: 'Legacy report.DOC', mimeType: 'application/msword', buffer: legacy },
+			workbook,
+		]);
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'Office Home cannot open Word 97-2003 .doc files. Keep the original and save a separate .docx copy in Word, or .docm if you need to keep macros.',
+	);
+	await expect(page.locator('xlsx-editor')).toBeVisible();
+	await expect(page.getByRole('tab', { name: /Legacy report/u })).toHaveCount(0);
+	await page.locator('#tabs').getByRole('tab', { name: 'Home', exact: true }).click();
+	await expect(page.locator('button.file-name').filter({ hasText: workbook.name })).toBeVisible();
+	await expect(
+		page.locator('button.file-name').filter({ hasText: 'Legacy report.DOC' }),
+	).toHaveCount(0);
+});
+
+test('Home identifies an unsupported file dropped before claiming a storage failure', async ({
+	page,
+}) => {
+	await openHome(page);
+	const files = await page.evaluateHandle(() => {
+		const transfer = new DataTransfer();
+		transfer.items.add(new File(['plain text'], 'Read me.txt', { type: 'text/plain' }));
+		return transfer;
+	});
+	await page.locator('body').dispatchEvent('drop', { dataTransfer: files });
+	await expect(
+		page.getByRole('region', { name: 'Office errors' }).getByRole('listitem'),
+	).toHaveText('Choose a Word, Excel, PowerPoint or Visio document.');
+	await expect(page.locator('button.file-name').filter({ hasText: 'Read me.txt' })).toHaveCount(0);
+});
+
+test('Home still asks before importing a converted legacy Excel copy', async ({ page }) => {
+	const legacy = await readFile(new URL('../xlsx/support/legacy-97.xls', import.meta.url));
+	await openHome(page);
+	await page.locator('#file-input').setInputFiles({
+		name: 'Legacy workbook.xls',
+		mimeType: 'application/vnd.ms-excel',
+		buffer: legacy,
+	});
+	const dialog = page.getByRole('dialog', { name: 'Convert Excel file' });
+	await expect(dialog).toBeVisible();
+	await expect(page.locator('xlsx-editor')).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Import converted copy' }).click();
+	await expect(page.locator('xlsx-editor')).toBeVisible();
+	await expect(page.getByRole('tab', { name: 'Legacy workbook.xlsx' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
+});
+
 test('an editor startup failure leaves the previous document usable and allows retry from Home', async ({
 	page,
 }) => {
