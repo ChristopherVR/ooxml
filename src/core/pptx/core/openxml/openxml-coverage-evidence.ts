@@ -29,3 +29,13 @@ export const SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE = testEvidence(
 	],
 	['preserve'],
 );
+
+/** Dirty-save round trip of animation targets, behaviour attributes, trigger events and motion paths. */
+export const ANIMATION_TIMING_DIRTY_SAVE_EVIDENCE = testEvidence(
+	'src/__tests__/integration/animation-timing-dirty-save.test.ts',
+	[
+		'keeps sub-shape, chart and OLE chart targets, behaviour attributes, triggers and motion paths',
+		'keeps them through a second dirty save of the saved deck',
+	],
+	['preserve'],
+);
