@@ -28,6 +28,9 @@ export interface NumberingPictureBullet {
 	/** Authored shape size in points (VML `style` width/height or the drawing extent), when present. */
 	widthPt?: number;
 	heightPt?: number;
+	/** VML numbering picture scales relative to the physical height of its embedded PNG. */
+	legacyVml?: true;
+	intrinsicHeightPt?: number;
 }
 /** A single `w:lvl` definition, fully resolved from an abstractNum (and any lvlOverride). */
 /** `w:legacy`: Word 6 style spacing. It applies only when `enabled` (`w:legacy` is on). */

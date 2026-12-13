@@ -1942,7 +1942,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       List definitions also need numbering, not just style XML.
       Compare all-style visibility, localization of built-in names, and unsupported formatting
       properties separately from first-use materialization.
-- [ ] **P3** A picture bullet whose shape size differs from its image's own size differs from Word.
+- [x] **P3** Resized VML picture bullets with PNG images scale against the source image’s
+      physical height, including its explicit density. Word PDF controls verify square, wide
+      and tall shapes at normal and large marker sizes.
+- [ ] **P3** Verify resized picture bullets in other image formats and modern drawing markup.
 - [ ] **P1** Legacy VML pictures now read flips and rotation. Direct inline and floating
       pictures save crop, size, alt text and transform edits into the source VML. Native
       reopen, Crop to Shape, and exact geometry, text and placement of legacy groups and

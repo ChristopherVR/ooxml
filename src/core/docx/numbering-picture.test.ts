@@ -11,7 +11,10 @@ const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PKG = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 
-async function pictureBulletDocx(): Promise<Uint8Array> {
+async function pictureBulletDocx(
+	png = PNG,
+	shapeSize = 'width:9pt;height:12pt',
+): Promise<Uint8Array> {
 	const zip = new JSZip();
 	zip.file(
 		'word/document.xml',
@@ -19,13 +22,13 @@ async function pictureBulletDocx(): Promise<Uint8Array> {
 	);
 	zip.file(
 		'word/numbering.xml',
-		`<?xml version="1.0"?><w:numbering xmlns:w="${W}" xmlns:r="${R}" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><w:numPicBullet w:numPicBulletId="0"><w:pict><v:shape id="_x0000_i1025" type="#_x0000_t75" style="width:9pt;height:12pt"><v:imagedata r:id="rId1" o:title="bullet"/></v:shape></w:pict></w:numPicBullet><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="&#xF0B7;"/><w:lvlPicBulletId w:val="0"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`,
+		`<?xml version="1.0"?><w:numbering xmlns:w="${W}" xmlns:r="${R}" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><w:numPicBullet w:numPicBulletId="0"><w:pict><v:shape id="_x0000_i1025" type="#_x0000_t75" style="${shapeSize}"><v:imagedata r:id="rId1" o:title="bullet"/></v:shape></w:pict></w:numPicBullet><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="&#xF0B7;"/><w:lvlPicBulletId w:val="0"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`,
 	);
 	zip.file(
 		'word/_rels/numbering.xml.rels',
 		`<?xml version="1.0"?><Relationships xmlns="${PKG}"><Relationship Id="rId1" Type="${R}/image" Target="media/image1.png"/></Relationships>`,
 	);
-	zip.file('word/media/image1.png', PNG);
+	zip.file('word/media/image1.png', png);
 	zip.file(
 		'[Content_Types].xml',
 		'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>',
@@ -47,6 +50,7 @@ describe('picture bullets', () => {
 			contentType: 'image/png',
 			widthPt: 9,
 			heightPt: 12,
+			legacyVml: true,
 		});
 		expect(catalog.abstractNums['0']?.levels[0]?.pictureBulletId).toBe('0');
 		expect(catalog.warnings.join()).not.toContain('picture bullet');
@@ -68,6 +72,38 @@ describe('picture bullets', () => {
 			heightPt: 70,
 		});
 	});
+
+	// Word 16 PDF of a 24 x 12 pt VML shape: doubled physical PNG height halves both sides.
+	it.each([
+		[
+			'without density',
+			'iVBORw0KGgoAAAANSUhEUgAAADAAAAAYCAIAAAAzn+mLAAAAQ0lEQVR4nM3OQQEAIBCAMKSN4WxsGP9XQJZga59LicRIjMRIjMRIjMRIjMRIjMRIjMRIjMRIjMRIjMRIjMRIjL8D0wP3HQGiNjE5qwAAAABJRU5ErkJggg==',
+			12,
+		],
+		[
+			'at 192 dpi',
+			'iVBORw0KGgoAAAANSUhEUgAAADAAAAAYCAIAAAAzn+mLAAAACXBIWXMAAB2HAAAdhwGP5fFlAAAAQ0lEQVR4nM3OQQEAIBCAMKSN4WxsGP9XQJZga59LicRIjMRIjMRIjMRIjMRIjMRIjMRIjMRIjMRIjMRIjMRIjL8D0wP3HQGiNjE5qwAAAABJRU5ErkJggg==',
+			24,
+		],
+		[
+			'at 48 dpi',
+			'iVBORw0KGgoAAAANSUhEUgAAADAAAAAYCAIAAAAzn+mLAAAACXBIWXMAAAdiAAAHYgE4epnbAAAAQ0lEQVR4nM3OQQEAIBCAMKSN4WxsGP9XQJZga59LicRIjMRIjMRIjMRIjMRIjMRIjMRIjMRIjMRIjMRIjMRIjL8D0wP3HQGiNjE5qwAAAABJRU5ErkJggg==',
+			6,
+		],
+	] as const)(
+		'sizes a resized VML picture bullet against the PNG physical height %s',
+		async (_description, data, nativeWidthPt) => {
+			const png = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+			const input = await pictureBulletDocx(png, 'width:24pt;height:12pt');
+			const loaded = await loadDocx(input);
+			const marker = computeListLabels(loaded.model).get(loaded.model.blocks[0]!.id);
+			expect(marker?.picture).toMatchObject({ widthPt: 24, heightPt: 12, legacyVml: true });
+			const result = pictureBulletSizePt(marker!.picture!, 11);
+			expect(result.widthPt).toBeCloseTo(nativeWidthPt, 2);
+			expect(result.heightPt).toBeCloseTo(nativeWidthPt / 2, 2);
+			expect(await loaded.save()).toEqual(input);
+		},
+	);
 
 	it('round-trips unchanged and writes lvlPicBulletId for a new list reusing the picture', async () => {
 		const bytes = await pictureBulletDocx();

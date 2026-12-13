@@ -33,6 +33,7 @@ import { parseBlocksFromContainer } from './block-parser';
 import { parseDocumentParts } from './document-parts';
 import { parseSectionPaper } from './sections';
 import { parseNumberingCatalog } from './numbering-parse';
+import { resolvePictureBulletIntrinsicHeights } from './numbering-picture';
 import { linkNumberingStyles, numberingStyleLists } from './numbering-style-links';
 import { prepareListNumberFormats } from './numbering-list-format';
 import { parseComments } from './comments';
@@ -316,7 +317,7 @@ export async function readPackage(
 			...linkNumberingStyles(model.numberingCatalog, numberingStyles),
 		);
 		model.warnings.push(
-			'Numbering is resolved for decimal, Roman numeral, letter and every other format Word draws, custom formats and style-linked lists. A picture bullet sized unlike its image can differ from Word.',
+			'Numbering is resolved for decimal, Roman numeral, letter and every other format Word draws, custom formats and style-linked lists. Resized picture bullets in formats other than VML with PNG can differ from Word.',
 			...model.numberingCatalog.warnings,
 		);
 	} else if (scanned.has('numPr')) {
@@ -460,8 +461,8 @@ export async function readPackage(
 		if (!model.warnings.includes(warning)) model.warnings.push(warning);
 	// Pictures anywhere in the document: body, headers, footers, footnotes and endnotes.
 	const imagePartNames = picturePartNames(pictureBlocks);
-	for (const bullet of Object.values(model.numberingCatalog?.pictureBullets ?? {}))
-		imagePartNames.add(bullet.partName);
+	const pictureBullets = Object.values(model.numberingCatalog?.pictureBullets ?? {});
+	for (const bullet of pictureBullets) imagePartNames.add(bullet.partName);
 	const media = new Map<string, Uint8Array>();
 	if (imagePartNames.size > 0) {
 		const entries = await Promise.all(
@@ -474,6 +475,7 @@ export async function readPackage(
 			if (entry) media.set(entry[0], entry[1]);
 		}
 	}
+	resolvePictureBulletIntrinsicHeights(pictureBullets, media);
 	if (vba.warning) model.warnings.push(vba.warning);
 	const extension = officeFileExtension(contentTypeForPart(drawings.contentTypes, mainPart));
 	const context: PackageContext = {

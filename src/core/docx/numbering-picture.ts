@@ -1,5 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { imageContentType } from '../drawingml/image-content-type';
+import { pngChunks } from '../drawingml/raster-decode';
 import { resolvePartPath, type Relationship } from '../opc/relationships';
 import type { NumberingPictureBullet } from './numbering-model';
 import { getR, getW, type XmlElement } from './xml';
@@ -39,7 +40,9 @@ function parsePictureBullet(element: XmlElement, rels: NumberingRelationships) {
 		partName,
 		contentType: imageContentType(partName),
 	};
-	const style = descendants(element, 'shape')[0]?.getAttribute('style') ?? '';
+	const shape = descendants(element, 'shape')[0];
+	if (shape && imagedata) result.legacyVml = true;
+	const style = shape?.getAttribute('style') ?? '';
 	let width = points(style, 'width');
 	let height = points(style, 'height');
 	const extent = descendants(element, 'extent')[0];
@@ -70,17 +73,63 @@ export function parseNumberingPictureBullets(
 	return bullets;
 }
 
+/** Reads physical height from an embedded VML PNG. No image decoding is needed. */
+export function resolvePictureBulletIntrinsicHeights(
+	bullets: readonly NumberingPictureBullet[],
+	media: ReadonlyMap<string, Uint8Array>,
+): void {
+	const heights = new Map<string, number | undefined>();
+	for (const bullet of bullets) {
+		if (
+			!bullet.legacyVml ||
+			bullet.contentType !== 'image/png' ||
+			!bullet.widthPt ||
+			!bullet.heightPt
+		)
+			continue;
+		if (!heights.has(bullet.partName))
+			heights.set(bullet.partName, pngPhysicalHeight(media.get(bullet.partName)));
+		const height = heights.get(bullet.partName);
+		if (height !== undefined) bullet.intrinsicHeightPt = height;
+	}
+}
+
+function pngPhysicalHeight(bytes: Uint8Array | undefined): number | undefined {
+	if (!bytes || bytes.length < 33 || bytes.length > 8 * 1024 * 1024) return;
+	if (![137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte)) return;
+	const chunks = pngChunks(bytes);
+	const header = chunks[0];
+	if (header?.type !== 'IHDR' || header.data.length !== 13) return;
+	const physical = chunks.find(({ type }) => type === 'pHYs')?.data;
+	const pixelHeight = new DataView(header.data.buffer, header.data.byteOffset, 13).getUint32(4);
+	if (!pixelHeight || pixelHeight > 16384) return;
+	const ppm =
+		physical?.length === 9 && physical[8] === 1
+			? new DataView(physical.buffer, physical.byteOffset, 9).getUint32(4)
+			: 0;
+	// A PNG without physical units is 96 dpi in Word; a metric density gives pixels per metre.
+	return ppm ? (pixelHeight * 72) / (ppm * 0.0254) : (pixelHeight * 3) / 4;
+}
+
 /**
  * The drawn size of a picture bullet in points. Word 16 draws the picture 2 pt shorter than the
- * marker's font size, at the aspect ratio of the shape's authored width and height (square when
- * the shape gives neither), with its bottom on the baseline.
+ * marker's font size when its VML shape keeps the image's intrinsic size. Resizing the shape
+ * scales both dimensions relative to that intrinsic height, without changing the source PNG.
+ * For other picture bullets and incomplete geometry, use the authored aspect ratio.
  */
 export function pictureBulletSizePt(
-	picture: Pick<NumberingPictureBullet, 'widthPt' | 'heightPt'>,
+	picture: Pick<NumberingPictureBullet, 'widthPt' | 'heightPt' | 'intrinsicHeightPt'>,
 	fontSizePt: number,
 ): { widthPt: number; heightPt: number } {
 	const heightPt = Math.max(1, fontSizePt - 2);
-	const { widthPt, heightPt: authored } = picture;
+	const { widthPt, heightPt: authored, intrinsicHeightPt } = picture;
+	if (widthPt && authored && intrinsicHeightPt) {
+		const scale = heightPt / intrinsicHeightPt;
+		const width = widthPt * scale;
+		const height = authored * scale;
+		if (width > 0 && height > 0 && Math.max(width, height) <= 12288)
+			return { widthPt: width, heightPt: height };
+	}
 	const aspect = widthPt && authored ? widthPt / authored : 1;
 	return { widthPt: heightPt * aspect, heightPt };
 }
