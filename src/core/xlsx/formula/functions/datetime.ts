@@ -205,7 +205,14 @@ export const DATETIME_FUNCTIONS: FunctionSpec[] = [
 		'The number of days between two dates.',
 		2,
 		2,
-		(args) => Math.floor(serialArg(args[0])) - Math.floor(serialArg(args[1])),
+		(args, ctx) => {
+			const end = scalar(args[0]);
+			const start = scalar(args[1]);
+			// Existing cell errors take priority over interpreting either value as a date.
+			if (isError(end)) return end;
+			if (isError(start)) return start;
+			return Math.floor(serialArg(end, ctx.date1904)) - Math.floor(serialArg(start, ctx.date1904));
+		},
 	),
 	spec(
 		'DAYS360',
