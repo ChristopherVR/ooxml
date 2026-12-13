@@ -3209,10 +3209,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Of the assessed constructs, 20 have `edit: unassessed`
       (`src/core/pptx/core/openxml/openxml-coverage*.ts`): add construct-level edit evidence and
       lower the edit ratchet in `openxml-coverage.test.ts`.
-- [ ] **P3** Changing a loaded picture's tile or stretch fields (`tileScaleX`, `fillRectLeft`
-      and the rest) is not saved: a loaded picture keeps its authored `a:blipFill`, and only a new
-      picture or picture fill is written from those fields (`save-picture-fill.ts`). No binding
-      edits them today.
+- [ ] **P3** Existing embedded picture tiles save edited placement through the model, but
+      changing a loaded picture's stretch insets or switching between tile and stretch is not
+      supported. Bindings still lack picture tile and stretch controls.
 - [ ] **P3** PowerPoint's Slide Size dialog has no Number slides from field. The first slide's
       number is read and kept, and `PptxSaveOptions.firstSlideNumber` changes it on save, but no
       binding offers it.

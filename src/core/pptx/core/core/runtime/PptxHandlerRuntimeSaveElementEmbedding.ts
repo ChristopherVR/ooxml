@@ -43,7 +43,11 @@ import {
 import { withSegmentSlideJumpTargets } from './run-slide-jump-targets';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveTextWriter';
 import { shouldWritePictureGeometry } from './save-picture-geometry-gate';
-import { applyNewPictureLayout, type PictureFillSaveContext } from './save-picture-fill';
+import {
+	applyExistingPictureTile,
+	applyNewPictureLayout,
+	type PictureFillSaveContext,
+} from './save-picture-fill';
 import { buildRichCellParagraphs, hasTableCellSource } from './table-cell-rich-xml';
 import { buildCellTextBody, tableCellSegmentsForSave } from './table-cell-segments-xml';
 
@@ -176,6 +180,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		const pictureBlipFill = readPictureBlipFill(shape);
 		this.applyImageCropToBlipFill(pictureBlipFill, el);
+		if (el.rawXml) {
+			applyExistingPictureTile(pictureBlipFill, el, this.pictureFillSaveContext(el, ctx));
+		}
 		const source =
 			el.imageEffects?.backgroundRemoval && el.originalPictureData
 				? this.parseDataUrlToBytes(el.originalPictureData)

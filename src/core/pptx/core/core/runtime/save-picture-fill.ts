@@ -6,8 +6,8 @@
  * The `a:blipFill` itself is built by the shared DrawingML picture-fill
  * writer (`drawingFillXml`, `applyPictureLayout`), which owns the attribute
  * forms and the range checks, and is then turned into this area's XML object
- * form. Loaded pictures and loaded picture fills never come through here:
- * they keep their authored `a:blipFill`.
+ * form. Loaded embedded pictures keep their authored blip and may update
+ * only the placement attributes on an existing tile.
  *
  * @module save-picture-fill
  */
@@ -15,6 +15,7 @@
 import type { DrawingPictureLayout } from '../../../../drawingml/picture-layout';
 import { drawingFillXml } from '../../../../drawingml/write-fill';
 import type { PptxImageLayout, ShapeStyle, XmlObject } from '../../types';
+import { ensureXmlChild, xmlChild, xmlHasChild } from '../../utils/xml-access';
 import { setFillChoice } from './fill-choice-group';
 
 /** What the writers need from the save runtime. */
@@ -165,5 +166,45 @@ export function applyNewPictureLayout(
 		if (built[key] !== undefined) {
 			blipFill[key] = built[key];
 		}
+	}
+}
+
+/** Apply modelled placement edits without replacing the source tile, blip, or crop. */
+export function applyExistingPictureTile(
+	blipFill: XmlObject | undefined,
+	layout: PptxImageLayout,
+	ctx: PictureFillSaveContext,
+): void {
+	if (!blipFill || !xmlHasChild(blipFill, 'a:tile')) return;
+	const blip = xmlChild(blipFill, 'a:blip');
+	const relId = blip?.['@_r:embed'];
+	if (typeof relId !== 'string' || blip?.['@_r:link'] !== undefined) return;
+	const tile = drawingPictureLayout(layout, ctx.emuPerPx)?.tile;
+	if (!tile) return;
+
+	let patch: XmlObject | undefined;
+	try {
+		patch = xmlChild(blipFillXml(relId, { tile }, ctx.parse), 'a:tile');
+	} catch (error) {
+		if (!(error instanceof RangeError)) throw error;
+		ctx.warn(
+			'SAVE_PICTURE_LAYOUT_INVALID',
+			`Picture tile placement could not be written (${error.message}); its original placement was kept.`,
+		);
+		return;
+	}
+	const sourceTile = patch && ensureXmlChild(blipFill, 'a:tile');
+	if (!patch || !sourceTile) return;
+	for (const key of ['@_tx', '@_ty', '@_sx', '@_sy', '@_flip', '@_algn'] as const) {
+		const next = patch[key];
+		if (next === undefined) continue;
+		const before = sourceTile[key];
+		// Preserve the original spelling when the value visible to the
+		// picture parser is unchanged, including strict percentage syntax.
+		const same =
+			key === '@_flip' || key === '@_algn'
+				? before === next
+				: Number.parseInt(String(before), 10) === Number(next);
+		if (!same) sourceTile[key] = next;
 	}
 }
