@@ -123,7 +123,6 @@ test('PR hygiene checks out only its trusted event commit and does not persist c
 	assert.deepEqual(workflow.jobs.label.permissions, {
 		contents: 'read',
 		'pull-requests': 'write',
-		issues: 'write',
 	});
 	for (const [name, job] of Object.entries(workflow.jobs)) {
 		const checkouts = job.steps.filter(({ uses }) => uses?.startsWith('actions/checkout@'));
@@ -133,6 +132,21 @@ test('PR hygiene checks out only its trusted event commit and does not persist c
 			{ ref: '${{ github.sha }}', 'persist-credentials': false },
 			name,
 		);
+	}
+});
+
+test('PR hygiene uses labels provisioned by the separate catalog sync', () => {
+	const catalog = JSON.parse(
+		readFileSync(new URL('../../.github/labels.json', import.meta.url), 'utf8'),
+	);
+	const known = new Set(catalog.map(({ name }) => name));
+	const paths = parse(readFileSync(new URL('../../.github/labeler.yml', import.meta.url), 'utf8'));
+	for (const label of [
+		...Object.keys(paths),
+		'breaking',
+		...['XS', 'S', 'M', 'L', 'XL'].map((size) => 'size: ' + size),
+	]) {
+		assert.ok(known.has(label), label + ' must be provisioned by the Labels workflow');
 	}
 });
 
