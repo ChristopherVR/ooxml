@@ -17,6 +17,9 @@ export function formatWordDate(date: Date, picture: string, locale = 'en-US'): s
 	return formatDatePicture(date, picture, { locale });
 }
 
+// These explicit DATE/TIME designators are empty in Word 16 for the listed result-run locales.
+const WORD_NO_AM_PM_LOCALES = new Set(['de-de', 'es-es', 'fr-fr', 'nl-nl', 'ru-ru']);
+
 /** DATE and TIME results as Word shows them when it updates the field (default pictures included). */
 export function dateFieldResult(
 	name: 'DATE' | 'TIME',
@@ -29,5 +32,6 @@ export function dateFieldResult(
 		locale,
 		monthAfterDay: true,
 		uppercasePeriod: picture !== undefined,
+		omitAmPmDesignator: picture !== undefined && WORD_NO_AM_PM_LOCALES.has(locale.toLowerCase()),
 	});
 }

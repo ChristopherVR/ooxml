@@ -45,3 +45,23 @@ describe('Word date and time fields', () => {
 		);
 	});
 });
+
+it.each(['de-DE', 'es-ES', 'fr-FR', 'nl-NL', 'ru-RU'])(
+	'uses the empty Word day-period label for explicit DATE/TIME pictures in %s',
+	(locale) => {
+		const morning = new Date(2026, 11, 13, 8, 5);
+		const evening = new Date(2026, 11, 13, 20, 5);
+		for (const now of [morning, evening]) {
+			expect(dateFieldResult('TIME', 'TIME \\@ "h:mm am/pm"', now, locale)).toBe('8:05 ');
+			expect(dateFieldResult('DATE', 'DATE \\@ "h:mm AM/PM"', now, locale)).toBe('8:05 ');
+			expect(dateFieldResult('TIME', `TIME \\@ "h:mm 'AM/PM'"`, now, locale)).toBe('8:05 AM/PM');
+		}
+	},
+);
+
+it('leaves the default TIME and non-Word pictures alone', () => {
+	const date = new Date(2026, 11, 13, 20, 5);
+	expect(dateFieldResult('TIME', 'TIME', date, 'fr-FR')).toBe('8:05 pm');
+	expect(dateFieldResult('TIME', 'TIME \\@ "h:mm AM/PM"', date, 'en-GB')).toBe('8:05 PM');
+	expect(formatWordDate(date, 'h:mm AM/PM', 'fr-FR')).toBe('8:05 PM');
+});

@@ -1892,7 +1892,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (through styles and document defaults; a month after a day number takes the contextual
       form, measured for Russian in Word 16), and so do the `\@` pictures of CREATEDATE,
       SAVEDATE, PRINTDATE, date DOCPROPERTY fields and merge fields (a merge's own `locale`
-      option wins), but AM/PM designators stay English and the `w:bidi` and `w:eastAsia`
+      option wins), but most AM/PM designators are not yet localized; explicit DATE/TIME fields in de-DE,
+      es-ES, fr-FR, nl-NL and ru-RU now correctly omit the designation while retaining surrounding
+      picture spaces. The `w:bidi` and `w:eastAsia`
       languages are not consulted (`docx/field-date.ts`, `docx/field-format.ts`,
       `docx/field-date-language.test.ts`).
 - [x] **P2** A list number takes the paragraph mark's run properties only when its paragraph has

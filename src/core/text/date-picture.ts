@@ -20,6 +20,8 @@ export interface DatePictureOptions {
 	monthAfterDay?: boolean;
 	/** Use capital letters for an explicit am/pm designator, as in Word fields. */
 	uppercasePeriod?: boolean;
+	/** A locale whose explicit am/pm and AM/PM designators are empty (keeps picture separators). */
+	omitAmPmDesignator?: boolean;
 }
 
 const TOKENS =
@@ -124,9 +126,11 @@ export function formatDatePicture(
 			case 's':
 				return String(seconds);
 			case 'tt':
-			case 'AM/PM':
 				return hours < 12 ? 'AM' : 'PM';
+			case 'AM/PM':
+				return options.omitAmPmDesignator ? '' : hours < 12 ? 'AM' : 'PM';
 			case 'am/pm':
+				if (options.omitAmPmDesignator) return '';
 				return options.uppercasePeriod ? (hours < 12 ? 'AM' : 'PM') : hours < 12 ? 'am' : 'pm';
 			case 'A/P':
 				return hours < 12 ? 'A' : 'P';
