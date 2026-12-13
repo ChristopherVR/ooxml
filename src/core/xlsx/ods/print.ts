@@ -162,6 +162,8 @@ export class PrintStyles {
 				: 'none';
 		attrs.push(`style:table-centering="${center}"`);
 		const print = ['objects', 'charts', 'drawings', 'zero-values'];
+		if (page.errors && page.errors !== 'displayed')
+			loss.add('The cell error printing setting is not preserved in .ods.');
 		if (page.cellComments === 'asDisplayed') print.push('annotations');
 		else if (page.cellComments === 'atEnd')
 			loss.add('Printing notes at the end of a sheet is not preserved in .ods.');

@@ -257,6 +257,9 @@ export function readPageSetup(
 		if (/^(1|true)$/.test(att(setup, 'useFirstPageNumber') ?? '')) {
 			page.firstPageNumber = numAttr(setup, 'firstPageNumber') ?? 1;
 		}
+		const errors = att(setup, 'errors');
+		if (errors === 'displayed' || errors === 'blank' || errors === 'dash' || errors === 'NA')
+			page.errors = errors;
 		const notes = att(setup, 'cellComments');
 		if (notes === 'none' || notes === 'asDisplayed' || notes === 'atEnd') page.cellComments = notes;
 		const order = att(setup, 'pageOrder');

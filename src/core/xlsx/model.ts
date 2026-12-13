@@ -1007,6 +1007,8 @@ export interface PrintOptions {
 }
 
 export interface PageSetup {
+	/** How cell errors appear on printed output. This does not change cell values. */
+	errors?: 'displayed' | 'blank' | 'dash' | 'NA';
 	/** Legacy cell notes: where they appear when printing. */
 	cellComments?: 'none' | 'asDisplayed' | 'atEnd';
 	firstPageNumber?: number;

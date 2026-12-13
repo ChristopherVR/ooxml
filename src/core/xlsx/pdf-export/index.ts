@@ -418,6 +418,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			const view: PdfCellView = cellView(printValues, index, row, col, cf, {
 				merged,
 				calcPrint: calcProfile,
+				printErrors: !calcProfile,
 				// Excel repeats the fill character of a number format across the printed cell.
 				numberFill: true,
 				...(overlay && { overlay }),

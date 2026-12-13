@@ -87,6 +87,8 @@ export interface CellViewOptions {
 	overlay?: SheetOverlayIndex;
 	/** Calc print conventions and the unformatted value for width-dependent General. */
 	calcPrint?: boolean;
+	/** Apply Excel's printed error display without changing the underlying cell. */
+	printErrors?: boolean;
 	/** Table formatting under direct cell fills, borders and conditional formatting. */
 	tableStyle?: DifferentialStyle;
 	/** Regional settings for number formats (separators, short date, names); en-US when absent. */
@@ -104,11 +106,23 @@ function displayText(
 	calcPrint?: boolean,
 	locale?: NumberFormatLocale,
 	numberFill?: boolean,
+	printErrors?: boolean,
 ): FormattedValue {
 	if (value === null || value === '') return { text: '' };
 	if (typeof value === 'number' && value === 0 && !sheet.view.showZeros) return { text: '' };
 	if (typeof value === 'boolean') return { text: value ? 'TRUE' : 'FALSE' };
-	if (isCellError(value)) return { text: value.error };
+	if (isCellError(value)) {
+		switch (printErrors ? sheet.pageSetup?.errors : undefined) {
+			case 'blank':
+				return { text: '' };
+			case 'dash':
+				return { text: '--' };
+			case 'NA':
+				return { text: '#N/A' };
+			default:
+				return { text: value.error };
+		}
+	}
 	const code = numFmt || style.numFmt || 'General';
 	return formatValue(value, code, {
 		date1904: workbook.date1904,
@@ -180,6 +194,7 @@ export function cellView(
 					options.calcPrint,
 					options.numberLocale,
 					options.numberFill,
+					options.printErrors,
 				);
 	const fontViewResolved = fontView(font, workbook.theme);
 	if (shown.color) fontViewResolved.color = shown.color;

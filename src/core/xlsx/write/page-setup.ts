@@ -25,6 +25,7 @@ function setupXml(sheet: Worksheet, page: PageSetup): string {
 	const pick = (p: PageSetup) => ({
 		firstPageNumber: p.firstPageNumber,
 		cellComments: p.cellComments,
+		errors: p.errors,
 		pageOrder: p.pageOrder,
 		orientation: p.orientation,
 		paperSize: p.paperSize,
@@ -34,6 +35,7 @@ function setupXml(sheet: Worksheet, page: PageSetup): string {
 	});
 	const modelled =
 		page.cellComments !== undefined ||
+		page.errors !== undefined ||
 		page.firstPageNumber !== undefined ||
 		page.pageOrder !== undefined ||
 		fit ||
@@ -41,16 +43,13 @@ function setupXml(sheet: Worksheet, page: PageSetup): string {
 		page.paperSize !== undefined ||
 		page.scale !== undefined;
 	if (!source && !modelled) return '';
-	if (source) {
-		const before = readPageSetup(undefined, source, undefined, fit) ?? {};
-		if (sameModel(pick(before), pick(page))) return snapshotXml(sheet, 'pageSetup') ?? '';
-	}
+	const before = source ? readPageSetup(undefined, source, undefined, fit) : undefined;
+	if (source && sameModel(pick(before ?? {}), pick(page)))
+		return snapshotXml(sheet, 'pageSetup') ?? '';
 	// `fitToWidth`/`fitToHeight` only mean something with `fitToPage`; without it they are kept.
 	const fitValues = fit ? { fitToWidth: page.fitToWidth, fitToHeight: page.fitToHeight } : {};
 	const numbering =
-		page.firstPageNumber !== undefined ||
-		!source ||
-		readPageSetup(undefined, source, undefined, fit)?.firstPageNumber !== undefined
+		page.firstPageNumber !== undefined || !source || before?.firstPageNumber !== undefined
 			? {
 					firstPageNumber: page.firstPageNumber,
 					useFirstPageNumber: page.firstPageNumber !== undefined ? true : undefined,
@@ -59,6 +58,7 @@ function setupXml(sheet: Worksheet, page: PageSetup): string {
 	return `<pageSetup${mergedAttrs(source, {
 		...numbering,
 		cellComments: page.cellComments,
+		...(page.errors !== undefined || before?.errors !== undefined ? { errors: page.errors } : {}),
 		pageOrder: page.pageOrder,
 		paperSize: page.paperSize,
 		scale: page.scale,

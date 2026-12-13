@@ -14,6 +14,7 @@ import { printPageHeaders, type PrintHeaderOptions } from './print-header';
 export interface PageTableOptions {
 	headings?: boolean;
 	gridLines?: boolean;
+	printErrors?: boolean;
 }
 
 /** The cells of one page as an HTML table (shared by printing and Page Layout view). */
@@ -43,6 +44,7 @@ export function pageTable(
 					const tableStyle = tableStyleAt?.(at.row, at.col);
 					const view = cellView(workbook, sheetIndex, at.row, at.col, undefined, {
 						merged: !!merge,
+						...(options.printErrors && { printErrors: true }),
 						...(tableStyle ? { tableStyle } : {}),
 					});
 					let css = cellCss(view);
@@ -78,7 +80,7 @@ export function buildPrintHtml(
 			const top = sheet.printOptions?.verticalCentered
 				? Math.max(0, (layout.contentHeight - (page.height + headings) * layout.scale) / 2)
 				: 0;
-			return `<section class="xve-print-page" data-page="${page.number}" style="position:relative;width:${layout.paperWidth}px;height:${layout.paperHeight}px;padding:${layout.margins.top}in ${layout.margins.right}in ${layout.margins.bottom}in ${layout.margins.left}in">${printPageHeaders(workbook, sheetIndex, layout, page.number, title, headerOptions)}<div class="xve-print-content" style="width:${layout.contentWidth}px;height:${layout.contentHeight}px"><div style="position:absolute;left:${left}px;top:${top}px;transform:scale(${layout.scale});transform-origin:top left">${pageTable(workbook, sheetIndex, page)}</div></div></section>`;
+			return `<section class="xve-print-page" data-page="${page.number}" style="position:relative;width:${layout.paperWidth}px;height:${layout.paperHeight}px;padding:${layout.margins.top}in ${layout.margins.right}in ${layout.margins.bottom}in ${layout.margins.left}in">${printPageHeaders(workbook, sheetIndex, layout, page.number, title, headerOptions)}<div class="xve-print-content" style="width:${layout.contentWidth}px;height:${layout.contentHeight}px"><div style="position:absolute;left:${left}px;top:${top}px;transform:scale(${layout.scale});transform-origin:top left">${pageTable(workbook, sheetIndex, page, { printErrors: true })}</div></div></section>`;
 		})
 		.join('');
 	return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
