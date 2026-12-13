@@ -239,10 +239,13 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	}
 
 	/**
-	 * Lets run formatting (bold, italic, underline, colour, highlight, font, size) be added or removed
-	 * inside a `contentLocked` or `sdtContentLocked` content control. Typing, deleting, splitting a
-	 * paragraph and paragraph properties stay refused. An opt-in departure from the lock, which
-	 * otherwise refuses every change to what the control holds. Default false.
+	 * Lets character formatting be added or removed inside a `contentLocked` or `sdtContentLocked`
+	 * content control, on its text and on the fields, note references and pictures it holds: bold,
+	 * italic, underline, colour, highlight, font, size, character style and the other Font dialog
+	 * effects (small caps, double strikethrough), except hidden text, which stays refused so a locked
+	 * value cannot be made to disappear. Typing, deleting, splitting a paragraph and paragraph
+	 * properties stay refused. An opt-in departure from the lock, which otherwise refuses every change
+	 * to what the control holds. Default false.
 	 */
 	get contentLockAllowsFormatting(): boolean {
 		return this.core.contentLockAllowsFormatting;

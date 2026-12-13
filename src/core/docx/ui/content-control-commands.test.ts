@@ -461,6 +461,28 @@ describe('run formatting inside a content-locked control (contentLockAllowsForma
 		expect(violatesControlLock(state.tr.split(3), state, false, true)).toBe(true);
 	});
 
+	it('refuses hiding or showing text under the option, and lets other Font effects through', () => {
+		const state = inline('contentLocked');
+		const { from, to } = valueSpan(state);
+		const props = (value: Record<string, unknown>) =>
+			schema.marks.runProperties!.create({ props: value });
+		const allows = (tr: Transaction, at = state) => !violatesControlLock(tr, at, false, true);
+		expect(allows(state.tr.addMark(from, to, props({ vanish: true })))).toBe(false);
+		expect(allows(state.tr.addMark(from, to, props({ vanish: false })))).toBe(false);
+		for (const effect of [{ smallCaps: true }, { doubleStrike: true }, { caps: true }])
+			expect(allows(state.tr.addMark(from, to, props(effect))), JSON.stringify(effect)).toBe(true);
+		// Showing text that is hidden is refused too, and so is hiding part of the value.
+		const hidden = EditorState.create({
+			schema,
+			doc: state.tr.addMark(from, to, props({ vanish: true, smallCaps: true })).doc,
+		});
+		const shown = hidden.tr.removeMark(from, to, schema.marks.runProperties!);
+		expect(allows(shown, hidden)).toBe(false);
+		const kept = hidden.tr.addMark(from, to, props({ vanish: true }));
+		expect(allows(kept, hidden)).toBe(true);
+		expect(allows(state.tr.addMark(from + 1, from + 3, props({ vanish: true })))).toBe(false);
+	});
+
 	it('leaves a control without a content lock as it was, with or without the option', () => {
 		for (const lock of [undefined, 'sdtLocked'] as const) {
 			const state = inline(lock);

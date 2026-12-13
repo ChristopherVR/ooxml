@@ -80,8 +80,9 @@ export interface EditorProps {
 	 */
 	highlightEditableControls?: boolean | undefined;
 	/**
-	 * Run formatting (bold, a colour, a font) may be added or removed inside content-locked controls;
-	 * typing, deleting and paragraph changes stay refused. Default false.
+	 * Character formatting (bold, a colour, a font, the Font dialog effects) may be added or removed
+	 * inside content-locked controls, except hidden text; typing, deleting and paragraph changes stay
+	 * refused. Default false.
 	 */
 	contentLockAllowsFormatting?: boolean | undefined;
 	/**
