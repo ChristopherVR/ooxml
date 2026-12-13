@@ -227,3 +227,14 @@ export function resolveSlideSizeSelection(
 		canvas: slideSizeToCanvasPx(size),
 	};
 }
+
+/** Desktop PowerPoint allows PageSetup.FirstSlideNumber in this range. */
+export const MAX_FIRST_SLIDE_NUMBER = 9999;
+
+/** Validate the input without treating a blank, fraction, or exponent as a number. */
+export function parseFirstSlideNumberInput(raw: string): number | undefined {
+	const value = raw.trim();
+	if (!/^\d+$/u.test(value)) return undefined;
+	const number = Number(value);
+	return number <= MAX_FIRST_SLIDE_NUMBER ? number : undefined;
+}

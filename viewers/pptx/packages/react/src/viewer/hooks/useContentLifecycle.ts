@@ -212,6 +212,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 				: null,
 		canvasSize: state.canvasSize,
 		slideSizeEmu: state.slideSizeEmu,
+		firstSlideNumber: state.firstSlideNumber,
 		guides: state.guides,
 		headerFooter: state.headerFooter,
 		presentationProperties: state.presentationProperties,

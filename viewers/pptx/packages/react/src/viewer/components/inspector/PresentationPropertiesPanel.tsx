@@ -25,6 +25,7 @@ import {
 	ThemeSelectorCard,
 	SlideSizeCard,
 } from './PresentationSettingsCards';
+import type { SlideNumberingControl } from './SlideSizeCard';
 import { SlideThemeOverridePanel } from './SlideThemeOverridePanel';
 import { SlideTransitionSection } from './SlideTransitionSection';
 import { TagsSection } from './TagsSection';
@@ -51,6 +52,7 @@ interface PresentationPropertiesPanelProps {
 	onUpdateCanvasSize: (size: CanvasSize) => void;
 	/** The deck's `p:sldSz` in EMU, so the card can name the matching preset. */
 	slideSizeEmu?: SlideSizeEmu | undefined;
+	slideNumbering?: SlideNumberingControl | undefined;
 	onUpdateSlideSize?: (size: SlideSizeEmu, rescaleMode?: SlideSizeRescaleMode) => void;
 	/** Whether any slide has at least one element; gates the rescale prompt. */
 	hasContent: boolean;
@@ -88,6 +90,7 @@ export function PresentationPropertiesPanel({
 	canvasSize,
 	onUpdateCanvasSize,
 	slideSizeEmu,
+	slideNumbering,
 	onUpdateSlideSize,
 	hasContent,
 	notesCanvasSize,
@@ -152,6 +155,7 @@ export function PresentationPropertiesPanel({
 				<SlideSizeCard
 					canvasSize={canvasSize}
 					slideSizeEmu={slideSizeEmu}
+					slideNumbering={slideNumbering}
 					canEdit={canEdit}
 					onUpdate={onUpdateCanvasSize}
 					onUpdateSlideSize={onUpdateSlideSize}

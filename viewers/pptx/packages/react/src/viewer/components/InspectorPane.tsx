@@ -79,6 +79,7 @@ export function InspectorPane(props: InspectorPaneProps): React.ReactElement {
 		replyDraftMentionsByCommentId,
 		onUpdateCanvasSize,
 		slideSizeEmu,
+		slideNumbering,
 		onUpdateSlideSize,
 		onUpdateElementStyle,
 		onUpdateTextStyle,
@@ -238,6 +239,7 @@ export function InspectorPane(props: InspectorPaneProps): React.ReactElement {
 												onUpdateTagCollections={onUpdateTagCollections}
 												onUpdateCanvasSize={onUpdateCanvasSize}
 												slideSizeEmu={slideSizeEmu}
+												slideNumbering={slideNumbering}
 												onUpdateSlideSize={onUpdateSlideSize}
 												hasContent={slides.some((slide) => slide.elements.length > 0)}
 												activeSlide={activeSlide}

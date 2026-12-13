@@ -68,6 +68,8 @@ export interface DeckSaveState {
 	handoutMaster: PptxHandoutMaster | undefined;
 	/** Already-resolved `p:sldSz`; omit to preserve the load-time dimensions. */
 	slideSize?: PptxSlideSize | undefined;
+	/** Starting value for authored slide-number fields. Omit to preserve the file. */
+	firstSlideNumber?: number | undefined;
 	/** Target output format. Omit to keep core's own default (`'pptx'`). */
 	outputFormat?: PptxSaveFormat | undefined;
 	/**
@@ -104,6 +106,7 @@ export function buildDeckSaveOptions(state: DeckSaveState): PptxHandlerSaveOptio
 		notesMaster: state.notesMaster,
 		handoutMaster: state.handoutMaster,
 		slideSize: state.slideSize,
+		...(state.firstSlideNumber === undefined ? {} : { firstSlideNumber: state.firstSlideNumber }),
 		outputFormat: state.outputFormat,
 		renderZoomPreview: typeof document === 'undefined' ? undefined : renderBrowserZoomPreview,
 		pptPassword: state.pptPassword,

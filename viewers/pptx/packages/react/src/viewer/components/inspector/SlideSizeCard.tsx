@@ -7,13 +7,14 @@
  * can render the same descriptor without re-deriving any of it.
  */
 import {
+	parseFirstSlideNumberInput,
 	resolveSlideSizeSelection,
 	slideSizeFromPreset,
 	SLIDE_SIZE_PRESETS,
 	withSlideSizeOrientation,
 } from 'ooxml-ui/pptx';
 import type { SlideSizeEmu, SlideSizeOrientation, SlideSizeRescaleMode } from 'ooxml-ui/pptx';
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 import { useTranslation } from '../../i18n/use-translation';
 import type { CanvasSize } from '../../types';
@@ -24,6 +25,11 @@ import { SlideSizeRescalePrompt } from './SlideSizeRescalePrompt';
 /** Sentinel `<option>` value for a size that matches no preset. */
 const CUSTOM_PRESET_VALUE = '';
 
+export interface SlideNumberingControl {
+	first: number;
+	onCommit: (first: number) => void;
+}
+
 export interface SlideSizeCardProps {
 	canvasSize: CanvasSize;
 	/**
@@ -31,6 +37,7 @@ export interface SlideSizeCardProps {
 	 * case the pixel canvas alone decides the selection.
 	 */
 	slideSizeEmu?: SlideSizeEmu | undefined;
+	slideNumbering?: SlideNumberingControl | undefined;
 	canEdit: boolean;
 	/** Raw W/H pixel edit. */
 	onUpdate: (size: CanvasSize) => void;
@@ -55,6 +62,7 @@ function sizesDiffer(a: SlideSizeEmu, b: SlideSizeEmu): boolean {
 export function SlideSizeCard({
 	canvasSize,
 	slideSizeEmu,
+	slideNumbering,
 	canEdit,
 	onUpdate,
 	onUpdateSlideSize,
@@ -160,8 +168,66 @@ export function SlideSizeCard({
 					))}
 				</div>
 
+				{slideNumbering && (
+					<SlideNumberingField key={slideNumbering.first} {...slideNumbering} canEdit={canEdit} />
+				)}
 				{pendingSize && <SlideSizeRescalePrompt onChoose={handleRescale} />}
 			</div>
+		</div>
+	);
+}
+
+function SlideNumberingField({
+	first,
+	onCommit,
+	canEdit,
+}: SlideNumberingControl & { canEdit: boolean }) {
+	const { t } = useTranslation();
+	const [invalid, setInvalid] = useState(false);
+	const fieldId = useId();
+	const errorId = `${fieldId}-error`;
+	const commit = (input: HTMLInputElement) => {
+		if (input.value === String(first)) {
+			return;
+		}
+		const next = parseFirstSlideNumberInput(input.value);
+		setInvalid(next === undefined);
+		if (next !== undefined) {
+			input.value = String(next);
+			if (next !== first) {
+				onCommit(next);
+			}
+		}
+	};
+
+	return (
+		<div className='flex flex-col gap-1'>
+			<label htmlFor={fieldId} className='text-muted-foreground'>
+				{t('pptx.slideSize.firstSlideNumber')}
+			</label>
+			<input
+				id={fieldId}
+				aria-describedby={invalid ? errorId : undefined}
+				aria-invalid={invalid || undefined}
+				className={INPUT}
+				data-pptx-first-slide-number
+				defaultValue={first}
+				disabled={!canEdit}
+				inputMode='numeric'
+				onBlur={(event) => commit(event.currentTarget)}
+				onChange={() => setInvalid(false)}
+				onKeyDown={(event) => {
+					if (event.key === 'Enter') {
+						event.preventDefault();
+						event.currentTarget.blur();
+					}
+				}}
+			/>
+			{invalid && (
+				<span id={errorId} role='alert' className='text-destructive'>
+					{t('pptx.slideSize.invalidFirstSlideNumber')}
+				</span>
+			)}
 		</div>
 	);
 }

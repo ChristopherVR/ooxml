@@ -61,6 +61,7 @@ export interface UseSerializeInput {
 	 * has typed into the raw inputs.
 	 */
 	slideSizeEmu?: SlideSizeEmu | undefined;
+	firstSlideNumber?: number | undefined;
 	guides: Array<{ id: string; axis: 'h' | 'v'; position: number }>;
 	headerFooter: PptxHeaderFooter;
 	presentationProperties: PptxPresentationProperties;
@@ -158,6 +159,7 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 		masterViewTarget,
 		canvasSize,
 		slideSizeEmu,
+		firstSlideNumber,
 		guides,
 		headerFooter,
 		presentationProperties,
@@ -247,6 +249,7 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 				// the saved `p:sldSz` never moved: passing `slideSize` is the only way a
 				// slide-size edit reaches the file.
 				slideSize: resolveSlideSizeSelection({ current: slideSizeEmu, canvas: canvasSize }).size,
+				firstSlideNumber,
 				headerFooter,
 				presentationProperties,
 				viewProperties,
@@ -276,6 +279,7 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 			templateElementsBySlideId,
 			canvasSize,
 			slideSizeEmu,
+			firstSlideNumber,
 			headerFooter,
 			presentationProperties,
 			viewProperties,

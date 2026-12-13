@@ -1647,6 +1647,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.slideSize.height': 'Height',
 	'pptx.slideSize.presets': 'Preset sizes...',
 	'pptx.slideSize.title': 'Slide Size',
+	'pptx.slideSize.firstSlideNumber': 'Number slides from',
+	'pptx.slideSize.invalidFirstSlideNumber': 'Enter a whole number between 0 and 9999.',
 	'pptx.slideSize.width': 'Width',
 
 	// Slide sorter context menu

@@ -21,6 +21,7 @@ import type {
 } from 'pptx-viewer-core';
 
 import type { CanvasSize, TableCellEditorState, ViewerMode } from '../../types';
+import type { SlideNumberingControl } from './SlideSizeCard';
 
 // ---------------------------------------------------------------------------
 // Inspector tab discriminant
@@ -97,6 +98,7 @@ export interface InspectorPaneProps {
 	onUpdateCanvasSize: (size: CanvasSize) => void;
 	/** The deck's `p:sldSz` in EMU, forwarded to the Slide Size card. */
 	slideSizeEmu?: SlideSizeEmu | undefined;
+	slideNumbering?: SlideNumberingControl | undefined;
 	/**
 	 * Applies a Slide Size preset / orientation pick. `rescaleMode` is set only
 	 * when the user confirmed a Maximize/Ensure Fit prompt for a size change

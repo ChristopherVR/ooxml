@@ -170,6 +170,13 @@ export function ViewerSidePanels(props: ViewerSidePanelsProps) {
 				onSetCanvasSize={s.setCanvasSize}
 				slideSizeEmu={s.slideSizeEmu}
 				onSetSlideSize={handleSetSlideSize}
+				slideNumbering={{
+					first: s.firstSlideNumber ?? 1,
+					onCommit: (first) => {
+						s.setFirstSlideNumber(first);
+						history.markDirty();
+					},
+				}}
 				onMoveLayer={manipulation.handleMoveLayer}
 				onMoveLayerToEdge={manipulation.handleMoveLayerToEdge}
 				onDeleteElement={manipulation.handleDelete}

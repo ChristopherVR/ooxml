@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+	parseFirstSlideNumberInput,
 	SLIDE_SIZE_PRESETS,
 	matchSlideSizePreset,
 	resolveSlideSizeSelection,
@@ -147,5 +148,19 @@ describe('resolveSlideSizeSelection', () => {
 			canvas: { width: 1040, height: 720 },
 		});
 		expect(descriptor.size.type).toBe('A4');
+	});
+});
+
+describe('parseFirstSlideNumberInput', () => {
+	it.each([
+		['0', 0],
+		['1', 1],
+		['9999', 9999],
+		[' 045 ', 45],
+	])('allows %s', (input, expected) => {
+		expect(parseFirstSlideNumberInput(input)).toBe(expected);
+	});
+	it.each(['', '-1', '1.5', '10000', '1e2'])('rejects %j', (input) => {
+		expect(parseFirstSlideNumberInput(input)).toBeUndefined();
 	});
 });

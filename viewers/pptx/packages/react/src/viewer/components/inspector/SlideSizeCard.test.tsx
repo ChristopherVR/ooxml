@@ -136,3 +136,45 @@ describe('slideSizeCard rescale prompt', () => {
 		expect(container.querySelector('[data-testid="pptx-slide-size-rescale-maximize"]')).toBeNull();
 	});
 });
+
+describe('first slide number', () => {
+	it('uses the native slide numbering limits independently of resizing', () => {
+		const onCommit = vi.fn();
+		const onUpdateSlideSize = vi.fn();
+		act(() =>
+			root.render(
+				<SlideSizeCard
+					canvasSize={{ width: 1280, height: 720 }}
+					canEdit
+					onUpdate={() => {}}
+					onUpdateSlideSize={onUpdateSlideSize}
+					slideNumbering={{ first: 7, onCommit }}
+					hasContent
+				/>,
+			),
+		);
+		const field = container.querySelector<HTMLInputElement>('[data-pptx-first-slide-number]');
+		if (!field) {
+			throw new Error('Expected the slide number field');
+		}
+
+		expect(field.value).toBe('7');
+
+		act(() => {
+			field.value = '10000';
+			field.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+		});
+
+		expect(onCommit).not.toHaveBeenCalled();
+		expect(container.querySelector('[role="alert"]')).not.toBeNull();
+
+		act(() => {
+			field.value = '0';
+			field.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+		});
+
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(0);
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+		expect(onUpdateSlideSize).not.toHaveBeenCalled();
+	});
+});

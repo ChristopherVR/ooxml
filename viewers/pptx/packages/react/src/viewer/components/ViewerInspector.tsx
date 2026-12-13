@@ -30,6 +30,7 @@ import { useTranslation } from '../i18n/use-translation';
 import type { CanvasSize, ViewerMode, TableCellEditorState } from '../types';
 import type { InspectorTab } from './inspector/inspector-pane-types';
 import { LiveEditProvider } from './inspector/LiveEditContext';
+import type { SlideNumberingControl } from './inspector/SlideSizeCard';
 import { InspectorPane } from './InspectorPane';
 import { ViewerRegion, useRegionRenderer } from './ViewerRegion';
 
@@ -63,6 +64,7 @@ export interface ViewerInspectorProps {
 	onSetCanvasSize: React.Dispatch<React.SetStateAction<CanvasSize>>;
 	/** The deck's `p:sldSz` in EMU, forwarded to the Slide Size card. */
 	slideSizeEmu?: SlideSizeEmu | undefined;
+	slideNumbering?: SlideNumberingControl | undefined;
 	/** Applies a Slide Size preset / orientation pick (EMU + pixel canvas). */
 	onSetSlideSize?: (size: SlideSizeEmu, rescaleMode?: SlideSizeRescaleMode) => void;
 	onMoveLayer: (direction: string) => void;
@@ -140,6 +142,7 @@ export function ViewerInspector({
 	onApplySelection,
 	onSetCanvasSize,
 	slideSizeEmu,
+	slideNumbering,
 	onSetSlideSize,
 	onMoveLayer,
 	onMoveLayerToEdge,
@@ -297,6 +300,7 @@ export function ViewerInspector({
 					replyDraftMentionsByCommentId={comments.replyDraftMentionsByCommentId}
 					onUpdateCanvasSize={onSetCanvasSize}
 					slideSizeEmu={slideSizeEmu}
+					slideNumbering={slideNumbering}
 					onUpdateSlideSize={onSetSlideSize}
 					editTemplateMode={editTemplateMode}
 					slideMasters={slideMasters}

@@ -133,3 +133,12 @@ describe('the Slide Size card reaches the save call', () => {
 		});
 	});
 });
+
+describe('first slide number', () => {
+	it('passes explicit zero to the save call without relying on the existing native number', async () => {
+		const { handler, seen } = recordingHandler();
+		await serializerFor(handler, { firstSlideNumber: 0 })();
+
+		expect(seen[0]?.firstSlideNumber).toBe(0);
+	});
+});

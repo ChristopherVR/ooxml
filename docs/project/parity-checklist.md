@@ -3216,9 +3216,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** Existing embedded picture tiles save edited placement through the model, but
       changing a loaded picture's stretch insets or switching between tile and stretch is not
       supported. Bindings still lack picture tile and stretch controls.
-- [ ] **P3** PowerPoint's Slide Size dialog has no Number slides from field. The first slide's
-      number is read and kept, and `PptxSaveOptions.firstSlideNumber` changes it on save, but no
-      binding offers it.
+- [ ] **P3** React's Slide Size card edits Number slides from (0 to 9999, as in native
+      PowerPoint). The other bindings read and preserve the setting but do not offer an editor.
 - [ ] **P1** Chart save is not native-certified for every fresh template. New ChartEx parts now
       carry the chart style and colour style parts Office requires (without them Word and PowerPoint
       refuse the file): a fresh PowerPoint deck, Word document and Excel workbook with one chart of

@@ -2120,6 +2120,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 															onRoomReplacedDeck={countDeckReplacement}
 															mediaDataUrls={state.mediaDataUrls}
 															deckSaveState={{
+																firstSlideNumber: state.firstSlideNumber,
 																headerFooter: state.headerFooter,
 																presentationProperties: state.presentationProperties,
 																viewProperties: state.viewProperties,
