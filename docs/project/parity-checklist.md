@@ -1851,6 +1851,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (Ctrl+F11, `w:fldLock`), Unlock (Ctrl+Shift+F11) and Unlink (Ctrl+Shift+F9) work as in Word
       (`docx/computed-fields.ts`, `docx/formula-table.ts`, `docx/layout/body-page-fields.test.ts`,
       `ui/src/docx/field-commands.test.ts`).
+- [x] **P2** Word Count, NUMWORDS and NUMCHARS distinguish typographic spaces from ordinary
+      separators. Thin and narrow no-break spaces count as text; regular no-break space,
+      four-per-em space and ideographic space separate words without contributing to the
+      character count without spaces (`docx/statistic-fields.test.ts`, measured in Word 16).
 - [ ] **P2** Fields an update leaves as saved: INCLUDETEXT, INCLUDEPICTURE, LINK, DDE, DATABASE,
       FILESIZE, TEMPLATE, USERNAME and the other sources outside the document, FILENAME `\p` and
       FILENAME of an unnamed document, DOCVARIABLE with unsupported switches, formulas naming a

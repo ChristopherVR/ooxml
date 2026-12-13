@@ -1,6 +1,7 @@
 import { documentParagraphs } from './cell-blocks';
 import type { Block, DocumentModel } from './model';
 import type { Paragraph } from './model-paragraph';
+import { countCharactersWithoutSpaces, wordCountSeparators } from './word-count-spaces';
 
 export interface DocumentStats {
 	paragraphs: number;
@@ -36,13 +37,13 @@ const EAST_ASIAN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Scri
 
 /**
  * Word's word count of `text` (NUMWORDS, Review > Word Count), as Word 16 counts: what stands
- * between white space is a word, punctuation and lone hyphens included, except a lone en dash,
+ * between Word's separators is a word, punctuation and lone hyphens included, except a lone en dash,
  * em dash or bullet; each East Asian character is a word of its own, and the text around it one
  * word per stretch.
  */
 export function countWordsAsWord(text: string): number {
 	let words = 0;
-	for (const token of text.split(/\s+/u)) {
+	for (const token of text.split(wordCountSeparators)) {
 		if (!token || NOT_A_WORD.test(token)) continue;
 		let stretch = false;
 		for (const char of token)
@@ -62,7 +63,7 @@ export function countWordsAsWord(text: string): number {
  */
 export function fieldStatistics(model: DocumentModel): { words: number; characters: number } {
 	const text = documentParagraphs(model.blocks).map(visibleText).join('\n');
-	return { words: countWordsAsWord(text), characters: [...text.replace(/\s/gu, '')].length };
+	return { words: countWordsAsWord(text), characters: countCharactersWithoutSpaces(text) };
 }
 
 /** Facts for the File > Info page: counts of what the model holds, not layout results. */
@@ -80,7 +81,7 @@ export function documentStats(model: DocumentModel): DocumentStats {
 		paragraphs: paragraphs.length,
 		tables: model.blocks.filter((block) => block.type === 'table').length,
 		sections: model.sections?.length ?? 1,
-		characters: [...text.replace(/\s/g, '')].length,
+		characters: countCharactersWithoutSpaces(text),
 		charactersWithSpaces: [...text].length,
 		comments: model.comments?.length ?? 0,
 		revisions,

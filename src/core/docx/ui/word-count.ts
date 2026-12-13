@@ -1,10 +1,14 @@
 import type { Node } from 'prosemirror-model';
+import { joinTypographicSpacesForCounting } from '../word-count-spaces';
+
+export { countCharactersWithoutSpaces } from '../word-count-spaces';
 
 const segmenters = new Map<string, Intl.Segmenter>();
 const documentCounts = new WeakMap<Node, Map<string, number>>();
 
 /** Unicode-aware word counting; segmentation is provided by the host's ICU data. */
 export function countWords(text: string, locale?: string): number {
+	const words = joinTypographicSpacesForCounting(text);
 	if (typeof Intl.Segmenter === 'function') {
 		const key = locale || '';
 		let segmenter = segmenters.get(key);
@@ -18,11 +22,11 @@ export function countWords(text: string, locale?: string): number {
 			segmenters.set(key, segmenter);
 		}
 		let count = 0;
-		for (const part of segmenter.segment(text)) if (part.isWordLike) count++;
+		for (const part of segmenter.segment(words)) if (part.isWordLike) count++;
 		return count;
 	}
 	// Older engines cannot provide dictionary segmentation for unspaced scripts.
-	return text.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’]*/gu)?.length ?? 0;
+	return words.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’\u2060]*/gu)?.length ?? 0;
 }
 
 /** Immutable editor subtrees retain their counts across typing, selection changes and undo. */

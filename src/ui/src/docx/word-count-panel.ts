@@ -1,5 +1,5 @@
 import type { EditorView } from 'prosemirror-view';
-import { countWords } from 'ooxml-core/docx/ui';
+import { countCharactersWithoutSpaces, countWords } from 'ooxml-core/docx/ui';
 import { localeOf, translate, type EditorLocale } from './localization';
 import { composedWithin } from '../composed';
 
@@ -27,7 +27,7 @@ export function documentCounts(view: EditorView, language?: string): DocumentCou
 	return {
 		words: countWords(text, language),
 		charactersWithSpaces: [...text.replace(/\n/g, '')].length,
-		charactersWithoutSpaces: [...text.replace(/\s/g, '')].length,
+		charactersWithoutSpaces: countCharactersWithoutSpaces(text),
 		paragraphs,
 	};
 }

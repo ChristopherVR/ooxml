@@ -84,6 +84,27 @@ describe('word count', () => {
 		expect(documentCounts(view).words).toBe(1);
 	});
 
+	it('counts thin and narrow no-break spaces as text and keeps other spaces as separators', () => {
+		const view = editor(
+			'Atlas\u202fNorth Eta\u2009South',
+			'Four\u2005Five Six\u3000Seven Num\u00a0Ending',
+		);
+		expect(documentCounts(view)).toEqual({
+			words: 8,
+			charactersWithSpaces: 51,
+			charactersWithoutSpaces: 45,
+			paragraphs: 2,
+		});
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 12)));
+		expect(documentCounts(view)).toEqual({
+			words: 1,
+			charactersWithSpaces: 11,
+			charactersWithoutSpaces: 11,
+			paragraphs: 1,
+		});
+		view.destroy();
+	});
+
 	it('shows the counts in a panel that Escape dismisses', () => {
 		const view = editor('alpha beta');
 		const button = document.createElement('button');
