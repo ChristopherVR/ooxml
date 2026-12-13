@@ -1100,6 +1100,130 @@ const noUncheckedResourceSrc = {
 	},
 };
 
+/** Whether a template literal builds markup: one of its text parts opens or closes an element. */
+function isMarkupTemplate(node) {
+	return node.quasis.some((quasi) => /<\/?[a-zA-Z]/u.test(quasi.value.cooked ?? ''));
+}
+
+const FUNCTION_TYPES = new Set([
+	'FunctionDeclaration',
+	'FunctionExpression',
+	'ArrowFunctionExpression',
+]);
+
+/** Whether `pattern` (a parameter, or part of a destructured one) binds `name`. */
+function bindsName(pattern, name) {
+	if (!pattern) return false;
+	switch (pattern.type) {
+		case 'Identifier':
+			return pattern.name === name;
+		case 'AssignmentPattern':
+			return bindsName(pattern.left, name);
+		case 'RestElement':
+			return bindsName(pattern.argument, name);
+		case 'TSParameterProperty':
+			return bindsName(pattern.parameter, name);
+		case 'ObjectPattern':
+			return pattern.properties.some((p) => bindsName(p.type === 'Property' ? p.value : p, name));
+		case 'ArrayPattern':
+			return pattern.elements.some((element) => bindsName(element, name));
+		default:
+			return false;
+	}
+}
+
+/** Whether `fn` is exported: `export function f`, `export const f = () =>`, `export default`. */
+function isExported(fn) {
+	let node = fn.parent;
+	if (node?.type === 'VariableDeclarator') node = node.parent?.parent;
+	return node?.type === 'ExportNamedDeclaration' || node?.type === 'ExportDefaultDeclaration';
+}
+
+/** The `const` declarator of `name` among a block's own statements, if any. */
+function constDeclarator(body, name) {
+	for (const statement of body) {
+		const declaration =
+			statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+		if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') continue;
+		for (const declarator of declaration.declarations) {
+			if (declarator.id.type === 'Identifier' && declarator.id.name === name) return declarator;
+		}
+	}
+	return undefined;
+}
+
+/**
+ * Whether `node`, written into markup, is a function's parameter passed through unchanged: the
+ * parameter itself, a property of it, a `const` holding one, or either side of `??`, `||`, `?:`
+ * or `+` around one. A call (an escape or a number conversion), arithmetic and literals end it.
+ */
+function passesParameterThrough(node, depth = 0) {
+	if (!node || depth > 6) return false;
+	switch (node.type) {
+		case 'TSAsExpression':
+		case 'TSNonNullExpression':
+		case 'TSSatisfiesExpression':
+		case 'ChainExpression':
+			return passesParameterThrough(node.expression, depth);
+		case 'MemberExpression':
+			return passesParameterThrough(node.object, depth);
+		case 'LogicalExpression':
+			return passesParameterThrough(node.left, depth) || passesParameterThrough(node.right, depth);
+		case 'ConditionalExpression':
+			return (
+				passesParameterThrough(node.consequent, depth) ||
+				passesParameterThrough(node.alternate, depth)
+			);
+		case 'BinaryExpression':
+			return (
+				node.operator === '+' &&
+				(passesParameterThrough(node.left, depth) || passesParameterThrough(node.right, depth))
+			);
+		case 'Identifier':
+			break;
+		default:
+			return false;
+	}
+	for (let scope = node.parent; scope; scope = scope.parent) {
+		if (FUNCTION_TYPES.has(scope.type)) {
+			// A library input: a parameter of a function the module exports (code scanning's
+			// source). An inner function's parameter is the module's own value.
+			if (scope.params.some((param) => bindsName(param, node.name))) return isExported(scope);
+		} else if (scope.type === 'BlockStatement' || scope.type === 'Program') {
+			const declarator = constDeclarator(scope.body, node.name);
+			if (declarator) return passesParameterThrough(declarator.init, depth + 1);
+		}
+	}
+	return false;
+}
+
+const noRawMarkupAttribute = {
+	meta: {
+		type: 'problem',
+		docs: {
+			description:
+				'A parameter written into a markup attribute goes through an escape or a number conversion.',
+		},
+		messages: {
+			raw: "A parameter reaches this markup attribute unchanged, so a caller (a JSON import, a collaborator's edit, a host) can close the attribute and add markup (js/html-constructed-from-input). Convert it where it is written: escapeXmlAttr for text, finiteNumberText (units/finite) for a number.",
+		},
+		schema: [],
+	},
+	create(context) {
+		return {
+			TemplateLiteral(node) {
+				if (node.parent?.type === 'TaggedTemplateExpression' || !isMarkupTemplate(node)) return;
+				node.expressions.forEach((expression, index) => {
+					const before = node.quasis[index]?.value.cooked ?? '';
+					if (!/=["']$/u.test(before)) return;
+					if (passesParameterThrough(expression))
+						context.report({ node: expression, messageId: 'raw' });
+				});
+			},
+		};
+	},
+};
+
 export default {
 	meta: { name: 'security' },
 	rules: {
@@ -1120,5 +1244,6 @@ export default {
 		'no-exponential-regexp': noExponentialRegExp,
 		'no-fs-check-then-use': noFsCheckThenUse,
 		'no-unchecked-resource-src': noUncheckedResourceSrc,
+		'no-raw-markup-attribute': noRawMarkupAttribute,
 	},
 };

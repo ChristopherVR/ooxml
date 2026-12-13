@@ -29,7 +29,8 @@
 		"security/no-wildcard-post-message": "error",
 		"security/no-exponential-regexp": "error",
 		"security/no-adjacent-overlapping-runs": "error",
-		"security/no-unchecked-resource-src": "error"
+		"security/no-unchecked-resource-src": "error",
+		"security/no-raw-markup-attribute": "error"
 	},
 	"ignorePatterns": [
 		"**/dist/**",
@@ -53,7 +54,8 @@
 				"security/no-predictable-temp-path": "off",
 				"security/no-unanchored-trailing-match": "off",
 				"security/no-adjacent-overlapping-runs": "off",
-				"security/no-unchecked-resource-src": "off"
+				"security/no-unchecked-resource-src": "off",
+				"security/no-raw-markup-attribute": "off"
 			}
 		},
 		{

@@ -129,6 +129,11 @@ describe('security lint rules', () => {
 			"import { safeImageSrc } from 'ooxml-ui/pptx'; export const f = (img: HTMLImageElement, el: { imageData?: string }) => { img.src = safeImageSrc(el.imageData) ?? ''; };",
 		],
 		[
+			'no-raw-markup-attribute',
+			'export function svg(width: number) { const w = Number.isFinite(width) ? width : 0; return `<svg width="${w}"/>`; }',
+			'import { finiteNumberText } from \'./finite\'; export function svg(width: number) { return `<svg width="${finiteNumberText(width)}"/>`; }',
+		],
+		[
 			'no-super-linear-backtracking',
 			'export const f = (x: string) => /r="(\\w*?)(\\d+)"/.test(x);',
 			'export const f = (x: string) => /r="([A-Z]*)(\\d+)"/.test(x);',
@@ -154,6 +159,20 @@ describe('security lint rules', () => {
 			),
 			['no-unchecked-resource-src'],
 		);
+	});
+
+	it('no-raw-markup-attribute follows exported parameters only, into attributes only', () => {
+		// A property of a parameter, through `??`, is still the caller's value.
+		assert.deepEqual(
+			findings(
+				'export const f = (def: { id?: string }) => `<g id="${def.id ?? \'x\'}">${def.id}</g>`;',
+			),
+			['no-raw-markup-attribute'],
+		);
+		// A module's own helper, arithmetic and text content are not reported.
+		assert.deepEqual(findings('const f = (w: number) => `<svg width="${w}"/>`;'), []);
+		assert.deepEqual(findings('export const f = (w: number) => `<svg width="${w * 2}"/>`;'), []);
+		assert.deepEqual(findings('export const f = (w: string) => `<p>${w}</p>`;'), []);
 	});
 
 	it('no-fs-check-then-use ignores a different path, another function and a test file', () => {

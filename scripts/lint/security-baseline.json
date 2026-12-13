@@ -1,4 +1,25 @@
 {
+	"samples/generators/docx/kit/drawing.ts": {
+		"security(no-raw-markup-attribute)": 9
+	},
+	"samples/generators/docx/kit/parts.ts": {
+		"security(no-raw-markup-attribute)": 4
+	},
+	"samples/generators/docx/kit/styles.ts": {
+		"security(no-raw-markup-attribute)": 18
+	},
+	"samples/generators/pptx/kit/xml.ts": {
+		"security(no-raw-markup-attribute)": 13
+	},
+	"samples/generators/visio/lib/parts.ts": {
+		"security(no-raw-markup-attribute)": 3
+	},
+	"samples/generators/visio/lib/theme.ts": {
+		"security(no-raw-markup-attribute)": 5
+	},
+	"samples/generators/xlsx/lib/chart.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
 	"scripts/checks/check-area-entry-imports.mjs": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
@@ -35,20 +56,68 @@
 	"scripts/release/release-plan.mjs": {
 		"security(no-prototype-polluting-assignment)": 2
 	},
+	"scripts/release/release-showcase.mjs": {
+		"security(no-raw-markup-attribute)": 1
+	},
 	"scripts/suite/build-pwa.mjs": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
 	"scripts/suite/onedrive-live-roundtrip.mjs": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
+	"site/apps.js": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/chart/built-in-text-style.ts": {
+		"security(no-raw-markup-attribute)": 2
+	},
+	"src/core/chart/color-style.ts": {
+		"security(no-raw-markup-attribute)": 2
+	},
 	"src/core/chart/number-format-pattern.ts": {
 		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/chart/render/chart-3d-pie.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/chart/render/chart-3d-scene.ts": {
+		"security(no-raw-markup-attribute)": 2
+	},
+	"src/core/chart/render/chart-svg-appearance.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/chart/render/chart-svg-funnel.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/chart/render/chart-svg-region-map.ts": {
+		"security(no-raw-markup-attribute)": 5
+	},
+	"src/core/chart/render/chart-svg-util.ts": {
+		"security(no-raw-markup-attribute)": 3
+	},
+	"src/core/crypto/encryption-info-write.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/docx/__fixtures__/cell-floats/cases.ts": {
+		"security(no-raw-markup-attribute)": 5
 	},
 	"src/core/docx/clipboard/css.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
 	"src/core/docx/clipboard/html-tokens.ts": {
 		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/docx/content-controls/test-fixture.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/docx/mail-merge/test-fixture.ts": {
+		"security(no-raw-markup-attribute)": 2
+	},
+	"src/core/docx/page-pattern.ts": {
+		"security(no-raw-markup-attribute)": 2
+	},
+	"src/core/docx/pdf-import/package-extras.ts": {
+		"security(no-raw-markup-attribute)": 3
 	},
 	"src/core/docx/ui/ink-clipboard.ts": {
 		"regexp(no-super-linear-backtracking)": 4
@@ -59,11 +128,32 @@
 	"src/core/docx/vml-ink.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
+	"src/core/docx/word-spacing-docs.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/docx/write-drawing-payload.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
 	"src/core/drawingml/inkml/path.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
+	"src/core/drawingml/shape-path-gradient.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
 	"src/core/email/css-values.ts": {
 		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/opc/__fixtures__/vba-packages.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/opc/package.ts": {
+		"security(no-raw-markup-attribute)": 3
+	},
+	"src/core/opc/signature/sign/office-objects.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/pptx/converter/svg-rich-elements.ts": {
+		"security(no-raw-markup-attribute)": 5
 	},
 	"src/core/pptx/core/core/runtime/chart-element-format-deck.test-util.ts": {
 		"regexp(no-super-linear-backtracking)": 1
@@ -71,17 +161,98 @@
 	"src/core/pptx/core/core/runtime/sp-tree-document-order-scan.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
+	"src/core/pptx/core/ppt/pptx/package-writer-parts.ts": {
+		"security(no-raw-markup-attribute)": 4
+	},
+	"src/core/pptx/core/ppt/pptx/shape-writer-context.ts": {
+		"security(no-raw-markup-attribute)": 4
+	},
+	"src/core/pptx/core/ppt/writer/metro-blob-model3d.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
 	"src/core/scripts/pptx/update-smartart-allowlist.ts": {
 		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/visio/collab/compose-lists.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/visio/collab/package.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/visio/data-graphic-instance.ts": {
+		"security(no-raw-markup-attribute)": 2
+	},
+	"src/core/visio/data-graphic-masters.ts": {
+		"security(no-raw-markup-attribute)": 3
+	},
+	"src/core/visio/edit-page-create.ts": {
+		"security(no-raw-markup-attribute)": 1
 	},
 	"src/core/visio/edit-page-rename.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
+	"src/core/visio/stencil-master-part.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/visio/test-fixtures.ts": {
+		"security(no-raw-markup-attribute)": 9
+	},
+	"src/core/visio/theme-fixtures.ts": {
+		"security(no-raw-markup-attribute)": 2
+	},
+	"src/core/visio/theme-write.ts": {
+		"security(no-raw-markup-attribute)": 3
+	},
 	"src/core/xlsx/formula/functions/complex.ts": {
 		"regexp(no-super-linear-backtracking)": 4
 	},
+	"src/core/xlsx/ods/write.ts": {
+		"security(no-raw-markup-attribute)": 2
+	},
+	"src/core/xlsx/pivot/cache-xml.ts": {
+		"security(no-raw-markup-attribute)": 4
+	},
+	"src/core/xlsx/slicer/frame.ts": {
+		"security(no-raw-markup-attribute)": 2
+	},
+	"src/core/xlsx/slicer/table-filter.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/xlsx/slicer/write-xml.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/xlsx/ui/grid/cell-paint.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/xlsx/ui/ribbon/tabs/theme-effects.ts": {
+		"security(no-raw-markup-attribute)": 2
+	},
+	"src/core/xlsx/word-art.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
 	"src/core/xlsx/write/chart-copy.ts": {
 		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/xlsx/write/chart-ex.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/xlsx/write/local-object.ts": {
+		"security(no-raw-markup-attribute)": 3
+	},
+	"src/core/xlsx/write/sheet-props.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/xlsx/write/smart-art.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/xlsx/write/style-xml.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/core/xlsx/write/tables.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/ui/src/chart/gallery-tiles.ts": {
+		"security(no-raw-markup-attribute)": 4
 	},
 	"src/ui/src/docx/field-update.ts": {
 		"regexp(no-super-linear-backtracking)": 1
@@ -107,14 +278,30 @@
 	"src/ui/src/pptx/export/pdf-vector-svg.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
+	"src/ui/src/pptx/render/chart-format/chart-format-effects-svg.ts": {
+		"security(no-raw-markup-attribute)": 3
+	},
+	"src/ui/src/pptx/render/ribbon-galleries/gallery-preview-svg.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
 	"src/ui/src/pptx/render/ribbon-galleries/table-style-tile-svg.ts": {
-		"regexp(no-super-linear-backtracking)": 1
+		"regexp(no-super-linear-backtracking)": 1,
+		"security(no-raw-markup-attribute)": 2
 	},
 	"src/ui/src/pptx/render/text-warp-outline-webfont-fetch.ts": {
 		"regexp(no-super-linear-backtracking)": 2
 	},
+	"src/ui/src/ribbon/color-preview.ts": {
+		"security(no-raw-markup-attribute)": 1
+	},
+	"src/ui/src/smartart/tiles.ts": {
+		"security(no-raw-markup-attribute)": 2
+	},
 	"viewers/docx/scripts/check-pptx-bundle.mjs": {
 		"regexp(no-super-linear-backtracking)": 1
+	},
+	"viewers/office-suite/src/ai/chat.js": {
+		"security(no-raw-markup-attribute)": 12
 	},
 	"viewers/office-suite/src/ai/markdown.js": {
 		"regexp(no-super-linear-backtracking)": 1
