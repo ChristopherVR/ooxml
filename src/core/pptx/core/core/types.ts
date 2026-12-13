@@ -53,6 +53,8 @@ export interface PptxHandlerLoadOptions {
 	/** A recovery snapshot may omit content carried only by the original source. */
 	recoveryCopy?: boolean | undefined;
 	eagerDecodeImages?: boolean | undefined;
+	/** Use reproducible data URLs for decoded package pictures instead of page-local blob URLs. */
+	preferDataUrls?: boolean | undefined;
 	/**
 	 * Parse only these slides: zero-based positions in `p:sldIdLst` (deck order), as
 	 * `PptxExportOptions.slideIndices` names slides. For a host that draws a few slides, such as a

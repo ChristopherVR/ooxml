@@ -37,7 +37,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const url = pictureUrl(
 			new Uint8Array(bytes),
 			mimeType,
-			CAN_USE_BLOB_URLS && !requiresBase64DataUrl(mimeType)
+			CAN_USE_BLOB_URLS && !this.preferDataUrls && !requiresBase64DataUrl(mimeType)
 				? (blob) => URL.createObjectURL(blob)
 				: null,
 		);
