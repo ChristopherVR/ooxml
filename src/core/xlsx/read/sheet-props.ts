@@ -257,6 +257,8 @@ export function readPageSetup(
 		if (/^(1|true)$/.test(att(setup, 'useFirstPageNumber') ?? '')) {
 			page.firstPageNumber = numAttr(setup, 'firstPageNumber') ?? 1;
 		}
+		const notes = att(setup, 'cellComments');
+		if (notes === 'none' || notes === 'asDisplayed' || notes === 'atEnd') page.cellComments = notes;
 		const order = att(setup, 'pageOrder');
 		if (order === 'downThenOver' || order === 'overThenDown') page.pageOrder = order;
 		const orientation = att(setup, 'orientation');

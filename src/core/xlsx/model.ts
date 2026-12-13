@@ -1002,6 +1002,8 @@ export interface PrintOptions {
 }
 
 export interface PageSetup {
+	/** Legacy cell notes: where they appear when printing. */
+	cellComments?: 'none' | 'asDisplayed' | 'atEnd';
 	firstPageNumber?: number;
 	pageOrder?: 'downThenOver' | 'overThenDown';
 	orientation?: 'portrait' | 'landscape';

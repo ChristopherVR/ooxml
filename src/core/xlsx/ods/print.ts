@@ -51,6 +51,7 @@ function readLayout(
 	if (center === 'horizontal' || center === 'both') options.horizontalCentered = true;
 	if (center === 'vertical' || center === 'both') options.verticalCentered = true;
 	const print = attr(props, NS.style, 'print')?.split(/\s+/);
+	if (print?.includes('annotations')) page.cellComments = 'asDisplayed';
 	if (print?.includes('grid')) options.gridLines = true;
 	if (print?.includes('headers')) options.headings = true;
 }
@@ -128,6 +129,9 @@ export class PrintStyles {
 				: 'none';
 		attrs.push(`style:table-centering="${center}"`);
 		const print = ['objects', 'charts', 'drawings', 'zero-values'];
+		if (page.cellComments === 'asDisplayed') print.push('annotations');
+		else if (page.cellComments === 'atEnd')
+			loss.add('Printing notes at the end of a sheet is not preserved in .ods.');
 		if (opts.gridLines) print.push('grid');
 		if (opts.headings) print.push('headers');
 		attrs.push(`style:print="${print.join(' ')}"`);

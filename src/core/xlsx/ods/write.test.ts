@@ -346,3 +346,30 @@ describe('Excel-authored ODS pictures', () => {
 		},
 	);
 });
+
+describe('ODS print notes', () => {
+	it('keeps annotations-enabled printing through ODS and XLSX', async () => {
+		const book = createWorkbook();
+		book.sheets[0]!.pageSetup = { cellComments: 'asDisplayed' };
+		const ods = await saveOds(book);
+		const zip = await JSZip.loadAsync(ods);
+		expect(await zip.file('styles.xml')!.async('string')).toMatch(
+			/style:print="[^"]*\bannotations\b/,
+		);
+		const fromOds = await loadOds(ods);
+		expect(fromOds.sheets[0]!.pageSetup?.cellComments).toBe('asDisplayed');
+		const fromXlsx = await loadXlsx(await saveXlsx(fromOds));
+		expect(fromXlsx.sheets[0]!.pageSetup?.cellComments).toBe('asDisplayed');
+	});
+
+	it('warns rather than silently changing end-of-sheet notes to in-place printing', async () => {
+		const book = createWorkbook();
+		book.sheets[0]!.pageSetup = { cellComments: 'atEnd' };
+		const fromXlsx = await loadXlsx(await saveXlsx(book));
+		expect(fromXlsx.sheets[0]!.pageSetup?.cellComments).toBe('atEnd');
+		let lost: string[] = [];
+		const ods = await saveOds(fromXlsx, { onLoss: (messages) => (lost = messages) });
+		expect(lost).toContain('Printing notes at the end of a sheet is not preserved in .ods.');
+		expect((await loadOds(ods)).sheets[0]!.pageSetup?.cellComments).toBeUndefined();
+	});
+});
