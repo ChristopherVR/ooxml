@@ -233,6 +233,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			type: 'group',
 			id: baseId,
 			name: grpElementName || undefined,
+			altText: typeof grpCNvPr?.['@_descr'] === 'string' ? grpCNvPr['@_descr'] : undefined,
+			title: typeof grpCNvPr?.['@_title'] === 'string' ? grpCNvPr['@_title'] : undefined,
 			x: parentX,
 			y: parentY,
 			width: parentW || Math.max(...children.map((c) => c.x + c.width)),

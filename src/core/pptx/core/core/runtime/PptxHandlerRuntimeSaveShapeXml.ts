@@ -169,16 +169,18 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		ownEmuOverride?: GroupOwnEmuOverride,
 		enclosing?: GroupChildSpaceOwner,
 	): XmlObject | null {
+		const nonVisual = buildGroupNonVisualXml(
+			group.rawXml,
+			group.name,
+			this.groupFallbackName(group),
+			group.shapeId,
+			group,
+		);
 		// If the group still has rawXml and children haven't changed, reuse it
 		if (group.rawXml && group.children.length === 0) {
 			return {
 				...group.rawXml,
-				'p:nvGrpSpPr': buildGroupNonVisualXml(
-					group.rawXml,
-					group.name,
-					this.groupFallbackName(group),
-					group.shapeId,
-				),
+				'p:nvGrpSpPr': nonVisual,
 			};
 		}
 
@@ -201,12 +203,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const childSpace: GroupChildSpaceOwner = childSpaceOwnerOf(group, ancestorScaleOf(enclosing));
 
 		const grpXml: XmlObject = {
-			'p:nvGrpSpPr': buildGroupNonVisualXml(
-				rawGroupXml,
-				group.name,
-				this.groupFallbackName(group),
-				group.shapeId,
-			),
+			'p:nvGrpSpPr': nonVisual,
 			'p:grpSpPr': buildGroupPropertiesXml(rawGroupXml, xfrm),
 		};
 		const rawExtLst = rawGroupXml?.['p:extLst'];

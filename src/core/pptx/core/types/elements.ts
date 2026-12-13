@@ -53,12 +53,8 @@ export interface PptxAccessibilityProperties {
 
 /**
  * Accessibility description/title from `p:cNvPr/@descr` / `@title` on a
- * plain shape, text box or connector (`p:sp` / `p:cxnSp`). The same pair of
- * attributes already round-trips for a graphic frame (see
- * {@link TablePptxElement.altText}) and, `descr` only, for a picture
- * ({@link PptxImageProperties.altText}); this mixin extends it to the three
- * element kinds whose PowerPoint Alt Text pane data was previously dropped
- * on load because neither field existed on the model.
+ * plain shape, text box, connector or group. Graphic frames also carry the
+ * same pair of attributes (see {@link TablePptxElement.altText}).
  */
 export interface PptxNonVisualDescription {
 	/** `p:cNvPr/@descr`. */
@@ -537,7 +533,7 @@ export interface MediaPptxElement extends PptxElementBase {
  * // => satisfies GroupPptxElement
  * ```
  */
-export interface GroupPptxElement extends PptxElementBase {
+export interface GroupPptxElement extends PptxElementBase, PptxNonVisualDescription {
 	type: 'group';
 	/** Child elements contained within this group. */
 	children: PptxElement[];

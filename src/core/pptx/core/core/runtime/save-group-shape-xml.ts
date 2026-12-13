@@ -19,7 +19,7 @@
  *    so a group that came from the file keeps its original non-visual
  *    properties and its original `p:grpSpPr` (fill, effects, locks).
  */
-import type { PptxElement, XmlObject } from '../../types';
+import type { PptxElement, PptxNonVisualDescription, XmlObject } from '../../types';
 import { assignOrderedXmlChildren } from './ordered-xml-children';
 
 // Transform-building helpers (`a:xfrm`, `a:chOff`/`a:chExt`, and each
@@ -145,23 +145,18 @@ export function cloneXmlNode(node: XmlObject): XmlObject {
  * `modelName` is the group's user-visible name. A defined value wins over the
  * original markup so a Selection Pane rename persists (groups return from the
  * element writer before `applyNameToCnvPr` runs, so the name has to be applied
- * here); `undefined` means "no opinion" and keeps whatever the file had.
+ * here). For the name and accessibility text, `undefined` preserves the file's
+ * value; an empty accessibility string clears that optional attribute.
  */
 export function buildGroupNonVisualXml(
 	rawGroupXml: XmlObject | undefined,
 	modelName: string | undefined,
 	fallbackName: string,
 	modelShapeId?: string,
+	description: PptxNonVisualDescription = {},
 ): XmlObject {
 	const rawNv = rawGroupXml?.['p:nvGrpSpPr'] as XmlObject | undefined;
-	if (!rawNv) {
-		return {
-			'p:cNvPr': { '@_id': modelShapeId ?? '0', '@_name': modelName ?? fallbackName },
-			'p:cNvGrpSpPr': {},
-			'p:nvPr': {},
-		};
-	}
-	const nv = cloneXmlNode(rawNv);
+	const nv = rawNv ? cloneXmlNode(rawNv) : {};
 	const cNvPr = (nv['p:cNvPr'] as XmlObject | undefined) ?? {};
 	if (modelShapeId !== undefined) {
 		cNvPr['@_id'] = modelShapeId;
@@ -173,6 +168,13 @@ export function buildGroupNonVisualXml(
 		cNvPr['@_name'] = modelName;
 	} else if (typeof cNvPr['@_name'] !== 'string') {
 		cNvPr['@_name'] = fallbackName;
+	}
+	for (const [attribute, value] of [
+		['@_descr', description.altText],
+		['@_title', description.title],
+	] as const) {
+		if (value === '') delete cNvPr[attribute];
+		else if (value !== undefined) cNvPr[attribute] = value;
 	}
 	nv['p:cNvPr'] = cNvPr;
 	nv['p:cNvGrpSpPr'] ??= {};
