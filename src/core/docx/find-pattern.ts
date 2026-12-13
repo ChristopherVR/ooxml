@@ -39,10 +39,14 @@ const PUNCTUATION_SKIP = '\\p{P}';
 const SOFT_HYPHEN_SKIP = '\\u00AD';
 const SOFT_HYPHEN = '­';
 
+const WORD_WHITE_SPACE = '[ \\t\\u00a0]';
+
 interface Atom {
 	readonly source: string;
 	/** The character a plain (not coded) atom searches for. */
 	readonly literal?: string;
+	/** Whether the atom matches a fixed or variable portion of a Word white-space run. */
+	readonly space?: 'fixed' | 'run';
 }
 
 /** The atoms of a plain search: literal characters and Find codes. */
@@ -55,12 +59,22 @@ function literalAtoms(query: string): Atom[] {
 			const code = String.fromCodePoint(query.codePointAt(index) ?? 0);
 			if (!query.charAt(index)) throw new FindPatternError('The search code ^ ends the pattern');
 			index += code.length;
-			atoms.push({ source: findCodeSource(code) });
+			if (code === 'w') {
+				atoms.push({ source: WORD_WHITE_SPACE, space: 'run' });
+			} else {
+				const source = findCodeSource(code);
+				atoms.push(/^[st]$/i.test(code) ? { source, space: 'fixed' } : { source });
+			}
 		} else if (char === SOFT_HYPHEN) {
 			// A typed soft hyphen is not searched for; Find for an optional hyphen uses ^-.
 			continue;
 		} else {
-			atoms.push({ source: escapeFindChar(char), literal: char });
+			const source = escapeFindChar(char);
+			atoms.push(
+				/^[ \t\u00a0]$/u.test(char)
+					? { source, literal: char, space: 'fixed' }
+					: { source, literal: char },
+			);
 		}
 	}
 	return atoms;
@@ -72,6 +86,59 @@ function ignored(atom: Atom, options: FindOptions): boolean {
 	if (char === undefined) return false;
 	if (options.ignoreWhitespace && /^[^\S\r\v\f]$/u.test(char)) return true;
 	return Boolean(options.ignorePunctuation) && /^\p{P}$/u.test(char);
+}
+
+/** Match one maximal run, optionally constrained by literal spaces, tabs or nonbreaking spaces.
+ * Between two ^w codes, consume up to the first eligible separator; choosing a later one cannot
+ * make more space available for the remaining codes. This avoids retrying every way to split a run.
+ */
+function whiteSpaceRunSource(literals: readonly string[]): string {
+	if (literals.slice(1, -1).some((part) => !part)) return '(?!)';
+	const inner = literals
+		.slice(1, -1)
+		.map((part) => WORD_WHITE_SPACE + '(?:(?!' + part + ')' + WORD_WHITE_SPACE + ')*' + part);
+	const prefix = literals[0] ?? '';
+	const suffix = literals.at(-1) ?? '';
+	return (
+		'(?<!' +
+		WORD_WHITE_SPACE +
+		')' +
+		prefix +
+		inner.join('') +
+		WORD_WHITE_SPACE +
+		'+' +
+		suffix +
+		'(?!' +
+		WORD_WHITE_SPACE +
+		')'
+	);
+}
+
+function plainAtomSources(atoms: readonly Atom[]): string[] {
+	if (!atoms.some((atom) => atom.space === 'run')) return atoms.map((atom) => atom.source);
+	const sources: string[] = [];
+	let whitespace: Atom[] = [];
+	const flush = () => {
+		if (!whitespace.length) return;
+		const runs = [''];
+		for (const atom of whitespace) {
+			if (atom.space === 'run') runs.push('');
+			else runs[runs.length - 1] += atom.source;
+		}
+		if (runs.length > 1) sources.push(whiteSpaceRunSource(runs));
+		else sources.push(...whitespace.map((atom) => atom.source));
+		whitespace = [];
+	};
+	for (const atom of atoms) {
+		if (atom.space) {
+			whitespace.push(atom);
+		} else {
+			flush();
+			sources.push(atom.source);
+		}
+	}
+	flush();
+	return sources;
 }
 
 /**
@@ -92,7 +159,7 @@ export function compileFindPattern(query: string, options: FindOptions = {}): Fi
 	if (options.ignoreWhitespace) skips.push(WHITE_SPACE_SKIP);
 	if (options.ignorePunctuation) skips.push(PUNCTUATION_SKIP);
 	const between = `(?:${skips.join('|')})*`;
-	const body = atoms.map((atom) => atom.source).join(between);
+	const body = plainAtomSources(atoms).join(between);
 	const before = options.wholeWords || options.matchPrefix ? `(?<![${WORD_CHARACTERS}])` : '';
 	const after = options.wholeWords || options.matchSuffix ? `(?![${WORD_CHARACTERS}])` : '';
 	return { expression: new RegExp(before + body + after, flags), groupCount: 0 };

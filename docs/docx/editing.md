@@ -17,7 +17,8 @@ through matches. **Match case** controls case sensitivity. **More >>** shows the
 characters** and **Ignore white-space characters**. **Special characters** inserts
 Word's codes (such as `^p` for a paragraph mark, `^t` for a tab, or `^?` for any
 character) into the focused field. Escape closes the panel and returns focus to the
-document.
+document. In a plain search, White Space (`^w`) matches a run of spaces, nonbreaking spaces
+and tabs. It is not available with **Use wildcards**.
 
 Wildcards follow Word's syntax (`?`, `*`, `@`, `<`, `>`, `[abc]`, `[a-z]`, `[!x]`,
 `{n,m}`, `( )` groups and `\` escapes). With wildcards on, the whole-word, prefix,

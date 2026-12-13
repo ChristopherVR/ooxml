@@ -103,6 +103,36 @@ describe('findMatches: Find codes', () => {
 		expect(found('a\rb', 'a^?b')).toEqual([]);
 	});
 
+	it('matches complete Word white-space runs without crossing a break', () => {
+		const paragraphs = [
+			'a b',
+			'a   b',
+			'a\tb',
+			'a \t b',
+			'a\u00a0b',
+			'a\u2009b',
+			'a\vb',
+			'a\fb',
+			'ab',
+			'a\rb',
+		];
+		const text = paragraphs.join('\r');
+		expect(found(text, 'a^wb')).toEqual(paragraphs.slice(0, 5));
+		expect(found(text, '^w')).toEqual([' ', '   ', '\t', ' \t ', '\u00a0']);
+		expect(found(text, 'a^w b')).toEqual(['a   b', 'a \t b']);
+		expect(found(text, 'a ^wb')).toEqual(['a   b', 'a \t b']);
+		expect(found('a \tb\ra\t b\ra \u00a0b', 'a^w^tb')).toEqual(['a \tb']);
+		expect(found('a \tb\ra\t b\ra \u00a0b', 'a^w^sb')).toEqual(['a \u00a0b']);
+	});
+
+	it('matches multiple separated white-space codes like Word', () => {
+		expect(found('a  b\ra   b\ra    b', 'a^w ^wb')).toEqual(['a   b', 'a    b']);
+		expect(found('a   b', 'a^w^wb')).toEqual([]);
+		expect(found('a b   c', 'a^wb^wc')).toEqual(['a b   c']);
+		expect(() => wild('a b', 'a^wb')).toThrow(FindPatternError);
+		expect(() => found('a b', 'a^Wb')).toThrow(FindPatternError);
+	});
+
 	it('matches a surrogate pair as one character', () => {
 		expect(found('a😀b', 'a^?b')).toEqual(['a😀b']);
 	});
