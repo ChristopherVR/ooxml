@@ -155,6 +155,34 @@ test('label synchronization uses its API token without persisting checkout crede
 	assert.equal(checkout?.with?.['persist-credentials'], false);
 });
 
+test('release separates repository writes, signing, npm publication and Pages dispatch', () => {
+	const release = parse(
+		readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8'),
+	);
+	assert.deepEqual(release.permissions, { contents: 'read' });
+	const writers = {};
+	for (const [name, job] of Object.entries(release.jobs)) {
+		const permissions = job.permissions ?? release.permissions;
+		assert.equal(typeof permissions, 'object', name);
+		if (Object.values(permissions).includes('write')) writers[name] = permissions;
+		for (const step of job.steps ?? []) {
+			if (step.uses?.startsWith('actions/checkout@')) {
+				assert.equal(step.with?.['persist-credentials'], false, name);
+			}
+		}
+	}
+	assert.deepEqual(writers, {
+		release: { contents: 'write' },
+		publish: { contents: 'read', 'id-token': 'write' },
+		'sign-release': { contents: 'read', 'id-token': 'write' },
+		'attach-release-assets': { contents: 'write' },
+		'refresh-release-pages': { actions: 'write' },
+	});
+	assert.equal(release.jobs.publish.environment, 'npm');
+	assert.equal(release.jobs['sign-release'].environment, undefined);
+	assert.ok(release.jobs['attach-release-assets'].needs.includes('sign-release'));
+});
+
 test('release retention confines authentication to gh and does not use package caches', () => {
 	const retention = parse(
 		readFileSync(new URL('../../.github/workflows/prune-releases.yml', import.meta.url), 'utf8'),
