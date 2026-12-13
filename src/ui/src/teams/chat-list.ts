@@ -157,22 +157,26 @@ export class OfficeUiChatList extends TeamsElement {
 		const byId = new Map(this.messages.map((m) => [m.id, m]));
 		const rows: TemplateResult[] = [];
 		let previous: ChatMessage | undefined;
+		let previousDay: string | undefined;
 		for (const m of this.messages) {
 			if (m.system && !m.deleted) {
 				rows.push(html`<div class="system" data-message-id=${m.id} tabindex="-1">${m.text}</div>`);
 				previous = undefined;
+				previousDay = undefined;
 				continue;
 			}
-			if (!previous || dayLabel(previous.ts, now, this.locale) !== dayLabel(m.ts, now, this.locale))
-				rows.push(html`<div class="day"><span>${dayLabel(m.ts, now, this.locale)}</span></div>`);
+			const day = dayLabel(m.ts, now, this.locale);
+			const sameDay = previousDay === day;
+			if (!sameDay) rows.push(html`<div class="day"><span>${day}</span></div>`);
 			const grouped =
 				previous !== undefined &&
 				previous.authorId === m.authorId &&
 				m.ts - previous.ts < GROUP_MS &&
 				!m.replyTo &&
-				dayLabel(previous.ts, now, this.locale) === dayLabel(m.ts, now, this.locale);
+				sameDay;
 			rows.push(this.message(m, grouped, byId.get(m.replyTo ?? '')));
 			previous = m;
+			previousDay = day;
 		}
 		return html`${rows}`;
 	}
