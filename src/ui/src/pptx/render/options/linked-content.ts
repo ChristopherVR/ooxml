@@ -41,6 +41,14 @@ export function isWebAddress(value: unknown): value is string {
 }
 
 /**
+ * Consent classification only: resource validation classifies by the HTTP(S) scheme.
+ * Do not use this broader recognition to admit a URL for playback or rendering.
+ */
+function hasWebResourceScheme(value: unknown): value is string {
+	return typeof value === 'string' && /^https?:/iu.test(value);
+}
+
+/**
  * Whether a web address under `key` is fetched when the deck is drawn. XML the
  * model keeps verbatim (`@_` attributes) holds namespace and schema
  * identifiers, never something a surface fetches.
@@ -111,7 +119,7 @@ function withhold(value: unknown, seen: Set<object>): unknown {
 			}
 			const item = value[key];
 			if (typeof item === 'string') {
-				if (isFetchedField(key) && isWebAddress(item)) {
+				if (isFetchedField(key) && hasWebResourceScheme(item)) {
 					copy ??= { ...value };
 					delete copy[key];
 				}
@@ -201,7 +209,7 @@ function links(value: unknown, seen: Set<object>): boolean {
 			}
 			const item = value[key];
 			if (typeof item === 'string') {
-				if (isFetchedField(key) && isWebAddress(item)) {
+				if (isFetchedField(key) && hasWebResourceScheme(item)) {
 					found = true;
 					break;
 				}
@@ -255,5 +263,5 @@ export function linkedContentView<T>(value: T, allowed: boolean): T {
  * rather than a whole slide or element.
  */
 export function linkedContentUrl(url: string | undefined, allowed: boolean): string | undefined {
-	return allowed || !isWebAddress(url) ? url : undefined;
+	return allowed || !hasWebResourceScheme(url) ? url : undefined;
 }

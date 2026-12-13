@@ -99,6 +99,22 @@ describe('withholdLinkedContent', () => {
 });
 
 describe('linkedContentView', () => {
+	it.each(['http://example.test/images/chart.png', 'HTTPS://example.test/images/chart.png'])(
+		'keeps ordinary web images behind consent without changing embedded images: %s',
+		(url) => {
+			const embedded = { imageData: DATA };
+			const model = { backgroundImage: url, elements: [embedded] };
+
+			expect(hasLinkedContent(model)).toBe(true);
+			expect(linkedContentView(model, false)).toStrictEqual({ elements: [embedded] });
+			expect(linkedContentView(model, true)).toBe(model);
+			expect(linkedContentUrl(url, false)).toBeUndefined();
+			expect(linkedContentUrl(url, true)).toBe(url);
+			expect(linkedContentUrl(DATA, false)).toBe(DATA);
+			expect(model.backgroundImage).toBe(url);
+		},
+	);
+
 	it('skips SmartArt layout rules while still withholding an image on the cached drawing', () => {
 		let layoutRuleReads = 0;
 		const layoutDefinition = {
