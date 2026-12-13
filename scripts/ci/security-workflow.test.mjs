@@ -23,6 +23,14 @@ test('security supersedes only running checks for the same pull request', () => 
 	assert.doesNotMatch(concurrency, /^\s*queue:\s*max\b/mu);
 });
 
+test('sample generator edits run the language security scan on pull requests and main', () => {
+	const { on } = parse(workflow);
+	for (const event of ['pull_request', 'push']) {
+		assert.ok(on[event].paths.includes('samples/generators/**'), event);
+	}
+	assert.deepEqual(on.push.branches, ['main']);
+});
+
 test('security jobs do not persist their write-scoped GitHub token in checkout', () => {
 	const { jobs } = parse(workflow);
 	for (const name of ['dependency-review', 'codeql']) {
