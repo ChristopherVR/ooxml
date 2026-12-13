@@ -18,7 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      issues: write
+    outputs:
+      exit_code: ${{ steps.check.outputs.exit_code }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -35,14 +36,42 @@ jobs:
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
           cat docs-health/report.md >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Limit the issue report to its useful prefix
+        run: head -c 240000 docs-health/report.md > docs-health/issue-report.md
+
+      - name: Upload the documentation issue report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: docs-health-report
+          path: docs-health/issue-report.md
+          if-no-files-found: error
+          retention-days: 1
+
+  report:
+    needs: [check]
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Download the documentation issue report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: docs-health-report
+          path: docs-health
+
       - name: Keep the docs-health issue up to date
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
-          EXIT_CODE: ${{ steps.check.outputs.exit_code }}
+          EXIT_CODE: ${{ needs.check.outputs.exit_code }}
         with:
           script: |
             const fs = require('node:fs');
-            const report = fs.readFileSync('docs-health/report.md', 'utf8');
+            const reportPath = 'docs-health/issue-report.md';
+            const artifact = fs.lstatSync(reportPath);
+            if (!artifact.isFile() || artifact.size > 240_000) {
+              throw new Error('Expected a bounded documentation report file');
+            }
+            const report = fs.readFileSync(reportPath, 'utf8');
             // Errors exit non-zero; warnings alone still deserve the issue.
             const findings = process.env.EXIT_CODE !== '0' || !/^## .*\n\n0 error\(s\), 0 warning\(s\)/.test(report);
             const [existing] = await github.paginate(github.rest.issues.listForRepo, {
