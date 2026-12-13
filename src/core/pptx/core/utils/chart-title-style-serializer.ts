@@ -33,6 +33,7 @@ export interface ChartTitleStyle {
 	fontFamily?: string | undefined;
 	fontSize?: number | undefined;
 	fontBold?: boolean | undefined;
+	fontItalic?: boolean | undefined;
 	fontColor?: string | undefined;
 	/** Title text-box fill/border (`c:title/c:spPr`). `null` removes it. */
 	spPr?: PptxChartShapeProps | null | undefined;
@@ -85,6 +86,9 @@ function buildTitleDefRPr(
 	if (style.fontBold !== undefined) {
 		rPr['@_b'] = style.fontBold ? '1' : '0';
 	}
+	if (style.fontItalic !== undefined) {
+		rPr['@_i'] = style.fontItalic ? '1' : '0';
+	}
 	if (style.fontColor) {
 		rPr['a:solidFill'] = existing['a:solidFill'];
 		writeChartColorChoice(rPr, 'a:solidFill', style.fontColor, resolveColor);
@@ -129,6 +133,7 @@ function applyRichTitleFont(
 		style.fontFamily !== undefined ||
 		style.fontSize !== undefined ||
 		style.fontBold !== undefined ||
+		style.fontItalic !== undefined ||
 		style.fontColor !== undefined;
 	if (!hasFont) {
 		return txKey;
@@ -186,6 +191,7 @@ export function applyChartTitleStyleToXml(
 		style.fontFamily !== undefined ||
 		style.fontSize !== undefined ||
 		style.fontBold !== undefined ||
+		style.fontItalic !== undefined ||
 		style.fontColor !== undefined;
 	if (!hasFont && style.spPr === undefined) {
 		return;

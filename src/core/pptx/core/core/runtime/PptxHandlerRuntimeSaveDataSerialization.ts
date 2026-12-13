@@ -1149,6 +1149,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 							fontFamily: chartData.style.titleFontFamily,
 							fontSize: chartData.style.titleFontSize,
 							fontBold: chartData.style.titleFontBold,
+							fontItalic:
+								baselineData?.style?.titleFontItalic !== chartData.style.titleFontItalic
+									? chartData.style.titleFontItalic
+									: undefined,
 							fontColor: chartData.style.titleFontColor,
 							spPr: chartData.style.titleSpPr,
 						},

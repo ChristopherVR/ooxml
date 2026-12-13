@@ -14,7 +14,7 @@ const xmlLookup = {
 	},
 	getChildrenArrayByLocalName: (parent: XmlObject | undefined, name: string): XmlObject[] => {
 		const one = xmlLookup.getChildByLocalName(parent, name);
-		return one ? [one] : [];
+		return Array.isArray(one) ? one : one ? [one] : [];
 	},
 };
 
@@ -62,11 +62,28 @@ describe('parseChartTitleStyle', () => {
 
 	it('falls back to c:title/c:txPr for an automatic title without a rich body', () => {
 		const title: XmlObject = {
-			'c:txPr': { 'a:p': { 'a:pPr': { 'a:defRPr': { '@_sz': '1400' } } } },
+			'c:txPr': { 'a:p': { 'a:pPr': { 'a:defRPr': { '@_sz': '1400', '@_i': '0' } } } },
 		};
 		expect(parseChartTitleStyle(title, xmlLookup, colorParser)).toStrictEqual({
 			titleFontSize: 14,
+			titleFontItalic: false,
 		});
+	});
+
+	it('does not assume a uniform title angle for mixed rich-text runs', () => {
+		const title = {
+			'c:tx': {
+				'c:rich': {
+					'a:p': {
+						'a:pPr': { 'a:defRPr': { '@_i': '1' } },
+						'a:r': [{ 'a:t': 'Italic' }, { 'a:rPr': { '@_i': '0' }, 'a:t': 'Plain' }],
+					},
+				},
+			},
+		};
+		expect(parseChartTitleStyle(title, xmlLookup, colorParser).titleFontItalic).toBeUndefined();
+		title['c:tx']['c:rich']['a:p']['a:r'].pop();
+		expect(parseChartTitleStyle(title, xmlLookup, colorParser).titleFontItalic).toBe(true);
 	});
 
 	it('returns no fields for an unstyled title', () => {

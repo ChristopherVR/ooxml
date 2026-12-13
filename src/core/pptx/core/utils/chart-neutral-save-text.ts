@@ -55,6 +55,7 @@ export function planNeutralChartText(
 		eastAsiaFontFamily: data.style?.titleEastAsiaFontFamily,
 		fontSize: data.style?.titleFontSize,
 		bold: data.style?.titleFontBold,
+		italic: data.style?.titleFontItalic,
 		color: data.style?.titleFontColor,
 	});
 	if (!same(title(before), title(probe))) {
@@ -65,6 +66,7 @@ export function planNeutralChartText(
 			'titleEastAsiaFontFamily',
 			'titleFontSize',
 			'titleFontBold',
+			'titleFontItalic',
 			'titleFontColor',
 		]);
 	}

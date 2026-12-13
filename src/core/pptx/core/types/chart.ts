@@ -1116,6 +1116,8 @@ export interface PptxChartStyle {
 	titleEastAsiaFontFamily?: string;
 	titleFontSize?: number;
 	titleFontBold?: boolean;
+	/** Uniform whole-title italics. Mixed rich-text runs use the individual run styles. */
+	titleFontItalic?: boolean;
 	titleFontColor?: string;
 	/** Title text-box fill/border (`c:title/c:spPr`). `null` removes it. */
 	titleSpPr?: PptxChartShapeProps | null;

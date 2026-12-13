@@ -29,9 +29,33 @@ type ChartTitleStyleFields = Pick<
 	| 'titleEastAsiaFontFamily'
 	| 'titleFontSize'
 	| 'titleFontBold'
+	| 'titleFontItalic'
 	| 'titleFontColor'
 	| 'titleSpPr'
 >;
+
+function italicValue(props: XmlObject | undefined): boolean | undefined {
+	const value = props?.['@_i'];
+	if (value === '1' || value === 'true') return true;
+	if (value === '0' || value === 'false') return false;
+	return undefined;
+}
+
+/** Read a whole-title style only when every displayed run agrees. */
+function uniformRichItalic(rich: XmlObject, lookup: XmlLookupLike): boolean | undefined {
+	const values = lookup.getChildrenArrayByLocalName(rich, 'p').flatMap((paragraph) => {
+		const paragraphItalic = italicValue(
+			lookup.getChildByLocalName(lookup.getChildByLocalName(paragraph, 'pPr'), 'defRPr'),
+		);
+		return ['r', 'fld'].flatMap((kind) =>
+			lookup
+				.getChildrenArrayByLocalName(paragraph, kind)
+				.map((run) => italicValue(lookup.getChildByLocalName(run, 'rPr')) ?? paragraphItalic),
+		);
+	});
+	const first = values[0];
+	return first !== undefined && values.every((value) => value === first) ? first : undefined;
+}
 
 /**
  * Read the chart title's font and text-box formatting into the `title*`
@@ -75,6 +99,8 @@ export function parseChartTitleStyle(
 	if (text?.bold !== undefined) {
 		fields.titleFontBold = text.bold;
 	}
+	const italic = rich ? uniformRichItalic(rich, xmlLookup) : text?.italic;
+	if (italic !== undefined) fields.titleFontItalic = italic;
 	if (text?.color !== undefined) {
 		fields.titleFontColor = text.color;
 	}
