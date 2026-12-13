@@ -81,12 +81,25 @@ export class TeamsMeetingDetails extends TeamsDialog {
 	}
 
 	/** Edit or cancel: a repeating meeting asks which events first. */
-	private change(action: 'edit' | 'cancel'): void {
-		if (this.meeting?.repeat === 'none') this.finish(action, 'series');
-		else {
-			this.pending = action;
-			this.scope = 'occurrence';
+	private async change(action: 'edit' | 'cancel'): Promise<void> {
+		if (this.meeting?.repeat === 'none') {
+			this.finish(action, 'series');
+			return;
 		}
+		this.pending = action;
+		this.scope = 'occurrence';
+		await this.updateComplete;
+		if (this.open && this.pending === action)
+			this.renderRoot.querySelector<HTMLInputElement>('input[name="scope"]:checked')?.focus();
+	}
+
+	private async backFromScope(): Promise<void> {
+		const action = this.pending;
+		if (!action) return;
+		this.pending = null;
+		await this.updateComplete;
+		if (this.open && this.pending === null)
+			this.renderRoot.querySelector<HTMLElement>(`[data-scope-action="${action}"]`)?.focus();
 	}
 
 	private finish(action: 'edit' | 'cancel', scope: MeetingScope): void {
@@ -143,9 +156,7 @@ export class TeamsMeetingDetails extends TeamsDialog {
 				)}
 			</fieldset>
 			<footer>
-				<button type="button" @click=${() => (this.pending = null)}>
-					${this.t('common.back')}
-				</button>
+				<button type="button" @click=${this.backFromScope}>${this.t('common.back')}</button>
 				<button type="submit" class=${action === 'cancel' ? 'danger' : 'primary'}>
 					${this.t(action === 'edit' ? 'details.continue' : 'details.cancelMeeting')}
 				</button>
@@ -207,10 +218,19 @@ export class TeamsMeetingDetails extends TeamsDialog {
 					<button type="button" @click=${this.exportIcs}>${this.t('details.exportIcs')}</button>
 					${
 						m.mine
-							? html`<button type="button" @click=${() => this.change('edit')}>
+							? html`<button
+										type="button"
+										data-scope-action="edit"
+										@click=${() => void this.change('edit')}
+									>
 										${this.t('common.edit')}
 									</button>
-									<button type="button" class="danger" @click=${() => this.change('cancel')}>
+									<button
+										type="button"
+										class="danger"
+										data-scope-action="cancel"
+										@click=${() => void this.change('cancel')}
+									>
 										${this.t('details.cancelMeeting')}
 									</button>`
 							: nothing

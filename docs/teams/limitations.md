@@ -32,6 +32,7 @@ Confirming a character with an input method editor does not publish a profile st
 Escape during composition does not dismiss the profile status editor or workspace Settings.
 Reopening New chat starts with an empty search and no selected people.
 Calendar agenda Join buttons include the meeting time to distinguish meetings with the same title.
+Editing or cancelling a recurring meeting focuses the occurrence choice; Back returns to the action that opened it.
 When F6 or Shift+F6 enters a message pane, focus lands on its latest message. Up and Down
 then move between messages without leaving that conversation or thread. A focus ring follows the
 focused message or system notice, including in high contrast. Arrow keys on message buttons

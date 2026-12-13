@@ -533,3 +533,37 @@ test('calendar: labels both offsets when a meeting spans the repeated hour', asy
 		await context.close();
 	}
 });
+
+test('recurring meeting scope takes keyboard focus and Back restores its action', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=recurring-scope-focus-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	const title = 'Weekly design review';
+	await scheduleMeeting(page, { title, startIn: 10, repeat: 'weekly' });
+	const entry = agenda(page)
+		.getByRole('button', { name: /^Weekly design review/u })
+		.first();
+	await entry.press('Enter');
+	const details = page.getByRole('dialog', { name: title, exact: true });
+	await expect(details).toBeVisible();
+
+	for (const [action, defaultScope] of [
+		['Edit', 'This event'],
+		['Cancel meeting', 'This event only'],
+	] as const) {
+		const actionButton = details.getByRole('button', { name: action, exact: true }).first();
+		await actionButton.press('Enter');
+		const current = details.getByRole('radio', { name: defaultScope, exact: true });
+		const series = details.getByRole('radio', { name: 'All events in the series', exact: true });
+		await expect(current).toBeFocused();
+		await expect(current).toBeChecked();
+		await page.keyboard.press('ArrowDown');
+		await expect(series).toBeFocused();
+		await expect(series).toBeChecked();
+		await details.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+		await expect(current).toHaveCount(0);
+		await expect(actionButton).toBeFocused();
+	}
+	await expect(page.getByRole('alertdialog')).toHaveCount(0);
+});
