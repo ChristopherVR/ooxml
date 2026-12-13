@@ -20,8 +20,7 @@ jobs:
       (github.event.issue.user.login || github.event.pull_request.user.login) != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
-      issues: write
-      pull-requests: write
+      issues: write # the issue-comment endpoint also handles pull request comments
     steps:
       # Not actions/first-interaction: v3 comments when the author has no earlier *issue* (so every
       # PR from someone who only opens PRs) and its pull-request check ignores the author.
