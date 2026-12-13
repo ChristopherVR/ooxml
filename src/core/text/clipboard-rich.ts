@@ -1,5 +1,5 @@
 import { isSafeHyperlinkHref } from '../opc/safe-href';
-import { escapeText } from '../xml/lite-node';
+import { escapeAttr, escapeText } from '../xml/lite-node';
 
 interface ClipboardRun {
 	text: string;
@@ -80,7 +80,7 @@ export function clipboardRichText(runs: Iterable<ClipboardRun>) {
 		if (css.length) span = `<span style="${css.join(';')}">${span}</span>`;
 		const url = style.hyperlink;
 		if (url && url.length <= 2048 && !/["\\{}\s\p{Cc}]/u.test(url) && isSafeHyperlinkHref(url)) {
-			span = `<a href="${escapeText(url)}">${span}</a>`;
+			span = `<a href="${escapeAttr(url)}">${span}</a>`;
 			group = `{\\field{\\*\\fldinst HYPERLINK "${literal(url)}"}{\\fldrslt ${group}}}`;
 		}
 		remaining -= span.length + group.length;
