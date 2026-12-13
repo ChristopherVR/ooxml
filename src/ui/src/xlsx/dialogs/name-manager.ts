@@ -4,6 +4,7 @@ import { type CellValue, type DefinedName, isCellError } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { el, field, select } from './fields';
 import { button, showDialog } from './frame';
+import { formulaShown } from './reference-style';
 
 type NameFilter = 'all' | 'worksheet' | 'workbook' | 'errors' | 'noErrors';
 
@@ -85,7 +86,8 @@ export function openNameManager(ctx: EditorContext): Promise<undefined> {
 				name.localSheet === undefined
 					? ctx.t('Workbook')
 					: (workbook?.sheets[name.localSheet]?.name ?? '');
-			for (const text of [name.name, value.text, `=${name.formula}`, scope, name.comment ?? ''])
+			const refersTo = formulaShown(ctx, name.formula, ctx.selection.get().active);
+			for (const text of [name.name, value.text, refersTo, scope, name.comment ?? ''])
 				tr.insertCell().textContent = text;
 			const pick = (): void => {
 				selected = name;

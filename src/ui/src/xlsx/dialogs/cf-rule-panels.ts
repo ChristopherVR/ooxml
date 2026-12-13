@@ -1,9 +1,15 @@
 // Rule description panels of the New / Edit Formatting Rule dialog for the rule types that
 // carry a format: cell contents, top / bottom, average, unique / duplicate and formula.
-import type { ConditionalOperator, ConditionalRule, DifferentialStyle } from 'ooxml-core/xlsx';
+import type {
+	CellAddress,
+	ConditionalOperator,
+	ConditionalRule,
+	DifferentialStyle,
+} from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { OPERATORS, TIME_PERIOD_LABELS, operand, operandText } from './cf-common';
 import { checkbox, el, field, numberInput, row, select, textInput } from './fields';
+import { formulaShown, formulaTyped } from './reference-style';
 
 export type PanelRead =
 	| ConditionalRule
@@ -249,16 +255,20 @@ export function uniquePanel(ctx: EditorContext): RulePanel {
 	};
 }
 
-export function formulaPanel(ctx: EditorContext): RulePanel {
+/** The formula rule; its relative references are measured from `base`, the rule's top left cell. */
+export function formulaPanel(
+	ctx: EditorContext,
+	base: CellAddress = { row: 0, col: 0 },
+): RulePanel {
 	const input = textInput(ctx);
 	return {
 		element: panel(ctx, field(ctx, 'Format values where this formula is true:', input)),
 		styled: true,
 		load(rule) {
-			if (rule.type === 'expression') input.value = `=${rule.formula}`;
+			if (rule.type === 'expression') input.value = formulaShown(ctx, rule.formula, base);
 		},
 		read(style) {
-			const formula = input.value.trim().replace(/^=/, '');
+			const formula = formulaTyped(ctx, input.value, base);
 			if (!formula) return { error: 'Enter a formula.', control: input };
 			return { type: 'expression', formula, style, priority: 1 };
 		},

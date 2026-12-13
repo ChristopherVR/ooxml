@@ -15,6 +15,7 @@ import {
 import { valuesPanel } from './cf-rule-scale';
 import { el, invalid, listBox, row, text } from './fields';
 import { button, showDialog } from './frame';
+import { rangesAnchor } from './reference-style';
 
 export interface RuleEdit {
 	rule: ConditionalRule;
@@ -64,7 +65,7 @@ export function editRuleDialog(
 		top: topPanel(ctx),
 		average: averagePanel(ctx),
 		unique: uniquePanel(ctx),
-		formula: formulaPanel(ctx),
+		formula: formulaPanel(ctx, rangesAnchor(ranges)),
 	};
 	let style: DifferentialStyle =
 		initial && hasStyle(initial.rule) ? structuredClone(initial.rule.style) : {};

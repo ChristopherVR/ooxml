@@ -8,6 +8,7 @@ import {
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { field, invalid, select, textArea, textInput } from './fields';
 import { showDialog } from './frame';
+import { formulaShown, formulaTyped } from './reference-style';
 
 export interface DefineNameProps {
 	name?: string;
@@ -49,7 +50,10 @@ export function openDefineName(
 	);
 	if (existing) scope.disabled = true;
 	const comment = textArea(ctx, existing?.comment ?? '', 3);
-	const refersTo = textInput(ctx, existing ? `=${existing.formula}` : selectionReference(ctx));
+	// Relative references in a name are measured from the active cell, as Excel defines them.
+	const base = ctx.selection.get().active;
+	const initial = existing ? existing.formula : selectionReference(ctx).replace(/^=/, '');
+	const refersTo = textInput(ctx, initial ? formulaShown(ctx, initial, base) : '');
 	return showDialog<DefinedName>(ctx, {
 		name: 'define-name',
 		heading: existing ? 'Edit Name' : 'New Name',
@@ -73,7 +77,7 @@ export function openDefineName(
 			);
 			if (clash)
 				return invalid(ctx, name, 'The name that you entered already exists. Enter a unique name.');
-			const formula = refersTo.value.trim().replace(/^=/, '');
+			const formula = formulaTyped(ctx, refersTo.value, base);
 			if (!formula) return invalid(ctx, refersTo, 'Enter a reference or a formula.');
 			const next: DefinedName = { name: value, formula };
 			if (localSheet !== undefined) next.localSheet = localSheet;

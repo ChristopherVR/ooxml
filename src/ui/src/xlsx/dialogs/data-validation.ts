@@ -13,6 +13,7 @@ import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { OPERATORS } from './cf-common';
 import { checkbox, field, invalid, panel, select, tabs, textArea, textInput } from './fields';
 import { button, showDialog } from './frame';
+import { formulaShown, formulaTyped, rangesAnchor } from './reference-style';
 
 const ALLOW: ReadonlyArray<readonly [ValidationType, string]> = [
 	['none', 'Any value'],
@@ -64,6 +65,20 @@ export function dataValidationDialog(
 	const t = target(ctx);
 	if (!t) return Promise.resolve(undefined);
 	const current = validationAt(t.workbook, t.sheet, t.active.row, t.active.col);
+	// Relative references are measured from the rule's top left cell: the one it has, and the one
+	// the selection gives it on OK.
+	const shownBase = rangesAnchor(current?.ranges.length ? current.ranges : t.ranges);
+	const typedBase = rangesAnchor(t.ranges);
+	const show = (type: ValidationType, formula: string | undefined): string => {
+		const text = shown(type, formula);
+		return text.startsWith('=') ? formulaShown(ctx, text.slice(1), shownBase) : text;
+	};
+	const store = (type: ValidationType, text: string): string | undefined => {
+		const value = stored(type, text);
+		return value !== undefined && text.trim().startsWith('=')
+			? formulaTyped(ctx, value, typedBase)
+			: value;
+	};
 	const allow = select(ctx, ALLOW, current?.type ?? 'none');
 	const operator = select(ctx, OPERATORS, current?.operator ?? 'between');
 	const min = textInput(ctx);
@@ -96,11 +111,11 @@ export function dataValidationDialog(
 		const type = dv?.type ?? 'none';
 		allow.value = type;
 		operator.value = dv?.operator ?? 'between';
-		const first = shown(type, dv?.formula1);
+		const first = show(type, dv?.formula1);
 		min.value = first;
 		source.value = type === 'list' ? first : '';
 		formula.value = type === 'custom' ? first : '';
-		max.value = shown(type, dv?.formula2);
+		max.value = show(type, dv?.formula2);
 	};
 	const sync = (): void => {
 		const type = allow.value as ValidationType;
@@ -189,22 +204,22 @@ export function dataValidationDialog(
 		) {
 			const two = operator.value === 'between' || operator.value === 'notBetween';
 			dv.operator = operator.value as ConditionalOperator;
-			const f1 = stored(type, min.value);
+			const f1 = store(type, min.value);
 			if (f1 === undefined) return invalid(ctx, min, 'Enter a valid value.');
 			dv.formula1 = f1;
 			if (two) {
-				const f2 = stored(type, max.value);
+				const f2 = store(type, max.value);
 				if (f2 === undefined) return invalid(ctx, max, 'Enter a valid value.');
 				dv.formula2 = f2;
 			}
 		} else if (type === 'list') {
-			const f1 = stored(type, source.value);
+			const f1 = store(type, source.value);
 			if (f1 === undefined)
 				return invalid(ctx, source, 'The Source currently evaluates to an error.');
 			dv.formula1 = f1;
 			dv.showDropDown = dropDown.input.checked;
 		} else if (type === 'custom') {
-			const f1 = stored(type, formula.value);
+			const f1 = store(type, formula.value);
 			if (f1 === undefined) return invalid(ctx, formula, 'Enter a formula.');
 			dv.formula1 = f1;
 		}
