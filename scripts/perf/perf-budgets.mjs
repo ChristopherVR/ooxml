@@ -6,7 +6,7 @@
  *   node scripts/perf/perf-budgets.mjs check     measure and fail on a budget broken, stale or missing
  *   node scripts/perf/perf-budgets.mjs update    rewrite every limit from a fresh measurement
  *   node scripts/perf/perf-budgets.mjs measure   print the measurement as JSON (--files: and what
- *                                           each screen requested)
+ *                                           each screen requested; --asset-sizes: gzip bytes by file)
  *
  * Needs `src/core/dist` and `src/ui/dist` (`bun run build`, `bun run --cwd src/ui build`) and
  * Playwright's Chromium; the suite is built here into a temporary directory. Every number is a
@@ -111,11 +111,27 @@ export function writeLimits(sizes, file = BUDGETS_FILE, previous = {}) {
 	writeFileSync(file, `${JSON.stringify({ $comment, budgets }, null, '\t')}\n`);
 }
 
+/** Keep the default measurement flat; only compute per-asset detail on request. */
+export async function measurementReport(flags, collect = measure) {
+	const includeFiles = flags.includes('--files');
+	const includeAssets = flags.includes('--asset-sizes');
+	const files = {};
+	const assets = {};
+	const sizes = await collect({
+		onRoute(name, list, getAssets) {
+			if (includeFiles) files[name] = list;
+			if (includeAssets) assets[name] = getAssets();
+		},
+	});
+	return includeFiles || includeAssets
+		? { sizes, ...(includeFiles && { files }), ...(includeAssets && { assets }) }
+		: sizes;
+}
+
 async function main(command, flags) {
 	if (command === 'measure') {
-		const files = {};
-		const sizes = await measure({ onRoute: (name, list) => (files[name] = list) });
-		console.log(JSON.stringify(flags.includes('--files') ? { sizes, files } : sizes, null, '\t'));
+		const result = await measurementReport(flags);
+		console.log(JSON.stringify(result, null, '\t'));
 		return 0;
 	}
 	if (command === 'update') {
@@ -139,7 +155,9 @@ async function main(command, flags) {
 		);
 		return 1;
 	}
-	console.error('Usage: node scripts/perf/perf-budgets.mjs check | update | measure [--files]');
+	console.error(
+		'Usage: node scripts/perf/perf-budgets.mjs check | update | measure [--files] [--asset-sizes]',
+	);
 	return 2;
 }
 

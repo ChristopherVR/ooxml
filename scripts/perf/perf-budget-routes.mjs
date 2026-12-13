@@ -112,11 +112,21 @@ async function requested(browser, url, route) {
 	}
 }
 
+/** Exact gzip bytes for each requested asset, largest first and deterministic for ties. */
+export function routeAssetSizes(files, gzip) {
+	return [...new Set(files)]
+		.map((file) => {
+			if (!gzip.has(file)) throw new Error(`Missing gzip bytes for ${file}.`);
+			return { file, gzipBytes: gzip.get(file) };
+		})
+		.sort((a, b) => b.gzipBytes - a.gzipBytes || (a.file < b.file ? -1 : Number(a.file > b.file)));
+}
+
 /**
  * `{ "suite/...": bytes }` for a built suite in `site`: all of its JavaScript (the docs pages
- * aside), and per route what Chromium requested. `onRoute` sees each route's files.
+ * aside), and per route what Chromium requested. `onRoute` can request per-file byte attribution.
  */
-export async function measureSuiteSite(site, { onRoute = () => {} } = {}) {
+export async function measureSuiteSite(site, { onRoute } = {}) {
 	const docs = join(site, 'docs');
 	const gzip = new Map();
 	for (const file of scriptFiles(site, (path) => path === docs))
@@ -139,7 +149,7 @@ export async function measureSuiteSite(site, { onRoute = () => {} } = {}) {
 			const unknown = files.filter((file) => !gzip.has(file));
 			if (unknown.length) throw new Error(`Route ${name} requested missing files: ${unknown}`);
 			sizes[`suite/route/${name}`] = files.reduce((sum, file) => sum + gzip.get(file), 0);
-			onRoute(name, files);
+			onRoute?.(name, files, () => routeAssetSizes(files, gzip));
 		}
 	} finally {
 		await browser.close();

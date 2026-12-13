@@ -3,10 +3,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { SUITE_ROUTES } from './perf-budget-routes.mjs';
+import { routeAssetSizes, SUITE_ROUTES } from './perf-budget-routes.mjs';
 import {
 	assertNoCheckoutPath,
 	limitFor,
+	measurementReport,
 	problems,
 	readLimits,
 	writeLimits,
@@ -75,4 +76,42 @@ test('every suite route has a committed budget', () => {
 test('the default limits come entirely from the committed budget file', () => {
 	const file = new URL('./perf-budgets.json', import.meta.url);
 	assert.deepEqual(readLimits(), JSON.parse(readFileSync(file, 'utf8')).budgets);
+});
+
+test('asset attribution deduplicates requests and sorts the bytes charged to a route', () => {
+	const bytes = new Map([
+		['a.js', 42],
+		['b.js', 42],
+		['shared.js', 315],
+	]);
+	assert.deepEqual(routeAssetSizes(['b.js', 'a.js', 'shared.js', 'shared.js'], bytes), [
+		{ file: 'shared.js', gzipBytes: 315 },
+		{ file: 'a.js', gzipBytes: 42 },
+		{ file: 'b.js', gzipBytes: 42 },
+	]);
+	assert.throws(() => routeAssetSizes(['missing.js'], bytes), /Missing gzip bytes/u);
+});
+
+test('measure keeps existing output formats and computes attribution only on request', async () => {
+	const sizes = { 'suite/route/home': 42 };
+	const files = { home: ['a.js'] };
+	const assets = { home: [{ file: 'a.js', gzipBytes: 42 }] };
+	let calls = 0;
+	const collect = ({ onRoute }) => {
+		onRoute('home', files.home, () => {
+			calls++;
+			return assets.home;
+		});
+		return sizes;
+	};
+	assert.deepEqual(await measurementReport([], collect), sizes);
+	assert.deepEqual(await measurementReport(['--files'], collect), { sizes, files });
+	assert.equal(calls, 0);
+	assert.deepEqual(await measurementReport(['--asset-sizes'], collect), { sizes, assets });
+	assert.deepEqual(await measurementReport(['--files', '--asset-sizes'], collect), {
+		sizes,
+		files,
+		assets,
+	});
+	assert.equal(calls, 2);
 });

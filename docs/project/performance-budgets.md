@@ -29,6 +29,10 @@ The script builds the suite into a temporary directory itself, so it needs the c
 the absolute path of the checkout, because such output differs from machine to machine and
 would publish that path.
 
+To diagnose a route regression, run `node scripts/perf/perf-budgets.mjs measure --asset-sizes`.
+Each route lists the gzipped bytes charged to its requested assets, largest first. Add `--files`
+to include the original filename lists as well. This changes the report, not the limits.
+
 ### Limits
 
 A limit is the measurement plus 3%, at least 1 KiB more, rounded up to a whole KiB. The check
