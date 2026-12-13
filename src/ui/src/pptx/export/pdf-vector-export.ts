@@ -23,7 +23,7 @@ import { distinctPdfDiagnostics, type PdfExportDiagnostic } from './pdf-export-d
 import { collectSlide, type CollectedSlide } from './pdf-vector-collect';
 import type { DisplayItem } from './pdf-vector-display-list';
 import { IDENTITY } from './pdf-vector-display-list';
-import { rasterizeIsolated } from './pdf-vector-raster';
+import { rasterizeIsolatedTiles } from './pdf-vector-raster';
 import { externalFontCache } from './pdf-vector-raster-batch';
 import type { PdfSlideSelection } from './pdf-vector-select';
 import { selectPdfSlides } from './pdf-vector-select';
@@ -198,32 +198,37 @@ export async function exportSlidesVectorPdf(
 					let mode: VectorPdfSlideReport['mode'] = 'vector';
 					if (collected.picture || publication?.pictures) {
 						mode = 'picture';
-						const image = await rasterizeIsolated(
+						const stageWidth = stage.offsetWidth || W;
+						const stageHeight = stage.offsetHeight || H;
+						// Tiled past the browser's canvas cap, like the PNG export: each tile is its own
+						// picture on the page, so a high resolution is never clamped or refused.
+						const tiles = await rasterizeIsolatedTiles(
 							stage,
 							stage,
 							'subtree',
-							{ x: 0, y: 0, width: stage.offsetWidth || W, height: stage.offsetHeight || H },
-							stage.offsetWidth || W,
-							stage.offsetHeight || H,
+							{ x: 0, y: 0, width: stageWidth, height: stageHeight },
+							stageWidth,
+							stageHeight,
 							{
-								scale: ((options.rasterScale ?? 2) * W) / (stage.offsetWidth || W),
+								scale: ((options.rasterScale ?? 2) * W) / stageWidth,
 								...(html2canvasFallback ? { html2canvasFallback } : {}),
 								externalFonts,
 							},
 						);
+						const image = tiles?.length ? tiles : undefined;
 						items = image
 							? [
-									{
+									...image.map((tile): DisplayItem => ({
 										kind: 'image',
 										matrix: IDENTITY,
 										clips: [],
 										alpha: 1,
-										x: 0,
-										y: 0,
-										width: W,
-										height: H,
-										image,
-									},
+										x: (tile.x * W) / stageWidth,
+										y: (tile.y * H) / stageHeight,
+										width: (tile.width * W) / stageWidth,
+										height: (tile.height * H) / stageHeight,
+										image: tile.image,
+									})),
 									...items,
 								]
 							: items;

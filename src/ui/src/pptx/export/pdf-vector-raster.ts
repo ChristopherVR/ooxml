@@ -7,6 +7,9 @@
  */
 import { drawableToPdfImage } from '../../export/pdf-image';
 import type { PdfImageResource } from 'ooxml-core/pdf/write';
+import { maxCanvasAreaFor, releaseCanvas } from '../render/canvas-area-cap';
+import { computeExportTilePlan } from '../render/export-tile-plan';
+import { getMaxCanvasDimension } from './canvas-size-probe';
 import type {
 	ExternalFontFaceCssResult,
 	FontStyleDocumentLike,
@@ -113,6 +116,15 @@ function hideAllBut(
 const noFallback: RasterStrategyOptions['html2canvasFallback'] = () =>
 	Promise.reject(new Error('No picture fallback for this capture.'));
 
+/** One piece of an isolated capture, placed in `rect`'s stage px relative to its origin. */
+export interface IsolatedRasterTile {
+	image: PdfImageResource;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
 /**
  * Capture `target` within `rect` (stage px, as painted). `undefined` when no strategy could
  * produce readable pixels.
@@ -126,7 +138,51 @@ export async function rasterizeIsolated(
 	naturalHeight: number,
 	options: IsolatedRasterOptions,
 ): Promise<PdfImageResource | undefined> {
+	const tiles = await rasterizeIsolatedTiles(
+		stage,
+		target,
+		mode,
+		rect,
+		naturalWidth,
+		naturalHeight,
+		{
+			...options,
+			maxCanvasDim: Number.POSITIVE_INFINITY,
+		},
+	);
+	return tiles?.[0]?.image;
+}
+
+/**
+ * {@link rasterizeIsolated}, split into several pictures when the capture is larger than the
+ * browser's canvas cap (`maxCanvasDim`, probed once per session by default), the way the PNG and
+ * picture exports tile: a PDF page places each tile where it belongs, so a high-resolution
+ * picture of a slide is never clamped or lost to a canvas the browser refuses to allocate.
+ * `undefined` when any tile could not be captured.
+ */
+export async function rasterizeIsolatedTiles(
+	stage: HTMLElement,
+	target: Element,
+	mode: IsolatedRasterMode,
+	rect: RasterSourceRect,
+	naturalWidth: number,
+	naturalHeight: number,
+	options: IsolatedRasterOptions & { maxCanvasDim?: number },
+): Promise<IsolatedRasterTile[] | undefined> {
 	const doc = stage.ownerDocument;
+	const output = {
+		width: Math.max(1, Math.round(rect.width * options.scale)),
+		height: Math.max(1, Math.round(rect.height * options.scale)),
+	};
+	const maxDim = options.maxCanvasDim ?? getMaxCanvasDimension();
+	const plan = computeExportTilePlan(
+		output.width,
+		output.height,
+		maxDim,
+		Number.isFinite(maxDim) ? maxCanvasAreaFor(maxDim) : Number.POSITIVE_INFINITY,
+	);
+	const sx = output.width / Math.max(rect.width, Number.EPSILON);
+	const sy = output.height / Math.max(rect.height, Number.EPSILON);
 	let restoreLive = () => {};
 	try {
 		restoreLive = isolateLive(stage, target, mode);
@@ -143,17 +199,29 @@ export async function rasterizeIsolated(
 					...(options.externalFonts ? { externalFonts: options.externalFonts() } : {}),
 				},
 			);
-			const output = {
-				width: Math.max(1, Math.round(rect.width * options.scale)),
-				height: Math.max(1, Math.round(rect.height * options.scale)),
-			};
-			const { canvas } = await rasterizeWindow(body, rect, output, undefined, {
-				html2canvasFallback: options.html2canvasFallback ?? noFallback,
-				onStrategyFailed: () => undefined,
-			});
-			return await drawableToPdfImage(doc, canvas, canvas.width, canvas.height, 8192);
+			const tiles: IsolatedRasterTile[] = [];
+			for (const tile of plan.tiles) {
+				const placed = plan.tiled
+					? { x: tile.x / sx, y: tile.y / sy, width: tile.width / sx, height: tile.height / sy }
+					: { x: 0, y: 0, width: rect.width, height: rect.height };
+				const { canvas } = await rasterizeWindow(
+					body,
+					{ ...placed, x: rect.x + placed.x, y: rect.y + placed.y },
+					{ width: tile.width, height: tile.height },
+					undefined,
+					{
+						html2canvasFallback: options.html2canvasFallback ?? noFallback,
+						onStrategyFailed: () => undefined,
+					},
+				);
+				const image = await drawableToPdfImage(doc, canvas, canvas.width, canvas.height, 8192);
+				releaseCanvas(canvas);
+				if (!image) return undefined;
+				tiles.push({ image, ...placed });
+			}
+			return tiles;
 		})();
-		return await settleWithin(work, RASTER_TIMEOUT_MS, undefined);
+		return await settleWithin(work, RASTER_TIMEOUT_MS * plan.tiles.length, undefined);
 	} catch {
 		return undefined;
 	} finally {
