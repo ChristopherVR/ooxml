@@ -2,7 +2,7 @@ import {
 	formatBytes,
 	isBrowserOpenableDataUrl,
 	openUrlInNewTab,
-	safeImageSrc,
+	isSafeImageSrc,
 } from 'ooxml-ui/pptx';
 import type { OlePptxElement } from 'pptx-viewer-core';
 import React from 'react';
@@ -162,8 +162,8 @@ export function OleRenderer({
 	const info = buildEmbedInfo(el);
 	const tooltip = buildTooltip(info);
 
-	const previewSrc = safeImageSrc(el.previewImageData);
-	if (previewSrc) {
+	const previewSrc = el.previewImageData;
+	if (isSafeImageSrc(previewSrc)) {
 		return (
 			<div
 				className='group relative w-full h-full'

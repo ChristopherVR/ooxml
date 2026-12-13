@@ -6,6 +6,7 @@ import {
 	getOleDisplayName,
 	getOleTypeColor,
 	getOleTypeLabel,
+	isSafeImageSrc,
 	resolveGroupChildFill,
 	resolveOleType,
 } from 'ooxml-ui/pptx';
@@ -239,6 +240,7 @@ export function renderGroup(children: PptxElement[], parentGroupFill?: ShapeStyl
 						}
 					: baseSs;
 				const isI = c.type === 'picture' || c.type === 'image';
+				const src = isI ? imgSrc(c) : undefined;
 				const vs = renderVectorShape(c, isI ? false : hf, fc, sw, sc);
 				const ts = getTextStyleForElement(c, DEFAULT_TEXT_COLOR);
 				const isTxt = isEditableTextElement(c);
@@ -285,17 +287,17 @@ export function renderGroup(children: PptxElement[], parentGroupFill?: ShapeStyl
 							// A nested group: recurse, chaining the inherited fill so a
 							// `grpFill` shape under a fill-less sub-group still paints.
 							renderGroup(c.children, getGroupChildParentFill(c, parentGroupFill))
-						) : isI && imgSrc(c) ? (
+						) : isI && isSafeImageSrc(src) ? (
 							<div className='absolute inset-0 pointer-events-none' style={getImageSurfaceStyle(c)}>
 								{isImageTiled(c) ? (
 									<TiledImageLayer
 										element={c}
-										src={imgSrc(c) as string}
+										src={src}
 										className='pointer-events-none select-none w-full h-full'
 									/>
 								) : (
 									<img
-										src={imgSrc(c) as string}
+										src={src}
 										alt={translationsEn['pptx.ink.groupChildAlt']}
 										className='pointer-events-none select-none'
 										style={getImageRenderStyle(c)}
