@@ -1,3 +1,3 @@
 export * from './units';
 export * from './constants';
-export * from './finite';
+export { isFiniteNumber } from './finite';
