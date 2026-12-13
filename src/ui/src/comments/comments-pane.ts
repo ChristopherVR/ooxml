@@ -258,7 +258,11 @@ export class OfficeUiCommentsPane extends OfficeElement {
 				let value: string | TemplateResult = run.text;
 				if (run.bold) value = html`<strong>${value}</strong>`;
 				if (run.italic) value = html`<em>${value}</em>`;
-				if (run.underline) value = html`<u>${value}</u>`;
+				if (run.underline)
+					value = html`<u
+						class=${ifDefined(run.underlineStyle && `underline-${run.underlineStyle}`)}
+						>${value}</u
+					>`;
 				if (run.strike) value = html`<s>${value}</s>`;
 				if (run.verticalAlign === 'subscript') value = html`<sub>${value}</sub>`;
 				if (run.verticalAlign === 'superscript') value = html`<sup>${value}</sup>`;

@@ -83,6 +83,7 @@ export interface CommentDisplayRun {
 	bold?: boolean;
 	italic?: boolean;
 	underline?: boolean;
+	underlineStyle?: 'double' | 'dotted' | 'dashed' | 'wavy';
 	strike?: boolean;
 	verticalAlign?: 'subscript' | 'superscript';
 }

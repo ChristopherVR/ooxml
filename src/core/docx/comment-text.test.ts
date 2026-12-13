@@ -39,6 +39,39 @@ function edit(text: string) {
 	return { doc, xml };
 }
 
+it('keeps the native Word review underline styles distinct without changing source text', () => {
+	const samples = [
+		['plain', 'none'],
+		['single', 'single'],
+		['double', 'double'],
+		['dotted', 'dotted'],
+		['dashed', 'dash'],
+		['wavy', 'wave'],
+	] as const;
+	const runs = samples.map(
+		([text, xml]) => `<w:r><w:rPr><w:u w:val="${xml}"/></w:rPr><w:t>${text}</w:t></w:r>`,
+	);
+	const xml = `<w:comments xmlns:w="${WORD_NS}"><w:comment w:id="0"><w:p>${runs.join('')}</w:p></w:comment></w:comments>`;
+	const comment = parseComments(xml)[0];
+	expect(comment?.displayRuns).toEqual([
+		{ text: 'plain' },
+		{ text: 'single', underline: true },
+		{ text: 'double', underline: true, underlineStyle: 'double' },
+		{ text: 'dotted', underline: true, underlineStyle: 'dotted' },
+		{ text: 'dashed', underline: true, underlineStyle: 'dashed' },
+		{ text: 'wavy', underline: true, underlineStyle: 'wavy' },
+	]);
+	const doc = parseXml(xml);
+	patchCommentText(
+		doc.getElementsByTagNameNS(WORD_NS, 'comment')[0]!,
+		'Plain' + comment!.text.slice(5),
+	);
+	expect(parseComments(buildXml(doc))[0]?.displayRuns).toEqual([
+		{ text: 'Plain' },
+		...comment!.displayRuns!.slice(1),
+	]);
+});
+
 describe('comment text whitespace and inline characters', () => {
 	it('reads native Word spaces, tabs and soft breaks and retains them through edits', async () => {
 		const bytes = readFileSync(

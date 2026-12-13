@@ -2077,8 +2077,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       comment only, Save or Ctrl+Enter applies it, Cancel or Escape drops it, a stale draft never
       overwrites a newer edit, and the saved file holds the new text
       (`docx/ui/comment-commands.test.ts`, `src/ui/src/docx/comment-edit.test.ts`).
-- [ ] **P2** Rich comment content (formatting, pictures and tables) is retained in source parts,
-      but not rendered or authored, and a comment holding pictures or tables cannot be edited.
+- [x] **P2** Direct single, double, dotted, dashed and wavy underlines stay distinct in the Word
+      Comments pane. Source formatting survives save and desktop Word reopen.
+- [ ] **P2** Other rich comment content such as pictures and tables is retained in source parts
+      but is not rendered or authored. The comment editor does not author run formatting.
 - [ ] **P2** Embedded fonts are kept, not used for rendering; `altChunk` and art page borders
       are kept, not drawn.
 - [x] **P2** Solid theme page backgrounds resolve their theme colour, logical mapping and

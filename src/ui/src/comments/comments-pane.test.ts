@@ -70,6 +70,31 @@ describe('office-ui-comments-pane rendering', () => {
 		expect(button(first!, 'Resolve')).toBeTruthy();
 	});
 
+	it('keeps a displayed non-single underline without changing the comment text', () => {
+		const el = pane((p) => {
+			p.threads = [
+				{
+					id: 't',
+					resolved: false,
+					comments: [
+						{
+							id: 'c',
+							author: 'Ada',
+							text: 'Plain Double',
+							displayRuns: [
+								{ text: 'Plain ' },
+								{ text: 'Double', underline: true, underlineStyle: 'double' },
+							],
+						},
+					],
+				},
+			];
+		});
+		const comment = root(el).querySelector('.text');
+		expect(comment?.textContent).toBe('Plain Double');
+		expect(comment?.querySelector('u.underline-double')?.textContent).toBe('Double');
+	});
+
 	it('takes every visible string from labels and shows the empty text', () => {
 		const el = pane((p) => {
 			p.threads = [];

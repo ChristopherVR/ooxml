@@ -4,6 +4,20 @@ import { paragraphText } from './paragraph-text';
 import { parseRunProperties } from './run-properties';
 import { children, first, type XmlElement } from './xml';
 
+function displayUnderline(style: string | undefined): CommentDisplayRun['underlineStyle'] {
+	switch (style) {
+		case 'double':
+		case 'dotted':
+			return style;
+		case 'dash':
+			return 'dashed';
+		case 'wave':
+			return 'wavy';
+		default:
+			return undefined;
+	}
+}
+
 export function commentDisplayRuns(
 	element: XmlElement,
 	text: string,
@@ -19,7 +33,11 @@ export function commentDisplayRuns(
 			const part: CommentDisplayRun = { text: value };
 			if (fmt.bold) part.bold = true;
 			if (fmt.italic) part.italic = true;
-			if (fmt.underline) part.underline = true;
+			if (fmt.underline) {
+				part.underline = true;
+				const underlineStyle = displayUnderline(fmt.underlineStyle);
+				if (underlineStyle) part.underlineStyle = underlineStyle;
+			}
 			if (fmt.strike || fmt.doubleStrike) part.strike = true;
 			if (fmt.verticalAlign && fmt.verticalAlign !== 'baseline')
 				part.verticalAlign = fmt.verticalAlign;

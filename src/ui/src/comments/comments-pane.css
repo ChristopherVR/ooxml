@@ -150,6 +150,18 @@ time {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
+u.underline-double {
+	text-decoration-style: double;
+}
+u.underline-dotted {
+	text-decoration-style: dotted;
+}
+u.underline-dashed {
+	text-decoration-style: dashed;
+}
+u.underline-wavy {
+	text-decoration-style: wavy;
+}
 .mention {
 	color: var(--office-accent, #0f6cbd);
 	font-weight: var(--office-font-weight-medium);
