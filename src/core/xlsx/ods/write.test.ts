@@ -373,3 +373,48 @@ describe('ODS print notes', () => {
 		expect((await loadOds(ods)).sheets[0]!.pageSetup?.cellComments).toBeUndefined();
 	});
 });
+
+describe('different first-page print headers and footers', () => {
+	it('keeps first-page regions and fields separate from ordinary and even pages', async () => {
+		const book = createWorkbook();
+		book.sheets[0]!.pageSetup = {
+			header: '&CEvery &P',
+			footer: '&CEnd report',
+			differentOddEven: true,
+			evenHeader: '&LEven',
+			differentFirst: true,
+			firstHeader: '&COpening &P of &N',
+			firstFooter: '&RFirst-only footer',
+		};
+		const loss: string[] = [];
+		const saved = await saveOds(book, { onLoss: (messages) => loss.push(...messages) });
+		const reopened = (await loadOds(saved)).sheets[0]?.pageSetup;
+		expect(reopened).toMatchObject(book.sheets[0]!.pageSetup!);
+		expect(loss).toEqual([]);
+	});
+	it('does not treat empty first-page placeholders as activating a different first page', async () => {
+		const book = createWorkbook();
+		book.sheets[0]!.pageSetup = { header: '&CEvery &P' };
+		const zip = await JSZip.loadAsync(await saveOds(book));
+		const styles = await zip.file('styles.xml')!.async('string');
+		zip.file(
+			'styles.xml',
+			styles.replace(
+				'</style:master-page>',
+				'<style:header-first/><style:footer-first><style:region-center><text:p/></style:region-center></style:footer-first></style:master-page>',
+			),
+		);
+		const reopened = (await loadOds(await zip.generateAsync({ type: 'uint8array' }))).sheets[0]
+			?.pageSetup;
+		expect(reopened?.differentFirst).toBeUndefined();
+		expect(reopened?.firstHeader).toBeUndefined();
+		expect(reopened?.firstFooter).toBeUndefined();
+	});
+	it('reports when empty different first pages cannot survive in ODS', async () => {
+		const book = createWorkbook();
+		book.sheets[0]!.pageSetup = { header: '&CEvery &P', differentFirst: true };
+		const loss: string[] = [];
+		await saveOds(book, { onLoss: (messages) => loss.push(...messages) });
+		expect(loss).toContain('Blank first-page headers and footers are not kept separate in .ods.');
+	});
+});

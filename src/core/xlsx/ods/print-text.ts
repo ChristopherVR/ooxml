@@ -21,8 +21,10 @@ const positions = [
 const regions = [
 	['header', 'header'],
 	['header-left', 'evenHeader'],
+	['header-first', 'firstHeader'],
 	['footer', 'footer'],
 	['footer-left', 'evenFooter'],
+	['footer-first', 'firstFooter'],
 ] as const;
 
 export function readPageText(master: Element, page: PageSetup, warn: (s: string) => void) {
@@ -37,24 +39,40 @@ export function readPageText(master: Element, page: PageSetup, warn: (s: string)
 		};
 		for (const [position, code] of positions) {
 			const region = child(el, NS.style, `region-${position}`);
-			if (region) text += code + read(region);
+			const label = region ? read(region) : '';
+			if (label || (region && !tag.endsWith('-first'))) text += code + label;
 		}
-		page[key] = text || read(el);
+		text ||= read(el);
+		if (tag.endsWith('-first')) {
+			// Excel writes empty first-page tags even when no first-page override exists.
+			if (!text) continue;
+			page.differentFirst = true;
+		}
+		page[key] = text;
 		if (tag.endsWith('-left')) page.differentOddEven = true;
 	}
 }
 
 export function writePageText(page: PageSetup, loss: Set<string>): string {
 	let xml = '';
-	if (page.firstHeader || page.firstFooter || page.differentFirst)
-		loss.add('Separate first-page headers and footers are not saved in .ods.');
-	if (page.margins && (page.header || page.footer || page.evenHeader || page.evenFooter))
+	let hasFirst = false;
+	if (!page.differentFirst && (page.firstHeader || page.firstFooter))
+		loss.add('Inactive first-page headers and footers are not saved in .ods.');
+	if (
+		page.margins &&
+		(page.header ||
+			page.footer ||
+			page.evenHeader ||
+			page.evenFooter ||
+			(page.differentFirst && (page.firstHeader || page.firstFooter)))
+	)
 		loss.add('Header and footer spacing may differ in .ods.');
 	for (const [tag, key] of regions) {
 		const even = tag.endsWith('-left');
-		if (even && !page.differentOddEven) continue;
+		const first = tag.endsWith('-first');
+		if ((even && !page.differentOddEven) || (first && !page.differentFirst)) continue;
 		const text = page[key];
-		if (!even && !text && !page.differentOddEven) continue;
+		if (!even && !first && !text && !page.differentOddEven) continue;
 		const { sections } = parseHeaderFooter(text ?? '');
 		let body = '';
 		for (const [position] of positions) {
@@ -70,7 +88,10 @@ export function writePageText(page: PageSetup, loss: Set<string>): string {
 			if (content)
 				body += `<style:region-${position}><text:p>${content}</text:p></style:region-${position}>`;
 		}
+		if (first && body) hasFirst = true;
 		xml += `<style:${tag}>${body || '<text:p/>'}</style:${tag}>`;
 	}
+	if (page.differentFirst && !hasFirst)
+		loss.add('Blank first-page headers and footers are not kept separate in .ods.');
 	return xml;
 }
