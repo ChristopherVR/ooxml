@@ -1547,8 +1547,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       account for the line grid when wrapping around floats, and justify the last line before a
       legacy section break when expansion is enabled. Keep the full-width header distinct from
       body columns in PDF extraction. All pages of `shape-anchored-in-follow` match Word line by line.
-- [ ] **P2** Resolve relative `PAGEREF` switches and locate bookmarks within paragraphs that span
-      pages. Header and footer cross-references still need pagination support.
+- [x] **P2** Resolve relative `PAGEREF` switches (`\p`: "above", "below" or "on page N") and
+      locate bookmarks within paragraphs that span pages (`layout/page-references.ts`).
+- [ ] **P2** `PAGEREF \p` always shows English words, where Word uses its own language. Header
+      and footer cross-references still need pagination support.
 - [x] **P2** Rasterize flat front-facing `w14:scene3d` effects on runs and list markers. The third
       page of `tdf164905` now matches Word's extracted text lines.
 - [ ] **P2** Match the raster masks of flat 3-D text to Word and render scenes with camera rotation,

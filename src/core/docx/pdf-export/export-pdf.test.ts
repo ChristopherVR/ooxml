@@ -561,7 +561,7 @@ describe('exportDocxPdf', () => {
 		expect(pages).toBe(2);
 		expect(texts[0]).toContain('Page 2');
 		expect(texts[0]).toContain('Locked page 9');
-		expect(texts[0]).toContain('Relative page 9');
+		expect(texts[0]).toContain('Relative page on page 2');
 		expect(texts[1]).toContain('Heading');
 		expect(expectParagraph(model.blocks[0]).runs.some(({ text }) => text === '9')).toBe(true);
 	});

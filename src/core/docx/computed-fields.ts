@@ -19,7 +19,7 @@ import {
 import { compareFieldResult, ifFieldResult, quoteFieldResult } from './conditional-field';
 import { documentParagraphs } from './cell-blocks';
 import { fieldTokens } from './field-instruction';
-import { pageReferenceBookmark } from './page-reference-field';
+import { pageReference, relativePageReferenceKey } from './page-reference-field';
 import { textBoxBookmarks } from './text-box-bookmarks';
 import { ZERO_DIVIDE_ERROR, formulaFieldResult, type NumberPictureFormat } from './formula-field';
 import type { FormulaReferences } from './formula-table';
@@ -154,6 +154,10 @@ export function computedFields(
 	options: {
 		errors?: boolean;
 		bookmarkBlocks?: readonly Block[];
+		/**
+		 * Page reference results: a bookmark's page label by its lower-case name, and a `\p`
+		 * field's text by `relativePageReferenceKey`.
+		 */
 		bookmarkPages?: ReadonlyMap<string, string>;
 		sequences?: boolean;
 		/** PAGE, NUMPAGES and SECTIONPAGES results, from a pagination of the body. */
@@ -224,8 +228,14 @@ export function computedFields(
 			}
 			if (options.bookmarkBlocks && (name === 'PAGEREF' || name === 'REF' || name === 'NOTEREF')) {
 				if (name === 'PAGEREF' && options.bookmarkPages) {
-					const bookmark = pageReferenceBookmark(field.instr);
-					const text = bookmark && options.bookmarkPages.get(bookmark);
+					const reference = pageReference(field.instr);
+					const text =
+						reference &&
+						options.bookmarkPages.get(
+							reference.relative
+								? relativePageReferenceKey(paragraph.id, field.from)
+								: reference.bookmark,
+						);
 					if (text !== undefined) return { text };
 				}
 				const target = fieldTokens(field.instr)[1];
