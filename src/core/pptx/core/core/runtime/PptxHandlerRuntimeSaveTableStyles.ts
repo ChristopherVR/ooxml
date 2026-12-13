@@ -16,6 +16,32 @@ export { flattenCellTxBodyText } from './table-cell-text-xml';
 
 type EnsureArray = (value: unknown) => XmlObject[];
 
+/** `a:tcPr/@vert` tokens the cell reader maps onto `textDirection` (table-cell-text-style-helpers). */
+const READ_VERTICAL_TOKENS: ReadonlySet<string> = new Set([
+	'vert',
+	'vert270',
+	'eaVert',
+	'wordArtVert',
+	'wordArtVertRtl',
+	'mongolianVert',
+]);
+
+const CELL_MARGIN_ATTRIBUTES = [
+	['@_marL', 'marginLeft'],
+	['@_marR', 'marginRight'],
+	['@_marT', 'marginTop'],
+	['@_marB', 'marginBottom'],
+] as const;
+
+/** Whether the cell reader turns this `a:tcPr` margin attribute into a style margin. */
+function isReadableMargin(raw: unknown): boolean {
+	if (raw === undefined || raw === null) {
+		return false;
+	}
+	const value = parseInt(String(raw), 10);
+	return Number.isFinite(value) && value >= 0;
+}
+
 /**
  * Whether a cell `a:txBody` carries rich content that the single cell-level
  * {@link PptxTableCellStyle} cannot represent without loss: more than one run,
@@ -153,6 +179,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// `wordArtVertRtl`, `mongolianVert`) and pass through verbatim.
 		if (style.textDirection) {
 			tcPr['@_vert'] = style.textDirection;
+		} else if (READ_VERTICAL_TOKENS.has(String(tcPr['@_vert']))) {
+			// The reader turned this token into `textDirection`, so its absence now
+			// means the cell was set back to horizontal (Table Layout > Text Direction).
+			delete tcPr['@_vert'];
 		}
 
 		// Text alignment: each paragraph's own, with the cell's on the first.
@@ -192,6 +222,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		if (style.marginBottom !== undefined) {
 			tcPr['@_marB'] = String(Math.round(style.marginBottom * emuPerPx));
+		}
+		// A margin the reader took from `a:tcPr` and the style no longer carries was
+		// cleared (Table Layout > Cell Margins > Normal): drop it so the cell falls
+		// back to the schema default. An attribute the reader could not use stays.
+		for (const [attr, key] of CELL_MARGIN_ATTRIBUTES) {
+			if (style[key] === undefined && isReadableMargin(tcPr[attr])) {
+				delete tcPr[attr];
+			}
 		}
 		// Strip any legacy `<a:tcMar>` wrapper (invented by an earlier writer
 		// version) so we don't emit conflicting margin sources.
