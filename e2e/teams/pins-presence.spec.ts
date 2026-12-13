@@ -62,6 +62,9 @@ test('pins a message for everyone and shows richer presence with a status messag
 	expect(allowed).toBe(true);
 	await expect(statusMessage).toHaveValue('Design');
 	await expect(profile.getByText('Design', { exact: true })).toHaveCount(0);
+	await statusMessage.fill('Design confirmed');
+	await profile.getByRole('button', { name: 'Save message', exact: true }).click();
+	await expect(profile.getByText('Design confirmed', { exact: true })).toBeVisible();
 	await statusMessage.fill('In a design review');
 	await statusMessage.press('Enter');
 	await expect(profile.getByText('In a design review').first()).toBeVisible();
