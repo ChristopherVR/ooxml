@@ -233,11 +233,20 @@ export function sheetToCsv(
 	const range = usedRange(sheet);
 	if (!range) return '';
 	const lines: string[] = [];
+	let blankLine: string | undefined;
 	for (let row = 0; row <= range.end.row; row++) {
 		const cells = sheet.rows.get(row);
+		if (!cells?.size) {
+			if (blankLine === undefined) {
+				const empty = quoteField('', delimiter);
+				blankLine = range.end.col >= 0 ? empty + (delimiter + empty).repeat(range.end.col) : '';
+			}
+			lines.push(blankLine);
+			continue;
+		}
 		const fields: string[] = [];
 		for (let col = 0; col <= range.end.col; col++) {
-			const cell = cells?.get(col);
+			const cell = cells.get(col);
 			let text = cell
 				? formatValue(cell.value, styleAt(workbook, cell.styleId).numFmt, {
 						date1904: workbook.date1904,
