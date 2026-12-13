@@ -28,7 +28,7 @@ export interface NumberingPictureBullet {
 	/** Authored shape size in points (VML `style` width/height or the drawing extent), when present. */
 	widthPt?: number;
 	heightPt?: number;
-	/** VML numbering picture scales relative to the physical height of its embedded PNG. */
+	/** VML numbering picture scales relative to the physical height of its embedded picture. */
 	legacyVml?: true;
 	intrinsicHeightPt?: number;
 }

@@ -73,7 +73,7 @@ export function parseNumberingPictureBullets(
 	return bullets;
 }
 
-/** Reads physical height from an embedded VML PNG. No image decoding is needed. */
+/** Reads physical height from an embedded VML PNG or GIF. No image decoding is needed. */
 export function resolvePictureBulletIntrinsicHeights(
 	bullets: readonly NumberingPictureBullet[],
 	media: ReadonlyMap<string, Uint8Array>,
@@ -82,27 +82,48 @@ export function resolvePictureBulletIntrinsicHeights(
 	for (const bullet of bullets) {
 		if (
 			!bullet.legacyVml ||
-			bullet.contentType !== 'image/png' ||
+			(bullet.contentType !== 'image/png' && bullet.contentType !== 'image/gif') ||
 			!bullet.widthPt ||
 			!bullet.heightPt
 		)
 			continue;
-		if (!heights.has(bullet.partName))
-			heights.set(bullet.partName, pngPhysicalHeight(media.get(bullet.partName)));
+		if (!heights.has(bullet.partName)) {
+			const bytes = media.get(bullet.partName);
+			heights.set(
+				bullet.partName,
+				bullet.contentType === 'image/png' ? pngPhysicalHeight(bytes) : gifPhysicalHeight(bytes),
+			);
+		}
 		const height = heights.get(bullet.partName);
 		if (height !== undefined) bullet.intrinsicHeightPt = height;
 	}
 }
 
+const MAX_PICTURE_BULLET_BYTES = 8 * 1024 * 1024;
+const MAX_PICTURE_BULLET_DIMENSION = 16384;
+
+function gifPhysicalHeight(bytes: Uint8Array | undefined): number | undefined {
+	if (!bytes || bytes.length < 13 || bytes.length > MAX_PICTURE_BULLET_BYTES) return;
+	const signature = String.fromCharCode(...bytes.subarray(0, 6));
+	if (signature !== 'GIF87a' && signature !== 'GIF89a') return;
+	// Use only the logical screen descriptor. Image rendering validates the frame separately.
+	const screen = new DataView(bytes.buffer, bytes.byteOffset, 13);
+	const width = screen.getUint16(6, true);
+	const height = screen.getUint16(8, true);
+	if (!width || !height || Math.max(width, height) > MAX_PICTURE_BULLET_DIMENSION) return;
+	// Word converts the logical GIF canvas at 96 dpi (72 points per inch).
+	return (height * 3) / 4;
+}
+
 function pngPhysicalHeight(bytes: Uint8Array | undefined): number | undefined {
-	if (!bytes || bytes.length < 33 || bytes.length > 8 * 1024 * 1024) return;
+	if (!bytes || bytes.length < 33 || bytes.length > MAX_PICTURE_BULLET_BYTES) return;
 	if (![137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte)) return;
 	const chunks = pngChunks(bytes);
 	const header = chunks[0];
 	if (header?.type !== 'IHDR' || header.data.length !== 13) return;
 	const physical = chunks.find(({ type }) => type === 'pHYs')?.data;
 	const pixelHeight = new DataView(header.data.buffer, header.data.byteOffset, 13).getUint32(4);
-	if (!pixelHeight || pixelHeight > 16384) return;
+	if (!pixelHeight || pixelHeight > MAX_PICTURE_BULLET_DIMENSION) return;
 	const ppm =
 		physical?.length === 9 && physical[8] === 1
 			? new DataView(physical.buffer, physical.byteOffset, 9).getUint32(4)
@@ -114,7 +135,7 @@ function pngPhysicalHeight(bytes: Uint8Array | undefined): number | undefined {
 /**
  * The drawn size of a picture bullet in points. Word 16 draws the picture 2 pt shorter than the
  * marker's font size when its VML shape keeps the image's intrinsic size. Resizing the shape
- * scales both dimensions relative to that intrinsic height, without changing the source PNG.
+ * scales both dimensions relative to that intrinsic height, without changing the source picture.
  * For other picture bullets and incomplete geometry, use the authored aspect ratio.
  */
 export function pictureBulletSizePt(

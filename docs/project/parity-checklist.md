@@ -1945,6 +1945,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P3** Resized VML picture bullets with PNG images scale against the source image’s
       physical height, including its explicit density. Word PDF controls verify square, wide
       and tall shapes at normal and large marker sizes.
+- [x] **P3** Resized VML picture bullets with GIF images scale against their logical canvas at 96 dpi.
+      Native Word PDF controls cover both enlarging and reducing the same authored shape.
 - [ ] **P3** Verify resized picture bullets in other image formats and modern drawing markup.
 - [ ] **P1** Legacy VML pictures now read flips and rotation. Direct inline and floating
       pictures save crop, size, alt text and transform edits into the source VML. Native

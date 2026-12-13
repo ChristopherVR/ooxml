@@ -12,8 +12,9 @@ const PKG = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 
 async function pictureBulletDocx(
-	png = PNG,
+	bytes = PNG,
 	shapeSize = 'width:9pt;height:12pt',
+	extension: 'png' | 'gif' = 'png',
 ): Promise<Uint8Array> {
 	const zip = new JSZip();
 	zip.file(
@@ -26,12 +27,12 @@ async function pictureBulletDocx(
 	);
 	zip.file(
 		'word/_rels/numbering.xml.rels',
-		`<?xml version="1.0"?><Relationships xmlns="${PKG}"><Relationship Id="rId1" Type="${R}/image" Target="media/image1.png"/></Relationships>`,
+		`<?xml version="1.0"?><Relationships xmlns="${PKG}"><Relationship Id="rId1" Type="${R}/image" Target="media/image1.${extension}"/></Relationships>`,
 	);
-	zip.file('word/media/image1.png', png);
+	zip.file(`word/media/image1.${extension}`, bytes);
 	zip.file(
 		'[Content_Types].xml',
-		'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>',
+		`<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="${extension}" ContentType="image/${extension}"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>`,
 	);
 	zip.file(
 		'word/_rels/document.xml.rels',
@@ -101,6 +102,34 @@ describe('picture bullets', () => {
 			const result = pictureBulletSizePt(marker!.picture!, 11);
 			expect(result.widthPt).toBeCloseTo(nativeWidthPt, 2);
 			expect(result.heightPt).toBeCloseTo(nativeWidthPt / 2, 2);
+			expect(await loaded.save()).toEqual(input);
+		},
+	);
+
+	// A native Word PDF keeps the 24 x 12 pt authored shape but scales to the GIF canvas.
+	it.each([
+		[
+			'48 x 24',
+			'R0lGODdhMAAYAIEAAOEZdwAAAAAAAAAAACwAAAAAMAAYAEAIOQABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlxgDAgA7',
+			12,
+		],
+		[
+			'24 x 12',
+			'R0lGODdhGAAMAIEAAOEZdwAAAAAAAAAAACwAAAAAGAAMAAAIHgABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFiwwDAgA7',
+			24,
+		],
+	])(
+		'sizes a resized VML GIF picture bullet with a %s pixel canvas',
+		async (_size, data, width) => {
+			const gif = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+			const input = await pictureBulletDocx(gif, 'width:24pt;height:12pt', 'gif');
+			const loaded = await loadDocx(input);
+			const marker = computeListLabels(loaded.model).get(loaded.model.blocks[0]!.id);
+			expect(marker?.picture).toBeDefined();
+			expect(pictureBulletSizePt(marker!.picture!, 11)).toEqual({
+				widthPt: width,
+				heightPt: width / 2,
+			});
 			expect(await loaded.save()).toEqual(input);
 		},
 	);
