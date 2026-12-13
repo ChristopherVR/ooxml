@@ -63,7 +63,7 @@ export async function paintPptxPrintFields({
 		const role = element.placeholderType?.toLowerCase();
 		if (element.hidden) continue;
 		if (!role) {
-			if (hasNotesBody && hasFrame(element)) elements.push(element);
+			if ((!isNotes || hasNotesBody) && hasFrame(element)) elements.push(element);
 			continue;
 		}
 		if (!Object.hasOwn(fieldFlag, role)) continue;

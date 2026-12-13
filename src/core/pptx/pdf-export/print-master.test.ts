@@ -316,3 +316,35 @@ it('applies per-level notes master styles, paragraph margin, and underline/strik
 	const bars = page.rules.filter((rule) => rule.filled && rule.x1 > rule.x0 && rule.y1 > rule.y0);
 	expect(bars.length).toBeGreaterThanOrEqual(2);
 });
+
+it('prints handout master artwork once on every handout sheet only', async () => {
+	const artwork = {
+		type: 'text',
+		id: 'handout-artwork',
+		text: 'Handout masthead',
+		x: 93,
+		y: 48,
+		width: 373,
+		height: 40,
+		textStyle: { fontSize: 20 },
+	} as const;
+	const deck: PptxData = {
+		...data,
+		handoutMaster: {
+			path: 'ppt/handoutMasters/handoutMaster1.xml',
+			placeholders: [],
+			elements: [artwork, { ...artwork, id: 'hidden', text: 'Hidden masthead', hidden: true }],
+		},
+	};
+	const handouts = await openPdf((await exportPptxPdf(deck, { layout: { handouts: 3 } })).bytes);
+	expect(handouts.pageCount).toBe(3);
+	for (let i = 0; i < handouts.pageCount; i++) {
+		const { spans } = await handouts.page(i);
+		expect(spans.filter(({ text }) => text === artwork.text)).toHaveLength(1);
+		expect(spans.some(({ text }) => text === 'Hidden masthead')).toBe(false);
+	}
+	for (const layout of ['slides', 'notes'] as const) {
+		const other = await openPdf((await exportPptxPdf(deck, { layout })).bytes);
+		expect((await other.page(0)).spans.some(({ text }) => text === artwork.text)).toBe(false);
+	}
+});
