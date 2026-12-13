@@ -27,6 +27,24 @@ test('keeps the shell available and preserves the conversation behind the settin
 	const railBounds = (await rail.boundingBox())!;
 	expect(bounds.y).toBeGreaterThanOrEqual(topBounds.y + topBounds.height - 1);
 	expect(bounds.x).toBeGreaterThanOrEqual(railBounds.x + railBounds.width - 1);
+	await search.fill('theme');
+	const allowed = await search.evaluate((field) =>
+		field.dispatchEvent(
+			new KeyboardEvent('keydown', {
+				key: 'Escape',
+				isComposing: true,
+				bubbles: true,
+				cancelable: true,
+				composed: true,
+			}),
+		),
+	);
+	expect(allowed).toBe(true);
+	await expect(settings).toBeVisible();
+	await expect(search).toBeFocused();
+	await expect(search).toHaveValue('theme');
+	await expect(page.getByRole('button', { name: /^Theme Appearance/ })).toBeVisible();
+
 	await search.press('Escape');
 	await expect(settings).toBeHidden();
 	await expect(more).toBeFocused();

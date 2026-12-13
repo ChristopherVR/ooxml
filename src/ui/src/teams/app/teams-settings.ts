@@ -152,7 +152,12 @@ export class TeamsSettings extends TeamsLitElement {
 					this.close();
 				}}
 				@keydown=${(event: KeyboardEvent) => {
-					if (this.embedded && event.key === 'Escape' && !event.defaultPrevented) {
+					if (
+						this.embedded &&
+						event.key === 'Escape' &&
+						!event.defaultPrevented &&
+						!event.isComposing
+					) {
 						event.preventDefault();
 						this.close();
 					}
