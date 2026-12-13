@@ -8,6 +8,7 @@ import { loadXlsx } from '../read';
 import { saveXlsx } from '../write';
 import { loadOds } from './read';
 import { saveOds } from './write';
+import { odsPackage, table } from './test-support';
 
 const roundTrip = async (book: Workbook): Promise<Workbook> => loadOds(await saveOds(book));
 
@@ -312,4 +313,36 @@ describe('what an .ods cannot hold', () => {
 		expect(back.sheets[0]!.merges).toEqual([]);
 		expect(lost).toContain('Very large merged cells were saved unmerged.');
 	});
+});
+
+describe('Excel-authored ODS pictures', () => {
+	it.each(['media/image1.png', './media/image1.png', 'Pictures/image1.png'])(
+		'round-trips the original picture and accessible description at %s',
+		async (href) => {
+			const png = Uint8Array.from(
+				Buffer.from(
+					'iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGP4z8AARAwoFABE0AX7pM/egAAAAABJRU5ErkJggg==',
+					'base64',
+				),
+			);
+			const frame = `<table:shapes><draw:frame draw:name="Figure" svg:x="2pt" svg:y="1pt" svg:width="30pt" svg:height="30pt"><draw:image xlink:href="${href}" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/><svg:desc>Amounts &amp; totals</svg:desc></draw:frame></table:shapes>`;
+			const zip = await JSZip.loadAsync(await odsPackage({ body: table(frame) }));
+			zip.file(href.replace(/^\.\//, ''), png);
+			const original = await loadOds(await zip.generateAsync({ type: 'uint8array' }));
+			const checkPicture = (book: Workbook) => {
+				const image = book.sheets[0]?.drawings[0];
+				expect(image).toMatchObject({
+					kind: 'image',
+					name: 'Figure',
+					description: 'Amounts & totals',
+					contentType: 'image/png',
+				});
+				if (image?.kind !== 'image') throw new Error('Expected picture');
+				expect(book.source?.parts.get(image.partName)).toEqual(png);
+			};
+			checkPicture(original);
+			checkPicture(await roundTrip(original));
+			checkPicture(await loadXlsx(await saveXlsx(original)));
+		},
+	);
 });

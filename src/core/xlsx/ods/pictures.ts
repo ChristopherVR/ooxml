@@ -51,7 +51,8 @@ export class PictureReader {
 			if (object) item.object = object;
 			if (at) item.at = at;
 			const path = attr(image, NS.xlink, 'href')?.replace(/^\.\//, '');
-			if (path && /^(?:Pictures|ObjectReplacements)\/[^/\\?#]+$/.test(path)) item.path = path;
+			// Desktop Excel stores its embedded ODS images under media/.
+			if (path && /^(?:Pictures|ObjectReplacements|media)\/[^/\\?#]+$/.test(path)) item.path = path;
 			this.frames.push(item);
 		}
 	}
