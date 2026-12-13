@@ -90,7 +90,7 @@ export function applyTableProperties(
 	cellMarginPatch?: TableCellMargins | null,
 	/** Null removes the direct alignment override; omitted leaves it untouched. */
 	cellAlignment?: TableCell['verticalAlign'] | null,
-	tableAlignment?: Table['alignment'],
+	{ alignment, indentTwips }: Pick<Table, 'alignment' | 'indentTwips'> = {},
 ): boolean {
 	const context = tablePropertiesContext(view.state);
 	if (!view.editable || !context) return false;
@@ -99,12 +99,15 @@ export function applyTableProperties(
 		!Object.keys(marginPatch).length &&
 		cellMarginPatch === undefined &&
 		cellAlignment === undefined &&
-		tableAlignment === undefined
+		alignment === undefined &&
+		indentTwips === undefined
 	)
 		return true;
 	const tr = view.state.tr;
-	if (tableAlignment !== undefined && tableAlignment !== context.table.attrs.alignment)
-		tr.setNodeAttribute(context.pos, 'alignment', tableAlignment);
+	if (alignment !== undefined && alignment !== context.table.attrs.alignment)
+		tr.setNodeAttribute(context.pos, 'alignment', alignment);
+	if (indentTwips !== undefined && indentTwips !== context.table.attrs.indentTwips)
+		tr.setNodeAttribute(context.pos, 'indentTwips', indentTwips);
 	for (const row of Object.keys(rowPatch).length ? context.rows : []) {
 		const properties = { ...row.properties, ...rowPatch };
 		for (const key of Object.keys(properties) as Array<keyof TableRowProperties>)

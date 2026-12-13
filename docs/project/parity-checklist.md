@@ -3776,6 +3776,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       editable rectangular tables. Center and right ignore the stored left indent; Left uses it
       again. Unedited logical alignment and other table properties survive export
       (`src/ui/src/docx/table-properties.test.ts`, measured in Word 16).
+- [x] **P2** Word Table Layout > Properties edits the whole table's signed left indent in inches
+      when aligned left. A centered or right-aligned table keeps its stored indent. Word 16
+      uses signed twips for the negative indent and does not change the column widths
+      (`e2e/docx/table-properties.spec.ts`, `src/ui/src/docx/table-properties.test.ts`).
 - [x] **P2** Table Layout > Cell Margins is a drop-down with Normal, None, Narrow and Wide on the
       selected cells or the whole table (`ribbon-galleries/table-cell-margins-gallery.ts`,
       `table-layout-commands.test.ts`, `e2e/pptx/table-layout-tab.spec.ts`). Normal clears the

@@ -6,6 +6,7 @@ import {
 	saveDocx,
 	twips,
 	signedTwips,
+	type DocumentModel,
 	type Table,
 } from 'ooxml-core/docx';
 import { EditorState, TextSelection } from 'prosemirror-state';
@@ -46,6 +47,10 @@ function setup(
 		]),
 	};
 	model.blocks = [table];
+	return openModel(model, allRows);
+}
+
+function openModel(model: DocumentModel, allRows = false) {
 	const doc = modelToDoc(model);
 	let last = 0;
 	doc.descendants((node, pos) => {
@@ -127,6 +132,55 @@ describe('Table Properties', () => {
 		});
 		expect(undo(view.state, view.dispatch)).toBe(true);
 		expect(read()).toEqual(before);
+	});
+
+	it('edits a signed left indent in one undo step without changing alignment, widths or cells', async () => {
+		const { model } = setup(false, false, {
+			alignment: 'left',
+			justification: 'start',
+			indentTwips: signedTwips(720),
+		});
+		const loaded = await loadDocx(await saveDocx(model));
+		const { view, dialog, input, change, submit, read } = openModel(loaded.model);
+		const label = 'Indent from left (inches)';
+		const before = read();
+		dialog.open();
+		expect(input(label).value).toBe('0.5');
+		change(label, '-0.25');
+		submit();
+		expect(read()).toEqual({ ...before, indentTwips: -360 });
+		const edited = await loadDocx(await loaded.save(docToModel(view.state.doc, loaded.model)));
+		expect(edited.model.blocks[0]).toMatchObject({
+			justification: before.justification,
+			indentTwips: -360,
+		});
+		expect(undo(view.state, view.dispatch)).toBe(true);
+		expect(read()).toEqual(before);
+	});
+
+	it('validates the indent only when left is selected, retaining the old value otherwise', () => {
+		const { dialog, input, change, submit, read } = setup(false, false, {
+			alignment: 'left',
+			indentTwips: signedTwips(720),
+		});
+		const label = 'Indent from left (inches)';
+		dialog.open();
+		change(label, '');
+		submit();
+		expect(dialog.isOpen).toBe(true);
+		change('Table alignment', 'center');
+		expect(input(label).disabled).toBe(true);
+		submit();
+		expect(read()).toMatchObject({ alignment: 'center', indentTwips: 720 });
+
+		dialog.open();
+		expect(input(label).disabled).toBe(true);
+		change('Table alignment', 'left');
+		expect(input(label).disabled).toBe(false);
+		expect(input(label).value).toBe('0.5');
+		change(label, '0');
+		submit();
+		expect(read()).toMatchObject({ alignment: 'left', indentTwips: 0 });
 	});
 
 	it('applies row and default margin changes in one undo step and keeps cell overrides', () => {

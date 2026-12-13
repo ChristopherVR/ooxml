@@ -48,7 +48,6 @@ import {
 	readDocumentInformation,
 	withBibliographySources,
 } from './document-information-attr';
-import { signedTwips } from 'ooxml-core/units';
 import {
 	modelBookmarkAnchors,
 	paragraphNodeWithBookmarks,
@@ -454,18 +453,7 @@ function convertDocToModel(
 			const style =
 				typeof node.attrs.tableStyleId === 'string' ? node.attrs.tableStyleId : priorStyle;
 			return {
-				...(prior
-					? {
-							...descriptors,
-							contentControl: undefined,
-						}
-					: {
-							// Indent has no table-tab control; read it from the node for new tables.
-							...(typeof node.attrs.indentTwips === 'number' &&
-								Number.isSafeInteger(node.attrs.indentTwips) && {
-									indentTwips: signedTwips(node.attrs.indentTwips),
-								}),
-						}),
+				...(prior && { ...descriptors, contentControl: undefined }),
 				type: 'table',
 				id,
 				...(style && { style }),

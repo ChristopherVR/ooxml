@@ -3,7 +3,13 @@
 // id, because vertical-merge continuation cells and nested-table previews have no 1:1 visible
 // ProseMirror node to rebuild from; simple tables keep the existing rebuild-from-doc path.
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { cellSourceBlocks, removedByEdit, resolveTableCellMargins, twips } from 'ooxml-core/docx';
+import {
+	cellSourceBlocks,
+	removedByEdit,
+	resolveTableCellMargins,
+	signedTwips,
+	twips,
+} from 'ooxml-core/docx';
 import type {
 	ContentControl,
 	DocumentModel,
@@ -130,10 +136,16 @@ export function tablePropertiesFromNode(node: ProseMirrorNode, prior?: Table): P
 	const widthPercent = readWidthPercent(attrs.widthPercent) ?? fallback?.widthPercent;
 	const borders = parseBordersJson(attrs.borders) ?? fallback?.borders;
 	const alignment = attrs.alignment;
+	const indentTwips = attrs.indentTwips;
+
 	return {
 		// A change writes a physical alignment; otherwise keep the source's logical start/end.
 		...((alignment === 'left' || alignment === 'center' || alignment === 'right') &&
 			alignment !== prior?.alignment && { alignment, justification: alignment }),
+		...(typeof indentTwips === 'number' &&
+			Number.isSafeInteger(indentTwips) && {
+				indentTwips: signedTwips(indentTwips),
+			}),
 		...(look && { look }),
 		...(layout && { layout }),
 		...(grid && { grid }),

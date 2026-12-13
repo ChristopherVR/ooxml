@@ -37,6 +37,7 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 		['center', 'Center'],
 		['right', 'Right'],
 	]);
+	const indent = numberInput(-22, 22, 0.01);
 	const specified = checkbox('Specify height');
 	const height = numberInput(0.01, 22, 0.01);
 	const rule = selectOf([
@@ -60,7 +61,10 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 	const cellMargins = createCellMarginFields(() => validate());
 	const cellAlignment = createCellAlignmentField();
 	const content = [
-		fieldset('Table', labelled('Table alignment', alignment)),
+		fieldset(
+			'Table',
+			row(labelled('Table alignment', alignment), labelled('Indent from left (inches)', indent)),
+		),
 		fieldset(
 			'Row',
 			specified.wrapper,
@@ -83,6 +87,7 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 	const changed = new Set<string>();
 	const controls = {
 		alignment,
+		indent,
 		specified: specified.input,
 		height,
 		rule,
@@ -92,12 +97,13 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 	};
 	const validate = () => {
 		height.disabled = rule.disabled = !specified.input.checked;
+		indent.disabled = alignment.value !== 'left';
 		const invalid = Object.entries(controls).some(
 			([key, control]) =>
 				changed.has(key) &&
 				control instanceof HTMLInputElement &&
 				control.type === 'number' &&
-				(key !== 'height' || specified.input.checked) &&
+				!control.disabled &&
 				(control.value === '' ||
 					!Number.isFinite(Number(control.value)) ||
 					Number(control.value) < Number(control.min) ||
@@ -159,18 +165,18 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 				marginPatch[side] = signedTwips(Math.round(Number(margins[side].value) * 1440));
 		const selected = alignment.value;
 		const horizontal =
-			changed.has('alignment') && (selected === 'left' || selected === 'center' || selected === 'right')
+			changed.has('alignment') &&
+			(selected === 'left' || selected === 'center' || selected === 'right')
 				? selected
 				: undefined;
 		if (
-			applyTableProperties(
-				view,
-				patch,
-				marginPatch,
-				cellMargins.patch(),
-				cellAlignment.patch(),
-				horizontal,
-			)
+			applyTableProperties(view, patch, marginPatch, cellMargins.patch(), cellAlignment.patch(), {
+				...(horizontal !== undefined && { alignment: horizontal }),
+				...(!indent.disabled &&
+					changed.has('indent') && {
+						indentTwips: signedTwips(Math.round(Number(indent.value) * 1440)),
+					}),
+			})
 		)
 			hide(false);
 	};
@@ -199,7 +205,11 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 			changed.clear();
 			element.replaceChildren(...content);
 			localizeDialog(element, locale);
-			alignment.value = context.table.attrs.alignment ?? context.table.attrs.styleAlignment ?? 'left';
+			alignment.value =
+				context.table.attrs.alignment ?? context.table.attrs.styleAlignment ?? 'left';
+			const indentTwips: unknown =
+				context.table.attrs.indentTwips ?? context.table.attrs.styleIndentTwips;
+			indent.value = String(typeof indentTwips === 'number' ? indentTwips / 1440 : 0);
 			const common = <T>(read: (properties: TableRowProperties) => T): T | null => {
 				const values = context.rows.map((row) => read(row.properties));
 				return values.every((value) => value === values[0]) ? values[0]! : null;

@@ -65,6 +65,43 @@ test('Table Properties edits, undoes, validates and exports Word row settings', 
 	await expect(properties).toBeDisabled();
 });
 
+test('Table Properties exports a signed left indent without changing the table cells', async ({
+	page,
+}) => {
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	await insertTableOfSize(page);
+	const editor = page.locator('docx-editor');
+	const cell = editor.locator('.ProseMirror td').first();
+	await cell.click();
+	await page.keyboard.type('Indent remains separate from cell data.');
+	await editor.getByRole('tab', { name: 'Table Layout', exact: true }).click();
+	const properties = editor.getByRole('button', { name: 'Table properties', exact: true });
+	await properties.click();
+	const dialog = dialogByHeading(editor, 'Table properties');
+	const indent = dialog.getByRole('spinbutton', { name: 'Indent from left (inches)', exact: true });
+	const alignment = dialog.getByRole('combobox', { name: 'Table alignment', exact: true });
+	await expect(indent).toHaveValue('0');
+	await alignment.selectOption('right');
+	await expect(indent).toBeDisabled();
+	await alignment.selectOption('left');
+	await indent.fill('-0.25');
+	await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+	const table = editor.locator('.ProseMirror table').first();
+	await expect(table).toHaveCSS('margin-left', '-24px');
+	await page.keyboard.press('Control+z');
+	await expect(table).not.toHaveCSS('margin-left', '-24px');
+	await page.keyboard.press('Control+y');
+	await expect(table).toHaveCSS('margin-left', '-24px');
+	const downloadPromise = page.waitForEvent('download');
+	await saveButton(page).click();
+	const download = await downloadPromise;
+	const zip = await JSZip.loadAsync(await readFile((await download.path())!));
+	const xml = await zip.file('word/document.xml')!.async('string');
+	expect(xml).toMatch(/<w:tblInd[^>]*w:w="-360"[^>]*\/>/);
+	expect(xml).toContain('Indent remains separate from cell data.');
+});
+
 test('Table Properties stays usable on a narrow ribbon and localizes the dialog', async ({
 	page,
 }) => {
