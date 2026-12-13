@@ -1,6 +1,6 @@
 import { rangeContains } from '../address';
 import { forEachCell, getCell } from '../cells';
-import type { Workbook } from '../model';
+import type { Cell, Workbook } from '../model';
 import { editCellInput, syncTableHeader, writeScopes } from './cell-values';
 import { type EditContext, displayText, sheetAt } from './context';
 import { isSpilledCell } from './deps';
@@ -41,7 +41,10 @@ function searchText(
 	if (!ws) return '';
 	if (query.lookIn === 'comments')
 		return ws.comments.find((c) => c.address.row === row && c.address.col === col)?.text ?? '';
-	const cell = getCell(ws, row, col);
+	return cellSearchText(workbook, query, getCell(ws, row, col));
+}
+
+function cellSearchText(workbook: Workbook, query: FindQuery, cell: Cell | undefined): string {
 	return query.lookIn === 'values'
 		? displayText(workbook, cell)
 		: formulaBarText(workbook, cell, { quote: false });
@@ -53,21 +56,31 @@ export function findAll(workbook: Workbook, query: FindQuery): FindMatch[] {
 	if (!pattern) return [];
 	const indices = query.sheet !== undefined ? [query.sheet] : workbook.sheets.map((_s, i) => i);
 	const matches: FindMatch[] = [];
+	const range = query.sheet === undefined ? undefined : query.range;
 	for (const s of indices) {
 		const sheet = workbook.sheets[s];
 		if (!sheet) continue;
+		if (query.lookIn !== 'comments') {
+			// The stored-cell visitor already runs in row-major order. Keep only actual matches.
+			forEachCell(sheet, (cell, row, col) => {
+				if (range && !rangeContains(range, { row, col })) return;
+				const text = cellSearchText(workbook, query, cell);
+				if (text && pattern.test(text)) matches.push({ sheet: s, row, col, text });
+			});
+			continue;
+		}
 		const positions: [number, number][] = [];
-		if (query.lookIn === 'comments')
-			for (const c of sheet.comments) positions.push([c.address.row, c.address.col]);
-		else forEachCell(sheet, (_cell, row, col) => positions.push([row, col]));
+		for (const c of sheet.comments) positions.push([c.address.row, c.address.col]);
 		if (query.order === 'columns') positions.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 		else positions.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 		for (const [row, col] of positions) {
-			if (query.range && query.sheet !== undefined && !rangeContains(query.range, { row, col }))
-				continue;
+			if (range && !rangeContains(range, { row, col })) continue;
 			const text = searchText(workbook, query, s, row, col);
 			if (text && pattern.test(text)) matches.push({ sheet: s, row, col, text });
 		}
+	}
+	if (query.order === 'columns' && query.lookIn !== 'comments') {
+		matches.sort((a, b) => a.sheet - b.sheet || a.col - b.col || a.row - b.row);
 	}
 	return matches;
 }

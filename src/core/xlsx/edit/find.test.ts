@@ -87,6 +87,29 @@ describe('findAll', () => {
 			'0:A3',
 		]);
 	});
+	it('keeps sheet, row and column order after out-of-order cell edits', () => {
+		const wb = createWorkbook({ sheets: ['Orders', 'Archive'] });
+		const session = createEditSession(wb, { recalc: false });
+		session.setCellValue(1, 0, 0, 'open archive');
+		session.setCellValue(0, 3, 1, 'open order B4');
+		session.setCellValue(0, 0, 3, 'open order D1');
+		session.setCellValue(0, 3, 0, 'open order A4');
+		session.setCellValue(0, 1, 1, 'closed order B2');
+		session.setCellValue(0, 1, 3, 'open order D2');
+		const query = { text: 'open', wildcards: false };
+		expect(refs(session.findAll(query))).toEqual(['0:D1', '0:D2', '0:A4', '0:B4', '1:A1']);
+		expect(refs(session.findAll({ ...query, order: 'columns' }))).toEqual([
+			'0:A4',
+			'0:B4',
+			'0:D1',
+			'0:D2',
+			'1:A1',
+		]);
+		expect(refs(session.findAll({ ...query, sheet: 0, range: R('B2:D4') }))).toEqual([
+			'0:D2',
+			'0:B4',
+		]);
+	});
 	it('searches comments', () => {
 		const { s } = setup();
 		s.setComment(0, A('D4'), 'check apple price', 'me');
