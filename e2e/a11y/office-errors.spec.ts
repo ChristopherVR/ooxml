@@ -1204,6 +1204,46 @@ test('Version history can be reopened after the local history database fails to 
 });
 
 for (const errorName of ['AbortError', 'UnknownError']) {
+	test(`Version history explains an interrupted workspace document read (${errorName}) and allows retry`, async ({
+		page,
+	}) => {
+		await openDocument(page, 'docx');
+		await expect(page.locator('html[data-boot]')).toHaveCount(0);
+		await page.evaluate((name) => {
+			const get = IDBObjectStore.prototype.get;
+			IDBObjectStore.prototype.get = function (key) {
+				if (this.name !== 'documents' || this.transaction.mode !== 'readonly')
+					return get.call(this, key);
+				IDBObjectStore.prototype.get = get;
+				if (name === 'AbortError') {
+					const request = get.call(this, key);
+					this.transaction.abort();
+					return request;
+				}
+				throw new DOMException('PRIVATE-HISTORY-DOCUMENT-DETAIL', name);
+			};
+		}, errorName);
+		const openHistory = async () => {
+			await page.locator('#actions-more').click();
+			await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
+		};
+		await openHistory();
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'Office could not open version history on this device. Open Version history again to retry.',
+		);
+		await expect(errors).not.toContainText('PRIVATE-HISTORY-DOCUMENT-DETAIL');
+		const history = page.locator('dialog#dialog');
+		await expect(history).toBeHidden();
+		await expect(page.locator('docx-editor')).toBeVisible();
+		await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+		await openHistory();
+		await expect(history).toContainText('No earlier versions yet.');
+		await expect(errors).toBeHidden();
+	});
+}
+
+for (const errorName of ['AbortError', 'UnknownError']) {
 	test(`Home explains a closed file's failed download read (${errorName}) and retries once`, async ({
 		page,
 	}) => {

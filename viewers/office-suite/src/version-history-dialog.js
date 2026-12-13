@@ -6,13 +6,16 @@ const size = (bytes) => `${Math.max(1, Math.round(bytes.length / 1024))} KB`;
 
 /** The version history dialog for one document, with restore and download. */
 export async function openVersionHistory({ id, store, sessions, refresh, versions }) {
-	const doc = await store.get(id);
-	const list = await versions.list(id).catch((cause) => {
+	let doc, list;
+	try {
+		doc = await store.get(id);
+		list = await versions.list(id);
+	} catch (cause) {
 		throw new Error(
 			'Office could not open version history on this device. Open Version history again to retry.',
 			{ cause },
 		);
-	});
+	}
 	const content = document.createElement('div');
 	content.className = 'version-list';
 	content.innerHTML =
