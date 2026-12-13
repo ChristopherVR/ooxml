@@ -47,8 +47,8 @@ export function applyCellAlignmentStyle(
 	// `@_anchorCtr` centres the text block perpendicular to text flow
 	// (CT_TableCellProperties §21.1.3.9). For horizontal text this is
 	// horizontal block-centring.
-	if (cell.anchorCenter) {
-		style.anchorCtr = true;
+	if (cell.anchorCenter !== undefined) {
+		style.anchorCtr = cell.anchorCenter;
 		hasStyle = true;
 	}
 

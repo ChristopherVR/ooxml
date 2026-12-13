@@ -343,6 +343,22 @@ describe('serializeCellExtraAttributes', () => {
 		expect(cell['a:tcPr']).toBeUndefined();
 	});
 
+	it('writes an edited typed anchor over legacy metadata, preserving other cell attributes', () => {
+		const cell: XmlObject = { 'a:tcPr': { '@_anchor': 'ctr' } };
+		serializeCellExtraAttributes(cell, { anchorCtr: '1', headers: 'example' }, false);
+		expect(cell['a:tcPr']).toEqual({
+			'@_anchor': 'ctr',
+			'@_anchorCtr': '0',
+			'@_headers': 'example',
+		});
+	});
+
+	it('keeps equivalent authored boolean spelling', () => {
+		const cell: XmlObject = {};
+		serializeCellExtraAttributes(cell, { anchorCtr: 'true' }, true);
+		expect(cell['a:tcPr']).toEqual({ '@_anchorCtr': 'true' });
+	});
+
 	it('writes into a cell whose a:tcPr parsed as an empty string', () => {
 		const cell: XmlObject = { 'a:tcPr': '' };
 		serializeCellExtraAttributes(cell, { anchorCtr: '1' });

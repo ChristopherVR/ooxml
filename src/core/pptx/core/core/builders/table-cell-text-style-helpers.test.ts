@@ -136,10 +136,10 @@ describe('applyCellAlignmentStyle - anchorCtr and horzOverflow', () => {
 		expect(style.anchorCtr).toBeTruthy();
 	});
 
-	it("does not set anchorCtr when '@_anchorCtr' is '0'", () => {
+	it.each(['0', 'false'])('reads explicit %s as a non-centered cell anchor', (value) => {
 		const style: PptxTableCellStyle = {};
-		applyCellAlignmentStyle({ '@_anchorCtr': '0' }, style);
-		expect(style.anchorCtr).toBeUndefined();
+		expect(applyCellAlignmentStyle({ '@_anchorCtr': value }, style)).toBe(true);
+		expect(style.anchorCtr).toBe(false);
 	});
 
 	it("captures horzOverflow 'clip'", () => {

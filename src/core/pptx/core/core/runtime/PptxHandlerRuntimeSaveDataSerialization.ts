@@ -269,7 +269,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						if (cell.style) {
 							this.writeTableCellStyle(xmlCell, cell.style, cell.paragraphs, richText);
 						}
-						serializeCellExtraAttributes(xmlCell, cell.extraAttributes);
+						serializeCellExtraAttributes(xmlCell, cell.extraAttributes, cell.style?.anchorCtr);
 					}
 				}
 				return;
@@ -305,11 +305,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						this.writeTableCellStyle(xmlCell, cell.style, cell.paragraphs, richText);
 					}
 
-					// Round-trip opaque tcPr attributes (horzOverflow,
-					// anchorCtr, headers, hideSlicers, slicerCacheId) that
-					// don't yet have typed equivalents on the cell-style
-					// shape but must be preserved across save cycles.
-					serializeCellExtraAttributes(xmlCell, cell.extraAttributes);
+					// Preserve legacy tcPr attributes; the edited typed anchor wins.
+					serializeCellExtraAttributes(xmlCell, cell.extraAttributes, cell.style?.anchorCtr);
 					recordTableParagraphOrder(xmlCell, cell.textRuns);
 				}
 			}

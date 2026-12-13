@@ -17,7 +17,8 @@ interface CellMergeInfo {
  * (`horzOverflow`, `anchorCtr`, `headers`, `hideSlicers`, `slicerCacheId`)
  * onto `<a:tcPr>`. Attributes already carried by the typed model are
  * left for the dedicated writers; missing keys clear any prior values
- * the writer might have inherited from preserved raw XML.
+ * the writer might have inherited from preserved raw XML. The typed cell
+ * anchor takes precedence over the older opaque copy when supplied.
  */
 const OPAQUE_TC_PR_ATTRS = [
 	'horzOverflow',
@@ -30,6 +31,7 @@ const OPAQUE_TC_PR_ATTRS = [
 export function serializeCellExtraAttributes(
 	xmlCell: XmlObject,
 	extra: Record<string, string> | undefined,
+	anchorCtr?: boolean,
 ): void {
 	// Only create `a:tcPr` when an attribute is written: an unedited cell
 	// without cell properties must not gain an empty `<a:tcPr/>`. An empty
@@ -39,7 +41,10 @@ export function serializeCellExtraAttributes(
 	const tcPr: XmlObject = existing ?? {};
 	for (const attr of OPAQUE_TC_PR_ATTRS) {
 		const key = `@_${attr}`;
-		const value = extra?.[attr];
+		let value = extra?.[attr];
+		if (attr === 'anchorCtr' && anchorCtr !== undefined && value !== String(anchorCtr)) {
+			value = anchorCtr ? '1' : '0';
+		}
 		if (value !== undefined && value.length > 0) {
 			tcPr[key] = value;
 		} else {
