@@ -1,4 +1,5 @@
 import { dateTimePartFunctions } from './formula-extra-functions';
+import { shapeCategoryRow } from './edit-recalculate-category';
 import { themeInputs } from './formula-theme';
 import { numericFormulaFunctions } from './formula-numeric-functions';
 import { isTheText, textNumberFunctions, textResultFunctions } from './formula-text-functions';
@@ -194,7 +195,10 @@ export function analyzeVisioFormula(
 ): VisioFormulaAnalysis {
 	const ast = typeof source === 'string' ? parseVisioFormula(source, limits) : source;
 	const canCache = limits.maxNodes === undefined && limits.maxDepth === undefined;
-	const flags = (limits.literalIndirect ? 1 : 0) | (limits.shapeTextReads ? 2 : 0);
+	const flags =
+		(limits.literalIndirect ? 1 : 0) |
+		(limits.shapeTextReads ? 2 : 0) |
+		(limits.shapeCategories ? 4 : 0);
 	if (canCache) {
 		const cached = analysisCache.get(ast)?.[flags];
 		if (cached) return cached;
@@ -212,12 +216,16 @@ export function analyzeVisioFormula(
 				node.reference,
 			);
 		if (node.kind === 'call') {
+			const localCategory = node.name === 'HASCATEGORY' && limits.shapeCategories !== undefined;
+			const known = supported.has(node.name) || localCategory;
 			const inputs =
 				node.name === 'ISTHEMED'
 					? ['ColorSchemeIndex']
 					: ['THEMEVAL', 'THEME'].includes(node.name)
 						? themeInputs
-						: [];
+						: localCategory
+							? ['User.' + shapeCategoryRow]
+							: [];
 			for (const cell of inputs) references.set(`!${cell.toLowerCase()}`, { cell });
 			for (const cell of FRAME_INPUTS[node.name] ?? [])
 				references.set(`!${cell.toLowerCase()}`, { cell });
@@ -235,10 +243,7 @@ export function analyzeVisioFormula(
 			}
 			// RGB is evaluable here only as the immediate, explicitly constructed input of a
 			// color component reader. Its standalone palette-index behavior remains unsupported.
-			if (
-				!supported.has(node.name) &&
-				!(node.name === 'RGB' && directRgbArgument(sourceCall) === node)
-			)
+			if (!known && !(node.name === 'RGB' && directRgbArgument(sourceCall) === node))
 				unsupportedFunctions.add(node.name);
 			const shapeText =
 				node.name === 'SHAPETEXT' &&
@@ -247,17 +252,14 @@ export function analyzeVisioFormula(
 				isTheText(node.args[0]!);
 			const staticCall =
 				staticUnsupported.has(node.name) || (!node.args.length && localeSeparator(node.name));
-			if ((dynamic.has(node.name) && !shapeText) || (!supported.has(node.name) && !staticCall)) {
+			if ((dynamic.has(node.name) && !shapeText) || (!known && !staticCall)) {
 				unsafe = true;
 				dynamicCalls.add(node.name);
 			}
 			if (
 				opaqueFunctions.has(node.name) ||
 				(node.name === 'SHAPETEXT' && !shapeText) ||
-				(!supported.has(node.name) &&
-					!staticCall &&
-					!dynamic.has(node.name) &&
-					node.name !== '_SHEETCALL')
+				(!known && !staticCall && !dynamic.has(node.name) && node.name !== '_SHEETCALL')
 			)
 				opaque = true;
 			if (node.name === 'GUARD') guarded = true;

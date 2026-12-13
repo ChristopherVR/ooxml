@@ -177,7 +177,10 @@ export function createVisioCellEvaluator(
 			return result;
 		}
 		const analysis = item.formula
-			? analyzeVisioFormula(item.formula, { literalIndirect: true })
+			? analyzeVisioFormula(item.formula, {
+					literalIndirect: true,
+					...(item.shapeCategories ? { shapeCategories: item.shapeCategories } : {}),
+				})
 			: undefined;
 		if (item.formula && item.node && analysis!.unsupportedFunctions.length) {
 			if (!textSizeFormula(item.formula))
@@ -198,6 +201,7 @@ export function createVisioCellEvaluator(
 							: evaluate(referenceKey(ref, item, context)),
 					{
 						...options.pageContext?.get(item.pageId),
+						...(item.shapeCategories ? { shapeCategories: item.shapeCategories } : {}),
 						oneDimensional: () => localOneDimensional(cells, item),
 						objectType: () => (ordinaryLocalShape(cells, item) ? 72 : undefined),
 						...(options.textOf

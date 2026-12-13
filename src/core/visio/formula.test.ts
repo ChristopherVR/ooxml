@@ -28,6 +28,24 @@ describe('bounded Visio ShapeSheet formulas', () => {
 		expect(evaluateVisioFormula('Sheet.5!Width/Width', resolve)).toEqual(scalar(8 / 6));
 		expect(evaluateVisioFormula('IF(Width>0,Height/2,Width)', resolve)).toEqual(length(2));
 	});
+	it('models HASCATEGORY only with a proven local list and follows its implicit cell dependency', () => {
+		const formula = 'HASCATEGORY("Zone"&INT(Width/(1IN)))';
+		expect(analyzeVisioFormula(formula).unsupportedFunctions).toEqual(['HASCATEGORY']);
+		const limits = { shapeCategories: ['Zone6', 'Valve'] };
+		const supported = analyzeVisioFormula(formula, limits);
+		expect(supported.unsupportedFunctions).toEqual([]);
+		expect(supported.references).toEqual(
+			expect.arrayContaining([{ cell: 'Width' }, { cell: 'User.msvShapeCategories' }]),
+		);
+		expect(evaluateVisioFormula(formula, resolve, limits)).toEqual(scalar(1));
+		expect(evaluateVisioFormula('HASCATEGORY("valve")', resolve, limits)).toEqual(scalar(0));
+		expect(() => evaluateVisioFormula('HASCATEGORY("Valve;Zone6")', resolve, limits)).toThrow(
+			/one unpadded ASCII category/,
+		);
+		expect(() => evaluateVisioFormula('HASCATEGORY(" Valve")', resolve, limits)).toThrow(
+			/one unpadded ASCII category/,
+		);
+	});
 	it('records references from every IF branch without eagerly evaluating the unused branch', () => {
 		const analysis = analyzeVisioFormula('IF(Width>0,Height,Sheet.5!Width)');
 		expect(analysis.references).toHaveLength(3);

@@ -409,6 +409,31 @@ describe('numeric formula cache transactions', () => {
 		expect(reverted.get(flagsFormula)).toBe('0');
 	});
 
+	it('follows HASCATEGORY only with a verified literal category list on its own shape', async () => {
+		const formula = 'HASCATEGORY("Zone"&INT(Width/(1IN)))';
+		const escaped = formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+		const list =
+			'<Row N="msvShapeCategories"><Cell N="Value" U="STR" V="Zone3;Valve ; Pump"/></Row>';
+		const original = await source('', list + user('Category', 1, escaped));
+		const resized = await editVsdx(original, [{ ...resize, width: 6, height: 4 }]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect(resized.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		expect((await caches(resized.bytes)).formulas.get(formula)).toBe('0');
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('1');
+	});
+
+	it('does not guess a category list from a formula cache', async () => {
+		const formula = 'HASCATEGORY("Zone"&INT(Width/(1IN)))';
+		const escaped = formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+		const list =
+			'<Row N="msvShapeCategories"><Cell N="Value" U="STR" V="Zone3" F="LEFT(&quot;Zone3!&quot;,5)"/></Row>';
+		const original = await source('', list + user('Category', 1, escaped));
+		const resized = await editVsdx(original, [resize]);
+		expect((await caches(resized.bytes)).formulas.get(formula)).toBe('1');
+		expect(resized.diagnostics.map(({ code }) => code)).toContain('FORMULA_STALE');
+	});
+
 	it('rounds a width-derived scalar up without replacing the ShapeSheet formula', async () => {
 		const formula = 'INTUP(Width/7IN)';
 		const original = await source('', user('Whole', 1, formula));

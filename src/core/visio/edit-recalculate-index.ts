@@ -12,6 +12,7 @@ import {
 	shapeDataFormulaSection,
 } from './cell-formula';
 import { isClassifiedVisioFunction } from './formula-analyze';
+import { literalShapeCategories } from './edit-recalculate-category';
 import { isNativeGlueCell } from './edit-connector-glue';
 import {
 	DOCUMENT_PAGE,
@@ -157,6 +158,13 @@ export function indexCells(
 				stored: 'document',
 			});
 		for (const sheet of sheets) {
+			const canReadCategories =
+				options.follow === true &&
+				options.scope === 'affected' &&
+				!sheet.unsafe &&
+				!!sheet.shapeId &&
+				sheet.node.parentNode?.parentNode === root;
+			let categories: readonly string[] | null | undefined;
 			const addNode = (
 				node: Element,
 				cell: string,
@@ -205,11 +213,16 @@ export function indexCells(
 					};
 					try {
 						item.formula = parseVisioFormula(source!, { qualified: true });
+						if (canReadCategories && /\bHASCATEGORY\s*\(/i.test(source!)) {
+							if (categories === undefined) categories = literalShapeCategories(sheet.node) ?? null;
+							if (categories) item.shapeCategories = categories;
+						}
 						// A size measured from the shape's own text reads only the cells it names; the
 						// text itself is followed after text edits (edit-text-size.ts).
 						const plain = analyzeVisioFormula(item.formula, {
 							shapeTextReads: true,
 							literalIndirect: true,
+							...(item.shapeCategories ? { shapeCategories: item.shapeCategories } : {}),
 						});
 						const analysis = (plain.dynamic && textSizeFormula(item.formula)) || plain;
 						const follows = options.follow === true && lenient;

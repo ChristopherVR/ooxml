@@ -103,7 +103,8 @@ export function evaluateVisioFormula(
 				return formulaFailure('unsupported', 'The text cannot be measured reliably');
 			return finite({ value, unit: 'length' });
 		}
-		if (!supported.has(name)) return formulaFailure('unsupported', `Unsupported function ${name}`);
+		if (!supported.has(name) && !(name === 'HASCATEGORY' && limits.shapeCategories))
+			return formulaFailure('unsupported', `Unsupported function ${name}`);
 		const arity = (min: number, max = min) => {
 			if (node.args.length < min || node.args.length > max)
 				return formulaFailure('arity', `Invalid ${name} argument count`);
@@ -142,6 +143,26 @@ export function evaluateVisioFormula(
 				repeatedTextUnits += units;
 			},
 		};
+		if (name === 'HASCATEGORY') {
+			arity(1);
+			const argument = node.args[0]!;
+			if (!limits.shapeCategories || !isFormulaTextValue(argument))
+				return formulaFailure('unsupported', 'HASCATEGORY requires a proven local list and text');
+			const category = evaluateFormulaText(argument, textContext, 1);
+			if (
+				!category ||
+				category.length > 1024 ||
+				/[^\x20-\x7e]/u.test(category) ||
+				category.includes(';') ||
+				category.trim() !== category
+			)
+				return formulaFailure('unsupported', 'HASCATEGORY requires one unpadded ASCII category');
+			for (const entry of limits.shapeCategories) {
+				textContext.tick();
+				if (entry === category) return { value: 1, unit: 'scalar' };
+			}
+			return { value: 0, unit: 'scalar' };
+		}
 		if (textNumberFunctions.has(name))
 			return evaluateTextNumberFunction(name, node.args, textContext);
 		if (name === 'INDIRECT') {

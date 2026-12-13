@@ -71,6 +71,8 @@ export interface IndexedCell extends VisioCellKey {
 	opaque?: boolean;
 	/** `follow` only: the formula cannot be run here; its cached result stands in. */
 	keepCache?: boolean;
+	/** Literal category labels proven in this formula's own sheet. */
+	shapeCategories?: readonly string[];
 	/** The formula reads a page or the document that cannot be resolved: reported once per edit. */
 	crossUnresolved?: boolean;
 	/** `follow` only: the cell sits on an unsafe shape but is a plain input when no edit reaches it. */

@@ -42,6 +42,8 @@ export interface VisioFormulaLimits {
 	 * dynamic dependency. Off by default for the same reason as `literalIndirect`.
 	 */
 	shapeTextReads?: boolean;
+	/** Proven literal categories of the local top-level shape; absent for other scopes. */
+	shapeCategories?: readonly string[];
 	/** The plain text of a `TheText` reference, for the text functions; unknown when undefined. */
 	textOf?: (reference: VisioFormulaReference) => string | undefined;
 	onStep?: () => void;
