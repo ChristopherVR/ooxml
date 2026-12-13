@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
 import { loadDocx } from './parse';
+import { WORD_NS } from './xml';
 import {
 	inspectDocument,
 	INSPECTION_CATEGORIES,
@@ -129,6 +131,41 @@ describe('removeDocumentInformation', () => {
 		const document = parts.get('word/document.xml')!;
 		expect(document).not.toMatch(/hidden words|w:vanish/);
 		expect(document).toContain('Shown');
+	});
+
+	it('removes text hidden by body character styles but retains explicit visible overrides', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/styles.xml',
+			`<w:styles xmlns:w="${WORD_NS}">
+			<w:style w:type="character" w:styleId="HiddenBase"><w:rPr><w:vanish/></w:rPr></w:style>
+			<w:style w:type="character" w:styleId="HiddenChar"><w:basedOn w:val="HiddenBase"/></w:style>
+			<w:style w:type="paragraph" w:styleId="HiddenPara"><w:rPr><w:vanish/></w:rPr></w:style>
+		</w:styles>`,
+		);
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${WORD_NS}"><w:body>
+			<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>Direct hidden</w:t></w:r>
+			<w:r><w:rPr><w:rStyle w:val="HiddenChar"/></w:rPr><w:t>Inherited character hidden</w:t></w:r>
+			<w:r><w:rPr><w:rStyle w:val="HiddenChar"/><w:vanish w:val="0"/></w:rPr><w:t>Visible character override</w:t></w:r>
+			<w:r><w:t>Plain visible</w:t></w:r></w:p>
+			<w:p><w:pPr><w:pStyle w:val="HiddenPara"/></w:pPr>
+			<w:r><w:t>Inherited paragraph hidden</w:t></w:r>
+			<w:r><w:rPr><w:vanish w:val="0"/></w:rPr><w:t>Visible paragraph override</w:t></w:r>
+			</w:p><w:sectPr/></w:body></w:document>`,
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		expect(findings(loaded.model, 'hiddenText')).toEqual([{ kind: 'hiddenText', count: 2 }]);
+		const cleaned = removeDocumentInformation(loaded.model, ['hiddenText']);
+		const saved = await loaded.save(cleaned);
+		expect(findings((await loadDocx(saved)).model, 'hiddenText')).toEqual([]);
+		const document = (await xmlParts(saved)).get('word/document.xml');
+		expect(document).not.toMatch(/Direct hidden|Inherited character hidden/);
+		expect(document).toContain('Inherited paragraph hidden');
+		expect(document).toContain('Visible character override');
+		expect(document).toContain('Visible paragraph override');
+		expect(document).toContain('Plain visible');
 	});
 
 	it('removes everything, leaving nothing to report', async () => {

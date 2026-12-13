@@ -17,7 +17,7 @@ import type {
 import { mapDocumentParagraphs } from './document-paragraphs';
 import { acceptAllRevisions } from './revision-commands';
 import { anonymizeReviewers } from './personal-information';
-import { isHiddenRun, type InspectionCategory } from './inspect-document';
+import { hiddenTextMatcher, type InspectionCategory } from './inspect-document';
 import type { PackageInformation } from './package-information';
 
 const DEFAULT_TEMPLATE = 'Normal.dotm';
@@ -132,9 +132,10 @@ function withoutHeadersFooters(model: DocumentModel): DocumentModel {
 }
 
 function withoutHiddenText(model: DocumentModel): DocumentModel {
+	const hidden = hiddenTextMatcher(model);
 	return mapDocumentParagraphs(model, (paragraph) => {
-		if (!paragraph.runs.some(isHiddenRun)) return paragraph;
-		const runs = paragraph.runs.filter((run) => !isHiddenRun(run));
+		const runs = paragraph.runs.filter((run) => !hidden(paragraph, run));
+		if (runs.length === paragraph.runs.length) return paragraph;
 		return { ...paragraph, runs: runs.length ? runs : [{ text: '' }] };
 	});
 }

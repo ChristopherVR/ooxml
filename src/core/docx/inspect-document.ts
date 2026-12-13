@@ -6,6 +6,7 @@ import { forEachParagraph } from './parse-warnings';
 import { listRevisions } from './revision-commands';
 import { PROPERTY_FIELDS } from './core-properties';
 import { ANONYMOUS_AUTHOR } from './personal-information';
+import { resolveRunFormatting } from './run-formatting';
 
 /** The inspector categories, in the order Word's Document Inspector lists them. */
 export const INSPECTION_CATEGORIES = [
@@ -128,15 +129,48 @@ function inspectHeadersFooters(model: DocumentModel): InspectionFinding[] {
 	];
 }
 
-/** A run of hidden text (`w:vanish`), other than a field's structural markers. */
-export const isHiddenRun = (run: Paragraph['runs'][number]): boolean =>
-	run.vanish === true && !run.fieldChar && run.fieldCode === undefined;
+/** Keep inspection and removal on the same policy. For inherited formatting, only ordinary
+ * body character styles are measured; other stories keep their direct-formatting behavior. */
+export function hiddenTextMatcher(model: DocumentModel) {
+	const body = new Set(model.blocks);
+	return (paragraph: Paragraph, run: Paragraph['runs'][number]): boolean => {
+		if (run.fieldChar || run.fieldCode !== undefined) return false;
+		if (run.vanish !== undefined) return run.vanish;
+		if (
+			!model.characterStyles ||
+			!body.has(paragraph) ||
+			!run.style ||
+			!run.text ||
+			paragraph.contentControl ||
+			paragraph.outerContentControls?.length ||
+			run.contentControl ||
+			run.outerContentControls?.length ||
+			run.field ||
+			run.fieldInstanceId ||
+			run.image ||
+			run.noteReference ||
+			run.equation ||
+			run.ruby ||
+			run.revision
+		)
+			return false;
+		const options = {
+			runCatalog: model.characterStyles,
+			paragraphCatalog: model.paragraphStyles,
+			paragraphStyleId: paragraph.style,
+		};
+		// Paragraph-style hidden marks can change document structure when removed in Word.
+		if (resolveRunFormatting({ text: '' }, options).vanish) return false;
+		return resolveRunFormatting(run, options).vanish === true;
+	};
+}
 
 function inspectHiddenText(model: DocumentModel): InspectionFinding[] {
+	const hidden = hiddenTextMatcher(model);
 	let count = 0;
 	const visit = (blocks: Block[]) =>
 		forEachParagraph(blocks, (paragraph) => {
-			for (const run of paragraph.runs) if (isHiddenRun(run)) count++;
+			for (const run of paragraph.runs) if (hidden(paragraph, run)) count++;
 		});
 	for (const blocks of documentBlockLists(model)) visit(blocks);
 	return finding('hiddenText', count);

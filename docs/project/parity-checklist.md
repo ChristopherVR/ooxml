@@ -2261,8 +2261,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `w:removePersonalInformation` and `w:removeDateAndTime`), custom XML data, header and footer
       content and hidden text, matching Word 16's saved output
       (`docx/remove-document-information.test.ts`, `e2e/docx/document-inspector.spec.ts`). Open:
-      Collapsed Headings and Invisible Content, hidden paragraph marks and style-inherited hidden
-      text, emptied comment parts are kept where Word deletes them, the glossary is not scrubbed,
+      Collapsed Headings and Invisible Content, hidden paragraph marks, paragraph-style-inherited
+      hidden text and character-style-inherited hidden text outside ordinary body paragraphs. Body
+      text hidden by an applied character style is removed; explicit visible overrides stay. Emptied
+      comment parts are kept where Word deletes them, the glossary is not scrubbed,
       and the privacy flag cannot be turned off.
 - [ ] **P2** Content controls: picture, building-block gallery and repeating-section controls are
       kept but cannot be inserted from the editor, and the editor cannot add or remove repeating
