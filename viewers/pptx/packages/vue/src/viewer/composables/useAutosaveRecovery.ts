@@ -81,7 +81,11 @@ export function useAutosaveRecovery(
 				autosaveAllowed: options.autosaveAllowed(),
 				dirty: options.dirty?.(),
 			}),
-		{ immediate: true },
+		// After the pre-flush watchers: loading a deck reassigns `slides`, which the autosave
+		// watcher counts as an edit until `useAutosaveWiring` clears it when loading settles. A
+		// check that ran first would see that dirty flag, treat this load as edited and never
+		// offer the snapshot.
+		{ immediate: true, flush: 'post' },
 	);
 
 	return {
