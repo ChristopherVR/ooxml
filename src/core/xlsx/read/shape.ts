@@ -74,13 +74,16 @@ function readMemberNode(element: XmlElement, frames: FrameContext): ShapeNode | 
 
 /**
  * Reads one shape, connector or group; children of a group are read recursively. With `frames`,
- * the pictures and charts of a group are read too, as members.
+ * the pictures and charts of a group are read too, as members. `ns` is the namespace of the
+ * shape's own elements: a worksheet drawing's `xdr`, or a chart drawing's `cdr`.
  */
 export function readShapeNode(
 	element: XmlElement,
 	frames?: FrameContext,
 	depth = 0,
+	ns: string = NS.xdr,
 ): ShapeNode | undefined {
+	const own = (parent: XmlElement | undefined, local: string) => first(parent, local, ns);
 	if (depth > MAX_GROUP_DEPTH) return undefined;
 	if (frames && (element.localName === 'pic' || element.localName === 'graphicFrame'))
 		return depth > 0 ? readMemberNode(element, frames) : undefined;
@@ -90,8 +93,8 @@ export function readShapeNode(
 	if (local !== 'sp' && local !== 'cxnSp' && local !== 'grpSp') return undefined;
 	const isGroup = local === 'grpSp';
 	const nv = elements(element).find((node) => node.localName?.startsWith('nv'));
-	const cNvPr = xdr(nv, 'cNvPr');
-	const spPr = xdr(element, isGroup ? 'grpSpPr' : 'spPr');
+	const cNvPr = own(nv, 'cNvPr');
+	const spPr = own(element, isGroup ? 'grpSpPr' : 'spPr');
 	const xfrm = first(spPr, 'xfrm', NS.a);
 	const transform = parseTransform(xfrm);
 	const geometry = isGroup ? { geometry: 'group' } : parseDrawingGeometry(spPr);
@@ -105,7 +108,7 @@ export function readShapeNode(
 	const description = att(cNvPr, 'descr');
 	if (description) node.description = description;
 	if (boolAttr(cNvPr, 'hidden')) node.hidden = true;
-	if (att(xdr(nv, 'cNvSpPr'), 'txBox') === '1') node.textBox = true;
+	if (att(own(nv, 'cNvSpPr'), 'txBox') === '1') node.textBox = true;
 	if (transform?.rotation) node.rotation = transform.rotation;
 	if (transform?.flipHorizontal) node.flipH = true;
 	if (transform?.flipVertical) node.flipV = true;
@@ -123,15 +126,15 @@ export function readShapeNode(
 		if (effects?.effects.length) node.effects = effects.effects;
 		if (first(spPr, 'effectDag', NS.a)) node.effectDag = true;
 		if (node.effectDag || first(spPr, 'effectLst', NS.a)) node.hasExplicitEffects = true;
-		const style = parseDrawingShapeStyle(xdr(element, 'style'));
+		const style = parseDrawingShapeStyle(own(element, 'style'));
 		if (style) node.style = style;
-		const body = xdr(element, 'txBody');
+		const body = own(element, 'txBody');
 		if (first(body, 'bodyPr', NS.a)?.getAttribute('wrap') === 'none') node.wrapText = false;
 		const text = parseDrawingTextBody(body);
 		const equations = readEquationParagraphs(element, branches?.fallback);
 		if (equations) {
 			node.equationParagraphs = equations;
-			const fallback = xdr(branches?.fallback, 'txBody');
+			const fallback = own(branches?.fallback, 'txBody');
 			const fallbackText = parseDrawingTextBody(fallback);
 			const properties = first(fallback, 'bodyPr', NS.a);
 			if (fallbackText?.text) {
@@ -150,7 +153,7 @@ export function readShapeNode(
 	const childFrame = parseFrameOf(first(xfrm, 'chOff', NS.a), first(xfrm, 'chExt', NS.a));
 	if (childFrame) node.childFrame = childFrame;
 	node.children = elements(element).flatMap((child) => {
-		const read = readShapeNode(child, frames, depth + 1);
+		const read = readShapeNode(child, frames, depth + 1, ns);
 		return read ? [read] : [];
 	});
 	return node;

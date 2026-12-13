@@ -123,6 +123,48 @@ it('names a chart by its alt text and offers its data to assistive technology', 
 	view.destroy();
 });
 
+it('paints the shapes laid over a chart on top of the chart', async () => {
+	await loadChartPainter();
+	const wb = createWorkbook();
+	wb.sheets[0]!.drawings.push({
+		kind: 'chart',
+		chartType: 'column',
+		title: 'Sales',
+		showLegend: false,
+		series: [{ name: 'Week', categories: ['One', 'Two'], values: [10, 20] }],
+		anchor: {
+			from: { row: 0, col: 2, rowOffset: 0, colOffset: 0 },
+			ext: { cx: 2857500, cy: 1428750 },
+		},
+		userShapes: [
+			{
+				from: { x: 0.1, y: 0.1 },
+				to: { x: 0.5, y: 0.3 },
+				node: {
+					kind: 'shape',
+					geometry: 'wedgeRectCallout',
+					frame: { x: 0, y: 0, width: 914400, height: 457200 },
+					fill: { kind: 'solid', color: { kind: 'srgb', value: 'FFC000', transforms: [] } },
+				},
+			},
+		],
+	});
+	const ctx = createTestContext(wb);
+	const container = document.createElement('div');
+	ctx.root.append(container);
+	const view = new GridView(ctx, container);
+	const layer = new DrawingLayer(view);
+	layer.render();
+	const svg = container.querySelector('.xg-chart svg')!;
+	const overlay = svg.querySelector('[data-chart-user-shapes]');
+	expect(overlay).not.toBeNull();
+	// Drawn after the chart's own content, so it sits on top of the bars.
+	expect(svg.lastElementChild).toBe(overlay);
+	expect(overlay?.querySelector('path')?.getAttribute('fill')?.toUpperCase()).toBe('#FFC000');
+	layer.destroy();
+	view.destroy();
+});
+
 it('paints a chart met before the chart engine as its frame, then the chart once it loads', async () => {
 	// A blank workbook has not loaded the engine or the painter; a collaborator's chart can still
 	// arrive. The engine registry is shared on globalThis, so the test unloads it and puts the kit

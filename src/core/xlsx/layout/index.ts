@@ -174,6 +174,7 @@ export * from './page-view';
 export * from './page-break-view';
 export * from './header-footer-edit';
 export { shapeSvg, wrapShapeLine } from './shape-view';
+export { withChartUserShapes } from './chart-user-shapes';
 export { resolveThemeTypeface, workbookFontFamily } from './font-stack';
 export {
 	WEBFONT_SAMPLE_CELLS,

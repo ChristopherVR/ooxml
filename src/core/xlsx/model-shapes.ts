@@ -7,6 +7,7 @@ import type {
 	DrawingPath,
 	DrawingTextBody,
 } from '../drawingml/types';
+import type { ChartDrawingAnchor } from '../chart/user-shapes';
 import type { ChartObject, DrawingAnchor, ImageObject } from './model';
 
 /**
@@ -59,6 +60,14 @@ export interface ShapeNode {
 	/** A group's children and the child coordinate space they are drawn in. */
 	children?: ShapeNode[];
 	childFrame?: DrawingFrame;
+}
+
+/**
+ * A shape, connector or group laid over a chart (`c:userShapes`), placed by its anchor in the
+ * chart's drawing part. Read so the sheet and the PDF export draw it; the part itself is kept.
+ */
+export interface ChartShapeAnchor extends ChartDrawingAnchor {
+	node: ShapeNode;
 }
 
 export type FormControlType =

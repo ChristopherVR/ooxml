@@ -241,8 +241,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       period, forecasts, equation and R-squared, Add trendline) and error bars (amount, direction,
       end caps and custom values) in all five bindings; custom error amounts are literal values
       (PowerPoint's model keeps no custom range).
-- [ ] **P2** `c:userShapes` (shapes over a chart) is not drawn on Excel's sheet or in its PDF
-      export. PowerPoint projects them over the chart, and Word draws them (below).
+- [x] **P2** Excel draws the shapes over a chart (`c:userShapes`) on the sheet and in the PDF
+      export: the chart drawing part is read with the sheet's shape reader in the `cdr` namespace
+      (`xlsx/read/chart-user-shapes.ts`), each anchor is resolved for the chart's drawn size and
+      zoom, and the sheet shape painter draws them over the chart's SVG
+      (`xlsx/layout/chart-user-shapes.ts`); the part is kept unchanged on save. A picture or chart
+      inside the drawing part is reported and not drawn, and a chart inside a group shows without
+      its shapes (2026-12-13). PowerPoint projects them over the chart, and Word draws them (below).
+      Evidence: `xlsx/chart-user-shapes.test.ts`, `ui/src/xlsx/grid/drawings.test.ts`.
 - [x] **P2** Word draws the shapes over a chart (`c:userShapes`) in Print Layout and the PDF
       export: the chart drawing part is read through the shared reader (`chart/user-shapes.ts`,
       the SmartArt drawing reader with the `cdr` namespace), each anchor is resolved for the chart's

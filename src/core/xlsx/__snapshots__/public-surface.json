@@ -556,6 +556,7 @@
 	"visibleCells",
 	"watchExists",
 	"watchValueText",
+	"withChartUserShapes",
 	"withIgnoredError",
 	"workbookChartRangeNumbers",
 	"workbookDocumentModules",

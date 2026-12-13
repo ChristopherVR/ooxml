@@ -43,6 +43,7 @@ import { chartPictureDataUrl } from '../../chart/picture-parts';
 import { CALC_CONTROL_UNIT } from '../layout/calc-range-control-view';
 import { CALC_PRINT_UNIT } from './calc-print';
 import { smartArtSvg } from './paint-smart-art';
+import { withChartUserShapes } from '../layout/chart-user-shapes';
 import { prepareWorksheetPicture } from './paint-picture';
 
 const holdsMember = (node: { member?: unknown; children?: readonly (typeof node)[] }): boolean =>
@@ -302,7 +303,7 @@ export async function prepareDrawings(
 						'chart',
 						`The Calc print profile displays a placeholder for the ${view.type} series.`,
 					);
-				markup = renderChartSvg(view, box.w, box.h, {
+				const chartSvg = renderChartSvg(view, box.w, box.h, {
 					...(calcPrint
 						? {
 								calcPrint,
@@ -312,6 +313,11 @@ export async function prepareDrawings(
 								measurePrintFont: pdfCssFontMetrics(fonts, printFont),
 							}
 						: {}),
+				});
+				// The shapes laid over the chart (`c:userShapes`) print over it, as Excel prints them.
+				markup = withChartUserShapes(chartSvg, chart?.userShapes, box.w, box.h, {
+					theme: workbook.theme,
+					idPrefix: `xcu${results.length}_`,
 				});
 			} else if (shape)
 				markup = shapeSvg(shape, box.w, box.h, {

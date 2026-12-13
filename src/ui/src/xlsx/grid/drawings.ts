@@ -23,6 +23,7 @@ import {
 	pixelBoxToAnchor,
 	CHART_FILL_PARTS,
 	controlPreviewDataUrl,
+	withChartUserShapes,
 	type ChartFillPart,
 	type ChartObject,
 	type DrawingObject,
@@ -531,16 +532,20 @@ export class DrawingLayer {
 				});
 				const model = chartView(workbook, view.sheetIndex(), drawing, evaluate);
 				readout = chartDataDescription(model);
-				node.append(
-					svgNode(
-						doc,
-						renderChartSvg(model, Math.max(10, box.w), Math.max(10, box.h), {
-							...(drawing.description ? { altText: drawing.description } : {}),
-							measureText: (content, font) => view.measurer.measure(content, font),
-							measureFont: (font) => view.measurer.fontMetrics(font),
-						}),
-					),
-				);
+				const w = Math.max(10, box.w);
+				const height = Math.max(10, box.h);
+				const chartSvg = renderChartSvg(model, w, height, {
+					...(drawing.description ? { altText: drawing.description } : {}),
+					measureText: (content, font) => view.measurer.measure(content, font),
+					measureFont: (font) => view.measurer.fontMetrics(font),
+				});
+				// The shapes laid over the chart (`c:userShapes`): callouts, text boxes, arrows.
+				const overlay = withChartUserShapes(chartSvg, drawing.userShapes, w, height, {
+					theme: workbook.theme,
+					scale: view.zoom() / 100,
+					idPrefix: `xcu${view.sheetIndex()}_${node.dataset.index}_`,
+				});
+				node.append(svgNode(doc, overlay));
 			} catch {
 				node.textContent = view.ctx.t('This chart could not be displayed.');
 			}

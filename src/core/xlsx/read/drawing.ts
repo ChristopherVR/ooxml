@@ -1,6 +1,7 @@
 import { NS, elements, first, parseXml, type XmlElement } from '../../xml/index';
 import type { DrawingAnchor, DrawingObject } from '../model';
 import { readChartExFrame } from './chart-ex';
+import { readChartUserShapesPart } from './chart-user-shapes';
 import type { SourceIndex } from './package';
 import { readSlicerFrame } from '../slicer/frame';
 import { SMART_ART_GRAPHIC_URI, smartArtFrame } from './smart-art';
@@ -137,6 +138,8 @@ export function parseDrawing(
 			}
 			if (chart) {
 				chart.sourceXml = selfContainedXml(anchorEl);
+				const userShapes = chart.partName && readChartUserShapesPart(source, chart.partName, warn);
+				if (userShapes) chart.userShapes = userShapes;
 				out.push(chart);
 				continue;
 			}

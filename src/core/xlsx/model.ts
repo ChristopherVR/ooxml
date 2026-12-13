@@ -5,7 +5,7 @@ import type { DiagramLayoutSource } from '../diagram/layout-preview';
 import type { ThemeFormatScheme } from '../drawingml/format-scheme';
 import type { DiagramHostNode } from '../diagram/edit/node-edit';
 import type { CellAddress, CellRange } from './address';
-import type { FormControlObject, ShapeNode } from './model-shapes';
+import type { ChartShapeAnchor, FormControlObject, ShapeNode } from './model-shapes';
 import type { CustomSheetView, CustomWorkbookView } from './model-custom-views';
 import type { SlicerBook, SlicerFrameObject, TableColumnFilter } from './model-slicers';
 import type {
@@ -786,6 +786,11 @@ export interface ChartObject extends ChartSummary<ChartSeries> {
 	 * Not read back from a file.
 	 */
 	quickLayout?: number;
+	/**
+	 * The shapes laid over the chart (`c:userShapes`), read from its drawing part so the sheet and
+	 * the PDF export draw them. View only: the drawing part is kept and saved as it was read.
+	 */
+	userShapes?: ChartShapeAnchor[];
 }
 
 /**
