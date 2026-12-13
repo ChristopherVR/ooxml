@@ -11,6 +11,7 @@ import {
 	type Scalar,
 	type Value,
 } from '../values';
+import { cellFormatInfo } from './cell-format';
 import { num, scalar, spec, str } from './helpers';
 import type { FunctionSpec } from './types';
 
@@ -182,7 +183,6 @@ export const INFO_FUNCTIONS: FunctionSpec[] = [
 				row = area.range.start.row;
 				col = area.range.start.col;
 			} else if (ref !== undefined) return ERR.VALUE;
-			const value = ctx.readCell(sheet, row, col);
 			switch (info) {
 				case 'address':
 					return `$${columnLabel(col)}$${row + 1}`;
@@ -190,10 +190,16 @@ export const INFO_FUNCTIONS: FunctionSpec[] = [
 					return row + 1;
 				case 'col':
 					return col + 1;
+				case 'format':
+				case 'color':
+				case 'parentheses':
+					return cellFormatInfo(ctx.workbook, sheet, row, col, info);
 				case 'contents':
-					return value === null ? 0 : value;
-				case 'type':
+					return ctx.readCell(sheet, row, col) ?? 0;
+				case 'type': {
+					const value = ctx.readCell(sheet, row, col);
 					return value === null ? 'b' : typeof value === 'string' ? 'l' : 'v';
+				}
 				case 'filename':
 				case 'sheet':
 					return ctx.workbook.sheets[sheet]?.name ?? '';
