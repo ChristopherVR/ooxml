@@ -1,5 +1,6 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
 import {
+	DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE,
 	SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE,
 	TABLE_CELL_DIRTY_SAVE_EVIDENCE,
 	testEvidence,
@@ -183,11 +184,12 @@ assign(
 
 assign(['drawing:complexType:CT_Cell3D', 'drawing:element:cell3D'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'Cell 3-D bevel width/height/preset, material, and light-rig fields parse into a typed style, both per-cell (a:tcPr/a:cell3D) and, since issue G5, at the table-style level (a:tblStyleLst/a:tblStyle/.../a:tcStyle/a:cell3D), resolved per band by the shared cascade the same way fill and borders are. No save-path test was found demonstrating independent re-serialization or round-trip preservation after an edit, so those facets are left unassessed rather than assumed.',
+	note: 'Cell 3-D bevel width/height/preset, material, and light-rig fields parse into a typed style, both per-cell (a:tcPr/a:cell3D) and, since issue G5, at the table-style level (a:tblStyleLst/a:tblStyle/.../a:tcStyle/a:cell3D), resolved per band by the shared cascade the same way fill and borders are. A dirty save of a native deck writes a per-cell bevel back as authored; no test was found demonstrating re-serialization after an edit, so edit and serialize are left unassessed rather than assumed.',
 	evidence: [
+		DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/builders/table-cell-fill-border-helpers.test.ts',
 			['parses bevel width/height/preset, material, and light rig'],

@@ -1,5 +1,5 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import { DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -263,11 +263,12 @@ assign(
 
 assign(['drawing:element:fillToRect'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'The focal-point rectangle of a radial/path gradient parses into 0..1 fractions on real authored fixtures; no dedicated edit/serialize test was found for it.',
+	note: "The focal-point rectangle of a radial/path gradient parses into 0..1 fractions on real authored fixtures; no dedicated edit/serialize test was found for it. A dirty save of a native deck writes it back as authored, with the gradient's tileRect, flip and rotWithShape.",
 	evidence: [
+		DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/builders/drawing-fill-roundtrip.test.ts',
 			['parses gradient structure independently of the authored prefix'],
@@ -283,11 +284,12 @@ assign(['drawing:element:fillToRect'], {
 
 assign(['drawing:element:lin', 'drawing:complexType:CT_LinearShadeProperties'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'Linear gradient shade angle and scaled flag parse into structured stops rather than a single flattened solid colour.',
+	note: 'Linear gradient shade angle and scaled flag parse into structured stops rather than a single flattened solid colour. A dirty save of a native deck writes it back as authored.',
 	evidence: [
+		DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/__tests__/integration/issue-132-gradient-fill.test.ts',
 			['parses a linear gradFill into structured stops, not a single solid'],

@@ -1,5 +1,9 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
+import {
+	DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE,
+	SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE,
+	testEvidence,
+} from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -239,11 +243,12 @@ assign(
 	],
 	{
 		parse: 'unassessed',
-		preserve: 'unassessed',
+		preserve: 'native',
 		edit: 'native',
 		serialize: 'native',
-		note: 'The bullet inherit-from-text markers (buFontTx/buClrTx/buSzTx) are typed and correctly emitted on save, taking precedence over explicit bullet declarations. No core-package test was found exercising the parse (read-back) side specifically, so parse and preserve are left unassessed rather than assumed.',
+		note: 'The bullet inherit-from-text markers (buFontTx/buClrTx/buSzTx) are typed and correctly emitted on save, taking precedence over explicit bullet declarations. No core-package test was found exercising the parse (read-back) side specifically, so parse is left unassessed rather than assumed. A dirty save of a native deck writes them back as authored.',
 		evidence: [
+			DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE,
 			testEvidence(
 				'src/core/core/runtime/PptxHandlerRuntimeBulletParsing.inheritTx.test.ts',
 				[

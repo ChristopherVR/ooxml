@@ -1,5 +1,5 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import { DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -11,11 +11,12 @@ function assign(ids: readonly string[], facets: OpenXmlCoverageFacets): void {
 
 assign(['drawing:simpleType:ST_TileFlipMode', 'drawing:simpleType:ST_RectAlignment'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'Tile flip mode (none/x/y/xy) and rectangle alignment enumerations are validated and parsed to typed values.',
+	note: "Tile flip mode (none/x/y/xy) and rectangle alignment enumerations are validated and parsed to typed values. A dirty save of a native deck writes a picture tile's flip and alignment back as authored.",
 	evidence: [
+		DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/runtime/PptxHandlerRuntimeShapeImageFill.test.ts',
 			[

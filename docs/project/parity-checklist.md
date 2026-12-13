@@ -3169,7 +3169,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `override`, `p:anim/@calcmode` and trigger events (`p:cond/@evt`) survive a dirty save twice,
       so those 10 constructs are preserve native and the ratchet is down from 44 to 34. Evidence:
       `src/core/pptx/__tests__/integration/animation-timing-dirty-save.test.ts`.
-- [ ] **P2** Of the assessed constructs, 34 still have `preserve: unassessed` and 51 have
+- [x] **P2** Bullets that follow the text (`a:buFontTx`, `a:buClrTx`, `a:buSzTx`), a gradient's
+      `a:lin` and `a:fillToRect`, a picture tile's flip and alignment and a table cell's
+      `a:cell3D` bevel survive a dirty save twice, so those 13 constructs are preserve native and
+      the ratchet is down from 34 to 21. Evidence:
+      `src/core/pptx/__tests__/integration/drawing-fill-text-dirty-save.test.ts`.
+- [ ] **P2** Of the assessed constructs, 21 still have `preserve: unassessed` and 51 have
       `edit: unassessed` (`src/core/pptx/core/openxml/openxml-coverage*.ts`): add construct-level
       dirty-save evidence and lower the ratchet in `openxml-coverage.test.ts`.
 - [ ] **P1** Chart save is not native-certified for every fresh template. New ChartEx parts now

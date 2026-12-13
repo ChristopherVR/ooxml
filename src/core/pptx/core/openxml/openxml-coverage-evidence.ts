@@ -39,3 +39,13 @@ export const ANIMATION_TIMING_DIRTY_SAVE_EVIDENCE = testEvidence(
 	],
 	['preserve'],
 );
+
+/** Dirty-save round trip of follow-text bullets, gradient settings, picture tiles and cell bevels. */
+export const DRAWING_FILL_TEXT_DIRTY_SAVE_EVIDENCE = testEvidence(
+	'src/__tests__/integration/drawing-fill-text-dirty-save.test.ts',
+	[
+		'keeps follow-text bullets, gradient settings, tile alignment and cell bevels',
+		'keeps them through a second dirty save of the saved deck',
+	],
+	['preserve'],
+);

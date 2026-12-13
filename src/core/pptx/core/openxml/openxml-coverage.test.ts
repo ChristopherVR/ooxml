@@ -309,7 +309,7 @@ describe('open XML schema coverage inventory', () => {
 		expect(assessed.every((entry) => Boolean(entry.note))).toBeTruthy();
 		// Track remaining save facets among the constructs that have been assessed at all.
 		expect(assessed.filter((entry) => entry.preserve === 'unassessed').length).toBeLessThanOrEqual(
-			34,
+			21,
 		);
 		expect(assessed.filter((entry) => entry.edit === 'unassessed').length).toBeLessThanOrEqual(51);
 	});
