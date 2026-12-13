@@ -156,7 +156,15 @@ function integerPower(z: Complex, n: number): Complex {
 
 function expForExcel(input: Scalar): string {
 	const z = parseComplex(input, readExcelCoefficient);
-	const { re, im } = polar(Math.exp(z.re), z.im, z.suffix);
+	const radius = Math.exp(z.re);
+	// Desktop Excel's out-of-range trig result scales each coefficient by the
+	// largest double. A radius rounded to 1 produces #NUM!; at -709 Excel returns zero.
+	if (Math.abs(z.im) > 2 ** 27 - 1) {
+		if (radius >= 1) return fail(ERR.NUM);
+		const scaled = z.re <= -709 ? 0 : radius * Number.MAX_VALUE;
+		return formatCoefficients(scaled, scaled, z.suffix, true);
+	}
+	const { re, im } = polar(radius, z.im, z.suffix);
 	if (!excelComplexMagnitude(re, im)) return fail(ERR.NUM);
 	// Excel discards subnormal results independently, without dropping normal
 	// coefficients just because the other component is much larger.

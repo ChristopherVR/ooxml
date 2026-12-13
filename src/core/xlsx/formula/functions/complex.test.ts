@@ -1,6 +1,7 @@
 // Expected strings are the worked examples in Microsoft's function reference.
 import { describe, expect, it } from 'vitest';
 import { calc, E } from '../test-helpers';
+import { parseComplex } from './complex';
 
 describe('complex numbers', () => {
 	it('keeps the negative real IMSQRT branch and its Excel polar residual', () => {
@@ -598,6 +599,50 @@ describe('IMEXP Excel coefficient range', () => {
 		['IMEXP(NA())', E.NA],
 		['IMEXP(A1)', '1'],
 	] as const)('matches desktop Excel for %s', (formula, expected) => {
+		expect(calc(formula)).toEqual(expected);
+	});
+});
+
+describe('IMEXP desktop angle range', () => {
+	it.each([
+		'IMEXP("134217727.000001i")',
+		'IMEXP("-134217727.000001i")',
+		'IMEXP("134217728i")',
+		'IMEXP("134217728j")',
+		'IMEXP("-134217729i")',
+		'IMEXP("1+134217727.000001i")',
+		'IMEXP("1-134217728i")',
+		'IMEXP("5+1E+26j")',
+		'IMEXP("1E+306i")',
+	])('returns native #NUM! for %s', (formula) => expect(calc(formula)).toEqual(E.NUM));
+
+	it.each([
+		['IMEXP("134217727i")', -0.293388403557722, -0.955993328772671, 'i'],
+		['IMEXP("-134217727i")', -0.293388403557722, 0.955993328772671, 'i'],
+		['IMEXP("1+134217727i")', -0.797512366071564, -2.59865929373082, 'i'],
+		['IMEXP("1-134217727i")', -0.797512366071564, 2.59865929373082, 'i'],
+		['IMEXP("-1+134217727j")', -0.107931561946996, -0.351690291552517, 'j'],
+	] as const)(
+		'preserves both coefficients at the inclusive limit for %s',
+		(formula, re, im, suffix) => {
+			const result = calc(formula);
+			if (typeof result !== 'string') throw new Error('Expected a complex result');
+			const actual = parseComplex(result);
+			expect(actual.re).toBeCloseTo(re, 10);
+			expect(actual.im).toBeCloseTo(im, 10);
+			expect(actual.suffix).toBe(suffix);
+		},
+	);
+
+	it.each([
+		['IMEXP("-1+134217728i")', '6.61334345850887E+307+6.61334345850887E+307i'],
+		['IMEXP("-1-134217728j")', '6.61334345850887E+307+6.61334345850887E+307j'],
+		['IMEXP("-2-134217727.000001i")', '2.43291309579106E+307+2.43291309579106E+307i'],
+		['IMEXP("-1E-16+134217728i")', '1.79769313486232E+308+1.79769313486232E+308i'],
+		['IMEXP("-1E-17+134217728i")', E.NUM],
+		['IMEXP("-708.99+134217728i")', '2.20938212144835+2.20938212144835i'],
+		['IMEXP("-709+1E+26i")', '0'],
+	] as const)('matches Excel beyond the angle boundary for %s', (formula, expected) => {
 		expect(calc(formula)).toEqual(expected);
 	});
 });
