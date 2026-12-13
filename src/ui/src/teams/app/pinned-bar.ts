@@ -72,31 +72,29 @@ export class TeamsPinnedBar extends TeamsLitElement {
 									this.renderRoot.querySelector<HTMLButtonElement>('.count')?.focus();
 								}}
 							>
-								${this.pinned.map(
-									(pin) =>
-										html`<li>
-											<button
-												type="button"
-												class="jump"
-												@click=${() => this.emit('teams-pinned-open', pin.message.id)}
-											>
-												<strong>${pin.message.authorName}</strong>
-												<span class="text"
-													>${snippet(pin.message, this.t('pinned.attachment'))}</span
-												>
-												<span class="by">${this.t('pinned.by', { name: pin.pinnedByName })}</span>
-											</button>
-											<button
-												type="button"
-												class="unpin"
-												aria-label=${this.t('pinned.unpinFrom', { name: pin.message.authorName })}
-												title=${this.t('chat.unpin')}
-												@click=${() => this.emit('teams-pinned-unpin', pin.message.id)}
-											>
-												${this.t('chat.unpin')}
-											</button>
-										</li>`,
-								)}
+								${this.pinned.map((pin) => {
+									const preview = snippet(pin.message, this.t('pinned.attachment'));
+									return html`<li>
+										<button
+											type="button"
+											class="jump"
+											@click=${() => this.emit('teams-pinned-open', pin.message.id)}
+										>
+											<strong>${pin.message.authorName}</strong>
+											<span class="text">${preview}</span>
+											<span class="by">${this.t('pinned.by', { name: pin.pinnedByName })}</span>
+										</button>
+										<button
+											type="button"
+											class="unpin"
+											aria-label=${`${this.t('pinned.unpinFrom', { name: pin.message.authorName })}: ${preview}`}
+											title=${this.t('chat.unpin')}
+											@click=${() => this.emit('teams-pinned-unpin', pin.message.id)}
+										>
+											${this.t('chat.unpin')}
+										</button>
+									</li>`;
+								})}
 							</ul>`
 						: nothing
 				}

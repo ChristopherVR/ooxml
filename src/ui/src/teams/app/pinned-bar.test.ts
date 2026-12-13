@@ -40,6 +40,23 @@ describe('<teams-pinned-bar>', () => {
 		expect(bar.shadowRoot!.querySelector('ul')).toBeNull();
 	});
 
+	it('names each Unpin control with its message preview, including file-only posts', async () => {
+		const bar = document.createElement('teams-pinned-bar') as TeamsPinnedBar;
+		const filePin = pin('file', 'Ada', '');
+		filePin.message.attachments = [{ name: 'Blueprint.pdf', kind: 'other', url: '/Blueprint.pdf' }];
+		bar.pinned = [pin('review', 'Ada', 'Review  delivery dates'), filePin];
+		document.body.append(bar);
+		await bar.updateComplete;
+		bar.shadowRoot!.querySelector<HTMLButtonElement>('.count')!.click();
+		await bar.updateComplete;
+		const labels = [...bar.shadowRoot!.querySelectorAll('.unpin')].map((button) =>
+			button.getAttribute('aria-label'),
+		);
+		expect(labels).toEqual([
+			'Unpin message from Ada: Review delivery dates',
+			'Unpin message from Ada: Blueprint.pdf',
+		]);
+	});
 	it('expands the list and emits open and unpin events', async () => {
 		const bar = document.createElement('teams-pinned-bar') as TeamsPinnedBar;
 		bar.pinned = [pin('m1', 'Ada', 'Ship it'), pin('m2', 'Bob', 'Old note')];

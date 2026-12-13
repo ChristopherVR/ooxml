@@ -34,7 +34,7 @@ test('pins a message for everyone and shows richer presence with a status messag
 	await expect(count).toHaveAttribute('aria-expanded', 'true');
 	await expect(count).toHaveAttribute('aria-controls', 'pins');
 	await expect(list).toHaveAttribute('id', 'pins');
-	await list.getByRole('button', { name: /Deploy window is Friday/u }).press('Escape');
+	await list.getByRole('button', { name: /^Ada Deploy window is Friday/u }).press('Escape');
 	await expect(count).toBeFocused();
 	await expect(count).toHaveAttribute('aria-expanded', 'false');
 	await expect(list).toHaveCount(0);
@@ -119,6 +119,40 @@ test('profile lets the input method dismiss a composition without closing the st
 		await context.close();
 	}
 });
+test('distinguishes unpin buttons for posts written by the same person', async ({ page }) => {
+	await page.goto('/?local=1&name=Ada&room=pin-unpin-preview-labels');
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	await page.locator('teams-app').evaluate((element) => {
+		const client = (element as TeamsApp).client!;
+		const channel = client.getState().selectedChannelId;
+		const text = client.workspace.chat.post(channel, { text: 'Review delivery dates' })!;
+		const file = client.workspace.chat.post(channel, {
+			text: '',
+			attachments: [
+				{ name: 'Blueprint.pdf', kind: 'other', url: location.origin + '/Blueprint.pdf' },
+			],
+		})!;
+		client.pinMessage(text.id);
+		client.pinMessage(file.id);
+	});
+	const pins = page.getByRole('region', { name: 'Pinned messages', exact: true });
+	await pins.getByRole('button', { name: '2 pinned', exact: true }).press('Enter');
+	const list = pins.getByRole('list');
+	const text = list.getByRole('button', {
+		name: 'Unpin message from Ada: Review delivery dates',
+		exact: true,
+	});
+	const file = list.getByRole('button', {
+		name: 'Unpin message from Ada: Blueprint.pdf',
+		exact: true,
+	});
+	await expect(text).toBeVisible();
+	await expect(file).toBeVisible();
+	await file.press('Enter');
+	await expect(file).toHaveCount(0);
+	await expect(text).toBeVisible();
+	await expect(pins.getByRole('button', { name: '1 pinned', exact: true })).toBeVisible();
+});
 test('uses the configured touch target for the pinned message jump button', async ({ browser }) => {
 	const context = await browser.newContext({
 		hasTouch: true,
@@ -140,7 +174,7 @@ test('uses the configured touch target for the pinned message jump button', asyn
 		const bar = page.getByRole('region', { name: 'Pinned messages', exact: true });
 		const count = bar.getByRole('button', { name: '1 pinned', exact: true });
 		await count.tap();
-		const jump = bar.getByRole('list').getByRole('button', { name: /Deployment update/u });
+		const jump = bar.getByRole('list').getByRole('button', { name: /^Ada Deployment update/u });
 		expect((await count.boundingBox())?.height).toBeGreaterThanOrEqual(72);
 		expect((await jump.boundingBox())?.height).toBeGreaterThanOrEqual(72);
 	} finally {
