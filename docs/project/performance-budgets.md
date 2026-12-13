@@ -592,6 +592,22 @@ edited slide and core document properties changed. Its package fingerprint exclu
 core properties part because the saved modification time can vary. Use
 `--deck small --runs 1` for a four-slide smoke test. There is no timing gate.
 
+### PowerPoint in the browser: first ribbon animation preview
+
+Run `node scripts/perf/bench-pptx-browser-animation.mjs --runs 5` from the workspace
+with Chromium installed. The harness builds the production suite and opens a pinned
+one-slide animation fixture through the PowerPoint file picker. It measures file selection
+to the rendered slide, and the first ribbon Preview click to the canvas shape's animation
+start. Outside the measured interval, the harness edits the duration, saves to the
+workspace, downloads the result and validates the new timing, effect and target.
+
+Every measured run uses a fresh Chromium context with service workers blocked. The report
+joins requested script filenames to the bundle's animation capture catalog and records
+whether that catalog's chunk was first requested while opening the deck or later. A
+request phase is observational, not proof that Preview caused the load. The compressed
+number is for the whole chunk as measured by the existing byte-budget tool, not the catalog
+alone. Timing ranges are diagnostic, not a CI limit.
+
 ### PowerPoint: find and replace text in a large deck
 
 After `bun run build`, run `node scripts/perf/bench-pptx-find-replace.mjs`. This times only
