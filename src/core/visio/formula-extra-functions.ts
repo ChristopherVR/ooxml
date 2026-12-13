@@ -80,15 +80,12 @@ export const dateTimePartFunctions = new Set([
 	'SECOND',
 ]);
 
-export const isVisioClockPart = (name: string): boolean =>
-	name === 'HOUR' || name === 'MINUTE' || name === 'SECOND';
-
 /** Read a calendar or clock component from a Visio date serial or supported text. */
 export function visioDateTimePart(
 	name: string,
 	serial: VisioFormulaValue | string,
 ): VisioFormulaValue {
-	const clockPart = isVisioClockPart(name);
+	const clockPart = name === 'HOUR' || name === 'MINUTE' || name === 'SECOND';
 	if (typeof serial === 'string')
 		serial = clockPart ? visioTimeValue(serial) : visioDateValue(serial);
 	if (serial.unit !== 'scalar' && serial.unit !== 'time')
@@ -201,10 +198,11 @@ function yearFirstDateSerial(date: RegExpExecArray): number {
 	return serial + (hour * 3600 + +minute * 60 + +second) / secondsPerDay;
 }
 
-/** Locale-neutral year-first ShapeSheet dates allowed with a verified LCID. */
+/** Supported locale-neutral year-first dates and standalone clocks with a verified LCID. */
 export function visioFormulaLocaleDateSerial(text: string): number | undefined {
 	if (text.length > 64) return;
 	const date = text.replace(/^ +| +$/gu, '');
+	if (!date.includes('-')) return clockTextSerial(text);
 	if (date[10] === 'T') return visioFormulaIsoSerial(date);
 	const meridiem = dateValueMeridiem.exec(date);
 	if (meridiem) {
@@ -228,7 +226,7 @@ export function visioDateValue(
 	if (typeof value === 'string') {
 		if (includeClock ? !value.trim() : /^ *$/u.test(value))
 			return formulaFailure('value', 'A date is required');
-		const days = visioFormulaIsoSerial(value);
+		const days = visioFormulaIsoSerial(value) ?? clockTextSerial(value);
 		if (days !== undefined) return { value: includeClock ? days : Math.floor(days), unit: 'time' };
 		const date =
 			value.length <= 64 ? (dateValueText.exec(value) ?? dateValueMeridiem.exec(value)) : null;
@@ -287,27 +285,30 @@ export function visioTimeSerial({
 
 const clockText = /^(\d{1,2})(?: *: *(\d{1,2})(?: *: *(\d{1,2}))?)?(?: *([ap])m?)?$/iu;
 
-function clockTextSeconds(source: string): number {
-	if (source.length > 64 || /[^\x20-\x7e]/u.test(source))
-		return formulaFailure('unsupported', 'TIMEVALUE with locale-dependent clock text');
+function clockTextSerial(source: string): number | undefined {
+	if (source.length > 64 || /[^\x20-\x7e]/u.test(source)) return undefined;
 	const clock = source.trim();
 	if (clock === '') return formulaFailure('value', 'TIMEVALUE requires a clock time');
 	const match = clockText.exec(clock);
-	if (!match) return formulaFailure('unsupported', 'TIMEVALUE with locale-dependent clock text');
+	if (!match) return undefined;
 	const [, hours, minutes, seconds, meridiem] = match;
 	const hour = clockHour(Number(hours), meridiem);
 	const minute = Number(minutes ?? 0),
 		second = Number(seconds ?? 0);
 	if ((minutes === undefined && meridiem === undefined) || hour > 23 || minute > 59 || second > 59)
 		return formulaFailure('value', 'TIMEVALUE clock component is out of range');
-	return hour * 3600 + minute * 60 + second;
+	return (hour * 3600 + minute * 60 + second) / secondsPerDay;
 }
 
 /** TIMEVALUE extracts the clock from a nonnegative serial or supported date/clock text. */
 export function visioTimeValue(value: VisioFormulaValue | string): VisioFormulaValue {
 	if (typeof value === 'string') {
-		if (!value.includes('-'))
-			return { value: clockTextSeconds(value) / secondsPerDay, unit: 'time' };
+		if (!value.includes('-')) {
+			const serial = clockTextSerial(value);
+			if (serial === undefined)
+				return formulaFailure('unsupported', 'TIMEVALUE with locale-dependent clock text');
+			return { value: serial, unit: 'time' };
+		}
 		value = visioDateValue(value, true);
 	}
 	if (value.unit !== 'scalar' && value.unit !== 'time')

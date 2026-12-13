@@ -85,8 +85,12 @@ digits are accepted and discarded, matching desktop Visio's
 date parsing at whole-second precision. Space-separated fractional values,
 zone suffixes, and out-of-range fields are not recalculated. Blank input
 produces a value error.
-Clock-only and locale-dependent text, other explicit locales and noncanonical or
-dimension-bearing inputs remain unsupported.
+Supported standalone ASCII clocks use the OLE base date, December 30, 1899.
+DATETIME keeps the clock, DATEVALUE returns day zero, and YEAR, MONTH, DAY,
+DAYOFYEAR and WEEKDAY report the corresponding base-date components.
+These clock forms work without a locale or with the verified IDs 0, 1031, 1033,
+1041, 1043, 2057 and 3081. Locale-dependent text, other locale IDs and
+noncanonical or dimension-bearing inputs remain unsupported.
 
 See [Visio DATETIME](https://learn.microsoft.com/en-us/office/client-developer/visio/datetime-function).
 

@@ -114,7 +114,7 @@ describe('bounded ShapeSheet DATETIME', () => {
 			expect(number('IFERROR(DATETIME("' + text + '"),-1)')).toBe(-1);
 	});
 
-	it.each(['"05/30/1997"', '"12:15:30"', '-1', '2958466', '1 in', '1,1033'])(
+	it.each(['"05/30/1997"', '-1', '2958466', '1 in', '1,1033'])(
 		'leaves undocumented or unimplemented input %s unsupported instead of guessing',
 		(arg) => {
 			expect(() => run('IFERROR(DATETIME(' + arg + '),77)')).toThrow(
@@ -815,9 +815,57 @@ describe('ShapeSheet clock-only text with known explicit locale IDs', () => {
 		}
 	});
 
-	it('does not guess an unverified locale, alternate clock syntax or calendar handling', () => {
+	it('does not guess an unverified locale or alternate clock syntax', () => {
 		expect(() => run('TIMEVALUE("7:30",99999)')).toThrow(/locale/);
 		expect(() => run('TIMEVALUE("7:30 A.M.",1033)')).toThrow(/locale/);
-		expect(() => run('DATEVALUE("7:30",1033)')).toThrow(/locale/);
+	});
+});
+
+describe('ShapeSheet calendar functions with standalone clock text', () => {
+	it.each(['', ',0', ',1031', ',1033', ',1041', ',1043', ',2057', ',3081'])(
+		'matches the native base date and retains the fractional clock (locale %s)',
+		(locale) => {
+			const clocks = [
+				['07:30:15', 7 * 3600 + 30 * 60 + 15],
+				['12:15:30', 12 * 3600 + 15 * 60 + 30],
+				['7:5', 7 * 3600 + 5 * 60],
+				['7 PM', 19 * 3600],
+				['0:23 PM', 12 * 3600 + 23 * 60],
+				['19:23 AM', 19 * 3600 + 23 * 60],
+				['23:59:59', 86399],
+			] as const;
+			for (const [clock, seconds] of clocks) {
+				const args = '"' + clock + '"' + locale;
+				expect(run('DATETIME(' + args + ')')).toEqual({ value: seconds / 86400, unit: 'time' });
+				expect(run('DATEVALUE(' + args + ')')).toEqual({ value: 0, unit: 'time' });
+				for (const [name, value] of [
+					['YEAR', 1899],
+					['MONTH', 12],
+					['DAY', 30],
+					['DAYOFYEAR', 364],
+					['WEEKDAY', 6],
+				]) {
+					expect(number(name + '(' + args + ')')).toBe(value);
+				}
+			}
+			for (const invalid of ['24:00:00', '7:60', '7']) {
+				for (const name of [
+					'DATETIME',
+					'DATEVALUE',
+					'YEAR',
+					'MONTH',
+					'DAY',
+					'DAYOFYEAR',
+					'WEEKDAY',
+				]) {
+					expect(number('IFERROR(' + name + '("' + invalid + '"' + locale + '),-1)')).toBe(-1);
+				}
+			}
+		},
+	);
+
+	it('retains unsupported localized punctuation and unknown locale IDs', () => {
+		expect(() => run('DATETIME("07:30:15",99999)')).toThrow(/locale/);
+		expect(() => run('YEAR("7:30 A.M.",1033)')).toThrow(/locale/);
 	});
 });

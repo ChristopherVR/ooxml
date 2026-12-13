@@ -720,6 +720,37 @@ describe('numeric formula cache transactions', () => {
 		},
 	);
 
+	it.each(['', ',1031', ',1041'])(
+		'refreshes a standalone DATETIME clock without changing the base date (%s)',
+		async (locale) => {
+			const clock = '""&(Width/(1 in))&":15:30"';
+			const instant = 'DATETIME(' + clock + locale + ')';
+			const weekday = 'WEEKDAY(' + clock + locale + ')';
+			const hour = 'HOUR(User.Instant)';
+			const xml = (formula: string) => formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+			const original = await source(
+				'',
+				'<Row N="Instant"><Cell N="Value" V="1899-12-30T03:15:30" U="DATE" F="' +
+					xml(instant) +
+					'"/></Row>' +
+					user('Weekday', 6, xml(weekday)) +
+					user('Hour', 3, hour),
+			);
+			const resized = await editVsdx(original, [resize]);
+			expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+			expect(resized.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+			const edited = (await caches(resized.bytes)).formulas;
+			expect(edited.get(instant)).toBe('1899-12-30T06:15:30');
+			expect(edited.get(weekday)).toBe('6');
+			expect(edited.get(hour)).toBe('6');
+			const restored = (
+				await caches((await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }])).bytes)
+			).formulas;
+			expect(restored.get(instant)).toBe('1899-12-30T03:15:30');
+			expect(restored.get(hour)).toBe('3');
+		},
+	);
+
 	it('refreshes a normalized DATE and its dependent ShapeSheet fields on save and reopen', async () => {
 		const calendar = 'DATE(2024,12+INT(Width/(1 in)),0)';
 		const year = 'YEAR(User.Calendar)';

@@ -20,7 +20,6 @@ import {
 import {
 	angleToLocal,
 	dateTimePartFunctions,
-	isVisioClockPart,
 	localToParent,
 	visioDateTime,
 	visioDateTimePart,
@@ -211,18 +210,11 @@ export function evaluateVisioFormula(
 				return formulaFailure('unsupported', 'TIMEVALUE with an omitted date');
 			let date = isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0);
 			if (explicit) {
-				if (
-					typeof date === 'string' &&
-					!date.includes('-') &&
-					(name === 'TIMEVALUE' || isVisioClockPart(name))
-				) {
-					return name === 'TIMEVALUE' ? visioTimeValue(date) : visioDateTimePart(name, date);
-				}
 				const value = typeof date === 'string' ? visioFormulaLocaleDateSerial(date) : undefined;
 				if (value === undefined)
 					return formulaFailure(
 						'unsupported',
-						name + ' with a locale requires supported year-first date text',
+						name + ' with a locale requires supported year-first date or clock text',
 					);
 				date = { value, unit: 'time' };
 			}
