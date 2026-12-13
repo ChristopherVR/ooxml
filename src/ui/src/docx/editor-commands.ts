@@ -19,6 +19,7 @@ import {
 	updateParagraphs,
 } from './ribbon-commands';
 import { applyHighlight, toggleVerticalAlign } from './inline-commands';
+import { toggleCharacterBorder } from './font-format';
 import { executeTableCommand } from './table-commands';
 import { cellTab } from './table-navigation';
 import { insertHardBreak } from './hard-break-command';
@@ -143,6 +144,7 @@ export function runRibbonCommand(
 	else if (action.type === 'format') {
 		if (action.key === 'superscript' || action.key === 'subscript')
 			toggleVerticalAlign(view, action.key);
+		else if (action.key === 'characterBorder') toggleCharacterBorder(view);
 		else marks[action.key](view.state, view.dispatch, view);
 	} else if (action.type === 'align') {
 		applyParagraphFormat(view, { align: action.value });

@@ -281,6 +281,7 @@ export const esRibbon: RibbonStrings = {
 	Strikethrough: 'Tachado',
 	Superscript: 'Superíndice',
 	Subscript: 'Subíndice',
+	'Character border': 'Borde de carácter',
 	'Font color': 'Color de fuente',
 	'Text highlight': 'Color de resaltado del texto',
 	'No highlight': 'Sin resaltado',

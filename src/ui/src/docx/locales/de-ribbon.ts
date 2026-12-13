@@ -281,6 +281,7 @@ export const deRibbon: RibbonStrings = {
 	Strikethrough: 'Durchgestrichen',
 	Superscript: 'Hochgestellt',
 	Subscript: 'Tiefgestellt',
+	'Character border': 'Zeichenrahmen',
 	'Font color': 'Schriftfarbe',
 	'Text highlight': 'Texthervorhebungsfarbe',
 	'No highlight': 'Keine Hervorhebung',

@@ -3,6 +3,7 @@ import type { Mark } from 'prosemirror-model';
 import { lineSpacingLabel, lineSpacingValue } from 'ooxml-core/docx';
 import { findLocalizedControl } from './localization';
 import { selectionScript } from './script-state';
+import { characterBorderState } from './font-format';
 
 /** Synchronize the inline-format toggle buttons with the current selection. */
 export function syncFormatControls(toolbar: HTMLElement, state: EditorState) {
@@ -41,6 +42,10 @@ export function syncFormatControls(toolbar: HTMLElement, state: EditorState) {
 			String(values.size === 1 && values.has(true)),
 		);
 	}
+	findLocalizedControl(toolbar, 'Character border')?.setAttribute(
+		'aria-pressed',
+		String(characterBorderState(state) === true),
+	);
 	const superButton = findLocalizedControl(toolbar, 'Superscript');
 	const subButton = findLocalizedControl(toolbar, 'Subscript');
 	const align = selectionScript(state);

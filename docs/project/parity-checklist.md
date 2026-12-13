@@ -3048,9 +3048,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       The original bytes and preview survive save and reopen.
 - [ ] **P1** Insert still needs stock models, other model formats, interactive 3D controls,
       Create New and link-to-file.
+- [x] **P2** Home > Character Border boxes the selection in a single half-point line in the
+      automatic colour (`w:bdr`), boxes the whole of a partly boxed selection, takes the box off
+      again (with `w:val="none"` where a style draws it), shows its pressed state and draws the
+      box on the editing surface as well as in Print Layout and PDF
+      (`src/ui/src/docx/character-border.test.ts`, `docx/ui/character-border.test.ts`); not yet
+      compared with a file Word saves.
 - [ ] **P2** View: Window group; Review: Thesaurus, Translate, Block Authors, Hide Ink;
-      Home: Text Effects, Phonetic Guide, Character Border, Enclosed Characters; Backstage:
-      Share, Close.
+      Home: Text Effects, Phonetic Guide, Enclosed Characters; Backstage: Share, Close.
 
 ## PowerPoint
 

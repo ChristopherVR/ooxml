@@ -272,6 +272,7 @@ export const enRibbon = {
 	Strikethrough: 'Strikethrough',
 	Superscript: 'Superscript',
 	Subscript: 'Subscript',
+	'Character border': 'Character border',
 	'Font color': 'Font color',
 	'Text highlight': 'Text highlight',
 	'No highlight': 'No highlight',

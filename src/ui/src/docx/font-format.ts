@@ -7,7 +7,12 @@ import {
 	type ThemeColorReference,
 } from 'ooxml-core/docx';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { applyRunFormattingPatch, type RunFormattingPatch } from 'ooxml-core/docx/ui';
+import {
+	applyRunFormattingPatch,
+	CHARACTER_BORDER,
+	characterBorderShown,
+	type RunFormattingPatch,
+} from 'ooxml-core/docx/ui';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { effectiveFont } from './font-sync';
@@ -90,22 +95,30 @@ function underlineKind(resolved: RunFormatting): UnderlineKind {
 	return 'single';
 }
 
+/** A run's formatting after its character and paragraph styles. */
+function resolvedOf(
+	state: EditorState,
+	text: ProseMirrorNode,
+	paragraph: ProseMirrorNode,
+): RunFormatting {
+	const model = styleModelOf(state);
+	const run = runOf(text);
+	return run && model
+		? resolveRunFormatting(run, {
+				runCatalog: model.characterStyles,
+				paragraphCatalog: model.paragraphStyles,
+				paragraphStyleId: paragraph.attrs.style || undefined,
+			})
+		: (run ?? {});
+}
+
 function formatOf(
 	state: EditorState,
 	text: ProseMirrorNode,
 	paragraph: ProseMirrorNode,
 	pos: number,
 ): FontFormat {
-	const model = styleModelOf(state);
-	const run = runOf(text);
-	const resolved: RunFormatting =
-		run && model
-			? resolveRunFormatting(run, {
-					runCatalog: model.characterStyles,
-					paragraphCatalog: model.paragraphStyles,
-					paragraphStyleId: paragraph.attrs.style || undefined,
-				})
-			: (run ?? {});
+	const resolved = resolvedOf(state, text, paragraph);
 	const { family, size } = effectiveFont(state, text, paragraph, pos);
 	return {
 		family,
@@ -135,32 +148,34 @@ function formatOf(
 	};
 }
 
+interface Piece {
+	node: ProseMirrorNode;
+	parent: ProseMirrorNode;
+	pos: number;
+}
+
+/** Each text piece the selection covers (the caret's own when collapsed). */
+function piecesOf(state: EditorState): Piece[] {
+	const { selection, doc } = state;
+	const pieces: Piece[] = [];
+	const { $from } = selection;
+	if (selection.empty) {
+		const marks = state.storedMarks ?? $from.marks();
+		return [{ node: schema.text('x', marks), parent: $from.parent, pos: $from.pos }];
+	}
+	for (const { $from: start, $to } of selection.ranges)
+		doc.nodesBetween(start.pos, $to.pos, (node, pos, parent) => {
+			if (node.isInline && node.type.name !== 'equation' && parent)
+				pieces.push({ node, parent, pos });
+		});
+	if (!pieces.length)
+		pieces.push({ node: schema.text('x', $from.marks()), parent: $from.parent, pos: $from.pos });
+	return pieces;
+}
+
 /** The format of each text piece the selection covers (the caret's own when collapsed). */
 function formatsOf(state: EditorState): FontFormat[] {
-	const { selection, doc } = state;
-	const formats: FontFormat[] = [];
-	if (selection.empty) {
-		const marks = state.storedMarks ?? selection.$from.marks();
-		formats.push(
-			formatOf(state, schema.text('x', marks), selection.$from.parent, selection.$from.pos),
-		);
-	} else {
-		for (const { $from, $to } of selection.ranges)
-			doc.nodesBetween($from.pos, $to.pos, (node, pos, parent) => {
-				if (node.isInline && node.type.name !== 'equation' && parent)
-					formats.push(formatOf(state, node, parent, pos));
-			});
-		if (!formats.length)
-			formats.push(
-				formatOf(
-					state,
-					schema.text('x', selection.$from.marks()),
-					selection.$from.parent,
-					selection.$from.pos,
-				),
-			);
-	}
-	return formats;
+	return piecesOf(state).map(({ node, parent, pos }) => formatOf(state, node, parent, pos));
 }
 
 /** The selection's font format (or the caret's), with `null` where the selection mixes values. */
@@ -254,4 +269,32 @@ function applyFontFields(view: EditorView, changes: FontFormatChanges): void {
 	if (changes.kerning !== undefined && Number.isFinite(changes.kerning) && changes.kerning >= 0)
 		extras.kerningHalfPoints = halfPointsFromPoints(changes.kerning);
 	if (Object.keys(extras).length) patchExtraProps(view, extras);
+}
+
+/** Whether every piece of the selection shows a character border (true), none does (false), or
+ * the selection is mixed (null). */
+export function characterBorderState(state: EditorState): boolean | null {
+	const shown = piecesOf(state).map(({ node, parent }) =>
+		characterBorderShown(resolvedOf(state, node, parent).textBorder),
+	);
+	if (shown.every(Boolean)) return true;
+	return shown.some(Boolean) ? null : false;
+}
+
+/**
+ * Word's Home > Character Border: boxes the selection in a single half-point line, or removes the
+ * box when the whole selection already has one. A border a style gives is switched off with
+ * `w:val="none"`.
+ */
+export function toggleCharacterBorder(view: EditorView): void {
+	if (!view.editable) return;
+	batchFontFormat(view, (draft) => {
+		if (characterBorderState(draft.state) !== true) {
+			patchExtraProps(draft, { textBorder: { ...CHARACTER_BORDER } });
+			return;
+		}
+		patchExtraProps(draft, { textBorder: undefined });
+		if (characterBorderState(draft.state) !== false)
+			patchExtraProps(draft, { textBorder: { style: 'none' } });
+	});
 }

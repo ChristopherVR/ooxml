@@ -131,6 +131,7 @@ export function buildHomePanel(panels: Map<string, HTMLElement>): void {
 				tool('Strikethrough', 'strike', { type: 'format', key: 'strike' }),
 				tool('Subscript', 'subscript', { type: 'format', key: 'subscript' }),
 				tool('Superscript', 'superscript', { type: 'format', key: 'superscript' }),
+				tool('Character border', 'characterBorder', { type: 'format', key: 'characterBorder' }),
 				colorSplit(
 					'Text highlight',
 					'highlight',

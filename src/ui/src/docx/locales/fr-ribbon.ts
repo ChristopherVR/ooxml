@@ -274,6 +274,7 @@ export const frRibbon: RibbonStrings = {
 	Strikethrough: 'Barré',
 	Superscript: 'Exposant',
 	Subscript: 'Indice',
+	'Character border': 'Bordure de caractère',
 	'Font color': 'Couleur de police',
 	'Text highlight': 'Surlignage',
 	'No highlight': 'Sans surlignage',

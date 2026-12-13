@@ -16,7 +16,14 @@ export type RibbonAction =
 	| { type: 'macros' }
 	| {
 			type: 'format';
-			key: 'bold' | 'italic' | 'underline' | 'strike' | 'superscript' | 'subscript';
+			key:
+				| 'bold'
+				| 'italic'
+				| 'underline'
+				| 'strike'
+				| 'superscript'
+				| 'subscript'
+				| 'characterBorder';
 	  }
 	| { type: 'history'; key: 'undo' | 'redo' }
 	| { type: 'align'; value: 'left' | 'center' | 'right' | 'justify' }

@@ -39,6 +39,7 @@ export { chartNodeSpec, nodeChart, svgMarkupSpec } from './chart-spec';
 export * from './chart-commands';
 export * from './ligature-style';
 export * from './text-effect-style';
+export * from './character-border';
 export * from './node-numbering';
 export * from './paragraph-attributes';
 export * from './review-schema';

@@ -2,6 +2,7 @@ import type { TextRun } from '../index';
 import type { MarkSpec } from 'prosemirror-model';
 import { ligatureStyle } from './ligature-style';
 import { textEffectStyle } from './text-effect-style';
+import { characterBorderStyle } from './character-border';
 
 /**
  * Run properties modeled by docx-core that have no dedicated editor control yet. They travel
@@ -132,6 +133,8 @@ function extraRunStyle(props: ExtraRunProperties): string {
 	if (props.kerningHalfPoints === 0) css.push('font-kerning:none');
 	const shading = cssColor(props.shadingFill);
 	if (shading) css.push(`background-color:${shading}`);
+	const border = characterBorderStyle(props.textBorder);
+	if (border) css.push(border);
 	if (props.vanish) css.push('opacity:0.45;text-decoration:underline dotted');
 	return css.join(';');
 }
