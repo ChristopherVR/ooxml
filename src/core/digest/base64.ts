@@ -6,6 +6,9 @@ const VALUES = new Map([...ALPHABET].map((char, index) => [char, index]));
 
 /** Encodes `bytes` as padded base64. */
 export function encodeBase64(bytes: Uint8Array): string {
+	// Modern browsers encode directly from the view instead of building a byte string.
+	const native = (Uint8Array.prototype as Uint8Array & { toBase64?: () => string }).toBase64;
+	if (typeof native === 'function') return native.call(bytes);
 	let out = '';
 	for (let i = 0; i < bytes.length; i += 3) {
 		const a = bytes[i]!;
