@@ -1,7 +1,7 @@
 // The Watch Window: a floating, non-modal list of watched cells (Book, Sheet, Name, Cell, Value,
 // Formula) that stays current while the workbook changes. Rows come from the core's
 // `describeWatch`; the watch list itself lives in the editor's audit state.
-import { describeWatch, formatRange, watchExists, watchValueText } from 'ooxml-core/xlsx';
+import { describeWatch, watchExists, watchValueText } from 'ooxml-core/xlsx';
 import {
 	addWatch,
 	auditState,
@@ -14,6 +14,7 @@ import { ensureStyle } from '../grid/dom';
 import { el, textInput, field } from './fields';
 import { button, showDialog } from './frame';
 import { resolveReference, selectOn } from './go-to';
+import { r1c1Base, rangeShown } from './reference-style';
 
 const MAX_WATCHES_AT_ONCE = 1000;
 
@@ -42,7 +43,7 @@ function openAddWatch(ctx: EditorContext): void {
 	const range = selection.ranges[0] ?? { start: selection.active, end: selection.active };
 	const input = textInput(
 		ctx,
-		`${ctx.workbook()?.sheets[ctx.activeSheet()]?.name ?? ''}!${formatRange(range)}`,
+		`${ctx.workbook()?.sheets[ctx.activeSheet()]?.name ?? ''}!${rangeShown(ctx, range)}`,
 	);
 	void showDialog<true>(ctx, {
 		name: 'add-watch',
@@ -51,7 +52,7 @@ function openAddWatch(ctx: EditorContext): void {
 		body: [field(ctx, 'Choose the cells that you would like to watch the value of:', input)],
 		opened: () => input.select(),
 		submit: () => {
-			const target = resolveReference(ctx, input.value);
+			const target = resolveReference(ctx, input.value, 0, r1c1Base(ctx));
 			if (!target) {
 				input.focus();
 				return undefined;

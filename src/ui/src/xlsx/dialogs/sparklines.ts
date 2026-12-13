@@ -1,5 +1,4 @@
 import {
-	formatRange,
 	parseRange,
 	resolveColor,
 	selectedSparklineGroups,
@@ -9,6 +8,7 @@ import {
 import { target, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, field, fieldset, numberInput, select, text, textInput } from './fields';
 import { showDialog } from './frame';
+import { rangeShown, referenceTyped, usesR1C1 } from './reference-style';
 
 const TYPES = [
 	['line', 'Line'],
@@ -23,7 +23,7 @@ export function openCreateSparklines(
 	const t = target(ctx);
 	if (!t) return Promise.resolve(undefined);
 	const data = textInput(ctx);
-	const locations = textInput(ctx, formatRange(t.range));
+	const locations = textInput(ctx, rangeShown(ctx, t.range));
 	const kind = select(ctx, TYPES, type);
 	const dates = textInput(ctx);
 	return showDialog(ctx, {
@@ -37,13 +37,15 @@ export function openCreateSparklines(
 		],
 		opened: () => data.focus(),
 		submit: () => {
-			const range = parseRange(locations.value.trim().replace(/^=/, '').replaceAll('$', ''));
+			const typed = (text: string): string => (usesR1C1(ctx) ? referenceTyped(ctx, text) : text);
+			const range = parseRange(referenceTyped(ctx, locations.value).replaceAll('$', ''));
 			if (!range) throw new Error('The reference is not valid.');
 			t.session.batch('Create sparklines', () => {
-				t.session.createSparklineGroup(t.sheet, data.value, range, {
+				t.session.createSparklineGroup(t.sheet, typed(data.value), range, {
 					type: kind.value as SparklineType,
 				});
-				if (dates.value.trim()) t.session.setSparklineDateRange(t.sheet, [range], dates.value);
+				if (dates.value.trim())
+					t.session.setSparklineDateRange(t.sheet, [range], typed(dates.value));
 			});
 			ctx.selection.set({ ranges: [range], active: range.start, anchor: range.start });
 			return true;

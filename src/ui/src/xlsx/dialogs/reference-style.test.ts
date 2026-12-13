@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { createWorkbook, getCell } from 'ooxml-core/xlsx';
-import { afterEach, describe, expect, it } from 'vitest';
+import { createWorkbook, getCell, sheetSparklineGroups } from 'ooxml-core/xlsx';
+import { auditState, formulaCommands } from 'ooxml-core/xlsx/ui';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	clickButton,
 	createTestContext,
@@ -11,6 +12,8 @@ import {
 import { registerNavigationDialogs } from './register-navigation';
 import { registerRuleDialogs } from './register-rules';
 import { registerToolDialogs } from './register-tools';
+import { registerSimpleDialogs } from './simple';
+import { mountWatchWindow } from './watch-window';
 
 // File > Options > Formulas > R1C1 reference style also changes the formula fields of dialogs.
 
@@ -21,6 +24,7 @@ function setup(select: string) {
 	registerNavigationDialogs(ctx);
 	registerRuleDialogs(ctx);
 	registerToolDialogs(ctx);
+	registerSimpleDialogs(ctx);
 	ctx.session()!.setReferenceStyle('R1C1');
 	ctx.select(select);
 	return ctx;
@@ -201,5 +205,99 @@ describe('range fields in R1C1', () => {
 		expect(ctx.workbook()!.sheets[0]!.tables[0]).toMatchObject({
 			range: { start: { row: 0, col: 0 }, end: { row: 2, col: 1 } },
 		});
+	});
+});
+
+describe('more range fields in R1C1', () => {
+	it('shows and reads conditional formatting Applies To', async () => {
+		const ctx = setup('A1');
+		ctx.session()!.addConditionalFormat(0, {
+			ranges: [{ start: { row: 0, col: 2 }, end: { row: 3, col: 2 } }],
+			rules: [{ type: 'expression', formula: 'C1>0', style: {}, priority: 1 }],
+		});
+		const done = ctx.dialogs.open('cf-manager');
+		const dialog = dialogEl(ctx, 'cf-manager');
+		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Show formatting rules for:'), 'sheet');
+		const input = dialogEl(ctx, 'cf-manager').querySelector<HTMLInputElement>('input.xve-input')!;
+		expect(input.value).toBe('R1C3:R4C3');
+		setValue(input, 'R1C3:R4C3 R5C5');
+		clickButton(dialogEl(ctx, 'cf-manager'), 'OK');
+		await done;
+		expect(ctx.workbook()!.sheets[0]!.conditionalFormats[0]!.ranges).toEqual([
+			{ start: { row: 0, col: 2 }, end: { row: 3, col: 2 } },
+			{ start: { row: 4, col: 4 }, end: { row: 4, col: 4 } },
+		]);
+	});
+
+	it('shows and reads the Resize Table range', async () => {
+		const ctx = setup('A1');
+		const s = ctx.session()!;
+		s.setRangeValues(0, { row: 0, col: 0 }, [
+			['Item', 'Qty'],
+			['a', 1],
+		]);
+		s.createTable(0, { start: { row: 0, col: 0 }, end: { row: 1, col: 1 } }, true);
+		const done = ctx.dialogs.open('table-resize');
+		const input = inputByLabel(
+			dialogEl(ctx, 'table-resize'),
+			'Select the new data range for your table:',
+		);
+		expect(input.value).toBe('R1C1:R2C2');
+		setValue(input, 'R1C1:R[3]C[1]');
+		clickButton(dialogEl(ctx, 'table-resize'), 'OK');
+		await done;
+		expect(ctx.workbook()!.sheets[0]!.tables[0]!.range).toEqual({
+			start: { row: 0, col: 0 },
+			end: { row: 3, col: 1 },
+		});
+	});
+
+	it('reads sparkline data and location ranges in R1C1', async () => {
+		const ctx = setup('F1');
+		const done = ctx.dialogs.open('create-sparklines');
+		const box = dialogEl(ctx, 'create-sparklines');
+		expect(inputByLabel(box, 'Location Range:').value).toBe('R1C6');
+		setValue(inputByLabel(box, 'Data Range:'), 'RC[-5]:RC[-3]');
+		clickButton(box, 'OK');
+		expect(await done).toBe(true);
+		const [group] = sheetSparklineGroups(ctx.workbook()!.sheets[0]!);
+		expect(group!.sparklines[0]).toMatchObject({
+			host: { start: { row: 0, col: 5 }, end: { row: 0, col: 5 } },
+		});
+		expect(group!.sparklines[0]!.formula).toMatch(/A1:C1$/);
+	});
+
+	it('shows and reads scenario changing cells', async () => {
+		const ctx = setup('A1');
+		const s = ctx.session()!;
+		void ctx.dialogs.open('scenario-manager');
+		clickButton(dialogEl(ctx, 'scenario-manager'), 'Add...');
+		const edit = await vi.waitFor(() => dialogEl(ctx, 'scenario-edit'));
+		expect(inputByLabel(edit, 'Changing cells:').value).toBe('R1C1');
+		setValue(inputByLabel(edit, 'Scenario name:'), 'Two');
+		setValue(inputByLabel(edit, 'Changing cells:'), 'R1C1:R2C1');
+		clickButton(edit, 'OK');
+		const values = await vi.waitFor(() => dialogEl(ctx, 'scenario-values'));
+		clickButton(values, 'OK');
+		await vi.waitFor(() => expect(s.workbook.sheets[0]!.scenarios?.list).toHaveLength(1));
+		expect(s.workbook.sheets[0]!.scenarios!.list[0]!.cells.map((c) => c.ref)).toEqual(['A1', 'A2']);
+	});
+
+	it('shows and reads the Add Watch reference', async () => {
+		const ctx = setup('B2');
+		ctx.commands.registerAll(formulaCommands());
+		mountWatchWindow(ctx);
+		await ctx.commands.run('formulas.watch-window');
+		const panel = ctx.root.querySelector<HTMLElement>('[data-part="watch-window"]')!;
+		clickButton(panel, 'Add Watch...');
+		const dialog = dialogEl(ctx, 'add-watch');
+		const input = inputByLabel(
+			dialog,
+			'Choose the cells that you would like to watch the value of:',
+		);
+		expect(input.value).toBe('Sheet1!R2C2');
+		setValue(input, 'Sheet1!R[1]C');
+		clickButton(dialog, 'Add');
+		expect(auditState(ctx).watches).toMatchObject([{ sheet: 0, row: 2, col: 1 }]);
 	});
 });

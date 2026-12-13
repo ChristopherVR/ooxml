@@ -2,7 +2,6 @@
 // table name, table resize, chart title, comment, unhide sheet and Use in Formula.
 import {
 	DEFAULT_COL_WIDTH,
-	formatRange,
 	getCell,
 	parseRange,
 	validateTableName,
@@ -13,6 +12,7 @@ import { activeChart, activeTable, editChart } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { type ConfirmProps, confirmDialog, numberPrompt, pickDialog, textPrompt } from './prompts';
 import { openCommentEditor } from './comment-editor';
+import { rangeShown, referenceTyped } from './reference-style';
 
 const columnWidth = (ctx: EditorContext): number => {
 	const t = target(ctx);
@@ -111,17 +111,17 @@ export function registerSimpleDialogs(ctx: EditorContext): void {
 			name: 'table-resize',
 			heading: 'Resize Table',
 			label: 'Select the new data range for your table:',
-			value: formatRange(table.range),
+			value: rangeShown(c, table.range),
 			note: 'The headers must remain in the same row, and the resulting table range must overlap the original table range.',
 			validate: (value) => {
-				const r = parseRange(value.replace(/^=/, '').replace(/^.*!/, '').replace(/\$/g, ''));
+				const r = parseRange(referenceTyped(c, value).replace(/^.*!/, '').replace(/\$/g, ''));
 				if (!r) return 'The reference is not valid.';
 				if (r.start.row !== table.range.start.row)
 					return 'The headers must remain in the same row.';
 				return undefined;
 			},
 			apply: (value) => {
-				const r = parseRange(value.replace(/^=/, '').replace(/^.*!/, '').replace(/\$/g, ''));
+				const r = parseRange(referenceTyped(c, value).replace(/^.*!/, '').replace(/\$/g, ''));
 				if (r) t.session.resizeTable(t.sheet, table.name, r);
 			},
 		});

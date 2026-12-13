@@ -316,9 +316,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Name and the Name Manager's Refers To, the formula rule, cell value operands and value
       scale formula thresholds of conditional formatting, the Data Validation formulas, Page
       Setup's print area and print titles, and the Consolidate, Advanced Filter and Create Table
-      ranges (`src/ui/src/xlsx/dialogs/reference-style.ts`). Still A1 only: conditional
-      formatting's Applies To, Resize Table, sparkline locations, PivotTable and PivotChart
-      sources, Scenario changing cells and the Watch Window.
+      ranges, conditional formatting's Applies To, Resize Table, sparkline data and locations,
+      Scenario changing cells and Add Watch (`src/ui/src/xlsx/dialogs/reference-style.ts`).
+      Still A1 only: the PivotTable source and destination.
 - [x] **P1** Export a workbook to PDF in Node with selectable text, shared print pagination,
       worksheet selection, repeated titles, headers and footers, and vector charts and shapes
       (`ooxml-core/xlsx/pdf-export`, #487).

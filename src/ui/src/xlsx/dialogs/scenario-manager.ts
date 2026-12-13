@@ -5,6 +5,7 @@ import { target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, el, field, listBox, text, textArea, textInput } from './fields';
 import { button, showDialog } from './frame';
+import { referenceListShown, referenceListTyped } from './reference-style';
 import { openScenarioMerge, openScenarioSummary } from './scenario-extras';
 
 type Target = NonNullable<ReturnType<typeof target>>;
@@ -19,8 +20,16 @@ async function editScenario(
 	const cells = textInput(
 		ctx,
 		existing
-			? existing.scenario.cells.map((c) => c.ref).join(',')
-			: t.ranges.map((r) => formatRange(r)).join(','),
+			? referenceListShown(
+					ctx,
+					existing.scenario.cells.map((c) => c.ref),
+					',',
+				)
+			: referenceListShown(
+					ctx,
+					t.ranges.map((r) => formatRange(r)),
+					',',
+				),
 	);
 	const comment = textArea(ctx, existing?.scenario.comment ?? '', 3);
 	comment.setAttribute('aria-label', ctx.t('Comment:'));
@@ -44,7 +53,11 @@ async function editScenario(
 			hidden.wrapper,
 		],
 		opened: () => name.focus(),
-		submit: () => ({ name: name.value, cells: cells.value, comment: comment.value }),
+		submit: () => ({
+			name: name.value,
+			cells: referenceListTyped(ctx, cells.value, ','),
+			comment: comment.value,
+		}),
 	});
 	if (!draft) return false;
 	// Validate the name and cells before asking for values.

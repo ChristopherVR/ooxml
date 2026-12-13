@@ -50,6 +50,36 @@ export function referenceTyped(ctx: EditorContext, text: string): string {
 	return usesR1C1(ctx) && value ? formulaFromR1C1(value, ctx.selection.get().active) : value;
 }
 
+/** `A1:B2` as `$A$1:$B$2`, leaving a sheet prefix alone. */
+function absolute(reference: string): string {
+	const bang = reference.lastIndexOf('!');
+	const cells = reference.slice(bang + 1).replace(/\$?([A-Z]+)\$?(\d+)/g, '$$$1$$$2');
+	return reference.slice(0, bang + 1) + cells;
+}
+
+/** A list of A1 references (`A1:B2,C3`) as a field shows it: absolute R1C1 in R1C1. */
+export function referenceListShown(
+	ctx: EditorContext,
+	references: readonly string[],
+	separator: string,
+): string {
+	return references
+		.map((reference) => (usesR1C1(ctx) ? referenceShown(ctx, absolute(reference)) : reference))
+		.join(separator);
+}
+
+/** A typed list of references back in A1 (as typed in A1), joined with `separator`. */
+export function referenceListTyped(ctx: EditorContext, text: string, separator: string): string {
+	if (!usesR1C1(ctx)) return text;
+	return text
+		.trim()
+		.replace(/^=/, '')
+		.split(/[\s,;]+/)
+		.filter(Boolean)
+		.map((reference) => referenceTyped(ctx, reference))
+		.join(separator);
+}
+
 /** The top left cell of `ranges`, which a rule's relative references are measured from. */
 export function rangesAnchor(ranges: readonly CellRange[]): CellAddress {
 	let row = Infinity;

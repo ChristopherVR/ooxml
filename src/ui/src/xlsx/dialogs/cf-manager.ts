@@ -5,6 +5,7 @@ import { type ConditionalFormat, rangesIntersect } from 'ooxml-core/xlsx';
 import { target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { describeRule, formatRefs, hasStopIfTrue, parseRefs, previewBox } from './cf-common';
+import { referenceListShown, referenceListTyped } from './reference-style';
 import { type RuleEdit, editRuleDialog } from './cf-rule';
 import { el, field, invalid, row, select } from './fields';
 import { button, showDialog } from './frame';
@@ -83,11 +84,11 @@ export function cfManagerDialog(ctx: EditorContext): Promise<ConditionalFormat[]
 			fmt.append(preview.element);
 			const applies = el(ctx, 'td');
 			const input = el(ctx, 'input', 'xve-input');
-			input.value = formatRefs(entry.ranges);
+			input.value = referenceListShown(ctx, formatRefs(entry.ranges).split(' '), ' ');
 			input.setAttribute('aria-label', ctx.t('Applies to'));
 			input.dataset.index = String(i);
 			input.addEventListener('change', () => {
-				const ranges = parseRefs(input.value);
+				const ranges = parseRefs(referenceListTyped(ctx, input.value, ' '));
 				if (ranges) entry.ranges = ranges;
 			});
 			appliesInputs.push(input);
@@ -113,7 +114,7 @@ export function cfManagerDialog(ctx: EditorContext): Promise<ConditionalFormat[]
 	const commitRanges = (): boolean => {
 		for (const input of appliesInputs) {
 			const entry = entries[Number(input.dataset.index)];
-			const ranges = parseRefs(input.value);
+			const ranges = parseRefs(referenceListTyped(ctx, input.value, ' '));
 			if (!ranges) {
 				invalid(ctx, input, 'The reference is not valid.');
 				return false;
