@@ -1,5 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { imageContentType } from '../drawingml/image-content-type';
+import { readJfifPhysicalHeightPt } from '../drawingml/picture-raster-header';
 import { pngChunks } from '../drawingml/raster-decode';
 import { resolvePartPath, type Relationship } from '../opc/relationships';
 import type { NumberingPictureBullet } from './numbering-model';
@@ -73,25 +74,26 @@ export function parseNumberingPictureBullets(
 	return bullets;
 }
 
-/** Reads physical height from an embedded VML PNG or GIF. No image decoding is needed. */
+const pictureHeights = new Map<string, (bytes: Uint8Array) => number | undefined>([
+	['image/png', pngPhysicalHeight],
+	['image/gif', gifPhysicalHeight],
+	['image/jpeg', readJfifPhysicalHeightPt],
+]);
+
+/** Reads physical height from supported embedded VML pictures, without decoding media. */
 export function resolvePictureBulletIntrinsicHeights(
 	bullets: readonly NumberingPictureBullet[],
 	media: ReadonlyMap<string, Uint8Array>,
 ): void {
 	const heights = new Map<string, number | undefined>();
 	for (const bullet of bullets) {
-		if (
-			!bullet.legacyVml ||
-			(bullet.contentType !== 'image/png' && bullet.contentType !== 'image/gif') ||
-			!bullet.widthPt ||
-			!bullet.heightPt
-		)
-			continue;
+		if (!bullet.legacyVml || !bullet.widthPt || !bullet.heightPt) continue;
 		if (!heights.has(bullet.partName)) {
 			const bytes = media.get(bullet.partName);
+			const readHeight = pictureHeights.get(bullet.contentType);
 			heights.set(
 				bullet.partName,
-				bullet.contentType === 'image/png' ? pngPhysicalHeight(bytes) : gifPhysicalHeight(bytes),
+				bytes && bytes.byteLength <= MAX_PICTURE_BULLET_BYTES ? readHeight?.(bytes) : undefined,
 			);
 		}
 		const height = heights.get(bullet.partName);
@@ -102,8 +104,8 @@ export function resolvePictureBulletIntrinsicHeights(
 const MAX_PICTURE_BULLET_BYTES = 8 * 1024 * 1024;
 const MAX_PICTURE_BULLET_DIMENSION = 16384;
 
-function gifPhysicalHeight(bytes: Uint8Array | undefined): number | undefined {
-	if (!bytes || bytes.length < 13 || bytes.length > MAX_PICTURE_BULLET_BYTES) return;
+function gifPhysicalHeight(bytes: Uint8Array): number | undefined {
+	if (bytes.length < 13) return;
 	const signature = String.fromCharCode(...bytes.subarray(0, 6));
 	if (signature !== 'GIF87a' && signature !== 'GIF89a') return;
 	// Use only the logical screen descriptor. Image rendering validates the frame separately.
@@ -115,8 +117,8 @@ function gifPhysicalHeight(bytes: Uint8Array | undefined): number | undefined {
 	return (height * 3) / 4;
 }
 
-function pngPhysicalHeight(bytes: Uint8Array | undefined): number | undefined {
-	if (!bytes || bytes.length < 33 || bytes.length > MAX_PICTURE_BULLET_BYTES) return;
+function pngPhysicalHeight(bytes: Uint8Array): number | undefined {
+	if (bytes.length < 33) return;
 	if (![137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte)) return;
 	const chunks = pngChunks(bytes);
 	const header = chunks[0];

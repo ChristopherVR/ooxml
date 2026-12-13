@@ -14,7 +14,7 @@ const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 async function pictureBulletDocx(
 	bytes = PNG,
 	shapeSize = 'width:9pt;height:12pt',
-	extension: 'png' | 'gif' = 'png',
+	extension: 'png' | 'gif' | 'jpeg' = 'png',
 ): Promise<Uint8Array> {
 	const zip = new JSZip();
 	zip.file(
@@ -133,6 +133,51 @@ describe('picture bullets', () => {
 			expect(await loaded.save()).toEqual(input);
 		},
 	);
+
+	// Word 16 PDF for a 24 x 12 pt authored shape at 11 pt marker font.
+	it.each([
+		['no physical units', 0, 1, 12],
+		['48 dpi', 1, 48, 6],
+		['192 dpi', 1, 192, 24],
+		['80 pixels per cm', 2, 80, 25.4],
+	] as const)(
+		'uses JFIF density %s for the VML picture bullet',
+		async (_description, unit, vertical, width) => {
+			const bytes = Uint8Array.from(
+				atob(
+					'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAYADADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAQH/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AnwFjUgAAAAAAAAAH/9k=',
+				),
+				(character) => character.charCodeAt(0),
+			);
+			const density = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+			density.setUint8(13, unit);
+			density.setUint16(14, vertical);
+			density.setUint16(16, vertical);
+			const input = await pictureBulletDocx(bytes, 'width:24pt;height:12pt', 'jpeg');
+			const loaded = await loadDocx(input);
+			const label = computeListLabels(loaded.model).get(loaded.model.blocks[0]!.id);
+			expect(label?.picture).toBeDefined();
+			const size = pictureBulletSizePt(label!.picture!, 11);
+			expect(size.widthPt).toBeCloseTo(width, 2);
+			expect(size.heightPt).toBeCloseTo(width / 2, 2);
+			expect(await loaded.save()).toEqual(input);
+		},
+	);
+
+	it('does not substitute JFIF resolution when EXIF is present', async () => {
+		const bytes = Uint8Array.from(
+			atob(
+				'/9j/4AAQSkZJRgABAQEAMAAwAAD/4QBKRXhpZgAATU0AKgAAAAgAAwEaAAUAAAABAAAAMgEbAAUAAAABAAAAOgEoAAMAAAABAAIAAAAAAAAAAADAAAAAAQAAAMAAAAAB/9sAQwAIBgYHBgUIBwcHCQkICgwUDQwLCwwZEhMPFB0aHx4dGhwcICQuJyAiLCMcHCg3KSwwMTQ0NB8nOT04MjwuMzQy/9sAQwEJCQkMCwwYDQ0YMiEcITIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIy/8AAEQgAGAAwAwEiAAIRAQMRAf/EABUAAQEAAAAAAAAAAAAAAAAAAAAG/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/EABYBAQEBAAAAAAAAAAAAAAAAAAAEB//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJ8BY1IAAAAAAAAAB//Z',
+			),
+			(character) => character.charCodeAt(0),
+		);
+		const input = await pictureBulletDocx(bytes, 'width:24pt;height:12pt', 'jpeg');
+		const loaded = await loadDocx(input);
+		const label = computeListLabels(loaded.model).get(loaded.model.blocks[0]!.id);
+		expect(label?.picture).toBeDefined();
+		expect(pictureBulletSizePt(label!.picture!, 11)).toEqual({ widthPt: 18, heightPt: 9 });
+		expect(await loaded.save()).toEqual(input);
+	});
 
 	it('round-trips unchanged and writes lvlPicBulletId for a new list reusing the picture', async () => {
 		const bytes = await pictureBulletDocx();

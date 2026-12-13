@@ -46,7 +46,10 @@ function pngHeader(bytes: DataView): PictureRasterHeader | undefined {
 	return undefined;
 }
 
-function jpegHeader(bytes: DataView): PictureRasterHeader | undefined {
+function jpegHeader(
+	bytes: DataView,
+	metadata?: (marker: number, cursor: number, length: number) => void,
+): PictureRasterHeader | undefined {
 	let cursor = 2;
 	let header: PictureRasterHeader | undefined;
 	for (let count = 0; count < 4096 && cursor + 4 <= bytes.byteLength; count++) {
@@ -57,6 +60,7 @@ function jpegHeader(bytes: DataView): PictureRasterHeader | undefined {
 		const length = bytes.getUint16(cursor);
 		if (length < 2 || cursor + length > bytes.byteLength) return undefined;
 		if (marker === 0xda) return header;
+		if (marker === 0xe0 || marker === 0xe1) metadata?.(marker, cursor, length);
 		if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xcc].includes(marker)) {
 			if (header || ![0xc0, 0xc1, 0xc2].includes(marker) || length < 8) return undefined;
 			const height = bytes.getUint16(cursor + 3);
@@ -76,6 +80,44 @@ function jpegHeader(bytes: DataView): PictureRasterHeader | undefined {
 		cursor += length;
 	}
 	return undefined;
+}
+
+/** Physical height of a JFIF JPEG, without decoding or overriding EXIF resolution. */
+export function readJfifPhysicalHeightPt(input: Uint8Array): number | undefined {
+	if (input.byteLength < 24 || input.byteLength > MAX_PICTURE_EDIT_BYTES) return undefined;
+	const bytes = new DataView(input.buffer, input.byteOffset, input.byteLength);
+	if (bytes.getUint16(0) !== 0xffd8) return undefined;
+	let dpi: number | undefined;
+	let hasExif = false;
+	const header = jpegHeader(bytes, (marker, cursor, length) => {
+		const payload = cursor + 2;
+		if (marker === 0xe1) {
+			if (
+				length >= 8 &&
+				bytes.getUint32(payload) === 0x45786966 &&
+				bytes.getUint16(payload + 4) === 0
+			) {
+				hasExif = true;
+			}
+			return;
+		}
+		if (
+			dpi !== undefined ||
+			length < 16 ||
+			bytes.getUint32(payload) !== 0x4a464946 ||
+			bytes.getUint8(payload + 4) !== 0
+		) {
+			return;
+		}
+		const unit = bytes.getUint8(payload + 7);
+		const horizontal = bytes.getUint16(payload + 8);
+		const vertical = bytes.getUint16(payload + 10);
+		if (!horizontal || !vertical) return;
+		if (unit === 0 && horizontal === vertical) dpi = 96;
+		else if (unit === 1) dpi = vertical;
+		else if (unit === 2) dpi = vertical * 2.54;
+	});
+	return header && !hasExif && dpi ? (header.height * 72) / dpi : undefined;
 }
 
 export function readPictureRasterHeader(buffer: ArrayBuffer): PictureRasterHeader | undefined {
