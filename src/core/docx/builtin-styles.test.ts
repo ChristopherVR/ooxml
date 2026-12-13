@@ -575,3 +575,32 @@ it('materializes and reopens desktop Word Smart Link character formatting', asyn
 	});
 	expect(reopened.model.characterStyles?.styles[id]?.formatting).toMatchObject(native);
 });
+
+it('materializes Smart Hyperlink with inherited color and dotted underline, separate from Smart Link', async () => {
+	const id = 'SmartHyperlink';
+	const name = 'Smart Hyperlink';
+	const latent =
+		'<w:latentStyles w:defSemiHidden="1"><w:lsdException w:name="Smart Hyperlink" w:semiHidden="0" w:unhideWhenUsed="1"/></w:latentStyles>';
+	const loaded = await opened(latent + NORMAL);
+	expect(latentStyleChoices(loaded.model, undefined).map((style) => style.id)).not.toContain(id);
+	expect(latentStyleChoices(loaded.model, loaded.model.latentStyles)).toContainEqual(
+		expect.objectContaining({ id, name, kind: 'character' }),
+	);
+	const installed = stylesForApply(loaded.model, loaded.model.latentStyles, id);
+	Object.assign(loaded.model, installed);
+	loaded.model.blocks = [{ type: 'paragraph', id: 'p', runs: [{ text: 'Sample', style: id }] }];
+	const reopened = await loadDocx(await loaded.save());
+	const style = reopened.model.characterStyles?.styles[id];
+	expect(style).toMatchObject({
+		name,
+		type: 'character',
+		basedOn: 'DefaultParagraphFont',
+		formatting: { underline: true, underlineStyle: 'dotted' },
+	});
+	expect(style?.formatting.color).toBeUndefined();
+	expect(style?.formatting.shadingFill).toBeUndefined();
+	expect(reopened.model.blocks[0]).toMatchObject({
+		type: 'paragraph',
+		runs: [{ text: 'Sample', style: id }],
+	});
+});

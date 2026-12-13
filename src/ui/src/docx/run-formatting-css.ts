@@ -40,7 +40,16 @@ export function runFormattingCss(
 		formatting.strike || formatting.doubleStrike ? 'line-through' : '',
 	].filter(Boolean);
 	if (lines.length) css.push(`text-decoration-line:${lines.join(' ')}`);
-	if (formatting.doubleStrike && !formatting.strike && !formatting.underline)
+	if (
+		formatting.underline &&
+		formatting.underlineStyle === 'dotted' &&
+		direct.underline === undefined &&
+		direct.underlineStyle === undefined &&
+		!formatting.strike &&
+		!formatting.doubleStrike
+	)
+		css.push('text-decoration-style:dotted');
+	else if (formatting.doubleStrike && !formatting.strike && !formatting.underline)
 		css.push('text-decoration-style:double');
 	if (formatting.caps) css.push('text-transform:uppercase');
 	else if (direct.caps) css.push('text-transform:none');

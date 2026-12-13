@@ -1933,8 +1933,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       formatting with the native text color and shading. Applying a style does not add a link
       or create an Office mention.
 - [x] **P3** Smart Link materializes as native blue, single-underlined character formatting
-      with light-gray shading, with no hyperlink relationship created. Smart Hyperlink is
-      separate; inherited dotted underline in the editor remains open.
+      with light-gray shading, with no hyperlink relationship created.
+- [x] **P3** Smart Hyperlink materializes separately as a character style. It inherits the
+      text color and paints a dotted underline in the editor and story preview without making
+      text clickable. Applying and downloading it retains the style in desktop Word.
 - [ ] **P3** Built-in styles other than those captured are not offered until a document defines
       them. Remaining groups include legacy styles and other list families.
       List definitions also need numbering, not just style XML.

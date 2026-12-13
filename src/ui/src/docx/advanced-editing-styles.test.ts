@@ -3,7 +3,7 @@ import { createDocument, halfPoints, signedTwips } from 'ooxml-core/docx';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
-import { modelToDoc } from './model-adapter';
+import { docToModel, modelToDoc } from './model-adapter';
 import { runFormattingCss, runStylesPlugin } from './run-styles';
 import { renderBlocks } from './story-render';
 
@@ -160,4 +160,58 @@ it('paints inherited literal run shading without overriding direct marks', () =>
 		'background-color',
 	);
 	expect(runFormattingCss({ shadingFill: 'bad-value' })).not.toContain('background-color');
+});
+
+it('paints inherited dotted underlines in the editor and story preview without overriding direct marks', () => {
+	const model = createDocument();
+	model.characterStyles = {
+		docDefaults: {},
+		styles: {
+			FixtureDot: {
+				id: 'FixtureDot',
+				type: 'character',
+				formatting: { underline: true, underlineStyle: 'dotted' },
+			},
+		},
+		warnings: [],
+	};
+	model.blocks = [
+		{
+			type: 'paragraph',
+			id: 'underline',
+			runs: [
+				{ text: 'Inherited dot', style: 'FixtureDot' },
+				{ text: 'Direct single', style: 'FixtureDot', underline: true, underlineStyle: 'single' },
+				{ text: 'Direct none', style: 'FixtureDot', underline: false, underlineStyle: 'none' },
+			],
+		},
+	];
+	const view = new EditorView(document.createElement('div'), {
+		state: EditorState.create({
+			doc: modelToDoc(model),
+			plugins: [runStylesPlugin(() => model)],
+		}),
+	});
+	try {
+		const preview = document.createElement('div');
+		preview.append(renderBlocks(model.blocks, model));
+		for (const area of [view.dom, preview]) {
+			const dotted = Array.from(
+				area.querySelectorAll<HTMLElement>('[style*="text-decoration-style: dotted"]'),
+			);
+			expect(dotted.map((span) => span.textContent)).toEqual(['Inherited dot']);
+			expect(dotted[0]!.style.textDecorationLine).toBe('underline');
+			expect(area.textContent).toContain('Direct single');
+			expect(area.textContent).toContain('Direct none');
+		}
+		expect(docToModel(view.state.doc, model).blocks[0]).toMatchObject({
+			runs: [
+				{ text: 'Inherited dot', style: 'FixtureDot' },
+				{ text: 'Direct single', underline: true, underlineStyle: 'single' },
+				{ text: 'Direct none', underline: false, underlineStyle: 'none' },
+			],
+		});
+	} finally {
+		view.destroy();
+	}
 });

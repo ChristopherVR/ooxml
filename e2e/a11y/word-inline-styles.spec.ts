@@ -15,7 +15,8 @@ for (const [name, id, color, rgb, fill, fillRgb, underline] of [
 		'rgb(225, 223, 221)',
 		false,
 	],
-	['Smart Link', 'SmartLink', '0000FF', 'rgb(0, 0, 255)', 'F3F2F1', 'rgb(243, 242, 241)', true],
+	['Smart Link', 'SmartLink', '0000FF', 'rgb(0, 0, 255)', 'F3F2F1', 'rgb(243, 242, 241)', 'single'],
+	['Smart Hyperlink', 'SmartHyperlink', null, null, null, null, 'dotted'],
 ] as const) {
 	test(`Word applies ${name} as plain character formatting and exports it`, async ({
 		page,
@@ -44,10 +45,16 @@ for (const [name, id, color, rgb, fill, fillRgb, underline] of [
 		await editor.getByRole('complementary').getByRole('button', { name, exact: true }).click();
 		const run = para.locator(`[data-docx-style="${id}"]`);
 		await expect(run).toHaveText('Body paragraph alpha with a sentence for reading.');
-		const paint = run.locator('span[style*="color:"]');
-		await expect(paint).toHaveCSS('color', rgb);
-		await expect(paint).toHaveCSS('background-color', fillRgb);
+		const paint = run.locator(
+			rgb ? 'span[style*="color:"]' : 'span[style*="text-decoration-line"]',
+		);
+		if (rgb) await expect(paint).toHaveCSS('color', rgb);
+		if (fillRgb) await expect(paint).toHaveCSS('background-color', fillRgb);
 		if (underline) await expect(paint).toHaveCSS('text-decoration-line', 'underline');
+		if (underline === 'dotted') {
+			await expect(paint).toHaveCSS('text-decoration-style', 'dotted');
+			await expect(paint).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		}
 		await expect(para.locator('a')).toHaveCount(0);
 		await page.locator('#actions-more').click();
 		const [download] = await Promise.all([
@@ -61,9 +68,12 @@ for (const [name, id, color, rgb, fill, fillRgb, underline] of [
 		const entry = [...styleXml.matchAll(/<w:style\b[^>]*>[^]*?<\/w:style>/gu)].find(([style]) =>
 			style.includes(`w:styleId="${id}"`),
 		)?.[0];
-		expect(entry).toContain(`<w:color w:val="${color}"/>`);
-		expect(entry).toContain(`w:fill="${fill}"`);
-		if (underline) expect(entry).toContain('<w:u w:val="single"/>');
+		expect(entry).toBeDefined();
+		if (color) expect(entry).toContain(`<w:color w:val="${color}"/>`);
+		else expect(entry).not.toContain('<w:color');
+		if (fill) expect(entry).toContain(`w:fill="${fill}"`);
+		else expect(entry).not.toContain('<w:shd');
+		if (underline) expect(entry).toContain(`<w:u w:val="${underline}"/>`);
 		expect(await exported.file('word/document.xml')!.async('string')).toContain(
 			`<w:rStyle w:val="${id}"/>`,
 		);
