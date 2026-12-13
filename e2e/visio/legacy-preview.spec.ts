@@ -24,7 +24,7 @@ test('shipped worker detects legacy bytes under a modern filename and disables V
 	await expect(page.locator('visio-viewer [data-shape-id="7"] text')).toContainText('Hello');
 	await expect(saveCommand(page.locator('visio-viewer'))).toBeDisabled();
 	await expect(page.locator('#file-state')).toContainText(
-		'editing and VSDX export are unavailable',
+		'Editing and VSDX export are unavailable',
 	);
 	await page.locator('#file').setInputFiles({
 		name: 'modern.vsd',
