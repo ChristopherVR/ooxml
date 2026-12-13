@@ -15,7 +15,7 @@ export interface SymbolFieldResult {
 	fontFamily?: string;
 	/** `\s`: its size in points. */
 	fontSizePt?: number;
-	/** `\h`: the character does not change its line's spacing (not applied by this layout). */
+	/** `\h`: the character does not change its line's spacing. */
 	keepLineSpacing?: true;
 }
 

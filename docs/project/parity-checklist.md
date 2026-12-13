@@ -2404,8 +2404,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Computed-field leftovers: DOCPROPERTY dates without `\@` and statistics keep their
       saved result (a numeric DOCPROPERTY's `\#` picture is drawn when an update formats number
       pictures, `docx/doc-property-number-picture.test.ts`); AUTONUM and LISTNUM count the main document only; LISTNUM resolves
-      only NumberDefault, OutlineDefault and LegalDefault by name; SYMBOL `\h` is not applied;
-      DOCPROPERTY shows the current value where Word keeps the stale result until F9.
+      only NumberDefault, OutlineDefault and LegalDefault by name; DOCPROPERTY shows the current value
+      where Word keeps the stale result until F9.
+- [x] **P2** SYMBOL `\h` keeps the surrounding
+      Print Layout line spacing without changing glyph size or width (`docx/layout/line-height-effects.test.ts`).
 - [ ] **P1** Right-to-left text: paragraph direction is applied but runs are not reordered by
       the bidirectional algorithm, and the Word UI has no right-to-left locale or mirrored chrome.
       Runs inside `w:dir` and `w:bdo` survive load and save; their embedding and override directions

@@ -21,7 +21,7 @@ const measurer: TextMeasurer = {
 	ascentOf: (font) => font.sizePx * 0.905,
 };
 
-async function baselines(body: string, textMeasurer = measurer): Promise<number[]> {
+async function laidOutPage(body: string, textMeasurer = measurer) {
 	const zip = new JSZip();
 	zip.file(
 		'[Content_Types].xml',
@@ -36,7 +36,11 @@ async function baselines(body: string, textMeasurer = measurer): Promise<number[
 		`<w:document xmlns:w="${w}" xmlns:w14="${w14}"><w:body>${body}<w:sectPr/></w:body></w:document>`,
 	);
 	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
-	const [page] = layoutDocumentModel(model, textMeasurer).pages;
+	return layoutDocumentModel(model, textMeasurer).pages[0];
+}
+
+async function baselines(body: string, textMeasurer = measurer): Promise<number[]> {
+	const page = await laidOutPage(body, textMeasurer);
 	return (page?.columns ?? []).flatMap((column) =>
 		column.blocks.flatMap((block) =>
 			block.kind === 'paragraph'
@@ -170,4 +174,45 @@ it('adds the room of a w14:reflection below the line (R-reflet)', async () => {
 	expect(await drop(reflection(20000))).toBeCloseTo(0, 5);
 	expect(Math.abs((await drop(reflection(90000, -50000))) - 4.78)).toBeLessThan(0.2);
 	expect(Math.abs((await drop(reflection(35000, -100000, 50800))) - 7.66)).toBeLessThan(0.2);
+});
+
+it('leaves line spacing alone for a large SYMBOL with the keep-spacing switch', async () => {
+	// Word 16, Arial 11 pt: the next paragraph starts 55 pt below a 48 pt SYMBOL without
+	// the switch, and 12.5 pt below with it. Both lines occupy the same 44 pt of width.
+	const bodyFont = '<w:sz w:val="22"/>';
+	const symbolLine = (size: number, keepSpacing: boolean, alone: boolean) =>
+		line(
+			alone ? '' : 'x',
+			bodyFont,
+			`<w:r><w:fldChar w:fldCharType="begin"/></w:r>
+			<w:r><w:instrText> SYMBOL 65 \\f Arial \\s ${size}${keepSpacing ? ' \\h' : ''} </w:instrText></w:r>
+			<w:r><w:fldChar w:fldCharType="end"/></w:r>
+			${alone ? '' : `<w:r><w:rPr>${fonts}${bodyFont}</w:rPr><w:t>Z</w:t></w:r>`}`,
+		) + line('next', bodyFont);
+	const metrics = async (size: number, keepSpacing = false, alone = false) => {
+		const page = await laidOutPage(symbolLine(size, keepSpacing, alone));
+		const [first, following] = page?.columns[0]?.blocks ?? [];
+		if (first?.kind !== 'paragraph' || following?.kind !== 'paragraph')
+			throw new Error('Expected two laid-out paragraphs.');
+		return {
+			pitch: following.yPx - first.yPx,
+			glyph: first.lines[0]?.fragments.find((fragment) => fragment.text === 'A'),
+		};
+	};
+	const large = await metrics(48);
+	const largeFixed = await metrics(48, true);
+	const small = await metrics(11, true);
+	expect(large.pitch).toBeGreaterThan(small.pitch * 4);
+	expect(largeFixed.pitch).toBeCloseTo(small.pitch, 5);
+	expect(largeFixed.glyph).toMatchObject({
+		fontSizePt: 48,
+		widthPx: large.glyph?.widthPx,
+	});
+	expect(largeFixed.glyph!.widthPx).toBeGreaterThan(small.glyph!.widthPx * 4);
+
+	// Word also keeps the paragraph mark's spacing when the symbol is alone on the line.
+	const largeAlone = await metrics(48, true, true);
+	const smallAlone = await metrics(11, true, true);
+	expect(largeAlone.pitch).toBeCloseTo(smallAlone.pitch, 5);
+	expect(largeAlone.glyph).toMatchObject({ fontSizePt: 48, widthPx: large.glyph?.widthPx });
 });

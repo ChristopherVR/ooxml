@@ -52,6 +52,8 @@ export interface ComputedFieldResult {
 	charFormat?: boolean;
 	fontFamily?: string;
 	fontSizePt?: number;
+	/** A SYMBOL with the \h switch draws without changing its line spacing. */
+	keepLineSpacing?: true;
 	/** Word inverts bold on the result of a broken cross-reference. */
 	toggleBold?: true;
 }
@@ -301,16 +303,7 @@ export function computedFields(
 				const text = state && autoNumberResult(field.instr, state);
 				return text === undefined ? undefined : { text };
 			}
-			if (name === 'SYMBOL') {
-				const symbol = symbolFieldResult(field.instr);
-				return (
-					symbol && {
-						text: symbol.text,
-						...(symbol.fontFamily ? { fontFamily: symbol.fontFamily } : {}),
-						...(symbol.fontSizePt ? { fontSizePt: symbol.fontSizePt } : {}),
-					}
-				);
-			}
+			if (name === 'SYMBOL') return symbolFieldResult(field.instr);
 			if (name === 'LISTNUM') {
 				listNumbers ??= computeListNumbering(model).listNumbers;
 				const text = listNumbers.result(paragraph.id, field.from);

@@ -226,6 +226,8 @@ export function lineMetrics(
 		if (token.kind === 'space' || token.kind === 'tab') return !text?.trim();
 		return token.kind === 'word' && !!text && isLineHeightSpacing(text);
 	};
+	const isSpacingNeutral = (token: BreakToken) =>
+		paragraph.runs[token.runIndex]?.keepLineSpacing === true;
 	const lastMarkFont =
 		lastLine &&
 		paragraph.blankLastLineFont &&
@@ -234,6 +236,7 @@ export function lineMetrics(
 				token.kind === 'space' ||
 				token.kind === 'tab' ||
 				spaceOnly(token) ||
+				isSpacingNeutral(token) ||
 				paragraph.runs[token.runIndex]?.marker,
 		)
 			? paragraph.blankLastLineFont
@@ -241,7 +244,8 @@ export function lineMetrics(
 	const ignoredSpace = (token: BreakToken) =>
 		(lastMarkFont && (token.kind === 'space' || token.kind === 'tab')) || spaceOnly(token);
 	const hasText = placed.some(
-		({ token }) => !ignoredSpace(token) && !paragraph.runs[token.runIndex]?.marker,
+		({ token }) =>
+			!ignoredSpace(token) && !isSpacingNeutral(token) && !paragraph.runs[token.runIndex]?.marker,
 	);
 	const lineFont = lastMarkFont ?? paragraph.emptyLineFont;
 	// A line left empty by a line break takes the height of the break's run, not of the paragraph
@@ -269,6 +273,7 @@ export function lineMetrics(
 	let textSizePx = markFont?.sizePx ?? 0;
 	let marker: { above: number; below: number; sizePx: number; symbol: boolean } | undefined;
 	for (const { token } of placed) {
+		if (isSpacingNeutral(token)) continue;
 		const run = paragraph.runs[token.runIndex];
 		if (!run?.marker && (hasText || lineFont) && ignoredSpace(token)) continue;
 		const metrics = run?.object?.noteSeparator

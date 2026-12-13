@@ -30,6 +30,8 @@ export interface LayoutRun extends NumberTypography {
 	fontFallback?: import('../font-table').FontFallback;
 	/** Points, matching `TextRun.fontSize` in docx-core. */
 	fontSizePt?: number;
+	/** Draw the text at its size without letting it determine the line's height. */
+	keepLineSpacing?: true;
 	/** Complex-script point size of a manual line break written to PDF. */
 	lineBreakFontSizeComplexScriptPt?: number;
 	textScalePercent?: number;
