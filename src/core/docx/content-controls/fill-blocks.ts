@@ -53,8 +53,9 @@ export function controlContent(
 	const refused = refusal(control, env);
 	if (refused) return refused;
 	const tag = control.tag!;
-	const kept = env.keptFormatting?.get(control.id);
-	const valueEnv = { html: env.html, issues: env.issues, cell, ...(kept && { formatting: kept }) };
+	// An HTML value brings its own formatting: what an earlier value had cannot be told from it.
+	const kept = env.htmlTags.has(tag) ? undefined : env.keptFormatting?.get(control.id);
+	const valueEnv = { html: env.html, issues: env.issues, cell, ...(kept && { kept }) };
 	let next = filled(control);
 	let content: ValueContent;
 	let note: string | undefined;

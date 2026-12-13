@@ -5,8 +5,8 @@ import { freshControlId, type ContentControl } from '../content-control-model';
 import type { HtmlMergeContext } from '../mail-merge/html-content';
 import type { HtmlMergeIssue } from '../mail-merge/html-format';
 import type { HeaderFooterSlot, MergeStory } from '../mail-merge/stories';
-import type { TextRun } from '../model';
 import { shortTag } from './chains';
+import type { KeptFormatting } from './fill-value';
 import type {
 	ContentControlFillData,
 	ContentControlFillOptions,
@@ -40,8 +40,8 @@ export interface FillEnvironment {
 	suffix: string;
 	/** Bumped by every removal, so a row can tell it was emptied. */
 	removed: number;
-	/** By control id, the run properties a control filled again keeps (`keepControlFormatting`). */
-	keptFormatting?: Map<string, Partial<TextRun>>;
+	/** By control id, what a control filled again keeps of its value (`keepControlFormatting`). */
+	keptFormatting?: Map<string, KeptFormatting>;
 }
 
 export function report(
