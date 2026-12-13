@@ -3188,9 +3188,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and the ratchet is down from 11 to 6. Evidence:
       `src/core/pptx/__tests__/integration/chart-subtype-roundtrip.test.ts`,
       `src/core/pptx/__tests__/integration/smartart-parts-dirty-save.test.ts`.
-- [ ] **P2** Of the assessed constructs, 6 still have `preserve: unassessed` and 51 have
-      `edit: unassessed` (`src/core/pptx/core/openxml/openxml-coverage*.ts`): add construct-level
-      dirty-save evidence and lower the ratchet in `openxml-coverage.test.ts`.
+- [x] **P2** The last 6 assessed constructs without preserve evidence now have it: a table
+      style's `a:tl2br` and `a:tr2bl` borders, a linked `a:videoFile`, an automatic OLE link's
+      `updateAutomatic` and a whole-diagram `p:bldDgm` build entry survive a dirty save twice. Every assessed
+      construct now has an assessed preserve level, and `openxml-coverage.test.ts` requires
+      none to be `preserve: unassessed`. Evidence:
+      `src/core/pptx/__tests__/integration/table-style-diagonal-dirty-save.test.ts`,
+      `src/core/pptx/__tests__/integration/ole-link-video-dirty-save.test.ts`,
+      `src/core/pptx/__tests__/integration/smartart-parts-dirty-save.test.ts`.
+- [ ] **P2** Of the assessed constructs, 51 have `edit: unassessed`
+      (`src/core/pptx/core/openxml/openxml-coverage*.ts`): add construct-level edit evidence and
+      lower the edit ratchet in `openxml-coverage.test.ts`.
 - [ ] **P1** Chart save is not native-certified for every fresh template. New ChartEx parts now
       carry the chart style and colour style parts Office requires (without them Word and PowerPoint
       refuse the file): a fresh PowerPoint deck, Word document and Excel workbook with one chart of

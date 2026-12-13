@@ -1,5 +1,5 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import { DIAGRAM_BUILD_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -167,11 +167,12 @@ assign(
 
 assign(['presentation:element:bldDgm'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'The top-level p:bldDgm entry (whole-diagram build, distinct from the nested a:bldDgm inside bldSub) is parsed with typed defaults; no dedicated writer test was found, so preserve/edit/serialize are left unassessed rather than inferred. Render-side, the per-index SmartArt build reveal this entry (and the nested a:bldDgm above) drives is now native: see the p:graphicEl note in openxml-coverage-animation-timing-supplement.ts for the shared diagram-reveal-descriptor.ts / e2e coverage.',
+	note: 'The top-level p:bldDgm entry (whole-diagram build, distinct from the nested a:bldDgm inside bldSub) is parsed with typed defaults; no dedicated writer test was found, so edit/serialize are left unassessed rather than inferred; a dirty save of a native deck keeps an authored entry with its spid, grpId, uiExpand and bld. Render-side, the per-index SmartArt build reveal this entry (and the nested a:bldDgm above) drives is now native: see the p:graphicEl note in openxml-coverage-animation-timing-supplement.ts for the shared diagram-reveal-descriptor.ts / e2e coverage.',
 	evidence: [
+		DIAGRAM_BUILD_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/services/native-animation-extended-helpers.test.ts',
 			['parses single entry with spid and bld'],

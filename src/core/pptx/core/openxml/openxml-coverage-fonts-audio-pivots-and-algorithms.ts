@@ -1,5 +1,5 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import { OLE_LINK_VIDEO_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -114,11 +114,12 @@ assign(
 
 assign(['drawing:complexType:CT_VideoFile', 'drawing:element:videoFile'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'Typed DrawingML video-file reference (r:link/r:embed). Since issue G17, a linked (r:link, TargetMode="External") a:videoFile resolves to the verbatim external URL: before the fix, `resolveRelationshipTarget` joined every relationship (embedded or external) through the package-relative path resolver, turning `https://example.com/clip.mp4` into a nonsense path like `ppt/slides/https:/example.com/clip.mp4`. isLinked was already computed but never consulted for path resolution. No dedicated save-path test was found demonstrating independent re-serialization of the reference, so preserve/edit/serialize are left unassessed rather than assumed.',
+	note: 'Typed DrawingML video-file reference (r:link/r:embed). Since issue G17, a linked (r:link, TargetMode="External") a:videoFile resolves to the verbatim external URL: before the fix, `resolveRelationshipTarget` joined every relationship (embedded or external) through the package-relative path resolver, turning `https://example.com/clip.mp4` into a nonsense path like `ppt/slides/https:/example.com/clip.mp4`. isLinked was already computed but never consulted for path resolution. No dedicated save-path test was found demonstrating independent re-serialization of the reference, so edit/serialize are left unassessed rather than assumed; a dirty save of a native deck keeps a linked a:videoFile and its external target.',
 	evidence: [
+		OLE_LINK_VIDEO_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/builders/media-data-parser.test.ts',
 			[

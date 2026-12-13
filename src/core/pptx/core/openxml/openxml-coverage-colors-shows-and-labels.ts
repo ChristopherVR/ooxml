@@ -1,5 +1,9 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { PLACEHOLDER_SHOW_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
+import {
+	OLE_LINK_VIDEO_DIRTY_SAVE_EVIDENCE,
+	PLACEHOLDER_SHOW_DIRTY_SAVE_EVIDENCE,
+	testEvidence,
+} from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -250,11 +254,12 @@ assign(['presentation:element:penClr'], {
 
 assign(['presentation:attribute:updateAutomatic'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'native',
 	serialize: 'native',
-	note: 'p:oleObj/p:link/@updateAutomatic (CT_OleObjectLink, spec default false) is now parsed onto OlePptxElement.oleUpdateAutomatic and written from that typed field, instead of the writer unconditionally hardcoding "1" whenever a p:link node was freshly constructed regardless of what the source authored (issue P1-G3).',
+	note: 'p:oleObj/p:link/@updateAutomatic (CT_OleObjectLink, spec default false) is now parsed onto OlePptxElement.oleUpdateAutomatic and written from that typed field, instead of the writer unconditionally hardcoding "1" whenever a p:link node was freshly constructed regardless of what the source authored (issue P1-G3). A dirty save of a native deck keeps an authored updateAutomatic="1" and its external link.',
 	evidence: [
+		OLE_LINK_VIDEO_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/__tests__/integration/ole-save-roundtrip.test.ts',
 			['parses and round-trips `p:link/@followColorScheme` from rawXml'],

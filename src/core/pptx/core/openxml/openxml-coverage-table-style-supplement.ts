@@ -6,7 +6,11 @@
  * had nowhere else with headroom.
  */
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
+import {
+	SHAPE_PROPERTIES_DIRTY_SAVE_EVIDENCE,
+	TABLE_STYLE_DIAGONAL_DIRTY_SAVE_EVIDENCE,
+	testEvidence,
+} from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -18,11 +22,12 @@ function assign(ids: readonly string[], facets: OpenXmlCoverageFacets): void {
 
 assign(['drawing:element:tr2bl', 'drawing:element:tl2br'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: "Table-style-level anti-diagonal border (a:tblStyleLst/.../a:tcStyle/a:tcBdr/a:tr2bl). Distinct from the per-cell a:lnTlToBr/a:lnBlToTr pair (openxml-coverage-table-style-picture-fill.ts): this construct sits inside a table STYLE definition, not a cell. Before issue G4 the parser read a never-real `a:bl2tr` key (this repo's own generated schema inventory lists only `tr2bl`), so every real-world `<a:tr2bl>` diagonal was silently dropped; it now reads the real element (and leniently still accepts a legacy `a:bl2tr` this app itself previously wrote). None of PowerPoint's 74 built-in gallery styles use a style-level diagonal, so this only affects a hand-authored or third-party tableStyles.xml. No editor authors a custom table style's diagonal border, so edit/serialize are left unassessed rather than assumed.",
+	note: "Table-style-level anti-diagonal border (a:tblStyleLst/.../a:tcStyle/a:tcBdr/a:tr2bl). Distinct from the per-cell a:lnTlToBr/a:lnBlToTr pair (openxml-coverage-table-style-picture-fill.ts): this construct sits inside a table STYLE definition, not a cell. Before issue G4 the parser read a never-real `a:bl2tr` key (this repo's own generated schema inventory lists only `tr2bl`), so every real-world `<a:tr2bl>` diagonal was silently dropped; it now reads the real element (and leniently still accepts a legacy `a:bl2tr` this app itself previously wrote). None of PowerPoint's 74 built-in gallery styles use a style-level diagonal, so this only affects a hand-authored or third-party tableStyles.xml. No editor authors a custom table style's diagonal border, so edit/serialize are left unassessed rather than assumed. A dirty save of a native deck keeps a custom style's tl2br and tr2bl borders.",
 	evidence: [
+		TABLE_STYLE_DIAGONAL_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/core/runtime/table-style-border-parse.test.ts',
 			[

@@ -57,6 +57,31 @@ async function expectSaved(bytes: ArrayBuffer): Promise<void> {
 	);
 }
 
+/** The deck with a whole-diagram build entry (`p:bldDgm`) beside the slide's diagram build. */
+async function buildListDeck(): Promise<ArrayBuffer> {
+	const zip = await JSZip.loadAsync(readFileSync(fixture));
+	const slide = await zip.file('ppt/slides/slide1.xml')!.async('string');
+	expect(slide).toContain('<p:bldLst><p:bldGraphic spid="87"');
+	zip.file(
+		'ppt/slides/slide1.xml',
+		slide.replace(
+			'<p:bldLst>',
+			'<p:bldLst><p:bldDgm spid="87" grpId="1" uiExpand="1" bld="lvlOne"/>',
+		),
+	);
+	const bytes = await zip.generateAsync({ type: 'uint8array' });
+	return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+
+async function expectBuildList(bytes: ArrayBuffer): Promise<void> {
+	const slide = await (await JSZip.loadAsync(bytes)).file('ppt/slides/slide1.xml')!.async('string');
+	const list = slide.match(/<p:bldLst>[\s\S]*?<\/p:bldLst>/)?.[0] ?? '';
+	expect(list).toMatch(
+		/<p:bldDgm\b(?=[^>]*spid="87")(?=[^>]*grpId="1")(?=[^>]*uiExpand="1")(?=[^>]*bld="lvlOne")/,
+	);
+	expect(list).toMatch(/<p:bldGraphic\b[^>]*spid="87"/);
+}
+
 describe('smartArt part settings through a dirty save', () => {
 	it('keeps colour-list methods and hue directions, the layout direction and coherent 3D', async () => {
 		await expectSaved(await save(await deck()));
@@ -64,5 +89,11 @@ describe('smartArt part settings through a dirty save', () => {
 
 	it('keeps them through a second dirty save of the saved deck', async () => {
 		await expectSaved(await save(await save(await deck())));
+	});
+
+	it('keeps a whole-diagram build entry in the build list, save after save', async () => {
+		const once = await save(await buildListDeck());
+		await expectBuildList(once);
+		await expectBuildList(await save(once));
 	});
 });

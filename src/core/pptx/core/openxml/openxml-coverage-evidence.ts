@@ -79,3 +79,30 @@ export const SMARTART_PARTS_DIRTY_SAVE_EVIDENCE = testEvidence(
 	],
 	['preserve'],
 );
+
+/** Dirty-save round trip of a table style's diagonal borders. */
+export const TABLE_STYLE_DIAGONAL_DIRTY_SAVE_EVIDENCE = testEvidence(
+	'src/__tests__/integration/table-style-diagonal-dirty-save.test.ts',
+	[
+		'keeps the style-level tl2br and tr2bl borders',
+		'keeps them through a second dirty save of the saved deck',
+	],
+	['preserve'],
+);
+
+/** Dirty-save round trip of an automatic OLE link and a linked video file. */
+export const OLE_LINK_VIDEO_DIRTY_SAVE_EVIDENCE = testEvidence(
+	'src/__tests__/integration/ole-link-video-dirty-save.test.ts',
+	[
+		'keeps an automatic OLE link and a linked video file with their targets',
+		'keeps them through a second dirty save of the saved deck',
+	],
+	['preserve'],
+);
+
+/** Dirty-save round trip of a whole-diagram build entry in a slide's build list. */
+export const DIAGRAM_BUILD_DIRTY_SAVE_EVIDENCE = testEvidence(
+	'src/__tests__/integration/smartart-parts-dirty-save.test.ts',
+	['keeps a whole-diagram build entry in the build list, save after save'],
+	['preserve'],
+);
