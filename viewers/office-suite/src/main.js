@@ -585,7 +585,14 @@ async function share(id = active) {
 	// A connected file is shared where it lives: the link needs no save, and saving first turned
 	// Share into a sync that could stop at a conflict dialog. The dialog says when local edits are
 	// not in OneDrive yet.
-	const stored = await store.get(id);
+	const stored = await store.get(id).catch((cause) => {
+		throw new Error(
+			'Office could not read the saved file for sharing. Select Share to try again.',
+			{
+				cause,
+			},
+		);
+	});
 	if (stored?.cloud) {
 		cloud.showShare(stored, { unsaved: stored.cloud.pending || sessions.isDirty(id) });
 		return;

@@ -1323,6 +1323,52 @@ for (const errorName of ['NotAllowedError', 'AbortError']) {
 	});
 }
 
+for (const errorName of ['AbortError', 'UnknownError']) {
+	test(`Share explains an interrupted local document read (${errorName}) and can reopen the chooser`, async ({
+		page,
+	}) => {
+		await openHome(page);
+		await expect(page.locator('html[data-boot]')).toHaveCount(0);
+		await page.locator('#create-row [data-create="docx"]').click();
+		const tab = page.getByRole('tab', { name: /Document 1\.docx/u });
+		await expect(tab).toBeVisible();
+		await expect(page.locator('#status')).toHaveText(/^(?:Ready|Local|Saved)/u);
+		const share = page.locator('docx-editor').getByRole('button', { name: 'Share', exact: true });
+		await expect(share).toBeEnabled();
+		await page.evaluate((name) => {
+			const get = IDBObjectStore.prototype.get;
+			IDBObjectStore.prototype.get = function (key) {
+				if (this.name !== 'documents' || this.transaction.mode !== 'readonly')
+					return get.call(this, key);
+				IDBObjectStore.prototype.get = get;
+				if (name === 'AbortError') {
+					const request = get.call(this, key);
+					this.transaction.abort();
+					return request;
+				}
+				throw new DOMException('PRIVATE-SHARE-DOCUMENT-DETAIL', name);
+			};
+		}, errorName);
+
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		const chooser = page.getByRole('dialog', { name: 'Share Document 1.docx', exact: true });
+		await share.click();
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'Office could not read the saved file for sharing. Select Share to try again.',
+		);
+		await expect(errors).not.toContainText('PRIVATE-SHARE-DOCUMENT-DETAIL');
+		await expect(chooser).toBeHidden();
+		await expect(tab).toBeVisible();
+		await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+		await share.click();
+		await expect(chooser).toContainText('Share a link to this file in a local Teams channel.');
+		await chooser.getByRole('button', { name: 'Close dialog', exact: true }).click();
+		await expect(chooser).toBeHidden();
+		await expect(tab).toBeVisible();
+		await expect(errors).toBeHidden();
+	});
+}
+
 test('connected file open and share report failures in their dialogs and keep retry usable', async ({
 	page,
 }) => {
