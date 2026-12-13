@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
 import { encodeBase64 } from '../../digest';
@@ -131,7 +132,9 @@ it('keeps color and grayscale distinct when two programmatic slides share a back
 	expect(pdf.pageCount).toBe(2);
 	const color = (await pdf.page(0, { images: true })).images[0];
 	const gray = (await pdf.page(1, { images: true })).images[0];
-	expect(color && decodePng(color.data)?.rgb).toEqual(Uint8Array.of(200, 60, 30));
-	expect(gray && decodePng(gray.data)?.rgb).toEqual(Uint8Array.of(88, 88, 88));
+	assert(color?.data, 'expected a color background image in the first PDF page');
+	assert(gray?.data, 'expected a grayscale background image in the second PDF page');
+	expect(decodePng(color.data)?.rgb).toEqual(Uint8Array.of(200, 60, 30));
+	expect(decodePng(gray.data)?.rgb).toEqual(Uint8Array.of(88, 88, 88));
 	expect(new TextDecoder().decode(bytes)).toContain('/ca 0.6');
 });
