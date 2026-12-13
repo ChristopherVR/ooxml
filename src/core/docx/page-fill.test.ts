@@ -117,6 +117,22 @@ describe('page fill', () => {
 		expect(pageGradientSvg(radial.gradient, 1, 1, true)).toContain('<radialGradient');
 	});
 
+	it.each([
+		['fractional page size', 816.5, 1056.25, '816.5', '1056.25'],
+		['collapsed page width and unmeasured height', 0, Number.NaN, '0', '0'],
+	])('writes valid SVG dimensions for %s', (_name, width, height, svgWidth, svgHeight) => {
+		const fill = parse('<v:fill color2="#06f" type="gradient"/>');
+		if (fill?.kind !== 'gradient') throw new Error('expected a gradient');
+		const svg = parseXml(pageGradientSvg(fill.gradient, width, height)).documentElement;
+		const rect = svg?.getElementsByTagName('rect').item(0);
+
+		expect(svg?.getAttribute('width')).toBe(svgWidth);
+		expect(svg?.getAttribute('height')).toBe(svgHeight);
+		expect(svg?.getAttribute('viewBox')).toBe('0 0 ' + svgWidth + ' ' + svgHeight);
+		expect(rect?.getAttribute('width')).toBe(svgWidth);
+		expect(rect?.getAttribute('height')).toBe(svgHeight);
+	});
+
 	it('loads the fill and its picture, and saves the package unchanged', async () => {
 		const bytes = await packageWith('<v:fill r:id="rId9" type="tile"/>');
 		const loaded = await loadDocx(bytes);

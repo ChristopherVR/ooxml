@@ -121,7 +121,7 @@ export function parsePageFill(
 
 /**
  * A standalone SVG of a gradient page fill, `width` x `height` user units (CSS pixels for the
- * view, the page box for the PDF). `circular` draws a rectangular radial gradient as a circular
+ * view, the page box for the PDF). Nonfinite or negative dimensions produce zero-sized sides. `circular` draws a rectangular radial gradient as a circular
  * one, for painters that cannot draw the banded rectangle picture.
  */
 export function pageGradientSvg(
@@ -130,12 +130,18 @@ export function pageGradientSvg(
 	height: number,
 	circular = false,
 ): string {
+	const pageWidth = Number.isFinite(width) && width > 0 ? width : 0;
+	const pageHeight = Number.isFinite(height) && height > 0 ? height : 0;
 	const { path, ...unbanded } = gradient;
 	const fill = circular && path === 'rect' ? unbanded : gradient;
-	const def = buildChartGradientDef('dve-page-fill', fill, { width, height, shape: 'rect' });
+	const def = buildChartGradientDef('dve-page-fill', fill, {
+		width: pageWidth,
+		height: pageHeight,
+		shape: 'rect',
+	});
 	return (
-		`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
-		`viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><defs>${chartGradientMarkup(def)}</defs>` +
-		`<rect width="${width}" height="${height}" fill="url(#dve-page-fill)"/></svg>`
+		`<svg xmlns="http://www.w3.org/2000/svg" width="${pageWidth}" height="${pageHeight}" ` +
+		`viewBox="0 0 ${pageWidth} ${pageHeight}" preserveAspectRatio="none"><defs>${chartGradientMarkup(def)}</defs>` +
+		`<rect width="${pageWidth}" height="${pageHeight}" fill="url(#dve-page-fill)"/></svg>`
 	);
 }
