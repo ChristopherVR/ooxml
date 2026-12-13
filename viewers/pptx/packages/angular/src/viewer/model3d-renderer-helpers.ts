@@ -1,4 +1,4 @@
-import { modelDataToBlobUrl } from 'ooxml-ui/pptx';
+import { model3dPosterSrc, modelDataToBlobUrl } from 'ooxml-ui/pptx';
 import type { Model3DPptxElement, Model3DSceneData, PptxElement } from 'pptx-viewer-core';
 
 import type { StyleMap } from './element-style';
@@ -33,7 +33,7 @@ export function buildModel3DViewModel(element: PptxElement): Model3DViewModel {
 		return { model: undefined, posterSrc: undefined };
 	}
 	const model: Model3DPptxElement = element;
-	const posterSrc = model.posterImage ?? model.imageData;
+	const posterSrc = model3dPosterSrc(model);
 	return { model, posterSrc };
 }
 

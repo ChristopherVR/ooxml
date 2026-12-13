@@ -112,15 +112,36 @@ describe('getImageSrc', () => {
 	});
 
 	it('still resolves raster-only pictures, eagerly and lazily', () => {
-		expect(getImageSrc(picture({ imageData: 'data:png' } as Partial<PptxElement>), new Map())).toBe(
-			'data:png',
-		);
+		const png = 'data:image/png;base64,PNG';
+		expect(getImageSrc(picture({ imageData: png } as Partial<PptxElement>), new Map())).toBe(png);
 		expect(
 			getImageSrc(
 				picture({ imagePath: 'ppt/media/image1.png' } as Partial<PptxElement>),
 				new Map([['ppt/media/image1.png', 'blob:png']]),
 			),
 		).toBe('blob:png');
+	});
+
+	it('never hands a script scheme or a non-image data URL to the picture', () => {
+		const png = 'data:image/png;base64,PNG';
+		for (const unsafe of [
+			'javascript:',
+			' JavaScript:',
+			'data:text/html,<p>',
+			'//images.test/a.png',
+			'vbscript:',
+		]) {
+			expect(getImageSrc(picture({ imageData: unsafe } as Partial<PptxElement>), new Map())).toBe(
+				undefined,
+			);
+			// An unsafe SVG variant falls back to the raster picture.
+			expect(
+				getImageSrc(
+					picture({ svgData: unsafe, imageData: png } as Partial<PptxElement>),
+					new Map(),
+				),
+			).toBe(png);
+		}
 	});
 
 	it('returns undefined for an element with no image at all', () => {

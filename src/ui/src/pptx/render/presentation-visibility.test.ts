@@ -157,6 +157,21 @@ describe('attachPresentationVisibilityPause', () => {
 });
 
 describe('persistent audio manager', () => {
+	it('never loads a source that is not a clip URL', () => {
+		const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+		for (const [index, src] of [
+			'javascript:',
+			'data:text/html,<p>',
+			'//sounds.test/a.mp3',
+		].entries()) {
+			registerPersistentAudio(`unsafe-${index}`, src, 'audio/mpeg', false, 1, 0);
+			expect(hasPersistentAudio(`unsafe-${index}`)).toBe(false);
+		}
+		expect(document.querySelector('[data-pptx-persistent-audio]')).toBeNull();
+		expect(play).not.toHaveBeenCalled();
+		play.mockRestore();
+	});
+
 	it('is idempotent per element id and tears down on stopAll', () => {
 		vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
 		registerPersistentAudio('el-2', 'data:audio/mp3;base64,', undefined, false, 2, 0);

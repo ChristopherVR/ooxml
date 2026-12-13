@@ -1,4 +1,4 @@
-import { getImageSrc, getOnlineVideoEmbed } from 'ooxml-ui/pptx';
+import { getImageSrc, getOnlineVideoEmbed, mediaElementSrc } from 'ooxml-ui/pptx';
 import type { MediaPptxElement } from 'pptx-viewer-core';
 
 export { registerCrossSlideAudio } from 'ooxml-ui/pptx';
@@ -30,8 +30,7 @@ export function resolveMediaView(
 	mediaDataUrls: Map<string, string>,
 ): MediaView {
 	return {
-		mediaSrc:
-			element.mediaData ?? (element.mediaPath ? mediaDataUrls.get(element.mediaPath) : undefined),
+		mediaSrc: mediaElementSrc(element, mediaDataUrls),
 		posterSrc: getImageSrc(element, mediaDataUrls),
 		onlineVideoEmbedUrl: getOnlineVideoEmbed(element)?.embedUrl,
 	};

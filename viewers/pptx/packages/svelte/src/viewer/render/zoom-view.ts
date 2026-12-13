@@ -1,3 +1,4 @@
+import { safeImageSrc } from 'ooxml-ui/pptx';
 import type { ZoomPptxElement } from 'pptx-viewer-core';
 
 /**
@@ -21,6 +22,6 @@ export function resolveZoomView(element: ZoomPptxElement): ZoomView {
 		zoomType: element.zoomType ?? 'slide',
 		target: element.targetSlideIndex ?? 0,
 		sectionId: element.targetSectionId,
-		imageSrc: element.imageData,
+		imageSrc: safeImageSrc(element.imageData),
 	};
 }

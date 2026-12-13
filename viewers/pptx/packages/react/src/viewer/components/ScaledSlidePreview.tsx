@@ -4,7 +4,7 @@
  *
  * Used by PresenterView for current-slide and next-slide previews.
  */
-import { deviceStrokeStageStyle, visibleTemplateElements } from 'ooxml-ui/pptx';
+import { deviceStrokeStageStyle, safeImageSrc, visibleTemplateElements } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -79,9 +79,9 @@ function ScaledSlidePreviewImpl({
 					}}
 				/>
 			)}
-			{slide.backgroundImage && (
+			{safeImageSrc(slide.backgroundImage) && (
 				<img
-					src={slide.backgroundImage}
+					src={safeImageSrc(slide.backgroundImage)}
 					alt=''
 					className='absolute inset-0 w-full h-full object-cover pointer-events-none'
 					draggable={false}

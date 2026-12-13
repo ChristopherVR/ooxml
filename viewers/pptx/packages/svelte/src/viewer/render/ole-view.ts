@@ -9,6 +9,7 @@ import {
 	getPlaceholderStyle,
 	isBrowserOpenableDataUrl,
 	resolveOleType,
+	safeImageSrc,
 } from 'ooxml-ui/pptx';
 import type { OlePptxElement } from 'pptx-viewer-core';
 
@@ -63,7 +64,7 @@ export function buildOleView(element: OlePptxElement): OleView {
 		badgeFontSize: badgeLabel.length > 4 ? 6 : 10,
 		ariaLabel: getOleAriaLabel(element),
 		titleText: infoLines(element, typeLabel).join('\n'),
-		previewSrc: element.previewImageData,
+		previewSrc: safeImageSrc(element.previewImageData),
 		// Prefers the user-editable `oleName` (see the inspector's Object Name
 		// field), then the embedded/linked file name, then the type label.
 		displayName: getOleDisplayName(element),

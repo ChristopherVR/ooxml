@@ -13,6 +13,7 @@
 import type { PptxSlide, ZoomPptxElement } from 'ooxml-core/pptx';
 import { SvgExporter } from 'ooxml-core/pptx/converter';
 import type { CanvasSize } from '../types';
+import { isSafeImageSrc } from './resource-src';
 
 /** Resolves a `pptx.*` key, interpolating `{{...}}` params when given. */
 export type SummaryZoomTranslate = (key: string, params?: Record<string, string>) => string;
@@ -84,11 +85,11 @@ export function zoomPreviewSource(
 	zoom: Pick<ZoomPptxElement, 'zoomImageType' | 'zoomShowBackground' | 'imageData'>,
 	target: SummaryZoomTargetInfo | undefined,
 ): string | undefined {
-	return (
+	const source =
 		(zoom.zoomImageType === 'preview'
 			? target?.livePreview?.(zoom.zoomShowBackground === false)
-			: undefined) ?? zoom.imageData
-	);
+			: undefined) ?? zoom.imageData;
+	return isSafeImageSrc(source) ? source : undefined;
 }
 
 export interface SummaryZoomTileView {

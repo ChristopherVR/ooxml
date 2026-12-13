@@ -8,6 +8,7 @@ import {
 	getOnlineVideoEmbed,
 	mediaFallbackIcon,
 	mediaArtworkClipPath,
+	mediaElementSrc,
 	mediaFallbackLabelKey,
 	mediaFallbackVisual,
 	mediaPlaybackAttributes,
@@ -117,9 +118,7 @@ export const renderMediaElement: ElementRenderer = (element, zIndex, context) =>
 	const el = createEl(doc, 'div', 'pptxv-element pptxv-media', baseStyle);
 	el.dataset.elementId = element.id;
 
-	const mediaSrc =
-		element.mediaData ??
-		(element.mediaPath ? context.mediaDataUrls.get(element.mediaPath) : undefined);
+	const mediaSrc = mediaElementSrc(element, context.mediaDataUrls);
 	const posterSrc = getImageSrc(element, new Map(context.mediaDataUrls));
 	const clipPath = mediaArtworkClipPath(element) ?? '';
 

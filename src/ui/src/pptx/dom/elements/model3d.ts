@@ -1,5 +1,5 @@
 import type { Model3DPptxElement } from 'ooxml-core/pptx';
-import { getContainerStyle, modelDataToBlobUrl, mountModel3D } from '../../index';
+import { getContainerStyle, model3dPosterSrc, modelDataToBlobUrl, mountModel3D } from '../../index';
 
 import { createEl, createSvgEl } from '../dom';
 import type { ElementRenderContext, ElementRenderer } from '../types';
@@ -39,7 +39,7 @@ export const renderModel3dElement: ElementRenderer = (element, zIndex, context) 
 	el.dataset.elementId = element.id;
 
 	const label = context.t('pptx.model3d.label');
-	const posterSrc = element.posterImage ?? element.imageData;
+	const posterSrc = model3dPosterSrc(element);
 	const poster = posterSrc ? buildPoster(doc, posterSrc, label) : buildPlaceholder(doc, label);
 	el.appendChild(poster);
 

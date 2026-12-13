@@ -8,6 +8,8 @@
  * {@link stopAllPersistentAudio} tears it down on presentation exit.
  */
 
+import { isSafeMediaSrc } from './resource-src';
+
 /** Tracks a persistent audio element that spans multiple slides. */
 interface PersistentAudioEntry {
 	elementId: string;
@@ -38,6 +40,10 @@ export function registerPersistentAudio(
 	trimStartSec: number,
 ): void {
 	if (persistentAudioMap.has(elementId) || typeof document === 'undefined') {
+		return;
+	}
+	// The source comes from the deck: only a clip URL the browser may load reaches the element.
+	if (!isSafeMediaSrc(dataUrl)) {
 		return;
 	}
 

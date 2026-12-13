@@ -1,4 +1,9 @@
-import { getImageColorWashStyle, getImageDuotoneFilterId, getImageSvgFilters } from 'ooxml-ui/pptx';
+import {
+	getImageColorWashStyle,
+	getImageDuotoneFilterId,
+	getImageSvgFilters,
+	isSafeImageSrc,
+} from 'ooxml-ui/pptx';
 import { translationsEn } from 'ooxml-ui/pptx/i18n';
 import type { PptxElement } from 'pptx-viewer-core';
 import { isImageLikeElement } from 'pptx-viewer-core';
@@ -36,12 +41,17 @@ function renderImageEffectDefinitions(
 		));
 }
 
+/**
+ * The picture source to draw: the SVG variant over the raster fallback, and only a source the
+ * shared `isSafeImageSrc` allows (the model's fields hold whatever the deck or an import wrote).
+ */
 export function imgSrc(el: PptxElement): string | undefined {
-	// Prefer SVG variant over raster fallback when available
-	if ('svgData' in el && (el as { svgData?: string }).svgData) {
-		return (el as { svgData?: string }).svgData;
+	const svg = 'svgData' in el ? (el as { svgData?: string }).svgData : undefined;
+	if (isSafeImageSrc(svg)) {
+		return svg;
 	}
-	return 'imageData' in el ? (el as { imageData?: string }).imageData : undefined;
+	const raster = 'imageData' in el ? (el as { imageData?: string }).imageData : undefined;
+	return isSafeImageSrc(raster) ? raster : undefined;
 }
 
 export function renderImg(

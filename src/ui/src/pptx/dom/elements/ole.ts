@@ -14,6 +14,7 @@ import {
 	oleActionsVisible,
 	openUrlInNewTab,
 	resolveOleType,
+	safeImageSrc,
 } from '../../index';
 
 import { createEl, createSvgEl } from '../dom';
@@ -49,7 +50,7 @@ export const renderOleElement: ElementRenderer = (element, zIndex, context) => {
 	el.setAttribute('aria-label', getOleAriaLabel(element));
 	el.title = infoLines(element, typeLabel).join('\n');
 
-	if (element.previewImageData) {
+	if (safeImageSrc(element.previewImageData)) {
 		el.appendChild(buildPreview(doc, element, typeColor, getOleBadgeLabel(oleType)));
 	} else {
 		el.appendChild(buildPlaceholder(doc, element, oleType, typeColor, typeLabel));
@@ -137,7 +138,7 @@ function buildPreview(
 		WebkitUserSelect: 'none',
 		display: 'block',
 	});
-	img.src = el.previewImageData ?? '';
+	img.src = safeImageSrc(el.previewImageData) ?? '';
 	img.alt = getOleAriaLabel(el);
 	img.draggable = false;
 	preview.appendChild(img);

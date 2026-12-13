@@ -1,7 +1,7 @@
 import { NgStyle } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { getOleIconShapes, openUrlInNewTab } from 'ooxml-ui/pptx';
+import { getOleIconShapes, openUrlInNewTab, safeImageSrc } from 'ooxml-ui/pptx';
 import type { OleIconShape } from 'ooxml-ui/pptx';
 import type { OlePptxElement, PptxElement } from 'pptx-viewer-core';
 
@@ -98,7 +98,9 @@ export class OleRendererComponent {
 	readonly badgeLabel = computed<string>(() => getOleBadgeLabel(this.oleType()));
 
 	/** Preview image data-URL, or undefined to show the placeholder. */
-	readonly previewSrc = computed<string | undefined>(() => this.ole()?.previewImageData);
+	readonly previewSrc = computed<string | undefined>(() =>
+		safeImageSrc(this.ole()?.previewImageData),
+	);
 
 	/** Original file name, if present. */
 	readonly fileName = computed<string | undefined>(() => this.ole()?.fileName);

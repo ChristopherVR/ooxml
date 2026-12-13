@@ -45,6 +45,7 @@ import type {
 } from '../../utils/ink-rendering';
 import { shapeParams } from '../ElementRenderer';
 import { TiledImageLayer } from '../TiledImageLayer';
+import { imgSrc } from './ImageRenderer';
 import { ShapeEffectOverlay } from './ShapeEffectOverlay';
 
 // Re-export the shared OLE type-resolution helpers so existing consumers (and
@@ -284,17 +285,17 @@ export function renderGroup(children: PptxElement[], parentGroupFill?: ShapeStyl
 							// A nested group: recurse, chaining the inherited fill so a
 							// `grpFill` shape under a fill-less sub-group still paints.
 							renderGroup(c.children, getGroupChildParentFill(c, parentGroupFill))
-						) : isI && (('svgData' in c && c.svgData) || ('imageData' in c && c.imageData)) ? (
+						) : isI && imgSrc(c) ? (
 							<div className='absolute inset-0 pointer-events-none' style={getImageSurfaceStyle(c)}>
 								{isImageTiled(c) ? (
 									<TiledImageLayer
 										element={c}
-										src={('svgData' in c && c.svgData ? c.svgData : c.imageData) as string}
+										src={imgSrc(c) as string}
 										className='pointer-events-none select-none w-full h-full'
 									/>
 								) : (
 									<img
-										src={('svgData' in c && c.svgData ? c.svgData : c.imageData) as string}
+										src={imgSrc(c) as string}
 										alt={translationsEn['pptx.ink.groupChildAlt']}
 										className='pointer-events-none select-none'
 										style={getImageRenderStyle(c)}

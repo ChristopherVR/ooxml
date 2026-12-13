@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { model3dPosterSrc } from 'ooxml-ui/pptx';
 import type { Model3DPptxElement, PptxElement } from 'pptx-viewer-core';
 import type { CSSProperties } from 'vue';
 import { computed, ref } from 'vue';
@@ -60,7 +61,7 @@ const posterSrc = computed<string | undefined>(() => {
 	if (!el) {
 		return undefined;
 	}
-	return el.posterImage ?? el.imageData;
+	return model3dPosterSrc(el);
 });
 
 // Orbit-control scene wiring, distinct from the `interactive` prop above

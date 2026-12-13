@@ -13,6 +13,7 @@ import {
 	applyMediaPlaybackAttributes,
 	getOnlineVideoEmbed,
 	mediaArtworkClipPath,
+	mediaElementSrc,
 	mediaFallbackIcon,
 	mediaFallbackLabelKey,
 	mediaFallbackVisual,
@@ -21,6 +22,7 @@ import {
 	mediaTransportVisible,
 	mediaControlBarEnabled,
 	attachMediaControlBar,
+	safeImageSrc,
 	scheduleMediaTrimAndFade,
 	startMediaAutoplay,
 } from 'ooxml-ui/pptx';
@@ -167,7 +169,7 @@ const mediaSrc = computed(() => {
 	if (el.type !== 'media') {
 		return undefined;
 	}
-	return el.mediaData ?? (el.mediaPath ? props.mediaDataUrls.get(el.mediaPath) : undefined);
+	return mediaElementSrc(el, props.mediaDataUrls);
 });
 const mediaKind = computed(() =>
 	props.element.type === 'media' ? props.element.mediaType : undefined,
@@ -193,7 +195,7 @@ const onlineVideoEmbedUrl = computed(() => getOnlineVideoEmbed(props.element)?.e
  */
 const posterSrc = computed(() =>
 	props.element.type === 'media'
-		? (props.element.posterFrameData ?? imageSrc.value)
+		? (safeImageSrc(props.element.posterFrameData) ?? imageSrc.value)
 		: imageSrc.value,
 );
 

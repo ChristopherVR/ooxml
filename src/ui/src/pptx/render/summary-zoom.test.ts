@@ -69,7 +69,10 @@ describe('summary zoom view model', () => {
 			],
 		};
 		const size = { width: 960, height: 540 };
-		const thumbnail = { zoomImageType: 'preview' as const, imageData: 'embedded' };
+		const thumbnail = {
+			zoomImageType: 'preview' as const,
+			imageData: 'data:image/png;base64,AA==',
+		};
 		const before = zoomPreviewSource(thumbnail, zoomTargetInfo(slide, size));
 		const updated: PptxSlide = {
 			...slide,
@@ -83,7 +86,7 @@ describe('summary zoom view model', () => {
 		).toContain('Revised');
 		expect(
 			zoomPreviewSource({ ...thumbnail, zoomImageType: 'cover' }, zoomTargetInfo(updated, size)),
-		).toBe('embedded');
+		).toBe('data:image/png;base64,AA==');
 	});
 
 	it('builds a grid and rejects invalid navigation indexes', () => {

@@ -1,4 +1,9 @@
-import { formatBytes, isBrowserOpenableDataUrl, openUrlInNewTab } from 'ooxml-ui/pptx';
+import {
+	formatBytes,
+	isBrowserOpenableDataUrl,
+	openUrlInNewTab,
+	safeImageSrc,
+} from 'ooxml-ui/pptx';
 import type { OlePptxElement } from 'pptx-viewer-core';
 import React from 'react';
 
@@ -157,7 +162,8 @@ export function OleRenderer({
 	const info = buildEmbedInfo(el);
 	const tooltip = buildTooltip(info);
 
-	if (el.previewImageData) {
+	const previewSrc = safeImageSrc(el.previewImageData);
+	if (previewSrc) {
 		return (
 			<div
 				className='group relative w-full h-full'
@@ -166,7 +172,7 @@ export function OleRenderer({
 				title={tooltip}
 			>
 				<img
-					src={el.previewImageData}
+					src={previewSrc}
 					alt={ariaLabel}
 					className='pointer-events-none select-none w-full h-full object-contain'
 					draggable={false}

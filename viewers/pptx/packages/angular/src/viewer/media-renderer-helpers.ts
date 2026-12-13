@@ -1,4 +1,10 @@
-import { mediaFallbackVisual, mediaSurfaceOf, registerCrossSlideAudio } from 'ooxml-ui/pptx';
+import {
+	captionTrackSrc,
+	mediaElementSrc,
+	mediaFallbackVisual,
+	mediaSurfaceOf,
+	registerCrossSlideAudio,
+} from 'ooxml-ui/pptx';
 import type { MediaFallbackVisual, MediaSurface } from 'ooxml-ui/pptx';
 import type { MediaCaptionTrack, MediaPptxElement, PptxElement } from 'pptx-viewer-core';
 
@@ -50,7 +56,7 @@ export function resolveMediaSrc(
 	el: MediaPptxElement,
 	mediaDataUrls: Map<string, string>,
 ): string | undefined {
-	return el.mediaData ?? (el.mediaPath ? mediaDataUrls.get(el.mediaPath) : undefined);
+	return mediaElementSrc(el, mediaDataUrls);
 }
 
 /**
@@ -98,11 +104,7 @@ export function resolveCaptionTracks(
 	}
 	const out: ResolvedCaptionTrack[] = [];
 	for (const track of tracks) {
-		const src =
-			track.src ??
-			(track.content
-				? `data:text/vtt;charset=utf-8,${encodeURIComponent(track.content)}`
-				: undefined);
+		const src = captionTrackSrc(track);
 		if (!src) {
 			continue;
 		}

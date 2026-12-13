@@ -1014,6 +1014,92 @@ const noFsCheckThenUse = {
 	},
 };
 
+/** Document model fields that hold the URL of a picture, clip or model a surface draws. */
+const RESOURCE_FIELDS = new Set([
+	'imageData',
+	'svgData',
+	'originalPictureData',
+	'posterImage',
+	'posterFrameData',
+	'previewImageData',
+	'backgroundImage',
+	'mediaData',
+	'modelData',
+]);
+/** Element properties and attributes that make the browser load the URL they are given. */
+const LOADING_ATTRIBUTES = new Set(['src', 'poster', 'srcset', 'srcSet']);
+
+/** The values `node` may evaluate to without a call in between: a call is where a guard sits. */
+function passedThrough(node) {
+	if (!node) return [];
+	switch (node.type) {
+		case 'TSAsExpression':
+		case 'TSNonNullExpression':
+		case 'TSSatisfiesExpression':
+		case 'ParenthesizedExpression':
+		case 'ChainExpression':
+			return passedThrough(node.expression);
+		case 'LogicalExpression':
+			return [...passedThrough(node.left), ...passedThrough(node.right)];
+		case 'ConditionalExpression':
+			return [...passedThrough(node.consequent), ...passedThrough(node.alternate)];
+		default:
+			return [node];
+	}
+}
+
+/** The resource field `node` reads straight from the model, if it does. */
+function modelResourceRead(node) {
+	for (const value of passedThrough(node)) {
+		if (value.type !== 'MemberExpression' || value.computed) continue;
+		const name = value.property.name;
+		if (RESOURCE_FIELDS.has(name)) return name;
+	}
+	return undefined;
+}
+
+const noUncheckedResourceSrc = {
+	meta: {
+		type: 'problem',
+		docs: {
+			description: 'A model resource URL reaches src or poster only through a scheme allow-list.',
+		},
+		messages: {
+			unchecked:
+				'{{field}} comes from the document (a deck, a JSON import or a collaborator), so it can hold a script scheme, a data: URL of another type or a scheme-relative //host address that skips the linked-content consent (js/xss-through-dom). Pass it through the shared check first: safeImageSrc / safeMediaSrc / captionTrackSrc from ooxml-ui/pptx (render/resource-src), or getImageSrc, which uses it.',
+		},
+		schema: [],
+	},
+	create(context) {
+		const check = (node, value) => {
+			const field = modelResourceRead(value);
+			if (field) context.report({ node, messageId: 'unchecked', data: { field } });
+		};
+		return {
+			JSXAttribute(node) {
+				if (
+					node.name.type === 'JSXIdentifier' &&
+					LOADING_ATTRIBUTES.has(node.name.name) &&
+					node.value?.type === 'JSXExpressionContainer'
+				)
+					check(node, node.value.expression);
+			},
+			AssignmentExpression(node) {
+				if (
+					node.left.type === 'MemberExpression' &&
+					!node.left.computed &&
+					LOADING_ATTRIBUTES.has(node.left.property.name)
+				)
+					check(node, node.right);
+			},
+			CallExpression(node) {
+				if (methodName(node) !== 'setAttribute' || node.arguments.length < 2) return;
+				if (LOADING_ATTRIBUTES.has(staticString(node.arguments[0]))) check(node, node.arguments[1]);
+			},
+		};
+	},
+};
+
 export default {
 	meta: { name: 'security' },
 	rules: {
@@ -1033,5 +1119,6 @@ export default {
 		'no-wildcard-post-message': noWildcardPostMessage,
 		'no-exponential-regexp': noExponentialRegExp,
 		'no-fs-check-then-use': noFsCheckThenUse,
+		'no-unchecked-resource-src': noUncheckedResourceSrc,
 	},
 };

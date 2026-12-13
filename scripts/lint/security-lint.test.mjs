@@ -124,6 +124,11 @@ describe('security lint rules', () => {
 			"import { readFile } from 'node:fs/promises'; export const f = async (p: string, q: string) => { try { return await readFile(p); } catch { return readFile(q); } };",
 		],
 		[
+			'no-unchecked-resource-src',
+			"export const f = (img: HTMLImageElement, el: { imageData?: string }) => { img.src = el.imageData ?? ''; };",
+			"import { safeImageSrc } from 'ooxml-ui/pptx'; export const f = (img: HTMLImageElement, el: { imageData?: string }) => { img.src = safeImageSrc(el.imageData) ?? ''; };",
+		],
+		[
 			'no-super-linear-backtracking',
 			'export const f = (x: string) => /r="(\\w*?)(\\d+)"/.test(x);',
 			'export const f = (x: string) => /r="([A-Z]*)(\\d+)"/.test(x);',
@@ -135,6 +140,21 @@ describe('security lint rules', () => {
 			assert.deepEqual(findings(allowed), []);
 		});
 	}
+
+	it('no-unchecked-resource-src checks JSX sources and set attributes', () => {
+		const jsx = (src) =>
+			`export const f = (el: { posterFrameData?: string; svgData?: string }) => <img src={${src}} />;`;
+		assert.deepEqual(findings(jsx('(el.svgData ?? el.posterFrameData) as string'), 'case.tsx'), [
+			'no-unchecked-resource-src',
+		]);
+		assert.deepEqual(findings(jsx('safeImageSrc(el.svgData)'), 'case.tsx'), []);
+		assert.deepEqual(
+			findings(
+				"export const f = (v: HTMLVideoElement, el: { posterImage?: string }) => v.setAttribute('poster', el.posterImage!);",
+			),
+			['no-unchecked-resource-src'],
+		);
+	});
 
 	it('no-fs-check-then-use ignores a different path, another function and a test file', () => {
 		const other =

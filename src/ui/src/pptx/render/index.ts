@@ -879,6 +879,8 @@ export * from './shape-adjustment-model';
 export * from './shape-adjustment-probe';
 export * from './shape-adjustment-solver';
 export * from './hyperlink-security';
+// The resource URLs a surface may hand to `<img>`, `<video>`, `<audio>` and `<track>`.
+export * from './resource-src';
 // Real-time collaboration presence: pure validators + sanitisers for inbound
 // Yjs awareness data (room id, username/colour/avatar, cursor clamping, stale
 // drop), deterministic per-user colour, mixed-content (ws:// from https)

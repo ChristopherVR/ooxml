@@ -14,7 +14,7 @@
  * @module Model3DRenderer
  */
 
-import { modelDataToBlobUrl } from 'ooxml-ui/pptx';
+import { model3dPosterSrc, modelDataToBlobUrl } from 'ooxml-ui/pptx';
 import type { Model3DPptxElement } from 'pptx-viewer-core';
 import React, { Suspense, useState, useEffect, useMemo } from 'react';
 
@@ -57,7 +57,7 @@ function PosterFallback({
 	width: number;
 	height: number;
 }) {
-	const src = element.posterImage ?? element.imageData;
+	const src = model3dPosterSrc(element);
 	if (src) {
 		return (
 			<img

@@ -59,4 +59,13 @@ describe('imgSrc', () => {
 		});
 		expect(imgSrc(el)).toBe('data:image/png;base64,abc');
 	});
+
+	it('never returns a script scheme or a non-image data URL, falling back to the raster', () => {
+		for (const unsafe of ['javascript:', 'data:text/html,<p>', '//pictures.test/a.png']) {
+			expect(imgSrc(makeElement({ imageData: unsafe }))).toBeUndefined();
+			expect(
+				imgSrc(makeElement({ svgData: unsafe, imageData: 'data:image/png;base64,AA==' })),
+			).toBe('data:image/png;base64,AA==');
+		}
+	});
 });

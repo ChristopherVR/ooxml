@@ -12,6 +12,7 @@ import {
 	oleActionsVisible,
 	openUrlInNewTab,
 	resolveOleType,
+	safeImageSrc,
 } from 'ooxml-ui/pptx';
 import type { OleIconShape, ResolvedOleType } from 'ooxml-ui/pptx';
 import type { OlePptxElement, PptxElement } from 'pptx-viewer-core';
@@ -103,7 +104,7 @@ const typeLabel = computed(() => getOleTypeLabel(oleType.value));
 /** Data-driven placeholder icon primitives for the resolved OLE type. */
 const oleIconShapes = computed<OleIconShape[]>(() => getOleIconShapes(oleType.value));
 
-const previewSrc = computed<string | undefined>(() => ole.value?.previewImageData);
+const previewSrc = computed<string | undefined>(() => safeImageSrc(ole.value?.previewImageData));
 const fileName = computed<string | undefined>(() => ole.value?.fileName);
 
 /** Recovered embedded payload data-URL, if core extracted one on load. */

@@ -1,4 +1,4 @@
-import { getImageFitStyle, mediaArtworkClipPath } from 'ooxml-ui/pptx';
+import { captionTrackSrc, getImageFitStyle, mediaArtworkClipPath } from 'ooxml-ui/pptx';
 import type { MediaPptxElement, MediaCaptionTrack, MediaMetadata } from 'pptx-viewer-core';
 import React, { useEffect, useState } from 'react';
 
@@ -76,11 +76,7 @@ export function CaptionTrackRenderer({
 	return (
 		<>
 			{captionTracks.map((track) => {
-				const trackSrc =
-					track.src ??
-					(track.content
-						? `data:text/vtt;charset=utf-8,${encodeURIComponent(track.content)}`
-						: undefined);
+				const trackSrc = captionTrackSrc(track);
 				if (!trackSrc) {
 					return null;
 				}

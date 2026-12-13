@@ -4,6 +4,8 @@ import {
 	getOnlineVideoEmbed,
 	mediaArtworkClipPath,
 	mediaPlaybackAttributes,
+	mediaElementSrc,
+	safeImageSrc,
 } from 'ooxml-ui/pptx';
 import type { MediaSurface } from 'ooxml-ui/pptx';
 import { translationsEn } from 'ooxml-ui/pptx/i18n';
@@ -75,13 +77,14 @@ export function renderMediaElement(
 	const mediaMimeType = element.mediaMimeType;
 
 	// Try to resolve the media data URL (base64-encoded by PptxHandler)
-	const dataUrl = element.mediaData ?? (mediaPath ? mediaDataUrls.get(mediaPath) : undefined);
+	// Only a clip URL the browser may load (the shared `safeMediaSrc`) reaches the player.
+	const dataUrl = mediaElementSrc(element, mediaDataUrls);
 
 	// Trim fragment for media source URL
 	const trimFragment = buildTrimFragment(element);
 
 	// Poster frame data URL (resolved during parsing)
-	const posterUrl = element.posterFrameData ?? undefined;
+	const posterUrl = safeImageSrc(element.posterFrameData);
 
 	// Loop flag, read through the shared mapping so `element.loop` is interpreted
 	// identically in every binding (two of them simply dropped it, and a looping

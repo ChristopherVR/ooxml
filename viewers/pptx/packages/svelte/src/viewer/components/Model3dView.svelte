@@ -22,7 +22,7 @@
 	 * disposed when the component unmounts.
 	 */
 	import type { Model3DHandle } from 'ooxml-ui/pptx';
-	import { mountModel3D, shouldRenderHitTarget } from 'ooxml-ui/pptx';
+	import { model3dPosterSrc, mountModel3D, shouldRenderHitTarget } from 'ooxml-ui/pptx';
 	import { onDestroy, tick } from 'svelte';
 
 	import { useTranslator } from '../../i18n/context';
@@ -52,7 +52,7 @@
 
 	const model = $derived(element.type === 'model3d' ? element : undefined);
 	const containerStyle = $derived(styleToString(getContainerStyle(element, zIndex)));
-	const posterSrc = $derived(model?.posterImage ?? model?.imageData);
+	const posterSrc = $derived(model ? model3dPosterSrc(model) : undefined);
 	const label = t('pptx.model3d.label');
 
 	// The conditionally-rendered template's bind:this writes this (invisible

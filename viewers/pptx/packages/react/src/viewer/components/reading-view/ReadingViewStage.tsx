@@ -1,4 +1,4 @@
-import { deviceStrokeStageStyle, READING_VIEW_STAGE_ATTR } from 'ooxml-ui/pptx';
+import { deviceStrokeStageStyle, READING_VIEW_STAGE_ATTR, safeImageSrc } from 'ooxml-ui/pptx';
 /**
  * The slide surface inside Reading View.
  *
@@ -56,9 +56,9 @@ export function ReadingViewStage({
 					style={{ backgroundColor: normalizeHexColor(slide.backgroundColor, '#ffffff') }}
 				/>
 			)}
-			{slide.backgroundImage && (
+			{safeImageSrc(slide.backgroundImage) && (
 				<img
-					src={slide.backgroundImage}
+					src={safeImageSrc(slide.backgroundImage)}
 					alt=''
 					className='absolute inset-0 h-full w-full object-cover'
 					draggable={false}

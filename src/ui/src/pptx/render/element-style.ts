@@ -22,6 +22,7 @@ import { MIN_ELEMENT_SIZE, hasShapeProperties, isImageLikeElement } from 'ooxml-
 
 import type { CssStyleMap } from './element-style-transform';
 import { clampCropValue } from './fill-style';
+import { isSafeImageSrc } from './resource-src';
 
 /** Map a number to a CSS pixel string. */
 export function px(n: number): string {
@@ -185,17 +186,28 @@ export function getImageSrc(
 	mediaDataUrls: Map<string, string>,
 ): string | undefined {
 	if (el.type === 'picture' || el.type === 'image') {
-		return (
-			el.svgData ??
-			(el.svgPath ? mediaDataUrls.get(el.svgPath) : undefined) ??
-			el.imageData ??
-			(el.imagePath ? mediaDataUrls.get(el.imagePath) : undefined)
-		);
+		return firstSafeImageSrc([
+			el.svgData,
+			el.svgPath ? mediaDataUrls.get(el.svgPath) : undefined,
+			el.imageData,
+			el.imagePath ? mediaDataUrls.get(el.imagePath) : undefined,
+		]);
 	}
 	if (el.type === 'media') {
-		return (
-			el.posterFrameData ?? (el.posterFramePath ? mediaDataUrls.get(el.posterFramePath) : undefined)
-		);
+		return firstSafeImageSrc([
+			el.posterFrameData,
+			el.posterFramePath ? mediaDataUrls.get(el.posterFramePath) : undefined,
+		]);
+	}
+	return undefined;
+}
+
+/** The first candidate the shared `isSafeImageSrc` allows; the model may hold any string. */
+function firstSafeImageSrc(candidates: readonly (string | undefined)[]): string | undefined {
+	for (const candidate of candidates) {
+		if (isSafeImageSrc(candidate)) {
+			return candidate;
+		}
 	}
 	return undefined;
 }
