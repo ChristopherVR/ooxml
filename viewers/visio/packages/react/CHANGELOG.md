@@ -6,6 +6,17 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-react-viewer@2.3.0) - 2026-12-13
+
+### Features
+
+- **visio:** Expand drawing edits and retain diagram dependencies ([39713bc](https://github.com/ChristopherVR/ooxml/commit/39713bc40e551894360417809e4531f535d4f3e6))
+
+### Bug Fixes
+
+- **xlsx:** Preserve print titles with continuous page numbers ([465636b](https://github.com/ChristopherVR/ooxml/commit/465636b2418e0f7fc990246a214cd2111c768c7a))
+- **deps:** Align published emf-converter caret ranges ([9a820e0](https://github.com/ChristopherVR/ooxml/commit/9a820e0d7c0508257b7c231684884b10f7f51f51))
+
 ## [2.2.1](https://github.com/ChristopherVR/ooxml/releases/tag/visio-react-viewer@2.2.1) - 2026-12-06
 
 ### Bug Fixes

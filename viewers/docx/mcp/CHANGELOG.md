@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-viewer-mcp@2.3.0) - 2026-12-13
+
+### Features
+
+- **automation:** List and remove word fields whose result spans blocks ([ae5d377](https://github.com/ChristopherVR/ooxml/commit/ae5d3779097d0116e9698a0a00a88ae7f1383af8))
+
 ## [2.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-viewer-mcp@2.2.0) - 2026-12-10
 
 ### Features

@@ -6,6 +6,104 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.17.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.17.0) - 2026-12-13
+
+### Features
+
+- **docx:** Draw one decoration box per line, or one block box ([06b0ae5](https://github.com/ChristopherVR/ooxml/commit/06b0ae545c9fd7868dd954cdabe20312a3dfb1d8))
+- **docx:** Materialize Word mention character styles ([d75de34](https://github.com/ChristopherVR/ooxml/commit/d75de34e5584345367619d44d928b05b291be510))
+- **pptx:** Export named custom shows to PDF ([38c75da](https://github.com/ChristopherVR/ooxml/commit/38c75da0a7177847fa60e040f525af807e9ace05))
+- **vba:** Preserve project edits and extend Office object support ([3d5e2e3](https://github.com/ChristopherVR/ooxml/commit/3d5e2e3ac94b85dd227b47db8deba631fd986bc0))
+- **xlsx:** Protect add-ins and extend binary and ODS editing ([c671f95](https://github.com/ChristopherVR/ooxml/commit/c671f959d1ecd33f657a69b586b7a515d2a9529b))
+- **docx:** Keep formatting and annotations through document edits ([343625a](https://github.com/ChristopherVR/ooxml/commit/343625afe3e205326eb1585383c48e72456bce7f))
+- **visio:** Expand drawing edits and retain diagram dependencies ([39713bc](https://github.com/ChristopherVR/ooxml/commit/39713bc40e551894360417809e4531f535d4f3e6))
+- **pptx:** Preserve embedded files and expand export options ([3e12831](https://github.com/ChristopherVR/ooxml/commit/3e12831a184d89eff7819ad1dbcf3e603a9b95ad))
+- **docx:** Materialize the native Smart Hyperlink character style ([8f1686f](https://github.com/ChristopherVR/ooxml/commit/8f1686f7a87b40297acc88238182ce8da99dbb4b))
+- **docx:** Paint gradient, texture and picture page backgrounds ([853d1f8](https://github.com/ChristopherVR/ooxml/commit/853d1f807301ef7841f23427d9e2d31e1e635407))
+- **pptx:** Write by-paragraph builds as one effect per paragraph ([f1caa2b](https://github.com/ChristopherVR/ooxml/commit/f1caa2b6caee750fd4c4ce45e53204525d46409a))
+- **xlsx:** Draw the shapes laid over a chart ([3c5d0c3](https://github.com/ChristopherVR/ooxml/commit/3c5d0c37377942080f28241c83f5048abd540241))
+- **docx:** Paint pattern page backgrounds ([0f789d4](https://github.com/ChristopherVR/ooxml/commit/0f789d442c6ce6a13412f0a9b0c34ff4ad455ebd))
+- **ui:** Show name, rule and validation formulas in R1C1 ([279e866](https://github.com/ChristopherVR/ooxml/commit/279e86622bfd6a0a68be707a3b94bcee077f62c3))
+- **ui:** Show conditional formatting operands in R1C1 ([65f49ec](https://github.com/ChristopherVR/ooxml/commit/65f49ecdc5938b27fdb5d42e60f70a3c21f3ba09))
+- **ui:** Show value scale formula thresholds in R1C1 ([1861c56](https://github.com/ChristopherVR/ooxml/commit/1861c56fdd93caf50e6dba42d2ddc59377aa79d5))
+- **ui:** Show page setup print ranges in R1C1 ([310cb46](https://github.com/ChristopherVR/ooxml/commit/310cb46d45d143c06042c8415f388eb46cdf8e0f))
+- **ui:** Consolidate, advanced filter and table ranges in R1C1 ([c479e5a](https://github.com/ChristopherVR/ooxml/commit/c479e5afa396128c3f60d734ef4ff618958155f1))
+- **ui:** More range fields in R1C1 ([f7eef5d](https://github.com/ChristopherVR/ooxml/commit/f7eef5d28279c68ceab7c6ffb4056732a7a26967))
+- **ui:** Pivot, goal seek, data table and forecast ranges in R1C1 ([eb07117](https://github.com/ChristopherVR/ooxml/commit/eb07117ce9b76218f5e364cf926d9ab1967aa790))
+- **ui:** Convert a note from inside its own text in Word ([63ca09a](https://github.com/ChristopherVR/ooxml/commit/63ca09a4f046c24dd5bdadf605a553c071c03f4c))
+- **ui:** Add Character Border to Word's Home tab ([3897ad0](https://github.com/ChristopherVR/ooxml/commit/3897ad030b06bc2d96c81a3b7ae22aea45a73290))
+- **ui:** Add Cell Margins presets to PowerPoint's Table Layout tab ([40d920a](https://github.com/ChristopherVR/ooxml/commit/40d920a020e91cf5521fc62145700c7e67571359))
+- **ui:** Add a Borders drop-down to PowerPoint's Table Design tab ([584baa7](https://github.com/ChristopherVR/ooxml/commit/584baa77d7aa86ab43c38aab951dd23db077406b))
+- **ui:** Add a Shading drop-down to PowerPoint's Table Design tab ([a060148](https://github.com/ChristopherVR/ooxml/commit/a060148f50402acb073e33110384786d330ade39))
+- **docx:** Set table alignment in Table Properties ([c0b1a11](https://github.com/ChristopherVR/ooxml/commit/c0b1a117e48ab44ba6ab389a39c8a3df29a0bc6d))
+- **docx:** Find and replace em and en dashes ([0f31fb5](https://github.com/ChristopherVR/ooxml/commit/0f31fb596b78eda65eb20a53a9cd26599725dcbe))
+- **docx:** Edit signed table left indents ([1ae6b99](https://github.com/ChristopherVR/ooxml/commit/1ae6b994633315ef07eb7127e55374e0b0e88d25))
+
+### Bug Fixes
+
+- **deps:** Align published emf-converter caret ranges ([9a820e0](https://github.com/ChristopherVR/ooxml/commit/9a820e0d7c0508257b7c231684884b10f7f51f51))
+- **pptx:** Keep path-number digits out of optional regexp groups ([ce663e6](https://github.com/ChristopherVR/ooxml/commit/ce663e62d6fb5e37620cac844f31ae0d50cdd481))
+- **docx:** Mark tracked text in print layout with draft view classes ([3d59a84](https://github.com/ChristopherVR/ooxml/commit/3d59a847dcae204005aa18e0fa1e8d060a071bb6))
+- **docx:** Mark deleted and inserted drawings in print layout ([c2e3f8b](https://github.com/ChristopherVR/ooxml/commit/c2e3f8be5caef93bc0dc4d78abaffe5fe93c575b))
+- **teams:** Restore focus when canceling workbook creation ([1ce9f59](https://github.com/ChristopherVR/ooxml/commit/1ce9f59e74eedd48b52f9ad037b05bd94e5f85d7))
+- **docx:** Preserve native behavior for three legacy built-in styles ([e5dd5da](https://github.com/ChristopherVR/ooxml/commit/e5dd5daa60528a6fd0a0427264eaf163bdf075c1))
+- **pptx:** Keep detached connector ends detached after save ([5032725](https://github.com/ChristopherVR/ooxml/commit/50327251886f7a8de0991808a8de2df928f30eca))
+- **teams:** Honor touch targets for pinned message jumps ([6ef588d](https://github.com/ChristopherVR/ooxml/commit/6ef588dd7f19d445395ca93fc313f624c3c08a84))
+- **teams:** Keep keyboard focus after discarding a draft ([9fecdeb](https://github.com/ChristopherVR/ooxml/commit/9fecdeb755f6d3a77e130b629c90a55372251a98))
+- **docx:** Materialize the native List Number style ([93d5683](https://github.com/ChristopherVR/ooxml/commit/93d56832294b5e79426903cef6ce00a5ee0167f9))
+- **teams:** Close pinned messages with Escape ([61c7353](https://github.com/ChristopherVR/ooxml/commit/61c7353385f44a3dd103040d4c2a37b4d44aef2c))
+- **docx:** Materialize the numbered list style family ([a1af7b9](https://github.com/ChristopherVR/ooxml/commit/a1af7b9c5894d4096d5a2b41959d71091ad7d5c7))
+- **teams:** Preserve focus when followed thread rows disappear ([e0754c7](https://github.com/ChristopherVR/ooxml/commit/e0754c709ae06c5b1904afc8e7ec279a41c83e92))
+- **teams:** Expose today's calendar date to assistive technology ([77987b6](https://github.com/ChristopherVR/ooxml/commit/77987b60a4808c1ce4fa1ecefa8a164417496c26))
+- **xlsx:** Preserve Excel add-ins through edits and saves ([5322e49](https://github.com/ChristopherVR/ooxml/commit/5322e4916fdc2fca9a7868c4ec241b455a972260))
+- **xlsx:** Protect VBA and add-ins when saving OpenDocument copies ([44015ff](https://github.com/ChristopherVR/ooxml/commit/44015ffff12bdacf59fa14d35c499abad4482c14))
+- **docx:** Undo delayed comment changes with their text edit ([77c4bc8](https://github.com/ChristopherVR/ooxml/commit/77c4bc842f7cd5c5b1887ece382e36306db524bd))
+- **teams:** Keep packaged styles under budget ([7f6af53](https://github.com/ChristopherVR/ooxml/commit/7f6af5369bf2bcc1d5c2676cd11fb6200e1d22b8))
+- **pptx:** Follow changes to solid slide background fills ([2090b7b](https://github.com/ChristopherVR/ooxml/commit/2090b7b6adb2386fca6bedd4ba7bb0dc8e9386b2))
+- **pptx:** Align slide-backed gradient shapes to the stage ([20627e5](https://github.com/ChristopherVR/ooxml/commit/20627e54000229814ed9058457b2cee8088cb48c))
+- **teams:** Restore people search focus after removing a selection ([8adc55f](https://github.com/ChristopherVR/ooxml/commit/8adc55f2140d2d9befd77051093882ecf2bd5afc))
+- **teams:** Keep focus when Activity read controls disappear ([3421f44](https://github.com/ChristopherVR/ooxml/commit/3421f44569b56fa62e72c272897d9e0bd4f040ad))
+- **teams:** Match equivalent Unicode names in people search ([a37e668](https://github.com/ChristopherVR/ooxml/commit/a37e668a8f8af0a87e147d5b571a20ede8dc1494))
+- **ui:** Keep failed saves dirty and confirm successful saves ([cf38d24](https://github.com/ChristopherVR/ooxml/commit/cf38d24556f824c8bd36b0be734d38d3a1df5b26))
+- **ui:** Tile picture pdf exports past the browser canvas cap ([e8d8e24](https://github.com/ChristopherVR/ooxml/commit/e8d8e24d921aa85476903127ba610147c3e3b751))
+- **teams:** Keep status message drafts during IME confirmation ([9746bf5](https://github.com/ChristopherVR/ooxml/commit/9746bf5eda3cd52a6d933422c253a239ce745551))
+- **teams:** Reset people search when reopening New chat ([a541bf9](https://github.com/ChristopherVR/ooxml/commit/a541bf9684dcd2106b69d8b0a508db5a4737e0e5))
+- **teams:** Distinguish same-title agenda join buttons by time ([6723369](https://github.com/ChristopherVR/ooxml/commit/672336999becfa4672ce14c52eaefe96d945d2a6))
+- **ui:** Allow only data, blob and http(s) sources for pptx media ([0e1b913](https://github.com/ChristopherVR/ooxml/commit/0e1b9136ed86aeef2e30e8a76b37f9f2b7820361))
+- **teams:** Keep profile open while the input method handles Escape ([35fe583](https://github.com/ChristopherVR/ooxml/commit/35fe583808fc861a316ef3eee73dd69ef8a69e59))
+- **teams:** Keep workspace Settings open during input method Escape ([7905dea](https://github.com/ChristopherVR/ooxml/commit/7905dea9578d8f358cbc36d41351613b4ef00420))
+- **teams:** Distinguish pinned-message removal controls ([f6b37b4](https://github.com/ChristopherVR/ooxml/commit/f6b37b40bb80f308e92bd59c2a1a5a7e428fcbf0))
+- **pptx:** Keep resource consent separate from URL admission ([c5a4251](https://github.com/ChristopherVR/ooxml/commit/c5a425100ec52d6a6c889e17441509c47aaa8119))
+- **ui:** Let a PowerPoint cell's own No Fill hide the band fill ([291c99d](https://github.com/ChristopherVR/ooxml/commit/291c99dab50e291d485a534c9587e22310665826))
+- **teams:** Focus Posts after removing the active channel tab ([b15c0e4](https://github.com/ChristopherVR/ooxml/commit/b15c0e41072eeeae31e744b2ca4ea4a2b491547e))
+- **pptx:** Restrict embedded object actions to inline files ([9ac324b](https://github.com/ChristopherVR/ooxml/commit/9ac324b2421ac3c61ba82e451b1681b503b8cae6))
+- **teams:** Focus the next channel after archiving ([a944398](https://github.com/ChristopherVR/ooxml/commit/a944398381ced7f1e156930a4a1d738366eca407))
+- **docx:** Preserve underline patterns in review comments ([27cba3e](https://github.com/ChristopherVR/ooxml/commit/27cba3e2d617365103259bdf3a9f2bb35fb0e8d9))
+- **teams:** Announce when message search has no matches ([4cdcd4a](https://github.com/ChristopherVR/ooxml/commit/4cdcd4a8b29f351d7b868a01a1d14cf9be5df2ce))
+- **pptx:** Validate image sources before canvas effects ([fddc344](https://github.com/ChristopherVR/ooxml/commit/fddc344a52ef3be841f85b2f5a5216066bbb7c15))
+- **xlsx:** Honor Excel cell error settings in print ([b3f3373](https://github.com/ChristopherVR/ooxml/commit/b3f3373d0bb23826ac1713250573b7a4a02ad8cf))
+- **teams:** Keep focus in recurring meeting choices ([b9960f5](https://github.com/ChristopherVR/ooxml/commit/b9960f53b42682d4948f7cac8221afbb134ed627))
+- **xlsx:** Parse chart overlays as SVG before mounting ([4f7357c](https://github.com/ChristopherVR/ooxml/commit/4f7357c75caa0f26f89b5cd20f56493e1257ad37))
+- **teams:** Focus the filename when opening a preview ([8f39542](https://github.com/ChristopherVR/ooxml/commit/8f39542d5bb62940a6af05aa079364dc0652b0df))
+- **docx:** Report missing document variables on field update ([3d350e8](https://github.com/ChristopherVR/ooxml/commit/3d350e8b62a2450f03d9038e8318020baaa792d2))
+- **teams:** Expose selected quick reactions ([4bc488e](https://github.com/ChristopherVR/ooxml/commit/4bc488e03f16f54c604744014e93472de24b0db4))
+- **pptx:** Retain instant authored fades ([b30aa0c](https://github.com/ChristopherVR/ooxml/commit/b30aa0c57cee7d755d8a6a01541e866a970b4adc))
+- **teams:** Dismiss the emoji picker with Escape ([a63d37f](https://github.com/ChristopherVR/ooxml/commit/a63d37fdb51b1b459e6c4a72bf376e23515bbb5c))
+- **teams:** Identify channels in Calls button names ([2ad663b](https://github.com/ChristopherVR/ooxml/commit/2ad663b2c7969282d75b37c12574d2a5116b5b0c))
+- **teams:** Describe the activity behind read actions ([a69f62b](https://github.com/ChristopherVR/ooxml/commit/a69f62b8e0c1e5b42c79bf9b786928cf9c511486))
+- **teams:** Announce when Shared file search has no matches ([331311c](https://github.com/ChristopherVR/ooxml/commit/331311c179e11b0e50019ad22cdbac75979d771a))
+- **docx:** Count word typographic spaces as characters ([07d8d03](https://github.com/ChristopherVR/ooxml/commit/07d8d03325073c26044ed4019cb32ef8081801fb))
+
+### Performance
+
+- **teams:** Reuse conversation day labels per message ([0f7c4dc](https://github.com/ChristopherVR/ooxml/commit/0f7c4dc99536d33f3632ea7b260dc12d673bbcf4))
+- **pptx:** Index clustered bar point paint overrides ([dc00d3b](https://github.com/ChristopherVR/ooxml/commit/dc00d3bbdb67133e8d30c8faf9f2321d770fe3af))
+
+### Testing
+
+- **docx:** Cover w:shadow on table, cell and page borders ([97b7964](https://github.com/ChristopherVR/ooxml/commit/97b7964230fd1d40714b9964b5effab16afcb1bb))
+- **docx:** Cover editing existing comment text ([21b88dd](https://github.com/ChristopherVR/ooxml/commit/21b88dd52bb033356c30b16f0f36880382b94c5d))
+
 ## [2.16.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.16.0) - 2026-12-11
 
 ### Features

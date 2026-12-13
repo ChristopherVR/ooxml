@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-angular-viewer@2.7.0) - 2026-12-13
+
+### Features
+
+- **docx:** Draw one decoration box per line, or one block box ([06b0ae5](https://github.com/ChristopherVR/ooxml/commit/06b0ae545c9fd7868dd954cdabe20312a3dfb1d8))
+
 ## [2.6.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-angular-viewer@2.6.0) - 2026-12-11
 
 ### Features

@@ -7,6 +7,104 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-13
+
+_Releases: pptx-react-viewer@5.14.0, pptx-vue-viewer@5.14.0, pptx-angular-viewer@5.14.0, pptx-svelte-viewer@5.14.0, pptx-vanilla-viewer@4.14.0_
+
+### Features
+
+- **pptx:** Export named custom shows to PDF ([38c75da](https://github.com/ChristopherVR/ooxml/commit/38c75da0a7177847fa60e040f525af807e9ace05))
+- **pptx:** Preserve embedded files and expand export options ([3e12831](https://github.com/ChristopherVR/ooxml/commit/3e12831a184d89eff7819ad1dbcf3e603a9b95ad))
+- **automation:** List and remove word fields whose result spans blocks ([ae5d377](https://github.com/ChristopherVR/ooxml/commit/ae5d3779097d0116e9698a0a00a88ae7f1383af8))
+- **pptx:** Write by-paragraph builds as one effect per paragraph ([f1caa2b](https://github.com/ChristopherVR/ooxml/commit/f1caa2b6caee750fd4c4ce45e53204525d46409a))
+- **docx:** Draw the shapes laid over a chart ([4dcd6d1](https://github.com/ChristopherVR/ooxml/commit/4dcd6d151ed9bdcb56cce987186e41b6e9fec843))
+- **xlsx:** Draw the shapes laid over a chart ([3c5d0c3](https://github.com/ChristopherVR/ooxml/commit/3c5d0c37377942080f28241c83f5048abd540241))
+- **docx:** Paint pattern page backgrounds ([0f789d4](https://github.com/ChristopherVR/ooxml/commit/0f789d442c6ce6a13412f0a9b0c34ff4ad455ebd))
+- **ui:** Add Cell Margins presets to PowerPoint's Table Layout tab ([40d920a](https://github.com/ChristopherVR/ooxml/commit/40d920a020e91cf5521fc62145700c7e67571359))
+- **ui:** Add a Borders drop-down to PowerPoint's Table Design tab ([584baa7](https://github.com/ChristopherVR/ooxml/commit/584baa77d7aa86ab43c38aab951dd23db077406b))
+- **ui:** Add a Shading drop-down to PowerPoint's Table Design tab ([a060148](https://github.com/ChristopherVR/ooxml/commit/a060148f50402acb073e33110384786d330ade39))
+- **pptx:** Save a changed first slide number ([a53ee44](https://github.com/ChristopherVR/ooxml/commit/a53ee44ba8e5a415888f2b064a94f9c62a6bbdaf))
+
+### Bug Fixes
+
+- **pptx:** Keep path-number digits out of optional regexp groups ([ce663e6](https://github.com/ChristopherVR/ooxml/commit/ce663e62d6fb5e37620cac844f31ae0d50cdd481))
+- **pptx:** Keep detached connector ends detached after save ([5032725](https://github.com/ChristopherVR/ooxml/commit/50327251886f7a8de0991808a8de2df928f30eca))
+- **pptx:** Preserve pictures copied into a slide template ([8cf969e](https://github.com/ChristopherVR/ooxml/commit/8cf969e38c9f0e160537f62afe04b1f6f501b0e4))
+- **pptx:** Preserve SVG pictures copied into slide templates ([f3cf035](https://github.com/ChristopherVR/ooxml/commit/f3cf03584deec6a897fc4cca179f3de2f16bff51))
+- **pptx:** Keep SVG-only pictures copied into slide templates ([fc37e38](https://github.com/ChristopherVR/ooxml/commit/fc37e3815f979ba34d330b0f428ecf3c09eee302))
+- **pptx:** Save slide jumps in master and layout edits ([2c20597](https://github.com/ChristopherVR/ooxml/commit/2c205970e21fa05c075e32b9f24913dd3ba01d0a))
+- **pptx:** Translate custom show PDF export options ([4adb0ba](https://github.com/ChristopherVR/ooxml/commit/4adb0ba5be4263c29d8fd0c4cff36169dc22baa4))
+- **opc:** Preserve Office formats and VBA project identity on save ([e6a6bd0](https://github.com/ChristopherVR/ooxml/commit/e6a6bd09f89d7486f7df2274ca4f66c44b8ab957))
+- **chart:** Keep chart caches and workbooks in step on save ([fd81498](https://github.com/ChristopherVR/ooxml/commit/fd81498c93ff86d0a8ed45adedca3f2e94102611))
+- **docx:** Repair note numbers, text box compare and stale fallbacks ([32cfc52](https://github.com/ChristopherVR/ooxml/commit/32cfc523167859341181f368fd93988f1d36f7f8))
+- **drawingml:** Remove polynomial backtracking from vml parsers ([20406ae](https://github.com/ChristopherVR/ooxml/commit/20406ae823ef17c117d134a8672694d3b0c91f60))
+- **diagram:** Import opc helpers directly so the bundle assigns them ([b3ab099](https://github.com/ChristopherVR/ooxml/commit/b3ab099935e80e138678d108958df9b439023f37))
+- **chart:** Bound row alignment for whole-column ranges ([d5d5d37](https://github.com/ChristopherVR/ooxml/commit/d5d5d37d1ecd225032a3fc242b416bcfc341fd6b))
+- **pptx:** Declare pdf export signatures with the public pdf types ([f265c02](https://github.com/ChristopherVR/ooxml/commit/f265c02aa6595ca2209db4576bdc2d117076b867))
+- **pptx:** Apply slide background color effects during PDF export ([b24e3d0](https://github.com/ChristopherVR/ooxml/commit/b24e3d027c7733cd1be1bc7af9140c00169ae1b9))
+- **pptx:** Escape clipboard hyperlink attributes ([9178df9](https://github.com/ChristopherVR/ooxml/commit/9178df96222265a604fb3f21a6790ab096df079c))
+- **pptx:** Print handout master artwork in headless PDF ([104eb22](https://github.com/ChristopherVR/ooxml/commit/104eb22a48c1ac5fc3d18c3888c5cd068e9ae949))
+- **opc:** Scan strict markup in linear time ([0ecd40f](https://github.com/ChristopherVR/ooxml/commit/0ecd40f44e8158ab7f499c87eb6e8200459b095a))
+- **ui:** Allow only data, blob and http(s) sources for pptx media ([0e1b913](https://github.com/ChristopherVR/ooxml/commit/0e1b9136ed86aeef2e30e8a76b37f9f2b7820361))
+- **pptx:** Respect Notes Master artwork visibility in PDF ([dd53bc5](https://github.com/ChristopherVR/ooxml/commit/dd53bc5dc467644925cc59401d64ddeceabdcdc1))
+- **pptx:** Guard the exact background image used by React previews ([77818cf](https://github.com/ChristopherVR/ooxml/commit/77818cf3a6dcfd8672555e73ff9e8c8f91991b7d))
+- **pptx:** Guard grouped and embedded-object preview images ([c49d9e7](https://github.com/ChristopherVR/ooxml/commit/c49d9e7edfc597d17288a7eb3188b8a2fa50dfed))
+- **pptx:** Keep local notes-page artwork separate ([a584c5f](https://github.com/ChristopherVR/ooxml/commit/a584c5f36e58938e4fb4cd046a203d05d468a89f))
+- **docx:** Honor JFIF density in resized picture bullets ([e6ee647](https://github.com/ChristopherVR/ooxml/commit/e6ee647227a488ab7e634e19fd57c584bc1be7fe))
+- **pptx:** Drop cleared table cell margins and direction on save ([36222a7](https://github.com/ChristopherVR/ooxml/commit/36222a74ac2da8aa1ce2709e05a630ed60173c58))
+- **pptx:** Drop removed table cell diagonals on save ([783ed68](https://github.com/ChristopherVR/ooxml/commit/783ed687d5c0ef2c0278819eb0f058511851b218))
+- **pptx:** Save a changed 1904 date system on a loaded chart ([c1cb89a](https://github.com/ChristopherVR/ooxml/commit/c1cb89a0261b12c0b3d9a5ed1180c720a4b831c0))
+- **pptx:** Include embedded notes-page pictures in PDF ([d0af1da](https://github.com/ChristopherVR/ooxml/commit/d0af1dab3676c4465ddbac49f94df498ac0b9e1f))
+- **docx:** Omit empty Word date field day periods ([a0541da](https://github.com/ChristopherVR/ooxml/commit/a0541dae614ad6a04dad28fbd82153c5097b8756))
+- **pptx:** Restrict embedded object actions to inline files ([9ac324b](https://github.com/ChristopherVR/ooxml/commit/9ac324b2421ac3c61ba82e451b1681b503b8cae6))
+- **drawingml:** Keep rectangular gradient images inline ([b3ec72b](https://github.com/ChristopherVR/ooxml/commit/b3ec72badc7f83bc3e51203a3d3f0d22af146007))
+- **pptx:** Round-trip group accessibility text ([bc16d2d](https://github.com/ChristopherVR/ooxml/commit/bc16d2d7873f3f69aa25bed422814a0e2b52a1b9))
+- **pptx:** Round-trip chart title italics ([9b49469](https://github.com/ChristopherVR/ooxml/commit/9b494695a9ae784b77e95c8e06b7509796b42b02))
+- **pptx:** Save edited table cell text anchors ([9906f34](https://github.com/ChristopherVR/ooxml/commit/9906f3499956d80cd885db303f07457795f9fe3c))
+- **pptx:** Retain explicit zero text column gaps ([9e44f30](https://github.com/ChristopherVR/ooxml/commit/9e44f3012607e76a2899574fc02f767beaa74697))
+- **pptx:** Retain instant authored fades ([b30aa0c](https://github.com/ChristopherVR/ooxml/commit/b30aa0c57cee7d755d8a6a01541e866a970b4adc))
+- **drawingml:** Write gradient numbers as numbers ([7830552](https://github.com/ChristopherVR/ooxml/commit/78305529ee14db2a02077a8f68224a15a65a04a9))
+- **core:** Keep finite number serialization internal ([70ebafe](https://github.com/ChristopherVR/ooxml/commit/70ebafefdda3fda9d9a766b9703fea5609e3d302))
+- **pptx:** Check vue autosave recovery after the load settles ([9dfacd9](https://github.com/ChristopherVR/ooxml/commit/9dfacd9222198ff3d026932075ff659be8c1597f))
+- **pptx:** Keep Angular paste in the active template layer ([ae9fff5](https://github.com/ChristopherVR/ooxml/commit/ae9fff5f18d2975b63fc584285c64afae210efb1))
+- **pptx:** Keep vanilla paste in the active template layer ([dc4737f](https://github.com/ChristopherVR/ooxml/commit/dc4737fe2a3431da5ae790272378c16def364047))
+- **pptx:** Align slide-backed gradient shapes to the stage ([20627e5](https://github.com/ChristopherVR/ooxml/commit/20627e54000229814ed9058457b2cee8088cb48c))
+
+### Performance
+
+- **pptx:** Read Math.imul once in the slide fingerprint hasher ([772dcf8](https://github.com/ChristopherVR/ooxml/commit/772dcf81412c90e993ee3550705143d1be1daf6a))
+- **automation:** List fields whose result spans blocks in linear time ([e53d184](https://github.com/ChristopherVR/ooxml/commit/e53d184bf9904ffd9858fdd7624be370de11e73c))
+- **opc:** Share word-at-a-time equality for media parts ([5f077b7](https://github.com/ChristopherVR/ooxml/commit/5f077b7045bd2d19af7bbc0965070df802ce0910))
+- **drawingml:** Read chart drawing shapes without the SmartArt engine ([93ad896](https://github.com/ChristopherVR/ooxml/commit/93ad8963ef464330353b625b3fa9f183e8ae2dd8))
+- **pdf:** Isolate JPEG metadata from PNG decoding ([ca452d9](https://github.com/ChristopherVR/ooxml/commit/ca452d95e063e8828c34be6b01c0abc7dbc7442f))
+- **opc:** Avoid a redundant raster Blob copy ([3d69328](https://github.com/ChristopherVR/ooxml/commit/3d693282a2ee317277896951630ed1d1acbe1be0))
+- **drawingml:** Reuse PNG scanline buffers ([e5b82a4](https://github.com/ChristopherVR/ooxml/commit/e5b82a4354e2bf69993f951bf1e0001d956bf5ab))
+
+### Testing
+
+- **pptx:** Verify layout ordering survives a slide master rename ([f775a64](https://github.com/ChristopherVR/ooxml/commit/f775a64ece14eb21ac00027a50abaef1e7a08b2a))
+- **pptx:** Follow the shared viewer changes in every binding ([11b28a0](https://github.com/ChristopherVR/ooxml/commit/11b28a03bd7f1e11c2cad954739cfa4d6d93eef1))
+- **pptx:** Assert PDF image bytes before decoding ([759059f](https://github.com/ChristopherVR/ooxml/commit/759059f5ddec41ad2ee41c7e60cee600c44b3e30))
+- **pptx:** Exercise a native embedded Excel workbook ([5b85eea](https://github.com/ChristopherVR/ooxml/commit/5b85eea7fca7a7cb92feea58bacb2e1f20742225))
+- **pptx:** Prove unknown elements and shape properties survive a save ([e44afc4](https://github.com/ChristopherVR/ooxml/commit/e44afc4df82de031b01695b5bc70ac018159171c))
+- **pptx:** Prove animation targets and triggers survive a save ([96b5f73](https://github.com/ChristopherVR/ooxml/commit/96b5f73519bdb5d0c40a0670a0b365cde14cfbd2))
+- **pptx:** Prove follow-text bullets and fills survive a save ([9fceca3](https://github.com/ChristopherVR/ooxml/commit/9fceca305ff4fcfaadd63bf8dd63d0057edb95b9))
+- **pptx:** Prove placeholders and show settings survive a save ([91a5f6f](https://github.com/ChristopherVR/ooxml/commit/91a5f6f0c2e62835089f375fcfcbfbe8c12e1dff))
+- **pptx:** Prove chart-space settings survive a chart edit ([9281eab](https://github.com/ChristopherVR/ooxml/commit/9281eab4e709e7549931bc1e170b0227dae790fc))
+- **pptx:** Prove 3D gap depth and SmartArt settings survive a save ([dfa0082](https://github.com/ChristopherVR/ooxml/commit/dfa0082f1dde38bcd1fb0e3aaab16944f92dee63))
+- **pptx:** Prove the last unassessed constructs survive a save ([baf70b4](https://github.com/ChristopherVR/ooxml/commit/baf70b437ced4a964caa088c5325f68a789badf3))
+- **pptx:** Add edit evidence for colour choices and rounded corners ([f7710b7](https://github.com/ChristopherVR/ooxml/commit/f7710b73f44e93c02aa7bb0da5defc3f67032038))
+- **pptx:** Add edit evidence for gradient shades ([a82540e](https://github.com/ChristopherVR/ooxml/commit/a82540e4c46eddfb8a1ae949bd07ff072925ac16))
+- **pptx:** Add edit evidence for push, triggers and layout ids ([0c56b48](https://github.com/ChristopherVR/ooxml/commit/0c56b48826ed92b1eafe9fd71bdf0aba4e8276de))
+- **pptx:** Assess placeholder edits as partial ([4fc806f](https://github.com/ChristopherVR/ooxml/commit/4fc806fcead46a9acbff5623a5094a555e92f0e7))
+- **pptx:** Assess picture tile and stretch edits as partial ([26f0707](https://github.com/ChristopherVR/ooxml/commit/26f0707e03a89dc9ec33a091327917a673dd856e))
+- **pptx:** Add edit evidence for table style diagonals and bevels ([edac68f](https://github.com/ChristopherVR/ooxml/commit/edac68f9e937e8533ade8b54c581e5fa79591d27))
+- **pptx:** Add edit evidence for preferRelativeResize ([04a885c](https://github.com/ChristopherVR/ooxml/commit/04a885cceba278bd9c4a0103f6ea1d93be62e9ce))
+
+### Styling
+
+- **drawingml:** Format the vml path tokenizer ([57003d6](https://github.com/ChristopherVR/ooxml/commit/57003d6b1318d073fd6a719913f7010e37e7ec25))
+
 ## 2026-12-11
 
 _Releases: pptx-react-viewer@5.13.0, pptx-vue-viewer@5.13.0, pptx-angular-viewer@5.13.0, pptx-svelte-viewer@5.13.0, pptx-vanilla-viewer@4.13.0_

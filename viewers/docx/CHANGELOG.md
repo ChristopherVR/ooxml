@@ -7,6 +7,15 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-13
+
+_Releases: docx-viewer-mcp@2.3.0, docx-react-viewer@2.7.0, docx-vue-viewer@2.7.0, docx-angular-viewer@2.7.0, docx-svelte-viewer@2.7.0, docx-solid-viewer@2.7.0, docx-vanilla-viewer@2.7.0_
+
+### Features
+
+- **automation:** List and remove word fields whose result spans blocks ([ae5d377](https://github.com/ChristopherVR/ooxml/commit/ae5d3779097d0116e9698a0a00a88ae7f1383af8))
+- **docx:** Draw one decoration box per line, or one block box ([06b0ae5](https://github.com/ChristopherVR/ooxml/commit/06b0ae545c9fd7868dd954cdabe20312a3dfb1d8))
+
 ## 2026-12-11
 
 _Releases: docx-react-viewer@2.6.0, docx-vue-viewer@2.6.0, docx-angular-viewer@2.6.0, docx-svelte-viewer@2.6.0, docx-solid-viewer@2.6.0, docx-vanilla-viewer@2.6.0_
