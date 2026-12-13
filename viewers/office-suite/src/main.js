@@ -275,9 +275,12 @@ async function open(id, origin, { focus = false } = {}) {
 			history.replaceState(null, '', hash);
 		}
 		renderTabs();
-		if (error?.name === 'AbortError') throw error;
-		const message =
-			'The editor could not open this document. Open it again from Home, or reload OOXML Office and retry.';
+		// The local read does not involve a picker: aborting it is an interrupted operation.
+		const readFailed = !existing && !doc;
+		if (!readFailed && error?.name === 'AbortError') throw error;
+		const message = readFailed
+			? 'Office could not read the saved file. Try opening it again from Home.'
+			: 'The editor could not open this document. Open it again from Home, or reload OOXML Office and retry.';
 		if (pendingOpen === request) notify(message);
 		throw new Error(message, { cause: error });
 	} finally {

@@ -28,6 +28,7 @@ Local profiles are organizational conveniences, not authentication or authorizat
 - Create blank documents, workbooks and presentations using the existing engines.
 - If a new file cannot be saved to the workspace, stay on the current screen and retry Create.
 - If Office cannot read or save a selected file, Office errors tells you to choose the file again. Office still imports the other selected files.
+- If opening a saved workspace file is interrupted, Office errors tells you to reopen it from Home without removing the file.
 - If Office cannot save a favourite, the star stays unchanged and Office errors tells you to try the star again.
 - Version history keeps download errors in the dialog, including an interrupted local storage read. Retry downloads the same earlier version without changing the current document.
 - Share a local document reference in Teams, reopen it in its existing editor and return to the captured channel. Local channel links point to the same saved document. Download actions are intercepted by the host so they return file bytes, not the launcher HTML. Pinned file tabs use the same opening contract.

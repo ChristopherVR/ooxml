@@ -610,6 +610,41 @@ test('an editor startup failure leaves the previous document usable and allows r
 	);
 });
 
+test('an interrupted workspace file read is visible and the same file can be reopened', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	const tab = page.getByRole('tab', { name: /Accessible report\.docx/u });
+	await page.getByRole('button', { name: 'Close Accessible report.docx', exact: true }).click();
+	const file = page.locator('button.file-name').filter({ hasText: 'Accessible report.docx' });
+	await expect(file).toBeVisible();
+	await page.evaluate(() => {
+		const get = IDBObjectStore.prototype.get;
+		IDBObjectStore.prototype.get = function (key) {
+			if (this.name !== 'documents' || this.transaction.mode !== 'readonly')
+				return get.call(this, key);
+			IDBObjectStore.prototype.get = get;
+			const request = get.call(this, key);
+			this.transaction.abort();
+			return request;
+		};
+	});
+
+	await file.click();
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'Office could not read the saved file. Try opening it again from Home.',
+	);
+	await expect(file).toBeVisible();
+	await expect(tab).toHaveCount(0);
+	await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+
+	await file.click();
+	await expect(page.locator('docx-editor')).toBeVisible();
+	await expect(tab).toHaveAttribute('aria-selected', 'true');
+	await expect(errors).toBeHidden();
+});
+
 test('a file removed after a connected-folder search tells the user how to refresh', async ({
 	page,
 }) => {
