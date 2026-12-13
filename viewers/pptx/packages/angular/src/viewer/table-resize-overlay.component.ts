@@ -95,6 +95,7 @@ interface DragState {
 export class TableResizeOverlayComponent {
 	/** Column widths as proportions summing to ~1. */
 	readonly columnWidths = input.required<number[]>();
+	readonly rtl = input(false);
 	/** Whether the resize handles are active. */
 	readonly editable = input<boolean>(false);
 	/** The table's rows, for the merges that interrupt a boundary. */
@@ -109,7 +110,9 @@ export class TableResizeOverlayComponent {
 	private readonly injector = inject(Injector);
 
 	/** Cumulative internal column-boundary positions as percentages (0-100). */
-	readonly colBoundaries = computed<number[]>(() => computeColumnBoundaries(this.columnWidths()));
+	readonly colBoundaries = computed<number[]>(() =>
+		computeColumnBoundaries(this.columnWidths(), this.rtl()),
+	);
 
 	/** Measured internal row-boundary offsets (px from the table top). */
 	readonly rowBounds = signal<number[]>([]);
@@ -132,7 +135,7 @@ export class TableResizeOverlayComponent {
 
 	/** The real-edge segments of row boundary `index`, as percentages of the width. */
 	rowSegments(index: number): TableRowHandleSegment[] {
-		return rowHandleSegments(this.crossings().rows[index] ?? [], this.columnWidths());
+		return rowHandleSegments(this.crossings().rows[index] ?? [], this.columnWidths(), this.rtl());
 	}
 
 	private drag: DragState | null = null;
@@ -258,7 +261,7 @@ export class TableResizeOverlayComponent {
 			const width = rect?.width ?? 1;
 			const deltaProp = (event.clientX - drag.startPos) / width;
 			this.resizeColumns.emit(
-				computeResizedColumnWidths(drag.initialWidths, drag.index, deltaProp),
+				computeResizedColumnWidths(drag.initialWidths, drag.index, deltaProp, this.rtl()),
 			);
 		} else if (event.clientY !== drag.startPos && drag.type === 'row') {
 			const deltaY = event.clientY - drag.startPos;

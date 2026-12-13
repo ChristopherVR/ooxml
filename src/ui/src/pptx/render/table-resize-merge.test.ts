@@ -64,6 +64,16 @@ describe('boundary segments', () => {
 		]);
 	});
 
+	it('excludes the visually right-hand merged cell from RTL row handles and hit-tests', () => {
+		const widths = [0.25, 0.25, 0.5];
+		const crossings = computeTableMergeCrossings(merged, 3);
+		expect(rowHandleSegments(crossings.rows[0], widths, true)).toStrictEqual([
+			{ leftPct: 0, widthPct: 75 },
+		]);
+		expect(isRowBoundaryMergedAt(crossings, 0, widths, 0.9, true)).toBe(true);
+		expect(isRowBoundaryMergedAt(crossings, 0, widths, 0.2, true)).toBe(false);
+	});
+
 	it('positions column handles by measured row boundaries', () => {
 		expect(columnHandleSegments([false, false, true], [30, 60], 100)).toStrictEqual([
 			{ top: 0, height: 60 },

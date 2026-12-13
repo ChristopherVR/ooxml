@@ -219,6 +219,7 @@ export class TableRendererComponent {
 
 	/** Column widths (0-1 fractions) for the resize overlay. */
 	readonly columnWidths = computed<number[]>(() => this.tableData()?.columnWidths ?? []);
+	readonly rtl = computed(() => this.tableData()?.rtl === true);
 
 	/** The table's rows, so the resize overlay skips boundaries inside merged cells. */
 	readonly tableRows = computed<PptxTableRow[]>(() => this.tableData()?.rows ?? []);

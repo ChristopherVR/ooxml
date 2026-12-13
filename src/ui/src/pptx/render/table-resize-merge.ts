@@ -94,6 +94,7 @@ export function openBoundaryRuns(crossed: readonly boolean[]): TableBoundaryRun[
 export function rowHandleSegments(
 	crossed: readonly boolean[],
 	columnWidths: readonly number[],
+	rtl = false,
 ): TableRowHandleSegment[] {
 	const total = columnWidths.reduce((sum, width) => sum + width, 0) || 1;
 	const offset = (index: number): number =>
@@ -101,8 +102,9 @@ export function rowHandleSegments(
 	// A column `crossed` does not cover (no merge information) counts as an edge.
 	const edges = columnWidths.map((_, i) => crossed[i] === true);
 	return openBoundaryRuns(edges).map(({ start, end }) => {
-		const leftPct = offset(start);
-		return { leftPct, widthPct: offset(end + 1) - leftPct };
+		const leading = offset(start);
+		const trailing = offset(end + 1);
+		return { leftPct: rtl ? 100 - trailing : leading, widthPct: trailing - leading };
 	});
 }
 
@@ -149,8 +151,10 @@ export function isRowBoundaryMergedAt(
 	boundary: number,
 	columnWidths: readonly number[],
 	xFraction: number,
+	rtl = false,
 ): boolean {
-	return crossings.rows[boundary]?.[columnIndexAtFraction(columnWidths, xFraction)] === true;
+	const logicalX = rtl ? 1 - xFraction : xFraction;
+	return crossings.rows[boundary]?.[columnIndexAtFraction(columnWidths, logicalX)] === true;
 }
 
 /** Whether a press at `offset` (same units as `rowBounds`) on column boundary `boundary` falls inside a merge. */

@@ -44,6 +44,21 @@ describe('computeColumnBoundaries', () => {
 	});
 });
 
+describe('right-to-left column boundaries', () => {
+	it('keeps each logical boundary index at its mirrored physical position', () => {
+		expect(computeColumnBoundaries([0.2, 0.35, 0.45], true)[0]).toBeCloseTo(80);
+		expect(computeColumnBoundaries([0.2, 0.35, 0.45], true)[1]).toBeCloseTo(45);
+	});
+
+	it('moves the logical boundary right when its handle is dragged right', () => {
+		const widths = computeResizedColumnWidths([0.2, 0.35, 0.45], 0, 0.08, true);
+		expect(widths[0]).toBeCloseTo(0.12);
+		expect(widths[1]).toBeCloseTo(0.43);
+		expect(widths[2]).toBeCloseTo(0.45);
+		expect(computeColumnBoundaries(widths, true)[0]).toBeCloseTo(88);
+	});
+});
+
 describe('computeResizedColumnWidths', () => {
 	it('shifts width from one column to its neighbour and keeps the sum at 1', () => {
 		const result = computeResizedColumnWidths([0.5, 0.5], 0, 0.1);

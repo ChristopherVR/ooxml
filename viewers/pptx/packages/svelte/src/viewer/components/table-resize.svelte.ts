@@ -89,7 +89,7 @@ export class TableResizeController {
 	/** Recompute both boundary arrays: columns from proportions, rows from the mounted `<tr>` heights. */
 	measure(): void {
 		const data = this.#tableData();
-		this.colBoundaries = data ? computeColumnBoundaries(data.columnWidths) : [];
+		this.colBoundaries = data ? computeColumnBoundaries(data.columnWidths, data.rtl) : [];
 		this.crossings = computeTableMergeCrossings(data?.rows ?? [], data?.columnWidths.length ?? 0);
 		const table = this.#root()?.querySelector<HTMLElement>('table');
 		this.rowBounds = table ? measureRowBoundaries(table) : [];
@@ -107,10 +107,8 @@ export class TableResizeController {
 
 	/** The real-edge segments of row boundary `index`, as percentages of the width. */
 	rowSegments(index: number): TableRowHandleSegment[] {
-		return rowHandleSegments(
-			this.crossings.rows[index] ?? [],
-			this.#tableData()?.columnWidths ?? [],
-		);
+		const data = this.#tableData();
+		return rowHandleSegments(this.crossings.rows[index] ?? [], data?.columnWidths ?? [], data?.rtl);
 	}
 
 	/** Proximity-based drag initiation: hit-test a press against the measured boundaries. */
@@ -144,7 +142,13 @@ export class TableResizeController {
 		for (let i = 0; i < this.rowBounds.length; i++) {
 			if (
 				Math.abs(localY - this.rowBounds[i] * scaleY) <= HANDLE_ZONE &&
-				!isRowBoundaryMergedAt(this.crossings, i, data.columnWidths, localX / (rect.width || 1))
+				!isRowBoundaryMergedAt(
+					this.crossings,
+					i,
+					data.columnWidths,
+					localX / (rect.width || 1),
+					data.rtl,
+				)
 			) {
 				const tr = root.querySelectorAll<HTMLElement>('table tbody > tr')[i];
 				this.#begin(event, {
@@ -193,7 +197,12 @@ export class TableResizeController {
 			const rect = this.#root()?.getBoundingClientRect();
 			const deltaProp = (event.clientX - active.startPos) / (rect?.width || 1);
 			this.#commitColumns(
-				computeResizedColumnWidths(active.initialWidths, active.index, deltaProp),
+				computeResizedColumnWidths(
+					active.initialWidths,
+					active.index,
+					deltaProp,
+					this.#tableData()?.rtl,
+				),
 			);
 		} else if (event.clientY !== active.startPos && active.type === 'row') {
 			const deltaY = event.clientY - active.startPos;

@@ -34,7 +34,10 @@ describe('table resize release', () => {
 });
 
 describe('table resize handles around merged cells', () => {
-	it('draws no row handle over a vertically merged cell', () => {
+	it.each([
+		[false, 25],
+		[true, 0],
+	] as const)('excludes a merged cell from row handles (RTL %s)', (rtl, leftPct) => {
 		const overlay = Object.create(
 			TableResizeOverlayComponent.prototype,
 		) as TableResizeOverlayComponent;
@@ -44,11 +47,12 @@ describe('table resize handles around merged cells', () => {
 		];
 		Object.assign(overlay, {
 			columnWidths: () => [0.25, 0.75],
+			rtl: () => rtl,
 			rowBounds: () => [40],
 			tableHeight: () => 80,
 			crossings: () => computeTableMergeCrossings(rows, 2),
 		});
-		expect(overlay.rowSegments(0)).toStrictEqual([{ leftPct: 25, widthPct: 75 }]);
+		expect(overlay.rowSegments(0)).toStrictEqual([{ leftPct, widthPct: 75 }]);
 		expect(overlay.colSegments(0)).toStrictEqual([{ top: 0, height: 80 }]);
 	});
 });

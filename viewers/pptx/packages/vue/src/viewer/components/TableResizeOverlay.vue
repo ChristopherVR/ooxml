@@ -29,6 +29,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 const props = defineProps<{
 	/** Column widths as proportions summing to ~1. */
 	columnWidths: number[];
+	rtl?: boolean | undefined;
 	/** The table's rows, for the merges that interrupt a boundary. */
 	rows?: readonly PptxTableRow[];
 	/** When false the overlay renders only the slotted table (no handles). */
@@ -59,7 +60,9 @@ interface DragState {
 let drag: DragState | null = null;
 
 /** Cumulative left-edge percentages of the internal column boundaries. */
-const colBoundaries = computed<number[]>(() => computeColumnBoundaries(props.columnWidths));
+const colBoundaries = computed<number[]>(() =>
+	computeColumnBoundaries(props.columnWidths, props.rtl),
+);
 
 /** Where merged cells interrupt the internal boundaries. */
 const crossings = computed(() =>
@@ -92,7 +95,7 @@ function measureRows(): void {
 
 // Re-measure whenever the widths change (a proxy for content/layout changes).
 watch(
-	() => [props.columnWidths, props.rows, props.editable] as const,
+	() => [props.columnWidths, props.rows, props.editable, props.rtl] as const,
 	() => {
 		void nextTick(measureRows);
 	},
@@ -117,7 +120,10 @@ function onMouseUp(event: MouseEvent): void {
 	const rect = container.getBoundingClientRect();
 	if (event.clientX !== drag.startPos && drag.type === 'col' && drag.initialWidths) {
 		const deltaProp = (event.clientX - drag.startPos) / rect.width;
-		emit('resizeColumns', computeResizedColumnWidths(drag.initialWidths, drag.index, deltaProp));
+		emit(
+			'resizeColumns',
+			computeResizedColumnWidths(drag.initialWidths, drag.index, deltaProp, props.rtl),
+		);
 	} else if (event.clientY !== drag.startPos && drag.type === 'row') {
 		const deltaY = event.clientY - drag.startPos;
 		emit(
@@ -179,7 +185,13 @@ function onContainerMouseDown(event: MouseEvent): void {
 	for (let i = 0; i < rowBounds.value.length; i++) {
 		if (
 			Math.abs(localY - rowBounds.value[i] * scaleY) <= HANDLE_ZONE &&
-			!isRowBoundaryMergedAt(crossings.value, i, props.columnWidths, localX / (rect.width || 1))
+			!isRowBoundaryMergedAt(
+				crossings.value,
+				i,
+				props.columnWidths,
+				localX / (rect.width || 1),
+				props.rtl,
+			)
 		) {
 			event.preventDefault();
 			event.stopPropagation();
@@ -247,7 +259,7 @@ onBeforeUnmount(() => {
 				:style="{ top: `${topPx - 3}px` }"
 			>
 				<div
-					v-for="segment in rowHandleSegments(crossings.rows[i] ?? [], columnWidths)"
+					v-for="segment in rowHandleSegments(crossings.rows[i] ?? [], columnWidths, rtl)"
 					:key="segment.leftPct"
 					class="pptx-vue-table-resize__segment group absolute bottom-0 top-0 cursor-row-resize"
 					:style="{ left: `${segment.leftPct}%`, width: `${segment.widthPct}%` }"

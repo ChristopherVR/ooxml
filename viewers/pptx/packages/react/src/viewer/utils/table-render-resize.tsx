@@ -18,6 +18,7 @@ import React, { useRef, useEffect, useMemo, useLayoutEffect, useState, useCallba
 export function TableResizeOverlay({
 	children,
 	columnWidths,
+	rtl,
 	rows,
 	editable,
 	onResizeColumns,
@@ -26,6 +27,7 @@ export function TableResizeOverlay({
 	children: React.ReactNode;
 	/** Column widths as proportions summing to ~1 */
 	columnWidths: number[];
+	rtl?: boolean | undefined;
 	/** The table's rows, for the merges that interrupt a boundary. */
 	rows?: readonly PptxTableRow[];
 	editable: boolean;
@@ -47,7 +49,10 @@ export function TableResizeOverlay({
 	} | null>(null);
 
 	// Column boundary positions (cumulative percentages)
-	const colBoundaries = useMemo(() => computeColumnBoundaries(columnWidths), [columnWidths]);
+	const colBoundaries = useMemo(
+		() => computeColumnBoundaries(columnWidths, rtl),
+		[columnWidths, rtl],
+	);
 	const crossings = useMemo(
 		() => computeTableMergeCrossings(rows ?? [], columnWidths.length),
 		[rows, columnWidths.length],
@@ -115,7 +120,7 @@ export function TableResizeOverlay({
 				onResizeColumns
 			) {
 				const deltaProp = (e.clientX - drag.startPos) / rect.width;
-				onResizeColumns(computeResizedColumnWidths(drag.initialWidths, drag.index, deltaProp));
+				onResizeColumns(computeResizedColumnWidths(drag.initialWidths, drag.index, deltaProp, rtl));
 			} else if (e.clientY !== drag.startPos && drag.type === 'row' && onResizeRow) {
 				const deltaY = e.clientY - drag.startPos;
 				const newHeight = computeResizedRowHeight(
@@ -138,7 +143,7 @@ export function TableResizeOverlay({
 			document.removeEventListener('mousemove', handleMouseMove);
 			document.removeEventListener('mouseup', handleMouseUp);
 		};
-	}, [onResizeColumns, onResizeRow]);
+	}, [onResizeColumns, onResizeRow, rtl]);
 
 	if (!editable) {
 		return children;
@@ -210,16 +215,18 @@ export function TableResizeOverlay({
 					className='absolute left-0 right-0 h-[6px] z-10 pointer-events-none'
 					style={{ top: `${topPx - 3}px` }}
 				>
-					{rowHandleSegments(crossings.rows[i] ?? [], columnWidths).map(({ leftPct, widthPct }) => (
-						<div
-							key={leftPct}
-							className='absolute top-0 bottom-0 cursor-row-resize pointer-events-auto group'
-							style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-							onMouseDown={(e) => startRowDrag(e, i)}
-						>
-							<div className='h-px w-full my-auto bg-transparent group-hover:bg-blue-400/60 transition-colors' />
-						</div>
-					))}
+					{rowHandleSegments(crossings.rows[i] ?? [], columnWidths, rtl).map(
+						({ leftPct, widthPct }) => (
+							<div
+								key={leftPct}
+								className='absolute top-0 bottom-0 cursor-row-resize pointer-events-auto group'
+								style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+								onMouseDown={(e) => startRowDrag(e, i)}
+							>
+								<div className='h-px w-full my-auto bg-transparent group-hover:bg-blue-400/60 transition-colors' />
+							</div>
+						),
+					)}
 				</div>
 			))}
 		</div>

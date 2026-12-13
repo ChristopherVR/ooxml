@@ -46,14 +46,16 @@ export function getTableResizeScale(renderedSize: number, layoutSize: number): n
  * boundaries, i.e. one entry between each adjacent pair of columns. The leading
  * edge (0%) and trailing edge (100%) are omitted since they are not draggable.
  *
+ * Boundaries stay in logical column order, including when displayed right to left.
  * @param columnWidths Column widths as proportions summing to ~1.
+ * @param rtl Whether the first logical column is on the right.
  */
-export function computeColumnBoundaries(columnWidths: number[]): number[] {
+export function computeColumnBoundaries(columnWidths: number[], rtl = false): number[] {
 	const result: number[] = [];
 	let cumulative = 0;
 	for (let i = 0; i < columnWidths.length - 1; i++) {
 		cumulative += columnWidths[i];
-		result.push(cumulative * 100);
+		result.push((rtl ? 1 - cumulative : cumulative) * 100);
 	}
 	return result;
 }
@@ -64,7 +66,7 @@ export function computeColumnBoundaries(columnWidths: number[]): number[] {
  * `dragDeltaPx / tableWidthPx`). Both columns are clamped to
  * {@link MIN_COLUMN_PROPORTION}, then the whole array is renormalised so it
  * sums to 1. Returns the original array unchanged when `index` has no
- * right-hand neighbour.
+ * next logical column. For RTL a physical rightward drag shrinks the preceding logical column.
  *
  * @param initialWidths Column widths as proportions summing to ~1.
  */
@@ -72,16 +74,15 @@ export function computeResizedColumnWidths(
 	initialWidths: number[],
 	index: number,
 	deltaProportion: number,
+	rtl = false,
 ): number[] {
 	if (index < 0 || index + 1 >= initialWidths.length) {
 		return initialWidths;
 	}
+	const delta = rtl ? -deltaProportion : deltaProportion;
 	const newWidths = [...initialWidths];
-	newWidths[index] = Math.max(MIN_COLUMN_PROPORTION, initialWidths[index] + deltaProportion);
-	newWidths[index + 1] = Math.max(
-		MIN_COLUMN_PROPORTION,
-		initialWidths[index + 1] - deltaProportion,
-	);
+	newWidths[index] = Math.max(MIN_COLUMN_PROPORTION, initialWidths[index] + delta);
+	newWidths[index + 1] = Math.max(MIN_COLUMN_PROPORTION, initialWidths[index + 1] - delta);
 	const sum = newWidths.reduce((a, b) => a + b, 0);
 	if (sum <= 0) {
 		return initialWidths;

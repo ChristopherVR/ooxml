@@ -76,6 +76,7 @@ export function renderTableFromTableData(
 	return (
 		<TableResizeOverlay
 			columnWidths={tableData.columnWidths}
+			rtl={tableData.rtl}
 			rows={tableData.rows}
 			editable={isEditable}
 			onResizeColumns={options?.onResizeColumns}

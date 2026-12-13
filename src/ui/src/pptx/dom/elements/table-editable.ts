@@ -62,6 +62,7 @@ export function enableTableResize(
 	if (!tableData || (!context.onTableResizeColumns && !context.onTableResizeRow)) {
 		return;
 	}
+	const rtl = tableData.rtl;
 	const doc = container.ownerDocument;
 	const win = doc.defaultView;
 	if (!win) {
@@ -79,7 +80,7 @@ export function enableTableResize(
 		const rowBounds = measureRowBoundaries(table);
 		// One boundary element per line, holding a segment per real edge, so a
 		// line inside a merged cell is neither drawn nor offered as a handle.
-		colHandles = computeColumnBoundaries(tableData!.columnWidths).map((leftPct, i) => {
+		colHandles = computeColumnBoundaries(tableData!.columnWidths, rtl).map((leftPct, i) => {
 			const handle = createEl(doc, 'div', 'pptxv-table-resize-col', {
 				position: 'absolute',
 				top: '0',
@@ -119,7 +120,7 @@ export function enableTableResize(
 				zIndex: '10',
 				pointerEvents: 'none',
 			});
-			const segments = rowHandleSegments(crossings.rows[i] ?? [], tableData!.columnWidths);
+			const segments = rowHandleSegments(crossings.rows[i] ?? [], tableData!.columnWidths, rtl);
 			for (const { leftPct, widthPct } of segments) {
 				handle.appendChild(
 					createEl(doc, 'div', 'pptxv-table-resize-segment', {
@@ -172,7 +173,7 @@ export function enableTableResize(
 			const deltaProp = (event.clientX - active.startPos) / (rect.width || 1);
 			context.onTableResizeColumns?.(
 				element,
-				computeResizedColumnWidths(active.initialWidths, active.index, deltaProp),
+				computeResizedColumnWidths(active.initialWidths, active.index, deltaProp, rtl),
 			);
 		} else if (event.clientY !== active.startPos && active.type === 'row') {
 			const deltaY = event.clientY - active.startPos;
@@ -193,7 +194,7 @@ export function enableTableResize(
 
 		const crossings = computeTableMergeCrossings(tableData!.rows, tableData!.columnWidths.length);
 		const rowBounds = measureRowBoundaries(table);
-		const colBoundaries = computeColumnBoundaries(tableData!.columnWidths);
+		const colBoundaries = computeColumnBoundaries(tableData!.columnWidths, rtl);
 		for (let i = 0; i < colBoundaries.length; i++) {
 			const boundaryX = (colBoundaries[i] / 100) * rect.width;
 			if (
@@ -221,7 +222,13 @@ export function enableTableResize(
 		for (let i = 0; i < rowBounds.length; i++) {
 			if (
 				Math.abs(localY - rowBounds[i] * scaleY) <= HANDLE_ZONE &&
-				!isRowBoundaryMergedAt(crossings, i, tableData!.columnWidths, localX / (rect.width || 1))
+				!isRowBoundaryMergedAt(
+					crossings,
+					i,
+					tableData!.columnWidths,
+					localX / (rect.width || 1),
+					rtl,
+				)
 			) {
 				event.preventDefault();
 				event.stopPropagation();

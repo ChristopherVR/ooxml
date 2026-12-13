@@ -536,6 +536,7 @@ onBeforeUnmount(() => {
 		<component :is="'style'" v-if="textStyleOverrideCss">{{ textStyleOverrideCss }}</component>
 		<TableResizeOverlay
 			:column-widths="tableData.columnWidths"
+			:rtl="tableData.rtl"
 			:rows="tableData.rows"
 			:editable="editingEnabled"
 			@resize-columns="onResizeColumns"
