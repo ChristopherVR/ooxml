@@ -79,7 +79,7 @@ export function warningsFor(index: WordElementIndex): string[] {
 		],
 		[
 			['ffData'],
-			'Legacy form fields support filling, toggling and picking. Common formats and simple calculations update on field exit. Unsupported formulas keep their saved results. Entry and exit macros do not run.',
+			'Legacy form fields (text, check box and drop-down) are filled, toggled and picked. Common formats and simple calculations update on field exit. Unsupported formulas keep their saved results. Entry and exit macros do not run.',
 		],
 	];
 	for (const [names, message] of features) if (hasAny(index, names)) warnings.push(message);
