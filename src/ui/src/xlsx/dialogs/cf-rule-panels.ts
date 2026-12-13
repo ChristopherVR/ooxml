@@ -37,7 +37,19 @@ const TEXT_OPS = [
 	['endsWith', 'ending with'],
 ] as const;
 
-export function containsPanel(ctx: EditorContext): RulePanel {
+/** Cell contents rules; a formula operand's relative references are measured from `base`. */
+export function containsPanel(
+	ctx: EditorContext,
+	base: CellAddress = { row: 0, col: 0 },
+): RulePanel {
+	const shown = (formula: string | undefined): string => {
+		const value = operandText(formula);
+		return value.startsWith('=') && formula !== undefined
+			? formulaShown(ctx, formula, base)
+			: value;
+	};
+	const typed = (text: string): string =>
+		text.trim().startsWith('=') ? formulaTyped(ctx, text, base) : operand(text);
 	const what = select(
 		ctx,
 		[
@@ -93,8 +105,8 @@ export function containsPanel(ctx: EditorContext): RulePanel {
 			if (rule.type === 'cellIs') {
 				what.value = 'cellIs';
 				op.value = rule.operator;
-				v1.value = operandText(rule.formulas[0]);
-				v2.value = operandText(rule.formulas[1]);
+				v1.value = shown(rule.formulas[0]);
+				v2.value = shown(rule.formulas[1]);
 			} else if (
 				rule.type === 'containsText' ||
 				rule.type === 'notContainsText' ||
@@ -116,7 +128,7 @@ export function containsPanel(ctx: EditorContext): RulePanel {
 				const two = op.value === 'between' || op.value === 'notBetween';
 				if (!v1.value.trim()) return { error: 'Enter a value.', control: v1 };
 				if (two && !v2.value.trim()) return { error: 'Enter a value.', control: v2 };
-				const formulas = two ? [operand(v1.value), operand(v2.value)] : [operand(v1.value)];
+				const formulas = two ? [typed(v1.value), typed(v2.value)] : [typed(v1.value)];
 				return {
 					type: 'cellIs',
 					operator: op.value as ConditionalOperator,

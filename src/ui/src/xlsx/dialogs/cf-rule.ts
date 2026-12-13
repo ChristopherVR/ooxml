@@ -59,13 +59,14 @@ export function editRuleDialog(
 	initial?: RuleEdit,
 ): Promise<RuleEdit | undefined> {
 	const ranges = initial?.ranges ?? target(ctx)?.ranges ?? [];
+	const anchor = rangesAnchor(ranges);
 	const panels: Record<Kind, RulePanel> = {
 		values: valuesPanel(ctx),
-		contains: containsPanel(ctx),
+		contains: containsPanel(ctx, anchor),
 		top: topPanel(ctx),
 		average: averagePanel(ctx),
 		unique: uniquePanel(ctx),
-		formula: formulaPanel(ctx, rangesAnchor(ranges)),
+		formula: formulaPanel(ctx, anchor),
 	};
 	let style: DifferentialStyle =
 		initial && hasStyle(initial.rule) ? structuredClone(initial.rule.style) : {};

@@ -73,3 +73,25 @@ describe('dialogs in R1C1 reference style', () => {
 		expect(inputByLabel(dialogEl(ctx, 'data-validation'), 'Formula:').value).toBe('=RC[1]>0');
 	});
 });
+
+describe('cell value rules in R1C1', () => {
+	it('shows and reads a formula operand, leaving numbers and text alone', async () => {
+		const ctx = setup('B2:B9');
+		ctx.session()!.addConditionalFormat(0, {
+			ranges: [{ start: { row: 1, col: 1 }, end: { row: 8, col: 1 } }],
+			rules: [
+				{ type: 'cellIs', operator: 'between', formulas: ['$A$1', '5'], style: {}, priority: 1 },
+			],
+		});
+		const result = ctx.dialogs.open('cf-rule', { format: 0, rule: 0 });
+		const dialog = dialogEl(ctx, 'cf-rule');
+		expect(inputByLabel(dialog, 'Value').value).toBe('=R1C1');
+		expect(inputByLabel(dialog, 'and').value).toBe('5');
+		setValue(inputByLabel(dialog, 'Value'), '=RC[-1]');
+		clickButton(dialog, 'OK');
+		await result;
+		expect(ctx.workbook()!.sheets[0]!.conditionalFormats[0]!.rules[0]).toMatchObject({
+			formulas: ['A2', '5'],
+		});
+	});
+});
