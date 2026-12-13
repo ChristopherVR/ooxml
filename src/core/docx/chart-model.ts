@@ -11,6 +11,7 @@ import type {
 	ChartStyleDefinition,
 	ChartSummary,
 } from '../chart/index';
+import type { ChartUserShapeAnchor } from '../chart/user-shapes';
 import { chartIssuesLostOnWrite } from '../chart/lost-on-write';
 import { resolvePartPath } from '../opc/index';
 import type { ThemeColorScheme } from '../drawingml/theme-model';
@@ -61,6 +62,8 @@ export interface DocxChart {
 	colorPalette?: number;
 	/** The chart title text, when the chart shows one. */
 	title?: string;
+	/** Shapes drawn over the chart (its `c:userShapes` drawing part), when it has any. */
+	userShapes?: ChartUserShapeAnchor[];
 	/** The embedded workbook part holding the chart data (`c:externalData`), when it is in the package. */
 	workbookPartName?: string;
 	/** What this model does and does not provide. */

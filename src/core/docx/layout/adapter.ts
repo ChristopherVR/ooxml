@@ -42,7 +42,7 @@ import { listTabClears } from '../list-tab-clears';
 import { shapePaint } from './shape-paint';
 import type { TextBoxLayouts } from './text-box-layout';
 import { DEFAULT_FONT_SIZE_PT, NO_TWIPS, ptToPx } from './units';
-import { paintDocxChart } from '../chart-engine';
+import { chartPaint } from './chart-paint-overlay';
 import { inkPaint } from './ink-paint';
 import { smartArtPaint } from './smartart-paint';
 import { drawingPictureShadow } from '../shape-svg';
@@ -667,19 +667,13 @@ export function adaptDocumentModel(
 							...(image.inlineEffectExtentPx
 								? { inlineEffectExtentPx: image.inlineEffectExtentPx }
 								: {}),
-							...(image.chart
-								? {
-										chart: paintDocxChart(
-											image.chart,
-											image.widthPx,
-											image.heightPx,
-											theme,
-											image.altText,
-											options.chartMeasurer,
-											options.shortDateFormat,
-										),
-									}
-								: {}),
+							...chartPaint(
+								image,
+								theme,
+								textBoxes,
+								options.shortDateFormat,
+								options.chartMeasurer,
+							),
 							...(image.shape
 								? shapePaint(
 										image,

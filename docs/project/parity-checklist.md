@@ -241,8 +241,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       period, forecasts, equation and R-squared, Add trendline) and error bars (amount, direction,
       end caps and custom values) in all five bindings; custom error amounts are literal values
       (PowerPoint's model keeps no custom range).
-- [ ] **P2** `c:userShapes` (shapes over a chart) is parsed but not drawn by the shared chart
-      painter; PowerPoint projects them over the chart instead.
+- [ ] **P2** `c:userShapes` (shapes over a chart) is not drawn on Excel's sheet or in its PDF
+      export. PowerPoint projects them over the chart, and Word draws them (below).
+- [x] **P2** Word draws the shapes over a chart (`c:userShapes`) in Print Layout and the PDF
+      export: the chart drawing part is read through the shared reader (`chart/user-shapes.ts`,
+      the SmartArt drawing reader with the `cdr` namespace), each anchor is resolved for the chart's
+      drawn size, and the shapes are painted on top of the chart by the Word shape painter with
+      their text laid out as text boxes (2026-12-13). Evidence: `chart/user-shapes.test.ts`,
+      `docx/chart-user-shapes.test.ts`.
 - [x] **P2** Equation ownership audited: all 11 non-test `latex-*` and `omml-*` modules in
       `src/ui/src/pptx/render` are re-export facades over `ooxml-core/math`; none contains duplicate
       conversion logic. The shared math suite and four facade regression files pass (192 and
@@ -2575,11 +2581,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       one, in the editor, from the approximate layout of its nodes) as shapes with real, selectable
       text (`docx/diagram-shapes.test.ts`).
 - [ ] **P2** Drawings still shown as a labelled placeholder: a chart whose part is missing or has no
-      chart group and unknown graphics. Chart `c:userShapes`
-      drawings are saved but not drawn, and in Print
-      Layout and the PDF export SmartArt gradient fills take their first colour, 3-D is drawn flat
-      and picture fills are left out; a headless export draws SmartArt without a saved layout as its
-      frame (`docx/placeholder-drawing.ts`, `docx/diagram-paint.ts`).
+      chart group and unknown graphics. In Print Layout and the PDF export SmartArt gradient fills
+      take their first colour, 3-D is drawn flat and picture fills are left out; a headless export
+      draws SmartArt without a saved layout as its frame (`docx/placeholder-drawing.ts`,
+      `docx/diagram-paint.ts`).
 - [x] **P2** Standard area charts use Word's automatic nonzero value-axis bounds when all the data
       values sit in the farthest sixth of the range from zero. Word exports of `tdf130380.docx` and
       variants verify the threshold and the positive and negative bounds.

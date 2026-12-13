@@ -10,6 +10,7 @@ import { chartSpacePictureSources } from '../chart/picture-parts';
 import { chartPointBudget, type ChartPointBudget } from '../chart/point-limit';
 import { parseChartSpace } from '../chart/parse-space';
 import { readChartFormatting } from '../chart/read-formatting';
+import { parseChartUserShapes } from '../chart/user-shapes';
 import { chartExSummaryFromModel } from '../chart/render/summary-from-chartex';
 import { parseXml } from '../xml/index';
 import { parseRelationships, relationshipsPartFor, resolvePartPath } from '../opc/index';
@@ -90,6 +91,21 @@ export async function resolveChartPart(
 			colorsRel && (await readText(resolvePartPath(chart.partName, colorsRel.target)));
 		const palette = colorsXml ? chartColorStyleId(colorsXml) : undefined;
 		if (palette !== undefined) chart.colorPalette = palette;
+		const shapesRel = chartSpace.userShapesRelId ? rels.get(chartSpace.userShapesRelId) : undefined;
+		if (shapesRel && shapesRel.mode !== 'External') {
+			const drawingPart = resolvePartPath(chart.partName, shapesRel.target);
+			const drawingXml = await readText(drawingPart);
+			try {
+				const read = drawingXml ? parseChartUserShapes(drawingXml, drawingPart) : undefined;
+				if (read?.anchors.length) chart.userShapes = read.anchors;
+				if (read) chart.issues.push(...read.issues);
+			} catch {
+				chart.issues.push({
+					code: 'CHART_DRAWING_UNREADABLE',
+					message: `The shapes over the chart (${drawingPart}) could not be read; the part is kept.`,
+				});
+			}
+		}
 		if (readBytes) {
 			if (
 				chart.workbookPartName &&

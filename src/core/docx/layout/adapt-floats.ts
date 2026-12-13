@@ -1,7 +1,7 @@
 import type { InlineImage, Paragraph, TextRun, ThemeCatalog } from '../index';
 import type { InlineRevisionStyle } from '../review-colors';
 import { EMU_PER_PIXEL, EMU_PER_POINT, TWIPS_PER_POINT } from '../../units/constants';
-import { paintDocxChart } from '../chart-engine';
+import { chartPaint } from './chart-paint-overlay';
 import { inkPaint } from './ink-paint';
 import { drawingPictureShadow } from '../shape-svg';
 import { pictureLookPaint } from '../picture-frame-svg';
@@ -28,21 +28,10 @@ function floatArtwork(
 	shortDateFormat: string | undefined,
 ): ReturnType<NonNullable<LayoutFloat['paintAtSize']>> {
 	const shadow = drawingPictureShadow(image, theme);
-	const chart =
-		image.chart &&
-		paintDocxChart(
-			image.chart,
-			image.widthPx,
-			image.heightPx,
-			theme,
-			image.altText,
-			measurer,
-			shortDateFormat,
-		);
 	return {
 		...(shadow ? { shadow } : {}),
 		...pictureLookPaint(image, theme),
-		...(chart ? { chart } : {}),
+		...chartPaint(image, theme, textBoxes, shortDateFormat, measurer),
 		...shapePaint(image, theme, textBoxes, undefined, shortDateFormat, measurer),
 		...smartArtPaint(image, theme, textBoxes, shortDateFormat, measurer),
 		...inkPaint(image),
