@@ -11,7 +11,7 @@ import {
 import { SvgExporter } from '../converter/index';
 import { formatDatePicture } from '../../text';
 import { isNotesArtworkTextBox } from '../core/core/runtime/notes-body-shapes';
-import type { PptxData, PptxElement, PptxHeaderFooterFlags } from '../core/types';
+import type { PptxData, PptxElement, PptxHeaderFooterFlags, PptxSlide } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import { POINTS_PER_PIXEL } from './page-layout';
@@ -32,6 +32,8 @@ interface PrintFieldOptions {
 	fonts: PdfFontSet;
 	now: Date;
 	onOmitted: (reason: string) => void;
+	preparePictures?: ((slide: PptxSlide) => Promise<PptxSlide>) | undefined;
+	preparedImages?: ReadonlyMap<string, PdfImageResource>;
 }
 
 function hasFrame(element: PptxElement): boolean {
@@ -51,6 +53,8 @@ export async function paintPptxPrintFields({
 	fonts,
 	now,
 	onOmitted,
+	preparePictures,
+	preparedImages,
 }: PrintFieldOptions): Promise<void> {
 	const slide = data.slides[index]!;
 	const master = isNotes ? data.notesMaster : data.handoutMaster;
@@ -73,7 +77,11 @@ export async function paintPptxPrintFields({
 		if (!role) {
 			if (
 				hasFrame(element) &&
-				(!isNotes || hasNotesBody || !hasSpeakerNotes || isNotesArtworkTextBox(element.rawXml))
+				(!isNotes ||
+					hasNotesBody ||
+					!hasSpeakerNotes ||
+					element.type === 'picture' ||
+					isNotesArtworkTextBox(element.rawXml))
 			)
 				elements.push(element);
 			continue;
@@ -112,6 +120,14 @@ export async function paintPptxPrintFields({
 		});
 	}
 	if (!elements.length) return;
+	const printable = {
+		id: slide.id,
+		rId: slide.rId,
+		slideNumber: slide.slideNumber,
+		elements,
+		backgroundColor: 'none',
+	};
+	const printableSlide = preparePictures ? await preparePictures(printable) : printable;
 	const fields = buildFieldSubstitutionContext({
 		slide,
 		customProperties: data.customProperties,
@@ -124,13 +140,7 @@ export async function paintPptxPrintFields({
 	}
 	const svg = await parseSvgMarkup(
 		SvgExporter.exportSlide(
-			{
-				id: slide.id,
-				rId: slide.rId,
-				slideNumber: slide.slideNumber,
-				elements,
-				backgroundColor: 'none',
-			},
+			printableSlide,
 			page.width / POINTS_PER_PIXEL,
 			page.height / POINTS_PER_PIXEL,
 			{
@@ -157,7 +167,7 @@ export async function paintPptxPrintFields({
 	const images = new Map<string, PdfImageResource>();
 	for (const href of collectSvgImages(svg)) {
 		if (!images.has(href)) {
-			const resource = pdfDataPictureResource(href);
+			const resource = preparedImages?.get(href) ?? pdfDataPictureResource(href);
 			if (resource) images.set(href, resource);
 		}
 	}

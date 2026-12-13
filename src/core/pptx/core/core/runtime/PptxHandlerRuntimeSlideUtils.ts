@@ -1,7 +1,7 @@
 import { XmlObject, TextSegment, PptxElement } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
 import { stripParentDirSegments } from '../../utils/strip-parent-dir-segments';
-import { xmlAttrBool } from '../../utils/xml-access';
+import { xmlAttr, xmlAttrBool, xmlChild } from '../../utils/xml-access';
 import { selectNotesBodyShapes } from './notes-body-shapes';
 import { paragraphContentEntries } from './paragraph-sibling-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeBackgroundParsing';
@@ -402,6 +402,26 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 		});
 
+		// Notes pictures use the notes part's own relationships, not those of its slide.
+		const pictures = this.ensureArray(spTree['p:pic']) as XmlObject[];
+		if (pictures.length > 0) {
+			await this.loadSlideRelationships(notesPath, partRelsPath(notesPath));
+			for (const [index, picture] of pictures.entries()) {
+				const blip = xmlChild(xmlChild(picture, 'p:blipFill'), 'a:blip');
+				const embed = xmlAttr(blip, 'r:embed');
+				if (!embed || this.externalRelsMap.get(notesPath)?.has(embed)) continue;
+				const target = this.slideRelsMap.get(notesPath)?.get(embed);
+				const part = target && this.resolveImagePath(notesPath, target);
+				if (!part || !this.zip.file(part)) continue;
+				const parsed = await this.parsePicture(picture, `notes-picture-${index}`, notesPath);
+				if (parsed?.type !== 'picture') continue;
+				// The headless print painter consumes inline raster data, not object URLs.
+				if (parsed.imageData?.startsWith('blob:')) {
+					parsed.imageData = await this.getImageDataAsDataUrl(part);
+				}
+				parsedShapes.push(parsed);
+			}
+		}
 		// Per-notes-slide colour-map override (`<p:clrMapOvr>`). Captured as
 		// a plain `bg1: dk1` mapping when an `<a:overrideClrMapping>` is
 		// present; absent/`<a:masterClrMapping/>` yields no override.

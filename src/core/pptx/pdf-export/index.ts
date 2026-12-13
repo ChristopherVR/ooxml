@@ -311,6 +311,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					index,
 					sheetNumber,
 					isNotes: layout === 'notes',
+					...(layout === 'notes' && { preparePictures, preparedImages: images }),
 					fonts,
 					now,
 					onOmitted: (reason) => reportOmitted('print field', reason, index),
