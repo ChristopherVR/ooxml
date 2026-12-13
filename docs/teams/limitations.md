@@ -70,6 +70,7 @@ when storage is configured; Visio uses its existing viewer.
 There is no coediting, overwrite or versioned save-back. PowerPoint opens in a
 native preview; a host can supply an embedded viewer page instead. Missing integrations are reported in the pane.
 Opening a file in the main workspace preview focuses its filename. Loading the contents does not move focus again.
+In a presentation preview, reaching the first or last slide keeps focus on the navigation control.
 Text reads are limited to 2 MiB and native Office reads to 32 MiB. The interface is available in
 English, German, Spanish, French and Simplified Chinese (the `locale` prop); text people wrote is
 never translated.

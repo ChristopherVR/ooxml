@@ -240,6 +240,8 @@ export class TeamsPresentationPreview extends TeamsLitElement {
 		const data = this.data;
 		if (!data) return nothing;
 		const slide = data.slides[this.slide]!;
+		const atFirst = this.slide === 0;
+		const atLast = this.slide === data.slides.length - 1;
 		const scale = Math.min(
 			(this.availableWidth || data.canvasSize.width) / data.canvasSize.width,
 			(this.availableHeight || data.canvasSize.height) / data.canvasSize.height,
@@ -254,7 +256,12 @@ export class TeamsPresentationPreview extends TeamsLitElement {
 			</style>
 			<p class="hint">${this.t('pptx.readingView')}</p>
 			<nav aria-label=${this.t('pptx.navigation')}>
-				<button type="button" ?disabled=${this.slide === 0} @click=${() => this.move(-1)}>
+				<button
+					type="button"
+					aria-disabled=${String(atFirst)}
+					tabindex=${atFirst ? -1 : nothing}
+					@click=${() => this.move(-1)}
+				>
 					${this.t('pptx.previous')}
 				</button>
 				<span role="status"
@@ -262,7 +269,8 @@ export class TeamsPresentationPreview extends TeamsLitElement {
 				>
 				<button
 					type="button"
-					?disabled=${this.slide === data.slides.length - 1}
+					aria-disabled=${String(atLast)}
+					tabindex=${atLast ? -1 : nothing}
 					@click=${() => this.move(1)}
 				>
 					${this.t('pptx.next')}
