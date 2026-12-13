@@ -83,6 +83,16 @@ describe('tableCellCss', () => {
 		expect(css.backgroundColor).toBe('#00ff00');
 	});
 
+	it("lets a cell's own No Fill clear the band fill underneath it", () => {
+		const cell = { text: '', style: { fillMode: 'none' } } as PptxTableCell;
+		const banded = tableCellCss(insertedTable(), undefined, { ...POS, rowIndex: 1 });
+		expect(banded.backgroundColor).not.toBe('transparent');
+		const css = tableCellCss(insertedTable(), cell, { ...POS, rowIndex: 1 });
+		expect(css.backgroundColor).toBe('transparent');
+		expect(css.background).toBeUndefined();
+		expect(css.backgroundImage).toBeUndefined();
+	});
+
 	it('lets a cell image fill beat the band fill underneath it', () => {
 		// A banded row would otherwise paint a `backgroundColor` here; the image
 		// fill must still win, exactly like an explicit solid/gradient fill does.

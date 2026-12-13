@@ -99,6 +99,13 @@ export function tableCellCss(
 		context,
 	);
 	const css: TableCellCss = { ...base, ...band, ...cellStyleToCss(cell?.style) };
+	// A cell's own `a:noFill` overrides the table style's fill: the cell shows what lies under
+	// the table rather than its band or emphasis colour.
+	if (cell?.style?.fillMode === 'none') {
+		delete css.background;
+		delete css.backgroundImage;
+		css.backgroundColor = 'transparent';
+	}
 	// The floor: without it an unstyled cell inherits whatever `color` the host
 	// page cascades onto the viewer, which on the dark chrome is near-white and
 	// invisible on a light table. Per-run colours still win, because a run is a
