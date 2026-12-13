@@ -103,6 +103,34 @@ describe('bar3D shape integration', () => {
 		expect(chartElement(reloaded).chartData!.gapDepth).toBe(45);
 	});
 
+	it('keeps an authored c:gapDepth when only the series data is edited, save after save', async () => {
+		const chartXml = chartSpace(
+			`<c:plotArea><c:layout/><c:bar3DChart><c:barDir val="col"/><c:grouping val="clustered"/>${series(
+				'Sales',
+				'10',
+			)}<c:gapWidth val="150"/><c:gapDepth val="120"/><c:shape val="box"/><c:axId val="10"/><c:axId val="20"/><c:axId val="30"/></c:bar3DChart></c:plotArea>`,
+		);
+		let bytes = await buildDeck(chartXml);
+		for (const value of [42, 43]) {
+			const handler = new PptxHandler();
+			const data = await handler.load(bytes);
+			chartElement(data).chartData!.series[0]!.values = [value];
+			data.slides[0].isDirty = true;
+			const saved = await handler.save(data.slides);
+			const xml = await (
+				await JSZip.loadAsync(saved)
+			)
+				.file('ppt/charts/chart1.xml')!
+				.async('string');
+			expect(xml).toContain(`<c:v>${value}</c:v>`);
+			expect(xml).toMatch(/<c:gapWidth val="150"\s*\/?>\s*<c:gapDepth val="120"\s*\/?>/);
+			bytes = saved.buffer.slice(
+				saved.byteOffset,
+				saved.byteOffset + saved.byteLength,
+			) as ArrayBuffer;
+		}
+	});
+
 	it('leaves barShape/series shape undefined for a plain (2D) bar chart', async () => {
 		const chartXml = chartSpace(
 			`<c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>${series(

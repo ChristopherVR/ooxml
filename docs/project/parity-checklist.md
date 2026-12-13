@@ -3182,7 +3182,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       a rich title with manual layout and its user-shapes drawing kept, edit after edit, so those 4
       constructs are preserve native and the ratchet is down from 15 to 11. Evidence:
       `src/core/pptx/__tests__/integration/chart-space-dirty-save.test.ts`.
-- [ ] **P2** Of the assessed constructs, 11 still have `preserve: unassessed` and 51 have
+- [x] **P2** A 3D bar chart's `c:gapDepth` is kept when only its series data is edited, and a
+      SmartArt's colour-list methods and hue directions, its layout's reversed `dgm:dir` and a
+      point's `coherent3DOff` survive a dirty save twice, so those 5 constructs are preserve native
+      and the ratchet is down from 11 to 6. Evidence:
+      `src/core/pptx/__tests__/integration/chart-subtype-roundtrip.test.ts`,
+      `src/core/pptx/__tests__/integration/smartart-parts-dirty-save.test.ts`.
+- [ ] **P2** Of the assessed constructs, 6 still have `preserve: unassessed` and 51 have
       `edit: unassessed` (`src/core/pptx/core/openxml/openxml-coverage*.ts`): add construct-level
       dirty-save evidence and lower the ratchet in `openxml-coverage.test.ts`.
 - [ ] **P1** Chart save is not native-certified for every fresh template. New ChartEx parts now

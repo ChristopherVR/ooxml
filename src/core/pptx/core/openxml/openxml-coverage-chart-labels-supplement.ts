@@ -88,11 +88,16 @@ assign(['chart:complexType:CT_PictureOptions', 'chart:element:pictureOptions'], 
 
 assign(['chart:element:gapDepth'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'native',
 	serialize: 'native',
-	note: "c:gapDepth (bar3D/area3D/line3D/surface3D depth along the series axis) is parsed onto the typed chart model (PptxHandlerRuntimeChartParsing.ts) and, since wave 2 (W2-C), independently editable and re-serialized (chart-subtype-serializer.ts applyGapDepthToXml, wired from PptxHandlerRuntimeSaveDataSerialization.ts): inserted after c:gapWidth and before c:shape/c:axId, replaced in place, or removed when cleared. No dedicated round-trip test was found for an untouched chart's c:gapDepth surviving byte-for-byte, so preserve stays unassessed rather than assumed.",
+	note: 'c:gapDepth (bar3D/area3D/line3D/surface3D depth along the series axis) is parsed onto the typed chart model (PptxHandlerRuntimeChartParsing.ts) and, since wave 2 (W2-C), independently editable and re-serialized (chart-subtype-serializer.ts applyGapDepthToXml, wired from PptxHandlerRuntimeSaveDataSerialization.ts): inserted after c:gapWidth and before c:shape/c:axId, replaced in place, or removed when cleared. An authored c:gapDepth is kept in place when only the series data is edited, save after save.',
 	evidence: [
+		testEvidence(
+			'src/__tests__/integration/chart-subtype-roundtrip.test.ts',
+			['keeps an authored c:gapDepth when only the series data is edited, save after save'],
+			['preserve'],
+		),
 		testEvidence(
 			'src/core/utils/chart-subtype-serializer.test.ts',
 			[

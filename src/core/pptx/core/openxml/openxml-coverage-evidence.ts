@@ -69,3 +69,13 @@ export const CHART_SPACE_DIRTY_SAVE_EVIDENCE = testEvidence(
 	],
 	['preserve'],
 );
+
+/** Dirty-save round trip of SmartArt colour-list methods, layout direction and coherent 3D. */
+export const SMARTART_PARTS_DIRTY_SAVE_EVIDENCE = testEvidence(
+	'src/__tests__/integration/smartart-parts-dirty-save.test.ts',
+	[
+		'keeps colour-list methods and hue directions, the layout direction and coherent 3D',
+		'keeps them through a second dirty save of the saved deck',
+	],
+	['preserve'],
+);

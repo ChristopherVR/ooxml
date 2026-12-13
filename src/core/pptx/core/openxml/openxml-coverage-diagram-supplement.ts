@@ -1,5 +1,5 @@
 import type { OpenXmlCoverageFacets } from './openxml-coverage';
-import { testEvidence } from './openxml-coverage-evidence';
+import { SMARTART_PARTS_DIRTY_SAVE_EVIDENCE, testEvidence } from './openxml-coverage-evidence';
 
 const overrides: Record<string, OpenXmlCoverageFacets> = {};
 
@@ -39,11 +39,12 @@ assign(['diagram:element:whole', 'diagram:element:bg'], {
 
 assign(['diagram:element:dir'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'presLayoutVars direction (dir) is parsed and validated against its enum, then consumed by hierarchy layout. No independent edit or re-serialize path was found to evidence.',
+	note: 'presLayoutVars direction (dir) is parsed and validated against its enum, then consumed by hierarchy layout. No independent edit or re-serialize path was found to evidence; a dirty save of a native deck keeps an authored dir val="rev".',
 	evidence: [
+		SMARTART_PARTS_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/utils/smartart-pres-layout-vars.test.ts',
 			[
@@ -120,11 +121,12 @@ assign(
 
 assign(['diagram:simpleType:ST_HueDir', 'diagram:simpleType:ST_ClrAppMethod'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'Colour-list span/cycle/repeat method and cw/ccw hue-direction values are parsed as interpolation metadata for palette resolution. No independent edit or re-serialize path was found to evidence.',
+	note: 'Colour-list span/cycle/repeat method and cw/ccw hue-direction values are parsed as interpolation metadata for palette resolution. No independent edit or re-serialize path was found to evidence; a dirty save of a native deck keeps authored meth and hueDir values.',
 	evidence: [
+		SMARTART_PARTS_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/utils/smartart-color-lists.test.ts',
 			['captures span method + hue direction interpolation metadata'],
@@ -157,11 +159,12 @@ assign(['diagram:attribute:lkTxEntry'], {
 
 assign(['diagram:attribute:coherent3DOff'], {
 	parse: 'native',
-	preserve: 'unassessed',
+	preserve: 'native',
 	edit: 'unassessed',
 	serialize: 'unassessed',
-	note: 'Since wave 2 (W2-E), dgm:prSet/@coherent3DOff is resolved per data-model point (via its presOf-linked pres point, the same pattern styleRole already uses) into PptxSmartArtNode.coherent3DOff (core/utils/smartart-node-style-role.ts, resolveSmartArtNodeCoherent3DOff). Since wave 3 (W3-C), it now has a rendering consumer: the opt-in smartArt3D renderer (packages/shared/src/render/smartart-3d-model.ts) collects flagged node ids into SmartArt3DModelOptions.coherent3DOffNodeIds and skips the deterministic per-node bevel-variation multiplier for those nodes, giving them the plain un-varied bevel PowerPoint uses when coherent 3D is turned off. No editor writes the attribute independently, so preserve/edit/serialize are left unassessed rather than assumed.',
+	note: 'Since wave 2 (W2-E), dgm:prSet/@coherent3DOff is resolved per data-model point (via its presOf-linked pres point, the same pattern styleRole already uses) into PptxSmartArtNode.coherent3DOff (core/utils/smartart-node-style-role.ts, resolveSmartArtNodeCoherent3DOff). Since wave 3 (W3-C), it now has a rendering consumer: the opt-in smartArt3D renderer (packages/shared/src/render/smartart-3d-model.ts) collects flagged node ids into SmartArt3DModelOptions.coherent3DOffNodeIds and skips the deterministic per-node bevel-variation multiplier for those nodes, giving them the plain un-varied bevel PowerPoint uses when coherent 3D is turned off. No editor writes the attribute independently, so edit/serialize are left unassessed rather than assumed; a dirty save of a native deck keeps an authored coherent3DOff.',
 	evidence: [
+		SMARTART_PARTS_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/utils/smartart-node-style-role.test.ts',
 			[
