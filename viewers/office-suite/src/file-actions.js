@@ -29,7 +29,14 @@ export function mountFileActions({
 				if (next) await activate(next);
 				else home();
 			}
-			await refresh();
+			await refresh().catch((cause) => {
+				notify(
+					new Error(
+						'The tabs closed, but the Home list did not refresh. Save any other edits before reloading Office.',
+						{ cause },
+					),
+				);
+			});
 		} finally {
 			unlock();
 			closing = false;

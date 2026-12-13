@@ -1746,6 +1746,61 @@ test('a storage-aborted save keeps the tab and edits available when closing a do
 	await expect(errors).toBeHidden();
 });
 
+for (const errorName of ['AbortError', 'UnknownError']) {
+	test(`closed tabs keep saved edits and explain the failed Home refresh (${errorName})`, async ({
+		page,
+	}) => {
+		await openHome(page);
+		await expect(page.locator('html[data-boot]')).toHaveCount(0);
+		await page.locator('#create-row [data-create="docx"]').click();
+		const tab = page.getByRole('tab', { name: /Document 1\.docx/u });
+		const editor = page.locator('docx-editor .ProseMirror').first();
+		await expect(tab).toBeVisible();
+		await expect(page.locator('#status')).toHaveText(/^(?:Ready|Local|Saved)/u);
+		await editor.focus();
+		await page.keyboard.type('Saved before closing the tab.');
+		await expect(editor).toContainText('Saved before closing the tab.');
+		const tabId = await tab.getAttribute('id');
+		expect(tabId).toMatch(/^tab-/u);
+		await page.evaluate(
+			({ id, name }) => {
+				const getAll = IDBObjectStore.prototype.getAll;
+				IDBObjectStore.prototype.getAll = function (query, count) {
+					if (
+						this.name !== 'info' ||
+						this.transaction.mode !== 'readonly' ||
+						(id && document.getElementById(id))
+					)
+						return getAll.call(this, query, count);
+					IDBObjectStore.prototype.getAll = getAll;
+					document.documentElement.dataset.closeRefreshFailure = name;
+					if (name === 'AbortError') {
+						const request = getAll.call(this, query, count);
+						this.transaction.abort();
+						return request;
+					}
+					throw new DOMException('PRIVATE-CLOSE-REFRESH-DETAIL', name);
+				};
+			},
+			{ id: tabId, name: errorName },
+		);
+
+		await page.getByRole('button', { name: 'Close Document 1.docx', exact: true }).click();
+		await expect(tab).toHaveCount(0);
+		await expect(page.locator('html')).toHaveAttribute('data-close-refresh-failure', errorName);
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'The tabs closed, but the Home list did not refresh. Save any other edits before reloading Office.',
+		);
+		await expect(errors).not.toContainText('PRIVATE-CLOSE-REFRESH-DETAIL');
+
+		await page.reload();
+		await page.locator('#files [data-open]').filter({ hasText: 'Document 1.docx' }).click();
+		await expect(editor).toContainText('Saved before closing the tab.');
+		await expect(errors).toBeHidden();
+	});
+}
+
 test('a storage-aborted file import reports the error and allows retrying the same file', async ({
 	page,
 }) => {
