@@ -95,3 +95,30 @@ describe('cell value rules in R1C1', () => {
 		});
 	});
 });
+
+describe('value scale thresholds in R1C1', () => {
+	it('shows and reads a formula threshold', async () => {
+		const ctx = setup('B2:B9');
+		ctx.session()!.addConditionalFormat(0, {
+			ranges: [{ start: { row: 1, col: 1 }, end: { row: 8, col: 1 } }],
+			rules: [
+				{
+					type: 'colorScale',
+					thresholds: [{ type: 'formula', value: '$A$1' }, { type: 'max' }],
+					colors: [{ rgb: 'FFFF0000' }, { rgb: 'FF00FF00' }],
+					priority: 1,
+				},
+			],
+		});
+		const result = ctx.dialogs.open('cf-rule', { format: 0, rule: 0 });
+		const dialog = dialogEl(ctx, 'cf-rule');
+		const minimum = inputByLabel(dialog, 'Minimum value');
+		expect(minimum.value).toBe('R1C1');
+		setValue(minimum, '=R2C1');
+		clickButton(dialog, 'OK');
+		await result;
+		expect(ctx.workbook()!.sheets[0]!.conditionalFormats[0]!.rules[0]).toMatchObject({
+			thresholds: [{ type: 'formula', value: '$A$2' }, { type: 'max' }],
+		});
+	});
+});

@@ -1,10 +1,11 @@
 // "Format all cells based on their values": 2- and 3-color scales, data bars and icon sets, with
 // threshold types (lowest / highest value, number, percent, percentile, formula) and colours.
-import type { CfvoThreshold, Color, ConditionalRule } from 'ooxml-core/xlsx';
+import type { CellAddress, CfvoThreshold, Color, ConditionalRule } from 'ooxml-core/xlsx';
 import { ICON_SETS, iconCount, iconThresholds } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import type { PanelRead, RulePanel } from './cf-rule-panels';
 import { checkbox, el, field, row, select, textInput } from './fields';
+import { formulaShown, formulaTyped } from './reference-style';
 
 type Style = '2color' | '3color' | 'dataBar' | 'iconSet';
 type CfvoType = CfvoThreshold['type'];
@@ -77,7 +78,22 @@ const loadPoint = (p: Point, cfvo: CfvoThreshold | undefined, color?: Color): vo
 	if (color) p.color.value = hex(color, '000000');
 };
 
-export function valuesPanel(ctx: EditorContext): RulePanel {
+/** The value scales; a formula threshold's relative references are measured from `base`. */
+export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, col: 0 }): RulePanel {
+	const loadAt = (p: Point, cfvo: CfvoThreshold | undefined, color?: Color): void =>
+		loadPoint(
+			p,
+			cfvo?.type === 'formula' && cfvo.value
+				? { ...cfvo, value: formulaShown(ctx, cfvo.value, base).slice(1) }
+				: cfvo,
+			color,
+		);
+	const readAt = (p: Point): ReturnType<typeof readPoint> => {
+		const read = readPoint(p);
+		return 'type' in read && read.type === 'formula' && read.value
+			? { ...read, value: formulaTyped(ctx, read.value, base) }
+			: read;
+	};
 	const style = select(
 		ctx,
 		[
@@ -169,13 +185,13 @@ export function valuesPanel(ctx: EditorContext): RulePanel {
 			if (rule.type === 'colorScale') {
 				const three = rule.colors.length >= 3;
 				style.value = three ? '3color' : '2color';
-				loadPoint(min, rule.thresholds[0], rule.colors[0]);
-				if (three) loadPoint(mid, rule.thresholds[1], rule.colors[1]);
-				loadPoint(max, rule.thresholds[three ? 2 : 1], rule.colors[three ? 2 : 1]);
+				loadAt(min, rule.thresholds[0], rule.colors[0]);
+				if (three) loadAt(mid, rule.thresholds[1], rule.colors[1]);
+				loadAt(max, rule.thresholds[three ? 2 : 1], rule.colors[three ? 2 : 1]);
 			} else if (rule.type === 'dataBar') {
 				style.value = 'dataBar';
-				loadPoint(min, rule.min);
-				loadPoint(max, rule.max);
+				loadAt(min, rule.min);
+				loadAt(max, rule.max);
 				bar.value = hex(rule.color, '638EC6');
 			} else if (rule.type === 'iconSet') {
 				style.value = 'iconSet';
@@ -183,7 +199,7 @@ export function valuesPanel(ctx: EditorContext): RulePanel {
 				buildIcons();
 				rule.thresholds.slice(1).forEach((cfvo, i) => {
 					const p = icons[i];
-					if (p) loadPoint(p, cfvo);
+					if (p) loadAt(p, cfvo);
 				});
 				reverse.input.checked = !!rule.reverse;
 				iconOnly.input.checked = rule.showValue === false;
@@ -195,7 +211,7 @@ export function valuesPanel(ctx: EditorContext): RulePanel {
 			if (v === 'iconSet') {
 				const thresholds: CfvoThreshold[] = [{ type: 'percent', value: '0' }];
 				for (const p of icons) {
-					const r = readPoint(p);
+					const r = readAt(p);
 					if ('error' in r) return r;
 					thresholds.push(r);
 				}
@@ -212,7 +228,7 @@ export function valuesPanel(ctx: EditorContext): RulePanel {
 			const points = v === '3color' ? [min, mid, max] : [min, max];
 			const thresholds: CfvoThreshold[] = [];
 			for (const p of points) {
-				const r = readPoint(p);
+				const r = readAt(p);
 				if ('error' in r) return r;
 				thresholds.push(r);
 			}

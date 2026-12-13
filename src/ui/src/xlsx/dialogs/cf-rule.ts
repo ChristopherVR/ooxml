@@ -61,7 +61,7 @@ export function editRuleDialog(
 	const ranges = initial?.ranges ?? target(ctx)?.ranges ?? [];
 	const anchor = rangesAnchor(ranges);
 	const panels: Record<Kind, RulePanel> = {
-		values: valuesPanel(ctx),
+		values: valuesPanel(ctx, anchor),
 		contains: containsPanel(ctx, anchor),
 		top: topPanel(ctx),
 		average: averagePanel(ctx),
