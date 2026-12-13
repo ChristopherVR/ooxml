@@ -33,6 +33,7 @@ Escape during composition does not dismiss the profile status editor or workspac
 With focus in the Emoji picker, Escape closes it and returns focus to Emoji without closing the thread or changing the draft.
 Reopening New chat starts with an empty search and no selected people.
 Calendar agenda Join buttons include the meeting time to distinguish meetings with the same title.
+The Calls list identifies the channel in each Meet now and Join button’s accessible name.
 Editing or cancelling a recurring meeting focuses the occurrence choice; Back returns to the action that opened it.
 When F6 or Shift+F6 enters a message pane, focus lands on its latest message. Up and Down
 then move between messages without leaving that conversation or thread. A focus ring follows the

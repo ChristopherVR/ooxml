@@ -1082,19 +1082,20 @@ export class TeamsApp extends TeamsLitElement {
 			return html`
 				<h2>${this.t('rail.calls')}</h2>
 				<ul class="plain">
-					${s.channels.map(
-						(c) =>
-							html`<li>
-								<span># ${c.name}</span>
-								<button
-									type="button"
-									class=${c.live ? 'join live' : 'join'}
-									@click=${() => this.startMeeting(c.id)}
-								>
-									${this.t(c.live ? 'call.join' : 'call.meetNow')}
-								</button>
-							</li>`,
-					)}
+					${s.channels.map((c) => {
+						const action = this.t(c.live ? 'call.join' : 'call.meetNow');
+						return html`<li>
+							<span># ${c.name}</span>
+							<button
+								type="button"
+								class=${c.live ? 'join live' : 'join'}
+								aria-label=${`${action} # ${c.name}`}
+								@click=${() => this.startMeeting(c.id)}
+							>
+								${action}
+							</button>
+						</li>`;
+					})}
 				</ul>
 				${live.length === 0 ? html`<p class="hint">${this.t('app.nobodyInCall')}</p>` : nothing}
 			`;

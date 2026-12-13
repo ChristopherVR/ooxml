@@ -50,7 +50,10 @@ test('navigates compact channels and calls through the list view with a bottom b
 		.getByRole('dialog', { name: 'More apps' })
 		.getByRole('button', { name: 'Calls', exact: true })
 		.click();
-	await expect(page.getByRole('button', { name: 'Meet now', exact: true })).toHaveCount(3);
+	for (const channel of ['General', 'Design', 'Planning'])
+		await expect(
+			page.getByRole('button', { name: `Meet now # ${channel}`, exact: true }),
+		).toBeVisible();
 	await bar.getByRole('button', { name: 'Teams', exact: true }).click();
 	await expect(list).toBeVisible();
 	await page.setViewportSize({ width: 1280, height: 844 });
