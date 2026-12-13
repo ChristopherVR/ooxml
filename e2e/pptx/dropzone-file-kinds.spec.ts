@@ -88,10 +88,11 @@ test.describe('landing dropzone file kinds', () => {
 	test('the file input advertises every extension the loader can open', async ({ page }) => {
 		await gotoLanding(page);
 		const accept = await page.locator('#file-input').first().getAttribute('accept');
-		expect(accept).toBe('.pptx,.ppsx,.pptm,.potx,.ppt,.json');
-		// The three the demos used to omit, named individually so a failure says
-		// which one regressed rather than just "string mismatch".
-		for (const extension of ['.pptm', '.ppsx', '.potx']) {
+		expect(accept).toBe('.pptx,.ppsx,.pptm,.ppsm,.potx,.potm,.ppam,.ppt,.json');
+		// The three the demos used to omit, and the macro-enabled show, template
+		// and add-in added after them, named individually so a failure says which
+		// one regressed rather than just "string mismatch".
+		for (const extension of ['.pptm', '.ppsx', '.potx', '.ppsm', '.potm', '.ppam']) {
 			expect(accept).toContain(extension);
 		}
 	});

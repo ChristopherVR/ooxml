@@ -55,8 +55,11 @@ async function expectFileChooser(page: Page, action: () => Promise<void>) {
 	// The accept list is now the binding's exported `PPTX_OPEN_ACCEPT`, not a
 	// per-demo literal. The literal was `.pptx,.ppt,.json`, which silently
 	// dropped `.pptm`, `.ppsx` and `.potx` even though the loader has always
-	// read them: the picker offered less than the product supports.
-	expect(await chooser.element().getAttribute('accept')).toBe('.pptx,.ppsx,.pptm,.potx,.ppt,.json');
+	// read them: the picker offered less than the product supports. The
+	// macro-enabled show and template and the add-in followed later.
+	expect(await chooser.element().getAttribute('accept')).toBe(
+		'.pptx,.ppsx,.pptm,.ppsm,.potx,.potm,.ppam,.ppt,.json',
+	);
 	return chooser;
 }
 

@@ -4,8 +4,9 @@
  *
  * - formatted HTML on the system clipboard pastes into a text box being edited as runs (bold
  *   kept, Keep Source Formatting), the editor reopens after it, and plain text then pastes as text;
- * - copying a shape writes a picture (`image/png`) and its text (`text/plain`) to the system
- *   clipboard while the in-app paste still clones the shape.
+ * - copying a shape writes a picture (`image/png`), its text (`text/plain`) and formatted text
+ *   (`text/html`) to the system clipboard while the in-app paste still clones the shape. RTF is
+ *   only offered where `ClipboardItem.supports` advertises it, which Chromium does not.
  *
  * Run: bunx playwright test rich-clipboard
  */
@@ -158,8 +159,14 @@ test('copying a shape offers a picture and its text to other applications', asyn
 				}),
 			{ timeout: 15000 },
 		)
-		.toEqual(['image/png', 'text/plain']);
+		.toEqual(['image/png', 'text/html', 'text/plain']);
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(SHAPE_TEXT);
+	expect(
+		await page.evaluate(async () => {
+			const [item] = await navigator.clipboard.read();
+			return item ? (await item.getType('text/html')).text() : '';
+		}),
+	).toContain(SHAPE_TEXT);
 	const before = await page.evaluate(
 		() => window.__pptxViewer.getElements(window.__pptxViewer.getActiveSlideIndex()).length,
 	);
