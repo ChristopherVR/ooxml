@@ -48,7 +48,7 @@ export interface MenuState {
 	/** The Wrap Text choice of the selected picture; set only while a picture is selected. */
 	pictureWrap?: DrawingWrap;
 	vmlFloat?: true;
-	/** The caret touches a note reference: Convert to Endnote/Footnote appears. */
+	/** The caret touches a note reference or is in a note's text: Convert to Endnote/Footnote. */
 	onNote?: { kind: NoteKind; id: string } | undefined;
 	/** The browser exposes an async clipboard read API. */
 	canReadClipboard: boolean;
@@ -216,7 +216,15 @@ function pictureWrapState(view: EditorView): Pick<MenuState, 'pictureWrap' | 'vm
 		: {};
 }
 
-export function menuStateFromView(view: EditorView, readOnly: boolean): MenuState {
+/**
+ * The menu state of `view`. `activeNote` is the note whose own text `view` edits: Word offers
+ * Convert to Endnote/Footnote there as well as beside the note's reference.
+ */
+export function menuStateFromView(
+	view: EditorView,
+	readOnly: boolean,
+	activeNote?: { kind: NoteKind; id: string },
+): MenuState {
 	return {
 		readOnly: readOnly || !view.editable,
 		hasSelection: !view.state.selection.empty,
@@ -225,7 +233,7 @@ export function menuStateFromView(view: EditorView, readOnly: boolean): MenuStat
 		onField: selectedFields(view.state).length > 0,
 		onChart: Boolean(selectedChart(view.state)?.editable),
 		...pictureWrapState(view),
-		onNote: noteReferenceAtSelection(view),
+		onNote: noteReferenceAtSelection(view) ?? activeNote,
 		canReadClipboard:
 			typeof navigator !== 'undefined' &&
 			(typeof navigator.clipboard?.read === 'function' ||

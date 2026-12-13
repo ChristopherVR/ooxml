@@ -133,4 +133,54 @@ describe('Convert Notes', () => {
 			computeMenuItems(menuStateFromView(pm, false)).some((entry) => entry.id === 'note-convert'),
 		).toBe(false);
 	});
+	it('offers Convert to Endnote from inside a footnote’s own text', () => {
+		const editor = mount(notesModel());
+		const root = shadow(editor);
+		root
+			.querySelector<HTMLElement>('.dve-notes-footnote [data-docx-note-id="1"]')!
+			.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		const core = (
+			editor as unknown as {
+				core: {
+					parts: {
+						activeView(): EditorView | undefined;
+						activeNoteStory(): { kind: 'footnote' | 'endnote'; id: string } | undefined;
+					};
+				};
+			}
+		).core;
+		const story = core.parts.activeView()!;
+		expect(story.state.doc.textContent).toContain('Foot text');
+		story.dispatch(story.state.tr.setSelection(TextSelection.create(story.state.doc, 3)));
+		const items = computeMenuItems(menuStateFromView(story, false, core.parts.activeNoteStory()));
+		const item = items.find((entry) => entry.id === 'note-convert')!;
+		expect(item.label).toBe('Convert to Endnote');
+		root.querySelector('.dve-ribbon [aria-label="Convert notes"]')!.dispatchEvent(
+			new CustomEvent('ribbon-action', {
+				bubbles: true,
+				detail: item.command.kind === 'ribbon' ? item.command.action : undefined,
+			}),
+		);
+		expect(references(editor)).toEqual(['endnote:2', 'endnote:1']);
+		expect(editor.documentModel!.footnotes).toEqual([]);
+		expect(texts(editor.documentModel!.endnotes)).toEqual([' End text', ' Foot text']);
+		expect(core.parts.activeNoteStory()).toBeUndefined();
+	});
+
+	it('opens the menu with Convert to Footnote on a right-click in an endnote’s text', async () => {
+		const editor = mount(notesModel());
+		const root = shadow(editor);
+		const endnote = root.querySelector<HTMLElement>('.dve-notes-endnote [data-docx-note-id="1"]')!;
+		endnote.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		endnote
+			.querySelector('.ProseMirror')!
+			.dispatchEvent(
+				new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true }),
+			);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		const menu = root.querySelector('office-ui-context-menu')!;
+		expect(menu).not.toBeNull();
+		const labels = JSON.stringify((menu as unknown as { state: unknown }).state);
+		expect(labels).toContain('Convert to Footnote');
+	});
 });

@@ -52,6 +52,7 @@ export function attachEditorInteractions(core: EditorCore, frame: HTMLElement): 
 		view: () => core.targetView(),
 		focusDocument: toDocument,
 		readOnly: () => !core.canEditBody(),
+		activeNote: () => core.parts.activeNoteStory(),
 		locale: () => core.locale,
 		run: (action) => routeRibbonAction(core, action),
 		warn: (message) => emit(element, 'document-warning', message),

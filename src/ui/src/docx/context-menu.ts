@@ -14,6 +14,7 @@ import { toggleFieldCodes } from './field-commands';
 import { selectPictureAt } from './picture-format-commands';
 import { translate, type EditorLocale } from './localization';
 import type { RibbonAction } from './ribbon-action';
+import type { NoteKind } from './note-commands';
 import { withHostMenuItems } from '../embedding/host-menu';
 import { withoutHiddenEntries } from 'ooxml-core/embedding';
 import type { ResolvedWordCustomization, WordMenuContext } from './customization';
@@ -49,6 +50,8 @@ export interface ContextMenuHost {
 	/** Returns focus to the document surface (which may be non-editable). */
 	focusDocument(): void;
 	readOnly(): boolean;
+	/** The footnote or endnote whose text editor is open, if any. */
+	activeNote?(): { kind: NoteKind; id: string } | undefined;
 	locale(): EditorLocale;
 	run(action: RibbonAction): void;
 	warn(message: string): void;
@@ -145,7 +148,7 @@ export function createContextMenu(host: ContextMenuHost): ContextMenu {
 		const locale = host.locale();
 		const resolved = host.customization();
 		const items = withoutMenuItems(
-			computeMenuItems(menuStateFromView(view, host.readOnly())),
+			computeMenuItems(menuStateFromView(view, host.readOnly(), host.activeNote?.())),
 			resolved.menuItems,
 		);
 		const extra = withHostMenuItems(

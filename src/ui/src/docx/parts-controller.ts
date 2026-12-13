@@ -446,6 +446,12 @@ export class PartsController {
 		view.dispatch(tr.setMeta(HEADER_FOOTER_INPUT, true));
 	}
 
+	/** The footnote or endnote whose text editor is open, or undefined. */
+	activeNoteStory(): { kind: NoteKind; id: string } | undefined {
+		if (!this.active || this.headerContext) return undefined;
+		return this.activeNote;
+	}
+
 	/** The story key (`findStoryKey`) of the open header, footer or note editor. */
 	activeStoryKey(): string | undefined {
 		if (!this.active) return undefined;

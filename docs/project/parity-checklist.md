@@ -2248,9 +2248,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       footnotes, swap) and Convert to Endnote/Footnote on a note reference, swapping the note styles
       when defined (`docx/note-convert.ts`, `e2e/docx/convert-notes.spec.ts`); picture watermarks
       with scale and washout (`docx/picture-watermark.ts`, `e2e/docx/picture-watermark.spec.ts`).
-- [ ] **P2** Note conversion and watermark leftovers: converting from inside the note text, notes
-      holding charts, shapes or floating pictures (left in place), and drawing picture watermarks in
-      Draft view.
+- [x] **P2** Convert to Endnote/Footnote also appears on a right-click inside a note's own text,
+      as in Word, and converts that note (`src/ui/src/docx/convert-notes.test.ts`).
+- [ ] **P2** Note conversion and watermark leftovers: notes holding charts, shapes or floating
+      pictures (left in place), and drawing picture watermarks in Draft view.
 - [ ] **P2** Inspect Document (File > Info > Check for Issues) inspects and undoably removes
       comments and revisions, document properties and personal information (setting and honouring
       `w:removePersonalInformation` and `w:removeDateAndTime`), custom XML data, header and footer
