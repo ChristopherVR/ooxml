@@ -5,6 +5,9 @@ test('channel website tabs synchronize while selection and open copies stay loca
 	page,
 	context,
 }) => {
+	await context.route('https://example.com/project', (route) =>
+		route.fulfill({ body: '<p>Local project page</p>', contentType: 'text/html' }),
+	);
 	const room = `tabs-${Date.now()}`;
 	await page.goto(`/?local=1&name=Ada&room=${room}`);
 	await page
@@ -42,13 +45,15 @@ test('channel website tabs synchronize while selection and open copies stay loca
 	await page.getByRole('alertdialog').getByRole('textbox').fill('Project dashboard');
 	await page.getByRole('alertdialog').getByRole('button', { name: 'OK', exact: true }).click();
 	await expect(peer.getByRole('tab', { name: 'Project dashboard', exact: true })).toBeVisible();
-	await page.getByRole('button', { name: 'Tab options', exact: true }).click();
-	await page.getByRole('menuitem', { name: 'Remove tab', exact: true }).click();
-	await page.getByRole('alertdialog').getByRole('button', { name: 'OK', exact: true }).click();
-	await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toHaveAttribute(
-		'aria-selected',
-		'true',
-	);
+	await page.getByRole('button', { name: 'Tab options', exact: true }).press('Enter');
+	await page.getByRole('menuitem', { name: 'Remove tab', exact: true }).press('Enter');
+	await page
+		.getByRole('alertdialog')
+		.getByRole('button', { name: 'OK', exact: true })
+		.press('Enter');
+	const posts = page.getByRole('tab', { name: 'Posts', exact: true });
+	await expect(posts).toHaveAttribute('aria-selected', 'true');
+	await expect(posts).toBeFocused();
 	await expect(peer.getByRole('tab', { name: 'Project dashboard', exact: true })).toHaveCount(0);
 	await expect(
 		peer.getByRole('status').filter({ hasText: 'Your open copy remains here' }),

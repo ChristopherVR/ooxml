@@ -1283,11 +1283,18 @@ export class TeamsApp extends TeamsLitElement {
 															this.dialogs,
 															this.t('app.confirmRemoveTab', { name: sharedTab.name }),
 															{ danger: true },
-														).then((ok) => {
+														).then(async (ok) => {
 															if (ok && c?.removeTab(sharedTab.id)) {
 																this.openRequest++;
 																this.preview = null;
 																this.tab = 'posts';
+																await this.updateComplete;
+																if (this.teams.state?.selectedChannelId === sharedTab.channelId)
+																	this.renderRoot
+																		.querySelector<HTMLButtonElement>(
+																			'[data-channel-tab="posts"][aria-selected="true"]',
+																		)
+																		?.focus();
 															}
 														});
 													}
