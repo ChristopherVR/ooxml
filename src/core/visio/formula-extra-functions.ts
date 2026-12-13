@@ -275,6 +275,51 @@ function yearFirstDateSerial(date: RegExpExecArray): number {
 	return serial + (hour * 3600 + +minute * 60 + +second) / secondsPerDay;
 }
 
+const localizedDayOfYearDatePattern =
+	/^ *(?<first>\d{1,2})(?<separator>[./-])(?<second>\d{1,2})\k<separator>(?<year>\d{4})(?: +(?<hour>\d{1,2}):(?<minute>\d{1,2})(?::(?<seconds>\d{1,2}))?)? *$/u;
+// Only the locale, separator and date order combinations measured in desktop Visio.
+const dayOfYearDateLocales = new Map([
+	[1031, { separators: '.', monthFirst: false }],
+	[1033, { separators: '/', monthFirst: true }],
+	[1036, { separators: '/-', monthFirst: false }],
+	[2057, { separators: '/', monthFirst: false }],
+]);
+
+export function hasDayOfYearDateLocale(locale: number): boolean {
+	return dayOfYearDateLocales.has(locale);
+}
+
+/** DAYOFYEAR's measured four-digit, numeric text dates, with an optional 24-hour clock. */
+export function visioLocalizedDayOfYearSerial(text: string, locale: number): number | undefined {
+	const convention = dayOfYearDateLocales.get(locale);
+	if (!convention || text.length > 64) return;
+	const groups = localizedDayOfYearDatePattern.exec(text)?.groups;
+	if (!groups) return;
+	const {
+		first,
+		second,
+		year: yearText,
+		separator,
+		hour = '0',
+		minute = '0',
+		seconds = '0',
+	} = groups;
+	if (!first || !second || !yearText || !separator || !convention.separators.includes(separator))
+		return;
+	let [month, day] = convention.monthFirst
+		? [Number(first), Number(second)]
+		: [Number(second), Number(first)];
+	const year = Number(yearText);
+	if (year < 1900 || month === 0 || day === 0) return;
+	// Native falls back to the reverse order when only one of the fields can be the month.
+	if (month > 12 && day <= 12) [month, day] = [day, month];
+	if (+hour > 23 || +minute > 59 || +seconds > 59)
+		return formulaFailure('value', 'DAYOFYEAR clock component is out of range');
+	const serial = visioDateSerial(year, month, day);
+	if (serial > lastTextDateSerial) return formulaFailure('value', 'Date text is out of range');
+	return serial;
+}
+
 /** Supported locale-neutral year-first dates and standalone clocks with a verified LCID. */
 export function visioFormulaLocaleDateSerial(text: string): number | undefined {
 	if (text.length > 64) return;

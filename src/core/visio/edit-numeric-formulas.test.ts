@@ -314,6 +314,19 @@ describe('numeric formula cache transactions', () => {
 		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('53');
 	});
 
+	it('resaves a localized day-of-year cache through resize and reopen', async () => {
+		const formula = 'DAYOFYEAR(INT(Width/1 in)&".02.2024",1031)';
+		const original = await source(
+			'',
+			user('Ordinal', 34, formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;')),
+		);
+		const wide = await editVsdx(original, [resize]);
+		expect(wide.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect((await caches(wide.bytes)).formulas.get(formula)).toBe('37');
+		const restored = await editVsdx(wide.bytes, [{ ...resize, width: 3, height: 4 }]);
+		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('34');
+	});
+
 	it('retains the cache and marks locale-specific day-of-year text stale', async () => {
 		const formula = 'DAYOFYEAR("02/"&INT(Width/1 in)&"/2024")';
 		const original = await source(

@@ -20,12 +20,14 @@ import {
 import {
 	angleToLocal,
 	dateTimePartFunctions,
+	hasDayOfYearDateLocale,
 	localToParent,
 	visioDateTime,
 	visioDateTimePart,
 	visioDateFromComponents,
 	visioDateValue,
 	visioFormulaLocaleDateSerial,
+	visioLocalizedDayOfYearSerial,
 	visioTimeSerial,
 	visioTimeValue,
 	visioWeekday,
@@ -219,19 +221,27 @@ export function evaluateVisioFormula(
 			arity(1, 2);
 			const locale = node.args[1];
 			const first = node.args[0]!;
-			const explicit = locale && !(locale.kind === 'string' && locale.omitted);
-			if (
-				explicit &&
-				(locale.kind !== 'number' ||
+			let dateLocale: number | undefined;
+			if (locale && !(locale.kind === 'string' && locale.omitted)) {
+				if (
+					locale.kind !== 'number' ||
 					locale.unit !== 'scalar' ||
-					!VERIFIED_DATE_TIME_LCIDS.has(locale.value))
-			)
-				return formulaFailure('unsupported', name + ' with an unverified locale argument');
+					(!VERIFIED_DATE_TIME_LCIDS.has(locale.value) &&
+						!(name === 'DAYOFYEAR' && hasDayOfYearDateLocale(locale.value)))
+				)
+					return formulaFailure('unsupported', name + ' with an unverified locale argument');
+				dateLocale = locale.value;
+			}
 			if (name === 'TIMEVALUE' && first.kind === 'string' && first.omitted)
 				return formulaFailure('unsupported', 'TIMEVALUE with an omitted date');
 			let date = isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0);
-			if (explicit) {
-				const value = typeof date === 'string' ? visioFormulaLocaleDateSerial(date) : undefined;
+			if (dateLocale !== undefined) {
+				const localized =
+					name === 'DAYOFYEAR' && typeof date === 'string'
+						? visioLocalizedDayOfYearSerial(date, dateLocale)
+						: undefined;
+				const value =
+					typeof date === 'string' ? (localized ?? visioFormulaLocaleDateSerial(date)) : undefined;
 				if (value === undefined)
 					return formulaFailure(
 						'unsupported',

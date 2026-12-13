@@ -345,7 +345,36 @@ describe('calendar components on unambiguous Gregorian date text', () => {
 		expect(number('IFERROR(DAY("2024-01-01 24:00:00"),-1)')).toBe(-1);
 		expect(number('IFERROR(YEAR("8900-01-02"),-1)')).toBe(-1);
 		expect(() => run('DAYOFYEAR("02/03/2024")')).toThrow(/locale-dependent/);
-		expect(() => run('DAYOFYEAR("02/29/2024",1033)')).toThrow(/locale/);
+		expect(() => run('DAYOFYEAR("02/29/2024",1041)')).toThrow(/locale/);
+	});
+});
+
+describe('DAYOFYEAR numeric date text with a verified locale', () => {
+	it.each([
+		['DAYOFYEAR("03/04/2024",1033)', 64],
+		['DAYOFYEAR("03/04/2024",2057)', 94],
+		['DAYOFYEAR("29.02.2024 23:59:59",1031)', 60],
+		['DAYOFYEAR("29/02/2024",1036)', 60],
+		['DAYOFYEAR("29-02-2024",1036)', 60],
+		['DAYOFYEAR("2024-02-29",1036)', 60],
+		['DAYOFYEAR("13/04/2024",1033)', 104],
+		['DAYOFYEAR("04/13/2024",2057)', 104],
+		['DAYOFYEAR("02.29.2024",1031)', 60],
+		['DAYOFYEAR("02/29/2024",1036)', 60],
+		['IFERROR(DAYOFYEAR("02/29/2023",1033),-459)', -459],
+		['IFERROR(DAYOFYEAR("29/02/2023",2057),-459)', -459],
+		['IFERROR(DAYOFYEAR("02/29/2024 24:01:01",1033),-459)', -459],
+		['DAYOFYEAR("4/3/2024 7:5",1033)', 94],
+		['DAYOFYEAR(" 3/4/2024 ",2057)', 94],
+	] as const)('%s matches desktop Visio', (formula, expected) => {
+		expect(run(formula)).toEqual({ value: expected, unit: 'scalar' });
+	});
+
+	it('does not guess unsupported locales, name-based dates, or other date functions', () => {
+		expect(() => run('IFERROR(DAYOFYEAR("29/02/2024",1041),-1)')).toThrow(/locale/);
+		expect(() => run('IFERROR(DAYOFYEAR("29 February 2024",2057),-1)')).toThrow(/locale/);
+		expect(() => run('IFERROR(DAYOFYEAR("3/4/2024",),-1)')).toThrow(/locale/);
+		expect(() => run('IFERROR(DAY("3/4/2024",1033),-1)')).toThrow(/locale/);
 	});
 });
 
