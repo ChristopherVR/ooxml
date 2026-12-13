@@ -7,6 +7,7 @@ import {
 	patchCarriedFormula,
 	patchCarriedPart,
 	patchCarriedParts,
+	patchChartFormulas,
 	workbookRefEdits,
 } from './carried-refs';
 import { PackageWriter } from './package-writer';
@@ -199,5 +200,26 @@ describe('patchCarriedParts', () => {
 		expect(chart).toContain("<c:f>'Data 2'!$B$1</c:f>");
 		expect(chart).toContain('<c15:f>#REF!</c15:f>');
 		expect(await text('xl/charts/chart2.xml')).toBe('<c:chartSpace>modelled</c:chartSpace>');
+	});
+});
+
+describe('patchChartFormulas', () => {
+	const wrap = (formula: string): string => `(${formula})`;
+
+	it('rewrites a formula held in exactly one CDATA section', () => {
+		expect(patchChartFormulas('<c:f><![CDATA[a!b]]></c:f>', wrap)).toBe('<c:f>(a!b)</c:f>');
+		expect(patchChartFormulas('<c:f><![CDATA[]]]></c:f>', wrap)).toBe('<c:f>(])</c:f>');
+		expect(patchChartFormulas('<c:f><![CDATA[x]]]]></c:f>', wrap)).toBe('<c:f>(x]])</c:f>');
+	});
+
+	it('leaves text that only looks like a CDATA section alone', () => {
+		for (const xml of [
+			'<c:f><![CDATA[a]]>]]></c:f>',
+			'<c:f><![CDATA[a]]><b/></c:f>',
+			'<c:f><![CDATA[a</c:f>',
+			'<c:f><![CDATA[]></c:f>',
+		]) {
+			expect(patchChartFormulas(xml, wrap)).toBe(xml);
+		}
 	});
 });

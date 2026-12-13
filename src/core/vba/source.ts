@@ -19,8 +19,17 @@ export interface VbaModuleSource {
 	readonly code: string;
 }
 
-// Linear: the value runs to the line end and is trimmed afterwards (no overlapping quantifiers).
-const HEADER_LINE = /\ufeff?[ \t]*Attribute[ \t]+(VB_\w+)[ \t]*=([^\r\n]*)(?:\r\n|\r|\n|$)/iy;
+// Read at a line's first non-blank character, after an optional byte order mark: the leading
+// blanks are skipped by hand, so no attempt can start inside a run of them. Linear: each part
+// begins where the one before must end and the value runs to the line end, trimmed afterwards.
+const HEADER_LINE = /Attribute[ \t]+(VB_\w+)[ \t]*=([^\r\n]*)(?:\r\n|\r|\n|$)/iy;
+
+/** Where the text of the line starting at `at` begins: past a byte order mark, spaces and tabs. */
+function lineText(source: string, at: number): number {
+	let index = source.charCodeAt(at) === 0xfeff ? at + 1 : at;
+	while (source[index] === ' ' || source[index] === '\t') index++;
+	return index;
+}
 
 const unquote = (raw: string): string =>
 	raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')
@@ -32,9 +41,9 @@ export function splitVbaModuleSource(source: string): VbaModuleSource {
 	const attributes: VbaModuleAttribute[] = [];
 	let at = 0;
 	for (;;) {
-		HEADER_LINE.lastIndex = at;
+		HEADER_LINE.lastIndex = lineText(source, at);
 		const match = HEADER_LINE.exec(source);
-		if (!match || match[0].length === 0) break;
+		if (!match) break;
 		attributes.push({ name: match[1]!, value: unquote(match[2]!.trim()) });
 		at = HEADER_LINE.lastIndex;
 		if (at >= source.length) break;

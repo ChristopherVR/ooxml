@@ -39,6 +39,29 @@ describe('splitVbaModuleSource', () => {
 	it('reads quoted values with doubled quotes', () => {
 		expect(splitVbaModuleSource('Attribute VB_Name = "a""b"\r\n').attributes[0]?.value).toBe('a"b');
 	});
+
+	it('reads header lines after a byte order mark and leading blanks, in any case', () => {
+		const source = '\ufeff \tattribute vb_Name=M\n\t Attribute\tVB_Base\t= "0"\rSub A()\r\n';
+		const { attributes, code, header } = splitVbaModuleSource(source);
+		expect(attributes).toEqual([
+			{ name: 'vb_Name', value: 'M' },
+			{ name: 'VB_Base', value: '0' },
+		]);
+		expect(code).toBe('Sub A()\r\n');
+		expect(header + code).toBe(source);
+	});
+
+	it('stops at a blank line or a line of blanks only, and takes a mark on any line', () => {
+		expect(splitVbaModuleSource('\r\nAttribute VB_Name = "M"').header).toBe('');
+		expect(
+			splitVbaModuleSource('Attribute VB_Name = "M"\n\ufeffAttribute VB_Base = "0"').attributes,
+		).toHaveLength(2);
+		const blanks = '\t'.repeat(200_000);
+		expect(splitVbaModuleSource(`Attribute VB_Name = "M"\n${blanks}`)).toMatchObject({
+			attributes: [{ name: 'VB_Name', value: 'M' }],
+			code: blanks,
+		});
+	});
 });
 
 describe('normalizeVbaCode', () => {

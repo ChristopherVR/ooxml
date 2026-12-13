@@ -135,7 +135,12 @@ export function patchChartFormulas(xml: string, patch: (formula: string) => stri
 	for (const { tag, start, end } of xmlTagSpans(xml)) {
 		if (open && tag.closing && open.name === tag.name) {
 			const raw = xml.slice(open.start, start);
-			const cdata = raw.startsWith('<![CDATA[') && raw.indexOf(']]>') === raw.length - 3;
+			// One CDATA section and nothing else: it ends at its first `]]>`, the last three characters.
+			const cdata =
+				raw.length >= 12 &&
+				raw.startsWith('<![CDATA[') &&
+				raw.endsWith(']]>') &&
+				!raw.slice(9, -3).includes(']]>');
 			const formula = cdata
 				? raw.slice(9, -3)
 				: raw.includes('<')
