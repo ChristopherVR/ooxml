@@ -11,7 +11,7 @@ import type { Block, DocumentModel } from '../model';
 import { forEachControl, mapControls } from './controls';
 import { report, type FillEnvironment } from './environment';
 import { fillBlocks } from './fill-blocks';
-import { reconcile, valueRuns } from './refill';
+import { reconcile, valueFormatting } from './refill';
 import type {
 	ContentControlFillData,
 	ContentControlFillOptions,
@@ -103,7 +103,8 @@ export function fillContentControls(
 		serial: 0,
 		suffix: idSuffix(source),
 		removed: 0,
-		...(options.template && options.keepControlFormatting && { keptRuns: valueRuns(model, used) }),
+		...(options.template &&
+			options.keepControlFormatting && { keptFormatting: valueFormatting(model, used) }),
 	};
 	let next = mapStories(source, (blocks, where) => {
 		env.where = where;

@@ -40,8 +40,8 @@ export interface FillEnvironment {
 	suffix: string;
 	/** Bumped by every removal, so a row can tell it was emptied. */
 	removed: number;
-	/** By control id, the run a control filled again is formatted like (`keepControlFormatting`). */
-	keptRuns?: Map<string, TextRun>;
+	/** By control id, the run properties a control filled again keeps (`keepControlFormatting`). */
+	keptFormatting?: Map<string, Partial<TextRun>>;
 }
 
 export function report(

@@ -53,8 +53,8 @@ export function controlContent(
 	const refused = refusal(control, env);
 	if (refused) return refused;
 	const tag = control.tag!;
-	const kept = env.keptRuns?.get(control.id);
-	const valueEnv = { html: env.html, issues: env.issues, cell, ...(kept && { run: kept }) };
+	const kept = env.keptFormatting?.get(control.id);
+	const valueEnv = { html: env.html, issues: env.issues, cell, ...(kept && { formatting: kept }) };
 	let next = filled(control);
 	let content: ValueContent;
 	let note: string | undefined;

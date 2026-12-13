@@ -11,6 +11,7 @@ import {
 	type ControlChange,
 } from '../content-control-edit';
 import type { ContentControl } from '../content-control-model';
+import { deepEqual } from '../deep-equal';
 import { parseDay } from '../form-fill-values';
 import { readHtmlMergeValue, type HtmlMergeContext } from '../mail-merge/html-content';
 import type { HtmlMergeIssue } from '../mail-merge/html-format';
@@ -48,11 +49,12 @@ export function textRun(source: TextRun | undefined, text: string): TextRun {
 	return run;
 }
 
+const plain = (run: TextRun) => !run.fieldChar && run.fieldCode === undefined && !run.image;
+
 /** The run new content is formatted like: the first one with text, else the first plain run. */
-export function sourceRun(paragraphs: readonly Paragraph[]): TextRun | undefined {
+export function baseRun(paragraphs: readonly Paragraph[]): TextRun {
 	const runs = paragraphs.flatMap((paragraph) => paragraph.runs);
-	const plain = (run: TextRun) => !run.fieldChar && run.fieldCode === undefined && !run.image;
-	return runs.find((run) => plain(run) && run.text) ?? runs.find(plain);
+	return textRun(runs.find((run) => plain(run) && run.text) ?? runs.find(plain), '');
 }
 
 /** Paragraph properties that belong to the paragraph itself, not to its formatting. */
@@ -95,12 +97,30 @@ export interface ValueEnvironment {
 	issues: Set<HtmlMergeIssue>;
 	/** The blocks go in a table cell, which cannot hold a table here. */
 	cell: boolean;
-	/** The run new content is formatted like, instead of the control's own (`keepControlFormatting`). */
-	run?: TextRun;
+	/** Run properties new content takes over the control's own (`keepControlFormatting`). */
+	formatting?: Partial<TextRun>;
 }
 
 const blank = (text: string) => !text.replace(/ /g, ' ').trim();
 const LINE = /\r\n?|\n/;
+
+/**
+ * The run properties every run with visible text of `paragraphs` has alike (runs of spaces do not
+ * count), without what makes a run more than text; none without such a run.
+ */
+export function sharedFormatting(paragraphs: readonly Paragraph[]): Partial<TextRun> | undefined {
+	const [first, ...rest] = paragraphs
+		.flatMap((paragraph) => paragraph.runs)
+		.filter((run) => plain(run) && !blank(run.text))
+		.map((run) => textRun(run, '') as TextRun & Record<string, unknown>);
+	if (!first) return undefined;
+	return Object.fromEntries(
+		Object.entries(first).filter(
+			([key, value]) =>
+				key !== 'text' && value !== undefined && rest.every((run) => deepEqual(run[key], value)),
+		),
+	);
+}
 
 /** Tables in a cell become one paragraph per row, cells apart by tabs. */
 function flattenTables(blocks: Block[], env: ValueEnvironment): Paragraph[] {
@@ -128,7 +148,7 @@ export function valueContent(
 	paragraphs: readonly Paragraph[],
 	env: ValueEnvironment,
 ): ValueContent {
-	const base = textRun(env.run ?? sourceRun(paragraphs), '');
+	const base = { ...baseRun(paragraphs), ...env.formatting };
 	const host = paragraphs[0] ?? { type: 'paragraph', id: env.html.id(), runs: [base] };
 	let blocks: Block[];
 	if (html) {
