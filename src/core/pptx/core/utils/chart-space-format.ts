@@ -1,6 +1,6 @@
 /**
- * `c:chartSpace`-level formatting: the chart area `c:spPr` and
- * `c:roundedCorners`, positioned by the `CT_ChartSpace` sequence (`date1904`,
+ * `c:chartSpace`-level formatting: the 1904 date system flag (`c:date1904`), the chart area
+ * `c:spPr` and `c:roundedCorners`, positioned by the `CT_ChartSpace` sequence (`date1904`,
  * `lang`, `roundedCorners`, `AlternateContent`, `style`, `clrMapOvr`,
  * `pivotSource`, `protection`, `chart`, `spPr`, `txPr`, `externalData`,
  * `printSettings`, `userShapes`, `extLst`), and the plot area `c:spPr`
@@ -30,6 +30,8 @@ const AFTER_ROUNDED_CORNERS = new Set([
 	'userShapes',
 	'extLst',
 ]);
+/** `CT_ChartSpace` children that follow `c:date1904`, its first child. */
+const AFTER_DATE_1904 = new Set(['lang', 'roundedCorners', ...AFTER_ROUNDED_CORNERS]);
 /** `CT_ChartSpace` children that follow `c:spPr`. */
 const AFTER_CHART_SPACE_SP_PR = new Set([
 	'txPr',
@@ -128,10 +130,27 @@ function authoredBool(node: unknown): boolean | undefined {
 	return !(val === '0' || val === 'false');
 }
 
+/** Write `c:date1904` when `value` differs from the authored flag; returns whether it did. */
+function applyDate1904(
+	chartSpace: XmlObject,
+	value: boolean | undefined,
+	getLocalName: GetLocalName,
+): boolean {
+	if (value === undefined) return false;
+	const key = findKey(chartSpace, 'date1904', getLocalName);
+	if (value === (key ? authoredBool(chartSpace[key]) : false)) return false;
+	const node = { '@_val': value ? '1' : '0' };
+	if (key) chartSpace[key] = node;
+	else insertBefore(chartSpace, 'c:date1904', node, AFTER_DATE_1904, getLocalName);
+	return true;
+}
+
 /**
- * Reconcile a loaded chart's `c:roundedCorners`, chart-area `c:spPr` and
+ * Reconcile a loaded chart's `c:date1904`, `c:roundedCorners`, chart-area `c:spPr` and
  * plot-area `c:spPr` with the model. Untouched parts stay as authored; a
- * cleared `roundedCorners` removes the element. Note that PowerPoint draws
+ * cleared `roundedCorners` removes the element. `date1904` is written only when the model sets
+ * it to a value other than the authored one (an absent element means `false`), so a cleared
+ * flag leaves the element as it was. Note that PowerPoint draws
  * rounded corners when the element is absent, so square corners need an
  * explicit `false`.
  *
@@ -144,7 +163,7 @@ export function applyChartSpaceFormatToXml(
 	getLocalName: GetLocalName,
 	options: Omit<ChartAreaFormatWriteOptions, 'insertSpPr'>,
 ): boolean {
-	let changed = false;
+	let changed = applyDate1904(chartSpace, chartData.date1904, getLocalName);
 	const roundedKey = findKey(chartSpace, 'roundedCorners', getLocalName);
 	const authoredRounded = roundedKey ? authoredBool(chartSpace[roundedKey]) : undefined;
 	if (chartData.roundedCorners === undefined) {

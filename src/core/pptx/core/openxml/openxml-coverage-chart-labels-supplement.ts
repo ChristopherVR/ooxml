@@ -18,9 +18,9 @@ function assign(ids: readonly string[], facets: OpenXmlCoverageFacets): void {
 assign(['chart:element:date1904'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
-	serialize: 'unassessed',
-	note: "c:chartSpace/c:date1904 (CT_Boolean, default false) is now read directly and takes precedence over an embedded workbook's own workbookPr/@date1904 when both exist, matching the spec (the chartSpace element is the chart's own declaration). Before issue C1-G3 only the embedded workbook's flag was consulted, misdating any chart with no usable embedded workbook. No editor writes this flag independently, so edit/serialize are left unassessed rather than assumed; a chart data edit rewrites the part with the authored flag kept.",
+	edit: 'native',
+	serialize: 'native',
+	note: "c:chartSpace/c:date1904 (CT_Boolean, default false) is now read directly and takes precedence over an embedded workbook's own workbookPr/@date1904 when both exist, matching the spec (the chartSpace element is the chart's own declaration). Before issue C1-G3 only the embedded workbook's flag was consulted, misdating any chart with no usable embedded workbook. Changing PptxChartData.date1904 on a loaded chart writes the flag over the authored one (inserted as the chart space's first child when the part had none) and reloads; a model that keeps the authored value leaves the element as it was. A new chart part writes the field from the model. No binding offers the switch; Excel owns it as a workbook option.",
 	evidence: [
 		CHART_SPACE_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
@@ -31,6 +31,20 @@ assign(['chart:element:date1904'], {
 				'omits both flags when the chart declares neither element',
 			],
 			['parse'],
+		),
+		testEvidence(
+			'src/__tests__/integration/chart-date1904-edit.test.ts',
+			[
+				'writes a changed flag in place of the authored one and reloads it',
+				'inserts the flag as the chart space’s first child when the part had none',
+				'leaves the authored flag alone when the model keeps it',
+			],
+			['edit', 'serialize'],
+		),
+		testEvidence(
+			'src/__tests__/integration/chart-new-part-fields.test.ts',
+			['1904 date system'],
+			['serialize'],
 		),
 	],
 });
