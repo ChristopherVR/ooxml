@@ -29,6 +29,12 @@ describe('ShapeSheet string functions on literal text', () => {
 	});
 
 	it.each([
+		['FIND("L","hello",,TRUE)', 3],
+		['FIND("l","hello",4,)', 4],
+		['FIND("l","hello",,)', 3],
+		['FIND("l","hello",)', 3],
+		['FIND("","hello",,TRUE)', 1],
+		['IFERROR(FIND("L","hello",,),77)', 77],
 		['FIND("L","hello",1,TRUE)', 3],
 		['FIND("L","hello",4,TRUE)', 4],
 		['IFERROR(FIND("L","hello",1,FALSE),77)', 77],
@@ -540,6 +546,18 @@ it('refreshes text function caches without changing their formulas when a shape 
 			formula: 'IFERROR(FIND("L","hello",1,Width/1 in>4),77)',
 			before: 77,
 			after: 3,
+		},
+		{
+			name: 'FindOmittedStart',
+			formula: 'IFERROR(FIND("L","hello",,Width/(1 in)>4),77)',
+			before: 77,
+			after: 3,
+		},
+		{
+			name: 'FindOmittedCase',
+			formula: 'FIND("l","hello",INT(Width/(2 in)),)',
+			before: 3,
+			after: 4,
 		},
 		{ name: 'Start', formula: 'LEN(LEFT("ABCDE",Width/1 in-0.1))', before: 2, after: 5 },
 		{ name: 'Middle', formula: 'LEN(MID("ABCDE",4.1-Width/1 in,2))', before: 2, after: 0 },

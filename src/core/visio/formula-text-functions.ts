@@ -344,8 +344,8 @@ export function evaluateTextNumberFunction(
 		arity(2, 4);
 		const find = text(0),
 			within = text(1);
-		const start = args[2] ? integer(context, args[2], name) >>> 0 : 1;
-		const ignoreCase = args[3] ? textSearchIgnoreCase(context, args[3], 'FIND') : false;
+		const start = hasArgument(args[2]) ? integer(context, args[2], name) >>> 0 : 1;
+		const ignoreCase = hasArgument(args[3]) && textSearchIgnoreCase(context, args[3], 'FIND');
 		if (start === 0 || (find !== '' && start > within.length))
 			return formulaFailure('value', 'FIND start is outside the text');
 		if (find === '') return scalar(Math.min(start, within.length + 1));
