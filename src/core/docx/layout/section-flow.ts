@@ -604,8 +604,17 @@ export class SectionFlow {
 		// Before mode 15, the last line (including an empty mark) must clear floating tables
 		// and top-and-bottom drawings with its spacing after.
 		const afterPx = this.spacingAfterSuppressed(index) ? 0 : plain.spacingAfterPx;
+		const order = (this.blockIndexes ??= new Map(this.blocks.map((item, i) => [item.id, i])));
+		const preceding = this.blocks[index - 1];
+		const afterFloatingTable = preceding?.kind === 'table' && !!preceding.floating?.spaceAfterAbove;
+		// A table later in the story sits at its previous-pass place. Word 16 was measured clearing
+		// one with the spacing after from a line right after another legacy floating table (the
+		// adjacent-float-spacing fixtures); other paragraphs before it are laid out before it is
+		// placed, or a Persian report of the Word corpus gains a page Word does not have.
+		const laterTable = (item: Exclusion) =>
+			item.tableId !== undefined && (order.get(item.tableId) ?? -1) > index;
 		const clearsWithSpacing = (item: Exclusion) =>
-			item.spaceAfterAbove ||
+			(item.spaceAfterAbove && (afterFloatingTable || !laterTable(item))) ||
 			(!!this.section.spacingAfterAboveTopAndBottom &&
 				item.topAndBottom &&
 				!item.fromTable &&

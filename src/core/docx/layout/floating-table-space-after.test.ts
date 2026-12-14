@@ -64,3 +64,31 @@ it.each([
 		}
 	},
 );
+
+// Only the paragraphs after a floating table (its anchor and on) clear it with their spacing after
+// before mode 15: a paragraph before it in the document is laid out before the table is placed.
+// Here the table rises into that paragraph's spacing after (tblpY -200 from the paragraph after
+// it). Moving the paragraph below the table moved the table's own anchor down too; in a Persian
+// report of the Word corpus that opened a 15th page in the viewer where Word has 14.
+it('leaves the paragraph before a legacy floating table above it', async () => {
+	const zip = new JSZip();
+	zip.file(
+		'word/document.xml',
+		`<w:document xmlns:w="${W}"><w:body>` +
+			'<w:p><w:pPr><w:spacing w:after="240"/></w:pPr><w:r><w:t>Before</w:t></w:r></w:p>' +
+			'<w:tbl><w:tblPr><w:tblpPr w:vertAnchor="text" w:horzAnchor="margin" w:tblpY="-200"/>' +
+			'<w:tblW w:w="9638" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="9638"/></w:tblGrid>' +
+			'<w:tr><w:tc><w:tcPr><w:tcW w:w="9638" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+			'<w:p><w:r><w:t>After</w:t></w:r></w:p>' +
+			'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1134" w:bottom="1440" w:left="1134"/></w:sectPr>' +
+			'</w:body></w:document>',
+	);
+	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+	model.compatibilityMode = 14;
+	const blocks = layoutDocumentModel(model, monospace).pages[0]!.columns[0]!.blocks;
+	const table = blocks.find((block): block is LayoutTableBox => block.kind === 'table')!;
+	const before = blocks.find((block): block is LayoutParagraphBox => block.kind === 'paragraph')!;
+	const line = before.lines[0]!;
+	expect(before.yPx + line.yPx).toBe(0);
+	expect(before.yPx + line.yPx + line.heightPx).toBeLessThanOrEqual(table.yPx + 1e-6);
+});
