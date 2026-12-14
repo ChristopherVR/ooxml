@@ -91,7 +91,8 @@ Opening fails synchronously on a missing or mismatched base or invalid history. 
 failure detaches both directions, sets `overlay.error` and calls `onError`. Do not mark the
 local edit saved; the local document remains available until `destroy()`. `maxBytes` bounds
 the cumulative edit payload (default 32 MiB), not envelope overhead, the base, or provider
-messages. Enforce transport and storage budgets separately. An overlay saves initial sync
+messages. The local base must independently fit the 32 MiB `MAX_UPDATE_BYTES` limit.
+Enforce transport and storage budgets separately. An overlay saves initial sync
 bytes, not local memory. Each edit adds history, including subsequently deleted content.
 Retain the base for recovery and coordinate a new base and room before the budget is reached.
 Never truncate a live history, or replace its base with a later export.

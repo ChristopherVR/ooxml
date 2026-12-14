@@ -48,14 +48,17 @@ export function openBaseOverlay(options: BaseOverlayOptions): BaseOverlay {
 	) {
 		throw new Error('Initialize an overlay only in a new room.');
 	}
-	// The dedicated envelope has no legitimate deletes, even when an editor deletes content.
-	// A deleted tail can leave an otherwise perfectly decodable prefix.
 	if (room.store.pendingStructs || room.store.pendingDs) {
 		throw new Error('Missing dependencies in the overlay room.');
 	}
-	if (Y.snapshot(room).ds.clients.size) throw new Error('Overlay history must be append-only.');
 	const header = room.getMap<string>(HEADER);
 	const changes = room.getArray<Uint8Array>(CHANGES);
+	// Concurrent identical headers leave a tombstone. Only deleted edits truncate history.
+	for (const structs of room.store.clients.values()) {
+		if (structs.some((item) => item instanceof Y.Item && item.parent === changes && item.deleted)) {
+			throw new Error('Overlay history must be append-only.');
+		}
+	}
 	const identity = JSON.stringify([baseId, encodeBase64(sha256(base))]);
 	const doc = new Y.Doc();
 	const incoming = {};
