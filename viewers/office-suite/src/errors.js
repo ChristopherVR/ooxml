@@ -56,10 +56,23 @@ export function installSuiteErrorReporting() {
 		if (previous instanceof HTMLElement && !panel.contains(previous)) returnFocus = previous;
 	});
 	clear?.addEventListener('click', () => {
+		const restore = panel?.contains(document.activeElement);
+		const previous = returnFocus;
+		returnFocus = undefined;
 		document.getElementById('workspace-errors')?.replaceChildren();
 		document.getElementById('workspace-error-announcement')?.replaceChildren();
 		if (panel) panel.hidden = true;
-		if (returnFocus?.isConnected) returnFocus.focus();
+		if (!restore) return;
+		// The old control can disappear when the workspace changes layout.
+		for (const target of [
+			previous,
+			document.getElementById('launcher-toggle'),
+			document.getElementById('chrome-toggle'),
+		]) {
+			if (!target?.isConnected || !target.getClientRects().length) continue;
+			target.focus({ preventScroll: true });
+			if (document.activeElement === target) break;
+		}
 	});
 	// Catch failures that have no operation boundary. Keep their raw values in browser diagnostics;
 	// never display a global rejection's message or a cross-origin script's payload in the suite.
