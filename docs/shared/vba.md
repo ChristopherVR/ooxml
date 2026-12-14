@@ -362,8 +362,26 @@ by name or position (column first, then row), single-cell `Value` and `String`, 
 [DataArray](https://api.libreoffice.org/docs/idl/ref/interfacecom_1_1sun_1_1star_1_1sheet_1_1XCellRangeData.html)
 as an array of rows. A write must match the entire rectangle. The workbook port handles edits,
 protection and undo. This API does not run document events, load external services or provide a
-general Basic or UNO runtime. It is separate from the VBA editor. Save edited ODS data to a
-copy and keep the original file, since the ODS writer omits script libraries.
+general Basic or UNO runtime. It is separate from the VBA editor.
+
+### Saving selected Calc modules
+
+`saveOds` omits scripts by default. To retain specific existing modules, supply the
+original package and select them by library and name. Save the result as a copy.
+
+```ts
+const output = await saveOds(book, {
+	basicModules: { source: originalBytes, modules: [{ name: 'Totals', library: 'Standard' }] },
+	onLoss: (messages) => showWarnings(messages),
+});
+```
+
+Only plaintext standard modules in listed local writable libraries can be copied.
+The writer rebuilds the catalog and module lists. It omits dialogs, event bindings,
+links, other scripts and unselected modules. Signed, encrypted, protected or flat
+sources are unsupported. Reopening the output requires a fresh trust decision.
+
+### Writer and Impress
 
 Use `writerVbaHost` with the Word main story callbacks for `ThisComponent.Text`,
 text cursors, selection, insertions and control characters. String reads use LF by

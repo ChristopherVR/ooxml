@@ -2,7 +2,7 @@
 import type { Workbook } from '../model';
 
 /** Adds one message to `loss` for each kind of feature `workbook` uses that .ods does not keep. */
-export function reportLosses(workbook: Workbook, loss: Set<string>): void {
+export function reportLosses(workbook: Workbook, loss: Set<string>, selectedBasic = false): void {
 	const sheets = workbook.sheets;
 	if (workbook.hasCustomRibbon) loss.add('Excel ribbon customizations are not saved in .ods.');
 	if (sheets.some((sheet) => sheet.namedSheetViews?.length))
@@ -17,9 +17,15 @@ export function reportLosses(workbook: Workbook, loss: Set<string>): void {
 		workbook.vba?.hasProject ||
 		workbook.vba?.macroSheets ||
 		workbook.vba?.suspicious ||
-		workbook.requiresMacroCopy
+		(workbook.format !== 'ods' && workbook.requiresMacroCopy)
 	)
 		loss.add('VBA projects and macro sheets are not preserved in .ods.');
+	if (selectedBasic)
+		loss.add(
+			'Only the selected Basic modules are copied to .ods. Other scripts, event bindings and dialogs are omitted.',
+		);
+	else if (workbook.format === 'ods' && workbook.requiresMacroCopy)
+		loss.add('Basic modules, other scripts, event bindings and dialogs are omitted from .ods.');
 	if (sheets.some((s) => s.drawings.some((d) => d.kind !== 'image' && d.kind !== 'chart')))
 		loss.add('Shapes and unsupported drawing objects are not saved in .ods.');
 	if (sheets.some((s) => s.tables.length))

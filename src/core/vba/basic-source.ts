@@ -1,11 +1,12 @@
 import type JSZip from 'jszip';
 import { declaredEntrySize, openZip, type ZipLimits } from '../opc/zip-limits';
-import { decodeXmlBytes, parseXml } from '../xml/index';
+import { decodeXmlBytesStrict } from '../xml/decode-strict';
+import { parseXml } from '../xml/index';
 import { DEFAULT_VBA_MODEL_LIMITS } from './limits';
 
 export type BasicDocumentKind = 'spreadsheet' | 'text' | 'presentation';
-const SCRIPT = 'http://openoffice.org/2000/script';
-const IDENTIFIER = /^\p{L}[\p{L}\p{Nd}_]{0,254}$/u;
+export const BASIC_SCRIPT_NS = 'http://openoffice.org/2000/script';
+export const BASIC_IDENTIFIER = /^\p{L}[\p{L}\p{Nd}_]{0,254}$/u;
 
 // Only this fixed marker in the prolog is part of the export format. Never
 // load module.dtd. All other DTDs and entities are refused by the XML reader.
@@ -33,25 +34,26 @@ export async function readOpenDocumentBasicModule(
 }
 
 export async function readBasicPart(zip: JSZip, name: string, library: string, maxNodes: number) {
-	if (!IDENTIFIER.test(name) || !IDENTIFIER.test(library))
+	if (!BASIC_IDENTIFIER.test(name) || !BASIC_IDENTIFIER.test(library))
 		throw new Error('Invalid Basic module or library name.');
 	const entry = zip.file('Basic/' + library + '/' + name + '.xml');
 	if (!zip.file('content.xml') || !entry) throw new Error('Missing document or Basic module.');
 	if (declaredEntrySize(entry) > DEFAULT_VBA_MODEL_LIMITS.maxStreamBytes)
 		throw new Error('Basic module exceeds its size limit.');
-	const xml = decodeXmlBytes(await entry.async('uint8array'));
+	const xml = decodeXmlBytesStrict(await entry.async('uint8array'));
 	const root = parseXml(xml.replace(FORMAT_MARKER, '$1'), {
 		label: 'Basic module',
+		warningsAsErrors: true,
 		limits: { maxNodes: Math.min(1024, maxNodes) },
 	}).documentElement;
 	if (
 		!root ||
-		root.namespaceURI !== SCRIPT ||
+		root.namespaceURI !== BASIC_SCRIPT_NS ||
 		root.localName !== 'module' ||
-		root.getAttributeNS(SCRIPT, 'name') !== name ||
-		root.getAttributeNS(SCRIPT, 'language') !== 'StarBasic' ||
-		(root.hasAttributeNS(SCRIPT, 'moduleType') &&
-			root.getAttributeNS(SCRIPT, 'moduleType') !== 'normal')
+		root.getAttributeNS(BASIC_SCRIPT_NS, 'name') !== name ||
+		root.getAttributeNS(BASIC_SCRIPT_NS, 'language') !== 'StarBasic' ||
+		(root.hasAttributeNS(BASIC_SCRIPT_NS, 'moduleType') &&
+			root.getAttributeNS(BASIC_SCRIPT_NS, 'moduleType') !== 'normal')
 	)
 		throw new Error('Expected a standard Basic module with the requested name.');
 	for (let i = 0; i < root.childNodes.length; i++) {

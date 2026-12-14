@@ -13,4 +13,7 @@ Word macros can type text, insert paragraphs and move the selection. Application
 embedding the macro runner can supply modeless forms or run selected VBA-compatible
 Basic modules against Calc, Writer and Impress document objects.
 
+When saving an ODS copy, applications can explicitly select existing plaintext
+Basic modules to keep. The default export continues to omit scripts.
+
 See [macro host support and limitations](../../../shared/vba.md).

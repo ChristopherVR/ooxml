@@ -92,6 +92,12 @@ function names(workbook: Workbook, local: number | undefined, ctx: SheetWriteCon
 }
 
 export interface SaveOdsOptions {
+	/** Copy only the named, existing plaintext Basic modules. No event bindings or dialogs.
+	 * Supply the original unsigned .ods bytes explicitly. Not supported for flat .fods. */
+	readonly basicModules?: {
+		readonly source: Uint8Array | ArrayBuffer;
+		readonly modules: readonly { readonly name: string; readonly library?: string }[];
+	};
 	/** Called once with a plain-language list of what the file cannot hold. */
 	onLoss?: (messages: string[]) => void;
 }
@@ -102,6 +108,8 @@ export async function saveOds(
 	options: SaveOdsOptions = {},
 	flat = false,
 ): Promise<Uint8Array> {
+	const basic = options.basicModules;
+	if (flat && basic !== undefined) throw new Error('Flat .fods cannot preserve Basic modules.');
 	workbook = defaultViewWorkbook(workbook);
 	const flatLimit = Math.min(
 		DEFAULT_XLSX_LOAD_LIMITS.maxInputBytes,
@@ -132,7 +140,7 @@ export async function saveOds(
 	const validations = ctx.validations.length
 		? `<table:content-validations>${ctx.validations.join('')}</table:content-validations>`
 		: '';
-	reportLosses(workbook, ctx.loss);
+	reportLosses(workbook, ctx.loss, basic !== undefined);
 	// The date system: the default null date (1899-12-30) is Excel's 1900 system.
 	const calc = workbook.date1904
 		? '<table:calculation-settings><table:null-date table:date-value="1904-01-01"/></table:calculation-settings>'
@@ -182,7 +190,11 @@ export async function saveOds(
 	const date = OFFICE_ZIP_DATE;
 	zip.file('mimetype', ODS_MIME, { compression: 'STORE', date, createFolders: false });
 	const images = ctx.pictures.write(zip, date);
-	zip.file('META-INF/manifest.xml', manifest + images + '</manifest:manifest>', {
+	const scripts =
+		basic === undefined
+			? ''
+			: await (await import('./write-basic')).writeBasicModules(zip, date, basic);
+	zip.file('META-INF/manifest.xml', manifest + images + scripts + '</manifest:manifest>', {
 		date,
 		createFolders: false,
 	});

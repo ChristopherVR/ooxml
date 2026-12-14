@@ -300,8 +300,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       interpreter continuation support. The pinned version supports modeless forms.
       Importing embedded designs, editor rendering and a designer remain open.
 - [ ] **P2** Hosts can load an explicitly named VBA-compatible Basic module from ODS, ODT
-      or ODP and run selected Calc, Writer and Impress operations. Wider Basic and UNO support,
-      preservation of script libraries on ODS export and editor integration remain open.
+      or ODP and run selected Calc, Writer and Impress operations. ODS export can copy selected
+      plaintext modules. Wider Basic and UNO support, dialog and event preservation and editor
+      integration remain open.
 - [ ] **P2** VBA `Declare` (DLL calls), `Shell`, file and registry statements (`Open`, `Kill`,
       `SaveSetting`), `CreateObject` of COM classes other than `Scripting.Dictionary` and
       `VBScript.RegExp`, and the network are refused in the sandbox (errors 445 and 429) by
