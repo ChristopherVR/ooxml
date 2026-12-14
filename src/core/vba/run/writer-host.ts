@@ -14,6 +14,7 @@ import {
 import type { VbaWireObject, VbaWireValue } from './wire';
 import { WordStory, type Span } from './word-story';
 import { writerConstants, writerControl } from './writer-controls';
+import { paragraphMembers, writerParagraphs } from './writer-paragraphs';
 import { wordPositions } from './word-units';
 
 const rangeMembers = [
@@ -82,6 +83,7 @@ export function writerVbaHost(
 			members: [
 				...rangeMembers,
 				unoRead('createTextCursor'),
+				unoRead('createEnumeration'),
 				unoRead('createTextCursorByRange', 'aTextPosition'),
 				unoCall('insertString', 'xRange', 'aString', 'bAbsorb'),
 				unoCall('insertControlCharacter', 'xRange', 'nControlCharacter', 'bAbsorb'),
@@ -89,9 +91,21 @@ export function writerVbaHost(
 		});
 		objects.defineClass({ name: 'WriterRange', members: rangeMembers });
 		objects.defineClass({
+			name: 'WriterParagraph',
+			members: [...rangeMembers, ...unoServiceMembers],
+		});
+		const paragraphs = writerParagraphs(
+			objects,
+			story,
+			positions,
+			() => input.text(),
+			({ start, end }) => register('WriterParagraph', story.track(start, end)),
+		);
+		objects.defineClass({
 			name: 'WriterCursor',
 			members: [
 				...rangeMembers,
+				...paragraphMembers,
 				unoCall('collapseToStart'),
 				unoCall('collapseToEnd'),
 				unoRead('isCollapsed'),
@@ -158,6 +172,14 @@ export function writerVbaHost(
 				};
 			const handle = objects.add(kind, {
 				get: officeGetters({
+					...(kind === 'WriterParagraph' ? unoServices('com.sun.star.text.Paragraph') : {}),
+					...(kind === 'WriterCursor'
+						? paragraphs.cursor(() => {
+								const span = target.read();
+								return backwards ? span.start : span.end;
+							}, move)
+						: {}),
+					createEnumeration: paragraphs.enumerate,
 					String: string,
 					getString: string,
 					Start: start,

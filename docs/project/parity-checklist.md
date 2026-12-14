@@ -290,8 +290,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       per-document consent from the document, Macros dialog or VBA editor. Excel exposes workbook,
       worksheet and range values with bounded scalar and array edits, relative subranges
       and selected SpecialCells filters. Calc supports used-area cursors and selection.
-      Word exposes main-body
-      ranges, paragraphs and inline text edits. PowerPoint exposes slides, title placeholders and
+      Word exposes main-body ranges, paragraphs, literal Find and Replace and inline text edits.
+      Writer supports paragraph navigation and enumeration. PowerPoint exposes slides, title placeholders and
       shape text. Visio exposes drawing pages, shape text and selected ShapeSheet cells. Both
       have editor-backed writes. Excel binds worksheet modules by unique code name and
       runs worksheet and workbook change handlers before the next VBA statement after

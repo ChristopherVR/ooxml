@@ -11,7 +11,8 @@ Use relative subranges and `SpecialCells` to work with just the blank cells,
 constants or formulas in a range. Calc macros can navigate the used area and
 select a range through the document controller.
 
-Word macros can type text, insert paragraphs and move the selection. Applications
+Word macros can find and replace text in a range or selection. Writer macros can
+move through paragraphs and edit them individually. Applications
 embedding the macro runner can supply modal or modeless forms or run selected VBA-compatible
 Basic modules against Calc, Writer and Impress document objects.
 Macros can call helpers in other explicitly selected modules, including modules

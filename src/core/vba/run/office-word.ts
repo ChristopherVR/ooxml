@@ -14,6 +14,7 @@ import { wordBookmarks } from './word-bookmarks';
 import { wordCollections } from './word-characters';
 import { movementMembers, wordPositions, wordUnits } from './word-units';
 import { wordTyping } from './word-typing';
+import { findConstants, wordFind } from './word-find';
 
 function position(value: VbaWireValue | undefined, fallback: number): number {
 	return value === undefined || value.t === 'missing' ? fallback : officeIndex(value);
@@ -41,6 +42,7 @@ export function wordStoryHost(
 	return (objects) => {
 		const story = shared ?? new WordStory(input);
 		const typing = wordTyping(objects, input, story);
+		const find = wordFind(objects, input, story);
 		const positions = wordPositions(() => input.text());
 		const whole = () => ({ start: 0, end: input.text().length });
 		const endpoint = ({ start, end }: Span, member: string, value: VbaWireValue): Span => {
@@ -68,6 +70,7 @@ export function wordStoryHost(
 				{ name: 'Start', get: true, let: true },
 				{ name: 'End', get: true, let: true },
 				{ name: 'Duplicate', get: true },
+				{ name: 'Find', get: true },
 				{ name: 'Document', get: true },
 				{ name: 'Select', call: true, params: [] },
 				{ name: 'InRange', get: true, params: ['Range'], required: 1 },
@@ -94,6 +97,7 @@ export function wordStoryHost(
 			const handle = objects.add('Range', {
 				get: officeGetters({
 					Bookmarks: bookmarks(span.read),
+					Find: find(span.read, span.set),
 					...textCollections(span.read),
 					...positions.movement(span.read, span.set),
 					Document: () => document,
@@ -152,6 +156,7 @@ export function wordStoryHost(
 				...movementMembers,
 				{ name: 'WholeStory', call: true, params: [] },
 				{ name: 'TypeText', call: true, params: ['Text'], required: 1 },
+				{ name: 'Find', get: true },
 				{ name: 'TypeParagraph', call: true, params: [] },
 				{ name: 'Start', get: true, let: true },
 				{ name: 'End', get: true, let: true },
@@ -165,6 +170,7 @@ export function wordStoryHost(
 		const selection: VbaWireObject = objects.add('Selection', {
 			get: officeGetters({
 				Bookmarks: bookmarks(selected),
+				Find: find(selected, (next) => story.select(next), true),
 				...textCollections(selected),
 				...positions.movement(selected, (next) => story.select(next)),
 				Document: () => document,
@@ -225,7 +231,12 @@ export function wordStoryHost(
 			}),
 		});
 		return {
-			constants: objects.defineEnum({ ...wordUnits, wdCollapseEnd: 0, wdCollapseStart: 1 }),
+			constants: objects.defineEnum({
+				...wordUnits,
+				...findConstants,
+				wdCollapseEnd: 0,
+				wdCollapseStart: 1,
+			}),
 			globals: [
 				{ name: 'Application', object: application },
 				{ name: 'ActiveDocument', object: document },

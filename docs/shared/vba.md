@@ -269,6 +269,11 @@ Numeric collection indexes start at one.
   `wdParagraph`. Plain text edits require an editable, non-collaborative document with
   Track Changes off. The editor applies
   its normal protection and undo rules. [Word Range object](https://learn.microsoft.com/en-us/office/vba/api/word.range)
+  Use [Find.Execute](https://learn.microsoft.com/en-us/office/vba/api/word.find.execute)
+  on a range or selection for literal searches, whole words, case-sensitive matches,
+  backward searches and replacement. The host accepts `^p`, `^t` and `^^`. Each search
+  handles up to one million characters and replace-all accepts up to 256 matches.
+  Wildcards, formatting searches and interactive wrap prompts remain unsupported.
 - Excel worksheet and chart document modules bind by a unique code name. For an Excel add-in,
   `ThisWorkbook` refers to the add-in. The host does not expose a caller workbook, so it
   refuses implicit range writes that would otherwise edit the add-in by mistake.
@@ -412,7 +417,9 @@ sources are unsupported. Reopening the output requires a fresh trust decision.
 
 Use `writerVbaHost` with the Word main story callbacks for `ThisComponent.Text`,
 text cursors, selection, insertions and control characters. String reads use LF by
-default. Set `lineEnding: '\r\n'` for Windows behavior. Use `impressVbaHost` with
+default. Set `lineEnding: '\r\n'` for Windows behavior. A text cursor can move
+between paragraphs. `Text.createEnumeration()` supplies editable handles for
+ordinary paragraphs. Table paragraphs remain unsupported. Use `impressVbaHost` with
 the PowerPoint presentation callbacks to access `ThisComponent.DrawPages` and
 read or edit supported shape text. Page and shape indexes start at zero.
 
