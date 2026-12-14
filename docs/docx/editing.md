@@ -7,6 +7,8 @@ and Symbol. Insert > Media shows Online Video as unavailable.
 
 Every framework mounts the same web-component editor. Commands, keyboard
 shortcuts, search, language metadata and document conversion have one implementation.
+Use **Ctrl+]** or **Ctrl+[** to increase or decrease font size by one point. Each selected
+text run keeps its own relative size, and an empty selection changes only the next typed text.
 
 ## Find and replace
 

@@ -25,7 +25,7 @@ import { cellTab } from './table-navigation';
 import { insertHardBreak } from './hard-break-command';
 import { insertPageBreak, insertBreakCommand } from './page-break-command';
 import { applyMultilingualAction } from './multilingual-ribbon';
-import { stepFontSize } from './font-step';
+import { adjustFontSizeOnePoint, stepFontSize } from './font-step';
 import { changeCase } from './change-case';
 import { setIndent } from './indent-commands';
 import { applyParagraphFormat } from './paragraph-format';
@@ -95,6 +95,8 @@ export const editorBindings: Record<string, Command> = {
 	'Shift-Tab': chainCommands(outdentListItem, cellTab(-1)),
 	'Mod-Enter': insertPageBreak,
 	...alignBindings(),
+	'Ctrl-[': (_state, _dispatch, view) => runIfEditable(view, (v) => adjustFontSizeOnePoint(v, -1)),
+	'Ctrl-]': (_state, _dispatch, view) => runIfEditable(view, (v) => adjustFontSizeOnePoint(v, 1)),
 	'Mod-Shift-.': (_state, _dispatch, view) => runIfEditable(view, (v) => stepFontSize(v, 'grow')),
 	'Mod-Shift-,': (_state, _dispatch, view) => runIfEditable(view, (v) => stepFontSize(v, 'shrink')),
 	'Mod-=': (_state, _dispatch, view) =>
