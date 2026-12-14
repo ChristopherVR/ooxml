@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { createEnvelopeWarp, type EnvelopeWarp } from 'ooxml-core/drawingml/text-warp';
-import { fitGlyphEnvelopeAffine, MAX_ENVELOPE_GLYPH_SLICES } from './text-warp-glyph-slicing';
+import { createEnvelopeWarp, type EnvelopeWarp } from './envelope-map';
+import { fitGlyphEnvelopeAffine, MAX_ENVELOPE_GLYPH_SLICES } from './glyph-slicing';
 
 function parseMatrix(transform: string): number[] {
-	return /matrix\(([^)]*)\)/u.exec(transform)![1].trim().split(/\s+/u).map(Number);
+	return /matrix\(([^)]*)\)/u.exec(transform)![1]!.trim().split(/\s+/u).map(Number);
 }
 
 describe('fitGlyphEnvelopeAffine', () => {
@@ -23,6 +23,16 @@ describe('fitGlyphEnvelopeAffine', () => {
 		expect(f).toBeCloseTo(-1, 6);
 	});
 
+	it('fits a narrow slice far from the origin without losing its slope', () => {
+		const fit = fitGlyphEnvelopeAffine(
+			{ map: (x, y) => ({ x: (x - 1e6) * 3, y: y * 2 }) },
+			{ x0: 1e6, x1: 1e6 + 0.01, y0: -10, y1: 10 },
+		);
+		const [a, , , d, e] = parseMatrix(fit.transform);
+		expect(a).toBeCloseTo(3, 5);
+		expect(d).toBeCloseTo(2, 5);
+		expect(a! * 1e6 + e!).toBeCloseTo(0, 5);
+	});
 	it('leaves a narrow glyph on a gentle envelope as a single affine', () => {
 		const warp = createEnvelopeWarp('textInflate', 600, 200, undefined, undefined, {
 			left: 0,
@@ -46,11 +56,11 @@ describe('fitGlyphEnvelopeAffine', () => {
 		const slices = fit.slices!;
 		expect(slices.length).toBeGreaterThan(1);
 		expect(slices.length).toBeLessThanOrEqual(MAX_ENVELOPE_GLYPH_SLICES);
-		expect(slices[0].clipX0).toBeLessThan(0);
+		expect(slices[0]!.clipX0).toBeLessThan(0);
 		expect(slices.at(-1)!.clipX1).toBeGreaterThan(40);
 		for (let i = 1; i < slices.length; i++) {
-			expect(slices[i].clipX0).toBeCloseTo(slices[i - 1].clipX1, 9);
-			expect(slices[i].clipX0).toBeLessThan(slices[i].clipX1);
+			expect(slices[i]!.clipX0).toBeCloseTo(slices[i - 1]!.clipX1, 9);
+			expect(slices[i]!.clipX0).toBeLessThan(slices[i]!.clipX1);
 		}
 	});
 });

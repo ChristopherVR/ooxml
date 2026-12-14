@@ -25,6 +25,7 @@ import { escapeSvgXml as escXml, svgAttributes as attrs } from './svg-xml';
 import { buildImageEffectsFilter, splitImageEffectsOpacity } from './svg-image-effects';
 import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
+import { renderSvgEnvelope } from './svg-text-envelope';
 import { renderSvgWarp, supportsSvgWarp } from './svg-text-warp';
 import { svgCapsSegments } from './svg-caps-text';
 import { svgSymbolSegments } from './svg-symbol-text';
@@ -89,7 +90,7 @@ export interface SvgExportOptions {
 	wrapSmartArtLabels?: boolean;
 	/** Apply text box insets and shrink-to-fit for a physical-size export. */
 	physicalTextSize?: boolean;
-	/** Disable WordArt text paths for consumers that only understand positioned text. */
+	/** Disable WordArt text paths and envelopes for consumers that only understand positioned text. */
 	textPaths?: boolean;
 	/** Theme colour for linked runs without an authored colour override. */
 	hyperlinkColor?: string | undefined;
@@ -534,7 +535,7 @@ function renderText(
 			'font-size': fontSize,
 			fill: color,
 		})}>`;
-	const span = (seg: TextSegment, lineStart = false) => {
+	const span = (seg: TextSegment, lineStart = false, fittedWidth?: number) => {
 		const segStyle = seg.style;
 		const segAttrs: Record<string, string | number | undefined> = {};
 		if (lineStart) {
@@ -578,12 +579,14 @@ function renderText(
 			segAttrs['text-decoration'] = singleStrike ? 'underline line-through' : 'underline';
 		else if (singleStrike) segAttrs['text-decoration'] = 'line-through';
 
-		const advance = defaults.substituteTextWidth?.(seg.text, {
-			family: segStyle.fontFamily ?? fontFamily,
-			size: segStyle.fontSize ?? fontSize,
-			bold: !!segStyle.bold,
-			italic: !!segStyle.italic,
-		});
+		const advance =
+			fittedWidth ??
+			defaults.substituteTextWidth?.(seg.text, {
+				family: segStyle.fontFamily ?? fontFamily,
+				size: segStyle.fontSize ?? fontSize,
+				bold: !!segStyle.bold,
+				italic: !!segStyle.italic,
+			});
 		if (advance !== undefined && advance > 0) {
 			segAttrs.textLength = advance;
 			segAttrs.lengthAdjust = 'spacingAndGlyphs';
@@ -617,6 +620,24 @@ function renderText(
 				},
 			}),
 		);
+	}
+	if (ctx && defaults.textPaths && style?.textWarpPreset) {
+		const envelope = renderSvgEnvelope({
+			width,
+			height,
+			style,
+			fontFamily,
+			fontSize,
+			measure: defaults.measureText,
+			segments: prepare(renderedSegments, fontScale),
+			text: (run, x, y, advance) => openText(x, 'start', y) + span(run, false, advance) + '</text>',
+			define(markup) {
+				const id = `warp_${ctx.slideIndex}_${++ctx.textPathCounter}`;
+				ctx.defs.push(markup(id));
+				return id;
+			},
+		});
+		if (envelope) return orient(envelope);
 	}
 	if (defaults.physicalTextSize) {
 		const lines = physicalLines(fontScale);

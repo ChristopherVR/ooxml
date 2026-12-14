@@ -5,7 +5,7 @@
  *
  *  - Paragraphs stack as ordinary lines: baseline to baseline is
  *    `1.2 * ((1 - k) * S_prev + k * S_next)` for the lines' largest font
- *    sizes `S` ({@link LINE_PITCH_EM}, {@link BASELINE_FRACTION}); the 1.2em
+ *    sizes `S` ({@link LINE_PITCH_EM}, 0.805); the 1.2em
  *    pitch held for all seven fonts measured (Arial, Times New Roman,
  *    Calibri, Georgia, Verdana, Segoe UI, Cambria, each within 0.3%).
  *  - With a wrap width (`a:bodyPr/@wrap` other than `none`, see
@@ -17,7 +17,11 @@
  *    horizontally the union of ink boxes plus the full advance box of
  *    whitespace (a leading or trailing space widens the block).
  */
-import type { EnvelopeBlockBox } from 'ooxml-core/drawingml/text-warp';
+import {
+	positionEnvelopeRows,
+	FALLBACK_CAP_HEIGHT_EM,
+	type EnvelopeBlockBox,
+} from 'ooxml-core/drawingml/text-warp';
 import {
 	envelopeFontSizePx,
 	measureGlyphAdvances,
@@ -34,14 +38,7 @@ import { outlineBounds } from './text-warp-glyph-outline';
 import { wrapEnvelopeParagraph } from './text-warp-envelope-wrap';
 import type { EnvelopeWrapItem } from './text-warp-envelope-wrap';
 
-/** PowerPoint's single-spaced line pitch, in ems of the line's largest font. */
-export const LINE_PITCH_EM = 1.2;
-
-/** Where the baseline sits inside a line's pitch (fraction from its top). */
-const BASELINE_FRACTION = 0.805;
-
-/** Ink height estimate (ems above the baseline) with no outline or DOM metrics. */
-const FALLBACK_CAP_HEIGHT_EM = 0.72;
+export { LINE_PITCH_EM } from 'ooxml-core/drawingml/text-warp';
 
 const WHITESPACE_RE = /^\s$/u;
 
@@ -68,16 +65,6 @@ export interface EnvelopeBlockLayout {
 	/** How many rows each paragraph wrapped into (1 when it did not wrap). */
 	rowCounts: number[];
 	box: EnvelopeBlockBox | undefined;
-}
-
-function alignOffset(align: EnvelopeAlign, blockWidth: number, lineWidth: number): number {
-	if (align === 'right') {
-		return blockWidth - lineWidth;
-	}
-	if (align === 'center' || align === undefined) {
-		return (blockWidth - lineWidth) / 2;
-	}
-	return 0;
 }
 
 function glyphInk(
@@ -171,22 +158,13 @@ export function layoutEnvelopeBlock(
 	wrapWidth?: number,
 ): EnvelopeBlockLayout {
 	const rows = blockRows(paragraphs, wrapWidth);
-	const blockWidth = rows.length > 0 ? Math.max(...rows.map((row) => row.width)) : 0;
-
-	let baseline = 0;
-	let previousSize: number | undefined;
 	const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
 	let hasInk = false;
 	const lines = paragraphs.map((): EnvelopeBlockGlyph[] => []);
 	const rowCounts = paragraphs.map(() => 0);
-	for (const row of rows) {
-		const size = row.fontSize;
-		if (previousSize !== undefined) {
-			baseline +=
-				LINE_PITCH_EM * ((1 - BASELINE_FRACTION) * previousSize + BASELINE_FRACTION * size);
-		}
-		previousSize = size;
-		let x = alignOffset(effectiveAlign(align), blockWidth, row.width);
+	for (const position of positionEnvelopeRows(rows, align)) {
+		const { row, baseline } = position;
+		let x = position.x;
 		const glyphs = lines[row.paragraphIndex];
 		rowCounts[row.paragraphIndex]++;
 		for (const { seg, char, advance } of row.items) {
@@ -219,11 +197,4 @@ export function layoutEnvelopeBlock(
 		}
 	}
 	return { lines, rowCounts, box: hasInk ? box : undefined };
-}
-
-/** Distributed/justified alignments lay each row out left-aligned. */
-function effectiveAlign(align: EnvelopeAlign): EnvelopeAlign {
-	return align === 'justify' || align === 'justLow' || align === 'dist' || align === 'thaiDist'
-		? 'left'
-		: align;
 }

@@ -1,5 +1,14 @@
 # Provenance
 
+## PowerPoint WordArt in SVG
+
+`src/core/drawingml/text-warp/glyph-slicing.ts` and its tests come from
+`src/ui/src/pptx/render/text-warp-glyph-slicing.ts` and its tests in
+`ChristopherVR/ooxml` at `46e74c776b`. The solver now centres the grid to keep narrow slices stable.
+`envelope-rows.ts` extracts the line placement and fallback cap height from
+`src/ui/src/pptx/render/text-warp-envelope-block.ts` at the same revision.
+The editor and headless exporter share these calculations.
+
 ## Visio ShapeSheet references
 
 `src/core/visio/row-reference-names.ts` extracts the section and row aliases

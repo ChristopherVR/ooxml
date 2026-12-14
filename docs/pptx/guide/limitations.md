@@ -19,11 +19,15 @@ The [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/d
 
 ### WordArt in headless exports
 
-SVG export places Arch Up, Arch Down, Button and Circle text on curved paths. The layout
-uses the editor's arc geometry and estimates text widths unless you supply `measureText`.
-The fonts available to the SVG reader can change the result. Other WordArt transforms still
-draw as ordinary text, as do all four presets in headless PDF. For an SVG reader without
-`<textPath>` support, pass `textPaths: false` to `SvgExporter`.
+SVG export places Arch Up, Arch Down, Button and Circle text on curved paths. The
+36 envelope presets, including Wave, Inflate and Can Up, use the editor's curves and
+line positioning. The exporter fits text to those curves in narrow slices. Glyph
+outlines, descenders and joins between letters can differ from PowerPoint, especially
+with substitute fonts and scripts that connect neighbouring characters. Supply
+`measureText` to improve the advance widths.
+
+For readers without SVG text paths, clipping or `<use>` support, pass `textPaths: false`
+to `SvgExporter`. This draws ordinary positioned text, as headless PDF does.
 
 ### Animation authoring
 

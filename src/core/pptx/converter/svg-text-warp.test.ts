@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GLYPH_ENVELOPE_PRESETS } from '../../drawingml/text-warp';
 import type { PptxSlide } from '../core/types/presentation';
 import type { TextPptxElement } from '../core/types/elements';
 import type { TextStyle } from '../core/types/text';
@@ -73,14 +74,96 @@ describe('WordArt in headless SVG', () => {
 		expect(sizes[1]).toBeCloseTo(10 * Math.PI);
 	});
 
-	it('retains positioned text for envelope presets and consumers without path support', () => {
+	it('maps every envelope preset to finite transforms and resolves all slice references', () => {
+		for (const preset of GLYPH_ENVELOPE_PRESETS) {
+			const el = wordArt({ textWarpPreset: preset as TextStyle['textWarpPreset'] }, 'WAVE');
+			const svg = SvgExporter.exportSlide(slide(el), 640, 480);
+			expect(svg, preset).toContain('transform="matrix(');
+			expect(svg, preset).not.toMatch(/NaN|Infinity|undefined/);
+			expect(svg.match(/<tspan /g), preset).toHaveLength(4);
+			const ids = Array.from(svg.matchAll(/ id="([^"]+)"/g), (m) => m[1]);
+			const lookup = new Set(ids);
+			expect(lookup.size).toBe(ids.length);
+			for (const match of svg.matchAll(/(?:href="#|url\(#)(warp_\d+_\d+)/g))
+				expect(lookup.has(match[1]), preset).toBe(true);
+		}
+	});
+
+	it('slices wide glyphs, keeps combining marks together and carries styling through the warp', () => {
+		const el = wordArt({ textWarpPreset: 'textCanUp', textWarpAdj: 66667, bold: true });
+		el.textSegments = [
+			{ text: 'W\u0301', style: { color: '#882299' } },
+			{ text: '&', style: { italic: true } },
+		];
+		const svg = SvgExporter.exportSlide(slide(el), 640, 480);
+		expect(svg.match(/<use /g)!.length).toBeGreaterThan(2);
+		expect(svg.match(/<tspan /g)).toHaveLength(2);
+		expect(svg).toMatch(/<tspan [^>]*fill="#882299"[^>]*font-weight="bold"[^>]*>W\u0301<\/tspan>/);
+		expect(svg).toMatch(/font-style="italic"[^>]*>&amp;<\/tspan>/);
+		expect(el.textSegments[0]!.style).toEqual({ color: '#882299' });
+	});
+
+	it('fits short rows into one envelope and obeys text wrap and explicit line breaks', () => {
+		const render = (value: string, wrap: TextStyle['textWrap']) => {
+			const el = wordArt({ textWarpPreset: 'textPlain', textWrap: wrap, align: 'right' }, value);
+			el.width = 65;
+			const svg = SvgExporter.exportSlide(slide(el), 640, 480, {
+				measureText: (text) => text.length * 10,
+			});
+			return Array.from(svg.matchAll(/<text x="([^"]+)" y="([^"]+)"/g), (m) => [
+				Number(m[1]),
+				Number(m[2]),
+			]);
+		};
+		const wrapped = render('ABC D', 'square');
+		expect(wrapped.map((p) => p[0])).toEqual([0, 10, 20, 20]);
+		expect(wrapped.at(-1)![1]).toBeGreaterThan(wrapped[0]![1]!);
+		expect(render('ABC\nD', 'none')).toEqual(wrapped);
+		expect(render('ABC D', 'none')).toEqual([
+			[0, 0],
+			[10, 0],
+			[20, 0],
+			[40, 0],
+		]);
+	});
+
+	it('clips both halves of a ring when one glyph crosses the seam', () => {
+		const el = wordArt({ textWarpPreset: 'textRingOutside' }, 'M');
+		const svg = SvgExporter.exportSlide(slide(el), 640, 480);
+		const regions = Array.from(
+			svg.matchAll(/<clipPath id="([^"]+)"><polygon points=/g),
+			(match) => match[1],
+		);
+		expect(regions).toHaveLength(2);
+		expect(svg.match(/>M<\/tspan>/g)).toHaveLength(1);
+		for (const id of regions) expect(svg).toContain(`clip-path="url(#${id})"`);
+	});
+	it('stretches the middle of an Inflate caption more than its edges', () => {
+		const el = wordArt(
+			{ textWarpPreset: 'textInflate', textWarpAdj: 20000, textWrap: 'none' },
+			'I'.repeat(25),
+		);
+		const svg = SvgExporter.exportSlide(slide(el), 640, 480, {
+			measureText: (text) => text.length * 7,
+		});
+		const scales = Array.from(svg.matchAll(/transform="matrix\(([^)]+)\)"/g), (m) =>
+			Number(m[1]!.split(' ')[3]),
+		);
+		expect(scales.length).toBeGreaterThanOrEqual(25);
+		expect(scales[Math.floor(scales.length / 2)]!).toBeGreaterThan(scales[0]! * 1.2);
+		expect(scales.at(-1)).toBeCloseTo(scales[0]!, 4);
+	});
+	it('retains positioned text for degenerate boxes and consumers without warp support', () => {
 		const el = wordArt({ textWarpPreset: 'textArchUp' });
 		for (const svg of [
 			SvgExporter.exportSlide(slide(el), 640, 480, { physicalTextSize: true, textPaths: false }),
-			SvgExporter.exportSlide(slide(wordArt({ textWarpPreset: 'textWave1' })), 640, 480),
+			SvgExporter.exportSlide(slide(wordArt({ textWarpPreset: 'textWave1' })), 640, 480, {
+				textPaths: false,
+			}),
 			SvgExporter.exportSlide(slide({ ...el, width: 0 }), 640, 480),
 		]) {
 			expect(svg).not.toContain('<textPath');
+			expect(svg).not.toContain('warp_');
 			expect(svg).toContain('>Hello</tspan>');
 		}
 	});

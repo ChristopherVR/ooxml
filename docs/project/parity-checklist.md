@@ -3475,9 +3475,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       along the editor's paths. Lines use the same arc fit and spacing, with headless font
       metrics. Evidence in `src/core/pptx/converter/svg-text-warp.test.ts` and the CLI export of
       `text-warp-fidelity.pptx` in Chromium (Arch Up glyph rotations from -9 to 10 degrees).
+- [x] **P1** Headless PowerPoint SVG bends all 36 envelope WordArt presets between their
+      upper and lower curves, including wrapped rows and ring halves. Covered by
+      `src/core/pptx/converter/svg-text-warp.test.ts` and Chromium renders of all presets and the
+      CLI export of `text-warp-fidelity.pptx`.
 - [ ] **P1** Headless SVG export (`pptx/converter/SvgExporter.ts`, the CLI `export-svg` and the
-      `export_slide_svg` tool) still draws envelope WordArt as ordinary text and
-      supports fewer effects than the editor. Stretched slide picture
+      `export_slide_svg` tool) approximates envelope glyphs with transformed text slices. Exact
+      outlines, complex-script shaping across glyphs and some editor effects remain open.
+      Stretched slide picture
       backgrounds honour `a:srcRect` and signed destination `a:fillRect` bounds in SVG, including an
       explicit full-slide stretch with no insets or crop. Transparency is preserved. The CLI embeds
       package-local background bytes. Tiled PNG, JPEG and GIF slide backgrounds repeat with authored
