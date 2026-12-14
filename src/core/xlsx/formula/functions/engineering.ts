@@ -4,6 +4,7 @@ import { COMPLEX_FUNCTIONS } from './complex';
 import { BESSEL_FUNCTIONS } from './bessel';
 import { CONVERT_FUNCTIONS } from './convert';
 import { int, num, numeric, optNum, scalar, spec, str } from './helpers';
+import { ROMAN_FUNCTION } from './roman';
 import type { FunctionSpec } from './types';
 
 const C = 'Engineering';
@@ -60,22 +61,6 @@ for (const from of Object.keys(BASES) as Base[]) {
 		);
 	}
 }
-
-const ROMAN: [number, string][] = [
-	[1000, 'M'],
-	[900, 'CM'],
-	[500, 'D'],
-	[400, 'CD'],
-	[100, 'C'],
-	[90, 'XC'],
-	[50, 'L'],
-	[40, 'XL'],
-	[10, 'X'],
-	[9, 'IX'],
-	[5, 'V'],
-	[4, 'IV'],
-	[1, 'I'],
-];
 
 const bitArg = (value: Value | undefined): number => {
 	const n = num(value);
@@ -136,26 +121,7 @@ export const ENGINEERING_FUNCTIONS: FunctionSpec[] = [
 		2,
 		(a, b = 0) => (a >= b ? 1 : 0),
 	),
-	spec(
-		'ROMAN',
-		'Math & Trig',
-		'ROMAN(number, [form])',
-		'Converts a number to Roman numerals (classic form).',
-		1,
-		2,
-		(args) => {
-			let n = Math.trunc(num(args[0]));
-			if (n < 0 || n > 3999) fail(ERR.VALUE);
-			let out = '';
-			for (const [value, letters] of ROMAN) {
-				while (n >= value) {
-					out += letters;
-					n -= value;
-				}
-			}
-			return out;
-		},
-	),
+	ROMAN_FUNCTION,
 	spec(
 		'ARABIC',
 		'Math & Trig',
