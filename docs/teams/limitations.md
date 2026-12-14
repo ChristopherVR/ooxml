@@ -43,6 +43,7 @@ Quick reaction buttons indicate whether you have added that reaction, independen
 In a channel's tab strip, Left and Right move focus, Home and End jump to the ends,
 and Enter or Space opens the focused tab.
 Removing the active shared tab returns keyboard focus to Posts.
+In Add a tab, Back returns keyboard focus to the app you chose.
 Archiving the active channel focuses the heading of the channel selected in its place.
 In the expanded pinned messages list, Escape closes the list and returns focus to the pinned count.
 Activity read and unread buttons describe the notification they act on.
