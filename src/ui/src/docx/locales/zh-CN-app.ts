@@ -204,6 +204,7 @@ export const zhCNApp: AppStrings = {
 	'nav.approximate': '分页为此编辑器排版引擎的近似结果，并非 Word 自身的分页。',
 	'shortcut.find': '查找',
 	'shortcut.replace': '查找和替换',
+	'shortcut.addComment': '添加批注',
 	'shortcut.save': '保存',
 	'shortcut.print': '打印',
 	'shortcut.nextRegion': '将焦点移到下一个区域（功能区、文档、状态栏）',

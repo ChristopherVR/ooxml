@@ -24,6 +24,7 @@ function actions() {
 	const spies = {
 		find: vi.fn(),
 		replace: vi.fn(),
+		addComment: vi.fn(() => true),
 		save: vi.fn(),
 		print: vi.fn(),
 		moveRegion: vi.fn(),
@@ -88,6 +89,20 @@ describe('shortcut registry', () => {
 		expect(spies.contextMenu).toHaveBeenCalledTimes(2);
 		expect(spies.escape).toHaveBeenCalledOnce();
 		expect(spies.help).toHaveBeenCalledTimes(2);
+	});
+
+	it('adds comments on Windows only and obeys editing restrictions', () => {
+		const spies = actions();
+		const registry = createShortcutRegistry(spies);
+		const chord = key('m', { ctrlKey: true, altKey: true });
+		expect(registry.dispatch(chord, { ...pc, readOnly: true })).toBe('blocked');
+		expect(registry.dispatch(chord, { ...pc, disabled: new Set(['add-comment']) })).toBe('blocked');
+		expect(registry.dispatch(key('m', { metaKey: true, altKey: true }), { ...pc, mac: true })).toBe(
+			'ignored',
+		);
+		expect(registry.keysFor('add-comment', true)).toEqual([]);
+		expect(registry.dispatch(chord, pc)).toBe('ran');
+		expect(spies.addComment).toHaveBeenCalledOnce();
 	});
 
 	it('uses Cmd on Mac and ignores Ctrl there', () => {

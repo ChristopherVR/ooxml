@@ -201,6 +201,7 @@ export const enApp = {
 		'Pagination is an approximation from this editor’s layout engine, not Word’s own pagination.',
 	'shortcut.find': 'Find',
 	'shortcut.replace': 'Find and replace',
+	'shortcut.addComment': 'Add comment',
 	'shortcut.save': 'Save',
 	'shortcut.print': 'Print',
 	'shortcut.nextRegion': 'Move focus to the next region (ribbon, document, status bar)',

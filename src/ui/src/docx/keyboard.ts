@@ -30,6 +30,7 @@ export interface ShortcutContext {
 export type ShortcutId =
 	| 'find'
 	| 'replace'
+	| 'add-comment'
 	| 'save'
 	| 'print'
 	| 'next-region'
@@ -45,6 +46,8 @@ export interface Shortcut {
 	label: LocalizationKey;
 	/** Editing shortcuts are blocked while the editor is read-only. */
 	editing: boolean;
+	/** This key is documented for Windows and not registered on Apple platforms. */
+	nonAppleOnly?: true;
 	/** Return `false` to report the event as not handled (it is then left untouched). */
 	run(): boolean | void;
 }
@@ -53,6 +56,7 @@ export interface Shortcut {
 export interface ShortcutActions {
 	find(): void;
 	replace(): void;
+	addComment(): boolean;
 	save(): void;
 	print(): void;
 	moveRegion(direction: 1 | -1): void;
@@ -150,6 +154,14 @@ export function createShortcutRegistry(actions: ShortcutActions): ShortcutRegist
 			editing: true,
 			run: actions.replace,
 		},
+		{
+			id: 'add-comment',
+			keys: ['Mod+Alt+M'],
+			label: 'shortcut.addComment',
+			editing: true,
+			nonAppleOnly: true,
+			run: actions.addComment,
+		},
 		{ id: 'save', keys: ['Mod+S'], label: 'shortcut.save', editing: false, run: actions.save },
 		{ id: 'print', keys: ['Mod+P'], label: 'shortcut.print', editing: false, run: actions.print },
 		{
@@ -201,12 +213,15 @@ export function createShortcutRegistry(actions: ShortcutActions): ShortcutRegist
 		return shortcut.run() === false ? 'ignored' : 'ran';
 	};
 	const shown = (shortcut: Shortcut, mac: boolean) =>
-		shortcut.keys.filter((spec) => !(mac && parse(spec).tap));
+		shortcut.keys.filter((spec) => !(mac && (shortcut.nonAppleOnly || parse(spec).tap)));
 	return {
 		shortcuts,
 		dispatch(event, context) {
 			for (const shortcut of shortcuts)
-				if (shortcut.keys.some((spec) => matchesKeys(event, spec, context.mac)))
+				if (
+					!(context.mac && shortcut.nonAppleOnly) &&
+					shortcut.keys.some((spec) => matchesKeys(event, spec, context.mac))
+				)
 					return attempt(shortcut, context);
 			return 'ignored';
 		},
@@ -235,7 +250,7 @@ export function installKeyboard(
 	let altPending = false;
 	const onKeyDown = (event: KeyboardEvent) => {
 		altPending = event.key === 'Alt' && !event.ctrlKey && !event.metaKey && !event.shiftKey;
-		if (event.defaultPrevented || event.isComposing) return;
+		if (event.defaultPrevented || event.isComposing || event.getModifierState('AltGraph')) return;
 		const result = registry.dispatch(event, context());
 		if (result !== 'ignored') event.preventDefault();
 	};

@@ -173,6 +173,11 @@ export function attachEditorInteractions(core: EditorCore, frame: HTMLElement): 
 		replace: () => {
 			if (!presentation()) shell.searchPanel?.open('replace');
 		},
+		addComment: () => {
+			if (presentation() || !core.view?.hasFocus() || !shell.review) return false;
+			routeRibbonAction(core, { type: 'comments', key: 'add' });
+			return true;
+		},
 		save: () => void shell.chrome?.run('save'),
 		print: () => void shell.chrome?.run('print'),
 		moveRegion: (direction) => {

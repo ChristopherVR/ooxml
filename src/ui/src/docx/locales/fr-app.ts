@@ -205,6 +205,7 @@ export const frApp: AppStrings = {
 		'La pagination est une approximation du moteur de mise en page de cet éditeur, et non celle de Word.',
 	'shortcut.find': 'Rechercher',
 	'shortcut.replace': 'Rechercher et remplacer',
+	'shortcut.addComment': 'Ajouter un commentaire',
 	'shortcut.save': 'Enregistrer',
 	'shortcut.print': 'Imprimer',
 	'shortcut.nextRegion': 'Passer à la zone suivante (ruban, document, barre d’état)',

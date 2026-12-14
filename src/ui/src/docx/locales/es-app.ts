@@ -213,6 +213,7 @@ export const esApp: AppStrings = {
 		'La paginación es una aproximación del motor de diseño de este editor, no la paginación propia de Word.',
 	'shortcut.find': 'Buscar',
 	'shortcut.replace': 'Buscar y reemplazar',
+	'shortcut.addComment': 'Agregar comentario',
 	'shortcut.save': 'Guardar',
 	'shortcut.print': 'Imprimir',
 	'shortcut.nextRegion': 'Mover el foco a la región siguiente (cinta, documento, barra de estado)',

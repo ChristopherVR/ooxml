@@ -212,6 +212,7 @@ export const deApp: AppStrings = {
 		'Die Seitenaufteilung ist eine Näherung des Layoutmoduls dieses Editors und nicht die von Word.',
 	'shortcut.find': 'Suchen',
 	'shortcut.replace': 'Suchen und Ersetzen',
+	'shortcut.addComment': 'Kommentar hinzufügen',
 	'shortcut.save': 'Speichern',
 	'shortcut.print': 'Drucken',
 	'shortcut.nextRegion':

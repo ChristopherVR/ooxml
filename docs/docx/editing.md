@@ -1,7 +1,8 @@
 # Editing text
 
 Insert > Pages offers Cover page, Blank page and Page Break. Column Break is under Layout > Breaks.
-Insert > Comment opens the same anchored comment editor as Review > Add comment. Open a
+Insert > Comment opens the same anchored comment editor as Review > Add comment.
+On Windows, **Ctrl+Alt+M** opens it from the focused document body. Open a
 header or footer to use Link to Previous on its contextual tab. Insert > Symbols contains Equation
 and Symbol. Insert > Media shows Online Video as unavailable.
 
