@@ -9,10 +9,11 @@ export function mountFileActions({
 	active,
 	activate,
 	home,
+	focusAfterClose,
 	locate,
 }) {
 	let closing = false;
-	async function closeTabs(ids) {
+	async function closeTabs(ids, keyboardTarget = null) {
 		if (closing) return;
 		closing = true;
 		const ordered = [...sessions.sessions.keys()];
@@ -22,6 +23,8 @@ export function mountFileActions({
 		try {
 			// Save all targets before closing any: a failed save leaves the tabs available.
 			for (const id of ids) await sessions.save(id);
+			const restoreFocus =
+				keyboardTarget && document.activeElement?.dataset.close === keyboardTarget;
 			for (const id of ids) sessions.close(id);
 			if (ids.includes(previous)) {
 				const remaining = ordered.filter((id) => !ids.includes(id));
@@ -29,6 +32,7 @@ export function mountFileActions({
 				if (next) await activate(next);
 				else home();
 			}
+			if (restoreFocus) focusAfterClose(keyboardTarget);
 			await refresh().catch((cause) => {
 				notify(
 					new Error(

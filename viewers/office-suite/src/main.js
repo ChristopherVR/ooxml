@@ -172,7 +172,13 @@ function renderTabs() {
 	if (tabsHtml !== lastTabsHtml) {
 		lastTabsHtml = tabsHtml;
 		lastSelectedTabId = '';
+		const focusedCloseId = document.activeElement?.dataset.close;
 		$('tabs').innerHTML = tabsHtml;
+		if (focusedCloseId) {
+			[...$('tabs').querySelectorAll('[data-close]')]
+				.find((button) => button.dataset.close === focusedCloseId)
+				?.focus();
+		}
 		// The tabs sit beside their close buttons, which a tablist may not contain, so the list owns them.
 		$('tabs-list').setAttribute(
 			'aria-owns',
@@ -695,7 +701,10 @@ document.addEventListener('click', (event) => {
 	if (b.dataset.open)
 		task(() => open(b.dataset.open, undefined, { focus: b.getAttribute('role') !== 'tab' }));
 	if (b.dataset.download) task(async () => download(await sessions.export(b.dataset.download)));
-	if (b.dataset.close) task(() => fileActions.closeTabs([b.dataset.close]));
+	if (b.dataset.close)
+		task(() =>
+			fileActions.closeTabs([b.dataset.close], event.detail === 0 ? b.dataset.close : null),
+		);
 });
 $('upload').onclick = () => $('file-input').click();
 $('create-new').onclick = () => task(() => (createKind() ? create(createKind()) : chooseBlank()));
@@ -1007,6 +1016,15 @@ const fileActions = mountFileActions({
 		view = 'home';
 		history.replaceState(null, '', '#/');
 		renderTabs();
+	},
+	focusAfterClose: (closedId) => {
+		const focused = document.activeElement;
+		if (focused !== document.body && focused?.dataset.close !== closedId) return;
+		renderTabs();
+		const target = $('tabs').hidden
+			? $('rail').querySelector('[data-home]')
+			: $('tabs').querySelector('[role="tab"][aria-selected="true"]');
+		target?.focus();
 	},
 	locate: (id) => disk.locate(id),
 });
