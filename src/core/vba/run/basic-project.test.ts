@@ -110,6 +110,48 @@ const cases: [BasicDocumentKind, VbaOfficeHost, string, string][] = [
 ];
 
 describe('explicit modules from OpenDocument Basic libraries', () => {
+	it('rebinds a Variant between object and scalar values while VBA keeps default member semantics', async () => {
+		const source = `Option VBASupport 0
+Function Start() As String
+    Dim slot As Variant
+    doc = ThisComponent
+    slot = doc.Sheets.getByIndex(1)
+    Start = slot.Name
+    slot = " label"
+    Start = Start & slot
+End Function`;
+		const plain = plainBasicModule('Plain', source);
+		const standard = {
+			name: 'VbaTest',
+			kind: 'standard' as const,
+			source: `Function ReadDefault() As Boolean
+    Dim v As Variant
+    v = Range("A1")
+    ReadDefault = IsEmpty(v)
+End Function`,
+		};
+		const objects = new VbaHostObjects();
+		const runner = new VbaRunner({ objects, start: channel });
+		try {
+			const loaded = await runner.load({
+				...sheets(['Sales', 'Expenses'])(objects),
+				modules: [plain, standard],
+			});
+			expect(loaded.diagnostics).toEqual([]);
+			expect(await runner.run('Plain.Start')).toMatchObject({
+				ok: true,
+				value: { t: 'string', v: 'Expenses label' },
+			});
+			expect(await runner.run('VbaTest.ReadDefault')).toMatchObject({
+				ok: true,
+				value: { t: 'boolean', v: true },
+			});
+			expect(plain.source).toBe(source);
+		} finally {
+			runner.dispose();
+		}
+	});
+
 	it('runs an explicitly selected plain Basic library with implicit object assignment', async () => {
 		const source = [
 			'REM  *****  BASIC  *****',

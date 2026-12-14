@@ -401,10 +401,11 @@ any code. The host also exposes UNO service queries and lists sheet and slide na
 
 For plain Basic, select a module with `{ name: 'Main', dialect: 'basic' }` or pass
 its source to `plainBasicModule`. This accepts the shared syntax with or without
-`Option VBASupport 0`. For a variable declared `As Object` in the same module,
-the worker treats `doc = ThisComponent` as an object assignment. The original
-source stays unchanged. This mode does not infer object assignments to Variants
-or support conditional compilation.
+`Option VBASupport 0`. The interpreter treats `doc = ThisComponent` as an object
+assignment when `doc` is an Object, a Variant or an implicit variable. A Variant
+can hold a scalar on the next assignment. The runner preserves the original
+source and selects this behavior independently for each module. Library-qualified
+references require modules without conditional compilation.
 
 By default the module must declare [Option VBASupport 1](https://help.libreoffice.org/latest/en-US/text/sbasic/shared/03103350.html).
 Use VBA syntax, including `Set` for object assignments. For example, this module writes a total

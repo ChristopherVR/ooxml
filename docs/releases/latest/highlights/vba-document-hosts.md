@@ -23,7 +23,7 @@ Macros can call helpers in other explicitly selected modules, including modules
 from another local library in the document, using names such as
 `Reports.Helpers.Total`. Applications can opt individual
 plain Basic modules into support for assignments such as `doc = ThisComponent`
-when `doc` is declared `As Object`.
+when `doc` is an Object, a Variant or an implicit variable.
 
 PowerPoint macros can find and replace text within part of a shape. Impress
 macros can switch slides and select shapes when the editor provides these controls.

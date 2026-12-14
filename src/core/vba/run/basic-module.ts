@@ -8,19 +8,11 @@ function checkModule(name: string, source: string) {
 		throw new VbaProtocolError('The module exceeds the source limit.');
 }
 
-/** A standard Basic module without Option VBASupport 1. The worker parses the
- * shared language subset and supplies implicit Set for declared object storage. */
+/** Select the interpreter's plain Basic mode without changing the original source. */
 export function plainBasicModule(name: string, source: string): VbaRunModule {
 	checkModule(name, source);
-	plainBasicSource(source);
-	return { name, kind: 'standard', dialect: 'basic', source };
-}
-
-/** Only remove dialect directives in the option header of the worker copy. */
-export function plainBasicSource(source: string): string {
-	let code = source.replace(/^\ufeff/, ' ');
 	let found = false;
-	for (const match of code.matchAll(/^[^\r\n]+/gm)) {
+	for (const match of source.matchAll(/^[^\r\n]+/gm)) {
 		const line = match[0].trim();
 		if (!line || /^(?:'|rem(?:\s|$))/i.test(line)) continue;
 		if (!/^option\b/i.test(line)) break;
@@ -28,9 +20,8 @@ export function plainBasicSource(source: string): string {
 		if (found || !/^option[ \t]+vbasupport[ \t]+0[ \t]*(?:'.*)?$/i.test(line))
 			throw new VbaProtocolError('Use basicVbaModule for Option VBASupport 1.');
 		found = true;
-		code = code.slice(0, match.index) + "'" + code.slice(match.index + 1);
 	}
-	return code;
+	return { name, kind: 'standard', dialect: 'basic', source };
 }
 
 /** Adapt explicitly supplied, VBA-compatible Basic source for the runner.

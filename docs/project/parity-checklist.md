@@ -297,7 +297,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Word and Writer expose simple rectangular tables and cell text. Merged and nested
       tables and some partial-range cell counts remain open.
       Writer supports paragraph navigation, enumeration and literal search and replacement.
-      Selected plain Basic modules can assign objects to variables declared As Object without Set.
+      Selected plain Basic modules can assign objects to Object, Variant and implicit variables without Set.
       Selected Basic libraries support calls by Library.Module.Procedure.
       PowerPoint exposes slides, title placeholders and
       shape text with literal Find and Replace. Impress supports slide navigation and top-level

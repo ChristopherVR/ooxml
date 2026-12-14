@@ -62,7 +62,10 @@ export function immediateState(modules: readonly VbaRunModule[]): ImmediateState
 			variables.length >= 256
 		)
 			continue;
-		const parsed = parseModule(module.source, { moduleKind: module.kind });
+		const parsed = parseModule(module.source, {
+			moduleKind: module.kind,
+			basic: module.dialect === 'basic',
+		});
 		if (parsed.diagnostics.length || parsed.module.directives.length) continue;
 		for (const member of parsed.module.members) {
 			if (
