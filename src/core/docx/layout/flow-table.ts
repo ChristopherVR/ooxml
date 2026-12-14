@@ -629,7 +629,17 @@ export function placeTable(
 			const fresh = cursor.atColumnTop && fragmentRows.every((item) => item.repeated);
 			const nextHeight = keepNext?.trailsRow && !cantSplit ? followingHeight() : 0;
 			let cut = Math.min(remaining, remainingRow.heightPx);
-			if (keepNext && !cantSplit && remainingRow.heightPx + nextHeight > remaining + 1e-6) {
+			// A row that splits anyway moves each cell's chain in that cell only.
+			const keepCellCuts =
+				keepNext && !cantSplit && remainingRow.heightPx > remaining + 1e-6
+					? keepNext.cellCuts(remainingRow, remaining, nextHeight, fresh || oversizedFloatingKeep)
+					: undefined;
+			if (
+				!keepCellCuts &&
+				keepNext &&
+				!cantSplit &&
+				remainingRow.heightPx + nextHeight > remaining + 1e-6
+			) {
 				cut = keepNext.cut(remainingRow, remaining, nextHeight, fresh || oversizedFloatingKeep);
 			}
 			// The bottom rule of a row may run past the bottom margin: Word keeps a row whose lines fit
@@ -715,10 +725,18 @@ export function placeTable(
 					: widowControlCut(row, remainingRow, cut);
 			const widowCellCuts =
 				widowCut === undefined ? undefined : widowControlCellCuts(row, remainingRow, cut);
+			const rowCut = widowCellCuts ? cut : Math.min(cut, widowCut ?? Infinity);
 			let { before, after } = splitRowAtHeight(
 				remainingRow,
-				Math.max(0, widowCellCuts ? cut : Math.min(cut, widowCut ?? Infinity)),
-				widowCellCuts?.map((cellCut) => Math.max(0, Math.min(cut, cellCut))),
+				Math.max(0, rowCut),
+				widowCellCuts || keepCellCuts
+					? remainingRow.cells.map((_, index) =>
+							Math.max(
+								0,
+								Math.min(cut, widowCellCuts?.[index] ?? rowCut, keepCellCuts?.[index] ?? Infinity),
+							),
+						)
+					: undefined,
 				paragraphCuts,
 			);
 			// An oversized row still keeps widows and orphans when its earlier lines fit on this page.
