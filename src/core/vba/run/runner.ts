@@ -132,6 +132,11 @@ export class VbaRunner {
 		return this.#pending.size > 0;
 	}
 
+	/** A macro is currently calling back into its host or waiting for a dialog. */
+	get handlingRequest(): boolean {
+		return this.#answering;
+	}
+
 	/** UI callbacks captured for a previous project must not enter a new one. */
 	isLoaded(result: VbaLoadResult): boolean {
 		return !this.#disposed && !this.#loadsPending && this.#loaded === result;

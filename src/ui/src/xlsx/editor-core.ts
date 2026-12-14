@@ -156,6 +156,8 @@ export class EditorCore {
 	private stopSession: (() => void) | undefined;
 	private renderQueued = false;
 	private lastSelection = '';
+	private selectionSheet: Worksheet | undefined;
+	private selectionAddress = '';
 	private readonly sheetSelections = new SheetSelections();
 	/** The worksheet object on screen, to notice sheets inserted, moved or deleted around it. */
 	private shownSheet: Worksheet | undefined;
@@ -233,6 +235,17 @@ export class EditorCore {
 				ref: selectionRef(selection),
 				active: activeRef(selection),
 			};
+			const sheet = this.workbook?.sheets[selection.sheet];
+			if (
+				sheet &&
+				sheet === this.selectionSheet &&
+				!selection.drawing &&
+				selection.sheet === this.activeSheet &&
+				this.selectionAddress !== detail.ref
+			)
+				this.vba.worksheetEvent({ kind: 'SelectionChange', sheet, areas: selection.ranges });
+			this.selectionSheet = sheet;
+			this.selectionAddress = detail.ref;
 			this.ctx.emit('selection-change', detail);
 			this.requestRender();
 		});
@@ -414,6 +427,7 @@ export class EditorCore {
 			if (visible >= 0) this.activeSheet = visible;
 		}
 		this.lastSelection = '';
+		this.selectionSheet = undefined;
 		this.shownSheet = workbook?.sheets[this.activeSheet];
 		this.moduleSheets = workbook?.sheets.slice() ?? [];
 		const descriptor = workbook?.vba;
@@ -437,6 +451,9 @@ export class EditorCore {
 			);
 		}
 		this.selection.set(initialSelection(this.activeSheet, workbook));
+		// Restoring the same A1 selection as the previous workbook is silent.
+		this.selectionSheet = this.shownSheet;
+		this.selectionAddress = selectionRef(this.selection.get());
 		this.dirty.set(false);
 		this.notifyModel({ kind: 'load' });
 		this.webfonts.shown(workbook);
@@ -492,7 +509,6 @@ export class EditorCore {
 			(change.kind === 'remote' ||
 				change.kind === 'undo' ||
 				change.kind === 'redo' ||
-				(change.kind === 'batch' && change.structural) ||
 				((change.kind === 'sheets' || change.structural) &&
 					(this.moduleSheets.length !== workbook.sheets.length ||
 						this.moduleSheets.some((sheet, i) => sheet !== workbook.sheets[i]))))
@@ -501,6 +517,16 @@ export class EditorCore {
 			this.vba.syncWorksheets();
 		}
 		if (workbook) this.followShownSheet(workbook);
+		if (
+			change.kind === 'cells' &&
+			!change.external &&
+			!change.deferredCalculation &&
+			change.sheet !== undefined &&
+			change.ranges?.length
+		) {
+			const sheet = workbook?.sheets[change.sheet];
+			if (sheet) this.vba.worksheetEvent({ kind: 'Change', sheet, areas: change.ranges });
+		}
 		this.dirty.set(true);
 		if (workbook) emit(this.host, 'workbook-change', { workbook });
 		this.notifyModel(change);
@@ -511,10 +537,15 @@ export class EditorCore {
 		const sheet = this.workbook?.sheets[index];
 		if (!sheet || (index === this.activeSheet && !force)) return;
 		if (this.gridController?.isEditing() && !this.gridController.commitEdit()) return;
+		const previous = this.shownSheet;
 		this.activeSheet = index;
 		if (this.workbook) this.workbook.activeSheet = index;
 		this.shownSheet = sheet;
 		this.selection.set(this.sheetSelections.restore(index, this.workbook));
+		if (previous !== sheet) {
+			if (previous) this.vba.worksheetEvent({ kind: 'Deactivate', sheet: previous });
+			this.vba.worksheetEvent({ kind: 'Activate', sheet });
+		}
 		emit(this.host, 'sheet-change', { index, name: sheet.name });
 		this.notifyModel({ kind: 'sheet', sheet: index });
 	}

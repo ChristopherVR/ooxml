@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MessageChannel } from 'node:worker_threads';
 import { readVbaProject, saveVbaProject } from 'ooxml-core/vba';
+import { excelVbaHost, type VbaOfficeHost, type VbaWorksheetPort } from 'ooxml-core/vba/run';
 import { startVbaWorker, type VbaWorkerEndpoint } from 'ooxml-core/vba/worker';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -21,7 +22,7 @@ afterEach(() => {
 	document.body.replaceChildren();
 });
 
-function mount() {
+function mount(host?: VbaOfficeHost, readOnly = () => false) {
 	let starts = 0;
 	let edits = 0;
 	const notices = document.createElement('div');
@@ -33,7 +34,8 @@ function mount() {
 		notices,
 		fileName: () => 'Book.xlsm',
 		locale: () => 'en',
-		readOnly: () => false,
+		readOnly,
+		...(host ? { officeHost: () => host } : {}),
 		onChange: () => {
 			edits++;
 		},
@@ -62,6 +64,83 @@ function mount() {
 }
 
 describe('VBA document sessions', () => {
+	it('gates editor changes on consent and delivers them in order without echoing macro writes', async () => {
+		const read = await readVbaProject(new Uint8Array(readFileSync(fixture)));
+		if (read.status !== 'ok') throw new Error('Expected Excel VBA fixture');
+		read.project.setModuleCode('Module1', 'Sub Hello()\r\nEnd Sub');
+		read.project.setModuleCode(
+			'ThisWorkbook',
+			`Private Sub Workbook_SheetChange(ByVal Sh As Object, ByVal Target As Range)
+Debug.Print "book " & Sh.Name & " " & Target.Address
+End Sub`,
+		);
+		read.project.setModuleCode(
+			'Sheet1',
+			`Private Sub Worksheet_Change(ByVal Target As Range)
+Debug.Print "edit " & Target.Address
+If Target.Row = 1 Then Range("B2").Value2 = 42
+End Sub
+Private Sub Worksheet_SelectionChange(ByVal Target As Range)
+Debug.Print "selected " & Target.Address
+End Sub
+Private Sub Worksheet_Activate()
+Debug.Print "activated"
+End Sub`,
+		);
+		let readOnly = false;
+		const origin = { row: 0, col: 0 };
+		const area = { start: origin, end: origin };
+		const sheet: VbaWorksheetPort = {
+			name: 'Sales',
+			codeName: 'Sheet1',
+			read: () => null,
+			write(range) {
+				session.worksheetEvent({ kind: 'Change', sheet, areas: [range] });
+			},
+		};
+		const host = excelVbaHost({
+			name: () => 'Test.xlsm',
+			readOnly: () => readOnly,
+			activeSheet: () => 0,
+			sheets: () => [sheet],
+		});
+		const { session, notices, starts } = mount(host, () => readOnly);
+		await session.loadResult(async () => read);
+		session.openEditor();
+		const editor = document.querySelector<OfficeUiVbaEditor>('office-ui-vba-editor')!;
+		const change = () => session.worksheetEvent({ kind: 'Change', sheet, areas: [area] });
+		change();
+		expect(starts()).toBe(0);
+		notices
+			.querySelector('office-ui-vba-trust-bar')!
+			.dispatchEvent(new CustomEvent(VBA_TRUST_EVENTS.enable));
+		readOnly = true;
+		change();
+		expect(starts()).toBe(0);
+		readOnly = false;
+		change();
+		session.worksheetEvent({ kind: 'SelectionChange', sheet, areas: [area] });
+		session.worksheetEvent({ kind: 'Activate', sheet });
+		await expect.poll(() => editor.immediateLines.join('\n')).toContain('activated');
+		expect(
+			editor.immediateLines
+				.join('\n')
+				.split(/\s*\r?\n\s*/)
+				.filter(Boolean),
+		).toEqual([
+			'edit $A$1',
+			'edit $B$2',
+			'book Sales $B$2',
+			'book Sales $A$1',
+			'selected $A$1',
+			'activated',
+		]);
+		expect(starts()).toBe(1);
+		await session.loadResult(async () => read);
+		change();
+		expect(starts()).toBe(1);
+	});
+
 	it('runs open macros only after enabling the current document', async () => {
 		const bytes = new Uint8Array(readFileSync(fixture));
 		const read = await readVbaProject(bytes);

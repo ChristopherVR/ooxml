@@ -13,7 +13,12 @@ import {
 	type VbaProjectRead,
 	type VbaWorksheetModule,
 } from 'ooxml-core/vba';
-import type { VbaOfficeHost, VbaRunResult, VbaWorkerChannel } from 'ooxml-core/vba/run';
+import type {
+	VbaOfficeHost,
+	VbaRunResult,
+	VbaWorkerChannel,
+	VbaWorksheetEvent,
+} from 'ooxml-core/vba/run';
 import { alertDialog, confirmDialog } from '../../controls';
 import {
 	isVbaMacroName,
@@ -81,6 +86,7 @@ export class VbaDocumentSession {
 	#opening = false;
 	#allowMacroSave = false;
 	#worksheetError: string | undefined;
+	#sheetActions: VbaWorksheetEvent[] = [];
 	#revision = 0;
 	#diagnostics: VbaDiagnosticsByModule = new Map();
 	readonly #trustBars = new Map<HTMLElement, OfficeUiVbaTrustBar>();
@@ -182,6 +188,7 @@ export class VbaDocumentSession {
 	}
 
 	#resetSheetObjects(): void {
+		this.#sheetActions = [];
 		this.#revision++;
 		this.#runner.dispose();
 		this.#diagnostics = new Map();
@@ -594,6 +601,41 @@ export class VbaDocumentSession {
 		return true;
 	}
 
+	/** Keep consecutive edits in order while the worker loads. Drop work from a prior
+	 * document or a disabled project and never feed a macro's own writes back to it. */
+	worksheetEvent(action: VbaWorksheetEvent): void {
+		if (
+			this.options.product !== 'excel' ||
+			!this.#enabled ||
+			this.#disposed ||
+			this.#opening ||
+			this.#worksheetError ||
+			this.options.readOnly() ||
+			!this.#runner.acceptsWorksheetEvent(this.#revision, action.kind) ||
+			('areas' in action && (!action.areas.length || action.areas.length > 256))
+		)
+			return;
+		if (this.#sheetActions.length >= 64) return;
+		this.#sheetActions.push(action);
+		this.#drainSheetActions();
+	}
+
+	#drainSheetActions(): void {
+		if (!this.#sheetActions.length || this.#busy) return;
+		if (!this.#ability.canRun || this.#disposed || this.options.readOnly()) {
+			this.#sheetActions = [];
+			return;
+		}
+		const revision = this.#revision;
+		void this.#execute(async () => {
+			while (this.#sheetActions.length && !this.#disposed && revision === this.#revision) {
+				if (this.options.readOnly()) break;
+				const result = await this.#runner.worksheetEvent(this.#sheetActions.shift()!);
+				if (result && !result.ok) return result;
+			}
+		});
+	}
+
 	async #execute(work: () => Promise<VbaRunResult | undefined>): Promise<void> {
 		const project = this.#project;
 		if (!project || !this.#ability.canRun || this.#disposed) return;
@@ -618,6 +660,7 @@ export class VbaDocumentSession {
 				);
 			}
 			const result = await work();
+			if (result && !result.ok) this.#sheetActions = [];
 			if (result && !result.ok && result.status !== 'cancel' && !this.#disposed) {
 				const error = result.error;
 				const description = error?.description ?? result.message ?? result.status;
@@ -630,10 +673,13 @@ export class VbaDocumentSession {
 				await alertDialog({ host: this.options.dialogs, title: this.#t('errorTitle'), message });
 			}
 		} catch (error) {
+			this.#sheetActions = [];
 			this.#notifyError(error);
 		} finally {
 			this.#busy = false;
 			this.refresh();
+			if (revision === this.#revision) this.#drainSheetActions();
+			else this.#sheetActions = [];
 		}
 	}
 
@@ -734,6 +780,7 @@ export class VbaDocumentSession {
 
 	dispose(): void {
 		this.#disposed = true;
+		this.#sheetActions = [];
 		this.#events.abort();
 		this.#runner.dispose();
 		this.#clearTrust();

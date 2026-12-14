@@ -301,8 +301,11 @@ After a successful VBA value or formula write or `ClearContents`, the runner cal
 A multi-area edit supplies a single range. Formatting and rejected edits produce no
 change notification. Set `Application.EnableEvents = False` before writing from a handler
 that would otherwise call itself, then restore the previous setting on every exit path.
-These notifications cover writes from the macro host. The editor does not send them for
-manual changes.
+After you enable macros, the spreadsheet editor also sends events for committed cell
+edits, range selection and sheet switches in an editable, unshared workbook.
+Opening, replacing or disabling the workbook never grants consent. The editor queues
+up to 64 actions while handlers run. Remote changes, recalculation, formatting and
+undo or redo do not generate cell change events.
 
 Changing the selection through a macro raises
 [`Worksheet_SelectionChange(Target)`](https://learn.microsoft.com/en-us/office/vba/api/excel.worksheet.selectionchange)

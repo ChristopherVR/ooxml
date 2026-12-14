@@ -1,4 +1,5 @@
 import type { ReadVbaProjectOptions, VbaProjectModel, VbaProjectRead } from 'ooxml-core/vba';
+import type { VbaWorksheetEvent } from 'ooxml-core/vba/run';
 import { VBA_PRODUCT_COMMAND, type VbaProductCommand } from './commands';
 import type { VbaDocumentSession, VbaDocumentSessionOptions } from './session';
 
@@ -146,6 +147,11 @@ export class ProductVba {
 
 	syncWorksheets(): void {
 		if (this.enabled) this.#active?.syncWorksheets(true);
+	}
+
+	/** An editor action alone never opens a session or grants consent. */
+	worksheetEvent(action: VbaWorksheetEvent): void {
+		if (this.enabled) this.#active?.worksheetEvent(action);
 	}
 
 	async open(command: VbaProductCommand): Promise<void> {

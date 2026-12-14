@@ -8,6 +8,8 @@ import {
 	VbaRunner,
 	type VbaLoadResult,
 	type VbaOfficeHost,
+	type VbaOfficeBindings,
+	type VbaWorksheetEvent,
 	type VbaRunLimits,
 	type VbaRunResult,
 	type VbaWorkerChannel,
@@ -36,6 +38,8 @@ export class VbaRunBridge {
 	#runner: VbaRunner | null = null;
 	#objects: VbaHostObjects | null = null;
 	#loadedRevision = -1;
+	#loaded: VbaLoadResult | undefined;
+	#worksheetEvents: VbaOfficeBindings['worksheetEvents'];
 	#lifetime?: AbortController;
 
 	constructor(options: VbaRunBridgeOptions) {
@@ -82,7 +86,8 @@ export class VbaRunBridge {
 
 	/** Loads the project when it changed since the last load; returns the load's diagnostics. */
 	async load(project: VbaProjectModel, revision: number): Promise<VbaLoadResult | null> {
-		if (revision === this.#loadedRevision) return null;
+		if (revision === this.#loadedRevision && this.#loaded && this.#runner?.isLoaded(this.#loaded))
+			return null;
 		this.dispose();
 		const runner = this.#ensure();
 		const objects = this.#objects!;
@@ -112,8 +117,37 @@ export class VbaRunBridge {
 			...(office?.globalObject && { globalObject: office.globalObject }),
 			projectName: project.name,
 		});
-		if (this.#runner === runner) this.#loadedRevision = revision;
+		if (this.#runner === runner) {
+			this.#loadedRevision = revision;
+			this.#loaded = loaded;
+			this.#worksheetEvents = office?.worksheetEvents;
+		}
 		return loaded;
+	}
+
+	acceptsWorksheetEvent(revision: number, kind: VbaWorksheetEvent['kind']): boolean {
+		// Macro writes already send their own notifications with the host reply.
+		if (this.#runner?.handlingRequest) return false;
+		if (this.#loadedRevision !== revision) return true;
+		const event = kind.toLowerCase();
+		return (
+			!!this.#worksheetEvents &&
+			!!this.#loaded?.procedures.some((p) => {
+				const name = p.name.toLowerCase();
+				return name === 'worksheet_' + event || name === 'workbook_sheet' + event;
+			})
+		);
+	}
+
+	async worksheetEvent(action: VbaWorksheetEvent): Promise<VbaRunResult | undefined> {
+		const runner = this.#runner;
+		const loaded = this.#loaded;
+		if (!runner || !loaded) return;
+		for (const { module, event, args } of this.#worksheetEvents?.(action) ?? []) {
+			if (!runner.isLoaded(loaded)) return;
+			const result = await runner.fireEvent(module, event, args);
+			if (!result.ok) return result;
+		}
 	}
 
 	run(name: string): Promise<VbaRunResult> {
@@ -142,5 +176,7 @@ export class VbaRunBridge {
 		this.#runner = null;
 		this.#objects = null;
 		this.#loadedRevision = -1;
+		this.#loaded = undefined;
+		this.#worksheetEvents = undefined;
 	}
 }
