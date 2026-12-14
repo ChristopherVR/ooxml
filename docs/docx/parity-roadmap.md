@@ -76,8 +76,8 @@ detail and limits of each feature already built.
 
 1. **Reliable layout.** Print Layout pages are editable (caret, selection, IME and
    stories). What remains is fidelity: merged cells on pages, caret placement at line
-   and page boundaries, hyphenation (`autoHyphenation` is read but never applied), wrap
-   polygons for tight and through wrapping, table autofit, floats inside table cells,
+   and page boundaries, hyphenation (`autoHyphenation` is read but never applied), rotated wrap
+   polygons, text between multiple pictures on one line, table autofit, floats inside table cells,
    text-box layout, vertical and East Asian text, complex scripts and font substitution
    against Word-rendered references.
 2. **Document preservation under richer edits.** Merge and split cells and row and

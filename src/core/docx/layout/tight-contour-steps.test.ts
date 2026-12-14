@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { floatExclusion, lineBoxesFor, sameExclusions } from './wrap';
 import { layoutDocument } from './layout';
 import type { LayoutFloat, LayoutParagraph } from './input';
 import type { TextMeasurer } from './measure';
@@ -64,4 +65,57 @@ describe('a line under a tight wrap contour', () => {
 			expect(block.yPx + (block.lines[0]?.yPx ?? 0)).toBeCloseTo(expected, 3);
 		},
 	);
+});
+
+describe('one-sided picture wrapping', () => {
+	const edge = (wrapText: 'left' | 'right') =>
+		floatExclusion({
+			xPx: 0,
+			yPx: 0,
+			widthPx: 200,
+			heightPx: 100,
+			wrap: 'through',
+			wrapText,
+			wrapPolygon: {
+				vertices: [
+					{ x: 0, y: 0 },
+					{ x: 0.5, y: 1 },
+					{ x: 1, y: 1 },
+					{ x: 1, y: 0 },
+				],
+				leftPx: 0,
+				rightPx: 0,
+			},
+		});
+
+	it('retries along the contour until the requested side has room', () => {
+		const line = lineBoxesFor([edge('left')], 0, 0, 600);
+		expect(line(0, 20, true, 20).gapBeforePx).toBe(60);
+		expect(line(60, 20, true, 20)).toMatchObject({
+			gapBeforePx: 0,
+			leftInsetPx: 0,
+			rightInsetPx: 540,
+		});
+	});
+
+	it('invalidates a layout pass when only the allowed side changes', () => {
+		expect(sameExclusions(new Map([[0, [edge('left')]]]), new Map([[0, [edge('right')]]]))).toBe(
+			false,
+		);
+	});
+
+	it('clears the shorter of two pictures requiring opposite sides', () => {
+		const box = { widthPx: 100, heightPx: 100, yPx: 0, wrap: 'square' };
+		const line = lineBoxesFor(
+			[
+				floatExclusion({ ...box, xPx: 120, wrapText: 'left' }),
+				floatExclusion({ ...box, xPx: 300, heightPx: 60, wrapText: 'right' }),
+			],
+			0,
+			0,
+			600,
+		);
+		expect(line(0, 20).gapBeforePx).toBe(60);
+		expect(line(60, 20)).toMatchObject({ gapBeforePx: 0, leftInsetPx: 0, rightInsetPx: 492 });
+	});
 });

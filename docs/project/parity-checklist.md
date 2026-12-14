@@ -2422,8 +2422,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the bidirectional algorithm, and the Word UI has no right-to-left locale or mirrored chrome.
       Runs inside `w:dir` and `w:bdo` survive load and save; their embedding and override directions
       still need to be applied in Print Layout and PDF export.
-- [ ] **P1** Tight and through wrapping use the object's rectangle, not its wrap polygon, and only
-      the larger side gets text (`layout/floats.ts`).
+- [x] **P1** Tight and Through follow the saved polygon on each line. Square, Tight and Through
+      honour left-only and right-only text even on the narrower side. When the chosen side is
+      blocked, layout retries below the picture or farther down its contour. See
+      `src/core/docx/layout/word-corpus-rules.test.ts` and `tight-contour-steps.test.ts`.
+- [ ] **P2** Multiple pictures with both-sides wrapping on the same line still use the larger
+      side of each picture. A single picture can split a line into two spans (`layout/wrap.ts`).
 - [ ] **P1** Table AutoFit (`layout/table-autofit.ts`) sizes columns from content, preferred cell
       and table widths and merged cells, matching Word 16's saved grids in
       `__fixtures__/table-autofit`; default cell margins resolve through the table, its style chain
@@ -2620,14 +2624,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       coordinates) and move drawings that do not allow overlap as Word does
       (`docx/layout/float-overlap.ts`) (`docx/parse-warnings.ts`; the samples
       `samples/docx/technical-report.docx` and `community-newsletter.docx`).
-- [ ] **P1** A chart in a document cannot be edited (data, type or formatting), and the load note
-      still calls it a labelled placeholder (`docx/parse-warnings.ts`).
 - [x] **P1** Charts in a document are drawn by the shared chart painter in the editor, Print Layout
       and the PDF export, inline and floating, and edited as Excel and PowerPoint edit them: Chart
       Design (Add Chart Element, Quick Layout, Change Colors, Chart Styles, Switch Row/Column,
       Select and Edit Data, Change Chart Type) and the Format pane, each one undo step. A Change
       Colors pick is saved to the chart's colour style part. The load note names only drawings
-      nothing draws (`docx/placeholder-drawing.test.ts`, `docx/chart-design.test.ts`,
+      nothing draws (`docx/placeholder-drawing.test.ts`, `docx/chart-save.test.ts`, `docx/chart-design.test.ts`,
       `src/ui/src/docx/chart-design-galleries.test.ts`).
 - [x] **P2** SmartArt is drawn in Print Layout and the PDF export from its saved drawing (without
       one, in the editor, from the approximate layout of its nodes) as shapes with real, selectable

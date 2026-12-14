@@ -328,13 +328,13 @@ describe('text on both sides of a picture', () => {
 		widthPx: 100,
 		heightPx: 50,
 		relativeFromH: 'margin',
-		alignH: 'center' as const,
+		offsetXPx: 250,
 		relativeFromV: 'margin',
 		offsetYPx: 0,
 		wrap: 'square',
 	};
 	const words = Array.from({ length: 60 }, () => 'word').join(' ');
-	const firstLine = (extra: { wrapText?: string }) => {
+	const firstLine = (extra: { wrapText?: string; wrap?: string; offsetXPx?: number }) => {
 		const [box] = boxes(
 			flow([{ ...text('p', words), floats: [{ ...picture, ...extra }] }]),
 		) as unknown as { lines: { fragments: { xPx: number; widthPx: number; text: string }[] }[] }[];
@@ -346,6 +346,15 @@ describe('text on both sides of a picture', () => {
 		expect(fragments.some((f) => f.xPx >= 362)).toBe(true);
 		expect(fragments.some((f) => f.xPx + f.widthPx > 238 && f.xPx < 362)).toBe(false);
 		expect(Math.max(...fragments.map((f) => f.xPx + f.widthPx))).toBeLessThanOrEqual(600);
+	});
+	it.each(['square', 'tight', 'through'])('keeps %s text on the requested smaller side', (wrap) => {
+		// The 100 px picture leaves 138 px on the requested side after its 12 px padding.
+		const left = firstLine({ wrap, wrapText: 'left', offsetXPx: 150 });
+		const right = firstLine({ wrap, wrapText: 'right', offsetXPx: 350 });
+		expect(left.length).toBeGreaterThan(0);
+		expect(right.length).toBeGreaterThan(0);
+		expect(Math.max(...left.map((f) => f.xPx + f.widthPx))).toBeLessThanOrEqual(138);
+		expect(Math.min(...right.map((f) => f.xPx))).toBeGreaterThanOrEqual(462);
 	});
 	it('keeps text on the wider side without bothSides', () => {
 		const fragments = firstLine({});
