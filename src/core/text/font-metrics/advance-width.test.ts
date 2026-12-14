@@ -29,4 +29,12 @@ describe('design advance widths', () => {
 			expect(hasDesignAdvances(family)).toBe(true);
 		}
 	});
+
+	it('knows Roboto, the cloud font Word downloads', () => {
+		// Roboto's space is 507 and its "H" 1462 of 2048 units; without them a PDF export with no
+		// font file measured it at 0.6 em a character and 2338845a ran onto a third page.
+		expect(designTextWidthEm(' ', 'Roboto')).toBeCloseTo(507 / 2048, 3);
+		expect(designTextWidthEm('H', 'Roboto')).toBeCloseTo(1462 / 2048, 3);
+		expect(designTextWidthEm('H', 'Roboto', true)).toBeCloseTo(0.706, 3);
+	});
 });
