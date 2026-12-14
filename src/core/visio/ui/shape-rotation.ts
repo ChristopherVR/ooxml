@@ -1,4 +1,5 @@
 import type { VisioEdit } from '../edit';
+import { followsGroupTransform } from '../edit-connector-glue';
 import type { VisioPage, VisioShape } from '../model';
 import { visioStencilInstanceShape } from './formatting';
 import { topShapeById } from './page-shape-index';
@@ -11,7 +12,7 @@ export function visioLocalRotationShape(
 	page: VisioPage,
 	shapeId: string,
 	includeGroups = true,
-	/** Connectors glued to members of the group follow it (core lays them out again). */
+	/** Connectors glued to the group or its members follow it (core lays them out again). */
 	followGlue = false,
 ): VisioShape | undefined {
 	const shape = topShapeById(page, shapeId);
@@ -49,17 +50,19 @@ export function visioLocalRotationShape(
 		ids.add(node.id);
 		pending.push(...node.children);
 	}
-	if (
-		page.connectors.some(
-			(connection) =>
-				ids.has(connection.fromShapeId) ||
-				(ids.has(connection.toShapeId) &&
-					(followGlue
-						? shape.kind === 'group' && connection.toShapeId === shapeId
-						: connection.toShapeId !== shapeId)),
+	for (const connection of page.connectors) {
+		if (ids.has(connection.fromShapeId)) return undefined;
+		if (shape.kind !== 'group' || !ids.has(connection.toShapeId)) continue;
+		if (
+			!followGlue ||
+			!followsGroupTransform(
+				connection.fromCell,
+				connection.toCell,
+				connection.toShapeId === shapeId,
+			)
 		)
-	)
-		return undefined;
+			return undefined;
+	}
 	return shape;
 }
 /**

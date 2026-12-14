@@ -2,6 +2,7 @@ import { visioFormulaCachedValue } from './formula';
 import { attribute, children } from './sheet';
 import { cells, numeric, isLineSheet, assertLengthTransformCells } from './edit-geometry-admission';
 import { fail } from './package-common';
+import { followsGroupTransform } from './edit-connector-glue';
 import type { VisioGeometryEdit } from './edit-commands';
 
 /**
@@ -127,8 +128,12 @@ export function assertFollowedGlueTree(
 				to = attribute(connection, 'ToSheet') ?? '';
 			if (
 				ids.has(from) ||
-				to === topId ||
-				(ids.has(to) && !/^(Begin|End)X$/.test(attribute(connection, 'FromCell') ?? ''))
+				(ids.has(to) &&
+					!followsGroupTransform(
+						attribute(connection, 'FromCell') ?? '',
+						attribute(connection, 'ToCell') ?? '',
+						to === topId,
+					))
 			)
 				fail('UNSUPPORTED_GEOMETRY_EDIT', message);
 		}

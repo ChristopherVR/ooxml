@@ -144,6 +144,10 @@ it('offers group handles with rotated parents and members, and refuses unsupport
 	scene.connectors = [{ fromShapeId: '2', toShapeId: '3', fromCell: 'BeginX', toCell: 'PinX' }];
 	expect(visioResizeShape(scene, '1')).toBeUndefined();
 	scene.connectors = [{ fromShapeId: '3', toShapeId: '1', fromCell: 'BeginX', toCell: 'PinX' }];
+	expect(visioResizeShape(scene, '1')).toBe(group);
+	scene.connectors = [
+		{ fromShapeId: '3', toShapeId: '1', fromCell: 'BeginX', toCell: 'Connections.X1' },
+	];
 	expect(visioResizeShape(scene, '1')).toBeUndefined();
 });
 

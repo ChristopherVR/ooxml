@@ -5,6 +5,14 @@ import { attribute, children } from './sheet';
 export const VISIO_WALK_GLUE = '_WALKGLUE(BegTrigger,EndTrigger,WalkPreference)';
 /** Visio uses PinY for AutoConnect or a vertical side. Both pins mean whole-shape glue. */
 export const isWholeShapeGlueCell = (cell: string) => cell === 'PinX' || cell === 'PinY';
+/** Group transforms follow connector ends on members and dynamic glue on the group itself.
+ * The source edit separately proves the Connect row's parts, formulas and trigger target.
+ */
+export function followsGroupTransform(fromCell: string, toCell: string, toGroup: boolean): boolean {
+	return (
+		(fromCell === 'BeginX' || fromCell === 'EndX') && (!toGroup || isWholeShapeGlueCell(toCell))
+	);
+}
 const walkGlue =
 	/^\s*_WALKGLUE\((?:BegTrigger,EndTrigger|EndTrigger,BegTrigger),WalkPreference\)\s*$/i;
 const trigger = /^\s*_XFTRIGGER\(Sheet\.([1-9]\d{0,9})!EventXFMod\)\s*$/i;

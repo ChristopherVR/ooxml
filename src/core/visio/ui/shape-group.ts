@@ -26,7 +26,7 @@ function groupable(page: VisioPage, id: string, followGlue = false): VisioShape 
 export function visioMovableGroup(
 	page: VisioPage,
 	id: string,
-	/** Moving may leave connectors glued to members; ungrouping may not. */
+	/** Moving may leave connectors glued to the group or its members. Ungrouping may not. */
 	followGlue = false,
 ): VisioShape | undefined {
 	const shape = groupable(page, id, followGlue);

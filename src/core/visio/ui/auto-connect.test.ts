@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { editVsdx, parseVsdx } from '../index';
+import { createVsdx } from '../create-document';
 import type { VisioPage } from '../model';
 import {
 	VISIO_AUTO_CONNECT_GAP,
@@ -10,6 +11,7 @@ import {
 	visioAutoConnectShape,
 } from './auto-connect';
 import { visioShapePageBox } from './marquee';
+import { visioMoveCommands } from './shape-move';
 import { createSampleVsdx } from './sample-drawing';
 
 async function sample() {
@@ -95,6 +97,37 @@ describe('AutoConnect planning', () => {
 		const line = box(edited, plan.connectorId);
 		expect(line.width).toBeCloseTo(VISIO_AUTO_CONNECT_GAP);
 		expect(line.height).toBeCloseTo(0);
+	});
+
+	it('attaches a new connector to a local group and follows its edge on a move', async () => {
+		const blank = await createVsdx();
+		const pageId = (await parseVsdx(blank)).pages[0]!.id;
+		const rectangle = { type: 'create-rectangle', pageId, width: 1, height: 1, y: 2 } as const;
+		const grouped = await editVsdx(blank, [
+			{ ...rectangle, shapeId: '1', x: 4 },
+			{ ...rectangle, shapeId: '2', x: 6 },
+			{ ...rectangle, shapeId: '3', x: 1.5 },
+			{ type: 'group-shapes', pageId, shapeId: '4', memberIds: ['1', '2'] },
+		]);
+		const page = (await parseVsdx(grouped.bytes)).pages[0]!;
+		const plan = visioAutoConnectPlan(page, '3', 'right', { shapeId: '4' })!;
+		const connected = await editVsdx(grouped.bytes, plan.edits);
+		const before = (await parseVsdx(connected.bytes)).pages[0]!;
+		expect(box(before, plan.connectorId).width).toBeCloseTo(1.5);
+		const moved = await editVsdx(
+			connected.bytes,
+			visioMoveCommands(before, ['4'], { x: 1, y: 0 })!,
+		);
+		const after = (await parseVsdx(moved.bytes)).pages[0]!;
+		expect(box(after, plan.connectorId).width).toBeCloseTo(2.5);
+		expect(after.connectors).toContainEqual(
+			expect.objectContaining({
+				fromShapeId: plan.connectorId,
+				fromCell: 'EndX',
+				toShapeId: '4',
+				toCell: 'PinX',
+			}),
+		);
 	});
 
 	it('connects to an existing neighbour without adding a shape', async () => {

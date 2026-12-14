@@ -6,6 +6,7 @@ import {
 	visioAddConnectionPointCommand,
 	visioConnectorEndHandles,
 	visioConnectorRouteOf,
+	visioGlueableShape,
 	visioNearestConnectionPoint,
 	visioSceneToLocal,
 } from './connection-points';
@@ -60,6 +61,16 @@ it('finds connection points, adds new ones and exposes routed connector ends', a
 	const ends = visioConnectorEndHandles(connector!)!;
 	expect(ends.begin).toEqual({ x: 0, y: 0 });
 	expect(ends.end).toEqual({ x: 1.5, y: 2 });
+});
+
+it('accepts whole-shape glue on a local group without offering fixed points or group masters', async () => {
+	const page = await scene();
+	const group = { ...page.shapes[1]!, kind: 'group' as const, children: [page.shapes[0]!] };
+	expect(visioGlueableShape(group)).toBe(true);
+	expect(visioGlueableShape({ ...group, masterId: '1' })).toBe(false);
+	expect(
+		visioNearestConnectionPoint({ ...page, shapes: [group] }, { x: 4, y: 4 }, 0.1),
+	).toBeUndefined();
 });
 
 it('previews glued connectors re-routed around a dragged shape', async () => {

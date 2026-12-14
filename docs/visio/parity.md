@@ -690,6 +690,12 @@ only, not by rendering. The de/es/fr/zh-CN strings are unreviewed.
   core now composes the group chain's transform for a glue target at any depth, reroutes with the
   existing router, and gives the same numbers (`edit-group-glue-native.test.ts`,
   `__fixtures__/group-glued-connector.vsdx`).
+- **Whole-group glue.** Connector and AutoConnect can target a local group's alignment box.
+  A connector glued to PinX or PinY follows the group through a move, anchored resize and
+  rotation. `edit-group-glue-native.test.ts` retargets the fixture's connector to the group
+  and checks the preview, saved endpoints and reopened Connect rows against the box geometry.
+  These direct-glue cases have no independent Visio measurement. `ui/auto-connect.test.ts`
+  covers creating a new line to a local group and moving that group.
 - **Turned glue targets.** COM at 0.5 rad on a 1.5 x 2 box and on a 2 x 0.75 box at 30 degrees
   (the older recorded case) shows the glued end where the horizontal or vertical line through the
   centre crosses the facing side, or at the side midpoint when that line leaves through the
@@ -705,9 +711,10 @@ only, not by rendering. The de/es/fr/zh-CN strings are unreviewed.
   single-instance path; the resulting pose is proved afterwards, not measured against Visio) and
   connectors whose two ends are glued inside the selection (they reroute with the shapes; they are
   not translated).
-- **Still refused:** a connector or glued source inside a group; a group glued directly; a group
-  that holds an instance of a group master; stencil members with pose formulas other than the
-  group's size; a selected connector with a free end or an end glued outside the selection.
+- **Remaining limits.** The editor still refuses groups that hold connectors, glued sources or
+  group master instances, fixed-point glue on the group itself, and stencil members with pose
+  formulas other than the group's size. A connector in a selection still needs both ends glued
+  inside the selection.
 
 ## Data connections, keys and graphic placement, 2026-10-30
 

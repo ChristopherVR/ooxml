@@ -44,11 +44,8 @@ function resizableLocalGroup(page: VisioPage, shape: VisioShape): boolean {
 			else ids.add(member.id);
 		}
 	}
-	// Connectors glued to members follow the group (core reroutes them); a connector or glued
-	// member inside the group, or one glued to the group itself, is not supported.
-	return !page.connectors.some(
-		(connection) => ids.has(connection.fromShapeId) || connection.toShapeId === shape.id,
-	);
+	// visioMovementShape has already checked glue to the group and its members.
+	return true;
 }
 
 export const VISIO_RESIZE_HANDLES = [

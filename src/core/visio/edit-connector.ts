@@ -1,6 +1,5 @@
 import { attribute, children } from './sheet';
 import { fail } from './package-common';
-import { transform } from './geometry';
 import { executableCellFormula } from './cell-formula';
 import { cells, numeric, setCell } from './edit-geometry-cells';
 import { admitted, isLineSheet } from './edit-geometry-admission';
@@ -65,38 +64,26 @@ export function glueShape(root: Element, shapeId: string): Element | undefined {
 }
 
 /** A glue target's alignment box and transform, read from its own proven caches. */
-export function glueBox(root: Element, shapeId: string): VisioGlueBox {
-	// A group member is drawn through its groups: compose their transforms to page coordinates.
-	const chain = shapeChain(root, shapeId);
-	if (chain && chain.length > 1) {
-		const member = chain[chain.length - 1]!;
-		if (isLineSheet(stencilTemplate(member) ? effectiveCells(member) : cells(member)))
-			fail('UNSUPPORTED_GEOMETRY_EDIT', 'Connectors glue to 2D shapes only.');
-		return worldFrame(chain);
+export function glueBox(root: Element, end: GlueEnd): VisioGlueBox {
+	const chain = shapeChain(root, end.target);
+	const shape = chain?.at(-1);
+	if (!chain || !shape) fail('EDIT_TARGET_NOT_FOUND', 'The glue target does not exist.');
+	if (chain.length === 1 && !stencilTemplate(shape)) {
+		// Whole-shape glue reads the group's own alignment box. Its members are only involved
+		// when the group itself is edited, where the group transform proves the full tree.
+		const containers = children(shape, 'Shapes');
+		const groups =
+			end.point === undefined &&
+			attribute(shape, 'Type') === 'Group' &&
+			containers.length === 1 &&
+			children(containers[0], 'Shape').length
+				? new Set([shape])
+				: undefined;
+		admitted(root, end.target, undefined, undefined, undefined, groups);
 	}
-	// A stencil shape's size and pin may live in its master: read the cells in effect.
-	const stencil = topShape(root, shapeId);
-	const shape = stencilTemplate(stencil) ? stencil! : admitted(root, shapeId);
 	const local = stencilTemplate(shape) ? effectiveCells(shape) : cells(shape);
 	if (isLineSheet(local)) fail('UNSUPPORTED_GEOMETRY_EDIT', 'Connectors glue to 2D shapes only.');
-	const width = numeric(local.get('Width')),
-		height = numeric(local.get('Height'));
-	if (!(width > 0) || !(height > 0))
-		fail('UNSUPPORTED_GEOMETRY_EDIT', 'Connectors glue to shapes with a positive size.');
-	const flip = (name: string) => numeric(local.get(name), 0) !== 0;
-	return {
-		width,
-		height,
-		transform: transform(
-			numeric(local.get('PinX'), width / 2),
-			numeric(local.get('PinY'), height / 2),
-			numeric(local.get('LocPinX'), width / 2),
-			numeric(local.get('LocPinY'), height / 2),
-			numeric(local.get('Angle'), 0),
-			flip('FlipX'),
-			flip('FlipY'),
-		),
-	};
+	return worldFrame(chain);
 }
 /** The local Connection rows of a shape (not deleted), by zero-based IX. */
 export function connectionRows(shape: Element): Map<number, Element> {
@@ -122,7 +109,7 @@ export function hasConnectionPoints(root: Element, shapeId: string): boolean {
 }
 /** Candidate sites of a glued end: four side midpoints, or the one connection point. */
 export function glueSites(root: Element, end: GlueEnd): ConnectorSite[] {
-	const box = glueBox(root, end.target);
+	const box = glueBox(root, end);
 	if (end.point === undefined) return dynamicSites(box);
 	const target = glueShape(root, end.target)!;
 	// A stencil shape's connection points are its master's rows with any local overrides.

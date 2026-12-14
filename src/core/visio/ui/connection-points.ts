@@ -41,15 +41,15 @@ export function visioConnectableShape(shape: VisioShape | undefined): shape is V
 }
 
 /**
- * A top-level shape a connector end can glue to: a drawn 2D shape, or a stencil shape (master
- * instance) made of one shape, whose size and connection points the core reads through its master.
+ * Dynamic glue can use a drawn 2D shape, a single-shape stencil instance, or a local group's
+ * alignment box. Fixed connection points remain limited to single shapes.
  */
 export function visioGlueableShape(shape: VisioShape | undefined): shape is VisioShape {
 	return (
 		!!shape &&
-		shape.kind === 'shape' &&
+		((shape.kind === 'shape' && !shape.children.length) ||
+			(shape.kind === 'group' && !shape.masterId && shape.children.length > 0)) &&
 		!shape.hidden &&
-		!shape.children.length &&
 		shape.width > 0 &&
 		shape.height > 0
 	);
@@ -83,7 +83,8 @@ export function visioNearestConnectionPoint(
 	page: VisioPage,
 	point: VisioScenePoint,
 	radius: number,
-	eligible: (shape: VisioShape) => boolean = visioGlueableShape,
+	eligible: (shape: VisioShape) => boolean = (shape) =>
+		shape.kind === 'shape' && visioGlueableShape(shape),
 ): VisioConnectionPointHit | undefined {
 	let best: VisioConnectionPointHit | undefined;
 	for (const candidate of visioPageConnectionPoints(page, eligible)) {

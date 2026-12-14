@@ -4121,8 +4121,12 @@ installed Visio 16 build is used to check that saved files open without repair.
       stencil members are written as local proportional formulas with refreshed `Inh` caches
       (`edit-group-stencil-resize-native.test.ts`); a multi-selection may hold stencil instances
       and connectors whose two ends are glued inside the selection (they reroute with the shapes).
+- [x] **P1** Dynamic connectors glued directly to a local group's PinX or PinY follow its
+      alignment box through moves, anchored resizes and rotations. Save and reopen tests cover
+      AutoConnect on a new group and a retargeted Visio connector (`ui/auto-connect.test.ts`,
+      `edit-group-glue-native.test.ts`).
 - [ ] **P1** Still refused: a group member that is a connector or holds a connector end of its own,
-      a group glued directly (its own PinX glue), a group holding an instance of a group master,
+      glue to a group's fixed connection point, a group holding an instance of a group master,
       stencil members whose pose cells carry formulas other than the group's own size, a selected
       connector with a free end or an end glued outside the selection, and a locked layer on any
       member. Not modelled: Visio also slides a dynamic end along a turned shape's side to line up
