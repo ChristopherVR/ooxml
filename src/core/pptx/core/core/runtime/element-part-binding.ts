@@ -125,6 +125,7 @@ export function detachBorrowedElements(elements: PptxElement[], part: string): P
 export async function readElementSourceRelationships(
 	zip: JSZip,
 	slides: readonly ElementPart[],
+	baseRelationships?: ReadonlyMap<string, JSZip.JSZipObject>,
 ): Promise<ElementSourceRelationships> {
 	const needed = new Set<string>();
 	const scratch: PptxElement[] = [];
@@ -143,7 +144,11 @@ export async function readElementSourceRelationships(
 	const sources = Array.from(needed);
 	const loaded = await Promise.all(
 		sources.map(async (source) => {
-			const entry = zip.file(relationshipsPartFor(source));
+			// Never substitute a deleted slide's table for a live part's relationships.
+			const entry =
+				zip.file(relationshipsPartFor(source)) ??
+				(!zip.file(source) ? baseRelationships?.get(source) : null) ??
+				null;
 			const relationships = parseRelationships(await entry?.async('string'));
 			return [source, { entry, relationships }] as const;
 		}),

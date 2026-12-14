@@ -83,6 +83,11 @@ and refuse the session on a mismatch. Pictures and backgrounds are decoded into 
 the local seed, not page-local object URLs. They count toward the 32 MiB serialized seed
 limit, not the room's edit budget. This does not change how newly inserted media is shared.
 
+Each client saves chart copies into its own package. If one collaborator deletes the
+source slide while another pastes its chart, the next save can still resolve the chart
+from the original deck. Keep the same base file for every participant. The room alone
+cannot supply a missing source chart or embedded object.
+
 Use only one live overlay per `room` object. Two editors backed by the same object would
 reuse the same Yjs client ID. Give each concurrent editor its own synchronized `Y.Doc`.
 

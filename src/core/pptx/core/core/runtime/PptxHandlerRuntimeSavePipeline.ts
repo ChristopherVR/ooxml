@@ -197,7 +197,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			slide.elements = detachBorrowedElements(slide.elements, slide.id);
 		}
 		const parts: ElementPart[] = [...slides, ...editedTemplates.values()];
-		const elementSources = await readElementSourceRelationships(this.zip, parts);
+		const elementSources = await readElementSourceRelationships(
+			this.zip,
+			parts,
+			shared?.sourceRelationships,
+		);
 		const slideReferenceRemap = await this.reconcilePresentationSlidesForSave({
 			slides,
 			...(shared && { shared }),

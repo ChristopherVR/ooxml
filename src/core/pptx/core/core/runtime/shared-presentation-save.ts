@@ -1,3 +1,5 @@
+import type JSZip from 'jszip';
+import { relationshipsPartFor } from '../../../../opc/relationships';
 import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 import { isTemplateElementId } from '../../utils/group-ops';
 import { containsSharedModel } from '../../utils/shared-model';
@@ -40,6 +42,10 @@ function bindingKey(element: PptxElement): string {
 // Each open ZIP has its own allocations. Keep just its most recent successful serialization.
 const localSlides = new WeakMap<object, Map<string, LocalSlide>>();
 
+// A room can still paste an element from a slide after a local save removed the slide.
+// Retain only references to the base relationship entries. Read one only if it is needed.
+const baseRelationships = new WeakMap<JSZip, Map<string, JSZip.JSZipObject>>();
+
 function copySlide(slide: PptxSlide): PptxSlide {
 	// Inherited shapes are views onto a master/layout node. TemplateElementBaselineTracker
 	// distinguishes stale copies by identity and must still see the original objects.
@@ -66,16 +72,24 @@ export class SharedPresentationSave {
 	private readonly submitted: { id: string; fingerprint: string }[] = [];
 
 	private constructor(
-		private readonly zip: object,
+		private readonly zip: JSZip,
 		readonly slides: PptxSlide[],
 	) {}
 
-	static capture(zip: object, slides: PptxSlide[]): SharedPresentationSave | undefined {
+	static capture(zip: JSZip, slides: PptxSlide[]): SharedPresentationSave | undefined {
 		if (!localSlides.has(zip) && !containsSharedModel(slides)) return undefined;
 		return new SharedPresentationSave(zip, slides.map(copySlide));
 	}
 
 	prepare(cachedXml: Map<string, XmlObject>): void {
+		if (!baseRelationships.has(this.zip)) {
+			const entries = new Map<string, JSZip.JSZipObject>();
+			for (const id of cachedXml.keys()) {
+				const entry = this.zip.file(relationshipsPartFor(id));
+				if (entry) entries.set(id, entry);
+			}
+			baseRelationships.set(this.zip, entries);
+		}
 		const previous = localSlides.get(this.zip);
 		if (!previous) {
 			// The load cache can still reference the very same nodes as the room's rawXml.
@@ -103,6 +117,10 @@ export class SharedPresentationSave {
 			const source = slide.sourceSlideId && previous?.get(slide.sourceSlideId);
 			if (source && cachedXml.has(source.saved.id)) slide.sourceSlideId = source.saved.id;
 		}
+	}
+
+	get sourceRelationships(): ReadonlyMap<string, JSZip.JSZipObject> | undefined {
+		return baseRelationships.get(this.zip);
 	}
 
 	recordBinding(slide: string, element: PptxElement, binding: Binding): void {

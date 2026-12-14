@@ -3301,9 +3301,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] A slide jump specified by index on a layout or master writes an internal slide relationship
       relative to that template. Out-of-range targets are omitted rather than leaving a dangling link.
 - [ ] **P2** Rebind all other cross-template relationships, including linked and owned parts.
-- [ ] **P1** Collaboration shares package-local part names and relationship ids (`chartPartPath`,
-      `r:id` in `rawXml`, `collaboration-sync.ts`). A peer saving an element another client saved
-      first can cite a part or relationship only that client's package has.
+- [x] **P1** Collaborators starting from the same deck can save a chart copied between slides
+      with conflicting relationship ids, edit it independently and paste it again after one
+      client has saved the source slide's deletion (`collaboration-chart-save.test.ts`).
+- [ ] **P1** Collaboration still relies on the base package for source parts. A client missing
+      an original chart or embedded object cannot reconstruct it from a peer's part name and
+      relationship id alone.
 - [ ] **P1** `.ppt` export turns video and non-WAV audio into pictures.
 - [ ] **P1** Clipboard interop with desktop Office is partial. Done: HTML (`text/html`, CF_HTML)
       pastes into a text box being edited as formatted runs, bullets, numbering and links
