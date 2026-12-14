@@ -58,8 +58,9 @@ function applyRunProperties(
 	if (!runProperties) {
 		return;
 	}
-	if (runProperties['@_b'] === '1') {
-		run.bold = true;
+	const bold = runProperties['@_b'];
+	if (bold === '0' || bold === '1') {
+		run.bold = bold === '1';
 	}
 	if (runProperties['@_i'] === '1') {
 		run.italic = true;
