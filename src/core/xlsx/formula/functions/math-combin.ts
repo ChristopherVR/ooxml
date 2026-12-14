@@ -85,7 +85,12 @@ export const COMBINATORIC_FUNCTIONS: FunctionSpec[] = [
 		'The greatest common divisor.',
 		1,
 		255,
-		(args, ctx) => integers(args, ctx).reduce((a, b) => gcd2(a, b), 0),
+		(args, ctx) =>
+			integers(args, ctx).reduce((a, b) => {
+				// Excel accepts 2^53 itself, but rejects the next representable integer above it.
+				if (b > 2 ** 53) fail(ERR.NUM);
+				return gcd2(a, b);
+			}, 0),
 		['any'],
 	),
 	spec(
