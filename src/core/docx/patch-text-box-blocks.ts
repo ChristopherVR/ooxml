@@ -2,13 +2,14 @@
 // Writes a text box's changed paragraphs and tables (`InlineImage.textBoxContent.blocks`) into
 // its `w:txbxContent` through the body's block writer, so a merged field result inside a text box
 // is saved. Only the blocks that changed are rewritten; the shape keeps its XML.
-import { buildXml, elements, first } from '../xml/index';
+import { elements, first } from '../xml/index';
 import type { InlineImage, ParagraphStyleCatalog } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { applyBlocks } from './write';
 import { groupNode } from './write-group-members';
 import type { ShapeSpec } from './shape-model';
 import { W_NS, WPS_NS } from './shape-parse';
+import { storyKey } from './text-box-story-ids';
 import { isVmlShape, VML_NS } from './vml-placement';
 import type { XmlDocument, XmlElement } from './xml';
 
@@ -47,11 +48,12 @@ function fallbackStory(fallback: XmlElement): XmlElement | undefined {
 		: undefined;
 }
 
+/** Word gives the fallback copy its own bookmark and paragraph ids, so compare without them. */
 function sameStory(
 	alternate: XmlElement | undefined,
 	content: XmlElement,
 ): alternate is XmlElement {
-	return !!alternate && buildXml(alternate) === buildXml(content);
+	return !!alternate && storyKey(alternate) === storyKey(content);
 }
 
 export function hasUnmatchedTextBoxFallback(doc: XmlDocument): boolean {
