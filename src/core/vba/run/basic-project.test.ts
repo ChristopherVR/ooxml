@@ -1,0 +1,184 @@
+import JSZip from 'jszip';
+import { describe, expect, it } from 'vitest';
+import type { BasicDocumentKind } from '../basic-source';
+import {
+	calcVbaHost,
+	impressVbaHost,
+	readBasicVbaProject,
+	VbaHostObjects,
+	VbaRunner,
+	writerVbaHost,
+	type VbaOfficeHost,
+} from './index';
+import { channel } from './test-channel';
+
+const main = `Option VBASupport 1
+Option Explicit
+Function Report() As String
+Dim names As Variant
+If ThisComponent.supportsService("com.sun.star.sheet.SpreadsheetDocument") Then
+names = ThisComponent.Sheets.getElementNames()
+Report = Helpers.LabelFor(names(1))
+ElseIf ThisComponent.supportsService("com.sun.star.text.TextDocument") Then
+Report = Helpers.LabelFor(ThisComponent.Text.String)
+ElseIf ThisComponent.supportsService("com.sun.star.presentation.PresentationDocument") Then
+names = ThisComponent.DrawPages.ElementNames
+Report = Helpers.LabelFor(names(0))
+End If
+End Function
+Function Services() As Variant
+Services = ThisComponent.getSupportedServiceNames()
+End Function
+Sub NoService()
+ThisComponent.createInstance "com.sun.star.frame.Desktop"
+End Sub`;
+const helper = `Option Explicit
+Option VBASupport 1
+Public Function LabelFor(ByVal item As String) As String
+LabelFor = "Selected " & item
+End Function`;
+const selected = [{ name: 'Entry' }, { library: 'Reports', name: 'Helpers' }];
+
+async function fixture(kind: BasicDocumentKind, tools = helper) {
+	const zip = new JSZip();
+	const mime = 'application/vnd.oasis.opendocument.' + kind;
+	zip.file('mimetype', mime, { compression: 'STORE' });
+	zip.file('content.xml', '<document/>');
+	const lib = 'xmlns:library="http://openoffice.org/2000/library"';
+	const refs: string[] = [];
+	const part = (path: string, body: string) => {
+		zip.file(path, body);
+		refs.push(`<manifest:file-entry manifest:full-path="${path}" manifest:media-type="text/xml"/>`);
+	};
+	const catalog: string[] = [];
+	for (const [library, name, source] of [
+		['Standard', 'Entry', main],
+		['Reports', 'Helpers', tools],
+	] as const) {
+		const folder = 'Basic/' + library + '/';
+		catalog.push(`<library:library library:name="${library}" library:link="false"/>`);
+		part(
+			folder + 'script-lb.xml',
+			`<library:library ${lib} library:name="${library}" library:readonly="false" library:passwordprotected="false"><library:element library:name="${name}"/><library:element library:name="Ignore"/></library:library>`,
+		);
+		part(
+			folder + name + '.xml',
+			`<script:module xmlns:script="http://openoffice.org/2000/script" script:name="${name}" script:language="StarBasic"><![CDATA[${source}]]></script:module>`,
+		);
+		part(folder + 'Ignore.xml', 'not a module');
+	}
+	part('Basic/script-lc.xml', `<library:libraries ${lib}>${catalog.join('')}</library:libraries>`);
+	zip.file(
+		'META-INF/manifest.xml',
+		`<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"><manifest:file-entry manifest:full-path="/" manifest:media-type="${mime}"/>${refs.join('')}</manifest:manifest>`,
+	);
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+const sheets = (names: string[]) =>
+	calcVbaHost({
+		name: () => 'Test.ods',
+		activeSheet: () => 0,
+		readOnly: () => true,
+		sheets: () =>
+			names.map((name) => ({
+				name,
+				read: () => null,
+				write: () => {
+					throw new Error('read-only');
+				},
+			})),
+	});
+const cases: [BasicDocumentKind, VbaOfficeHost, string, string][] = [
+	['spreadsheet', sheets(['Sales', 'Expenses']), 'Expenses', 'sheet.SpreadsheetDocument'],
+	[
+		'text',
+		writerVbaHost({ name: () => 'Test.odt', text: () => 'Heading\r' }),
+		'Heading',
+		'text.TextDocument',
+	],
+	[
+		'presentation',
+		impressVbaHost({ name: () => 'Test.odp', pages: () => [{ name: 'Intro', shapes: [] }] }),
+		'Intro',
+		'presentation.PresentationDocument',
+	],
+];
+
+describe('explicit modules from OpenDocument Basic libraries', () => {
+	it.each(cases)(
+		'compiles and calls only the selected modules on %s',
+		async (kind, bind, expected, service) => {
+			const source = await fixture(kind);
+			const project = await readBasicVbaProject(source, kind, selected);
+			expect(project.modules.map((m) => m.name)).toEqual(['Entry', 'Helpers']);
+			const objects = new VbaHostObjects();
+			const runner = new VbaRunner({ objects, start: channel });
+			try {
+				const load = await runner.load({ ...bind(objects), ...project });
+				expect(load.diagnostics).toEqual([]);
+				expect(await runner.run('Entry.Report')).toMatchObject({
+					value: { t: 'string', v: 'Selected ' + expected },
+				});
+				expect(await runner.run('Entry.Services')).toMatchObject({
+					value: {
+						t: 'array',
+						bounds: [[0, 0]],
+						items: [{ t: 'string', v: 'com.sun.star.' + service }],
+					},
+				});
+				expect(await runner.run('Entry.NoService')).toMatchObject({
+					status: 'runtime',
+					error: { number: 438 },
+				});
+			} finally {
+				runner.dispose();
+			}
+		},
+	);
+
+	it('requires explicit dialect, local declared names, unique modules and bounded packages', async () => {
+		const bytes = await fixture('text');
+		const project = await readBasicVbaProject(bytes, 'text', [selected[1]!]);
+		expect(project.projectName).toBe('Reports');
+		expect(project.modules[0]!.source.indexOf('Public Function')).toBe(
+			helper.indexOf('Public Function'),
+		);
+		await expect(
+			readBasicVbaProject(await fixture('text', 'Sub M()\nEnd Sub'), 'text', selected),
+		).rejects.toThrow(/VBASupport/);
+		await expect(
+			readBasicVbaProject(bytes, 'text', [...selected, { name: 'helpers' }]),
+		).rejects.toThrow(/unique/);
+		await expect(readBasicVbaProject(bytes, 'text', [{ name: 'Ignore' }])).rejects.toThrow();
+		await expect(readBasicVbaProject(bytes, 'text', [{ name: 'Missing' }])).rejects.toThrow(
+			/listed/,
+		);
+		await expect(
+			readBasicVbaProject(bytes, 'text', selected, { maxInputBytes: 100 }),
+		).rejects.toThrow();
+		await expect(readBasicVbaProject(bytes, 'presentation', selected)).rejects.toThrow(
+			/media type/,
+		);
+	});
+
+	it('bounds a large sequence before sending any names to the Worker', async () => {
+		const objects = new VbaHostObjects();
+		const runner = new VbaRunner({ objects, start: channel });
+		const project = await readBasicVbaProject(
+			await fixture('spreadsheet'),
+			'spreadsheet',
+			selected,
+		);
+		try {
+			const host = sheets(Array.from({ length: 4097 }, (_, i) => 'S' + i))(objects);
+			expect((await runner.load({ ...host, ...project })).diagnostics).toEqual([]);
+			expect(await runner.run('Entry.Report')).toMatchObject({
+				status: 'runtime',
+				error: { number: 7 },
+			});
+		} finally {
+			runner.dispose();
+		}
+	});
+});

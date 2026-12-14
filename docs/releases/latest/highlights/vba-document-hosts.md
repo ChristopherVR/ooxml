@@ -11,6 +11,8 @@ from macro edits. These handlers run before the next VBA statement.
 Word macros can type text, insert paragraphs and move the selection. Applications
 embedding the macro runner can supply modal or modeless forms or run selected VBA-compatible
 Basic modules against Calc, Writer and Impress document objects.
+Macros can call helpers in other explicitly selected modules, including modules
+from another local library in the document.
 
 When saving an ODS copy, applications can explicitly select existing plaintext
 Basic modules to keep. The default export continues to omit scripts.

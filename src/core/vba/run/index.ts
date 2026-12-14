@@ -15,6 +15,8 @@ export {
 export type { VbaOfficeHost, VbaOfficeBindings } from './office';
 export type { PresentationShapeChange, PresentationShapePort } from './presentation-shapes';
 export { excelVbaHost, type VbaWorksheetPort } from './office-excel';
+export { readBasicVbaProject } from './basic-project';
+export type { BasicModuleSelection } from '../basic-library';
 export { calcVbaHost } from './calc-host';
 export { writerVbaHost } from './writer-host';
 export { impressVbaHost } from './impress-host';

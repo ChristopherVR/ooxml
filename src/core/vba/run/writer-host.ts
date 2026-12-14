@@ -2,6 +2,8 @@ import { VbaHostError } from './host-objects';
 import { officeGetters, officeIndex, officeText, type VbaOfficeHost } from './office';
 import { wordStoryHost, type wordVbaHost } from './office-word';
 import {
+	unoServiceMembers,
+	unoServices,
 	unoCall,
 	unoIndexAccess,
 	unoIndexMembers,
@@ -218,6 +220,7 @@ export function writerVbaHost(
 		objects.defineClass({
 			name: 'WriterDocument',
 			members: [
+				...unoServiceMembers,
 				unoRead('Text'),
 				unoRead('getText'),
 				unoRead('CurrentController'),
@@ -255,6 +258,7 @@ export function writerVbaHost(
 		});
 		const document = objects.add('WriterDocument', {
 			get: officeGetters({
+				...unoServices('com.sun.star.text.TextDocument'),
 				Text: () => text,
 				getText: () => text,
 				getCurrentSelection: selection,

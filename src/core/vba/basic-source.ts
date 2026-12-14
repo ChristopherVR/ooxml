@@ -22,6 +22,15 @@ export async function readOpenDocumentBasicModule(
 	library = 'Standard',
 	limits: ZipLimits = {},
 ): Promise<string> {
+	const { zip } = await openBasicPackage(input, kind, limits);
+	return readBasicPart(zip, name, library, 1024);
+}
+
+export async function openBasicPackage(
+	input: Uint8Array | ArrayBuffer,
+	kind: BasicDocumentKind,
+	limits: ZipLimits,
+) {
 	if (!['text', 'spreadsheet', 'presentation'].includes(kind))
 		throw new Error('Unknown document kind.');
 	const zip = await openZip(input, { ...limits, label: 'OpenDocument', caseSensitiveNames: true });
@@ -30,7 +39,7 @@ export async function readOpenDocumentBasicModule(
 	const expected = 'application/vnd.oasis.opendocument.' + kind;
 	if (type !== expected && type !== expected + '-template')
 		throw new Error('Unexpected OpenDocument media type.');
-	return readBasicPart(zip, name, library, 1024);
+	return { zip, type };
 }
 
 export async function readBasicPart(zip: JSZip, name: string, library: string, maxNodes: number) {

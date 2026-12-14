@@ -7,7 +7,17 @@ import {
 	type VisualDocument,
 } from './office-documents';
 import { replaceShapeText } from './presentation-text';
-import { unoIndexAccess, unoIndexMembers, unoProperty, unoRead, unoString } from './uno-members';
+import {
+	unoServiceMembers,
+	unoServices,
+	unoNameMembers,
+	unoNames,
+	unoIndexAccess,
+	unoIndexMembers,
+	unoProperty,
+	unoRead,
+	unoString,
+} from './uno-members';
 import type { VbaWireObject, VbaWireValue } from './wire';
 
 const named = [unoRead('Name'), unoRead('getName')];
@@ -18,11 +28,16 @@ export function impressVbaHost(input: VisualDocument): VbaOfficeHost {
 		const office = powerPointVbaHost(input)(objects);
 		objects.defineClass({
 			name: 'ImpressDocument',
-			members: [unoRead('DrawPages'), unoRead('getDrawPages')],
+			members: [...unoServiceMembers, unoRead('DrawPages'), unoRead('getDrawPages')],
 		});
 		objects.defineClass({
 			name: 'ImpressPages',
-			members: [...unoIndexMembers, unoRead('getByName', 'Name'), unoRead('hasByName', 'Name')],
+			members: [
+				...unoIndexMembers,
+				...unoNameMembers,
+				unoRead('getByName', 'Name'),
+				unoRead('hasByName', 'Name'),
+			],
 		});
 		objects.defineClass({ name: 'ImpressPage', members: [...named, ...unoIndexMembers] });
 		objects.defineClass({
@@ -106,6 +121,7 @@ export function impressVbaHost(input: VisualDocument): VbaOfficeHost {
 		const pages = objects.add('ImpressPages', {
 			get: officeGetters({
 				...unoIndexAccess(() => input.pages(), page),
+				...unoNames(() => input.pages()),
 				getByName: ([arg]) => {
 					const item = find(arg);
 					if (!item) throw new VbaHostError(9);
@@ -115,7 +131,11 @@ export function impressVbaHost(input: VisualDocument): VbaOfficeHost {
 			}),
 		});
 		const document = objects.add('ImpressDocument', {
-			get: officeGetters({ DrawPages: () => pages, getDrawPages: () => pages }),
+			get: officeGetters({
+				...unoServices('com.sun.star.presentation.PresentationDocument'),
+				DrawPages: () => pages,
+				getDrawPages: () => pages,
+			}),
 		});
 		return { ...office, globals: [...office.globals, { name: 'ThisComponent', object: document }] };
 	};

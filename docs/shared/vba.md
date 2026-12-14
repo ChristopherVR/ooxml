@@ -341,6 +341,23 @@ optional library name. Use `basicVbaModule(name, source)` from `ooxml-core/vba/r
 to adapt the selected source. The reader checks the package type and reads one module.
 The application supplies the document content and edit callbacks separately.
 
+To call procedures across modules, import `readBasicVbaProject` from `ooxml-core/vba/run`.
+Select every dependency explicitly. For example, `Entry.Report` may call
+`Helpers.Total` when both modules are loaded together.
+
+```ts
+const project = await readBasicVbaProject(bytes, 'spreadsheet', [
+	{ name: 'Entry' },
+	{ library: 'Reports', name: 'Helpers' },
+]);
+const loaded = await runner.load({ ...bindings, ...project });
+```
+
+The project reader accepts local, unprotected libraries in unsigned packages. It checks
+the manifest and library lists. Selected modules share one namespace, so names must
+be unique across libraries. Request consent for the selected modules before running
+any code. The host also exposes UNO service queries and lists sheet and slide names.
+
 The module must declare [Option VBASupport 1](https://help.libreoffice.org/latest/en-US/text/sbasic/shared/03103350.html).
 Use VBA syntax, including `Set` for object assignments. For example, this module writes a total
 to B1 on the first worksheet.

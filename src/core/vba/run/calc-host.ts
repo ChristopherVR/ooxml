@@ -20,6 +20,10 @@ import {
 	unoString as text,
 	unoIndexMembers,
 	unoIndexAccess,
+	unoServiceMembers,
+	unoServices,
+	unoNameMembers,
+	unoNames,
 } from './uno-members';
 const cellAccess = [
 	read('getCellByPosition', 'Column', 'Row'),
@@ -36,6 +40,7 @@ export function calcVbaHost(input: Parameters<typeof excelVbaHost>[0]): VbaOffic
 		objects.defineClass({
 			name: 'CalcDocument',
 			members: [
+				...unoServiceMembers,
 				read('Sheets'),
 				read('getSheets'),
 				read('CurrentController'),
@@ -48,7 +53,12 @@ export function calcVbaHost(input: Parameters<typeof excelVbaHost>[0]): VbaOffic
 		});
 		objects.defineClass({
 			name: 'CalcSheets',
-			members: [...unoIndexMembers, read('getByName', 'Name'), read('hasByName', 'Name')],
+			members: [
+				...unoIndexMembers,
+				...unoNameMembers,
+				read('getByName', 'Name'),
+				read('hasByName', 'Name'),
+			],
 		});
 		objects.defineClass({
 			name: 'CalcSheet',
@@ -137,6 +147,7 @@ export function calcVbaHost(input: Parameters<typeof excelVbaHost>[0]): VbaOffic
 		const sheets = objects.add('CalcSheets', {
 			get: officeGetters({
 				...unoIndexAccess(input.sheets, wrap),
+				...unoNames(input.sheets),
 				getByName: ([name]) => wrap(byName(name)),
 				hasByName: ([name]) => ({ t: 'boolean', v: !!byName(name) }),
 			}),
@@ -150,6 +161,7 @@ export function calcVbaHost(input: Parameters<typeof excelVbaHost>[0]): VbaOffic
 		});
 		const document = objects.add('CalcDocument', {
 			get: officeGetters({
+				...unoServices('com.sun.star.sheet.SpreadsheetDocument'),
 				Sheets: () => sheets,
 				getSheets: () => sheets,
 				CurrentController: () => controller,
