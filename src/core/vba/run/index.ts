@@ -20,7 +20,7 @@ export type { BasicModuleSelection } from '../basic-library';
 export { calcVbaHost } from './calc-host';
 export { writerVbaHost } from './writer-host';
 export { impressVbaHost } from './impress-host';
-export { basicVbaModule, basicVbaModule as calcVbaModule } from './basic-module';
+export { basicVbaModule, basicVbaModule as calcVbaModule, plainBasicModule } from './basic-module';
 export { wordVbaHost } from './office-word';
 export {
 	powerPointVbaHost,

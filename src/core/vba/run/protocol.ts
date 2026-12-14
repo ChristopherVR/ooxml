@@ -37,6 +37,8 @@ export interface VbaHostClass {
 
 /** A module of the program a load compiles. */
 export interface VbaRunModule {
+	/** Explicitly opt a standard module into the portable Basic subset. */
+	readonly dialect?: 'basic';
 	readonly name: string;
 	readonly kind: VbaModuleKind;
 	readonly source: string;

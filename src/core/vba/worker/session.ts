@@ -23,6 +23,7 @@ import { immediateModule } from './immediate';
 import { immediateState, liveImmediateCall, type ImmediateState } from './immediate-state';
 import { ProxyTable } from './proxies';
 import { toValue, toWire } from './values';
+import { prepareBasic } from './basic';
 
 /** Where the session talks to the page: a Worker's global scope or a MessagePort. */
 export interface VbaWorkerEndpoint {
@@ -130,7 +131,10 @@ class WorkerSession {
 		this.#loaded?.program.dispose();
 		this.#loaded = undefined;
 		const objects = new ProxyTable(request.classes, (call) => this.#host(call));
-		this.#loaded = this.#loadProgram(request, objects);
+		this.#loaded = this.#loadProgram(
+			{ ...request, modules: request.modules.map(prepareBasic) },
+			objects,
+		);
 		const { program, state } = this.#loaded;
 		this.#post({
 			type: 'loaded',

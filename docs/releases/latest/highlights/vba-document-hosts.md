@@ -12,11 +12,13 @@ constants or formulas in a range. Calc macros can navigate the used area and
 select a range through the document controller.
 
 Word macros can find and replace text in a range or selection. Writer macros can
-move through paragraphs and edit them individually. Applications
+move through paragraphs and find and replace words. Applications
 embedding the macro runner can supply modal or modeless forms or run selected VBA-compatible
 Basic modules against Calc, Writer and Impress document objects.
 Macros can call helpers in other explicitly selected modules, including modules
-from another local library in the document.
+from another local library in the document. Applications can opt individual
+plain Basic modules into support for assignments such as `doc = ThisComponent`
+when `doc` is declared `As Object`.
 
 PowerPoint macros can find and replace text within part of a shape. Impress
 macros can switch slides and select shapes when the editor provides these controls.

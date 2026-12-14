@@ -373,7 +373,14 @@ the manifest and library lists. Selected modules share one namespace, so names m
 be unique across libraries. Request consent for the selected modules before running
 any code. The host also exposes UNO service queries and lists sheet and slide names.
 
-The module must declare [Option VBASupport 1](https://help.libreoffice.org/latest/en-US/text/sbasic/shared/03103350.html).
+For plain Basic, select a module with `{ name: 'Main', dialect: 'basic' }` or pass
+its source to `plainBasicModule`. This accepts the shared syntax with or without
+`Option VBASupport 0`. For a variable declared `As Object` in the same module,
+the worker treats `doc = ThisComponent` as an object assignment. The original
+source stays unchanged. This mode does not infer object assignments to Variants
+or support conditional compilation.
+
+By default the module must declare [Option VBASupport 1](https://help.libreoffice.org/latest/en-US/text/sbasic/shared/03103350.html).
 Use VBA syntax, including `Set` for object assignments. For example, this module writes a total
 to B1 on the first worksheet.
 
@@ -429,6 +436,11 @@ read or edit supported shape text. Page and shape indexes start at zero.
 The Impress controller exposes the current slide and selected top-level shapes.
 Supply `currentPage`, `setCurrentPage`, `selectedShapes` and `selectShape` callbacks
 for view operations, with stable IDs if the editor rebuilds slide or shape objects.
+
+Writer supports literal searches within paragraphs through `createSearchDescriptor`,
+`findFirst`, `findNext` and `findAll`. To replace text use `createReplaceDescriptor`
+and `replaceAll`. Case-sensitive, whole-word and backward searches are available.
+The host limits results to 256 matches and rejects regular expressions.
 
 The optional native check in `src/core/scripts/basic-uno-acceptance.py` runs with
 LibreOffice's Python and takes the matching soffice executable path. It compares

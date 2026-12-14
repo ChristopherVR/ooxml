@@ -291,7 +291,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       worksheet and range values with bounded scalar and array edits, relative subranges
       and selected SpecialCells filters. Calc supports used-area cursors and selection.
       Word exposes main-body ranges, paragraphs, literal Find and Replace and inline text edits.
-      Writer supports paragraph navigation and enumeration. PowerPoint exposes slides, title placeholders and
+      Writer supports paragraph navigation, enumeration and literal search and replacement.
+      Selected plain Basic modules can assign objects to variables declared As Object without Set.
+      PowerPoint exposes slides, title placeholders and
       shape text with literal Find and Replace. Impress supports slide navigation and top-level
       shape selection. Visio exposes drawing pages, shape text and selected ShapeSheet cells. Both
       have editor-backed writes. Excel binds worksheet modules by unique code name and

@@ -14,6 +14,7 @@ import {
 import type { VbaWireObject, VbaWireValue } from './wire';
 import { WordStory, type Span } from './word-story';
 import { writerConstants, writerControl } from './writer-controls';
+import { writerSearch, writerSearchMembers } from './writer-search';
 import { paragraphMembers, writerParagraphs } from './writer-paragraphs';
 import { wordPositions } from './word-units';
 
@@ -235,6 +236,7 @@ export function writerVbaHost(
 			members: [
 				unoRead('ViewCursor'),
 				unoRead('getViewCursor'),
+				unoRead('Selection'),
 				unoRead('getSelection'),
 				unoRead('select', 'Selection'),
 			],
@@ -243,10 +245,12 @@ export function writerVbaHost(
 			name: 'WriterDocument',
 			members: [
 				...unoServiceMembers,
+				...writerSearchMembers,
 				unoRead('Text'),
 				unoRead('getText'),
 				unoRead('CurrentController'),
 				unoRead('getCurrentController'),
+				unoRead('CurrentSelection'),
 				unoRead('getCurrentSelection'),
 			],
 		});
@@ -271,6 +275,7 @@ export function writerVbaHost(
 			get: officeGetters({
 				ViewCursor: () => view,
 				getViewCursor: () => view,
+				Selection: selection,
 				getSelection: selection,
 				select: ([arg]) => {
 					story.select(resolve(arg).read());
@@ -281,8 +286,10 @@ export function writerVbaHost(
 		const document = objects.add('WriterDocument', {
 			get: officeGetters({
 				...unoServices('com.sun.star.text.TextDocument'),
+				...writerSearch(objects, input, story, range, resolve),
 				Text: () => text,
 				getText: () => text,
+				CurrentSelection: selection,
 				getCurrentSelection: selection,
 				CurrentController: () => controller,
 				getCurrentController: () => controller,

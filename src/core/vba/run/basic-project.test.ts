@@ -4,6 +4,7 @@ import type { BasicDocumentKind } from '../basic-source';
 import {
 	calcVbaHost,
 	impressVbaHost,
+	plainBasicModule,
 	readBasicVbaProject,
 	VbaHostObjects,
 	VbaRunner,
@@ -106,6 +107,75 @@ const cases: [BasicDocumentKind, VbaOfficeHost, string, string][] = [
 ];
 
 describe('explicit modules from OpenDocument Basic libraries', () => {
+	it('runs an explicitly selected plain Basic library with implicit object assignment', async () => {
+		const source = [
+			'REM  *****  BASIC  *****',
+			'Option VBASupport 0',
+			'Option Explicit',
+			'Dim sheet As Object',
+			'Function Report() As String',
+			'Dim doc As Object',
+			'doc = ThisComponent : sheet = doc.Sheets.getByIndex(1)',
+			'Report = sheet.Name & " doc = ThisComponent" \' sheet = Nothing',
+			'End Function',
+		].join('\n');
+		const bytes = await fixture('spreadsheet', source);
+		const project = await readBasicVbaProject(bytes, 'spreadsheet', [
+			{ name: 'Helpers', library: 'Reports', dialect: 'basic' },
+		]);
+		expect(project.modules[0]?.source).toBe(source);
+		const objects = new VbaHostObjects();
+		const runner = new VbaRunner({ objects, start: channel });
+		try {
+			const loaded = await runner.load({ ...sheets(['Sales', 'Expenses'])(objects), ...project });
+			expect(loaded.diagnostics).toEqual([]);
+			expect(await runner.run('Helpers.Report')).toMatchObject({
+				ok: true,
+				value: { t: 'string', v: 'Expenses doc = ThisComponent' },
+			});
+			expect(project.modules[0]?.source).toBe(source);
+		} finally {
+			runner.dispose();
+		}
+	});
+
+	it('keeps scalar shadowing, object returns, nested blocks and explicit Set separate', async () => {
+		const m = plainBasicModule(
+			'Plain',
+			`Option Explicit
+Dim doc As Object
+Function DocumentRef() As Object
+    DocumentRef = ThisComponent
+End Function
+Function Main() As String
+    Dim doc As String
+    Dim d As Object, t As Object
+    Set d = DocumentRef()
+    If Not d Is Nothing Then
+        t = d.Text
+    End If
+    doc = t.String
+    Main = doc
+End Function`,
+		);
+		const objects = new VbaHostObjects();
+		const runner = new VbaRunner({ objects, start: channel });
+		try {
+			const bindings = writerVbaHost({ name: () => 'Example.odt', text: () => 'Heading\r' })(
+				objects,
+			);
+			const loaded = await runner.load({ ...bindings, modules: [m] });
+			expect(loaded.diagnostics).toEqual([]);
+			expect(await runner.run('Plain.Main')).toMatchObject({
+				ok: true,
+				value: { t: 'string', v: 'Heading' },
+			});
+			expect(() => plainBasicModule('Other', main)).toThrow(/VBASupport/);
+		} finally {
+			runner.dispose();
+		}
+	});
+
 	it.each(cases)(
 		'compiles and calls only the selected modules on %s',
 		async (kind, bind, expected, service) => {

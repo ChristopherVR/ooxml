@@ -22,7 +22,7 @@ export function literalMatches(
 		if (end > region.end) break;
 		if (start < region.start || (whole && (word(source[start - 1]) || word(source[end])))) continue;
 		if (!all && !forward) hits.length = 0;
-		if (hits.length >= 256) throw new VbaHostError(7, 'Too many Word replacements.');
+		if (hits.length >= 256) throw new VbaHostError(7, 'Too many matches.');
 		hits.push({ start, end });
 		if (forward && !all) break;
 	}
