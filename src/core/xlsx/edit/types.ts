@@ -134,6 +134,9 @@ export interface WorkbookChange {
 	/** The sheet the edit touched, when it touched one. */
 	sheet?: number;
 	ranges?: CellRange[];
+	/** Committed cell commands in a non-structural batch, grouped in
+	 * first-touch order. Excludes formatting, annotations and recalculation. */
+	batchCells?: readonly { readonly sheet: number; readonly ranges: readonly CellRange[] }[];
 	/** Rows, columns or sheets moved: views must rebuild metrics, not only repaint cells. */
 	structural: boolean;
 	/** Applied through `applyExternal` (a collaborator or a shared undo), not recorded in history. */

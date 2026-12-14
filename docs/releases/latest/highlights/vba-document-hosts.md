@@ -9,6 +9,8 @@ on cells and arrays. They can also respond to worksheet and workbook change even
 from macro edits, range selection and sheet switches. These handlers run before the next VBA statement.
 After you enable macros, typing in the spreadsheet editor, selecting cells and
 switching sheets can also trigger their handlers.
+When you fill a selection with Ctrl+Enter or clear several ranges at once,
+your change handler receives a single target for each sheet you edited.
 Use relative subranges and `SpecialCells` to work with just the blank cells,
 constants or formulas in a range. Calc macros can navigate the used area and
 select a range through the document controller.

@@ -9,6 +9,7 @@ import { attachProjectSource } from '../vba-source';
 import { reserveSheetIds } from './sheet-ids';
 import { intersectsPivot } from '../pivot/regions';
 import type { CellRange } from '../address';
+import { joinAdjacent, rangeWithin } from './range-math';
 import { prepareConditionalFormatFormulas } from '../formula/prepare-filterxml';
 import type { ConditionalFormat, Workbook } from '../model';
 import * as annotations from './annotations';
@@ -95,6 +96,36 @@ interface OpenStep {
 	kind: WorkbookChangeKind;
 	sheet: number | undefined;
 	ranges: CellRange[];
+	cellRuns?: RunInfo[];
+}
+
+/** Collapse consecutive writes without expanding holes. Ctrl+Enter writes
+ * row by row, so a line joins the previous rectangle once it is complete.
+ * Only compare the tail to keep even a sparse batch linear in its size. */
+function committedCells(runs: readonly RunInfo[]) {
+	const sheets = new Map<number, CellRange[]>();
+	for (const { sheet, ranges } of runs) {
+		if (sheet === undefined || !ranges?.length) continue;
+		let areas = sheets.get(sheet);
+		if (!areas) {
+			areas = [];
+			sheets.set(sheet, areas);
+		}
+		for (let area of ranges) {
+			while (areas.length) {
+				const previous = areas.at(-1)!;
+				if (rangeWithin(area, previous)) area = previous;
+				else if (!rangeWithin(previous, area)) {
+					const joined = joinAdjacent([previous], area);
+					if (joined.length !== 1) break;
+					area = joined[0]!;
+				}
+				areas.pop();
+			}
+			areas.push(area);
+		}
+	}
+	return Array.from(sheets, ([sheet, ranges]) => ({ sheet, ranges }));
 }
 
 /** Wraps a workbook in an undoable editing session. */
@@ -178,6 +209,10 @@ export function createEditSession(
 		};
 		if (current.sheet !== undefined) change.sheet = current.sheet;
 		if (current.ranges.length) change.ranges = current.ranges;
+		// Addresses captured before a row, column or sheet shift may no
+		// longer point to the cells edited. Layout-only changes are safe.
+		if (current.cellRuns?.length && current.step.structural !== true)
+			change.batchCells = committedCells(current.cellRuns);
 		emit(change);
 	};
 
@@ -238,6 +273,10 @@ export function createEditSession(
 					for (const range of scope.ranges) arrays.requireWhole(scope.sheet, range);
 		const outer = !open;
 		const current = open ?? begin(label, kind, info);
+		const cellMark = current.cellRuns?.length ?? 0;
+		const rangeMark = current.ranges.length;
+		const priorSheet = current.sheet,
+			priorStructure = current.step.structural;
 		if (!outer) {
 			// A hint describes one command; a step made of several cannot be followed in place.
 			delete current.step.calc;
@@ -276,6 +315,10 @@ export function createEditSession(
 				} else if (snapshot) restoreSnapshot(workbook, snapshot);
 			}
 			current.step.entries.length = mark;
+			if (current.cellRuns) current.cellRuns.length = cellMark;
+			current.ranges.length = rangeMark;
+			current.sheet = priorSheet;
+			current.step.structural = priorStructure;
 			if (outer) open = undefined;
 			throw error;
 		}
@@ -287,6 +330,14 @@ export function createEditSession(
 				current.step.entries.push(entry);
 			}
 		});
+		if (
+			current.kind === 'batch' &&
+			kind === 'cells' &&
+			info.sheet !== undefined &&
+			info.ranges?.length &&
+			current.step.entries.length > mark
+		)
+			(current.cellRuns ??= []).push(info);
 		if (outer) {
 			refitRows(current);
 			open = undefined;

@@ -517,15 +517,16 @@ export class EditorCore {
 			this.vba.syncWorksheets();
 		}
 		if (workbook) this.followShownSheet(workbook);
-		if (
-			change.kind === 'cells' &&
-			!change.external &&
-			!change.deferredCalculation &&
-			change.sheet !== undefined &&
-			change.ranges?.length
-		) {
-			const sheet = workbook?.sheets[change.sheet];
-			if (sheet) this.vba.worksheetEvent({ kind: 'Change', sheet, areas: change.ranges });
+		if (workbook && !change.external && !change.deferredCalculation) {
+			if (change.kind === 'batch') {
+				for (const target of change.batchCells ?? []) {
+					const sheet = workbook.sheets[target.sheet];
+					if (sheet) this.vba.worksheetEvent({ kind: 'Change', sheet, areas: target.ranges });
+				}
+			} else if (change.kind === 'cells' && change.sheet !== undefined && change.ranges?.length) {
+				const sheet = workbook.sheets[change.sheet];
+				if (sheet) this.vba.worksheetEvent({ kind: 'Change', sheet, areas: change.ranges });
+			}
 		}
 		this.dirty.set(true);
 		if (workbook) emit(this.host, 'workbook-change', { workbook });

@@ -303,6 +303,9 @@ change notification. Set `Application.EnableEvents = False` before writing from 
 that would otherwise call itself, then restore the previous setting on every exit path.
 After you enable macros, the spreadsheet editor also sends events for committed cell
 edits, range selection and sheet switches in an editable, unshared workbook.
+Ctrl+Enter and multi-area clears send one change per affected sheet, with up to
+256 areas after adjacent cells are combined. Rolled-back commands and batches
+that shift row, column or sheet addresses are excluded.
 Opening, replacing or disabling the workbook never grants consent. The editor queues
 up to 64 actions while handlers run. Remote changes, recalculation, formatting and
 undo or redo do not generate cell change events.

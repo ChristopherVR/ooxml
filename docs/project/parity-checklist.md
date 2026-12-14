@@ -305,7 +305,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       have editor-backed writes. Excel binds worksheet modules by unique code name and
       runs worksheet and workbook change, selection and activation handlers before
       the next VBA statement. The editor also sends these events for local cell edits,
-      selection and sheet switches after consent. Additional event types, wider object model coverage
+      selection and sheet switches after consent. Ctrl+Enter and multi-area clears send
+      one change per affected sheet. Additional event types, wider object model coverage
       and native comparisons remain open
       ([VBA](../shared/vba.md)).
 - [ ] **P2** Hosts can supply UserForm controls to the runner for modeless forms
