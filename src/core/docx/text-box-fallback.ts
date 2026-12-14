@@ -1,6 +1,7 @@
 import { buildXml, elements, first } from '../xml/index';
 import { commentTextEditable } from './comments';
 import { paragraphText } from './paragraph-text';
+import { adoptFallbackIds, bookmarkIdOrder, storyKey } from './text-box-story-ids';
 import { patchParagraphText } from './write-comment-text';
 import { named, WORD_NS, type XmlElement } from './xml';
 
@@ -42,6 +43,8 @@ export function captureTextBoxFallback(container: XmlElement | undefined) {
 	const legacy = stories(fallback);
 	const before = stories(choice).map((story) => ({
 		xml: buildXml(story),
+		key: storyKey(story),
+		bookmarkIds: bookmarkIdOrder(story),
 		lines: plainParagraphs(story)?.map(paragraphText),
 	}));
 	if (!before.length) return;
@@ -69,6 +72,16 @@ export function captureTextBoxFallback(container: XmlElement | undefined) {
 			if (oldXml === xml) continue;
 			if (oldXml === original.xml) {
 				alternate.parentNode.replaceChild(story.cloneNode(true), alternate);
+				continue;
+			}
+			// Word gives the fallback copy its own bookmark and paragraph ids: when that is the only
+			// difference, the fallback follows the edited story and keeps its ids.
+			const oldKey = storyKey(alternate);
+			if (oldKey === storyKey(story)) continue;
+			if (oldKey === original.key) {
+				const copy = story.cloneNode(true) as XmlElement;
+				adoptFallbackIds(copy, alternate, original.bookmarkIds);
+				alternate.parentNode.replaceChild(copy, alternate);
 				continue;
 			}
 			// Independent run splits, paragraph ids and direct formatting are common.
