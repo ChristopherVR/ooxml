@@ -26,8 +26,16 @@ export function threadPane(
 			const inHeader = path.some(
 				(node) => node instanceof HTMLElement && node.matches('.thread-head'),
 			);
-			const inDraft = path[0] instanceof HTMLTextAreaElement;
-			if (!inHeader && !inDraft) return;
+			const origin = path[0];
+			const inDraft = origin instanceof HTMLTextAreaElement;
+			const onMessage =
+				origin instanceof HTMLElement &&
+				origin.hasAttribute('data-message-id') &&
+				!event.altKey &&
+				!event.ctrlKey &&
+				!event.metaKey &&
+				!event.shiftKey;
+			if (!inHeader && !inDraft && !onMessage) return;
 			event.preventDefault();
 			close();
 		}}
