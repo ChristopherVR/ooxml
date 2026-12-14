@@ -767,10 +767,14 @@ only, not by rendering. The de/es/fr/zh-CN strings are unreviewed.
   picture (and why), what each page lost, fonts embedded and fonts refused.
 - **Gradients, shadows, glow.** Linear and radial gradients are PDF axial and radial shadings
   (stitched exponential functions, bounding-box units and `gradientTransform` honoured, painted
-  with `sh` inside the fill's clip). Per-stop transparency is averaged and reported. A shadow is
-  drawn as its offset copy with its opacity (`ExtGState`), hard-edged; a glow is a half-strength
-  halo of the shape stroked as wide as the glow; both report that blur is not applied. Soft edges
-  and reflections are still left out and reported.
+  with `sh` inside the fill's clip). A matching greyscale shading in a luminosity mask
+  preserves per-stop transparency, including the gradient transform (`viewer-pdf.test.ts`).
+  Gradient outlines use one colour. A supported blurred shadow is a soft-masked image.
+  Glow is a hard-edged halo. Soft edges and reflections are still left out and reported.
+- **Hatch fills.** The PDF repeats Visio's 8 × 8 PNG tile at six points per repeat, including
+  its transparency and page-aligned axes. Surrounding paths stay vector and text stays
+  selectable (`render-fill-pattern.test.ts`). Region gradients made of several triangles
+  and patterns the exporter cannot decode still require a picture page.
 - **Embedded fonts.** The `fonts` option (every binding, and `visio-viewer.fonts`) takes font
   files from the host; the byte entries (and `data:`/`blob:` URL entries) are embedded here, and
   the same faces are registered for display before a loaded drawing's text is first laid out and
@@ -782,7 +786,7 @@ only, not by rendering. The de/es/fr/zh-CN strings are unreviewed.
   composite components and drops hinting; fonts with CFF outlines or `fsType` restricted or
   no-subsetting licences are refused and reported. Checked with `pypdf` text extraction and a
   `pymupdf` render of an Arial subset (Latin, minus sign, Greek, Cyrillic). Nothing is bundled.
-  Still open: XPS, PDF/A, blur, reflections, pattern fills.
+  Still open: XPS, PDF/A, glow blur, soft edges and reflections.
 - **Compressed streams, 2026-10-30.** Every stream the writer makes is Flate (`/FlateDecode`):
   the font file (`/Length1` stays the uncompressed size), ToUnicode, page content and raw
   pictures. Pictures that already carry a filter (Flate or JPEG) are written as they are. The

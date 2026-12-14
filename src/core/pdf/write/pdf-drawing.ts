@@ -33,8 +33,7 @@ export function paintPdfPath(
 		if (shadingAlpha < 1) page.alpha(shadingAlpha, 1);
 		writePath();
 		page.op(`W${evenOdd} n`);
-		for (const matrix of path.shading.matrices) page.concat(matrix);
-		page.paintShading(path.shading.shading);
+		page.paintShading(path.shading.shading, path.shading.matrices);
 		page.restore();
 	}
 	const fillAlpha = path.fill ? opacity(path.fill.a) : 0;

@@ -63,7 +63,7 @@ export function pdfPageIndexes(model: VisioDocument, options: PdfExportOptions =
  * 14 standard fonts (not embedded) unless the host passes `fonts`, which are subset and embedded.
  * Gradients are PDF shadings and shadows are offset copies; glow is a hard-edged halo; blur,
  * soft edges and reflections are not drawn. A page the vector path cannot represent (text no
- * supplied font covers, charts, patterns) becomes a picture page. The report says which and why
+ * supplied font covers, charts, region gradients) becomes a picture page. The report says which and why
  * (`PdfPageReport.degraded` and `fallback`).
  */
 export async function exportDocumentPdfDetailed(

@@ -6,6 +6,7 @@
  * use a picture of the page instead.
  */
 import type { PdfFontSet } from './pdf-embedded-font';
+import type { AffineMatrix } from '../../geometry/affine';
 import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
 import { isRectanglePath, pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
 import { paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
@@ -106,8 +107,8 @@ class Converter {
 				if (node.hasAttribute('id')) this.#ids.set(elementId(node), node);
 		return this.#ids.get(id);
 	}
-	/** Office preset tiles contain only solid-coloured SVG geometry. */
-	#pattern(value: string | null): PdfVectorPage | undefined {
+	/** Office preset geometry or a single image covering the entire repeating tile. */
+	#pattern(value: string | null): { tile: PdfVectorPage; matrices: AffineMatrix[] } | undefined {
 		if (!this.allowPatterns) return undefined;
 		const pattern = this.#byId(urlId(value));
 		if (pattern?.localName !== 'pattern' || !pattern.hasAttribute('data-office-pattern'))
@@ -115,6 +116,20 @@ class Converter {
 		const width = number(pattern.getAttribute('width'));
 		const height = number(pattern.getAttribute('height'));
 		if (!(width > 0 && height > 0)) return undefined;
+		const matrices = parseTransform(pattern.getAttribute('patternTransform'));
+		if (pattern.getAttribute('data-office-pattern') === 'image') {
+			const [child, extra] = childElements(pattern);
+			if (!child || extra || !['image', 'use'].includes(child.localName))
+				throw new PdfFallback('unsupported Office pattern tile');
+			const href = imageHref(this.root, child);
+			const image = href && this.images.get(href);
+			if (!image) throw new PdfFallback('pattern picture that could not be decoded');
+			// Keep the small tile pitch in the matrix so it rounds only after scaling to points.
+			const tile = new PdfVectorPage(1, 1);
+			paintPdfImage(tile, { image, width: 1, height: 1, alpha: 1, x: 0, y: 0 });
+			matrices.push([width, 0, 0, height, 0, 0]);
+			return { tile, matrices };
+		}
 		const tile = new PdfVectorPage(width, height);
 		const converter = new Converter(pattern, tile, new Map(), undefined, undefined, true, false);
 		for (const child of childElements(pattern)) {
@@ -122,7 +137,7 @@ class Converter {
 				throw new PdfFallback('unsupported Office pattern tile');
 			converter.walk(child, 1);
 		}
-		return tile;
+		return { tile, matrices };
 	}
 	/** A flat colour, or (for fills with `bounds`) a gradient shading. */
 	#paint(
@@ -137,7 +152,8 @@ class Converter {
 			if (gradient) {
 				const paint = gradientPaint(target, bounds);
 				if (paint) {
-					if (paint.variableOpacity) this.degraded.add('gradientOpacityAveraged');
+					if (paint.variableOpacity && !paint.shading.opacityMask)
+						this.degraded.add('gradientOpacityAveraged');
 					if (paint.spreadApproximated) this.degraded.add('gradientSpreadApproximated');
 					return paint;
 				}
@@ -331,7 +347,7 @@ class Converter {
 		if (pattern && alpha * fillOpacity > 0) {
 			this.page.save();
 			if (alpha * fillOpacity < 1) this.page.alpha(alpha * fillOpacity);
-			this.page.fillPattern(pattern);
+			this.page.fillPattern(pattern.tile, pattern.matrices);
 			for (const operator of pathOperators(segments)) this.page.op(operator);
 			this.page.op(evenOdd ? 'f*' : 'f');
 			this.page.restore();

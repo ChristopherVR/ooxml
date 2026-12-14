@@ -4178,11 +4178,13 @@ installed Visio 16 build is used to check that saved files open without repair.
       `/Length1` the uncompressed size)
       (`visio-viewer.pdfFonts`; `core/text/truetype`, `export/pdf-embedded-font.ts`,
       `export/pdf-vector.ts`, `visio/viewer-pdf-options.ts`, `export/pdf-svg-gradient.ts`).
-- [ ] **P1** PDF: no font is bundled or looked up, so text outside WinAnsi still becomes a
-      picture page unless the host sets `pdfFonts` with a font that has the glyphs (CFF/OpenType
-      fonts and fonts whose licence forbids embedding are refused and reported); shadow and glow
-      blur, soft edges and reflections are not drawn; gradient transparency is averaged; no
-      pattern fills, no PDF/A and no XPS.
+- [x] **P1** PDF export keeps Visio hatch fills as repeating 8 × 8 images on a vector page and
+      preserves per-stop transparency in linear and radial fills with PDF soft masks.
+      See `src/ui/src/visio/render-fill-pattern.test.ts` and `src/ui/src/visio/viewer-pdf.test.ts`.
+- [ ] **P1** PDF export still needs a host font for text outside WinAnsi to stay selectable.
+      CFF/OpenType fonts and fonts whose licence forbids embedding are refused and reported.
+      Region gradients still require a picture page. Gradient outlines use one colour.
+      Glow blur, soft edges, reflections, PDF/A and XPS remain open.
 - [x] **P2** Page tabs drag to reorder, background pages only among themselves
       (`chrome/tab-drag.ts`, shared with Excel's sheet tabs; `e2e/visio/page-tab-drag.spec.ts`).
 - [ ] **P2** No ShapeSheet window or Developer tab; on-shape text editing is a plain text area.

@@ -121,16 +121,39 @@ describe('vector page conversion', () => {
 		);
 		const result = convertSvgPage(svg, 2, 2, new Map());
 		expect(result.fallback).toEqual([]);
-		expect(result.degraded).toEqual([
-			'Gradient transparency is averaged: a PDF shading has one opacity.',
-		]);
+		expect(result.degraded).toEqual([]);
 		const text = latin1(buildVectorPdf([result.page!]));
 		expect(text).toContain('/ShadingType 2');
 		expect(text).toContain('/ShadingType 3');
 		expect(text).toContain('/FunctionType 3');
+		expect(text).toContain('/SMask << /S /Luminosity');
+		expect(text).toContain('/ShadingType 3 /ColorSpace /DeviceGray');
+		expect(text).toContain('/C0 [1] /C1 [0.5]');
+		expect(result.page!.content).toContain('/Sh1Mask gs\n2 0 0 1 0 1 cm\n/Sh1 sh');
 		expect(text).toMatch(/\/Shading << \/Sh0 << /);
 		// Bounding-box units map to the path before the shading is painted inside its clip.
 		expect(result.page!.content).toMatch(/W n\n2 0 0 1 0 0 cm\n\/Sh0 sh/);
+	});
+
+	it('combines path opacity and transparent gradient stops without masking the outline', () => {
+		const svg = parse(
+			`<svg xmlns="http://www.w3.org/2000/svg"><defs>
+			<linearGradient id="fade" gradientTransform="translate(0.25 0)">
+			<stop offset="0" stop-color="#ff0000" stop-opacity="0"/>
+			<stop offset=".3" stop-color="#ff0000" stop-opacity=".8"/>
+			<stop offset="1" stop-color="#0000ff" stop-opacity=".2"/></linearGradient></defs>
+			<rect x="1" y="2" width="3" height="4" fill="url(#fade)" fill-opacity=".5" stroke="#000000"/></svg>`,
+		);
+		const { page, degraded } = convertSvgPage(svg, 5, 7, new Map());
+		expect(degraded).toEqual([]);
+		const text = latin1(buildVectorPdf([page!]));
+		expect(text).toContain('/BBox [1 2 4 6]');
+		expect(text).toContain('/ca 0.5 /CA 1');
+		expect(text).toContain('/ShadingType 2 /ColorSpace /DeviceGray');
+		expect(text).toContain('/C0 [0] /C1 [0.8]');
+		expect(text).toContain('/C0 [0.8] /C1 [0.2]');
+		expect(text.match(/\/Bounds \[0\.3\]/g)).toHaveLength(2);
+		expect(page!.content).toContain('/Sh0Mask gs\n3 0 0 4 1 2 cm\n1 0 0 1 0.25 0 cm\n/Sh0 sh\nQ');
 	});
 
 	it('approximates glow with a halo and reports it', () => {

@@ -13,9 +13,9 @@ export interface GradientPaint {
 	shading: PdfShading;
 	/** Matrices to concatenate, in order, before painting the shading. */
 	matrices: PdfSceneMatrix[];
-	/** Mean stop opacity: a shading carries no per-stop alpha. */
+	/** Constant opacity outside the shading's optional soft mask. */
 	opacity: number;
-	/** Whether the stop opacities differed (so the caller can say it averaged them). */
+	/** Whether the stop opacities differ. */
 	variableOpacity: boolean;
 	/** `repeat` and `reflect` spreads are painted as `pad`. */
 	spreadApproximated: boolean;
@@ -78,7 +78,7 @@ export function gradientPaint(
 				r: color.r,
 				g: color.g,
 				b: color.b,
-				a: color.a * number(stop.getAttribute('stop-opacity'), 1),
+				a: Math.max(0, Math.min(1, color.a * number(stop.getAttribute('stop-opacity'), 1))),
 			};
 		})
 		.sort((a, b) => a.offset - b.offset);
@@ -121,12 +121,17 @@ export function gradientPaint(
 					};
 				})();
 	if (shading.kind === 'radial' && !(shading.coords[5]! > 0)) return undefined;
+	const variableOpacity = opacities.some((value) => value !== opacities[0]);
+	if (variableOpacity && bounds && bounds[2] > 0 && bounds[3] > 0)
+		shading.opacityMask = { bounds, matrices };
 	const spread = gradient.getAttribute('spreadMethod');
 	return {
 		shading,
 		matrices,
-		opacity: opacities.reduce((sum, value) => sum + value, 0) / opacities.length,
-		variableOpacity: opacities.some((value) => Math.abs(value - opacities[0]!) > 0.01),
+		opacity: shading.opacityMask
+			? 1
+			: opacities.reduce((sum, value) => sum + value, 0) / opacities.length,
+		variableOpacity,
 		spreadApproximated: spread === 'repeat' || spread === 'reflect',
 	};
 }

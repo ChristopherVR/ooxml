@@ -23,6 +23,7 @@ export function fillPaint(
 		const paint = style.fillPattern,
 			pattern = svgElement('pattern');
 		pattern.id = `visio-fill-${++gradientId}`;
+		pattern.setAttribute('data-office-pattern', 'image');
 		pattern.setAttribute('patternUnits', 'userSpaceOnUse');
 		pattern.setAttribute('width', String(paint.width));
 		pattern.setAttribute('height', String(paint.height));

@@ -4,7 +4,7 @@
  * JPEG picture, so one document can mix vector and raster pages. DOM-free; callers own the Blob.
  * Raster-only documents can use `pdf-pages.ts`.
  */
-import type { AffineMatrix } from '../../geometry/affine';
+import { composeAffine, type AffineMatrix } from '../../geometry/affine';
 import { zlibCompress } from '../../opc/index';
 import { pdfLiteral, usesBuiltInEncoding } from './pdf-fonts';
 import { simpleFontUnicodeCMap } from './pdf-cid-font';
@@ -69,7 +69,12 @@ export interface PdfShading {
 	/** Axial: x0 y0 x1 y1. Radial: x0 y0 r0 x1 y1 r1. */
 	coords: readonly number[];
 	/** Colour stops with offsets in 0..1, in order. */
-	stops: readonly { offset: number; r: number; g: number; b: number }[];
+	stops: readonly { offset: number; r: number; g: number; b: number; a?: number }[];
+	/** Path bounds (x, y, width, height) and gradient transforms for a per-stop opacity mask. */
+	opacityMask?: {
+		bounds: readonly [number, number, number, number];
+		matrices: readonly AffineMatrix[];
+	};
 }
 
 const num = (value: number): string => {
@@ -520,9 +525,11 @@ export class PdfVectorPage {
 		);
 	}
 	/** Paint a gradient over the current clip, in the current space. */
-	paintShading(shading: PdfShading): void {
+	paintShading(shading: PdfShading, matrices: readonly AffineMatrix[] = []): void {
 		const name = `Sh${this.shadings.size}`;
 		this.shadings.set(name, shading);
+		if (shading.opacityMask) this.op(`/${name}Mask gs`);
+		for (const matrix of matrices) this.concat(matrix);
 		this.op(`/${name} sh`);
 	}
 	/** Current map from user space to PDF coordinates, including emitted rounding. */
@@ -531,9 +538,9 @@ export class PdfVectorPage {
 		return transform(this.#ops.length);
 	}
 	/** Set a repeating vector tile as the fill paint in the current user space. */
-	fillPattern(tile: PdfVectorPage): void {
+	fillPattern(tile: PdfVectorPage, matrices: readonly AffineMatrix[] = []): void {
 		const name = `P${this.patterns.size}`;
-		const matrix = this.currentTransform();
+		const matrix = matrices.reduce(composeAffine, this.currentTransform());
 		this.patterns.set(name, { tile, matrix });
 		this.op(`/Pattern cs /${name} scn`);
 	}
@@ -592,10 +599,10 @@ const latin1 = (text: string): Uint8Array => {
 	return bytes;
 };
 
-function shadingDict(shading: PdfShading): string {
+function shadingDict(shading: PdfShading, opacity = false): string {
 	const stops = shading.stops.length ? shading.stops : [{ offset: 0, r: 0, g: 0, b: 0 }];
-	const colour = (s: { r: number; g: number; b: number }) =>
-		`[${num(s.r)} ${num(s.g)} ${num(s.b)}]`;
+	const colour = (s: PdfShading['stops'][number]) =>
+		opacity ? `[${num(s.a ?? 1)}]` : `[${num(s.r)} ${num(s.g)} ${num(s.b)}]`;
 	const pairs = stops.slice(1).map((stop, i) => {
 		const from = stops[i]!;
 		return `<< /FunctionType 2 /Domain [0 1] /C0 ${colour(from)} /C1 ${colour(stop)} /N 1 >>`;
@@ -609,7 +616,29 @@ function shadingDict(shading: PdfShading): string {
 						.slice(1, -1)
 						.map((s) => num(Math.min(1, Math.max(0, s.offset))))
 						.join(' ')}] /Encode [${pairs.map(() => '0 1').join(' ')}] >>`;
-	return `<< /ShadingType ${shading.kind === 'axial' ? 2 : 3} /ColorSpace /DeviceRGB /Coords [${shading.coords.map(num).join(' ')}] /Function ${fn} /Extend [true true] >>`;
+	return `<< /ShadingType ${shading.kind === 'axial' ? 2 : 3} /ColorSpace /${opacity ? 'DeviceGray' : 'DeviceRGB'} /Coords [${shading.coords.map(num).join(' ')}] /Function ${fn} /Extend [true true] >>`;
+}
+
+/** A luminosity mask in path space mirrors the colour shading, including all its transforms. */
+function graphicsStates(page: PdfVectorPage, sink: PdfObjectSink): string {
+	const states = [pdfAlphaStates(page.alphas)];
+	for (const [name, shading] of page.shadings) {
+		if (!shading.opacityMask) continue;
+		const {
+			bounds: [x, y, w, h],
+			matrices,
+		} = shading.opacityMask;
+		const id = sink.allocate();
+		const box = [x, y, x + w, y + h].map(num).join(' ');
+		const ops = matrices.map((matrix) => `${matrix.map(num).join(' ')} cm`);
+		sink.stream(
+			id,
+			`/Type /XObject /Subtype /Form /BBox [${box}] /Group << /S /Transparency /CS /DeviceGray /I true >> /Resources << /Shading << /Alpha ${shadingDict(shading, true)} >> >>`,
+			latin1([...ops, '/Alpha sh'].join('\n')),
+		);
+		states.push(`/${name}Mask << /SMask << /S /Luminosity /G ${id} 0 R >> >>`);
+	}
+	return states.join(' ');
 }
 
 type ObjectWriter = (id: number, body: string) => void;
@@ -700,9 +729,17 @@ export function buildVectorPdfChunks(
 	const pageKeys = new Map<PdfVectorPage, number>();
 	const annotationIds = new Map<PdfAnnotation, { id: number; key: number }>();
 	let nextKey = pages.length;
-	pages.forEach((page, index) => {
+	// Tiling patterns have their own resource dictionary. Reuse the page's image writer
+	// (including its soft masks) and share repeated tiles within the document.
+	const imageIds = new Map<PdfImageResource, number>();
+	const imageResources = (page: PdfVectorPage) => {
 		const xobjects: string[] = [];
 		for (const [name, image] of page.images) {
+			const existing = imageIds.get(image);
+			if (existing !== undefined) {
+				xobjects.push(`/${name} ${existing} 0 R`);
+				continue;
+			}
 			if (!(image.width > 0 && image.height > 0))
 				throw new Error('PDF images need a positive pixel size.');
 			let mask = '';
@@ -741,8 +778,13 @@ export function buildVectorPdfChunks(
 				image.data,
 				!!image.filter,
 			);
+			imageIds.set(image, id);
 			xobjects.push(`/${name} ${id} 0 R`);
 		}
+		return xobjects.join(' ');
+	};
+	pages.forEach((page, index) => {
+		const xobjects = imageResources(page);
 		const fontEntries: string[] = [];
 		for (const [name, base] of page.fonts) {
 			let id = fontIds.get(base);
@@ -781,14 +823,14 @@ export function buildVectorPdfChunks(
 			fontEntries.push(`/${name} ${id} 0 R`);
 		}
 		const shadings = pdfShadings(page.shadings);
-		const states = pdfAlphaStates(page.alphas);
+		const states = graphicsStates(page, sink);
 		const patterns = [...page.patterns].map(([name, { matrix, tile }]) => {
 			const id = next++;
 			const w = num(tile.width);
 			const h = num(tile.height);
 			stream(
 				id,
-				`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${w} ${h}] /XStep ${w} /YStep ${h} /Matrix [${matrix.map(num).join(' ')}] /Resources << /ExtGState << ${pdfAlphaStates(tile.alphas)} >> /Shading << ${pdfShadings(tile.shadings)} >> >>`,
+				`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${w} ${h}] /XStep ${w} /YStep ${h} /Matrix [${matrix.map(num).join(' ')}] /Resources << /ExtGState << ${graphicsStates(tile, sink)} >> /Shading << ${pdfShadings(tile.shadings)} >> /XObject << ${imageResources(tile)} >> >>`,
 				latin1(tile.content),
 			);
 			return `/${name} ${id} 0 R`;
@@ -820,7 +862,7 @@ export function buildVectorPdfChunks(
 		kids.push(pageId);
 		object(
 			pageId,
-			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(page.width)} ${num(page.height)}] /Contents ${contentId} 0 R /Resources << /ProcSet [/PDF /Text /ImageC] /Font << ${fontEntries.join(' ')} >> /XObject << ${xobjects.join(' ')} >> /ExtGState << ${states} >> /Shading << ${shadings} >>${patternResources} >>${extra} >>`,
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(page.width)} ${num(page.height)}] /Contents ${contentId} 0 R /Resources << /ProcSet [/PDF /Text /ImageC] /Font << ${fontEntries.join(' ')} >> /XObject << ${xobjects} >> /ExtGState << ${states} >> /Shading << ${shadings} >>${patternResources} >>${extra} >>`,
 		);
 	});
 	let catalog = '';

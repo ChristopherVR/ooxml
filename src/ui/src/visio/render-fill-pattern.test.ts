@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { parseVsdx } from 'ooxml-core/visio';
+import {
+	buildVectorPdf,
+	collectSvgImages,
+	convertSvgPage,
+	pdfPictureResource,
+} from 'ooxml-core/pdf/write';
 import { assertViewableDocument, copySnapshotScene } from 'ooxml-core/visio/ui';
 import { createVsdxFixture } from './__fixtures__/fixture.mjs';
 import { exportPageSvg } from './export-svg';
@@ -61,6 +67,37 @@ it('shares normalized radial stops between live, export and immutable print snap
 		expect(source).toContain('stop-opacity="0.8"');
 	}
 	live.dispose();
+});
+
+it('keeps the native pattern tile, its alpha and selectable text on a vector PDF page', async () => {
+	const zip = await JSZip.loadAsync(await createVsdxFixture('Hatch'));
+	const path = 'visio/pages/page1.xml';
+	const xml = await zip.file(path)!.async('string');
+	zip.file(
+		path,
+		xml.replace(
+			'<Text>',
+			'<Cell N="FillPattern" V="2"/><Cell N="FillForegnd" V="#ff0000"/><Cell N="FillBkgnd" V="#0000ff"/><Cell N="FillBkgndTrans" V="0.5"/><Text>',
+		),
+	);
+	const model = await parseVsdx(await zip.generateAsync({ type: 'uint8array' }));
+	const exported = exportPageSvg(model);
+	const root = new DOMParser().parseFromString(exported.svg, 'image/svg+xml').documentElement;
+	const [href] = collectSvgImages(root);
+	const image = pdfPictureResource(model.pages[0]!.shapes[0]!.style.fillPattern!.bytes)!;
+	const convert = (images: Map<string, typeof image>) =>
+		convertSvgPage(root, exported.width, exported.height, images);
+	expect(convert(new Map()).fallback[0]).toContain('picture that could not be decoded');
+	const result = convert(new Map([[href!, image]]));
+	expect(result.fallback).toEqual([]);
+	expect(result.page!.content).toContain('/Pattern cs /P0 scn');
+	expect(result.page!.content).toContain('(Hatch) Tj');
+	const text = new TextDecoder('latin1').decode(buildVectorPdf([result.page!]));
+	expect(text).toContain('/PatternType 1');
+	expect(text).toContain('/Matrix [6 0 0 -6 ');
+	expect(text).toMatch(/\/XObject << \/Im0 \d+ 0 R/);
+	expect(text).toContain('/Subtype /Image /Width 8 /Height 8');
+	expect(text).toMatch(/\/SMask \d+ 0 R/);
 });
 
 it('shares bounded pattern resources between live rendering, portable exports and snapshots', async () => {
