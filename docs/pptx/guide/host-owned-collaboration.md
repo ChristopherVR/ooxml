@@ -48,6 +48,49 @@ host also installs its chosen provider and awareness implementation. Deduplicate
 Yjs if your dependency tree contains multiple versions: types from separate runtime
 copies cannot safely be mixed.
 
+## Sharing only changes to an immutable PPTX
+
+When every peer already has the same package, the optional overlay keeps the original
+slide XML, pictures and text out of the provider document. React, Vue, Svelte, Angular and
+Vanilla use the existing `externalSession` contract. No ordinary room changes format.
+
+```ts
+import { openPptxOverlay } from 'ooxml-core/pptx/editor/render/collaboration-overlay';
+
+// Provision once, or restore a synchronized overlay room from storage before joining.
+const overlay = await openPptxOverlay({
+	source, // immutable Uint8Array, also passed to the viewer
+	room, // dedicated host Y.Doc, not the document from a legacy session
+	initialize: provisioning,
+	onError: stopEditingAndOfferRecovery,
+});
+// Connect the provider to room with overlay.awareness. Only the viewer gets overlay.doc.
+const collaboration = {
+	roomId,
+	serverUrl: '',
+	userName,
+	sessionIntent: 'join' as const,
+	externalSession: overlay.session(connectionStore),
+};
+// After unmounting the viewer, flushing changes and disconnecting the provider:
+overlay.destroy();
+```
+
+Persist **room** and pin **source** separately. Do not replace the base on export. Every
+peer reconstructs a full local document, so this trades additional local parsing for smaller
+shared state. The package and serialized seed must match exactly; pin the import version
+and refuse the session on a mismatch. Pictures and backgrounds are decoded into data URLs in
+the local seed, not page-local object URLs. They count toward the 32 MiB serialized seed
+limit, not the room's edit budget. This does not change how newly inserted media is shared.
+
+Use only one live overlay per `room` object. Two editors backed by the same object would
+reuse the same Yjs client ID. Give each concurrent editor its own synchronized `Y.Doc`.
+
+The room is an append-only log, not a bound on eventual size. Provision exclusively, restore
+before admitting clients, and coordinate a new base and room before reaching the edit budget.
+A single operation (such as moving a complex slide) can still be large. Check `overlay.error`
+before reporting a save. If opening fails, do not silently switch an active room to file edits.
+
 ## Using the shared collaboration contract
 
 Word, Excel and Visio take one `collaboration` option shape from `ooxml-core/collab`
@@ -143,7 +186,7 @@ must enforce access control independently.
 
 ## Integration boundaries
 
-This option changes session ownership, not the existing collaboration data model.
+With a regular external session (without an overlay), only session ownership changes.
 The viewer owns `pptx:slides`, `pptx:assets` and `pptx:media` and their nested Yjs types.
 The room carries the bytes of the pictures and media the slides embed (`pptx:media`, at most
 16 MiB per room, 128 KiB in a peer-to-peer room), so a participant without the file still sees them; give all participants the

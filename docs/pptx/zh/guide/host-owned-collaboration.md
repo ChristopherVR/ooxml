@@ -37,6 +37,14 @@ npm install yjs
 
 不使用协作的普通查看和编辑不需要此 peer 依赖。宿主还需自行安装所选的 provider 和 awareness 实现。如果依赖树中存在多个 Yjs 版本，请进行去重：来自不同运行时副本的类型无法安全地混用。
 
+## 仅共享不可变 PPTX 的更改 {#sharing-only-changes-to-an-immutable-pptx}
+
+如果所有参与者都有同一份原始文件，可以从 `ooxml-core/pptx/editor/render/collaboration-overlay` 导入 `openPptxOverlay`。五个框架都沿用 `externalSession` 约定。宿主仅在独占创建空房间时设置 `initialize: true`，加入时先恢复并同步专用的 `room`。调用 `await openPptxOverlay({ source, room, initialize, onError })` 后，将 `room` 和 `overlay.awareness` 交给 provider，将 `overlay.session(connectionStore)` 作为查看器的 `externalSession`，并使用 `sessionIntent: 'join'`。
+
+每个 `room` 对象只能有一个活动的叠加层，否则编辑器会共用同一个 Yjs 客户端 ID。并发编辑器应各自使用独立且已同步的 `Y.Doc`。
+
+持久化 `room`，单独保留不可变的 `source`（`Uint8Array`），不要用导出的文件覆盖它。每个客户端仍在本地解析整个文件，原始文件和导入结果必须完全相同。房间只追加更改，移动复杂幻灯片仍可能产生较大的更新。应在达到预算前协调切换到新的基准和房间。失败时停止编辑，提供恢复本地更改的途径，并在确认保存前检查 `overlay.error`。卸载查看器、完成保存并断开连接后调用 `overlay.destroy()`。
+
 ## 使用共享协作约定 {#using-the-shared-collaboration-contract}
 
 Word、Excel 和 Visio 接收来自 `ooxml-core/collab` 的同一种 `collaboration` 选项形状（`CollaborationOptions`：`roomId`、`serverUrl`、`provider`、`session`、`user`、`intent`）。PowerPoint 在其 `collaboration` 属性中除自有的 `CollaborationConfig` 外，也接受相同的形状，因此嵌入多个产品的宿主可以向它们传入同一个会话：

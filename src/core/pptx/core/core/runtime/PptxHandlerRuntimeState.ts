@@ -246,6 +246,7 @@ export class PptxHandlerRuntime {
 	 * images are decoded lazily on first access via {@link getImageData}.
 	 */
 	protected eagerDecodeImages = false;
+	protected preferDataUrls = false;
 
 	/**
 	 * When true, relationship targets pointing at `http://` / `https://`

@@ -21,6 +21,7 @@ export const pptxEditorEntries = {
 	'pptx/editor/render/collaboration-live-patch-target':
 		'pptx/editor/render/collaboration-live-patch-target.ts',
 	'pptx/editor/render/collaboration-load-origin': 'pptx/editor/render/collaboration-load-origin.ts',
+	'pptx/editor/render/collaboration-overlay': 'pptx/editor/render/collaboration-overlay.ts',
 	'pptx/editor/render/collaboration-reconcile': 'pptx/editor/render/collaboration-reconcile.ts',
 	'pptx/editor/render/collaboration-sync': 'pptx/editor/render/collaboration-sync.ts',
 	'pptx/editor/render/collaboration-text-codec': 'pptx/editor/render/collaboration-text-codec.ts',
@@ -110,5 +111,5 @@ export const pptxEditorCommonJs: Options = {
 	dts: false,
 	treeshake: true,
 	platform: 'neutral',
-	external: [/^ooxml-core(?:\/|$)/, 'yjs'],
+	external: [/^ooxml-core(?:\/|$)/, 'yjs', 'y-protocols/awareness'],
 };
