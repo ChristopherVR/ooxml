@@ -1,4 +1,5 @@
 import { VbaHostError } from './host-objects';
+import { impressView, viewMembers, type ImpressViewPort } from './impress-view';
 import { officeGetters, officeText, type VbaOfficeHost } from './office';
 import {
 	powerPointVbaHost,
@@ -23,12 +24,17 @@ import type { VbaWireObject, VbaWireValue } from './wire';
 const named = [unoRead('Name'), unoRead('getName')];
 
 /** Impress XDrawPagesSupplier and XShapes on the same presentation as PowerPoint. */
-export function impressVbaHost(input: VisualDocument): VbaOfficeHost {
+export function impressVbaHost(input: VisualDocument & ImpressViewPort): VbaOfficeHost {
 	return (objects) => {
 		const office = powerPointVbaHost(input)(objects);
 		objects.defineClass({
 			name: 'ImpressDocument',
-			members: [...unoServiceMembers, unoRead('DrawPages'), unoRead('getDrawPages')],
+			members: [
+				...unoServiceMembers,
+				...viewMembers,
+				unoRead('DrawPages'),
+				unoRead('getDrawPages'),
+			],
 		});
 		objects.defineClass({
 			name: 'ImpressPages',
@@ -103,15 +109,23 @@ export function impressVbaHost(input: VisualDocument): VbaOfficeHost {
 			});
 			return handle;
 		}
-		function page(item: VbaOfficePage) {
+		const view = impressView(objects, input, page, topShape);
+		function topShape(owner: VbaOfficePage, item: VbaOfficeShape): VbaWireObject {
+			return view.shape(shape(item), owner, item);
+		}
+		function page(item: VbaOfficePage): VbaWireObject {
 			const name = () => officeText(item.name);
-			return objects.add('ImpressPage', {
+			const handle = objects.add('ImpressPage', {
 				get: officeGetters({
-					...unoIndexAccess(() => item.shapes, shape),
+					...unoIndexAccess(
+						() => item.shapes,
+						(child) => topShape(item, child),
+					),
 					Name: name,
 					getName: name,
 				}),
 			});
+			return view.page(handle, item);
 		}
 		const find = (arg?: VbaWireValue) => {
 			const name = unoString(arg);
@@ -133,6 +147,7 @@ export function impressVbaHost(input: VisualDocument): VbaOfficeHost {
 		const document = objects.add('ImpressDocument', {
 			get: officeGetters({
 				...unoServices('com.sun.star.presentation.PresentationDocument'),
+				...view.getters,
 				DrawPages: () => pages,
 				getDrawPages: () => pages,
 			}),

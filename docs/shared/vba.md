@@ -280,6 +280,10 @@ Numeric collection indexes start at one.
 - In editable sessions, PowerPoint can replace supported shape text, and Visio can replace
   plain shape text and set supported ShapeSheet cell results. These writes go through the
   editor's edit and undo commands. A stale object or a document change can stop a write.
+  PowerPoint `TextRange.Find` and `TextRange.Replace` return the first matching or
+  replaced range, or `Nothing`. `After` counts characters within the supplied range.
+  A returned range's `Start` is one-based within the shape. Literal searches support
+  `MatchCase` and `WholeWords`.
 
 ### Change events in Excel
 
@@ -422,6 +426,9 @@ between paragraphs. `Text.createEnumeration()` supplies editable handles for
 ordinary paragraphs. Table paragraphs remain unsupported. Use `impressVbaHost` with
 the PowerPoint presentation callbacks to access `ThisComponent.DrawPages` and
 read or edit supported shape text. Page and shape indexes start at zero.
+The Impress controller exposes the current slide and selected top-level shapes.
+Supply `currentPage`, `setCurrentPage`, `selectedShapes` and `selectShape` callbacks
+for view operations, with stable IDs if the editor rebuilds slide or shape objects.
 
 The optional native check in `src/core/scripts/basic-uno-acceptance.py` runs with
 LibreOffice's Python and takes the matching soffice executable path. It compares

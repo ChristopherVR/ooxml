@@ -2,13 +2,21 @@ import { VbaHostError, type VbaHostObjects } from './host-objects';
 import { officeIndex, officeLong, officeText } from './office';
 import type { VbaOfficeShape } from './office-documents';
 import type { VbaWireObject, VbaWireValue } from './wire';
-import { TextSpanHistory } from './word-story';
+import { TextSpanHistory, type Span } from './word-story';
+import { literalMatches } from './literal-search';
 
 type Unit = 'Characters' | 'Paragraphs' | 'Words';
 const units: Unit[] = ['Characters', 'Paragraphs', 'Words'];
 
 function optional(value: VbaWireValue | undefined): number | undefined {
 	return !value || value.t === 'missing' ? undefined : officeIndex(value);
+}
+
+function matchFlag(v: VbaWireValue | undefined): boolean {
+	if (v?.t === 'boolean') return v.v;
+	const n = optional(v) ?? 0;
+	if (![0, 1, -1].includes(n)) throw new VbaHostError(5);
+	return !!n;
 }
 
 /** The separator belongs to the preceding word or paragraph. Locate a window
@@ -63,12 +71,24 @@ export function presentationTextRanges(objects: VbaHostObjects, writable: boolea
 			{ name: 'Start', get: true },
 			{ name: 'Length', get: true },
 			{ name: 'Count', get: true },
+			{
+				name: 'Find',
+				get: true,
+				params: ['FindWhat', 'After', 'MatchCase', 'WholeWords'],
+				required: 1,
+			},
 			...units.map((name) => ({ name, get: true, params: ['Start', 'Length'] })),
 			...(writable
 				? [
 						{ name: 'InsertBefore', get: true, params: ['NewText'] },
 						{ name: 'InsertAfter', get: true, params: ['NewText'] },
 						{ name: 'Delete', call: true },
+						{
+							name: 'Replace',
+							get: true,
+							params: ['FindWhat', 'ReplaceWhat', 'After', 'MatchCase', 'WholeWords'],
+							required: 2,
+						},
 					]
 				: []),
 		],
@@ -92,13 +112,14 @@ export function presentationTextRanges(objects: VbaHostObjects, writable: boolea
 				kind: 'InsertAfter' | 'InsertBefore' | 'Text',
 				value: VbaWireValue | undefined,
 				signal?: AbortSignal,
+				match?: Span,
 			) => {
 				if (!item.replaceText || !writable) throw new VbaHostError(70);
 				if (value && value.t !== 'missing' && value.t !== 'string') throw new VbaHostError(13);
 				const replacement = normalized(value?.t === 'string' ? value.v : '');
 				const old = span.read();
-				const start = kind === 'InsertAfter' ? old.end : old.start;
-				const end = kind === 'InsertBefore' ? old.start : old.end;
+				const start = match?.start ?? (kind === 'InsertAfter' ? old.end : old.start);
+				const end = match?.end ?? (kind === 'InsertBefore' ? old.start : old.end);
 				const original = text();
 				const result = original.slice(0, start) + replacement + original.slice(end);
 				if (result.length > 1_000_000) throw new VbaHostError(7);
@@ -122,6 +143,29 @@ export function presentationTextRanges(objects: VbaHostObjects, writable: boolea
 					if (member === 'Start') return officeLong(start + 1);
 					if (member === 'Length') return officeLong(end - start);
 					const value = text().slice(start, end);
+					if (member === 'Find' || member === 'Replace') {
+						const search = args[0];
+						if (search?.t !== 'string') throw new VbaHostError(13);
+						const offset = member === 'Find' ? 1 : 2;
+						const after = optional(args[offset]) ?? 0;
+						if (after < 0) throw new VbaHostError(5);
+						const hit = literalMatches(
+							value,
+							{ start: after, end: value.length },
+							normalized(search.v),
+							matchFlag(args[offset + 1]),
+							matchFlag(args[offset + 2]),
+							true,
+							false,
+						)[0];
+						if (!hit) return { t: 'object', id: null };
+						const match = { start: start + hit.start, end: start + hit.end };
+						if (member === 'Find') return range(match.start, match.end);
+						if (args[1]?.t !== 'string') throw new VbaHostError(13);
+						return edit('Text', args[1], signal, match).then(({ start, next }) =>
+							range(start, next),
+						);
+					}
 					if (member === 'Text') return officeText(value);
 					if (member === 'Count') return officeLong(unit ? subset(value, unit).count : 1);
 					const part = subset(value, member as Unit, optional(args[0]), optional(args[1]));
