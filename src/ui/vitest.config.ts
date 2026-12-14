@@ -110,6 +110,7 @@ const AREAS = {
 				'./vitest.setup.ts',
 				'./vitest.locales.setup.ts',
 				'./vitest.dom-hygiene.setup.ts',
+				'./vitest.pointer-capture.setup.ts',
 			],
 			// Vitest does not always run the setup files again for each file of a shared worker.
 			runner: './vitest.runner.ts',
@@ -134,7 +135,7 @@ const AREAS = {
 			hookTimeout: 30_000,
 			// The pptx DOM files share workers too, so each starts from the DOM an isolated worker
 			// would give it (a `#stage` one file left in the body was counted by the next).
-			setupFiles: ['./vitest.dom-hygiene.setup.ts'],
+			setupFiles: ['./vitest.dom-hygiene.setup.ts', './vitest.pointer-capture.setup.ts'],
 			runner: './vitest.runner.ts',
 		},
 	},

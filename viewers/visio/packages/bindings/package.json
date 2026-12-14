@@ -22,7 +22,7 @@
 		"check": "bun run typecheck && bun run test"
 	},
 	"devDependencies": {
-		"@analogjs/vite-plugin-angular": "^3.0.1",
+		"@analogjs/vite-plugin-angular": "^3.1.0",
 		"@angular/build": "^22.3.1",
 		"@angular/common": "^22.3.3",
 		"@angular/compiler": "^22.3.3",

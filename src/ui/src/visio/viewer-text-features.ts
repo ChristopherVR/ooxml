@@ -40,7 +40,7 @@ export class ViewerTextFeatures {
 		private readonly viewport: HTMLElement,
 		private readonly controller: ViewerController,
 		private readonly announce: (message: string) => void,
-		private readonly edit: Edit,
+		edit: Edit,
 		private readonly reveal: (panel: 'edit', focus: boolean) => void,
 	) {
 		this.#dialog = createTextDialog(root, (button) => void this.#applyDialog(button));
