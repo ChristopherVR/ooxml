@@ -72,8 +72,7 @@ export function FindReplacePanel({
 	const { t } = useTranslation();
 	const searchInputRef = useRef<HTMLInputElement>(null);
 
-	/* Auto-focus on mount, before paint: the input handles Escape, so focus must be in it as
-	   soon as the bar opened from the ribbon is visible. */
+	/* Focus the search field before paint so the newly opened bar can be used immediately. */
 	useIsomorphicLayoutEffect(() => {
 		searchInputRef.current?.focus();
 	}, []);
@@ -84,11 +83,20 @@ export function FindReplacePanel({
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
+	const handlePanelKeyDown = useCallback(
+		(event: React.KeyboardEvent<HTMLDivElement>) => {
+			if (event.key === 'Escape' && !event.defaultPrevented) {
+				event.preventDefault();
+				event.stopPropagation();
+				onClose();
+			}
+		},
+		[onClose],
+	);
+
 	const handleSearchKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLInputElement>) => {
-			if (event.key === 'Escape') {
-				onClose();
-			} else if (event.key === 'Enter') {
+			if (event.key === 'Enter') {
 				if (event.shiftKey) {
 					onNavigateResult(-1);
 				} else {
@@ -96,18 +104,16 @@ export function FindReplacePanel({
 				}
 			}
 		},
-		[onClose, onNavigateResult],
+		[onNavigateResult],
 	);
 
 	const handleReplaceKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLInputElement>) => {
-			if (event.key === 'Escape') {
-				onClose();
-			} else if (event.key === 'Enter') {
+			if (event.key === 'Enter') {
 				onReplace();
 			}
 		},
-		[onClose, onReplace],
+		[onReplace],
 	);
 
 	const hasResults = findResults.length > 0;
@@ -119,7 +125,10 @@ export function FindReplacePanel({
 			: '';
 
 	return (
-		<div className='absolute top-2 right-2 z-40 bg-popover border border-border rounded-lg shadow-lg p-3 text-xs text-foreground w-80 backdrop-blur'>
+		<div
+			className='absolute top-2 right-2 z-40 bg-popover border border-border rounded-lg shadow-lg p-3 text-xs text-foreground w-80 backdrop-blur'
+			onKeyDown={handlePanelKeyDown}
+		>
 			{/* Header */}
 			<label>
 				<WebCheckbox
