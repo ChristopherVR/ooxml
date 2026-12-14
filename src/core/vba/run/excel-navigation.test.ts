@@ -28,11 +28,11 @@ async function run(body: string[], readOnly = false, used = 'A1:D3') {
 		read: (row, col) => cells[row]?.[col] ?? null,
 		write: (area, values) => {
 			writes.push(formatRange(area));
-			values.forEach((row, i) =>
-				row.forEach((value, j) => {
-					cells[area.start.row + i]![area.start.col + j] = value;
-				}),
-			);
+			for (const [r, row] of values.entries()) {
+				const target = cells[area.start.row + r];
+				if (!Array.isArray(target)) throw new RangeError('Write outside the test sheet');
+				for (const [c, value] of row.entries()) target[area.start.col + c] = value;
+			}
 		},
 		batch: (edit) => {
 			batches++;

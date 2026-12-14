@@ -24,9 +24,11 @@ function setup() {
 		read: (row, col) => cells[row]?.[col] ?? null,
 		write(area, values) {
 			writes++;
-			for (const [r, row] of values.entries())
-				for (const [c, value] of row.entries())
-					cells[area.start.row + r]![area.start.col + c] = value;
+			for (const [r, row] of values.entries()) {
+				const target = cells[area.start.row + r];
+				if (!Array.isArray(target)) throw new RangeError('Write outside the test sheet');
+				for (const [c, value] of row.entries()) target[area.start.col + c] = value;
+			}
 		},
 	};
 	const objects = new VbaHostObjects();
