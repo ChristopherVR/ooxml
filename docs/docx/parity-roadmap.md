@@ -44,6 +44,12 @@ notice. Print Layout draws equations as SVG from the shared `ooxml-core/math` bo
 (the `[Equation]` placeholder appears only when no drawn object is available); this does
 not reproduce Word's equation layout.
 
+Print Layout and PDF also draw legacy EQ fields without a saved result. They support
+overstrikes and use the shared math renderer for fractions, square and indexed roots,
+centered arrays, default brackets and boxes. These structures can nest within each other.
+Saving retains the field codes. Custom array spacing and alignment, nested overstrikes,
+mixed operand formatting and other switches remain limited.
+
 Print Layout already paginates through `ooxml-core/docx/layout`, including
 sections/columns, keep rules, table row fragmentation, repeating table headers,
 footnotes, headers/footers, page fields and supported floating pictures. The main

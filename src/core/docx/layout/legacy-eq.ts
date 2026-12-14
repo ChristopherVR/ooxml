@@ -1,5 +1,7 @@
 import type { TextRun } from '../model';
+import { isRunHiddenForReview, type ReviewDisplayMode } from '../review-formatting-display';
 import type { LayoutObject, LayoutRun } from './input';
+import { legacyEqMath } from './legacy-eq-math';
 import type { TextMeasurer } from './measure';
 import { layoutParagraph } from './paragraph-layout';
 import type { LayoutParagraphBox } from './result';
@@ -15,35 +17,53 @@ interface Overstrike<T = TextRun> {
 	operands: Operand<T>[];
 }
 
+type EqDisplay = Overstrike | { math: TextRun };
+
+function parseDisplay(codes: TextRun[]): EqDisplay | undefined {
+	const code = codes.map((item) => item.fieldCode).join('');
+	const overstrike = parseOverstrike(code, codes);
+	if (overstrike) return overstrike;
+	const omml = legacyEqMath(code);
+	if (!omml) return undefined;
+	// Use the instruction's size and ink. Display style keeps a fraction's operands
+	// at full size without changing the alignment of the containing paragraph.
+	const { fieldCode: _code, ...style } = codes[0]!;
+	return { math: { ...style, equation: { omml, display: true } } };
+}
+
 /** EQ display-only fields store their output as formatted instruction runs. */
-export function overstrikeFields(runs: TextRun[]): Map<TextRun, Overstrike> {
-	const fields = new Map<TextRun, Overstrike>();
+export function legacyEqFields(
+	runs: TextRun[],
+	reviewMode: ReviewDisplayMode = 'all',
+): Map<TextRun, EqDisplay> {
+	const fields = new Map<TextRun, EqDisplay>();
 	let depth = 0;
 	let begin: TextRun | undefined;
 	let codes: TextRun[] = [];
-	for (const run of runs) {
+	for (const [index, run] of runs.entries()) {
 		if (run.fieldChar === 'begin') {
 			depth++;
 			begin = depth === 1 ? run : undefined;
 			codes = [];
 		} else if (run.fieldChar === 'end') {
-			if (begin && depth === 1) {
-				const overstrike = parseOverstrike(codes);
-				if (overstrike) fields.set(begin, overstrike);
+			if (begin && depth === 1 && codes.length) {
+				const display = parseDisplay(codes);
+				if (display) fields.set(begin, display);
 			}
 			depth = Math.max(0, depth - 1);
 			begin = undefined;
 		} else if (begin) {
+			// Empty results may still include a separator. Never double-paint a saved result.
+			if (run.fieldChar === 'separate' && runs[index + 1]?.fieldChar === 'end') continue;
 			if (run.fieldCode === undefined) begin = undefined;
-			else codes.push(run);
+			else if (!isRunHiddenForReview(run, reviewMode)) codes.push(run);
 		}
 	}
 	return fields;
 }
 
 /** Overstruck plain text and raised/lowered text, with Word's escaped punctuation. */
-function parseOverstrike(runs: TextRun[]): Overstrike | undefined {
-	const code = runs.map((run) => run.fieldCode).join('');
+function parseOverstrike(code: string, runs: TextRun[]): Overstrike | undefined {
 	const opening = /^\s*EQ\s+\\o\s*(?:\\a([lcr])\s*)?\(/iu.exec(code);
 	if (!opening) return undefined;
 	const align = opening[1]?.toLowerCase();

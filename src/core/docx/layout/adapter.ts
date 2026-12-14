@@ -33,7 +33,7 @@ import {
 import { floatsOf } from './adapt-floats';
 import { blankPageBeforeSection, pageNumberValues } from './page-fields';
 import { equationObject } from './equation-object';
-import { overstrikeFields, overstrikeObject } from './legacy-eq';
+import { legacyEqFields, overstrikeObject } from './legacy-eq';
 import { rubyRuns } from '../ruby';
 import type { TextMeasurer } from './measure';
 import { standaloneMathAlignment } from '../equation';
@@ -960,10 +960,9 @@ export function adaptDocumentModel(
 				: undefined;
 		const ownFirstLine = indents.firstLineTwips !== undefined || indents.hangingTwips !== undefined;
 		const mathAlignment = standaloneMathAlignment(paragraph.runs, model.mathDisplayAlignment);
-		const overstrikes =
-			textMeasurer && paragraph.runs.some((run) => run.fieldChar === 'begin')
-				? overstrikeFields(paragraph.runs)
-				: undefined;
+		const eqFields = paragraph.runs.some((run) => run.fieldChar === 'begin')
+			? legacyEqFields(paragraph.runs, reviewMode)
+			: undefined;
 		const checkboxRuns = paragraph.runs.some((run) => run.formField?.kind === 'checkbox')
 			? checkboxRunsWithCodeFormatting(paragraph.runs)
 			: undefined;
@@ -982,9 +981,13 @@ export function adaptDocumentModel(
 		const runs = adaptContentControlTags(
 			paragraph.runs,
 			(run) => {
-				const overlay = overstrikes?.get(run);
-				if (overlay && textMeasurer && !isRunHiddenForReview(run, reviewMode)) {
-					const object = overstrikeObject(overlay, adaptOperand, textMeasurer);
+				const field = eqFields?.get(run);
+				if (field && !isRunHiddenForReview(run, reviewMode)) {
+					if ('math' in field)
+						return [
+							adaptRunWithFormatting(field.math, paragraph.style, markLabel, tableStyleRun).adapted,
+						];
+					const object = textMeasurer && overstrikeObject(field, adaptOperand, textMeasurer);
 					if (object) return [{ text: '', sourceLength: 1, object }];
 				}
 				const dropHyperlinkStyle = tocHyperlinkRuns.has(run);

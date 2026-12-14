@@ -1895,8 +1895,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       an explicit picture. The shared exporter still uses its built-in defaults for these fields.
 - [x] **P2** Display legacy EQ overstrikes with independently raised and lowered text, preserving
       instruction-run formatting. `tdf66401` matches the native PDF text with Arial Black supplied.
-- [ ] **P2** Legacy EQ arrays, fractions, radicals, nested expressions and other switches still
-      need display support. Overstrikes support left, center and right alignment.
+- [x] **P2** Print Layout and PDF draw legacy EQ fractions, square and indexed roots,
+      centered arrays, default brackets and boxes, including nested combinations. Saving
+      keeps the field instructions. See `src/core/docx/layout/legacy-eq.test.ts` and
+      `src/core/docx/pdf-export/export-pdf.test.ts`.
+- [ ] **P2** Legacy EQ still needs custom array alignment and spacing, other switch options,
+      integrals, nested overstrikes, mixed operand formatting and native layout checks.
 - [ ] **P2** DATE and TIME results name months and weekdays in the result run's `w:lang/@w:val`
       (through styles and document defaults; a month after a day number takes the contextual
       form, measured for Russian in Word 16), and so do the `\@` pictures of CREATEDATE,

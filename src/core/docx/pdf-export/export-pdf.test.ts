@@ -605,6 +605,30 @@ describe('exportDocxPdf', () => {
 		expect(spans.map((span) => span.text.trim()).filter(Boolean)).toEqual(['First', 'Second']);
 	});
 
+	it('prints a nested EQ fraction and radical across save while retaining the field code', async () => {
+		const { model } = await docx(
+			'<w:p><w:r><w:t>Before</w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
+				'<w:r><w:rPr><w:sz w:val="24"/><w:color w:val="FF0000"/></w:rPr><w:instrText> EQ \\f(</w:instrText></w:r>' +
+				'<w:r><w:instrText>7,\\r(9)) </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
+				'<w:r><w:t>After</w:t></w:r></w:p>',
+		);
+		const reopened = await loadDocx(await saveDocx(model));
+		for (const doc of [model, reopened.model]) {
+			const runs = expectParagraph(doc.blocks[0]).runs;
+			expect(runs.map((run) => run.fieldCode).join('')).toBe(' EQ \\f(7,\\r(9)) ');
+			expect(runs.some((run) => run.equation)).toBe(false);
+			const { bytes, report } = await exportDocxPdf(doc, { measurer });
+			expect(report.omitted).toEqual([]);
+			const { spans } = await (await openPdf(bytes)).page(0);
+			expect(spans.map(({ text }) => text).join('')).toContain('Before79After');
+			const numerator = spans.find((span) => span.text === '7')!;
+			const radicand = spans.find((span) => span.text === '9')!;
+			expect(numerator.y).toBeLessThan(radicand.y);
+			expect(numerator.color.toLowerCase()).toBe('#ff0000');
+			expect(inspect(bytes).content).toMatch(/1 0 0 RG/u);
+		}
+	});
+
 	it('exports formatted EQ overstrikes as selectable text at their authored baselines', async () => {
 		const { model } = await docx(
 			'<w:p><w:r><w:t>Before</w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
