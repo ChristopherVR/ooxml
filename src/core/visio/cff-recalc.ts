@@ -105,7 +105,7 @@ class Recalc {
 	private readonly pageShapes = new Map<string, Pair>();
 	readonly pairs: Pair[] = [];
 	constructor(
-		private readonly root: Element,
+		root: Element,
 		private readonly masters: CffMasters,
 	) {
 		const visit = (shapes: Element[]) => {
