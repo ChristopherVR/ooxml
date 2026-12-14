@@ -564,10 +564,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       decorations match, and header picture sizes and margin positions match within 0.2 pt. A run
       with its own properties no longer takes the cell's underline or theme font, in the grid
       too.
-- [ ] **P2** Headless worksheet PDF output still prints rotated and vertical rich text in the cell
-      font, does not widen a header picture that follows text (Excel adds about 0.13 em), places
-      wrapped and multi-line cells up to 4 pt from Excel's baselines, and leaves out EMF header
-      pictures, some cell decorations and some drawing effects. Excel printer-dependent
+- [x] **P2** Headless worksheet PDF preserves run styles in rotated and vertical text.
+      Bottom-aligned stacks keep their final baseline when the first glyph changes size, as
+      measured in Excel 16. The Excel print profile also widens pictures after header text by
+      0.13 em and draws supported EMF header pictures (`src/core/xlsx/pdf-export/rich-print.test.ts`).
+- [ ] **P2** Headless worksheet PDF output still places wrapped and multi-line cells up to
+      4 pt from Excel's baselines and leaves out some cell decorations and drawing effects.
+      The Calc print profile omits header and footer pictures. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual
       differences with Excel and Calc still need parity work.
 - [x] **P2** Automatic rows (AutoFit, rows without a saved height on screen and in print) follow

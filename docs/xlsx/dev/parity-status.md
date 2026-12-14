@@ -36,6 +36,13 @@ project signature, removal of the project and conversion to a workbook.
 The [Excel workbook and PDF corpus](../../project/public-corpus.md#excel) measures workbook round trips and
 compares headless PDF output with Microsoft Excel and LibreOffice Calc on 66 pinned fixtures.
 
+Both PDF print profiles preserve run styles in rotated and stacked text. In Excel 16, two
+bottom-aligned vertical cells containing Arial ABC ended at the same baseline when the first
+letter was 24 pt in one cell and 11 pt in the other. The export tests now check this alignment
+and both quarter turns (`src/core/xlsx/pdf-export/rich-print.test.ts`). Exact placement can
+still vary with printer metrics. The Excel profile supports EMF header pictures and widens
+pictures after text by 0.13 em. The Calc profile omits header and footer pictures.
+
 We have a working spreadsheet editor, with partial compatibility and native
 evidence for specific workflows. We do not yet have Excel-equivalent behavior
 or UI. A supported feature means its listed scope works; it does not mean all

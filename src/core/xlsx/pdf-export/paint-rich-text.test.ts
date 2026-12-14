@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { staticPdfFonts, staticPdfText } from '../../pdf/write';
 import type { FontView } from '../layout/types';
 import { layoutRichLines } from './paint-rich-text';
+import { stackedRichRuns } from './rich-text-orientation';
 
 const fonts = staticPdfFonts({});
 const font = (patch: Partial<FontView> = {}): FontView => ({
@@ -59,6 +60,21 @@ it('starts a new line at each paragraph break, wrapped or not', () => {
 	expect(texts(layoutRichLines(runs, 1000, false, fonts))).toEqual([
 		['First line'],
 		['second', ' line'],
+	]);
+});
+
+it('stacks whole graphemes and treats a CRLF across runs as a single break', () => {
+	const runs = [
+		{ text: 'Ae', font: font() },
+		{ text: '\u0301\r', font: font({ italic: true }) },
+		{ text: '\nBC', font: font({ bold: true }) },
+	];
+	const stacked = stackedRichRuns('Ae\u0301\r\nBC', runs);
+	expect(texts(layoutRichLines(stacked, 1000, false, fonts))).toEqual([
+		['A'],
+		['e', '\u0301'],
+		['B'],
+		['C'],
 	]);
 });
 
