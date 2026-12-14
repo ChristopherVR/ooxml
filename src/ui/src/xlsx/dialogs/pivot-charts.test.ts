@@ -1,6 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { getCell, parseRange, pivotChartButtons } from 'ooxml-core/xlsx';
+import { getCell, loadXlsxChartEngine, parseRange, pivotChartButtons } from 'ooxml-core/xlsx';
 import { installCommands } from '../commands';
+import { GridView } from '../grid/grid-view';
+import { paintPivotChartButtons } from '../grid/pivot-chart-buttons';
+import { renderControl } from '../ribbon/controls';
+import { chartDesignTab } from '../ribbon/tabs/contextual';
 import {
 	clickButton,
 	createTestContext,
@@ -75,6 +79,84 @@ it('creates from a named table, edits the shared field filter and hides the char
 		if (chart?.kind !== 'chart') throw new Error('Missing chart');
 		expect(pivotChartButtons(chart).size).toBe(0);
 	} finally {
+		stop();
+	}
+});
+
+it('checks each field role in Chart Design and paints just the enabled PivotChart buttons', async () => {
+	await loadXlsxChartEngine();
+	const { ctx, session, stop } = setup();
+	const container = document.createElement('div');
+	ctx.root.append(container);
+	const view = new GridView(ctx, container);
+	try {
+		const name = session.createPivotTable(
+			0,
+			{ row: 6, col: 0 },
+			{
+				source: 'A1:C4',
+				rowField: 'Category',
+				columnField: 'Region',
+				valueField: 'Amount',
+			},
+		);
+		const index = session.addPivotChart(0, 0, name, {
+			from: { row: 0, col: 6, rowOffset: 0, colOffset: 0 },
+			ext: { cx: 4_000_000, cy: 2_000_000 },
+		});
+		ctx.selection.set({ drawing: index });
+		const control = chartDesignTab()
+			.groups.flatMap((group) => group.controls)
+			.find((item) => item.kind === 'split' && item.command === 'chart.pivot-field-buttons');
+		if (!control) throw new Error('Missing Field Buttons');
+		const updates: Array<() => void> = [];
+		const split = renderControl({ ctx, doc: document, updates, isHidden: () => false }, control)!;
+		ctx.root.append(split);
+		const caret = split.querySelector<HTMLButtonElement>('[data-split-caret]')!;
+		const items = () => {
+			for (const update of updates) update();
+			caret.click();
+			return [...ctx.root.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')];
+		};
+		const buttons = () => {
+			const chart = session.workbook.sheets[0]!.drawings[index];
+			if (chart?.kind !== 'chart') throw new Error('Missing chart');
+			const node = document.createElement('div');
+			paintPivotChartButtons(view, node, chart);
+			return [...node.querySelectorAll('button')].map((button) => button.textContent);
+		};
+		const first = items();
+		expect(first.map((item) => item.textContent)).toEqual([
+			'Report filter',
+			'Axis field',
+			'Legend field',
+			'Value field',
+		]);
+		first[2]!.click();
+		expect(buttons()).toEqual(['Category', 'Sum of Amount']);
+		const second = items();
+		expect(second.map((item) => item.getAttribute('aria-checked'))).toEqual([
+			'true',
+			'true',
+			'false',
+			'true',
+		]);
+		second[3]!.click();
+		expect(buttons()).toEqual(['Category']);
+		await ctx.commands.run('chart.pivot-field-buttons');
+		expect(buttons()).toEqual([]);
+		await ctx.commands.run('chart.pivot-field-buttons-legend');
+		expect(buttons()).toEqual(['Region']);
+		session.updatePivotTable(0, name, {
+			columnField: '',
+			calculatedField: { name: 'DoubleAmount', field: 'Amount', factor: 2 },
+		});
+		await ctx.commands.run('chart.pivot-field-buttons-value');
+		expect(buttons()).toEqual(['Sum of Amount', 'Sum of DoubleAmount']);
+		ctx.setReadOnly(true);
+		expect(ctx.commands.isEnabled('chart.pivot-field-buttons-axis')).toBe(false);
+	} finally {
+		view.destroy();
 		stop();
 	}
 });

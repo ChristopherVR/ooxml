@@ -22,6 +22,7 @@ import { CHART_TYPES, selectedSvg } from '../../commands/insert';
 import { selectedEmbeddedObject } from '../../commands/local-object';
 import { tableStyleGalleryItems } from '../../commands/styles';
 import { loadChartUiKit, loadedChartUiKit, type ChartUiKit } from '../../chart-loader';
+import { PIVOT_CHART_FIELDS } from '../../pivot-chart-fields';
 
 export function graphicsFormatTab(): RibbonTab {
 	return {
@@ -401,7 +402,12 @@ export function chartDesignTab(): RibbonTab {
 				controls: [
 					{ kind: 'button', command: 'chart.switch-row-column', size: 'large' },
 					{ kind: 'button', command: 'chart.select-data', size: 'large' },
-					{ kind: 'toggle', command: 'chart.pivot-field-buttons', showLabel: true },
+					{
+						kind: 'split',
+						command: 'chart.pivot-field-buttons',
+						showLabel: true,
+						menu: PIVOT_CHART_FIELDS.map(({ command }) => ({ command })),
+					},
 				],
 			},
 			{

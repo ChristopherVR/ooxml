@@ -310,8 +310,12 @@ Excel options, interactions or visual details in that area are implemented.
     branches are kept on save and supported equations render as MathML on the grid. Grouped
     equations are read-only inside the group. Header & Footer opens the inline editor in Page
     Layout view. PivotChart can create a clustered column chart from a worksheet range, Excel
-    table or existing worksheet PivotTable. Its field buttons open PivotTable controls and can be
-    hidden together. Supported PivotTable edits and refresh regenerate the chart caches.
+    table or existing worksheet PivotTable. Chart Design > Field Buttons toggles all buttons or
+    just the report filter, axis, legend or value buttons. Value buttons include calculated
+    measures. Excel 16 reopened five edited workbooks with the expected field button settings,
+    including a chart originally saved with every role hidden. Field buttons open PivotTable
+    controls and refresh regenerates chart caches for charts with one plot group and a
+    supported worksheet PivotTable.
     Recommended PivotTables previews at most four sampled reports, including year and month
     grouping for date columns. Page Layout offers fit width and height, percentage
     scaling, Print Titles, and local worksheet background pictures. Arrange offers drawing

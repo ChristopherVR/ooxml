@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import JSZip from 'jszip';
+import { NS } from '../../xml/index';
 import { parseRange } from '../address';
 import { createEditSession } from '../edit/session';
 import type { PivotLayout, Workbook } from '../model';
@@ -165,6 +166,53 @@ it('tracks report and source names and detaches the chart with its cached data o
 	const detached = chartOf(await loadXlsx(await saveXlsx(saved)));
 	expect(detached.chartSpace?.pivotSource).toBeUndefined();
 	expect(detached.series[0]?.values).toEqual([4, 15]);
+});
+
+it('edits individual field buttons across refresh, undo and save without replacing other extensions', async () => {
+	const { book, name } = setup();
+	const part = 'xl/charts/chart1.xml';
+	const zip = await JSZip.loadAsync(await saveXlsx(book));
+	const xml = await zip.file(part)!.async('string');
+	// Excel 16 writes just the enabled flags and a separate master switch. Keep
+	// both a vendor child of the options and Excel's expand/collapse extension.
+	const custom = `<c:ext uri="{781A3756-C4B2-4CAC-9D66-4F8BD8637D16}" xmlns:p="${NS.c14}">
+		<p:pivotOptions><p:dropZoneCategories val="1"/><p:dropZonesVisible val="true"/>
+		<v:keep xmlns:v="urn:vendor" key="untouched"/></p:pivotOptions>
+	</c:ext>`;
+	const other = `<c:ext uri="{E28EC0CA-F0BB-4C9C-879D-F8772B89E7AC}" xmlns:c16="http://schemas.microsoft.com/office/drawing/2014/chart">
+		<c16:pivotOptions16><c16:showExpandCollapseFieldButtons val="1"/></c16:pivotOptions16>
+	</c:ext>`;
+	const load = async (options: string) => {
+		zip.file(
+			part,
+			xml.replace(/<c:extLst[^>]*>.*?<\/c:extLst>/su, `<c:extLst>${options}${other}</c:extLst>`),
+		);
+		return loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+	};
+	// With every switch off Excel 16 omits the c14 extension altogether.
+	expect(pivotChartButtons(chartOf(await load(''))).size).toBe(0);
+	const hidden = await load(custom.replace('<p:dropZonesVisible val="true"/>', ''));
+	expect(pivotChartButtons(chartOf(hidden)).size).toBe(0);
+	const noValue = await load(custom.replace(' val="1"', ''));
+	expect(pivotChartButtons(chartOf(noValue)).size).toBe(0);
+	const loaded = await load(custom);
+	const edit = createEditSession(loaded);
+	const roles = () => pivotChartButtons(chartOf(loaded));
+	expect(roles()).toEqual(new Set(['axis']));
+	edit.showPivotChartButtons(2, 0, true, 'filter');
+	expect(roles()).toEqual(new Set(['filter', 'axis']));
+	edit.undo();
+	expect(roles()).toEqual(new Set(['axis']));
+	edit.redo();
+	edit.showPivotChartButtons(2, 0, true, 'value');
+	edit.showPivotChartButtons(2, 0, false, 'axis');
+	edit.refreshPivotTable(1, name);
+	const bytes = await saveXlsx(loaded);
+	const saved = await (await JSZip.loadAsync(bytes)).file(part)!.async('string');
+	expect(saved).toContain('key="untouched"');
+	expect(saved).toContain('showExpandCollapseFieldButtons');
+	const reopened = await loadXlsx(bytes);
+	expect(pivotChartButtons(chartOf(reopened))).toEqual(new Set(['value', 'filter']));
 });
 
 it('keeps a loaded PivotChart workbook and sheet prefix when renaming its report', async () => {

@@ -442,8 +442,8 @@ export function createEditSession(
 			session.batch('Refresh All PivotTables', () => refreshAllPivotTables(ctx)),
 		addPivotChart: (s, pivotSheet, name, anchor) =>
 			xlsxChartKit().addPivotChart(ctx, s, pivotSheet, name, anchor),
-		showPivotChartButtons: (s, index, visible) =>
-			xlsxChartKit().showPivotChartButtons(ctx, s, index, visible),
+		showPivotChartButtons: (s, index, visible, role) =>
+			xlsxChartKit().showPivotChartButtons(ctx, s, index, visible, role),
 		deletePivotTable: (s, name) => pivots.deletePivotTable(ctx, s, name),
 		setSlicerSelection: (cache, keys) =>
 			session.batch(keys === null ? 'Clear slicer filter' : 'Filter slicer', () =>

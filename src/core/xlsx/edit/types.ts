@@ -1,4 +1,5 @@
 import type { ViewStatePatch } from '../view-zoom';
+import type { PivotChartButton } from '../pivot/chart-binding';
 import type { ChartExSpace } from '../../chart/ex/model';
 import type { DocumentPropertiesPatch } from './doc-properties';
 import type { ThemePatch } from './theme';
@@ -411,7 +412,13 @@ export interface EditSession {
 	refreshAllPivotTables(): void;
 	/** Inserts a clustered column chart linked to a worksheet PivotTable. */
 	addPivotChart(sheet: number, pivotSheet: number, name: string, anchor: DrawingAnchor): number;
-	showPivotChartButtons(sheet: number, index: number, visible: boolean): void;
+	/** Show or hide one kind of PivotChart button, or all kinds when the role is omitted. */
+	showPivotChartButtons(
+		sheet: number,
+		index: number,
+		visible: boolean,
+		role?: PivotChartButton,
+	): void;
 	/** Removes the PivotTable and its output cells as one undo step. */
 	deletePivotTable(sheet: number, name: string): void;
 	/** Filters a slicer's table column or PivotTable field to the item keys (null: all items). */

@@ -1,14 +1,15 @@
 import type { ChartSpace } from '../../chart/model';
 import { NS, buildXml, children, first, parseXml } from '../../xml/index';
 import type { ChartObject, PivotTable, Workbook } from '../model';
+import { boolAttr } from '../read/xml-util';
 
-const C14 = 'http://schemas.microsoft.com/office/drawing/2007/8/2/chart';
 const PIVOT_OPTIONS = '{781A3756-C4B2-4CAC-9D66-4F8BD8637D16}';
+// Excel writes the four roles in schema order, then the master switch.
 const buttons = {
 	filter: 'dropZoneFilter',
+	axis: 'dropZoneCategories',
 	value: 'dropZoneData',
 	legend: 'dropZoneSeries',
-	axis: 'dropZoneCategories',
 } as const;
 const visibility = new WeakMap<ChartSpace, ReadonlySet<PivotChartButton>>();
 
@@ -58,9 +59,9 @@ function pivotOptions(xml: string | undefined) {
 	const doc = parseXml(xml ?? `<c:extLst xmlns:c="${NS.c}"/>`);
 	const root = doc.documentElement;
 	const ext = children(root, 'ext', NS.c).find(
-		(entry) => entry.getAttribute('uri') === PIVOT_OPTIONS,
+		(entry) => entry.getAttribute('uri')?.toUpperCase() === PIVOT_OPTIONS,
 	);
-	return { doc, root, ext, options: first(ext, 'pivotOptions', C14) };
+	return { doc, root, ext, options: first(ext, 'pivotOptions', NS.c14) };
 }
 
 export function pivotChartButtons(chart: ChartObject): ReadonlySet<PivotChartButton> {
@@ -69,12 +70,10 @@ export function pivotChartButtons(chart: ChartObject): ReadonlySet<PivotChartBut
 	const cached = visibility.get(space);
 	if (cached) return cached;
 	const { options } = pivotOptions(space.extLst);
-	const on = (name: string) =>
-		['1', 'true'].includes(first(options, name, C14)?.getAttribute('val') ?? '');
+	// Excel 16 omits disabled flags, and omits pivotOptions entirely when all are off.
+	const on = (name: string) => boolAttr(first(options, name, NS.c14), 'val', false);
 	const roles: PivotChartButton[] = ['filter', 'axis', 'legend', 'value'];
-	const result = new Set(
-		roles.filter((role) => !options || (on('dropZonesVisible') && on(buttons[role]))),
-	);
+	const result = new Set(on('dropZonesVisible') ? roles.filter((role) => on(buttons[role])) : []);
 	visibility.set(space, result);
 	return result;
 }
@@ -88,19 +87,27 @@ export function withoutPivotChartButtons(space: ChartSpace): void {
 	else delete space.extLst;
 }
 
-export function chartSpaceWithPivotButtons(space: ChartSpace, visible: boolean): ChartSpace {
+export function chartSpaceWithPivotButtons(
+	space: ChartSpace,
+	visible: boolean | ReadonlySet<PivotChartButton>,
+): ChartSpace {
 	const { doc, root, ext, options } = pivotOptions(space.extLst);
-	const settings = doc.createElementNS(C14, 'c14:pivotOptions');
+	const settings = options ?? doc.createElementNS(NS.c14, 'c14:pivotOptions');
+	// Replace only the known switches. Preserve other children and extension metadata.
+	const flags = [...Object.values(buttons), 'dropZonesVisible'];
+	for (const name of flags)
+		for (const flag of children(settings, name, NS.c14)) settings.removeChild(flag);
+	const before = settings.firstChild;
 	const add = (name: string, value: boolean) => {
-		const element = doc.createElementNS(C14, `c14:${name}`);
+		const element = doc.createElementNS(NS.c14, `c14:${name}`);
 		element.setAttribute('val', value ? '1' : '0');
-		settings.appendChild(element);
+		settings.insertBefore(element, before);
 	};
-	if (visible) for (const name of Object.values(buttons)) add(name, true);
-	add('dropZonesVisible', visible);
+	for (const role of Object.keys(buttons) as PivotChartButton[])
+		if (typeof visible === 'boolean' ? visible : visible.has(role)) add(buttons[role], true);
+	add('dropZonesVisible', typeof visible === 'boolean' ? visible : visible.size > 0);
 	const extension = ext ?? doc.createElementNS(NS.c, 'c:ext');
-	if (options) extension.removeChild(options);
-	extension.appendChild(settings);
+	if (!options) extension.appendChild(settings);
 	if (!ext) {
 		extension.setAttribute('uri', PIVOT_OPTIONS);
 		root.appendChild(extension);

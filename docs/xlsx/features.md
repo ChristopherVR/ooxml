@@ -179,7 +179,8 @@ saved poster or icon and lets you download the embedded Office file. Interactive
 table or the PivotTable under the active cell. Refreshing the PivotTable or changing
 its supported fields and filters updates the chart. The chart field buttons open
 the same settings and item filters as the PivotTable. Chart Design > Field Buttons
-hides or shows them together. The projection is limited to 128 series and 50,000
+shows or hides all buttons or just the report filter, axis, legend or value buttons.
+The projection is limited to 128 series and 50,000
 cached points. Imported charts with unsupported content retain their original parts.
 
 **Recommended PivotTables** on the Insert tab previews up to four layouts using

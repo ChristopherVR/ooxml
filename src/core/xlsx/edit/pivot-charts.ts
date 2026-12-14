@@ -5,6 +5,8 @@ import { pivotGrid, type PivotGrid } from '../pivot/aggregate';
 import {
 	chartSpaceWithPivotButtons,
 	chartUsesPivot,
+	pivotChartButtons,
+	type PivotChartButton,
 	withoutPivotChartButtons,
 } from '../pivot/chart-binding';
 import { pivotChartSeries } from '../pivot/chart-series';
@@ -120,12 +122,19 @@ export function showPivotChartButtons(
 	sheet: number,
 	index: number,
 	visible: boolean,
+	role?: PivotChartButton,
 ): void {
 	const drawing = sheetDrawingAt(ctx.workbook, sheet, index);
 	if (drawing?.kind !== 'chart' || !drawing.chartSpace?.pivotSource || drawing.editBlocked)
 		throw new Error('The selected PivotTable is not available.');
+	const roles = new Set(pivotChartButtons(drawing));
+	if (role !== undefined) {
+		if (roles.has(role) === visible) return;
+		if (visible) roles.add(role);
+		else roles.delete(role);
+	}
 	const next = chartObjectFromSpace(
-		chartSpaceWithPivotButtons(drawing.chartSpace, visible),
+		chartSpaceWithPivotButtons(drawing.chartSpace, role === undefined ? visible : roles),
 		drawing,
 	);
 	ctx.run(

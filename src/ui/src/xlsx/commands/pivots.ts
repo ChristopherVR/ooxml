@@ -4,6 +4,7 @@ import {
 	pivotChartButtons,
 	pivotChartTable,
 	pivotSubtotalFields,
+	type PivotChartButton,
 } from 'ooxml-core/xlsx';
 import {
 	activeChart,
@@ -12,12 +13,41 @@ import {
 	structureLocked,
 	target,
 	type Command,
+	type EditorContext,
 } from 'ooxml-core/xlsx/ui';
 import { pivotEditing, selectedPivot } from './pivot-availability';
+import { PIVOT_CHART_FIELDS } from '../pivot-chart-fields';
 
 export { selectedPivot };
 
 const selected = selectedPivot;
+
+function fieldButtons(id: string, label: string, role?: PivotChartButton): Command {
+	const checked = (ctx: EditorContext) => {
+		const chart = activeChart(ctx)?.chart;
+		if (!chart?.chartSpace?.pivotSource) return false;
+		const visible = pivotChartButtons(chart);
+		return role ? visible.has(role) : visible.size > 0;
+	};
+	return editing({
+		id,
+		label,
+		icon: icon('filter'),
+		lock: 'objects',
+		unavailable: 'Select an editable PivotChart linked to a worksheet PivotTable.',
+		enabled: (ctx) => {
+			const chart = activeChart(ctx)?.chart;
+			const workbook = ctx.workbook();
+			return !!chart && !!workbook && !chart.editBlocked && !!pivotChartTable(workbook, chart);
+		},
+		checked,
+		run: (ctx) => {
+			const t = target(ctx);
+			const active = activeChart(ctx);
+			if (t && active) t.session.showPivotChartButtons(t.sheet, active.index, !checked(ctx), role);
+		},
+	});
+}
 
 export function pivotCommands(): Command[] {
 	return [
@@ -49,32 +79,8 @@ export function pivotCommands(): Command[] {
 				!structureLocked(ctx) && (!!selected(ctx) || target(ctx)?.ranges.length === 1),
 			run: async (ctx) => (await import('../dialogs/pivot-charts')).openRecommendedPivotTables(ctx),
 		}),
-		editing({
-			id: 'chart.pivot-field-buttons',
-			label: 'Field Buttons',
-			icon: icon('filter'),
-			lock: 'objects',
-			unavailable: 'Select an editable PivotChart linked to a worksheet PivotTable.',
-			enabled: (ctx) => {
-				const chart = activeChart(ctx)?.chart;
-				const workbook = ctx.workbook();
-				return !!chart && !!workbook && !chart.editBlocked && !!pivotChartTable(workbook, chart);
-			},
-			checked: (ctx) => {
-				const chart = activeChart(ctx)?.chart;
-				return !!chart?.chartSpace?.pivotSource && pivotChartButtons(chart).size > 0;
-			},
-			run: (ctx) => {
-				const t = target(ctx);
-				const active = activeChart(ctx);
-				if (t && active)
-					t.session.showPivotChartButtons(
-						t.sheet,
-						active.index,
-						pivotChartButtons(active.chart).size === 0,
-					);
-			},
-		}),
+		fieldButtons('chart.pivot-field-buttons', 'Field Buttons'),
+		...PIVOT_CHART_FIELDS.map(({ command, label, role }) => fieldButtons(command, label, role)),
 		pivotEditing({
 			id: 'pivot.filter-field',
 			label: 'Filter PivotTable Field',

@@ -168,10 +168,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `src/ui/src/visio/render-embedded-chart.ts`, `viewer-insert-chart-ex.ts`; verified in
       `edit-chart-object-chartex.test.ts`, `render-embedded-chart.test.ts` and
       `viewer-insert-chart.test.ts`).
-- [ ] **P1** Pivot charts: field buttons and the link to PivotTable edits and refresh work for
-      charts with one plot group over a supported PivotTable (`xlsx/pivot/chart-binding.ts`);
-      open: imported charts with several plot groups or unsupported PivotTable sources, and
-      per-role field-button visibility.
+- [x] **P1** PivotChart field buttons can be shown or hidden by role (report filter, axis,
+      legend and value) under Chart Design > Field Buttons. Excel 16 reopened five edited
+      workbooks with the expected switches. Refresh, undo, save and rendering are covered by
+      `src/core/xlsx/pivot/pivot-chart.test.ts` and `src/ui/src/xlsx/dialogs/pivot-charts.test.ts`.
+- [ ] **P1** PivotChart refresh and PivotTable field editing still require one plot group
+      over a supported worksheet PivotTable. Imported charts with several plot groups or
+      unsupported PivotTable sources remain open (`src/core/xlsx/edit/pivot-charts.ts`).
 - [ ] **P1** Chart Design: Word and Excel now have Add Chart Element (Title, Legend, Data Labels),
       Switch Row/Column (`switchChartRowColumn` in `src/core/chart/edit/data-sheet.ts`,
       `switchXlsxChartRowColumnPatch` in `src/core/xlsx/edit/chart-design.ts`) and Select Data

@@ -1,20 +1,14 @@
 import {
 	pivotChartButtons,
 	pivotChartTable,
-	pivotColumnFields,
-	pivotRowFields,
+	pivotAreaItems,
+	pivotFieldLayout,
 	type ChartObject,
 	type PivotChartButton,
 } from 'ooxml-core/xlsx';
 import { h } from './dom';
 import type { GridView } from './grid-view';
-
-const labels: Record<PivotChartButton, string> = {
-	filter: 'Report filter',
-	axis: 'Axis field',
-	legend: 'Legend field',
-	value: 'Value field',
-};
+import { PIVOT_CHART_FIELDS } from '../pivot-chart-fields';
 
 export function paintPivotChartButtons(
 	view: GridView,
@@ -26,11 +20,13 @@ export function paintPivotChartButtons(
 	if (!bound) return;
 	const { pivot } = bound;
 	const visible = pivotChartButtons(chart);
+	if (!visible.size) return;
+	const layout = pivotFieldLayout(pivot);
 	const data: Record<PivotChartButton, string[]> = {
-		filter: pivot.pageFilter ? [pivot.pageFilter.field] : [],
-		axis: pivotRowFields(pivot),
-		legend: pivotColumnFields(pivot),
-		value: [pivot.valueCaption, ...(pivot.additionalValues ?? []).map((entry) => entry.caption)],
+		filter: layout.filter ? [layout.filter] : [],
+		axis: layout.rows,
+		legend: layout.columns,
+		value: pivotAreaItems(layout, pivot.calculatedField).values.map((entry) => entry.caption),
 	};
 	const host = h(view.doc, 'div', 'xg-pivot-chart-buttons');
 	const protectedSheet = workbook.sheets[bound.sheet]?.protection;
@@ -39,9 +35,10 @@ export function paintPivotChartButtons(
 		!!chart.editBlocked ||
 		chart.chartSpace?.plotArea.groups.length !== 1 ||
 		(!!protectedSheet?.sheet && !protectedSheet.allow?.includes('objects'));
-	for (const role of visible)
+	for (const { role, label } of PIVOT_CHART_FIELDS) {
+		if (!visible.has(role)) continue;
 		for (const field of data[role]) {
-			const name = view.ctx.t('{role}: {field}', { role: view.ctx.t(labels[role]), field });
+			const name = view.ctx.t('{role}: {field}', { role: view.ctx.t(label), field });
 			const button = h(view.doc, 'button', '', {
 				type: 'button',
 				'aria-haspopup': 'dialog',
@@ -62,6 +59,7 @@ export function paintPivotChartButtons(
 			});
 			host.append(button);
 		}
+	}
 	if (host.childElementCount) {
 		node.setAttribute('role', 'group');
 		node.append(host);
