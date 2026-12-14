@@ -15,7 +15,7 @@ focused. Enter a search phrase and use **Find next** or **Find previous** to mov
 through matches. **Match case** controls case sensitivity. **More >>** shows the other options: **Find whole words only**,
 **Use wildcards**, **Match prefix**, **Match suffix**, **Ignore punctuation
 characters** and **Ignore white-space characters**. **Special characters** inserts
-Word's codes (such as `^p` for a paragraph mark, `^t` for a tab, or `^?` for any
+Word's codes (such as `^p` for a paragraph mark, `^t` for a tab (which also accepts `^9`), or `^?` for any
 character) into the focused field. Escape closes the panel and returns focus to the
 document. In a plain search, White Space (`^w`) matches a run of spaces, nonbreaking spaces
 and tabs. It is not available with **Use wildcards**.

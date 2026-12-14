@@ -96,6 +96,29 @@ describe('findMatches: Find codes', () => {
 		]);
 	});
 
+	it.each([false, true])(
+		'finds and replaces the numeric Tab alias with wildcards=%s',
+		(wildcards) => {
+			const text = 'a\tb\ra b\raZb\ra\t0b';
+			expect(found(text, 'a^9b', { wildcards })).toEqual(['a\tb']);
+			expect(found(text, 'a^t0b', { wildcards })).toEqual(['a\t0b']);
+			expect(() => found(text, 'a^90b', { wildcards })).toThrow(FindPatternError);
+			const match = { text: 'TOKEN', groups: [] };
+			expect(replacementParts('a^9b', match, wildcards)).toEqual([
+				{ kind: 'text', text: 'a' },
+				{ kind: 'tab' },
+				{ kind: 'text', text: 'b' },
+			]);
+			expect(replacementParts('^9', match, wildcards)).toEqual([{ kind: 'tab' }]);
+			expect(() => replacementParts('a^90b', match, wildcards)).toThrow(FindPatternError);
+		},
+	);
+
+	it('uses the numeric Tab alias as a fixed part of a Word white-space run', () => {
+		expect(found('a\t b\ra \tb\ra b', 'a^9^wb')).toEqual(['a\t b']);
+		expect(found('a\t b\ra \tb\ra b', 'a^w^9b')).toEqual(['a \tb']);
+	});
+
 	it('matches any character, digit, letter and white space', () => {
 		expect(found('a1', '^?^?')).toEqual(['a1']);
 		expect(found('a1 b2', '^$^#')).toEqual(['a1', 'b2']);

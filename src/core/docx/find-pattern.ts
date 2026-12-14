@@ -2,7 +2,12 @@
 // paragraph mark as `\r` and every break or object as the codes in find-syntax.ts; this module
 // only matches strings, so the UI maps each match back to document positions.
 import type { FindFormatCriteria } from './find-format-criteria';
-import { escapeFindChar, findCodeSource, FindPatternError } from './find-syntax';
+import {
+	escapeFindChar,
+	findCodeSource,
+	FindPatternError,
+	normalizeFindTabCode,
+} from './find-syntax';
 import { wildcardSource } from './find-wildcards';
 
 /** The Find options of the dialog's More >> section. */
@@ -56,9 +61,10 @@ function literalAtoms(query: string): Atom[] {
 		const char = String.fromCodePoint(query.codePointAt(index) ?? 0);
 		index += char.length;
 		if (char === '^') {
-			const code = String.fromCodePoint(query.codePointAt(index) ?? 0);
+			const rawCode = String.fromCodePoint(query.codePointAt(index) ?? 0);
 			if (!query.charAt(index)) throw new FindPatternError('The search code ^ ends the pattern');
-			index += code.length;
+			index += rawCode.length;
+			const code = normalizeFindTabCode(rawCode, query.charAt(index));
 			if (code === 'w') {
 				atoms.push({ source: WORD_WHITE_SPACE, space: 'run' });
 			} else {

@@ -41,6 +41,11 @@ const FIND_CODE_SOURCE: Readonly<Record<string, string>> = {
 	$: '\\p{L}',
 };
 
+/** Word spells Tab as ^t or ^9. A following digit means a longer, unsupported numeric code. */
+export function normalizeFindTabCode(code: string, following: string): string {
+	return code === '9' && !/^[0-9]$/u.test(following) ? 't' : code;
+}
+
 /** The regular-expression source a Find code matches; `code` is the character after `^`. */
 export function findCodeSource(code: string): string {
 	if (code === 'w') throw new FindPatternError('^w is not available with Use wildcards');
