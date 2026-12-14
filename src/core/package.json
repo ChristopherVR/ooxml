@@ -441,9 +441,9 @@
 	},
 	"dependencies": {
 		"@xmldom/xmldom": "^0.9.12",
-		"emf-converter": "^5.0.9",
+		"emf-converter": "^5.0.15",
 		"fast-xml-parser": "^5.12.1",
-		"fflate": "^0.8.3",
+		"fflate": "^0.8.4",
 		"jpeg-js": "0.4.4",
 		"jszip": "^3.10.2",
 		"lib0": "^0.2.120",
