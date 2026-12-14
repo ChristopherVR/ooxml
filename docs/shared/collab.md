@@ -60,6 +60,43 @@ import {
 
 `packageAdapter({ name?, maxBytes? })` is a ready-made `DocumentAdapter<{ bytes, revision }>` that shares the whole saved package (VSDX, DOCX, PPTX, XLSX). It is the fallback for products whose edits produce a new package and have no mergeable mapping (Excel and Visio have their own adapters, below). It never merges: the last package written wins, and packages above `maxBytes` (32 MiB by default) are refused.
 
+## Immutable base and edit-only room (`openBaseOverlay`)
+
+For a host that already distributes an immutable base, keep the full document local and send
+only subsequent changes. Supply the **same Yjs V1 seed bytes** to every participant. Two
+independently imported documents with identical visible text but different item IDs are not
+interchangeable. Pin the base and codec version for the lifetime of the room.
+
+```ts
+import { openBaseOverlay } from 'ooxml-core/collab';
+
+const overlay = openBaseOverlay({
+	room, // dedicated provider Y.Doc, synchronized before join
+	baseId,
+	base, // immutable package ID and full Yjs update, supplied out of band
+	initialize: provisioning, // true once, exclusively, before admitting other peers
+	onError: stopEditingAndOfferRecovery,
+});
+// Use overlay.doc with the editor. Persist room, not overlay.doc.
+// After the last save and when no editor uses the document:
+overlay.destroy(); // the host still owns the provider and room
+```
+
+The room holds a base fingerprint and an append-only array of binary updates. The nested
+updates may reference base items that a storage server never received. Do not feed those
+updates directly to an empty server document. Do not mix overlay rooms and ordinary rooms.
+The server can merge the envelope but cannot inspect the editor state without the base.
+
+Opening fails synchronously on a missing or mismatched base or invalid history. A live
+failure detaches both directions, sets `overlay.error` and calls `onError`. Do not mark the
+local edit saved; the local document remains available until `destroy()`. `maxBytes` bounds
+the cumulative edit payload (default 32 MiB), not envelope overhead, the base, or provider
+messages. The local base must independently fit the 32 MiB `MAX_UPDATE_BYTES` limit.
+Enforce transport and storage budgets separately. An overlay saves initial sync
+bytes, not local memory. Each edit adds history, including subsequently deleted content.
+Retain the base for recovery and coordinate a new base and room before the budget is reached.
+Never truncate a live history, or replace its base with a later export.
+
 ## Update limits (`scanUpdate`)
 
 Yjs allocates one object per struct, per delete range and per object, array or byte array inside a JSON or `any` content while it decodes an update. A struct can be two bytes long, so a byte limit alone let a 32 MiB frame allocate about 16.8 million objects, enough to exhaust a 1 GiB heap. `scanUpdate(update, limits)` walks the v1 encoding with a cursor, allocates nothing in proportion to the update, and refuses one over budget before any of it is decoded. Primitive values are not counted: each takes at least a byte of the update and allocates little more. `validateUpdate` and `applyUpdateSafe` run it first, so `transportProvider` (WebSocket, BroadcastChannel and memory transports) and the Teams server check every inbound update; `guardProviderUpdates(provider)` does the same for a y-websocket `WebsocketProvider`, which applies sync messages itself (PowerPoint's websocket transport and `adaptYjsProvider` call it).
