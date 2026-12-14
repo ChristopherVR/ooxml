@@ -220,7 +220,10 @@ export function parsePageMessage(data: unknown): VbaPageMessage {
 						? undefined
 						: list(m.events, 'Host events', 16).map((item) => {
 								const e = record(item, 'A host event');
+								const modal = flag(e.modal, 'Modal form');
+								if (modal && e.event !== 'Activate') fail('Expected a UserForm activation.');
 								return {
+									...(modal ? { modal: true as const } : {}),
 									module: identifier(e.module, 'A module name', meter),
 									event: identifier(e.event, 'An event name', meter),
 									args: checkWireValues(e.args, meter),
@@ -285,6 +288,7 @@ export function parseWorkerMessage(data: unknown): VbaWorkerMessage {
 		case 'loaded':
 			return {
 				type: 'loaded',
+				...(flag(m.modal, 'Modal forms') ? { modal: true as const } : {}),
 				id: counter(m.id, 'id'),
 				diagnostics: list(m.diagnostics, 'Diagnostics').map((value): VbaRunDiagnostic => {
 					const d = record(value, 'A diagnostic');
@@ -343,6 +347,13 @@ export function parseWorkerMessage(data: unknown): VbaWorkerMessage {
 		}
 		case 'ui': {
 			const call = counter(m.call, 'call');
+			if (m.kind === 'form')
+				return {
+					type: 'ui',
+					call,
+					kind: 'form',
+					module: identifier(m.module, 'A form module', meter),
+				};
 			const prompt = meter.text(m.prompt, 'A prompt', MAX_TEXT);
 			const title = meter.text(m.title, 'A title', 1024);
 			if (m.kind === 'msgbox')

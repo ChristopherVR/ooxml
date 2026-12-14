@@ -8,6 +8,7 @@ import {
 	type VbaUserFormControl,
 } from './form-controls';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
+import { ModalForm } from './modal-form';
 import { officeIndex, officeText } from './office';
 import type { VbaHostMember, VbaRunModule, VbaRunResult } from './protocol';
 import type { VbaLoadResult, VbaRunner } from './runner';
@@ -19,14 +20,17 @@ export interface VbaUserFormState {
 	readonly name: string;
 	readonly caption: string;
 	readonly visible: boolean;
+	readonly modal: boolean;
 	readonly enabled: boolean;
 	readonly controls: readonly Required<VbaUserFormControl>[];
 }
 
 export interface VbaUserFormOptions {
 	readonly caption?: string;
-	/** Set false only for a modeless design. Modal display is unsupported. */
+	/** Set false for a modeless design. */
 	readonly showModal?: boolean;
+	/** Permit modal Show on Workers with continuation support. The UI must drive click/input while run is pending. */
+	readonly allowModal?: boolean;
 	readonly controls: readonly VbaUserFormControl[];
 	/** Render the supplied text as plain text. Called on Show, Hide and visible changes. */
 	readonly onChange: (state: VbaUserFormState) => void;
@@ -54,7 +58,7 @@ const members: VbaHostMember[] = [
 ];
 
 /**
- * Bind the host's modeless form design without touching the stored source.
+ * Bind the host's form design without touching the stored source.
  * After consent, load the returned module in place of the form module:
  *
  *     const form = bindVbaUserForm(objects, source, options);
@@ -62,9 +66,8 @@ const members: VbaHostMember[] = [
  *       modules: [main, form.module], documentObjects: [form.documentObject],
  *     });
  *     const ready = await form.initialize(runner, loaded);
+ *     // Wire input and click to UI actions before starting a modal macro.
  *     if (ready.ok) await runner.run('Main.OpenForm');
- *     // From a user action on a visible button:
- *     await form.click('SaveButton');
  *
  * Dispose the binding when closing, resetting or replacing the project.
  */
@@ -85,39 +88,43 @@ export function bindVbaUserForms(
 	const names = new Set<string>();
 	const all = new Map<string, string>();
 	let count = 0;
-	const prepared = forms.map(({ module, controls, caption, showModal = true, onChange }) => {
-		if (
-			module.kind !== 'form' ||
-			!VBA_NAME.test(module.name) ||
-			names.has(module.name.toLowerCase()) ||
-			module.source.length > DEFAULT_VBA_MODEL_LIMITS.maxModuleChars
-		)
-			throw new VbaProtocolError('Expected a unique form module within source limits.');
-		names.add(module.name.toLowerCase());
-		count += controls.length;
-		if (count > 512) throw new VbaProtocolError('At most 512 controls per project.');
-		const items = validateControls(controls, members);
-		for (const item of items) all.set(item.name.toLowerCase(), item.name);
-		return {
-			module: { ...module, kind: 'document' as const },
-			caption: formString(caption ?? module.name, 255),
-			items,
-			showModal,
-			onChange,
-		};
-	});
+	const prepared = forms.map(
+		({ module, controls, caption, showModal = true, allowModal = false, onChange }) => {
+			if (
+				module.kind !== 'form' ||
+				!VBA_NAME.test(module.name) ||
+				names.has(module.name.toLowerCase()) ||
+				module.source.length > DEFAULT_VBA_MODEL_LIMITS.maxModuleChars
+			)
+				throw new VbaProtocolError('Expected a unique form module within source limits.');
+			names.add(module.name.toLowerCase());
+			count += controls.length;
+			if (count > 512) throw new VbaProtocolError('At most 512 controls per project.');
+			const items = validateControls(controls, members);
+			for (const item of items) all.set(item.name.toLowerCase(), item.name);
+			return {
+				module: { ...module, kind: 'document' as const },
+				caption: formString(caption ?? module.name, 255),
+				items,
+				allowModal,
+				showModal,
+				onChange,
+			};
+		},
+	);
 	objects.defineEnum({ vbModal: 1, vbModeless: 0 });
 	defineControls(objects);
 	objects.defineClass({
 		name: 'UserForm',
 		members: [...members, ...[...all.values()].map((name) => ({ name, get: true, params: [] }))],
 	});
-	return prepared.map(({ module, caption, items, showModal, onChange }) => {
+	return prepared.map(({ module, caption, items, showModal, allowModal, onChange }) => {
 		const { name } = module;
 		let visible = false,
 			enabled = true,
 			disposed = false,
 			pending = false;
+		let dialog: ModalForm | undefined;
 		let runner: VbaRunner | undefined;
 		let program: VbaLoadResult | undefined;
 		const current = () => !!program && !!runner?.isLoaded(program);
@@ -126,17 +133,18 @@ export function bindVbaUserForms(
 			name,
 			caption,
 			visible,
+			modal: visible && !!dialog,
 			enabled,
 			controls: items.map((c) => ({ ...c })),
 		});
 		const notify = () => {
-			if (visible && !disposed && current()) onChange(snapshot());
+			if (visible && !disposed && current() && (!dialog || dialog.shown)) onChange(snapshot());
 		};
 		const display = (next: boolean) => {
 			if (next && (!current() || disposed)) throw new VbaHostError(91);
 			if (visible === next) return;
 			visible = next;
-			onChange(snapshot());
+			if (!dialog || dialog.shown) onChange(snapshot());
 			if (!disposed && current())
 				objects.notify(
 					() => form,
@@ -170,7 +178,7 @@ export function bindVbaUserForms(
 				else enabled = formFlag(value);
 				notify();
 			},
-			call(member, [modal]) {
+			call(member, [modal], signal) {
 				if (member === 'Show') {
 					const mode =
 						!modal || modal.t === 'missing'
@@ -178,7 +186,28 @@ export function bindVbaUserForms(
 							: modal.t === 'boolean'
 								? Number(modal.v)
 								: officeIndex(modal);
-					if (mode === 1) throw new VbaHostError(445, 'Modal UserForms are not supported.');
+					if (mode === 1) {
+						if (!allowModal) throw new VbaHostError(445, 'Modal UserForms are disabled.');
+						if (!runner || !current() || disposed) throw new VbaHostError(91);
+						if (visible || dialog || pending) throw new VbaHostError(400);
+						const session = new ModalForm(
+							name,
+							() => visible,
+							notify,
+							() => {
+								const shown = dialog?.shown;
+								dialog = undefined;
+								if (!visible) return;
+								visible = false;
+								if (shown) onChange(snapshot());
+							},
+						);
+						runner.showModal(session, form, signal);
+						dialog = session;
+						visible = true;
+						return undefined;
+					}
+					if (dialog) throw new VbaHostError(400);
 					if (mode !== 0) throw new VbaHostError(5);
 				}
 				display(member === 'Show');
@@ -188,7 +217,7 @@ export function bindVbaUserForms(
 		const live = () => {
 			if (disposed || !form.id || !objects.has(form.id) || (runner && !current()))
 				throw new VbaHostError(424);
-			if (pending || runner?.busy) throw new VbaHostError(5);
+			if (pending || (runner?.busy && !dialog?.waiting)) throw new VbaHostError(5);
 		};
 		const event = async (
 			control: string,
@@ -215,9 +244,10 @@ export function bindVbaUserForms(
 					notify();
 				}
 				const procedure = item.name + '_' + type;
-				if (!current() || disposed) throw new VbaHostError(424);
+				if (!current() || disposed || !visible) throw new VbaHostError(424);
 				if (!handlers.has(procedure.toLowerCase()))
 					return { ok: true, status: 'completed', steps: 0 };
+				if (dialog) return await dialog.action(procedure);
 				return await runner.run(name + '.' + procedure);
 			} finally {
 				pending = false;
@@ -250,6 +280,7 @@ export function bindVbaUserForms(
 			click: (name) => event(name, 'Click'),
 			dispose() {
 				disposed = true;
+				if (dialog) runner?.cancel();
 				display(false);
 				runner = undefined;
 				program = undefined;

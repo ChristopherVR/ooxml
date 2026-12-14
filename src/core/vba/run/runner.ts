@@ -8,6 +8,7 @@
  */
 import { Deadline, SYSTEM_TIMERS, type VbaTimers } from './deadline';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
+import type { ModalForm } from './modal-form';
 import {
 	DEFAULT_VBA_RUN_LIMITS,
 	VBA_RUN_PROTOCOL,
@@ -79,6 +80,8 @@ export interface VbaRunProgram {
 }
 
 export interface VbaLoadResult {
+	/** Whether the interpreter can suspend Show while running form handlers. */
+	readonly modal?: true;
 	readonly diagnostics: readonly VbaRunDiagnostic[];
 	readonly procedures: readonly VbaRunProcedure[];
 }
@@ -102,6 +105,7 @@ export class VbaRunner {
 	#program: VbaLoadRequest | undefined;
 	#loaded: VbaLoadResult | undefined;
 	#loadsPending = 0;
+	#modal: ModalForm | undefined;
 	#queue: Promise<unknown> = Promise.resolve();
 	#next = 1;
 	readonly #pending = new Map<
@@ -156,6 +160,7 @@ export class VbaRunner {
 			limits: this.limits,
 		};
 		this.#loadsPending++;
+		if (this.#modal) this.cancel();
 		return this.#serial(async () => {
 			this.#program = request;
 			this.#loaded = undefined;
@@ -203,8 +208,43 @@ export class VbaRunner {
 		);
 	}
 
+	/** Only a Show dispatched in this run may open a modal dialog. */
+	showModal(form: ModalForm, owner: VbaWireObject, signal?: AbortSignal): void {
+		if (
+			!this.#options.objects ||
+			!this.#loaded?.modal ||
+			signal !== this.#runEnded.signal ||
+			signal.aborted ||
+			!this.#running ||
+			!this.#answering
+		)
+			throw new VbaHostError(445);
+		if (
+			!this.#program?.documentObjects.some(
+				(d) =>
+					d.module === form.module && d.object.id === owner.id && d.object.class === 'UserForm',
+			)
+		)
+			throw new VbaHostError(424);
+		if (this.#modal) throw new VbaHostError(400);
+		this.#options.objects.activateModal(form.module);
+		this.#modal = form;
+	}
+
+	#finishModal(result: VbaRunResult): void {
+		const form = this.#modal;
+		this.#modal = undefined;
+		// A renderer failure while dismissing a cancelled dialog must not block teardown.
+		try {
+			form?.finish(result);
+		} catch {
+			// The run has already ended.
+		}
+	}
+
 	/** The VBA editor's Reset: module variables start over. */
 	reset(): Promise<void> {
+		if (this.#modal) this.cancel();
 		return this.#serial(async () => {
 			if (this.#channel && this.#loaded) await this.#timed({ type: 'reset', id: this.#next++ });
 		});
@@ -220,6 +260,7 @@ export class VbaRunner {
 			this.limits.graceMillis,
 			'The macro did not stop when asked, so it was stopped.',
 		);
+		this.#finishModal({ status: 'cancel', ok: false });
 	}
 
 	/** Stops the Worker and refuses further runs. */
@@ -267,7 +308,11 @@ export class VbaRunner {
 		const answer = await this.#timed({ type: 'load', id: this.#next++, ...this.#program });
 		if (answer.type !== 'loaded')
 			throw new StoppedError(answer.result.message ?? 'The program did not load.');
-		this.#loaded = { diagnostics: answer.diagnostics, procedures: answer.procedures };
+		this.#loaded = {
+			...(answer.modal ? { modal: true as const } : {}),
+			diagnostics: answer.diagnostics,
+			procedures: answer.procedures,
+		};
 		this.#options.objects?.watch(this.#program.documentObjects, answer.procedures);
 		return this.#loaded;
 	}
@@ -349,6 +394,7 @@ export class VbaRunner {
 				const pending = this.#pending.get(message.id);
 				if (pending) {
 					this.#running = false;
+					if (message.type === 'result') this.#finishModal(message.result);
 					pending.resolve(message);
 				}
 				return;
@@ -389,6 +435,14 @@ export class VbaRunner {
 		const resume = this.#deadline.pause();
 		try {
 			await this.#answer(channel, call, async (): Promise<VbaWireValue> => {
+				if (request.kind === 'form') {
+					const form = this.#modal;
+					if (!form || form.module !== request.module) throw new VbaHostError(445);
+					const answer = await form.next();
+					if (answer.t === 'empty' && form === this.#modal)
+						this.#finishModal({ status: 'completed', ok: true });
+					return answer;
+				}
 				const ui = this.#options.ui;
 				if (!ui) throw new VbaHostError(445, 'MsgBox and InputBox are not available here.');
 				if (request.kind === 'msgbox') {
@@ -470,6 +524,7 @@ export class VbaRunner {
 		this.#channel = undefined;
 		this.#loaded = undefined;
 		this.#runEnded.abort();
+		this.#finishModal({ status: 'stopped', ok: false, message: reason });
 		const error = new StoppedError(reason);
 		this.#ready?.reject(error);
 		this.#ready = undefined;

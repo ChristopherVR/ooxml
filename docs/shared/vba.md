@@ -286,7 +286,7 @@ The interpreter with `takeHostEvents` runs handlers before the next statement. W
 the pinned 0.2.44 interpreter, the worker dispatches queued events after the calling
 procedure succeeds. A handler can then see later edits from that procedure.
 
-### Modeless forms for embedding applications
+### Forms for embedding applications
 
 After consent, use `bindVbaUserForm(objects, module, options)` for a form module
 or `bindVbaUserForms` for several forms. Supply a list of named `TextBox`, `Label`,
@@ -298,8 +298,15 @@ Use `Show vbModeless`, or specify `showModal: false` for a modeless design. The
 host delivers Initialize, Activate and Deactivate and can call `form.input(name, text)`
 or `form.click(name)` to dispatch Change and Click from visible, enabled controls.
 Dispose the binding on reset, replacement or close. The host supplies the design and UI.
-The built-in editor does not import MSForms layouts or render forms. Modal display raises
-error 445.
+The built-in editor does not import MSForms layouts or render forms.
+
+For modal interaction the host must set `allowModal: true` when binding the form
+and use a worker with `loaded.modal === true`. Older interpreters, including the
+current 0.2.44 dependency, raise error 445. Connect the UI controls to `form.input`
+and `form.click` before awaiting the run. With `Show vbModal` the caller waits
+while the user edits the form. A control handler can call `Me.Hide` to let the
+caller continue. Only one modal form can be open at a time. Its events share the
+caller's statement limits and wall deadline. Cancelling the run dismisses the form.
 
 ### LibreOffice Calc, Writer and Impress modules
 

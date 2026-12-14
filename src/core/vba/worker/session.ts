@@ -18,7 +18,7 @@ import {
 	type VbaWorkerMessage,
 } from '../run/protocol';
 import { parsePageMessage } from '../run/validate';
-import type { VbaWireValue } from '../run/wire';
+import { VBA_NAME, type VbaWireValue } from '../run/wire';
 import { immediateModule } from './immediate';
 import { immediateState, liveImmediateCall, type ImmediateState } from './immediate-state';
 import { ProxyTable } from './proxies';
@@ -38,6 +38,14 @@ interface Loaded {
 	readonly program: VbaProgram;
 	readonly objects: ProxyTable;
 	readonly state?: ImmediateState;
+}
+
+interface ControlEvent {
+	readonly module: string;
+	readonly event: string;
+	readonly prefix: string;
+	readonly args: [];
+	readonly next: () => Promise<ControlEvent | undefined>;
 }
 
 class WorkerSession {
@@ -135,6 +143,10 @@ class WorkerSession {
 		this.#post({
 			type: 'loaded',
 			id,
+			...('supportsHostEventContinuation' in program &&
+			program.supportsHostEventContinuation === true
+				? { modal: true as const }
+				: {}),
 			diagnostics: program.diagnostics.map((d) => ({
 				module: d.module,
 				message: d.message.slice(0, MAX_TEXT),
@@ -188,6 +200,7 @@ class WorkerSession {
 		const notifications = {
 			takeHostEvents: () =>
 				this.#events.splice(0).map((e) => ({
+					...(e.modal ? { next: this.#formEvents(request, e.module) } : {}),
 					module: e.module,
 					event: e.event,
 					args: e.args.map((a) => toValue(a, objects)),
@@ -230,6 +243,25 @@ class WorkerSession {
 			isCancelled: () => this.#cancelled || this.#computeOver(),
 			yieldMillis: 50,
 		});
+	}
+
+	/** Only a bound UserForm can request actions, and only named control events are valid. */
+	#formEvents(request: VbaLoadRequest, module: string): ControlEvent['next'] {
+		const owner = request.documentObjects.find((d) => d.module === module);
+		if (!owner?.object.id || owner.object.class !== 'UserForm') throw new VbaRuntimeError(445);
+		const members = request.classes.find((c) => c.name === 'UserForm')?.members;
+		const next = async (): Promise<ControlEvent | undefined> => {
+			const value = await this.#ui({ kind: 'form', module });
+			if (value?.t === 'empty') return undefined;
+			const match = value?.t === 'string' && /^(.{1,40})_(Click|Change)$/.exec(value.v);
+			if (!match || !VBA_NAME.test(match[1]!)) throw new VbaRuntimeError(445);
+			const prefix = match[1]!;
+			if (!members?.some((m) => m.get && m.name.toLowerCase() === prefix.toLowerCase()))
+				throw new VbaRuntimeError(438);
+			if (++this.#eventCount > 4096) throw new VbaAbort('limit', 'Too many document events.');
+			return { module, event: match[2]!, prefix, args: [], next };
+		};
+		return next;
 	}
 
 	/** Compute time of the run in progress (waits for the user excluded) is past `maxMillis`. */

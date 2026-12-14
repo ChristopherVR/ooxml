@@ -296,8 +296,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       synchronous delivery with the published interpreter remain open. Wider object model
       coverage and native comparisons remain open
       ([VBA](../shared/vba.md)).
-- [ ] **P2** Hosts can bind a modeless UserForm and supply controls to the runner.
-      Importing embedded designs, modal interaction, editor rendering and a designer remain open.
+- [ ] **P2** Hosts can supply UserForm controls to the runner. Modal interaction requires
+      interpreter continuation support. The pinned version supports modeless forms.
+      Importing embedded designs, editor rendering and a designer remain open.
 - [ ] **P2** Hosts can load an explicitly named VBA-compatible Basic module from ODS, ODT
       or ODP and run selected Calc, Writer and Impress operations. Wider Basic and UNO support,
       preservation of script libraries on ODS export and editor integration remain open.

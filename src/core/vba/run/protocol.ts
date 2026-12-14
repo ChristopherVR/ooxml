@@ -48,7 +48,7 @@ export interface VbaRunLimits {
 	readonly maxSteps: number;
 	/**
 	 * Time a run may compute, in milliseconds, not counting time waiting for the user in MsgBox
-	 * or InputBox (30 s). The page stops the Worker when it is passed by `graceMillis`.
+	 * or InputBox or a modal form (30 s). The page stops the Worker when it is passed by `graceMillis`.
 	 */
 	readonly maxMillis: number;
 	/** Wall-clock time a run may take, waits for the user included (30 min). */
@@ -119,6 +119,8 @@ export type VbaPageMessage =
 
 /** A document event raised by a successful host operation. */
 export interface VbaHostEvent {
+	/** A UserForm activation with a continuation for the modal Show statement. */
+	readonly modal?: true;
 	readonly module: string;
 	readonly event: string;
 	readonly args: readonly VbaWireValue[];
@@ -190,6 +192,7 @@ export interface VbaHostRequest {
 }
 
 export type VbaUiRequest =
+	| { readonly kind: 'form'; readonly module: string }
 	| {
 			readonly kind: 'msgbox';
 			readonly prompt: string;
@@ -207,6 +210,7 @@ export type VbaWorkerMessage =
 	| { readonly type: 'ready'; readonly protocol: number }
 	| {
 			readonly type: 'loaded';
+			readonly modal?: true;
 			readonly id: number;
 			readonly diagnostics: readonly VbaRunDiagnostic[];
 			readonly procedures: readonly VbaRunProcedure[];

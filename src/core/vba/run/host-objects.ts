@@ -82,6 +82,12 @@ export class VbaHostObjects {
 		this.#events.push({ module, event, args: args() });
 	}
 
+	/** The Worker must wait even if this form has no UserForm_Activate procedure. */
+	activateModal(module: string): void {
+		if (this.#events.length >= 16) throw new VbaHostError(7);
+		this.#events.push({ module, event: 'Activate', args: [], modal: true });
+	}
+
 	takeEvents(): VbaHostEvent[] {
 		const events = this.#events;
 		this.#events = [];
