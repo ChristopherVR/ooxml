@@ -5,7 +5,12 @@ import {
 	wordOfficeVerticalMetrics,
 	type VerticalMetrics,
 } from '../../text/font-metrics/vertical-metrics';
-import { familyKeys, wordDefaultFaces, wordNamedDefaultFaces } from '../word-default-faces';
+import {
+	familyKeys,
+	isWordDefaultFaceList,
+	wordDefaultFaces,
+	wordNamedDefaultFaces,
+} from '../word-default-faces';
 
 /**
  * Word's pagination policy uses metric-compatible substitutes from shared text. A font Word
@@ -15,7 +20,16 @@ import { familyKeys, wordDefaultFaces, wordNamedDefaultFaces } from '../word-def
  */
 export function cssFontStack(family: string | undefined, fallback?: FontFallback): string {
 	const name = family?.trim() || DEFAULT_FONT_FAMILY;
-	return metricFontFamily(name, fallback, wordDefaultFaces(familyKeys(name, fallback), fallback));
+	const keys = familyKeys(name, fallback);
+	const faces = wordDefaultFaces(keys, fallback);
+	// A font of the Windows and Office table is one Word has (Arial Rounded MT Bold, which Office
+	// installs): Word draws it, and wordFaceVerticalMetrics lays it out on its own metrics, so a
+	// browser without it measures the generic family rather than Word's face for a missing font.
+	const has =
+		isWordDefaultFaceList(faces) &&
+		!wordNamedDefaultFaces(keys) &&
+		!!wordOfficeVerticalMetrics(name);
+	return metricFontFamily(name, fallback, has ? undefined : faces);
 }
 
 /**

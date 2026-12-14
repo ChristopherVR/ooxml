@@ -158,3 +158,15 @@ describe('cssFontStack for a font Word neither has nor knows', () => {
 		);
 	});
 });
+
+describe('cssFontStack for a font Word has but the browser may lack', () => {
+	it('keeps the generic family for a font of the Windows and Office table', () => {
+		// Office installs Arial Rounded MT Bold and Word draws it: a browser without it measures the
+		// generic family, not Word's face for a missing font (a flyer set in it ran onto 2 pages).
+		const stack = cssFontStack('Arial Rounded MT Bold', { familyClass: 'swiss' });
+		expect(stack).not.toContain('Calibri');
+		expect(stack.startsWith('"Arial Rounded MT Bold"')).toBe(true);
+		// A missing font outside the table still takes Word's default face.
+		expect(cssFontStack('Marianne', { familyClass: 'swiss' })).toContain('"Calibri"');
+	});
+});

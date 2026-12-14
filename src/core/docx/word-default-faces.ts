@@ -146,6 +146,10 @@ export function wordDefaultFaces(names: readonly string[], fallback?: FontFallba
 	return !fallback || fallback.familyClass === 'roman' ? WORD_DEFAULT_SERIF : WORD_DEFAULT_SANS;
 }
 
+/** Whether `faces` are Word's default faces for a font it lacks, rather than an alias's faces. */
+export const isWordDefaultFaceList = (faces: readonly string[] | undefined): boolean =>
+	faces === WORD_DEFAULT_SERIF || faces === WORD_DEFAULT_SANS;
+
 /**
  * The face Word draws `family` with when it neither has nor knows the font (Cambria or Calibri),
  * or `undefined`: whose missing-glyph box a private-use code is drawn as without that face's file.
