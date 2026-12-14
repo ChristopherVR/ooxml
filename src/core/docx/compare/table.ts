@@ -11,6 +11,7 @@ import {
 	markTableCells,
 } from './table-format';
 import { keptRow } from './kept-row';
+import { columnChange, compareRowCells } from './table-column';
 import { rowSteps, uniqueTextRows, type Row } from './table-rows';
 import { compareStoryTextBoxes } from './text-boxes';
 
@@ -129,8 +130,8 @@ export function insertedTable(table: Table, context: CompareContext): Block[] {
 /**
  * Compares two tables row by row: rows with the same text pair, rows of a changed stretch pair
  * by their words, paired rows compare cell by cell and the rest are tracked row insertions and
- * deletions. When the writer could not save that (a revised table it cannot restructure, or rows
- * of different widths after a column was added or removed), the table is shown replaced.
+ * deletions. A single changed column pairs every row in place. When the writer cannot
+ * save the result, the table is shown replaced.
  */
 export function compareTables(
 	original: Table,
@@ -144,7 +145,10 @@ export function compareTables(
 	const revisedTextRows = compareCellTextBoxes ? uniqueTextRows(revised) : [];
 	const rows: Row[] = [];
 	const properties: TableRowProperties[] = [];
-	const steps = rowSteps(original, revised, context.granularity);
+	const column = columnChange(original, revised, context);
+	const steps = column
+		? original.rows.map((_, i) => ({ kind: 'pair' as const, a: i, b: i }))
+		: rowSteps(original, revised, context.granularity);
 	if (steps.some((step) => step.kind === 'remerge')) return replaced(original, revised, context);
 	for (const step of steps) {
 		if (step.kind === 'remerge') continue;
@@ -154,8 +158,7 @@ export function compareTables(
 			const compareCellStories =
 				step.a === step.b && stableText && stableText === revisedTextRows[step.b];
 			rows.push(
-				revised.rows[step.b]!.map((cell, index) => {
-					const before = a[index]!;
+				compareRowCells(a, revised.rows[step.b]!, column, context, (before, cell) => {
 					const formatRevision = compareCellFormat(before, cell, context);
 					const boxes = compareCellStories
 						? compareStoryTextBoxes(before.paragraphs, cell.paragraphs, context, compareStory)

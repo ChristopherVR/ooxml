@@ -29,6 +29,8 @@ export interface Exclusion {
 	anchorFloatIndex?: number;
 	/** `wrapText="bothSides"`: text fills both sides of the picture on the same line. */
 	bothSides?: boolean;
+	/** Only this side of the picture may contain text, even when it is narrower. */
+	textSide?: 'left' | 'right';
 	/** Minimum side space (px) required to place lines beside this exclusion; defaults to 48 px (36 pt). */
 	minSideWidthPx?: number;
 	/** True when this exclusion comes from a floating table (`w:tblpPr`). */
@@ -115,6 +117,9 @@ export function floatExclusion(
 		topAndBottom: float.wrap === 'topAndBottom',
 		...(anchorParagraphId !== undefined && { anchorParagraphId }),
 		...(float.wrapText === 'bothSides' ? { bothSides: true } : {}),
+		...(float.wrapText === 'left' || float.wrapText === 'right'
+			? { textSide: float.wrapText }
+			: {}),
 		...(vertices && { contour: { vertices, left, right } }),
 	};
 }
@@ -332,6 +337,7 @@ function sameExclusionList(
 			x.textBoxWrapPadding?.top !== y.textBoxWrapPadding?.top ||
 			x.textBoxWrapPadding?.bottom !== y.textBoxWrapPadding?.bottom ||
 			!sameContour(x.contour, y.contour) ||
+			x.textSide !== y.textSide ||
 			Boolean(x.bothSides) !== Boolean(y.bothSides)
 		)
 			return false;
@@ -462,10 +468,23 @@ export function firstChangedExclusionPage(
 	return earliest;
 }
 
+// A blocked side contributes no room, even if it is the wider side of the object.
+export function wrapSideWidths(
+	side: string | undefined,
+	start: number,
+	end: number,
+	columnWidthPx: number,
+) {
+	return {
+		left: side === 'right' ? 0 : Math.max(0, start),
+		right: side === 'left' ? 0 : Math.max(0, columnWidthPx - end),
+	};
+}
+
 /**
  * Line boxes for a paragraph whose first line starts at `topPx` (page coordinates) in a column
- * spanning `columnLeftPx`..`columnLeftPx + columnWidthPx`: lines beside a picture use the wider
- * side of it (Word's "largest side"), and lines that cannot fit beside it move below it.
+ * spanning `columnLeftPx`..`columnLeftPx + columnWidthPx`. Use the wider side by default.
+ * A line with no room on an allowed side moves down until it fits.
  */
 export function lineBoxesFor(
 	exclusions: readonly Exclusion[],
@@ -487,6 +506,7 @@ export function lineBoxesFor(
 		let gapBeforePx = 0;
 		let closestBottomPx = Infinity;
 		let minimumSidePx = 0;
+		let restrictedSide = false;
 		let overlappingTables = 0;
 		let overlappingTextBoxes = 0;
 		let pageSpanningWrap = false;
@@ -510,8 +530,8 @@ export function lineBoxesFor(
 				exclusion.yPx + exclusion.heightPx >= track.bottomPx
 			)
 				pageSpanningWrap = true;
-			const left = Math.max(0, start);
-			const right = Math.max(0, columnWidthPx - end);
+			const { left, right } = wrapSideWidths(exclusion.textSide, start, end, columnWidthPx);
+			if (exclusion.textSide) restrictedSide = true;
 			const minSide =
 				exclusion.minSideWidthPx ?? (markOnly ? MARK_MIN_SIDE_WIDTH_PX : MIN_SIDE_WIDTH_PX);
 			closestBottomPx = Math.min(closestBottomPx, exclusion.yPx + exclusion.heightPx);
@@ -542,9 +562,13 @@ export function lineBoxesFor(
 				const gap =
 					exclusion.contour && !exclusion.topAndBottom && stepPx
 						? contourStepGap(exclusion.contour, top, heightPx, stepPx, (band) => {
-								const sideLeft = Math.max(0, band.start - columnLeftPx);
-								const sideRight = Math.max(0, columnWidthPx - (band.end - columnLeftPx));
-								return Math.max(sideLeft, sideRight) + 1e-6 < minSide;
+								const room = wrapSideWidths(
+									exclusion.textSide,
+									band.start - columnLeftPx,
+									band.end - columnLeftPx,
+									columnWidthPx,
+								);
+								return Math.max(room.left, room.right) + 1e-6 < minSide;
 							})
 						: exclusion.yPx +
 							exclusion.heightPx -
@@ -581,10 +605,10 @@ export function lineBoxesFor(
 					rightInsetPx = Math.max(rightInsetPx, columnWidthPx - start);
 				else leftInsetPx = Math.max(leftInsetPx, end);
 			}
-		// Adjacent floating tables can leave a shared gap too narrow for text. Retry at the next
+		// Adjacent tables or one-sided wraps can leave too little space. Retry at the next
 		// lower edge so the shorter table can clear before the taller one.
 		if (
-			overlappingTables > 1 &&
+			(overlappingTables > 1 || restrictedSide) &&
 			!gapBeforePx &&
 			leftInsetPx &&
 			rightInsetPx &&

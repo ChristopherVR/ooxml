@@ -4,7 +4,7 @@ import { cellSourceBlocks } from '../cell-blocks';
 import type { Block, DocumentModel, Table } from '../model';
 import { loadDocx } from '../parse';
 import { acceptAllRevisions, listRevisions, rejectAllRevisions } from '../revision-commands';
-import { COMPARE_OPTIONS, docx, p, texts } from '../test-support/compare-docs';
+import { COMPARE_OPTIONS, docx, p, tbl, texts } from '../test-support/compare-docs';
 import { compareDocuments } from './compare';
 
 const cell = (inner: string, tcPr = '') =>
@@ -66,6 +66,27 @@ const summary = (model: DocumentModel) => {
 };
 
 describe('compareDocuments nested tables', () => {
+	it('resolves a column change inside a nested table', async () => {
+		const narrow = await docx(outer(tbl(['A', 'B'])));
+		const wide = await docx(outer(tbl(['A', 'C', 'B'])));
+		for (const [original, revised] of [
+			[narrow, wide],
+			[wide, narrow],
+		] as const) {
+			const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
+			expect(listRevisions(result.model).filter((entry) => entry.cell)).toHaveLength(1);
+			for (const [mode, expected] of [
+				['accept', revised],
+				['reject', original],
+			] as const) {
+				const table = nestedTable(await resolved(result.bytes, mode));
+				const source = nestedTable((await loadDocx(expected)).model);
+				expect(texts([table])).toEqual(texts([source]));
+				expect(table.grid).toEqual(source.grid);
+			}
+		}
+	});
+
 	for (const [name, revised] of [
 		['cell shading', { shading: 'FF0000' }],
 		['run formatting', { bold: true }],

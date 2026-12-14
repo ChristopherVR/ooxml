@@ -339,7 +339,10 @@ again at the paragraph marks that remain, each taking the formatting of the para
 ends it, as in Word. An IF can hold tables in its branches, and fields inside those tables merge
 only when their branch is selected. A field that crosses between stories, never closes or spans
 more than 256 blocks keeps its source result, as do locked fields. A merged text box writes its new
-text into its `w:txbxContent` and drops its VML fallback copy rather than leave it stale;
+text into its `w:txbxContent`. Its VML fallback copy follows when it holds the same story
+(Word gives that copy its own bookmark, paragraph and hyperlink relationship ids, which are kept),
+a fallback without a story is dropped rather than left stale, and a fallback with different
+content stops the save;
 legacy VML-only text boxes (`w:pict` without DrawingML) are kept unmerged. Desktop Word
 compatibility remains open for the full set of regional address and greeting formats,
 printer-specific envelope settings, barcodes, caption picture tokens and the full range of

@@ -43,12 +43,12 @@ describe('compareDocuments with tables', () => {
 		]);
 	});
 
-	it('shows a table with a column added as replaced, so it still saves', async () => {
+	it('replaces the whole table when two identical columns make the change ambiguous', async () => {
 		const result = await roundTrip(
 			p('Kept.') + tbl(['A', 'B']) + p(''),
-			p('Kept.') + tbl(['A', 'B', 'C']) + p(''),
+			p('Kept.') + tbl(['A', 'B', 'B']) + p(''),
 			['Kept.', 'A', 'B', ''],
-			['Kept.', 'A', 'B', 'C', ''],
+			['Kept.', 'A', 'B', 'B', ''],
 		);
 		expect(result.warnings.join(' ')).toContain('deleted and inserted whole');
 	});
@@ -66,6 +66,26 @@ describe('compareDocuments with tables', () => {
 			['Kept.', 'T', ''],
 			['Kept.', 'Added.', 'T', ''],
 		);
+	});
+
+	it('uses the other rows to disambiguate a repeated column heading', async () => {
+		const result = await roundTrip(
+			tbl(['A', 'B'], ['1', '2']),
+			tbl(['A', 'B', 'B'], ['1', '3', '2']),
+			['A', 'B', '1', '2'],
+			['A', 'B', 'B', '1', '3', '2'],
+		);
+		expect(result.summary).toEqual({ insertions: 2, deletions: 0, formatChanges: 1 });
+	});
+
+	it('keeps the replacement when rows disagree on the position of the new column', async () => {
+		const result = await roundTrip(
+			tbl(['A', 'B'], ['1', '2']),
+			tbl(['A', 'B', 'C'], ['1', '3', '2']),
+			['A', 'B', '1', '2'],
+			['A', 'B', 'C', '1', '3', '2'],
+		);
+		expect(result.warnings.join(' ')).toContain('deleted and inserted whole');
 	});
 
 	it('leaves tables with nested tables alone when they did not change', async () => {

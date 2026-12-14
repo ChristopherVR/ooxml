@@ -181,11 +181,15 @@ colour; superscript and subscript runs print at two thirds of their size, raised
 by a fifth of the base size, as Excel's own PDF measures. Wrapped cells break their lines across
 runs at the spaces between words, and each line is aligned on its own. A run with its own
 properties is a complete font, so the cell's underline or theme font does not carry into it.
+Rotated and vertically stacked text keeps its run styles. Stacked text breaks at grapheme
+boundaries, so a combining mark stays with its letter across a run boundary.
+
 Header and footer text uses the Normal style's font, and pictures (`&G`, from the sheet's
-`legacyDrawingHF`) print in their section at the size Excel prints them: 40/39 of the authored
-width and 41/39 of the height on its 600 dpi device. PNG and JPEG pictures are drawn; others
-(EMF, for example) are left out and reported. Rotated and vertical rich text still prints in the cell
-font.
+`legacyDrawingHF`) print in their section with the Excel profile. On Excel's 600 dpi device
+the printed width is 40/39 of the authored width and the height is 41/39 of the authored
+height. A picture immediately after text gains about 0.13 em in width. The exporter draws
+PNG and JPEG pictures and rasterizes supported EMF and WMF pictures. It reports pictures it
+cannot draw. The Calc profile omits header and footer pictures and reports the omission.
 
 Two options stand in for what Excel takes from the machine rather than the file. Without them the
 export assumes en-US and Letter, as before:

@@ -569,10 +569,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       decorations match, and header picture sizes and margin positions match within 0.2 pt. A run
       with its own properties no longer takes the cell's underline or theme font, in the grid
       too.
-- [ ] **P2** Headless worksheet PDF output still prints rotated and vertical rich text in the cell
-      font, does not widen a header picture that follows text (Excel adds about 0.13 em), places
-      wrapped and multi-line cells up to 4 pt from Excel's baselines, and leaves out EMF header
-      pictures, some cell decorations and some drawing effects. Excel printer-dependent
+- [x] **P2** Headless worksheet PDF preserves run styles in rotated and vertical text.
+      Bottom-aligned stacks keep their final baseline when the first glyph changes size, as
+      measured in Excel 16. The Excel print profile also widens pictures after header text by
+      0.13 em and draws supported EMF header pictures (`src/core/xlsx/pdf-export/rich-print.test.ts`).
+- [ ] **P2** Headless worksheet PDF output still places wrapped and multi-line cells up to
+      4 pt from Excel's baselines and leaves out some cell decorations and drawing effects.
+      The Calc print profile omits header and footer pictures. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual
       differences with Excel and Calc still need parity work.
 - [x] **P2** Automatic rows (AutoFit, rows without a saved height on screen and in print) follow
@@ -1897,8 +1900,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       an explicit picture. The shared exporter still uses its built-in defaults for these fields.
 - [x] **P2** Display legacy EQ overstrikes with independently raised and lowered text, preserving
       instruction-run formatting. `tdf66401` matches the native PDF text with Arial Black supplied.
-- [ ] **P2** Legacy EQ arrays, fractions, radicals, nested expressions and other switches still
-      need display support. Overstrikes support left, center and right alignment.
+- [x] **P2** Print Layout and PDF draw legacy EQ fractions, square and indexed roots,
+      centered arrays, default brackets and boxes, including nested combinations. Saving
+      keeps the field instructions. See `src/core/docx/layout/legacy-eq.test.ts` and
+      `src/core/docx/pdf-export/export-pdf.test.ts`.
+- [ ] **P2** Legacy EQ still needs custom array alignment and spacing, other switch options,
+      integrals, nested overstrikes, mixed operand formatting and native layout checks.
 - [ ] **P2** DATE and TIME results name months and weekdays in the result run's `w:lang/@w:val`
       (through styles and document defaults; a month after a day number takes the contextual
       form, measured for Russian in Word 16), and so do the `\@` pictures of CREATEDATE,
@@ -2427,8 +2434,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the bidirectional algorithm, and the Word UI has no right-to-left locale or mirrored chrome.
       Runs inside `w:dir` and `w:bdo` survive load and save; their embedding and override directions
       still need to be applied in Print Layout and PDF export.
-- [ ] **P1** Tight and through wrapping use the object's rectangle, not its wrap polygon, and only
-      the larger side gets text (`layout/floats.ts`).
+- [x] **P1** Tight and Through follow the saved polygon on each line. Square, Tight and Through
+      honour left-only and right-only text even on the narrower side. When the chosen side is
+      blocked, layout retries below the picture or farther down its contour. See
+      `src/core/docx/layout/word-corpus-rules.test.ts` and `tight-contour-steps.test.ts`.
+- [ ] **P2** Multiple pictures with both-sides wrapping on the same line still use the larger
+      side of each picture. A single picture can split a line into two spans (`layout/wrap.ts`).
 - [ ] **P1** Table AutoFit (`layout/table-autofit.ts`) sizes columns from content, preferred cell
       and table widths and merged cells, matching Word 16's saved grids in
       `__fixtures__/table-autofit`; default cell margins resolve through the table, its style chain
@@ -2625,14 +2636,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       coordinates) and move drawings that do not allow overlap as Word does
       (`docx/layout/float-overlap.ts`) (`docx/parse-warnings.ts`; the samples
       `samples/docx/technical-report.docx` and `community-newsletter.docx`).
-- [ ] **P1** A chart in a document cannot be edited (data, type or formatting), and the load note
-      still calls it a labelled placeholder (`docx/parse-warnings.ts`).
 - [x] **P1** Charts in a document are drawn by the shared chart painter in the editor, Print Layout
       and the PDF export, inline and floating, and edited as Excel and PowerPoint edit them: Chart
       Design (Add Chart Element, Quick Layout, Change Colors, Chart Styles, Switch Row/Column,
       Select and Edit Data, Change Chart Type) and the Format pane, each one undo step. A Change
       Colors pick is saved to the chart's colour style part. The load note names only drawings
-      nothing draws (`docx/placeholder-drawing.test.ts`, `docx/chart-design.test.ts`,
+      nothing draws (`docx/placeholder-drawing.test.ts`, `docx/chart-save.test.ts`, `docx/chart-design.test.ts`,
       `src/ui/src/docx/chart-design-galleries.test.ts`).
 - [x] **P2** SmartArt is drawn in Print Layout and the PDF export from its saved drawing (without
       one, in the editor, from the approximate layout of its nodes) as shapes with real, selectable
@@ -3428,9 +3437,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** The status bar keeps committed edits marked as unsaved after AutoRecover writes a
       recovery copy. A successful save to the original file can clear this state.
       Evidence: `e2e/pptx/autosave-recovery-encryption.spec.ts` and the status bar tests.
+- [x] **P1** Headless PowerPoint SVG draws Arch Up, Arch Down, Button and Circle WordArt
+      along the editor's paths. Lines use the same arc fit and spacing, with headless font
+      metrics. Evidence in `src/core/pptx/converter/svg-text-warp.test.ts` and the CLI export of
+      `text-warp-fidelity.pptx` in Chromium (Arch Up glyph rotations from -9 to 10 degrees).
 - [ ] **P1** Headless SVG export (`pptx/converter/SvgExporter.ts`, the CLI `export-svg` and the
-      `export_slide_svg` tool) uses a simplified renderer that trails the editor (plain `<text>`,
-      no warp, fewer effects); server output does not share the editor's paint. Stretched slide picture
+      `export_slide_svg` tool) still draws envelope WordArt as ordinary text and
+      supports fewer effects than the editor. Stretched slide picture
       backgrounds honour `a:srcRect` and signed destination `a:fillRect` bounds in SVG, including an
       explicit full-slide stretch with no insets or crop. Transparency is preserved. The CLI embeds
       package-local background bytes. Tiled PNG, JPEG and GIF slide backgrounds repeat with authored
@@ -3976,20 +3989,20 @@ installed Visio 16 build is used to check that saved files open without repair.
       view draws and measures the pieces of `visioSmallCapsRuns` (`src/core/text/small-caps.ts`,
       next to Word's and PowerPoint's rules; `scripts/office/visio/record-visio-small-caps.ps1`). A file that
       carries Case 3, as earlier versions wrote, now shows plain text, as in Visio.
-- [ ] **P1** In the `order-to-delivery-flowchart` sample, dragging a step (or a lane, which moves
-      its steps) is refused with "A connector glued to this stencil shape cannot follow it yet":
-      stencil connectors glued through `_XFTRIGGER(Sheet.N!EventXFMod)` do not yet re-route when
-      their shape moves (`visio/edit-master-scope.ts` only proves that unrelated shapes may move).
-- [ ] **P2** Dragging a cross-functional frame by its title moves only the title shapes, so the
-      frame slides away from its lanes (seen in the `order-to-delivery-flowchart` sample).
+- [x] **P1** Moving the Pick and pack step or its Warehouse lane in `order-to-delivery-flowchart`
+      keeps all 36 stencil connector ends on their connection points after save and reopen
+      (`src/core/visio/edit-master-sample.test.ts`).
+- [x] **P2** Moving the frame of `order-to-delivery-flowchart` moves both lists, the lanes,
+      separators and their contents with it. The legend stays put
+      (`src/core/visio/edit-master-sample.test.ts`).
 - [x] **P2** Duplicate on the page tab menu was disabled: the core now copies a page after its
       source with its shapes, connections, sheet and background (`edit-page-duplicate.ts`), names
       it `<name> (2)`, `(3)` and so on, drops copied unique IDs and copies owned parts such as
       embedded packages while citing shared ones. Evidence:
       `src/core/visio/edit-page-duplicate.test.ts`, `src/ui/src/visio/viewer-page-tab-menu.test.ts`.
-- [ ] **P2** Shape IDs repeat on the background (title block) page of the
-      `order-to-delivery-flowchart` sample; editing such a shape once was refused with "An existing
-      formula already refers to the new shape ID". Not yet investigated.
+- [x] **P2** Duplicating the title on the background page of `order-to-delivery-flowchart`
+      can reuse shape ID 14 even though the foreground page references its own shape 14
+      (`src/core/visio/edit-master-sample.test.ts`).
 - [x] **P0** Containers do nothing after insertion: members move with the container, drops and
       moves change membership, and it grows to fit (`edit-container-fit.ts`). Open: swimlanes, lists
       and a native Visio check of the written relationships (see the P1 item above).
@@ -4079,6 +4092,9 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [x] **P1** Dynamic connectors in files saved by Visio follow moved shapes, re-glue and reroute,
       including AutoConnect's PinY glue; end positions match Visio's through COM
       (`edit-connector-visio-native.test.ts`).
+- [x] **P2** Drag previews use whole-shape glue for AutoConnect's PinY and let both ends float
+      when the shapes have no connection points (`edit-connector-visio-native.test.ts`,
+      `edit-stencil-connector.test.ts`).
 - [x] **P1** A copy that meets another dynamic connector is admitted with Visio's line jump,
       free-ended right-angle connectors reroute around a moved shape, and straight, curved,
       elbow and grouped connector masters copy and drop, checked against Visio 16 cells
@@ -4096,9 +4112,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       page is not moved when a new one is routed onto it, LineAdjustTo (which lines line up) and
       the routing-style defaults other than right-angle are not modelled, and Visio's
       free-ended routing around complex obstacle layouts is still open.
-- [ ] **P1** A shape glued to a connector of a custom connector master (a 1-D master not built
-      like Visio's Dynamic connector, as the sample generators write) cannot be moved: the
-      connector cannot be rerouted, so `move-shape` refuses rather than leave it behind
+- [ ] **P1** A shape glued to a custom connector whose master has an unsupported transform or
+      path still cannot move because the connector cannot be rerouted
       (`edit-instance-geometry.ts`, `edit-stencil-connector.ts` `proveStencilConnector`).
       Shapes glued with connectors this editor or Visio's Dynamic connector draws move.
 - [x] **P1** Corner handles keep the proportions and Shift keeps them on every handle

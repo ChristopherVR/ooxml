@@ -76,11 +76,18 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
   formatting, rows, table, row and cell properties), and `listRevisions`, accepting and
   rejecting reach into nested tables too. A cell that gained or lost a nested table shows it
   inserted or deleted whole, and a deleted row keeps the tables nested in its cells, shown
-  deleted. A table the result cannot be saved over is shown deleted and inserted
-  whole, merged cells included: one whose rows the writer cannot restructure (merged cells,
-  nested tables, tracked changes inside its cells in the source), one that gained or lost a
-  column, or one whose rows of the same text are merged differently. Rejecting gives the original
-  table back and accepting the revised one.
+  deleted.
+- **Column changes** in plain rectangular tables keep one table when a single column was
+  added or removed and the other cells still match by text across all rows. With formatting
+  comparison enabled and both grids defined, each changed cell gets a `w:cellIns` or
+  `w:cellDel` and counts once in `summary.insertions` or `summary.deletions`. A
+  `w:tblGridChange` records the previous grid. Changes to cell widths count as formatting.
+  If the column position is ambiguous, the grid cannot be tracked, or the writer cannot
+  restructure the table, Compare shows the whole table deleted and inserted. This also
+  applies to rows with the same text merged differently. Rejecting restores the original
+  table and accepting gives the revised one. Desktop Word can redistribute column widths
+  when it removes the marked cells, including when it accepts a deletion in its own
+  comparison output.
 - **Table properties** are tracked as `w:tblPrChange`, `w:trPrChange` and `w:tcPrChange` with the
   original values, and a changed grid as `w:tblGridChange`. The fields compared are the table's
   width, layout, floating position, alignment, indent, borders, style, look, cell margins,
@@ -88,7 +95,7 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
   flags, alignment, cell spacing and hidden flag; the cell's width, alignment, text direction,
   no-wrap, hide-mark and fit-text flags, shading, borders and margins. Word 16 recognises a
   table's property change only when its cells carry `w:tcPrChange` as well (its own Compare
-  writes one on every cell), so every cell of a table with a property change gets one, recording
+  writes one on every cell), so every retained cell of a table with a property change gets one, recording
   its unchanged properties; it still counts as the table's one revision. A table style that only
   the original defines is copied into the result so rejecting can restore it. Word 16 does not
   restore a table's caption or description when it rejects a table property change (its own
@@ -177,7 +184,7 @@ that only moved, as an anchored box does when a margin or the text above it chan
 compared in place, its revised position is kept (OOXML has no tracked change for a drawing's
 position) and a warning says so. A box whose look changed is shown deleted and inserted whole.
 A table row must stay in
-place and have unique, unchanged text outside the text box. Existing individually matched header and footer parts also track nested text changes. An identical standalone VML fallback tracks the same edits. If the fallback differs from the primary story, comparison keeps the revised header or footer unchanged and reports the omission. The first box of a linked chain is compared in place like any other (the chain's text lives in it; Word 16 records nothing for such a change). Grouped boxes and WordArt are compared as whole objects, as Word 16 does: a changed one is shown deleted and inserted whole, and accepting or rejecting gives either document exactly.
+place and have unique, unchanged text outside the text box. Existing individually matched header and footer parts also track nested text changes. An identical standalone VML fallback tracks the same edits (identical apart from the bookmark, paragraph and relationship ids Word gives that copy, where the relationships point at the same targets). If the fallback differs from the primary story, comparison keeps the revised header or footer unchanged and reports the omission. The first box of a linked chain is compared in place like any other (the chain's text lives in it; Word 16 records nothing for such a change). Grouped boxes and WordArt are compared as whole objects, as Word 16 does: a changed one is shown deleted and inserted whole, and accepting or rejecting gives either document exactly.
 
 A paragraph moved elsewhere is recorded as `w:moveFrom` and `w:moveTo` with linked move ranges.
 Paragraphs whose text repeats pair in order, and a moved paragraph that was also reformatted

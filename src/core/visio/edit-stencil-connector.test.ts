@@ -342,6 +342,16 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 		]);
 	});
 
+	it('previews floating glue across the shared height of shapes without connection points', async () => {
+		const model = (await parseVsdx(await source())).pages[0]!;
+		for (const item of model.shapes) delete item.connectionPoints;
+		const [preview] = visioConnectorMovePreviews(model, new Set(['2']), { x: 0, y: 0.25 });
+		expect(preview!.points.map(({ x, y }) => [x, model.height - y])).toEqual([
+			[2.5, 6.125],
+			[5.5, 6.125],
+		]);
+	});
+
 	it('drops the connector master as a connector with two free ends, as Visio saves one', async () => {
 		const bytes = await source();
 		const drop = (extra: object = {}): VisioEdit => ({

@@ -1,11 +1,11 @@
 import type { LayoutColumns, LayoutFloat, LayoutPageGeometry, LayoutParagraph } from './input';
 import type { LayoutColumnBox, LayoutFloatBox, LayoutLine, LayoutPageBox } from './result';
 import { pxToTwips, twipsToPx } from './units';
-import { floatExclusion, wrapsText } from './wrap';
+import { floatExclusion, wrapSideWidths, wrapsText } from './wrap';
 import { drawingSizePage, sizeRelativeFloat } from './float-relative-size';
 
 export const FLOAT_WRAP_NOTE =
-	'Text wraps around floating pictures on their largest side, or on both sides of a square, tight or through picture whose wrapText is bothSides (all use the picture’s rectangle, not its outline); lines continuing onto a later page keep their wrapped widths.';
+	'Tight and Through wrapping use the outside edges of the saved outline on each line. Gaps inside the outline and wrapping around several pictures on the same line may differ from Word.';
 
 /** What placing a float needs: its size and its horizontal and vertical frame. */
 export type FloatFrame = Pick<
@@ -151,7 +151,8 @@ function fillsColumnFromTop(float: LayoutFloat, columnWidthPx: number | undefine
 	const sideRight = authored?.rightPx ?? float.wrapSidesPx?.right ?? 0;
 	const left = (float.offsetXPx ?? 0) - sideLeft;
 	const right = (float.offsetXPx ?? 0) + (float.widthPx ?? 0) + sideRight;
-	return left < MIN_TEXT_SIDE_PX && columnWidthPx - right < MIN_TEXT_SIDE_PX;
+	const room = wrapSideWidths(float.wrapText, left, right, columnWidthPx);
+	return room.left < MIN_TEXT_SIDE_PX && room.right < MIN_TEXT_SIDE_PX;
 }
 
 /** Narrowest room Word sets text in beside a wrapped object (wrap.ts uses the same 36 pt). */

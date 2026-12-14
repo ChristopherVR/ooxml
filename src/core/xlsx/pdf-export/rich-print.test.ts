@@ -3,8 +3,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
+import { putCell } from '../cells';
 import { createEditSession } from '../edit/session';
 import { loadXlsx } from '../read';
+import { createWorkbook } from '../workbook';
 import { exportXlsxPdf } from './index';
 
 const fixture = (name: string) =>
@@ -61,6 +63,54 @@ it('prints each rich-text run in its own font, size, colour and script position'
 	expect(first.x + first.width / 2).toBeCloseTo((second.x + secondEnd.x + secondEnd.width) / 2, 0);
 });
 
+it.each(['excel', 'calc'] as const)(
+	'keeps run styles and positions in turned %s cells',
+	async (printProfile) => {
+		const workbook = createWorkbook();
+		const sheet = workbook.sheets[0]!;
+		sheet.columns.push({ min: 0, max: 3, width: 20 });
+		sheet.rowInfo.set(0, { height: 140, customHeight: true });
+		for (const [col, textRotation] of [255, 255, 90, 180].entries()) {
+			const styleId = workbook.styles.length;
+			workbook.styles.push({
+				...workbook.styles[0]!,
+				alignment: { textRotation, horizontal: 'center', vertical: 'bottom' },
+			});
+			putCell(sheet, 0, col, {
+				styleId,
+				value: 'ABC',
+				richText: [
+					{ text: 'A', font: { size: col === 1 ? 11 : 24, color: { rgb: 'FF0000' } } },
+					{ text: 'B', font: { size: 11, bold: true } },
+					{ text: 'C', font: { size: 11, italic: true } },
+				],
+			});
+		}
+		const { bytes, report } = await exportXlsxPdf(workbook, { printProfile });
+		const { spans } = await (await openPdf(bytes)).page(0);
+		expect(report.notes.join('\n')).not.toContain('Rich cell text');
+		expect(spans.map((span) => span.text).join('')).toBe('ABC'.repeat(4));
+		for (const [col, angle] of [0, 0, Math.PI / 2, -Math.PI / 2].entries()) {
+			const [a, b, c] = spans.slice(3 * col, 3 * col + 3);
+			expect(a!.color).toBe('#ff0000');
+			expect(a!.fontSize).toBeCloseTo(col === 1 ? 11 : 24);
+			expect(b!.font.bold).toBe(true);
+			expect(c!.font.italic).toBe(true);
+			for (const span of [a!, b!, c!]) expect(span.angle).toBeCloseTo(angle);
+			if (!angle) {
+				expect(a!.x + a!.width / 2).toBeCloseTo(b!.x + b!.width / 2, 1);
+				expect(b!.y).toBeGreaterThan(a!.y);
+				expect(c!.y).toBeGreaterThan(b!.y);
+			} else {
+				expect(b!.y).toBeCloseTo(a!.y - Math.sign(angle) * a!.width, 1);
+			}
+		}
+		// Excel 16 PDF, two bottom-aligned vertical cells with Arial ABC. Both last
+		// baselines were 492.79 pt from the top even when the first A was 24 pt.
+		expect(spans[2]!.y).toBeCloseTo(spans[5]!.y, 1);
+	},
+);
+
 it('underlines and strikes only the runs that set it, not the cell font', async () => {
 	const { spans, rules } = await exportPage('excel-rich-print.xlsx');
 	const line = spans.filter(
@@ -94,6 +144,23 @@ it('prints header and footer pictures at Excel’s printed size and section', as
 	expect(footer!.x + footer!.width).toBeCloseTo(561.6, 1);
 	expect(footer!.y + footer!.height).toBeCloseTo(770.4, 1);
 	expect(footer!.width).toBeCloseTo(46.2, 1);
+	expect(center!.width - footer!.width).toBeCloseTo(0.13 * report.fontSize, 1);
+});
+
+it('replays a packaged EMF in a header picture slot', async () => {
+	const workbook = await fixture('excel-rich-print.xlsx');
+	const preview = await fixture('excel-sheet-views.xlsx');
+	const parts = new Map(workbook.source!.parts);
+	const image = workbook.sheets[0]!.headerFooterImages!.LH!;
+	parts.set(image.partName, preview.source!.parts.get('xl/media/image1.emf')!);
+	const { bytes, report } = await exportXlsxPdf({
+		...workbook,
+		source: { ...workbook.source!, parts },
+	});
+	const { images } = await (await openPdf(bytes)).page(0);
+	expect(report.notes.join('\n')).not.toContain('picture was left out');
+	expect(images).toHaveLength(3);
+	expect(images.find(({ x }) => x < 51)?.width).toBeCloseTo(73.8, 1);
 });
 
 it('uses the first-page and even-page header pictures for those pages', async () => {

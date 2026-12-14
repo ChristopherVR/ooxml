@@ -145,6 +145,7 @@ export async function paintPptxPrintFields({
 			page.height / POINTS_PER_PIXEL,
 			{
 				physicalTextSize: true,
+				textPaths: false,
 				measureText: (text, style) => staticPdfText(text, style, fonts).width,
 				fieldText: (segment) => {
 					// This field stores the last display value, rather than a fixed date.

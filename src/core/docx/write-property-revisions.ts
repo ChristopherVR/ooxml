@@ -6,6 +6,7 @@
  * from the source XML and the prior fields it recorded for a change made in the editor).
  */
 import { writeResolvedCells } from './write-cell-revisions';
+import { CELL_MARK_NAMES } from './table-cell-revisions';
 import type { Revision, Table, TableCell } from './model';
 import { flatCells, flatRows } from './parse-content-control';
 import {
@@ -145,13 +146,20 @@ export function writeTablePropertyRevisions(
 			() => priorGridSnapshot(doc, source, table.gridRevision),
 			false,
 		);
-	// Rows and cells match the source by their first paragraph, so inserted ones have none.
-	const baseRows = new Map(base?.rows.map((row, index) => [row[0] && cellKey(row[0]), index]));
+	// Any surviving cell can identify its row, including after removing the first column.
+	const baseRows = new Map<string, number>();
+	base?.rows.forEach((row, index) => {
+		for (const cell of row) {
+			const key = cellKey(cell);
+			if (key) baseRows.set(key, index);
+		}
+	});
 	const sourceRows = source ? flatRows(source).map((row) => row.element) : [];
 	flatRows(node).forEach(({ element: tr }, rowIndex) => {
 		const row = table.rows[rowIndex];
 		if (!row) return;
-		const match = row[0] && cellKey(row[0]) ? baseRows.get(cellKey(row[0])) : undefined;
+		const rowKey = row.map(cellKey).find((id) => id && baseRows.has(id));
+		const match = rowKey ? baseRows.get(rowKey) : undefined;
 		const baseRow = match === undefined ? undefined : base?.rowProperties?.[match];
 		const next = table.rowProperties?.[rowIndex];
 		syncChange(
@@ -193,6 +201,17 @@ export function writeTablePropertyRevisions(
 			const key = cellKey(cell);
 			const baseIndex = key ? baseCells.findIndex((item) => cellKey(item) === key) : -1;
 			const baseCell = baseCells[baseIndex];
+			const mark = cell.cellRevision;
+			if (
+				(mark?.kind === 'cellInsert' || mark?.kind === 'cellDelete') &&
+				!same(mark, baseCell?.cellRevision)
+			) {
+				const props = propertiesOf(doc, tc, 'tcPr');
+				for (const name of CELL_MARK_NAMES) removeNamed(props, name);
+				const element = makeW(doc, mark.kind === 'cellInsert' ? 'cellIns' : 'cellDel');
+				writeRevisionMetadata(element, mark);
+				props.insertBefore(element, first(props, 'tcPrChange') ?? null);
+			}
 			if (same(cell.formatRevision, baseCell?.formatRevision)) return;
 			syncChange(
 				doc,
@@ -214,7 +233,7 @@ export function tablePropertyRevisionsChanged(table: Table, base: Table | undefi
 			item.formatRevision,
 			item.gridRevision,
 			item.rowProperties?.map((row) => [row.formatRevision, row.exceptionsRevision]),
-			item.rows.map((row) => row.map((cell) => cell.formatRevision)),
+			item.rows.map((row) => row.map((cell) => [cell.formatRevision, cell.cellRevision])),
 		];
 	return !same(all(table), all(base));
 }

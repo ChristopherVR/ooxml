@@ -17,6 +17,9 @@ const SUBSCRIPT_DROP = 0.2;
 // Share of a printed line above the baseline, from the baselines of a wrapped cell whose lines
 // use 11 and 14 point runs (15.24 pt then 18.24 pt apart).
 const LINE_ASCENT_SHARE = 0.72;
+// The single-line box is 1.2 em tall, with its baseline 0.92 em from the top.
+const ASCENT_EM = 0.92;
+const DESCENT_EM = 0.28;
 const PADDING = 3;
 
 type Layout = ReturnType<typeof staticPdfText>;
@@ -86,8 +89,13 @@ export function layoutRichLines(
 		word = [];
 		spaced = false;
 	};
+	let previousCR = false;
 	for (const [run, { text }] of runs.entries()) {
 		for (const token of text.match(/\r\n|\r|\n|[^\S\r\n]+|[^\s]+/gu) ?? []) {
+			// A font change can split the two halves of a single paragraph break.
+			const splitBreak = previousCR && token === '\n';
+			previousCR = token === '\r';
+			if (splitBreak) continue;
 			if (/^[\r\n]/u.test(token)) {
 				endWord();
 				paragraphs.push([]);
@@ -213,22 +221,26 @@ export function paintRichCellText(
 			index ? pitches[index - 1]! * (1 - LINE_ASCENT_SHARE) + pitch * LINE_ASCENT_SHARE : 0,
 		);
 		const widest = lines.reduce((max, line) => Math.max(max, line.width), 0);
-		const textHeight = steps.reduce((sum, step) => sum + step, 0) + lines.at(-1)!.size * 1.2;
-		return { lines, steps, widest, textHeight };
+		// Steps span the baselines. The first and last lines can use different sizes,
+		// especially when stacked text puts each character on a line of its own.
+		const ascent = lines[0]!.size * ASCENT_EM;
+		const descent = lines.at(-1)!.size * DESCENT_EM;
+		const textHeight = ascent + steps.reduce((sum, step) => sum + step, 0) + descent;
+		return { lines, steps, widest, textHeight, ascent };
 	}
 	let block = measure(1);
 	if (view.shrink && !wrap) {
 		const scale = orientation?.shrink(block.widest, block.textHeight) ?? available / block.widest;
 		if (scale > 0 && scale < 1) block = measure(scale);
 	}
-	const { lines, steps, widest, textHeight } = block;
+	const { lines, steps, widest, textHeight, ascent } = block;
 	const top =
 		view.vAlign === 'center'
 			? (h - textHeight) / 2
 			: view.vAlign === 'bottom'
 				? h - textHeight - 1
 				: 1;
-	let baseline = y + Math.max(1, top) + lines[0]!.size * 0.92;
+	let baseline = y + Math.max(1, top) + ascent;
 	const spill = turned ? undefined : spillBounds?.(widest + 2 * PADDING + view.indentPx);
 	page.save();
 	page.rect(
@@ -240,7 +252,7 @@ export function paintRichCellText(
 	page.op('W n');
 	if (orientation) {
 		orientation.position(page, widest, textHeight);
-		baseline = -textHeight / 2 + lines[0]!.size * 0.92;
+		baseline = -textHeight / 2 + ascent;
 	}
 	for (const [index, line] of lines.entries()) {
 		baseline += steps[index]!;

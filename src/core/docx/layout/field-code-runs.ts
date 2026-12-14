@@ -33,6 +33,7 @@ interface Patch {
 	from: number;
 	to: number;
 	text: string;
+	fieldBegin?: true;
 }
 
 /** A complex field open while walking a paragraph. */
@@ -61,7 +62,7 @@ function patches(paragraph: Paragraph, display: FieldCodeDisplay): Patch[] {
 		const top = stack.at(-1);
 		if (run.fieldChar === 'begin') {
 			const frame = { shown: shown(at.from), inResult: false };
-			if (frame.shown && visible(stack)) found.push({ ...at, text: '{' });
+			if (frame.shown && visible(stack)) found.push({ ...at, text: '{', fieldBegin: true });
 			stack.push(frame);
 		} else if (run.fieldCode !== undefined) {
 			// An instruction run in a field's result is a nested field's result cached in code.
@@ -101,9 +102,10 @@ function paragraphWithCodes(
 		const from = offset;
 		offset += run.sourceLength ?? run.text.length;
 		const patch = list.find((item) => from >= item.from && from < item.to);
-		if (!patch || run.object) return run;
+		// A display-only EQ paints its object on the opening marker itself.
+		if (!patch || (run.object && !patch.fieldBegin)) return run;
 		changed = true;
-		const { hidden: _hidden, ...shown } = run;
+		const { hidden: _hidden, object: _object, ...shown } = run;
 		return {
 			...shown,
 			text: from === patch.from ? patch.text : '',

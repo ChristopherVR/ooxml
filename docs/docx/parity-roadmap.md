@@ -44,6 +44,12 @@ notice. Print Layout draws equations as SVG from the shared `ooxml-core/math` bo
 (the `[Equation]` placeholder appears only when no drawn object is available); this does
 not reproduce Word's equation layout.
 
+Print Layout and PDF also draw legacy EQ fields without a saved result. They support
+overstrikes and use the shared math renderer for fractions, square and indexed roots,
+centered arrays, default brackets and boxes. These structures can nest within each other.
+Saving retains the field codes. Custom array spacing and alignment, nested overstrikes,
+mixed operand formatting and other switches remain limited.
+
 Print Layout already paginates through `ooxml-core/docx/layout`, including
 sections/columns, keep rules, table row fragmentation, repeating table headers,
 footnotes, headers/footers, page fields and supported floating pictures. The main
@@ -76,8 +82,8 @@ detail and limits of each feature already built.
 
 1. **Reliable layout.** Print Layout pages are editable (caret, selection, IME and
    stories). What remains is fidelity: merged cells on pages, caret placement at line
-   and page boundaries, hyphenation (`autoHyphenation` is read but never applied), wrap
-   polygons for tight and through wrapping, table autofit, floats inside table cells,
+   and page boundaries, hyphenation (`autoHyphenation` is read but never applied), rotated wrap
+   polygons, text between multiple pictures on one line, table autofit, floats inside table cells,
    text-box layout, vertical and East Asian text, complex scripts and font substitution
    against Word-rendered references.
 2. **Document preservation under richer edits.** Merge and split cells and row and

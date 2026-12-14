@@ -25,6 +25,7 @@ import { escapeSvgXml as escXml, svgAttributes as attrs } from './svg-xml';
 import { buildImageEffectsFilter, splitImageEffectsOpacity } from './svg-image-effects';
 import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
+import { renderSvgWarp, supportsSvgWarp } from './svg-text-warp';
 import { svgCapsSegments } from './svg-caps-text';
 import { svgSymbolSegments } from './svg-symbol-text';
 import {
@@ -88,6 +89,8 @@ export interface SvgExportOptions {
 	wrapSmartArtLabels?: boolean;
 	/** Apply text box insets and shrink-to-fit for a physical-size export. */
 	physicalTextSize?: boolean;
+	/** Disable WordArt text paths for consumers that only understand positioned text. */
+	textPaths?: boolean;
 	/** Theme colour for linked runs without an authored colour override. */
 	hyperlinkColor?: string | undefined;
 	/** Resolve an authored text field using the context of this slide. */
@@ -119,6 +122,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		substituteTextWidth: opts?.substituteTextWidth,
 		wrapSmartArtLabels: opts?.wrapSmartArtLabels === true,
 		physicalTextSize: opts?.physicalTextSize === true,
+		textPaths: opts?.textPaths !== false,
 		hyperlinkColor: opts?.hyperlinkColor,
 		fieldText: opts?.fieldText,
 		chartSvg: opts?.chartSvg,
@@ -143,6 +147,7 @@ interface RenderContext {
 	gradientCounter: number;
 	patternCounter: number;
 	pictureClipCounter: number;
+	textPathCounter: number;
 	/** Whether the enclosing groups flip their content an odd number of times. */
 	mirrored: boolean;
 }
@@ -157,6 +162,7 @@ function createRenderContext(slideIndex = 0): RenderContext {
 		gradientCounter: 0,
 		patternCounter: 0,
 		pictureClipCounter: 0,
+		textPathCounter: 0,
 		mirrored: false,
 	};
 }
@@ -358,14 +364,22 @@ function mirrorsContent(el: PptxElement): boolean {
  * the glyphs or the insets: a horizontal flip leaves the text where it was, a vertical flip
  * turns the text box by half a turn. Mirroring the text back across the box does both.
  */
-function renderUnmirroredText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults>) {
-	const text = renderText(el, defaults);
+function renderUnmirroredText(
+	el: PptxElement,
+	defaults: ReturnType<typeof resolveDefaults>,
+	ctx: RenderContext,
+) {
+	const text = renderText(el, defaults, ctx);
 	return text
 		? `<g${attrs({ transform: `translate(${el.width},0) scale(-1,1)` })}>${text}</g>`
 		: '';
 }
 
-function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults>): string {
+function renderText(
+	el: PptxElement,
+	defaults: ReturnType<typeof resolveDefaults>,
+	ctx?: RenderContext,
+): string {
 	if (el.type !== 'text' && el.type !== 'shape' && el.type !== 'connector') {
 		return '';
 	}
@@ -511,7 +525,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 		textX = width - right;
 	}
 
-	const openText = (x: number, anchor: string, y?: number) =>
+	const openText = (x: number | undefined, anchor: string, y?: number) =>
 		`<text${attrs({
 			x,
 			y,
@@ -584,6 +598,26 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 			: `translate(${el.width} 0) rotate(90)`;
 		return `<g${attrs({ transform })}>${markup}</g>`;
 	};
+	if (ctx && defaults.textPaths && supportsSvgWarp(style, width, height)) {
+		return orient(
+			renderSvgWarp({
+				width,
+				height,
+				style,
+				fontFamily,
+				fontSize,
+				measure: defaults.measureText,
+				segments: prepare(renderedSegments, fontScale),
+				openText: openText(undefined, 'middle'),
+				span,
+				registerPath(d) {
+					const id = `warp_${ctx.slideIndex}_${++ctx.textPathCounter}`;
+					ctx.defs.push(`<path${attrs({ id, d })}/>`);
+					return id;
+				},
+			}),
+		);
+	}
 	if (defaults.physicalTextSize) {
 		const lines = physicalLines(fontScale);
 		const baselines = svgTextBaselines(lines, {
@@ -1282,8 +1316,8 @@ function renderElement(
 			inner =
 				renderShapeShadow(renderShapeBody(el, ctx), el, ctx) +
 				(ctx.mirrored !== mirrorsContent(el)
-					? renderUnmirroredText(el, defaults)
-					: renderText(el, defaults));
+					? renderUnmirroredText(el, defaults, ctx)
+					: renderText(el, defaults, ctx));
 			break;
 
 		case 'connector':

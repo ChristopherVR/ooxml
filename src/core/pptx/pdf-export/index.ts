@@ -224,6 +224,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					},
 					wrapSmartArtLabels: !!options.fonts?.length,
 					physicalTextSize: true,
+					textPaths: false,
 					hyperlinkColor: data.theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,
 					fieldText: (segment) =>
 						substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
