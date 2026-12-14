@@ -215,6 +215,24 @@ export class ViewerPresentation {
 	#key(event: KeyboardEvent): void {
 		// The drawing window's shortcuts (edits, tools, key tips) never run while presenting.
 		event.stopPropagation();
+		if (
+			event.key === 'Tab' &&
+			this.overlay.dataset.fallback === 'true' &&
+			!event.altKey &&
+			!event.ctrlKey &&
+			!event.metaKey
+		) {
+			event.preventDefault();
+			const controls = [
+				...this.overlay.querySelectorAll<HTMLButtonElement>('button[data-present]'),
+			].filter((button) => !button.disabled);
+			const current = controls.findIndex((button) => button === this.root.activeElement);
+			let next = current + 1;
+			if (event.shiftKey) next = current > 0 ? current - 1 : controls.length - 1;
+			else if (next === controls.length) next = 0;
+			(controls[next] ?? this.overlay).focus({ preventScroll: true });
+			return;
+		}
 		this.#notice = '';
 		const onControl = (event.target as Element | null)?.closest?.('[data-present]');
 		if (onControl && (event.key === 'Enter' || event.key === ' ')) return;
