@@ -2508,6 +2508,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** PDF keeps an Arial space at the tab after a numbered label or a plain-text bullet when
       it can preserve the label and the following text. This matches Word's extracted heading in
       `n758883.docx` and the Courier New bullet lists in the public corpus.
+- [x] **P2** PDF writes the tab after any left-to-right list label, symbol bullets included, as an
+      Arial space in the label's size and style, whatever face draws the label, as Word's PDFs of
+      the public corpus do (Calibri, Symbol, Wingdings and Courier New labels).
 - [x] **P2** Unwrapped VML text boxes size their width to the text and insets while keeping the
       authored height, as in `n758883.docx`.
 - [x] **P2** Print Layout and PDF paint the standard automatic-color 3-D page border with Word's three gray

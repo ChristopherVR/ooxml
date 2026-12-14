@@ -59,6 +59,8 @@ export interface LayoutFragment extends NumberTypography {
 	leader?: 'dot' | 'hyphen' | 'underscore' | 'heavy' | 'middleDot';
 	/** The tab separating an automatic list label from its paragraph. */
 	listTab?: true;
+	/** Any automatic list label's tab, `listTab` or not: Word's PDF writes it as an Arial space. */
+	labelTab?: true;
 	/** The preceding plain tab stop, measured from the start of the line, for leader placement. */
 	leaderPreviousStopPx?: number;
 	/** Whole 1/600 inch rows cut per glyph on an overfull tag line (`tag-line-compress.ts`, #415). */
