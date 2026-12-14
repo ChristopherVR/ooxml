@@ -63,6 +63,18 @@ describe('parsePageMessage', () => {
 		expect(() => parsePageMessage(message)).toThrow(VbaProtocolError);
 	});
 
+	it('checks an unmatched byte in a binary VBA string', () => {
+		const message = (tailByte: unknown) => ({
+			type: 'run',
+			id: 1,
+			procedure: 'Test',
+			args: [{ t: 'string', v: 'A', tailByte }],
+		});
+		for (const byte of [0, 255]) expect(parsePageMessage(message(byte))).toEqual(message(byte));
+		for (const invalid of [-1, 256, 0.5, '1', null])
+			expect(() => parsePageMessage(message(invalid))).toThrow(VbaProtocolError);
+	});
+
 	it('bounds array nesting and size', () => {
 		let deep: unknown = { t: 'empty' };
 		for (let i = 0; i < 10; i++) deep = { t: 'array', bounds: [[0, 0]], items: [deep] };

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { startVbaWorker, type VbaWorkerEndpoint } from '../worker/session';
+import { channel } from './test-channel';
 import { VbaHostError, VbaHostObjects } from './host-objects';
 import { powerPointVbaHost, visioVbaHost } from './office-documents';
 import { wordVbaHost } from './office-word';
 import { excelVbaHost } from './office-excel';
-import type { VbaPageMessage, VbaRunModule } from './protocol';
+import type { VbaRunModule } from './protocol';
 import { VbaRunner, type VbaRunnerOptions, type VbaWorkerChannel } from './runner';
 import type { VbaWireValue } from './wire';
 
@@ -12,26 +12,6 @@ const runners: VbaRunner[] = [];
 afterEach(() => {
 	for (const runner of runners.splice(0)) runner.dispose();
 });
-
-/** A Worker session on the other end of a MessageChannel, in this thread. */
-function channel(started: { count: number }): VbaWorkerChannel {
-	started.count++;
-	const { port1, port2 } = new MessageChannel();
-	startVbaWorker(port2 as unknown as VbaWorkerEndpoint);
-	return {
-		postMessage: (message: VbaPageMessage) => port1.postMessage(message),
-		onMessage(listener) {
-			const handler = (event: MessageEvent) => listener(event.data);
-			port1.addEventListener('message', handler);
-			port1.start();
-			return () => port1.removeEventListener('message', handler);
-		},
-		terminate() {
-			port1.close();
-			port2.close();
-		},
-	};
-}
 
 function runner(options: Partial<VbaRunnerOptions> = {}, started = { count: 0 }): VbaRunner {
 	const created = new VbaRunner({ start: () => channel(started), ...options });
@@ -127,6 +107,19 @@ describe('VbaRunner with the Worker session', () => {
 		]);
 		const result = await r.run('Module1.Twice', [{ t: 'long', v: 21 }]);
 		expect(result).toMatchObject({ status: 'completed', ok: true, value: { t: 'long', v: 42 } });
+	});
+
+	it('preserves the last byte of an odd-sized string on a worker round trip', async () => {
+		const r = runner();
+		await r.load({
+			modules: [
+				std('Function Echo(ByVal value As Variant) As Variant\r\nEcho = value\r\nEnd Function'),
+			],
+		});
+		for (const tailByte of [0, 65, 255]) {
+			const arg = { t: 'string' as const, v: 'Hi', tailByte };
+			expect((await r.run('Echo', [arg])).value).toEqual(arg);
+		}
 	});
 
 	it('reports compile errors as diagnostics with positions', async () => {
@@ -329,6 +322,158 @@ describe('VbaRunner with the Worker session', () => {
 		expect(await r.run('ChangeText')).toMatchObject({ value: str('0:3:Second\r') });
 		expect(text).toBe('New\rSecond\r');
 		expect(await r.run('BadRange')).toMatchObject({ status: 'runtime', error: { number: 4608 } });
+	});
+
+	it('types Word paragraphs at the selection and keeps its insertion point and live ranges', async () => {
+		let text = 'One\rTwo\rThree\r';
+		let selection = { start: 0, end: 4 };
+		const objects = new VbaHostObjects();
+		const bindings = wordVbaHost({
+			name: () => 'Story.docm',
+			text: () => text,
+			selection: () => selection,
+			select: (next) => {
+				selection = next;
+			},
+			replaceText: ({ start, end }, value) => {
+				text = text.slice(0, start) + value + text.slice(end);
+				return start + value.length;
+			},
+		})(objects);
+		const r = runner({ objects });
+		const result = await r.load({
+			...bindings,
+			modules: [
+				std(
+					[
+						'Function Compose() As String',
+						'Dim tail As Range',
+						'Set tail = ActiveDocument.Paragraphs.Last.Range',
+						'With Selection',
+						'.TypeText Text:="Title"',
+						'.TypeParagraph',
+						'.TypeText "Body"',
+						'End With',
+						'Compose = Selection.Start & ":" & Selection.End & ":" & Selection.Paragraphs.First.Range.Text & tail.Start & ":" & tail.Text',
+						'End Function',
+						'Sub Prefix()',
+						'Selection.SetRange 0, 5',
+						'Options.ReplaceSelection = False',
+						'If Not Application.Options.ReplaceSelection Then Selection.TypeText "A "',
+						'End Sub',
+						'Sub ReplaceAll()',
+						'Application.Options.ReplaceSelection = True',
+						'Selection.WholeStory',
+						'Selection.TypeParagraph',
+						'End Sub',
+					].join(CRLF),
+				),
+			],
+		});
+		expect(result.diagnostics).toEqual([]);
+		expect(await r.run('Compose')).toMatchObject({ value: str('10:10:Body\r15:Three\r') });
+		expect(text).toBe('Title\rBody\rTwo\rThree\r');
+		expect(await r.run('Prefix')).toMatchObject({ status: 'completed' });
+		expect(text).toBe('A Title\rBody\rTwo\rThree\r');
+		expect(selection).toEqual({ start: 2, end: 2 });
+		expect(await r.run('ReplaceAll')).toMatchObject({ status: 'completed' });
+		expect(text).toBe('\r\r');
+		expect(selection).toEqual({ start: 1, end: 1 });
+	});
+
+	it('moves Word endpoints by characters and paragraphs and counts only touched paragraphs', async () => {
+		let selection = { start: 1, end: 4 };
+		const objects = new VbaHostObjects();
+		const bindings = wordVbaHost({
+			name: () => 'Story.docm',
+			text: () => 'One\rTwo\rThree\r',
+			selection: () => selection,
+			select: (next) => {
+				selection = next;
+			},
+		})(objects);
+		const r = runner({ objects });
+		const result = await r.load({
+			...bindings,
+			modules: [
+				std(
+					[
+						'Function Walk() As String',
+						'Dim part As Range, p As Paragraph, summary As String',
+						'Set part = Selection.Range',
+						'summary = part.Paragraphs.Count & ":" & part.MoveEnd(Count:=1, Unit:=wdCharacter)',
+						'For Each p In part.Paragraphs',
+						'summary = summary & p.Range.Text',
+						'Next p',
+						'summary = summary & part.MoveStart(wdParagraph) & ":" & part.Start & ":" & part.End',
+						'part.MoveEnd wdParagraph, 99',
+						'summary = summary & ":" & part.End & ":" & part.Move(wdCharacter, -99)',
+						'Walk = summary & ":" & part.Start & ":" & part.End & ":" & Selection.Move(wdCharacter, 99)',
+						'End Function',
+						'Function Boundaries() As String',
+						'Dim part As Range, summary As String',
+						'Set part = Selection.Range',
+						'part.WholeStory',
+						'summary = part.Move(wdCharacter, 99) & ":" & part.Start',
+						'Selection.End = -1',
+						'Selection.Start = 99',
+						'Selection.End = 99',
+						'Boundaries = summary & ":" & Selection.Start & ":" & Selection.End',
+						'End Function',
+						'Sub BadUnit()',
+						'Selection.MoveStart 999',
+						'End Sub',
+						'Sub BadIndex()',
+						'Debug.Print Selection.Paragraphs(2).Range.Text',
+						'End Sub',
+						'Sub ReadOnly()',
+						'Selection.TypeText "No"',
+						'End Sub',
+					].join(CRLF),
+				),
+			],
+		});
+		expect(result.diagnostics).toEqual([]);
+		expect(await r.run('Walk')).toMatchObject({ value: str('1:1One\rTwo\r1:4:5:14:-5:0:0:10') });
+		expect(selection).toEqual({ start: 13, end: 13 });
+		for (const [macro, number] of [
+			['BadUnit', 4608],
+			['BadIndex', 5941],
+			['ReadOnly', 70],
+		] as const)
+			expect(await r.run(macro)).toMatchObject({ status: 'runtime', error: { number } });
+		expect(selection).toEqual({ start: 13, end: 13 });
+		expect(await r.run('Boundaries')).toMatchObject({ value: str('1:13:13:14') });
+	});
+
+	it('preserves multi-unit Word characters and bounds paragraph enumeration', async () => {
+		let text = 'A🔑e\u0301\r';
+		const objects = new VbaHostObjects();
+		const bindings = wordVbaHost({ name: () => 'Story.docm', text: () => text })(objects);
+		const r = runner({ objects });
+		await r.load({
+			...bindings,
+			modules: [
+				std(
+					[
+						'Function Units() As String',
+						'Dim part As Range',
+						'Set part = ActiveDocument.Range(1, 1)',
+						'part.MoveEnd wdCharacter, 2',
+						'Units = ActiveDocument.Characters.Count & ":" & part.End & ":" & part.Characters.First.Text & ":" & part.Characters.Last.Text',
+						'End Function',
+						'Sub TooMany()',
+						'Dim p As Paragraph',
+						'For Each p In ActiveDocument.Content.Paragraphs',
+						'Next p',
+						'End Sub',
+					].join(CRLF),
+				),
+			],
+		});
+		expect(await r.run('Units')).toMatchObject({ value: str('4:5:🔑:e\u0301') });
+		text = 'A\r'.repeat(4097);
+		expect(await r.run('TooMany')).toMatchObject({ status: 'runtime', error: { number: 7 } });
 	});
 
 	it.each([

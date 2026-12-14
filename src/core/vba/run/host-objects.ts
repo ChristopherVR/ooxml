@@ -7,6 +7,7 @@
  */
 import type { VbaHostClass, VbaHostMember, VbaHostRequest } from './protocol';
 import { VBA_NAME, VbaProtocolError, type VbaWireObject, type VbaWireValue } from './wire';
+import type { VbaHostEvent, VbaLoadRequest, VbaRunProcedure } from './protocol';
 
 /** An error a handler throws to raise a VBA run-time error in the macro (`Err.Number`). */
 export class VbaHostError extends Error {
@@ -51,6 +52,42 @@ interface Entry {
 
 /** The host objects of one macro session. */
 export class VbaHostObjects {
+	readonly #subscribers = new Map<string, string>();
+	#events: VbaHostEvent[] = [];
+
+	/** Only retain events for the current project's bound document handlers. */
+	watch(
+		documents: VbaLoadRequest['documentObjects'],
+		procedures: readonly VbaRunProcedure[],
+	): void {
+		this.#subscribers.clear();
+		this.#events = [];
+		const owners = new Map(documents.map((d) => [d.module.toLowerCase(), d.object]));
+		for (const p of procedures) {
+			const owner = owners.get(p.module.toLowerCase());
+			if (!owner?.id || !owner.class || p.kind.toLowerCase() !== 'sub') continue;
+			const prefix = owner.class.toLowerCase() + '_';
+			const name = p.name.toLowerCase();
+			if (name.startsWith(prefix))
+				this.#subscribers.set(owner.id + ':' + name.slice(prefix.length), p.module);
+		}
+	}
+
+	/** Defer creating Range handles until a listener needs one. */
+	notify(owner: () => VbaWireObject, event: string, args: () => readonly VbaWireValue[]): void {
+		if (!this.#subscribers.size) return;
+		const module = this.#subscribers.get(owner().id + ':' + event.toLowerCase());
+		if (!module) return;
+		if (this.#events.length >= 16) throw new VbaHostError(7);
+		this.#events.push({ module, event, args: args() });
+	}
+
+	takeEvents(): VbaHostEvent[] {
+		const events = this.#events;
+		this.#events = [];
+		return events;
+	}
+	#constants = new Map<string, { name: string; value: number }>();
 	readonly #classes = new Map<string, Entry>();
 	readonly #objects = new Map<
 		string,
@@ -60,6 +97,39 @@ export class VbaHostObjects {
 
 	/** @param maxObjects the most objects the session may hold before `add` refuses (100 000). */
 	constructor(readonly maxObjects = 100_000) {}
+
+	/** Register the host's Long constants for ordinary VBA expressions. The
+	 * runner's separate constants field controls conditional compilation only. */
+	defineEnum(values: Readonly<Record<string, number>>): Readonly<Record<string, number>> {
+		const entries = Object.entries(values);
+		if (entries.length > 256) throw new VbaProtocolError('At most 256 host constants.');
+		const next = new Map(this.#constants);
+		for (const [name, value] of entries) {
+			if (
+				!/^[A-Za-z][A-Za-z0-9_]{0,254}$/.test(name) ||
+				!Number.isInteger(value) ||
+				value < -2147483648 ||
+				value > 2147483647
+			)
+				throw new VbaProtocolError('Expected a host constant name and a Long value.');
+			const key = name.toLowerCase();
+			const existing = next.get(key);
+			if (existing && existing.value !== value)
+				throw new VbaProtocolError('Conflicting host constants.');
+			next.set(key, { name, value });
+		}
+		if (next.size > 256) throw new VbaProtocolError('At most 256 host constants.');
+		this.#constants = next;
+		return values;
+	}
+
+	/** Declarations only, never procedures or document-supplied source. */
+	enumSource(): string {
+		return Array.from(
+			this.#constants.values(),
+			({ name, value }) => `Public Const ${name} As Long = ${value}\r\n`,
+		).join('');
+	}
 
 	/** Declares a class (once per name). */
 	defineClass(cls: VbaHostClass): void {
@@ -97,12 +167,15 @@ export class VbaHostObjects {
 
 	/** Forgets the objects added since `mark` (the Worker that held them was stopped). */
 	release(): void {
+		this.watch([], []);
 		for (const id of this.#objects.keys())
 			if (Number(id.slice(1)) >= this.#mark) this.#objects.delete(id);
 	}
 
 	/** Forgets every object (the session is over). */
 	clear(): void {
+		this.watch([], []);
+		this.#constants.clear();
 		this.#objects.clear();
 	}
 

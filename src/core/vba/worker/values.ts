@@ -69,8 +69,12 @@ export function toValue(wire: VbaWireValue, objects: ObjectTable): Value {
 			return vLLng(wire.v);
 		case 'decimal':
 			return vDec(wire.v, wire.s);
-		case 'string':
-			return vStr(wire.v);
+		case 'string': {
+			const text = vStr(wire.v);
+			if (wire.tailByte === undefined) return text;
+			const binary = { ...text, tailByte: wire.tailByte };
+			return binary;
+		}
 		case 'error':
 			return wire.v === MISSING_CODE ? MISSING : vErr(wire.v);
 		case 'object':
@@ -119,9 +123,14 @@ function wireOf(value: Value, objects: ObjectTable, meter: WireMeter, depth: num
 			return { t: 'currency', v: value.v };
 		case 7:
 			return { t: 'date', v: value.v };
-		case 8:
+		case 8: {
 			meter.chars(value.v.length);
+			if ('tailByte' in value && typeof value.tailByte === 'number') {
+				meter.chars(1);
+				return { t: 'string', v: value.v, tailByte: value.tailByte };
+			}
 			return { t: 'string', v: value.v };
+		}
 		case 9: {
 			if (value.v === null) return { t: 'object', id: null };
 			const wire = objects.idOf(value.v);

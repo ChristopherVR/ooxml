@@ -4,9 +4,21 @@
 // `ooxml-core/vba/worker`, and `ooxml-ui/vba/host` starts one inside a sandboxed frame.
 export { Deadline, SYSTEM_TIMERS, type VbaTimers } from './deadline';
 export { VbaHostError, VbaHostObjects, type VbaHostHandler } from './host-objects';
+export {
+	bindVbaUserForm,
+	bindVbaUserForms,
+	type VbaUserFormBinding,
+	type VbaUserFormControl,
+	type VbaUserFormOptions,
+	type VbaUserFormState,
+} from './user-form';
 export type { VbaOfficeHost, VbaOfficeBindings } from './office';
 export type { PresentationShapeChange, PresentationShapePort } from './presentation-shapes';
 export { excelVbaHost, type VbaWorksheetPort } from './office-excel';
+export { calcVbaHost } from './calc-host';
+export { writerVbaHost } from './writer-host';
+export { impressVbaHost } from './impress-host';
+export { basicVbaModule, basicVbaModule as calcVbaModule } from './basic-module';
 export { wordVbaHost } from './office-word';
 export {
 	powerPointVbaHost,
@@ -18,6 +30,7 @@ export {
 	DEFAULT_VBA_RUN_LIMITS,
 	VBA_RUN_PROTOCOL,
 	type VbaHostClass,
+	type VbaHostEvent,
 	type VbaHostMember,
 	type VbaHostRequest,
 	type VbaLoadRequest,

@@ -210,7 +210,12 @@ export function powerPointVbaHost(input: VisualDocument): VbaOfficeHost {
 			}),
 		});
 		return {
-			constants: { msoTrue: -1, msoFalse: 0, msoTriStateMixed: -2, msoTriStateToggle: -3 },
+			constants: objects.defineEnum({
+				msoTrue: -1,
+				msoFalse: 0,
+				msoTriStateMixed: -2,
+				msoTriStateToggle: -3,
+			}),
 			globals: [
 				{ name: 'Application', object: application },
 				{ name: 'ActivePresentation', object: presentation },

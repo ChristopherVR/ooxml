@@ -19,7 +19,7 @@ export {
 	tokenize,
 	translateFormula,
 } from '../formula/index';
-export { aggregate } from '../formula/functions/math-sum';
+export { aggregate } from '../formula/functions/aggregate';
 export { ErrorSignal, type Scalar } from '../formula/values';
 export type {
 	CalcEngine,

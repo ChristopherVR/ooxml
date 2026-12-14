@@ -1,5 +1,6 @@
 import type { VbaHostObjects } from './host-objects';
 import { officeCollectionClass, officeIndexedProperty } from './office';
+import { functionMembers } from './excel-functions';
 
 /** The product object model available to this workbook's interpreter. */
 export function defineExcelClasses(objects: VbaHostObjects): void {
@@ -12,8 +13,15 @@ export function defineExcelClasses(objects: VbaHostObjects): void {
 		officeIndexedProperty('Columns'),
 	] as const;
 	objects.defineClass({
+		name: 'WorksheetFunction',
+		members: functionMembers,
+	});
+	objects.defineClass({
 		name: 'Application',
 		members: [
+			{ name: 'WorksheetFunction', get: true },
+			{ name: 'EnableEvents', get: true, let: true },
+			...functionMembers,
 			{ name: 'Name', get: true },
 			{ name: 'ActiveCell', get: true },
 			{ name: 'Selection', get: true },

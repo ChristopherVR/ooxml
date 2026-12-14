@@ -29,6 +29,7 @@ export function excelRanges(
 	input: { name(): string; readOnly(): boolean },
 	application: () => VbaWireObject,
 	worksheet: (sheet: VbaWorksheetPort) => VbaWireObject,
+	changed: (sheet: VbaWorksheetPort, areas: readonly CellRange[]) => void,
 ) {
 	const find = excelFind(refs, (sheet, area) => range(sheet, area));
 	function multiple(
@@ -184,7 +185,8 @@ export function excelRanges(
 					const target = new ExcelArea(
 						bounds.item(args[0], args[1], member === 'Cells' ? 'cell' : unit),
 					);
-					return write(sheet, target, value);
+					write(sheet, target, value);
+					return changed(sheet, [target.area]);
 				}
 				if (areas.length > 1 && value.t === 'array') throw new VbaHostError(1004);
 				editAreas(sheet, areas, (part) => {
@@ -200,6 +202,7 @@ export function excelRanges(
 						dynamic: member.startsWith('Formula2'),
 					});
 				});
+				if (member !== 'MergeCells' && member !== 'NumberFormat') changed(sheet, areas);
 			},
 			call: (member, args) => {
 				if (member === 'Select' || member === 'Activate') {
@@ -214,6 +217,7 @@ export function excelRanges(
 					else if (member === 'ClearContents' && sheet.clearContents) sheet.clearContents(part);
 					else throw new VbaHostError(1004);
 				});
+				if (member === 'ClearContents') changed(sheet, areas);
 				return { t: 'empty' };
 			},
 			enumerate: () => {
@@ -249,6 +253,7 @@ export function excelRanges(
 					: sheetAreas(refs, target, first, second);
 			if (areas.length > 1 && value.t === 'array') throw new VbaHostError(1004);
 			editAreas(target, areas, (area) => write(target, new ExcelArea(area), value));
+			changed(target, areas);
 		};
 	return { range, multiple, sheetRanges, assign };
 }

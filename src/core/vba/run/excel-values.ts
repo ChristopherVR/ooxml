@@ -28,7 +28,7 @@ const EXCEL_ERRORS = new Map<ErrorCode, number>([
 ]);
 const VBA_ERRORS = new Map(Array.from(EXCEL_ERRORS, ([code, number]) => [number, cellError(code)]));
 
-function excelValue(value: CellValue): VbaWireValue {
+export function excelValue(value: CellValue): VbaWireValue {
 	if (typeof value === 'string') {
 		if (value.length > MAX_TEXT) throw new VbaHostError(7);
 		return officeText(value);

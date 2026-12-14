@@ -287,7 +287,7 @@ export function visioVbaHost(
 			}),
 		});
 		return {
-			constants: {
+			constants: objects.defineEnum({
 				visGetGUID: 0,
 				visGetOrMakeGUID: 1,
 				visDeleteGUID: 2,
@@ -299,7 +299,7 @@ export function visioVbaHost(
 				visTypeGuide: 5,
 				visExistsAnywhere: 0,
 				visExistsLocally: 1,
-			},
+			}),
 			globals: [
 				{ name: 'Application', object: application },
 				{ name: 'ActiveDocument', object: document },

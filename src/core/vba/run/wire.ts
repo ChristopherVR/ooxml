@@ -34,7 +34,8 @@ export type VbaWireValue =
 	| { readonly t: 'currency' | 'longlong'; readonly v: bigint }
 	/** A Decimal is `v / 10^s`. */
 	| { readonly t: 'decimal'; readonly v: bigint; readonly s: number }
-	| { readonly t: 'string'; readonly v: string }
+	/** Complete UTF-16 units and, for an odd-length VBA byte string, its last byte. */
+	| { readonly t: 'string'; readonly v: string; readonly tailByte?: number }
 	/** An Error value (`CVErr(2042)`). */
 	| { readonly t: 'error'; readonly v: number }
 	| VbaWireObject
@@ -153,8 +154,14 @@ export function checkWireValue(value: unknown, meter: WireMeter, depth = 0): Vba
 			if (typeof s !== 'number' || !Number.isInteger(s) || s < 0 || s > 28) break;
 			return { t: 'decimal', v, s };
 		}
-		case 'string':
-			return { t: 'string', v: meter.text(v, 'A string value') };
+		case 'string': {
+			const text = meter.text(v, 'A string value');
+			const byte = value.tailByte;
+			if (byte === undefined) return { t: 'string', v: text };
+			if (typeof byte !== 'number' || !Number.isInteger(byte) || byte < 0 || byte > 255) break;
+			meter.chars(1);
+			return { t: 'string', v: text, tailByte: byte };
+		}
 		case 'error':
 			if (typeof v !== 'number' || !Number.isInteger(v) || Math.abs(v) > 0xffffffff) break;
 			return { t: 'error', v };

@@ -1,6 +1,7 @@
 import type { CellAddress, CellRange } from '../../xlsx/address';
 import type { RangeSearch } from '../../xlsx/edit/range-search';
 import { findConstants } from './excel-find';
+import { excelFunctions } from './excel-functions';
 import { combineRanges, unionAreas } from './excel-areas';
 import { excelRanges, xlDirection } from './excel-range-object';
 import type { CellValue, DefinedName, SheetState } from '../../xlsx/model';
@@ -78,12 +79,27 @@ export function excelVbaHost(input: {
 	return (objects) => {
 		defineExcelClasses(objects);
 		const refs = new RangeReferences(objects, (sheet, name) => namedArea(input, sheet, name));
+		const functions = excelFunctions(objects, refs);
+		let enableEvents = true;
+		function changed(sheet: VbaWorksheetPort, areas: readonly CellRange[]): void {
+			if (!enableEvents) return;
+			let target: VbaWireObject | undefined;
+			const getTarget = () => (target ??= multiple(sheet, areas));
+			const owner = () => tabs.wrap(sheet);
+			if (sheet.codeName) objects.notify(owner, 'Change', () => [getTarget()]);
+			objects.notify(
+				() => workbook,
+				'SheetChange',
+				() => [owner(), getTarget()],
+			);
+		}
 		const { range, multiple, sheetRanges, assign } = excelRanges(
 			objects,
 			refs,
 			input,
 			(): VbaWireObject => application,
 			(sheet): VbaWireObject => tabs.wrap(sheet),
+			changed,
 		);
 		const names = excelNames(objects, input, {
 			application: () => application,
@@ -183,9 +199,17 @@ export function excelVbaHost(input: {
 				return get(args);
 			};
 		const application: VbaWireObject = objects.add('Application', {
-			let: assign(currentSheet),
+			let: (member, args, value) => {
+				if (member === 'EnableEvents') {
+					enableEvents = excelFlag(value);
+					return;
+				}
+				return assign(currentSheet)(member, args, value);
+			},
 			get: officeGetters({
 				Name: () => officeText('Microsoft Excel'),
+				EnableEvents: () => ({ t: 'boolean', v: enableEvents }),
+				...functions,
 				Selection: () => selection(false),
 				Union: (args) => combineRanges(refs, args, false, multiple),
 				Intersect: (args) => combineRanges(refs, args, true, multiple),
@@ -204,7 +228,7 @@ export function excelVbaHost(input: {
 			}),
 		});
 		return {
-			constants: {
+			constants: objects.defineEnum({
 				xlSheetVisible: -1,
 				xlSheetHidden: 0,
 				xlSheetVeryHidden: 2,
@@ -212,7 +236,7 @@ export function excelVbaHost(input: {
 				...referenceStyles,
 				...sheetTypes,
 				...findConstants,
-			},
+			}),
 			globals: [
 				{ name: 'Application', object: application },
 				...(activeWorkbook.id ? [{ name: 'ActiveWorkbook', object: activeWorkbook }] : []),

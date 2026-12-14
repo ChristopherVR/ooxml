@@ -101,6 +101,7 @@ export class VbaRunner {
 	#unsubscribe: (() => void) | undefined;
 	#program: VbaLoadRequest | undefined;
 	#loaded: VbaLoadResult | undefined;
+	#loadsPending = 0;
 	#queue: Promise<unknown> = Promise.resolve();
 	#next = 1;
 	readonly #pending = new Map<
@@ -127,10 +128,25 @@ export class VbaRunner {
 		return this.#pending.size > 0;
 	}
 
+	/** UI callbacks captured for a previous project must not enter a new one. */
+	isLoaded(result: VbaLoadResult): boolean {
+		return !this.#disposed && !this.#loadsPending && this.#loaded === result;
+	}
+
 	/** Compiles a program; later runs use it (a stopped Worker loads it again on its own). */
 	load(program: VbaRunProgram): Promise<VbaLoadResult> {
+		// Host enums belong to the running project only. Keep the user's source,
+		// procedure line numbers and on-disk modules unchanged.
+		let modules = program.modules;
+		const source = this.#options.objects?.enumSource();
+		if (source) {
+			const taken = new Set(modules.map((m) => m.name.toLowerCase()));
+			let i = 1;
+			while (taken.has(`ooenums${i}`)) i++;
+			modules = [...modules, { name: `OoEnums${i}`, kind: 'standard', source }];
+		}
 		const request: VbaLoadRequest = {
-			modules: program.modules,
+			modules,
 			classes: this.#options.objects?.classes() ?? [],
 			globals: program.globals ?? [],
 			...(program.globalObject ? { globalObject: program.globalObject } : {}),
@@ -139,11 +155,14 @@ export class VbaRunner {
 			projectName: program.projectName ?? 'VBAProject',
 			limits: this.limits,
 		};
+		this.#loadsPending++;
 		return this.#serial(async () => {
 			this.#program = request;
 			this.#loaded = undefined;
 			this.#options.objects?.mark();
 			return this.#ensureLoaded();
+		}).finally(() => {
+			this.#loadsPending--;
 		});
 	}
 
@@ -249,6 +268,7 @@ export class VbaRunner {
 		if (answer.type !== 'loaded')
 			throw new StoppedError(answer.result.message ?? 'The program did not load.');
 		this.#loaded = { diagnostics: answer.diagnostics, procedures: answer.procedures };
+		this.#options.objects?.watch(this.#program.documentObjects, answer.procedures);
 		return this.#loaded;
 	}
 
@@ -395,13 +415,22 @@ export class VbaRunner {
 	): Promise<void> {
 		const signal = this.#runEnded.signal;
 		let reply: VbaPageMessage;
+		const objects = this.#options.objects;
+		objects?.takeEvents();
 		try {
 			const value = await work();
-			reply =
-				value === undefined
-					? { type: 'reply', call, ok: true }
-					: { type: 'reply', call, ok: true, value };
+			if (signal.aborted) return;
+			const events = objects?.takeEvents();
+			reply = {
+				type: 'reply',
+				call,
+				ok: true,
+				...(value === undefined ? {} : { value }),
+				...(events?.length ? { events } : {}),
+			};
 		} catch (error) {
+			if (signal.aborted) return;
+			objects?.takeEvents();
 			reply =
 				error instanceof VbaHostError
 					? {

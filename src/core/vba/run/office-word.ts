@@ -1,25 +1,19 @@
 import { VbaHostError } from './host-objects';
 import {
-	officeCollection,
-	officeCollectionClass,
 	officeGetters,
 	officeIndex,
 	officeIndexedProperty,
-	officeItem,
 	officeLong,
 	officeReadClass,
 	officeText,
 	type VbaOfficeHost,
 } from './office';
 import type { VbaWireObject, VbaWireValue } from './wire';
-import { checkRange, WordStory, type WordStoryPort } from './word-story';
+import { checkRange, WordStory, type Span, type WordStoryPort } from './word-story';
 import { wordBookmarks } from './word-bookmarks';
-import { wordCharacters } from './word-characters';
-
-interface TextRange {
-	readonly start: number;
-	readonly end: number;
-}
+import { wordCollections } from './word-characters';
+import { movementMembers, wordPositions, wordUnits } from './word-units';
+import { wordTyping } from './word-typing';
 
 function position(value: VbaWireValue | undefined, fallback: number): number {
 	return value === undefined || value.t === 'missing' ? fallback : officeIndex(value);
@@ -36,22 +30,37 @@ export function wordVbaHost(
 		readonly name: () => string;
 	},
 ): VbaOfficeHost {
+	return wordStoryHost(input);
+}
+
+/** Writer cursors and Word ranges in the same session share the edit history. */
+export function wordStoryHost(
+	input: Parameters<typeof wordVbaHost>[0],
+	shared?: WordStory,
+): VbaOfficeHost {
 	return (objects) => {
-		const story = new WordStory(input);
-		officeReadClass(objects, 'Application', ['Name', 'ActiveDocument', 'Selection']);
-		const collections = [officeIndexedProperty('Bookmarks'), officeIndexedProperty('Characters')];
+		const story = shared ?? new WordStory(input);
+		const typing = wordTyping(objects, input, story);
+		const positions = wordPositions(() => input.text());
+		const whole = () => ({ start: 0, end: input.text().length });
+		const endpoint = ({ start, end }: Span, member: string, value: VbaWireValue): Span => {
+			const text = input.text();
+			const n = Math.max(0, Math.min(officeIndex(value), text.length));
+			if (member === 'End') return { start: Math.min(start, n), end: n };
+			const point = n === text.length && text.endsWith('\r') ? n - 1 : n;
+			return { start: point, end: Math.max(point, end) };
+		};
+		officeReadClass(objects, 'Application', ['Name', 'ActiveDocument', 'Selection', 'Options']);
+		const collections = ['Bookmarks', 'Characters', 'Paragraphs'].map(officeIndexedProperty);
 		objects.defineClass({
 			name: 'Document',
 			members: [
 				{ name: 'Name', get: true },
 				{ name: 'Content', get: true },
 				{ name: 'Range', get: true, params: ['Start', 'End'] },
-				officeIndexedProperty('Paragraphs'),
 				...collections,
 			],
 		});
-		officeCollectionClass(objects, 'Paragraphs');
-		officeReadClass(objects, 'Paragraph', ['Range']);
 		objects.defineClass({
 			name: 'Range',
 			defaultMember: 'Text',
@@ -64,6 +73,8 @@ export function wordVbaHost(
 				{ name: 'InRange', get: true, params: ['Range'], required: 1 },
 				{ name: 'IsEqual', get: true, params: ['Range'], required: 1 },
 				...collections,
+				...movementMembers,
+				{ name: 'WholeStory', call: true, params: [] },
 				{ name: 'SetRange', call: true, params: ['Start', 'End'], required: 2 },
 				{ name: 'Collapse', call: true, params: ['Direction'] },
 				{ name: 'InsertBefore', call: true, params: ['Text'], required: 1 },
@@ -71,7 +82,7 @@ export function wordVbaHost(
 				{ name: 'Text', get: true, let: !!input.replaceText },
 			],
 		});
-		const spans = new WeakMap<object, () => TextRange>();
+		const spans = new WeakMap<object, () => Span>();
 		const resolve = (value: VbaWireValue | undefined) => {
 			const key = value?.t === 'object' && value.id && objects.objectKey(value.id);
 			const span = key && spans.get(key);
@@ -83,7 +94,8 @@ export function wordVbaHost(
 			const handle = objects.add('Range', {
 				get: officeGetters({
 					Bookmarks: bookmarks(span.read),
-					Characters: characters(span.read),
+					...textCollections(span.read),
+					...positions.movement(span.read, span.set),
 					Document: () => document,
 					InRange: ([value]) => {
 						const a = span.read(),
@@ -108,17 +120,12 @@ export function wordVbaHost(
 				}),
 				let: (member, _args, value) => {
 					if (member === 'Text') return span.replace(stringArgument(value), 'replace');
-					const { start, end } = span.read();
-					const n = officeIndex(value);
-					span.set(
-						member === 'Start'
-							? { start: n, end: Math.max(n, end) }
-							: { start: Math.min(start, n), end: n },
-					);
+					span.set(endpoint(span.read(), member, value));
 				},
 				call: (member, [first, second]) => {
 					const { start, end } = span.read();
 					if (member === 'Select') story.select({ start, end });
+					else if (member === 'WholeStory') span.set(whole());
 					else if (member === 'SetRange')
 						span.set({ start: officeIndex(first), end: officeIndex(second) });
 					else if (member === 'Collapse') {
@@ -135,14 +142,21 @@ export function wordVbaHost(
 			return handle;
 		};
 		const bookmarks = wordBookmarks(objects, input, story, range, resolve);
-		const characters = wordCharacters(objects, range);
+		const textCollections = wordCollections(objects, story, range, positions.items);
 		const selected = () => story.selection();
 		objects.defineClass({
 			name: 'Selection',
 			defaultMember: 'Text',
 			members: [
 				...collections,
-				...['Range', 'Start', 'End', 'Document'].map((name) => ({ name, get: true })),
+				...movementMembers,
+				{ name: 'WholeStory', call: true, params: [] },
+				{ name: 'TypeText', call: true, params: ['Text'], required: 1 },
+				{ name: 'TypeParagraph', call: true, params: [] },
+				{ name: 'Start', get: true, let: true },
+				{ name: 'End', get: true, let: true },
+				{ name: 'Range', get: true },
+				{ name: 'Document', get: true },
 				{ name: 'Text', get: true, let: !!input.replaceText },
 				{ name: 'SetRange', call: true, params: ['Start', 'End'], required: 2 },
 				{ name: 'Collapse', call: true, params: ['Direction'] },
@@ -151,7 +165,8 @@ export function wordVbaHost(
 		const selection: VbaWireObject = objects.add('Selection', {
 			get: officeGetters({
 				Bookmarks: bookmarks(selected),
-				Characters: characters(selected),
+				...textCollections(selected),
+				...positions.movement(selected, (next) => story.select(next)),
 				Document: () => document,
 				Start: () => officeLong(selected().start),
 				End: () => officeLong(selected().end),
@@ -164,14 +179,18 @@ export function wordVbaHost(
 					return officeText(input.text().slice(start, end));
 				},
 			}),
-			let: (_member, _args, value) => {
+			let: (member, _args, value) => {
+				if (member !== 'Text') return story.select(endpoint(selected(), member, value));
 				const { start, end } = selected();
 				const span = story.track(start, end);
 				span.replace(stringArgument(value), 'replace');
 				if (input.select) story.select(span.read());
 			},
 			call: (member, [first, second]) => {
-				if (member === 'SetRange')
+				if (member === 'TypeText') typing.type(stringArgument(first));
+				else if (member === 'WholeStory') story.select(whole());
+				else if (member === 'TypeParagraph') typing.type('\r');
+				else if (member === 'SetRange')
 					story.select({ start: officeIndex(first), end: officeIndex(second) });
 				else {
 					const direction = position(first, 1);
@@ -182,46 +201,12 @@ export function wordVbaHost(
 				return undefined;
 			},
 		});
-		let lastText: string | undefined;
-		let paragraphs: (TextRange & { readonly name: string })[] = [];
-		const paragraphRanges = () => {
-			const text = input.text();
-			if (text === lastText) return paragraphs;
-			lastText = text;
-			paragraphs = [];
-			let start = 0;
-			for (const mark of text.matchAll(/\r\u0007?/gu)) {
-				const end = mark.index + mark[0].length;
-				paragraphs.push({ start, end, name: '' });
-				start = end;
-			}
-			if (start < text.length) paragraphs.push({ start, end: text.length, name: '' });
-			return paragraphs;
-		};
-		const paragraph = ({ start, end }: TextRange) => {
-			const span = story.track(start, end);
-			return objects.add('Paragraph', {
-				get: officeGetters({
-					Range: () => {
-						const live = span.read();
-						return range(live.start, live.end);
-					},
-				}),
-			});
-		};
-		const collection = officeCollection(objects, 'Paragraphs', paragraphRanges, paragraph, {
-			error: 5941,
-		});
 		const document: VbaWireObject = objects.add('Document', {
 			get: officeGetters({
 				Bookmarks: bookmarks(),
-				Characters: characters(() => ({ start: 0, end: input.text().length })),
+				...textCollections(whole),
 				Name: () => officeText(input.name()),
 				Content: () => range(0, input.text().length),
-				Paragraphs: ([index]) =>
-					index && index.t !== 'missing'
-						? officeItem(paragraphRanges(), index, paragraph, 5941)
-						: collection,
 				Range: ([from, to]) => {
 					const length = input.text().length;
 					const start = position(from, 0);
@@ -236,14 +221,16 @@ export function wordVbaHost(
 				Name: () => officeText('Microsoft Word'),
 				ActiveDocument: () => document,
 				Selection: () => selection,
+				Options: () => typing.options,
 			}),
 		});
 		return {
-			constants: { wdCollapseEnd: 0, wdCollapseStart: 1 },
+			constants: objects.defineEnum({ ...wordUnits, wdCollapseEnd: 0, wdCollapseStart: 1 }),
 			globals: [
 				{ name: 'Application', object: application },
 				{ name: 'ActiveDocument', object: document },
 				{ name: 'Selection', object: selection },
+				{ name: 'Options', object: typing.options },
 			],
 			documentObject: (_module, cls) => (cls === 'Document' ? document : undefined),
 		};

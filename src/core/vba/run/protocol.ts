@@ -107,6 +107,7 @@ export type VbaPageMessage =
 			readonly type: 'reply';
 			readonly call: number;
 			readonly ok: true;
+			readonly events?: readonly VbaHostEvent[];
 			readonly value?: VbaWireValue;
 	  }
 	| {
@@ -115,6 +116,13 @@ export type VbaPageMessage =
 			readonly ok: false;
 			readonly error: { readonly number: number; readonly description: string };
 	  };
+
+/** A document event raised by a successful host operation. */
+export interface VbaHostEvent {
+	readonly module: string;
+	readonly event: string;
+	readonly args: readonly VbaWireValue[];
+}
 
 /** A compile problem, with 1-based positions in the module's whole source. */
 export interface VbaRunDiagnostic {

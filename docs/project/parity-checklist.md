@@ -291,11 +291,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       worksheet and range values with bounded scalar and array edits. Word exposes main-body
       ranges, paragraphs and inline text edits. PowerPoint exposes slides, title placeholders and
       shape text. Visio exposes drawing pages, shape text and selected ShapeSheet cells. Both
-      have editor-backed writes. Excel binds worksheet modules by unique code name. Wider
-      object model coverage and native comparisons remain open
+      have editor-backed writes. Excel binds worksheet modules by unique code name and
+      supports change handlers for macro writes. User edits, additional event types and
+      synchronous delivery with the published interpreter remain open. Wider object model
+      coverage and native comparisons remain open
       ([VBA](../shared/vba.md)).
-- [ ] **P2** VBA UserForms (`form` modules) are read, kept and listed, but never shown or run:
-      there is no forms runtime and no designer.
+- [ ] **P2** Hosts can bind a modeless UserForm and supply controls to the runner.
+      Importing embedded designs, modal interaction, editor rendering and a designer remain open.
+- [ ] **P2** Hosts can load an explicitly named VBA-compatible Basic module from ODS, ODT
+      or ODP and run selected Calc, Writer and Impress operations. Wider Basic and UNO support,
+      preservation of script libraries on ODS export and editor integration remain open.
 - [ ] **P2** VBA `Declare` (DLL calls), `Shell`, file and registry statements (`Open`, `Kill`,
       `SaveSetting`), `CreateObject` of COM classes other than `Scripting.Dictionary` and
       `VBScript.RegExp`, and the network are refused in the sandbox (errors 445 and 429) by

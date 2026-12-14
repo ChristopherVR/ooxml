@@ -29,7 +29,7 @@ flowchart LR
 ```ts
 import { readVbaProject, saveVbaProject } from 'ooxml-core/vba';
 
-const read = await readVbaProject(bytes, { host: 'excel' });
+const read = await readVbaProject(bytes);
 if (read.status === 'ok') {
 	const { project } = read;
 	project.macros(); // what Developer > Macros lists: [{ name, qualifiedName, module, procedure }]
@@ -243,12 +243,25 @@ opens the macro list. Save preserves the macro-enabled format. Save As PowerPoin
 These objects apply to the open document. Collections support `Count`, `Item` and `For Each`.
 Numeric collection indexes start at one.
 
+- The Excel, Word, PowerPoint and Visio hosts declare their enum members as Long constants for
+  the running project. You can use names such as `xlUp`, `wdParagraph`, `msoTrue` and `visTypeShape`
+  in ordinary expressions, constant declarations and the Immediate window. The runner leaves
+  the saved modules unchanged.
 - Excel returns a two-dimensional array for a multi-cell range. Assign a two-dimensional array
   to copy values, or a scalar to fill the range. A range can address up to 4,096 cells. Writes
   are available in editable, non-collaborative workbooks and follow cell protection rules.
+  `Application` and `WorksheetFunction` support [Sum](https://learn.microsoft.com/en-us/office/vba/api/excel.worksheetfunction.sum),
+  `Count`, `CountA`, `Average`, `Min`, `Max`, `Product`, `Median`, `Mode`, `StDev`, `StDevP`, `Var`
+  and `VarP`. Calls accept up to 30 arguments and 4,096 cells and array elements in total.
+  For example, if A1 contains `#N/A`, `Application.Sum(Range("A1"))` returns an Error value
+  and `WorksheetFunction.Sum(Range("A1"))` raises error 1004.
 - Word range positions are zero-based and cover the main body. Paragraph text includes its
-  ending mark. A range captures its positions when created. Assign plain text within one
-  paragraph in an editable, non-collaborative document with Track Changes off. The editor applies
+  ending mark. Ranges track edits made through the host. Use `Selection.TypeText` and
+  `Selection.TypeParagraph` to type at the insertion point. `Options.ReplaceSelection` applies
+  to the current host session. A range or selection can access `Paragraphs` and `Characters`,
+  select its `WholeStory`, or use `Move`, `MoveStart` and `MoveEnd` with `wdCharacter` or
+  `wdParagraph`. Plain text edits require an editable, non-collaborative document with
+  Track Changes off. The editor applies
   its normal protection and undo rules. [Word Range object](https://learn.microsoft.com/en-us/office/vba/api/word.range)
 - Excel worksheet and chart document modules bind by a unique code name. For an Excel add-in,
   `ThisWorkbook` refers to the add-in. The host does not expose a caller workbook, so it
@@ -256,6 +269,105 @@ Numeric collection indexes start at one.
 - In editable sessions, PowerPoint can replace supported shape text, and Visio can replace
   plain shape text and set supported ShapeSheet cell results. These writes go through the
   editor's edit and undo commands. A stale object or a document change can stop a write.
+
+### Change events in Excel
+
+Bind document modules to the corresponding `documentObjects` from the Excel host.
+After a successful VBA value or formula write or `ClearContents`, the runner calls
+`Worksheet_Change(Target)` and then `Workbook_SheetChange(Sh, Target)` when present.
+A multi-area edit supplies a single range. Formatting and rejected edits produce no
+change notification. Set `Application.EnableEvents = False` before writing from a handler
+that would otherwise call itself, then restore the previous setting on every exit path.
+These notifications cover writes from the macro host. The editor does not send them for
+manual changes.
+
+The worker accepts up to 16 notifications per host reply, 256 pending and 4,096 per run.
+The interpreter with `takeHostEvents` runs handlers before the next statement. With
+the pinned 0.2.44 interpreter, the worker dispatches queued events after the calling
+procedure succeeds. A handler can then see later edits from that procedure.
+
+### Modeless forms for embedding applications
+
+After consent, use `bindVbaUserForm(objects, module, options)` for a form module
+or `bindVbaUserForms` for several forms. Supply a list of named `TextBox`, `Label`,
+`CommandButton` and `CheckBox` controls and render `onChange` snapshots as plain text.
+Load the returned `module` and `documentObject` with the rest of the project, then call
+`await form.initialize(runner, loaded)` and check the result before running the macro.
+
+Use `Show vbModeless`, or specify `showModal: false` for a modeless design. The
+host delivers Initialize, Activate and Deactivate and can call `form.input(name, text)`
+or `form.click(name)` to dispatch Change and Click from visible, enabled controls.
+Dispose the binding on reset, replacement or close. The host supplies the design and UI.
+The built-in editor does not import MSForms layouts or render forms. Modal display raises
+error 445.
+
+### LibreOffice Calc, Writer and Impress modules
+
+Applications can explicitly select a plaintext Basic module from an ODS, ODT or ODP file and
+run its VBA-compatible source through the same worker. Ordinary `loadOds` still imports the
+spreadsheet data only. Reading source confers no trust. Ask for consent for the open document
+before running a procedure.
+
+```ts
+import { readOdsBasicModule } from 'ooxml-core/xlsx/ods';
+import { calcVbaHost, calcVbaModule, VbaHostObjects, VbaRunner } from 'ooxml-core/vba/run';
+import { createVbaSandboxChannel } from 'ooxml-ui/vba/host';
+
+// workbookPort is the same editor-backed input accepted by excelVbaHost.
+const source = await readOdsBasicModule(bytes, 'Totals', 'Standard');
+const module = calcVbaModule('Totals', source);
+const objects = new VbaHostObjects();
+const bindings = calcVbaHost(workbookPort)(objects);
+const runner = new VbaRunner({ start: () => createVbaSandboxChannel(), objects });
+try {
+	const loaded = await runner.load({ ...bindings, modules: [module] });
+	if (!loaded.diagnostics.length && (await confirmRun(module))) {
+		await runner.run('Totals.Report');
+	}
+} finally {
+	runner.dispose();
+}
+```
+
+For any of the three formats, import `readOpenDocumentBasicModule` from `ooxml-core/vba`.
+Pass the bytes, document kind (`spreadsheet`, `text` or `presentation`), module name and
+optional library name. Use `basicVbaModule(name, source)` from `ooxml-core/vba/run`
+to adapt the selected source. The reader checks the package type and reads one module.
+The application supplies the document content and edit callbacks separately.
+
+The module must declare [Option VBASupport 1](https://help.libreoffice.org/latest/en-US/text/sbasic/shared/03103350.html).
+Use VBA syntax, including `Set` for object assignments. For example, this module writes a total
+to B1 on the first worksheet.
+
+```vb
+Option VBASupport 1
+Option Explicit
+Sub Report()
+    Dim s As Object
+    Set s = ThisComponent.Sheets.getByIndex(0)
+    s.getCellByPosition(1, 0).Value = WorksheetFunction.Sum(Worksheets(1).Range("A1:A10"))
+End Sub
+```
+
+The Calc host supports `ThisComponent.CurrentController.ActiveSheet`, sheet lookup by name
+or zero-based index, [cell and range access](https://api.libreoffice.org/docs/idl/ref/interfacecom_1_1sun_1_1star_1_1table_1_1XCellRange.html)
+by name or position (column first, then row), single-cell `Value` and `String`, and
+[DataArray](https://api.libreoffice.org/docs/idl/ref/interfacecom_1_1sun_1_1star_1_1sheet_1_1XCellRangeData.html)
+as an array of rows. A write must match the entire rectangle. The workbook port handles edits,
+protection and undo. This API does not run document events, load external services or provide a
+general Basic or UNO runtime. It is separate from the VBA editor. Save edited ODS data to a
+copy and keep the original file, since the ODS writer omits script libraries.
+
+Use `writerVbaHost` with the Word main story callbacks for `ThisComponent.Text`,
+text cursors, selection, insertions and control characters. String reads use LF by
+default. Set `lineEnding: '\r\n'` for Windows behavior. Use `impressVbaHost` with
+the PowerPoint presentation callbacks to access `ThisComponent.DrawPages` and
+read or edit supported shape text. Page and shape indexes start at zero.
+
+The optional native check in `src/core/scripts/basic-uno-acceptance.py` runs with
+LibreOffice's Python and takes the matching soffice executable path. It compares
+Calc, Writer and Impress object operations in new unsaved documents. Worker tests
+exercise Basic source separately.
 
 ## Remaining features
 

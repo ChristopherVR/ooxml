@@ -145,11 +145,8 @@ function build(
 	return { workbook, pictures };
 }
 
-/** Reads an .ods package. */
-export async function loadOds(
-	input: Uint8Array | ArrayBuffer,
-	limits: XlsxLoadLimits = {},
-): Promise<Workbook> {
+/** Opens the package with the usual size, part name and spreadsheet MIME checks. */
+export async function openOdsPackage(input: Uint8Array | ArrayBuffer, limits: XlsxLoadLimits) {
 	const resolved = resolveLoadLimits(limits);
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
 	const zip = await openZip(bytes, {
@@ -165,6 +162,15 @@ export async function loadOds(
 	const mime = zip.file('mimetype');
 	const type = mime && declaredEntrySize(mime) <= 128 ? (await mime.async('string')).trim() : '';
 	if (!isOdsMime(type)) throw new Error('This OpenDocument file is not a spreadsheet.');
+	return { resolved, zip, type };
+}
+
+/** Reads an .ods package. */
+export async function loadOds(
+	input: Uint8Array | ArrayBuffer,
+	limits: XlsxLoadLimits = {},
+): Promise<Workbook> {
+	const { resolved, zip, type } = await openOdsPackage(input, limits);
 	const part = async (name: string, root: string): Promise<Element | undefined> => {
 		const entry = zip.file(name);
 		if (!entry) return undefined;

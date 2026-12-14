@@ -214,10 +214,26 @@ export function parsePageMessage(data: unknown): VbaPageMessage {
 			return { type: 'cancel' };
 		case 'reply': {
 			const call = counter(m.call, 'call');
-			if (m.ok === true)
-				return m.value === undefined
-					? { type: 'reply', call, ok: true }
-					: { type: 'reply', call, ok: true, value: checkWireValue(m.value, meter) };
+			if (m.ok === true) {
+				const events =
+					m.events === undefined
+						? undefined
+						: list(m.events, 'Host events', 16).map((item) => {
+								const e = record(item, 'A host event');
+								return {
+									module: identifier(e.module, 'A module name', meter),
+									event: identifier(e.event, 'An event name', meter),
+									args: checkWireValues(e.args, meter),
+								};
+							});
+				return {
+					type: 'reply',
+					call,
+					ok: true,
+					...(events ? { events } : {}),
+					...(m.value === undefined ? {} : { value: checkWireValue(m.value, meter) }),
+				};
+			}
 			if (m.ok !== false) fail('A reply says whether it succeeded.');
 			const error = record(m.error, 'A reply error');
 			return {

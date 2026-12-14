@@ -9,6 +9,7 @@ import { createInterpreter } from 'vba-interpreter/interp';
 import { printValue, VbaAbort, VbaRuntimeError, type VbaObject } from 'vba-interpreter/runtime';
 import {
 	VBA_RUN_PROTOCOL,
+	type VbaHostEvent,
 	type VbaHostRequest,
 	type VbaLoadRequest,
 	type VbaPageMessage,
@@ -40,6 +41,8 @@ interface Loaded {
 }
 
 class WorkerSession {
+	readonly #events: VbaHostEvent[] = [];
+	#eventCount = 0;
 	#loaded: Loaded | undefined;
 	#calls = new Map<
 		number,
@@ -68,8 +71,17 @@ class WorkerSession {
 				const call = this.#calls.get(message.call);
 				this.#calls.delete(message.call);
 				if (!call) return;
-				if (message.ok) call.resolve(message.value);
-				else
+				if (message.ok) {
+					if (message.events?.length) {
+						this.#eventCount += message.events.length;
+						if (this.#eventCount > 4096 || this.#events.length + message.events.length > 256) {
+							call.reject(new VbaAbort('limit', 'Too many document events.'));
+							return;
+						}
+						this.#events.push(...message.events);
+					}
+					call.resolve(message.value);
+				} else
 					call.reject(
 						new VbaRuntimeError(message.error.number, message.error.description || undefined),
 					);
@@ -173,7 +185,16 @@ class WorkerSession {
 		const object = (wire: VbaLoadRequest['globals'][number]['object']) =>
 			objects.proxy(wire) as VbaObject;
 		const { limits } = request;
+		const notifications = {
+			takeHostEvents: () =>
+				this.#events.splice(0).map((e) => ({
+					module: e.module,
+					event: e.event,
+					args: e.args.map((a) => toValue(a, objects)),
+				})),
+		};
 		return createInterpreter({
+			...notifications,
 			modules,
 			globals: Object.fromEntries(request.globals.map((g) => [g.name, object(g.object)])),
 			...(request.globalObject ? { globalObject: object(request.globalObject) } : {}),
@@ -243,12 +264,43 @@ class WorkerSession {
 		let result: VbaRunResult;
 		let args: VbaWireValue[] | undefined;
 		try {
-			result = this.#result(await start(program ?? loaded.program, loaded.objects), loaded.objects);
+			const active = program ?? loaded.program;
+			result = this.#result(await start(active, loaded.objects), loaded.objects);
+			// Releases before the statement hook leave events queued. Deliver them
+			// serially once the caller returns. Never await a queued run inside a host call.
+			while (result.ok && this.#events.length) {
+				if ((result.steps ?? 0) >= loaded.request.limits.maxSteps) {
+					result = {
+						status: 'limit',
+						ok: false,
+						message: 'Document events exceeded the step limit.',
+						steps: result.steps ?? 0,
+					};
+					break;
+				}
+				const event = this.#events.shift()!;
+				const refs = refsOf(event.args.map((a) => toValue(a, loaded.objects)));
+				const handled = this.#result(
+					await active.fireEvent(event.module, event.event, refs),
+					loaded.objects,
+				);
+				const steps = (result.steps ?? 0) + (handled.steps ?? 0);
+				result =
+					steps > loaded.request.limits.maxSteps
+						? {
+								status: 'limit',
+								ok: false,
+								message: 'Document events exceeded the step limit.',
+								steps,
+							}
+						: { ...(handled.ok ? result : handled), steps };
+			}
 			if (after) args = after(loaded.objects);
 		} catch (error) {
 			result = failure(error);
 		} finally {
 			this.#runStart = 0;
+			this.#events.length = 0;
 		}
 		this.#post({ type: 'result', id, result, ...(args ? { args } : {}) });
 	}
@@ -291,6 +343,7 @@ class WorkerSession {
 	}
 
 	#begin(): void {
+		this.#eventCount = 0;
 		this.#cancelled = false;
 		this.#overTime = false;
 		this.#runStart = Date.now();

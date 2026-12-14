@@ -45,6 +45,15 @@ function normalized(text: string): string {
 	return text.replace(/\r?\n/g, '\r');
 }
 
+/** Reuse the editor's protected write and verify that it accepted the whole change. */
+export async function replaceShapeText(item: VbaOfficeShape, result: string, signal?: AbortSignal) {
+	if (!item.replaceText) throw new VbaHostError(70);
+	if (result.length > 1_000_000) throw new VbaHostError(7);
+	await item.replaceText(result, signal);
+	if (signal?.aborted || item.text === undefined || normalized(item.text) !== normalized(result))
+		throw new VbaHostError(424);
+}
+
 export function presentationTextRanges(objects: VbaHostObjects, writable: boolean) {
 	objects.defineClass({
 		name: 'TextRange',
@@ -96,8 +105,7 @@ export function presentationTextRanges(objects: VbaHostObjects, writable: boolea
 				const next = start + replacement.length;
 				if (result !== original) {
 					const before = item.revision?.() ?? item;
-					await item.replaceText(result, signal);
-					if (signal?.aborted || text() !== result) throw new VbaHostError(424);
+					await replaceShapeText(item, result, signal);
 					const accepted = item.revision?.() ?? item;
 					if (before !== accepted) histories.delete(before);
 					histories.set(accepted, history);
