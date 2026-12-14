@@ -5,9 +5,16 @@ import { functionMembers } from './excel-functions';
 /** The product object model available to this workbook's interpreter. */
 export function defineExcelClasses(objects: VbaHostObjects): void {
 	const tabs = ['Sheets', 'Worksheets', 'Charts'].map(officeIndexedProperty);
+	const rangeMember = {
+		name: 'Range',
+		get: true,
+		let: true,
+		params: ['Cell1', 'Cell2'],
+		required: 1,
+	};
 	const sheetMembers = [
 		officeIndexedProperty('Names'),
-		{ name: 'Range', get: true, let: true, params: ['Cell1', 'Cell2'], required: 1 },
+		rangeMember,
 		{ name: 'Cells', get: true, let: true, params: ['RowIndex', 'ColumnIndex'] },
 		officeIndexedProperty('Rows'),
 		officeIndexedProperty('Columns'),
@@ -106,6 +113,8 @@ export function defineExcelClasses(objects: VbaHostObjects): void {
 		enumerable: true,
 		members: [
 			officeIndexedProperty('Areas'),
+			rangeMember,
+			{ name: 'SpecialCells', get: true, params: ['Type', 'Value'], required: 1 },
 			{ name: 'Value', get: true, let: true, params: [] },
 			{ name: 'Value2', get: true, let: true, params: [] },
 			{ name: 'Formula', get: true, let: true },

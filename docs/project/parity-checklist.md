@@ -288,7 +288,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       sandboxed run host (`ooxml-core/vba/run`, `ooxml-ui/vba/host`: the interpreter in a Worker
       inside an opaque-origin frame with no network, limits and cancel) support explicit
       per-document consent from the document, Macros dialog or VBA editor. Excel exposes workbook,
-      worksheet and range values with bounded scalar and array edits. Word exposes main-body
+      worksheet and range values with bounded scalar and array edits, relative subranges
+      and selected SpecialCells filters. Calc supports used-area cursors and selection.
+      Word exposes main-body
       ranges, paragraphs and inline text edits. PowerPoint exposes slides, title placeholders and
       shape text. Visio exposes drawing pages, shape text and selected ShapeSheet cells. Both
       have editor-backed writes. Excel binds worksheet modules by unique code name and

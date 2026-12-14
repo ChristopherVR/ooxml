@@ -7,6 +7,9 @@ date: 2026-12-15
 Excel macros can call `WorksheetFunction.Sum`, `Average` and eleven other functions
 on cells and arrays. They can also respond to worksheet and workbook change events
 from macro edits. These handlers run before the next VBA statement.
+Use relative subranges and `SpecialCells` to work with just the blank cells,
+constants or formulas in a range. Calc macros can navigate the used area and
+select a range through the document controller.
 
 Word macros can type text, insert paragraphs and move the selection. Applications
 embedding the macro runner can supply modal or modeless forms or run selected VBA-compatible

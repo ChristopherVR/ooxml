@@ -118,10 +118,21 @@ export class RangeReferences {
 		return `${quoted}!${address}`;
 	}
 
-	#resolve(sheet: VbaWorksheetPort, value: Argument): CellRange {
+	#resolve(sheet: VbaWorksheetPort, value: Argument, origin?: CellAddress): CellRange {
 		if (value?.t === 'string' && value.v.length <= 32) {
 			const area = parseRange(value.v);
-			if (area) return normalizeRange(area);
+			if (area) {
+				const { start, end } = normalizeRange(area);
+				if (!origin) return { start, end };
+				// Only A1 text is relative to a Range. A Range object already identifies
+				// its worksheet cells, including the result of .Cells(row, column).
+				const row = start.row === 0 && end.row === MAX_ROW ? 0 : origin.row;
+				const col = start.col === 0 && end.col === MAX_COL ? 0 : origin.col;
+				return new ExcelArea({
+					start: { row: start.row + row, col: start.col + col },
+					end: { row: end.row + row, col: end.col + col },
+				}).area;
+			}
 		}
 		if (value?.t === 'string') {
 			const named = this.named?.(sheet, value.v.trim());
@@ -135,10 +146,15 @@ export class RangeReferences {
 		throw new VbaHostError(1004);
 	}
 
-	resolve(sheet: VbaWorksheetPort, first: Argument, second: Argument): CellRange {
-		const a = this.#resolve(sheet, first);
+	resolve(
+		sheet: VbaWorksheetPort,
+		first: Argument,
+		second: Argument,
+		origin?: CellAddress,
+	): CellRange {
+		const a = this.#resolve(sheet, first, origin);
 		if (absent(second)) return a;
-		const b = this.#resolve(sheet, second);
+		const b = this.#resolve(sheet, second, origin);
 		return {
 			start: { row: Math.min(a.start.row, b.start.row), col: Math.min(a.start.col, b.start.col) },
 			end: { row: Math.max(a.end.row, b.end.row), col: Math.max(a.end.col, b.end.col) },

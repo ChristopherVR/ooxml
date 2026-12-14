@@ -2,6 +2,7 @@ import type { CellAddress, CellRange } from '../../xlsx/address';
 import type { RangeSearch } from '../../xlsx/edit/range-search';
 import { findConstants } from './excel-find';
 import { excelFunctions } from './excel-functions';
+import { specialCellConstants } from './excel-special-cells';
 import { combineRanges, unionAreas } from './excel-areas';
 import { excelRanges, xlDirection } from './excel-range-object';
 import type { CellValue, DefinedName, SheetState } from '../../xlsx/model';
@@ -236,6 +237,7 @@ export function excelVbaHost(input: {
 				...referenceStyles,
 				...sheetTypes,
 				...findConstants,
+				...specialCellConstants,
 			}),
 			globals: [
 				{ name: 'Application', object: application },

@@ -250,6 +250,12 @@ Numeric collection indexes start at one.
 - Excel returns a two-dimensional array for a multi-cell range. Assign a two-dimensional array
   to copy values, or a scalar to fill the range. A range can address up to 4,096 cells. Writes
   are available in editable, non-collaborative workbooks and follow cell protection rules.
+  A nested [Range.Range](https://learn.microsoft.com/en-us/office/vba/api/excel.range.range)
+  resolves A1 strings relative to the parent range. Use
+  [SpecialCells](https://learn.microsoft.com/en-us/office/vba/api/excel.range.specialcells)
+  for blank cells, constants, formulas or the last used cell. Constant and formula filters
+  can select numbers, text, logical values and errors. Filters use the supplied range
+  and return up to 256 areas. Visible-cell and formatting filters remain unsupported.
   `Application` and `WorksheetFunction` support [Sum](https://learn.microsoft.com/en-us/office/vba/api/excel.worksheetfunction.sum),
   `Count`, `CountA`, `Average`, `Min`, `Max`, `Product`, `Median`, `Mode`, `StDev`, `StDevP`, `Var`
   and `VarP`. Calls accept up to 30 arguments and 4,096 cells and array elements in total.
@@ -371,6 +377,11 @@ Sub Report()
     s.getCellByPosition(1, 0).Value = WorksheetFunction.Sum(Worksheets(1).Range("A1:A10"))
 End Sub
 ```
+
+Calc sheet cursors support `gotoStartOfUsedArea` and `gotoEndOfUsedArea`. Read
+`CellAddress` or `RangeAddress` for zero-based coordinates. The controller can
+activate a sheet, select a range and return the current selection when the editor
+supplies those operations.
 
 The Calc host supports `ThisComponent.CurrentController.ActiveSheet`, sheet lookup by name
 or zero-based index, [cell and range access](https://api.libreoffice.org/docs/idl/ref/interfacecom_1_1sun_1_1star_1_1table_1_1XCellRange.html)

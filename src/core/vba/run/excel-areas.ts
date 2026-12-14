@@ -1,4 +1,4 @@
-import { rangesIntersect, rangeSize, type CellRange } from '../../xlsx/address';
+import { rangesIntersect, rangeSize, type CellAddress, type CellRange } from '../../xlsx/address';
 import { joinAdjacent, subtractRange } from '../../xlsx/edit/range-math';
 import { ExcelArea, type RangeReferences } from './excel-range';
 import { MAX_RANGE_ITEMS } from './excel-values';
@@ -7,7 +7,7 @@ import { officeGetters, officeIndex, officeLong } from './office';
 import type { VbaWorksheetPort } from './office-excel';
 import type { VbaWireObject, VbaWireValue } from './wire';
 
-const MAX_AREAS = 256;
+export const MAX_AREAS = 256;
 
 /** Remove overlap before any edit. Never expand a nonrectangular selection
  * into its bounding box, which would include cells the user did not select. */
@@ -45,13 +45,24 @@ export function sheetAreas(
 	sheet: VbaWorksheetPort,
 	first: VbaWireValue | undefined,
 	second: VbaWireValue | undefined,
+	origin?: CellAddress,
 ): CellRange[] {
 	if (first?.t !== 'string' || !first.v.includes(',') || (second && second.t !== 'missing'))
-		return [refs.resolve(sheet, first, second)];
+		return [refs.resolve(sheet, first, second, origin)];
 	if (first.v.length > 255) throw new VbaHostError(1004);
 	return unionAreas(
-		first.v.split(',').map((v) => refs.resolve(sheet, { t: 'string', v: v.trim() }, undefined)),
+		first.v
+			.split(',')
+			.map((v) => refs.resolve(sheet, { t: 'string', v: v.trim() }, undefined, origin)),
 	);
+}
+
+export function intersectArea(a: CellRange, b: CellRange): CellRange | undefined {
+	if (!rangesIntersect(a, b)) return undefined;
+	return {
+		start: { row: Math.max(a.start.row, b.start.row), col: Math.max(a.start.col, b.start.col) },
+		end: { row: Math.min(a.end.row, b.end.row), col: Math.min(a.end.col, b.end.col) },
+	};
 }
 
 export function combineRanges(
@@ -78,14 +89,8 @@ export function combineRanges(
 		for (const a of result)
 			for (const b of other.areas) {
 				if (--probes < 0) throw new VbaHostError(1004);
-				if (!rangesIntersect(a, b)) continue;
-				next.push({
-					start: {
-						row: Math.max(a.start.row, b.start.row),
-						col: Math.max(a.start.col, b.start.col),
-					},
-					end: { row: Math.min(a.end.row, b.end.row), col: Math.min(a.end.col, b.end.col) },
-				});
+				const overlap = intersectArea(a, b);
+				if (overlap) next.push(overlap);
 				if (next.length > MAX_AREAS) throw new VbaHostError(1004);
 			}
 		result = next;

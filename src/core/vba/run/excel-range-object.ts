@@ -1,6 +1,7 @@
 import type { CellRange } from '../../xlsx/address';
 import { areaCollection, boundedAreas, editAreas, sheetAreas, unionAreas } from './excel-areas';
 import { excelFind } from './excel-find';
+import { specialCells } from './excel-special-cells';
 import {
 	containingGroup,
 	excelFlag,
@@ -44,6 +45,15 @@ export function excelRanges(
 		if (input.readOnly()) throw new VbaHostError(1004, 'The workbook is read-only.');
 		sheet.write(target.area, rangeValues(value, target.rows, target.cols));
 	};
+	const assignAreas = (
+		sheet: VbaWorksheetPort,
+		areas: readonly CellRange[],
+		value: VbaWireValue,
+	) => {
+		if (areas.length > 1 && value.t === 'array') throw new VbaHostError(1004);
+		editAreas(sheet, areas, (area) => write(sheet, new ExcelArea(area), value));
+		changed(sheet, areas);
+	};
 	const range = (
 		sheet: VbaWorksheetPort,
 		area: CellRange,
@@ -69,6 +79,8 @@ export function excelRanges(
 			return first;
 		};
 		const item = ([row, col]: readonly VbaWireValue[]) => range(sheet, bounds.item(row, col));
+		const relative = ([first, second]: readonly VbaWireValue[]) =>
+			sheetAreas(refs, sheet, first, second, area.start);
 		const subset =
 			(kind: RangeUnit) =>
 			([row, col]: readonly VbaWireValue[]) =>
@@ -167,6 +179,8 @@ export function excelRanges(
 				Worksheet: () => worksheet(sheet),
 				// The default member reads Value with no indices, Item otherwise.
 				Item: (args) => (args.length ? item(args) : read()),
+				Range: (args) => multiple(sheet, relative(args)),
+				SpecialCells: (args) => multiple(sheet, specialCells(sheet, areas, args)),
 				Cells: subset('cell'),
 				Rows: subset('row'),
 				Columns: subset('column'),
@@ -180,6 +194,7 @@ export function excelRanges(
 			}),
 			let: (member, args, value) => {
 				if (input.readOnly()) throw new VbaHostError(1004);
+				if (member === 'Range') return assignAreas(sheet, relative(args), value);
 				if (args.length) {
 					if (member !== 'Item' && member !== 'Cells') throw new VbaHostError(1004);
 					const target = new ExcelArea(
@@ -251,9 +266,7 @@ export function excelRanges(
 				member === 'Cells'
 					? [worksheetArea('cell', first, second)]
 					: sheetAreas(refs, target, first, second);
-			if (areas.length > 1 && value.t === 'array') throw new VbaHostError(1004);
-			editAreas(target, areas, (area) => write(target, new ExcelArea(area), value));
-			changed(target, areas);
+			assignAreas(target, areas, value);
 		};
 	return { range, multiple, sheetRanges, assign };
 }
