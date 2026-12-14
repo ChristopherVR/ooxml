@@ -111,5 +111,5 @@ export const pptxEditorCommonJs: Options = {
 	dts: false,
 	treeshake: true,
 	platform: 'neutral',
-	external: [/^ooxml-core(?:\/|$)/, 'yjs'],
+	external: [/^ooxml-core(?:\/|$)/, 'yjs', 'y-protocols/awareness'],
 };

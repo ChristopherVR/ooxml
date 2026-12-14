@@ -79,8 +79,12 @@ overlay.destroy();
 Persist **room** and pin **source** separately. Do not replace the base on export. Every
 peer reconstructs a full local document, so this trades additional local parsing for smaller
 shared state. The package and serialized seed must match exactly; pin the import version
-and refuse the session on a mismatch. Decoded backgrounds use data URLs, not page-local
-object URLs. This does not change how newly inserted media is shared.
+and refuse the session on a mismatch. Pictures and backgrounds are decoded into data URLs in
+the local seed, not page-local object URLs. They count toward the 32 MiB serialized seed
+limit, not the room's edit budget. This does not change how newly inserted media is shared.
+
+Use only one live overlay per `room` object. Two editors backed by the same object would
+reuse the same Yjs client ID. Give each concurrent editor its own synchronized `Y.Doc`.
 
 The room is an append-only log, not a bound on eventual size. Provision exclusively, restore
 before admitting clients, and coordinate a new base and room before reaching the edit budget.
@@ -182,7 +186,7 @@ must enforce access control independently.
 
 ## Integration boundaries
 
-This option changes session ownership, not the existing collaboration data model.
+With a regular external session (without an overlay), only session ownership changes.
 The viewer owns `pptx:slides`, `pptx:assets` and `pptx:media` and their nested Yjs types.
 The room carries the bytes of the pictures and media the slides embed (`pptx:media`, at most
 16 MiB per room, 128 KiB in a peer-to-peer room), so a participant without the file still sees them; give all participants the

@@ -41,7 +41,36 @@ export async function createHostOwnedDemo(configuredServer = '') {
 	}
 	const source = new Uint8Array(await response.arrayBuffer());
 	const doc = new Y.Doc();
-	const awareness = new Awareness(doc);
+	const useOverlay = params.get('overlay') === '1';
+	// A joiner restores the provider document before materializing a local editor.
+	if (useOverlay && !sample) {
+		const restore = new WebsocketProvider(relay, roomId, doc, { disableBc: true });
+		try {
+			await new Promise<void>((resolve, reject) => {
+				const timer = setTimeout(() => reject(new Error('Overlay sync timed out.')), 30_000);
+				restore.on('sync', (synced: boolean) => {
+					if (!synced) return;
+					clearTimeout(timer);
+					resolve();
+				});
+			});
+		} finally {
+			restore.destroy();
+			restore.awareness.destroy();
+		}
+	}
+	const overlay = useOverlay
+		? await import('ooxml-core/pptx/editor/render/collaboration-overlay').then(
+				({ openPptxOverlay }) =>
+					openPptxOverlay({
+						source,
+						room: doc,
+						initialize: sample,
+						onError: (error) => console.error(error),
+					}),
+			)
+		: undefined;
+	const awareness = overlay?.awareness ?? new Awareness(doc);
 	awareness.setLocalStateField('hostData', 'retained');
 	const provider = new WebsocketProvider(relay, roomId, doc, { awareness, disableBc: true });
 	const listeners = new Set<() => void>();
@@ -96,10 +125,15 @@ export async function createHostOwnedDemo(configuredServer = '') {
 		userName: params.get('name') || 'Host demo',
 		role: params.get('role') === 'viewer' ? ('viewer' as const) : ('collaborator' as const),
 		sessionIntent:
-			params.get('intent') === 'create' || (sample && params.get('intent') !== 'join')
+			!overlay && (params.get('intent') === 'create' || (sample && params.get('intent') !== 'join'))
 				? ('create' as const)
 				: ('join' as const),
-		externalSession: { doc, awareness, getSnapshot, subscribe },
+		externalSession: overlay?.session({ getSnapshot, subscribe }) ?? {
+			doc,
+			awareness,
+			getSnapshot,
+			subscribe,
+		},
 	};
 	let panel: HTMLElement | null = null;
 	let disposePanel: (() => void) | undefined;
@@ -145,6 +179,7 @@ export async function createHostOwnedDemo(configuredServer = '') {
 					: 'Reconnect session';
 				save.disabled = !editorMounted;
 				shellControls?.setMounted(editorMounted);
+				if (overlay) output.dataset.roomBytes = String(Y.encodeStateAsUpdate(doc).byteLength);
 				output.textContent = `Host: ${status}; synced: ${getSnapshot().synced}; client: ${doc.clientID}; updates: ${updates}; host data: ${awareness.getLocalState()?.hostData}; editor: ${editorMounted ? 'mounted' : 'unmounted'}`;
 			};
 			readiness.onclick = () => {
@@ -191,7 +226,8 @@ export async function createHostOwnedDemo(configuredServer = '') {
 			doc.off('update', onUpdate);
 			listeners.clear();
 			provider.destroy();
-			awareness.destroy();
+			if (overlay) overlay.destroy();
+			else awareness.destroy();
 			doc.destroy();
 		},
 	};

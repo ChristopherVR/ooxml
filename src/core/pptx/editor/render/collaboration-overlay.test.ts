@@ -48,6 +48,9 @@ describe('PowerPoint base overlays', () => {
 		const other = clone(room);
 		const b = await open(source.slice(), other);
 		expect(a.doc.clientID).not.toBe(b.doc.clientID);
+		expect(readSlidesFromYDoc(editor(b))[0]!.elements).toContainEqual(
+			expect.objectContaining({ imageData: expect.stringMatching(/^data:image\/png;base64,/u) }),
+		);
 		edit(a, 'Hi Source copied');
 		edit(b, 'Source copied!');
 		Y.applyUpdate(room, Y.encodeStateAsUpdate(other));
@@ -131,6 +134,8 @@ describe('PowerPoint base overlays', () => {
 		edit(a, 'Changed');
 		expect(listener).toHaveBeenCalledOnce();
 		expect(session.getSnapshot()).toEqual({ status: 'error', synced: false });
+		a.destroy();
+		expect(unsubscribe).toHaveBeenCalledOnce();
 		off();
 		expect(unsubscribe).toHaveBeenCalledOnce();
 	});

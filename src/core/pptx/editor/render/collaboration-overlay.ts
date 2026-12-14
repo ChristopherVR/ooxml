@@ -1,16 +1,15 @@
+import {
+	openBaseOverlay,
+	type BaseOverlay,
+	type BaseOverlayOptions,
+	type ExternalSession,
+} from 'ooxml-core/collab';
+import { encodeBase64, sha256 } from 'ooxml-core/digest';
 import { PptxHandler, type PptxHandlerLoadOptions } from 'ooxml-core/pptx';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
 import { writeSlidesToYDoc, type YDocLike } from './collaboration-sync';
-import {
-	openBaseOverlay,
-	type BaseOverlay,
-	type BaseOverlayOptions,
-} from '../../../collab/base-overlay';
-import type { ExternalSession } from '../../../collab/external-provider';
-import { encodeBase64 } from '../../../digest/base64';
-import { sha256 } from '../../../digest/sha256';
 
 export interface PptxOverlayOptions extends Omit<BaseOverlayOptions, 'base' | 'baseId'> {
 	/** Immutable original .pptx package. Never substitute its latest exported revision. */
@@ -42,9 +41,10 @@ export async function openPptxOverlay(options: PptxOverlayOptions): Promise<Pptx
 	const seed = new Y.Doc();
 	let base: Uint8Array;
 	try {
-		// Page-local object URLs would turn into different media tokens on each import.
+		// Joiners render from the seed, not the viewer's lazy loader. Resolve pictures here
+		// using deterministic data URLs so the bytes stay in the local base.
 		const data = await handler.load(bytes.buffer, {
-			eagerDecodeImages: false,
+			eagerDecodeImages: true,
 			preferDataUrls: true,
 			limits,
 		});
@@ -59,13 +59,14 @@ export async function openPptxOverlay(options: PptxOverlayOptions): Promise<Pptx
 		seed.destroy();
 		handler.dispose();
 	}
-	const listeners = new Set<() => void>();
+	const listeners = new Map<() => void, () => void>();
+	let destroyed = false;
 	const overlay = openBaseOverlay({
 		...host,
 		baseId,
 		base,
 		onError(error) {
-			for (const notify of listeners) notify();
+			for (const notify of listeners.values()) notify();
 			host.onError(error);
 		},
 	});
@@ -85,15 +86,20 @@ export async function openPptxOverlay(options: PptxOverlayOptions): Promise<Pptx
 			getSnapshot: () =>
 				overlay.error ? { status: 'error', synced: false } : connection.getSnapshot(),
 			subscribe(listener) {
+				if (destroyed) return () => {};
 				const unsubscribe = connection.subscribe(listener);
-				listeners.add(listener);
-				return () => {
-					listeners.delete(listener);
-					unsubscribe();
+				const off = () => {
+					if (listeners.delete(off)) unsubscribe();
 				};
+				listeners.set(off, listener);
+				return off;
 			},
 		}),
 		// Awareness observes the document's destroy event and releases its heartbeat there.
-		destroy: overlay.destroy,
+		destroy() {
+			destroyed = true;
+			for (const off of listeners.keys()) off();
+			overlay.destroy();
+		},
 	};
 }

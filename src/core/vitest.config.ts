@@ -98,6 +98,14 @@ const common = {
 				replacement: fileURLToPath(new URL('./xml/public.ts', import.meta.url)),
 			},
 			{
+				find: /^ooxml-core\/collab$/,
+				replacement: fileURLToPath(new URL('./collab/index.ts', import.meta.url)),
+			},
+			{
+				find: /^ooxml-core\/digest$/,
+				replacement: fileURLToPath(new URL('./digest/index.ts', import.meta.url)),
+			},
+			{
 				find: /^ooxml-core\/pptx$/,
 				replacement: fileURLToPath(new URL('./pptx/index.ts', import.meta.url)),
 			},

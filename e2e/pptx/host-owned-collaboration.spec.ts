@@ -1,9 +1,13 @@
 /* oxlint-disable vitest/prefer-importing-vitest-globals -- Playwright spec */
 /** Public host controls and real editor gestures over an external WebSocket session. */
+import { readFile } from 'node:fs/promises';
+
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import JSZip from 'jszip';
 
 import { savedShapeGeometry, syncedShapeGeometry } from './support/collaboration-snapshot-geometry';
+import { fixture } from './support/deck';
 import {
 	expectHostOwnedShell,
 	hostOwnedSessionUrl,
@@ -146,6 +150,60 @@ test.use({ viewport: { width: 1440, height: 1000 } });
 
 test.describe('host-owned collaboration', () => {
 	test.setTimeout(90_000);
+
+	test('keeps original pictures out of the overlay after the joiner renders and moves one', async ({
+		page,
+		browser,
+		baseURL,
+	}, info) => {
+		const deck = await JSZip.loadAsync(await readFile(fixture('accessibility-images.pptx')));
+		const media = await JSZip.loadAsync(await readFile(fixture('solution-explorer.pptx')));
+		const png = await media.file('ppt/media/image24.png')!.async('nodebuffer');
+		expect(png.length).toBeGreaterThan(256 * 1024);
+		deck.file('ppt/media/image1.png', png);
+		const body = await deck.generateAsync({ type: 'nodebuffer' });
+		const room = `overlay-pictures-${info.project.name}-${Date.now()}`;
+		const context = await browser.newContext({ baseURL });
+		const peer = await context.newPage();
+		const bytes = async (client: Page) =>
+			Number(await state(client).getAttribute('data-room-bytes'));
+		try {
+			for (const client of [page, peer]) {
+				await client.route('**/sample-deck.pptx', (route) => route.fulfill({ body }));
+			}
+			await open(page, room, { sample: '1', overlay: '1' });
+			const initial = await bytes(page);
+			expect(initial).toBeGreaterThan(0);
+			expect(initial).toBeLessThan(1024);
+			await open(peer, room, { name: 'Peer', overlay: '1' });
+			for (const client of [page, peer]) {
+				await waitForCollaborativeEditing(client);
+				const images = elements(client).locator('img');
+				await expect(images).toHaveCount(2);
+				for (const image of await images.all()) {
+					await expect(image).toBeVisible();
+					await expect
+						.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+						.toBeGreaterThan(1);
+				}
+				expect(await bytes(client)).toBe(initial);
+			}
+			const original = elements(page).first();
+			const before = await center(original);
+			await drag(peer, elements(peer).first(), 32, 24);
+			await expect.poll(async () => (await center(original)).x).toBeGreaterThan(before.x + 5);
+			await expect.poll(() => bytes(page)).toBeGreaterThan(initial);
+			await expect.poll(async () => (await bytes(page)) === (await bytes(peer))).toBe(true);
+			const edited = await bytes(page);
+			expect(edited).toBeLessThan(16 * 1024);
+			info.annotations.push({
+				type: 'overlay bytes',
+				description: `${initial} after render, ${edited} after move`,
+			});
+		} finally {
+			await context.close();
+		}
+	});
 
 	test('publishes a startup deck when the host is synced before attachment', async ({
 		page,
