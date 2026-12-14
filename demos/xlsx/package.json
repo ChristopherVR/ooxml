@@ -24,7 +24,7 @@
 		"@angular/build": "^22.3.0",
 		"@angular/compiler": "^22.3.2",
 		"@angular/compiler-cli": "^22.3.2",
-		"@types/node": "^26.6.11",
+		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.3",
 		"@types/react-dom": "^19.3.0",
 		"typescript": "6.0.3"
