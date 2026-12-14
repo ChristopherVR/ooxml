@@ -26,6 +26,8 @@ from another local library in the document, using names such as
 `Reports.Helpers.Total`. Applications can opt individual
 plain Basic modules into support for assignments such as `doc = ThisComponent`
 when `doc` is an Object, a Variant or an implicit variable.
+Plain Basic macros can also build arrays of local UNO records, including
+property values, cell addresses, dates and dimensions.
 
 PowerPoint macros can find and replace text within part of a shape. Impress
 macros can switch slides and select shapes when the editor provides these controls.

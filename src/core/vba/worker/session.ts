@@ -24,6 +24,7 @@ import { immediateState, liveImmediateCall, type ImmediateState } from './immedi
 import { ProxyTable } from './proxies';
 import { toValue, toWire } from './values';
 import { prepareBasic } from './basic';
+import { UnoStructs } from './uno-structs';
 
 /** Where the session talks to the page: a Worker's global scope or a MessagePort. */
 export interface VbaWorkerEndpoint {
@@ -42,6 +43,7 @@ interface Loaded {
 }
 
 class WorkerSession {
+	readonly #records = new UnoStructs();
 	readonly #events: VbaHostEvent[] = [];
 	#eventCount = 0;
 	#loaded: Loaded | undefined;
@@ -190,7 +192,14 @@ class WorkerSession {
 		const object = (wire: VbaLoadRequest['globals'][number]['object']) =>
 			objects.proxy(wire) as VbaObject;
 		const { limits } = request;
+		const basic = request.modules.some((m) => m.dialect === 'basic');
+		const globals = Object.fromEntries(request.globals.map((g) => [g.name, object(g.object)]));
+		// Enum modules and the optional Immediate accessor are ordinary VBA.
+		// Only an explicitly selected plain Basic module enables the local helper.
+		if (basic && !request.globals.some((g) => g.name.toLowerCase() === 'createunostruct'))
+			globals.CreateUnoStruct = this.#records.createUnoStruct;
 		return createInterpreter({
+			...(basic ? { dataStructs: this.#records.dataStructs } : {}),
 			takeHostEvents: () =>
 				this.#events.splice(0).map((e) => ({
 					...(e.modal ? { next: this.#formEvents(request, e.module) } : {}),
@@ -199,7 +208,7 @@ class WorkerSession {
 					args: e.args.map((a) => toValue(a, objects)),
 				})),
 			modules,
-			globals: Object.fromEntries(request.globals.map((g) => [g.name, object(g.object)])),
+			globals,
 			...(request.globalObject ? { globalObject: object(request.globalObject) } : {}),
 			documentObjects: Object.fromEntries(
 				request.documentObjects.map((d) => [d.module, object(d.object)]),
@@ -336,6 +345,7 @@ class WorkerSession {
 	}
 
 	#begin(): void {
+		this.#records.begin();
 		this.#eventCount = 0;
 		this.#cancelled = false;
 		this.#overTime = false;

@@ -298,6 +298,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       tables and some partial-range cell counts remain open.
       Writer supports paragraph navigation, enumeration and literal search and replacement.
       Selected plain Basic modules can assign objects to Object, Variant and implicit variables without Set.
+      Local Basic record arrays and ten UNO data types support typed fields and `CreateUnoStruct`.
       Selected Basic libraries support calls by Library.Module.Procedure.
       PowerPoint exposes slides, title placeholders and
       shape text with literal Find and Replace. Impress supports slide navigation and top-level

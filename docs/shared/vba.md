@@ -410,6 +410,18 @@ can hold a scalar on the next assignment. The runner preserves the original
 source and selects this behavior independently for each module. Library-qualified
 references require modules without conditional compilation.
 
+In a project containing a selected plain Basic module, `As New`, `New` and
+`CreateUnoStruct` can create local records of these `com.sun.star` types.
+
+- `beans.PropertyValue` and `beans.NamedValue` accept scalar values.
+- `table.CellAddress` and `table.CellRangeAddress` hold coordinates.
+- `awt.Point`, `awt.Size` and `awt.Rectangle` hold geometry.
+- `util.Date`, `util.Time` and `util.DateTime` hold calendar and time fields.
+
+Each run can create up to 1,024 records, with at most 16,384 text characters per
+field and 1,048,576 characters across assignments. The records stay in the Worker.
+They cannot start external services or pass through a document host call.
+
 By default the module must declare [Option VBASupport 1](https://help.libreoffice.org/latest/en-US/text/sbasic/shared/03103350.html).
 Use VBA syntax, including `Set` for object assignments. For example, this module writes a total
 to B1 on the first worksheet.
