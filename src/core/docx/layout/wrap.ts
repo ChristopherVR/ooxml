@@ -494,6 +494,7 @@ export function lineBoxesFor(
 		let clearsLegacyFloatingTable = false;
 		let besideWrappedDrawing = false;
 		const shared: { start: number; end: number }[] = [];
+		const beside: { start: number; end: number }[] = [];
 		for (const exclusion of exclusions) {
 			const overlapsLine =
 				exclusion.yPx < top + heightPx && exclusion.yPx + exclusion.heightPx > top;
@@ -560,6 +561,7 @@ export function lineBoxesFor(
 				continue;
 			}
 			if (!exclusion.fromTable && !exclusion.fromTextFrame) besideWrappedDrawing = true;
+			beside.push({ start, end });
 			const bothFit = exclusion.fromTable
 				? Math.min(left, right) > minSide + 1e-6
 				: Math.min(left, right) + 1e-6 >= minSide;
@@ -591,14 +593,16 @@ export function lineBoxesFor(
 			gapBeforePx = closestBottomPx - top;
 		const pitch = track?.emptyMarkHeightPx;
 		// Word 16 retries an empty mark at the next whole line position below the nearer box
-		// when boxes on opposite sides leave no usable strip (#809).
+		// when boxes on opposite sides leave no usable strip (#809). A mark that fits in any
+		// strip of the column, such as past the outer side of a row of boxes, stays on its line.
 		if (
 			pitch &&
 			overlappingTextBoxes > 1 &&
 			!gapBeforePx &&
 			leftInsetPx &&
 			rightInsetPx &&
-			columnWidthPx - leftInsetPx - rightInsetPx < minimumSidePx
+			columnWidthPx - leftInsetPx - rightInsetPx < minimumSidePx &&
+			widestFreeSpanPx(beside, columnWidthPx) < minimumSidePx
 		)
 			gapBeforePx = Math.max(1, Math.ceil((closestBottomPx - top) / pitch - 1e-6)) * pitch;
 		return {
@@ -612,4 +616,18 @@ export function lineBoxesFor(
 			...(single ? { hole: { startPx: single.start, endPx: single.end } } : {}),
 		};
 	};
+}
+
+/** The widest column strip, in pixels, that none of `occupied` (column coordinates) covers. */
+function widestFreeSpanPx(
+	occupied: readonly { start: number; end: number }[],
+	columnWidthPx: number,
+): number {
+	let widest = 0;
+	let edge = 0;
+	for (const { start, end } of [...occupied].sort((a, b) => a.start - b.start)) {
+		widest = Math.max(widest, Math.min(start, columnWidthPx) - edge);
+		edge = Math.max(edge, end);
+	}
+	return Math.max(widest, columnWidthPx - edge);
 }
