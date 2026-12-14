@@ -3376,3 +3376,9 @@ The Word entry re-exports the same function.
 `src/core/drawingml/picture-raster-header.ts` shares the PNG and JPEG reader and authoring limits
 from `ChristopherVR/ooxml`, `src/core/pptx/core/utils/picture-raster-header.ts` at `77c4bc842f`.
 The PowerPoint entry re-exports it. Word uses the same limits for clipboard pictures.
+
+### WordArt arc fitting (2026-12-15)
+
+`src/core/drawingml/text-warp-fit.ts` shares the arc geometry and line fitting from
+`ChristopherVR/ooxml`, `src/ui/src/pptx/render/text-warp-arch-fit.ts` at `654d9943fb`.
+The editor and SVG exporter supply their own text measurements.

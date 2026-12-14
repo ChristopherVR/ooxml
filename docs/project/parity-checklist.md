@@ -3423,9 +3423,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** The status bar keeps committed edits marked as unsaved after AutoRecover writes a
       recovery copy. A successful save to the original file can clear this state.
       Evidence: `e2e/pptx/autosave-recovery-encryption.spec.ts` and the status bar tests.
+- [x] **P1** Headless PowerPoint SVG draws Arch Up, Arch Down, Button and Circle WordArt
+      along the editor's paths. Lines use the same arc fit and spacing, with headless font
+      metrics. Evidence in `src/core/pptx/converter/svg-text-warp.test.ts` and the CLI export of
+      `text-warp-fidelity.pptx` in Chromium (Arch Up glyph rotations from -9 to 10 degrees).
 - [ ] **P1** Headless SVG export (`pptx/converter/SvgExporter.ts`, the CLI `export-svg` and the
-      `export_slide_svg` tool) uses a simplified renderer that trails the editor (plain `<text>`,
-      no warp, fewer effects); server output does not share the editor's paint. Stretched slide picture
+      `export_slide_svg` tool) still draws envelope WordArt as ordinary text and
+      supports fewer effects than the editor. Stretched slide picture
       backgrounds honour `a:srcRect` and signed destination `a:fillRect` bounds in SVG, including an
       explicit full-slide stretch with no insets or crop. Transparency is preserved. The CLI embeds
       package-local background bytes. Tiled PNG, JPEG and GIF slide backgrounds repeat with authored

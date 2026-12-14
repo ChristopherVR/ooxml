@@ -17,6 +17,14 @@ The [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/d
 | --------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | SmartArt layout | Approximate without cached drawing | Decks saved without the cached `dsp:drawing` are laid out by a per-point DiagramML engine (143 layouts) or the older family interpreter. Against 229 COM-authored gallery fixtures, 228 produce PowerPoint's set of shapes, 143 match its geometry within 1% (181 within 5%) and 129 match every font size. Name and Title Organization Chart, the labelled and table hierarchies, horizontal org charts with assistants and three layouts (Arrow Ribbon, Balance, Varying Width List) remain inexact. See [OpenXML conformance](/architecture/openxml-conformance#smartart-layout-ground-truth) for the measurement evidence. |
 
+### WordArt in headless exports
+
+SVG export places Arch Up, Arch Down, Button and Circle text on curved paths. The layout
+uses the editor's arc geometry and estimates text widths unless you supply `measureText`.
+The fonts available to the SVG reader can change the result. Other WordArt transforms still
+draw as ordinary text, as do all four presets in headless PDF. For an SVG reader without
+`<textPath>` support, pass `textPaths: false` to `SvgExporter`.
+
 ### Animation authoring
 
 The animation panel and ribbon write into the slide's existing PresentationML timing tree.

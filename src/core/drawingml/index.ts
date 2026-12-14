@@ -98,6 +98,7 @@ export * from './word-art-svg';
 export * from './word-art-layout';
 export { renderSvgPreview } from './svg-preview';
 export * from './text-warp-arch';
+export * from './text-warp-fit';
 export * from './text-warp-path';
 export * from './model3d';
 export { isSelfContainedGlb } from './glb-import';
