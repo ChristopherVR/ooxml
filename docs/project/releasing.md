@@ -89,9 +89,11 @@ See [CONTRIBUTING.md](../../CONTRIBUTING.md#commit-conventions). The `PR hygiene
 
 **CI gate.** The `ci-gate` job looks at the newest finished `CI` run on `main` (cancelled and skipped runs are ignored) and holds the `release` job back, with a warning, when that run did not succeed. A manual dispatch can bypass it with `gh workflow run release.yml -f skip_ci_check=true`; re-publish dispatches (`tag` set) are never gated.
 
-**Word PDF corpus.** After registry verification, each release batch compares the published commit's
-headless exporter and browser viewer with the cached Word references. Both checks must pass before
-the private release baseline advances. See [the corpus workflow](public-corpus.md#run-the-checks-for-each-release).
+**Word PDF corpus.** After registry verification, each release batch dispatches the **Word PDF
+corpus** workflow for the published commit, which compares its headless exporter and browser viewer
+with the cached Word references. It runs as a separate workflow run, so a layout regression shows
+there and never marks a release that published fine as failed. Both checks must pass before the
+private release baseline advances. See [the corpus workflow](public-corpus.md#run-the-checks-for-each-release).
 
 **Stranded packages.** A run that bumps and tags a package but fails before `npm publish` leaves it tagged and unpublished, and the planner skips tagged packages, so nothing retries it. The final `verify-published` job of every Release run (including the hourly no-op ones) runs `scripts/release/check-published.mjs`, which waits up to 20 minutes for the registry and then fails with the exact `gh workflow run release.yml -f tag=...` command for each package whose on-disk version is not on npm. Re-publish dispatches use a concurrency group per tag, so several can run at once (one shared group cancelled all but the last).
 

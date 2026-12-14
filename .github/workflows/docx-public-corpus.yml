@@ -10,17 +10,18 @@ on:
         required: false
         default: false
         type: boolean
-  workflow_call:
-    inputs:
       revision:
-        description: Released commit to compare.
-        required: true
+        description: >-
+          Set by the Release workflow: the published commit to compare. Its run advances the
+          private baseline when no page regresses. Leave empty for a manual check of main.
+        required: false
+        default: ''
         type: string
 
 permissions:
   contents: read
 
-# Only release calls and accepted manual runs write the private baseline, so they share one
+# Only release dispatches and accepted manual runs write the private baseline, so they share one
 # queue. Other manual checks have their own.
 concurrency:
   group: ${{ (inputs.revision != '' || inputs.accept) && 'word-pdf-corpus-release' || format('word-pdf-corpus-manual-{0}', github.run_id) }}
