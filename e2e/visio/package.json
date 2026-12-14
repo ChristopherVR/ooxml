@@ -6,7 +6,7 @@
 	"type": "module",
 	"devDependencies": {
 		"@playwright/test": "^1.65.2",
-		"@types/node": "^26.6.11",
+		"@types/node": "^26.6.12",
 		"jszip": "^3.10.2",
 		"ooxml-core": "*",
 		"ooxml-ui": "*"
