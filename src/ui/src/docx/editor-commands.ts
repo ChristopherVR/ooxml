@@ -103,6 +103,8 @@ export const editorBindings: Record<string, Command> = {
 		runIfEditable(view, (v) => toggleVerticalAlign(v, 'subscript')),
 	'Mod-Shift-=': (_state, _dispatch, view) =>
 		runIfEditable(view, (v) => toggleVerticalAlign(v, 'superscript')),
+	'Ctrl-Shift-Space': (_state, _dispatch, view) =>
+		runIfEditable(view, (v) => insertPlainText(v, '\u00a0')),
 	'Mod-Space': (_state, _dispatch, view) => runIfEditable(view, clearFormatting),
 };
 

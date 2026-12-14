@@ -10,6 +10,9 @@ shortcuts, search, language metadata and document conversion have one implementa
 Use **Ctrl+]** or **Ctrl+[** to increase or decrease font size by one point. Each selected
 text run keeps its own relative size, and an empty selection changes only the next typed text.
 
+On Windows, press **Ctrl+Shift+Space** in the editor to insert a nonbreaking space
+and keep the surrounding words together on one line.
+
 ## Find and replace
 
 Use **Find and replace** or **Ctrl+F** (**Command+F** on macOS) while the editor is
