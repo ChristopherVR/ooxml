@@ -7,6 +7,7 @@ import type { LayoutParagraph } from './input';
 import { layoutDocumentModel } from './layout';
 import type { TextMeasurer } from './measure';
 import { at } from './test-helpers';
+import { fontOf } from './paragraph-tokens';
 
 describe('font fidelity', () => {
 	it('adds metric-compatible substitutes and a generic family', () => {
@@ -168,5 +169,30 @@ describe('cssFontStack for a font Word has but the browser may lack', () => {
 		expect(stack.startsWith('"Arial Rounded MT Bold"')).toBe(true);
 		// A missing font outside the table still takes Word's default face.
 		expect(cssFontStack('Marianne', { familyClass: 'swiss' })).toContain('"Calibri"');
+	});
+});
+
+describe('cssFontStack for right-to-left complex-script text', () => {
+	it('leaves out the Latin default faces of a font Word lacks', () => {
+		// An Arabic sermon in adwa-assalaf (family auto): Word's PDF draws its text in Arial, the
+		// face the generic family gives it, not in Calibri, which has no Arabic.
+		const fallback = { familyClass: 'auto' };
+		expect(cssFontStack('adwa-assalaf', fallback)).toContain('"Calibri"');
+		expect(cssFontStack('adwa-assalaf', fallback, true)).toBe('"adwa-assalaf", sans-serif');
+	});
+
+	it('marks the font of a w:rtl run as complex script', async () => {
+		const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${W}"><w:body><w:p><w:pPr><w:bidi/></w:pPr>` +
+				'<w:r><w:rPr><w:rFonts w:ascii="adwa-assalaf" w:cs="adwa-assalaf"/><w:rtl/></w:rPr><w:t>نص</w:t></w:r>' +
+				'<w:r><w:rPr><w:rFonts w:ascii="adwa-assalaf" w:cs="adwa-assalaf"/></w:rPr><w:t>Latin</w:t></w:r>' +
+				'</w:p></w:body></w:document>',
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const paragraph = adaptDocumentModel(model).sections[0]!.blocks[0] as LayoutParagraph;
+		expect(paragraph.runs.map((run) => fontOf(run).complexScript)).toEqual([true, undefined]);
 	});
 });

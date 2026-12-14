@@ -11,6 +11,11 @@ export interface LayoutFontSpec extends NumberTypography {
 	kerning?: 'normal' | 'none';
 	ligatures?: import('../ligatures').Ligatures;
 	smallCaps?: boolean;
+	/**
+	 * Right-to-left complex-script text (`w:rtl`): Word does not draw a font it lacks with its Latin
+	 * default faces here (see `cssFontStack`).
+	 */
+	complexScript?: boolean;
 }
 
 /** Injectable text measurer: a host supplies canvas or font tables, tests use the fake below. The engine never touches the DOM. */

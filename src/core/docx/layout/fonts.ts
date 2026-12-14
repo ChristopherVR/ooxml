@@ -18,7 +18,11 @@ import {
  * clones), as the PDF export draws it, rather than with the browser's generic family: an installed
  * copy of the font still comes first.
  */
-export function cssFontStack(family: string | undefined, fallback?: FontFallback): string {
+export function cssFontStack(
+	family: string | undefined,
+	fallback?: FontFallback,
+	complexScript = false,
+): string {
 	const name = family?.trim() || DEFAULT_FONT_FAMILY;
 	const keys = familyKeys(name, fallback);
 	const faces = wordDefaultFaces(keys, fallback);
@@ -29,7 +33,10 @@ export function cssFontStack(family: string | undefined, fallback?: FontFallback
 		isWordDefaultFaceList(faces) &&
 		!wordNamedDefaultFaces(keys) &&
 		!!wordOfficeVerticalMetrics(name);
-	return metricFontFamily(name, fallback, has ? undefined : faces);
+	// Calibri and Cambria are the faces for the Latin text of a font Word lacks: right-to-left
+	// complex-script text in such a font (an Arabic sermon in adwa-assalaf) comes out in Arial in
+	// Word's PDF, the face the browser's generic family gives it too.
+	return metricFontFamily(name, fallback, has || complexScript ? undefined : faces);
 }
 
 /**

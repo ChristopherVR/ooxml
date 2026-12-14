@@ -58,11 +58,14 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 	// measures 11 pt (14.6667 px) at 14.66 px (#445).
 	const measure = (c: CanvasRenderingContext2D) =>
 		(reference ??= createReferenceTextMeasurer(c, document));
+	// Complex-script text in a font Word lacks takes another stack than Latin text (cssFontStack).
+	const faceName = (font: LayoutFontSpec) =>
+		font.complexScript ? `${font.family}\u0001cs` : font.family;
 	const fontStack = (font: LayoutFontSpec) => {
-		const stackKey = font.fallback ? `${font.family}\u0000${font.fallback}` : font.family;
+		const stackKey = `${faceName(font)}\u0000${font.fallback ?? ''}`;
 		let stack = stackCache.get(stackKey);
 		if (stack === undefined) {
-			stack = cssFontStack(font.family, font.fallback);
+			stack = cssFontStack(font.family, font.fallback, font.complexScript);
 			if (stackCache.size >= 256) stackCache.delete(stackCache.keys().next().value!);
 			stackCache.set(stackKey, stack);
 		}
@@ -76,7 +79,7 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 		// the typographic one for a font with USE_TYPO_METRICS, split above and below the text, and
 		// otherwise the hhea leading the Windows metrics leave out, which Word puts all above the
 		// ascent (#382: Times New Roman and Arial first lines sat up to 1.6 pt high with it split).
-		const faceKey = `${font.family}\u0000${font.fallback ?? ''}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}`;
+		const faceKey = `${faceName(font)}\u0000${font.fallback ?? ''}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}`;
 		const cached = metricCache.get(faceKey);
 		if (cached) return cached;
 		const key = fontString(font, REFERENCE_FONT_PX);
@@ -169,7 +172,7 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			const ligatures = font.ligatures ?? 'auto';
 			if (!options.drawnWidths) {
 				// Width per px is independent of sizePx, so caching it reuses measurements across sizes.
-				const unitKey = `${font.family}\u0000${font.fallback ?? ''}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}\u0000${kerning}\u0000${ligatures}\u0000${text}`;
+				const unitKey = `${faceName(font)}\u0000${font.fallback ?? ''}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}\u0000${kerning}\u0000${ligatures}\u0000${text}`;
 				let perPx = unitWidthCache.get(unitKey);
 				if (perPx === undefined) {
 					const shaping = {
@@ -187,7 +190,7 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 				}
 				return perPx * font.sizePx;
 			}
-			const key = `${font.family}\u0000${font.fallback ?? ''}\u0000${font.sizePx}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}\u0000${kerning}\u0000${ligatures}\u0000${text}`;
+			const key = `${faceName(font)}\u0000${font.fallback ?? ''}\u0000${font.sizePx}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}\u0000${kerning}\u0000${ligatures}\u0000${text}`;
 			const cached = widthCache.get(key);
 			if (cached !== undefined) return cached;
 			const shaping = {

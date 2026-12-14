@@ -43,6 +43,7 @@ export function fontOf(run: LayoutRun): LayoutFontSpec {
 	if (run.numForm !== undefined) spec.numForm = run.numForm;
 	if (run.smallCaps !== undefined) spec.smallCaps = run.smallCaps;
 	if (run.fontFallback !== undefined) spec.fallback = run.fontFallback;
+	if (run.rtl) spec.complexScript = true;
 	if (run.kerningThresholdPt !== undefined) {
 		spec.kerning =
 			run.kerningThresholdPt > 0 &&
