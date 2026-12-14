@@ -16,6 +16,7 @@ import { WordStory, type Span } from './word-story';
 import { writerConstants, writerControl } from './writer-controls';
 import { writerSearch, writerSearchMembers } from './writer-search';
 import { paragraphMembers, writerParagraphs } from './writer-paragraphs';
+import { writerTableMembers, writerTables } from './writer-tables';
 import { wordPositions } from './word-units';
 
 const rangeMembers = [
@@ -91,6 +92,15 @@ export function writerVbaHost(
 			],
 		});
 		objects.defineClass({ name: 'WriterRange', members: rangeMembers });
+		objects.defineClass({
+			name: 'WriterCell',
+			members: [
+				...unoProperty('String'),
+				unoRead('Text'),
+				unoRead('getText'),
+				...unoServiceMembers,
+			],
+		});
 		objects.defineClass({
 			name: 'WriterParagraph',
 			members: [...rangeMembers, ...unoServiceMembers],
@@ -171,8 +181,10 @@ export function writerVbaHost(
 					move(final, extend);
 					return { t: 'boolean', v: steps === n };
 				};
+			const owner = (): VbaWireObject => (kind === 'WriterCell' ? handle : text);
 			const handle = objects.add(kind, {
 				get: officeGetters({
+					...(kind === 'WriterCell' ? unoServices('com.sun.star.text.Cell') : {}),
 					...(kind === 'WriterParagraph' ? unoServices('com.sun.star.text.Paragraph') : {}),
 					...(kind === 'WriterCursor'
 						? paragraphs.cursor(() => {
@@ -187,8 +199,8 @@ export function writerVbaHost(
 					getStart: start,
 					End: end,
 					getEnd: end,
-					Text: () => text,
-					getText: () => text,
+					Text: owner,
+					getText: owner,
 					createTextCursor: () => range({ start: 0, end: 0 }, true),
 					createTextCursorByRange: ([arg]) => range(resolve(arg).read(), true),
 					isCollapsed: () => {
@@ -246,6 +258,7 @@ export function writerVbaHost(
 			members: [
 				...unoServiceMembers,
 				...writerSearchMembers,
+				...writerTableMembers,
 				unoRead('Text'),
 				unoRead('getText'),
 				unoRead('CurrentController'),
@@ -286,6 +299,7 @@ export function writerVbaHost(
 		const document = objects.add('WriterDocument', {
 			get: officeGetters({
 				...unoServices('com.sun.star.text.TextDocument'),
+				...writerTables(objects, input, story, (read) => register('WriterCell', { read })),
 				...writerSearch(objects, input, story, range, resolve),
 				Text: () => text,
 				getText: () => text,

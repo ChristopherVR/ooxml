@@ -120,3 +120,24 @@ export function wordPositions(read: () => string) {
 	};
 	return { items, movement };
 }
+
+/** Word returns CR + BEL for a table cell or row mark, but counts that
+ * pair as one position in Range.Start/End and in the Selection APIs.
+ * Story ports and edit history continue to use raw UTF-16 offsets. */
+export function wordOffsets(read: () => string) {
+	let snapshot: string | undefined;
+	let extra: number[] = [];
+	const markers = () => {
+		const text = read();
+		if (text !== snapshot) {
+			snapshot = text;
+			extra = [];
+			for (const mark of text.matchAll(/\r\u0007/g)) extra.push(mark.index + 1);
+		}
+		return extra;
+	};
+	return {
+		logical: (offset: number) => offset - through(markers(), offset),
+		raw: (position: number) => position + through(markers(), position, true),
+	};
+}

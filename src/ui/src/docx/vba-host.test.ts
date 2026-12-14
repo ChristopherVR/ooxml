@@ -1,0 +1,185 @@
+// @vitest-environment jsdom
+import { MessageChannel } from 'node:worker_threads';
+import { afterEach, expect, it } from 'vitest';
+import JSZip from 'jszip';
+import { EditorState } from 'prosemirror-state';
+import { history, undo } from 'prosemirror-history';
+import { EditorView } from 'prosemirror-view';
+import { loadDocx } from 'ooxml-core/docx';
+import { VbaRunner, VbaHostObjects, basicVbaModule } from 'ooxml-core/vba/run';
+import { startVbaWorker, type VbaWorkerEndpoint } from 'ooxml-core/vba/worker';
+import { modelToDoc, docToModel } from './model-adapter';
+import type { EditorCore } from './editor-core';
+import { documentVbaHost } from './vba-host';
+import { bodyStory } from './vba-story';
+
+const views: EditorView[] = [];
+afterEach(() => {
+	for (const view of views.splice(0)) view.destroy();
+	document.body.replaceChildren();
+});
+const mark = '\r\u0007';
+const original = 'A' + mark + 'B' + mark + mark + 'C' + mark + 'D' + mark + mark + '\r';
+async function setup(mode = 'plain') {
+	const zip = new JSZip();
+	const p = (text: string) => '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>' + text + '</w:t></w:r></w:p>';
+	const cell = (text: string) => '<w:tc>' + p(text) + '</w:tc>';
+	const table = (firstRow: string) =>
+		'<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2500"/><w:gridCol w:w="2500"/></w:tblGrid>' +
+		'<w:tr>' +
+		firstRow +
+		'</w:tr><w:tr>' +
+		cell('C') +
+		cell('D') +
+		'</w:tr></w:tbl>';
+	const first =
+		mode === 'merge'
+			? '<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>' + p('A') + '</w:tc>'
+			: mode === 'nested'
+				? '<w:tc>' + p('A') + table(cell('I') + cell('J')) + p('K') + '</w:tc>' + cell('B')
+				: mode === 'multi'
+					? '<w:tc>' + p('A') + p('X') + '</w:tc>' + cell('B')
+					: mode === 'control'
+						? '<w:sdt><w:sdtPr><w:id w:val="71"/><w:lock w:val="sdtContentLocked"/></w:sdtPr><w:sdtContent>' +
+							cell('A') +
+							'</w:sdtContent></w:sdt>' +
+							cell('B')
+						: cell('A') + cell('B');
+	zip.file(
+		'word/document.xml',
+		'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+			table(first) +
+			'<w:sectPr/></w:body></w:document>',
+	);
+	const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+	const doc = modelToDoc(loaded.model);
+	const view = new EditorView(document.body, {
+		state: EditorState.create({ doc, plugins: [history()] }),
+		handleScrollToSelection: () => true,
+	});
+	views.push(view);
+	const core = {
+		view,
+		model:
+			mode === 'protected' ? { ...loaded.model, protection: { enforced: true } } : loaded.model,
+		shell: {},
+		canEditBody: () => mode !== 'readonly',
+		targetView: () => view,
+		collab: { active: mode === 'collab' },
+		recordsChanges: () => mode === 'tracked',
+		loadGeneration: 1,
+	} as unknown as EditorCore;
+	const run = async (body: string, dialect: 'word' | 'writer' = 'word') => {
+		const objects = new VbaHostObjects();
+		const host = documentVbaHost(core, undefined, dialect)(objects);
+		const lines: string[] = [];
+		const runner = new VbaRunner({
+			objects,
+			debug: (line) => lines.push(line.trim()),
+			start: () => {
+				const { port1, port2 } = new MessageChannel();
+				startVbaWorker(port2 as unknown as VbaWorkerEndpoint);
+				return {
+					postMessage: (message) => port1.postMessage(message),
+					onMessage(listener) {
+						port1.on('message', listener);
+						return () => {
+							port1.off('message', listener);
+						};
+					},
+					terminate() {
+						port1.close();
+						port2.close();
+					},
+				};
+			},
+		});
+		try {
+			const source = 'Sub Main()\n' + body + '\nEnd Sub';
+			const module =
+				dialect === 'writer'
+					? basicVbaModule('Test', 'Option VBASupport 1\n' + source)
+					: { kind: 'standard' as const, name: 'Test', source };
+			expect((await runner.load({ ...host, modules: [module] })).diagnostics).toEqual([]);
+			return { result: await runner.run('Test.Main'), lines };
+		} finally {
+			runner.dispose();
+		}
+	};
+	const save = () => loaded.save(docToModel(view.state.doc, loaded.model, doc));
+	return { view, doc, run, save };
+}
+
+it('matches Word logical cell and row positions on a real two-by-two DOCX table', async () => {
+	const { run, doc } = await setup();
+	expect(bodyStory(doc).text).toBe(original);
+	const output = await run(
+		'Dim t As Table, c As Cell\nSet t = ActiveDocument.Tables(1)\n' +
+			'Debug.Print ActiveDocument.Content.End\nDebug.Print ActiveDocument.Content.Cells.Count\nDebug.Print t.Range.End\nDebug.Print t.Range.Cells.Count\n' +
+			'Debug.Print t.Rows(1).Range.End\nDebug.Print t.Rows(1).Range.Text\n' +
+			'For Each c In t.Range.Cells\nDebug.Print c.Range.Start & "-" & c.Range.End\nNext c\n' +
+			't.Rows(2).Select\nDebug.Print Selection.Start & "-" & Selection.End\nDebug.Print Selection.Text',
+	);
+	expect(output).toMatchObject({
+		result: { ok: true },
+		lines: [
+			'11',
+			'1',
+			'10',
+			'4',
+			'5',
+			'A' + mark + 'B' + mark + mark,
+			'0-2',
+			'2-4',
+			'5-7',
+			'7-9',
+			'5-10',
+			'C' + mark + 'D' + mark + mark,
+		],
+	});
+});
+
+it('edits only the selected cell, saves bold text, reopens, and undoes the transaction', async () => {
+	const { run, doc, view, save } = await setup();
+	const output = await run(
+		'ActiveDocument.Tables(1).Cell(1,2).Select\nDebug.Print Selection.Text\n' +
+			'Selection.TypeText "Then"\nDebug.Print Selection.Start\nDebug.Print Selection.End',
+	);
+	expect(output).toMatchObject({ result: { ok: true }, lines: ['B' + mark, '6', '6'] });
+	const bytes = await save();
+	const reopened = modelToDoc((await loadDocx(bytes)).model);
+	expect(bodyStory(reopened).text).toBe(original.replace('B', 'Then'));
+	const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+	expect(xml).toMatch(/<w:b\b[^>]*\/><\/w:rPr><w:t[^>]*>Then<\/w:t>/);
+	expect(undo(view.state, view.dispatch)).toBe(true);
+	expect(view.state.doc.eq(doc)).toBe(true);
+});
+
+it('uses the opt-in Writer host to replace multiple paragraphs within the same cell', async () => {
+	const { run, save } = await setup('multi');
+	const output = await run(
+		'Dim t As Object, c As Object\nSet t = ThisComponent.TextTables.getByName("Table1")\n' +
+			'Set c = t.getCellByName("A1")\nDebug.Print Len(c.String)\nc.String = "First"\n' +
+			'Debug.Print t.getCellByPosition(0,0).String',
+		'writer',
+	);
+	expect(output).toMatchObject({ result: { ok: true }, lines: ['3', 'First'] });
+	const reopened = modelToDoc((await loadDocx(await save())).model);
+	expect(bodyStory(reopened).text).toBe(original.replace('A', 'First'));
+});
+
+it.each([
+	['merge', 4605],
+	['nested', 4605],
+	['control', 4605],
+	['tracked', 4605],
+	['readonly', 70],
+	['protected', 70],
+	['collab', 70],
+] as const)('leaves %s documents unchanged', async (mode, number) => {
+	const { run, doc, view } = await setup(mode);
+	expect(await run('ActiveDocument.Tables(1).Cell(1,1).Range.Text = "unsafe"')).toMatchObject({
+		result: { ok: false, error: { number } },
+	});
+	expect(view.state.doc).toBe(doc);
+});

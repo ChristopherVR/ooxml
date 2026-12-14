@@ -294,6 +294,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       worksheet and range values with bounded scalar and array edits, relative subranges
       and selected SpecialCells filters. Calc supports used-area cursors and selection.
       Word exposes main-body ranges, paragraphs, literal Find and Replace and inline text edits.
+      Word and Writer expose simple rectangular tables and cell text. Merged and nested
+      tables and some partial-range cell counts remain open.
       Writer supports paragraph navigation, enumeration and literal search and replacement.
       Selected plain Basic modules can assign objects to variables declared As Object without Set.
       Selected Basic libraries support calls by Library.Module.Procedure.

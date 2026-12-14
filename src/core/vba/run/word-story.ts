@@ -1,3 +1,5 @@
+import { wordOffsets } from './word-units';
+import type { WordTable } from './word-table-model';
 import { VbaHostError } from './host-objects';
 
 export interface Span {
@@ -9,6 +11,7 @@ export interface WordStoryPort {
 	readonly text: () => string;
 	readonly selection?: () => Span | undefined;
 	readonly select?: (span: Span) => void;
+	readonly tables?: () => readonly WordTable[];
 	readonly bookmarks?: () => readonly (Span & { name: string })[];
 	readonly setBookmark?: (name: string, span: Span) => void;
 	readonly deleteBookmark?: (name: string) => void;
@@ -103,9 +106,11 @@ export class TextSpanHistory {
 
 export class WordStory {
 	private readonly history: TextSpanHistory;
+	readonly offsets: ReturnType<typeof wordOffsets>;
 
 	constructor(private readonly port: WordStoryPort) {
 		this.history = new TextSpanHistory(port);
+		this.offsets = wordOffsets(() => port.text());
 	}
 
 	metadata(change: () => void): void {
@@ -133,13 +138,33 @@ export class WordStory {
 			if (value.length > 1_000_000) throw new VbaHostError(7);
 			const text = this.port.text();
 			const last = text.endsWith('\r') ? text.length - 1 : text.length;
-			const point = Math.min(where === 'before' ? old.start : old.end, last);
-			const span = where === 'replace' ? old : { start: point, end: point };
+			// A Word cell's Range.Text includes its end mark. Assigning
+			// text and InsertAfter both operate just before that mark.
+			const cellEnd = old.end - old.start >= 2 && text.endsWith('\r\u0007', old.end);
+			const end = cellEnd ? old.end - 2 : old.end;
+			if (cellEnd && where !== 'before' && this.port.tables) {
+				const table = this.port.tables().find((item) => item.start <= end && item.end > end);
+				const row = table?.rows?.find(
+					(row) => row[0] && row[0].start <= end && row.at(-1)!.end > end,
+				);
+				if (!row?.some((cell) => cell.end === old.end && old.start >= cell.start))
+					throw new VbaHostError(4605);
+			}
+			const point = Math.min(where === 'before' ? old.start : end, last);
+			const span = where === 'replace' ? { start: old.start, end } : { start: point, end: point };
+			if (cellEnd && where === 'replace' && value.endsWith('\r\u0007')) value = value.slice(0, -2);
+			if (
+				value.includes('\u0007') ||
+				text[span.start] === '\u0007' ||
+				text[span.end] === '\u0007' ||
+				text.slice(span.start, span.end).includes('\u0007')
+			)
+				throw new VbaHostError(4605, 'This edit would change the table structure.');
 			const next = this.port.replaceText(span, value);
 			this.history.accept(span, next);
 			set(
 				where === 'replace'
-					? { start: old.start, end: next }
+					? { start: old.start, end: next + (cellEnd ? 2 : 0) }
 					: { start: Math.min(point, old.start), end: old.end + next - point },
 			);
 		};

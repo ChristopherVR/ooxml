@@ -11,6 +11,8 @@ Use relative subranges and `SpecialCells` to work with just the blank cells,
 constants or formulas in a range. Calc macros can navigate the used area and
 select a range through the document controller.
 
+Word and Writer macros can read and edit cells in simple rectangular tables.
+In Word, replacing a selected cell's text preserves its end mark and supports undo.
 Word macros can find and replace text in a range or selection. Writer macros can
 move through paragraphs and find and replace words. Applications
 embedding the macro runner can supply modal or modeless forms or run selected VBA-compatible

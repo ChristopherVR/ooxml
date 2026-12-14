@@ -32,7 +32,7 @@ export function wordTyping(objects: VbaHostObjects, input: WordStoryPort, story:
 		if (end > start && text[end - 1] === '\r' && (end > last || !typed.startsWith('\r'))) end--;
 		const span = story.track(start, end);
 		span.replace(typed, 'replace');
-		const point = span.read().end;
+		const point = span.read().end - (end - start >= 2 && text.endsWith('\r\u0007', end) ? 2 : 0);
 		story.select({ start: point, end: point });
 	};
 	return { type, options };

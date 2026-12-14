@@ -274,6 +274,14 @@ Numeric collection indexes start at one.
   backward searches and replacement. The host accepts `^p`, `^t` and `^^`. Each search
   handles up to one million characters and replace-all accepts up to 256 matches.
   Wildcards, formatting searches and interactive wrap prompts remain unsupported.
+- Use `ActiveDocument.Tables(1).Cell(1, 2).Range.Text` for a Word table cell.
+  Row and column indexes start at one. A cell's text ends in a carriage return
+  and character 7. Together these count as one position in the main story.
+  Assigning text to the cell preserves this marker. `Selection.TypeText` can
+  replace the selected cell's contents through the editor's undoable transaction.
+  The host accepts ordinary rectangular tables with paragraph contents.
+  Merged and nested tables are unavailable. A range extending across multiple
+  tables or ending exactly at the first cell can give different cell counts.
 - Excel worksheet and chart document modules bind by a unique code name. For an Excel add-in,
   `ThisWorkbook` refers to the add-in. The host does not expose a caller workbook, so it
   refuses implicit range writes that would otherwise edit the add-in by mistake.
@@ -445,7 +453,9 @@ Use `writerVbaHost` with the Word main story callbacks for `ThisComponent.Text`,
 text cursors, selection, insertions and control characters. String reads use LF by
 default. Set `lineEnding: '\r\n'` for Windows behavior. A text cursor can move
 between paragraphs. `Text.createEnumeration()` supplies editable handles for
-ordinary paragraphs. Table paragraphs remain unsupported. Use `impressVbaHost` with
+ordinary paragraphs. Use `ThisComponent.TextTables.getByIndex(0).getCellByName("A1").String`
+for text in a rectangular table. `getCellByPosition(column, row)` uses zero-based
+indexes. Named cells currently support columns A through Z. Use `impressVbaHost` with
 the PowerPoint presentation callbacks to access `ThisComponent.DrawPages` and
 read or edit supported shape text. Page and shape indexes start at zero.
 The Impress controller exposes the current slide and selected top-level shapes.

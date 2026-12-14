@@ -13,6 +13,7 @@ import { checkRange, WordStory, type Span, type WordStoryPort } from './word-sto
 import { wordBookmarks } from './word-bookmarks';
 import { wordCollections } from './word-characters';
 import { movementMembers, wordPositions, wordUnits } from './word-units';
+import { wordTables, tableConstants, tableMembers } from './word-tables';
 import { wordTyping } from './word-typing';
 import { findConstants, wordFind } from './word-find';
 
@@ -41,19 +42,22 @@ export function wordStoryHost(
 ): VbaOfficeHost {
 	return (objects) => {
 		const story = shared ?? new WordStory(input);
+		const { raw, logical } = story.offsets;
 		const typing = wordTyping(objects, input, story);
 		const find = wordFind(objects, input, story);
 		const positions = wordPositions(() => input.text());
 		const whole = () => ({ start: 0, end: input.text().length });
 		const endpoint = ({ start, end }: Span, member: string, value: VbaWireValue): Span => {
 			const text = input.text();
-			const n = Math.max(0, Math.min(officeIndex(value), text.length));
+			const n = Math.max(0, Math.min(raw(officeIndex(value)), text.length));
 			if (member === 'End') return { start: Math.min(start, n), end: n };
 			const point = n === text.length && text.endsWith('\r') ? n - 1 : n;
 			return { start: point, end: Math.max(point, end) };
 		};
 		officeReadClass(objects, 'Application', ['Name', 'ActiveDocument', 'Selection', 'Options']);
-		const collections = ['Bookmarks', 'Characters', 'Paragraphs'].map(officeIndexedProperty);
+		const collections = ['Bookmarks', 'Characters', 'Paragraphs', 'Tables'].map(
+			officeIndexedProperty,
+		);
 		objects.defineClass({
 			name: 'Document',
 			members: [
@@ -77,6 +81,7 @@ export function wordStoryHost(
 				{ name: 'IsEqual', get: true, params: ['Range'], required: 1 },
 				...collections,
 				...movementMembers,
+				...tableMembers,
 				{ name: 'WholeStory', call: true, params: [] },
 				{ name: 'SetRange', call: true, params: ['Start', 'End'], required: 2 },
 				{ name: 'Collapse', call: true, params: ['Direction'] },
@@ -99,6 +104,7 @@ export function wordStoryHost(
 					Bookmarks: bookmarks(span.read),
 					Find: find(span.read, span.set),
 					...textCollections(span.read),
+					...tables.members(span.read),
 					...positions.movement(span.read, span.set),
 					Document: () => document,
 					InRange: ([value]) => {
@@ -111,8 +117,8 @@ export function wordStoryHost(
 							b = resolve(value);
 						return { t: 'boolean', v: a.start === b.start && a.end === b.end };
 					},
-					Start: () => officeLong(span.read().start),
-					End: () => officeLong(span.read().end),
+					Start: () => officeLong(logical(span.read().start)),
+					End: () => officeLong(logical(span.read().end)),
 					Duplicate: () => {
 						const { start, end } = span.read();
 						return range(start, end);
@@ -131,7 +137,7 @@ export function wordStoryHost(
 					if (member === 'Select') story.select({ start, end });
 					else if (member === 'WholeStory') span.set(whole());
 					else if (member === 'SetRange')
-						span.set({ start: officeIndex(first), end: officeIndex(second) });
+						span.set({ start: raw(officeIndex(first)), end: raw(officeIndex(second)) });
 					else if (member === 'Collapse') {
 						const direction = position(first, 1);
 						if (direction !== 0 && direction !== 1) throw new VbaHostError(4608);
@@ -147,6 +153,7 @@ export function wordStoryHost(
 		};
 		const bookmarks = wordBookmarks(objects, input, story, range, resolve);
 		const textCollections = wordCollections(objects, story, range, positions.items);
+		const tables = wordTables(objects, input, story, range);
 		const selected = () => story.selection();
 		objects.defineClass({
 			name: 'Selection',
@@ -154,6 +161,7 @@ export function wordStoryHost(
 			members: [
 				...collections,
 				...movementMembers,
+				...tableMembers,
 				{ name: 'WholeStory', call: true, params: [] },
 				{ name: 'TypeText', call: true, params: ['Text'], required: 1 },
 				{ name: 'Find', get: true },
@@ -172,10 +180,11 @@ export function wordStoryHost(
 				Bookmarks: bookmarks(selected),
 				Find: find(selected, (next) => story.select(next), true),
 				...textCollections(selected),
+				...tables.members(selected),
 				...positions.movement(selected, (next) => story.select(next)),
 				Document: () => document,
-				Start: () => officeLong(selected().start),
-				End: () => officeLong(selected().end),
+				Start: () => officeLong(logical(selected().start)),
+				End: () => officeLong(logical(selected().end)),
 				Range: () => {
 					const { start, end } = selected();
 					return range(start, end);
@@ -197,7 +206,7 @@ export function wordStoryHost(
 				else if (member === 'WholeStory') story.select(whole());
 				else if (member === 'TypeParagraph') typing.type('\r');
 				else if (member === 'SetRange')
-					story.select({ start: officeIndex(first), end: officeIndex(second) });
+					story.select({ start: raw(officeIndex(first)), end: raw(officeIndex(second)) });
 				else {
 					const direction = position(first, 1);
 					if (direction !== 0 && direction !== 1) throw new VbaHostError(4608);
@@ -211,12 +220,13 @@ export function wordStoryHost(
 			get: officeGetters({
 				Bookmarks: bookmarks(),
 				...textCollections(whole),
+				Tables: tables.tables,
 				Name: () => officeText(input.name()),
 				Content: () => range(0, input.text().length),
 				Range: ([from, to]) => {
 					const length = input.text().length;
-					const start = position(from, 0);
-					const end = position(to, length);
+					const start = raw(position(from, 0));
+					const end = raw(position(to, logical(length)));
 					checkRange({ start, end }, length);
 					return range(start, end);
 				},
@@ -234,6 +244,7 @@ export function wordStoryHost(
 			constants: objects.defineEnum({
 				...wordUnits,
 				...findConstants,
+				...tableConstants,
 				wdCollapseEnd: 0,
 				wdCollapseStart: 1,
 			}),

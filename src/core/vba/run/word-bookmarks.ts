@@ -65,8 +65,8 @@ export function wordBookmarks(
 		return objects.add('Bookmark', {
 			get: officeGetters({
 				Name: () => officeText(current().name),
-				Start: () => officeLong(current().start),
-				End: () => officeLong(current().end),
+				Start: () => officeLong(story.offsets.logical(current().start)),
+				End: () => officeLong(story.offsets.logical(current().end)),
 				Empty: () => {
 					const { start, end } = current();
 					return { t: 'boolean', v: start === end };

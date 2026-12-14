@@ -1,9 +1,10 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
 import { closeHistory } from 'prosemirror-history';
-import { VbaHostError, wordVbaHost } from 'ooxml-core/vba/run';
+import { VbaHostError, wordVbaHost, writerVbaHost } from 'ooxml-core/vba/run';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
 import type { EditorCore } from './editor-core';
+import { bodyStory } from './vba-story';
 import { replaceTargets } from './search-document';
 import {
 	bookmarkNameProblem,
@@ -11,72 +12,6 @@ import {
 	deleteBookmark,
 	setBookmark,
 } from './bookmark-commands';
-
-function bodyStory(doc: ProseMirrorNode) {
-	const paragraphs: {
-		start: number;
-		end: number;
-		pos: number;
-		editableOffsets: boolean;
-		cellEnd: boolean;
-	}[] = [];
-	const chunks: string[] = [];
-	let start = 0;
-	doc.descendants((node, pos, parent, index) => {
-		if (node.type.name !== 'paragraph') return true;
-		const text = node.textBetween(0, node.content.size, '', (leaf) =>
-			leaf.type.name === 'hardBreak' ? '\v' : '\uFFFC',
-		);
-		const end = start + text.length;
-		const cellEnd = parent?.type.name === 'tableCell' && index === parent.childCount - 1;
-		paragraphs.push({
-			start,
-			end,
-			pos: pos + 1,
-			editableOffsets: text.length === node.content.size,
-			cellEnd,
-		});
-		const mark = cellEnd ? '\r\u0007' : '\r';
-		chunks.push(text, mark);
-		start = end + mark.length;
-		return false;
-	});
-	const text = chunks.join('') || '\r';
-	// Editor positions include structural nodes. Word positions count story
-	// characters, including the paragraph and end-of-cell markers.
-	const convert = (offset: number, from: 'pos' | 'start') => {
-		let lo = 0,
-			hi = paragraphs.length;
-		while (lo < hi) {
-			const mid = (lo + hi) >>> 1;
-			if (paragraphs[mid]![from] <= offset) lo = mid + 1;
-			else hi = mid;
-		}
-		const paragraph = paragraphs[lo - 1];
-		if (!paragraph?.editableOffsets) return;
-		const delta = offset - paragraph[from];
-		if (delta < 0 || delta > paragraph.end - paragraph.start) return;
-		return (from === 'pos' ? paragraph.start : paragraph.pos) + delta;
-	};
-	const span = (from: number, to: number) => {
-		const start = convert(from, 'pos');
-		const end = convert(to, 'pos');
-		return start === undefined || end === undefined ? undefined : { start, end };
-	};
-	const positions = (start: number, end: number) => {
-		const from = convert(start, 'start');
-		const to = convert(end, 'start');
-		if (from === undefined || to === undefined) throw new VbaHostError(4605);
-		return { from, to };
-	};
-	let ranges: { name: string; start: number; end: number }[] | undefined;
-	const bookmarks = () =>
-		(ranges ??= bookmarkRanges(doc).flatMap(({ name, from, to }) => {
-			const bounds = span(from, to);
-			return bounds ? [{ name, ...bounds }] : [];
-		}));
-	return { text, paragraphs, positions, span, bookmarks };
-}
 
 /** A macro must never turn the visible result of a field or a tracked change into ordinary
  * text, or merge across a table cell, section, bookmark or permission boundary. */
@@ -93,7 +28,12 @@ function requirePlainRange(
 	const refuse = (): never => {
 		throw new VbaHostError(4605, 'This range contains document structure that must be preserved.');
 	};
-	if (joins && (a.depth !== 1 || b.depth !== 1)) refuse();
+	const sameCell =
+		a.depth === 4 &&
+		b.depth === 4 &&
+		a.node(-1).type.name === 'tableCell' &&
+		a.before(-1) === b.before(-1);
+	if (joins && !sameCell && (a.depth !== 1 || b.depth !== 1)) refuse();
 	const sectionEnds = new Set(core.model.sections?.slice(0, -1).map((s) => s.endsAtBlockId));
 	const protectedMarks = [
 		'field',
@@ -112,6 +52,26 @@ function requirePlainRange(
 			if (special(node) || (!node.isText && node.type.name !== 'hardBreak')) refuse();
 			return false;
 		}
+		if (
+			node.type.name === 'table' ||
+			node.type.name === 'tableCell' ||
+			node.type.name === 'tableRow'
+		) {
+			if (
+				node.attrs.contentControl ||
+				node.attrs.cellRevision ||
+				node.attrs.propertyRevision ||
+				node.attrs.properties?.revision
+			)
+				refuse();
+			return true;
+		}
+		if (
+			node.type.name === 'paragraph' &&
+			sameCell &&
+			(node.attrs.contentControl || node.attrs.outerContentControls || node.attrs.permissions)
+		)
+			refuse();
 		if (joins && node.type.name !== 'paragraph') refuse();
 		if (node.type.name === 'paragraph' && (joins || split)) {
 			const attrs = node.attrs;
@@ -133,7 +93,11 @@ function requirePlainRange(
 	});
 }
 
-export function documentVbaHost(core: EditorCore, signal?: AbortSignal) {
+export function documentVbaHost(
+	core: EditorCore,
+	signal?: AbortSignal,
+	dialect: 'word' | 'writer' = 'word',
+) {
 	const generation = core.loadGeneration;
 	let current: ProseMirrorNode | undefined;
 	let snapshot: ReturnType<typeof bodyStory> | undefined;
@@ -165,7 +129,9 @@ export function documentVbaHost(core: EditorCore, signal?: AbortSignal) {
 	let selected:
 		| { selection: TextSelection; doc: ProseMirrorNode; start: number; end: number }
 		| undefined;
-	return wordVbaHost({
+	const host = dialect === 'writer' ? writerVbaHost : wordVbaHost;
+	return host({
+		tables: () => story(live().state.doc).tables(),
 		name: () => core.shell.chrome?.fileName ?? core.pendingFileName ?? DEFAULT_FILE_NAME,
 		revision: () => core.view?.state.doc,
 		selection: () => {
@@ -182,7 +148,11 @@ export function documentVbaHost(core: EditorCore, signal?: AbortSignal) {
 			const { doc } = view.state;
 			const body = story(doc);
 			const tail = body.text.endsWith('\r') ? body.text.length - 1 : body.text.length;
-			const { from, to } = body.positions(Math.min(start, tail), Math.min(end, tail));
+			// The logical selection can include an end-of-cell marker.
+			// Its visible endpoint is inside the cell, before that marker.
+			const visibleEnd =
+				end - start >= 2 && body.text.endsWith('\r\u0007', end) ? body.visibleEnd(end) : end;
+			const { from, to } = body.positions(Math.min(start, tail), Math.min(visibleEnd, tail));
 			const selection = TextSelection.create(doc, from, to);
 			view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
 			selected = { selection, doc, start, end };
@@ -219,6 +189,8 @@ export function documentVbaHost(core: EditorCore, signal?: AbortSignal) {
 				view.isDestroyed ||
 				!view.editable ||
 				core.readOnly ||
+				!core.canEditBody() ||
+				core.model.protection?.enforced ||
 				core.collab.active
 			)
 				throw new VbaHostError(70, 'The document is read-only.');
