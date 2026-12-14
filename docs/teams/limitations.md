@@ -30,6 +30,7 @@ If someone leaves while @mention suggestions are open, any remaining options kee
 keyboard selection without moving focus out of the draft.
 Confirming a character with an input method editor does not publish a profile status message.
 Escape during composition does not dismiss the profile status editor or workspace Settings.
+In Settings search, Escape clears a nonempty query without moving focus; a second Escape closes Settings.
 With focus in the Emoji picker, Escape closes it and returns focus to Emoji without closing the thread or changing the draft.
 Reopening New chat starts with an empty search and no selected people.
 Calendar agenda Join buttons include the meeting time to distinguish meetings with the same title.

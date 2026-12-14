@@ -171,6 +171,17 @@ export class TeamsSettings extends TeamsLitElement {
 						placeholder=${this.t('settings.search')}
 						.value=${this.query}
 						@input=${(event: Event) => (this.query = (event.target as HTMLInputElement).value)}
+						@keydown=${(event: KeyboardEvent) => {
+							if (
+								event.key !== 'Escape' ||
+								event.isComposing ||
+								event.defaultPrevented ||
+								!this.query
+							)
+								return;
+							event.preventDefault();
+							this.query = '';
+						}}
 					/>
 					<button
 						type="button"
