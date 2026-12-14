@@ -766,9 +766,9 @@ $('rename').onclick = () =>
 				try {
 					await store.commit([{ document: next, expected: doc.revision }]);
 				} catch {
-					if (content.isConnected && $('dialog').open)
-						feedback.textContent =
-							'Could not rename the file. Try again, or reopen the file and retry.';
+					const message = 'Could not rename the file. Try again, or reopen the file and retry.';
+					if (content.isConnected && $('dialog').open) feedback.textContent = message;
+					else reportSuiteError(undefined, message);
 					return;
 				} finally {
 					submit.disabled = false;
@@ -776,7 +776,13 @@ $('rename').onclick = () =>
 				const session = sessions.sessions.get(doc.id);
 				if (session) session.doc = next;
 				if (content.isConnected) $('dialog').close();
-				await refresh();
+				renderTabs();
+				await refresh().catch(() =>
+					reportSuiteError(
+						undefined,
+						'The file was renamed, but the Home list did not refresh. Reload Office to see the new name there.',
+					),
+				);
 			});
 		};
 		choose('Rename file', content);

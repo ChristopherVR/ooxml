@@ -77,6 +77,7 @@
 		"test:suite:pptx-chart": "node scripts/suite/suite-pptx-chart-check.mjs",
 		"test:suite:files": "node scripts/suite/suite-files-check.mjs",
 		"test:suite:keyboard-close": "node scripts/suite/suite-keyboard-close-check.mjs",
+		"test:suite:rename": "node scripts/suite/suite-rename-check.mjs",
 		"test:suite:requests": "node scripts/suite/suite-requests-check.mjs",
 		"test:suite:review": "node scripts/suite/suite-review-check.mjs",
 		"test:suite:visio-presentation": "node scripts/suite/suite-visio-presentation-check.mjs"
