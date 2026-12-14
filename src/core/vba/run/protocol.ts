@@ -37,6 +37,8 @@ export interface VbaHostClass {
 
 /** A module of the program a load compiles. */
 export interface VbaRunModule {
+	/** Library of an explicitly selected OpenDocument Basic module. */
+	readonly basicLibrary?: string;
 	/** Explicitly opt a standard module into the portable Basic subset. */
 	readonly dialect?: 'basic';
 	readonly name: string;

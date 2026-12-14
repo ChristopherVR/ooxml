@@ -171,9 +171,20 @@ export class VbaRunner {
 		});
 	}
 
-	/** Runs `Module.Procedure` (or an unambiguous `Procedure`) with ByVal arguments. */
+	/** Runs a procedure with ByVal arguments. Basic modules may include their library name. */
 	run(procedure: string, args: readonly VbaWireValue[] = []): Promise<VbaRunResult> {
 		return this.#serial(async () => {
+			const last = procedure.lastIndexOf('.');
+			if (last !== procedure.indexOf('.')) {
+				const qualified = procedure.slice(0, last).toLowerCase();
+				if (
+					!this.#program?.modules.some(
+						(m) => m.basicLibrary && (m.basicLibrary + '.' + m.name).toLowerCase() === qualified,
+					)
+				)
+					throw new VbaProtocolError('The requested Basic module is not loaded in that library.');
+				procedure = procedure.slice(procedure.indexOf('.') + 1);
+			}
 			const answer = await this.#loadedThen({ type: 'run', id: this.#next++, procedure, args });
 			return answer.result;
 		});

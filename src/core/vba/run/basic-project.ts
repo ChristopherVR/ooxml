@@ -7,7 +7,7 @@ import { VbaProtocolError } from './wire';
 
 /**
  * Prepare selected VBA-compatible or explicitly marked plain Basic modules from an unsigned OpenDocument.
- * Libraries share one project namespace. Calls may use Module.Procedure.
+ * Libraries share one project namespace. Calls may use Library.Module.Procedure.
  * Does not grant trust, load a Worker, follow event bindings or execute code.
  */
 export async function readBasicVbaProject(
@@ -35,9 +35,13 @@ export async function readBasicVbaProject(
 	const { zip, type } = await openBasicPackage(input, kind, limits);
 	const libraries = await readBasicLibraries(zip, type, groups);
 	const modules = [];
-	for (const sources of libraries.values())
-		for (const [name, source] of sources)
-			modules.push(plain.has(name) ? plainBasicModule(name, source) : basicVbaModule(name, source));
+	for (const [basicLibrary, sources] of libraries)
+		for (const [name, source] of sources) {
+			const module = plain.has(name)
+				? plainBasicModule(name, source)
+				: basicVbaModule(name, source);
+			modules.push({ ...module, basicLibrary });
+		}
 	const library = libraries.keys().next().value;
 	return library && library.length <= 255 && libraries.size === 1
 		? { projectName: library, modules }

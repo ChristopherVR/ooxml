@@ -19,13 +19,16 @@ Function Report() As String
 Dim names As Variant
 If ThisComponent.supportsService("com.sun.star.sheet.SpreadsheetDocument") Then
 names = ThisComponent.Sheets.getElementNames()
-Report = Helpers.LabelFor(names(1))
+Report = reports.Helpers.LabelFor(names(1))
 ElseIf ThisComponent.supportsService("com.sun.star.text.TextDocument") Then
 Report = Helpers.LabelFor(ThisComponent.Text.String)
 ElseIf ThisComponent.supportsService("com.sun.star.presentation.PresentationDocument") Then
 names = ThisComponent.DrawPages.ElementNames
-Report = Helpers.LabelFor(names(0))
+Report = Reports.HELPERS.LabelFor(names(0))
 End If
+End Function
+Function Shadow(ByVal Reports As Object) As String
+Shadow = Reports.Helpers.LabelFor("local")
 End Function
 Function Services() As Variant
 Services = ThisComponent.getSupportedServiceNames()
@@ -115,8 +118,11 @@ describe('explicit modules from OpenDocument Basic libraries', () => {
 			'Dim sheet As Object',
 			'Function Report() As String',
 			'Dim doc As Object',
-			'doc = ThisComponent : sheet = doc.Sheets.getByIndex(1)',
+			'doc = Reports.Helpers.DocumentRef() : sheet = doc.Sheets.getByIndex(1)',
 			'Report = sheet.Name & " doc = ThisComponent" \' sheet = Nothing',
+			'End Function',
+			'Public Function DocumentRef() As Object',
+			'DocumentRef = ThisComponent',
 			'End Function',
 		].join('\n');
 		const bytes = await fixture('spreadsheet', source);
@@ -187,7 +193,7 @@ End Function`,
 			try {
 				const load = await runner.load({ ...bind(objects), ...project });
 				expect(load.diagnostics).toEqual([]);
-				expect(await runner.run('Entry.Report')).toMatchObject({
+				expect(await runner.run('standard.Entry.Report')).toMatchObject({
 					value: { t: 'string', v: 'Selected ' + expected },
 				});
 				expect(await runner.run('Entry.Services')).toMatchObject({
@@ -196,6 +202,16 @@ End Function`,
 						bounds: [[0, 0]],
 						items: [{ t: 'string', v: 'com.sun.star.' + service }],
 					},
+				});
+				expect(
+					await runner.run('Reports.Helpers.LabelFor', [{ t: 'string', v: 'ok' }]),
+				).toMatchObject({
+					value: { t: 'string', v: 'Selected ok' },
+				});
+				await expect(runner.run('Standard.Helpers.LabelFor')).rejects.toThrow(/library/);
+				expect(await runner.run('Entry.Shadow', [{ t: 'object', id: null }])).toMatchObject({
+					status: 'runtime',
+					error: { number: 91 },
 				});
 				expect(await runner.run('Entry.NoService')).toMatchObject({
 					status: 'runtime',

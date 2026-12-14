@@ -16,7 +16,8 @@ move through paragraphs and find and replace words. Applications
 embedding the macro runner can supply modal or modeless forms or run selected VBA-compatible
 Basic modules against Calc, Writer and Impress document objects.
 Macros can call helpers in other explicitly selected modules, including modules
-from another local library in the document. Applications can opt individual
+from another local library in the document, using names such as
+`Reports.Helpers.Total`. Applications can opt individual
 plain Basic modules into support for assignments such as `doc = ThisComponent`
 when `doc` is declared `As Object`.
 

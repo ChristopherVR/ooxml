@@ -132,7 +132,7 @@ class WorkerSession {
 		this.#loaded = undefined;
 		const objects = new ProxyTable(request.classes, (call) => this.#host(call));
 		this.#loaded = this.#loadProgram(
-			{ ...request, modules: request.modules.map(prepareBasic) },
+			{ ...request, modules: prepareBasic(request.modules) },
 			objects,
 		);
 		const { program, state } = this.#loaded;

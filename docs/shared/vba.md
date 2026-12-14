@@ -358,7 +358,11 @@ The application supplies the document content and edit callbacks separately.
 
 To call procedures across modules, import `readBasicVbaProject` from `ooxml-core/vba/run`.
 Select every dependency explicitly. For example, `Entry.Report` may call
-`Helpers.Total` when both modules are loaded together.
+`Helpers.Total` or `Reports.Helpers.Total` when both modules are loaded together.
+The runner also accepts `runner.run('Standard.Entry.Report')`. Library names
+ignore case. Only the selected library and module pairs are available.
+Keep each library prefix and module name on one line. Inside modules with
+conditional compilation, use `Module.Procedure`.
 
 ```ts
 const project = await readBasicVbaProject(bytes, 'spreadsheet', [

@@ -133,7 +133,12 @@ function checkLoad(m: Record<string, unknown>, meter: WireMeter): VbaLoadRequest
 		if (typeof kind !== 'string' || !MODULE_KINDS.has(kind)) fail('A module kind is unknown.');
 		if (module.dialect !== undefined && (module.dialect !== 'basic' || kind !== 'standard'))
 			fail('Only standard modules can select the Basic dialect.');
+		if (module.basicLibrary !== undefined && kind !== 'standard')
+			fail('Basic libraries can only contain standard modules.');
 		return {
+			...(module.basicLibrary === undefined
+				? {}
+				: { basicLibrary: identifier(module.basicLibrary, 'A Basic library', meter) }),
 			...(module.dialect === 'basic' ? { dialect: 'basic' as const } : {}),
 			name: identifier(module.name, 'A module name', meter),
 			kind: kind as VbaRunModule['kind'],
