@@ -5,6 +5,7 @@ import {
 	wordFaceVerticalMetrics,
 	wordOwnVerticalMetrics,
 	ligatureCss,
+	symbolBulletWidthEm,
 	type LayoutFontSpec,
 	type TextMeasurer,
 } from 'ooxml-core/docx/layout';
@@ -167,6 +168,11 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 					const em = angsanaNewWidthEm(text, !!font.bold, !!font.italic);
 					if (em !== undefined) return em * font.sizePx;
 				}
+			}
+			// Word lays a Symbol bullet out at Symbol's width, whatever face draws its picture here.
+			if (!options.drawnWidths) {
+				const symbolEm = symbolBulletWidthEm(text, font.family);
+				if (symbolEm !== undefined) return symbolEm * font.sizePx;
 			}
 			const kerning = font.kerning ?? 'auto';
 			const ligatures = font.ligatures ?? 'auto';

@@ -6,6 +6,7 @@
  */
 import { createFakeMeasurer, type LayoutFontSpec, type TextMeasurer } from '../layout/index';
 import { angsanaNewWidthEm } from '../layout/angsana-new';
+import { symbolBulletWidthEm } from '../symbol-bullets';
 import { familyKeys, isWordDefaultFaceList, wordDefaultFaces } from '../word-default-faces';
 import { designTextWidthEm, isEastAsianChar, officeAverageCharWidthEm } from '../../text/index';
 import {
@@ -108,6 +109,7 @@ export function createEstimatedMeasurer(): TextMeasurer {
 			const italic = !!font.italic;
 			const em =
 				(isAngsana ? angsanaNewWidthEm(chars, bold, italic) : undefined) ??
+				symbolBulletWidthEm(chars, font.family) ??
 				designTextWidthEm(chars, font.family, bold);
 			if (em !== undefined) return em * font.sizePx;
 			let width = 0;

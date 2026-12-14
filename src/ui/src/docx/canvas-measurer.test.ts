@@ -108,6 +108,18 @@ it('preserves Angsana New form advances when the browser lacks the face', () => 
 	);
 });
 
+it("measures a Symbol bullet at Symbol's width, not the face that draws its picture", () => {
+	mockBrowser();
+	const font = { family: 'Symbol', sizePx: 14.72 };
+	// Word's PDFs: SymbolMT bullet 0.460 em, minus 0.549 em.
+	expect(createCanvasMeasurer().widthOf('\u2022', font)).toBeCloseTo((942 / 2048) * 14.72, 6);
+	expect(createCanvasMeasurer().widthOf('\u2212', font)).toBeCloseTo((1124 / 2048) * 14.72, 6);
+	expect(createCanvasMeasurer({ drawnWidths: true }).widthOf('\u2022', font)).toBeCloseTo(
+		widthAt('\u2022', drawnSize(font.sizePx), false),
+		6,
+	);
+});
+
 it('measures a run without w14:ligatures without ligatures, as Word draws it (#444)', () => {
 	mockBrowser();
 	const measurer = createCanvasMeasurer();

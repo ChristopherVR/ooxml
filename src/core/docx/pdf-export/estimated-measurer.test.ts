@@ -22,4 +22,12 @@ describe('the estimated measurer', () => {
 		const times = { family: 'Times New Roman', sizePx: size, complexScript: true };
 		expect(measurer.widthOf('س', times)).toBeCloseTo(0.6 * size, 6);
 	});
+
+	it("measures a Symbol bullet at Symbol's width", () => {
+		const measurer = createEstimatedMeasurer();
+		expect(measurer.widthOf('\u2212', { family: 'Symbol', sizePx: 20 })).toBeCloseTo(
+			(1124 / 2048) * 20,
+			6,
+		);
+	});
 });
