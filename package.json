@@ -82,6 +82,7 @@
 		"test:suite:drawer": "node scripts/suite/suite-drawer-check.mjs",
 		"test:suite:search": "node scripts/suite/suite-search-check.mjs",
 		"test:suite:errors-focus": "node scripts/suite/suite-errors-focus-check.mjs",
+		"test:suite:save-focus": "node scripts/suite/suite-save-focus-check.mjs",
 		"test:suite:requests": "node scripts/suite/suite-requests-check.mjs",
 		"test:suite:review": "node scripts/suite/suite-review-check.mjs",
 		"test:suite:visio-presentation": "node scripts/suite/suite-visio-presentation-check.mjs"

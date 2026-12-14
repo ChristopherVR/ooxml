@@ -169,10 +169,14 @@ function renderTabs() {
 					`<span class="file-tab" draggable="true" data-tab="${s.doc.id}" title="Drag to reorder, or onto a chat to attach it"><button role="tab" id="tab-${s.doc.id}" aria-selected="false" data-open="${s.doc.id}">${badge(s.doc.kind)}<span class="tab-name">${escape(s.doc.name)}</span>${sessions.isDirty(s.doc.id) ? ' •' : ''}</button><button data-close="${s.doc.id}" aria-label="Close ${escape(s.doc.name)}">×</button></span>`,
 			)
 			.join('');
+	let focusedTabId;
 	if (tabsHtml !== lastTabsHtml) {
 		lastTabsHtml = tabsHtml;
 		lastSelectedTabId = '';
-		const focusedCloseId = document.activeElement?.dataset.close;
+		const focused = document.activeElement;
+		const focusedCloseId = focused?.dataset.close;
+		if ($('tabs').contains(focused) && focused?.getAttribute('role') === 'tab')
+			focusedTabId = focused.id;
 		$('tabs').innerHTML = tabsHtml;
 		if (focusedCloseId) {
 			[...$('tabs').querySelectorAll('[data-close]')]
@@ -192,6 +196,8 @@ function renderTabs() {
 		document.getElementById(selectedTabId)?.setAttribute('aria-selected', 'true');
 		lastSelectedTabId = selectedTabId;
 	}
+	// Refreshing a dirty marker or name can replace a tab without closing it.
+	if (focusedTabId) document.getElementById(focusedTabId)?.focus({ preventScroll: true });
 	const activeSession = sessions.sessions.get(active);
 	const activeDoc = activeSession?.doc;
 	$('save').disabled = !activeSession || activeSession.cloudReadOnly;
