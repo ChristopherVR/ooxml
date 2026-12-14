@@ -16,7 +16,13 @@ export type { VbaOfficeHost, VbaOfficeBindings } from './office';
 export type { PresentationShapeChange, PresentationShapePort } from './presentation-shapes';
 export { excelVbaHost, type VbaWorksheetPort } from './office-excel';
 export type { VbaWorksheetEvent } from './excel-events';
-export { readBasicVbaProject } from './basic-project';
+export {
+	readBasicVbaProject,
+	listOpenDocumentBasicModules,
+	inspectBasicVbaProject,
+	type BasicVbaProject,
+	type BasicVbaModuleInfo,
+} from './basic-project';
 export type { BasicModuleSelection } from '../basic-library';
 export { calcVbaHost } from './calc-host';
 export { writerVbaHost } from './writer-host';

@@ -381,6 +381,15 @@ optional library name. Use `basicVbaModule(name, source)` from `ooxml-core/vba/r
 to adapt the selected source. The reader checks the package type and reads one module.
 The application supplies the document content and edit callbacks separately.
 
+For an import dialog, call `listOpenDocumentBasicModules(bytes, kind)` from
+`ooxml-core/vba/run` to list local library and module names without reading the
+module bodies. Pass the selected pairs to `inspectBasicVbaProject(bytes, kind, selection)`.
+The snapshot exposes read-only source through `modules()`, procedure lists
+through `procedures(name)` and explicitly runnable entries through `macros()`.
+Only the selected modules are parsed. The reader detects the dialect from each
+module's options. It neither loads the Worker nor follows document events.
+After consent, pass `project.runnableModules()` and `project.projectName` to the runner.
+
 To call procedures across modules, import `readBasicVbaProject` from `ooxml-core/vba/run`.
 Select every dependency explicitly. For example, `Entry.Report` may call
 `Helpers.Total` or `Reports.Helpers.Total` when both modules are loaded together.

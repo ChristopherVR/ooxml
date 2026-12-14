@@ -105,7 +105,7 @@ async function inspect(zip: JSZip, type: string) {
 		throw new Error('Cannot copy Basic modules from a signed document.');
 	const metadata = metadataReader(zip);
 	const manifest = await metadata.read(MANIFEST, 'manifest');
-	let matchesType = false;
+	let rootType: string | null | undefined;
 	for (const entry of elements(manifest)) {
 		const path = entry.getAttributeNS(MANIFEST_NS, 'full-path');
 		if (
@@ -116,15 +116,65 @@ async function inspect(zip: JSZip, type: string) {
 		)
 			throw new Error('Unsupported, encrypted or signed document manifest.');
 		const media = entry.getAttributeNS(MANIFEST_NS, 'media-type');
-		if (path === '/') matchesType = media === type;
+		if (path === '/') {
+			if (rootType !== undefined) throw new Error('Duplicate manifest root entry.');
+			rootType = media;
+		}
 		if (!path.startsWith('Basic/') || path.endsWith('/')) continue;
 		if (media !== 'text/xml' || metadata.declared.has(path))
 			throw new Error('Unsupported or duplicate Basic package entry.');
 		metadata.declared.add(path);
 	}
-	if (!matchesType) throw new Error('Expected a document manifest.');
-	const catalog = index(await metadata.read(CATALOG, 'libraries'), 'library');
+	if (rootType !== type) throw new Error('Expected a document manifest.');
+	if (!zip.file('content.xml')) throw new Error('Missing document.');
+	const catalog =
+		!zip.file(CATALOG) && !metadata.declared.size
+			? new Map<string, Element>()
+			: index(await metadata.read(CATALOG, 'libraries'), 'library');
 	return { ...metadata, catalog };
+}
+
+type PackageMetadata = Awaited<ReturnType<typeof inspect>>;
+
+async function localLibrary(metadata: PackageMetadata, library: string) {
+	const descriptor = metadata.catalog.get(library);
+	if (
+		!descriptor ||
+		descriptor.getAttributeNS(LIBRARY, 'link') !== 'false' ||
+		descriptor.hasAttributeNS(XLINK, 'href')
+	)
+		return;
+	const root = await metadata.read('Basic/' + library + '/script-lb.xml', 'library');
+	if (root.getAttributeNS(LIBRARY, 'name') !== library)
+		throw new Error('Unexpected Basic library name.');
+	if (
+		root.getAttributeNS(LIBRARY, 'passwordprotected') !== 'false' ||
+		root.getAttributeNS(LIBRARY, 'readonly') !== 'false' ||
+		root.hasAttributeNS(XLINK, 'href')
+	)
+		return;
+	return index(root, 'element');
+}
+
+/** Inspect the catalog and library lists only. No script source, event
+ * bindings, external links or password-protected module content is opened. */
+export async function listBasicLibraries(zip: JSZip, type: string) {
+	const metadata = await inspect(zip, type);
+	const result: { library: string; name: string }[] = [];
+	if (metadata.catalog.size > limits.maxModules) throw new Error('Too many Basic libraries.');
+	for (const library of metadata.catalog.keys()) {
+		if (library.length > 255 || !BASIC_IDENTIFIER.test(library)) continue;
+		const modules = await localLibrary(metadata, library);
+		if (!modules) continue;
+		for (const [name, item] of modules) {
+			if (item.hasAttributeNS(XLINK, 'href') || name.length > 255 || !BASIC_IDENTIFIER.test(name))
+				continue;
+			if (result.length >= limits.maxModules) throw new Error('Too many Basic modules.');
+			metadata.account('Basic/' + library + '/' + name + '.xml');
+			result.push({ library, name });
+		}
+	}
+	return result;
 }
 
 /** Only inflate explicitly selected standard modules. Reading a library never grants trust. */
@@ -137,24 +187,9 @@ export async function readBasicLibraries(
 	let chars = 0;
 	const libraries = new Map<string, Map<string, string>>();
 	for (const [library, names] of groups) {
-		const descriptor = metadata.catalog.get(library);
-		if (
-			!descriptor ||
-			descriptor.getAttributeNS(LIBRARY, 'link') !== 'false' ||
-			descriptor.hasAttributeNS(XLINK, 'href')
-		)
-			throw new Error('Expected a local Basic library.');
+		const modules = await localLibrary(metadata, library);
+		if (!modules) throw new Error('Expected a listed, unprotected local Basic library.');
 		const folder = 'Basic/' + library + '/';
-		const list = folder + 'script-lb.xml';
-		const root = await metadata.read(list, 'library');
-		if (
-			root.getAttributeNS(LIBRARY, 'name') !== library ||
-			root.getAttributeNS(LIBRARY, 'passwordprotected') !== 'false' ||
-			root.getAttributeNS(LIBRARY, 'readonly') !== 'false' ||
-			root.hasAttributeNS(XLINK, 'href')
-		)
-			throw new Error('Unsupported or protected Basic library.');
-		const modules = index(root, 'element');
 		const sources = new Map<string, string>();
 		libraries.set(library, sources);
 		for (const name of names) {

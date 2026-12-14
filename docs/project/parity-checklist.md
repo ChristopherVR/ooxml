@@ -300,6 +300,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Selected plain Basic modules can assign objects to Object, Variant and implicit variables without Set.
       Local Basic record arrays and ten UNO data types support typed fields and `CreateUnoStruct`.
       Selected Basic libraries support calls by Library.Module.Procedure.
+      Applications can list OpenDocument Basic modules and preview the selected
+      source and procedures before granting consent.
       PowerPoint exposes slides, title placeholders and
       shape text with literal Find and Replace. Impress supports slide navigation and top-level
       shape selection. Visio exposes drawing pages, shape text and selected ShapeSheet cells. Both

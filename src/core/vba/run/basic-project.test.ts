@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import { buildBasicPackage } from '../test-support/basic-package';
 import { describe, expect, it } from 'vitest';
 import type { BasicDocumentKind } from '../basic-source';
 import {
@@ -43,40 +43,11 @@ LabelFor = "Selected " & item
 End Function`;
 const selected = [{ name: 'Entry' }, { library: 'Reports', name: 'Helpers' }];
 
-async function fixture(kind: BasicDocumentKind, tools = helper) {
-	const zip = new JSZip();
-	const mime = 'application/vnd.oasis.opendocument.' + kind;
-	zip.file('mimetype', mime, { compression: 'STORE' });
-	zip.file('content.xml', '<document/>');
-	const lib = 'xmlns:library="http://openoffice.org/2000/library"';
-	const refs: string[] = [];
-	const part = (path: string, body: string) => {
-		zip.file(path, body);
-		refs.push(`<manifest:file-entry manifest:full-path="${path}" manifest:media-type="text/xml"/>`);
-	};
-	const catalog: string[] = [];
-	for (const [library, name, source] of [
-		['Standard', 'Entry', main],
-		['Reports', 'Helpers', tools],
-	] as const) {
-		const folder = 'Basic/' + library + '/';
-		catalog.push(`<library:library library:name="${library}" library:link="false"/>`);
-		part(
-			folder + 'script-lb.xml',
-			`<library:library ${lib} library:name="${library}" library:readonly="false" library:passwordprotected="false"><library:element library:name="${name}"/><library:element library:name="Ignore"/></library:library>`,
-		);
-		part(
-			folder + name + '.xml',
-			`<script:module xmlns:script="http://openoffice.org/2000/script" script:name="${name}" script:language="StarBasic"><![CDATA[${source}]]></script:module>`,
-		);
-		part(folder + 'Ignore.xml', 'not a module');
-	}
-	part('Basic/script-lc.xml', `<library:libraries ${lib}>${catalog.join('')}</library:libraries>`);
-	zip.file(
-		'META-INF/manifest.xml',
-		`<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"><manifest:file-entry manifest:full-path="/" manifest:media-type="${mime}"/>${refs.join('')}</manifest:manifest>`,
-	);
-	return zip.generateAsync({ type: 'uint8array' });
+function fixture(kind: BasicDocumentKind, tools = helper) {
+	return buildBasicPackage(kind, {
+		Standard: { Entry: main, Ignore: null },
+		Reports: { Helpers: tools, Ignore: null },
+	});
 }
 
 const sheets = (names: string[]) =>

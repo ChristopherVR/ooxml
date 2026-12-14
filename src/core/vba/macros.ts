@@ -62,7 +62,7 @@ const KINDS: Record<ProcedureInfo['kind'], VbaProcedureInfo['kind']> = {
  */
 export function listVbaProcedures(
 	code: string,
-	module: { readonly name: string; readonly kind: VbaModuleKind },
+	module: { readonly name: string; readonly kind: VbaModuleKind; readonly basic?: boolean },
 	host: VbaHostProduct,
 ): VbaProcedureInfo[] {
 	let infos: ProcedureInfo[];
@@ -70,6 +70,7 @@ export function listVbaProcedures(
 		infos = listProcedures(code, {
 			moduleKind: module.kind,
 			moduleName: module.name,
+			...(module.basic ? { parse: { basic: true } } : {}),
 			host: host satisfies MacroHost,
 		});
 	} catch {
