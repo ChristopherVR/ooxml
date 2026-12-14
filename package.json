@@ -79,6 +79,7 @@
 		"test:suite:keyboard-close": "node scripts/suite/suite-keyboard-close-check.mjs",
 		"test:suite:rename": "node scripts/suite/suite-rename-check.mjs",
 		"test:suite:download": "node scripts/suite/suite-download-check.mjs",
+		"test:suite:drawer": "node scripts/suite/suite-drawer-check.mjs",
 		"test:suite:requests": "node scripts/suite/suite-requests-check.mjs",
 		"test:suite:review": "node scripts/suite/suite-review-check.mjs",
 		"test:suite:visio-presentation": "node scripts/suite/suite-visio-presentation-check.mjs"
