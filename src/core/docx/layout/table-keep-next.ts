@@ -34,11 +34,16 @@ export function tableKeepNext(
 	);
 	if (!kept.size) return undefined;
 	const first = cells[0] ?? [];
+	// A first cell that starts a vertical merge lays its paragraphs over the rows it spans, so they
+	// do not tie this row to the next one whole; only the kept set (its in-cell chains from mode 15
+	// on) does, as before R-keepnext-tableau-36.
+	const merged = (source.cells[0]?.rowSpan ?? 1) > 1;
 	return {
 		// Word links the whole row to the next when every paragraph of its first cell has
 		// `w:keepNext`, even in the modes whose row cuts ignore the chains inside a cell (mode 14,
 		// R-keepnext-tableau-36: the three rows move to the next page together).
-		wholeRow: linkRows && first.length > 0 && first.every((p) => p.keepNext),
+		wholeRow:
+			linkRows && first.length > 0 && first.every((p) => (merged ? kept.has(p.id) : p.keepNext)),
 		trailsRow: linkRows && !!first.at(-1)?.keepNext,
 		cut(row, available, following, fresh) {
 			let cut = available;

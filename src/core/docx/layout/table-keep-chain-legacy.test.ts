@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutBlock, LayoutParagraph, LayoutTable } from './input';
 import { layoutSections } from './page-flow';
+import { tableKeepNext } from './table-keep-next';
 
 const measure = { widthOf: (text: string) => text.length * 5, lineHeightOf: () => 16 };
 const line = (id: string, keepNext: boolean): LayoutParagraph => ({
@@ -78,5 +79,29 @@ describe('a legacy keep-with-next chain through a table', () => {
 			['p1', 'p2', 'p3', 'p4'],
 			['t:222', 'f1', 'f2', 'last:1'],
 		]);
+	});
+});
+
+// Word 16, mode 12 (tdf152298 in LibreOffice's Writer tests): a first cell that starts a vertical
+// merge holds an empty paragraph and its label, both keep-with-next, but its text spreads over the
+// rows it spans. Word does not move that row with the next: the rows above it stay on the page.
+describe('a legacy row whose first cell starts a vertical merge', () => {
+	const row = (rowSpan?: number) => ({
+		cells: [
+			{
+				widthPx: 200,
+				xPx: 0,
+				...(rowSpan ? { rowSpan, verticalMerge: 'restart' as const } : {}),
+				paragraphs: [line('empty', true), line('10', true)],
+			},
+		],
+	});
+	it('links an unmerged first cell of keep-with-next paragraphs whole', () => {
+		expect(tableKeepNext(row(), true, false)?.wholeRow).toBe(true);
+	});
+	it('does not link the row whole when the merged cell spans further rows', () => {
+		const keep = tableKeepNext(row(4), true, false);
+		expect(keep?.wholeRow).toBe(false);
+		expect(keep?.trailsRow).toBe(true);
 	});
 });
