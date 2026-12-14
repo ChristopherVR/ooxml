@@ -37,6 +37,7 @@ const KEY_STEPS: Record<string, number> = {
  * small threshold an insertion marker shows the gap, Escape cancels, and releasing emits
  * `office-tab-reorder` `{ id, index }` (the tab's new index) without moving anything itself; the
  * host reorders its model and sets `tabs` again. A tab with a `group` only drops within that group.
+ * Set `horizontal-keys-only` to leave Up and Down to the browser.
  * The `plain` attribute draws the selected tab as bold accent text without a box, as Visio does.
  */
 export class OfficeUiTabStrip extends OfficeElement {
@@ -52,6 +53,7 @@ export class OfficeUiTabStrip extends OfficeElement {
 		addDisabled: { attribute: 'add-disabled', ...flag },
 		disabled: flag,
 		reorderable: flag,
+		horizontalKeysOnly: { attribute: 'horizontal-keys-only', ...flag },
 	};
 	declare label: string | null;
 	declare previousLabel: string | null;
@@ -61,6 +63,7 @@ export class OfficeUiTabStrip extends OfficeElement {
 	declare addDisabled: boolean;
 	declare disabled: boolean;
 	declare reorderable: boolean;
+	declare horizontalKeysOnly: boolean;
 	private disposeDrag: (() => void) | undefined;
 	private items: OfficeTab[] = [];
 	private picked: string | null = null;
@@ -75,6 +78,7 @@ export class OfficeUiTabStrip extends OfficeElement {
 		this.addDisabled = false;
 		this.disabled = false;
 		this.reorderable = false;
+		this.horizontalKeysOnly = false;
 	}
 
 	get tabs(): OfficeTab[] {
@@ -127,6 +131,8 @@ export class OfficeUiTabStrip extends OfficeElement {
 	}
 
 	private onKey(event: KeyboardEvent): void {
+		if (present(this.horizontalKeysOnly) && (event.key === 'ArrowUp' || event.key === 'ArrowDown'))
+			return;
 		if (event.key === 'Home' || event.key === 'End') {
 			event.preventDefault();
 			const target = event.key === 'Home' ? this.items[0] : this.items[this.items.length - 1];
