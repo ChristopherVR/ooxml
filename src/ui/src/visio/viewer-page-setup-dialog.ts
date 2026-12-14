@@ -38,7 +38,24 @@ export class ViewerPageSetupDialog {
 	) {
 		this.#view = createPageSetupDialog(root.ownerDocument);
 		const view = this.#view;
-		for (const [id, tab] of view.tabs) tab.addEventListener('click', () => this.#select(id));
+		for (const [id, tab] of view.tabs) {
+			tab.addEventListener('click', () => this.#select(id));
+			tab.addEventListener('keydown', (event) => {
+				if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+				const order = SETUP_TABS;
+				const current = order.findIndex(([key]) => key === id);
+				const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+				let at = -1;
+				if (event.key === 'Home') at = 0;
+				else if (event.key === 'End') at = order.length - 1;
+				else if (step) at = (current + step + order.length) % order.length;
+				const next = order[at]?.[0];
+				if (!next) return;
+				event.preventDefault();
+				this.#select(next);
+				view.tabs.get(next)?.focus();
+			});
+		}
 		view.ok.addEventListener('office-command', () => void this.#apply());
 		view.cancel.addEventListener('office-command', () => this.close());
 		view.dialog.addEventListener('keydown', (event) => {
