@@ -2,7 +2,12 @@ import { buildXml, elements, first } from '../xml/index';
 import { annotationIdAllocator } from './annotation-ids';
 import { commentTextEditable } from './comments';
 import { paragraphText } from './paragraph-text';
-import { adoptFallbackIds, bookmarkIdOrder, storyKey } from './text-box-story-ids';
+import {
+	adoptFallbackIds,
+	bookmarkIdOrder,
+	storyKey,
+	type RelationshipResolver,
+} from './text-box-story-ids';
 import { patchParagraphText } from './write-comment-text';
 import { named, WORD_NS, type XmlElement } from './xml';
 
@@ -35,8 +40,13 @@ function conflict(): never {
 }
 
 /** Hold the pre-edit correspondence across both in-place edits and a rebuilt drawing.
- * Never discard a fallback bitmap, group, or another producer's alternate story. */
-export function captureTextBoxFallback(container: XmlElement | undefined) {
+ * Never discard a fallback bitmap, group, or another producer's alternate story. `resolve`
+ * describes the part's relationship ids, so a fallback whose hyperlinks or pictures use their own
+ * ids to the same targets still counts as the same story. */
+export function captureTextBoxFallback(
+	container: XmlElement | undefined,
+	resolve?: RelationshipResolver,
+) {
 	if (container?.localName !== 'AlternateContent') return;
 	const choice = first(container, 'Choice', MC_NS);
 	const fallback = first(container, 'Fallback', MC_NS);
@@ -44,7 +54,7 @@ export function captureTextBoxFallback(container: XmlElement | undefined) {
 	const legacy = stories(fallback);
 	const before = stories(choice).map((story) => ({
 		xml: buildXml(story),
-		key: storyKey(story),
+		key: storyKey(story, resolve),
 		bookmarkIds: bookmarkIdOrder(story),
 		lines: plainParagraphs(story)?.map(paragraphText),
 	}));
@@ -77,13 +87,13 @@ export function captureTextBoxFallback(container: XmlElement | undefined) {
 				alternate.parentNode.replaceChild(story.cloneNode(true), alternate);
 				continue;
 			}
-			// Word gives the fallback copy its own bookmark and paragraph ids: when that is the only
+			// Word gives the fallback copy its own bookmark, paragraph and relationship ids: when that is the only
 			// difference, the fallback follows the edited story and keeps its ids.
-			const oldKey = storyKey(alternate);
-			if (oldKey === storyKey(story)) continue;
+			const oldKey = storyKey(alternate, resolve);
+			if (oldKey === storyKey(story, resolve)) continue;
 			if (oldKey === original.key) {
 				const copy = story.cloneNode(true) as XmlElement;
-				adoptFallbackIds(copy, alternate, original.bookmarkIds, nextId);
+				adoptFallbackIds(copy, alternate, original.bookmarkIds, nextId, resolve);
 				alternate.parentNode.replaceChild(copy, alternate);
 				continue;
 			}

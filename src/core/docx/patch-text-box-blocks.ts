@@ -9,7 +9,7 @@ import { applyBlocks } from './write';
 import { groupNode } from './write-group-members';
 import type { ShapeSpec } from './shape-model';
 import { W_NS, WPS_NS } from './shape-parse';
-import { storyKey } from './text-box-story-ids';
+import { storyKey, type RelationshipResolver } from './text-box-story-ids';
 import { isVmlShape, VML_NS } from './vml-placement';
 import type { XmlDocument, XmlElement } from './xml';
 
@@ -48,22 +48,29 @@ function fallbackStory(fallback: XmlElement): XmlElement | undefined {
 		: undefined;
 }
 
-/** Word gives the fallback copy its own bookmark and paragraph ids, so compare without them. */
+/** Word gives the fallback copy its own bookmark, paragraph and relationship ids, so compare
+ * without them. */
 function sameStory(
 	alternate: XmlElement | undefined,
 	content: XmlElement,
+	resolve?: RelationshipResolver,
 ): alternate is XmlElement {
-	return !!alternate && storyKey(alternate) === storyKey(content);
+	return !!alternate && storyKey(alternate, resolve) === storyKey(content, resolve);
 }
 
-export function hasUnmatchedTextBoxFallback(doc: XmlDocument): boolean {
+/** Whether a text box in `doc` has a fallback story that is not its Choice story; `resolve`
+ * describes the part's relationship ids (see `storyKey`). */
+export function hasUnmatchedTextBoxFallback(
+	doc: XmlDocument,
+	resolve?: RelationshipResolver,
+): boolean {
 	for (const alternate of Array.from(doc.getElementsByTagNameNS(MC_NS, 'AlternateContent'))) {
 		const fallback = first(alternate, 'Fallback', MC_NS);
 		if (!fallback) continue;
 		const choice = first(alternate, 'Choice', MC_NS);
 		const drawing = choice && first(choice, 'drawing', W_NS);
 		const content = drawing && textBoxContainer(drawing);
-		if (content && !sameStory(fallbackStory(fallback), content)) return true;
+		if (content && !sameStory(fallbackStory(fallback), content, resolve)) return true;
 	}
 	return false;
 }

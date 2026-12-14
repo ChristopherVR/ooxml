@@ -269,7 +269,7 @@ export function createImageRun(
 ): XmlElement {
 	const sync =
 		loaded && (loaded.textBoxContent || loaded.shape)
-			? captureTextBoxFallback(drawingContainer(old))
+			? captureTextBoxFallback(drawingContainer(old), allocator?.describe)
 			: undefined;
 	const node = writeImageRun(doc, image, loaded, old, allocator, styles);
 	sync?.();

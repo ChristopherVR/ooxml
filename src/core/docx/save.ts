@@ -236,6 +236,7 @@ export async function saveDocx(
 							headerFooterIds,
 							copies,
 							scope,
+							existingRelationships,
 						),
 				)
 			: undefined;
@@ -264,6 +265,8 @@ export async function saveDocx(
 				docPrIds,
 				headerFooterIds,
 				copies,
+				undefined,
+				existingRelationships,
 			);
 		document = bindSaveEnvironment(source.document, env);
 		let written: ReturnType<typeof write> | undefined;
