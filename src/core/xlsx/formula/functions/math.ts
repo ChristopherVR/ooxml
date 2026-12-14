@@ -1,7 +1,6 @@
 import { round15 } from '../text-number';
 import { ERR, fail } from '../values';
-import { numeric } from './helpers';
-import { domain } from './helpers';
+import { domain, finite, numeric, scalar, spec, toNumber } from './helpers';
 import { SUM_FUNCTIONS } from './math-sum';
 import type { FunctionSpec } from './types';
 import { MATH_MORE } from './math-more';
@@ -59,7 +58,12 @@ export const MATH_FUNCTIONS: FunctionSpec[] = [
 		'Truncates a number toward zero.',
 		1,
 		2,
-		(x, d) => roundTo(x, d ?? 0, 'down'),
+		(x, d) => {
+			const digits = d ?? 0;
+			// This place value exceeds every finite number; avoid multiplying zero by infinity.
+			if (Number.isFinite(x) && Math.trunc(digits) < -308) return 0;
+			return roundTo(x, digits, 'down');
+		},
 	),
 	numeric(
 		'ROUND',
@@ -205,16 +209,22 @@ export const MATH_FUNCTIONS: FunctionSpec[] = [
 		2,
 		(n, d) => excelMod(n, d ?? 0),
 	),
-	numeric(
+	spec(
 		'QUOTIENT',
 		C,
 		'QUOTIENT(numerator, denominator)',
 		'The integer part of a division.',
 		2,
 		2,
-		(n, d) => {
-			if (d === 0) fail(ERR.DIV0);
-			return Math.trunc(n / (d ?? 1));
+		([numerator, denominator]) => {
+			const n = scalar(numerator);
+			if (typeof n === 'boolean') fail(ERR.VALUE);
+			const dividend = toNumber(n);
+			const d = scalar(denominator);
+			if (typeof d === 'boolean') fail(ERR.VALUE);
+			const divisor = toNumber(d);
+			if (divisor === 0) fail(ERR.DIV0);
+			return finite(Math.trunc(dividend / divisor));
 		},
 	),
 	numeric('SQRT', C, 'SQRT(number)', 'The positive square root.', 1, 1, (x) =>

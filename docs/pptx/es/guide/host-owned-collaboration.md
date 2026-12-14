@@ -37,6 +37,14 @@ npm install yjs
 
 Ver y editar sin colaboración no requiere este par. El host también instala el proveedor y la implementación de conciencia que elija. Deduplique Yjs si su árbol de dependencias contiene varias versiones: los tipos de copias de runtime distintas no pueden mezclarse de forma segura.
 
+## Compartir solo los cambios de un PPTX inmutable {#sharing-only-changes-to-an-immutable-pptx}
+
+Si todos los participantes tienen el mismo archivo original, importe `openPptxOverlay` de `ooxml-core/pptx/editor/render/collaboration-overlay`. Use `initialize: true` solo al crear en exclusiva una sala vacía. Antes de unirse, restaure y sincronice la sala. Use una sola capa activa por objeto `room` para evitar que dos editores compartan el mismo ID de cliente de Yjs.
+
+Después de llamar a `await openPptxOverlay({ source, room, initialize, onError })`, pase `room` y `overlay.awareness` al proveedor. Configure el visor con `externalSession: overlay.session(connectionStore)` y `sessionIntent: 'join'`.
+
+Guarde `room` por separado del original inmutable `source` (`Uint8Array`). No sustituya el original por una exportación. El registro solo crece: coordine el cambio a una nueva base y sala antes de alcanzar el límite. Compruebe `overlay.error` antes de confirmar el guardado. Si se produce un error, detenga la edición y permita recuperar los cambios locales. Llame a `overlay.destroy()` tras desmontar el visor, guardar los cambios y desconectar el proveedor.
+
 ## Uso del contrato de colaboración compartido {#using-the-shared-collaboration-contract}
 
 Word, Excel y Visio aceptan una única forma de opción `collaboration` desde `ooxml-core/collab` (`CollaborationOptions`: `roomId`, `serverUrl`, `provider`, `session`, `user`, `intent`). PowerPoint acepta la misma forma en su prop `collaboration`, junto con su propio `CollaborationConfig`, de modo que un host que integre varios productos puede entregarles una sola sesión:

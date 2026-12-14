@@ -47,7 +47,7 @@
 		"ooxml-ui": "*"
 	},
 	"devDependencies": {
-		"@angular/core": "^22.3.2"
+		"@angular/core": "^22.3.3"
 	},
 	"peerDependencies": {
 		"@angular/core": ">=17"

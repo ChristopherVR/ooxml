@@ -58,8 +58,9 @@ function applyRunProperties(
 	if (!runProperties) {
 		return;
 	}
-	if (runProperties['@_b'] === '1') {
-		run.bold = true;
+	const bold = runProperties['@_b'];
+	if (bold === '0' || bold === '1') {
+		run.bold = bold === '1';
 	}
 	if (runProperties['@_i'] === '1') {
 		run.italic = true;
@@ -91,7 +92,7 @@ function applyRunProperties(
 		run.baseline = baseline;
 	}
 	const spacing = parseInt(String(runProperties['@_spc'] ?? ''), 10);
-	if (Number.isFinite(spacing) && spacing !== 0) {
+	if (Number.isFinite(spacing)) {
 		run.characterSpacing = spacing;
 	}
 	const caps = runProperties['@_cap'];

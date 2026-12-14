@@ -23,9 +23,9 @@
       "name": "docx-demos",
       "version": "0.0.0",
       "dependencies": {
-        "@angular/common": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
+        "@angular/common": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
         "ooxml-core": "workspace:*",
         "ooxml-demo-onedrive": "workspace:*",
         "ooxml-ui": "workspace:*",
@@ -39,10 +39,10 @@
       },
       "devDependencies": {
         "@analogjs/vite-plugin-angular": "^3.1.0",
-        "@angular/build": "^22.3.0",
-        "@angular/compiler": "^22.3.2",
-        "@angular/compiler-cli": "^22.3.2",
-        "@types/node": "^26.6.11",
+        "@angular/build": "^22.3.1",
+        "@angular/compiler": "^22.3.3",
+        "@angular/compiler-cli": "^22.3.3",
+        "@types/node": "^26.6.12",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "typescript": "6.0.3",
@@ -73,7 +73,7 @@
         "yjs": "^13.6.33",
       },
       "devDependencies": {
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "vite": "^8.4.1",
       },
     },
@@ -81,9 +81,9 @@
       "name": "pptx-angular-demo",
       "dependencies": {
         "@ai-sdk/openai-compatible": "^3.0.100",
-        "@angular/common": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
+        "@angular/common": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
         "@ngx-translate/core": "^18.1.0",
         "ai": "^7.1.1",
         "emf-converter": "5.0.9",
@@ -96,13 +96,13 @@
         "pptx-viewer-core": "workspace:*",
         "pptx-viewer-locales": "workspace:*",
         "rxjs": "^7.8.2",
-        "zone.js": "^0.16.3",
+        "zone.js": "^0.16.4",
       },
       "devDependencies": {
         "@analogjs/vite-plugin-angular": "^3.1.0",
-        "@angular/build": "^22.3.0",
-        "@angular/compiler": "^22.3.2",
-        "@angular/compiler-cli": "^22.3.2",
+        "@angular/build": "^22.3.1",
+        "@angular/compiler": "^22.3.3",
+        "@angular/compiler-cli": "^22.3.3",
         "typescript": "6.0.3",
         "vite": "^8.4.1",
       },
@@ -126,7 +126,7 @@
         "yjs": "^13.6.33",
       },
       "devDependencies": {
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@types/ws": "^8.18.2",
         "pptx-viewer-shared": "workspace:*",
         "typescript": "^7.0.2",
@@ -158,7 +158,7 @@
         "@ai-sdk/openai-compatible": "^3.0.100",
         "@ai-sdk/react": "^4.0.196",
         "@tailwindcss/vite": "^4.3.5",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.1",
@@ -190,7 +190,7 @@
       "devDependencies": {
         "@sveltejs/vite-plugin-svelte": "^7.3.3",
         "@tailwindcss/vite": "^4.3.5",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "tailwindcss": "^4.3.5",
         "typescript": "6.0.3",
         "vite": "^8.4.1",
@@ -206,7 +206,7 @@
         "three": "^0.187.0",
       },
       "devDependencies": {
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "typescript": "^7.0.2",
         "vite": "^8.4.1",
       },
@@ -229,7 +229,7 @@
       },
       "devDependencies": {
         "@tailwindcss/vite": "^4.3.5",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "pptx-viewer-shared": "workspace:*",
         "tailwindcss": "^4.3.5",
         "typescript": "^7.0.2",
@@ -257,7 +257,7 @@
       },
       "devDependencies": {
         "@tailwindcss/vite": "^4.3.5",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@vitejs/plugin-vue": "^6.1.1",
         "tailwindcss": "^4.3.5",
         "typescript": "6.0.3",
@@ -272,7 +272,7 @@
         "ooxml-core": "*",
       },
       "devDependencies": {
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "emf-converter": "5.0.9",
         "vite": "^8.4.1",
       },
@@ -281,17 +281,17 @@
       "name": "teams-demo-angular",
       "version": "0.0.0",
       "dependencies": {
-        "@angular/common": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
+        "@angular/common": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
         "openteams-angular-viewer": "workspace:*",
         "rxjs": "^7.8.2",
       },
       "devDependencies": {
         "@analogjs/vite-plugin-angular": "^3.1.0",
-        "@angular/build": "^22.3.0",
-        "@angular/compiler": "^22.3.2",
-        "@angular/compiler-cli": "^22.3.2",
+        "@angular/build": "^22.3.1",
+        "@angular/compiler": "^22.3.3",
+        "@angular/compiler-cli": "^22.3.3",
         "typescript": "6.0.3",
         "vite": "^8.4.1",
       },
@@ -345,9 +345,9 @@
       "name": "visio-demos",
       "version": "0.0.0",
       "dependencies": {
-        "@angular/common": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
+        "@angular/common": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
         "ooxml-core": "*",
         "ooxml-demo-onedrive": "workspace:*",
         "ooxml-ui": "*",
@@ -367,9 +367,9 @@
       "name": "xlsx-demos",
       "version": "0.0.0",
       "dependencies": {
-        "@angular/common": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
+        "@angular/common": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
         "ooxml-core": "workspace:*",
         "ooxml-demo-onedrive": "workspace:*",
         "ooxml-ui": "workspace:*",
@@ -383,10 +383,10 @@
       },
       "devDependencies": {
         "@analogjs/vite-plugin-angular": "^3.1.0",
-        "@angular/build": "^22.3.0",
-        "@angular/compiler": "^22.3.2",
-        "@angular/compiler-cli": "^22.3.2",
-        "@types/node": "^26.6.11",
+        "@angular/build": "^22.3.1",
+        "@angular/compiler": "^22.3.3",
+        "@angular/compiler-cli": "^22.3.3",
+        "@types/node": "^26.6.12",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "typescript": "6.0.3",
@@ -442,7 +442,7 @@
       "version": "0.0.0",
       "devDependencies": {
         "@playwright/test": "^1.65.2",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "axe-core": "^4.14.1",
         "jszip": "^3.10.2",
         "typescript": "^7.0.2",
@@ -453,7 +453,7 @@
       "version": "0.0.0",
       "devDependencies": {
         "@playwright/test": "^1.65.2",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "jszip": "^3.10.2",
         "prosemirror-state": "^1.4.4",
         "prosemirror-view": "^1.44.3",
@@ -464,7 +464,7 @@
       "version": "0.0.0",
       "devDependencies": {
         "@playwright/test": "^1.65.2",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "fast-xml-parser": "^5.12.1",
         "jszip": "^3.10.2",
         "pptx-viewer-core": "workspace:*",
@@ -476,7 +476,7 @@
       "version": "0.0.0",
       "devDependencies": {
         "@playwright/test": "^1.65.2",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
       },
     },
     "e2e/visio": {
@@ -484,7 +484,7 @@
       "version": "0.0.0",
       "devDependencies": {
         "@playwright/test": "^1.65.2",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "jszip": "^3.10.2",
         "ooxml-core": "*",
         "ooxml-ui": "*",
@@ -495,7 +495,7 @@
       "version": "0.0.0",
       "devDependencies": {
         "@playwright/test": "^1.65.2",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "jszip": "^3.10.2",
         "ooxml-core": "workspace:*",
       },
@@ -528,7 +528,7 @@
     },
     "src/core": {
       "name": "ooxml-core",
-      "version": "2.18.0",
+      "version": "2.19.0",
       "bin": {
         "pptx": "./dist/pptx/cli/index.mjs",
       },
@@ -559,7 +559,7 @@
         "@christophervr/ole2": "0.15.0",
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@napi-rs/canvas": "^1.2.1",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@types/node-forge": "^1.3.14",
         "@types/utif": "3.0.6",
         "fast-check": "^4.11.0",
@@ -584,7 +584,7 @@
     },
     "src/ui": {
       "name": "ooxml-ui",
-      "version": "2.17.0",
+      "version": "2.17.1",
       "dependencies": {
         "dompurify": "^3.5.1",
         "emf-converter": "^5.0.9",
@@ -643,10 +643,10 @@
       "name": "docx-viewer-workspace",
       "version": "0.1.0",
       "dependencies": {
-        "@angular/common": "^22.3.2",
-        "@angular/compiler": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
+        "@angular/common": "^22.3.3",
+        "@angular/compiler": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
         "@xmldom/xmldom": "^0.9.12",
         "jszip": "^3.10.2",
         "react": "^19.3.1",
@@ -659,7 +659,7 @@
         "@playwright/test": "^1.65.2",
         "@sveltejs/vite-plugin-svelte": "^7.3.3",
         "@tailwindcss/vite": "^4.3.5",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "jsdom": "^31.2.0",
@@ -696,9 +696,9 @@
         "ooxml-ui": "*",
       },
       "devDependencies": {
-        "@angular/compiler": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
+        "@angular/compiler": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
       },
       "peerDependencies": {
         "@angular/core": ">=19",
@@ -830,12 +830,12 @@
         "@ai-sdk/react": "^4.0.196",
         "@ai-sdk/svelte": "^5.0.191",
         "@ai-sdk/vue": "^4.0.191",
-        "@angular/common": "^22.3.2",
-        "@angular/compiler": "^22.3.2",
-        "@angular/compiler-cli": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
-        "@angular/platform-browser-dynamic": "^22.3.2",
+        "@angular/common": "^22.3.3",
+        "@angular/compiler": "^22.3.3",
+        "@angular/compiler-cli": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
+        "@angular/platform-browser-dynamic": "^22.3.3",
         "@microsoft/api-extractor": "^7.60.2",
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@vitejs/plugin-react": "^6.3.1",
@@ -878,7 +878,7 @@
     },
     "viewers/pptx/packages/angular": {
       "name": "pptx-angular-viewer",
-      "version": "5.14.0",
+      "version": "5.14.1",
       "dependencies": {
         "@lucide/angular": "^1.88.0",
         "dompurify": "^3.5.1",
@@ -894,11 +894,11 @@
       },
       "devDependencies": {
         "@analogjs/vite-plugin-angular": "^3.1.0",
-        "@angular/common": "^22.3.2",
-        "@angular/compiler": "^22.3.2",
-        "@angular/compiler-cli": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
+        "@angular/common": "^22.3.3",
+        "@angular/compiler": "^22.3.3",
+        "@angular/compiler-cli": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
         "@babel/core": "8.1.5",
         "@tailwindcss/cli": "^4.3.5",
         "@types/opentype.js": "^1.3.10",
@@ -918,7 +918,7 @@
         "y-webrtc": "^10.3.0",
         "y-websocket": "^3.1.0",
         "yjs": "^13.6.33",
-        "zone.js": "^0.16.3",
+        "zone.js": "^0.16.4",
       },
       "peerDependencies": {
         "@angular/common": "^19.0.0 || ^20.0.0 || ^21.0.0 || ^22.0.0",
@@ -950,7 +950,7 @@
         "pptx-react-viewer": "workspace:*",
       },
       "devDependencies": {
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "tsdown": "^0.23.10",
@@ -999,7 +999,7 @@
         "ooxml-core": "^2.11.0",
       },
       "devDependencies": {
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@types/node-forge": "^1.3.14",
         "emf-converter": "^5.0.9",
         "fast-xml-parser": "^5.12.1",
@@ -1028,7 +1028,7 @@
     },
     "viewers/pptx/packages/react": {
       "name": "pptx-react-viewer",
-      "version": "5.14.0",
+      "version": "5.14.1",
       "dependencies": {
         "clsx": "^2.1.1",
         "dompurify": "^3.5.1",
@@ -1115,7 +1115,7 @@
     },
     "viewers/pptx/packages/svelte": {
       "name": "pptx-svelte-viewer",
-      "version": "5.14.0",
+      "version": "5.14.1",
       "dependencies": {
         "@lucide/svelte": "^1.88.0",
         "fast-xml-parser": "^5.12.1",
@@ -1178,7 +1178,7 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "tsdown": "^0.23.10",
         "tsup": "^9.0.0",
         "typescript": "^7.0.2",
@@ -1194,7 +1194,7 @@
     },
     "viewers/pptx/packages/vanilla": {
       "name": "pptx-vanilla-viewer",
-      "version": "4.14.0",
+      "version": "4.14.1",
       "dependencies": {
         "dompurify": "^3.5.1",
         "fast-xml-parser": "^5.12.1",
@@ -1235,7 +1235,7 @@
     },
     "viewers/pptx/packages/vue": {
       "name": "pptx-vue-viewer",
-      "version": "5.14.0",
+      "version": "5.14.1",
       "dependencies": {
         "@lucide/vue": "^1.88.0",
         "clsx": "^2.1.1",
@@ -1306,9 +1306,9 @@
         "yjs": "^13.6.33",
       },
       "devDependencies": {
-        "@angular/core": "^22.3.2",
+        "@angular/core": "^22.3.3",
         "@playwright/test": "^1.65.2",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@typescript/typescript6": "^6.0.2",
         "esbuild": "^0.28.2",
         "jsdom": "^31.2.0",
@@ -1331,7 +1331,7 @@
         "ooxml-ui": "*",
       },
       "devDependencies": {
-        "@angular/core": "^22.3.2",
+        "@angular/core": "^22.3.3",
       },
       "peerDependencies": {
         "@angular/core": ">=17",
@@ -1440,7 +1440,7 @@
       },
       "devDependencies": {
         "@playwright/test": "^1.65.2",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "jsdom": "^31.2.0",
         "jszip": "^3.10.2",
         "oxfmt": "^0.82.0",
@@ -1472,9 +1472,9 @@
         "visio-core": "^2.1.0",
       },
       "devDependencies": {
-        "@angular/compiler": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
+        "@angular/compiler": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
       },
       "peerDependencies": {
         "@angular/core": "^21.0.0 || ^22.0.0",
@@ -1485,12 +1485,12 @@
       "version": "0.0.0",
       "devDependencies": {
         "@analogjs/vite-plugin-angular": "^3.1.0",
-        "@angular/build": "^22.3.0",
-        "@angular/common": "^22.3.2",
-        "@angular/compiler": "^22.3.2",
-        "@angular/compiler-cli": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
+        "@angular/build": "^22.3.1",
+        "@angular/common": "^22.3.3",
+        "@angular/compiler": "^22.3.3",
+        "@angular/compiler-cli": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
         "@sveltejs/vite-plugin-svelte": "^7.3.3",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
@@ -1586,10 +1586,10 @@
       "name": "xlsx-viewer-workspace",
       "version": "0.1.0",
       "dependencies": {
-        "@angular/common": "^22.3.2",
-        "@angular/compiler": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
+        "@angular/common": "^22.3.3",
+        "@angular/compiler": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
         "@xmldom/xmldom": "^0.9.12",
         "jszip": "^3.10.2",
         "react": "^19.3.1",
@@ -1602,7 +1602,7 @@
         "@playwright/test": "^1.65.2",
         "@sveltejs/vite-plugin-svelte": "^7.3.3",
         "@tailwindcss/vite": "^4.3.5",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "jsdom": "^31.2.0",
@@ -1638,9 +1638,9 @@
         "ooxml-ui": "*",
       },
       "devDependencies": {
-        "@angular/compiler": "^22.3.2",
-        "@angular/core": "^22.3.2",
-        "@angular/platform-browser": "^22.3.2",
+        "@angular/compiler": "^22.3.3",
+        "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
       },
       "peerDependencies": {
         "@angular/core": ">=19",
@@ -1779,23 +1779,23 @@
 
     "@analogjs/vite-plugin-angular": ["@analogjs/vite-plugin-angular@3.1.0", "", { "dependencies": { "es-toolkit": "^1.45.1", "magic-string": "^0.30.21", "obug": "^2.1.1", "oxc-parser": "^0.124.0", "oxc-resolver": "^11.19.1", "rolldown": "^1.3.1", "tinyglobby": "^0.2.15" }, "peerDependencies": { "@angular/build": "^20.0.0 || ^21.0.0 || ^22.0.0", "vite": "*" }, "optionalPeers": ["@angular/build", "vite"] }, "sha512-mX/IxHBlPq99Ophj6f0RgdkCLxgjCcjBftbd1QJOpw2Km8ka1RRw6VNSLacY61OvS1pORCfzgR2wUObysp2ong=="],
 
-    "@angular-devkit/architect": ["@angular-devkit/architect@0.2203.0", "", { "dependencies": { "@angular-devkit/core": "22.3.0", "rxjs": "7.8.2" }, "bin": { "architect": "bin/cli.js" } }, "sha512-pnLupy97/gcfxjSanEDSmK6W+SUlGxdpehbR/kl6PWsHyIOQI9gDwMDNv79jHw1JRyF0QGd+oYrg55l16BKDuw=="],
+    "@angular-devkit/architect": ["@angular-devkit/architect@0.2203.1", "", { "dependencies": { "@angular-devkit/core": "22.3.1", "rxjs": "7.8.2" }, "bin": { "architect": "bin/cli.js" } }, "sha512-UJKHGhVD8e87Vyw/aJm4G0w4oaYvYtcLMIAMRuxBVNTueIDC0KepFytfNEEeg9bOtj6HKNNM4ea80fgGOqe0Jw=="],
 
-    "@angular-devkit/core": ["@angular-devkit/core@22.3.0", "", { "dependencies": { "ajv": "8.20.0", "ajv-formats": "3.0.1", "jsonc-parser": "3.3.1", "picomatch": "4.0.7", "rxjs": "7.8.2", "source-map": "0.8.0" }, "peerDependencies": { "chokidar": "^6.0.0" }, "optionalPeers": ["chokidar"] }, "sha512-6/qXIYkzxO7KXxSD6FSuD8rfCKsMvXPhB9hpWFTtLvacuFtyWMazqnEqUZuFz2oK1qanvcvNkmbZO+6WVzqLJA=="],
+    "@angular-devkit/core": ["@angular-devkit/core@22.3.1", "", { "dependencies": { "ajv": "8.20.0", "ajv-formats": "3.0.1", "jsonc-parser": "3.3.1", "picomatch": "4.0.7", "rxjs": "7.8.2", "source-map": "0.8.0" }, "peerDependencies": { "chokidar": "^6.0.0" }, "optionalPeers": ["chokidar"] }, "sha512-nbXhCVqFN2JP7tcnZVLHIK9g3/Li6URCmegTzwO7TgW9IzMq9afH2zqOQ2fZDRH4eBr5VVgI+SxlmTOCKz0QFA=="],
 
-    "@angular/build": ["@angular/build@22.3.0", "", { "dependencies": { "@ampproject/remapping": "2.3.0", "@angular-devkit/architect": "0.2203.0", "@babel/core": "8.1.0", "@inquirer/confirm": "6.4.0", "@parcel/watcher": "2.6.0", "@vitejs/plugin-basic-ssl": "2.3.0", "beasties": "0.5.5", "browserslist": "^4.26.0", "chokidar": "6.0.0", "esbuild": "0.28.2", "https-proxy-agent": "9.1.0", "jsonc-parser": "3.3.1", "listr2": "11.4.1", "magic-string": "1.4.5", "mrmime": "2.0.1", "oxc-parser": "0.158.0", "parse5-html-rewriting-stream": "8.1.1", "picomatch": "4.0.7", "piscina": "5.3.2", "rolldown": "1.3.1", "rolldown-plugin-dts": "0.30.1", "sass": "1.108.2", "sass-embedded": "1.108.2", "semver": "7.8.6", "source-map-support": "0.5.21", "tinyglobby": "0.2.17", "vite": "8.3.8", "xxhash-wasm": "1.1.0" }, "optionalDependencies": { "@oxc-parser/binding-wasm32-wasi": "0.158.0", "lmdb": "3.5.9" }, "peerDependencies": { "@angular/compiler": "^22.0.0", "@angular/compiler-cli": "^22.0.0", "@angular/core": "^22.0.0", "@angular/localize": "^22.0.0", "@angular/platform-browser": "^22.0.0", "@angular/platform-server": "^22.0.0", "@angular/service-worker": "^22.0.0", "@angular/ssr": "^22.3.0", "istanbul-lib-instrument": "^6.0.0", "karma": "^6.4.0", "less": "^4.2.0", "ng-packagr": "^22.0.0", "postcss": "^8.4.0", "rollup": "^4.0.0", "tailwindcss": "^2.0.0 || ^3.0.0 || ^4.0.0", "tslib": "^2.3.0", "typescript": ">=6.0 <6.1", "vitest": "^4.0.8 || ^5.0.0" }, "optionalPeers": ["@angular/core", "@angular/localize", "@angular/platform-browser", "@angular/platform-server", "@angular/service-worker", "@angular/ssr", "istanbul-lib-instrument", "karma", "less", "ng-packagr", "postcss", "rollup", "tailwindcss", "vitest"] }, "sha512-bK0mE3prKvEu6UOAJOI9U8QYSZ2aS3CejAd60K+IjxrVPeCLKUz14BuTsWgL3ETW7wXnj+X/GrRAcGmpPR/YdA=="],
+    "@angular/build": ["@angular/build@22.3.1", "", { "dependencies": { "@ampproject/remapping": "2.3.0", "@angular-devkit/architect": "0.2203.1", "@babel/core": "8.1.0", "@inquirer/confirm": "6.4.0", "@parcel/watcher": "2.6.0", "@vitejs/plugin-basic-ssl": "2.3.0", "beasties": "0.5.5", "browserslist": "^4.26.0", "chokidar": "6.0.0", "esbuild": "0.28.2", "https-proxy-agent": "9.1.0", "jsonc-parser": "3.3.1", "listr2": "11.4.1", "magic-string": "1.4.5", "mrmime": "2.0.1", "oxc-parser": "0.158.0", "parse5-html-rewriting-stream": "8.1.1", "picomatch": "4.0.7", "piscina": "5.3.2", "rolldown": "1.3.1", "rolldown-plugin-dts": "0.30.1", "sass": "1.108.2", "sass-embedded": "1.108.2", "semver": "7.8.6", "source-map-support": "0.5.21", "tinyglobby": "0.2.17", "vite": "8.3.8", "xxhash-wasm": "1.1.0" }, "optionalDependencies": { "@oxc-parser/binding-wasm32-wasi": "0.158.0", "lmdb": "3.5.9" }, "peerDependencies": { "@angular/compiler": "^22.0.0", "@angular/compiler-cli": "^22.0.0", "@angular/core": "^22.0.0", "@angular/localize": "^22.0.0", "@angular/platform-browser": "^22.0.0", "@angular/platform-server": "^22.0.0", "@angular/service-worker": "^22.0.0", "@angular/ssr": "^22.3.1", "istanbul-lib-instrument": "^6.0.0", "karma": "^6.4.0", "less": "^4.2.0", "ng-packagr": "^22.0.0", "postcss": "^8.4.0", "rollup": "^4.0.0", "tailwindcss": "^2.0.0 || ^3.0.0 || ^4.0.0", "tslib": "^2.3.0", "typescript": ">=6.0 <6.1", "vitest": "^4.0.8 || ^5.0.0" }, "optionalPeers": ["@angular/core", "@angular/localize", "@angular/platform-browser", "@angular/platform-server", "@angular/service-worker", "@angular/ssr", "istanbul-lib-instrument", "karma", "less", "ng-packagr", "postcss", "rollup", "tailwindcss", "vitest"] }, "sha512-RRLnTil++4bPt6NXZhyJAkcaRJbJQ79Rp08jBJkVTQXT3UiG/eGiPAOF04j+hUh2wOsy/Quj9B3DKzFWRCl/yA=="],
 
-    "@angular/common": ["@angular/common@22.3.2", "", { "dependencies": { "tslib": "^2.3.0" }, "peerDependencies": { "@angular/core": "22.3.2", "rxjs": "^6.5.3 || ^7.4.0" } }, "sha512-a0HEimiQT3LjgwVlOO9ZJ1sanmhA4PARJGAZe4LgPgJKIt3asUg/Xlz5TiGwJCixPS5yXjeaGPr3OeLg6AMozA=="],
+    "@angular/common": ["@angular/common@22.3.3", "", { "dependencies": { "tslib": "^2.3.0" }, "peerDependencies": { "@angular/core": "22.3.3", "rxjs": "^6.5.3 || ^7.4.0" } }, "sha512-MfxzPjvdgEt56hPJQyBHsBZeIF5v8stQTgpLptf000B/6mmt5LVI6R99d46qexEAmdaYCoIX7X4NMY+iZoNtlA=="],
 
-    "@angular/compiler": ["@angular/compiler@22.3.2", "", { "dependencies": { "tslib": "^2.3.0" } }, "sha512-MBg5jcztxulDc0rF49f+bxNXqNjP9ypEMAyrwkw5XprIWDM/RtU0UTmIHSIxvlkP+R7xoxkuiw4giU2Z6llUfw=="],
+    "@angular/compiler": ["@angular/compiler@22.3.3", "", { "dependencies": { "tslib": "^2.3.0" } }, "sha512-pCHuR0XN0wnB3v89LAip/Qvvjcec7XsqX2XadhmxhQhInNzRPrsN72HynciANWnANDBLcaQYPlLrhy/kioJ15A=="],
 
-    "@angular/compiler-cli": ["@angular/compiler-cli@22.3.2", "", { "dependencies": { "@babel/core": "8.1.0", "@jridgewell/sourcemap-codec": "^1.6.0", "chokidar": "^6.0.0", "convert-source-map": "^1.5.1", "reflect-metadata": "^0.2.0", "semver": "^7.0.0", "tslib": "^2.3.0", "yargs": "^18.0.0" }, "peerDependencies": { "@angular/compiler": "22.3.2", "typescript": ">=6.0 <6.1" }, "optionalPeers": ["typescript"], "bin": { "ngc": "bundles/src/bin/ngc.js", "ng-xi18n": "bundles/src/bin/ng_xi18n.js" } }, "sha512-8AYk8kf4McP1h/Agj+2sKwUEUEGpP9wl4zBVjgW6ac3HgiIZ3+9Xk30gBqdV58D1/Q+/z4bi/Jm8qx+/2Zvv2A=="],
+    "@angular/compiler-cli": ["@angular/compiler-cli@22.3.3", "", { "dependencies": { "@babel/core": "8.1.0", "@jridgewell/sourcemap-codec": "^1.6.0", "chokidar": "^6.0.0", "convert-source-map": "^1.5.1", "reflect-metadata": "^0.2.0", "semver": "^7.0.0", "tslib": "^2.3.0", "yargs": "^18.0.0" }, "peerDependencies": { "@angular/compiler": "22.3.3", "typescript": ">=6.0 <6.1" }, "optionalPeers": ["typescript"], "bin": { "ngc": "bundles/src/bin/ngc.js", "ng-xi18n": "bundles/src/bin/ng_xi18n.js" } }, "sha512-nPZavr03VG1vovF/FecCidIRgLLlu9BkD/4W2gwPwQ/Z+l7kXQaB50SeQICaDcFSOFbhgYT/eR47rmk9VlFu7w=="],
 
-    "@angular/core": ["@angular/core@22.3.2", "", { "dependencies": { "tslib": "^2.3.0" }, "peerDependencies": { "@angular/compiler": "22.3.2", "rxjs": "^6.5.3 || ^7.4.0", "zone.js": "~0.15.0 || ~0.16.0" }, "optionalPeers": ["@angular/compiler", "zone.js"] }, "sha512-THyY+jSSkwvqp4DdA56RWwt3aHGMzEfe9cHeWELr7TKoFG2nQAaaXtD6t/eDiX/TQQpNmjZa/KZLOIUYbPH/iQ=="],
+    "@angular/core": ["@angular/core@22.3.3", "", { "dependencies": { "tslib": "^2.3.0" }, "peerDependencies": { "@angular/compiler": "22.3.3", "rxjs": "^6.5.3 || ^7.4.0", "zone.js": "~0.15.0 || ~0.16.0" }, "optionalPeers": ["@angular/compiler", "zone.js"] }, "sha512-ZjYy8TiFYBS+yXAut9zFMYUj4s5G6Mv3RoWztG+D9Ls8eD/a8wQML+cNLghiHWXOfWRr4nBe/c+U4xRdttTFEw=="],
 
-    "@angular/platform-browser": ["@angular/platform-browser@22.3.2", "", { "dependencies": { "tslib": "^2.3.0" }, "peerDependencies": { "@angular/animations": "22.3.2", "@angular/common": "22.3.2", "@angular/core": "22.3.2" }, "optionalPeers": ["@angular/animations"] }, "sha512-D4KlAq7PD9tkpyn5NgaIPzVVWNIZZH9hQuXMULxwCsB9XNhaF+0ciGHCvoqHZZA1vnXg84bPeIB3lo38Jnk7ng=="],
+    "@angular/platform-browser": ["@angular/platform-browser@22.3.3", "", { "dependencies": { "tslib": "^2.3.0" }, "peerDependencies": { "@angular/animations": "22.3.3", "@angular/common": "22.3.3", "@angular/core": "22.3.3" }, "optionalPeers": ["@angular/animations"] }, "sha512-JDBPFi8OWIFw6+2F2pe/KD7OG7DvXLS73pt4zO/KjBB31jBDGpIF+7W6L89LfNWtjjeAvyHfvx7c1TbatikMKQ=="],
 
-    "@angular/platform-browser-dynamic": ["@angular/platform-browser-dynamic@22.3.2", "", { "dependencies": { "tslib": "^2.3.0" }, "peerDependencies": { "@angular/common": "22.3.2", "@angular/compiler": "22.3.2", "@angular/core": "22.3.2", "@angular/platform-browser": "22.3.2" } }, "sha512-wgmnI+Q7XDyRVI/f/1G+A2BP8i05ki9WHLZVVpTsOZEBpn9P7yEOnzEko+mIW3kDDH1qLepiOqUIwTZhuxjHeQ=="],
+    "@angular/platform-browser-dynamic": ["@angular/platform-browser-dynamic@22.3.3", "", { "dependencies": { "tslib": "^2.3.0" }, "peerDependencies": { "@angular/common": "22.3.3", "@angular/compiler": "22.3.3", "@angular/core": "22.3.3", "@angular/platform-browser": "22.3.3" } }, "sha512-2cSDqwwl6d4VI5+UoVXp2u1AwABButwXAo1ZgUIjfEB1DjtMtLXIvSXB5sOre+SmbQECTmuMSyItZDGseE7wfg=="],
 
     "@azure/msal-browser": ["@azure/msal-browser@5.31.0", "", { "dependencies": { "@azure/msal-common": "16.18.0" } }, "sha512-r+t9JkRDkksyNfwmOIQwssJfgi5Br+WSd4yYqw/F+VqsfBpanENu8esgNl1aE1G/q3kyGPjH7YzJrmX6NUBcpw=="],
 
@@ -2515,7 +2515,7 @@
 
     "@types/mdurl": ["@types/mdurl@2.0.0", "", {}, "sha512-RGdgjQUZba5p6QEFAVx2OGb8rQDL/cPRG7GiedRzMcJ1tYnUANBncjbSB1NRGwbvjcPeikRABz2nshyPk1bhWg=="],
 
-    "@types/node": ["@types/node@26.6.11", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ=="],
+    "@types/node": ["@types/node@26.6.12", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg=="],
 
     "@types/node-forge": ["@types/node-forge@1.3.14", "", { "dependencies": { "@types/node": "*" } }, "sha512-mhVF2BnD4BO+jtOp7z1CdzaK4mbuK0LLQYAvdOLqHTavxFNq4zA1EmYkpnFjP8HOUzedfQkRnp0E2ulSAYSzAw=="],
 
@@ -2788,6 +2788,8 @@
     "chai": ["chai@6.3.0", "", {}, "sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg=="],
 
     "chalk": ["chalk@6.0.1", "", {}, "sha512-/Ce6KNm3vIbWdMlNna6RVIZ/ICQxnJxCicet5LBKK9ZffBkqzDw0xh9EiKSljdRtiIQ1S1z4YgcscUUGzNCWrA=="],
+
+    "character-entities": ["character-entities@2.0.2", "", {}, "sha512-shx7oQ0Awen/BRIdkjkvz54PnEEI/EjwXDSIZp86/KKdbafHh1Df/RYGBhn4hbe2+uKC9FnT5UCEdyPz3ai9hQ=="],
 
     "character-entities-html4": ["character-entities-html4@2.1.0", "", {}, "sha512-1v7fgQRj6hnSwFpq1Eu0ynr/CDEw0rXo2B61qXrLNdHZmPKgb7fqS1a2JwF0rISo9q77jDI8VMEHoApn8qDoZA=="],
 
@@ -3245,7 +3247,7 @@
 
     "jsdoc-type-pratt-parser": ["jsdoc-type-pratt-parser@9.5.0", "", { "dependencies": { "@types/estree": "^1.0.9" } }, "sha512-Qu/AuBJocEUhxq187P4Ud7xGBHB+NhtrclSrS7Utkr6uNeeh8BrZ5+Ax/AGe8VXQLGY+4oYgbUp04hY8iGsIWA=="],
 
-    "jsdom": ["jsdom@31.2.0", "", { "dependencies": { "@exodus/bytes": "^1.16.0", "bcp-47": "^3.0.1", "bcp-47-match": "^3.0.0", "data-urls": "^8.0.0", "decimal.js": "^10.6.0", "html-encoding-sniffer": "^7.0.0", "is-potential-custom-element-name": "^1.0.1", "lru-cache": "^11.6.0", "parse5": "^8.1.1", "parse5-parser-stream": "^8.1.1", "saxes": "^6.0.0", "tough-cookie": "^6.1.0", "undici": "^8.14.1", "w3c-xmlserializer": "^6.0.0", "webidl-conversions": "^8.0.1", "whatwg-mimetype": "^5.0.0", "whatwg-url": "^17.3.1", "xml-name-validator": "^5.0.0" }, "peerDependencies": { "@napi-rs/canvas": "^1.0.13" }, "optionalPeers": ["@napi-rs/canvas"] }, "sha512-caXr7Roz//+6iDEMOs+qZr0Fs9CPMx2AErFoDQmmGA14mM4iefbbcikeY5odc8OtlqLaObaB/5P1nlgNzkh9RA=="],
+    "jsdom": ["jsdom@31.3.0", "", { "dependencies": { "@exodus/bytes": "^1.16.0", "bcp-47": "^3.0.1", "bcp-47-match": "^3.0.0", "character-entities": "^2.0.2", "data-urls": "^8.0.0", "decimal.js": "^10.6.0", "html-encoding-sniffer": "^7.0.0", "is-potential-custom-element-name": "^1.0.1", "lru-cache": "^11.6.0", "parse5": "^8.1.1", "parse5-parser-stream": "^8.1.1", "saxes": "^6.0.0", "tough-cookie": "^6.1.1", "undici": "^8.14.1", "w3c-xmlserializer": "^6.0.0", "webidl-conversions": "^8.0.1", "whatwg-mimetype": "^5.0.0", "whatwg-url": "^17.3.2", "xml-name-validator": "^5.0.0" }, "peerDependencies": { "@napi-rs/canvas": "^1.0.13" }, "optionalPeers": ["@napi-rs/canvas"] }, "sha512-hyf2HAV7ephSEDFJmJDEgNqPb303dTULcAgSJWnbNMzSd1Rcaj/CNZ6NUKnA3b59WvlMnq4jufTJ1x9TNY1fmQ=="],
 
     "jsesc": ["jsesc@3.1.0", "", { "bin": { "jsesc": "bin/jsesc" } }, "sha512-/sM3dO2FOzXjKQhJuo0Q173wf2KOo8t4I8vHy6lF9poUp7bKT0/NHE8fPX23PwfhnykfqnC2xRxOnVw5XuGIaA=="],
 
@@ -3935,7 +3937,7 @@
 
     "toidentifier": ["toidentifier@1.0.1", "", {}, "sha512-o5sSPKEkg/DIQNmH43V0/uerLrpzVedkUh8tGNvaeXpfpuwjKenlSox/2O/BTlZUtEe+JG7s5YhEz608PlAHRA=="],
 
-    "tough-cookie": ["tough-cookie@6.1.0", "", { "dependencies": { "tldts": "^7.0.5" } }, "sha512-FTxc8u8Kl2tz0Lat1u8ksvcy8bwHRyEMawwTWybo51JqaC6O7SvfuhAKg+Ld6VqyIe2QRJBzY9HA7y2WyFRT2w=="],
+    "tough-cookie": ["tough-cookie@6.1.1", "", { "dependencies": { "tldts": "^7.0.5" } }, "sha512-rc1lW5ADTz0l5vDXcz/9SU9ud2n5c3eNyDHOaQjf1Qxiu6F4s/DcyCDRsRQ1E2jrgxrS9ig3WhK50nZtuoQ0Dw=="],
 
     "tr46": ["tr46@7.0.0", "", { "dependencies": { "punycode": "^2.3.1" } }, "sha512-BcDSDW+SIGWVOns1Zm6Yg91q9AEj7eaID0QDY9oIqJD1A8dscNwMcl9Sms2DeuWCNov1X0/oXanHGYQBSLwZsg=="],
 
@@ -4171,7 +4173,7 @@
 
     "zod-to-json-schema": ["zod-to-json-schema@3.25.2", "", { "peerDependencies": { "zod": "^3.25.28 || ^4" } }, "sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA=="],
 
-    "zone.js": ["zone.js@0.16.3", "", {}, "sha512-ihXL9+vhYyEhXz4TDNpHeAOZN9FVrbog0Il64OIEI28UP/n5AaI6gsccRuOHBfx+206agzyoK527bYIO0Foy6A=="],
+    "zone.js": ["zone.js@0.16.4", "", {}, "sha512-mLuujaXilpBVQYb6iN9NuSZLlvsOKNdYmrB5KK24TIhqoHekRHGSWmzn0UQUxgRJekwyqt+0SJSjYAwk7g4ARQ=="],
 
     "zustand": ["zustand@5.1.0", "", { "peerDependencies": { "@types/react": ">=18.0.0", "immer": ">=9.0.6", "react": ">=18.0.0", "use-sync-external-store": ">=1.2.0" }, "optionalPeers": ["@types/react", "immer", "react", "use-sync-external-store"] }, "sha512-ciJZlP48M1PTQbVQq81CGVFxHTLpZNrFjKqwjtCU34AWuXTZT/jrF3p9+fI84Cf1eSCMLapxqBy/SNTfwOBuqA=="],
 

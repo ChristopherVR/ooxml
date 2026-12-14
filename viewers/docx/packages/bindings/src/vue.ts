@@ -38,6 +38,7 @@ export const WordEditor = defineVueBinding({
 		showThumbnails: Boolean,
 		atomicFields: Boolean,
 		highlightEditableControls: Boolean,
+		contentLockAllowsFormatting: Boolean,
 		fieldShading: String as PropType<DocxFieldShading>,
 		decorations: Array as PropType<readonly DocxDecoration[]>,
 		readAloud: Object as PropType<ReadAloudOptions | null>,

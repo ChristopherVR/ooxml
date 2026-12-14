@@ -45,6 +45,10 @@ test('keeps the shell available and preserves the conversation behind the settin
 	await expect(search).toHaveValue('theme');
 	await expect(page.getByRole('button', { name: /^Theme Appearance/ })).toBeVisible();
 
+	// The first Escape clears the search, the second closes the page.
+	await search.press('Escape');
+	await expect(search).toHaveValue('');
+	await expect(settings).toBeVisible();
 	await search.press('Escape');
 	await expect(settings).toBeHidden();
 	await expect(more).toBeFocused();

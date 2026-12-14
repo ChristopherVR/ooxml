@@ -49,3 +49,54 @@ export function displayListLabel(text: string, font?: string): string {
 	}
 	return out;
 }
+
+/**
+ * Symbol's advances, in 1/2048 em, for the bullet codes above and the space. Word lays a Symbol
+ * bullet out at these widths, so a measurer that draws its Unicode picture in another face must not
+ * use that face's width. Source, observable output only: the SymbolMT glyph widths in Word's PDFs
+ * of the public corpus (space 0.250, F02D 0.549, F0AE 0.987, F0B7 0.460 em), with every code
+ * measured through PowerPoint COM (`BoundWidth("H" + code + "H") - BoundWidth("HH")` at 100 pt).
+ */
+const SYMBOL_ADVANCES: ReadonlyMap<number, number> = new Map([
+	[0x20, 512],
+	[0x2a, 1024],
+	[0x2d, 1124],
+	[0xa7, 1541],
+	[0xa8, 1541],
+	[0xa9, 1541],
+	[0xaa, 1541],
+	[0xab, 2135],
+	[0xac, 2020],
+	[0xad, 1234],
+	[0xae, 2020],
+	[0xaf, 1234],
+	[0xb7, 942],
+]);
+
+let symbolAdvanceByText: Map<string, number> | undefined;
+
+/**
+ * The width in em of `text` in `font` when the font is Symbol and every character is one of its
+ * bullets (as its code, U+F0xx, or the Unicode picture `displayListLabel` shows) or a space;
+ * otherwise undefined.
+ */
+export function symbolBulletWidthEm(text: string, font: string | undefined): number | undefined {
+	if (!text || normaliseFamily(font) !== 'symbol') return undefined;
+	if (!symbolAdvanceByText) {
+		symbolAdvanceByText = new Map();
+		const pictures = symbolBullets('Symbol')!;
+		for (const [code, units] of SYMBOL_ADVANCES) {
+			symbolAdvanceByText.set(String.fromCharCode(code), units);
+			symbolAdvanceByText.set(String.fromCharCode(0xf000 + code), units);
+			const picture = pictures.get(code);
+			if (picture) symbolAdvanceByText.set(picture, units);
+		}
+	}
+	let units = 0;
+	for (const char of text) {
+		const advance = symbolAdvanceByText.get(char);
+		if (advance === undefined) return undefined;
+		units += advance;
+	}
+	return units / 2048;
+}

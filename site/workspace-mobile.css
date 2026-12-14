@@ -174,10 +174,14 @@ body[data-collapsible='true'][data-chrome='collapsed'] .suite-layout {
 }
 @media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
 	/* Animate only once the first layout is applied, so the drawer never slides in on load. */
-	body[data-shell-ready]:not([data-product])[data-drawer='true']:not([data-product])
-		.workspace-sidebar {
+	body[data-shell-ready][data-drawer='true']:not([data-product]) .workspace-sidebar {
 		transition:
 			transform 0.18s ease-out,
-			visibility 0.18s;
+			visibility 0s linear 0.18s;
+	}
+	/* Reveal immediately on open so keyboard focus can move before the slide finishes. */
+	body[data-shell-ready][data-drawer='true'][data-drawer-open='true']:not([data-product])
+		.workspace-sidebar {
+		transition-delay: 0s;
 	}
 }

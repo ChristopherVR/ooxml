@@ -6,6 +6,42 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.19.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.19.0) - 2026-12-14
+
+### Features
+
+- **docx:** Keep control formatting when filling a document again ([9b57b3d](https://github.com/ChristopherVR/ooxml/commit/9b57b3d9f68355e2c1bc8efd879f3b895100e5e1))
+
+### Bug Fixes
+
+- **docx:** Keep only the formatting a control's whole value shares ([aafc472](https://github.com/ChristopherVR/ooxml/commit/aafc47209e778764d5f7be15eb6e32327120fee7))
+- **docx:** Drop removed formatting and skip HTML values on refill ([9660e45](https://github.com/ChristopherVR/ooxml/commit/9660e451e49195ae12327b217fddd13720158268))
+- **docx:** Match a refilled table emptied of controls to its template ([948687e](https://github.com/ChristopherVR/ooxml/commit/948687e02eaecf58151efa369635ddc79e6aad54))
+- **docx:** Sync text box fallbacks that differ only in bookmark ids ([fba195f](https://github.com/ChristopherVR/ooxml/commit/fba195fcdaf083ebca98be6223ae3e85a1cd696c))
+- **docx:** Keep empty marks in place when a strip beside text boxes fits ([65df71d](https://github.com/ChristopherVR/ooxml/commit/65df71dfbaf122b89c3e2ef63bc18c1e005b86b2))
+- **docx:** Leave a row whose first cell starts a merge unlinked ([4002214](https://github.com/ChristopherVR/ooxml/commit/40022149acbc07a13876948c7a8e6a41fa27536f))
+- **docx:** Measure an office font the browser lacks with its generic family ([9988e8c](https://github.com/ChristopherVR/ooxml/commit/9988e8ceb613843d002f04a97abafcc2defc01ec))
+- **docx:** Keep word's latin default faces out of right-to-left text ([1e98753](https://github.com/ChristopherVR/ooxml/commit/1e987532b05cd1d0d5c535c25ba59ce97c6aee7e))
+- **docx:** Clear only earlier legacy floating tables with spacing after ([b6d55ee](https://github.com/ChristopherVR/ooxml/commit/b6d55eee26a15556927cee1d6380f488be8cae4a))
+- **docx:** Take text box fallback bookmark ids from the part allocator ([998e002](https://github.com/ChristopherVR/ooxml/commit/998e00249b1412b80015996e1cec922b9fbadaec))
+- **docx:** Match compare text box fallbacks that differ only in ids ([383e749](https://github.com/ChristopherVR/ooxml/commit/383e74945b59817a67bd9855484310f940890ea3))
+- **docx:** Match Word Find white-space runs ([62d744e](https://github.com/ChristopherVR/ooxml/commit/62d744e21e1f6f5de8787cc17d3de1fb82673c5d))
+- **xlsx:** Reject boolean FACTDOUBLE arguments ([67aa65d](https://github.com/ChristopherVR/ooxml/commit/67aa65d646c740e80a0e9fa97ca09ee4f04d50d8))
+- **docx:** Move a keep-with-next chain on in its own cell ([e8f95f3](https://github.com/ChristopherVR/ooxml/commit/e8f95f36534466803e119d58939bd9f388d1f812))
+- **docx:** Write the tab after any list label as an Arial space ([e83ed32](https://github.com/ChristopherVR/ooxml/commit/e83ed32cb421702bc9c5c6c78fd86548e5d3517a))
+- **docx:** Estimate right-to-left text in a missing font as Arial ([ffd731c](https://github.com/ChristopherVR/ooxml/commit/ffd731c05df181d33041ab1f50e96d2db2c276ae))
+- **text:** Measure Roboto with its own advance widths ([e3de780](https://github.com/ChristopherVR/ooxml/commit/e3de780426c08d38853547355e71dc7e687e9bd9))
+- **docx:** Measure Symbol bullets at Symbol's widths ([1cd55ce](https://github.com/ChristopherVR/ooxml/commit/1cd55ce05fdb91df96747bd67e196698f28f3b7d))
+- **docx:** Support Word numeric tab find and replace ([b4f1fbf](https://github.com/ChristopherVR/ooxml/commit/b4f1fbf6b156f89918e66438f1e7a3922d55ef72))
+- **xlsx:** Match Excel ROMAN formatting variants ([c5c9aa8](https://github.com/ChristopherVR/ooxml/commit/c5c9aa8421a88b961d7b3915a045dc311dd044dc))
+- **docx:** Make Word bracket keys change font by one point ([92ccf11](https://github.com/ChristopherVR/ooxml/commit/92ccf117981016233227e3fecc17c9110a05cc0b))
+- **pptx:** Preserve explicit Bold Off in table headers ([cfc755a](https://github.com/ChristopherVR/ooxml/commit/cfc755ac38c312a8b165a2353381bf9fac96705f))
+- **xlsx:** Keep TRUNC zero beyond finite precision ([641d1da](https://github.com/ChristopherVR/ooxml/commit/641d1da77427ad992593c4951a94d4450e707549))
+
+### Chores
+
+- **deps-dev:** Bump @types/node ([ff60ade](https://github.com/ChristopherVR/ooxml/commit/ff60adeedf93e81347beed867b40b3a00ba1bd24))
+
 ## [2.18.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.18.0) - 2026-12-13
 
 ### Features

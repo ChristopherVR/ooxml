@@ -37,6 +37,7 @@ export function renderDocument(core: EditorCore): void {
 				forceTrackChanges: () => core.viewOptions.customization.forceTrackChanges,
 				highlightEditableRegions: () => core.highlightEditableRegions,
 				atomicFields: () => core.atomicFields,
+				contentLockAllowsFormatting: () => core.contentLockAllowsFormatting,
 				fieldSelect: (field) => emit(core.element, 'field-select', field),
 				reviewDisplayMode: () => core.reviewDisplayMode,
 				reviewMarkup: () => core.reviewMarkup,

@@ -37,6 +37,14 @@ npm install yjs
 
 La visualisation et l'édition ordinaires sans collaboration ne nécessitent pas cette peer. L'hôte installe aussi le fournisseur et l'implémentation de conscience de son choix. Dédoublonnez Yjs si votre arbre de dépendances contient plusieurs versions : les types issus de copies d'exécution distinctes ne peuvent pas être mélangés en toute sécurité.
 
+## Partager uniquement les modifications d’un PPTX immuable {#sharing-only-changes-to-an-immutable-pptx}
+
+Si tous les participants disposent du même fichier original, importez `openPptxOverlay` depuis `ooxml-core/pptx/editor/render/collaboration-overlay`. Réservez `initialize: true` à la création exclusive d’une salle vide. Restaurez et synchronisez la salle avant de la rejoindre. Utilisez une seule couche active par objet `room` pour éviter que deux éditeurs partagent le même identifiant client Yjs.
+
+Après l’appel à `await openPptxOverlay({ source, room, initialize, onError })`, transmettez `room` et `overlay.awareness` au fournisseur. Configurez la visionneuse avec `externalSession: overlay.session(connectionStore)` et `sessionIntent: 'join'`.
+
+Enregistrez `room` séparément de l’original immuable `source` (`Uint8Array`). Ne remplacez pas l’original par un export. Le journal ne fait que croître : coordonnez le passage à une nouvelle base et une nouvelle salle avant d’atteindre la limite. Vérifiez `overlay.error` avant de confirmer l’enregistrement. En cas d’erreur, arrêtez la modification et proposez de récupérer les changements locaux. Appelez `overlay.destroy()` après avoir démonté la visionneuse, enregistré les modifications et déconnecté le fournisseur.
+
 ## Utiliser le contrat de collaboration partagé {#using-the-shared-collaboration-contract}
 
 Word, Excel et Visio acceptent une seule forme d'option `collaboration` provenant de `ooxml-core/collab` (`CollaborationOptions` : `roomId`, `serverUrl`, `provider`, `session`, `user`, `intent`). PowerPoint accepte la même forme dans sa prop `collaboration`, aux côtés de son propre `CollaborationConfig`, afin qu'un hôte qui intègre plusieurs produits puisse leur donner une seule session commune :

@@ -6,6 +6,19 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.17.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.17.1) - 2026-12-14
+
+### Bug Fixes
+
+- **docx:** Keep word's latin default faces out of right-to-left text ([1e98753](https://github.com/ChristopherVR/ooxml/commit/1e987532b05cd1d0d5c535c25ba59ce97c6aee7e))
+- **docx:** Measure Symbol bullets at Symbol's widths ([1cd55ce](https://github.com/ChristopherVR/ooxml/commit/1cd55ce05fdb91df96747bd67e196698f28f3b7d))
+- **teams:** Retain preview navigation focus at slide boundaries ([aff8d6b](https://github.com/ChristopherVR/ooxml/commit/aff8d6b1cc37aa988dccc833a83d7fb7f7e53330))
+- **docx:** Make Word bracket keys change font by one point ([92ccf11](https://github.com/ChristopherVR/ooxml/commit/92ccf117981016233227e3fecc17c9110a05cc0b))
+- **teams:** Restore the chosen tab app on Back ([6695d51](https://github.com/ChristopherVR/ooxml/commit/6695d51dd0439ed283f04fa9912ea76f4c39fa0c))
+- **visio:** Preserve scrolling keys in Pages tabs ([398d63b](https://github.com/ChristopherVR/ooxml/commit/398d63b8491025593ec5942b6aa6f4db42991617))
+- **visio:** Keep fallback presentation keyboard focus ([4300a47](https://github.com/ChristopherVR/ooxml/commit/4300a47e32adab9afda34774120f6626b419f48c))
+- **teams:** Clear Settings search before closing with Escape ([807f991](https://github.com/ChristopherVR/ooxml/commit/807f991f0bfcd619a156cfbbfbb240597d82be98))
+
 ## [2.17.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.17.0) - 2026-12-13
 
 ### Features

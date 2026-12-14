@@ -1,6 +1,11 @@
 // Word's wildcard syntax (Find > Use wildcards) translated to a regular-expression source. Every
 // pattern Word accepts becomes an expression; every pattern Word rejects throws FindPatternError.
-import { escapeFindChar, findCodeSource, FindPatternError } from './find-syntax';
+import {
+	escapeFindChar,
+	findCodeSource,
+	FindPatternError,
+	normalizeFindTabCode,
+} from './find-syntax';
 
 const WORD_CHARACTERS = '\\p{L}\\p{M}\\p{N}_';
 /** `?` and `*` match any character except an object or a paragraph mark. */
@@ -93,7 +98,7 @@ class WildcardParser {
 					atoms.push(escapeFindChar(this.take()));
 					break;
 				case '^':
-					atoms.push(findCodeSource(this.take()));
+					atoms.push(findCodeSource(normalizeFindTabCode(this.take(), this.peek())));
 					break;
 				default:
 					atoms.push(escapeFindChar(char));

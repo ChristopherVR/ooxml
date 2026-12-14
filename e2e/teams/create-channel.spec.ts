@@ -21,7 +21,12 @@ test('creates standard channels through a dialog with descriptions and cancel re
 		await expect(name).toBeFocused();
 		await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 		await expect(dialog.getByRole('alert')).toHaveText('Enter a channel name.');
+		await expect(name).toBeFocused();
+		await expect(name).toHaveAttribute('aria-invalid', 'true');
+		await expect(name).toHaveAccessibleDescription(/Enter a channel name\./);
 		await name.fill('Cancelled');
+		await expect(name).not.toHaveAttribute('aria-invalid', 'true');
+		await expect(name).not.toHaveAccessibleDescription(/Enter a channel name\./);
 		await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
 		await expect(dialog).not.toBeVisible();
 		await expect(page.getByRole('button', { name: 'Add channel', exact: true })).toBeFocused();

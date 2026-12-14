@@ -385,11 +385,19 @@ export class DocxPdfText {
 		this.#line = line;
 		const baseline = this.#wordBaseline(fragment, line, lineTop);
 		x = this.leaders?.wordPdfLineXPx(line, fragment, x, (page.width * 4) / 3) ?? x;
-		const font = this.#font(fragment);
+		let font = this.#font(fragment);
 		// Word writes one space at the left of a blank tab and moves to the stop separately.
 		// Filling the entire advance would join independent columns when the PDF is read.
-		if (fragment.tab)
+		if (fragment.tab) {
+			// The space after a list label is Arial's, in the label's size and style, whatever face
+			// draws the label (Word's PDFs of the public corpus: Calibri, Symbol, Wingdings and
+			// Courier New labels); a right-to-left line keeps the label's face.
+			if (fragment.labelTab && !line.rightToLeft && fragment.bidiDirection !== 'rtl') {
+				const { fallback: _fallback, authoredFamily: _authored, ...style } = font;
+				font = { ...style, family: 'Arial' };
+			}
 			fragment = { ...fragment, text: ' ', widthPx: this.measurer.widthOf(' ', font) };
+		}
 		fillWith(page, fragment.color);
 		this.#text(page, fragment.text, font, x, baseline, fragment, 0);
 	}

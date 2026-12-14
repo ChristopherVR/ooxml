@@ -293,6 +293,12 @@ export class SuiteSessions {
 			if (copyOnly && name.toLowerCase() === session.doc.name.toLowerCase())
 				name = name.replace(/(\.[^./\\]+)$/, '-copy$1');
 			return { ...session.doc, name, bytes };
+		} catch (cause) {
+			// This command prepares a download, not a picker that the user can cancel.
+			if (cause?.name !== 'AbortError') throw cause;
+			throw new Error('Office could not prepare a copy to download. Try downloading it again.', {
+				cause,
+			});
 		} finally {
 			unlock();
 		}

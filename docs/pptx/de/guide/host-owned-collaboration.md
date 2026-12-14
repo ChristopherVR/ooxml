@@ -37,6 +37,14 @@ npm install yjs
 
 Ohne Zusammenarbeit, also beim reinen Anzeigen und Bearbeiten, wird diese Peer-Abhängigkeit nicht benötigt. Der Host installiert außerdem seinen gewählten Provider und seine Awareness-Implementierung. Deduplizieren Sie Yjs, wenn Ihr Abhängigkeitsbaum mehrere Versionen enthält: Typen aus getrennten Laufzeitkopien lassen sich nicht sicher mischen.
 
+## Nur Änderungen an einer unveränderlichen PPTX teilen {#sharing-only-changes-to-an-immutable-pptx}
+
+Wenn alle Beteiligten dieselbe Originaldatei verwenden, importieren Sie `openPptxOverlay` aus `ooxml-core/pptx/editor/render/collaboration-overlay`. Setzen Sie `initialize: true` nur beim exklusiven Erstellen eines leeren Raums. Stellen Sie vor dem Beitritt den Raum wieder her und synchronisieren Sie ihn. Verwenden Sie pro `room`-Objekt nur ein aktives Overlay, da sonst mehrere Editoren dieselbe Yjs-Client-ID verwenden.
+
+Übergeben Sie nach `await openPptxOverlay({ source, room, initialize, onError })` dem Provider `room` und `overlay.awareness`. Der Viewer erhält `externalSession: overlay.session(connectionStore)` und `sessionIntent: 'join'`.
+
+Speichern Sie `room` getrennt vom unveränderlichen Original `source` (`Uint8Array`). Ersetzen Sie es nicht durch einen Export. Da das Protokoll nur wächst, wechseln Sie gemeinsam vor Erreichen des Limits zu einer neuen Basis und einem neuen Raum. Prüfen Sie vor der Speicherbestätigung `overlay.error`. Stoppen Sie bei Fehlern die Bearbeitung und ermöglichen Sie die Wiederherstellung lokaler Änderungen. Rufen Sie nach dem Abbau des Viewers, dem Speichern und dem Trennen der Verbindung `overlay.destroy()` auf.
+
 ## Den gemeinsamen Kollaborationsvertrag verwenden {#using-the-shared-collaboration-contract}
 
 Word, Excel und Visio übernehmen eine einzige `collaboration`-Option aus `ooxml-core/collab` (`CollaborationOptions`: `roomId`, `serverUrl`, `provider`, `session`, `user`, `intent`). PowerPoint akzeptiert dieselbe Form in seiner `collaboration`-Prop neben seiner eigenen `CollaborationConfig`. So kann ein Host, der mehrere Produkte einbettet, allen eine Sitzung übergeben:

@@ -5,6 +5,7 @@
 export * from './assets';
 export * from './awareness';
 export * from './awareness-scan';
+export * from './base-overlay';
 export * from './binding';
 export * from './broadcast-transport';
 export * from './codec';

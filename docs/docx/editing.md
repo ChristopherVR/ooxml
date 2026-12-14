@@ -7,6 +7,11 @@ and Symbol. Insert > Media shows Online Video as unavailable.
 
 Every framework mounts the same web-component editor. Commands, keyboard
 shortcuts, search, language metadata and document conversion have one implementation.
+Use **Ctrl+]** or **Ctrl+[** to increase or decrease font size by one point. Each selected
+text run keeps its own relative size, and an empty selection changes only the next typed text.
+
+On Windows, press **Ctrl+Shift+Space** in the editor to insert a nonbreaking space
+and keep the surrounding words together on one line.
 
 ## Find and replace
 
@@ -15,9 +20,10 @@ focused. Enter a search phrase and use **Find next** or **Find previous** to mov
 through matches. **Match case** controls case sensitivity. **More >>** shows the other options: **Find whole words only**,
 **Use wildcards**, **Match prefix**, **Match suffix**, **Ignore punctuation
 characters** and **Ignore white-space characters**. **Special characters** inserts
-Word's codes (such as `^p` for a paragraph mark, `^t` for a tab, or `^?` for any
+Word's codes (such as `^p` for a paragraph mark, `^t` for a tab (which also accepts `^9`), or `^?` for any
 character) into the focused field. Escape closes the panel and returns focus to the
-document.
+document. In a plain search, White Space (`^w`) matches a run of spaces, nonbreaking spaces
+and tabs. It is not available with **Use wildcards**.
 
 Wildcards follow Word's syntax (`?`, `*`, `@`, `<`, `>`, `[abc]`, `[a-z]`, `[!x]`,
 `{n,m}`, `( )` groups and `\` escapes). With wildcards on, the whole-word, prefix,

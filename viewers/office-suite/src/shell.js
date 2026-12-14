@@ -13,6 +13,8 @@ export function mountShell(state) {
 	let expanded = false;
 	let drawerOpen = false;
 	const launcher = $('launcher-toggle');
+	const rail = $('rail');
+	const sidebar = rail.closest('.workspace-sidebar');
 	const launcherTarget = launcher.getAttribute('popovertarget');
 	const toggle = $('chrome-toggle');
 	toggle.innerHTML = icon('chevron');
@@ -48,6 +50,7 @@ export function mountShell(state) {
 		setData(body, 'narrow', String(layout.narrow));
 		setData(body, 'drawer', String(layout.drawer));
 		setData(body, 'drawerOpen', String(drawerOpen));
+		sidebar.inert = layout.drawer && !drawerOpen;
 		if (layout.drawer) launcher.setAttribute('aria-expanded', String(drawerOpen));
 		setData(body, 'hideTabs', String(layout.hideTabs));
 		setData(body, 'collapsible', String(layout.collapsible));
@@ -59,8 +62,14 @@ export function mountShell(state) {
 	const setDrawer = (open, restoreFocus) => {
 		drawerOpen = open;
 		apply();
-		if (open) setTimeout(() => $('rail').querySelector('button')?.focus(), 50);
-		else if (restoreFocus) launcher.focus();
+		if (drawerOpen) {
+			const visible = [...rail.querySelectorAll('button:not(:disabled)')].filter(
+				(button) =>
+					button.getClientRects().length && getComputedStyle(button).visibility === 'visible',
+			);
+			const target = visible.find((button) => button.hasAttribute('data-home')) ?? visible[0];
+			target?.focus({ preventScroll: true });
+		} else if (restoreFocus) launcher.focus();
 	};
 	launcher.addEventListener('click', () => {
 		if (document.body.dataset.drawer === 'true') setDrawer(!drawerOpen, true);

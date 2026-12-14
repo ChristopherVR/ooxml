@@ -1,6 +1,7 @@
 // Factorials, combinations, GCD and LCM.
+import { finite, toNumber } from '../coerce';
 import { ERR, fail, type Value } from '../values';
-import { collectNumbers, numeric, spec } from './helpers';
+import { collectNumbers, numeric, scalar, spec } from './helpers';
 import type { FunctionSpec } from './types';
 
 const C = 'Math & Trig';
@@ -33,11 +34,14 @@ function integers(args: Value[], ctx: Parameters<NonNullable<FunctionSpec['fn']>
 
 export const COMBINATORIC_FUNCTIONS: FunctionSpec[] = [
 	numeric('FACT', C, 'FACT(number)', 'The factorial of a number.', 1, 1, fact),
-	numeric('FACTDOUBLE', C, 'FACTDOUBLE(number)', 'The double factorial of a number.', 1, 1, (n) => {
+	spec('FACTDOUBLE', C, 'FACTDOUBLE(number)', 'The double factorial of a number.', 1, 1, (args) => {
+		const value = scalar(args[0]);
+		if (typeof value === 'boolean') fail(ERR.VALUE);
+		const n = toNumber(value);
 		if (n < -1) fail(ERR.NUM);
 		let out = 1;
 		for (let i = Math.trunc(n); i > 1; i -= 2) out *= i;
-		return out;
+		return finite(out);
 	}),
 	numeric(
 		'COMBIN',

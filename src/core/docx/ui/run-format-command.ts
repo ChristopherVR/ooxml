@@ -1,4 +1,4 @@
-import type { Command } from 'prosemirror-state';
+import type { Command, EditorState } from 'prosemirror-state';
 import type { Node, Mark } from 'prosemirror-model';
 import type { TextRun } from '../model';
 import { DIRECT_RUN_PROPERTY_KEYS } from '../run-formatting';
@@ -28,8 +28,16 @@ function patchedRun(node: Node, patch: RunFormattingPatch): TextRun | undefined 
 const formattingMarks = (node: Node, run: TextRun): Mark[] =>
 	marksForRun(run, node.type.schema).filter((mark) => RUN_FORMAT_MARKS.has(mark.type.name));
 
-/** Applies direct formatting to text and supported inline atoms, retaining independent history. */
-export function applyRunFormattingPatch(patch: RunFormattingPatch): Command {
+type RunFormattingPatchAt = (
+	state: EditorState,
+	node: Node,
+	parent: Node,
+	position: number,
+) => RunFormattingPatch | undefined;
+
+/** Applies direct formatting in one transaction; a callback can vary the patch per run. */
+export function applyRunFormattingPatch(patch: RunFormattingPatch | RunFormattingPatchAt): Command {
+	const patchAt = typeof patch === 'function' ? patch : () => patch;
 	return (state, dispatch, view) => {
 		if (view && !view.editable) return false;
 		if (!dispatch) return true;
@@ -38,7 +46,9 @@ export function applyRunFormattingPatch(patch: RunFormattingPatch): Command {
 		if (selection.empty) {
 			const marks = state.storedMarks ?? selection.$from.marks();
 			const node = state.schema.text('x', marks);
-			const run = patchedRun(node, patch)!;
+			const piece = patchAt(state, node, selection.$from.parent, selection.from);
+			const run = piece && patchedRun(node, piece);
+			if (!run) return true;
 			dispatch(
 				tr.setStoredMarks([
 					...marks.filter((mark) => !RUN_FORMAT_MARKS.has(mark.type.name)),
@@ -49,9 +59,10 @@ export function applyRunFormattingPatch(patch: RunFormattingPatch): Command {
 		}
 		for (const { $from, $to } of selection.ranges) {
 			if ($from.pos === $to.pos) continue;
-			state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
-				if (!node.isInline || node.type.name === 'equation') return;
-				const run = patchedRun(node, patch);
+			state.doc.nodesBetween($from.pos, $to.pos, (node, pos, parent) => {
+				if (!node.isInline || node.type.name === 'equation' || !parent) return;
+				const piece = patchAt(state, node, parent, pos);
+				const run = piece && patchedRun(node, piece);
 				if (!run) return;
 				if (hasInlineRunAttributes(node)) {
 					setInlineRunFormatting(tr, pos, run);

@@ -80,6 +80,12 @@ export interface EditorProps {
 	 */
 	highlightEditableControls?: boolean | undefined;
 	/**
+	 * Character formatting (bold, a colour, a font, the Font dialog effects) may be added or removed
+	 * inside content-locked controls, except hidden text; typing, deleting and paragraph changes stay
+	 * refused. Default false.
+	 */
+	contentLockAllowsFormatting?: boolean | undefined;
+	/**
 	 * Word's Field shading, display only: Print Layout shades body fields `'always'` or only those
 	 * the selection touches (`'selected'`). Default `'never'`.
 	 */
@@ -211,6 +217,7 @@ export const EDITOR_PROP_KEYS = [
 	'showThumbnails',
 	'atomicFields',
 	'highlightEditableControls',
+	'contentLockAllowsFormatting',
 	'fieldShading',
 	'decorations',
 	'readAloud',
@@ -280,6 +287,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		showThumbnails: { forward: 'always', fallback: false },
 		atomicFields: { forward: 'always', fallback: false },
 		highlightEditableControls: { forward: 'always', fallback: false },
+		contentLockAllowsFormatting: { forward: 'always', fallback: false },
 		fieldShading: { forward: 'always', fallback: 'never' },
 		decorations: { forward: 'changed', fallback: [] },
 		readAloud: {

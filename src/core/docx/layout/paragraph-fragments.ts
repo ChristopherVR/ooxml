@@ -86,6 +86,7 @@ export function buildFragments(
 		if (entry.fixedWidth) fragment.fixedWidth = true;
 		if (entry.kernAfterPx) fragment.kernAfterPx = entry.kernAfterPx;
 		if (!entry.leader && token.kind === 'tab' && run?.marker && !run.marker.widthPx) {
+			fragment.labelTab = true;
 			const label = run.text.slice(0, run.marker.length);
 			const embeddedSymbol =
 				/^[\uF000-\uF0FF]+$/.test(label) && normaliseFamily(run.fontFamily) === 'symbol';

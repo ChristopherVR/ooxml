@@ -2,6 +2,7 @@
 export * from './units';
 export * from './measure';
 export { angsanaNewWidthEm } from './angsana-new';
+export { symbolBulletWidthEm } from '../symbol-bullets';
 export { contentControlTagMetrics } from './content-control-tag-metrics';
 export * from './content-control-tag-shape';
 export { ligatureCss } from './ligatures';

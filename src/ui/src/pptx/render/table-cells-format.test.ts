@@ -1,4 +1,5 @@
 import type { TablePptxElement, XmlObject } from 'ooxml-core/pptx';
+import { tableCellSourceXml } from 'ooxml-core/pptx/editor/render/table-cell-source';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -128,6 +129,34 @@ describe('tableCellsTextStylePatch (highlight, spacing, shadow)', () => {
 		const afterOff = { ...next, ...offPatch } as TablePptxElement;
 		expect(afterOff.tableData!.rows[0]!.cells[0]!.style?.textShadowColor).toBeUndefined();
 		expect(tableCellsTextFormat(afterOff, [{ row: 0, col: 0 }]).textShadowColor).toBeUndefined();
+	});
+
+	it('writes Normal as explicit zero and only removes spacing for an unset update', () => {
+		const table = sampleTable();
+		const target = [{ row: 0, col: 0 }];
+		const wide = {
+			...table,
+			...tableCellsTextStylePatch(table, target, { characterSpacing: 600 }),
+		};
+		const normal = {
+			...wide,
+			...tableCellsTextStylePatch(wide, target, { characterSpacing: 0 }),
+		};
+
+		expect(tableCellsTextFormat(normal, target).characterSpacing).toBe(0);
+		expect(tableCellSourceXml(normal, 0, 0)).toMatchObject({
+			'a:txBody': {
+				'a:p': { 'a:r': [{ 'a:rPr': { '@_spc': '0' } }, { 'a:rPr': { '@_spc': '0' } }] },
+			},
+		});
+		expect(tableCellSourceXml(normal, 0, 1)).toStrictEqual(tableCellSourceXml(table, 0, 1));
+
+		const unset = {
+			...normal,
+			...tableCellsTextStylePatch(normal, target, { characterSpacing: undefined }),
+		};
+		expect(tableCellsTextFormat(unset, target).characterSpacing).toBeUndefined();
+		expect(tableCellSourceXml(unset, 0, 0)).toStrictEqual(tableCellSourceXml(table, 0, 0));
 	});
 
 	it('materializes textRuns on a plain-text cell so highlight and spacing paint immediately', () => {

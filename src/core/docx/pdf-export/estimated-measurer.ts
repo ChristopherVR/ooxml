@@ -6,6 +6,8 @@
  */
 import { createFakeMeasurer, type LayoutFontSpec, type TextMeasurer } from '../layout/index';
 import { angsanaNewWidthEm } from '../layout/angsana-new';
+import { symbolBulletWidthEm } from '../symbol-bullets';
+import { familyKeys, isWordDefaultFaceList, wordDefaultFaces } from '../word-default-faces';
 import { designTextWidthEm, isEastAsianChar, officeAverageCharWidthEm } from '../../text/index';
 import {
 	wordEastAsianLineMetrics,
@@ -70,6 +72,25 @@ function charWidthEm(char: string, family: string, bold: boolean): number | unde
 	return /^[A-Za-z]\p{Mn}*$/u.test(parts) ? designTextWidthEm(base, family, bold) : undefined;
 }
 
+/** The Hebrew and Arabic letters, with their presentation forms, that Arial draws. */
+const ARIAL_LETTERS = /[\u0590-\u06ff\ufb1d-\ufdff\ufe70-\ufefc]/u;
+
+/**
+ * Right-to-left complex-script text in a font Word neither has nor knows is measured as Arial, the
+ * face Word draws it with (`cssFontStack`; f8eeda63's B Nazanin is ArialMT in Word's PDF): Latin
+ * letters at Arial's measured advances, its Hebrew and Arabic letters (`ARIAL_LETTERS`) at Arial's
+ * average character width. Arial has no Thaana, which Word draws in MV Boli (2ab1df01's Faruma), so
+ * other letters keep the formula.
+ */
+function complexScriptFace(font: LayoutFontSpec): LayoutFontSpec {
+	const lacked =
+		!wordOfficeVerticalMetrics(font.family) &&
+		isWordDefaultFaceList(wordDefaultFaces(familyKeys(font.family, font.fallback), font.fallback));
+	if (!font.complexScript || !lacked) return font;
+	const { authoredFamily: _authored, fallback: _fallback, ...style } = font;
+	return { ...style, family: 'Arial' };
+}
+
 /**
  * Estimates text in a family with no file. A word with characters the measurements do not cover
  * is measured character by character, so its ASCII letters keep their measured advances; East
@@ -80,13 +101,15 @@ export function createEstimatedMeasurer(): TextMeasurer {
 	const vertical = (font: LayoutFontSpec) =>
 		wordEastAsianVerticalEm(font) ?? wordOfficeVerticalMetrics(font.family);
 	return {
-		widthOf(text, font) {
+		widthOf(text, measured) {
+			const font = complexScriptFace(measured);
 			const isAngsana = font.family.trim().toLowerCase() === 'angsana new';
 			const chars = text.replace(/[\t\n]/g, '');
 			const bold = !!font.bold;
 			const italic = !!font.italic;
 			const em =
 				(isAngsana ? angsanaNewWidthEm(chars, bold, italic) : undefined) ??
+				symbolBulletWidthEm(chars, font.family) ??
 				designTextWidthEm(chars, font.family, bold);
 			if (em !== undefined) return em * font.sizePx;
 			let width = 0;
@@ -101,7 +124,16 @@ export function createEstimatedMeasurer(): TextMeasurer {
 					const known =
 						(isAngsana ? angsanaNewWidthEm(char, bold, italic) : undefined) ??
 						charWidthEm(char, font.family, bold);
-					width += known === undefined ? fake.widthOf(char, font) : known * font.sizePx;
+					const average =
+						font !== measured && ARIAL_LETTERS.test(char)
+							? officeAverageCharWidthEm(font.family, bold, italic)
+							: undefined;
+					width +=
+						known !== undefined
+							? known * font.sizePx
+							: average !== undefined
+								? average * font.sizePx
+								: fake.widthOf(char, font);
 				}
 			}
 			return width;

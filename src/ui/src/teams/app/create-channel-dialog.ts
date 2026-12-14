@@ -23,20 +23,20 @@ export class TeamsCreateChannelDialog extends TeamsLitElement {
 	declare create: ((name: string, description: string) => boolean) | undefined;
 	declare name: string;
 	declare description: string;
-	declare issue: string;
+	declare issue: 'enterName' | 'notCreated' | undefined;
 	constructor() {
 		super();
 		this.open = false;
 		this.create = undefined;
 		this.name = '';
 		this.description = '';
-		this.issue = '';
+		this.issue = undefined;
 	}
 	protected override willUpdate(changed: PropertyValues<this>): void {
 		if (changed.has('open') && this.open) {
 			this.name = '';
 			this.description = '';
-			this.issue = '';
+			this.issue = undefined;
 		}
 	}
 	protected override updated(): void {
@@ -53,13 +53,14 @@ export class TeamsCreateChannelDialog extends TeamsLitElement {
 		event.preventDefault();
 		const name = sanitizeChannelName(this.name);
 		if (!name) {
-			this.issue = this.t('channel.enterName');
+			this.issue = 'enterName';
 			this.renderRoot.querySelector<HTMLInputElement>('input')?.focus();
 			return;
 		}
-		if (!this.create?.(name, this.description)) this.issue = this.t('channel.notCreated');
+		if (!this.create?.(name, this.description)) this.issue = 'notCreated';
 	}
 	protected override render() {
+		const nameInvalid = this.issue === 'enterName';
 		return html`<dialog
 			aria-labelledby="title"
 			@cancel=${(event: Event) => {
@@ -81,10 +82,11 @@ export class TeamsCreateChannelDialog extends TeamsLitElement {
 						.value=${this.name}
 						@input=${(event: Event) => {
 							this.name = (event.target as HTMLInputElement).value;
-							this.issue = '';
+							this.issue = undefined;
 						}}
 						placeholder=${this.t('channel.namePlaceholder')}
-						aria-describedby="channel-name-help"
+						aria-invalid=${nameInvalid ? 'true' : nothing}
+						aria-describedby=${nameInvalid ? 'channel-name-help channel-create-error' : 'channel-name-help'}
 				/></label>
 				<small id="channel-name-help"
 					>${this.t('channel.maxChars', { count: MAX_CHANNEL_NAME_CHARS })}</small
@@ -101,7 +103,7 @@ export class TeamsCreateChannelDialog extends TeamsLitElement {
 					<strong>${this.t('channel.standard')}</strong>
 					<p>${this.t('channel.standardNote')}</p>
 				</div>
-				${this.issue ? html`<p class="issue" role="alert">${this.issue}</p>` : nothing}
+				${this.issue ? html`<p id="channel-create-error" class="issue" role="alert">${this.t(`channel.${this.issue}`)}</p>` : nothing}
 				<footer>
 					<button type="button" @click=${this.close}>${this.t('common.cancel')}</button
 					><button type="submit" class="primary">${this.t('common.create')}</button>

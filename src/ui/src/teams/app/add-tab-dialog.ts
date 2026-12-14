@@ -101,10 +101,13 @@ export class TeamsAddTabDialog extends TeamsLitElement {
 		const dialog = this.renderRoot.querySelector('dialog')!;
 		if (this.open && !dialog.open) dialog.showModal();
 		else if (!this.open && dialog.open) dialog.close();
-		if (changed.has('app') && this.open)
+		if (changed.has('app') && this.open) {
+			const previousApp = changed.has('open') ? null : changed.get('app');
+			const pickerTarget = previousApp ? `[data-app="${previousApp}"]` : '[data-first-app]';
 			this.renderRoot
-				.querySelector<HTMLElement>(this.app ? '[data-configure]' : '[data-first-app]')
+				.querySelector<HTMLElement>(this.app ? '[data-configure]' : pickerTarget)
 				?.focus();
+		}
 	}
 	private close(): void {
 		this.dispatchEvent(new CustomEvent('teams-add-tab-close', { bubbles: true, composed: true }));
@@ -189,6 +192,7 @@ export class TeamsAddTabDialog extends TeamsLitElement {
 										html`<button
 											type="button"
 											class="app"
+											data-app=${entry.id}
 											aria-label=${this.t('addTab.choose', { app: this.t(entry.label) })}
 											?data-first-app=${index === 0}
 											?autofocus=${index === 0}

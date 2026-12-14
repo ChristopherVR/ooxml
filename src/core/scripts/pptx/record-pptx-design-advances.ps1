@@ -11,7 +11,7 @@
   make-pptx-design-advances.mjs, which writes design-advances-powerpoint.generated.ts; pass every
   font that table holds. Requires a local PowerPoint install (Windows).
 #>
-param([string[]]$Fonts = @('Aptos', 'Aptos Display', 'Aptos Mono', 'Consolas', 'Comic Sans MS', 'Garamond', 'Impact'))
+param([string[]]$Fonts = @('Aptos', 'Aptos Display', 'Aptos Mono', 'Consolas', 'Comic Sans MS', 'Garamond', 'Impact', 'Roboto'))
 $ErrorActionPreference = 'Stop'
 $ppt = New-Object -ComObject PowerPoint.Application
 $deck = $ppt.Presentations.Add($false)

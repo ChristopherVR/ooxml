@@ -81,6 +81,7 @@ export function createPageTabs(doc: Document): HTMLElement {
 	const strip = doc.createElement('office-ui-tab-strip');
 	strip.className = 'page-tabs';
 	strip.setAttribute('label', 'Pages');
+	strip.setAttribute('horizontal-keys-only', '');
 	strip.setAttribute('previous-label', 'Previous page');
 	strip.setAttribute('next-label', 'Next page');
 	strip.setAttribute('add-label', 'Insert Page');

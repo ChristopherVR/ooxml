@@ -50,7 +50,7 @@
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.65.2",
-		"@types/node": "^26.6.11",
+		"@types/node": "^26.6.12",
 		"jsdom": "^31.2.0",
 		"jszip": "^3.10.2",
 		"oxfmt": "^0.82.0",

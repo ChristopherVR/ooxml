@@ -146,6 +146,21 @@ it('falls back to the in-element overlay without the Fullscreen API', async () =
 	expect(presentation.overlay.dataset.fallback).toBeUndefined();
 });
 
+it('wraps keyboard focus through enabled presentation controls in the fallback dialog', async () => {
+	const { root, presentation, key } = await setup();
+	presentation.start();
+	const next = presentation.overlay.querySelector('[data-present="next"]');
+	const exit = presentation.overlay.querySelector('[data-present="exit"]');
+	key({ key: 'Tab' });
+	expect(root.activeElement).toBe(next);
+	key({ key: 'Tab' });
+	expect(root.activeElement).toBe(exit);
+	key({ key: 'Tab' });
+	expect(root.activeElement).toBe(next);
+	key({ key: 'Tab', shiftKey: true });
+	expect(root.activeElement).toBe(exit);
+});
+
 it('uses the Fullscreen API when present and keeps the overlay when it is refused', async () => {
 	const request = vi.fn(() => Promise.reject(new Error('denied')));
 	(HTMLElement.prototype as { requestFullscreen?: unknown }).requestFullscreen = request;

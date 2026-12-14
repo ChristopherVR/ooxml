@@ -176,6 +176,8 @@ for (const load of [(s) => import(s), async (s) => require(s)]) {
 }
 const Y = await import('yjs');
 for (const load of [(s) => import(s), async (s) => require(s)]) {
+ const overlay = await load('${manifest.name}/pptx/editor/render/collaboration-overlay');
+ assert.equal(typeof overlay.openPptxOverlay, 'function');
  const sync = await load('${manifest.name}/pptx/editor/render/collaboration-sync');
  const leases = await load('${manifest.name}/pptx/editor/render/collaboration-text-lease');
  const reconcile = await load('${manifest.name}/pptx/editor/render/collaboration-reconcile');

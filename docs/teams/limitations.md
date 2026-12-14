@@ -30,6 +30,7 @@ If someone leaves while @mention suggestions are open, any remaining options kee
 keyboard selection without moving focus out of the draft.
 Confirming a character with an input method editor does not publish a profile status message.
 Escape during composition does not dismiss the profile status editor or workspace Settings.
+In Settings search, Escape clears a nonempty query without moving focus; a second Escape closes Settings.
 With focus in the Emoji picker, Escape closes it and returns focus to Emoji without closing the thread or changing the draft.
 Reopening New chat starts with an empty search and no selected people.
 Calendar agenda Join buttons include the meeting time to distinguish meetings with the same title.
@@ -43,8 +44,10 @@ Quick reaction buttons indicate whether you have added that reaction, independen
 In a channel's tab strip, Left and Right move focus, Home and End jump to the ends,
 and Enter or Space opens the focused tab.
 Removing the active shared tab returns keyboard focus to Posts.
+In Add a tab, Back returns keyboard focus to the app you chose.
 Archiving the active channel focuses the heading of the channel selected in its place.
 In the expanded pinned messages list, Escape closes the list and returns focus to the pinned count.
+Unpinning by keyboard returns focus to the count when other pins remain, without closing the list.
 Activity read and unread buttons describe the notification they act on.
 Unpin buttons identify the author and message preview, or the filename for a file-only post.
 In Activity, Ctrl+Alt+U shows unread items, Ctrl+Alt+M shows @mentions, and Ctrl+Alt+K marks all
@@ -70,6 +73,7 @@ when storage is configured; Visio uses its existing viewer.
 There is no coediting, overwrite or versioned save-back. PowerPoint opens in a
 native preview; a host can supply an embedded viewer page instead. Missing integrations are reported in the pane.
 Opening a file in the main workspace preview focuses its filename. Loading the contents does not move focus again.
+In a presentation preview, reaching the first or last slide keeps focus on the navigation control.
 Text reads are limited to 2 MiB and native Office reads to 32 MiB. The interface is available in
 English, German, Spanish, French and Simplified Chinese (the `locale` prop); text people wrote is
 never translated.

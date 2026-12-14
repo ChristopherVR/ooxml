@@ -834,6 +834,8 @@ document.addEventListener('keydown', (event) => {
 	// "/" focuses the search from anywhere in the shell, as the hint beside it says.
 	if (
 		event.key === '/' &&
+		!event.defaultPrevented &&
+		!event.isComposing &&
 		settings().searchShortcut &&
 		!event.ctrlKey &&
 		!event.metaKey &&
@@ -843,7 +845,8 @@ document.addEventListener('keydown', (event) => {
 		)
 	) {
 		event.preventDefault();
-		$('search').focus();
+		if (mobileSearchVisible()) setMobileSearch(true);
+		else $('search').focus();
 	}
 });
 document.addEventListener('dragover', (event) => {
@@ -875,11 +878,28 @@ $('ask-ai').innerHTML = `${icon('spark')}<span>Ask AI</span>`;
 $('home-ask-symbol').innerHTML = icon('spark');
 $('search-symbol').innerHTML = icon('search');
 $('mobile-search-toggle').innerHTML = icon('search');
-$('mobile-search-toggle').onclick = () => {
-	const expanded = document.body.classList.toggle('search-expanded');
-	$('mobile-search-toggle').setAttribute('aria-expanded', String(expanded));
-	if (expanded) $('search').focus();
-};
+const mobileSearchToggle = $('mobile-search-toggle');
+const mobileSearchVisible = () => mobileSearchToggle.getClientRects().length > 0;
+function setMobileSearch(expanded) {
+	document.body.classList.toggle('search-expanded', expanded);
+	mobileSearchToggle.setAttribute('aria-expanded', String(expanded));
+	(expanded ? $('search') : mobileSearchToggle).focus();
+}
+mobileSearchToggle.onclick = () =>
+	setMobileSearch(!document.body.classList.contains('search-expanded'));
+$('search').addEventListener('keydown', (event) => {
+	if (
+		event.key !== 'Escape' ||
+		event.defaultPrevented ||
+		event.isComposing ||
+		!mobileSearchVisible() ||
+		!document.body.classList.contains('search-expanded')
+	)
+		return;
+	event.preventDefault();
+	event.stopPropagation();
+	setMobileSearch(false);
+});
 $('upload').innerHTML = `${icon('upload')}<span>Upload file</span>`;
 window.addEventListener('hashchange', () =>
 	task(async () => {

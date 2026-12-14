@@ -7,6 +7,18 @@ export interface TableKeepNext {
 	wholeRow: boolean;
 	trailsRow: boolean;
 	cut(row: RowLayout, available: number, following: number, fresh: boolean): number;
+	/**
+	 * Per-cell cuts for a row that has to split anyway, when every cell keeps some of its content
+	 * on the page: each chain moves on in its own cell and the other cells fill to the page end, as
+	 * Word's widow control does (`widowControlCellCuts`). `undefined` when no chain moves or when a
+	 * cell with content would keep none, where the row is cut at one height ({@link cut}).
+	 */
+	cellCuts(
+		row: RowLayout,
+		available: number,
+		following: number,
+		fresh: boolean,
+	): number[] | undefined;
 }
 
 /**
@@ -61,6 +73,24 @@ export function tableKeepNext(
 				}
 			} while (cut < prior);
 			return cut;
+		},
+		cellCuts(row, available, following, fresh) {
+			const cuts = row.cells.map((cell, index) =>
+				keepNextCellCut(cell, kept, available, {
+					bottom: row.cellPadding?.[index]?.bottom ?? 0,
+					following: row.heightPx + following,
+					fresh,
+				}),
+			);
+			if (cuts.every((cut) => cut >= available)) return undefined;
+			const keepsContent = row.cells.every((cell, index) => {
+				const first = cell[0];
+				if (!first) return true;
+				const line = first.lines[0];
+				const bottom = row.cellPadding?.[index]?.bottom ?? 0;
+				return first.yPx + (line ? line.yPx + line.heightPx : 0) + bottom <= cuts[index]! + 1e-6;
+			});
+			return keepsContent ? cuts : undefined;
 		},
 	};
 }

@@ -18,6 +18,7 @@ import {
 	pasteInCell,
 	typeOverPlaceholder,
 } from './content-control-commands';
+import { changesFormattingOnly } from './content-control-formatting';
 import { controlOccurrences, type Occurrence } from './content-control-occurrences';
 import { nodeControlOf, otherControlSourcesOf, pastedControlSlice } from './content-control-paste';
 import { controlSourcesOf, pastedControlSources } from './content-control-sources';
@@ -172,11 +173,19 @@ function locksFor(doc: ProseMirrorNode): readonly Occurrence[] {
  * still be deleted whole); `sdtLocked` forbids deleting the control (its content stays editable).
  * Changing a node's attributes (a form field's data, the formatting of a picture) edits that node.
  * Undo and redo (`history`) may take a control away whole, as undoing the paste that brought it
- * does; they are held to content locks as any other step is.
+ * does; they are held to content locks as any other step is. With `formatting`, a step that only
+ * changes run formatting (`changesFormattingOnly`) is not an edit: it changes no text and no control.
  */
-export function violatesControlLock(tr: Transaction, state: EditorState, history = false): boolean {
+export function violatesControlLock(
+	tr: Transaction,
+	state: EditorState,
+	history = false,
+	formatting = false,
+): boolean {
 	const locked = locksFor(state.doc);
 	return tr.steps.some((step, index) => {
+		if (formatting && changesFormattingOnly(step, tr.docs[index]!, tr.docs[index + 1] ?? tr.doc))
+			return false;
 		const before = tr.mapping.slice(0, index);
 		if (step instanceof AttrStep) {
 			// An inline atom keeps its control with its run properties rather than as a mark.
@@ -228,7 +237,11 @@ export function violatesControlLock(tr: Transaction, state: EditorState, history
 	});
 }
 
-export function contentControlPlugin(): Plugin {
+/**
+ * `formatting` lets run formatting into content-locked controls (`contentLockAllowsFormatting`): an
+ * opt-in departure from the lock, which otherwise refuses every change to what the control holds.
+ */
+export function contentControlPlugin(formatting: () => boolean = () => false): Plugin {
 	// The verbatim properties of controls a copy, cut or drag in this editor took: a paste keeps them.
 	const copied = new Set<string>();
 	return new Plugin({
@@ -236,7 +249,7 @@ export function contentControlPlugin(): Plugin {
 			!tr.docChanged ||
 			Boolean(tr.getMeta(CONTROL_EDIT_META)) ||
 			isRemote(tr) ||
-			!violatesControlLock(tr, state, isHistoryTransaction(tr)),
+			!violatesControlLock(tr, state, isHistoryTransaction(tr), formatting()),
 		appendTransaction: removeEditedTemporaryControls,
 		props: {
 			transformCopied: (slice) => {

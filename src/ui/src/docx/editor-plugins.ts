@@ -73,6 +73,8 @@ export interface BodyPluginHost {
 	highlightEditableRegions?(): boolean;
 	/** Whether each field is one unit whose result cannot be edited. */
 	atomicFields?(): boolean;
+	/** Whether run formatting may change inside content-locked controls. */
+	contentLockAllowsFormatting?(): boolean;
 	/** The selection came onto another field. */
 	fieldSelect?(field: FieldSelection): void;
 	reviewDisplayMode(): ReviewDisplayMode;
@@ -109,7 +111,7 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 		...(host.fieldSelect ? [fieldSelectPlugin(host.fieldSelect)] : []),
 		tableStructureGuardPlugin(),
 		tableCellSelectionPlugin(),
-		contentControlPlugin(),
+		contentControlPlugin(() => host.contentLockAllowsFormatting?.() ?? false),
 		contentControlViewPlugin(),
 		formFieldGuardPlugin(() => host.model().protection),
 		editRestrictionPlugin(

@@ -93,8 +93,9 @@ function runProperties(segment: TextSegment, source: TableCellRunSource): XmlObj
 		}
 	}
 	if ('characterSpacing' in updates) {
-		if (updates.characterSpacing) {
-			target['@_spc'] = String(updates.characterSpacing);
+		const spacing = updates.characterSpacing;
+		if (typeof spacing === 'number' && Number.isFinite(spacing)) {
+			target['@_spc'] = String(spacing);
 		} else {
 			delete target['@_spc'];
 		}
