@@ -43,6 +43,25 @@ describe('openBaseOverlay', () => {
 		reopened.destroy();
 	});
 
+	it('reopens after two hosts independently initialize the same base and edit before syncing', () => {
+		const o = options();
+		const peer = new Y.Doc();
+		const a = openBaseOverlay({ ...o, initialize: true });
+		const b = openBaseOverlay({ ...o, room: peer, initialize: true });
+		a.doc.getText('title').insert(0, 'A');
+		b.doc.getText('title').insert(8, 'B');
+		Y.applyUpdate(peer, Y.encodeStateAsUpdate(o.room));
+		Y.applyUpdate(o.room, Y.encodeStateAsUpdate(peer));
+		expect(o.onError).not.toHaveBeenCalled();
+		a.destroy();
+		b.destroy();
+		for (const room of [o.room, peer]) {
+			const reopened = openBaseOverlay({ ...o, room: copy(room) });
+			expect(reopened.doc.getText('title').toString()).toBe('AOriginalB');
+			reopened.destroy();
+		}
+	});
+
 	it('never silently initializes on join, replaces a room or accepts a different seed', () => {
 		const o = options();
 		expect(() => openBaseOverlay({ ...o, room: new Y.Doc() })).toThrow(/base/u);
