@@ -1,6 +1,7 @@
 import type { CellAddress, CellRange } from '../../xlsx/address';
 import type { RangeSearch } from '../../xlsx/edit/range-search';
 import { findConstants } from './excel-find';
+import { excelEvents } from './excel-events';
 import { excelFunctions } from './excel-functions';
 import { specialCellConstants } from './excel-special-cells';
 import { combineRanges, unionAreas } from './excel-areas';
@@ -81,26 +82,20 @@ export function excelVbaHost(input: {
 		defineExcelClasses(objects);
 		const refs = new RangeReferences(objects, (sheet, name) => namedArea(input, sheet, name));
 		const functions = excelFunctions(objects, refs);
-		let enableEvents = true;
-		function changed(sheet: VbaWorksheetPort, areas: readonly CellRange[]): void {
-			if (!enableEvents) return;
-			let target: VbaWireObject | undefined;
-			const getTarget = () => (target ??= multiple(sheet, areas));
-			const owner = () => tabs.wrap(sheet);
-			if (sheet.codeName) objects.notify(owner, 'Change', () => [getTarget()]);
-			objects.notify(
-				() => workbook,
-				'SheetChange',
-				() => [owner(), getTarget()],
-			);
-		}
+		const events = excelEvents(
+			objects,
+			input,
+			() => workbook,
+			(sheet) => tabs.wrap(sheet),
+			(sheet, areas): VbaWireObject => multiple(sheet, areas),
+		);
 		const { range, multiple, sheetRanges, assign } = excelRanges(
 			objects,
 			refs,
 			input,
 			(): VbaWireObject => application,
 			(sheet): VbaWireObject => tabs.wrap(sheet),
-			changed,
+			events,
 		);
 		const names = excelNames(objects, input, {
 			application: () => application,
@@ -121,7 +116,9 @@ export function excelVbaHost(input: {
 						if (!sheet.setVisible) throw new VbaHostError(438);
 						const flag = value.t === 'boolean' ? (value.v ? -1 : 0) : officeIndex(value);
 						if (![-1, 0, 2].includes(flag)) throw new VbaHostError(1004);
-						return sheet.setVisible(flag === -1 ? 'visible' : flag ? 'veryHidden' : 'hidden');
+						return events.switchSheet(() =>
+							sheet.setVisible!(flag === -1 ? 'visible' : flag ? 'veryHidden' : 'hidden'),
+						);
 					}
 					return assign(() => sheet)(member, args, value);
 				},
@@ -129,7 +126,7 @@ export function excelVbaHost(input: {
 					if (!sheet.activate) throw new VbaHostError(438);
 					if (replace && replace.t !== 'missing' && !excelFlag(replace))
 						throw new VbaHostError(1004);
-					sheet.activate();
+					events.switchSheet(() => sheet.activate!());
 					return undefined;
 				},
 				get: officeGetters({
@@ -202,14 +199,14 @@ export function excelVbaHost(input: {
 		const application: VbaWireObject = objects.add('Application', {
 			let: (member, args, value) => {
 				if (member === 'EnableEvents') {
-					enableEvents = excelFlag(value);
+					events.enabled = excelFlag(value);
 					return;
 				}
 				return assign(currentSheet)(member, args, value);
 			},
 			get: officeGetters({
 				Name: () => officeText('Microsoft Excel'),
-				EnableEvents: () => ({ t: 'boolean', v: enableEvents }),
+				EnableEvents: () => ({ t: 'boolean', v: events.enabled }),
 				...functions,
 				Selection: () => selection(false),
 				Union: (args) => combineRanges(refs, args, false, multiple),
@@ -245,6 +242,7 @@ export function excelVbaHost(input: {
 			],
 			globalObject: application,
 			documentObject: tabs.documentObject,
+			worksheetEvents: events.worksheetEvents,
 		};
 	};
 }

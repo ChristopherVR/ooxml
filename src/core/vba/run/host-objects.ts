@@ -55,6 +55,10 @@ export class VbaHostObjects {
 	readonly #subscribers = new Map<string, string>();
 	#events: VbaHostEvent[] = [];
 
+	get watching(): boolean {
+		return this.#subscribers.size > 0;
+	}
+
 	/** Only retain events for the current project's bound document handlers. */
 	watch(
 		documents: VbaLoadRequest['documentObjects'],
@@ -74,12 +78,17 @@ export class VbaHostObjects {
 	}
 
 	/** Defer creating Range handles until a listener needs one. */
-	notify(owner: () => VbaWireObject, event: string, args: () => readonly VbaWireValue[]): void {
+	notify(
+		owner: () => VbaWireObject,
+		event: string,
+		args: () => readonly VbaWireValue[],
+		out: VbaHostEvent[] = this.#events,
+	): void {
 		if (!this.#subscribers.size) return;
 		const module = this.#subscribers.get(owner().id + ':' + event.toLowerCase());
 		if (!module) return;
-		if (this.#events.length >= 16) throw new VbaHostError(7);
-		this.#events.push({ module, event, args: args() });
+		if (out.length >= 16) throw new VbaHostError(7);
+		out.push({ module, event, args: args() });
 	}
 
 	/** The Worker must wait even if this form has no UserForm_Activate procedure. */

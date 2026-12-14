@@ -285,7 +285,7 @@ Numeric collection indexes start at one.
   A returned range's `Start` is one-based within the shape. Literal searches support
   `MatchCase` and `WholeWords`.
 
-### Change events in Excel
+### Worksheet events in Excel
 
 Bind document modules to the corresponding `documentObjects` from the Excel host.
 After a successful VBA value or formula write or `ClearContents`, the runner calls
@@ -295,6 +295,17 @@ change notification. Set `Application.EnableEvents = False` before writing from 
 that would otherwise call itself, then restore the previous setting on every exit path.
 These notifications cover writes from the macro host. The editor does not send them for
 manual changes.
+
+Changing the selection through a macro raises
+[`Worksheet_SelectionChange(Target)`](https://learn.microsoft.com/en-us/office/vba/api/excel.worksheet.selectionchange)
+and [`Workbook_SheetSelectionChange(Sh, Target)`](https://learn.microsoft.com/en-us/office/vba/api/excel.workbook.sheetselectionchange).
+Switching sheets deactivates the previous worksheet and activates the new one.
+For each sheet the worksheet handler runs before its workbook counterpart.
+Provide the current selection through the host's `selection` callback to suppress
+duplicate notifications and report the actual selection after `Range.Activate`.
+For edits outside a running macro, call `bindings.worksheetEvents(action)` with
+the worksheet's stable identity. Pass each returned module, event and argument
+list to `runner.fireEvent` in order and stop at the first failed result.
 
 The worker accepts up to 16 notifications per host reply, 256 pending and 4,096 per run.
 The worker runs the worksheet handler and then the workbook handler before the

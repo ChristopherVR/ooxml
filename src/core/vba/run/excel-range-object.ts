@@ -1,6 +1,7 @@
 import type { CellRange } from '../../xlsx/address';
 import { areaCollection, boundedAreas, editAreas, sheetAreas, unionAreas } from './excel-areas';
 import { excelFind } from './excel-find';
+import type { excelEvents } from './excel-events';
 import { specialCells } from './excel-special-cells';
 import {
 	containingGroup,
@@ -30,7 +31,7 @@ export function excelRanges(
 	input: { name(): string; readOnly(): boolean },
 	application: () => VbaWireObject,
 	worksheet: (sheet: VbaWorksheetPort) => VbaWireObject,
-	changed: (sheet: VbaWorksheetPort, areas: readonly CellRange[]) => void,
+	{ changed, select }: Pick<ReturnType<typeof excelEvents>, 'changed' | 'select'>,
 ) {
 	const find = excelFind(refs, (sheet, area) => range(sheet, area));
 	function multiple(
@@ -222,7 +223,7 @@ export function excelRanges(
 			call: (member, args) => {
 				if (member === 'Select' || member === 'Activate') {
 					if (!sheet.select) throw new VbaHostError(438);
-					sheet.select(area, member === 'Activate', areas);
+					select(sheet, () => sheet.select!(area, member === 'Activate', areas), areas);
 					return undefined;
 				}
 				if (input.readOnly()) throw new VbaHostError(1004);
