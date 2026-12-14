@@ -6,6 +6,17 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.14.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.14.1) - 2026-12-14
+
+### Bug Fixes
+
+- **text:** Measure Roboto with its own advance widths ([e3de780](https://github.com/ChristopherVR/ooxml/commit/e3de780426c08d38853547355e71dc7e687e9bd9))
+- **pptx:** Preserve explicit Bold Off in table headers ([cfc755a](https://github.com/ChristopherVR/ooxml/commit/cfc755ac38c312a8b165a2353381bf9fac96705f))
+
+### Chores
+
+- **deps-dev:** Bump @types/node ([ff60ade](https://github.com/ChristopherVR/ooxml/commit/ff60adeedf93e81347beed867b40b3a00ba1bd24))
+
 ## [5.14.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.14.0) - 2026-12-13
 
 ### Features
