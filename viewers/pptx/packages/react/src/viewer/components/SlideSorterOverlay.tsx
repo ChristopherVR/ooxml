@@ -10,6 +10,7 @@ import { SlideCard } from './slide-sorter/SlideCard';
 import { SorterContextMenu } from './slide-sorter/SorterContextMenu';
 import type { SlideSorterOverlayProps } from './slide-sorter/types';
 import { MIN_ZOOM, MAX_ZOOM, ZOOM_STEP } from './slide-sorter/types';
+import { useSlideSorterFocus } from './slide-sorter/useSlideSorterFocus';
 import { useSlideSorterState } from './slide-sorter/useSlideSorterState';
 
 // ---------------------------------------------------------------------------
@@ -49,6 +50,7 @@ export function SlideSorterOverlay({
 		onToggleHideSlides,
 		onClose,
 	});
+	const closeButtonRef = useSlideSorterFocus(state.backdropRef);
 
 	// -----------------------------------------------------------------------
 	// Render a single slide card
@@ -118,6 +120,7 @@ export function SlideSorterOverlay({
 				{/* Close button */}
 				<button
 					type='button'
+					ref={closeButtonRef}
 					onClick={onClose}
 					className='flex h-8 w-8 items-center justify-center rounded-full bg-muted text-foreground hover:bg-accent hover:text-white transition-colors'
 					aria-label={t('pptx.slideSorter.close')}
