@@ -144,7 +144,11 @@ office-ui-status-bar.status .zoom-controls {
 	margin: 5px 0;
 	overflow-wrap: anywhere;
 }
-@media (max-width: 760px) {
+/* The editor can be narrower than the browser window when it is embedded. */
+.workspace {
+	container: visio-workspace / inline-size;
+}
+@container visio-workspace (max-width: 760px) {
 	.inspector-pane {
 		position: absolute;
 		inset: 0 0 0 auto;
