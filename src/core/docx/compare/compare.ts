@@ -4,6 +4,8 @@ import type { Block, DocumentModel } from '../model';
 import { documentBlockLists, mapDocumentRevisionParagraphs } from '../document-paragraphs';
 import { loadDocx } from '../parse';
 import { hasUnmatchedTextBoxFallback } from '../patch-text-box-blocks';
+import { parseRelationships, relationshipsPartFor } from '../../opc/index';
+import { relationshipResolver } from '../relationship-allocator';
 import { parseXml } from '../xml';
 import {
 	acceptAllRevisions,
@@ -55,7 +57,11 @@ async function unmatchedHeaderFooters(
 	const archive = await openZip(bytes);
 	for (const part of parts) {
 		const xml = await archive.file(part)?.async('string');
-		if (!xml || hasUnmatchedTextBoxFallback(parseXml(xml))) unmatched.add(part);
+		const rels = parseRelationships(
+			await archive.file(relationshipsPartFor(part))?.async('string'),
+		);
+		if (!xml || hasUnmatchedTextBoxFallback(parseXml(xml), relationshipResolver(rels)))
+			unmatched.add(part);
 	}
 	return unmatched;
 }

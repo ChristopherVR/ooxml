@@ -54,6 +54,7 @@ export async function allocatorForPart(
 		docPrIds,
 	);
 	allocator.docPrIds.reserveFromDocument(doc);
+	allocator.declare(declared);
 	for (const [id, rel] of declared)
 		if (rel.type === INK_RELATIONSHIP && rel.mode !== 'External')
 			allocator.inkParts.set(id, resolvePartTarget(partName, rel.target));

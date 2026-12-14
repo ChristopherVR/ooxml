@@ -1,9 +1,24 @@
 // Word writes a text box twice (a `wps` Choice and a VML Fallback) with the same story, but gives
-// the fallback copy's bookmarks their own `w:id`s and its paragraphs their own `w14:paraId` and
-// `w14:textId`. These helpers compare the two copies without those ids, and turn a copy of the
-// edited Choice story into a fallback story that keeps the fallback's ids.
+// the fallback copy's bookmarks their own `w:id`s, its paragraphs their own `w14:paraId` and
+// `w14:textId`, and its hyperlinks and pictures their own relationship ids to the same targets.
+// These helpers compare the two copies without those ids, and turn a copy of the edited Choice
+// story into a fallback story that keeps the fallback's ids.
 import { buildXml } from '../xml/index';
-import { getW, WORD_NS, type XmlElement } from './xml';
+import { getW, REL_NS, WORD_NS, type XmlElement } from './xml';
+
+/** What a relationship id of the part points at (type, target and mode), or `undefined` when the
+ * part declares no such id. Two ids with the same description are interchangeable in the part. */
+export type RelationshipResolver = (id: string) => string | undefined;
+
+/** Every relationship-valued attribute (`r:id`, `r:embed`, `r:link`...) in `story`. */
+function relationshipAttributes(story: XmlElement): Attr[] {
+	const found: Attr[] = [];
+	const holders = [story, ...(Array.from(story.getElementsByTagName('*')) as XmlElement[])];
+	for (const holder of holders)
+		for (const attribute of Array.from(holder.attributes))
+			if (attribute.namespaceURI === REL_NS) found.push(attribute);
+	return found;
+}
 
 const W14_NS = 'http://schemas.microsoft.com/office/word/2010/wordml';
 const PARAGRAPH_IDS = ['paraId', 'textId'] as const;
@@ -35,9 +50,10 @@ function idHolders(story: XmlElement): XmlElement[] {
 	);
 }
 
-/** `story` as XML with bookmark ids numbered by first appearance and paragraph ids removed, so
- * two copies of one story that differ only in those ids give the same text. */
-export function storyKey(story: XmlElement): string {
+/** `story` as XML with bookmark ids numbered by first appearance, paragraph ids removed and, with
+ * `resolve`, each relationship id replaced by what it points at, so two copies of one story that
+ * differ only in those ids give the same text. */
+export function storyKey(story: XmlElement, resolve?: RelationshipResolver): string {
 	const copy = story.cloneNode(true) as XmlElement;
 	const order = bookmarkIdOrder(copy);
 	for (const marker of bookmarkMarkers(copy)) {
@@ -46,7 +62,31 @@ export function storyKey(story: XmlElement): string {
 	}
 	for (const holder of idHolders(copy))
 		for (const local of PARAGRAPH_IDS) holder.removeAttributeNS(W14_NS, local);
+	if (resolve)
+		for (const attribute of relationshipAttributes(copy)) {
+			const target = resolve(attribute.value);
+			if (target !== undefined) attribute.value = `rel:${target}`;
+		}
 	return buildXml(copy);
+}
+
+/** Gives each relationship id in `copy` the fallback's id for the same target, where the
+ * fallback has one, so its own relationships stay in use. Other ids are valid in the part. */
+function adoptFallbackRelationships(
+	copy: XmlElement,
+	fallback: XmlElement,
+	resolve: RelationshipResolver,
+): void {
+	const byTarget = new Map<string, string>();
+	for (const attribute of relationshipAttributes(fallback)) {
+		const target = resolve(attribute.value);
+		if (target !== undefined && !byTarget.has(target)) byTarget.set(target, attribute.value);
+	}
+	for (const attribute of relationshipAttributes(copy)) {
+		const target = resolve(attribute.value);
+		const id = target === undefined ? undefined : byTarget.get(target);
+		if (id !== undefined) attribute.value = id;
+	}
 }
 
 /**
@@ -55,14 +95,17 @@ export function storyKey(story: XmlElement): string {
  * the story, the id at the same place in the pre-edit stories, from `choiceIds` and the
  * fallback's order), a bookmark new to the story gets an id from `nextId` (the part's annotation
  * id allocator, so it stays unique in the part), and each paragraph or row takes the
- * `w14:paraId` and `w14:textId` of the fallback's at the same place.
+ * `w14:paraId` and `w14:textId` of the fallback's at the same place. With `resolve`, a
+ * relationship id takes the fallback's id for the same target.
  */
 export function adoptFallbackIds(
 	copy: XmlElement,
 	fallback: XmlElement,
 	choiceIds: string[],
 	nextId: () => string,
+	resolve?: RelationshipResolver,
 ): void {
+	if (resolve) adoptFallbackRelationships(copy, fallback, resolve);
 	const byName = new Map<string, string>();
 	for (const marker of bookmarkMarkers(fallback)) {
 		const name = getW(marker, 'name');

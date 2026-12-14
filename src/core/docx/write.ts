@@ -30,7 +30,11 @@ import { orderSectionProperties } from './element-order';
 import { applySectionEdits } from './write-sections';
 import { setAttribute, writeParagraphImpl } from './write-paragraph';
 import type { DocPrIdAllocator } from './docpr-ids';
-import { RelationshipAllocator, type NewRelationship } from './relationship-allocator';
+import {
+	RelationshipAllocator,
+	type NewRelationship,
+	type RelationshipTarget,
+} from './relationship-allocator';
 import { bookmarkIds, type SourceBookmarks } from './write-bookmark-anchors';
 
 const twips = (pixels: number): string => String(Math.round(pixels * 15));
@@ -211,10 +215,13 @@ export function applyModel(
 	headerFooterReferences: ReadonlyMap<string, string> = new Map(),
 	copies?: BlockCopies,
 	scope?: WriteScope,
+	/** The relationships the part's .rels declares, so stories can compare them by target. */
+	declaredRelationships?: ReadonlyMap<string, RelationshipTarget>,
 ): ApplyModelResult {
 	const body = firstBody(doc);
 	if (!body) throw new Error('DOCX document.xml has no w:body');
 	const allocator = new RelationshipAllocator(reservedRelationshipIds, docPrIds);
+	if (declaredRelationships) allocator.declare(declaredRelationships);
 	allocator.docPrIds.reserveFromDocument(doc);
 	const contentWidthTwips = Math.round(
 		(model.page.width - model.page.marginLeft - model.page.marginRight) * 15,

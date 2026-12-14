@@ -39,6 +39,28 @@ export interface NewRelationship {
 	diagramData?: DocxDiagram;
 }
 
+/** The parts of a declared relationship that say what it points at. */
+export interface RelationshipTarget {
+	readonly type: string;
+	readonly target: string;
+	readonly mode?: string;
+}
+
+/** What a relationship points at, as one string: equal for two ids to the same target. */
+export function describeRelationship(relationship: RelationshipTarget): string {
+	return JSON.stringify([relationship.type, relationship.mode ?? 'Internal', relationship.target]);
+}
+
+/** A resolver over the relationships a part declares (see `storyKey`). */
+export function relationshipResolver(
+	relationships: ReadonlyMap<string, RelationshipTarget>,
+): (id: string) => string | undefined {
+	return (id) => {
+		const relationship = relationships.get(id);
+		return relationship && describeRelationship(relationship);
+	};
+}
+
 /**
  * A part a new diagram adds: its relationship type and its text, or for the data part the
  * diagram, whose data the relationships writer serialises (loading that writer only then).
@@ -83,10 +105,29 @@ export class RelationshipAllocator {
 	/** The ink parts this part's relationships name, by relationship id. */
 	readonly inkParts = new Map<string, string>();
 
+	/** The relationships the part's .rels already declares, by id (see {@link describe}). */
+	private declared: ReadonlyMap<string, RelationshipTarget> = new Map();
+
 	constructor(existingIds: Iterable<string>, docPrIds: DocPrIdAllocator = new DocPrIdAllocator()) {
 		this.used = new Set(existingIds);
 		this.docPrIds = docPrIds;
 	}
+
+	/** Records the relationships the part already declares, so {@link describe} can name them. */
+	declare(relationships: ReadonlyMap<string, RelationshipTarget>): this {
+		this.declared = relationships;
+		return this;
+	}
+
+	/**
+	 * What relationship `id` points at (type, mode and target), for a relationship the part
+	 * declares or one this save added; `undefined` for an id the part does not know. Two ids with
+	 * the same description are interchangeable in the part.
+	 */
+	readonly describe = (id: string): string | undefined => {
+		const relationship = this.declared.get(id) ?? this.created.find((item) => item.id === id);
+		return relationship && describeRelationship(relationship);
+	};
 
 	private nextId(): string {
 		const id = nextRelationshipId(this.used);
