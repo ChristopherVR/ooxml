@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { editVsdx, type VisioEdit } from './edit';
+import { parseVsdx } from './parser';
+import { visioConnectorMovePreviews } from './ui/connector-preview';
 
 /**
  * A drawing saved by Microsoft Visio 16 (BASFLO_U Process, Decision and Dynamic connector, glued
@@ -49,6 +51,14 @@ describe('connectors in a drawing saved by Visio', () => {
 		const first = await edit(move('1', 3, 9.5));
 		expect(await ends(first, '6')).toEqual([2.5, 9.5, 6.5, 8]);
 		expect(await ends(first, '10')).toEqual([3, 9.125, 2.5, 4]);
+	});
+
+	it('previews the same AutoConnect attachment sites as the saved move', async () => {
+		const page = (await parseVsdx(variants())).pages[0]!;
+		const previews = visioConnectorMovePreviews(page, new Set(['4']), { x: 1, y: -2 });
+		const points = previews.find((preview) => preview.connectorId === '10')!.points;
+		const endpoints = [points[0]!, points.at(-1)!];
+		expect(endpoints.flatMap(({ x, y }) => [x, page.height - y])).toEqual([2, 7.625, 2.5, 2]);
 	});
 
 	it('re-glues an end of a PinY-glued connector as Visio does', async () => {

@@ -3,6 +3,8 @@ import { attribute, children } from './sheet';
 
 /** The formula Visio writes on a dynamically glued connector endpoint (shape-to-shape glue). */
 export const VISIO_WALK_GLUE = '_WALKGLUE(BegTrigger,EndTrigger,WalkPreference)';
+/** Visio uses PinY for AutoConnect or a vertical side. Both pins mean whole-shape glue. */
+export const isWholeShapeGlueCell = (cell: string) => cell === 'PinX' || cell === 'PinY';
 const walkGlue =
 	/^\s*_WALKGLUE\((?:BegTrigger,EndTrigger|EndTrigger,BegTrigger),WalkPreference\)\s*$/i;
 const trigger = /^\s*_XFTRIGGER\(Sheet\.([1-9]\d{0,9})!EventXFMod\)\s*$/i;

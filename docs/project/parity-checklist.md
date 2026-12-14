@@ -3977,20 +3977,20 @@ installed Visio 16 build is used to check that saved files open without repair.
       view draws and measures the pieces of `visioSmallCapsRuns` (`src/core/text/small-caps.ts`,
       next to Word's and PowerPoint's rules; `scripts/office/visio/record-visio-small-caps.ps1`). A file that
       carries Case 3, as earlier versions wrote, now shows plain text, as in Visio.
-- [ ] **P1** In the `order-to-delivery-flowchart` sample, dragging a step (or a lane, which moves
-      its steps) is refused with "A connector glued to this stencil shape cannot follow it yet":
-      stencil connectors glued through `_XFTRIGGER(Sheet.N!EventXFMod)` do not yet re-route when
-      their shape moves (`visio/edit-master-scope.ts` only proves that unrelated shapes may move).
-- [ ] **P2** Dragging a cross-functional frame by its title moves only the title shapes, so the
-      frame slides away from its lanes (seen in the `order-to-delivery-flowchart` sample).
+- [x] **P1** Moving the Pick and pack step or its Warehouse lane in `order-to-delivery-flowchart`
+      keeps all 36 stencil connector ends on their connection points after save and reopen
+      (`src/core/visio/edit-master-sample.test.ts`).
+- [x] **P2** Moving the frame of `order-to-delivery-flowchart` moves both lists, the lanes,
+      separators and their contents with it. The legend stays put
+      (`src/core/visio/edit-master-sample.test.ts`).
 - [x] **P2** Duplicate on the page tab menu was disabled: the core now copies a page after its
       source with its shapes, connections, sheet and background (`edit-page-duplicate.ts`), names
       it `<name> (2)`, `(3)` and so on, drops copied unique IDs and copies owned parts such as
       embedded packages while citing shared ones. Evidence:
       `src/core/visio/edit-page-duplicate.test.ts`, `src/ui/src/visio/viewer-page-tab-menu.test.ts`.
-- [ ] **P2** Shape IDs repeat on the background (title block) page of the
-      `order-to-delivery-flowchart` sample; editing such a shape once was refused with "An existing
-      formula already refers to the new shape ID". Not yet investigated.
+- [x] **P2** Duplicating the title on the background page of `order-to-delivery-flowchart`
+      can reuse shape ID 14 even though the foreground page references its own shape 14
+      (`src/core/visio/edit-master-sample.test.ts`).
 - [x] **P0** Containers do nothing after insertion: members move with the container, drops and
       moves change membership, and it grows to fit (`edit-container-fit.ts`). Open: swimlanes, lists
       and a native Visio check of the written relationships (see the P1 item above).
@@ -4080,6 +4080,9 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [x] **P1** Dynamic connectors in files saved by Visio follow moved shapes, re-glue and reroute,
       including AutoConnect's PinY glue; end positions match Visio's through COM
       (`edit-connector-visio-native.test.ts`).
+- [x] **P2** Drag previews use whole-shape glue for AutoConnect's PinY and let both ends float
+      when the shapes have no connection points (`edit-connector-visio-native.test.ts`,
+      `edit-stencil-connector.test.ts`).
 - [x] **P1** A copy that meets another dynamic connector is admitted with Visio's line jump,
       free-ended right-angle connectors reroute around a moved shape, and straight, curved,
       elbow and grouped connector masters copy and drop, checked against Visio 16 cells
@@ -4097,9 +4100,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       page is not moved when a new one is routed onto it, LineAdjustTo (which lines line up) and
       the routing-style defaults other than right-angle are not modelled, and Visio's
       free-ended routing around complex obstacle layouts is still open.
-- [ ] **P1** A shape glued to a connector of a custom connector master (a 1-D master not built
-      like Visio's Dynamic connector, as the sample generators write) cannot be moved: the
-      connector cannot be rerouted, so `move-shape` refuses rather than leave it behind
+- [ ] **P1** A shape glued to a custom connector whose master has an unsupported transform or
+      path still cannot move because the connector cannot be rerouted
       (`edit-instance-geometry.ts`, `edit-stencil-connector.ts` `proveStencilConnector`).
       Shapes glued with connectors this editor or Visio's Dynamic connector draws move.
 - [x] **P1** Corner handles keep the proportions and Shift keeps them on every handle

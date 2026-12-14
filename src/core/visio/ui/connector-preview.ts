@@ -8,7 +8,7 @@ import {
 	routeVertices,
 	type ConnectorSite,
 } from '../edit-connector-layout';
-import type { VisioGlueBox } from '../edit-connector-glue';
+import { isWholeShapeGlueCell, type VisioGlueBox } from '../edit-connector-glue';
 import { visioWalkRoute } from '../connector-route-walk';
 import { walkShape } from '../edit-stencil-connector-layout';
 import { connectorCurveSpans } from '../connector-curve-spans';
@@ -111,8 +111,10 @@ export function visioConnectorMovePreviews(
 		if (!begin || !end) continue;
 		const walk = (cell: 'BeginX' | 'EndX', found: ConnectorSite[]) => {
 			const row = rows.find((candidate) => candidate.fromCell === cell);
-			const target = row && row.toCell === 'PinX' ? byId.get(row.toShapeId) : undefined;
-			return target ? walkShape(box(target)) : { point: found[0]!.point };
+			const target = row && isWholeShapeGlueCell(row.toCell) ? byId.get(row.toShapeId) : undefined;
+			return target
+				? walkShape(box(target), !target.connectionPoints?.length)
+				: { point: found[0]!.point };
 		};
 		// A stencil connector (Visio's Dynamic connector) is right-angle unless its cells say otherwise.
 		const stencil = connector.masterId !== undefined;

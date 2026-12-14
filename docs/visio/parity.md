@@ -1303,6 +1303,17 @@ the way Visio saves it, recorded from Visio 16 with
   as Visio does, and dropping it on a shape or a connection point glues it.
 - The Connector tool and AutoConnect glue to stencil shapes, and stencil shapes
   made of one shape are obstacles a right-angle connector routes around.
+- While dragging, AutoConnect links that use `PinY` follow the shape just like
+  those that use `PinX`. With no connection points on either shape, floating
+  ends can line up across the shared height of two facing sides.
+  `edit-connector-visio-native.test.ts` checks the preview against the recorded
+  AutoConnect endpoints and `edit-stencil-connector.test.ts` covers floating ends.
+- In the Order to delivery sample, moving Pick and pack, its Warehouse lane or
+  the whole frame keeps all 36 connector ends attached after saving and reopening.
+  Moving the frame carries both lists, all five lanes, both separators and the
+  steps, leaving the legend in place. The title block on the background page
+  can also reuse a shape ID referenced on the foreground page when duplicating
+  the title. These are package round trips in `edit-master-sample.test.ts`.
 - The Dynamic connector in the Document Stencil can be dropped on the page: a
   connector with two free ends, saved as Visio saves a dropped one.
 - The side each end takes follows Visio for the recorded positions: straight
