@@ -177,7 +177,7 @@ test('label synchronization uses its API token without persisting checkout crede
 	assert.equal(checkout?.with?.['persist-credentials'], false);
 });
 
-test('release separates repository writes, signing, npm publication and Pages dispatch', () => {
+test('release separates repository writes, signing, npm publication and workflow dispatches', () => {
 	const release = parse(
 		readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8'),
 	);
@@ -199,6 +199,7 @@ test('release separates repository writes, signing, npm publication and Pages di
 		'sign-release': { contents: 'read', 'id-token': 'write' },
 		'attach-release-assets': { contents: 'write' },
 		'refresh-release-pages': { actions: 'write' },
+		'word-pdf-corpus': { actions: 'write' },
 	});
 	assert.equal(release.jobs.publish.environment, 'npm');
 	assert.equal(release.jobs['sign-release'].environment, undefined);
