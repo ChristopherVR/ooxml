@@ -159,7 +159,7 @@
 		"@vue/compiler-sfc": "^3.5.47",
 		"@vue/test-utils": "^2.6.0",
 		"happy-dom": "^21.0.4",
-		"jsdom": "^31.0.1",
+		"jsdom": "^31.2.0",
 		"pptx-viewer-core": "workspace:*",
 		"pptx-viewer-locales": "workspace:*",
 		"tailwindcss": "^4.3.5",
