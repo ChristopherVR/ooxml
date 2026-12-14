@@ -327,6 +327,13 @@ next VBA statement. They share the calling macro's execution limits.
 
 ### Forms for embedding applications
 
+`project.userForm(name)` returns a read-only layout snapshot from the Office
+designer. It includes the caption, modal setting, control names, initial values
+and bounds in points for top-level labels, text boxes, check boxes and command
+buttons. An unknown, protected, incomplete or unsupported design returns
+`undefined`. The reader never instantiates native controls. The original
+designer streams are preserved when code changes.
+
 After consent, use `bindVbaUserForm(objects, module, options)` for a form module
 or `bindVbaUserForms` for several forms. Supply a list of named `TextBox`, `Label`,
 `CommandButton` and `CheckBox` controls and render `onChange` snapshots as plain text.

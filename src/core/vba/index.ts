@@ -48,6 +48,8 @@ export type {
 	VbaReferenceInfo,
 	VbaRunnableModule,
 	VbaSignatureInfo,
+	VbaUserFormDesign,
+	VbaUserFormControlDesign,
 } from './types';
 export {
 	createVbaProjectModel,

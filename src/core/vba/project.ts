@@ -13,6 +13,7 @@ import {
 	createVbaModule,
 	removeVbaModule,
 	renameVbaModule,
+	readVbaUserForm,
 	writeVbaProject,
 	type VbaModule as CodecModule,
 	type VbaProject as CodecProject,
@@ -60,6 +61,7 @@ import type {
 	VbaReferenceInfo,
 	VbaRunnableModule,
 	VbaSignatureInfo,
+	VbaUserFormDesign,
 } from './types';
 
 /** What the model remembers of a module's source between edits. */
@@ -179,6 +181,12 @@ export class VbaProjectModel {
 		if (this.locked) return undefined;
 		const module = this.#find(name);
 		return module && this.#parse(module).info;
+	}
+
+	/** An inert snapshot of a supported Office form. A locked project,
+	 * incomplete storage or unsupported control yields no design. */
+	userForm(name: string): VbaUserFormDesign | undefined {
+		return readVbaUserForm(this.#project, name);
 	}
 
 	/** The procedures of one module's code, for the code pane's procedure box. */

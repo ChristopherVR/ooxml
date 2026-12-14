@@ -21,6 +21,8 @@ Word macros can find and replace text in a range or selection. Writer macros can
 move through paragraphs and find and replace words. Applications
 embedding the macro runner can supply modal or modeless forms or run selected VBA-compatible
 Basic modules against Calc, Writer and Impress document objects.
+Applications can read an existing UserForm's layout and initial values for
+labels, text boxes, check boxes and command buttons.
 Macros can call helpers in other explicitly selected modules, including modules
 from another local library in the document, using names such as
 `Reports.Helpers.Total`. Applications can opt individual
