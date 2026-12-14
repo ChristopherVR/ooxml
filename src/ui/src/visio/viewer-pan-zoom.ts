@@ -68,10 +68,20 @@ export class ViewerPanZoom {
 		const Abort = doc.defaultView?.AbortController ?? AbortController;
 		const events = new Abort();
 		const options = { signal: events.signal };
-		this.#pane.addEventListener(
+		const close = this.#pane.querySelector<HTMLButtonElement>('.pan-zoom-close');
+		close?.addEventListener(
 			'click',
 			(event) => {
-				if ((event.target as Element).closest?.('.pan-zoom-close')) this.toggle(false);
+				// Only keyboard-style activation of the focused button needs a new focus target.
+				const restore = event.detail === 0 && close.matches(':focus');
+				this.toggle(false);
+				if (
+					restore &&
+					this.viewport.getClientRects().length &&
+					!this.viewport.closest('[inert]') &&
+					doc.defaultView?.getComputedStyle(this.viewport).visibility === 'visible'
+				)
+					this.viewport.focus({ preventScroll: true });
 			},
 			options,
 		);
