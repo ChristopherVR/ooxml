@@ -36,6 +36,12 @@ export class TeamsPinnedBar extends TeamsLitElement {
 		);
 	}
 
+	private unpin(event: MouseEvent, messageId: string): void {
+		if (event.detail === 0 && this.pinned.length > 1)
+			this.renderRoot.querySelector<HTMLButtonElement>('.count')?.focus();
+		this.emit('teams-pinned-unpin', messageId);
+	}
+
 	protected override render() {
 		const [latest] = this.pinned;
 		if (!latest) return nothing;
@@ -89,7 +95,7 @@ export class TeamsPinnedBar extends TeamsLitElement {
 											class="unpin"
 											aria-label=${`${this.t('pinned.unpinFrom', { name: pin.message.authorName })}: ${preview}`}
 											title=${this.t('chat.unpin')}
-											@click=${() => this.emit('teams-pinned-unpin', pin.message.id)}
+											@click=${(event: MouseEvent) => this.unpin(event, pin.message.id)}
 										>
 											${this.t('chat.unpin')}
 										</button>

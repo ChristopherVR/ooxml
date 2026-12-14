@@ -47,6 +47,7 @@ Removing the active shared tab returns keyboard focus to Posts.
 In Add a tab, Back returns keyboard focus to the app you chose.
 Archiving the active channel focuses the heading of the channel selected in its place.
 In the expanded pinned messages list, Escape closes the list and returns focus to the pinned count.
+Unpinning by keyboard returns focus to the count when other pins remain, without closing the list.
 Activity read and unread buttons describe the notification they act on.
 Unpin buttons identify the author and message preview, or the filename for a file-only post.
 In Activity, Ctrl+Alt+U shows unread items, Ctrl+Alt+M shows @mentions, and Ctrl+Alt+K marks all
