@@ -7,6 +7,8 @@ import { priorParagraphProperties } from './paragraph-format';
 export type ChangeKind =
 	| 'insert'
 	| 'delete'
+	| 'cellInsert'
+	| 'cellDelete'
 	| 'formatChange'
 	| 'paragraphChange'
 	| 'sectionChange'
@@ -106,8 +108,8 @@ export function createContext(options: ContextOptions): CompareContext {
 	const omitted = new Set<UncomparedDocumentPart>();
 	const importedTableStyles = new Map<string, TableStyleDefinition>();
 	const revisionFor = (kind: ChangeKind, previous?: string): Revision => {
-		if (kind === 'insert') summary.insertions++;
-		else if (kind === 'delete') summary.deletions++;
+		if (kind === 'insert' || kind === 'cellInsert') summary.insertions++;
+		else if (kind === 'delete' || kind === 'cellDelete') summary.deletions++;
 		else summary.formatChanges++;
 		return {
 			kind,

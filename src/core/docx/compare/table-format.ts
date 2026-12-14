@@ -105,7 +105,7 @@ export function compareCellFormat(
 /**
  * Word 16 recognises a table's property change (`w:tblPrChange`, `w:tblGridChange`,
  * `w:trPrChange`) only when its cells have a `w:tcPrChange` too, as its own Compare writes on
- * every cell: each cell without one gets one recording its unchanged properties (counted once, as
+ * every cell: each kept cell without one gets one recording its unchanged properties (counted once, as
  * the table's one revision).
  */
 export function markTableCells(table: Table, context: CompareContext): void {
@@ -117,7 +117,7 @@ export function markTableCells(table: Table, context: CompareContext): void {
 	const counted = context.summary.formatChanges;
 	table.rows = table.rows.map((row) =>
 		row.map((cell) => {
-			if (cell.formatRevision) return cell;
+			if (cell.formatRevision || cell.cellRevision) return cell;
 			const formatRevision = compareCellFormat(cell, cell, context, true);
 			return formatRevision ? { ...cell, formatRevision } : cell;
 		}),

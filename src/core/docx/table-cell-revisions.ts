@@ -1,8 +1,8 @@
 // Tracked cell insertions, deletions and merges (ECMA-376 17.13.5.4-6: `w:tcPr/w:cellIns`,
-// `w:cellDel` and `w:cellMerge`), which tools other than Word write: read, listed and resolved.
+// `w:cellDel` and `w:cellMerge`), read, listed and resolved.
 import { first, getW, type XmlElement } from './xml';
 import type { Block, DocumentModel, Revision, Table, TableCell } from './model';
-import { documentBlockLists } from './document-paragraphs';
+import { documentRevisionBlockLists } from './document-paragraphs';
 
 export type CellRevisionKind = 'cellInsert' | 'cellDelete' | 'cellMerge';
 const CELL_MARKS: Record<string, CellRevisionKind> = {
@@ -100,6 +100,20 @@ export function resolveCellMark(
 	}
 }
 
+/** Nested tables appear in a derived list. Remove the table from its owning cell too. */
+export function removeEmptyTable(model: DocumentModel, blocks: Block[], index: number): void {
+	const [table] = blocks.splice(index, 1);
+	if (!table) return;
+	for (const list of documentRevisionBlockLists(model))
+		for (const block of list)
+			if (block.type === 'table')
+				for (const cells of block.rows)
+					for (const cell of cells) {
+						const at = cell.sourceBlocks?.indexOf(table) ?? -1;
+						if (at >= 0) cell.sourceBlocks!.splice(at, 1);
+					}
+}
+
 /** Accepts or rejects the cell revision `id`; a table left without rows goes too. */
 export function resolveCellRevision(
 	model: DocumentModel,
@@ -107,14 +121,14 @@ export function resolveCellRevision(
 	mode: 'accept' | 'reject',
 ): DocumentModel {
 	const next = structuredClone(model);
-	for (const blocks of documentBlockLists(next))
+	for (const blocks of documentRevisionBlockLists(next))
 		for (const [blockIndex, table] of blocks.entries()) {
 			if (table.type !== 'table') continue;
 			for (const [rowIndex, row] of table.rows.entries()) {
 				const column = row.findIndex((cell) => cell.cellRevision?.id === id);
 				if (column < 0) continue;
 				resolveCellMark(table, rowIndex, column, mode);
-				if (!table.rows.length) blocks.splice(blockIndex, 1);
+				if (!table.rows.length) removeEmptyTable(next, blocks, blockIndex);
 				return next;
 			}
 		}

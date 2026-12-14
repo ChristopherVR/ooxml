@@ -33,6 +33,7 @@ export function numberRevisionIds(model: DocumentModel, reservedMax = -1): Docum
 		});
 	for (const table of documentTables(model)) {
 		for (const row of table.rowProperties ?? []) collect(row.revision);
+		for (const row of table.rows) for (const cell of row) collect(cell.cellRevision);
 		tablePropertyRevisions(table).forEach(collect);
 	}
 	for (const section of model.sections ?? []) collect(section.formatRevision);
@@ -69,7 +70,12 @@ export function numberRevisionIds(model: DocumentModel, reservedMax = -1): Docum
 			table.rowProperties = table.rowProperties.map((row) =>
 				row.revision ? { ...row, revision: rename(row.revision) } : row,
 			);
-		if (tablePropertyRevisions(table).some((revision) => renamed.has(revision.id)))
+		if (
+			tablePropertyRevisions(table).some((revision) => renamed.has(revision.id)) ||
+			table.rows.some((row) =>
+				row.some((cell) => cell.cellRevision && renamed.has(cell.cellRevision.id)),
+			)
+		)
 			renameTableProperties(table, rename);
 	}
 	if (result.sections?.some((section) => section.formatRevision))
@@ -81,7 +87,7 @@ export function numberRevisionIds(model: DocumentModel, reservedMax = -1): Docum
 	return result;
 }
 
-/** Renames a copied table's property revisions in place. */
+/** Renames a copied table's property and cell revisions in place. */
 function renameTableProperties(
 	table: Table,
 	rename: <T extends Revision | undefined>(revision: T) => T,
@@ -95,9 +101,11 @@ function renameTableProperties(
 			...(row.exceptionsRevision ? { exceptionsRevision: rename(row.exceptionsRevision) } : {}),
 		}));
 	table.rows = table.rows.map((row) =>
-		row.map((cell) =>
-			cell.formatRevision ? { ...cell, formatRevision: rename(cell.formatRevision) } : cell,
-		),
+		row.map((cell) => ({
+			...cell,
+			...(cell.formatRevision && { formatRevision: rename(cell.formatRevision) }),
+			...(cell.cellRevision && { cellRevision: rename(cell.cellRevision) }),
+		})),
 	);
 }
 

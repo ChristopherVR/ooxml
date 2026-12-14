@@ -226,7 +226,7 @@ export function writeTable(
 			)
 				throw new Error('Moving paragraphs between table cells is not supported.');
 			const tc = source?.cell ?? makeW(doc, 'tc');
-			if (source) patchCellWidth(doc, tc, cell, source.model);
+			if (source || cell.cellRevision) patchCellWidth(doc, tc, cell, source?.model);
 			patchCellBorders(doc, tc, cell.borders, source?.model.borders);
 			patchCellShading(doc, tc, cell, source?.model);
 			patchCellMargins(doc, tc, cell.margins, source?.model.margins);
@@ -282,7 +282,8 @@ export function writeTable(
 	const gridEdited =
 		Boolean(table.grid?.length) && JSON.stringify(table.grid) !== JSON.stringify(base?.grid);
 	const grid = first(node, 'tblGrid');
-	if (gridEdited) patchTableGrid(doc, node, table, base);
+	// A deleted column is still present as marked cells, outside the revised grid.
+	if (gridEdited || table.gridRevision) patchTableGrid(doc, node, table, base);
 	else if (
 		structural &&
 		grid &&

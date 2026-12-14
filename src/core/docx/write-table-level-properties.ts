@@ -167,9 +167,9 @@ export function patchCellWidth(
 	doc: XmlDocument,
 	tc: XmlElement,
 	next: TableCell,
-	base: TableCell,
+	base: TableCell | undefined,
 ): void {
-	if (next.widthTwips === base.widthTwips && next.widthPercent === base.widthPercent) return;
+	if (next.widthTwips === base?.widthTwips && next.widthPercent === base?.widthPercent) return;
 	const width = next.widthTwips ?? next.widthPercent;
 	let props = first(tc, 'tcPr');
 	if (!props) {

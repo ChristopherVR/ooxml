@@ -39,6 +39,71 @@ const firstTable = (model: DocumentModel) =>
 	model.blocks.find((block): block is Table => block.type === 'table')!;
 
 describe('compareDocuments table properties', () => {
+	it.each([0, 1, 3])(
+		'tracks only the cells of a column added or removed at index %i',
+		async (index) => {
+			const supplies = [
+				['Item', 'Quantity', 'Price'],
+				['Paper', '10', '4.00'],
+				['Pens', '25', '1.20'],
+				['Folders', '8', '2.50'],
+				['Staples', '3', '0.90'],
+			];
+			const discount = ['Discount', '0%', '5%', '0%', '10%'];
+			const wider = supplies.map((cells, i) => [
+				...cells.slice(0, index),
+				discount[i]!,
+				...cells.slice(index),
+			]);
+			const table = (rows: string[][], width: number) =>
+				tbl(
+					'',
+					grid(...rows[0]!.map(() => width)),
+					rows.map((cells) => row(cells, `<w:tcW w:w="${width}" w:type="dxa"/>`)).join(''),
+				);
+			const narrow = table(supplies, 3000);
+			const wide = table(wider, 2250);
+			const check = (model: DocumentModel, rows: string[][], width: number) => {
+				expect(model.blocks.filter((block) => block.type === 'table')).toHaveLength(1);
+				const saved = firstTable(model);
+				expect(saved.grid).toEqual(rows[0]!.map(() => width));
+				expect(saved.rows.map((cells) => cells.map((cell) => cell.widthTwips))).toEqual(
+					rows.map((cells) => cells.map(() => width)),
+				);
+				expect(
+					saved.rows.map((cells) =>
+						cells.map((cell) => cell.paragraphs[0]!.runs.map((run) => run.text).join('')),
+					),
+				).toEqual(rows);
+			};
+			for (const insert of [true, false]) {
+				const { result, accepted, rejected } = insert
+					? await compareBoth(narrow, wide)
+					: await compareBoth(wide, narrow);
+				expect(result.summary).toMatchObject({
+					insertions: insert ? 5 : 0,
+					deletions: insert ? 0 : 5,
+				});
+				expect(result.model.blocks.filter((block) => block.type === 'table')).toHaveLength(1);
+				const compared = firstTable(result.model);
+				expect(compared.gridRevision).toBeDefined();
+				const revisions = listRevisions(result.model);
+				expect(revisions.filter((entry) => entry.row)).toHaveLength(0);
+				expect(revisions.filter((entry) => entry.cell)).toHaveLength(5);
+				expect(new Set(revisions.map((entry) => entry.id)).size).toBe(6);
+				for (const cells of compared.rows) {
+					expect(cells[index]!.cellRevision).toMatchObject({
+						...COMPARE_OPTIONS,
+						kind: insert ? 'cellInsert' : 'cellDelete',
+						id: expect.stringMatching(/^\d+$/),
+					});
+				}
+				check(insert ? accepted : rejected, wider, 2250);
+				check(insert ? rejected : accepted, supplies, 3000);
+			}
+		},
+	);
+
 	it('records a changed grid as w:tblGridChange', async () => {
 		const { result, accepted, rejected } = await compareBoth(
 			tbl('', grid(2000, 2000), plainRows),

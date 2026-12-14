@@ -62,11 +62,11 @@ export const UNCOMPARED_DOCUMENT_PARTS = [
 export type UncomparedDocumentPart = (typeof UNCOMPARED_DOCUMENT_PARTS)[number];
 
 export interface CompareSummary {
-	/** Spans of inserted text, paragraph marks and table rows. */
+	/** Spans of inserted text, paragraph marks, table rows and cells. */
 	insertions: number;
-	/** Spans of deleted text, paragraph marks and table rows. */
+	/** Spans of deleted text, paragraph marks, table rows and cells. */
 	deletions: number;
-	/** Run and paragraph formatting revisions. */
+	/** Run, paragraph, table and section formatting revisions. */
 	formatChanges: number;
 }
 
