@@ -88,6 +88,12 @@ it('dispatches one worksheet then workbook event with the edited range for each 
 	]);
 });
 
+it('runs both change handlers before the next VBA statement', async () => {
+	const { result, lines } = await run('Range("A1") = 7\r\nDebug.Print "next"');
+	expect(result.ok).toBe(true);
+	expect(lines).toEqual(['$A$1', 'Sales$A$1', 'next']);
+});
+
 it('honours EnableEvents at edit time and suppresses nested writes', async () => {
 	const { result, lines } = await run(
 		'Application.EnableEvents = False\r\nRange("A1") = 1\r\nApplication.EnableEvents = True\r\nRange("B2") = 2',

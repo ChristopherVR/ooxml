@@ -5,7 +5,7 @@
  * for the user is not counted against `maxMillis`; the page's own deadline is the hard stop.
  */
 import { refsOf, type VbaProgram, type VbaRunResult as InterpResult } from 'vba-interpreter/exec';
-import { createInterpreter } from 'vba-interpreter/interp';
+import { createInterpreter, type HostEvent } from 'vba-interpreter/interp';
 import { printValue, VbaAbort, VbaRuntimeError, type VbaObject } from 'vba-interpreter/runtime';
 import {
 	VBA_RUN_PROTOCOL,
@@ -35,17 +35,9 @@ const MAX_TEXT = 64 * 1024;
 
 interface Loaded {
 	readonly request: VbaLoadRequest;
-	readonly program: VbaProgram;
+	readonly program: ReturnType<typeof createInterpreter>;
 	readonly objects: ProxyTable;
 	readonly state?: ImmediateState;
-}
-
-interface ControlEvent {
-	readonly module: string;
-	readonly event: string;
-	readonly prefix: string;
-	readonly args: [];
-	readonly next: () => Promise<ControlEvent | undefined>;
 }
 
 class WorkerSession {
@@ -143,10 +135,7 @@ class WorkerSession {
 		this.#post({
 			type: 'loaded',
 			id,
-			...('supportsHostEventContinuation' in program &&
-			program.supportsHostEventContinuation === true
-				? { modal: true as const }
-				: {}),
+			modal: program.supportsHostEventContinuation,
 			diagnostics: program.diagnostics.map((d) => ({
 				module: d.module,
 				message: d.message.slice(0, MAX_TEXT),
@@ -193,11 +182,11 @@ class WorkerSession {
 		request: VbaLoadRequest,
 		modules: VbaLoadRequest['modules'],
 		objects: ProxyTable,
-	): VbaProgram {
+	): Loaded['program'] {
 		const object = (wire: VbaLoadRequest['globals'][number]['object']) =>
 			objects.proxy(wire) as VbaObject;
 		const { limits } = request;
-		const notifications = {
+		return createInterpreter({
 			takeHostEvents: () =>
 				this.#events.splice(0).map((e) => ({
 					...(e.modal ? { next: this.#formEvents(request, e.module) } : {}),
@@ -205,9 +194,6 @@ class WorkerSession {
 					event: e.event,
 					args: e.args.map((a) => toValue(a, objects)),
 				})),
-		};
-		return createInterpreter({
-			...notifications,
 			modules,
 			globals: Object.fromEntries(request.globals.map((g) => [g.name, object(g.object)])),
 			...(request.globalObject ? { globalObject: object(request.globalObject) } : {}),
@@ -246,11 +232,11 @@ class WorkerSession {
 	}
 
 	/** Only a bound UserForm can request actions, and only named control events are valid. */
-	#formEvents(request: VbaLoadRequest, module: string): ControlEvent['next'] {
+	#formEvents(request: VbaLoadRequest, module: string): NonNullable<HostEvent['next']> {
 		const owner = request.documentObjects.find((d) => d.module === module);
 		if (!owner?.object.id || owner.object.class !== 'UserForm') throw new VbaRuntimeError(445);
 		const members = request.classes.find((c) => c.name === 'UserForm')?.members;
-		const next = async (): Promise<ControlEvent | undefined> => {
+		const next = async (): Promise<HostEvent | undefined> => {
 			const value = await this.#ui({ kind: 'form', module });
 			if (value?.t === 'empty') return undefined;
 			const match = value?.t === 'string' && /^(.{1,40})_(Click|Change)$/.exec(value.v);
@@ -298,35 +284,6 @@ class WorkerSession {
 		try {
 			const active = program ?? loaded.program;
 			result = this.#result(await start(active, loaded.objects), loaded.objects);
-			// Releases before the statement hook leave events queued. Deliver them
-			// serially once the caller returns. Never await a queued run inside a host call.
-			while (result.ok && this.#events.length) {
-				if ((result.steps ?? 0) >= loaded.request.limits.maxSteps) {
-					result = {
-						status: 'limit',
-						ok: false,
-						message: 'Document events exceeded the step limit.',
-						steps: result.steps ?? 0,
-					};
-					break;
-				}
-				const event = this.#events.shift()!;
-				const refs = refsOf(event.args.map((a) => toValue(a, loaded.objects)));
-				const handled = this.#result(
-					await active.fireEvent(event.module, event.event, refs),
-					loaded.objects,
-				);
-				const steps = (result.steps ?? 0) + (handled.steps ?? 0);
-				result =
-					steps > loaded.request.limits.maxSteps
-						? {
-								status: 'limit',
-								ok: false,
-								message: 'Document events exceeded the step limit.',
-								steps,
-							}
-						: { ...(handled.ok ? result : handled), steps };
-			}
 			if (after) args = after(loaded.objects);
 		} catch (error) {
 			result = failure(error);

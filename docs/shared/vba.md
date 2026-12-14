@@ -282,9 +282,8 @@ These notifications cover writes from the macro host. The editor does not send t
 manual changes.
 
 The worker accepts up to 16 notifications per host reply, 256 pending and 4,096 per run.
-The interpreter with `takeHostEvents` runs handlers before the next statement. With
-the pinned 0.2.44 interpreter, the worker dispatches queued events after the calling
-procedure succeeds. A handler can then see later edits from that procedure.
+The worker runs the worksheet handler and then the workbook handler before the
+next VBA statement. They share the calling macro's execution limits.
 
 ### Forms for embedding applications
 
@@ -301,8 +300,8 @@ Dispose the binding on reset, replacement or close. The host supplies the design
 The built-in editor does not import MSForms layouts or render forms.
 
 For modal interaction the host must set `allowModal: true` when binding the form
-and use a worker with `loaded.modal === true`. Older interpreters, including the
-current 0.2.44 dependency, raise error 445. Connect the UI controls to `form.input`
+and use a worker with `loaded.modal === true`. Without either condition, modal
+`Show` raises error 445. Connect the UI controls to `form.input`
 and `form.click` before awaiting the run. With `Show vbModal` the caller waits
 while the user edits the form. A control handler can call `Me.Hide` to let the
 caller continue. Only one modal form can be open at a time. Its events share the

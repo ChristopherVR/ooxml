@@ -6,11 +6,10 @@ date: 2026-12-15
 
 Excel macros can call `WorksheetFunction.Sum`, `Average` and eleven other functions
 on cells and arrays. They can also respond to worksheet and workbook change events
-from macro edits. With the current interpreter release these handlers run after the
-calling procedure succeeds.
+from macro edits. These handlers run before the next VBA statement.
 
 Word macros can type text, insert paragraphs and move the selection. Applications
-embedding the macro runner can supply modeless forms or run selected VBA-compatible
+embedding the macro runner can supply modal or modeless forms or run selected VBA-compatible
 Basic modules against Calc, Writer and Impress document objects.
 
 When saving an ODS copy, applications can explicitly select existing plaintext

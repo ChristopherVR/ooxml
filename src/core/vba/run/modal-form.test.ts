@@ -81,16 +81,10 @@ async function setup(formSource = source, options: Partial<VbaRunnerOptions> = {
 		documentObjects: [form.documentObject],
 	});
 	expect(loaded.diagnostics).toEqual([]);
+	expect(loaded.modal).toBe(true);
 	expect((await form.initialize(runner, loaded)).ok).toBe(true);
 	const open = async (procedure = 'Main.OpenForm') => {
 		const result = runner.run(procedure);
-		// The published interpreter predates resumable form events. It must fail
-		// before presenting a dialog, even when the UI opts in.
-		if (!loaded.modal) {
-			expect(await result).toMatchObject({ status: 'runtime', error: { number: 445 } });
-			expect(views).toEqual([]);
-			return;
-		}
 		await Promise.race([
 			shown,
 			result.then((failure) => {
@@ -104,10 +98,9 @@ async function setup(formSource = source, options: Partial<VbaRunnerOptions> = {
 }
 
 describe('modal UserForm in the macro Worker', () => {
-	it('suspends the caller through Change, Click and Hide or refuses before display on old Workers', async () => {
+	it('suspends the caller through Change, Click and Hide', async () => {
 		const { form, runner, output, open, views } = await setup();
 		const run = await open();
-		if (!run) return;
 		expect(runner.busy).toBe(true);
 		expect(output).toEqual(['before', 'activated']);
 		await expect(form.click('Disabled')).rejects.toMatchObject({ number: 5 });
@@ -133,7 +126,6 @@ describe('modal UserForm in the macro Worker', () => {
 	it('suspends explicit vbModal even without an Activate procedure', async () => {
 		const { form, output, open } = await setup('Private Sub Save_Click()\nMe.Hide\nEnd Sub');
 		const run = await open('ExplicitModal');
-		if (!run) return;
 		expect(output).toEqual([]);
 		expect((await form.click('Save')).ok).toBe(true);
 		expect((await run.result).ok).toBe(true);
@@ -145,7 +137,6 @@ describe('modal UserForm in the macro Worker', () => {
 		async (action) => {
 			const { form, runner, open, output, views } = await setup();
 			const run = await open();
-			if (!run) return;
 			if (action === 'reload') await runner.load({ modules: [] });
 			else if (action === 'cancel') runner.cancel();
 			else if (action === 'reset') await runner.reset();
@@ -164,7 +155,6 @@ describe('modal UserForm in the macro Worker', () => {
 			limits: { maxSteps: 20 },
 		});
 		const run = await open();
-		if (!run) return;
 		// No single click exceeds the budget. Starting a fresh run per action would never stop.
 		let click = await form.click('Save');
 		expect(click.ok).toBe(true);
@@ -177,7 +167,6 @@ describe('modal UserForm in the macro Worker', () => {
 	it('closes on a handler failure and reports the same error to the UI and macro caller', async () => {
 		const { form, open, output } = await setup('Private Sub Save_Click()\nErr.Raise 6\nEnd Sub');
 		const run = await open();
-		if (!run) return;
 		const click = await form.click('Save');
 		expect(click).toMatchObject({ status: 'runtime', error: { number: 6 } });
 		expect(await run.result).toEqual(click);
@@ -201,7 +190,6 @@ describe('modal UserForm in the macro Worker', () => {
 			},
 		});
 		const run = await open();
-		if (!run) return;
 		expect([...timers.keys()]).toEqual([20100]);
 		timers.get(20100)!();
 		expect(await run.result).toMatchObject({ status: 'stopped', ok: false });
