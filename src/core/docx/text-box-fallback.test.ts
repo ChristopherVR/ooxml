@@ -4,6 +4,7 @@ import { NS } from '../xml/index';
 import { projectMerge } from './mail-merge/index';
 import type { Paragraph } from './model';
 import { loadDocx } from './parse';
+import { annotationIdAllocator } from './annotation-ids';
 import { adoptFallbackIds } from './text-box-story-ids';
 import { buildXml, parseXml, type XmlElement } from './xml';
 
@@ -119,7 +120,7 @@ describe('text box fallback with its own bookmark ids', () => {
 });
 
 describe('adoptFallbackIds', () => {
-	it('keeps fallback ids by name and gives a new bookmark an id unused in the part', () => {
+	it('keeps fallback ids by name and gives a new bookmark the next id from the part allocator', () => {
 		const doc = parseXml(
 			`<root xmlns:w="${W}"><w:bookmarkStart w:id="9" w:name="outside"/><w:txbxContent><w:p><w:bookmarkStart w:id="1" w:name="a"/><w:bookmarkEnd w:id="1"/></w:p></w:txbxContent></root>`,
 		);
@@ -127,10 +128,60 @@ describe('adoptFallbackIds', () => {
 		const copy = parseXml(
 			`<w:txbxContent xmlns:w="${W}"><w:p><w:bookmarkStart w:id="0" w:name="a"/><w:bookmarkStart w:id="4" w:name="new"/><w:bookmarkEnd w:id="4"/><w:bookmarkEnd w:id="0"/></w:p></w:txbxContent>`,
 		).documentElement as XmlElement;
-		adoptFallbackIds(copy, fallback, ['0']);
+		adoptFallbackIds(copy, fallback, ['0'], annotationIdAllocator(doc, []));
 		const xml = buildXml(copy);
 		expect(xml).toContain('<w:bookmarkStart w:id="1" w:name="a"/>');
 		expect(xml).toContain('<w:bookmarkStart w:id="10" w:name="new"/>');
 		expect(xml).toContain('<w:bookmarkEnd w:id="10"/><w:bookmarkEnd w:id="1"/>');
+	});
+});
+
+describe('text box fallback ids share the part allocator', () => {
+	it('keeps every bookmark id unique when the box and the paragraphs around it gain bookmarks', async () => {
+		const zip = new JSZip();
+		const para = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${W}" xmlns:w14="${W14}" xmlns:mc="${MC}" xmlns:wps="${WPS}" xmlns:v="urn:schemas-microsoft-com:vml"><w:body>${para('Before')}<w:p>${textBox(story(0, false), story(1, false))}</w:p>${para('After')}<w:sectPr/></w:body></w:document>`,
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const [before, holder, after] = loaded.model.blocks as Paragraph[];
+		const run = holder!.runs.find((item) => item.image?.textBoxContent)!;
+		const inner = run.image!.textBoxContent!.blocks[0] as Paragraph;
+		const boxRun = {
+			...run,
+			image: {
+				...run.image!,
+				textBoxContent: {
+					...run.image!.textBoxContent!,
+					blocks: [{ ...inner, bookmarks: [...(inner.bookmarks ?? []), 'box'] }],
+				},
+			},
+		};
+		const edited = {
+			...loaded.model,
+			blocks: [
+				{ ...before!, bookmarks: ['pre'] },
+				{ ...holder!, runs: holder!.runs.map((item) => (item === run ? boxRun : item)) },
+				{ ...after!, bookmarks: ['post1', 'post2'] },
+				...loaded.model.blocks.slice(3),
+			],
+		};
+		const xml = await documentXml(await loaded.save(edited));
+		const doc = parseXml(xml);
+		const marks = (local: string) =>
+			Array.from(doc.getElementsByTagNameNS(W, local)).map((element) => ({
+				id: element.getAttributeNS(W, 'id')!,
+				name: element.getAttributeNS(W, 'name'),
+			}));
+		const starts = marks('bookmarkStart');
+		const ends = marks('bookmarkEnd').map((end) => end.id);
+		expect(starts.map((start) => start.name).sort()).toEqual(
+			['_Hlk1', '_Hlk1', 'box', 'box', 'post1', 'post2', 'pre'].sort(),
+		);
+		expect(new Set(starts.map((start) => start.id)).size).toBe(starts.length);
+		expect(new Set(ends).size).toBe(ends.length);
+		expect(ends.sort()).toEqual(starts.map((start) => start.id).sort());
+		expect(fallbackOf(xml)).toContain('<w:bookmarkStart w:id="1" w:name="_Hlk1"/>');
 	});
 });

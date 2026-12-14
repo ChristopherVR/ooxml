@@ -49,32 +49,19 @@ export function storyKey(story: XmlElement): string {
 	return buildXml(copy);
 }
 
-/** The largest numeric `w:id` in the tree `node` belongs to, so new ids stay unique in the part. */
-function largestId(node: XmlElement): number {
-	let root: Node = node;
-	while (root.parentNode) root = root.parentNode;
-	let max = -1;
-	const scope = root as unknown as {
-		getElementsByTagNameNS(ns: string, local: string): ArrayLike<XmlElement>;
-	};
-	for (const element of Array.from(scope.getElementsByTagNameNS(WORD_NS, '*'))) {
-		const value = Number(getW(element, 'id'));
-		if (Number.isSafeInteger(value) && value > max) max = value;
-	}
-	return max;
-}
-
 /**
  * Gives `copy` (a clone of the edited Choice story, about to replace `fallback`) the fallback's
  * ids: a bookmark keeps the fallback's `w:id` for its name (or, for a marker whose start is not in
  * the story, the id at the same place in the pre-edit stories, from `choiceIds` and the
- * fallback's order), a bookmark new to the story gets an id unused in the part, and each
- * paragraph or row takes the `w14:paraId` and `w14:textId` of the fallback's at the same place.
+ * fallback's order), a bookmark new to the story gets an id from `nextId` (the part's annotation
+ * id allocator, so it stays unique in the part), and each paragraph or row takes the
+ * `w14:paraId` and `w14:textId` of the fallback's at the same place.
  */
 export function adoptFallbackIds(
 	copy: XmlElement,
 	fallback: XmlElement,
 	choiceIds: string[],
+	nextId: () => string,
 ): void {
 	const byName = new Map<string, string>();
 	for (const marker of bookmarkMarkers(fallback)) {
@@ -89,7 +76,6 @@ export function adoptFallbackIds(
 		const target = fallbackOrder[index];
 		if (target !== undefined) byPlace.set(id, target);
 	});
-	let next = Math.max(largestId(fallback), largestId(copy)) + 1;
 	const mapped = new Map<string, string>();
 	const markers = bookmarkMarkers(copy);
 	// Starts first, so an end written before its start still pairs with it.
@@ -107,7 +93,7 @@ export function adoptFallbackIds(
 		let target = mapped.get(id);
 		if (target === undefined) {
 			const place = byPlace.get(id);
-			target = place !== undefined && !used.has(place) ? place : String(next++);
+			target = place !== undefined && !used.has(place) ? place : nextId();
 			mapped.set(id, target);
 			used.add(target);
 		}

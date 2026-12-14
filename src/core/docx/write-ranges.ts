@@ -1,11 +1,12 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Comment and move range markers around rewritten runs. A range may span paragraphs, so each
 // paragraph only opens the ranges that start in it and closes the ones that end in it.
-import type { Block, Paragraph, TextRun } from './model';
+import type { Block, TextRun } from './model';
+import { forEachParagraph } from './annotation-ids';
 import { rangeKeys, type CommentContinuation } from './comment-spans';
 import type { OutsideCommentAnchors } from './comment-anchors-write';
 import { commentRangeEndNodes, commentRangeStartNode } from './write-comments';
-import { getW, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
+import { makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 function setW(element: XmlElement, local: string, value: string): void {
 	element.setAttributeNS(WORD_NS, `w:${local}`, value);
@@ -29,46 +30,6 @@ export interface CommentSpans {
 	outside?: OutsideCommentAnchors;
 	/** Bookmark ids by name, for markers written at their anchors (write-bookmark-anchors.ts). */
 	bookmarks?: import('./write-bookmark-anchors').BookmarkIds;
-}
-
-/**
- * Hands out annotation `w:id`s (bookmarks, move ranges) after the largest id already in the part
- * or among the model's revisions, so new markers never collide with existing ones.
- */
-export function annotationIdAllocator(
-	doc: XmlDocument,
-	blocks: Block[],
-	/** The largest id in parts of the document `doc` does not hold. */
-	outsideMax = -1,
-): () => string {
-	let next: number | undefined;
-	return () => {
-		if (next === undefined) {
-			let max = outsideMax;
-			const reserve = (id: string | undefined) => {
-				const value = Number(id);
-				if (id && Number.isSafeInteger(value) && value > max) max = value;
-			};
-			forEachParagraph(blocks, (paragraph) => {
-				reserve(paragraph.markRevision?.id);
-				reserve(paragraph.markInsertion?.id);
-				for (const run of paragraph.runs) {
-					reserve(run.revision?.id);
-					reserve(run.insertion?.id);
-				}
-			});
-			for (const element of Array.from(doc.getElementsByTagNameNS(WORD_NS, '*')))
-				reserve(getW(element, 'id'));
-			next = max + 1;
-		}
-		return String(next++);
-	};
-}
-
-function forEachParagraph(blocks: Block[], visit: (paragraph: Paragraph) => void): void {
-	for (const block of blocks)
-		if (block.type === 'paragraph') visit(block);
-		else for (const row of block.rows) for (const cell of row) cell.paragraphs.forEach(visit);
 }
 
 /** `w:id`s for move ranges created in the editor, whose runs carry no range id yet. */

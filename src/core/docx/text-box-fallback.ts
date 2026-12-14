@@ -1,4 +1,5 @@
 import { buildXml, elements, first } from '../xml/index';
+import { annotationIdAllocator } from './annotation-ids';
 import { commentTextEditable } from './comments';
 import { paragraphText } from './paragraph-text';
 import { adoptFallbackIds, bookmarkIdOrder, storyKey } from './text-box-story-ids';
@@ -48,6 +49,8 @@ export function captureTextBoxFallback(container: XmlElement | undefined) {
 		lines: plainParagraphs(story)?.map(paragraphText),
 	}));
 	if (!before.length) return;
+	// New fallback bookmarks share the writer's id counter for this part (annotation-ids.ts).
+	const nextId = annotationIdAllocator(container.ownerDocument!, []);
 	// A fallback without a story of its own cannot follow a text edit, and old readers would show
 	// the text as it was: drop it once the text changes rather than keep stale content.
 	if (!legacy.length)
@@ -80,7 +83,7 @@ export function captureTextBoxFallback(container: XmlElement | undefined) {
 			if (oldKey === storyKey(story)) continue;
 			if (oldKey === original.key) {
 				const copy = story.cloneNode(true) as XmlElement;
-				adoptFallbackIds(copy, alternate, original.bookmarkIds);
+				adoptFallbackIds(copy, alternate, original.bookmarkIds, nextId);
 				alternate.parentNode.replaceChild(copy, alternate);
 				continue;
 			}
