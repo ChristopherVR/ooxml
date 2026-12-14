@@ -12,6 +12,7 @@ text run keeps its own relative size, and an empty selection changes only the ne
 
 On Windows, press **Ctrl+Shift+Space** in the editor to insert a nonbreaking space
 and keep the surrounding words together on one line.
+Press **Ctrl+Shift+Enter** in the Windows editor to insert a column break.
 
 ## Find and replace
 

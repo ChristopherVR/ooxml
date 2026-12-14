@@ -23,7 +23,7 @@ import { toggleCharacterBorder } from './font-format';
 import { executeTableCommand } from './table-commands';
 import { cellTab } from './table-navigation';
 import { insertHardBreak } from './hard-break-command';
-import { insertPageBreak, insertBreakCommand } from './page-break-command';
+import { insertPageBreak, insertColumnBreak, insertBreakCommand } from './page-break-command';
 import { applyMultilingualAction } from './multilingual-ribbon';
 import { adjustFontSizeOnePoint, stepFontSize } from './font-step';
 import { changeCase } from './change-case';
@@ -94,6 +94,7 @@ export const editorBindings: Record<string, Command> = {
 	Tab: chainCommands(indentListItem, cellTab(1)),
 	'Shift-Tab': chainCommands(outdentListItem, cellTab(-1)),
 	'Mod-Enter': insertPageBreak,
+	'Ctrl-Shift-Enter': insertColumnBreak,
 	...alignBindings(),
 	'Ctrl-[': (_state, _dispatch, view) => runIfEditable(view, (v) => adjustFontSizeOnePoint(v, -1)),
 	'Ctrl-]': (_state, _dispatch, view) => runIfEditable(view, (v) => adjustFontSizeOnePoint(v, 1)),
