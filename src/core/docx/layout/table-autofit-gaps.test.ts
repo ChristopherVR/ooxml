@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { loadDocx, saveDocx } from '../index';
+import { packProbe } from '../word-spacing-docs';
+import { layoutDocumentModel } from './layout';
+import type { TextMeasurer } from './measure';
+
+// Grids saved by Word 16.0.20625 (Documents.Open, Repaginate, SaveAs2, then read
+// w:tblGrid/w:gridCol). A deliberately stale grid of three 1000-twip columns, Courier
+// New 11 pt, 108-twip cell margins, Letter with 1-inch margins, compatibility mode 15.
+const courier: TextMeasurer = {
+	widthOf: (text, font) => text.length * font.sizePx * (1229 / 2048),
+	lineHeightOf: (font) => font.sizePx * 1.1328,
+};
+
+const cell = (width?: number) =>
+	`<w:tc><w:tcPr>${width ? `<w:tcW w:w="${width}" w:type="dxa"/>` : ''}</w:tcPr><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc>`;
+const full = (left?: number, middle?: number, right?: number) =>
+	`<w:tr>${cell(left)}${cell(middle)}${cell(right)}</w:tr>`;
+function short(before: number, after: number, left: number, right: number, width: number) {
+	const property = (name: string, count: number) =>
+		count ? `<w:grid${name} w:val="${count}"/>` : '';
+	const gap = (name: string, size: number) =>
+		size ? `<w:w${name} w:w="${size}" w:type="dxa"/>` : '';
+	return `<w:tr><w:trPr>${property('Before', before)}${property('After', after)}${gap('Before', left)}${gap('After', right)}</w:trPr>${cell(width)}</w:tr>`;
+}
+const centered = (left: number, right: number) => short(1, 1, left, right, 3000);
+const preferred = full(1500, 3000, 1500);
+const auto = '<w:tblW w:w="0" w:type="auto"/>';
+
+async function checkGrid(rows: string, grid: number[], props = auto) {
+	const body = `<w:tbl><w:tblPr>${props}<w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${'<w:gridCol w:w="1000"/>'.repeat(3)}</w:tblGrid>${rows}</w:tbl>`;
+	const { model } = await loadDocx(await packProbe(body, undefined, 15, false));
+	for (const document of [model, (await loadDocx(await saveDocx(model))).model]) {
+		const table = document.blocks[0];
+		const box = layoutDocumentModel(document, courier).pages[0]!.columns[0]!.blocks[0];
+		if (table?.type !== 'table' || box?.kind !== 'table') throw new Error('Expected the table');
+		for (const [r, row] of box.rows.entries()) {
+			const start = table.rowProperties?.[r]?.gridBefore ?? 0;
+			let x = grid.slice(0, start).reduce((sum, width) => sum + width, 0);
+			expect(row.geometry).toHaveLength(table.rows[r]!.length);
+			for (const [c, geometry] of row.geometry!.entries()) {
+				const width = grid[start + c]!;
+				expect(Math.round(geometry.xPx * 15)).toBe(x);
+				expect(Math.round(geometry.widthPx * 15)).toBe(width);
+				x += width;
+			}
+		}
+	}
+}
+
+describe('Word AutoFit row gaps', () => {
+	it('keeps automatic columns sized to their content', async () => {
+		await checkGrid(full() + centered(2000, 2000), [349, 3000, 349]);
+	});
+	it('takes the wider of a gap and a preferred cell on either side', async () => {
+		await checkGrid(preferred + centered(1000, 2000), [1500, 3000, 2000]);
+		await checkGrid(centered(2000, 2000) + full(1500), [2000, 3000, 349]);
+	});
+	it('uses the last explicit width for each repeated gap', async () => {
+		await checkGrid(preferred + centered(2500, 1000) + centered(1000, 2500), [1500, 3000, 2500]);
+	});
+	it('drops columns left empty by every row, including when the table grows', async () => {
+		await checkGrid(centered(1500, 1500), [0, 3000, 0]);
+		await checkGrid(centered(1500, 1500), [0, 6000, 0], '<w:tblW w:w="6000" w:type="dxa"/>');
+	});
+	it('puts a multi-column gap shortfall on its final column', async () => {
+		await checkGrid(preferred + short(2, 0, 5000, 0, 1500), [1500, 3500, 1500]);
+		await checkGrid(preferred + short(0, 2, 0, 5000, 1500), [1500, 3000, 2000]);
+		await checkGrid(full(1500, undefined, 1500) + short(2, 0, 4500, 0, 1500), [1500, 3000, 1500]);
+	});
+	it('gives a negative indent to an automatic table but keeps percentage widths relative to the column', async () => {
+		const rows = full(4000, 4000, 4000);
+		const indent = '<w:tblInd w:w="-1440" w:type="dxa"/>';
+		await checkGrid(rows, [3600, 3600, 3600], auto + indent);
+		await checkGrid(rows, [3120, 3120, 3120], '<w:tblW w:w="5000" w:type="pct"/>' + indent);
+	});
+});

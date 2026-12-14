@@ -2448,13 +2448,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `src/core/docx/layout/word-corpus-rules.test.ts` and `tight-contour-steps.test.ts`.
 - [ ] **P2** Multiple pictures with both-sides wrapping on the same line still use the larger
       side of each picture. A single picture can split a line into two spans (`layout/wrap.ts`).
+- [x] **P1** Table AutoFit honors explicit twip widths on `gridBefore` and `gridAfter` gaps
+      beside ordinary cells. A negative left indent gives an automatic table extra room
+      in mode 15. Word 16.0.20625 saved grids, including repeated and multi-column gaps,
+      are checked before and after save in `src/core/docx/layout/table-autofit-gaps.test.ts`.
 - [ ] **P1** Table AutoFit (`layout/table-autofit.ts`) sizes columns from content, preferred cell
       and table widths and merged cells, matching Word 16's saved grids in
       `__fixtures__/table-autofit`; default cell margins resolve through the table, its style chain
       and the default table style. AutoFit preserves fixed `noWrap` cell widths when a table
       grows past its preferred width (#654). Layout is approximate when a fixed `noWrap` cell is
-      wider than the available text area. Remaining gaps include `gridBefore`/`gridAfter`, cell
-      spacing, negative indents and conflicting preferred widths on merged cells.
+      wider than the available text area. Remaining gaps include percentage and implicit
+      `wBefore`/`wAfter` widths, cell spacing and conflicting preferred widths on merged cells.
 - [x] **P2** Missing cell margins on a resolved table style default to zero. Word probes cover
       named and default styles, absent and unresolved styles, and fixed and AutoFit tables.
 - [x] **P2** In Print Layout and PDF export, contextual spacing compares the last paragraph

@@ -18,6 +18,7 @@ import {
 	type AutofitPercentSegment,
 } from './table-autofit-distribute';
 import { nestedFrameProfile } from './nested-frame-profile';
+import { applyRowGapWidths } from './table-autofit-gaps';
 
 type Table = Extract<LayoutBlock, { kind: 'table' }>;
 
@@ -162,41 +163,23 @@ function measureColumns(
 				column.preferredFraction = Math.max(column.preferredFraction ?? 0, preferredFraction);
 		}
 	}
-	// The columns a row leaves empty (`w:gridBefore` / `w:gridAfter`) take their preferred width
-	// (`w:wBefore` / `w:wAfter`) like an empty cell spanning them, unless cells already size them.
-	for (const [index, row] of table.rows.entries()) {
-		if (row.fixedGrid) continue;
-		const last = rows[index]?.at(-1);
-		const end = last ? last.start + last.span : (row.gridBefore ?? 0);
-		for (const [start, span, widthPx] of [
-			[0, row.gridBefore ?? 0, row.widthBeforePx],
-			[end, row.gridAfter ?? 0, row.widthAfterPx],
-		] as const) {
-			if (!span || widthPx === undefined || start + span > count) continue;
-			// A width that cells of other rows already give their columns takes precedence.
-			const covered = columns.slice(start, start + span);
-			if (
-				covered.some(
-					(column) => column.preferredPx !== undefined || column.preferredFraction !== undefined,
-				)
-			)
-				continue;
-			const range = { minPx: 0, maxPx: 0 };
-			if (span > 1) {
-				spans.push({
-					placed: { cell: { paragraphs: [], preferredWidthPx: widthPx }, start, span },
-					range,
-				});
-				continue;
-			}
-			covered[0]!.preferredPx = widthPx;
-		}
-	}
-	spans.sort((a, b) => a.placed.span - b.placed.span);
 	const rowEnds = rows.map((row) => {
 		const cell = row.at(-1);
 		return cell ? cell.start + cell.span : 0;
 	});
+	for (const { start, span, widthPx } of applyRowGapWidths(
+		table.rows,
+		rowEnds,
+		columns,
+		ownCell,
+		spans.length > 0,
+	)) {
+		spans.push({
+			placed: { cell: { paragraphs: [], preferredWidthPx: widthPx }, start, span },
+			range: { minPx: 0, maxPx: 0 },
+		});
+	}
+	spans.sort((a, b) => a.placed.span - b.placed.span);
 	// A column that only exists inside merged cells has no content of its own: Word sizes it from
 	// the preferred widths of the merged cells around it (2405: a 37.5 pt column between a
 	// three-column and a two-column merge), with or without a table width.
@@ -406,12 +389,20 @@ export function resolveTableAutofit(
 		table.floating || (!autofit.legacyMargins && !autofit.fitParentCell)
 			? outerHalfStrokesPx(table)
 			: 0;
-	const room = limit - Math.max(0, table.indentPx ?? 0);
+	// A negative left indent gives an automatic table that much more room in Word 16.
+	// The legacy limit above already includes that extra room. Explicit table widths
+	// (including percentages of the original text column) keep their original reference.
+	const indent = table.indentPx ?? 0;
+	const usedIndent =
+		autofit.legacyMargins || table.floating || (table.alignment && table.alignment !== 'left')
+			? Math.max(0, indent)
+			: indent;
+	const room = limit - usedIndent;
 	// Long words widen only a table whose own width reaches the text column (`table-word-layout`
 	// q01-q16, z591-z594); any other table breaks them inside the text column, which the legacy
 	// cell margins widen on both sides (z602); otherwise the outer half strokes stay inside it (q23).
 	const outerStrokes = autofit.legacyMargins ? 0 : outerHalfStrokesPx(table);
-	const wrapRoom = reference - Math.max(0, table.indentPx ?? 0) - outerStrokes;
+	const wrapRoom = reference - usedIndent - outerStrokes;
 	const wrapWithin =
 		autofit.widthPx !== undefined && autofit.widthPx >= room - TWIP_PX ? undefined : wrapRoom;
 	const placedRows = placedCells(table);
@@ -423,7 +414,7 @@ export function resolveTableAutofit(
 		...(percentSegments ? { percentSegments } : {}),
 		availablePx: room,
 		...(wrapWithin !== undefined ? { wrapWithinPx: wrapWithin } : {}),
-		percentRoomPx: reference - Math.max(0, table.indentPx ?? 0),
+		percentRoomPx: reference - usedIndent,
 		...(autofit.widthPx !== undefined
 			? { targetPx: autofit.widthPx }
 			: autofit.widthFraction !== undefined

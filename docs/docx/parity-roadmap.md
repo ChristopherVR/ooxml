@@ -70,6 +70,11 @@ existing edges. Freeform Draw Table and the Eraser are unavailable. Formula resu
 are cached on insertion. See `table-tabs.spec.ts`,
 `table-cell-alignment.spec.ts`, and the core table edit tests.
 
+Print Layout and PDF use Word's AutoFit rules for explicit twip widths on leading and
+trailing gaps in ordinary rows. A left-aligned automatic table in compatibility mode 15
+can use the extra room from a negative indent. Percentage and implicit gap widths,
+cell spacing and conflicting merged-cell widths still need work.
+
 Toolbar/context-menu clipboard commands retain
 supported HTML formatting and tables in the body and stories (`formatted-clipboard.spec.ts`);
 plain-text-only browser APIs still work. External HTML does not guarantee preservation
