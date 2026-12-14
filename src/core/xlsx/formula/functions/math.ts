@@ -59,7 +59,12 @@ export const MATH_FUNCTIONS: FunctionSpec[] = [
 		'Truncates a number toward zero.',
 		1,
 		2,
-		(x, d) => roundTo(x, d ?? 0, 'down'),
+		(x, d) => {
+			const digits = d ?? 0;
+			// This place value exceeds every finite number; avoid multiplying zero by infinity.
+			if (Number.isFinite(x) && Math.trunc(digits) < -308) return 0;
+			return roundTo(x, digits, 'down');
+		},
 	),
 	numeric(
 		'ROUND',
