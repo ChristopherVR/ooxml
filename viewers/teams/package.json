@@ -40,7 +40,7 @@
 	},
 	"devDependencies": {
 		"@angular/core": "^22.3.3",
-		"@playwright/test": "^1.65.2",
+		"@playwright/test": "^1.66.0",
 		"@types/node": "^26.6.12",
 		"@typescript/typescript6": "^6.0.2",
 		"esbuild": "^0.28.2",
@@ -51,7 +51,7 @@
 		"rollup-plugin-dts": "^6.5.1",
 		"svelte": "^5.60.2",
 		"typescript": "^7.0.2",
-		"vite": "^8.4.1",
+		"vite": "^8.4.2",
 		"vitest": "^5.1.2"
 	}
 }
