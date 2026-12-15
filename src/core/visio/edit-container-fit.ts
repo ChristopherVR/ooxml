@@ -2,6 +2,7 @@ import { VisioPackageError } from './package-common';
 import { cells, numeric } from './edit-geometry-cells';
 import { visioShapeBounds } from './edit-group';
 import { applyGeometryEdit } from './edit-geometry';
+import { listPosition } from './container-relationships';
 import {
 	VISIO_CONTAINER_HEADING_ROW,
 	VISIO_CONTAINER_MARGIN,
@@ -13,6 +14,8 @@ import {
 	containerClosure,
 	containerMembersOf,
 	isContainerSheet,
+	isOrdinaryList,
+	canJoinList,
 	isLockedContainer,
 	shapeIdOf,
 	topLevelShapes,
@@ -206,6 +209,7 @@ export function reconcileVisioContainers(
 			} else if (
 				inside &&
 				!locked &&
+				(!isOrdinaryList(container) || canJoinList(shape, shapeIdOf(container))) &&
 				!members.includes(id) &&
 				(!inner || area(frame) < area(boxes.get(inner)!))
 			)
@@ -215,6 +219,25 @@ export function reconcileVisioContainers(
 		if (inner) {
 			writeContainerMembers(root, inner, [...containerMembersOf(inner), id]);
 			touched.add(inner);
+			changed = true;
+		}
+	}
+	// A drop into an ordinary list changes the reading order, not the page's stacking order.
+	for (const list of touched) {
+		if (!isOrdinaryList(list) || isLockedContainer(list)) continue;
+		const direction = Number(userValue(list, 'msvSDListDirection'));
+		const members = containerMembersOf(list);
+		const positions = new Map<string, number>();
+		for (const id of members) {
+			check();
+			const shape = byId.get(id);
+			const box = shape && boundsOf([shape]);
+			if (box) positions.set(id, listPosition(direction, box.minX + box.maxX, box.minY + box.maxY));
+		}
+		if (positions.size !== members.length) continue;
+		const ordered = [...members].sort((a, b) => positions.get(a)! - positions.get(b)!);
+		if (!ordered.every((id, index) => id === members[index])) {
+			writeContainerMembers(root, list, ordered);
 			changed = true;
 		}
 	}

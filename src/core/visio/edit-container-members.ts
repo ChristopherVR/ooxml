@@ -8,6 +8,7 @@ import {
 	VISIO_RELATIONSHIP_MEMBERS,
 	VISIO_RELATIONSHIP_MEMBER_OF,
 	dependsOn,
+	editableList,
 	relationTerms,
 	withRelation,
 	withoutSheets,
@@ -36,13 +37,18 @@ export function userValue(shape: Element, name: string): string | undefined {
 	const cell = row && children(row, 'Cell').find((node) => attribute(node, 'N') === 'Value');
 	return cell ? (attribute(cell, 'V') ?? '').replace(/^"(.*)"$/s, '$1').trim() : undefined;
 }
+/** Category-restricted lists, including swimlane and phase lists, have their own commands. */
+export const isOrdinaryList = (shape: Element): boolean =>
+	userValue(shape, 'msvStructureType')?.toLowerCase() === 'list' &&
+	editableList((name) => userValue(shape, name));
 export const isContainerSheet = (shape: Element): boolean =>
-	userValue(shape, 'msvStructureType')?.toLowerCase() === 'container';
+	userValue(shape, 'msvStructureType')?.toLowerCase() === 'container' || isOrdinaryList(shape);
 /** Visio's Lock Container (User.msvSDContainerLocked, a BOOL): membership cannot change. */
 export const isLockedContainer = (shape: Element): boolean =>
 	['1', 'TRUE'].includes((userValue(shape, 'msvSDContainerLocked') ?? '').toUpperCase());
 /** A container's member IDs, from the editor's older private row or its Relationships text. */
 export function containerMembersOf(shape: Element): string[] {
+	if (isOrdinaryList(shape)) return listMembersOf(shape);
 	const own = userRow(shape, VISIO_CONTAINER_MEMBERS_ROW);
 	return containerMemberIds(
 		own ? (userValue(shape, VISIO_CONTAINER_MEMBERS_ROW) ?? '') : undefined,
@@ -62,7 +68,10 @@ function writeRelationships(shape: Element, formula: string | undefined): void {
  */
 export function setRelation(shape: Element, kind: number, ids: readonly string[]): void {
 	const formula = attribute(cells(shape).get('Relationships'), 'F');
-	const keepEmpty = kind === VISIO_RELATIONSHIP_MEMBERS && isContainerSheet(shape);
+	const keepEmpty =
+		kind === VISIO_RELATIONSHIP_LIST_MEMBERS
+			? isOrdinaryList(shape)
+			: kind === VISIO_RELATIONSHIP_MEMBERS && isContainerSheet(shape) && !isOrdinaryList(shape);
 	const next = withRelation(formula, kind, ids, keepEmpty);
 	if (next !== null) writeRelationships(shape, next);
 }
@@ -83,6 +92,16 @@ export function writeContainerMembers(
 	container: Element,
 	memberIds: readonly string[],
 ): void {
+	if (isOrdinaryList(container)) {
+		const id = shapeIdOf(container);
+		const wanted = new Set(memberIds);
+		for (const shape of topLevelShapes(root)) {
+			if (!wanted.has(shapeIdOf(shape))) continue;
+			if (!canJoinList(shape, id))
+				fail('UNSUPPORTED_GEOMETRY_EDIT', 'A shape can belong to only one ordered list.');
+		}
+		return writeListMembers(root, container, memberIds);
+	}
 	const id = shapeIdOf(container);
 	const shapes = new Map(topLevelShapes(root).map((shape) => [shapeIdOf(shape), shape]));
 	const previous = containerMembersOf(container);
@@ -106,7 +125,7 @@ export function writeContainerMembers(
 	legacy?.parentNode?.removeChild(legacy);
 }
 
-/** A list's members in order (the Swimlane List and Phase List of a cross-functional flowchart). */
+/** A list's members in order, including the lists inside a cross-functional flowchart. */
 export function listMembersOf(shape: Element): string[] {
 	return [
 		...new Set(
@@ -116,6 +135,8 @@ export function listMembersOf(shape: Element): string[] {
 }
 const backReferences = (shape: Element, kind: number) =>
 	dependsOn(attribute(cells(shape).get('Relationships'), 'F'), kind);
+export const canJoinList = (shape: Element, id: string): boolean =>
+	!backReferences(shape, VISIO_RELATIONSHIP_LIST_MEMBER_OF).some((other) => other !== id);
 /** Record a list's members: the list names them in order, each member points back with kind 5. */
 export function writeListMembers(root: Element, list: Element, memberIds: readonly string[]): void {
 	const id = shapeIdOf(list);
@@ -138,7 +159,11 @@ export function writeListMembers(root: Element, list: Element, memberIds: readon
 		]);
 		// A container member keeps its (possibly empty) members term, as Visio writes it.
 		const terms = relationTerms(attribute(cells(member).get('Relationships'), 'F'));
-		if (isContainerSheet(member) && !terms?.some((t) => t.kind === VISIO_RELATIONSHIP_MEMBERS))
+		if (
+			isContainerSheet(member) &&
+			!isOrdinaryList(member) &&
+			!terms?.some((t) => t.kind === VISIO_RELATIONSHIP_MEMBERS)
+		)
 			setRelation(member, VISIO_RELATIONSHIP_MEMBERS, []);
 	}
 	setRelation(list, VISIO_RELATIONSHIP_LIST_MEMBERS, memberIds);
@@ -180,8 +205,10 @@ export function setVisioContainerMembers(
 			fail('UNSUPPORTED_GEOMETRY_EDIT', 'A container cannot become a member of its own member.');
 	}
 	const current = containerMembersOf(container);
+	const ordered = isOrdinaryList(container);
 	const same =
-		current.length === edit.memberIds.length && edit.memberIds.every((id) => current.includes(id));
+		current.length === edit.memberIds.length &&
+		edit.memberIds.every((id, index) => (ordered ? current[index] === id : current.includes(id)));
 	if (isLockedContainer(container) && !same)
 		fail('CONTAINER_LOCKED', 'A locked container cannot change its members; unlock it first.');
 	writeContainerMembers(root, container, edit.memberIds);

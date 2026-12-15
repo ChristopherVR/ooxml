@@ -61,6 +61,13 @@ export function setGalleryState(
 	const written: OfficeGalleryState = {
 		...english,
 		label: t(english.label),
+		// The container gallery uses static style names. Other galleries can include document text.
+		...(english.id === 'container' && {
+			sections: english.sections.map((section) => ({
+				...section,
+				items: section.items.map((item) => ({ ...item, label: t(item.label) })),
+			})),
+		}),
 		// The gallery's own default would join English "More" to the translated caption.
 		moreLabel: t(english.moreLabel ?? `More ${english.label}`),
 		...(english.command?.hint && {

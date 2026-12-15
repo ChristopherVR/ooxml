@@ -1,6 +1,59 @@
 import { test, expect } from '@playwright/test';
 import { createVsdxFixture } from './fixture.mjs';
 import { openDemo } from './demo-page';
+import type { VisioViewerElement } from 'ooxml-ui/visio';
+
+test('a vertical list arranges shapes and retains its member order on reopen', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 1000 });
+	await openDemo(page);
+	const viewer = page.locator('visio-viewer');
+	await viewer.evaluate(async (node) => {
+		const editor = node as VisioViewerElement;
+		await editor.createBlankDrawing();
+		await editor.controller.applyEdits(
+			['Publish', 'Review', 'Draft'].map((text, i) => ({
+				type: 'create-rectangle' as const,
+				pageId: '0',
+				shapeId: String(i + 1),
+				text,
+				x: 3 + i,
+				y: 6 + i,
+				width: 2,
+				height: 0.7,
+			})),
+		);
+		editor.controller.selectShapes(['1', '2', '3'].map((id) => ({ pageId: '0', id, name: id })));
+	});
+	const read = () =>
+		viewer.evaluate(
+			(node) =>
+				(node as VisioViewerElement).controller.state.document!.pages[0]!.shapes[0]!.structure,
+		);
+	await viewer.getByRole('tab', { name: 'Insert', exact: true }).click();
+	await viewer.locator('office-ui-gallery[command="container"] .trigger').click();
+	await viewer
+		.locator('[data-gallery-popup="container"] [data-gallery-item="vertical-list"]')
+		.click();
+	await expect(viewer.locator('[data-status]')).toHaveText('Inserted a vertical list.');
+	const list = { type: 'list', direction: 2, memberIds: ['3', '2', '1'] };
+	await expect.poll(read).toMatchObject(list);
+	await viewer.locator('.qat [data-command="undo"]').click();
+	await expect.poll(read).toBeUndefined();
+	await viewer.locator('.qat [data-command="redo"]').click();
+	await expect.poll(read).toMatchObject(list);
+	const bytes = await viewer.evaluate((node) =>
+		Array.from((node as VisioViewerElement).controller.exportVsdx().bytes),
+	);
+	await page.locator('#file').setInputFiles({
+		name: 'steps.vsdx',
+		mimeType: 'application/vnd.ms-visio.drawing',
+		buffer: Buffer.from(bytes),
+	});
+	await expect(page.locator('#file-name')).toHaveText('steps.vsdx');
+	await expect.poll(read).toMatchObject(list);
+	await expect(viewer.locator('svg.paper')).toContainText('Publish');
+	await viewer.screenshot({ path: test.info().outputPath('vertical-list.png') });
+});
 
 test('More Shapes, containers and callouts edit the page as single undoable steps', async ({
 	page,

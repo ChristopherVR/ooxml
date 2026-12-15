@@ -17,6 +17,7 @@ import {
 	VISIO_CALLOUT_TARGET_ROW,
 	VISIO_CONTAINER_HEADING,
 	VISIO_CONTAINER_MARGIN,
+	VISIO_LIST_SPACING,
 	VISIO_CONTAINER_HEADING_ROW,
 	VISIO_CONTAINER_MARGIN_ROW,
 	VISIO_CONTAINER_RESIZE_ROW,
@@ -35,6 +36,8 @@ const CONTAINER_LOOK: Record<
 	plain: { fill: '#FFFFFF', line: '#A6A6A6' },
 	banner: { band: true, fill: '#DEEBF7', line: '#5B9BD5' },
 	dashed: { line: '#7F7F7F', dashed: true },
+	'horizontal-list': { fill: '#F2F2F2', divider: true, line: '#7F7F7F' },
+	'vertical-list': { fill: '#F2F2F2', divider: true, line: '#7F7F7F' },
 };
 
 export function node(shape: Element, name: string): Element {
@@ -99,7 +102,7 @@ const box: VisioOutlinePoint[] = [
  * Insert > Container: a local 2D sheet with User.msvStructureType = "Container" framing the
  * members' alignment boxes, placed directly behind the lowest member. Members are untouched and
  * stay on the page (no group). Membership is written in Visio's form: the container's
- * Relationships cell (DEPENDSON 4) lists the members, each member points back, and the
+ * Relationships cell (DEPENDSON 1, or 2 on lists) lists the members, each member points back, and the
  * msvSDContainer* User rows carry margin and resize behaviour. Returns its box.
  */
 export function insertVisioContainer(
@@ -166,14 +169,21 @@ export function insertVisioContainer(
 	setCell(row, 'HorzAlign', 0);
 	paragraph.appendChild(row);
 	shape.appendChild(paragraph);
-	shape.appendChild(
-		userSection(shape, [
-			['msvStructureType', 'Container'],
-			[VISIO_CONTAINER_MARGIN_ROW, String(VISIO_CONTAINER_MARGIN), 'IN'],
-			[VISIO_CONTAINER_RESIZE_ROW, '1', 'STR'],
-			[VISIO_CONTAINER_HEADING_ROW, String(VISIO_CONTAINER_HEADING), 'IN'],
-		]),
-	);
+	const direction =
+		edit.style === 'vertical-list' ? 2 : edit.style === 'horizontal-list' ? 0 : undefined;
+	const rows: [string, string, string?][] = [
+		['msvStructureType', direction === undefined ? 'Container' : 'List'],
+		[VISIO_CONTAINER_MARGIN_ROW, String(VISIO_CONTAINER_MARGIN), 'IN'],
+		[VISIO_CONTAINER_RESIZE_ROW, '1', 'STR'],
+		[VISIO_CONTAINER_HEADING_ROW, String(VISIO_CONTAINER_HEADING), 'IN'],
+	];
+	if (direction !== undefined)
+		rows.push(
+			['msvSDListDirection', String(direction), ''],
+			['msvSDListSpacing', String(VISIO_LIST_SPACING), 'IN'],
+			['msvSDListAlignment', '0', ''],
+		);
+	shape.appendChild(userSection(shape, rows));
 	shape.appendChild(textNode(shape, edit.heading));
 	// Behind every member, as Visio places a container under the shapes it frames.
 	const lowest = members[0];

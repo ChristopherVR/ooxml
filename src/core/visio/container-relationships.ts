@@ -22,6 +22,20 @@ export const VISIO_RELATIONSHIP_CALLOUT_TARGET = 6;
 export const SHEET_ID = /^[1-9]\d{0,9}$/;
 export const MAX_RELATED_SHEETS = 1000;
 
+/** Category-restricted lists such as swimlane and phase lists have separate editing rules. */
+export function editableList(value: (name: string) => string | undefined): boolean {
+	return (
+		!value('msvSDListRequiredCategories') &&
+		!value('msvSDListExcludedCategories') &&
+		!['1', 'TRUE'].includes((value('msvSDListNoReorder') ?? '').toUpperCase())
+	);
+}
+
+/** The sort coordinate in Visio's y-up drawing coordinates, from the first list item to last. */
+export function listPosition(direction: number, x: number, y: number): number {
+	return direction === 2 ? -y : direction === 3 ? y : direction === 1 ? -x : x;
+}
+
 /** Sheet IDs listed as `Sheet.N!SheetRef()` arguments of `DEPENDSON(kind, ...)`. Never evaluated. */
 export function dependsOn(formula: string | undefined, kind: number): string[] {
 	if (!formula || formula.length > 100_000) return [];

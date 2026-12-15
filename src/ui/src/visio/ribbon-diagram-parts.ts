@@ -20,6 +20,8 @@ export const CONTAINER_STYLE_NAMES: Record<VisioContainerStyle, string> = {
 	plain: 'Plain',
 	banner: 'Banner',
 	dashed: 'Dashed',
+	'horizontal-list': 'Horizontal list',
+	'vertical-list': 'Vertical list',
 };
 export const CALLOUT_STYLE_NAMES: Record<VisioCalloutStyle, string> = {
 	rectangle: 'Rectangle',
@@ -42,6 +44,12 @@ const CONTAINER_PREVIEWS: Record<VisioContainerStyle, string> = {
 	dashed: svg(
 		'<rect x="3" y="4" width="34" height="24" stroke-dasharray="3 2"/><path d="M6 7.5h10" stroke-width="1.6"/>',
 	),
+	'horizontal-list': svg(
+		'<rect x="3" y="4" width="34" height="24"/><path d="M3 10h34"/><rect x="7" y="14" width="7" height="10"/><rect x="17" y="14" width="6" height="10"/><rect x="26" y="14" width="7" height="10"/>',
+	),
+	'vertical-list': svg(
+		'<rect x="3" y="4" width="34" height="24"/><path d="M3 10h34"/><rect x="10" y="13" width="20" height="4"/><rect x="10" y="20" width="20" height="4"/>',
+	),
 };
 const CALLOUT_PREVIEWS: Record<VisioCalloutStyle, string> = {
 	rectangle: svg('<rect x="14" y="3" width="23" height="12"/><path d="M14 15 5 28"/>'),
@@ -54,14 +62,17 @@ const CALLOUT_PREVIEWS: Record<VisioCalloutStyle, string> = {
 export function diagramPartState(
 	part: DiagramPart,
 	reason: string | undefined,
+	lists = true,
 ): OfficeGalleryState {
 	const items =
 		part === 'container'
-			? VISIO_CONTAINER_STYLES.map((style) => ({
-					id: style,
-					label: CONTAINER_STYLE_NAMES[style],
-					preview: CONTAINER_PREVIEWS[style],
-				}))
+			? VISIO_CONTAINER_STYLES.filter((style) => lists || !style.endsWith('-list')).map(
+					(style) => ({
+						id: style,
+						label: CONTAINER_STYLE_NAMES[style],
+						preview: CONTAINER_PREVIEWS[style],
+					}),
+				)
 			: VISIO_CALLOUT_STYLES.map((style) => ({
 					id: style,
 					label: CALLOUT_STYLE_NAMES[style],
@@ -106,8 +117,9 @@ export function syncDiagramPart(
 	gallery: OfficeUiGallery,
 	part: DiagramPart,
 	reason: string | undefined,
+	lists = true,
 ): void {
-	setGalleryState(gallery, diagramPartState(part, reason));
+	setGalleryState(gallery, diagramPartState(part, reason, lists));
 	gallery.toggleAttribute('disabled', reason !== undefined);
 	const label = LABELS[part];
 	const title = reason === undefined ? label : `${label}: ${reason}`;

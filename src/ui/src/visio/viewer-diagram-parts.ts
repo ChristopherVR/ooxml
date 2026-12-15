@@ -21,6 +21,8 @@ import {
 	type DiagramPart,
 } from './ribbon-diagram-parts';
 import type { RibbonCommand } from './ribbon-parts';
+import { ribbonLocale } from './ribbon-localize';
+import { translateRibbonText } from './ribbon-locale';
 
 /** The one selected container: its page, shape, members and stored options. */
 type ContainerTarget = {
@@ -30,7 +32,7 @@ type ContainerTarget = {
 	options: VisioContainerOptions;
 };
 /**
- * Insert > Container and Callout (and the shape menu's Container): one core edit each, so undo
+ * Insert > Container and Callout (and the shape menu's Container): one transaction each, so undo
  * restores the page in one step. Availability follows the selection; core admission decides.
  */
 export class ViewerDiagramParts {
@@ -55,19 +57,35 @@ export class ViewerDiagramParts {
 	}
 	run(action: VisioDiagramPartAction): void {
 		if (this.reason(this.controller.state, action.part) !== undefined) return;
+		const locale = ribbonLocale(this.root.querySelector('[data-visio-locale]') ?? this.root.host);
+		const list = action.style === 'horizontal-list' || action.style === 'vertical-list';
 		const name =
 			action.part === 'container'
 				? `${CONTAINER_STYLE_NAMES[action.style]} container`
 				: `${CALLOUT_STYLE_NAMES[action.style]} callout`;
-		this.edit(async () => {
-			await this.controller.insertDiagramPart(
-				action.part === 'container'
-					? { kind: 'container', style: action.style }
-					: { kind: 'callout', style: action.style },
-			);
-			// A new callout is empty: type its text straight away, as in Visio.
-			if (action.part === 'callout') this.revealText();
-		}, `Inserted a ${name}.`);
+		this.edit(
+			async () => {
+				await this.controller.insertDiagramPart(
+					action.part === 'container'
+						? {
+								kind: 'container',
+								style: action.style,
+								...(list ? { heading: translateRibbonText(locale, 'List') } : {}),
+							}
+						: { kind: 'callout', style: action.style },
+				);
+				// A new callout is empty: type its text straight away, as in Visio.
+				if (action.part === 'callout') this.revealText();
+			},
+			list
+				? translateRibbonText(
+						locale,
+						action.style === 'horizontal-list'
+							? 'Inserted a horizontal list.'
+							: 'Inserted a vertical list.',
+					)
+				: `Inserted a ${name}.`,
+		);
 	}
 	/** The selected container's page, members and stored options, when exactly one container is selected. */
 	#container(
@@ -75,7 +93,12 @@ export class ViewerDiagramParts {
 	): { pageId: string; id: string; members: string[]; options: VisioContainerOptions } | undefined {
 		const page = state.document?.pages[state.pageIndex];
 		const shape = selectedShape(state.document, state.selectedShape, state.pageIndex);
-		if (!page || state.selectedShapes.length !== 1 || shape?.structure?.type !== 'container')
+		if (
+			!page ||
+			state.selectedShapes.length !== 1 ||
+			(shape?.structure?.type !== 'container' &&
+				!(shape?.structure?.type === 'list' && shape.structure.editable))
+		)
 			return undefined;
 		return {
 			pageId: page.id,
@@ -127,7 +150,7 @@ export class ViewerDiagramParts {
 			this.edit(
 				() =>
 					this.controller.applyEdits([
-						{ type: 'reconcile-containers', pageId: target.pageId, shapeIds: target.members },
+						{ type: 'fit-container', pageId: target.pageId, shapeId: target.id },
 					]),
 				'Fitted the container to its contents.',
 			);
@@ -165,7 +188,17 @@ export class ViewerDiagramParts {
 			const gallery = this.root.querySelector<OfficeUiGallery>(
 				`office-ui-gallery[command="${part}"]`,
 			);
-			if (gallery) syncDiagramPart(gallery, part, this.reason(state, part));
+			if (!gallery) continue;
+			const page = state.document?.pages[state.pageIndex];
+			const lists =
+				part === 'container' &&
+				!!page &&
+				!!visioContainerCommand(
+					page,
+					state.selectedShapes.map((shape) => shape.id),
+					'vertical-list',
+				);
+			syncDiagramPart(gallery, part, this.reason(state, part), lists);
 		}
 		this.#renderOptions(state, target, editable);
 		const item = this.root.querySelector<RibbonCommand>('[command="ctx-container"]');

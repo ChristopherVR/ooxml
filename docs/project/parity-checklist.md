@@ -4051,9 +4051,12 @@ installed Visio 16 build is used to check that saved files open without repair.
       stops relative to a paragraph's left indent, `tp` rows above 0 (not seen in any Visio file)
       and what Visio writes for a single stop (it ignored the alignment of a one-pair row we
       injected, so the editor writes two pairs).
-- [ ] **P1** Containers and lists: containers now write `msvStructureType`, `msvSDContainer*` rows and
-      `DEPENDSON` relationships (container kind 4, member back reference kind 1), but those kinds are
-      not yet confirmed in a Visio build, and lists are not modelled (`edit-container-members.ts`).
+- [x] **P1** Insert > Container creates horizontal and vertical lists and arranges selected shapes
+      in reading order. Visio 16 reopened the saved files and reported the same members and
+      reverse links for containers (`DEPENDSON` kinds 1 and 4) and lists (2 and 5).
+      Dragging updates list order and membership, subject to locks (`edit-ordered-list.test.ts`).
+- [ ] **P1** List items retain their drop positions after dragging. Reflow them to the list's
+      spacing and alignment after changes and support imported category constraints.
 - [x] **P1** Data linking stores a data connection (`connections.xml`), the command and the primary key;
       refresh matches rows by the key column and reports shapes whose row vanished
       (`data-connections.ts`, `data-refresh.ts`). Visio does not yet refresh from the
@@ -4148,8 +4151,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       can reuse shape ID 14 even though the foreground page references its own shape 14
       (`src/core/visio/edit-master-sample.test.ts`).
 - [x] **P0** Containers do nothing after insertion: members move with the container, drops and
-      moves change membership, and it grows to fit (`edit-container-fit.ts`). Open: swimlanes, lists
-      and a native Visio check of the written relationships (see the P1 item above).
+      moves change membership, and it grows to fit (`edit-container-fit.ts`). See the list and
+      swimlane items for the supported structures.
 - [x] **P1** File > New offers Blank Drawing, Basic Flowchart, Cross-Functional Flowchart and Basic
       Organization Chart starters (`ui/templates.ts`); Visio 16 opens all three without repair.
 - [x] **P1** Cross-functional flowcharts: lanes stack and resize together, insert before/after,

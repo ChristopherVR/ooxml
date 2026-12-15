@@ -14,6 +14,7 @@ import {
 	editSizeLimit,
 	visioCalloutCommand,
 	visioContainerCommand,
+	visioContainerInsertionEdits,
 	visioContainerUpkeep,
 	visioWithContainerMembers,
 } from 'ooxml-core/visio/ui';
@@ -990,7 +991,7 @@ export class ViewerController {
 	/** Insert > Container or Callout for the selection as one edit; the new part is selected. */
 	async insertDiagramPart(
 		part:
-			| { kind: 'container'; style: VisioContainerStyle }
+			| { kind: 'container'; style: VisioContainerStyle; heading?: string }
 			| { kind: 'callout'; style: VisioCalloutStyle },
 	): Promise<void> {
 		this.#assertAlive();
@@ -1001,7 +1002,7 @@ export class ViewerController {
 		const ids = selected.map((shape) => shape.id);
 		const command =
 			part.kind === 'container'
-				? visioContainerCommand(page, ids, part.style)
+				? visioContainerCommand(page, ids, part.style, part.heading)
 				: visioCalloutCommand(page, ids, part.style);
 		if (!command)
 			throw new Error(
@@ -1009,7 +1010,9 @@ export class ViewerController {
 					? 'Select top-level shapes on this page to contain.'
 					: 'Select one two-dimensional shape for the callout.',
 			);
-		return this.#mutate('edit', snapshotEdits([command]), undefined, {
+		const edits =
+			command.type === 'insert-container' ? visioContainerInsertionEdits(page, command) : [command];
+		return this.#mutate('edit', snapshotEdits(edits), undefined, {
 			pageId: page.id,
 			shapeIds: Object.freeze([command.shapeId]),
 		});

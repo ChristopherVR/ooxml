@@ -1269,7 +1269,7 @@ async function runTransaction(
 						{
 							code: 'edit-diagram-part-approximate',
 							message:
-								'Containers record membership in Relationships formulas (DEPENDSON) and msvSDContainer rows, written from the Visio documentation and not yet confirmed against a Visio build; callouts record their target in a User row, and Visio reopens a callout as a plain shape with a glued leader connector.',
+								'Containers and lists store membership in Relationships formulas. List layout is approximate. Callouts reopen in Visio as plain shapes with a glued leader connector.',
 						},
 					]
 				: []),

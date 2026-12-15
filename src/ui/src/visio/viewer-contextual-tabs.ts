@@ -20,7 +20,11 @@ const MIRRORED = ['disabled', 'main-disabled', 'checked', 'pressed', 'title'] as
 export function selectionKind(shape: VisioShape | undefined): SelectionKind {
 	if (shape?.embeddedObject) return 'chart';
 	if (shape?.image) return 'picture';
-	if (shape?.structure?.type === 'container') return 'container';
+	if (
+		shape?.structure?.type === 'container' ||
+		(shape?.structure?.type === 'list' && shape.structure.editable)
+	)
+		return 'container';
 	return 'shape';
 }
 

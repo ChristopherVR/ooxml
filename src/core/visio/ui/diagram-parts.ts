@@ -1,4 +1,12 @@
 import type { VisioPage, VisioShape } from '../model';
+import type { VisioEdit } from '../edit-commands';
+import {
+	VISIO_LIST_SPACING,
+	VISIO_CONTAINER_HEADING,
+	VISIO_CONTAINER_MARGIN,
+} from '../edit-diagram-parts-commands';
+import { listPosition } from '../container-relationships';
+import { visioPageEditToDrawing } from './page-edit';
 import type {
 	VisioCalloutStyle,
 	VisioContainerStyle,
@@ -64,14 +72,29 @@ export function visioContainerCommand(
 	if (shapeIds.length > 1000 || new Set(shapeIds).size !== shapeIds.length) return undefined;
 	const members = shapeIds.map((id) => topLevel(page, id));
 	if (members.some((shape) => !shape || shape.hidden)) return undefined;
+	const list = style === 'vertical-list' || style === 'horizontal-list';
+	if (
+		list &&
+		members.some(
+			(shape) =>
+				!shape?.rotation || shape.kind !== 'shape' || shape.structure || shape.children.length,
+		)
+	)
+		return undefined;
 	let shapeId: string;
 	try {
 		shapeId = visioNextShapeId(page);
 	} catch {
 		return undefined;
 	}
-	// Members keep the page's stacking order, so the container goes behind the lowest one.
-	const order = new Map(page.shapes.map((shape, index) => [shape.id, index]));
+	// A list follows its reading direction. Other containers keep the page's stacking order.
+	const order = new Map(
+		page.shapes.map((shape, index) => {
+			if (!list || !shape.rotation) return [shape.id, index] as const;
+			const { pinX, pinY } = shape.rotation;
+			return [shape.id, listPosition(style === 'vertical-list' ? 2 : 0, pinX, pinY)] as const;
+		}),
+	);
 	const memberIds = [...shapeIds].sort((a, b) => order.get(a)! - order.get(b)!);
 	return {
 		type: 'insert-container',
@@ -90,6 +113,62 @@ export function visioContainerCommand(
 					}),
 				}),
 	};
+}
+
+/** Insert a list around evenly spaced shapes. Plan ordinary move commands so the same locks,
+ * connector updates, scale and undo transaction apply as when the shapes move individually. */
+export function visioContainerInsertionEdits(
+	page: VisioPage,
+	command: VisioInsertContainerEdit,
+): VisioEdit[] {
+	const vertical = command.style === 'vertical-list';
+	if ((!vertical && command.style !== 'horizontal-list') || !command.memberIds.length)
+		return [command];
+	const scale = page.drawingToPageScale ?? 1;
+	const gap = VISIO_LIST_SPACING * scale;
+	const members = command.memberIds.map((id) => {
+		const shape = topLevel(page, id);
+		if (!shape?.rotation) throw new Error('A list item must have a position on the current page.');
+		const bounds = visioShapePageBounds(shape);
+		return { shape, bounds, width: bounds.maxX - bounds.minX, height: bounds.maxY - bounds.minY };
+	});
+	const span = (sizes: number[]) => sizes.reduce((a, b) => a + b, 0) + (sizes.length - 1) * gap;
+	const widths = members.map((m) => m.width),
+		heights = members.map((m) => m.height);
+	const width = vertical ? Math.max(...widths) : span(widths);
+	const height = vertical ? span(heights) : Math.max(...heights);
+	const margin = VISIO_CONTAINER_MARGIN * scale;
+	const left = clamp(
+		Math.min(...members.map((m) => m.bounds.minX)),
+		margin,
+		page.width - width - margin,
+	);
+	const bottom = clamp(
+		Math.max(...members.map((m) => m.bounds.maxY)) - height,
+		margin,
+		page.height - height - margin - VISIO_CONTAINER_HEADING * scale,
+	);
+	let offset = 0;
+	const moves: VisioEdit[] = [];
+	for (const member of members) {
+		const { shape, bounds } = member;
+		const x = left + (vertical ? width / 2 : offset + member.width / 2);
+		const y = bottom + (vertical ? height - offset - member.height / 2 : height / 2);
+		offset += (vertical ? member.height : member.width) + gap;
+		const dx = x - (bounds.minX + bounds.maxX) / 2,
+			dy = y - (bounds.minY + bounds.maxY) / 2;
+		if (Math.abs(dx) + Math.abs(dy) < 1e-9) continue;
+		moves.push(
+			visioPageEditToDrawing(page, {
+				type: 'move-shape',
+				pageId: page.id,
+				shapeId: shape.id,
+				x: shape.rotation!.pinX + dx,
+				y: shape.rotation!.pinY + dy,
+			}),
+		);
+	}
+	return [...moves, command];
 }
 
 /**
@@ -171,7 +250,14 @@ export function visioContainerUpkeep(
 	page: VisioPage,
 	edits: readonly { type: string; pageId?: string; shapeId?: string }[],
 ): VisioReconcileContainersEdit | undefined {
-	if (!page.shapes.some((shape) => shape.structure?.type === 'container')) return undefined;
+	if (
+		!page.shapes.some(
+			(shape) =>
+				shape.structure?.type === 'container' ||
+				(shape.structure?.type === 'list' && shape.structure.editable),
+		)
+	)
+		return undefined;
 	const shapeIds = new Set<string>();
 	for (const edit of edits)
 		if (PLACING_EDITS.has(edit.type) && edit.pageId === page.id && edit.shapeId)

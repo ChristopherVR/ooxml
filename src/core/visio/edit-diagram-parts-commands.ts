@@ -7,6 +7,8 @@ import {
 
 /** Space between the members' bounds and the container frame, in inches. */
 export const VISIO_CONTAINER_MARGIN = 0.25;
+/** Spacing of an ordinary horizontal or vertical list, in drawing inches. */
+export const VISIO_LIST_SPACING = 0.25;
 /** Height of the container's heading band, in inches. */
 export const VISIO_CONTAINER_HEADING = 0.35;
 /** Non-native User rows that record membership; Visio keeps it in Relationships formulas. */
@@ -19,7 +21,14 @@ export const VISIO_CALLOUT_TARGET_ROW = 'ooxmlCalloutTarget';
 export const VISIO_CALLOUT_LEADER_ROW = 'ooxmlCalloutLeader';
 
 /** Insert > Container styles: the frame look, heading band and fill of the new container. */
-export const VISIO_CONTAINER_STYLES = ['classic', 'plain', 'banner', 'dashed'] as const;
+export const VISIO_CONTAINER_STYLES = [
+	'classic',
+	'plain',
+	'banner',
+	'dashed',
+	'horizontal-list',
+	'vertical-list',
+] as const;
 export type VisioContainerStyle = (typeof VISIO_CONTAINER_STYLES)[number];
 /** Insert > Callout styles: the outline of the callout's text box. */
 export const VISIO_CALLOUT_STYLES = ['rectangle', 'rounded', 'oval', 'text'] as const;
@@ -35,6 +44,7 @@ export interface VisioPartBox {
 /**
  * Insert a container sized around top-level members (with a margin and a heading band), behind
  * the lowest of them. With no members it is placed at `box`. Members stay ordinary page shapes.
+ * List styles store memberIds in list order. The command preserves the supplied positions.
  */
 export interface VisioInsertContainerEdit {
 	type: 'insert-container';

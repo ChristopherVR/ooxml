@@ -40,6 +40,8 @@ it('offers container and callout galleries that follow the selection', async () 
 		'Plain',
 		'Banner',
 		'Dashed',
+		'Horizontal list',
+		'Vertical list',
 	]);
 	// Nothing selected: an empty container is allowed; a callout needs a target.
 	expect(container.hasAttribute('disabled')).toBe(false);
@@ -52,6 +54,33 @@ it('offers container and callout galleries that follow the selection', async () 
 	expect(gallery(view, 'callout').hasAttribute('disabled')).toBe(false);
 	view.dispose();
 	view.controller.destroy();
+});
+
+it('arranges a vertical list and undoes the list and moves together', async () => {
+	const view = await setup();
+	try {
+		select(view, ['2', '3']);
+		const before = page(view).shapes.map((s) => s.rotation);
+		pick(view, 'container', 'vertical-list');
+		await view.done();
+		expect(page(view).shapes[1]!.structure).toMatchObject({
+			type: 'list',
+			direction: 2,
+			memberIds: ['3', '2'],
+		});
+		expect(
+			gallery(view, 'container').state!.sections[0]!.items.map((item) => item.id),
+		).not.toContain('vertical-list');
+		expect(page(view).shapes[2]!.rotation!.pinX).toBe(page(view).shapes[3]!.rotation!.pinX);
+		expect(page(view).shapes[3]!.rotation!.pinY - page(view).shapes[2]!.rotation!.pinY).toBe(1.25);
+		await view.controller.undo();
+		expect(page(view).shapes.map((s) => s.rotation)).toEqual(before);
+		await view.controller.redo();
+		expect(page(view).shapes[1]!.structure).toMatchObject({ type: 'list', memberIds: ['3', '2'] });
+	} finally {
+		view.dispose();
+		view.controller.destroy();
+	}
 });
 
 it('wraps the selection in a container behind it, moves it with its members, one undo', async () => {

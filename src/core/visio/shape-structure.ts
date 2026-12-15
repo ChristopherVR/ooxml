@@ -12,6 +12,7 @@ import {
 	VISIO_RELATIONSHIP_MEMBERS,
 	VISIO_RELATIONSHIP_MEMBER_OF,
 	dependsOn,
+	editableList,
 	relationTerms,
 	sheetIdList,
 } from './container-relationships';
@@ -98,9 +99,9 @@ function swimlaneRole(
 
 /**
  * Read a resolved sheet's User.msvStructureType. Members come from Visio's Relationships cell
- * (DEPENDSON 4 on a container, 6 for a callout's target), read as text only: the formulas are
+ * (DEPENDSON 1 on a container, 2 on a list), read as text only: the formulas are
  * never run. The editor's older private User row is still read first, for files it saved before
- * it wrote Relationships. Lists and other structures are not modelled.
+ * it wrote Relationships.
  */
 export function visioShapeStructure(sheet: Sheet): VisioShapeStructure | undefined {
 	const rows = new Map(
@@ -120,11 +121,15 @@ export function visioShapeStructure(sheet: Sheet): VisioShapeStructure | undefin
 	}
 	if (type === 'list') {
 		const required = unquote(rows.get('msvSDListRequiredCategories'));
+		const editable = editableList((name) => unquote(rows.get(name)));
+		const options = editable ? containerOptions(rows) : undefined;
 		const direction = Number(unquote(rows.get('msvSDListDirection')));
 		return {
 			type,
 			memberIds: [...new Set(dependsOn(relationships, VISIO_RELATIONSHIP_LIST_MEMBERS))],
 			direction: Number.isInteger(direction) ? direction : 0,
+			...(editable ? { editable: true } : {}),
+			...(options ? { options } : {}),
 			...(required === 'Swimlane' ? { kind: 'swimlane' as const } : {}),
 			...(required === 'Swimlane' && unquote(rows.get('visRotateLabel')) !== undefined
 				? { rotateLabels: unquote(rows.get('visRotateLabel')) !== '0' }

@@ -452,14 +452,17 @@ export type VisioShapeStructure =
 			options?: VisioContainerOptions;
 	  }
 	/**
-	 * A Visio list (User.msvStructureType = List), in member order: a cross-functional flowchart's
-	 * Swimlane List or Phase List. `direction` is User.msvSDListDirection (0 left to right, 1 right
+	 * A Visio list in member order, including a cross-functional flowchart's Swimlane List or
+	 * Phase List. `direction` is User.msvSDListDirection (0 left to right, 1 right
 	 * to left, 2 top to bottom, 3 bottom to top).
 	 */
 	| {
 			type: 'list';
 			memberIds: string[];
 			direction: number;
+			options?: VisioContainerOptions;
+			/** Ordinary list whose membership and container options can be edited. */
+			editable?: boolean;
 			kind?: 'swimlane' | 'phase';
 			/** A Swimlane List's Rotate Lane Labels flag (User.visRotateLabel), when it has one. */
 			rotateLabels?: boolean;

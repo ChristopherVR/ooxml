@@ -1,5 +1,23 @@
 # Visio capability ledger
 
+## Ordered lists
+
+Insert > Container offers Horizontal list and Vertical list for ordinary top-level shapes.
+It sorts the selection along the list axis, centres the items across the axis and adds
+quarter-inch gaps. The moves and the new frame form a single undo step. A list moves with
+its members. Dropping a shape in or out updates the ordered relationships and the reverse
+links. Lock Container prevents membership changes. Free dragging still leaves items where
+they were dropped. Category-restricted lists and swimlane or phase lists stay outside the
+ordinary list editor.
+
+Visio 16 opened the three-rectangle examples in `edit-ordered-list.test.ts`.
+`ContainerProperties.GetListMembers()` reported 1, 2, 3 for direction 0 and 3, 2, 1 for
+direction 2. Both had `User.msvSDListSpacing` of 0.25 in and `MemberOfContainers` of 4 on
+each item. Their `Relationships` used `DEPENDSON` kind 2 on the list and 5 on each item.
+For the same shapes in a plain container, `GetMemberShapes` returned 1, 2, 3 and Visio
+reported kinds 1 and 4 respectively. The gallery, undo, redo and file reopen are covered
+by `e2e/visio/diagram-parts.spec.ts`.
+
 ## Legacy VSD plain text paragraph boundaries
 
 Native Visio saves a structural line feed at the end of nonempty binary shape
