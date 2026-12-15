@@ -1,6 +1,26 @@
-import type { PptxChartHistogramOptions, XmlObject } from '../types';
+import { computeHistogramBins, aggregateByCategory } from '../../../chart/histogram-binning';
+import { paretoCumulative, paretoOrder } from '../../../chart/pareto';
+import type { PptxChartHistogramOptions, PptxChartSeries, XmlObject } from '../types';
 import type { XmlLookupLike } from './chart-cx-parser';
 import { hasLocalName } from './chart-xml-presence';
+
+/** PowerPoint's owned Pareto line has no cache. Raw observations must be binned
+ * before calculating the cumulative share. Named frequency rows already count bars. */
+export function ownedParetoPercentages(
+	owner: PptxChartSeries,
+	categories: readonly string[],
+): number[] {
+	const options = owner.histogramOptions;
+	const values = owner.values.map((value) => (Number.isFinite(value) ? value : 0));
+	const frequencies =
+		options?.aggregateByCategory && categories.length
+			? aggregateByCategory(values, categories).map((bin) => bin.value)
+			: !categories.length && options && !options.aggregateByCategory
+				? computeHistogramBins(values, options).map((bin) => bin.value)
+				: values;
+	const ordered = paretoOrder(frequencies).map((i) => frequencies[i]!);
+	return paretoCumulative(ordered).map((share) => Math.round(share * 10000) / 100);
+}
 
 function parseDoubleOrAutomatic(value: unknown): number | 'auto' | undefined {
 	if (value === 'auto') {

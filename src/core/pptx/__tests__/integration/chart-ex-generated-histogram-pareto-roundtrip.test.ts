@@ -108,7 +108,7 @@ describe('generated chartEx histogram and Pareto package', () => {
 	 * `pptx-viewer-shared`'s `chart-ex-insert-defaults.ts` and
 	 * `chart-editor-options.ts`, and docs/guide/limitations.md's ChartEx row)
 	 * builds exactly this shape: `chartType: 'histogram'` with raw observations
-	 * on the first series (no explicit binning column/size, matching the
+	 * on the first series (five bins, matching the
 	 * insert-time default) and a `pareto`-layout cumulative-percent series.
 	 * Verifies core serializes it as `clusteredColumn` + `paretoLine`, the two
 	 * layoutIds the doc says a Pareto chart is modeled as, independent of
@@ -130,7 +130,7 @@ describe('generated chartEx histogram and Pareto package', () => {
 							},
 							{
 								name: 'Cumulative %',
-								values: [45.16, 70.97, 87.1, 96.77, 100],
+								values: [53.85, 69.23, 84.62, 92.31, 100],
 								histogramOptions: { layout: 'pareto' },
 							},
 						],
@@ -153,5 +153,7 @@ describe('generated chartEx histogram and Pareto package', () => {
 		expect(chart.chartData?.series).toHaveLength(2);
 		expect(chart.chartData?.series[0].histogramOptions?.layout).toBe('histogram');
 		expect(chart.chartData?.series[1].histogramOptions?.layout).toBe('pareto');
+		// Thirteen observations produce five descending bin counts [7, 2, 2, 1, 1].
+		expect(chart.chartData?.series[1].values).toEqual([53.85, 69.23, 84.62, 92.31, 100]);
 	});
 });

@@ -3334,11 +3334,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] The PowerPoint SDK reads and edits the native title-slide footer preference through
       `PptxHeaderFooter.showOnTitleSlide`. It leaves existing slide placeholders and master
       text in place, as PowerPoint 16 does when setting the preference. No dialog is added.
-- [ ] **P1** Chart save is not native-certified for every fresh template. New ChartEx parts now
-      carry the chart style and colour style parts Office requires (without them Word and PowerPoint
-      refuse the file): a fresh PowerPoint deck, Word document and Excel workbook with one chart of
-      each of the eight families open in Office 16 and keep every family and value on Office's own
-      re-save (`src/core/scripts/chartex-acceptance.ps1`, 2026-11-16).
+- [x] **P1** Desktop PowerPoint 16 opened and saved all 35 fresh chart cases on each of the
+      SDK's 11 built-in layouts. The 385 charts kept their types, titles, categories or X values,
+      series names and values on reload. Run `src/ui/scripts/pptx-chart-templates.ps1` to check
+      the 22 Insert Chart choices and 13 additional SDK cases, including combination, stock,
+      split pie and 3-D charts. The three-product ChartEx check remains in
+      `src/core/scripts/chartex-acceptance.ps1`.
 - [ ] **P2** PowerPoint chart edits still saved only by the object-tree writers
       (`chart-neutral-save-plan.ts` leaves them unclaimed): cleared group subtype settings those
       writers keep, a cleared series number format, a category edit made in the same save as a

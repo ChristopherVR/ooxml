@@ -230,7 +230,10 @@ export function createDefaultChartElement(
 		{
 			categories: hostData
 				? [...hostData.categories]
-				: (chartExData?.categories ?? [...DEFAULT_CATEGORIES]),
+				: (chartExData?.categories ??
+					(chartType === 'scatter'
+						? DEFAULT_SERIES_VALUES.map((_, index) => String(index + 1))
+						: [...DEFAULT_CATEGORIES])),
 			series: hostData
 				? hostData.series.map((s) => ({ name: s.name, values: [...s.values] }))
 				: (chartExData?.series ?? [{ name: 'Series 1', values: [...DEFAULT_SERIES_VALUES] }]),

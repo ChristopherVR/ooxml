@@ -47,6 +47,9 @@ describe('insert-chart', () => {
 		expect(bar?.barDirection).toBe('bar');
 	});
 
+	it('uses the numeric X positions Office stores for a new scatter chart', () => {
+		expect(createDefaultChartElement('scatter').chartData?.categories).toEqual(['1', '2', '3']);
+	});
 	it('defaults to the column entry over the bar chart family', () => {
 		expect(DEFAULT_INSERT_CHART_KIND).toBe('column');
 		expect(DEFAULT_INSERT_CHART_TYPE).toBe('bar');

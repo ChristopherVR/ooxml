@@ -15,12 +15,11 @@ import type { XmlObject, PptxChartData, PptxChartSeries } from '../types';
 import { parseCxAxes, resolveCxTitleText } from './chart-cx-axis-parser';
 import { parseCxBoxWhiskerOptions } from './chart-cx-box-whisker';
 import { parseCxDataLabels } from './chart-cx-data-labels';
-import { parseCxHistogramOptions } from './chart-cx-histogram';
+import { ownedParetoPercentages, parseCxHistogramOptions } from './chart-cx-histogram';
 import { parseCxRegionMapOptions } from './chart-cx-region-map';
 import { extractCxSeriesColor } from './chart-cx-series-color';
 import { parseCxTreemapOptions } from './chart-cx-treemap';
 import { parseCxWaterfallOptions } from './chart-cx-waterfall';
-import { paretoCumulative, paretoOrder } from '../../../chart/pareto';
 
 /** Minimal xml-lookup interface needed by the cx: parser. */
 export interface XmlLookupLike {
@@ -186,9 +185,7 @@ export function parseCxChartSeries(
 		if (!line || !source || String(ser['@_layoutId']) !== 'paretoLine') return;
 		if (xmlLookup.getChildByLocalName(ser, 'dataId') || xmlLookup.getChildByLocalName(ser, 'data'))
 			return;
-		const values = source.values.map((value) => (Number.isFinite(value) ? value : 0));
-		const ordered = paretoOrder(values).map((i) => values[i]!);
-		line.values = paretoCumulative(ordered).map((share) => Math.round(share * 10000) / 100);
+		line.values = ownedParetoPercentages(source, categories);
 		if (!xmlLookup.getChildByLocalName(ser, 'tx')) line.name = 'Cumulative %';
 	});
 
