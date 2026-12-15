@@ -169,7 +169,7 @@ function property(row: Row, budget: VisioMetadataBudget, report: Report): VisioS
 		if (type === 0 || type === 1 || type === 4) value = budget.retain(rawValue);
 		else if (type === 3) value = booleanValue(rawValue);
 		else if (type === 5) value = numeric(rawValue) ?? visioIsoDateSerial(rawValue);
-		else if (valueKind !== 'unparsed') value = numeric(rawValue);
+		else if (type >= 0) value = numeric(rawValue);
 	}
 	if (value === undefined) {
 		valueKind = 'unparsed';

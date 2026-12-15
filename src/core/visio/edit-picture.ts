@@ -112,7 +112,7 @@ export async function editVsdxPicture(
 	let image: Uint8Array;
 	try {
 		info = inspectPictureInput(edit.image);
-		image = 'svg' in info ? svgPictureBytes(info.svg) : edit.image;
+		image = info.mimeType === 'image/svg+xml' ? svgPictureBytes(info.svg) : edit.image;
 	} catch (error) {
 		if (error instanceof RasterImageError) fail('INVALID_PICTURE', error.message);
 		throw error;

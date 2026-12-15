@@ -77,10 +77,9 @@ export function paintPictureFrame(
 	const doc = node.ownerDocument;
 	const style = pictureStyleMarkup(picture, box, scale, theme);
 	if (style) {
-		const svg = svgNode(
-			doc,
-			`<svg width="${box.w}" height="${box.h}" style="overflow:visible" aria-hidden="true">${style}</svg>`,
-		);
+		const svg = svgNode(doc, `<svg style="overflow:visible" aria-hidden="true">${style}</svg>`);
+		svg.setAttribute('width', String(Number.isFinite(box.w) ? box.w : 0));
+		svg.setAttribute('height', String(Number.isFinite(box.h) ? box.h : 0));
 		node.append(svg);
 		return svg.querySelector<SVGElement>('[data-picture-art]')!;
 	}
