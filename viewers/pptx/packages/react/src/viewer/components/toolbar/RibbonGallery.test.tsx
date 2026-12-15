@@ -9,7 +9,7 @@ import { CONTEXTUAL_TAB_GROUPS, ribbonTab } from 'ooxml-ui/pptx';
  * path: shared apply result in, element patch merged through the viewer's
  * `updateElementById` out.
  */
-import type { PptxElement } from 'pptx-viewer-core';
+import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import React, { act, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -237,6 +237,45 @@ function toolbarProps(overrides: Partial<ToolbarProps>): ToolbarProps {
 }
 
 describe('contextual ribbon tabs', () => {
+	it('applies one width to both selected shapes', async () => {
+		const first = shape();
+		const second = { ...first, id: 's2', width: 150 };
+		let slides: PptxSlide[] = [
+			{ id: 'slide', rId: 'rId1', slideNumber: 1, elements: [first, second] },
+		];
+		const updateSlides = vi.fn((update: (slides: PptxSlide[]) => PptxSlide[]) => {
+			slides = update(slides);
+		});
+		const props = toolbarProps({
+			selectedElement: first,
+			toolbarSection: 'home',
+			picture: {
+				element: first,
+				slideIndex: 0,
+				selectedIds: ['s1', 's2'],
+				slides,
+				updateSlides,
+				editable: true,
+				patch: vi.fn(),
+			},
+		});
+		act(() => root.render(<Toolbar {...props} />));
+		click(ribbonTab(container, '[data-ribbon-contextual-tab="shapeFormat"]') ?? null);
+		const width = await vi.waitFor(() => {
+			const field = container.querySelector<HTMLInputElement>(
+				'[data-ribbon-control="shapeFormat.size.width"] input',
+			);
+			expect(field?.disabled).toBe(false);
+			return field!;
+		});
+		expect(width.value).toBe('');
+		width.value = '205';
+		width.dispatchEvent(new Event('change'));
+
+		expect(updateSlides).toHaveBeenCalledOnce();
+		expect(slides[0]?.elements.map((shape) => shape.width)).toEqual([205, 205]);
+	});
+
 	it('shows Shape Format for a shape and falls back to Home on deselect', () => {
 		const sections: string[] = [];
 		function Harness({ selectedElement }: { selectedElement: PptxElement | null }) {

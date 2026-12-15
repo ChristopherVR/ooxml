@@ -120,6 +120,40 @@ async function enterCropMode(page: Page): Promise<void> {
 	await expect(cropOverlay(page)).toBeVisible();
 }
 
+test('Shape Format sets both widths in one undo step and saves both heights', async ({
+	page,
+}, info) => {
+	await openDeck(page);
+	await selectBothShapes(page);
+	await ribbonTab(page, 'Shape Format').click();
+	const width = page.locator('[data-ribbon-control="shapeFormat.size.width"] input');
+	const height = page.locator('[data-ribbon-control="shapeFormat.size.height"] input');
+	const a = elementWithText(page, 'Merge A');
+	const b = elementWithText(page, 'Merge B');
+	await expect(width).toBeEnabled();
+	await expect(width).toHaveValue('260');
+	await width.fill('210');
+	await width.press('Tab');
+	for (const shape of [a, b]) await expect(shape).toHaveCSS('width', '210px');
+	await pressShortcut(page, 'Control+z');
+	for (const shape of [a, b]) await expect(shape).toHaveCSS('width', '260px');
+	await pressShortcut(page, 'Control+y');
+	for (const shape of [a, b]) await expect(shape).toHaveCSS('width', '210px');
+	await selectBothShapes(page);
+	await ribbonTab(page, 'Shape Format').click();
+	await height.fill('140');
+	await height.press('Tab');
+	for (const shape of [a, b]) await expect(shape).toHaveCSS('height', '140px');
+	const file = info.outputPath('two-shapes.pptx');
+	await (await savePptxViaBackstage(page)).saveAs(file);
+	await loadDeck(page, file);
+	for (const shape of [a, b]) {
+		await expect(shape).toHaveCSS('width', '210px');
+		await expect(shape).toHaveCSS('height', '140px');
+	}
+	await expect(picture(page)).toHaveCSS('width', '400px');
+});
+
 test.describe('Merge Shapes', () => {
 	test('Union from the ribbon makes one red freeform that saves as a:custGeom and undoes in one step', async ({
 		page,

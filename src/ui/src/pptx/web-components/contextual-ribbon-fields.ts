@@ -44,7 +44,7 @@ export function ribbonFields(context: ContextualControls) {
 	const number = (
 		name: string,
 		label: string,
-		value: number,
+		value: number | undefined,
 		min: number,
 		max: number,
 		step: number | 'any',
@@ -64,7 +64,7 @@ export function ribbonFields(context: ContextualControls) {
 				min=${min}
 				max=${max}
 				step=${step}
-				.value=${String(Number.isFinite(value) ? Number(value.toFixed(3)) : 0)}
+				.value=${value === undefined ? '' : String(Number.isFinite(value) ? Number(value.toFixed(3)) : 0)}
 				?disabled=${!available || Boolean(reason)}
 				@change=${(event: Event) => {
 					const input = event.currentTarget as HTMLInputElement;

@@ -2255,6 +2255,7 @@ const ribbonProps = computed(() => ({
 	onPatchElement: ops.updateElement,
 	picture: {
 		element: selectedElements.value[0] ?? null,
+		slideIndex: activeSlideIndex.value,
 		selectedIds: selectedElements.value.map((element) => element.id),
 		editable: canEditEffective.value,
 		slides: slides.value,

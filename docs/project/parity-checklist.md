@@ -234,8 +234,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       an Excel 16 export. Chromium pixel tests cover all six bindings in
       `e2e/xlsx/picture-styles.spec.ts`. The 28 styles round-trip in
       `src/core/xlsx/edit/drawing-styles.test.ts`.
-- [ ] **P1** Picture Format and Shape Format contextual tabs are partial in Word Picture Format (Wrap Text, Crop and Format only; Arrange is shared with Shape Format)
-      and in PowerPoint Shape Format (Arrange, single-shape Height/Width and the Alt Text pane launcher are done; multi-selection resize is open).
+- [ ] **P1** Word Picture Format has Wrap Text, Crop and Format. Arrange is shared with Shape Format.
+- [x] **P1** PowerPoint Shape Format resizes selected shapes and text boxes in one undo step.
+      Width and Height keep each position and respect each aspect lock, as measured with
+      PowerPoint 16 `ShapeRange`. All five bindings save and reopen the result
+      (`e2e/pptx/merge-shapes-crop.spec.ts`, `shape-dimensions.test.ts`).
 - [x] **P1** Shared chart Format pane analysis: several trendlines per series (a section each, Add
       trendline) and custom error-bar sources as values or a range (`chart/edit/error-bar-source.ts`;
       Excel reads its workbook, Word and Visio only cells the chart caches). Stacked groups move

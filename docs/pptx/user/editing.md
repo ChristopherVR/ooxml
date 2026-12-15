@@ -33,6 +33,11 @@ With an element selected:
 - **Rotate** - drag the rotation handle above the element. Hold **Shift** while rotating to snap to 15 degree steps.
 - **Adjust shape** - some shapes show an extra adjust handle that changes their geometry (for example an arrow's head size).
 
+To give several shapes or text boxes the same size, select them together and enter a **Width**
+or **Height** in **Shape Format > Size**. A blank field means the selected objects have different
+values. The change keeps each object in place and respects its aspect ratio lock. Use **Undo**
+once to reverse a change for the entire selection.
+
 ![Dragging and resizing elements](/user-guide/editing-drag-resize.gif)
 
 For exact placement, open the inspector's **Properties** tab. The **Element** card has **X**, **Y**, **W**, and **H** fields, plus a lock toggle that protects the element from accidental drags.

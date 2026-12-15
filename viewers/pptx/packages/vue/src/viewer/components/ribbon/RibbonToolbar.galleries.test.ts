@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { isRibbonControlId, isRibbonGroupId, ribbonTab, TOOLBAR_TABS } from 'ooxml-ui/pptx';
-import type { PptxElement } from 'pptx-viewer-core';
+import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createRibbonPropsFixture } from './ribbon-props-fixture';
@@ -36,6 +36,53 @@ function attrValues(wrapper: VueWrapper, attr: string): string[] {
 }
 
 describe('ribbonToolbar contextual tabs', () => {
+	it('applies one width to both selected shapes', async () => {
+		const first = shape();
+		const second = { ...first, id: 's2', width: 150 };
+		let slides: PptxSlide[] = [
+			{ id: 'slide', rId: 'rId1', slideNumber: 1, elements: [first, second] },
+		];
+		const updateSlides = vi.fn((update: (slides: PptxSlide[]) => PptxSlide[]) => {
+			slides = update(slides);
+		});
+		const props = createRibbonPropsFixture({
+			selectedElement: first,
+			toolbarSection: 'shapeFormat',
+		});
+		const wrapper = mount(RibbonToolbar, {
+			props: {
+				...props,
+				picture: {
+					element: first,
+					slideIndex: 0,
+					selectedIds: ['s1', 's2'],
+					slides,
+					updateSlides,
+					editable: true,
+					patch: vi.fn(),
+				},
+			},
+			attachTo: document.body,
+		});
+		try {
+			const width = await vi.waitFor(() => {
+				const field = wrapper.element.querySelector<HTMLInputElement>(
+					'[data-ribbon-control="shapeFormat.size.width"] input',
+				);
+				expect(field?.disabled).toBe(false);
+				return field!;
+			});
+			expect(width.value).toBe('');
+			width.value = '205';
+			width.dispatchEvent(new Event('change'));
+
+			expect(updateSlides).toHaveBeenCalledOnce();
+			expect(slides[0]?.elements.map((shape) => shape.width)).toEqual([205, 205]);
+		} finally {
+			wrapper.unmount();
+		}
+	});
+
 	it('shows Shape Format for a shape selection and falls back to Home without one', async () => {
 		const onSetToolbarSection = vi.fn();
 		const wrapper = mountRibbon({ selectedElement: shape(), onSetToolbarSection });

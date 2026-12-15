@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
-import type { MediaPptxElement } from 'ooxml-core/pptx';
+import type { MediaPptxElement, PptxElement, PptxSlide } from 'ooxml-core/pptx';
 import './contextual-ribbon-controls';
 import { registerPptxWebControls } from './index';
 
@@ -250,6 +250,62 @@ it.each([
 	inputDimension(width, '320');
 	inputDimension(height, '180');
 	expect(patch).not.toHaveBeenCalled();
+});
+
+it('shows mixed dimensions as blank and changes only the current slide in one transaction', async () => {
+	const strip = document.createElement('pptx-ui-contextual-ribbon');
+	strip.group = 'shapeFormat.size';
+	const first: PptxElement = { id: 'a', type: 'shape', x: 42, y: 50, width: 100, height: 80 };
+	const second: PptxElement = {
+		...first,
+		id: 'b',
+		x: 200,
+		width: 160,
+		locks: { noChangeAspect: true },
+	};
+	const slides: PptxSlide[] = ['old', 'active'].map((id, i) => ({
+		id,
+		rId: id,
+		slideNumber: i + 1,
+		elements: [first, second],
+	}));
+	const patch = vi.fn();
+	const updateSlides = vi.fn<(fn: (s: PptxSlide[]) => PptxSlide[]) => void>();
+	strip.state = {
+		element: first,
+		selectedIds: ['a', 'b'],
+		slideIndex: 1,
+		slides,
+		editable: true,
+		translate: (key) => key,
+		patch,
+		updateSlides,
+	};
+	document.body.append(strip);
+	await vi.waitFor(() => expect(strip.querySelectorAll('input')).toHaveLength(2));
+	const [height, width] = strip.querySelectorAll('input');
+	expect(height!.value).toBe('80');
+	expect(width!.value).toBe('');
+	inputDimension(height!, '80');
+	inputDimension(width!, '');
+	expect(updateSlides).not.toHaveBeenCalled();
+	inputDimension(width!, '240');
+	expect(patch).not.toHaveBeenCalled();
+	expect(updateSlides).toHaveBeenCalledOnce();
+	const commit = updateSlides.mock.calls[0]![0];
+	const resized = commit(slides);
+	expect(resized[0]).toBe(slides[0]);
+	expect(resized[1]?.elements).toEqual([
+		{ ...first, width: 240 },
+		{ ...second, width: 240, height: 120 },
+	]);
+	const locked = [
+		slides[0]!,
+		{ ...slides[1]!, elements: [first, { ...second, locks: { noResize: true } }] },
+	];
+	expect(commit(locked)).toBe(locked);
+	const moved = slides.toReversed();
+	expect(commit(moved)).toBe(moved);
 });
 
 it('opens the shape description without editing it and disables ambiguous or read-only selections', async () => {

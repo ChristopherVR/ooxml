@@ -11,6 +11,7 @@
  */
 
 import type { PptxElement } from 'ooxml-core/pptx';
+import { canInteractWithElement } from './element-locks';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -121,6 +122,68 @@ export function resizeElement(
 	const w = Math.max(MIN_ELEMENT_SIZE, width);
 	const h = Math.max(MIN_ELEMENT_SIZE, height);
 	return mapById(elements, id, (el) => mergeElement(el, { width: w, height: h }));
+}
+
+/**
+ * Shape Format sets one dimension on every shape in the selection. Each shape keeps
+ * its position and its own locked aspect ratio. A missing or locked member disables
+ * the whole edit, so the caller can apply the returned patches as one undo step.
+ */
+export function shapeSelectionDimension(
+	elements: readonly PptxElement[],
+	ids: readonly string[],
+	axis: 'height' | 'width',
+	maxSize: number,
+) {
+	const selected = new Set(ids);
+	if (!selected.size || selected.size !== ids.length) return undefined;
+	const other = axis === 'height' ? 'width' : 'height';
+	let min = MIN_ELEMENT_SIZE;
+	let max = maxSize;
+	const targets = new Map<string, { size: number; scale?: number }>();
+	for (const shape of elements) {
+		if (!selected.has(shape.id)) continue;
+		if (
+			targets.has(shape.id) ||
+			(shape.type !== 'shape' && shape.type !== 'text') ||
+			!canInteractWithElement(shape, 'resize')
+		)
+			return undefined;
+
+		const size = shape[axis];
+		if (canInteractWithElement(shape, 'changeAspect')) {
+			targets.set(shape.id, { size });
+		} else {
+			if (!(size > 0 && shape[other] > 0)) return undefined;
+			const scale = shape[other] / size;
+			if (!(scale > 0 && Number.isFinite(scale))) return undefined;
+			min = Math.max(min, MIN_ELEMENT_SIZE / scale);
+			max = Math.min(max, maxSize / scale);
+			targets.set(shape.id, { size, scale });
+		}
+	}
+	if (targets.size !== selected.size || !(min <= max)) return undefined;
+
+	// The field is empty for a mixed dimension, even when the other dimension is common.
+	const first = targets.get(ids[0]!)!.size;
+	const value = [...targets.values()].every((target) => target.size === first) ? first : undefined;
+	return {
+		min,
+		max,
+		value,
+		patches(next: number) {
+			const changes = new Map<string, Partial<Pick<PptxElement, 'width' | 'height'>>>();
+			if (!Number.isFinite(next) || next < min || next > max) return changes;
+			for (const [id, { size, scale }] of targets) {
+				if (size === next) continue;
+				changes.set(
+					id,
+					scale === undefined ? { [axis]: next } : { [axis]: next, [other]: next * scale },
+				);
+			}
+			return changes;
+		},
+	};
 }
 
 /**

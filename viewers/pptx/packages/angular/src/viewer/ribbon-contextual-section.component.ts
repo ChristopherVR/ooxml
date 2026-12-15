@@ -122,6 +122,7 @@ export class RibbonContextualSectionComponent {
 		return {
 			element: this.selectedElement(),
 			selectedIds: this.editor.selectedIds(),
+			slideIndex,
 			editable: this.canEdit(),
 			translate: ngxTranslate(this.translation),
 			slides: this.editor.slides(),

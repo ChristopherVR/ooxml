@@ -5,7 +5,7 @@ import {
 	ribbonTab,
 	ribbonTabButtons,
 } from 'ooxml-ui/pptx';
-import type { PptxElement } from 'pptx-viewer-core';
+import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../../../i18n';
@@ -174,6 +174,38 @@ describe('ribbon contextual tabs (vanilla)', () => {
 				'[data-ribbon-group="pictureFormat.arrange"] [data-ribbon-control="home.arrange.bringForward"]',
 			),
 		).not.toBeNull();
+	});
+
+	it('applies one width to both selected shapes', async () => {
+		const first = shape();
+		const second = { ...first, id: 's2', width: 150 };
+		let slides: PptxSlide[] = [
+			{ id: 'slide', rId: 'rId1', slideNumber: 1, elements: [first, second] },
+		];
+		const updateSlides = vi.fn((update: (slides: PptxSlide[]) => PptxSlide[]) => {
+			slides = update(slides);
+		});
+		const ribbon = mount();
+		ribbon.updateSelection(first, {
+			...selection(first),
+			picture: { slides, slideIndex: 0, selectedIds: ['s1', 's2'], updateSlides },
+		});
+		ribbonTab(ribbon.el, '[data-ribbon-contextual-tab="shapeFormat"]')!.click();
+		const width = await vi.waitFor(() => {
+			const field = visiblePane(ribbon.el)!.querySelector<HTMLInputElement>(
+				'[data-ribbon-control="shapeFormat.size.width"] input',
+			);
+			expect(field?.disabled).toBe(false);
+			return field!;
+		});
+		expect(width.value).toBe('');
+		width.value = '205';
+		width.dispatchEvent(new Event('change'));
+
+		expect(updateSlides).toHaveBeenCalledOnce();
+		expect(slides[0]?.elements.map((shape) => shape.width)).toEqual([205, 205]);
+		ribbon.destroy();
+		ribbon.el.remove();
 	});
 
 	it('shows Shape Format for a shape selection without switching to it', () => {

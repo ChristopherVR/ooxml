@@ -1,7 +1,7 @@
 import { html } from 'lit';
 import type { PptxElement } from 'ooxml-core/pptx';
+import { shapeSelectionDimension } from 'ooxml-core/pptx/editor/render/element-operations';
 
-import { canInteractWithElement } from '../render/element-locks';
 import { MIN_ELEMENT_SIZE } from '../render/inspector/element-geometry-fields';
 import type { ContextualControls, ContextualFields } from './contextual-ribbon-fields';
 
@@ -14,35 +14,56 @@ export function renderShapeSizeControls(
 	element: PptxElement,
 ) {
 	const { text, number, patch, unavailable } = fields;
-	// A binding can represent its single primary selection separately from the ID list.
-	const ids = context.state.selectedIds;
-	const singleShape =
-		(element.type === 'shape' || element.type === 'text') &&
-		(!ids?.length || (ids.length === 1 && ids[0] === element.id));
-	const preserveAspect = !canInteractWithElement(element, 'changeAspect');
-	const aspect = element.width / element.height;
-	const reason =
-		!singleShape ||
-		!canInteractWithElement(element, 'resize') ||
-		(preserveAspect && (!(aspect > 0) || !Number.isFinite(aspect)))
-			? unavailable
-			: undefined;
+	const { selectedIds, slides, slideIndex, updateSlides } = context.state;
+	// Some bindings store only the primary ID for a single selection.
+	const ids = selectedIds?.length ? selectedIds : [element.id];
+	const multiple = ids.length > 1;
+	const slide = slideIndex === undefined ? undefined : slides?.[slideIndex];
+	const elements = multiple ? updateSlides && slide?.elements : [element];
 	const dimension = (axis: 'height' | 'width', label: string) => {
-		const other = axis === 'height' ? 'width' : 'height';
-		const otherScale = !reason && preserveAspect ? (axis === 'height' ? aspect : 1 / aspect) : 1;
-		// Both sides stay in the supported range when one field drives a locked ratio.
-		const min = Math.max(MIN_ELEMENT_SIZE, MIN_ELEMENT_SIZE / otherScale);
-		const max = Math.min(MAX_ELEMENT_SIZE, MAX_ELEMENT_SIZE / otherScale);
+		const control =
+			elements && ids.includes(element.id)
+				? shapeSelectionDimension(elements, ids, axis, MAX_ELEMENT_SIZE)
+				: undefined;
 		return number(
 			axis,
 			label,
-			element[axis],
-			min,
-			max,
+			control ? control.value : element[axis],
+			control?.min ?? MIN_ELEMENT_SIZE,
+			control?.max ?? MAX_ELEMENT_SIZE,
 			'any',
-			(value) =>
-				patch(preserveAspect ? { [axis]: value, [other]: value * otherScale } : { [axis]: value }),
-			reason ?? (min > max ? unavailable : undefined),
+			(value) => {
+				if (!control) return;
+				const changes = control.patches(value);
+				if (!changes.size) return;
+				if (!multiple) {
+					patch(changes.get(element.id)!);
+					return;
+				}
+				if (!slide || slideIndex === undefined || !updateSlides) return;
+				updateSlides((current) => {
+					const active = current[slideIndex];
+					if (!active || active.id !== slide.id) return current;
+					// Recheck membership and locks if another edit arrived before the commit.
+					const patches =
+						active.elements === slide.elements
+							? changes
+							: shapeSelectionDimension(active.elements, ids, axis, MAX_ELEMENT_SIZE)?.patches(
+									value,
+								);
+					if (!patches?.size) return current;
+					const next = current.slice();
+					next[slideIndex] = {
+						...active,
+						elements: active.elements.map((item) => {
+							const size = patches.get(item.id);
+							return size ? { ...item, ...size } : item;
+						}),
+					};
+					return next;
+				});
+			},
+			control ? undefined : unavailable,
 		);
 	};
 	return html`${dimension('height', text('pptx.arrange.height', 'Height'))}

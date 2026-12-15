@@ -53,4 +53,21 @@ test('keeps Shape Format and Merge Shapes available when selecting a second shap
 	fixture.detectChanges();
 	expect(tab()?.getAttribute('aria-selected')).toBe('true');
 	expect(merge()).toHaveProperty('disabled', false);
+	const width = await vi.waitFor(() => {
+		fixture.detectChanges();
+		const field = root.querySelector<HTMLInputElement>(
+			'[data-ribbon-control="shapeFormat.size.width"] input',
+		);
+		expect(field?.disabled).toBe(false);
+		return field!;
+	});
+	width.value = '205';
+	width.dispatchEvent(new Event('change'));
+	fixture.detectChanges();
+	expect(
+		viewer
+			.getElements(0)
+			.filter((element) => shapes.includes(element.id))
+			.map((shape) => shape.width),
+	).toEqual([205, 205]);
 });

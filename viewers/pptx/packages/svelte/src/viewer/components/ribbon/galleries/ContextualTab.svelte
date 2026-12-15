@@ -37,6 +37,7 @@
 	const picture = $derived<PictureRibbonState>({
 		element: editor.selectedElement,
 		selectedIds: editor.selectedElements.map((element) => element.id),
+		slideIndex: editor.currentSlideIndex,
 		editable: editor.editable,
 		translate: t,
 		slides: editor.slides,

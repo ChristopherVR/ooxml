@@ -151,6 +151,8 @@ export function buildToolbarProps(input: BuildToolbarPropsInput): ToolbarProps {
 		onPatchElement: ops.updateElementById,
 		picture: {
 			element: selectedElement,
+			slideIndex: activeSlideIndex,
+			selectedIds: s.selectedElementIds,
 			editable: canEdit,
 			slides: s.slides,
 			loadImage: input.loadPicture,

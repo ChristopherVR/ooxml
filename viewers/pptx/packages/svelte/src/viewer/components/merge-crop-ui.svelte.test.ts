@@ -2,7 +2,7 @@ import { registerPptxWebControls } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import type { Component } from 'svelte';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EditorState } from '../editor/editor-state.svelte';
 import CropOverlay from './CropOverlay.svelte';
@@ -202,6 +202,23 @@ describe('crop overlay', () => {
 });
 
 describe('contextual ribbon customisation', () => {
+	it('applies one width to both selected shapes without changing the picture', async () => {
+		const editor = makeEditor([RECT, ELLIPSE, PICTURE]);
+		editor.selection.setAll(['a', 'b']);
+		const root = render(ContextualTab, { tab: 'shapeFormat', editor });
+		const width = await vi.waitFor(() => {
+			const field = root.querySelector<HTMLInputElement>(
+				'[data-ribbon-control="shapeFormat.size.width"] input',
+			);
+			expect(field?.disabled).toBe(false);
+			return field!;
+		});
+		width.value = '205';
+		width.dispatchEvent(new Event('change'));
+		flushSync();
+		expect(editor.activeElements.map((element) => element.width)).toEqual([205, 205, 200]);
+		expect(editor.canUndo).toBe(true);
+	});
 	it.each([
 		{ tab: 'shapeFormat', group: 'arrange', ids: ['merge-shapes'], selection: ['a', 'b'] },
 		{ tab: 'pictureFormat', group: 'size', ids: ['crop', 'crop-menu'], selection: ['pic'] },

@@ -12,6 +12,8 @@ export interface PictureRibbonState {
 	altText?: ((section: 'picture' | 'altText') => void) | undefined;
 	selectionPane?: (() => void) | undefined;
 	loadImage?: ((path: string) => Promise<string | undefined>) | undefined;
+	/** The active slide scopes multi-object edits even when slides reuse shape IDs. */
+	slideIndex?: number | undefined;
 	slides?: readonly PptxSlide[] | undefined;
 	updateSlides?: ((update: (slides: PptxSlide[]) => PptxSlide[]) => void) | undefined;
 }

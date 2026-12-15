@@ -194,6 +194,7 @@ export function createEditingChromeSync(deps: EditingChromeSyncDeps): () => void
 				deps.getHeldDeckStyle?.(),
 			),
 			picture: {
+				slideIndex: state.currentSlide,
 				slides: state.slides,
 				selectedIds: state.selectedElementIds,
 				updateSlides: deps.updatePictureSlides,
