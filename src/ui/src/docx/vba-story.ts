@@ -1,58 +1,58 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { VbaHostError } from 'ooxml-core/vba/run';
 import { bookmarkRanges } from './bookmark-commands';
+import { gridOf, keysOf, slotsOf } from './table-restructure';
 
 interface Span {
 	start: number;
 	end: number;
 }
 interface BodyTable extends Span {
-	rows?: Span[][];
+	rows?: (Span & { columnSpan: number; rowSpan?: number; continuation?: boolean })[][];
 }
 
-/** Reuse the story offsets, including end-of-cell markers. Retain one
- * slot per top-level table even when its grid is too complex to address. */
-function tableRanges(
-	doc: ProseMirrorNode,
-	paragraphs: readonly (Span & { pos: number; cellEnd: boolean; rowEnd: boolean })[],
-) {
-	const tables: BodyTable[] = [];
-	let index = 0;
-	doc.forEach((node, pos) => {
-		if (node.type.name !== 'table') return;
-		if (tables.length >= 4096) throw new VbaHostError(7);
-		while (index < paragraphs.length && paragraphs[index]!.pos < pos) index++;
-		let next = index;
-		while (index < paragraphs.length && paragraphs[index]!.pos < pos + node.nodeSize) index++;
-		const start = paragraphs[next]?.start ?? paragraphs.at(-1)?.end ?? 0;
-		const last = index > next ? paragraphs[index - 1] : undefined;
-		const end = last ? last.end + (last.rowEnd ? 4 : last.cellEnd ? 2 : 1) : start;
-		const entry: BodyTable = { start, end };
-		tables.push(entry);
-		const width = node.firstChild?.childCount;
-		if (!width || !node.attrs.structureEditable || width * node.childCount > 65_536) return;
-		const rows: Span[][] = [];
-		for (let r = 0; r < node.childCount; r++) {
-			const row = node.child(r);
-			if (row.childCount !== width) return;
-			const cells: Span[] = [];
-			for (let c = 0; c < width; c++) {
-				const cell = row.child(c);
-				if (cell.attrs.colspan !== 1 || cell.attrs.rowspan !== 1 || cell.attrs.continueKeys) return;
-				const first = paragraphs[next];
-				for (let i = 0; i < cell.childCount; i++) {
-					if (cell.child(i).type.name !== 'paragraph') return;
-					next++;
-				}
-				const final = paragraphs[next - 1];
-				if (!first || !final?.cellEnd || next > index) return;
-				cells.push({ start: first.start, end: final.end + 2 });
-			}
-			rows.push(cells);
+const mark = '\r\u0007';
+
+/** A vertical continuation has no editor node. Only expand a bounded, complete
+ * grid where every such slot can be associated with a visible cell. */
+function storySlots(table: ProseMirrorNode) {
+	if (!table.attrs.structureEditable && !table.attrs.restructurable) return;
+	const height = table.childCount;
+	const grid = gridOf(table);
+	let count = 0;
+	let merged = false;
+	if (!height || (grid && grid.length * height > 65_536)) return;
+	for (let r = 0; r < height; r++) {
+		const row = table.child(r);
+		if (row.attrs.properties?.gridBefore || row.attrs.properties?.gridAfter) return;
+		for (let i = 0; i < row.childCount; i++) {
+			const cell = row.child(i);
+			const { colspan, rowspan } = cell.attrs;
+			if (
+				!Number.isSafeInteger(colspan) ||
+				colspan < 1 ||
+				!Number.isSafeInteger(rowspan) ||
+				rowspan < 1 ||
+				rowspan + r > height ||
+				((rowspan > 1 || cell.attrs.continueKeys) && keysOf(cell).length !== rowspan - 1)
+			)
+				return;
+			if (colspan > 1 || rowspan > 1) merged = true;
+			count += colspan * rowspan;
+			if (count > 65_536 || !cell.childCount) return;
+			for (let p = 0; p < cell.childCount; p++) if (cell.child(p).type.name !== 'paragraph') return;
 		}
-		if (next === index) entry.rows = rows;
-	});
-	return tables;
+	}
+	if (!table.attrs.structureEditable && !merged) return;
+	const rows = slotsOf(table);
+	const width = grid?.length ?? rows[0]!.reduce((n, slot) => n + slot.span, 0);
+	if (
+		!width ||
+		width * height !== count ||
+		rows.some((row) => !row.length || row.at(-1)!.col + row.at(-1)!.span !== width)
+	)
+		return;
+	return rows;
 }
 
 export function bodyStory(doc: ProseMirrorNode) {
@@ -61,32 +61,85 @@ export function bodyStory(doc: ProseMirrorNode) {
 		end: number;
 		pos: number;
 		editableOffsets: boolean;
-		cellEnd: boolean;
-		rowEnd: boolean;
 	}[] = [];
-	const rowEnds = new Set<number>();
 	const chunks: string[] = [];
+	const entries: BodyTable[] = [];
+	const rowEnds = new Map<number, number>();
 	let start = 0;
-	doc.descendants((node, pos, parent, index) => {
-		if (node.type.name === 'tableRow') rowEnds.add(pos + node.nodeSize - 2);
-		if (node.type.name !== 'paragraph') return true;
+	const push = (s: string) => {
+		chunks.push(s);
+		start += s.length;
+	};
+	const paragraph = (node: ProseMirrorNode, pos: number, cellEnd: boolean) => {
 		const text = node.textBetween(0, node.content.size, '', (leaf) =>
 			leaf.type.name === 'hardBreak' ? '\v' : '\uFFFC',
 		);
-		const end = start + text.length;
-		const cellEnd = parent?.type.name === 'tableCell' && index === parent.childCount - 1;
-		const rowEnd = cellEnd && rowEnds.has(pos + node.nodeSize);
 		paragraphs.push({
 			start,
-			end,
+			end: start + text.length,
 			pos: pos + 1,
 			editableOffsets: text.length === node.content.size,
-			cellEnd,
-			rowEnd,
 		});
-		const mark = rowEnd ? '\r\u0007\r\u0007' : cellEnd ? '\r\u0007' : '\r';
-		chunks.push(text, mark);
-		start = end + mark.length;
+		push(text);
+		push(cellEnd ? mark : '\r');
+	};
+	const endRow = () => {
+		push(mark);
+		const last = paragraphs.at(-1);
+		if (last) rowEnds.set(start, last.end);
+	};
+	const fallbackEnds = new Set<number>();
+	const visit = (
+		node: ProseMirrorNode,
+		pos: number,
+		parent: ProseMirrorNode | null,
+		index: number,
+	) => {
+		if (node.type.name === 'tableRow') fallbackEnds.add(pos + node.nodeSize - 2);
+		if (node.type.name !== 'paragraph') return true;
+		const cellEnd = parent?.type.name === 'tableCell' && index === parent.childCount - 1;
+		paragraph(node, pos, cellEnd);
+		if (cellEnd && fallbackEnds.has(pos + node.nodeSize)) endRow();
+		return false;
+	};
+	doc.descendants((node, pos, parent, index) => {
+		if (node.type.name !== 'table' || parent !== doc) return visit(node, pos, parent, index);
+		const entry: BodyTable = { start, end: start };
+		entries.push(entry);
+		const slots = storySlots(node);
+		if (!slots) {
+			// Preserve text and indexing of an unsupported table, never expose a fabricated grid.
+			node.descendants((child, offset, parent, index) =>
+				visit(child, pos + 1 + offset, parent, index),
+			);
+		} else {
+			const rows: NonNullable<BodyTable['rows']> = [];
+			node.forEach((_row, rowOffset, r) => {
+				let cellPos = pos + rowOffset + 2;
+				rows.push(
+					slots[r]!.map(({ cell, span, offset }) => {
+						const from = start;
+						if (offset) {
+							push(mark);
+							return { start: from, end: start, columnSpan: span, continuation: true };
+						}
+						cell.forEach((p, offset, index) =>
+							paragraph(p, cellPos + 1 + offset, index === cell.childCount - 1),
+						);
+						cellPos += cell.nodeSize;
+						return {
+							start: from,
+							end: start,
+							columnSpan: span,
+							rowSpan: cell.attrs.rowspan as number,
+						};
+					}),
+				);
+				endRow();
+			});
+			entry.rows = rows;
+		}
+		entry.end = start;
 		return false;
 	});
 	if (doc.lastChild?.type.name === 'table') chunks.push('\r');
@@ -112,10 +165,7 @@ export function bodyStory(doc: ProseMirrorNode) {
 		const end = convert(to, 'pos');
 		return start === undefined || end === undefined ? undefined : { start, end };
 	};
-	const visibleEnd = (end: number) => {
-		const p = paragraphs.find((item) => item.rowEnd && item.end + 4 === end);
-		return p?.end ?? end - 2;
-	};
+	const visibleEnd = (end: number) => rowEnds.get(end) ?? end - 2;
 	const positions = (start: number, end: number) => {
 		const from = convert(start, 'start');
 		const to = convert(end, 'start');
@@ -128,7 +178,9 @@ export function bodyStory(doc: ProseMirrorNode) {
 			const bounds = span(from, to);
 			return bounds ? [{ name, ...bounds }] : [];
 		}));
-	let grid: BodyTable[] | undefined;
-	const tables = () => (grid ??= tableRanges(doc, paragraphs));
+	const tables = () => {
+		if (entries.length > 4096) throw new VbaHostError(7);
+		return entries;
+	};
 	return { text, paragraphs, positions, span, bookmarks, tables, visibleEnd };
 }

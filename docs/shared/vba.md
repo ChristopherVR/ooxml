@@ -384,9 +384,14 @@ Numeric collection indexes start at one.
   and character 7. Together these count as one position in the main story.
   Assigning text to the cell preserves this marker. `Selection.TypeText` can
   replace the selected cell's contents through the editor's undoable transaction.
-  The host accepts ordinary rectangular tables with paragraph contents.
-  Merged and nested tables are unavailable. A range extending across multiple
-  tables or ending exactly at the first cell can give different cell counts.
+  Word accepts paragraph cells in rectangular tables and existing horizontal
+  or vertical merges. After a horizontal merge, `Cell(row, column)` counts
+  physical cells in that row. A vertical continuation contributes a marker
+  to the text positions and is skipped by `Range.Cells`. Check `Table.Uniform`
+  first. Accessing an individual row with vertical merges raises 5991.
+  Accessing a column with varying row widths raises 5992. Nested tables and
+  changes to merge boundaries remain unsupported. Column counts in partial
+  ranges and cell counts across table boundaries can differ from Word.
 - Excel worksheet and chart document modules bind by a unique code name. For an Excel add-in,
   `ThisWorkbook` refers to the add-in. The host does not expose a caller workbook, so it
   refuses implicit range writes that would otherwise edit the add-in by mistake.

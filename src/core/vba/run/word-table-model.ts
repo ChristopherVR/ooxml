@@ -1,48 +1,100 @@
 import { VbaHostError } from './host-objects';
 import { checkRange, type Span, type WordStory, type WordStoryPort } from './word-story';
 
+interface TableCell extends Span {
+	readonly columnSpan?: number;
+	readonly rowSpan?: number;
+	/** One empty CR BEL for every cell covered by a vertical merge. */
+	readonly continuation?: boolean;
+}
+
 /** Absolute main-story offsets. Each cell includes its trailing CR + BEL.
  * Each row has another CR + BEL after its last cell.
  * Omit rows for a complex table so later tables keep their original indexes. */
 export interface WordTable extends Span {
 	readonly name?: string;
-	readonly rows?: readonly (readonly Span[])[];
+	readonly rows?: readonly (readonly TableCell[])[];
 }
 
 export function intersects(a: Span, b: Span) {
 	return a.start < b.end && (a.end > b.start || a.start === b.start);
 }
 
-function validate(table: WordTable, text: string) {
+function validate(table: WordTable, text: string, word: boolean) {
 	const rows = table.rows;
-	if (!rows) throw new VbaHostError(4605, 'This table does not have a simple rectangular grid.');
-	const width = rows[0]?.length;
-	if (!width) throw new VbaHostError(4605);
-	if (rows.length * width > 65_536) throw new VbaHostError(7);
+	if (!rows?.length) throw new VbaHostError(4605, 'The table grid is unavailable.');
+	let width = 0,
+		gridWidth = 0;
+	let variableColumns = false,
+		vertical = false;
 	let offset = table.start;
-	for (const row of rows) {
-		if (row.length !== width) throw new VbaHostError(4605);
-		for (const span of row) {
-			checkRange(span, table.end);
+	const visible: { row: number; col: number }[] = [];
+	const index = new Map<number, number>();
+	const columns: number[][] = [];
+	// Vertical continuations have a real marker but are not addressable cells.
+	// Match the covering range to the original cell in grid coordinates.
+	const covered = new Map<number, { endRow: number; span: number }>();
+	for (const [r, row] of rows.entries()) {
+		if (!row.length) throw new VbaHostError(4605);
+		let gridCol = 0;
+		width = Math.max(width, row.length);
+		for (const [col, cell] of row.entries()) {
+			const span = cell.columnSpan ?? 1;
+			const height = cell.rowSpan ?? 1;
 			if (
-				span.start !== offset ||
-				span.end - offset < 2 ||
-				!text.endsWith('\r\u0007', span.end) ||
-				text.indexOf('\u0007', offset) !== span.end - 1
+				!Number.isSafeInteger(span) ||
+				span < 1 ||
+				!Number.isSafeInteger(height) ||
+				height < 1 ||
+				r + height > rows.length
 			)
 				throw new VbaHostError(4605);
-			offset = span.end;
+			if ((gridCol + span) * rows.length > 65_536) throw new VbaHostError(7);
+			if (!word && (span > 1 || height > 1 || cell.continuation)) throw new VbaHostError(4605);
+			if (span !== (rows[0]![col]?.columnSpan ?? 1)) variableColumns = true;
+			checkRange(cell, table.end);
+			if (
+				cell.start !== offset ||
+				cell.end - offset < 2 ||
+				!text.endsWith('\r\u0007', cell.end) ||
+				text.indexOf('\u0007', offset) !== cell.end - 1
+			)
+				throw new VbaHostError(4605);
+			const prior = covered.get(gridCol);
+			if (cell.continuation) {
+				if (
+					!prior ||
+					prior.endRow <= r ||
+					prior.span !== span ||
+					height !== 1 ||
+					cell.end !== offset + 2
+				)
+					throw new VbaHostError(4605);
+			} else {
+				for (let i = gridCol; i < gridCol + span; i++)
+					if ((covered.get(i)?.endRow ?? 0) > r) throw new VbaHostError(4605);
+				if (height > 1) {
+					covered.set(gridCol, { endRow: r + height, span });
+					vertical = true;
+				}
+				index.set(cell.start, visible.length);
+				visible.push({ row: r, col });
+				(columns[col] ??= []).push(r);
+			}
+			gridCol += span;
+			offset = cell.end;
 		}
-		if (!text.startsWith('\r\u0007', offset)) throw new VbaHostError(4605);
+		if (!r) gridWidth = gridCol;
+		if (gridWidth !== gridCol || !text.startsWith('\r\u0007', offset)) throw new VbaHostError(4605);
 		offset += 2;
 	}
 	if (offset !== table.end) throw new VbaHostError(4605);
-	return { rows, width };
+	return { rows, width, variableColumns, vertical, visible, index, columns };
 }
 
 /** Both APIs resolve cell coordinates again after a macro edit. Revision
  * checks prevent an old handle from addressing a different editor document. */
-export function storyTables(input: WordStoryPort, story: WordStory) {
+export function storyTables(input: WordStoryPort, story: WordStory, word = false) {
 	let version: object | string | undefined;
 	let entries: {
 		index: number;
@@ -77,11 +129,11 @@ export function storyTables(input: WordStoryPort, story: WordStory) {
 		};
 		const grid = () => {
 			const entry = get();
-			return (entry.grid ??= validate(entry.table, input.text()));
+			return (entry.grid ??= validate(entry.table, input.text(), word));
 		};
 		const cell = (row: number, column: number, error = 5941) => {
 			const span = grid().rows[row]?.[column];
-			if (!span) throw new VbaHostError(error);
+			if (!span || span.continuation) throw new VbaHostError(error);
 			return span;
 		};
 		return {

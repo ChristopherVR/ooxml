@@ -31,7 +31,7 @@ export function wordTables(
 	story: WordStory,
 	range: (start: number, end: number) => VbaWireObject,
 ) {
-	const model = storyTables(input, story);
+	const model = storyTables(input, story, true);
 	const toRange = ({ start, end }: Span) => range(start, end);
 	const spanMembers = [
 		{ name: 'Range', get: true },
@@ -50,6 +50,7 @@ export function wordTables(
 		name: 'Table',
 		members: [
 			...spanMembers,
+			{ name: 'Uniform', get: true },
 			officeIndexedProperty('Rows'),
 			officeIndexedProperty('Columns'),
 			{ name: 'Cell', get: true, params: ['Row', 'Column'], required: 2 },
@@ -102,11 +103,9 @@ export function wordTables(
 		const read = () => t.cell(row, col);
 		read();
 		const adjacent = (step: number): VbaWireObject => {
-			const { width, rows } = t.grid();
-			const i = row * width + col + step;
-			return i < 0 || i >= rows.length * width
-				? { t: 'object', id: null }
-				: cell(t, Math.floor(i / width), i % width);
+			const { visible, index } = t.grid();
+			const next = visible[index.get(read().start)! + step];
+			return next ? cell(t, next.row, next.col) : { t: 'object', id: null };
 		};
 		return objects.add('Cell', {
 			get: officeGetters({
@@ -123,9 +122,12 @@ export function wordTables(
 	}
 
 	function axis(t: StoryTable, isRow: boolean, index: number): VbaWireObject {
+		const grid = t.grid();
+		if (isRow && grid.vertical) throw new VbaHostError(5991);
+		if (!isRow && grid.variableColumns) throw new VbaHostError(5992);
 		const read = () => ({
 			start: t.cell(index, 0).start,
-			end: t.cell(index, t.grid().width - 1).end + 2,
+			end: t.grid().rows[index]!.at(-1)!.end + 2,
 		});
 		return objects.add(isRow ? 'Row' : 'Column', {
 			get: officeGetters({
@@ -133,8 +135,8 @@ export function wordTables(
 				Index: () => officeLong(index + 1),
 				Cells: collection(
 					'Cells',
-					() => (isRow ? t.grid().width : t.grid().rows.length),
-					(i) => (isRow ? cell(t, index, i) : cell(t, i, index)),
+					() => (isRow ? t.grid().rows[index]!.length : t.grid().columns[index]!.length),
+					(i) => (isRow ? cell(t, index, i) : cell(t, t.grid().columns[index]![i]!, index)),
 				),
 			}),
 			...(isRow ? { call: select(read) } : {}),
@@ -145,6 +147,7 @@ export function wordTables(
 		return objects.add('Table', {
 			get: officeGetters({
 				Range: () => toRange(t.read()),
+				Uniform: () => ({ t: 'boolean', v: !t.grid().vertical && !t.grid().variableColumns }),
 				Rows: collection(
 					'Rows',
 					() => t.grid().rows.length,
@@ -198,7 +201,7 @@ export function wordTables(
 			const priorCells = result.cells.length;
 			for (const [row, cells] of t.grid().rows.entries()) {
 				for (const [col, item] of cells.entries()) {
-					if (!intersects(span, item)) continue;
+					if (item.continuation || !intersects(span, item)) continue;
 					if (++covered > 65_536) throw new VbaHostError(7);
 					const point = { t, row, col };
 					if (!columns.has(col)) {

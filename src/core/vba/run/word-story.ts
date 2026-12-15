@@ -169,7 +169,11 @@ export class WordStory {
 				const row = table?.rows?.find(
 					(row) => row[0] && row[0].start <= end && row.at(-1)!.end > end,
 				);
-				if (!row?.some((cell) => cell.end === old.end && old.start >= cell.start))
+				if (
+					!row?.some(
+						(cell) => !cell.continuation && cell.end === old.end && old.start >= cell.start,
+					)
+				)
 					throw new VbaHostError(4605);
 			}
 			const point = Math.min(where === 'before' ? old.start : end, last);

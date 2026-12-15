@@ -29,6 +29,8 @@ Automatic text color stays distinct from black.
 
 Open a DOCM or ODT file from the Word demo's file chooser and select **View > Macros**.
 Word and Writer macros can read and edit cells in simple rectangular tables.
+Word also handles cells that already span several rows or columns. Use
+`Table.Uniform` before accessing individual rows or columns.
 In Word, replacing a selected cell's text preserves its end mark and supports undo.
 Use a macro to set the font, size, bold or italic on a passage in Word or Writer.
 At the insertion point in Word, set `Selection.Font.Bold = True` before

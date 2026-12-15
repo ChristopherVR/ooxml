@@ -23,27 +23,30 @@ async function setup(mode = 'plain') {
 	const zip = new JSZip();
 	const p = (text: string) => '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>' + text + '</w:t></w:r></w:p>';
 	const cell = (text: string) => '<w:tc>' + p(text) + '</w:tc>';
+	const merge = (text: string, type: string) =>
+		'<w:tc><w:tcPr><w:vMerge w:val="' + type + '"/></w:tcPr>' + p(text) + '</w:tc>';
 	const table = (firstRow: string) =>
 		'<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2500"/><w:gridCol w:w="2500"/></w:tblGrid>' +
 		'<w:tr>' +
 		firstRow +
 		'</w:tr><w:tr>' +
-		cell('C') +
-		cell('D') +
+		(mode === 'vertical' ? merge('', 'continue') : cell('C')) +
+		(mode === 'trailing' ? merge('', 'continue') : cell('D')) +
 		'</w:tr></w:tbl>';
-	const first =
-		mode === 'merge'
-			? '<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>' + p('A') + '</w:tc>'
-			: mode === 'nested'
-				? '<w:tc>' + p('A') + table(cell('I') + cell('J')) + p('K') + '</w:tc>' + cell('B')
-				: mode === 'multi'
-					? '<w:tc>' + p('A') + p('X') + '</w:tc>' + cell('B')
-					: mode === 'control'
-						? '<w:sdt><w:sdtPr><w:id w:val="71"/><w:lock w:val="sdtContentLocked"/></w:sdtPr><w:sdtContent>' +
-							cell('A') +
-							'</w:sdtContent></w:sdt>' +
-							cell('B')
-						: cell('A') + cell('B');
+	const cases: Record<string, string> = {
+		vertical: merge('A', 'restart') + cell('B'),
+		trailing: cell('A') + merge('B', 'restart'),
+		gap: cell('A'),
+		merge: '<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>' + p('A') + '</w:tc>',
+		nested: '<w:tc>' + p('A') + table(cell('I') + cell('J')) + p('K') + '</w:tc>' + cell('B'),
+		multi: '<w:tc>' + p('A') + p('X') + '</w:tc>' + cell('B'),
+		control:
+			'<w:sdt><w:sdtPr><w:id w:val="71"/><w:lock w:val="sdtContentLocked"/></w:sdtPr><w:sdtContent>' +
+			cell('A') +
+			'</w:sdtContent></w:sdt>' +
+			cell('B'),
+	};
+	const first = cases[mode] ?? cell('A') + cell('B');
 	zip.file(
 		'word/document.xml',
 		'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
@@ -198,7 +201,7 @@ it('uses the opt-in Writer host to replace multiple paragraphs within the same c
 });
 
 it.each([
-	['merge', 4605],
+	['gap', 4605],
 	['nested', 4605],
 	['control', 4605],
 	['tracked', 4605],
@@ -217,6 +220,98 @@ it.each([
 		await run('ActiveDocument.Tables(1).Cell(1,1).Range.ParagraphFormat.SpaceBefore = 5'),
 	).toMatchObject({
 		result: { ok: false, error: { number: mode === 'tracked' ? 70 : number } },
+	});
+	expect(view.state.doc).toBe(doc);
+});
+
+it('uses physical cells in an uneven row and preserves gridSpan through typing, save and undo', async () => {
+	const { run, view, doc, save } = await setup('merge');
+	expect(
+		await run(`Dim t As Table
+Set t = ActiveDocument.Tables(1)
+Debug.Print t.Uniform
+Debug.Print t.Rows.Count
+Debug.Print t.Columns.Count
+Debug.Print t.Rows(1).Cells.Count
+Debug.Print t.Rows(1).Range.Text
+Debug.Print t.Rows(1).Cells.Last.Next.Range.Text
+Debug.Print t.Cell(2,1).Previous.Range.Text
+t.Cell(1,1).Select
+Selection.TypeText "Heading"
+Debug.Print t.Range.Cells.Count`),
+	).toMatchObject({
+		result: { ok: true },
+		lines: ['False', '2', '2', '1', 'A' + mark + mark, 'C' + mark, 'A' + mark, '3'],
+	});
+	const bytes = await save();
+	const restored = modelToDoc((await loadDocx(bytes)).model);
+	expect(bodyStory(restored).text).toBe(original.replace('A' + mark + 'B', 'Heading'));
+	expect(restored.firstChild?.firstChild?.firstChild?.attrs.colspan).toBe(2);
+	expect(undo(view.state, view.dispatch)).toBe(true);
+	expect(view.state.doc.eq(doc)).toBe(true);
+});
+
+it.each(['vertical', 'trailing'])(
+	'keeps the hidden %s continuation marker and skips it in navigation',
+	async (mode) => {
+		const { run, view, doc, save } = await setup(mode);
+		const first = mode === 'vertical';
+		const column = first ? 1 : 2;
+		const final = first ? 'D' : 'C';
+		expect(
+			await run(`Dim t As Table
+Set t = ActiveDocument.Tables(1)
+Debug.Print t.Uniform
+Debug.Print t.Range.End
+Debug.Print t.Range.Cells.Count
+Debug.Print t.Columns(${column}).Cells.Count
+Debug.Print t.Columns(${3 - column}).Cells.Count
+Debug.Print t.Cell(1,2).Next.Range.Text
+Debug.Print t.Range.Cells.Last.Previous.Range.Text
+Debug.Print t.Range.Cells.Last.Range.Start
+t.Cell(2,${3 - column}).Select
+Debug.Print Selection.Information(wdStartOfRangeColumnNumber)
+Selection.TypeText "New"
+t.Select
+Debug.Print Selection.Text`),
+		).toMatchObject({
+			result: { ok: true },
+			lines: [
+				'False',
+				'9',
+				'3',
+				'1',
+				'2',
+				final + mark,
+				'B' + mark,
+				first ? '6' : '5',
+				String(3 - column),
+				original
+					.replace(first ? 'C' : 'D', '')
+					.replace(final, 'New')
+					.slice(0, -1),
+			],
+		});
+		const bytes = await save();
+		const restored = modelToDoc((await loadDocx(bytes)).model);
+		expect(bodyStory(restored).text).toBe(
+			original.replace(first ? 'C' : 'D', '').replace(final, 'New'),
+		);
+		expect(restored.firstChild?.firstChild?.child(column - 1).attrs.rowspan).toBe(2);
+		expect(undo(view.state, view.dispatch)).toBe(true);
+		expect(view.state.doc.eq(doc)).toBe(true);
+	},
+);
+
+it.each([
+	['merge', 'Columns(1).Cells.Count', 5992],
+	['merge', 'Cell(1,2).Range.Text', 5941],
+	['vertical', 'Rows(1).Range.Text', 5991],
+	['vertical', 'Cell(2,1).Range.Text', 5941],
+] as const)('rejects unavailable %s table addresses %s', async (mode, path, number) => {
+	const { run, doc, view } = await setup(mode);
+	expect(await run('Debug.Print ActiveDocument.Tables(1).' + path)).toMatchObject({
+		result: { ok: false, error: { number } },
 	});
 	expect(view.state.doc).toBe(doc);
 });
