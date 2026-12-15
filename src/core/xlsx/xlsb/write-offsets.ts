@@ -21,6 +21,7 @@ export class CellRecordChanges {
 	private readonly edits: Replacement[] = [];
 	private delta = 0;
 	private sheetDataStart?: number;
+	private readonly rowHeaders = new Set<number>();
 
 	constructor(
 		private readonly original: Uint8Array,
@@ -30,6 +31,10 @@ export class CellRecordChanges {
 	markSheetDataStart(offset: number): void {
 		if (this.sheetDataStart !== undefined) refuse();
 		this.sheetDataStart = offset;
+	}
+
+	markRowHeader(offset: number): void {
+		this.rowHeaders.add(offset);
 	}
 
 	replace(start: number, end: number, bytes: Uint8Array): void {
@@ -83,9 +88,12 @@ export class CellRecordChanges {
 		if (position + offsets * 4 !== data.length) refuse();
 		if (!offsets) return;
 		const base = Number(view.getBigUint64(4, true));
-		// Excel may anchor the offsets to BrtBeginSheetData instead of to the first cell.
-		// Use the verified record boundary, then normalize the base to the first indexed cell.
-		const first = base === this.sheetDataStart ? base + view.getUint32(position, true) : base;
+		// Excel 16 anchors the first block at BrtBeginSheetData and can anchor
+		// subsequent blocks at BrtRowHdr. Only normalize verified boundaries.
+		const first =
+			base === this.sheetDataStart || this.rowHeaders.has(base)
+				? base + view.getUint32(position, true)
+				: base;
 		const translated = this.translate(first);
 		view.setBigUint64(4, BigInt(translated), true);
 		for (; position < data.length; position += 4) {

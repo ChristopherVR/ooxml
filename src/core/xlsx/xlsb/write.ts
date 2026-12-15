@@ -19,6 +19,7 @@ import { patchColumns } from './write-dimensions';
 import { patchPanes } from './write-panes';
 import { requireBinaryOwners } from './write-owners';
 import { newCellRecord, replaceCellRecord } from './write-cell';
+import { SheetLinks } from './write-sheet-links';
 
 function refuse(): never {
 	throw new Error('This edit cannot be preserved in an Excel Binary Workbook copy.');
@@ -81,7 +82,7 @@ function patchSheet(
 	strings: SharedStringEdits,
 	records: CellRecordChanges,
 	styles: Styles | undefined,
-	sheets: BinaryPackage['formulaSheets'],
+	sheets: SheetLinks,
 	layout?: LayoutEdits,
 ): void {
 	const seen = new Set<number>();
@@ -130,6 +131,7 @@ function patchSheet(
 		if (type === RT.rowHdr) {
 			const next = cursor.u32();
 			if (next <= row || next > MAX_ROW || metadata) refuse();
+			records.markRowHeader(start);
 			row = next;
 			continue;
 		}
@@ -289,6 +291,7 @@ export async function writeBinaryPackage(
 	const styles = changes.some((edit) => edit.styleId !== undefined)
 		? await (await import('./write-styles')).prepareBinaryStyles(zip, source, base, book)
 		: undefined;
+	const sheets = new SheetLinks(source);
 	for (const [path, edits] of parts) {
 		const bytes = await zip.file(path)?.async('uint8array');
 		if (!bytes) refuse();
@@ -302,7 +305,7 @@ export async function writeBinaryPackage(
 			strings,
 			records,
 			styles,
-			source.formulaSheets,
+			sheets,
 			layout.get(path),
 		);
 		resized.set(path, records);
@@ -315,6 +318,7 @@ export async function writeBinaryPackage(
 		changed,
 		changes.some((edit) => !edit.styleOnly),
 	);
+	await sheets.apply(zip, changed);
 	await strings.apply(zip, source, changed);
 	for (const [path, records] of resized) await records.apply(zip, source, changed, path);
 	return finish();

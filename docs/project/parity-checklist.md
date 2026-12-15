@@ -743,6 +743,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Closed: the source calcPr attributes are kept (calcId included), and `fullCalcOnLoad="1"` is
       written only for a formula without a cached result or after an edit that was not
       recalculated (`Workbook.valuesStale`, set by `edit/session-calc.ts`).
+- [x] **P1** Excel Binary Workbook formulas can create the first local sheet link and add
+      further sheet and sheet-range references without renumbering existing links. Excel 16
+      reopened, recalculated and saved four edited workbooks, including one with a second
+      index block based at a row header. See `src/core/xlsx/xlsb/write-sheet-links.test.ts`
+      and the six bindings in `e2e/xlsx/xlsb-linked-formulas.spec.ts`.
 - [ ] **P1** Excel Binary Workbook import converts supported records into the Excel model.
       Save As can preserve the original `.xlsb` package for supported scalar cell, formatting,
       dimension, pane, view, calculation and existing unsigned VBA edits. The writer checks
@@ -752,9 +757,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Ordinary formulas with cached scalar results can be added or changed. Dependency edits
       discard an exclusively owned `calcChain.bin` cache so Excel can rebuild it.
       The writer supports arithmetic, comparisons, selected functions and whole rows
-      and columns in aggregates. Cross-sheet cells and ranges reuse existing local
-      `BrtExternSheet` entries. New sheet links, shared, array and table formula authoring,
-      nonstandard calculation chain locations and native reopen checks remain open.
+      and columns in aggregates. External workbook references, shared, array and table formula
+      authoring, nonstandard calculation chain locations and broader native checks remain open.
       Converted copies can omit records or use cached values for undecoded formulas.
 - [ ] **P1** OpenDocument reads and writes packaged `.ods` and flat `.fods`. Both include supported
       validations, conditional formats, charts, pictures, pivot reports, filters, groups and

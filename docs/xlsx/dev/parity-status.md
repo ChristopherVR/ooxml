@@ -262,11 +262,12 @@ Excel options, interactions or visual details in that area are implemented.
     New expressions require a cached scalar result. They support constants, arithmetic,
     comparisons, cell references, ranges and whole rows or columns in aggregates such
     as SUM and selected functions such as ABS and ROUND. References to other worksheets
-    can reuse an existing local `BrtExternSheet` entry. A reference spanning multiple
+    reuse or append local `BrtExternSheet` entries. A reference spanning multiple
     tabs requires an aggregate and a range of readable worksheets. The writer refuses
-    new links and external workbook references. Grouped formulas and edits to formulas
-    inside tables are refused. Native Excel reopens and recalculates edits that reuse existing
-    single-tab and three-tab links in the ordinary formula fixture. Other native comparisons
+    external workbook references, grouped formulas and edits to formulas inside tables.
+    Excel 16 reopened, recalculated and saved four copies covering the first link in a
+    workbook, new and existing links to sheets and sheet ranges, quoted names and a
+    later index block anchored at a row header. Other native comparisons
     remain open. Unsupported edits need a
     separate converted copy. Conversion can omit unsupported features and use cached results
     for formulas that cannot be decoded. Keep the original file.

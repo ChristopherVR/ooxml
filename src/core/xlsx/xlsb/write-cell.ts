@@ -2,7 +2,7 @@ import type { BinaryChange } from '../binary-changes';
 import type { CellValue } from '../model';
 import { RT } from './ids';
 import { rkNumber } from './sheet';
-import type { BinaryPackage } from './source';
+import type { SheetLinks } from './write-sheet-links';
 import { binaryErrorCode, formulaRecord, ordinaryFormulaHeader } from './write-formula';
 import { type SharedStringEdits, wideStringRecord } from './write-strings';
 
@@ -72,7 +72,7 @@ function scalarRecord(type: number, cell: Uint8Array, value: CellValue): Uint8Ar
 export function newCellRecord(
 	header: Uint8Array,
 	edit: BinaryChange,
-	sheets: BinaryPackage['formulaSheets'],
+	sheets: SheetLinks,
 ): Uint8Array {
 	return edit.formula === undefined
 		? scalarRecord(RT.cellBlank, header, edit.value)
@@ -87,7 +87,7 @@ export function replaceCellRecord(
 	data: Uint8Array,
 	edit: BinaryChange,
 	strings: SharedStringEdits,
-	sheets: BinaryPackage['formulaSheets'],
+	sheets: SheetLinks,
 ): Uint8Array | undefined {
 	if (edit.replacesFormula)
 		return newCellRecord(ordinaryFormulaHeader(type, data, part), edit, sheets);

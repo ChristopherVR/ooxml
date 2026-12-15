@@ -5,7 +5,7 @@ import type { CellValue } from '../model';
 import { functionInfo } from './functions';
 import { RT } from './ids';
 import { Cursor, MAX_COL, MAX_ROW } from './records';
-import type { BinaryPackage } from './source';
+import type { SheetLinks } from './write-sheet-links';
 import { binaryRecord } from './write-record';
 import { writeWide } from './write-rich-string';
 
@@ -74,7 +74,7 @@ function column(at: RefCorner): number {
 
 /** [MS-XLSB] CellParsedFormula. Plain cell formulas store the target row and
  * column even for relative references. Only shared formulas use offsets. */
-function tokens(text: string, sheets: BinaryPackage['formulaSheets']): Uint8Array {
+function tokens(text: string, sheets: SheetLinks): Uint8Array {
 	if (!text || text.length > 8192 || /[\uD800-\uDFFF]/u.test(text)) refuse();
 	const out: number[] = [];
 	const word = (n: number) => out.push(n & 255, (n >>> 8) & 255);
@@ -121,7 +121,7 @@ function tokens(text: string, sheets: BinaryPackage['formulaSheets']): Uint8Arra
 					const key = sheet2 === undefined ? sheet : `${sheet}:${sheet2}`;
 					// PtgRef3d / PtgArea3d store the XTI index, never the sheet ID.
 					out.push(cell ? (reference ? 0x3a : 0x5a) : 0x3b);
-					word(sheets?.get(key.toLowerCase()) ?? refuse());
+					word(sheets.get(key.toLowerCase()) ?? refuse());
 				} else out.push(cell ? (reference ? 0x24 : 0x44) : 0x25);
 				if (kind === 'cell') {
 					row(start.row);
@@ -203,7 +203,7 @@ export function formulaRecord(
 	cell: Uint8Array,
 	text: string,
 	value: CellValue,
-	sheets: BinaryPackage['formulaSheets'],
+	sheets: SheetLinks,
 ): Uint8Array {
 	if (cell.length !== 8 || value === null) refuse();
 	const code = tokens(text, sheets);

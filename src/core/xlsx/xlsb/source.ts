@@ -15,8 +15,7 @@ interface BinaryPackage {
 	worksheets: ReadonlyMap<number, string>;
 	/** Original drawing paths for sheets with unambiguous drawing records. */
 	actions?: ReadonlyMap<number, { drawing?: string; vml?: string }>;
-	/** Existing local BrtExternSheet slots, indexed by case-folded A1 sheet prefix. */
-	formulaSheets?: ReadonlyMap<string, number>;
+	formulaSheets: ReturnType<typeof formulaSheetIndexes>;
 	chartSheets?: ReadonlyMap<number, string>;
 	/** Original tab position to projected sheet index. Some macro and dialog sheets are opaque. */
 	tabPositions?: ReadonlyMap<number, number>;
@@ -34,9 +33,9 @@ export function formulaSheetIndexes(
 	book: XlsbBook,
 	positions: ReadonlyMap<number, number>,
 	worksheets: ReadonlyMap<number, string>,
-): ReadonlyMap<string, number> {
+) {
 	const indexes = new Map<string, number>();
-	if (!book.xti.length) return indexes;
+	const tabs = new Map<string, number>();
 	const names = book.sheets.map(({ name }) => (name.length <= 31 ? name.toLowerCase() : ''));
 	const seen = new Set<string>();
 	const duplicate = new Set<string>();
@@ -54,6 +53,7 @@ export function formulaSheetIndexes(
 			tab !== undefined &&
 			worksheets.has(tab);
 		skipped.push(skipped[position]! + (valid ? 0 : 1));
+		if (valid) tabs.set(name, position);
 	}
 	for (const [slot, { link, first, last }] of book.xti.entries()) {
 		if (slot >= 0xffff) break;
@@ -68,7 +68,7 @@ export function formulaSheetIndexes(
 		const key = first === last ? names[first]! : `${names[first]}:${names[last]}`;
 		if (!indexes.has(key)) indexes.set(key, slot);
 	}
-	return indexes;
+	return { indexes, tabs, skipped, count: book.xti.length };
 }
 
 export function worksheetIndexes(source: SourceIndex, sheets: Iterable<string>) {
