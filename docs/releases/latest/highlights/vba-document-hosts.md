@@ -43,13 +43,19 @@ At the insertion point in Word, set `Selection.Font.Bold = True` before
 In Writer, set `CharWeight` with the cursor inside a word to make the whole
 word bold. At a word boundary the change applies to the next insertion there.
 Word macros can set paragraph alignment and spacing through `ParagraphFormat`.
+Use `ActiveDocument.Tables(1).Rows(1).Range.Font.Bold = True` to emphasize
+the first row. You can also format text and
+paragraphs across several cells.
 In Writer, use `ParaAdjust`, `ParaTopMargin` and `ParaBottomMargin`.
 Word macros can find and replace text in a range or selection. Writer macros can
 move through paragraphs and find and replace words. Applications
 embedding the macro runner can supply modal or modeless forms or run selected VBA-compatible
 Basic modules against Calc, Writer and Impress document objects.
 Applications can read an existing UserForm's layout and initial values for
-labels, text boxes, check boxes and command buttons.
+labels, text boxes, check boxes and command buttons. Applications can also
+inspect option buttons, toggle buttons, lists, combo boxes, spin buttons
+and scroll bars. Forms that use these six controls still require a separate
+host to display and run them.
 Macros can call helpers in other explicitly selected modules, including modules
 from another local library in the document, using names such as
 `Reports.Helpers.Total`. Applications can opt individual

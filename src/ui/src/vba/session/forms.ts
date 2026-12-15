@@ -3,6 +3,7 @@ import {
 	bindVbaUserForms,
 	type VbaHostObjects,
 	type VbaUserFormBinding,
+	type VbaUserFormControl,
 	type VbaUserFormState,
 	type VbaRunModule,
 	type VbaRunResult,
@@ -89,6 +90,25 @@ export function projectForms(
 		if (module.kind !== 'form') continue;
 		const design = project.userForm(module.name);
 		if (!design) continue;
+		// The reader can inspect more controls than the editor can bind. Never
+		// present an incomplete form or change a three-state value into false.
+		const controlsForForm = design.controls;
+		if (
+			!controlsForForm.every((c): c is typeof c & VbaUserFormControl => {
+				switch (c.kind) {
+					case 'CheckBox':
+						return !c.tripleState && typeof c.value === 'boolean';
+					case 'TextBox':
+						return !c.multiLine && typeof c.value === 'string';
+					case 'Label':
+					case 'CommandButton':
+						return true;
+					default:
+						return false;
+				}
+			})
+		)
+			continue;
 		controls += design.controls.length;
 		if (views.length === 32 || controls > 512) return bindings;
 		const view = new FormView(host, design, locale, run);
@@ -97,7 +117,7 @@ export function projectForms(
 			module,
 			caption: design.caption,
 			showModal: design.showModal,
-			controls: design.controls,
+			controls: controlsForForm,
 			allowModal: true,
 			onChange: (state: VbaUserFormState) => view.show(state),
 		});

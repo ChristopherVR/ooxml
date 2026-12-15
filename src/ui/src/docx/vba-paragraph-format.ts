@@ -15,16 +15,12 @@ type Patch = Parameters<Port['formatParagraph']>[1];
 type Body = ReturnType<typeof bodyStory>;
 
 function targets(doc: ProseMirrorNode, body: Body, { start, end }: Span, model: DocumentModel) {
-	const { from, to } = body.positions(start, end);
+	const { from, to } = body.formatPositions(start, end);
 	const a = doc.resolve(from),
 		b = doc.resolve(to);
 	// Formatting applies to entire paragraphs, even for a collapsed cursor.
-	// Stay in one story, or within one ordinary cell of a rectangular table.
-	if (a.depth !== 1 || b.depth !== 1) {
-		const table = body.tables().find((t) => t.start <= start && t.end > end);
-		if (a.depth !== 4 || b.depth !== 4 || !table?.rows || a.before(-1) !== b.before(-1))
-			throw new VbaHostError(4605);
-	}
+	// Only body paragraphs and visible cells of validated top-level tables.
+	if (![1, 4].includes(a.depth) || ![1, 4].includes(b.depth)) throw new VbaHostError(4605);
 	const first = a.start(),
 		last = b.end();
 	if (last - first > 1_000_000) throw new VbaHostError(7);
@@ -32,8 +28,6 @@ function targets(doc: ProseMirrorNode, body: Body, { start, end }: Span, model: 
 	let nodes = 0;
 	doc.nodesBetween(first, last, (node, pos) => {
 		if (++nodes > 4096) throw new VbaHostError(7);
-		// A range with both endpoints in the body can still enclose a whole table.
-		if (a.depth === 1 && node.type.name === 'table') throw new VbaHostError(4605);
 		if (node.type.name !== 'paragraph') return;
 		const attrs = resolvedAttrs(node.attrs, model, tableStyleAt(doc, pos, model)?.paragraph);
 		// The paragraph dialog only edits ordinary point spacing and four

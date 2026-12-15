@@ -69,7 +69,7 @@ Debug.Print ActiveDocument.Tables(1).Cell(1,2).Range.Font.Bold`),
 	expect(view.state.doc.eq(doc)).toBe(true);
 });
 
-it('formats a single cell paragraph without losing its logical mark and rejects cross-cell ranges', async () => {
+it('formats a single cell paragraph without losing its logical mark', async () => {
 	const { run, doc, view } = await setup();
 	expect(
 		await run(`ActiveDocument.Tables(1).Cell(1,1).Select
@@ -81,19 +81,8 @@ Debug.Print ActiveDocument.Tables(1).Cell(1,2).Range.ParagraphFormat.Alignment`)
 		result: { ok: true },
 		lines: ['A' + mark, '1', '0'],
 	});
-	expect(await run('ActiveDocument.Tables(1).Range.ParagraphFormat.SpaceAfter = 4')).toMatchObject({
-		result: { ok: false, error: { number: 4605 } },
-	});
 	expect(undo(view.state, view.dispatch)).toBe(true);
 	expect(view.state.doc.eq(doc)).toBe(true);
-});
-
-it('rejects paragraph formatting across an embedded table before changing either endpoint', async () => {
-	const { run, doc, view } = await setup('surrounded');
-	expect(await run('ActiveDocument.Content.ParagraphFormat.SpaceAfter = 5')).toMatchObject({
-		result: { ok: false, error: { number: 4605 } },
-	});
-	expect(view.state.doc).toBe(doc);
 });
 
 it('uses the opt-in Writer host to replace multiple paragraphs within the same cell', async () => {

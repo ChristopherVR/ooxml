@@ -32,11 +32,11 @@ function target(
 	if (end > start && text[end - 1] === '\r') stop--;
 	else if (end - start >= 2 && text.endsWith('\r\u0007', end)) stop -= 2;
 	if (
-		/[\u0007\ufffc\p{Cs}]/u.test(text.slice(start, stop)) ||
+		/[\ufffc\p{Cs}]/u.test(text.slice(start, stop)) ||
 		/[\uDC00-\uDFFF]/u.test(text.charAt(start))
 	)
 		throw new VbaHostError(4605);
-	const { from, to } = body.positions(start, stop);
+	const { from, to } = body.formatPositions(start, stop);
 	if (from === to) {
 		const point = doc.resolve(from);
 		const { attrs } = point.parent;

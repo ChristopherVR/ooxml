@@ -55,7 +55,7 @@ function storySlots(table: ProseMirrorNode) {
 	return rows;
 }
 
-export function bodyStory(doc: ProseMirrorNode) {
+export function bodyStory(doc: ProseMirrorNode, formatAcrossCells = true) {
 	const paragraphs: {
 		start: number;
 		end: number;
@@ -182,5 +182,32 @@ export function bodyStory(doc: ProseMirrorNode) {
 		if (entries.length > 4096) throw new VbaHostError(7);
 		return entries;
 	};
-	return { text, paragraphs, positions, span, bookmarks, tables, visibleEnd };
+	// Font and paragraph commands never replace structure. The core has
+	// already removed a terminal cell, row or paragraph mark. A row may
+	// still end with the last cell's mark and hidden continuation marks.
+	const formatPositions = (start: number, end: number) => {
+		for (const table of tables()) {
+			if (table.start > end) break;
+			if (table.end <= start) continue;
+			if (!table.rows) throw new VbaHostError(4605);
+			if (
+				!formatAcrossCells &&
+				!table.rows.some((row) =>
+					row.some((cell) => !cell.continuation && cell.start <= start && end <= cell.end - 2),
+				)
+			)
+				throw new VbaHostError(4605);
+		}
+		let skipped = 0;
+		while (
+			end - start >= mark.length &&
+			convert(end, 'start') === undefined &&
+			text.endsWith(mark, end)
+		) {
+			if (++skipped > 4096) throw new VbaHostError(7);
+			end -= mark.length;
+		}
+		return positions(start, end);
+	};
+	return { text, paragraphs, positions, formatPositions, span, bookmarks, tables, visibleEnd };
 }

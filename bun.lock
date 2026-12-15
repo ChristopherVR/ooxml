@@ -556,7 +556,7 @@
         "yjs": "^13.6.33",
       },
       "devDependencies": {
-        "@christophervr/ole2": "0.16.0",
+        "@christophervr/ole2": "0.17.0",
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@napi-rs/canvas": "^1.2.1",
         "@types/node": "^26.6.12",
@@ -1847,7 +1847,7 @@
 
     "@cacheable/utils": ["@cacheable/utils@2.5.0", "", { "dependencies": { "hashery": "^1.5.1", "keyv": "^5.6.0" } }, "sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA=="],
 
-    "@christophervr/ole2": ["@christophervr/ole2@0.16.0", "", {}, "sha512-4BF+z3U6bEviMCdre5NnE/4cmLZg3FqCbiUi3T0bhXWaaB5CCx62N2zki+t7TMgJOWmM2CqG/M4Yjdsfx0H3Fw=="],
+    "@christophervr/ole2": ["@christophervr/ole2@0.17.0", "", {}, "sha512-tmUXAElpFYkw+LACgZPrdkCd/tzVpt9cjuUin7GdHjmsuLEUzh8gCoBYdmxRqT2AUIpsCJe1o1eFBIObunTw9g=="],
 
     "@christophervr/pptx-viewer": ["@christophervr/pptx-viewer@workspace:viewers/pptx/packages/cli"],
 

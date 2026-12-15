@@ -378,8 +378,9 @@ Numeric collection indexes start at one.
   or justified alignment. Word rounds spacing from 0 to 1584 points to the
   nearest twentieth of a point. Mixed settings return `wdUndefined`.
   A Word range ending at the next paragraph's start excludes that paragraph.
-  Ranges across table cells and changes to automatic or line-based spacing
-  are unsupported.
+  In a plain Word table, format text and paragraphs across a row, an entire
+  table or part of a cell range. Formatting a cell end marker by itself,
+  automatic spacing and line-based spacing remain unsupported.
 - Use `ActiveDocument.Tables(1).Cell(1, 2).Range.Text` for a Word table cell.
   Row and column indexes start at one. A cell's text ends in a carriage return
   and character 7. Together these count as one position in the main story.
@@ -476,7 +477,10 @@ next VBA statement. They share the calling macro's execution limits.
 `project.userForm(name)` returns a read-only layout snapshot from the Office
 designer. It includes the caption, modal setting, control names, initial values
 and bounds in points for top-level labels, text boxes, check boxes and command
-buttons. An unknown, protected, incomplete or unsupported design returns
+buttons. Applications can also inspect option groups, toggle buttons,
+single-column list and combo boxes, spin buttons and scroll bars. The
+snapshot includes selection and input settings, numeric bounds, step sizes
+and orientation where applicable. An unknown, protected, incomplete or unsupported design returns
 `undefined`. The reader never instantiates native controls. The original
 designer streams are preserved when code changes.
 
@@ -506,8 +510,11 @@ editing the project or resetting the session discards the form.
 Hosts can use `form.initialize(runner, loaded, { defer: true })` to defer
 initialization on a Worker advertising `loaded.lazyUserForms`. Earlier Workers
 initialize immediately. A host can call `form.hide()` to dismiss the window.
-Only the default instance of a form is bound. The editor cannot change the
-design or reproduce custom styling, containers or third-party controls.
+Only the default instance of a form is bound. The built-in editors can run forms
+with labels, single-line text boxes, two-state check boxes and command buttons.
+Forms with other controls remain available for inspection and preservation.
+The editor cannot change the design or reproduce custom styling, containers
+or third-party controls.
 
 For modal interaction the host must set `allowModal: true` when binding the form
 and use a worker with `loaded.modal === true`. Without either condition, modal

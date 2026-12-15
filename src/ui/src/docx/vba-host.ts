@@ -23,7 +23,7 @@ function requirePlainRange(
 	doc: ProseMirrorNode,
 	from: number,
 	to: number,
-	split: boolean,
+	operation: 'format' | 'replace' | 'split',
 ): void {
 	const a = doc.resolve(from);
 	const b = doc.resolve(to);
@@ -36,7 +36,9 @@ function requirePlainRange(
 		b.depth === 4 &&
 		a.node(-1).type.name === 'tableCell' &&
 		a.before(-1) === b.before(-1);
-	if (joins && !sameCell && (a.depth !== 1 || b.depth !== 1)) refuse();
+	// Formatting can span cells. Plain text replacements still cannot
+	// join distinct cells or move paragraphs through table boundaries.
+	if (operation !== 'format' && joins && !sameCell && (a.depth !== 1 || b.depth !== 1)) refuse();
 	const sectionEnds = new Set(core.model.sections?.slice(0, -1).map((s) => s.endsAtBlockId));
 	const protectedMarks = [
 		'field',
@@ -64,6 +66,7 @@ function requirePlainRange(
 				node.attrs.contentControl ||
 				node.attrs.cellRevision ||
 				node.attrs.propertyRevision ||
+				node.attrs.properties?.contentControl ||
 				node.attrs.properties?.revision
 			)
 				refuse();
@@ -76,7 +79,7 @@ function requirePlainRange(
 		)
 			refuse();
 		if (joins && node.type.name !== 'paragraph') refuse();
-		if (node.type.name === 'paragraph' && (joins || split)) {
+		if (node.type.name === 'paragraph' && (joins || operation === 'split')) {
 			const attrs = node.attrs;
 			if (
 				attrs.contentControl ||
@@ -107,7 +110,7 @@ export function documentVbaHost(
 	const story = (doc: ProseMirrorNode) => {
 		if (!snapshot || current !== doc) {
 			current = doc;
-			snapshot = bodyStory(doc);
+			snapshot = bodyStory(doc, dialect === 'word');
 		}
 		return snapshot;
 	};
@@ -135,7 +138,7 @@ export function documentVbaHost(
 		| undefined;
 	const host = dialect === 'writer' ? writerVbaHost : wordVbaHost;
 	const guard = (doc: ProseMirrorNode, from: number, to: number) =>
-		requirePlainRange(core, doc, from, to, false);
+		requirePlainRange(core, doc, from, to, 'format');
 	const font = documentFont(live, writableMetadata, story, guard);
 	const paragraph = documentParagraphFormat(live, writableMetadata, story, () => core.model, guard);
 	const preserveSelection = (apply: () => void) => {
@@ -254,7 +257,13 @@ export function documentVbaHost(
 					'The range contains part of a character or an embedded object.',
 				);
 			if (selected !== replacement) {
-				requirePlainRange(core, doc, fromPos, toPos, replacement.includes('\r'));
+				requirePlainRange(
+					core,
+					doc,
+					fromPos,
+					toPos,
+					replacement.includes('\r') ? 'split' : 'replace',
+				);
 				if ((replacement.match(/[\r\v]/g)?.length ?? 0) > 4096) throw new VbaHostError(7);
 				const { selection, storedMarks } = view.state;
 				const useMarks =

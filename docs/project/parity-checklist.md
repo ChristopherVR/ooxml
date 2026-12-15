@@ -344,7 +344,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Word exposes main-body ranges, paragraphs, literal Find and Replace and inline text edits.
       Word and Writer macros can change font name, size, bold and italic on text.
       Paragraph alignment and spacing support undo and saving. Automatic and
-      line-based spacing and formatting across table cells remain open.
+      line-based spacing remain open. Word formats runs and paragraphs in plain
+      table, row and partial-cell ranges. End markers alone are unsupported.
       Word supports typing properties at the active insertion point and ignores
       font changes on detached, collapsed ranges. Writer formats word interiors
       and retains insertion properties at boundaries until the document changes.
@@ -380,7 +381,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Editors open embedded UserForms with labels, text boxes, check boxes and
       command buttons. Hosts support modeless forms and one modal form at a time.
       Text and check box changes trigger control handlers from VBA and the editor.
-      Additional controls, nested frames and a designer remain open.
+      The reader also supports option and toggle buttons, single-column lists
+      and combo boxes, spin buttons and scroll bars. Running forms with those
+      controls, nested frames and a designer remain open.
 - [ ] **P2** Hosts can load selected VBA-compatible Basic modules across local libraries
       from ODS, ODT or ODP and run Calc, Writer and Impress operations. ODS export can copy selected
       plaintext modules. Spreadsheet Save As offers a fresh selection for each ODS copy

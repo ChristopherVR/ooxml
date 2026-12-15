@@ -23,7 +23,13 @@ function bytes(hex: string): Uint8Array {
 }
 
 export function formProject(
-	options: { locked?: boolean; modal?: boolean; code?: string; main?: string } = {},
+	options: {
+		locked?: boolean;
+		modal?: boolean;
+		code?: string;
+		main?: string;
+		streams?: { f: string; o: string };
+	} = {},
 ) {
 	const name = 'MainForm';
 	const project = createVbaProject({ host: 'excel' });
@@ -46,8 +52,8 @@ export function formProject(
 	);
 	project.preserved.push(
 		{ path: [name] },
-		{ path: [name, 'f'], data: bytes(sites) },
-		{ path: [name, 'o'], data: bytes(controls) },
+		{ path: [name, 'f'], data: bytes(options.streams?.f ?? sites) },
+		{ path: [name, 'o'], data: bytes(options.streams?.o ?? controls) },
 		{
 			path: [name, '\u0003VBFrame'],
 			data: encodeVbaText(
