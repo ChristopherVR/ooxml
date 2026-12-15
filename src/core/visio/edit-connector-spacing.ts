@@ -4,6 +4,7 @@ import {
 	visioConnectorSpacing,
 	type VisioConnectorSpacing,
 	type VisioSpacedRoute,
+	type VisioSlidingEnds,
 } from './connector-spacing';
 import { connectRows, type ConnectorGlue } from './edit-connector';
 import { cells, numeric } from './edit-geometry-cells';
@@ -12,16 +13,11 @@ import { effectiveCells, isStencilConnector } from './edit-stencil-connector';
 import { stencilPath } from './edit-stencil-path';
 import type { VisioPackage } from './package';
 import { related, visioXml } from './parts';
-import { attribute, children } from './sheet';
+import { attribute, children, readCells } from './sheet';
+import { readVisioPageLayout } from './page-layout';
 
 /** Each page root's spacing policy, read from its PageSheet before the edits run. */
 const policies = new WeakMap<Element, VisioConnectorSpacing>();
-
-const pageCell = (sheet: Element | undefined, name: string): number | undefined => {
-	const cell = children(sheet, 'Cell').find((node) => attribute(node, 'N') === name);
-	const value = Number(attribute(cell, 'V'));
-	return cell && Number.isFinite(value) ? value : undefined;
-};
 
 /**
  * Read Page Setup > Layout and Routing's Separate and spacing cells (LineAdjustFrom, LineToLineX,
@@ -42,13 +38,10 @@ export async function registerConnectorSpacing(
 		const root = roots.get(attribute(page, 'ID') ?? '');
 		if (!root) continue;
 		const sheet = children(page, 'PageSheet')[0];
+		const layout = sheet ? readVisioPageLayout(readCells(sheet)) : undefined;
 		policies.set(
 			root,
-			visioConnectorSpacing(
-				pageCell(sheet, 'LineAdjustFrom'),
-				pageCell(sheet, 'LineToLineX'),
-				pageCell(sheet, 'LineToLineY'),
-			),
+			visioConnectorSpacing(layout?.lineAdjustFrom, layout?.lineToLineX, layout?.lineToLineY),
 		);
 	}
 }
@@ -117,6 +110,7 @@ export function spaceConnectorRoute(
 	glue: ConnectorGlue,
 	vertices: readonly VisioRoutePoint[],
 	obstacles: readonly VisioRouteBox[],
+	sliding: VisioSlidingEnds,
 ): VisioRoutePoint[] {
 	const policy = policies.get(root);
 	if (!policy || policy.separate === 'none') return [...vertices];
@@ -125,5 +119,12 @@ export function spaceConnectorRoute(
 			(target): target is string => target !== undefined,
 		),
 	);
-	return spaceVisioRoute(vertices, targets, pageRoutes(root, glue.shape), policy, obstacles);
+	return spaceVisioRoute(
+		vertices,
+		targets,
+		pageRoutes(root, glue.shape),
+		policy,
+		obstacles,
+		sliding,
+	);
 }

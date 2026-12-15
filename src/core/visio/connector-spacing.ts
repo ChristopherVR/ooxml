@@ -1,4 +1,5 @@
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
+import { segmentCrossesBox } from './connector-route-avoid';
 
 /**
  * Which routed connectors Visio spaces apart when they run on top of each other: the page's
@@ -31,7 +32,7 @@ export function visioConnectorSpacing(
 	lineToLineY = VISIO_CONNECTOR_SPACING_DEFAULTS.lineToLineY,
 ): VisioConnectorSpacing {
 	const separate = lineAdjustFrom === 1 ? 'all' : lineAdjustFrom === 2 ? 'none' : 'unrelated';
-	const clamp = (value: number) => (Number.isFinite(value) && value > 0 ? Math.min(value, 10) : 0);
+	const clamp = (value: number) => (Number.isFinite(value) && value > 0 ? Math.min(value, 1e4) : 0);
 	return { separate, lineToLineX: clamp(lineToLineX), lineToLineY: clamp(lineToLineY) };
 }
 
@@ -39,6 +40,12 @@ export function visioConnectorSpacing(
 export interface VisioSpacedRoute {
 	points: readonly VisioRoutePoint[];
 	targets: ReadonlySet<string>;
+}
+
+/** Only dynamic ends on page-aligned shapes may slide. A missing box means a fixed end. */
+export interface VisioSlidingEnds {
+	begin?: VisioRouteBox;
+	end?: VisioRouteBox;
 }
 
 const EPSILON = 1e-6;
@@ -68,23 +75,37 @@ function coincide(one: Segment, other: Segment, tolerance: number): boolean {
 	return false;
 }
 
-const crossesBox = ({ a, b }: Segment, box: VisioRouteBox) =>
-	Math.max(a.x, b.x) > box.minX + EPSILON &&
-	Math.min(a.x, b.x) < box.maxX - EPSILON &&
-	Math.max(a.y, b.y) > box.minY + EPSILON &&
-	Math.min(a.y, b.y) < box.maxY - EPSILON;
+/** A movable end must still leave its original side outwards, strictly between its corners. */
+function staysOnSide(
+	box: VisioRouteBox | undefined,
+	point: VisioRoutePoint,
+	toward: VisioRoutePoint,
+	flat: boolean,
+): boolean {
+	if (!box) return false;
+	if (flat)
+		return (
+			point.y > box.minY + EPSILON &&
+			point.y < box.maxY - EPSILON &&
+			Math.abs(point.x - (toward.x > point.x ? box.maxX : box.minX)) < EPSILON
+		);
+	return (
+		point.x > box.minX + EPSILON &&
+		point.x < box.maxX - EPSILON &&
+		Math.abs(point.y - (toward.y > point.y ? box.maxY : box.minY)) < EPSILON
+	);
+}
 
 const segments = (points: readonly VisioRoutePoint[]): Segment[] =>
 	points.slice(1).map((b, index) => ({ a: points[index]!, b }));
 
 /**
  * Space a right-angle route apart from the runs of other connectors it lies on, as Visio does for
- * parallel dynamic connectors: each interior run (one that does not leave or enter a shape) that
- * coincides with another connector's run is moved sideways by whole line spacings (nearest
+ * parallel dynamic connectors: each coincident run is moved sideways by whole line spacings (nearest
  * first, alternating sides) to the first place that is free, keeps both neighbouring runs
- * pointing the way they did and does not cross an obstacle. The ends never move, so glue is kept.
- * Related connectors (sharing a glued shape) are left to overlap unless the page separates all
- * lines. Runs that cannot be moved this way (a route of one or two runs) stay where they are.
+ * pointing the way they did and does not cross an obstacle. A single run needs room to slide
+ * at both ends. Each leg of an elbow can move independently with its own dynamic end.
+ * Connectors sharing a glued shape may overlap unless the page separates all lines.
  */
 export function spaceVisioRoute(
 	points: readonly VisioRoutePoint[],
@@ -92,9 +113,10 @@ export function spaceVisioRoute(
 	others: readonly VisioSpacedRoute[],
 	spacing: VisioConnectorSpacing,
 	obstacles: readonly VisioRouteBox[] = [],
+	sliding: VisioSlidingEnds = {},
 ): VisioRoutePoint[] {
 	const result = points.map((point) => ({ ...point }));
-	if (spacing.separate === 'none' || result.length < 4) return result;
+	if (spacing.separate === 'none' || result.length < 2) return result;
 	const blockers = others
 		.filter(
 			(other) =>
@@ -104,7 +126,13 @@ export function spaceVisioRoute(
 	if (!blockers.length) return result;
 	const taken = (segment: Segment, gap: number) =>
 		blockers.some((blocker) => coincide(segment, blocker, gap / 4));
-	for (let index = 1; index + 2 < result.length; index++) {
+	const boxes = [...obstacles];
+	if (sliding.begin) boxes.push(sliding.begin);
+	if (sliding.end) boxes.push(sliding.end);
+	for (let index = 0; index + 1 < result.length; index++) {
+		const before = result[index - 1],
+			after = result[index + 2];
+		if ((!before && !sliding.begin) || (!after && !sliding.end)) continue;
 		const a = result[index]!,
 			b = result[index + 1]!;
 		const run = { a, b };
@@ -113,28 +141,25 @@ export function spaceVisioRoute(
 		const gap = flat ? spacing.lineToLineY : spacing.lineToLineX;
 		if (gap <= 0 || !taken(run, gap)) continue;
 		const axis = flat ? 'y' : 'x';
-		const before = result[index - 1]![axis],
-			after = result[index + 2]![axis],
-			at = a[axis];
-		const sign = (value: number) => (Math.abs(value) < EPSILON ? 0 : Math.sign(value));
+		const at = a[axis];
 		for (let step = 1; step <= 2 * MAX_STEPS; step++) {
 			const offset = Math.ceil(step / 2) * gap * (step % 2 ? 1 : -1);
 			const moved = at + offset;
-			if (sign(moved - before) !== sign(at - before) || sign(after - moved) !== sign(after - at))
-				continue;
-			if (Math.abs(moved - before) < EPSILON && sign(at - before) !== 0) continue;
+			if (before && Math.sign(at - before[axis]) * (moved - before[axis]) <= EPSILON) continue;
+			if (after && Math.sign(after[axis] - at) * (after[axis] - moved) <= EPSILON) continue;
 			const candidate: Segment = {
 				a: { ...a, [axis]: moved },
 				b: { ...b, [axis]: moved },
 			};
-			const neighbours: Segment[] = [
-				{ a: result[index - 1]!, b: candidate.a },
-				{ a: candidate.b, b: result[index + 2]! },
-			];
+			if (!before && !staysOnSide(sliding.begin, candidate.a, candidate.b, flat)) continue;
+			if (!after && !staysOnSide(sliding.end, candidate.b, candidate.a, flat)) continue;
 			if (taken(candidate, gap)) continue;
 			if (
-				obstacles.some((box) =>
-					[candidate, ...neighbours].some((segment) => crossesBox(segment, box)),
+				boxes.some(
+					(box) =>
+						segmentCrossesBox(candidate.a, candidate.b, box) ||
+						(before && segmentCrossesBox(before, candidate.a, box)) ||
+						(after && segmentCrossesBox(candidate.b, after, box)),
 				)
 			)
 				continue;

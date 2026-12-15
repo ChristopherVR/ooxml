@@ -23,6 +23,8 @@ export interface VisioPageLayout {
 	/** Routing line spacing in drawing inches; multiplied by drawingToPageScale for display. */
 	lineToLineX?: number;
 	lineToLineY?: number;
+	/** Separate unrelated connectors (0), all (1), none (2), or use the routing style (3). */
+	lineAdjustFrom?: number;
 	gridDensityX: number;
 	gridDensityY: number;
 	/** Minimum spacing; 0 lets the density choose. With density 0 (Fixed) it is the spacing. */
@@ -47,6 +49,7 @@ export const VISIO_PAGE_LAYOUT_DEFAULTS: Readonly<VisioPageLayout> = Object.free
 	lineJumpFactorY: 2 / 3,
 	lineToLineX: 0.125,
 	lineToLineY: 0.125,
+	lineAdjustFrom: 3,
 	gridDensityX: 8,
 	gridDensityY: 8,
 	gridSpacingX: 0,
@@ -68,6 +71,7 @@ const NAMES: Readonly<Record<keyof VisioPageLayout, string>> = {
 	lineJumpFactorY: 'LineJumpFactorY',
 	lineToLineX: 'LineToLineX',
 	lineToLineY: 'LineToLineY',
+	lineAdjustFrom: 'LineAdjustFrom',
 	gridDensityX: 'XGridDensity',
 	gridDensityY: 'YGridDensity',
 	gridSpacingX: 'XGridSpacing',

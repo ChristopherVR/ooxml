@@ -88,12 +88,42 @@ describe('parallel connector spacing', () => {
 		expect(spaced[1]).toEqual(p(1.875, 0));
 	});
 
-	it('leaves one- and two-run routes alone: their runs leave or enter a shape', () => {
+	it('keeps one- and two-run routes fixed without a sliding end', () => {
 		const straight = [p(0, 0), p(4, 0)];
 		const ell = [p(0, 0), p(2, 0), p(2, 2)];
 		expect(spaceVisioRoute(straight, new Set(), [other([p(-1, 0), p(5, 0)])], defaults)).toEqual(
 			straight,
 		);
 		expect(spaceVisioRoute(ell, new Set(), [other([p(-1, 0), p(5, 0)])], defaults)).toEqual(ell);
+	});
+
+	it('slides a single run only when both sides have room and the path is clear', () => {
+		const straight = [p(0, 0), p(4, 0)];
+		const others = [other([p(1, 0), p(3, 0)])];
+		const begin = { minX: -1, maxX: 0, minY: -0.5, maxY: 0.5 };
+		const end = { minX: 4, maxX: 5, minY: -0.5, maxY: 0.5 };
+		const obstacle = { minX: 2, maxX: 3, minY: 0.1, maxY: 0.2 };
+		const spread = spaceVisioRoute(straight, new Set(), others, defaults, [obstacle], {
+			begin,
+			end,
+		});
+		expect(spread).toEqual([p(0, -0.125), p(4, -0.125)]);
+		for (const sliding of [
+			{ begin },
+			{ end },
+			{ begin, end: { ...end, minY: -0.125, maxY: 0.125 } },
+			{ begin: { ...begin, minX: 0, maxX: 1 }, end },
+		])
+			expect(spaceVisioRoute(straight, new Set(), others, defaults, [], sliding)).toEqual(straight);
+	});
+
+	it('moves only the floating leg of an elbow when the far end is fixed', () => {
+		const elbow = [p(0, 0), p(2, 0), p(2, 2)];
+		const begin = { minX: -1, maxX: 0, minY: -0.5, maxY: 0.5 };
+		expect(spaceVisioRoute(elbow, new Set(), [other(elbow)], defaults, [], { begin })).toEqual([
+			p(0, 0.125),
+			p(2, 0.125),
+			p(2, 2),
+		]);
 	});
 });

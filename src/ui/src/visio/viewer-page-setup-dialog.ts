@@ -1,4 +1,6 @@
 import { canEditDiagram } from './controller';
+import { ribbonLocale } from './ribbon-localize';
+import { translateRibbonText } from './ribbon-locale';
 import type { VisioEdit, VisioPage, VisioPageSetupEdit, VisioScaleUnit } from 'ooxml-core/visio';
 import { visioPageLayout, type VisioPageLayoutEdit } from 'ooxml-core/visio';
 import {
@@ -68,6 +70,10 @@ export class ViewerPageSetupDialog {
 	get element(): HTMLElement {
 		return this.#view.dialog;
 	}
+	get #locale() {
+		const root = this.element.getRootNode() as ShadowRoot;
+		return ribbonLocale(root.querySelector('[data-visio-locale]') ?? this.element);
+	}
 	#field<T extends HTMLInputElement | SetupSelect = HTMLInputElement & SetupSelect>(
 		name: SetupField,
 	): T {
@@ -95,6 +101,10 @@ export class ViewerPageSetupDialog {
 		const setup = page.pageSetup;
 		const f = (name: SetupField) => this.#field(name);
 		const layout = visioPageLayout(page);
+		this.#view.localizeRouting(this.#locale);
+		f('line-separate').value = String(layout.lineAdjustFrom ?? 3);
+		f('line-spacing-x').value = String(layout.lineToLineX);
+		f('line-spacing-y').value = String(layout.lineToLineY);
 		f('jump-code').value = String(layout.lineJumpCode);
 		f('jump-style').value = String(layout.lineJumpStyle);
 		f('jump-direction-x').value = String(layout.lineJumpDirectionX ?? 0);
@@ -244,6 +254,7 @@ export class ViewerPageSetupDialog {
 		const layout = visioPageLayout(page);
 		const jump: VisioPageLayoutEdit = { type: 'set-page-layout', pageId: page.id };
 		for (const [field, key] of [
+			['line-separate', 'lineAdjustFrom'],
 			['jump-code', 'lineJumpCode'],
 			['jump-style', 'lineJumpStyle'],
 			['jump-direction-x', 'lineJumpDirectionX'],
@@ -251,6 +262,17 @@ export class ViewerPageSetupDialog {
 		] as const) {
 			const value = Number(f(field));
 			if (value !== (layout[key] ?? 0)) jump[key] = value;
+		}
+		for (const [field, key] of [
+			['line-spacing-x', 'lineToLineX'],
+			['line-spacing-y', 'lineToLineY'],
+		] as const) {
+			const raw = f(field).trim(),
+				value = Number(raw);
+			if (value === layout[key] && raw) continue;
+			if (!raw || !Number.isFinite(value) || value < 0 || value > 1e4)
+				return translateRibbonText(this.#locale, 'Enter a line spacing from 0 to 10000 inches.');
+			jump[key] = value;
 		}
 		for (const [field, key] of [
 			['jump-size-x', 'lineJumpFactorX'],

@@ -82,6 +82,9 @@ it('edits saved jump settings through Layout and Routing as one undoable transac
 		'true',
 	);
 	for (const [field, value] of [
+		['line-separate', '1'],
+		['line-spacing-x', '0.25'],
+		['line-spacing-y', '0.375'],
 		['jump-code', '2'],
 		['jump-style', '2'],
 		['jump-direction-x', '2'],
@@ -100,6 +103,9 @@ it('edits saved jump settings through Layout and Routing as one undoable transac
 		{
 			type: 'set-page-layout',
 			pageId: '0',
+			lineAdjustFrom: 1,
+			lineToLineX: 0.25,
+			lineToLineY: 0.375,
 			lineJumpCode: 2,
 			lineJumpStyle: 2,
 			lineJumpDirectionX: 2,
@@ -110,8 +116,14 @@ it('edits saved jump settings through Layout and Routing as one undoable transac
 	]);
 	expect(ui.page().layout).toMatchObject({ lineJumpDirectionX: 2, lineJumpDirectionY: 1 });
 	await ui.controller.undo();
+	expect(ui.page().layout?.lineAdjustFrom).toBeUndefined();
 	expect(ui.page().layout?.lineJumpDirectionX).toBeUndefined();
 	await ui.controller.redo();
+	expect(ui.page().layout).toMatchObject({
+		lineAdjustFrom: 1,
+		lineToLineX: 0.25,
+		lineToLineY: 0.375,
+	});
 	expect(ui.page().layout?.lineJumpDirectionX).toBe(2);
 	ui.dispose();
 });

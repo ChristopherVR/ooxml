@@ -80,6 +80,13 @@ const apply = (m: VisioMatrix, p: Point): Point => ({
 	x: m[0] * p.x + m[2] * p.y + m[4],
 	y: m[1] * p.x + m[3] * p.y + m[5],
 });
+
+/** The page-space route under a connector's jump decorations, for the drag preview router. */
+export function connectorRoutePoints(shape: VisioShape): Point[] | undefined {
+	if (shape.geometry.length !== 1 || shape.connectorRoute === 'curved') return undefined;
+	const lines = polylines(withoutCachedJumps(shape.geometry[0]!.path));
+	return lines?.length === 1 ? lines[0]!.map((point) => apply(shape.transform, point)) : undefined;
+}
 function invert(m: VisioMatrix): VisioMatrix | undefined {
 	const det = m[0] * m[3] - m[1] * m[2];
 	if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return undefined;

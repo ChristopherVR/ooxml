@@ -4212,11 +4212,15 @@ installed Visio 16 build is used to check that saved files open without repair.
       unrelated lines (the default), all lines or none, and related connectors (sharing a glued
       shape) overlap (`visio/connector-spacing.ts`, `edit-connector-spacing.ts`). Approximated
       from the public cell documentation, not measured against Visio's router.
-- [ ] **P1** Connector spacing remainders: runs that leave or enter a shape (one- and two-run
-      routes, two connectors between the same sides) are not spread, a connector already on the
-      page is not moved when a new one is routed onto it, LineAdjustTo (which lines line up) and
-      the routing-style defaults other than right-angle are not modelled, and Visio's
-      free-ended routing around complex obstacle layouts is still open.
+- [x] **P1** Page Setup > Layout and Routing saves Separate and both line spacings. Right-angle
+      routes with floating ends on page-aligned sides now spread one-run lines and both legs of
+      an elbow. Separate all lines also spreads connectors between the same sides. Drag previews
+      and saved routes agree on the three-line case (`visio/edit-connector-spacing.test.ts`,
+      `e2e/visio/layout-routing-parity.spec.ts`).
+- [ ] **P1** Connector spacing remainders include sliding ends on turned shapes and shapes with
+      explicit connection points, moving existing lines when a new one is routed onto them,
+      LineAdjustTo (which lines line up), defaults for other routing styles and free-ended routing
+      around complex obstacles. Exact placement against Visio's router is unmeasured.
 - [ ] **P1** A shape glued to a custom connector whose master has an unsupported transform or
       path still cannot move because the connector cannot be rerouted
       (`edit-instance-geometry.ts`, `edit-stencil-connector.ts` `proveStencilConnector`).

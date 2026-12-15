@@ -6,13 +6,40 @@ import {
 	pointSite,
 	routeBox,
 	routeVertices,
+	slidingEnds,
 	type ConnectorSite,
 } from '../edit-connector-layout';
 import { isWholeShapeGlueCell, type VisioGlueBox } from '../edit-connector-glue';
 import { visioWalkRoute } from '../connector-route-walk';
 import { walkShape } from '../edit-stencil-connector-layout';
+import { connectorRoutePoints, VISIO_LINE_JUMP_LIMITS } from '../line-jumps';
+import {
+	spaceVisioRoute,
+	visioConnectorSpacing,
+	type VisioSpacedRoute,
+} from '../connector-spacing';
 import { connectorCurveSpans } from '../connector-curve-spans';
 import { connectorsFromShape, connectorsToShape, pageShapeIndex } from './page-shape-index';
+
+/** Bound pointer work just as the page painter bounds connector crossings. */
+function drawnRoutes(page: VisioPage): Map<string, VisioSpacedRoute> {
+	const routes = new Map<string, VisioSpacedRoute>();
+	let segments = 0;
+	for (const shape of page.shapes) {
+		if (shape.kind !== 'connector' || !shape.lineEnds || !shape.geometry?.length) continue;
+		const points = connectorRoutePoints(shape);
+		if (!points) continue;
+		segments += points.length - 1;
+		if (
+			segments > VISIO_LINE_JUMP_LIMITS.segments ||
+			routes.size >= VISIO_LINE_JUMP_LIMITS.connectors
+		)
+			break;
+		const targets = new Set(connectorsFromShape(page, shape.id).map((row) => row.toShapeId));
+		routes.set(shape.id, { points, targets });
+	}
+	return routes;
+}
 
 /** A connector redrawn for a move preview, in page coordinates with y down (SVG page inches). */
 export interface VisioConnectorPreview {
@@ -44,6 +71,15 @@ export function visioConnectorMovePreviews(
 		}
 	}
 	if (!candidateIds.size) return [];
+	const spacing = visioConnectorSpacing(
+		page.layout?.lineAdjustFrom,
+		page.layout?.lineToLineX,
+		page.layout?.lineToLineY,
+	);
+	const scale = page.drawingToPageScale ?? 1;
+	spacing.lineToLineX *= scale;
+	spacing.lineToLineY *= scale;
+	let routes: Map<string, VisioSpacedRoute> | undefined;
 	const box = (shape: VisioShape): VisioGlueBox => {
 		const [a, b, c, d, e, f] = shape.transform;
 		if (!moved.has(shape.id)) {
@@ -102,7 +138,7 @@ export function visioConnectorMovePreviews(
 				return [{ point: { x: a * local.x + c * local.y + e, y: b * local.x + d * local.y + f } }];
 			}
 			const idx = /^Connections\.X([1-9]\d*)$/.exec(row.toCell)?.[1];
-			if (idx === undefined) return dynamicSites(box(target));
+			if (idx === undefined) return dynamicSites(box(target), !target.connectionPoints?.length);
 			const point = target.connectionPoints?.find((p) => p.index === Number(idx) - 1);
 			return point ? [pointSite(box(target), point.x, point.y)] : undefined;
 		};
@@ -125,10 +161,24 @@ export function visioConnectorMovePreviews(
 		try {
 			const chosen = chooseSites(begin, end);
 			// As the core lays a stencil connector out: Visio's side choice, else the router.
-			const points =
+			let points =
 				(stencil
 					? visioWalkRoute(walk('BeginX', begin), walk('EndX', end), route, obstacles)
 					: undefined) ?? routeVertices(route, chosen, obstacles);
+			if (route === 'right-angle' && spacing.separate !== 'none') {
+				routes ??= drawnRoutes(page);
+				routes.delete(connector.id);
+				points = spaceVisioRoute(
+					points,
+					glued,
+					[...routes.values()],
+					spacing,
+					obstacles,
+					slidingEnds(chosen),
+				);
+				// Later moved connectors must see earlier ones in their new positions.
+				routes.set(connector.id, { points, targets: glued });
+			}
 			result.push({
 				connectorId: connector.id,
 				route,

@@ -31,6 +31,7 @@ const CELLS: readonly (readonly [keyof VisioPageLayout, string, boolean])[] = [
 	['lineJumpFactorY', 'LineJumpFactorY', false],
 	['lineToLineX', 'LineToLineX', true],
 	['lineToLineY', 'LineToLineY', true],
+	['lineAdjustFrom', 'LineAdjustFrom', false],
 	['gridDensityX', 'XGridDensity', false],
 	['gridDensityY', 'YGridDensity', false],
 	['gridSpacingX', 'XGridSpacing', true],
@@ -52,19 +53,21 @@ function valid(key: keyof VisioPageLayout, value: unknown): number {
 	}
 	const integer = Number.isSafeInteger(number);
 	const ok =
-		key === 'lineJumpDirectionX' || key === 'lineJumpDirectionY'
-			? integer && number >= 0 && number <= 2
-			: key === 'lineJumpCode'
-				? integer && number >= 0 && number <= 5
-				: key === 'lineJumpStyle'
-					? integer && number >= 0 && number <= 9
-					: key.startsWith('gridDensity')
-						? (VISIO_GRID_DENSITIES as readonly number[]).includes(number)
-						: key.startsWith('rulerDensity')
-							? (VISIO_RULER_DENSITIES as readonly number[]).includes(number)
-							: key.startsWith('gridSpacing')
-								? number >= 0 && number <= 1e4
-								: Math.abs(number) <= 1e6;
+		key === 'lineAdjustFrom'
+			? integer && number >= 0 && number <= 3
+			: key === 'lineJumpDirectionX' || key === 'lineJumpDirectionY'
+				? integer && number >= 0 && number <= 2
+				: key === 'lineJumpCode'
+					? integer && number >= 0 && number <= 5
+					: key === 'lineJumpStyle'
+						? integer && number >= 0 && number <= 9
+						: key.startsWith('gridDensity')
+							? (VISIO_GRID_DENSITIES as readonly number[]).includes(number)
+							: key.startsWith('rulerDensity')
+								? (VISIO_RULER_DENSITIES as readonly number[]).includes(number)
+								: key.startsWith('gridSpacing')
+									? number >= 0 && number <= 1e4
+									: Math.abs(number) <= 1e6;
 	if (!ok) fail('INVALID_EDIT', `Invalid page layout value for ${key}.`);
 	return number;
 }

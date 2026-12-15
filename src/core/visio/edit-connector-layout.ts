@@ -2,6 +2,7 @@ import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import { cells, numeric, setCell } from './edit-geometry-cells';
 import { sameLineCoordinate } from './edit-line-move';
+import type { VisioSlidingEnds } from './connector-spacing';
 import { recalculateVisioCells, type VisioCellKey } from './edit-recalculate';
 import type { VisioConnectorRoute } from './edit-connector-commands';
 import {
@@ -51,6 +52,16 @@ export interface ConnectorSite {
 	point: VisioGluePoint;
 	normal?: VisioGluePoint;
 	box?: VisioRouteBox;
+	/** Dynamic glue on a page-aligned box can slide along that side during spacing. */
+	canSlide?: boolean;
+}
+export function slidingEnds(sites: Record<End, ConnectorSite>): VisioSlidingEnds {
+	const result: VisioSlidingEnds = {};
+	for (const end of ENDS) {
+		const site = sites[end];
+		if (site.canSlide && site.box) result[end] = site.box;
+	}
+	return result;
 }
 const normalize = (x: number, y: number): VisioGluePoint => {
 	const length = Math.hypot(x, y) || 1;
@@ -86,13 +97,14 @@ const sideNormal = (box: VisioGlueBox, side: number): VisioGluePoint => {
 	return normalize(a * x + c * y, b * x + d * y);
 };
 /** The four side midpoints of a dynamic glue target, each with its outward normal. */
-export function dynamicSites(box: VisioGlueBox): ConnectorSite[] {
+export function dynamicSites(box: VisioGlueBox, floating = false): ConnectorSite[] {
 	const bounds = routeBox(box),
 		turned = visioGlueTurned(box);
 	return visioGlueSites(box).map((point, side) => ({
 		point,
 		normal: turned ? VISIO_GLUE_DIRECTIONS[side]! : sideNormal(box, side),
 		box: bounds,
+		canSlide: floating && !turned,
 	}));
 }
 /** A connection point site: it leaves along the normal of the side nearest the point. */
@@ -265,17 +277,19 @@ export function layoutConnectorShape(
 ): readonly string[] {
 	const local = cells(shape);
 	const shapeId = attribute(shape, 'ID')!;
+	const vertices = adjust(routeVertices(route, sites, obstacles));
+	// Spacing can slide a dynamic end along its target. Check the coordinates actually saved.
 	for (const end of ENDS)
 		for (const axis of ['X', 'Y'] as const)
 			if (
 				!sameLineCoordinate(
 					numeric(local.get(`${prefix(end)}${axis}`)),
-					sites[end].point[axis === 'X' ? 'x' : 'y'],
+					(end === 'begin' ? vertices[0]! : vertices.at(-1)!)[axis === 'X' ? 'x' : 'y'],
 				) &&
 				numeric(local.get(`Lock${prefix(end)}`), 0) !== 0
 			)
 				fail('EDIT_PROTECTED_CELL', `Lock${prefix(end)} prevents rerouting a glued connector.`);
-	writeConnectorShape(shape, route, adjust(routeVertices(route, sites, obstacles)));
+	writeConnectorShape(shape, route, vertices);
 	const changed: VisioCellKey[] = ENDS.flatMap((end) =>
 		['X', 'Y'].map((axis) => ({ pageId, shapeId, cell: `${prefix(end)}${axis}` })),
 	);

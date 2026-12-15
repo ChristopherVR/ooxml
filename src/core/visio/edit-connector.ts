@@ -110,7 +110,7 @@ export function hasConnectionPoints(root: Element, shapeId: string): boolean {
 /** Candidate sites of a glued end: four side midpoints, or the one connection point. */
 export function glueSites(root: Element, end: GlueEnd): ConnectorSite[] {
 	const box = glueBox(root, end);
-	if (end.point === undefined) return dynamicSites(box);
+	if (end.point === undefined) return dynamicSites(box, !hasConnectionPoints(root, end.target));
 	const target = glueShape(root, end.target)!;
 	// A stencil shape's connection points are its master's rows with any local overrides.
 	const local = stencilTemplate(target)

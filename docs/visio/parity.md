@@ -694,6 +694,25 @@ only, not by rendering. The de/es/fr/zh-CN strings are unreviewed.
   was not separately measured.
 - **Still refused:** see "Glue through groups and stencil members, 2026-10-31" below.
 
+## Parallel connector spacing
+
+Page Setup > Layout and Routing stores Separate (LineAdjustFrom) and the horizontal and
+vertical line spacings (LineToLineX and LineToLineY, in drawing inches). The next draw or
+reroute uses them. Select **All lines** to separate connectors sharing the same shape.
+The right-angle default separates unrelated lines.
+
+Whole-shape glue can slide along a page-aligned side without crossing a corner or obstacle.
+A single run needs room at both ends. Each leg of an elbow can move independently. Free
+ends, fixed glue, turned shapes and targets with explicit connection points stay put.
+The router tries up to six spacings in either direction and leaves a run in place if
+there is no room. It does not redistribute existing lines on insertion. This approximates
+Visio's placement. Other routing defaults and LineAdjustTo remain open.
+
+`edit-connector-spacing.test.ts` checks the saved paths and glue after drawing three parallel
+lines, compares drag previews to move results, and covers elbows, vertical lines and all four
+policies. `viewer-page-setup.test.ts` checks undo and redo. The Layout and Routing browser
+test saves and reopens the settings.
+
 ## Glue through groups and stencil members, 2026-10-31
 
 - **Nested glue.** Visio 16 (COM) on a group of two rectangles with a Dynamic connector glued to

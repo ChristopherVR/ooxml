@@ -72,6 +72,7 @@ test('Layout and Routing edits native jump settings, undo and printed gaps', asy
 		'true',
 	);
 	for (const [name, option] of [
+		['Separate', 'All lines'],
 		['Add line jumps to', 'Horizontal lines'],
 		['Line jump style', 'Gap'],
 		['Horizontal jump direction', 'Down'],
@@ -84,6 +85,8 @@ test('Layout and Routing edits native jump settings, undo and printed gaps', asy
 		.getByRole('spinbutton', { name: 'Horizontal jump size (%)', exact: true })
 		.fill('50');
 	await dialog.getByRole('spinbutton', { name: 'Vertical jump size (%)', exact: true }).fill('125');
+	await dialog.getByRole('spinbutton', { name: 'Horizontal line spacing (in)' }).fill('0.25');
+	await dialog.getByRole('spinbutton', { name: 'Vertical line spacing (in)' }).fill('0.375');
 	await dialog.screenshot({ path: test.info().outputPath('line-jump-page-settings.png') });
 	await dialog.getByRole('button', { name: 'OK', exact: true }).click();
 	const layout = () =>
@@ -96,6 +99,9 @@ test('Layout and Routing edits native jump settings, undo and printed gaps', asy
 				).controller.state.document.pages[0]!.layout,
 		);
 	const expected = {
+		lineAdjustFrom: 1,
+		lineToLineX: 0.25,
+		lineToLineY: 0.375,
 		lineJumpCode: 1,
 		lineJumpStyle: 2,
 		lineJumpDirectionX: 2,

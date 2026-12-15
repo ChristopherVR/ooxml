@@ -1,6 +1,8 @@
 import { VISIO_SCALE_UNITS } from 'ooxml-core/visio';
 import { VISIO_PAPER_SIZES } from 'ooxml-core/visio/ui';
 import type { VisioPageSetupTab } from './page-setup-action';
+import { translateRibbonText, type VisioLocale } from './ribbon-locale';
+import { localizeWording } from './ribbon-localize';
 
 export type SetupSelect = HTMLElement & {
 	value: string;
@@ -27,6 +29,9 @@ export type SetupField =
 	| 'jump-direction-y'
 	| 'jump-size-x'
 	| 'jump-size-y'
+	| 'line-separate'
+	| 'line-spacing-x'
+	| 'line-spacing-y'
 	| 'back-page';
 export type SetupControl = HTMLInputElement | SetupSelect;
 export const SETUP_TABS: readonly [VisioPageSetupTab, string][] = [
@@ -92,6 +97,12 @@ export function createPageSetupDialog(doc: Document) {
 		return p;
 	};
 	const papers = VISIO_PAPER_SIZES.filter((size) => size.paperKind !== undefined);
+	const separation: [string, string][] = [
+		['3', 'Routing default'],
+		['0', 'Unrelated lines'],
+		['1', 'All lines'],
+		['2', 'No lines'],
+	];
 	const panels: Record<VisioPageSetupTab, HTMLElement[]> = {
 		print: [
 			select('paper', 'Printer paper', [
@@ -141,6 +152,10 @@ export function createPageSetupDialog(doc: Document) {
 			select('back-page', 'Background', [['', 'None']]),
 		],
 		layout: [
+			select('line-separate', 'Separate', separation),
+			input('line-spacing-x', 'Horizontal line spacing (in)', 'number'),
+			input('line-spacing-y', 'Vertical line spacing (in)', 'number'),
+			hint('Spacing applies when right-angle connectors are drawn or rerouted.'),
 			select('jump-code', 'Add line jumps to', [
 				['0', 'None'],
 				['1', 'Horizontal lines'],
@@ -216,6 +231,17 @@ export function createPageSetupDialog(doc: Document) {
 		error,
 		tabs: buttons,
 		panels: sections,
+		localizeRouting(locale: VisioLocale) {
+			localizeWording(
+				sections.get('layout')!.querySelectorAll('span, input, office-ui-select, p'),
+				locale,
+			);
+			const control = fields.get('line-separate') as SetupSelect;
+			control.options = separation.map(([value, text]) => ({
+				value,
+				label: translateRibbonText(locale, text),
+			}));
+		},
 		ok: actions[0]!,
 		cancel: actions[1]!,
 	};

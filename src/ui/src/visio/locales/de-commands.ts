@@ -169,6 +169,17 @@ export const deCommands: Readonly<Record<string, string>> = {
 	Field: 'Feld',
 	Object: 'Objekt',
 	Symbol: 'Symbol',
+	Separate: 'Trennen',
+	'Routing default': 'Standard für Routingerstellung',
+	'Unrelated lines': 'Nicht verbundene Linien',
+	'All lines': 'Alle Linien',
+	'No lines': 'Keine Linien',
+	'Horizontal line spacing (in)': 'Horizontaler Linienabstand (Zoll)',
+	'Vertical line spacing (in)': 'Vertikaler Linienabstand (Zoll)',
+	'Spacing applies when right-angle connectors are drawn or rerouted.':
+		'Der Abstand gilt beim Zeichnen oder Neuausrichten rechtwinkliger Verbinder.',
+	'Enter a line spacing from 0 to 10000 inches.':
+		'Geben Sie einen Linienabstand zwischen 0 und 10000 Zoll ein.',
 	'Page Setup': 'Seite einrichten',
 	Orientation: 'Ausrichtung',
 	Portrait: 'Hochformat',

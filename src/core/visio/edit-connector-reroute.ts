@@ -15,6 +15,7 @@ import {
 	layoutConnectorShape,
 	prefix,
 	routeVertices,
+	slidingEnds,
 	setRouteCells,
 	type ConnectorSite,
 	type End,
@@ -188,7 +189,9 @@ export function rerouteConnector(
 			: [];
 	// Visio spaces a right-angle route apart from the unrelated connectors it would run on.
 	const space = (vertices: VisioRoutePoint[]) =>
-		route === 'right-angle' ? spaceConnectorRoute(root, glue, vertices, obstacles) : vertices;
+		route === 'right-angle'
+			? spaceConnectorRoute(root, glue, vertices, obstacles, org ? {} : slidingEnds(chosen))
+			: vertices;
 	const pages = stencil
 		? layoutStencilConnector(
 				root,
