@@ -7,6 +7,8 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import {
 	drawingWrapOf,
+	formatPicture,
+	type PictureFormatEdit,
 	cropPictureToAspect,
 	setDrawingWrap,
 	setPictureCrop,
@@ -61,6 +63,13 @@ export function selectedPicturePos(state: EditorState): number | undefined {
 export function pictureOf(node: ProseMirrorNode): InlineImage {
 	const placement = parse<PicturePlacement>(node.attrs.placement);
 	const geometry = parse<NonNullable<InlineImage['geometry']>>(node.attrs.geometry);
+	const outline = parse<NonNullable<InlineImage['outline']>>(node.attrs.outline);
+	const frameFill = parse<NonNullable<InlineImage['frameFill']>>(node.attrs.frameFill);
+	const effects = parse<NonNullable<InlineImage['effects']>>(node.attrs.effects);
+	const picture3d = parse<NonNullable<InlineImage['picture3d']>>(node.attrs.picture3d);
+	const inlineEffectExtentPx = parse<NonNullable<InlineImage['inlineEffectExtentPx']>>(
+		node.attrs.inlineEffectExtentPx,
+	);
 	return {
 		relId: String(node.attrs.relId),
 		partName: String(node.attrs.partName),
@@ -76,6 +85,11 @@ export function pictureOf(node: ProseMirrorNode): InlineImage {
 		...(node.attrs.vmlPicture === true ? { vmlPicture: true } : {}),
 		...(placement ? { placement } : {}),
 		...(geometry ? { geometry } : {}),
+		...(outline && { outline }),
+		...(frameFill && { frameFill }),
+		...(effects && { effects }),
+		...(picture3d && { picture3d }),
+		...(inlineEffectExtentPx && { inlineEffectExtentPx }),
 	};
 }
 
@@ -98,10 +112,31 @@ function applyPicture(view: EditorView, pos: number, image: InlineImage): boolea
 		placement: image.placement ? JSON.stringify(image.placement) : null,
 		pictureFill: image.pictureFill ? JSON.stringify(image.pictureFill) : null,
 		geometry: image.geometry ? JSON.stringify(image.geometry) : null,
+		frameFill: image.frameFill ? JSON.stringify(image.frameFill) : null,
+		outline: image.outline ? JSON.stringify(image.outline) : null,
+		effects: image.effects ? JSON.stringify(image.effects) : null,
+		picture3d: image.picture3d ? JSON.stringify(image.picture3d) : null,
+		inlineEffectExtentPx: image.inlineEffectExtentPx
+			? JSON.stringify(image.inlineEffectExtentPx)
+			: null,
 	});
 	view.dispatch(closeHistory(tr.setSelection(NodeSelection.create(tr.doc, pos))));
 	history?.stopCapturing();
 	return true;
+}
+
+export function formatPictureAt(view: EditorView, pos: number, edit: PictureFormatEdit): boolean {
+	const node = view.state.doc.nodeAt(pos);
+	if (!view.editable || !isPictureNode(node) || node.attrs.vmlFloat || node.attrs.vmlPicture)
+		return false;
+	let next: InlineImage;
+	try {
+		next = formatPicture(pictureOf(node), edit);
+	} catch {
+		// An ambiguous effect sequence must survive unchanged.
+		return false;
+	}
+	return applyPicture(view, pos, next);
 }
 
 /** Where an inline picture sits in its paragraph, so it starts floating in the same place. */

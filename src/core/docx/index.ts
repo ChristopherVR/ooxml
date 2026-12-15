@@ -118,6 +118,7 @@ export {
 export * from './numbering-model';
 export { parseNumberingCatalog, resolveNumberingLevel } from './numbering-parse';
 export { pictureBulletSizePt } from './numbering-picture';
+export { formatPicture, type PictureFormatEdit } from './picture-format';
 export {
 	DRAWING_WRAPS,
 	drawingWrapOf,

@@ -1,4 +1,18 @@
 /* Word-style icon commands: small icon buttons, large stacked buttons and split colour buttons. */
+.ribbon-group[data-label='Graphics Styles'][hidden] {
+	display: none;
+}
+.ribbon-group[data-label='Picture Styles'] .ribbon-split button.ribbon-color {
+	width: auto;
+	gap: 4px;
+	padding-inline: 6px 2px;
+}
+.ribbon-group[data-label='Picture Styles'] .ribbon-color::after {
+	width: 16px;
+}
+.ribbon-stack[data-picture-format] .ribbon-spinner {
+	width: auto;
+}
 .ribbon-group button.ribbon-small {
 	display: inline-flex;
 	align-items: center;

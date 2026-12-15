@@ -3398,3 +3398,11 @@ The PowerPoint entry re-exports it. Word uses the same limits for clipboard pict
 `src/core/drawingml/text-warp-fit.ts` shares the arc geometry and line fitting from
 `ChristopherVR/ooxml`, `src/ui/src/pptx/render/text-warp-arch-fit.ts` at `654d9943fb`.
 The editor and SVG exporter supply their own text measurements.
+
+### Word and Excel picture formatting (2026-12-15)
+
+`src/core/drawingml/write-frame.ts` extracts the DrawingML frame writer from
+`ChristopherVR/ooxml`, `src/core/xlsx/write/drawing-format.ts` at `7cf4e3c827`. It accepts
+the shape properties element so both Word pictures and Excel drawings use the same writer.
+`src/core/i18n/picture-format-strings.ts` shares the Picture Format labels from
+`src/core/xlsx/ui/commands/i18n/drawing-format.ts` and `drawing-styles.ts` at that commit.

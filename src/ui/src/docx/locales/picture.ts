@@ -1,7 +1,62 @@
+import { pictureFormatStrings } from 'ooxml-core/i18n';
+export const transparencies = [0, 15, 30, 50, 65, 80, 95];
+export const lineWeights = [0.25, 0.5, 0.75, 1, 1.5, 2.25, 3, 4.5, 6];
+
+const formatStrings = {
+	...pictureFormatStrings,
+	Weight: ['Épaisseur', 'Stärke', 'Grosor', '粗细'],
+	Transparency: ['Transparence', 'Transparenz', 'Transparencia', '透明度'],
+	Grayscale: ['Nuances de gris', 'Graustufen', 'Escala de grises', '灰度'],
+	'Black and White': ['Noir et blanc', 'Schwarzweiß', 'Blanco y negro', '黑白'],
+	Sepia: ['Sépia', 'Sepia', 'Sepia', '棕褐色'],
+	'No Effects': ['Aucun effet', 'Keine Effekte', 'Sin efectos', '无效果'],
+	'No Outline': ['Sans contour', 'Keine Kontur', 'Sin contorno', '无轮廓'],
+	'Picture Border options': [
+		'Options de bordure de l’image',
+		'Bildrahmenoptionen',
+		'Opciones de borde de imagen',
+		'图片边框选项',
+	],
+	'Picture border weight': [
+		'Épaisseur de la bordure',
+		'Bildrahmenstärke',
+		'Grosor del borde de imagen',
+		'图片边框粗细',
+	],
+	'Picture height (inches)': [
+		'Hauteur de l’image (pouces)',
+		'Bildhöhe (Zoll)',
+		'Alto de imagen (pulgadas)',
+		'图片高度（英寸）',
+	],
+	'Picture width (inches)': [
+		'Largeur de l’image (pouces)',
+		'Bildbreite (Zoll)',
+		'Ancho de imagen (pulgadas)',
+		'图片宽度（英寸）',
+	],
+	Brightness: ['Luminosité', 'Helligkeit', 'Brillo', '亮度'],
+	Contrast: ['Contraste', 'Kontrast', 'Contraste', '对比度'],
+} as const;
+function labels(column?: 0 | 1 | 2 | 3) {
+	const decimal = column !== undefined && column !== 3 ? ',' : '.';
+	const percent = decimal === ',' ? ' %' : '%';
+	return Object.fromEntries([
+		...Object.entries(formatStrings).map(([key, values]) => [
+			key,
+			column === undefined ? key : values[column],
+		]),
+		...transparencies.map((n) => [`${n}%`, `${n}${percent}`]),
+		...lineWeights.map((n) => [
+			`${n} pt`,
+			`${String(n).replace('.', decimal)} ${column === 3 ? '磅' : 'pt'}`,
+		]),
+	]) as Record<keyof typeof formatStrings, string>;
+}
+
 /** The Picture Format tab, its Crop commands and the Format Picture crop fields. Keys are the English UI text. */
-export const enPicture = {
+const cropStrings = {
 	'tab.picture-format': 'Picture Format',
-	Crop: 'Crop',
 	'Crop (%)': 'Crop (%)',
 	'Crop from (in)': 'Crop from (in)',
 	'Crop to Shape': 'Crop to Shape',
@@ -13,6 +68,7 @@ export const enPicture = {
 	'This edit is unavailable for legacy VML pictures.':
 		'This edit is unavailable for legacy VML pictures.',
 } as const;
+export const enPicture = { ...labels(), ...cropStrings };
 /** Crop > Aspect Ratio's choices read the same in every language. */
 export const aspectRatioLabels = {
 	'1:1': '1:1',
@@ -27,15 +83,14 @@ export const aspectRatioLabels = {
 	'16:9': '16:9',
 	'16:10': '16:10',
 } as const;
-type Keys = keyof typeof enPicture;
-const fromValues = (values: string[]): Record<Keys, string> =>
-	Object.fromEntries(Object.keys(enPicture).map((key, index) => [key, values[index]!])) as Record<
-		Keys,
-		string
-	>;
-export const frPicture = fromValues([
+const fromValues = (column: 0 | 1 | 2 | 3, values: string[]) => ({
+	...labels(column),
+	...(Object.fromEntries(
+		Object.keys(cropStrings).map((key, index) => [key, values[index]!]),
+	) as Record<keyof typeof cropStrings, string>),
+});
+export const frPicture = fromValues(0, [
 	"Format de l'image",
-	'Rogner',
 	'Rognage (%)',
 	'Rogner à partir de (po)',
 	'Rogner à la forme',
@@ -44,9 +99,8 @@ export const frPicture = fromValues([
 	'Le rognage n’est pas disponible pour les anciennes images VML.',
 	'Cette modification n’est pas disponible pour les anciennes images VML.',
 ]);
-export const dePicture = fromValues([
+export const dePicture = fromValues(1, [
 	'Bildformat',
-	'Zuschneiden',
 	'Zuschneiden (%)',
 	'Zuschneiden ab (Zoll)',
 	'Auf Form zuschneiden',
@@ -55,9 +109,8 @@ export const dePicture = fromValues([
 	'Ältere VML-Bilder können nicht zugeschnitten werden.',
 	'Diese Bearbeitung ist für ältere VML-Bilder nicht verfügbar.',
 ]);
-export const esPicture = fromValues([
+export const esPicture = fromValues(2, [
 	'Formato de imagen',
-	'Recortar',
 	'Recorte (%)',
 	'Recortar desde (pulg.)',
 	'Recortar a la forma',
@@ -66,9 +119,8 @@ export const esPicture = fromValues([
 	'El recorte no está disponible para imágenes VML antiguas.',
 	'Esta edición no está disponible para imágenes VML antiguas.',
 ]);
-export const zhPicture = fromValues([
+export const zhPicture = fromValues(3, [
 	'图片格式',
-	'裁剪',
 	'裁剪 (%)',
 	'裁剪自 (英寸)',
 	'裁剪为形状',

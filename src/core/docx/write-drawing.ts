@@ -1,3 +1,4 @@
+import { writePictureFrame } from './write-picture-frame';
 import { setSvgPictureRelationship } from '../drawingml/svg-picture';
 import { applyPictureCrop } from '../drawingml/picture-crop';
 import { applyPictureEffects } from '../drawingml/picture-effects';
@@ -38,6 +39,7 @@ import { captureTextBoxFallback } from './text-box-fallback';
 import {
 	patchDrawingOrder,
 	patchDrawingWrap,
+	patchPictureExtent,
 	placementPositionChanged,
 } from './write-drawing-wrap';
 import { diagramRun } from './write-diagram-drawing';
@@ -109,28 +111,6 @@ function sameUnderlyingImage(a: InlineImage, b: InlineImage): boolean {
 	);
 }
 
-/** Crop to Shape: the picture's `a:prstGeom` (or `a:custGeom`) becomes `preset`, adjustments reset. */
-function setPictureGeometry(doc: XmlDocument, drawing: XmlElement, preset: string): void {
-	const spPr = drawing.getElementsByTagNameNS(PIC_NS, 'spPr')[0];
-	if (!spPr) return;
-	const old = Array.from(spPr.childNodes).find(
-		(node): node is XmlElement =>
-			node.nodeType === 1 &&
-			(node as XmlElement).namespaceURI === A_NS &&
-			['prstGeom', 'custGeom'].includes((node as XmlElement).localName),
-	);
-	const geometry = el(doc, A_NS, 'a:prstGeom');
-	geometry.setAttribute('prst', preset);
-	geometry.appendChild(el(doc, A_NS, 'a:avLst'));
-	if (old) spPr.replaceChild(geometry, old);
-	else {
-		const xfrm = Array.from(spPr.childNodes).find(
-			(node) => node.nodeType === 1 && (node as XmlElement).localName === 'xfrm',
-		);
-		spPr.insertBefore(geometry, xfrm ? xfrm.nextSibling : spPr.firstChild);
-	}
-}
-
 function el(doc: XmlDocument, ns: string, qualified: string): XmlElement {
 	return makeNS(doc, ns, qualified);
 }
@@ -197,11 +177,9 @@ function buildInlineDrawing(
 	ext.setAttribute('cx', cx);
 	ext.setAttribute('cy', cy);
 	appendAll(xfrm, off, ext);
-	const prstGeom = el(doc, A_NS, 'a:prstGeom');
-	prstGeom.setAttribute('prst', image.geometry?.preset ?? 'rect');
-	prstGeom.appendChild(el(doc, A_NS, 'a:avLst'));
 	const spPr = el(doc, PIC_NS, 'pic:spPr');
-	appendAll(spPr, xfrm, prstGeom);
+	spPr.appendChild(xfrm);
+	writePictureFrame(spPr, image);
 	const pic = el(doc, PIC_NS, 'pic:pic');
 	appendAll(pic, nvPicPr, blipFill, spPr);
 	const graphicData = el(doc, A_NS, 'a:graphicData');
@@ -233,6 +211,7 @@ function patchArrangement(
 	)
 		updateDocPr(drawing, image.altText, image.title, image.drawingName);
 	patchDrawingWrap(drawing, doc, image, base);
+	if (image.pictureFill) patchPictureExtent(doc, drawing, image, base);
 	if (
 		image.anchored &&
 		image.placement &&
@@ -559,8 +538,10 @@ function writeImageRun(
 			if (fill && image.pictureFill.layout !== undefined)
 				applyPictureLayout(fill, image.pictureFill.layout);
 		}
-		if (JSON.stringify(image.geometry) !== JSON.stringify(base.geometry))
-			setPictureGeometry(doc, oldDrawing, image.geometry?.preset ?? 'rect');
+		if (image.pictureFill) {
+			const props = oldDrawing.getElementsByTagNameNS(PIC_NS, 'spPr')[0];
+			if (props) writePictureFrame(props, image, base);
+		}
 		if (image.widthPx !== base.widthPx || image.heightPx !== base.heightPx) {
 			if (isOleDrawing(oldDrawing)) updateOleIconSize(oldDrawing, image.widthPx, image.heightPx);
 			else

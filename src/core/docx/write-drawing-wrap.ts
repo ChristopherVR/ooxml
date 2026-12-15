@@ -39,6 +39,30 @@ export function drawingEffectExtent(
 	});
 }
 
+/** Reserve a changed picture frame in the text layout, including when it changes wrap. */
+export function patchPictureExtent(
+	doc: XmlDocument,
+	drawing: XmlElement,
+	image: InlineImage,
+	base?: InlineImage,
+): void {
+	const insets = (picture?: InlineImage) =>
+		picture?.anchored ? picture.placement?.effectExtentPx : picture?.inlineEffectExtentPx;
+	const next = insets(image);
+	if (!next || JSON.stringify(next) === JSON.stringify(insets(base))) return;
+	const holder = wpChildren(drawing).find((child) =>
+		['inline', 'anchor'].includes(child.localName),
+	);
+	if (!holder) return;
+	const old = wpChildren(holder).find((child) => child.localName === 'effectExtent');
+	const extent = drawingEffectExtent(doc, next);
+	if (old) holder.replaceChild(extent, old);
+	else {
+		const size = wpChildren(holder).find((child) => child.localName === 'extent');
+		if (size) holder.insertBefore(extent, size.nextSibling);
+	}
+}
+
 /** A rectangle wrap polygon in Word's 21600-unit square, marked unedited. */
 function rectanglePolygon(doc: XmlDocument): XmlElement {
 	const polygon = attrs(el(doc, 'wp:wrapPolygon'), { edited: '0' });

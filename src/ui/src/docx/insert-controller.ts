@@ -39,6 +39,7 @@ import {
 	selectedPicturePos,
 	setGraphicsFillAt,
 	setPictureShapeAt,
+	formatPictureAt,
 	setPictureWrap,
 } from './picture-format-commands';
 import { pictureClipboardPlugin } from './picture-drop';
@@ -231,6 +232,10 @@ export class InsertController {
 			} else if (action.key === 'aspectRatio') {
 				endCropMode();
 				cropPictureToAspectAt(view, pos, action.value);
+				focusView(view);
+			} else if (action.key === 'format') {
+				endCropMode();
+				formatPictureAt(view, pos, action.edit);
 				focusView(view);
 			} else if (action.key === 'graphicsFill') void this.graphicsFill(view, pos);
 			else {

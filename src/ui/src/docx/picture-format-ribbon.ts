@@ -12,6 +12,11 @@ import {
 import { translate, type EditorLocale } from './localization';
 import { buildArrangeGroup } from './arrange-ribbon';
 import { aspectRatioLabels } from './locales/picture';
+import {
+	pictureFormatGroups,
+	pictureSizeControls,
+	syncPictureControls,
+} from './picture-format-controls';
 
 /** Word's Crop > Aspect Ratio choices, square, portrait then landscape. */
 const ASPECT_RATIOS = Object.keys(aspectRatioLabels);
@@ -42,18 +47,23 @@ export function buildPictureFormatPanel(panel: HTMLElement): void {
 	);
 	aspect.querySelector('select')!.dataset.pictureCrop = '';
 	panel.append(
+		...pictureFormatGroups(),
 		group('Graphics Styles', graphicsFill),
 		buildArrangeGroup('picture'),
 		group(
 			'Size',
 			crop,
-			stack(cropToShape, aspect),
-			tool(
-				'Format picture',
-				'formatPicture',
-				{ type: 'formatPicture' },
-				{ large: true, caption: 'Format', name: 'ribbon.name.formatPicture' },
+			stack(
+				cropToShape,
+				aspect,
+				tool(
+					'Format picture',
+					'formatPicture',
+					{ type: 'formatPicture' },
+					{ inline: true, caption: 'Format', name: 'ribbon.name.formatPicture' },
+				),
 			),
+			pictureSizeControls(),
 		),
 	);
 }
@@ -71,11 +81,12 @@ export function syncPictureFormat(
 	const entering = isTabHidden(panel) && pos !== undefined;
 	setTabHidden(toolbar, 'picture-format', 'contextual', pos === undefined);
 	if (entering) selectTab(toolbar, 'picture-format');
-	for (const control of panel.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
-		'button, select',
-	))
+	for (const control of panel.querySelectorAll<
+		HTMLButtonElement | HTMLSelectElement | HTMLInputElement
+	>('button, select, input'))
 		control.disabled = !editable || pos === undefined;
 	const node = pos === undefined ? null : state.doc.nodeAt(pos);
+	syncPictureControls(panel, node, locale);
 	for (const crop of panel.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
 		'[data-picture-crop]',
 	)) {
@@ -96,6 +107,7 @@ export function syncPictureFormat(
 	const graphics = panel.querySelector<HTMLButtonElement>('[data-graphics-fill]');
 	if (graphics) {
 		graphics.hidden = !node?.attrs.svgPartName;
+		if (graphics.parentElement) graphics.parentElement.hidden = graphics.hidden;
 		graphics.disabled = !editable || !node?.attrs.svgPartName;
 	}
 }

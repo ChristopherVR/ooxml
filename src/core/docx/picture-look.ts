@@ -3,7 +3,12 @@
 // DrawingML readers. Word draws a picture's border outside its edges: the stroke is centred half a
 // line width outside the picture (Word 16 PDF of a 3 pt border: the stroke rectangle is 1.5 pt
 // outside the image box), and `wp:effectExtent` reserves the whole width.
-import { parseDrawingGeometry, parseDrawingLine, resolveDrawingColor } from '../drawingml/index';
+import {
+	parseDrawingFill,
+	parseDrawingGeometry,
+	parseDrawingLine,
+	resolveDrawingColor,
+} from '../drawingml/index';
 import type { DrawingColor, DrawingLine } from '../drawingml/index';
 import type { DrawingReflection } from '../drawingml/effect-model';
 import { pictureEffectBakeSpec, type BakedEffectSpec } from '../drawingml/picture-bake';
@@ -60,8 +65,10 @@ function readPicture3d(spPr: XmlElement | undefined): InlineImage['picture3d'] {
 /** The border, non-rectangular outline and 3-D of a picture's `pic:spPr`, when it has any. */
 export function readPictureLook(
 	spPr: XmlElement | undefined,
-): Pick<InlineImage, 'outline' | 'geometry' | 'picture3d'> {
-	const look: Pick<InlineImage, 'outline' | 'geometry' | 'picture3d'> = {};
+): Pick<InlineImage, 'outline' | 'geometry' | 'picture3d' | 'frameFill'> {
+	const look: Pick<InlineImage, 'outline' | 'geometry' | 'picture3d' | 'frameFill'> = {};
+	const mat = parseDrawingFill(spPr);
+	if (mat) look.frameFill = mat;
 	const picture3d = readPicture3d(spPr);
 	if (picture3d) look.picture3d = picture3d;
 	const ln = child(spPr, 'ln');

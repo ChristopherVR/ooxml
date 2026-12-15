@@ -14,12 +14,17 @@ async function pngBase64(page: Page): Promise<string> {
 }
 
 async function savedXml(editor: Locator): Promise<string> {
-	const bytes = Buffer.from(
+	return (await JSZip.loadAsync(await savedBytes(editor)))
+		.file('word/document.xml')!
+		.async('string');
+}
+
+async function savedBytes(editor: Locator): Promise<Buffer> {
+	return Buffer.from(
 		await editor.evaluate(async (node) =>
 			Array.from(await (node as unknown as { saveBytes(): Promise<Uint8Array> }).saveBytes()),
 		),
 	);
-	return (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
 }
 
 /** Drops `name` (a PNG) on the canvas at a viewport point, as a file dragged from the desktop. */
@@ -45,8 +50,8 @@ async function dropPicture(editor: Locator, data: string, x: number, y: number, 
 	);
 }
 
-async function documentWithPicture(page: Page) {
-	await page.goto('/');
+async function documentWithPicture(page: Page, framework = 'vanilla') {
+	await page.goto(`/?framework=${framework}`);
 	await newDocument(page);
 	const editor = page.locator('docx-editor');
 	const surface = editor.locator('.ProseMirror');
@@ -161,3 +166,72 @@ test('Picture Format wraps and crops the picture, and the menu offers Wrap Text'
 	await expect(editor.locator('.dve-crop-overlay')).toHaveCount(0);
 	expect(await savedXml(editor)).toMatch(/<a:srcRect l="25000" b="\d+"\/>/);
 });
+
+for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'])
+	test(`${framework}: Picture Format previews styles and saves photo adjustments, size and borders`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1920, height: 950 });
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		const { editor, surface } = await documentWithPicture(page, framework);
+		await surface.locator('img[data-docx-image]').click();
+		const panel = editor.locator('[data-ribbon-tab="picture-format"]');
+		const menu = (name: string) => panel.getByRole('combobox', { name, exact: true });
+		const width = panel.getByRole('spinbutton', { name: 'Picture width (inches)', exact: true });
+		await width.fill('3');
+		await width.press('Tab');
+		await expect(panel.getByRole('spinbutton', { name: 'Picture height (inches)' })).toHaveValue(
+			'1.5',
+		);
+		await menu('Picture Styles').press('Enter');
+		const gallery = editor.getByRole('menu', { name: 'Picture Styles' });
+		await expect(gallery.getByRole('menuitemradio')).toHaveCount(28);
+		await expect(gallery.locator('svg')).toHaveCount(28);
+		const rect = (await gallery.boundingBox())!;
+		const group = (await panel.getByRole('group', { name: 'Arrange controls' }).boundingBox())!;
+		if (framework === 'vanilla')
+			await page.screenshot({
+				path: 'test-results/word-picture-format.png',
+				clip: { x: 0, y: 40, width: group.x + group.width, height: rect.y + rect.height - 15 },
+			});
+		await page.keyboard.press('ArrowRight');
+		await expect(
+			gallery.getByRole('menuitemradio', { name: 'Beveled Matte, White' }),
+		).toBeFocused();
+		await gallery.getByRole('menuitemradio', { name: 'Metal Oval' }).click();
+		await expect(surface.locator('.dve-picture svg').first()).toBeVisible();
+		expect(await savedXml(editor)).toContain('prst="ellipse"');
+		await page.keyboard.press('Control+z');
+		expect(await savedXml(editor)).not.toContain('prst="ellipse"');
+		await expect(width).toHaveValue('3');
+		await menu('Picture Styles').press('Enter');
+		await gallery.getByRole('menuitemradio', { name: 'Drop Shadow Rectangle' }).click();
+		await panel.getByRole('button', { name: 'Picture Border', exact: true }).click();
+		await menu('Picture border weight').selectOption('3');
+		await menu('Picture Effects').selectOption('glow');
+		await menu('Corrections').selectOption({ label: 'Brightness +20%, Contrast -20%' });
+		await menu('Color').selectOption('grayscale');
+		await menu('Transparency').selectOption('30');
+		const bytes = await savedBytes(editor);
+		const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+		expect(xml).toContain('cx="2743200" cy="1371600"');
+		expect(xml).toContain('w="38100"');
+		expect(xml).toContain('<a:outerShdw');
+		expect(xml).toContain('<a:glow');
+		expect(xml).toContain('<a:grayscl');
+		expect(xml).toContain('bright="20000" contrast="-20000"');
+		expect(xml).toContain('amt="70000"');
+		await editor.evaluate(async (node, data) => {
+			await (node as unknown as { load(data: Uint8Array): Promise<void> }).load(
+				Uint8Array.from(data),
+			);
+		}, Array.from(bytes));
+		await expect(surface.locator('.dve-picture svg').first()).toBeVisible();
+		await surface.locator('.dve-picture').first().click();
+		await panel.getByRole('button', { name: 'Reset Picture', exact: true }).click();
+		const clear = await savedXml(editor);
+		expect(clear).not.toMatch(/<a:(?:outerShdw|glow|grayscl|lum|alphaModFix|ln)\b/u);
+		expect(clear).toContain('cx="2743200" cy="1371600"');
+		expect(errors).toEqual([]);
+	});

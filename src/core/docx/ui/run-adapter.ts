@@ -109,6 +109,7 @@ export function runToInlineNodes(
 					transform: run.image.transform ? JSON.stringify(run.image.transform) : null,
 					pictureFill: run.image.pictureFill ? JSON.stringify(run.image.pictureFill) : null,
 					effects: run.image.effects ? JSON.stringify(run.image.effects) : null,
+					frameFill: run.image.frameFill ? JSON.stringify(run.image.frameFill) : null,
 					outline: run.image.outline ? JSON.stringify(run.image.outline) : null,
 					geometry: run.image.geometry ? JSON.stringify(run.image.geometry) : null,
 					picture3d: run.image.picture3d ? JSON.stringify(run.image.picture3d) : null,
@@ -281,6 +282,9 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 					: {}),
 				...(typeof child.attrs.effects === 'string'
 					? { effects: JSON.parse(child.attrs.effects) }
+					: {}),
+				...(typeof child.attrs.frameFill === 'string'
+					? { frameFill: JSON.parse(child.attrs.frameFill) }
 					: {}),
 				...(typeof child.attrs.outline === 'string'
 					? { outline: JSON.parse(child.attrs.outline) }

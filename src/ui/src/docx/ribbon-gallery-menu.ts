@@ -57,6 +57,7 @@ function openGallery(
 ): void {
 	const pop = document.createElement('div');
 	pop.className = 'ribbon-popover ribbon-gallery-menu';
+	if (kind === 'pictureStyle') pop.classList.add('picture-style-gallery');
 	pop.setAttribute('role', 'menu');
 	pop.setAttribute('aria-label', control.getAttribute('aria-label') ?? '');
 	const locale = localeOf(anchor);
@@ -86,7 +87,11 @@ function openGallery(
 			detail.textContent = look.detail;
 			words.append(detail);
 		}
-		item.append(look.thumb, words);
+		item.append(look.thumb);
+		if (kind === 'pictureStyle') {
+			item.title = option.textContent ?? '';
+			item.setAttribute('aria-label', item.title);
+		} else item.append(words);
 		item.addEventListener('mousedown', (event) => event.preventDefault());
 		item.addEventListener('click', () => {
 			closeRibbonPopover();
@@ -130,16 +135,24 @@ function openGallery(
 		}
 		const current = items.findIndex((item) => item === event.target);
 		const last = items.length - 1;
+		const step =
+			kind === 'pictureStyle'
+				? items.filter((item) => item.offsetTop === items[0]?.offsetTop).length
+				: 1;
 		const next =
 			event.key === 'Home'
 				? 0
 				: event.key === 'End'
 					? last
-					: event.key === 'ArrowDown'
+					: kind === 'pictureStyle' && event.key === 'ArrowRight'
 						? (current + 1) % items.length
-						: event.key === 'ArrowUp'
+						: kind === 'pictureStyle' && event.key === 'ArrowLeft'
 							? (current + last) % items.length
-							: undefined;
+							: event.key === 'ArrowDown'
+								? (current + step) % items.length
+								: event.key === 'ArrowUp'
+									? (current + items.length - step) % items.length
+									: undefined;
 		if (next === undefined) return;
 		event.preventDefault();
 		focus(next);

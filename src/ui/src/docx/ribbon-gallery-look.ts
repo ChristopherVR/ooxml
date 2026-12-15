@@ -1,4 +1,6 @@
 import { PAGE_SIZES } from 'ooxml-core/docx';
+import { PICTURE_STYLES } from 'ooxml-core/drawingml';
+import { pictureStyleTileSvg } from '../ribbon/picture-style-tile-svg';
 
 /** What a gallery entry looks like: a page thumbnail and a line of detail under the name. */
 export interface GalleryLook {
@@ -14,6 +16,7 @@ export type GalleryKind =
 	| 'borders'
 	| 'pageNumber'
 	| 'lineSpacing'
+	| 'pictureStyle'
 	| 'drawingPosition';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -122,6 +125,16 @@ export function galleryLook(
 	value: string,
 	say: (text: string) => string = (text) => text,
 ): GalleryLook {
+	if (kind === 'pictureStyle') {
+		const spec = PICTURE_STYLES.find((item) => item.key === value);
+		if (spec) {
+			const svg = new DOMParser().parseFromString(pictureStyleTileSvg(spec), 'image/svg+xml');
+			const thumb = document.importNode(svg.querySelector('svg')!, true);
+			thumb.classList.add('gallery-thumb');
+			thumb.setAttribute('aria-hidden', 'true');
+			return { thumb };
+		}
+	}
 	if (kind === 'drawingPosition') {
 		const [v, h] = value.split('-');
 		const x = h === 'left' ? 5 : h === 'right' ? 21 : 13;

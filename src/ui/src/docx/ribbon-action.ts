@@ -233,6 +233,7 @@ export type RibbonAction =
 	| { type: 'picture'; key: 'cropToShape' }
 	| { type: 'picture'; key: 'aspectRatio'; value: string }
 	| { type: 'picture'; key: 'graphicsFill' }
+	| { type: 'picture'; key: 'format'; edit: import('ooxml-core/docx').PictureFormatEdit }
 	| { type: 'link' }
 	| { type: 'characterStyle'; value: string }
 	| { type: 'showHidden' }

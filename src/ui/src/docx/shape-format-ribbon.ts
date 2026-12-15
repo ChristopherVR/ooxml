@@ -7,17 +7,9 @@ import { selectedShape, shapeWrapOf } from './shape-commands';
 
 import { buildArrangeGroup, textDirectionMenu } from './arrange-ribbon';
 
-const WEIGHTS: Array<[string, string]> = [
-	['0.25', '0.25 pt'],
-	['0.5', '0.5 pt'],
-	['0.75', '0.75 pt'],
-	['1', '1 pt'],
-	['1.5', '1.5 pt'],
-	['2.25', '2.25 pt'],
-	['3', '3 pt'],
-	['4.5', '4.5 pt'],
-	['6', '6 pt'],
-];
+import { lineWeights } from './locales/picture';
+
+const WEIGHTS: Array<[string, string]> = lineWeights.map((n) => [String(n), `${n} pt`]);
 const PX_PER_INCH = 96;
 
 export function buildShapeFormatPanel(panel: HTMLElement): void {

@@ -247,7 +247,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       an Excel 16 export. Chromium pixel tests cover all six bindings in
       `e2e/xlsx/picture-styles.spec.ts`. The 28 styles round-trip in
       `src/core/xlsx/edit/drawing-styles.test.ts`.
-- [ ] **P1** Word Picture Format has Wrap Text, Crop and Format. Arrange is shared with Shape Format.
+- [x] **P1** Word Picture Format has Adjust, all 28 Picture Styles from the shared catalogue,
+      Picture Border, Picture Effects, Arrange (shared with Shape Format) and Size. See the Word
+      ribbon section for individual commands and remaining gaps.
 - [x] **P1** PowerPoint Shape Format resizes selected shapes and text boxes in one undo step.
       Width and Height keep each position and respect each aspect lock, as measured with
       PowerPoint 16 `ShapeRange`. All five bindings save and reopen the result
@@ -2332,6 +2334,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       text. Open: notes and fields paste as text, missing source styles are not created, the header,
       footer and note editors do not read Word HTML, no K/M/T keys or other Paste Special formats,
       Merge Formatting is approximate, and pasted Word pictures do not load.
+- [x] **P1** Picture formatting edits save as native DrawingML for inline and floating pictures.
+      The 28 styles round-trip through DOCX with their shape guides, outline, mat, effects and
+      3-D settings. Applying a style keeps the source image and crop. Word 16.0.20625 opened the
+      editor's 3 by 1.5 inch sample and reported a 3 pt border, shadow, 8 pt glow, grayscale,
+      brightness 0.6 and contrast 0.4. Its saved copy kept 30% transparency and the 3 pt
+      `wp:effectExtent` (`docx/picture-format.test.ts`, `e2e/docx/picture-drop-wrap.spec.ts`).
 - [ ] **P1** Pictures: Picture Format > Crop with Word's crop handles (drag a side or corner,
       drag the picture under the crop, Enter, Escape or a click elsewhere applies it as one undo
       step), Crop to Shape, Aspect Ratio, crop by percent and by length in Format Picture, and all
@@ -3135,7 +3143,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       time, the others kept byte for byte (`math/equation-parts.ts`). Ink Equation opens the Ink
       Equation dialog with the host's recognizer (`setInkMathRecognizer`, none built in; disabled
       with its reason without one; `docx/ink-equation.test.ts`).
-- [ ] **P1** Missing tabs: Picture Format has only Wrap Text, Crop and Format.
+- [x] **P1** Picture Format offers Corrections (25 brightness and contrast combinations), Color
+      (original, grayscale, black and white, sepia), Transparency and Reset Picture. The Picture
+      Styles gallery has keyboard-accessible previews. Picture Border sets colour and weight,
+      Picture Effects adds a shadow, inner shadow, glow, soft edge or reflection, and Height and
+      Width resize proportionally. Crop, Wrap Text, Alt Text and Arrange stay available.
+      `e2e/docx/picture-drop-wrap.spec.ts` checks preview, undo, save, reopen and reset.
+- [ ] **P1** Picture Format still needs Remove Background, sharpening, the wider recolour and
+      artistic galleries, Compress Pictures, Change Picture, Reset Picture and Size, complete
+      effect preset menus, Picture Layout and direct frame edits on legacy VML pictures.
 - [x] **P2** Draw tab: drawing, the eraser, the lasso, Ink to Shape, Ink Replay and the clipboard
       work and save as Word ink (`docx/ink.test.ts`, `e2e/docx/draw-tab.spec.ts`). The Ruler
       (Stencils) lies on the pages as in PowerPoint and Excel (shared `office-ui-ink-canvas`),

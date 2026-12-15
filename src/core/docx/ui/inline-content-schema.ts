@@ -76,6 +76,7 @@ export const imageNodeSpec: NodeSpec = {
 		pictureFill: { default: null },
 		/** The picture's effect list, border and outline shape (`pic:spPr`) as JSON; drawn in its frame. */
 		effects: { default: null },
+		frameFill: { default: null },
 		outline: { default: null },
 		geometry: { default: null },
 		picture3d: { default: null },

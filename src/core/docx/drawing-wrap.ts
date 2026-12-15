@@ -72,10 +72,17 @@ export function setDrawingWrap(
 	if (image.vmlFloat && wrap === 'inline')
 		throw new Error('Inline conversion is unavailable for legacy VML pictures.');
 	const { placement, anchored: _anchored, ...rest } = image;
-	if (wrap === 'inline') return rest;
+	if (wrap === 'inline')
+		return placement?.effectExtentPx
+			? { ...rest, inlineEffectExtentPx: placement.effectExtentPx }
+			: rest;
+	const previous = image.anchored ? placement : undefined;
+	const next = placementForWrap(previous, wrap, origin);
+	if (!image.anchored && image.inlineEffectExtentPx)
+		next.effectExtentPx = image.inlineEffectExtentPx;
 	return {
 		...rest,
 		anchored: true,
-		placement: placementForWrap(image.anchored ? placement : undefined, wrap, origin),
+		placement: next,
 	};
 }

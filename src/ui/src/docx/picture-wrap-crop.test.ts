@@ -312,6 +312,12 @@ describe('picture Wrap Text and Crop', () => {
 			const shape = toolbar.querySelector<HTMLElement>('[data-picture-crop="shape"]');
 			expect(shape?.matches(':disabled')).toBe(true);
 			expect(shape?.getAttribute('aria-description')).toMatch(/VML/i);
+			for (const control of toolbar.querySelectorAll(
+				'[data-picture-format] :is(input,select,button)',
+			)) {
+				expect(control.matches(':disabled')).toBe(true);
+				expect(control.getAttribute('aria-description')).toMatch(/VML/i);
+			}
 			expect(setPictureShapeAt(view, pos, 'ellipse')).toBe(false);
 			const dialog = createPictureDialog(() => view);
 			dialog.open(pos);

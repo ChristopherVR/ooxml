@@ -136,6 +136,11 @@ detail and limits of each feature already built.
    when regenerating the block fields. Broader bibliography formats, shared sources, exact bookmark
    endpoints, mixed authority formatting, and less common field switches remain open.
    Layout, Picture Format and Shape Format offer Arrange commands for pictures and shapes.
+   Picture Format applies all 28 Picture Styles, sets a border and individual effects, adjusts
+   brightness, contrast, colour and transparency, resets the picture and resizes it proportionally.
+   The browser's saved edits reopen in Word 16 (`e2e/docx/picture-drop-wrap.spec.ts`).
+   Background removal, full artistic and colour galleries, compression, replacement, Picture
+   Layout and direct formatting of VML pictures remain open.
    Position presets work in Draft, Web Layout and Print Layout. Align, Group and switching
    between fixed and moving anchors still need Print Layout. Wrap
    point editing, grouping pictures or formatted objects, vertically laid-out table cells in Print

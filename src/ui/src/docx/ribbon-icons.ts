@@ -59,6 +59,10 @@ const paths = {
 	cropShape: 'M7 2v3 M2 7h3 M17 17h5 M17 17v5 M11 6a6 6 0 1 1 0 12 6 6 0 0 1 0-12z',
 	aspectRatio: 'M3 6h18v12H3z M6 9v3 M6 9h3 M18 15v-3 M18 15h-3',
 	formatPicture: 'M4 6h12v12H4z M4 15l3-3 3 3 M16 4l4 4-7 7h-4v-4z',
+	corrections:
+		'M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5 19 19 M5 19l1.5-1.5 M17.5 6.5 19 5',
+	transparency: 'M3 4h11v11H3z M10 9h11v11H10z M11 12h2 M11 14h2',
+	resetPicture: 'M16 6H4v14h16v-8 M4 17l5-5 4 4 3-3 4 4 M17 3l-3 3 3 3 M15 6h3a3 3 0 0 1 3 3',
 	link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 	pageBreak: 'M7 3h10v6H7z M7 15h10v6H7z M3 12h3 M9 12h2 M13 12h2 M18 12h3',
 	columnBreak: 'M4 4h6v16H4z M14 4h6v16h-6z M12 4v3 M12 10v4 M12 17v3',

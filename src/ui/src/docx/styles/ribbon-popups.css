@@ -184,6 +184,15 @@
 .ribbon-gallery-menu button[aria-checked='true'] {
 	border-color: var(--blue);
 }
+.ribbon-popover.picture-style-gallery {
+	display: grid;
+	width: min(522px, 92vw);
+	grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+}
+.picture-style-gallery button {
+	padding: 3px;
+	justify-content: center;
+}
 .gallery-words {
 	display: flex;
 	flex-direction: column;
