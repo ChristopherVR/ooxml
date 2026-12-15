@@ -98,12 +98,40 @@ await runner.load({
 const result = await runner.run('Module1.Hello'); // { status: 'completed', ok: true, value }
 ```
 
+### Debugging a run
+
+Supply `onPause(snapshot, signal)` when creating a `VbaRunner`, then check
+`loaded.debugger` on the load result. The third argument to `run` enables
+debugging for that invocation and its nested calls.
+
+```ts
+await runner.run('Module1.Hello', [], {
+	breakOnEntry: true,
+	breakpoints: [{ module: 'Module1', line: 12 }],
+});
+```
+
+Use the one-based lines of the source sent to the Worker, including any hidden
+module attributes. A breakpoint stops before the statement. `runner.pause()`
+requests a break on the next statement of the active debugging run. `Stop`
+and failed `Debug.Assert` checks also pause. A synchronous initializer or
+property may have to wait until the next resumable statement. In that case
+`deferredFrom` records the original location.
+
+The callback returns `continue`, `stepInto`, `stepOver`, `stepOut` or `stop`,
+or a promise for one of these commands. The signal aborts when the session
+ends. Up to 32 frames show the next statement first and up to 32 scalar
+locals per frame. Strings are limited to 256 code units. The snapshot marks
+truncated strings and lists. Wide numbers arrive as decimal text and Date
+as a serial. Inspecting a snapshot cannot invoke properties or change variables.
+Ordinary calls without a third argument keep their existing behavior.
+
 ### The protocol
 
 Messages are plain structured-cloneable objects (version `VBA_RUN_PROTOCOL`, 1). The page sends
 `load`, `run`, `event` (a document module's handler, `Workbook_Open`), `immediate`, `reset`,
-`cancel` and `reply`; the Worker sends `ready`, `loaded` (diagnostics and procedures), `result`,
-`host` (a member call on a host object), `ui` (MsgBox or InputBox), `debug` (Debug.Print) and
+`break`, `cancel` and `reply`. The Worker sends `ready`, `loaded` (diagnostics and procedures), `result`,
+`host` (a member call on a host object), `ui` (dialogs, forms or debugger), `debug` (Debug.Print) and
 `fault`. Values cross as tagged wire values (`{ t: 'long', v: 42 }`, `{ t: 'object', id, class }`,
 arrays with their bounds).
 
@@ -136,8 +164,8 @@ replace whole characters and preserve the destination's odd byte.
 | Limit           | Default   | Enforced by                                                                     |
 | --------------- | --------- | ------------------------------------------------------------------------------- |
 | `maxSteps`      | 1 billion | the interpreter (`limit`)                                                       |
-| `maxMillis`     | 30 s      | the Worker, compute time only: waits for MsgBox and InputBox excluded           |
-| `maxWallMillis` | 30 min    | the interpreter and a separate page deadline, including dialog waits            |
+| `maxMillis`     | 30 s      | the Worker counts compute time, excluding dialogs and debugger waits            |
+| `maxWallMillis` | 30 min    | the interpreter and a separate page deadline, including dialogs and pauses      |
 | `maxCallDepth`  | 1000      | the interpreter (error 28, Out of stack space)                                  |
 | `graceMillis`   | 2 s       | the page: past `maxMillis` by this, or this after a cancel, it stops the Worker |
 | `maxDebugChars` | 1 MiB     | the Worker: Debug.Print text past it is dropped with a note                     |
@@ -572,6 +600,10 @@ Cells, ranges and sheet cursors support `CellBackColor`, `IsCellBackgroundTransp
 `IsTextWrapped`. Read or write a property directly or use `getPropertyValue` and
 `setPropertyValue` with one of those names. The limit is 4,096 cells per operation.
 Use RGB hex values such as `&H112233` or `-1` for automatic text color or no fill.
+Plain Basic uses [LibreOffice's RGB order](https://help.libreoffice.org/latest/en-US/text/sbasic/shared/03010305.html).
+`RGB(17, 34, 51)` produces `&H112233`. Read the channels with `Red`, `Green`
+and `Blue`. Under `Option VBASupport 1`, the same `RGB` call produces
+`&H332211`, which follows VBA byte order. UNO color properties still expect `&H112233`.
 ODS keeps automatic text color distinct from explicit black. Mixed values read as
 Calc defaults. The editor supports normal and bold weight, upright and italic text,
 font names of up to 31 characters and heights from 1 to 409.55 points in twips.

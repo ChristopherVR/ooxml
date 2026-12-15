@@ -18,6 +18,7 @@ import {
 	type VbaWorkerMessage,
 } from '../run/protocol';
 import { formOwners } from '../run/form-owners';
+import { isCommand, type VbaDebugSettings } from '../run/debug';
 import { parsePageMessage } from '../run/validate';
 import { VBA_NAME, type VbaWireValue } from '../run/wire';
 import { immediateModule } from './immediate';
@@ -57,6 +58,8 @@ class WorkerSession {
 	#overTime = false;
 	#runStart = 0;
 	#waited = 0;
+	#waitingSince: number | undefined;
+	#debugRun: { id: number; settings: VbaDebugSettings; pause: boolean } | undefined;
 	#debugChars = 0;
 	#debugCut = false;
 
@@ -91,6 +94,9 @@ class WorkerSession {
 					);
 				return;
 			}
+			case 'break':
+				if (this.#debugRun?.id === message.id) this.#debugRun.pause = true;
+				return;
 			case 'cancel':
 				this.#cancelled = true;
 				for (const call of this.#calls.values())
@@ -103,13 +109,25 @@ class WorkerSession {
 				await this.#loaded?.program.reset();
 				this.#post({ type: 'result', id: message.id, result: { status: 'completed', ok: true } });
 				return;
-			case 'run':
-				return this.#run(message.id, (program, objects) =>
-					program.run(
-						message.procedure,
-						message.args.map((arg) => toValue(arg, objects)),
-					),
-				);
+			case 'run': {
+				if (message.debug && !this.#loaded?.request.debugger) {
+					this.#post({ type: 'fault', message: 'Debugger not enabled for this project.' });
+					return;
+				}
+				if (message.debug)
+					this.#debugRun = { id: message.id, settings: message.debug, pause: false };
+				try {
+					await this.#run(message.id, (program, objects) =>
+						program.run(
+							message.procedure,
+							message.args.map((arg) => toValue(arg, objects)),
+						),
+					);
+				} finally {
+					this.#debugRun = undefined;
+				}
+				return;
+			}
 			case 'event': {
 				let refs: ReturnType<typeof refsOf> = [];
 				return this.#run(
@@ -142,6 +160,7 @@ class WorkerSession {
 		this.#post({
 			type: 'loaded',
 			id,
+			...(request.debugger && program.supportsDebugger ? { debugger: true as const } : {}),
 			modal: program.supportsHostEventContinuation,
 			...(request.lazyUserForms && formOwners(request).size
 				? { lazyUserForms: true as const }
@@ -204,6 +223,29 @@ class WorkerSession {
 			globals.CreateUnoStruct = this.#records.createUnoStruct;
 		const forms = formOwners(request);
 		return createInterpreter({
+			...(request.debugger && {
+				debugger: {
+					settings: () => this.#debugRun?.settings,
+					deferSynchronous: true,
+					shouldPause: () => {
+						if (!this.#debugRun?.pause) return false;
+						this.#debugRun.pause = false;
+						return true;
+					},
+					onPause: async (pause) => {
+						// A cancellation must be observed by the interpreter's guard,
+						// not converted into a failed debugger callback.
+						const answer = await this.#ui({ kind: 'debugger', pause }).catch((error: unknown) => {
+							if (this.#cancelled) return undefined;
+							throw error;
+						});
+						if (this.#cancelled) return 'stop';
+						if (answer?.t !== 'string' || answer.tailByte !== undefined || !isCommand(answer.v))
+							throw new VbaAbort('internal', 'Invalid debugger command.');
+						return answer.v;
+					},
+				},
+			}),
 			...(request.lazyUserForms && forms.size
 				? {
 						lazyUserForms: [...forms.keys()],
@@ -299,7 +341,7 @@ class WorkerSession {
 	#computeOver(): boolean {
 		const limit = this.#loaded?.request.limits.maxMillis;
 		if (limit === undefined || this.#runStart === 0) return false;
-		if (Date.now() - this.#runStart - this.#waited <= limit) return false;
+		if ((this.#waitingSince ?? Date.now()) - this.#runStart - this.#waited <= limit) return false;
 		this.#overTime = true;
 		return true;
 	}
@@ -383,6 +425,7 @@ class WorkerSession {
 		this.#overTime = false;
 		this.#runStart = Date.now();
 		this.#waited = 0;
+		this.#waitingSince = undefined;
 		this.#debugChars = 0;
 		this.#debugCut = false;
 	}
@@ -439,9 +482,11 @@ class WorkerSession {
 	/** A dialog: the time it waits for the user does not count against the run. */
 	async #ui(request: VbaUiRequest): Promise<VbaWireValue | undefined> {
 		const since = Date.now();
+		this.#waitingSince = since;
 		try {
 			return await this.#request(request, 'ui');
 		} finally {
+			this.#waitingSince = undefined;
 			this.#waited += Date.now() - since;
 		}
 	}

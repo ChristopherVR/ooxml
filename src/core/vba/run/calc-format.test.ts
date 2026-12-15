@@ -2,14 +2,14 @@ import { expect, it } from 'vitest';
 import type { CellStyle } from '../../xlsx/model';
 import { patchStyle } from '../../xlsx/styles';
 import { DEFAULT_THEME, defaultCellStyle } from '../../xlsx/workbook';
-import { plainBasicModule } from './basic-module';
+import { detectedBasicModule } from './basic-module';
 import { calcVbaHost } from './calc-host';
 import { VbaHostObjects } from './host-objects';
 import type { VbaWorksheetPort } from './office-excel';
 import { VbaRunner } from './runner';
 import { channel } from './test-channel';
 
-async function run(body: string, locked = false) {
+async function run(body: string, locked = false, compatible = false) {
 	const base = defaultCellStyle();
 	base.font = { name: 'Liberation Sans', size: 10, color: { auto: true } };
 	const styles = new Map<number, CellStyle>();
@@ -53,22 +53,37 @@ async function run(body: string, locked = false) {
 		debug: (line) => lines.push(line.trim()),
 	});
 	try {
-		const source = `Sub Main()
+		const assign = compatible ? 'Set ' : '';
+		const source = `${compatible ? 'Option VBASupport 1\n' : ''}Sub Main()
 Dim sheet As Object, a As Object, b As Object, both As Object
-sheet = ThisComponent.Sheets.getByIndex(0)
-a = sheet.getCellByPosition(0, 0)
-b = sheet.getCellRangeByName("B1")
-both = sheet.getCellRangeByName("A1:B1")
+${assign}sheet = ThisComponent.Sheets.getByIndex(0)
+${assign}a = sheet.getCellByPosition(0, 0)
+${assign}b = sheet.getCellRangeByName("B1")
+${assign}both = sheet.getCellRangeByName("A1:B1")
 ${body}
 End Sub`;
 		expect(
-			(await runner.load({ ...bindings, modules: [plainBasicModule('Test', source)] })).diagnostics,
+			(await runner.load({ ...bindings, modules: [detectedBasicModule('Test', source)] }))
+				.diagnostics,
 		).toEqual([]);
 		return { result: await runner.run('Test.Main'), styles, lines, writes, reads };
 	} finally {
 		runner.dispose();
 	}
 }
+
+it('uses RGB channel order for plain Basic and the VBA order for VBASupport', async () => {
+	const paint = 'a.CharColor = RGB(18, 52, 86)';
+	const plain = await run(`${paint}
+Debug.Print Red(a.CharColor)
+Debug.Print Green(a.CharColor)
+Debug.Print Blue(a.CharColor)`);
+	expect(plain).toMatchObject({ result: { ok: true }, lines: ['18', '52', '86'] });
+	expect(plain.styles.get(0)?.font?.color).toEqual({ rgb: 'FF123456' });
+	const vba = await run(paint, false, true);
+	expect(vba.result).toMatchObject({ ok: true });
+	expect(vba.styles.get(0)?.font?.color).toEqual({ rgb: 'FF563412' });
+});
 
 it('matches Calc UNO color order, font attributes, mixed defaults and twip rounding', async () => {
 	const h = await run(`a.CellBackColor = &H123456

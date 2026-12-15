@@ -26,6 +26,8 @@ import {
 	checkWireValues,
 } from './wire';
 
+import { debugPause, debugSettings } from './debug';
+
 const MIB = 1024 * 1024;
 /** What a load may carry: the model's own source limits, with room for the rest. */
 const LOAD_BUDGET = { ...DEFAULT_WIRE_BUDGET, maxChars: 40 * MIB };
@@ -164,6 +166,7 @@ function checkLoad(m: Record<string, unknown>, meter: WireMeter): VbaLoadRequest
 	}
 	return {
 		modules,
+		...(flag(m.debugger, 'Debugger') ? { debugger: true as const } : {}),
 		...(flag(m.lazyUserForms, 'UserForm lifecycle') ? { lazyUserForms: true as const } : {}),
 		classes: list(m.classes, 'Classes', MAX_CLASSES).map((value) => checkClass(value, meter)),
 		globals: list(m.globals, 'Globals').map((value) => {
@@ -200,6 +203,7 @@ export function parsePageMessage(data: unknown): VbaPageMessage {
 			return {
 				type: 'run',
 				id: counter(m.id, 'id'),
+				...(m.debug === undefined ? {} : { debug: debugSettings(m.debug, meter) }),
 				procedure: qualified(m.procedure, 'The procedure', meter),
 				args: checkWireValues(m.args, meter),
 			};
@@ -221,6 +225,8 @@ export function parsePageMessage(data: unknown): VbaPageMessage {
 			return { type: 'reset', id: counter(m.id, 'id') };
 		case 'cancel':
 			return { type: 'cancel' };
+		case 'break':
+			return { type: 'break', id: counter(m.id, 'id') };
 		case 'reply': {
 			const call = counter(m.call, 'call');
 			if (m.ok === true) {
@@ -297,6 +303,7 @@ export function parseWorkerMessage(data: unknown): VbaWorkerMessage {
 		case 'loaded':
 			return {
 				type: 'loaded',
+				...(flag(m.debugger, 'Debugger') ? { debugger: true as const } : {}),
 				...(flag(m.modal, 'Modal forms') ? { modal: true as const } : {}),
 				...(flag(m.lazyUserForms, 'UserForm lifecycle') ? { lazyUserForms: true as const } : {}),
 				id: counter(m.id, 'id'),
@@ -357,6 +364,8 @@ export function parseWorkerMessage(data: unknown): VbaWorkerMessage {
 		}
 		case 'ui': {
 			const call = counter(m.call, 'call');
+			if (m.kind === 'debugger')
+				return { type: 'ui', kind: 'debugger', call, pause: debugPause(m.pause, meter) };
 			if (m.kind === 'form-unload')
 				return {
 					type: 'ui',

@@ -7,6 +7,7 @@
  * cancel, has its Worker stopped; the next run starts a fresh one. DOM-free.
  */
 import { Deadline, SYSTEM_TIMERS, type VbaTimers } from './deadline';
+import { debugSettings, isCommand, type VbaDebugSettings, type VbaPauseHandler } from './debug';
 import { formOwners } from './form-owners';
 import { unloadForm } from './form-unload';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
@@ -66,6 +67,8 @@ export interface VbaRunnerOptions {
 	readonly ui?: VbaRunUi;
 	/** Debug.Print lines (the Immediate window). */
 	readonly debug?: (text: string) => void;
+	/** Explicit debug runs only. Close the debugger when the signal aborts. */
+	readonly onPause?: VbaPauseHandler;
 	readonly limits?: Partial<VbaRunLimits>;
 	/** For tests: the clock and timers. */
 	readonly timers?: VbaTimers;
@@ -82,6 +85,8 @@ export interface VbaRunProgram {
 }
 
 export interface VbaLoadResult {
+	/** Both sides support per-run debugger settings. */
+	readonly debugger?: true;
 	/** Supports deferred UserForm initialization and guarded Unload. */
 	readonly lazyUserForms?: true;
 	/** Whether the interpreter can suspend Show while running form handlers. */
@@ -121,6 +126,7 @@ export class VbaRunner {
 	/** Aborted when the run in progress ends: open dialogs close. */
 	#runEnded = new AbortController();
 	#running = false;
+	#debugRun: number | undefined;
 	#answering = false;
 	#disposed = false;
 
@@ -160,6 +166,7 @@ export class VbaRunner {
 			modules = [...modules, { name: `OoEnums${i}`, kind: 'standard', source }];
 		}
 		const request: VbaLoadRequest = {
+			...(this.#options.onPause && { debugger: true }),
 			modules,
 			classes: this.#options.objects?.classes() ?? [],
 			globals: program.globals ?? [],
@@ -170,7 +177,7 @@ export class VbaRunner {
 			limits: this.limits,
 		};
 		this.#loadsPending++;
-		if (this.#modal) this.cancel();
+		if (this.#modal || this.#debugRun !== undefined) this.cancel();
 		return this.#serial(async () => {
 			this.#forms = formOwners(request);
 			this.#program = this.#forms.size ? { ...request, lazyUserForms: true } : request;
@@ -183,7 +190,13 @@ export class VbaRunner {
 	}
 
 	/** Runs a procedure with ByVal arguments. Basic modules may include their library name. */
-	run(procedure: string, args: readonly VbaWireValue[] = []): Promise<VbaRunResult> {
+	run(
+		procedure: string,
+		args: readonly VbaWireValue[] = [],
+		settings?: VbaDebugSettings,
+	): Promise<VbaRunResult> {
+		// Snapshot the caller's points before a queued run waits on its predecessor.
+		const debug = settings === undefined ? undefined : debugSettings(settings);
 		return this.#serial(async () => {
 			const last = procedure.lastIndexOf('.');
 			if (last !== procedure.indexOf('.')) {
@@ -196,9 +209,29 @@ export class VbaRunner {
 					throw new VbaProtocolError('The requested Basic module is not loaded in that library.');
 				procedure = procedure.slice(procedure.indexOf('.') + 1);
 			}
-			const answer = await this.#loadedThen({ type: 'run', id: this.#next++, procedure, args });
+			const answer = await this.#loadedThen({
+				type: 'run',
+				id: this.#next++,
+				procedure,
+				args,
+				...(debug && { debug }),
+			});
 			return answer.result;
 		});
+	}
+
+	/** Request a break at the next statement of this debugging run only. */
+	pause(): boolean {
+		if (
+			!this.#channel ||
+			!this.#running ||
+			this.#debugRun === undefined ||
+			this.#answering ||
+			this.#runEnded.signal.aborted
+		)
+			return false;
+		this.#channel.postMessage({ type: 'break', id: this.#debugRun });
+		return true;
 	}
 
 	/** Runs a document module's event handler (`ThisWorkbook`, `Open`); a missing one is no error. */
@@ -266,7 +299,7 @@ export class VbaRunner {
 
 	/** The VBA editor's Reset: module variables start over. */
 	reset(): Promise<void> {
-		if (this.#modal) this.cancel();
+		if (this.#modal || this.#debugRun !== undefined) this.cancel();
 		return this.#serial(async () => {
 			if (this.#channel && this.#loaded) await this.#timed({ type: 'reset', id: this.#next++ });
 		});
@@ -317,6 +350,8 @@ export class VbaRunner {
 				result: { status: 'stopped', ok: false, message: error.message },
 			};
 		}
+		if (message.type === 'run' && message.debug && !this.#loaded?.debugger)
+			throw new VbaProtocolError('The macro Worker or application does not support debugging.');
 		const answer = await this.#timed(message);
 		if (answer.type !== 'result')
 			throw new VbaProtocolError('The macro Worker answered with no result.');
@@ -331,6 +366,7 @@ export class VbaRunner {
 		if (answer.type !== 'loaded')
 			throw new StoppedError(answer.result.message ?? 'The program did not load.');
 		this.#loaded = {
+			...(answer.debugger && this.#options.onPause ? { debugger: true as const } : {}),
 			...(answer.modal ? { modal: true as const } : {}),
 			...(answer.lazyUserForms && this.#forms.size ? { lazyUserForms: true as const } : {}),
 			diagnostics: answer.diagnostics,
@@ -370,6 +406,7 @@ export class VbaRunner {
 		const channel = this.#channel;
 		if (!channel) throw new StoppedError('The macro Worker is not running.');
 		this.#runEnded = new AbortController();
+		this.#debugRun = message.type === 'run' && message.debug ? message.id : undefined;
 		this.#running =
 			message.type === 'run' || message.type === 'event' || message.type === 'immediate';
 		this.#deadline.start(this.limits.maxMillis + this.limits.graceMillis, TIME_LIMIT);
@@ -388,6 +425,7 @@ export class VbaRunner {
 			};
 		} finally {
 			this.#running = false;
+			this.#debugRun = undefined;
 			this.#answering = false;
 			this.#pending.delete(message.id);
 			this.#deadline.reset();
@@ -455,6 +493,10 @@ export class VbaRunner {
 
 	async #answerUi(channel: VbaWorkerChannel, call: number, request: VbaUiRequest): Promise<void> {
 		const signal = this.#runEnded.signal;
+		if (request.kind === 'debugger' && this.#debugRun === undefined) {
+			this.#stop('The macro Worker requested debugging outside a debug run.');
+			return;
+		}
 		// Unload is a program operation, not a wait for user input.
 		if (request.kind === 'form-unload') {
 			return this.#answer(channel, call, async () => {
@@ -471,6 +513,11 @@ export class VbaRunner {
 		const resume = this.#deadline.pause();
 		try {
 			await this.#answer(channel, call, async (): Promise<VbaWireValue> => {
+				if (request.kind === 'debugger') {
+					const command = await this.#options.onPause?.(request.pause, signal);
+					if (!isCommand(command)) throw new VbaProtocolError('Expected a debugger command.');
+					return { t: 'string', v: command };
+				}
 				if (request.kind === 'form') {
 					const form = this.#modal;
 					if (!form || form.module !== request.module) throw new VbaHostError(445);
@@ -550,6 +597,7 @@ export class VbaRunner {
 
 	/** Stops the Worker; what waits on it ends as `stopped`, and the next run starts another. */
 	#stop(reason: string): void {
+		this.#debugRun = undefined;
 		this.#deadline.reset();
 		this.#wallDeadline.reset();
 		this.#running = false;

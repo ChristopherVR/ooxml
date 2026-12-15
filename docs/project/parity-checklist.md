@@ -279,6 +279,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       each standalone binding. Macro Options writes procedure descriptions and Excel keyboard
       shortcuts. Native reopen and stepping are open
       (`src/ui/src/vba/session/`).
+- [x] **P1** The VBA runner can break on entry, on a line or on demand, step into, over
+      and out of calls, and return a bounded call stack and scalar locals. Debugging
+      is opt-in per run. Cancellation and wall time limits apply while paused
+      (`src/core/vba/run/debug.test.ts`).
 - [ ] **P1** VBA editor (`<office-ui-vba-editor>`: Project Explorer, highlighted code pane with
       line numbers, Object and Procedure boxes, squiggles and error list, Find and Replace, insert,
       remove and rename modules, undo and redo, Run Sub and Reset, Immediate window with an input

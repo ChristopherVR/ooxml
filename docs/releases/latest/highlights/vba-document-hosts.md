@@ -56,5 +56,10 @@ macros can switch slides and select shapes when the editor provides these contro
 
 Named `ByRef` arguments in VBA class calls now update the caller's variable.
 Binary dictionary keys keep their final byte even when a string has an odd length.
+Typed `Double` expressions retain extra precision until the result is stored.
+Plain Basic now builds Calc colors with `RGB` in LibreOffice order.
+
+Applications using the macro runner can pause a macro, inspect its call stack
+and scalar variables, and step through procedure calls.
 
 See [macro host support and limitations](../../../shared/vba.md).

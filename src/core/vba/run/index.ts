@@ -62,6 +62,16 @@ export {
 	type VbaWorkerChannel,
 } from './runner';
 export { parsePageMessage, parseWorkerMessage } from './validate';
+export type {
+	VbaBreakpoint,
+	VbaDebugCommand,
+	VbaDebugFrame,
+	VbaDebugLocal,
+	VbaDebugLocation,
+	VbaDebugPause,
+	VbaDebugSettings,
+	VbaPauseHandler,
+} from './debug';
 export {
 	DEFAULT_WIRE_BUDGET,
 	VbaProtocolError,

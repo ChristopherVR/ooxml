@@ -5,6 +5,7 @@
  * `call` (Worker) number their answer repeats.
  */
 import type { VbaModuleKind } from '../types';
+import type { VbaDebugPause, VbaDebugSettings } from './debug';
 import type { VbaWireObject, VbaWireValue } from './wire';
 
 export const VBA_RUN_PROTOCOL = 1;
@@ -76,6 +77,8 @@ export const DEFAULT_VBA_RUN_LIMITS: VbaRunLimits = Object.freeze({
 
 /** The program a load sends: the project, the host's objects and the run settings. */
 export interface VbaLoadRequest {
+	/** Only opt-in pages receive the debugger capability. */
+	readonly debugger?: true;
 	/** The page accepts the optional UserForm lifecycle protocol. */
 	readonly lazyUserForms?: true;
 	readonly modules: readonly VbaRunModule[];
@@ -96,6 +99,7 @@ export type VbaPageMessage =
 	| {
 			readonly type: 'run';
 			readonly id: number;
+			readonly debug?: VbaDebugSettings;
 			readonly procedure: string;
 			readonly args: readonly VbaWireValue[];
 	  }
@@ -109,6 +113,7 @@ export type VbaPageMessage =
 	| { readonly type: 'immediate'; readonly id: number; readonly code: string }
 	| { readonly type: 'reset'; readonly id: number }
 	| { readonly type: 'cancel' }
+	| { readonly type: 'break'; readonly id: number }
 	| {
 			readonly type: 'reply';
 			readonly call: number;
@@ -198,6 +203,7 @@ export interface VbaHostRequest {
 }
 
 export type VbaUiRequest =
+	| { readonly kind: 'debugger'; readonly pause: VbaDebugPause }
 	| { readonly kind: 'form-unload'; readonly module: string; readonly object: string }
 	| { readonly kind: 'form'; readonly module: string }
 	| {
@@ -217,6 +223,7 @@ export type VbaWorkerMessage =
 	| { readonly type: 'ready'; readonly protocol: number }
 	| {
 			readonly type: 'loaded';
+			readonly debugger?: true;
 			readonly modal?: true;
 			readonly lazyUserForms?: true;
 			readonly id: number;
