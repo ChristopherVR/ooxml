@@ -1,4 +1,6 @@
 import type { CellRange } from '../../xlsx/address';
+import { calcFormat, calcFormatMembers } from './calc-format';
+import { unoConstants } from './uno-font';
 import { calcData, calcInput, calcNumber, calcString } from './calc-data';
 import {
 	calcNavigation,
@@ -37,7 +39,12 @@ const cellAccess = [
 	read('getCellByPosition', 'Column', 'Row'),
 	read('getCellRangeByPosition', 'Left', 'Top', 'Right', 'Bottom'),
 ];
-const rangeMembers = [...cellAccess, ...rangeAddressMembers, ...property('DataArray')];
+const rangeMembers = [
+	...cellAccess,
+	...rangeAddressMembers,
+	...property('DataArray'),
+	...calcFormatMembers,
+];
 /** Calc's VBA-compatible spreadsheet subset, scoped to the supplied workbook.
  * No service manager, desktop, external documents or add-in caller is exposed. */
 export function calcVbaHost(input: Parameters<typeof excelVbaHost>[0]): VbaOfficeHost {
@@ -121,14 +128,19 @@ export function calcVbaHost(input: Parameters<typeof excelVbaHost>[0]): VbaOffic
 		};
 		function range(sheet: VbaWorksheetPort, area: CellRange, cursor = false): VbaWireObject {
 			const bounds = new ExcelArea(area);
-			const { row, col } = area.start;
-			const write = (member: string, value?: VbaWireValue) => {
-				if (input.readOnly() || input.isAddin?.()) throw new VbaHostError(1004);
+			const format = calcFormat(sheet, () => {
 				nav.sheetIndex(sheet);
+				return area;
+			});
+			const { row, col } = area.start;
+			const write = (member: string, value?: VbaWireValue, propertyOnly = false) => {
+				if (input.readOnly() || input.isAddin?.()) throw new VbaHostError(1004);
 				if (!value) throw new VbaHostError(449);
+				if (propertyOnly || !['DataArray', 'Value', 'String'].includes(member))
+					return format.set(member, value);
+				nav.sheetIndex(sheet);
 				if (member === 'DataArray') return sheet.write(area, calcInput(value, area));
 				if (member === 'Value') return sheet.write(area, [[officeNumeric(value)]]);
-				if (member !== 'String') throw new VbaHostError(438);
 				const string = text(value);
 				sheet.write(area, [[string === '' ? null : excelInput(value)]]);
 			};
@@ -142,6 +154,7 @@ export function calcVbaHost(input: Parameters<typeof excelVbaHost>[0]): VbaOffic
 				{
 					get: officeGetters({
 						...access(sheet, () => area),
+						...format.getters,
 						RangeAddress: address,
 						getRangeAddress: address,
 						CellAddress: cell,
@@ -154,12 +167,13 @@ export function calcVbaHost(input: Parameters<typeof excelVbaHost>[0]): VbaOffic
 						getDataArray: data,
 					}),
 					let: (member, _args, next) => write(member, next),
-					call: (member, [next]) => {
+					call: (member, [next, propertyValue]) => {
 						if (cursor && member.startsWith('goto')) {
 							nav.sheetIndex(sheet);
 							area = moveUsedArea(sheet, area, member, next);
 							refs.remember(objects.objectKey(handle.id!)!, sheet, [area]);
-						} else write(member.slice(3), next);
+						} else if (member === 'setPropertyValue') write(text(next), propertyValue, true);
+						else write(member.slice(3), next);
 						return undefined;
 					},
 				},
@@ -233,6 +247,13 @@ export function calcVbaHost(input: Parameters<typeof excelVbaHost>[0]): VbaOffic
 				getCurrentSelection: selection,
 			}),
 		});
-		return { ...office, globals: [...office.globals, { name: 'ThisComponent', object: document }] };
+		return {
+			...office,
+			globals: [
+				...office.globals,
+				{ name: 'ThisComponent', object: document },
+				{ name: 'com', object: unoConstants(objects) },
+			],
+		};
 	};
 }

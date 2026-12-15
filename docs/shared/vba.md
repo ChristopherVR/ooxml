@@ -555,6 +555,15 @@ as an array of rows. A write must match the entire rectangle. The workbook port 
 protection and undo. This API does not run document events, load external services or provide a
 general Basic or UNO runtime.
 
+Cells, ranges and sheet cursors support `CellBackColor`, `IsCellBackgroundTransparent`,
+`CharColor`, `CharWeight`, `CharPosture`, `CharHeight`, `CharFontName` and
+`IsTextWrapped`. Read or write a property directly or use `getPropertyValue` and
+`setPropertyValue` with one of those names. The limit is 4,096 cells per operation.
+Use RGB hex values such as `&H112233` or `-1` for automatic text color or no fill.
+ODS keeps automatic text color distinct from explicit black. Mixed values read as
+Calc defaults. The editor supports normal and bold weight, upright and italic text,
+font names of up to 31 characters and heights from 1 to 409.55 points in twips.
+
 ### Saving selected Calc modules
 
 `saveOds` omits scripts by default. To retain specific existing modules, supply the

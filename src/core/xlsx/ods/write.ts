@@ -150,7 +150,10 @@ export async function saveOds(
 		.join('');
 	const size = normal?.font.size ?? 11;
 	const color = (normal && colorHex(workbook, normal.font.color)) ?? '#000000';
-	const defaultStyle = `<style:style style:name="Default" style:family="table-cell"><style:text-properties style:font-name="${esc(font)}" fo:font-size="${size}pt" fo:color="${color}"/></style:style>`;
+	const foreground = normal?.font.color?.auto
+		? 'style:use-window-font-color="true"'
+		: `fo:color="${color}"`;
+	const defaultStyle = `<style:style style:name="Default" style:family="table-cell"><style:text-properties style:font-name="${esc(font)}" fo:font-size="${size}pt" ${foreground}/></style:style>`;
 	const protection = workbook.structureLocked ? ' table:structure-protected="true"' : '';
 	const faces = `<office:font-face-decls>${fontFaces}</office:font-face-decls>`;
 	const named = `<office:styles>${defaultStyle}${styles.named.join('')}</office:styles>`;

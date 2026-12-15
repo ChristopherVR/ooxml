@@ -308,6 +308,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and clear formats. Gradient fills and per-character styles remain open.
       Worker tests cover named ByRef writes and binary strings in dictionary keys,
       arrays and host calls. Calc supports used-area cursors and selection.
+      Calc macros can set cell background, font and wrapping on cells, ranges
+      and cursors. ODS preserves automatic and explicit black text colors.
       Word exposes main-body ranges, paragraphs, literal Find and Replace and inline text edits.
       Word and Writer macros can change font name, size, bold and italic on text.
       Word supports typing properties at the active insertion point. Independent

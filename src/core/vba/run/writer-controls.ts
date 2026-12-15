@@ -1,7 +1,7 @@
 import { VbaHostError, type VbaHostObjects } from './host-objects';
 import { officeIndex, officeLong, officeReadClass } from './office';
 import type { VbaWireObject, VbaWireValue } from './wire';
-import { fontSlant, fontWeight } from './word-font';
+import { unoConstants } from './uno-font';
 
 // com.sun.star.text.ControlCharacter numeric values, in SDK order.
 const controls = [
@@ -27,20 +27,5 @@ export function writerConstants(objects: VbaHostObjects): VbaWireObject {
 			return officeLong(controls.findIndex(([name]) => name === member));
 		},
 	});
-	const group = (name: string, fields: Record<string, VbaWireObject | number>) => {
-		const kind = 'WriterNamespace' + name;
-		officeReadClass(objects, kind, Object.keys(fields));
-		return objects.add(kind, {
-			get(member) {
-				const value = fields[member]!;
-				return typeof value === 'number' ? officeLong(value) : value;
-			},
-		});
-	};
-	const awt = group('awt', {
-		FontWeight: group('FontWeight', fontWeight),
-		FontSlant: group('FontSlant', fontSlant),
-	});
-	const text = group('text', { ControlCharacter: control });
-	return group('com', { sun: group('sun', { star: group('star', { text, awt }) }) });
+	return unoConstants(objects, control);
 }

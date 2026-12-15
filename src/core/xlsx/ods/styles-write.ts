@@ -111,7 +111,9 @@ export function createStyleWriter(workbook: Workbook): WrittenStyles {
 		else if (run || (sparse && f.strike === false))
 			text.push(' style:text-line-through-style="none"');
 		const color = colorHex(workbook, f.color) ?? (run ? '#000000' : undefined);
-		if (color && color !== colorHex(workbook, n.color)) text.push(` fo:color="${color}"`);
+		if (f.color?.auto) {
+			if (!n.color?.auto) text.push(' style:use-window-font-color="true"');
+		} else if (color && color !== colorHex(workbook, n.color)) text.push(` fo:color="${color}"`);
 		if (f.vertAlign)
 			text.push(
 				` style:text-position="${f.vertAlign === 'superscript' ? 'super 58%' : 'sub 58%'}"`,

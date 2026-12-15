@@ -1,18 +1,10 @@
 import { VbaHostError, type VbaHostObjects } from './host-objects';
 import { officeGetters, officeIndex, officeLong, officeNumeric, officeText } from './office';
+import { fontFamily, fontWeight, fontSlant, unoFontFlag } from './uno-font';
 import type { VbaWireValue } from './wire';
 import type { Span, WordStory, WordStoryPort } from './word-story';
 
 export const fontConstants = { wdToggle: 9999998, wdUndefined: 9999999 };
-export const fontWeight = { NORMAL: 100, BOLD: 150 };
-export const fontSlant = { NONE: 0, ITALIC: 2 };
-
-function family(value: VbaWireValue) {
-	if (value.t !== 'string') throw new VbaHostError(13);
-	if (!value.v.trim() || value.v.length > 128 || /[\p{Cc}\p{Cs}]/u.test(value.v))
-		throw new VbaHostError(5);
-	return value.v;
-}
 
 function size(value: VbaWireValue, writer: boolean) {
 	const points = officeNumeric(value);
@@ -63,7 +55,7 @@ export function wordFont(objects: VbaHostObjects, input: WordStoryPort, story: W
 				let(member, _args, value) {
 					const span = target();
 					if (member === 'Name')
-						return write(input, story, span, { family: family(value) }, selection);
+						return write(input, story, span, { family: fontFamily(value) }, selection);
 					if (member === 'Size')
 						return write(input, story, span, { size: size(value, false) }, selection);
 					const key = member === 'Bold' ? 'bold' : 'italic';
@@ -113,14 +105,10 @@ export function writerFont(input: WordStoryPort, story: WordStory, target: () =>
 		},
 		set(member: string, value: VbaWireValue) {
 			const span = target();
-			if (member === 'CharFontName') return write(input, story, span, { family: family(value) });
+			if (member === 'CharFontName')
+				return write(input, story, span, { family: fontFamily(value) });
 			if (member === 'CharHeight') return write(input, story, span, { size: size(value, true) });
-			const n = officeNumeric(value);
-			if (member === 'CharWeight' && (n === fontWeight.NORMAL || n === fontWeight.BOLD))
-				return write(input, story, span, { bold: n === fontWeight.BOLD });
-			if (member === 'CharPosture' && (n === fontSlant.NONE || n === fontSlant.ITALIC))
-				return write(input, story, span, { italic: n === fontSlant.ITALIC });
-			throw new VbaHostError(5);
+			return write(input, story, span, unoFontFlag(member, value));
 		},
 	};
 }

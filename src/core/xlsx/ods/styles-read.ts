@@ -38,6 +38,10 @@ function collect(style: Element, into: Props): void {
 			const a = list.item(i);
 			if (a) into.set(`${prefix}:${a.localName}`, a.value);
 		}
+		// Automatic foreground and explicit black have different UNO CharColor
+		// values. Keep one key so a child style can override either choice.
+		if (prefix === 'text' && attr(group, NS.style, 'use-window-font-color') === 'true')
+			into.set('text:color', 'auto');
 	}
 }
 
@@ -118,6 +122,7 @@ function applyFont(font: Font, props: Props, faces: ReadonlyMap<string, string>)
 	}
 	const color = props.get('text:color');
 	if (color === 'transparent') delete next.color;
+	else if (color === 'auto') next.color = { auto: true };
 	else if (rgb(color)) next.color = { rgb: rgb(color) as string };
 	const position = props.get('text:text-position');
 	if (position) {
@@ -214,7 +219,7 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 	// The "Default" cell style is the workbook's normal style.
 	const base = flatten('table-cell', 'Default');
 	const normal = defaultCellStyle();
-	normal.font = applyFont({ ...normal.font, color: { rgb: 'FF000000' } }, base.props, faces);
+	normal.font = applyFont({ ...normal.font, color: { auto: true } }, base.props, faces);
 	workbook.styles[0] = normal;
 	const first = workbook.namedStyles[0];
 	if (first) first.style = normal;

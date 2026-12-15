@@ -23,6 +23,9 @@ select a range through the document controller.
 Use `Range.Font`, `Interior.Color` and `WrapText` to format cells from an Excel
 macro. For example, `Range("A1:C1").Font.Bold = True` makes a heading row bold.
 `ClearFormats` removes formatting without clearing the values.
+In Calc, set `CellBackColor`, `CharColor` or `IsTextWrapped` on a cell or
+range. Font changes and fills support Undo and survive saving an ODS copy.
+Automatic text color stays distinct from black.
 
 Word and Writer macros can read and edit cells in simple rectangular tables.
 In Word, replacing a selected cell's text preserves its end mark and supports undo.
