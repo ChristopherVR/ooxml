@@ -18,6 +18,7 @@ import { writerSearch, writerSearchMembers } from './writer-search';
 import { paragraphMembers, writerParagraphs } from './writer-paragraphs';
 import { writerTableMembers, writerTables } from './writer-tables';
 import { wordPositions } from './word-units';
+import { writerFont, writerFontMembers } from './word-font';
 
 const rangeMembers = [
 	...unoProperty('String'),
@@ -91,7 +92,8 @@ export function writerVbaHost(
 				unoCall('insertControlCharacter', 'xRange', 'nControlCharacter', 'bAbsorb'),
 			],
 		});
-		objects.defineClass({ name: 'WriterRange', members: rangeMembers });
+		const formatted = [...rangeMembers, ...writerFontMembers];
+		objects.defineClass({ name: 'WriterRange', members: formatted });
 		objects.defineClass({
 			name: 'WriterCell',
 			members: [
@@ -103,7 +105,7 @@ export function writerVbaHost(
 		});
 		objects.defineClass({
 			name: 'WriterParagraph',
-			members: [...rangeMembers, ...unoServiceMembers],
+			members: [...formatted, ...unoServiceMembers],
 		});
 		const paragraphs = writerParagraphs(
 			objects,
@@ -115,7 +117,7 @@ export function writerVbaHost(
 		objects.defineClass({
 			name: 'WriterCursor',
 			members: [
-				...rangeMembers,
+				...formatted,
 				...paragraphMembers,
 				unoCall('collapseToStart'),
 				unoCall('collapseToEnd'),
@@ -182,8 +184,10 @@ export function writerVbaHost(
 					return { t: 'boolean', v: steps === n };
 				};
 			const owner = (): VbaWireObject => (kind === 'WriterCell' ? handle : text);
+			const font = writerFont(input, story, target.read);
 			const handle = objects.add(kind, {
 				get: officeGetters({
+					...font.getters,
 					...(kind === 'WriterCell' ? unoServices('com.sun.star.text.Cell') : {}),
 					...(kind === 'WriterParagraph' ? unoServices('com.sun.star.text.Paragraph') : {}),
 					...(kind === 'WriterCursor'
@@ -210,7 +214,8 @@ export function writerVbaHost(
 					goLeft: travel(-1),
 					goRight: travel(1),
 				}),
-				let: (_member, _args, value) => edit(target, inserted(value)),
+				let: (member, _args, value) =>
+					member === 'String' ? edit(target, inserted(value)) : font.set(member, value),
 				call: (name, [a, b, c]) => {
 					if (name === 'setString') edit(target, inserted(a));
 					else if (name === 'insertString' || name === 'insertControlCharacter') {

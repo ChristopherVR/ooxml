@@ -31,7 +31,7 @@ export function wordTyping(objects: VbaHostObjects, input: WordStoryPort, story:
 		// paragraph, unless Enter replaces it. The final mark always survives.
 		if (end > start && text[end - 1] === '\r' && (end > last || !typed.startsWith('\r'))) end--;
 		const span = story.track(start, end);
-		span.replace(typed, 'replace');
+		span.replace(typed, 'replace', true);
 		const point = span.read().end - (end - start >= 2 && text.endsWith('\r\u0007', end) ? 2 : 0);
 		story.select({ start: point, end: point });
 	};

@@ -309,6 +309,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Worker tests cover named ByRef writes and binary strings in dictionary keys,
       arrays and host calls. Calc supports used-area cursors and selection.
       Word exposes main-body ranges, paragraphs, literal Find and Replace and inline text edits.
+      Word and Writer macros can change font name, size, bold and italic on text.
+      Word supports typing properties at the active insertion point. Independent
+      collapsed ranges and Writer cursors cannot set typing properties.
       Word and Writer expose simple rectangular tables and cell text. Merged and nested
       tables and some partial-range cell counts remain open.
       Writer supports paragraph navigation, enumeration and literal search and replacement.

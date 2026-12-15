@@ -138,6 +138,23 @@ it('edits only the selected cell, saves bold text, reopens, and undoes the trans
 	expect(view.state.doc.eq(doc)).toBe(true);
 });
 
+it('formats one selected cell without losing its logical end marker or changing neighbours', async () => {
+	const { run, doc, view } = await setup();
+	expect(
+		await run(`ActiveDocument.Tables(1).Cell(1,1).Select
+Selection.Font.Bold = False
+Debug.Print Selection.Text
+Debug.Print Selection.Font.Bold
+Debug.Print ActiveDocument.Tables(1).Cell(1,2).Range.Font.Bold`),
+	).toMatchObject({
+		result: { ok: true },
+		lines: ['A' + mark, '0', '-1'],
+	});
+	expect(bodyStory(view.state.doc).text).toBe(original);
+	expect(undo(view.state, view.dispatch)).toBe(true);
+	expect(view.state.doc.eq(doc)).toBe(true);
+});
+
 it('uses the opt-in Writer host to replace multiple paragraphs within the same cell', async () => {
 	const { run, save } = await setup('multi');
 	const output = await run(
@@ -163,6 +180,9 @@ it.each([
 	const { run, doc, view } = await setup(mode);
 	expect(await run('ActiveDocument.Tables(1).Cell(1,1).Range.Text = "unsafe"')).toMatchObject({
 		result: { ok: false, error: { number } },
+	});
+	expect(await run('ActiveDocument.Tables(1).Cell(1,1).Range.Font.Italic = True')).toMatchObject({
+		result: { ok: false, error: { number: mode === 'tracked' ? 70 : number } },
 	});
 	expect(view.state.doc).toBe(doc);
 });

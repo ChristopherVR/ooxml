@@ -7,8 +7,19 @@ export interface Span {
 	readonly end: number;
 }
 
+interface FontProperties {
+	readonly bold: boolean;
+	readonly italic: boolean;
+	readonly size: number;
+	readonly family: string;
+}
+type FontState = { [K in keyof FontProperties]: FontProperties[K] | null };
+
 export interface WordStoryPort {
 	readonly text: () => string;
+	/** Effective text properties. Null marks a property that differs across runs. */
+	readonly font?: (span: Span, selection: boolean) => FontState;
+	readonly formatFont?: (span: Span, patch: Partial<FontProperties>, selection: boolean) => void;
 	readonly selection?: () => Span | undefined;
 	readonly select?: (span: Span) => void;
 	readonly tables?: () => readonly WordTable[];
@@ -17,7 +28,7 @@ export interface WordStoryPort {
 	readonly deleteBookmark?: (name: string) => void;
 	/** Identity of the currently accepted document, including changes with the same text. */
 	readonly revision?: () => object | undefined;
-	readonly replaceText?: (range: Span, value: string) => number;
+	readonly replaceText?: (range: Span, value: string, typing?: boolean) => number;
 }
 
 interface Change extends Span {
@@ -132,7 +143,7 @@ export class WordStory {
 
 	track(from: number, to: number) {
 		const { read, set } = this.history.track(from, to);
-		const replace = (value: string, where: 'before' | 'after' | 'replace') => {
+		const replace = (value: string, where: 'before' | 'after' | 'replace', typing = false) => {
 			const old = read();
 			if (!this.port.replaceText) throw new VbaHostError(70);
 			if (value.length > 1_000_000) throw new VbaHostError(7);
@@ -160,7 +171,7 @@ export class WordStory {
 				text.slice(span.start, span.end).includes('\u0007')
 			)
 				throw new VbaHostError(4605, 'This edit would change the table structure.');
-			const next = this.port.replaceText(span, value);
+			const next = this.port.replaceText(span, value, typing);
 			this.history.accept(span, next);
 			set(
 				where === 'replace'

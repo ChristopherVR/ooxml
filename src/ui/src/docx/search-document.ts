@@ -43,6 +43,8 @@ export interface DocumentMatch {
 export interface ReplacementTarget {
 	readonly from: number;
 	readonly to: number;
+	/** A typing command at the active caret can carry explicit stored marks. */
+	readonly insertionMarks?: readonly Mark[];
 	readonly parts: readonly ReplacementPart[];
 }
 
@@ -298,7 +300,7 @@ export function replaceTargets(
 			}
 			continue;
 		}
-		const baseMarks = marksAt(state.doc, target.from);
+		const baseMarks = target.insertionMarks ?? marksAt(state.doc, target.from);
 		const marks = patch ? applyFormatPatchToMarks(schema, baseMarks, patch) : baseMarks;
 		const blocks = replacementParagraphs(schema, target.parts, marks);
 		const nodes = blocks.map((content, index) =>

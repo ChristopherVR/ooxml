@@ -5,6 +5,7 @@ import { VbaHostError, wordVbaHost, writerVbaHost } from 'ooxml-core/vba/run';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
 import type { EditorCore } from './editor-core';
 import { bodyStory } from './vba-story';
+import { documentFont } from './vba-font';
 import { replaceTargets } from './search-document';
 import {
 	bookmarkNameProblem,
@@ -114,10 +115,11 @@ export function documentVbaHost(
 			throw new VbaHostError(424);
 		return view;
 	};
-	const writableBookmarks = () => {
+	const writableMetadata = () => {
 		const view = live();
 		if (
 			!view.editable ||
+			core.readOnly ||
 			!core.canEditBody() ||
 			core.collab.active ||
 			core.recordsChanges() ||
@@ -130,7 +132,26 @@ export function documentVbaHost(
 		| { selection: TextSelection; doc: ProseMirrorNode; start: number; end: number }
 		| undefined;
 	const host = dialect === 'writer' ? writerVbaHost : wordVbaHost;
+	const font = documentFont(live, writableMetadata, story, (doc, from, to) =>
+		requirePlainRange(core, doc, from, to, false),
+	);
 	return host({
+		font: font.font,
+		formatFont(span, patch, active) {
+			const view = live();
+			const before = view.state;
+			font.formatFont(span, patch, active);
+			// The visible selection never includes an end-of-cell marker. Keep
+			// its logical bounds when a formatting transaction maps that selection.
+			const { selection, doc } = view.state;
+			if (
+				selected?.selection === before.selection &&
+				selected.doc === before.doc &&
+				selection instanceof TextSelection &&
+				selection.eq(before.selection)
+			)
+				selected = { ...selected, selection, doc };
+		},
 		tables: () => story(live().state.doc).tables(),
 		name: () => core.shell.chrome?.fileName ?? core.pendingFileName ?? DEFAULT_FILE_NAME,
 		revision: () => core.view?.state.doc,
@@ -159,7 +180,7 @@ export function documentVbaHost(
 		},
 		bookmarks: () => story(live().state.doc).bookmarks(),
 		setBookmark: (name, { start, end }) => {
-			const view = writableBookmarks();
+			const view = writableMetadata();
 			if (bookmarkNameProblem(name)) throw new VbaHostError(5828);
 			const { doc } = view.state;
 			const { from, to } = story(doc).positions(start, end);
@@ -171,7 +192,7 @@ export function documentVbaHost(
 			if (doc === view.state.doc) throw new VbaHostError(4605);
 		},
 		deleteBookmark: (name) => {
-			const view = writableBookmarks();
+			const view = writableMetadata();
 			const { doc } = view.state;
 			if (!deleteBookmark(view, name) || doc === view.state.doc) throw new VbaHostError(4605);
 		},
@@ -180,7 +201,7 @@ export function documentVbaHost(
 			const view = core.view;
 			return view && !view.isDestroyed ? story(view.state.doc).text : '\r';
 		},
-		replaceText: ({ start, end }, value) => {
+		replaceText: ({ start, end }, value, typing) => {
 			const view = core.view;
 			if (
 				signal?.aborted ||
@@ -224,10 +245,18 @@ export function documentVbaHost(
 			if (selected !== replacement) {
 				requirePlainRange(core, doc, fromPos, toPos, replacement.includes('\r'));
 				if ((replacement.match(/[\r\v]/g)?.length ?? 0) > 4096) throw new VbaHostError(7);
+				const { selection, storedMarks } = view.state;
+				const useMarks =
+					typing &&
+					storedMarks &&
+					selection.empty &&
+					selection.from === fromPos &&
+					fromPos === toPos;
 				const tr = replaceTargets(view.state, [
 					{
 						from: fromPos,
 						to: toPos,
+						...(useMarks && { insertionMarks: storedMarks }),
 						parts: [{ kind: 'text', text: replacement }],
 					},
 				]);

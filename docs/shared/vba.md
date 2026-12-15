@@ -305,6 +305,13 @@ Numeric collection indexes start at one.
   backward searches and replacement. The host accepts `^p`, `^t` and `^^`. Each search
   handles up to one million characters and replace-all accepts up to 256 matches.
   Wildcards, formatting searches and interactive wrap prompts remain unsupported.
+- Use `Range.Font` or `Selection.Font` to read or set `Bold`, `Italic`, `Name` and
+  `Size`. Word reports `wdUndefined` for mixed switches and sizes and an empty
+  name for mixed families. `wdToggle` inverts the first character's setting and
+  applies it to the whole range. Sizes from 1 to 1638 points round down to the
+  next half point. Set `Selection.Font` at the active insertion point to format
+  the next `Selection.TypeText`. Only that insertion point can set typing properties.
+  The editor preserves the selection and supports Undo for range formatting.
 - Use `ActiveDocument.Tables(1).Cell(1, 2).Range.Text` for a Word table cell.
   Row and column indexes start at one. A cell's text ends in a carriage return
   and character 7. Together these count as one position in the main story.
@@ -579,6 +586,12 @@ read or edit supported shape text. Page and shape indexes start at zero.
 The Impress controller exposes the current slide and selected top-level shapes.
 Supply `currentPage`, `setCurrentPage`, `selectedShapes` and `selectShape` callbacks
 for view operations, with stable IDs if the editor rebuilds slide or shape objects.
+
+Writer text ranges, cursors and paragraphs expose `CharWeight`, `CharPosture`,
+`CharFontName` and `CharHeight`. Use `com.sun.star.awt.FontWeight.NORMAL` or
+`BOLD` and `com.sun.star.awt.FontSlant.NONE` or `ITALIC`. Mixed values read
+as `Empty`. Select text before setting properties and use sizes from 1 to 1638
+points in half-point increments so the editor can save the result.
 
 Writer supports literal searches within paragraphs through `createSearchDescriptor`,
 `findFirst`, `findNext` and `findAll`. To replace text use `createReplaceDescriptor`

@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+import { testVbaWorker } from '../vba/__fixtures__/worker';
+import { afterEach, expect, it } from 'vitest';
+import { undo } from 'prosemirror-history';
+import JSZip from 'jszip';
+import { loadDocx } from 'ooxml-core/docx';
+import { plainBasicModule, VbaHostObjects, VbaRunner } from 'ooxml-core/vba/run';
+import { buildBasicDocument } from '../../../core/vba/test-support/basic-package';
+import { registerDocxEditor } from './index';
+import type { EditorCore } from './editor-core';
+import { documentVbaHost } from './vba-host';
+
+registerDocxEditor();
+afterEach(() => document.body.replaceChildren());
+
+async function mount(writer = false) {
+	const editor = document.createElement('docx-editor');
+	document.body.append(editor);
+	const core = (editor as unknown as { core: EditorCore }).core;
+	if (writer) await editor.load(await buildBasicDocument(), 'Hello.odt');
+	else {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+		<w:body><w:p>
+		<w:r><w:rPr><w:b/><w:rFonts w:ascii="Georgia"/><w:sz w:val="28"/></w:rPr><w:t>ab</w:t></w:r>
+		<w:r><w:rPr><w:i/><w:rFonts w:ascii="Calibri"/><w:sz w:val="24"/></w:rPr><w:t>cd</w:t></w:r>
+		</w:p><w:sectPr/></w:body></w:document>`,
+		);
+		editor.setLoadedDocument(await loadDocx(await zip.generateAsync({ type: 'uint8array' })));
+	}
+	const run = async (body: string) => {
+		const objects = new VbaHostObjects();
+		const binding = documentVbaHost(core, undefined, writer ? 'writer' : 'word')(objects);
+		const lines: string[] = [];
+		const runner = new VbaRunner({
+			objects,
+			start: testVbaWorker,
+			debug: (line) => lines.push(line.trim()),
+		});
+		try {
+			const source = 'Sub Main()\n' + body + '\nEnd Sub';
+			const module = writer
+				? plainBasicModule('Test', source)
+				: { kind: 'standard' as const, name: 'Test', source };
+			expect((await runner.load({ ...binding, modules: [module] })).diagnostics).toEqual([]);
+			return { result: await runner.run('Test.Main'), lines };
+		} finally {
+			runner.dispose();
+		}
+	};
+	const view = core.view!;
+	const savedRuns = async () => {
+		const copy = await loadDocx(await editor.saveBytes());
+		const paragraph = copy.model.blocks[0]!;
+		if (!('runs' in paragraph)) throw new Error('Expected paragraph');
+		return paragraph.runs;
+	};
+	return { editor, view, run, savedRuns };
+}
+
+it('applies effective mixed-font changes on a live Word range and saves them without moving the caret', async () => {
+	const { editor, view, run, savedRuns } = await mount();
+	const before = view.state.selection;
+	const output = await run(`Dim r As Range, f As Font
+Set r = ActiveDocument.Content
+Set f = r.Font
+Debug.Print f.Bold = wdUndefined
+Debug.Print f.Italic = wdUndefined
+Debug.Print f.Size = wdUndefined
+Debug.Print f.Name = ""
+Debug.Print ActiveDocument.Range(2,2).Font.Bold
+f.Bold = wdToggle
+f.Italic = wdToggle
+f.Name = "Tahoma"
+f.Size = 13.86
+Debug.Print r.Font.Bold
+Debug.Print r.Font.Italic
+Debug.Print r.Font.Name
+Debug.Print r.Font.Size`);
+	expect(output).toMatchObject({
+		result: { ok: true },
+		lines: ['True', 'True', 'True', 'True', '0', '0', '-1', 'Tahoma', '13.5'],
+	});
+	expect(view.state.selection.eq(before)).toBe(true);
+	expect(editor.dirty).toBe(true);
+	const runs = await savedRuns();
+	expect(runs.map((r) => r.text).join('')).toBe('abcd');
+	for (const piece of runs)
+		expect(piece).toMatchObject({
+			bold: false,
+			italic: true,
+			fontFamily: 'Tahoma',
+			fontSize: 13.5,
+		});
+});
+
+it('limits a patch to the selected text and makes it a single undoable edit', async () => {
+	const { view, run } = await mount();
+	const initial = view.state.doc;
+	expect(
+		await run(`ActiveDocument.Range(1,3).Select
+Selection.Font.Bold = True
+Debug.Print Selection.Text
+Debug.Print Selection.Font.Bold
+Debug.Print ActiveDocument.Range(3,4).Font.Bold`),
+	).toMatchObject({ result: { ok: true }, lines: ['bc', '-1', '0'] });
+	expect(view.state.doc.eq(initial)).toBe(false);
+	expect(undo(view.state, view.dispatch)).toBe(true);
+	expect(view.state.doc.eq(initial)).toBe(true);
+});
+
+it('uses formatting on a visible insertion point when typing, without modifying existing text', async () => {
+	const { run, savedRuns } = await mount();
+	expect(
+		await run(`Selection.SetRange 0,0
+Selection.Font.Name = "Tahoma"
+Selection.Font.Size = 16
+Selection.Font.Italic = True
+Debug.Print Selection.Font.Size
+Selection.TypeText "New"
+Debug.Print Selection.Start`),
+	).toMatchObject({ result: { ok: true }, lines: ['16', '3'] });
+	expect(await savedRuns()).toMatchObject([
+		{ text: 'New', italic: true, fontFamily: 'Tahoma', fontSize: 16 },
+		{ text: 'ab', bold: true, fontFamily: 'Georgia', fontSize: 14 },
+		{ text: 'cd', italic: true, fontFamily: 'Calibri', fontSize: 12 },
+	]);
+});
+
+it('formats existing Writer text through the live cursor and persists it in a DOCX copy', async () => {
+	const { run, savedRuns } = await mount(true);
+	expect(
+		await run(`Dim c As Object
+c = ThisComponent.Text.createTextCursor()
+If Not c.goRight(3, True) Then Exit Sub
+c.CharWeight = com.sun.star.awt.FontWeight.BOLD
+c.CharPosture = com.sun.star.awt.FontSlant.ITALIC
+c.CharFontName = "Georgia"
+c.CharHeight = 14.5
+Debug.Print c.CharWeight
+Debug.Print c.CharPosture
+Debug.Print c.CharFontName
+Debug.Print c.CharHeight
+Debug.Print c.String`),
+	).toMatchObject({ result: { ok: true }, lines: ['150', '2', 'Georgia', '14.5', 'Hel'] });
+	expect(await savedRuns()).toMatchObject([
+		{ text: 'Hel', bold: true, italic: true, fontFamily: 'Georgia', fontSize: 14.5 },
+		{ text: 'lo' },
+	]);
+});
+
+it('rejects detached insertion formatting and read-only changes before dispatch', async () => {
+	const { editor, view, run } = await mount();
+	const initial = view.state.doc;
+	expect((await run('ActiveDocument.Range(1,1).Font.Bold = True')).result).toMatchObject({
+		ok: false,
+		error: { number: 4605 },
+	});
+	editor.readOnly = true;
+	expect((await run('ActiveDocument.Content.Font.Size = 16')).result).toMatchObject({
+		ok: false,
+		error: { number: 70 },
+	});
+	expect(view.state.doc).toBe(initial);
+});

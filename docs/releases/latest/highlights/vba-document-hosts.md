@@ -26,6 +26,9 @@ macro. For example, `Range("A1:C1").Font.Bold = True` makes a heading row bold.
 
 Word and Writer macros can read and edit cells in simple rectangular tables.
 In Word, replacing a selected cell's text preserves its end mark and supports undo.
+Use a macro to set the font, size, bold or italic on a passage in Word or Writer.
+At the insertion point in Word, set `Selection.Font.Bold = True` before
+`Selection.TypeText` to type a bold heading.
 Word macros can find and replace text in a range or selection. Writer macros can
 move through paragraphs and find and replace words. Applications
 embedding the macro runner can supply modal or modeless forms or run selected VBA-compatible

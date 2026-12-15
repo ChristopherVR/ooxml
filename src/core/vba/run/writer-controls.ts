@@ -1,6 +1,7 @@
 import { VbaHostError, type VbaHostObjects } from './host-objects';
 import { officeIndex, officeLong, officeReadClass } from './office';
 import type { VbaWireObject, VbaWireValue } from './wire';
+import { fontSlant, fontWeight } from './word-font';
 
 // com.sun.star.text.ControlCharacter numeric values, in SDK order.
 const controls = [
@@ -21,16 +22,25 @@ export function writerControl(value?: VbaWireValue): string {
 export function writerConstants(objects: VbaHostObjects): VbaWireObject {
 	const names = controls.map(([name]) => name);
 	officeReadClass(objects, 'WriterControls', names);
-	let child = objects.add('WriterControls', {
+	const control = objects.add('WriterControls', {
 		get(member) {
 			return officeLong(controls.findIndex(([name]) => name === member));
 		},
 	});
-	for (const name of ['ControlCharacter', 'text', 'star', 'sun']) {
-		const value = child;
+	const group = (name: string, fields: Record<string, VbaWireObject | number>) => {
 		const kind = 'WriterNamespace' + name;
-		officeReadClass(objects, kind, [name]);
-		child = objects.add(kind, { get: () => value });
-	}
-	return child;
+		officeReadClass(objects, kind, Object.keys(fields));
+		return objects.add(kind, {
+			get(member) {
+				const value = fields[member]!;
+				return typeof value === 'number' ? officeLong(value) : value;
+			},
+		});
+	};
+	const awt = group('awt', {
+		FontWeight: group('FontWeight', fontWeight),
+		FontSlant: group('FontSlant', fontSlant),
+	});
+	const text = group('text', { ControlCharacter: control });
+	return group('com', { sun: group('sun', { star: group('star', { text, awt }) }) });
 }

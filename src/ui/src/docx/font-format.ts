@@ -155,12 +155,13 @@ interface Piece {
 }
 
 /** Each text piece the selection covers (the caret's own when collapsed). */
-function piecesOf(state: EditorState): Piece[] {
-	const { selection, doc } = state;
+function piecesOf(state: EditorState, selection = state.selection): Piece[] {
+	const { doc } = state;
 	const pieces: Piece[] = [];
 	const { $from } = selection;
 	if (selection.empty) {
-		const marks = state.storedMarks ?? $from.marks();
+		const marks =
+			selection === state.selection ? (state.storedMarks ?? $from.marks()) : $from.marks();
 		return [{ node: schema.text('x', marks), parent: $from.parent, pos: $from.pos }];
 	}
 	for (const { $from: start, $to } of selection.ranges)
@@ -174,13 +175,15 @@ function piecesOf(state: EditorState): Piece[] {
 }
 
 /** The format of each text piece the selection covers (the caret's own when collapsed). */
-function formatsOf(state: EditorState): FontFormat[] {
-	return piecesOf(state).map(({ node, parent, pos }) => formatOf(state, node, parent, pos));
+function formatsOf(state: EditorState, selection = state.selection): FontFormat[] {
+	return piecesOf(state, selection).map(({ node, parent, pos }) =>
+		formatOf(state, node, parent, pos),
+	);
 }
 
 /** The selection's font format (or the caret's), with `null` where the selection mixes values. */
-export function readFontFormat(state: EditorState): FontFormatState {
-	const formats = formatsOf(state);
+export function readFontFormat(state: EditorState, selection = state.selection): FontFormatState {
+	const formats = formatsOf(state, selection);
 	const result = {} as Record<string, unknown>;
 	for (const field of FIELDS) {
 		const first = formats[0]?.[field];
