@@ -318,13 +318,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       one change per affected sheet. Additional event types, wider object model coverage
       and native comparisons remain open
       ([VBA](../shared/vba.md)).
-- [ ] **P2** Hosts can supply UserForm controls to the runner for modeless forms
-      and opt in to one modal form at a time.
-      Importing embedded designs, editor rendering and a designer remain open.
+- [ ] **P2** Editors open embedded UserForms with labels, text boxes, check boxes and
+      command buttons. Hosts support modeless forms and one modal form at a time.
+      Additional controls, nested frames and a designer remain open.
 - [ ] **P2** Hosts can load selected VBA-compatible Basic modules across local libraries
       from ODS, ODT or ODP and run Calc, Writer and Impress operations. ODS export can copy selected
-      plaintext modules. Wider Basic and UNO support, dialog and event preservation and editor
-      integration remain open.
+      plaintext modules. The spreadsheet and text editors support explicit module selection,
+      read-only source previews and separate consent for each selection. Wider Basic and UNO
+      support, dialog and event preservation and presentation editor integration remain open.
 - [ ] **P2** VBA `Declare` (DLL calls), `Shell`, file and registry statements (`Open`, `Kill`,
       `SaveSetting`), `CreateObject` of COM classes other than `Scripting.Dictionary` and
       `VBScript.RegExp`, and the network are refused in the sandbox (errors 445 and 429) by

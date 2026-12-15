@@ -1,4 +1,9 @@
-import type { ReadVbaProjectOptions, VbaProjectModel, VbaProjectRead } from 'ooxml-core/vba';
+import type {
+	BasicDocumentKind,
+	ReadVbaProjectOptions,
+	VbaProjectModel,
+	VbaProjectRead,
+} from 'ooxml-core/vba';
 import type { VbaWorksheetEvent } from 'ooxml-core/vba/run';
 import { VBA_PRODUCT_COMMAND, type VbaProductCommand } from './commands';
 import type { VbaDocumentSession, VbaDocumentSessionOptions } from './session';
@@ -8,6 +13,7 @@ export { VBA_PRODUCT_COMMAND, requestVbaCommand, type VbaProductCommand } from '
 type Source = (
 	| {
 			readonly bytes: () => Promise<Uint8Array | ArrayBuffer> | Uint8Array | ArrayBuffer;
+			readonly basic?: BasicDocumentKind;
 	  }
 	| {
 			readonly read: () => Promise<VbaProjectRead>;
@@ -112,6 +118,7 @@ export class ProductVba {
 				if (source?.suspicious) session.block();
 				else if (draft) await session.loadResult(async () => ({ status: 'ok', project: draft }));
 				else if (source && 'read' in source) await session.loadResult(source.read);
+				else if (source?.basic) session.bindBasic(source.basic, source.bytes);
 				else if (source) {
 					const bytes = await source.bytes();
 					if (generation === this.#generation) await session.load(bytes, source.options);
@@ -157,6 +164,8 @@ export class ProductVba {
 	async open(command: VbaProductCommand): Promise<void> {
 		const session = await this.#ensure();
 		if (!session || session !== this.#active || !this.enabled) return;
+		if (this.#source && 'basic' in this.#source && this.#source.basic && command !== 'security')
+			return session.chooseBasic(command);
 		if (command === 'macros') session.openMacros();
 		else if (command === 'editor') session.openEditor();
 		else session.macroSecurity();

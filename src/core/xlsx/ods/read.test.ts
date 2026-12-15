@@ -337,6 +337,22 @@ describe('hostile input', () => {
 		expect(book.warnings.join(' ')).toContain('cell limit');
 	}, 60_000);
 
+	it('distinguishes a Basic catalog from scripts without opening any modules', async () => {
+		const JSZip = (await import('jszip')).default;
+		const zip = await JSZip.loadAsync(await odsPackage({ body: table('') }));
+		const read = async () => loadOds(await zip.generateAsync({ type: 'uint8array' }));
+		zip.file('Dialogs/dialog-lc.xml', 'unused');
+		zip.file('Scripts/Example.xml', 'unused');
+		const scriptOnly = await read();
+		expect(scriptOnly.requiresMacroCopy).toBe(true);
+		expect(scriptOnly.hasBasicCatalog).toBeUndefined();
+		zip.file('Basic/script-lc.xml', 'not validated by ordinary load');
+		const catalog = await read();
+		expect(catalog.hasBasicCatalog).toBe(true);
+		expect(catalog.requiresMacroCopy).toBe(true);
+		expect(catalog.warnings.join(' ')).toContain('omit macros');
+	});
+
 	it('refuses a DOCTYPE or entity declaration', async () => {
 		const bytes = await odsPackage({ body: table('') });
 		const JSZip = (await import('jszip')).default;

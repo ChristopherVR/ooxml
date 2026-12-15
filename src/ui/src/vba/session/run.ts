@@ -7,6 +7,7 @@ import {
 	VbaHostObjects,
 	VbaRunner,
 	type VbaLoadResult,
+	type BasicVbaProject,
 	type VbaOfficeHost,
 	type VbaOfficeBindings,
 	type VbaWorksheetEvent,
@@ -32,7 +33,10 @@ export interface VbaRunBridgeOptions {
 	readonly runForm?: RunFormAction;
 	readonly start?: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
 	readonly limits?: Partial<VbaRunLimits>;
-	readonly officeHost?: (signal: AbortSignal) => VbaOfficeHost | Promise<VbaOfficeHost>;
+	readonly officeHost?: (
+		signal: AbortSignal,
+		basic?: boolean,
+	) => VbaOfficeHost | Promise<VbaOfficeHost>;
 }
 
 /** One runner for one document's session, loading the project again whenever it changed. */
@@ -89,26 +93,32 @@ export class VbaRunBridge {
 	}
 
 	/** Loads the project when it changed since the last load; returns the load's diagnostics. */
-	async load(project: VbaProjectModel, revision: number): Promise<VbaLoadResult | null> {
+	async load(
+		project: VbaProjectModel | BasicVbaProject,
+		revision: number,
+	): Promise<VbaLoadResult | null> {
 		if (revision === this.#loadedRevision && this.#loaded && this.#runner?.isLoaded(this.#loaded))
 			return null;
 		this.dispose();
 		const runner = this.#ensure();
 		const objects = this.#objects!;
 		this.#lifetime = new AbortController();
-		const host = await this.#options.officeHost?.(this.#lifetime.signal);
+		const basic = !('host' in project);
+		const host = await this.#options.officeHost?.(this.#lifetime.signal, basic);
 		if (this.#runner !== runner) return null;
 		const office = host?.(objects);
 		const documentObjects: { module: string; object: VbaWireObject }[] = [];
 		const modules = project.runnableModules();
-		const forms = projectForms(
-			project,
-			modules,
-			objects,
-			this.#options.dialogHost(),
-			this.#options.locale,
-			this.#options.runForm,
-		);
+		const forms = basic
+			? new Map<string, VbaUserFormBinding>()
+			: projectForms(
+					project,
+					modules,
+					objects,
+					this.#options.dialogHost(),
+					this.#options.locale,
+					this.#options.runForm,
+				);
 		this.#forms = forms;
 		for (const form of forms.values()) documentObjects.push(form.documentObject);
 		for (const module of modules) {
@@ -125,7 +135,11 @@ export class VbaRunBridge {
 			...(office && { globals: office.globals }),
 			...(office?.constants && { constants: office.constants }),
 			...(office?.globalObject && { globalObject: office.globalObject }),
-			projectName: project.name,
+			...(basic
+				? project.projectName
+					? { projectName: project.projectName }
+					: {}
+				: { projectName: project.name }),
 		});
 		if (this.#runner === runner) {
 			for (const form of forms.values()) {
@@ -138,7 +152,7 @@ export class VbaRunBridge {
 			}
 			this.#loadedRevision = revision;
 			this.#loaded = loaded;
-			this.#worksheetEvents = office?.worksheetEvents;
+			this.#worksheetEvents = basic ? undefined : office?.worksheetEvents;
 		}
 		return loaded;
 	}

@@ -82,6 +82,16 @@ export const vbaStringsJa: VbaUiStrings = {
 	kindClass: 'クラス モジュール',
 	kindDocument: 'ドキュメント',
 	kindForm: 'ユーザー フォーム',
+	basicTitle: 'Basic モジュールの選択',
+	basicIntro:
+		'補助モジュールを含め、このドキュメントに必要なモジュールを選択してください。マクロを有効にする前にコードを確認できます。',
+	basicNext: '続行',
+	basicEmpty: 'このドキュメントに対応する Basic モジュールがありません。',
+	basicUnavailable:
+		'選択した Basic モジュールを開けませんでした。名前が重複しないローカルモジュールのみを選択してください。',
+	basicReadOnly:
+		'インポートした Basic コードは読み取り専用です。ドキュメントを変更しても元のマクロは変更されません。',
+	basicTrust: '選択したモジュール（{modules}）を信頼できる場合にのみ有効にしてください。',
 	findWhat: '検索する文字列:',
 	replaceWith: '置換後の文字列:',
 	findNext: '次を検索',

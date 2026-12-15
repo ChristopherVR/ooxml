@@ -194,8 +194,9 @@ export async function loadOds(
 	const names = Object.keys(zip.files);
 	if (names.some((name) => /^(?:Basic|Scripts|Dialogs)\//i.test(name))) {
 		workbook.requiresMacroCopy = true;
+		if (zip.file('Basic/script-lc.xml')) workbook.hasBasicCatalog = true;
 		workbook.warnings.push(
-			'Macros and dialog libraries are not imported. Keep the original spreadsheet.',
+			'Ordinary copies omit macros and dialog libraries. Keep the original spreadsheet.',
 		);
 	}
 	if (names.some((name) => /^META-INF\/[^/]*signatures\.xml$/i.test(name)))

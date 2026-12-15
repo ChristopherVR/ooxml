@@ -3,7 +3,7 @@
  * editor's project, built from the project model and the session's state. Pure functions.
  */
 import type { VbaHostProduct, VbaProjectModel } from 'ooxml-core/vba';
-import type { VbaRunDiagnostic } from 'ooxml-core/vba/run';
+import type { BasicVbaProject, VbaRunDiagnostic } from 'ooxml-core/vba/run';
 import type { VbaTranslate, VbaUiStringKey } from '../strings/index';
 import type {
 	VbaDiagnosticEntry,
@@ -34,7 +34,7 @@ const DOCUMENT_GROUP: Readonly<Record<VbaHostProduct, VbaUiStringKey>> = {
 
 /** The Macros dialog's model. */
 export function macrosModel(
-	project: VbaProjectModel | null,
+	project: VbaProjectModel | BasicVbaProject | null,
 	ability: VbaSessionAbility,
 	documentName: string,
 ): VbaMacrosModel {
@@ -52,8 +52,8 @@ export function macrosModel(
 		scope: 'document',
 		canRun: ability.canRun,
 		canEdit: ability.canEdit,
-		hasOptions: Boolean(project),
-		hasShortcuts: project?.host === 'excel',
+		hasOptions: !!project && 'host' in project,
+		hasShortcuts: !!project && 'host' in project && project.host === 'excel',
 		...(ability.runReason ? { disabledReason: ability.runReason } : {}),
 		...(ability.editReason ? { editDisabledReason: ability.editReason } : {}),
 	};
@@ -63,7 +63,10 @@ export function macrosModel(
 export const headerLines = (header: string): number => header.match(/\r\n|\r|\n/g)?.length ?? 0;
 
 /** The procedure box entries of a module. */
-function proceduresOf(project: VbaProjectModel, module: string): VbaProcedureEntry[] {
+function proceduresOf(
+	project: VbaProjectModel | BasicVbaProject,
+	module: string,
+): VbaProcedureEntry[] {
 	return project.procedures(module).map((procedure) => ({
 		name: procedure.name,
 		line: procedure.line,
@@ -93,7 +96,7 @@ export function editorDiagnostics(
 
 /** The editor's project. A locked project lists nothing; without the right to edit it is read-only. */
 export function editorProject(
-	project: VbaProjectModel | null,
+	project: VbaProjectModel | BasicVbaProject | null,
 	product: VbaHostProduct,
 	ability: VbaSessionAbility,
 	documentName: string,
@@ -114,7 +117,7 @@ export function editorProject(
 			modules: [],
 			...(ability.canEdit ? {} : { readOnly: true, readOnlyReason: ability.editReason ?? '' }),
 		};
-	if (project.locked)
+	if ('locked' in project && project.locked)
 		return { name: project.name, document: documentName, groups, modules: [], locked: true };
 	return {
 		name: project.name,

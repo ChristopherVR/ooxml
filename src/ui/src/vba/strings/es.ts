@@ -83,6 +83,16 @@ export const vbaStringsEs: VbaUiStrings = {
 	kindClass: 'Módulo de clase',
 	kindDocument: 'Documento',
 	kindForm: 'UserForm',
+	basicTitle: 'Elegir módulos de Basic',
+	basicIntro:
+		'Seleccione los módulos que necesita el documento, incluidos los auxiliares. Puede revisar el código antes de habilitar las macros.',
+	basicNext: 'Continuar',
+	basicEmpty: 'No se encontraron módulos de Basic compatibles en este documento.',
+	basicUnavailable:
+		'No se pudieron abrir los módulos de Basic seleccionados. Seleccione solo módulos locales con nombres únicos.',
+	basicReadOnly:
+		'El código de Basic importado es de solo lectura. Los cambios en el documento no modifican las macros originales.',
+	basicTrust: 'Habilite las macros solo si confía en los módulos seleccionados ({modules}).',
 	findWhat: 'Buscar:',
 	replaceWith: 'Reemplazar con:',
 	findNext: 'Buscar siguiente',

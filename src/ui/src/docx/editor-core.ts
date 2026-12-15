@@ -290,8 +290,8 @@ export class EditorCore {
 							this.shell.chrome?.fileName ?? this.pendingFileName ?? DEFAULT_FILE_NAME,
 						locale: () => this.locale,
 						readOnly: () => this.readOnly || this.collab.active,
-						officeHost: async (signal) =>
-							(await import('./vba-host')).documentVbaHost(this, signal),
+						officeHost: async (signal, basic) =>
+							(await import('./vba-host')).documentVbaHost(this, signal, basic ? 'writer' : 'word'),
 						onChange: () => this.notifyChange(),
 						onNotice: (message) => {
 							void alertDialog({ host: element, title: 'Microsoft Word', message });

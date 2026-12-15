@@ -77,3 +77,46 @@ End Sub`,
 		base,
 	);
 }
+
+/** A packaged Writer document with a plain Basic cursor edit, a second
+ * VBA-compatible entry point and no automatic event bindings. */
+export async function buildBasicDocument(): Promise<Uint8Array> {
+	const zip = new JSZip();
+	const mime = 'application/vnd.oasis.opendocument.text';
+	zip.file('mimetype', mime, { compression: 'STORE' });
+	zip.file(
+		'content.xml',
+		`<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3">
+<office:body><office:text><text:p>Hello</text:p></office:text></office:body>
+</office:document-content>`,
+	);
+	zip.file(
+		'META-INF/manifest.xml',
+		`<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">
+<manifest:file-entry manifest:full-path="/" manifest:media-type="${mime}"/>
+<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+</manifest:manifest>`,
+	);
+	return buildBasicPackage(
+		'text',
+		{
+			Standard: {
+				Entry: `REM  *****  BASIC  *****
+Public Sub Greet()
+Dim body As Object, cursor As Object
+body = ThisComponent.Text
+cursor = body.createTextCursor()
+cursor.gotoEnd False
+body.insertString cursor, " Writer", False
+End Sub`,
+			},
+			Reports: {
+				Helpers: `Option VBASupport 1
+Public Sub ReplaceGreeting()
+ThisComponent.Text.String = "Hello VBA"
+End Sub`,
+			},
+		},
+		await zip.generateAsync({ type: 'uint8array' }),
+	);
+}

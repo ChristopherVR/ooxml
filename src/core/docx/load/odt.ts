@@ -25,14 +25,18 @@ type InlineFormatting = Omit<TextRun, 'text'>;
 
 export async function loadOdt(bytes: Uint8Array, limits?: DocxLoadLimits): Promise<LoadedDocument> {
 	const { zip: zipLimits, maxDocumentPartBytes } = resolveDocxLimits(limits);
-	const zip = await openZip(bytes, {
+	// Keep the bytes validated below independent of a mutable caller buffer.
+	if (bytes.byteLength > zipLimits.maxInputBytes)
+		throw new Error('OpenDocument Text package exceeds the compressed input limit.');
+	const source = new Uint8Array(bytes);
+	const zip = await openZip(source, {
 		...zipLimits,
 		label: 'OpenDocument Text',
 		caseSensitiveNames: true,
 	});
 	const mime = zip.file('mimetype');
-	if (!mime || declaredEntrySize(mime) > 64 || !isOdfTextMime(await mime.async('string')))
-		throw new Error('Invalid OpenDocument Text mimetype.');
+	const type = mime && declaredEntrySize(mime) <= 64 ? await mime.async('string') : '';
+	if (!isOdfTextMime(type)) throw new Error('Invalid OpenDocument Text mimetype.');
 	async function xml(path: string, rootName: string): Promise<Element | undefined> {
 		const part = zip.file(path);
 		if (!part) return;
@@ -43,12 +47,30 @@ export async function loadOdt(bytes: Uint8Array, limits?: DocxLoadLimits): Promi
 	const content = await xml('content.xml', 'document-content');
 	if (!content) throw new Error('OpenDocument Text package is missing content.xml.');
 	const styles = await xml('styles.xml', 'document-styles');
-	return loadOdf(
+	const loaded = await loadOdf(
 		content,
 		styles ? [styles, content] : [content],
 		new OdfAssets(zipLimits.maxEntryBytes, zip),
 		zipLimits,
 	);
+	if (!zip.file('Basic/script-lc.xml')) return loaded;
+	// Inspect only the catalog and local library names. A problem in
+	// optional macro metadata must not prevent opening the text.
+	try {
+		const { listBasicLibraries } = await import('../../vba/basic-library');
+		if ((await listBasicLibraries(zip, type)).length) {
+			loaded.model.warnings.push(
+				'Saving as DOCX omits the original Basic modules. Keep the OpenDocument file.',
+			);
+			loaded.requiresMacroCopy = true;
+			loaded.basicSource = () => source.slice();
+		}
+	} catch {
+		loaded.model.warnings.push(
+			'Basic libraries could not be opened and will be omitted from the DOCX copy.',
+		);
+	}
+	return loaded;
 }
 
 export async function loadFlatOdt(

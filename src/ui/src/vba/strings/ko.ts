@@ -80,6 +80,16 @@ export const vbaStringsKo: VbaUiStrings = {
 	kindClass: '클래스 모듈',
 	kindDocument: '문서',
 	kindForm: '사용자 정의 폼',
+	basicTitle: 'Basic 모듈 선택',
+	basicIntro:
+		'보조 모듈을 포함하여 문서에 필요한 모듈을 선택하세요. 매크로를 사용하기 전에 코드를 확인할 수 있습니다.',
+	basicNext: '계속',
+	basicEmpty: '이 문서에 지원되는 Basic 모듈이 없습니다.',
+	basicUnavailable:
+		'선택한 Basic 모듈을 열 수 없습니다. 이름이 중복되지 않는 로컬 모듈만 선택하세요.',
+	basicReadOnly:
+		'가져온 Basic 코드는 읽기 전용입니다. 문서를 변경해도 원본 매크로는 바뀌지 않습니다.',
+	basicTrust: '선택한 모듈({modules})을 신뢰하는 경우에만 사용하세요.',
 	findWhat: '찾을 내용:',
 	replaceWith: '바꿀 내용:',
 	findNext: '다음 찾기',

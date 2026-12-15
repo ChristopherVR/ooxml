@@ -611,7 +611,9 @@ export class DocxEditorElement extends DocxEditorApi {
 	private replaceDocument(model: DocumentModel, session?: LoadedDocument, bumpGeneration = true) {
 		const { core } = this;
 		this.passwordPrompt?.abort();
-		core.vba.document();
+		core.vba.document(
+			session?.basicSource ? { basic: 'text', bytes: session.basicSource } : undefined,
+		);
 		core.mailings?.disconnect();
 		delete core.mailings;
 		this.removeAttribute('data-highlight-merge-fields');

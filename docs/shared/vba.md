@@ -372,9 +372,21 @@ caller's statement limits and wall deadline. Cancelling the run dismisses the fo
 
 ### LibreOffice Calc, Writer and Impress modules
 
-Applications can explicitly select a plaintext Basic module from an ODS, ODT or ODP file and
-run its VBA-compatible source through the same worker. Ordinary `loadOds` still imports the
-spreadsheet data only. Reading source confers no trust. Ask for consent for the open document
+In the spreadsheet and text editors, open an ODS or ODT file with a local Basic library.
+Press **Alt+F8** for the macro list or **Alt+F11** to review the source. Choose each module
+you need, including any modules it calls, then select **Continue**. The first selection
+starts empty. You can inspect the selected code before enabling it.
+
+Only enable modules you trust. Enabling them does not run an opening macro. Choose a
+procedure and select **Run** to start it in the sandbox. Changing the selection or opening
+another document clears consent and stops the previous worker. The source is read-only.
+Keep the original OpenDocument file. Ordinary spreadsheet copies and the Writer document's
+DOCX export omit the Basic libraries.
+
+Applications can also select plaintext Basic modules from ODS, ODT or ODP files and run
+supported source through the same worker. Ordinary `loadOds` imports spreadsheet data and
+reports the presence of a Basic catalog in `hasBasicCatalog`. It leaves library validation and
+module selection to the caller. Ask for consent for the selected source in the open document
 before running a procedure.
 
 ```ts
@@ -479,7 +491,7 @@ by name or position (column first, then row), single-cell `Value` and `String`, 
 [DataArray](https://api.libreoffice.org/docs/idl/ref/interfacecom_1_1sun_1_1star_1_1sheet_1_1XCellRangeData.html)
 as an array of rows. A write must match the entire rectangle. The workbook port handles edits,
 protection and undo. This API does not run document events, load external services or provide a
-general Basic or UNO runtime. It is separate from the VBA editor.
+general Basic or UNO runtime.
 
 ### Saving selected Calc modules
 

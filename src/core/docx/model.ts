@@ -401,6 +401,9 @@ export interface LoadedDocument {
 	vba?: VbaDescriptor;
 	/** The bytes of the VBA project as loaded, if there is one (never parsed or run). */
 	vbaProject?(): Promise<Uint8Array | undefined>;
+	/** Local ODT/OTT package for explicit, read-only Basic module selection.
+	 * Never embedded in the converted DOCX or its serializable document model. */
+	basicSource?(): Uint8Array;
 	/** Original OOXML projection for imports whose default save format is binary. */
 	convertedVbaPackage?(): Uint8Array;
 	/** A conversion cannot carry every macro binding or signature. Keep the source. */

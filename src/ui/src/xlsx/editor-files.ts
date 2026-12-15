@@ -161,6 +161,17 @@ export async function loadInto(
 			deferCalculation,
 			password !== undefined,
 		);
+		if (
+			workbook.format === 'ods' &&
+			workbook.hasBasicCatalog &&
+			!workbook.vba &&
+			core.workbook === workbook
+		) {
+			// The caller can reuse its buffer once load returns. Bind the picker
+			// only to this file's snapshot, never to a later active workbook.
+			const snapshot = Uint8Array.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+			core.vba.document({ basic: 'spreadsheet', bytes: () => snapshot });
+		}
 		if (calculationStopped || stoppedOnPage)
 			core.shell?.toast(
 				core.ctx.t(

@@ -11,6 +11,7 @@ import {
 	type VbaDocumentModule,
 	type VbaProjectModel,
 	type VbaProjectRead,
+	type BasicDocumentKind,
 	type VbaWorksheetModule,
 } from 'ooxml-core/vba';
 import type {
@@ -36,6 +37,7 @@ import {
 import { appendSub, removeSub } from './edits';
 import { openActions, trustModelOf } from './policy';
 import { VbaRunBridge } from './run';
+import { BasicSelection, type BasicBytes } from './basic';
 import {
 	editorDiagnostics,
 	editorProject,
@@ -72,7 +74,10 @@ export interface VbaDocumentSessionOptions {
 		procedures: readonly string[],
 	) => (() => void) | undefined;
 	readonly startWorker?: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
-	readonly officeHost?: (signal: AbortSignal) => VbaOfficeHost | Promise<VbaOfficeHost>;
+	readonly officeHost?: (
+		signal: AbortSignal,
+		basic?: boolean,
+	) => VbaOfficeHost | Promise<VbaOfficeHost>;
 }
 
 /** Owns VBA edits and consent for exactly one open document. */
@@ -81,6 +86,7 @@ export class VbaDocumentSession {
 	readonly #events = new AbortController();
 	#read: VbaProjectRead = { status: 'none' };
 	#enabled = false;
+	#basic: BasicSelection | undefined;
 	#disposed = false;
 	#busy = false;
 	#idle: Promise<void> = Promise.resolve();
@@ -127,6 +133,8 @@ export class VbaDocumentSession {
 	}
 
 	async loadResult(readProject: () => Promise<VbaProjectRead>): Promise<void> {
+		this.#basic?.dispose();
+		this.#basic = undefined;
 		this.#opening = true;
 		this.#enabled = false;
 		this.#allowMacroSave = false;
@@ -155,6 +163,49 @@ export class VbaDocumentSession {
 
 	get #project(): VbaProjectModel | null {
 		return this.#read.status === 'ok' ? this.#read.project : null;
+	}
+
+	get #runnable() {
+		return this.#basic?.project ?? this.#project;
+	}
+
+	/** ProductVba creates a fresh session for an imported OpenDocument. */
+	bindBasic(kind: BasicDocumentKind, source: BasicBytes) {
+		if (this.#disposed || this.#opening || this.#read.status !== 'none' || this.#basic) return;
+		const expected = kind === 'spreadsheet' ? 'excel' : kind === 'text' ? 'word' : 'powerpoint';
+		if (this.options.product !== expected) return this.block();
+		this.#basic = new BasicSelection(kind, source);
+	}
+
+	async chooseBasic(command: 'macros' | 'editor') {
+		const basic = this.#basic;
+		if (!basic || this.#busy || this.#disposed) return;
+		const locale = this.options.locale();
+		await basic.open(
+			this.options.dialogs,
+			locale,
+			vbaUiStrings(locale),
+			(text) => this.options.onNotice(text),
+			(project) => {
+				if (this.#basic !== basic || this.#busy || this.#disposed) return;
+				const current = basic.project;
+				if (
+					!current ||
+					current.modules().length !== project.modules().length ||
+					project.modules().some((m) => current.module(m.name)?.library !== m.library)
+				) {
+					this.#runner.dispose();
+					this.#enabled = false;
+					this.#revision++;
+					this.#clearTrust();
+					this.#diagnostics = new Map();
+					basic.project = project;
+					this.#showTrust();
+				}
+				if (command === 'editor') this.openEditor(project.modules()[0]?.name);
+				else this.openMacros();
+			},
+		);
 	}
 
 	get hasProjectChanges(): boolean {
@@ -222,6 +273,8 @@ export class VbaDocumentSession {
 	/** The format loader rejected the project's package relationships. */
 	block(): void {
 		this.#enabled = false;
+		this.#basic?.dispose();
+		this.#basic = undefined;
 		this.#runner.dispose();
 		this.#read = { status: 'untrusted', suspicion: [], message: this.#t('projectUntrusted') };
 		this.#showTrust();
@@ -234,6 +287,13 @@ export class VbaDocumentSession {
 
 	get #ability(): VbaSessionAbility {
 		const project = this.#project;
+		if (this.#basic)
+			return {
+				canEdit: false,
+				editReason: this.#t('basicReadOnly'),
+				canRun: !!this.#basic.project && this.#enabled && !this.#busy,
+				...(!this.#enabled ? { runReason: this.#t('enableToRun') } : {}),
+			};
 		const denied =
 			this.#read.status === 'untrusted'
 				? this.#t('projectUntrusted')
@@ -275,7 +335,19 @@ export class VbaDocumentSession {
 
 	#showTrustIn(host: HTMLElement): OfficeUiVbaTrustBar | undefined {
 		if (this.#enabled) return;
-		const model = trustModelOf(this.#read, this.options.product, this.#t);
+		const selection = this.#basic?.project;
+		const model = selection
+			? {
+					kind: 'disabled' as const,
+					autoExec: [],
+					message: this.#t('basicTrust', {
+						modules: selection
+							.modules()
+							.map((m) => m.library + '.' + m.name)
+							.join(', '),
+					}),
+				}
+			: trustModelOf(this.#read, this.options.product, this.#t);
 		if (!model) return;
 		const bar = this.#trustBars.get(host) ?? this.#createTrustBar(host);
 		this.#trustBars.set(host, bar);
@@ -300,7 +372,7 @@ export class VbaDocumentSession {
 			() => {
 				const project = this.#project;
 				if (
-					!project ||
+					(!project && !this.#basic?.project) ||
 					this.#enabled ||
 					this.#disposed ||
 					!bar.isConnected ||
@@ -313,6 +385,7 @@ export class VbaDocumentSession {
 				this.#clearTrust();
 				this.refresh();
 				restoreFocus();
+				if (!project) return;
 				const actions = openActions(this.options.product, project);
 				if (!actions.length) return;
 				void this.#execute(async () => {
@@ -500,7 +573,7 @@ export class VbaDocumentSession {
 		on<{ module: string; procedure: string | null }>(
 			VBA_EDITOR_EVENTS.run,
 			({ module, procedure }) => {
-				if (!this.#enabled && this.#project) {
+				if (!this.#enabled && this.#runnable) {
 					this.#showTrustIn(editor)?.focusConsent();
 					return;
 				}
@@ -622,6 +695,7 @@ export class VbaDocumentSession {
 	 * document or a disabled project and never feed a macro's own writes back to it. */
 	worksheetEvent(action: VbaWorksheetEvent): void {
 		if (
+			this.#basic ||
 			this.options.product !== 'excel' ||
 			!this.#enabled ||
 			this.#disposed ||
@@ -654,7 +728,7 @@ export class VbaDocumentSession {
 	}
 
 	async #execute(work: () => Promise<VbaRunResult | undefined>): Promise<void> {
-		const project = this.#project;
+		const project = this.#runnable;
 		if (!project || !this.#ability.canRun || this.#disposed) return;
 		const revision = this.#revision;
 		this.#busy = true;
@@ -717,12 +791,12 @@ export class VbaDocumentSession {
 		const fileName = this.options.fileName();
 		if (this.#macros) {
 			this.#macros.locale = this.options.locale();
-			this.#macros.model = macrosModel(this.#project, ability, fileName);
+			this.#macros.model = macrosModel(this.#runnable, ability, fileName);
 		}
 		if (this.#editor) {
 			this.#editor.locale = this.options.locale();
 			this.#editor.project = editorProject(
-				this.#project,
+				this.#runnable,
 				this.options.product,
 				ability,
 				fileName,
@@ -730,7 +804,11 @@ export class VbaDocumentSession {
 				this.#diagnostics,
 			);
 			this.#editor.running = this.#busy;
-			this.#editor.note = this.options.officeHost ? '' : this.#t('sessionNote');
+			this.#editor.note = this.#basic
+				? this.#t('basicReadOnly')
+				: this.options.officeHost
+					? ''
+					: this.#t('sessionNote');
 			this.#editor.immediateDisabledReason = ability.runReason ?? '';
 		}
 	}
@@ -802,6 +880,8 @@ export class VbaDocumentSession {
 
 	dispose(): void {
 		this.#disposed = true;
+		this.#basic?.dispose();
+		this.#basic = undefined;
 		this.#sheetActions = [];
 		this.#events.abort();
 		this.#runner.dispose();

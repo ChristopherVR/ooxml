@@ -86,6 +86,16 @@ export const vbaStringsEn = {
 	kindClass: 'Class Module',
 	kindDocument: 'Document',
 	kindForm: 'UserForm',
+	basicTitle: 'Choose Basic modules',
+	basicIntro:
+		'Select the modules this document needs, including any helpers. You can review the code before enabling macros.',
+	basicNext: 'Continue',
+	basicEmpty: 'No supported Basic modules were found in this document.',
+	basicUnavailable:
+		'The selected Basic modules could not be opened. Select only local modules with unique names.',
+	basicReadOnly:
+		'The imported Basic source is read-only. Changes to the document do not change the original macros.',
+	basicTrust: 'Enable only if you trust the selected modules ({modules}).',
 	findWhat: 'Find what:',
 	replaceWith: 'Replace with:',
 	findNext: 'Find Next',

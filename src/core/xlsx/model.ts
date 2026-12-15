@@ -1309,6 +1309,8 @@ export interface Workbook {
 	hasCustomRibbon?: true;
 	/** Converting to SpreadsheetML could not preserve every macro binding or signature. */
 	requiresMacroCopy?: boolean;
+	/** The ODS package contains a Basic catalog. Its entries still require validation and selection. */
+	hasBasicCatalog?: true;
 	/**
 	 * The verified state of the digital signatures, set when the package is signed. `saveXlsx`
 	 * never writes them: a regenerated package invalidates them.

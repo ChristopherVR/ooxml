@@ -85,6 +85,17 @@ export const vbaStringsFr: VbaUiStrings = {
 	kindClass: 'Module de classe',
 	kindDocument: 'Document',
 	kindForm: 'UserForm',
+	basicTitle: 'Choisir les modules Basic',
+	basicIntro:
+		'Sélectionnez les modules dont ce document a besoin, y compris les modules auxiliaires. Vous pourrez vérifier le code avant d’activer les macros.',
+	basicNext: 'Continuer',
+	basicEmpty: 'Aucun module Basic pris en charge dans ce document.',
+	basicUnavailable:
+		'Impossible d’ouvrir les modules Basic sélectionnés. Sélectionnez uniquement des modules locaux portant des noms uniques.',
+	basicReadOnly:
+		'Le code Basic importé est en lecture seule. Les modifications du document ne changent pas les macros d’origine.',
+	basicTrust:
+		'Activez les macros uniquement si vous faites confiance aux modules sélectionnés ({modules}).',
 	findWhat: 'Rechercher :',
 	replaceWith: 'Remplacer par :',
 	findNext: 'Suivant',
