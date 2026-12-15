@@ -333,7 +333,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       from ODS, ODT or ODP and run Calc, Writer and Impress operations. ODS export can copy selected
       plaintext modules. The spreadsheet, text and presentation editors support explicit module
       selection, read-only source previews and separate consent for each selection. ODP import
-      covers simple text frames. Wider Basic and UNO support, additional ODP drawings and
+      covers simple text frames and empty title, subtitle and outline placeholders.
+      Wider Basic and UNO support, additional ODP drawings and
       dialog and event preservation remain open.
 - [ ] **P2** VBA `Declare` (DLL calls), `Shell`, file and registry statements (`Open`, `Kill`,
       `SaveSetting`), `CreateObject` of COM classes other than `Scripting.Dictionary` and

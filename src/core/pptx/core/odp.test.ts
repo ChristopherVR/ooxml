@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import JSZip from 'jszip';
+import { ODF } from '../../xml/odf';
 import { buildBasicPresentation } from '../../vba/test-support/basic-presentation';
 import { listOpenDocumentBasicModules } from '../../vba/run/basic-project';
 import { PptxHandler } from './PptxHandler';
@@ -48,6 +49,67 @@ it('imports named text frames only and saves a separate PowerPoint copy without 
 		{ name: 'Subtitle', text: 'First line\nSecond line' },
 	]);
 });
+
+// Minimal script-free layout based on new Impress title slides saved through
+// the LibreOffice 26.8 UNO API. An unused text placeholder is still a shape.
+function titleLayout(attributes: string, body: string, extra = '') {
+	const zip = new JSZip();
+	zip.file('mimetype', 'application/vnd.oasis.opendocument.presentation', { compression: 'STORE' });
+	zip.file(
+		'content.xml',
+		`<office:document-content xmlns:office="${ODF.office}" xmlns:draw="${ODF.draw}" xmlns:presentation="${ODF.presentation}" xmlns:svg="${ODF.svg}" xmlns:text="${ODF.text}">
+		<office:body><office:presentation><draw:page draw:name="page1">
+		<draw:frame presentation:class="title" presentation:placeholder="true" svg:width="25.199cm" svg:height="2.629cm" svg:x="1.4cm" svg:y="0.628cm"><draw:text-box/></draw:frame>
+		<draw:frame ${attributes} svg:width="25.199cm" svg:height="9.134cm" svg:x="1.4cm" svg:y="3.685cm"><draw:text-box>${body}</draw:text-box></draw:frame>
+		${extra}
+		<presentation:notes><draw:page-thumbnail/></presentation:notes>
+		</draw:page></office:presentation></office:body></office:document-content>`,
+	);
+	return zip.generateAsync({ type: 'arraybuffer' });
+}
+
+it.each([
+	['presentation:class="subtitle" presentation:placeholder="true"', '', ''],
+	['presentation:class="subtitle"', '<text:p>Avery Lee</text:p>', 'Avery Lee'],
+	['presentation:class="outline" presentation:placeholder="true"', '', ''],
+	['presentation:class="outline"', '<text:p>One</text:p><text:p>Two</text:p>', 'One\nTwo'],
+])('keeps empty and filled text frames in index order for %s', async (attributes, body, second) => {
+	const handler = create();
+	const source = await titleLayout(attributes, body);
+	const result = await handler.load(source);
+	expect(handler.getBasicSource()).toBeUndefined();
+	expect(handler.requiresPresentationCopy()).toBe(true);
+	const frames = [
+		{ name: 'Text 1', text: '' },
+		{ name: 'Text 2', text: second },
+	];
+	expect(result.slides[0]!.elements).toMatchObject(
+		frames.map((frame) => ({ ...frame, type: 'text' })),
+	);
+	const copy = await handler.save(result.slides);
+	const reopened = await handler.load(new Uint8Array(copy).buffer);
+	// The PPTX parser classifies empty frames as shapes. Their names,
+	// positions in the shape collection and text must still agree.
+	expect(reopened.slides[0]!.elements).toMatchObject(frames);
+	await expect(create().load(source, { limits: { maxShapes: 1 } })).rejects.toMatchObject({
+		limit: 'maxShapes',
+	});
+});
+
+it.each([
+	['presentation:class="graphic" presentation:placeholder="true"', '', ''],
+	['presentation:placeholder="true"', '', ''],
+	['presentation:class="subtitle" presentation:placeholder="true"', '<text:p>Prompt</text:p>', ''],
+	['presentation:class="outline" presentation:placeholder="maybe"', '', ''],
+	['presentation:class="subtitle"', '', '<draw:rect><text:p/></draw:rect>'],
+])(
+	'rejects ambiguous placeholders and non-text drawings %s %s %s',
+	async (attributes, body, extra) => {
+		await expect(create().load(await titleLayout(attributes, body, extra))).rejects.toThrow(
+			/simple/,
+		);
+	},
+);
 
 it('never offers modules from a signed deck', async () => {
 	const handler = create();

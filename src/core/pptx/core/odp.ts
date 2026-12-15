@@ -88,6 +88,20 @@ class TextReader {
 	}
 }
 
+// Impress keeps an empty title, subtitle or outline in the page's XShapes.
+// Preserve its slot so DrawPages.getByIndex(i).getByIndex(j) still targets
+// the same frame. Non-text placeholders and prompt text are ambiguous.
+function frameText(frame: Element, box: Element, text: TextReader) {
+	const role = frame.getAttributeNS(ODF.presentation, 'class');
+	if (role != null && !['title', 'subtitle', 'outline'].includes(role)) unsupported();
+	const placeholder = frame.getAttributeNS(ODF.presentation, 'placeholder');
+	const value = text.read(box);
+	if (placeholder === 'true') {
+		if (!role || value !== '') unsupported();
+	} else if (placeholder != null && placeholder !== 'false') unsupported();
+	return value;
+}
+
 function page(node: Element, number: number, names: Set<string>, text: TextReader): PptxSlide {
 	const shapes: TextPptxElement[] = [];
 	const shapeNames = new Set<string>();
@@ -97,8 +111,7 @@ function page(node: Element, number: number, names: Set<string>, text: TextReade
 		if (
 			!named(frame, 'frame', ODF.draw, false) ||
 			frame.hasAttributeNS(ODF.draw, 'transform') ||
-			frame.hasAttributeNS(ODF.draw, 'copy-of') ||
-			frame.getAttributeNS(ODF.presentation, 'placeholder') === 'true'
+			frame.hasAttributeNS(ODF.draw, 'copy-of')
 		)
 			unsupported();
 		const order = Number(frame.getAttributeNS(ODF.draw, 'z-index') ?? shapes.length);
@@ -121,7 +134,7 @@ function page(node: Element, number: number, names: Set<string>, text: TextReade
 			y: geometry(frame, 'y'),
 			width: geometry(frame, 'width'),
 			height: geometry(frame, 'height'),
-			text: text.read(box),
+			text: frameText(frame, box, text),
 		});
 	}
 	return {

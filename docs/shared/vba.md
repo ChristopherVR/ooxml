@@ -413,6 +413,8 @@ omit the Basic libraries.
 
 The presentation importer supports ODP slides made of simple text frames with explicit
 dimensions. It preserves their order, names, positions, plain text and slide visibility.
+Empty title, subtitle and outline placeholders keep their position in the list of
+shapes. The PowerPoint copy represents them as empty text boxes.
 It rejects unsupported drawings or ambiguous names and stacking order so a macro cannot
 silently target the wrong shape. The PowerPoint copy uses a new layout and omits notes,
 effects and styling. Review the slide text and positions before sharing it.

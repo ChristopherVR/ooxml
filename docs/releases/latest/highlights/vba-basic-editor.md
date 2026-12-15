@@ -12,5 +12,7 @@ source before enabling them.
 
 Only the modules you select are available to run. Changing the selection
 requires fresh consent. The presentation editor can import ODP slides with simple
-text frames. Keep the original file with its libraries when saving a PowerPoint copy.
+text frames. Empty title, subtitle and outline frames keep their places so macros
+can still address shapes by index. Keep the original file with its libraries when
+saving a PowerPoint copy.
 See [supported Basic operations and save options](../../../shared/vba.md#libreoffice-calc-writer-and-impress-modules).
