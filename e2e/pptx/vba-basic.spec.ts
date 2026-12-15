@@ -38,6 +38,23 @@ test('Impress edits an imported text frame only after selection and consent, the
 	await expect(elementWithText(page, 'Hello Impress')).toHaveCount(0);
 	await run.click();
 	await expect(elementWithText(page, 'Hello Impress')).toBeVisible();
+	const emphatic = () =>
+		page.evaluate(() => {
+			const shape = window.__pptxViewer.getSlides()[0]!.elements[0]!;
+			if (shape.type !== 'shape' && shape.type !== 'text') return false;
+			return !!shape.textSegments?.some(
+				(s) =>
+					s.text === 'Impress' &&
+					s.style.bold &&
+					s.style.fontFamily === 'Georgia' &&
+					s.style.fontSize === 32,
+			);
+		});
+	await expect.poll(emphatic).toBe(true);
+	await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
+	await expect.poll(emphatic).toBe(false);
+	await page.getByRole('button', { name: 'Redo', exact: true }).first().click();
+	await expect.poll(emphatic).toBe(true);
 
 	await toolbar.getByRole('tab', { name: 'File', exact: true }).click();
 	const backstage = page.getByRole('dialog', { name: 'File' });
@@ -49,5 +66,21 @@ test('Impress edits an imported text frame only after selection and consent, the
 	const zip = await JSZip.loadAsync(await readFile(await saved.path()));
 	expect(zip.file(/^Basic\//)).toEqual([]);
 	expect(zip.file('ppt/vbaProject.bin')).toBeNull();
-	expect(await zip.file('ppt/slides/slide1.xml')!.async('string')).toContain('Hello Impress');
+	const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+	const runs = await page.evaluate((source) => {
+		const slide = new DOMParser().parseFromString(source, 'application/xml');
+		return [...slide.getElementsByTagNameNS('*', 'r')].slice(0, 2).map((run) => {
+			const attributes = run.getElementsByTagNameNS('*', 'rPr')[0];
+			return {
+				text: run.getElementsByTagNameNS('*', 't')[0]?.textContent,
+				bold: attributes?.getAttribute('b') === '1',
+				size: attributes?.getAttribute('sz'),
+				family: attributes?.getElementsByTagNameNS('*', 'latin')[0]?.getAttribute('typeface'),
+			};
+		});
+	}, xml);
+	expect(runs).toMatchObject([
+		{ text: 'Hello ', bold: false },
+		{ text: 'Impress', bold: true, size: '2400', family: 'Georgia' },
+	]);
 });

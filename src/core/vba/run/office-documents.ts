@@ -1,5 +1,6 @@
 import { VbaHostError } from './host-objects';
 import { presentationTextRanges } from './presentation-text';
+import type { PresentationFontPort } from './presentation-font';
 import {
 	presentationShapeAccess,
 	presentationShapeMembers,
@@ -32,6 +33,7 @@ export interface VbaOfficeShape extends VbaOfficeNamedItem {
 	) => Promise<import('../../visio/sheet-lookup').VisioSheetCell | undefined>;
 	readonly setResultIU?: (name: string, result: number, signal?: AbortSignal) => Promise<void>;
 	readonly presentation?: PresentationShapePort;
+	readonly font?: PresentationFontPort;
 	/** Absent for a PowerPoint shape without a text frame. */
 	readonly text?: string;
 	readonly revision?: () => object | undefined;

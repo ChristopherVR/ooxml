@@ -365,6 +365,11 @@ Numeric collection indexes start at one.
   replaced range, or `Nothing`. `After` counts characters within the supplied range.
   A returned range's `Start` is one-based within the shape. Literal searches support
   `MatchCase` and `WholeWords`.
+  On supported text shapes, `TextRange.Font` edits `Name`, `Size`, `Bold`,
+  `Italic` and `Underline` on a nonempty range. Mixed bold and italic return
+  `msoTriStateMixed`, a mixed family returns an empty string, and size and
+  underline reflect the first character. Font changes support undo and redo.
+  In integrations, supply a `font` port on the shape to read and apply these edits.
 
 ### Worksheet events in Excel
 
@@ -649,6 +654,15 @@ read or edit supported shape text. Page and shape indexes start at zero.
 The Impress controller exposes the current slide and selected top-level shapes.
 Supply `currentPage`, `setCurrentPage`, `selectedShapes` and `selectShape` callbacks
 for view operations, with stable IDs if the editor rebuilds slide or shape objects.
+
+On a supported Impress text shape, `createTextCursor()` selects characters with
+`gotoStart`, `gotoEnd`, `goLeft` and `goRight`. Read `String` or apply
+`CharWeight`, `CharPosture`, `CharUnderline` (none or single), `CharFontName`
+and `CharHeight` to a nonempty selection. A text edit invalidates older cursors.
+Check `getPropertyState("CharWeight")` before reading a mixed range. State 2
+means the selection has different values, and reading the value directly raises
+438 because the fallback depends on installed desktop fonts. A cursor covering
+all the text can also update the shape's default style in a PowerPoint copy.
 
 Writer text ranges, cursors and paragraphs expose `CharWeight`, `CharPosture`,
 `CharFontName` and `CharHeight`. Use `com.sun.star.awt.FontWeight.NORMAL` or

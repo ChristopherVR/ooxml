@@ -74,6 +74,14 @@ it('requires explicit Impress module selection, consent and invocation, saving e
 			new CustomEvent(VBA_MACROS_EVENTS.run, { detail: { macro: macros()!.model.macros[0] } }),
 		);
 		await expect.poll(title).toBe('Hello Impress');
+		await expect
+			.poll(() => options.slides()[0]!.elements[0])
+			.toMatchObject({
+				textSegments: [
+					{ text: 'Hello ' },
+					{ text: 'Impress', style: { bold: true, fontFamily: 'Georgia', fontSize: 32 } },
+				],
+			});
 		expect(start).toHaveBeenCalledTimes(1);
 		const copy = await saveDeckWithPassword(handler, options.slides(), undefined, undefined);
 		expect(presentationCopies.has(copy)).toBe(true);

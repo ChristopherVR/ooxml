@@ -8,6 +8,9 @@ import {
 	type VisualDocument,
 } from './office-documents';
 import { replaceShapeText } from './presentation-text';
+import { impressFont } from './presentation-font';
+import { impressProperties, impressTextCursor } from './impress-cursor';
+import { unoConstants } from './uno-font';
 import {
 	unoServiceMembers,
 	unoServices,
@@ -27,6 +30,7 @@ const named = [unoRead('Name'), unoRead('getName')];
 export function impressVbaHost(input: VisualDocument & ImpressViewPort): VbaOfficeHost {
 	return (objects) => {
 		const office = powerPointVbaHost(input)(objects);
+		const cursor = impressTextCursor(objects, !!input.writableText);
 		objects.defineClass({
 			name: 'ImpressDocument',
 			members: [
@@ -53,6 +57,8 @@ export function impressVbaHost(input: VisualDocument & ImpressViewPort): VbaOffi
 				...unoIndexMembers,
 				unoRead('Text'),
 				unoRead('getText'),
+				unoRead('createTextCursor'),
+				...impressProperties,
 				...unoProperty('String'),
 			],
 		});
@@ -81,6 +87,10 @@ export function impressVbaHost(input: VisualDocument & ImpressViewPort): VbaOffi
 				return handle;
 			};
 			const string = () => officeText(text());
+			const font = impressFont(item, !!input.writableText, () => {
+				text();
+				return undefined;
+			});
 			const write = async (value?: VbaWireValue, signal?: AbortSignal) => {
 				if (!input.writableText || !item.replaceText) throw new VbaHostError(70);
 				const next = unoString(value);
@@ -93,6 +103,8 @@ export function impressVbaHost(input: VisualDocument & ImpressViewPort): VbaOffi
 			};
 			const handle: VbaWireObject = objects.add('ImpressShape', {
 				get: officeGetters({
+					...font.getters,
+					createTextCursor: () => cursor(item, text),
 					...unoIndexAccess(children, (child) => shape(child, depth + 1)),
 					Name: name,
 					getName: name,
@@ -101,7 +113,8 @@ export function impressVbaHost(input: VisualDocument & ImpressViewPort): VbaOffi
 					Text: asText,
 					getText: asText,
 				}),
-				let: (_member, _args, value, signal) => write(value, signal),
+				let: (member, _args, value, signal) =>
+					member === 'String' ? write(value, signal) : font.set(member, value, signal),
 				async call(_member, [value], signal) {
 					await write(value, signal);
 					return undefined;
@@ -152,6 +165,13 @@ export function impressVbaHost(input: VisualDocument & ImpressViewPort): VbaOffi
 				getDrawPages: () => pages,
 			}),
 		});
-		return { ...office, globals: [...office.globals, { name: 'ThisComponent', object: document }] };
+		return {
+			...office,
+			globals: [
+				...office.globals,
+				{ name: 'ThisComponent', object: document },
+				{ name: 'com', object: unoConstants(objects, undefined, true) },
+			],
+		};
 	};
 }

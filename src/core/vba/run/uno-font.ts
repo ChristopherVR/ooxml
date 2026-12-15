@@ -23,7 +23,11 @@ export function unoFontFlag(member: string, value: VbaWireValue) {
 }
 
 /** Static SDK constants only. The optional text namespace belongs to Writer. */
-export function unoConstants(objects: VbaHostObjects, control?: VbaWireObject): VbaWireObject {
+export function unoConstants(
+	objects: VbaHostObjects,
+	control?: VbaWireObject,
+	impress = false,
+): VbaWireObject {
 	const group = (name: string, fields: Record<string, VbaWireObject | number>) => {
 		const kind = 'UnoNamespace' + name;
 		officeReadClass(objects, kind, Object.keys(fields));
@@ -37,9 +41,19 @@ export function unoConstants(objects: VbaHostObjects, control?: VbaWireObject): 
 	const awt = group('awt', {
 		FontWeight: group('FontWeight', fontWeight),
 		FontSlant: group('FontSlant', fontSlant),
+		...(impress && { FontUnderline: group('FontUnderline', { NONE: 0, SINGLE: 1 }) }),
 	});
 	const star = group('star', {
 		awt,
+		...(impress && {
+			beans: group('beans', {
+				PropertyState: group('PropertyState', {
+					DIRECT_VALUE: 0,
+					DEFAULT_VALUE: 1,
+					AMBIGUOUS_VALUE: 2,
+				}),
+			}),
+		}),
 		...(control && {
 			text: group('text', { ControlCharacter: control }),
 			style: group('style', { ParagraphAdjust: group('ParagraphAdjust', paragraphAdjust) }),

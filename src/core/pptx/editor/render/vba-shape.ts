@@ -4,6 +4,8 @@ import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../../units/constants';
 import { resolveXfrmEmu } from '../../core/utils/xfrm-emu-resolution';
 import { canInteractWithElement } from './element-locks';
 
+export { presentationFontRead, presentationFontPatch } from './vba-font';
+
 function points(pixels: number, original?: number) {
 	return resolveXfrmEmu(pixels, original, EMU_PER_PIXEL) / EMU_PER_POINT;
 }

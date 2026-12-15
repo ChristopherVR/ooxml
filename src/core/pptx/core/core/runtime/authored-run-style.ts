@@ -1,4 +1,35 @@
-import type { TextStyle } from '../../types';
+import type { TextSegment, TextStyle } from '../../types';
+
+const characterKeys = [
+	'bold',
+	'italic',
+	'underline',
+	'underlineStyle',
+	'underlineExplicitNone',
+	'fontFamily',
+	'latinFontThemeToken',
+	'fontSize',
+] as const;
+
+/** A uniform result can itself be a deliberate run edit, for example removing
+ * bold from the only bold word. Never remap the old file's mixed styles over
+ * those edits. Keep the plain-text path when the segment text is stale. */
+export function hasEditedCharacterFormatting(
+	text: string,
+	segments: readonly TextSegment[] | undefined,
+): boolean {
+	if (
+		!segments?.some(({ style }) => {
+			const baseline = style.inheritedRunStyle;
+			if (!baseline || !style.authoredRunStyle) return false;
+			return characterKeys.some(
+				(key) => style[key] !== (style.authoredRunStyle?.[key] ?? baseline[key]),
+			);
+		})
+	)
+		return false;
+	return segments.map((segment) => segment.text).join('') === text;
+}
 
 /**
  * Decide, per property, whether a run's `a:rPr` may carry it.

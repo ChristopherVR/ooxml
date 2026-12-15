@@ -32,9 +32,15 @@ export async function buildBasicPresentation() {
 			Standard: {
 				Entry: `REM  *****  BASIC  *****
 Public Sub Greet()
-Dim title As Object
+Dim title As Object, cursor As Object
 title = ThisComponent.DrawPages.getByName("Intro").getByIndex(0)
 title.String = "Hello Impress"
+cursor = title.createTextCursor()
+cursor.gotoEnd False
+cursor.goLeft 7, True
+cursor.CharFontName = "Georgia"
+cursor.CharHeight = 24
+cursor.CharWeight = com.sun.star.awt.FontWeight.BOLD
 End Sub`,
 			},
 			Reports: {

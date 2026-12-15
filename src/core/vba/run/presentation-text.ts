@@ -4,6 +4,7 @@ import type { VbaOfficeShape } from './office-documents';
 import type { VbaWireObject, VbaWireValue } from './wire';
 import { TextSpanHistory, type Span } from './word-story';
 import { literalMatches } from './literal-search';
+import { presentationFont } from './presentation-font';
 
 type Unit = 'Characters' | 'Paragraphs' | 'Words';
 const units: Unit[] = ['Characters', 'Paragraphs', 'Words'];
@@ -63,11 +64,13 @@ export async function replaceShapeText(item: VbaOfficeShape, result: string, sig
 }
 
 export function presentationTextRanges(objects: VbaHostObjects, writable: boolean) {
+	const font = presentationFont(objects, writable);
 	objects.defineClass({
 		name: 'TextRange',
 		defaultMember: 'Text',
 		members: [
 			{ name: 'Text', get: true, let: writable },
+			{ name: 'Font', get: true },
 			{ name: 'Start', get: true },
 			{ name: 'Length', get: true },
 			{ name: 'Count', get: true },
@@ -140,6 +143,7 @@ export function presentationTextRanges(objects: VbaHostObjects, writable: boolea
 					if (member === 'InsertBefore' || member === 'InsertAfter')
 						return edit(member, args[0], signal).then(({ start, next }) => range(start, next));
 					const { start, end } = span.read();
+					if (member === 'Font') return font(item, span.read);
 					if (member === 'Start') return officeLong(start + 1);
 					if (member === 'Length') return officeLong(end - start);
 					const value = text().slice(start, end);

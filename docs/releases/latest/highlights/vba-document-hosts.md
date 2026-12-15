@@ -53,6 +53,9 @@ the selected code and its macros before asking for permission to run them.
 
 PowerPoint macros can find and replace text within part of a shape. Impress
 macros can switch slides and select shapes when the editor provides these controls.
+Use a PowerPoint text range or an Impress text cursor to change the font,
+size, bold, italic or underline of selected words. You can undo a change
+or keep it when you save the presentation as PowerPoint.
 
 Named `ByRef` arguments in VBA class calls now update the caller's variable.
 Binary dictionary keys keep their final byte even when a string has an odd length.

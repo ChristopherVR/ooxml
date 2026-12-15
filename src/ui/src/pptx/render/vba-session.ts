@@ -34,8 +34,12 @@ export async function presentationOfficeHost(
 	basic = false,
 ): Promise<VbaOfficeHost> {
 	const { powerPointVbaHost, impressVbaHost, VbaHostError } = await import('ooxml-core/vba/run');
-	const { presentationShapeProperties, presentationShapePatch } =
-		await import('ooxml-core/pptx/editor/render/vba-shape');
+	const {
+		presentationShapeProperties,
+		presentationShapePatch,
+		presentationFontRead,
+		presentationFontPatch,
+	} = await import('ooxml-core/pptx/editor/render/vba-shape');
 	const revisions = new WeakMap<PptxElement, object>();
 	const revision = (item: PptxElement) => {
 		let token = revisions.get(item);
@@ -52,7 +56,7 @@ export async function presentationOfficeHost(
 		if (ancestors.length > 64) throw new VbaHostError(7);
 		const parent = ancestors.at(-1);
 		const siblings = parent ? parent.children : currentSlide(slideId).elements;
-		return siblings.map((shape) => {
+		return siblings.map<VbaOfficeShape>((shape) => {
 			const resolve = () => {
 				let list: readonly PptxElement[] = currentSlide(slideId).elements;
 				const path: GroupPptxElement[] = [];
@@ -153,35 +157,65 @@ export async function presentationOfficeHost(
 				if (item.type !== 'shape' && item.type !== 'text') throw new VbaHostError(424);
 				return item;
 			};
+			const writable = () => {
+				if (
+					!options.updateElements ||
+					!options.readOnly ||
+					options.readOnly() ||
+					options.editingText?.()
+				)
+					throw new VbaHostError(70);
+				const target = live();
+				const { path } = resolve();
+				if (
+					path.some(
+						(group) => !canDrillDown(group) || !canInteractWithElement(group, 'textEdit'),
+					) ||
+					!canInteractWithElement(target, 'textEdit') ||
+					target.textSegments?.some(
+						(run) => run.fieldType !== undefined || run.equationXml !== undefined,
+					)
+				)
+					throw new VbaHostError(70);
+				return { target, path };
+			};
 			return {
 				...identity,
 				revision: () => revision(live()),
+				font: {
+					read(span) {
+						const state = presentationFontRead(live(), span);
+						if (!state) throw new VbaHostError(438);
+						return state;
+					},
+					async apply(span, format, run) {
+						const { target, path } = writable();
+						const patch = presentationFontPatch(target, span, format);
+						if (!patch) throw new VbaHostError(70);
+						const previous = revision(target);
+						await commit(target, patch, path, run);
+						const accepted = live();
+						if (getElementTextContent(target) !== getElementTextContent(accepted))
+							throw new VbaHostError(424);
+						const state = presentationFontRead(accepted, span);
+						if (
+							!state ||
+							Object.entries(format).some(([name, value]) => {
+								const key = name as keyof typeof state.first;
+								return state.mixed.includes(key) || state.first[key] !== value;
+							})
+						)
+							throw new VbaHostError(70);
+						revisions.set(accepted, previous);
+					},
+				},
 				get text() {
 					return getElementTextContent(live());
 				},
 				async replaceText(value: string, run?: AbortSignal) {
-					if (
-						!options.updateElements ||
-						!options.readOnly ||
-						options.readOnly() ||
-						options.editingText?.()
-					)
-						throw new VbaHostError(70);
-					const target = live();
-					const { path } = resolve();
-					if (
-						path.some((group) => !canDrillDown(group) || !canInteractWithElement(group, 'textEdit'))
-					)
-						throw new VbaHostError(70);
+					const { target, path } = writable();
 					const text = value.replace(/\r\n?|\v/g, '\n');
 					if (getElementTextContent(target) === text) return;
-					if (
-						!canInteractWithElement(target, 'textEdit') ||
-						target.textSegments?.some(
-							(run) => run.fieldType !== undefined || run.equationXml !== undefined,
-						)
-					)
-						throw new VbaHostError(70);
 					const patch = buildInlineTextCommitPatch(target, text);
 					if (!patch) return;
 					await commit(target, patch, path, run);

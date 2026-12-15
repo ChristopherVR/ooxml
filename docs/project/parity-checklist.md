@@ -331,8 +331,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Applications can list OpenDocument Basic modules and preview the selected
       source and procedures before granting consent.
       PowerPoint exposes slides, title placeholders and
-      shape text with literal Find and Replace. Impress supports slide navigation and top-level
-      shape selection. Visio exposes drawing pages, shape text and selected ShapeSheet cells. Both
+      shape text with literal Find and Replace. Impress supports slide navigation, top-level
+      shape selection and text cursors. Both can format selected characters with a font
+      name, size, bold, italic and single underline. Ambiguous Impress font values need
+      `getPropertyState`. Visio exposes drawing pages, shape text and selected ShapeSheet cells. Both
       have editor-backed writes. Excel binds worksheet modules by unique code name and
       runs worksheet and workbook change, selection and activation handlers before
       the next VBA statement. The editor also sends these events for local cell edits,
