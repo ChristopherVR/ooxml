@@ -748,6 +748,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       reopened, recalculated and saved four edited workbooks, including one with a second
       index block based at a row header. See `src/core/xlsx/xlsb/write-sheet-links.test.ts`
       and the six bindings in `e2e/xlsx/xlsb-linked-formulas.spec.ts`.
+- [x] **P1** Formula edits can invalidate a binary calculation chain outside its usual
+      location if its content type, ownership and record sequence identify a single
+      cache. Excel 16 reopened and recalculated both relocated examples in
+      `src/core/xlsx/xlsb/write-calc-chain.test.ts`.
 - [ ] **P1** Excel Binary Workbook import converts supported records into the Excel model.
       Save As can preserve the original `.xlsb` package for supported scalar cell, formatting,
       dimension, pane, view, calculation and existing unsigned VBA edits. The writer checks
@@ -758,7 +762,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       discard an exclusively owned `calcChain.bin` cache so Excel can rebuild it.
       The writer supports arithmetic, comparisons, selected functions and whole rows
       and columns in aggregates. External workbook references, shared, array and table formula
-      authoring, nonstandard calculation chain locations and broader native checks remain open.
+      authoring and broader native checks remain open.
       Converted copies can omit records or use cached values for undecoded formulas.
 - [ ] **P1** OpenDocument reads and writes packaged `.ods` and flat `.fods`. Both include supported
       validations, conditional formats, charts, pictures, pivot reports, filters, groups and

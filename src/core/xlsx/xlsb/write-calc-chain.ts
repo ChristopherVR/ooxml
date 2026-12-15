@@ -3,6 +3,7 @@ import { partNameKey } from '../../opc/part-names';
 import { assertExclusiveTargets } from '../../opc/part-references';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import {
+	isRelationshipsItem,
 	parseRelationshipsPart,
 	relationshipsPartFor,
 	resolvePartPath,
@@ -10,6 +11,8 @@ import {
 import { zipPackageReader } from '../../opc/vba-reader';
 import { NS, buildXml, elements, parseXml } from '../../xml/index';
 import { normalizeNamespaceUri } from '../../xml/strict-namespace-map';
+import { RT } from './ids';
+import { readRecords } from './records';
 
 const CHAIN = 'application/vnd.ms-excel.calcchain';
 
@@ -24,6 +27,7 @@ export async function invalidateCalculationChain(
 	zip: JSZip,
 	main: string,
 	changed: Map<string, Uint8Array>,
+	maxRecords: number,
 ): Promise<string | undefined> {
 	const reader = zipPackageReader(zip);
 	const find = (path: string) => {
@@ -45,7 +49,7 @@ export async function invalidateCalculationChain(
 	const path = find(resolvePartPath(main, link.target)) ?? refuse();
 	const key = partNameKey(path);
 	if (
-		key !== partNameKey(resolvePartPath(main, 'calcChain.bin')) ||
+		isRelationshipsItem(path) ||
 		key === partNameKey(main) ||
 		find(relationshipsPartFor(path)) ||
 		changed.has(path)
@@ -78,6 +82,21 @@ export async function invalidateCalculationChain(
 		new Set([key, partNameKey(rels)]),
 		(type, target, parent) => target === key && parent === partNameKey(main) && type === link.type,
 	);
+	// A producer may place the chain away from xl/calcChain.bin. Verify the
+	// replacement target's BIFF12 record sequence before discarding it.
+	if (key !== partNameKey(resolvePartPath(main, 'calcChain.bin'))) {
+		const data = (await zip.file(path)?.async('uint8array')) ?? refuse();
+		const records = readRecords(data, path, maxRecords);
+		if (
+			records.length < 2 ||
+			records.some(({ type, data }, i) => {
+				if (i === 0) return type !== RT.beginCalcChain || data.length !== 0;
+				if (i === records.length - 1) return type !== RT.endCalcChain || data.length !== 0;
+				return type !== RT.calcChainItem || data.length !== 13;
+			})
+		)
+			refuse();
+	}
 	const relationships = parseXml(xml);
 	const node = elements(relationships.documentElement).find(
 		(child) => child.getAttribute('Id') === link.id,

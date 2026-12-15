@@ -259,6 +259,8 @@ Excel options, interactions or visual details in that area are implemented.
     The binary writer can
     insert, change or clear ordinary formulas. It removes the workbook's optional
     `calcChain.bin` on a formula edit if the cache is unambiguous and has no other owners.
+    A relocated cache also needs the standard BIFF12 chain records. Excel 16 recalculated
+    both edited copies with the cache moved to a subfolder or outside the workbook folder.
     New expressions require a cached scalar result. They support constants, arithmetic,
     comparisons, cell references, ranges and whole rows or columns in aggregates such
     as SUM and selected functions such as ABS and ROUND. References to other worksheets

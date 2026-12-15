@@ -232,7 +232,7 @@ export async function writeBinaryPackage(
 		let size = snapshot.base.totalUncompressedBytes;
 		if (formulasChanged) {
 			const { invalidateCalculationChain } = await import('./write-calc-chain');
-			const path = await invalidateCalculationChain(zip, main, changed);
+			const path = await invalidateCalculationChain(zip, main, changed, limits.maxXmlElements);
 			if (path) {
 				const entry = snapshot.base.entries.get(path);
 				if (!entry || entry.directory) refuse();
