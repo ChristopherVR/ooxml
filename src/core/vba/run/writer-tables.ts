@@ -16,11 +16,26 @@ import { storyTables } from './word-table-model';
 
 export const writerTableMembers = [unoRead('TextTables'), unoRead('getTextTables')];
 
+export interface WriterCellMetadata {
+	CellName: () => VbaWireValue;
+	RowSpan: () => VbaWireValue;
+}
+
+// Writer's column labels use all uppercase then all lowercase Latin letters.
+// The first three columns after z are AA, AB and AC.
+const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+function address(row: number, col: number) {
+	let label = '';
+	for (let i = col + 1; i > 0; i = Math.floor((i - 1) / letters.length))
+		label = letters[(i - 1) % letters.length]! + label;
+	return label + (row + 1);
+}
+
 export function writerTables(
 	objects: VbaHostObjects,
 	input: WordStoryPort,
 	story: WordStory,
-	makeCell: (read: () => Span) => VbaWireObject,
+	makeCell: (read: () => Span, cell: WriterCellMetadata) => VbaWireObject,
 ) {
 	const model = storyTables(input, story);
 	objects.defineClass({
@@ -52,7 +67,8 @@ export function writerTables(
 	const table = (entry: ReturnType<typeof model.list>[number]) => {
 		const t = model.open(entry);
 		const axis = (isRow: boolean) => () => {
-			const count = () => officeLong(isRow ? t.grid().rows.length : t.grid().width);
+			// Writer counts the physical cells in the first row, even if a later row is wider.
+			const count = () => officeLong(isRow ? t.grid().rows.length : t.grid().rows[0]!.length);
 			return objects.add('WriterTableAxis', {
 				get: officeGetters({
 					Count: count,
@@ -65,23 +81,35 @@ export function writerTables(
 			columns = axis(false);
 		const name = () => officeText(t.name);
 		const cell = (row: number, col: number) => {
+			const slot = () => {
+				const entry = t.grid().rows[row]?.[col];
+				if (!entry) throw new VbaHostError(9);
+				return entry;
+			};
 			const read = () => {
-				const span = t.cell(row, col, 9);
+				const span = slot();
+				// Covered cells can have their own hidden text in Writer.
+				// The editor only exposes their IDs. Never alias the merge origin.
+				if (span.continuation) throw new VbaHostError(4605);
 				return { start: span.start, end: span.end - 2 };
 			};
-			read();
-			return makeCell(read);
+			slot();
+			return makeCell(read, {
+				CellName: () => {
+					slot();
+					return officeText(address(row, col));
+				},
+				RowSpan: () => {
+					const span = slot();
+					return officeLong(t.grid().continuations.get(span.start) ?? span.rowSpan ?? 1);
+				},
+			});
 		};
 		const names = () => {
-			const { width, rows } = t.grid();
-			// Writer does not use Calc's A1 alphabet for wider tables.
-			// Keep numeric position access available on all grids.
-			if (width > 26) throw new VbaHostError(445);
-			if (width * rows.length > 4096) throw new VbaHostError(7);
+			const { visible } = t.grid();
+			if (visible.length > 4096) throw new VbaHostError(7);
 			return unoNames(() =>
-				rows.flatMap((row, r) =>
-					row.map((_, c) => ({ name: String.fromCharCode(65 + c) + (r + 1) })),
-				),
+				visible.map(({ row, col }) => ({ name: address(row, col) })),
 			).getElementNames();
 		};
 		return objects.add('WriterTable', {
@@ -97,9 +125,15 @@ export function writerTables(
 				getCellNames: names,
 				getCellByPosition: ([col, row]) => cell(officeIndex(row), officeIndex(col)),
 				getCellByName: ([arg]) => {
-					const address = unoString(arg);
-					if (!/^[A-Z][1-9][0-9]{0,4}$/.test(address)) throw new VbaHostError(9);
-					return cell(Number(address.slice(1)) - 1, address.charCodeAt(0) - 65);
+					const match = /^([A-Za-z]{1,3})([1-9][0-9]{0,4})$/.exec(unoString(arg));
+					if (!match) throw new VbaHostError(9);
+					let column = 0;
+					for (const letter of match[1]!)
+						column = column * letters.length + letters.indexOf(letter) + 1;
+					const row = Number(match[2]) - 1;
+					return t.grid().rows[row]?.[column - 1]
+						? cell(row, column - 1)
+						: { t: 'object', id: null };
 				},
 			}),
 		});

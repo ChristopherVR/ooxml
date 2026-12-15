@@ -31,7 +31,7 @@ export function wordTables(
 	story: WordStory,
 	range: (start: number, end: number) => VbaWireObject,
 ) {
-	const model = storyTables(input, story, true);
+	const model = storyTables(input, story);
 	const toRange = ({ start, end }: Span) => range(start, end);
 	const spanMembers = [
 		{ name: 'Range', get: true },

@@ -684,8 +684,14 @@ text cursors, selection, insertions and control characters. String reads use LF 
 default. Set `lineEnding: '\r\n'` for Windows behavior. A text cursor can move
 between paragraphs. `Text.createEnumeration()` supplies editable handles for
 ordinary paragraphs. Use `ThisComponent.TextTables.getByIndex(0).getCellByName("A1").String`
-for text in a rectangular table. `getCellByPosition(column, row)` uses zero-based
-indexes. Named cells currently support columns A through Z. Use `impressVbaHost` with
+for text in a table. `getCellByPosition(column, row)` uses zero-based physical
+indexes after horizontal merging. Writer's column names run from A to Z, then
+a to z, then AA, AB and so on. `Columns.Count` uses the first row. Get up to
+4,096 visible cell names with `getCellNames()`. A vertical continuation still
+has a `CellName` and negative `RowSpan`. Reading or writing its hidden text
+raises 4605 because the editor only exposes its identifier.
+
+Use `impressVbaHost` with
 the PowerPoint presentation callbacks to access `ThisComponent.DrawPages` and
 read or edit supported shape text. Page and shape indexes start at zero.
 The Impress controller exposes the current slide and selected top-level shapes.

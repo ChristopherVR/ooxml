@@ -16,7 +16,7 @@ import { WordStory, type Span } from './word-story';
 import { writerConstants, writerControl } from './writer-controls';
 import { writerSearch, writerSearchMembers } from './writer-search';
 import { paragraphMembers, writerParagraphs } from './writer-paragraphs';
-import { writerTableMembers, writerTables } from './writer-tables';
+import { writerTableMembers, writerTables, type WriterCellMetadata } from './writer-tables';
 import { wordPositions } from './word-units';
 import { writerFormatMembers, writerParagraphFormat } from './word-paragraph-format';
 import { writerFont, writerFontMembers } from './word-font';
@@ -99,6 +99,8 @@ export function writerVbaHost(
 			name: 'WriterCell',
 			members: [
 				...unoProperty('String'),
+				unoRead('CellName'),
+				unoRead('RowSpan'),
 				unoRead('Text'),
 				unoRead('getText'),
 				...unoServiceMembers,
@@ -133,7 +135,7 @@ export function writerVbaHost(
 
 		const range = (span: Span, cursor = false): VbaWireObject =>
 			register(cursor ? 'WriterCursor' : 'WriterRange', story.track(span.start, span.end));
-		function register(kind: string, target: Target): VbaWireObject {
+		function register(kind: string, target: Target, cell?: WriterCellMetadata): VbaWireObject {
 			let backwards = false;
 			const string = () => {
 				const { start, end } = target.read();
@@ -191,6 +193,7 @@ export function writerVbaHost(
 				get: officeGetters({
 					...font.getters,
 					...format.getters,
+					...cell,
 					...(kind === 'WriterCell' ? unoServices('com.sun.star.text.Cell') : {}),
 					...(kind === 'WriterParagraph' ? unoServices('com.sun.star.text.Paragraph') : {}),
 					...(kind === 'WriterCursor'
@@ -310,7 +313,9 @@ export function writerVbaHost(
 		const document = objects.add('WriterDocument', {
 			get: officeGetters({
 				...unoServices('com.sun.star.text.TextDocument'),
-				...writerTables(objects, input, story, (read) => register('WriterCell', { read })),
+				...writerTables(objects, input, story, (read, cell) =>
+					register('WriterCell', { read }, cell),
+				),
 				...writerSearch(objects, input, story, range, resolve),
 				Text: () => text,
 				getText: () => text,

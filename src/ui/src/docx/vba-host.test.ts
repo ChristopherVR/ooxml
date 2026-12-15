@@ -315,3 +315,33 @@ it.each([
 	});
 	expect(view.state.doc).toBe(doc);
 });
+
+it.each(['merge', 'vertical'])(
+	'edits visible Writer cells by name and physical position in a %s table',
+	async (mode) => {
+		const { run, view, doc, save } = await setup(mode);
+		const merged = mode === 'merge';
+		const source =
+			'Dim t As Object, c As Object\nSet t = ThisComponent.TextTables.getByIndex(0)\n' +
+			'Set c = t.getCellByPosition(1,1)\nDebug.Print c.CellName\n' +
+			't.getCellByName("A1").String = "Header"\n' +
+			'Debug.Print c.String\nc.String = "Body"\nDebug.Print t.getCellByPosition(0,0).RowSpan';
+		expect(await run(source, 'writer')).toMatchObject({
+			result: { ok: true },
+			lines: ['B2', 'D', merged ? '1' : '2'],
+		});
+		const restored = modelToDoc((await loadDocx(await save())).model);
+		expect(bodyStory(restored).text).toBe(
+			original
+				.replace(merged ? 'A' + mark + 'B' : 'A', 'Header')
+				.replace('D', 'Body')
+				.replace('C', merged ? 'C' : ''),
+		);
+		expect(restored.firstChild?.firstChild?.firstChild?.attrs[merged ? 'colspan' : 'rowspan']).toBe(
+			2,
+		);
+		expect(undo(view.state, view.dispatch)).toBe(true);
+		expect(undo(view.state, view.dispatch)).toBe(true);
+		expect(view.state.doc.eq(doc)).toBe(true);
+	},
+);

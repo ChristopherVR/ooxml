@@ -110,7 +110,7 @@ it.each([
 	},
 );
 
-it('keeps unsupported merged Writer addressing unavailable', async () => {
+it('guards hidden Writer text without conflating it with an empty or visible cell', async () => {
 	expect(
 		await run(
 			vertical,
@@ -118,4 +118,74 @@ it('keeps unsupported merged Writer addressing unavailable', async () => {
 			true,
 		),
 	).toMatchObject({ result: { ok: false, error: { number: 4605 } } });
+});
+
+const writerTable =
+	'Dim table As Object, names As Variant\nSet table = ThisComponent.TextTables.getByIndex(0)\n';
+it.each([
+	[horizontal, '2', 'A1,B1,A2,B2,C2,', '1'],
+	[[horizontal[1]!, horizontal[0]!], '3', 'A1,B1,C1,A2,B2,', '1'],
+	[vertical, '3', 'A1,B1,C1,B2,C2,', '-1'],
+] satisfies [Source[][], string, string, string][])(
+	'matches the Writer row-specific cell names and first-row column count (%#)',
+	async (source, columns, names, span) => {
+		expect(
+			await run(
+				source,
+				writerTable +
+					[
+						'Dim i As Long, list As String',
+						'Debug.Print table.Columns.Count',
+						'names = table.getCellNames()',
+						'For i = 0 To UBound(names)',
+						'list = list & table.getCellByName(names(i)).CellName & ","',
+						'Next i',
+						'Debug.Print list',
+						'Debug.Print table.getCellByPosition(0,1).RowSpan',
+					].join('\n'),
+				true,
+			),
+		).toMatchObject({ result: { ok: true }, lines: [columns, names, span] });
+	},
+);
+
+it('addresses wide Writer tables using the native case-sensitive alphabet', async () => {
+	const row = Array.from({ length: 55 }, (_, i) => cell(String(i)));
+	expect(
+		await run(
+			[row],
+			writerTable +
+				[
+					'names = table.getCellNames()',
+					'Debug.Print names(25) & names(26) & names(51) & names(52)',
+					'Debug.Print table.getCellByName("a1").String',
+					'Debug.Print table.getCellByName("AB1").String',
+					'Debug.Print table.getCellByPosition(54,0).CellName',
+					'Dim missing As Object',
+					'Set missing = table.getCellByName("AD1")',
+					'Debug.Print missing Is Nothing',
+				].join('\n'),
+			true,
+		),
+	).toMatchObject({ result: { ok: true }, lines: ['Z1a1z1AA1', '26', '53', 'AC1', 'True'] });
+});
+
+it('reports remaining negative RowSpan for each continuation, but rejects its edits', async () => {
+	expect(
+		await run(
+			[[{ text: 'A', rowSpan: 4 }], [hidden], [hidden], [hidden]],
+			writerTable +
+				[
+					'Dim i As Long',
+					'For i = 0 To 3',
+					'Debug.Print table.getCellByPosition(0,i).RowSpan',
+					'Next i',
+					'table.getCellByName("A2").String = "hidden"',
+				].join('\n'),
+			true,
+		),
+	).toMatchObject({
+		result: { ok: false, error: { number: 4605 } },
+		lines: ['4', '-3', '-2', '-1'],
+	});
 });

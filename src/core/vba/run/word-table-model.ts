@@ -20,7 +20,7 @@ export function intersects(a: Span, b: Span) {
 	return a.start < b.end && (a.end > b.start || a.start === b.start);
 }
 
-function validate(table: WordTable, text: string, word: boolean) {
+function validate(table: WordTable, text: string) {
 	const rows = table.rows;
 	if (!rows?.length) throw new VbaHostError(4605, 'The table grid is unavailable.');
 	let width = 0,
@@ -31,6 +31,7 @@ function validate(table: WordTable, text: string, word: boolean) {
 	const visible: { row: number; col: number }[] = [];
 	const index = new Map<number, number>();
 	const columns: number[][] = [];
+	const continuations = new Map<number, number>();
 	// Vertical continuations have a real marker but are not addressable cells.
 	// Match the covering range to the original cell in grid coordinates.
 	const covered = new Map<number, { endRow: number; span: number }>();
@@ -50,7 +51,6 @@ function validate(table: WordTable, text: string, word: boolean) {
 			)
 				throw new VbaHostError(4605);
 			if ((gridCol + span) * rows.length > 65_536) throw new VbaHostError(7);
-			if (!word && (span > 1 || height > 1 || cell.continuation)) throw new VbaHostError(4605);
 			if (span !== (rows[0]![col]?.columnSpan ?? 1)) variableColumns = true;
 			checkRange(cell, table.end);
 			if (
@@ -70,6 +70,7 @@ function validate(table: WordTable, text: string, word: boolean) {
 					cell.end !== offset + 2
 				)
 					throw new VbaHostError(4605);
+				continuations.set(cell.start, r - prior.endRow);
 			} else {
 				for (let i = gridCol; i < gridCol + span; i++)
 					if ((covered.get(i)?.endRow ?? 0) > r) throw new VbaHostError(4605);
@@ -89,12 +90,12 @@ function validate(table: WordTable, text: string, word: boolean) {
 		offset += 2;
 	}
 	if (offset !== table.end) throw new VbaHostError(4605);
-	return { rows, width, variableColumns, vertical, visible, index, columns };
+	return { rows, width, variableColumns, vertical, visible, index, columns, continuations };
 }
 
 /** Both APIs resolve cell coordinates again after a macro edit. Revision
  * checks prevent an old handle from addressing a different editor document. */
-export function storyTables(input: WordStoryPort, story: WordStory, word = false) {
+export function storyTables(input: WordStoryPort, story: WordStory) {
 	let version: object | string | undefined;
 	let entries: {
 		index: number;
@@ -129,7 +130,7 @@ export function storyTables(input: WordStoryPort, story: WordStory, word = false
 		};
 		const grid = () => {
 			const entry = get();
-			return (entry.grid ??= validate(entry.table, input.text(), word));
+			return (entry.grid ??= validate(entry.table, input.text()));
 		};
 		const cell = (row: number, column: number, error = 5941) => {
 			const span = grid().rows[row]?.[column];
