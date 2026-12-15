@@ -285,6 +285,7 @@
 	"formatDocxDiagram",
 	"formatListNumber",
 	"formatNoteNumber",
+	"formatPicture",
 	"formatWordDate",
 	"fullDateOf",
 	"glossaryBlocksCopy",

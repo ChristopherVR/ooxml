@@ -5529,6 +5529,10 @@
 					"members": [
 						{
 							"kind": "field",
+							"name": "debugLines"
+						},
+						{
+							"kind": "field",
 							"name": "diagnostics"
 						},
 						{
@@ -5873,7 +5877,7 @@
 					"name": "OfficeUiVbaMacrosDialog",
 					"tagName": "office-ui-vba-macros-dialog",
 					"customElement": true,
-					"description": "`<office-ui-vba-macros-dialog>`: the Macros dialog (Alt+F8), on `<office-ui-dialog>`. The list is sorted by name, as Office lists it (a name two macros share shows qualified). Typing in the Macro name box filters the list by prefix and selects the first match (a combobox: Up and Down walk the list and put the macro's name in the box, Enter runs); \"Macros in\" picks the scope; the description of the named macro shows below. Run, Edit, Create, Delete and Options... (shortcut key and description) report what the user asked for; the host does it and updates `model`. Step Into is always unavailable (there is no debugger) and says so; every unavailable command with a reason stays focusable and announces it. Delete asks first. Events: see {@link VBA_MACROS_EVENTS}; any command closes the dialog except Delete and Options.",
+					"description": "`<office-ui-vba-macros-dialog>`: the Macros dialog (Alt+F8), on `<office-ui-dialog>`. The list is sorted by name, as Office lists it (a name two macros share shows qualified). Typing in the Macro name box filters the list by prefix and selects the first match (a combobox: Up and Down walk the list and put the macro's name in the box, Enter runs); \"Macros in\" picks the scope; the description of the named macro shows below. Run, Edit, Create, Delete and Options... (shortcut key and description) report what the user asked for; the host does it and updates `model`. Step Into requires a host debugger and access to source. Every unavailable command with a reason stays focusable and announces it. Delete asks first. Events: see {@link VBA_MACROS_EVENTS}; any command closes the dialog except Delete and Options.",
 					"attributes": [
 						{
 							"name": "locale"
