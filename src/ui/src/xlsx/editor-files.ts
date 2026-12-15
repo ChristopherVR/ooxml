@@ -649,6 +649,8 @@ async function saveDownload(
 			: (core.fileStorage ?? core.storage);
 	let edited = false;
 	const changed = () => (edited = true);
+	let finishSave: ((success: boolean) => Promise<void>) | undefined;
+	let persisted = false;
 	saving.add(core);
 	try {
 		if (copyOnly) {
@@ -656,6 +658,12 @@ async function saveDownload(
 			if (!confirmed || core.workbook !== workbook) return;
 		}
 		const committed = commitDraft(core);
+		if (!directDownload && !copyOnly && format === 'xlsx') {
+			const finish = await core.vba.beginWorkbookSave(reason === 'saveAs');
+			if (finish === false || core.workbook !== workbook) return;
+			finishSave = finish;
+			checkCopyWarnings(core, format, warnings);
+		}
 		acknowledge = core.recovery?.saveAcknowledgement();
 		chrome?.setSaveState('saving');
 		core.host.addEventListener('workbook-change', changed);
@@ -717,6 +725,7 @@ async function saveDownload(
 			name = result.fileName;
 			copyOnly ||= result.keepOriginal;
 		} else downloadBytes(core.host.ownerDocument, bytes, name);
+		persisted = true;
 		if (!directDownload && !copyOnly && core.workbook === committed)
 			rememberSaveFormat(committed, format);
 		if (
@@ -731,39 +740,43 @@ async function saveDownload(
 				extension === 'xlam')
 		)
 			workbook.format = extension;
+		if (!copyOnly && !directDownload && core.workbook === workbook && name !== core.fileName) {
+			core.fileName = name;
+			chrome?.fileNameChanged();
+			const saved = saveFormat(name);
+			const extension = extensionOf(name);
+			if (
+				(extension === 'xlsx' || extension === 'ods') &&
+				(source === 'xls' ||
+					source === 'xlsb' ||
+					source === 'csv' ||
+					(source === 'ods' && saved === 'ods'))
+			)
+				core.shell?.toast(
+					core.ctx.t(
+						saved === 'ods'
+							? 'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.'
+							: 'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.',
+						{ name },
+					),
+					'info',
+				);
+		}
 	} catch (error) {
 		if (core.workbook === workbook) chrome?.setSaveState(core.dirty.dirty ? 'dirty' : 'saved');
 		throw error;
 	} finally {
-		core.host.removeEventListener('workbook-change', changed);
-		saving.delete(core);
+		try {
+			if (finishSave && core.workbook === workbook) await finishSave(persisted);
+		} finally {
+			core.host.removeEventListener('workbook-change', changed);
+			saving.delete(core);
+		}
 	}
 	if (core.workbook !== workbook) return;
 	if (copyOnly || directDownload) {
 		chrome?.setSaveState(core.dirty.dirty ? 'dirty' : 'saved');
 		return;
-	}
-	if (name !== core.fileName) {
-		core.fileName = name;
-		chrome?.fileNameChanged();
-		const saved = saveFormat(name);
-		const extension = extensionOf(name);
-		if (
-			(extension === 'xlsx' || extension === 'ods') &&
-			(source === 'xls' ||
-				source === 'xlsb' ||
-				source === 'csv' ||
-				(source === 'ods' && saved === 'ods'))
-		)
-			core.shell?.toast(
-				core.ctx.t(
-					saved === 'ods'
-						? 'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.'
-						: 'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.',
-					{ name },
-				),
-				'info',
-			);
 	}
 	if (edited) return chrome?.setSaveState('dirty');
 	acknowledge?.(name);
@@ -841,12 +854,15 @@ export async function runFileCommand(
 				return await exportFile(core, fileName, 'csv');
 			case 'share':
 				return options.openShare?.();
-			case 'close':
+			case 'close': {
+				const closing = core.workbook;
+				if (!(await core.vba.beforeWorkbookClose()) || core.workbook !== closing) return;
 				if (
 					core.dirty.dirty &&
 					!(await confirmDiscard(core, 'Discard unsaved changes and close this workbook?'))
 				)
 					return;
+				if (core.workbook !== closing) return;
 				core.loadGeneration++;
 				core.setWorkbook(undefined);
 				core.fileName = DEFAULT_FILE_NAME;
@@ -854,6 +870,7 @@ export async function runFileCommand(
 				chrome?.setSaveState('saved');
 				core.requestRender();
 				return;
+			}
 			case 'print':
 				if (!core.workbook) return;
 				return printWorkbook(

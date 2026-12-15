@@ -333,6 +333,26 @@ For edits outside a running macro, call `bindings.worksheetEvents(action)` with
 the worksheet's stable identity. Pass each returned module, event and argument
 list to `runner.fireEvent` in order and stop at the first failed result.
 
+For an editable, unshared workbook with macros enabled, the editor's **Save** and
+**Save As** commands run [`Workbook_BeforeSave(SaveAsUI, Cancel)`](https://learn.microsoft.com/en-us/office/vba/api/excel.workbook.beforesave)
+before writing the Excel package. `SaveAsUI` is true for **Save As**. Set `Cancel = True`
+to stop the save. Changes made before the write go into the file. The
+[`Workbook_AfterSave(Success)`](https://learn.microsoft.com/en-us/office/vba/api/excel.workbook.aftersave)
+handler sees the new file name after a successful Save As, or `False` on a failed write.
+Changes it makes remain unsaved. For a browser download, success means the editor
+handed the bytes to the browser. The browser decides where the download finishes.
+
+**File > Close** runs [`Workbook_BeforeClose(Cancel)`](https://learn.microsoft.com/en-us/office/vba/api/excel.workbook.beforeclose)
+before asking about unsaved changes. A true `Cancel` keeps the workbook open.
+All three handlers respect [`Application.EnableEvents`](https://learn.microsoft.com/en-us/office/vba/api/excel.application.enableevents).
+Recovery, export, conversion copies and direct `saveBytes` or `download` calls do not raise
+save events. Closing a browser tab or replacing a document through the embedding API
+does not run a close handler.
+
+An embedding host can pass an action to `bindings.workbookEvents`. Call
+`runner.fireEvent(module, event, args)` for the returned handler and check the last
+returned argument for cancellation on `BeforeSave` or `BeforeClose`.
+
 The worker accepts up to 16 notifications per host reply, 256 pending and 4,096 per run.
 The worker runs the worksheet handler and then the workbook handler before the
 next VBA statement. They share the calling macro's execution limits.

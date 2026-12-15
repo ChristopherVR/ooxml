@@ -322,7 +322,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       runs worksheet and workbook change, selection and activation handlers before
       the next VBA statement. The editor also sends these events for local cell edits,
       selection and sheet switches after consent. Ctrl+Enter and multi-area clears send
-      one change per affected sheet. Additional event types, wider object model coverage
+      one change per affected sheet. Workbook events can cancel Save, Save As or File > Close
+      and report save success or failure. Additional event types, wider object model coverage
       and native comparisons remain open
       ([VBA](../shared/vba.md)).
 - [ ] **P2** Editors open embedded UserForms with labels, text boxes, check boxes and

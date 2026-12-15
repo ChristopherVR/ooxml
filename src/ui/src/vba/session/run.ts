@@ -10,6 +10,7 @@ import {
 	type BasicVbaProject,
 	type VbaOfficeHost,
 	type VbaOfficeBindings,
+	type VbaWorkbookEvent,
 	type VbaWorksheetEvent,
 	type VbaRunLimits,
 	type VbaRunResult,
@@ -47,6 +48,7 @@ export class VbaRunBridge {
 	#loadedRevision = -1;
 	#loaded: VbaLoadResult | undefined;
 	#worksheetEvents: VbaOfficeBindings['worksheetEvents'];
+	#workbookEvents: VbaOfficeBindings['workbookEvents'];
 	#lifetime?: AbortController;
 	#forms = new Map<string, VbaUserFormBinding>();
 
@@ -153,6 +155,7 @@ export class VbaRunBridge {
 			this.#loadedRevision = revision;
 			this.#loaded = loaded;
 			this.#worksheetEvents = basic ? undefined : office?.worksheetEvents;
+			this.#workbookEvents = basic ? undefined : office?.workbookEvents;
 		}
 		return loaded;
 	}
@@ -180,6 +183,14 @@ export class VbaRunBridge {
 			const result = await runner.fireEvent(module, event, args);
 			if (!result.ok) return result;
 		}
+	}
+
+	async workbookEvent(action: VbaWorkbookEvent) {
+		const runner = this.#runner;
+		const loaded = this.#loaded;
+		if (!runner || !loaded || !runner.isLoaded(loaded)) return;
+		const entry = this.#workbookEvents?.(action)[0];
+		if (entry) return runner.fireEvent(entry.module, entry.event, entry.args);
 	}
 
 	run(name: string): Promise<VbaRunResult> {
@@ -213,5 +224,6 @@ export class VbaRunBridge {
 		this.#loadedRevision = -1;
 		this.#loaded = undefined;
 		this.#worksheetEvents = undefined;
+		this.#workbookEvents = undefined;
 	}
 }

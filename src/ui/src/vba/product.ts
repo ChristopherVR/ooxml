@@ -161,6 +161,27 @@ export class ProductVba {
 		if (this.enabled) this.#active?.worksheetEvent(action);
 	}
 
+	/** Only an editor's explicit Save or Save As can raise workbook save events.
+	 * A delayed storage result may never enter another session or revision. */
+	async beginWorkbookSave(
+		saveAsUI: boolean,
+	): Promise<false | undefined | ((success: boolean) => Promise<void>)> {
+		const session = this.#active;
+		if (!this.enabled || !session || !session.workbookEventsEnabled) return;
+		const revision = session.editRevision;
+		if (!(await session.workbookEvent({ kind: 'BeforeSave', saveAsUI }))) return false;
+		return async (success) => {
+			if (this.enabled && this.#active === session && session.editRevision === revision)
+				await session.workbookEvent({ kind: 'AfterSave', success });
+		};
+	}
+
+	beforeWorkbookClose(): Promise<boolean> | boolean {
+		return this.enabled && this.#active
+			? this.#active.workbookEvent({ kind: 'BeforeClose' })
+			: true;
+	}
+
 	async open(command: VbaProductCommand): Promise<void> {
 		const session = await this.#ensure();
 		if (!session || session !== this.#active || !this.enabled) return;

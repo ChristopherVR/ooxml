@@ -261,6 +261,7 @@ export function excelVbaHost(input: {
 			globalObject: application,
 			documentObject: tabs.documentObject,
 			worksheetEvents: events.worksheetEvents,
+			workbookEvents: events.workbookEvents,
 		};
 	};
 }

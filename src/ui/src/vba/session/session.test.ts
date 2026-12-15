@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { MessageChannel } from 'node:worker_threads';
+import { testVbaWorker } from '../__fixtures__/worker';
 import { readVbaProject, saveVbaProject } from 'ooxml-core/vba';
 import { excelVbaHost, type VbaOfficeHost, type VbaWorksheetPort } from 'ooxml-core/vba/run';
-import { startVbaWorker, type VbaWorkerEndpoint } from 'ooxml-core/vba/worker';
 import { afterEach, describe, expect, it } from 'vitest';
 import { formProject } from '../../../../core/vba/test-support/form-workbook';
 import { readVbaProjectBin } from 'ooxml-core/vba';
@@ -44,21 +43,7 @@ function mount(host?: VbaOfficeHost, readOnly = () => false) {
 		onNotice: () => undefined,
 		startWorker: () => {
 			starts++;
-			const { port1, port2 } = new MessageChannel();
-			startVbaWorker(port2 as unknown as VbaWorkerEndpoint);
-			return {
-				postMessage: (message) => port1.postMessage(message),
-				onMessage: (listener) => {
-					port1.on('message', listener);
-					return () => {
-						port1.off('message', listener);
-					};
-				},
-				terminate: () => {
-					port1.close();
-					port2.close();
-				},
-			};
+			return testVbaWorker();
 		},
 	});
 	sessions.push(session);

@@ -1,14 +1,8 @@
 // @vitest-environment jsdom
-import { MessageChannel } from 'node:worker_threads';
+import { testVbaWorker } from '../../vba/__fixtures__/worker';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PptxHandler, getElementTextContent } from 'ooxml-core/pptx';
-import { startVbaWorker, type VbaWorkerEndpoint } from 'ooxml-core/vba/worker';
-import {
-	VbaHostObjects,
-	VbaRunner,
-	inspectBasicVbaProject,
-	type VbaWorkerChannel,
-} from 'ooxml-core/vba/run';
+import { VbaHostObjects, VbaRunner, inspectBasicVbaProject } from 'ooxml-core/vba/run';
 import { buildBasicPresentation } from '../../../../core/vba/test-support/basic-presentation';
 import { VBA_TRUST_EVENTS, VBA_MACROS_EVENTS, type OfficeUiVbaMacrosDialog } from '../../vba/index';
 import * as sandbox from '../../vba/host/index';
@@ -18,23 +12,6 @@ import { prepareElementUpdateBatch, type ElementUpdate } from './element-update-
 import { saveDeckWithPassword } from './deck-save-encryption';
 import { presentationCopies } from './vba-save';
 
-function worker(): VbaWorkerChannel {
-	const { port1, port2 } = new MessageChannel();
-	startVbaWorker(port2 as unknown as VbaWorkerEndpoint);
-	return {
-		postMessage: (message) => port1.postMessage(message),
-		onMessage(listener) {
-			port1.on('message', listener);
-			return () => {
-				port1.off('message', listener);
-			};
-		},
-		terminate() {
-			port1.close();
-			port2.close();
-		},
-	};
-}
 const handlers: PptxHandler[] = [];
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -65,7 +42,7 @@ it('requires explicit Impress module selection, consent and invocation, saving e
 	const { handler, options, title } = await deck();
 	const start = vi
 		.spyOn(sandbox, 'createVbaSandboxChannel')
-		.mockImplementation(async () => worker());
+		.mockImplementation(async () => testVbaWorker());
 	const host = document.createElement('div');
 	document.body.append(host);
 	const mounted = mountPowerPointVba(host, options);
@@ -127,7 +104,7 @@ it('keeps read-only and stale Impress shapes protected', async () => {
 	const project = await inspectBasicVbaProject(handler.getBasicSource()!, 'presentation', [
 		{ name: 'Entry' },
 	]);
-	const runner = new VbaRunner({ objects, start: worker });
+	const runner = new VbaRunner({ objects, start: testVbaWorker });
 	try {
 		expect(
 			(await runner.load({ ...host(objects), modules: project.runnableModules() })).diagnostics,

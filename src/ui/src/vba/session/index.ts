@@ -18,6 +18,7 @@ import type {
 	VbaOfficeHost,
 	VbaRunResult,
 	VbaWorkerChannel,
+	VbaWorkbookEvent,
 	VbaWorksheetEvent,
 } from 'ooxml-core/vba/run';
 import { alertDialog, confirmDialog } from '../../controls';
@@ -689,6 +690,43 @@ export class VbaDocumentSession {
 		if (!macro || matches.length !== 1) return false;
 		void this.#execute(() => this.#runner.run(macro.qualifiedName));
 		return true;
+	}
+
+	get workbookEventsEnabled(): boolean {
+		return (
+			this.#project?.host === 'excel' &&
+			this.#enabled &&
+			!this.#disposed &&
+			!this.#opening &&
+			!this.#worksheetError &&
+			!this.options.readOnly()
+		);
+	}
+
+	/** Wait for a pending cell commit and its change handlers before saving or closing.
+	 * A command belongs only to the project that was active when it started. */
+	async workbookEvent(action: VbaWorkbookEvent): Promise<boolean> {
+		const project = this.#project;
+		if (!project || !this.workbookEventsEnabled) return true;
+		const revision = this.#revision;
+		while (this.#busy && !this.#disposed && revision === this.#revision) await this.#idle;
+		if (!this.workbookEventsEnabled || revision !== this.#revision || !this.#ability.canRun)
+			return false;
+		const name = 'workbook_' + action.kind.toLowerCase();
+		if (
+			!project.autoExecProcedures().some(({ procedure }) => procedure.name.toLowerCase() === name)
+		)
+			return true;
+		let proceed = false;
+		await this.#execute(async () => {
+			const result = await this.#runner.workbookEvent(action);
+			const cancel = result?.args.at(-1);
+			proceed =
+				!result ||
+				(result.ok && (action.kind === 'AfterSave' || (cancel?.t === 'boolean' && !cancel.v)));
+			return result;
+		});
+		return proceed && !this.#disposed && revision === this.#revision;
 	}
 
 	/** Keep consecutive edits in order while the worker loads. Drop work from a prior

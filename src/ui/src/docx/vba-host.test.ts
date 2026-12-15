@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { MessageChannel } from 'node:worker_threads';
+import { testVbaWorker } from '../vba/__fixtures__/worker';
 import { afterEach, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { EditorState } from 'prosemirror-state';
@@ -7,7 +7,6 @@ import { history, undo } from 'prosemirror-history';
 import { EditorView } from 'prosemirror-view';
 import { loadDocx } from 'ooxml-core/docx';
 import { VbaRunner, VbaHostObjects, basicVbaModule } from 'ooxml-core/vba/run';
-import { startVbaWorker, type VbaWorkerEndpoint } from 'ooxml-core/vba/worker';
 import { modelToDoc, docToModel } from './model-adapter';
 import type { EditorCore } from './editor-core';
 import { documentVbaHost } from './vba-host';
@@ -76,23 +75,7 @@ async function setup(mode = 'plain') {
 		const runner = new VbaRunner({
 			objects,
 			debug: (line) => lines.push(line.trim()),
-			start: () => {
-				const { port1, port2 } = new MessageChannel();
-				startVbaWorker(port2 as unknown as VbaWorkerEndpoint);
-				return {
-					postMessage: (message) => port1.postMessage(message),
-					onMessage(listener) {
-						port1.on('message', listener);
-						return () => {
-							port1.off('message', listener);
-						};
-					},
-					terminate() {
-						port1.close();
-						port2.close();
-					},
-				};
-			},
+			start: testVbaWorker,
 		});
 		try {
 			const source = 'Sub Main()\n' + body + '\nEnd Sub';

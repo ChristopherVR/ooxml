@@ -1,15 +1,9 @@
 // @vitest-environment jsdom
-import { MessageChannel } from 'node:worker_threads';
+import { testVbaWorker } from '../vba/__fixtures__/worker';
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadDocument } from 'ooxml-core/docx/load';
 import { loadDocx } from 'ooxml-core/docx';
-import {
-	inspectBasicVbaProject,
-	VbaRunner,
-	VbaHostObjects,
-	type VbaWorkerChannel,
-} from 'ooxml-core/vba/run';
-import { startVbaWorker, type VbaWorkerEndpoint } from 'ooxml-core/vba/worker';
+import { inspectBasicVbaProject, VbaRunner, VbaHostObjects } from 'ooxml-core/vba/run';
 import { buildBasicDocument } from '../../../core/vba/test-support/basic-package';
 import * as sandbox from '../vba/host/index';
 import { VBA_TRUST_EVENTS, VBA_MACROS_EVENTS, type OfficeUiVbaMacrosDialog } from '../vba/index';
@@ -24,23 +18,6 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function worker(): VbaWorkerChannel {
-	const { port1, port2 } = new MessageChannel();
-	startVbaWorker(port2 as unknown as VbaWorkerEndpoint);
-	return {
-		postMessage: (message) => port1.postMessage(message),
-		onMessage(listener) {
-			port1.on('message', listener);
-			return () => {
-				port1.off('message', listener);
-			};
-		},
-		terminate() {
-			port1.close();
-			port2.close();
-		},
-	};
-}
 function mount() {
 	const editor = document.createElement('docx-editor');
 	document.body.append(editor);
@@ -78,7 +55,7 @@ it('binds explicitly selected Writer Basic to the real Word view and saves chang
 	]);
 	const runner = new VbaRunner({
 		objects,
-		start: worker,
+		start: testVbaWorker,
 	});
 	const text = () => core.view!.state.doc.textContent;
 	try {
@@ -114,7 +91,7 @@ it('binds explicitly selected Writer Basic to the real Word view and saves chang
 it('asks for a Writer module, then separate consent and an explicit Run on the selected entry', async () => {
 	const start = vi
 		.spyOn(sandbox, 'createVbaSandboxChannel')
-		.mockImplementation(async () => worker());
+		.mockImplementation(async () => testVbaWorker());
 	const { editor, core } = mount();
 	await editor.load(await buildBasicDocument(), 'Hello.odt');
 	const root = editor.shadowRoot!;

@@ -1,6 +1,6 @@
 import { VbaHostError, type VbaHostObjects } from './host-objects';
 import type { VbaHostEvent, VbaHostMember } from './protocol';
-import type { VbaWorksheetEvent } from './excel-events';
+import type { VbaWorkbookEvent, VbaWorksheetEvent } from './excel-events';
 import type { VbaWireObject, VbaWireValue } from './wire';
 
 export interface VbaOfficeBindings {
@@ -10,6 +10,8 @@ export interface VbaOfficeBindings {
 	readonly documentObject?: (module: string, className: string) => VbaWireObject | undefined;
 	/** Resolve editor actions to subscribed handlers after loading the workbook. */
 	readonly worksheetEvents?: (action: VbaWorksheetEvent) => readonly VbaHostEvent[];
+	/** Invoke these handlers with fireEvent and read the returned Cancel argument before saving or closing. */
+	readonly workbookEvents?: (action: VbaWorkbookEvent) => readonly VbaHostEvent[];
 }
 
 export type VbaOfficeHost = (objects: VbaHostObjects) => VbaOfficeBindings;

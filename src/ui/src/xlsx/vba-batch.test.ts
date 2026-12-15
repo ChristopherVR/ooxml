@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { MessageChannel } from 'node:worker_threads';
+import { testVbaWorker } from '../vba/__fixtures__/worker';
 import { createVbaProjectModel, readVbaProjectBin } from 'ooxml-core/vba';
-import { startVbaWorker, type VbaWorkerEndpoint } from 'ooxml-core/vba/worker';
 import { VBA_TRUST_EVENTS, type OfficeUiVbaEditor } from '../vba';
 import { VbaDocumentSession } from '../vba/session';
 import { workbookVbaHost } from './vba-host';
@@ -104,21 +103,7 @@ it('fires one Worksheet_Change per batch and does not echo a VBA multi-area writ
 		onNotice: () => {},
 		startWorker: () => {
 			starts++;
-			const { port1, port2 } = new MessageChannel();
-			startVbaWorker(port2 as unknown as VbaWorkerEndpoint);
-			return {
-				postMessage: (message) => port1.postMessage(message),
-				onMessage(listener) {
-					port1.on('message', listener);
-					return () => {
-						port1.off('message', listener);
-					};
-				},
-				terminate() {
-					port1.close();
-					port2.close();
-				},
-			};
+			return testVbaWorker();
 		},
 	});
 	const relay = vi

@@ -6,6 +6,12 @@ import type { VbaWorksheetPort } from './office-excel';
 import type { VbaHostEvent } from './protocol';
 import type { VbaWireObject } from './wire';
 
+/** Explicit workbook commands, with a fresh ByRef Cancel for each attempt. */
+export type VbaWorkbookEvent =
+	| { readonly kind: 'BeforeSave'; readonly saveAsUI: boolean }
+	| { readonly kind: 'AfterSave'; readonly success: boolean }
+	| { readonly kind: 'BeforeClose' };
+
 /** An editor action on the worksheet identified by its port or stable identity. */
 export type VbaWorksheetEvent =
 	| {
@@ -80,6 +86,27 @@ export function excelEvents(
 			if (before && after && (before.identity ?? before) === (after.identity ?? after)) return;
 			if (before) emit(before, 'Deactivate');
 			if (after) emit(after, 'Activate');
+		},
+		workbookEvents(action: VbaWorkbookEvent): readonly VbaHostEvent[] {
+			if (!enabled || !objects.watching) return [];
+			const out: VbaHostEvent[] = [];
+			objects.notify(
+				workbook,
+				action.kind,
+				() => {
+					const cancel = { t: 'boolean', v: false } as const;
+					switch (action.kind) {
+						case 'BeforeSave':
+							return [{ t: 'boolean', v: action.saveAsUI }, cancel];
+						case 'AfterSave':
+							return [{ t: 'boolean', v: action.success }];
+						case 'BeforeClose':
+							return [cancel];
+					}
+				},
+				out,
+			);
+			return out;
 		},
 		worksheetEvents(action: VbaWorksheetEvent): readonly VbaHostEvent[] {
 			if (!enabled || !objects.watching) return [];

@@ -12,6 +12,9 @@ After you enable macros, typing in the spreadsheet editor, selecting cells and
 switching sheets can also trigger their handlers.
 When you fill a selection with Ctrl+Enter or clear several ranges at once,
 your change handler receives a single target for each sheet you edited.
+You can check required fields in `Workbook_BeforeSave` and cancel a save or
+use `Workbook_BeforeClose` to keep a workbook open. `Workbook_AfterSave`
+reports whether the editor could write the file.
 Use relative subranges and `SpecialCells` to work with just the blank cells,
 constants or formulas in a range. Calc macros can navigate the used area and
 select a range through the document controller.
