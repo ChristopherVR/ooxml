@@ -8,6 +8,7 @@ import {
 } from './office';
 import type { VbaWireObject, VbaWireValue } from './wire';
 import type { Span, WordStory, WordStoryPort } from './word-story';
+import { cellEditMembers, wordCellEdits } from './word-cell-edit';
 import { intersects, storyTables, type StoryTable } from './word-table-model';
 
 export const tableConstants = {
@@ -32,6 +33,7 @@ export function wordTables(
 	range: (start: number, end: number) => VbaWireObject,
 ) {
 	const model = storyTables(input, story);
+	const edits = wordCellEdits(objects, story);
 	const toRange = ({ start, end }: Span) => range(start, end);
 	const spanMembers = [
 		{ name: 'Range', get: true },
@@ -59,6 +61,7 @@ export function wordTables(
 	objects.defineClass({
 		name: 'Cell',
 		members: [
+			...cellEditMembers,
 			...spanMembers,
 			...['RowIndex', 'ColumnIndex', 'Row', 'Column', 'Next', 'Previous'].map((name) => ({
 				name,
@@ -100,42 +103,58 @@ export function wordTables(
 	}
 
 	function cell(t: StoryTable, row: number, col: number): VbaWireObject {
-		const read = () => t.cell(row, col);
-		read();
+		const { read, call, bind } = edits(t, row, col);
 		const adjacent = (step: number): VbaWireObject => {
 			const { visible, index } = t.grid();
 			const next = visible[index.get(read().start)! + step];
 			return next ? cell(t, next.row, next.col) : { t: 'object', id: null };
 		};
-		return objects.add('Cell', {
-			get: officeGetters({
-				Range: () => toRange(read()),
-				RowIndex: () => officeLong(row + 1),
-				ColumnIndex: () => officeLong(col + 1),
-				Row: () => axis(t, true, row),
-				Column: () => axis(t, false, col),
-				Next: () => adjacent(1),
-				Previous: () => adjacent(-1),
-			}),
-			call: select(read),
+		const get = officeGetters({
+			Range: () => toRange(read()),
+			RowIndex: () => officeLong(row + 1),
+			ColumnIndex: () => officeLong(col + 1),
+			Row: () => axis(t, true, row),
+			Column: () => axis(t, false, col),
+			Next: () => adjacent(1),
+			Previous: () => adjacent(-1),
 		});
+		return bind(
+			objects.add('Cell', {
+				get: (name, args) => {
+					read();
+					return get(name, args);
+				},
+				call,
+			}),
+		);
 	}
 
 	function axis(t: StoryTable, isRow: boolean, index: number): VbaWireObject {
+		const bounds = t.read();
+		const guard = story.track(bounds.start, bounds.end);
 		const grid = t.grid();
 		if (isRow && grid.vertical) throw new VbaHostError(5991);
 		if (!isRow && grid.variableColumns) throw new VbaHostError(5992);
-		const read = () => ({
-			start: t.cell(index, 0).start,
-			end: t.grid().rows[index]!.at(-1)!.end + 2,
-		});
+		const read = () => {
+			guard.read();
+			return {
+				start: t.cell(index, 0).start,
+				end: t.grid().rows[index]!.at(-1)!.end + 2,
+			};
+		};
 		return objects.add(isRow ? 'Row' : 'Column', {
 			get: officeGetters({
 				Range: () => toRange(read()),
-				Index: () => officeLong(index + 1),
+				Index: () => {
+					guard.read();
+					return officeLong(index + 1);
+				},
 				Cells: collection(
 					'Cells',
-					() => (isRow ? t.grid().rows[index]!.length : t.grid().columns[index]!.length),
+					() => {
+						guard.read();
+						return isRow ? t.grid().rows[index]!.length : t.grid().columns[index]!.length;
+					},
 					(i) => (isRow ? cell(t, index, i) : cell(t, t.grid().columns[index]![i]!, index)),
 				),
 			}),

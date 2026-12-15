@@ -81,7 +81,10 @@ export function writerTables(
 			columns = axis(false);
 		const name = () => officeText(t.name);
 		const cell = (row: number, col: number) => {
+			const bounds = t.read();
+			const guard = story.track(bounds.start, bounds.end);
 			const slot = () => {
+				guard.read();
 				const entry = t.grid().rows[row]?.[col];
 				if (!entry) throw new VbaHostError(9);
 				return entry;

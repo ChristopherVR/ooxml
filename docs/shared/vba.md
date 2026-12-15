@@ -389,9 +389,19 @@ Numeric collection indexes start at one.
   physical cells in that row. A vertical continuation contributes a marker
   to the text positions and is skipped by `Range.Cells`. Check `Table.Uniform`
   first. Accessing an individual row with vertical merges raises 5991.
-  Accessing a column with varying row widths raises 5992. Nested tables and
-  changes to merge boundaries remain unsupported. Column counts in partial
-  ranges and cell counts across table boundaries can differ from Word.
+  Accessing a column with varying row widths raises 5992. Column counts in
+  partial ranges and cell counts across table boundaries can differ from Word.
+- [Cell.Merge](https://learn.microsoft.com/en-us/office/vba/api/word.cell.merge)
+  and [Cell.Split](https://learn.microsoft.com/en-us/office/vba/api/word.cell.split)
+  use the editor's table commands and support Undo. For example,
+  `t.Cell(1, 1).Merge MergeTo:=t.Cell(1, 2)` combines the first two cells.
+  `t.Cell(1, 1).Split NumColumns:=2` splits the merged cell. Refresh references to
+  other cells or ranges inside the changed table before using them again.
+  These operations require plain, editable tables. Nested tables, fields,
+  controls, hidden content and ambiguous rectangles are refused. A split
+  accepts at most 63 rows or columns and 1,024 cells. The projected table
+  grid must fit within 4,096 positions. Integrations supply `editTable` on
+  the Word story port.
 - Excel worksheet and chart document modules bind by a unique code name. For an Excel add-in,
   `ThisWorkbook` refers to the add-in. The host does not expose a caller workbook, so it
   refuses implicit range writes that would otherwise edit the add-in by mistake.

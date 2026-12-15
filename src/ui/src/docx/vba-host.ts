@@ -5,6 +5,7 @@ import { VbaHostError, wordVbaHost, writerVbaHost } from 'ooxml-core/vba/run';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
 import type { EditorCore } from './editor-core';
 import { bodyStory } from './vba-story';
+import { editDocumentTable } from './vba-table-edit';
 import { documentParagraphFormat } from './vba-paragraph-format';
 import { documentFont } from './vba-font';
 import { replaceTargets } from './search-document';
@@ -158,6 +159,10 @@ export function documentVbaHost(
 		paragraphFormat: paragraph.paragraphFormat,
 		formatParagraph: (...args) => preserveSelection(() => paragraph.formatParagraph(...args)),
 		tables: () => story(live().state.doc).tables(),
+		editTable: (edit) => {
+			const view = writableMetadata();
+			editDocumentTable(core, view, story(view.state.doc), edit);
+		},
 		name: () => core.shell.chrome?.fileName ?? core.pendingFileName ?? DEFAULT_FILE_NAME,
 		revision: () => core.view?.state.doc,
 		selection: () => {

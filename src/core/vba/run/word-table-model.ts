@@ -97,6 +97,7 @@ function validate(table: WordTable, text: string) {
  * checks prevent an old handle from addressing a different editor document. */
 export function storyTables(input: WordStoryPort, story: WordStory) {
 	let version: object | string | undefined;
+	let layout = story.tableVersion;
 	let entries: {
 		index: number;
 		name: string;
@@ -106,7 +107,8 @@ export function storyTables(input: WordStoryPort, story: WordStory) {
 	const list = () => {
 		const text = input.text();
 		const current = input.revision?.() ?? text;
-		if (version !== current) {
+		// Splitting a vertical merge can leave every character and marker intact.
+		if (version !== current || layout !== story.tableVersion) {
 			const tables = input.tables?.() ?? [];
 			if (tables.length > 4096) throw new VbaHostError(7);
 			let offset = 0;
@@ -117,6 +119,7 @@ export function storyTables(input: WordStoryPort, story: WordStory) {
 				return { index, name: table.name ?? 'Table' + (index + 1), table };
 			});
 			version = current;
+			layout = story.tableVersion;
 		}
 		return entries;
 	};

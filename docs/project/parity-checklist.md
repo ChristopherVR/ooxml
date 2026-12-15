@@ -327,8 +327,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Word supports typing properties at the active insertion point. Independent
       collapsed ranges and Writer cursors cannot set typing properties.
       Word and Writer navigate existing horizontal and vertical merges and edit
-      visible cells. Writer exposes `CellName` and `RowSpan`. Hidden continuation text,
-      nested tables, merge commands and some partial-range counts remain open.
+      visible cells. Writer exposes `CellName` and `RowSpan`. Word supports
+      `Cell.Merge` and `Cell.Split` in plain tables with undo and save/reopen tests.
+      Hidden continuation text, nested tables, Writer merge commands and some
+      partial-range counts remain open.
       Writer supports paragraph navigation, enumeration and literal search and replacement.
       DOCM and ODT browser checks cover file selection, consent, macro edits,
       undo, redo and reopening a saved copy across six Word bindings.

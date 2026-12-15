@@ -16,7 +16,7 @@ const horizontal = [
 	[cell('D'), cell('E'), cell('F')],
 ];
 
-async function run(source: Source[][], body: string, writer = false) {
+async function run(source: Source[][], body: string, writer = false, splitVertical = false) {
 	let text = '';
 	const cells = source.map((row) => {
 		const spans = row.map(({ text: value, ...props }) => {
@@ -35,6 +35,14 @@ async function run(source: Source[][], body: string, writer = false) {
 		name: () => 'Document1',
 		text: () => text,
 		tables: () => [table],
+		...(splitVertical
+			? {
+					editTable: () => {
+						delete cells[0]![0]!.rowSpan;
+						delete cells[1]![0]!.continuation;
+					},
+				}
+			: {}),
 		replaceText: () => {
 			throw new Error('Unexpected edit');
 		},
@@ -189,3 +197,23 @@ it('reports remaining negative RowSpan for each continuation, but rejects its ed
 		lines: ['4', '-3', '-2', '-1'],
 	});
 });
+
+it('refreshes a grid after splitting a vertical merge without changing story text or a host revision', async () => {
+	expect(
+		await run(
+			vertical,
+			'Debug.Print t.Range.Cells.Count\nt.Cell(1,1).Split NumRows:=2\nDebug.Print t.Range.Cells.Count\nDebug.Print t.Cell(2,1).RowIndex',
+			false,
+			true,
+		),
+	).toMatchObject({ result: { ok: true }, lines: ['5', '6', '2'] });
+});
+
+it.each(['t.Cell(1,1).Split NumColumns:=2', 't.Cell(1,1).Merge t.Cell(1,2)'])(
+	'requires explicit structural editing capability for %s',
+	async (body) => {
+		expect(await run(vertical, body)).toMatchObject({
+			result: { ok: false, error: { number: 438 } },
+		});
+	},
+);

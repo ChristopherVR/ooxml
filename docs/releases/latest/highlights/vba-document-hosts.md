@@ -31,6 +31,8 @@ Open a DOCM or ODT file from the Word demo's file chooser and select **View > Ma
 Word and Writer macros can read and edit visible cells, including cells that
 span several rows or columns. In Word, use `Table.Uniform` before accessing
 individual rows or columns. In Writer, check `CellName` and `RowSpan`.
+Use `Cell.Merge` or `Cell.Split` to change the layout of a plain Word table.
+You can undo each change or save the new layout with the document.
 In Word, replacing a selected cell's text preserves its end mark and supports undo.
 Use a macro to set the font, size, bold or italic on a passage in Word or Writer.
 At the insertion point in Word, set `Selection.Font.Bold = True` before

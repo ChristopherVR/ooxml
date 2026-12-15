@@ -22,6 +22,15 @@ interface ParagraphProperties {
 }
 type ParagraphState = { [K in keyof ParagraphProperties]: ParagraphProperties[K] | null };
 
+export type WordTableEdit =
+	| { readonly kind: 'merge'; readonly source: number; readonly destination: number }
+	| {
+			readonly kind: 'split';
+			readonly source: number;
+			readonly rows: number;
+			readonly columns: number;
+	  };
+
 export interface WordStoryPort {
 	readonly text: () => string;
 	/** Effective text properties. Null marks a property that differs across runs. */
@@ -34,6 +43,8 @@ export interface WordStoryPort {
 	readonly selection?: () => Span | undefined;
 	readonly select?: (span: Span) => void;
 	readonly tables?: () => readonly WordTable[];
+	/** Positions point at the first character of a visible cell, in main-story offsets. */
+	readonly editTable?: (edit: WordTableEdit) => void;
 	readonly bookmarks?: () => readonly (Span & { name: string })[];
 	readonly setBookmark?: (name: string, span: Span) => void;
 	readonly deleteBookmark?: (name: string) => void;
@@ -43,6 +54,7 @@ export interface WordStoryPort {
 }
 
 interface Change extends Span {
+	readonly structural: boolean;
 	readonly next: number;
 }
 
@@ -90,7 +102,10 @@ export class TextSpanHistory {
 			if (epoch !== this.#epoch || this.#count - at > this.#changes.length)
 				throw new VbaHostError(5825, 'This range is no longer available.');
 			while (at < this.#count) {
-				const edit = this.#changes[at++ % 1024]!;
+				const edit = this.#changes[at % 1024]!;
+				// No safe character mapping exists inside a rearranged table.
+				if (edit.structural && edit.start < end && edit.end > start) throw new VbaHostError(5825);
+				at++;
 				const delta = edit.next - edit.end;
 				if (edit.end <= start) {
 					start += delta;
@@ -112,9 +127,9 @@ export class TextSpanHistory {
 		return { read, set };
 	}
 
-	accept(span: Span, next: number): void {
+	accept(span: Span, next: number, structural = false): void {
 		this.#revision = this.#version();
-		this.#changes[this.#count++ % 1024] = { ...span, next };
+		this.#changes[this.#count++ % 1024] = { start: span.start, end: span.end, next, structural };
 	}
 
 	metadata(change: () => void): void {
@@ -128,6 +143,11 @@ export class TextSpanHistory {
 
 export class WordStory {
 	private readonly history: TextSpanHistory;
+	#tableVersion = 0;
+
+	get tableVersion() {
+		return this.#tableVersion;
+	}
 	readonly offsets: ReturnType<typeof wordOffsets>;
 
 	constructor(private readonly port: WordStoryPort) {
@@ -137,6 +157,15 @@ export class WordStory {
 
 	metadata(change: () => void): void {
 		this.history.metadata(change);
+	}
+
+	editTable(table: Span, edit: WordTableEdit): void {
+		if (!this.port.editTable) throw new VbaHostError(438);
+		const before = this.port.text().length;
+		this.port.editTable(edit);
+		this.#tableVersion++;
+		const next = table.end + (this.port.text().length - before);
+		this.history.accept(table, next, true);
 	}
 
 	selection(): Span {

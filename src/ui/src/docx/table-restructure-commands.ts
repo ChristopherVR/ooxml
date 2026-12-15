@@ -77,8 +77,9 @@ export interface RestructureContext {
 export function restructureContext(
 	view: EditorView,
 	includePlain = false,
+	selection: Selection = view.state.selection,
 ): RestructureContext | undefined {
-	const { $from, ranges } = view.state.selection;
+	const { $from, ranges } = selection;
 	let depth = $from.depth;
 	while (depth > 0 && $from.node(depth).type !== schema.nodes.table) depth--;
 	if (depth <= 0 || $from.depth < depth + 2) return undefined;
@@ -118,7 +119,7 @@ export function restructureContext(
 		selected,
 		rect,
 		// A drag or Shift+Arrow range defines the corners of the chosen rectangle.
-		mergeRect: view.state.selection instanceof TextSelection ? boundsOf([first, final]) : rect,
+		mergeRect: selection instanceof TextSelection ? boundsOf([first, final]) : rect,
 	};
 }
 
@@ -246,6 +247,17 @@ export function restructureWith(
 	return replaceTable(view, ctx, edit(ctx), newId, 'splitCell');
 }
 
+/** Prepare an edit at explicit cell endpoints without disturbing the live selection. */
+export function cellEditTransaction(
+	view: EditorView,
+	ctx: RestructureContext,
+	newId: IdFactory,
+	split?: Split,
+) {
+	const action = split ? 'splitCell' : 'mergeCells';
+	return tableTransaction(view, ctx, compute(ctx, action, newId, split), newId, action);
+}
+
 function replaceTable(
 	view: EditorView,
 	ctx: RestructureContext,
@@ -253,12 +265,25 @@ function replaceTable(
 	newId: IdFactory,
 	action: RestructureCommand,
 ): boolean {
-	if (!outcome) return false;
+	const transaction = tableTransaction(view, ctx, outcome, newId, action);
+	if (!transaction) return false;
+	dispatchTableEdit(view, transaction.scrollIntoView());
+	return true;
+}
+
+function tableTransaction(
+	view: EditorView,
+	ctx: RestructureContext,
+	outcome: Outcome,
+	newId: IdFactory,
+	action: RestructureCommand,
+) {
+	if (!outcome) return;
 	const { tablePos, table } = ctx;
 	let replacement: ProseMirrorNode | undefined;
 	if (outcome === 'table') replacement = schema.nodes.paragraph.create({ id: newId() });
 	else replacement = nodeFromResult(table, outcome, ctx.nested);
-	if (!replacement) return false;
+	if (!replacement) return;
 	const transaction = view.state.tr.replaceWith(tablePos, tablePos + table.nodeSize, replacement);
 	transaction.setMeta(RESTRUCTURE_TABLE_META, true);
 	transaction.setSelection(
@@ -273,6 +298,5 @@ function replaceTable(
 					view.state.selection.$head,
 				),
 	);
-	dispatchTableEdit(view, transaction.scrollIntoView());
-	return true;
+	return transaction;
 }
