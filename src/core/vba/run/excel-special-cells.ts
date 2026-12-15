@@ -1,4 +1,5 @@
-import type { CellRange } from '../../xlsx/address';
+import { rangeSize, type CellRange } from '../../xlsx/address';
+import { visibleCells } from './excel-visible';
 import type { CellValue } from '../../xlsx/model';
 import { boundedAreas, intersectArea, MAX_AREAS, unionAreas } from './excel-areas';
 import { VbaHostError } from './host-objects';
@@ -11,6 +12,7 @@ export const specialCellConstants = {
 	xlCellTypeFormulas: -4123,
 	xlCellTypeBlanks: 4,
 	xlCellTypeLastCell: 11,
+	xlCellTypeVisible: 12,
 	xlNumbers: 1,
 	xlTextValues: 2,
 	xlLogical: 4,
@@ -73,6 +75,7 @@ export function specialCells(
 	[type, filter]: readonly VbaWireValue[],
 ): CellRange[] {
 	const kind = officeIndex(type);
+	if (kind === specialCellConstants.xlCellTypeVisible) return visibleCells(sheet, areas);
 	const used = sheet.usedRange?.();
 	if (kind === xlCellTypeLastCell) {
 		if (!sheet.usedRange) throw new VbaHostError(438);
@@ -87,7 +90,18 @@ export function specialCells(
 		kind === xlCellTypeBlanks || !filter || filter.t === 'missing'
 			? undefined
 			: officeIndex(filter);
-	const search = used ? areas.flatMap((area) => intersectArea(area, used) ?? []) : areas;
+	// A single-cell call searches the sheet. Blanks include the leading
+	// unused rows and columns between A1 and the last used cell.
+	const all = areas.length === 1 && rangeSize(areas[0]!) === 1;
+	if (all && !sheet.usedRange) throw new VbaHostError(438);
+	if (sheet.usedRange && !used) throw new VbaHostError(1004, 'No cells were found.');
+	const extent =
+		used && kind === xlCellTypeBlanks ? { start: { row: 0, col: 0 }, end: used.end } : used;
+	const search = extent
+		? all
+			? [extent]
+			: areas.flatMap((area) => intersectArea(area, extent) ?? [])
+		: areas;
 	boundedAreas(search);
 	return matchingAreas(search, (row, col) => {
 		const expression = formula(row, col) !== undefined;

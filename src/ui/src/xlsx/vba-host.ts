@@ -255,6 +255,14 @@ export function workbookVbaHost(core: EditorCore, signal?: AbortSignal, basic = 
 					current(sheet);
 					return usedRange(sheet);
 				},
+				visibility: () => {
+					current(sheet);
+					return {
+						rowInfo: sheet.rowInfo,
+						columns: sheet.columns,
+						hiddenByDefault: sheet.format?.zeroHeight === true,
+					};
+				},
 				find: (range, query, after, previous) => {
 					try {
 						return findRangeCell(current(sheet), sheet, range, query, after, previous);

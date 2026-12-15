@@ -11,8 +11,10 @@ import type { StylePatch } from '../../xlsx/styles';
 import type {
 	CellStyle,
 	CellValue,
+	ColumnInfo,
 	DefinedName,
 	Font,
+	RowInfo,
 	SheetState,
 	ThemePalette,
 } from '../../xlsx/model';
@@ -47,6 +49,12 @@ export interface VbaWorksheetPort {
 	select?(range: CellRange, activate: boolean, areas?: readonly CellRange[]): void;
 	batch?(apply: () => void): void;
 	usedRange?(): CellRange | undefined;
+	/** Sparse row and column layout for SpecialCells(xlCellTypeVisible). */
+	visibility?(): {
+		rowInfo: ReadonlyMap<number, RowInfo>;
+		columns: readonly ColumnInfo[];
+		hiddenByDefault?: boolean;
+	};
 	currentRegion?(cell: CellAddress): CellRange;
 	find?(
 		area: CellRange,

@@ -16,7 +16,8 @@ You can check required fields in `Workbook_BeforeSave` and cancel a save or
 use `Workbook_BeforeClose` to keep a workbook open. `Workbook_AfterSave`
 reports whether the editor could write the file.
 Use relative subranges and `SpecialCells` to work with just the blank cells,
-constants or formulas in a range. Calc macros can navigate the used area and
+constants or formulas in a range. `SpecialCells(xlCellTypeVisible)` skips hidden
+rows and columns, including rows hidden by a filter. Calc macros can navigate the used area and
 select a range through the document controller.
 
 Use `Range.Font`, `Interior.Color` and `WrapText` to format cells from an Excel
@@ -46,5 +47,8 @@ macros can switch slides and select shapes when the editor provides these contro
 
 When saving an ODS copy, applications can explicitly select existing plaintext
 Basic modules to keep. The default export continues to omit scripts.
+
+Named `ByRef` arguments in VBA class calls now update the caller's variable.
+Binary dictionary keys keep their final byte even when a string has an odd length.
 
 See [macro host support and limitations](../../../shared/vba.md).

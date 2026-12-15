@@ -21,6 +21,10 @@ async function run(body: string[], readOnly = false, used = 'A1:D3') {
 	const sheet: VbaWorksheetPort = {
 		name: 'Data',
 		usedRange: () => parseRange(used),
+		visibility: () => ({
+			rowInfo: new Map([[1, { hidden: true }]]),
+			columns: [{ min: 1, max: 1, hidden: true }],
+		}),
 		formula: (row, col) => {
 			reads++;
 			return col === 2 && row > 0 ? (row === 1 ? '4*2' : '""') : undefined;
@@ -93,6 +97,37 @@ it('filters formulas, constants, blanks and the last used cell into live selecti
 	expect(result.writes).toEqual(['B1:B2', 'D3']);
 	expect(result.batches).toBe(1);
 	expect(result.cells[2]).toEqual([3, 'end', '', 'fill']);
+});
+
+it('keeps visible multi-area references editable and applies the usual write limit to large selections', async () => {
+	const result = await run([
+		'Dim part As Range',
+		'Set part = Range("A1:D3").SpecialCells(Type:=xlCellTypeVisible)',
+		'Debug.Print part.Address',
+		'Debug.Print part.CountLarge',
+		'part.Value2 = 7',
+		'Debug.Print Range("D2").SpecialCells(xlCellTypeVisible).CountLarge',
+		'On Error Resume Next',
+		'Range("D2").SpecialCells(xlCellTypeVisible).Value = 42',
+		'Debug.Print Err.Number',
+	]);
+	expect(result.output).toEqual(['$A$1,$C$1:$D$1,$A$3,$C$3:$D$3', '6', '17178804225', '1004']);
+	expect(result.writes).toEqual(['A1', 'C1:D1', 'A3', 'C3:D3']);
+	expect(result.batches).toBe(1);
+	expect(result.cells[1]?.[0]).toBe(2);
+	expect(result.reads).toBe(0);
+});
+
+it('expands a single-cell formula search and includes leading blanks before the used area', async () => {
+	const result = await run(
+		[
+			'Debug.Print Range("Z1").SpecialCells(xlCellTypeFormulas).Address',
+			'Debug.Print Range("Z1").SpecialCells(xlCellTypeBlanks).Address',
+		],
+		false,
+		'C2:D3',
+	);
+	expect(result.output).toEqual(['$C$2:$C$3', '$B$1:$B$2,$D$3']);
 });
 
 it('rejects off-grid, cross-sheet, empty and read-only edits', async () => {

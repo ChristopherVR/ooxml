@@ -123,6 +123,12 @@ A handler throws `VbaHostError(number, description)` to raise a VBA error; any o
 reaches the macro as 440 (Automation error) without its message. Objects a macro makes (class
 instances, `Collection`) and user-defined types cannot be passed to the product (error 445).
 
+Named arguments passed `ByRef` between VBA classes and modules can update their caller.
+Host handlers still receive values. To preserve an odd byte in a VBA string when returning
+an array or a dictionary's items, keep the whole wire value, including `tailByte` when it
+is zero. Binary dictionary keys can differ only in this last byte. `LSet` and `RSet`
+replace whole characters and preserve the destination's odd byte.
+
 ### Limits
 
 `VbaRunLimits` (the defaults in `DEFAULT_VBA_RUN_LIMITS`):
@@ -253,9 +259,21 @@ Numeric collection indexes start at one.
   A nested [Range.Range](https://learn.microsoft.com/en-us/office/vba/api/excel.range.range)
   resolves A1 strings relative to the parent range. Use
   [SpecialCells](https://learn.microsoft.com/en-us/office/vba/api/excel.range.specialcells)
-  for blank cells, constants, formulas or the last used cell. Constant and formula filters
-  can select numbers, text, logical values and errors. Filters use the supplied range
-  and return up to 256 areas. Visible-cell and formatting filters remain unsupported.
+  for blanks, constants, formulas, visible cells or the last used cell. Constant and
+  formula filters can select numbers, text, logical values and errors. A one-cell
+  request for blanks, constants or formulas searches the sheet within the usual cell limit.
+  Blank searches include the empty rows and columns from A1 up to the last used cell.
+  Formatting filters remain unsupported.
+
+  `Range("B2:E5").SpecialCells(xlCellTypeVisible)` skips hidden and filtered rows and
+  hidden columns. A one-cell visibility request returns that cell when everything is
+  visible. With hidden rows or columns it returns the visible areas across the sheet.
+  This matches desktop Excel 16.0.20625. The worksheet port's `visibility` callback
+  supplies sparse row and column metadata. The host can return addresses and `CountLarge`
+  for large selections without reading cell contents. Up to 100,000 row records and
+  100,000 column overrides are inspected. Results can contain up to 256 areas.
+  Reading values or writing still requires a bounded range.
+
   `Application` and `WorksheetFunction` support [Sum](https://learn.microsoft.com/en-us/office/vba/api/excel.worksheetfunction.sum),
   `Count`, `CountA`, `Average`, `Min`, `Max`, `Product`, `Median`, `Mode`, `StDev`, `StDevP`, `Var`
   and `VarP`. Use `Match`, `VLookup` and `HLookup` for exact or approximate matches.
@@ -265,6 +283,7 @@ Numeric collection indexes start at one.
   of 4,096 cells, array elements or repeated lookup comparisons.
   For example, if A1 contains `#N/A`, `Application.Sum(Range("A1"))` returns an Error value
   and `WorksheetFunction.Sum(Range("A1"))` raises error 1004.
+
 - Excel macros can format cells through `Range.Font` (`Name`, `Size`, `Bold`, `Italic`,
   `Strikethrough`, `Underline` and `Color`), `Interior.Color` and `WrapText`. For example,
   `Range("B2:C2").Interior.Color = RGB(240, 230, 90)` applies a solid fill. For mixed
