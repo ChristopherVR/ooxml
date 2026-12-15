@@ -1,9 +1,11 @@
 import type { VbaHostObjects } from './host-objects';
 import { officeCollectionClass, officeIndexedProperty } from './office';
+import { defineFormatClasses } from './excel-format';
 import { functionMembers } from './excel-functions';
 
 /** The product object model available to this workbook's interpreter. */
 export function defineExcelClasses(objects: VbaHostObjects): void {
+	defineFormatClasses(objects);
 	const tabs = ['Sheets', 'Worksheets', 'Charts'].map(officeIndexedProperty);
 	const rangeMember = {
 		name: 'Range',
@@ -126,6 +128,10 @@ export function defineExcelClasses(objects: VbaHostObjects): void {
 			{ name: 'HasFormula', get: true },
 			{ name: 'Text', get: true },
 			{ name: 'NumberFormat', get: true, let: true },
+			{ name: 'Font', get: true, params: [] },
+			{ name: 'Interior', get: true, params: [] },
+			{ name: 'WrapText', get: true, let: true, params: [] },
+			{ name: 'ClearFormats', call: true, get: true, params: [] },
 			{ name: 'HasArray', get: true },
 			{ name: 'CurrentArray', get: true },
 			{ name: 'MergeArea', get: true },

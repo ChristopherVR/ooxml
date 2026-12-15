@@ -6,7 +6,16 @@ import { excelFunctions } from './excel-functions';
 import { specialCellConstants } from './excel-special-cells';
 import { combineRanges, unionAreas } from './excel-areas';
 import { excelRanges, xlDirection } from './excel-range-object';
-import type { CellValue, DefinedName, SheetState } from '../../xlsx/model';
+import { underlineConstants } from './excel-format';
+import type { StylePatch } from '../../xlsx/styles';
+import type {
+	CellStyle,
+	CellValue,
+	DefinedName,
+	Font,
+	SheetState,
+	ThemePalette,
+} from '../../xlsx/model';
 import { excelNames, namedArea } from './excel-names';
 import { defineExcelClasses } from './excel-classes';
 import { excelSheets, sheetTypes, sheetVisibility, type CarriedTab } from './excel-sheets';
@@ -49,6 +58,14 @@ export interface VbaWorksheetPort {
 	formula?(row: number, col: number): string | undefined;
 	formulaR1C1?(row: number, col: number): string | undefined;
 	numberFormat?(row: number, col: number): string;
+	/** The effective cell format and its workbook defaults. */
+	cellStyle?(
+		row: number,
+		col: number,
+	): { style: CellStyle; defaultFont: Font; theme: ThemePalette };
+	/** Apply only the supplied fields, retaining unrelated formats and cell values. */
+	applyStyle?(range: CellRange, patch: StylePatch): void;
+	clearFormats?(range: CellRange): void;
 	setNumberFormat?(range: CellRange, code: string): void;
 	groups?(range: CellRange, kind: 'array' | 'merge'): readonly CellRange[];
 	merge?(range: CellRange, mode: 'across' | 'merge' | 'unmerge'): void;
@@ -231,6 +248,7 @@ export function excelVbaHost(input: {
 				xlSheetHidden: 0,
 				xlSheetVeryHidden: 2,
 				...xlDirection,
+				...underlineConstants,
 				...referenceStyles,
 				...sheetTypes,
 				...findConstants,

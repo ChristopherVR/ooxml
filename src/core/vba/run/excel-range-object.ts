@@ -1,5 +1,6 @@
 import type { CellRange } from '../../xlsx/address';
 import { areaCollection, boundedAreas, editAreas, sheetAreas, unionAreas } from './excel-areas';
+import { rangeFormat } from './excel-format';
 import { excelFind } from './excel-find';
 import type { excelEvents } from './excel-events';
 import { specialCells } from './excel-special-cells';
@@ -110,8 +111,18 @@ export function excelRanges(
 				if (converted === undefined) throw new VbaHostError(438);
 				return `=${converted}`;
 			});
+		const format = rangeFormat(
+			objects,
+			sheet,
+			areas,
+			common,
+			input,
+			application,
+			(): VbaWireObject => handle,
+		);
 		const handler: VbaHostHandler = {
 			get: officeGetters({
+				...format.getters,
 				Value: read,
 				Value2: read,
 				Application: application,
@@ -195,6 +206,7 @@ export function excelRanges(
 			}),
 			let: (member, args, value) => {
 				if (input.readOnly()) throw new VbaHostError(1004);
+				if (member === 'WrapText') return format.setWrap(value);
 				if (member === 'Range') return assignAreas(sheet, relative(args), value);
 				if (args.length) {
 					if (member !== 'Item' && member !== 'Cells') throw new VbaHostError(1004);
@@ -221,6 +233,7 @@ export function excelRanges(
 				if (member !== 'MergeCells' && member !== 'NumberFormat') changed(sheet, areas);
 			},
 			call: (member, args) => {
+				if (member === 'ClearFormats') return format.getters.ClearFormats();
 				if (member === 'Select' || member === 'Activate') {
 					if (!sheet.select) throw new VbaHostError(438);
 					select(sheet, () => sheet.select!(area, member === 'Activate', areas), areas);

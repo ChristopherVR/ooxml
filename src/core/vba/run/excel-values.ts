@@ -120,12 +120,12 @@ export function readRange(
 /** Excel returns Null for a mixed range. Compare in place without copying cell strings. */
 export function commonProperty(
 	area: CellRange,
-	read: (row: number, col: number) => string | boolean,
+	read: (row: number, col: number) => string | boolean | number,
 ): VbaWireValue {
 	requireBoundedCells(area);
 	const first = read(area.start.row, area.start.col);
 	for (let row = area.start.row; row <= area.end.row; row++)
 		for (let col = area.start.col; col <= area.end.col; col++)
 			if (read(row, col) !== first) return { t: 'null' };
-	return typeof first === 'boolean' ? { t: 'boolean', v: first } : officeText(first);
+	return typeof first === 'string' ? officeText(first) : excelValue(first);
 }

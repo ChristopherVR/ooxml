@@ -287,6 +287,30 @@ export function workbookVbaHost(core: EditorCore, signal?: AbortSignal, basic = 
 					const formula = sheet.rows.get(row)?.get(col)?.formula;
 					return formula === undefined ? undefined : formulaToR1C1(formula, { row, col });
 				},
+				cellStyle: (row, col) => {
+					const book = current(sheet);
+					return {
+						style: styleAt(book, effectiveStyleId(sheet, row, col)),
+						defaultFont: styleAt(book, 0).font,
+						theme: book.theme,
+					};
+				},
+				applyStyle: (range, patch) => {
+					const { session, index } = writable(sheet, range, 'format');
+					session.applyStyle(index, [range], patch);
+				},
+				clearFormats: (range) => {
+					const { session, index } = writable(sheet, range, 'format');
+					// Clearing formats also removes merges. A partial clear must
+					// never unmerge cells outside the target.
+					for (const merge of sheet.merges)
+						if (
+							rangesIntersect(merge, range) &&
+							(!rangeContains(range, merge.start) || !rangeContains(range, merge.end))
+						)
+							throw new VbaHostError(1004);
+					session.clearRange(index, range, 'formats');
+				},
 				numberFormat: (row, col) =>
 					styleAt(current(sheet), effectiveStyleId(sheet, row, col)).numFmt ?? 'General',
 				protection: (row, col, key) =>

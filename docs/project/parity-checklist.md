@@ -298,6 +298,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       worksheet and range values with bounded scalar and array edits, relative subranges
       and selected SpecialCells filters. WorksheetFunction supports 13 aggregates,
       four lookup and reference functions and four conditional counts and sums.
+      Excel macros can change the font, fill color and text wrapping of a range
+      and clear formats. Gradient fills and per-character styles remain open.
       Calc supports used-area cursors and selection.
       Word exposes main-body ranges, paragraphs, literal Find and Replace and inline text edits.
       Word and Writer expose simple rectangular tables and cell text. Merged and nested
