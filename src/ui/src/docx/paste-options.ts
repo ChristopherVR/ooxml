@@ -98,7 +98,9 @@ export function pasteOptionsPlugin(controller: PasteController): Plugin<PastedRa
 						from: tr.mapping.map(oldState.selection.from, -1),
 						to: newState.selection.to,
 						payload: controller.payload,
-						option: controller.option,
+						// A native text-only paste does not go through pastePayload. Mark the
+						// available text choice instead of checking a disabled HTML command.
+						option: controller.payload.html ? controller.option : 'text',
 						targetStyle:
 							controller.targetStyle ?? String(oldState.selection.$from.parent.attrs.style ?? ''),
 					};

@@ -2346,13 +2346,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** Combine Documents and the accessibility checker remain open. Compare's character
       mode can split replacements more finely than Word. For `dawn` to `dusk` it shows `awn` and
       `usk` whereas Word 16.0.20625 marked both whole words.
-- [ ] **P1** Paste: Word's clipboard HTML pastes as real lists with Word's levels and formats, its
-      paragraph styles where the document defines them, and Word-only run formatting
-      (`docx/clipboard/`); a Paste Options button (or Ctrl) re-pastes as Keep Source Formatting,
-      Merge Formatting or Keep Text Only, and Paste Special (Ctrl+Alt+V) offers HTML or unformatted
-      text. Open: notes and fields paste as text, missing source styles are not created, the header,
-      footer and note editors do not read Word HTML, no K/M/T keys or other Paste Special formats,
-      Merge Formatting is approximate, and pasted Word pictures do not load.
+- [x] **P1** Paste Options: click the button or tap Ctrl, then K for Keep Source Formatting,
+      M for Merge Formatting or T for Keep Text Only. A plain text paste selects T and disables
+      K and M. Paste Special (Ctrl+Alt+V) offers HTML, Formatted Text (RTF) and unformatted text
+      when supplied. All six bindings check switching, focus and undo (`e2e/docx/word-paste.spec.ts`).
+      Word 16.0.20625 reads Heading 1, Normal and Heading 1 in the original, M and K copies.
+- [x] **P1** Word clipboard HTML retains list levels, supported paragraph and run styles, and
+      can stage new styles and note parts for an unprotected body outside collaboration. The
+      editor accepts embedded picture bytes and a single clipboard bitmap for a local image
+      reference. Word 16.0.20625 opened the browser's two samples with one footnote and one
+      inline picture respectively (`docx/clipboard/`, `src/ui/src/docx/word-pictures.ts`).
+- [ ] **P1** Paste: field results can flatten to text, destination formatting under Merge
+      Formatting remains approximate, and local picture references without clipboard bytes cannot
+      be recovered. Header, footer and note editors lack the body's full style, note and picture
+      import. More Paste Special formats remain open.
 - [x] **P1** Picture formatting edits save as native DrawingML for inline and floating pictures.
       The 28 styles round-trip through DOCX with their shape guides, outline, mat, effects and
       3-D settings. Applying a style keeps the source image and crop. Word 16.0.20625 opened the

@@ -62,7 +62,12 @@ class PasteOptionsView {
 	}
 
 	private readonly keydown = (event: KeyboardEvent) => {
-		this.ctrlAlone = event.key === 'Control' && !event.altKey && !event.shiftKey;
+		this.ctrlAlone =
+			event.key === 'Control' &&
+			!event.altKey &&
+			!event.shiftKey &&
+			!event.metaKey &&
+			!event.isComposing;
 		if (event.key === 'Escape' && this.shown && !this.menu && dismissPasteOptions(this.view))
 			event.preventDefault();
 	};
@@ -132,14 +137,21 @@ class PasteOptionsView {
 		const rect = this.button.getBoundingClientRect();
 		const locale = this.host.locale();
 		const menu = document.createElement('office-ui-context-menu') as MenuElement;
+		const items = pasteOptionItems(range, locale);
 		menu.state = {
 			x: rect.left,
 			y: rect.bottom,
 			label: translate(locale, 'Paste Options (Ctrl)'),
-			items: pasteOptionItems(range, locale),
+			items,
 		};
 		const select = (id: PasteOption) => {
-			if (menu !== this.menu || this.shown !== range || this.view.isDestroyed) return;
+			if (
+				menu !== this.menu ||
+				this.shown !== range ||
+				this.view.isDestroyed ||
+				!items.some((item) => item.id === id && !item.disabled)
+			)
+				return;
 			this.closeMenu();
 			applyPasteOption(this.view, id);
 			this.view.focus();
@@ -154,7 +166,7 @@ class PasteOptionsView {
 				event.preventDefault();
 				event.stopPropagation();
 				const [id] = choice;
-				if (id === 'text' ? range.payload.text : range.payload.html) select(id);
+				select(id);
 			},
 			true,
 		);

@@ -88,6 +88,10 @@ Toolbar/context-menu clipboard commands retain
 supported HTML formatting and tables in the body and stories (`formatted-clipboard.spec.ts`);
 plain-text-only browser APIs still work. External HTML does not guarantee preservation
 of unsupported OOXML properties or objects.
+After a Word paste, Ctrl then K, M or T re-applies the original formatting, merges formatting
+or keeps text only. Paste Special can also use RTF. Word 16 reopened browser samples with the
+selected paragraph styles, a footnote and an embedded picture (`word-paste.spec.ts`). Field
+results can still flatten and some destination formatting differs from Word.
 
 ## Next implementation priorities
 

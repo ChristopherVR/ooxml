@@ -62,6 +62,30 @@ describe('Paste Special', () => {
 		expect(dialog.isOpen).toBe(false);
 	});
 
+	it('pastes the RTF representation when it is chosen over HTML and text', async () => {
+		const { view, dialog } = setup(async () => [
+			item({
+				'text/html': '<p>HTML</p>',
+				'text/rtf': String.raw`{\rtf1\ansi\b Rich\b0  text}`,
+				'text/plain': 'Plain',
+			}),
+		]);
+		dialog.open();
+		await vi.waitFor(
+			() =>
+				expect(dialog.element.querySelector('option[value="rtf"]')?.textContent).toBe(
+					'Formatted Text (RTF)',
+				),
+			{ timeout: 5000 },
+		);
+		dialog.element.querySelector('select')!.value = 'rtf';
+		dialog.element.querySelector<HTMLButtonElement>('.dve-dialog-primary')!.click();
+		expect(view.state.doc.textContent).toBe('Rich text');
+		expect(
+			view.state.doc.firstChild?.firstChild?.marks.some((mark) => mark.type.name === 'bold'),
+		).toBe(true);
+	});
+
 	it('says so when the browser will not read the clipboard', async () => {
 		const { view, dialog } = setup(async () => {
 			throw new DOMException('denied', 'NotAllowedError');
