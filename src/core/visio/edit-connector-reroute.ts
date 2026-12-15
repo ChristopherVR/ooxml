@@ -32,7 +32,8 @@ import {
 	proveConnector,
 	type ConnectorGlue,
 } from './edit-connector';
-import { shapeChain } from './edit-connector-world';
+import { localPoint, shapeChain, worldFrame } from './edit-connector-world';
+import { groupConnector } from './edit-group-rotation';
 import type { VisioRouteBox, VisioRoutePoint } from './connector-route';
 import { connectorObstacles } from './edit-connector-obstacles';
 import { spaceConnectorRoute } from './edit-connector-spacing';
@@ -188,10 +189,21 @@ export function rerouteConnector(
 				))
 			: [];
 	// Visio spaces a right-angle route apart from the unrelated connectors it would run on.
-	const space = (vertices: VisioRoutePoint[]) =>
-		route === 'right-angle'
-			? spaceConnectorRoute(root, glue, vertices, obstacles, org ? {} : slidingEnds(chosen))
-			: vertices;
+	const space = (vertices: VisioRoutePoint[]) => {
+		const spaced =
+			route === 'right-angle'
+				? spaceConnectorRoute(root, glue, vertices, obstacles, org ? {} : slidingEnds(chosen))
+				: vertices;
+		if (!groupConnector(shape)) return spaced;
+		// Glue and obstacle routing use page axes. A grouped connector stores all of its
+		// coordinates, including the bend, in its immediate parent's frame.
+		const parent = worldFrame(shapeChain(root, attribute(shape, 'ID')!)!.slice(0, -1));
+		return spaced.map(
+			(vertex) =>
+				localPoint(parent.transform, vertex) ??
+				fail('UNSUPPORTED_GROUP_EDIT', 'The connector parent has no usable transform.'),
+		);
+	};
 	const pages = stencil
 		? layoutStencilConnector(
 				root,

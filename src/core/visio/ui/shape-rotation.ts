@@ -1,8 +1,8 @@
 import type { VisioEdit } from '../edit';
-import { followsGroupTransform } from '../edit-connector-glue';
+import { connectionPointIndex, followsGroupTransform } from '../edit-connector-glue';
 import type { VisioPage, VisioShape } from '../model';
 import { visioStencilInstanceShape } from './formatting';
-import { topShapeById } from './page-shape-index';
+import { connectorsFromShape, hasLockedLayer, topShapeById } from './page-shape-index';
 /**
  * The model-level scope of local rotation: a shape or group drawn here. A group may hold 2D
  * stencil shapes; each stays an instance of its master and moves with the group as one member.
@@ -18,7 +18,8 @@ export function visioLocalRotationShape(
 	const shape = topShapeById(page, shapeId);
 	if (!shape || shape.hidden) return undefined;
 	const pending = [shape],
-		ids = new Set<string>();
+		ids = new Set<string>(),
+		internal = new Set<string>();
 	while (pending.length) {
 		const node = pending.pop()!;
 		if (node !== shape && node.masterId) {
@@ -48,11 +49,46 @@ export function visioLocalRotationShape(
 		)
 			return undefined;
 		ids.add(node.id);
-		pending.push(...node.children);
+		let siblings: Set<string> | undefined;
+		for (const child of node.children) {
+			if (
+				followGlue &&
+				child.kind === 'connector' &&
+				child.masterId &&
+				!child.children.length &&
+				child.lineEnds
+			) {
+				const rows = connectorsFromShape(page, child.id);
+				siblings ??= new Set(
+					node.children.filter((item) => item.kind === 'shape').map((item) => item.id),
+				);
+				if (
+					ids.has(child.id) ||
+					ids.size >= 10000 ||
+					hasLockedLayer(page, child) ||
+					rows.length !== 2 ||
+					!['BeginX', 'EndX'].every((cell) =>
+						rows.some((row) => row.fromCell === cell && siblings!.has(row.toShapeId)),
+					)
+				)
+					return undefined;
+				ids.add(child.id);
+				internal.add(child.id);
+			} else pending.push(child);
+		}
 	}
 	for (const connection of page.connectors) {
+		if (internal.has(connection.toShapeId)) return undefined;
+		if (internal.has(connection.fromShapeId)) continue;
 		if (ids.has(connection.fromShapeId)) return undefined;
 		if (shape.kind !== 'group' || !ids.has(connection.toShapeId)) continue;
+		const point = connectionPointIndex(connection.toCell);
+		if (
+			connection.toShapeId === shapeId &&
+			point !== undefined &&
+			!shape.connectionPoints?.some((item) => item.index === point)
+		)
+			return undefined;
 		if (
 			!followGlue ||
 			!followsGroupTransform(

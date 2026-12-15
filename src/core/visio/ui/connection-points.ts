@@ -1,6 +1,7 @@
 import type { VisioMatrix, VisioPage, VisioShape } from '../model';
 import type { VisioGeometryEdit } from '../edit-commands';
 import type { VisioConnectorRoute } from '../edit-connector-commands';
+import { localPoint } from '../edit-connector-world';
 
 /** A point in the scene's y-up page coordinates (physical page inches). */
 export interface VisioScenePoint {
@@ -16,12 +17,7 @@ export function visioSceneToLocal(
 	shape: VisioShape,
 	point: VisioScenePoint,
 ): VisioScenePoint | undefined {
-	const [a, b, c, d, e, f] = shape.transform;
-	const determinant = a * d - b * c;
-	if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-12) return undefined;
-	const x = point.x - e,
-		y = point.y - f;
-	return { x: (d * x - c * y) / determinant, y: (a * y - b * x) / determinant };
+	return localPoint(shape.transform, point);
 }
 
 /**

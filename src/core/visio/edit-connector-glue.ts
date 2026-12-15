@@ -119,10 +119,11 @@ export function visioGlueTurned(box: VisioGlueBox): boolean {
  * its side midpoints. For a turned shape, each page direction belongs to the side it faces most.
  * Visio 16 glues there at the point where the line through the shape's centre crosses that side
  * (read back through COM for 0.5 rad on tall and wide boxes), and at the side's midpoint when the
- * line leaves the shape through the neighbouring side instead.
+ * line leaves the shape through the neighbouring side instead. A floating end can land
+ * on that neighbouring side (the native group connector capture at 0.5 radians).
  * Not modelled: Visio also slides the point along the side to line up with the other end.
  */
-export function visioGlueSites(box: VisioGlueBox): VisioGluePoint[] {
+export function visioGlueSites(box: VisioGlueBox, floating = false): VisioGluePoint[] {
 	const [a, b, c, d, e, f] = box.transform;
 	const at = (x: number, y: number) => ({ x: a * x + c * y + e, y: b * x + d * y + f });
 	if (visioGlueTurned(box)) {
@@ -137,7 +138,7 @@ export function visioGlueSites(box: VisioGlueBox): VisioGluePoint[] {
 			const tx = Math.abs(sx) > 1e-12 ? hw / Math.abs(sx) : Infinity,
 				ty = Math.abs(sy) > 1e-12 ? hh / Math.abs(sy) : Infinity;
 			const facesX = Math.abs(sx) >= Math.abs(sy);
-			if (facesX === tx <= ty) {
+			if (floating || facesX === tx <= ty) {
 				const t = Math.min(tx, ty);
 				return { x: centre.x + t * r.x, y: centre.y + t * r.y };
 			}

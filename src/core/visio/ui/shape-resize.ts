@@ -26,6 +26,9 @@ function resizableLocalGroup(page: VisioPage, shape: VisioShape): boolean {
 		if (ids.has(group.id)) return false;
 		ids.add(group.id);
 		for (const member of group.children) {
+			// visioMovementShape already proved both ends follow siblings. The core routes
+			// the connector after resizing those shapes, so it needs no rectangle frame.
+			if (member.kind === 'connector' && member.masterId) continue;
 			if (
 				ids.has(member.id) ||
 				// A stencil member is one plain shape of its master; a group instance keeps its own scaling.

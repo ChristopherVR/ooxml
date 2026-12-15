@@ -748,9 +748,19 @@ test saves and reopens the settings.
   single-instance path; the resulting pose is proved afterwards, not measured against Visio) and
   connectors whose two ends are glued inside the selection (they reroute with the shapes; they are
   not translated).
-- **Remaining limits.** The editor still refuses groups that hold connectors, glued sources or
-  group master instances, and stencil members with pose
-  formulas other than the group's size. A connector in a selection still needs both ends glued
+- **Connectors inside groups.** A Dynamic connector attached to two siblings stays in the
+  group. Moving the group preserves the local path. On rotation and resize the editor routes
+  between the transformed members on the page, then converts all vertices to the group's frame.
+  A floating end on a turned rectangle can meet the adjacent edge on the ray through its centre.
+  `scripts/office/visio/record-visio-group-connector.ps1` records a drawing made with AutoConnect.
+  Visio 16 reopened the edited files after translation, a 0.5 radian turn and a centred resize
+  to 7 by 4 inches. All three kept both connections. Endpoints, bend and text pin matched native
+  results within 0.000001 inch. `edit-group-connector.test.ts` uses the captured page and cell
+  readings. Other angles, obstacle layouts and connector styles have no such measurement.
+- **Remaining limits.** Group and Ungroup cannot reparent connectors. Groups that hold other
+  lines, free ends, external glue sources or group master instances can still block edits, as
+  can stencil members with pose formulas other than the group's size. A connector in a
+  selection still needs both ends glued
   inside the selection.
 
 ## Data connections, keys and graphic placement, 2026-10-30
@@ -1393,8 +1403,8 @@ Still different or refused:
   check the ShapeSheet expressions using `connector-transform.ts`. A local neutral angle
   or flip can remain in place. `edit-stencil-connector.test.ts` moves a glued shape through
   a bend and a vertical run, checks the unchanged master, then drops another instance.
-  The test uses a generated drawing. Other transforms, multiple paths, connectors inside
-  groups and unsupported routing styles can still prevent a reroute.
+  The test uses a generated drawing. Other transforms, multiple paths, connectors spanning
+  different groups and unsupported routing styles can still prevent a reroute.
 - A placeable shape (ObjType 1: a stencil shape, or any shape a connector is glued
   to) moved, resized or turned onto a right-angle connector's saved path now
   routes that connector around it, in the same edit and the same undo step, for

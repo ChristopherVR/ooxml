@@ -100,7 +100,7 @@ const sideNormal = (box: VisioGlueBox, side: number): VisioGluePoint => {
 export function dynamicSites(box: VisioGlueBox, floating = false): ConnectorSite[] {
 	const bounds = routeBox(box),
 		turned = visioGlueTurned(box);
-	return visioGlueSites(box).map((point, side) => ({
+	return visioGlueSites(box, floating).map((point, side) => ({
 		point,
 		normal: turned ? VISIO_GLUE_DIRECTIONS[side]! : sideNormal(box, side),
 		box: bounds,

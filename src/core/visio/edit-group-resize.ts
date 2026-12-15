@@ -16,7 +16,7 @@ import {
 	planInstanceMember,
 } from './edit-group-resize-instances';
 import { effectiveFormula } from './edit-instance-sheet';
-import { proveLocalShapeTree, assertFollowedGlueTree } from './edit-group-rotation';
+import { proveLocalShapeTree, assertFollowedGlueTree, groupConnector } from './edit-group-rotation';
 import { analyzeVisioFormula, visioFormulaCachedValue, type VisioFormulaValue } from './formula';
 import { executableCellFormula } from './cell-formula';
 import { key } from './edit-recalculate-index';
@@ -66,7 +66,7 @@ export function localGroupResize(
 	if (
 		[group, ...members].some(
 			(shape) =>
-				(shape.hasAttribute('Master') && !groupMemberInstance(shape)) ||
+				(shape.hasAttribute('Master') && !groupMemberInstance(shape) && !groupConnector(shape)) ||
 				shape.hasAttribute('MasterShape'),
 		)
 	)
@@ -81,6 +81,8 @@ export function localGroupResize(
 	const shapes = new Set([group, ...members]);
 	for (const shape of shapes) {
 		check();
+		// A connector is routed between the resized members, not scaled as a 2D rectangle.
+		if (groupConnector(shape)) continue;
 		assertCanonicalResizeCells(shape);
 		// A stencil member's locks come from its master and are read where it is planned.
 		if (!groupMemberInstance(shape)) protectedShape(shape, document);
@@ -164,6 +166,7 @@ export function planGroupResize(
 			sy = newH / height;
 		for (const shape of children(children(parent, 'Shapes')[0], 'Shape')) {
 			check();
+			if (groupConnector(shape)) continue;
 			const inst = groupMemberInstance(shape);
 			const id = attribute(shape, 'ID')!,
 				local = cells(shape),

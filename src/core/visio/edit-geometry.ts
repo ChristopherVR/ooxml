@@ -1,4 +1,4 @@
-import { proveLocalGroupRotation } from './edit-group-rotation';
+import { proveLocalGroupRotation, groupConnector } from './edit-group-rotation';
 import { resizeVisioShapeAtAnchor } from './edit-resize-anchor';
 import { executableCellFormula } from './cell-formula';
 import { editableTransformCell } from './edit-transform-formula';
@@ -85,8 +85,10 @@ export function applyGeometryEdit(
 	const reroute = (pages: readonly string[]): readonly string[] => {
 		if (!pages.length) return pages;
 		const result = new Set(pages);
-		for (const connector of glue.connectors)
+		for (const connector of glue.connectors) {
+			if (edit.type === 'move-shape' && groupConnector(connector.shape)) continue;
 			for (const page of rerouteConnector(roots, edit.pageId, connector, check)) result.add(page);
+		}
 		return [...result];
 	};
 	if (edit.type === 'resize-shape' && edit.anchor)

@@ -13,14 +13,59 @@ const fixtureBytes = readFileSync(
 	new URL('../../src/core/visio/__fixtures__/group-glued-connector.vsdx', import.meta.url),
 );
 
-async function connectorEnds(bytes: number[]): Promise<number[]> {
+async function connectorEnds(bytes: number[], id = '5'): Promise<number[]> {
 	const zip = await JSZip.loadAsync(Buffer.from(bytes));
 	const xml = await zip.file('visio/pages/page1.xml')!.async('string');
-	const shape = /<Shape ID=['"]5['"][\s\S]*?<\/Shape>/.exec(xml)![0];
+	const shape = new RegExp(`<Shape ID=['"]${id}['"].*?</Shape>`, 's').exec(xml)![0];
 	return ['BeginX', 'BeginY', 'EndX', 'EndY'].map((name) =>
 		Number(new RegExp(`<Cell N=['"]${name}['"] V=['"]([^'"]*)['"]`).exec(shape)![1]),
 	);
 }
+
+test('a group keeps its internal connector on nudge and routes it on resize', async ({ page }) => {
+	await page.setViewportSize({ width: 1600, height: 1000 });
+	await openDemo(page);
+	const viewer = page.locator('visio-viewer');
+	const zip = await JSZip.loadAsync(fixtureBytes);
+	zip.file(
+		'visio/pages/page1.xml',
+		readFileSync(
+			new URL('../../src/core/visio/__fixtures__/group-internal-connector.xml', import.meta.url),
+		),
+	);
+	await page.locator('#file').setInputFiles({
+		name: 'group-internal.vsdx',
+		mimeType: 'application/vnd.ms-visio.drawing',
+		buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+	});
+	await expect.poll(async () => (await inventory(viewer)).shapes[0]?.children.length).toBe(3);
+	const group = viewer.locator('svg.paper [data-shape-id="4"]');
+	await group.focus();
+	await group.press('Enter');
+	await expect(viewer.locator('[data-resize-handle]')).toHaveCount(8);
+	await viewer.locator('.viewport').press('ArrowRight');
+	await expect.poll(async () => (await inventory(viewer)).shapes[0]!.pin!.pinX).toBeGreaterThan(4);
+	const moved = await inventory(viewer);
+	expect(await connectorEnds(moved.bytes, '3')).toEqual([1, 1, 4, 2.5]);
+	const handle = await handlePoint(viewer);
+	await page.mouse.move(handle.x, handle.y);
+	await page.mouse.down();
+	await page.mouse.move(handle.x + handle.dx, handle.y + handle.dy, { steps: 4 });
+	await page.mouse.up();
+	await expect.poll(async () => (await inventory(viewer)).shapes[0]!.width).toBeGreaterThan(6.2);
+	const resized = await inventory(viewer);
+	expect(resized.error).toBe('');
+	const { width, height } = resized.shapes[0]!;
+	const ends = await connectorEnds(resized.bytes, '3');
+	for (const [index, value] of [width / 6, height / 3, (2 * width) / 3, (5 * height) / 6].entries())
+		expect(ends[index]).toBeCloseTo(value, 5);
+	await viewer.locator('.qat [data-command="undo"]').click();
+	await expect
+		.poll(async () => connectorEnds((await inventory(viewer)).bytes, '3'))
+		.toEqual([1, 1, 4, 2.5]);
+	await viewer.locator('.qat [data-command="redo"]').click();
+	await expect.poll(async () => connectorEnds((await inventory(viewer)).bytes, '3')).toEqual(ends);
+});
 
 for (const framework of ['vanilla', 'react']) {
 	test(`${framework}: a connector glued to a group member follows the group`, async ({ page }) => {

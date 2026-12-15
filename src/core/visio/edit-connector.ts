@@ -23,6 +23,7 @@ import {
 	stencilTemplate,
 } from './edit-stencil-connector';
 import { shapeChain, worldFrame } from './edit-connector-world';
+import { groupConnector, groupConnectorRow } from './edit-group-rotation';
 import { isStencilLine, proveAnyStencilConnector } from './edit-stencil-line';
 import {
 	ENDS,
@@ -221,8 +222,11 @@ export function glueNewConnector(root: Element, shape: Element, edit: LineCreate
 }
 
 /** Prove a connector's Connect rows and glue formulas are the owned dynamic or point glue. */
-export function proveConnector(root: Element, connectorId: string): ConnectorGlue {
-	const shape = topShape(root, connectorId);
+export function proveConnector(
+	root: Element,
+	connectorId: string,
+	shape = topShape(root, connectorId),
+): ConnectorGlue {
 	// Visio's own Dynamic connector is a stencil instance: its glue cells are local, as here.
 	if (isStencilConnector(shape)) proveAnyStencilConnector(shape!);
 	else if (shape?.hasAttribute('Master') || shape?.hasAttribute('MasterShape'))
@@ -282,6 +286,7 @@ export function glueParticipants(
 	withMembers = false,
 ): { connectors: ConnectorGlue[]; connector?: ConnectorGlue } {
 	const connectorIds = new Set<string>();
+	const internal: ConnectorGlue[] = [];
 	let own = false;
 	const members = new Set<string>();
 	if (withMembers) {
@@ -291,6 +296,8 @@ export function glueParticipants(
 			if (!node) continue;
 			for (const container of children(node, 'Shapes'))
 				for (const member of children(container, 'Shape')) {
+					const nested = groupConnector(member);
+					if (nested) internal.push(nested);
 					members.add(attribute(member, 'ID') ?? '');
 					pending.push(member);
 				}
@@ -299,6 +306,7 @@ export function glueParticipants(
 	for (const row of connectRows(root)) {
 		const to = attribute(row, 'ToSheet') ?? '',
 			from = attribute(row, 'FromSheet') ?? '';
+		if (members.has(from) && members.has(to) && groupConnectorRow(row)) continue;
 		if (to === shapeId || members.has(to)) connectorIds.add(from);
 		if (from === shapeId) own = true;
 		// A connector inside the group would need its own ends moved with the members.
@@ -307,7 +315,7 @@ export function glueParticipants(
 	}
 	if (own && connectorIds.size) fail('UNSUPPORTED_GEOMETRY_EDIT', UNSUPPORTED);
 	return {
-		connectors: [...connectorIds].map((id) => proveConnector(root, id)),
+		connectors: [...internal, ...[...connectorIds].map((id) => proveConnector(root, id))],
 		...(own ? { connector: proveConnector(root, shapeId) } : {}),
 	};
 }

@@ -4223,7 +4223,13 @@ installed Visio 16 build is used to check that saved files open without repair.
       glued to one follows the group's move, anchored resize and turn. Deleting an earlier point
       renumbers the attachment and deleting its own point frees the end in place
       (`edit-group-glue-native.test.ts`, `e2e/visio/connectors.spec.ts`).
-- [ ] **P1** Still refused: a group member that is a connector or holds a connector end of its own,
+- [x] **P1** Local groups can move, turn and resize with a Dynamic connector glued between
+      two siblings. The connector travels unchanged on a move. After a turn or resize the editor
+      routes in page coordinates and saves the bends in the group's coordinates. The endpoints,
+      bend and text pin match Visio 16 through a half-radian turn and an anchored resize
+      (`edit-group-connector.test.ts`, `e2e/visio/group-glued-connector.spec.ts`).
+- [ ] **P1** Still refused: grouping or ungrouping connectors, a group holding a free,
+      non-Dynamic or externally glued connector or another source of glue,
       a group holding an instance of a group master,
       stencil members whose pose cells carry formulas other than the group's own size, a selected
       connector with a free end or an end glued outside the selection, and a locked layer on any

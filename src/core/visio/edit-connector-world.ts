@@ -4,6 +4,19 @@ import { transform } from './geometry';
 import { cells, numeric } from './edit-geometry-cells';
 import { effectiveCells, stencilTemplate } from './edit-stencil-connector';
 import type { VisioMatrix } from './model';
+import type { VisioRoutePoint } from './connector-route';
+
+export function localPoint(
+	transform: VisioMatrix,
+	point: VisioRoutePoint,
+): VisioRoutePoint | undefined {
+	const [a, b, c, d, e, f] = transform;
+	const determinant = a * d - b * c;
+	if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-12) return undefined;
+	const x = point.x - e,
+		y = point.y - f;
+	return { x: (d * x - c * y) / determinant, y: (a * y - b * x) / determinant };
+}
 
 /**
  * The shape named `shapeId` at any depth of the page, with the chain of groups above it (outermost

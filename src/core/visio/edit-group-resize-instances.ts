@@ -2,6 +2,7 @@ import type { VisioEdit } from './edit-commands';
 import { assertInstanceLayersUnlocked } from './edit-instance-format';
 import type { VisioPackage } from './package';
 import { markPlannedMemberCell, markStencilMember } from './edit-group-rotation';
+import { prepareGroupConnector } from './edit-group-connector';
 import { analyzeVisioFormula } from './formula';
 import { executableCellFormula } from './cell-formula';
 import { assertNoPageDependents } from './edit-instance-checks';
@@ -73,6 +74,7 @@ export async function prepareGroupResizeInstances(
 							'The master of a stencil member cannot be resolved.',
 						);
 					}
+					if (prepareGroupConnector(shape, base)) continue;
 					const sheet = instanceSheet(shape, base);
 					const parentId = attribute(parent, 'ID');
 					for (const name of ['pinx', 'piny', 'width', 'height', 'locpinx', 'locpiny']) {

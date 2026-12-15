@@ -3,15 +3,27 @@ import { attribute, children } from './sheet';
 import { cells, numeric, isLineSheet, assertLengthTransformCells } from './edit-geometry-admission';
 import { fail } from './package-common';
 import { followsGroupTransform } from './edit-connector-glue';
+import type { ConnectorGlue } from './edit-connector';
 import type { VisioGeometryEdit } from './edit-commands';
 
 /**
- * Stencil instances proved to be 2D shapes of a resolvable master (`groupInstances`). Their
+ * Stencil instances proved to be 2D members or internally glued Dynamic connectors. Their
  * cells live in the master, so the local-cache proof below takes them as one opaque member.
  */
 const stencilMembers = new WeakSet<Element>();
 export const markStencilMember = (shape: Element): void => void stencilMembers.add(shape);
 export const isStencilMember = (shape: Element): boolean => stencilMembers.has(shape);
+
+/** Proven Connector instances and their own Connect rows, for this transaction's page tree. */
+const nested = new WeakMap<Element, ConnectorGlue>();
+const owned = new WeakSet<Element>();
+export const groupConnector = (shape: Element) => nested.get(shape);
+export const groupConnectorRow = (row: Element) => owned.has(row);
+export function markGroupConnector(glue: ConnectorGlue, rows: Element[]): void {
+	nested.set(glue.shape, glue);
+	for (const row of rows) owned.add(row);
+	markStencilMember(glue.shape);
+}
 
 /**
  * Transform cells of a stencil member that a group resize rewrites itself (`edit-group-resize-instances`):
@@ -113,7 +125,7 @@ export function assertUngluedTree(root: Element, ids: ReadonlySet<string>, messa
 /**
  * Like `assertUngluedTree`, but connector ends glued to the tree's shapes are allowed: the core
  * lays those connectors out again after the edit (`glueParticipants`). A Connect record that
- * starts inside the tree (a connector or glued member) or is not an end of a connector is refused.
+ * starts inside the tree is allowed only for a connector proved to join two siblings.
  */
 export function assertFollowedGlueTree(
 	root: Element,
@@ -126,6 +138,7 @@ export function assertFollowedGlueTree(
 		for (const connection of children(container, 'Connect')) {
 			const from = attribute(connection, 'FromSheet') ?? '',
 				to = attribute(connection, 'ToSheet') ?? '';
+			if (ids.has(from) && ids.has(to) && groupConnectorRow(connection)) continue;
 			if (
 				ids.has(from) ||
 				(ids.has(to) &&

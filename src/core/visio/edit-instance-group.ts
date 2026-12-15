@@ -1,6 +1,7 @@
 import { executableCellFormula } from './cell-formula';
 import type { VisioEdit } from './edit-commands';
 import { markStencilMember } from './edit-group-rotation';
+import { prepareGroupConnector } from './edit-group-connector';
 import { assertInstanceLayersUnlocked } from './edit-instance-format';
 import {
 	instanceCell,
@@ -62,7 +63,10 @@ async function prove(
 		return refuse('The master of a stencil shape cannot be resolved.');
 	}
 	const target = { instance, template: master };
-	if (['BeginX', 'EndX'].some((name) => instanceCell(target, name)))
+	if (
+		['BeginX', 'EndX'].some((name) => instanceCell(target, name)) &&
+		(regroup || !prepareGroupConnector(instance, master))
+	)
 		refuse('Lines and connectors that come from a stencil cannot be part of a group yet.');
 	const layers = children(instance, 'Cell').find((cell) => attribute(cell, 'N') === 'LayerMember');
 	await assertInstanceLayersUnlocked(pkg, pageId, attribute(layers, 'V'));

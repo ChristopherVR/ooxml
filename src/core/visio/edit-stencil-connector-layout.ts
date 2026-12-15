@@ -20,7 +20,7 @@ export function walkShape(box: VisioGlueBox, floating = false): VisioWalkEnd {
 		x: a * x + c * y + e,
 		y: b * x + d * y + f,
 	});
-	const sites = dynamicSites(box);
+	const sites = dynamicSites(box, floating);
 	return {
 		shape: {
 			sites: sites.map((site) => ({ point: site.point, normal: site.normal! })),
