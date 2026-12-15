@@ -437,6 +437,11 @@ another document clears consent and stops the previous worker. The source is rea
 Keep the original OpenDocument file. Ordinary spreadsheet copies and DOCX or PPTX exports
 omit the Basic libraries.
 
+In the Word demo, choose **Browse files** to open a DOCM or ODT file directly.
+Use **View > Macros** to choose and run a procedure. Saving a DOCM after
+editing body text preserves its unchanged VBA project. When you reopen
+the file the editor asks for consent again. Saving an ODT creates a DOCX copy.
+
 The presentation importer supports ODP slides made of simple text frames with explicit
 dimensions. It preserves their order, names, positions, plain text and slide visibility.
 Empty title, subtitle and outline placeholders keep their position in the list of

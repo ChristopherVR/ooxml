@@ -27,6 +27,7 @@ In Calc, set `CellBackColor`, `CharColor` or `IsTextWrapped` on a cell or
 range. Font changes and fills support Undo and survive saving an ODS copy.
 Automatic text color stays distinct from black.
 
+Open a DOCM or ODT file from the Word demo's file chooser and select **View > Macros**.
 Word and Writer macros can read and edit cells in simple rectangular tables.
 In Word, replacing a selected cell's text preserves its end mark and supports undo.
 Use a macro to set the font, size, bold or italic on a passage in Word or Writer.
