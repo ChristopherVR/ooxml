@@ -47,7 +47,9 @@ async function setup(mode = 'plain') {
 	zip.file(
 		'word/document.xml',
 		'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+			(mode === 'surrounded' ? p('Before') : '') +
 			table(first) +
+			(mode === 'surrounded' ? p('After') : '') +
 			'<w:sectPr/></w:body></w:document>',
 	);
 	const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
@@ -155,6 +157,33 @@ Debug.Print ActiveDocument.Tables(1).Cell(1,2).Range.Font.Bold`),
 	expect(view.state.doc.eq(doc)).toBe(true);
 });
 
+it('formats a single cell paragraph without losing its logical mark and rejects cross-cell ranges', async () => {
+	const { run, doc, view } = await setup();
+	expect(
+		await run(`ActiveDocument.Tables(1).Cell(1,1).Select
+Selection.ParagraphFormat.Alignment = wdAlignParagraphCenter
+Debug.Print Selection.Text
+Debug.Print Selection.ParagraphFormat.Alignment
+Debug.Print ActiveDocument.Tables(1).Cell(1,2).Range.ParagraphFormat.Alignment`),
+	).toMatchObject({
+		result: { ok: true },
+		lines: ['A' + mark, '1', '0'],
+	});
+	expect(await run('ActiveDocument.Tables(1).Range.ParagraphFormat.SpaceAfter = 4')).toMatchObject({
+		result: { ok: false, error: { number: 4605 } },
+	});
+	expect(undo(view.state, view.dispatch)).toBe(true);
+	expect(view.state.doc.eq(doc)).toBe(true);
+});
+
+it('rejects paragraph formatting across an embedded table before changing either endpoint', async () => {
+	const { run, doc, view } = await setup('surrounded');
+	expect(await run('ActiveDocument.Content.ParagraphFormat.SpaceAfter = 5')).toMatchObject({
+		result: { ok: false, error: { number: 4605 } },
+	});
+	expect(view.state.doc).toBe(doc);
+});
+
 it('uses the opt-in Writer host to replace multiple paragraphs within the same cell', async () => {
 	const { run, save } = await setup('multi');
 	const output = await run(
@@ -182,6 +211,11 @@ it.each([
 		result: { ok: false, error: { number } },
 	});
 	expect(await run('ActiveDocument.Tables(1).Cell(1,1).Range.Font.Italic = True')).toMatchObject({
+		result: { ok: false, error: { number: mode === 'tracked' ? 70 : number } },
+	});
+	expect(
+		await run('ActiveDocument.Tables(1).Cell(1,1).Range.ParagraphFormat.SpaceBefore = 5'),
+	).toMatchObject({
 		result: { ok: false, error: { number: mode === 'tracked' ? 70 : number } },
 	});
 	expect(view.state.doc).toBe(doc);

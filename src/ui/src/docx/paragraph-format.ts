@@ -86,7 +86,7 @@ export function resolvedAttrs(
 	};
 }
 
-function formatOf(attrs: Attrs): ParagraphFormat {
+export function paragraphFormatOf(attrs: Attrs): ParagraphFormat {
 	const align = attrs.align;
 	const firstLine = num(attrs.firstLineTwips);
 	const hanging = num(attrs.hangingTwips);
@@ -145,7 +145,9 @@ export function readParagraphFormat(
 	model: DocumentModel | undefined,
 ): ParagraphFormatState {
 	const formats = [...selectedParagraphs(state)].map(([pos, node]) =>
-		formatOf(resolvedAttrs(node.attrs, model, tableStyleAt(state.doc, pos, model)?.paragraph)),
+		paragraphFormatOf(
+			resolvedAttrs(node.attrs, model, tableStyleAt(state.doc, pos, model)?.paragraph),
+		),
 	);
 	const result = {} as Record<string, unknown>;
 	for (const field of FIELDS) {
@@ -158,7 +160,10 @@ export function readParagraphFormat(
 const twips = (value: number, perUnit: number) => Math.max(0, Math.round(value * perUnit));
 
 /** Attribute changes for one paragraph. The indent side follows the paragraph's logical/physical attribute. */
-function attrChanges(node: ProseMirrorNode, changes: Partial<ParagraphFormat>): Attrs {
+export function paragraphAttrChanges(
+	node: ProseMirrorNode,
+	changes: Partial<ParagraphFormat>,
+): Attrs {
 	const out: Attrs = {};
 	if (changes.align !== undefined) out.align = out.justification = changes.align;
 	if (changes.leftInches !== undefined)
@@ -214,7 +219,7 @@ export function applyParagraphFormat(view: EditorView, changes: Partial<Paragrap
 	if (!view.editable) return false;
 	let tr = view.state.tr;
 	for (const [pos, node] of selectedParagraphs(view.state)) {
-		for (const [attr, value] of Object.entries(attrChanges(node, changes)))
+		for (const [attr, value] of Object.entries(paragraphAttrChanges(node, changes)))
 			if (node.attrs[attr] !== value) tr = tr.setNodeAttribute(pos, attr, value);
 	}
 	if (!tr.docChanged) return false;

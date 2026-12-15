@@ -312,6 +312,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and cursors. ODS preserves automatic and explicit black text colors.
       Word exposes main-body ranges, paragraphs, literal Find and Replace and inline text edits.
       Word and Writer macros can change font name, size, bold and italic on text.
+      Paragraph alignment and spacing support undo and saving. Automatic and
+      line-based spacing and formatting across table cells remain open.
       Word supports typing properties at the active insertion point. Independent
       collapsed ranges and Writer cursors cannot set typing properties.
       Word and Writer expose simple rectangular tables and cell text. Merged and nested

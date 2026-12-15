@@ -18,6 +18,7 @@ import { writerSearch, writerSearchMembers } from './writer-search';
 import { paragraphMembers, writerParagraphs } from './writer-paragraphs';
 import { writerTableMembers, writerTables } from './writer-tables';
 import { wordPositions } from './word-units';
+import { writerFormatMembers, writerParagraphFormat } from './word-paragraph-format';
 import { writerFont, writerFontMembers } from './word-font';
 
 const rangeMembers = [
@@ -92,7 +93,7 @@ export function writerVbaHost(
 				unoCall('insertControlCharacter', 'xRange', 'nControlCharacter', 'bAbsorb'),
 			],
 		});
-		const formatted = [...rangeMembers, ...writerFontMembers];
+		const formatted = [...rangeMembers, ...writerFontMembers, ...writerFormatMembers];
 		objects.defineClass({ name: 'WriterRange', members: formatted });
 		objects.defineClass({
 			name: 'WriterCell',
@@ -184,10 +185,12 @@ export function writerVbaHost(
 					return { t: 'boolean', v: steps === n };
 				};
 			const owner = (): VbaWireObject => (kind === 'WriterCell' ? handle : text);
+			const format = writerParagraphFormat(input, story, target.read);
 			const font = writerFont(input, story, target.read);
 			const handle = objects.add(kind, {
 				get: officeGetters({
 					...font.getters,
+					...format.getters,
 					...(kind === 'WriterCell' ? unoServices('com.sun.star.text.Cell') : {}),
 					...(kind === 'WriterParagraph' ? unoServices('com.sun.star.text.Paragraph') : {}),
 					...(kind === 'WriterCursor'
@@ -214,8 +217,11 @@ export function writerVbaHost(
 					goLeft: travel(-1),
 					goRight: travel(1),
 				}),
-				let: (member, _args, value) =>
-					member === 'String' ? edit(target, inserted(value)) : font.set(member, value),
+				let(member, _args, value) {
+					if (member === 'String') return edit(target, inserted(value));
+					if (Object.hasOwn(format.getters, member)) return format.set(member, value);
+					font.set(member, value);
+				},
 				call: (name, [a, b, c]) => {
 					if (name === 'setString') edit(target, inserted(a));
 					else if (name === 'insertString' || name === 'insertControlCharacter') {

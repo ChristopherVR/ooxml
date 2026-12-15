@@ -95,6 +95,11 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 			const { model } = await loadDocx(saved);
 			const paragraph = model.blocks[0];
 			if (paragraph?.type !== 'paragraph') throw new Error('Missing paragraph');
+			expect(paragraph).toMatchObject({
+				align: 'center',
+				spacingBeforeTwips: 144,
+				spacingAfterTwips: 288,
+			});
 			expect(paragraph.runs.map((run) => run.text).join('')).toBe(greeting);
 			for (const run of paragraph.runs)
 				expect(run).toMatchObject({ bold: true, fontFamily: 'Georgia', fontSize: 18 });

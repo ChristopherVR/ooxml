@@ -15,6 +15,9 @@ export async function macroDocument(writer: boolean) {
 Dim r As Range
 Set r = ActiveDocument.Range(0,5)
 r.InsertAfter " Word"
+r.ParagraphFormat.Alignment = wdAlignParagraphCenter
+r.ParagraphFormat.SpaceBefore = 7.2
+r.ParagraphFormat.SpaceAfter = 14.4
 r.Select
 Selection.Font.Name = "Georgia"
 Selection.Font.Size = 18
@@ -52,6 +55,9 @@ cursor.gotoEnd False
 body.insertString cursor, " Writer", False
 cursor.gotoStart False
 cursor.gotoEnd True
+cursor.ParaAdjust = com.sun.star.style.ParagraphAdjust.CENTER
+cursor.ParaTopMargin = 254
+cursor.ParaBottomMargin = 508
 cursor.CharFontName = "Georgia"
 cursor.CharHeight = 18
 cursor.CharWeight = com.sun.star.awt.FontWeight.BOLD

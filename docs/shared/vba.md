@@ -312,6 +312,13 @@ Numeric collection indexes start at one.
   next half point. Set `Selection.Font` at the active insertion point to format
   the next `Selection.TypeText`. Only that insertion point can set typing properties.
   The editor preserves the selection and supports Undo for range formatting.
+- Use `Range.ParagraphFormat`, `Selection.ParagraphFormat` or `Paragraph.Format`
+  for `Alignment`, `SpaceBefore` and `SpaceAfter`. Choose left, center, right
+  or justified alignment. Word rounds spacing from 0 to 1584 points to the
+  nearest twentieth of a point. Mixed settings return `wdUndefined`.
+  A Word range ending at the next paragraph's start excludes that paragraph.
+  Ranges across table cells and changes to automatic or line-based spacing
+  are unsupported.
 - Use `ActiveDocument.Tables(1).Cell(1, 2).Range.Text` for a Word table cell.
   Row and column indexes start at one. A cell's text ends in a carriage return
   and character 7. Together these count as one position in the main story.
@@ -616,6 +623,12 @@ Writer text ranges, cursors and paragraphs expose `CharWeight`, `CharPosture`,
 `BOLD` and `com.sun.star.awt.FontSlant.NONE` or `ITALIC`. Mixed values read
 as `Empty`. Select text before setting properties and use sizes from 1 to 1638
 points in half-point increments so the editor can save the result.
+
+Use `ParaAdjust` with `com.sun.star.style.ParagraphAdjust` constants to align
+Writer paragraphs. `ParaTopMargin` and `ParaBottomMargin` take hundredths of
+a millimeter. The editor stores these values in twentieths of a point.
+Both margin properties read as `Empty` if either varies. A Writer cursor that
+ends at the start of the next paragraph includes that paragraph.
 
 Writer supports literal searches within paragraphs through `createSearchDescriptor`,
 `findFirst`, `findNext` and `findAll`. To replace text use `createReplaceDescriptor`

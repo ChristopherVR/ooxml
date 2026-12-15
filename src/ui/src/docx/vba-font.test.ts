@@ -13,7 +13,7 @@ import { documentVbaHost } from './vba-host';
 registerDocxEditor();
 afterEach(() => document.body.replaceChildren());
 
-async function mount(writer = false) {
+async function mount(writer = false, properties = '') {
 	const editor = document.createElement('docx-editor');
 	document.body.append(editor);
 	const core = (editor as unknown as { core: EditorCore }).core;
@@ -23,7 +23,7 @@ async function mount(writer = false) {
 		zip.file(
 			'word/document.xml',
 			`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-		<w:body><w:p>
+		<w:body><w:p>${properties}
 		<w:r><w:rPr><w:b/><w:rFonts w:ascii="Georgia"/><w:sz w:val="28"/></w:rPr><w:t>ab</w:t></w:r>
 		<w:r><w:rPr><w:i/><w:rFonts w:ascii="Calibri"/><w:sz w:val="24"/></w:rPr><w:t>cd</w:t></w:r>
 		</w:p><w:sectPr/></w:body></w:document>`,
@@ -162,6 +162,93 @@ it('rejects detached insertion formatting and read-only changes before dispatch'
 	expect((await run('ActiveDocument.Content.Font.Size = 16')).result).toMatchObject({
 		ok: false,
 		error: { number: 70 },
+	});
+	expect(view.state.doc).toBe(initial);
+});
+
+it('formats a Word paragraph through its final mark without moving the selected text', async () => {
+	const { editor, view, run } = await mount();
+	expect(
+		(
+			await run(`Selection.SetRange 4,4
+Selection.TypeParagraph
+Selection.TypeText "Second"
+Selection.SetRange 6,9`)
+		).result,
+	).toMatchObject({ ok: true });
+	const before = view.state.selection;
+	const initial = view.state.doc;
+	expect(
+		await run(`Dim f As ParagraphFormat
+Set f = ActiveDocument.Range(3,5).ParagraphFormat
+f.Alignment = wdAlignParagraphRight
+f.SpaceBefore = 4.98
+f.SpaceAfter = 2.5
+Debug.Print Selection.Text
+Debug.Print Selection.ParagraphFormat.Alignment
+Debug.Print ActiveDocument.Paragraphs.SpaceAfter = wdUndefined
+Debug.Print ActiveDocument.Paragraphs(1).SpaceBefore`),
+	).toMatchObject({
+		result: { ok: true },
+		lines: ['eco', '0', 'True', '5'],
+	});
+	expect(view.state.selection.eq(before)).toBe(true);
+	const { model } = await loadDocx(await editor.saveBytes());
+	expect(model.blocks[0]).toMatchObject({
+		align: 'right',
+		spacingBeforeTwips: 100,
+		spacingAfterTwips: 50,
+	});
+	expect(model.blocks[1]).not.toHaveProperty('spacingAfterTwips');
+	for (let n = 0; n < 3; n++) expect(undo(view.state, view.dispatch)).toBe(true);
+	expect(view.state.doc.eq(initial)).toBe(true);
+	expect(view.state.selection.eq(before)).toBe(true);
+});
+
+it('converts Writer margins and distinguishes a logical start from explicit left alignment', async () => {
+	const { editor, run } = await mount(true);
+	expect(
+		await run(`Dim t As Object, c As Object, p As Object
+t = ThisComponent.Text
+t.String = "AA" & Chr(13) & "BB"
+c = t.createTextCursor()
+p = t.createEnumeration().nextElement()
+p.ParaAdjust = com.sun.star.style.ParagraphAdjust.LEFT
+p.ParaBottomMargin = 254
+c.goRight 3, True
+Debug.Print IsEmpty(c.ParaAdjust)
+Debug.Print IsEmpty(c.ParaTopMargin)
+c.ParaAdjust = com.sun.star.style.ParagraphAdjust.END
+c.ParaTopMargin = 300
+Debug.Print p.ParaAdjust
+Debug.Print IsEmpty(c.ParaTopMargin)
+c.ParaBottomMargin = 254
+Debug.Print c.ParaTopMargin`),
+	).toMatchObject({
+		result: { ok: true },
+		lines: ['True', 'True', '6', 'True', '300'],
+	});
+	const { model } = await loadDocx(await editor.saveBytes());
+	expect(model.blocks).toHaveLength(2);
+	for (const p of model.blocks)
+		expect(p).toMatchObject({
+			align: 'right',
+			justification: 'end',
+			spacingBeforeTwips: 170,
+			spacingAfterTwips: 144,
+		});
+});
+
+it.each([
+	'<w:spacing w:beforeAutospacing="1"/>',
+	'<w:spacing w:afterLines="100"/>',
+	'<w:jc w:val="distribute"/>',
+])('keeps unsupported paragraph properties intact for %s', async (property) => {
+	const { view, run } = await mount(false, '<w:pPr>' + property + '</w:pPr>');
+	const initial = view.state.doc;
+	expect((await run('Selection.ParagraphFormat.SpaceBefore = 10')).result).toMatchObject({
+		ok: false,
+		error: { number: 4605 },
 	});
 	expect(view.state.doc).toBe(initial);
 });

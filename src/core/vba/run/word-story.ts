@@ -15,11 +15,22 @@ interface FontProperties {
 }
 type FontState = { [K in keyof FontProperties]: FontProperties[K] | null };
 
+interface ParagraphProperties {
+	readonly align: 'left' | 'center' | 'right' | 'justify' | 'start' | 'end';
+	readonly beforePt: number;
+	readonly afterPt: number;
+}
+type ParagraphState = { [K in keyof ParagraphProperties]: ParagraphProperties[K] | null };
+
 export interface WordStoryPort {
 	readonly text: () => string;
 	/** Effective text properties. Null marks a property that differs across runs. */
 	readonly font?: (span: Span, selection: boolean) => FontState;
 	readonly formatFont?: (span: Span, patch: Partial<FontProperties>, selection: boolean) => void;
+	/** Apply to the paragraphs containing both endpoints. Writer distinguishes logical
+	 * start/end from left/right. Null marks disagreement between paragraphs. */
+	readonly paragraphFormat?: (span: Span, logical: boolean) => ParagraphState;
+	readonly formatParagraph?: (span: Span, patch: Partial<ParagraphProperties>) => void;
 	readonly selection?: () => Span | undefined;
 	readonly select?: (span: Span) => void;
 	readonly tables?: () => readonly WordTable[];

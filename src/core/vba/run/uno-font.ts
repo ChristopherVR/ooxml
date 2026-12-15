@@ -4,6 +4,7 @@ import type { VbaWireObject, VbaWireValue } from './wire';
 
 export const fontWeight = { NORMAL: 100, BOLD: 150 };
 export const fontSlant = { NONE: 0, ITALIC: 2 };
+export const paragraphAdjust = { LEFT: 0, RIGHT: 1, BLOCK: 2, CENTER: 3, START: 5, END: 6 };
 
 export function fontFamily(value: VbaWireValue) {
 	if (value.t !== 'string') throw new VbaHostError(13);
@@ -39,7 +40,10 @@ export function unoConstants(objects: VbaHostObjects, control?: VbaWireObject): 
 	});
 	const star = group('star', {
 		awt,
-		...(control && { text: group('text', { ControlCharacter: control }) }),
+		...(control && {
+			text: group('text', { ControlCharacter: control }),
+			style: group('style', { ParagraphAdjust: group('ParagraphAdjust', paragraphAdjust) }),
+		}),
 	});
 	return group('com', { sun: group('sun', { star }) });
 }

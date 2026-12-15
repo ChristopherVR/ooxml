@@ -16,6 +16,7 @@ import { movementMembers, wordPositions, wordUnits } from './word-units';
 import { wordTables, tableConstants, tableMembers } from './word-tables';
 import { wordTyping } from './word-typing';
 import { findConstants, wordFind } from './word-find';
+import { alignmentConstants, wordParagraphFormat } from './word-paragraph-format';
 import { fontConstants, wordFont } from './word-font';
 
 function position(value: VbaWireValue | undefined, fallback: number): number {
@@ -45,6 +46,7 @@ export function wordStoryHost(
 		const story = shared ?? new WordStory(input);
 		const { raw, logical } = story.offsets;
 		const typing = wordTyping(objects, input, story);
+		const format = wordParagraphFormat(objects, input, story);
 		const font = wordFont(objects, input, story);
 		const find = wordFind(objects, input, story);
 		const positions = wordPositions(() => input.text());
@@ -77,6 +79,7 @@ export function wordStoryHost(
 				{ name: 'End', get: true, let: true },
 				{ name: 'Duplicate', get: true },
 				{ name: 'Font', get: true },
+				{ name: 'ParagraphFormat', get: true },
 				{ name: 'Find', get: true },
 				{ name: 'Document', get: true },
 				{ name: 'Select', call: true, params: [] },
@@ -107,6 +110,7 @@ export function wordStoryHost(
 					Bookmarks: bookmarks(span.read),
 					Find: find(span.read, span.set),
 					Font: font(span.read),
+					ParagraphFormat: format(span.read).format,
 					...textCollections(span.read),
 					...tables.members(span.read),
 					...positions.movement(span.read, span.set),
@@ -156,7 +160,7 @@ export function wordStoryHost(
 			return handle;
 		};
 		const bookmarks = wordBookmarks(objects, input, story, range, resolve);
-		const textCollections = wordCollections(objects, story, range, positions.items);
+		const textCollections = wordCollections(objects, story, range, positions.items, format);
 		const tables = wordTables(objects, input, story, range);
 		const selected = () => story.selection();
 		objects.defineClass({
@@ -169,6 +173,7 @@ export function wordStoryHost(
 				{ name: 'WholeStory', call: true, params: [] },
 				{ name: 'TypeText', call: true, params: ['Text'], required: 1 },
 				{ name: 'Font', get: true },
+				{ name: 'ParagraphFormat', get: true },
 				{ name: 'Find', get: true },
 				{ name: 'TypeParagraph', call: true, params: [] },
 				{ name: 'Start', get: true, let: true },
@@ -185,6 +190,7 @@ export function wordStoryHost(
 				Bookmarks: bookmarks(selected),
 				Find: find(selected, (next) => story.select(next), true),
 				Font: font(selected, true),
+				ParagraphFormat: format(selected).format,
 				...textCollections(selected),
 				...tables.members(selected),
 				...positions.movement(selected, (next) => story.select(next)),
@@ -251,6 +257,7 @@ export function wordStoryHost(
 				...wordUnits,
 				...findConstants,
 				...fontConstants,
+				...alignmentConstants,
 				...tableConstants,
 				wdCollapseEnd: 0,
 				wdCollapseStart: 1,

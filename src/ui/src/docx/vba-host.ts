@@ -5,6 +5,7 @@ import { VbaHostError, wordVbaHost, writerVbaHost } from 'ooxml-core/vba/run';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
 import type { EditorCore } from './editor-core';
 import { bodyStory } from './vba-story';
+import { documentParagraphFormat } from './vba-paragraph-format';
 import { documentFont } from './vba-font';
 import { replaceTargets } from './search-document';
 import {
@@ -132,26 +133,30 @@ export function documentVbaHost(
 		| { selection: TextSelection; doc: ProseMirrorNode; start: number; end: number }
 		| undefined;
 	const host = dialect === 'writer' ? writerVbaHost : wordVbaHost;
-	const font = documentFont(live, writableMetadata, story, (doc, from, to) =>
-		requirePlainRange(core, doc, from, to, false),
-	);
+	const guard = (doc: ProseMirrorNode, from: number, to: number) =>
+		requirePlainRange(core, doc, from, to, false);
+	const font = documentFont(live, writableMetadata, story, guard);
+	const paragraph = documentParagraphFormat(live, writableMetadata, story, () => core.model, guard);
+	const preserveSelection = (apply: () => void) => {
+		const view = live();
+		const before = view.state;
+		apply();
+		// The visible selection never includes an end-of-cell marker. Keep
+		// its logical bounds when a formatting transaction maps that selection.
+		const { selection, doc } = view.state;
+		if (
+			selected?.selection === before.selection &&
+			selected.doc === before.doc &&
+			selection instanceof TextSelection &&
+			selection.eq(before.selection)
+		)
+			selected = { ...selected, selection, doc };
+	};
 	return host({
 		font: font.font,
-		formatFont(span, patch, active) {
-			const view = live();
-			const before = view.state;
-			font.formatFont(span, patch, active);
-			// The visible selection never includes an end-of-cell marker. Keep
-			// its logical bounds when a formatting transaction maps that selection.
-			const { selection, doc } = view.state;
-			if (
-				selected?.selection === before.selection &&
-				selected.doc === before.doc &&
-				selection instanceof TextSelection &&
-				selection.eq(before.selection)
-			)
-				selected = { ...selected, selection, doc };
-		},
+		formatFont: (...args) => preserveSelection(() => font.formatFont(...args)),
+		paragraphFormat: paragraph.paragraphFormat,
+		formatParagraph: (...args) => preserveSelection(() => paragraph.formatParagraph(...args)),
 		tables: () => story(live().state.doc).tables(),
 		name: () => core.shell.chrome?.fileName ?? core.pendingFileName ?? DEFAULT_FILE_NAME,
 		revision: () => core.view?.state.doc,
