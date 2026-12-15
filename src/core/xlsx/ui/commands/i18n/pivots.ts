@@ -9,6 +9,12 @@ export const PIVOT_STRINGS: Translations = {
 		'推荐的数据透视表',
 	],
 	'Field Buttons': ['Boutons de champ', 'Feldschaltflächen', 'Botones de campo', '字段按钮'],
+	'This PivotChart cannot match the updated series to its plot groups.': [
+		'Ce graphique croisé dynamique ne peut pas associer les séries mises à jour à ses groupes de tracés.',
+		'Dieses Pivotdiagramm kann die aktualisierten Datenreihen nicht seinen Diagrammgruppen zuordnen.',
+		'Este gráfico dinámico no puede asignar las series actualizadas a sus grupos de trazado.',
+		'此数据透视图无法将更新后的系列与其绘图组匹配。',
+	],
 	'Filter PivotTable Field': [
 		'Filtrer un champ du tableau croisé dynamique',
 		'PivotTable-Feld filtern',

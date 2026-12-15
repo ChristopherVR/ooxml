@@ -314,8 +314,14 @@ Excel options, interactions or visual details in that area are implemented.
     just the report filter, axis, legend or value buttons. Value buttons include calculated
     measures. Excel 16 reopened five edited workbooks with the expected field button settings,
     including a chart originally saved with every role hidden. Field buttons open PivotTable
-    controls and refresh regenerates chart caches for charts with one plot group and a
-    supported worksheet PivotTable.
+    controls. For supported worksheet PivotTables, refresh updates charts with one plot
+    group and 2-D combinations of column, line and area plots. Combination charts keep
+    each series on its original axis and plot when the names still match and the series
+    indices are unique. Excel 16 reopened and refreshed a column and line PivotChart
+    after the report moved and a filter changed. Deleting the report left both plots
+    and their filtered values intact in Excel. Edits that add, remove or rename a series
+    in a combination chart are refused, as are ambiguous matches, multilevel categories,
+    unsupported plot types and refreshes exceeding 128 series or 50,000 cached points.
     Recommended PivotTables previews at most four sampled reports, including year and month
     grouping for date columns. Page Layout offers fit width and height, percentage
     scaling, Print Titles, and local worksheet background pictures. Arrange offers drawing

@@ -172,9 +172,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       legend and value) under Chart Design > Field Buttons. Excel 16 reopened five edited
       workbooks with the expected switches. Refresh, undo, save and rendering are covered by
       `src/core/xlsx/pivot/pivot-chart.test.ts` and `src/ui/src/xlsx/dialogs/pivot-charts.test.ts`.
-- [ ] **P1** PivotChart refresh and PivotTable field editing still require one plot group
-      over a supported worksheet PivotTable. Imported charts with several plot groups or
-      unsupported PivotTable sources remain open (`src/core/xlsx/edit/pivot-charts.ts`).
+- [x] **P1** Refresh and field edits preserve the plot, axis and formatting of each series
+      in 2-D column, line and area PivotChart combinations with unique series names and
+      indices over a supported worksheet PivotTable. Excel 16 reopened and refreshed an
+      edited column and line chart. See `src/core/xlsx/pivot/pivot-chart-combo.test.ts`
+      and `src/ui/src/xlsx/dialogs/pivot-charts.test.ts`.
+- [ ] **P1** PivotChart combinations still need support for changes to the set of series,
+      ambiguous names or indices, multilevel categories, other plot types and unsupported
+      PivotTable sources (`src/core/xlsx/edit/pivot-charts.ts`).
 - [ ] **P1** Chart Design: Word and Excel now have Add Chart Element (Title, Legend, Data Labels),
       Switch Row/Column (`switchChartRowColumn` in `src/core/chart/edit/data-sheet.ts`,
       `switchXlsxChartRowColumnPatch` in `src/core/xlsx/edit/chart-design.ts`) and Select Data

@@ -20,28 +20,44 @@ function chartLabel(values: Iterable<unknown>): string {
 }
 
 /** A series corresponds to a Values field and one leaf combination of the column fields. */
-export function pivotChartColumns(pivot: PivotTable, grid: PivotGrid) {
+export function pivotChartColumns(
+	pivot: PivotTable,
+	grid: PivotGrid,
+	label = pivotItemLabeler(pivot),
+	maxSeries = MAX_SERIES,
+) {
 	const measures = pivotMeasures(pivot);
 	const onRows = pivot.valuesAxis === 'rows';
 	const columns = pivotColumnFields(pivot);
 	const result = [];
 	for (const [i, entry] of (grid.columnEntries ?? []).entries()) {
 		if (entry.kind !== (columns.length ? 'leaf' : 'grand')) continue;
+		const path = entry.values.map((value, level) => label(columns[level] ?? '', value));
 		for (const [measure, value] of measures.entries()) {
 			const offset = (grid.rowLabelColumns ?? 1) + (onRows ? i : i * measures.length + measure);
-			result.push({ entry, offset, measure, caption: value.caption });
-			if (result.length === MAX_SERIES) return result;
+			const name = path.length
+				? chartLabel([...path, ...(pivot.additionalValues?.length ? [value.caption] : [])])
+				: value.caption.slice(0, MAX_LABEL);
+			result.push({ entry, offset, measure, name });
+			if (result.length === maxSeries) return result;
 		}
 	}
 	return result;
 }
 
-export function pivotChartSeries(pivot: PivotTable, grid: PivotGrid, sheet: string): ChartSeries[] {
+export function pivotChartSeries(
+	pivot: PivotTable,
+	grid: PivotGrid,
+	sheet: string,
+	combo = false,
+): ChartSeries[] {
 	const label = pivotItemLabeler(pivot);
 	const rowFields = pivot.display?.collapsed ? [pivot.rowField] : pivotRowFields(pivot);
-	const columnFields = pivotColumnFields(pivot);
 	const valuesAt = pivotValuesIndex(pivot);
-	const series = pivotChartColumns(pivot, grid);
+	// A partial combination would silently drop series or points. An empty
+	// result fails the required one-to-one match before the report is edited.
+	const series = pivotChartColumns(pivot, grid, label, combo ? MAX_SERIES + 1 : MAX_SERIES);
+	if (series.length > MAX_SERIES) return [];
 	const limit = Math.floor(MAX_POINTS / Math.max(1, series.length));
 	const rows = new Map<number, { row: number; category: string }[]>();
 	for (const [i, entry] of (grid.rowEntries ?? []).entries()) {
@@ -49,7 +65,10 @@ export function pivotChartSeries(pivot: PivotTable, grid: PivotGrid, sheet: stri
 		const measure = entry.measure ?? 0;
 		let list = rows.get(measure);
 		if (!list) rows.set(measure, (list = []));
-		if (list.length >= limit) continue;
+		if (list.length >= limit) {
+			if (combo) return [];
+			continue;
+		}
 		const category = chartLabel(
 			rowFields.map((field, level) => {
 				const index = entry.indices[level + Number(valuesAt >= 0 && level >= valuesAt)];
@@ -62,11 +81,7 @@ export function pivotChartSeries(pivot: PivotTable, grid: PivotGrid, sheet: stri
 	const cell = (row: number, col: number) =>
 		`$${columnLabel(start.col + col)}$${start.row + row + 1}`;
 	const prefix = `'${sheet.replaceAll("'", "''")}'!`;
-	return series.map(({ entry, offset, measure, caption }) => {
-		const path = entry.values.map((value, i) => label(columnFields[i] ?? '', value));
-		const name = path.length
-			? chartLabel([...path, ...(pivot.additionalValues?.length ? [caption] : [])])
-			: caption.slice(0, MAX_LABEL);
+	return series.map(({ offset, measure, name }) => {
 		const data = rows.get(valuesAt < 0 ? 0 : measure) ?? [];
 		const first = data[0]?.row;
 		const last = data.at(-1)?.row;
@@ -78,6 +93,12 @@ export function pivotChartSeries(pivot: PivotTable, grid: PivotGrid, sheet: stri
 		const valuesRef = ref(offset);
 		return {
 			name,
+			// Excel names a series from the column header rows below the report filter.
+			...(combo
+				? {
+						nameRef: `${prefix}${cell(pivot.pageFilter ? 2 : 0, offset)}:${cell(grid.firstDataRow - 1, offset)}`,
+					}
+				: {}),
 			categories: data.map(({ category }) => category),
 			values: data.map(({ row }) => {
 				const value = grid.values[row]?.[offset];

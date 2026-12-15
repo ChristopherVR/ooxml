@@ -16,7 +16,7 @@ import { pivotItemName } from './item-labels';
 import { pivotMeasures } from './measures';
 import { fieldSubtotalFunctions, PIVOT_SUBTOTALS } from './subtotals';
 import { pivotValueAxisItems, remapPivotRowEntries } from './values-axis';
-import { updatePivotChartFormats } from './chart-formats';
+import { updatePivotChartFormats, type PivotChartFormats } from './chart-formats';
 import { writePivotDisplay } from './display';
 import { conditionField, isCaptionCondition, pivotConditions } from './condition';
 import { pivotConditionsXml } from './condition-xml';
@@ -30,7 +30,7 @@ export function pivotTableXml(
 	source: PivotTable,
 	cacheId: number,
 	cache: PivotCacheData,
-	charts?: ReadonlyMap<number, number>,
+	charts?: PivotChartFormats,
 	/** The `numFmtId` of a value field's format code, from the workbook's style writer. */
 	numberFormatId?: (code: string) => number,
 ): string {

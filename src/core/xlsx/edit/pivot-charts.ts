@@ -1,4 +1,5 @@
 import type { ChartSpace, ChartPlotGroup } from '../../chart/model';
+import { categorySource, numberSource } from '../../chart/edit/series-data';
 import type { ChartSpaceSeries } from '../../chart/model-series';
 import type { DrawingAnchor, ChartObject, PivotTable, Workbook } from '../model';
 import { pivotGrid, type PivotGrid } from '../pivot/aggregate';
@@ -6,6 +7,7 @@ import {
 	chartSpaceWithPivotButtons,
 	chartUsesPivot,
 	pivotChartButtons,
+	pivotComboIndices,
 	type PivotChartButton,
 	withoutPivotChartButtons,
 } from '../pivot/chart-binding';
@@ -67,6 +69,42 @@ export function addPivotChart(
 	return addChart(ctx, sheet, { ...frame, chartSpace: chartSpaceWithPivotButtons(space, true) });
 }
 
+const COMBO_ERROR = 'This PivotChart cannot match the updated series to its plot groups.';
+
+/** A new or missing series needs a decision about which plot owns it. Refuse
+ * the whole edit before it touches the report, even when other charts fit. */
+function refreshCombo(space: ChartSpace, data: ChartObject['series']): ChartPlotGroup[] {
+	const indices = pivotComboIndices(space);
+	if (!indices || indices.size !== data.length) throw new Error(COMBO_ERROR);
+	const byIndex = new Map<number, ChartObject['series'][number]>();
+	for (const entry of data) {
+		const index = entry.name && indices.get(entry.name);
+		if (typeof index !== 'number' || byIndex.has(index)) throw new Error(COMBO_ERROR);
+		byIndex.set(index, entry);
+	}
+	return space.plotArea.groups.map((group) => ({
+		...group,
+		series: group.series.map((series) => {
+			const entry = byIndex.get(series.index!)!;
+			const next = {
+				...series,
+				categories: categorySource(entry.categories, undefined, entry.categoriesRef),
+				values: numberSource(
+					entry.values,
+					entry.valuesRef ? series.values : undefined,
+					entry.valuesRef,
+				),
+			};
+			if (series.tx?.reference && entry.name && entry.nameRef)
+				next.tx = {
+					text: entry.name,
+					reference: categorySource([entry.name], undefined, entry.nameRef),
+				};
+			return next;
+		}),
+	}));
+}
+
 /** Computes updates before the pivot and its drawings enter the same undo step. */
 export function pivotChartUpdates(
 	workbook: Workbook,
@@ -77,19 +115,28 @@ export function pivotChartUpdates(
 ): Map<number, Map<ChartObject, ChartObject>> {
 	const updates = new Map<number, Map<ChartObject, ChartObject>>();
 	let data: ChartObject['series'] | undefined;
+	let comboData: ChartObject['series'] | undefined;
 	workbook.sheets.forEach((sheet, index) => {
 		for (const drawing of sheet.drawings) {
 			if (drawing.kind !== 'chart' || !chartUsesPivot(drawing, sheetName, previousName)) continue;
-			if (drawing.editBlocked) {
-				if (previousName !== pivot.name) throw new Error(drawing.editBlocked);
-				continue;
-			}
 			const space = drawing.chartSpace;
 			const group = space?.plotArea.groups[0];
-			if (!space || !group || space.plotArea.groups.length !== 1) continue;
-			data ??= pivotChartSeries(pivot, grid, sheetName);
-			const fresh =
-				chartSpaceFromObject({ ...drawing, series: data }).plotArea.groups[0]?.series ?? [];
+			if (!space || !group) continue;
+			const combo = space.plotArea.groups.length > 1;
+			if (drawing.editBlocked) {
+				if (combo || previousName !== pivot.name) throw new Error(drawing.editBlocked);
+				continue;
+			}
+			let groups: ChartPlotGroup[];
+			if (combo) {
+				comboData ??= pivotChartSeries(pivot, grid, sheetName, true);
+				groups = refreshCombo(space, comboData);
+			} else {
+				data ??= pivotChartSeries(pivot, grid, sheetName);
+				const fresh =
+					chartSpaceFromObject({ ...drawing, series: data }).plotArea.groups[0]?.series ?? [];
+				groups = [{ ...group, series: withNewData(group, fresh, drawing) }];
+			}
 			let next: ChartSpace = {
 				...space,
 				...(space.pivotSource && previousName !== pivot.name
@@ -102,13 +149,10 @@ export function pivotChartUpdates(
 							},
 						}
 					: {}),
-				plotArea: {
-					...space.plotArea,
-					groups: [{ ...group, series: withNewData(group, fresh, drawing) }],
-				},
+				plotArea: { ...space.plotArea, groups },
 			};
-			if (fresh.length !== group.series.length || !space.pivotFormatsXml)
-				next = { ...next, pivotFormatsXml: pivotFormats(fresh) };
+			if ((!combo && groups[0]!.series.length !== group.series.length) || !space.pivotFormatsXml)
+				next = { ...next, pivotFormatsXml: pivotFormats(groups.flatMap((plot) => plot.series)) };
 			let entries = updates.get(index);
 			if (!entries) updates.set(index, (entries = new Map()));
 			entries.set(drawing, chartObjectFromSpace(next, drawing));
@@ -149,6 +193,24 @@ export function showPivotChartButtons(
 	);
 }
 
+function detachCombo(space: ChartSpace): void {
+	if (!pivotComboIndices(space)) throw new Error(COMBO_ERROR);
+	for (const plot of space.plotArea.groups) {
+		for (const series of plot.series) {
+			if (series.tx?.reference) {
+				const value = series.tx.text ?? series.tx.value!;
+				series.tx = { value, text: value };
+			}
+			for (const source of [series.categories, series.values]) {
+				if (!source?.formula) continue;
+				if (!source.cache) throw new Error(COMBO_ERROR);
+				delete source.formula;
+				source.kind = source.cache.type === 'number' ? 'numLit' : 'strLit';
+			}
+		}
+	}
+}
+
 /** Excel leaves a regular chart with cached data when its report is deleted. */
 export function detachPivotCharts(
 	workbook: Workbook,
@@ -171,14 +233,14 @@ export function detachPivotCharts(
 			delete next.pivotSource;
 			delete next.pivotFormatsXml;
 			withoutPivotChartButtons(next);
-			const data = chart.series.map(
-				({ nameRef: _name, categoriesRef: _category, valuesRef: _value, ...series }) => series,
-			);
-			const literal = chartSpaceFromObject({ ...chart, series: data });
 			const group = next.plotArea.groups[0];
 			if (group && next.plotArea.groups.length === 1) {
+				const data = chart.series.map(
+					({ nameRef: _name, categoriesRef: _category, valuesRef: _value, ...series }) => series,
+				);
+				const literal = chartSpaceFromObject({ ...chart, series: data });
 				group.series = withNewData(group, literal.plotArea.groups[0]?.series ?? [], chart);
-			}
+			} else if (group) detachCombo(next);
 			let entries = updates.get(index);
 			if (!entries) updates.set(index, (entries = new Map()));
 			entries.set(chart, chartObjectFromSpace(next, chart));

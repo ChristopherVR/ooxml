@@ -8,7 +8,8 @@ import { PackageWriter, RelationshipSet } from '../write/package-writer';
 import { relativeTarget } from '../write/drawing';
 import { pivotCacheData, pivotCacheDefinitionXml, pivotCacheRecordsXml } from './cache-xml';
 import { pivotTableXml } from './table-xml';
-import { pivotChartTable } from './chart-binding';
+import { pivotChartTable, pivotComboIndices } from './chart-binding';
+import type { PivotChartFormats } from './chart-formats';
 import { addCacheSiblings, slicerIdentityDropped } from './write-sharing';
 
 const TYPES = {
@@ -32,7 +33,7 @@ export class PivotWritePlan {
 		/** Gives a value field's number format its `numFmtId` in the workbook's styles. */
 		numberFormatId?: (code: string) => number,
 	) {
-		const chartFormats = new Map<PivotTable, Map<number, number>>();
+		const chartFormats = new Map<PivotTable, PivotChartFormats>();
 		const rewrite = new Set<PivotTable>();
 		for (const sheet of workbook.sheets)
 			for (const drawing of sheet.drawings) {
@@ -40,9 +41,14 @@ export class PivotWritePlan {
 				const binding = pivotChartTable(workbook, drawing);
 				if (!binding) continue;
 				if (drawing.partName && (!binding.pivot.dirty || drawing.editBlocked)) continue;
+				const formats =
+					drawing.chartSpace.plotArea.groups.length === 1
+						? drawing.series.length
+						: pivotComboIndices(drawing.chartSpace);
+				if (formats === undefined) continue;
 				let entries = chartFormats.get(binding.pivot);
 				if (!entries) chartFormats.set(binding.pivot, (entries = new Map()));
-				entries.set(drawing.chartSpace.pivotSource.formatId, drawing.series.length);
+				entries.set(drawing.chartSpace.pivotSource.formatId, formats);
 				if (!drawing.partName) rewrite.add(binding.pivot);
 			}
 		addCacheSiblings(workbook, rewrite);

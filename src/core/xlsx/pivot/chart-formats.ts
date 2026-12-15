@@ -3,13 +3,17 @@ import type { PivotTable } from '../model';
 import type { PivotGrid } from './aggregate';
 import { pivotChartColumns } from './chart-series';
 
+/** One plot numbers its series in column order. A combination chart keeps
+ * the original format index of each named series across all its plots. */
+export type PivotChartFormats = Map<number, number | ReadonlyMap<string, number>>;
+
 export function updatePivotChartFormats(
 	root: XmlElement,
 	pivot: PivotTable,
 	grid: PivotGrid,
 	columnFields: number[],
 	columnItems: number[][],
-	charts: ReadonlyMap<number, number>,
+	charts: PivotChartFormats,
 ): void {
 	if (!charts.size) return;
 	const columns = pivotChartColumns(pivot, grid);
@@ -19,8 +23,11 @@ export function updatePivotChartFormats(
 		: [];
 	let xml = '';
 	let count = kept.length;
-	for (const [chart, size] of charts) {
-		columns.slice(0, size).forEach(({ entry, measure }, format) => {
+	for (const [chart, formats] of charts) {
+		columns.forEach(({ entry, measure, name }, index) => {
+			const format =
+				typeof formats === 'number' ? (index < formats ? index : undefined) : formats.get(name);
+			if (format === undefined) return;
 			const refs = [
 				[4294967294, measure],
 				...entry.path.map((value, level) => [columnFields[level], columnItems[level]?.[value]]),

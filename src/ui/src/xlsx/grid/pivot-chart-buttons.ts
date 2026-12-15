@@ -32,8 +32,7 @@ export function paintPivotChartButtons(
 	const protectedSheet = workbook.sheets[bound.sheet]?.protection;
 	const disabled =
 		view.ctx.readOnly() ||
-		!!chart.editBlocked ||
-		chart.chartSpace?.plotArea.groups.length !== 1 ||
+		!bound.canEditFields ||
 		(!!protectedSheet?.sheet && !protectedSheet.allow?.includes('objects'));
 	for (const { role, label } of PIVOT_CHART_FIELDS) {
 		if (!visible.has(role)) continue;

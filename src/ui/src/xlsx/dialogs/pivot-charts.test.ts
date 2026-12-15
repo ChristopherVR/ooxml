@@ -160,3 +160,67 @@ it('checks each field role in Chart Design and paints just the enabled PivotChar
 		stop();
 	}
 });
+
+it('opens an axis filter for a combination chart only when the series are identifiable', async () => {
+	await loadXlsxChartEngine();
+	const { ctx, session, stop } = setup();
+	const container = document.createElement('div');
+	ctx.root.append(container);
+	const view = new GridView(ctx, container);
+	try {
+		const name = session.createPivotTable(
+			0,
+			{ row: 6, col: 0 },
+			{
+				source: 'A1:C4',
+				rowField: 'Category',
+				columnField: 'Region',
+				valueField: 'Amount',
+			},
+		);
+		const index = session.addPivotChart(0, 0, name, {
+			from: { row: 0, col: 6, rowOffset: 0, colOffset: 0 },
+			ext: { cx: 4_000_000, cy: 2_000_000 },
+		});
+		const chart = session.workbook.sheets[0]!.drawings[index];
+		if (chart?.kind !== 'chart') throw new Error('Missing PivotChart');
+		const groups = chart.chartSpace!.plotArea.groups;
+		const first = groups[0]!;
+		const overlay = first.series.pop()!;
+		groups.push({
+			kind: 'line',
+			element: 'lineChart',
+			is3D: false,
+			axisIds: first.axisIds,
+			series: [overlay],
+		});
+		const paint = () => {
+			const node = document.createElement('div');
+			paintPivotChartButtons(view, node, chart);
+			return node.querySelector<HTMLButtonElement>('[aria-label="Axis field: Category"]')!;
+		};
+		const indexOfOverlay = overlay.index!;
+		overlay.index = first.series[0]!.index!;
+		expect(paint().getAttribute('aria-disabled')).toBe('true');
+		overlay.index = indexOfOverlay;
+		const axis = paint();
+		expect(axis.hasAttribute('aria-disabled')).toBe(false);
+		axis.click();
+		const dialog = await vi.waitFor(() => dialogEl(ctx, 'pivot-field-filter'));
+		const item = [...dialog.querySelectorAll('label')].find(
+			(label) => label.textContent === 'Vegetables',
+		);
+		item!.querySelector('input')!.click();
+		clickButton(dialog, 'OK');
+		await vi.waitFor(() => {
+			const edited = session.workbook.sheets[0]!.drawings[index];
+			expect(edited).toMatchObject({
+				series: [{ values: [10] }],
+				extraGroups: [{ chartType: 'line', series: [{ values: [30] }] }],
+			});
+		});
+	} finally {
+		view.destroy();
+		stop();
+	}
+});

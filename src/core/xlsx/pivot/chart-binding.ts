@@ -39,6 +39,47 @@ export function chartUsesPivot(chart: ChartObject, sheetName: string, pivotName:
 	return source?.sheet === sheetName && source.pivot === pivotName;
 }
 
+/** The plot group order need not follow the PivotTable columns. A combination
+ * chart needs a unique caption and a unique global format index per series. */
+export function pivotComboIndices(space: ChartSpace): Map<string, number> | undefined {
+	const indices = new Map<string, number>();
+	const seen = new Set<number>();
+	for (const group of space.plotArea.groups) {
+		if (
+			!group.series.length ||
+			group.is3D ||
+			!(
+				group.kind === 'line' ||
+				group.kind === 'area' ||
+				(group.kind === 'bar' && group.barDirection !== 'bar')
+			)
+		)
+			return undefined;
+		for (const series of group.series) {
+			const name = series.tx?.text ?? series.tx?.value;
+			const index = series.index;
+			if (
+				!name?.trim() ||
+				indices.has(name) ||
+				index === undefined ||
+				!Number.isSafeInteger(index) ||
+				index < 0 ||
+				seen.has(index) ||
+				!series.values?.cache ||
+				series.categories?.kind === 'multiLvlStrRef' ||
+				series.categories?.levels ||
+				series.xValues ||
+				series.yValues ||
+				series.bubbleSizes
+			)
+				return undefined;
+			indices.set(name, index);
+			seen.add(index);
+		}
+	}
+	return indices.size ? indices : undefined;
+}
+
 export function pivotChartTable(
 	workbook: Workbook,
 	chart: ChartObject,
@@ -46,13 +87,18 @@ export function pivotChartTable(
 	| {
 			sheet: number;
 			pivot: PivotTable;
+			canEditFields: boolean;
 	  }
 	| undefined {
-	const source = chart.chartSpace && pivotChartSource(chart.chartSpace);
-	if (!source) return undefined;
+	const space = chart.chartSpace;
+	const source = space && pivotChartSource(space);
+	if (!space || !source) return undefined;
 	const sheet = workbook.sheets.findIndex((entry) => entry.name === source.sheet);
 	const pivot = workbook.sheets[sheet]?.pivotTables?.find((entry) => entry.name === source.pivot);
-	return pivot ? { sheet, pivot } : undefined;
+	if (!pivot) return undefined;
+	const canEditFields =
+		!chart.editBlocked && (space.plotArea.groups.length === 1 || !!pivotComboIndices(space));
+	return { sheet, pivot, canEditFields };
 }
 
 function pivotOptions(xml: string | undefined) {
