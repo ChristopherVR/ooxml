@@ -370,7 +370,8 @@ Numeric collection indexes start at one.
   name for mixed families. `wdToggle` inverts the first character's setting and
   applies it to the whole range. Sizes from 1 to 1638 points round down to the
   next half point. Set `Selection.Font` at the active insertion point to format
-  the next `Selection.TypeText`. Only that insertion point can set typing properties.
+  the next `Selection.TypeText`. Word accepts valid font changes on an independent
+  zero-length `Range` without changing the text or the next insertion.
   The editor preserves the selection and supports Undo for range formatting.
 - Use `Range.ParagraphFormat`, `Selection.ParagraphFormat` or `Paragraph.Format`
   for `Alignment`, `SpaceBefore` and `SpaceAfter`. Choose left, center, right
@@ -749,8 +750,12 @@ all the text can also update the shape's default style in a PowerPoint copy.
 Writer text ranges, cursors and paragraphs expose `CharWeight`, `CharPosture`,
 `CharFontName` and `CharHeight`. Use `com.sun.star.awt.FontWeight.NORMAL` or
 `BOLD` and `com.sun.star.awt.FontSlant.NONE` or `ITALIC`. Mixed values read
-as `Empty`. Select text before setting properties and use sizes from 1 to 1638
-points in half-point increments so the editor can save the result.
+as `Empty`. Use sizes from 1 to 1638 points in half-point increments.
+At a cursor strictly inside a word or run of spaces, a font change applies to
+that whole word or run. The editor uses the browser's word boundaries, which
+can vary by language. At a boundary, the change applies to the next insertion
+at that position. Up to 256 positions can hold pending font settings. A
+document edit clears those settings. The editor's live selection stays put.
 
 Use `ParaAdjust` with `com.sun.star.style.ParagraphAdjust` constants to align
 Writer paragraphs. `ParaTopMargin` and `ParaBottomMargin` take hundredths of

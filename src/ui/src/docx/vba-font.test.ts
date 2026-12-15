@@ -30,14 +30,17 @@ async function mount(writer = false, properties = '') {
 		);
 		editor.setLoadedDocument(await loadDocx(await zip.generateAsync({ type: 'uint8array' })));
 	}
-	const run = async (body: string) => {
+	const run = async (body: string, onDebug?: (line: string) => void) => {
 		const objects = new VbaHostObjects();
 		const binding = documentVbaHost(core, undefined, writer ? 'writer' : 'word')(objects);
 		const lines: string[] = [];
 		const runner = new VbaRunner({
 			objects,
 			start: testVbaWorker,
-			debug: (line) => lines.push(line.trim()),
+			debug: (line) => {
+				lines.push(line.trim());
+				onDebug?.(line.trim());
+			},
 		});
 		try {
 			const source = 'Sub Main()\n' + body + '\nEnd Sub';
@@ -151,19 +154,127 @@ Debug.Print c.String`),
 	]);
 });
 
-it('rejects detached insertion formatting and read-only changes before dispatch', async () => {
+it('leaves detached collapsed Word ranges unchanged and guards read-only edits', async () => {
 	const { editor, view, run } = await mount();
 	const initial = view.state.doc;
-	expect((await run('ActiveDocument.Range(1,1).Font.Bold = True')).result).toMatchObject({
-		ok: false,
-		error: { number: 4605 },
-	});
+	expect(
+		await run(`Dim r As Range
+Set r = ActiveDocument.Range(2,2)
+r.Font.Bold = True
+r.Font.Italic = False
+r.Font.Size = 18
+r.Font.Name = "Tahoma"
+Debug.Print r.Font.Bold
+Debug.Print r.Font.Italic
+Debug.Print r.Font.Size
+Debug.Print r.Font.Name`),
+	).toMatchObject({ result: { ok: true }, lines: ['0', '-1', '12', 'Calibri'] });
 	editor.readOnly = true;
 	expect((await run('ActiveDocument.Content.Font.Size = 16')).result).toMatchObject({
 		ok: false,
 		error: { number: 70 },
 	});
 	expect(view.state.doc).toBe(initial);
+});
+
+it.each(['r.InsertAfter "X"', 'r.InsertBefore "X"', 'r.Text = "X"'])(
+	'inherits the preceding Word character on collapsed insertion %s',
+	async (statement) => {
+		const { run, savedRuns } = await mount();
+		expect(
+			(
+				await run(
+					'Dim r As Range\nSet r = ActiveDocument.Range(2,2)\nr.Font.Name = "Tahoma"\n' + statement,
+				)
+			).result.ok,
+		).toBe(true);
+		expect(await savedRuns()).toMatchObject([
+			{ text: 'abX', fontFamily: 'Georgia', bold: true },
+			{ text: 'cd', italic: true },
+		]);
+	},
+);
+
+const cursor = 'Dim c As Object\nc = ThisComponent.Text.createTextCursor()\n';
+it.each([
+	['gotoStart', 'c.String = "X"', 'XHello'],
+	['gotoEnd', 'Call ThisComponent.Text.insertString(c,"X",False)', 'HelloX'],
+])(
+	'keeps Writer insertion properties at %s separate from the visible caret',
+	async (side, insert, text) => {
+		const { run, view, savedRuns } = await mount(true);
+		const initial = view.state.doc;
+		const output = await run(
+			cursor +
+				'c.' +
+				side +
+				'(False)\n' +
+				`c.CharWeight = 150
+c.CharPosture = 2
+c.CharHeight = 15
+c.CharFontName = "Georgia"
+Debug.Print c.CharWeight
+Debug.Print c.CharFontName
+Debug.Print ThisComponent.Text.String
+` +
+				insert,
+		);
+		expect(output).toMatchObject({ result: { ok: true }, lines: ['150', 'Georgia', 'Hello'] });
+		const runs = await savedRuns();
+		expect(runs.map((r) => r.text).join('')).toBe(text);
+		expect(runs.find((r) => r.text === 'X')).toMatchObject({
+			fontFamily: 'Georgia',
+			fontSize: 15,
+			bold: true,
+			italic: true,
+		});
+		expect(runs.find((r) => r.text === 'Hello')?.bold).not.toBe(true);
+		expect(undo(view.state, view.dispatch)).toBe(true);
+		expect(view.state.doc.eq(initial)).toBe(true);
+	},
+);
+
+it.each([
+	[1, 'Abc'],
+	[4, '  '],
+	[6, 'Def'],
+] as const)('formats the Writer segment containing position %i', async (point, text) => {
+	const { run, view, savedRuns } = await mount(true);
+	const output = await run(
+		'ThisComponent.Text.String = "Abc  Def."\n' +
+			cursor +
+			'If Not c.goRight(' +
+			point +
+			', False) Then Exit Sub\nc.CharWeight = 150\nDebug.Print c.isCollapsed()',
+	);
+	expect(output).toMatchObject({ result: { ok: true }, lines: ['True'] });
+	const runs = await savedRuns();
+	expect(
+		runs
+			.filter((run) => run.bold)
+			.map((run) => run.text)
+			.join(''),
+	).toBe(text);
+	expect(view.state.doc.textContent).toBe('Abc  Def.');
+	expect(undo(view.state, view.dispatch)).toBe(true);
+	expect(view.state.doc.textContent).toBe('Abc  Def.');
+});
+
+it('drops unconsumed Writer insertion properties after an external document edit', async () => {
+	const { run, view, savedRuns } = await mount(true);
+	const output = await run(
+		cursor +
+			`c.CharWeight = 150
+Debug.Print "external"
+c = ThisComponent.Text.createTextCursor()
+Debug.Print c.CharWeight
+c.String = "X"`,
+		(line) => {
+			if (line === 'external') view.dispatch(view.state.tr.insertText('!', 6));
+		},
+	);
+	expect(output).toMatchObject({ result: { ok: true }, lines: ['external', '100'] });
+	expect((await savedRuns()).some((run) => run.bold)).toBe(false);
 });
 
 it('formats a Word paragraph through its final mark without moving the selected text', async () => {

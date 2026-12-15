@@ -37,6 +37,11 @@ export interface WordStoryPort {
 	/** Effective text properties. Null marks a property that differs across runs. */
 	readonly font?: (span: Span, selection: boolean) => FontState;
 	readonly formatFont?: (span: Span, patch: Partial<FontProperties>, selection: boolean) => void;
+	/** Writer can retain direct formatting for the next insertion at a word boundary. */
+	readonly writerCaret?: {
+		font(point: number): FontState;
+		formatFont(point: number, patch: Partial<FontProperties>): void;
+	};
 	/** Apply to the paragraphs containing both endpoints. Writer distinguishes logical
 	 * start/end from left/right. Null marks disagreement between paragraphs. */
 	readonly paragraphFormat?: (span: Span, logical: boolean) => ParagraphState;

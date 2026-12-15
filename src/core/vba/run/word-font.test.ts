@@ -123,3 +123,24 @@ it('requires a writable formatting port', async () => {
 		error: { number: 70 },
 	});
 });
+
+it('applies character properties across the whole word strictly inside a collapsed Writer cursor', async () => {
+	const output = await run(
+		`Dim c As Object
+c = ThisComponent.Text.createTextCursor()
+If Not c.goRight(2,False) Then Exit Sub
+c.CharWeight=150
+c.CharHeight=17
+Debug.Print c.isCollapsed()
+Debug.Print c.CharWeight`,
+		true,
+	);
+	expect(output).toMatchObject({ result: { ok: true }, lines: ['True', '150'] });
+	expect(output.runs.every((run) => run.bold && run.size === 17)).toBe(true);
+});
+
+it('requires an insertion capability to accept Writer properties at a word boundary', async () => {
+	const output = await run('ThisComponent.Text.createTextCursor().CharWeight = 150', true);
+	expect(output.result).toMatchObject({ ok: false, error: { number: 438 } });
+	expect(output.runs.map((r) => r.bold)).toEqual([true, true, false, false]);
+});

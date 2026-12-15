@@ -40,6 +40,8 @@ In Word, replacing a selected cell's text preserves its end mark and supports un
 Use a macro to set the font, size, bold or italic on a passage in Word or Writer.
 At the insertion point in Word, set `Selection.Font.Bold = True` before
 `Selection.TypeText` to type a bold heading.
+In Writer, set `CharWeight` with the cursor inside a word to make the whole
+word bold. At a word boundary the change applies to the next insertion there.
 Word macros can set paragraph alignment and spacing through `ParagraphFormat`.
 In Writer, use `ParaAdjust`, `ParaTopMargin` and `ParaBottomMargin`.
 Word macros can find and replace text in a range or selection. Writer macros can

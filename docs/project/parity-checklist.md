@@ -345,8 +345,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Word and Writer macros can change font name, size, bold and italic on text.
       Paragraph alignment and spacing support undo and saving. Automatic and
       line-based spacing and formatting across table cells remain open.
-      Word supports typing properties at the active insertion point. Independent
-      collapsed ranges and Writer cursors cannot set typing properties.
+      Word supports typing properties at the active insertion point and ignores
+      font changes on detached, collapsed ranges. Writer formats word interiors
+      and retains insertion properties at boundaries until the document changes.
+      Language-specific word boundaries may differ.
       Word and Writer navigate existing horizontal and vertical merges and edit
       visible cells. Writer exposes `CellName` and `RowSpan`. Word supports
       `Cell.Merge` and `Cell.Split` in plain tables with undo and save/reopen tests.

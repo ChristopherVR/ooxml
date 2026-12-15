@@ -155,6 +155,7 @@ export function documentVbaHost(
 	};
 	return host({
 		font: font.font,
+		writerCaret: font.writerCaret,
 		formatFont: (...args) => preserveSelection(() => font.formatFont(...args)),
 		paragraphFormat: paragraph.paragraphFormat,
 		formatParagraph: (...args) => preserveSelection(() => paragraph.formatParagraph(...args)),
@@ -266,7 +267,9 @@ export function documentVbaHost(
 					{
 						from: fromPos,
 						to: toPos,
-						...(useMarks && { insertionMarks: storedMarks }),
+						...(fromPos === toPos && {
+							insertionMarks: useMarks ? storedMarks : font.insertionMarks(doc, fromPos),
+						}),
 						parts: [{ kind: 'text', text: replacement }],
 					},
 				]);

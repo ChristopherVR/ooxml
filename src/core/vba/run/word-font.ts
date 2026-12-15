@@ -81,8 +81,34 @@ export function wordFont(objects: VbaHostObjects, input: WordStoryPort, story: W
 const writerFields = ['CharWeight', 'CharPosture', 'CharFontName', 'CharHeight'];
 export const writerFontMembers = writerFields.map((name) => ({ name, get: true, let: true }));
 
+let words: Intl.Segmenter | undefined;
+
+/** Writer expands a caret strictly inside a word or space run. At a boundary
+ * the same command sets insertion properties and leaves existing runs alone. */
+function writerWord(text: string, point: number) {
+	if (point === 0 || point === text.length) return;
+	if (typeof Intl.Segmenter !== 'function') throw new VbaHostError(445);
+	words ??= new Intl.Segmenter('und', { granularity: 'word' });
+	if (/[\uDC00-\uDFFF]/u.test(text.charAt(point))) throw new VbaHostError(4605);
+	const offset = Math.max(0, point - 8192);
+	const sample = text.slice(offset, point + 8192);
+	const word = words.segment(sample).containing(point - offset);
+	if (!word || (!word.isWordLike && !/^[ ]+$/.test(word.segment))) return;
+	const start = offset + word.index;
+	if (start === point) return;
+	const end = start + word.segment.length;
+	if ((offset > 0 && start === offset) || (end === offset + sample.length && end < text.length))
+		throw new VbaHostError(7);
+	return { start, end };
+}
+
 export function writerFont(input: WordStoryPort, story: WordStory, target: () => Span) {
-	const current = () => read(input, target());
+	const current = () => {
+		const span = target();
+		return span.start === span.end && input.writerCaret
+			? input.writerCaret.font(span.start)
+			: read(input, span);
+	};
 	// Writer reports a void UNO property for a mixed selection.
 	const empty = { t: 'empty' } as const;
 	const numeric = (value: number | null): VbaWireValue =>
@@ -105,10 +131,17 @@ export function writerFont(input: WordStoryPort, story: WordStory, target: () =>
 		},
 		set(member: string, value: VbaWireValue) {
 			const span = target();
-			if (member === 'CharFontName')
-				return write(input, story, span, { family: fontFamily(value) });
-			if (member === 'CharHeight') return write(input, story, span, { size: size(value, true) });
-			return write(input, story, span, unoFontFlag(member, value));
+			const patch =
+				member === 'CharFontName'
+					? { family: fontFamily(value) }
+					: member === 'CharHeight'
+						? { size: size(value, true) }
+						: unoFontFlag(member, value);
+			const range = span.start === span.end ? writerWord(input.text(), span.start) : span;
+			if (range) return write(input, story, range, patch);
+			const caret = input.writerCaret;
+			if (!caret) throw new VbaHostError(input.formatFont ? 438 : 70);
+			story.metadata(() => caret.formatFont(span.start, patch));
 		},
 	};
 }
