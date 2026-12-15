@@ -1382,10 +1382,13 @@ Still different or refused:
   text placement agrees within 0.0002 inches. A browser regression covers the two-span
   drag preview, save and undo/redo. Rotated/fixed endpoints and other routes retain the
   general single-cubic approximation; short unsupported curves can become straight runs.
-- A stencil connector whose master is not built like the Dynamic connector, a
-  connector inside a group, and routing styles other than right-angle,
-  straight and curved (tree, organization chart, flowchart directions) are
-  refused with a sentence that says so.
+- Custom Dynamic connectors can spell the same midpoint, signed extent and local pin
+  formulas with sums, differences, doubling or halving. The document stencil and editor
+  check the ShapeSheet expressions using `connector-transform.ts`. A local neutral angle
+  or flip can remain in place. `edit-stencil-connector.test.ts` moves a glued shape through
+  a bend and a vertical run, checks the unchanged master, then drops another instance.
+  The test uses a generated drawing. Other transforms, multiple paths, connectors inside
+  groups and unsupported routing styles can still prevent a reroute.
 - A placeable shape (ObjType 1: a stencil shape, or any shape a connector is glued
   to) moved, resized or turned onto a right-angle connector's saved path now
   routes that connector around it, in the same edit and the same undo step, for

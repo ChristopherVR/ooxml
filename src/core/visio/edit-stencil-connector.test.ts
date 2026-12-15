@@ -419,6 +419,78 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 		expect((await parseVsdx(other)).masters![1]!.dynamicConnector).toBeUndefined();
 	});
 
+	it('moves a custom midpoint master through a bend and a flat run without replacing its formulas', async () => {
+		const master = DYNAMIC('GUARD(BeginX+(EndX-BeginX)/2)')
+			.replace('GUARD((BeginY+EndY)/2)', 'GUARD(EndY*0.5+BeginY/2)')
+			.replace('GUARD(EndX-BeginX)', 'GUARD(-(BeginX-EndX))')
+			.replace('GUARD(Width*0.5)', 'Width/2')
+			.replace('GUARD(Height*0.5)', 'GUARD(0.5*Height)')
+			.replace(
+				row(3, 'LineTo', c('X', 1) + c('Y', -1)),
+				row(3, 'LineTo', c('X', 1, 'Width') + c('Y', -1, 'Height')),
+			);
+		const pin = 'GUARD(0.5*(EndX+BeginX))';
+		const width = 'GUARD(-BeginX+EndX)';
+		const orientation = c('Angle', 0, 'Inh') + c('FlipX', 0) + c('FlipY', 0, 'GUARD(FALSE)');
+		const bytes = await source({
+			master,
+			connector:
+				orientation +
+				LEVEL.replace(c('PinX', 4, 'Inh'), c('PinX', 4, pin)).replace('GUARD(EndX-BeginX)', width),
+		});
+		expect((await parseVsdx(bytes)).masters![1]!.dynamicConnector).toBe(true);
+		const bend = await edited(bytes, move('2', 6, 3));
+		const bent = await connector(bend);
+		for (const expected of [
+			orientation,
+			c('PinX', 3.75, pin),
+			c('Width', 3.5, width),
+			c('BeginY', 5.625, WALK),
+			c('EndX', 5.5, WALK_END),
+			row(3, 'LineTo', c('X', 3.5) + c('Y', -2.625)),
+		])
+			expect(bent).toContain(expected);
+		const saved = await edited(bend, move('2', 2, 3));
+		const flat = await connector(saved);
+		expect(flat).toContain(c('PinX', 2, pin));
+		expect(flat).toContain(c('Width', 0.25, 'GUARD(0.25DL)'));
+		expect(flat).toContain(c('LocPinX', 0.125, 'Inh'));
+		const reopened = await parseVsdx(saved);
+		expect(reopened.pages[0]!.connectors).toHaveLength(2);
+		expect(reopened.masters![1]!.dynamicConnector).toBe(true);
+		const original = await JSZip.loadAsync(bytes),
+			updated = await JSZip.loadAsync(saved);
+		for (const file of Object.keys(original.files).filter((name) =>
+			name.startsWith('visio/masters/'),
+		))
+			expect(await updated.file(file)?.async('string')).toBe(
+				await original.file(file)?.async('string'),
+			);
+		const dropped = await edited(saved, {
+			type: 'insert-master-instance',
+			pageId: '0',
+			shapeId: '8',
+			masterId: '4',
+			x: 2,
+			y: 1.5,
+			begin: { x: 1, y: 1 },
+			end: { x: 3, y: 2 },
+		});
+		expect(await connector(dropped, '8')).toContain(c('EndX', 3));
+	});
+
+	it('refuses a cached zero that could turn the next route, and inconsistent local pivots', async () => {
+		for (const local of [
+			c('Angle', 0, 'GUARD(EndX-BeginX)') + LEVEL,
+			c('FlipY', 1) + LEVEL,
+			LEVEL.replace(c('PinX', 4, 'Inh'), c('PinX', 4, 'GUARD(Sheet.1!BeginX/2+EndX/2)')),
+			LEVEL.replace(c('LocPinX', 1.5, 'Inh'), c('LocPinX', 1.5, 'GUARD((EndX-BeginX)/2)')),
+		]) {
+			const bytes = await source({ connector: local });
+			expect((await refused(bytes, [move('2', 6, 3)]))?.code).toBe('UNSUPPORTED_GEOMETRY_EDIT');
+		}
+	});
+
 	it('refuses a stencil connector that is not built like the Dynamic connector', async () => {
 		const bytes = await source({ master: DYNAMIC('GUARD(BeginX+Width/2)') });
 		const before = bytes.slice();

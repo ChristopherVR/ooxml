@@ -1,4 +1,9 @@
 import { executableCellFormula } from './cell-formula';
+import {
+	followsConnectorEnds,
+	matchesConnectorTransform,
+	type ConnectorTransformCell,
+} from './connector-transform';
 import type { VisioConnectorRoute } from './edit-connector-commands';
 import type { MasterTemplate } from './edit-text-instance';
 import { visioFormulaCachedValue } from './formula';
@@ -127,15 +132,19 @@ const END_CELLS = ['BeginX', 'BeginY', 'EndX', 'EndY'] as const;
 const normal = (source: string | undefined) =>
 	executableCellFormula(source)?.replace(/\s+/g, '').toLowerCase();
 
-/** Visio's Dynamic connector master: a transform that follows the ends, and one open path. */
-const MASTER_FORM: readonly (readonly [string, readonly string[]])[] = [
-	['PinX', ['guard((beginx+endx)/2)']],
-	['PinY', ['guard((beginy+endy)/2)']],
-	['Width', ['guard(endx-beginx)']],
-	['Height', ['guard(endy-beginy)']],
-	['LocPinX', ['guard(width*0.5)']],
-	['LocPinY', ['guard(height*0.5)']],
-];
+/** A cached zero alone is insufficient if a formula can rotate or flip the next route. */
+function neutralOrientation(cells: ReadonlyMap<string, Element>): boolean {
+	for (const name of ['Angle', 'FlipX', 'FlipY']) {
+		const node = cells.get(name);
+		if (!node) continue;
+		if (node.hasAttribute('E') || Number(attribute(node, 'V') ?? '0') !== 0) return false;
+		const formula = normal(attribute(node, 'F'));
+		const zeros = name === 'Angle' ? ['0', '0da', '0deg', '0rad'] : ['0', 'false'];
+		if (formula && !zeros.some((zero) => formula === zero || formula === `guard(${zero})`))
+			return false;
+	}
+	return true;
+}
 /** The text pin cells of the stock master, which owns a TextPosition control. */
 const CONTROLLED_TEXT_PIN: readonly (readonly [string, readonly string[]])[] = [
 	['TxtPinX', ['setatref(controls.textposition)']],
@@ -153,24 +162,27 @@ const textPositionRows = (template: Element) =>
 export const hasTextPositionControl = (template: Element): boolean =>
 	textPositionRows(template).length > 0;
 /** Local forms of the cells Visio rewrites when it lays the connector out. */
-const LOCAL_FORM: Readonly<Record<string, readonly string[]>> = {
-	PinX: ['inh'],
-	PinY: ['inh'],
-	LocPinX: ['inh'],
-	LocPinY: ['inh'],
-	TxtPinX: ['inh'],
-	TxtPinY: ['inh'],
-	Width: ['inh', 'guard(endx-beginx)', 'guard(0.25dl)'],
-	Height: ['inh', 'guard(endy-beginy)', 'guard(0.25dl)'],
-};
+const TRANSFORM: readonly ConnectorTransformCell[] = [
+	'PinX',
+	'PinY',
+	'LocPinX',
+	'LocPinY',
+	'Width',
+	'Height',
+];
 
 export function isDynamicConnectorMaster(template: Element): boolean {
 	const cells = cellMap(template);
 	if (!END_CELLS.every((name) => cells.has(name))) return false;
 	const controlled = hasTextPositionControl(template);
-	const form = controlled ? [...MASTER_FORM, ...CONTROLLED_TEXT_PIN] : MASTER_FORM;
+	const formula = (name: string) => attribute(cells.get(name), 'F');
 	if (
-		!form.every(([name, forms]) => forms.includes(normal(attribute(cells.get(name), 'F')) ?? '')) ||
+		!followsConnectorEnds(formula) ||
+		!matchesConnectorTransform('LocPinX', formula('LocPinX')) ||
+		!matchesConnectorTransform('LocPinY', formula('LocPinY')) ||
+		!neutralOrientation(cells) ||
+		(controlled &&
+			!CONTROLLED_TEXT_PIN.every(([name, forms]) => forms.includes(normal(formula(name)) ?? ''))) ||
 		(!controlled &&
 			[
 				['TxtPinX', 'width*0.5'],
@@ -181,10 +193,6 @@ export function isDynamicConnectorMaster(template: Element): boolean {
 			}))
 	)
 		return false;
-	for (const name of ['Angle', 'FlipX', 'FlipY']) {
-		const node = cells.get(name);
-		if (node && Number(attribute(node, 'V') ?? '0') !== 0) return false;
-	}
 	const geometry = children(template, 'Section').filter(
 		(node) => attribute(node, 'N') === 'Geometry',
 	);
@@ -222,7 +230,7 @@ export function isDynamicConnectorMaster(template: Element): boolean {
 							: attribute(cell, 'N') === 'Y'
 								? 'height'
 								: undefined;
-					return !dimension || ![`${dimension}*0`, `${dimension}*1`].includes(formula);
+					return !dimension || ![dimension, `${dimension}*0`, `${dimension}*1`].includes(formula);
 				}),
 		)
 	)
@@ -259,19 +267,23 @@ export function proveStencilConnector(shape: Element): Element {
 	if (!template || !isDynamicConnectorMaster(template)) return refuse();
 	const local = cellMap(shape);
 	const plainText = !hasTextPositionControl(template);
-	for (const [name, listed] of Object.entries(LOCAL_FORM)) {
-		// Without a text control the text pin is a plain value, local or inherited.
-		const forms = plainText && name.startsWith('Txt') ? [...listed, ''] : listed;
+	if (!neutralOrientation(local)) refuse();
+	for (const name of TRANSFORM) {
 		const node = local.get(name);
 		if (!node) continue;
 		const source = attribute(node, 'F');
-		if (
-			node.hasAttribute('E') ||
-			!forms.includes(source === 'Inh' ? 'inh' : (normal(source) ?? ''))
-		)
-			refuse();
+		if (node.hasAttribute('E')) refuse();
+		if (source === 'Inh' || matchesConnectorTransform(name, source)) continue;
+		if ((name === 'Width' || name === 'Height') && normal(source) === 'guard(0.25dl)') continue;
+		refuse();
 	}
-	for (const name of ['Angle', 'FlipX', 'FlipY']) if (local.has(name)) refuse();
+	// Without a text control the text pin is a plain value, local or inherited.
+	for (const name of ['TxtPinX', 'TxtPinY']) {
+		const node = local.get(name);
+		if (!node) continue;
+		const source = attribute(node, 'F');
+		if (node.hasAttribute('E') || (source !== 'Inh' && (!plainText || normal(source)))) refuse();
+	}
 	for (const section of children(shape, 'Section')) {
 		const name = attribute(section, 'N');
 		if (name === 'Geometry') {

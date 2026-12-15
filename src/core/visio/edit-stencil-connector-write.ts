@@ -1,4 +1,5 @@
 import type { VisioConnectorRoute } from './edit-connector-commands';
+import { matchesConnectorTransform, type ConnectorTransformCell } from './connector-transform';
 import type { VisioRoutePoint } from './connector-route';
 import {
 	connectorCurveMiddle,
@@ -138,12 +139,31 @@ export function writeStencilConnector(
 		route === 'curved' || hasTextPositionControl(template)
 			? undefined
 			: movedStencilLabel(shape, vertices);
-	put(shape, template, 'PinX', (begin.x + end.x) / 2, 'Inh');
-	put(shape, template, 'PinY', (begin.y + end.y) / 2, 'Inh');
-	put(shape, undefined, 'Width', width, flatX ? 'GUARD(0.25DL)' : 'GUARD(EndX-BeginX)');
-	put(shape, undefined, 'Height', height, flatY ? 'GUARD(0.25DL)' : 'GUARD(EndY-BeginY)');
-	put(shape, template, 'LocPinX', width / 2, 'Inh');
-	put(shape, template, 'LocPinY', height / 2, 'Inh');
+	// Keep equivalent local formulas when refreshing their values. A flat route must still
+	// switch the affected extent to Visio's minimum box and back on the next bend.
+	const localCells = cellsOf(shape);
+	const formula = (name: ConnectorTransformCell, fallback = 'Inh') => {
+		const source = attribute(localCells.get(name), 'F');
+		return source && matchesConnectorTransform(name, source) ? source : fallback;
+	};
+	put(shape, template, 'PinX', (begin.x + end.x) / 2, formula('PinX'));
+	put(shape, template, 'PinY', (begin.y + end.y) / 2, formula('PinY'));
+	put(
+		shape,
+		undefined,
+		'Width',
+		width,
+		flatX ? 'GUARD(0.25DL)' : formula('Width', 'GUARD(EndX-BeginX)'),
+	);
+	put(
+		shape,
+		undefined,
+		'Height',
+		height,
+		flatY ? 'GUARD(0.25DL)' : formula('Height', 'GUARD(EndY-BeginY)'),
+	);
+	put(shape, template, 'LocPinX', width / 2, formula('LocPinX'));
+	put(shape, template, 'LocPinY', height / 2, formula('LocPinY'));
 	for (const [name, value] of [
 		['BeginX', begin.x],
 		['BeginY', begin.y],

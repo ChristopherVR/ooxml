@@ -4225,10 +4225,15 @@ installed Visio 16 build is used to check that saved files open without repair.
       explicit connection points, moving existing lines when a new one is routed onto them,
       LineAdjustTo (which lines line up), defaults for other routing styles and free-ended routing
       around complex obstacles. Exact placement against Visio's router is unmeasured.
-- [ ] **P1** A shape glued to a custom connector whose master has an unsupported transform or
-      path still cannot move because the connector cannot be rerouted
-      (`edit-instance-geometry.ts`, `edit-stencil-connector.ts` `proveStencilConnector`).
-      Shapes glued with connectors this editor or Visio's Dynamic connector draws move.
+- [x] **P1** A shape glued to a custom Dynamic connector can move when the master computes
+      the same midpoint pins and signed extents using equivalent sums, differences and halves.
+      Local midpoint formulas and neutral orientation overrides survive rerouting. A save and
+      reopen test checks a bend, a vertical run and an unchanged master
+      (`visio/edit-stencil-connector.test.ts`).
+- [ ] **P1** Custom connectors with other transforms or paths can still block moves. A pin
+      computed as BeginX+Width/2 differs from the endpoint midpoint on a vertical run. Arbitrary
+      rotation formulas and multi-path masters cannot use the Dynamic connector writer
+      (`edit-stencil-connector.ts` `proveStencilConnector`).
 - [x] **P1** Corner handles keep the proportions and Shift keeps them on every handle
       (`src/core/visio/ui/shape-resize.ts`; ledger entry of 2026-10-30).
 - [x] **P1** Resize snaps the moving edge to other shapes' edges and centres and to shown guides,
