@@ -1,5 +1,6 @@
 // How Print Layout's All Markup marks tracked changes in the DOM: the Draft view classes on text,
-// pictures and floating drawings, and the change bar beside a floating drawing's anchor line.
+// pictures and floating drawings (with the change's `data-revision-id`, as in Draft view), and the
+// change bar beside a floating drawing's anchor line.
 import type { InlineRevisionStyle } from 'ooxml-core/docx';
 import type { LayoutFloatBox, LayoutLine } from 'ooxml-core/docx/layout';
 import { addRevisionClasses } from './revision-classes';
@@ -11,6 +12,7 @@ import { addRevisionClasses } from './revision-classes';
  */
 export function markRevisedText(element: HTMLElement, style: InlineRevisionStyle): void {
 	addRevisionClasses(element, style.revision);
+	element.dataset.revisionId = style.id;
 	element.style.color = `var(--dve-revision-color, ${style.color})`;
 }
 
@@ -22,6 +24,7 @@ export function markRevisedText(element: HTMLElement, style: InlineRevisionStyle
 export function markRevisedDrawing(element: HTMLElement, style: InlineRevisionStyle): void {
 	element.classList.add('dve-print-revised-drawing');
 	addRevisionClasses(element, style.revision);
+	element.dataset.revisionId = style.id;
 	element.style.setProperty('--dve-print-revision-author-color', style.color);
 }
 

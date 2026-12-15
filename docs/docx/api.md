@@ -237,6 +237,21 @@ The title bar (file name, save state, quick access and "Tell me") is the shadow 
 A host that draws its own document bar hides it with `docx-editor::part(title-bar) { display: none; }`;
 the ribbon and the status bar stay.
 
+### Print Layout text in the shadow root {#print-layout-markup}
+
+A host that maps what the reader clicks in Print Layout back to the document reads these
+attributes inside `.dve-print-pages` (the Draft paper stays in the shadow root under the pages,
+so scope queries to the pages):
+
+- `.dve-print-line[data-block-id]`: the id of the paragraph the line belongs to, the same id as
+  `data-id` on the Draft view paragraph and `paragraphId` in `reveal()`.
+- `span[data-source-start][data-source-end]` on each fragment of text: its offsets in that
+  paragraph's content, where a field marker, a picture, a break or a note mark counts as one.
+- `data-revision-id` on a fragment, picture or floating drawing inside a tracked insertion,
+  deletion or move (All Markup), with the `dve-revision-insert` or `dve-revision-delete` class: the
+  change's id, as on the Draft view's `ins` and `del`. A run split over lines or pages carries the
+  same id on each fragment.
+
 ## Cloud places in File > Open
 
 `fileProviders` (a property of the element and a prop of every binding) takes

@@ -48,6 +48,7 @@ describe('floating drawings inside tracked changes (#1107)', () => {
 				color: '#2e7d32',
 				underline: true,
 				revision: 'moveTo',
+				id: '1',
 			},
 		);
 	});

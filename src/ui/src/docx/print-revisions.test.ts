@@ -77,6 +77,33 @@ describe('Print Layout revision marks (#1100)', () => {
 		expect(span('removed').style.textDecorationLine).toBe('line-through');
 	});
 
+	it('puts the revision id on tracked text, as Draft view does (#1130)', async () => {
+		const pages = await render(
+			await docx(
+				'<w:p w14:paraId="0A0B0C0D" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">' +
+					'<w:r><w:t xml:space="preserve">Kept </w:t></w:r>' +
+					'<w:ins w:id="7" w:author="Ann"><w:r><w:t xml:space="preserve">added </w:t></w:r></w:ins>' +
+					`<w:ins w:id="8" w:author="Ann"><w:r><w:t>${'long '.repeat(60)}</w:t></w:r></w:ins>` +
+					'<w:del w:id="9" w:author="Ann"><w:r><w:delText>removed</w:delText></w:r></w:del></w:p>',
+			),
+		);
+		const fragments = [...pages.querySelectorAll<HTMLElement>('.dve-print-line > span')];
+		const byText = (text: string) => fragments.find((element) => element.textContent === text)!;
+		expect(byText('Kept').dataset.revisionId).toBeUndefined();
+		expect(byText('added').dataset.revisionId).toBe('7');
+		expect(byText('removed').dataset.revisionId).toBe('9');
+		// A run split over several lines carries the same id on each of its fragments.
+		const long = fragments.filter((element) => element.textContent?.includes('long'));
+		expect(new Set(long.map((element) => element.closest('.dve-print-line'))).size).toBeGreaterThan(
+			1,
+		);
+		expect(long.every((element) => element.dataset.revisionId === '8')).toBe(true);
+		// Fragments name their paragraph and their offsets in its content, so a range can be rebuilt.
+		const added = byText('added');
+		expect(added.closest<HTMLElement>('.dve-print-line')!.dataset.blockId).toBeTruthy();
+		expect([added.dataset.sourceStart, added.dataset.sourceEnd]).toEqual(['5', '10']);
+	});
+
 	it('leaves text unmarked outside All Markup', async () => {
 		const pages = await render(
 			await docx('<w:p><w:ins w:id="1" w:author="Ann"><w:r><w:t>added</w:t></w:r></w:ins></w:p>'),

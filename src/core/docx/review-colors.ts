@@ -8,11 +8,12 @@ export type InlineRevisionKind = 'insert' | 'delete' | 'moveTo' | 'moveFrom';
  * How All Markup draws content inside a tracked insertion, deletion or move: the author's colour
  * (green for a move), underlined when inserted and struck through when deleted. `revision` names
  * the kind, so a view can mark the content the way Draft view does (`dve-revision-insert` and
- * `dve-revision-delete`) instead of guessing from the decoration.
+ * `dve-revision-delete`) instead of guessing from the decoration. `id` is the change's `w:id`
+ * (`Revision.id`), the `data-revision-id` Draft view puts on the same text.
  */
 export type InlineRevisionStyle =
-	| { color: string; underline: true; revision: 'insert' | 'moveTo' }
-	| { color: string; strike: true; revision: 'delete' | 'moveFrom' };
+	| { color: string; underline: true; revision: 'insert' | 'moveTo'; id: string }
+	| { color: string; strike: true; revision: 'delete' | 'moveFrom'; id: string };
 
 export function inlineRevisionStyle(
 	revision: Revision | undefined,
@@ -23,8 +24,8 @@ export function inlineRevisionStyle(
 		return undefined;
 	const color = kind === 'moveFrom' || kind === 'moveTo' ? '#2e7d32' : authorColor(revision.author);
 	return kind === 'insert' || kind === 'moveTo'
-		? { color, underline: true, revision: kind }
-		: { color, strike: true, revision: kind };
+		? { color, underline: true, revision: kind, id: revision.id }
+		: { color, strike: true, revision: kind, id: revision.id };
 }
 
 /** Stable, accessible palette for attributing tracked-change authors by name. */
