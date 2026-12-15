@@ -33,6 +33,8 @@ Avec un élément sélectionné :
 - **Faire pivoter** - faites glisser la poignée de rotation au-dessus de l'élément. Maintenez **Maj** pendant la rotation pour aimanter par pas de 15 degrés.
 - **Ajuster la forme** - certaines formes affichent une poignée d'ajustement supplémentaire qui modifie leur géométrie (par exemple la taille de la pointe d'une flèche).
 
+Pour donner la même taille à plusieurs formes ou zones de texte, sélectionnez-les ensemble et saisissez une **Largeur** ou une **Hauteur** dans **Format de la forme > Taille**. Un champ vide signifie que les objets sélectionnés ont des valeurs différentes. La modification laisse chaque objet en place et respecte le verrouillage du rapport hauteur/largeur. Utilisez **Annuler** une seule fois pour annuler une modification sur toute la sélection.
+
 ![Déplacement et redimensionnement d'éléments](/user-guide/editing-drag-resize.gif)
 
 Pour un placement exact, ouvrez l'onglet **Propriétés** de l'inspecteur. La carte **Élément** comporte les champs **X**, **Y**, **L** et **H**, ainsi qu'un commutateur de verrouillage qui protège l'élément contre les glissements accidentels.
@@ -70,19 +72,19 @@ Utilisez l'onglet **Insertion** pour ajouter du contenu à la diapositive en cou
 
 ![Onglet Insertion avec les options d'éléments](/user-guide/editing-insert-tab.jpg)
 
-| Bouton                      | Ce qu'il insère                                                                                                                                           |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Zone de texte**           | Une zone de texte vide prête à la saisie.                                                                                                                 |
-| **Forme**                   | Une forme prédéfinie ; choisissez le type de forme dans la liste déroulante à côté du bouton (rectangles, flèches, légendes, étoiles, connecteurs, etc.). |
-| **Image**                   | Une image provenant d'un fichier de votre appareil.                                                                                                       |
-| **Média**                   | Un fichier vidéo ou audio.                                                                                                                                |
-| **Tableau**                 | Un nouveau tableau sur la diapositive.                                                                                                                    |
-| **Graphique**               | Un graphique ; choisissez **Barres**, **Courbes**, **Secteurs**, **Anneau**, **Aires** ou **Nuage de points** dans la liste déroulante à côté du bouton.  |
-| **SmartArt**                | Un diagramme SmartArt choisi dans une galerie de dispositions.                                                                                            |
-| **Équation**                | Une équation mathématique construite dans l'éditeur d'équations.                                                                                          |
-| **Action**                  | Un bouton d'action (flèches de navigation, accueil et préréglages similaires).                                                                            |
-| **Champ**                   | Un champ dynamique : **Numéro de diapositive**, **Date/Heure**, **En-tête** ou **Pied de page**.                                                          |
-| **En-tête et pied de page** | Ouvre la boîte de dialogue d'en-tête et de pied de page de la présentation.                                                                               |
+| Bouton                      | Ce qu'il insère                                                                                                                                                                                                                 |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Zone de texte**           | Choisissez **Zone de texte** pour saisir du texte à la position par défaut. Ouvrez sa flèche et choisissez **Dessiner une zone de texte** pour tracer la zone ou cliquer à l'endroit voulu. Appuyez sur **Échap** pour annuler. |
+| **Forme**                   | Une forme prédéfinie ; choisissez le type de forme dans la liste déroulante à côté du bouton (rectangles, flèches, légendes, étoiles, connecteurs, etc.).                                                                       |
+| **Image**                   | Une image provenant d'un fichier de votre appareil.                                                                                                                                                                             |
+| **Média**                   | Un fichier vidéo ou audio.                                                                                                                                                                                                      |
+| **Tableau**                 | Un nouveau tableau sur la diapositive.                                                                                                                                                                                          |
+| **Graphique**               | Un graphique ; choisissez **Barres**, **Courbes**, **Secteurs**, **Anneau**, **Aires** ou **Nuage de points** dans la liste déroulante à côté du bouton.                                                                        |
+| **SmartArt**                | Un diagramme SmartArt choisi dans une galerie de dispositions.                                                                                                                                                                  |
+| **Équation**                | Une équation mathématique construite dans l'éditeur d'équations.                                                                                                                                                                |
+| **Action**                  | Un bouton d'action (flèches de navigation, accueil et préréglages similaires).                                                                                                                                                  |
+| **Champ**                   | Un champ dynamique : **Numéro de diapositive**, **Date/Heure**, **En-tête** ou **Pied de page**.                                                                                                                                |
+| **En-tête et pied de page** | Ouvre la boîte de dialogue d'en-tête et de pied de page de la présentation.                                                                                                                                                     |
 
 Les nouveaux éléments arrivent sur la diapositive sélectionnés et prêts à être déplacés, redimensionnés et mis en forme.
 
@@ -107,6 +109,17 @@ L'onglet **Propriétés** de l'inspecteur change selon la sélection :
 | Tout élément                 | **Animations** d'entrée, d'accentuation et de sortie, avec direction, minutage et déclencheur.                                                       |
 
 ![Panneau d'inspection affichant les propriétés d'un élément](/user-guide/editing-inspector-panel.jpg)
+
+### Utiliser Création de graphique {#using-chart-design}
+
+Sélectionnez un graphique modifiable pour ouvrir **Création de graphique**. Chaque commande s'applique au graphique sélectionné.
+
+- **Ajouter un élément de graphique** affiche ou masque le titre, la légende, le quadrillage et les étiquettes de données. Les graphiques à axes modifiables proposent aussi **Axes** et **Titres des axes**. Double-cliquez sur le titre d'un nouveau graphique dans la diapositive pour le renommer.
+- **Modifier les données** ouvre la feuille de données du graphique. Modifiez les valeurs, les noms de séries et les étiquettes de catégories, ou ajoutez et supprimez des lignes et des séries.
+- **Sélectionner des données** inclut la feuille de données. Pour les graphiques classiques autres que Boursier, décochez une série pour la masquer sans supprimer ses valeurs. Cochez-la de nouveau pour la rétablir. Au moins une série doit rester visible.
+- **Modifier le type de graphique** affiche un aperçu des données existantes dans le type de graphique choisi. Choisissez un regroupement lorsqu'il est disponible. **Combo** nécessite au moins deux séries et trace la dernière sous forme de courbe sur des colonnes. **Boursier** nécessite trois ou quatre séries de cours. Rétablissez les séries masquées avant de passer à Boursier ou à un type de graphique étendu comme Histogramme.
+
+Choisissez **OK** pour appliquer ensemble toutes les modifications d'une boîte de dialogue. **Annuler** les abandonne. Création de graphique modifie les données du graphique dans la présentation. Utilisez l'application source pour modifier la connexion à un classeur externe.
 
 ### Modifier les graphiques sur le canevas
 

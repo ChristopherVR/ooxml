@@ -7,6 +7,10 @@ description: 具体 PowerPoint 视觉效果在 CSS/SVG 中的实现方式，以�
 
 幻灯片渲染为 HTML/CSS/SVG，而非 Canvas，以便在任意缩放下保持文字清晰，支持原生无障碍和 DOM 交互。因此，少数没有精确 CSS/SVG 对应实现的 PowerPoint 效果，会采用经过选择的专门技术重现。本页记录已对照真实 PowerPoint 输出验证、效果可靠的实现；尚未解决的差距请参见[已知限制](/zh/guide/limitations)。
 
+## 无界面导出中的文本修饰 {#text-decoration-in-headless-exports}
+
+无界面 SVG 和矢量 PDF 会保留文本段上的单删除线，包括带下划线的文本段。PowerPoint 16 把普通、带删除线、同时带删除线和下划线的 Arial 文本段导出为原生 PNG 和 PDF。Chromium 中的 CLI SVG 与无界面 PDF 显示出相同的修饰样式：无附加线条、一条穿过文字的线条，以及一条穿过并位于文字下方的线条。PDF 文字仍可选中。此次一致性检查不涵盖线条的精确位置和双删除线。
+
 ## 倒影（`a:effectLst/a:reflection`） {#reflections-a-effectlst-a-reflection}
 
 倒影渲染为镜像的同级节点，反映元素完整的渲染内容：对于形状或图片，包含填充、轮廓和自身文本；对于组合，递归包含每个子元素及其填充、轮廓和文本。五种绑定均支持 `@sx` / `@sy` / `@kx` / `@ky` / `@rot` / `@fadeDir` / `@algn`。

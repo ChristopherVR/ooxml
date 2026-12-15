@@ -33,6 +33,8 @@ Die Datei wird vollständig im Browser verarbeitet. Nichts wird auf einen Server
 ::: warning Unterstützte Dateien
 Die App öffnet `.pptx` und verwandte Formate (`.ppsx`, `.pptm`, `.potx`) sowie das **alte Binärformat `.ppt`** aus PowerPoint 97-2003, das beim Laden umgewandelt wird. Gespeichert wird standardmäßig als `.pptx`, unabhängig davon, was Sie geöffnet haben (eine als `report.ppt` geöffnete Präsentation wird als `report.pptx` angeboten), aber Speichern unter bietet auch **PowerPoint 97-2003-Präsentation (`.ppt`)** als ausdrückliche Formatwahl neben `.ppsx` und `.pptm`; die verbleibenden Treuelücken bei diesem Format (Hyperlink-Klickaktionen und Elemente ohne binäres Gegenstück) stehen unter [Einschränkungen](/de/guide/limitations).
 
+Sie können auch eine einfache LibreOffice-Impress-Präsentation im Format `.odp` öffnen, die nur Textrahmen enthält. Prüfen Sie die Konvertierungswarnung und speichern Sie eine separate PowerPoint-Kopie. **Behalten Sie das Original** für Formatierung, Notizen, Effekte und Basic-Module. Siehe [Grenzen des OpenDocument-Imports](/de/guide/limitations#opendocument-presentations).
+
 Passwortgeschützte `.pptx`-Dateien lassen sich öffnen, sobald Sie das Passwort angeben: Ein Dialog mit dem Titel **Verschlüsselte Datei** fragt danach. Passwortgeschützte **`.ppt`**-Dateien lassen sich gar nicht öffnen, weil das alte Verschlüsselungsverfahren nicht entschlüsselt wird.
 :::
 

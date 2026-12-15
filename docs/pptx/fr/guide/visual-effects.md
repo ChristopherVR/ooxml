@@ -7,6 +7,10 @@ description: La manière dont certains effets visuels de PowerPoint sont reprodu
 
 Les diapositives sont rendues en HTML/CSS/SVG plutôt qu'en Canvas (texte net à tout zoom, accessibilité native, interactivité DOM). Quelques effets de PowerPoint sans équivalent exact en CSS/SVG sont donc reproduits à l'aide d'une technique précise et délibérée. Cette page documente les techniques qui ont été vérifiées par rapport à une sortie réelle de PowerPoint et qui tiennent. Voir [Limitations](/fr/guide/limitations) pour les effets qui restent des lacunes ouvertes.
 
+## Décoration du texte dans les exports sans interface {#text-decoration-in-headless-exports}
+
+Le SVG et le PDF vectoriel sans interface conservent le barré simple d'une séquence de texte, y compris celles qui sont soulignées. PowerPoint 16 a exporté des séquences Arial simples, barrées, et barrées et soulignées en PNG et PDF natifs. Le SVG de la CLI dans Chromium et le PDF sans interface présentaient le même motif de décoration : aucun trait ajouté, un trait à travers le texte et un trait à travers et sous le texte. Le texte du PDF reste sélectionnable. La position exacte du trait et le barré double ne sont pas couverts par cette vérification de parité.
+
 ## Reflets (`a:effectLst/a:reflection`) {#reflections-a-effectlst-a-reflection}
 
 Rendus comme un nœud miroir frère qui reflète tout le contenu rendu de l'élément : remplissage, contour et son propre corps de texte pour une forme ou une image, et chaque enfant (avec son propre remplissage, contour et texte) pour un groupe, récursivement. `@sx` / `@sy` / `@kx` / `@ky` / `@rot` / `@fadeDir` / `@algn` sont tous pris en charge, dans les cinq liaisons.

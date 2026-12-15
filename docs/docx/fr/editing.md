@@ -2,15 +2,19 @@
 
 **Insertion > Pages** propose Page de garde, Page vierge et Saut de page. Le saut de colonne se
 trouve dans **Mise en page > Sauts**. **Insertion > Commentaire** ouvre le même éditeur de
-commentaires ancrés que **Révision > Nouveau commentaire**. Ouvrez un en-tête ou pied de page pour
+commentaires ancrés que **Révision > Nouveau commentaire**. Sous Windows, **Ctrl+Alt+M** l'ouvre depuis le corps du document actif. Ouvrez un en-tête ou pied de page pour
 utiliser **Lier au précédent** dans son onglet contextuel. **Insertion > Symboles** contient Équation
 et Symbole. La commande Vidéo en ligne est signalée comme indisponible dans **Insertion > Média**.
 
 Chaque framework monte le même éditeur en composant web. Les commandes, les raccourcis clavier, la recherche, les métadonnées de langue et la conversion de documents n'ont qu'une seule implémentation.
+Utilisez **Ctrl+]** ou **Ctrl+[** pour augmenter ou diminuer la taille de police d'un point. Chaque séquence de texte sélectionnée conserve sa propre taille relative et, avec une sélection vide, seul le prochain texte saisi change.
+
+Sous Windows, appuyez sur **Ctrl+Maj+Espace** dans l'éditeur pour insérer une espace insécable et garder les mots voisins sur une même ligne.
+Appuyez sur **Ctrl+Maj+Entrée** dans l'éditeur Windows pour insérer un saut de colonne.
 
 ## Rechercher et remplacer
 
-Utilisez **Rechercher et remplacer** ou **Ctrl+F** (**Commande+F** sur macOS) lorsque l'éditeur a le focus. Saisissez une expression, puis utilisez **Suivant** ou **Précédent** pour parcourir les correspondances. **Respecter la casse** contrôle la distinction entre majuscules et minuscules. **Plus >>** affiche les autres options : **Mot entier**, **Utiliser les caractères génériques**, **Respecter le préfixe**, **Respecter le suffixe**, **Ignorer les signes de ponctuation** et **Ignorer les espaces**. **Caractères spéciaux** insère les codes de Word (par exemple `^p` pour une marque de paragraphe, `^t` pour une tabulation ou `^?` pour un caractère quelconque) dans le champ actif. La touche Échap ferme le panneau et rend le focus au document.
+Utilisez **Rechercher et remplacer** ou **Ctrl+F** (**Commande+F** sur macOS) lorsque l'éditeur a le focus. Saisissez une expression, puis utilisez **Suivant** ou **Précédent** pour parcourir les correspondances. **Respecter la casse** contrôle la distinction entre majuscules et minuscules. **Plus >>** affiche les autres options : **Mot entier**, **Utiliser les caractères génériques**, **Respecter le préfixe**, **Respecter le suffixe**, **Ignorer les signes de ponctuation** et **Ignorer les espaces**. **Caractères spéciaux** insère les codes de Word (par exemple `^p` pour une marque de paragraphe, `^t` pour une tabulation (qui accepte aussi `^9`) ou `^?` pour un caractère quelconque) dans le champ actif. La touche Échap ferme le panneau et rend le focus au document. Dans une recherche simple, Espace blanc (`^w`) correspond à une suite d'espaces, d'espaces insécables et de tabulations. Il n'est pas disponible avec **Utiliser les caractères génériques**.
 
 Les caractères génériques suivent la syntaxe de Word (`?`, `*`, `@`, `<`, `>`, `[abc]`, `[a-z]`, `[!x]`, `{n,m}`, groupes `( )` et échappements avec `\`). Lorsqu'ils sont activés, les options de mot entier, de préfixe, de suffixe et d'ignorance des caractères sont désactivées, comme dans Word. Dans **Remplacer par**, `\1` à `\9` insèrent les groupes du motif et `^&` insère le texte trouvé.
 

@@ -2,13 +2,17 @@
 
 **Insertar > Páginas** ofrece Portada, Página en blanco y Salto de página. El salto de columna
 está en **Disposición > Saltos**. **Insertar > Comentario** abre el mismo editor de comentarios
-anclados que **Revisar > Nuevo comentario**. Abra un encabezado o pie de página para usar
+anclados que **Revisar > Nuevo comentario**. En Windows, **Ctrl+Alt+M** lo abre desde el cuerpo del documento con el foco. Abra un encabezado o pie de página para usar
 **Vincular al anterior** en su pestaña contextual. **Insertar > Símbolos** incluye Ecuación y
 Símbolo. Vídeo en línea aparece como no disponible en **Insertar > Multimedia**.
 
 Todos los frameworks montan el mismo editor como componente web. Los comandos, los
 atajos de teclado, la búsqueda, los metadatos de idioma y la conversión de documentos
 tienen una única implementación.
+Use **Ctrl+]** o **Ctrl+[** para aumentar o reducir el tamaño de fuente en un punto. Cada fragmento de texto seleccionado conserva su propio tamaño relativo y, con una selección vacía, solo cambia el siguiente texto que se escriba.
+
+En Windows, pulse **Ctrl+Mayús+Espacio** en el editor para insertar un espacio de no separación y mantener juntas en una línea las palabras contiguas.
+Pulse **Ctrl+Mayús+Intro** en el editor de Windows para insertar un salto de columna.
 
 ## Buscar y reemplazar
 
@@ -19,8 +23,8 @@ controla la distinción entre mayúsculas y minúsculas. **Más >>** muestra las
 **Buscar solo palabras completas**, **Usar comodines**, **Coincidir con el prefijo**,
 **Coincidir con el sufijo**, **Ignorar signos de puntuación** e **Ignorar espacios en blanco**.
 **Caracteres especiales** inserta los códigos de Word (como `^p` para una marca de párrafo,
-`^t` para una tabulación o `^?` para cualquier carácter) en el campo que tiene el foco.
-Escape cierra el panel y devuelve el foco al documento.
+`^t` para una tabulación (que también acepta `^9`) o `^?` para cualquier carácter) en el campo que tiene el foco.
+Escape cierra el panel y devuelve el foco al documento. En una búsqueda simple, Espacio en blanco (`^w`) coincide con una serie de espacios, espacios de no separación y tabulaciones. No está disponible con **Usar comodines**.
 
 Los comodines siguen la sintaxis de Word (`?`, `*`, `@`, `<`, `>`, `[abc]`, `[a-z]`, `[!x]`,
 `{n,m}`, grupos `( )` y escapes `\`). Con los comodines activados, las opciones de palabras

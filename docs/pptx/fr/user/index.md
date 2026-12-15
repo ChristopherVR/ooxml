@@ -33,6 +33,8 @@ Le fichier est traité entièrement dans le navigateur. Rien n'est envoyé à un
 ::: warning Fichiers pris en charge
 L'application ouvre les fichiers `.pptx` et leurs variantes (`.ppsx`, `.pptm`, `.potx`), ainsi que le **format binaire historique `.ppt`** de PowerPoint 97-2003, qui est converti au chargement. L'enregistrement se fait par défaut en `.pptx`, quel que soit le fichier ouvert (une présentation ouverte sous `report.ppt` est proposée sous `report.pptx`), mais Enregistrer sous propose aussi **Présentation PowerPoint 97-2003 (`.ppt`)** comme choix de format explicite, à côté de `.ppsx` et `.pptm` ; voir [Limitations](/fr/guide/limitations) pour les écarts de fidélité restants sur ce format (actions de clic sur les liens hypertexte et éléments sans équivalent binaire).
 
+Vous pouvez aussi ouvrir une présentation LibreOffice Impress `.odp` simple, ne contenant que des cadres de texte. Vérifiez l'avertissement de conversion et enregistrez une copie PowerPoint distincte. **Conservez l'original** pour la mise en forme, les notes, les effets et les modules Basic. Voir [Limites de l'import OpenDocument](/fr/guide/limitations#opendocument-presentations).
+
 Les fichiers `.pptx` protégés par mot de passe s'ouvrent dès que vous fournissez le mot de passe : une boîte de dialogue intitulée **Fichier chiffré** le demande. Les fichiers **`.ppt`** protégés par mot de passe ne peuvent pas être ouverts du tout, car l'ancien schéma de chiffrement n'est pas déchiffré.
 :::
 

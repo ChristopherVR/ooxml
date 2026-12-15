@@ -20,6 +20,51 @@ OpenTeams n’est pas Microsoft Teams, n’est pas affilié à Microsoft et ne p
 - des fichiers partagés dans la conversation sous forme de liens, les fichiers Word, Excel,
   PowerPoint et Visio étant reconnus par leur nom.
 
+Appuyez sur Ctrl+Alt+E lorsque le focus est dans l’espace de travail pour accéder à la recherche de messages. Utilisez Haut et Bas pour
+passer d’un résultat à l’autre, puis appuyez sur Entrée pour ouvrir la conversation et placer le focus sur la publication ou la réponse correspondante.
+Appuyez sur Échap dans la zone de recherche ou sur un résultat pour effacer la recherche et rendre le focus à la zone.
+Lorsqu’aucun message ne correspond, l’état de la recherche l’annonce sans déplacer le focus.
+La recherche porte sur le texte des messages, les noms des expéditeurs ou les noms des fichiers partagés. Elle ne lit pas le contenu des fichiers.
+Appuyez sur Alt+Maj+R pour placer le focus sur la zone de saisie de la conversation ou du fil visible, conformément au
+[raccourci Microsoft Teams pour le web](https://support.microsoft.com/en-us/accessibility/teams/keyboard-shortcuts-for-microsoft-teams).
+Le raccourci ne sort pas le focus d’un champ de texte ou d’une boîte de dialogue et laisse le brouillon inchangé.
+Si quelqu’un part alors que les suggestions de @mention sont ouvertes, les options restantes conservent une
+sélection au clavier valide sans sortir le focus du brouillon.
+Confirmer un caractère avec un éditeur de méthode de saisie ne publie pas de message d’état du profil.
+Échap pendant la composition ne ferme ni l’éditeur d’état du profil ni les Paramètres de l’espace de travail.
+Dans la recherche des Paramètres, Échap efface une requête non vide sans déplacer le focus ; un second Échap ferme les Paramètres.
+Avec le focus dans le sélecteur d’émojis, Échap le ferme et rend le focus à Émoji sans fermer le fil ni modifier le brouillon.
+La réouverture de Nouveau chat repart avec une recherche vide et aucune personne sélectionnée.
+Les boutons Rejoindre de l’agenda du calendrier incluent l’heure de la réunion pour distinguer les réunions de même titre.
+La liste des Appels identifie le canal dans le nom accessible de chaque bouton Réunion immédiate et Rejoindre.
+Modifier ou annuler une réunion récurrente place le focus sur le choix de l’occurrence ; Retour revient à l’action qui l’a ouvert.
+Lorsque F6 ou Maj+F6 entre dans un volet de messages, le focus se place sur son dernier message. Haut et Bas
+passent ensuite d’un message à l’autre sans quitter cette conversation ou ce fil. Un anneau de focus suit le
+message ou l’avis système ciblé, y compris en contraste élevé. Les touches fléchées sur les boutons de message
+gardent leur comportement habituel.
+Les boutons de réaction rapide indiquent si vous avez ajouté cette réaction, indépendamment des autres personnes.
+Dans la barre d’onglets d’un canal, Gauche et Droite déplacent le focus, Début et Fin vont aux extrémités,
+et Entrée ou Espace ouvre l’onglet ciblé.
+Supprimer l’onglet partagé actif rend le focus clavier à Publications.
+Dans Ajouter un onglet, Retour rend le focus clavier à l’application choisie.
+Archiver le canal actif place le focus sur le titre du canal sélectionné à sa place.
+Dans la liste développée des messages épinglés, Échap ferme la liste et rend le focus au nombre d’épinglés.
+Désépingler au clavier rend le focus au nombre lorsqu’il reste d’autres épingles, sans fermer la liste.
+Les boutons lu et non lu d’Activité décrivent la notification sur laquelle ils agissent.
+Les boutons de désépinglage identifient l’auteur et l’aperçu du message, ou le nom du fichier pour une publication contenant uniquement un fichier.
+Dans Activité, Ctrl+Alt+U affiche les éléments non lus, Ctrl+Alt+M affiche les @mentions et Ctrl+Alt+K marque tous
+les éléments comme lus. Ces raccourcis ne s’exécutent pas lors de la saisie dans un champ ou de l’interaction avec une boîte de dialogue.
+Le calendrier signale aujourd’hui comme la date actuelle aux technologies d’assistance lorsqu’il est visible.
+Dans Fils suivis, une publication sans texte est identifiée par le nom du fichier de sa première pièce jointe.
+Les boutons de lecture et d’arrêt de suivi donnent aux technologies d’assistance le canal et l’aperçu de la publication comme contexte.
+Lorsque l’arrêt du suivi ou le marquage d’un fil comme lu supprime une ligne, le focus passe à un fil restant
+ou revient au titre Fils suivis si la liste est vide.
+Les brouillons sans texte de message affichent le nom du fichier de la première pièce jointe. Les noms de fichier survivent à un rechargement, mais
+les fichiers doivent être rattachés à nouveau ou abandonnés avant l’envoi. Le bouton d’abandon donne aux technologies d’assistance
+sa conversation et son aperçu comme contexte. Après l’abandon d’un brouillon, le focus passe au brouillon suivant
+(ou au précédent si vous avez abandonné la dernière ligne). Lorsqu’il ne reste aucun brouillon, le focus passe au
+titre Brouillons.
+
 Il n’implémente **pas** l’enregistrement, le flou d’arrière-plan, les sous-titres en direct, les notifications push ou par e-mail
 (les notifications ne fonctionnent que lorsque l’application est ouverte), les invitations hors de l’espace de travail ni les réponses (RSVP).
 
@@ -29,18 +74,23 @@ Word s’affiche en lecture seule ; Excel permet l’édition locale et l’enre
 copies dans le canal lorsque le stockage est configuré ; Visio utilise sa visionneuse existante.
 Il n’y a ni co-édition, ni écrasement, ni réenregistrement versionné. PowerPoint s’ouvre dans un
 aperçu natif ; un hôte peut aussi fournir une page de visionneuse intégrée. Les intégrations manquantes sont signalées dans le
-volet. La lecture de texte est limitée à 2 Mio et celle des fichiers Office natifs à 32 Mio. L’interface existe en anglais, allemand, espagnol, français et chinois simplifié (propriété `locale`) ; le texte écrit par les personnes n’est jamais traduit.
+volet. L’ouverture d’un fichier dans l’aperçu de l’espace de travail principal place le focus sur son nom de fichier. Le chargement du contenu ne déplace plus le focus.
+Dans l’aperçu d’une présentation, atteindre la première ou la dernière diapositive garde le focus sur le contrôle de navigation.
+La lecture de texte est limitée à 2 Mio et celle des fichiers Office natifs à 32 Mio. L’interface existe en anglais, allemand, espagnol, français et chinois simplifié (propriété `locale`) ; le texte écrit par les personnes n’est jamais traduit.
 
 Les vues Fichiers permettent l’envoi direct, la création d’un classeur Excel vierge et la recherche
-dans les métadonnées lorsque le stockage est configuré. Les envois affichent un état d’occupation et
-permettent d’annuler et de réessayer, sans progression en octets. Un lot en échec peut laisser des fichiers envoyés avant l'échec que aucun message ne référence ; le serveur de
+dans les métadonnées lorsque le stockage est configuré. Dans Partagés, la colonne de tri actuelle expose son sens aux technologies d’assistance.
+Les envois affichent un état d’occupation et permettent d’annuler et de réessayer, sans progression en octets.
+Dans Partagés, une recherche sans fichier correspondant l’annonce sans déplacer le focus.
+Réessayer depuis le même volet Partagés réutilise les fichiers dont l’envoi était déjà terminé.
+Un lot abandonné ou un envoi qui se termine sans confirmation peut laisser des fichiers qu’aucun message ne référence ; le serveur de
 référence supprime ses envois partiels et laisse la personne qui a envoyé le fichier ou un modérateur supprimer le reste
 (`DELETE /files/<scope>/<name>`), mais ne le fait pas de lui-même. Le serveur de référence limite les fichiers des chats
 privés à leurs membres et compte le stockage par espace de travail ; les fichiers de canal sont lisibles par tout
 utilisateur connecté du serveur. Les dossiers, l'indexation du contenu des documents et l'historique des versions de
 fichiers ne sont pas implémentés.
 
-Markdown prend en charge les titres, les puces, les citations, le code délimité, l’emphase de base,
+Markdown prend en charge les titres, les puces, les listes numérotées plates, les citations, le code délimité, l’emphase de base,
 les liens web, les listes de tâches plates, les tableaux de premier niveau et les liens web relatifs au fichier. Il n’implémente pas CommonMark/GFM complet,
 les structures imbriquées ni les liens de référence. Le HTML brut est affiché comme du texte.
 

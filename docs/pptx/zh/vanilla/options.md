@@ -61,6 +61,32 @@ type PptxViewerSource = ArrayBuffer | Uint8Array | Blob | string;
 
 `'record'` 同时隐藏快速访问录制控件和录制功能区选项卡，因为它们提供相同功能。
 
+## 宿主管理的观众窗口 {#host-managed-audience}
+
+演示者视图通常通过 IndexedDB 共享演示文稿，并通过 BroadcastChannel 同步。
+在不透明来源沙盒（`sandbox="allow-scripts allow-popups"`，不带 `allow-same-origin`）中嵌入查看器的宿主，
+可以保留该沙盒，改为提供 `presenterSession` 传输。浏览器必须允许用户打开弹出窗口；
+此选项不会更改 iframe 沙盒标志。每个绑定都有同样的选项。
+
+在演示者和观众的查看器上提供相应的钩子：
+
+| 钩子                                   | 作用                                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `audienceUrl(sessionId)`               | 返回受信任的 HTTP(S) 观众页面。查看器会添加其常规的会话片段。                                     |
+| `storeDeck(sessionId, bytes, context)` | 在导航之前，把当前演示文稿发布到该观众会话。`context.audienceWindow` 是已打开（仍为空白）的窗口。 |
+| `loadDeck(sessionId)`                  | 当观众查看器创建时没有 `source`，用它取回演示文稿。                                               |
+| `channel`                              | 宿主的快照传输（`postMessage`、消息事件订阅、`close`）。查看器从不关闭它。                        |
+| `createChannel()`                      | 改为每个会话打开一个快照传输，由查看器关闭。两者都设置时，`channel` 优先。                        |
+| `clearDeck(sessionId)`                 | 移除宿主的临时字节。请使其幂等，并让被放弃的会话过期。                                            |
+
+交接失败（没有 IndexedDB 且没有 `storeDeck`，或钩子抛出异常）会关闭观众窗口，
+并以本地化消息和 `PresenterSessionHandoffError` 调用 `onError`，其 `stage` 为 `route`、`source` 或 `store`。
+
+交接内容包含完整的演示文稿（含备注）。只能把它路由到应用信任的观众窗口。
+请对传输进行认证，并验证对端和会话 ID。URL 中的 nonce 用于标识会话，但不授予访问权限。
+省略这些钩子则保留默认的同源存储和通道。完整的 `postMessage` 示例见
+[沙盒框架与观众窗口](../guide/runtime-environments.md#sandboxed-audience-window)。
+
 ## 界面自定义 {#ui-customization}
 
 | 选项            | 类型                  | 默认值 | 说明                                                                                                                                                                                                                                                         |

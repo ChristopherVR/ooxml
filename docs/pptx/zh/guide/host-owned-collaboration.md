@@ -45,6 +45,8 @@ npm install yjs
 
 持久化 `room`，单独保留不可变的 `source`（`Uint8Array`），不要用导出的文件覆盖它。每个客户端仍在本地解析整个文件，原始文件和导入结果必须完全相同。房间只追加更改，移动复杂幻灯片仍可能产生较大的更新。应在达到预算前协调切换到新的基准和房间。失败时停止编辑，提供恢复本地更改的途径，并在确认保存前检查 `overlay.error`。卸载查看器、完成保存并断开连接后调用 `overlay.destroy()`。
 
+每个客户端会把图表副本保存到自己的包中。如果一位协作者删除了源幻灯片，而另一位正在粘贴其中的图表，下次保存时仍可能从原始演示文稿解析出该图表。请让所有参与者使用同一份基准文件。仅靠房间无法提供缺失的源图表或嵌入对象。
+
 ## 使用共享协作约定 {#using-the-shared-collaboration-contract}
 
 Word、Excel 和 Visio 接收来自 `ooxml-core/collab` 的同一种 `collaboration` 选项形状（`CollaborationOptions`：`roomId`、`serverUrl`、`provider`、`session`、`user`、`intent`）。PowerPoint 在其 `collaboration` 属性中除自有的 `CollaborationConfig` 外，也接受相同的形状，因此嵌入多个产品的宿主可以向它们传入同一个会话：

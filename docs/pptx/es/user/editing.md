@@ -33,6 +33,8 @@ Con un elemento seleccionado:
 - **Rotar** - arrastre el controlador de rotación situado sobre el elemento. Mantenga **Mayús** al rotar para ajustar a pasos de 15 grados.
 - **Ajustar la forma** - algunas formas muestran un controlador de ajuste adicional que cambia su geometría (por ejemplo, el tamaño de la punta de una flecha).
 
+Para dar el mismo tamaño a varias formas o cuadros de texto, selecciónelos juntos e introduzca un **Ancho** o un **Alto** en **Formato de forma > Tamaño**. Un campo vacío significa que los objetos seleccionados tienen valores distintos. El cambio mantiene cada objeto en su sitio y respeta el bloqueo de la relación de aspecto. Use **Deshacer** una sola vez para revertir un cambio en toda la selección.
+
 ![Dragging and resizing elements](/user-guide/editing-drag-resize.gif)
 
 Para una colocación exacta, abra la pestaña **Propiedades** del inspector. La tarjeta **Elemento** tiene los campos **X**, **Y**, **An** y **Al**, además de un interruptor de bloqueo que protege el elemento de arrastres accidentales.
@@ -70,19 +72,19 @@ Use la pestaña **Insertar** para añadir contenido a la diapositiva actual:
 
 ![Insert tab with element options](/user-guide/editing-insert-tab.jpg)
 
-| Botón                          | Qué inserta                                                                                                                                         |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Cuadro de texto**            | Un cuadro de texto vacío listo para escribir.                                                                                                       |
-| **Forma**                      | Una forma predefinida; elija el tipo de forma en la lista desplegable junto al botón (rectángulos, flechas, llamadas, estrellas, conectores y más). |
-| **Imagen**                     | Una imagen de un archivo de su dispositivo.                                                                                                         |
-| **Medios**                     | Un archivo de video o audio.                                                                                                                        |
-| **Tabla**                      | Una tabla nueva en la diapositiva.                                                                                                                  |
-| **Gráfico**                    | Un gráfico; elija **Barras**, **Líneas**, **Circular**, **Anillo**, **Áreas** o **Dispersión** en la lista desplegable junto al botón.              |
-| **SmartArt**                   | Un diagrama SmartArt elegido de una galería de diseños.                                                                                             |
-| **Ecuación**                   | Una ecuación matemática creada en el editor de ecuaciones.                                                                                          |
-| **Acción**                     | Un botón de acción (flechas de navegación, inicio y preajustes similares).                                                                          |
-| **Campo**                      | Un campo dinámico: **Número de diapositiva**, **Fecha y hora**, **Encabezado** o **Pie de página**.                                                 |
-| **Encabezado y pie de página** | Abre el cuadro de diálogo de encabezado y pie de página de la presentación.                                                                         |
+| Botón                          | Qué inserta                                                                                                                                                                                                             |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cuadro de texto**            | Elija **Cuadro de texto** para empezar a escribir en la posición predeterminada. Abra su flecha y elija **Dibujar cuadro de texto** para arrastrar el cuadro o hacer clic donde lo quiera. Pulse **Esc** para cancelar. |
+| **Forma**                      | Una forma predefinida; elija el tipo de forma en la lista desplegable junto al botón (rectángulos, flechas, llamadas, estrellas, conectores y más).                                                                     |
+| **Imagen**                     | Una imagen de un archivo de su dispositivo.                                                                                                                                                                             |
+| **Medios**                     | Un archivo de video o audio.                                                                                                                                                                                            |
+| **Tabla**                      | Una tabla nueva en la diapositiva.                                                                                                                                                                                      |
+| **Gráfico**                    | Un gráfico; elija **Barras**, **Líneas**, **Circular**, **Anillo**, **Áreas** o **Dispersión** en la lista desplegable junto al botón.                                                                                  |
+| **SmartArt**                   | Un diagrama SmartArt elegido de una galería de diseños.                                                                                                                                                                 |
+| **Ecuación**                   | Una ecuación matemática creada en el editor de ecuaciones.                                                                                                                                                              |
+| **Acción**                     | Un botón de acción (flechas de navegación, inicio y preajustes similares).                                                                                                                                              |
+| **Campo**                      | Un campo dinámico: **Número de diapositiva**, **Fecha y hora**, **Encabezado** o **Pie de página**.                                                                                                                     |
+| **Encabezado y pie de página** | Abre el cuadro de diálogo de encabezado y pie de página de la presentación.                                                                                                                                             |
 
 Los elementos nuevos aparecen en la diapositiva seleccionados y listos para moverlos, redimensionarlos y darles estilo.
 
@@ -107,6 +109,17 @@ La pestaña **Propiedades** del inspector cambia según la selección:
 | Cualquier elemento      | **Animaciones** de entrada, énfasis y salida con ajustes de dirección, temporización y desencadenador.            |
 
 ![Inspector panel showing element properties](/user-guide/editing-inspector-panel.jpg)
+
+### Usar Diseño de gráfico {#using-chart-design}
+
+Seleccione un gráfico editable para abrir **Diseño de gráfico**. Cada comando se aplica al gráfico seleccionado.
+
+- **Agregar elemento de gráfico** muestra u oculta el título, la leyenda, las líneas de cuadrícula y las etiquetas de datos. Los gráficos con ejes editables también ofrecen **Ejes** y **Títulos de los ejes**. Haga doble clic en el título de un gráfico nuevo en la diapositiva para cambiarle el nombre.
+- **Editar datos** abre la hoja de datos del gráfico. Edite valores, nombres de series y etiquetas de categorías, o agregue y quite filas y series.
+- **Seleccionar datos** incluye la hoja de datos. En los gráficos clásicos distintos de Cotizaciones, desactive una serie para ocultarla sin eliminar sus valores. Actívela de nuevo para restaurarla. Al menos una serie debe permanecer visible.
+- **Cambiar tipo de gráfico** muestra una vista previa de los datos existentes en el tipo de gráfico elegido. Elija una agrupación cuando esté disponible. **Combinado** necesita al menos dos series y dibuja la última como línea sobre columnas. **Cotizaciones** necesita tres o cuatro series de precios. Restaure las series ocultas antes de cambiar a Cotizaciones o a un tipo de gráfico ampliado como Histograma.
+
+Elija **Aceptar** para aplicar juntas todas las ediciones de un cuadro de diálogo. **Cancelar** las descarta. Diseño de gráfico edita los datos del gráfico dentro de la presentación. Use la aplicación de origen para cambiar la conexión con un libro externo.
 
 ### Editar gráficos en el lienzo
 

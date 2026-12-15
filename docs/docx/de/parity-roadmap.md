@@ -44,6 +44,21 @@ Hinweis. Das Drucklayout zeichnet Formeln als SVG aus dem gemeinsamen Boxmodell 
 (der Platzhalter `[Equation]` erscheint nur, wenn kein gezeichnetes Objekt verfügbar ist); das
 bildet das Formellayout von Word nicht nach.
 
+Das Drucklayout und das PDF zeichnen auch alte EQ-Felder ohne gespeichertes Ergebnis. Sie
+unterstützen Überstreichungen und verwenden den gemeinsamen Formel-Renderer für Brüche, Quadrat- und
+indizierte Wurzeln, zentrierte Arrays, Standardklammern und Rahmen. Diese Strukturen lassen sich
+ineinander verschachteln. Beim Speichern bleiben die Feldcodes erhalten. Eigener Abstand und eigene
+Ausrichtung von Arrays, verschachtelte Überstreichungen, gemischte Operandenformatierung und weitere
+Schalter bleiben eingeschränkt.
+
+Reine Text-Phonetikhilfen von Word (`w:ruby`) bleiben beim Bearbeiten des Absatzes zusammen.
+Die API `editRubyText` aktualisiert die Lesung oder den Basistext über formatierte Runs hinweg.
+Drucklayout und PDF berücksichtigen die Anhebung der Lesung und alle fünf horizontalen Ausrichtungen
+und verteilen die Zeichen bei Bedarf auf die schmalere Ebene. Seitliche Lesungen (`rightVertical`)
+und Hilfen mit Feldern oder Zeichnungen bleiben nicht unterstützt. Das Drucklayout kombiniert und
+dreht außerdem ostasiatische Runs, passt gruppierten Text an eine angegebene Breite an und
+reserviert Platz für Betonungszeichen.
+
 Das Drucklayout paginiert bereits über `ooxml-core/docx/layout`, einschließlich
 Abschnitten/Spalten, Zusammenhalteregeln, Aufteilung von Tabellenzeilen, wiederholten Tabellenüberschriften,
 Fußnoten, Kopf-/Fußzeilen, Seitenfeldern und unterstützten frei positionierten Bildern. Die
@@ -51,9 +66,7 @@ Hauptbearbeitungsfläche bleibt fortlaufend, und auch die Seiten des Drucklayout
 Auswahl und IME laufen über die ProseMirror-Eingabe des Editors und werden auf die Seiten gezeichnet
 (`print-editing.spec.ts`, `print-cursor.spec.ts`). Kopfzeilen, Fußzeilen, Fußnoten und Endnoten
 werden direkt auf den Seiten bearbeitet (Doppelklick auf eine Kopf- oder Fußzeile; Klick auf den Text einer Notiz),
-und frei positionierte Bilder lassen sich dort auswählen (siehe die [Office-Paritätscheckliste](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)). Verbundene Tabellenzellen
-sind auf den Seiten schreibgeschützt, und die Cursorplatzierung an Zeilen-
-und Seitengrenzen ist heuristisch. Die Paginierung ist eine Annäherung.
+und frei positionierte Bilder lassen sich dort auswählen (siehe die [Office-Paritätscheckliste](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)). Horizontale und vertikale Verbindungen lassen sich bearbeiten, auch in wiederholten Tabellenüberschriften und in Zellen, die auf der nächsten Seite fortgesetzt werden (`print-table-editing.spec.ts`). Die Cursorplatzierung an Zeilen- und Seitengrenzen ist heuristisch. Die Paginierung ist eine Annäherung.
 
 **Tabellenentwurf** und **Tabellenlayout** erscheinen, wenn die Auswahl in eine Tabelle gelangt. Bei rechteckigen
 Tabellen im Textkörper bieten die Register integrierte Formatvorlagen, Dokumentformatvorlagen, Optionen für Tabellenformatvorlagen,
@@ -64,10 +77,20 @@ vorhandene Kanten an. Freihändiges **Tabelle zeichnen** und der **Radierer** si
 werden beim Einfügen zwischengespeichert. Siehe `table-tabs.spec.ts`,
 `table-cell-alignment.spec.ts` und die Kerntests zur Tabellenbearbeitung.
 
+Drucklayout und PDF wenden die AutoAnpassen-Regeln von Word auf ausdrückliche Twip-Breiten bei
+führenden und nachgestellten Lücken in gewöhnlichen Zeilen an. Eine linksbündige automatische Tabelle
+im Kompatibilitätsmodus 15 kann den zusätzlichen Platz eines negativen Einzugs nutzen. Prozentuale und
+implizite Lückenbreiten, Zellenabstand und widersprüchliche Breiten verbundener Zellen brauchen noch Arbeit.
+
 Zwischenablagebefehle in der Symbolleiste und im Kontextmenü behalten
 unterstützte HTML-Formatierungen und Tabellen im Textkörper und in den Textbereichen (`formatted-clipboard.spec.ts`);
 Browser-APIs, die nur Klartext liefern, funktionieren weiterhin. Externes HTML garantiert nicht die Erhaltung
 nicht unterstützter OOXML-Eigenschaften oder -Objekte.
+Nach dem Einfügen aus Word stellt Strg und dann K, M oder T die ursprüngliche Formatierung wieder her,
+führt die Formatierung zusammen oder behält nur den Text. Inhalte einfügen kann auch RTF verwenden.
+Word 16 hat Browserbeispiele mit den gewählten Absatzformatvorlagen, einer Fußnote und einem
+eingebetteten Bild wieder geöffnet (`word-paste.spec.ts`). Feldergebnisse können weiterhin
+eingeebnet werden, und manche Zielformatierungen weichen von Word ab.
 
 ## Nächste Umsetzungsprioritäten
 
@@ -75,14 +98,11 @@ Dies ist die einzige aktuelle Liste offener Arbeiten. Die [Office-Paritätscheck
 Einzelheiten und Grenzen jeder bereits gebauten Funktion fest.
 
 1. **Zuverlässiges Layout.** Die Seiten des Drucklayouts sind bearbeitbar (Cursor, Auswahl, IME und
-   Textbereiche). Offen ist die Originaltreue: verbundene Zellen auf Seiten, Cursorplatzierung an Zeilen-
-   und Seitengrenzen, Silbentrennung (`autoHyphenation` wird gelesen, aber nie angewendet), Umbruchpolygone
-   für den Umbruch „Eng“ und „Transparent“, automatische Tabellenanpassung, frei positionierte Objekte in Tabellenzellen,
+   Textbereiche). Offen sind die Cursorplatzierung an Zeilen- und Seitengrenzen, Silbentrennung (`autoHyphenation` wird gelesen, aber nie angewendet), gedrehte Umbruchpolygone, Text zwischen mehreren Bildern in einer Zeile, automatische Tabellenanpassung, frei positionierte Objekte in Tabellenzellen,
    Textfeldlayout, vertikaler und ostasiatischer Text, komplexe Schriften und Schriftersetzung,
    jeweils gemessen an von Word dargestellten Referenzen.
 2. **Dokumenterhaltung bei umfangreicheren Bearbeitungen.** Zellen verbinden und teilen sowie Zeilen- und
-   Spaltenbefehle sind vorhanden. Offen sind Steuerelemente für Ausrichtung und Einzug von Tabellen,
-   kontextbezogene Formatierung für verbundene oder verschachtelte Tabellen, modellierte Überarbeitungen der Tabellenstruktur (`cellIns`, `cellDel`,
+   Spaltenbefehle sind vorhanden. In den Tabelleneigenschaften lassen sich die linke, zentrierte und rechte Tabellenausrichtung festlegen und der linke Einzug rechteckiger linksbündiger Tabellen bearbeiten. Offen sind kontextbezogene Formatierung für verbundene oder verschachtelte Tabellen, modellierte Überarbeitungen der Tabellenstruktur (`cellIns`, `cellDel`,
    `cellMerge`, `tblPrChange`, `trPrChange`, `tcPrChange`), die Tabellen, die weiterhin
    abgelehnt werden (`gridBefore`/`gridAfter`, `hMerge`, Zeilen-SDTs, Inline-Auszeichnungen in Zellen),
    identitätsbewusstes Rückgängigmachen und Tests zum Speichern und erneuten Öffnen sowie die Abdeckung der formatierten Zwischenablage über
@@ -110,12 +130,23 @@ Einzelheiten und Grenzen jeder bereits gebauten Funktion fest.
    bereitgestellte Empfänger, native Adress- und Grußzeilenfelder, interaktive Seriendruckabfragen, Ausgabe als DOCX und zum Drucken
    sowie E-Mail-Entwürfe oder Zustellung durch den Host. Benutzerdefinierte Etikettenformate, druckerspezifische
    Einzugseinstellungen für Umschläge und vollständige regionale Adress- und Grußformate sind noch offen.
+   **Überprüfen > Vergleichen** vergleicht zwei DOCX-Dateien oder das aktuelle Dokument mit einer Datei, zeigt die Änderungen in einer
+   Vorschau und exportiert eine separate Kopie mit nachverfolgten Änderungen. Word 16 und alle sechs Bindings nehmen
+   deren Überarbeitungen an und lehnen sie ab (`e2e/docx/compare-documents.spec.ts`). Dokumente kombinieren und genaue
+   Änderungsgrenzen auf Zeichenebene sind noch offen.
    **Verweise** kann einen Index, Zitate, ein Literaturverzeichnis und ein Rechtsquellenverzeichnis aus
    Word-Feldern und Dokumentquellen erzeugen. Das Browser-Testbeispiel für Verweise lässt sich in Word 16 erneut öffnen und behält
    nach `Fields.Update` denselben sichtbaren Ergebnistext. Word fügt Absatz- und Abschnittstrennzeichen ein,
    wenn es die Blockfelder neu erzeugt. Weitere Literaturverzeichnisformate, gemeinsame Quellen, genaue Endpunkte von
    Lesezeichen, gemischte Formatierung im Rechtsquellenverzeichnis und seltenere Feldschalter sind noch offen.
-   **Layout**, **Bildformat** und **Formformat** bieten Befehle zum Anordnen für Bilder und Formen. Das Bearbeiten von
+   **Layout**, **Bildformat** und **Formformat** bieten Befehle zum Anordnen für Bilder und Formen.
+   **Bildformat** wendet alle 28 Bildformatvorlagen an, legt einen Rahmen und einzelne Effekte fest, passt Helligkeit,
+   Kontrast, Farbe und Transparenz an, setzt das Bild zurück und ändert seine Größe proportional.
+   Die im Browser gespeicherten Änderungen lassen sich in Word 16 wieder öffnen (`e2e/docx/picture-drop-wrap.spec.ts`).
+   Hintergrund entfernen, vollständige Kataloge für künstlerische Effekte und Farben, Komprimieren, Ersetzen, Bildlayout
+   und die direkte Formatierung von VML-Bildern sind noch offen.
+   Positionsvorgaben funktionieren in Entwurf, Weblayout und Drucklayout. Ausrichten, Gruppieren und der Wechsel
+   zwischen festen und mitbewegten Ankern brauchen weiterhin das Drucklayout. Das Bearbeiten von
    Umbruchpunkten, das Gruppieren von Bildern oder formatierten Objekten, vertikal angeordnete Tabellenzellen im
    Drucklayout und im PDF sowie eine breitere Abdeckung von an der Seite verankerten Objekten sind noch offen.
    Weitere offene Arbeiten sind das Neuberechnen von IF-, `=`-, DOCPROPERTY- und INCLUDE-Feldern, **Suchen und Ersetzen** mit
@@ -130,7 +161,7 @@ Einzelheiten und Grenzen jeder bereits gebauten Funktion fest.
 
 Das Register **Ansicht** und die Statusleiste bieten **Entwurf**, **Drucklayout**, **Weblayout**, **Lesemodus**,
 **Gliederung** und **Fokus**. **Weblayout** fließt über die Breite des Editors und zeigt die
-Seitenfarbe des Dokuments. **Lesemodus** lässt den Textkörper in eine oder zwei Spalten pro
+Seitenfarbe des Dokuments. Entwurf und Weblayout verwenden die Regeln des Drucklayouts für die vertikale Ausrichtung frei positionierter Bilder und Formen und schätzen die Seitengrenzen aus der Höhe des fließenden Texts. **Lesemodus** lässt den Textkörper in eine oder zwei Spalten pro
 Bildschirm fließen, mit Seitenschaltflächen und Tastaturnavigation. Escape kehrt zur
 vorherigen Editoransicht zurück. **Fokus** blendet das Menüband und die umgebenden Bereiche aus und
 lässt das aktuelle Layout bearbeitbar.

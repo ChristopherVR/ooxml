@@ -44,6 +44,20 @@ avertissement visible. Mise en page à l’impression dessine les équations en 
 (l'espace réservé `[Equation]` n'apparaît que lorsqu'aucun objet dessiné n'est disponible) ; cela ne
 reproduit pas la mise en page des équations de Word.
 
+Mise en page à l’impression et le PDF dessinent aussi les champs EQ hérités sans résultat enregistré. Ils
+prennent en charge les barrés superposés et utilisent le moteur de rendu d'équations partagé pour les fractions, les racines
+carrées et indexées, les tableaux centrés, les crochets par défaut et les encadrés. Ces structures peuvent
+s'imbriquer. L'enregistrement conserve les codes de champ. L'espacement et l'alignement personnalisés des tableaux,
+les barrés superposés imbriqués, la mise en forme mixte des opérandes et d'autres commutateurs restent limités.
+
+Les guides phonétiques de Word (`w:ruby`) composés de texte seul restent groupés lors de la modification du paragraphe.
+L'API `editRubyText` met à jour la lecture ou la base à travers des séquences mises en forme. Mise en page à
+l’impression et PDF respectent l'élévation de la lecture et les cinq alignements horizontaux, et répartissent
+les caractères sur le niveau le plus étroit lorsque c'est demandé. Les lectures latérales (`rightVertical`) et les guides
+contenant des champs ou des dessins restent non pris en charge. Mise en page à l’impression combine aussi
+et fait pivoter les séquences d'Asie orientale, ajuste le texte groupé à une largeur donnée et réserve
+de la place aux marques d'emphase.
+
 Mise en page à l’impression pagine déjà avec `ooxml-core/docx/layout`, y compris
 les sections et colonnes, les règles d'enchaînement, la fragmentation des lignes de tableau, la répétition des en-têtes de tableau,
 les notes de bas de page, les en-têtes et pieds de page, les champs de page et les images flottantes prises en charge. La surface
@@ -51,9 +65,7 @@ de modification principale reste continue, et les pages de Mise en page à l’i
 la sélection et l'IME passent par la saisie ProseMirror de l'éditeur et sont dessinés sur les pages
 (`print-editing.spec.ts`, `print-cursor.spec.ts`). Les en-têtes, pieds de page, notes de bas de page et notes de fin
 sont modifiés sur place sur les pages (double-cliquez sur un en-tête ou un pied de page ; appuyez sur le texte d'une note),
-et les images flottantes y sont sélectionnables (voir la [liste de contrôle de la parité Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)). Les cellules de tableau fusionnées
-sont en lecture seule sur les pages, et le placement du curseur aux limites de ligne
-et de page est heuristique. La pagination est approximative.
+et les images flottantes y sont sélectionnables (voir la [liste de contrôle de la parité Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)). Les fusions horizontales et verticales acceptent les modifications, y compris dans les en-têtes de tableau répétés et dans les cellules qui se poursuivent sur la page suivante (`print-table-editing.spec.ts`). Le placement du curseur aux limites de ligne et de page est heuristique. La pagination est approximative.
 
 Création de tableau et Disposition du tableau apparaissent lorsque la sélection entre dans un tableau. Sur les tableaux
 rectangulaires du corps, ces onglets proposent les styles intégrés, les styles du document, les options d'apparence du style,
@@ -64,10 +76,19 @@ bords existants. Dessiner un tableau à main levée et la Gomme ne sont pas disp
 sont mis en cache à l'insertion. Voir `table-tabs.spec.ts`,
 `table-cell-alignment.spec.ts` et les tests de modification des tableaux du cœur.
 
+Mise en page à l’impression et PDF appliquent les règles d'ajustement automatique de Word aux largeurs explicites en twips des
+espaces de début et de fin dans les lignes ordinaires. Un tableau automatique aligné à gauche en mode de
+compatibilité 15 peut utiliser l'espace supplémentaire d'un retrait négatif. Les largeurs d'espace en pourcentage ou
+implicites, l'espacement des cellules et les largeurs contradictoires de cellules fusionnées demandent encore du travail.
+
 Les commandes de presse-papiers de la barre d'outils et du menu contextuel conservent
 la mise en forme HTML et les tableaux pris en charge dans le corps et les récits (`formatted-clipboard.spec.ts`) ;
 les API de navigateur limitées au texte brut fonctionnent toujours. Le HTML externe ne garantit pas la préservation
 des propriétés ou objets OOXML non pris en charge.
+Après un collage depuis Word, Ctrl puis K, M ou T rétablit la mise en forme d'origine, fusionne la mise en forme
+ou ne garde que le texte. Collage spécial peut aussi utiliser le RTF. Word 16 a rouvert des échantillons du navigateur
+avec les styles de paragraphe sélectionnés, une note de bas de page et une image incorporée (`word-paste.spec.ts`). Les
+résultats de champs peuvent encore être aplatis et certaines mises en forme de destination diffèrent de Word.
 
 ## Prochaines priorités d'implémentation
 
@@ -75,14 +96,11 @@ Ceci est la seule liste à jour du travail restant. La [liste de contrôle de la
 détail et les limites de chaque fonctionnalité déjà réalisée.
 
 1. **Mise en page fiable.** Les pages de Mise en page à l’impression sont modifiables (curseur, sélection, IME et
-   récits). Reste la fidélité : les cellules fusionnées sur les pages, le placement du curseur aux limites de ligne
-   et de page, la césure (`autoHyphenation` est lu mais jamais appliqué), les polygones d'habillage
-   pour l'habillage rapproché et traversant, l'ajustement automatique des tableaux, les objets flottants dans les cellules de tableau,
+   récits). Il reste à traiter le placement du curseur aux limites de ligne et de page, la césure (`autoHyphenation` est lu mais jamais appliqué), les polygones d'habillage pivotés, le texte entre plusieurs images sur une même ligne, l'ajustement automatique des tableaux, les objets flottants dans les cellules de tableau,
    la mise en page des zones de texte, le texte vertical et d'Asie orientale, les écritures complexes et la substitution de polices
    comparés à des références rendues par Word.
 2. **Préservation du document lors de modifications plus riches.** La fusion et le fractionnement de cellules ainsi que les commandes de lignes et
-   de colonnes existent. Il reste à traiter les commandes de justification et de retrait des tableaux,
-   la mise en forme contextuelle des tableaux fusionnés ou imbriqués, et les révisions de structure de tableau modélisées (`cellIns`, `cellDel`,
+   de colonnes existent. Propriétés du tableau définit l'alignement à gauche, centré et à droite du tableau et modifie le retrait gauche des tableaux rectangulaires alignés à gauche. Il reste à traiter la mise en forme contextuelle des tableaux fusionnés ou imbriqués, et les révisions de structure de tableau modélisées (`cellIns`, `cellDel`,
    `cellMerge`, `tblPrChange`, `trPrChange`, `tcPrChange`), les tableaux qui restent
    refusés (`gridBefore`/`gridAfter`, `hMerge`, SDT de ligne, balisage en ligne dans les cellules),
    l'annulation tenant compte de l'identité et les tests d'enregistrement puis de réouverture, et la couverture du presse-papiers mis en forme à travers
@@ -110,12 +128,23 @@ détail et les limites de chaque fonctionnalité déjà réalisée.
    locaux ou fournis par l'hôte, les champs natifs d'adresse et de formule d'appel, les invites de fusion interactives, la sortie DOCX et
    l'impression, ainsi que les brouillons de courrier électronique ou l'envoi fourni par l'hôte. Les étiquettes personnalisées, les réglages
    d'alimentation des enveloppes propres à l'imprimante et les formats régionaux complets d'adresse et de formule d'appel restent à faire.
+   **Révision > Comparer** compare deux fichiers DOCX, ou le document actif et un fichier, affiche un aperçu des modifications
+   et exporte une copie distincte avec suivi des modifications. Word 16 et les six bindings acceptent et rejettent ses
+   révisions (`e2e/docx/compare-documents.spec.ts`). Combiner des documents et les limites exactes des modifications
+   au niveau du caractère restent à faire.
    Références peut générer un index, des citations, une bibliographie et une table des références juridiques à partir
    des champs Word et des sources du document. Le fichier de test de navigateur de Références se rouvre dans Word 16 et conserve
    le même texte de résultat visible après `Fields.Update`. Word ajoute des délimiteurs de paragraphe et de section
    lorsqu'il régénère les champs de bloc. D'autres formats de bibliographie, les sources partagées, les extrémités exactes des signets,
    la mise en forme mixte des références juridiques et les commutateurs de champ moins courants restent à faire.
-   Disposition, Format de l’image et Format de la forme proposent les commandes Organiser pour les images et les formes. La modification
+   Disposition, Format de l’image et Format de la forme proposent les commandes Organiser pour les images et les formes.
+   Format de l’image applique les 28 styles d'image, définit une bordure et des effets individuels, règle la luminosité,
+   le contraste, la couleur et la transparence, réinitialise l'image et la redimensionne proportionnellement.
+   Les modifications enregistrées par le navigateur se rouvrent dans Word 16 (`e2e/docx/picture-drop-wrap.spec.ts`).
+   La suppression de l'arrière-plan, les galeries complètes d'effets artistiques et de couleurs, la compression, le remplacement,
+   la disposition de l'image et la mise en forme directe des images VML restent à faire.
+   Les positions prédéfinies fonctionnent en Brouillon, en Web et en Mise en page à l’impression. Aligner, Grouper et le passage
+   entre ancres fixes et mobiles nécessitent encore Mise en page à l’impression. La modification
    des points d'habillage, le regroupement d'images ou d'objets mis en forme, les cellules de tableau à disposition verticale en Mise en page
    à l’impression et en PDF, et une meilleure couverture des objets ancrés à la page restent à faire.
    Les autres travaux restants comprennent le recalcul des champs IF, `=`, DOCPROPERTY et INCLUDE, la recherche et le remplacement
@@ -130,7 +159,7 @@ détail et les limites de chaque fonctionnalité déjà réalisée.
 
 L'onglet Affichage et la barre d'état proposent Brouillon, Mise en page à l’impression, Web, Mode Lecture,
 Plan et Concentration. Web fait s'écouler le contenu sur toute la largeur de l'éditeur et affiche la
-couleur de page du document. Mode Lecture fait s'écouler le corps sur une ou deux colonnes par
+couleur de page du document. Brouillon et Web appliquent les règles d'alignement vertical de Mise en page à l’impression aux images et formes flottantes, en estimant les limites de page d'après la hauteur du texte déroulé. Mode Lecture fait s'écouler le corps sur une ou deux colonnes par
 écran, avec des boutons de page et une navigation au clavier. Échap revient à
 l'affichage précédent de l'éditeur. Concentration masque le ruban et les volets environnants tout en
 gardant la mise en page actuelle modifiable.

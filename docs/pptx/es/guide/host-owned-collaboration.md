@@ -45,6 +45,8 @@ Después de llamar a `await openPptxOverlay({ source, room, initialize, onError 
 
 Guarde `room` por separado del original inmutable `source` (`Uint8Array`). No sustituya el original por una exportación. El registro solo crece: coordine el cambio a una nueva base y sala antes de alcanzar el límite. Compruebe `overlay.error` antes de confirmar el guardado. Si se produce un error, detenga la edición y permita recuperar los cambios locales. Llame a `overlay.destroy()` tras desmontar el visor, guardar los cambios y desconectar el proveedor.
 
+Cada cliente guarda las copias de los gráficos en su propio paquete. Si un colaborador elimina la diapositiva de origen mientras otro pega su gráfico, el siguiente guardado aún puede resolver el gráfico a partir de la presentación original. Use el mismo archivo base para todos los participantes. La sala por sí sola no puede aportar un gráfico de origen ni un objeto incrustado que falte.
+
 ## Uso del contrato de colaboración compartido {#using-the-shared-collaboration-contract}
 
 Word, Excel y Visio aceptan una única forma de opción `collaboration` desde `ooxml-core/collab` (`CollaborationOptions`: `roomId`, `serverUrl`, `provider`, `session`, `user`, `intent`). PowerPoint acepta la misma forma en su prop `collaboration`, junto con su propio `CollaborationConfig`, de modo que un host que integre varios productos puede entregarles una sola sesión:

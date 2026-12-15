@@ -7,6 +7,10 @@ description: Wie bestimmte PowerPoint-Effekte in CSS/SVG nachgebildet werden und
 
 Folien werden als HTML/CSS/SVG gerendert und nicht auf einem Canvas (scharfer Text bei jedem Zoom, native Barrierefreiheit, DOM-Interaktivität). Deshalb werden einige PowerPoint-Effekte, für die es kein exaktes CSS/SVG-Gegenstück gibt, mit einer bestimmten, bewussten Technik nachgebildet. Diese Seite dokumentiert die Techniken, die gegen echte PowerPoint-Ausgaben geprüft wurden und standhalten. Effekte, die noch offene Lücken sind, stehen unter [Einschränkungen](/de/guide/limitations).
 
+## Textdekoration in Headless-Exporten {#text-decoration-in-headless-exports}
+
+Headless-SVG und Vektor-PDF behalten die einfache Durchstreichung eines Textlaufs bei, auch bei Läufen mit Unterstreichung. PowerPoint 16 exportierte schlichte, durchgestrichene sowie durchgestrichene und unterstrichene Arial-Läufe als native PNG und PDF. Das CLI-SVG in Chromium und das Headless-PDF zeigten dasselbe Dekorationsmuster: keinen zusätzlichen Strich, einen Strich durch den Text und einen Strich durch und unter dem Text. PDF-Text bleibt auswählbar. Die genaue Strichposition und die doppelte Durchstreichung sind von dieser Paritätsprüfung nicht abgedeckt.
+
 ## Spiegelungen (`a:effectLst/a:reflection`) {#reflections-a-effectlst-a-reflection}
 
 Sie werden als gespiegelter Geschwisterknoten gerendert, der den gesamten gerenderten Inhalt des Elements spiegelt: Füllung, Umriss und den eigenen Textkörper bei einer Form oder einem Bild sowie jedes Kind (mit eigener Füllung, eigenem Umriss und eigenem Text) bei einer Gruppe, rekursiv. `@sx` / `@sy` / `@kx` / `@ky` / `@rot` / `@fadeDir` / `@algn` werden alle berücksichtigt, in jeder der fünf Bindings.

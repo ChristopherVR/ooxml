@@ -148,6 +148,10 @@ const customization = {
 
 “新建”“打开”“保存”和“共享”（Backstage、快速访问工具栏和 Ctrl+N）会先触发可取消的 `file-command` 事件，载荷为 `{ command: 'new' | 'open' | 'save' | 'share' }`，约定与 Word 和 Excel 相同。对 DOM 事件调用 `preventDefault()`，或让绑定回调 `events['file-command']` 返回 `false`，即可自行处理该命令；此时查看器不执行任何操作。Angular 的 `(fileCommand)` 输出只报告命令，因此 Angular 宿主需通过 `events` 输入来取消。
 
+从“文件”选项卡保存或下载副本，以及导出 SVG、PNG 或 PDF，可能会触发
+`document-error`，其详情为一个 `Error`。除非宿主用 `preventDefault()`
+处理这个可取消的 DOM 事件，否则查看器会播报该失败。取消操作不是错误。
+
 `storage`（元素的属性，也是每个绑定的 prop）接受来自 `ooxml-core/embedding` 的 `DocumentStorage`。设置后：
 
 - “保存”会把绘图交给 `storage.save(bytes, meta)`，而不是下载副本。`meta` 为 `{ fileName, mimeType: 'application/vnd.ms-visio.drawing', reason: 'save' }`，文件名为绘图自身的名称，扩展名为 `.vsdx`。解析完成后绘图被标记为已保存；若解析结果带有 `{ fileName }`，则该名称成为绘图的名称。拒绝会作为 `document-error` 报告，绘图保持未保存状态并保留其 AutoRecover 副本。同一时间只运行一次保存（保存进行期间再次保存会被忽略），宿主保存期间所做的编辑会使绘图保持未保存状态并保留其 AutoRecover 副本。

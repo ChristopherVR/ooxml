@@ -1,5 +1,63 @@
 # Visio 功能清单 {#visio-capability-ledger}
 
+## 有序列表 {#ordered-lists}
+
+“插入”>Container 为普通的顶层形状提供 Horizontal list 和 Vertical list。
+它沿列表轴对所选内容排序，在垂直于轴的方向上将各项居中，并加入
+四分之一英寸的间距。这些移动和新的框架构成一个撤销步骤。列表会随其成员一起移动。
+将形状拖入或拖出会更新有序关系和反向链接。Lock Container 会阻止成员变更。
+自由拖动仍会让各项停留在放下的位置。限定类别的列表以及泳道或阶段列表
+不在普通列表编辑器的范围内。
+
+Visio 16 打开了 `edit-ordered-list.test.ts` 中由三个矩形组成的示例。
+`ContainerProperties.GetListMembers()` 对方向 0 报告 1、2、3，对
+方向 2 报告 3、2、1。两者的 `User.msvSDListSpacing` 均为 0.25 英寸，每个项的 `MemberOfContainers` 均为 4。
+它们的 `Relationships` 在列表上使用种类为 2 的 `DEPENDSON`，在每个项上使用种类 5。
+对于普通容器中的相同形状，`GetMemberShapes` 返回 1、2、3，Visio
+分别报告种类 1 和 4。图库、撤销、重做以及文件重新打开由
+`e2e/visio/diagram-parts.spec.ts` 覆盖。
+
+## 旧版 VSD 纯文本的段落边界 {#legacy-vsd-plain-text-paragraph-boundaries}
+
+原生 Visio 会在非空二进制形状文本的末尾保存一个结构性换行符。
+预览会隐藏该标记，但保留有意加入的尾部换行、
+开头换行、制表符和空格。将允许的等长文本编辑另存为单独的 VSD 时，
+会保留原始标记，并且仍会拒绝过时的文本或对其控制字符的更改。
+原始文件不会被更改。
+
+使用
+`scripts/office/visio/record-visio-vsd-text.ps1` 生成原生测试输入，然后将
+`VISIO_NATIVE_VSD_TEXT_DIR` 设置为该输出目录。此检查不涵盖
+旧版文本字段或未解析的控制字符。
+
+## 组内形状的 Edit Master {#edit-master-in-grouped-shapes}
+
+Edit Master 可以针对图纸的 Document Stencil 或可编辑模具文件中的组或单个形状。
+`edit-document-master` 中的 `shapeId`
+指明母版中的一个形状。编辑器会沿每一页上对应的 `MasterShape`
+路径更新继承的格式，并保留本地覆盖。
+它拒绝重写被其他条目共享的母版部件。宽度和高度的更改
+作用于整个组。单个成员的调整大小、在母版中绘制几何图形以及原生重新打开比较仍未完成。
+
+## 有界的 ShapeSheet RGB 饱和度与亮度 {#bounded-shapesheet-rgb-saturation-and-luminosity}
+
+对于包含 0 到 255 整数通道的显式 RGB 表达式，
+[SAT](https://learn.microsoft.com/en-us/office/client-developer/visio/sat-function)
+和 [LUM](https://learn.microsoft.com/en-us/office/client-developer/visio/lum-function)
+返回原生的 0 到 240 的值。编辑形状会刷新数值结果，而不改变
+公式或文档调色板。调色板引用、HSL 输入和任意
+颜色强制转换仍不受支持。
+
+## 有界的 ShapeSheet FORMATEX 长度格式 {#bounded-shapesheet-formatex-length-pictures}
+
+ShapeSheet 公式可以在 STRSAME 和 FIND 等文本使用方内部使用 [FORMATEX](https://learn.microsoft.com/en-us/office/client-developer/visio/formatex-function)。
+诸如 0.00 和 #,##0.00 的简单补零数字格式支持字面量 in、inch、cm、mm、ft 和 m。转换普通数字时
+需要同时提供两种单位（例如 5.5 cm 到 0.18 ft），而对于已带单位的长度，只需提供
+目标单位。调整形状大小会更新依赖它的缓存，而不改变公式。
+
+编辑器不会猜测缺失的显示单位，也不支持区域设置转换、百分比
+格式、本地化单位后缀、日历格式或文本操作数。
+
 ## 嵌入的 Word 公式，已对照 Visio 16 检查，2026-11-26 {#embedded-word-equations-checked-against-visio-16-2026-11-26}
 
 Visio 16 禁用了 `DoCmd(1646)`（`visCmdMSOInsertEquation`）。`InsertObject` 拒绝了
@@ -250,7 +308,18 @@ COM 无法驱动指针，因此 Ctrl 和 Alt 遵循我们所理解的键盘行�
 Visio 16 将两者都存为普通的形状单元格（`Brightness`、`Contrast`，范围 0 到 1，0.5 为中性），而不是
 存在 Image 节中；查看器用 SVG 颜色传递来绘制它们。“裁剪为正方形”和“重置
 裁剪”会写入 `Width`、`Height`、`PinX/Y`、`ImgOffsetX/Y` 和 `ImgWidth/Height`（英寸），并保持
-图片的缩放比例。不提供自由拖动裁剪。“压缩”和“自动平衡”保持禁用。
+图片的缩放比例。不提供自由拖动裁剪。
+
+对于嵌入的 PNG 或 JPEG，**自动平衡**会测量可见裁剪区域的亮度，并按不透明度
+对像素加权。它将第 1 到第 99 百分位的范围拟合到查看器的亮度和对比度
+控件，并写入这两个单元格。原始图像仍可用于手动调整。
+这种近似没有与 Visio 的自动平衡进行独立测量。
+
+**压缩**以图片完整显示大小提供 330、220、150 和 96 ppi，并考虑
+图纸比例。它保留原始格式、PNG 透明度和已裁剪的区域。
+它会拒绝共享的媒体部件以及不会减小图像大小的替换。其他图片格式
+不在这两个命令的范围内。`edit-picture-raster.test.ts` 检查包的更改，
+`e2e/visio/picture-adjustments.spec.ts` 在全部六个演示中检查这两个命令的撤销、重做和重新打开。
 
 容器格式：“边距”写入 `User.msvSDContainerMargin`（英寸），“自动调整大小”写入
 `User.msvSDContainerResize`（0 为不自动调整大小，1 为按需扩展，2 为始终适应内容），
@@ -283,6 +352,24 @@ Visio 16 将两者都存为普通的形状单元格（`Brightness`、`Contrast`�
   它没有单独测量过。
 - **仍被拒绝：** 参见下文“通过组和模具成员粘合，2026-10-31”。
 
+## 平行连接线间距 {#parallel-connector-spacing}
+
+“页面设置”>Layout and Routing 保存 Separate（LineAdjustFrom）以及水平和
+垂直的线间距（LineToLineX 和 LineToLineY，以图纸英寸计）。下一次绘制或
+重新路由会使用它们。选择 **All lines** 可分开共享同一形状的连接线。
+直角默认值会分开不相关的线。
+
+整形状粘合可以沿与页面对齐的一侧滑动，而不越过拐角或
+障碍物。单段走线需要两端都有空间。折线的每一段可以独立移动。
+自由端、固定粘合、旋转的形状以及带有显式连接点的目标保持不动。
+路由器在每个方向上最多尝试六种间距，如果没有空间，则让走线留在原处。
+插入时它不会重新分布现有的线。这近似于 Visio 的放置方式。其他路由默认值和 LineAdjustTo 仍未完成。
+
+`edit-connector-spacing.test.ts` 在绘制三条平行线后检查保存的路径和粘合，
+将拖动预览与移动结果进行比较，并涵盖折线、垂直线和全部四种
+策略。`viewer-page-setup.test.ts` 检查撤销和重做。Layout and Routing 浏览器
+测试会保存并重新打开这些设置。
+
 ## 通过组和模具成员粘合，2026-10-31 {#glue-through-groups-and-stencil-members-2026-10-31}
 
 - **嵌套粘合。** Visio 16（COM）处理由两个矩形组成的组，其中一个动态连接线粘合到
@@ -291,6 +378,18 @@ Visio 16 将两者都存为普通的形状单元格（`Brightness`、`Contrast`�
   核心现在会为任意深度的粘合目标组合组链的变换，用
   现有的路由器重新布线，并给出相同的数值（`edit-group-glue-native.test.ts`、
   `__fixtures__/group-glued-connector.vsdx`）。
+- **整组粘合。** Connector 和 AutoConnect 可以以本地组的对齐框为目标。
+  粘合到 PinX 或 PinY 的连接线会在移动、锚定调整大小和旋转时跟随该组。
+  `edit-group-glue-native.test.ts` 将夹具的连接线重新指向该组，
+  并对照框的几何检查预览、保存的端点和重新打开后的 Connect 行。
+  这些直接粘合情形没有独立的 Visio 测量。`ui/auto-connect.test.ts`
+  涵盖创建指向本地组的新线以及移动该组。
+- **本地组上的固定点。** 用 Connection Point 工具单击某个成员，会向顶层组添加一个
+  点。该点保持在组宽度和高度的相同比例位置。
+  `e2e/visio/connectors.spec.ts` 中的浏览器测试会绘制到该点并检查撤销和
+  重做。`edit-group-glue-native.test.ts` 将夹具重新指向新点，并检查移动、调整大小、
+  四分之一圈旋转、重新编号和删除后保存的端点。另一个读取同一点的公式
+  仍会阻止调整大小。这些情形使用计算得出的预期值。
 - **旋转的粘合目标。** 在 1.5 x 2 的框上旋转 0.5 rad，以及在 2 x 0.75 的框上旋转 30 度
   （较早记录的情况）时，COM 显示粘合端位于穿过中心的水平线或垂直线与
   相对一侧的交点，或者当该线从相邻一侧穿出时位于该侧的中点。核心对任何不在页面轴上的形状采用该规则
@@ -305,9 +404,19 @@ Visio 16 将两者都存为普通的形状单元格（`Brightness`、`Contrast`�
   单实例路径调整大小和移动；所得姿态事后加以验证，并未对照 Visio 测量）以及
   两端都粘合在选区内的连接线（它们随形状重新布线；
   不平移）。
-- **仍被拒绝：** 位于组内的连接线或已粘合的源；直接被粘合的组；包含
-  组母版实例的组；姿态公式不是组大小的模具成员；带有自由端或
-  粘合在选区之外的端点的已选连接线。
+- **组内的连接线。** 连接到两个同级形状的动态连接线会留在
+  组内。移动组会保留本地路径。旋转和调整大小时，编辑器在页面上变换后的成员之间
+  路由，然后将所有顶点转换到组的坐标系。
+  旋转矩形上的浮动端可以在穿过其中心的射线上与相邻边相接。
+  `scripts/office/visio/record-visio-group-connector.ps1` 记录用 AutoConnect 绘制的图纸。
+  Visio 16 在平移、0.5 弧度旋转以及以中心调整为 7 乘 4 英寸之后重新打开了编辑后的文件。
+  三个文件都保留了两处连接。端点、折点和文本固定点与原生
+  结果相符，误差在 0.000001 英寸以内。`edit-group-connector.test.ts` 使用捕获的页面和单元格读数。
+  其他角度、障碍物布局和连接线样式没有这样的测量。
+- **其余限制。** Group 和 Ungroup 无法为连接线更换父级。包含其他
+  线、自由端、外部粘合源或组母版实例的组仍可能阻止编辑，
+  组大小以外的姿态公式的模具成员也是如此。选区中的连接线
+  仍需要两端都粘合在选区内。
 
 ## 数据连接、键与图形位置，2026-10-30 {#data-connections-keys-and-graphic-placement-2026-10-30}
 
@@ -366,10 +475,14 @@ Visio 16 将两者都存为普通的形状单元格（`Brightness`、`Contrast`�
   图片（及原因）、每页丢失了什么、已嵌入的字体和被拒绝的字体。
 - **渐变、阴影、发光。** 线性和径向渐变是 PDF 的轴向和径向着色
   （拼接指数函数，遵循边界框单位和 `gradientTransform`，在
-  填充的剪裁内用 `sh` 绘制）。逐色标透明度取平均并给出报告。阴影
-  绘制为其带不透明度的偏移副本（`ExtGState`），边缘生硬；发光是形状的半强度
-  光晕，按发光的宽度描边；两者都会报告未应用模糊。柔化边缘
-  和倒影仍被省略并给出报告。
+  填充的剪裁内用 `sh` 绘制）。亮度蒙版中匹配的灰度着色
+  会保留逐色标透明度，包括渐变变换（`viewer-pdf.test.ts`）。
+  渐变轮廓使用单一颜色。受支持的模糊阴影是带软蒙版的图像。
+  发光是边缘生硬的光晕。柔化边缘和倒影仍被省略并给出报告。
+- **图案填充。** PDF 以每次重复六个点重复 Visio 的 8 × 8 PNG 图块，包括
+  其透明度和与页面对齐的轴。周围的路径保持矢量，文本保持
+  可选择（`render-fill-pattern.test.ts`）。由多个三角形构成的区域渐变
+  以及导出器无法解码的图案仍需要图片页。
 - **嵌入字体。** `fonts` 选项（每个绑定，以及 `visio-viewer.fonts`）接受宿主提供的字体
   文件；字节条目（以及 `data:`/`blob:` URL 条目）在此处嵌入，
   同样的字体会在已加载图纸的文本首次排版之前注册用于显示，也会注册
@@ -381,7 +494,7 @@ Visio 16 将两者都存为普通的形状单元格（`Brightness`、`Contrast`�
   复合组件并丢弃 hinting；带有 CFF 轮廓或 `fsType` 受限或
   禁止子集化许可的字体会被拒绝并给出报告。已用 `pypdf` 文本提取和
   `pymupdf` 渲染 Arial 子集进行检查（拉丁文、减号、希腊文、西里尔文）。不捆绑任何内容。
-  仍未完成：XPS、PDF/A、模糊、倒影、图案填充。
+  仍未完成：XPS、PDF/A、发光模糊、柔化边缘和倒影。
 - **压缩流，2026-10-30。** 写入器生成的每个流都是 Flate（`/FlateDecode`）：
   字体文件（`/Length1` 仍为未压缩大小）、ToUnicode、页面内容和原始
   图片。已带有过滤器（Flate 或 JPEG）的图片按原样写入。
@@ -894,6 +1007,17 @@ Visio 保存的方式重新布局，这是用
   取消粘合，将其放到形状或连接点上则会粘合。
 - 连接线工具和自动连接会粘合到模具形状，由一个形状构成的
   模具形状会成为直角连接线绕行的障碍。
+- 拖动时，使用 `PinY` 的 AutoConnect 链接会像使用 `PinX` 的链接一样
+  跟随形状。两个形状都没有连接点时，浮动
+  端可以沿两个相对边的共同高度对齐。
+  `edit-connector-visio-native.test.ts` 对照录制的 AutoConnect 端点检查预览，
+  `edit-stencil-connector.test.ts` 涵盖浮动端。
+- 在 Order to delivery 示例中，移动 Pick and pack、其 Warehouse 泳道或
+  整个框架后，保存并重新打开，全部 36 个连接线端点仍保持连接。
+  移动框架会带上两个列表、全部五条泳道、两个分隔符和
+  各步骤，图例留在原处。背景页上的标题块
+  在复制标题时，也可以重用前景页所引用的形状 ID。
+  这些是 `edit-master-sample.test.ts` 中的包往返测试。
 - 文档模具中的动态连接线可以放置到页面上：这是
   一条两端自由的连接线，其保存方式与 Visio 保存放置的连接线相同。
 - 对于录制的位置，每个端点所取的一侧与 Visio 一致：
@@ -920,10 +1044,13 @@ Visio 保存的方式重新布局，这是用
   文本位置的差异在 0.0002 英寸以内。一个浏览器回归测试涵盖了两段
   拖动预览、保存以及撤销/重做。旋转的/固定的端点和其他路径保留
   通用的单三次曲线近似；不受支持的短曲线可能变为直线段。
-- 母版结构与动态连接线不同的模具连接线、组内的
-  连接线，以及直角、直线和曲线之外的路由样式
-  （树形、组织结构图、流程图方向）
-  会被拒绝，并附有说明这一点的句子。
+- 自定义动态连接线可以用和、差、加倍或减半来书写相同的中点、带符号范围和本地
+  固定点公式。文档模具和编辑器使用 `connector-transform.ts`
+  检查 ShapeSheet 表达式。本地的中性角度
+  或翻转可以保留。`edit-stencil-connector.test.ts` 将粘合的形状移过
+  一个折弯和一段垂直走线，检查母版未变化，然后放下另一个实例。
+  该测试使用生成的图纸。其他变换、多路径、跨越
+  不同组的连接线以及不受支持的路由样式仍可能阻止重新路由。
 - 可放置的形状（ObjType 1：模具形状，或任何连接线所粘合的形状）
   被移动、调整大小或旋转到直角连接线已保存的路径上时，现在
   会在同一次编辑和同一个撤销步骤中让该连接线绕过它，

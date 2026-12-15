@@ -33,6 +33,8 @@ Bei markiertem Element:
 - **Drehen** - ziehen Sie den Drehgriff über dem Element. Halten Sie beim Drehen **Umschalt** gedrückt, um in 15-Grad-Schritten einzurasten.
 - **Form anpassen** - manche Formen zeigen einen zusätzlichen Anpassungsgriff, der ihre Geometrie ändert (zum Beispiel die Größe einer Pfeilspitze).
 
+Um mehreren Formen oder Textfeldern dieselbe Größe zu geben, markieren Sie sie gemeinsam und geben Sie unter **Formformat > Größe** eine **Breite** oder **Höhe** ein. Ein leeres Feld bedeutet, dass die markierten Objekte unterschiedliche Werte haben. Die Änderung belässt jedes Objekt an seiner Position und beachtet die Sperre des Seitenverhältnisses. Mit einmal **Rückgängig** machen Sie eine Änderung für die gesamte Markierung wieder rückgängig.
+
 ![Elemente ziehen und skalieren](/user-guide/editing-drag-resize.gif)
 
 Für exakte Platzierung öffnen Sie die Registerkarte **Eigenschaften** des Inspektors. Die Karte **Element** hat die Felder **X**, **Y**, **B** und **H** sowie einen Sperrschalter, der das Element vor versehentlichem Ziehen schützt.
@@ -70,19 +72,19 @@ Verwenden Sie die Registerkarte **Einfügen**, um der aktuellen Folie Inhalt hin
 
 ![Registerkarte Einfügen mit Elementoptionen](/user-guide/editing-insert-tab.jpg)
 
-| Schaltfläche           | Was sie einfügt                                                                                                                                 |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Textfeld**           | Ein leeres Textfeld, bereit zum Tippen.                                                                                                         |
-| **Form**               | Eine voreingestellte Form; wählen Sie den Formtyp im Dropdown neben der Schaltfläche (Rechtecke, Pfeile, Legenden, Sterne, Verbinder und mehr). |
-| **Bild**               | Ein Bild aus einer Datei auf Ihrem Gerät.                                                                                                       |
-| **Medien**             | Eine Video- oder Audiodatei.                                                                                                                    |
-| **Tabelle**            | Eine neue Tabelle auf der Folie.                                                                                                                |
-| **Diagramm**           | Ein Diagramm; wählen Sie **Balken**, **Linie**, **Kreis**, **Ring**, **Fläche** oder **Punkt (XY)** im Dropdown neben der Schaltfläche.         |
-| **SmartArt**           | Ein SmartArt-Diagramm, gewählt aus einer Layoutgalerie.                                                                                         |
-| **Gleichung**          | Eine mathematische Gleichung, erstellt im Formeleditor.                                                                                         |
-| **Aktion**             | Eine Aktionsschaltfläche (Navigationspfeile, Startseite und ähnliche Voreinstellungen).                                                         |
-| **Feld**               | Ein dynamisches Feld: **Foliennummer**, **Datum/Uhrzeit**, **Kopfzeile** oder **Fußzeile**.                                                     |
-| **Kopf- und Fußzeile** | Öffnet den Dialog für Kopf- und Fußzeile der Präsentation.                                                                                      |
+| Schaltfläche           | Was sie einfügt                                                                                                                                                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Textfeld**           | Wählen Sie **Textfeld**, um an der Standardposition zu tippen. Öffnen Sie den Pfeil und wählen Sie **Textfeld zeichnen**, um das Feld aufzuziehen oder dort zu klicken, wo Sie es haben möchten. Drücken Sie **Esc** zum Abbrechen. |
+| **Form**               | Eine voreingestellte Form; wählen Sie den Formtyp im Dropdown neben der Schaltfläche (Rechtecke, Pfeile, Legenden, Sterne, Verbinder und mehr).                                                                                     |
+| **Bild**               | Ein Bild aus einer Datei auf Ihrem Gerät.                                                                                                                                                                                           |
+| **Medien**             | Eine Video- oder Audiodatei.                                                                                                                                                                                                        |
+| **Tabelle**            | Eine neue Tabelle auf der Folie.                                                                                                                                                                                                    |
+| **Diagramm**           | Ein Diagramm; wählen Sie **Balken**, **Linie**, **Kreis**, **Ring**, **Fläche** oder **Punkt (XY)** im Dropdown neben der Schaltfläche.                                                                                             |
+| **SmartArt**           | Ein SmartArt-Diagramm, gewählt aus einer Layoutgalerie.                                                                                                                                                                             |
+| **Gleichung**          | Eine mathematische Gleichung, erstellt im Formeleditor.                                                                                                                                                                             |
+| **Aktion**             | Eine Aktionsschaltfläche (Navigationspfeile, Startseite und ähnliche Voreinstellungen).                                                                                                                                             |
+| **Feld**               | Ein dynamisches Feld: **Foliennummer**, **Datum/Uhrzeit**, **Kopfzeile** oder **Fußzeile**.                                                                                                                                         |
+| **Kopf- und Fußzeile** | Öffnet den Dialog für Kopf- und Fußzeile der Präsentation.                                                                                                                                                                          |
 
 Neue Elemente landen markiert auf der Folie und sind bereit zum Verschieben, Skalieren und Formatieren.
 
@@ -107,6 +109,17 @@ Die Registerkarte **Eigenschaften** des Inspektors ändert sich mit der Auswahl:
 | Ein beliebiges Element         | **Animationen** für Eingang, Hervorhebung und Ausgang mit Richtung, Zeitsteuerung und Auslöser.              |
 
 ![Inspektorbereich mit Elementeigenschaften](/user-guide/editing-inspector-panel.jpg)
+
+### Diagrammentwurf verwenden {#using-chart-design}
+
+Markieren Sie ein bearbeitbares Diagramm, um **Diagrammentwurf** zu öffnen. Jeder Befehl gilt für das markierte Diagramm.
+
+- **Diagrammelement hinzufügen** blendet Titel, Legende, Gitternetzlinien und Datenbeschriftungen ein oder aus. Diagramme mit bearbeitbaren Achsen bieten zusätzlich **Achsen** und **Achsentitel**. Doppelklicken Sie auf der Folie auf einen neuen Diagrammtitel, um ihn umzubenennen.
+- **Daten bearbeiten** öffnet das Datenblatt des Diagramms. Bearbeiten Sie Werte, Datenreihennamen und Kategoriebeschriftungen oder fügen Sie Zeilen und Datenreihen hinzu und entfernen Sie sie.
+- **Daten auswählen** enthält das Datenblatt. Bei klassischen Diagrammen außer Kurs leeren Sie das Kontrollkästchen einer Datenreihe, um sie auszublenden, ohne ihre Werte zu löschen. Aktivieren Sie es erneut, um sie wiederherzustellen. Mindestens eine Datenreihe muss sichtbar bleiben.
+- **Diagrammtyp ändern** zeigt eine Vorschau der vorhandenen Daten im gewählten Diagrammtyp. Wählen Sie, wo verfügbar, eine Gruppierung. **Kombination** benötigt mindestens zwei Datenreihen und zeichnet die letzte als Linie über Säulen. **Kurs** benötigt drei oder vier Kursreihen. Stellen Sie ausgeblendete Datenreihen wieder her, bevor Sie zu Kurs oder zu einem erweiterten Diagrammtyp wie Histogramm wechseln.
+
+Wählen Sie **OK**, um alle Änderungen in einem Dialog gemeinsam anzuwenden. **Abbrechen** verwirft sie. Diagrammentwurf bearbeitet die Daten des Diagramms in der Präsentation. Verwenden Sie die Quellanwendung, um eine Verbindung zu einer externen Arbeitsmappe zu ändern.
 
 ### Diagramme auf der Zeichenfläche bearbeiten
 

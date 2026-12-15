@@ -45,6 +45,8 @@ Wenn alle Beteiligten dieselbe Originaldatei verwenden, importieren Sie `openPpt
 
 Speichern Sie `room` getrennt vom unveränderlichen Original `source` (`Uint8Array`). Ersetzen Sie es nicht durch einen Export. Da das Protokoll nur wächst, wechseln Sie gemeinsam vor Erreichen des Limits zu einer neuen Basis und einem neuen Raum. Prüfen Sie vor der Speicherbestätigung `overlay.error`. Stoppen Sie bei Fehlern die Bearbeitung und ermöglichen Sie die Wiederherstellung lokaler Änderungen. Rufen Sie nach dem Abbau des Viewers, dem Speichern und dem Trennen der Verbindung `overlay.destroy()` auf.
 
+Jeder Client speichert Diagrammkopien in seinem eigenen Paket. Löscht ein Mitwirkender die Quellfolie, während ein anderer deren Diagramm einfügt, kann das nächste Speichern das Diagramm weiterhin aus der ursprünglichen Präsentation auflösen. Verwenden Sie für alle Beteiligten dieselbe Basisdatei. Der Raum allein kann ein fehlendes Quelldiagramm oder eingebettetes Objekt nicht liefern.
+
 ## Den gemeinsamen Kollaborationsvertrag verwenden {#using-the-shared-collaboration-contract}
 
 Word, Excel und Visio übernehmen eine einzige `collaboration`-Option aus `ooxml-core/collab` (`CollaborationOptions`: `roomId`, `serverUrl`, `provider`, `session`, `user`, `intent`). PowerPoint akzeptiert dieselbe Form in seiner `collaboration`-Prop neben seiner eigenen `CollaborationConfig`. So kann ein Host, der mehrere Produkte einbettet, allen eine Sitzung übergeben:

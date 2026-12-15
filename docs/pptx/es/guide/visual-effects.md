@@ -7,6 +7,10 @@ description: Cómo se reproducen en CSS/SVG determinados efectos visuales de Pow
 
 Las diapositivas se renderizan como HTML/CSS/SVG en lugar de Canvas (texto nítido con cualquier zoom, accesibilidad nativa, interactividad del DOM), así que algunos efectos de PowerPoint que no tienen un equivalente exacto en CSS/SVG se reproducen con una técnica específica y deliberada. Esta página documenta las técnicas que se han contrastado con la salida real de PowerPoint y que resisten la comprobación; consulte [Limitaciones](/es/guide/limitations) para los efectos que siguen siendo brechas abiertas.
 
+## Decoración de texto en exportaciones sin interfaz {#text-decoration-in-headless-exports}
+
+El SVG y el PDF vectorial sin interfaz conservan el tachado simple de una ejecución de texto, incluidas las ejecuciones con subrayado. PowerPoint 16 exportó ejecuciones de Arial normales, tachadas y tachadas y subrayadas como PNG y PDF nativos. El SVG de la CLI en Chromium y el PDF sin interfaz mostraron el mismo patrón de decoración: sin trazo añadido, un trazo a través del texto y un trazo a través y por debajo del texto. El texto del PDF sigue siendo seleccionable. Esta comprobación de paridad no cubre la posición exacta del trazo ni el tachado doble.
+
 ## Reflejos (`a:effectLst/a:reflection`) {#reflections-a-effectlst-a-reflection}
 
 Se renderizan como un nodo reflejado hermano que refleja todo el contenido renderizado del elemento: el relleno, el contorno y su propio cuerpo de texto para una forma o imagen, y cada hijo (con su propio relleno, contorno y texto) para un grupo, de forma recursiva. Se respetan `@sx` / `@sy` / `@kx` / `@ky` / `@rot` / `@fadeDir` / `@algn`, en los cinco enlaces.

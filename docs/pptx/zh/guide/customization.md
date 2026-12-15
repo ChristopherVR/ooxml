@@ -812,6 +812,8 @@ const portal: ViewerCustomization = {
 | `tableLayout.arrange`               | Arrange                      |
 | `chartDesign.chartLayouts`          | Chart Layouts                |
 | `chartDesign.chartStyles`           | Chart Styles                 |
+| `chartDesign.data`                  | Data                         |
+| `chartDesign.type`                  | Type                         |
 | `chartFormat.currentSelection`      | Current Selection            |
 | `smartArtDesign.createGraphic`      | Create Graphic               |
 | `smartArtDesign.layouts`            | Layouts                      |
@@ -1104,9 +1106,13 @@ const portal: ViewerCustomization = {
 | `tableLayout.alignment.cellMargins`               | Cell Margins                                                                  |
 | `tableLayout.tableSize.size`                      | Table Size                                                                    |
 | `tableLayout.arrange.arrange`                     | Arrange                                                                       |
+| `chartDesign.chartLayouts.addChartElement`        | Add Chart Element                                                             |
 | `chartDesign.chartLayouts.quickLayout`            | Quick Layout gallery                                                          |
 | `chartDesign.chartStyles.changeColors`            | Change Colors gallery                                                         |
 | `chartDesign.chartStyles.gallery`                 | Chart Styles gallery                                                          |
+| `chartDesign.data.selectData`                     | Select Data                                                                   |
+| `chartDesign.data.editData`                       | Edit Data                                                                     |
+| `chartDesign.type.changeChartType`                | Change Chart Type                                                             |
 | `chartFormat.currentSelection.chartElements`      | Chart Elements                                                                |
 | `chartFormat.currentSelection.formatSelection`    | Format Selection                                                              |
 | `chartFormat.currentSelection.resetToMatchStyle`  | Reset to Match Style                                                          |

@@ -1044,6 +1044,8 @@ Arrange-Steuerelement-IDs.
 | `tableLayout.arrange`               | Anordnen                           |
 | `chartDesign.chartLayouts`          | Diagrammlayouts                    |
 | `chartDesign.chartStyles`           | Diagrammformatvorlagen             |
+| `chartDesign.data`                  | Daten                              |
+| `chartDesign.type`                  | Typ                                |
 | `chartFormat.currentSelection`      | Aktuelle Auswahl                   |
 | `smartArtDesign.createGraphic`      | Grafik erstellen                   |
 | `smartArtDesign.layouts`            | Layouts                            |
@@ -1336,9 +1338,13 @@ Arrange-Steuerelement-IDs.
 | `tableLayout.alignment.cellMargins`               | Zellenränder                                                                                    |
 | `tableLayout.tableSize.size`                      | Tabellengröße                                                                                   |
 | `tableLayout.arrange.arrange`                     | Anordnen                                                                                        |
+| `chartDesign.chartLayouts.addChartElement`        | Diagrammelement hinzufügen                                                                      |
 | `chartDesign.chartLayouts.quickLayout`            | Katalog Schnelllayout                                                                           |
 | `chartDesign.chartStyles.changeColors`            | Katalog Farben ändern                                                                           |
 | `chartDesign.chartStyles.gallery`                 | Katalog Diagrammformatvorlagen                                                                  |
+| `chartDesign.data.selectData`                     | Daten auswählen                                                                                 |
+| `chartDesign.data.editData`                       | Daten bearbeiten                                                                                |
+| `chartDesign.type.changeChartType`                | Diagrammtyp ändern                                                                              |
 | `chartFormat.currentSelection.chartElements`      | Diagrammelemente                                                                                |
 | `chartFormat.currentSelection.formatSelection`    | Auswahl formatieren                                                                             |
 | `chartFormat.currentSelection.resetToMatchStyle`  | Zurücksetzen, um Format anzupassen                                                              |

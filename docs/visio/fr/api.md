@@ -246,6 +246,10 @@ const customization = {
 
 Nouveau, Ouvrir, Enregistrer et Partager (le backstage, la barre d'outils Accès rapide et Ctrl+N) déclenchent d'abord l'événement annulable `file-command` avec `{ command: 'new' | 'open' | 'save' | 'share' }`, le même contrat que Word et Excel. Appelez `preventDefault()` sur l'événement DOM, ou renvoyez `false` depuis le rappel de liaison `events['file-command']`, pour traiter la commande vous-même ; le visualiseur ne fait alors rien. La sortie Angular `(fileCommand)` ne fait que signaler la commande : un hôte Angular l'annule donc par l'entrée `events`.
 
+L'enregistrement ou le téléchargement d'une copie, et l'exportation en SVG, PNG ou PDF depuis l'onglet Fichier, peuvent déclencher
+`document-error` avec une `Error` comme détail. Le visualiseur signale l'échec, sauf si l'hôte
+gère l'événement DOM annulable avec `preventDefault()`. Annuler l'opération n'est pas une erreur.
+
 `storage` (propriété de l'élément et prop de chaque liaison) accepte un `DocumentStorage` de `ooxml-core/embedding`. Lorsqu'il est défini :
 
 - Enregistrer transmet le dessin à `storage.save(bytes, meta)` au lieu de télécharger une copie. `meta` vaut `{ fileName, mimeType: 'application/vnd.ms-visio.drawing', reason: 'save' }`, le nom étant celui du dessin sous forme de `.vsdx`. Une fois la promesse résolue, le dessin est marqué comme enregistré ; un `{ fileName }` renvoyé devient le nom du dessin. Un rejet est signalé par `document-error` et le dessin reste modifié, avec sa copie de récupération automatique. Un seul enregistrement s'exécute à la fois (un Enregistrer demandé pendant qu'un autre est en cours est ignoré), et une modification faite pendant l'enregistrement de l'hôte maintient le dessin comme modifié, avec sa copie de récupération automatique.

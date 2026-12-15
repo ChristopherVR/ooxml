@@ -2,15 +2,19 @@
 
 Unter **Einfügen > Seiten** stehen Deckblatt, Leere Seite und Seitenumbruch bereit. Der
 Spaltenumbruch befindet sich unter **Layout > Umbrüche**. **Einfügen > Kommentar** öffnet
-denselben Kommentar-Editor wie **Überprüfen > Neuer Kommentar**. Bei geöffneter Kopf- oder Fußzeile
+denselben Kommentar-Editor wie **Überprüfen > Neuer Kommentar**. Unter Windows öffnet **Strg+Alt+M** ihn im fokussierten Dokumenttext. Bei geöffneter Kopf- oder Fußzeile
 steht **Mit vorheriger verknüpfen** auf der Kontextregisterkarte. **Einfügen > Symbole** enthält
 Formel und Symbol. Onlinevideo unter **Einfügen > Medien** ist nicht verfügbar.
 
 Jedes Framework bindet denselben Web-Component-Editor ein. Befehle, Tastenkürzel, Suche, Sprachmetadaten und Dokumentkonvertierung haben genau eine Implementierung.
+Mit **Strg+]** oder **Strg+[** vergrößern oder verkleinern Sie die Schriftgröße um einen Punkt. Jeder markierte Textlauf behält seine eigene relative Größe, und bei leerer Markierung ändert sich nur der als Nächstes getippte Text.
+
+Unter Windows fügen Sie im Editor mit **Strg+Umschalt+Leertaste** ein geschütztes Leerzeichen ein, das die umgebenden Wörter in einer Zeile zusammenhält.
+Mit **Strg+Umschalt+Eingabe** fügen Sie im Windows-Editor einen Spaltenumbruch ein.
 
 ## Suchen und Ersetzen
 
-Verwenden Sie **Suchen und Ersetzen** oder **Strg+F** (**Befehl+F** unter macOS), solange der Editor den Fokus hat. Geben Sie eine Suchphrase ein und springen Sie mit **Weitersuchen** oder **Vorheriges suchen** durch die Treffer. **Groß-/Kleinschreibung beachten** steuert die Unterscheidung von Groß- und Kleinschreibung. **Erweitern >>** zeigt weitere Optionen: **Nur ganze Wörter suchen**, **Platzhalter verwenden**, **Präfix beachten**, **Suffix beachten**, **Interpunktionszeichen ignorieren** und **Leerzeichen ignorieren**. **Sonderzeichen** fügt Word-Codes (etwa `^p` für eine Absatzmarke, `^t` für einen Tabulator oder `^?` für ein beliebiges Zeichen) in das fokussierte Feld ein. Mit Escape schließen Sie das Panel und der Fokus kehrt zum Dokument zurück.
+Verwenden Sie **Suchen und Ersetzen** oder **Strg+F** (**Befehl+F** unter macOS), solange der Editor den Fokus hat. Geben Sie eine Suchphrase ein und springen Sie mit **Weitersuchen** oder **Vorheriges suchen** durch die Treffer. **Groß-/Kleinschreibung beachten** steuert die Unterscheidung von Groß- und Kleinschreibung. **Erweitern >>** zeigt weitere Optionen: **Nur ganze Wörter suchen**, **Platzhalter verwenden**, **Präfix beachten**, **Suffix beachten**, **Interpunktionszeichen ignorieren** und **Leerzeichen ignorieren**. **Sonderzeichen** fügt Word-Codes (etwa `^p` für eine Absatzmarke, `^t` für einen Tabulator (auch `^9` wird akzeptiert) oder `^?` für ein beliebiges Zeichen) in das fokussierte Feld ein. Mit Escape schließen Sie das Panel und der Fokus kehrt zum Dokument zurück. Bei einer einfachen Suche entspricht Leerraum (`^w`) einer Folge aus Leerzeichen, geschützten Leerzeichen und Tabulatoren. Mit **Platzhalter verwenden** ist er nicht verfügbar.
 
 Platzhalter folgen der Word-Syntax (`?`, `*`, `@`, `<`, `>`, `[abc]`, `[a-z]`, `[!x]`, `{n,m}`, `( )`-Gruppen und Escape-Sequenzen mit `\`). Bei aktivierten Platzhaltern sind die Optionen für ganze Wörter, Präfix, Suffix und das Ignorieren von Zeichen wie in Word deaktiviert. Unter **Ersetzen durch** fügen `\1` bis `\9` die Gruppen eines Platzhaltermusters und `^&` den gefundenen Text ein.
 

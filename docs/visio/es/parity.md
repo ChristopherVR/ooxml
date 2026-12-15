@@ -1,5 +1,67 @@
 # Registro de capacidades de Visio {#visio-capability-ledger}
 
+## Listas ordenadas {#ordered-lists}
+
+Insertar > Container ofrece Horizontal list y Vertical list para formas ordinarias de nivel superior.
+Ordena la selección a lo largo del eje de la lista, centra los elementos respecto al eje y añade
+separaciones de un cuarto de pulgada. Los movimientos y el nuevo marco forman un único paso de
+deshacer. Una lista se mueve con sus miembros. Soltar una forma dentro o fuera actualiza las relaciones
+ordenadas y los vínculos inversos. Lock Container impide cambios de pertenencia. El arrastre libre sigue
+dejando los elementos donde se soltaron. Las listas restringidas por categoría y las listas de carriles o fases
+quedan fuera del editor de listas ordinario.
+
+Visio 16 abrió los ejemplos de tres rectángulos de `edit-ordered-list.test.ts`.
+`ContainerProperties.GetListMembers()` informó 1, 2, 3 para la dirección 0 y 3, 2, 1 para
+la dirección 2. Ambas tenían `User.msvSDListSpacing` de 0.25 pulgadas y `MemberOfContainers` de 4 en
+cada elemento. Sus `Relationships` usaban `DEPENDSON` de tipo 2 en la lista y 5 en cada elemento.
+Para las mismas formas en un contenedor simple, `GetMemberShapes` devolvió 1, 2, 3 y Visio
+informó los tipos 1 y 4 respectivamente. La galería, deshacer, rehacer y la reapertura del archivo están cubiertos
+por `e2e/visio/diagram-parts.spec.ts`.
+
+## Límites de párrafo del texto sin formato en VSD antiguos {#legacy-vsd-plain-text-paragraph-boundaries}
+
+Visio nativo guarda un salto de línea estructural al final del texto de forma binario no vacío.
+La vista previa oculta ese marcador, pero conserva los saltos finales deliberados, los saltos iniciales,
+las tabulaciones y los espacios. Guardar en un VSD aparte una edición de texto permitida de la misma longitud
+conserva el marcador original y sigue rechazando texto obsoleto o cambios en sus caracteres de control.
+El archivo original no se modifica.
+
+Genere las entradas nativas de prueba con
+`scripts/office/visio/record-visio-vsd-text.ps1` y luego defina
+`VISIO_NATIVE_VSD_TEXT_DIR` con ese directorio de salida. Esta comprobación no cubre los
+campos de texto de archivos antiguos ni los caracteres de control sin resolver.
+
+## Edit Master en formas agrupadas {#edit-master-in-grouped-shapes}
+
+Edit Master puede apuntar a un grupo o a una forma individual del Document Stencil de un dibujo o de un
+archivo de plantilla editable. El `shapeId` de `edit-document-master`
+nombra una forma del maestro. El editor sigue la ruta `MasterShape` correspondiente
+en cada página para actualizar el formato heredado y conserva las invalidaciones locales.
+Se niega a reescribir una parte de maestro compartida por otras entradas. Los cambios de ancho y alto
+se aplican al grupo en su conjunto. El cambio de tamaño de miembros individuales, el dibujo de
+geometría en el maestro y las comparaciones de reapertura nativa siguen abiertos.
+
+## Saturación y luminosidad RGB acotadas de ShapeSheet {#bounded-shapesheet-rgb-saturation-and-luminosity}
+
+[SAT](https://learn.microsoft.com/en-us/office/client-developer/visio/sat-function)
+y [LUM](https://learn.microsoft.com/en-us/office/client-developer/visio/lum-function)
+devuelven valores nativos de 0 a 240 para una expresión RGB explícita con canales
+enteros de 0 a 255. Una edición de forma actualiza los resultados numéricos sin cambiar
+las fórmulas ni la paleta del documento. Las referencias a la paleta, la entrada HSL y las
+coerciones de color arbitrarias siguen sin admitirse.
+
+## Formatos de longitud acotados de FORMATEX en ShapeSheet {#bounded-shapesheet-formatex-length-pictures}
+
+Las fórmulas de ShapeSheet pueden usar [FORMATEX](https://learn.microsoft.com/en-us/office/client-developer/visio/formatex-function)
+dentro de consumidores de texto como STRSAME y FIND. Los formatos numéricos simples con ceros de relleno,
+como 0.00 y #,##0.00, admiten los literales in, inch, cm, mm, ft y m. Indique ambas
+unidades al convertir un número simple (por ejemplo, 5.5 cm a 0.18 ft), o solo un
+destino para una longitud que ya tiene unidad. Cambiar el tamaño de la forma actualiza
+las cachés dependientes sin cambiar las fórmulas.
+
+El editor no adivina unidades de visualización ausentes, conversiones regionales, formatos de
+porcentaje, sufijos de unidad localizados, formatos de calendario ni operandos de texto.
+
 ## Ecuaciones de Word incrustadas, revisadas frente a Visio 16, 2026-11-26 {#embedded-word-equations-checked-against-visio-16-2026-11-26}
 
 Visio 16 desactivó `DoCmd(1646)` (`visCmdMSOInsertEquation`). `InsertObject` rechazó los
@@ -262,7 +324,19 @@ Picture Format > Adjust ahora fija Brightness y Contrast a partir de los valores
 Visio 16 guarda ambos como celdas de forma simples (`Brightness`, `Contrast`, de 0 a 1, 0.5 neutro), no
 en una sección Image; el visor los dibuja con una transferencia de color SVG. Crop to Square y Reset
 Crop escriben `Width`, `Height`, `PinX/Y`, `ImgOffsetX/Y` e `ImgWidth/Height` (pulgadas) y mantienen la
-escala de la imagen. El recorte por arrastre libre no se ofrece. Compression y Auto Balance siguen deshabilitados.
+escala de la imagen. El recorte por arrastre libre no se ofrece.
+
+En un PNG o JPEG incrustado, **Auto Balance** mide la luminancia del recorte visible, ponderando los
+píxeles por su opacidad. Ajusta el intervalo del percentil 1 al 99 a los controles de brillo y contraste
+del visor y escribe ambas celdas. La imagen original sigue disponible para ajustes manuales.
+Esta aproximación no tiene una medición independiente frente a Auto Balance de Visio.
+
+**Compression** ofrece 330, 220, 150 y 96 ppp al tamaño mostrado completo de la imagen, teniendo en cuenta
+la escala del dibujo. Conserva el formato original, la transparencia PNG y las áreas recortadas.
+Rechaza las partes de medios compartidas y las sustituciones que no reducirían el tamaño de la imagen. Otros formatos
+de imagen quedan fuera de estos dos comandos. `edit-picture-raster.test.ts` comprueba los cambios del paquete y
+`e2e/visio/picture-adjustments.spec.ts` comprueba ambos comandos con deshacer, rehacer y reapertura en
+las seis demos.
 
 Container Format: Margins escribe `User.msvSDContainerMargin` (pulgadas), Automatic Resize escribe
 `User.msvSDContainerResize` (0 sin cambio de tamaño automático, 1 expandir según sea necesario, 2 ajustar siempre al contenido)
@@ -295,6 +369,25 @@ no mediante renderizado. Las cadenas de de/es/fr/zh-CN no están revisadas.
   se midió por separado.
 - **Sigue rechazado:** véase "Glue through groups and stencil members, 2026-10-31" más abajo.
 
+## Separación de conectores paralelos {#parallel-connector-spacing}
+
+Configurar página > Layout and Routing guarda Separate (LineAdjustFrom) y las separaciones de línea horizontal y
+vertical (LineToLineX y LineToLineY, en pulgadas del dibujo). El siguiente dibujo o
+reenrutado las usa. Seleccione **All lines** para separar los conectores que comparten la misma forma.
+El valor predeterminado en ángulo recto separa las líneas no relacionadas.
+
+El pegado a una forma completa puede deslizarse por un lado alineado con la página sin cruzar una esquina ni
+un obstáculo. Un tramo único necesita espacio en ambos extremos. Cada tramo de un codo puede moverse de forma
+independiente. Los extremos libres, el pegado fijo, las formas giradas y los destinos con puntos de conexión explícitos se quedan donde están.
+El enrutador prueba hasta seis separaciones en cualquier dirección y deja un tramo en su sitio si
+no hay espacio. No redistribuye las líneas existentes al insertar. Esto aproxima la colocación de
+Visio. Otros valores predeterminados de enrutado y LineAdjustTo siguen abiertos.
+
+`edit-connector-spacing.test.ts` comprueba las rutas guardadas y el pegado tras dibujar tres líneas
+paralelas, compara las vistas previas de arrastre con los resultados del movimiento y cubre codos, líneas verticales y las cuatro
+políticas. `viewer-page-setup.test.ts` comprueba deshacer y rehacer. La prueba de navegador de Layout and Routing
+guarda y vuelve a abrir los ajustes.
+
 ## Pegado a través de grupos y miembros de plantilla, 2026-10-31 {#glue-through-groups-and-stencil-members-2026-10-31}
 
 - **Pegado anidado.** Visio 16 (COM) sobre un grupo de dos rectángulos con un conector Dynamic pegado a
@@ -303,6 +396,18 @@ no mediante renderizado. Las cadenas de de/es/fr/zh-CN no están revisadas.
   núcleo ahora compone la transformación de la cadena de grupos para un destino de pegado a cualquier profundidad, redirige con el
   enrutador existente y da los mismos números (`edit-group-glue-native.test.ts`,
   `__fixtures__/group-glued-connector.vsdx`).
+- **Pegado a grupo completo.** Connector y AutoConnect pueden apuntar al cuadro de alineación de un grupo local.
+  Un conector pegado a PinX o PinY sigue al grupo en un movimiento, un cambio de tamaño anclado y un
+  giro. `edit-group-glue-native.test.ts` redirige el conector del fixture al grupo
+  y comprueba la vista previa, los extremos guardados y las filas Connect reabiertas frente a la geometría del cuadro.
+  Estos casos de pegado directo no tienen una medición independiente de Visio. `ui/auto-connect.test.ts`
+  cubre la creación de una nueva línea hacia un grupo local y el movimiento de ese grupo.
+- **Puntos fijos en grupos locales.** Al hacer clic en un miembro con la herramienta Connection Point se añade un
+  punto al grupo de nivel superior. El punto conserva su fracción del ancho y el alto del grupo.
+  La prueba de navegador de `e2e/visio/connectors.spec.ts` dibuja hasta ese punto y comprueba deshacer y
+  rehacer. `edit-group-glue-native.test.ts` redirige el fixture a un punto nuevo y comprueba los
+  extremos guardados tras un movimiento, un cambio de tamaño, un giro de un cuarto, una renumeración y una eliminación. Una fórmula
+  aparte que lea el mismo punto sigue bloqueando el cambio de tamaño. Estos casos usan expectativas calculadas.
 - **Destinos de pegado girados.** COM a 0.5 rad sobre una caja de 1.5 x 2 y sobre una caja de 2 x 0.75 a 30 grados
   (el caso registrado anteriormente) muestra el extremo pegado donde la línea horizontal o vertical que pasa por el
   centro cruza el lado opuesto, o en el punto medio del lado cuando esa línea sale por el
@@ -318,9 +423,19 @@ no mediante renderizado. Las cadenas de de/es/fr/zh-CN no están revisadas.
   vía de instancia única; la pose resultante se demuestra después, no se midió frente a Visio) y
   conectores cuyos dos extremos están pegados dentro de la selección (se redirigen con las formas; no
   se trasladan).
-- **Sigue rechazado:** un conector o un origen pegado dentro de un grupo; un grupo pegado directamente; un grupo
-  que contiene una instancia de un maestro de grupo; miembros de plantilla con fórmulas de pose distintas del
-  tamaño del grupo; un conector seleccionado con un extremo libre o un extremo pegado fuera de la selección.
+- **Conectores dentro de grupos.** Un conector Dynamic pegado a dos hermanos permanece en el
+  grupo. Mover el grupo conserva la ruta local. Al girar y cambiar el tamaño, el editor enruta
+  entre los miembros transformados en la página y luego convierte todos los vértices al marco del grupo.
+  Un extremo flotante en un rectángulo girado puede encontrar el borde adyacente en el rayo que pasa por su centro.
+  `scripts/office/visio/record-visio-group-connector.ps1` registra un dibujo hecho con AutoConnect.
+  Visio 16 reabrió los archivos editados tras una traslación, un giro de 0.5 radianes y un cambio de tamaño centrado
+  a 7 por 4 pulgadas. Los tres conservaron ambas conexiones. Los extremos, el codo y el pin del texto coincidieron con los resultados
+  nativos con una diferencia de 0.000001 pulgadas. `edit-group-connector.test.ts` usa las lecturas de página y celdas capturadas.
+  Otros ángulos, disposiciones de obstáculos y estilos de conector no tienen tal medición.
+- **Límites restantes.** Group y Ungroup no pueden reasignar conectores a otro padre. Los grupos que contienen otras
+  líneas, extremos libres, orígenes de pegado externos o instancias de maestros de grupo pueden seguir bloqueando las ediciones,
+  igual que los miembros de plantilla con fórmulas de pose distintas del tamaño del grupo. Un conector en una
+  selección sigue necesitando ambos extremos pegados dentro de la selección.
 
 ## Conexiones de datos, claves y colocación de gráficos, 2026-10-30 {#data-connections-keys-and-graphic-placement-2026-10-30}
 
@@ -379,10 +494,14 @@ no mediante renderizado. Las cadenas de de/es/fr/zh-CN no están revisadas.
   imagen (y por qué), qué perdió cada página, fuentes incrustadas y fuentes rechazadas.
 - **Degradados, sombras, resplandor.** Los degradados lineales y radiales son sombreados axiales y radiales de PDF
   (funciones exponenciales encadenadas, unidades del cuadro delimitador y `gradientTransform` respetados, pintados
-  con `sh` dentro del recorte del relleno). La transparencia por parada se promedia y se informa. Una sombra se
-  dibuja como su copia desplazada con su opacidad (`ExtGState`), de borde duro; un resplandor es un halo
-  a media intensidad de la forma trazado tan ancho como el resplandor; ambos informan de que no se aplica el desenfoque. Los bordes suaves
-  y los reflejos siguen omitiéndose y se informa de ello.
+  con `sh` dentro del recorte del relleno). Un sombreado en escala de grises equivalente en una máscara de luminosidad
+  conserva la transparencia por parada, incluida la transformación del degradado (`viewer-pdf.test.ts`).
+  Los contornos con degradado usan un solo color. Una sombra desenfocada admitida es una imagen con máscara suave.
+  El resplandor es un halo de borde duro. Los bordes suaves y los reflejos siguen omitiéndose y se informa de ello.
+- **Rellenos de trama.** El PDF repite la tesela PNG de 8 × 8 de Visio a seis puntos por repetición, incluida
+  su transparencia y los ejes alineados con la página. Las rutas circundantes siguen siendo vectoriales y el texto sigue
+  siendo seleccionable (`render-fill-pattern.test.ts`). Los degradados de región formados por varios triángulos
+  y las tramas que el exportador no puede decodificar siguen requiriendo una página de imagen.
 - **Fuentes incrustadas.** La opción `fonts` (todos los bindings, y `visio-viewer.fonts`) acepta archivos de
   fuentes del anfitrión; las entradas de bytes (y las entradas de URL `data:`/`blob:`) se incrustan aquí, y
   las mismas tipografías se registran para mostrarse antes de que el texto de un dibujo cargado se componga por primera vez y
@@ -394,7 +513,7 @@ no mediante renderizado. Las cadenas de de/es/fr/zh-CN no están revisadas.
   los componentes compuestos y descarta el hinting; las fuentes con contornos CFF o con licencias `fsType` restringidas o
   sin subconjuntos se rechazan y se informa de ello. Revisado con extracción de texto de `pypdf` y un
   renderizado de `pymupdf` de un subconjunto de Arial (latín, signo menos, griego, cirílico). No se incluye nada.
-  Sigue abierto: XPS, PDF/A, desenfoque, reflejos, rellenos de patrón.
+  Sigue abierto: XPS, PDF/A, desenfoque del resplandor, bordes suaves y reflejos.
 - **Flujos comprimidos, 2026-10-30.** Cada flujo que crea el escritor es Flate (`/FlateDecode`):
   el archivo de fuente (`/Length1` sigue siendo el tamaño sin comprimir), ToUnicode, el contenido de página y las imágenes
   sin procesar. Las imágenes que ya llevan un filtro (Flate o JPEG) se escriben tal cual. La compresión
@@ -910,6 +1029,17 @@ como lo guarda Visio, grabado desde Visio 16 con
   como hace Visio, y soltarlo sobre una forma o un punto de conexión lo pega.
 - La herramienta Connector y AutoConnect se pegan a las formas de plantilla, y las formas de plantilla
   formadas por una sola forma son obstáculos que un conector en ángulo recto rodea.
+- Durante el arrastre, los vínculos de AutoConnect que usan `PinY` siguen la forma igual que
+  los que usan `PinX`. Sin puntos de conexión en ninguna de las dos formas, los extremos
+  flotantes pueden alinearse a lo largo de la altura compartida de dos lados enfrentados.
+  `edit-connector-visio-native.test.ts` comprueba la vista previa frente a los extremos de
+  AutoConnect registrados y `edit-stencil-connector.test.ts` cubre los extremos flotantes.
+- En el ejemplo Order to delivery, mover Pick and pack, su carril Warehouse o
+  todo el marco mantiene pegados los 36 extremos de conector tras guardar y reabrir.
+  Mover el marco arrastra ambas listas, los cinco carriles, ambos separadores y los
+  pasos, y deja la leyenda en su sitio. El bloque de título de la página de fondo
+  también puede reutilizar un ID de forma al que hace referencia la página de primer plano al duplicar
+  el título. Son recorridos de ida y vuelta del paquete en `edit-master-sample.test.ts`.
 - El conector Dynamic del Document Stencil se puede soltar en la página: un
   conector con dos extremos libres, guardado como Visio guarda uno soltado.
 - El lado que toma cada extremo sigue a Visio en las posiciones grabadas: recto
@@ -936,10 +1066,13 @@ Sigue siendo distinto o se rechaza:
   la colocación del texto coincide dentro de 0,0002 pulgadas. Una regresión en el navegador cubre la
   vista previa de arrastre de dos tramos, guardar y deshacer/rehacer. Los extremos girados o fijos y otras rutas conservan
   la aproximación general de una sola cúbica; las curvas cortas no admitidas pueden convertirse en tramos rectos.
-- Un conector de plantilla cuyo maestro no está construido como el conector Dynamic, un
-  conector dentro de un grupo, y los estilos de enrutamiento distintos de ángulo recto,
-  recto y curvo (árbol, organigrama, direcciones de diagrama de flujo) se
-  rechazan con una frase que lo explica.
+- Los conectores Dynamic personalizados pueden expresar las mismas fórmulas de punto medio, extensión con signo y pin
+  local con sumas, restas, duplicación o reducción a la mitad. El Document Stencil y el editor
+  comprueban las expresiones de ShapeSheet con `connector-transform.ts`. Un ángulo
+  neutro local o un volteo pueden permanecer. `edit-stencil-connector.test.ts` mueve una forma pegada a través de
+  un codo y un tramo vertical, comprueba el maestro sin cambios y luego suelta otra instancia.
+  La prueba usa un dibujo generado. Otras transformaciones, varias rutas, conectores que abarcan
+  distintos grupos y estilos de enrutado no admitidos aún pueden impedir un reenrutado.
 - Una forma colocable (ObjType 1: una forma de plantilla, o cualquier forma a la que se pega un conector)
   movida, redimensionada o girada sobre el trayecto guardado de un conector en ángulo recto ahora
   enruta ese conector a su alrededor, en la misma edición y el mismo paso de deshacer,

@@ -246,6 +246,10 @@ const customization = {
 
 Nuevo, Abrir, Guardar y Compartir (la vista Backstage, la barra de herramientas de acceso rápido y Ctrl+N) lanzan primero el evento cancelable `file-command` con `{ command: 'new' | 'open' | 'save' | 'share' }`, el mismo contrato que en Word y Excel. Llame a `preventDefault()` en el evento del DOM, o devuelva `false` desde el callback `events['file-command']` del adaptador, para gestionar el comando usted mismo; el visor entonces no hace nada. La salida `(fileCommand)` de Angular solo informa del comando, así que un anfitrión Angular lo cancela mediante la entrada `events`.
 
+Guardar o descargar una copia, y exportar SVG, PNG o PDF desde la pestaña Archivo, puede generar
+`document-error` con un `Error` como detalle. El visor anuncia el fallo a menos que el anfitrión
+maneje el evento DOM cancelable con `preventDefault()`. Cancelar la operación no es un error.
+
 `storage` (propiedad del elemento y prop de cada adaptador) recibe un `DocumentStorage` de `ooxml-core/embedding`. Cuando está definido:
 
 - Guardar entrega el dibujo a `storage.save(bytes, meta)` en lugar de descargar una copia. `meta` es `{ fileName, mimeType: 'application/vnd.ms-visio.drawing', reason: 'save' }`, y el nombre es el propio del dibujo como `.vsdx`. Cuando se resuelve, el dibujo se marca como guardado; un `{ fileName }` con el que se resuelva pasa a ser el nombre del dibujo. Un rechazo se informa como `document-error` y el dibujo sigue modificado, con su copia de AutoRecuperación. Solo se ejecuta un guardado a la vez (un Guardar mientras hay uno pendiente se ignora), y una edición hecha mientras se ejecuta el guardado del anfitrión mantiene el dibujo modificado y su copia de AutoRecuperación.

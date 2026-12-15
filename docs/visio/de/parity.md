@@ -1,5 +1,68 @@
 # Visio-Funktionsverzeichnis {#visio-capability-ledger}
 
+## Geordnete Listen {#ordered-lists}
+
+Einfügen > Container bietet Horizontal list und Vertical list für gewöhnliche Shapes der obersten Ebene.
+Die Auswahl wird entlang der Listenachse sortiert, die Elemente werden quer zur Achse zentriert und mit
+Abständen von einem Viertelzoll versehen. Die Verschiebungen und der neue Rahmen bilden einen einzigen
+Rückgängig-Schritt. Eine Liste wandert mit ihren Mitgliedern. Wird ein Shape hineingezogen oder
+herausgenommen, werden die geordneten Beziehungen und die Rückverweise aktualisiert. Lock Container
+verhindert Änderungen der Mitgliedschaft. Freies Ziehen lässt die Elemente weiterhin dort, wo sie
+abgelegt wurden. Listen mit eingeschränkter Kategorie sowie Swimlane- oder Phasenlisten bleiben außerhalb
+des gewöhnlichen Listeneditors.
+
+Visio 16 hat die Beispiele mit drei Rechtecken in `edit-ordered-list.test.ts` geöffnet.
+`ContainerProperties.GetListMembers()` meldete 1, 2, 3 für Richtung 0 und 3, 2, 1 für
+Richtung 2. Beide hatten `User.msvSDListSpacing` von 0.25 Zoll und `MemberOfContainers` von 4 an
+jedem Element. Ihre `Relationships` verwendeten `DEPENDSON` der Art 2 an der Liste und 5 an jedem Element.
+Für dieselben Shapes in einem einfachen Container lieferte `GetMemberShapes` 1, 2, 3, und Visio
+meldete die Arten 1 bzw. 4. Der Katalog, Rückgängig, Wiederholen und das erneute Öffnen der Datei werden
+von `e2e/visio/diagram-parts.spec.ts` abgedeckt.
+
+## Absatzgrenzen im Klartext älterer VSD-Dateien {#legacy-vsd-plain-text-paragraph-boundaries}
+
+Natives Visio speichert am Ende nicht leeren binären Shape-Textes einen strukturellen Zeilenvorschub.
+Die Vorschau blendet diese Markierung aus, behält aber gewollte nachgestellte Umbrüche, führende
+Umbrüche, Tabulatoren und Leerzeichen bei. Das Speichern einer erlaubten Textänderung gleicher Länge in
+eine separate VSD-Datei bewahrt die ursprüngliche Markierung und lehnt veralteten Text oder
+Änderungen an dessen Steuerzeichen weiterhin ab. Die Originaldatei wird nicht verändert.
+
+Erzeugen Sie die nativen Testeingaben mit
+`scripts/office/visio/record-visio-vsd-text.ps1` und setzen Sie dann
+`VISIO_NATIVE_VSD_TEXT_DIR` auf dieses Ausgabeverzeichnis. Diese Prüfung deckt keine
+Textfelder älterer Dateien und keine ungelösten Steuerzeichen ab.
+
+## Edit Master in gruppierten Shapes {#edit-master-in-grouped-shapes}
+
+Edit Master kann eine Gruppe oder ein einzelnes Shape im Document Stencil einer Zeichnung oder in einer
+bearbeitbaren Schablonendatei ansprechen. Die `shapeId` in `edit-document-master`
+benennt ein Shape im Master. Der Editor folgt dem entsprechenden `MasterShape`-Pfad
+auf jeder Seite, um geerbte Formatierung zu aktualisieren, und behält lokale Überschreibungen bei.
+Er lehnt es ab, einen Master-Teil umzuschreiben, den andere Einträge gemeinsam nutzen. Änderungen von
+Breite und Höhe gelten für die Gruppe als Ganzes. Die Größenänderung einzelner Mitglieder, das Zeichnen
+von Geometrie im Master und native Vergleiche beim erneuten Öffnen bleiben offen.
+
+## Begrenzte ShapeSheet-RGB-Sättigung und -Helligkeit {#bounded-shapesheet-rgb-saturation-and-luminosity}
+
+[SAT](https://learn.microsoft.com/en-us/office/client-developer/visio/sat-function)
+und [LUM](https://learn.microsoft.com/en-us/office/client-developer/visio/lum-function)
+liefern native Werte von 0 bis 240 für einen expliziten RGB-Ausdruck mit ganzzahligen
+Kanälen von 0 bis 255. Eine Shape-Änderung aktualisiert die numerischen Ergebnisse, ohne
+die Formeln oder die Dokumentpalette zu ändern. Palettenverweise, HSL-Eingaben und beliebige
+Farbumwandlungen bleiben nicht unterstützt.
+
+## Begrenzte ShapeSheet-FORMATEX-Längenformate {#bounded-shapesheet-formatex-length-pictures}
+
+ShapeSheet-Formeln können [FORMATEX](https://learn.microsoft.com/en-us/office/client-developer/visio/formatex-function)
+innerhalb von Textverbrauchern wie STRSAME und FIND verwenden. Einfache numerische Formate mit führenden Nullen,
+etwa 0.00 und #,##0.00, unterstützen die Literale in, inch, cm, mm, ft und m. Geben Sie beide
+Einheiten an, wenn eine einfache Zahl umgerechnet wird (zum Beispiel 5.5 cm in 0.18 ft), oder nur ein
+Ziel für eine Länge, die bereits eine Einheit hat. Das Ändern der Shape-Größe aktualisiert
+abhängige Zwischenspeicher, ohne die Formeln zu ändern.
+
+Der Editor rät keine fehlenden Anzeigeeinheiten und unterstützt keine Gebietsschema-Umrechnungen, Prozentformate,
+lokalisierten Einheitensuffixe, Kalenderformate oder Textoperanden.
+
 ## Eingebettete Word-Formeln, geprüft gegen Visio 16, 2026-11-26 {#embedded-word-equations-checked-against-visio-16-2026-11-26}
 
 Visio 16 hat `DoCmd(1646)` (`visCmdMSOInsertEquation`) deaktiviert. `InsertObject` lehnte die
@@ -295,7 +358,19 @@ Picture Format > Adjust setzt Brightness und Contrast jetzt aus den Voreinstellu
 0.5 neutral), nicht in einem Image-Abschnitt; der Viewer zeichnet sie mit einer SVG-Farbübertragung.
 Crop to Square und Reset Crop schreiben `Width`, `Height`, `PinX/Y`, `ImgOffsetX/Y` und
 `ImgWidth/Height` (Zoll) und behalten den Maßstab des Bildes bei. Freies Zuschneiden durch Ziehen wird
-nicht angeboten. Compression und Auto Balance bleiben deaktiviert.
+nicht angeboten.
+
+Bei einem eingebetteten PNG oder JPEG misst **Auto Balance** die Leuchtdichte des sichtbaren Ausschnitts und
+gewichtet die Pixel nach Deckkraft. Es passt den Bereich vom 1. bis zum 99. Perzentil an die Helligkeits- und
+Kontrastregler des Viewers an und schreibt beide Zellen. Das Originalbild bleibt für manuelle Anpassungen verfügbar.
+Diese Näherung wurde nicht unabhängig gegen Auto Balance von Visio gemessen.
+
+**Compression** bietet 330, 220, 150 und 96 ppi bei der vollen angezeigten Größe des Bildes unter Berücksichtigung
+des Zeichnungsmaßstabs. Es behält das ursprüngliche Format, die PNG-Transparenz und zugeschnittene Bereiche bei.
+Gemeinsam genutzte Medienteile und Ersetzungen, die die Bildgröße nicht verringern würden, lehnt es ab. Andere
+Bildformate liegen außerhalb dieser beiden Befehle. `edit-picture-raster.test.ts` prüft Paketänderungen, und
+`e2e/visio/picture-adjustments.spec.ts` prüft beide Befehle über Rückgängig, Wiederholen und erneutes Öffnen
+in allen sechs Demos.
 
 Container Format: Margins schreibt `User.msvSDContainerMargin` (Zoll), Automatic Resize schreibt
 `User.msvSDContainerResize` (0 keine automatische Größenänderung, 1 bei Bedarf erweitern, 2 immer an
@@ -333,6 +408,25 @@ nicht durchgesehen.
   gemessen.
 - **Weiterhin abgelehnt:** siehe "Glue through groups and stencil members, 2026-10-31" weiter unten.
 
+## Abstand paralleler Verbinder {#parallel-connector-spacing}
+
+Seite einrichten > Layout und Routing speichert Separate (LineAdjustFrom) sowie die horizontalen und
+vertikalen Linienabstände (LineToLineX und LineToLineY, in Zeichnungszoll). Das nächste Zeichnen oder
+Neurouten verwendet sie. Wählen Sie **All lines**, um Verbinder zu trennen, die dasselbe Shape teilen.
+Die rechtwinklige Voreinstellung trennt nicht zusammengehörige Linien.
+
+Eine Klebeverbindung an einem ganzen Shape kann an einer seitenparallelen Seite entlanggleiten, ohne eine Ecke oder
+ein Hindernis zu kreuzen. Ein einzelner Abschnitt braucht an beiden Enden Platz. Jedes Teilstück eines Winkels kann sich
+unabhängig bewegen. Freie Enden, feste Klebeverbindungen, gedrehte Shapes und Ziele mit expliziten Verbindungspunkten bleiben stehen.
+Der Router probiert bis zu sechs Abstände in jede Richtung und lässt einen Abschnitt an Ort und Stelle, wenn
+kein Platz ist. Er verteilt vorhandene Linien beim Einfügen nicht neu. Das nähert die Platzierung von
+Visio an. Andere Routing-Voreinstellungen und LineAdjustTo bleiben offen.
+
+`edit-connector-spacing.test.ts` prüft die gespeicherten Pfade und Klebeverbindungen nach dem Zeichnen von drei parallelen
+Linien, vergleicht Ziehvorschauen mit den Verschiebeergebnissen und deckt Winkel, senkrechte Linien und alle vier
+Richtlinien ab. `viewer-page-setup.test.ts` prüft Rückgängig und Wiederholen. Der Browsertest zu Layout und Routing
+speichert die Einstellungen und öffnet sie erneut.
+
 ## Klebeverbindungen durch Gruppen und Schablonenmitglieder, 2026-10-31 {#glue-through-groups-and-stencil-members-2026-10-31}
 
 - **Verschachtelte Klebeverbindung.** Visio 16 (COM) an einer Gruppe aus zwei Rechtecken mit einem an
@@ -342,6 +436,18 @@ nicht durchgesehen.
   Gruppenkette für ein Klebeziel in beliebiger Tiefe zusammen, routet mit dem vorhandenen Router neu und
   liefert dieselben Zahlen (`edit-group-glue-native.test.ts`,
   `__fixtures__/group-glued-connector.vsdx`).
+- **Klebeverbindung an ganzen Gruppen.** Connector und AutoConnect können das Ausrichtungsrechteck einer lokalen Gruppe ansteuern.
+  Ein an PinX oder PinY geklebter Verbinder folgt der Gruppe bei Verschieben, verankerter Größenänderung und
+  Drehung. `edit-group-glue-native.test.ts` richtet den Verbinder des Fixtures auf die Gruppe aus
+  und prüft Vorschau, gespeicherte Endpunkte und wieder geöffnete Connect-Zeilen anhand der Geometrie des Rechtecks.
+  Für diese direkten Klebefälle gibt es keine unabhängige Visio-Messung. `ui/auto-connect.test.ts`
+  deckt das Erzeugen einer neuen Linie zu einer lokalen Gruppe und das Verschieben dieser Gruppe ab.
+- **Feste Punkte an lokalen Gruppen.** Ein Klick auf ein Mitglied mit dem Werkzeug Connection Point fügt der Gruppe
+  der obersten Ebene einen Punkt hinzu. Der Punkt bleibt bei seinem Bruchteil von Breite und Höhe der Gruppe.
+  Der Browsertest in `e2e/visio/connectors.spec.ts` zeichnet zu diesem Punkt und prüft Rückgängig und
+  Wiederholen. `edit-group-glue-native.test.ts` richtet das Fixture auf einen neuen Punkt aus und prüft die
+  gespeicherten Enden bei Verschieben, Größenänderung, Vierteldrehung, Neunummerierung und Entfernen. Eine separate Formel,
+  die denselben Punkt liest, blockiert die Größenänderung weiterhin. Diese Fälle verwenden berechnete Erwartungen.
 - **Gedrehte Klebeziele.** COM bei 0.5 rad an einem Kasten von 1.5 x 2 und an einem Kasten von 2 x 0.75
   bei 30 Grad (der ältere aufgezeichnete Fall) zeigt das verklebte Ende dort, wo die waagerechte oder
   senkrechte Linie durch den Mittelpunkt die zugewandte Seite kreuzt, oder in der Seitenmitte, wenn
@@ -359,10 +465,19 @@ nicht durchgesehen.
   einzelne Instanzen skaliert und verschoben; die entstehende Pose wird danach nachgewiesen, nicht gegen
   Visio gemessen) und Verbinder, deren beide Enden innerhalb der Auswahl verklebt sind (sie werden mit
   den Shapes neu geroutet; sie werden nicht verschoben).
-- **Weiterhin abgelehnt:** ein Verbinder oder eine verklebte Quelle innerhalb einer Gruppe; eine direkt
-  verklebte Gruppe; eine Gruppe, die eine Instanz eines Gruppen-Masters enthält; Schablonenmitglieder
-  mit anderen Posen-Formeln als der Größe der Gruppe; ein ausgewählter Verbinder mit einem freien Ende
-  oder einem außerhalb der Auswahl verklebten Ende.
+- **Verbinder innerhalb von Gruppen.** Ein an zwei Geschwister geklebter dynamischer Verbinder bleibt in der
+  Gruppe. Das Verschieben der Gruppe bewahrt den lokalen Pfad. Bei Drehung und Größenänderung routet der Editor
+  zwischen den transformierten Mitgliedern auf der Seite und rechnet dann alle Eckpunkte in den Rahmen der Gruppe um.
+  Ein freies Ende an einem gedrehten Rechteck kann die benachbarte Kante auf dem Strahl durch seinen Mittelpunkt treffen.
+  `scripts/office/visio/record-visio-group-connector.ps1` zeichnet eine mit AutoConnect erstellte Zeichnung auf.
+  Visio 16 hat die bearbeiteten Dateien nach einer Verschiebung, einer Drehung um 0.5 rad und einer zentrierten Größenänderung
+  auf 7 mal 4 Zoll wieder geöffnet. Alle drei behielten beide Verbindungen. Endpunkte, Knick und Textpin stimmten mit den nativen
+  Ergebnissen auf 0.000001 Zoll überein. `edit-group-connector.test.ts` verwendet die erfassten Seiten- und Zellenwerte.
+  Für andere Winkel, Hindernisanordnungen und Verbinderstile gibt es keine solche Messung.
+- **Verbleibende Grenzen.** Group und Ungroup können Verbinder nicht umhängen. Gruppen mit weiteren
+  Linien, freien Enden, externen Klebequellen oder Instanzen von Gruppen-Mastern können Bearbeitungen weiterhin blockieren,
+  ebenso Schablonenmitglieder mit anderen Posen-Formeln als der Größe der Gruppe. Ein Verbinder in einer
+  Auswahl braucht weiterhin beide Enden innerhalb der Auswahl verklebt.
 
 ## Datenverbindungen, Schlüssel und Platzierung von Grafiken, 2026-10-30 {#data-connections-keys-and-graphic-placement-2026-10-30}
 
@@ -430,11 +545,15 @@ nicht durchgesehen.
   abgelehnte Schriften.
 - **Verläufe, Schatten, Leuchten.** Lineare und radiale Verläufe werden zu axialen und radialen
   PDF-Schattierungen (zusammengesetzte Exponentialfunktionen, Einheiten des Begrenzungsrahmens und
-  `gradientTransform` beachtet, mit `sh` innerhalb des Ausschnitts der Füllung gemalt). Die Transparenz
-  pro Stopp wird gemittelt und gemeldet. Ein Schatten wird als seine versetzte Kopie mit ihrer
-  Deckkraft (`ExtGState`) hartkantig gezeichnet; ein Leuchten ist ein Halo des Shapes mit halber Stärke,
-  so breit wie das Leuchten gezogen; beide melden, dass Unschärfe nicht angewendet wird. Weiche Kanten
+  `gradientTransform` beachtet, mit `sh` innerhalb des Ausschnitts der Füllung gemalt). Eine passende
+  Graustufen-Schattierung in einer Luminanzmaske bewahrt die Transparenz pro Stopp, einschließlich der
+  Verlaufstransformation (`viewer-pdf.test.ts`). Verlaufskonturen verwenden eine Farbe. Ein unterstützter
+  unscharfer Schatten ist ein weich maskiertes Bild. Das Leuchten ist ein hartkantiger Halo. Weiche Kanten
   und Spiegelungen werden weiterhin ausgelassen und gemeldet.
+- **Schraffurfüllungen.** Das PDF wiederholt die 8 × 8-PNG-Kachel von Visio mit sechs Punkten pro Wiederholung,
+  einschließlich ihrer Transparenz und der seitenausgerichteten Achsen. Umgebende Pfade bleiben Vektor und Text
+  bleibt auswählbar (`render-fill-pattern.test.ts`). Bereichsverläufe aus mehreren Dreiecken
+  und Muster, die der Exporter nicht dekodieren kann, erfordern weiterhin eine Bildseite.
 - **Eingebettete Schriften.** Die Option `fonts` (jedes Binding und `visio-viewer.fonts`) nimmt
   Schriftdateien vom Host entgegen; die Byte-Einträge (und `data:`/`blob:`-URL-Einträge) werden hier
   eingebettet, und dieselben Schnitte werden vor dem ersten Setzen des Textes einer geladenen Zeichnung
@@ -447,8 +566,7 @@ nicht durchgesehen.
   und verwirft das Hinting; Schriften mit CFF-Umrissen oder mit `fsType`-Lizenzen, die eingeschränkt
   sind oder kein Subsetting erlauben, werden abgelehnt und gemeldet. Geprüft mit
   Textextraktion über `pypdf` und einem Rendern einer Arial-Teilmenge (Latein, Minuszeichen,
-  Griechisch, Kyrillisch) über `pymupdf`. Es wird nichts mitgeliefert. Weiterhin offen: XPS, PDF/A,
-  Unschärfe, Spiegelungen, Musterfüllungen.
+  Griechisch, Kyrillisch) über `pymupdf`. Es wird nichts mitgeliefert. Weiterhin offen: XPS, PDF/A, Unschärfe des Leuchtens, weiche Kanten und Spiegelungen.
 - **Komprimierte Streams, 2026-10-30.** Jeder Stream, den der Writer erzeugt, ist Flate
   (`/FlateDecode`): die Schriftdatei (`/Length1` bleibt die unkomprimierte Größe), ToUnicode, der
   Seiteninhalt und rohe Bilder. Bilder, die bereits einen Filter tragen (Flate oder JPEG), werden so
@@ -1005,6 +1123,17 @@ neu geroutet, wie Visio ihn speichert, aufgezeichnet mit Visio 16 über
 - Das Connector-Werkzeug und AutoConnect verkleben mit Schablonenformen, und aus einer
   Form bestehende Schablonenformen sind Hindernisse, um die ein rechtwinkliger Verbinder
   herumführt.
+- Beim Ziehen folgen AutoConnect-Verknüpfungen, die `PinY` verwenden, dem Shape genauso wie
+  solche mit `PinX`. Ohne Verbindungspunkte an beiden Shapes können sich freie
+  Enden über die gemeinsame Höhe zweier einander zugewandter Seiten ausrichten.
+  `edit-connector-visio-native.test.ts` prüft die Vorschau gegen die aufgezeichneten
+  AutoConnect-Endpunkte, und `edit-stencil-connector.test.ts` deckt freie Enden ab.
+- Im Beispiel Order to delivery bleiben nach dem Speichern und erneuten Öffnen alle 36 Verbinderenden verklebt, wenn
+  Pick and pack, die zugehörige Warehouse-Bahn oder der gesamte Rahmen verschoben wird.
+  Das Verschieben des Rahmens nimmt beide Listen, alle fünf Bahnen, beide Trenner und die
+  Schritte mit und lässt die Legende stehen. Der Titelblock auf der Hintergrundseite
+  kann beim Duplizieren des Titels auch eine Shape-ID wiederverwenden, auf die die Vordergrundseite verweist.
+  Das sind Paket-Roundtrips in `edit-master-sample.test.ts`.
 - Der Dynamic connector im Document Stencil lässt sich auf der Seite ablegen: ein
   Verbinder mit zwei freien Enden, gespeichert, wie Visio einen abgelegten speichert.
 - Die Seite, die jedes Ende einnimmt, folgt für die aufgezeichneten Positionen Visio:
@@ -1036,10 +1165,13 @@ Weiterhin anders oder abgelehnt:
   Gedrehte oder feste Endpunkte und andere Routen behalten die allgemeine Näherung mit
   einer einzelnen Kubik; kurze nicht unterstützte Kurven können zu geraden Verläufen
   werden.
-- Ein Schablonenverbinder, dessen Master nicht wie der Dynamic connector aufgebaut ist,
-  ein Verbinder innerhalb einer Gruppe und andere Routingstile als rechtwinklig, gerade
-  und gekrümmt (Baum, Organigramm, Flussdiagrammrichtungen) werden mit einem Satz
-  abgelehnt, der das so sagt.
+- Eigene Dynamic connectors können dieselben Formeln für Mittelpunkt, vorzeichenbehaftete Ausdehnung und lokalen Pin
+  mit Summen, Differenzen, Verdopplung oder Halbierung schreiben. Das Document Stencil und der Editor
+  prüfen die ShapeSheet-Ausdrücke mit `connector-transform.ts`. Ein lokaler neutraler Winkel
+  oder eine Spiegelung kann bestehen bleiben. `edit-stencil-connector.test.ts` verschiebt ein verklebtes Shape durch
+  einen Knick und einen senkrechten Abschnitt, prüft den unveränderten Master und legt dann eine weitere Instanz ab.
+  Der Test verwendet eine erzeugte Zeichnung. Andere Transformationen, mehrere Pfade, Verbinder über
+  verschiedene Gruppen und nicht unterstützte Routingstile können ein Neurouten weiterhin verhindern.
 - Eine platzierbare Form (ObjType 1: eine Schablonenform oder jede Form, mit der ein
   Verbinder verklebt ist), die auf den gespeicherten Pfad eines rechtwinkligen Verbinders
   verschoben, in der Größe geändert oder gedreht wird, routet diesen Verbinder jetzt

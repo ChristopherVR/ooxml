@@ -33,6 +33,8 @@ El archivo se procesa íntegramente en el navegador. No se sube nada a un servid
 ::: warning Archivos admitidos
 La aplicación abre `.pptx` y sus parientes (`.ppsx`, `.pptm`, `.potx`), además de **`.ppt` binario heredado** de PowerPoint 97-2003, que se convierte al cargarlo. Guardar usa `.pptx` por defecto sea cual sea el archivo que abrió (una presentación abierta como `report.ppt` se ofrece de vuelta como `report.pptx`), pero Guardar como también ofrece **Presentación de PowerPoint 97-2003 (`.ppt`)** como formato explícito junto a `.ppsx` y `.pptm`; consulte [Limitaciones](/es/guide/limitations) para ver las carencias de fidelidad restantes en ese formato (acciones de clic en hipervínculos y elementos sin equivalente binario).
 
+También puede abrir una presentación sencilla de LibreOffice Impress en formato `.odp` que contenga solo marcos de texto. Revise la advertencia de conversión y guarde una copia de PowerPoint aparte. **Conserve el original** para el formato, las notas, los efectos y los módulos Basic. Consulte [Límites de la importación de OpenDocument](/es/guide/limitations#opendocument-presentations).
+
 Los archivos `.pptx` protegidos con contraseña se abren una vez que proporciona la contraseña: un cuadro de diálogo titulado **Archivo cifrado** la solicita. Los archivos **`.ppt`** protegidos con contraseña no se pueden abrir en absoluto, porque el esquema de cifrado antiguo no se descifra.
 :::
 

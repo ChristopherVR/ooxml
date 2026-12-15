@@ -44,6 +44,20 @@ visible. Diseño de impresión dibuja las ecuaciones como SVG a partir del model
 (el marcador `[Equation]` solo aparece cuando no hay ningún objeto dibujado disponible); esto no
 reproduce el diseño de ecuaciones de Word.
 
+Diseño de impresión y PDF también dibujan los campos EQ heredados sin resultado guardado. Admiten
+tachados superpuestos y usan el renderizador de ecuaciones compartido para fracciones, raíces
+cuadradas e indexadas, matrices centradas, corchetes predeterminados y cuadros. Estas estructuras pueden
+anidarse entre sí. Al guardar se conservan los códigos de campo. El espaciado y la alineación
+personalizados de las matrices, los tachados superpuestos anidados, el formato mixto de operandos y otros
+modificadores siguen siendo limitados.
+
+Las guías fonéticas de Word (`w:ruby`) que solo contienen texto permanecen unidas al editar el párrafo.
+La API `editRubyText` actualiza la lectura o la base a través de fragmentos con formato. Diseño de
+impresión y PDF respetan la elevación de la lectura y las cinco alineaciones horizontales, y reparten
+los caracteres por el nivel más estrecho cuando se pide. Las lecturas laterales (`rightVertical`) y las guías
+con campos o dibujos siguen sin admitirse. Diseño de impresión también combina y gira fragmentos de
+Asia oriental, ajusta el texto agrupado a un ancho indicado y reserva espacio para las marcas de énfasis.
+
 Diseño de impresión ya pagina mediante `ooxml-core/docx/layout`, incluidas
 secciones y columnas, reglas de mantener con, fragmentación de filas de tabla, encabezados de tabla repetidos,
 notas al pie, encabezados y pies, campos de página e imágenes flotantes admitidas. La superficie
@@ -51,9 +65,7 @@ de edición principal sigue siendo continua, y las páginas de Diseño de impres
 la selección y el IME pasan por la entrada ProseMirror del editor y se pintan en las páginas
 (`print-editing.spec.ts`, `print-cursor.spec.ts`). Los encabezados, pies, notas al pie y notas finales
 se editan en su lugar en las páginas (haga doble clic en un encabezado o pie; pulse el texto de una nota),
-y las imágenes flotantes se pueden seleccionar allí (consulte la [lista de paridad de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)). Las celdas de tabla combinadas
-son de solo lectura en las páginas, y la colocación del cursor en los límites de línea
-y de página es heurística. La paginación es aproximada.
+y las imágenes flotantes se pueden seleccionar allí (consulte la [lista de paridad de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)). Las combinaciones horizontales y verticales admiten edición, también en los encabezados de tabla repetidos y en las celdas que continúan en otra página (`print-table-editing.spec.ts`). La colocación del cursor en los límites de línea y de página es heurística. La paginación es aproximada.
 
 Diseño de tabla y Presentación de tabla aparecen cuando la selección entra en una tabla. En las tablas
 rectangulares del cuerpo, las pestañas ofrecen estilos integrados, estilos del documento, opciones de aspecto del estilo,
@@ -64,10 +76,20 @@ los bordes existentes. Dibujar tabla a mano alzada y el Borrador no están dispo
 se almacenan en caché al insertarlas. Consulte `table-tabs.spec.ts`,
 `table-cell-alignment.spec.ts` y las pruebas de edición de tablas del núcleo.
 
+Diseño de impresión y PDF aplican las reglas de Autoajustar de Word a los anchos explícitos en twips de los
+huecos iniciales y finales en las filas ordinarias. Una tabla automática alineada a la izquierda en el modo de
+compatibilidad 15 puede aprovechar el espacio adicional de una sangría negativa. Los anchos de hueco en
+porcentaje o implícitos, el espaciado entre celdas y los anchos contradictorios de celdas combinadas aún
+necesitan trabajo.
+
 Los comandos de portapapeles de la barra de herramientas y del menú contextual conservan
 el formato HTML admitido y las tablas en el cuerpo y en las historias (`formatted-clipboard.spec.ts`);
 las API del navegador que solo admiten texto sin formato siguen funcionando. El HTML externo no garantiza la conservación
 de las propiedades u objetos OOXML no admitidos.
+Tras pegar desde Word, Ctrl y después K, M o T vuelven a aplicar el formato original, combinan el formato o
+conservan solo el texto. Pegado especial también puede usar RTF. Word 16 volvió a abrir muestras del navegador
+con los estilos de párrafo seleccionados, una nota al pie y una imagen incrustada (`word-paste.spec.ts`). Los
+resultados de los campos todavía pueden aplanarse y parte del formato de destino difiere del de Word.
 
 ## Próximas prioridades de implementación
 
@@ -75,14 +97,11 @@ Esta es la única lista viva de trabajo pendiente. La [lista de paridad de Offic
 detalle y los límites de cada función ya construida.
 
 1. **Diseño fiable.** Las páginas de Diseño de impresión son editables (cursor, selección, IME e
-   historias). Lo que queda es la fidelidad: celdas combinadas en las páginas, colocación del cursor en los límites de línea
-   y de página, guionado (`autoHyphenation` se lee pero nunca se aplica), polígonos de ajuste
-   para el ajuste estrecho y transparente, autoajuste de tablas, objetos flotantes dentro de celdas de tabla,
+   historias). Queda trabajo en la colocación del cursor en los límites de línea y de página, el guionado (`autoHyphenation` se lee pero nunca se aplica), los polígonos de ajuste girados, el texto entre varias imágenes en una misma línea, el autoajuste de tablas, objetos flotantes dentro de celdas de tabla,
    diseño de cuadros de texto, texto vertical y de Asia oriental, escrituras complejas y sustitución de fuentes
    frente a referencias renderizadas por Word.
 2. **Conservación del documento con ediciones más ricas.** Existen la combinación y división de celdas y los comandos de fila y
-   columna. Queda trabajo en los controles de justificación y sangría de tablas,
-   el formato contextual para tablas combinadas o anidadas, y las revisiones modeladas de la estructura de tabla (`cellIns`, `cellDel`,
+   columna. Propiedades de tabla establece la alineación izquierda, centrada y derecha de la tabla y edita la sangría izquierda de las tablas rectangulares alineadas a la izquierda. Queda trabajo en el formato contextual para tablas combinadas o anidadas, y las revisiones modeladas de la estructura de tabla (`cellIns`, `cellDel`,
    `cellMerge`, `tblPrChange`, `trPrChange`, `tcPrChange`), las tablas que siguen
    rechazadas (`gridBefore`/`gridAfter`, `hMerge`, SDT de fila, marcado en línea en las celdas),
    el deshacer que tiene en cuenta la identidad y las pruebas de guardado y reapertura, y la cobertura del portapapeles con formato entre
@@ -110,12 +129,23 @@ detalle y los límites de cada función ya construida.
    anfitrión, campos nativos de dirección y saludo, solicitudes de combinación interactivas, salida DOCX e
    impresa, y borradores de correo electrónico o entrega proporcionada por el anfitrión. Siguen pendientes las etiquetas personalizadas, la configuración de alimentación
    de sobres específica de la impresora y los formatos regionales completos de dirección y saludo.
+   **Revisar > Comparar** compara dos archivos DOCX, o el documento actual y un archivo, muestra una vista previa de los cambios
+   y exporta una copia aparte con cambios controlados. Word 16 y los seis bindings aceptan y rechazan sus
+   revisiones (`e2e/docx/compare-documents.spec.ts`). Combinar documentos y los límites exactos de los cambios
+   a nivel de carácter siguen pendientes.
    Referencias puede generar un índice, citas, una bibliografía y una tabla de autoridades a partir de
    campos de Word y fuentes del documento. El fixture de navegador de Referencias se vuelve a abrir en Word 16 y conserva
    el mismo texto de resultado visible después de `Fields.Update`. Word añade delimitadores de párrafo y de sección
    al regenerar los campos de bloque. Siguen pendientes más formatos de bibliografía, las fuentes compartidas, los extremos exactos de los marcadores,
    el formato mixto de autoridades y los modificadores de campo menos comunes.
-   Disposición, Formato de imagen y Formato de forma ofrecen comandos Organizar para imágenes y formas. Siguen pendientes la edición
+   Disposición, Formato de imagen y Formato de forma ofrecen comandos Organizar para imágenes y formas.
+   Formato de imagen aplica los 28 estilos de imagen, establece un borde y efectos individuales, ajusta el brillo,
+   el contraste, el color y la transparencia, restablece la imagen y la redimensiona proporcionalmente.
+   Las ediciones guardadas desde el navegador se vuelven a abrir en Word 16 (`e2e/docx/picture-drop-wrap.spec.ts`).
+   Siguen pendientes Quitar fondo, las galerías completas de efectos artísticos y de color, la compresión, el reemplazo,
+   el diseño de imagen y el formato directo de imágenes VML.
+   Los ajustes de posición predefinidos funcionan en Borrador, Diseño web y Diseño de impresión. Alinear, Agrupar y el cambio
+   entre anclas fijas y móviles siguen necesitando Diseño de impresión. Siguen pendientes la edición
    de puntos de ajuste, la agrupación de imágenes u objetos con formato, las celdas de tabla con texto vertical en Diseño
    de impresión y PDF, y una mayor cobertura de los objetos anclados a la página.
    Otro trabajo pendiente incluye recalcular los campos IF, `=`, DOCPROPERTY e INCLUDE, Buscar y reemplazar con comodines
@@ -130,7 +160,7 @@ detalle y los límites de cada función ya construida.
 
 La pestaña Vista y la barra de estado ofrecen Borrador, Diseño de impresión, Diseño web, Modo lectura,
 Esquema y Concentración. Diseño web fluye a lo ancho del editor y muestra el
-color de página del documento. Modo lectura distribuye el cuerpo en una o dos columnas por
+color de página del documento. Borrador y Diseño web aplican las reglas de alineación vertical de Diseño de impresión a las imágenes y formas flotantes, y estiman los límites de página a partir de la altura del texto fluido. Modo lectura distribuye el cuerpo en una o dos columnas por
 pantalla, con botones de página y navegación por teclado. Escape vuelve a la
 vista anterior del editor. Concentración oculta la cinta y los paneles circundantes
 y mantiene editable el diseño actual.

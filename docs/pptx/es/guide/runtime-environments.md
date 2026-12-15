@@ -67,6 +67,60 @@ Un host que abre presentaciones que no son de confianza (subidas de usuarios, ad
 
 Si no se define el campo, o si falta, se mantiene el valor por defecto, así que un visualizador sin `limits` se comporta como antes. Una presentación que supere un límite deja de cargarse en esa comprobación, y el visualizador muestra su pantalla de error de carga con un mensaje localizado que nombra el límite y el valor de la presentación, por ejemplo "Esta presentación tiene 120 diapositivas, más de las 100 que acepta este visualizador." Un valor que no sea un número finito positivo se rechaza como error en lugar de ignorarse. Los límites se aplican a la presentación que abre el visualizador (la `content` / `source` y File > Open, es decir, Abrir), no a un archivo que el usuario elija para Comparar o Reutilizar diapositivas; un cambio surte efecto desde la siguiente carga. Sin el visualizador, pase el mismo objeto como `handler.load(buffer, { limits })` (consulte [Opciones de carga](/core/loading#load-options)).
 
+### Marcos en sandbox y la ventana de audiencia {#sandboxed-audience-window}
+
+Un host que muestra presentaciones no confiables puede colocar el visor en un `<iframe sandbox="allow-scripts allow-popups">` sin `allow-same-origin`. El marco tiene entonces un origen opaco: no dispone de IndexedDB ni de un interlocutor `BroadcastChannel`, y su dirección puede ser `about:srcdoc` o una URL `blob:`. La opción Abrir ventana de audiencia de la Vista del presentador usa las tres de forma predeterminada (guarda la presentación en IndexedDB, mantiene sincronizada a la audiencia mediante un `BroadcastChannel` y abre la ventana de audiencia en la propia dirección de la página), por lo que en un marco así no puede funcionar por sí sola. Cuando falla el traspaso, el visor cierra la ventana de audiencia en blanco y lo notifica mediante su callback de error (`onError`, `@error`, `(error)`, `onerror`) con "La ventana de audiencia no pudo recibir la presentación, por lo que se ha cerrado."; nunca falla en silencio.
+
+La opción `presenterSession`, disponible en todos los bindings (React, Vue, Angular, Svelte y vanilla), permite que el host se encargue del traspaso. Cada hook que se omite conserva su comportamiento predeterminado.
+
+| Hook                                   | Lado        | Sustituye                                                                                                                                                                                                                                                                          |
+| -------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audienceUrl(sessionId)`               | presentador | La página que abre la ventana de audiencia (la dirección de esta página). Debe ser HTTP(S) sin credenciales; el visor añade `#pptx-audience&nonce=<sessionId>`.                                                                                                                    |
+| `storeDeck(sessionId, bytes, context)` | presentador | El almacén IndexedDB. `context.audienceWindow` es el `Window` que devolvió `window.open()`, todavía en blanco: responda a la solicitud de la página de audiencia cuando se haya cargado, en lugar de enviar la presentación de inmediato.                                          |
+| `loadDeck(sessionId)`                  | audiencia   | La lectura de la presentación. Un visor de audiencia sin presentación propia lo llama una vez al montarse (el visor vanilla también lee la copia de IndexedDB sin el hook; los bindings de framework dejan la carga predeterminada de la audiencia en manos del host, como antes). |
+| `channel`                              | ambos       | El `BroadcastChannel` de las instantáneas (diapositiva, puntero, pantalla en negro, tinta, subtítulos). Es del host: el visor se suscribe y cancela la suscripción, pero nunca lo cierra. `createChannel()` abre uno por sesión, que el visor cierra.                              |
+| `clearDeck(sessionId)`                 | ambos       | Eliminar la presentación almacenada al terminar la sesión. Hágalo idempotente.                                                                                                                                                                                                     |
+
+Pase la misma opción al visor del presentador y al visor de la página de audiencia. En React, Vue, Angular y Svelte la opción se lee cuando se monta el visor (Vue: la presentación con diapositivas); la audiencia de Angular se conecta después de su primer renderizado, una vez establecidas sus entradas.
+
+**Trate el traspaso como una transferencia de datos privada.** Incluye toda la presentación y las
+notas del orador. Las instantáneas también pueden llevar subtítulos y tinta. El visor no elige un
+transporte de red; el host es responsable de verificar al destinatario antes de compartir estos
+datos. El ID de sesión correlaciona los mensajes; no autentica a un destinatario.
+
+- **Al usar `window.postMessage` con un destinatario no opaco:** configure el origen esperado,
+  incluidos esquema, host y puerto. Use exactamente ese `targetOrigin` al enviar datos privados.
+  Al recibir, verifique el `event.origin` y el `event.source` esperados del remitente y
+  compruebe el ID de sesión y la forma del mensaje antes de aceptarlo. Una referencia de ventana
+  identifica la ventana, no el documento que está cargado en ella en ese momento.
+  Consulte [las indicaciones de MDN para enviar mensajes entre ventanas](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns).
+- **Cuando un participante es opaco:** la cadena `"null"` no identifica un origen de confianza.
+  No pase los bytes de la presentación ni las instantáneas en mensajes de ventana con comodín.
+  Haga que el host de confianza establezca un canal privado y verificado para los dos
+  participantes antes de transferir datos, por ejemplo suministrando un puerto por sesión a
+  través de un puente del host ya autenticado. Si el host no puede verificar el traspaso,
+  recházelo en lugar de reintentarlo con un comodín.
+
+Conecte el transporte verificado del host al visor en ambos lados:
+
+```ts
+// Host-provided PptxPresenterSessionOptions for the presenter and audience roles.
+createPptxViewer(frameRoot, { source, presenterSession: presenterOptions });
+createPptxViewer(audienceRoot, { presenterSession: audienceOptions });
+```
+
+El modo `?hostAudience=1` de las demostraciones (`demos/pptx/shared/demo-presenter-session.ts`)
+muestra solo el caso no opaco: ambas ventanas son la propia página de la demostración, por lo que
+envía cada mensaje al origen de esa página y solo acepta uno de la ventana esperada en ese origen.
+No es un patrón para un marco opaco.
+
+El marco sigue necesitando `allow-popups` para abrir una ventana de audiencia. La opción no cambia
+ningún indicador del sandbox; la ventana emergente puede heredar las restricciones del marco y
+tener un origen opaco aunque su dirección sea HTTP(S). No relaje el sandbox solo para que esta
+función funcione. Descarte la presentación almacenada y desmonte los listeners o puertos del host
+cuando termine una sesión o falle el traspaso verificado. Consulte [Privacidad](../../../../PRIVACY.md)
+para saber qué comparte el visor.
+
 ### Ejecutar acciones de programa (`ppaction://program`) {#run-program-actions-ppaction-program}
 
 El ajuste de acción "Run program" de PowerPoint se analiza y se vuelve a escribir sin pérdidas (la ruta o el comando del programa que se escribió sobrevive a la carga y al guardado sin cambios), y el cuadro de diálogo Action Settings permite verlo y editarlo como cualquier otra acción mientras se edita. Lo que un navegador no puede hacer es lo que hace PowerPoint cuando la acción se activa durante una presentación: lanzar un ejecutable local. No existe ninguna API de la plataforma web para ello, por diseño (una página que pudiera lanzar programas locales arbitrarios sería un agujero de seguridad crítico).

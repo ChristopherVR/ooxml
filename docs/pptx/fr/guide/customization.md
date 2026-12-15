@@ -1013,6 +1013,8 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `tableLayout.arrange`               | Organiser                          |
 | `chartDesign.chartLayouts`          | Dispositions du graphique          |
 | `chartDesign.chartStyles`           | Styles de graphique                |
+| `chartDesign.data`                  | Données                            |
+| `chartDesign.type`                  | Type                               |
 | `chartFormat.currentSelection`      | Sélection active                   |
 | `smartArtDesign.createGraphic`      | Créer un graphique                 |
 | `smartArtDesign.layouts`            | Dispositions                       |
@@ -1305,9 +1307,13 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `tableLayout.alignment.cellMargins`               | Marges de cellule                                                                          |
 | `tableLayout.tableSize.size`                      | Taille du tableau                                                                          |
 | `tableLayout.arrange.arrange`                     | Organiser                                                                                  |
+| `chartDesign.chartLayouts.addChartElement`        | Ajouter un élément de graphique                                                            |
 | `chartDesign.chartLayouts.quickLayout`            | Galerie Disposition rapide                                                                 |
 | `chartDesign.chartStyles.changeColors`            | Galerie Modifier les couleurs                                                              |
 | `chartDesign.chartStyles.gallery`                 | Galerie Styles de graphique                                                                |
+| `chartDesign.data.selectData`                     | Sélectionner des données                                                                   |
+| `chartDesign.data.editData`                       | Modifier les données                                                                       |
+| `chartDesign.type.changeChartType`                | Modifier le type de graphique                                                              |
 | `chartFormat.currentSelection.chartElements`      | Éléments de graphique                                                                      |
 | `chartFormat.currentSelection.formatSelection`    | Mise en forme de la sélection                                                              |
 | `chartFormat.currentSelection.resetToMatchStyle`  | Rétablir le style correspondant                                                            |

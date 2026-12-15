@@ -65,6 +65,51 @@ WordArt 字形轮廓的获取以及幻灯片图片导出时内联的网络字体
 
 未设置或省略某个字段时保留默认值，因此不设置 `limits` 的查看器行为与以前相同。超出限制的演示文稿会在该检查处停止加载，查看器显示加载错误界面，并给出注明限制和演示文稿实际值的本地化消息，例如“此演示文稿有 120 张幻灯片，超过此查看器允许的 100 张。”不是正有限数的值会被作为错误拒绝，而不是被忽略。这些限制适用于查看器打开的演示文稿（`content` / `source` 演示文稿以及 文件 > 打开），不适用于用户为“比较”或“重用幻灯片”选择的文件；更改从下一次加载起生效。不使用查看器时，可以将同一对象作为 `handler.load(buffer, { limits })` 传入（参见[加载选项](../core/loading.md#load-options)）。
 
+### 沙盒框架与观众窗口 {#sandboxed-audience-window}
+
+展示不受信任演示文稿的宿主，可以把查看器放进不带 `allow-same-origin` 的 `<iframe sandbox="allow-scripts allow-popups">` 中。此时框架具有不透明来源：没有 IndexedDB，也没有 `BroadcastChannel` 的对端，其地址可能是 `about:srcdoc` 或 `blob:` URL。演示者视图的“打开观众窗口”默认三者都要用到（它把演示文稿存入 IndexedDB，通过 `BroadcastChannel` 让观众端保持同步，并在页面自身的地址打开观众窗口），因此在这样的框架中无法独立工作。交接失败时，查看器会关闭空白的观众窗口，并通过错误回调（`onError`、`@error`、`(error)`、`onerror`）报告“观众窗口无法接收演示文稿，因此已关闭。”；它绝不会静默失败。
+
+所有绑定（React、Vue、Angular、Svelte 和原生 JavaScript）都提供 `presenterSession` 选项，让宿主自行完成交接。省略的钩子保持默认行为。
+
+| 钩子                                   | 端     | 取代的内容                                                                                                                                                                      |
+| -------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audienceUrl(sessionId)`               | 演示者 | 观众窗口打开的页面（即本页面的地址）。必须是不含凭据的 HTTP(S)；查看器会追加 `#pptx-audience&nonce=<sessionId>`。                                                               |
+| `storeDeck(sessionId, bytes, context)` | 演示者 | IndexedDB 存储。`context.audienceWindow` 是 `window.open()` 返回的 `Window`，此时仍是空白：应在观众页面加载后再响应其请求，而不是立即发送演示文稿。                             |
+| `loadDeck(sessionId)`                  | 观众   | 读回演示文稿。没有自带演示文稿的观众查看器会在挂载时调用它一次（原生 JavaScript 查看器即使没有该钩子也会读取 IndexedDB 副本；框架绑定与以往一样，把默认的观众端加载留给宿主）。 |
+| `channel`                              | 双方   | 用于快照（幻灯片、指针、黑屏、墨迹、字幕）的 `BroadcastChannel`。由宿主持有：查看器只订阅和取消订阅，从不关闭它。改用 `createChannel()` 则每个会话打开一个，由查看器关闭。      |
+| `clearDeck(sessionId)`                 | 双方   | 会话结束时清除已存储的演示文稿。请使其幂等。                                                                                                                                    |
+
+向演示者的查看器和观众页面的查看器传入同一个选项。在 React、Vue、Angular 和 Svelte 中，该选项在查看器挂载时读取（Vue：幻灯片放映组件）；Angular 的观众端在首次渲染并设置好输入之后才连接。
+
+**请把交接视为私密数据传输。** 它包含整个演示文稿和演讲者备注，快照还可能携带字幕和墨迹。
+查看器不会选择网络传输方式；在共享这些数据之前，由宿主负责验证接收方。会话 ID 用于关联消息，
+并不能认证接收方。
+
+- **对非不透明的接收方使用 `window.postMessage` 时：** 配置预期的来源，包括协议、主机和端口。
+  发送私密数据时使用这一确切的 `targetOrigin`。接收时，验证发送方预期的 `event.origin` 和
+  `event.source`，再检查会话 ID 和消息结构，然后才接受。窗口引用标识的是窗口，而不是当前
+  加载在其中的文档。
+  参见 [MDN 关于发送窗口消息的指南](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns)。
+- **当参与方是不透明来源时：** 字符串 `"null"` 并不标识可信来源。不要在使用通配符的窗口消息中传递
+  演示文稿字节或快照。应先由可信宿主为双方建立私密且经过验证的通道，再传输数据，例如通过现有的
+  已认证宿主桥接为每个会话提供一个端口。如果宿主无法验证交接，就应拒绝，而不是改用通配符重试。
+
+在两端都把宿主已验证的传输接入查看器：
+
+```ts
+// Host-provided PptxPresenterSessionOptions for the presenter and audience roles.
+createPptxViewer(frameRoot, { source, presenterSession: presenterOptions });
+createPptxViewer(audienceRoot, { presenterSession: audienceOptions });
+```
+
+演示项目的 `?hostAudience=1` 模式（`demos/pptx/shared/demo-presenter-session.ts`）只展示非不透明的情形：
+两个窗口都是演示自己的页面，因此它把每条消息都发送到该页面的来源，并且只接受来自该来源中预期窗口的消息。
+它不是不透明框架的参考模式。
+
+框架仍需要 `allow-popups` 才能打开观众窗口。该选项不会改变任何沙盒标志；即使弹出窗口的地址是 HTTP(S)，
+它也可能继承框架的限制并具有不透明来源。不要仅为让此功能运行而放宽沙盒。会话结束或已验证的交接失败时，
+请丢弃已存储的演示文稿，并拆除宿主持有的监听器或端口。查看器共享哪些内容，参见[隐私](../../../../PRIVACY.md)。
+
 ### 运行程序动作（`ppaction://program`） {#run-program-actions-ppaction-program}
 
 PowerPoint 的“运行程序”动作设置可以解析，并在加载和保存过程中完整保留原始程序路径或命令。编辑时，也可以像其他动作一样在“动作设置”对话框中查看和修改。浏览器无法执行的是桌面 PowerPoint 在放映时所做的事：启动本地可执行程序。Web 平台出于安全设计，没有提供让网页启动任意本地程序的 API。

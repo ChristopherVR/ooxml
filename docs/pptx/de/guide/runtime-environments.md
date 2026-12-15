@@ -67,6 +67,62 @@ Ein Host, der Präsentationen öffnet, denen er nicht vertraut (Uploads von Öff
 
 Ist ein Wert nicht gesetzt oder ein Feld weggelassen, bleibt der Standard erhalten. Ein Viewer ohne `limits` verhält sich daher wie bisher. Eine Präsentation, die über einer Grenze liegt, hält an dieser Prüfung an, und der Viewer zeigt seine Fehlerseite mit einer lokalisierten Meldung, die die Grenze und den Wert der Präsentation nennt, zum Beispiel "Diese Präsentation hat 120 Folien, mehr als die 100, die dieser Viewer akzeptiert." Ein Wert, der keine positive endliche Zahl ist, wird als Fehler zurückgewiesen und nicht ignoriert. Die Grenzen gelten für die Präsentation, die der Viewer öffnet (die Präsentation `content` / `source` und Datei > Öffnen), nicht für eine Datei, die der Benutzer für Vergleich oder Folien wiederverwenden auswählt. Eine Änderung wirkt ab dem nächsten Laden. Ohne den Viewer übergeben Sie dasselbe Objekt als `handler.load(buffer, { limits })` (siehe [Ladeoptionen](/core/loading#load-options)).
 
+### Sandbox-Frames und das Zielgruppenfenster {#sandboxed-audience-window}
+
+Ein Host, der nicht vertrauenswürdige Präsentationen zeigt, kann den Viewer in ein `<iframe sandbox="allow-scripts allow-popups">` ohne `allow-same-origin` setzen. Der Frame hat dann einen opaken Origin: Er hat kein IndexedDB und keinen `BroadcastChannel`-Partner, und seine Adresse kann `about:srcdoc` oder eine `blob:`-URL sein. Das Öffnen des Zielgruppenfensters in der Referentenansicht nutzt standardmäßig alle drei (es legt die Präsentation in IndexedDB ab, hält das Publikum über einen `BroadcastChannel` synchron und öffnet das Zielgruppenfenster unter der eigenen Adresse der Seite), sodass es in einem solchen Frame nicht von allein funktionieren kann. Schlägt die Übergabe fehl, schließt der Viewer das leere Zielgruppenfenster und meldet es über seinen Fehler-Callback (`onError`, `@error`, `(error)`, `onerror`) mit "Das Zielgruppenfenster konnte die Präsentation nicht empfangen und wurde geschlossen."; es schlägt nie stillschweigend fehl.
+
+Die Option `presenterSession`, die in jedem Binding verfügbar ist (React, Vue, Angular, Svelte und Vanilla), lässt den Host die Übergabe selbst übernehmen. Jeder weggelassene Hook behält sein Standardverhalten.
+
+| Hook                                   | Seite      | Ersetzt                                                                                                                                                                                                                                                                                |
+| -------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audienceUrl(sessionId)`               | Referent   | Die Seite, die das Zielgruppenfenster öffnet (die Adresse dieser Seite). Muss HTTP(S) ohne Zugangsdaten sein; der Viewer hängt `#pptx-audience&nonce=<sessionId>` an.                                                                                                                  |
+| `storeDeck(sessionId, bytes, context)` | Referent   | Den IndexedDB-Speicher. `context.audienceWindow` ist das von `window.open()` zurückgegebene `Window`, noch leer: Beantworten Sie die Anfrage der Zielgruppenseite, sobald sie geladen ist, statt die Präsentation sofort zu senden.                                                    |
+| `loadDeck(sessionId)`                  | Zielgruppe | Das Zurücklesen der Präsentation. Ein Zielgruppen-Viewer ohne eigene Präsentation ruft ihn einmal beim Einhängen auf (der Vanilla-Viewer liest die IndexedDB-Kopie auch ohne den Hook; die Framework-Bindings überlassen das standardmäßige Laden der Zielgruppe wie bisher dem Host). |
+| `channel`                              | beide      | Den `BroadcastChannel` für Snapshots (Folie, Zeiger, Abdunkeln, Tinte, Untertitel). Der Host besitzt ihn: Der Viewer abonniert und kündigt, schließt ihn aber nie. `createChannel()` öffnet stattdessen pro Sitzung einen, den der Viewer schließt.                                    |
+| `clearDeck(sessionId)`                 | beide      | Das Verwerfen der gespeicherten Präsentation am Sitzungsende. Machen Sie es idempotent.                                                                                                                                                                                                |
+
+Übergeben Sie dieselbe Option an den Viewer des Referenten und an den Viewer der Zielgruppenseite. In React, Vue, Angular und Svelte wird die Option beim Einhängen des Viewers gelesen (Vue: die Bildschirmpräsentation); die Angular-Zielgruppe verbindet sich nach ihrem ersten Rendern, sobald ihre Eingaben gesetzt sind.
+
+**Behandeln Sie die Übergabe als private Datenübertragung.** Sie umfasst die gesamte Präsentation
+und die Referentennotizen. Snapshots können außerdem Untertitel und Tinte enthalten. Der Viewer
+wählt keinen Netzwerktransport; der Host ist dafür verantwortlich, den Empfänger zu überprüfen,
+bevor er diese Daten weitergibt. Die Sitzungs-ID ordnet Nachrichten zu; sie authentifiziert keinen
+Empfänger.
+
+- **Bei `window.postMessage` mit einem nicht opaken Empfänger:** Konfigurieren Sie den erwarteten
+  Origin einschließlich Schema, Host und Port. Verwenden Sie genau dieses `targetOrigin`, wenn Sie
+  private Daten senden. Prüfen Sie beim Empfang den erwarteten `event.origin` und `event.source`
+  des Absenders und kontrollieren Sie Sitzungs-ID und Nachrichtenform, bevor Sie die Nachricht
+  akzeptieren. Ein Fensterverweis identifiziert das Fenster, nicht das Dokument, das dort gerade
+  geladen ist.
+  Siehe [MDN-Hinweise zum Senden von Fensternachrichten](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns).
+- **Bei einem opaken Teilnehmer:** Die Zeichenfolge `"null"` bezeichnet keinen vertrauenswürdigen
+  Origin. Übergeben Sie weder Präsentationsbytes noch Snapshots in Fensternachrichten mit
+  Platzhalter. Lassen Sie den vertrauenswürdigen Host vor der Datenübertragung einen privaten,
+  überprüften Kanal für die beiden Teilnehmer einrichten, zum Beispiel indem er über eine
+  vorhandene authentifizierte Host-Brücke einen Port pro Sitzung bereitstellt. Kann der Host die
+  Übergabe nicht überprüfen, lehnen Sie sie ab, statt es mit einem Platzhalter erneut zu versuchen.
+
+Binden Sie den überprüften Transport des Hosts auf beiden Seiten in den Viewer ein:
+
+```ts
+// Host-provided PptxPresenterSessionOptions for the presenter and audience roles.
+createPptxViewer(frameRoot, { source, presenterSession: presenterOptions });
+createPptxViewer(audienceRoot, { presenterSession: audienceOptions });
+```
+
+Der Modus `?hostAudience=1` der Demos (`demos/pptx/shared/demo-presenter-session.ts`) zeigt nur
+den nicht opaken Fall: Beide Fenster sind die eigene Seite der Demo, daher sendet er jede Nachricht
+an den Origin dieser Seite und akzeptiert eine nur vom erwarteten Fenster dieses Origins. Er ist
+kein Muster für einen opaken Frame.
+
+Der Frame benötigt weiterhin `allow-popups`, um ein Zielgruppenfenster zu öffnen. Die Option ändert
+keine Sandbox-Flags; das Popup kann die Einschränkungen des Frames erben und einen opaken Origin
+haben, auch wenn seine Adresse HTTP(S) ist. Lockern Sie die Sandbox nicht allein, damit diese
+Funktion funktioniert. Verwerfen Sie die gespeicherte Präsentation und bauen Sie hostseitige
+Listener oder Ports ab, wenn eine Sitzung endet oder die überprüfte Übergabe fehlschlägt. Siehe
+[Datenschutz](../../../../PRIVACY.md), was der Viewer teilt.
+
 ### Programmaktionen ausführen (`ppaction://program`) {#run-program-actions-ppaction-program}
 
 Die Einstellung "Programm ausführen" der PowerPoint-Aktion wird verlustfrei geparst und wieder geschrieben: Der angegebene Programmpfad bzw. Befehl bleibt beim Laden und Speichern unverändert erhalten. Der Dialog "Aktionseinstellungen" erlaubt es, sie beim Bearbeiten wie jede andere Aktion anzuzeigen und zu ändern. Was ein Browser nicht kann, ist das, was PowerPoint selbst tut, wenn die Aktion während einer Präsentation ausgelöst wird: ein lokales Programm starten. Dafür gibt es bewusst keine Web-Plattform-API (eine Seite, die beliebige lokale Programme starten könnte, wäre ein schweres Sicherheitsloch).

@@ -67,6 +67,61 @@ Un hôte qui ouvre des présentations qu'il ne juge pas fiables (envois publics,
 
 Si l'option est absente ou si un champ est omis, la valeur par défaut est conservée : une visionneuse sans `limits` se comporte comme auparavant. Une présentation qui dépasse une limite cesse de se charger à cette vérification, et la visionneuse affiche son écran d'erreur de chargement avec un message localisé qui nomme la limite et la valeur de la présentation, par exemple « Cette présentation compte 120 diapositives, au-delà des 100 acceptées par cette visionneuse. » Une valeur qui n'est pas un nombre positif fini est rejetée comme erreur au lieu d'être ignorée. Les limites s'appliquent à la présentation ouverte par la visionneuse (les `content` / `source` et Fichier > Ouvrir), et non à un fichier que l'utilisateur choisit pour la Comparaison ou la Réutilisation de diapositives ; un changement prend effet au chargement suivant. Sans la visionneuse, passez le même objet sous la forme `handler.load(buffer, { limits })` (voir [Options de chargement](/core/loading#load-options)).
 
+### Cadres en bac à sable et fenêtre du public {#sandboxed-audience-window}
+
+Un hôte qui affiche des présentations non fiables peut placer la visionneuse dans un `<iframe sandbox="allow-scripts allow-popups">` sans `allow-same-origin`. Le cadre a alors une origine opaque : il n'a ni IndexedDB ni interlocuteur `BroadcastChannel`, et son adresse peut être `about:srcdoc` ou une URL `blob:`. La commande Ouvrir la fenêtre du public de la Vue Présentateur utilise les trois par défaut (elle stocke la présentation dans IndexedDB, synchronise le public via un `BroadcastChannel` et ouvre la fenêtre du public à l'adresse même de la page), si bien que dans un tel cadre elle ne peut pas fonctionner seule. Lorsque le transfert échoue, la visionneuse ferme la fenêtre du public vide et le signale par son rappel d'erreur (`onError`, `@error`, `(error)`, `onerror`) avec « La fenêtre du public n'a pas pu recevoir la présentation ; elle a été fermée. » ; elle n'échoue jamais en silence.
+
+L'option `presenterSession`, disponible dans tous les bindings (React, Vue, Angular, Svelte et vanilla), permet à l'hôte de prendre en charge lui-même le transfert. Chaque hook omis conserve son comportement par défaut.
+
+| Hook                                   | Côté         | Remplace                                                                                                                                                                                                                                                                                 |
+| -------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audienceUrl(sessionId)`               | présentateur | La page qu'ouvre la fenêtre du public (l'adresse de cette page). Doit être en HTTP(S) sans identifiants ; la visionneuse ajoute `#pptx-audience&nonce=<sessionId>`.                                                                                                                      |
+| `storeDeck(sessionId, bytes, context)` | présentateur | Le stockage IndexedDB. `context.audienceWindow` est le `Window` renvoyé par `window.open()`, encore vide : répondez à la demande de la page du public une fois chargée plutôt que d'envoyer la présentation immédiatement.                                                               |
+| `loadDeck(sessionId)`                  | public       | La relecture de la présentation. Une visionneuse du public sans présentation propre l'appelle une fois au montage (la visionneuse vanilla lit aussi la copie IndexedDB sans le hook ; les bindings de framework laissent à l'hôte le chargement par défaut du public, comme auparavant). |
+| `channel`                              | les deux     | Le `BroadcastChannel` des instantanés (diapositive, pointeur, écran noir, encre, sous-titres). L'hôte en est propriétaire : la visionneuse s'y abonne et s'en désabonne, mais ne le ferme jamais. `createChannel()` en ouvre à la place un par session, que la visionneuse ferme.        |
+| `clearDeck(sessionId)`                 | les deux     | La suppression de la présentation stockée à la fin de la session. Rendez-la idempotente.                                                                                                                                                                                                 |
+
+Transmettez la même option à la visionneuse du présentateur et à celle de la page du public. Dans React, Vue, Angular et Svelte, l'option est lue au montage de la visionneuse (Vue : le diaporama) ; le public Angular se connecte après son premier rendu, une fois ses entrées définies.
+
+**Traitez le transfert comme un transfert de données privé.** Il comprend toute la présentation et
+les notes du présentateur. Les instantanés peuvent aussi contenir des sous-titres et de l'encre.
+La visionneuse ne choisit pas de transport réseau ; l'hôte doit vérifier le destinataire avant de
+partager ces données. L'identifiant de session sert à corréler les messages ; il n'authentifie
+pas un destinataire.
+
+- **Avec `window.postMessage` et un destinataire non opaque :** configurez l'origine attendue, avec
+  son schéma, son hôte et son port. Utilisez exactement ce `targetOrigin` pour envoyer des données
+  privées. À la réception, vérifiez l'`event.origin` et l'`event.source` attendus de l'expéditeur,
+  puis contrôlez l'identifiant de session et la forme du message avant de l'accepter. Une référence
+  de fenêtre identifie la fenêtre, pas le document qui y est actuellement chargé.
+  Voir [les conseils de MDN pour l'envoi de messages entre fenêtres](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns).
+- **Lorsqu'un participant est opaque :** la chaîne `"null"` n'identifie pas une origine fiable.
+  Ne transmettez ni les octets de la présentation ni les instantanés dans des messages de fenêtre
+  avec joker. Faites établir par l'hôte de confiance un canal privé et vérifié entre les deux
+  participants avant tout transfert, par exemple en fournissant un port par session via un pont
+  d'hôte déjà authentifié. Si l'hôte ne peut pas vérifier le transfert, refusez-le au lieu de
+  réessayer avec un joker.
+
+Branchez le transport vérifié de l'hôte dans la visionneuse des deux côtés :
+
+```ts
+// Host-provided PptxPresenterSessionOptions for the presenter and audience roles.
+createPptxViewer(frameRoot, { source, presenterSession: presenterOptions });
+createPptxViewer(audienceRoot, { presenterSession: audienceOptions });
+```
+
+Le mode `?hostAudience=1` des démonstrations (`demos/pptx/shared/demo-presenter-session.ts`) ne
+montre que le cas non opaque : les deux fenêtres sont la page même de la démonstration, qui envoie
+donc chaque message à l'origine de cette page et n'en accepte un que de la fenêtre attendue à cette
+origine. Ce n'est pas un modèle pour un cadre opaque.
+
+Le cadre a toujours besoin de `allow-popups` pour ouvrir une fenêtre du public. L'option ne modifie
+aucun indicateur du bac à sable ; la fenêtre contextuelle peut hériter des restrictions du cadre
+et avoir une origine opaque même si son adresse est en HTTP(S). Ne relâchez pas le bac à sable
+uniquement pour faire fonctionner cette fonctionnalité. Supprimez la présentation stockée et
+démontez les écouteurs ou ports gérés par l'hôte lorsqu'une session se termine ou que le transfert
+vérifié échoue. Voir [Confidentialité](../../../../PRIVACY.md) pour ce que la visionneuse partage.
+
 ### Exécuter des actions de programme (`ppaction://program`) {#run-program-actions-ppaction-program}
 
 L'action « Exécuter un programme » de PowerPoint est analysée et réécrite sans perte (le chemin ou la commande de programme saisi survit au chargement et à l'enregistrement sans modification), et la boîte de dialogue Paramètres de l'action permet de la consulter et de la modifier comme toute autre action pendant l'édition. Ce qu'un navigateur ne peut pas faire, c'est ce que PowerPoint fait lui-même lorsque l'action se déclenche pendant un diaporama : lancer un exécutable local. Aucune API de plateforme web n'existe pour cela, par conception (une page capable de lancer des programmes locaux arbitraires serait une faille de sécurité critique).

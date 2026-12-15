@@ -811,6 +811,8 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `tableLayout.arrange`               | Organizar                             |
 | `chartDesign.chartLayouts`          | Diseños de gráfico                    |
 | `chartDesign.chartStyles`           | Estilos de gráfico                    |
+| `chartDesign.data`                  | Datos                                 |
+| `chartDesign.type`                  | Tipo                                  |
 | `chartFormat.currentSelection`      | Selección actual                      |
 | `smartArtDesign.createGraphic`      | Crear gráfico                         |
 | `smartArtDesign.layouts`            | Diseños                               |
@@ -1103,9 +1105,13 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `tableLayout.alignment.cellMargins`               | Márgenes de celda                                                                 |
 | `tableLayout.tableSize.size`                      | Tamaño de tabla                                                                   |
 | `tableLayout.arrange.arrange`                     | Organizar                                                                         |
+| `chartDesign.chartLayouts.addChartElement`        | Agregar elemento de gráfico                                                       |
 | `chartDesign.chartLayouts.quickLayout`            | Galería de Diseño rápido                                                          |
 | `chartDesign.chartStyles.changeColors`            | Galería de Cambiar colores                                                        |
 | `chartDesign.chartStyles.gallery`                 | Galería de Estilos de gráfico                                                     |
+| `chartDesign.data.selectData`                     | Seleccionar datos                                                                 |
+| `chartDesign.data.editData`                       | Editar datos                                                                      |
+| `chartDesign.type.changeChartType`                | Cambiar tipo de gráfico                                                           |
 | `chartFormat.currentSelection.chartElements`      | Elementos de gráfico                                                              |
 | `chartFormat.currentSelection.formatSelection`    | Aplicar formato a la selección                                                    |
 | `chartFormat.currentSelection.resetToMatchStyle`  | Restablecer para hacer coincidir el estilo                                        |
