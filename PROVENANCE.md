@@ -1,5 +1,12 @@
 # Provenance
 
+## Compound DrawingML lines
+
+`src/core/drawingml/compound-line.ts` and its tests extract the stroke widths and offsets from
+`src/ui/src/pptx/render/connector-style.ts` and its tests in `ChristopherVR/ooxml` at `22bd6c9d2c`.
+PowerPoint connectors and Excel picture frames now share the measured bands.
+The lookup also treats unknown tokens matching inherited object keys as single lines.
+
 ## PowerPoint WordArt in SVG
 
 `src/core/drawingml/text-warp/glyph-slicing.ts` and its tests come from

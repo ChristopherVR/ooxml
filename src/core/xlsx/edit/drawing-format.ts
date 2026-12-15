@@ -127,10 +127,8 @@ function frameFormat(
 	}
 }
 
-function updateFrameEffects(
-	model: Pick<ImageObject, 'effectDag' | 'shadow' | 'hasExplicitEffects'>,
-	format: DrawingFrameFormat,
-): void {
+/** Keep frame effects separate from the colour adjustments on a picture's blip. */
+function updateFrameEffects(model: ShapeNode | ImageObject, format: DrawingFrameFormat): void {
 	if (format.effects !== undefined) {
 		delete model.effectDag;
 		const outer = format.effects?.effects.find((effect) => effect.kind === 'outerShadow');
@@ -144,11 +142,7 @@ function updateFrameEffects(
 		if (format.shadow) model.shadow = format.shadow;
 		else delete model.shadow;
 	}
-}
-
-/** Keeps a shape's painted effect list in step with an effects or shadow edit. */
-function updateShapeEffectView(shape: ShapeNode, format: DrawingFrameFormat): void {
-	let effects = shape.effects ?? [];
+	let effects = (model.kind === 'image' ? model.frameEffects : model.effects) ?? [];
 	if (format.effects !== undefined)
 		effects = (format.effects?.effects ?? []).flatMap((effect) => {
 			if (effect.kind === 'unsupported') return [];
@@ -163,9 +157,12 @@ function updateShapeEffectView(shape: ShapeNode, format: DrawingFrameFormat): vo
 		effects = effects.filter((item) => item.kind !== kind);
 		if (effect) effects.push(effect);
 	}
-	if (format.effectSlots) shape.hasExplicitEffects = true;
-	if (effects.length) shape.effects = effects;
-	else delete shape.effects;
+	if (format.effectSlots) model.hasExplicitEffects = true;
+	if (model.kind === 'image') {
+		if (effects.length) model.frameEffects = effects;
+		else delete model.frameEffects;
+	} else if (effects.length) model.effects = effects;
+	else delete model.effects;
 }
 
 function applyImageFormat(image: ImageObject, format: DrawingFrameFormat): void {
@@ -300,10 +297,7 @@ export function formatDrawing(
 		if (format?.fill) shape.fill = format.fill;
 		else if (format?.fill === null) delete shape.fill;
 		if (format?.style) shape.style = format.style;
-		if (format) {
-			updateFrameEffects(shape, format);
-			updateShapeEffectView(shape, format);
-		}
+		if (format) updateFrameEffects(shape, format);
 		return true;
 	});
 }

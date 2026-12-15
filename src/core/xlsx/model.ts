@@ -693,6 +693,8 @@ export interface ImageObject {
 	crop?: import('../drawingml/picture-crop').DrawingPictureCrop;
 	layout?: import('../drawingml/picture-layout').DrawingPictureLayout;
 	effects?: import('../drawingml/picture-effects').DrawingPictureEffect[];
+	/** Effects of the frame (`spPr`), independent of the image adjustments on the blip. */
+	frameEffects?: import('../drawingml/effect-model').DrawingEffect[];
 	line?: import('../drawingml/types').DrawingLine;
 	shadow?: import('../drawingml/effect-model').DrawingOuterShadow;
 	/** The picture's `a:scene3d` (camera and light rig) and `a:sp3d` (bevel, depth, material), for

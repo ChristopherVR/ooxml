@@ -34,8 +34,11 @@ export function paintShapeEffects(
 	scale: number,
 	theme: ThemePalette | undefined,
 	defs: string[],
+	includeOuterShadow = false,
 ): string {
-	const filtered = effects.filter((effect) => FILTERED.has(effect.kind));
+	const filtered = effects.filter(
+		(effect) => FILTERED.has(effect.kind) || (includeOuterShadow && effect.kind === 'outerShadow'),
+	);
 	const reflection = effects.find(
 		(effect): effect is DrawingReflection => effect.kind === 'reflection',
 	);

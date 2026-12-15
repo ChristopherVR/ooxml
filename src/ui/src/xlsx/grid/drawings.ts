@@ -1,5 +1,4 @@
 import { needsPicturePixels } from '../../picture-pixels';
-import { pictureSvg } from '../../picture-view';
 import { parseSvgPreview } from '../../ribbon/safe-svg';
 import { drawingHidden } from 'ooxml-core/xlsx/ui';
 import { selectedDrawings, selectDrawing } from '../drawing-selection';
@@ -44,7 +43,12 @@ import { loadChartPainter, loadedChartPainter, type ChartPainter } from './chart
 import { selectionOfPeriods } from 'ooxml-core/xlsx';
 import { applyDragDelta, applyResize, type ResizeHandleId } from 'ooxml-core/geometry';
 import { trackPointerGesture } from '../../pointer-gesture';
-import { paintPictureFrame } from './picture-frame';
+import {
+	paintPictureFrame,
+	pictureArt,
+	pictureNeedsStyleSvg,
+	pictureStyleMarkup,
+} from './picture-frame';
 import { paintInk } from './ink';
 import { paintPivotChartButtons } from './pivot-chart-buttons';
 
@@ -275,7 +279,11 @@ export class DrawingLayer {
 	}
 
 	#paint(node: HTMLElement, drawing: DrawingObject, box: Box): void {
-		if (drawingNeedsGeometry(drawing)) this.#awaitGeometry();
+		if (
+			drawingNeedsGeometry(drawing) ||
+			(drawing.kind === 'image' && pictureNeedsStyleSvg(drawing))
+		)
+			this.#awaitGeometry();
 		const view = this.#view;
 		const doc = view.doc;
 		node.replaceChildren();
@@ -297,29 +305,15 @@ export class DrawingLayer {
 				: node;
 		if (
 			drawing.kind === 'image' &&
-			(needsPicturePixels(drawing.effects ?? []) ||
+			(surface.hasAttribute('data-picture-art') ||
+				needsPicturePixels(drawing.effects ?? []) ||
 				drawing.layout?.tile ||
 				Object.values(drawing.layout?.fillRect ?? {}).some((value) => value !== 0))
 		) {
 			const url =
 				(drawing.svgPartName && this.#url(drawing.svgPartName, 'image/svg+xml')) ||
 				this.#url(drawing.partName, drawing.contentType);
-			if (url) {
-				const svg = pictureSvg(
-					doc,
-					{
-						kind: 'picture',
-						...(drawing.crop ? { crop: drawing.crop } : {}),
-						...(drawing.effects ? { effects: drawing.effects } : {}),
-						...(drawing.layout ? { layout: drawing.layout } : {}),
-					},
-					url,
-					box.w,
-					box.h,
-				);
-				svg.setAttribute('aria-hidden', 'true');
-				surface.append(svg);
-			}
+			if (url) surface.append(pictureArt(doc, drawing, url, box));
 			node.setAttribute('role', 'img');
 			node.setAttribute('aria-label', alt);
 		} else if (drawing.kind === 'image') {
@@ -388,15 +382,21 @@ export class DrawingLayer {
 		} else if (drawing.kind === 'ink') {
 			paintInk(view, node, drawing, box);
 		} else if (drawing.kind === 'unsupported' && drawing.shape) {
+			const pictures: SVGSVGElement[] = [];
 			paintShape(
 				view,
 				node,
 				drawing.shape,
 				box,
 				`xs${view.sheetIndex()}_${node.dataset.index}_`,
-				(member, at) => this.#memberSvg(member, at),
+				(member, at) => this.#memberSvg(member, at, pictures),
 				(partName, contentType) => this.#fillPicture(partName, contentType),
 			);
+			if (pictures.length)
+				node.querySelectorAll('[data-picture-art]').forEach((slot, i) => {
+					const picture = pictures[i];
+					if (picture) slot.append(picture);
+				});
 		} else if (drawing.chartEx) {
 			// An extended chart (waterfall, histogram) the core painter draws; the frame is read-only.
 			this.#paintChart(node, drawing.chartEx, box);
@@ -465,13 +465,26 @@ export class DrawingLayer {
 	#memberSvg(
 		node: ShapeNode,
 		at: { x: number; y: number; w: number; h: number },
+		pictures: SVGSVGElement[],
 	): string | undefined {
 		const member = node.member;
 		const w = Math.max(1, at.w);
 		const h = Math.max(1, at.h);
 		if (member?.kind === 'image') {
-			const url = this.#url(member.partName, member.contentType);
+			const url =
+				(member.svgPartName && this.#url(member.svgPartName, 'image/svg+xml')) ||
+				this.#url(member.partName, member.contentType);
 			if (!url) return '';
+			const style = pictureStyleMarkup(
+				member,
+				{ w, h },
+				this.#view.zoom() / 100,
+				this.#view.workbook()?.theme,
+			);
+			if (style) {
+				pictures.push(pictureArt(this.#view.doc, member, url, { w, h }));
+				return `<g transform="translate(${at.x} ${at.y})">${style}</g>`;
+			}
 			const rect = imageRectFromCrop(
 				{ x: 0, y: 0, width: w, height: h },
 				{ cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0, ...member.crop },

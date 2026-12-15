@@ -2,10 +2,6 @@ import { parseDrawingEffects } from '../../drawingml/drawing-effects';
 import type { DrawingEffect, DrawingOuterShadow } from '../../drawingml/effect-model';
 import { NS, first, type XmlElement } from '../../xml/index';
 
-export function readDrawingShadow(props: XmlElement | undefined): DrawingOuterShadow | undefined {
-	return readDrawingEffectView(props)?.shadow;
-}
-
 /** Effects a painter draws, without their source XML (the drawing XML is kept verbatim). */
 const PAINTED = new Set(['outerShadow', 'innerShadow', 'glow', 'softEdge', 'reflection']);
 

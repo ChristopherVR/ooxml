@@ -229,8 +229,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       PowerPoint's shared camera and bevel lighting (`src/ui/src/xlsx/grid/picture-3d.ts`, loaded
       on first use). Approximate: one flat projected face, no extrusion sides or contour, no
       perspective-origin correction, and a picture also rotated in 2-D is turned after the camera.
-- [ ] **P1** Excel draws Picture Style inner shadows, reflections, soft edges and compound
-      borders flat in the worksheet (they are saved).
+- [x] **P1** Excel draws Picture Style inner shadows, fading reflections, soft edges and
+      compound borders on worksheet pictures, including grouped pictures. Checked against
+      an Excel 16 export. Chromium pixel tests cover all six bindings in
+      `e2e/xlsx/picture-styles.spec.ts`. The 28 styles round-trip in
+      `src/core/xlsx/edit/drawing-styles.test.ts`.
 - [ ] **P1** Picture Format and Shape Format contextual tabs are partial in Word Picture Format (Wrap Text, Crop and Format only; Arrange is shared with Shape Format)
       and in PowerPoint Shape Format (Arrange, single-shape Height/Width and the Alt Text pane launcher are done; multi-selection resize is open).
 - [x] **P1** Shared chart Format pane analysis: several trendlines per series (a section each, Add

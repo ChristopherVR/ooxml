@@ -16,7 +16,7 @@ import type { Relationship } from '../../opc/index';
 import { xlsxChartKit } from '../chart-engine';
 import type { SourceIndex } from './package';
 import { embeddedPicture, type EmbeddedObjectDeclarations } from './local-object';
-import { readDrawingShadow } from './drawing-format';
+import { readDrawingEffectView } from './drawing-format';
 import { att, boolAttr } from './xml-util';
 
 const xdr = (parent: ParentNode | null | undefined, local: string) => first(parent, local, NS.xdr);
@@ -69,9 +69,10 @@ export function readPictureFrame(
 		image.svgPartName = svgPart;
 	const properties = xdr(content, 'spPr');
 	const line = parseDrawingLine(first(properties, 'ln', NS.a));
-	const shadow = readDrawingShadow(properties);
+	const effects = readDrawingEffectView(properties);
 	if (line) image.line = line;
-	if (shadow) image.shadow = shadow;
+	if (effects?.shadow) image.shadow = effects.shadow;
+	if (effects?.effects.length) image.frameEffects = effects.effects;
 	const scene3d = first(properties, 'scene3d', NS.a);
 	const shape3d = first(properties, 'sp3d', NS.a);
 	if (scene3d) image.scene3d = readScene3DValues(scene3d, DOM_3D_READER);

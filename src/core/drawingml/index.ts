@@ -3,6 +3,7 @@
 // theme model. `diagram`, `chart`, `docx` and `xlsx` build on it; nothing here knows about slides,
 // documents, sheets or diagrams.
 export * from './types';
+export * from './compound-line';
 export {
 	attributeReader,
 	booleanAttribute,

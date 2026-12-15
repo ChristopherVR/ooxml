@@ -1,13 +1,70 @@
 import { resolveDrawingOuterShadow } from 'ooxml-core/drawingml';
 import {
 	drawingSchemeColors,
+	currentXlsxShapePaintKit,
 	pictureFramePath,
 	shapeShadow,
 	shapeStroke,
 	type ImageObject,
 	type ThemePalette,
 } from 'ooxml-core/xlsx';
-import { h } from './dom';
+import { h, svgNode } from './dom';
+import { pictureSvg } from '../../picture-view';
+
+let serial = 0;
+
+/** An authored empty effect list overrides the theme. Ordinary pictures stay on
+ * the lightweight image path, without downloading the SVG paint engine. */
+export function pictureNeedsStyleSvg(picture: ImageObject): boolean {
+	return !!(
+		picture.frameEffects?.some((effect) => effect.kind !== 'outerShadow') ||
+		(picture.line?.compound && picture.line.compound !== 'sng') ||
+		(!picture.line?.compound && picture.style?.line?.idx) ||
+		(!picture.hasExplicitEffects && picture.style?.effect?.idx)
+	);
+}
+
+export function pictureStyleMarkup(
+	picture: ImageObject,
+	box: { w: number; h: number },
+	scale: number,
+	theme: ThemePalette | undefined,
+): string | undefined {
+	if (!pictureNeedsStyleSvg(picture)) return undefined;
+	return currentXlsxShapePaintKit()?.pictureStyleSvg(
+		picture,
+		box,
+		scale,
+		theme,
+		`xpic${++serial}-`,
+	);
+}
+
+/** Keep the original paint node live for pixel effects and tile-size probes. */
+export function pictureArt(
+	doc: Document,
+	picture: ImageObject,
+	url: string,
+	box: { w: number; h: number },
+) {
+	const svg = pictureSvg(
+		doc,
+		{
+			kind: 'picture',
+			...(picture.crop ? { crop: picture.crop } : {}),
+			...(picture.effects ? { effects: picture.effects } : {}),
+			...(picture.layout ? { layout: picture.layout } : {}),
+		},
+		url,
+		box.w,
+		box.h,
+	);
+	svg.setAttribute('aria-hidden', 'true');
+	// Inside a group, percentages would refer to the whole group viewport.
+	svg.style.width = `${box.w}px`;
+	svg.style.height = `${box.h}px`;
+	return svg;
+}
 
 /** A clipped picture surface and its inherited or authored outer frame. */
 export function paintPictureFrame(
@@ -16,8 +73,17 @@ export function paintPictureFrame(
 	box: { w: number; h: number },
 	scale: number,
 	theme: ThemePalette | undefined,
-): HTMLElement {
+): HTMLElement | SVGElement {
 	const doc = node.ownerDocument;
+	const style = pictureStyleMarkup(picture, box, scale, theme);
+	if (style) {
+		const svg = svgNode(
+			doc,
+			`<svg width="${box.w}" height="${box.h}" style="overflow:visible" aria-hidden="true">${style}</svg>`,
+		);
+		node.append(svg);
+		return svg.querySelector<SVGElement>('[data-picture-art]')!;
+	}
 	const path = pictureFramePath(picture, box.w, box.h);
 	const surface = h(doc, 'div');
 	Object.assign(surface.style, { position: 'absolute', inset: '0', overflow: 'hidden' });

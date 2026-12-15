@@ -86,6 +86,8 @@ export interface ShapeStroke {
 	/** Width in pixels at the drawing scale. */
 	width: number;
 	dash?: string;
+	compound?: string;
+	alignment?: string;
 }
 
 /** The outline: its own `a:ln`, else the style's `lnRef` colour (index 0 means no line). */
@@ -115,6 +117,8 @@ export function shapeStroke(
 	return {
 		stroke,
 		width,
+		...(line.compound && { compound: line.compound }),
+		...(line.alignment && { alignment: line.alignment }),
 		...(dash ? { dash: capCompensatedDashArray(dash, width) } : {}),
 	};
 }
