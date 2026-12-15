@@ -15,6 +15,26 @@ import type { InsertChartGrouping, InsertChartKind } from '../render';
 import { createInsertDialogFrame, insertDialogText } from '../../dialog/insert-dialog-frame';
 import type { InsertDialogFrame, InsertDialogTranslate } from '../../dialog/insert-dialog-frame';
 
+/** Insert and Change Chart Type use the same labels and stacking choices. */
+export function configureChartPicker(
+	picker: OfficeUiChartPicker,
+	types: readonly { id: string; labelKey: string; label: string }[],
+	text: (key: string, fallback: string) => string,
+) {
+	picker.groupedTypes = [...GROUPED_INSERT_CHART_KINDS];
+	picker.types = types.map(({ id, labelKey, label }) => ({ id, label: text(labelKey, label) }));
+	picker.groupings = INSERT_CHART_GROUPINGS.map(({ id, labelKey, label }) => ({
+		id,
+		label: text(labelKey, label),
+	}));
+	picker.labels = {
+		chartType: text('pptx.ribbon.chartType', 'Chart type'),
+		grouping: text('pptx.chart.grouping', 'Grouping'),
+		title: text('pptx.chart.titlePlaceholder', 'Chart title'),
+		preview: text('pptx.insertChart.preview', 'Preview'),
+	};
+}
+
 /** What Insert hands the host: build the chart with `createDefaultChartElement(kind, _, rest)`. */
 export interface InsertChartDialogDetail {
 	kind: InsertChartKind;
@@ -121,7 +141,6 @@ export function definePptxInsertChartDialog(registry: CustomElementRegistry): vo
 			const picker = this.ownerDocument.createElement(
 				'office-ui-chart-picker',
 			) as OfficeUiChartPicker;
-			picker.groupedTypes = [...GROUPED_INSERT_CHART_KINDS];
 			const draw: OfficeChartPreview = (value, size, tile) =>
 				previewModule?.insertChartPreviewSvg(this.ownerDocument, value, size, tile, (key) =>
 					this.#text(key, key),
@@ -150,20 +169,9 @@ export function definePptxInsertChartDialog(registry: CustomElementRegistry): vo
 			if (!picker || !this.#frame) {
 				return;
 			}
-			picker.types = INSERT_CHART_TYPES.map((entry) => ({
-				id: entry.id,
-				label: this.#text(entry.labelKey, entry.label),
-			}));
-			picker.groupings = INSERT_CHART_GROUPINGS.map((entry) => ({
-				id: entry.id,
-				label: this.#text(entry.labelKey, entry.label),
-			}));
-			picker.labels = {
-				chartType: this.#text('pptx.ribbon.chartType', 'Chart type'),
-				grouping: this.#text('pptx.chart.grouping', 'Grouping'),
-				title: this.#text('pptx.chart.titlePlaceholder', 'Chart title'),
-				preview: this.#text('pptx.insertChart.preview', 'Preview'),
-			};
+			configureChartPicker(picker, INSERT_CHART_TYPES, (key, fallback) =>
+				this.#text(key, fallback),
+			);
 			this.#frame.sync(
 				this.#text('pptx.insertChart.title', 'Insert Chart'),
 				this.#text('pptx.smartart.close', 'Close'),

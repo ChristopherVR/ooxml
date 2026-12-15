@@ -16,6 +16,8 @@
  *
  * @module utils/chart-filtered-series-writer
  */
+import { FILTERED_SERIES_WRAPPER } from '../../../chart/edit/filtered-series';
+import { CHART_GROUP_ELEMENTS } from '../../../chart/parse-plot';
 import type { PptxChartFilteredSeries, XmlObject } from '../types';
 import { CHART_FILTERED_SERIES_EXT_URI, parseFilteredSeries } from './chart-filtered-series';
 
@@ -36,8 +38,10 @@ function points(values: string[]): XmlObject[] {
 
 /** Wrapper element local name for this chart-type container, e.g. `barChart` -> `filteredBarSeries`. */
 function wrapperLocalName(containerLocalName: string): string {
-	const base = containerLocalName.replace(/Chart$/u, '');
-	return `filtered${base.charAt(0).toUpperCase()}${base.slice(1)}Series`;
+	const item = Object.hasOwn(CHART_GROUP_ELEMENTS, containerLocalName)
+		? CHART_GROUP_ELEMENTS[containerLocalName]
+		: undefined;
+	return FILTERED_SERIES_WRAPPER[item?.kind ?? 'bar'];
 }
 
 function buildFilteredSerNode(entry: PptxChartFilteredSeries, categories: string[]): XmlObject {

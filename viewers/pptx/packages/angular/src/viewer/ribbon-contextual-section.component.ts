@@ -35,6 +35,7 @@ import { RibbonGalleryComponent } from './ribbon-gallery.component';
 import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 import { RibbonPictureSizeComponent } from './ribbon-picture-size.component';
 import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
+import { ViewerOptionsService } from './viewer-options.service';
 
 @Component({
 	selector: 'pptx-ribbon-contextual-section',
@@ -104,6 +105,7 @@ export class RibbonContextualSectionComponent {
 	private readonly translation = inject(TranslateService, { optional: true });
 	private readonly language = homeLanguage(this.translation);
 	private readonly editor = inject(EditorStateService);
+	private readonly options = inject(ViewerOptionsService, { optional: true });
 	private readonly loader = inject(LoadContentService, { optional: true });
 	private readonly inspector = inject(ViewerInspectorPanelService, { optional: true });
 	readonly tab = input.required<RibbonContextualTabId>();
@@ -122,6 +124,7 @@ export class RibbonContextualSectionComponent {
 		return {
 			element: this.selectedElement(),
 			selectedIds: this.editor.selectedIds(),
+			followDataPoint: this.options?.options().advanced.chartPropertiesFollowDataPoint ?? true,
 			slideIndex,
 			editable: this.canEdit(),
 			translate: ngxTranslate(this.translation),

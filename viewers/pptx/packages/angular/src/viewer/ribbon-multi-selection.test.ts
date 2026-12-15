@@ -18,6 +18,46 @@ beforeAll(async () => {
 });
 afterEach(() => TestBed.resetTestingModule());
 
+test('adds a chart title from the shared Chart Design menu', async () => {
+	TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+	const fixture = TestBed.createComponent(PowerPointViewerComponent);
+	const viewer = fixture.componentInstance;
+	const root: HTMLElement = fixture.nativeElement;
+	const deck = resolve(
+		import.meta.dirname,
+		'../../../../../../e2e/pptx/fixtures/ribbon-galleries.pptx',
+	);
+	fixture.componentRef.setInput('content', new Uint8Array(readFileSync(deck)));
+	fixture.componentRef.setInput('canEditInput', true);
+	fixture.componentRef.setInput('googleFonts', false);
+	await vi.waitFor(
+		() => {
+			fixture.detectChanges();
+			expect(viewer.getElements(0).some((el) => el.type === 'chart')).toBe(true);
+		},
+		{ timeout: 5000 },
+	);
+
+	const chart = viewer.getElements(0).find((el) => el.type === 'chart')!;
+	viewer.selectElements([chart.id]);
+	fixture.detectChanges();
+	ribbonTab(root, '[data-ribbon-contextual-tab="chartDesign"]')!.click();
+
+	const title = await vi.waitFor(() => {
+		fixture.detectChanges();
+		const item = root
+			.querySelector('office-ui-menu-item[command="title"]')
+			?.shadowRoot?.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
+		expect(item?.getAttribute('aria-checked')).toBe('false');
+		return item!;
+	});
+	title.click();
+	fixture.detectChanges();
+	expect(viewer.getElements(0).find((el) => el.id === chart.id)).toMatchObject({
+		chartData: { style: { hasTitle: true } },
+	});
+});
+
 test('keeps Shape Format and Merge Shapes available when selecting a second shape', async () => {
 	TestBed.configureTestingModule({ providers: [provideTranslateService()] });
 	const fixture = TestBed.createComponent(PowerPointViewerComponent);

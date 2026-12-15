@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { setChartType } from './type';
 import { parseChartSpace } from '../parse-space';
 import { writeChartSpace } from '../write-space';
 import {
@@ -49,6 +50,25 @@ describe('chart filtered series', () => {
 		expect(writeChartSpace(restored)).toBe(writeChartSpace(load()));
 	});
 
+	it('converts hidden series along with the plot, preserving references through restore', () => {
+		const hidden = filterChartSeries(load(), 1);
+		const line = setChartType(hidden, { kind: 'line' });
+		const xml = writeChartSpace(line);
+		expect(xml).toContain('<c15:filteredLineSeries>');
+		expect(xml).not.toContain('filteredBarSeries');
+		const restored = restoreChartFilteredSeries(parseChartSpace(xml).chartSpace, 1);
+		expect(restored.plotArea.groups[0]!.series.map((item) => item.index)).toEqual([0, 1, 2]);
+		expect(restored.plotArea.groups[0]!.series[1]!.values?.formula).toBe('Sheet1!$C$2:$C$3');
+		expect(writeChartSpace(hidden)).toContain('filteredBarSeries');
+	});
+	it('uses the plot order when Desktop Office renumbers visible series before hidden ones', () => {
+		const input = load();
+		[input.plotArea.groups[0]!.series[1]!.index, input.plotArea.groups[0]!.series[2]!.index] = [
+			2, 1,
+		];
+		const restored = restoreChartFilteredSeries(filterChartSeries(input, 2), 2);
+		expect(restored.plotArea.groups[0]!.series.map((item) => item.index)).toEqual([0, 2, 1]);
+	});
 	it('retains a combo group with several filtered series and restores each to that group', () => {
 		const space = load();
 		const bar = space.plotArea.groups[0]!;

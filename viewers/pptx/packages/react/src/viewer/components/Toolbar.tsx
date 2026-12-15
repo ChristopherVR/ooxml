@@ -433,6 +433,7 @@ export function Toolbar(p: ToolbarProps): React.ReactElement {
 								picture={
 									p.picture && {
 										...p.picture,
+										followDataPoint: viewerOptions.advanced.chartPropertiesFollowDataPoint,
 										translate: t,
 										altText: (section) => formatPane.requestFormatPane(section, { focus: true }),
 										selectionPane: p.onToggleSelectionPane,

@@ -2,7 +2,7 @@
 // `c15:filteredLineSeries`... in a chart group's extension list, under the extension URI
 // {02D57815-91ED-43cb-92C2-25804820EDAC}). A hidden series keeps its data, references and
 // formatting inside the extension, as PowerPoint and Excel write it when the Chart Filters pane
-// clears a series: hiding moves the series there, restoring moves it back to its group, in `c:idx`
+// clears a series: hiding moves the series there, restoring moves it back to its group, in plot
 // order, and removing drops it.
 import { NS, buildXml, elements, first, parseXml, type XmlElement } from '../../xml/index';
 import type { ChartGroupKind, ChartPlotGroup, ChartSpace } from '../model';
@@ -16,7 +16,7 @@ const C15 = 'http://schemas.microsoft.com/office/drawing/2012/chart';
 const FILTERED_URI = '{02D57815-91ED-43cb-92C2-25804820EDAC}';
 
 /** The filtered series element of each group family ([MS-ODRAWXML] CT_FilteredXxxSeries). */
-const WRAPPER: Readonly<Record<ChartGroupKind, string>> = {
+export const FILTERED_SERIES_WRAPPER: Readonly<Record<ChartGroupKind, string>> = {
 	bar: 'filteredBarSeries',
 	line: 'filteredLineSeries',
 	stock: 'filteredLineSeries',
@@ -130,6 +130,68 @@ export function chartFilteredSeriesIndexes(space: ChartSpace): number[] {
 	);
 }
 
+function appendHiddenSeries(
+	extLst: XmlElement,
+	kind: ChartGroupKind,
+	series: ChartSpaceSeries,
+	position: number,
+): void {
+	const doc = extLst.ownerDocument;
+	// Each filtered series extension contains one wrapper with one c15:ser.
+	const ext = doc.createElementNS(NS.c, 'c:ext');
+	ext.setAttribute('uri', FILTERED_URI);
+	ext.setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:c15', C15);
+	const wrapper = doc.createElementNS(C15, `c15:${FILTERED_SERIES_WRAPPER[kind]}`);
+	ext.appendChild(wrapper);
+	extLst.appendChild(ext);
+	const declarations = [...CHART_ROOT_BINDINGS]
+		.map(([prefix, uri]) => ` xmlns:${prefix}="${uri}"`)
+		.join('');
+	const written = seriesXml({ bindings: CHART_ROOT_BINDINGS }, series, position)
+		.replace(/^<c:ser>/u, `<c15:ser xmlns:c15="${C15}"${declarations}>`)
+		.replace(/<\/c:ser>$/u, '</c15:ser>');
+	const hidden = parseXml(written, { label: 'Chart series' }).documentElement;
+	formulasToReferences(hidden);
+	const moved = doc.importNode(hidden, true) as XmlElement;
+	// The extension declares `c15`; the series repeats none of the declarations it was parsed with.
+	for (const attribute of [...moved.attributes])
+		if (attribute.name.startsWith('xmlns')) moved.removeAttribute(attribute.name);
+	wrapper.appendChild(moved);
+}
+
+/** Move a combination's hidden series into the new family along with its visible series.
+ * Rebuild the wrapper and change the vectors (e.g. cat/val to xVal/yVal) in one pass. */
+export function convertFilteredSeries(
+	sources: readonly ChartPlotGroup[],
+	target: ChartPlotGroup,
+	convert: (series: ChartSpaceSeries, from: ChartPlotGroup) => ChartSpaceSeries,
+): void {
+	if (
+		!sources.some((group) => group.extLst) ||
+		(sources.length === 1 && sources[0]!.kind === target.kind)
+	)
+		return;
+	const dest = extensionList(target);
+	// newGroup inherits the first plot's extensions. Keep unrelated entries intact.
+	for (const old of filteredEntries(dest)) old.parentNode!.removeChild(old);
+	let count = 0;
+	for (const source of sources) {
+		if (!source.extLst) continue;
+		for (const hidden of filteredEntries(extensionList(source))) {
+			referencesToFormulas(hidden);
+			const parsed = parseSeries({ issues: [] }, hidden);
+			appendHiddenSeries(
+				dest,
+				target.kind,
+				convert(parsed, source),
+				parsed.index ?? target.series.length + count,
+			);
+			count++;
+		}
+	}
+	if (count) storeExtensions(target, dest);
+}
+
 /** Hides the series whose `c:idx` is `index`: it moves into its group's filtered series. */
 export function filterChartSeries(space: ChartSpace, index: number): ChartSpace {
 	return editChartSpace(space, (draft) => {
@@ -142,27 +204,7 @@ export function filterChartSeries(space: ChartSpace, index: number): ChartSpace 
 		if (group.kind === 'stock' && group.series.length < 2)
 			throw new RangeError('The stock group must keep its last series visible');
 		const extLst = extensionList(group);
-		const doc = extLst.ownerDocument;
-		// Each filtered series extension contains one wrapper with one c15:ser.
-		const ext = doc.createElementNS(NS.c, 'c:ext');
-		ext.setAttribute('uri', FILTERED_URI);
-		ext.setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:c15', C15);
-		const wrapper = doc.createElementNS(C15, `c15:${WRAPPER[group.kind]}`);
-		ext.appendChild(wrapper);
-		extLst.appendChild(ext);
-		const declarations = [...CHART_ROOT_BINDINGS]
-			.map(([prefix, uri]) => ` xmlns:${prefix}="${uri}"`)
-			.join('');
-		const written = seriesXml({ bindings: CHART_ROOT_BINDINGS }, entry.series, position)
-			.replace(/^<c:ser>/u, `<c15:ser xmlns:c15="${C15}"${declarations}>`)
-			.replace(/<\/c:ser>$/u, '</c15:ser>');
-		const hidden = parseXml(written, { label: 'Chart series' }).documentElement;
-		formulasToReferences(hidden);
-		const moved = doc.importNode(hidden, true) as XmlElement;
-		// The extension declares `c15`; the series repeats none of the declarations it was parsed with.
-		for (const attribute of [...moved.attributes])
-			if (attribute.name.startsWith('xmlns')) moved.removeAttribute(attribute.name);
-		wrapper.appendChild(moved);
+		appendHiddenSeries(extLst, group.kind, entry.series, position);
 		group.series.splice(position, 1);
 		storeExtensions(group, extLst);
 	});
@@ -182,13 +224,15 @@ function takeEntry(draft: ChartSpace, index: number) {
 	throw new RangeError(`No hidden chart series with idx ${index}`);
 }
 
-/** Shows the hidden series `index` again, in its group at its `c:idx` position. */
+/** Shows the hidden series `index` again, in its group at its plot position. */
 export function restoreChartFilteredSeries(space: ChartSpace, index: number): ChartSpace {
 	return editChartSpace(space, (draft) => {
 		const { group, entry } = takeEntry(draft, index);
 		referencesToFormulas(entry);
 		const series: ChartSpaceSeries = parseSeries({ issues: [] }, entry);
-		const at = group.series.findIndex((item) => (item.index ?? 0) > index);
+		const at = group.series.findIndex(
+			(item) => (item.order ?? item.index ?? 0) > (series.order ?? index),
+		);
 		group.series.splice(at < 0 ? group.series.length : at, 0, series);
 	});
 }

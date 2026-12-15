@@ -36,6 +36,46 @@ function attrValues(wrapper: VueWrapper, attr: string): string[] {
 }
 
 describe('ribbonToolbar contextual tabs', () => {
+	it('adds a chart title from the shared Chart Design menu', async () => {
+		const chart: PptxElement = {
+			id: 'c',
+			type: 'chart',
+			x: 20,
+			y: 20,
+			width: 300,
+			height: 160,
+			chartData: {
+				chartType: 'bar',
+				categories: ['A', 'B'],
+				series: [{ name: 'Series', values: [3, 4] }],
+			},
+		};
+		const patch = vi.fn();
+		const props = createRibbonPropsFixture({
+			selectedElement: chart,
+			toolbarSection: 'chartDesign',
+		});
+		const wrapper = mount(RibbonToolbar, {
+			props: { ...props, picture: { element: chart, editable: true, patch } },
+			attachTo: document.body,
+		});
+		try {
+			const title = await vi.waitFor(() => {
+				const item = wrapper.element
+					.querySelector('office-ui-menu-item[command="title"]')
+					?.shadowRoot?.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
+				expect(item?.getAttribute('aria-checked')).toBe('false');
+				return item!;
+			});
+			title.click();
+			expect(patch).toHaveBeenCalledWith('c', {
+				chartData: expect.objectContaining({ style: expect.objectContaining({ hasTitle: true }) }),
+			});
+		} finally {
+			wrapper.unmount();
+		}
+	});
+
 	it('applies one width to both selected shapes', async () => {
 		const first = shape();
 		const second = { ...first, id: 's2', width: 150 };

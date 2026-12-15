@@ -102,6 +102,70 @@ test('Quick Layout uses the shared gallery and its layout persists through save 
 	await expect.poll(() => titleCount(page)).toBe(0);
 });
 
+test('Chart Design edits chart elements, data, series and type through save and reopen', async ({
+	page,
+}, testInfo) => {
+	await loadDeck(page, fixture('ribbon-galleries.pptx'));
+	await openChartDesign(page);
+	const command = (name: string) =>
+		page.locator(`[data-ribbon-control$=".${name}"]`).getByRole('button').first();
+	const dialog = page.locator('office-ui-dialog[data-chart-design]');
+	const ok = dialog.getByRole('button', { name: 'OK', exact: true });
+	const cell = dialog.locator('input[data-row="1"][data-col="1"]');
+	const south = dialog.getByRole('checkbox', { name: 'South', exact: true });
+	const line = dialog.locator('[data-gallery-item="line"]');
+	await expect.poll(() => titleCount(page)).toBe(0);
+	await command('addChartElement').click();
+	const title = page.getByRole('menuitemcheckbox', { name: 'Chart Title', exact: true });
+	await expect(title).not.toBeChecked();
+	await title.click();
+	await expect.poll(() => titleCount(page)).toBe(1);
+	await command('editData').click();
+	await expect(cell).toHaveValue('4');
+	await cell.fill('19');
+	await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await expect(dialog).toHaveCount(0);
+	await command('editData').click();
+	await expect(cell).toHaveValue('4');
+	await cell.fill('8');
+	await ok.click();
+	await expect(dialog).toHaveCount(0);
+	await command('selectData').click();
+	await expect(cell).toHaveValue('8');
+	await expect(south).toBeChecked();
+	await south.click();
+	await expect(south).not.toBeChecked();
+	await ok.click();
+	await command('changeChartType').click();
+	await expect(dialog.locator('.preview svg')).toBeVisible();
+	await line.click();
+	await expect(line).toHaveAttribute('aria-pressed', 'true');
+	await ok.click();
+	await expect(dialog).toHaveCount(0);
+	await expect(inspector(page).getByLabel('Chart type', { exact: true }).first()).toHaveJSProperty(
+		'value',
+		'line',
+	);
+	const saved = testInfo.outputPath('chart-design-data.pptx');
+	await writeFile(saved, await downloadBytes(await savePptxViaBackstage(page)));
+	await loadDeck(page, saved);
+	await openChartDesign(page);
+	await expect.poll(() => titleCount(page)).toBe(1);
+	await command('changeChartType').click();
+	await expect(line).toHaveAttribute('aria-pressed', 'true');
+	await expect(ok).toBeDisabled();
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await command('selectData').click();
+	await expect(cell).toHaveValue('8');
+	await expect(south).not.toBeChecked();
+	await south.click();
+	await expect(south).toBeChecked();
+	await expect(dialog.locator('input[data-row="1"][data-col="2"]')).toHaveValue('3');
+	await ok.click();
+	await expect(dialog).toHaveCount(0);
+});
+
 test('the chart properties lead with Title, Chart type and Grouping, one per row', async ({
 	page,
 }) => {

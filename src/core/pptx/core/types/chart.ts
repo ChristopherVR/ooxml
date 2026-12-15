@@ -703,6 +703,8 @@ export interface PptxChartSeries {
 	 * array position.
 	 */
 	idx?: number;
+	/** Plot position when Office stored c:order separately from the series identity c:idx. */
+	order?: number;
 	values: number[];
 	/**
 	 * Series gradient fill (`c:ser/c:spPr/a:gradFill`), painted on every mark

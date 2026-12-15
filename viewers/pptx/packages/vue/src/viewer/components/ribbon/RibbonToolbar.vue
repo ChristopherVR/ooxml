@@ -460,7 +460,11 @@ onBeforeUnmount(() => detachOverflow?.());
 						:tab="activeContextualTab"
 						:hidden-actions="props.hiddenActions"
 						:picture="
-							props.picture && { ...props.picture, selectionPane: props.onToggleSelectionPane }
+							props.picture && {
+								...props.picture,
+								followDataPoint: viewerOptions?.advanced.chartPropertiesFollowDataPoint ?? true,
+								selectionPane: props.onToggleSelectionPane,
+							}
 						"
 					>
 						<template #arrange><ArrangeSection v-bind="arrangeProps" embedded /></template>

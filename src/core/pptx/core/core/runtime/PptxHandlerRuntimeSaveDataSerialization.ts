@@ -666,13 +666,21 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				// (see chart-filtered-series.ts). Every idx/order assigned to a VISIBLE
 				// series below must skip those, or a renumbered visible series and the
 				// still-untouched filtered one end up sharing one index.
-				const reservedSeriesIndices = collectFilteredSeriesIndices(
-					chartTypeContainer,
-					this.xmlLookupService,
-				);
+				// The XML may still have the old filters. Reserve only slots in the edited model.
+				// Office may renumber idx while keeping order in its original plot position.
+				const hidden = chartData.filteredSeries ?? [];
+				const keepPositions =
+					hidden.length > 0 ||
+					collectFilteredSeriesIndices(chartTypeContainer, this.xmlLookupService).size > 0;
 				const seriesIndexAssignment = assignSeriesIndices(
 					chartData.series.length,
-					reservedSeriesIndices,
+					new Set(hidden.map((item) => item.idx)),
+					keepPositions ? chartData.series.map((item) => item.idx) : undefined,
+				);
+				const seriesOrderAssignment = assignSeriesIndices(
+					chartData.series.length,
+					new Set(hidden.map((item) => item.order)),
+					keepPositions ? chartData.series.map((item) => item.order ?? item.idx) : undefined,
 				);
 
 				// Update existing series that are present in both XML and data
@@ -689,7 +697,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					}
 					const orderNode = this.xmlLookupService.getChildByLocalName(seriesNode, 'order');
 					if (orderNode) {
-						orderNode['@_val'] = String(assignedIndex);
+						orderNode['@_val'] = String(at(seriesOrderAssignment, si));
 					}
 
 					// Update series name
@@ -884,6 +892,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 							templateSeries,
 							chartData.dateCategories,
 							isLineDrawnChartType(seriesData.seriesChartType ?? chartData.chartType),
+							at(seriesOrderAssignment, si),
 						);
 						newSeriesXmlNodes.push(newNode);
 					}
@@ -1917,6 +1926,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		templateSeries?: XmlObject,
 		dateCategories?: PptxChartData['dateCategories'],
 		isLineFamily = false,
+		seriesOrder = seriesIndex,
 	): XmlObject {
 		if (templateSeries) {
 			// Deep-clone the template
@@ -1942,7 +1952,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 			const orderNode = this.xmlLookupService.getChildByLocalName(clone, 'order');
 			if (orderNode) {
-				orderNode['@_val'] = String(seriesIndex);
+				orderNode['@_val'] = String(seriesOrder);
 			}
 
 			// Update series name
@@ -1999,7 +2009,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const colorHex = (seriesData.color || '#4472C4').replace('#', '');
 		const ser: XmlObject = {
 			'c:idx': { '@_val': String(seriesIndex) },
-			'c:order': { '@_val': String(seriesIndex) },
+			'c:order': { '@_val': String(seriesOrder) },
 			'c:tx': {
 				'c:strRef': {
 					'c:strCache': {

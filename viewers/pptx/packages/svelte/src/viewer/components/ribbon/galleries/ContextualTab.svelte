@@ -17,6 +17,7 @@
 	import type { ChromeUiState } from '../../../state/chrome-ui.svelte';
 	import PictureSizeStrip from './PictureSizeStrip.svelte';
 	import RibbonGallery from './RibbonGallery.svelte';
+	import { useViewerOptions } from '../../../state/viewer-options-context';
 	import { translatedOr } from './gallery-labels';
 
 	const {
@@ -33,11 +34,13 @@
 		onselectionpane?: (() => void) | undefined;
 	} = $props();
 	const t = useTranslator();
+	const optionsState = useViewerOptions();
 	const groups = $derived(CONTEXTUAL_TAB_GROUPS[tab]);
 	const picture = $derived<PictureRibbonState>({
 		element: editor.selectedElement,
 		selectedIds: editor.selectedElements.map((element) => element.id),
 		slideIndex: editor.currentSlideIndex,
+		followDataPoint: optionsState.options.advanced.chartPropertiesFollowDataPoint,
 		editable: editor.editable,
 		translate: t,
 		slides: editor.slides,

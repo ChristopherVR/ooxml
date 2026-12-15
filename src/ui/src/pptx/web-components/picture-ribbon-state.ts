@@ -6,6 +6,8 @@ export interface PictureRibbonState {
 	/** Every selected element id; Picture Layout converts each selected picture. */
 	selectedIds?: readonly string[] | undefined;
 	editable: boolean;
+	/** File > Options > Advanced, shared with the inspector's chart data grid. */
+	followDataPoint?: boolean | undefined;
 	translate: (key: string) => string;
 	patch: (id: string, patch: Partial<PptxElement>) => void;
 	/** Open and focus the description section of the selected object. */

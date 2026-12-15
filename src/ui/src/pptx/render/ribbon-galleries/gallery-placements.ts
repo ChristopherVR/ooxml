@@ -307,6 +307,7 @@ export const CONTEXTUAL_TAB_GROUPS: Record<
 	chartDesign: [
 		{
 			group: 'chartDesign.chartLayouts',
+			contextualStrip: true,
 			labelKey: 'pptx.ribbon.groupChartLayouts',
 			label: 'Chart Layouts',
 			galleries: [
@@ -329,6 +330,20 @@ export const CONTEXTUAL_TAB_GROUPS: Record<
 				},
 				{ gallery: 'chartStyles', control: 'chartDesign.chartStyles.gallery', mode: 'inline' },
 			],
+		},
+		{
+			group: 'chartDesign.data',
+			label: 'Data',
+			labelKey: 'pptx.chart.data',
+			galleries: [],
+			contextualStrip: true,
+		},
+		{
+			group: 'chartDesign.type',
+			label: 'Type',
+			labelKey: 'pptx.chart.designType',
+			galleries: [],
+			contextualStrip: true,
 		},
 	],
 	chartFormat: [

@@ -75,13 +75,11 @@ const EDITS: FamilyEdit[] = [
 /**
  * The neutral save moves a hidden series into the extension with its references and formatting,
  * under the family wrapper Excel 16 writes for `Series.IsFiltered` (`c15:filteredBarSeries` for a
- * 3-D column too) and with `c15:formulaRef` in place of `c:f`; the object-tree writers rebuilt the
- * entry from literal caches (`c:numLit`, `c:strLit`) under a wrapper named after the group element
- * (`c15:filteredBar3DSeries`, which Excel does not write) and reloaded with the edit on 15 of the 40
- * hiding parts and neither restored part.
+ * 3-D column too) and with `c15:formulaRef` in place of `c:f`. The object-tree path keeps the
+ * same series IDs and wrappers but writes literal caches (`c:numLit`, `c:strLit`).
  */
 describeFamilyMigration(DECKS, EDITS, {
-	'hide a series': { parts: 40, legacyKept: 15, xml: 0 },
-	'restore a hidden series': { parts: 2, legacyKept: 0, xml: 0 },
+	'hide a series': { parts: 40, legacyKept: 40, xml: 1 },
+	'restore a hidden series': { parts: 2, legacyKept: 2, xml: 0 },
 	'drop a hidden series': { parts: 2, legacyKept: 2, xml: 2 },
 });

@@ -80,8 +80,8 @@ function selection(element: PptxElement | undefined): RibbonSelectionState {
 	return { hasClipboard: false, slideCount: 1, galleryContext };
 }
 
-function mount(nav?: Partial<RibbonHandlers['nav']>) {
-	const ribbon = createRibbon(document, createTranslator(), handlers(nav));
+function mount(nav?: Partial<RibbonHandlers['nav']>, actions = handlers(nav)) {
+	const ribbon = createRibbon(document, createTranslator(), actions);
 	// In the document, as in a viewer: a gallery builds its tiles once it is shown.
 	document.body.append(ribbon.el);
 	ribbon.setEditState({ editable: true, canUndo: false, canRedo: false });
@@ -174,6 +174,49 @@ describe('ribbon contextual tabs (vanilla)', () => {
 				'[data-ribbon-group="pictureFormat.arrange"] [data-ribbon-control="home.arrange.bringForward"]',
 			),
 		).not.toBeNull();
+	});
+
+	it('adds a chart title from the shared Chart Design menu', async () => {
+		const chart: PptxElement = {
+			id: 'c',
+			type: 'chart',
+			x: 20,
+			y: 20,
+			width: 300,
+			height: 160,
+			chartData: {
+				chartType: 'bar',
+				categories: ['A', 'B'],
+				series: [{ name: 'Series', values: [3, 4] }],
+			},
+		};
+		const actions = handlers();
+		const ribbon = mount(undefined, actions);
+		try {
+			ribbon.updateSelection(chart, selection(chart));
+			ribbonTab(ribbon.el, '[data-ribbon-contextual-tab="chartDesign"]')!.click();
+
+			const title = await vi.waitFor(() => {
+				const item = visiblePane(ribbon.el)!
+					.querySelector('office-ui-menu-item[command="title"]')
+					?.shadowRoot?.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
+				expect(item?.getAttribute('aria-checked')).toBe('false');
+				return item!;
+			});
+			title.click();
+			expect(actions.edit.applyRibbonGalleryResult).toHaveBeenCalledWith({
+				kind: 'element',
+				elementId: 'c',
+				patch: {
+					chartData: expect.objectContaining({
+						style: expect.objectContaining({ hasTitle: true }),
+					}),
+				},
+			});
+		} finally {
+			ribbon.destroy();
+			ribbon.el.remove();
+		}
 	});
 
 	it('applies one width to both selected shapes', async () => {

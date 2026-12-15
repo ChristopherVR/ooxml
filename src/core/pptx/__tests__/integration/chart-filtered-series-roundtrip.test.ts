@@ -184,6 +184,53 @@ describe('chart filtered-series round-trip (c15:filteredBarSeries)', () => {
 	});
 });
 
+it.each([false, true])(
+	'reserves the newly filtered series during a type change (explicit standard flag %s)',
+	async (explicitFlag) => {
+		const { handler, data, createSlide } = await PresentationBuilder.create();
+		data.slides.push(
+			createSlide('Blank')
+				.addChart('bar', {
+					categories: ['Q1', 'Q2'],
+					series: [
+						{ name: 'North', values: [4, 5] },
+						{ name: 'South', values: [3, 2] },
+						{ name: 'West', values: [6, 4] },
+					],
+				})
+				.build(),
+		);
+		const editor = new PptxHandler();
+		const deck = await editor.load(await handler.save(data.slides));
+		const chart = chartOnSlide(deck, 0).chartData!;
+		const [south] = chart.series.splice(1, 1);
+		chart.filteredSeries = [
+			{
+				idx: south!.idx!,
+				order: 1,
+				name: south!.name,
+				values: south!.values,
+				categories: chart.categories,
+				originalSeries: south,
+			},
+		];
+		chart.chartType = 'line';
+		if (explicitFlag) chart.groupingStandard = false;
+		const saved = await editor.save(deck.slides);
+		const xml = await readZipEntry(saved, chart.chartPartPath!);
+		expect(xml).toContain('c15:filteredLineSeries');
+		expect(xml).not.toContain('c15:filteredBarSeries');
+		const result = chartOnSlide(await new PptxHandler().load(saved), 0).chartData!;
+		expect(result.series.map((s) => [s.name, s.idx])).toEqual([
+			['North', 0],
+			['West', 2],
+		]);
+		expect(result.filteredSeries).toMatchObject([
+			{ name: 'South', idx: 1, order: 1, values: [3, 2] },
+		]);
+	},
+);
+
 it('keeps a fully filtered line group and its workbook references in a combo chart', async () => {
 	const { handler, data, createSlide } = await PresentationBuilder.create();
 	const slide = createSlide('Blank')

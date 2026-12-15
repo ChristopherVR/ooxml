@@ -108,7 +108,7 @@ function buildButtons(
 	}));
 }
 
-function buildElements(chartData: PptxChartData): ChartQuickElementItemDescriptor[] {
+export function chartElementItems(chartData: PptxChartData): ChartQuickElementItemDescriptor[] {
 	const items: ChartQuickElementItemDescriptor[] = [
 		{ key: 'title', labelKey: 'pptx.chart.showTitle', checked: chartData.style?.hasTitle ?? false },
 		{
@@ -142,7 +142,7 @@ function buildElements(chartData: PptxChartData): ChartQuickElementItemDescripto
 	return items;
 }
 
-function buildFilters(chartData: PptxChartData): {
+export function chartFilterItems(chartData: PptxChartData): {
 	visible: boolean;
 	series: ChartQuickFilterSeriesDescriptor[];
 } {
@@ -151,22 +151,16 @@ function buildFilters(chartData: PptxChartData): {
 		name: series.name,
 		visible: true,
 		seriesIndex: index,
-		sortKey: series.idx ?? index,
+		sortKey: series.order ?? series.idx ?? index,
 	}));
 	const filtered = (chartData.filteredSeries ?? []).map((entry, index) => ({
 		key: `filtered-${index}`,
 		name: entry.name ?? chartData.filteredSeriesTitle ?? `Series ${index + 1}`,
 		visible: false,
 		filteredIndex: index,
-		sortKey: entry.idx,
+		sortKey: entry.order,
 	}));
-	// PowerPoint's Chart Filters list never reorders rows as they're (un)checked:
-	// every series keeps its original position, keyed by its persistent c:idx
-	// (falling back to array position for a chart with no idx info at all),
-	// not by which of the two underlying arrays (series/filteredSeries)
-	// currently holds it. Concatenating visible-then-filtered instead made a
-	// hidden series jump to the bottom of the list (reported as "unticking
-	// some of them changes the ordering").
+	// Desktop Office can reassign c:idx while keeping the original display order in c:order.
 	const series = [...visibleSeries, ...filtered]
 		.sort((a, b) => a.sortKey - b.sortKey)
 		.map(({ sortKey: _sortKey, ...rest }) => rest);
@@ -187,10 +181,10 @@ export function buildChartQuickActionsDescriptor(input: {
 		return null;
 	}
 	const { chartData, selectionBox } = input;
-	const filters = buildFilters(chartData);
+	const filters = chartFilterItems(chartData);
 	return {
 		buttons: buildButtons(selectionBox, filters.visible),
-		elements: buildElements(chartData),
+		elements: chartElementItems(chartData),
 		filters,
 		styles: { presets: buildChartStylePresets(chartData) },
 	};

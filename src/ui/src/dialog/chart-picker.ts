@@ -65,7 +65,7 @@ const PREVIEW = { width: 360, height: 220 };
 export class OfficeUiChartPicker extends OfficeElement {
 	static override styles = controlStyles(css);
 	static override properties = {
-		changeOnly: { type: Boolean, attribute: 'change-only' },
+		changeOnly: { type: Boolean, attribute: 'change-only', reflect: true },
 	};
 	/** Hides the title and data fields. */
 	declare changeOnly: boolean;
@@ -155,7 +155,7 @@ export class OfficeUiChartPicker extends OfficeElement {
 				label: this.text.chartType,
 				sections: [
 					{
-						columns: 4,
+						columns: this.changeOnly ? 3 : 4,
 						tileWidth: TILE.width,
 						tileHeight: TILE.height,
 						items: this.typeList.map((type) => ({

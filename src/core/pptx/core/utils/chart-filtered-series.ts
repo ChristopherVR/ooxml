@@ -271,14 +271,27 @@ export function collectFilteredSeriesIndices(
  * empty, matching prior behaviour exactly for the (overwhelmingly common)
  * case of a chart with no filtered series.
  */
-export function assignSeriesIndices(count: number, reservedIndices: Set<number>): number[] {
+export function assignSeriesIndices(
+	count: number,
+	reservedIndices: Set<number>,
+	preferred?: readonly (number | undefined)[],
+): number[] {
+	const taken = new Set(reservedIndices);
 	const assigned: number[] = [];
+	// Reserve authored identities before allocating the first unused id to each new series.
+	preferred?.forEach((idx, index) => {
+		if (idx !== undefined && Number.isSafeInteger(idx) && idx >= 0 && !taken.has(idx)) {
+			taken.add(idx);
+			assigned[index] = idx;
+		}
+	});
 	let cursor = 0;
 	for (let i = 0; i < count; i++) {
-		while (reservedIndices.has(cursor)) {
+		if (assigned[i] !== undefined) continue;
+		while (taken.has(cursor)) {
 			cursor++;
 		}
-		assigned.push(cursor);
+		assigned[i] = cursor;
 		cursor++;
 	}
 	return assigned;

@@ -2,6 +2,7 @@ import type { PptxChartData } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import {
+	chartFilterItems,
 	buildChartQuickActionsDescriptor,
 	CHART_QUICK_ACTION_BUTTON_SIZE,
 } from './chart-quick-actions';
@@ -118,6 +119,18 @@ describe('buildChartQuickActionsDescriptor', () => {
 		]);
 	});
 
+	it('orders visible and hidden series by display order even when Office assigns new ids', () => {
+		const filters = chartFilterItems(
+			chart({
+				series: [
+					{ name: 'North', idx: 0, values: [1] },
+					{ name: 'West', idx: 1, order: 2, values: [3] },
+				],
+				filteredSeries: [{ name: 'South', idx: 2, order: 1, values: [2] }],
+			}),
+		);
+		expect(filters.series.map((s) => s.name)).toEqual(['North', 'South', 'West']);
+	});
 	it('keeps the Chart Filters list in original idx order regardless of which entries are hidden (regression: reported as reordering on uncheck)', () => {
 		// A(idx0), B(idx1), C(idx2); B is currently hidden. Concatenating
 		// visible-then-filtered used to list this as A, C, B (B jumps to the

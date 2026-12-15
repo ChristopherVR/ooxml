@@ -113,6 +113,17 @@ The inspector's **Properties** tab changes with the selection:
 
 ![Inspector panel showing element properties](/user-guide/editing-inspector-panel.jpg)
 
+### Using Chart Design
+
+Select one editable chart to open **Chart Design**. Each command applies to the selected chart.
+
+- **Add Chart Element** shows or hides the title, legend, gridlines, and data labels. Charts with editable axes also offer **Axes** and **Axis Titles**. Double-click a new chart title on the slide to rename it.
+- **Edit Data** opens the chart's data sheet. Edit values, series names, and category labels or add and remove rows and series.
+- **Select Data** includes the data sheet. For classic charts other than Stock, clear a series to hide it without deleting its values. Check it again to restore it. At least one series must stay visible.
+- **Change Chart Type** previews the existing data in the chosen chart type. Pick a grouping where available. **Combo** needs at least two series and plots the last as a line over columns. **Stock** needs three or four price series. Restore hidden series before switching to Stock or an extended chart type such as Histogram.
+
+Choose **OK** to apply all edits in a dialog together. **Cancel** discards them. Chart Design edits the chart's data in the presentation. Use the source application to change an external workbook connection.
+
 ### Editing charts on the canvas
 
 Charts are directly editable without leaving the slide:

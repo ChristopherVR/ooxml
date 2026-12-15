@@ -156,6 +156,9 @@ describe('assignSeriesIndices', () => {
 		expect(assignSeriesIndices(2, new Set([1]))).toStrictEqual([0, 2]);
 	});
 
+	it('reserves kept ids before filling gaps left by a filter edit', () => {
+		expect(assignSeriesIndices(5, new Set([1]), [undefined, 0, 3, 3, 1])).toEqual([2, 0, 3, 4, 5]);
+	});
 	it('skips multiple reserved indices and keeps assigning past them', () => {
 		expect(assignSeriesIndices(3, new Set([0, 2]))).toStrictEqual([1, 3, 4]);
 	});

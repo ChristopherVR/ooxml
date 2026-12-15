@@ -289,6 +289,7 @@ export function buildChromeCallbacks(
 		// actions, so a click after mount always hits the live editor instance.
 		edit: createLazyActions(() => deps.getEditActions()),
 		insert: {
+			getChartFollowDataPoint: () => deps.getChartFollowDataPoint(),
 			insert: (kind, shapeType, tableSize) =>
 				deps.getEditActions().insert(kind, shapeType, tableSize),
 			getGraphicTarget: deps.getGraphicTarget,

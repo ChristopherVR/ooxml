@@ -15,6 +15,7 @@ import {
 	editChartSpace,
 	firstChartGroup,
 } from './draft';
+import { convertFilteredSeries } from './filtered-series';
 import { GROUP_FIELDS, groupHasAxes, stripSeriesForKind } from './type-schema';
 import {
 	DEFAULT_CHART_AXIS_IDS,
@@ -166,11 +167,18 @@ export function setChartType(space: ChartSpace, target: ChartTypeTarget): ChartS
 			throw new RangeError('A stock chart requires three or four price series');
 		// Each series leaves its own group's family: a combination's scatter series takes its x and
 		// y values back as categories and values.
+		const convert = (item: ChartSpaceSeries, from: ChartPlotGroup) =>
+			stripSeriesForKind(item, from.kind, target.kind);
 		const series = chartSeriesEntries(draft).map(({ series: item, group: from }) =>
-			stripSeriesForKind(item, from.kind, target.kind),
+			convert(item, from),
 		);
 		const group = newGroup(base, target, series);
 		const toLine = chartGroupPaintsLine(group);
+		convertFilteredSeries(draft.plotArea.groups, group, (item, from) => {
+			const next = convert(item, from);
+			if (toLine !== chartGroupPaintsLine(from)) repaintSeriesForFamily(next, toLine);
+			return next;
+		});
 		if (toLine !== chartGroupPaintsLine(base))
 			for (const item of series) repaintSeriesForFamily(item, toLine);
 		if (

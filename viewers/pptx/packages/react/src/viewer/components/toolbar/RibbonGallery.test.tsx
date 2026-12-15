@@ -237,6 +237,42 @@ function toolbarProps(overrides: Partial<ToolbarProps>): ToolbarProps {
 }
 
 describe('contextual ribbon tabs', () => {
+	it('adds a chart title from the shared Chart Design menu', async () => {
+		const chart: PptxElement = {
+			id: 'c',
+			type: 'chart',
+			x: 20,
+			y: 20,
+			width: 300,
+			height: 160,
+			chartData: {
+				chartType: 'bar',
+				categories: ['A', 'B'],
+				series: [{ name: 'Series', values: [3, 4] }],
+			},
+		};
+		const patch = vi.fn();
+		const props = toolbarProps({
+			selectedElement: chart,
+			toolbarSection: 'home',
+			picture: { element: chart, editable: true, patch },
+		});
+		act(() => root.render(<Toolbar {...props} />));
+		click(ribbonTab(container, '[data-ribbon-contextual-tab="chartDesign"]') ?? null);
+
+		const title = await vi.waitFor(() => {
+			const item = container
+				.querySelector('office-ui-menu-item[command="title"]')
+				?.shadowRoot?.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
+			expect(item?.getAttribute('aria-checked')).toBe('false');
+			return item!;
+		});
+		click(title);
+		expect(patch).toHaveBeenCalledWith('c', {
+			chartData: expect.objectContaining({ style: expect.objectContaining({ hasTitle: true }) }),
+		});
+	});
+
 	it('applies one width to both selected shapes', async () => {
 		const first = shape();
 		const second = { ...first, id: 's2', width: 150 };

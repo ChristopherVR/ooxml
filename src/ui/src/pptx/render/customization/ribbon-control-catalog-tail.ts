@@ -247,11 +247,16 @@ export const RIBBON_CATALOG_TAIL_TABS = {
 		arrange: { label: 'Arrange', controls: { arrange: 'Arrange' } },
 	},
 	chartDesign: {
-		chartLayouts: { label: 'Chart Layouts', controls: { quickLayout: 'Quick Layout gallery' } },
+		chartLayouts: {
+			label: 'Chart Layouts',
+			controls: { addChartElement: 'Add Chart Element', quickLayout: 'Quick Layout gallery' },
+		},
 		chartStyles: {
 			label: 'Chart Styles',
 			controls: { changeColors: 'Change Colors gallery', gallery: 'Chart Styles gallery' },
 		},
+		data: { label: 'Data', controls: { selectData: 'Select Data', editData: 'Edit Data' } },
+		type: { label: 'Type', controls: { changeChartType: 'Change Chart Type' } },
 	},
 	chartFormat: {
 		currentSelection: {

@@ -180,12 +180,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** PivotChart combinations still need support for changes to the set of series,
       ambiguous names or indices, multilevel categories, other plot types and unsupported
       PivotTable sources (`src/core/xlsx/edit/pivot-charts.ts`).
-- [ ] **P1** Chart Design: Word and Excel now have Add Chart Element (Title, Legend, Data Labels),
+- [x] **P1** Chart Design: Word and Excel now have Add Chart Element (Title, Legend, Data Labels),
       Switch Row/Column (`switchChartRowColumn` in `src/core/chart/edit/data-sheet.ts`,
       `switchXlsxChartRowColumnPatch` in `src/core/xlsx/edit/chart-design.ts`) and Select Data
       (`chart-design-ribbon.ts`, `xlsx/ribbon/tabs/contextual.ts`; evidence: `data-sheet.test.ts`,
-      `chart-ui.test.ts`, `chart-design.test.ts`). Still open: Add Chart Element, Select Data and
-      Change Chart Type in PowerPoint.
+      `chart-ui.test.ts`, `chart-design.test.ts`). PowerPoint provides Add Chart Element, Select Data,
+      Edit Data and Change Chart Type in all five bindings. The shared picker previews the
+      selected chart. Series hidden in a classic chart keep their identity and plot order across
+      a type change, save and restore (`e2e/pptx/chart-design-persistence.spec.ts`,
+      `chart-filtered-series-roundtrip.test.ts`, `contextual-chart-design.test.ts`).
 - [ ] **P2** Edit Data row removal in Word, PowerPoint and Visio matches Excel's chart (ranges,
       counts and every point, measured against hidden Excel), and the embedded workbook's cells
       below the row, inside and outside the chart's ranges, move up with it; removing a series

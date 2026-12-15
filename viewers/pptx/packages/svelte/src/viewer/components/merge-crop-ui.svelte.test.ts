@@ -202,6 +202,39 @@ describe('crop overlay', () => {
 });
 
 describe('contextual ribbon customisation', () => {
+	it('adds a chart title from the shared Chart Design menu', async () => {
+		const chart: PptxElement = {
+			id: 'c',
+			type: 'chart',
+			x: 20,
+			y: 20,
+			width: 300,
+			height: 160,
+			chartData: {
+				chartType: 'bar',
+				categories: ['A', 'B'],
+				series: [{ name: 'Series', values: [3, 4] }],
+			},
+		};
+		const editor = makeEditor([chart]);
+		editor.selection.set('c');
+		const root = render(ContextualTab, { tab: 'chartDesign', editor });
+		const title = await vi.waitFor(() => {
+			const item = root
+				.querySelector('office-ui-menu-item[command="title"]')
+				?.shadowRoot?.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
+			expect(item?.getAttribute('aria-checked')).toBe('false');
+			return item!;
+		});
+		title.click();
+		flushSync();
+		expect(editor.activeElements[0]).toMatchObject({
+			id: 'c',
+			chartData: { style: { hasTitle: true } },
+		});
+		expect(editor.canUndo).toBe(true);
+	});
+
 	it('applies one width to both selected shapes without changing the picture', async () => {
 		const editor = makeEditor([RECT, ELLIPSE, PICTURE]);
 		editor.selection.setAll(['a', 'b']);

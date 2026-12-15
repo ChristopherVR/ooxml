@@ -45,7 +45,16 @@ export function definePptxContextualRibbon(registry: CustomElementRegistry): voi
 			return this.model;
 		}
 		set state(value: PictureRibbonState | undefined) {
-			if (value?.element !== this.model?.element || !value?.editable) this.active?.abort();
+			if (
+				value?.element !== this.model?.element ||
+				!value?.editable ||
+				value.slideIndex !== this.model?.slideIndex ||
+				(value.element?.type === 'chart' &&
+					value.selectedIds?.length &&
+					(value.selectedIds.length !== 1 || value.selectedIds[0] !== value.element.id))
+			) {
+				this.active?.abort();
+			}
 			this.model = value;
 			this.requestUpdate();
 		}

@@ -77,6 +77,7 @@ export function seriesFromNeutral(
 	return {
 		name: name.trim().length > 0 ? name : `Series ${index + 1}`,
 		...(series.index !== undefined ? { idx: series.index } : {}),
+		...(series.order !== undefined && series.order !== series.index ? { order: series.order } : {}),
 		values: fallbackValues,
 		...(hasBlanks ? { blanks: expanded.map((value) => value === null) } : {}),
 		...(xValues.length > 0 ? { xValues } : {}),

@@ -2,6 +2,7 @@ import { html, nothing } from 'lit';
 import { canInteractWithElement } from '../render/element-locks';
 import { shouldShowAccessibilitySection } from '../render/element-non-visual-description';
 import { quarterTurnPatch } from '../render/ribbon-drawing-arrange';
+import { renderChartDesignControls } from './contextual-chart-design';
 import { renderShapeSizeControls } from './contextual-shape-size';
 import { renderMediaControls } from './contextual-media-ribbon';
 import { renderSmartArtControls } from './contextual-smartart-ribbon';
@@ -14,6 +15,9 @@ export type { ContextualControls };
 export function renderContextualControls(context: ContextualControls) {
 	const element = context.state.element;
 	const fields = ribbonFields(context);
+	if (context.group.startsWith('chartDesign.') && element?.type === 'chart') {
+		return renderChartDesignControls(context, fields, element);
+	}
 	if (context.group === 'shapeFormat.arrange' && element) {
 		const { text, command, patch, unavailable } = fields;
 		const reason = canInteractWithElement(element, 'rotate') ? undefined : unavailable;

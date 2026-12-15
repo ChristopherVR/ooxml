@@ -143,6 +143,22 @@ describe('restoreFilteredSeries', () => {
 		expect(result?.series.map((s) => s.name)).toStrictEqual(['A', 'B', 'C']);
 	});
 
+	it('restores the display order after Office assigns a hidden series the highest idx', () => {
+		const fromOffice = chart({
+			series: [
+				{ name: 'North', idx: 0, values: [1] },
+				{ name: 'West', idx: 1, order: 2, values: [3] },
+			],
+			filteredSeries: [{ name: 'South', idx: 2, order: 1, values: [2] }],
+		});
+		const shown = restoreFilteredSeries(fromOffice, 0)!;
+		expect(shown.series.map((s) => s.name)).toEqual(['North', 'South', 'West']);
+		expect(hideChartSeries(shown, 1)?.filteredSeries?.[0]).toMatchObject({
+			idx: 2,
+			order: 1,
+			name: 'South',
+		});
+	});
 	it('gives the restored series back its own idx, so hiding it again keeps its identity', () => {
 		const data = chartWithOneFiltered();
 		const restored = restoreFilteredSeries(data, 0)!;

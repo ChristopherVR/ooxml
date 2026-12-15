@@ -413,6 +413,7 @@ export function createRibbon(
 		for (const strip of [...pictureStrips, ...el.querySelectorAll('pptx-ui-contextual-ribbon')]) {
 			strip.state = {
 				...latestExtra.picture,
+				followDataPoint: handlers.insert.getChartFollowDataPoint?.() ?? true,
 				element: latestSelected,
 				editable: lastEditable,
 				translate: t,
