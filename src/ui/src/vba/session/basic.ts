@@ -23,14 +23,13 @@ export class BasicSelection {
 		readonly source: BasicBytes,
 	) {}
 
-	async open(
+	async #prepare(
 		host: HTMLElement | ShadowRoot,
 		locale: string,
 		strings: VbaUiStrings,
 		notice: (message: string) => void,
-		picked: (project: BasicVbaProject) => void,
 	) {
-		if (this.#disposed || this.#reading || this.#picker) return;
+		if (this.#disposed || this.#reading || this.#picker) return false;
 		this.#reading = true;
 		try {
 			if (!this.#snapshot) {
@@ -52,35 +51,80 @@ export class BasicSelection {
 			this.#picker = dialog;
 			dialog.entries = entries;
 			dialog.locale = locale;
-			dialog.selection = new Set(
-				entries.filter((e) => this.project?.module(e.name)?.library === e.library),
-			);
-			dialog.cancel = () => {
-				if (this.#picker !== dialog) return;
-				this.#picker = undefined;
-				dialog.remove();
-			};
-			dialog.choose = async (selection) => {
-				if (dialog.busy || !selection.length || this.#picker !== dialog) return;
-				dialog.busy = true;
-				let selected;
-				try {
-					selected = await inspectBasicVbaProject(bytes, this.kind, selection);
-				} catch {
-					dialog.unavailable = true;
-					dialog.busy = false;
-					return;
-				}
-				if (this.#picker !== dialog || this.#disposed || !dialog.isConnected) return;
-				dialog.cancel?.();
-				picked(selected);
-			};
-			host.append(dialog);
+			return { bytes, dialog };
 		} catch {
 			if (!this.#disposed) notice(strings.basicUnavailable);
 		} finally {
 			this.#reading = false;
 		}
+	}
+
+	async open(
+		host: HTMLElement | ShadowRoot,
+		locale: string,
+		strings: VbaUiStrings,
+		notice: (message: string) => void,
+		picked: (project: BasicVbaProject) => void,
+	) {
+		const prepared = await this.#prepare(host, locale, strings, notice);
+		if (!prepared || this.#disposed) return;
+		const { bytes, dialog } = prepared;
+		dialog.selection = new Set(
+			dialog.entries.filter((e) => this.project?.module(e.name)?.library === e.library),
+		);
+		dialog.cancel = () => {
+			if (this.#picker !== dialog) return;
+			this.#picker = undefined;
+			dialog.remove();
+		};
+		dialog.choose = async (selection) => {
+			if (dialog.busy || !selection.length || this.#picker !== dialog) return;
+			dialog.busy = true;
+			let selected;
+			try {
+				selected = await inspectBasicVbaProject(bytes, this.kind, selection);
+			} catch {
+				dialog.unavailable = true;
+				dialog.busy = false;
+				return;
+			}
+			if (this.#picker !== dialog || this.#disposed || !dialog.isConnected) return;
+			dialog.cancel?.();
+			picked(selected);
+		};
+		host.append(dialog);
+	}
+
+	/** Save As is independent of the running project. Each new copy starts
+	 * with an empty selection, even if the user previously enabled modules. */
+	async copy(
+		host: HTMLElement | ShadowRoot,
+		locale: string,
+		strings: VbaUiStrings,
+		notice: (message: string) => void,
+	) {
+		const prepared = await this.#prepare(host, locale, strings, notice);
+		if (this.#disposed) return false;
+		if (!prepared) return prepared;
+		const { bytes, dialog } = prepared;
+		dialog.forCopy = true;
+		type Copy = { basicModules?: { source: Uint8Array; modules: typeof dialog.entries } };
+		return new Promise<Copy | false>((resolve) => {
+			const finish = (copy: Copy | false) => {
+				if (this.#picker !== dialog) return;
+				this.#picker = undefined;
+				dialog.remove();
+				resolve(copy);
+			};
+			dialog.cancel = () => finish(false);
+			dialog.choose = (selection) => {
+				if (this.#disposed || !dialog.isConnected || this.#picker !== dialog) return;
+				finish(
+					selection.length ? { basicModules: { source: bytes.slice(), modules: selection } } : {},
+				);
+			};
+			host.append(dialog);
+		});
 	}
 
 	dispose() {

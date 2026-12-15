@@ -178,6 +178,15 @@ export class VbaDocumentSession {
 		this.#basic = new BasicSelection(kind, source);
 	}
 
+	async chooseBasicCopy() {
+		if (this.#disposed || this.#busy) return false;
+		if (this.#basic?.kind !== 'spreadsheet') return;
+		const locale = this.options.locale();
+		return this.#basic.copy(this.options.dialogs, locale, vbaUiStrings(locale), (text) =>
+			this.options.onNotice(text),
+		);
+	}
+
 	async chooseBasic(command: 'macros' | 'editor') {
 		const basic = this.#basic;
 		if (!basic || this.#busy || this.#disposed) return;

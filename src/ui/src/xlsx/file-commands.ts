@@ -74,7 +74,9 @@ export function needsExcelPackage(workbook: Workbook | undefined): boolean {
 	return (
 		workbook?.format === 'xlam' ||
 		(workbook?.format === 'xls' && !!workbook.legacyAddin) ||
-		!!workbook?.requiresMacroCopy ||
+		// Imported Basic libraries require a separate ODS copy. They do
+		// not require an Excel file, which would discard the libraries.
+		(!!workbook?.requiresMacroCopy && workbook.format !== 'ods') ||
 		!!workbook?.hasCustomRibbon ||
 		!!workbook?.vba?.hasProject ||
 		!!workbook?.vba?.macroSheets ||

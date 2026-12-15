@@ -81,6 +81,11 @@ export const vbaStringsZhCN: VbaUiStrings = {
 	kindDocument: '文档',
 	kindForm: '用户窗体',
 	basicTitle: '选择 Basic 模块',
+	basicCopyTitle: '保存 ODS 副本',
+	basicCopyIntro:
+		'请选择要保留的 Basic 模块。请仅包含你信任的代码。副本将省略其他脚本、事件绑定和对话框。工作簿的部分功能可能会丢失。原文件将保持打开状态。',
+	basicCopyNone: '保存时不包含宏',
+	basicCopySelected: '保存并包含所选宏',
 	basicIntro: '请选择文档所需的模块，包括辅助模块。启用宏之前可以查看代码。',
 	basicNext: '继续',
 	basicEmpty: '此文档中没有受支持的 Basic 模块。',

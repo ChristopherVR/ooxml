@@ -81,6 +81,11 @@ export const vbaStringsKo: VbaUiStrings = {
 	kindDocument: '문서',
 	kindForm: '사용자 정의 폼',
 	basicTitle: 'Basic 모듈 선택',
+	basicCopyTitle: 'ODS 사본 저장',
+	basicCopyIntro:
+		'유지할 Basic 모듈을 선택하세요. 신뢰할 수 있는 코드만 포함하세요. 다른 스크립트, 이벤트 연결 및 대화 상자는 사본에서 제외됩니다. 통합 문서의 일부 기능이 손실될 수 있습니다. 원본은 열린 상태로 유지됩니다.',
+	basicCopyNone: '매크로 없이 저장',
+	basicCopySelected: '선택한 매크로와 함께 저장',
 	basicIntro:
 		'보조 모듈을 포함하여 문서에 필요한 모듈을 선택하세요. 매크로를 사용하기 전에 코드를 확인할 수 있습니다.',
 	basicNext: '계속',

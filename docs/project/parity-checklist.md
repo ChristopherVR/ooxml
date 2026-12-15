@@ -340,7 +340,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Additional controls, nested frames and a designer remain open.
 - [ ] **P2** Hosts can load selected VBA-compatible Basic modules across local libraries
       from ODS, ODT or ODP and run Calc, Writer and Impress operations. ODS export can copy selected
-      plaintext modules. The spreadsheet, text and presentation editors support explicit module
+      plaintext modules. Spreadsheet Save As offers a fresh selection for each ODS copy
+      and keeps the original open. Ordinary saves omit scripts.
+      The spreadsheet, text and presentation editors support explicit module
       selection, read-only source previews and separate consent for each selection. ODP import
       covers simple text frames and empty title, subtitle and outline placeholders.
       Wider Basic and UNO support, additional ODP drawings and

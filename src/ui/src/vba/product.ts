@@ -139,6 +139,18 @@ export class ProductVba {
 		return this.#session;
 	}
 
+	/** Only an explicit spreadsheet Save As may request an unsigned Basic copy. */
+	async chooseBasicCopy() {
+		const source = this.#source;
+		if (!this.enabled || !source || !('basic' in source) || source.basic !== 'spreadsheet') return;
+		const session = await this.#ensure();
+		if (!session) return;
+		const current = () => this.enabled && this.#active === session;
+		const selection = await session.chooseBasicCopy();
+		if (!current() || selection === false) return false;
+		if (selection) return { ...selection, current };
+	}
+
 	buttonMacros(): readonly string[] | undefined {
 		return this.enabled ? this.#active?.buttonMacros() : undefined;
 	}

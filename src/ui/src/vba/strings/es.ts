@@ -84,6 +84,11 @@ export const vbaStringsEs: VbaUiStrings = {
 	kindDocument: 'Documento',
 	kindForm: 'UserForm',
 	basicTitle: 'Elegir módulos de Basic',
+	basicCopyTitle: 'Guardar una copia ODS',
+	basicCopyIntro:
+		'Seleccione los módulos de Basic que quiera conservar. Incluya solo código de confianza. Se omiten los demás scripts, las asignaciones de eventos y los diálogos. Se pueden perder algunas funciones del libro. El original permanece abierto.',
+	basicCopyNone: 'Guardar sin macros',
+	basicCopySelected: 'Guardar con las macros seleccionadas',
 	basicIntro:
 		'Seleccione los módulos que necesita el documento, incluidos los auxiliares. Puede revisar el código antes de habilitar las macros.',
 	basicNext: 'Continuar',

@@ -87,6 +87,11 @@ export const vbaStringsEn = {
 	kindDocument: 'Document',
 	kindForm: 'UserForm',
 	basicTitle: 'Choose Basic modules',
+	basicCopyTitle: 'Save an ODS copy',
+	basicCopyIntro:
+		'Select the Basic modules to keep. Only include code you trust. The copy omits other scripts, event bindings and dialogs. Some workbook features may be lost. The original stays open.',
+	basicCopyNone: 'Save without macros',
+	basicCopySelected: 'Save with selected macros',
 	basicIntro:
 		'Select the modules this document needs, including any helpers. You can review the code before enabling macros.',
 	basicNext: 'Continue',

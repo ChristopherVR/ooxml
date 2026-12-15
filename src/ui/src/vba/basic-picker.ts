@@ -15,12 +15,14 @@ export class OfficeUiVbaBasicPicker extends OfficeElement {
 		selection: { attribute: false },
 		locale: { type: String },
 		busy: { type: Boolean },
+		forCopy: { attribute: false },
 		unavailable: { type: Boolean },
 	};
 	declare entries: readonly Entry[];
 	declare selection: ReadonlySet<Entry>;
 	declare locale: string;
 	declare busy: boolean;
+	declare forCopy: boolean;
 	declare unavailable: boolean;
 	choose?: (selection: readonly Entry[]) => void;
 	cancel?: () => void;
@@ -31,6 +33,7 @@ export class OfficeUiVbaBasicPicker extends OfficeElement {
 		this.selection = new Set();
 		this.locale = '';
 		this.busy = false;
+		this.forCopy = false;
 		this.unavailable = false;
 	}
 
@@ -49,14 +52,20 @@ export class OfficeUiVbaBasicPicker extends OfficeElement {
 
 	protected override render() {
 		const s = vbaUiStrings(this.locale);
+		const title = this.forCopy ? s.basicCopyTitle : s.basicTitle;
+		const action = this.forCopy
+			? this.selection.size
+				? s.basicCopySelected
+				: s.basicCopyNone
+			: s.basicNext;
 		return html`<office-ui-dialog
 			open
-			.heading=${s.basicTitle}
+			.heading=${title}
 			.closeLabel=${s.close}
 			@office-dialog-close=${() => this.cancel?.()}
 		>
-			<p>${s.basicIntro}</p>
-			<div class="entries" role="group" aria-label=${s.basicTitle}>
+			<p>${this.forCopy ? s.basicCopyIntro : s.basicIntro}</p>
+			<div class="entries" role="group" aria-label=${title}>
 				${this.entries.map(
 					(entry) =>
 						html`<label>
@@ -76,9 +85,9 @@ export class OfficeUiVbaBasicPicker extends OfficeElement {
 				<button
 					type="button"
 					class="primary"
-					?disabled=${!this.selection.size || this.busy}
+					?disabled=${(!this.forCopy && !this.selection.size) || this.busy}
 					@click=${() => this.choose?.(this.entries.filter((entry) => this.selection.has(entry)))}
-					>${s.basicNext}</button
+					>${action}</button
 				>
 			</div>
 		</office-ui-dialog>`;

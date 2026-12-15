@@ -85,6 +85,11 @@ export const vbaStringsDe: VbaUiStrings = {
 	kindDocument: 'Dokument',
 	kindForm: 'UserForm',
 	basicTitle: 'Basic-Module auswählen',
+	basicCopyTitle: 'ODS-Kopie speichern',
+	basicCopyIntro:
+		'Wählen Sie die Basic-Module, die Sie behalten möchten. Schließen Sie nur vertrauenswürdigen Code ein. Andere Skripte, Ereignisbindungen und Dialoge werden ausgelassen. Einige Funktionen können verloren gehen. Das Original bleibt geöffnet.',
+	basicCopyNone: 'Ohne Makros speichern',
+	basicCopySelected: 'Mit ausgewählten Makros speichern',
 	basicIntro:
 		'Wählen Sie die benötigten Module einschließlich aller Hilfsmodule aus. Sie können den Code prüfen, bevor Sie Makros aktivieren.',
 	basicNext: 'Weiter',

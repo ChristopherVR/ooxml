@@ -108,6 +108,24 @@ describe('Basic document sessions', () => {
 		expect(start).not.toHaveBeenCalled();
 	});
 
+	it('separates the export selection from the modules enabled for execution', async () => {
+		const { session, open, trust, start } = mount(libraries);
+		const select = await open('macros');
+		await select.choose!([select.entries[0]!]);
+		trust()!.dispatchEvent(new CustomEvent(VBA_TRUST_EVENTS.enable));
+		const pending = session.chooseBasicCopy();
+		const copy = () => document.querySelector<OfficeUiVbaBasicPicker>('office-ui-vba-basic-picker');
+		await expect.poll(copy).not.toBeNull();
+		expect(copy()!.selection.size).toBe(0);
+		copy()!.choose!([select.entries[1]!]);
+		const choice = await pending;
+		expect(choice && choice.basicModules?.modules).toEqual([select.entries[1]]);
+		const again = await open('macros');
+		expect([...again.selection]).toEqual([select.entries[0]]);
+		expect(trust()).toBeNull();
+		expect(start).not.toHaveBeenCalled();
+	});
+
 	it('keeps a selection error in the picker without reading unrelated broken modules', async () => {
 		const { open, trust, start } = mount(libraries);
 		const picker = await open('macros');

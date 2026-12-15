@@ -52,9 +52,6 @@ the selected code and its macros before asking for permission to run them.
 PowerPoint macros can find and replace text within part of a shape. Impress
 macros can switch slides and select shapes when the editor provides these controls.
 
-When saving an ODS copy, applications can explicitly select existing plaintext
-Basic modules to keep. The default export continues to omit scripts.
-
 Named `ByRef` arguments in VBA class calls now update the caller's variable.
 Binary dictionary keys keep their final byte even when a string has an odd length.
 

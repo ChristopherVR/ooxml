@@ -83,6 +83,11 @@ export const vbaStringsJa: VbaUiStrings = {
 	kindDocument: 'ドキュメント',
 	kindForm: 'ユーザー フォーム',
 	basicTitle: 'Basic モジュールの選択',
+	basicCopyTitle: 'ODS のコピーを保存',
+	basicCopyIntro:
+		'残す Basic モジュールを選択してください。信頼できるコードのみを含めてください。ほかのスクリプト、イベントの割り当て、ダイアログは除外されます。ブックの一部の機能が失われる場合があります。元のファイルは開いたままになります。',
+	basicCopyNone: 'マクロなしで保存',
+	basicCopySelected: '選択したマクロを含めて保存',
 	basicIntro:
 		'補助モジュールを含め、このドキュメントに必要なモジュールを選択してください。マクロを有効にする前にコードを確認できます。',
 	basicNext: '続行',

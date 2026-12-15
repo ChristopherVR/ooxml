@@ -571,6 +571,16 @@ font names of up to 31 characters and heights from 1 to 409.55 points in twips.
 
 ### Saving selected Calc modules
 
+In the spreadsheet editor, open an ODS workbook with local Basic modules.
+Choose **File > Save As**, keep the ODS format and select **Save**.
+No modules are checked initially, even if you enabled some to run.
+Select each module you want to keep, including any helpers it calls, and
+choose **Save with selected macros**. To omit all scripts, leave every box
+unchecked and choose **Save without macros**. Both choices save a separate
+copy and keep the original open with its unsaved edits. Cancelling writes
+nothing. The picker does not run code or change which modules can run.
+Ordinary Save, programmatic downloads and flat FODS exports omit scripts.
+
 `saveOds` omits scripts by default. To retain specific existing modules, supply the
 original package and select them by library and name. Save the result as a copy.
 

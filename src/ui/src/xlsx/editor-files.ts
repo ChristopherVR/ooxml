@@ -19,6 +19,7 @@ import {
 	type SaveXlsxOptions,
 	type Workbook,
 } from 'ooxml-core/xlsx';
+import type { SaveWorkbookOptions } from 'ooxml-core/xlsx/load';
 import { contentNotes, createTemplateWorkbook, formatNotes, type TemplateId } from './backstage';
 import type { EditorCore } from './editor-core';
 import type { RecoveryEntry } from '../files/recovery-store';
@@ -337,6 +338,7 @@ async function serializeWorkbook(
 	format: 'xlsx' | 'csv' | 'ods' | 'fods',
 	packageKind?: SaveXlsxOptions['packageKind'],
 	onOdsLoss?: (messages: string[]) => void,
+	basicModules?: NonNullable<SaveWorkbookOptions['ods']>['basicModules'],
 ): Promise<Uint8Array> {
 	// A plain package is written by the main entry; the format loader (CSV, password) loads on use.
 	if (format === 'xlsx') {
@@ -365,6 +367,7 @@ async function serializeWorkbook(
 		...(format === 'ods' || format === 'fods'
 			? {
 					ods: {
+						...(basicModules && { basicModules }),
 						onLoss:
 							onOdsLoss ??
 							(() =>
@@ -480,7 +483,11 @@ function copyWarnings(core: EditorCore, format: OutputFormat): string[] {
 	if (format === 'xlsx') {
 		if (requiresMacroCopy(core.workbook))
 			warnings.push(t('Some macro content cannot be saved safely. Keep the original file.'));
-	} else if (needsExcelPackage(core.workbook) || core.vba.hasProjectChanges) {
+	} else if (
+		needsExcelPackage(core.workbook) ||
+		core.vba.hasProjectChanges ||
+		(format === 'csv' && core.workbook?.requiresMacroCopy)
+	) {
 		warnings.push(
 			format === 'ods'
 				? t(
@@ -657,6 +664,22 @@ async function saveDownload(
 			const confirmed = await confirmCopy(core, copyMessage(copyPrompt(core, warnings, format)));
 			if (!confirmed || core.workbook !== workbook) return;
 		}
+		// Save and programmatic downloads never include Basic. The Save As
+		// picker explicitly confirms a separate copy, including any losses.
+		const basicCopy =
+			!directDownload &&
+			reason === 'saveAs' &&
+			format === 'ods' &&
+			!flat &&
+			source === 'ods' &&
+			workbook?.hasBasicCatalog
+				? await core.vba.chooseBasicCopy()
+				: undefined;
+		if (basicCopy === false || core.workbook !== workbook) return;
+		if (basicCopy) {
+			copyOnly = true;
+			checkCopyWarnings(core, format, warnings);
+		}
 		const committed = commitDraft(core);
 		if (!directDownload && !copyOnly && format === 'xlsx') {
 			const finish = await core.vba.beginWorkbookSave(reason === 'saveAs');
@@ -676,8 +699,13 @@ async function saveDownload(
 			() => {
 				odsLoss = true;
 			},
+			basicCopy?.basicModules,
 		);
 		if (core.workbook !== workbook) return;
+		if (basicCopy && !basicCopy.current()) {
+			chrome?.setSaveState(core.dirty.dirty ? 'dirty' : 'saved');
+			return;
+		}
 		checkCopyWarnings(core, format, warnings);
 		if (format === 'ods' && !copyOnly && odsLoss) {
 			const confirmed = await confirmCopy(
