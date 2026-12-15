@@ -80,7 +80,13 @@ function horizontalSpan(from: FloatFrame['relativeFromH'], frames: FloatFrames):
 	}
 }
 
-function verticalSpan(from: FloatFrame['relativeFromV'], frames: FloatFrames): Span {
+type VerticalFrames = Pick<
+	FloatFrames,
+	'pageV' | 'marginV' | 'topMargin' | 'bottomMargin' | 'paragraph' | 'line'
+>;
+type VerticalPage = Pick<LayoutPageBox, 'heightPx' | 'marginTopPx' | 'marginBottomPx'>;
+
+function verticalSpan(from: FloatFrame['relativeFromV'], frames: VerticalFrames): Span {
 	switch (from) {
 		case 'page':
 			return frames.pageV;
@@ -158,6 +164,18 @@ function fillsColumnFromTop(float: LayoutFloat, columnWidthPx: number | undefine
 /** Narrowest room Word sets text in beside a wrapped object (wrap.ts uses the same 36 pt). */
 const MIN_TEXT_SIDE_PX = 48;
 
+function verticalPageFrames(page: VerticalPage) {
+	return {
+		pageV: { start: 0, size: page.heightPx },
+		marginV: {
+			start: page.marginTopPx,
+			size: page.heightPx - page.marginTopPx - page.marginBottomPx,
+		},
+		topMargin: { start: 0, size: page.marginTopPx },
+		bottomMargin: { start: page.heightPx - page.marginBottomPx, size: page.marginBottomPx },
+	};
+}
+
 /**
  * The frames of a body paragraph's float: the page, its margins, the column and the paragraph;
  * `anchor` (from {@link anchorPoint}) is relative to the paragraph's box.
@@ -178,13 +196,7 @@ export function pageFrames(
 		leftMargin: { start: 0, size: left },
 		rightMargin: { start: page.widthPx - page.marginRightPx, size: page.marginRightPx },
 		column: { start: left + column.xPx, size: column.widthPx },
-		pageV: { start: 0, size: page.heightPx },
-		marginV: {
-			start: page.marginTopPx,
-			size: page.heightPx - page.marginTopPx - page.marginBottomPx,
-		},
-		topMargin: { start: 0, size: page.marginTopPx },
-		bottomMargin: { start: page.heightPx - page.marginBottomPx, size: page.marginBottomPx },
+		...verticalPageFrames(page),
 		paragraph: {
 			start: paragraph.topPx - (paragraph.spaceBeforePx ?? 0),
 			size: paragraph.heightPx + (paragraph.spaceBeforePx ?? 0),
@@ -224,6 +236,44 @@ function place(
 	if (align) return area.start + before;
 	if (percent !== undefined) return area.start + (area.size * percent) / 100;
 	return area.start + (offset ?? 0);
+}
+
+type VerticalFloat = Pick<
+	FloatFrame,
+	| 'relativeFromV'
+	| 'heightPx'
+	| 'alignV'
+	| 'offsetYPx'
+	| 'offsetYPercent'
+	| 'effectExtentPx'
+	| 'offsetFromEffectBounds'
+	| 'alignToTwips'
+>;
+
+function verticalPosition(float: VerticalFloat, area: Span, heightPx: number): number {
+	const effect = float.effectExtentPx;
+	const y =
+		place(
+			area,
+			heightPx,
+			float.alignV,
+			float.offsetYPx,
+			float.offsetYPercent,
+			effect?.top,
+			effect?.bottom,
+		) + (!float.alignV && float.offsetFromEffectBounds ? (effect?.top ?? 0) : 0);
+	return float.alignToTwips && float.alignV ? twipsToPx(pxToTwips(y)) : y;
+}
+
+/** Vertical placement for a flowed view supplying its own paragraph and line measurements. */
+export function floatTopOnPage(
+	float: VerticalFloat,
+	page: VerticalPage,
+	paragraph: Span,
+	line?: Span,
+): number {
+	const frames = { ...verticalPageFrames(page), paragraph, ...(line ? { line } : {}) };
+	return verticalPosition(float, verticalSpan(float.relativeFromV, frames), float.heightPx);
 }
 
 /** A float's top-left and the origin its offsets are measured from, in its frames' space. */
@@ -276,19 +326,9 @@ export function placeInFrames(float: FloatFrame, frames: FloatFrames, sizing = f
 			effect?.left,
 			effect?.right,
 		) + (!horizontalAlignment && float.offsetFromEffectBounds ? (effect?.left ?? 0) : 0);
-	const y =
-		place(
-			v,
-			heightPx,
-			float.alignV,
-			float.offsetYPx,
-			float.offsetYPercent,
-			effect?.top,
-			effect?.bottom,
-		) + (!float.alignV && float.offsetFromEffectBounds ? (effect?.top ?? 0) : 0);
 	return {
 		xPx: float.alignToTwips && horizontalAlignment ? twipsToPx(pxToTwips(x)) : x,
-		yPx: float.alignToTwips && float.alignV ? twipsToPx(pxToTwips(y)) : y,
+		yPx: verticalPosition(float, v, heightPx),
 		originXPx: h.start,
 		originYPx: v.start,
 		widthPx,

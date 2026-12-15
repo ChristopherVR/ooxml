@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { dialogByHeading } from './helpers';
-import { openShapes, unfoldArrange } from './word-arrange-support';
+import { choosePosition, openShapes, unfoldArrange } from './word-arrange-support';
 import { savedDocument } from './saved-document';
 
 for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid']) {
@@ -63,29 +63,41 @@ test('Word arranges a floating shape from its Layout ribbon and saves the edit',
 	expect(xml).toMatch(/<a:xfrm[^>]*rot="5400000"/);
 });
 
-test('Position explains why it is unavailable in Draft and Web Layout', async ({ page }) => {
+test('Position applies margin presets in Draft and Web Layout, while Align requires Print Layout', async ({
+	page,
+}) => {
 	const editor = await openShapes(page);
-	await editor.locator('.ProseMirror .dve-shape').first().click();
+	const shape = editor.locator('.ProseMirror .dve-shape').first();
+	await shape.click();
 	const align = editor.getByRole('combobox', { name: 'Align', exact: true });
 	const position = editor.getByRole('combobox', { name: 'Position', exact: true });
-	const note = editor
-		.getByRole('tabpanel', { name: 'Layout', exact: true })
-		.getByText('Print Layout only', { exact: true });
-	const unavailable = async () => {
+	const y = () =>
+		shape.evaluate((element) => {
+			const box = element.getBoundingClientRect();
+			const root = element.closest('.ProseMirror')!.getBoundingClientRect();
+			return box.top - root.top;
+		});
+	for (const mode of ['Draft', 'Web Layout']) {
+		if (mode !== 'Draft') await editor.getByRole('button', { name: mode, exact: true }).click();
+		await unfoldArrange(editor, 'Layout');
 		await expect(align).toBeDisabled();
-		await expect(position).toBeDisabled();
-		await expect(position).toHaveAccessibleDescription(
-			'Switch to Print Layout to arrange drawings.',
-		);
-		await expect(note).toBeVisible();
-	};
-	await unfoldArrange(editor, 'Layout');
-	await unavailable();
-	await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
-	await expect(position).toBeEnabled();
-	await expect(note).toBeHidden();
-	await editor.getByRole('button', { name: 'Web Layout', exact: true }).click();
-	await unavailable();
+		await expect(position).toBeEnabled();
+		// The drawing is 80 px high, plus a 2 px bottom effect, in an 864 px text area.
+		for (const [preset, top] of [
+			['Top Right', 0],
+			['Middle Center', 391],
+			['Bottom Right', 782],
+		] as const) {
+			await choosePosition(editor, preset);
+			await expect.poll(y).toBeCloseTo(top, 0);
+		}
+	}
+	await page.keyboard.press('Control+z');
+	await expect.poll(y).toBeCloseTo(391, 0);
+	await page.keyboard.press('Control+y');
+	await expect.poll(y).toBeCloseTo(782, 0);
+	const { xml } = await savedDocument(page, 'word-position.docx');
+	expect(xml).toContain('<wp:positionV relativeFrom="margin"><wp:align>bottom</wp:align>');
 });
 
 test('Arrange controls fit the ribbon or its overflow in Shape Format and Layout', async ({

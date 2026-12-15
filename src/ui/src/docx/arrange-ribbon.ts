@@ -82,10 +82,6 @@ export function buildArrangeGroup(kind?: 'picture' | 'shape') {
 	);
 	position.classList.add('ribbon-position');
 	position.querySelector('select')!.dataset.arrange = 'position';
-	const positionNote = document.createElement('small');
-	positionNote.className = 'ribbon-position-note';
-	positionNote.hidden = true;
-	position.append(positionNote);
 	return group(
 		'Arrange',
 		position,
@@ -200,7 +196,7 @@ export function syncArrange(
 		else if (key === 'direction') {
 			if (!node?.attrs.textBoxContent && !textDirectionCellAvailable(state))
 				unavailable = 'Select a text box or editable table cell.';
-		} else if ((key === 'align' || key === 'group' || key === 'position') && !printLayout)
+		} else if ((key === 'align' || key === 'group') && !printLayout)
 			unavailable = 'Switch to Print Layout to arrange drawings.';
 		else if (!drawing) unavailable = reason;
 		else if (key === 'rotate' && lockedVml) unavailable = VML_EDIT_REASON;
@@ -213,13 +209,6 @@ export function syncArrange(
 		control.title = description ?? control.getAttribute('aria-label') ?? '';
 		if (description) control.setAttribute('aria-description', description);
 		else control.removeAttribute('aria-description');
-		if (key === 'position') {
-			const note = control.parentElement?.querySelector<HTMLElement>('.ribbon-position-note');
-			if (note) {
-				note.hidden = printLayout;
-				note.textContent = translate(locale, 'Print Layout only');
-			}
-		}
 		const disableOption = (value: string, disabled: boolean, reason?: LocalizationKey) => {
 			const option = [...control.options].find((candidate) => candidate.value === value);
 			if (option) {

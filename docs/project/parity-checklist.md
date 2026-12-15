@@ -3135,8 +3135,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Layout and Shape Format: the Arrange group (Position, Wrap Text, Bring Forward, Send
       Backward, Selection Pane with rename, Align, Group, Rotate) and Text Direction, with canvas
       multi-selection (`docx/arrange-controller.ts`, 2026-11-26).
-- [ ] **P1** Draft and Web Layout draw floating objects with centred or bottom `wp:positionV`
-      at the anchor paragraph top, so Position presets require Print Layout.
+- [x] **P1** Draft and Web Layout offer the Position gallery for pictures and shapes.
+      Center and bottom `wp:positionV` use the shared vertical alignment calculation,
+      including effect bounds. Browser checks cover presets, undo, redo, save and the
+      reflow of page- and paragraph-relative pictures after a resize
+      (`e2e/docx/word-arrange-ribbon.spec.ts`, `e2e/docx/print-float-selection.spec.ts`).
+      These continuous views estimate page boundaries from the flowed text height.
 - [x] **P1** Insert WordArt creates editable OOXML text boxes with fill, outline and shadow
       presets and DrawingML text transforms.
 - [x] **P1** Wide folded ribbon groups scroll within the phone screen. Save, Undo and Redo

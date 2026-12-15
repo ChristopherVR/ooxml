@@ -48,6 +48,11 @@ export function paintPicture(
 	painted?: SVGSVGElement,
 	theme?: ThemeCatalog,
 ): SVGSVGElement | undefined {
+	// The page aligns the authored extent. With height:auto a stretched bitmap would
+	// revert to its intrinsic ratio on load, moving the bottom edge of the drawing.
+	const width = Number(node.attrs.widthPx);
+	const height = Number(node.attrs.heightPx);
+	if (width > 0 && height > 0) content.style.aspectRatio = `${width} / ${height}`;
 	const src =
 		(node.attrs.svgPartName && urlFor(String(node.attrs.svgPartName), 'image/svg+xml')) ||
 		urlFor(String(node.attrs.partName), String(node.attrs.contentType));
@@ -64,8 +69,8 @@ export function paintPicture(
 					PICTURE_FRAME_ID,
 					fill,
 					src,
-					Number(node.attrs.widthPx),
-					Number(node.attrs.heightPx),
+					width,
+					height,
 					json(node.attrs.picture3d),
 				)
 			: undefined;
@@ -82,13 +87,7 @@ export function paintPicture(
 		}
 		return undefined;
 	}
-	const next = pictureSvg(
-		content.ownerDocument,
-		fill,
-		src,
-		Number(node.attrs.widthPx),
-		Number(node.attrs.heightPx),
-	);
+	const next = pictureSvg(content.ownerDocument, fill, src, width, height);
 	if (painted) painted.replaceWith(next);
 	else content.after(next);
 	content.style.display = 'none';

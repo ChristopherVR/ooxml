@@ -135,7 +135,9 @@ detail and limits of each feature already built.
    the same visible result text after `Fields.Update`. Word adds paragraph and section delimiters
    when regenerating the block fields. Broader bibliography formats, shared sources, exact bookmark
    endpoints, mixed authority formatting, and less common field switches remain open.
-   Layout, Picture Format and Shape Format offer Arrange commands for pictures and shapes. Wrap
+   Layout, Picture Format and Shape Format offer Arrange commands for pictures and shapes.
+   Position presets work in Draft, Web Layout and Print Layout. Align, Group and switching
+   between fixed and moving anchors still need Print Layout. Wrap
    point editing, grouping pictures or formatted objects, vertically laid-out table cells in Print
    Layout and PDF, and more coverage of page-anchored objects remain open.
    Other remaining work includes recalculating IF, `=`, DOCPROPERTY and INCLUDE fields, wildcard
@@ -150,7 +152,9 @@ detail and limits of each feature already built.
 
 The View tab and status bar offer Draft, Print Layout, Web Layout, Read Mode,
 Outline and Focus. Web Layout flows across the editor width and shows the
-document page colour. Read Mode flows the body into one or two columns per
+document page colour. Draft and Web Layout use Print Layout's vertical alignment rules
+for floating pictures and shapes, estimating page boundaries from the flowed text height.
+Read Mode flows the body into one or two columns per
 screen, with page buttons and keyboard navigation. Escape returns to the
 previous editor view. Focus hides the ribbon and surrounding panels while
 keeping the current layout editable.

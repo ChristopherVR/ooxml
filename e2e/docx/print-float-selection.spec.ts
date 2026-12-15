@@ -14,7 +14,7 @@ const EMU = 9525;
 const anchor = (id: number, behind: boolean, offsetX: number, offsetY: number, name: string) =>
 	`<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${id}" behindDoc="${behind ? 1 : 0}" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="margin"><wp:posOffset>${offsetX * EMU}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>${offsetY * EMU}</wp:posOffset></wp:positionV><wp:extent cx="${200 * EMU}" cy="${100 * EMU}"/>${behind ? '<wp:wrapNone/>' : '<wp:wrapSquare wrapText="bothSides"/>'}<wp:docPr id="${id}" name="${name}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${200 * EMU}" cy="${100 * EMU}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`;
 
-async function fixture(): Promise<Buffer> {
+async function fixture(content?: string): Promise<Buffer> {
 	const zip = new JSZip();
 	zip.file(
 		'[Content_Types].xml',
@@ -33,15 +33,18 @@ async function fixture(): Promise<Buffer> {
 		'word/document.xml',
 		`<w:document xmlns:w="${w}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>
 <w:p><w:r><w:t>Intro line</w:t></w:r></w:p>
-<w:p>${anchor(1, false, 300, 0, 'Front')}<w:r><w:t>Text beside the front picture</w:t></w:r></w:p>
+${
+	content ??
+	`<w:p>${anchor(1, false, 300, 0, 'Front')}<w:r><w:t>Text beside the front picture</w:t></w:r></w:p>
 <w:p><w:r><w:t>Spacer</w:t></w:r></w:p><w:p><w:r><w:t>Spacer</w:t></w:r></w:p><w:p><w:r><w:t>Spacer</w:t></w:r></w:p><w:p><w:r><w:t>Spacer</w:t></w:r></w:p><w:p><w:r><w:t>Spacer</w:t></w:r></w:p>
-<w:p>${anchor(2, true, 0, 0, 'Behind')}<w:r><w:t>Text drawn over the back picture</w:t></w:r></w:p>
+<w:p>${anchor(2, true, 0, 0, 'Behind')}<w:r><w:t>Text drawn over the back picture</w:t></w:r></w:p>`
+}
 <w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`,
 	);
 	return zip.generateAsync({ type: 'nodebuffer' });
 }
 
-async function open(page: Page): Promise<Locator> {
+async function load(page: Page, content?: string): Promise<Locator> {
 	page.on('dialog', (dialog) => void dialog.accept());
 	await page.goto('/?framework=vanilla');
 	await (
@@ -49,15 +52,64 @@ async function open(page: Page): Promise<Locator> {
 	).setInputFiles({
 		name: 'floats.docx',
 		mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-		buffer: await fixture(),
+		buffer: await fixture(content),
 	});
 	const editor = page.locator('docx-editor');
 	await expect(editor.locator('.ProseMirror').first()).toContainText('Intro line');
+	return editor;
+}
+
+async function open(page: Page): Promise<Locator> {
+	const editor = await load(page);
 	await editor.getByRole('tab', { name: 'View', exact: true }).click();
 	await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
 	await expect(editor.locator('.dve-print-float')).toHaveCount(2);
 	return editor;
 }
+
+test('Draft and Web Layout align imported pictures to the page and a reflowing paragraph', async ({
+	page,
+}) => {
+	const aligned = (id: number, from: string, alignment: string) =>
+		anchor(id, true, 0, 0, 'Drawing' + id).replace(
+			/<wp:positionV[^>]*>.*?<\/wp:positionV>/,
+			`<wp:positionV relativeFrom="${from}"><wp:align>${alignment}</wp:align></wp:positionV>`,
+		);
+	const editor = await load(
+		page,
+		`<w:p>${aligned(1, 'page', 'bottom')}${aligned(2, 'paragraph', 'center')}
+		<w:r><w:t>${'Sample text to wrap across several lines. '.repeat(38)}</w:t></w:r></w:p>`,
+	);
+	const pictures = editor.locator('.ProseMirror').first().locator('.dve-float-absolute');
+	await expect(pictures).toHaveCount(2);
+	const offsets = () =>
+		pictures.evaluateAll(([bottom, center]) => {
+			const origin = bottom!.closest('.ProseMirror')!.getBoundingClientRect();
+			const paragraph = center!.closest('p')!.getBoundingClientRect();
+			const centered = center!.getBoundingClientRect();
+			const zoom = Number(getComputedStyle(center!).getPropertyValue('--dve-zoom')) || 1;
+			return {
+				bottom: (bottom!.getBoundingClientRect().bottom - origin.top) / zoom,
+				center: (centered.top + centered.height / 2 - paragraph.top - paragraph.height / 2) / zoom,
+				height: paragraph.height / zoom,
+			};
+		});
+	let previousHeight = 0;
+	for (const width of [1366, 1180, 740]) {
+		if (width === 1180) {
+			await editor.getByRole('button', { name: 'Web Layout', exact: true }).click();
+			await expect(editor.locator('.dve-canvas')).toHaveAttribute('data-document-view', 'web');
+		}
+		await page.setViewportSize({ width, height: 1400 });
+		await expect
+			.poll(async () => Math.abs((await offsets()).height - previousHeight))
+			.toBeGreaterThan(15);
+		// A Letter sheet ends 960 px below the start of the text area.
+		await expect.poll(async () => (await offsets()).bottom).toBeCloseTo(960, 0);
+		await expect.poll(async () => (await offsets()).center).toBeCloseTo(0, 0);
+		previousHeight = (await offsets()).height;
+	}
+});
 
 const front = (editor: Locator) =>
 	editor.locator('.dve-print-float[data-block-id]:not(.dve-print-float-behind)');

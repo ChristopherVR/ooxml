@@ -4,37 +4,40 @@
 // top is set from that page's top, as Print Layout places it.
 import { Plugin } from 'prosemirror-state';
 import type { PicturePlacement } from 'ooxml-core/docx';
+import { floatTopOnPage } from 'ooxml-core/docx/layout';
 
 /** What a drawing placed against the page needs: its vertical frame, offset or alignment and height. */
-export interface PageAnchor {
-	from: 'page' | 'margin' | 'topMargin' | 'bottomMargin';
-	offsetPx: number;
-	alignV?: PicturePlacement['alignV'];
+export interface PageAnchor extends Pick<
+	PicturePlacement,
+	'relativeFromV' | 'offsetYPx' | 'offsetYPercent' | 'alignV' | 'effectExtentPx' | 'alignToTwips'
+> {
+	offsetFromEffectBounds?: true;
 	heightPx: number;
 	/** Set through `margin-top` (a wrapping float) rather than `top`. */
 	flow: boolean;
 }
 
-const FROM = new Set([
-	'page',
-	'margin',
-	'topMargin',
-	'bottomMargin',
-	'insideMargin',
-	'outsideMargin',
-]);
-
-/** The page anchor of a placement, or undefined for one measured from its paragraph or line. */
+/** Plain offsets from the paragraph can already be expressed by the frame's CSS. */
 export function pageAnchorOf(
 	placement: PicturePlacement,
 	heightPx: number,
 ): PageAnchor | undefined {
 	const from = placement.relativeFromV;
-	if (!from || !FROM.has(from)) return undefined;
+	if (
+		(!from || from === 'paragraph') &&
+		!placement.alignV &&
+		placement.offsetYPercent === undefined
+	)
+		return undefined;
 	return {
-		from:
-			from === 'insideMargin' || from === 'outsideMargin' ? 'page' : (from as PageAnchor['from']),
-		offsetPx: placement.offsetYPx ?? 0,
+		relativeFromV: from ?? 'paragraph',
+		offsetYPx: placement.offsetYPx ?? 0,
+		...(placement.offsetYPercent !== undefined ? { offsetYPercent: placement.offsetYPercent } : {}),
+		...(placement.effectExtentPx ? { effectExtentPx: placement.effectExtentPx } : {}),
+		...(placement.alignToTwips ? { alignToTwips: true } : {}),
+		...(placement.truncateOffsetsToTwips && placement.align
+			? { offsetFromEffectBounds: true }
+			: {}),
 		...(placement.alignV ? { alignV: placement.alignV } : {}),
 		heightPx,
 		flow: placement.wrap !== 'none',
@@ -47,29 +50,6 @@ interface Page {
 	marginBottomPx: number;
 }
 
-/** The drawing's top on its page. */
-export function pageTop(anchor: PageAnchor, page: Page): number {
-	const area =
-		anchor.from === 'page'
-			? { start: 0, size: page.heightPx }
-			: anchor.from === 'topMargin'
-				? { start: 0, size: page.marginTopPx }
-				: anchor.from === 'bottomMargin'
-					? { start: page.heightPx - page.marginBottomPx, size: page.marginBottomPx }
-					: {
-							start: page.marginTopPx,
-							size: page.heightPx - page.marginTopPx - page.marginBottomPx,
-						};
-	if (!anchor.alignV) return area.start + anchor.offsetPx;
-	const side =
-		anchor.alignV === 'bottom' || anchor.alignV === 'outside'
-			? 1
-			: anchor.alignV === 'center'
-				? 0.5
-				: 0;
-	return area.start + (area.size - anchor.heightPx) * side;
-}
-
 /**
  * The top of a paragraph on its page, from its top in the flowed text (`y`), the flowed tops of the
  * page breaks before it, and the page's text height.
@@ -80,8 +60,27 @@ export function paragraphTopOnPage(y: number, breaks: readonly number[], page: P
 	return page.marginTopPx + ((y - start) % text);
 }
 
-const length = (style: CSSStyleDeclaration, name: string, fallback: number) =>
-	Number.parseFloat(style.getPropertyValue(name)) || fallback;
+function length(style: CSSStyleDeclaration, name: string, fallback: number) {
+	const value = Number.parseFloat(style.getPropertyValue(name));
+	return Number.isFinite(value) ? value : fallback;
+}
+
+/** A collapsed range beside a float identifies its anchor's text line, even after wrapping. */
+function anchorLine(drawing: HTMLElement, paragraph: Element, start: number, zoom: number) {
+	const range = drawing.ownerDocument.createRange();
+	range.setStartBefore(drawing);
+	range.collapse(true);
+	const box = range.getBoundingClientRect?.();
+	const size = length(
+		getComputedStyle(paragraph),
+		'line-height',
+		box?.height ? box.height / zoom : 0,
+	);
+	const offset = box?.height
+		? (box.top - paragraph.getBoundingClientRect().top) / zoom - (size - box.height / zoom) / 2
+		: 0;
+	return { start: start + offset, size };
+}
 
 /** Sets the top of every page-anchored drawing in `root`, the editing surface. */
 export function placePageAnchors(root: HTMLElement): void {
@@ -112,9 +111,18 @@ export function placePageAnchors(root: HTMLElement): void {
 		}
 		const paragraph = drawing.closest('p, li, td, th') ?? drawing.parentElement;
 		if (!paragraph) continue;
-		const offset = pageTop(anchor, page) - paragraphTopOnPage(top(paragraph), breaks, page);
-		if (anchor.flow) drawing.style.marginTop = `${Math.max(0, Math.round(offset * 100) / 100)}px`;
-		else drawing.style.top = `${Math.round(offset * 100) / 100}px`;
+		const y = top(paragraph);
+		const start = paragraphTopOnPage(y, breaks, page);
+		const size = paragraph.getBoundingClientRect().height / zoom;
+		const line =
+			anchor.relativeFromV === 'line' ? anchorLine(drawing, paragraph, start, zoom) : undefined;
+		const target = floatTopOnPage(anchor, page, { start, size }, line);
+		// Absolute drawings use the CSS containing block, which need not be the paragraph.
+		const parent = drawing.offsetParent;
+		const origin = !anchor.flow && parent ? top(parent) + parent.clientTop : y;
+		const offset = Math.round((target - start + y - origin) * 100) / 100;
+		if (anchor.flow) drawing.style.marginTop = `${offset}px`;
+		else drawing.style.top = `${offset}px`;
 	}
 }
 
@@ -130,10 +138,22 @@ export function pageAnchorPlugin(): Plugin {
 					placePageAnchors(view.dom as HTMLElement);
 				});
 			};
+			// Changing to Web Layout or resizing the window reflows lines without an editor transaction.
+			let width = 0;
+			const observer =
+				typeof ResizeObserver === 'undefined'
+					? undefined
+					: new ResizeObserver(([entry]) => {
+							if (!entry || width === entry.contentRect.width) return;
+							width = entry.contentRect.width;
+							schedule();
+						});
+			observer?.observe(view.dom);
 			schedule();
 			return {
 				update: schedule,
 				destroy: () => {
+					observer?.disconnect();
 					if (frame) cancelAnimationFrame(frame);
 				},
 			};

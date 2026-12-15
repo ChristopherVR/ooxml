@@ -39,7 +39,7 @@ export {
 export { layoutDocument, layoutDocumentModel, storyTextBoxLayouts } from './layout';
 export { finalReviewStructure, originalReviewStructure } from '../review-final-structure';
 export { reviewSourceLength, type LayoutReviewOptions } from './review-display';
-export { floatPosition, floatOrigin, FLOAT_WRAP_NOTE } from './floats';
+export { floatPosition, floatOrigin, floatTopOnPage, FLOAT_WRAP_NOTE } from './floats';
 export { positionFloats } from './position-floats';
 export { paragraphBorderBands } from './adapt-paragraph-box';
 export {
