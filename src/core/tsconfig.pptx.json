@@ -11,6 +11,7 @@
 			"#list-number-formats": ["./docx/numbering-word-formats.ts"],
 			"ooxml-core/collab": ["./collab/index.ts"],
 			"ooxml-core/digest": ["./digest/index.ts"],
+			"ooxml-core/math": ["./math/index.ts"],
 			"ooxml-core/pdf/write": ["./pdf/write/index.ts"],
 			"ooxml-core/pptx": ["./pptx/index.ts"],
 			"ooxml-core/pptx/editor/render/table-style-builtins": [
