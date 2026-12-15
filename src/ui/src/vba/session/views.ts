@@ -51,6 +51,7 @@ export function macrosModel(
 		scopes: [{ id: 'document', label: documentName }],
 		scope: 'document',
 		canRun: ability.canRun,
+		canDebug: !!project && !('locked' in project && project.locked),
 		canEdit: ability.canEdit,
 		hasOptions: !!project && 'host' in project,
 		hasShortcuts: !!project && 'host' in project && project.host === 'excel',
@@ -123,6 +124,7 @@ export function editorProject(
 		name: project.name,
 		document: documentName,
 		groups,
+		canDebug: true,
 		modules: project.modules().map((module) => ({
 			id: module.name,
 			name: module.name,

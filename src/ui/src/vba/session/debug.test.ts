@@ -1,0 +1,201 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { readVbaProject } from 'ooxml-core/vba';
+import { afterEach, expect, it, vi } from 'vitest';
+import { buildBasicPackage } from '../../../../core/vba/test-support/basic-package';
+import { testVbaWorker } from '../__fixtures__/worker';
+import {
+	VBA_MACROS_EVENTS,
+	VBA_TRUST_EVENTS,
+	type OfficeUiVbaEditor,
+	type OfficeUiVbaMacrosDialog,
+} from '../index';
+import type { OfficeUiVbaBasicPicker } from '../basic-picker';
+import { VBA_EDITOR_EVENTS } from '../editor/editor-base';
+import { VbaDocumentSession } from './index';
+
+const fixture = resolve('../core/vba/__fixtures__/vba-excel.xlsm');
+let session: VbaDocumentSession;
+const macro = `Sub Main()
+ Dim count As Long
+ count = 6
+ Increment count
+ Debug.Print count
+End Sub`;
+const helper = `Public Sub Increment(ByRef n As Long)
+ n = n + 1
+End Sub`;
+
+function create() {
+	const start = vi.fn(() => testVbaWorker());
+	const notices = document.createElement('div');
+	document.body.append(notices);
+	const onNotice = vi.fn();
+	session = new VbaDocumentSession({
+		product: 'excel',
+		appName: 'Spreadsheet',
+		dialogs: document.body,
+		notices,
+		fileName: () => 'Report',
+		locale: () => 'en',
+		readOnly: () => false,
+		onChange: () => undefined,
+		onNotice,
+		startWorker: start,
+	});
+	const enable = () =>
+		notices
+			.querySelector('office-ui-vba-trust-bar')!
+			.dispatchEvent(new CustomEvent(VBA_TRUST_EVENTS.enable));
+	return { start, enable, onNotice };
+}
+
+async function book(code = macro) {
+	const h = create();
+	const read = await readVbaProject(new Uint8Array(readFileSync(fixture)));
+	if (read.status !== 'ok') throw new Error('Expected Excel project');
+	for (const module of read.project.modules())
+		read.project.setModuleCode(module.name, 'Option Explicit');
+	read.project.setModuleCode('Module1', code);
+	const other = read.project.addModule('standard').name;
+	read.project.setModuleCode(other, helper);
+	await session.loadResult(async () => read);
+	session.openEditor('Module1');
+	const editor = document.querySelector<OfficeUiVbaEditor>('office-ui-vba-editor')!;
+	await editor.updateComplete;
+	await editor.codePane?.updateComplete;
+	return { ...h, editor, other, read };
+}
+
+function key(editor: OfficeUiVbaEditor, key: string, options: KeyboardEventInit = {}) {
+	return editor.dispatchEvent(
+		new KeyboardEvent('keydown', {
+			bubbles: true,
+			cancelable: true,
+			composed: true,
+			key,
+			...options,
+		}),
+	);
+}
+
+afterEach(() => {
+	session.dispose();
+	document.body.replaceChildren();
+});
+
+it('gates stepping on consent, maps hidden headers and enters an unopened module', async () => {
+	const { editor, other, enable, start, onNotice } = await book();
+	editor.codePane!.reveal(4);
+	expect(key(editor, 'F8', { altKey: true })).toBe(true);
+	expect(key(editor, 'F9')).toBe(false);
+	key(editor, 'F8');
+	expect(start).not.toHaveBeenCalled();
+	expect(editor.debug.breakpoints).toEqual([{ module: 'Module1', line: 4 }]);
+	enable();
+	key(editor, 'F5');
+	await expect.poll(() => editor.debug.snapshot?.reason).toBe('breakpoint');
+	expect(editor.debug.current).toMatchObject({
+		module: 'Module1',
+		line: 4,
+		locals: [{ name: 'count', value: 6 }],
+	});
+	expect(editor.codePane!.readOnly).toBe(true);
+	editor.debug.watch('count');
+	key(editor, 'F8');
+	await expect.poll(() => editor.debug.current?.module).toBe(other);
+	await expect.poll(() => editor.codePane?.caret.line).toBe(2);
+	expect(editor.debug.snapshot?.stack[1]).toMatchObject({ module: 'Module1', line: 4 });
+	key(editor, 'F8', { shiftKey: true, ctrlKey: true });
+	await expect.poll(() => editor.debug.current?.line).toBe(5);
+	expect(editor.debug.current?.locals[0]?.value).toBe(7);
+	key(editor, 'F5');
+	await expect.poll(() => editor.running).toBe(false);
+	expect(editor.immediateLines.join('').trim()).toBe('7');
+	expect(editor.debug.snapshot).toBeUndefined();
+	expect(editor.debug.watches.get('count')).toBe('count');
+	expect(start).toHaveBeenCalledOnce();
+	expect(onNotice).not.toHaveBeenCalled();
+	editor.dispatchEvent(
+		new CustomEvent(VBA_EDITOR_EVENTS.sourceChange, {
+			detail: { module: 'Module1', source: "' comment\n" + macro },
+		}),
+	);
+	await editor.updateComplete;
+	expect(editor.debug.breakpoints).toHaveLength(0);
+});
+
+it('cancels a suspended run on close and forgets watched names when a project is replaced', async () => {
+	const { editor, enable, read, onNotice } = await book();
+	enable();
+	editor.codePane!.reveal(3);
+	key(editor, 'F9');
+	key(editor, 'F8');
+	await expect.poll(() => editor.debug.snapshot?.reason).toBe('entry');
+	editor.debug.watch('count');
+	editor.dispatchEvent(new CustomEvent(VBA_EDITOR_EVENTS.close));
+	await expect.poll(() => editor.running).toBe(false);
+	expect(editor.debug.snapshot).toBeUndefined();
+	expect(editor.immediateLines).toEqual([]);
+	session.openEditor('Module1');
+	editor.codePane!.reveal(3);
+	key(editor, 'F5');
+	await expect.poll(() => editor.debug.snapshot?.reason).toBe('breakpoint');
+	await session.loadResult(async () => read);
+	await expect.poll(() => editor.running).toBe(false);
+	expect(editor.debug.current).toBeUndefined();
+	expect(editor.debug.breakpoints).toHaveLength(0);
+	expect(editor.debug.watches.size).toBe(0);
+	expect(editor.immediateLines).toEqual([]);
+	expect(onNotice).not.toHaveBeenCalled();
+});
+
+it('pauses an active macro on Ctrl+Break and resets without resuming the loop', async () => {
+	const { editor, enable } = await book('Sub Main()\nDebug.Print "begin"\nDo\nLoop\nEnd Sub');
+	enable();
+	editor.codePane!.reveal(2);
+	key(editor, 'F5');
+	await expect.poll(() => editor.immediateLines.join('')).toContain('begin');
+	key(editor, 'Pause', { ctrlKey: true });
+	await expect.poll(() => editor.debug.snapshot?.reason).toBe('pause');
+	editor.dispatchEvent(new CustomEvent(VBA_EDITOR_EVENTS.reset));
+	await expect.poll(() => editor.running).toBe(false);
+	expect(editor.debug.current).toBeUndefined();
+});
+
+it.each(['Option VBASupport 1', 'Option Explicit'])(
+	'steps through selected read-only Basic modules under %s',
+	async (option) => {
+		const { enable, start, onNotice } = create();
+		const bytes = await buildBasicPackage('spreadsheet', {
+			Standard: {
+				Entry: `${option}\nSub Report()\nDim price As Long\nprice = 33\nDebug.Print price\nEnd Sub`,
+			},
+		});
+		session.bindBasic('spreadsheet', () => bytes);
+		await session.chooseBasic('macros');
+		const picker = document.querySelector<OfficeUiVbaBasicPicker>('office-ui-vba-basic-picker')!;
+		await picker.updateComplete;
+		await picker.choose!([picker.entries[0]!]);
+		const dialog = document.querySelector<OfficeUiVbaMacrosDialog>('office-ui-vba-macros-dialog')!;
+		const step = () =>
+			dialog.dispatchEvent(
+				new CustomEvent(VBA_MACROS_EVENTS.stepInto, { detail: { macro: dialog.model.macros[0] } }),
+			);
+		step();
+		expect(start).not.toHaveBeenCalled();
+		enable();
+		step();
+		const editor = document.querySelector<OfficeUiVbaEditor>('office-ui-vba-editor')!;
+		await expect.poll(() => editor.debug.current?.line).toBe(4);
+		expect(editor.codePane?.readOnly).toBe(true);
+		key(editor, 'F8', { shiftKey: true });
+		await expect.poll(() => editor.debug.current?.line).toBe(5);
+		expect(editor.debug.current?.locals[0]?.value).toBe(33);
+		key(editor, 'F5');
+		await expect.poll(() => editor.running).toBe(false);
+		expect(editor.immediateLines.join('').trim()).toBe('33');
+		expect(editor.codePane?.readOnly).toBe(true);
+		expect(onNotice).not.toHaveBeenCalled();
+	},
+);

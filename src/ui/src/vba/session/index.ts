@@ -109,6 +109,12 @@ export class VbaDocumentSession {
 			dialogHost: () => options.dialogs,
 			locale: options.locale,
 			debug: (text) => this.#editor?.appendImmediate(text),
+			onPause: (data, signal) => {
+				const editor = this.#editor;
+				if (this.#disposed || !this.#enabled || this.#project?.locked || !editor?.isConnected)
+					return 'stop';
+				return editor.debug.hold(data, signal);
+			},
 			runForm: async (modal, run) => {
 				const revision = this.#revision;
 				if (this.#disposed || !this.#enabled) return;
@@ -134,6 +140,7 @@ export class VbaDocumentSession {
 	}
 
 	async loadResult(readProject: () => Promise<VbaProjectRead>): Promise<void> {
+		this.#editor?.debug.reset();
 		this.#basic?.dispose();
 		this.#basic = undefined;
 		this.#opening = true;
@@ -205,6 +212,7 @@ export class VbaDocumentSession {
 					project.modules().some((m) => current.module(m.name)?.library !== m.library)
 				) {
 					this.#runner.dispose();
+					this.#editor?.debug.reset();
 					this.#enabled = false;
 					this.#revision++;
 					this.#clearTrust();
@@ -441,7 +449,22 @@ export class VbaDocumentSession {
 			VBA_MACROS_EVENTS.run,
 			(event) => {
 				const macro = detail(event).macro;
-				if (macro) void this.#execute(() => this.#runner.run(macro.qualifiedName));
+				if (!macro) return;
+				if (this.#editor?.isConnected && this.#editor.debug.breakpoints.length)
+					this.#runFromEditor(macro.qualifiedName, false);
+				else void this.#execute(() => this.#runner.run(macro.qualifiedName));
+			},
+			{ signal },
+		);
+		dialog.addEventListener(
+			VBA_MACROS_EVENTS.stepInto,
+			(event) => {
+				const entry = this.#runnable
+					?.macros()
+					.find((m) => m.qualifiedName === detail(event).macro?.qualifiedName);
+				if (!entry || !this.#ability.canRun || this.#project?.locked) return;
+				this.openEditor(entry.module);
+				this.#runFromEditor(entry.qualifiedName, true);
 			},
 			{ signal },
 		);
@@ -580,17 +603,18 @@ export class VbaDocumentSession {
 				this.openEditor(name);
 			}),
 		);
-		on<{ module: string; procedure: string | null }>(
-			VBA_EDITOR_EVENTS.run,
-			({ module, procedure }) => {
-				if (!this.#enabled && this.#runnable) {
-					this.#showTrustIn(editor)?.focusConsent();
-					return;
-				}
-				if (procedure) void this.#execute(() => this.#runner.run(`${module}.${procedure}`));
-				else this.openMacros();
-			},
-		);
+		type Entry = { module: string; procedure: string | null };
+		const run = ({ module, procedure }: Entry, step: boolean) => {
+			if (!this.#enabled && this.#runnable) {
+				this.#showTrustIn(editor)?.focusConsent();
+				return;
+			}
+			if (procedure) this.#runFromEditor(`${module}.${procedure}`, step);
+			else this.openMacros();
+		};
+		on<Entry>(VBA_EDITOR_EVENTS.run, (entry) => run(entry, false));
+		on<Entry>(VBA_EDITOR_EVENTS.stepInto, (entry) => run(entry, true));
+		on(VBA_EDITOR_EVENTS.pause, () => this.#runner.pause());
 		on<{ text: string }>(
 			VBA_EDITOR_EVENTS.immediate,
 			({ text }) => void this.#execute(() => this.#runner.immediate(text)),
@@ -600,8 +624,31 @@ export class VbaDocumentSession {
 			else if (this.#enabled)
 				void this.#runner.reset().catch((error: unknown) => this.#notifyError(error));
 		});
-		on(VBA_EDITOR_EVENTS.close, () => editor.remove());
+		on(VBA_EDITOR_EVENTS.close, () => {
+			if (editor.debug.running) this.#runner.cancel();
+			editor.remove();
+		});
 		return editor;
+	}
+
+	#runFromEditor(name: string, breakOnEntry: boolean) {
+		const editor = this.#editor;
+		if (!editor?.isConnected || this.#project?.locked || !this.#ability.canRun) return;
+		void this.#execute(async () => {
+			const project = this.#runnable;
+			if (!project || !editor.isConnected || !this.#enabled || this.#project?.locked) return;
+			const headers = new Map(
+				project
+					.runnableModules()
+					.map((m) => [m.name.toLowerCase(), headerLines(splitVbaModuleSource(m.source).header)]),
+			);
+			const settings = editor.debug.start(headers, breakOnEntry);
+			try {
+				return await this.#runner.run(name, settings);
+			} finally {
+				editor.debug.end();
+			}
+		});
 	}
 
 	#edit(change: (project: VbaProjectModel) => void): void {
@@ -802,6 +849,7 @@ export class VbaDocumentSession {
 				);
 			}
 			const result = await work();
+			if (this.#disposed || revision !== this.#revision) return;
 			if (result && !result.ok) this.#sheetActions = [];
 			if (result && !result.ok && result.status !== 'cancel' && !this.#disposed) {
 				const error = result.error;
@@ -816,7 +864,7 @@ export class VbaDocumentSession {
 			}
 		} catch (error) {
 			this.#sheetActions = [];
-			this.#notifyError(error);
+			if (revision === this.#revision) this.#notifyError(error);
 		} finally {
 			this.#busy = false;
 			finish();
@@ -934,6 +982,7 @@ export class VbaDocumentSession {
 		this.#runner.dispose();
 		this.#clearTrust();
 		this.#macros?.remove();
+		this.#editor?.debug.reset();
 		this.#editor?.remove();
 	}
 }

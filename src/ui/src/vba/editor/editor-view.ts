@@ -35,6 +35,8 @@ export interface EditorViewInput {
 }
 
 export interface CodePanesInput {
+	debug: import('./debugger').EditorDebugger | null;
+	running: boolean;
 	t: VbaTranslate;
 	locked: boolean;
 	active: string;
@@ -72,6 +74,24 @@ export function renderPanes(input: CodePanesInput): TemplateResult {
 				.highlighter=${input.highlighter}
 				.procedures=${module.procedures ?? []}
 				.diagnostics=${module.diagnostics ?? []}
+				.debugLines=${
+					input.debug
+						? {
+								points: new Set(
+									input.debug.breakpoints
+										.filter((p) => p.module === module.name)
+										.map((p) => p.line),
+								),
+								current:
+									input.debug.current?.module.toLowerCase() === module.name.toLowerCase()
+										? input.debug.current.line
+										: 0,
+								...(!input.running && {
+									toggle: (line: number) => input.debug?.toggle(module.name, line),
+								}),
+							}
+						: null
+				}
 			></office-ui-vba-code-pane>`,
 	)}`;
 }

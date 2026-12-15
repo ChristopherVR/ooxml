@@ -7,6 +7,8 @@ import {
 	VbaHostObjects,
 	VbaRunner,
 	type VbaLoadResult,
+	type VbaDebugSettings,
+	type VbaPauseHandler,
 	type BasicVbaProject,
 	type VbaOfficeHost,
 	type VbaOfficeBindings,
@@ -31,6 +33,7 @@ export interface VbaRunBridgeOptions {
 	/** The default title of MsgBox and InputBox (`Microsoft Excel`). */
 	readonly appName: string;
 	readonly debug: (text: string) => void;
+	readonly onPause?: VbaPauseHandler;
 	readonly runForm?: RunFormAction;
 	readonly start?: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
 	readonly limits?: Partial<VbaRunLimits>;
@@ -69,6 +72,7 @@ export class VbaRunBridge {
 			objects: this.#objects,
 			...(options.limits ? { limits: options.limits } : {}),
 			debug: options.debug,
+			...(options.onPause && { onPause: options.onPause }),
 			ui: {
 				msgBox: (prompt, buttons, title, signal) => {
 					return showVbaMsgBox(options.dialogHost(), {
@@ -193,8 +197,12 @@ export class VbaRunBridge {
 		if (entry) return runner.fireEvent(entry.module, entry.event, entry.args);
 	}
 
-	run(name: string): Promise<VbaRunResult> {
-		return this.#ensure().run(name);
+	run(name: string, debug?: VbaDebugSettings): Promise<VbaRunResult> {
+		return this.#ensure().run(name, [], debug);
+	}
+
+	pause(): boolean {
+		return this.#runner?.pause() ?? false;
 	}
 
 	fireEvent(module: string, event: string): Promise<VbaRunResult> {

@@ -11,6 +11,12 @@ import type { VbaModuleKind } from './types';
 
 export type VbaGlyph =
 	| 'run'
+	| 'stepInto'
+	| 'stepOver'
+	| 'stepOut'
+	| 'pause'
+	| 'breakpoint'
+	| 'clearBreakpoints'
 	| 'reset'
 	| 'module'
 	| 'class'
@@ -29,6 +35,12 @@ export type VbaGlyph =
 
 // prettier-ignore
 const SHAPES: Readonly<Record<VbaGlyph, TemplateResult>> = {
+	stepInto: svg`<path d="M10 2v9 M6 7l4 4 4-4"></path><circle class="fill" cx="10" cy="16" r="2"></circle>`,
+	stepOver: svg`<path d="M2 10a8 8 0 0116 0 M14 7l4 4V6"></path><circle class="fill" cx="10" cy="15" r="2"></circle>`,
+	stepOut: svg`<path d="M10 12V3 M6 7l4-4 4 4"></path><circle class="fill" cx="10" cy="16" r="2"></circle>`,
+	pause: svg`<path class="fill" d="M5 4h3v12H5z M12 4h3v12h-3z"></path>`,
+	breakpoint: svg`<circle class="fill" cx="10" cy="10" r="6"></circle>`,
+	clearBreakpoints: svg`<circle cx="8" cy="8" r="5"></circle><path d="M12 12l6 6 M12 18l6-6"></path>`,
 	run: svg`<path class="fill" d="M6 4l10 6-10 6z"></path>`,
 	reset: svg`<rect class="fill" x="5" y="5" width="10" height="10" rx="1"></rect>`,
 	module: svg`<path d="M5 3h7l3 3v11H5z M12 3v3h3 M7.5 9.5h5 M7.5 12h5 M7.5 14.5h3"></path>`,

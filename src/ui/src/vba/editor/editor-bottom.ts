@@ -1,5 +1,5 @@
 /**
- * The VBA editor's bottom panel: the Immediate window and the error list as two tabs, with a
+ * The VBA editor's bottom panel: the Immediate window, errors and debugger tabs, with a
  * button that hides the panel down to its tab row (choosing a tab shows it again).
  *
  * @module vba/editor/editor-bottom
@@ -8,11 +8,14 @@ import { html } from 'lit';
 import type { VbaTranslate } from '../strings/index';
 import { vbaGlyph } from '../icons';
 import { renderImmediate } from './editor-immediate';
+import type { EditorDebugger } from './debugger';
+import { renderInspector } from './debug-panel';
 import { renderProblems, type Problem } from './editor-panels';
 
-export type BottomTab = 'immediate' | 'errors';
+export type BottomTab = 'immediate' | 'errors' | 'locals' | 'watches';
 
 export interface BottomState {
+	debug: EditorDebugger | null;
 	tab: BottomTab;
 	open: boolean;
 	problems: readonly Problem[];
@@ -42,20 +45,30 @@ export function renderBottom(state: BottomState, t: VbaTranslate, actions: Botto
 			>${label}</button
 		>`;
 	const shows = (id: BottomTab) => state.open && state.tab === id;
+	const inspector = (id: 'locals' | 'watches') =>
+		html`<div
+			id=${`panel-${id}`}
+			class="inspector"
+			role="tabpanel"
+			aria-labelledby=${`tab-${id}`}
+			?hidden=${!shows(id)}
+		>
+			${shows(id) && state.debug ? renderInspector(state.debug, t, id === 'watches') : null}
+		</div>`;
 	return html`<div class=${state.open ? 'bottom' : 'bottom closed'} id="bottom"
 		><div class="tab-row"
 			><div class="tabs" role="tablist"
 				>${tab('immediate', t('immediate'))}${tab(
 					'errors',
 					errors ? `${t('errorList')} (${errors})` : t('errorList'),
-				)}</div
+				)}${state.debug ? [tab('locals', t('locals')), tab('watches', t('watches'))] : null}</div
 			><button type="button" class="clear" ?hidden=${!shows('immediate')} @click=${actions.clear}
 				>${t('clearImmediate')}</button
 			><button
 				type="button"
 				class="collapse"
 				aria-expanded=${String(state.open)}
-				aria-controls="panel-immediate panel-errors"
+				aria-controls=${state.debug ? 'panel-immediate panel-errors panel-locals panel-watches' : 'panel-immediate panel-errors'}
 				aria-label=${state.open ? t('hidePanel') : t('showPanel')}
 				title=${state.open ? t('hidePanel') : t('showPanel')}
 				@click=${actions.toggle}
@@ -70,6 +83,6 @@ export function renderBottom(state: BottomState, t: VbaTranslate, actions: Botto
 			>${renderImmediate(t, state.immediateReason, actions.immediateKey)}</div
 		><div id="panel-errors" role="tabpanel" aria-labelledby="tab-errors" ?hidden=${!shows('errors')}
 			>${renderProblems(state.problems, t, actions.open)}</div
-		></div
+		>${state.debug ? [inspector('locals'), inspector('watches')] : null}</div
 	>`;
 }

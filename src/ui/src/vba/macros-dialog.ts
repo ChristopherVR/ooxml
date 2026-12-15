@@ -18,6 +18,7 @@ import type { VbaMacroEntry, VbaMacrosModel } from './types';
 /** The Macros dialog's events; each detail is {@link VbaMacrosEventDetail}. */
 export const VBA_MACROS_EVENTS = {
 	run: 'office-vba-macro-run',
+	stepInto: 'office-vba-macro-step-into',
 	edit: 'office-vba-macro-edit',
 	create: 'office-vba-macro-create',
 	delete: 'office-vba-macro-delete',
@@ -46,7 +47,7 @@ const EMPTY: VbaMacrosModel = { macros: [], scopes: [], canRun: false, canEdit: 
  * walk the list and put the macro's name in the box, Enter runs); "Macros in" picks the scope; the
  * description of the named macro shows below. Run, Edit, Create, Delete and Options... (shortcut
  * key and description) report what the user asked for; the host does it and updates `model`. Step
- * Into is always unavailable (there is no debugger) and says so; every unavailable command with a
+ * Into requires a host debugger and access to source. Every unavailable command with a
  * reason stays focusable and announces it. Delete asks first. Events: see
  * {@link VBA_MACROS_EVENTS}; any command closes the dialog except Delete and Options.
  */

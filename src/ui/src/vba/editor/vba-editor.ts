@@ -1,4 +1,6 @@
+import type { PropertyValues } from 'lit';
 import type { VbaEditorModule } from '../types';
+import { debugKey, EditorDebugger, type DebugAction } from './debugger';
 import { renderBottom } from './editor-bottom';
 import { VbaEditorBase, VBA_EDITOR_EVENTS } from './editor-base';
 import { renderSide, renderToolbar, type Problem } from './editor-panels';
@@ -24,11 +26,86 @@ export { VBA_EDITOR_EVENTS } from './editor-base';
  * `note` is a line the host shows under the toolbar (a read-only project's reason wins).
  */
 export class OfficeUiVbaEditor extends VbaEditorBase {
+	readonly debug = new EditorDebugger((frame) => {
+		if (frame) {
+			this.selectTab(this.tab === 'watches' ? 'watches' : 'locals');
+			const id = this.modules.find((m) => m.name.toLowerCase() === frame.module.toLowerCase())?.id;
+			if (id) {
+				this.openModule(id);
+				void this.updateComplete.then(async () => {
+					const pane = this.codePane;
+					await pane?.updateComplete;
+					if (this.isConnected && this.active === id && this.debug.current === frame)
+						pane?.reveal(frame.line, frame.column);
+				});
+			}
+		}
+		this.requestUpdate();
+	});
+
+	private get debuggerEnabled() {
+		return !!this.project?.canDebug && !this.project.locked;
+	}
+
+	protected override willUpdate(changed: PropertyValues<this>) {
+		super.willUpdate(changed);
+		if (!changed.has('project')) return;
+		if (!this.debuggerEnabled) {
+			this.debug.reset();
+			if (this.tab === 'locals' || this.tab === 'watches') this.tab = 'immediate';
+			return;
+		}
+		if (this.debug.breakpoints.length) {
+			for (const previous of changed.get('project')?.modules ?? []) {
+				const current = this.module(previous.id);
+				if (previous.name !== current?.name || previous.source !== current.source)
+					this.debug.clearBreakpoints(previous.name);
+			}
+		}
+	}
+
+	override disconnectedCallback(): void {
+		this.debug.end();
+		super.disconnectedCallback();
+	}
+
+	protected override run(): void {
+		if (this.debug.snapshot) this.debug.resume('continue');
+		else super.run();
+	}
+
+	private debugAction(action: DebugAction): void {
+		if (!this.debuggerEnabled) return;
+		if (action === 'pause') {
+			if (this.debug.running && !this.debug.snapshot) this.fire(VBA_EDITOR_EVENTS.pause, {});
+		} else if (action === 'toggle' || action === 'clear') {
+			if (this.running) return;
+			const module = this.module(this.active);
+			if (action === 'clear') this.debug.clearBreakpoints();
+			else if (module && this.codePane) this.debug.toggle(module.name, this.codePane.caret.line);
+		} else if (this.debug.snapshot) this.debug.resume(action);
+		else if (action === 'stepInto' && !this.running && this.active)
+			this.fire(VBA_EDITOR_EVENTS.stepInto, {
+				module: this.active,
+				procedure: this.codePane?.currentProcedure?.name ?? null,
+			});
+	}
+
+	protected override debugShortcut(event: KeyboardEvent): boolean {
+		const action = debugKey(event);
+		if (!action || !this.debuggerEnabled) return false;
+		event.preventDefault();
+		event.stopPropagation();
+		if (!event.repeat) this.debugAction(action);
+		return true;
+	}
+
 	protected override render() {
 		const t = this.t;
 		const project = this.project;
 		const locked = !!project?.locked;
-		const editable = this.editable;
+		const editable = this.editable && !this.running;
+		const debug = this.debuggerEnabled ? this.debug : null;
 		const selected = this.module(this.selected);
 		const pane = this.codePane;
 		const problems: Problem[] = this.modules.flatMap((module) =>
@@ -43,6 +120,7 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 				hasCode: !!this.module(this.active),
 				module: selected,
 				explorerOpen: this.explorerOpen,
+				debug,
 			},
 			t,
 			{
@@ -58,6 +136,7 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 				},
 				find: (replace) => pane?.openFind(replace),
 				run: () => this.run(),
+				debugAction: (action) => this.debugAction(action),
 				reset: () => this.fire(VBA_EDITOR_EVENTS.reset, {}),
 				toggleExplorer: () => (this.explorerOpen = !this.explorerOpen),
 			},
@@ -92,6 +171,7 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 		const bottom = renderBottom(
 			{
 				tab: this.tab,
+				debug,
 				open: this.bottomOpen,
 				problems,
 				immediateReason: this.immediateDisabledReason,
@@ -122,6 +202,8 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 			panes: renderPanes({
 				t,
 				locked,
+				debug,
+				running: this.running,
 				active: this.active,
 				modules: this.opened.map((id) => this.module(id)).filter((m): m is VbaEditorModule => !!m),
 				editable,

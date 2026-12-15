@@ -52,6 +52,7 @@ export class OfficeUiVbaCodePane extends OfficeElement {
 		label: { type: String },
 		highlighter: { attribute: false },
 		diagnostics: { attribute: false },
+		debugLines: { attribute: false },
 		procedures: { attribute: false },
 		locale: { type: String },
 		strings: { attribute: false },
@@ -61,6 +62,7 @@ export class OfficeUiVbaCodePane extends OfficeElement {
 	declare label: string;
 	declare highlighter: VbaHighlighter | null;
 	declare diagnostics: readonly VbaDiagnosticEntry[];
+	declare debugLines: import('./code-lines').CodeDebugLines | null;
 	declare procedures: readonly VbaProcedureEntry[];
 	declare locale: string;
 	declare strings: Partial<VbaUiStrings> | null;
@@ -82,6 +84,7 @@ export class OfficeUiVbaCodePane extends OfficeElement {
 		this.label = '';
 		this.highlighter = null;
 		this.diagnostics = [];
+		this.debugLines = null;
 		this.procedures = [];
 		this.locale = '';
 		this.strings = null;
@@ -269,6 +272,7 @@ export class OfficeUiVbaCodePane extends OfficeElement {
 			tokens: this.tokens,
 			highlighter: this.highlighter,
 			diagnostics: this.diagnostics,
+			debugLines: this.debugLines,
 			find: this.find,
 		});
 		this.last.highlightMs = this.tokens.lastMs;

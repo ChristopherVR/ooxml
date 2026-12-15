@@ -223,6 +223,38 @@ handlers run when you enable content. Consent applies to the current document se
 Untrusted packages show a warning without an Enable Content button. Embedded editors can set
 the `disable-macros` attribute.
 
+### Stepping through a macro
+
+After enabling the current project, select a macro and choose **Step Into**.
+The editor highlights the statement about to run. This also works on the
+read-only source of the selected Basic modules. Locked projects do not expose
+source, breakpoints or locals.
+
+| Key           | Action                                                    |
+| ------------- | --------------------------------------------------------- |
+| F8            | Start at the current procedure or step into the next call |
+| Shift+F8      | Step over a call                                          |
+| Ctrl+Shift+F8 | Run to the caller                                         |
+| F5            | Run the current procedure or continue after a break       |
+| Ctrl+Break    | Pause a running procedure started from the editor         |
+| F9            | Add or remove a breakpoint on the current line while idle |
+| Ctrl+Shift+F9 | Clear all breakpoints while idle                          |
+
+You can also click a line number. Only executable statements can stop a run.
+Editing a module clears its breakpoints. **Reset** and closing the editor
+cancel the debugging run. Changes already made to the document remain.
+
+Choose **Locals** to see scalar variables and their types. Select a caller in
+**Call stack** to inspect its code and values. Execution always resumes from
+the most recent call. Use **+** beside a variable to keep its name in
+**Watches**. Watches match local names in the selected frame, ignoring case.
+The editor remembers up to 64 names and 1,024 breakpoints for this project
+session. Values are available only during a pause. Expressions, object
+expansion, editing suspended variables and conditional breakpoints remain
+unsupported. See [debugging a run](#debugging-a-run) for snapshot limits.
+
+### Assigning and renaming macros
+
 In an editable, unshared Excel workbook, Ctrl+click a form button, picture, shape,
 connector or chart and use **View > Assign Macro**. Choose **(None)** to clear it.
 Click an unselected object or use its keyboard button to invoke the assigned procedure.
@@ -690,5 +722,5 @@ exercise Basic source separately.
 
 What the VBA program has not reached is listed in the
 [parity checklist](../project/parity-checklist.md#shared-layer-and-every-product): the products'
-object models, UserForms, debugging, and statements that would leave the sandbox (`Declare`,
+object models, UserForms, advanced debugging, and statements that would leave the sandbox (`Declare`,
 `Shell`).

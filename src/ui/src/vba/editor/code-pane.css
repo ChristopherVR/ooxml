@@ -147,6 +147,52 @@
 	margin-top: var(--_pad);
 	padding-left: var(--office-space-2);
 }
+.number[data-toggle] {
+	cursor: pointer;
+}
+.number[data-toggle]:hover {
+	background: var(--office-selected);
+}
+.number[data-breakpoint]::before,
+.number[data-next]::after {
+	content: '';
+	position: absolute;
+	inset-inline-start: var(--office-space-1);
+	top: 50%;
+	transform: translateY(-50%);
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--office-danger);
+}
+.number[data-next]::after {
+	width: 14px;
+	height: 14px;
+	border-radius: 0;
+	background: var(--office-accent-ink);
+	clip-path: polygon(0 34%, 50% 34%, 50% 0, 100% 50%, 50% 100%, 50% 66%, 0 66%);
+}
+.number[data-next][data-breakpoint]::before {
+	inset-inline-start: calc(var(--office-space-1) + 15px);
+}
+.line[data-breakpoint] {
+	background: color-mix(in srgb, var(--office-danger) 12%, transparent);
+}
+.line[data-next] {
+	min-width: 100%;
+	background: color-mix(in srgb, var(--office-warning) 23%, transparent);
+	box-shadow: inset 3px 0 var(--office-warning);
+}
+@media (forced-colors: active) {
+	.number[data-next]::after,
+	.number[data-breakpoint]::before {
+		forced-color-adjust: none;
+		background: CanvasText;
+	}
+	.line[data-next] {
+		outline: 1px solid Highlight;
+	}
+}
 .code {
 	position: relative;
 	flex: 1 1 auto;

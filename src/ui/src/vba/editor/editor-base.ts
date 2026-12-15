@@ -41,6 +41,8 @@ export const VBA_EDITOR_EVENTS = {
 	rename: 'office-vba-module-rename',
 	/** `{ module, procedure }`: Run Sub (F5); `procedure` is the one the caret is in, or null. */
 	run: 'office-vba-run',
+	stepInto: 'office-vba-step-into',
+	pause: 'office-vba-pause',
 	reset: 'office-vba-reset',
 	/** `{ text }`: a statement typed in the Immediate window (`?expr` prints), for the host to run. */
 	immediate: 'office-vba-immediate',
@@ -257,6 +259,7 @@ export abstract class VbaEditorBase extends OfficeElement {
 		const window = root.querySelector<HTMLElement>('.window');
 		// A box opened over the editor (the Remove confirmation) handles its own keys.
 		if (fromNestedModal(event, window)) return;
+		if (this.debugShortcut(event)) return;
 		if (
 			event.key === 'F5' &&
 			!event.ctrlKey &&
@@ -279,6 +282,10 @@ export abstract class VbaEditorBase extends OfficeElement {
 			event.preventDefault();
 			this.fire(VBA_EDITOR_EVENTS.close, {});
 		} else if (this.modal && window) trapTab(event, window);
+	}
+
+	protected debugShortcut(_event: KeyboardEvent): boolean {
+		return false;
 	}
 
 	protected onCodeChange(event: Event): void {

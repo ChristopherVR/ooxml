@@ -128,7 +128,13 @@ export function macrosCommands(
 	else create = on;
 	return {
 		run: !model.canRun ? off(runReason) : match ? on : off(),
-		stepInto: off(t('stepIntoUnavailable')),
+		stepInto: !model.canDebug
+			? off(model.editDisabledReason ?? t('stepIntoUnavailable'))
+			: !model.canRun
+				? off(runReason)
+				: match
+					? on
+					: off(),
 		edit: editable(true),
 		create,
 		delete: editable(true),

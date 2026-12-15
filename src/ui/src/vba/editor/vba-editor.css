@@ -113,6 +113,20 @@ input:focus-visible {
 .tool-run {
 	color: var(--office-vba-run, light-dark(#107c10, #6ccb5f));
 }
+.tool-breakpoint,
+.tool-clearBreakpoints {
+	color: var(--office-danger);
+}
+.breakpoint-note {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.tool-stepInto,
+.tool-stepOver,
+.tool-stepOut,
 .tool-reset {
 	color: var(--office-accent-ink);
 }
@@ -311,9 +325,74 @@ office-ui-vba-code-pane {
 	border-bottom: var(--office-border-width) solid var(--office-border);
 	background: var(--office-surface);
 }
+.tab-row .clear[hidden] {
+	display: none;
+}
 .tabs {
 	display: flex;
 	flex: 1 1 auto;
+	overflow-x: auto;
+	white-space: nowrap;
+}
+.inspector p,
+.debug-stack {
+	margin: 0;
+	padding: var(--office-space-1) var(--office-space-2);
+}
+.debug-stack,
+.debug-stack label {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--office-space-2);
+}
+.debug-stack label {
+	min-width: 0;
+}
+.debug-stack select {
+	min-width: 0;
+	max-width: 100%;
+	color: var(--office-foreground);
+	background: var(--office-background);
+	font: inherit;
+	border: var(--office-border-width) solid var(--office-border);
+	border-radius: var(--office-radius);
+	padding: var(--office-space-1);
+}
+.inspector table {
+	border-collapse: collapse;
+	table-layout: fixed;
+	width: 100%;
+}
+.inspector th,
+.inspector td {
+	text-align: start;
+	padding: 0 var(--office-space-2);
+	border: var(--office-border-width) solid var(--office-border);
+	overflow-wrap: anywhere;
+}
+.inspector thead th {
+	position: sticky;
+	top: 0;
+	padding-block: var(--office-space-1);
+	background: var(--office-surface);
+}
+.inspector thead th:nth-child(2) {
+	width: 50%;
+}
+.inspector tbody {
+	font-family: ui-monospace, Consolas, monospace;
+}
+.inspector tbody th {
+	font-weight: 400;
+}
+.inspector td {
+	white-space: pre-wrap;
+}
+.watch-toggle {
+	justify-content: center;
+	margin-inline-end: var(--office-space-1);
+	color: var(--office-accent-ink);
 }
 [role='tab'] {
 	border-radius: 0;

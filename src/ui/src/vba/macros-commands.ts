@@ -10,7 +10,14 @@ import { macroLabel, type VbaCommandState, type VbaMacrosCommands } from './macr
 import type { VbaTranslate } from './strings/index';
 import type { VbaMacroEntry } from './types';
 
-export type MacrosCommand = 'run' | 'edit' | 'create' | 'delete' | 'options' | 'cancel';
+export type MacrosCommand =
+	| 'run'
+	| 'stepInto'
+	| 'edit'
+	| 'create'
+	| 'delete'
+	| 'options'
+	| 'cancel';
 
 function button(
 	label: string,
@@ -48,7 +55,7 @@ export function renderMacrosCommands(
 			t('stepInto'),
 			'step-into',
 			commands.stepInto,
-			() => undefined,
+			act('stepInto', commands.stepInto),
 		)}${button(t('edit'), 'edit', commands.edit, act('edit', commands.edit))}${button(
 			t('create'),
 			'create',

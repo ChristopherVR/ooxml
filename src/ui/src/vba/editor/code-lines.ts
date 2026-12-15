@@ -149,7 +149,14 @@ export function hasLongLine(lines: readonly string[], window: CodeWindow): boole
 	return false;
 }
 
+export interface CodeDebugLines {
+	readonly points: ReadonlySet<number>;
+	readonly current: number;
+	toggle?(line: number): void;
+}
+
 export interface RenderLinesInput {
+	debugLines?: CodeDebugLines | null;
 	lines: readonly string[];
 	starts: readonly number[];
 	window: CodeWindow;
@@ -185,9 +192,24 @@ export function renderLines(input: RenderLinesInput): {
 			to,
 		);
 		const style = column ? `${top}; margin-left: ${column * columns.width}px` : top;
-		numbers.push(html`<div class="number" style=${top}>${index + 1}</div>`);
+		const line = index + 1;
+		const active = input.debugLines?.current === line;
+		const point = input.debugLines?.points.has(line);
+		const toggle = input.debugLines?.toggle;
+		numbers.push(
+			html`<div
+				class="number"
+				style=${top}
+				data-line=${line}
+				?data-breakpoint=${point}
+				?data-next=${active}
+				?data-toggle=${!!toggle}
+				@click=${toggle ? () => toggle(line) : undefined}
+				>${line}</div
+			>`,
+		);
 		drawn.push(
-			html`<div class="line" style=${style}
+			html`<div class="line" style=${style} ?data-next=${active} ?data-breakpoint=${point}
 				>${segments.map((segment) =>
 					segment.className
 						? html`<span class=${segment.className}>${segment.text}</span>`

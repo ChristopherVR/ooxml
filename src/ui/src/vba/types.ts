@@ -37,6 +37,8 @@ export interface VbaMacrosModel {
 	scope?: string;
 	/** Running is allowed (macros enabled, a runtime available). */
 	canRun: boolean;
+	/** The host accepts Step Into for this project. Disabled by default. */
+	canDebug?: boolean;
 	/** The project can be changed (Edit, Create, Delete, Options). */
 	canEdit: boolean;
 	/** Why Run (and with `canEdit` false, the editing commands) is unavailable, already translated. */
@@ -128,6 +130,8 @@ export interface VbaEditorGroup {
 
 /** The project the editor shows. */
 export interface VbaEditorProject {
+	/** Show the debugger for this project's visible source. */
+	canDebug?: boolean;
 	/** The project's name (`VBAProject`) and the document it belongs to, for the tree's root. */
 	name: string;
 	document?: string;

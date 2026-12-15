@@ -7,6 +7,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { vbaGlyph, type VbaGlyph } from '../icons';
+import type { DebugAction, EditorDebugger } from './debugger';
 import type { VbaTranslate, VbaUiStringKey, VbaUiStrings } from '../strings/index';
 import type {
 	VbaDiagnosticEntry,
@@ -16,6 +17,7 @@ import type {
 } from '../types';
 
 export interface ToolbarState {
+	debug: EditorDebugger | null;
 	editable: boolean;
 	running: boolean;
 	canUndo: boolean;
@@ -26,6 +28,7 @@ export interface ToolbarState {
 }
 
 export interface ToolbarActions {
+	debugAction(action: DebugAction): void;
 	insert(kind: 'standard' | 'class'): void;
 	remove(): void;
 	undo(): void;
@@ -57,7 +60,36 @@ function tool(
 	>`;
 }
 
+function debugTools(state: ToolbarState, t: VbaTranslate, actions: ToolbarActions) {
+	const debug = state.debug;
+	if (!debug) return nothing;
+	const paused = !!debug.snapshot;
+	const point = debug.lastPoint;
+	const button = (
+		glyph: VbaGlyph,
+		key: VbaUiStringKey,
+		action: DebugAction,
+		shortcut: string,
+		enabled: boolean,
+	) =>
+		tool(glyph, t(key), enabled, () => actions.debugAction(action), {
+			id: glyph,
+			title: `${t(key)} (${shortcut})`,
+		});
+	return html`${button('pause', 'pauseRun', 'pause', 'Ctrl+Break', debug.running && !paused)}
+		${button('stepInto', 'stepInto', 'stepInto', 'F8', paused || (!state.running && state.hasCode))}
+		${button('stepOver', 'stepOver', 'stepOver', 'Shift+F8', paused)}
+		${button('stepOut', 'stepOut', 'stepOut', 'Ctrl+Shift+F8', paused)}
+		<span class="separator" role="separator" aria-orientation="vertical"></span>
+		${button('breakpoint', 'toggleBreakpoint', 'toggle', 'F9', !state.running && state.hasCode)}
+		${button('clearBreakpoints', 'clearBreakpoints', 'clear', 'Ctrl+Shift+F9', !state.running && !!debug.breakpoints.length)}
+		<span role="status" class="breakpoint-note"
+			>${point ? t(point.added ? 'breakpointSet' : 'breakpointRemoved', { module: point.module, line: point.line }) : ''}</span
+		>`;
+}
+
 export function renderToolbar(state: ToolbarState, t: VbaTranslate, actions: ToolbarActions) {
+	const frame = state.debug?.snapshot?.stack[0];
 	const removable =
 		state.editable && !!state.module && !state.module.readOnly && state.module.kind !== 'document';
 	const removeTitle =
@@ -108,16 +140,20 @@ export function renderToolbar(state: ToolbarState, t: VbaTranslate, actions: Too
 			{ id: 'replace', text: true },
 		)}<span class="separator" role="separator" aria-orientation="vertical"></span>${tool(
 			'run',
-			t('runSub'),
-			state.hasCode && !state.running,
+			frame ? t('continueRun') : t('runSub'),
+			!!frame || (state.hasCode && !state.running),
 			actions.run,
 			{
 				id: 'run',
 				text: true,
-				title: t('runShortcut'),
+				title: frame ? `${t('continueRun')} (F5)` : t('runShortcut'),
 			},
-		)}${tool('reset', t('reset'), state.running, actions.reset, { id: 'reset' })}${
-			state.running ? html`<span class="running" role="status">${t('running')}</span>` : nothing
+		)}${debugTools(state, t, actions)}${tool('reset', t('reset'), state.running, actions.reset, { id: 'reset' })}${
+			state.running
+				? html`<span class="running" role="status"
+						>${frame ? t('pausedAt', { procedure: frame.procedure, line: frame.line }) : t('running')}</span
+					>`
+				: nothing
 		}</div
 	>`;
 }

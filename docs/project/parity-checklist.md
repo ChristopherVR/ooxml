@@ -277,12 +277,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** VBA Macros dialog (`<office-ui-vba-macros-dialog>`): Excel, Word and Visio open
       it from View > Macros and Alt+F8. PowerPoint exposes the same commands in the suite and
       each standalone binding. Macro Options writes procedure descriptions and Excel keyboard
-      shortcuts. Native reopen and stepping are open
+      shortcuts. Step Into opens the editor after consent. Native reopen remains open
       (`src/ui/src/vba/session/`).
 - [x] **P1** The VBA runner can break on entry, on a line or on demand, step into, over
       and out of calls, and return a bounded call stack and scalar locals. Debugging
       is opt-in per run. Cancellation and wall time limits apply while paused
       (`src/core/vba/run/debug.test.ts`).
+- [x] **P1** The editor steps through VBA and selected Basic modules, including ByRef
+      calls. F9 and the gutter set breakpoints. Locals and Watches show scalar values in
+      the selected stack frame (`src/ui/src/vba/session/debug.test.ts` and
+      `e2e/xlsx/vba-debug.spec.ts`).
+- [ ] **P2** The debugger still needs expression watches, object expansion, conditional
+      breakpoints and editing suspended variables.
 - [ ] **P1** VBA editor (`<office-ui-vba-editor>`: Project Explorer, highlighted code pane with
       line numbers, Object and Procedure boxes, squiggles and error list, Find and Replace, insert,
       remove and rename modules, undo and redo, Run Sub and Reset, Immediate window with an input
@@ -293,7 +299,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       macro names in supplemental data, keyboard shortcuts, legacy form bindings and
       literal MACROBUTTON targets across instruction runs. Native callback checks,
       binary toolbar commands, tracked and dynamically constructed field instructions,
-      references in VBA source, debugging (breakpoints, stepping, Locals and Watch) and UserForm
+      references in VBA source and UserForm
       design remain open (`src/ui/src/vba/`). The project reader exposes the saved
       layout of simple forms with labels, text boxes, check boxes and command buttons.
       The editors support modal and modeless forms, first-use initialization, Load,
