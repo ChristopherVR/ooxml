@@ -181,4 +181,62 @@ describe('slide size section', () => {
 			expect(target.querySelector('[data-testid="pptx-slide-size-rescale-prompt"]')).toBeNull();
 		});
 	});
+
+	describe('number slides from', () => {
+		function mountNumbering(props: { firstSlideNumber?: number; canEdit?: boolean } = {}) {
+			const target = document.createElement('div');
+			document.body.appendChild(target);
+			const onupdatefirstslidenumber = vi.fn();
+			const instance = mount(SlideSizeSection, {
+				target,
+				context: new Map<symbol, unknown>([[I18N_CONTEXT_KEY, (key: string) => key]]),
+				props: {
+					canvasSize: { width: 960, height: 540 },
+					onupdate: vi.fn(),
+					onupdatefirstslidenumber,
+					...props,
+				},
+			});
+			flushSync();
+			cleanup = () => {
+				unmount(instance);
+				target.remove();
+			};
+			const input = target.querySelector<HTMLInputElement>('[data-pptx-first-slide-number]')!;
+			return { target, input, onupdatefirstslidenumber };
+		}
+
+		it('shows 1 when the deck sets no start number', () => {
+			const { input } = mountNumbering();
+			expect(input.value).toBe('1');
+		});
+
+		it('emits the normalised number when the field is committed', () => {
+			const { input, onupdatefirstslidenumber } = mountNumbering({ firstSlideNumber: 3 });
+			input.value = ' 012 ';
+			input.dispatchEvent(new Event('blur'));
+			flushSync();
+
+			expect(onupdatefirstslidenumber).toHaveBeenCalledWith(12);
+			expect(input.value).toBe('12');
+		});
+
+		it('flags a number outside 0 to 9999 and emits nothing', () => {
+			const { target, input, onupdatefirstslidenumber } = mountNumbering();
+			input.value = '10000';
+			input.dispatchEvent(new Event('blur'));
+			flushSync();
+
+			expect(onupdatefirstslidenumber).not.toHaveBeenCalled();
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+			expect(target.querySelector('[role="alert"]')?.textContent).toContain(
+				'pptx.slideSize.invalidFirstSlideNumber',
+			);
+		});
+
+		it('is disabled when the deck is read-only', () => {
+			const { input } = mountNumbering({ canEdit: false });
+			expect(input.disabled).toBeTruthy();
+		});
+	});
 });

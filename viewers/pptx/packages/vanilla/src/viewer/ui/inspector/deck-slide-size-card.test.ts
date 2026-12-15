@@ -10,6 +10,7 @@ function makeHandlers() {
 	return {
 		updateCanvasSize: vi.fn<SlideSizeHandlers['updateCanvasSize']>(),
 		updateSlideSize: vi.fn<SlideSizeHandlers['updateSlideSize']>(),
+		updateFirstSlideNumber: vi.fn<SlideSizeHandlers['updateFirstSlideNumber']>(),
 		applySlideSizeRescale: vi.fn<SlideSizeHandlers['applySlideSizeRescale']>(),
 	} satisfies SlideSizeHandlers;
 }
@@ -140,5 +141,46 @@ describe('slide size card rescale prompt', () => {
 			expect.objectContaining({ widthEmu: PRESET_4X3.widthEmu, heightEmu: PRESET_4X3.heightEmu }),
 		);
 		expect(handlers.applySlideSizeRescale).not.toHaveBeenCalled();
+	});
+});
+
+describe('slide size card number slides from', () => {
+	function numberingInput(card: ReturnType<typeof mount>['card']): HTMLInputElement {
+		return card.el.querySelector<HTMLInputElement>('[data-pptx-first-slide-number]')!;
+	}
+
+	it('shows 1 when the deck sets no start number', () => {
+		const { card } = mount();
+		card.update(makeDeckState());
+		expect(numberingInput(card).value).toBe('1');
+	});
+
+	it('commits a normalised number on blur', () => {
+		const { card, handlers } = mount();
+		card.update(makeDeckState({ firstSlideNumber: 3 }));
+		const input = numberingInput(card);
+		input.value = ' 012 ';
+		input.dispatchEvent(new Event('blur'));
+
+		expect(handlers.updateFirstSlideNumber).toHaveBeenCalledWith(12);
+		expect(input.value).toBe('12');
+	});
+
+	it('flags a number outside 0 to 9999 and commits nothing', () => {
+		const { card, handlers } = mount();
+		card.update(makeDeckState());
+		const input = numberingInput(card);
+		input.value = '10000';
+		input.dispatchEvent(new Event('blur'));
+
+		expect(handlers.updateFirstSlideNumber).not.toHaveBeenCalled();
+		expect(input.getAttribute('aria-invalid')).toBe('true');
+		expect(card.el.querySelector<HTMLElement>('[role="alert"]')!.hidden).toBeFalsy();
+	});
+
+	it('is disabled when the deck is read-only', () => {
+		const { card } = mount();
+		card.update(makeDeckState({ editable: false }));
+		expect(numberingInput(card).disabled).toBeTruthy();
 	});
 });

@@ -1,5 +1,6 @@
 import type { SlideSizeEmu, SlideSizeOrientation } from 'ooxml-ui/pptx';
 import {
+	parseFirstSlideNumberInput,
 	resolveSlideSizeSelection,
 	SLIDE_SIZE_PRESETS,
 	slideSizeFromPreset,
@@ -31,8 +32,11 @@ const CUSTOM_VALUE = '__custom__';
 
 export type SlideSizeHandlers = Pick<
 	InspectorHandlers,
-	'updateCanvasSize' | 'updateSlideSize' | 'applySlideSizeRescale'
+	'updateCanvasSize' | 'updateSlideSize' | 'updateFirstSlideNumber' | 'applySlideSizeRescale'
 >;
+
+/** Ids for the Number slides from field and its error, unique per card. */
+let numberingFieldIds = 0;
 
 /** Whether two EMU sizes describe the same slide dimensions. */
 function sizesDiffer(a: SlideSizeEmu, b: SlideSizeEmu): boolean {
@@ -106,6 +110,62 @@ export function createSlideSizeCard(
 	});
 	grid.append(wField.el, hField.el);
 
+	// ── Number slides from (`p:presentation/@firstSlideNum`) ──────────────
+	// Validated on commit (blur or Enter), as React's card does; a bad value is
+	// kept in the field for fixing, with an error under it.
+	const numbering = createEl(doc, 'div', 'pptxv-field pptxv-field-numbering');
+	const numberingId = `pptxv-first-slide-number-${++numberingFieldIds}`;
+	const numberingErrorId = `${numberingId}-error`;
+	const numberingLabel = createEl(doc, 'label', 'pptxv-field-label');
+	numberingLabel.htmlFor = numberingId;
+	numberingLabel.textContent = t('pptx.slideSize.firstSlideNumber');
+	const numberingInput = createEl(doc, 'input', 'pptxv-field-input');
+	numberingInput.id = numberingId;
+	numberingInput.inputMode = 'numeric';
+	numberingInput.dataset.pptxFirstSlideNumber = 'true';
+	const numberingError = createEl(doc, 'span', 'pptxv-field-error');
+	numberingError.id = numberingErrorId;
+	numberingError.setAttribute('role', 'alert');
+	numberingError.textContent = t('pptx.slideSize.invalidFirstSlideNumber');
+	numberingError.hidden = true;
+	numbering.append(numberingLabel, numberingInput, numberingError);
+	body.appendChild(numbering);
+	let firstSlideNumber = 1;
+
+	function setNumberingInvalid(invalid: boolean): void {
+		numberingError.hidden = !invalid;
+		if (invalid) {
+			numberingInput.setAttribute('aria-invalid', 'true');
+			numberingInput.setAttribute('aria-describedby', numberingErrorId);
+		} else {
+			numberingInput.removeAttribute('aria-invalid');
+			numberingInput.removeAttribute('aria-describedby');
+		}
+	}
+
+	numberingInput.addEventListener('input', () => setNumberingInvalid(false));
+	numberingInput.addEventListener('keydown', (event) => {
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			numberingInput.blur();
+		}
+	});
+	numberingInput.addEventListener('blur', () => {
+		if (numberingInput.value === String(firstSlideNumber)) {
+			return;
+		}
+		const next = parseFirstSlideNumberInput(numberingInput.value);
+		setNumberingInvalid(next === undefined);
+		if (next === undefined) {
+			return;
+		}
+		numberingInput.value = String(next);
+		if (next !== firstSlideNumber) {
+			firstSlideNumber = next;
+			handlers.updateFirstSlideNumber(next);
+		}
+	});
+
 	// ── Rescale prompt (PowerPoint's Design > Slide Size Maximize/Ensure Fit) ──
 	// Shown instead of applying immediately when the deck has content and the
 	// picked size differs from the current one; `pendingSize` is what a choice
@@ -178,6 +238,15 @@ export function createSlideSizeCard(
 			hField.setValue(state.canvasSize.height);
 			wField.setDisabled(!state.editable);
 			hField.setDisabled(!state.editable);
+			const nextFirst = state.firstSlideNumber ?? 1;
+			// Leave a value the user is still fixing alone; otherwise mirror the deck.
+			if (nextFirst !== firstSlideNumber || numberingError.hidden) {
+				firstSlideNumber = nextFirst;
+				if (numberingError.hidden) {
+					numberingInput.value = String(nextFirst);
+				}
+			}
+			numberingInput.disabled = !state.editable;
 			// The prompt targets a size that is no longer current (a save/undo/new
 			// load landed underneath it); rather than commit a stale rescale, drop it.
 			if (pendingSize && !state.editable) {

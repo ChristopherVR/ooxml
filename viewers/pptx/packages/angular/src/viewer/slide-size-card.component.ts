@@ -33,6 +33,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
+	parseFirstSlideNumberInput,
 	scaleSlidesForSizeChange,
 	SLIDE_SIZE_PRESETS,
 	slideSizeFromCanvasPx,
@@ -53,6 +54,9 @@ import { LoadContentService } from './load-content.service';
 
 /** Sentinel `<option>` value for a size that matches no preset. */
 const CUSTOM_PRESET_VALUE = '';
+
+/** Ids for the Number slides from label and error, unique per card instance. */
+let numberingFieldIds = 0;
 
 @Component({
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -135,6 +139,30 @@ const CUSTOM_PRESET_VALUE = '';
 				</label>
 			</div>
 
+			<div class="icard__col">
+				<label class="icard__label" [attr.for]="firstSlideNumberId">
+					{{ 'pptx.slideSize.firstSlideNumber' | translate }}
+				</label>
+				<input
+					class="icard__input"
+					data-pptx-first-slide-number
+					inputmode="numeric"
+					[id]="firstSlideNumberId"
+					[value]="firstSlideNumber()"
+					[disabled]="!canEdit()"
+					[attr.aria-invalid]="firstSlideNumberInvalid() || null"
+					[attr.aria-describedby]="firstSlideNumberInvalid() ? firstSlideNumberErrorId : null"
+					(input)="firstSlideNumberInvalid.set(false)"
+					(blur)="onFirstSlideNumberCommit($event)"
+					(keydown.enter)="$any($event.target).blur(); $event.preventDefault()"
+				/>
+				@if (firstSlideNumberInvalid()) {
+					<span [id]="firstSlideNumberErrorId" role="alert" class="icard__error">
+						{{ 'pptx.slideSize.invalidFirstSlideNumber' | translate }}
+					</span>
+				}
+			</div>
+
 			@if (pendingResize(); as pending) {
 				<div class="icard__col" data-testid="pptx-slide-size-rescale-prompt">
 					<span class="icard__label">{{ 'pptx.slideSize.rescaleTitle' | translate }}</span>
@@ -171,6 +199,10 @@ const CUSTOM_PRESET_VALUE = '';
 				color: var(--pptx-inspector-muted, #888);
 				margin: 0 0 0.35rem;
 			}
+			.icard__error {
+				font-size: 11px;
+				color: var(--pptx-destructive, var(--office-danger, #b91c1c));
+			}
 			.icard__btn--on {
 				background: var(--pptx-inspector-accent, #2f6feb);
 				border-color: var(--pptx-inspector-accent, #2f6feb);
@@ -203,6 +235,31 @@ export class SlideSizeCardComponent {
 	 * once answered (or when no prompt was needed) so the inline prompt hides.
 	 */
 	protected readonly pendingResize = signal<SlideSizeEmu | null>(null);
+
+	/** `p:presentation/@firstSlideNum` as shown (absent means 1). */
+	protected readonly firstSlideNumber = computed(() => this.loader.firstSlideNumber() ?? 1);
+	protected readonly firstSlideNumberInvalid = signal(false);
+	protected readonly firstSlideNumberId = `pptx-first-slide-number-${++numberingFieldIds}`;
+	protected readonly firstSlideNumberErrorId = `${this.firstSlideNumberId}-error`;
+
+	/** Validate on commit (blur or Enter), as React's card does; a bad value is kept for fixing. */
+	protected onFirstSlideNumberCommit(event: Event): void {
+		const input = event.target as HTMLInputElement;
+		const current = this.firstSlideNumber();
+		if (input.value === String(current)) {
+			return;
+		}
+		const next = parseFirstSlideNumberInput(input.value);
+		this.firstSlideNumberInvalid.set(next === undefined);
+		if (next === undefined) {
+			return;
+		}
+		input.value = String(next);
+		if (next !== current) {
+			this.loader.firstSlideNumber.set(next);
+			this.editor.dirty.set(true);
+		}
+	}
 
 	protected onPresetChange(event: Event): void {
 		const labelKey = (event.target as HTMLSelectElement).value;

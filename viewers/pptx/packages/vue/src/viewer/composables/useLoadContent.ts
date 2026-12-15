@@ -646,6 +646,8 @@ export function useLoadContent(
 					current: slideSize.value,
 					canvas: canvasSize.value,
 				}).size,
+				// Design > Slide Size > Number slides from.
+				firstSlideNumber: firstSlideNumber.value,
 				slideMasters: masterWrite?.slideMasters ?? slideMasters.value,
 				notesMaster: masterWrite?.notesMaster ?? notesMaster.value,
 				handoutMaster: masterWrite?.handoutMaster ?? handoutMaster.value,

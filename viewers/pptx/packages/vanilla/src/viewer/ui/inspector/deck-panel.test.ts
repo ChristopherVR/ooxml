@@ -17,6 +17,7 @@ function makeHandlers() {
 		updateActiveSlide: vi.fn<DeckPanelHandlers['updateActiveSlide']>(),
 		updateCanvasSize: vi.fn<DeckPanelHandlers['updateCanvasSize']>(),
 		updateSlideSize: vi.fn<DeckPanelHandlers['updateSlideSize']>(),
+		updateFirstSlideNumber: vi.fn<DeckPanelHandlers['updateFirstSlideNumber']>(),
 		applySlideSizeRescale: vi.fn<DeckPanelHandlers['applySlideSizeRescale']>(),
 		setTemplateBackground: vi.fn<DeckPanelHandlers['setTemplateBackground']>(),
 		getTemplateBackgroundColor: vi.fn<DeckPanelHandlers['getTemplateBackgroundColor']>(),

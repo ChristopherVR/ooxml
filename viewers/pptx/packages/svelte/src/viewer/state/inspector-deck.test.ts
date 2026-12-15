@@ -296,4 +296,28 @@ describe('createInspectorDeckActions', () => {
 			expect(editor.slides[0]?.elements[0]?.width).toBe(100);
 		});
 	});
+
+	it('updateFirstSlideNumber sets Number slides from and marks the deck dirty', () => {
+		const editor = makeEditor();
+		const loader = new PresentationLoader();
+		const deck = createInspectorDeckActions({ loader, editor });
+
+		expect(deck.firstSlideNumber).toBeUndefined();
+		deck.updateFirstSlideNumber(0);
+
+		expect(loader.firstSlideNumber).toBe(0);
+		expect(deck.firstSlideNumber).toBe(0);
+		expect(editor.dirty).toBeTruthy();
+	});
+
+	it('updateFirstSlideNumber ignores the value the deck already has', () => {
+		const editor = makeEditor();
+		const loader = new PresentationLoader();
+		const deck = createInspectorDeckActions({ loader, editor });
+
+		deck.updateFirstSlideNumber(1);
+
+		expect(loader.firstSlideNumber).toBeUndefined();
+		expect(editor.dirty).toBeFalsy();
+	});
 });

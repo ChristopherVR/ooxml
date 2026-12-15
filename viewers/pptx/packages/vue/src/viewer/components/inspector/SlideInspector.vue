@@ -54,6 +54,8 @@ const props = withDefaults(
 		canvasSize?: CanvasSize;
 		/** The deck's `p:sldSz` in EMU, for the Slide Size card's preset match. */
 		slideSize?: SlideSizeEmu;
+		/** `p:presentation/@firstSlideNum`, for the Slide Size card's Number slides from. */
+		firstSlideNumber?: number;
 		notesCanvasSize?: CanvasSize;
 		notesMaster?: PptxNotesMaster;
 		handoutMaster?: PptxHandoutMaster;
@@ -73,6 +75,7 @@ const emit = defineEmits<{
 	'apply-theme': [path: string, allMasters: boolean];
 	'canvas-size-update': [size: CanvasSize];
 	'slide-size-update': [size: SlideSizeEmu, canvas: CanvasSize];
+	'first-slide-number-update': [first: number];
 	'update-core-properties': [patch: Partial<PptxCoreProperties>];
 	'update-app-properties': [patch: Partial<PptxAppProperties>];
 	'update-custom-properties': [props: PptxCustomProperty[]];
@@ -133,6 +136,7 @@ watch(
 					:slide-masters="slideMasters"
 					:canvas-size="canvasSize"
 					:slide-size="slideSize"
+					:first-slide-number="firstSlideNumber"
 					:notes-canvas-size="notesCanvasSize"
 					:notes-master="notesMaster"
 					:handout-master="handoutMaster"
@@ -145,6 +149,7 @@ watch(
 					@slide-update="(patch) => emit('slide-update', patch)"
 					@canvas-size-update="(size) => emit('canvas-size-update', size)"
 					@slide-size-update="(size, canvas) => emit('slide-size-update', size, canvas)"
+					@first-slide-number-update="(first) => emit('first-slide-number-update', first)"
 					@update-core-properties="(patch) => emit('update-core-properties', patch)"
 					@update-app-properties="(patch) => emit('update-app-properties', patch)"
 					@update-custom-properties="(next) => emit('update-custom-properties', next)"

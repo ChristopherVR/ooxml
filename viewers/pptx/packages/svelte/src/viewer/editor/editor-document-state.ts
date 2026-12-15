@@ -105,6 +105,7 @@ export async function saveEditorDocument(
 	slideSize?: PptxSlideSize,
 	viewProperties?: PptxViewProperties,
 	tableStyleOptions?: TableStyleSaveOptions,
+	firstSlideNumber?: number,
 ): Promise<Uint8Array> {
 	const metadata = {
 		...buildDeckSaveOptions({
@@ -126,6 +127,8 @@ export async function saveEditorDocument(
 			handoutMaster: undefined,
 			// Omitted when unknown so a deck that never loaded a size is not given one.
 			slideSize,
+			// Number slides from; omitted keeps the load-time value.
+			firstSlideNumber,
 			embedFonts,
 			// Table styles are handled below via the caller's already-picked
 			// `tableStyleOptions` (spread after this call), not through the raw

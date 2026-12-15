@@ -3391,8 +3391,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** Existing embedded picture tiles save edited placement through the model, but
       changing a loaded picture's stretch insets or switching between tile and stretch is not
       supported. Bindings still lack picture tile and stretch controls.
-- [ ] **P3** React's Slide Size card edits Number slides from (0 to 9999, as in native
-      PowerPoint). The other bindings read and preserve the setting but do not offer an editor.
+- [x] **P3** Every PowerPoint binding's Slide Size card (React, Vue, Svelte, Angular and
+      plain JavaScript) edits Number slides from (0 to 9999, as in native PowerPoint) and saves
+      it to `p:presentation/@firstSlideNum`.
 - [x] The PowerPoint SDK reads and edits the native title-slide footer preference through
       `PptxHeaderFooter.showOnTitleSlide`. It leaves existing slide placeholders and master
       text in place, as PowerPoint 16 does when setting the preference. No dialog is added.

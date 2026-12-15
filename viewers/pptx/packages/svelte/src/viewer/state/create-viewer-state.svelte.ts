@@ -142,6 +142,8 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		// Home > Arrange: a lone element aligns to the slide, so the arrange
 		// controller needs the pixel canvas.
 		getCanvasSize: () => loader.canvasSize,
+		// Design > Slide Size > Number slides from.
+		getFirstSlideNumber: () => loader.firstSlideNumber,
 		// Table style DEFINITION editor edits, folded back into
 		// `ppt/tableStyles.xml` on every save (`saveEditorState`).
 		getTableStyleOptions: () =>

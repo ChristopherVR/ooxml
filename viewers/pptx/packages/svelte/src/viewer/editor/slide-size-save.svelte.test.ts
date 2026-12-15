@@ -105,4 +105,26 @@ describe('saveEditorDocument slide size', () => {
 			handler.dispose();
 		}
 	}, 30_000);
+
+	it('writes Number slides from into p:presentation/@firstSlideNum', async () => {
+		const { handler, data } = await PptxHandler.create({ initialSlideCount: 1 });
+		try {
+			const bytes = await saveEditorDocument(
+				handler,
+				emptySnapshot(data.slides),
+				'pptx',
+				undefined,
+				true,
+				undefined,
+				undefined,
+				undefined,
+				0,
+			);
+			const zip = await JSZip.loadAsync(bytes);
+			const presentation = await zip.file('ppt/presentation.xml')!.async('string');
+			expect(/<p:presentation\b[^>]*>/.exec(presentation)?.[0]).toContain('firstSlideNum="0"');
+		} finally {
+			handler.dispose();
+		}
+	});
 });

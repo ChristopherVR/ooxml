@@ -104,6 +104,8 @@
 				hasContent={deck.hasContent}
 				onupdate={(size) => deck.updateCanvasSize(size)}
 				onupdateslidesize={(size, rescaleMode) => deck.updateSlideSize(size, rescaleMode)}
+				firstSlideNumber={deck.firstSlideNumber}
+				onupdatefirstslidenumber={(first) => deck.updateFirstSlideNumber(first)}
 			/>
 		</div>
 	{/if}

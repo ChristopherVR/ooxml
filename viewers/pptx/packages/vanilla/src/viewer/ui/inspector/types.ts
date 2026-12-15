@@ -104,6 +104,8 @@ export interface InspectorHandlers {
 	 * Writes both the EMU state and the pixel canvas.
 	 */
 	updateSlideSize(size: SlideSizeEmu): void;
+	/** Design > Slide Size > Number slides from (0 to 9999, already validated). */
+	updateFirstSlideNumber(first: number): void;
 	/**
 	 * Adopt an EMU slide size AND rescale every slide's content for it in one
 	 * undoable step (the "Scale content for the new slide size?" prompt shown
@@ -370,6 +372,8 @@ export interface InspectorDeckState {
 	 * offers Maximize/Ensure Fit when there is content to rescale.
 	 */
 	hasDeckElements: boolean;
+	/** `p:presentation/@firstSlideNum`; absent means 1. */
+	firstSlideNumber?: number | undefined;
 	elements: readonly PptxElement[];
 	selectedIds: readonly string[];
 	/** Primary selected element id (docked Animation panel target), if any. */

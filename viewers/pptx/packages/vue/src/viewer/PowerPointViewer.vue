@@ -1318,6 +1318,7 @@ const deckActions = useInspectorDeckActions({
 	slideMasters,
 	canvasSize,
 	slideSize: deck.slideSize,
+	firstSlideNumber: deck.firstSlideNumber,
 	slides,
 	templateElementsBySlideId,
 	pptxTheme,

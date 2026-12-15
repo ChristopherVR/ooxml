@@ -92,6 +92,12 @@ export const EDITOR_CSS = `
 	color: var(--pptx-muted-foreground);
 }
 .pptxv-field-label { white-space: nowrap; }
+.pptxv-field-numbering { flex-wrap: wrap; }
+.pptxv-field-error {
+	flex-basis: 100%;
+	font-size: 11px;
+	color: var(--pptx-destructive, var(--office-danger, #b91c1c));
+}
 .pptxv-field-input {
 	width: 64px;
 	height: 26px;

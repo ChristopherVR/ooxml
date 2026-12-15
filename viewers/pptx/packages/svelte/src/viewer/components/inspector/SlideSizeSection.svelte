@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	/** Ids for the Number slides from label and error, unique per mounted card. */
+	let fieldIds = 0;
+</script>
+
 <script lang="ts">
 	/**
 	 * SlideSizeSection: SLIDE SIZE card, the Svelte port of Vue's `SlideSizeCard`
@@ -17,6 +22,7 @@
 		SlideSizeRescaleMode,
 	} from 'ooxml-ui/pptx';
 	import {
+		parseFirstSlideNumberInput,
 		resolveSlideSizeSelection,
 		SLIDE_SIZE_PRESETS,
 		slideSizeFromPreset,
@@ -33,6 +39,8 @@
 		hasContent = false,
 		onupdate,
 		onupdateslidesize,
+		firstSlideNumber,
+		onupdatefirstslidenumber,
 	}: {
 		canvasSize: CanvasSize;
 		/** The deck's `p:sldSz`, when one has been loaded or picked. */
@@ -42,8 +50,33 @@
 		hasContent?: boolean;
 		onupdate: (size: CanvasSize) => void;
 		onupdateslidesize?: (size: SlideSizeEmu, rescaleMode?: SlideSizeRescaleMode) => void;
+		/** `p:presentation/@firstSlideNum`; absent means 1. */
+		firstSlideNumber?: number | undefined;
+		/** Number slides from: shown only when the host can apply it. */
+		onupdatefirstslidenumber?: (first: number) => void;
 	} = $props();
 	const t = useTranslator();
+
+	const firstSlideValue = $derived(firstSlideNumber ?? 1);
+	let firstSlideNumberInvalid = $state(false);
+	const firstSlideNumberId = `pptx-svelte-first-slide-number-${++fieldIds}`;
+	const firstSlideNumberErrorId = `${firstSlideNumberId}-error`;
+
+	/** Validate on commit (blur or Enter), as React's card does; a bad value is kept for fixing. */
+	function commitFirstSlideNumber(input: HTMLInputElement): void {
+		if (input.value === String(firstSlideValue)) {
+			return;
+		}
+		const next = parseFirstSlideNumberInput(input.value);
+		firstSlideNumberInvalid = next === undefined;
+		if (next === undefined) {
+			return;
+		}
+		input.value = String(next);
+		if (next !== firstSlideValue) {
+			onupdatefirstslidenumber?.(next);
+		}
+	}
 
 	/**
 	 * PowerPoint's Maximize/Ensure Fit prompt: held here rather than applied
@@ -165,6 +198,33 @@
 		</label>
 	{/each}
 </div>
+{#if onupdatefirstslidenumber}
+	<div class="pptx-svelte-slide-size-numbering">
+		<label for={firstSlideNumberId}>{t('pptx.slideSize.firstSlideNumber')}</label>
+		<input
+			id={firstSlideNumberId}
+			data-pptx-first-slide-number
+			inputmode="numeric"
+			value={firstSlideValue}
+			disabled={!canEdit}
+			aria-invalid={firstSlideNumberInvalid || undefined}
+			aria-describedby={firstSlideNumberInvalid ? firstSlideNumberErrorId : undefined}
+			oninput={() => (firstSlideNumberInvalid = false)}
+			onblur={(event) => commitFirstSlideNumber(event.currentTarget)}
+			onkeydown={(event) => {
+				if (event.key === 'Enter') {
+					event.preventDefault();
+					event.currentTarget.blur();
+				}
+			}}
+		/>
+		{#if firstSlideNumberInvalid}
+			<span id={firstSlideNumberErrorId} role="alert" class="pptx-svelte-slide-size-error">
+				{t('pptx.slideSize.invalidFirstSlideNumber')}
+			</span>
+		{/if}
+	</div>
+{/if}
 
 <style>
 	.pptx-svelte-slide-size {
@@ -214,6 +274,18 @@
 
 	.pptx-svelte-slide-size-orientation button:disabled {
 		opacity: 0.5;
+	}
+
+	.pptx-svelte-slide-size-numbering {
+		display: grid;
+		gap: 4px;
+		margin-top: 8px;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
+		font-size: 11px;
+	}
+
+	.pptx-svelte-slide-size-error {
+		color: var(--pptx-destructive, var(--office-danger, #b91c1c));
 	}
 
 	label {

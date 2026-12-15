@@ -664,6 +664,8 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 						current: state.slideSize,
 						canvas: state.canvasSize,
 					}).size,
+					// Design > Slide Size > Number slides from; undefined keeps the file's value.
+					firstSlideNumber: state.firstSlideNumber,
 					// File > Fonts > "Embed fonts in the file": off strips the deck's
 					// embedded font data from the written package. The toggle reached
 					// no save call at all before this, so it changed nothing.

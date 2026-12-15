@@ -62,6 +62,7 @@ function wire(deck: ReturnType<typeof useLoadContent>): ReturnType<typeof useIns
 		slideMasters: deck.slideMasters,
 		canvasSize: deck.canvasSize,
 		slideSize: deck.slideSize,
+		firstSlideNumber: deck.firstSlideNumber,
 		slides: deck.slides,
 		templateElementsBySlideId: deck.templateElementsBySlideId,
 		pptxTheme: deck.theme,
@@ -156,6 +157,28 @@ describe('slide size save wiring', () => {
 				const saved = await readSlideSize(await deck.saveAs('pptx'));
 				expect(saved.cx).toBe(String(800 * 9525));
 				expect(saved.cy).toBe(String(600 * 9525));
+			});
+		} finally {
+			scope.stop();
+		}
+	}, 60_000);
+
+	it('writes Number slides from into p:presentation/@firstSlideNum', async () => {
+		const bytes = await newDeckBytes();
+		const scope = effectScope();
+		try {
+			await scope.run(async () => {
+				const content = ref<Uint8Array | null>(bytes);
+				const deck = useLoadContent(() => content.value);
+				await settle(deck);
+				const actions = wire(deck);
+
+				actions.updateFirstSlideNumber(0);
+
+				const zip = await JSZip.loadAsync(await deck.saveAs('pptx'));
+				const xml = await zip.file('ppt/presentation.xml')!.async('string');
+				const tag = /<p:presentation\b[^>]*>/u.exec(xml)?.[0] ?? '';
+				expect(/\bfirstSlideNum="([^"]*)"/u.exec(tag)?.[1]).toBe('0');
 			});
 		} finally {
 			scope.stop();

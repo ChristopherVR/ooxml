@@ -348,6 +348,7 @@ export function buildChromeCallbacks(
 		getTemplateBackgroundColor: (path) => deps.getEditActions().getTemplateBackgroundColor(path),
 		updateCanvasSize: (size) => deps.getEditActions().updateCanvasSize(size),
 		updateSlideSize: (size) => deps.getEditActions().updateSlideSize(size),
+		updateFirstSlideNumber: (first) => deps.getEditActions().updateFirstSlideNumber(first),
 		applySlideSizeRescale: (size, mode) => deps.getEditActions().applySlideSizeRescale(size, mode),
 		commentsPanel: () => deps.getEditActions().comments.panel,
 		addComment: (text, mentions) =>

@@ -40,6 +40,8 @@ export interface InspectorDeckActions {
 	readonly notesCanvasSize: CanvasSize | undefined;
 	/** The deck's `p:sldSz` in EMU, which is what a save persists. */
 	readonly slideSize: SlideSizeEmu | undefined;
+	/** `p:presentation/@firstSlideNum`; absent means 1. */
+	readonly firstSlideNumber: number | undefined;
 	/** Whether any slide has at least one element; gates the Maximize/Ensure Fit rescale prompt. */
 	readonly hasContent: boolean;
 	/**
@@ -60,6 +62,8 @@ export interface InspectorDeckActions {
 	 * undo step together with the size change (`commitSlides`).
 	 */
 	updateSlideSize(size: SlideSizeEmu, rescaleMode?: SlideSizeRescaleMode): void;
+	/** Design > Slide Size > Number slides from (0 to 9999, already validated). */
+	updateFirstSlideNumber(first: number): void;
 	/** Patch deck-wide slide-show / print settings (PRESENTATION card). */
 	updatePresentationProperties(patch: Partial<PptxPresentationProperties>): void;
 	/** Patch document core properties (Title / Author / ...). */
@@ -110,6 +114,9 @@ export function createInspectorDeckActions(deps: InspectorDeckDeps): InspectorDe
 		},
 		get slideSize(): SlideSizeEmu | undefined {
 			return loader.slideSize;
+		},
+		get firstSlideNumber(): number | undefined {
+			return loader.firstSlideNumber;
 		},
 		get hasContent(): boolean {
 			return editor.slides.some((slide) => slide.elements.length > 0);
@@ -170,6 +177,13 @@ export function createInspectorDeckActions(deps: InspectorDeckDeps): InspectorDe
 			}
 			loader.slideSize = { ...size };
 			loader.canvasSize = slideSizeToCanvasPx(size);
+			editor.commitChange();
+		},
+		updateFirstSlideNumber(first: number): void {
+			if (first === (loader.firstSlideNumber ?? 1)) {
+				return;
+			}
+			loader.firstSlideNumber = first;
 			editor.commitChange();
 		},
 		updatePresentationProperties(patch: Partial<PptxPresentationProperties>): void {

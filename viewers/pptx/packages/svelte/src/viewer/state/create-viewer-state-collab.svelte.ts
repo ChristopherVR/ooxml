@@ -143,6 +143,7 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 				notesMaster: snapshot.notesMaster,
 				handoutMaster: snapshot.handoutMaster,
 				slideSize: editor.getSlideSize(),
+				firstSlideNumber: editor.getFirstSlideNumber(),
 				tableStyleMap: loader.tableStyleMap,
 				tableStylesDefaultId: loader.tableStylesDefaultId,
 				tableStylesToDelete: loader.tableStylesToDelete,

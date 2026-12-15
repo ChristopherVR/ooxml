@@ -99,6 +99,12 @@ export interface EditorStateDeps {
 	 */
 	getSlideSize?: () => PptxSlideSize | undefined;
 	/**
+	 * Design > Slide Size > Number slides from (`p:presentation/@firstSlideNum`).
+	 * Optional for out-of-tree mounts and the unit tests, where the save then
+	 * keeps the load-time value.
+	 */
+	getFirstSlideNumber?: () => number | undefined;
+	/**
 	 * The slide canvas in px, the bounds a lone element aligns against
 	 * (PowerPoint's "Align to Slide"). Optional for out-of-tree mounts and the
 	 * unit tests, where a single-element align is then a no-op.
@@ -439,6 +445,11 @@ export class EditorState {
 	 */
 	getSlideSize(): PptxSlideSize | undefined {
 		return this.#deps.getSlideSize?.();
+	}
+
+	/** Number slides from, as the save writes it (see {@link EditorStateDeps.getFirstSlideNumber}). */
+	getFirstSlideNumber(): number | undefined {
+		return this.#deps.getFirstSlideNumber?.();
 	}
 
 	/** The host `authorName` prop, or undefined (see {@link EditorStateDeps.getAuthorName}). */

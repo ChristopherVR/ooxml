@@ -26,11 +26,13 @@ function useHarness(
 	const pushHistory = vi.fn();
 	const slides = ref<PptxSlide[]>(overrides.slides ?? []);
 	const slideSize = ref<SlideSizeEmu | undefined>(overrides.slideSize);
+	const firstSlideNumber = ref<number | undefined>(undefined);
 	const actions = useInspectorDeckActions({
 		handler,
 		slideMasters,
 		canvasSize: ref({ width: 960, height: 540 }),
 		slideSize,
+		firstSlideNumber,
 		slides,
 		templateElementsBySlideId: shallowRef({}),
 		pptxTheme: shallowRef(undefined),
@@ -48,6 +50,7 @@ function useHarness(
 		slideMasters,
 		slides,
 		slideSize,
+		firstSlideNumber,
 		markDirty,
 		pushHistory,
 		setTemplateBackground,
@@ -80,6 +83,7 @@ describe('useInspectorDeckActions template background', () => {
 			slideMasters,
 			canvasSize: ref({ width: 960, height: 540 }),
 			slideSize: ref(undefined),
+			firstSlideNumber: ref(undefined),
 			slides: ref([]),
 			templateElementsBySlideId: shallowRef({}),
 			pptxTheme: shallowRef(undefined),
@@ -184,5 +188,21 @@ describe('useInspectorDeckActions slide-size rescale', () => {
 		expect(pushHistory).not.toHaveBeenCalled();
 		expect(slideSize.value).toStrictEqual({ widthEmu: 9144000, heightEmu: 6858000 });
 		expect(actions.pendingSlideSizeRescale.value).toBeNull();
+	});
+});
+
+describe('useInspectorDeckActions first slide number', () => {
+	it('stores a new first slide number and marks the deck dirty', () => {
+		const { actions, firstSlideNumber, markDirty } = useHarness();
+		actions.updateFirstSlideNumber(0);
+		expect(firstSlideNumber.value).toBe(0);
+		expect(markDirty).toHaveBeenCalledTimes(1);
+	});
+
+	it('ignores the number the deck already starts from', () => {
+		const { actions, firstSlideNumber, markDirty } = useHarness();
+		actions.updateFirstSlideNumber(1);
+		expect(firstSlideNumber.value).toBeUndefined();
+		expect(markDirty).not.toHaveBeenCalled();
 	});
 });

@@ -34,6 +34,8 @@ export interface UseInspectorDeckActionsInput {
 	canvasSize: Ref<CanvasSize>;
 	/** The deck's `p:sldSz` in EMU (`useLoadContent().slideSize`). */
 	slideSize: Ref<SlideSizeEmu | undefined>;
+	/** `p:presentation/@firstSlideNum` (`useLoadContent().firstSlideNumber`). */
+	firstSlideNumber: Ref<number | undefined>;
 	/** The editable deck, so a confirmed rescale can restate every slide's elements. */
 	slides: Ref<PptxSlide[]>;
 	/** The master/layout element layer, re-themed with the slides by a theme applied by path. */
@@ -71,6 +73,8 @@ export interface UseInspectorDeckActionsResult {
 	 * instead, mirroring PowerPoint's own "some content is off-slide" choice.
 	 */
 	updateSlideSize: (size: SlideSizeEmu, canvas: CanvasSize) => void;
+	/** Design > Slide Size > Number slides from. */
+	updateFirstSlideNumber: (first: number) => void;
 	/** The rescale prompt's state, or `null` when it is not showing. */
 	pendingSlideSizeRescale: Ref<PendingSlideSizeRescale | null>;
 	/**
@@ -109,6 +113,7 @@ export function useInspectorDeckActions(
 		slideMasters,
 		canvasSize,
 		slideSize,
+		firstSlideNumber,
 		slides,
 		templateElementsBySlideId,
 		pptxTheme,
@@ -179,6 +184,14 @@ export function useInspectorDeckActions(
 		applySlideSize(size, canvas);
 	}
 
+	function updateFirstSlideNumber(first: number): void {
+		if (first === (firstSlideNumber.value ?? 1)) {
+			return;
+		}
+		firstSlideNumber.value = first;
+		markDirty();
+	}
+
 	function chooseSlideSizeRescale(mode: SlideSizeRescaleMode): void {
 		const pending = pendingSlideSizeRescale.value;
 		if (!pending) {
@@ -235,6 +248,7 @@ export function useInspectorDeckActions(
 		applyThemeByPath,
 		updateCanvasSize,
 		updateSlideSize,
+		updateFirstSlideNumber,
 		pendingSlideSizeRescale,
 		chooseSlideSizeRescale,
 		cancelSlideSizeRescale,

@@ -115,3 +115,36 @@ describe('slideSizeCardComponent rescale prompt', () => {
 		expect(rescaledElement?.width).toBeCloseTo(100 * transform.scale);
 	});
 });
+
+function blurWith(value: string): { event: Event; input: HTMLInputElement } {
+	const input = document.createElement('input');
+	input.value = value;
+	return { event: { target: input } as unknown as Event, input };
+}
+
+describe('slideSizeCardComponent number slides from', () => {
+	it('shows 1 when the deck sets no start number', () => {
+		const { card } = createHarness([slideWith([])]);
+		expect(card['firstSlideNumber']()).toBe(1);
+	});
+
+	it('commits a normalised number, marks the deck dirty and reaches the save options', () => {
+		const { card, editor, loader } = createHarness([slideWith([])]);
+		const { event, input } = blurWith(' 012 ');
+		card['onFirstSlideNumberCommit'](event);
+
+		expect(input.value).toBe('12');
+		expect(loader.firstSlideNumber()).toBe(12);
+		expect(editor.dirty()).toBeTruthy();
+		expect(loader.getSaveOptions().firstSlideNumber).toBe(12);
+	});
+
+	it('flags a number outside 0 to 9999 and leaves the deck alone', () => {
+		const { card, editor, loader } = createHarness([slideWith([])]);
+		card['onFirstSlideNumberCommit'](blurWith('10000').event);
+
+		expect(card['firstSlideNumberInvalid']()).toBeTruthy();
+		expect(loader.firstSlideNumber()).toBeUndefined();
+		expect(editor.dirty()).toBeFalsy();
+	});
+});

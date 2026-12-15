@@ -374,6 +374,8 @@ export class LoadContentService {
 			customShows: this.customShows(),
 			// The only route a slide-size edit has into the saved `p:sldSz`.
 			slideSize: this.slideSizeSelection().size,
+			// Design > Slide Size > Number slides from; undefined keeps the file's value.
+			firstSlideNumber: this.firstSlideNumber(),
 			coreProperties: this.coreProperties(),
 			appProperties: this.appProperties(),
 			customProperties: this.customProperties(),

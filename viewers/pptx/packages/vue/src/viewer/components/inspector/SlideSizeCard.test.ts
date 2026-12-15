@@ -89,3 +89,35 @@ describe('slide size card', () => {
 		expect(wrapper.emitted('update')?.[0]).toStrictEqual([{ width: 960, height: 720 }]);
 	});
 });
+
+describe('slide size card: Number slides from', () => {
+	it('shows 1 when the deck sets no first slide number', () => {
+		const wrapper = mountCard();
+		const input = wrapper.get('[data-pptx-first-slide-number]').element as HTMLInputElement;
+		expect(input.value).toBe('1');
+	});
+
+	it('emits a valid number on blur', async () => {
+		const wrapper = mountCard({ firstSlideNumber: 3 });
+		const input = wrapper.get('[data-pptx-first-slide-number]');
+		(input.element as HTMLInputElement).value = ' 012 ';
+		await input.trigger('blur');
+		expect(wrapper.emitted('update-first-slide-number')).toStrictEqual([[12]]);
+		expect((input.element as HTMLInputElement).value).toBe('12');
+	});
+
+	it('flags a number out of range and emits nothing', async () => {
+		const wrapper = mountCard();
+		const input = wrapper.get('[data-pptx-first-slide-number]');
+		(input.element as HTMLInputElement).value = '10000';
+		await input.trigger('blur');
+		expect(wrapper.emitted('update-first-slide-number')).toBeUndefined();
+		expect(input.attributes('aria-invalid')).toBe('true');
+		expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+	});
+
+	it('is disabled when the deck cannot be edited', () => {
+		const wrapper = mountCard({ canEdit: false });
+		expect(wrapper.get('[data-pptx-first-slide-number]').attributes('disabled')).toBeDefined();
+	});
+});

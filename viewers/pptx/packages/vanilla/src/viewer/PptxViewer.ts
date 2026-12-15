@@ -906,6 +906,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 						current: state.slideSize,
 						canvas: state.canvasSize,
 					}).size,
+					firstSlideNumber: state.firstSlideNumber,
 					tableStyleMap: state.tableStyleMap,
 					tableStylesDefaultId: state.tableStylesDefaultId,
 					tableStylesToDelete: state.tableStylesToDelete,

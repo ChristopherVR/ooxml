@@ -74,6 +74,8 @@ export interface DeckActions {
 	 * exact authored dimensions.
 	 */
 	updateSlideSize(size: SlideSizeEmu): void;
+	/** Design > Slide Size > Number slides from (`p:presentation/@firstSlideNum`). */
+	updateFirstSlideNumber(first: number): void;
 	/**
 	 * Adopt an EMU slide size AND rescale every slide's content for it in one
 	 * undoable step (PowerPoint's Design > Slide Size "Maximize" / "Ensure Fit"
@@ -256,6 +258,15 @@ export function createDeckActions(deps: DeckActionsDeps): DeckActions {
 				return;
 			}
 			store.set({ slideSize: { ...size }, canvasSize: slideSizeToCanvasPx(size) });
+			ops.commitChange();
+		},
+
+		updateFirstSlideNumber(first) {
+			const state = store.get();
+			if (!state.editable || first === (state.firstSlideNumber ?? 1)) {
+				return;
+			}
+			store.set({ firstSlideNumber: first });
 			ops.commitChange();
 		},
 

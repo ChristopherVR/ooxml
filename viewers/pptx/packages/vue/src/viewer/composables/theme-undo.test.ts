@@ -279,6 +279,7 @@ async function openTwoThemes(options?: TwoThemesDeckOptions) {
 			slideMasters,
 			canvasSize: ref({ width: 1280, height: 720 }),
 			slideSize: ref(undefined),
+			firstSlideNumber: ref(undefined),
 			slides,
 			templateElementsBySlideId,
 			pptxTheme,

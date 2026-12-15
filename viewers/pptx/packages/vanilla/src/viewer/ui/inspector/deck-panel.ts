@@ -26,6 +26,7 @@ export type DeckPanelHandlers = Pick<
 	| 'updateActiveSlide'
 	| 'updateCanvasSize'
 	| 'updateSlideSize'
+	| 'updateFirstSlideNumber'
 	| 'applySlideSizeRescale'
 	| 'updateTagCollections'
 	| 'setTemplateBackground'

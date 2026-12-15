@@ -134,6 +134,20 @@ describe('vanilla slide size', () => {
 		}
 	}, 60_000);
 
+	it('writes Number slides from into p:presentation/@firstSlideNum', async () => {
+		const viewer = await loadViewer(await buildDeck());
+		try {
+			viewer.deck.updateFirstSlideNumber(0);
+			expect(viewer.store.get().firstSlideNumber).toBe(0);
+
+			const zip = await JSZip.loadAsync(await viewer.save());
+			const presentation = await zip.file('ppt/presentation.xml')!.async('string');
+			expect(/<p:presentation\b[^>]*>/.exec(presentation)?.[0]).toContain('firstSlideNum="0"');
+		} finally {
+			viewer.dispose();
+		}
+	}, 60_000);
+
 	it('rotates a preset to portrait without losing its type', async () => {
 		const viewer = await loadViewer(await buildDeck());
 		try {

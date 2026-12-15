@@ -294,5 +294,7 @@ export async function serializeEditorState(
 		// Table style DEFINITION editor edits, folded back into
 		// `ppt/tableStyles.xml`. Outside the undo-tracked snapshot, like slide size.
 		state.getTableStyleOptions(),
+		// Design ▸ Slide Size ▸ Number slides from (`p:presentation/@firstSlideNum`).
+		state.getFirstSlideNumber(),
 	);
 }
