@@ -18,6 +18,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import {
 	buildInlineTextCommitPatch,
 	getCellText,
+	type TextBoxBounds,
 	insertTextBoxForEditing,
 	newTextElement,
 	overlayInlineTextSnapshot,
@@ -201,7 +202,7 @@ export class ViewerCanvasEditingService {
 	}
 
 	/** Returns false when a building block has no active canvas for the target slide. */
-	insertTextBox(slideIndex = this.host?.activeSlideIndex()): boolean {
+	insertTextBox(slideIndex = this.host?.activeSlideIndex(), bounds?: TextBoxBounds): boolean {
 		const host = this.host;
 		if (!host || slideIndex === undefined || slideIndex !== host.activeSlideIndex()) return false;
 		if (host.canEdit()) {
@@ -209,6 +210,7 @@ export class ViewerCanvasEditingService {
 				newTextElement(),
 				(element) => this.editor.addElement(slideIndex, element),
 				(id) => this.onTextEditStart(id),
+				bounds,
 			);
 		}
 		return true;

@@ -18,6 +18,7 @@ import type {
 } from 'ooxml-core/pptx';
 import { DEFAULT_POWERPOINT_TABLE_STYLE_ID } from 'ooxml-core/pptx';
 
+import type { CanvasSize } from '../types';
 import { substituteFieldText } from './text-field-substitution';
 
 /** Default x position for newly inserted elements (px). */
@@ -132,13 +133,36 @@ export function newTextElement(x: number = DEFAULT_X, y: number = DEFAULT_Y): Te
 	};
 }
 
+/** Position and size in slide coordinates, independent of the viewport zoom. */
+export type TextBoxBounds = Pick<TextPptxElement, 'x' | 'y' | 'width' | 'height'>;
+
+/** Clamp both corners to the canvas. A tap uses the normal box at the chosen point. */
+export function drawnTextBoxBounds(
+	canvas: CanvasSize,
+	start: Pick<TextBoxBounds, 'x' | 'y'>,
+	end: Pick<TextBoxBounds, 'x' | 'y'>,
+	tap: boolean,
+): TextBoxBounds {
+	const axis = (a: number, b: number, limit: number, fallback: number) => {
+		const from = Math.max(0, Math.min(a, limit));
+		const to = Math.max(0, Math.min(b, limit));
+		const size = Math.min(limit, tap ? fallback : Math.max(1, Math.abs(to - from)));
+		return { position: Math.min(tap ? from : Math.min(from, to), limit - size), size };
+	};
+	const x = axis(start.x, end.x, canvas.width, TEXT_WIDTH);
+	const y = axis(start.y, end.y, canvas.height, TEXT_HEIGHT);
+	return { x: x.position, y: y.position, width: x.size, height: y.size };
+}
+
 /** Insert a text box, opening its blank inline editor when a canvas is attached. */
 export function insertTextBoxForEditing(
 	element: TextPptxElement,
 	insert: (element: TextPptxElement) => string | null | undefined,
 	enterInlineEdit?: (id: string) => void,
+	bounds?: TextBoxBounds,
 ): void {
-	const id = insert(enterInlineEdit ? { ...element, text: '', textSegments: [] } : element);
+	const box = bounds ? { ...element, ...bounds } : element;
+	const id = insert(enterInlineEdit ? { ...box, text: '', textSegments: [] } : box);
 	if (id) enterInlineEdit?.(id);
 }
 

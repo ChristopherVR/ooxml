@@ -70,19 +70,19 @@ Use the **Insert** tab to add content to the current slide:
 
 ![Insert tab with element options](/user-guide/editing-insert-tab.jpg)
 
-| Button              | What it inserts                                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **Text Box**        | An empty text box ready to type into.                                                                                                 |
-| **Shape**           | A preset shape; pick the shape type from the dropdown next to the button (rectangles, arrows, callouts, stars, connectors, and more). |
-| **Image**           | A picture from a file on your device.                                                                                                 |
-| **Media**           | A video or audio file.                                                                                                                |
-| **Table**           | A new table on the slide.                                                                                                             |
-| **Chart**           | A chart; pick **Bar**, **Line**, **Pie**, **Doughnut**, **Area**, or **Scatter** from the dropdown next to the button.                |
-| **SmartArt**        | A SmartArt diagram chosen from a layout gallery.                                                                                      |
-| **Equation**        | A mathematical equation built in the equation editor.                                                                                 |
-| **Action**          | An action button (navigation arrows, home, and similar presets).                                                                      |
-| **Field**           | A dynamic field: **Slide Number**, **Date/Time**, **Header**, or **Footer**.                                                          |
-| **Header & Footer** | Opens the header and footer dialog for the deck.                                                                                      |
+| Button              | What it inserts                                                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Text Box**        | Choose **Text Box** to start typing at the default position. Open its arrow and choose **Draw Text Box** to drag out the box or click where you want it. Press **Esc** to cancel. |
+| **Shape**           | A preset shape; pick the shape type from the dropdown next to the button (rectangles, arrows, callouts, stars, connectors, and more).                                             |
+| **Image**           | A picture from a file on your device.                                                                                                                                             |
+| **Media**           | A video or audio file.                                                                                                                                                            |
+| **Table**           | A new table on the slide.                                                                                                                                                         |
+| **Chart**           | A chart; pick **Bar**, **Line**, **Pie**, **Doughnut**, **Area**, or **Scatter** from the dropdown next to the button.                                                            |
+| **SmartArt**        | A SmartArt diagram chosen from a layout gallery.                                                                                                                                  |
+| **Equation**        | A mathematical equation built in the equation editor.                                                                                                                             |
+| **Action**          | An action button (navigation arrows, home, and similar presets).                                                                                                                  |
+| **Field**           | A dynamic field: **Slide Number**, **Date/Time**, **Header**, or **Footer**.                                                                                                      |
+| **Header & Footer** | Opens the header and footer dialog for the deck.                                                                                                                                  |
 
 New elements land on the slide selected and ready to move, resize, and style.
 

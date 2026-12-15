@@ -317,7 +317,12 @@ export const INSERT_GROUPS: readonly InsertGroupSpec[] = [
 	{
 		id: 'insert.text',
 		items: [
-			fromCommand('textBox'),
+			fromCommand('textBox', {
+				split: true,
+				menu: [
+					entry('drawTextBox', 'pptx.insert.drawTextBox', 'Draw Text Box', { kind: 'drawTextBox' }),
+				],
+			}),
 			fromCommand('headerFooter', { capability: 'headerFooter' }),
 			control(
 				'insert.text.wordArt',

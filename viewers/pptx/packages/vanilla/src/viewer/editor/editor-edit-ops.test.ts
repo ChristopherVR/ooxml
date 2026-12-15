@@ -60,15 +60,18 @@ function elementById(
 	return store.get().slides[0].elements.find((e) => e.id === id);
 }
 
-it('opens inline editing on an inserted blank text box only', () => {
-	const { store, actions, enterInlineEdit } = setup();
-	actions.insert('text');
-	const element = store.get().slides[0].elements.at(-1);
-	expect(element).toMatchObject({ type: 'text', text: '', textSegments: [] });
-	expect(store.get().selectedElementId).toBe(element?.id);
-	actions.insert('table');
-	expect(enterInlineEdit).toHaveBeenCalledExactlyOnceWith(element?.id);
-});
+it.each([undefined, { x: 28, y: 60, width: 175, height: 67 }])(
+	'opens inline editing on a blank text box at %o',
+	(bounds) => {
+		const { store, actions, enterInlineEdit } = setup();
+		actions.insert('text', undefined, undefined, bounds);
+		const element = store.get().slides[0].elements.at(-1);
+		expect(element).toMatchObject({ type: 'text', text: '', textSegments: [], ...bounds });
+		expect(store.get().selectedElementId).toBe(element?.id);
+		actions.insert('table');
+		expect(enterInlineEdit).toHaveBeenCalledExactlyOnceWith(element?.id);
+	},
+);
 
 describe('createEditActions formatting', () => {
 	it('records one semantic list command and restores markers and body through undo/redo', () => {

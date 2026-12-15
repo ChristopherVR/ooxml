@@ -33,7 +33,8 @@ function mountInsert(overrides: Record<string, unknown> = {}) {
 	return { props, wrapper: mount(InsertSection, { attachTo: document.body, props }) };
 }
 function button(root: Element, id: string): HTMLButtonElement {
-	return root.querySelector(`[data-ribbon-control="${id}"]`)!.shadowRoot!.querySelector('button')!;
+	const el = root.querySelector(`[data-ribbon-control="${id}"]`)!;
+	return (el.shadowRoot ?? el).querySelector<HTMLButtonElement>('button')!;
 }
 
 describe('insert section slide templates', () => {

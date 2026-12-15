@@ -49,9 +49,10 @@ describe('useInsertElements selection', () => {
 		['handleAddTextBox', true],
 		['handleAddTextBox', false],
 		['handleAddShape', true],
+		['handleAddTextBox', true, { x: 28, y: 60, width: 175, height: 67 }],
 	] as const)(
 		'%s selects the inserted element with a canvas callback enabled: %s',
-		(handler, withCanvas) => {
+		(handler, withCanvas, bounds) => {
 			let slides = [makeSlide('s1'), makeSlide('s2')];
 			const applySelection = vi.fn();
 			const markDirty = vi.fn();
@@ -72,11 +73,14 @@ describe('useInsertElements selection', () => {
 				...(withCanvas && { enterInlineEdit }),
 			};
 
-			useInsertElements(input)[handler]();
+			const actions = useInsertElements(input);
+			if (handler === 'handleAddTextBox') actions.handleAddTextBox(bounds);
+			else actions[handler]();
 
 			expect(slides[0].elements).toHaveLength(0);
 			expect(slides[1].elements).toHaveLength(1);
 			const inserted = slides[1].elements[0];
+			if (bounds) expect(inserted).toMatchObject(bounds);
 			expect(applySelection).toHaveBeenCalledExactlyOnceWith(inserted.id, [inserted.id]);
 			expect(markDirty).toHaveBeenCalledOnce();
 			if (handler === 'handleAddTextBox' && withCanvas) {

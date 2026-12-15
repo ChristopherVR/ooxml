@@ -192,6 +192,9 @@ export const translations: Record<string, string> = {
 	'pptx.insert.tip.action':
 		'Fügt dem ausgewählten Objekt eine Aktion hinzu, zum Beispiel eine Schaltfläche, die zu einer anderen Folie springt.',
 	'pptx.insert.tip.comment': 'Fügt einen Kommentar zur Folie hinzu.',
+	'pptx.insert.drawTextBox': 'Textfeld zeichnen',
+	'pptx.insert.drawTextBoxHint':
+		'Ziehen Sie auf der Folie, um ein Textfeld zu zeichnen. Drücken Sie Esc, um abzubrechen.',
 	'pptx.insert.tip.textBox': 'Fügt der Folie ein Textfeld hinzu.',
 	'pptx.insert.tip.headerFooter': 'Bearbeitet den Kopf- und Fußzeilentext der Folien.',
 	'pptx.insert.tip.wordArt': 'Fügt dekorativen Text in die Folie ein.',

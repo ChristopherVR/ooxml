@@ -1,6 +1,7 @@
 import {
 	classifyMediaType,
 	createDefaultChartElement,
+	type TextBoxBounds,
 	insertTextBoxForEditing,
 	newFieldElement,
 	newTableElement,
@@ -38,7 +39,7 @@ export interface UseElementInsertionInput {
 export interface UseElementInsertionResult {
 	imageInputRef: Ref<HTMLInputElement | null>;
 	mediaInputRef: Ref<HTMLInputElement | null>;
-	addText: () => void;
+	addText: (bounds?: TextBoxBounds) => void;
 	addShape: (preset: ShapePreset) => void;
 	addTable: (rows?: number, columns?: number) => void;
 	addChart: (chartKind: InsertChartKind, options?: InsertChartOptions) => void;
@@ -80,7 +81,7 @@ export function useElementInsertion(input: UseElementInsertionInput): UseElement
 		el.y = Math.max(0, Math.round((canvasSize.value.height - height) / 2));
 	}
 
-	function addText(): void {
+	function addText(bounds?: TextBoxBounds): void {
 		if (!input.slides.value[activeSlideIndex.value]) return;
 		const el = createTextElement('Text');
 		centreNewElement(el, 320, 80);
@@ -92,6 +93,7 @@ export function useElementInsertion(input: UseElementInsertionInput): UseElement
 				return element.id;
 			},
 			input.enterInlineEdit,
+			bounds,
 		);
 	}
 	function addShape(preset: ShapePreset): void {

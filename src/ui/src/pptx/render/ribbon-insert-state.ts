@@ -4,6 +4,7 @@ import type { Translator } from '../i18n/translator';
 import type { PptxElement, PptxSection, PptxSlide } from 'ooxml-core/pptx';
 import type { SummaryZoomMutation } from 'ooxml-core/pptx/editor/render/summary-zoom-operations';
 import type { CanvasSize } from '../types';
+import type { TextBoxBounds } from './editor-insert';
 import { ACTION_BUTTON_PRESETS } from './action-buttons';
 import { INSERT_CHART_TYPES } from './insert-chart';
 import { zoomChoices } from './ribbon-zoom-insert';
@@ -50,6 +51,8 @@ export interface RibbonGraphicTarget {
 	canvasSize: CanvasSize;
 	themeColors?: Record<string, string> | undefined;
 	insert: (element: PptxElement) => void;
+	/** Insert with the native selection, history and inline editing transaction. */
+	insertTextBox?: ((bounds: TextBoxBounds) => void) | undefined;
 	commitSlides?: ((slides: PptxSlide[]) => void) | undefined;
 	sections: readonly PptxSection[];
 	insertSummary?: ((mutation: SummaryZoomMutation) => void) | undefined;
@@ -146,6 +149,7 @@ export type GraphicInsertIntent =
 export type RibbonInsertAction =
 	| RibbonInsertIntent
 	| GraphicInsertIntent
+	| { kind: 'drawTextBox' }
 	| { kind: 'addIns'; value: 'getAddIns' | 'myAddIns' };
 
 export type InsertLabel = [key: string, fallback: string];
@@ -303,6 +307,10 @@ export function canRequestInsert(state: RibbonInsertState, intent: RibbonInsertA
 	switch (intent.kind) {
 		case 'addIns':
 			return true;
+		case 'drawTextBox': {
+			const target = state.editable ? state.getGraphicTarget?.() : undefined;
+			return !!target?.slides[target.slideIndex] && !!target.insertTextBox;
+		}
 		case 'graphic': {
 			const target = state.editable ? state.getGraphicTarget?.() : undefined;
 			const slide = target?.slides[target.slideIndex];

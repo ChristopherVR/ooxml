@@ -5,6 +5,7 @@ import { openOfficeAddIns, officeAddInsMount } from '../../ribbon/add-in-dialog'
 import type { RibbonInsertIntent, RibbonInsertState } from '../render';
 import { attachRibbonInsertStyles } from './ribbon-insert-styles';
 import { createGraphicInsert } from './ribbon-graphic-insert';
+import { createTextBoxDrawing } from './text-box-drawing';
 import { createRibbonInsertView } from './ribbon-insert-view';
 
 export type RibbonInsertRequestEvent = CustomEvent<RibbonInsertIntent>;
@@ -31,9 +32,14 @@ export function definePptxRibbonInsert(registry: CustomElementRegistry): void {
 			shapeType: 'rect',
 			chartKind: 'column',
 		};
+		private readonly drawing = createTextBoxDrawing(this, () => this.model);
 		private readonly insertGraphic = createGraphicInsert(this, () => this.model);
 		private readonly view = createRibbonInsertView(this.ownerDocument, (intent) => {
 			if (canRequestInsert(this.model, intent)) {
+				if (intent.kind === 'drawTextBox') {
+					this.drawing.start();
+					return;
+				}
 				if (intent.kind === 'addIns') {
 					const root = officeAddInsMount(this);
 					if (!root) return;
@@ -81,6 +87,7 @@ export function definePptxRibbonInsert(registry: CustomElementRegistry): void {
 		}
 		set state(value: RibbonInsertState) {
 			this.model = value;
+			this.drawing.sync();
 			this.render();
 		}
 		connectedCallback(): void {
@@ -92,6 +99,7 @@ export function definePptxRibbonInsert(registry: CustomElementRegistry): void {
 			this.ownerDocument.addEventListener('scroll', this.position, true);
 		}
 		disconnectedCallback(): void {
+			this.drawing.cancel();
 			this.closeMenus();
 			queueMicrotask(() => {
 				if (!this.isConnected)

@@ -125,6 +125,7 @@
 			canvasSize,
 			themeColors: editor.themeColorMap,
 			insert: editor.insertElement,
+			insertTextBox: editor.insertTextBox,
 			sections: editor.sections,
 			importSlides: editor.importSlides,
 			insertSummary: (mutation: import('ooxml-ui/pptx').SummaryZoomMutation) => {

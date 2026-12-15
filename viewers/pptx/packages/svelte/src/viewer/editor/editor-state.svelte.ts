@@ -13,6 +13,7 @@ import type {
 import {
 	canInteractWithElement,
 	describeFontEmbedding,
+	type TextBoxBounds,
 	insertTextBoxForEditing,
 	isElementIdInteractive,
 	mergeHostFontFamilies,
@@ -631,8 +632,13 @@ export class EditorState {
 			| ((element: PptxElement, snapshot?: InlineTextEditSnapshot) => Partial<PptxElement>),
 	): void => this.elementOps.patchSelected(patch);
 	insertElement = (element: PptxElement): string | null => this.elementOps.insertElement(element);
-	insertTextBox = (): void =>
-		insertTextBoxForEditing(newTextElement(), this.insertElement, this.#deps.enterInlineEdit);
+	insertTextBox = (bounds?: TextBoxBounds): void =>
+		insertTextBoxForEditing(
+			newTextElement(),
+			this.insertElement,
+			this.#deps.enterInlineEdit,
+			bounds,
+		);
 	reorderSelected = (direction: ZOrderDirection): void =>
 		this.elementOps.reorderSelected(direction);
 	nudgeSelected = (dx: number, dy: number): void => this.elementOps.nudgeSelected(dx, dy);

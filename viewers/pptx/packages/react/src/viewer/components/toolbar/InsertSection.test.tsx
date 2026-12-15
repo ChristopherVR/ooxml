@@ -58,9 +58,8 @@ function render(overrides: Partial<InsertSectionProps> = {}) {
 	act(() => root.render(React.createElement(InsertSection, baseProps(overrides))));
 }
 function button(id: string): HTMLButtonElement {
-	return container
-		.querySelector(`[data-ribbon-control="${id}"]`)!
-		.shadowRoot!.querySelector<HTMLButtonElement>('button')!;
+	const el = container.querySelector(`[data-ribbon-control="${id}"]`)!;
+	return (el.shadowRoot ?? el).querySelector<HTMLButtonElement>('button')!;
 }
 
 describe('insertSection slide templates', () => {

@@ -190,6 +190,9 @@ export const translations: Record<string, string> = {
 	'pptx.insert.tip.action':
 		'Agrega una acción al objeto seleccionado, como un botón que salta a otra diapositiva.',
 	'pptx.insert.tip.comment': 'Agrega un comentario sobre la diapositiva.',
+	'pptx.insert.drawTextBox': 'Dibujar cuadro de texto',
+	'pptx.insert.drawTextBoxHint':
+		'Arrastra en la diapositiva para dibujar un cuadro de texto. Pulsa Esc para cancelar.',
 	'pptx.insert.tip.textBox': 'Agrega un cuadro de texto a la diapositiva.',
 	'pptx.insert.tip.headerFooter':
 		'Edita el texto del encabezado y del pie de página de las diapositivas.',

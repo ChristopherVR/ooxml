@@ -44,9 +44,8 @@ function mountTab(editor: EditorState, extra: Record<string, unknown> = {}): HTM
 }
 
 function control(target: HTMLElement, id: string): HTMLButtonElement {
-	return target
-		.querySelector(`[data-ribbon-control="${id}"]`)!
-		.shadowRoot!.querySelector('button')!;
+	const el = target.querySelector(`[data-ribbon-control="${id}"]`)!;
+	return (el.shadowRoot ?? el).querySelector<HTMLButtonElement>('button')!;
 }
 
 function footer(dialog: HTMLElement, id: string): HTMLButtonElement {
@@ -87,6 +86,17 @@ describe('insertTab slide templates', () => {
 });
 
 describe('insertTab', () => {
+	it('opens the inline editor on a drawn text box', () => {
+		const enterInlineEdit = vi.fn();
+		const editor = makeEditor(true, enterInlineEdit);
+		const bounds = { x: 28, y: 60, width: 175, height: 67 };
+		editor.insertTextBox(bounds);
+		const textBox = editor.slides[0]?.elements[0];
+		expect(textBox).toMatchObject({ type: 'text', text: '', textSegments: [], ...bounds });
+		expect(editor.selectedElementId).toBe(textBox?.id);
+		expect(enterInlineEdit).toHaveBeenCalledExactlyOnceWith(textBox?.id);
+	});
+
 	it('inserts a text box and a 3x3 table from the shared commands', () => {
 		const enterInlineEdit = vi.fn();
 		const editor = makeEditor(true, enterInlineEdit);

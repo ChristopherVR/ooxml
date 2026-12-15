@@ -5,6 +5,7 @@ import {
 	cropResetPatch,
 	DEFAULT_INSERT_CHART_KIND,
 	imageResetPatch,
+	type TextBoxBounds,
 	insertTextBoxForEditing,
 	isElementIdInteractive,
 	shapeFillChange,
@@ -142,6 +143,7 @@ export interface EditActions
 		kind: InsertKind,
 		shapeType?: ShapePresetType,
 		tableSize?: { rows: number; columns: number },
+		textBounds?: TextBoxBounds,
 	): void;
 	insertImage(): Promise<void>;
 	insertMedia(): Promise<void>;
@@ -322,14 +324,14 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 			});
 		},
 
-		insert(kind, shapeType, tableSize) {
+		insert(kind, shapeType, tableSize, textBounds) {
 			const state = store.get();
 			if (!state.slides[state.currentSlide]) {
 				return;
 			}
 			const element = buildInsertElement(kind, state.canvasSize, shapeType, tableSize);
 			if (element.type === 'text') {
-				insertTextBoxForEditing(element, insertElement, deps.enterInlineEdit);
+				insertTextBoxForEditing(element, insertElement, deps.enterInlineEdit, textBounds);
 			} else {
 				insertElement(element);
 			}

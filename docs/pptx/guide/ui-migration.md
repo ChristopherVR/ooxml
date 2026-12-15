@@ -213,6 +213,11 @@ format picker), as before. Group order now follows PowerPoint (Text Box moved
 into the Text group) and each group has a caption (new `pptx.insert.group*` keys in
 English, German, Spanish, French and Simplified Chinese).
 
+The Text Box button still opens the inline editor immediately. Its **Draw Text Box** menu
+item uses the active slide's zoom and sends the resulting bounds through the same insertion
+handler. Hosts using the Insert ribbon separately can supply `getGraphicTarget().insertTextBox`
+to enable drawing on an attached slide.
+
 `e2e/pptx/ribbon-insert-migration.spec.ts` covers ids, keyboard and pointer
 insertion of a text box, shape and table with undo/redo and a save/reload round
 trip, the Chart/Action/Field menus, Freeform pressed state, Link selection

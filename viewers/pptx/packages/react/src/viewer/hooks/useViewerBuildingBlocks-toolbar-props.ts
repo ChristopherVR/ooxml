@@ -216,6 +216,7 @@ export function buildToolbarProps(input: BuildToolbarPropsInput): ToolbarProps {
 			canvasSize: s.canvasSize,
 			themeColors: templateSchemeFromTheme(s.theme?.colorScheme),
 			insert: insertHandlers.addElement,
+			insertTextBox: insertHandlers.handleAddTextBox,
 			commitSlides: (slides) => {
 				history.markDirty();
 				s.setSlides(slides);

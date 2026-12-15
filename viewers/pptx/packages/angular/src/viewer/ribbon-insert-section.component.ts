@@ -37,6 +37,7 @@ import type {
 	FreeformToolKind,
 	InsertChartKind,
 	RibbonInsertRequestEvent,
+	TextBoxBounds,
 	ShapePresetType,
 } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
@@ -139,6 +140,9 @@ export class RibbonInsertSectionComponent {
 				canvasSize: this.loader.canvasSize(),
 				themeColors: this.loader.themeColorMap(),
 				insert: (element: PptxElement) => this.editor.addElement(this.slideIndex(), element),
+				insertTextBox: this.canvasEditing
+					? (bounds: TextBoxBounds) => this.canvasEditing?.insertTextBox(this.slideIndex(), bounds)
+					: undefined,
 				sections: this.editor.sections(),
 				importSlides: this.editor.importSlides(),
 				insertSummary: this.editor.commitSummaryZoom.bind(this.editor),

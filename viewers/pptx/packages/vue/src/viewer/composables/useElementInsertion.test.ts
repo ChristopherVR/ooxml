@@ -161,9 +161,13 @@ describe('public addElement', () => {
 	});
 });
 
-it.each([true, false])(
-	'inserts and selects a text box with a canvas attached: %s',
-	(withCanvas) => {
+it.each([
+	{ withCanvas: true, bounds: undefined },
+	{ withCanvas: false, bounds: undefined },
+	{ withCanvas: true, bounds: { x: 28, y: 60, width: 175, height: 67 } },
+])(
+	'inserts and selects a text box with canvas $withCanvas and bounds $bounds',
+	({ withCanvas, bounds }) => {
 		const addElement = vi.fn<(element: PptxElement) => void>();
 		const enterInlineEdit = vi.fn();
 		const selectedElementIds = ref<string[]>([]);
@@ -178,9 +182,13 @@ it.each([true, false])(
 			...(withCanvas && { enterInlineEdit }),
 		});
 
-		insertion.addText();
+		insertion.addText(bounds);
 		const element = addElement.mock.calls[0]?.[0];
-		expect(element).toMatchObject({ type: 'text', text: withCanvas ? '' : 'Text', x: 320, y: 230 });
+		expect(element).toMatchObject({
+			type: 'text',
+			text: withCanvas ? '' : 'Text',
+			...(bounds ?? { x: 320, y: 230 }),
+		});
 		expect(selectedElementIds.value).toEqual([element?.id]);
 		insertion.addTable();
 		if (withCanvas) {

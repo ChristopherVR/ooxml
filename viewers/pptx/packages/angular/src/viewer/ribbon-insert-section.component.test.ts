@@ -100,6 +100,15 @@ describe('ribbonInsertSectionComponent', () => {
 		]);
 	});
 
+	it('selects the blank editor at the drawn bounds only on the active slide', () => {
+		const { canvasEditing, slide } = create();
+		const bounds = { x: 28, y: 60, width: 175, height: 67 };
+		expect(canvasEditing?.insertTextBox(1, bounds)).toBe(false);
+		expect(canvasEditing?.insertTextBox(0, bounds)).toBe(true);
+		expect(slide.elements).toMatchObject([{ type: 'text', text: '', textSegments: [], ...bounds }]);
+		expect(canvasEditing?.editingId()).toBe(slide.elements[0]?.id);
+	});
+
 	it('still inserts a text box when composed without a canvas service', () => {
 		const { section, slide } = create(false, false);
 		request(section, { kind: 'command', value: 'textBox' });

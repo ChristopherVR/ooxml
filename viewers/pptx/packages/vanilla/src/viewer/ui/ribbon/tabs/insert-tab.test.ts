@@ -45,9 +45,8 @@ function make(
 	return tab;
 }
 function control(tab: { el: HTMLElement }, id: string): HTMLButtonElement {
-	return tab.el
-		.querySelector(`[data-ribbon-control="${id}"]`)!
-		.shadowRoot!.querySelector<HTMLButtonElement>('button')!;
+	const el = tab.el.querySelector(`[data-ribbon-control="${id}"]`)!;
+	return (el.shadowRoot ?? el).querySelector<HTMLButtonElement>('button')!;
 }
 /** Open a gallery menu (Shapes, Chart) and choose an entry; the pick stages, then inserts. */
 function choose(tab: { el: HTMLElement }, id: string, value: string): void {

@@ -314,6 +314,8 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 					canvasSize,
 					themeColors: templateSchemeFromTheme(colorScheme),
 					insert: (element) => deps.getEditActions().insertElement(element),
+					insertTextBox: (bounds) =>
+						deps.getEditActions().insert('text', undefined, undefined, bounds),
 					importSlides: deps.importSlides,
 					commitSlides: deps.commitSlides,
 					insertSummary: (mutation) => {

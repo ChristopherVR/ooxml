@@ -5,7 +5,15 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { savePptxViaBackstage } from './save-pptx';
-import { fixture, loadDeck, ribbonTab, selectElement, slideElements } from './support/deck';
+import {
+	fixture,
+	loadDeck,
+	ribbonTab,
+	selectElement,
+	settledBox,
+	slideElements,
+	slideStage,
+} from './support/deck';
 import { downloadBytes } from './support/exports';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -138,6 +146,64 @@ test('clicking Text Box focuses the new empty box for typing', async ({ page }) 
 		.click({ position: { x: 4, y: 4 } });
 	await expect(editor).toHaveCount(0);
 	await expect(slideElements(page).getByText('Hello', { exact: true })).toHaveCount(1);
+});
+
+test('Draw Text Box previews and cancels, then edits and saves the dragged bounds', async ({
+	page,
+}, info) => {
+	const insert = await openInsert(page);
+	const before = await slideElements(page).count();
+	const arm = async () => {
+		await insert.locator('[data-ribbon-control="insert.text.textBox"] .trigger').click();
+		await insert.getByRole('menuitem', { name: 'Draw Text Box', exact: true }).click();
+	};
+	await arm();
+	const layer = page.locator('[data-pptx-draw-text-box]');
+	await expect(layer).toBeVisible();
+	const stage = await settledBox(slideStage(page), 'expected a visible slide');
+	const start = { x: stage.x + stage.width * 0.62, y: stage.y + stage.height * 0.64 };
+	const end = { x: stage.x + stage.width * 0.24, y: stage.y + stage.height * 0.47 };
+	async function drag() {
+		await page.mouse.move(start.x, start.y);
+		await page.mouse.down();
+		await page.mouse.move(end.x, end.y, { steps: 8 });
+	}
+	await drag();
+	await expect(layer.locator('div')).toBeVisible();
+	await page.screenshot({ path: info.outputPath('drawing-text-box.png') });
+	await page.keyboard.press('Escape');
+	await page.mouse.up();
+	await expect(layer).toHaveCount(0);
+	await expect(slideElements(page)).toHaveCount(before);
+	await arm();
+	await drag();
+	await page.mouse.up();
+	await expect(layer).toHaveCount(0);
+	const editor = page.locator('[data-inline-editor]');
+	await expect(editor).toBeFocused();
+	await expect(editor).toBeEmpty();
+	await page.keyboard.type('A drawn box');
+	await page
+		.locator('[data-pptx-viewport]')
+		.first()
+		.click({ position: { x: 4, y: 4 } });
+	await expect(editor).toHaveCount(0);
+	const checkBox = async () => {
+		await expect(slideElements(page)).toHaveCount(before + 1);
+		const element = slideElements(page).filter({ hasText: 'A drawn box' });
+		await expect(element).toHaveCount(1);
+		const canvas = await settledBox(slideStage(page), 'missing slide');
+		const box = await settledBox(element, 'missing text box');
+		expect((box.x - canvas.x) / canvas.width).toBeCloseTo(0.24, 2);
+		expect((box.y - canvas.y) / canvas.height).toBeCloseTo(0.47, 2);
+		expect(box.width / canvas.width).toBeCloseTo(0.38, 2);
+		expect(box.height / canvas.height).toBeCloseTo(0.17, 2);
+	};
+	await checkBox();
+	const saved = info.outputPath('draw-text.pptx');
+	await writeFile(saved, await downloadBytes(await savePptxViaBackstage(page)));
+	await loadDeck(page, saved);
+	await checkBox();
 });
 
 test('Chart, Action and Field menus insert native elements and dismiss from the keyboard', async ({

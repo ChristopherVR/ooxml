@@ -192,6 +192,9 @@ export const translations: Record<string, string> = {
 	'pptx.insert.tip.action':
 		'Ajoute une action à l’objet sélectionné, par exemple un bouton qui renvoie à une autre diapositive.',
 	'pptx.insert.tip.comment': 'Ajoute un commentaire sur la diapositive.',
+	'pptx.insert.drawTextBox': 'Dessiner une zone de texte',
+	'pptx.insert.drawTextBoxHint':
+		'Faites glisser sur la diapositive pour dessiner une zone de texte. Appuyez sur Échap pour annuler.',
 	'pptx.insert.tip.textBox': 'Ajoute une zone de texte à la diapositive.',
 	'pptx.insert.tip.headerFooter': 'Modifie le texte d’en-tête et de pied de page des diapositives.',
 	'pptx.insert.tip.wordArt': 'Insère du texte décoratif dans la diapositive.',

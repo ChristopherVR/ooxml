@@ -1,4 +1,9 @@
-import { createDefaultChartElement, insertTextBoxForEditing, newTableElement } from 'ooxml-ui/pptx';
+import {
+	createDefaultChartElement,
+	type TextBoxBounds,
+	insertTextBoxForEditing,
+	newTableElement,
+} from 'ooxml-ui/pptx';
 import type { BuildingBlockResult, InsertChartKind, InsertChartOptions } from 'ooxml-ui/pptx';
 /**
  * useInsertElements: Handlers for inserting new elements (text, shape,
@@ -37,7 +42,7 @@ export interface UseInsertElementsInput {
 export interface InsertElementHandlers {
 	imagePaste?: CanvasImagePasteHandlers;
 	addElement: (element: PptxElement) => void;
-	handleAddTextBox: () => void;
+	handleAddTextBox: (bounds?: TextBoxBounds) => void;
 	handleAddShape: (type?: SupportedShapeType) => void;
 	handleAddTable: (rows?: number, columns?: number) => void;
 	handleAddChart: (chartKind: InsertChartKind, options?: InsertChartOptions) => void;
@@ -80,7 +85,7 @@ export function useInsertElements(input: UseInsertElementsInput): InsertElementH
 		return element.id;
 	};
 
-	const handleAddTextBox = () => {
+	const handleAddTextBox = (bounds?: TextBoxBounds) => {
 		if (!activeSlide) {
 			return;
 		}
@@ -97,6 +102,7 @@ export function useInsertElements(input: UseInsertElementsInput): InsertElementH
 			},
 			addElement,
 			enterInlineEdit,
+			bounds,
 		);
 	};
 

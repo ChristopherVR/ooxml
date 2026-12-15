@@ -2171,6 +2171,7 @@ const baseRibbonProps = useViewerRibbonProps({
 		canvasSize: canvasSize.value,
 		themeColors: themeColorMap.value,
 		insert: ops.addElement,
+		insertTextBox: insertion.addText,
 		commitSlides: (next) => {
 			history.pushHistory();
 			slides.value = next;

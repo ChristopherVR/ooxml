@@ -104,6 +104,95 @@ const button = (host: HTMLElement, id: string) => {
 };
 const calls = (requests: ReturnType<typeof vi.fn>) => requests.mock.calls.map(([detail]) => detail);
 
+describe('Draw Text Box', () => {
+	function setup() {
+		const insertTextBox = vi.fn();
+		const root = document.createElement('section');
+		root.dataset.pptxEditorChrome = '';
+		const viewport = document.createElement('div');
+		viewport.dataset.pptxViewport = '';
+		const slide = document.createElement('div');
+		slide.setAttribute('aria-roledescription', 'slide');
+		viewport.append(slide);
+		const target = {
+			slides: ['a', 'b'].map((id, i) => ({ id, rId: id, slideNumber: i + 1, elements: [] })),
+			slideIndex: 0,
+			canvasSize: { width: 800, height: 400 },
+			insert: vi.fn(),
+			insertTextBox,
+			sections: [],
+		};
+		const { host, requests } = mount({ getGraphicTarget: () => target });
+		root.append(host, viewport);
+		document.body.append(root);
+		const arm = () => {
+			button(host, 'insert.text.textBox').click();
+			host.querySelector<HTMLButtonElement>('[data-insert-item="drawTextBox"]')!.click();
+			const layer = slide.querySelector<HTMLElement>('[data-pptx-draw-text-box]')!;
+			vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 400, 200));
+			return layer;
+		};
+		return { arm, host, target, insertTextBox, requests };
+	}
+
+	function fire(layer: HTMLElement, type: string, clientX = 0, clientY = 0, pointerId = 1) {
+		const event = new MouseEvent(type, { bubbles: true, clientX, clientY, cancelable: true });
+		layer.dispatchEvent(Object.assign(event, { pointerId }));
+	}
+
+	it('normalises reverse drags at half zoom and ignores a second pointer', () => {
+		const { arm, insertTextBox, requests } = setup();
+		const layer = arm();
+		fire(layer, 'pointerdown', 250, 125);
+		fire(layer, 'pointermove', 75, 40);
+		fire(layer, 'pointerup', 10, 10, 2);
+		expect(insertTextBox).not.toHaveBeenCalled();
+		fire(layer, 'pointerup', -10, 40);
+		expect(insertTextBox).toHaveBeenCalledExactlyOnceWith({ x: 0, y: 40, width: 480, height: 170 });
+		expect(requests).not.toHaveBeenCalled();
+		expect(layer.isConnected).toBe(false);
+	});
+
+	it('keeps a tap at the lower right fully inside the slide', () => {
+		const { arm, insertTextBox } = setup();
+		const layer = arm();
+		fire(layer, 'pointerdown', 405, 210);
+		fire(layer, 'pointerup', 405, 210);
+		expect(insertTextBox).toHaveBeenCalledExactlyOnceWith({
+			x: 600,
+			y: 340,
+			width: 200,
+			height: 60,
+		});
+	});
+
+	it.each([
+		'escape',
+		'pointercancel',
+		'lostpointercapture',
+		'outside',
+		'slide',
+		'readOnly',
+		'disconnect',
+	])('discards the pending insertion on %s', (reason) => {
+		const { arm, host, target, insertTextBox } = setup();
+		const layer = arm();
+		fire(layer, 'pointerdown', 250, 125);
+		if (reason === 'escape')
+			document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+		else if (reason === 'outside') fire(document.body, 'pointerdown');
+		else if (reason === 'slide') {
+			target.slideIndex++;
+			host.state = { ...host.state };
+		} else if (reason === 'readOnly') host.state = { ...host.state, editable: false };
+		else if (reason === 'disconnect') host.remove();
+		else fire(layer, reason);
+		expect(layer.isConnected).toBe(false);
+		fire(layer, 'pointerup', 30, 40);
+		expect(insertTextBox).not.toHaveBeenCalled();
+	});
+});
+
 describe('shared Insert view', () => {
 	it('mounts the add-in dialog on the editor root and restores its opener on close', async () => {
 		const { host } = mount({ editable: false });
@@ -159,7 +248,7 @@ describe('shared Insert view', () => {
 
 	it('dispatches one typed intent per command and keeps Link selection-gated', () => {
 		const { host, requests } = mount();
-		button(host, 'insert.text.textBox').click();
+		control(host, 'insert.text.textBox').querySelector<HTMLButtonElement>('.primary')!.click();
 		button(host, 'insert.comments.comment').click();
 		button(host, 'insert.text.dateTime').click();
 		button(host, 'insert.text.slideNumber').click();
