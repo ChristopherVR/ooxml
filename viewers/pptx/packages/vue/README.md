@@ -116,7 +116,7 @@ The chrome inherits the shared `--office-*` tokens: put `data-office-theme="ligh
 
 ## Localisation
 
-English, French, Spanish, German, Simplified Chinese, Japanese and Korean. The dictionaries are at `pptx-vue-viewer/i18n/fr`, `/es`, `/de`, `/zh-CN`, `/ja` and `/ko`; convert one with `toVueI18nSyntax` from `pptx-vue-viewer/i18n` before passing it to `vue-i18n` (`translationsEn` is already converted), then switch with `i18n.global.locale.value = 'fr'`. See [localisation](https://christophervr.github.io/ooxml/pptx/guide/localization).
+English, French, Spanish, German, Simplified Chinese, Traditional Chinese (Hong Kong), Japanese and Korean. The dictionaries are at `pptx-vue-viewer/i18n/fr`, `/es`, `/de`, `/zh-CN`, `/zh-HK`, `/ja` and `/ko`; convert one with `toVueI18nSyntax` from `pptx-vue-viewer/i18n` before passing it to `vue-i18n` (`translationsEn` is already converted), then switch with `i18n.global.locale.value = 'fr'`. See [localisation](https://christophervr.github.io/ooxml/pptx/guide/localization).
 
 ## Status and limits
 

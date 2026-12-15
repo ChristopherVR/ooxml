@@ -5,12 +5,14 @@ import {
 	translationsEs,
 	translationsFr,
 	translationsZhCN,
+	translationsZhHK,
 	translationsJa,
 	translationsKo,
 } from 'pptx-viewer-locales';
 
 import {
 	demoStringsZhCN,
+	demoStringsZhHK,
 	demoStringsJa,
 	demoStringsKo,
 	demoStringsDe,
@@ -42,6 +44,7 @@ registerTranslations('fr', { ...translationsFr, ...demoStringsFr });
 registerTranslations('es', { ...translationsEs, ...demoStringsEs });
 registerTranslations('de', { ...translationsDe, ...demoStringsDe });
 registerTranslations('zh-CN', { ...translationsZhCN, ...demoStringsZhCN });
+registerTranslations('zh-HK', { ...translationsZhHK, ...demoStringsZhHK });
 registerTranslations('ja', { ...translationsJa, ...demoStringsJa });
 registerTranslations('ko', { ...translationsKo, ...demoStringsKo });
 

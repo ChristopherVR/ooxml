@@ -83,7 +83,7 @@ The chrome inherits the shared `--office-*` tokens: put `data-office-theme="ligh
 
 ## Localisation
 
-English (built in), French, Spanish, German, Simplified Chinese, Japanese and Korean. Pass `messages` (one `pptx.*` dictionary per locale) with `locale`, or call `setLocale`; missing keys fall back to English. The dictionaries are at `pptx-vanilla-viewer/i18n/fr`, `/es`, `/de`, `/zh-CN`, `/ja` and `/ko`. See [localisation](https://christophervr.github.io/ooxml/pptx/guide/localization).
+English (built in), French, Spanish, German, Simplified Chinese, Traditional Chinese (Hong Kong), Japanese and Korean. Pass `messages` (one `pptx.*` dictionary per locale) with `locale`, or call `setLocale`; missing keys fall back to English. The dictionaries are at `pptx-vanilla-viewer/i18n/fr`, `/es`, `/de`, `/zh-CN`, `/zh-HK`, `/ja` and `/ko`. See [localisation](https://christophervr.github.io/ooxml/pptx/guide/localization).
 
 ## Status and limits
 

@@ -27,6 +27,7 @@ import {
 	translationsJa,
 	translationsKo,
 	translationsZhCN,
+	translationsZhHK,
 } from '.';
 import { translationsEn } from '../../../../../src/ui/src/pptx/i18n';
 import {
@@ -52,6 +53,7 @@ const translated = {
 	es: translationsEs,
 	fr: translationsFr,
 	'zh-CN': translationsZhCN,
+	'zh-HK': translationsZhHK,
 	ja: translationsJa,
 	ko: translationsKo,
 };

@@ -125,7 +125,7 @@ The chrome inherits the shared `--office-*` tokens: put `data-office-theme="ligh
 
 ## Localisation
 
-English, French, Spanish, German, Simplified Chinese, Japanese and Korean. `translationsEn`, `keyToLabel` (for a `MissingTranslationHandler`) and `LOCALE_CATALOG` come from the package root, and the other dictionaries from `pptx-angular-viewer/i18n/fr`, `/es`, `/de`, `/zh-CN`, `/ja` and `/ko`: register them with `setTranslation` and switch with `use('fr')`. See [localisation](https://christophervr.github.io/ooxml/pptx/guide/localization).
+English, French, Spanish, German, Simplified Chinese, Traditional Chinese (Hong Kong), Japanese and Korean. `translationsEn`, `keyToLabel` (for a `MissingTranslationHandler`) and `LOCALE_CATALOG` come from the package root, and the other dictionaries from `pptx-angular-viewer/i18n/fr`, `/es`, `/de`, `/zh-CN`, `/zh-HK`, `/ja` and `/ko`: register them with `setTranslation` and switch with `use('fr')`. See [localisation](https://christophervr.github.io/ooxml/pptx/guide/localization).
 
 ## Status and limits
 

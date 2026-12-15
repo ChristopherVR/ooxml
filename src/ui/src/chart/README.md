@@ -30,7 +30,7 @@ The `source.slots.fill` entry leaves the fill section to the host: the host's li
 that `slot` name is shown in its place. `source.picker` and `source.textOptions` change the element
 picker's caption and whether Text Options is offered.
 
-Captions are the `chartFormat.*` keys. `locale` (`en`, `fr`, `de`, `es`, `zh-CN`, `ja`, `ko`, or any BCP 47 tag
+Captions are the `chartFormat.*` keys. `locale` (`en`, `fr`, `de`, `es`, `zh-CN`, `zh-HK`, `ja`, `ko`, or any BCP 47 tag
 that maps onto one of them) selects the pane's own dictionary, and `translateLabel(key, params,
 fallback)` overrides the captions a product words differently; it wins wherever it knows a key. The
 dictionary is also exported on its own, so a product can build its dictionary on it, from

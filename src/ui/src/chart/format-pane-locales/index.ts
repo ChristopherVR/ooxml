@@ -1,6 +1,6 @@
 /**
  * The shared chart Format pane's own translations: every `chartFormat.*` caption in each display
- * locale the products ship (English, French, German, Spanish, Simplified Chinese, Japanese,
+ * locale the products ship (English, French, German, Spanish, Simplified Chinese, Traditional Chinese (Hong Kong), Japanese,
  * Korean). Pure data with no imports, so a product dictionary can build on it
  * (`ooxml-ui/chart-format-locales`). The pane itself loads only the language it shows
  * (`format-pane-strings.ts`).
@@ -15,6 +15,7 @@ import { chartFormatJa } from './ja';
 import { chartFormatKo } from './ko';
 import type { ChartFormatLocale } from './locales';
 import { chartFormatZhCN } from './zh-CN';
+import { chartFormatZhHK } from './zh-HK';
 
 export { CHART_FORMAT_LOCALES, prefixChartFormatStrings, type ChartFormatLocale } from './locales';
 
@@ -27,6 +28,7 @@ export const CHART_FORMAT_STRINGS: Readonly<
 	de: chartFormatDe,
 	es: chartFormatEs,
 	'zh-CN': chartFormatZhCN,
+	'zh-HK': chartFormatZhHK,
 	ja: chartFormatJa,
 	ko: chartFormatKo,
 };

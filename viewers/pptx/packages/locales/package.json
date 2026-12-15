@@ -42,6 +42,11 @@
 			"import": "./dist/zh-CN/index.js",
 			"require": "./dist/zh-CN/index.cjs"
 		},
+		"./zh-HK": {
+			"types": "./dist/zh-HK/index.d.ts",
+			"import": "./dist/zh-HK/index.js",
+			"require": "./dist/zh-HK/index.cjs"
+		},
 		"./ja": {
 			"types": "./dist/ja/index.d.ts",
 			"import": "./dist/ja/index.js",

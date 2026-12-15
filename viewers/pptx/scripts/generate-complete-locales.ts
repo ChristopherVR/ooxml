@@ -101,6 +101,11 @@ const locales = [
 		curated: await loadGenerated('zh-CN'),
 	},
 	{
+		code: 'zh-HK',
+		exportName: 'translationsZhHK',
+		curated: await loadGenerated('zh-HK'),
+	},
+	{
 		code: 'de',
 		exportName: 'translationsDe',
 		curated: { ...(await loadCurated('translationsDe')), ...(await loadGenerated('de')) },

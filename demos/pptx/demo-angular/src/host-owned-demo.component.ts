@@ -13,6 +13,7 @@ import {
 	translationsEs,
 	translationsFr,
 	translationsZhCN,
+	translationsZhHK,
 	translationsJa,
 	translationsKo,
 } from 'pptx-viewer-locales';
@@ -61,6 +62,7 @@ export class HostOwnedDemoComponent {
 			es: translationsEs,
 			fr: translationsFr,
 			'zh-CN': translationsZhCN,
+			'zh-HK': translationsZhHK,
 			ja: translationsJa,
 			ko: translationsKo,
 		})) {

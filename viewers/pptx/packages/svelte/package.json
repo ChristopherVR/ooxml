@@ -106,6 +106,16 @@
 				"default": "./dist/i18n/zh-CN.cjs"
 			}
 		},
+		"./i18n/zh-HK": {
+			"import": {
+				"types": "./dist/i18n/zh-HK.d.mts",
+				"default": "./dist/i18n/zh-HK.mjs"
+			},
+			"require": {
+				"types": "./dist/i18n/zh-HK.d.cts",
+				"default": "./dist/i18n/zh-HK.cjs"
+			}
+		},
 		"./i18n/ja": {
 			"import": {
 				"types": "./dist/i18n/ja.d.mts",

@@ -7,6 +7,7 @@ export default defineConfig({
 		'src/es/index.ts',
 		'src/de/index.ts',
 		'src/zh-CN/index.ts',
+		'src/zh-HK/index.ts',
 		'src/ja/index.ts',
 		'src/ko/index.ts',
 	],
