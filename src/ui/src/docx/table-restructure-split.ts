@@ -16,6 +16,8 @@ export interface Split {
 	columns: number;
 	/** Split Cells on several cells: merge them first (Word's default) or split each one. */
 	merge?: boolean;
+	/** Writer keeps a cell's paragraphs together even across a column split. */
+	keepParagraphsInFirstCell?: boolean;
 }
 
 /** What the split needs to know of the selection: the table and the cells it touches. */
@@ -34,7 +36,7 @@ export function splitSelection(
 ): Table | undefined {
 	const { skeleton, cells } = selection;
 	const only = cells.length === 1 ? cells[0] : undefined;
-	if (only) return splitCell(skeleton, only.row, only.index, size.rows, size.columns, newId);
+	if (only) return splitCell(skeleton, only.row, only.index, size.rows, size.columns, newId, size);
 	if (cells.length < 2) return undefined;
 	if (size.merge !== false) {
 		const closed = closeRect(skeleton, selection.mergeRect);

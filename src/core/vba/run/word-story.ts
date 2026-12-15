@@ -29,6 +29,7 @@ export type WordTableEdit =
 			readonly source: number;
 			readonly rows: number;
 			readonly columns: number;
+			readonly keepParagraphsInFirstCell?: boolean;
 	  };
 
 export interface WordStoryPort {

@@ -13,22 +13,14 @@ import {
 import type { VbaWireObject, VbaWireValue } from './wire';
 import type { Span, WordStory, WordStoryPort } from './word-story';
 import { storyTables } from './word-table-model';
+import { address, cellPosition } from './writer-cell-address';
+import { writerTableCursors } from './writer-table-cursor';
 
 export const writerTableMembers = [unoRead('TextTables'), unoRead('getTextTables')];
 
 export interface WriterCellMetadata {
 	CellName: () => VbaWireValue;
 	RowSpan: () => VbaWireValue;
-}
-
-// Writer's column labels use all uppercase then all lowercase Latin letters.
-// The first three columns after z are AA, AB and AC.
-const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-function address(row: number, col: number) {
-	let label = '';
-	for (let i = col + 1; i > 0; i = Math.floor((i - 1) / letters.length))
-		label = letters[(i - 1) % letters.length]! + label;
-	return label + (row + 1);
 }
 
 export function writerTables(
@@ -38,6 +30,7 @@ export function writerTables(
 	makeCell: (read: () => Span, cell: WriterCellMetadata) => VbaWireObject,
 ) {
 	const model = storyTables(input, story);
+	const cursor = writerTableCursors(objects, story);
 	objects.defineClass({
 		name: 'WriterTables',
 		members: [
@@ -56,6 +49,7 @@ export function writerTables(
 				unoRead('get' + name),
 			]),
 			unoRead('getCellByName', 'aCellName'),
+			unoRead('createCursorByCellName', 'aCellName'),
 			unoRead('getCellByPosition', 'nColumn', 'nRow'),
 		],
 	});
@@ -127,16 +121,10 @@ export function writerTables(
 				CellNames: names,
 				getCellNames: names,
 				getCellByPosition: ([col, row]) => cell(officeIndex(row), officeIndex(col)),
+				createCursorByCellName: ([arg]) => cursor(t, cellPosition(unoString(arg))),
 				getCellByName: ([arg]) => {
-					const match = /^([A-Za-z]{1,3})([1-9][0-9]{0,4})$/.exec(unoString(arg));
-					if (!match) throw new VbaHostError(9);
-					let column = 0;
-					for (const letter of match[1]!)
-						column = column * letters.length + letters.indexOf(letter) + 1;
-					const row = Number(match[2]) - 1;
-					return t.grid().rows[row]?.[column - 1]
-						? cell(row, column - 1)
-						: { t: 'object', id: null };
+					const { row, col } = cellPosition(unoString(arg));
+					return t.grid().rows[row]?.[col] ? cell(row, col) : { t: 'object', id: null };
 				},
 			}),
 		});

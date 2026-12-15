@@ -162,6 +162,7 @@ export function splitCell(
 	rows: number,
 	columns: number,
 	newId: IdFactory,
+	options?: { readonly keepParagraphsInFirstCell?: boolean },
 ): Table | undefined {
 	const grid = tableGrid(table);
 	const origin = grid?.rows[row]?.[index];
@@ -215,7 +216,7 @@ export function splitCell(
 		// they go and the first cells taking one more (four into three: 2, 1, 1); a split into rows
 		// alone leaves them all in the first cell.
 		const own = member === origin ? [...cell.paragraphs] : [];
-		if (parts.length > 1 && own.length > 1) {
+		if (!options?.keepParagraphsInFirstCell && parts.length > 1 && own.length > 1) {
 			const counts = distribute(own.length, parts.length);
 			let from = 0;
 			parts.forEach((part, i) => {

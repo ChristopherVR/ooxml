@@ -32,6 +32,9 @@ Word and Writer macros can read and edit visible cells, including cells that
 span several rows or columns. In Word, use `Table.Uniform` before accessing
 individual rows or columns. In Writer, check `CellName` and `RowSpan`.
 Use `Cell.Merge` or `Cell.Split` to change the layout of a plain Word table.
+In Writer, use `createCursorByCellName("A1")` to select cells, then call
+`mergeRange()` to combine them or `splitRange(1, False)` to divide one cell
+into two columns.
 You can undo each change or save the new layout with the document.
 In Word, replacing a selected cell's text preserves its end mark and supports undo.
 Use a macro to set the font, size, bold or italic on a passage in Word or Writer.

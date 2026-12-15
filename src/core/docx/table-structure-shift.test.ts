@@ -135,5 +135,11 @@ describe('formatting of new cells like Word', () => {
 			'p3/p4',
 		]);
 		expect(texts(splitCell(table, 0, 0, 2, 1, newId))?.[0]?.[0]).toBe('p1/p2/p3/p4');
+		expect(
+			texts(splitCell(table, 0, 0, 1, 2, newId, { keepParagraphsInFirstCell: true }))?.[0]?.slice(
+				0,
+				2,
+			),
+		).toEqual(['p1/p2/p3/p4', '']);
 	});
 });

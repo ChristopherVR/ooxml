@@ -350,7 +350,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Word and Writer navigate existing horizontal and vertical merges and edit
       visible cells. Writer exposes `CellName` and `RowSpan`. Word supports
       `Cell.Merge` and `Cell.Split` in plain tables with undo and save/reopen tests.
-      Hidden continuation text, nested tables, Writer merge commands and some
+      Writer table cursors navigate, select, merge and split a single cell into
+      rows or columns. Splitting multiple selected cells, vertical navigation
+      in irregular grids, hidden continuation text, nested tables and some
       partial-range counts remain open.
       Writer supports paragraph navigation, enumeration and literal search and replacement.
       DOCM and ODT browser checks cover file selection, consent, macro edits,

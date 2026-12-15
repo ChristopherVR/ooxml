@@ -701,6 +701,30 @@ a to z, then AA, AB and so on. `Columns.Count` uses the first row. Get up to
 has a `CellName` and negative `RowSpan`. Reading or writing its hidden text
 raises 4605 because the editor only exposes its identifier.
 
+Use a [Writer table cursor](https://api.libreoffice.org/docs/idl/ref/interfacecom_1_1sun_1_1star_1_1text_1_1XTextTableCursor.html)
+to select and edit cells in a plain table. For example, this Basic macro merges
+the first two cells and splits the result into two columns again.
+
+```vb
+Sub EditFirstRow
+    Dim t As Object, c As Object
+    Set t = ThisComponent.TextTables.getByIndex(0)
+    Set c = t.createCursorByCellName("A1")
+    If c.goRight(1, True) Then
+        If c.RangeName = "A1:B1" Then
+            If c.mergeRange() Then Call c.splitRange(1, False)
+        End If
+    End If
+End Sub
+```
+
+`goLeft` and `goRight` wrap across rows. `goUp` and `goDown` require a uniform
+grid. A move past the table stops at the edge and returns `False`. Use
+`gotoStart`, `gotoEnd` or `gotoCellByName` to reposition the cursor. For a
+single cell, `splitRange` takes the number of additional cells (1 to 62).
+Pass `True` to add rows. A layout edit resets this cursor to the first
+affected cell. Refresh other cursors after the edit.
+
 Use `impressVbaHost` with
 the PowerPoint presentation callbacks to access `ThisComponent.DrawPages` and
 read or edit supported shape text. Page and shape indexes start at zero.
