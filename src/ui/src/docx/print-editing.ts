@@ -280,17 +280,23 @@ export function createPrintEditingBridge(
 		const root = pages.getRootNode() as Document | ShadowRoot;
 		const target = root.elementFromPoint?.(event.clientX, event.clientY);
 		const line = target?.closest<HTMLElement>('.dve-print-line[data-block-id]');
-		if (line && pages.contains(line)) {
+		const view = getView();
+		if (!view || view.isDestroyed) return undefined;
+		index.update(view.state.doc);
+		if (line && pages.contains(line) && (index.has(line) || !line.closest('[data-merge-origin]'))) {
 			const resolved = resolveHit(target!, event.clientX);
 			return resolved ? { line, target: resolved } : undefined;
 		}
 		const origin = event.target instanceof Element ? event.target : target;
 		if (origin?.closest('button, a, input, textarea, select, [contenteditable="true"]'))
 			return undefined;
-		const view = getView();
-		if (!view || view.isDestroyed) return undefined;
-		index.update(view.state.doc);
-		const nearest = index.nearest(event.clientX, event.clientY);
+		const cell = origin?.closest<HTMLElement>('.dve-print-cell') ?? undefined;
+		const owner = cell?.dataset.mergeOrigin;
+		if (owner && !index.mergeLines(owner).length && index.position(owner, 0) !== undefined) {
+			ensureBlock?.(owner, 0);
+			index.update(view.state.doc);
+		}
+		const nearest = index.nearest(event.clientX, event.clientY, cell);
 		if (!nearest) return undefined;
 		const resolved = resolveHit(nearest, event.clientX);
 		return resolved ? { line: nearest, target: resolved } : undefined;
@@ -322,7 +328,9 @@ export function createPrintEditingBridge(
 		const view = getView();
 		if (!view || view.isDestroyed) return;
 		index.update(view.state.doc);
-		const line = index.nearest(x, y);
+		const root = pages.getRootNode() as Document | ShadowRoot;
+		const cell = root.elementFromPoint?.(x, y)?.closest<HTMLElement>('.dve-print-cell');
+		const line = index.nearest(x, y, cell && pages.contains(cell) ? cell : undefined);
 		if (!line) return;
 		const target = resolveHit(line, x);
 		if (!target) return;

@@ -65,9 +65,10 @@ editing surface remains continuous, and Print Layout pages are editable too: the
 selection and IME run through the editor's ProseMirror input and are painted on the pages
 (`print-editing.spec.ts`, `print-cursor.spec.ts`). Headers, footers, footnotes and endnotes
 are edited in place on the pages (double-click a header or footer; press a note's text),
-and floating pictures are selectable there (see the [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)). Merged table cells
-are read-only on pages, and caret placement at line
-and page boundaries is heuristic. Pagination is approximate.
+and floating pictures are selectable there (see the [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)).
+Horizontal and vertical merges accept edits, including in repeated table headers and cells
+continued across pages (`print-table-editing.spec.ts`). Caret placement at line and page
+boundaries is heuristic. Pagination is approximate.
 
 Table Design and Table Layout appear when the selection enters a table. On rectangular
 body tables, the tabs offer built-in styles, document styles, style look options,
@@ -94,7 +95,7 @@ This is the one live list of open work. The [Office parity checklist](https://gi
 detail and limits of each feature already built.
 
 1. **Reliable layout.** Print Layout pages are editable (caret, selection, IME and
-   stories). What remains is fidelity: merged cells on pages, caret placement at line
+   stories). Work remains on caret placement at line
    and page boundaries, hyphenation (`autoHyphenation` is read but never applied), rotated wrap
    polygons, text between multiple pictures on one line, table autofit, floats inside table cells,
    text-box layout, vertical and East Asian text, complex scripts and font substitution

@@ -490,6 +490,8 @@ export interface LayoutTableCell {
 	/** The stronger of the two edges a merge hides between this row and the one above: its room. */
 	mergeRoomTop?: LayoutBorder;
 	verticalMerge?: 'restart' | 'continue';
+	/** First source paragraph of the cell owning this vertical merge. */
+	mergeOriginId?: string;
 	/** Continuation carries just an unformatted source paragraph mark. */
 	bareMergeMark?: true;
 	/** Rows a vertical merge starting at this cell covers (2 or more), for vertical alignment. */

@@ -15,7 +15,7 @@ const tc = (body: string, props = '') => `<w:tc><w:tcPr>${props}</w:tcPr>${body}
 const tr = (cells: string, height = 600) =>
 	`<w:tr><w:trPr><w:trHeight w:val="${height}" w:hRule="exact"/></w:trPr>${cells}</w:tr>`;
 
-async function firstTable(align: string, rows = 3): Promise<LayoutTableBox> {
+async function tables(align: string, rows = 3): Promise<LayoutTableBox[]> {
 	const body = [
 		tr(tc(p('Merged'), `<w:vMerge w:val="restart"/><w:vAlign w:val="${align}"/>`) + tc(p('a'))),
 		...Array.from({ length: rows - 1 }, (_, i) => tr(tc('<w:p/>', '<w:vMerge/>') + tc(p(`r${i}`)))),
@@ -26,14 +26,28 @@ async function firstTable(align: string, rows = 3): Promise<LayoutTableBox> {
 		`<w:document xmlns:w="${ns}"><w:body><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>${body}</w:tbl><w:sectPr/></w:body></w:document>`,
 	);
 	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
-	const box = layoutDocumentModel(model, measurer)
-		.pages[0]?.columns.flatMap((column) => column.blocks)
-		.find((block): block is LayoutTableBox => block.kind === 'table');
+	return layoutDocumentModel(model, measurer)
+		.pages.flatMap((page) => page.columns.flatMap((column) => column.blocks))
+		.filter((block): block is LayoutTableBox => block.kind === 'table');
+}
+
+async function firstTable(align: string, rows = 3): Promise<LayoutTableBox> {
+	const [box] = await tables(align, rows);
 	if (!box) throw new Error('No table box');
 	return box;
 }
 
 describe('vertically merged cells on Print Layout pages', () => {
+	it('retains one editable paragraph identity across page cuts and blank continuation rows', async () => {
+		const fragments = await tables('top', 45);
+		expect(fragments.length).toBeGreaterThan(1);
+		const owner = fragments[0]!.rows[0]!.cells[0]![0]!.blockId;
+		expect(owner).toBeTruthy();
+		for (const row of fragments.flatMap((box) => box.rows)) {
+			expect(row.geometry![0]!.mergeOriginId).toBe(owner);
+			expect(row.geometry![1]!.mergeOriginId).toBeUndefined();
+		}
+	});
 	it('centres the text across the whole merged area', async () => {
 		const box = await firstTable('center');
 		const first = box.rows[0]!;

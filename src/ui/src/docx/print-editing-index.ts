@@ -8,6 +8,7 @@ interface CachedRenderedLine {
 	line: HTMLElement;
 	id: string;
 	repeated: boolean;
+	mergeOrigin: string | undefined;
 	page: HTMLElement;
 }
 
@@ -19,6 +20,7 @@ export class PrintEditingIndex {
 	private paragraphs: PrintParagraphPosition[] = [];
 	private positions = new Map<string, PrintParagraphPosition>();
 	private byBlock = new Map<string, HTMLElement[]>();
+	private byMerge = new Map<string, HTMLElement[]>();
 	private lines: HTMLElement[] = [];
 	private renderedLines: CachedRenderedLine[] = [];
 	private pageLines = new Map<HTMLElement, HTMLElement[]>();
@@ -64,6 +66,7 @@ export class PrintEditingIndex {
 					// A repeated table header row is a copy of the row on its first page: the caret and
 					// selection belong to that original, never to the copies drawn on later pages.
 					repeated: Boolean(line.closest('[data-repeated="true"]')),
+					mergeOrigin: line.closest<HTMLElement>('[data-merge-origin]')?.dataset.mergeOrigin,
 					page: line.closest<HTMLElement>('.dve-print-page') ?? this.pages,
 				});
 			}
@@ -71,6 +74,7 @@ export class PrintEditingIndex {
 		this.root = root;
 		this.renderVersion = renderVersion;
 		this.byBlock.clear();
+		this.byMerge.clear();
 		this.pageLines.clear();
 		this.linePositions.clear();
 		this.lines = [];
@@ -81,6 +85,12 @@ export class PrintEditingIndex {
 				const block = this.byBlock.get(entry.id) ?? [];
 				block.push(entry.line);
 				this.byBlock.set(entry.id, block);
+				const owner = entry.mergeOrigin;
+				if (owner) {
+					const lines = this.byMerge.get(owner) ?? [];
+					lines.push(entry.line);
+					this.byMerge.set(owner, lines);
+				}
 			}
 			const pageRows = this.pageLines.get(entry.page) ?? [];
 			pageRows.push(entry.line);
@@ -122,6 +132,14 @@ export class PrintEditingIndex {
 	has(line: HTMLElement): boolean {
 		return this.linePositions.has(line);
 	}
+	cellLines(cell: Element): HTMLElement[] {
+		return [...cell.querySelectorAll<HTMLElement>('.dve-print-line[data-block-id]')].filter(
+			(line) => this.has(line),
+		);
+	}
+	mergeLines(id: string): readonly HTMLElement[] {
+		return this.byMerge.get(id) ?? [];
+	}
 	adjacent(line: HTMLElement, direction: number): HTMLElement {
 		return this.lines[(this.linePositions.get(line) ?? -1) + direction] ?? line;
 	}
@@ -130,24 +148,30 @@ export class PrintEditingIndex {
 		const pages = [...this.pageLines.keys()];
 		return this.pageLines.get(pages[pages.indexOf(page) + direction]!)?.[0] ?? line;
 	}
-	nearest(x: number, y: number): HTMLElement | undefined {
+	nearest(x: number, y: number, cell?: HTMLElement): HTMLElement | undefined {
 		const distance = (rect: DOMRect) =>
 			Math.hypot(
 				Math.max(rect.left - x, x - rect.right, 0),
 				Math.max(rect.top - y, y - rect.bottom, 0),
 			);
-		let bestPage: HTMLElement | undefined,
-			bestDistance = Infinity;
-		for (const page of this.pageLines.keys()) {
-			const score = distance(page.getBoundingClientRect());
-			if (score < bestDistance) {
-				bestPage = page;
-				bestDistance = score;
+		// Blank space belongs to the cell under the pointer even when a neighbour's
+		// text is closer. A vertical merge can have its text in a different row.
+		let candidates: readonly HTMLElement[] = cell ? this.cellLines(cell) : [];
+		if (!candidates.length && cell?.dataset.mergeOrigin)
+			candidates = this.mergeLines(cell.dataset.mergeOrigin);
+		if (!candidates.length) {
+			let bestDistance = Infinity;
+			for (const [page, lines] of this.pageLines) {
+				const score = distance(page.getBoundingClientRect());
+				if (score < bestDistance) {
+					candidates = lines;
+					bestDistance = score;
+				}
 			}
 		}
 		let best: HTMLElement | undefined;
-		bestDistance = Infinity;
-		for (const line of this.pageLines.get(bestPage!) ?? []) {
+		let bestDistance = Infinity;
+		for (const line of candidates) {
 			const score = distance(line.getBoundingClientRect());
 			if (score < bestDistance) {
 				best = line;
@@ -164,6 +188,7 @@ export class PrintEditingIndex {
 		this.positions.clear();
 		this.pageLines.clear();
 		this.byBlock.clear();
+		this.byMerge.clear();
 		this.lines = [];
 		this.renderedLines = [];
 		this.linePositions.clear();

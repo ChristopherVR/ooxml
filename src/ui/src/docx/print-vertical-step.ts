@@ -12,29 +12,38 @@ function rowSibling(row: Element, direction: number): Element | undefined {
 	return next ?? undefined;
 }
 
-function cellLines(index: PrintEditingIndex, cell: Element): HTMLElement[] {
-	return [...cell.querySelectorAll<HTMLElement>('.dve-print-line[data-block-id]')].filter((line) =>
-		index.has(line),
-	);
+/** The cell under x, including a blank part of a vertical merge. */
+function cellAtX(index: PrintEditingIndex, row: Element, x: number) {
+	let best: { cell: HTMLElement; distance: number } | undefined;
+	for (const cell of row.querySelectorAll<HTMLElement>(`:scope > ${CELL}`)) {
+		if (!cell.dataset.mergeOrigin && !index.cellLines(cell).length) continue;
+		const rect = cell.getBoundingClientRect();
+		const distance = Math.max(rect.left - x, x - rect.right, 0);
+		if (!best || distance < best.distance) best = { cell, distance };
+	}
+	return best?.cell;
 }
 
-/** The line in the cell of `row` that sits under `x`, entered from above (down) or below (up). */
+/** Enter the cell under x from above or below, stepping past our own continuation rows. */
 function lineInRow(
 	index: PrintEditingIndex,
 	row: Element,
 	x: number,
 	direction: number,
+	from?: string,
 ): HTMLElement | undefined {
-	let best: { cell: Element; distance: number } | undefined;
-	for (const cell of row.querySelectorAll(`:scope > ${CELL}`)) {
-		if (!cellLines(index, cell).length) continue;
-		const rect = cell.getBoundingClientRect();
-		const distance = Math.max(rect.left - x, x - rect.right, 0);
-		if (!best || distance < best.distance) best = { cell, distance };
+	let current: Element | undefined = row;
+	while (current) {
+		const cell = cellAtX(index, current, x);
+		if (!cell) return undefined;
+		const owner = cell.dataset.mergeOrigin;
+		if (!owner || owner !== from) {
+			const lines = owner ? index.mergeLines(owner) : index.cellLines(cell);
+			return direction < 0 ? lines.at(-1) : lines[0];
+		}
+		current = rowSibling(current, direction);
 	}
-	if (!best) return undefined;
-	const lines = cellLines(index, best.cell);
-	return direction < 0 ? lines.at(-1) : lines[0];
+	return undefined;
 }
 
 /**
@@ -52,7 +61,7 @@ function nestedStep(
 	if (!cell.querySelector('[data-nested="true"]')) return undefined;
 	const from = line.getBoundingClientRect();
 	let best: { line: HTMLElement; dy: number; dx: number } | undefined;
-	for (const candidate of cellLines(index, cell)) {
+	for (const candidate of index.cellLines(cell)) {
 		if (candidate === line || candidate.closest('[data-repeated="true"]')) continue;
 		const rect = candidate.getBoundingClientRect();
 		const dy = direction < 0 ? from.top - rect.bottom : rect.top - from.bottom;
@@ -75,15 +84,21 @@ export function stepVertical(
 	direction: number,
 	x: number,
 ): HTMLElement {
-	const cell = line.closest(CELL);
+	const cell = line.closest<HTMLElement>(CELL);
+	const owner = cell?.dataset.mergeOrigin;
 	let target = index.adjacent(line, direction);
 	if (cell) {
 		const inside = nestedStep(index, cell, line, direction, x);
 		if (inside) return inside;
 		if (target !== line && target.closest(CELL) === cell) return target;
+		if (owner) {
+			const lines = index.mergeLines(owner);
+			const at = lines.indexOf(line);
+			if (at >= 0 && lines[at + direction]) return lines[at + direction]!;
+		}
 		const row = cell.closest(ROW);
 		const sibling = row && rowSibling(row, direction);
-		const found = sibling && lineInRow(index, sibling, x, direction);
+		const found = sibling && lineInRow(index, sibling, x, direction, owner);
 		if (found) return found;
 		const table = cell.closest('.dve-print-table');
 		const lines = table
@@ -101,6 +116,6 @@ export function stepVertical(
 		target = next;
 	const row = target.closest(ROW);
 	if (row && row !== line.closest(ROW) && !row.contains(line))
-		return lineInRow(index, row, x, direction) ?? target;
+		return lineInRow(index, row, x, direction, owner) ?? target;
 	return target;
 }

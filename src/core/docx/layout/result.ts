@@ -241,6 +241,8 @@ export interface LayoutCellGeometry {
 	mergeEdges?: import('./input').LayoutCellBorders;
 	/** A cell a vertical merge covers below its first row, holding none of the merge's text. */
 	mergeContinuation?: true;
+	/** First source paragraph of the logical cell, shared across rows and page fragments. */
+	mergeOriginId?: string;
 	shading?: string;
 	verticalAlign?: 'top' | 'center' | 'bottom';
 	/** Height of the cell's content (with its top and bottom padding), for vertical alignment. */

@@ -81,3 +81,34 @@ it('keeps the copies of a repeated table header row out of its paragraph caret l
 	expect(index.block('head')).toEqual([pages.querySelector('.dve-print-line')]);
 	index.clear();
 });
+
+it('resolves a continuation to visible paragraphs, excluding hidden marks and repeated copies', () => {
+	const doc = schema.node(
+		'doc',
+		null,
+		['a', 'b', 'side'].map((id) => schema.node('paragraph', { id }, schema.text(id))),
+	);
+	const pages = document.createElement('div');
+	const line = (id: string) => `<div class="dve-print-line" data-block-id="${id}"></div>`;
+	pages.innerHTML = `<div class="dve-print-page">
+		<div data-merge-origin="a">${line('a')}${line('b')}</div>
+		<div data-merge-origin="a" id="empty">${line('placeholder')}</div>
+		<div>${line('side')}</div>
+		<div data-repeated="true"><div data-merge-origin="a">${line('a')}</div></div>
+	</div>`;
+	const index = new PrintEditingIndex(pages);
+	index.update(doc);
+	const first = index.block('a')[0]!;
+	const second = index.block('b')[0]!;
+	expect(index.mergeLines('a')).toEqual([first, second]);
+	vi.spyOn(first, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 160, 20));
+	vi.spyOn(second, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 20, 160, 20));
+	vi.spyOn(index.block('side')[0]!, 'getBoundingClientRect').mockReturnValue(
+		new DOMRect(160, 40, 160, 20),
+	);
+	expect(index.nearest(159, 59)).toBe(index.block('side')[0]);
+	expect(index.nearest(159, 59, pages.querySelector<HTMLElement>('#empty')!)).toBe(second);
+	index.clear();
+	expect(index.mergeLines('a')).toEqual([]);
+	vi.restoreAllMocks();
+});

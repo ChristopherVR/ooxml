@@ -2540,7 +2540,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** Word drops automatic paragraph spacing at the outer edges of a table cell.
 - [x] **P2** In AutoFit tables with an absolute preferred width and rows that omit trailing
       columns, consistent merged-cell widths can determine otherwise unsized grid columns.
-- [ ] **P1** Merged cells are read-only on Print Layout pages.
+- [x] **P1** Edit horizontal and vertical merges in Print Layout. Clicking blank space in a
+      continuation targets its merged cell, even after the original page unloads. Up and Down
+      cross the merge. Repeated headings and text carried to another page edit the source.
+      Chromium tests cover undo, redo and save/reopen with the merged grid and continuation
+      formatting intact (`e2e/docx/print-table-editing.spec.ts`).
 - [x] **P1** Floating objects anchored in table cells are laid out in their cells on Print Layout
       pages as Word 16 does: from compatibility mode 15 always (`layoutInCell` is ignored), before
       it only with `layoutInCell="1"` (`"0"` places the object on the page). The cell gives every

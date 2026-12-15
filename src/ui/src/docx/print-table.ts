@@ -87,6 +87,7 @@ export function renderTable(
 			const geometry = geometryOf(row, cellIndex, columnWidthPx);
 			const cell = document.createElement('div');
 			cell.className = 'dve-print-cell';
+			if (geometry.mergeOriginId) cell.dataset.mergeOrigin = geometry.mergeOriginId;
 			if (paragraphs[0]) cell.dataset.tableCellParagraph = paragraphs[0].blockId;
 			cell.setAttribute('role', 'cell');
 			Object.assign(cell.style, {

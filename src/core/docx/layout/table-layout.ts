@@ -307,6 +307,7 @@ export function layoutRow(
 			...(cell.borders ? { borders: cell.borders } : {}),
 			...(cell.mergeEdges ? { mergeEdges: cell.mergeEdges } : {}),
 			...(cell.verticalMerge === 'continue' ? { mergeContinuation: true as const } : {}),
+			...(cell.mergeOriginId ? { mergeOriginId: cell.mergeOriginId } : {}),
 			...(cell.shading ? { shading: cell.shading } : {}),
 			...(cell.verticalAlign ? { verticalAlign: cell.verticalAlign } : {}),
 			...(cell.rowSpan ? { mergeRows: cell.rowSpan } : {}),

@@ -11,6 +11,7 @@ import {
 	type Paragraph,
 	type Table,
 	type TableBorderSide,
+	type TableCell,
 } from '../index';
 import {
 	resolveTableStyleFormattingCached,
@@ -408,6 +409,9 @@ export function adaptTable(
 		return found < 0 ? undefined : table.rows[rowIndex]?.[found];
 	};
 	let mergedRowParagraph: LayoutParagraph | undefined;
+	// A continuation can be on another page with no text of its own. Keep the
+	// visible cell's identity even when the page holding its start is unmounted.
+	const mergeOrigins = new Map<TableCell, string>();
 	// The last paragraph of the cell before, in document order, for contextual spacing.
 	let previousCellLast: LayoutParagraph | undefined;
 	const rows: LayoutTableRow[] = table.rows.map((row, rowIndex) => {
@@ -496,12 +500,15 @@ export function adaptTable(
 				// Layout can size a valid merge even if a different row prevents structure edits.
 				let rowSpan = 1;
 				if (cell.verticalMerge === 'restart') {
+					const origin = cell.paragraphs[0]?.id;
 					for (let index = rowIndex + 1; index < table.rows.length; index++) {
 						const below = cellAt(index, start);
 						if (below?.verticalMerge !== 'continue' || spanOf(below) !== span) break;
+						if (origin) mergeOrigins.set(below, origin);
 						rowSpan++;
 					}
 				}
+				const mergeOriginId = rowSpan > 1 ? cell.paragraphs[0]?.id : mergeOrigins.get(cell);
 				const blocks = cellSourceBlocks(cell);
 				const first = blocks[0];
 				const last = blocks.at(-1);
@@ -600,6 +607,7 @@ export function adaptTable(
 					paragraphs: cellBlocks.filter((block) => block.kind === 'paragraph'),
 					...(cell.gridSpan !== undefined ? { gridSpan: cell.gridSpan } : {}),
 					...(cell.verticalMerge ? { verticalMerge: cell.verticalMerge } : {}),
+					...(mergeOriginId ? { mergeOriginId } : {}),
 					...(bareMergeMark ? { bareMergeMark: true as const } : {}),
 					...(mergeEdges ? { mergeEdges } : {}),
 					...(rowSpan > 1 ? { rowSpan } : {}),

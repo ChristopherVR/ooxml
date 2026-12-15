@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
-import { fileInput } from './helpers';
+import { fileInput, saveButton } from './helpers';
 
 test.use({ viewport: { width: 1366, height: 1500 } });
 
@@ -34,15 +35,15 @@ async function docx(body: string): Promise<Buffer> {
 	return zip.generateAsync({ type: 'nodebuffer' });
 }
 
-async function open(page: Page, body: string): Promise<Locator> {
-	page.on('dialog', (dialog) => void dialog.accept());
+async function open(page: Page, body: string | Buffer): Promise<Locator> {
+	if (typeof body === 'string') page.on('dialog', (dialog) => void dialog.accept());
 	await page.goto('/?framework=vanilla');
 	await (
 		await fileInput(page)
 	).setInputFiles({
 		name: 'cells.docx',
 		mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-		buffer: await docx(body),
+		buffer: typeof body === 'string' ? await docx(body) : body,
 	});
 	const editor = page.locator('docx-editor');
 	await expect(editor.locator('.ProseMirror').first()).toContainText('After');
@@ -59,6 +60,135 @@ const grid = [
 ];
 const cellsText = (editor: Locator) =>
 	editor.locator('.ProseMirror').first().locator('td, th').allInnerTexts();
+
+const merged = (value: string, props = '') =>
+	cell(value)
+		.replace('w:w="3000"', 'w:w="6000"')
+		.replace('</w:tcPr>', `<w:gridSpan w:val="2"/>${props}</w:tcPr>`);
+
+const mergedTable = () =>
+	table(
+		[
+			['Wide', 'H'],
+			['Tall', 'B'],
+			['', 'C'],
+			['A4', 'B4', 'C4'],
+		],
+		1450,
+	)
+		.replace(cell('Wide'), merged('Wide'))
+		.replace(cell('Tall'), merged('Tall', '<w:vMerge w:val="restart"/>'))
+		.replace(cell(''), merged('', '<w:vMerge/><w:shd w:fill="BEEFCC"/>'));
+
+async function append(page: Page, line: Locator, value: string) {
+	await line.click({ position: { x: 2, y: 4 } });
+	await page.keyboard.press('End');
+	await page.keyboard.type(value);
+}
+
+test('horizontal and vertical merge edits undo, redo and reopen without changing the grid', async ({
+	page,
+}) => {
+	const editor = await open(page, mergedTable());
+	const line = (text: string) => editor.locator('.dve-print-line', { hasText: text }).first();
+	await append(page, line('Wide'), '!');
+	await append(page, line('Tall'), '?');
+	await expect(line('Tall?')).toBeVisible();
+	await page.keyboard.press('Control+z');
+	await expect(line('Tall?')).toHaveCount(0);
+	await expect(line('Wide!')).toBeVisible();
+	await page.keyboard.press('Control+y');
+	await expect(line('Tall?')).toBeVisible();
+	const pending = page.waitForEvent('download');
+	await saveButton(page).click();
+	const bytes = await readFile((await (await pending).path())!);
+	const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+	expect(xml.match(/<w:gridSpan w:val="2"/g)).toHaveLength(3);
+	expect(xml.match(/<w:vMerge\b/g)).toHaveLength(2);
+	expect(xml).toContain('w:fill="BEEFCC"');
+	await open(page, bytes);
+	await expect(line('Wide!')).toBeVisible();
+	await expect(line('Tall?')).toBeVisible();
+	const tall = editor.locator('.ProseMirror').first().locator('td[rowspan="2"][colspan="2"]');
+	await expect(tall).toHaveText('Tall?');
+});
+
+test('a blank continuation targets the merged cell and Up and Down cross its full height', async ({
+	page,
+}) => {
+	const editor = await open(page, mergedTable());
+	const cells = editor.locator('.ProseMirror').first().locator('td');
+	const continuation = editor.locator('.dve-print-row').nth(2).locator('.dve-print-cell').first();
+	const box = (await continuation.boundingBox())!;
+	// Closer to the text in the next column than to the text of this cell.
+	await page.mouse.click(box.x + box.width - 12, box.y + 10);
+	await page.keyboard.type('!');
+	await expect(cells.nth(2)).toHaveText('Tall!');
+	await page.keyboard.press('Home');
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.type('D');
+	await expect(cells.nth(5)).toHaveText('DA4');
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.type('U');
+	await expect(cells.nth(2)).toContainText('U');
+	await expect(cells.nth(4)).toHaveText('C');
+});
+
+test('a continuation on a distant page still edits the first cell after its page unmounts', async ({
+	page,
+}) => {
+	const rows = Array.from({ length: 90 }, (_, i) => [i ? '' : 'Origin', 'R' + i]);
+	const body = table(rows, 1800)
+		.replace(cell('Origin'), merged('Origin', '<w:vMerge w:val="restart"/>'))
+		.replaceAll(cell(''), merged('', '<w:vMerge/>'));
+	const editor = await open(page, body);
+	const sheets = editor.locator('.dve-canvas > .dve-print-pages .dve-print-page');
+	await expect.poll(() => sheets.count()).toBeGreaterThan(10);
+	await sheets.last().scrollIntoViewIfNeeded();
+	await append(page, sheets.last().locator('.dve-print-line', { hasText: 'R89' }), '!');
+	await expect(sheets.first().locator('.dve-print-column')).toHaveCount(0);
+	const blank = sheets.last().locator('.dve-print-row').last().locator('.dve-print-cell').first();
+	await blank.click({ position: { x: 120, y: 10 } });
+	await page.keyboard.type('?');
+	await expect(editor.locator('.ProseMirror').first().locator('td[rowspan="90"]')).toHaveText(
+		'Origin?',
+	);
+	await expect(sheets.first().locator('.dve-print-line', { hasText: 'Origin?' })).toBeVisible();
+});
+
+test('editing a repeated merged heading updates the original, and carried text edits its source', async ({
+	page,
+}) => {
+	const rows = Array.from({ length: 12 }, (_, i) => [i ? '' : 'Start', 'R' + i]);
+	const paragraphs = Array.from(
+		{ length: 65 },
+		(_, i) => `<w:p><w:r><w:t>Part${i}</w:t></w:r></w:p>`,
+	).join('');
+	const body = table([['Title', 'Head'], ...rows], 1800)
+		.replace('<w:trPr>', '<w:trPr><w:tblHeader/>')
+		.replace(cell('Title'), merged('Title'))
+		.replace(
+			cell('Start'),
+			merged('Start', '<w:vMerge w:val="restart"/>').replace('</w:tc>', paragraphs + '</w:tc>'),
+		)
+		.replaceAll(cell(''), merged('', '<w:vMerge/>'));
+	const editor = await open(page, body);
+	const copies = editor.locator('[data-repeated="true"] .dve-print-line', { hasText: 'Title' });
+	await append(page, copies.first(), '!');
+	await expect(editor.locator('.dve-print-line', { hasText: 'Title!' }).first()).toBeVisible();
+	await expect(copies.first()).toHaveText('Title!');
+	const carried = editor
+		.locator('.dve-print-page')
+		.nth(1)
+		.locator('.dve-print-line', { hasText: /Part\d+/ })
+		.first();
+	const value = await carried.textContent();
+	await append(page, carried, '?');
+	await expect(editor.locator('.ProseMirror').first().locator('td[rowspan="12"]')).toContainText(
+		value + '?',
+	);
+	await expect(carried).toHaveText(value + '?');
+});
 
 test('click in a cell and type; the cell is not read-only on the page', async ({ page }) => {
 	const editor = await open(page, table(grid));
