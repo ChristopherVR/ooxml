@@ -1,5 +1,5 @@
 import { diffText } from '../text/text-diff';
-import { editedCommentRuns } from './comment-text-runs';
+import { editedTextRuns } from './edit-text-runs';
 import { elements, first, makeW, named, WORD_NS, type XmlElement } from './xml';
 import { commentTextEditable } from './comments';
 import { paragraphText, paragraphTextNodes } from './paragraph-text';
@@ -41,7 +41,7 @@ export function patchParagraphText(paragraph: XmlElement, text: string): void {
 		paragraph.appendChild(run);
 		nodes = [node];
 	}
-	const values = editedCommentRuns(
+	const values = editedTextRuns(
 		nodes.map((node) => runContentText(node)!),
 		text,
 	);
@@ -103,7 +103,7 @@ function reflowComment(element: XmlElement, paragraphs: XmlElement[], lines: str
 		}
 	}
 	if (!slots.length) slots.push({ paragraph: paragraphs[0]!, value: '' });
-	const values = editedCommentRuns(
+	const values = editedTextRuns(
 		slots.map(({ value }) => value),
 		lines.join('\n'),
 	);

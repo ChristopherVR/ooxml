@@ -50,6 +50,14 @@ centered arrays, default brackets and boxes. These structures can nest within ea
 Saving retains the field codes. Custom array spacing and alignment, nested overstrikes,
 mixed operand formatting and other switches remain limited.
 
+Text-only Word phonetic guides (`w:ruby`) stay together when editing the paragraph.
+The `editRubyText` API updates the reading or the base across styled runs. Print Layout
+and PDF honor the reading's raise and all five horizontal alignments, distributing
+characters across the narrower tier when requested. Side readings (`rightVertical`)
+and guides with fields or drawings remain unsupported. Print Layout also combines
+and rotates East Asian runs, fits grouped text to a specified width and reserves
+space for emphasis marks.
+
 Print Layout already paginates through `ooxml-core/docx/layout`, including
 sections/columns, keep rules, table row fragmentation, repeating table headers,
 footnotes, headers/footers, page fields and supported floating pictures. The main

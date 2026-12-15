@@ -5,6 +5,7 @@ import { legacyEqMath } from './legacy-eq-math';
 import type { TextMeasurer } from './measure';
 import { layoutParagraph } from './paragraph-layout';
 import type { LayoutParagraphBox } from './result';
+import { graphemesOf } from './text-breaks';
 import { ptToPx } from './units';
 
 interface Operand<T = TextRun> {
@@ -14,6 +15,7 @@ interface Operand<T = TextRun> {
 
 interface Overstrike<T = TextRun> {
 	align: 'l' | 'c' | 'r';
+	distribution?: 'distributeLetter' | 'distributeSpace';
 	operands: Operand<T>[];
 }
 
@@ -131,6 +133,23 @@ function skipBlanks(code: string, position: number): number {
 	return position;
 }
 
+function operandLine(id: string, runs: LayoutRun[], measurer: TextMeasurer) {
+	const input = {
+		kind: 'paragraph' as const,
+		id,
+		runs,
+		ideographicSpaceIsPadding: true as const,
+	};
+	const { lines } = layoutParagraph(input, Number.MAX_SAFE_INTEGER, measurer, () => {});
+	const line = lines[0];
+	if (!line || lines.length !== 1) return undefined;
+	const widthPx = line.fragments.reduce(
+		(width, part) => Math.max(width, part.xPx + part.widthPx),
+		0,
+	);
+	return { line, widthPx };
+}
+
 export function overstrikeObject<T>(
 	field: Overstrike<T>,
 	adapt: (run: T) => LayoutRun[],
@@ -150,21 +169,11 @@ export function overstrikeObject<T>(
 	};
 	const rows = field.operands.flatMap(({ offsetPt, runs }, index) => {
 		const id = 'eq-' + index;
-		const input = {
-			kind: 'paragraph' as const,
-			id,
-			runs: runs.flatMap(adapt),
-			ideographicSpaceIsPadding: true as const,
-		};
-		const result = layoutParagraph(input, Number.MAX_SAFE_INTEGER, fieldMeasurer, () => {});
-		const line = result.lines[0];
-		if (!line || result.lines.length !== 1) return [];
-		const widthPx = line.fragments.reduce(
-			(width, part) => Math.max(width, part.xPx + part.widthPx),
-			0,
-		);
-		const above = (line.baselinePx ?? line.heightPx) + ptToPx(offsetPt);
-		return [{ id, line, above, widthPx }];
+		const adapted = runs.flatMap(adapt);
+		const row = operandLine(id, adapted, fieldMeasurer);
+		if (!row) return [];
+		const above = (row.line.baselinePx ?? row.line.heightPx) + ptToPx(offsetPt);
+		return [{ id, ...row, adapted, above }];
 	});
 	if (rows.length !== field.operands.length) return undefined;
 	let widthPx = 0;
@@ -177,6 +186,26 @@ export function overstrikeObject<T>(
 	}
 	const heightPx = ascentPx + descentPx;
 	if (!(widthPx > 0) || !(heightPx > 0)) return undefined;
+	// Word expands the narrower ruby tier. Letter distribution touches both
+	// edges, space distribution leaves half a gap at each end. A lone glyph centers.
+	if (field.distribution) {
+		const inset = field.distribution === 'distributeSpace' ? 0.5 : 0;
+		for (const row of rows) {
+			if (row.widthPx >= widthPx) continue;
+			const glyphs = row.adapted.flatMap((run) =>
+				graphemesOf(run.text).map((text) => ({ ...run, text, sourceLength: text.length })),
+			);
+			if (glyphs.length < 2) continue;
+			const split = operandLine(row.id, glyphs, fieldMeasurer);
+			if (!split || split.widthPx > widthPx) continue;
+			const parts = split.line.fragments;
+			if (parts.length < 2) continue;
+			const gap = (widthPx - split.widthPx) / (parts.length - 1 + 2 * inset);
+			for (const [index, part] of parts.entries()) part.xPx += (index + inset) * gap;
+			row.line.fragments = parts;
+			row.widthPx = widthPx;
+		}
+	}
 	const blocks = rows.map<LayoutParagraphBox>(({ id, line, above, widthPx: width }) => ({
 		kind: 'paragraph',
 		blockId: id,

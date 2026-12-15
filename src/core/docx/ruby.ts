@@ -1,3 +1,4 @@
+import { editedTextRuns } from './edit-text-runs';
 import { isStRubyAlign, type StRubyAlign } from './generated/wml-simple-types';
 import type { TextRun } from './model';
 import { parseDirectRunProperties } from './run-properties';
@@ -109,6 +110,9 @@ export function rubyRuns(ruby: RubyGuide, defaultSizePt: number) {
 				: ruby.alignment === 'right'
 					? ('r' as const)
 					: ('c' as const),
+		...(ruby.alignment === 'distributeLetter' || ruby.alignment === 'distributeSpace'
+			? { distribution: ruby.alignment }
+			: {}),
 		operands: [
 			{ offsetPt: 0, runs: runs('rubyBase', baseSize) },
 			{ offsetPt: ruby.raisePt ?? baseSize, runs: runs('rt', ruby.sizePt ?? baseSize / 2) },
@@ -116,7 +120,7 @@ export function rubyRuns(ruby: RubyGuide, defaultSizePt: number) {
 	};
 }
 
-/** Replace one or both tiers. Never collapse differently formatted runs to make an edit fit. */
+/** Replace one or both tiers while retaining the run properties of unchanged text. */
 export function editRubyText(
 	ruby: RubyGuide,
 	edit: { base?: string; annotation?: string },
@@ -128,13 +132,18 @@ export function editRubyText(
 	] as const) {
 		const value = edit[key];
 		if (value === undefined || value === guide[key]) continue;
+		if (!value || /[\r\n\t]/.test(value))
+			throw new Error('Editing a phonetic guide requires a single, nonempty line of text.');
 		const texts = tier(first(node, name))!;
-		if (texts.length !== 1 || !value || /[\r\n\t]/.test(value))
-			throw new Error('Editing a phonetic guide requires a single, nonempty line of uniform text.');
-		const text = texts[0]!;
-		text.textContent = value;
-		if (/^\s|\s$/.test(value))
-			text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+		const before = texts.map(textContent);
+		const after = texts.length === 1 ? [value] : editedTextRuns(before, value);
+		for (const [index, text] of texts.entries()) {
+			const next = after[index]!;
+			if (next === before[index]) continue;
+			text.textContent = next;
+			if (/^\s|\s$/.test(next))
+				text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+		}
 	}
 	return parseRuby(node)!;
 }

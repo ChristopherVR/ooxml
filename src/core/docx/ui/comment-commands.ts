@@ -1,5 +1,5 @@
 import type { Comment } from '../model';
-import { editedCommentRuns } from '../comment-text-runs';
+import { editedTextRuns } from '../edit-text-runs';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
 import { TextSelection, type Transaction } from 'prosemirror-state';
@@ -145,7 +145,7 @@ export function editCommentText(
 		return;
 	const next = { ...comment, text };
 	if (comment.displayRuns) {
-		const values = editedCommentRuns(
+		const values = editedTextRuns(
 			comment.displayRuns.map((run) => run.text),
 			text,
 		);

@@ -2057,8 +2057,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       legacy VML ink (`o:ink`) is drawn read only from its shape path (its ISF strokes are not
       decoded), cannot be edited on the Draw tab, and is saved as read, moved or resized through
       its style when floating (`docx/vml-ink.test.ts`).
-- [ ] **P1** Ruby (`w:ruby`) has no model and probably blocks editing its paragraph; vertical
-      text (`tbRl`, `btLr`), `eastAsianLayout`, `fitText` and emphasis marks are not laid out.
+- [x] **P1** A text-only phonetic guide (`w:ruby`) occupies one editor position. Editing
+      either tier with `editRubyText` retains the formatting of unchanged text. Adjacent
+      typing, deletion, undo, save and reopen are covered in `docx/ruby.test.ts`. Print
+      Layout and PDF place the reading above the base. Tests use Word 16 PDF positions
+      for left, center, right, distributed letters and distributed spaces.
+- [x] **P1** Print Layout combines or rotates runs (`eastAsianLayout`), fits a group of
+      runs to one width (`fitText`) and reserves room above or below the text for
+      emphasis marks. See `docx/layout/east-asian.test.ts` for edit and reopen tests.
+- [ ] **P1** Lay out `rightVertical` readings beside the base, support non-text guide
+      content such as fields, and implement upright vertical text. Ordinary `tbRl` and
+      `btLr` table cells already rotate their paragraphs.
 - [x] **P1** Picture bullets (`numPicBullet`): resolved (VML `imagedata` and `w:drawing`), drawn as
       the editor marker at the font size or the authored shape size, measured by the picture width
       in page layout, kept byte-identical on save, and creatable through Bullets > Picture bullet...
