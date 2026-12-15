@@ -1,0 +1,42 @@
+.dve-format-dialog.dve-compare-dialog {
+	--office-dialog-width: min(590px, calc(100vw - 32px));
+}
+.dve-compare-dialog [hidden],
+.dve-compare-dialog [role='status']:empty {
+	display: none;
+}
+.dve-compare-options {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+	border: 0;
+	padding: 0;
+}
+.dve-compare-options input[type='file'] {
+	box-sizing: border-box;
+	width: 100%;
+}
+.dve-compare-options p {
+	margin: 0;
+	color: var(--muted);
+}
+.dve-compare-dialog [role='status'] {
+	white-space: pre-wrap;
+	font-weight: 600;
+}
+.dve-compare-preview {
+	border: 1px solid var(--line);
+	padding: 12px;
+	max-height: 40vh;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	overflow: auto;
+	font-size: 14px;
+	line-height: 1.55;
+}
+.dve-compare-preview ins {
+	color: var(--blue);
+}
+.dve-compare-preview del {
+	color: light-dark(#b42318, #ffa89d);
+}

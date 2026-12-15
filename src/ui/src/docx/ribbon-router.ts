@@ -59,6 +59,15 @@ export function routeRibbonAction(
 		return;
 	}
 	if (core.pages.viewMode === 'read') return;
+	if (action.type === 'compareDocuments') {
+		const generation = core.loadGeneration;
+		void import('./compare-dialog')
+			.then(({ openCompareDialog }) => {
+				if (generation === core.loadGeneration && core.element.isConnected) openCompareDialog(core);
+			})
+			.catch((error: unknown) => core.host.reportError(error));
+		return;
+	}
 	if (action.type === 'references') {
 		if (referencesReason(core, action.key)) return;
 		core.mailings?.stopPreview();

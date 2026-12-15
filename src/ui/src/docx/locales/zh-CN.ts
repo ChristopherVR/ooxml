@@ -1,3 +1,4 @@
+import { compareLabels } from './compare';
 import { zhEquations } from './equations';
 import { zhArrange } from './arrange';
 import { viewsStrings } from './document-views';
@@ -44,6 +45,7 @@ export const zhCN: BaseLocaleStrings = {
 	...zhCNApp,
 	...zhTableProperties,
 	...zhLineNumbers,
+	...compareLabels(3),
 	...zhDropCap,
 	...zhFindStories,
 	...zhPasteOptions,

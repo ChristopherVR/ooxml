@@ -2320,7 +2320,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Automatic Index and TOA generation still differs from Word in section layout,
       field-specific style application and tab stops. The Bibliography gallery still lacks its
       native nested content control.
-- [ ] **P1** Compare is core only (`docx/compare/`, `docs/docx/dev/compare.md`): body text and tables
+- [x] **P1** Review > Compare (`docx/compare/`, `docs/docx/dev/compare.md`): body text and tables
       become tracked changes at word or character level, matching Word 16's CompareDocuments on 8
       fixture pairs. Headers and footers (by section and slot, sections paired by their breaks so
       the counts may differ), footnotes and endnotes (paired by reference, a missing note compared
@@ -2333,8 +2333,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `compareTextBoxes`, `compareComments`, `compareMoves`, `compareFormatting`). Deleted
       content keeps the parts it relates to (pictures, charts, diagrams, embedded objects, links
       in headers, notes and comments). Not representable in OOXML: the odd and even pages setting
-      and link to previous (handled as Word does). Combine Documents, the Compare/Combine UI and
-      the accessibility checker remain open.
+      and link to previous (handled as Word does). The dialog compares two unencrypted DOCX files
+      or the current document and a file. It previews body changes, reports omissions, and saves
+      a separate comparison with a reviewer name and part settings. All six bindings reopen,
+      accept and reject this copy (`e2e/docx/compare-documents.spec.ts`). Word 16.0.20625 reads
+      the same deleted and inserted words and author as its own Compare and resolves the copy
+      both ways (2026-12-15).
+- [ ] **P1** Combine Documents and the accessibility checker remain open. Compare's character
+      mode can split replacements more finely than Word. For `dawn` to `dusk` it shows `awn` and
+      `usk` whereas Word 16.0.20625 marked both whole words.
 - [ ] **P1** Paste: Word's clipboard HTML pastes as real lists with Word's levels and formats, its
       paragraph styles where the document defines them, and Word-only run formatting
       (`docx/clipboard/`); a Paste Options button (or Ctrl) re-pastes as Keep Source Formatting,

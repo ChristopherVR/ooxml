@@ -1,3 +1,4 @@
+import { compareLabels } from './compare';
 import { enEquations } from './equations';
 import { enArrange } from './arrange';
 import { viewsStrings } from './document-views';
@@ -49,6 +50,7 @@ export const en = {
 	...enApp,
 	...enTableProperties,
 	...enLineNumbers,
+	...compareLabels(),
 	...enDropCap,
 	...enFindStories,
 	...enPasteOptions,

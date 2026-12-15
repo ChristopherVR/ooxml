@@ -52,13 +52,20 @@ describe('<docx-editor> customization', () => {
 		const resolved = resolveWordCustomization({
 			capabilities: { print: false, copy: false, open: false, settings: false },
 		});
-		expect(resolved.hiddenActions).toEqual(['print', 'cut', 'copy']);
+		expect(resolved.hiddenActions).toEqual(['print', 'cut', 'copy', 'compare-documents']);
 		expect([...resolved.fileCommands]).toEqual(['print', 'new', 'open']);
 		expect([...resolved.backstagePages]).toEqual(['print', 'new', 'open', 'options']);
 		expect([...resolved.shortcuts]).toEqual(['print']);
 		expect([...resolved.menuItems]).toEqual(['cut', 'copy']);
 		expect(resolved.blockCopy).toBe(true);
 		expect(resolved.canEdit).toBe(true);
+	});
+
+	it.each(['review', 'open', 'export'] as const)('Compare follows the %s capability', (key) => {
+		const editor = mount({ capabilities: { [key]: false } });
+		expect(hidden(editor, 'Compare')).toBe(true);
+		editor.customization = null;
+		expect(hidden(editor, 'Compare')).toBe(false);
 	});
 
 	it('fontFamilies replaces the names the Font box offers', () => {

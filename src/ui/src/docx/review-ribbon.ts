@@ -59,5 +59,6 @@ export function createReviewControls(): HTMLElement[] {
 		'Protect',
 		tool('Restrict editing', 'protect', { type: 'formatDialog', kind: 'restrictEditing' }, big),
 	);
-	return [tracking, changes, comments, protect];
+	const compare = group('Compare', tool('Compare', 'compare', { type: 'compareDocuments' }, big));
+	return [tracking, changes, comments, compare, protect];
 }

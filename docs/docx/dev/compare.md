@@ -1,5 +1,23 @@
 # Comparing documents (`ooxml-core/docx`)
 
+## In the editor
+
+Open **Review > Compare**. Use the open document as the original or revised version, or choose
+two unencrypted DOCX files. The open document includes unsaved edits. Enter a reviewer name,
+select word or character level and choose which parts to compare. The dialog shows the tracked
+body text, counts of changes and any parts the engine could only compare in part.
+
+**Download comparison** creates a separate `Comparison.docx`. Open that file to review, accept
+or reject changes. Existing revisions in the inputs are accepted in the comparison copy. The
+two inputs remain unchanged. Hosts can cancel the `openComparedDocument` file command to open
+the returned bytes in a separate editor session. Disabling any of the `review`, `open` or
+`export` capabilities hides Compare.
+
+The preview shows body text only. Inspect the downloaded document for headers, notes, drawings
+and other stories. Word may group neighbouring letters differently at character level.
+
+## In code
+
 `compareDocuments(original, revised, options)` is Word's Review > Compare: it returns a new DOCX
 package whose content is the revised document, with everything that changed since the original
 recorded as tracked changes by one author. Accepting every change gives the revised body text;

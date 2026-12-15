@@ -1,3 +1,4 @@
+import { compareLabels } from './compare';
 import { deEquations } from './equations';
 import { deArrange } from './arrange';
 import { viewsStrings } from './document-views';
@@ -44,6 +45,7 @@ export const de: BaseLocaleStrings = {
 	...deApp,
 	...deTableProperties,
 	...deLineNumbers,
+	...compareLabels(1),
 	...deDropCap,
 	...deFindStories,
 	...dePasteOptions,

@@ -1,3 +1,4 @@
+import { compareLabels } from './compare';
 import { frEquations } from './equations';
 import { frArrange } from './arrange';
 import { viewsStrings } from './document-views';
@@ -44,6 +45,7 @@ export const fr: BaseLocaleStrings = {
 	...frApp,
 	...frTableProperties,
 	...frLineNumbers,
+	...compareLabels(0),
 	...frDropCap,
 	...frFindStories,
 	...frPasteOptions,

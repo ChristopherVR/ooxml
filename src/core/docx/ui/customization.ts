@@ -50,6 +50,7 @@ export const WORD_CAPABILITY_ACTIONS: CapabilityActionMap<WordCapabilityId, Ribb
 	copy: ['cut', 'copy'],
 	comment: ['add-comment', 'delete-comment', 'previous-comment', 'next-comment', 'comments'],
 	review: [
+		'compare-documents',
 		'track-changes',
 		'tracking-options',
 		'restrict-editing',
@@ -60,6 +61,8 @@ export const WORD_CAPABILITY_ACTIONS: CapabilityActionMap<WordCapabilityId, Ribb
 		'accept-options',
 		'reject-options',
 	],
+	open: ['compare-documents'],
+	export: ['compare-documents'],
 	find: ['find-and-replace', 'replace', 'find-options'],
 };
 
