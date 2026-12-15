@@ -5,6 +5,8 @@ import { readVbaProject, saveVbaProject } from 'ooxml-core/vba';
 import { excelVbaHost, type VbaOfficeHost, type VbaWorksheetPort } from 'ooxml-core/vba/run';
 import { startVbaWorker, type VbaWorkerEndpoint } from 'ooxml-core/vba/worker';
 import { afterEach, describe, expect, it } from 'vitest';
+import { formProject } from '../../../../core/vba/test-support/form-workbook';
+import { readVbaProjectBin } from 'ooxml-core/vba';
 import {
 	VBA_MACROS_EVENTS,
 	VBA_TRUST_EVENTS,
@@ -64,6 +66,80 @@ function mount(host?: VbaOfficeHost, readOnly = () => false) {
 }
 
 describe('VBA document sessions', () => {
+	it.each([false, true])(
+		'opens the saved form after consent and serializes typing before a click (modal=%s)',
+		async (modal) => {
+			const cells: unknown[] = [];
+			const sheet: VbaWorksheetPort = {
+				name: 'Sheet1',
+				codeName: 'Sheet1',
+				read: () => null,
+				write(area, values) {
+					cells.push([area.start.row, area.start.col, values[0]?.[0]]);
+				},
+			};
+			const { session, notices, starts } = mount(
+				excelVbaHost({
+					name: () => 'Form.xlsm',
+					readOnly: () => false,
+					activeSheet: () => 0,
+					sheets: () => [sheet],
+				}),
+			);
+			const read = readVbaProjectBin(formProject({ modal }), { host: 'excel' });
+			await session.loadResult(async () => read);
+			const find = () => document.querySelector('office-ui-vba-user-form');
+			expect(session.runAssignedMacro('ShowForm')).toBe(true);
+			expect(starts()).toBe(0);
+			expect(find()).toBeNull();
+			notices
+				.querySelector('office-ui-vba-trust-bar')!
+				.dispatchEvent(new CustomEvent(VBA_TRUST_EVENTS.enable));
+			expect(starts()).toBe(0);
+			expect(session.runAssignedMacro('ShowForm')).toBe(true);
+			await expect.poll(find).not.toBeNull();
+			const root = find()!.shadowRoot!;
+			expect(root.querySelector('dialog')?.getAttribute('aria-modal')).toBe(String(modal));
+			expect(root.querySelector('h2')?.textContent).toBe('Contact details');
+			const text = root.querySelector<HTMLInputElement>('input[type=text]')!;
+			expect(text.value).toBe('Guest');
+			for (const value of ['E', 'El', 'Eli', 'Elise']) {
+				text.value = value;
+				text.dispatchEvent(new Event('input'));
+			}
+			root.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+			root.querySelector<HTMLButtonElement>('.body button')!.click();
+			await expect.poll(() => cells).toEqual([[1, 1, 'Elise']]);
+			await expect.poll(find).toBeNull();
+			expect(starts()).toBe(1);
+		},
+	);
+	it('keeps form captions as text and drops controls and queued clicks on document replacement', async () => {
+		const { session, notices, starts } = mount();
+		const read = readVbaProjectBin(
+			formProject({
+				code: 'Private Sub UserForm_Initialize()\r\nMe.Caption = "<strong>Text</strong>"\r\nSubmit.Enabled = False\r\nConfirmed.Visible = False\r\nEnd Sub',
+			}),
+			{ host: 'excel' },
+		);
+		await session.loadResult(async () => read);
+		notices
+			.querySelector('office-ui-vba-trust-bar')!
+			.dispatchEvent(new CustomEvent(VBA_TRUST_EVENTS.enable));
+		expect(session.runAssignedMacro('ShowForm')).toBe(true);
+		const find = () => document.querySelector('office-ui-vba-user-form');
+		await expect.poll(find).not.toBeNull();
+		const root = find()!.shadowRoot!;
+		expect(root.querySelector('h2')?.textContent).toBe('<strong>Text</strong>');
+		expect(root.querySelector('strong')).toBeNull();
+		expect(root.querySelector<HTMLButtonElement>('.body button')?.disabled).toBe(true);
+		expect(root.querySelector('input[type=checkbox]')).toBeNull();
+		await session.loadResult(async () => read);
+		expect(find()).toBeNull();
+		root.querySelector<HTMLButtonElement>('.close')!.click();
+		expect(notices.querySelector('office-ui-vba-trust-bar')).not.toBeNull();
+		expect(starts()).toBe(1);
+	});
 	it('gates editor changes on consent and delivers them in order without echoing macro writes', async () => {
 		const read = await readVbaProject(new Uint8Array(readFileSync(fixture)));
 		if (read.status !== 'ok') throw new Error('Expected Excel VBA fixture');

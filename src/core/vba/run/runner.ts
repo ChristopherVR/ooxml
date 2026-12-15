@@ -7,6 +7,8 @@
  * cancel, has its Worker stopped; the next run starts a fresh one. DOM-free.
  */
 import { Deadline, SYSTEM_TIMERS, type VbaTimers } from './deadline';
+import { formOwners } from './form-owners';
+import { unloadForm } from './form-unload';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
 import type { ModalForm } from './modal-form';
 import {
@@ -80,6 +82,8 @@ export interface VbaRunProgram {
 }
 
 export interface VbaLoadResult {
+	/** Supports deferred UserForm initialization and guarded Unload. */
+	readonly lazyUserForms?: true;
 	/** Whether the interpreter can suspend Show while running form handlers. */
 	readonly modal?: true;
 	readonly diagnostics: readonly VbaRunDiagnostic[];
@@ -106,6 +110,7 @@ export class VbaRunner {
 	#loaded: VbaLoadResult | undefined;
 	#loadsPending = 0;
 	#modal: ModalForm | undefined;
+	#forms: ReadonlyMap<string, string> = new Map();
 	#queue: Promise<unknown> = Promise.resolve();
 	#next = 1;
 	readonly #pending = new Map<
@@ -167,7 +172,8 @@ export class VbaRunner {
 		this.#loadsPending++;
 		if (this.#modal) this.cancel();
 		return this.#serial(async () => {
-			this.#program = request;
+			this.#forms = formOwners(request);
+			this.#program = this.#forms.size ? { ...request, lazyUserForms: true } : request;
 			this.#loaded = undefined;
 			this.#options.objects?.mark();
 			return this.#ensureLoaded();
@@ -326,6 +332,7 @@ export class VbaRunner {
 			throw new StoppedError(answer.result.message ?? 'The program did not load.');
 		this.#loaded = {
 			...(answer.modal ? { modal: true as const } : {}),
+			...(answer.lazyUserForms && this.#forms.size ? { lazyUserForms: true as const } : {}),
 			diagnostics: answer.diagnostics,
 			procedures: answer.procedures,
 		};
@@ -448,6 +455,19 @@ export class VbaRunner {
 
 	async #answerUi(channel: VbaWorkerChannel, call: number, request: VbaUiRequest): Promise<void> {
 		const signal = this.#runEnded.signal;
+		// Unload is a program operation, not a wait for user input.
+		if (request.kind === 'form-unload') {
+			return this.#answer(channel, call, async () => {
+				const objects = this.#options.objects;
+				if (
+					!objects ||
+					!this.#loaded?.lazyUserForms ||
+					this.#forms.get(request.module) !== request.object
+				)
+					throw new VbaHostError(445);
+				return { t: 'boolean', v: unloadForm(objects, this, request.module, request.object) };
+			});
+		}
 		const resume = this.#deadline.pause();
 		try {
 			await this.#answer(channel, call, async (): Promise<VbaWireValue> => {

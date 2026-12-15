@@ -329,7 +329,7 @@ The worker accepts up to 16 notifications per host reply, 256 pending and 4,096 
 The worker runs the worksheet handler and then the workbook handler before the
 next VBA statement. They share the calling macro's execution limits.
 
-### Forms for embedding applications
+### UserForms
 
 `project.userForm(name)` returns a read-only layout snapshot from the Office
 designer. It includes the caption, modal setting, control names, initial values
@@ -348,7 +348,19 @@ Use `Show vbModeless`, or specify `showModal: false` for a modeless design. The
 host delivers Initialize, Activate and Deactivate and can call `form.input(name, text)`
 or `form.click(name)` to dispatch Change and Click from visible, enabled controls.
 Dispose the binding on reset, replacement or close. The host supplies the design and UI.
-The built-in editor does not import MSForms layouts or render forms.
+The built-in editors display supported forms only after macro consent and a
+call to `Show`. They initialize each form on first use. The dialog identifies
+itself as a VBA form and displays document captions as plain text. Closing
+the window or pressing Escape hides the form and preserves its fields.
+Use `Unload Me` or `Unload FormName` to run `QueryClose` with `vbFormCode`
+and discard the fields if the handler allows it. Replacing the document,
+editing the project or resetting the session discards the form.
+
+Hosts can use `form.initialize(runner, loaded, { defer: true })` to defer
+initialization on a Worker advertising `loaded.lazyUserForms`. Earlier Workers
+initialize immediately. A host can call `form.hide()` to dismiss the window.
+Only the default instance of a form is bound. The editor cannot change the
+design or reproduce custom styling, containers or third-party controls.
 
 For modal interaction the host must set `allowModal: true` when binding the form
 and use a worker with `loaded.modal === true`. Without either condition, modal

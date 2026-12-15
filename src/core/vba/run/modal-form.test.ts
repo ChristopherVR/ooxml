@@ -98,6 +98,15 @@ async function setup(formSource = source, options: Partial<VbaRunnerOptions> = {
 }
 
 describe('modal UserForm in the macro Worker', () => {
+	it('resumes the waiting caller when the host dismisses the form', async () => {
+		const { form, output, open, views } = await setup();
+		const run = await open();
+		expect(await form.hide()).toMatchObject({ ok: true });
+		expect(await run.result).toMatchObject({ ok: true });
+		expect(views.at(-1)?.visible).toBe(false);
+		expect(output).toEqual(['before', 'activated', 'hidden', 'after Initial']);
+		await expect(form.hide()).rejects.toMatchObject({ number: 91 });
+	});
 	it('suspends the caller through Change, Click and Hide', async () => {
 		const { form, runner, output, open, views } = await setup();
 		const run = await open();

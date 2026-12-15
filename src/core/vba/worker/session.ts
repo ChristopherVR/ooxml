@@ -17,6 +17,7 @@ import {
 	type VbaUiRequest,
 	type VbaWorkerMessage,
 } from '../run/protocol';
+import { formOwners } from '../run/form-owners';
 import { parsePageMessage } from '../run/validate';
 import { VBA_NAME, type VbaWireValue } from '../run/wire';
 import { immediateModule } from './immediate';
@@ -142,6 +143,9 @@ class WorkerSession {
 			type: 'loaded',
 			id,
 			modal: program.supportsHostEventContinuation,
+			...(request.lazyUserForms && formOwners(request).size
+				? { lazyUserForms: true as const }
+				: {}),
 			diagnostics: program.diagnostics.map((d) => ({
 				module: d.module,
 				message: d.message.slice(0, MAX_TEXT),
@@ -198,11 +202,33 @@ class WorkerSession {
 		// Only an explicitly selected plain Basic module enables the local helper.
 		if (basic && !request.globals.some((g) => g.name.toLowerCase() === 'createunostruct'))
 			globals.CreateUnoStruct = this.#records.createUnoStruct;
+		const forms = formOwners(request);
 		return createInterpreter({
+			...(request.lazyUserForms && forms.size
+				? {
+						lazyUserForms: [...forms.keys()],
+						unloadUserForm: async (module: string, form: VbaObject) => {
+							const wire = objects.idOf(form);
+							if (!wire?.id || wire.class !== 'UserForm' || forms.get(module) !== wire.id)
+								throw new VbaRuntimeError(445);
+							const result = await this.#request(
+								{ kind: 'form-unload', module, object: wire.id },
+								'ui',
+							);
+							if (result?.t !== 'boolean') throw new VbaRuntimeError(445);
+							// Ignore notifications from the released instance. The interpreter
+							// raises Deactivate itself when the host confirms it was visible.
+							for (let i = this.#events.length - 1; i >= 0; i--)
+								if (this.#events[i]!.module.toLowerCase() === module.toLowerCase())
+									this.#events.splice(i, 1);
+							return result.v;
+						},
+					}
+				: {}),
 			...(basic ? { dataStructs: this.#records.dataStructs } : {}),
 			takeHostEvents: () =>
 				this.#events.splice(0).map((e) => ({
-					...(e.modal ? { next: this.#formEvents(request, e.module) } : {}),
+					...(e.modal ? { next: this.#formEvents(request, e.module, forms) } : {}),
 					module: e.module,
 					event: e.event,
 					args: e.args.map((a) => toValue(a, objects)),
@@ -244,20 +270,26 @@ class WorkerSession {
 		});
 	}
 
-	/** Only a bound UserForm can request actions, and only named control events are valid. */
-	#formEvents(request: VbaLoadRequest, module: string): NonNullable<HostEvent['next']> {
-		const owner = request.documentObjects.find((d) => d.module === module);
-		if (!owner?.object.id || owner.object.class !== 'UserForm') throw new VbaRuntimeError(445);
+	/** A bound modal form accepts a control action or the exact host dismissal sentinel. */
+	#formEvents(
+		request: VbaLoadRequest,
+		module: string,
+		forms: ReadonlyMap<string, string>,
+	): NonNullable<HostEvent['next']> {
+		if (!forms.has(module)) throw new VbaRuntimeError(445);
 		const members = request.classes.find((c) => c.name === 'UserForm')?.members;
 		const next = async (): Promise<HostEvent | undefined> => {
 			const value = await this.#ui({ kind: 'form', module });
 			if (value?.t === 'empty') return undefined;
-			const match = value?.t === 'string' && /^(.{1,40})_(Click|Change)$/.exec(value.v);
+			if (value?.t !== 'string' || value.tailByte !== undefined) throw new VbaRuntimeError(445);
+			if (++this.#eventCount > 4096) throw new VbaAbort('limit', 'Too many document events.');
+			if (request.lazyUserForms && value.v === 'UserForm_Deactivate')
+				return { module, event: 'Deactivate', args: [], next };
+			const match = /^(.{1,40})_(Click|Change)$/.exec(value.v);
 			if (!match || !VBA_NAME.test(match[1]!)) throw new VbaRuntimeError(445);
 			const prefix = match[1]!;
 			if (!members?.some((m) => m.get && m.name.toLowerCase() === prefix.toLowerCase()))
 				throw new VbaRuntimeError(438);
-			if (++this.#eventCount > 4096) throw new VbaAbort('limit', 'Too many document events.');
 			return { module, event: match[2]!, prefix, args: [], next };
 		};
 		return next;

@@ -164,6 +164,7 @@ function checkLoad(m: Record<string, unknown>, meter: WireMeter): VbaLoadRequest
 	}
 	return {
 		modules,
+		...(flag(m.lazyUserForms, 'UserForm lifecycle') ? { lazyUserForms: true as const } : {}),
 		classes: list(m.classes, 'Classes', MAX_CLASSES).map((value) => checkClass(value, meter)),
 		globals: list(m.globals, 'Globals').map((value) => {
 			const g = record(value, 'A global');
@@ -297,6 +298,7 @@ export function parseWorkerMessage(data: unknown): VbaWorkerMessage {
 			return {
 				type: 'loaded',
 				...(flag(m.modal, 'Modal forms') ? { modal: true as const } : {}),
+				...(flag(m.lazyUserForms, 'UserForm lifecycle') ? { lazyUserForms: true as const } : {}),
 				id: counter(m.id, 'id'),
 				diagnostics: list(m.diagnostics, 'Diagnostics').map((value): VbaRunDiagnostic => {
 					const d = record(value, 'A diagnostic');
@@ -355,6 +357,16 @@ export function parseWorkerMessage(data: unknown): VbaWorkerMessage {
 		}
 		case 'ui': {
 			const call = counter(m.call, 'call');
+			if (m.kind === 'form-unload')
+				return {
+					type: 'ui',
+					call,
+					kind: 'form-unload',
+					module: identifier(m.module, 'A form module', meter),
+					object:
+						checkWireObject({ t: 'object', id: m.object }, meter).id ??
+						fail('Expected a UserForm object.'),
+				};
 			if (m.kind === 'form')
 				return {
 					type: 'ui',

@@ -7,6 +7,7 @@ import {
 	validateControls,
 	type VbaUserFormControl,
 } from './form-controls';
+import { registerFormUnload } from './form-unload';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
 import { ModalForm } from './modal-form';
 import { officeIndex, officeText } from './office';
@@ -40,9 +41,16 @@ export interface VbaUserFormBinding {
 	readonly module: VbaRunModule;
 	readonly documentObject: { readonly module: string; readonly object: VbaWireObject };
 	snapshot(): VbaUserFormState;
-	initialize(runner: VbaRunner, loaded: VbaLoadResult): Promise<VbaRunResult>;
+	/** Pass defer for a Worker that initializes a form on first use. */
+	initialize(
+		runner: VbaRunner,
+		loaded: VbaLoadResult,
+		options?: { defer: boolean },
+	): Promise<VbaRunResult>;
 	input(name: string, value: string): Promise<VbaRunResult>;
 	click(name: string): Promise<VbaRunResult>;
+	/** A host dismissal has the effect of Hide, including Deactivate. */
+	hide(): Promise<VbaRunResult>;
 	dispose(): void;
 }
 
@@ -152,6 +160,13 @@ export function bindVbaUserForms(
 					() => [],
 				);
 		};
+		const defaults = snapshot();
+		const restore = (state: VbaUserFormState) => {
+			visible = state.visible;
+			caption = state.caption;
+			enabled = state.enabled;
+			items.forEach((item, i) => Object.assign(item, state.controls[i]));
+		};
 		const controls = attachControls(objects, items, notify);
 		const form = objects.add('UserForm', {
 			get(member, [index]) {
@@ -214,6 +229,20 @@ export function bindVbaUserForms(
 				return undefined;
 			},
 		});
+		const unregister = registerFormUnload(objects, form.id!, name, (owner) => {
+			if (disposed || owner !== runner || !current()) throw new VbaHostError(424);
+			const before = snapshot();
+			// Deactivate belongs to the interpreter's Unload. A modal action
+			// settles when the Worker requests its next continuation.
+			restore(defaults);
+			try {
+				if (before.visible && (!dialog || dialog.shown)) onChange(snapshot());
+			} catch (error) {
+				restore(before);
+				throw error;
+			}
+			return before.visible;
+		});
 		const live = () => {
 			if (disposed || !form.id || !objects.has(form.id) || (runner && !current()))
 				throw new VbaHostError(424);
@@ -257,13 +286,16 @@ export function bindVbaUserForms(
 			module,
 			documentObject: { module: name, object: form },
 			snapshot,
-			async initialize(session, loaded) {
+			async initialize(session, loaded, options) {
 				live();
 				if (runner || session.busy) throw new VbaHostError(5);
 				if (!session.isLoaded(loaded)) throw new VbaHostError(424);
 				pending = true;
 				try {
-					const result = await session.fireEvent(name, 'Initialize');
+					const result: VbaRunResult =
+						options?.defer && loaded.lazyUserForms
+							? { ok: true, status: 'completed', steps: 0 }
+							: await session.fireEvent(name, 'Initialize');
 					if (result.ok && !disposed && session.isLoaded(loaded)) {
 						for (const proc of loaded.procedures)
 							if (proc.module === name && proc.kind === 'Sub')
@@ -278,8 +310,26 @@ export function bindVbaUserForms(
 			},
 			input: (name, value) => event(name, 'Change', value),
 			click: (name) => event(name, 'Click'),
+			async hide() {
+				live();
+				if (!runner || !visible) throw new VbaHostError(91);
+				if (dialog && !program?.lazyUserForms) throw new VbaHostError(445);
+				// A host dismissal happens outside a proxy call, so no subsequent
+				// host reply is available to carry the normal notification.
+				pending = true;
+				try {
+					visible = false;
+					onChange(snapshot());
+					return dialog
+						? await dialog.action('UserForm_Deactivate')
+						: await runner.fireEvent(name, 'Deactivate');
+				} finally {
+					pending = false;
+				}
+			},
 			dispose() {
 				disposed = true;
+				unregister();
 				if (dialog) runner?.cancel();
 				display(false);
 				runner = undefined;

@@ -9,6 +9,7 @@ import { defineVbaInputBox } from './inputbox';
 import { defineVbaMacrosDialog } from './macros-dialog';
 import { defineVbaMsgBox } from './msgbox';
 import { defineVbaTrustBar } from './trust-bar';
+import { defineVbaUserForm } from './user-form';
 
 export type * from './types';
 export * from './strings/index';
@@ -67,6 +68,7 @@ export {
 export function registerVbaElements(registry?: CustomElementRegistry): void {
 	defineVbaMacrosDialog(registry);
 	defineVbaTrustBar(registry);
+	defineVbaUserForm(registry);
 	defineVbaMsgBox(registry);
 	defineVbaInputBox(registry);
 	defineVbaProjectTree(registry);

@@ -76,6 +76,8 @@ export const DEFAULT_VBA_RUN_LIMITS: VbaRunLimits = Object.freeze({
 
 /** The program a load sends: the project, the host's objects and the run settings. */
 export interface VbaLoadRequest {
+	/** The page accepts the optional UserForm lifecycle protocol. */
+	readonly lazyUserForms?: true;
 	readonly modules: readonly VbaRunModule[];
 	readonly classes: readonly VbaHostClass[];
 	/** Objects readable by name from every module (`Application`, `ThisWorkbook`). */
@@ -196,6 +198,7 @@ export interface VbaHostRequest {
 }
 
 export type VbaUiRequest =
+	| { readonly kind: 'form-unload'; readonly module: string; readonly object: string }
 	| { readonly kind: 'form'; readonly module: string }
 	| {
 			readonly kind: 'msgbox';
@@ -215,6 +218,7 @@ export type VbaWorkerMessage =
 	| {
 			readonly type: 'loaded';
 			readonly modal?: true;
+			readonly lazyUserForms?: true;
 			readonly id: number;
 			readonly diagnostics: readonly VbaRunDiagnostic[];
 			readonly procedures: readonly VbaRunProcedure[];

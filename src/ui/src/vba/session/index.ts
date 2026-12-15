@@ -83,6 +83,7 @@ export class VbaDocumentSession {
 	#enabled = false;
 	#disposed = false;
 	#busy = false;
+	#idle: Promise<void> = Promise.resolve();
 	#opening = false;
 	#allowMacroSave = false;
 	#worksheetError: string | undefined;
@@ -101,6 +102,21 @@ export class VbaDocumentSession {
 			dialogHost: () => options.dialogs,
 			locale: options.locale,
 			debug: (text) => this.#editor?.appendImmediate(text),
+			runForm: async (modal, run) => {
+				const revision = this.#revision;
+				if (this.#disposed || !this.#enabled) return;
+				if (modal) {
+					// A modal form continues the pending run and shares its limits.
+					try {
+						await run();
+					} catch (error) {
+						this.#notifyError(error);
+					}
+					return;
+				}
+				while (this.#busy && !this.#disposed && this.#revision === revision) await this.#idle;
+				if (this.#revision === revision) await this.#execute(run);
+			},
 			...(options.startWorker ? { start: options.startWorker } : {}),
 			...(options.officeHost ? { officeHost: options.officeHost } : {}),
 		});
@@ -522,6 +538,7 @@ export class VbaDocumentSession {
 			}
 			this.#diagnostics = new Map();
 			this.#revision++;
+			this.#runner.dispose();
 			if (!previous) this.options.onProjectCreated?.();
 			this.syncWorksheets();
 			this.#showTrust();
@@ -641,6 +658,10 @@ export class VbaDocumentSession {
 		if (!project || !this.#ability.canRun || this.#disposed) return;
 		const revision = this.#revision;
 		this.#busy = true;
+		let finish!: () => void;
+		this.#idle = new Promise<void>((resolve) => {
+			finish = resolve;
+		});
 		this.refresh();
 		try {
 			const loaded = await this.#runner.load(project, revision);
@@ -677,6 +698,7 @@ export class VbaDocumentSession {
 			this.#notifyError(error);
 		} finally {
 			this.#busy = false;
+			finish();
 			this.refresh();
 			if (revision === this.#revision) this.#drainSheetActions();
 			else this.#sheetActions = [];

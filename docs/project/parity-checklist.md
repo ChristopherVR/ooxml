@@ -287,6 +287,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       references in VBA source, debugging (breakpoints, stepping, Locals and Watch) and UserForm
       design remain open (`src/ui/src/vba/`). The project reader exposes the saved
       layout of simple forms with labels, text boxes, check boxes and command buttons.
+      The editors support modal and modeless forms, first-use initialization, Load,
+      Hide and Unload with QueryClose. Additional instances, full termination events,
+      design editing, nested controls and custom styles remain open.
 - [ ] **P1** Running VBA macros: the project model (`ooxml-core/vba`: read, list macros, add,
       rename, remove and edit modules, save; checked in Excel, Word, PowerPoint and Visio) and a
       sandboxed run host (`ooxml-core/vba/run`, `ooxml-ui/vba/host`: the interpreter in a Worker

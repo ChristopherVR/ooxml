@@ -171,9 +171,10 @@ End Sub`,
 		expect(output).toEqual([]);
 		for (const command of ['OpenForm', 'OpenForm', 'CloseForm', 'CloseForm', 'OpenForm'])
 			expect(await runner.run(command)).toMatchObject({ status: 'completed' });
+		expect(await ui.hide()).toMatchObject({ok:true});
 		ui.dispose();
 		expect(objects.takeEvents()).toEqual([]);
-		expect(output.map((line) => line.trim())).toEqual(['activated', 'hidden', 'activated']);
+		expect(output.map((line) => line.trim())).toEqual(['activated', 'hidden', 'activated', 'hidden']);
 	});
 	it('isolates controls across modeless designs', async () => {
 		const { objects, runner } = setup();

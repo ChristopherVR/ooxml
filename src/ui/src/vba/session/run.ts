@@ -12,12 +12,14 @@ import {
 	type VbaWorksheetEvent,
 	type VbaRunLimits,
 	type VbaRunResult,
+	type VbaUserFormBinding,
 	type VbaWorkerChannel,
 	type VbaWireObject,
 } from 'ooxml-core/vba/run';
 import { createVbaSandboxChannel } from '../host/index';
 import { askVbaInputBox, showVbaMsgBox } from '../index';
 import { documentClassOf } from './policy';
+import { projectForms, type RunFormAction } from './forms';
 
 export interface VbaRunBridgeOptions {
 	readonly product: VbaHostProduct;
@@ -27,6 +29,7 @@ export interface VbaRunBridgeOptions {
 	/** The default title of MsgBox and InputBox (`Microsoft Excel`). */
 	readonly appName: string;
 	readonly debug: (text: string) => void;
+	readonly runForm?: RunFormAction;
 	readonly start?: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
 	readonly limits?: Partial<VbaRunLimits>;
 	readonly officeHost?: (signal: AbortSignal) => VbaOfficeHost | Promise<VbaOfficeHost>;
@@ -41,6 +44,7 @@ export class VbaRunBridge {
 	#loaded: VbaLoadResult | undefined;
 	#worksheetEvents: VbaOfficeBindings['worksheetEvents'];
 	#lifetime?: AbortController;
+	#forms = new Map<string, VbaUserFormBinding>();
 
 	constructor(options: VbaRunBridgeOptions) {
 		this.#options = options;
@@ -97,6 +101,16 @@ export class VbaRunBridge {
 		const office = host?.(objects);
 		const documentObjects: { module: string; object: VbaWireObject }[] = [];
 		const modules = project.runnableModules();
+		const forms = projectForms(
+			project,
+			modules,
+			objects,
+			this.#options.dialogHost(),
+			this.#options.locale,
+			this.#options.runForm,
+		);
+		this.#forms = forms;
+		for (const form of forms.values()) documentObjects.push(form.documentObject);
 		for (const module of modules) {
 			const cls = documentClassOf(this.#options.product, module);
 			if (!cls) continue;
@@ -106,11 +120,7 @@ export class VbaRunBridge {
 			documentObjects.push({ module: module.name, object });
 		}
 		const loaded = await runner.load({
-			modules: modules.map((module) => ({
-				name: module.name,
-				kind: module.kind,
-				source: module.source,
-			})),
+			modules: modules.map((module) => forms.get(module.name)?.module ?? module),
 			documentObjects,
 			...(office && { globals: office.globals }),
 			...(office?.constants && { constants: office.constants }),
@@ -118,6 +128,14 @@ export class VbaRunBridge {
 			projectName: project.name,
 		});
 		if (this.#runner === runner) {
+			for (const form of forms.values()) {
+				const ready = await form.initialize(runner, loaded, { defer: true });
+				if (this.#runner !== runner) return null;
+				if (!ready.ok) {
+					this.dispose();
+					throw new Error(ready.error?.description ?? ready.message ?? ready.status);
+				}
+			}
 			this.#loadedRevision = revision;
 			this.#loaded = loaded;
 			this.#worksheetEvents = office?.worksheetEvents;
@@ -163,6 +181,7 @@ export class VbaRunBridge {
 	}
 
 	async reset(): Promise<void> {
+		if (this.#forms.size) return this.dispose();
 		await this.#runner?.reset();
 	}
 
@@ -172,6 +191,8 @@ export class VbaRunBridge {
 
 	dispose(): void {
 		this.#lifetime?.abort();
+		for (const form of this.#forms.values()) form.dispose();
+		this.#forms.clear();
 		this.#runner?.dispose();
 		this.#runner = null;
 		this.#objects = null;
