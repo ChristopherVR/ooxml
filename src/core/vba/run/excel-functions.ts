@@ -2,8 +2,11 @@ import { rangeSize } from '../../xlsx/address';
 import { finite, toNumber } from '../../xlsx/formula/coerce';
 import { aggregate } from '../../xlsx/formula/functions/aggregate';
 import { ErrorSignal, type Scalar } from '../../xlsx/formula/values';
+import { FunctionInputs, scalar } from './excel-functions-args';
+import { conditional } from './excel-functions-if';
+import { index, lookup, type RangeFactory } from './excel-functions-lookup';
 import type { RangeReferences } from './excel-range';
-import { excelInput, excelValue, MAX_RANGE_ITEMS } from './excel-values';
+import { excelValue, MAX_RANGE_ITEMS } from './excel-values';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
 import { officeGetters } from './office';
 import type { VbaWireValue } from './wire';
@@ -25,29 +28,40 @@ const functions = {
 	Mode: 13,
 };
 const params = Array.from({ length: 30 }, (_, i) => `Arg${i + 1}`);
-export const functionMembers = Object.keys(functions).map((name) => ({
+interface WorksheetMethod {
+	name: string;
+	required: number;
+	max: number;
+	run: (args: readonly VbaWireValue[], input: FunctionInputs, range: RangeFactory) => VbaWireValue;
+}
+
+const methods: WorksheetMethod[] = [
+	...Object.entries(functions).map(([name, code]): WorksheetMethod => ({
+		name,
+		required: 1,
+		max: 30,
+		run: (args, input) => ({ t: 'double', v: calculate(code, args, input.refs) }),
+	})),
+	{ name: 'Index', required: 2, max: 4, run: index },
+	...(['Match', 'VLookup', 'HLookup'] as const).map((name): WorksheetMethod => ({
+		name,
+		required: name === 'Match' ? 2 : 3,
+		max: name === 'Match' ? 3 : 4,
+		run: (args, input) => lookup(name, args, input),
+	})),
+	...(['CountIf', 'SumIf', 'CountIfs', 'SumIfs'] as const).map((name): WorksheetMethod => ({
+		name,
+		required: name === 'SumIfs' ? 3 : 2,
+		max: { CountIf: 2, SumIf: 3, CountIfs: 30, SumIfs: 29 }[name],
+		run: (args, input) => conditional(name, args, input),
+	})),
+];
+export const functionMembers = methods.map(({ name, required, max }) => ({
 	name,
 	get: true,
-	required: 1,
-	params,
+	required,
+	params: params.slice(0, max),
 }));
-
-function scalar(value: VbaWireValue): Scalar {
-	switch (value.t) {
-		case 'currency':
-			return Number(value.v) / 10000;
-		case 'longlong':
-			return Number(value.v);
-		case 'decimal':
-			return Number(value.v) / 10 ** value.s;
-		case 'empty':
-		case 'null':
-		case 'missing':
-			return 0;
-		default:
-			return excelInput(value);
-	}
-}
 
 // Direct logicals and numeric text are numbers. In an array or reference they
 // keep their cell types. Count ignores errors and nonnumeric direct text.
@@ -69,12 +83,7 @@ function calculate(code: number, args: readonly VbaWireValue[], refs: RangeRefer
 		remaining -= count;
 		if (remaining < 0) throw new VbaHostError(1004);
 	};
-	// Excel trims trailing Null and omitted arguments. Interior holes act
-	// like zero. A Variant array instead gives Empty a text slot and rejects Null.
-	let end = args.length;
-	while (end && (args[end - 1]!.t === 'null' || args[end - 1]!.t === 'missing')) end--;
-	if (!end) throw new VbaHostError(1004);
-	for (const arg of args.slice(0, end)) {
+	for (const arg of args) {
 		if (arg.t === 'object') {
 			const { sheet, areas } = refs.reference(arg);
 			for (const area of areas) {
@@ -97,16 +106,25 @@ function calculate(code: number, args: readonly VbaWireValue[], refs: RangeRefer
 	return finite(aggregate(code, values));
 }
 
-export function excelFunctions(objects: VbaHostObjects, refs: RangeReferences) {
+export function excelFunctions(
+	objects: VbaHostObjects,
+	refs: RangeReferences,
+	range: RangeFactory,
+) {
 	const getters = (strict: boolean) =>
 		Object.fromEntries(
-			Object.entries(functions).map(
-				([name, code]) =>
+			methods.map(
+				({ name, required, run }) =>
 					[
 						name,
 						(args: readonly VbaWireValue[]): VbaWireValue => {
 							try {
-								return { t: 'double', v: calculate(code, args, refs) };
+								// Excel trims trailing Null and omitted arguments.
+								let end = args.length;
+								while (end && (args[end - 1]!.t === 'null' || args[end - 1]!.t === 'missing'))
+									end--;
+								if (end < required) throw new VbaHostError(1004);
+								return run(args.slice(0, end), new FunctionInputs(refs), range);
 							} catch (error) {
 								if (!(error instanceof ErrorSignal)) throw error;
 								if (strict) throw new VbaHostError(1004);

@@ -4,8 +4,9 @@ product: vba
 date: 2026-12-15
 ---
 
-Excel macros can call `WorksheetFunction.Sum`, `Average` and eleven other functions
-on cells and arrays. They can also respond to worksheet and workbook change events
+Excel macros can use 21 worksheet functions, including `Sum`, `Average`, `Match`,
+`VLookup`, `HLookup`, `SumIfs` and `CountIfs`. Use `Index` on a range to get
+an editable cell, row or column. Macros can respond to worksheet and workbook change events
 from macro edits, range selection and sheet switches. These handlers run before the next VBA statement.
 After you enable macros, typing in the spreadsheet editor, selecting cells and
 switching sheets can also trigger their handlers.

@@ -258,7 +258,11 @@ Numeric collection indexes start at one.
   and return up to 256 areas. Visible-cell and formatting filters remain unsupported.
   `Application` and `WorksheetFunction` support [Sum](https://learn.microsoft.com/en-us/office/vba/api/excel.worksheetfunction.sum),
   `Count`, `CountA`, `Average`, `Min`, `Max`, `Product`, `Median`, `Mode`, `StDev`, `StDevP`, `Var`
-  and `VarP`. Calls accept up to 30 arguments and 4,096 cells and array elements in total.
+  and `VarP`. Use `Match`, `VLookup` and `HLookup` for exact or approximate matches.
+  `Index` on a range returns an editable range. On an array it returns a value
+  or a one-based slice. `CountIf`, `CountIfs`, `SumIf` and `SumIfs` accept range
+  criteria, including text wildcards. Calls accept up to 30 arguments and a total
+  of 4,096 cells, array elements or repeated lookup comparisons.
   For example, if A1 contains `#N/A`, `Application.Sum(Range("A1"))` returns an Error value
   and `WorksheetFunction.Sum(Range("A1"))` raises error 1004.
 - Word range positions are zero-based and cover the main body. Paragraph text includes its

@@ -81,7 +81,6 @@ export function excelVbaHost(input: {
 	return (objects) => {
 		defineExcelClasses(objects);
 		const refs = new RangeReferences(objects, (sheet, name) => namedArea(input, sheet, name));
-		const functions = excelFunctions(objects, refs);
 		const events = excelEvents(
 			objects,
 			input,
@@ -97,6 +96,7 @@ export function excelVbaHost(input: {
 			(sheet): VbaWireObject => tabs.wrap(sheet),
 			events,
 		);
+		const functions = excelFunctions(objects, refs, range);
 		const names = excelNames(objects, input, {
 			application: () => application,
 			workbook: () => workbook,

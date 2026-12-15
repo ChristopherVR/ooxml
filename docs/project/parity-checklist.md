@@ -293,7 +293,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       inside an opaque-origin frame with no network, limits and cancel) support explicit
       per-document consent from the document, Macros dialog or VBA editor. Excel exposes workbook,
       worksheet and range values with bounded scalar and array edits, relative subranges
-      and selected SpecialCells filters. Calc supports used-area cursors and selection.
+      and selected SpecialCells filters. WorksheetFunction supports 13 aggregates,
+      four lookup and reference functions and four conditional counts and sums.
+      Calc supports used-area cursors and selection.
       Word exposes main-body ranges, paragraphs, literal Find and Replace and inline text edits.
       Word and Writer expose simple rectangular tables and cell text. Merged and nested
       tables and some partial-range cell counts remain open.
