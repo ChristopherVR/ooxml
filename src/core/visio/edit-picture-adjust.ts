@@ -27,10 +27,29 @@ export interface VisioPictureCropEdit {
 	shapeId: string;
 	crop: 'square' | 'reset';
 }
-export type VisioPictureEdit = VisioPictureAdjustEdit | VisioPictureCropEdit;
+export interface VisioPictureCompressEdit {
+	type: 'compress-picture';
+	pageId: string;
+	shapeId: string;
+	/** Pixels per physical page inch at the uncropped picture's displayed size. */
+	targetPpi: number;
+}
+export interface VisioPictureBalanceEdit {
+	type: 'auto-balance-picture';
+	pageId: string;
+	shapeId: string;
+}
+export type VisioPictureEdit =
+	| VisioPictureAdjustEdit
+	| VisioPictureCropEdit
+	| VisioPictureCompressEdit
+	| VisioPictureBalanceEdit;
 
 export const isVisioPictureEdit = (edit: { type: string }): edit is VisioPictureEdit =>
-	edit.type === 'set-picture-adjust' || edit.type === 'crop-picture';
+	edit.type === 'set-picture-adjust' ||
+	edit.type === 'crop-picture' ||
+	edit.type === 'compress-picture' ||
+	edit.type === 'auto-balance-picture';
 
 const unit = (value: unknown): number => {
 	if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)
@@ -44,6 +63,18 @@ export function snapshotPictureEdit(edit: VisioPictureEdit): VisioPictureEdit {
 		fail('INVALID_EDIT', 'Invalid edit target.');
 	if (typeof edit.shapeId !== 'string' || !/^[1-9]\d{0,9}$/.test(edit.shapeId))
 		fail('INVALID_EDIT', 'Picture shape IDs require canonical positive unsigned integers.');
+	if (edit.type === 'auto-balance-picture')
+		return { type: edit.type, pageId: edit.pageId, shapeId: edit.shapeId };
+	if (edit.type === 'compress-picture') {
+		if (!Number.isInteger(edit.targetPpi) || edit.targetPpi < 1 || edit.targetPpi > 2400)
+			fail('INVALID_EDIT', 'Picture resolution must be a whole number from 1 to 2400 ppi.');
+		return {
+			type: edit.type,
+			pageId: edit.pageId,
+			shapeId: edit.shapeId,
+			targetPpi: edit.targetPpi,
+		};
+	}
 	if (edit.type === 'crop-picture') {
 		if (edit.crop !== 'square' && edit.crop !== 'reset')
 			fail('INVALID_EDIT', 'Unknown crop command.');
@@ -67,7 +98,7 @@ function findShape(root: Element, shapeId: string): Element | undefined {
 }
 
 /** A picture is a Foreign shape whose ForeignData is an embedded bitmap. */
-function pictureShape(root: Element, shapeId: string): Element {
+export function pictureShape(root: Element, shapeId: string): Element {
 	const shape = findShape(root, shapeId);
 	const data = shape && children(shape, 'ForeignData')[0];
 	if (!shape || attribute(data, 'ForeignType') !== 'Bitmap')
@@ -78,7 +109,7 @@ function pictureShape(root: Element, shapeId: string): Element {
 /** Apply a picture edit to the page root. Returns the pages whose cells changed. */
 export function applyPictureEdit(
 	roots: ReadonlyMap<string, Element>,
-	edit: VisioPictureEdit,
+	edit: VisioPictureAdjustEdit | VisioPictureCropEdit,
 	check: () => void,
 ): readonly string[] {
 	check();

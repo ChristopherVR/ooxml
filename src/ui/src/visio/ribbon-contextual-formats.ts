@@ -3,10 +3,12 @@ import { command, commandRow, group, menu, stack, type CommandSpec } from './rib
 import { sizeFields } from './ribbon-size-fields';
 import type { VisioPictureAction, VisioContainerOptionAction } from './ribbon-action';
 
-const COMPRESSION =
-	'Compressing a picture re-encodes its embedded image, which the editor does not do yet.';
-const AUTO_BALANCE =
-	'Auto Balance needs the picture histogram, which the editor does not compute yet.';
+const RESOLUTIONS: readonly [string, number][] = [
+	['HD (330 ppi)', 330],
+	['Print (220 ppi)', 220],
+	['Web (150 ppi)', 150],
+	['Email (96 ppi)', 96],
+];
 
 const sizePosition = (doc: Document) =>
 	command(doc, {
@@ -18,10 +20,6 @@ const sizePosition = (doc: Document) =>
 	});
 const sizeGroup = (doc: Document, extra: readonly HTMLElement[] = []) =>
 	group(doc, 'Size', [...extra, sizeFields(doc), sizePosition(doc)]);
-
-/** A command shown, disabled, with the reason it is missing. */
-const missing = (doc: Document, id: string, label: string, icon: string, reason: string) =>
-	menu(doc, { id, label, icon, size: 'small', unsupported: reason, items: [] });
 
 /** Brightness and Contrast presets: Visio's -40% to +40%, stored as 0 to 1 around 0.5. */
 const PRESETS: readonly [string, number][] = [
@@ -72,9 +70,7 @@ const containerOption = (
 ): CommandSpec => ({ id, label, action });
 
 /**
- * Picture Format: Adjust (Brightness and Contrast presets, Crop), Picture Styles (Line and
- * Effects, the Home controls built again), Arrange and Size. Compression and Auto Balance stay
- * listed disabled with the reason.
+ * Picture Format: Adjust, Picture Styles (the Home controls), Arrange and Size.
  */
 export function buildPictureFormatPanel(doc: Document, panel: HTMLElement): void {
 	panel.dataset.contextual = '';
@@ -84,10 +80,26 @@ export function buildPictureFormatPanel(doc: Document, panel: HTMLElement): void
 				stack(doc, [
 					adjustMenu(doc, 'brightness', 'Brightness', 'effects'),
 					adjustMenu(doc, 'contrast', 'Contrast', 'effects'),
-					missing(doc, 'picture-auto-balance', 'Auto Balance', 'effects', AUTO_BALANCE),
+					command(doc, {
+						id: 'picture-auto-balance',
+						label: 'Auto Balance',
+						icon: 'effects',
+						size: 'small',
+						action: { type: 'picture-auto-balance' },
+					}),
 				]),
 				stack(doc, [
-					missing(doc, 'picture-compression', 'Compression', 'visioPicture', COMPRESSION),
+					menu(doc, {
+						id: 'picture-compression',
+						label: 'Compression',
+						icon: 'visioPicture',
+						size: 'small',
+						items: RESOLUTIONS.map(([label, targetPpi]): CommandSpec => ({
+							id: `picture-compression-${targetPpi}`,
+							label,
+							action: { type: 'picture-compression', targetPpi },
+						})),
+					}),
 				]),
 			]),
 			shapeStylesGroup(doc, { label: 'Picture Styles', parts: ['line', 'effects'] }),

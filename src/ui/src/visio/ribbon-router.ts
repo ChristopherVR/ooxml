@@ -3,6 +3,7 @@ import type {
 	VisioRibbonAction,
 	CanvasTool,
 	VisioFormattingAction,
+	VisioPictureAction,
 	VisioInsertItem,
 	VisioDataCommand,
 	VisioLayoutAction,
@@ -61,7 +62,7 @@ export interface RibbonTargets {
 	/** Container Format > Margins, Automatic Resize and Lock Container. */
 	containerOptions(action: Extract<VisioRibbonAction, { type: 'container-options' }>): void;
 	/** Picture Format > Brightness, Contrast and Crop of the selected picture. */
-	picture(action: Extract<VisioRibbonAction, { type: 'picture-adjust' | 'picture-crop' }>): void;
+	picture(action: VisioPictureAction): void;
 }
 
 /** Routes a ribbon, status-bar or shortcut action to the controller that owns it. */
@@ -161,6 +162,8 @@ export function routeRibbonAction(targets: RibbonTargets, action: VisioRibbonAct
 		case 'container-options':
 			return targets.containerOptions(action);
 		case 'picture-adjust':
+		case 'picture-auto-balance':
+		case 'picture-compression':
 		case 'picture-crop':
 			return targets.picture(action);
 		case 'sizePosition':

@@ -71,18 +71,19 @@ describe('contextual tab per selection kind', () => {
 });
 
 describe('Picture Format tab', () => {
-	it('lists Adjust commands disabled with a reason and keeps Arrange mirrored', () => {
+	it('offers Auto Balance and four compression resolutions and keeps Arrange mirrored', () => {
 		const ribbon = ribbonWithTabs();
 		const panel = ribbon.querySelector<HTMLElement>('[data-ribbon-tab="picture-format"]')!;
 		expect(
 			[...panel.querySelectorAll('office-ui-ribbon-group')].map((g) => g.getAttribute('label')),
 		).toEqual(['Adjust', 'Picture Styles', 'Arrange', 'Size']);
-		// Brightness, Contrast and Crop are real menus; Auto Balance and Compression stay listed disabled.
-		for (const id of ['picture-auto-balance', 'picture-compression']) {
-			const el = panel.querySelector<HTMLElement>(`[data-menu="${id}"]`)!;
-			expect(el.hasAttribute('disabled'), id).toBe(true);
-			expect(el.title).toContain('not available yet');
-		}
+		expect(panel.querySelector('[command="picture-auto-balance"]')!.hasAttribute('disabled')).toBe(
+			false,
+		);
+		const compression = panel.querySelector('[data-menu="picture-compression"]')!;
+		expect(compression.hasAttribute('disabled')).toBe(false);
+		for (const ppi of [96, 150, 220, 330])
+			expect(compression.querySelector(`[command="picture-compression-${ppi}"]`)).not.toBeNull();
 		const crop = panel.querySelector<HTMLElement>('[data-menu="picture-crop"]')!;
 		expect(crop.hasAttribute('disabled')).toBe(false);
 		expect(panel.querySelector('[command="picture-brightness-0.7"]')).not.toBeNull();
@@ -133,7 +134,15 @@ describe('Container Format tab', () => {
 		routeRibbonAction(targets, { type: 'container-options', locked: 'toggle' });
 		routeRibbonAction(targets, { type: 'picture-crop', crop: 'square' });
 		routeRibbonAction(targets, { type: 'picture-adjust', brightness: 0.7 });
-		expect(seen).toEqual(['options:toggle', 'picture:picture-crop', 'picture:picture-adjust']);
+		routeRibbonAction(targets, { type: 'picture-auto-balance' });
+		routeRibbonAction(targets, { type: 'picture-compression', targetPpi: 96 });
+		expect(seen).toEqual([
+			'options:toggle',
+			'picture:picture-crop',
+			'picture:picture-adjust',
+			'picture:picture-auto-balance',
+			'picture:picture-compression',
+		]);
 	});
 });
 

@@ -365,10 +365,18 @@ export const enCommands: Readonly<Record<string, string>> = {
 	'0%': '0%',
 	'+20%': '+20%',
 	'+40%': '+40%',
-	'Compressing a picture re-encodes its embedded image, which the editor does not do yet.':
-		'Compressing a picture re-encodes its embedded image, which the editor does not do yet.',
-	'Auto Balance needs the picture histogram, which the editor does not compute yet.':
-		'Auto Balance needs the picture histogram, which the editor does not compute yet.',
+	'HD (330 ppi)': 'HD (330 ppi)',
+	'Print (220 ppi)': 'Print (220 ppi)',
+	'Web (150 ppi)': 'Web (150 ppi)',
+	'Email (96 ppi)': 'Email (96 ppi)',
+	'Compressed the picture.': 'Compressed the picture.',
+	'Select an embedded PNG or JPEG picture.': 'Select an embedded PNG or JPEG picture.',
+	'Compression requires a picture used only once.':
+		'Compression requires a picture used only once.',
+	'No automatic adjustment is needed for this picture.':
+		'No automatic adjustment is needed for this picture.',
+	'The picture is already compressed at this resolution.':
+		'The picture is already compressed at this resolution.',
 	'Open a .vsdx file to edit a picture.': 'Open a .vsdx file to edit a picture.',
 	'Select one picture to adjust or crop it.': 'Select one picture to adjust or crop it.',
 	'Adjusted the picture.': 'Adjusted the picture.',

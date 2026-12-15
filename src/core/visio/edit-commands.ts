@@ -143,6 +143,8 @@ export type {
 	VisioPictureEdit,
 	VisioPictureAdjustEdit,
 	VisioPictureCropEdit,
+	VisioPictureCompressEdit,
+	VisioPictureBalanceEdit,
 } from './edit-picture-adjust';
 export type { VisioGuideEdit } from './edit-guide-commands';
 import {

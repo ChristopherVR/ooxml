@@ -365,10 +365,18 @@ export const esCommands: Readonly<Record<string, string>> = {
 	'0%': '0%',
 	'+20%': '+20%',
 	'+40%': '+40%',
-	'Compressing a picture re-encodes its embedded image, which the editor does not do yet.':
-		'Comprimir una imagen vuelve a codificar la imagen incrustada, algo que el editor aún no hace.',
-	'Auto Balance needs the picture histogram, which the editor does not compute yet.':
-		'El equilibrio automático necesita el histograma de la imagen, que el editor aún no calcula.',
+	'HD (330 ppi)': 'HD (330 ppp)',
+	'Print (220 ppi)': 'Impresión (220 ppp)',
+	'Web (150 ppi)': 'Web (150 ppp)',
+	'Email (96 ppi)': 'Correo electrónico (96 ppp)',
+	'Compressed the picture.': 'Imagen comprimida.',
+	'Select an embedded PNG or JPEG picture.': 'Seleccione una imagen PNG o JPEG incrustada.',
+	'Compression requires a picture used only once.':
+		'Solo se pueden comprimir imágenes que se usen una sola vez.',
+	'No automatic adjustment is needed for this picture.':
+		'Esta imagen no necesita un ajuste automático.',
+	'The picture is already compressed at this resolution.':
+		'La imagen ya está comprimida a esta resolución.',
 	'Open a .vsdx file to edit a picture.': 'Abra un archivo .vsdx para editar una imagen.',
 	'Select one picture to adjust or crop it.': 'Seleccione una imagen para ajustarla o recortarla.',
 	'Adjusted the picture.': 'Imagen ajustada.',

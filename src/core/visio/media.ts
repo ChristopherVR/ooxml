@@ -171,7 +171,13 @@ async function prepareImage(
 			cache.tiffPreviewBytes > 32 * 1024 * 1024
 		)
 			throw new RasterImageError('image-limit', 'TIFF previews exceed the PNG byte limit.');
-		return { mimeType: 'image/png', pixelWidth, pixelHeight, bytes: preview };
+		return {
+			mimeType: 'image/png',
+			sourceMimeType: info.mimeType,
+			pixelWidth,
+			pixelHeight,
+			bytes: preview,
+		};
 	}
 	if (info.mimeType === 'image/x-emf')
 		throw new RasterImageError('unsupported-image', 'Expected a bitmap.');

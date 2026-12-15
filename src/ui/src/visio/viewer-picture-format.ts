@@ -16,7 +16,7 @@ export function selectedPicture(
 }
 
 /**
- * Picture Format > Adjust (Brightness, Contrast) and Crop: one core edit per command, on the
+ * Picture Format > Adjust and Crop: one core edit per command, on the
  * selected picture. Core admission decides whether the picture can take it.
  */
 export class ViewerPictureFormat {
@@ -31,10 +31,29 @@ export class ViewerPictureFormat {
 		if (!selectedPicture(state)) return 'Select one picture to adjust or crop it.';
 		return undefined;
 	}
+	private rasterReason(state: ViewerState): string | undefined {
+		const shape = selectedShape(state.document, state.selectedShape, state.pageIndex);
+		const mime = shape?.image?.sourceMimeType ?? shape?.image?.mimeType;
+		if (shape?.oleObject || (mime !== 'image/png' && mime !== 'image/jpeg'))
+			return 'Select an embedded PNG or JPEG picture.';
+		return undefined;
+	}
 	run(action: VisioPictureAction): void {
 		const state = this.controller.state;
 		const target = selectedPicture(state);
 		if (!target || this.reason(state) !== undefined) return;
+		if (action.type === 'picture-auto-balance' || action.type === 'picture-compression') {
+			if (this.rasterReason(state)) return;
+			const compress = action.type === 'picture-compression';
+			const edit: VisioEdit = compress
+				? { type: 'compress-picture', ...target, targetPpi: action.targetPpi }
+				: { type: 'auto-balance-picture', ...target };
+			this.edit(
+				() => this.controller.applyEdits([edit]),
+				compress ? 'Compressed the picture.' : 'Adjusted the picture.',
+			);
+			return;
+		}
 		const edit: VisioEdit =
 			action.type === 'picture-crop'
 				? { type: 'crop-picture', ...target, crop: action.crop }
@@ -54,13 +73,20 @@ export class ViewerPictureFormat {
 	}
 	render(state: ViewerState): void {
 		const reason = this.reason(state);
-		for (const id of ['picture-brightness', 'picture-contrast', 'picture-crop']) {
-			const menu = this.root.querySelector<RibbonCommand>(`[data-menu="${id}"]`);
+		const rasterReason = reason ?? this.rasterReason(state);
+		for (const [selector, disabled] of [
+			['[data-menu="picture-brightness"]', reason],
+			['[data-menu="picture-contrast"]', reason],
+			['[data-menu="picture-crop"]', reason],
+			['[data-menu="picture-compression"]', rasterReason],
+			['[command="picture-auto-balance"]', rasterReason],
+		] as const) {
+			const menu = this.root.querySelector<RibbonCommand>(selector);
 			if (!menu) continue;
-			menu.disabled = reason !== undefined;
-			menu.toggleAttribute('disabled', reason !== undefined);
-			menu.title = reason
-				? `${menu.getAttribute('label') ?? ''}: ${reason}`
+			menu.disabled = disabled !== undefined;
+			menu.toggleAttribute('disabled', disabled !== undefined);
+			menu.title = disabled
+				? `${menu.getAttribute('label') ?? ''}: ${disabled}`
 				: (menu.getAttribute('label') ?? '');
 		}
 	}

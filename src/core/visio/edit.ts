@@ -77,6 +77,7 @@ import { editVsdxSubprocess } from './edit-subprocess';
 import { isVisioDiagramPartEdit } from './edit-diagram-parts-commands';
 import { applyContainerEdit, isVisioContainerEdit } from './edit-container-options';
 import { applyPictureEdit, isVisioPictureEdit } from './edit-picture-adjust';
+import { editPictureRaster } from './edit-picture-raster';
 import { insertVisioCallout, insertVisioContainer } from './edit-diagram-parts';
 import { applySwimlaneEdit, swimlaneDeleteTargets } from './edit-swimlane-ops';
 import { isVisioSwimlaneEdit } from './edit-swimlane-commands';
@@ -138,6 +139,8 @@ export type {
 	VisioChangeShapeTarget,
 	VisioMetadataEdit,
 	VisioPictureInsertEdit,
+	VisioPictureCompressEdit,
+	VisioPictureBalanceEdit,
 	VisioShapeHyperlinkEdit,
 	VisioShapeScreenTipEdit,
 	VisioShapeAltTextEdit,
@@ -662,6 +665,7 @@ async function runTransaction(
 		);
 	}
 	const dirty = new Map<string, Element>();
+	const changedMedia = new Set<string>();
 	const roots = new Map<string, Element>();
 	const geometryCommands = commands.filter(
 		(command): command is VisioGeometryEdit =>
@@ -1005,9 +1009,14 @@ async function runTransaction(
 			dirty.set(pages.get(command.pageId)!, roots.get(command.pageId)!);
 			partChanged = true;
 		} else if (isVisioPictureEdit(command)) {
-			for (const pageId of applyPictureEdit(roots, command, check))
-				dirty.set(pages.get(pageId)!, roots.get(pageId)!);
-			partChanged = true;
+			const edit =
+				command.type === 'compress-picture' || command.type === 'auto-balance-picture'
+					? await editPictureRaster(pkg, parts, pages, roots, command, check)
+					: command;
+			if (typeof edit === 'string') changedMedia.add(edit);
+			else
+				for (const pageId of applyPictureEdit(roots, edit, check))
+					dirty.set(pages.get(pageId)!, roots.get(pageId)!);
 		} else if (isVisioGuideEdit(command)) {
 			applyGuideEdit(
 				roots,
@@ -1132,10 +1141,13 @@ async function runTransaction(
 		if (!mayHave) clock.noDataGraphics = true;
 	}
 	check();
-	if (!dirty.size && original.length > maxOutput)
+	const changedParts = [...dirty.keys(), ...changedMedia];
+	if (!changedParts.length && original.length > maxOutput)
 		fail('LIMIT_EDIT_OUTPUT', 'Saved package exceeds output limit.');
-	const bytes = dirty.size ? await writeEditedPackage(parts, maxOutput, deadline, check) : original;
-	if (dirty.size) {
+	const bytes = changedParts.length
+		? await writeEditedPackage(parts, maxOutput, deadline, check)
+		: original;
+	if (changedParts.length) {
 		check();
 		if (
 			limits.maxXmlDepth <= DEFAULT_XML_LIMITS.maxDepth &&
@@ -1159,7 +1171,7 @@ async function runTransaction(
 	}
 	return {
 		bytes,
-		changedParts: [...dirty.keys()],
+		changedParts,
 		diagnostics: [
 			...formulaDiagnostics,
 			...(pasteChanged

@@ -121,6 +121,8 @@ export {
 	type VisioPasteShapesEdit,
 	type VisioMetadataEdit,
 	type VisioPictureInsertEdit,
+	type VisioPictureCompressEdit,
+	type VisioPictureBalanceEdit,
 	type VisioAssignLayersEdit,
 	type VisioLayerPropertiesEdit,
 	type VisioMasterInstanceEdit,

@@ -108,8 +108,10 @@ export type VisioContainerOptionAction = {
 	resize?: 0 | 1 | 2;
 	locked?: boolean | 'toggle';
 };
-/** Picture Format > Brightness and Contrast presets (0 to 1, 0.5 neutral) and Crop to Square or Reset Crop. */
+/** Picture Format > Adjust and Crop. */
 export type VisioPictureAction =
+	| { type: 'picture-auto-balance' }
+	| { type: 'picture-compression'; targetPpi: number }
 	| { type: 'picture-adjust'; brightness?: number; contrast?: number }
 	| { type: 'picture-crop'; crop: 'square' | 'reset' };
 /** The Cross-Functional Flowchart tab: lanes, separators and the Design and Arrange options. */

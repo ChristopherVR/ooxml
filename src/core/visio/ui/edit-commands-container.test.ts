@@ -11,6 +11,8 @@ describe('snapshotEdits for Container and Picture Format edits', () => {
 			{ type: 'fit-container', ...target },
 			{ type: 'set-picture-adjust', ...target, brightness: 0.7 },
 			{ type: 'crop-picture', ...target, crop: 'square' },
+			{ type: 'compress-picture', ...target, targetPpi: 150 },
+			{ type: 'auto-balance-picture', ...target },
 		];
 		expect(snapshotEdits(edits)).toEqual(edits);
 	});

@@ -370,10 +370,19 @@ export const deCommands: Readonly<Record<string, string>> = {
 	'0%': '0%',
 	'+20%': '+20%',
 	'+40%': '+40%',
-	'Compressing a picture re-encodes its embedded image, which the editor does not do yet.':
-		'Beim Komprimieren eines Bildes wird das eingebettete Bild neu kodiert, was der Editor noch nicht unterstützt.',
-	'Auto Balance needs the picture histogram, which the editor does not compute yet.':
-		'Automatische Balance benötigt das Bildhistogramm, das der Editor noch nicht berechnet.',
+	'HD (330 ppi)': 'HD (330 ppi)',
+	'Print (220 ppi)': 'Druck (220 ppi)',
+	'Web (150 ppi)': 'Web (150 ppi)',
+	'Email (96 ppi)': 'E-Mail (96 ppi)',
+	'Compressed the picture.': 'Bild komprimiert.',
+	'Select an embedded PNG or JPEG picture.':
+		'Wählen Sie ein eingebettetes PNG- oder JPEG-Bild aus.',
+	'Compression requires a picture used only once.':
+		'Nur einmal verwendete Bilder können komprimiert werden.',
+	'No automatic adjustment is needed for this picture.':
+		'Für dieses Bild ist keine automatische Anpassung erforderlich.',
+	'The picture is already compressed at this resolution.':
+		'Das Bild ist bereits mit dieser Auflösung komprimiert.',
 	'Open a .vsdx file to edit a picture.': 'Öffnen Sie eine .vsdx-Datei, um ein Bild zu bearbeiten.',
 	'Select one picture to adjust or crop it.':
 		'Wählen Sie ein Bild aus, um es anzupassen oder zuzuschneiden.',
