@@ -18,7 +18,7 @@ import {
 	type DrawingObject,
 	type ShapeNode,
 } from 'ooxml-core/xlsx';
-import { h, svgNode } from './dom';
+import { h, svgNode, viewOf } from './dom';
 import type { GridView } from './grid-view';
 import { trackPointerGesture } from '../../pointer-gesture';
 import { macroButton, paintDrawingMacro } from './macro-button';
@@ -56,7 +56,8 @@ export function paintShape(
 		svg.removeAttribute('role');
 		svg.removeAttribute('aria-label');
 		// Keep foreground shapes in the hit test when they cover an action.
-		svg.style.pointerEvents = 'visiblePainted';
+		const win = viewOf(svg);
+		if (win && svg instanceof win.SVGElement) svg.style.pointerEvents = 'visiblePainted';
 		for (const slot of svg.querySelectorAll<SVGForeignObjectElement>(
 			'foreignObject[data-drawing-action]',
 		)) {

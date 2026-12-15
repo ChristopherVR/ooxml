@@ -258,6 +258,8 @@ unsupported. See [debugging a run](#debugging-a-run) for snapshot limits.
 In an editable, unshared Excel workbook, Ctrl+click a form button, picture, shape,
 connector or chart and use **View > Assign Macro**. Choose **(None)** to clear it.
 Click an unselected object or use its keyboard button to invoke the assigned procedure.
+Inside a group, each member can have its own assignment. If another shape
+covers it, use the keyboard button to activate the intended member.
 The procedure must belong to the current workbook, and the normal document consent
 policy applies. A drawing with a click hyperlink, an external assignment or a legacy
 control marker is excluded from independent drawing actions.

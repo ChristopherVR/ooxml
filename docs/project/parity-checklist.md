@@ -1159,7 +1159,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       without repair (`excel-shape-effects.xlsx`, `generate-excel-shape-effects.ps1`).
 - [x] **P1** Form buttons, pictures, shapes, connectors and charts including PivotCharts
       can run an assigned local macro with permission in an editable, unshared workbook.
-      Grouped drawing members keep separate actions. PivotChart field buttons still
+      Grouped drawing members keep separate actions and respect overlapping painted
+      shapes during pointer selection. PivotChart field buttons still
       open filters. Excel 16 reopened and saved the edited chart and grouped shape
       and connector assignments with macros disabled. Chromium verified consent,
       selection and keyboard activation across six bindings
