@@ -1,5 +1,5 @@
 import type { ChartSpace, ChartPlotGroup } from '../../chart/model';
-import { categorySource, numberSource } from '../../chart/edit/series-data';
+import { categorySource } from '../../chart/edit/series-data';
 import type { ChartSpaceSeries } from '../../chart/model-series';
 import type { DrawingAnchor, ChartObject, PivotTable, Workbook } from '../model';
 import { pivotGrid, type PivotGrid } from '../pivot/aggregate';
@@ -8,10 +8,16 @@ import {
 	chartUsesPivot,
 	pivotChartButtons,
 	pivotComboIndices,
+	pivotUsesPlotMapping,
 	type PivotChartButton,
 	withoutPivotChartButtons,
 } from '../pivot/chart-binding';
-import { pivotChartSeries } from '../pivot/chart-series';
+import {
+	pivotChartSeries,
+	pivotCategoryLabels,
+	type PivotChartSeries,
+} from '../pivot/chart-series';
+import { refreshPivotPlots, COMBO_ERROR } from './pivot-chart-plots';
 import { chartObjectFromSpace } from '../read/chart';
 import { chartSpaceFromObject } from '../write/chart-space';
 import { addChart } from './charts';
@@ -69,42 +75,6 @@ export function addPivotChart(
 	return addChart(ctx, sheet, { ...frame, chartSpace: chartSpaceWithPivotButtons(space, true) });
 }
 
-const COMBO_ERROR = 'This PivotChart cannot match the updated series to its plot groups.';
-
-/** A new or missing series needs a decision about which plot owns it. Refuse
- * the whole edit before it touches the report, even when other charts fit. */
-function refreshCombo(space: ChartSpace, data: ChartObject['series']): ChartPlotGroup[] {
-	const indices = pivotComboIndices(space);
-	if (!indices || indices.size !== data.length) throw new Error(COMBO_ERROR);
-	const byIndex = new Map<number, ChartObject['series'][number]>();
-	for (const entry of data) {
-		const index = entry.name && indices.get(entry.name);
-		if (typeof index !== 'number' || byIndex.has(index)) throw new Error(COMBO_ERROR);
-		byIndex.set(index, entry);
-	}
-	return space.plotArea.groups.map((group) => ({
-		...group,
-		series: group.series.map((series) => {
-			const entry = byIndex.get(series.index!)!;
-			const next = {
-				...series,
-				categories: categorySource(entry.categories, undefined, entry.categoriesRef),
-				values: numberSource(
-					entry.values,
-					entry.valuesRef ? series.values : undefined,
-					entry.valuesRef,
-				),
-			};
-			if (series.tx?.reference && entry.name && entry.nameRef)
-				next.tx = {
-					text: entry.name,
-					reference: categorySource([entry.name], undefined, entry.nameRef),
-				};
-			return next;
-		}),
-	}));
-}
-
 /** Computes updates before the pivot and its drawings enter the same undo step. */
 export function pivotChartUpdates(
 	workbook: Workbook,
@@ -115,44 +85,38 @@ export function pivotChartUpdates(
 ): Map<number, Map<ChartObject, ChartObject>> {
 	const updates = new Map<number, Map<ChartObject, ChartObject>>();
 	let data: ChartObject['series'] | undefined;
-	let comboData: ChartObject['series'] | undefined;
+	let comboData: PivotChartSeries[] | undefined;
 	workbook.sheets.forEach((sheet, index) => {
 		for (const drawing of sheet.drawings) {
 			if (drawing.kind !== 'chart' || !chartUsesPivot(drawing, sheetName, previousName)) continue;
 			const space = drawing.chartSpace;
 			const group = space?.plotArea.groups[0];
 			if (!space || !group) continue;
-			const combo = space.plotArea.groups.length > 1;
+			const combo = pivotUsesPlotMapping(space);
 			if (drawing.editBlocked) {
 				if (combo || previousName !== pivot.name) throw new Error(drawing.editBlocked);
 				continue;
 			}
-			let groups: ChartPlotGroup[];
+			let next: ChartSpace;
 			if (combo) {
 				comboData ??= pivotChartSeries(pivot, grid, sheetName, true);
-				groups = refreshCombo(space, comboData);
+				next = refreshPivotPlots(space, comboData);
 			} else {
 				data ??= pivotChartSeries(pivot, grid, sheetName);
 				const fresh =
 					chartSpaceFromObject({ ...drawing, series: data }).plotArea.groups[0]?.series ?? [];
-				groups = [{ ...group, series: withNewData(group, fresh, drawing) }];
+				const groups = [{ ...group, series: withNewData(group, fresh, drawing) }];
+				next = { ...space, plotArea: { ...space.plotArea, groups } };
+				if (fresh.length !== group.series.length) next.pivotFormatsXml = pivotFormats(fresh);
 			}
-			let next: ChartSpace = {
-				...space,
-				...(space.pivotSource && previousName !== pivot.name
-					? {
-							pivotSource: {
-								...space.pivotSource,
-								name:
-									space.pivotSource.name.slice(0, space.pivotSource.name.lastIndexOf('!') + 1) +
-									pivot.name,
-							},
-						}
-					: {}),
-				plotArea: { ...space.plotArea, groups },
-			};
-			if ((!combo && groups[0]!.series.length !== group.series.length) || !space.pivotFormatsXml)
-				next = { ...next, pivotFormatsXml: pivotFormats(groups.flatMap((plot) => plot.series)) };
+			if (space.pivotSource && previousName !== pivot.name)
+				next.pivotSource = {
+					...space.pivotSource,
+					name:
+						space.pivotSource.name.slice(0, space.pivotSource.name.lastIndexOf('!') + 1) +
+						pivot.name,
+				};
+			next.pivotFormatsXml ??= pivotFormats(next.plotArea.groups.flatMap((plot) => plot.series));
 			let entries = updates.get(index);
 			if (!entries) updates.set(index, (entries = new Map()));
 			entries.set(drawing, chartObjectFromSpace(next, drawing));
@@ -197,6 +161,14 @@ function detachCombo(space: ChartSpace): void {
 	if (!pivotComboIndices(space)) throw new Error(COMBO_ERROR);
 	for (const plot of space.plotArea.groups) {
 		for (const series of plot.series) {
+			if (series.categories?.levels) {
+				const count = series.categories.levelPointCount ?? series.values?.cache?.pointCount;
+				if (count === undefined || count < 0 || !Number.isSafeInteger(count))
+					throw new Error(COMBO_ERROR);
+				const labels = pivotCategoryLabels(series.categories, count);
+				if (labels.length !== count) throw new Error(COMBO_ERROR);
+				series.categories = categorySource(labels, undefined);
+			}
 			if (series.tx?.reference) {
 				const value = series.tx.text ?? series.tx.value!;
 				series.tx = { value, text: value };
@@ -234,7 +206,7 @@ export function detachPivotCharts(
 			delete next.pivotFormatsXml;
 			withoutPivotChartButtons(next);
 			const group = next.plotArea.groups[0];
-			if (group && next.plotArea.groups.length === 1) {
+			if (group && !pivotUsesPlotMapping(next)) {
 				const data = chart.series.map(
 					({ nameRef: _name, categoriesRef: _category, valuesRef: _value, ...series }) => series,
 				);

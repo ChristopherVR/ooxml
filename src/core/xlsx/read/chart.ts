@@ -12,6 +12,9 @@ import { chartIssuesLostOnWrite } from '../../chart/keep-source';
 import type { ChartSpace } from '../../chart/model';
 import type { ChartPointBudget } from '../../chart/point-limit';
 import { chartSummaryFromSpace } from '../../chart/render/summary-from-space';
+import { chartCachePointCount } from '../../chart/data-cache';
+import { categorySource } from '../../chart/edit/series-data';
+import { pivotCategoryLabels } from '../pivot/chart-series';
 import type { DrawingColor } from '../../drawingml/types';
 
 /** DrawingML scheme colour names to SpreadsheetML theme indices. */
@@ -64,6 +67,26 @@ export type ChartObjectFrame = Pick<ChartObject, 'anchor'> &
 		>
 	>;
 
+/** The preview has one label row. Flatten just the summary input so even
+ * when an overlay is omitted the preview shows the right series' labels.
+ * Keep the authored multi-level cache on the chart object for save. */
+function pivotPreview(space: ChartSpace): ChartSpace {
+	const groups = space.plotArea.groups.map((group) => ({
+		...group,
+		series: group.series.map((series) => {
+			if (!series.categories?.levels) return series;
+			const count = chartCachePointCount(series.values?.cache);
+			const labels = pivotCategoryLabels(series.categories, count);
+			if (!labels.length) return series;
+			return {
+				...series,
+				categories: categorySource(labels, undefined, series.categories.formula),
+			};
+		}),
+	}));
+	return { ...space, plotArea: { ...space.plotArea, groups } };
+}
+
 /**
  * The chart object showing `space`: the painter's summary, SpreadsheetML series colours and the
  * direct formatting, read from `root` (the part as written, `writeChartSpace(space)` when absent),
@@ -74,7 +97,7 @@ export function chartObjectFromSpace(
 	frame: ChartObjectFrame,
 	root?: XmlElement,
 ): ChartObject {
-	const summary = chartSummaryFromSpace(space);
+	const summary = chartSummaryFromSpace(space.pivotSource ? pivotPreview(space) : space);
 	const series = summary.series.map((source): ChartSeries => {
 		const color = legacyColor(source.drawingColor);
 		return color ? { ...source, color } : source;

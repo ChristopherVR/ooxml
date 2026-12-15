@@ -2,40 +2,11 @@ import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { createEditSession } from '../edit/session';
 import { loadXlsx } from '../read';
-import { chartObjectFromSpace } from '../read/chart';
 import { saveXlsx } from '../write';
-import { chartSpaceFromObject } from '../write/chart-space';
 import { pivotGrid } from './aggregate';
 import { pivotChartTable } from './chart-binding';
 import { pivotChartSeries } from './chart-series';
-import { anchor, chartOf, setup } from './chart-test-support';
-
-// Excel 16 writes the column group first even when the line is series zero.
-async function combo(kind: 'line' | 'area' = 'line') {
-	const { book, name } = setup();
-	const chart = chartOf(book);
-	const [chairs, pens] = chart.series;
-	const { plotArea } = chartSpaceFromObject({
-		...chart,
-		series: [pens!],
-		extraGroups: [
-			{
-				chartType: kind,
-				secondary: true,
-				series: [{ ...chairs!, nameRef: "'Pivot Report'!$C$5:$C$6" }],
-			},
-		],
-	});
-	const [column, overlay] = plotArea.groups;
-	const bar = column!.series[0]!;
-	const line = overlay!.series[0]!;
-	bar.index = bar.order = 1;
-	line.index = line.order = 0;
-	line.values!.cache!.formatCode = '0.00';
-	book.sheets[2]!.drawings[0] = chartObjectFromSpace({ ...chart.chartSpace!, plotArea }, chart);
-	const loaded = await loadXlsx(await saveXlsx(book));
-	return { book: loaded, edit: createEditSession(loaded), name };
-}
+import { anchor, chartOf, combo, setup } from './chart-test-support';
 
 it.each(['line', 'area'] as const)(
 	'refreshes column + %s series by name across sheets and a report move',
@@ -124,46 +95,170 @@ it('does not produce a partial series match at the series or point limit', () =>
 	expect(pivotChartSeries(pivot, { ...grid, rowEntries: rows }, 'Pivot Report', true)).toEqual([]);
 });
 
-it('refuses a new series instead of assigning it to the first plot', async () => {
+it('resets a changed series count to the first plot, as Excel 16 does, and removes orphan axes', async () => {
 	const { book, edit, name } = await combo();
 	edit.setCellInput(0, 3, 1, 'Desks');
-	const before = structuredClone(book.sheets);
-	expect(() => edit.refreshPivotTable(1, name)).toThrow(/cannot match/);
-	expect(book.sheets).toEqual(before);
+	const original = chartOf(book).chartSpace!;
+	original.pivotFormatsXml =
+		'<c:pivotFmts><c:pivotFmt><c:idx val="1"/><c:spPr><a:noFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></c:spPr></c:pivotFmt></c:pivotFmts>';
+	const axes = original.plotArea.groups[0]!.axisIds;
+	edit.refreshPivotTable(1, name);
+	expect(chartOf(book).extraGroups).toBeUndefined();
+	const reopened = await loadXlsx(await saveXlsx(book));
+	const chart = chartOf(reopened);
+	expect(chart.chartType).toBe('column');
+	expect(chart.chartSpace!.plotArea.axes.map((axis) => axis.id)).toEqual(axes);
+	expect(chart.series.map((entry) => [entry.name, entry.values])).toEqual([
+		['Chairs', [null, 15]],
+		['Desks', [4, null]],
+		['Pens', [20, null]],
+	]);
+	expect(chart.chartSpace!.pivotFormatsXml?.match(/<c:pivotFmt>/g)).toHaveLength(3);
+	expect(chart.chartSpace!.pivotFormatsXml).toContain('<c:idx val="2"/><c:spPr><a:noFill');
+	expect(edit.undo()).toBe(true);
+	expect(chartOf(book).chartSpace).toEqual(original);
 });
 
-it('refuses a membership change before touching either the table or any linked chart', async () => {
+it('updates the report and every linked chart together when an item filter removes a series', async () => {
 	const { book, edit, name } = await combo();
 	edit.addPivotChart(0, 1, name, anchor);
 	const before = structuredClone(book.sheets);
-	expect(() =>
-		edit.updatePivotTable(1, name, {
-			itemFilters: [{ field: 'Product', hidden: ['Chairs'] }],
-		}),
-	).toThrow(/cannot match/);
-	expect(book.sheets).toEqual(before);
+	edit.updatePivotTable(1, name, {
+		itemFilters: [{ field: 'Product', hidden: ['Chairs'] }],
+	});
+	const reopened = await loadXlsx(await saveXlsx(book));
+	for (const chart of [chartOf(reopened), reopened.sheets[0]!.drawings[0]]) {
+		expect(chart).toMatchObject({
+			chartType: 'column',
+			series: [{ name: 'Pens', categories: ['North'], values: [20] }],
+		});
+		expect(chart).not.toHaveProperty('extraGroups');
+	}
 	edit.undo();
-	expect(book.sheets[0]!.drawings).toHaveLength(0);
+	expect(book.sheets).toEqual(before);
 });
+
+it('retains a renamed series on its own axis even when the new caption sorts first', async () => {
+	const { book, edit, name } = await combo();
+	edit.setCellInput(0, 1, 1, 'Apples');
+	edit.refreshPivotTable(1, name);
+	const chart = chartOf(await loadXlsx(await saveXlsx(book)));
+	expect(chart.series[0]).toMatchObject({
+		name: 'Apples',
+		values: [20, null],
+		valuesRef: "'Pivot Report'!$C$7:$C$8",
+	});
+	expect(chart.extraGroups?.[0]).toMatchObject({
+		secondary: true,
+		series: [{ name: 'Chairs', values: [4, 15] }],
+	});
+});
+
+it('matches a complete replacement in global index order across plot groups', async () => {
+	const { book, edit, name } = await combo();
+	edit.setCellInput(0, 1, 1, 'Apples');
+	for (const row of [2, 3]) edit.setCellInput(0, row, 1, 'Zebra');
+	edit.refreshPivotTable(1, name);
+	const chart = chartOf(await loadXlsx(await saveXlsx(book)));
+	expect(chart.series[0]).toMatchObject({ name: 'Zebra', values: [4, 15] });
+	expect(chart.extraGroups?.[0]?.series[0]).toMatchObject({ name: 'Apples', values: [20, null] });
+});
+
+it.each(['bar', 'pie', 'ofPie', 'doughnut', 'radar'] as const)(
+	'refreshes an imported %s plot without converting its type',
+	async (kind) => {
+		const { book, name } = await combo();
+		const group = chartOf(book).chartSpace!.plotArea.groups[1]!;
+		group.kind = kind;
+		group.element = kind + 'Chart';
+		delete group.grouping;
+		if (kind === 'bar') group.barDirection = 'bar';
+		if (kind === 'pie' || kind === 'doughnut' || kind === 'ofPie') group.axisIds = [];
+		if (kind === 'ofPie') group.ofPieType = 'bar';
+		if (kind === 'radar') group.radarStyle = 'marker';
+		const imported = await loadXlsx(await saveXlsx(book));
+		expect(pivotChartTable(imported, chartOf(imported))?.canEditFields).toBe(true);
+		const session = createEditSession(imported);
+		session.setCellInput(0, 2, 2, '88');
+		session.refreshPivotTable(1, name);
+		const overlay = chartOf(await loadXlsx(await saveXlsx(imported))).chartSpace!.plotArea
+			.groups[1]!;
+		expect(overlay.kind).toBe(kind);
+		if (kind === 'ofPie') expect(overlay.ofPieType).toBe('bar');
+		expect(overlay.series[0]!.values?.cache?.points.map((point) => point.value)).toEqual([
+			'4',
+			'88',
+		]);
+	},
+);
+
+it.each(['compact', 'tabular'] as const)(
+	'writes sparse inner-to-outer categories for %s row fields and refreshes them',
+	async (layout) => {
+		const { book, edit, name } = await combo();
+		edit.setCellInput(0, 3, 3, '2026');
+		edit.refreshPivotTable(1, name, { pageFilter: null, secondRowField: 'Year', layout });
+		const reopened = await loadXlsx(await saveXlsx(book));
+		const chart = chartOf(reopened);
+		expect(pivotChartTable(reopened, chart)?.canEditFields).toBe(true);
+		expect(chart.series[0]?.categories).toEqual(['North / 2025', 'North / 2026', 'South / 2026']);
+		for (const group of chart.chartSpace!.plotArea.groups) {
+			const categories = group.series[0]!.categories!;
+			expect(categories).toMatchObject({
+				kind: 'multiLvlStrRef',
+				levelPointCount: 3,
+				levels: [
+					{
+						points: [
+							{ index: 0, value: '2025' },
+							{ index: 1, value: '2026' },
+							{ index: 2, value: '2026' },
+						],
+					},
+					{
+						points: [
+							{ index: 0, value: 'North' },
+							{ index: 2, value: 'South' },
+						],
+					},
+				],
+			});
+			expect(categories.formula).toContain(layout === 'compact' ? '$B$5:$B$' : '$B$5:$C$');
+		}
+		const session = createEditSession(reopened);
+		session.updatePivotTable(1, name, { itemFilters: [{ field: 'Region', hidden: ['South'] }] });
+		expect(chartOf(reopened).extraGroups?.[0]?.series[0]?.values).toEqual([null, 4]);
+		session.deletePivotTable(1, name);
+		const detached = chartOf(await loadXlsx(await saveXlsx(reopened)));
+		expect(detached.extraGroups?.[0]?.series[0]?.categories).toEqual([
+			'North / 2025',
+			'North / 2026',
+		]);
+		expect(detached.extraGroups?.[0]?.series[0]?.categoriesRef).toBeUndefined();
+	},
+);
 
 it.each([
 	'duplicate caption',
 	'duplicate index',
-	'multilevel category',
+	'incomplete multilevel category',
 	'unsupported group',
 ] as const)('leaves a combination with a %s intact', async (problem) => {
 	const { book, edit, name } = await combo();
+	edit.addPivotChart(0, 1, name, anchor);
 	const chart = chartOf(book);
 	const [column, overlay] = chart.chartSpace!.plotArea.groups;
 	if (problem === 'duplicate caption') overlay!.series[0]!.tx = { value: 'Pens' };
 	if (problem === 'duplicate index') overlay!.series[0]!.index = column!.series[0]!.index!;
-	if (problem === 'multilevel category')
+	if (problem === 'incomplete multilevel category')
 		overlay!.series[0]!.categories = { kind: 'multiLvlStrRef' };
 	if (problem === 'unsupported group') overlay!.is3D = true;
+	const before = structuredClone(book.sheets);
 	expect(pivotChartTable(book, chart)?.canEditFields).toBe(false);
 	expect(() => edit.refreshPivotTable(1, name)).toThrow(/cannot match/);
 	expect(() => edit.updatePivotTable(1, name, { name: 'Rename' })).toThrow(/cannot match/);
 	expect(pivotChartTable(book, chart)?.pivot.name).toBe(name);
+	expect(book.sheets).toEqual(before);
 });
 
 it('detaches the cached data in every plot when deleting the PivotTable', async () => {

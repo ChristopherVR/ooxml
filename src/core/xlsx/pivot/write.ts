@@ -8,7 +8,7 @@ import { PackageWriter, RelationshipSet } from '../write/package-writer';
 import { relativeTarget } from '../write/drawing';
 import { pivotCacheData, pivotCacheDefinitionXml, pivotCacheRecordsXml } from './cache-xml';
 import { pivotTableXml } from './table-xml';
-import { pivotChartTable, pivotComboIndices } from './chart-binding';
+import { pivotChartTable, pivotComboIndices, pivotUsesPlotMapping } from './chart-binding';
 import type { PivotChartFormats } from './chart-formats';
 import { addCacheSiblings, slicerIdentityDropped } from './write-sharing';
 
@@ -41,10 +41,9 @@ export class PivotWritePlan {
 				const binding = pivotChartTable(workbook, drawing);
 				if (!binding) continue;
 				if (drawing.partName && (!binding.pivot.dirty || drawing.editBlocked)) continue;
-				const formats =
-					drawing.chartSpace.plotArea.groups.length === 1
-						? drawing.series.length
-						: pivotComboIndices(drawing.chartSpace);
+				const formats = pivotUsesPlotMapping(drawing.chartSpace)
+					? pivotComboIndices(drawing.chartSpace)
+					: drawing.series.length;
 				if (formats === undefined) continue;
 				let entries = chartFormats.get(binding.pivot);
 				if (!entries) chartFormats.set(binding.pivot, (entries = new Map()));

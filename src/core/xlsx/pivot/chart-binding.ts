@@ -39,6 +39,15 @@ export function chartUsesPivot(chart: ChartObject, sheetName: string, pivotName:
 	return source?.sheet === sheetName && source.pivot === pivotName;
 }
 
+/** A multi-level plot keeps its own series order even after Excel has
+ * combined all the plots into one on a previous refresh. */
+export function pivotUsesPlotMapping(space: ChartSpace): boolean {
+	const groups = space.plotArea.groups;
+	return (
+		groups.length > 1 || !!groups[0]?.series.some((s) => s.categories?.kind === 'multiLvlStrRef')
+	);
+}
+
 /** The plot group order need not follow the PivotTable columns. A combination
  * chart needs a unique caption and a unique global format index per series. */
 export function pivotComboIndices(space: ChartSpace): Map<string, number> | undefined {
@@ -48,11 +57,7 @@ export function pivotComboIndices(space: ChartSpace): Map<string, number> | unde
 		if (
 			!group.series.length ||
 			group.is3D ||
-			!(
-				group.kind === 'line' ||
-				group.kind === 'area' ||
-				(group.kind === 'bar' && group.barDirection !== 'bar')
-			)
+			!['line', 'area', 'bar', 'pie', 'ofPie', 'doughnut', 'radar'].includes(group.kind)
 		)
 			return undefined;
 		for (const series of group.series) {
@@ -66,8 +71,8 @@ export function pivotComboIndices(space: ChartSpace): Map<string, number> | unde
 				index < 0 ||
 				seen.has(index) ||
 				!series.values?.cache ||
-				series.categories?.kind === 'multiLvlStrRef' ||
-				series.categories?.levels ||
+				(series.categories?.kind === 'multiLvlStrRef' &&
+					(!series.categories.formula || !series.categories.levels?.length)) ||
 				series.xValues ||
 				series.yValues ||
 				series.bubbleSizes
@@ -97,7 +102,9 @@ export function pivotChartTable(
 	const pivot = workbook.sheets[sheet]?.pivotTables?.find((entry) => entry.name === source.pivot);
 	if (!pivot) return undefined;
 	const canEditFields =
-		!chart.editBlocked && (space.plotArea.groups.length === 1 || !!pivotComboIndices(space));
+		!chart.editBlocked &&
+		!!space.plotArea.groups.length &&
+		(!pivotUsesPlotMapping(space) || !!pivotComboIndices(space));
 	return { sheet, pivot, canEditFields };
 }
 

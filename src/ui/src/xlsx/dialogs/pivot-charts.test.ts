@@ -194,10 +194,12 @@ it('opens an axis filter for a combination chart only when the series are identi
 			axisIds: first.axisIds,
 			series: [overlay],
 		});
-		const paint = () => {
+		const paint = (field = 'Axis field: Category') => {
 			const node = document.createElement('div');
-			paintPivotChartButtons(view, node, chart);
-			return node.querySelector<HTMLButtonElement>('[aria-label="Axis field: Category"]')!;
+			const current = session.workbook.sheets[0]!.drawings[index];
+			if (current?.kind !== 'chart') throw new Error('Missing PivotChart');
+			paintPivotChartButtons(view, node, current);
+			return node.querySelector<HTMLButtonElement>(`[aria-label="${field}"]`)!;
 		};
 		const indexOfOverlay = overlay.index!;
 		overlay.index = first.series[0]!.index!;
@@ -219,6 +221,20 @@ it('opens an axis filter for a combination chart only when the series are identi
 				extraGroups: [{ chartType: 'line', series: [{ values: [30] }] }],
 			});
 		});
+		paint('Legend field: Region').click();
+		const legend = await vi.waitFor(() => dialogEl(ctx, 'pivot-field-filter'));
+		const west = [...legend.querySelectorAll('label')].find(
+			(label) => label.textContent === 'West',
+		);
+		west!.querySelector('input')!.click();
+		clickButton(legend, 'OK');
+		await vi.waitFor(() => {
+			const edited = session.workbook.sheets[0]!.drawings[index];
+			expect(edited).not.toHaveProperty('extraGroups');
+			expect(edited).toMatchObject({ series: [{ name: 'East', values: [10] }] });
+		});
+		session.undo();
+		expect(session.workbook.sheets[0]!.drawings[index]).toHaveProperty('extraGroups');
 	} finally {
 		view.destroy();
 		stop();

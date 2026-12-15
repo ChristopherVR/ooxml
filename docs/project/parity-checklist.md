@@ -177,9 +177,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       indices over a supported worksheet PivotTable. Excel 16 reopened and refreshed an
       edited column and line chart. See `src/core/xlsx/pivot/pivot-chart-combo.test.ts`
       and `src/ui/src/xlsx/dialogs/pivot-charts.test.ts`.
-- [ ] **P1** PivotChart combinations still need support for changes to the set of series,
-      ambiguous names or indices, multilevel categories, other plot types and unsupported
-      PivotTable sources (`src/core/xlsx/edit/pivot-charts.ts`).
+- [x] **P1** PivotChart combinations refresh renamed series and multilevel categories.
+      Adding or removing series resets the chart to the first plot type when the count
+      changes, as in Excel. Excel 16 reopened and refreshed 15 edited workbooks, including
+      column, line, area, horizontal bar, radar, pie, pie of pie, bar of pie and doughnut
+      plots. See `src/core/xlsx/pivot/pivot-chart-combo.test.ts` and
+      `src/ui/src/xlsx/dialogs/pivot-charts.test.ts`.
+- [ ] **P1** PivotChart edits still require unique captions and series indices, complete
+      caches, supported worksheet PivotTables and supported 2-D combinations. The worksheet
+      joins category levels into one label and does not reproduce combinations with
+      horizontal bars, radar, pie or doughnut plots faithfully
+      (`src/core/xlsx/pivot/chart-binding.ts`, `src/core/chart/render/summary-from-space.ts`).
 - [x] **P1** Chart Design: Word and Excel now have Add Chart Element (Title, Legend, Data Labels),
       Switch Row/Column (`switchChartRowColumn` in `src/core/chart/edit/data-sheet.ts`,
       `switchXlsxChartRowColumnPatch` in `src/core/xlsx/edit/chart-design.ts`) and Select Data

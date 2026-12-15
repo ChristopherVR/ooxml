@@ -317,14 +317,18 @@ Excel options, interactions or visual details in that area are implemented.
     just the report filter, axis, legend or value buttons. Value buttons include calculated
     measures. Excel 16 reopened five edited workbooks with the expected field button settings,
     including a chart originally saved with every role hidden. Field buttons open PivotTable
-    controls. For supported worksheet PivotTables, refresh updates charts with one plot
-    group and 2-D combinations of column, line and area plots. Combination charts keep
-    each series on its original axis and plot when the names still match and the series
-    indices are unique. Excel 16 reopened and refreshed a column and line PivotChart
-    after the report moved and a filter changed. Deleting the report left both plots
-    and their filtered values intact in Excel. Edits that add, remove or rename a series
-    in a combination chart are refused, as are ambiguous matches, multilevel categories,
-    unsupported plot types and refreshes exceeding 128 series or 50,000 cached points.
+    controls. For supported worksheet PivotTables, refresh updates single plots and 2-D
+    combinations of column, horizontal bar, line, area, radar, pie (including pie of pie
+    and bar of pie) and doughnut plots. With the same number of series, refresh matches
+    captions first, then maps renamed series in global index order to keep each plot and
+    axis. As in Excel, a change in series count resets the chart to the first plot type.
+    Excel 16 reopened and refreshed 15 edited workbooks covering series changes, plot
+    types and multilevel row fields. The worksheet joins category levels into one label
+    and may omit or reorient overlays outside column, line and area combinations. The
+    workbook keeps the separate levels and plot types. Deleting the PivotTable keeps
+    cached values and converts multilevel categories to joined labels. Combinations
+    with ambiguous captions or indices, missing required caches, unsupported plot types
+    or more than 128 series or 50,000 data points still refuse refresh.
     Recommended PivotTables previews at most four sampled reports, including year and month
     grouping for date columns. Page Layout offers fit width and height, percentage
     scaling, Print Titles, and local worksheet background pictures. Arrange offers drawing

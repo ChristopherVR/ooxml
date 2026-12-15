@@ -1,3 +1,7 @@
+import { loadXlsx } from '../read';
+import { saveXlsx } from '../write';
+import { chartSpaceFromObject } from '../write/chart-space';
+import { chartObjectFromSpace } from '../read/chart';
 import { parseRange } from '../address';
 import { createEditSession } from '../edit/session';
 import type { PivotLayout, Workbook } from '../model';
@@ -41,4 +45,31 @@ export function setup(table = false, layout: PivotLayout = 'tabular') {
 	);
 	edit.addPivotChart(2, 1, name, anchor);
 	return { book, edit, name, source };
+}
+
+// Excel 16 writes the column group first even when the line is series zero.
+export async function combo(kind: 'line' | 'area' = 'line') {
+	const { book, name } = setup();
+	const chart = chartOf(book);
+	const [chairs, pens] = chart.series;
+	const { plotArea } = chartSpaceFromObject({
+		...chart,
+		series: [pens!],
+		extraGroups: [
+			{
+				chartType: kind,
+				secondary: true,
+				series: [{ ...chairs!, nameRef: "'Pivot Report'!$C$5:$C$6" }],
+			},
+		],
+	});
+	const [column, overlay] = plotArea.groups;
+	const bar = column!.series[0]!;
+	const line = overlay!.series[0]!;
+	bar.index = bar.order = 1;
+	line.index = line.order = 0;
+	line.values!.cache!.formatCode = '0.00';
+	book.sheets[2]!.drawings[0] = chartObjectFromSpace({ ...chart.chartSpace!, plotArea }, chart);
+	const loaded = await loadXlsx(await saveXlsx(book));
+	return { book: loaded, edit: createEditSession(loaded), name };
 }
