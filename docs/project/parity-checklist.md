@@ -1149,17 +1149,21 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       drawing anchor, the sheet `controlPr` anchor and the VML `x:Anchor`
       (`xlsx/write/form-control-anchor.ts`). Checked against Excel 16 renders and reopened in Excel
       without repair (`excel-shape-effects.xlsx`, `generate-excel-shape-effects.ps1`).
-- [ ] **P1** Form buttons, pictures, individual shapes, connectors and ordinary charts can run
-      an assigned local macro with permission in an editable, unshared workbook. External
-      assignments and ActiveX events remain unavailable.
+- [x] **P1** Form buttons, pictures, shapes, connectors and charts including PivotCharts
+      can run an assigned local macro with permission in an editable, unshared workbook.
+      Grouped drawing members keep separate actions. PivotChart field buttons still
+      open filters. Excel 16 reopened and saved the edited chart and grouped shape
+      and connector assignments with macros disabled. Chromium verified consent,
+      selection and keyboard activation across six bindings
+      (`e2e/xlsx/drawing-actions.spec.ts`, `src/core/xlsx/edit/drawing-macros.test.ts`).
       The Excel writer now patches imported chart frames to keep assigned macros, hyperlinks
       and locks, and carries unmodelled drawing siblings through edits. Local module-qualified
       assignments follow a VBA editor rename on buttons and supported DrawingML frames,
-      including grouped members and worksheet history. Native round trips and activation
-      inside groups or on PivotCharts remain open.
-      Shapes draw no 3-D bevel, extrusion or
-      rotation. Pictures still draw only their drop shadow of these effects. PDF export applies no
-      blur or soft-edge filter and leaves out reflections (it says so in its notes).
+      including grouped members and worksheet history.
+- [ ] **P1** External assignments, ActiveX events and actions assigned to the group itself
+      remain unavailable. To change an individual member's assignment, ungroup it first.
+- [ ] **P1** Shapes draw no 3-D bevel, extrusion or rotation. PDF export applies no blur or
+      soft-edge filter and leaves out reflections (it says so in its notes).
 - [x] **P1** Page Layout view and Page Break Preview copy, cut, paste and undo through the same
       clipboard as Normal view (selection, marching ants, Escape), and each view keeps its own zoom
       (`zoomScaleNormal`, `zoomScalePageLayoutView`, `zoomScaleSheetLayoutView`, with Excel's

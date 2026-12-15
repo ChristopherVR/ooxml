@@ -1,4 +1,9 @@
-import { drawingMacro, type DrawingObject } from 'ooxml-core/xlsx';
+import {
+	drawingMacro,
+	groupDrawingMacros,
+	type DrawingObject,
+	type ShapeNode,
+} from 'ooxml-core/xlsx';
 import { h } from './dom';
 import type { GridView } from './grid-view';
 
@@ -10,6 +15,7 @@ export function macroButton(
 	drawing: DrawingObject,
 	name: string | null,
 	label: string,
+	member?: ShapeNode,
 ) {
 	const workbook = view.workbook();
 	const sheet = view.sheet();
@@ -32,7 +38,8 @@ export function macroButton(
 			view.ctx.collaborationActive?.() ||
 			view.ctx.host.hasAttribute('disable-macros') ||
 			sheet.drawings[Number(node.dataset.index)] !== drawing ||
-			(name !== null && name !== drawingMacro(drawing))
+			(name !== null &&
+				name !== (member ? groupDrawingMacros(drawing).get(member) : drawingMacro(drawing)))
 		)
 			return;
 		if (!name || !view.ctx.runAssignedMacro?.(name))
@@ -53,14 +60,17 @@ export function paintDrawingMacro(
 	node: HTMLElement,
 	drawing: DrawingObject,
 	name: string,
+	target?: { member: ShapeNode; slot: SVGForeignObjectElement },
 ) {
 	const label = view.ctx.t('Run macro {name}', { name });
-	const button = macroButton(view, node, drawing, name, label);
+	const button = macroButton(view, node, drawing, name, label, target?.member);
 	button.title = label;
 	button.classList.add('xg-drawing-action');
 	button.addEventListener('dblclick', (event) => event.stopPropagation());
 	// An image role hides its children from assistive technology.
 	node.setAttribute('role', 'group');
-	node.append(button);
+	if (target) target.slot.append(button);
+	// A PivotChart's field buttons must stay above the chart-wide action.
+	else node.insertBefore(button, node.querySelector(':scope > .xg-pivot-chart-buttons'));
 	return button;
 }

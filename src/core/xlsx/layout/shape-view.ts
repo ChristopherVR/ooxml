@@ -55,6 +55,7 @@ interface Context {
 	textDevice?: { pixelHeight: number; widthScale: number };
 	/** Draws a picture or chart member of a group into its box (the host owns images and charts). */
 	member?: (node: ShapeNode, box: Box) => string | undefined;
+	actionSlots?: ReadonlyMap<ShapeNode, number>;
 	/** Resolves the picture of a picture fill (the host owns the package parts). */
 	picture?: ShapePictureSource | undefined;
 }
@@ -317,12 +318,22 @@ function transformOf(node: ShapeNode, box: Box): string {
 		.join(' ');
 }
 
+function actionSlot(node: ShapeNode, box: Box, ctx: Context): string {
+	const slot = ctx.actionSlots?.get(node);
+	if (slot === undefined || !Number.isSafeInteger(slot)) return '';
+	// A horizontal or vertical connector has a zero-sized dimension.
+	const w = node.kind === 'connector' ? Math.max(6, box.w) : box.w;
+	const h = node.kind === 'connector' ? Math.max(6, box.h) : box.h;
+	return `<foreignObject data-drawing-action="${slot}" x="${round(box.x + (box.w - w) / 2)}" y="${round(box.y + (box.h - h) / 2)}" width="${round(w)}" height="${round(h)}"></foreignObject>`;
+}
+
 function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 	if (node.hidden) return '';
 	const transform = transformOf(node, box);
 	const open = transform ? `<g transform="${escapeSvg(transform)}">` : '<g>';
+	const action = actionSlot(node, box, ctx);
 	if (node.kind === 'picture' || node.kind === 'graphicFrame')
-		return `${open}${ctx.member?.(node, box) ?? ''}</g>`;
+		return `${open}${ctx.member?.(node, box) ?? ''}${action}</g>`;
 	if (node.kind === 'group') {
 		const child = node.childFrame;
 		const sx = child && child.width > 0 ? box.w / (child.width / 1) : 0;
@@ -452,7 +463,7 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 				ctx.defs,
 			)
 		: drawn;
-	return `${open}${filter ? `<g filter="url(#${escapeSvg(filter)})">${content}</g>` : content}</g>`;
+	return `${open}${filter ? `<g filter="url(#${escapeSvg(filter)})">${content}</g>` : content}${action}</g>`;
 }
 
 /**
@@ -480,6 +491,8 @@ export function shapeSvg(
 		textDevice?: Context['textDevice'];
 		/** Draws the pictures and charts inside a group. */
 		member?: Context['member'];
+		/** Inert slots for a host's controls, inside the member's own transform. */
+		actionSlots?: Context['actionSlots'];
 		/** Resolves the pictures of picture fills to URLs. */
 		picture?: ShapePictureSource;
 	} = {},
@@ -499,6 +512,7 @@ export function shapeSvg(
 		...(options.calcPrint && { calcPrint: true }),
 		...(options.textDevice && { textDevice: options.textDevice }),
 		...(options.member && { member: options.member }),
+		...(options.actionSlots && { actionSlots: options.actionSlots }),
 		...(options.picture && { picture: options.picture }),
 	};
 	const source = options.contentBox ?? { x: 0, y: 0, w, h };

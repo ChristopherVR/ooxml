@@ -1,5 +1,6 @@
 export { createEditSession } from './session';
 export { drawingMacro } from './drawing-macros';
+export { groupDrawingMacros } from './group-macros';
 export {
 	DEFAULT_VALIDATION_MESSAGE,
 	listValidationOptions,

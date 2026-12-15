@@ -65,7 +65,7 @@ export const pictureHas3d = (picture: ImageObject): boolean =>
 
 interface ObjectNode extends HTMLDivElement {
 	xgSig?: string | undefined;
-	xgAction?: HTMLButtonElement | undefined;
+	xgActions?: NodeListOf<HTMLButtonElement> | undefined;
 	xgSeriesHit?: number | undefined;
 	xgChartPart?: ChartFillPart | undefined;
 }
@@ -270,13 +270,17 @@ export class DrawingLayer {
 						? `rotate(${drawing.rotation ?? 0}deg) scale(${drawing.flipH ? -1 : 1}, ${drawing.flipV ? -1 : 1})`
 						: '';
 				const multi = drawing.kind === 'slicer' && this.#slicerState(drawing.name).multi;
-				const sig = `${drawing.kind}:${Math.round(box.w)}x${Math.round(box.h)}:${this.#generation}:${multi}:${open}:${macro ?? ''}`;
+				const groupActions =
+					!!actions && drawing.kind === 'unsupported' && drawing.shape?.kind === 'group';
+				const sig = `${drawing.kind}:${Math.round(box.w)}x${Math.round(box.h)}:${this.#generation}:${multi}:${open}:${macro ?? ''}:${groupActions}`;
 				if (node.xgSig !== sig) {
 					node.xgSig = sig;
-					this.#paint(node, drawing, box);
-					node.xgAction =
-						macro && drawing.kind !== 'formControl'
-							? paintDrawingMacro(view, node, drawing, macro)
+					this.#paint(node, drawing, box, groupActions);
+					if (macro && drawing.kind !== 'formControl')
+						paintDrawingMacro(view, node, drawing, macro);
+					node.xgActions =
+						groupActions || macro
+							? node.querySelectorAll<HTMLButtonElement>('.xg-drawing-action')
 							: undefined;
 				}
 				this.#selection(node, index);
@@ -289,7 +293,7 @@ export class DrawingLayer {
 			}
 	}
 
-	#paint(node: HTMLElement, drawing: DrawingObject, box: Box): void {
+	#paint(node: HTMLElement, drawing: DrawingObject, box: Box, groupActions: boolean): void {
 		if (
 			drawingNeedsGeometry(drawing) ||
 			(drawing.kind === 'image' && pictureNeedsStyleSvg(drawing))
@@ -402,6 +406,7 @@ export class DrawingLayer {
 				`xs${view.sheetIndex()}_${node.dataset.index}_`,
 				(member, at) => this.#memberSvg(member, at, pictures),
 				(partName, contentType) => this.#fillPicture(partName, contentType),
+				groupActions ? drawing : undefined,
 			);
 			if (pictures.length)
 				node.querySelectorAll('[data-picture-art]').forEach((slot, i) => {
@@ -600,7 +605,8 @@ export class DrawingLayer {
 		const indices = selectedDrawings(this.#view.ctx);
 		const selected = indices.includes(index);
 		node.classList.toggle('xg-obj-sel', selected);
-		if (node.xgAction && node.xgAction.disabled !== selected) node.xgAction.disabled = selected;
+		for (const action of node.xgActions ?? [])
+			if (action.disabled !== selected) action.disabled = selected;
 		if (!selected || indices.length > 1) {
 			for (const grip of node.querySelectorAll('.xg-grip')) grip.remove();
 		} else if (!node.querySelector('.xg-grip')) {

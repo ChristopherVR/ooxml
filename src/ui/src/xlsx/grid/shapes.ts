@@ -10,16 +10,18 @@ import {
 	controlValueAtFraction,
 	controlPreviewSvg,
 	formControlSvg,
+	groupDrawingMacros,
 	shapeSvg,
 	shapeEquationTargets,
 	type FormControlAction,
 	type FormControlObject,
+	type DrawingObject,
 	type ShapeNode,
 } from 'ooxml-core/xlsx';
 import { h, svgNode } from './dom';
 import type { GridView } from './grid-view';
 import { trackPointerGesture } from '../../pointer-gesture';
-import { macroButton } from './macro-button';
+import { macroButton, paintDrawingMacro } from './macro-button';
 import { mountShapeEquations } from './shape-equations';
 
 /** Paints a shape, connector or group into `node` from its drawing box. */
@@ -31,10 +33,12 @@ export function paintShape(
 	idPrefix: string,
 	member?: NonNullable<Parameters<typeof shapeSvg>[3]>['member'],
 	picture?: NonNullable<Parameters<typeof shapeSvg>[3]>['picture'],
+	group?: DrawingObject,
 ): void {
 	node.classList.add('xg-shape');
 	node.setAttribute('aria-label', shape.description || shape.name || '');
 	const equations: NonNullable<NonNullable<Parameters<typeof shapeSvg>[3]>['equations']> = [];
+	const actions = group ? [...groupDrawingMacros(group)] : [];
 	const svg = svgNode(
 		view.doc,
 		shapeSvg(shape, box.w, box.h, {
@@ -42,11 +46,24 @@ export function paintShape(
 			scale: view.zoom() / 100,
 			idPrefix,
 			equations,
+			...(actions.length && { actionSlots: new Map(actions.map(([shape], i) => [shape, i])) }),
 			...(member ? { member } : {}),
 			...(picture ? { picture } : {}),
 		}),
 	);
 	node.setAttribute('role', equations.length ? 'group' : 'img');
+	if (group && actions.length) {
+		svg.removeAttribute('role');
+		svg.removeAttribute('aria-label');
+		// Keep foreground shapes in the hit test when they cover an action.
+		svg.style.pointerEvents = 'visiblePainted';
+		for (const slot of svg.querySelectorAll<SVGForeignObjectElement>(
+			'foreignObject[data-drawing-action]',
+		)) {
+			const action = actions[Number(slot.dataset.drawingAction)];
+			if (action) paintDrawingMacro(view, node, group, action[1], { member: action[0], slot });
+		}
+	}
 	if (equations.length) {
 		svg.removeAttribute('role');
 		svg.removeAttribute('aria-label');

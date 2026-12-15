@@ -15,17 +15,18 @@ export function drawingMacroValue(name: string): string {
 	return `[0]!${name}`;
 }
 
-function directFrame(xml: string, tag: string) {
+export function hasOtherAction(frame: XmlElement) {
+	return (
+		!!frame.getElementsByTagNameNS(NS.a, 'hlinkClick').length ||
+		Array.from(frame.getElementsByTagName('*')).some((child) => child.localName === 'compatExt')
+	);
+}
+
+export function directFrame(xml: string, tag: string) {
 	const root = parseXml(xml, { label: 'Excel macro assignment' }).documentElement;
 	const members = drawingMacroFrames(root);
 	const frame = members[0];
-	if (
-		!frame ||
-		members.length !== 1 ||
-		frame.localName !== tag ||
-		frame.getElementsByTagNameNS(NS.a, 'hlinkClick').length ||
-		Array.from(frame.getElementsByTagName('*')).some((child) => child.localName === 'compatExt')
-	)
+	if (!frame || members.length !== 1 || frame.localName !== tag || hasOtherAction(frame))
 		return undefined;
 	return { root, frame };
 }
@@ -44,7 +45,6 @@ export function drawingMacro(drawing: DrawingObject): string | undefined {
 			: undefined;
 	if (drawing.kind !== 'image' && drawing.kind !== 'chart' && drawing.kind !== 'unsupported')
 		return undefined;
-	if (drawing.kind === 'chart' && drawing.chartSpace?.pivotSource) return undefined;
 	const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
 	if (
 		drawing.kind === 'unsupported' &&
