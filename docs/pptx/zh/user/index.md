@@ -33,6 +33,8 @@ pptx-viewer 在浏览器中直接打开 PowerPoint 文件，将幻灯片显示�
 ::: warning 支持的文件
 应用支持 `.pptx` 及其相关格式（`.ppsx`、`.pptm`、`.potx`），也支持 PowerPoint 97-2003 的**旧版二进制 `.ppt`**，后者会在加载时转换。无论打开哪种格式，默认都保存为 `.pptx`，例如 `report.ppt` 会默认保存为 `report.pptx`。“另存为”还提供 **PowerPoint 97-2003 演示文稿（`.ppt`）**、`.ppsx` 和 `.pptm` 格式。旧版格式尚存的还原度限制，包括超链接点击动作和没有二进制等价形式的元素，见[功能限制](/zh/guide/limitations)。
 
+如果 LibreOffice Impress 的 `.odp` 演示文稿中只有简单的文本框，也可以在此打开。请查看转换警告，将结果另存为 PowerPoint 副本。**请保留原文件**，以免丢失格式、备注、效果和 Basic 模块。详见 [OpenDocument 导入限制](/zh/guide/limitations#opendocument-presentations)。
+
 受密码保护的 `.pptx` 可以在**加密文件**对话框中输入密码后打开。受密码保护的 **`.ppt`** 无法打开，因为不支持其旧版加密方案的解密。
 :::
 

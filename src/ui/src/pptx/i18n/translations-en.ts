@@ -4350,6 +4350,8 @@ export const translationsEn: Record<string, string> = {
 		'This presentation was marked as final by its author. Opened read-only to discourage editing.',
 
 	// Compatibility warning toasts (presentation parity wave 2)
+	'pptx.compatibility.odpTextOnlyImport':
+		'Only text frames were imported. Save a PowerPoint copy and keep the original ODP for formatting, notes, effects and Basic modules.',
 	'pptx.compatibility.generic':
 		'This presentation contains a feature that may not be fully supported ({{code}}).',
 	'pptx.compatibility.unmodelledPresentationMarkup':

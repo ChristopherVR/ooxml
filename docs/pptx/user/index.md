@@ -33,6 +33,8 @@ The file is processed entirely in the browser. Nothing is uploaded to a server: 
 ::: warning Supported files
 The app opens `.pptx` and its relatives (`.ppsx`, `.pptm`, `.potx`), plus **legacy binary `.ppt`** from PowerPoint 97-2003, which is converted as it loads. Saving defaults to `.pptx` regardless of what you opened (a deck opened as `report.ppt` is offered back as `report.pptx`), but Save As also offers **PowerPoint 97-2003 Presentation (`.ppt`)** as an explicit format choice alongside `.ppsx` and `.pptm`; see [Limitations](/guide/limitations) for the remaining fidelity gaps on that format (hyperlink click-actions and elements with no binary equivalent).
 
+You can also open a simple LibreOffice Impress `.odp` presentation containing only text frames. Check the conversion warning and save a separate PowerPoint copy. **Keep the original** for formatting, notes, effects and Basic modules. See [OpenDocument import limits](/guide/limitations#opendocument-presentations).
+
 Password-protected `.pptx` files open once you supply the password: a dialog titled **Encrypted File** asks for it. Password-protected **`.ppt`** files cannot be opened at all, because the old encryption scheme is not decrypted.
 :::
 

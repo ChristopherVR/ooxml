@@ -1,27 +1,15 @@
+import { odfMime } from '../../opc/odf-mime';
 import { decodeXmlBytes } from '../../xml/decode';
 import { xmlTagAttributes, xmlTags } from '../../xml/tags';
 
-export const ODF_OFFICE = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0';
+import { ODF } from '../../xml/odf';
+export const ODF_OFFICE = ODF.office;
 const ODF_TEXT = 'application/vnd.oasis.opendocument.text';
 export const isOdfTextMime = (mime: string): boolean =>
 	mime === ODF_TEXT || mime === `${ODF_TEXT}-template`;
 
-/** ODF puts the uncompressed mimetype first, with no local extra field (ODF 1.3 Part 2 §3.3). */
 export function sniffOdfText(bytes: Uint8Array): boolean {
-	if (bytes.length < 38) return false;
-	const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	const length = header.getUint32(18, true);
-	const extra = header.getUint16(28, true);
-	const start = 38 + extra;
-	if (
-		header.getUint16(8, true) !== 0 ||
-		header.getUint16(26, true) !== 8 ||
-		length > 64 ||
-		start + length > bytes.length ||
-		String.fromCharCode(...bytes.subarray(30, 38)) !== 'mimetype'
-	)
-		return false;
-	return isOdfTextMime(String.fromCharCode(...bytes.subarray(start, start + length)));
+	return isOdfTextMime(odfMime(bytes) ?? '');
 }
 
 /** A flat ODF root is available without parsing the body or any inline binary data. */

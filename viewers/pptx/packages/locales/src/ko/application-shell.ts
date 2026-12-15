@@ -156,6 +156,8 @@ export const translations = {
 		'이 프레젠테이션은 암호로 보호되어 있습니다. 암호를 입력할 때까지 읽기 전용으로 열립니다.',
 	'pptx.readOnly.markedFinal':
 		'작성자가 이 프레젠테이션을 최종본으로 표시했습니다. 편집을 방지하기 위해 읽기 전용으로 열었습니다.',
+	'pptx.compatibility.odpTextOnlyImport':
+		'텍스트 상자만 가져왔습니다. PowerPoint 복사본을 저장하고 서식, 노트, 효과 및 Basic 모듈이 포함된 원본 ODP 파일을 보관하세요.',
 	'pptx.compatibility.generic':
 		'이 프레젠테이션에는 완전히 지원되지 않을 수 있는 기능이 포함되어 있습니다({{code}}).',
 	'pptx.compatibility.unmodelledPresentationMarkup':

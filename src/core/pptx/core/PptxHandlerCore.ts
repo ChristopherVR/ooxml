@@ -89,6 +89,7 @@ export interface PptxHandlerCoreDependencies {
 export class PptxHandlerCore {
 	private readonly runtime: IPptxHandlerRuntime;
 	private sourceWarning: PptxCompatibilityWarning | undefined;
+	#basicSource: Uint8Array | undefined;
 	/** The runtime may already have stripped signatures for a preview or recovery snapshot. */
 	private signedSource = false;
 	private legacySource = false;
@@ -149,6 +150,7 @@ export class PptxHandlerCore {
 	public dispose(): void {
 		if (this.disposed) return;
 		this.disposed = true;
+		this.#basicSource = undefined;
 		this.presentationRevision++;
 		this.releaseIfIdle();
 	}
@@ -174,6 +176,25 @@ export class PptxHandlerCore {
 	/** A conversion or an unsigned export must leave the original intact. */
 	public requiresPresentationCopy(): boolean {
 		return this.legacySource || this.signedSource || this.recoveryCopy || !!this.sourceWarning;
+	}
+
+	/** The original ODP package for explicit Basic module selection. Never
+	 * attached to slides, serialized with the deck or included in a saved copy. */
+	public getBasicSource(): Uint8Array | undefined {
+		return this.#basicSource?.slice();
+	}
+
+	protected importedOdp(result: PptxData, source: Uint8Array | undefined) {
+		if (this.disposed) return;
+		this.#basicSource = source;
+		this.sourceWarning = {
+			code: 'ODP_TEXT_ONLY_IMPORT',
+			scope: 'presentation',
+			severity: 'warning',
+			message:
+				'Only slide text frames were imported from OpenDocument. Formatting, notes, effects and Basic modules are omitted from the PowerPoint copy. Keep the original file.',
+		};
+		result.warnings = [{ ...this.sourceWarning }, ...(result.warnings ?? [])];
 	}
 
 	/** The bytes of the deck's trusted VBA project as loaded or last saved, if any. Never run. */
@@ -617,6 +638,7 @@ export class PptxHandlerCore {
 		// A failed password attempt leaves the previous deck intact. Once the runtime
 		// starts replacing parts, only another successful load can make it safe to save.
 		this.incomplete = true;
+		this.#basicSource = undefined;
 		return this.runtime.load(data, options);
 	}
 

@@ -17,6 +17,14 @@ The [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/d
 | --------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | SmartArt layout | Approximate without cached drawing | Decks saved without the cached `dsp:drawing` are laid out by a per-point DiagramML engine (143 layouts) or the older family interpreter. Against 229 COM-authored gallery fixtures, 228 produce PowerPoint's set of shapes, 143 match its geometry within 1% (181 within 5%) and 129 match every font size. Name and Title Organization Chart, the labelled and table hierarchies, horizontal org charts with assistants and three layouts (Arrow Ribbon, Balance, Varying Width List) remain inexact. See [OpenXML conformance](/architecture/openxml-conformance#smartart-layout-ground-truth) for the measurement evidence. |
 
+### OpenDocument presentations
+
+The `.odp` importer reads ZIP packages with simple text frames. It keeps slide order, hidden slides, frame positions and plain text. Frames need explicit dimensions. Names must be unique within a slide, and slide names must be unique within the deck. Pictures, groups, links, transformed frames and ambiguous stacking order prevent import.
+
+The PowerPoint copy uses a new slide layout. Review line breaks and frame positions, especially if the original used a different slide size. Formatting, notes, effects and Basic modules stay in the original file. Opening a deck never enables macros. To run a supported Basic macro, open **Macros**, select only the modules you trust, continue and choose **Enable Content** before running it.
+
+The importer accepts up to 50 MiB of input, 100 MiB of uncompressed entries, 1,024 slides and 4,096 text frames in total. Stricter application limits still apply.
+
 ### WordArt in headless exports
 
 SVG export places Arch Up, Arch Down, Button and Circle text on curved paths. The

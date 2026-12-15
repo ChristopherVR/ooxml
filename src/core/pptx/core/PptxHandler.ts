@@ -1,3 +1,4 @@
+import { odfMime } from '../../opc/odf-mime';
 import {
 	applyImportedPptxData,
 	decodePptxJsonText,
@@ -110,6 +111,18 @@ export class PptxHandler extends PptxHandlerCore {
 		const limits = resolvePptxLoadLimits(options);
 		// Before the JSON sniff too, so `maxInputBytes` also bounds a JSON input.
 		assertPptxInputWithinLimits(data.byteLength, limits);
+		if (odfMime(new Uint8Array(data)) === 'application/vnd.oasis.opendocument.presentation') {
+			return this.withLoad(async (open) => {
+				const { readOdp } = await import('./odp');
+				const { slides, basicSource } = await readOdp(data, limits);
+				// Like JSON imports, keep a fresh PowerPoint archive behind
+				// the converted slides. No parts from the source are embedded.
+				const result = await open(await buildBlankPresentationArchive(), {});
+				result.slides = slides;
+				this.importedOdp(result, basicSource);
+				return result;
+			});
+		}
 		const jsonText = decodePptxJsonText(data);
 		if (jsonText !== null) {
 			// The input size was checked on the bytes, so it is not checked again

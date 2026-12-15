@@ -273,6 +273,8 @@ export const translations = {
 	'pptx.comments.mentionPlaceholder': "Tapez @ pour mentionner quelqu'un",
 	'pptx.comments.mentionSuggestions': 'Personnes',
 
+	'pptx.compatibility.odpTextOnlyImport':
+		'Seules les zones de texte ont été importées. Enregistrez une copie PowerPoint et conservez le fichier ODP d’origine pour garder la mise en forme, les notes, les effets et les modules Basic.',
 	'pptx.compatibility.generic':
 		'Cette présentation contient une fonctionnalité qui pourrait ne pas être entièrement prise en charge ({{code}}).',
 	'pptx.compatibility.unmodelledPresentationMarkup':

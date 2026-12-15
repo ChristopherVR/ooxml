@@ -21,6 +21,8 @@ console.log(`Canvas: ${data.width} x ${data.height}`);
 
 `handler.load(data, options?)` 接收 `ArrayBuffer`，返回 `Promise<PptxData>`，可识别 OpenXML ZIP、旧版 OLE2 PowerPoint，以及带 `"format": "pptx-viewer-json"` 标记的 JSON 对象。
 
+如果 `.odp` 文件采用 ZIP 封装，且只含[简单的文本框](/zh/guide/limitations#opendocument-presentations)，`load()` 会返回转换后的演示文稿，`data.warnings` 中包含 `ODP_TEXT_ONLY_IMPORT`，`handler.requiresPresentationCopy()` 返回 `true`。请另存为 PowerPoint 文件并保留原件。仅当存在可读取的本地 Basic 模块目录时，`handler.getBasicSource()` 才会返回原文件字节的副本。请将这些字节视为文档的私密数据。加载演示文稿不会运行宏。
+
 ::: tip 保留处理器
 处理器持有内存 ZIP。后续保存或通过 `getImageData()` / `getMediaArrayBuffer()` 获取媒体时，请使用**同一个实例**。
 :::

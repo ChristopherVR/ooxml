@@ -31,8 +31,9 @@ export async function presentationOfficeHost(
 	options: Pick<PowerPointVbaOptions, 'name' | 'slides'> &
 		Partial<Pick<PowerPointVbaOptions, 'readOnly' | 'updateElements' | 'editingText'>>,
 	signal?: AbortSignal,
+	basic = false,
 ): Promise<VbaOfficeHost> {
-	const { powerPointVbaHost, VbaHostError } = await import('ooxml-core/vba/run');
+	const { powerPointVbaHost, impressVbaHost, VbaHostError } = await import('ooxml-core/vba/run');
 	const { presentationShapeProperties, presentationShapePatch } =
 		await import('ooxml-core/pptx/editor/render/vba-shape');
 	const revisions = new WeakMap<PptxElement, object>();
@@ -188,7 +189,8 @@ export async function presentationOfficeHost(
 			};
 		});
 	}
-	return powerPointVbaHost({
+	const bind = basic ? impressVbaHost : powerPointVbaHost;
+	return bind({
 		name: () => options.name() ?? '',
 		writableText: !!options.updateElements && !!options.readOnly,
 		writableShapes: !!options.updateElements && !!options.readOnly,
@@ -218,6 +220,7 @@ export function mountPowerPointVba(host: HTMLElement, options: PowerPointVbaOpti
 	message.setAttribute('role', 'status');
 	notices.append(message);
 	let current: PptxHandler | null = null;
+	let packageRevision: number | undefined;
 	let revision: object | undefined;
 	const vba = new ProductVba(
 		host,
@@ -237,11 +240,22 @@ export function mountPowerPointVba(host: HTMLElement, options: PowerPointVbaOpti
 				onNotice: (notice) => {
 					message.textContent = notice;
 				},
-				officeHost: (signal) => presentationOfficeHost(options, signal),
+				officeHost: (signal, basic) =>
+					presentationOfficeHost(
+						{
+							...options,
+							slides: () =>
+								current?.getPresentationRevision?.() === packageRevision ? options.slides() : [],
+						},
+						signal,
+						basic,
+					),
 			},
 	);
 	const document = (handler: PptxHandler | null | undefined) => {
-		if (current === (handler ?? null)) return;
+		const opened = handler?.getPresentationRevision?.();
+		if (current === (handler ?? null) && opened === packageRevision) return;
+		packageRevision = opened;
 		const previous = current && presentationProjects.get(current);
 		if (current) presentationProjects.delete(current);
 		current = handler ?? null;
@@ -255,6 +269,7 @@ export function mountPowerPointVba(host: HTMLElement, options: PowerPointVbaOpti
 		const suspicious =
 			!!descriptor && (descriptor.suspicious || (descriptor.hasProject && !descriptor.trusted));
 		const showTrust = Boolean(bytes || suspicious);
+		const basic = !showTrust && handler?.getBasicSource?.();
 		vba.document(
 			showTrust && descriptor
 				? {
@@ -269,7 +284,9 @@ export function mountPowerPointVba(host: HTMLElement, options: PowerPointVbaOpti
 								: { status: 'none' };
 						},
 					}
-				: undefined,
+				: basic
+					? { basic: 'presentation', bytes: () => basic }
+					: undefined,
 			showTrust,
 		);
 		if (handler)

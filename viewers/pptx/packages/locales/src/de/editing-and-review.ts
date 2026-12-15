@@ -270,6 +270,8 @@ export const translations = {
 	'pptx.comments.mentionPlaceholder': 'Tippe @, um jemanden zu erwähnen',
 	'pptx.comments.mentionSuggestions': 'Personen',
 
+	'pptx.compatibility.odpTextOnlyImport':
+		'Nur Textfelder wurden importiert. Speichern Sie eine PowerPoint-Kopie und behalten Sie die ODP-Originaldatei mit Formatierungen, Notizen, Effekten und Basic-Modulen.',
 	'pptx.compatibility.generic':
 		'Diese Präsentation enthält eine Funktion, die möglicherweise nicht vollständig unterstützt wird ({{code}}).',
 	'pptx.compatibility.unmodelledPresentationMarkup':

@@ -19,7 +19,7 @@ describe('the open allow-list', () => {
 	 */
 	it('advertises legacy binary .ppt alongside the OpenXML family', () => {
 		expect(PRESENTATION_OPEN_EXTENSIONS).toContain('.ppt');
-		expect(PPTX_OPEN_ACCEPT).toBe('.pptx,.ppsx,.pptm,.ppsm,.potx,.potm,.ppam,.ppt,.json');
+		expect(PPTX_OPEN_ACCEPT).toBe('.pptx,.ppsx,.pptm,.ppsm,.potx,.potm,.ppam,.ppt,.odp,.json');
 	});
 
 	it('accepts every advertised extension, case-insensitively', () => {
@@ -66,6 +66,11 @@ describe('the saved-copy name', () => {
 	 * which PowerPoint refuses; explicitly picking the `'ppt'` format (see
 	 * below) is the only way to get a `.ppt` byte-shape back out.
 	 */
+	it('opens simple .odp inputs and names converted copies .pptx', () => {
+		expect(isSupportedPresentationFile('Text.ODP')).toBe(true);
+		expect(savedPresentationFileName('Text.ODP')).toBe('Text.pptx');
+	});
+
 	it('turns a legacy .ppt source into a .pptx save name', () => {
 		expect(savedPresentationFileName('report.ppt')).toBe('report.pptx');
 		expect(savedPresentationFileName('C:\\decks\\report.PPT')).toBe('report.pptx');

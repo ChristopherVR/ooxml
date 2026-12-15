@@ -21,6 +21,16 @@ describe('compatibilityWarningToasts', () => {
 		]);
 	});
 
+	it('explains the losses in a PowerPoint copy of an OpenDocument presentation', () => {
+		const [toast] = compatibilityWarningToasts([
+			{ code: 'ODP_TEXT_ONLY_IMPORT', severity: 'warning' },
+		]);
+		expect(toast).toMatchObject({
+			messageKey: 'pptx.compatibility.odpTextOnlyImport',
+			severity: 'warning',
+		});
+	});
+
 	it('maps EXTERNAL_IMAGE_REFERENCE', () => {
 		const toasts = compatibilityWarningToasts([
 			{ code: 'EXTERNAL_IMAGE_REFERENCE', severity: 'info' },

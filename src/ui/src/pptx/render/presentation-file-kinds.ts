@@ -47,6 +47,8 @@ export const PRESENTATION_OPEN_EXTENSIONS = [
 	'.potm',
 	'.ppam',
 	'.ppt',
+	// Import only simple OpenDocument text-frame decks, saving as PowerPoint copies.
+	'.odp',
 	'.json',
 ] as const;
 
@@ -60,7 +62,7 @@ export const PPTX_OPEN_ACCEPT = PRESENTATION_OPEN_EXTENSIONS.join(',');
  * recognised here but intentionally left out of {@link PRESENTATION_OPEN_EXTENSIONS}
  * so the picker advertises only what the test corpus actually covers.
  */
-const LOADABLE_EXTENSION_PATTERN = /\.(?:ppt[xm]|pps[xm]|pot[xm]|ppam|ppt|pps|pot|json)$/iu;
+const LOADABLE_EXTENSION_PATTERN = /\.(?:ppt[xm]|pps[xm]|pot[xm]|ppam|ppt|pps|pot|odp|json)$/iu;
 
 /** Strip any directory prefix from a path, handling both separators. */
 function baseNameOf(path: string): string {

@@ -58,7 +58,7 @@ async function expectFileChooser(page: Page, action: () => Promise<void>) {
 	// read them: the picker offered less than the product supports. The
 	// macro-enabled show and template and the add-in followed later.
 	expect(await chooser.element().getAttribute('accept')).toBe(
-		'.pptx,.ppsx,.pptm,.ppsm,.potx,.potm,.ppam,.ppt,.json',
+		'.pptx,.ppsx,.pptm,.ppsm,.potx,.potm,.ppam,.ppt,.odp,.json',
 	);
 	return chooser;
 }

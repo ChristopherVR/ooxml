@@ -21,6 +21,8 @@ console.log(`Canvas: ${data.width} x ${data.height}`);
 
 `handler.load(data, options?)` accepts an `ArrayBuffer` and returns `Promise<PptxData>`. It recognizes OpenXML ZIP packages, legacy OLE2 PowerPoint files, and a JSON object carrying the `"format": "pptx-viewer-json"` marker.
 
+For a zipped `.odp` presentation with [simple text frames](/guide/limitations#opendocument-presentations), `load()` returns a converted deck with `ODP_TEXT_ONLY_IMPORT` in `data.warnings`. `handler.requiresPresentationCopy()` returns `true`. Save a separate PowerPoint file and keep the original. `handler.getBasicSource()` returns a copy of the original package only when a readable local Basic catalog is available. Treat those bytes as private document data. Loading the presentation never runs a macro.
+
 ::: tip Keep the handler
 The handler holds the in-memory ZIP. Use the **same** handler instance to later `save()` or fetch media via `getImageData()` / `getMediaArrayBuffer()`.
 :::

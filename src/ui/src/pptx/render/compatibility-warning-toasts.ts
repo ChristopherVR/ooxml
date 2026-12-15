@@ -70,6 +70,7 @@ export interface ToastMessagePart {
  * of being silently dropped.
  */
 const CODE_MESSAGE_KEYS: Readonly<Record<string, string>> = {
+	ODP_TEXT_ONLY_IMPORT: 'pptx.compatibility.odpTextOnlyImport',
 	ANIMATION_COLOR_TYPEWRITER_APPROXIMATED:
 		'pptx.compatibility.animationColorTypewriterApproximated',
 	UNMODELLED_PRESENTATION_MARKUP: 'pptx.compatibility.unmodelledPresentationMarkup',

@@ -81,6 +81,10 @@ data.slides.push(
 const pptx = await handler.save(data.slides);
 ```
 
+`PptxHandler.load` also imports simple text frames from zipped OpenDocument presentations (`.odp`).
+Check `data.warnings` for `ODP_TEXT_ONLY_IMPORT` and save a separate PowerPoint copy.
+Keep the original for formatting, notes, effects and embedded Basic modules.
+
 **Read an Excel workbook, or stream one sheet of a very large one**
 
 ```ts

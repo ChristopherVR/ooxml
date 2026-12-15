@@ -154,6 +154,8 @@ export const translations = {
 	'pptx.common.reset': '重置',
 	'pptx.readOnly.modifyVerifierRecommended': '该演示文稿受密码保护。在提供密码之前以只读方式打开。',
 	'pptx.readOnly.markedFinal': '该演示文稿被作者标记为最终版本。以只读方式打开以阻止编辑。',
+	'pptx.compatibility.odpTextOnlyImport':
+		'仅导入了文本框。请另存为 PowerPoint 副本，并保留原始 ODP 文件中的格式、备注、效果和 Basic 模块。',
 	'pptx.compatibility.generic': '此演示文稿包含可能不完全支持的功能 ({{code}})。',
 	'pptx.compatibility.unmodelledPresentationMarkup':
 		'一些演示级别设置会被保留，但在此查看器中不可编辑。',

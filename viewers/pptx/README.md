@@ -96,6 +96,7 @@ Choose a sample to open it in PowerPoint, or [download the files](https://christ
 - **Editing** with a PowerPoint-style ribbon, inspector and on-canvas handles: text, tables, chart data, SmartArt, masters and layouts, animations, undo and redo.
 - **Presenting** with transitions (including Morph), animations and motion paths, presenter view, rehearse timings, pen and laser.
 - **Files**: `.pptx`, `.pptm`, `.ppsx`, `.potx`, Strict OOXML and legacy `.ppt` in and out; password-protected decks; signature inspection; export to PDF, PNG, GIF, video and JSON, and to SVG and Markdown from the engine.
+- **OpenDocument import**: open a simple `.odp` text-frame presentation and save a separate `.pptx` copy. Keep the original for formatting, notes, effects and Basic modules. Slides with pictures, grouped shapes or other unsupported drawings cannot be imported.
 - **Collaboration** over Yjs, through your server or peer to peer, with presence and threaded comments.
 - **Host control**: hide or lock any ribbon command, panel or option, bring your own storage, fonts and load limits, and an optional AI assistant with a write policy.
 - **Seven UI languages**: English, French, Spanish, German, Simplified Chinese, Japanese and Korean.

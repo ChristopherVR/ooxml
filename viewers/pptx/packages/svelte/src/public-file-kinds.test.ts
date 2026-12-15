@@ -14,7 +14,7 @@ import { PPTX_OPEN_ACCEPT, isSupportedPresentationFile, renderToCanvas } from '.
  */
 describe('svelte public file-kind surface', () => {
 	it('exports the accept list and the loadable-file predicate', () => {
-		expect(PPTX_OPEN_ACCEPT).toBe('.pptx,.ppsx,.pptm,.ppsm,.potx,.potm,.ppam,.ppt,.json');
+		expect(PPTX_OPEN_ACCEPT).toBe('.pptx,.ppsx,.pptm,.ppsm,.potx,.potm,.ppam,.ppt,.odp,.json');
 		expect(isSupportedPresentationFile).toBeTypeOf('function');
 	});
 
@@ -27,6 +27,7 @@ describe('svelte public file-kind surface', () => {
 	it('still accepts the three the demos hard-coded, and rejects unrelated files', () => {
 		expect(isSupportedPresentationFile('deck.pptx')).toBeTruthy();
 		expect(isSupportedPresentationFile('deck.ppt')).toBeTruthy();
+		expect(isSupportedPresentationFile('deck.odp')).toBeTruthy();
 		expect(isSupportedPresentationFile('deck.json')).toBeTruthy();
 		expect(isSupportedPresentationFile('deck.docx')).toBeFalsy();
 		expect(isSupportedPresentationFile('')).toBeFalsy();
