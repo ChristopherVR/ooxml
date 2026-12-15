@@ -8,6 +8,7 @@ import {
 	VISIO_WALK_GLUE,
 	isNativeGlueCell,
 	isWholeShapeGlueCell,
+	connectionPointIndex,
 	visioGlueTrigger,
 	visioGlueTriggerTarget,
 	visioPointGlue,
@@ -63,24 +64,26 @@ export function glueShape(root: Element, shapeId: string): Element | undefined {
 	return shapeChain(root, shapeId)?.at(-1);
 }
 
+/** A local group's alignment box and Connection section belong to its root sheet. Its members
+ * need their own proof only when a transform edits them. */
+export function localGlueOwner(root: Element, id: string, shape: Element | undefined): Element {
+	const containers = children(shape, 'Shapes');
+	const groups =
+		shape &&
+		attribute(shape, 'Type') === 'Group' &&
+		containers.length === 1 &&
+		children(containers[0], 'Shape').length
+			? new Set([shape])
+			: undefined;
+	return admitted(root, id, undefined, undefined, undefined, groups);
+}
+
 /** A glue target's alignment box and transform, read from its own proven caches. */
 export function glueBox(root: Element, end: GlueEnd): VisioGlueBox {
 	const chain = shapeChain(root, end.target);
 	const shape = chain?.at(-1);
 	if (!chain || !shape) fail('EDIT_TARGET_NOT_FOUND', 'The glue target does not exist.');
-	if (chain.length === 1 && !stencilTemplate(shape)) {
-		// Whole-shape glue reads the group's own alignment box. Its members are only involved
-		// when the group itself is edited, where the group transform proves the full tree.
-		const containers = children(shape, 'Shapes');
-		const groups =
-			end.point === undefined &&
-			attribute(shape, 'Type') === 'Group' &&
-			containers.length === 1 &&
-			children(containers[0], 'Shape').length
-				? new Set([shape])
-				: undefined;
-		admitted(root, end.target, undefined, undefined, undefined, groups);
-	}
+	if (chain.length === 1 && !stencilTemplate(shape)) localGlueOwner(root, end.target, shape);
 	const local = stencilTemplate(shape) ? effectiveCells(shape) : cells(shape);
 	if (isLineSheet(local)) fail('UNSUPPORTED_GEOMETRY_EDIT', 'Connectors glue to 2D shapes only.');
 	return worldFrame(chain);
@@ -238,8 +241,7 @@ export function proveConnector(root: Element, connectorId: string): ConnectorGlu
 		const end = ENDS.find((value) => attribute(row, 'FromCell') === `${prefix(value)}X`);
 		const target = attribute(row, 'ToSheet');
 		const toCell = attribute(row, 'ToCell') ?? '';
-		const point = /^Connections\.X([1-9]\d{0,4})$/.exec(toCell);
-		const index = point ? Number(point[1]) - 1 : undefined;
+		const index = connectionPointIndex(toCell);
 		const glued = (axis: string) => {
 			const source = formula(`${prefix(end!)}${axis}`) ?? '';
 			if (!isNativeGlueCell(`${prefix(end!)}${axis}`, source)) return false;

@@ -1,7 +1,7 @@
 import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import { cells, numeric, setCell } from './edit-geometry-cells';
-import { admitted, isLineSheet } from './edit-geometry-admission';
+import { isLineSheet } from './edit-geometry-admission';
 import { isNativeGlueCell } from './edit-connector-glue';
 import type { VisioGeometryEdit } from './edit-commands';
 import { ENDS, prefix } from './edit-connector-layout';
@@ -9,6 +9,7 @@ import {
 	connectionRows,
 	glueEnd,
 	glueParticipants,
+	localGlueOwner,
 	topShape,
 	unglueConnector,
 } from './edit-connector';
@@ -24,7 +25,7 @@ function pointOwner(root: Element, shapeId: string): Element {
 	const shape = topShape(root, shapeId);
 	if (shape && (shape.hasAttribute('Master') || shape.hasAttribute('MasterShape')))
 		fail('UNSUPPORTED_GEOMETRY_EDIT', INHERITED);
-	const owner = admitted(root, shapeId);
+	const owner = localGlueOwner(root, shapeId, shape);
 	if (isLineSheet(cells(owner)))
 		fail('UNSUPPORTED_GEOMETRY_EDIT', 'Connection points can be added to 2D shapes only.');
 	return owner;
@@ -68,7 +69,10 @@ export function addConnectionPoint(root: Element, edit: AddPoint): readonly stri
 		section = doc.createElementNS(root.namespaceURI, 'Section');
 		section.setAttribute('N', 'Connection');
 		const geometry = children(shape, 'Section').find((node) => attribute(node, 'N') === 'Geometry');
-		shape.insertBefore(section, geometry ?? null);
+		shape.insertBefore(
+			section,
+			geometry ?? children(shape, 'Shapes')[0] ?? children(shape, 'Text')[0] ?? null,
+		);
 	}
 	const used = children(section, 'Row').map((row) => Number(attribute(row, 'IX') ?? '0'));
 	appendRelativeConnectionPoint(

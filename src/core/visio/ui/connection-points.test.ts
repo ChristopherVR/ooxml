@@ -63,13 +63,21 @@ it('finds connection points, adds new ones and exposes routed connector ends', a
 	expect(ends.end).toEqual({ x: 1.5, y: 2 });
 });
 
-it('accepts whole-shape glue on a local group without offering fixed points or group masters', async () => {
+it('offers fixed points on local groups and leaves group masters alone', async () => {
 	const page = await scene();
 	const group = { ...page.shapes[1]!, kind: 'group' as const, children: [page.shapes[0]!] };
 	expect(visioGlueableShape(group)).toBe(true);
 	expect(visioGlueableShape({ ...group, masterId: '1' })).toBe(false);
 	expect(
 		visioNearestConnectionPoint({ ...page, shapes: [group] }, { x: 4, y: 4 }, 0.1),
+	).toMatchObject({ shapeId: '2', index: 0, x: 4, y: 4 });
+	expect(visioAddConnectionPointCommand(page, group, { x: 5, y: 4.5 })).toMatchObject({
+		shapeId: '2',
+		x: 0.5,
+		y: 1,
+	});
+	expect(
+		visioAddConnectionPointCommand(page, { ...group, masterId: '1' }, { x: 5, y: 4.5 }),
 	).toBeUndefined();
 });
 

@@ -4,6 +4,9 @@ import { attribute, children } from './sheet';
 import { related, indexedPart, visioXml } from './parts';
 import { fail } from './package-common';
 import { isPlannedMemberCell } from './edit-group-rotation';
+import { visioPointGlueTarget } from './edit-connector-glue';
+import { proveConnector, type ConnectorGlue } from './edit-connector';
+import { isStencilConnector } from './edit-stencil-connector';
 import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
 import { analyzeVisioMasterFormula } from './formula-master';
 import { createVisioDependencyQuery } from './edit-recalculate';
@@ -183,6 +186,32 @@ export async function assertVisioMasterIndependence(
 		})),
 	);
 	const query = createVisioDependencyQuery(roots, { check });
+	// A fixed end reads the target's Connections.X/Y, which in turn read the edited Width and
+	// Height. Only the exact point glue proven on a connector that applyGeometryEdit will
+	// reroute owns that dependency. Other references to the same cells still fail below.
+	const proven = new Map<Element, ConnectorGlue>();
+	function reroutedPoint(pageId: string, node: Element): boolean {
+		const name = attribute(node, 'N') ?? '';
+		if (!/^(Begin|End)[XY]$/.test(name)) return false;
+		const point = visioPointGlueTarget(attribute(node, 'F'));
+		if (
+			!point ||
+			!commands.some(
+				(command) =>
+					command.pageId === pageId &&
+					command.type === 'resize-shape' &&
+					command.shapeId === point.shapeId,
+			)
+		)
+			return false;
+		const shape = node.parentNode as Element | null;
+		const root = roots.get(pageId);
+		if (!root || !shape || !isStencilConnector(shape)) return false;
+		const glue = proven.get(shape) ?? proveConnector(root, attribute(shape, 'ID')!);
+		proven.set(shape, glue);
+		const end = glue.ends[name.startsWith('Begin') ? 'begin' : 'end'];
+		return glue.shape === shape && end?.target === point.shapeId && end.point === point.index;
+	}
 	const directAffected = (pageId: string, shapeId: string, cell: string) =>
 		commands.some(
 			(command) =>
@@ -280,8 +309,11 @@ export async function assertVisioMasterIndependence(
 			// Text format cells left to the document defaults are never geometry-dependent.
 			else if (!themeCell.test(name) && !/^(char|para)\./.test(name))
 				problem(`Missing effective master reference ${name}.`);
-		} else if (source.kind === 'instance' && isPlannedMemberCell(source.node)) {
-			// A group resize rewrites this stencil member's pose itself and proves its dependents.
+		} else if (
+			source.kind === 'instance' &&
+			(isPlannedMemberCell(source.node) || reroutedPoint(binding.pageId, source.node))
+		) {
+			// The resize or connector writer refreshes this cache and checks its dependents.
 		} else {
 			const formula = executableCellFormula(attribute(source.node, 'F'));
 			if (formula && !inertDoubleClickFormula(attribute(source.node, 'N') ?? '', formula)) {

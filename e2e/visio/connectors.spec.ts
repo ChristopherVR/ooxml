@@ -5,7 +5,7 @@ import { createVsdxFixture } from './fixture.mjs';
 import { openDemo } from './demo-page';
 
 /** Two local rectangles: 1 at (2, 7) and 2 at (6, 4), each 2 x 1 inches on an 8.5 x 11 page. */
-async function connectorFixture(): Promise<Buffer> {
+async function connectorFixture(grouped = false): Promise<Buffer> {
 	const zip = await JSZip.loadAsync(await createVsdxFixture('Left box'));
 	const xml = await zip.file('visio/pages/page1.xml')!.async('string');
 	const anchor = xml.match(/<Shape ID="1"[\s\S]*?<\/Shape>/u)![0];
@@ -15,10 +15,12 @@ async function connectorFixture(): Promise<Buffer> {
 			shape = shape.replace(new RegExp(`(<Cell N="${cell}" V=")[^"]+"`, 'u'), `$1${value}"`);
 		return shape.replaceAll('<Cell N="X" V="3"/>', '<Cell N="X" V="2"/>');
 	};
-	zip.file(
-		'visio/pages/page1.xml',
-		xml.replace(anchor, box('1', 'Left box', 2, 7) + box('2', 'Right box', 6, 4)),
-	);
+	const right = grouped
+		? `<Shape ID="3" Type="Group"><Cell N="PinX" V="6"/><Cell N="PinY" V="4"/>
+			<Cell N="Width" V="2"/><Cell N="Height" V="1"/><Cell N="LocPinX" V="1"/>
+			<Cell N="LocPinY" V="0.5"/><Shapes>${box('2', 'Right box', 1, 0.5)}</Shapes></Shape>`
+		: box('2', 'Right box', 6, 4);
+	zip.file('visio/pages/page1.xml', xml.replace(anchor, box('1', 'Left box', 2, 7) + right));
 	return zip.generateAsync({ type: 'nodebuffer' });
 }
 
@@ -42,6 +44,31 @@ const model = (viewer: Locator) =>
 			geometry: page.shapes.map((shape) => shape.geometry[0]?.path ?? ''),
 		};
 	});
+
+test('a point added over a group member attaches the connector to the group', async ({ page }) => {
+	await page.setViewportSize({ width: 1500, height: 1000 });
+	await openDemo(page);
+	const viewer = page.locator('visio-viewer');
+	await page.locator('#file').setInputFiles({
+		name: 'group-point.vsdx',
+		mimeType: 'application/vnd.ms-visio.drawing',
+		buffer: await connectorFixture(true),
+	});
+	await expect(viewer.locator('svg.paper')).toContainText('Right box');
+	await viewer.locator('svg.paper').click({ position: { x: 5, y: 5 } });
+	await page.keyboard.press('Control+Shift+1');
+	const point = await client(viewer, 5.25, 4.25);
+	await page.mouse.click(point.x, point.y);
+	await expect(viewer.locator('[data-point-shape="3"]')).toHaveCount(1);
+	await page.keyboard.press('Control+3');
+	await drag(page, await client(viewer, 2, 7), point);
+	const target = ['EndX', '3', 'Connections.X1'];
+	await expect.poll(async () => (await model(viewer)).connectors).toContainEqual(target);
+	await viewer.locator('.qat [data-command="undo"]').click();
+	await expect.poll(async () => (await model(viewer)).connectors).toHaveLength(0);
+	await viewer.locator('.qat [data-command="redo"]').click();
+	await expect.poll(async () => (await model(viewer)).connectors).toContainEqual(target);
+});
 
 test('connection points, point glue, right-angle routing and connector styles', async ({
 	page,

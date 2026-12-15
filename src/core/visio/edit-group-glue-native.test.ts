@@ -152,7 +152,73 @@ describe('a connector glued to the whole group', () => {
 			editVsdx(broken, [{ type: 'move-shape', ...group, x: 3.5, y: 6.5 }]),
 		).rejects.toMatchObject({ code: 'UNSUPPORTED_GEOMETRY_EDIT' });
 	});
-	it('keeps fixed-point glue and ungrouping outside this transform scope', async () => {
+	it('keeps a new group point attached through a move, resize, turn and point renumbering', async () => {
+		const added = await editVsdx(source, [
+			{ type: 'add-connection-point', ...group, x: 0.5, y: 0 },
+			{ type: 'add-connection-point', ...group, x: 1, y: 0.75 },
+		]);
+		const glued = await editVsdx(added.bytes, [
+			{
+				type: 'glue-connector',
+				pageId: '0',
+				shapeId: '5',
+				endpoint: 'begin',
+				target: '4',
+				point: 1,
+			},
+		]);
+		const page = (await parseVsdx(glued.bytes)).pages[0]!;
+		expect(visioMovementShape(page, '4')?.kind).toBe('group');
+		expect(visioResizeShape(page, '4')?.kind).toBe('group');
+		expect(visioUngroupCommand(page, ['4'])).toBeUndefined();
+		const [preview] = visioConnectorMovePreviews(page, new Set(['4']), { x: 0, y: 3 });
+		expect(preview!.points[0]!.x).toBeCloseTo(5);
+		expect(preview!.points[0]!.y).toBeCloseTo(page.height - 6.75);
+		const moved = await editVsdx(glued.bytes, [{ type: 'move-shape', ...group, x: 3.5, y: 6.5 }]);
+		expectEnds((await ends(moved.bytes)).slice(0, 2), [5, 6.75]);
+		const resize: VisioEdit = {
+			type: 'resize-shape',
+			...group,
+			width: 4,
+			height: 2,
+			anchor: { x: 0.5, y: 0.5 },
+		};
+		const resized = await editVsdx(moved.bytes, [resize]);
+		expectEnds((await ends(resized.bytes)).slice(0, 2), [5.5, 7]);
+		const turn = visioQuarterTurnCommand((await parseVsdx(resized.bytes)).pages[0]!, '4', 'left')!;
+		const turned = await editVsdx(resized.bytes, [turn]);
+		expectEnds((await ends(turned.bytes)).slice(0, 2), [3, 8.5]);
+		const renamed = await editVsdx(turned.bytes, [
+			{ type: 'delete-connection-point', ...group, index: 0 },
+		]);
+		expect((await parseVsdx(renamed.bytes)).pages[0]!.connectors).toContainEqual(
+			expect.objectContaining({
+				fromCell: 'BeginX',
+				toShapeId: '4',
+				toCell: 'Connections.X1',
+				toPart: 100,
+			}),
+		);
+		const freed = await editVsdx(renamed.bytes, [
+			{ type: 'delete-connection-point', ...group, index: 0 },
+		]);
+		expectEnds((await ends(freed.bytes)).slice(0, 2), [3, 8.5]);
+		expect((await parseVsdx(freed.bytes)).pages[0]!.connectors).toHaveLength(1);
+		// A separate master-instance reader of the same point is not the routed endpoint.
+		const zip = await JSZip.loadAsync(moved.bytes);
+		const path = 'visio/pages/page1.xml';
+		const xml = await zip.file(path)!.async('string');
+		const other = xml.replace(
+			/(<Shape ID="5"[^>]*>)/,
+			'$1<Cell N="TxtWidth" V="3" F="Sheet.4!Connections.X2"/>',
+		);
+		expect(other).not.toBe(xml);
+		zip.file(path, other);
+		await expect(
+			editVsdx(await zip.generateAsync({ type: 'uint8array' }), [resize]),
+		).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_PACKAGE_DEPENDENCY' });
+	});
+	it('refuses missing group points and ungrouping a glued group', async () => {
 		await expect(
 			editVsdx(source, [
 				{
@@ -164,7 +230,7 @@ describe('a connector glued to the whole group', () => {
 					point: 0,
 				},
 			]),
-		).rejects.toMatchObject({ code: 'UNSUPPORTED_GEOMETRY_EDIT' });
+		).rejects.toMatchObject({ code: 'EDIT_TARGET_NOT_FOUND' });
 		await expect(
 			editVsdx(await retarget(), [{ type: 'ungroup-shape', ...group }]),
 		).rejects.toMatchObject({ code: 'UNSUPPORTED_GEOMETRY_EDIT' });

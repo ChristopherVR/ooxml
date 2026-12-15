@@ -9,7 +9,11 @@ import {
 	slidingEnds,
 	type ConnectorSite,
 } from '../edit-connector-layout';
-import { isWholeShapeGlueCell, type VisioGlueBox } from '../edit-connector-glue';
+import {
+	connectionPointIndex,
+	isWholeShapeGlueCell,
+	type VisioGlueBox,
+} from '../edit-connector-glue';
 import { visioWalkRoute } from '../connector-route-walk';
 import { walkShape } from '../edit-stencil-connector-layout';
 import { connectorRoutePoints, VISIO_LINE_JUMP_LIMITS } from '../line-jumps';
@@ -137,9 +141,10 @@ export function visioConnectorMovePreviews(
 				const local = cell === 'BeginX' ? connector.lineEnds!.begin : connector.lineEnds!.end;
 				return [{ point: { x: a * local.x + c * local.y + e, y: b * local.x + d * local.y + f } }];
 			}
-			const idx = /^Connections\.X([1-9]\d*)$/.exec(row.toCell)?.[1];
-			if (idx === undefined) return dynamicSites(box(target), !target.connectionPoints?.length);
-			const point = target.connectionPoints?.find((p) => p.index === Number(idx) - 1);
+			if (isWholeShapeGlueCell(row.toCell))
+				return dynamicSites(box(target), !target.connectionPoints?.length);
+			const idx = connectionPointIndex(row.toCell);
+			const point = target.connectionPoints?.find((p) => p.index === idx);
 			return point ? [pointSite(box(target), point.x, point.y)] : undefined;
 		};
 		const begin = sites('BeginX'),

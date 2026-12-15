@@ -727,6 +727,12 @@ test saves and reopens the settings.
   and checks the preview, saved endpoints and reopened Connect rows against the box geometry.
   These direct-glue cases have no independent Visio measurement. `ui/auto-connect.test.ts`
   covers creating a new line to a local group and moving that group.
+- **Fixed points on local groups.** Clicking a member with the Connection Point tool adds a
+  point to the top-level group. The point stays at its fraction of the group's width and height.
+  The browser test in `e2e/visio/connectors.spec.ts` draws to that point and checks undo and
+  redo. `edit-group-glue-native.test.ts` retargets the fixture to a new point and checks the
+  saved ends through a move, resize, quarter turn, renumbering and removal. A separate formula
+  reading the same point still blocks resize. These cases use calculated expectations.
 - **Turned glue targets.** COM at 0.5 rad on a 1.5 x 2 box and on a 2 x 0.75 box at 30 degrees
   (the older recorded case) shows the glued end where the horizontal or vertical line through the
   centre crosses the facing side, or at the side midpoint when that line leaves through the
@@ -743,7 +749,7 @@ test saves and reopens the settings.
   connectors whose two ends are glued inside the selection (they reroute with the shapes; they are
   not translated).
 - **Remaining limits.** The editor still refuses groups that hold connectors, glued sources or
-  group master instances, fixed-point glue on the group itself, and stencil members with pose
+  group master instances, and stencil members with pose
   formulas other than the group's size. A connector in a selection still needs both ends glued
   inside the selection.
 

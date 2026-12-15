@@ -25,24 +25,14 @@ export function visioSceneToLocal(
 }
 
 /**
- * A top-level shape the core can glue to or give connection points: visible, local and 2D.
- * Master instances keep their master's points; groups and 1D shapes are refused.
+ * A visible 2D shape or local group can own new points. Master instances keep the master's.
  */
 export function visioConnectableShape(shape: VisioShape | undefined): shape is VisioShape {
-	return (
-		!!shape &&
-		shape.kind === 'shape' &&
-		!shape.hidden &&
-		!shape.masterId &&
-		!shape.children.length &&
-		shape.width > 0 &&
-		shape.height > 0
-	);
+	return visioGlueableShape(shape) && !shape.masterId;
 }
 
 /**
- * Dynamic glue can use a drawn 2D shape, a single-shape stencil instance, or a local group's
- * alignment box. Fixed connection points remain limited to single shapes.
+ * Dynamic and point glue can target a drawn 2D shape, single-shape stencil instance or local group.
  */
 export function visioGlueableShape(shape: VisioShape | undefined): shape is VisioShape {
 	return (
@@ -83,8 +73,7 @@ export function visioNearestConnectionPoint(
 	page: VisioPage,
 	point: VisioScenePoint,
 	radius: number,
-	eligible: (shape: VisioShape) => boolean = (shape) =>
-		shape.kind === 'shape' && visioGlueableShape(shape),
+	eligible: (shape: VisioShape) => boolean = visioGlueableShape,
 ): VisioConnectionPointHit | undefined {
 	let best: VisioConnectionPointHit | undefined;
 	for (const candidate of visioPageConnectionPoints(page, eligible)) {

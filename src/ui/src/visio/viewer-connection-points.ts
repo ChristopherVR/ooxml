@@ -10,6 +10,7 @@ import {
 } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
 import { pagePoint } from './viewer-page-point';
+import { connectorGlueTarget } from './viewer-connector-tool';
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** Fired on the viewport when a connector end drag starts or ends (see `viewer-line-endpoints`). */
@@ -34,7 +35,7 @@ export interface SelectedConnectionPoint {
 	index: number;
 }
 const REFUSED =
-	'Connection points can be added to local 2D shapes; groups, lines, connectors and master instances (whose points come from their master) are not edited here.';
+	'Add points to local 2D shapes or groups. Lines, connectors and master instances cannot own new points here.';
 
 /** The page's shapes by ID, including group members, with their page transforms. */
 function placedShapes(page: VisioPage): Map<string, { shape: VisioShape; world: VisioMatrix }> {
@@ -184,13 +185,13 @@ export class ViewerConnectionPoints {
 		const group = this.#hits(event)
 			.map((hit) => (hit as Element).closest?.<SVGGElement>('[data-shape-id]'))
 			.find((value) => !!value);
-		const shapeId = group?.dataset.shapeId;
-		if (!shapeId) {
+		if (!group) {
 			this.#selected = undefined;
 			this.render(this.controller.state);
 			return;
 		}
 		event.preventDefault();
+		const shapeId = connectorGlueTarget(page, group);
 		const shape = page.shapes.find((candidate) => candidate.id === shapeId);
 		const command =
 			shape && visioConnectableShape(shape)
