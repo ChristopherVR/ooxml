@@ -20,6 +20,8 @@ export function hasEditedCharacterFormatting(
 ): boolean {
 	if (
 		!segments?.some(({ style }) => {
+			// A segment made by the editor (a drawn text box, a typed run) can carry no style.
+			if (!style) return false;
 			const baseline = style.inheritedRunStyle;
 			if (!baseline || !style.authoredRunStyle) return false;
 			return characterKeys.some(

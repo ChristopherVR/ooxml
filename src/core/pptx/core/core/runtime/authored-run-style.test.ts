@@ -29,3 +29,9 @@ it('leaves SDK, inherited, unedited and paragraph-only formatting on the normal 
 	expect(hasEditedCharacterFormatting('AB', segments)).toBe(false);
 	expect(hasEditedCharacterFormatting('', undefined)).toBe(false);
 });
+
+it('skips segments that carry no style, as editor-made runs can', () => {
+	// The slide-background fill browser test saved a deck with such a run and crashed here.
+	const segments = [{ text: 'A' }, { text: 'B', style: {} }] as unknown as TextSegment[];
+	expect(hasEditedCharacterFormatting('AB', segments)).toBe(false);
+});
