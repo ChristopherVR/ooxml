@@ -167,7 +167,7 @@ export function bindVbaUserForms(
 			enabled = state.enabled;
 			items.forEach((item, i) => Object.assign(item, state.controls[i]));
 		};
-		const controls = attachControls(objects, items, notify);
+		const controls = attachControls(objects, items, notify, () => form);
 		const form = objects.add('UserForm', {
 			get(member, [index]) {
 				switch (member) {
@@ -266,18 +266,25 @@ export function bindVbaUserForms(
 			pending = true;
 			try {
 				if (type === 'Change') {
+					if (value === item.value) return { ok: true, status: 'completed', steps: 0 };
 					item.value = formString(value);
 					notify();
 				} else if (item.kind === 'CheckBox') {
 					item.value = !item.value;
 					notify();
 				}
-				const procedure = item.name + '_' + type;
 				if (!current() || disposed || !visible) throw new VbaHostError(424);
-				if (!handlers.has(procedure.toLowerCase()))
-					return { ok: true, status: 'completed', steps: 0 };
-				if (dialog) return await dialog.action(procedure);
-				return await runner.run(name + '.' + procedure);
+				let result: VbaRunResult = { ok: true, status: 'completed', steps: 0 };
+				for (const action of item.kind === 'CheckBox' ? ['Change', 'Click'] : [type]) {
+					const procedure = item.name + '_' + action;
+					if (!handlers.has(procedure.toLowerCase())) continue;
+					result = dialog
+						? await dialog.action(procedure)
+						: await runner.run(name + '.' + procedure);
+					if (!result.ok || result.status !== 'completed' || !visible || disposed || !current())
+						break;
+				}
+				return result;
 			} finally {
 				pending = false;
 			}

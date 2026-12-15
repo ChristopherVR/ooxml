@@ -79,7 +79,12 @@ export function defineControls(objects: VbaHostObjects) {
 	}
 }
 
-export function attachControls(objects: VbaHostObjects, controls: Control[], notify: () => void) {
+export function attachControls(
+	objects: VbaHostObjects,
+	controls: Control[],
+	notify: () => void,
+	owner: () => VbaWireObject,
+) {
 	const data = new Map(controls.map((c) => [c.name.toLowerCase(), c]));
 	const control = (name: string) => {
 		const item = data.get(name.toLowerCase());
@@ -108,6 +113,7 @@ export function attachControls(objects: VbaHostObjects, controls: Control[], not
 					}
 				},
 				let(member, _args, value) {
+					const before = c.value;
 					switch (member) {
 						case 'Enabled':
 							c.enabled = formFlag(value);
@@ -123,6 +129,10 @@ export function attachControls(objects: VbaHostObjects, controls: Control[], not
 								c.kind === 'CheckBox'
 									? formFlag(value)
 									: formString(value.t === 'string' ? value.v : undefined);
+					}
+					if (before !== c.value) {
+						objects.notifyControl(owner(), c.name, 'Change');
+						if (c.kind === 'CheckBox') objects.notifyControl(owner(), c.name, 'Click');
 					}
 					notify();
 				},

@@ -377,6 +377,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       ([VBA](../shared/vba.md)).
 - [ ] **P2** Editors open embedded UserForms with labels, text boxes, check boxes and
       command buttons. Hosts support modeless forms and one modal form at a time.
+      Text and check box changes trigger control handlers from VBA and the editor.
       Additional controls, nested frames and a designer remain open.
 - [ ] **P2** Hosts can load selected VBA-compatible Basic modules across local libraries
       from ODS, ODT or ODP and run Calc, Writer and Impress operations. ODS export can copy selected

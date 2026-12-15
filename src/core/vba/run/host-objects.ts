@@ -72,6 +72,8 @@ export class VbaHostObjects {
 			if (!owner?.id || !owner.class || p.kind.toLowerCase() !== 'sub') continue;
 			const prefix = owner.class.toLowerCase() + '_';
 			const name = p.name.toLowerCase();
+			if (owner.class === 'UserForm' && /_(?:change|click)$/.test(name))
+				this.#subscribers.set(owner.id + ':control:' + name, p.module);
 			if (name.startsWith(prefix))
 				this.#subscribers.set(owner.id + ':' + name.slice(prefix.length), p.module);
 		}
@@ -89,6 +91,15 @@ export class VbaHostObjects {
 		if (!module) return;
 		if (out.length >= 16) throw new VbaHostError(7);
 		out.push({ module, event, args: args() });
+	}
+
+	/** Only a macro's property write uses the host reply. UI actions run through the binding. */
+	notifyControl(owner: VbaWireObject, prefix: string, event: 'Change' | 'Click'): void {
+		const key = owner.id + ':control:' + (prefix + '_' + event).toLowerCase();
+		const module = this.#subscribers.get(key);
+		if (!module) return;
+		if (this.#events.length >= 16) throw new VbaHostError(7);
+		this.#events.push({ module, prefix, event, args: [] });
 	}
 
 	/** The Worker must wait even if this form has no UserForm_Activate procedure. */

@@ -237,11 +237,25 @@ export function parsePageMessage(data: unknown): VbaPageMessage {
 								const e = record(item, 'A host event');
 								const modal = flag(e.modal, 'Modal form');
 								if (modal && e.event !== 'Activate') fail('Expected a UserForm activation.');
+								const args = checkWireValues(e.args, meter);
+								const prefix =
+									e.prefix === undefined
+										? undefined
+										: identifier(e.prefix, 'A control name', meter);
+								if (
+									prefix &&
+									(prefix.length > 40 ||
+										modal ||
+										args.length ||
+										(e.event !== 'Click' && e.event !== 'Change'))
+								)
+									fail('Expected a UserForm control event.');
 								return {
 									...(modal ? { modal: true as const } : {}),
+									...(prefix ? { prefix } : {}),
 									module: identifier(e.module, 'A module name', meter),
 									event: identifier(e.event, 'An event name', meter),
-									args: checkWireValues(e.args, meter),
+									args,
 								};
 							});
 				return {

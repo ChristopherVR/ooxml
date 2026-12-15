@@ -488,6 +488,11 @@ Load the returned `module` and `documentObject` with the rest of the project, th
 Use `Show vbModeless`, or specify `showModal: false` for a modeless design. The
 host delivers Initialize, Activate and Deactivate and can call `form.input(name, text)`
 or `form.click(name)` to dispatch Change and Click from visible, enabled controls.
+A macro that assigns a different value also triggers the control's
+[`Change` handler](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/change-event)
+before the next statement, including during `UserForm_Initialize`. A check box
+also raises [`Click`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/click-event).
+Assigning the same value again leaves both handlers idle.
 Dispose the binding on reset, replacement or close. The host supplies the design and UI.
 The built-in editors display supported forms only after macro consent and a
 call to `Show`. They initialize each form on first use. The dialog identifies

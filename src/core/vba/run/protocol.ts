@@ -132,6 +132,8 @@ export type VbaPageMessage =
 export interface VbaHostEvent {
 	/** A UserForm activation with a continuation for the modal Show statement. */
 	readonly modal?: true;
+	/** A named control of a bound UserForm. */
+	readonly prefix?: string;
 	readonly module: string;
 	readonly event: string;
 	readonly args: readonly VbaWireValue[];
