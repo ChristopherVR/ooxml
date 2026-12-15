@@ -8,6 +8,7 @@ import {
 	loadXlsx,
 	pictureAnchorAt,
 	saveXlsx,
+	shapeEquationTargets,
 	type Workbook,
 } from '../index';
 
@@ -20,6 +21,80 @@ const shape = (workbook: Workbook, index = 0) => {
 	const drawing = workbook.sheets[0]?.drawings[index];
 	return drawing?.kind === 'unsupported' ? drawing.shape : undefined;
 };
+
+async function nestedEquations() {
+	const book = await loadXlsx(await fixture());
+	const edit = createEditSession(book);
+	edit.addShape(0, pictureAnchorAt({ row: 9, col: 1 }, 120, 45), {
+		kind: 'preset',
+		preset: 'rect',
+		name: 'Box',
+	});
+	edit.addShape(0, pictureAnchorAt({ row: 9, col: 5 }, 120, 45), {
+		kind: 'equation',
+		name: 'Second',
+		equation: markup('x^2'),
+	});
+	expect(edit.groupDrawings(0, [1, 2], 'Inner')).toBe(1);
+	expect(edit.groupDrawings(0, [0, 1], 'Outer')).toBe(0);
+	return book;
+}
+
+it('updates just one nested text box before and after saving, and keeps both equation branches on reorder and regroup', async () => {
+	const source = await nestedEquations();
+	const before = createEditSession(source);
+	expect(before.setShapeEquation(0, 0, 0, markup('a^2'))).toBe(true);
+	const bytes = await saveXlsx(source);
+	expect(await drawingXml(bytes)).toContain('a16:creationId');
+	const book = await loadXlsx(bytes);
+	const session = createEditSession(book);
+	const equations = () => shapeEquationTargets(shape(book)!);
+	expect(equations().map(({ path, equation }) => [path, equation.fallback])).toEqual([
+		[[0], 'a^2'],
+		[[1, 1], 'x^2'],
+	]);
+	expect(session.setShapeEquation(0, 0, 1, markup('\\sqrt{b}'))).toBe(true);
+	expect(equations()[1]?.shape.equationFallbackText?.body.text).toBe('\\sqrt{b}');
+	expect(session.undo()).toBe(true);
+	expect(await drawingXml(await saveXlsx(book))).toEqual(await drawingXml(bytes));
+	expect(session.redo()).toBe(true);
+	expect(session.reorderGroupChild(0, 0, [1, 1], -1)).toEqual([1, 0]);
+	expect(equations()[1]?.path).toEqual([1, 0]);
+	expect(session.ungroupDrawing(0, 0)).toEqual([0, 1]);
+	expect(session.setShapeEquation(0, 1, 0, markup('b^3'))).toBe(true);
+	expect(session.regroupDrawings(0, [0, 1])).toBe(0);
+	expect(session.setShapeEquation(0, 0, 0, markup('a^3'))).toBe(true);
+	const result = await saveXlsx(book);
+	const xml = await drawingXml(result);
+	expect(xml).toContain('a16:creationId');
+	const ids = [...xml.matchAll(/<xdr:cNvPr\b[^>]*\bid="(\d+)"/g)].map((match) => match[1]);
+	expect(ids[1]).toBe(ids[2]);
+	expect(ids[4]).toBe(ids[5]);
+	expect(new Set(ids).size).toBe(5);
+	expect(
+		shapeEquationTargets(shape(await loadXlsx(result))!).map(({ path, equation }) => [
+			path,
+			equation.fallback,
+		]),
+	).toEqual([
+		[[0], 'a^3'],
+		[[1, 0], 'b^3'],
+	]);
+});
+
+it('refuses ambiguous grouped fallback runs without changing the original source', async () => {
+	const bytes = await saveXlsx(await nestedEquations());
+	const zip = await JSZip.loadAsync(bytes);
+	const xml = (await drawingXml(bytes)).replace(
+		'x^2</a:t></a:r>',
+		'x^2</a:t></a:r><a:r><a:t>extra</a:t></a:r>',
+	);
+	zip.file('xl/drawings/drawing1.xml', xml);
+	const book = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+	const session = createEditSession(book);
+	expect(session.setShapeEquation(0, 0, 1, markup('b^2'))).toBe(false);
+	expect(await drawingXml(await saveXlsx(book))).toBe(xml);
+});
 
 it('writes a new equation text box with the native choice and linear fallback', async () => {
 	const book = createWorkbook();

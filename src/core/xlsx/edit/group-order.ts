@@ -43,7 +43,7 @@ export function canReorderGroupChild(
 }
 
 /** The XML of the group at `path` (without its last step) in a kept drawing, and its pairs. */
-function xmlSiblings(doc: XmlElement | undefined, shape: ShapeNode, path: GroupPath) {
+export function xmlSiblings(doc: XmlElement | undefined, shape: ShapeNode, path: GroupPath) {
 	let element = doc;
 	let node = shape;
 	for (const step of path.slice(0, -1)) {

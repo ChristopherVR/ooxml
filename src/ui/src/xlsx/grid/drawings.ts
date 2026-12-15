@@ -210,6 +210,17 @@ export class DrawingLayer {
 						// Pointer capture retargets dblclick to the drawing container. Keep the
 						// actual hit from pointerdown so a background click stays distinct.
 						const frame = view.sheet()?.drawings[index];
+						if (
+							frame?.kind === 'unsupported' &&
+							frame.shape?.kind === 'group' &&
+							view.ctx.selection.get().drawing === index &&
+							view.ctx.selection.get().groupChild?.length &&
+							view.ctx.commands.isEnabled('drawing.edit-equation')
+						) {
+							event.stopPropagation();
+							void view.ctx.commands.run('drawing.edit-equation');
+							return;
+						}
 						if (frame?.kind === 'unsupported' && frame.shape?.wordArt) {
 							event.stopPropagation();
 							view.ctx.selection.set({ drawing: index });
@@ -650,7 +661,15 @@ export class DrawingLayer {
 		node.xgChartPart = CHART_FILL_PARTS.includes(part as ChartFillPart)
 			? (part as ChartFillPart)
 			: undefined;
-		view.ctx.selection.set({ drawing: index });
+		const equationPath =
+			drawing.kind === 'unsupported' && drawing.shape?.kind === 'group'
+				? (event.target as Element).closest<SVGElement>('[data-equation-path]')?.dataset
+						.equationPath
+				: undefined;
+		view.ctx.selection.set({
+			drawing: index,
+			...(equationPath && { groupChild: equationPath.split('.').map(Number) }),
+		});
 		view.ctx.grid()?.focus();
 		const session = view.ctx.session();
 		if (view.ctx.readOnly() || !session) return;

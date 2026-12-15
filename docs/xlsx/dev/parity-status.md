@@ -306,9 +306,12 @@ Excel options, interactions or visual details in that area are implemented.
 12. Ribbon. Insert offers a preset Shapes gallery, editable text boxes, Equation, New Note, and
     Header & Footer. Recommended Charts is available through the Charts group when the ribbon
     folds it. Equation inserts a text box with Office Math and a linear text fallback.
-    Edit Equation opens the LaTeX editor for a selected equation text box. Imported equation
-    branches are kept on save and supported equations render as MathML on the grid. Grouped
-    equations are read-only inside the group. Header & Footer opens the inline editor in Page
+    Edit Equation opens the LaTeX editor for a selected equation text box. Selecting a group
+    lists its equations. Double-clicking an equation or choosing its text box in the Selection
+    Pane targets that box, even in a nested group. Supported equations render as MathML on
+    the grid. The editor preserves adjacent runs and updates the matching fallback text,
+    refusing edits that cannot identify a matching run in a fallback branch.
+    Header & Footer opens the inline editor in Page
     Layout view. PivotChart can create a clustered column chart from a worksheet range, Excel
     table or existing worksheet PivotTable. Chart Design > Field Buttons toggles all buttons or
     just the report filter, axis, legend or value buttons. Value buttons include calculated
@@ -375,6 +378,9 @@ The Excel 16.0 fixture `excel-equation-native.xlsx` was saved using the document
 anchor, `mc:Choice Requires="a14"` containing `xdr:sp/xdr:txBody/a:p/a14:m/m:oMathPara`, and
 an `mc:Fallback` text box with a plain DrawingML run. Excel 16.0 reopened an inserted fraction
 and an edited native text box and kept the structured equations when it saved both workbooks.
+Excel 16.0 also grouped two native equation boxes with a rectangle in a nested group. It
+reopened and re-saved all three versions after edits to the group, ungrouping and regrouping.
+Both Office Math branches and their edited fallback text survived those saves.
 [DrawingML Math](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/a2d24a62-1cc5-4079-8196-acd517dbfb61)
 
 Insert > WordArt creates an editable worksheet drawing. The picker offers 30

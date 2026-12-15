@@ -17,6 +17,22 @@ const xdr = (parent: XmlElement | undefined, local: string) => first(parent, loc
 
 const MAX_GROUP_DEPTH = 64;
 
+/** Text-only consumers such as PDF export use the matching fallback branch. */
+export function readEquationFallback(
+	shape: XmlElement | undefined,
+): ShapeNode['equationFallbackText'] {
+	const fallback = xdr(shape, 'txBody');
+	const body = parseDrawingTextBody(fallback);
+	const properties = first(fallback, 'bodyPr', NS.a);
+	if (body?.text)
+		return {
+			body,
+			...(first(properties, 'spAutoFit', NS.a) && { autoFit: true }),
+			...(att(properties, 'wrap') === 'none' && { noWrap: true }),
+		};
+	return undefined;
+}
+
 const EMPTY_MARKER = { row: 0, col: 0, colOffset: 0, rowOffset: 0 };
 
 /** The media part a shape's picture fill embeds, when the drawing's rels name one. */
@@ -134,16 +150,8 @@ export function readShapeNode(
 		const equations = readEquationParagraphs(element, branches?.fallback);
 		if (equations) {
 			node.equationParagraphs = equations;
-			const fallback = own(branches?.fallback, 'txBody');
-			const fallbackText = parseDrawingTextBody(fallback);
-			const properties = first(fallback, 'bodyPr', NS.a);
-			if (fallbackText?.text) {
-				node.equationFallbackText = {
-					body: fallbackText,
-					...(first(properties, 'spAutoFit', NS.a) && { autoFit: true }),
-					...(att(properties, 'wrap') === 'none' && { noWrap: true }),
-				};
-			}
+			const fallback = readEquationFallback(branches?.fallback);
+			if (fallback) node.equationFallbackText = fallback;
 		}
 		if (text && (text.text || equations)) node.text = text;
 		const wordArt = node.textBox && readWordArtShape(body);

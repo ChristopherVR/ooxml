@@ -1,6 +1,7 @@
 import { checkEquationTree, MAX_OMML_LENGTH } from '../math/limits';
 import { NS, children, elements, first, parseXml, type XmlElement } from '../xml/index';
 import { outerXml } from './read/xml-util';
+import type { ShapeNode } from './model-shapes';
 
 const DRAWING_MATH = 'http://schemas.microsoft.com/office/drawing/2010/main';
 const STRICT_MATH = 'http://purl.oclc.org/ooxml/officeDocument/math';
@@ -13,6 +14,33 @@ export interface ShapeEquation {
 
 type ShapeTextItem = { kind: 'text'; text: string } | ({ kind: 'equation' } & ShapeEquation);
 export type EquationParagraphs = ShapeTextItem[][];
+
+/** Equation numbers in the edit session follow drawing order, then paragraph
+ * and run order within each text box. A selected subtree retains these numbers. */
+export function shapeEquationTargets(root: ShapeNode, selection: readonly number[] = []) {
+	const result: {
+		shape: ShapeNode;
+		path: number[];
+		equation: ShapeEquation;
+		index: number;
+		local: number;
+	}[] = [];
+	let index = 0;
+	function visit(shape: ShapeNode, path: number[]) {
+		let local = 0;
+		for (const paragraph of shape.equationParagraphs ?? [])
+			for (const equation of paragraph) {
+				if (equation.kind !== 'equation') continue;
+				if (selection.every((step, i) => path[i] === step))
+					result.push({ shape, path, equation, index, local });
+				local++;
+				index++;
+			}
+		shape.children?.forEach((child, i) => visit(child, [...path, i]));
+	}
+	visit(root, []);
+	return result;
+}
 
 const mathWrapper = (node: XmlElement) =>
 	node.localName === 'm' && node.namespaceURI === DRAWING_MATH;
@@ -83,12 +111,15 @@ export function readEquationParagraphs(
 
 /** Edits replace one OMML element and its matching fallback run, preserving adjacent content. */
 export function replaceShapeEquation(
-	anchorXml: string,
+	source: string | XmlElement,
 	index: number,
 	value: Required<ShapeEquation>,
 ) {
-	const doc = parseXml(anchorXml);
-	for (const content of elements(doc.documentElement)) {
+	const root = typeof source === 'string' ? parseXml(source).documentElement : source;
+	const doc = root.ownerDocument;
+	const leaf =
+		root.namespaceURI === NS.mc || (root.namespaceURI === NS.xdr && root.localName === 'sp');
+	for (const content of leaf ? [root] : elements(root)) {
 		const branches = equationShapeBranches(content);
 		const choice =
 			branches?.shape ??
@@ -107,6 +138,7 @@ export function replaceShapeEquation(
 				const fallbacks = other ? elements(other).filter(textRun) : [];
 				const match =
 					fallbacks.length === runs.length ? first(fallbacks[position], 't', NS.a) : undefined;
+				if (branches?.fallback && !match) return;
 				if (match) match.textContent = value.fallback;
 				return { doc, choice, fallback: branches?.fallback };
 			}

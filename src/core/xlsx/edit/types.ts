@@ -336,6 +336,7 @@ export interface EditSession {
 		gesture?: string,
 	): void;
 	setTextBoxText(sheet: number, index: number, text: string): void;
+	/** Equation index in drawing order, including nested text boxes (see shapeEquationTargets). */
 	setShapeEquation(
 		sheet: number,
 		index: number,

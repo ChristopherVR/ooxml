@@ -51,6 +51,7 @@ import * as docProps from './doc-properties';
 import * as themeEdits from './theme';
 import { setSheetBackground } from './background';
 import * as nativeShapes from './native-shapes';
+import { setShapeEquation } from './equations';
 import * as ink from './ink';
 import { formatDrawing } from './drawing-format';
 import * as groups from './group-drawings';
@@ -470,7 +471,7 @@ export function createEditSession(
 		formatDrawing: (s, index, intent) => formatDrawing(ctx, s, index, intent),
 		setTextBoxText: (s, index, text) => nativeShapes.setTextBoxText(ctx, s, index, text),
 		setShapeEquation: (s, index, equation, value) =>
-			nativeShapes.setShapeEquation(ctx, s, index, equation, value),
+			setShapeEquation(ctx, s, index, equation, value),
 		reorderDrawing: (s, index, direction) => arrange.reorderDrawing(ctx, s, index, direction),
 		groupDrawings: (s, indices, name) => groups.groupDrawings(ctx, s, indices, name),
 		ungroupDrawing: (s, index) => groups.ungroupDrawing(ctx, s, index),

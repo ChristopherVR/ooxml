@@ -6,13 +6,7 @@ import type { ShapeNode } from '../model-shapes';
 import { type EditContext, sheetAt, sheetDrawingAt } from './context';
 import { patchShapeText } from '../write/native-shape';
 import { checkAnchor } from './drawings';
-import { buildXml } from '../../xml/index';
-import {
-	parseShapeEquation,
-	readEquationParagraphs,
-	replaceShapeEquation,
-	type ShapeEquation,
-} from '../shape-equations';
+import { parseShapeEquation, type ShapeEquation } from '../shape-equations';
 
 export type NewDrawingShape =
 	| { kind: 'preset'; preset: string; name: string }
@@ -137,34 +131,4 @@ export function setTextBoxText(ctx: EditContext, s: number, index: number, text:
 		drawing.shape.text = plainText(text);
 		if (drawing.sourceXml) drawing.shapeEdit = { ...drawing.shapeEdit, text: true };
 	});
-}
-
-export function setShapeEquation(
-	ctx: EditContext,
-	sheet: number,
-	index: number,
-	equation: number,
-	value: Required<ShapeEquation>,
-): boolean {
-	const drawing = sheetDrawingAt(ctx.workbook, sheet, index);
-	if (!isWorksheetShape(drawing) || !drawing.shape.equationParagraphs) return false;
-	const current = drawing.shape.equationParagraphs
-		.flat()
-		.filter((item) => item.kind === 'equation')[equation];
-	if (!current?.omml) return false;
-	if (current.omml === value.omml) return true;
-	parseShapeEquation(value);
-	if (drawing.sourceXml) {
-		const changed = replaceShapeEquation(drawing.sourceXml, equation, value);
-		if (!changed) return false;
-		const next = readEquationParagraphs(changed.choice, changed.fallback);
-		if (!next) return false;
-		editDrawings(ctx, sheet, 'Edit Equation', () => {
-			drawing.sourceXml = buildXml(changed.doc);
-			drawing.shape.equationParagraphs = next;
-		});
-	} else {
-		editDrawings(ctx, sheet, 'Edit Equation', () => Object.assign(current, value));
-	}
-	return true;
 }

@@ -11,6 +11,7 @@ import {
 	controlPreviewSvg,
 	formControlSvg,
 	shapeSvg,
+	shapeEquationTargets,
 	type FormControlAction,
 	type FormControlObject,
 	type ShapeNode,
@@ -50,6 +51,20 @@ export function paintShape(
 		svg.removeAttribute('role');
 		svg.removeAttribute('aria-label');
 		mountShapeEquations(svg, equations, view.ctx.t('Equation'));
+		if (shape.kind === 'group') {
+			const paths = new Map(
+				shapeEquationTargets(shape).map(({ shape: box, path }) => [box.equationParagraphs, path]),
+			);
+			for (const slot of svg.querySelectorAll<SVGForeignObjectElement>(
+				'foreignObject[data-equation-text]',
+			)) {
+				const item = equations[Number(slot.dataset.equationText)];
+				const path = item && paths.get(item.paragraphs);
+				if (!path) continue;
+				slot.dataset.equationPath = path.join('.');
+				slot.style.pointerEvents = 'auto';
+			}
+		}
 	}
 	node.append(svg);
 }

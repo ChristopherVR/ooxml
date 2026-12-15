@@ -193,9 +193,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       a moved formula keeps its references (`SUM(B2:B3)` stays as written), where Excel rewrites
       them for the deleted row; the chart area cannot use `xlsx/formula/shift-formula.ts` without
       a shared reference shifter.
-- [ ] **P1** Equations: Excel inserts, edits and saves standalone Office Math text boxes with the
-      editor Word uses (`src/ui/src/math/`); open: equations in grouped Excel text boxes, legacy
-      OLE equation previews, and authoring equations in Visio (Visio previews and keeps equations
+- [x] **P1** Excel inserts, edits and saves Office Math text boxes, including nested groups,
+      with the editor Word uses (`src/ui/src/math/`). Excel 16 reopened and re-saved grouped,
+      ungrouped and regrouped equations. See `src/core/xlsx/edit/equations.test.ts` and
+      `e2e/xlsx/equation.spec.ts` for editing and saving across all six bindings.
+- [ ] **P1** Legacy OLE equation previews and authoring equations in Visio (Visio previews and keeps equations
       embedded from Word; desktop Visio 16 disables its own equation command).
 - [ ] **P1** SmartArt layouts the preview marks approximate (`src/core/diagram/layout-preview.ts`;
       an edited diagram's regenerated cache binds to Office's presentation points but its

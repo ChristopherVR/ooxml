@@ -7,6 +7,7 @@ import type { DrawingObject } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import type { PixelBox } from '../layout/anchors';
 import { selfContainedXml } from '../read/xml-util';
+import { equationShapeBranches } from '../shape-equations';
 import { patchWordArtShape } from '../word-art';
 import { patchNativeShape } from '../write/native-shape';
 import { isWorksheetShape } from './native-shapes';
@@ -18,6 +19,16 @@ const KINDS = new Map<string, ShapeNode['kind']>([
 	['pic', 'picture'],
 	['graphicFrame', 'graphicFrame'],
 ]);
+
+/** Office Math has one identity across its Choice and Fallback shapes. Other
+ * alternate-content wrappers remain opaque and cannot be rebuilt safely. */
+function memberKind(element: XmlElement) {
+	return element.namespaceURI === NS.xdr
+		? KINDS.get(element.localName)
+		: equationShapeBranches(element)
+			? 'shape'
+			: undefined;
+}
 
 function hasLinkedContent(node: XmlElement): boolean {
 	return (
@@ -83,7 +94,7 @@ export function pairGroupChildren(
 ): GroupPair[] | undefined {
 	const pairs: GroupPair[] = [];
 	for (const element of groupContent(group)) {
-		const kind = element.namespaceURI === NS.xdr ? KINDS.get(element.localName) : undefined;
+		const kind = memberKind(element);
 		const node = children[pairs.length];
 		if (!kind || !node || node.kind !== kind) return undefined;
 		pairs.push({ node, element });
@@ -93,7 +104,6 @@ export function pairGroupChildren(
 
 /** A copy of `shape` whose leaves carry the XML they were read from (a group is rebuilt from it). */
 function treeFromElement(shape: ShapeNode, element: XmlElement): ShapeNode | undefined {
-	if (shape.equationParagraphs) return undefined;
 	const copy = structuredClone(shape);
 	if (shape.kind !== 'group') {
 		if (hasLinkedContent(element)) return undefined;
@@ -118,7 +128,6 @@ function treeFromElement(shape: ShapeNode, element: XmlElement): ShapeNode | und
 function shapeTree(drawing: DrawingObject): ShapeNode | undefined {
 	if (!isWorksheetShape(drawing)) return undefined;
 	const shape = structuredClone(drawing.shape);
-	if (shape.equationParagraphs) return undefined;
 	if (!drawing.sourceXml) {
 		// A drawing made here (or a group already rebuilt) holds its content in the model.
 		return shape;
@@ -128,10 +137,8 @@ function shapeTree(drawing: DrawingObject): ShapeNode | undefined {
 		: drawing.sourceXml;
 	const xml = drawing.shapeEdit ? patchNativeShape(source, shape, drawing.shapeEdit) : source;
 	const root = parseXml(xml).documentElement;
-	const node = elements(root).find(
-		(child) => child.namespaceURI === NS.xdr && KINDS.has(child.localName),
-	);
-	if (!node || KINDS.get(node.localName) !== shape.kind) return undefined;
+	const node = elements(root).find(memberKind);
+	if (!node || memberKind(node) !== shape.kind) return undefined;
 	return treeFromElement(shape, node);
 }
 

@@ -57,11 +57,15 @@ export function nativeShapeXml(
 	if (shape.sourceShapeXml) {
 		const doc = parseXml(shape.sourceShapeXml);
 		const node = doc.documentElement;
-		const identity = doc.getElementsByTagNameNS(NS.xdr, 'cNvPr')[0];
-		identity?.setAttribute('id', String(id));
-		if (shape.hidden) identity?.setAttribute('hidden', '1');
-		else identity?.removeAttribute('hidden');
-		patchTransform(node, shape, true);
+		const branches = equationShapeBranches(node);
+		for (const part of branches ? [branches.shape, branches.fallback] : [node]) {
+			if (!part) continue;
+			const identity = part.getElementsByTagNameNS(NS.xdr, 'cNvPr')[0];
+			identity?.setAttribute('id', String(id));
+			if (shape.hidden) identity?.setAttribute('hidden', '1');
+			else identity?.removeAttribute('hidden');
+			patchTransform(part, shape, true);
+		}
 		return buildXml(node);
 	}
 	if (shape.wordArt) {

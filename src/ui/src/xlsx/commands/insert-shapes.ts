@@ -4,6 +4,7 @@ import {
 	loadedXlsxGeometryKit,
 	loadXlsxGeometryEngine,
 	pictureAnchorAt,
+	shapeEquationTargets,
 	type XlsxGeometryKit,
 } from 'ooxml-core/xlsx';
 import { editing, icon, target, type EditorContext, type RibbonControl } from 'ooxml-core/xlsx/ui';
@@ -152,11 +153,9 @@ export function insertShapeCommands() {
 					const drawing = index === undefined ? undefined : target(ctx)?.ws.drawings[index];
 					return (
 						drawing?.kind === 'unsupported' &&
-						Boolean(
-							drawing.shape?.textBox &&
-							drawing.shape.equationParagraphs?.some((p) =>
-								p.some((run) => run.kind === 'equation' && run.omml),
-							),
+						!!drawing.shape &&
+						shapeEquationTargets(drawing.shape, ctx.selection.get().groupChild).some(
+							({ equation, shape }) => shape.textBox && equation.omml,
 						)
 					);
 				},
