@@ -7,6 +7,7 @@ import type { VisioPictureInsertEdit } from './edit-metadata-commands';
 import { emf, record, setWord } from './emf-admission.test-fixtures';
 import { VisioPackage } from './package';
 import { parseVsdx } from './parser';
+import { copySnapshotScene } from './ui/snapshot-scene';
 import { bmpPicture, svgPicture, tiffPicture } from './picture-test-fixtures';
 
 const insertPicture = (image: Uint8Array): VisioPictureInsertEdit => ({
@@ -48,7 +49,7 @@ describe('Visio picture format round trips', () => {
 			const resized = await editVsdx(inserted.bytes, [
 				{ type: 'resize-shape', pageId: '0', shapeId: '1', width: 4, height: 2 },
 			]);
-			const image = (await parseVsdx(resized.bytes)).pages[0]?.shapes[0]?.image;
+			const image = copySnapshotScene(await parseVsdx(resized.bytes)).pages[0]?.shapes[0]?.image;
 			expect(image).toMatchObject({
 				mimeType: extension === 'tiff' ? 'image/png' : mime,
 				pixelWidth: 2,
@@ -57,6 +58,7 @@ describe('Visio picture format round trips', () => {
 				height: 2,
 			});
 			if (extension === 'tiff') {
+				expect(image?.sourceMimeType).toBe('image/tiff');
 				expect(decodePng(image!.bytes)?.rgb).toEqual(Uint8Array.of(255, 0, 0, 0, 255, 0));
 			}
 			const reopened = await VisioPackage.open(resized.bytes);

@@ -6,6 +6,7 @@ import { encodeJpeg } from '../drawingml/raster-resample';
 import { createVsdx } from './create-document';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
+import { copySnapshotScene } from './ui/snapshot-scene';
 
 const target = { pageId: '0', shapeId: '1' };
 const compress = { type: 'compress-picture', ...target, targetPpi: 96 } as const;
@@ -96,6 +97,9 @@ it('balances only the visible opaque pixels and saves editable adjustments witho
 	expect(saved.contrast).toBe(1);
 	expect(saved.brightness).toBeCloseTo(0.5 + (255 - 192) / 255);
 	expect(saved.bytes).toEqual(image);
+	expect(copySnapshotScene(await parseVsdx(result.bytes)).pages[0]!.shapes[0]!.image).toEqual(
+		saved,
+	);
 	const reset = await editVsdx(result.bytes, [
 		{ type: 'set-picture-adjust', ...target, brightness: 0.5, contrast: 0.5 },
 	]);
