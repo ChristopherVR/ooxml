@@ -3,6 +3,9 @@ import JSZip from 'jszip';
 import type { DocxEditorElement } from '../../viewers/docx/packages/web-component/src';
 import { reopenDocument } from './helpers';
 
+/** Wide enough that the Review tab keeps its Changes group (Accept, Reject) unfolded, beside Compare. */
+test.use({ viewport: { width: 2100, height: 950 } });
+
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 /** A 3x2 table, R1C1 to R3C2. */
 async function tableDocument(): Promise<Buffer> {

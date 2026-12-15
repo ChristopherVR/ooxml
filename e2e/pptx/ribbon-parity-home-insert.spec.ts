@@ -275,6 +275,8 @@ test.describe('Insert', () => {
 	];
 	/** Split buttons: the face is 50px, the chevron sits below it. */
 	const SPLIT = ['insert.slides.newSlide', 'insert.symbols.equation'];
+	/** Split buttons listed under LARGE to keep their place in the order check. */
+	const SPLIT_IN_LARGE = new Set(['insert.text.textBox']);
 	const LARGE = [
 		'insert.slides.reuseSlides',
 		'insert.tables.table',
@@ -316,7 +318,7 @@ test.describe('Insert', () => {
 		);
 		expect(new Set(groups.map((group) => group.height)).size).toBe(1);
 		for (const id of LARGE) {
-			expectLarge(controls[id], id);
+			expectLarge(controls[id], id, SPLIT_IN_LARGE.has(id) ? 46 : undefined);
 		}
 		for (const id of SPLIT) {
 			expectLarge(controls[id], id, 46);

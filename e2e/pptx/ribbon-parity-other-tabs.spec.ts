@@ -241,7 +241,7 @@ const CONTEXTUAL: {
 		label: 'Chart Design',
 		fixture: 'ribbon-galleries.pptx',
 		tab: 'chartDesign',
-		groups: ['Chart Layouts', 'Chart Styles'],
+		groups: ['Chart Layouts', 'Chart Styles', 'Data', 'Type'],
 		pick: (page) => elementsOfType(page, 'chart').first(),
 	},
 	{

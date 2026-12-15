@@ -4,6 +4,9 @@ import JSZip from 'jszip';
 import { fileInput } from './helpers';
 import type { DocxEditorElement } from '../../viewers/docx/packages/web-component/src';
 
+/** Wide enough that the Review tab keeps its Changes group (Accept, Reject) unfolded, beside Compare. */
+test.use({ viewport: { width: 2100, height: 950 } });
+
 const fixture = fileURLToPath(
 	new URL('../../src/core/docx/__fixtures__/review-moves/core-created.docx', import.meta.url),
 );

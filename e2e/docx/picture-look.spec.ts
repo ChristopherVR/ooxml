@@ -83,45 +83,49 @@ for (const framework of FRAMEWORKS)
 		await page.screenshot({ path: `test-results/picture-look-${framework}.png` });
 	});
 
-for (const framework of FRAMEWORKS)
-	test(`${framework}: bevels, Tight wrapping and crop handles on the editing surface`, async ({
-		page,
-	}) => {
-		await page.goto(`/?framework=${framework}`);
-		const bytes = await picturePackage(
-			`<w:p>${inlinePicture(BEVEL)}</w:p>` +
-				`<w:p>${anchoredPicture({ id: 3, h: ['column', 0], v: ['paragraph', 0], wrap: TIGHT })}<w:r><w:t>Text wraps around the triangle.</w:t></w:r></w:p>`,
-		);
-		await reopenDocument(page, 'pictures-3d.docx', bytes);
-		const editor = page.locator('docx-editor');
-		const surface = editor.locator('.ProseMirror');
-		// The bevel is lit with PowerPoint's bevel filter.
-		const bevelled = surface.locator('.dve-picture svg.dve-picture-frame').first();
-		await expect(bevelled.locator('filter feDiffuseLighting')).not.toHaveCount(0);
-		// Tight wrapping follows the authored polygon.
-		const tight = surface.locator(
-			'.dve-picture.dve-float-side-left, .dve-picture.dve-float-side-right',
-		);
-		await expect(tight).toHaveCount(1);
-		expect(await tight.evaluate((element) => getComputedStyle(element).shapeOutside)).toContain(
-			'polygon(',
-		);
-		// Crop: drag the right handle in, then Enter applies it.
-		await bevelled.click();
-		await editor.getByRole('tab', { name: 'Picture Format', exact: true }).click();
-		await editor
-			.locator('[data-ribbon-tab="picture-format"]')
-			.getByRole('button', { name: 'Crop', exact: true })
-			.click();
-		const handle = editor.locator('.dve-crop-overlay .dve-crop-r');
-		await expect(handle).toBeVisible();
-		const box = (await handle.boundingBox())!;
-		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-		await page.mouse.down();
-		await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2, { steps: 4 });
-		await page.mouse.up();
-		await page.keyboard.press('Enter');
-		await expect(editor.locator('.dve-crop-overlay')).toHaveCount(0);
-		expect(await savedXml(editor)).toMatch(/<a:srcRect r="\d+"\/>/);
-		await page.screenshot({ path: `test-results/picture-3d-crop-${framework}.png` });
-	});
+test.describe('Picture Format on a wide window', () => {
+	// Wide enough that the Picture Format tab keeps its Size group (Crop) unfolded.
+	test.use({ viewport: { width: 2100, height: 950 } });
+	for (const framework of FRAMEWORKS)
+		test(`${framework}: bevels, Tight wrapping and crop handles on the editing surface`, async ({
+			page,
+		}) => {
+			await page.goto(`/?framework=${framework}`);
+			const bytes = await picturePackage(
+				`<w:p>${inlinePicture(BEVEL)}</w:p>` +
+					`<w:p>${anchoredPicture({ id: 3, h: ['column', 0], v: ['paragraph', 0], wrap: TIGHT })}<w:r><w:t>Text wraps around the triangle.</w:t></w:r></w:p>`,
+			);
+			await reopenDocument(page, 'pictures-3d.docx', bytes);
+			const editor = page.locator('docx-editor');
+			const surface = editor.locator('.ProseMirror');
+			// The bevel is lit with PowerPoint's bevel filter.
+			const bevelled = surface.locator('.dve-picture svg.dve-picture-frame').first();
+			await expect(bevelled.locator('filter feDiffuseLighting')).not.toHaveCount(0);
+			// Tight wrapping follows the authored polygon.
+			const tight = surface.locator(
+				'.dve-picture.dve-float-side-left, .dve-picture.dve-float-side-right',
+			);
+			await expect(tight).toHaveCount(1);
+			expect(await tight.evaluate((element) => getComputedStyle(element).shapeOutside)).toContain(
+				'polygon(',
+			);
+			// Crop: drag the right handle in, then Enter applies it.
+			await bevelled.click();
+			await editor.getByRole('tab', { name: 'Picture Format', exact: true }).click();
+			await editor
+				.locator('[data-ribbon-tab="picture-format"]')
+				.getByRole('button', { name: 'Crop', exact: true })
+				.click();
+			const handle = editor.locator('.dve-crop-overlay .dve-crop-r');
+			await expect(handle).toBeVisible();
+			const box = (await handle.boundingBox())!;
+			await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+			await page.mouse.down();
+			await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2, { steps: 4 });
+			await page.mouse.up();
+			await page.keyboard.press('Enter');
+			await expect(editor.locator('.dve-crop-overlay')).toHaveCount(0);
+			expect(await savedXml(editor)).toMatch(/<a:srcRect r="\d+"\/>/);
+			await page.screenshot({ path: `test-results/picture-3d-crop-${framework}.png` });
+		});
+});

@@ -6,6 +6,9 @@ import type { DocxEditorElement } from '../../viewers/docx/packages/web-componen
 import { fileInput } from './helpers';
 import { fieldDocx } from './field-fixtures';
 
+/** Wide enough that the Review tab keeps its Changes group (Accept, Reject) unfolded, beside Compare. */
+test.use({ viewport: { width: 2100, height: 950 } });
+
 for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'])
 	for (const action of ['Accept all', 'Reject all'])
 		test(`${framework}: ${action} resolves a tracked simple-field result deletion with one instruction`, async ({
