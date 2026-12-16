@@ -17,7 +17,7 @@ import type { FileOpeners, FileUploader, OpenFileDetail, TeamsApp } from './team
 import type { FileEmbeds } from './content-preview';
 
 export interface TeamsProps {
-	/** Shared-state room: 1-100 alphanumeric, `-` or `_`. Default `demo`. */
+	/** Shared-state room: 1-128 alphanumeric, `-` or `_`. Default `demo`. */
 	workspaceId?: string;
 	userName?: string;
 	/** Stable id for authorship. Defaults to one remembered in this browser. */
