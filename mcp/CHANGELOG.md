@@ -36,7 +36,7 @@ entries are generated from [Conventional Commits](https://www.conventionalcommit
 
 <!-- release-notes: 2.5 -->
 
-The combined server's tools, schemas and bounds are unchanged in this release; this version ships its rewritten README, which says what the server does, what it does not do and what it sends over the network. It is published against `ooxml-core` 2.5.0, whose `ooxml-core/automation` definitions it runs, so the documents its tools save gain that release's writer fixes. Install it with the packages under "Released together"; the [migration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/migration-2.5.md) has nothing to change for MCP servers.
+The combined server's tools, schemas and bounds are unchanged in this release; this version ships its rewritten README, which says what the server does, what it does not do and what it sends over the network. It is published against `ooxml-core` 2.5.0, whose `ooxml-core/automation` definitions it runs, so the documents its tools save gain that release's writer fixes. Install it with the packages under "Released together"; the [migration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/releases/2.5/migration.md) has nothing to change for MCP servers.
 
 **[Introducing OOXML 2.5](https://christophervr.github.io/ooxml/releases/2.5/)** tells the story of this release. Every change to the shared UI and MCP packages is listed in [the release notes](https://christophervr.github.io/ooxml/releases/2.5/#changes-ui-mcp) ([Markdown on GitHub](https://github.com/ChristopherVR/ooxml/blob/main/docs/releases/2.5.md#changes-ui-mcp)).
 
@@ -53,7 +53,7 @@ The combined server's tools, schemas and bounds are unchanged in this release; t
 
 <!-- release-notes: 2.0 -->
 
-This release makes the combined server safer to hand to an agent you do not fully trust. Excel writes refuse formulas that could send workbook data out of the file, file tools refuse paths that could leave the document root before they touch the disk, and the PowerPoint theme and metadata tools now save what they change. The server needs Node.js 22.3 or newer. Install it with the format packages released alongside it, listed under "Released together"; the [migration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/migration-2.0.md) covers each breaking change.
+This release makes the combined server safer to hand to an agent you do not fully trust. Excel writes refuse formulas that could send workbook data out of the file, file tools refuse paths that could leave the document root before they touch the disk, and the PowerPoint theme and metadata tools now save what they change. The server needs Node.js 22.3 or newer. Install it with the format packages released alongside it, listed under "Released together"; the [migration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/releases/2.0/migration.md) covers each breaking change.
 
 **[Introducing OOXML 2.0](https://christophervr.github.io/ooxml/releases/2.0/)** tells the story of this release. Every change to the shared UI and MCP packages is listed in [the release notes](https://christophervr.github.io/ooxml/releases/2.0/#changes-ui-mcp) ([Markdown on GitHub](https://github.com/ChristopherVR/ooxml/blob/main/docs/releases/2.0.md#changes-ui-mcp)).
 
