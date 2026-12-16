@@ -2,6 +2,7 @@ import {
 	applyRibbonGalleryItem,
 	buildRibbonGallery,
 	commitsThroughDeckStyle,
+	createTableBorderPen,
 	galleryDeckView,
 } from 'ooxml-ui/pptx';
 import type {
@@ -66,6 +67,8 @@ export function createRibbonGalleryHost(
 			onthemechange?.(theme);
 		}
 	});
+	// The Table Design > Draw Borders pen: one per viewer, kept for its life.
+	const tablePen = createTableBorderPen();
 	const context = (): RibbonGalleryContext => {
 		const handler = editor.getHandler();
 		// While a hover preview shows, galleries are built from the original deck (stable tiles).
@@ -88,6 +91,9 @@ export function createRibbonGalleryHost(
 			selectedTableCells: editor.tableCells
 				.cellsFor(editor.selectedElement?.id)
 				.map(({ row, col }) => ({ row, column: col })),
+			recentColors: editor.mruColors,
+			rememberColor: (hex: string) => editor.recordRecentColor(hex),
+			tablePen,
 		};
 	};
 

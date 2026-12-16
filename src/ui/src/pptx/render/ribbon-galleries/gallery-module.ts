@@ -13,7 +13,10 @@ import type {
 
 export interface RibbonGalleryModule {
 	build(ctx: RibbonGalleryContext): RibbonGalleryDescriptor;
-	/** `action` is the context menu entry chosen on the tile, when one was. */
+	/**
+	 * `action` is the context menu entry chosen on the tile, when one was, or the `#rrggbb` a footer
+	 * command that asks for a colour (More Colors, Eyedropper) brought.
+	 */
 	apply(
 		itemId: string,
 		ctx: RibbonGalleryContext,

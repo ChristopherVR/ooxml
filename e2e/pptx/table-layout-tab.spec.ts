@@ -100,6 +100,30 @@ test('Table Design > Borders draws and removes the lines of the selected cell', 
 	await expect.poll(width).toBe(0);
 	await pick('topBorder');
 	await expect.poll(width).toBeGreaterThan(0);
+	// Picking a drawn edge again takes it away, as in PowerPoint.
+	await pick('topBorder');
+	await expect.poll(width).toBe(0);
+});
+
+test('Table Design > Draw Borders sets the pen Borders draws with', async ({ page }) => {
+	await loadDeck(page, fixture('table-styling.pptx'));
+	await selectTableCell(page, cellAt(page, 1, 1));
+	await page.locator('[data-ribbon-contextual-tab="tableDesign"]').first().click();
+	const edge = () =>
+		cellAt(page, 1, 1).evaluate((cell) => {
+			const style = getComputedStyle(cell);
+			return { width: Number.parseFloat(style.borderTopWidth), color: style.borderTopColor };
+		});
+	const pick = async (control: string, item: string) => {
+		await command(page, control).click();
+		await page.locator(`[data-ribbon-gallery-popup] [data-gallery-item="${item}"]:visible`).click();
+	};
+	await pick('tableDesign.tableStyles.borders', 'noBorder');
+	await pick('tableDesign.drawBorders.penWeight', '3');
+	await pick('tableDesign.drawBorders.penColor', 'standard-darkRed');
+	await pick('tableDesign.tableStyles.borders', 'topBorder');
+	await expect.poll(async () => (await edge()).width).toBeGreaterThanOrEqual(3);
+	await expect.poll(async () => (await edge()).color).toBe('rgb(192, 0, 0)');
 });
 
 test('Table Design > Shading fills and clears the selected cell', async ({ page }) => {
@@ -115,6 +139,26 @@ test('Table Design > Shading fills and clears the selected cell', async ({ page 
 	await command(page, 'tableDesign.tableStyles.shading').click();
 	await page.locator('[data-ribbon-gallery-popup] [data-gallery-footer="noFill"]:visible').click();
 	await expect.poll(fill).toBe('rgba(0, 0, 0, 0)');
+	// More Fill Colors: the browser's colour dialog cannot be driven, so answer it as it would.
+	await command(page, 'tableDesign.tableStyles.shading').click();
+	await page
+		.locator('[data-ribbon-gallery-popup] [data-gallery-footer="moreColors"]:visible')
+		.evaluate((button) => {
+			const input = button.closest('[data-office-gallery]')?.querySelector('input[type="color"]');
+			if (input instanceof HTMLInputElement) input.click = () => {};
+			(button as HTMLButtonElement).click();
+			if (input instanceof HTMLInputElement) {
+				input.value = '#3a7bd5';
+				input.dispatchEvent(new Event('change'));
+			}
+		});
+	await expect.poll(fill).toBe('rgb(58, 123, 213)');
+	// The custom colour joins Recent Colors.
+	await command(page, 'tableDesign.tableStyles.shading').click();
+	await expect(
+		page.locator('[data-ribbon-gallery-popup] [data-gallery-item="recent-3a7bd5"]:visible'),
+	).toBeVisible();
+	await page.keyboard.press('Escape');
 });
 
 test('Table Size and Select stay disabled with a reason', async ({ page }) => {

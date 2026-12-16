@@ -1,33 +1,30 @@
 /**
  * Table Design > Shading: the deck's Theme Colors (each base colour over its five lighter and
- * darker steps), Office's Standard Colors and No Fill, applied as the `a:tcPr` fill of the
- * selected cells, or of every cell when the table frame is selected.
+ * darker steps), Office's Standard Colors, the viewer's Recent Colors, No Fill, More Fill Colors
+ * and Eyedropper, applied as the `a:tcPr` fill of the selected cells, or of every cell when the
+ * table frame is selected. The colour picker is the one Pen Color shares
+ * (`gallery-colour-sections.ts`).
  *
  * A theme pick stores the scheme reference (`backgroundColorRef`), so the saved cell keeps
  * `a:schemeClr` with its `lumMod`/`lumOff` and follows a theme change, as PowerPoint's does. A
- * standard colour is a plain sRGB fill. No Fill writes an explicit `a:noFill`, so the cell no
- * longer shows the table style's fill. PowerPoint's More Fill Colors, Eyedropper, Picture,
- * Gradient, Texture and Table Background entries are not offered here; the Inspector keeps the
- * custom colour, gradient and pattern fills.
+ * standard, recent or custom colour is a plain sRGB fill; More Fill Colors and Eyedropper add
+ * theirs to Recent Colors. No Fill writes an explicit `a:noFill`, so the cell no longer shows
+ * the table style's fill. PowerPoint's Picture, Gradient, Texture and Table Background entries are
+ * not offered here; the Inspector keeps the gradient, pattern and picture fills.
  *
  * @module render/ribbon-galleries/table-shading-gallery
  */
-import { OFFICE_STANDARD_COLORS } from 'ooxml-core/color';
-import type { PptxTableCellStyle, PptxThemeColorRef } from 'ooxml-core/pptx';
+import type { PptxTableCellStyle } from 'ooxml-core/pptx';
 
 import {
-	buildThemeColorSwatchGrid,
-	THEME_COLOR_SWATCH_COLUMN_LABEL_KEYS,
-	THEME_COLOR_SWATCH_VARIANT_LABEL_KEYS,
-	type ThemeColorSwatch,
-	type ThemeColorSwatchColumn,
-} from '../theme-color-swatches';
+	colourGalleryFooter,
+	colourGallerySections,
+	resolveColourGalleryPick,
+} from './gallery-colour-sections';
 import type { RibbonGalleryModule } from './gallery-module';
-import type { RibbonGalleryContext, RibbonGalleryItem } from './gallery-types';
+import type { RibbonGalleryContext } from './gallery-types';
 import { styleCells } from './table-layout-ops';
 
-const TILE = 16;
-const HEX = /^#[0-9a-f]{6}$/iu;
 const NO_FILL = 'noFill';
 
 /** The fill keys a Shading pick replaces, so a gradient, pattern or picture does not win. */
@@ -49,82 +46,6 @@ const FILL_KEYS: ReadonlyArray<keyof PptxTableCellStyle> = [
 	'backgroundImageFillPath',
 	'backgroundImageFillData',
 ];
-
-/** PowerPoint's Standard Colors row, with the dictionary key of each name. */
-const STANDARD = OFFICE_STANDARD_COLORS.map((swatch) => {
-	const name = swatch.label.replace(/\s+(\w)/gu, (_, letter: string) => letter.toUpperCase());
-	const id = name.charAt(0).toLowerCase() + name.slice(1);
-	return { id: `standard-${id}`, key: `pptx.colorPicker.officeStandard.${id}`, ...swatch };
-});
-
-interface ThemeEntry {
-	id: string;
-	swatch: ThemeColorSwatch;
-}
-
-/** The columns the grid can draw whole (a base colour and its five steps). */
-function drawable(columns: readonly ThemeColorSwatchColumn[]): ThemeColorSwatchColumn[] {
-	return columns.filter(
-		(column) =>
-			column.variants.length === 5 &&
-			column.variants.every((swatch: ThemeColorSwatch) => swatch.variant),
-	);
-}
-
-/** Row by row, as PowerPoint lays the grid out: the base colours, then each step. */
-function themeEntries(columns: readonly ThemeColorSwatchColumn[]): ThemeEntry[] {
-	const entries: ThemeEntry[] = columns.map((column) => ({
-		id: `theme-${column.scheme}`,
-		swatch: column.base,
-	}));
-	for (let step = 0; step < 5; step++) {
-		for (const column of columns) {
-			const swatch = column.variants[step];
-			if (swatch?.variant) {
-				entries.push({
-					id: `theme-${column.scheme}-${swatch.variant.kind}-${swatch.variant.percent}`,
-					swatch,
-				});
-			}
-		}
-	}
-	return entries;
-}
-
-/** A filled square; the colour is checked against `#rrggbb`, never user text. */
-function tile(hex: string): string {
-	const fill = HEX.test(hex) ? hex : '#000000';
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE}" height="${TILE}" viewBox="0 0 16 16" role="img" aria-hidden="true"><rect x="0.5" y="0.5" width="15" height="15" fill="${fill}" stroke="currentColor" stroke-opacity="0.35"/></svg>`;
-}
-
-function themeItem(entry: ThemeEntry, applied: boolean): RibbonGalleryItem {
-	const { ref, variant, hex, label } = entry.swatch;
-	const columnKey = THEME_COLOR_SWATCH_COLUMN_LABEL_KEYS[ref.scheme] ?? '';
-	const columnLabel = label.split(',')[0] ?? label;
-	if (!variant) {
-		return { id: entry.id, labelKey: columnKey, label, previewSvg: tile(hex), applied };
-	}
-	return {
-		id: entry.id,
-		labelKey: THEME_COLOR_SWATCH_VARIANT_LABEL_KEYS[variant.kind],
-		labelParams: { percent: variant.percent },
-		labelParamKeys: { color: { key: columnKey, fallback: columnLabel } },
-		label,
-		previewSvg: tile(hex),
-		applied,
-	};
-}
-
-function sameRef(a: PptxThemeColorRef | undefined, b: PptxThemeColorRef): boolean {
-	return (
-		a !== undefined &&
-		a.scheme === b.scheme &&
-		a.lumMod === b.lumMod &&
-		a.lumOff === b.lumOff &&
-		a.tint === undefined &&
-		a.shade === undefined
-	);
-}
 
 /** The style of the first selected cell, or of the top-left cell when the frame is selected. */
 function currentStyle(ctx: RibbonGalleryContext): PptxTableCellStyle | undefined {
@@ -161,57 +82,29 @@ function fillCells(
 	);
 }
 
-function grid(ctx: RibbonGalleryContext): ThemeColorSwatchColumn[] {
-	return drawable(buildThemeColorSwatchGrid(ctx.themeColorMap));
-}
-
 export const TABLE_SHADING_GALLERY: RibbonGalleryModule = {
 	build(ctx) {
 		const style = currentStyle(ctx);
-		const columns = grid(ctx);
-		const isSolid = solid(style);
-		const hex = style?.backgroundColor?.toLowerCase();
-		const sections = [];
-		if (columns.length > 0) {
-			sections.push({
-				id: 'theme',
-				titleKey: 'pptx.colorPicker.themeColors',
-				title: 'Theme Colors',
-				columns: columns.length,
-				tileWidth: TILE,
-				tileHeight: TILE,
-				items: themeEntries(columns).map((entry) =>
-					themeItem(entry, isSolid && sameRef(style?.backgroundColorRef, entry.swatch.ref)),
-				),
-			});
-		}
-		sections.push({
-			id: 'standard',
-			titleKey: 'pptx.colorPicker.standardColors',
-			title: 'Standard Colors',
-			columns: STANDARD.length,
-			tileWidth: TILE,
-			tileHeight: TILE,
-			items: STANDARD.map((swatch) => ({
-				id: swatch.id,
-				labelKey: swatch.key,
-				label: swatch.label,
-				previewSvg: tile(swatch.hex),
-				applied: isSolid && !style?.backgroundColorRef && hex === swatch.hex,
-			})),
-		});
+		const current = solid(style)
+			? { hex: style?.backgroundColor, ref: style?.backgroundColorRef }
+			: undefined;
 		return {
 			id: 'tableShading',
 			labelKey: 'pptx.gallery.tableDesign.shading',
 			label: 'Shading',
 			disabled: ctx.element?.type !== 'table',
-			sections,
+			sections: colourGallerySections(ctx, current),
 			footer: [
 				{ id: NO_FILL, labelKey: 'pptx.gallery.tableDesign.shading.noFill', label: 'No Fill' },
+				...colourGalleryFooter(
+					'pptx.gallery.tableDesign.shading.moreColors',
+					'More Fill Colors...',
+					current?.hex,
+				),
 			],
 		};
 	},
-	apply(itemId, ctx) {
+	apply(itemId, ctx, action) {
 		const element = ctx.element;
 		if (element?.type !== 'table') {
 			return null;
@@ -220,18 +113,14 @@ export const TABLE_SHADING_GALLERY: RibbonGalleryModule = {
 		if (itemId === NO_FILL) {
 			return fillCells(element, cells, { fillMode: 'none' });
 		}
-		const standard = STANDARD.find((swatch) => swatch.id === itemId);
-		if (standard) {
-			return fillCells(element, cells, { fillMode: 'solid', backgroundColor: standard.hex });
-		}
-		const theme = themeEntries(grid(ctx)).find((entry) => entry.id === itemId);
-		if (!theme) {
+		const pick = resolveColourGalleryPick(itemId, ctx, action);
+		if (!pick) {
 			return null;
 		}
 		return fillCells(element, cells, {
 			fillMode: 'solid',
-			backgroundColor: theme.swatch.hex,
-			backgroundColorRef: { ...theme.swatch.ref },
+			backgroundColor: pick.hex,
+			...(pick.ref && { backgroundColorRef: pick.ref }),
 		});
 	},
 };

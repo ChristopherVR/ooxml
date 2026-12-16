@@ -40,6 +40,8 @@ export function galleryContextFor(
 	tableSelection?: GalleryTableSelection | null,
 	activeSlide?: PptxSlide | null,
 	deckStyle?: DeckStyleHost | null,
+	/** Viewer state the colour and pen galleries read: Recent Colors and the Draw Borders pen. */
+	extras?: Pick<RibbonGalleryContext, 'recentColors' | 'rememberColor' | 'tablePen'>,
 ): RibbonGalleryContext {
 	const handler = deck?.getHandler();
 	// While a hover preview shows, galleries are built from the original deck (stable tiles).
@@ -61,6 +63,7 @@ export function galleryContextFor(
 		selectedTableCells: tableLayoutCells(
 			tableSelection && tableSelection.elementId === element?.id ? tableSelection : null,
 		),
+		...extras,
 	};
 }
 

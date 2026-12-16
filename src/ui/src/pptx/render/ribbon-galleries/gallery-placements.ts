@@ -170,6 +170,20 @@ export const CONTEXTUAL_TAB_GROUPS: Record<
 				{ gallery: 'tableBorders', control: 'tableDesign.tableStyles.borders', mode: 'dropdown' },
 			],
 		},
+		{
+			group: 'tableDesign.drawBorders',
+			labelKey: 'pptx.ribbon.groupDrawBorders',
+			label: 'Draw Borders',
+			galleries: [
+				{ gallery: 'tablePenStyle', control: 'tableDesign.drawBorders.penStyle', mode: 'dropdown' },
+				{
+					gallery: 'tablePenWeight',
+					control: 'tableDesign.drawBorders.penWeight',
+					mode: 'dropdown',
+				},
+				{ gallery: 'tablePenColor', control: 'tableDesign.drawBorders.penColor', mode: 'dropdown' },
+			],
+		},
 	],
 	tableLayout: [
 		{

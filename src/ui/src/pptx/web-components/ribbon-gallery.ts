@@ -23,7 +23,10 @@ export type GalleryTranslate = (
 export type RibbonGalleryPickEvent = CustomEvent<{
 	gallery: string;
 	itemId: string;
-	/** The context menu entry chosen on the tile (Background Styles: `all` or `selected`). */
+	/**
+	 * The context menu entry chosen on the tile (Background Styles: `all` or `selected`), or the
+	 * `#rrggbb` a footer command that asks for a colour brought (More Colors, Eyedropper).
+	 */
 	action?: string;
 }>;
 /** A previewable gallery's tile is hovered or keyboard-focused (`gallery-preview`). */
@@ -94,6 +97,7 @@ export function officeGalleryState(
 			: undefined,
 		sections: descriptor.sections.map((section) => ({
 			title: section.titleKey ? caption(t, section.titleKey, section.title ?? '') : section.title,
+			...(section.list && { list: true }),
 			columns: section.columns,
 			tileWidth: section.tileWidth,
 			tileHeight: section.tileHeight,
@@ -104,6 +108,8 @@ export function officeGalleryState(
 		footer: descriptor.footer?.map((action) => ({
 			id: action.id,
 			label: caption(t, action.labelKey, action.label),
+			...(action.input && { input: action.input }),
+			...(action.value && { value: action.value }),
 		})),
 	};
 }
@@ -113,6 +119,7 @@ interface SharedGallery extends HTMLElement {
 	triggerIcon(): Element | null;
 	attributeChangedCallback(): void;
 	connectedCallback(): void;
+	disconnectedCallback(): void;
 }
 
 /**
@@ -154,6 +161,7 @@ export function definePptxRibbonGallery(registry: CustomElementRegistry): void {
 		}
 		set descriptor(value: RibbonGalleryDescriptor | undefined) {
 			this.#descriptor = value;
+			this.#watch();
 			this.#sync();
 			// Lazily loaded content: swap in the rebuilt descriptor unless the host set another since.
 			void value?.ready?.then((next) => {
@@ -173,6 +181,30 @@ export function definePptxRibbonGallery(registry: CustomElementRegistry): void {
 		override connectedCallback(): void {
 			attachRibbonGalleryStyles(this.ownerDocument);
 			super.connectedCallback();
+			if (!this.#unwatch && this.#descriptor?.live) {
+				// It changed while the element was away: show it as it is now.
+				this.descriptor = this.#descriptor.live.rebuild();
+			}
+		}
+		override disconnectedCallback(): void {
+			super.disconnectedCallback();
+			this.#unwatch?.();
+			this.#unwatch = undefined;
+		}
+		#unwatch: (() => void) | undefined;
+		/** Follow the viewer state a live descriptor shows (the Draw Borders pen). */
+		#watch(): void {
+			this.#unwatch?.();
+			this.#unwatch = undefined;
+			const live = this.#descriptor?.live;
+			if (!live) {
+				return;
+			}
+			this.#unwatch = live.subscribe(() => {
+				if (this.#descriptor?.live === live) {
+					this.descriptor = live.rebuild();
+				}
+			});
 		}
 		/** The ribbon control's own artwork when it has one, else the named pptx glyph. */
 		override triggerIcon(): Element | null {

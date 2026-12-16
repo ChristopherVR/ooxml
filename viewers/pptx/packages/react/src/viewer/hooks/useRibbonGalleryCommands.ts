@@ -1,4 +1,9 @@
-import { commitsThroughDeckStyle, galleryDeckView, tableLayoutCells } from 'ooxml-ui/pptx';
+import {
+	commitsThroughDeckStyle,
+	createTableBorderPen,
+	galleryDeckView,
+	tableLayoutCells,
+} from 'ooxml-ui/pptx';
 import type {
 	DeckStyleHost,
 	RibbonGalleryApplyResult,
@@ -24,7 +29,7 @@ import type {
 	PptxThemeColorScheme,
 	PptxThemeFontScheme,
 } from 'pptx-viewer-core';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { RefObject } from 'react';
 
 import type { RibbonGalleryCommands } from '../components/ribbon-gallery-context';
@@ -47,6 +52,10 @@ export interface UseRibbonGalleryCommandsInput {
 	updateThemeFontScheme: (fontScheme: PptxThemeFontScheme) => Promise<void>;
 	/** The slide being edited, for Background Styles' applied mark. */
 	activeSlide?: PptxSlide | null | undefined;
+	/** The viewer's Recent Colors, shown by the colour galleries (Shading, Pen Color). */
+	recentColors?: readonly string[] | undefined;
+	/** Adds a More Colors or Eyedropper pick to Recent Colors. */
+	rememberColor?: ((hex: string) => void) | undefined;
 	/** The Design galleries' hover preview and their effect and background commits. */
 	deckStyle?: DeckStyleHost | undefined;
 	/** Apply a whole theme (Design > Themes); without it a theme pick is ignored. */
@@ -75,7 +84,11 @@ export function useRibbonGalleryCommands(
 		applyThemeData,
 		activeSlide,
 		deckStyle,
+		recentColors,
+		rememberColor,
 	} = input;
+	// The Table Design > Draw Borders pen: one per viewer, kept for its life.
+	const [tablePen] = useState(createTableBorderPen);
 	// Read at render time: the handler is created by the load pipeline, which
 	// also replaces `theme`, so a new handler always comes with a re-render.
 	const handler = handlerRef.current;
@@ -93,8 +106,21 @@ export function useRibbonGalleryCommands(
 			selectedTableCells: tableLayoutCells(tableEditorState),
 			activeSlide: deck.activeSlide ?? null,
 			...(handler?.getThemeVariants().length ? { themeVariants: handler.getThemeVariants() } : {}),
+			...(recentColors && { recentColors }),
+			...(rememberColor && { rememberColor }),
+			tablePen,
 		}),
-		[selectedElement, deck.themeColorMap, deck.theme, handler, tableEditorState, deck.activeSlide],
+		[
+			selectedElement,
+			deck.themeColorMap,
+			deck.theme,
+			handler,
+			tableEditorState,
+			deck.activeSlide,
+			recentColors,
+			rememberColor,
+			tablePen,
+		],
 	);
 	const dispatch = useCallback(
 		(result: RibbonGalleryApplyResult) => {

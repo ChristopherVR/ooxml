@@ -3983,33 +3983,44 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Convert (to shapes) are enabled and wired across all five bindings
       (`ribbon-galleries/smartart-commands.ts`, `smartart-layout.ts`, `smartart-commands.test.ts`
       and per-binding ribbon gallery regressions).
-- [ ] **P2** Table Design lacks Effects and Draw Borders; Table Layout's Select,
-      View Gridlines, Table Size and Arrange are disabled.
+- [ ] **P2** Table Design lacks Effects, and Draw Borders has no Draw Table or Eraser (drawing and
+      erasing lines on the slide with the pen); Table Layout's Select, View Gridlines, Table Size
+      and Arrange are disabled.
 - [x] **P2** Table Design > Shading fills the selected cells, or the whole table, with a theme
       colour (stored as the scheme reference with its lighter or darker step, so it follows a
       theme change), one of Office's ten Standard Colors, or No Fill, which writes an explicit
       `a:noFill` (`ribbon-galleries/table-shading-gallery.ts`, `table-shading-gallery.test.ts`,
       `table-cell-shading-edit.test.ts`, `e2e/pptx/table-layout-tab.spec.ts`). A cell's own No
       Fill now hides the table style's band and emphasis fill on the slide, as in PowerPoint
-      (`table-cell-css.test.ts`).
-- [ ] **P3** Table Design > Shading lacks PowerPoint's More Fill Colors, Eyedropper, Picture,
-      Gradient, Texture and Table Background entries (the Inspector keeps custom colour, gradient
-      and pattern fills), and it has no Recent Colors row.
-- [ ] **P3** The Standard Colors row of PowerPoint's other colour pickers (font colour, the
-      Inspector's swatches: `OFFICE_COLOR_SWATCHES` in `src/ui/src/form/color-swatches.ts`) lists
-      Black, White, Red, Green, Blue, Orange, Purple, Cyan, Pink and Gray, not Office's Dark Red to
-      Purple row (`OFFICE_STANDARD_COLORS` in `ooxml-core/color`) that Table Design > Shading
-      uses.
+      (`table-cell-css.test.ts`). More Fill Colors (the browser's colour dialog), Eyedropper and
+      a Recent Colors row (the viewer's MRU list, which a More Fill Colors or Eyedropper pick
+      joins) share one colour picker with Pen Color in all five bindings
+      (`ribbon-galleries/gallery-colour-sections.ts`, `src/ui/src/ribbon/gallery-footer-input.test.ts`).
+- [ ] **P3** Table Design > Shading lacks PowerPoint's Picture, Gradient, Texture and Table
+      Background entries (the Inspector keeps gradient, pattern and picture fills). Its Eyedropper
+      needs the browser's EyeDropper API (Chromium) and is left out elsewhere; the pointer-sampling
+      fallback of View > Eyedropper is not offered there, and PowerPoint's More Colors dialog
+      (Standard and Custom tabs, transparency) is the browser's colour dialog.
+- [x] **P3** The Standard Colors row of every PowerPoint colour picker (font colour, highlight,
+      Draw pens, the Inspector's swatches, Shading, Pen Color) is Office's Dark Red to Purple row:
+      `OFFICE_COLOR_SWATCHES` (`src/ui/src/form/color-swatches.ts`) is built from
+      `OFFICE_STANDARD_COLORS` in `ooxml-core/color`, the one list Word, Excel and Visio show
+      through `office-ui-color-grid` (`src/ui/src/form/color-swatches.test.ts`).
 - [x] **P2** Table Design > Borders offers PowerPoint's twelve choices (No Border, All, Outside,
       Inside, Top, Bottom, Left, Right, Inside Horizontal, Inside Vertical, Diagonal Down and Up)
       on the selected cell range or the whole table; an outside edge is also written on the
       neighbouring cell (`ribbon-galleries/table-borders-gallery.ts`,
       `table-borders-gallery.test.ts`, `e2e/pptx/table-layout-tab.spec.ts`). Saving now drops a
       diagonal that No Border removed (`table-cell-borders-edit.test.ts`).
-- [ ] **P3** Table Design > Borders draws a solid 1 pt black line because the Draw Borders pen
-      (style, weight, colour) does not exist yet, picking an edge that is already drawn does not
-      remove it as PowerPoint does, and the choices show as tiles with names rather than
-      PowerPoint's labelled list.
+- [x] **P3** Table Design > Borders draws with the Draw Borders pen: Table Design > Draw Borders
+      has Pen Style (PowerPoint's eight dashes), Pen Weight (1/4 to 6 pt) and Pen Color (the
+      shared colour picker), one pen per viewer in all five bindings. An entry whose edges the
+      selection carries shows as chosen and picking it again removes them, and the choices show as
+      a labelled list (`ribbon-galleries/table-pen-galleries.ts`, `table-border-pen.ts`,
+      `table-borders-gallery.test.ts`, `table-pen-galleries.test.ts`,
+      `e2e/pptx/table-layout-tab.spec.ts`). Only the cell's own lines count as drawn (a table
+      style's lines do not), a diagonal keeps no dash (the cell model has none), and a theme pen
+      colour is saved as plain sRGB.
 - [x] **P2** Table Layout > Properties changes the whole table's horizontal alignment for
       editable rectangular tables. Center and right ignore the stored left indent; Left uses it
       again. Unedited logical alignment and other table properties survive export

@@ -1005,6 +1005,7 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `pictureFormat.accessibility`       | Alt Text                     |
 | `pictureFormat.arrange`             | Arrange                      |
 | `tableDesign.tableStyles`           | Table Styles                 |
+| `tableDesign.drawBorders`           | Draw Borders                 |
 | `tableLayout.table`                 | Table                        |
 | `tableLayout.rowsColumns`           | Rows & Columns               |
 | `tableLayout.merge`                 | Merge                        |
@@ -1289,6 +1290,9 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `tableDesign.tableStyles.gallery`                 | Table Styles gallery                                                          |
 | `tableDesign.tableStyles.shading`                 | Shading                                                                       |
 | `tableDesign.tableStyles.borders`                 | Borders                                                                       |
+| `tableDesign.drawBorders.penStyle`                | Pen Style                                                                     |
+| `tableDesign.drawBorders.penWeight`               | Pen Weight                                                                    |
+| `tableDesign.drawBorders.penColor`                | Pen Color                                                                     |
 | `tableLayout.table.select`                        | Select                                                                        |
 | `tableLayout.table.viewGridlines`                 | View Gridlines                                                                |
 | `tableLayout.rowsColumns.deleteRows`              | Delete Rows                                                                   |

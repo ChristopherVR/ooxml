@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { applyRibbonGalleryItem, buildRibbonGallery } from './gallery-registry';
 import type { RibbonGalleryContext } from './gallery-types';
+import { createTableBorderPen } from './table-border-pen';
 
 /** A 4 x 4 table; the tests select the 2 x 2 block in the middle. */
 function table(): PptxElement {
@@ -58,6 +59,12 @@ describe('Table Design > Borders', () => {
 			'diagonalDownBorder',
 			'diagonalUpBorder',
 		]);
+		expect(gallery.sections[0]).toMatchObject({ list: true, columns: 1 });
+		expect(gallery.sections[0]?.items[0]).toMatchObject({
+			labelKey: 'pptx.gallery.tableDesign.border.bottomBorder',
+			label: 'Bottom Border',
+			applied: false,
+		});
 		expect(buildRibbonGallery('tableBorders', { element: null }).disabled).toBe(true);
 	});
 
@@ -135,5 +142,100 @@ describe('Table Design > Borders', () => {
 	it('does nothing for a non-table selection or an unknown item', () => {
 		expect(applyRibbonGalleryItem('tableBorders', 'allBorders', { element: null })).toBeNull();
 		expect(applyRibbonGalleryItem('tableBorders', 'thick', { element: table() })).toBeNull();
+	});
+
+	it('draws with the Draw Borders pen: dash, weight and colour', () => {
+		const tablePen = createTableBorderPen({ dash: 'lgDash', weight: 3, color: '#C00000' });
+		const element = table();
+		const cell = element.type === 'table' ? element.tableData?.rows[1]?.cells[1] : undefined;
+		if (cell)
+			cell.style = {
+				borderTopDash: 'custom',
+				borderTopDashSegments: [{ dash: 100000, space: 100000 }],
+			};
+		const data = apply('topBorder', {
+			element,
+			selectedTableCells: [{ row: 1, column: 1 }],
+			tablePen,
+		});
+		expect(style(data, 1, 1)).toStrictEqual({
+			borderTopWidth: 4,
+			borderTopColor: '#c00000',
+			borderTopDash: 'lgDash',
+		});
+		expect(style(data, 0, 1)).toMatchObject({ borderBottomWidth: 4, borderBottomDash: 'lgDash' });
+		const crossed = apply('diagonalUpBorder', {
+			element: table(),
+			selectedTableCells: [{ row: 0, column: 0 }],
+			tablePen,
+		});
+		expect(style(crossed, 0, 0)).toStrictEqual({
+			borderDiagUpWidth: 4,
+			borderDiagUpColor: '#c00000',
+		});
+	});
+
+	it('marks an entry whose edges are drawn and removes them when it is picked again', () => {
+		const selectedTableCells = [{ row: 1, column: 1 }];
+		const top = apply('topBorder', { element: table(), selectedTableCells });
+		const element = { ...table(), tableData: top } as PptxElement;
+		const applied = (ctx: RibbonGalleryContext) =>
+			buildRibbonGallery('tableBorders', ctx)
+				.sections[0]?.items.filter((item) => item.applied)
+				.map((item) => item.id);
+		expect(applied({ element, selectedTableCells })).toStrictEqual(['topBorder']);
+		const removed = apply('topBorder', { element, selectedTableCells });
+		expect(style(removed, 1, 1)).toMatchObject({
+			borderTopWidth: 0,
+			borderTopColor: 'transparent',
+		});
+		// The shared line goes from the neighbour too.
+		expect(style(removed, 0, 1).borderBottomWidth).toBe(0);
+		const after = { ...table(), tableData: removed } as PptxElement;
+		expect(applied({ element: after, selectedTableCells })).toStrictEqual([]);
+	});
+
+	it('marks All Borders, Outside and each edge once every line is drawn', () => {
+		const framed = apply('allBorders', { element: table() });
+		const element = { ...table(), tableData: framed } as PptxElement;
+		const items = buildRibbonGallery('tableBorders', { element, selectedTableCells: MIDDLE })
+			.sections[0]?.items;
+		expect(items?.filter((item) => item.applied).map((item) => item.id)).toStrictEqual([
+			'bottomBorder',
+			'topBorder',
+			'leftBorder',
+			'rightBorder',
+			'allBorders',
+			'outsideBorders',
+			'insideBorders',
+			'insideHorizontalBorder',
+			'insideVerticalBorder',
+		]);
+		// Picking Inside Borders again takes only the inside lines away.
+		const opened = apply('insideBorders', { element, selectedTableCells: MIDDLE });
+		expect(style(opened, 1, 1)).toMatchObject({
+			borderTopWidth: PEN,
+			borderLeftWidth: PEN,
+			borderRightWidth: 0,
+			borderBottomWidth: 0,
+		});
+	});
+
+	it('removes a drawn diagonal when it is picked again', () => {
+		const selectedTableCells = [{ row: 2, column: 2 }];
+		const crossed = apply('diagonalDownBorder', { element: table(), selectedTableCells });
+		const element = { ...table(), tableData: crossed } as PptxElement;
+		const removed = apply('diagonalDownBorder', { element, selectedTableCells });
+		expect(style(removed, 2, 2).borderDiagDownWidth).toBeUndefined();
+		expect(style(removed, 2, 2).borderDiagDownColor).toBeUndefined();
+	});
+
+	it('never marks No Border or an entry with nothing to draw on the selection', () => {
+		const items = buildRibbonGallery('tableBorders', {
+			element: table(),
+			selectedTableCells: [{ row: 0, column: 0 }],
+		}).sections[0]?.items;
+		expect(items?.find((item) => item.id === 'noBorder')?.applied).toBe(false);
+		expect(items?.find((item) => item.id === 'insideHorizontalBorder')?.applied).toBe(false);
 	});
 });

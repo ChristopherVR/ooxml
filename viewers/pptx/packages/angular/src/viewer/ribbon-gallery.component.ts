@@ -44,7 +44,9 @@ import type { PptxElement } from 'pptx-viewer-core';
 
 import { EditorStateService } from './editor-state.service';
 import { LoadContentService } from './load-content.service';
+import { RecentColorsService } from './recent-colors.service';
 import { dispatchGalleryResult, galleryContextFor } from './ribbon-gallery-helpers';
+import { TableBorderPenService } from './table-border-pen.service';
 import { TableSelectionService } from './table-selection.service';
 import { ViewerDeckStyleService } from './viewer-deck-style.service';
 import { ViewerThemeGalleryService } from './viewer-theme-gallery.service';
@@ -95,6 +97,8 @@ export class RibbonGalleryComponent {
 	private readonly themes = inject(ViewerThemeGalleryService, { optional: true });
 	private readonly tableSelection = inject(TableSelectionService, { optional: true });
 	private readonly deckStyle = inject(ViewerDeckStyleService, { optional: true });
+	private readonly recentColors = inject(RecentColorsService, { optional: true });
+	private readonly tablePen = inject(TableBorderPenService, { optional: true });
 	private readonly translateService = inject(TranslateService, { optional: true });
 	protected readonly hostEl: HTMLElement = inject(ElementRef<HTMLElement>).nativeElement;
 
@@ -168,6 +172,13 @@ export class RibbonGalleryComponent {
 			this.tableSelection?.selection(),
 			this.editor.slides()[this.slideIndex] ?? null,
 			this.deckStyle?.host ?? null,
+			{
+				...(this.recentColors && {
+					recentColors: this.recentColors.recent(),
+					rememberColor: (hex: string) => this.recentColors?.push(hex),
+				}),
+				...(this.tablePen && { tablePen: this.tablePen.pen }),
+			},
 		);
 	}
 

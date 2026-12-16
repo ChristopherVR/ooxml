@@ -1,4 +1,9 @@
-import { commitsThroughDeckStyle, galleryDeckView, tableLayoutCells } from 'ooxml-ui/pptx';
+import {
+	commitsThroughDeckStyle,
+	createTableBorderPen,
+	galleryDeckView,
+	tableLayoutCells,
+} from 'ooxml-ui/pptx';
 import type {
 	DeckStyleHost,
 	RibbonGalleryApplyResult,
@@ -103,10 +108,16 @@ export interface UseRibbonGalleryHostInput extends RibbonGallerySinks {
 	tableSelection?: () => TableCursorState | null;
 	/** The slide being edited, for Background Styles' applied mark. */
 	activeSlide?: () => PptxSlide | null;
+	/** The viewer's Recent Colors, shown by the colour galleries (Shading, Pen Color). */
+	recentColors?: () => readonly string[];
+	/** Adds a More Colors or Eyedropper pick to Recent Colors. */
+	rememberColor?: (hex: string) => void;
 }
 
 /** Build and provide the gallery host for the viewer's ribbon. */
 export function provideRibbonGalleryHost(input: UseRibbonGalleryHostInput): RibbonGalleryHost {
+	// The Table Design > Draw Borders pen: one per viewer, kept for its life.
+	const tablePen = createTableBorderPen();
 	const context = computed<RibbonGalleryContext>(() => {
 		const handler = input.handler.value;
 		// While a hover preview shows, galleries are built from the original deck (stable tiles).
@@ -125,6 +136,9 @@ export function provideRibbonGalleryHost(input: UseRibbonGalleryHostInput): Ribb
 			selectedTableCells: tableLayoutCells(input.tableSelection?.()),
 			activeSlide: deck.activeSlide ?? null,
 			...(handler?.getThemeVariants().length ? { themeVariants: handler.getThemeVariants() } : {}),
+			...(input.recentColors && { recentColors: input.recentColors() }),
+			...(input.rememberColor && { rememberColor: input.rememberColor }),
+			tablePen,
 		};
 	});
 	const host: RibbonGalleryHost = {

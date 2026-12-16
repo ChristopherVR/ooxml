@@ -22,6 +22,12 @@ export * from './picture-color-gallery';
 export * from './picture-corrections-gallery';
 export { smartArtLayoutSwitchPatch, switchSmartArtLayoutData } from './smartart-gallery-patch';
 export { tableLayoutCells } from './table-layout-ops';
+export {
+	createTableBorderPen,
+	DEFAULT_TABLE_BORDER_PEN,
+	TABLE_PEN_DASHES,
+	TABLE_PEN_WEIGHTS,
+} from './table-border-pen';
 export { buildQuickStylesGallery, quickStyleShapeStyle } from './quick-styles-gallery';
 export { buildTextWarpGallery, textWarpStyle } from './text-warp-gallery';
 export type { TableCursorState, TableLayoutCell } from './table-layout-ops';

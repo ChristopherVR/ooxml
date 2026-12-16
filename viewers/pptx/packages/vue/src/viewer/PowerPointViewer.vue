@@ -2037,6 +2037,8 @@ const deckStyle = useDeckStyleHost({
 });
 provideRibbonGalleryHost({
 	deckStyle,
+	recentColors: () => recentColors.recent.value,
+	rememberColor: (hex) => recentColors.push(hex),
 	activeSlide: () => activeSlide.value ?? null,
 	editable: () => canEditEffective.value,
 	selectedElement: () => selectedElements.value[0] ?? null,

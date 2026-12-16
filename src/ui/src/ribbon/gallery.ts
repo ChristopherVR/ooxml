@@ -11,7 +11,10 @@ import { StripFit } from './gallery-strip-fit';
 import { placePopupAt } from './popup-placement';
 import { parseSvgPreview } from './safe-svg';
 
-/** `action` is set when a tile's context menu entry was chosen instead of the tile itself. */
+/**
+ * `action` is set when a tile's context menu entry was chosen instead of the tile itself, or to the
+ * `#rrggbb` a footer command that asks for a colour brought (`OfficeGalleryAction.input`).
+ */
 export type OfficeGalleryPickEvent = CustomEvent<{
 	gallery: string;
 	itemId: string;
@@ -22,10 +25,22 @@ export type OfficeGalleryPreviewEvent = CustomEvent<{ gallery: string; itemId: s
 /** The preview ended: the pointer left the tiles, the popup closed or a pick was made. */
 export type OfficeGalleryPreviewEndEvent = CustomEvent<{ gallery: string }>;
 
-/** An entry of a tile's context menu (right-click, the Menu key or Shift+F10). */
+/**
+ * An entry of a tile's context menu (right-click, the Menu key or Shift+F10), or a command of the
+ * popup's footer.
+ */
 export interface OfficeGalleryAction {
 	id: string;
 	label: string;
+	/**
+	 * Footer only: the command asks for a colour first. `color` opens the browser's colour dialog
+	 * (Office's More Colors), starting at `value`; `eyedropper` samples one from the screen with the
+	 * EyeDropper API and is left out where the browser has none. The pick then carries the chosen
+	 * `#rrggbb` as its `action`.
+	 */
+	input?: 'color' | 'eyedropper' | undefined;
+	/** The colour a `color` input starts at (`#rrggbb`). */
+	value?: string | undefined;
 }
 
 /** One tile. `preview` is SVG markup, parsed as an SVG document with executable parts removed. */
@@ -43,6 +58,8 @@ export interface OfficeGalleryItem {
 
 export interface OfficeGallerySection {
 	title?: string | undefined;
+	/** One entry per row with its name beside the preview (Office's labelled menus, such as Borders). */
+	list?: boolean | undefined;
 	columns: number;
 	tileWidth: number;
 	tileHeight: number;
@@ -541,6 +558,7 @@ export class OfficeUiGallery extends OfficeElement {
 		width: number,
 		height: number,
 		disabled: boolean,
+		listed = false,
 	) {
 		const { itemAttribute, compactAttribute } = this.constructor as unknown as Statics;
 		const preview = this.parsedPreview(slot, item);
@@ -554,7 +572,7 @@ export class OfficeUiGallery extends OfficeElement {
 			aria-pressed=${String(item.applied === true)}
 			aria-label=${item.label}
 			title=${item.title ?? item.label}
-			style="width:${width + 6}px;height:${height + 6}px;--office-gallery-preview-width:${width}px;--office-gallery-preview-height:${height}px"
+			style=${listed ? `--office-gallery-preview-width:${width}px;--office-gallery-preview-height:${height}px` : `width:${width + 6}px;height:${height + 6}px;--office-gallery-preview-width:${width}px;--office-gallery-preview-height:${height}px`}
 			@click=${() => this.pick(item.id)}
 			@pointerenter=${(event: PointerEvent) => {
 				if (event.pointerType !== 'touch') this.startPreview(item.id);
@@ -567,7 +585,7 @@ export class OfficeUiGallery extends OfficeElement {
 			@blur=${() => this.endPreview()}
 			@contextmenu=${(event: MouseEvent) => this.onTileContextMenu(event, item.id)}
 			@keydown=${(event: KeyboardEvent) => this.onTileKey(event, item.id)}
-		>${preview}${this.getAttribute('mode') === 'panel' && !this.hasAttribute('compact') ? html`<span class="tile-label">${item.label}</span>` : ''}</button>`;
+		>${preview}${listed || (this.getAttribute('mode') === 'panel' && !this.hasAttribute('compact')) ? html`<span class="tile-label">${item.label}</span>` : ''}</button>`;
 	}
 
 	private lightTemplate(): TemplateResult {
@@ -632,12 +650,25 @@ export class OfficeUiGallery extends OfficeElement {
 						: ''
 				}
 			</div>
-			${trigger}${this.opened ? popup : ''}${this.menuTemplate()}
+			${trigger}${this.opened ? popup : ''}${this.menuTemplate()}${
+				state?.footer?.some((entry) => entry.input === 'color')
+					? html`<input
+							type="color"
+							class="footer-color-input"
+							tabindex="-1"
+							aria-hidden="true"
+							@change=${this.onColorInput}
+						/>`
+					: ''
+			}
 		</span>`;
 	}
 
+	/** Footer commands; one that asks for a colour first (see {@link OfficeGalleryAction.input}) does that. */
 	private footer(disabled: boolean) {
-		const entries = this.model?.footer ?? [];
+		const entries = (this.model?.footer ?? []).filter(
+			(entry) => entry.input !== 'eyedropper' || eyeDropperCtor(this.ownerDocument) !== undefined,
+		);
 		if (entries.length === 0) return '';
 		return html`<div class="footer" role="group">
 			${entries.map(
@@ -647,22 +678,69 @@ export class OfficeUiGallery extends OfficeElement {
 						class="footer-item"
 						data-gallery-footer=${entry.id}
 						?disabled=${disabled}
-						@click=${() => this.pick(entry.id)}
+						@click=${() => this.onFooter(entry)}
 						>${entry.label}</button
 					>`,
 			)}
 		</div>`;
 	}
 
+	private onFooter(entry: OfficeGalleryAction): void {
+		if (entry.input === 'color') {
+			const input = this.querySelector<HTMLInputElement>('.footer-color-input');
+			if (!input) return;
+			input.dataset.galleryFooterInput = entry.id;
+			input.value = /^#[0-9a-f]{6}$/iu.test(entry.value ?? '') ? entry.value! : '#000000';
+			this.dismiss();
+			input.click();
+			return;
+		}
+		if (entry.input === 'eyedropper') {
+			const Dropper = eyeDropperCtor(this.ownerDocument);
+			if (!Dropper) return;
+			this.dismiss();
+			void new Dropper()
+				.open()
+				.then((result) => this.pickColor(entry.id, result.sRGBHex))
+				// Escape or a press elsewhere cancels the sampling: nothing is picked.
+				.catch(() => undefined);
+			return;
+		}
+		this.pick(entry.id);
+	}
+
+	/** A footer command's colour arrived: pick it with the colour as its `action`. */
+	private pickColor(entryId: string, color: string): void {
+		const hex = color.trim().toLowerCase();
+		if (/^#[0-9a-f]{6}$/u.test(hex)) this.pick(entryId, hex);
+	}
+
+	private readonly onColorInput = (event: Event): void => {
+		const input = event.currentTarget as HTMLInputElement;
+		const entryId = input.dataset.galleryFooterInput;
+		if (entryId) this.pickColor(entryId, input.value);
+	};
+
 	private section(section: OfficeGallerySection, disabled: boolean) {
-		return html`<section class="section">
+		const listed = section.list === true;
+		return html`<section class="section${listed ? ' list' : ''}">
 			${section.title ? html`<div class="heading">${section.title}</div>` : ''}
-			<div class="grid" style="grid-template-columns:repeat(${section.columns}, minmax(0, 1fr))">
+			<div
+				class="grid"
+				style="grid-template-columns:repeat(${listed ? 1 : section.columns}, minmax(0, 1fr))"
+			>
 				${repeat(
 					section.items,
 					(item) => item.id,
 					(item) =>
-						this.tile(section.title ?? '', item, section.tileWidth, section.tileHeight, disabled),
+						this.tile(
+							section.title ?? '',
+							item,
+							section.tileWidth,
+							section.tileHeight,
+							disabled,
+							listed,
+						),
 				)}
 			</div>
 		</section>`;
@@ -690,6 +768,14 @@ export class OfficeUiGallery extends OfficeElement {
 		if (menu && !menu.contains(this.ownerDocument.activeElement))
 			menu.querySelector<HTMLElement>('button')?.focus();
 	}
+}
+
+type EyeDropperConstructor = new () => { open(): Promise<{ sRGBHex: string }> };
+
+/** The browser's EyeDropper (Chromium), or undefined where it has none. */
+function eyeDropperCtor(doc: Document): EyeDropperConstructor | undefined {
+	const view = doc.defaultView as (Window & { EyeDropper?: EyeDropperConstructor }) | null;
+	return typeof view?.EyeDropper === 'function' ? view.EyeDropper : undefined;
 }
 
 export const defineGallery = definer('office-ui-gallery', () => OfficeUiGallery);

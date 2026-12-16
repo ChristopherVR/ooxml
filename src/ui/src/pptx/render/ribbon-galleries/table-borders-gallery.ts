@@ -4,129 +4,63 @@
  * selected cell range, or to the whole table when the table frame is selected.
  *
  * An outside edge is also written on the neighbouring cell's matching edge, so the two cells
- * that share a grid line agree. The line is a solid 1 pt black rule: PowerPoint draws with the
- * Draw Borders pen (style, weight and colour), which this viewer does not have yet, and its
- * default pen is used. Choosing an edge always adds it; PowerPoint also removes an edge that is
- * already there.
+ * that share a grid line agree. The line is the Draw Borders pen's (Pen Style, Pen Weight and Pen
+ * Color, `table-border-pen.ts`); a diagonal takes its weight and colour (the cell model keeps no
+ * diagonal dash). As in PowerPoint, an entry whose edges the selection already carries shows as
+ * chosen, and choosing it again removes them. The entries show as a labelled list.
  *
  * @module render/ribbon-galleries/table-borders-gallery
  */
 import type { PptxTableCellStyle } from 'ooxml-core/pptx';
 
 import type { RibbonGalleryModule } from './gallery-module';
-import type { RibbonGalleryContext } from './gallery-types';
+import type { RibbonGalleryContext, TableBorderPen } from './gallery-types';
+import { BORDER_ENTRIES as ENTRIES, borderTile as tile } from './table-border-entries';
+import type { BorderEntry as Entry, EdgeClass, Side } from './table-border-entries';
+import { penWidthPx, tablePenOf } from './table-border-pen';
 import { mapCellStyles, selectionBounds, type TableSelectionBounds } from './table-layout-ops';
-
-/** 1 pt in CSS px (12700 EMU). */
-const PEN_WIDTH = 96 / 72;
-const PEN_COLOR = '#000000';
-
-type Side = 'Top' | 'Bottom' | 'Left' | 'Right';
-type EdgeClass =
-	| 'outsideTop'
-	| 'outsideBottom'
-	| 'outsideLeft'
-	| 'outsideRight'
-	| 'insideH'
-	| 'insideV';
-
-export type TableBorderId =
-	| 'noBorder'
-	| 'allBorders'
-	| 'outsideBorders'
-	| 'insideBorders'
-	| 'topBorder'
-	| 'bottomBorder'
-	| 'leftBorder'
-	| 'rightBorder'
-	| 'insideHorizontalBorder'
-	| 'insideVerticalBorder'
-	| 'diagonalDownBorder'
-	| 'diagonalUpBorder';
-
-interface Entry {
-	id: TableBorderId;
-	label: string;
-	edges: readonly EdgeClass[];
-	diagonal?: 'Down' | 'Up';
-	/** Tile path in a 20 x 20 box, drawn over a dotted 2 x 2 grid. */
-	path: string;
-}
-
-const OUTSIDE: readonly EdgeClass[] = [
-	'outsideTop',
-	'outsideBottom',
-	'outsideLeft',
-	'outsideRight',
-];
-const INSIDE: readonly EdgeClass[] = ['insideH', 'insideV'];
-
-const ENTRIES: readonly Entry[] = [
-	{ id: 'bottomBorder', label: 'Bottom Border', edges: ['outsideBottom'], path: 'M2 18h16' },
-	{ id: 'topBorder', label: 'Top Border', edges: ['outsideTop'], path: 'M2 2h16' },
-	{ id: 'leftBorder', label: 'Left Border', edges: ['outsideLeft'], path: 'M2 2v16' },
-	{ id: 'rightBorder', label: 'Right Border', edges: ['outsideRight'], path: 'M18 2v16' },
-	{ id: 'noBorder', label: 'No Border', edges: [...OUTSIDE, ...INSIDE], path: '' },
-	{
-		id: 'allBorders',
-		label: 'All Borders',
-		edges: [...OUTSIDE, ...INSIDE],
-		path: 'M2 2h16v16H2zM2 10h16M10 2v16',
-	},
-	{ id: 'outsideBorders', label: 'Outside Borders', edges: OUTSIDE, path: 'M2 2h16v16H2z' },
-	{ id: 'insideBorders', label: 'Inside Borders', edges: INSIDE, path: 'M2 10h16M10 2v16' },
-	{
-		id: 'insideHorizontalBorder',
-		label: 'Inside Horizontal Border',
-		edges: ['insideH'],
-		path: 'M2 10h16',
-	},
-	{
-		id: 'insideVerticalBorder',
-		label: 'Inside Vertical Border',
-		edges: ['insideV'],
-		path: 'M10 2v16',
-	},
-	{
-		id: 'diagonalDownBorder',
-		label: 'Diagonal Down Border',
-		edges: [],
-		diagonal: 'Down',
-		path: 'M2 2l16 16',
-	},
-	{
-		id: 'diagonalUpBorder',
-		label: 'Diagonal Up Border',
-		edges: [],
-		diagonal: 'Up',
-		path: 'M2 18L18 2',
-	},
-];
-
-/** A fixed tile from the catalogue path; never built from document text. */
-function tile(entry: Entry): string {
-	const grid =
-		'<path d="M2 2h16v16H2zM2 10h16M10 2v16" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="1 1.5"/>';
-	const line = entry.path
-		? `<path d="${entry.path}" fill="none" stroke="currentColor" stroke-width="1.6"/>`
-		: '';
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 20 20" role="img" aria-hidden="true">${grid}${line}</svg>`;
-}
 
 interface Line {
 	width: number;
 	color: string;
+	dash: string;
 }
 
-const PEN: Line = { width: PEN_WIDTH, color: PEN_COLOR };
-const NONE: Line = { width: 0, color: 'transparent' };
+const NONE: Line = { width: 0, color: 'transparent', dash: 'solid' };
+
+function penLine(pen: TableBorderPen): Line {
+	return { width: penWidthPx(pen.weight), color: pen.color, dash: pen.dash };
+}
 
 const EDGE_KEYS = {
-	Top: { width: 'borderTopWidth', color: 'borderTopColor', dash: 'borderTopDash' },
-	Bottom: { width: 'borderBottomWidth', color: 'borderBottomColor', dash: 'borderBottomDash' },
-	Left: { width: 'borderLeftWidth', color: 'borderLeftColor', dash: 'borderLeftDash' },
-	Right: { width: 'borderRightWidth', color: 'borderRightColor', dash: 'borderRightDash' },
-} as const satisfies Record<Side, Record<'width' | 'color' | 'dash', keyof PptxTableCellStyle>>;
+	Top: {
+		width: 'borderTopWidth',
+		color: 'borderTopColor',
+		dash: 'borderTopDash',
+		segments: 'borderTopDashSegments',
+	},
+	Bottom: {
+		width: 'borderBottomWidth',
+		color: 'borderBottomColor',
+		dash: 'borderBottomDash',
+		segments: 'borderBottomDashSegments',
+	},
+	Left: {
+		width: 'borderLeftWidth',
+		color: 'borderLeftColor',
+		dash: 'borderLeftDash',
+		segments: 'borderLeftDashSegments',
+	},
+	Right: {
+		width: 'borderRightWidth',
+		color: 'borderRightColor',
+		dash: 'borderRightDash',
+		segments: 'borderRightDashSegments',
+	},
+} as const satisfies Record<
+	Side,
+	Record<'width' | 'color' | 'dash' | 'segments', keyof PptxTableCellStyle>
+>;
 
 const DIAGONAL_KEYS = {
 	Down: { width: 'borderDiagDownWidth', color: 'borderDiagDownColor' },
@@ -138,8 +72,22 @@ function withEdge(style: PptxTableCellStyle, side: Side, line: Line): PptxTableC
 	const next: PptxTableCellStyle = { ...style };
 	next[keys.width] = line.width;
 	next[keys.color] = line.color;
-	next[keys.dash] = 'solid';
+	next[keys.dash] = line.dash;
+	delete next[keys.segments];
 	return next;
+}
+
+/** True when the cell's own style draws that edge (a table style's lines are not counted). */
+function drawn(style: PptxTableCellStyle | undefined, side: Side): boolean {
+	const keys = EDGE_KEYS[side];
+	const width = style?.[keys.width];
+	const color = style?.[keys.color];
+	return typeof width === 'number' && width > 0 && color !== undefined && color !== 'transparent';
+}
+
+function diagonalDrawn(style: PptxTableCellStyle | undefined, diagonal: 'Down' | 'Up'): boolean {
+	const width = style?.[DIAGONAL_KEYS[diagonal].width];
+	return typeof width === 'number' && width > 0;
 }
 
 /** Which edges of cell (row, column) the entry draws, and with what line. */
@@ -148,8 +96,8 @@ function edgesFor(
 	range: TableSelectionBounds,
 	row: number,
 	column: number,
+	line: Line,
 ): Array<[Side, Line]> {
-	const line = entry.id === 'noBorder' ? NONE : PEN;
 	const has = (edge: EdgeClass) => entry.edges.includes(edge);
 	const inRows = row >= range.minRow && row <= range.maxRow;
 	const inColumns = column >= range.minColumn && column <= range.maxColumn;
@@ -173,32 +121,63 @@ function edgesFor(
 	return out;
 }
 
-function restyleFor(entry: Entry, range: TableSelectionBounds) {
+/** `line` on the entry's edges, or with `remove` the edges taken away (a diagonal included). */
+function restyleFor(entry: Entry, range: TableSelectionBounds, line: Line, remove: boolean) {
+	const clear = remove || entry.id === 'noBorder';
+	const drawWith = clear ? NONE : line;
 	return (row: number, column: number, style: PptxTableCellStyle | undefined) => {
 		let next: PptxTableCellStyle | undefined;
-		for (const [side, line] of edgesFor(entry, range, row, column)) {
-			next = withEdge(next ?? { ...style }, side, line);
+		for (const [side, edgeLine] of edgesFor(entry, range, row, column, drawWith)) {
+			next = withEdge(next ?? { ...style }, side, edgeLine);
 		}
 		const inRange =
 			row >= range.minRow &&
 			row <= range.maxRow &&
 			column >= range.minColumn &&
 			column <= range.maxColumn;
-		if (inRange && entry.diagonal) {
+		if (inRange && entry.diagonal && !clear) {
 			const keys = DIAGONAL_KEYS[entry.diagonal];
 			next = { ...(next ?? style) };
-			next[keys.width] = PEN_WIDTH;
-			next[keys.color] = PEN_COLOR;
+			next[keys.width] = line.width;
+			next[keys.color] = line.color;
 		}
-		if (inRange && entry.id === 'noBorder') {
+		const diagonals: Array<'Down' | 'Up'> =
+			entry.id === 'noBorder' ? ['Down', 'Up'] : clear && entry.diagonal ? [entry.diagonal] : [];
+		if (inRange && diagonals.length > 0) {
 			next = { ...(next ?? style) };
-			delete next.borderDiagDownWidth;
-			delete next.borderDiagDownColor;
-			delete next.borderDiagUpWidth;
-			delete next.borderDiagUpColor;
+			for (const diagonal of diagonals) {
+				delete next[DIAGONAL_KEYS[diagonal].width];
+				delete next[DIAGONAL_KEYS[diagonal].color];
+			}
 		}
 		return next;
 	};
+}
+
+/**
+ * True when every edge the entry would draw on the selection is drawn already (PowerPoint's
+ * checked entry, which a pick removes). No Border, and an entry with nothing to draw on the
+ * selection (Inside Horizontal on one row), never are.
+ */
+function carries(entry: Entry, range: TableSelectionBounds, ctx: RibbonGalleryContext): boolean {
+	const data = ctx.element?.type === 'table' ? ctx.element.tableData : undefined;
+	if (!data || entry.id === 'noBorder') return false;
+	let checked = 0;
+	for (let row = range.minRow; row <= range.maxRow; row++) {
+		for (let column = range.minColumn; column <= range.maxColumn; column++) {
+			const style = data.rows[row]?.cells[column]?.style;
+			if (entry.diagonal) {
+				if (!diagonalDrawn(style, entry.diagonal)) return false;
+				checked++;
+				continue;
+			}
+			for (const [side] of edgesFor(entry, range, row, column, NONE)) {
+				if (!drawn(style, side)) return false;
+				checked++;
+			}
+		}
+	}
+	return checked > 0;
 }
 
 function tableRange(ctx: RibbonGalleryContext): TableSelectionBounds | null {
@@ -216,6 +195,7 @@ function tableRange(ctx: RibbonGalleryContext): TableSelectionBounds | null {
 
 export const TABLE_BORDERS_GALLERY: RibbonGalleryModule = {
 	build(ctx) {
+		const range = tableRange(ctx);
 		return {
 			id: 'tableBorders',
 			labelKey: 'pptx.gallery.tableDesign.borders',
@@ -224,15 +204,16 @@ export const TABLE_BORDERS_GALLERY: RibbonGalleryModule = {
 			sections: [
 				{
 					id: 'borders',
-					columns: 4,
-					tileWidth: 28,
-					tileHeight: 28,
+					list: true,
+					columns: 1,
+					tileWidth: 20,
+					tileHeight: 20,
 					items: ENTRIES.map((entry) => ({
 						id: entry.id,
 						labelKey: `pptx.gallery.tableDesign.border.${entry.id}`,
 						label: entry.label,
 						previewSvg: tile(entry),
-						applied: false,
+						applied: range !== null && carries(entry, range, ctx),
 					})),
 				},
 			],
@@ -245,6 +226,7 @@ export const TABLE_BORDERS_GALLERY: RibbonGalleryModule = {
 		if (element?.type !== 'table' || !entry || !range) {
 			return null;
 		}
-		return mapCellStyles(element, restyleFor(entry, range));
+		const remove = carries(entry, range, ctx);
+		return mapCellStyles(element, restyleFor(entry, range, penLine(tablePenOf(ctx)), remove));
 	},
 };

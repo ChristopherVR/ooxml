@@ -2,6 +2,7 @@ import {
 	canCropElement,
 	canInteractWithElement,
 	canMergeShapes,
+	createTableBorderPen,
 	galleryDeckView,
 	mergeHostFontFamilies,
 } from 'ooxml-ui/pptx';
@@ -18,7 +19,7 @@ import { combineCommentMentionAuthors } from '../ui/comment-mention-typeahead';
 import type { LayoutOption } from '../ui/ribbon/ribbon-types';
 import { findActiveElement } from './editor-active-elements';
 import { chartFormatTargetOf } from './editor-chart-format-actions';
-import { currentRecentColors } from './editor-recent-colors';
+import { currentRecentColors, recordRecentColor } from './editor-recent-colors';
 import { buildInspectorState } from './inspector-state-builder';
 
 /**
@@ -74,6 +75,8 @@ export function buildRibbonGalleryContext(
 	element: PptxElement | undefined,
 	handler: PptxHandler | null | undefined,
 	held?: DeckStyleState | undefined,
+	/** Viewer state the colour and pen galleries read: Recent Colors and the Draw Borders pen. */
+	extras?: Pick<RibbonGalleryContext, 'recentColors' | 'rememberColor' | 'tablePen'>,
 ): RibbonGalleryContext {
 	// While a hover preview shows, galleries are built from the original deck (stable tiles).
 	const deck = galleryDeckView(held, {
@@ -101,6 +104,7 @@ export function buildRibbonGalleryContext(
 				: state.selectedTableCell
 					? [state.selectedTableCell]
 					: [],
+		...extras,
 	};
 }
 
@@ -131,6 +135,9 @@ export interface EditingChromeSyncDeps {
 
 /** Build the `sync()` function that refreshes the ribbon + inspector. */
 export function createEditingChromeSync(deps: EditingChromeSyncDeps): () => void {
+	// The Table Design > Draw Borders pen: one per viewer, kept for its life.
+	const tablePen = createTableBorderPen();
+	const rememberColor = (hex: string) => recordRecentColor(deps.store, hex);
 	return () => {
 		const state = deps.store.get();
 		const chrome = deps.getChrome();
@@ -192,6 +199,7 @@ export function createEditingChromeSync(deps: EditingChromeSyncDeps): () => void
 				el,
 				deps.getHandler?.(),
 				deps.getHeldDeckStyle?.(),
+				{ recentColors: currentRecentColors(state), rememberColor, tablePen },
 			),
 			picture: {
 				slideIndex: state.currentSlide,

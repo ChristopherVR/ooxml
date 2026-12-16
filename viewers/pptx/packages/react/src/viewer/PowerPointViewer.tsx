@@ -1335,6 +1335,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		});
 		const ribbonGalleries = useRibbonGalleryCommands({
 			deckStyle: galleryDeckStyle,
+			recentColors: state.recentColors,
+			rememberColor: pushColor,
 			activeSlide: slides[activeSlideIndex] ?? null,
 			selectedElement,
 			theme: state.theme,

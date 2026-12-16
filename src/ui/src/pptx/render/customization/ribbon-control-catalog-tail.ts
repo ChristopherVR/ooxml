@@ -211,6 +211,10 @@ export const RIBBON_CATALOG_TAIL_TABS = {
 			label: 'Table Styles',
 			controls: { gallery: 'Table Styles gallery', shading: 'Shading', borders: 'Borders' },
 		},
+		drawBorders: {
+			label: 'Draw Borders',
+			controls: { penStyle: 'Pen Style', penWeight: 'Pen Weight', penColor: 'Pen Color' },
+		},
 	},
 	tableLayout: {
 		table: { label: 'Table', controls: { select: 'Select', viewGridlines: 'View Gridlines' } },

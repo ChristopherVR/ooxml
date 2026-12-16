@@ -103,7 +103,21 @@ describe('Table Design > Shading', () => {
 			labelKey: 'pptx.colorPicker.officeStandard.darkRed',
 			label: 'Dark Red',
 		});
-		expect(gallery.footer?.map((action) => action.id)).toStrictEqual(['noFill']);
+		expect(gallery.footer).toStrictEqual([
+			{ id: 'noFill', labelKey: 'pptx.gallery.tableDesign.shading.noFill', label: 'No Fill' },
+			{
+				id: 'moreColors',
+				labelKey: 'pptx.gallery.tableDesign.shading.moreColors',
+				label: 'More Fill Colors...',
+				input: 'color',
+			},
+			{
+				id: 'eyedropper',
+				labelKey: 'pptx.ribbon.eyedropper',
+				label: 'Eyedropper',
+				input: 'eyedropper',
+			},
+		]);
 		for (const item of [...(theme?.items ?? []), ...(standard?.items ?? [])]) {
 			expect(item.previewSvg).toMatch(/fill="#[0-9a-f]{6}"/i);
 		}
@@ -167,5 +181,54 @@ describe('Table Design > Shading', () => {
 		const data = apply('noFill', ctx({ selectedTableCells: [{ row: 0, column: 0 }] }));
 		expect(style(data, 0, 0)).toStrictEqual({ fillMode: 'none', bold: true });
 		expect(style(data, 0, 1)).toStrictEqual({});
+	});
+
+	it('applies a More Fill Colors or Eyedropper colour and adds it to Recent Colors', () => {
+		const remembered: string[] = [];
+		const context = ctx({
+			selectedTableCells: [{ row: 1, column: 0 }],
+			rememberColor: (hex) => remembered.push(hex),
+		});
+		const result = applyRibbonGalleryItem('tableShading', 'moreColors', context, '#3A7BD5');
+		if (result?.kind !== 'element') throw new Error('expected an element result');
+		const data = (result.patch as { tableData: PptxTableData }).tableData;
+		expect(style(data, 1, 0)).toStrictEqual({ fillMode: 'solid', backgroundColor: '#3a7bd5' });
+		applyRibbonGalleryItem('tableShading', 'eyedropper', context, '#112233');
+		expect(remembered).toStrictEqual(['#3a7bd5', '#112233']);
+		// Without a colour (the dialog was cancelled) nothing happens.
+		expect(applyRibbonGalleryItem('tableShading', 'moreColors', context)).toBeNull();
+		expect(applyRibbonGalleryItem('tableShading', 'eyedropper', context, 'red')).toBeNull();
+		expect(remembered).toHaveLength(2);
+	});
+
+	it('shows the Recent Colors row and fills with a recent colour', () => {
+		const context = ctx({ recentColors: ['#3A7BD5', 'nope', '#3a7bd5', '#00FF00'] });
+		const recent = buildRibbonGallery('tableShading', context).sections.find(
+			(section) => section.id === 'recent',
+		);
+		expect(recent?.titleKey).toBe('pptx.colorPicker.recentColors');
+		expect(recent?.items.map((item) => item.id)).toStrictEqual(['recent-3a7bd5', 'recent-00ff00']);
+		expect(recent?.items[0]).toMatchObject({
+			labelKey: 'pptx.colorPicker.recentColor',
+			labelParams: { hex: '#3A7BD5' },
+		});
+		const data = apply('recent-00ff00', {
+			...context,
+			selectedTableCells: [{ row: 0, column: 1 }],
+		});
+		expect(style(data, 0, 1)).toStrictEqual({ fillMode: 'solid', backgroundColor: '#00ff00' });
+		expect(applyRibbonGalleryItem('tableShading', 'recent-123456', context)).toBeNull();
+		expect(
+			buildRibbonGallery('tableShading', ctx()).sections.some((section) => section.id === 'recent'),
+		).toBe(false);
+	});
+
+	it('starts More Fill Colors at the colour the cell carries', () => {
+		const data = apply('standard-blue', ctx());
+		const element = { ...table(), tableData: data } as PptxElement;
+		const more = buildRibbonGallery('tableShading', ctx({ element })).footer?.find(
+			(action) => action.id === 'moreColors',
+		);
+		expect(more?.value).toBe('#0070c0');
 	});
 });

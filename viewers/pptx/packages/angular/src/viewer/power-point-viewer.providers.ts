@@ -50,6 +50,7 @@ import { RecentColorsService } from './recent-colors.service';
 import { Rendering3DService } from './rendering-3d.service';
 import { ReviewCommentsNavigationService } from './review-comments-navigation.service';
 import { RibbonAddInsService } from './ribbon-add-ins.service';
+import { TableBorderPenService } from './table-border-pen.service';
 import { TableSelectionService } from './table-selection.service';
 import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
 import { ViewerCollabCursorService } from './viewer-collab-cursor.service';
@@ -105,6 +106,7 @@ export const POWER_POINT_VIEWER_PROVIDERS = [
 	Rendering3DService,
 	FieldContextService,
 	RecentColorsService,
+	TableBorderPenService,
 	RibbonAddInsService,
 	ListConversionScopeService,
 	ZoomTargetService,

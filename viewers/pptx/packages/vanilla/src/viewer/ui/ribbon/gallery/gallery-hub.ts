@@ -84,6 +84,9 @@ export function createRibbonGalleryHub(
 				resolved.resolveStyleMatrix !== undefined,
 				// By value: the context builds a fresh array on every sync (Table Layout reads it).
 				resolved.selectedTableCells?.map((cell) => `${cell.row}:${cell.column}`).join(','),
+				// Shading and Pen Color show Recent Colors (a fresh array on every sync too).
+				resolved.recentColors?.join(','),
+				resolved.tablePen,
 				nextEditable,
 			];
 			ctx = resolved;

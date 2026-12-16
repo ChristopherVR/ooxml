@@ -20,6 +20,7 @@ import type {
 	PptxTheme,
 	PptxThemeVariant,
 	PptxThemeColorScheme,
+	PptxThemeColorRef,
 	PptxThemeFontScheme,
 	ResolvedStyleMatrix,
 	XmlObject,
@@ -64,6 +65,9 @@ export type RibbonGalleryId =
 	| 'tableTextDirection'
 	| 'tableShading'
 	| 'tableBorders'
+	| 'tablePenStyle'
+	| 'tablePenWeight'
+	| 'tablePenColor'
 	| 'tableCellMargins'
 	| 'tableSize'
 	| 'tableArrange'
@@ -140,6 +144,13 @@ export interface RibbonGalleryAction {
 	id: string;
 	labelKey: string;
 	label: string;
+	/**
+	 * Footer only: ask for a colour before picking (`color` is More Colors, `eyedropper` samples the
+	 * screen where the browser can). The pick's `action` is then the chosen `#rrggbb`.
+	 */
+	input?: 'color' | 'eyedropper';
+	/** The colour a `color` input starts at. */
+	value?: string;
 }
 
 /** A titled block of tiles (PowerPoint's "Theme Styles" / "Presets"). */
@@ -150,6 +161,8 @@ export interface RibbonGallerySection {
 	title?: string;
 	/** Tiles per row in the dropped-down grid. */
 	columns: number;
+	/** One entry per row with its name beside the preview (PowerPoint's Borders menu). */
+	list?: boolean;
 	/** Preview tile size in CSS px (the SVG's own width/height). */
 	tileWidth: number;
 	tileHeight: number;
@@ -186,6 +199,19 @@ export interface RibbonGalleryDescriptor {
 	 * so the element can swap it in and a binding that memoizes its descriptor need not know.
 	 */
 	ready?: Promise<RibbonGalleryDescriptor | undefined>;
+	/**
+	 * Set when the gallery also shows viewer state that is not part of the context (the Draw
+	 * Borders pen): the element subscribes while it shows this descriptor and swaps in
+	 * `rebuild()` when that state changes, so a binding need not rebuild its context for it.
+	 */
+	live?: RibbonGalleryLiveSource;
+}
+
+/** See {@link RibbonGalleryDescriptor.live}. */
+export interface RibbonGalleryLiveSource {
+	/** Calls `listener` after each change; returns the unsubscribe. */
+	subscribe(listener: () => void): () => void;
+	rebuild(): RibbonGalleryDescriptor;
 }
 
 /** How a command-style entry draws (see {@link RibbonGalleryDescriptor.command}). */
@@ -230,6 +256,47 @@ export interface RibbonGalleryContext {
 	activeSlide?: PptxSlide | null;
 	/** `PptxData.themeVariants`: real variants from the package, when it has any. */
 	themeVariants?: readonly PptxThemeVariant[];
+	/** The viewer's Recent Colors (`#RRGGBB`, most recent first), for the colour galleries. */
+	recentColors?: readonly string[];
+	/**
+	 * Adds a colour chosen outside the swatches (More Colors, Eyedropper) to the viewer's Recent
+	 * Colors, as PowerPoint does.
+	 */
+	rememberColor?: (hex: string) => void;
+	/**
+	 * The viewer's Draw Borders pen (Table Design > Pen Style, Pen Weight, Pen Color), which
+	 * Borders draws with. One per viewer, from `createTableBorderPen()`; without it the galleries
+	 * use a pen of their own that lasts only for the call.
+	 */
+	tablePen?: TableBorderPenStore;
+}
+
+/** The Draw Borders pen: dash, weight in points and `#rrggbb` colour (see `table-border-pen.ts`). */
+export interface TableBorderPen {
+	dash: TableBorderPenDash;
+	/** Line weight in points. */
+	weight: number;
+	color: string;
+	/** The theme colour the pen was picked from, when it was a Theme Colors swatch. */
+	colorRef?: PptxThemeColorRef;
+}
+
+/** The pen dashes PowerPoint's Pen Style list offers (`a:prstDash` values). */
+export type TableBorderPenDash =
+	| 'solid'
+	| 'sysDot'
+	| 'sysDash'
+	| 'dash'
+	| 'dashDot'
+	| 'lgDash'
+	| 'lgDashDot'
+	| 'lgDashDotDot';
+
+/** A viewer's pen: read, replace and watch it. */
+export interface TableBorderPenStore {
+	get(): TableBorderPen;
+	set(pen: TableBorderPen): void;
+	subscribe(listener: () => void): () => void;
 }
 
 /** Host commands a gallery or command-style ribbon entry can request. */
