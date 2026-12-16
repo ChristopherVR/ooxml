@@ -6,6 +6,39 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.15.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.15.0) - 2026-12-16
+
+### Features
+
+- **pptx:** Open host-owned sessions over immutable deck overlays ([21bb1dd](https://github.com/ChristopherVR/ooxml/commit/21bb1ddf92a8bf1a87820aab68d25f2bc54036a6))
+- **pptx:** Follow WordArt arcs in headless SVG exports ([55b897d](https://github.com/ChristopherVR/ooxml/commit/55b897dbadfafb6a0ef2ace11582cdf02950c712))
+- **pptx:** Render WordArt envelopes in headless SVG exports ([2b4b0a4](https://github.com/ChristopherVR/ooxml/commit/2b4b0a4417e47ee69306e7a9fd07bf513c27a714))
+- **pptx:** Open Impress text frames and run selected Basic modules ([8dcb35f](https://github.com/ChristopherVR/ooxml/commit/8dcb35fa00b9a6ff1adbf4800ab5d6abc5e33235))
+- **pptx:** Edit character fonts from PowerPoint and Impress macros ([d0b0038](https://github.com/ChristopherVR/ooxml/commit/d0b0038be2e2c7ceddc80502bbb0a7df273f748d))
+- **pptx:** Draw text boxes on the slide in all five viewers ([c445049](https://github.com/ChristopherVR/ooxml/commit/c44504933877f6c792ca22c7c6e5a895919753b5))
+- **xlsx:** Paint picture effects and compound worksheet frames ([6113b40](https://github.com/ChristopherVR/ooxml/commit/6113b400f195dcbc565e26eb30ff623a46d0567b))
+- **pptx:** Size selected shapes in one undo step ([dacbd22](https://github.com/ChristopherVR/ooxml/commit/dacbd22c94062d5614f3b5dd4b5c3f1859c9b0dc))
+- **pptx:** Edit elements, series and chart types from Chart Design ([5deb71f](https://github.com/ChristopherVR/ooxml/commit/5deb71f2252846249389a37b33fae49b1de26b95))
+- **docx:** Edit picture styles and adjustments from the Word ribbon ([bfcee12](https://github.com/ChristopherVR/ooxml/commit/bfcee12dbf59a9ab71b378231277a7d3b67ce0df))
+- **pptx:** Edit number slides from in every viewer binding ([5bdf9cc](https://github.com/ChristopherVR/ooxml/commit/5bdf9ccc8e9deb767afb7a1384234ab36fc429c5))
+
+### Bug Fixes
+
+- **pptx:** Align overlay awareness with the provider client ([49b9467](https://github.com/ChristopherVR/ooxml/commit/49b94677c017e390543ad295cffbea0f8b542775))
+- **pptx:** Render base pictures locally and share overlay dependencies ([be39c70](https://github.com/ChristopherVR/ooxml/commit/be39c702b1274e94c3d0fb0c25998b6a2a27e361))
+- **pptx:** Resolve shared chart copies after slide deletion ([aee34f7](https://github.com/ChristopherVR/ooxml/commit/aee34f79523225ea31d95d42bbcb5311c3d61a49))
+- **pptx:** Retain empty Impress text placeholders in shape order ([427ddd2](https://github.com/ChristopherVR/ooxml/commit/427ddd2b79ecf7e62f359fafc20df0c1a28bc891))
+- **pptx:** Reload Pareto bins and verify fresh chart templates in PowerPoint ([f7656f4](https://github.com/ChristopherVR/ooxml/commit/f7656f40081aa0be0e4e08d631f12e256763b8b4))
+- **pptx:** Skip unstyled runs when checking edited character formatting ([918bd2f](https://github.com/ChristopherVR/ooxml/commit/918bd2f9d80b9ab3cfa441e9b3ec7cd550a1c8dd))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 20 updates ([5b47e1f](https://github.com/ChristopherVR/ooxml/commit/5b47e1f68b5574b63774d7ca11467335429996b4))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 6 updates ([129a94c](https://github.com/ChristopherVR/ooxml/commit/129a94cc493484b0e3de25768f53a3b765cb1a02))
+
 ## [5.14.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.14.1) - 2026-12-14
 
 ### Bug Fixes

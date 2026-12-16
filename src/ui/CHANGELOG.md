@@ -6,6 +6,90 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.18.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.18.0) - 2026-12-16
+
+### Features
+
+- **docx:** Let hosts allow run formatting inside content-locked controls ([d55ccca](https://github.com/ChristopherVR/ooxml/commit/d55ccca2e19e29b2aa4595a19d4cffdcdf267491))
+- **pptx:** Follow WordArt arcs in headless SVG exports ([55b897d](https://github.com/ChristopherVR/ooxml/commit/55b897dbadfafb6a0ef2ace11582cdf02950c712))
+- **xlsx:** Control PivotChart field buttons by role ([453d566](https://github.com/ChristopherVR/ooxml/commit/453d5664c8ed98661d28eecc350c4153a7b8f9ff))
+- **vba:** Navigate and edit rectangular Word and Writer table cells ([17b4413](https://github.com/ChristopherVR/ooxml/commit/17b4413d823c541979d95ffb47607b2c43f6ac6b))
+- **xlsx:** Route local edits and selection changes to enabled VBA handlers ([ef63d2e](https://github.com/ChristopherVR/ooxml/commit/ef63d2e91323b469e120831687a7d1a35cbfad8e))
+- **xlsx:** Notify VBA once per sheet for committed cell batches ([1f77382](https://github.com/ChristopherVR/ooxml/commit/1f77382ee3f1bad8aaab4385346f4d12aeb93886))
+- **vba:** Run embedded modal and modeless UserForms in the editors ([d9efa09](https://github.com/ChristopherVR/ooxml/commit/d9efa09269c0de7b3c53a6e25c56db9fc25edf20))
+- **vba:** Preview and run selected Calc and Writer modules with consent ([53fdcc5](https://github.com/ChristopherVR/ooxml/commit/53fdcc5846a9e454d12dbbcd404352aed8ccf67b))
+- **excel:** Format cells from VBA with protection and undo ([73a9004](https://github.com/ChristopherVR/ooxml/commit/73a9004ee7480f4d5d053953ce3e75c5201cb1f0))
+- **pptx:** Render WordArt envelopes in headless SVG exports ([2b4b0a4](https://github.com/ChristopherVR/ooxml/commit/2b4b0a4417e47ee69306e7a9fd07bf513c27a714))
+- **xlsx:** Refresh combination pivot charts by series name ([5dc2180](https://github.com/ChristopherVR/ooxml/commit/5dc2180933b48c8a7bfd67be0c357874e8d5dea5))
+- **pptx:** Open Impress text frames and run selected Basic modules ([8dcb35f](https://github.com/ChristopherVR/ooxml/commit/8dcb35fa00b9a6ff1adbf4800ab5d6abc5e33235))
+- **excel:** Honor workbook save and close events after macro consent ([9cc51af](https://github.com/ChristopherVR/ooxml/commit/9cc51af98e7a2b9733ef5c8de1c8ac5f0c6d258c))
+- **excel:** Filter visible ranges and preserve ByRef and binary data in macros ([ec935c5](https://github.com/ChristopherVR/ooxml/commit/ec935c51a9e853d3ac7efc6211bd3d2751a723a8))
+- **word:** Format text from Word and Writer macros ([22bd6c9](https://github.com/ChristopherVR/ooxml/commit/22bd6c9d2cc49f829b0eb43f62f493acea4d6c56))
+- **calc:** Edit cell formatting and preserve automatic ODS text color ([eb9904b](https://github.com/ChristopherVR/ooxml/commit/eb9904bf0b20087ec41b6d75d0839b57a9100a68))
+- **xlsx:** Choose Basic libraries explicitly when saving an ODS copy ([08a89ea](https://github.com/ChristopherVR/ooxml/commit/08a89eae7f22fdcbbe861d50347cc32a956df53e))
+- **word:** Support paragraph alignment and spacing in Word and Writer macros ([c12af27](https://github.com/ChristopherVR/ooxml/commit/c12af27bfb6b383097007828d7fcebfc739b3e99))
+- **pptx:** Edit character fonts from PowerPoint and Impress macros ([d0b0038](https://github.com/ChristopherVR/ooxml/commit/d0b0038be2e2c7ceddc80502bbb0a7df273f748d))
+- **vba:** Step through macros with breakpoints, call stacks and scalar watches ([22f7705](https://github.com/ChristopherVR/ooxml/commit/22f770557b5df07d058dae136b03434d26d7ec72))
+- **word:** Navigate and edit merged table cells in Word macros ([d3cdc65](https://github.com/ChristopherVR/ooxml/commit/d3cdc652286e3305eb5c262edc6ce24b25c8bf16))
+- **word:** Resolve Writer cell names and row spans across merged tables ([b116493](https://github.com/ChristopherVR/ooxml/commit/b116493bcfa4c3665bfd17a55115826700095101))
+- **word:** Merge and split table cells through undoable macro edits ([da0b69a](https://github.com/ChristopherVR/ooxml/commit/da0b69a31605d0e5c6cac8befe6c892e2fef9190))
+- **pptx:** Draw text boxes on the slide in all five viewers ([c445049](https://github.com/ChristopherVR/ooxml/commit/c44504933877f6c792ca22c7c6e5a895919753b5))
+- **xlsx:** Paint picture effects and compound worksheet frames ([6113b40](https://github.com/ChristopherVR/ooxml/commit/6113b400f195dcbc565e26eb30ff623a46d0567b))
+- **visio:** Compress and auto balance embedded pictures ([a167e4b](https://github.com/ChristopherVR/ooxml/commit/a167e4b62ab02548f5c9f32b57e3db478c6d0fac))
+- **pptx:** Size selected shapes in one undo step ([dacbd22](https://github.com/ChristopherVR/ooxml/commit/dacbd22c94062d5614f3b5dd4b5c3f1859c9b0dc))
+- **xlsx:** Edit equations inside nested drawing groups ([1f09c4d](https://github.com/ChristopherVR/ooxml/commit/1f09c4d35c8c062c2b9eee518258956fab5c6ad8))
+- **pptx:** Edit elements, series and chart types from Chart Design ([5deb71f](https://github.com/ChristopherVR/ooxml/commit/5deb71f2252846249389a37b33fae49b1de26b95))
+- **xlsx:** Refresh pivot chart series and category levels ([0d9f326](https://github.com/ChristopherVR/ooxml/commit/0d9f3264fffcfde16596dc410b7e169dc5daa0ac))
+- **docx:** Edit picture styles and adjustments from the Word ribbon ([bfcee12](https://github.com/ChristopherVR/ooxml/commit/bfcee12dbf59a9ab71b378231277a7d3b67ce0df))
+- **docx:** Compare Word documents from Review and export tracked changes ([332b7bc](https://github.com/ChristopherVR/ooxml/commit/332b7bcfc410aaee1dfe8fcb5ae4e53f2336528d))
+- **visio:** Create ordered lists from selected shapes ([2c9275e](https://github.com/ChristopherVR/ooxml/commit/2c9275e4455915bd6de17f1b1cc0978bcda3a2fd))
+- **xlsx:** Activate local actions on group members and pivot charts ([d2c6695](https://github.com/ChristopherVR/ooxml/commit/d2c6695626284e570366a74cd9e65a7a4d3ff42d))
+- **writer:** Navigate, merge and split table cells with Basic cursors ([87370d8](https://github.com/ChristopherVR/ooxml/commit/87370d88bae5dd1671de861462e90241e29fa0c5))
+- **word:** Handle collapsed font changes in Word and Writer cursors ([074070b](https://github.com/ChristopherVR/ooxml/commit/074070b0e1281f00d923afd2b4db098f65422310))
+- **vba:** Inspect six more form controls and format Word table ranges ([ca9b579](https://github.com/ChristopherVR/ooxml/commit/ca9b579a41f54360cc38c8991b583348246f68f0))
+- **docx:** Mark Print Layout tracked text with its revision id ([c0bd1e8](https://github.com/ChristopherVR/ooxml/commit/c0bd1e8e0ac0c82d47a6ab502bf22ab327edee10))
+
+### Bug Fixes
+
+- **visio:** Navigate Page Setup tabs with the keyboard ([f7efd00](https://github.com/ChristopherVR/ooxml/commit/f7efd00070c6b26032a9b5157e2015dbc2905441))
+- **teams:** Return keyboard focus to the pin count after unpinning ([f548041](https://github.com/ChristopherVR/ooxml/commit/f5480413e832db78aa1eb95b9e18aa9427584f01))
+- **word:** Insert a nonbreaking space with the keyboard ([d4968e7](https://github.com/ChristopherVR/ooxml/commit/d4968e734cc1ddd1e3331d2268c4465d30ec0c92))
+- **teams:** Associate channel name validation with its field ([8fd4ef2](https://github.com/ChristopherVR/ooxml/commit/8fd4ef226337999f898b7b739a9ea2d62cadb442))
+- **ui:** Regenerate Visio tab strip manifest metadata ([6cfacad](https://github.com/ChristopherVR/ooxml/commit/6cfacad6cebca15a8f3576ed89f5d5a29d91aa1b))
+- **docx:** Format fields in content-locked controls, never hidden text ([b0b8f6b](https://github.com/ChristopherVR/ooxml/commit/b0b8f6b1c60cdefe17a9d300c971a3b38b2e238b))
+- **docx:** Track formatting of fields and notes in content-locked controls ([ffb243b](https://github.com/ChristopherVR/ooxml/commit/ffb243bb882a8a7f16daf91adb42e4ff529da6a6))
+- **word:** Support keyboard insertion of column breaks ([49563d2](https://github.com/ChristopherVR/ooxml/commit/49563d2305a423889b4241d9fe63190523f9a8f4))
+- **visio:** Overlay inspector when editor is narrow ([54ef2a7](https://github.com/ChristopherVR/ooxml/commit/54ef2a784a46f2f638c0dcde1ec6a75b80d53841))
+- **teams:** Close threads from a focused message with Escape ([4917ecf](https://github.com/ChristopherVR/ooxml/commit/4917ecf60dc673e7959158355855ef528ea76c09))
+- **word:** Open the comment composer from the keyboard ([f7b4a22](https://github.com/ChristopherVR/ooxml/commit/f7b4a22eedd41fdb2fed2bed74567e2588c892d9))
+- **visio:** Restore keyboard focus after closing Pan and Zoom ([654d994](https://github.com/ChristopherVR/ooxml/commit/654d9943fbf54576b7ce89c7f73c562ede9ebde1))
+- **visio:** Preserve hatch fills and gradient opacity in pdf exports ([ed8733e](https://github.com/ChristopherVR/ooxml/commit/ed8733e8409c97e7237c54997f3eadc2ab9715d5))
+- **docx:** Target merged cells across Print Layout rows and pages ([c57de13](https://github.com/ChristopherVR/ooxml/commit/c57de13d2ada8b07e98fe3126587dfddb11be168))
+- **docx:** Position floating drawings in Draft and Web Layout ([ef7e590](https://github.com/ChristopherVR/ooxml/commit/ef7e59036dc1e1a5fad79f3e8e2f7b6383ba1f96))
+- **visio:** Separate parallel connectors on floating sides ([4aa9f7e](https://github.com/ChristopherVR/ooxml/commit/4aa9f7e3a7d9f58cd341acef4b2d2382f45ab1d1))
+- **pptx:** Reload Pareto bins and verify fresh chart templates in PowerPoint ([f7656f4](https://github.com/ChristopherVR/ooxml/commit/f7656f40081aa0be0e4e08d631f12e256763b8b4))
+- **visio:** Attach connectors to fixed points on local groups ([dc834c5](https://github.com/ChristopherVR/ooxml/commit/dc834c58a56f50e6dd30e0d52c14bdeb1d3cbd53))
+- **docx:** Mark the active paste option and guard unavailable shortcuts ([45d3ac7](https://github.com/ChristopherVR/ooxml/commit/45d3ac79a8ce98e9299a4d6a516cdaee331998dd))
+- Set Excel frame dimensions through the DOM and narrow Visio picture types ([d44d0c5](https://github.com/ChristopherVR/ooxml/commit/d44d0c5ae2799567cd09156a530615fb67af4d53))
+- **xlsx:** Narrow the SVG target for grouped macro actions ([7354b82](https://github.com/ChristopherVR/ooxml/commit/7354b82725acb100184656fbde1b3fa421aa2215))
+- **ui:** Refresh the element manifest and export lists for new commands ([b687793](https://github.com/ChristopherVR/ooxml/commit/b687793ed304c30e85fb947fdee4fabd129f1a06))
+
+### Refactor
+
+- **visio:** Drop parameter properties read only in constructors ([754553c](https://github.com/ChristopherVR/ooxml/commit/754553c9ed7dfadf7c40652d3b5f6b23dd174502))
+
+### Testing
+
+- **ui:** Keep pointer capture a no-op under jsdom 31.2 ([8ad267b](https://github.com/ChristopherVR/ooxml/commit/8ad267b1fdb69d1b2cc3e43521fe524f7e032752))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 20 updates ([5b47e1f](https://github.com/ChristopherVR/ooxml/commit/5b47e1f68b5574b63774d7ca11467335429996b4))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 6 updates ([129a94c](https://github.com/ChristopherVR/ooxml/commit/129a94cc493484b0e3de25768f53a3b765cb1a02))
+
 ## [2.17.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.17.1) - 2026-12-14
 
 ### Bug Fixes

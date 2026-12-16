@@ -6,6 +6,16 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.8.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-solid-viewer@2.8.0) - 2026-12-16
+
+### Features
+
+- **docx:** Let hosts allow run formatting inside content-locked controls ([d55ccca](https://github.com/ChristopherVR/ooxml/commit/d55ccca2e19e29b2aa4595a19d4cffdcdf267491))
+
+### Bug Fixes
+
+- **docx:** Format fields in content-locked controls, never hidden text ([b0b8f6b](https://github.com/ChristopherVR/ooxml/commit/b0b8f6b1c60cdefe17a9d300c971a3b38b2e238b))
+
 ## [2.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-solid-viewer@2.7.0) - 2026-12-13
 
 ### Features

@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-16
+
+_Releases: openteams-server@2.1.2_
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 20 updates ([5b47e1f](https://github.com/ChristopherVR/ooxml/commit/5b47e1f68b5574b63774d7ca11467335429996b4))
+
 ## 2026-12-10
 
 _Releases: openteams-server@2.1.1_

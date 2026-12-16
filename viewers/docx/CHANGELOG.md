@@ -7,6 +7,22 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-16
+
+_Releases: docx-react-viewer@2.8.0, docx-vue-viewer@2.8.0, docx-angular-viewer@2.8.0, docx-svelte-viewer@2.8.0, docx-solid-viewer@2.8.0, docx-vanilla-viewer@2.8.0_
+
+### Features
+
+- **docx:** Let hosts allow run formatting inside content-locked controls ([d55ccca](https://github.com/ChristopherVR/ooxml/commit/d55ccca2e19e29b2aa4595a19d4cffdcdf267491))
+
+### Bug Fixes
+
+- **docx:** Format fields in content-locked controls, never hidden text ([b0b8f6b](https://github.com/ChristopherVR/ooxml/commit/b0b8f6b1c60cdefe17a9d300c971a3b38b2e238b))
+
+### Dependencies
+
+- **deps:** Bump the angular group across 1 directory with 8 updates ([49572ad](https://github.com/ChristopherVR/ooxml/commit/49572ada61a1c0b541d73f00050406578898eaea))
+
 ## 2026-12-13
 
 _Releases: docx-viewer-mcp@2.3.0, docx-react-viewer@2.7.0, docx-vue-viewer@2.7.0, docx-angular-viewer@2.7.0, docx-svelte-viewer@2.7.0, docx-solid-viewer@2.7.0, docx-vanilla-viewer@2.7.0_
