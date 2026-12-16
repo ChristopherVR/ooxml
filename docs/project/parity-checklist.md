@@ -2503,8 +2503,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `autocorrect-plugin.test.ts`). User-editable AutoCorrect dictionary UI remains open.
 - [ ] **P1** Collaboration covers the body and comments; headers, footers and notes are
       incomplete, table commands are off during collaboration, and there are no mentions.
-- [ ] **P2** Customize Ribbon can show and hide its controls for this session. Reordering and
-      saving the ribbon layout across sessions remain open.
+- [x] **P2** Customize Ribbon shows and hides commands, moves groups up and down within a tab and
+      commands within a group, keeps the layout on this device across sessions
+      (`ooxml.docx.ribbonLayout`), restores Word's layout on Reset all customizations and puts the
+      ribbon back on Cancel (`src/ui/src/docx/ribbon-layout.ts`; evidence: `ribbon-layout.test.ts`,
+      `backstage.test.ts`, `e2e/docx/ribbon-customize.spec.ts`).
+- [ ] **P3** Customize Ribbon cannot reorder tabs, move a group to another tab, create or rename
+      tabs and groups, add commands from Word's full command list, or import and export a layout
+      file.
 - [x] **P2** File > Options > Quick Access Toolbar saves command selection and order, visibility,
       labels and placement above or below the ribbon on this device.
 

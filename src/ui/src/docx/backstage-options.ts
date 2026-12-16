@@ -16,7 +16,13 @@ import {
 	type WordProofingOptions,
 } from './proofing-options';
 import { DEFAULT_RECOVERY_OPTIONS, recoveryCategory } from '../files/recovery-options';
-import { renderCustomizeRibbon } from './backstage-customize';
+import {
+	arrangeRibbon,
+	EMPTY_RIBBON_LAYOUT,
+	readRibbonLayout,
+	writeRibbonLayout,
+	type RibbonLayout,
+} from './ribbon-layout';
 import { addInOptionsCategory } from '../dialog/options-add-ins';
 import { trustCategory } from './backstage-trust';
 import type { BackstageHandlers } from './backstage-pages';
@@ -257,6 +263,7 @@ export function createWordOptions(
 			(command) => command.kind === 'file' && handlers.customization().fileCommands.has(command.id),
 		);
 	let hiddenOnOpen: readonly string[] = [];
+	let layoutOnOpen: RibbonLayout = EMPTY_RIBBON_LAYOUT;
 	const build = () => {
 		const current = handlers.options();
 		element.setAttribute('heading', t('Options'));
@@ -296,6 +303,10 @@ export function createWordOptions(
 		build();
 	});
 	element.addEventListener('office-options-cancel', () => {
+		const ribbon = handlers.ribbon();
+		if (JSON.stringify(layoutOnOpen) !== JSON.stringify(readRibbonLayout()))
+			if (ribbon) arrangeRibbon(ribbon, layoutOnOpen);
+			else writeRibbonLayout(layoutOnOpen);
 		if (hiddenOnOpen.join() !== handlers.hiddenActions().join())
 			handlers.setHiddenActions([...hiddenOnOpen]);
 	});
@@ -307,7 +318,12 @@ export function createWordOptions(
 		show(category = 'general') {
 			build();
 			hiddenOnOpen = [...handlers.hiddenActions()];
-			renderCustomizeRibbon(ribbon, handlers, t);
+			layoutOnOpen = readRibbonLayout();
+			// The Customize Ribbon pane loads when the dialog opens; it is not part of the editor's start.
+			ribbon.replaceChildren();
+			void import('./backstage-customize').then(({ renderCustomizeRibbon }) =>
+				renderCustomizeRibbon(ribbon, handlers, t),
+			);
 			element.category = category;
 			element.show();
 		},

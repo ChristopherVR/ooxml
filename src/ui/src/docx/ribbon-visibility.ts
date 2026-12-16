@@ -1,5 +1,6 @@
 import { panelsOf, setTabHidden } from './ribbon-tab-api';
 import { ribbonActionIdForLabel, type RibbonActionId } from 'ooxml-core/docx/ui';
+import { applyRibbonOrder, readRibbonLayout } from './ribbon-layout';
 
 const HIDDEN = 'data-dve-hidden';
 const CONTROLS =
@@ -18,7 +19,8 @@ export function ribbonControlId(control: HTMLElement): RibbonActionId | null {
 }
 
 /**
- * Applies `showToolbar` and `hiddenActions` to the ribbon. Groups and tabs whose controls are all
+ * Applies `showToolbar` and `hiddenActions` to the ribbon, with the user's saved Customize Ribbon
+ * layout (the commands they hid and the order they chose). Groups and tabs whose controls are all
  * hidden are hidden too, and the active tab moves to the first visible one. Unknown ids are ignored.
  */
 export function applyRibbonVisibility(
@@ -28,7 +30,9 @@ export function applyRibbonVisibility(
 ): void {
 	lastSettings.set(toolbar, [showToolbar, hiddenActions]);
 	toolbar.toggleAttribute(HIDDEN, !showToolbar);
-	const hidden = new Set<string>(hiddenActions);
+	const layout = readRibbonLayout();
+	applyRibbonOrder(toolbar, layout);
+	const hidden = new Set<string>([...hiddenActions, ...layout.hidden]);
 	const allHidden = (root: Element) => {
 		const controls = [...root.querySelectorAll<HTMLElement>(CONTROLS)];
 		return controls.length > 0 && controls.every((control) => control.hasAttribute(HIDDEN));

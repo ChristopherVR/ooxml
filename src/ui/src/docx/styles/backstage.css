@@ -218,11 +218,50 @@
 	color: var(--muted);
 	font-size: 11px;
 }
+.dve-customize-group legend {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+.dve-customize-group legend span {
+	margin-right: 4px;
+}
+.dve-customize-list {
+	columns: 2 240px;
+	column-gap: 16px;
+}
+.dve-customize-item {
+	display: flex;
+	align-items: center;
+	break-inside: avoid;
+}
 .dve-customize-row {
 	display: inline-flex;
+	flex: 1;
 	align-items: center;
 	gap: 6px;
-	min-width: 180px;
-	padding: 2px 8px 2px 0;
+	padding: 2px 4px 2px 0;
 	font-size: 12px;
+}
+.dve-customize-move {
+	min-width: 20px;
+	height: 20px;
+	padding: 0 3px;
+	border: 1px solid transparent;
+	border-radius: var(--dve-radius, var(--office-radius, 4px));
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	font-size: 11px;
+	line-height: 1;
+	cursor: pointer;
+}
+.dve-customize-move:hover:not(:disabled),
+.dve-customize-move:focus-visible {
+	border-color: var(--line);
+	color: inherit;
+}
+.dve-customize-move:disabled {
+	opacity: 0.35;
+	cursor: default;
 }

@@ -3,6 +3,7 @@ import { createDocument } from 'ooxml-core/docx';
 import type { CloudFileProvider } from 'ooxml-core/embedding';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRibbon } from './ribbon';
+import { applyRibbonVisibility } from './ribbon-visibility';
 import { createBackstage, type BackstageHandlers } from './backstage';
 import { documentStats } from 'ooxml-core/docx';
 import { localizeElement } from './localization';
@@ -11,6 +12,7 @@ import { EMPTY_WORD_CUSTOMIZATION, resolveWordCustomization } from './customizat
 afterEach(() => {
 	document.body.innerHTML = '';
 	localStorage.removeItem('ooxml.docx.recipientCsvDelimiter');
+	localStorage.removeItem('ooxml.docx.ribbonLayout');
 });
 
 function setup(overrides: Partial<BackstageHandlers> = {}) {
@@ -329,8 +331,14 @@ describe('File backstage', () => {
 	});
 });
 
+/** The Customize Ribbon pane loads when the dialog opens. */
+const customizeReady = (dialog: HTMLElement) =>
+	vi.waitFor(() =>
+		expect(dialog.querySelector('.dve-customize-tab, .dve-options-note')).not.toBeNull(),
+	);
+
 describe('Customize Ribbon', () => {
-	it('lists every command with a checkbox and reports the unchecked ones as hidden', () => {
+	it('lists every command with a checkbox and reports the unchecked ones as hidden', async () => {
 		const ribbon = createRibbon();
 		document.body.append(ribbon);
 		const hidden: string[][] = [];
@@ -340,6 +348,7 @@ describe('Customize Ribbon', () => {
 			setHiddenActions: (ids) => hidden.push(ids),
 		});
 		backstage.open('customize');
+		await customizeReady(backstage.optionsDialog);
 		const dialog = backstage.optionsDialog as OptionsDialog;
 		expect(dialog.category).toBe('ribbon');
 		const boxes = [...dialog.querySelectorAll<HTMLInputElement>('.dve-customize-row input')];
@@ -355,7 +364,7 @@ describe('Customize Ribbon', () => {
 		expect(hidden.at(-1)).toEqual([]);
 	});
 
-	it('leaves out the commands a host capability removed', () => {
+	it('leaves out the commands a host capability removed', async () => {
 		const ribbon = createRibbon();
 		document.body.append(ribbon);
 		const hidden: string[][] = [];
@@ -366,6 +375,7 @@ describe('Customize Ribbon', () => {
 				resolveWordCustomization({ capabilities: { print: false, copy: false } }),
 		});
 		backstage.open('customize');
+		await customizeReady(backstage.optionsDialog);
 		const dialog = backstage.optionsDialog as OptionsDialog;
 		const labels = [...dialog.querySelectorAll('.dve-customize-row')].map((row) => row.textContent);
 		expect(labels).toContain('Bold');
@@ -375,7 +385,7 @@ describe('Customize Ribbon', () => {
 		expect(hidden.at(-1)).toEqual([]);
 	});
 
-	it('puts the ribbon back when the dialog is cancelled', () => {
+	it('puts the ribbon back when the dialog is cancelled', async () => {
 		const ribbon = createRibbon();
 		document.body.append(ribbon);
 		let hiddenNow: string[] = ['italic'];
@@ -385,6 +395,7 @@ describe('Customize Ribbon', () => {
 			setHiddenActions: (ids) => (hiddenNow = ids),
 		});
 		backstage.open('customize');
+		await customizeReady(backstage.optionsDialog);
 		const dialog = backstage.optionsDialog as OptionsDialog;
 		dialog.querySelector<HTMLInputElement>('.dve-customize-row input')!.click();
 		expect(hiddenNow).not.toEqual(['italic']);
@@ -392,7 +403,85 @@ describe('Customize Ribbon', () => {
 		expect(hiddenNow).toEqual(['italic']);
 	});
 
-	it('shows the Customize Ribbon page in the display language', () => {
+	it('reorders groups and commands, keeps the layout on this device and resets it', async () => {
+		const ribbon = createRibbon();
+		document.body.append(ribbon);
+		let hiddenNow: string[] = [];
+		const { backstage } = setup({
+			ribbon: () => ribbon,
+			hiddenActions: () => hiddenNow,
+			setHiddenActions: (ids) => (hiddenNow = ids),
+		});
+		const homeGroups = () =>
+			[...ribbon.querySelectorAll<HTMLElement>('#dve-panel-home > .ribbon-group')].map(
+				(group) => group.dataset.label,
+			);
+		const fontCommands = () =>
+			[
+				...ribbon.querySelectorAll<HTMLElement>(
+					'#dve-panel-home > .ribbon-group[data-label="Font"] [aria-label]',
+				),
+			].map((control) => control.getAttribute('aria-label'));
+		const before = homeGroups();
+		backstage.open('customize');
+		await customizeReady(backstage.optionsDialog);
+		const dialog = backstage.optionsDialog as OptionsDialog;
+		const button = (label: string) =>
+			dialog.querySelector<HTMLButtonElement>(`.dve-customize-move[aria-label="${label}"]`)!;
+		expect(button('Move Clipboard up').disabled).toBe(true);
+		button('Move Font up').click();
+		expect(homeGroups().slice(0, 2)).toEqual(['Font', 'Clipboard']);
+		// Focus stays on the group's buttons, now that Move up is off at the top.
+		expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Font down');
+		const italicBefore = fontCommands().indexOf('Italic');
+		button('Move Italic up').click();
+		expect(fontCommands().indexOf('Italic')).toBe(italicBefore - 1);
+		dialog.querySelector<HTMLInputElement>('.dve-customize-row input')!.click();
+		const stored = JSON.parse(localStorage.getItem('ooxml.docx.ribbonLayout')!);
+		expect(stored.groups.home.slice(0, 2)).toEqual(['home:Font', 'home:Clipboard']);
+		expect(stored.commands['home:Font']).toContain('italic');
+		expect(stored.hidden).toEqual(hiddenNow);
+		expect(hiddenNow.length).toBe(1);
+
+		// A new ribbon (a later session) takes the saved order when its visibility applies.
+		const next = createRibbon();
+		applyRibbonVisibility(next, true, []);
+		expect(next.querySelector('#dve-panel-home > .ribbon-group')!.getAttribute('data-label')).toBe(
+			'Font',
+		);
+
+		dialog.querySelector<HTMLButtonElement>('.dve-options-action')!.click();
+		expect(homeGroups()).toEqual(before);
+		expect(fontCommands().indexOf('Italic')).toBe(italicBefore);
+		expect(hiddenNow).toEqual([]);
+		expect(JSON.parse(localStorage.getItem('ooxml.docx.ribbonLayout')!)).toEqual({
+			hidden: [],
+			groups: {},
+			commands: {},
+		});
+	});
+
+	it('puts the order back when the dialog is cancelled', async () => {
+		const ribbon = createRibbon();
+		document.body.append(ribbon);
+		const { backstage } = setup({ ribbon: () => ribbon });
+		const first = () =>
+			ribbon.querySelector('#dve-panel-home > .ribbon-group')!.getAttribute('data-label');
+		backstage.open('customize');
+		await customizeReady(backstage.optionsDialog);
+		const dialog = backstage.optionsDialog as OptionsDialog;
+		dialog
+			.querySelector<HTMLButtonElement>('.dve-customize-move[aria-label="Move Font up"]')!
+			.click();
+		expect(first()).toBe('Font');
+		dialog.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="cancel"]')!.click();
+		expect(first()).toBe('Clipboard');
+		expect(localStorage.getItem('ooxml.docx.ribbonLayout')).toBe(
+			JSON.stringify({ hidden: [], groups: {}, commands: {} }),
+		);
+	});
+
+	it('shows the Customize Ribbon page in the display language', async () => {
 		const ribbon = createRibbon();
 		document.body.append(ribbon);
 		const { backstage } = setup({
@@ -401,6 +490,7 @@ describe('Customize Ribbon', () => {
 		backstage.element.dataset.editorLocale = 'fr';
 		backstage.relocalize();
 		backstage.open('customize');
+		await customizeReady(backstage.optionsDialog);
 		const dialog = backstage.optionsDialog as OptionsDialog;
 		expect(tabs(dialog)).toContain('Personnaliser le ruban');
 		expect(dialog.shadowRoot!.querySelector('[data-action="cancel"]')!.textContent).toContain(

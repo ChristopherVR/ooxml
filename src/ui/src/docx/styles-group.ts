@@ -1,3 +1,4 @@
+import { reapplyRibbonVisibility } from './ribbon-visibility';
 import { commitStyleEdit, selectionStyle } from './style-commands';
 import { createStyleDialog } from './style-dialog';
 import {
@@ -218,6 +219,9 @@ export function syncStylePicker(
 		styleGroups.set(toolbar, controls);
 		const home = toolbar.querySelector('#dve-panel-home');
 		home?.insertBefore(controls.group, home.querySelector('.ribbon-group[data-label="Editing"]'));
+		controls.select.setAttribute('aria-label', translate(locale, 'styles.label'));
+		// A saved Customize Ribbon layout also places and hides the group built late.
+		reapplyRibbonVisibility(toolbar);
 	}
 	Object.assign(controls.latest, latest);
 	const { select, gallery, render } = controls;

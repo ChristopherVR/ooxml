@@ -675,6 +675,9 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
 - **Word and Excel Quick Access Toolbar:** File > Options saves the selected command IDs, order,
   position and display settings in localStorage (`ooxml.docx.quickAccessToolbar` and
   `ooxml.xlsx.quickAccessToolbar`). Reset all options restores the default toolbar.
+- **Word Customize Ribbon:** File > Options > Customize Ribbon saves the hidden command IDs and the
+  order of groups and commands in localStorage (`ooxml.docx.ribbonLayout`). Reset all
+  customizations clears it. If the host blocks localStorage, the layout lasts until the page closes.
 - **Word, Excel, Visio:** small preferences in localStorage (view options, custom lists, saved
   shapes, Excel's Error Checking rules in `ooxml.xlsx.errorCheckingRules`), including the Trust
   Center font-download choice (`ooxml.docx.allowFontDownloads`, `ooxml.xlsx.allowFontDownloads`,
