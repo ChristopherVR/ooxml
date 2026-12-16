@@ -104,7 +104,9 @@ export interface InlineRichPasteOptions {
 	getEditingElement(): PptxElement | null | undefined;
 	/**
 	 * Make sure the editor is closed. The surface was just blurred, so the binding's blur
-	 * commit has already run; this must not commit again.
+	 * commit has already run; this must not commit again. Anything typed before the paste is
+	 * that commit's own undo step and the paste is the next one, so a binding that records
+	 * history when it renders (React) renders the blur commit here before the paste is written.
 	 */
 	cancelEdit(): void;
 	/** Write the patch through the editor's normal, history-tracked element update. */
