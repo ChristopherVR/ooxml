@@ -9,7 +9,15 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-16
 
-_Releases: openteams-server@2.1.2_
+_Releases: openteams-server@2.1.3, openteams-server@2.1.2_
+
+### Bug Fixes
+
+- **teams:** Let TEAMS_COMPACT_INTERVAL_MIN=0 turn compaction off ([3d4eb09](https://github.com/ChristopherVR/ooxml/commit/3d4eb0903adc763bb11472d2ec9f0268708dc3e7))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
 
 ### Dependencies
 

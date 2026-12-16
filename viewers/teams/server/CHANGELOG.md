@@ -6,6 +6,16 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.1.3](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-server@2.1.3) - 2026-12-16
+
+### Bug Fixes
+
+- **teams:** Let TEAMS_COMPACT_INTERVAL_MIN=0 turn compaction off ([3d4eb09](https://github.com/ChristopherVR/ooxml/commit/3d4eb0903adc763bb11472d2ec9f0268708dc3e7))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+
 ## [2.1.2](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-server@2.1.2) - 2026-12-16
 
 ### Dependencies

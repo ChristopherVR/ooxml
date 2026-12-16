@@ -6,6 +6,13 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.20.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.20.1) - 2026-12-16
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+- Bring the product and shared pages in line with the code ([16a608b](https://github.com/ChristopherVR/ooxml/commit/16a608bb34dd1ce54ccef70f811a1a1cc50f7bb4))
+
 ## [2.20.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.20.0) - 2026-12-16
 
 ### Features
