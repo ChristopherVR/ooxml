@@ -114,18 +114,23 @@ Most composables are internal architecture, but a curated subset is re-exported 
 
 ## Key exports
 
-| Export                                      | Kind      | Purpose                                                    |
-| ------------------------------------------- | --------- | ---------------------------------------------------------- |
-| `PowerPointViewer`                          | component | The main viewer/editor component.                          |
-| `PowerPointViewerProps`                     | type      | Props interface. See [Props](/vue/props).                  |
-| `PowerPointViewerEmits`                     | type      | Emitted events. See [Props](/vue/props).                   |
-| `PowerPointViewerExpose`                    | type      | `defineExpose` API surface. See [Handle](/vue/handle).     |
-| `ViewerTheme`, `ViewerThemeColors`          | type      | Theme configuration types. See [Theming](/vue/theming).    |
-| `defaultThemeColors`, `defaultRadius`       | const     | Built-in dark-theme defaults.                              |
-| `vermilionLightTheme`, `vermilionDarkTheme` | const     | Built-in vermilion light/dark presets.                     |
-| `themeToCssVars`, `defaultCssVars`          | function  | Convert a theme to `--pptx-*` CSS vars.                    |
-| `provideViewerTheme`, `useViewerTheme`      | function  | Advanced theme provide/inject.                             |
-| `translationsEn`                            | const     | vue-i18n message dictionary (from `pptx-vue-viewer/i18n`). |
+| Export                                                                                                          | Kind      | Purpose                                                                                      |
+| --------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------- |
+| `PowerPointViewer`                                                                                              | component | The main viewer/editor component.                                                            |
+| `PowerPointViewerProps`                                                                                         | type      | Props interface. See [Props](/vue/props).                                                    |
+| `PowerPointViewerEmits`                                                                                         | type      | Emitted events. See [Props](/vue/props).                                                     |
+| `PowerPointViewerExpose`                                                                                        | type      | `defineExpose` API surface. See [Handle](/vue/handle).                                       |
+| `ViewerTheme`, `ViewerThemeColors`                                                                              | type      | Theme configuration types. See [Theming](/vue/theming).                                      |
+| `defaultThemeColors`, `defaultRadius`                                                                           | const     | Built-in dark-theme defaults.                                                                |
+| `vermilionLightTheme`, `vermilionDarkTheme`                                                                     | const     | Built-in vermilion light/dark presets.                                                       |
+| `themeToCssVars`, `defaultCssVars`                                                                              | function  | Convert a theme to `--pptx-*` CSS vars.                                                      |
+| `provideViewerTheme`, `useViewerTheme`                                                                          | function  | Advanced theme provide/inject.                                                               |
+| `translationsEn`                                                                                                | const     | vue-i18n message dictionary (from `pptx-vue-viewer/i18n`).                                   |
+| `SlideCanvas`, `SlidesPane`, `SlideThumbnail`                                                                   | component | Lower-level pieces the building blocks compose. See [Building Blocks](/vue/building-blocks). |
+| `SlideStage`, `ElementRenderer`, `RibbonToolbar`                                                                | component | The slide stage, one element renderer and the ribbon as standalone components.               |
+| `CollaborationCursors`, `CollaborationStatusIndicator`, `RemoteSelectionOverlay`, `FollowModeBar`               | component | Collaboration UI pieces. See [Collaboration](/vue/collaboration).                            |
+| `useCollaboration`, `useYjsProvider`, `usePresenceTracking`, `useCollaborativeState`, `useCollaborativeHistory` | function  | Collaboration composables. See [Composables](/vue/composables).                              |
+| `exportSlideToSvg`, `exportSlideToSvgBlob`, `exportAllSlidesToSvg`, `exportAllSlidesToSvgBlobs`                 | function  | Headless SVG export. See [Export](/vue/export).                                              |
 
 ## Next steps
 

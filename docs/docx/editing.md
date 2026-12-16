@@ -4,7 +4,8 @@ Insert > Pages offers Cover page, Blank page and Page Break. Column Break is und
 Insert > Comment opens the same anchored comment editor as Review > Add comment.
 On Windows, **Ctrl+Alt+M** opens it from the focused document body. Open a
 header or footer to use Link to Previous on its contextual tab. Insert > Symbols contains Equation
-and Symbol. Insert > Media shows Online Video as unavailable.
+and Symbol. Insert > Media shows Online Video only when the host names the video sites it may embed
+(`onlineVideoHosts`); without them the command is hidden.
 
 Every framework mounts the same web-component editor. Commands, keyboard
 shortcuts, search, language metadata and document conversion have one implementation.
@@ -35,8 +36,8 @@ insert the groups of a wildcard pattern and `^&` inserts the found text.
 Search spans adjacent formatted runs. A plain search does not match across
 paragraphs, table cells or hard line breaks; `^p` searches across a paragraph mark.
 It avoids matches that split a Unicode grapheme, such as part of a combining sequence
-or joined emoji. Formatting search (Format > Font, Paragraph or Style) is not
-supported.
+or joined emoji. Format > Font, Paragraph and Style criteria are available in Find and
+Replace, on their own or with text.
 
 **Replace** changes the current match; **Replace all** changes the document's
 matches in one undoable operation. Replacement text takes the first matched

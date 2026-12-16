@@ -137,7 +137,7 @@ collaboration = { roomId: 'deck-review', user: { name: 'Ada' } };
 ```
 
 ```html
-<pptx-power-point-viewer [content]="bytes" [collaboration]="collaboration" />
+<pptx-viewer [content]="bytes" [collaboration]="collaboration" />
 ```
 
 - `provider` (a `ProviderFactory`, for example `transportProvider` or an existing provider through `adaptYjsProvider`) wins over `serverUrl`.
@@ -422,7 +422,7 @@ and `connectedCount` as signals, plus `connect()`, `retry()`, `disconnect()`, `b
 `setCursor()`, `setSelection()`, `setActiveSlide()`, and `followUser()` methods. See
 [Services › Complete Services Reference](/angular/services-reference#collaboration-internals) for
 the full set of lower-level collaboration building blocks (`LocalPresencePublisher`,
-`createWebsocketBundle`/`createWebrtcBundle`, `WriteBackScheduler`).
+`openCollaborationSession`, `WriteBackScheduler`).
 
 To draw a slide straight from a file, such as a file card or a list thumbnail, call `loadSlideThumbnail(bytes, { slideIndex })` (exported from the package root with its `LoadedSlideThumbnail` and `LoadSlideThumbnailOptions` types). It parses only that slide and the layout, master and theme it uses, resolves its pictures and registers the deck's embedded fonts as the viewer does, and resolves to the inputs above plus `slideCount` and `dispose()`, which releases the parsed file and its fonts. `limits` and `allowExternalImages` are passed to the load; a deck without that slide rejects with a `RangeError`.
 

@@ -23,8 +23,8 @@ npx openteams-server --insecure-dev     # local development only: listens on 127
 The server is **secure by default**: with no accounts file (`TEAMS_USERS_FILE`), `authenticate` hook or
 `authorizeSync` hook it refuses to start. `--insecure-dev` (option `insecureDev: true`) starts it anyway,
 with a warning, for local development. It is configured through the environment plus the flags
-`--insecure-dev`, `--trust-proxy[=N]` and `--insecure` (see `TEAMS_INSECURE` and `TEAMS_TRUST_PROXY` in the
-[deployment guide](./deploy.md)). `SIGTERM` and `SIGINT` save every room before exit.
+`--insecure-dev`, `--trust-proxy[=N]`, `--insecure` and `--log-format=text|json` (see `TEAMS_INSECURE`,
+`TEAMS_TRUST_PROXY` and `TEAMS_LOG_FORMAT` in the [deployment guide](./deploy.md)). `SIGTERM` and `SIGINT` save every room before exit.
 
 | Variable        | Default     | Meaning                                                                                                                                     |
 | --------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,7 +34,7 @@ with a warning, for local development. It is configured through the environment 
 | `TEAMS_ORIGINS` | none        | Comma-separated allowed `Origin`s for sockets and files. None: any origin with a token, loopback only without one.                          |
 | `TEAMS_DATA`    | `./data`    | Data directory: `rooms/=<name>.bin` snapshots and `files/=<name>/`.                                                                         |
 
-The server reads more variables for accounts (`TEAMS_USERS_FILE`, `TEAMS_SESSION_SECRET`, `TEAMS_ADMIN_TOKEN`, `TEAMS_AUTH_RATE_*`) and for limits (`TEAMS_INSECURE`, `TEAMS_MAX_CONNECTIONS`, `TEAMS_MAX_CONNECTIONS_PER_IP`, `TEAMS_MAX_ROOMS`, `TEAMS_MAX_DOC_MB`, `TEAMS_MESSAGE_RATE`, `TEAMS_MESSAGE_BURST`, `TEAMS_FILES_QUOTA_MB`, `TEAMS_WORKSPACE_QUOTA_MB`, `TEAMS_USER_QUOTA_MB`, `TEAMS_ROOMS_QUOTA_MB`, `TEAMS_MAX_STORED_ROOMS`, `TEAMS_MAX_AWARENESS_KB`, `TEAMS_MAX_ROOM_AWARENESS_KB`, `TEAMS_AWARENESS_RATE_KB`, `TEAMS_MAX_REFUSALS_PER_MIN`, `TEAMS_COMPACT_INTERVAL_MIN`, `TEAMS_METRICS_TOKEN`, `TEAMS_LOG_FORMAT`). The [deployment guide](./deploy.md) lists the limits; the server's README is the full reference. The `createTeamsServer` options for them are `users`, `authenticate`, `sessionSecret`, `adminToken`, `sessionRate`, `authorizeSync`, `maxConnections`, `maxRooms`, `messageRate`, `filesQuotaBytes`, `workspaceQuotaBytes`, `metricsToken`, `compactIntervalMs`, `insecure`, `insecureDev` and `trustProxy`.
+The server reads more variables for accounts (`TEAMS_USERS_FILE`, `TEAMS_SESSION_SECRET`, `TEAMS_ADMIN_TOKEN`, `TEAMS_AUTH_RATE_*`) and for limits (`TEAMS_INSECURE`, `TEAMS_MAX_CONNECTIONS`, `TEAMS_MAX_CONNECTIONS_PER_IP`, `TEAMS_MAX_ROOMS`, `TEAMS_MAX_DOC_MB`, `TEAMS_MESSAGE_RATE`, `TEAMS_MESSAGE_BURST`, `TEAMS_FILES_QUOTA_MB`, `TEAMS_WORKSPACE_QUOTA_MB`, `TEAMS_USER_QUOTA_MB`, `TEAMS_ROOMS_QUOTA_MB`, `TEAMS_MAX_STORED_ROOMS`, `TEAMS_MAX_AWARENESS_KB`, `TEAMS_MAX_ROOM_AWARENESS_KB`, `TEAMS_AWARENESS_RATE_KB`, `TEAMS_MAX_REFUSALS_PER_MIN`, `TEAMS_COMPACT_INTERVAL_MIN`, `TEAMS_METRICS_TOKEN`, `TEAMS_LOG_FORMAT`) and for the authorship checks (`TEAMS_ENFORCE_AUTHORSHIP`, `TEAMS_MAX_MESSAGE_CHARS`, `TEAMS_MAX_REACTIONS_PER_MESSAGE`, `TEAMS_MAX_UPDATE_STRUCTS`). The [deployment guide](./deploy.md) lists the limits; the server's README is the full reference. The `createTeamsServer` options for them are `users`, `authenticate`, `sessionSecret`, `adminToken`, `sessionRate`, `authorizeSync`, `maxConnections`, `maxRooms`, `messageRate`, `filesQuotaBytes`, `workspaceQuotaBytes`, `metricsToken`, `compactIntervalMs`, `insecure`, `insecureDev`, `trustProxy`, `enforceAuthorship`, `maxMessageChars`, `maxReactionsPerMessage` and `maxUpdateStructs`.
 
 Or embed it:
 
@@ -159,5 +159,7 @@ Be clear about these before you put people on it:
   (`TEAMS_WORKSPACE_QUOTA_MB`). Channel files are readable by every signed-in user, and there is no per-file
   sharing, versioning or virus scanning. An upload never overwrites a file: a taken name is stored under a
   new one. Files are capped at 25 MB each.
-- **Rate limiting covers only `/auth/session`** (per address and user, in memory); sockets and
-  messages have the abuse limits in the README, and there is no media server: calls are peer to peer (mesh).
+- **Rate limiting is in memory and per client.** Sign-in (`/auth/session`) is limited per address and per
+  user id. Each socket has a message rate and a presence byte rate, and a client whose joins, file requests
+  or updates are refused too often gets `429` for the rest of the minute. The limits and their variables are
+  in the README and the [deployment guide](./deploy.md). There is no media server: calls are peer to peer (mesh).

@@ -377,11 +377,11 @@ This is the pattern used by all five demo apps. See [Try it in the demos](#try-i
 
 The private `packages/locales` workspace holds the source for the reference dictionaries shipped by all five viewer packages. Build it before building a binding; each binding copies its standalone artifacts into its own `dist/i18n` directory. Run `bun run test:locale-subpaths` after building all five bindings to check the actual npm tarballs, imports, and declarations.
 Each language is organized into named product-area files such as `charts.ts`,
-`presenting-and-slide-show.ts`, and `text-and-equations.ts`.
+`presenting-and-slide-show.ts`, and `masters-and-themes.ts`.
 
 Native and fluent speakers can help without reviewing an entire dictionary:
 
-1. Pick one product-area file under `packages/locales/src/fr`, `src/es`, `src/de`, `src/zh-CN`, `src/ja`, or `src/ko`.
+1. Pick one product-area file under `viewers/pptx/packages/locales/src/fr`, `es`, `de`, `zh-CN`, `ja`, or `ko`.
 2. Compare each value with the matching key in `src/ui/src/pptx/i18n/translations-en.ts`.
 3. Improve translated values while leaving dotted keys and every `{{token}}` placeholder unchanged.
 4. Prefer terminology from the localized Microsoft PowerPoint UI, especially for SmartArt, morph transitions, charts, and master views.

@@ -57,6 +57,7 @@ notes kept out of the build (`srcExclude`).
   - [`email.md`](shared/email.md): e-mail import and PDF export.
   - [`reproducible-saves.md`](shared/reproducible-saves.md): reproducible saves and default theme fonts.
   - [`external-content.md`](shared/external-content.md): linked external content in Office and here.
+  - [`vba.md`](shared/vba.md): the VBA project model, the macro run host and the macro Worker.
 
 ## Project
 

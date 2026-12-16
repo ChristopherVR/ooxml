@@ -52,6 +52,9 @@ CSS cannot express every PowerPoint effect pixel-perfectly, and the `html2canvas
 
 The monorepo ships eight published packages.
 
+::: info Where the code lives
+The viewer is the `viewers/pptx` folder of the `ooxml` repository. The Office logic it uses (parsing, the document model, editing, saving) lives in the shared `ooxml-core` package under `src/core/pptx`, and the PowerPoint UI renderer and web components live in `ooxml-ui` under `src/ui/src/pptx`. The viewer packages only add the framework bindings, demos, tests and docs.
+
 | Package                          | npm name                     | Purpose                                                                                                    |
 | -------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | [**Core**](/core/)               | `pptx-viewer-core`           | Parse, create, edit, serialize, and convert PPTX files. Framework-agnostic.                                |

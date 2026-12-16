@@ -62,6 +62,8 @@ With that preview running, `bun run test:demos` checks all 23 built framework de
 
 `bun run test:suite:requests` (default `SUITE_URL` http://127.0.0.1:8123, the preview's port) reads the request list of the start page, the home, each product landing page and New in each app: the page links one stylesheet, the landing pages load neither the Teams core nor the package tooling, and New loads neither the automation bundle nor the SmartArt definitions. The build serves the shell styles in `site/` as one content-hashed `shell-<hash>.css` (`scripts/suite/shell-css.mjs`); `themes.css` also stays on its own for the docs hub and the not-found page.
 
+The other browser checks run against the same served build (`SUITE_URL`), each with a `bun run test:suite:<name>` script: `profile` (accounts and workspaces), `regressions`, `files` (connected folders), `search`, `rename`, `download`, `drawer`, `keyboard-close`, `errors-focus`, `save-focus`, `review` (proposal cards and review in the document), `pptx-chart` and `visio-presentation`. `bun run test:suite:onedrive` runs the OneDrive check, and `bun run build:suite:desktop` builds the desktop variant, which leaves out the samples.
+
 ## Boundaries
 
 Ordinary imported files are local to the current browser/WebView profile. A host-configured OneDrive

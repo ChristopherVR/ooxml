@@ -163,11 +163,20 @@ Pass `fonts` with TrueType bytes and `fontSubstitutions` to control font selecti
 requests PDF/A-2 and the report says whether the exporter embedded every font. Validate archived
 documents against the profile you need.
 
+The Excel and PowerPoint exporters also take the picture settings shared with the other PDF writers
+(`optimizeFor`: `standard` or `minimumSize`, `targetPpi`, `jpegQuality`) and `now`, which dates the
+header and footer fields and the PowerPoint date fields. The PDF/A level (B or U) is not an option:
+the file declares the level its content meets (see the PDF/A section above). Excel's `maxPages`
+caps the pages a sheet export may write.
+
 ### Excel options
 
 `sheets` accepts `'visible'`, `'active'`, `'all'`, or an array of zero-based indices. Call
 `listXlsxPdfSheets(workbook)` to get the indices, names, and visibility. Empty sheets add zero
 pages.
+
+`printProfile` picks the print profile: `'excel'` (the default) or `'calc'`, which prints as
+LibreOffice Calc does and takes `calcDisplayDpi` (default 96) for its display metrics.
 
 The workbook's print settings control paper size, orientation, margins, scale, fit to pages, print
 area, repeated titles, manual breaks, centring, headings, gridlines, and the page order. Header and

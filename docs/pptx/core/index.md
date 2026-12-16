@@ -139,7 +139,7 @@ const bytes = await handler.save(data.slides);
 
 ## Main public exports
 
-Everything is re-exported from the package root (`pptx-viewer-core`). Import from the barrel, not individual files. There are also subpath exports: `pptx-viewer-core/converter`, `pptx-viewer-core/cli`, and `pptx-viewer-core/signature-node` (Node-only signing/PKI helpers).
+Everything is re-exported from the package root (`pptx-viewer-core`). Import from the barrel, not individual files. There are also subpath exports: `pptx-viewer-core/converter` (Markdown and SVG converters), `pptx-viewer-core/cli` (the command handlers, see [CLI](/core/cli)), `pptx-viewer-core/signature-node` (Node-only signing/PKI helpers), `pptx-viewer-core/math`, `/chart`, `/text`, `/geometry`, `/color`, `/smartart-layouts` and `/ui` (the DOM-free editor logic the viewers use).
 
 | Export                                                                                                                            | Kind      | Purpose                                                                                  |
 | --------------------------------------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------- |

@@ -42,7 +42,7 @@ A floating toolbar sits at the bottom of the screen with, from left to right: **
 ![Slideshow toolbar](/user-guide/presenting-toolbar.jpg)
 
 ::: tip Auto-hide
-The toolbar fades out after about 3 seconds without mouse movement. Move the mouse (especially toward the bottom of the screen) to bring it back, or press **Ctrl+M** to pin it on or off.
+The toolbar fades out after about 3 seconds without mouse movement. Move the mouse (especially toward the bottom of the screen) to bring it back, or press **Ctrl+H** to show or hide it.
 :::
 
 ## Transitions and animations
@@ -77,7 +77,7 @@ Toggle presenter view with the **Presenter View** button on the slideshow toolba
 
 ![Presenter view showing notes, next slide preview, and timer](/user-guide/presenting-presenter-view.jpg)
 
-The presenter console's top toolbar also offers: pause/reset timer, a **Slides** grid to jump to any slide, zoom controls, the pointer tools, **B** / **W** blackout buttons, a subtitles toggle, and an **Audience display** button that opens the show in a second window; use **Swap** to switch which screen shows what, so your audience sees only the slides while you keep the console.
+The presenter console's top toolbar also offers: pause/reset timer, a **Slides** grid to jump to any slide, zoom controls, the pointer tools, **B** / **W** blackout buttons, a subtitles toggle, and an **Open Audience Window** button that opens the show in a second window (**Close Audience Window** closes it); use **Swap Displays** to switch which screen shows what, so your audience sees only the slides while you keep the console.
 
 ## Annotating live
 

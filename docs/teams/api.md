@@ -4,17 +4,17 @@ Every binding wraps the same `<teams-app>` custom element. The bindings forward 
 
 ## Attributes and properties
 
-| Property        | Attribute       | Description                                                                                                                  |
-| --------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `workspaceId`   | `workspace-id`  | The shared room: 1 to 128 characters of letters, digits, `-` and `_`; any other value falls back to `demo`.                  |
-| `userName`      | `user-name`     | Display name.                                                                                                                |
-| `userId`        | `user-id`       | Stable id; defaults to one remembered in this browser.                                                                       |
-| `locale`        | `locale`        | Display language: a BCP 47 tag such as `de` or `zh-CN`. Unknown or empty means English.                                      |
-| `config`        | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token? }`. The attribute takes JSON. |
-| `uploadFile`    |                 | Where attachments go; defaults to the server's `/files` endpoint.                                                            |
-| `openers`       |                 | Per-Office-type handlers (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                   |
-| `embeds`        |                 | Per-file-kind callbacks returning a sandbox-compatible viewer page URL; useful for PowerPoint.                               |
-| `client` (read) |                 | The core client behind the element (state in, actions out).                                                                  |
+| Property        | Attribute       | Description                                                                                                                                 |
+| --------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspaceId`   | `workspace-id`  | The shared room: 1 to 128 characters of letters, digits, `-` and `_`; any other value falls back to `demo`.                                 |
+| `userName`      | `user-name`     | Display name.                                                                                                                               |
+| `userId`        | `user-id`       | Stable id; defaults to one remembered in this browser.                                                                                      |
+| `locale`        | `locale`        | Display language: a BCP 47 tag such as `de` or `zh-CN`. Unknown or empty means English.                                                     |
+| `config`        | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. The attribute takes JSON. |
+| `uploadFile`    |                 | Where attachments go; defaults to the server's `/files` endpoint.                                                                           |
+| `openers`       |                 | Per-Office-type handlers (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                                  |
+| `embeds`        |                 | Per-file-kind callbacks returning a sandbox-compatible viewer page URL; useful for PowerPoint.                                              |
+| `client` (read) |                 | The core client behind the element (state in, actions out).                                                                                 |
 
 Leave `config` out and the element offers a settings dialog (remembered in this browser) or runs in local mode.
 

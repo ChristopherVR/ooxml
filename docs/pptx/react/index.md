@@ -106,19 +106,25 @@ hooks are internal architecture, but a curated, tree-shakeable subset is exporte
 
 ## Key exports
 
-| Export                                  | Kind          | Purpose                                                                                                                                      |
-| --------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PowerPointViewer`                      | component     | The main viewer/editor component.                                                                                                            |
-| `PowerPointViewerProps`                 | type          | Props interface. See [Props](/react/props).                                                                                                  |
-| `PowerPointViewerHandle`                | type          | Imperative ref API. See [Handle](/react/handle).                                                                                             |
-| `renderToCanvas`                        | function      | Render a DOM element to a Canvas with an oklch-colour workaround. See [Export](/react/export).                                               |
-| `getAnimationInitialStyle`              | function      | Compute the pre-animation initial CSS for an animation preset.                                                                               |
-| `ViewerTheme`, `ViewerThemeColors`      | type          | Theme configuration types. See [Theming](/react/theming).                                                                                    |
-| `defaultThemeColors`, `defaultRadius`   | const         | Built-in dark-theme defaults.                                                                                                                |
-| `themeToCssVars`, `defaultCssVars`      | function      | Convert a theme to `--pptx-*` CSS vars.                                                                                                      |
-| `ViewerThemeProvider`, `useViewerTheme` | provider/hook | Advanced theme context.                                                                                                                      |
-| `Toolbar`, `SlideCanvas`, `SlidesPane`  | component     | The flat toolbar, canvas and slide thumbnail rail that `PowerPointViewer` renders internally, for custom layouts. See [Hooks](/react/hooks). |
-| `useViewerBuildingBlocks`               | hook          | Wires the document, selection and export state into `Toolbar`, `SlideCanvas` and `SlidesPane` props. See [Hooks](/react/hooks).              |
+| Export                                                       | Kind               | Purpose                                                                                                                                      |
+| ------------------------------------------------------------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PowerPointViewer`                                           | component          | The main viewer/editor component.                                                                                                            |
+| `PowerPointViewerProps`                                      | type               | Props interface. See [Props](/react/props).                                                                                                  |
+| `PowerPointViewerHandle`                                     | type               | Imperative ref API. See [Handle](/react/handle).                                                                                             |
+| `renderToCanvas`                                             | function           | Render a DOM element to a Canvas with an oklch-colour workaround. See [Export](/react/export).                                               |
+| `getAnimationInitialStyle`                                   | function           | Compute the pre-animation initial CSS for an animation preset.                                                                               |
+| `ViewerTheme`, `ViewerThemeColors`                           | type               | Theme configuration types. See [Theming](/react/theming).                                                                                    |
+| `defaultThemeColors`, `defaultRadius`                        | const              | Built-in dark-theme defaults.                                                                                                                |
+| `themeToCssVars`, `defaultCssVars`                           | function           | Convert a theme to `--pptx-*` CSS vars.                                                                                                      |
+| `ViewerThemeProvider`, `useViewerTheme`                      | provider/hook      | Advanced theme context.                                                                                                                      |
+| `Toolbar`, `SlideCanvas`, `SlidesPane`                       | component          | The flat toolbar, canvas and slide thumbnail rail that `PowerPointViewer` renders internally, for custom layouts. See [Hooks](/react/hooks). |
+| `useViewerBuildingBlocks`                                    | hook               | Wires the document, selection and export state into `Toolbar`, `SlideCanvas` and `SlidesPane` props. See [Hooks](/react/hooks).              |
+| `SlideThumbnail`, `ExternalContentBar`, `loadSlideThumbnail` | component/function | One slide thumbnail, the external content bar and a loader for one slide of a file. See [Hooks](/react/hooks).                               |
+| `PptxI18nProvider`                                           | provider           | Translates the viewer with any i18n library. See [Props](/react/props#language).                                                             |
+| `LOCALE_CATALOG`                                             | const              | The locale choices File > Options > Language offers.                                                                                         |
+| `THEME_CATALOG`, `resolveThemeCatalogEntry`                  | const/function     | The theme choices for `availableThemes`, and a resolver for one entry. See [Theming](/react/theming).                                        |
+| `SlideTemplateGalleryDialog`, `SLIDE_TEMPLATES`              | component/const    | The New Slide starter-template gallery and its template list.                                                                                |
+| `PPTX_OPEN_ACCEPT`, `isSupportedPresentationFile`            | const/function     | The one list of openable file kinds, for a drop target or `<input accept>`. See [Handle](/react/handle#openable-file-kinds).                 |
 
 ## Next steps
 

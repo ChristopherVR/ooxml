@@ -13,7 +13,7 @@ This is a public beta. Do not use a successful file open as evidence that every 
 3. Switch pages, adjust zoom, fit the page and select a shape.
 4. Review compatibility notes. Compare important files with their Microsoft Visio rendering.
 
-No document upload is performed. The controls support search, display layers, experimental plain-text editing, bounded undo/redo, SVG export and explicit VSDX-copy downloads. Print snapshots are API-only preparation. File > Export can create a picture-page PDF, but vector or text-selectable PDF output, general drawing and most legacy binary `.vsd` features are outside this build.
+No document upload is performed. The controls support search, display layers, experimental plain-text editing, bounded undo/redo, SVG export and explicit VSDX-copy downloads. File > Print previews and prints the current page as one sheet, without Visio's print tiling or saved printer settings. File > Export can create a picture-page PDF, but vector or text-selectable PDF output, general drawing and most legacy binary `.vsd` features are outside this build.
 
 The other framework builds of the same playground are listed on [the demos page](/demos).
 
@@ -113,13 +113,17 @@ Supported background content and validated raster images are embedded. Fonts are
 
 | Surface    | Current contract                                                                                                                                                                       |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Properties | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`                          |
+| Properties | `document`, `limits`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`       |
 | Events     | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 | Lifecycle  | `update`, `load`, `fit`, `exportSvg`, `createPrintSnapshot`, `replacePlainText`, `undo`, `redo`, `cancelEdit`, `exportVsdx`, `destroy`                                                 |
 
 `canEdit` is the editing permission (editable by default in the viewer; `false` is read-only), `collaboration` shares the open drawing in a room, and `document-change` reports `kind` `edit`, `undo`, `redo`, `remote` or `save`. After the host has persisted the bytes from `exportVsdx()`, `controller.markClean()` clears the dirty flag. To compose your own UI from the viewer's parts see the [building blocks](/building-blocks), and to share a drawing see [collaboration](/collaboration).
 
 Mount after the host exists and call `destroy()` when the framework view unmounts. Repeated destruction is safe. Partial updates leave omitted properties unchanged. The full reference is the [viewer API](/api).
+
+## Let an agent read and edit drawings
+
+The `visio-viewer-mcp` package (`visio-tools` command) serves two MCP tools over stdio, confined to one folder with `--root <dir>`: `visio_inspect` reads a `.vsdx` (pages, shape ids, text, geometry and diagnostics) and never writes, and `visio_edit` applies 1 to 1,000 edits as one atomic batch (`replace-plain-text`, `move-shape`, `resize-shape`, `delete-shape` and `create-rectangle`). Its [README](https://github.com/ChristopherVR/ooxml/blob/main/viewers/visio/mcp/README.md) has the client configuration and the Node API (`createServer`, `registerTools`).
 
 ## Verification before adoption
 

@@ -33,12 +33,24 @@ class SvgExporter {
 
 ## `SvgExportOptions`
 
-| Field               | Type       | Default   | Purpose                                                         |
-| ------------------- | ---------- | --------- | --------------------------------------------------------------- |
-| `includeHidden`     | `boolean`  | `false`   | Include hidden slides when exporting all.                       |
-| `slideIndices`      | `number[]` | -         | 0-based indices to export (`exportAll` only). Omit for all.     |
-| `defaultFontFamily` | `string`   | `'Arial'` | Fallback font family when an element specifies no font.         |
-| `defaultFontSize`   | `number`   | `18`      | Fallback font size in points when an element specifies no size. |
+| Field                     | Type                               | Default         | Purpose                                                                                                      |
+| ------------------------- | ---------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `includeHidden`           | `boolean`                          | `false`         | Include hidden slides when exporting all.                                                                    |
+| `slideIndices`            | `number[]`                         | -               | 0-based indices to export (`exportAll` only). Omit for all.                                                  |
+| `defaultFontFamily`       | `string`                           | `'Arial'`       | Fallback font family when an element specifies no font.                                                      |
+| `defaultFontSize`         | `number`                           | `18`            | Fallback font size in CSS pixels when an element specifies no size.                                          |
+| `transparentBackground`   | `boolean`                          | `false`         | Omits the slide background, for a transparent Zoom preview.                                                  |
+| `backgroundPictureTiling` | `boolean`                          | `false`         | Writes background picture tiles as separate elements, as the PDF writer expects.                             |
+| `hyperlinkColor`          | `string`                           | theme colour    | Colour for linked runs that have no authored colour override.                                                |
+| `wrapSmartArtLabels`      | `boolean`                          | `false`         | Reflows SmartArt text in its authored frame when the host supplies the presentation fonts.                   |
+| `physicalTextSize`        | `boolean`                          | `false`         | Applies text box insets and shrink-to-fit, for a physical-size export.                                       |
+| `textPaths`               | `boolean`                          | `true`          | Set `false` to disable WordArt text paths and envelopes, for consumers that only understand positioned text. |
+| `measureText`             | `SvgTextMeasurer`                  | measured tables | Host font metrics. Headless exports fall back to the measured font tables.                                   |
+| `hasSymbolGlyph`          | `(family, character) => boolean`   | -               | Tells whether the output can draw a bullet with a native symbol font.                                        |
+| `substituteTextWidth`     | `SvgTextWidthOverride`             | -               | The authored advance to keep when a run is drawn with a substitute font.                                     |
+| `fieldText`               | `(segment) => string`              | -               | Resolves an authored text field (such as a slide number) for this slide.                                     |
+| `chartSvg`                | `(element) => string \| undefined` | default drawing | Supplies a chart's own SVG markup. An omitted result uses the default drawing.                               |
+| `onPlaceholder`           | `(kind) => void`                   | -               | Reports each element whose drawing falls back to a placeholder.                                              |
 
 ## What gets rendered
 

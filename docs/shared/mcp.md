@@ -59,7 +59,7 @@ Every tool has an integer `version` (`AutomationTool.version`, default 1), sent 
 `_meta.schemaVersion`. Raise it when a change is breaking (a renamed tool, a new required input, a
 changed input type, narrowed bounds, a changed result shape); optional additions leave it alone.
 `src/core/automation/tool-schemas.test.ts` snapshots every tool's name, kind, version and JSON
-input schema (docx, xlsx, visio; pptx has its own beside its catalogue) in `src/core/automation/__snapshots__/`, so a schema change
+input schema (docx, xlsx, visio) in `src/core/automation/__snapshots__/`; pptx has its own snapshot under `src/core/pptx/automation/__tests__/`, so a schema change
 is a visible diff. See [stability.md](../project/stability.md).
 
 ## Coverage

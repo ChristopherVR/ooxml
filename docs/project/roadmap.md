@@ -14,7 +14,8 @@ record the byte limits and tests that guard improvements.
 - **Shared areas:** `xml`, `opc`, `units`, `color`, `geometry`, `drawingml`, `diagram` (SmartArt),
   `chart` (model, parser, writer and SVG painter), `digest`, `crypto` (package encryption), `math`,
   `text`, `i18n`, `ribbon`, `collab` (Yjs real-time collaboration), `teams`, `automation`,
-  `embedding`, `pdf` and `ai`. `AGENTS.md` has the authoritative list.
+  `embedding`, `pdf`, `email` (`.eml` and `.msg` import, PDF and HTML export), `vba` (the macro
+  project model and the sandboxed run host) and `ai`. `AGENTS.md` has the authoritative list.
 - **Formats as areas:** `docx`, `xlsx`, `pptx` and `visio`, each with its own parser and writer
   (Visio edits are bounded, and legacy `.vsd` is preview only).
 - **Products:** the PowerPoint, Word, Excel, Visio and OpenTeams viewers and the shared `ooxml-ui`

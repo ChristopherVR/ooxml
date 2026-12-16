@@ -186,13 +186,23 @@ each framework spells them in its own idiom.
 `fileName`, `reviewAuthor` and `themeColors` are forwarded when the prop is set or changes, so a
 rename made by File > Open is kept when a re-render passes the old name. The `reviewDisplay` prop also forwards on change. Use `final` to open the document in No Markup, including in read-only previews.
 
-| Element event      | React / Solid / Vanilla option | Vue event          | Angular output    | Svelte callback     |
-| ------------------ | ------------------------------ | ------------------ | ----------------- | ------------------- |
-| `file-command`     | `onFileCommand(event)`         | `file-command`     | `fileCommand`     | `onfilecommand`     |
-| `document-warning` | `onDocumentWarning(message)`   | `document-warning` | `documentWarning` | `ondocumentwarning` |
-| `readonly-change`  | `onReadOnlyChange(readOnly)`   | `readonly-change`  | `readOnlyChange`  | `onreadonlychange`  |
-| `ribbon-action`    | `onRibbonAction(detail)`       | `ribbon-action`    | `ribbonAction`    | `onribbonaction`    |
-| `ribbon-customize` | `onRibbonCustomize(ids)`       | `ribbon-customize` | `ribbonCustomize` | `onribboncustomize` |
+The other props are forwarded under their own names, the same in every binding: `documentModel`, `readOnly`, `locale`, `theme`, `showThumbnails`, `atomicFields`, `highlightEditableControls`, `contentLockAllowsFormatting`, `fieldShading`, `decorations`, `readAloud`, `showToolbar`, `hiddenActions`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `onlineVideoHosts`, `onlineVideoSearch`, `buildingBlocksStore`, `documentSigner`, `fonts`, `limits` and `customization`. Their meaning is in [the element API](/api). The full list is `EDITOR_PROP_KEYS` in the shared contract (`viewers/docx/packages/bindings/src/contract.ts`).
+
+| Element event          | React / Solid / Vanilla option | Vue event              | Angular output        | Svelte callback         |
+| ---------------------- | ------------------------------ | ---------------------- | --------------------- | ----------------------- |
+| `document-change`      | `onDocumentChange(model)`      | `document-change`      | `documentChange`      | `ondocumentchange`      |
+| `document-error`       | `onDocumentError(error)`       | `document-error`       | `documentError`       | `ondocumenterror`       |
+| `page-change`          | `onPageChange(detail)`         | `page-change`          | `pageChange`          | `onpagechange`          |
+| `dirty-change`         | `onDirtyChange(dirty)`         | `dirty-change`         | `dirtyChange`         | `ondirtychange`         |
+| `office-ribbon-add-in` | `onRibbonAddIn(detail)`        | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         |
+| `collaboration-change` | `onCollaborationChange(state)` | `collaboration-change` | `collaborationChange` | `oncollaborationchange` |
+| `field-select`         | `onFieldSelect(field)`         | `field-select`         | `fieldSelect`         | `onfieldselect`         |
+| `selection-change`     | `onSelectionChange(range)`     | `selection-change`     | `selectionChange`     | `onselectionchange`     |
+| `file-command`         | `onFileCommand(event)`         | `file-command`         | `fileCommand`         | `onfilecommand`         |
+| `document-warning`     | `onDocumentWarning(message)`   | `document-warning`     | `documentWarning`     | `ondocumentwarning`     |
+| `readonly-change`      | `onReadOnlyChange(readOnly)`   | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      |
+| `ribbon-action`        | `onRibbonAction(detail)`       | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
+| `ribbon-customize`     | `onRibbonCustomize(ids)`       | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
 
 `file-command` is the one cancelable event, so its handler receives the event itself rather than
 its detail. Call `event.preventDefault()` to take a File command over (Save, Open, New and so on);

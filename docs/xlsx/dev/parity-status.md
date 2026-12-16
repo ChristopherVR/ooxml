@@ -374,7 +374,7 @@ Excel options, interactions or visual details in that area are implemented.
     header row, merged cells, default sheet names, text contrast under 4.5:1, unclear link text,
     hidden sheets and reading order, with go-to and some fixes; the rule set approximates Excel's and
     was not compared with it), and Spelling (F7), Thesaurus and Translate that run only through
-    host-supplied providers (`customization.proofing`, `proofing/providers.ts`) and are disabled
+    host-supplied providers (`customization.proofing`, `src/core/embedding/proofing.ts`) and are disabled
     with a reason without one. Convert to Comments was saved and reopened by Excel 16 (COM:
     `CommentsThreaded.Count` 2, `Comments.Count` 0); Excel's own command is not reachable through
     COM, so its output was not compared. File > Close prompts before discarding changes, File >

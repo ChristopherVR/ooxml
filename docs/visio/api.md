@@ -406,7 +406,7 @@ The UTF-8 ceiling is 16 MiB; callers can lower it. Conservative preflight checks
 can reject content whose eventual serialization would be smaller. Fonts are not
 embedded and text/layout remain approximate. Physical page dimensions are
 preserved; downstream rasterizers must cap their output dimensions and pixel area
-before allocating an image surface. This function writes SVG only; File > Export in the viewer writes picture-page PNG and PDF. Print layout remains unimplemented.
+before allocating an image surface. This function writes SVG only; File > Export in the viewer writes picture-page PNG and PDF. File > Print shows a preview of the current page and prints that one sheet through a hidden frame; Visio's print tiling and saved printer settings are not applied.
 
 Optional Linux secondary pixel tests run with
 `node scripts/test-svg-rasterization.mjs` after building, using system Python 3,

@@ -138,7 +138,7 @@ Pie, doughnut, radar, and stacked/percent-stacked marks are click-to-select; edi
 
 ### Editing tables
 
-Right-click a table for row and column commands: **Insert Row Above / Below**, **Insert Column Left / Right**, **Delete Row**, **Delete Column**, **Merge Cells**, and **Split Cell**. Double-click a cell to edit its text.
+Right-click a table for row and column commands: **Insert Row Above / Below**, **Insert Column Left / Right**, **Delete Row**, **Delete Column**, **Merge Selected Cells**, and **Split Cell**. Double-click a cell to edit its text.
 
 ![A table on a slide](/docs-shots/table-slide.jpg)
 
@@ -189,7 +189,7 @@ Open the notes panel with the **Notes** button in the status bar and type. The n
 
 ## Find and replace
 
-1. Press **Ctrl+F**, or use **Home > Editing > Find** / **Replace**.
+1. Press **Ctrl+F** (or **Ctrl+H** to start on Replace), or use **Home > Editing > Find** / **Replace**.
 2. Type the text to find. The **x of y** counter shows matches across all slides; step through them with the previous / next buttons.
 3. Toggle **Match case** if needed.
 4. To change text, enter a replacement and click **Replace** or **Replace All**.
@@ -234,7 +234,7 @@ instead. Use **Insert > Image** to choose an external image file in that case.
 
 - The **AutoSave** switch in the title bar turns recovery snapshots on or off. When on, the app saves a recovery copy of your work in the browser's IndexedDB storage. The first unsaved edit starts a timer, and the copy is written when it runs out (every couple of minutes by default). Nothing is written while nothing has changed.
 - The status bar shows the current state: **Unsaved changes**, **Saving...**, **Saved [time]**, or **All saved**.
-- If you close the tab with unsaved changes and come back, a banner titled **Unsaved changes recovered** offers **Restore** and **Dismiss**.
+- If you close the tab with unsaved changes and come back, a **Recover unsaved changes?** prompt offers **Restore** and **Discard**.
 - **Version History** (in the **"..."** overflow menu) lists the stored recovery snapshot with its time and size, and lets you restore or delete it.
 
 ::: warning Autosave is not a file save

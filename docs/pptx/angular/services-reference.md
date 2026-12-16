@@ -173,11 +173,11 @@ these same names.
 The full internal set behind `CollaborationService` ([Collaboration](/angular/collaboration) covers
 the curated public surface).
 
-| Export                                                                            | Concern                                                                    |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `collaboration-local-presence` exports (`LocalPresencePublisher`)                 | Publishes the local user's cursor/selection/active-slide to Yjs awareness. |
-| `collaboration-providers` exports (`createWebsocketBundle`, `createWebrtcBundle`) | Constructs the Yjs doc + provider + awareness bundle for each transport.   |
-| `collaboration-writeback` exports (`WriteBackScheduler`)                          | Debounced elected-writer PPTX snapshot write-back.                         |
+| Export                                                                          | Concern                                                                         |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `collaboration-local-presence` exports (`LocalPresencePublisher`)               | Publishes the local user's cursor/selection/active-slide to Yjs awareness.      |
+| `collaboration-providers` exports (`openCollaborationSession`, `collabModules`) | Opens the Yjs document and the y-websocket / y-webrtc provider for a transport. |
+| `collaboration-writeback` exports (`WriteBackScheduler`)                        | Debounced elected-writer PPTX snapshot write-back.                              |
 
 ## Media, ink, OLE, 3D-model & color helper internals
 

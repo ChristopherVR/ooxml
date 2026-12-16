@@ -7,7 +7,7 @@ feature is considered equivalent solely because a control is present.
 
 Historical slice-by-slice implementation logs (slices 1–28 from October 2026) were removed and
 remain readable in git history (`git log -- docs/teams/dev/parity.md`). For architecture and API details
-see [teams-area.md](area.md).
+see [the teams area](area.md).
 
 ## Current coverage
 
@@ -182,7 +182,7 @@ composition.
   at 8:00 a.m. that day. Click an empty slot to set a specific time directly.
   The side list shows the next two weeks with a Join button when a meeting is
   near or live. New meeting takes a title, attendees (or a channel), start, end, repeat (none,
-  daily, weekly) and details; the organizer can edit or cancel, anyone can Export .ics. A meeting
+  daily, weekly, monthly on a date or on a weekday ordinal, or yearly) and details; the organizer can edit or cancel, anyone can Export .ics. A meeting
   with attendees gets a group chat with a meeting card; a channel meeting posts the card in the
   channel and is in everyone's calendar. Join opens the existing pre-join screen for a call keyed
   to the meeting (it can be joined early). On phones the agenda list, the details dialog, the week

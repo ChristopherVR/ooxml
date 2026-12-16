@@ -47,6 +47,8 @@ shell.controller.beginContentLoad('bootstrap');
 shell.controller.notifyContentLoaded('bootstrap');
 ```
 
+`createCollaborationShell` is built on two lower-level exports, also from the root: `createCollaborationController(deps)`, the session controller the viewer itself uses (it takes the `store` and the host hooks), and `createCollaborationCursors(document)`, which draws remote cursors over a slide. Use them only when you need the pieces without the shell.
+
 `getState()` exposes effective `canEdit`, connection `status`, `remoteUsers` and
 `connectedCount`. Pass the original host permission to `getCanEdit`, not the effective
 `store.editable` value. Call `refresh()` after host-only permission, loading or zoom

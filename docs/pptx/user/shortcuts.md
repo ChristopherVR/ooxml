@@ -33,30 +33,41 @@ Active in edit mode when you are not typing into an element.
 | Nudge selected element (larger step)  | **Shift+Arrow keys**           |
 | Group selected elements               | **Ctrl+G**                     |
 | Ungroup selected elements             | **Ctrl+Shift+G**               |
-| Open or close Find & Replace          | **Ctrl+F**                     |
+| Open or close Find & Replace          | **Ctrl+F** or **Ctrl+H**       |
+| New slide                             | **Ctrl+M**                     |
+| Paste special                         | **Ctrl+Alt+V**                 |
 | Open or close this shortcut panel     | **?** or **Ctrl+/**            |
 | Deselect / close menus / stop editing | **Escape**                     |
 
-**Ctrl+F** is the one shortcut that still works while you are typing inside an
-element, matching PowerPoint: it is the shortcut people reach for with the
+**Ctrl+F** and **Ctrl+H** still work while you are typing inside an element, matching PowerPoint: they are the shortcuts people reach for with the
 cursor already in a text box.
 
 ## Text editing
 
 While typing inside an element.
 
-| Action               | Shortcut       |
-| -------------------- | -------------- |
-| Commit the text edit | **Ctrl+Enter** |
-| Cancel the text edit | **Escape**     |
+| Action                                   | Shortcut                                                       |
+| ---------------------------------------- | -------------------------------------------------------------- |
+| Commit the text edit                     | **Ctrl+Enter**                                                 |
+| Cancel the text edit                     | **Escape**                                                     |
+| Bold / italic / underline                | **Ctrl+B**, **Ctrl+I**, **Ctrl+U**                             |
+| Align left / center / right / justify    | **Ctrl+L**, **Ctrl+E**, **Ctrl+R**, **Ctrl+J**                 |
+| Increase / decrease font size            | **Ctrl+Shift+.** / **Ctrl+Shift+,** or **Ctrl+]** / **Ctrl+[** |
+| Insert or edit hyperlink                 | **Ctrl+K**                                                     |
+| Copy / paste formatting (format painter) | **Ctrl+Shift+C** / **Ctrl+Shift+V**                            |
+| Clear character formatting               | **Ctrl+Space**                                                 |
 
 ## Navigation and view
 
-| Action                            | Shortcut             |
-| --------------------------------- | -------------------- |
-| Previous slide (nothing selected) | **Left Arrow**       |
-| Next slide (nothing selected)     | **Right Arrow**      |
-| Zoom the canvas in / out          | **Ctrl+Mouse wheel** |
+| Action                                    | Shortcut                |
+| ----------------------------------------- | ----------------------- |
+| Previous slide (nothing selected)         | **Left Arrow**          |
+| Next slide (nothing selected)             | **Right Arrow**         |
+| Go into the selected slide (first object) | **Enter**               |
+| Cycle through the slide's objects         | **Tab** / **Shift+Tab** |
+| Edit the text of the selected object      | **Enter**               |
+| Move between the slide, panes and ribbon  | **F6** / **Shift+F6**   |
+| Zoom the canvas in / out                  | **Ctrl+Mouse wheel**    |
 
 Zoom in, zoom out, and zoom-to-fit are also buttons in the status bar.
 

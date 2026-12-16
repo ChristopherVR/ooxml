@@ -38,7 +38,7 @@ preview). Every button is an action: `select`, `createChannel`, `send` (with fil
 `startReply`, `startEdit`, `deleteMessage`, `toggleReaction`, `pinMessage`, `unpinMessage`,
 `notifyTyping`, `setAvailability` (with an optional reset-after duration), `setStatusMessage`,
 `setIdleMinutes`, `noteActivity`, `search`, `openCall`, `setPrejoin`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`,
-`toggleScreenShare`, `toggleHand`, `markActivityRead`, `markAllActivityRead`, `setNotificationSettings`, the Chat actions (`openDirectChat`, `createGroupChat`, `renameChat`, `addToChat`, `removeFromChat`, `leaveChat`), the Calendar actions (`createMeeting`, `updateMeeting`, `cancelMeeting`, `cancelOccurrence`, `editOccurrence`, `meetingIcs`, `joinMeeting`), `fileUrl` (async: a short-lived signed link, never the token), `destroy`. State also carries
+`toggleScreenShare`, `toggleHand`, `markActivityRead`, `markAllActivityRead`, `setNotificationSettings`, the Chat actions (`openDirectChat`, `createGroupChat`, `renameChat`, `addToChat`, `removeFromChat`, `leaveChat`), the Calendar actions (`createMeeting`, `updateMeeting`, `cancelMeeting`, `cancelOccurrence`, `editOccurrence`, `meetingIcs`, `joinMeeting`), `fileUrl` (async: a short-lived signed link, never the token), `destroy`. The rest cover channels (`renameChannel`, `archiveChannel`), tabs (`addTab`, `renameTab`, `removeTab`, `openTabConversation`), files (`uploadFiles`, `prepareFileUpload`, `createWorkbook`, `saveFileCopy`), drafts (`setDraft`, `openDraft`, `discardDraft`, `cancelSend`, `cancelCompose`), threads (`openThread`, `closeThread`, `followThread`, `markThreadRead`, `setThreadFollowSettings`) and `flushStorage`. State also carries
 `chats` (your 1:1 and group chats, recent first, with unread, preview and presence), `contacts` (the workspace roster with presence), `meetings` (in your calendar) and `viewerZone`, `mentionTargets` (who the @ picker offers), `activity` / `activityUnread` (the Activity feed) and
 `notificationSettings`. Errors a user should see arrive as `on('notice', ...)`, and
 `on('notification', item)` fires for each new activity item that the notification settings and
@@ -380,7 +380,7 @@ entry `{ "credential": "...", "role": "moderator" }`, or `role: 'moderator'` ret
 large package with its own dependency tree, whose `dist` must be built before the server's tests
 can run) to a small server, `viewers/teams/scripts/bundle-validator.mjs` bundles
 `validate-update.ts`, `update-checker.ts` and `protocol.ts` with esbuild into the committed
-`server/validator.generated.mjs` (about 21 KB, `yjs`, `lib0` and `y-protocols` external, which the
+`server/validator.generated.mjs` (about 33 KB, `yjs`, `lib0` and `y-protocols` external, which the
 server already depends on). A script test fails when the committed file is stale, so a change to the
 validator must be followed by `bun run bundle:validator` in `viewers/teams`; the commit then touches
 `server/` and releases `openteams-server`.
