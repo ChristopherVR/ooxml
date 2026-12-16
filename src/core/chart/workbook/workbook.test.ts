@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { parseXml } from '../../xml/index';
 import { applyChartSpaceDataSheetEdits, chartSpaceDataSheet } from '../edit/data-sheet';
 import { DEFAULT_CHART_DATA_SHEET, newChartSpace } from '../edit/new-chart';
+import { appendChartWorkbookSheet } from './append-sheet';
 import { createChartWorkbook } from './create';
+import { rebaseChartData } from './rebase-data';
 import { standardChartLayoutSheet } from './layout';
 import { chartSpaceWorkbookWrites } from './space-writes';
 import { chartWorkbookCells, needsChartDataSheet, writeChartWorkbookUpdates } from './writer';
@@ -263,6 +265,29 @@ describe('the data table Word and PowerPoint put behind a chart', () => {
 			await expect(
 				writeChartWorkbookUpdates(initialBytes, writes, { atomic: true }),
 			).rejects.toThrow('separate data sheet');
+
+			// The products then write the edited data to a sheet of its own. No cell of the source
+			// sheet moves, so `SUM(B2:B3)` still sums the cells it named and needs no rewrite.
+			const edited = applyChartSpaceDataSheetEdits(space, [...edits]);
+			let rebased: ReturnType<typeof rebaseChartData> | undefined;
+			const { bytes: out, sheetName } = await appendChartWorkbookSheet(initialBytes, (name) => {
+				rebased = rebaseChartData(edited, name);
+				return rebased.rows;
+			});
+			const before = await JSZip.loadAsync(initialBytes);
+			const after = await JSZip.loadAsync(out);
+			for (const part of ['xl/worksheets/sheet1.xml', 'xl/tables/table1.xml'])
+				expect(await after.file(part)!.async('string')).toBe(
+					await before.file(part)!.async('string'),
+				);
+			expect(await after.file('xl/worksheets/sheet1.xml')!.async('string')).toContain(
+				'<c r="B4"><f>SUM(B2:B3)</f><v>6.8</v></c>',
+			);
+			const formulas = rebased!.chartSpace.plotArea.groups.flatMap((group) =>
+				group.series.map((series) => series.values?.formula),
+			);
+			expect(formulas.length).toBeGreaterThan(0);
+			for (const formula of formulas) expect(formula).toMatch(new RegExp(`^${sheetName}!`));
 		},
 	);
 });

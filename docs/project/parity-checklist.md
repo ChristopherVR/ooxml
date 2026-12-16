@@ -197,13 +197,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       selected chart. Series hidden in a classic chart keep their identity and plot order across
       a type change, save and restore (`e2e/pptx/chart-design-persistence.spec.ts`,
       `chart-filtered-series-roundtrip.test.ts`, `contextual-chart-design.test.ts`).
-- [ ] **P2** Edit Data row removal in Word, PowerPoint and Visio matches Excel's chart (ranges,
-      counts and every point, measured against hidden Excel), and the embedded workbook's cells
-      below the row, inside and outside the chart's ranges, move up with it; removing a series
-      shrinks the table and clears its old last column (`chart/workbook/workbook.test.ts`). Open:
-      a moved formula keeps its references (`SUM(B2:B3)` stays as written), where Excel rewrites
-      them for the deleted row; the chart area cannot use `xlsx/formula/shift-formula.ts` without
-      a shared reference shifter.
+- [ ] **P2** Edit Data row removal in Word, PowerPoint and Visio keeps the embedded workbook's
+      formulas valid: removing a row or a series of a chart over a bounded range writes the
+      chart's data to a sheet of its own (`ChartDataN`) and leaves the source sheet, its table and
+      its formulas byte for byte, so no cell moves and `SUM(B2:B3)` still names the cells it
+      summed; the cell writer never writes over or moves a formula cell
+      (`chart/workbook/workbook.test.ts`, `chart/large-range-products.test.ts`). Open: Excel
+      deletes the worksheet row in place (cells below move up, formulas and the table are
+      rewritten, the chart keeps its sheet), where we point the chart at a new sheet; and for a
+      whole-column chart the row's points move up within the chart's columns only, so other cells
+      of the row stay and a formula naming a moved cell (`=B12`) is not rewritten. Matching Excel
+      needs in-place row deletion with an A1 reference shifter shared with
+      `xlsx/formula/shift-formula.ts`.
 - [x] **P1** Excel inserts, edits and saves Office Math text boxes, including nested groups,
       with the editor Word uses (`src/ui/src/math/`). Excel 16 reopened and re-saved grouped,
       ungrouped and regrouped equations. See `src/core/xlsx/edit/equations.test.ts` and
