@@ -3,9 +3,10 @@
  *
  * Selector: `pptx-shape-fill-section`
  *
- * The fill kind, transparency, gradient type and angle and picture tiling are
- * the shared fill descriptors (`SHAPE_FILL_MODE_SECTIONS`,
- * `SHAPE_FILL_OPTIONS_SECTIONS`) drawn by the generic `pptx-inspector-fields`
+ * The fill kind, transparency, gradient presets, type, direction and angle and
+ * picture tiling and stretch offsets are the shared fill descriptors
+ * (`SHAPE_FILL_MODE_SECTIONS`, `shapeFillOptionsSections` with the deck's theme
+ * colours) drawn by the generic `pptx-inspector-fields`
  * renderer. What else the kind shows comes from the shared
  * `resolveShapeFillView`: the solid colour (projected by the inspector, which
  * owns its live colour drag), the gradient stops (`pptx-gradient-picker`), the
@@ -20,13 +21,13 @@
  *
  * @module viewer/shape-fill-section
  */
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
 	linkedContentUrl,
 	resolveShapeFillView,
 	SHAPE_FILL_MODE_SECTIONS,
-	SHAPE_FILL_OPTIONS_SECTIONS,
+	shapeFillOptionsSections,
 	shapeFillPatch,
 	shapeQuickStylePatch,
 } from 'ooxml-ui/pptx';
@@ -36,6 +37,7 @@ import { hasShapeProperties } from 'pptx-viewer-core';
 import { injectLinkedContentAllowed } from './external-content.service';
 import { GradientPickerComponent } from './gradient-picker.component';
 import { InspectorFieldsComponent } from './inspector-fields.component';
+import { LoadContentService } from './load-content.service';
 import { PatternFillPanelComponent } from './pattern-fill-panel.component';
 
 @Component({
@@ -58,7 +60,7 @@ import { PatternFillPanelComponent } from './pattern-fill-panel.component';
 			<ng-content />
 		}
 		<pptx-inspector-fields
-			[sections]="optionSections"
+			[sections]="optionSections()"
 			[target]="style()"
 			(patch)="onStylePatch($event)"
 		/>
@@ -138,7 +140,12 @@ export class ShapeFillSectionComponent {
 	readonly patch = output<Partial<PptxElement>>();
 
 	protected readonly modeSections = SHAPE_FILL_MODE_SECTIONS;
-	protected readonly optionSections = SHAPE_FILL_OPTIONS_SECTIONS;
+	/** Optional: absent in a standalone unit test with no viewer-level DI tree. */
+	private readonly loader = inject(LoadContentService, { optional: true });
+	/** The fill kind's fields; the Preset gradients follow the deck theme. */
+	protected readonly optionSections = computed(() =>
+		shapeFillOptionsSections(this.loader?.themeColorMap()),
+	);
 
 	/** The element's shape style, the value the fill descriptors read. */
 	protected readonly style = computed<ShapeStyle | undefined>(() => {

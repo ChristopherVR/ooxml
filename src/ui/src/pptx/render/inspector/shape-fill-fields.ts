@@ -1,9 +1,10 @@
 /**
  * The shape Fill options of the inspector (Format Shape > Fill & Line > Fill):
  * the fill kind (no fill, solid, gradient, picture, pattern, slide background)
- * and the plain fields each kind shows (transparency, gradient type and
- * angle, picture tiling), as field descriptors every binding draws with its
- * one generic renderer.
+ * and the plain fields each kind shows (transparency; the gradient presets,
+ * type, direction and angle of `shape-fill-gradient-fields.ts`; the picture
+ * tiling and stretch offsets of `shape-fill-picture-fields.ts`), as field
+ * descriptors every binding draws with its one generic renderer.
  *
  * Like the Line descriptors these read a `ShapeStyle` and write a
  * `Partial<ShapeStyle>`. The compound controls (the colour pickers with their
@@ -17,7 +18,17 @@ import type { ShapeStyle } from 'ooxml-core/pptx';
 import { normalizeHexColor } from 'ooxml-core/color';
 
 import { DEFAULT_FILL_COLOR } from '../../constants';
-import type { InspectorFieldOption, InspectorSectionDescriptor } from './inspector-field-model';
+import type {
+	InspectorFieldDescriptor,
+	InspectorFieldOption,
+	InspectorSectionDescriptor,
+} from './inspector-field-model';
+import {
+	SHAPE_GRADIENT_DIRECTION_FIELD,
+	SHAPE_GRADIENT_KIND_FIELD,
+	shapeGradientPresetField,
+} from './shape-fill-gradient-fields';
+import { pictureFillModeChange, SHAPE_PICTURE_FILL_FIELDS } from './shape-fill-picture-fields';
 import { shapeFillStopsOf } from './shape-fill-stops';
 
 /** The fill kinds of PowerPoint's Fill pane, in its order. */
@@ -26,6 +37,7 @@ export type ShapeFillMode = 'none' | 'solid' | 'gradient' | 'image' | 'pattern' 
 /** What the Fill descriptors read and write. */
 export type ShapeFillTarget = ShapeStyle | undefined;
 export type ShapeFillSection = InspectorSectionDescriptor<ShapeFillTarget, Partial<ShapeStyle>>;
+type ShapeFillField = InspectorFieldDescriptor<ShapeFillTarget, Partial<ShapeStyle>>;
 
 /** The preset a shape switching into a pattern fill starts with. */
 export const DEFAULT_PATTERN_PRESET = 'pct20';
@@ -40,16 +52,6 @@ export const SHAPE_FILL_MODE_OPTIONS: readonly InspectorFieldOption[] = [
 	{ value: 'image', labelKey: 'pptx.fill.picture' },
 	{ value: 'pattern', labelKey: 'pptx.table.fillPattern' },
 	{ value: 'background', labelKey: 'pptx.fill.slideBackground' },
-];
-
-const GRADIENT_TYPE_OPTIONS: readonly InspectorFieldOption[] = [
-	{ value: 'linear', labelKey: 'pptx.gradient.linear' },
-	{ value: 'radial', labelKey: 'pptx.gradient.radial' },
-];
-
-const IMAGE_MODE_OPTIONS: readonly InspectorFieldOption[] = [
-	{ value: 'stretch', labelKey: 'pptx.image.stretch' },
-	{ value: 'tile', labelKey: 'pptx.image.tile' },
 ];
 
 /** Whether `color` is a colour a picker can show (not `transparent` or missing). */
@@ -105,7 +107,7 @@ export function shapeFillModeChange(
 			return {
 				...leaveBackground,
 				fillMode: 'image',
-				fillImageMode: style?.fillImageMode || 'stretch',
+				...pictureFillModeChange(style, style?.fillImageMode === 'tile' ? 'tile' : 'stretch'),
 			};
 		case 'gradient':
 			return {
@@ -150,66 +152,68 @@ export const SHAPE_FILL_MODE_SECTION: ShapeFillSection = {
 	],
 };
 
-/**
- * The plain fields of the chosen fill kind: transparency for a filled shape,
- * the gradient type and (linear) angle, and picture tiling. A binding draws it
- * after its solid colour picker and before the gradient stops.
- */
-export const SHAPE_FILL_OPTIONS_SECTION: ShapeFillSection = {
-	id: 'fillOptions',
-	fields: [
-		{
-			id: 'fillOpacity',
-			kind: 'percent',
-			labelKey: 'pptx.strokeEffects.fillOpacity',
-			unit: '%',
-			wide: true,
-			testId: 'fill-opacity',
-			visibleWhen: modeIs('solid', 'gradient', 'image', 'pattern'),
-			read: (style) => (style?.fillOpacity ?? 1) * 100,
-			write: (_style, value) => ({ fillOpacity: Number(value) / 100 }),
-		},
-		{
-			id: 'fillGradientType',
-			kind: 'select',
-			labelKey: 'pptx.fillAdvanced.gradientType',
-			wide: true,
-			testId: 'fill-gradient-type',
-			options: GRADIENT_TYPE_OPTIONS,
-			visibleWhen: modeIs('gradient'),
-			read: (style) => style?.fillGradientType || 'linear',
-			write: (_style, value) => ({
-				fillMode: 'gradient',
-				fillGradientType: value === 'radial' ? 'radial' : 'linear',
-			}),
-		},
-		{
-			id: 'fillGradientAngle',
-			kind: 'angle',
-			labelKey: 'pptx.fillAdvanced.gradientAngle',
-			unit: '°',
-			step: 1,
-			decimals: 0,
-			wide: true,
-			testId: 'fill-gradient-angle',
-			visibleWhen: (style) =>
-				shapeFillModeOf(style) === 'gradient' && (style?.fillGradientType || 'linear') === 'linear',
-			read: (style) => style?.fillGradientAngle ?? 90,
-			write: (_style, value) => ({ fillMode: 'gradient', fillGradientAngle: Number(value) }),
-		},
-		{
-			id: 'fillImageMode',
-			kind: 'select',
-			labelKey: 'pptx.fillAdvanced.imageMode',
-			wide: true,
-			testId: 'fill-image-mode',
-			options: IMAGE_MODE_OPTIONS,
-			visibleWhen: modeIs('image'),
-			read: (style) => style?.fillImageMode || 'stretch',
-			write: (_style, value) => ({ fillImageMode: value === 'tile' ? 'tile' : 'stretch' }),
-		},
-	],
+/** The transparency of a filled shape. */
+const FILL_OPACITY_FIELD: ShapeFillField = {
+	id: 'fillOpacity',
+	kind: 'percent',
+	labelKey: 'pptx.strokeEffects.fillOpacity',
+	unit: '%',
+	wide: true,
+	testId: 'fill-opacity',
+	visibleWhen: modeIs('solid', 'gradient', 'image', 'pattern'),
+	read: (style) => (style?.fillOpacity ?? 1) * 100,
+	write: (_style, value) => ({ fillOpacity: Number(value) / 100 }),
 };
+
+/** The linear gradient's angle. */
+const GRADIENT_ANGLE_FIELD: ShapeFillField = {
+	id: 'fillGradientAngle',
+	kind: 'angle',
+	labelKey: 'pptx.fillAdvanced.gradientAngle',
+	unit: '°',
+	step: 1,
+	decimals: 0,
+	wide: true,
+	testId: 'fill-gradient-angle',
+	visibleWhen: (style) =>
+		shapeFillModeOf(style) === 'gradient' && (style?.fillGradientType || 'linear') === 'linear',
+	read: (style) => style?.fillGradientAngle ?? 90,
+	write: (_style, value) => ({ fillMode: 'gradient', fillGradientAngle: Number(value) }),
+};
+
+/**
+ * The plain fields of the chosen fill kind, drawn after a binding's solid
+ * colour picker and before the gradient stops: transparency; for a gradient
+ * the Preset gradients gallery (with a deck theme), Type, Direction and
+ * Angle; for a picture its tiling or stretch offsets. `themeColorMap` is the
+ * deck's resolved theme colours, which the presets are built from.
+ */
+export function shapeFillOptionsSection(
+	themeColorMap?: Readonly<Record<string, string>>,
+): ShapeFillSection {
+	const preset = shapeGradientPresetField(themeColorMap);
+	return {
+		id: 'fillOptions',
+		fields: [
+			FILL_OPACITY_FIELD,
+			...(preset ? [preset] : []),
+			SHAPE_GRADIENT_KIND_FIELD,
+			SHAPE_GRADIENT_DIRECTION_FIELD,
+			GRADIENT_ANGLE_FIELD,
+			...SHAPE_PICTURE_FILL_FIELDS,
+		],
+	};
+}
+
+/** {@link shapeFillOptionsSection} as a section list, what a generic renderer takes. */
+export function shapeFillOptionsSections(
+	themeColorMap?: Readonly<Record<string, string>>,
+): readonly ShapeFillSection[] {
+	return [shapeFillOptionsSection(themeColorMap)];
+}
+
+/** The fill kind's plain fields without a deck theme (no Preset gradients gallery). */
+export const SHAPE_FILL_OPTIONS_SECTION: ShapeFillSection = shapeFillOptionsSection();
 
 /** The fill select as a section list, what a generic renderer takes. */
 export const SHAPE_FILL_MODE_SECTIONS: readonly ShapeFillSection[] = [SHAPE_FILL_MODE_SECTION];

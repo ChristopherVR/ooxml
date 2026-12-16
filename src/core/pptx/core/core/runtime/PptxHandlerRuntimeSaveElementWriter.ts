@@ -29,11 +29,11 @@ import {
 import { writeNewChartPart } from '../../utils/chart-new-part';
 import { buildChartSpaceXml } from '../../utils/chart-xml-generator';
 import { findOleObjNode } from '../../utils/ole-alternate-content';
-import { ensureXmlChild } from '../../utils/xml-access';
+import { ensureXmlChild, xmlChild } from '../../utils/xml-access';
 import { BLIP_FILL_ORDER, SP_PR_ORDER, reorderObjectKeys } from '../../utils/xml-reorder';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveContentPartInk';
 import { writeBackgroundFillFlag } from './save-background-fill-flag';
-import { writeNewShapePictureFill } from './save-picture-fill';
+import { isSwitchedToPictureFill, writeNewShapePictureFill } from './save-picture-fill';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { CHART_CONTENT_TYPE, CHART_RELATIONSHIP_TYPE } from './PptxHandlerRuntimeSaveShapeXml';
 import { collapseOrderedXmlChildren, replaceXmlNodeContents } from './template-group-node';
@@ -685,6 +685,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// `a:blipFill`, which the fill writer below keeps as it is.
 			const spPr = ensureXmlChild(shape, 'p:spPr');
 			if (spPr && el.shapeStyle?.fillMode === 'image') {
+				writeNewShapePictureFill(spPr, el.shapeStyle, this.pictureFillSaveContext(el, ctx));
+			}
+		} else if (shape && (el.type === 'text' || el.type === 'shape')) {
+			// A loaded shape switched to a picture fill in the editor.
+			const spPr = xmlChild(shape, 'p:spPr');
+			if (spPr && el.shapeStyle && isSwitchedToPictureFill(spPr, el.shapeStyle)) {
 				writeNewShapePictureFill(spPr, el.shapeStyle, this.pictureFillSaveContext(el, ctx));
 			}
 		}

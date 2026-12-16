@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
 	 * ShapeFillSection: the Format pane's Fill section. The fill kind,
-	 * transparency, gradient type and angle and picture tiling are the shared
+	 * transparency, gradient presets, type, direction and angle and picture
+	 * tiling and stretch offsets are the shared
 	 * fill descriptors drawn by {@link InspectorFields}; the solid colour, the
 	 * gradient stops ({@link GradientPanel}), the pattern swatches
 	 * ({@link PatternFillPanel}) and the picture source are what
@@ -17,7 +18,7 @@
 		linkedContentUrl,
 		resolveShapeFillView,
 		SHAPE_FILL_MODE_SECTIONS,
-		SHAPE_FILL_OPTIONS_SECTIONS,
+		shapeFillOptionsSections,
 		shapeFillPatch,
 		shapeQuickStylePatch,
 	} from 'ooxml-ui/pptx';
@@ -38,6 +39,8 @@
 
 	const style = $derived(hasShapeProperties(el) ? el.shapeStyle : undefined);
 	const view = $derived(resolveShapeFillView(style));
+	// The fill kind's fields; the Preset gradients follow the deck theme.
+	const optionSections = $derived(shapeFillOptionsSections(editor.themeColorMap));
 	// The fill picture preview; the address field keeps showing the model's value.
 	const getLinkedContent = getLinkedContentGetter();
 	const imagePreview = $derived(linkedContentUrl(view.image?.url, getLinkedContent()));
@@ -47,7 +50,7 @@
 	}
 
 	function act(action: ShapeFillAction): void {
-		const patch = shapeFillPatch(style, action);
+		const patch = shapeFillPatch(style, action, { themeColorMap: editor.themeColorMap });
 		if (patch) {
 			patchStyle(patch);
 		}
@@ -99,7 +102,7 @@
 	</label>
 {/if}
 
-<InspectorFields sections={SHAPE_FILL_OPTIONS_SECTIONS} target={style} onpatch={patchStyle} />
+<InspectorFields sections={optionSections} target={style} onpatch={patchStyle} />
 
 {#if view.stops}
 	<GradientPanel

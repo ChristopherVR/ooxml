@@ -1,7 +1,7 @@
 import {
 	resolveShapeFillView,
 	SHAPE_FILL_MODE_SECTIONS,
-	SHAPE_FILL_OPTIONS_SECTIONS,
+	shapeFillOptionsSections,
 	shapeFillPatch,
 } from 'ooxml-ui/pptx';
 import type { ShapeFillAction, ShapeFillView } from 'ooxml-ui/pptx';
@@ -11,6 +11,7 @@ import { createEl } from '../../render';
 import { makeButton, makeColorControl, makeNumberField } from '../controls';
 import { createRecentColorsRow } from '../recent-colors-row';
 import { createThemeColorSwatchGrid } from '../theme-color-swatch-grid';
+import { makeRangeField } from './controls-extra';
 import { createInspectorFields } from './inspector-fields';
 import type { InspectorHandlers, InspectorState } from './types';
 
@@ -44,8 +45,8 @@ export function appendColorGroup(
 
 /**
  * The Format pane's Fill section: the shared fill descriptors drawn by the
- * generic renderer (kind, transparency, gradient type and angle, picture
- * tiling), and the compound controls `resolveShapeFillView` asks for (solid
+ * generic renderer (kind, transparency, gradient presets, type, direction
+ * and angle, picture tiling and stretch offsets), and the compound controls `resolveShapeFillView` asks for (solid
  * colour, gradient stops, pattern swatches and colours, picture source), whose
  * events become the shared `shapeFillPatch` actions through `setShapeStyle`.
  * The solid colour keeps the live colour actions (`editor-live-colors.ts`).
@@ -57,8 +58,12 @@ export function createShapeFillControls(
 	handlers: InspectorHandlers,
 ): ShapeFillControls {
 	let style: InspectorState['shapeStyle'];
+	let themeColorMap: InspectorState['themeColorMap'];
+	// The fill kind's fields, rebuilt when the deck theme (the Preset gradients) changes.
+	let optionSections = shapeFillOptionsSections(undefined);
+	let optionSectionsTheme: InspectorState['themeColorMap'];
 	const act = (action: ShapeFillAction): void => {
-		const patch = shapeFillPatch(style, action);
+		const patch = shapeFillPatch(style, action, { themeColorMap });
 		if (patch) {
 			handlers.setShapeStyle(patch);
 		}
@@ -96,7 +101,13 @@ export function createShapeFillControls(
 	);
 
 	const optionFields = createInspectorFields(doc, t, {
-		sections: SHAPE_FILL_OPTIONS_SECTIONS,
+		sections: () => {
+			if (optionSectionsTheme !== themeColorMap) {
+				optionSectionsTheme = themeColorMap;
+				optionSections = shapeFillOptionsSections(themeColorMap);
+			}
+			return optionSections;
+		},
 		onPatch: (patch) => handlers.setShapeStyle(patch),
 	});
 	el.appendChild(optionFields.el);
@@ -187,9 +198,21 @@ export function createShapeFillControls(
 				text: '✕',
 				onClick: () => act({ type: 'removeStop', index: stop.index }),
 			});
+			const brightness = makeRangeField(doc, {
+				label: t('pptx.gradient.brightness'),
+				min: -100,
+				max: 100,
+				formatValue: (value) => `${value}%`,
+				onCommit: (value) => act({ type: 'stopBrightness', index: stop.index, brightness: value }),
+			});
+			brightness.el
+				.querySelector('input')
+				?.setAttribute('data-testid', 'fill-gradient-stop-brightness');
+			brightness.setValue(stop.brightness);
 			color.setDisabled(disabled);
 			position.setDisabled(disabled);
 			opacity.setDisabled(disabled);
+			brightness.setDisabled(disabled);
 			remove.setDisabled(disabled || !stop.removable);
 			row.append(color.el, position.el, opacity.el, remove.btn);
 			const theme = createThemeColorSwatchGrid(doc, t, (commit) =>
@@ -198,7 +221,7 @@ export function createShapeFillControls(
 			theme.setThemeColorMap(state.themeColorMap);
 			theme.setSelected(stop.colorRef, stop.color);
 			theme.setDisabled(disabled);
-			stopsContainer.append(row, theme.el);
+			stopsContainer.append(row, brightness.el, theme.el);
 		}
 	};
 
@@ -227,6 +250,7 @@ export function createShapeFillControls(
 	return {
 		update(state) {
 			style = state.shapeStyle;
+			themeColorMap = state.themeColorMap;
 			const disabled = !state.canShape;
 			const view = resolveShapeFillView(style);
 			modeFields.update(style, disabled);

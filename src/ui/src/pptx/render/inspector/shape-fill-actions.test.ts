@@ -30,8 +30,16 @@ describe('shape fill view', () => {
 
 	it('lists the gradient stops in order, the last two not removable', () => {
 		expect(resolveShapeFillView(gradient).stops).toStrictEqual([
-			{ index: 0, color: '#000000', colorRef: ref, position: 0, opacity: 50, removable: false },
-			{ index: 1, color: '#ffffff', position: 100, opacity: 100, removable: false },
+			{
+				index: 0,
+				color: '#000000',
+				colorRef: ref,
+				position: 0,
+				opacity: 50,
+				brightness: 0,
+				removable: false,
+			},
+			{ index: 1, color: '#ffffff', position: 100, opacity: 100, brightness: 0, removable: false },
 		]);
 	});
 
@@ -144,5 +152,65 @@ describe('shape fill actions', () => {
 			fillMode: 'none',
 			fillColor: 'transparent',
 		});
+	});
+});
+
+describe('gradient stop brightness', () => {
+	const plain: ShapeStyle = {
+		fillMode: 'gradient',
+		fillGradientStops: [
+			{ color: '#336699', position: 0, opacity: 1 },
+			{ color: '#ffffff', position: 100, opacity: 1 },
+		],
+	};
+
+	it('lightens a plain stop and shows its brightness', () => {
+		const patch = shapeFillPatch(plain, { type: 'stopBrightness', index: 0, brightness: 40 });
+		const stop = patch?.fillGradientStops?.[0];
+		expect(stop?.originalColorXml).toStrictEqual({
+			'a:srgbClr': {
+				'@_val': '336699',
+				'a:lumMod': { '@_val': '60000' },
+				'a:lumOff': { '@_val': '40000' },
+			},
+		});
+		expect(stop?.color).not.toBe('#336699');
+		const view = resolveShapeFillView({ ...plain, ...patch });
+		expect(view.stops?.[0]?.brightness).toBe(40);
+		// Back to 0 restores the base colour.
+		const reset = shapeFillPatch(
+			{ ...plain, ...patch },
+			{ type: 'stopBrightness', index: 0, brightness: 0 },
+		);
+		expect(reset?.fillGradientStops?.[0]?.color).toBe('#336699');
+	});
+
+	it('darkens a theme stop through the deck theme', () => {
+		const theme: ShapeStyle = {
+			fillMode: 'gradient',
+			fillGradientStops: [
+				{ color: '#4472c4', position: 0, colorRef: { scheme: 'accent1' } },
+				{ color: '#ffffff', position: 100 },
+			],
+		};
+		const patch = shapeFillPatch(
+			theme,
+			{ type: 'stopBrightness', index: 0, brightness: -25 },
+			{ themeColorMap: { accent1: '#4472c4' } },
+		);
+		expect(patch?.fillGradientStops?.[0]?.colorRef).toStrictEqual({
+			scheme: 'accent1',
+			lumMod: 0.75,
+		});
+		expect(patch?.fillGradientStops?.[0]?.color).not.toBe('#4472c4');
+	});
+
+	it('ignores an unknown stop or value', () => {
+		expect(shapeFillPatch(plain, { type: 'stopBrightness', index: 5, brightness: 10 })).toBe(
+			undefined,
+		);
+		expect(shapeFillPatch(plain, { type: 'stopBrightness', index: 0, brightness: NaN })).toBe(
+			undefined,
+		);
 	});
 });

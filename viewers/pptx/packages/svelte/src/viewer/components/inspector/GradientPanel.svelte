@@ -2,7 +2,7 @@
 	/**
 	 * GradientPanel: the gradient stop list of the Fill section, one row per
 	 * shared `ShapeFillStopView` (colour with its theme grid, position,
-	 * opacity, remove) and an Add Stop button. Every control reports a shared
+	 * opacity, brightness, remove) and an Add Stop button. Every control reports a shared
 	 * `ShapeFillAction`; `ShapeFillSection` turns it into the style patch. The
 	 * gradient type and angle are shared descriptor fields drawn above it.
 	 */
@@ -83,6 +83,24 @@
 						&#10005;
 					</button>
 				</div>
+				<label class="pptx-svelte-gradient-brightness">
+					<span>{t('pptx.gradient.brightness')}</span>
+					<input
+						type="range"
+						min="-100"
+						max="100"
+						data-testid="fill-gradient-stop-brightness"
+						aria-label={t('pptx.gradient.brightness')}
+						value={stop.brightness}
+						onchange={(e) =>
+							onaction({
+								type: 'stopBrightness',
+								index: stop.index,
+								brightness: Number(e.currentTarget.value),
+							})}
+					/>
+					<span>{stop.brightness}%</span>
+				</label>
 				<ThemeColorSwatchGrid
 					{themeColorMap}
 					selectedRef={stop.colorRef}
@@ -146,6 +164,15 @@
 		background: var(--pptx-background, var(--office-background, #ffffff));
 		color: inherit;
 		font: inherit;
+	}
+
+	.pptx-svelte-gradient-brightness {
+		display: grid;
+		grid-template-columns: auto 1fr 40px;
+		align-items: center;
+		gap: 6px;
+		font-size: 11px;
+		color: var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));
 	}
 
 	.pptx-svelte-gradient-remove {

@@ -162,7 +162,10 @@ export function InspectorFields<T, P>({
 											style={{ filter }}
 										/>
 									) : (
-										<span className='h-8 w-full rounded bg-muted' style={{ filter }} />
+										<span
+											className='h-8 w-full rounded bg-muted'
+											style={{ filter, background: o.previewBackground || undefined }}
+										/>
 									)}
 									<span className='w-full truncate text-center text-[9px]'>{caption}</span>
 								</button>

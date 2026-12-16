@@ -25,6 +25,12 @@ export type { HslColor } from '../../../color/color-primitives';
 export { applyDrawingColorTransforms } from './color-transforms';
 
 export {
+	gradientStopBrightness,
+	withGradientStopBrightness,
+	type PptxGradientStop,
+} from './gradient-stop-brightness';
+
+export {
 	isThemeColorSchemeName,
 	themeColorRefToXml,
 	themeColorRefToSolidFill,

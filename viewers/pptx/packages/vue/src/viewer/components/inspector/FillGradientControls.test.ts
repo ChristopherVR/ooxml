@@ -6,9 +6,9 @@ import FillGradientControls from './FillGradientControls.vue';
 import { setControlValue } from './test-control-value';
 
 const stops: ShapeFillStopView[] = [
-	{ index: 0, color: '#000000', position: 0, opacity: 100, removable: true },
-	{ index: 1, color: '#888888', position: 50, opacity: 40, removable: true },
-	{ index: 2, color: '#ffffff', position: 100, opacity: 100, removable: true },
+	{ index: 0, color: '#000000', position: 0, opacity: 100, brightness: 0, removable: true },
+	{ index: 1, color: '#888888', position: 50, opacity: 40, brightness: 0, removable: true },
+	{ index: 2, color: '#ffffff', position: 100, opacity: 100, brightness: 0, removable: true },
 ];
 
 const actions = (wrapper: ReturnType<typeof mount>) =>

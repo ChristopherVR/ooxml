@@ -21,7 +21,7 @@ import { pictureTileAlignment } from 'ooxml-core/geometry';
  *
  * @module render/image-tiling
  */
-import type { PptxElement } from 'ooxml-core/pptx';
+import type { PptxElement, PptxImageLayout } from 'ooxml-core/pptx';
 import { isImageLikeElement } from 'ooxml-core/pptx';
 
 import type { CssStyleMap } from './element-style-transform';
@@ -179,37 +179,62 @@ export function getImageTilingStyle(
 	if (!isImageLikeElement(element) || !isImageTiled(element)) {
 		return undefined;
 	}
+	return {
+		...getPictureTileCss(element, element.svgData || element.imageData, nativeSize),
+		width: '100%',
+		height: '100%',
+	};
+}
+
+/** The tile placement fields of a picture or of a shape's picture fill. */
+export type PictureTileFields = Pick<
+	PptxImageLayout,
+	'tileOffsetX' | 'tileOffsetY' | 'tileScaleX' | 'tileScaleY' | 'tileFlip' | 'tileAlignment'
+>;
+
+/**
+ * The background CSS of a picture `src` tiled by `tile` (the `a:tile`
+ * fields), shared by tiled pictures and tiled picture fills of shapes. Without
+ * the native size the scale falls back to a share of the box; `unscaledAuto`
+ * keeps the picture's own size (`auto`) for a tile with no scale at all, as a
+ * shape's picture fill always painted.
+ */
+export function getPictureTileCss(
+	tile: PictureTileFields,
+	src: string | undefined,
+	nativeSize?: NativeImageSize,
+	unscaledAuto = false,
+): CssStyleMap {
 	// `@sx`/`@sy` default to 100% when the attribute is absent.
-	const scaleX = typeof element.tileScaleX === 'number' ? element.tileScaleX * 100 : 100;
-	const scaleY = typeof element.tileScaleY === 'number' ? element.tileScaleY * 100 : 100;
-	const offsetX = typeof element.tileOffsetX === 'number' ? element.tileOffsetX : 0;
-	const offsetY = typeof element.tileOffsetY === 'number' ? element.tileOffsetY : 0;
+	const scaleX = typeof tile.tileScaleX === 'number' ? tile.tileScaleX * 100 : 100;
+	const scaleY = typeof tile.tileScaleY === 'number' ? tile.tileScaleY * 100 : 100;
+	const offsetX = typeof tile.tileOffsetX === 'number' ? tile.tileOffsetX : 0;
+	const offsetY = typeof tile.tileOffsetY === 'number' ? tile.tileOffsetY : 0;
 
 	// `@algn` anchors the tile grid and `@tx`/`@ty` shift it from that anchor:
 	// they COMPOSE. React let a non-zero offset replace the anchor entirely, so a
 	// centre-anchored tile with a nudge was re-anchored to the top left.
-	const anchor = tileAlignmentPercentages(element.tileAlignment);
+	const anchor = tileAlignmentPercentages(tile.tileAlignment);
 	const backgroundPosition = `${tileAxisPosition(anchor.x, offsetX)} ${tileAxisPosition(
 		anchor.y,
 		offsetY,
 	)}`;
 
-	const src = element.svgData || element.imageData;
-	const flip = element.tileFlip;
+	const flip = tile.tileFlip;
 	const mirror =
 		src && flip && flip !== 'none'
 			? buildMirrorTiledBackground(src, flip, scaleX, scaleY, nativeSize)
 			: undefined;
 	const backgroundSize = nativeSize
 		? `${(nativeSize.width * scaleX) / 100}px ${(nativeSize.height * scaleY) / 100}px`
-		: `${scaleX}% ${scaleY}%`;
+		: unscaledAuto && tile.tileScaleX === undefined && tile.tileScaleY === undefined
+			? 'auto'
+			: `${scaleX}% ${scaleY}%`;
 
 	const style: CssStyleMap = {
 		backgroundRepeat: 'repeat',
 		backgroundSize: mirror ? mirror.backgroundSize : backgroundSize,
 		backgroundPosition,
-		width: '100%',
-		height: '100%',
 	};
 	const backgroundImage = mirror ? mirror.backgroundImage : src ? `url(${src})` : undefined;
 	if (backgroundImage) {

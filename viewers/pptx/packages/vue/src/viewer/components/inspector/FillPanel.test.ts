@@ -176,4 +176,69 @@ describe('fillPanel', () => {
 		expect(patch.shapeStyle.fillColor).toBe('#ed7d31');
 		expect(patch.shapeStyle.fillColorRef).toStrictEqual({ scheme: 'accent2' });
 	});
+
+	it('applies a direction and a theme preset from the shared galleries', async () => {
+		const gradient = {
+			fillMode: 'gradient' as const,
+			fillGradientStops: [
+				{ color: '#336699', position: 0 },
+				{ color: '#ffffff', position: 100 },
+			],
+		};
+		const wrapper = mount(FillPanel, {
+			props: { element: shape({ shapeStyle: gradient }) },
+			global: { provide: { [ThemeColorMapKey as symbol]: ref(OFFICE_THEME) } },
+		});
+		const directions = wrapper.findAll('[data-testid="fill-gradient-direction"] button');
+		expect(directions).toHaveLength(8);
+		await directions[0]!.trigger('click');
+		expect(lastPatch(wrapper)).toMatchObject({ shapeStyle: { fillGradientAngle: 45 } });
+		const presets = wrapper.findAll('[data-testid="fill-gradient-presets"] button');
+		expect(presets).toHaveLength(30);
+		await presets[0]!.trigger('click');
+		const patch = lastPatch(wrapper) as {
+			shapeStyle: { fillGradientStops: Array<{ colorRef?: { scheme: string } }> };
+		};
+		expect(patch.shapeStyle.fillGradientStops[0]!.colorRef?.scheme).toBe('accent1');
+	});
+
+	it('emits a stop brightness through the shared action', async () => {
+		const wrapper = mount(FillPanel, {
+			props: {
+				element: shape({
+					shapeStyle: {
+						fillMode: 'gradient',
+						fillGradientStops: [
+							{ color: '#336699', position: 0 },
+							{ color: '#ffffff', position: 100 },
+						],
+					},
+				}),
+			},
+		});
+		const sliders = wrapper.findAll('[data-testid="fill-gradient-stop-brightness"]');
+		expect(sliders).toHaveLength(2);
+		await setControlValue(sliders[0]!, '-20');
+		const patch = lastPatch(wrapper) as {
+			shapeStyle: { fillGradientStops: Array<{ originalColorXml?: Record<string, unknown> }> };
+		};
+		expect(patch.shapeStyle.fillGradientStops[0]!.originalColorXml).toStrictEqual({
+			'a:srgbClr': { '@_val': '336699', 'a:lumMod': { '@_val': '80000' } },
+		});
+	});
+
+	it('edits the tile placement of a tiled picture fill', async () => {
+		const wrapper = mount(FillPanel, {
+			props: {
+				element: shape({
+					shapeStyle: { fillMode: 'image', fillImageUrl: 'data:x', fillImageMode: 'tile' },
+				}),
+			},
+		});
+		expect(wrapper.find('[data-testid="fill-tile-scale-x"]').exists()).toBeTruthy();
+		await setControlValue(wrapper.find('[data-testid="fill-tile-alignment"]'), 'ctr');
+		expect(lastPatch(wrapper)).toMatchObject({
+			shapeStyle: { fillImageLayout: { tileAlignment: 'ctr' } },
+		});
+	});
 });

@@ -1,7 +1,7 @@
 /**
  * gradient-picker.component.ts: Standalone Angular component for a shape's
  * gradient stop list: one row per stop (colour with its theme grid,
- * position, opacity, remove) and an Add Stop button.
+ * position, opacity, brightness, remove) and an Add Stop button.
  *
  * Selector: `pptx-gradient-picker`
  *
@@ -38,6 +38,7 @@ import type { ShapeFillAction, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 
+import { LoadContentService } from './load-content.service';
 import { RecentColorsService } from './recent-colors.service';
 import { ThemeColorSwatchGridComponent } from './theme-color-swatch-grid.component';
 
@@ -97,6 +98,23 @@ import { ThemeColorSwatchGridComponent } from './theme-color-swatch-grid.compone
 							×
 						</button>
 					</div>
+					<label class="pptx-ng-grad__brightness">
+						<span class="pptx-ng-grad__brightness-label">{{
+							'pptx.gradient.brightness' | translate
+						}}</span>
+						<input
+							class="pptx-ng-grad__brightness-range"
+							type="range"
+							min="-100"
+							max="100"
+							step="1"
+							data-testid="fill-gradient-stop-brightness"
+							[attr.aria-label]="'pptx.gradient.brightness' | translate"
+							[value]="stop.brightness"
+							(change)="onBrightness($event, stop.index)"
+						/>
+						<span class="pptx-ng-grad__brightness-value">{{ stop.brightness }}%</span>
+					</label>
 					<pptx-theme-color-swatch-grid
 						[selectedRef]="stop.colorRef"
 						[selectedHex]="stop.color"
@@ -172,6 +190,25 @@ import { ThemeColorSwatchGridComponent } from './theme-color-swatch-grid.compone
 			flex-shrink: 0;
 		}
 
+		.pptx-ng-grad__brightness {
+			display: flex;
+			align-items: center;
+			gap: 0.25rem;
+			padding-left: 18px;
+			font-size: 10px;
+			color: var(--pptx-inspector-muted, #888);
+		}
+
+		.pptx-ng-grad__brightness-range {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.pptx-ng-grad__brightness-value {
+			min-width: 34px;
+			text-align: right;
+		}
+
 		.pptx-ng-grad__btn {
 			background: var(--pptx-inspector-input-bg, #2d2d2d);
 			border: 1px solid var(--pptx-inspector-border, #444);
@@ -219,6 +256,8 @@ export class GradientPickerComponent {
 
 	/** Optional: absent in a standalone unit test with no viewer-level DI tree. */
 	private readonly recentColors = inject(RecentColorsService, { optional: true });
+	/** The deck theme a theme stop's brightness resolves through (optional, as above). */
+	private readonly loader = inject(LoadContentService, { optional: true });
 
 	private readonly style = computed(() => {
 		const el = this.element();
@@ -237,7 +276,9 @@ export class GradientPickerComponent {
 
 	/** Apply a shared fill action to the element. */
 	private act(action: ShapeFillAction): void {
-		const patch = shapeFillPatch(this.style(), action);
+		const patch = shapeFillPatch(this.style(), action, {
+			themeColorMap: this.loader?.themeColorMap(),
+		});
 		if (patch) {
 			this.patch.emit(shapeQuickStylePatch(this.element(), patch));
 		}
@@ -265,6 +306,10 @@ export class GradientPickerComponent {
 
 	protected onOpacity(event: Event, index: number): void {
 		this.act({ type: 'stopOpacity', index, opacity: numberOf(event) });
+	}
+
+	protected onBrightness(event: Event, index: number): void {
+		this.act({ type: 'stopBrightness', index, brightness: numberOf(event) });
 	}
 
 	protected onRemove(index: number): void {

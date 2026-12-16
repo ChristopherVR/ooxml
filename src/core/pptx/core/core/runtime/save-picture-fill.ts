@@ -139,10 +139,68 @@ export function writeNewShapePictureFill(
 		return;
 	}
 	const layout: DrawingPictureLayout = {
-		...drawingPictureLayout(style.fillImageLayout ?? {}, ctx.emuPerPx),
+		...shapePictureFillLayout(style, ctx.emuPerPx),
 		rotWithShape: style.fillImageRotWithShape ?? true,
 	};
 	setFillChoice(spPr, 'a:blipFill', checkedBlipFill(relId, layout, ctx));
+}
+
+const OWN_FILL_CHOICES = ['a:noFill', 'a:solidFill', 'a:gradFill', 'a:pattFill', 'a:grpFill'];
+
+/**
+ * Whether a loaded shape's picture fill is an edit to save: the model paints a
+ * picture the shape's own `spPr` does not hold, in place of a fill the shape
+ * itself wrote. A shape without an own fill choice keeps it that way, because
+ * its picture may be inherited from its layout placeholder.
+ */
+export function isSwitchedToPictureFill(spPr: XmlObject, style: ShapeStyle): boolean {
+	return (
+		style.fillMode === 'image' &&
+		Boolean(style.fillImageUrl) &&
+		!style.useBackgroundFill &&
+		!xmlHasChild(spPr, 'a:blipFill') &&
+		OWN_FILL_CHOICES.some((key) => xmlHasChild(spPr, key))
+	);
+}
+
+const TILE_KEYS = [
+	'tileOffsetX',
+	'tileOffsetY',
+	'tileScaleX',
+	'tileScaleY',
+	'tileFlip',
+	'tileAlignment',
+] as const satisfies readonly (keyof PptxImageLayout)[];
+
+/** The fields of `layout` named by `keys`. */
+function pickLayout(
+	layout: PptxImageLayout,
+	keys: readonly (keyof PptxImageLayout)[],
+): PptxImageLayout {
+	const out: Record<string, unknown> = {};
+	for (const key of keys) {
+		if (layout[key] !== undefined) out[key] = layout[key];
+	}
+	return out as PptxImageLayout;
+}
+
+/**
+ * The layout a shape's picture fill saves with: a tiled fill writes `a:tile`
+ * from its tile fields (plain `<a:tile/>` without any); otherwise the fields
+ * decide, as for a new picture. Switching to Stretch in the Fill section drops
+ * the tile fields (`pictureFillModeChange`), so a stretched fill holds only its
+ * fill rectangle; a tile left in a stretched model is still written or, when
+ * invalid, reported.
+ */
+export function shapePictureFillLayout(
+	style: Pick<ShapeStyle, 'fillImageMode' | 'fillImageLayout'>,
+	emuPerPx: number,
+): DrawingPictureLayout | undefined {
+	const layout = style.fillImageLayout ?? {};
+	if (style.fillImageMode === 'tile') {
+		return drawingPictureLayout(pickLayout(layout, TILE_KEYS), emuPerPx) ?? { tile: {} };
+	}
+	return drawingPictureLayout(layout, emuPerPx);
 }
 
 /**

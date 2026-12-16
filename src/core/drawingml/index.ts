@@ -35,6 +35,7 @@ export * from './write-fill';
 export * from './write-theme';
 export * from './gradient-presets';
 export * from './gradient-geometry';
+export * from './theme-gradient-presets';
 export * from './gradient-stop-edit';
 export * from './gradient-coincident-stops';
 export * from './gradient-definition';

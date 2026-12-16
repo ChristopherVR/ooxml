@@ -163,4 +163,52 @@ describe('gradientPanel', () => {
 		);
 		expect(Array.from(removeButtons).every((btn) => btn.disabled)).toBeTruthy();
 	});
+
+	it('edits a stop brightness through the shared action', () => {
+		const editor = makeEditor(gradientShapeEl());
+		const { target } = mountPanel(editor, currentEl(editor));
+		const sliders = target.querySelectorAll<HTMLInputElement>(
+			'[data-testid="fill-gradient-stop-brightness"]',
+		);
+		expect(sliders).toHaveLength(2);
+		sliders[0]!.value = '30';
+		sliders[0]!.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		const stop = (currentEl(editor) as ShapeStyleShape).shapeStyle?.fillGradientStops?.[0] as
+			| { originalColorXml?: Record<string, Record<string, unknown>> }
+			| undefined;
+		expect(stop?.originalColorXml?.['a:srgbClr']?.['a:lumOff']).toStrictEqual({ '@_val': '30000' });
+	});
+
+	it('applies a direction from the shared gallery', () => {
+		const editor = makeEditor(gradientShapeEl());
+		const { target } = mountPanel(editor, currentEl(editor));
+		const directions = target.querySelectorAll<HTMLButtonElement>(
+			'[data-testid="fill-gradient-direction"] button',
+		);
+		expect(directions).toHaveLength(8);
+		directions[3]!.click();
+		flushSync();
+		expect((currentEl(editor) as ShapeStyleShape).shapeStyle?.fillGradientAngle).toBe(0);
+	});
+
+	it('edits the tile placement of a tiled picture fill', () => {
+		const el = {
+			...gradientShapeEl(),
+			shapeStyle: { fillMode: 'image', fillImageUrl: 'data:x', fillImageMode: 'tile' },
+		} as PptxElement;
+		const editor = makeEditor(el);
+		const { target } = mountPanel(editor, currentEl(editor));
+		const mirror = target.querySelector<HTMLSelectElement>('[data-testid="fill-tile-mirror"]');
+		if (!mirror) {
+			throw new Error('mirror select not found');
+		}
+		mirror.value = 'y';
+		mirror.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		const style = (
+			currentEl(editor) as { shapeStyle?: { fillImageLayout?: { tileFlip?: string } } }
+		).shapeStyle;
+		expect(style?.fillImageLayout?.tileFlip).toBe('y');
+	});
 });

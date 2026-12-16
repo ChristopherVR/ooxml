@@ -8,7 +8,7 @@ import ThemeColorSwatchGrid from './ThemeColorSwatchGrid.vue';
 /**
  * FillGradientControls: the gradient stop list of {@link FillPanel}, one row
  * per shared `ShapeFillStopView` (colour with its theme grid, position,
- * opacity, remove) and an Add Stop button. Every control emits a shared
+ * opacity, brightness, remove) and an Add Stop button. Every control emits a shared
  * `ShapeFillAction`; FillPanel turns it into the style patch.
  */
 defineProps<{
@@ -93,6 +93,30 @@ function onThemePick(index: number, commit: ThemeColorPickerCommit): void {
 					&times;
 				</button>
 			</div>
+			<label class="pptx-vue-gradient-brightness flex items-center gap-1 pl-4">
+				<span class="w-16 text-[10px] text-muted-foreground">{{
+					t('pptx.gradient.brightness')
+				}}</span>
+				<input
+					type="range"
+					data-testid="fill-gradient-stop-brightness"
+					class="pptx-vue-gradient-brightness-range flex-1"
+					:aria-label="t('pptx.gradient.brightness')"
+					min="-100"
+					max="100"
+					:value="stop.brightness"
+					@change="
+						emit('action', {
+							type: 'stopBrightness',
+							index: stop.index,
+							brightness: Number(valueOf($event)),
+						})
+					"
+				/>
+				<span class="w-10 text-right text-[10px] text-muted-foreground"
+					>{{ stop.brightness }}%</span
+				>
+			</label>
 			<ThemeColorSwatchGrid
 				:selected-ref="stop.colorRef"
 				:selected-hex="stop.color"

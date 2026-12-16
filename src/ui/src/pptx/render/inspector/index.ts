@@ -22,6 +22,7 @@ export type {
 	InspectorSectionView,
 } from './inspector-field-model';
 export { inspectorOptionLabel } from './inspector-option-label';
+export type { InspectorOptionTranslate } from './inspector-option-label';
 export { createInspectorColorFields } from './inspector-color-fields';
 export type { InspectorColorFieldsOptions } from './inspector-color-fields';
 export type {
@@ -44,7 +45,28 @@ export {
 	shapeFillColorOf,
 	shapeFillModeChange,
 	shapeFillModeOf,
+	shapeFillOptionsSection,
+	shapeFillOptionsSections,
 } from './shape-fill-fields';
+export {
+	SHAPE_GRADIENT_DIRECTION_FIELD,
+	SHAPE_GRADIENT_KIND_FIELD,
+	SHAPE_GRADIENT_KIND_OPTIONS,
+	shapeGradientDirectionChange,
+	shapeGradientDirectionOf,
+	shapeGradientDirectionOptions,
+	shapeGradientKindChange,
+	shapeGradientKindOf,
+	shapeGradientPresetChange,
+	shapeGradientPresetField,
+	shapeGradientPresetOptions,
+} from './shape-fill-gradient-fields';
+export type { ShapeGradientKind } from './shape-fill-gradient-fields';
+export {
+	DEFAULT_PICTURE_TILE,
+	pictureFillModeChange,
+	SHAPE_PICTURE_FILL_FIELDS,
+} from './shape-fill-picture-fields';
 export type { ShapeFillMode, ShapeFillSection, ShapeFillTarget } from './shape-fill-fields';
 export {
 	addShapeFillStop,
@@ -56,6 +78,7 @@ export type { ShapeFillStop } from './shape-fill-stops';
 export { resolveShapeFillView, shapeFillPatch } from './shape-fill-actions';
 export type {
 	ShapeFillAction,
+	ShapeFillActionContext,
 	ShapeFillPatternSwatch,
 	ShapeFillStopView,
 	ShapeFillView,

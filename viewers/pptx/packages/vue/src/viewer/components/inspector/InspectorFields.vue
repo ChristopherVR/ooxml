@@ -50,7 +50,8 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const translate = (key: string): string => t(key);
+const translate = (key: string, params?: Record<string, string>): string =>
+	params ? t(key, params) : t(key);
 const recentColors = injectRecentColors();
 // A field preview draws the selected picture; a linked one only once this viewer allows it.
 const linkedContentAllowed = useLinkedContentAllowed();
@@ -163,7 +164,10 @@ const checkedOf = (event: Event): boolean => (event.target as HTMLInputElement).
 							<span
 								v-else
 								class="h-8 w-full rounded bg-muted"
-								:style="{ filter: option.previewFilter || undefined }"
+								:style="{
+									filter: option.previewFilter || undefined,
+									background: option.previewBackground || undefined,
+								}"
 							></span>
 							<span class="w-full truncate text-center text-[9px]">{{
 								inspectorOptionLabel(option, translate)

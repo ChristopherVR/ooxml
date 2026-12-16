@@ -17,6 +17,7 @@ import { translations as drawing_and_layout } from './drawing-and-layout';
 import { translations as drawing_and_layout_2 } from './drawing-and-layout-2';
 import { translations as editing_and_review } from './editing-and-review';
 import { translations as editing_and_review_2 } from './editing-and-review-2';
+import { translations as fill_galleries } from './fill-galleries';
 import { translations as fills_and_strokes } from './fills-and-strokes';
 import { translations as images_and_media } from './images-and-media';
 import { translations as masters_and_themes } from './masters-and-themes';
@@ -66,6 +67,7 @@ export const translationsJa: Record<string, string> = {
 	...smart_art,
 	...images_and_media,
 	...fills_and_strokes,
+	...fill_galleries,
 	...tables,
 	...ribbon,
 	...ribbon_2,

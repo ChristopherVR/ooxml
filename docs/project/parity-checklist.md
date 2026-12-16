@@ -3433,7 +3433,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       linked to an external clip.
 - [ ] **P3** Existing embedded picture tiles save edited placement through the model, but
       changing a loaded picture's stretch insets or switching between tile and stretch is not
-      supported. Bindings still lack picture tile and stretch controls.
+      supported. The Fill section's tile and stretch controls (all five bindings) edit and save
+      a shape's own picture fill when it is newly filled or switched from a solid, gradient or
+      pattern fill; a loaded picture-filled shape opens as a picture element they do not reach.
 - [x] **P3** Every PowerPoint binding's Slide Size card (React, Vue, Svelte, Angular and
       plain JavaScript) edits Number slides from (0 to 9999, as in native PowerPoint) and saves
       it to `p:presentation/@firstSlideNum`.
@@ -3563,9 +3565,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Format Shape > Fill: the six kinds (no fill, solid, gradient, picture, pattern, slide
       background) are one shared section in all five bindings, and a slide background fill saves
       as `useBgFill`. Newly switched shapes and loaded solid or gradient background fills follow the current slide background live.
-      Open: no gradient
-      presets, direction gallery or per-stop brightness; the picture fill has no tile offsets,
-      scale, alignment or mirror fields.
+      Gradients offer a theme-coloured Preset gradients gallery (30 presets, stop luminances our
+      own construction, not measured), Linear, Radial, Rectangular and Path types, a Direction
+      gallery (eight angles; centre and corner `a:fillToRect` focus) and per-stop Brightness
+      saved as `lumMod`/`lumOff` on the stop colour (theme stops stay `a:schemeClr`). Picture fill
+      has Stretch or Tile (standing in for the "Tile picture as texture" checkbox) with stretch
+      offsets (`a:fillRect`) and tile Offset X/Y, Scale X/Y, Alignment and Mirror type (`a:tile`),
+      drawn on the slide and saved for new shapes and loaded shapes switched to a picture
+      (`shape-fill-edit-save.test.ts`, `shape-fill-*-fields.test.ts`, each binding's Fill tests).
+      Open: a loaded picture-filled shape opens as a picture element, so these fields do not edit
+      its tile or stretch (see the P3 under Saving); a shape whose fill comes only from its theme
+      style is not saved when switched to a picture; the preset gradients are not compared with
+      PowerPoint's gallery.
 - [ ] **P2** Stretched slide background pictures honour positive source `a:srcRect` insets or
       separate signed stretch destination `a:fillRect` insets in all five bindings. Both synthetic
       embedded-picture decks match PowerPoint 16 build 20625 on open and after a Save round trip,

@@ -1,18 +1,19 @@
 import {
 	resolveShapeFillView,
 	SHAPE_FILL_MODE_SECTIONS,
-	SHAPE_FILL_OPTIONS_SECTIONS,
 	shapeFillChange,
+	shapeFillOptionsSections,
 	shapeFillPatch,
 } from 'ooxml-ui/pptx';
 import type { ShapeFillAction } from 'ooxml-ui/pptx';
 import type { PptxThemeColorRef, ShapeStyle } from 'pptx-viewer-core';
-import React from 'react';
+import React, { useMemo } from 'react';
 
 import { useTranslation } from '../../i18n/use-translation';
 import { COL2, LBL, SEL } from './FillStrokeHelpers';
 import { ColorPickerRow, GradientStopRow } from './FillStrokeSubComponents';
 import { InspectorFields } from './InspectorFields';
+import { useThemeColorMap } from './ThemeColorMapContext';
 
 export interface ShapeFillSectionProps {
 	style: ShapeStyle | undefined;
@@ -24,8 +25,8 @@ export interface ShapeFillSectionProps {
 
 /**
  * The Format pane's Fill section: the shared fill descriptors drawn by
- * {@link InspectorFields} (kind, transparency, gradient type and angle,
- * picture tiling), and the compound controls `resolveShapeFillView` asks for
+ * {@link InspectorFields} (kind, transparency, gradient presets, type,
+ * direction and angle, picture tiling and stretch offsets), and the compound controls `resolveShapeFillView` asks for
  * (solid colour, gradient stops, pattern swatches and colours, picture
  * source), whose events become the shared `shapeFillPatch` actions. Every
  * decision is in `ooxml-ui/pptx`; this component only maps it onto JSX.
@@ -37,9 +38,11 @@ export function ShapeFillSection({
 	onSetFillColor,
 }: ShapeFillSectionProps): React.ReactElement {
 	const { t } = useTranslation();
+	const themeColorMap = useThemeColorMap();
+	const optionSections = useMemo(() => shapeFillOptionsSections(themeColorMap), [themeColorMap]);
 	const view = resolveShapeFillView(style);
 	const act = (action: ShapeFillAction): void => {
-		const patch = shapeFillPatch(style, action);
+		const patch = shapeFillPatch(style, action, { themeColorMap });
 		if (patch) {
 			onUpdateShapeStyle(patch);
 		}
@@ -69,11 +72,7 @@ export function ShapeFillSection({
 				/>
 			)}
 
-			<InspectorFields
-				sections={SHAPE_FILL_OPTIONS_SECTIONS}
-				target={style}
-				onPatch={onUpdateShapeStyle}
-			/>
+			<InspectorFields sections={optionSections} target={style} onPatch={onUpdateShapeStyle} />
 
 			{view.stops && (
 				<div className={`${COL2} space-y-1.5 rounded border border-border p-2`}>

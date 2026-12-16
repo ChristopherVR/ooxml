@@ -11,6 +11,7 @@ import { gallerySmartArtLayoutTranslationsEn } from './translations-en-galleries
 import { shapeGalleryTranslationsEn } from './translations-en-shape-gallery';
 import { tableLayoutTranslationsEn } from './translations-en-table-layout';
 import { chartFormatTranslationsEn } from './translations-en-chart-format';
+import { fillGalleryTranslationsEn } from './translations-en-fill-galleries';
 
 /**
  * The canonical English UI-string dictionary for pptx-viewer. None of the
@@ -38,6 +39,7 @@ export const translationsEn: Record<string, string> = {
 	...shapeGalleryTranslationsEn,
 	...designGalleryTranslationsEn,
 	...chartFormatTranslationsEn,
+	...fillGalleryTranslationsEn,
 
 	// Status bar
 	'pptx.statusBar.allSaved': 'All saved',

@@ -9,6 +9,7 @@ import { themeColorRefFromColorChoice, themeColorRefToXml } from '../../color/th
 import type { ShapeStyle, XmlObject } from '../../types';
 import { ooxmlGradientAngleToCssDegrees } from '../../utils/gradient-angle';
 import { drawingChild, mergeDrawingFillXml } from './drawing-fill-xml';
+import { colorXmlWithStopOpacity, refWithStopOpacity } from './gradient-stop-opacity-xml';
 
 /**
  * Parse `a:gradFill/a:tileRect` LTRB insets into fractions (1/100000 units, may be negative,
@@ -302,19 +303,26 @@ export class PptxGradientStyleCodec implements IPptxGradientStyleCodec {
 				if (stop.colorRef) {
 					const refStopXml: XmlObject = {
 						'@_pos': String(position),
-						'a:schemeClr': themeColorRefToXml(stop.colorRef),
+						'a:schemeClr': themeColorRefToXml(refWithStopOpacity(stop.colorRef, stop.opacity)),
 					};
 					return refStopXml;
 				}
 
 				// Prefer original color XML to preserve scheme colors and transforms
+				// (compared case-insensitively: an edited stop may spell its hex in
+				// either case).
 				if (
 					stop.originalColorXml &&
-					this.context.parseColor(stop.originalColorXml) === String(stop.color).trim()
+					this.context.parseColor(stop.originalColorXml)?.toLowerCase() ===
+						String(stop.color).trim().toLowerCase()
 				) {
 					const stopXml: XmlObject = {
 						'@_pos': String(position),
-						...stop.originalColorXml,
+						...colorXmlWithStopOpacity(
+							stop.originalColorXml,
+							stop.opacity,
+							this.context.extractColorOpacity,
+						),
 					};
 					return stopXml;
 				}

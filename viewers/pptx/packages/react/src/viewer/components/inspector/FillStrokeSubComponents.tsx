@@ -225,6 +225,26 @@ export function GradientStopRow({
 					{stop.opacity}%
 				</span>
 			</div>
+			<div className='grid grid-cols-[auto,1fr,auto] items-center gap-2 pl-1'>
+				<span className='text-[10px] text-muted-foreground w-10 text-center'>
+					{t('pptx.gradient.brightness')}
+				</span>
+				<input
+					type='range'
+					aria-label={t('pptx.gradient.brightness')}
+					data-testid='fill-gradient-stop-brightness'
+					min={-100}
+					max={100}
+					value={stop.brightness}
+					onChange={(e) =>
+						onAction({ type: 'stopBrightness', index, brightness: Number(e.target.value) })
+					}
+					className={RNG}
+				/>
+				<span className='text-[10px] text-muted-foreground w-[52px] text-right'>
+					{stop.brightness}%
+				</span>
+			</div>
 		</div>
 	);
 }

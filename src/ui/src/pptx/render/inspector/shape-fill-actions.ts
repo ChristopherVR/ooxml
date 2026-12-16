@@ -14,6 +14,7 @@
  * @module render/inspector/shape-fill-actions
  */
 import type { PptxThemeColorRef, ShapeStyle } from 'ooxml-core/pptx';
+import { gradientStopBrightness, withGradientStopBrightness } from 'ooxml-core/pptx';
 import { normalizeHexColor } from 'ooxml-core/color';
 
 import { getPatternSvg } from '../fill-style';
@@ -32,6 +33,7 @@ import {
 	editShapeFillStop,
 	removeShapeFillStop,
 	shapeFillStopsOf,
+	shapeFillStopsPatch,
 } from './shape-fill-stops';
 
 /** One stop row of the gradient stop list. */
@@ -45,6 +47,8 @@ export interface ShapeFillStopView {
 	position: number;
 	/** Stop opacity, 0-100, rounded. */
 	opacity: number;
+	/** Stop brightness, -100-100 (the colour's `lumMod`/`lumOff`). */
+	brightness: number;
 	/** False while only two stops are left (a gradient needs two). */
 	removable: boolean;
 }
@@ -88,6 +92,7 @@ export type ShapeFillAction =
 	| { type: 'stopColor'; index: number; hex: string; ref?: PptxThemeColorRef }
 	| { type: 'stopPosition'; index: number; position: number }
 	| { type: 'stopOpacity'; index: number; opacity: number }
+	| { type: 'stopBrightness'; index: number; brightness: number }
 	| { type: 'imageUrl'; url: string };
 
 const percent = (value: number | undefined): number => Math.round((value ?? 1) * 100);
@@ -138,6 +143,7 @@ export function resolveShapeFillView(style: ShapeFillTarget): ShapeFillView {
 				color: normalizeHexColor(stop.color, '#000000'),
 				position: Math.round(stop.position),
 				opacity: percent(stop.opacity),
+				brightness: gradientStopBrightness(stop),
 				removable: stops.length > 2,
 			};
 			if (stop.colorRef) {
@@ -155,6 +161,29 @@ export function resolveShapeFillView(style: ShapeFillTarget): ShapeFillView {
 
 const clamp = (value: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, value));
 
+/** What a Fill action may need besides the style. */
+export interface ShapeFillActionContext {
+	/** The deck's resolved theme colours: a theme stop's brightness resolves through them. */
+	themeColorMap?: Readonly<Record<string, string>> | undefined;
+}
+
+/** Set the brightness of stop `index`; `undefined` for an unknown stop or value. */
+function stopBrightnessPatch(
+	style: ShapeFillTarget,
+	index: number,
+	brightness: number,
+	context: ShapeFillActionContext,
+): Partial<ShapeStyle> | undefined {
+	const stops = shapeFillStopsOf(style);
+	const stop = stops[index];
+	if (!stop || !Number.isFinite(brightness)) {
+		return undefined;
+	}
+	const next = stops.slice();
+	next[index] = withGradientStopBrightness(stop, brightness, context.themeColorMap);
+	return shapeFillStopsPatch(next);
+}
+
 /**
  * The style change `action` makes on `style`, or `undefined` when it changes
  * nothing (an unknown stop, removing one of the last two, a non-numeric box).
@@ -162,6 +191,7 @@ const clamp = (value: number, lo: number, hi: number): number => Math.max(lo, Ma
 export function shapeFillPatch(
 	style: ShapeFillTarget,
 	action: ShapeFillAction,
+	context: ShapeFillActionContext = {},
 ): Partial<ShapeStyle> | undefined {
 	const leaveBackground: Partial<ShapeStyle> = style?.useBackgroundFill
 		? { useBackgroundFill: false }
@@ -196,6 +226,8 @@ export function shapeFillPatch(
 			return Number.isFinite(action.opacity)
 				? editShapeFillStop(style, action.index, { opacity: clamp(action.opacity, 0, 100) / 100 })
 				: undefined;
+		case 'stopBrightness':
+			return stopBrightnessPatch(style, action.index, action.brightness, context);
 		case 'imageUrl':
 			return { ...leaveBackground, fillMode: 'image', fillImageUrl: action.url };
 	}

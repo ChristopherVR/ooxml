@@ -22,7 +22,8 @@
  * - `select`: a drop-down of `options`.
  * - `toggle`: a checkbox.
  * - `gallery`: a grid of choices, each previewed on the field's picture with
- *   its option's CSS `previewFilter` (the artistic effects).
+ *   its option's CSS `previewFilter` (the artistic effects), or without a
+ *   picture on its own `previewBackground` swatch (the gradient galleries).
  * - `text`: a text box (a multi-line one when the field is `multiline`); the
  *   value is the string as typed, an empty one included.
  */
@@ -63,6 +64,16 @@ export interface InspectorFieldOption {
 	label?: string;
 	/** A `gallery` choice's CSS filter, applied to the field's preview picture. */
 	previewFilter?: string;
+	/**
+	 * A `gallery` choice's own swatch, a CSS `background` (a gradient), painted
+	 * when the field has no preview picture.
+	 */
+	previewBackground?: string;
+	/**
+	 * Parameters of `labelKey`, each a translation key translated first
+	 * (`{ color: 'pptx.themeColor.accent1' }` for "Light Gradient - {{color}}").
+	 */
+	labelArgs?: Readonly<Record<string, string>>;
 }
 
 /** One editable field of a section. */

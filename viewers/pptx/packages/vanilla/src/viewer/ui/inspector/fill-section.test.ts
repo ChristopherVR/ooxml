@@ -379,3 +379,68 @@ describe('createFillSection gradient stop theme colour grid', () => {
 		expect(stopsOf(handlers)?.[1]).toMatchObject({ color: '#00ff00', colorRef: undefined });
 	});
 });
+
+describe('createFillSection gradient galleries, stop brightness and picture tiling', () => {
+	const gradient = {
+		fillMode: 'gradient',
+		fillGradientStops: [
+			{ color: '#336699', position: 0 },
+			{ color: '#ffffff', position: 100 },
+		],
+	};
+
+	it('offers the theme presets only with a theme, and applies a direction', () => {
+		const { section, handlers } = mount();
+		section.update(baseState({ shapeStyle: gradient } as unknown as Partial<InspectorState>));
+		expect(section.el.querySelector('[data-testid="fill-gradient-presets"]')).toBeNull();
+		section.update(
+			baseState({
+				shapeStyle: gradient,
+				themeColorMap: OFFICE_THEME,
+			} as unknown as Partial<InspectorState>),
+		);
+		const presets = section.el.querySelectorAll<HTMLButtonElement>(
+			'[data-testid="fill-gradient-presets"] button',
+		);
+		expect(presets).toHaveLength(30);
+		expect(presets[0]!.querySelector<HTMLElement>('span')!.style.background).not.toBe('');
+		const directions = section.el.querySelectorAll<HTMLButtonElement>(
+			'[data-testid="fill-gradient-direction"] button',
+		);
+		expect(directions).toHaveLength(8);
+		directions[1]!.click();
+		expect(handlers.setShapeStyle).toHaveBeenLastCalledWith(
+			expect.objectContaining({ fillGradientAngle: 90 }),
+		);
+	});
+
+	it('writes a stop brightness through the shared action', () => {
+		const { section, handlers } = mount();
+		section.update(baseState({ shapeStyle: gradient } as unknown as Partial<InspectorState>));
+		const sliders = section.el.querySelectorAll<HTMLInputElement>(
+			'[data-testid="fill-gradient-stop-brightness"]',
+		);
+		expect(sliders).toHaveLength(2);
+		sliders[0]!.value = '-40';
+		sliders[0]!.dispatchEvent(new Event('change'));
+		const stops = vi.mocked(handlers.setShapeStyle).mock.calls.at(-1)?.[0].fillGradientStops;
+		expect(stops?.[0]?.originalColorXml).toStrictEqual({
+			'a:srgbClr': { '@_val': '336699', 'a:lumMod': { '@_val': '60000' } },
+		});
+	});
+
+	it('writes the tile scale of a tiled picture fill', () => {
+		const { section, handlers } = mount();
+		section.update(
+			baseState({
+				shapeStyle: { fillMode: 'image', fillImageUrl: 'data:x', fillImageMode: 'tile' },
+			} as unknown as Partial<InspectorState>),
+		);
+		const scale = section.el.querySelector<HTMLInputElement>('[data-testid="fill-tile-scale-x"]')!;
+		scale.value = '50';
+		scale.dispatchEvent(new Event('change'));
+		expect(handlers.setShapeStyle).toHaveBeenLastCalledWith({
+			fillImageLayout: { tileScaleX: 0.5 },
+		});
+	});
+});

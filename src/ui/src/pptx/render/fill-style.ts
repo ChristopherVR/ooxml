@@ -18,6 +18,7 @@
  * §20.1.8.49 (pathFill). Pattern presets follow §20.1.10.33
  * (ST_PresetPatternVal).
  */
+import { shapePictureFillCss } from './shape-picture-fill-css';
 import type { PptxElement, PptxThemeColorRef, ShapeStyle } from 'ooxml-core/pptx';
 import { hasShapeProperties, ooxmlGradientAngleToCssDegrees } from 'ooxml-core/pptx';
 import {
@@ -872,13 +873,7 @@ export function resolveComputedFill(ss: ShapeStyle, element: PptxElement): Compu
 	// 1. Image fill  -  highest priority.
 	const imageFillUrl = ss.fillMode === 'image' && ss.fillImageUrl ? ss.fillImageUrl : undefined;
 	if (imageFillUrl) {
-		const tile = ss.fillImageMode === 'tile';
-		return {
-			backgroundColor: 'transparent',
-			backgroundImage: `url(${imageFillUrl})`,
-			backgroundRepeat: tile ? 'repeat' : 'no-repeat',
-			backgroundSize: tile ? 'auto' : '100% 100%',
-		};
+		return shapePictureFillCss(ss, imageFillUrl, element);
 	}
 
 	// 2. Gradient (structured, with prebuilt-string fallback).

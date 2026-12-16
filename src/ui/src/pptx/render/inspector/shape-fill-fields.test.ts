@@ -8,7 +8,9 @@ import {
 	SHAPE_FILL_OPTIONS_SECTIONS,
 	shapeFillModeChange,
 	shapeFillModeOf,
+	shapeFillOptionsSections,
 } from './shape-fill-fields';
+import { shapeGradientDirectionOptions } from './shape-fill-gradient-fields';
 
 const fieldIds = (style: ShapeStyle | undefined) =>
 	resolveInspectorSections(SHAPE_FILL_OPTIONS_SECTIONS, style)[0]!.fields.map((f) => f.id);
@@ -35,8 +37,21 @@ describe('shape fill fields', () => {
 			'pattern',
 			'background',
 		]);
-		const keys = [...SHAPE_FILL_MODE_SECTIONS, ...SHAPE_FILL_OPTIONS_SECTIONS].flatMap((section) =>
-			section.fields.flatMap((f) => [f.labelKey, ...(f.options ?? []).map((o) => o.labelKey)]),
+		const keys = [
+			...SHAPE_FILL_MODE_SECTIONS,
+			...shapeFillOptionsSections({ accent1: '#4472c4' }),
+		].flatMap((section) =>
+			section.fields.flatMap((f) => [
+				f.labelKey,
+				...(f.options ?? []).flatMap((o) => [o.labelKey, ...Object.values(o.labelArgs ?? {})]),
+			]),
+		);
+		const directions = [
+			{ fillMode: 'gradient' },
+			{ fillMode: 'gradient', fillGradientType: 'radial' },
+		] satisfies ShapeStyle[];
+		keys.push(
+			...directions.flatMap((style) => shapeGradientDirectionOptions(style).map((o) => o.labelKey)),
 		);
 		expect(keys.filter((key) => !(key in translationsEn))).toStrictEqual([]);
 	});
@@ -47,13 +62,35 @@ describe('shape fill fields', () => {
 		expect(fieldIds({ fillMode: 'gradient' })).toStrictEqual([
 			'fillOpacity',
 			'fillGradientType',
+			'fillGradientDirection',
 			'fillGradientAngle',
 		]);
 		expect(fieldIds({ fillMode: 'gradient', fillGradientType: 'radial' })).toStrictEqual([
 			'fillOpacity',
 			'fillGradientType',
+			'fillGradientDirection',
 		]);
-		expect(fieldIds({ fillMode: 'image' })).toStrictEqual(['fillOpacity', 'fillImageMode']);
+		expect(
+			fieldIds({ fillMode: 'gradient', fillGradientType: 'radial', fillGradientPathType: 'shape' }),
+		).toStrictEqual(['fillOpacity', 'fillGradientType']);
+		expect(fieldIds({ fillMode: 'image' })).toStrictEqual([
+			'fillOpacity',
+			'fillImageMode',
+			'fillStretchLeft',
+			'fillStretchRight',
+			'fillStretchTop',
+			'fillStretchBottom',
+		]);
+		expect(fieldIds({ fillMode: 'image', fillImageMode: 'tile' })).toStrictEqual([
+			'fillOpacity',
+			'fillImageMode',
+			'fillTileOffsetX',
+			'fillTileOffsetY',
+			'fillTileScaleX',
+			'fillTileScaleY',
+			'fillTileAlignment',
+			'fillTileMirror',
+		]);
 		expect(fieldIds({ useBackgroundFill: true })).toStrictEqual([]);
 	});
 
@@ -84,6 +121,7 @@ describe('shape fill fields', () => {
 		expect(shapeFillModeChange(style, 'image')).toStrictEqual({
 			fillMode: 'image',
 			fillImageMode: 'stretch',
+			fillImageLayout: {},
 		});
 		expect(shapeFillModeChange(style, 'background')).toStrictEqual({
 			useBackgroundFill: true,
@@ -120,11 +158,23 @@ describe('shape fill fields', () => {
 		expect(patch('fillGradientType', 'radial')).toStrictEqual({
 			fillMode: 'gradient',
 			fillGradientType: 'radial',
+			fillGradientPathType: 'circle',
+			fillGradientFillToRect: { l: 0.5, t: 0.5, r: 0.5, b: 0.5 },
 		});
 		expect(patch('fillGradientAngle', '370')).toStrictEqual({
 			fillMode: 'gradient',
 			fillGradientAngle: 10,
 		});
-		expect(patch('fillImageMode', 'tile')).toStrictEqual({ fillImageMode: 'tile' });
+		expect(patch('fillImageMode', 'tile')).toStrictEqual({
+			fillImageMode: 'tile',
+			fillImageLayout: {
+				tileOffsetX: 0,
+				tileOffsetY: 0,
+				tileScaleX: 1,
+				tileScaleY: 1,
+				tileAlignment: 'tl',
+				tileFlip: 'none',
+			},
+		});
 	});
 });

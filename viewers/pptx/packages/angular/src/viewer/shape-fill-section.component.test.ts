@@ -14,12 +14,12 @@ const pattern = componentSource(import.meta.dirname, 'pattern-fill-panel.compone
 describe('shapeFillSectionComponent', () => {
 	it('draws the shared fill descriptors around the projected solid colour', () => {
 		expect(section).toContain('SHAPE_FILL_MODE_SECTIONS');
-		expect(section).toContain('SHAPE_FILL_OPTIONS_SECTIONS');
+		expect(section).toContain('shapeFillOptionsSections(this.loader?.themeColorMap())');
 		expect(section.indexOf('[sections]="modeSections"')).toBeLessThan(
 			section.indexOf('<ng-content />'),
 		);
 		expect(section.indexOf('<ng-content />')).toBeLessThan(
-			section.indexOf('[sections]="optionSections"'),
+			section.indexOf('[sections]="optionSections()"'),
 		);
 		expect(section).toContain('@if (view().stops)');
 		expect(section).toContain('@if (view().pattern)');
@@ -37,5 +37,21 @@ describe('shapeFillSectionComponent', () => {
 		expect(gradient).toContain("this.act({ type: 'stopColor', index, hex: target.value });");
 		expect(pattern).toContain('data-testid="fill-pattern-swatch"');
 		expect(pattern).toContain("this.act({ type: 'patternPreset', preset });");
+	});
+
+	it('draws a brightness slider per stop that reports the shared action with the deck theme', () => {
+		expect(gradient).toContain('data-testid="fill-gradient-stop-brightness"');
+		expect(gradient).toContain('[value]="stop.brightness"');
+		expect(gradient).toContain(
+			"this.act({ type: 'stopBrightness', index, brightness: numberOf(event) });",
+		);
+		expect(gradient).toContain('themeColorMap: this.loader?.themeColorMap()');
+	});
+
+	it('paints gallery swatches and argument labels from the shared options', () => {
+		const fields = componentSource(import.meta.dirname, 'inspector-fields.component.ts');
+		expect(fields).toContain('[style.background]="option.previewBackground || null"');
+		expect(fields).toContain('inspectorOptionLabel(option, ngxTranslate(this.translation))');
+		expect(fields).not.toContain('option.label ?? (option.labelKey | translate)');
 	});
 });

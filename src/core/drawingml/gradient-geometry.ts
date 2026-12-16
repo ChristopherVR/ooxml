@@ -28,6 +28,22 @@ export function rectGradientFocus(id: RectGradientDirection): NonNullable<Gradie
 	return { l: direction.x, t: direction.y, r: 1 - direction.x, b: 1 - direction.y };
 }
 
+/**
+ * The `a:tileRect` Office writes with a path gradient's direction: empty from
+ * the centre, and pulled one box beyond each edge the focus touches from a
+ * corner (measured from the same saved Excel fills).
+ */
+export function rectGradientTileRect(id: RectGradientDirection): NonNullable<Gradient['tileRect']> {
+	if (id === 'center') return { l: 0, t: 0, r: 0, b: 0 };
+	const { l, t } = rectGradientFocus(id);
+	return {
+		l: l === 0 ? -1 : 0,
+		t: t === 0 ? -1 : 0,
+		r: l === 1 ? -1 : 0,
+		b: t === 1 ? -1 : 0,
+	};
+}
+
 export function rectGradientDirection(
 	focus: Gradient['fillToRect'],
 ): RectGradientDirection | undefined {
@@ -54,15 +70,7 @@ export function withDrawingGradientGeometry(
 		next.fillToRect = rectGradientFocus(direction);
 		delete next.angle;
 		delete next.scaled;
-		if (direction !== 'center') {
-			const { l, t } = next.fillToRect;
-			next.tileRect = {
-				l: l === 0 ? -1 : 0,
-				t: t === 0 ? -1 : 0,
-				r: l === 1 ? -1 : 0,
-				b: t === 1 ? -1 : 0,
-			};
-		}
+		next.tileRect = rectGradientTileRect(direction);
 	} else throw new RangeError(`Unknown gradient type ${type}`);
 	return next;
 }

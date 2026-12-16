@@ -23,16 +23,18 @@ import {
 	input,
 	output,
 } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
 	createInspectorColorFields,
 	handleLiveColorEvent,
 	inspectorFieldPatch,
+	inspectorOptionLabel,
 	inspectorTogglePatch,
 	linkedContentUrl,
 	resolveInspectorSections,
 } from 'ooxml-ui/pptx';
 import type {
+	InspectorFieldOption,
 	InspectorFieldValue,
 	InspectorSectionDescriptor,
 	InspectorSectionView,
@@ -41,6 +43,7 @@ import type {
 import { isCheckboxControl, isSelectControl } from './control-event-targets';
 import { injectLinkedContentAllowed } from './external-content.service';
 import { RecentColorsService } from './recent-colors.service';
+import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 
 @Component({
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -86,8 +89,8 @@ import { RecentColorsService } from './recent-colors.service';
 													type="button"
 													[class.is-active]="option.value === '' + field.value"
 													[disabled]="disabled()"
-													[attr.title]="option.label ?? (option.labelKey | translate)"
-													[attr.aria-label]="option.label ?? (option.labelKey | translate)"
+													[attr.title]="optionLabel(option)"
+													[attr.aria-label]="optionLabel(option)"
 													[attr.aria-pressed]="option.value === '' + field.value"
 													[attr.data-value]="option.value"
 													(click)="onGallery(section.id, field.id, option.value)"
@@ -102,11 +105,10 @@ import { RecentColorsService } from './recent-colors.service';
 														<span
 															class="pptx-ng-fields__swatch"
 															[style.filter]="option.previewFilter || null"
+															[style.background]="option.previewBackground || null"
 														></span>
 													}
-													<span class="pptx-ng-fields__caption">{{
-														option.label ?? (option.labelKey | translate)
-													}}</span>
+													<span class="pptx-ng-fields__caption">{{ optionLabel(option) }}</span>
 												</button>
 											}
 										</div>
@@ -139,7 +141,7 @@ import { RecentColorsService } from './recent-colors.service';
 														[value]="option.value"
 														[selected]="option.value === '' + field.value"
 													>
-														{{ option.label ?? (option.labelKey | translate) }}
+														{{ optionLabel(option) }}
 													</option>
 												}
 											</pptx-ui-select>
@@ -403,6 +405,15 @@ export class InspectorFieldsComponent<T, P> {
 
 	/** Optional: absent in a standalone unit test with no viewer-level DI tree. */
 	private readonly recentColors = inject(RecentColorsService, { optional: true });
+	private readonly translation = inject(TranslateService, { optional: true });
+	/** Read so a language switch re-labels the choices. */
+	private readonly language = homeLanguage(this.translation);
+
+	/** A choice's caption: its own label, else its translated key with its arguments. */
+	protected optionLabel(option: InspectorFieldOption): string {
+		this.language();
+		return inspectorOptionLabel(option, ngxTranslate(this.translation));
+	}
 
 	protected readonly views = computed<InspectorSectionView[]>(() =>
 		resolveInspectorSections(this.sections(), this.target()),

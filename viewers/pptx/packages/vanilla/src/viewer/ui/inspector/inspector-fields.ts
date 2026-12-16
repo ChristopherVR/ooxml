@@ -77,7 +77,9 @@ const signatureOf = (view: InspectorSectionView): string =>
 	`${view.on}|${view.label ?? view.labelKey ?? ''}|${view.fields
 		.map((field) =>
 			field.options
-				? `${field.id}:${field.options.map((o) => `${o.value}=${o.label ?? ''}`).join(';')}`
+				? `${field.id}:${field.options
+						.map((o) => `${o.value}=${o.label ?? ''}=${o.previewBackground ?? ''}`)
+						.join(';')}`
 				: field.id,
 		)
 		.join(',')}`;
@@ -211,7 +213,10 @@ export function createInspectorFields<T, P>(
 		return handle;
 	};
 
-	/** A grid of choices, each previewing the field's picture through its CSS filter. */
+	/**
+	 * A grid of choices, each previewing the field's picture through its CSS
+	 * filter, or painting its own swatch (`previewBackground`) without one.
+	 */
 	const buildGallery = (
 		sectionId: string,
 		field: InspectorFieldView,
@@ -237,16 +242,22 @@ export function createInspectorFields<T, P>(
 			if (option.previewFilter) {
 				preview.style.filter = option.previewFilter;
 			}
+			if (option.previewBackground) {
+				preview.style.background = option.previewBackground;
+			}
 			const name = createEl(doc, 'span', 'pptxv-inspector-gallery-caption');
 			name.textContent = text;
 			button.append(preview, name);
 			button.addEventListener('click', () => change(sectionId, field.id, option.value));
 			grid.appendChild(button);
-			return { button, preview, value: option.value };
+			return { button, preview, value: option.value, background: option.previewBackground };
 		});
 		box.append(caption, grid);
 		const setPreview = (src: string | undefined): void => {
-			for (const { preview } of items) {
+			for (const { preview, background } of items) {
+				if (!src && background) {
+					continue;
+				}
 				preview.style.backgroundImage = src ? `url("${src.replace(/"/g, '%22')}")` : '';
 			}
 		};

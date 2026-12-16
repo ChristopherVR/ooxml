@@ -3,8 +3,8 @@ import {
 	fillColorOf,
 	resolveShapeFillView,
 	SHAPE_FILL_MODE_SECTIONS,
-	SHAPE_FILL_OPTIONS_SECTIONS,
 	shapeFillChange,
+	shapeFillOptionsSections,
 	shapeFillPatch,
 	shapeStylePatch,
 } from 'ooxml-ui/pptx';
@@ -16,6 +16,7 @@ import { useI18n } from 'vue-i18n';
 
 import { useLinkedContentUrl } from '../../composables/linked-content';
 import { injectRecentColors } from '../../composables/recent-colors-context';
+import { injectThemeColorMap } from '../../composables/theme-color-map-context';
 import { useLiveElementColor } from '../../composables/useLiveElementColor';
 import RecentColorsRow from '../RecentColorsRow.vue';
 import FillGradientControls from './FillGradientControls.vue';
@@ -24,7 +25,8 @@ import ThemeColorSwatchGrid from './ThemeColorSwatchGrid.vue';
 
 /**
  * FillPanel: the Format pane's Fill section. The fill kind, transparency,
- * gradient type and angle and picture tiling are the shared fill descriptors
+ * gradient presets, type, direction and angle and picture tiling and stretch
+ * offsets are the shared fill descriptors
  * drawn by {@link InspectorFields}; the solid colour, the gradient stops
  * ({@link FillGradientControls}), the pattern swatches and colours and the
  * picture source are what `resolveShapeFillView` asks for, and their events
@@ -42,6 +44,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const recentColors = injectRecentColors();
+const themeColorMap = injectThemeColorMap();
+/** The fill kind's fields; the Preset gradients follow the deck theme. */
+const optionSections = computed(() => shapeFillOptionsSections(themeColorMap?.value));
 
 const applicable = computed(() => hasShapeProperties(props.element));
 
@@ -58,7 +63,7 @@ function patchStyle(patch: Partial<ShapeStyle>): void {
 }
 
 function act(action: ShapeFillAction): void {
-	const patch = shapeFillPatch(style.value, action);
+	const patch = shapeFillPatch(style.value, action, { themeColorMap: themeColorMap?.value });
 	if (patch) {
 		patchStyle(patch);
 	}
@@ -126,11 +131,7 @@ const valueOf = (event: Event): string => (event.target as HTMLInputElement).val
 				/>
 			</template>
 
-			<InspectorFields
-				:sections="SHAPE_FILL_OPTIONS_SECTIONS"
-				:target="style"
-				@patch="patchStyle"
-			/>
+			<InspectorFields :sections="optionSections" :target="style" @patch="patchStyle" />
 
 			<FillGradientControls v-if="view.stops" :stops="view.stops" @action="act" />
 

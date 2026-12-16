@@ -119,7 +119,11 @@
 										{#if linkedContentUrl(field.previewImage, getLinkedContent())}
 											<img src={linkedContentUrl(field.previewImage, getLinkedContent())} alt="" style:filter={option.previewFilter || undefined} />
 										{:else}
-											<span class="swatch" style:filter={option.previewFilter || undefined}></span>
+											<span
+												class="swatch"
+												style:filter={option.previewFilter || undefined}
+												style:background={option.previewBackground || undefined}
+											></span>
 										{/if}
 										<span class="caption">{inspectorOptionLabel(option, t)}</span>
 									</button>
