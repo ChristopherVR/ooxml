@@ -29,11 +29,17 @@ describe('ribbon gallery hub: Recent Colors and the Draw Borders pen', () => {
 	it('adds the colour and pen extras to the context the editor builds', () => {
 		const tablePen = createTableBorderPen();
 		const rememberColor = vi.fn();
-		const context = buildRibbonGalleryContext(createInitialViewerState(), undefined, null, undefined, {
-			recentColors: ['#3A7BD5'],
-			rememberColor,
-			tablePen,
-		});
+		const context = buildRibbonGalleryContext(
+			createInitialViewerState(),
+			undefined,
+			null,
+			undefined,
+			{
+				recentColors: ['#3A7BD5'],
+				rememberColor,
+				tablePen,
+			},
+		);
 		expect(context).toMatchObject({ recentColors: ['#3A7BD5'], rememberColor, tablePen });
 	});
 });

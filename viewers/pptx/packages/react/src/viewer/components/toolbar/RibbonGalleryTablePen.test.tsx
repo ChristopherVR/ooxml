@@ -99,14 +99,17 @@ describe('table Draw Borders pen', () => {
 		pick('tablePenWeight', '3');
 		expect(updates).toHaveLength(0);
 		pick('tableBorders', 'topBorder');
-		const data = (updates[0] as { tableData: { rows: Array<{ cells: Array<{ style?: object }> }> } })
-			.tableData;
+		const data = (
+			updates[0] as { tableData: { rows: Array<{ cells: Array<{ style?: object }> }> } }
+		).tableData;
 		expect(data.rows[0]?.cells[0]?.style).toMatchObject({ borderTopWidth: 4 });
 	});
 
 	it('shows the Recent Colors it is given in Shading', () => {
 		act(() => root.render(<Harness recentColors={['#3A7BD5']} />));
-		const trigger = container.querySelector<HTMLButtonElement>('[data-ribbon-gallery="tableShading"]');
+		const trigger = container.querySelector<HTMLButtonElement>(
+			'[data-ribbon-gallery="tableShading"]',
+		);
 		act(() => trigger?.click());
 		expect(container.querySelector('[data-gallery-item="recent-3a7bd5"]')).not.toBeNull();
 	});
