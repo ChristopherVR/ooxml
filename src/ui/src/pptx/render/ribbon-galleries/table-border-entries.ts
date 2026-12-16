@@ -90,8 +90,10 @@ export const BORDER_ENTRIES: readonly BorderEntry[] = [
 export function borderTile(entry: BorderEntry): string {
 	const grid =
 		'<path d="M2 2h16v16H2zM2 10h16M10 2v16" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="1 1.5"/>';
-	const line = entry.path
-		? `<path d="${entry.path}" fill="none" stroke="currentColor" stroke-width="1.6"/>`
+	// Read the path from the catalogue by id, so a caller's object never reaches the markup.
+	const path = BORDER_ENTRIES.find((candidate) => candidate.id === entry.id)?.path;
+	const line = path
+		? `<path d="${path}" fill="none" stroke="currentColor" stroke-width="1.6"/>`
 		: '';
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" role="img" aria-hidden="true">${grid}${line}</svg>`;
 }
