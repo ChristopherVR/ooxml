@@ -15,11 +15,15 @@ export interface CssRule {
 	declarations: Map<string, string>;
 }
 
-/** Splits at `separator` outside quotes, honouring backslash escapes. */
-export function splitOutsideQuotes(value: string, separator: string): string[] {
+/**
+ * Splits at `separator` outside quotes, honouring backslash escapes, and with `parens` also
+ * outside parentheses.
+ */
+export function splitOutsideQuotes(value: string, separator: string, parens = false): string[] {
 	const parts: string[] = [];
 	let quote = '';
 	let current = '';
+	let depth = 0;
 	for (let index = 0; index < value.length; index++) {
 		const char = value[index]!;
 		if (char === '\\' && index + 1 < value.length) {
@@ -29,7 +33,9 @@ export function splitOutsideQuotes(value: string, separator: string): string[] {
 		if (quote) {
 			if (char === quote) quote = '';
 		} else if (char === '"' || char === "'") quote = char;
-		else if (char === separator) {
+		else if (parens && char === '(') depth++;
+		else if (parens && char === ')') depth = Math.max(0, depth - 1);
+		else if (char === separator && depth === 0) {
 			parts.push(current);
 			current = '';
 			continue;
@@ -45,7 +51,8 @@ export function parseDeclarations(style: string | undefined): Map<string, string
 	const declarations = new Map<string, string>();
 	if (!style) return declarations;
 	// Word wraps long attributes over lines and quotes font names; neither contains a `;`.
-	for (const part of splitOutsideQuotes(style, ';')) {
+	// A `;` inside parentheses (`url(data:image/png;base64,...)`) belongs to the value.
+	for (const part of splitOutsideQuotes(style, ';', true)) {
 		const colon = part.indexOf(':');
 		if (colon <= 0) continue;
 		const name = part.slice(0, colon).trim().toLowerCase();

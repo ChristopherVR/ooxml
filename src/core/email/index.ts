@@ -2,7 +2,15 @@
 // Outlook messages ([MS-OXMSG], with compressed RTF bodies) into one model; `exportEmailPdf`
 // prints that model like Outlook's memo style. DOM-free and network-free. Not re-exported from the
 // root entry: the .msg reader inlines ole2's CFB reader, and the PDF writer loads on first export.
-export type { EmailAddress, EmailAttachment, EmailBody, EmailMessage } from './model';
+export type {
+	EmailAddress,
+	EmailAttachment,
+	EmailBody,
+	EmailCalendarEvent,
+	EmailCalendarTime,
+	EmailMessage,
+} from './model';
+export { parseCalendar } from './calendar';
 export {
 	DEFAULT_EMAIL_LIMITS,
 	EmailFormatError,
@@ -19,6 +27,7 @@ export {
 	emailHtmlBlocks,
 	emailTextBlocks,
 	type EmailBlock,
+	type EmailBackgroundImage,
 	type EmailBlockSpacing,
 	type EmailBorder,
 	type EmailBoxStyle,

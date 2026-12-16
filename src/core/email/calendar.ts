@@ -1,0 +1,158 @@
+// The meeting a message carries, as a summary for its header block: the first event of an
+// iCalendar part (RFC 5545 `text/calendar`, as invitations send it) or an Outlook appointment or
+// meeting request's subject and times. Recurrence, attendees' answers and alarms are not read.
+
+import type { EmailAddress } from './model';
+
+/** A start or end time. */
+export interface EmailCalendarTime {
+	date: Date;
+	/**
+	 * The time is a wall-clock time, kept in `date`'s UTC fields: floating, or in `zone` when that
+	 * zone is not one the platform knows (a Windows zone name, say).
+	 */
+	floating?: boolean;
+	zone?: string;
+	/** A date without a time (an all-day event). */
+	allDay?: boolean;
+}
+
+export interface EmailCalendarEvent {
+	/** The iCalendar method: `REQUEST`, `CANCEL`, `REPLY`, `PUBLISH`... */
+	method?: string;
+	summary?: string;
+	location?: string;
+	organizer?: EmailAddress;
+	start?: EmailCalendarTime;
+	end?: EmailCalendarTime;
+}
+
+/** The most of a calendar part read, and the longest value kept. */
+const MAX_CALENDAR_CHARS = 1 << 20;
+const MAX_VALUE = 2000;
+
+const unescape = (value: string) =>
+	value.replace(/\\([nN,;\\])/g, (_, char: string) => (char === 'n' || char === 'N' ? '\n' : char));
+
+/** The offset of `zone` from UTC at `utc`, in milliseconds, or `undefined` for an unknown zone. */
+function zoneOffset(utc: number, zone: string): number | undefined {
+	try {
+		const parts = new Intl.DateTimeFormat('en-US', {
+			timeZone: zone,
+			hourCycle: 'h23',
+			year: 'numeric',
+			month: 'numeric',
+			day: 'numeric',
+			hour: 'numeric',
+			minute: 'numeric',
+			second: 'numeric',
+		}).formatToParts(new Date(utc));
+		const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+		const wall = Date.UTC(
+			get('year'),
+			get('month') - 1,
+			get('day'),
+			get('hour'),
+			get('minute'),
+			get('second'),
+		);
+		return Number.isFinite(wall) ? wall - utc : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** A `DATE` or `DATE-TIME` value with its `TZID`. */
+export function calendarTime(value: string, zone?: string): EmailCalendarTime | undefined {
+	const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(value.trim());
+	if (!match) return undefined;
+	const [, y, mo, d, h, mi, s, utc] = match;
+	const wall = Date.UTC(
+		Number(y),
+		Number(mo) - 1,
+		Number(d),
+		Number(h ?? 0),
+		Number(mi ?? 0),
+		Number(s ?? 0),
+	);
+	if (!Number.isFinite(wall)) return undefined;
+	if (h === undefined) return { date: new Date(wall), floating: true, allDay: true };
+	if (utc) return { date: new Date(wall) };
+	if (zone) {
+		// The instant whose wall-clock time in `zone` is `wall` (refined once across a DST change).
+		const first = zoneOffset(wall, zone);
+		if (first !== undefined) {
+			const second = zoneOffset(wall - first, zone) ?? first;
+			return { date: new Date(wall - second) };
+		}
+		return { date: new Date(wall), floating: true, zone };
+	}
+	return { date: new Date(wall), floating: true };
+}
+
+/** A content line's name, parameters and value (`NAME;P=V;Q="x:y":value`). */
+function contentLine(line: string) {
+	let quote = false;
+	let colon = -1;
+	for (let index = 0; index < line.length; index++) {
+		const char = line[index];
+		if (char === '"') quote = !quote;
+		else if (char === ':' && !quote) {
+			colon = index;
+			break;
+		}
+	}
+	if (colon <= 0) return undefined;
+	const [name = '', ...rest] = line.slice(0, colon).split(';');
+	const params = new Map<string, string>();
+	for (const param of rest.slice(0, 16)) {
+		const equals = param.indexOf('=');
+		if (equals > 0)
+			params.set(
+				param.slice(0, equals).toUpperCase(),
+				param.slice(equals + 1).replace(/^"|"$/g, ''),
+			);
+	}
+	return { name: name.toUpperCase(), params, value: line.slice(colon + 1).slice(0, MAX_VALUE) };
+}
+
+/** The first event of an iCalendar text, or `undefined` when it holds none. */
+export function parseCalendar(text: string): EmailCalendarEvent | undefined {
+	const lines = text
+		.slice(0, MAX_CALENDAR_CHARS)
+		.replace(/\r?\n[ \t]/g, '')
+		.split(/\r?\n/);
+	const event: EmailCalendarEvent = {};
+	let method: string | undefined;
+	let depth = 0;
+	let inEvent = false;
+	for (const line of lines) {
+		const parsed = contentLine(line);
+		if (!parsed) continue;
+		const { name, params, value } = parsed;
+		if (name === 'BEGIN') {
+			depth++;
+			if (value.toUpperCase() === 'VEVENT' && !inEvent) inEvent = true;
+			continue;
+		}
+		if (name === 'END') {
+			depth--;
+			if (value.toUpperCase() === 'VEVENT' && inEvent) break;
+			continue;
+		}
+		if (name === 'METHOD' && depth === 1) method = value.trim().toUpperCase().slice(0, 32);
+		if (!inEvent) continue;
+		if (name === 'SUMMARY') event.summary = unescape(value).trim();
+		else if (name === 'LOCATION') event.location = unescape(value).trim();
+		else if (name === 'DTSTART' || name === 'DTEND') {
+			const time = calendarTime(value, params.get('TZID'));
+			if (time) event[name === 'DTSTART' ? 'start' : 'end'] = time;
+		} else if (name === 'ORGANIZER') {
+			const address = value.replace(/^mailto:/i, '').trim();
+			const cn = params.get('CN');
+			event.organizer = { ...(cn && { name: cn }), ...(address && { address }) };
+		}
+	}
+	if (!inEvent) return undefined;
+	return method ? { method, ...event } : event;
+}

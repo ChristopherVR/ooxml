@@ -212,12 +212,22 @@ function presentational(element: HtmlElement): Declarations {
 	const out: Declarations = [];
 	const bgcolor = attrs.get('bgcolor');
 	if (bgcolor) out.push(['background-color', bgcolor]);
+	const picture = attrs.get('background');
+	if (picture && /^(body|table|td|th)$/.test(name))
+		out.push(['background-image', `url("${picture.trim().replace(/"/g, '%22')}")`]);
 	if (name === 'body' && attrs.get('text')) out.push(['color', attrs.get('text')!]);
 	const align = attrs.get('align')?.toLowerCase();
 	if (align && name === 'table') {
+		// A table aligned left or right floats, as it does in a browser.
 		if (align === 'center') out.push(['margin-left', 'auto'], ['margin-right', 'auto']);
-		else if (align === 'right') out.push(['margin-left', 'auto']);
-	} else if (align && name !== 'img' && /^(left|center|right|justify|middle)$/.test(align))
+		else if (align === 'right' || align === 'left') out.push(['float', align]);
+	} else if (name === 'img') {
+		if (align === 'left' || align === 'right') out.push(['float', align]);
+		const hspace = attrs.get('hspace');
+		const vspace = attrs.get('vspace');
+		if (hspace) out.push(['margin-left', pixels(hspace)], ['margin-right', pixels(hspace)]);
+		if (vspace) out.push(['margin-top', pixels(vspace)], ['margin-bottom', pixels(vspace)]);
+	} else if (align && /^(left|center|right|justify|middle)$/.test(align))
 		out.push(['text-align', align === 'middle' ? 'center' : align]);
 	const valign = attrs.get('valign');
 	if (valign) out.push(['vertical-align', valign]);

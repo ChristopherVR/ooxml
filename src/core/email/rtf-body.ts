@@ -1,9 +1,18 @@
 // The body an RTF message body stands for: the HTML or plain text it encapsulates ([MS-OXRTFEX]
-// `\fromhtml1` / `\fromtext`), or the plain text of ordinary RTF. The RTF tokenizer is Word's
-// (`docx/load/rtf-syntax`), which bounds the token count and the group depth.
+// `\fromhtml1` / `\fromtext`), or for ordinary RTF its plain text and its formatting as simple
+// HTML (`rtf-html`). The RTF tokenizer is Word's (`docx/load/rtf-syntax`), which bounds the token
+// count and the group depth.
 
 import { parseRtf, type RtfGroup, type RtfToken } from '../docx/load/rtf-syntax';
 import { codePageLabel } from './charsets';
+import {
+	rtfParagraphCss,
+	rtfRunCss,
+	RtfHtmlOut,
+	RtfStyles,
+	type RtfParagraph,
+	type RtfRun,
+} from './rtf-html';
 
 /** Font charsets (`\fcharsetN`) to Windows code pages. */
 const CHARSET_PAGES: Readonly<Record<number, number>> = {
@@ -79,17 +88,34 @@ interface State {
 	suppress: boolean;
 	page: number;
 	uc: number;
+	/** The character and paragraph formatting of ordinary RTF. */
+	run: RtfRun;
+	para: RtfParagraph;
 }
+
+const decoderFor = (page: number) => {
+	try {
+		return new TextDecoder(codePageLabel(page) ?? 'windows-1252');
+	} catch {
+		return new TextDecoder('windows-1252');
+	}
+};
 
 class Writer {
 	readonly #parts: string[] = [];
 	#bytes: number[] = [];
 	#page = 1252;
+	/** The run style of the pending bytes, for `html`. */
+	#css = '';
 	skip = 0;
-	constructor(readonly fonts: Map<number, number>) {}
-	bytes(text: string, page: number): void {
-		if (page !== this.#page) this.flush();
+	constructor(
+		readonly fonts: Map<number, number>,
+		readonly html?: RtfHtmlOut,
+	) {}
+	bytes(text: string, page: number, css = ''): void {
+		if (page !== this.#page || css !== this.#css) this.flush();
 		this.#page = page;
+		this.#css = css;
 		for (let i = 0; i < text.length; i++) {
 			if (this.skip > 0) {
 				this.skip--;
@@ -99,20 +125,21 @@ class Writer {
 			if (this.#bytes.length >= 65536) this.flush();
 		}
 	}
-	text(text: string): void {
+	text(text: string, css = ''): void {
 		this.flush();
 		this.#parts.push(text);
+		this.html?.run(text, css);
+	}
+	paragraph(css: string): void {
+		this.flush();
+		this.#parts.push('\n');
+		this.html?.paragraph(css);
 	}
 	flush(): void {
 		if (!this.#bytes.length) return;
-		const label = codePageLabel(this.#page) ?? 'windows-1252';
-		let decoder: TextDecoder;
-		try {
-			decoder = new TextDecoder(label);
-		} catch {
-			decoder = new TextDecoder('windows-1252');
-		}
-		this.#parts.push(decoder.decode(Uint8Array.from(this.#bytes)));
+		const text = decoderFor(this.#page).decode(Uint8Array.from(this.#bytes));
+		this.#parts.push(text);
+		this.html?.run(text, this.#css);
 		this.#bytes = [];
 	}
 	result(): string {
@@ -151,6 +178,7 @@ function readFonts(group: RtfGroup, defaultPage: number, fonts: Map<number, numb
 }
 
 export interface RtfBody {
+	/** The encapsulated HTML, or ordinary RTF's formatting as simple HTML. */
 	html?: string;
 	text?: string;
 }
@@ -168,11 +196,21 @@ export function rtfBody(bytes: Uint8Array): RtfBody {
 		else if (item.word === 'ansicpg' && item.value) page = item.value;
 	}
 	const fonts = new Map<number, number>();
-	const writer = new Writer(fonts);
-	walk(root, { suppress: false, page, uc: 1 }, writer, mode, page);
+	let formatting: RtfStyles | undefined;
+	if (mode === 'rtf') {
+		const decoder = decoderFor(page);
+		const decode = (raw: string) =>
+			decoder.decode(Uint8Array.from(raw, (char) => char.charCodeAt(0) & 0xff));
+		formatting = new RtfStyles(root, decode);
+	}
+	const html = formatting && new RtfHtmlOut();
+	const writer = new Writer(fonts, html);
+	const run = { ...formatting?.defaultRun };
+	walk(root, { suppress: false, page, uc: 1, run, para: {} }, writer, mode, page, formatting);
 	const output = writer.result();
 	if (mode === 'html') return { html: output };
-	return { text: output.replace(/\r\n?/g, '\n').replace(/\n+$/, '') };
+	const text = output.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+	return html ? { text, html: html.result('margin:0') } : { text };
 }
 
 function walk(
@@ -181,8 +219,10 @@ function walk(
 	writer: Writer,
 	mode: 'html' | 'text' | 'rtf',
 	defaultPage: number,
+	formatting?: RtfStyles,
 ): void {
-	const state = { ...inherited };
+	const state = { ...inherited, run: { ...inherited.run }, para: { ...inherited.para } };
+	const css = () => (formatting ? rtfRunCss(state.run) : '');
 	const { word, starred } = destinationOf(group);
 	if (word === 'fonttbl') return readFonts(group, defaultPage, writer.fonts);
 	const htmlTag = mode === 'html' && word === 'htmltag';
@@ -190,11 +230,11 @@ function walk(
 	else if (word && (SKIPPED.has(word) || starred)) return;
 	for (const item of group.items) {
 		if (item.kind === 'group') {
-			walk(item, state, writer, mode, defaultPage);
+			walk(item, state, writer, mode, defaultPage, formatting);
 			continue;
 		}
 		if (item.kind === 'text') {
-			if (!state.suppress) writer.bytes(item.data, state.page);
+			if (!state.suppress && !state.run.hidden) writer.bytes(item.data, state.page, css());
 			continue;
 		}
 		if (item.kind === 'binary') continue;
@@ -205,33 +245,44 @@ function walk(
 				break;
 			case 'f':
 				if (value !== undefined) state.page = writer.fonts.get(value) ?? defaultPage;
+				formatting?.apply(item.word, value, state.run, state.para);
 				break;
 			case 'uc':
 				state.uc = Math.max(0, Math.min(value ?? 1, 16));
 				break;
 			case 'u':
 				if (state.suppress || value === undefined) break;
-				writer.text(String.fromCharCode(value < 0 ? value + 65536 : value));
+				if (!state.run.hidden)
+					writer.text(String.fromCharCode(value < 0 ? value + 65536 : value), css());
 				writer.skip = state.uc;
 				break;
-			case 'par':
 			case 'line':
+				if (!state.suppress) writer.text(mode === 'html' ? '\r\n' : '\n', css());
+				break;
+			case 'par':
 			case 'sect':
 			case 'page':
-				if (!state.suppress) writer.text(mode === 'html' ? '\r\n' : '\n');
+			case 'row':
+				if (state.suppress || (item.word === 'row' && mode !== 'rtf')) break;
+				if (mode === 'html') writer.text('\r\n');
+				else writer.paragraph(formatting ? rtfParagraphCss(state.para) : '');
 				break;
 			case 'tab':
-				if (!state.suppress) writer.text('\t');
+				if (!state.suppress) writer.text('\t', css());
 				break;
 			case 'cell':
-				if (!state.suppress && mode === 'rtf') writer.text('\t');
+				if (!state.suppress && mode === 'rtf') writer.text('\t', css());
 				break;
-			case 'row':
-				if (!state.suppress && mode === 'rtf') writer.text('\n');
+			case 'plain':
+				if (formatting) state.run = { ...formatting.defaultRun };
+				break;
+			case 'pard':
+				state.para = {};
 				break;
 			default: {
 				const symbol = Object.hasOwn(SYMBOLS, item.word) ? SYMBOLS[item.word] : undefined;
-				if (symbol && !state.suppress) writer.text(symbol);
+				if (symbol && !state.suppress) writer.text(symbol, css());
+				else formatting?.apply(item.word, value, state.run, state.para);
 			}
 		}
 	}

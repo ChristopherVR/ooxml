@@ -1,5 +1,6 @@
 // The fields of Outlook's memo-style header block, shared by the PDF and HTML exports.
 
+import type { EmailCalendarEvent, EmailCalendarTime } from './calendar';
 import type { EmailAddress, EmailMessage } from './model';
 import type { EmailPdfLabels } from './pdf-export';
 
@@ -10,6 +11,8 @@ export const DEFAULT_LABELS: EmailPdfLabels = {
 	cc: 'Cc:',
 	bcc: 'Bcc:',
 	subject: 'Subject:',
+	when: 'When:',
+	location: 'Where:',
 	attachments: 'Attachments:',
 };
 
@@ -25,6 +28,42 @@ export function formatSent(date: Date, options: { locale?: string; timeZone?: st
 		}).format(date);
 	} catch {
 		return date.toISOString();
+	}
+}
+
+/** Spaces some runtimes put in dates (thin, narrow no-break) that standard PDF fonts lack. */
+const plainSpaces = (text: string) => text.replace(/[\u2009\u202f]/g, ' ');
+
+/** When a meeting is: its start and end, a range on one line, in the zone it was written in. */
+export function formatWhen(
+	event: EmailCalendarEvent,
+	options: { locale?: string; timeZone?: string },
+): string {
+	const { start } = event;
+	if (!start) return '';
+	const format = (time: EmailCalendarTime) => {
+		const zone = time.floating ? 'UTC' : options.timeZone;
+		return new Intl.DateTimeFormat(options.locale ?? 'en-US', {
+			dateStyle: 'full',
+			...(!time.allDay && { timeStyle: 'short' }),
+			...(zone && { timeZone: zone }),
+		});
+	};
+	// An all-day event ends at the start of the day after its last one.
+	const shown = (time: EmailCalendarTime) =>
+		time.allDay ? new Date(time.date.getTime() - 86_400_000) : time.date;
+	try {
+		const formatter = format(start);
+		const end = event.end;
+		let text: string;
+		if (!end || shown(end) < start.date) text = formatter.format(start.date);
+		else if (!!end.floating === !!start.floating && !!end.allDay === !!start.allDay)
+			text = formatter.formatRange(start.date, shown(end));
+		else text = `${formatter.format(start.date)} - ${format(end).format(shown(end))}`;
+		if (start.floating && start.zone) text += ` (${start.zone})`;
+		return plainSpaces(text);
+	} catch {
+		return start.date.toISOString();
 	}
 }
 
@@ -47,6 +86,8 @@ export function headerFields(message: EmailMessage, options: HeaderOptions): [st
 		[labels.cc, list(message.cc)],
 		[labels.bcc, options.includeBcc ? list(message.bcc) : ''],
 		[labels.subject, message.subject],
+		[labels.when, message.calendar ? formatWhen(message.calendar, options) : ''],
+		[labels.location, message.calendar?.location ?? ''],
 		[
 			labels.attachments,
 			message.attachments

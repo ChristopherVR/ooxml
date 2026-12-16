@@ -80,6 +80,17 @@ function readMessage(reader: Reader, props: MsgProperties, depth: number): Email
 		parseMailDate(headerValue(headers, 'date')) ??
 		props.time(0x3007);
 	if (date) message.date = date;
+	// An appointment or meeting request ([MS-OXOCAL]): PidTagStartDate and PidTagEndDate.
+	const kind = props.string(0x001a) ?? '';
+	const start = props.time(0x0060);
+	if (/^IPM\.(Appointment|Schedule\.Meeting)/i.test(kind) && start) {
+		const end = props.time(0x0061);
+		message.calendar = {
+			...(message.subject && { summary: message.subject }),
+			start: { date: start },
+			...(end && { end: { date: end } }),
+		};
+	}
 	readBody(reader, props, message);
 	readAttachments(reader, props, message, depth);
 	markInlineAttachments(message);
@@ -155,7 +166,8 @@ function readBody(reader: Reader, props: MsgProperties, message: EmailMessage): 
 		if (body.html !== undefined) {
 			message.body.html = body.html;
 			message.body.htmlSource = 'rtf';
-		} else if (body.text !== undefined && message.body.text === undefined) {
+		}
+		if (body.text !== undefined && message.body.text === undefined) {
 			message.body.text = body.text;
 			message.body.textSource = 'rtf';
 		}

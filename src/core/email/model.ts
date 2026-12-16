@@ -1,6 +1,10 @@
 // The one message model `parseEml` (RFC 5322 / MIME) and `parseMsg` (Outlook, [MS-OXMSG]) both
 // produce, and `exportEmailPdf` prints.
 
+import type { EmailCalendarEvent } from './calendar';
+
+export type { EmailCalendarEvent, EmailCalendarTime } from './calendar';
+
 /** A mailbox: a display name, an address, or both. */
 export interface EmailAddress {
 	name?: string;
@@ -49,6 +53,8 @@ export interface EmailMessage {
 	/** Every top-level header field in order, names as written. `.msg` has them only when it was received. */
 	headers: { name: string; value: string }[];
 	body: EmailBody;
+	/** The meeting of an invitation (`text/calendar`) or an Outlook appointment or meeting request. */
+	calendar?: EmailCalendarEvent;
 	attachments: EmailAttachment[];
 	/** What could not be read exactly (an unknown charset, a malformed part, a corrupt RTF body). */
 	warnings: string[];

@@ -107,14 +107,36 @@ export function cssTokens(value: string): string[] {
 	return value.match(/[^\s(]+(?:\([^)]*\))?|\([^)]*\)/g) ?? [];
 }
 
+/**
+ * The first `url()` of a CSS value and the value without it. Read with `indexOf`, so a
+ * multi-megabyte `data:` URL costs one pass.
+ */
+export function cssUrl(value: string): { url?: string; rest: string } {
+	const lower = value.toLowerCase();
+	const start = lower.indexOf('url(');
+	if (start < 0) return { rest: value };
+	let at = start + 4;
+	while (value[at] === ' ') at++;
+	const quote = value[at] === '"' || value[at] === "'" ? value[at]! : '';
+	const open = quote ? at + 1 : at;
+	const close = quote ? value.indexOf(quote, open) : value.indexOf(')', open);
+	if (close < 0) return { rest: value.slice(0, start) };
+	const end = quote ? value.indexOf(')', close) : close;
+	const url = value.slice(open, close).trim();
+	const rest = `${value.slice(0, start)} ${end < 0 ? '' : value.slice(end + 1)}`;
+	return { ...(url && { url }), rest };
+}
+
 /** The colour of a `background` shorthand, and whether it names a picture (never fetched). */
-export function cssBackground(value: string): { color?: string; image: boolean } {
-	const image = /url\s*\(/i.test(value);
-	for (const token of cssTokens(value)) {
+export function cssBackground(value: string): { color?: string; image: boolean; url?: string } {
+	const { url, rest } = cssUrl(value);
+	const image = url !== undefined || /url\s*\(/i.test(rest);
+	const found = url !== undefined ? { image, url } : { image };
+	for (const token of cssTokens(rest)) {
 		const color = cssColor(token);
-		if (color) return { color, image };
+		if (color) return { ...found, color };
 	}
-	return { image };
+	return found;
 }
 
 const BORDER_STYLES = new Set([

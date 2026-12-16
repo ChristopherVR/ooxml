@@ -1,48 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { openPdf } from '../pdf';
-import type { PdfPageContent } from '../pdf';
 import { NEWSLETTER, OUTLOOK_REPLY } from './__fixtures__/issue-702';
-import type { EmailMessage } from './model';
-import { exportEmailPdf, type EmailPdfOptions } from './pdf-export';
-
-const GIF = Uint8Array.from(atob('R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs='), (char) =>
-	char.charCodeAt(0),
-);
-
-const message = (html: string, overrides: Partial<EmailMessage> = {}): EmailMessage => ({
-	format: 'eml',
-	subject: 'S',
-	from: { address: 'a@example.test' },
-	to: [],
-	cc: [],
-	bcc: [],
-	headers: [],
-	body: { html, htmlSource: 'html' },
-	attachments: [],
-	warnings: [],
-	...overrides,
-});
-
-async function print(html: string, options: EmailPdfOptions = {}, overrides = {}) {
-	const result = await exportEmailPdf(message(html, overrides), options);
-	const pdf = await openPdf(result.bytes);
-	const pages: PdfPageContent[] = [];
-	for (let index = 0; index < pdf.pageCount; index++) pages.push(await pdf.page(index));
-	return { result, pages, page: pages[0]! };
-}
-
-const span = (page: PdfPageContent, text: string) => {
-	const found = page.spans.find((item) => item.text.includes(text));
-	if (!found) throw new Error(`no span ${text}: ${page.spans.map((item) => item.text).join('|')}`);
-	return found;
-};
-const fills = (page: PdfPageContent, color: string) =>
-	page.rules.filter((rule) => rule.filled && rule.color === color);
-/** The fill drawn last under the point, as a reader sees it. */
-const groundAt = (page: PdfPageContent, x: number, y: number) =>
-	page.rules
-		.filter((rule) => rule.filled && rule.x0 <= x && x <= rule.x1 && rule.y0 <= y && y <= rule.y1)
-		.at(-1)?.color ?? '#ffffff';
+import { fills, GIF, groundAt, printHtml as print, span } from './test-support/pdf-print';
 
 describe('exportEmailPdf: legible text', () => {
 	it('prints white text on the background it was written for', async () => {

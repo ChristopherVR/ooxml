@@ -181,6 +181,7 @@ function tableRow(
 			...(rowSpan !== 1 && { rowSpan }),
 			style: {
 				...(style.background && { background: style.background }),
+				...(style.backgroundImage && { backgroundImage: style.backgroundImage }),
 				...(style.borders && { borders: style.borders }),
 				...(style.padding && { padding: style.padding }),
 				...(style.width && { width: style.width }),

@@ -16,6 +16,7 @@ import {
 } from './mime-headers';
 import type { EmailAttachment, EmailMessage } from './model';
 import { attachmentName, markInlineAttachments } from './attachments';
+import { parseCalendar } from './calendar';
 import { decodeTransfer } from './transfer';
 
 interface Context {
@@ -177,6 +178,10 @@ function walkPart(
 		return;
 	}
 	budget.attachment();
+	if (mime === 'text/calendar' && !message.calendar) {
+		const event = parseCalendar(decodeText(bytes, type.params.get('charset'), warn));
+		if (event) message.calendar = event;
+	}
 	const contentId = headerValue(headers, 'content-id')?.trim().replace(/^<|>$/g, '');
 	const attachment: EmailAttachment = {
 		name: filename || attachmentName(message.attachments.length + 1, mime),

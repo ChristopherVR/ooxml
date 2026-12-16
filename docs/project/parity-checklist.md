@@ -292,12 +292,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       conversion logic. The shared math suite and four facade regression files pass (192 and
       170 tests).
 - [ ] **P2** E-mail to PDF (`ooxml-core/email`, [e-mail import](../shared/email.md)) lays HTML bodies
-      out with tables, boxes, backgrounds, borders and simple `<style>` rules (#702), but not
-      floats, flex or grid, `rowspan`, background pictures or dashed borders; only PNG, JPEG and
-      GIF pictures from `cid:` and `data:` are drawn (web pictures are never fetched). A `.msg`
-      with a plain RTF body keeps only its text; OLE object attachments, S/MIME and calendar items
-      are not interpreted, and attached files are returned, not appended
-      (`src/core/email/pdf-render.ts`).
+      out with tables (`colspan` and `rowspan`), boxes, backgrounds, `cid:` / `data:` background
+      pictures, solid, dashed, dotted and double borders, simple left and right floats, one-line
+      flex rows and simple `<style>` rules (#702; 2026-12-17 evidence:
+      `email/pdf-layout-css.test.ts`, `email/pdf-layout-float.test.ts`). Still open: grid (printed
+      as blocks), wrapping flex rows (one line), `inline-block` columns, text wrapping inside a
+      decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG
+      and GIF (web pictures are never fetched). An ordinary RTF `.msg` body keeps its paragraph and
+      character formatting (`email/rtf-body.test.ts`) but not its tables or pictures; invitations
+      and Outlook meeting requests print a When / Where summary (`email/calendar.test.ts`) but
+      recurrence, attendees and an Outlook appointment's location (a named property) are not
+      read; OLE object attachments and S/MIME are not interpreted, and attached files are
+      returned, not appended (`src/core/email/pdf-render.ts`).
 - [ ] **P1** VBA Macros dialog (`<office-ui-vba-macros-dialog>`): Excel, Word and Visio open
       it from View > Macros and Alt+F8. PowerPoint exposes the same commands in the suite and
       each standalone binding. Macro Options writes procedure descriptions and Excel keyboard

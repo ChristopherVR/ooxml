@@ -12,6 +12,9 @@ export interface EmailPdfLabels {
 	bcc: string;
 	subject: string;
 	attachments: string;
+	/** A meeting's time and place. */
+	when: string;
+	location: string;
 }
 
 export interface EmailPdfOptions {

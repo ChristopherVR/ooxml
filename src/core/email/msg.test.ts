@@ -122,7 +122,9 @@ describe('parseMsg', () => {
 			],
 		};
 		const message = parseMsg(buildMsg(spec));
-		expect(message.body).toEqual({ text: 'Line one\nLine two', textSource: 'rtf' });
+		expect(message.body).toMatchObject({ text: 'Line one\nLine two', textSource: 'rtf' });
+		expect(message.body.htmlSource).toBe('rtf');
+		expect(message.body.html).toContain('<p style="margin:0 0 0">Line one</p>');
 		expect(message.to).toEqual([{ name: 'Bob' }, { name: 'Carol' }]);
 	});
 

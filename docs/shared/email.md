@@ -22,13 +22,23 @@ const { bytes: pdf, report, attachments } = await exportEmailPdf(message, { pdfA
   sent time, the transport headers of a received message, the plain, HTML and compressed RTF
   bodies, attachments and embedded messages. Compressed RTF ([MS-OXRTFCP]) is decompressed and
   its CRC checked; HTML encapsulated in RTF ([MS-OXRTFEX] `\fromhtml1`) is recovered, and other
-  RTF gives its plain text.
+  RTF gives its plain text and its formatting as simple HTML (`htmlSource: 'rtf'`): paragraphs
+  with their alignment, indents and spacing, runs with their weight, slant, underline, strike,
+  size, colour, shading and font. An appointment or meeting
+  request (`IPM.Appointment`, `IPM.Schedule.Meeting.*`) gives its start and end times.
 - `parseEmail(bytes)` picks the reader by the first bytes.
 
 Both produce one `EmailMessage`: `subject`, `from`, `to`, `cc`, `bcc`, `date`, `headers`,
-`body` (`text` and / or `html`, with where each came from), `attachments` (`name`, `mimeType`,
-`bytes`, `contentId`, `inline`, and the parsed `message` of an attached message) and `warnings`.
-An attachment the HTML body shows through `cid:` is marked `inline`.
+`body` (`text` and / or `html`, with where each came from), `calendar`, `attachments` (`name`,
+`mimeType`, `bytes`, `contentId`, `inline`, and the parsed `message` of an attached message) and
+`warnings`. An attachment the HTML body shows through `cid:` is marked `inline`.
+
+`calendar` is the meeting a message carries: the first event of a `text/calendar` part (an
+invitation, read by `parseCalendar`: method, summary, location, organizer and the start and end
+in their time zone; a zone the platform does not know, such as a Windows zone name, keeps the
+wall-clock time and the zone's name) or an Outlook appointment's subject and times. The
+`text/calendar` part is still returned as an attachment. Recurrence, attendees and their answers
+are not read.
 
 ### Limits
 
@@ -56,7 +66,7 @@ scoped to their own part.
 
 `exportEmailPdf(message, options)` loads the PDF writer on first use and prints the header block
 of Outlook's memo style (an optional `heading` over a thick rule; From, Sent, To, Cc, Subject and
-Attachments, with Bcc on request) and then the body. A plain text body is printed line by line.
+Attachments, with Bcc on request, and a meeting's When and Where) and then the body. A plain text body is printed line by line.
 Options: `pageSize`, `margin`, `fontSize`, `fontFamily`, `monospaceFamily`, `fonts` (font files to
 embed), `pdfA`, `labels`, `locale`, `timeZone`, `includeBcc`, `backgrounds`, `maxPages` and
 `date`.
@@ -71,14 +81,40 @@ An HTML body is laid out the way a browser prints it, in outline:
   `em`, `%`, keywords), font family, weight, style, decoration, `text-transform`, `text-align`,
   `white-space`, `display: none`, `visibility: hidden` and `mso-hide: all` are read.
 - **Blocks.** Paragraphs with their margins (collapsed), headings, lists, quotes, preformatted
-  text and rules. An element with a background, border, padding, width or side margins is a box:
-  its background and borders are drawn beside every line of its content, so separators
+  text and rules. An element with a background, border, padding, width, height or side margins
+  is a box: its background and borders are drawn beside every line of its content, so separators
   (`border-top`) and quote bars (`border-left`) print, and a long box breaks across pages.
-- **Tables.** Rows and cells with `colspan`, cell padding and spacing, borders (separate or
-  collapsed), table, row and cell backgrounds, horizontal and vertical alignment and minimum
-  heights. Column widths follow automatic table layout in outline: fixed and percentage widths
-  first, then content widths, spans shared across their columns. A row moves to the next page
-  whole, and one taller than a page is cut between lines.
+  `height` is a least height (content never overflows).
+- **Borders.** Solid, dashed and dotted borders (stroked with a PDF dash array, in phase with the
+  page so a border beside many lines stays regular; thin dots are square, thicker ones round)
+  and double borders (two lines a third of the width each; thinner than three pixels, solid).
+  Groove, ridge, inset and outset are drawn solid.
+- **Background pictures.** `background-image`, the `background` shorthand and the `background`
+  attribute of `body`, `table` and cells, from `cid:` attachments and `data:` URLs only, with
+  `background-repeat` (tiled with a PDF tiling pattern, or along one axis), `background-position`
+  (keywords, percentages, lengths) and `background-size` (`cover`, `contain`, lengths,
+  percentages), over boxes, tables and cells, clipped to the padding box. A picture on the web is
+  never downloaded: its colour is printed and the report says so. With `backgrounds: false`,
+  pictures are left out with the colours.
+- **Floats.** A box, table or picture with `float: left` or `right` (or `align="left"` /
+  `"right"` on a picture or table, with `hspace` and `vspace`) sits at that edge, shrunk to its
+  content unless it has a width, and what follows flows beside it, a paragraph line by line,
+  until it passes the float's bottom. Floats on one side line up while they fit (two 50% columns
+  sit side by side); `clear` and `<br clear>` start below them, and a column too narrow for text
+  (under 36 points) starts below them too. A float and what flows beside it break across pages
+  as one piece, cut between lines.
+- **Flex rows.** `display: flex` (and `inline-flex`) in a row is laid out as one row of boxes: each
+  item with its background, borders, padding and width (`width` or `flex-basis`), `gap` between
+  them, `align-items` / `align-self` as vertical alignment, `flex-grow` sharing the room left,
+  and `justify-content` packing the items to the start, centre or end or spreading the room
+  between them. A column direction flows as blocks.
+- **Tables.** Rows and cells with `colspan` and `rowspan` (a spanning cell is drawn once over the
+  rows it spans, which grow to hold it; a span never crosses its row group, and `rowspan="0"`
+  runs to the group's end), cell padding and spacing, borders (separate or collapsed), table,
+  row and cell backgrounds, horizontal and vertical alignment and minimum heights. Column widths
+  follow automatic table layout in outline: fixed and percentage widths first, then content
+  widths, spans shared across their columns. Rows joined by a spanning cell move to the next page
+  together, and a group taller than a page is cut between lines.
 - **Inline.** Styled runs, links (as link annotations, in the link's own colour or Outlook's
   blue), runs and links with a background (a link styled as a button, with its padding), and
   pictures in the line, sized by their `width` and `height` attributes or CSS.
@@ -121,17 +157,19 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
 
 ## What is not supported
 
-- CSS layout beyond the above: floats, flex and grid, absolute positioning, columns, `rowspan`
-  (a spanning cell is one row high), `line-height`, `letter-spacing`, rounded corners, shadows and
-  dashed or dotted borders (drawn solid) are not applied. Background pictures are not printed;
-  their colour is.
+- CSS layout beyond the above: grid (printed as one block under another), a wrapping flex row
+  (printed on one line), `inline-block` boxes side by side, text wrapping inside a decorated box
+  next to a float (the whole box is narrowed instead), absolute positioning, columns,
+  `line-height`, `letter-spacing`, rounded corners and shadows are not applied. Background
+  pictures on the web are not printed; their colour is.
 - Pictures are printed only from `cid:` attachments and `data:` URLs: PNG, JPEG and the first frame
   of a GIF. Pictures on the web are never downloaded; their descriptions are printed instead
   (reported as `remote-picture`).
-- RTF formatting (fonts, colours, tables, pictures) of a `.msg` whose body is RTF but not
-  encapsulated HTML is not kept; its plain text is printed.
-- `.msg` OLE object attachments are listed but not extracted, and named properties, S/MIME
-  signed or encrypted content and calendar items are not interpreted. Signed or encrypted `.eml`
+- Of an ordinary RTF body (not encapsulated HTML), tables (cells are separated by tabs), lists'
+  numbering beyond their text, pictures and objects are not kept.
+- `.msg` OLE object attachments are listed but not extracted, and named properties (so an
+  appointment's location), S/MIME signed or encrypted content and recurring meetings are not
+  interpreted. Signed or encrypted `.eml`
   parts are returned as attachments. An attached message is listed, not printed.
 - Attached PDF or Office files are returned, not appended to the PDF.
 - Text outside Windows-1252 needs `fonts` that cover it; PDF/A level U needs every font embedded.

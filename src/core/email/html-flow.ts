@@ -4,14 +4,10 @@
 // shared tokenizer drops scripts, and pictures are only named here.
 
 import { computeStyle, type BoxState, type TextState } from './computed-style';
-import type {
-	EmailBlock,
-	EmailHtmlFlow,
-	EmailInline,
-	EmailParagraph,
-	EmailTextStyle,
-} from './html-blocks';
-import { boxStyle, runStyle, spacing, type FlowContext } from './html-flow-style';
+import type { EmailBlock, EmailHtmlFlow, EmailInline } from './html-blocks';
+import { Builder } from './html-builder';
+import { flexBlock } from './html-flex';
+import { boxStyle, localPicture, spacing, type FlowContext } from './html-flow-style';
 import { elementDeclarations, readEmailStyleSheet } from './html-style';
 import { emailTable } from './html-table';
 import { parseHtmlTree, type HtmlElement, type HtmlNode } from './html-tree';
@@ -36,93 +32,6 @@ const BLOCKS = new Set(
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-/** Builds the blocks of one container: inline content gathers into paragraphs. */
-class Builder {
-	readonly blocks: EmailBlock[] = [];
-	current: EmailParagraph | undefined;
-	/** The style of a collapsed space waiting for the next text, which it then precedes. */
-	space: EmailTextStyle | undefined;
-	readonly lists: { ordered: boolean; next: number }[] = [];
-	marker: string | undefined;
-	heading: number | undefined;
-	constructor(readonly context: FlowContext) {}
-
-	paragraph(text: TextState): EmailParagraph {
-		if (this.current) return this.current;
-		const paragraph: EmailParagraph = { kind: 'paragraph', inlines: [], indent: this.lists.length };
-		if (this.marker) paragraph.marker = this.marker;
-		this.marker = undefined;
-		if (this.heading) paragraph.heading = this.heading;
-		if (text.pre) paragraph.preformatted = true;
-		if (text.align && text.align !== 'left') paragraph.align = text.align;
-		if (text.size !== this.context.base) paragraph.size = round(text.size);
-		return (this.current = paragraph);
-	}
-	flush(): void {
-		const current = this.current;
-		if (!current) return;
-		const last = current.inlines.at(-1);
-		if (last?.kind === 'text') last.text = last.text.replace(/[ \t\n]+$/, '');
-		const visible = current.inlines.some(
-			(inline) => inline.kind !== 'text' || inline.text.replace(/[ \t\n]+/g, '') !== '',
-		);
-		if (visible || current.marker) this.blocks.push(current);
-		this.current = undefined;
-		this.space = undefined;
-	}
-	push(block: EmailBlock): void {
-		this.flush();
-		this.blocks.push(block);
-	}
-	inline(inline: EmailInline, text: TextState): void {
-		this.paragraph(text).inlines.push(inline);
-		this.space = undefined;
-	}
-	text(raw: string, text: TextState): void {
-		if (text.size < 0.5) return;
-		const value =
-			text.transform === 'uppercase'
-				? raw.toUpperCase()
-				: text.transform === 'lowercase'
-					? raw.toLowerCase()
-					: raw;
-		const style = runStyle(text, this.context.base);
-		if (text.pre) {
-			value.split(/\r\n|\r|\n/).forEach((line, index) => {
-				if (index) this.paragraph(text).inlines.push({ kind: 'break' });
-				if (line) this.paragraph(text).inlines.push({ kind: 'text', text: line, ...style });
-			});
-			return;
-		}
-		const collapsed = value.replace(/[ \t\r\n\f]+/g, ' ');
-		if (collapsed === ' ') {
-			if (this.current) this.space = style;
-			return;
-		}
-		let out = collapsed;
-		const previous = this.current?.inlines.at(-1);
-		if (!previous || previous.kind === 'break') out = out.replace(/^ /, '');
-		else if (!out.startsWith(' ')) this.emitSpace();
-		this.space = undefined;
-		if (out.endsWith(' ')) {
-			out = out.slice(0, -1);
-			if (this.current || out) this.space = style;
-		}
-		if (out) this.paragraph(text).inlines.push({ kind: 'text', text: out, ...style });
-	}
-	/**
-	 * Write a waiting space in the style of the text it came from, so a link's underline or a
-	 * button's background does not start with the space before it.
-	 */
-	emitSpace(): void {
-		const space = this.space;
-		this.space = undefined;
-		const previous = this.current?.inlines.at(-1);
-		if (!space || !previous || previous.kind === 'break') return;
-		this.current!.inlines.push({ kind: 'text', text: ' ', ...space });
-	}
-}
-
 /** Walk `node` into `builder`. */
 function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
 	if (typeof node === 'string') {
@@ -133,14 +42,19 @@ function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
 	const { name } = node;
 	const { text, box } = computeStyle(elementDeclarations(node, context.sheet), parent);
 	if (box.hidden) return;
-	if (box.backgroundImage)
-		context.simplified.add('Background pictures are not printed; their colour is.');
+	if (box.backgroundImage && !(box.backgroundUrl && localPicture(box.backgroundUrl)))
+		context.simplified.add(
+			'Background pictures on the web are not downloaded; their colour is printed.',
+		);
 	if (name === 'a') {
 		const href = node.attrs.get('href');
 		if (href) text.href = href;
 	}
 	if (name === 'br') {
-		builder.inline({ kind: 'break' }, text);
+		if (/^(left|right|all|both)$/i.test(node.attrs.get('clear') ?? '')) {
+			builder.flush();
+			builder.clear = true;
+		} else builder.inline({ kind: 'break' }, text);
 		return;
 	}
 	if (name === 'img') {
@@ -156,11 +70,37 @@ function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
 		});
 		return;
 	}
+	if (box.clear) builder.clear = true;
 	if (name === 'table' && !box.display?.startsWith('inline')) {
-		builder.push(emailTable(node, text, box, context, blocksOf));
+		const table = emailTable(node, text, box, context, blocksOf);
+		if (box.float && (table.kind === 'table' || table.kind === 'box')) {
+			table.style.float = box.float;
+			builder.float(table);
+		} else builder.push(table);
 		return;
 	}
 	const display = box.display;
+	if (display === 'flex' || display === 'inline-flex') {
+		const row = flexBlock(node, text, box, context, blocksOf);
+		if (row) {
+			if (box.float && (row.kind === 'box' || row.kind === 'table')) {
+				row.style = { ...row.style, float: box.float };
+				builder.float(row);
+			} else builder.push(row);
+			return;
+		}
+	}
+	if (display === 'grid' || display === 'inline-grid')
+		context.simplified.add('Grid layouts are printed as one block under another.');
+	if (box.float) {
+		// A floated element is a box, whatever its kind.
+		const inner = new Builder(context);
+		for (const child of node.children) walk(inner, child, text);
+		inner.flush();
+		const style = { ...boxStyle(box, text), float: box.float };
+		builder.float({ kind: 'box', blocks: inner.blocks, style, ...spacing(box) });
+		return;
+	}
 	const block = display === 'block' || (BLOCKS.has(name) && !display?.startsWith('inline'));
 	if (!block) {
 		walkInline(builder, node, text, box);
@@ -201,7 +141,8 @@ function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
 	builder.flush();
 	builder.marker = undefined;
 	builder.heading = outerHeading;
-	const added = builder.blocks.slice(from);
+	// Floats keep their own margins: the element's go to the blocks that flow.
+	const added = builder.blocks.slice(from).filter((block) => !floats(block));
 	const { spaceBefore, spaceAfter } = spacing(box);
 	const first = added[0];
 	const last = added.at(-1);
@@ -209,23 +150,41 @@ function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
 	if (last && spaceAfter) last.spaceAfter = Math.max(last.spaceAfter ?? 0, spaceAfter);
 }
 
+const floats = (block: EmailBlock) =>
+	(block.kind === 'box' || block.kind === 'table') && block.style.float !== undefined;
+
 function image(builder: Builder, node: HtmlElement, text: TextState, box: BoxState): void {
 	const src = node.attrs.get('src') ?? '';
 	const alt = node.attrs.get('alt');
 	const px = (value: number | undefined) => (value ? round(value / 0.75) : undefined);
 	const width = box.width && 'pt' in box.width ? px(box.width.pt) : undefined;
 	const height = px(box.height);
+	const picture: EmailInline = {
+		kind: 'image',
+		src,
+		...(alt && { alt }),
+		...(width && { width }),
+		...(height && { height }),
+	};
+	if (box.float) {
+		const [top, right, bottom, left] = box.margin.map((side) =>
+			typeof side === 'number' ? round(Math.min(Math.max(side, 0), 500)) : 0,
+		) as [number, number, number, number];
+		builder.float({
+			kind: 'box',
+			blocks: [{ kind: 'paragraph', inlines: [picture], indent: 0 }],
+			style: {
+				float: box.float,
+				...(left && { marginLeft: left }),
+				...(right && { marginRight: right }),
+			},
+			...(top && { spaceBefore: top }),
+			...(bottom && { spaceAfter: bottom }),
+		});
+		return;
+	}
 	builder.emitSpace();
-	builder.inline(
-		{
-			kind: 'image',
-			src,
-			...(alt && { alt }),
-			...(width && { width }),
-			...(height && { height }),
-		},
-		text,
-	);
+	builder.inline(picture, text);
 }
 
 /** An inline element: its children join the paragraph, padded and painted with its background. */

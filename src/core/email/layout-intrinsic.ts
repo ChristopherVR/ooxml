@@ -4,6 +4,7 @@
 
 import type { EmailBlock, EmailBoxStyle } from './html-blocks';
 import { paragraphItems, type LayoutContext } from './layout-blocks';
+import { floatOf } from './layout-float';
 import { INDENT } from './layout-text';
 
 export interface Intrinsic {
@@ -33,14 +34,17 @@ export function intrinsic(
 ): Intrinsic {
 	let min = 0;
 	let max = 0;
+	// Floats in a row sit side by side, so their widths add up.
+	let floats = 0;
 	for (const block of blocks) {
 		let found = memo.get(block);
 		if (!found) {
 			found = blockIntrinsic(block, context, tableWidths);
 			memo.set(block, found);
 		}
+		floats = floatOf(block) ? floats + found.max : 0;
 		min = Math.max(min, found.min);
-		max = Math.max(max, found.max);
+		max = Math.max(max, found.max, floats);
 	}
 	return { min, max };
 }
@@ -76,9 +80,12 @@ function blockIntrinsic(
 			max = Math.max(max, line);
 			line = 0;
 		} else {
-			line += context.flow.measure(item.run);
-			for (const word of item.run.text.split(/\s+/))
-				if (word) min = Math.max(min, context.flow.measure({ ...item.run, text: word }));
+			// Measured word by word, as lines are broken, so a cell given this width needs no more.
+			for (const word of item.run.text.match(/\S+\s*|\s+/gu) ?? []) {
+				line += context.flow.measure({ ...item.run, text: word });
+				const bare = word.trimEnd();
+				if (bare) min = Math.max(min, context.flow.measure({ ...item.run, text: bare }));
+			}
 		}
 	}
 	max = Math.max(max, line);
@@ -89,6 +96,7 @@ function blockIntrinsic(
 export function requiredWidth(blocks: readonly EmailBlock[], depth = 0): number {
 	if (depth > 16) return 0;
 	let widest = 0;
+	let floats = 0;
 	for (const block of blocks) {
 		let width = 0;
 		if (block.kind === 'paragraph') {
@@ -114,7 +122,8 @@ export function requiredWidth(blocks: readonly EmailBlock[], depth = 0): number 
 			width = Math.max(own && 'pt' in own ? own.pt : 0, columns);
 			if (width) width += horizontalFrame(block.style);
 		}
-		widest = Math.max(widest, width);
+		floats = floatOf(block) ? floats + width : 0;
+		widest = Math.max(widest, width, floats);
 	}
 	return Math.min(widest, 1200);
 }

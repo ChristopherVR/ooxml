@@ -4,6 +4,7 @@
 
 import type { PdfFontSet, PdfVectorPage } from '../pdf/write/index';
 import { cutSlice, type Op, type Run, type Slice } from './layout-ops';
+import { paintBackdrop, paintBorder } from './pdf-paint';
 
 /** The PDF writer entry, loaded by `exportEmailPdf` on first use. */
 export type PdfWriter = typeof import('../pdf/write/index');
@@ -140,11 +141,22 @@ export class PdfFlow {
 		for (const op of ops) {
 			const x = left + op.x * scale;
 			const y = top + op.y * scale;
-			if (op.kind === 'rect') {
+			if (op.kind === 'rect' && op.border) {
+				paintBorder(page, op.border, op.color, { x, y, w: op.w * scale, h: op.h * scale });
+			} else if (op.kind === 'rect') {
 				const color = rgb(op.color);
 				page.fillColor(color.r, color.g, color.b);
 				page.rect(x, y, op.w * scale, op.h * scale);
 				page.op('f');
+			} else if (op.kind === 'backdrop') {
+				const tile = op.tile;
+				const placed = {
+					x: left + tile.x * scale,
+					y: top + tile.y * scale,
+					w: tile.w * scale,
+					h: tile.h * scale,
+				};
+				paintBackdrop(this.writer, page, op, { x, y, w: op.w * scale, h: op.h * scale }, placed);
 			} else if (op.kind === 'text') {
 				const text = this.writer.staticPdfText(
 					op.run.text,

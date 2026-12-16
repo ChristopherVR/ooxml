@@ -4,8 +4,10 @@
 
 import type { PdfImageResource } from '../pdf/write/index';
 import type { EmailBlock, EmailBoxStyle, EmailInline, EmailParagraph } from './html-blocks';
-import type { Op, Run, Slice } from './layout-ops';
-import { paragraphSlices, type Item, type TextMeasure } from './layout-text';
+import { frameOps, resolveBackdrop, type Frame } from './layout-frame';
+import { besideLines, FloatBand, floatOf, floatWidth, unfloated } from './layout-float';
+import { stackSlices, type Run, type Slice } from './layout-ops';
+import { INDENT, paragraphSlices, type Item, type TextMeasure } from './layout-text';
 
 export interface LayoutContext {
 	flow: TextMeasure & { family(run: Pick<Run, 'family' | 'monospace'>): string };
@@ -20,6 +22,8 @@ export interface LayoutContext {
 	frames: number;
 	/** Set when boxes nested past `MAX_FRAMED_BOXES` lost their backgrounds and borders. */
 	unframed: boolean;
+	/** The narrowest and widest a block can be laid out, margins included (for floats). */
+	intrinsic(block: EmailBlock): { min: number; max: number };
 	/** Lays out a table; injected to keep the modules acyclic. */
 	table(
 		block: Extract<EmailBlock, { kind: 'table' }>,
@@ -101,28 +105,98 @@ export function layoutBlocks(
 	context: LayoutContext,
 ): Slice[] {
 	const slices: Slice[] = [];
+	let band: FloatBand | undefined;
 	let after = 0;
-	for (const block of blocks) {
-		const gap = Math.max(after, block.spaceBefore ?? 0);
-		if (gap > 0 && slices.length) slices.push({ height: gap, ops: [] });
-		else if (gap > 0) slices.push({ height: block.spaceBefore ?? 0, ops: [] });
+	const close = () => {
+		if (band) slices.push(band.close());
+		band = undefined;
+	};
+	/** Slices beside the floats while they last, then in the column. */
+	const add = (own: readonly Slice[]) => {
+		if (!band) slices.push(...own);
+		else {
+			band.take(own);
+			if (!band.open) close();
+		}
+	};
+	/** Set when a float took the margin above the block after it, so the float sits below it. */
+	let spaced = false;
+	for (const [index, block] of blocks.entries()) {
+		const side = floatOf(block);
+		if (side) {
+			if (!band && !spaced) {
+				const next = blocks.slice(index + 1, index + 64).find((item) => !floatOf(item));
+				const gap = Math.max(after, next?.spaceBefore ?? 0);
+				if (gap > 0) slices.push({ height: gap, ops: [] });
+				after = 0;
+				spaced = true;
+			}
+			const max = context.intrinsic(block).max;
+			let wanted = floatWidth(block, width, band?.room ?? width, max);
+			if (band && !band.fits(wanted)) {
+				close();
+				wanted = floatWidth(block, width, width, max);
+			}
+			band ??= new FloatBand(x, width);
+			const floatWide = Math.min(wanted, band.room);
+			const left = band.xFor(side, floatWide);
+			const laid = layoutBlocks([unfloated(block)], left, floatWide, background, context);
+			band.add(side, floatWide, stackSlices(laid));
+			continue;
+		}
+		if (band && (block.clear || !band.open)) close();
+		const gap = spaced ? 0 : Math.max(after, block.spaceBefore ?? 0);
+		spaced = false;
+		if (gap > 0) add([{ height: gap, ops: [] }]);
 		after = block.spaceAfter ?? 0;
-		if (block.kind === 'paragraph') {
+		if (block.kind === 'paragraph' && band) {
+			const column = band.column;
 			const size = paragraphSize(block, context);
-			const items = paragraphItems(block, size, width - block.indent * 22, context);
-			slices.push(...paragraphSlices(context.flow, block, items, x, width, size, background));
-		} else if (block.kind === 'rule') {
-			const thickness = Math.min(Math.max(block.thickness ?? 0.75, 0.25), 20);
-			slices.push({
-				height: thickness + 6,
-				ops: [{ kind: 'rect', x, y: 3, w: width, h: thickness, color: block.color ?? RULE }],
-			});
-		} else if (block.kind === 'box')
-			slices.push(...layoutBox(block.blocks, block.style, x, width, background, context));
-		else slices.push(...context.table(block, x, width, background, context));
+			const items = paragraphItems(block, size, column.width - block.indent * INDENT, context);
+			const narrow = (lines: number) =>
+				paragraphSlices(context.flow, block, items, x, width, size, background, {
+					lines,
+					...column,
+				});
+			const laid = besideLines(narrow, band.remaining, size * 1.25);
+			band.take(laid.slices.slice(0, laid.beside));
+			if (laid.beside < laid.slices.length || !band.open) close();
+			slices.push(...laid.slices.slice(laid.beside));
+			continue;
+		}
+		const column = band?.column ?? { x, width };
+		add(layoutBlock(block, column.x, column.width, background, context));
 	}
+	close();
 	if (after > 0) slices.push({ height: after, ops: [] });
 	return slices;
+}
+
+/** One block that does not float, in the column from `x` of `width`. */
+function layoutBlock(
+	block: EmailBlock,
+	x: number,
+	width: number,
+	background: string,
+	context: LayoutContext,
+): Slice[] {
+	if (block.kind === 'paragraph') {
+		const size = paragraphSize(block, context);
+		const items = paragraphItems(block, size, width - block.indent * INDENT, context);
+		return paragraphSlices(context.flow, block, items, x, width, size, background);
+	}
+	if (block.kind === 'rule') {
+		const thickness = Math.min(Math.max(block.thickness ?? 0.75, 0.25), 20);
+		return [
+			{
+				height: thickness + 6,
+				ops: [{ kind: 'rect', x, y: 3, w: width, h: thickness, color: block.color ?? RULE }],
+			},
+		];
+	}
+	if (block.kind === 'box')
+		return layoutBox(block.blocks, block.style, x, width, background, context);
+	return context.table(block, x, width, background, context);
 }
 
 /** The outer width of a box with `style` in a column of `available` points. */
@@ -156,11 +230,13 @@ function layoutBox(
 	const [padTop = 0, padRight = 0, padBottom = 0, padLeft = 0] = style.padding ?? [];
 	let [top, right, bottom, leftBorder] = style.borders ?? [];
 	let fill = context.backgrounds ? style.background : undefined;
-	const decorated = Boolean(fill || top || right || bottom || leftBorder);
+	let backdrop = resolveBackdrop(style.backgroundImage, context);
+	const decorated = Boolean(fill || backdrop || top || right || bottom || leftBorder);
 	const framed = decorated && context.frames < MAX_FRAMED_BOXES;
 	if (decorated && !framed) {
 		context.unframed = true;
 		fill = undefined;
+		backdrop = undefined;
 		top = right = bottom = leftBorder = undefined;
 	}
 	const innerX = left + (leftBorder?.width ?? 0) + padLeft;
@@ -175,50 +251,27 @@ function layoutBox(
 	} finally {
 		if (framed) context.frames--;
 	}
-	const frame = (height: number, edgeTop: boolean, edgeBottom: boolean): Op[] => {
-		const ops: Op[] = [];
-		if (fill) ops.push({ kind: 'rect', x: left, y: 0, w: outer, h: height, color: fill });
-		if (leftBorder)
-			ops.push({
-				kind: 'rect',
-				x: left,
-				y: 0,
-				w: leftBorder.width,
-				h: height,
-				color: leftBorder.color,
-			});
-		if (right)
-			ops.push({
-				kind: 'rect',
-				x: left + outer - right.width,
-				y: 0,
-				w: right.width,
-				h: height,
-				color: right.color,
-			});
-		if (edgeTop && top)
-			ops.push({ kind: 'rect', x: left, y: 0, w: outer, h: top.width, color: top.color });
-		if (edgeBottom && bottom)
-			ops.push({
-				kind: 'rect',
-				x: left,
-				y: height - bottom.width,
-				w: outer,
-				h: bottom.width,
-				color: bottom.color,
-			});
-		return ops;
-	};
+	const filled = content.reduce((sum, slice) => sum + slice.height, 0);
+	if (style.height && style.height > filled)
+		content.push({ height: style.height - filled, ops: [] });
+	const frame: Frame = { left, outer, fill, backdrop, borders: [top, right, bottom, leftBorder] };
 	const head = (top?.width ?? 0) + padTop;
 	const foot = (bottom?.width ?? 0) + padBottom;
+	const total = head + content.reduce((sum, slice) => sum + slice.height, 0) + foot;
 	const out: Slice[] = [];
-	if (head > 0) out.push({ height: head, ops: frame(head, true, false) });
-	for (const slice of content)
+	if (head > 0) out.push({ height: head, ops: frameOps(frame, 0, head, total) });
+	let from = head;
+	for (const slice of content) {
 		out.push(
 			framed
-				? { height: slice.height, ops: [...frame(slice.height, false, false), ...slice.ops] }
+				? {
+						height: slice.height,
+						ops: [...frameOps(frame, from, slice.height, total), ...slice.ops],
+					}
 				: slice,
 		);
-	if (foot > 0) out.push({ height: foot, ops: frame(foot, false, true) });
+		from += slice.height;
+	}
+	if (foot > 0) out.push({ height: foot, ops: frameOps(frame, total - foot, foot, total) });
 	return out;
 }

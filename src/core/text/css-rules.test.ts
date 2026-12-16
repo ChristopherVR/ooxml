@@ -53,4 +53,13 @@ describe('parseDeclarations', () => {
 			['font-family', '"a;b", serif'],
 		]);
 	});
+
+	it('keeps a semicolon inside parentheses in the value', () => {
+		expect([
+			...parseDeclarations('background:url(data:image/png;base64,AAAA) no-repeat;color:red'),
+		]).toEqual([
+			['background', 'url(data:image/png;base64,AAAA) no-repeat'],
+			['color', 'red'],
+		]);
+	});
 });

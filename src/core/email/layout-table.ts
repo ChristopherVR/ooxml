@@ -5,6 +5,15 @@
 
 import { layoutBlocks, type LayoutContext } from './layout-blocks';
 import { columnWidths, distribute, grid, span, tableBox, type Table } from './layout-columns';
+import {
+	backdropOp,
+	borderRect,
+	frameOps,
+	resolveBackdrop,
+	type Area,
+	type Borders,
+	type Frame,
+} from './layout-frame';
 import { horizontalFrame } from './layout-intrinsic';
 import { moveOps, stackSlices, type Op, type Slice } from './layout-ops';
 
@@ -29,8 +38,8 @@ export function layoutTable(
 	if (style.maxWidth) outer = Math.min(outer, style.maxWidth);
 	outer = Math.min(Math.max(outer, natural.min), available);
 	const inner = Math.max(outer - frame, layout.columns);
-	const { min, max, fixed } = columnWidths(table, layout, context, inner);
-	const widths = distribute(min, max, fixed, inner);
+	const { min, max, fixed, grow } = columnWidths(table, layout, context, inner);
+	const widths = distribute(min, max, fixed, inner, grow);
 	const free = available - outer;
 	const left =
 		x +
@@ -40,39 +49,12 @@ export function layoutTable(
 	const [top, right, bottom, leftBorder] = style.borders ?? [];
 	const fill = context.backgrounds ? style.background : undefined;
 	const ground = fill ?? background;
-	const tableFrame = (height: number, edgeTop: boolean, edgeBottom: boolean): Op[] => {
-		const ops: Op[] = [];
-		if (fill) ops.push({ kind: 'rect', x: left, y: 0, w: outer, h: height, color: fill });
-		if (leftBorder)
-			ops.push({
-				kind: 'rect',
-				x: left,
-				y: 0,
-				w: leftBorder.width,
-				h: height,
-				color: leftBorder.color,
-			});
-		if (right)
-			ops.push({
-				kind: 'rect',
-				x: left + outer - right.width,
-				y: 0,
-				w: right.width,
-				h: height,
-				color: right.color,
-			});
-		if (edgeTop && top)
-			ops.push({ kind: 'rect', x: left, y: 0, w: outer, h: top.width, color: top.color });
-		if (edgeBottom && bottom)
-			ops.push({
-				kind: 'rect',
-				x: left,
-				y: height - bottom.width,
-				w: outer,
-				h: bottom.width,
-				color: bottom.color,
-			});
-		return ops;
+	const paint: Frame = {
+		left,
+		outer,
+		fill,
+		backdrop: resolveBackdrop(style.backgroundImage, context),
+		borders: [top, right, bottom, leftBorder],
 	};
 	const columnX: number[] = [];
 	let at = left + (leftBorder?.width ?? 0) + padLeft + spacing;
@@ -82,7 +64,6 @@ export function layoutTable(
 	}
 	const slices: Slice[] = [];
 	const head = (top?.width ?? 0) + padTop;
-	if (head > 0) slices.push({ height: head, ops: tableFrame(head, true, false) });
 	const measured = table.rows.map((row, index) => {
 		const rowFill = context.backgrounds ? row.background : undefined;
 		const cells = layout.rows[index]!.map(({ cell, column, rowSpan }) => {
@@ -96,6 +77,7 @@ export function layoutTable(
 			const inset = (edge: number) =>
 				table.collapse ? (borders[edge]?.width ?? 0) / 2 : (borders[edge]?.width ?? 0);
 			const cellFill = context.backgrounds ? cell.style.background : undefined;
+			const cellBackdrop = resolveBackdrop(cell.style.backgroundImage, context);
 			const contentX = cellX + inset(3) + cLeft;
 			const contentWidth = Math.max(cellWidth - inset(1) - inset(3) - cLeft - cRight, 2);
 			const content = stackSlices(
@@ -113,6 +95,7 @@ export function layoutTable(
 				content,
 				height,
 				cellFill,
+				cellBackdrop,
 				offset: inset(0) + cTop,
 				extra: inset(2) + cBottom,
 			};
@@ -135,12 +118,15 @@ export function layoutTable(
 	}
 	const starts = [0];
 	for (const row of measured) starts.push(starts.at(-1)! + row.height + spacing);
+	const foot = spacing + (bottom?.width ?? 0) + padBottom;
+	const total = head + starts.at(-1)! + foot;
+	if (head > 0) slices.push({ height: head, ops: frameOps(paint, 0, head, total) });
 	for (let first = 0; first < measured.length;) {
 		let end = first + 1;
 		for (let r = first; r < end; r++)
 			for (const cell of measured[r]!.cells) end = Math.max(end, r + cell.rowSpan);
 		const height = starts[end]! - starts[first]!;
-		const ops: Op[] = tableFrame(height, false, false);
+		const ops: Op[] = frameOps(paint, head + starts[first]!, height, total);
 		// Paint all row backgrounds before any spanning foreground.
 		for (let r = first; r < end; r++) {
 			const { rowFill, height: h } = measured[r]!;
@@ -156,60 +142,47 @@ export function layoutTable(
 		}
 		for (let r = first; r < end; r++) {
 			const y = starts[r]! - starts[first]! + spacing;
-			for (const { cell, cellX, cellWidth, content, cellFill, offset, extra, rowSpan } of measured[
-				r
-			]!.cells) {
-				const rowHeight = starts[r + rowSpan]! - starts[r]! - spacing;
-				if (cellFill)
-					ops.push({ kind: 'rect', x: cellX, y, w: cellWidth, h: rowHeight, color: cellFill });
+			for (const item of measured[r]!.cells) {
+				const { cell, cellX, cellWidth, content, cellFill, cellBackdrop, offset, extra } = item;
+				const rowHeight = starts[r + item.rowSpan]! - starts[r]! - spacing;
+				const area = { x: cellX, y, w: cellWidth, h: rowHeight };
+				if (cellFill) ops.push({ kind: 'rect', ...area, color: cellFill });
+				const picture = cellBackdrop && backdropOp(cellBackdrop, area, 0, height);
+				if (picture) ops.push(picture);
 				const room = rowHeight - offset - extra - content.height;
 				const shift = cell.valign === 'top' ? 0 : cell.valign === 'bottom' ? room : room / 2;
 				ops.push(...moveOps(content.ops, 0, y + offset + Math.max(0, shift)));
-				const [bTop, bRight, bBottom, bLeft] = cell.style.borders ?? [];
-				const half = (border: { width: number } | undefined) =>
-					table.collapse && border ? border.width / 2 : 0;
-				if (bTop)
-					ops.push({
-						kind: 'rect',
-						x: cellX - half(bLeft),
-						y: y - half(bTop),
-						w: cellWidth + half(bLeft) + half(bRight),
-						h: bTop.width,
-						color: bTop.color,
-					});
-				if (bBottom)
-					ops.push({
-						kind: 'rect',
-						x: cellX - half(bLeft),
-						y: y + rowHeight - bBottom.width + half(bBottom),
-						w: cellWidth + half(bLeft) + half(bRight),
-						h: bBottom.width,
-						color: bBottom.color,
-					});
-				if (bLeft)
-					ops.push({
-						kind: 'rect',
-						x: cellX - half(bLeft),
-						y,
-						w: bLeft.width,
-						h: rowHeight,
-						color: bLeft.color,
-					});
-				if (bRight)
-					ops.push({
-						kind: 'rect',
-						x: cellX + cellWidth - bRight.width + half(bRight),
-						y,
-						w: bRight.width,
-						h: rowHeight,
-						color: bRight.color,
-					});
+				ops.push(...cellBorders(cell.style.borders, area, table.collapse));
 			}
 		}
 		slices.push({ height, ops });
 		first = end;
 	}
-	const foot = spacing + (bottom?.width ?? 0) + padBottom;
-	if (foot > 0) slices.push({ height: foot, ops: tableFrame(foot, false, true) });
+	if (foot > 0) slices.push({ height: foot, ops: frameOps(paint, total - foot, foot, total) });
 	return slices;
+}
+
+/** A cell's borders over `area`; collapsed borders are centred on the cell's edges. */
+function cellBorders(borders: Borders | undefined, area: Area, collapse: boolean): Op[] {
+	const [bTop, bRight, bBottom, bLeft] = borders ?? [];
+	const half = (border: { width: number } | undefined) =>
+		collapse && border ? border.width / 2 : 0;
+	const { x, y, w, h } = area;
+	const across = { x: x - half(bLeft), w: w + half(bLeft) + half(bRight) };
+	const ops: Op[] = [];
+	if (bTop) ops.push(borderRect(bTop, { ...across, y: y - half(bTop), h: bTop.width }, false));
+	if (bBottom)
+		ops.push(
+			borderRect(
+				bBottom,
+				{ ...across, y: y + h - bBottom.width + half(bBottom), h: bBottom.width },
+				false,
+			),
+		);
+	if (bLeft) ops.push(borderRect(bLeft, { x: x - half(bLeft), y, w: bLeft.width, h }, true));
+	if (bRight)
+		ops.push(
+			borderRect(bRight, { x: x + w - bRight.width + half(bRight), y, w: bRight.width, h }, true),
+		);
+	return ops;
 }

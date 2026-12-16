@@ -12,10 +12,43 @@ export interface Run extends EmailTextStyle {
 	size: number;
 }
 
+/** How a border rectangle is drawn when it is not solid: along its length, vertical or not. */
+export interface BorderPaint {
+	style: 'dashed' | 'dotted' | 'double';
+	vertical: boolean;
+}
+
+/** Where one tile of a background picture sits, in the slice's space. */
+export interface Tile {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+
 export type Op =
 	/** `y` is the baseline; `top` and `bottom` bound the line box. `color` is `RRGGBB`. */
 	| { kind: 'text'; x: number; y: number; top: number; bottom: number; run: Run; color: string }
-	| { kind: 'rect'; x: number; y: number; w: number; h: number; color: string }
+	| {
+			kind: 'rect';
+			x: number;
+			y: number;
+			w: number;
+			h: number;
+			color: string;
+			border?: BorderPaint;
+	  }
+	/** A background picture clipped to the rectangle, drawn once or tiled from `tile`. */
+	| {
+			kind: 'backdrop';
+			x: number;
+			y: number;
+			w: number;
+			h: number;
+			resource: PdfImageResource;
+			tile: Tile;
+			repeat: boolean;
+	  }
 	| { kind: 'image'; x: number; y: number; w: number; h: number; resource: PdfImageResource }
 	| { kind: 'link'; x: number; y: number; w: number; h: number; uri: string };
 
@@ -34,7 +67,9 @@ function atom(op: Op): [number, number] | undefined {
 const shift = (op: Op, dy: number): Op =>
 	op.kind === 'text'
 		? { ...op, y: op.y + dy, top: op.top + dy, bottom: op.bottom + dy }
-		: { ...op, y: op.y + dy };
+		: op.kind === 'backdrop'
+			? { ...op, y: op.y + dy, tile: { ...op.tile, y: op.tile.y + dy } }
+			: { ...op, y: op.y + dy };
 
 /**
  * Cut `slice` at or above `room`: no line or picture is split unless one alone is taller than
@@ -57,11 +92,12 @@ export function cutSlice(slice: Slice, room: number): [Slice, Slice] {
 	const first: Op[] = [];
 	const rest: Op[] = [];
 	for (const op of slice.ops) {
-		if (op.kind === 'rect') {
+		if (op.kind === 'rect' || op.kind === 'backdrop') {
 			if (op.y < cut) first.push({ ...op, h: Math.min(op.h, cut - op.y) });
 			if (op.y + op.h > cut) {
 				const y = Math.max(op.y, cut);
-				rest.push({ ...op, y: y - cut, h: op.y + op.h - y });
+				const moved = shift(op, -cut);
+				rest.push({ ...moved, y: y - cut, h: op.y + op.h - y } as Op);
 			}
 			continue;
 		}
@@ -91,6 +127,7 @@ export function moveOps(ops: readonly Op[], dx: number, dy: number): Op[] {
 	return ops.map((op) => {
 		const moved = dy ? shift(op, dy) : { ...op };
 		moved.x += dx;
+		if (moved.kind === 'backdrop' && dx) moved.tile = { ...moved.tile, x: moved.tile.x + dx };
 		return moved;
 	});
 }

@@ -45,6 +45,7 @@ export function columnWidths(
 	const min = new Array<number>(columns).fill(0);
 	const max = new Array<number>(columns).fill(0);
 	const fixed = new Array<number | undefined>(columns).fill(undefined);
+	const grow = new Array<number>(columns).fill(0);
 	const spanned: { cell: EmailTableCell; column: number; widths: Intrinsic }[] = [];
 	for (const row of layout.rows)
 		for (const { cell, column } of row) {
@@ -65,6 +66,7 @@ export function columnWidths(
 				spanned.push({ cell, column, widths });
 				continue;
 			}
+			grow[column] = Math.max(grow[column]!, cell.grow ?? 0);
 			min[column] = Math.max(min[column]!, widths.min);
 			max[column] = Math.max(max[column]!, widths.max);
 			if (fixedWidth !== undefined) fixed[column] = Math.max(fixed[column] ?? 0, fixedWidth);
@@ -83,7 +85,7 @@ export function columnWidths(
 			if (widths.max > haveMax) max[at] = max[at]! + (widths.max - haveMax) / count;
 		}
 	}
-	return { min, max: max.map((value, at) => Math.max(value, min[at]!)), fixed };
+	return { min, max: max.map((value, at) => Math.max(value, min[at]!)), fixed, grow };
 }
 
 /** The min and max outer widths of a table, without its margins. */
@@ -108,12 +110,13 @@ export function tableIntrinsic(table: Table, context: LayoutContext): Intrinsic 
 	return { min: box.min + margins, max: box.max + margins };
 }
 
-/** Share `inner` points among the columns. */
+/** Share `inner` points among the columns; what is left goes to growing columns when any grow. */
 export function distribute(
 	min: number[],
 	max: number[],
 	fixed: (number | undefined)[],
 	inner: number,
+	grow: readonly number[] = [],
 ): number[] {
 	const widths = min.map((value, at) => Math.max(value, fixed[at] ?? 0));
 	let free = inner - widths.reduce((sum, value) => sum + value, 0);
@@ -128,6 +131,11 @@ export function distribute(
 		const share = Math.min(1, free / wanted);
 		want.forEach((value, at) => (widths[at] = widths[at]! + value * share));
 		free -= Math.min(free, wanted);
+	}
+	const growth = grow.reduce((sum, value) => sum + value, 0);
+	if (free > 0.01 && growth > 0) {
+		widths.forEach((value, at) => (widths[at] = value + (free * (grow[at] ?? 0)) / growth));
+		return widths;
 	}
 	if (free > 0.01) {
 		const growable = auto.some(Boolean) ? auto : widths.map(() => true);

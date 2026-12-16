@@ -3,9 +3,11 @@
 // are in points unless a field says otherwise.
 
 import type { Sides, TextAlign } from './computed-style';
+import type { EmailBackgroundImage } from './css-background';
 import type { CssWidth, EmailBorder } from './css-values';
 
 export type { CssWidth, EmailBorder } from './css-values';
+export type { EmailBackgroundImage } from './css-background';
 export type { Sides, TextAlign } from './computed-style';
 
 export interface EmailTextStyle {
@@ -38,20 +40,28 @@ export type EmailInline =
 export interface EmailBoxStyle {
 	/** `RRGGBB`. */
 	background?: string;
+	/** A `cid:` or `data:` picture painted over the background colour. */
+	backgroundImage?: EmailBackgroundImage;
 	borders?: Sides<EmailBorder | undefined>;
 	padding?: Sides<number>;
 	marginLeft?: number;
 	marginRight?: number;
 	width?: CssWidth;
 	maxWidth?: number;
+	/** The least height of the content, in points (CSS `height`; content never overflows). */
+	height?: number;
 	/** Where a box narrower than its container sits. */
 	align?: 'left' | 'center' | 'right';
+	/** A floated box or table: the content after it flows beside it. */
+	float?: 'left' | 'right';
 }
 
-/** Vertical margins, collapsed with the neighbouring block's. */
+/** Vertical margins, collapsed with the neighbouring block's, and `clear`. */
 export interface EmailBlockSpacing {
 	spaceBefore?: number;
 	spaceAfter?: number;
+	/** The block starts below the floats before it (CSS `clear`, `<br clear>`). */
+	clear?: boolean;
 }
 
 export interface EmailParagraph extends EmailBlockSpacing {
@@ -77,6 +87,8 @@ export interface EmailTableCell {
 	valign: 'top' | 'middle' | 'bottom';
 	/** The minimum height, in points. */
 	height?: number;
+	/** A flex item's `flex-grow`: the room left in the row goes to growing cells in proportion. */
+	grow?: number;
 }
 
 export interface EmailTableRow {

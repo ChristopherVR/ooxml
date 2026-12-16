@@ -3,6 +3,13 @@
 // borders, padding, margins, width, vertical alignment).
 
 import {
+	cssBackgroundParts,
+	cssBackgroundPosition,
+	cssBackgroundRepeat,
+	cssBackgroundSize,
+	type BackgroundParts,
+} from './css-background';
+import {
 	boxSides,
 	cssBackground,
 	cssBorderParts,
@@ -11,6 +18,7 @@ import {
 	cssFontSize,
 	cssLength,
 	cssTokens,
+	cssUrl,
 	cssWidth,
 	resolvedBorder,
 	type BorderParts,
@@ -49,6 +57,9 @@ export interface BoxState {
 	background?: string;
 	/** A background picture was named (never fetched). */
 	backgroundImage: boolean;
+	/** The URL of the background picture, with how it is repeated, placed and sized. */
+	backgroundUrl?: string;
+	backgroundParts: BackgroundParts;
 	borders: Sides<EmailBorder | undefined>;
 	padding: Sides<number>;
 	margin: Sides<number | 'auto'>;
@@ -57,6 +68,8 @@ export interface BoxState {
 	height?: number;
 	valign?: 'top' | 'middle' | 'bottom';
 	collapse: boolean;
+	float?: 'left' | 'right';
+	clear?: boolean;
 }
 
 const EDGES = ['top', 'right', 'bottom', 'left'] as const;
@@ -88,6 +101,7 @@ export function computeStyle(
 	const box: BoxState = {
 		hidden: false,
 		backgroundImage: false,
+		backgroundParts: {},
 		borders: [undefined, undefined, undefined, undefined],
 		padding: [0, 0, 0, 0],
 		margin: [0, 0, 0, 0],
@@ -154,14 +168,41 @@ export function computeStyle(
 			case 'background':
 			case 'background-color': {
 				const background = cssBackground(value);
-				if (background.image) box.backgroundImage = true;
+				if (name === 'background') {
+					// The shorthand resets every part it does not name.
+					box.backgroundImage = background.image;
+					if (background.url) box.backgroundUrl = background.url;
+					else delete box.backgroundUrl;
+					box.backgroundParts = background.image
+						? cssBackgroundParts(cssUrl(value).rest, size)
+						: {};
+				} else if (background.image) box.backgroundImage = true;
 				if (background.color) box.background = background.color;
 				else if (/^(none|transparent)$/.test(lower) || name === 'background') delete box.background;
 				break;
 			}
-			case 'background-image':
-				if (/url\s*\(/i.test(value)) box.backgroundImage = true;
+			case 'background-image': {
+				const { url } = cssUrl(value);
+				box.backgroundImage = url !== undefined;
+				if (url) box.backgroundUrl = url;
+				else delete box.backgroundUrl;
 				break;
+			}
+			case 'background-repeat': {
+				const repeat = cssBackgroundRepeat(value);
+				if (repeat) box.backgroundParts.repeat = repeat;
+				break;
+			}
+			case 'background-size': {
+				const backgroundSize = cssBackgroundSize(value, size);
+				if (backgroundSize) box.backgroundParts.size = backgroundSize;
+				break;
+			}
+			case 'background-position': {
+				const position = cssBackgroundPosition(value, size);
+				if (position) box.backgroundParts.position = position;
+				break;
+			}
 			case 'border':
 				setBorder([0, 1, 2, 3], cssBorderParts(value, size), true);
 				break;
@@ -173,6 +214,13 @@ export function computeStyle(
 					sides.forEach((side, edge) => setBorder([edge], cssBorderParts(side, size), false));
 				break;
 			}
+			case 'float':
+				if (lower === 'left' || lower === 'right') box.float = lower;
+				else delete box.float;
+				break;
+			case 'clear':
+				box.clear = /^(left|right|both|all)$/.test(lower);
+				break;
 			case 'border-collapse':
 				box.collapse = lower === 'collapse';
 				break;

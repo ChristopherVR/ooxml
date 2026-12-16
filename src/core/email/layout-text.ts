@@ -30,10 +30,15 @@ interface Placed {
 	width: number;
 }
 
-/** Break `items` into lines no wider than `width`. */
-export function breakItems(flow: TextMeasure, items: readonly Item[], width: number): Placed[][] {
+/** Break `items` into lines no wider than `width`, or `width(line)` for each line. */
+export function breakItems(
+	flow: TextMeasure,
+	items: readonly Item[],
+	widthOf: number | ((line: number) => number),
+): Placed[][] {
 	const lines: Placed[][] = [[]];
 	let used = 0;
+	let width = typeof widthOf === 'number' ? widthOf : widthOf(0);
 	const line = () => lines[lines.length - 1]!;
 	const push = (item: Item, itemWidth: number) => {
 		const last = line().at(-1);
@@ -50,6 +55,7 @@ export function breakItems(flow: TextMeasure, items: readonly Item[], width: num
 		trimEnd(flow, line());
 		lines.push([]);
 		used = 0;
+		if (typeof widthOf !== 'number') width = widthOf(lines.length - 1);
 	};
 	for (const item of items) {
 		if (item.kind === 'atom') {
@@ -198,6 +204,13 @@ export function lineSlice(
 export const lineWidth = (line: readonly Placed[]) =>
 	line.reduce((sum, { width }) => sum + width, 0);
 
+/** The first `lines` lines of a paragraph in a narrower column, beside a float. */
+export interface NarrowLines {
+	lines: number;
+	x: number;
+	width: number;
+}
+
 /** A paragraph's lines, as slices, in the column from `x` of `width`. */
 export function paragraphSlices(
 	flow: TextMeasure,
@@ -207,19 +220,24 @@ export function paragraphSlices(
 	width: number,
 	size: number,
 	background: string,
+	narrow?: NarrowLines,
 ): Slice[] {
 	const indent = paragraph.indent * INDENT;
-	const available = Math.max(width - indent, size * 2);
-	const lines = items.length ? breakItems(flow, items, available) : [[]];
+	const columnOf = (line: number) =>
+		narrow && line < narrow.lines ? { x: narrow.x, width: narrow.width } : { x, width };
+	const availableOf = (line: number) => Math.max(columnOf(line).width - indent, size * 2);
+	const lines = items.length
+		? breakItems(flow, items, narrow ? availableOf : availableOf(0))
+		: [[]];
 	// A line break at the end of a paragraph adds no line, as in a browser.
 	if (lines.length > 1 && !lines.at(-1)!.length) lines.pop();
 	const marker: Run | undefined = paragraph.marker ? { text: paragraph.marker, size } : undefined;
 	return lines.map((line, index) => {
-		const free = available - lineWidth(line);
+		const free = availableOf(index) - lineWidth(line);
 		const offset = paragraph.align === 'center' ? free / 2 : paragraph.align === 'right' ? free : 0;
 		return lineSlice(
 			line,
-			x + indent + Math.max(0, offset),
+			columnOf(index).x + indent + Math.max(0, offset),
 			size,
 			background,
 			index ? undefined : marker,

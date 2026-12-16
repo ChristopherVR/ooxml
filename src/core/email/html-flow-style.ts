@@ -2,6 +2,7 @@
 // a text run and the vertical margins of a block.
 
 import type { BoxState, TextState } from './computed-style';
+import type { EmailBackgroundImage } from './css-background';
 import type { EmailBlockSpacing, EmailBoxStyle, EmailTextStyle } from './html-blocks';
 import type { EmailStyleSheet } from './html-style';
 
@@ -22,6 +23,8 @@ const round = (value: number) => Math.round(value * 100) / 100;
 export function boxStyle(box: BoxState, text: TextState): EmailBoxStyle | undefined {
 	const style: EmailBoxStyle = {};
 	if (box.background) style.background = box.background;
+	const image = backgroundImage(box);
+	if (image) style.backgroundImage = image;
 	if (box.borders.some(Boolean)) style.borders = box.borders;
 	if (box.padding.some((side) => side > 0))
 		style.padding = box.padding.map((side) => round(Math.min(side, 500))) as typeof box.padding;
@@ -30,9 +33,26 @@ export function boxStyle(box: BoxState, text: TextState): EmailBoxStyle | undefi
 	if (typeof right === 'number' && right > 0) style.marginRight = round(Math.min(right, 500));
 	if (box.width) style.width = box.width;
 	if (box.maxWidth) style.maxWidth = box.maxWidth;
+	if (box.height) style.height = round(box.height);
 	if (left === 'auto') style.align = right === 'auto' ? 'center' : 'right';
 	else if (text.align === 'center' && (box.width || box.maxWidth)) style.align = 'center';
 	return Object.keys(style).length ? style : undefined;
+}
+
+/** Whether `url` names a picture the printer may draw: an attachment or inline data, never the web. */
+export const localPicture = (url: string) => /^(?:cid|data):/i.test(url.trim());
+
+/** The background picture of a box when it is an attachment or inline data. */
+export function backgroundImage(box: BoxState): EmailBackgroundImage | undefined {
+	const src = box.backgroundUrl;
+	if (!box.backgroundImage || !src || !localPicture(src)) return undefined;
+	const { repeat, size, position } = box.backgroundParts;
+	return {
+		src: src.trim(),
+		repeat: repeat ?? 'repeat',
+		...(size && { size }),
+		...(position && { position }),
+	};
 }
 
 /** The style of a text run, sizes against the body size `base`. */

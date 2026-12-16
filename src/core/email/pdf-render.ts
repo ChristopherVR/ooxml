@@ -5,9 +5,9 @@
 import { DEFAULT_LABELS, formatAddress, headerFields } from './header-fields';
 import { emailHtmlBlocks, emailTextBlocks, type EmailBlock } from './html-flow';
 import { layoutBlocks, MAX_FRAMED_BOXES, type LayoutContext } from './layout-blocks';
-import { requiredWidth } from './layout-intrinsic';
+import { intrinsic, requiredWidth } from './layout-intrinsic';
 import { lineSlice, breakItems } from './layout-text';
-import { layoutTable } from './layout-table';
+import { layoutTable, tableIntrinsic } from './layout-table';
 import type { EmailMessage } from './model';
 import type { EmailPdfOptions, EmailPdfReport, EmailPdfResult } from './pdf-export';
 import { PdfFlow, type PdfWriter } from './pdf-flow';
@@ -79,6 +79,7 @@ export function renderEmailPdf(
 		frames: 0,
 		unframed: false,
 		table: layoutTable,
+		intrinsic: (block) => intrinsic([block], context, (table) => tableIntrinsic(table, context)),
 	};
 	for (const slice of layoutBlocks(blocks, 0, flow.contentWidth / scale, 'FFFFFF', context))
 		flow.place(slice, scale);
