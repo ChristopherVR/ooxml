@@ -56,3 +56,7 @@
 	background: var(--word);
 	color: var(--dve-primary-foreground, var(--office-accent-foreground, #fff));
 }
+.dve-dialog-actions button:disabled {
+	opacity: 0.55;
+	cursor: default;
+}

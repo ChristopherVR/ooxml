@@ -52,3 +52,27 @@
 .dve-mailings-content [hidden] {
 	display: none;
 }
+.dve-label-details {
+	display: grid;
+	grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+	gap: 12px;
+	align-items: start;
+}
+.dve-label-values {
+	display: grid;
+	gap: 6px;
+}
+.dve-label-preview svg {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	color: var(--ink);
+}
+.dve-label-issue {
+	color: var(--office-danger, #a4262c);
+}
+@media (max-width: 560px) {
+	.dve-label-details {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

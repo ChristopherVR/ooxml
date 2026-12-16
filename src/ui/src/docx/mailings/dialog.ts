@@ -18,8 +18,10 @@ export function createMailingsDialog(
 	host: ShadowRoot,
 	title: LocalizationKey,
 	locale: EditorLocale,
+	/** A heading already in the display language, in place of `title`. */
+	heading?: string,
 ): MailingsDialog {
-	const element = createDialogShell(translate(locale, title), 'dve-mailings-dialog');
+	const element = createDialogShell(heading ?? translate(locale, title), 'dve-mailings-dialog');
 	element.setAttribute('close-label', translate(locale, 'Close'));
 	const style = document.createElement('style');
 	style.textContent = css;

@@ -1,8 +1,10 @@
 import type { EditorLocale } from '../localization';
 import { extendedMailingsTranslations } from './extended-strings';
+import { labelDetailsTranslations } from './label-strings';
 
 const translations = {
 	...extendedMailingsTranslations,
+	...labelDetailsTranslations,
 	Letters: { de: 'Briefe', es: 'Cartas', fr: 'Lettres', 'zh-CN': '信函' },
 	Directory: { de: 'Verzeichnis', es: 'Directorio', fr: 'Répertoire', 'zh-CN': '目录' },
 	'Normal Word Document': {

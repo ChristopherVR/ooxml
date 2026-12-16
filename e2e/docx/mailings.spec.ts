@@ -182,6 +182,44 @@ test('creates labels, propagates NEXT and opens the finished label document', as
 	await expect(editor.locator('.ProseMirror td').nth(2)).toContainText('Bea Brown');
 });
 
+test('makes a custom label with New Label and starts a merge template from it', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1600, height: 900 });
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	const editor = page.locator('docx-editor');
+	const ribbon = editor.locator('office-ui-ribbon');
+	const command = (name: string) => ribbon.getByRole('button', { name, exact: true });
+	const labels = editor.locator('.dve-mailings-dialog').first();
+	const details = editor.locator('.dve-mailings-dialog').nth(1);
+	await ribbon.getByRole('tab', { name: 'Mailings' }).click();
+	await command('Start Mail Merge').click();
+	await labels.getByRole('combobox', { name: 'Start Mail Merge' }).selectOption('mailingLabels');
+	await labels.getByRole('button', { name: 'OK', exact: true }).click();
+	await labels.getByRole('button', { name: 'New Label...' }).click();
+	await expect(details.getByRole('img', { name: /Label preview/ })).toBeVisible();
+	const ok = details.getByRole('button', { name: 'OK', exact: true });
+	await details.getByRole('textbox', { name: 'Label name' }).fill('Jar tags');
+	await details.getByRole('spinbutton', { name: 'Number across' }).fill('4');
+	await expect(details.getByRole('alert')).toContainText('larger than the label page size');
+	await expect(ok).toBeDisabled();
+	await details.getByRole('spinbutton', { name: 'Number across' }).fill('2');
+	await details.getByRole('spinbutton', { name: 'Number down' }).fill('4');
+	await expect(ok).toBeEnabled();
+	await ok.click();
+	await expect(details).toHaveCount(0);
+	await expect(labels.getByRole('combobox', { name: 'Label vendor' })).toHaveValue('Custom');
+	await expect(labels.getByRole('listbox', { name: 'Product number' })).toHaveValue('Jar tags');
+	await labels.getByRole('button', { name: 'Create merge template' }).click();
+	await expect(editor.locator('.ProseMirror table tr')).toHaveCount(4);
+	await expect(editor.locator('.ProseMirror table tr').first().locator('td')).toHaveCount(3);
+	// Custom labels stay on this device for the next document.
+	expect(
+		await page.evaluate(() => JSON.parse(localStorage.getItem('ooxml.docx.customLabels') ?? '[]')),
+	).toEqual([expect.objectContaining({ product: 'Jar tags', columns: 2, rows: 4 })]);
+});
+
 test('adds a Word envelope from the keyboard', async ({ page }) => {
 	await page.setViewportSize({ width: 1600, height: 900 });
 	await page.goto('/?framework=vanilla');

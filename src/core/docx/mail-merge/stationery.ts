@@ -7,3 +7,14 @@ export {
 	searchLabels,
 	type LabelSpec,
 } from './label-catalogue';
+export {
+	CUSTOM_LABEL_VENDOR,
+	customLabelSpec,
+	LABEL_LIMITS,
+	labelDimensionIssue,
+	labelDimensions,
+	labelPageSizes,
+	parseCustomLabels,
+	type LabelDimensionIssue,
+	type LabelDimensions,
+} from './label-custom';

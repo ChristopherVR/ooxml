@@ -1,21 +1,8 @@
-import {
-	loadMailMergeStationery,
-	type EnvelopeOptions,
-	type LabelOptions,
-} from 'ooxml-core/docx/mail-merge';
+import { loadMailMergeStationery, type EnvelopeOptions } from 'ooxml-core/docx/mail-merge';
 import { saveDocx, type DocumentModel } from 'ooxml-core/docx';
 import { Selection } from 'prosemirror-state';
 import { closeHistory } from 'prosemirror-history';
-import {
-	checkbox,
-	dialogButton,
-	fieldset,
-	labelled,
-	numberInput,
-	row,
-	selectOf,
-	textInput,
-} from '../dialog-fields';
+import { checkbox, fieldset, labelled, numberInput, row, selectOf } from '../dialog-fields';
 import type { EditorCore } from '../editor-core';
 import { openMergedDocument } from '../file-commands';
 import type { EditorLocale } from '../localization';
@@ -128,118 +115,6 @@ export function envelopeDialog(
 			'input',
 			() => (ok.disabled = controls.some((item) => !item.checkValidity())),
 		);
-}
-
-type LabelSpec = StationeryEngine['labelCatalogue'][number];
-
-/** "2.63 in × 1 in" on a Letter sheet, "63.5 mm × 38.1 mm" on a metric one. */
-export function labelSize(spec: LabelSpec): string {
-	const inches = spec.pageWidth === 12_240;
-	const value = (twips: number) =>
-		inches
-			? `${Math.round((twips / 1440) * 100) / 100} in`
-			: `${Math.round((twips / 1440) * 254) / 10} mm`;
-	return `${value(spec.width)} × ${value(spec.height)}`;
-}
-
-export function labelsDialog(
-	dialog: MailingsDialog,
-	engine: Pick<StationeryEngine, 'labelVendors' | 'searchLabels'>,
-	merge: boolean,
-	apply: (options: LabelOptions) => void,
-): void {
-	const { t } = dialog;
-	const vendor = selectOf(engine.labelVendors.map((value) => [value, value]));
-	const search = textInput();
-	search.maxLength = 32;
-	search.type = 'search';
-	const product = selectOf([]);
-	product.size = 6;
-	const text = textarea();
-	const mode = selectOf([
-		['page', t('Full page of the same label')],
-		['single', t('Single label')],
-	]);
-	const sheetRow = numberInput(1, 10, 1);
-	const column = numberInput(1, 3, 1);
-	const location = row(labelled(t('Label row'), sheetRow), labelled(t('Label column'), column));
-	let listed: LabelSpec[] = [];
-	const selected = () =>
-		listed.find((option) => option.product === product.value && option.vendor === vendor.value);
-	const output = dialogButton(t(merge ? 'Create merge template' : 'New Document'), true);
-	const valid = () =>
-		Boolean(selected()) &&
-		(merge ||
-			location.hidden ||
-			(sheetRow.checkValidity() &&
-				column.checkValidity() &&
-				sheetRow.value !== '' &&
-				column.value !== ''));
-	const position = () => {
-		const spec = selected();
-		if (spec) {
-			sheetRow.max = String(spec.rows);
-			column.max = String(spec.columns);
-			sheetRow.value = column.value = '1';
-		}
-		output.disabled = !valid();
-	};
-	const products = () => {
-		listed = engine.searchLabels(search.value, vendor.value);
-		product.replaceChildren(
-			...listed.map(
-				(spec) =>
-					new Option(
-						`${spec.product} (${spec.columns} × ${spec.rows}, ${labelSize(spec)})`,
-						spec.product,
-					),
-			),
-		);
-		if (!listed.length) {
-			const none = new Option(t('No matching products'), '');
-			none.disabled = true;
-			product.append(none);
-		} else product.selectedIndex = 0;
-		position();
-	};
-	vendor.addEventListener('change', products);
-	search.addEventListener('input', products);
-	product.addEventListener('change', position);
-	dialog.content.append(
-		labelled(t('Label vendor'), vendor),
-		labelled(t('Find a product number'), search),
-		labelled(t('Product number'), product),
-	);
-	if (!merge) {
-		location.hidden = true;
-		dialog.content.append(
-			labelled(t('Label text'), text),
-			labelled(t('Label output'), mode),
-			location,
-		);
-	}
-	products();
-	mode.addEventListener('change', () => {
-		location.hidden = mode.value !== 'single';
-		output.disabled = !valid();
-	});
-	for (const input of [sheetRow, column])
-		input.addEventListener('input', () => (output.disabled = !valid()));
-	output.addEventListener('click', () => {
-		const spec = selected();
-		if (!spec || !valid()) return;
-		dialog.close();
-		apply({
-			product: spec.product,
-			vendor: spec.vendor,
-			...(!merge && { text: text.value }),
-			...(!merge &&
-				mode.value === 'single' && {
-					single: { row: sheetRow.valueAsNumber, column: column.valueAsNumber },
-				}),
-		});
-	});
-	dialog.actions(output);
 }
 
 export function applyDocument(

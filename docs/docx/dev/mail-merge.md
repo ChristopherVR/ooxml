@@ -185,6 +185,17 @@ the stationery code, on demand. `createLabels({ product: 'custom', spec })` take
 layout, including labels with a vertical gap, which get spacer rows as in Word. Label Options
 searches by product number, alias or description within the selected vendor.
 
+New Label and Details open Label Details, Word's form for a sheet: the label name, top and side
+margins, vertical and horizontal pitch (a label plus the gap after it), label height and width,
+number across and down and the page size, with a preview of the sheet's top left corner. Details
+shows a catalogue product read-only and edits a custom one. The same checks are available
+headless: `labelDimensionIssue(dimensions)` returns why Word would refuse the values (`fit` when
+the margins, labels and counts make a sheet larger than the page, `pitch` when a pitch is smaller
+than the label, `across` and `down` outside 1 to 15 and 1 to 50), `customLabelSpec(dimensions)`
+builds the `LabelSpec` that `createLabels` takes, and `labelDimensions(spec)` reads one back.
+The editor lists custom labels under their own vendor and keeps them in localStorage
+(`ooxml.docx.customLabels`, validated by `parseCustomLabels` when read).
+
 Use Envelopes to add an opening envelope section to an existing document. The section records
 the page size, address positions, and optional first-page printer tray. The print driver resolves
 the tray number and physical feed settings. Labels opens a separate document using the selected

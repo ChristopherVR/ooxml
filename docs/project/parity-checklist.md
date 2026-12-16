@@ -3161,8 +3161,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Online Labels, Avery A4, Avery Zweckform, HERMA) with their inkjet variants as aliases,
       loaded on demand (`docx/mail-merge/label-catalogue.ts`), and the engine takes any custom
       layout, vertical gaps included (2026-11-27).
-- [ ] **P2** Labels: Word's catalogue lists far more vendors and products, and Label Options has
-      no New Label (custom dimensions) or Details preview yet.
+- [x] **P2** Labels: Label Options has New Label and Details (Word's Label Details: name, top and
+      side margins, vertical and horizontal pitch, label height and width, number across and down,
+      page size with Letter, Legal, A4, A5 or a custom size, and a preview of the sheet's top left
+      corner). Dimensions are checked as Word does (whole numbers across 1 to 15 and down 1 to 50,
+      pitch at least the label, labels that fit the page, with Word's "larger than the label page
+      size" reason); custom labels are listed under their own vendor, edited or deleted, and kept on
+      this device (`ooxml.docx.customLabels`) (`docx/mail-merge/label-custom.ts`,
+      `src/ui/src/docx/mailings/labels-dialog.ts`; evidence: `label-custom.test.ts`,
+      `labels-dialog.test.ts`).
+- [ ] **P2** Labels: Word's catalogue lists far more vendors and products.
 - [x] **P1** Design: Themes, Colors, Fonts, Paragraph Spacing and Effects galleries (shared
       theme presets in `drawingml/theme-presets.ts`), custom colours, fonts and spacing, and Set
       as Default through the host's preference store, each one undo step and saved

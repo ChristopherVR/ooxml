@@ -678,6 +678,10 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
 - **Word Customize Ribbon:** File > Options > Customize Ribbon saves the hidden command IDs and the
   order of groups and commands in localStorage (`ooxml.docx.ribbonLayout`). Reset all
   customizations clears it. If the host blocks localStorage, the layout lasts until the page closes.
+- **Word custom labels:** Mailings > Labels > New Label saves each custom label's name and sheet
+  dimensions (margins, pitches, label size, number across and down, page size) in localStorage
+  (`ooxml.docx.customLabels`). Delete label removes one. No label text or recipient data is kept. If
+  the host blocks localStorage, custom labels last until the page closes.
 - **Word, Excel, Visio:** small preferences in localStorage (view options, custom lists, saved
   shapes, Excel's Error Checking rules in `ooxml.xlsx.errorCheckingRules`), including the Trust
   Center font-download choice (`ooxml.docx.allowFontDownloads`, `ooxml.xlsx.allowFontDownloads`,

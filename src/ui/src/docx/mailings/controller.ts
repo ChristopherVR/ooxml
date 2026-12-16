@@ -37,7 +37,7 @@ import {
 	startDialog,
 	type MergeType,
 } from './workflow-dialogs';
-import type { MailingsLabel } from './strings';
+import { mailingsText, type MailingsLabel } from './strings';
 import { readLocalRecipients } from './recipient-file';
 import { emailUnavailable } from './email';
 import { finishWorkflow } from './finish';
@@ -45,12 +45,12 @@ import {
 	applyDocument,
 	emptyBody,
 	envelopeDialog,
-	labelsDialog,
 	labelUpdateIssue,
 	openLabels,
 	startLabels,
 	withStationery,
 } from './stationery';
+import { labelsDialog } from './labels-dialog';
 
 export class MailingsController {
 	private source: MailMergeData | undefined;
@@ -272,17 +272,23 @@ export class MailingsController {
 	private openLabelSheet(merge: boolean): void {
 		const { core } = this;
 		const key = merge ? 'start' : 'labels';
-		void withStationery(core, key, ({ createLabels, labelVendors, searchLabels }) => {
+		void withStationery(core, key, (engine) => {
 			this.show('Labels', (dialog) =>
-				labelsDialog(dialog, { labelVendors, searchLabels }, merge, (options) => {
-					if (mailingsReason(core, key) || (merge && !emptyBody(core))) return;
-					const sheet = createLabels(options);
-					if (merge) startLabels(core, sheet);
-					else
-						void this.operation('Labels', 'The label document could not be created.', (current) =>
-							openLabels(core, sheet, current),
-						);
-				}),
+				labelsDialog(
+					dialog,
+					engine,
+					merge,
+					(options) => {
+						if (mailingsReason(core, key) || (merge && !emptyBody(core))) return;
+						const sheet = engine.createLabels(options);
+						if (merge) startLabels(core, sheet);
+						else
+							void this.operation('Labels', 'The label document could not be created.', (current) =>
+								openLabels(core, sheet, current),
+							);
+					},
+					{ locale: core.locale, nested: (title, build) => this.nested(title, build) },
+				),
 			);
 		});
 	}
@@ -377,6 +383,20 @@ export class MailingsController {
 			dialogMessage(dialog, text);
 			dialog.actions();
 		});
+	}
+
+	/** A dialog over the open one (Label Details over Labels); closing it leaves that one open. */
+	private nested(title: MailingsLabel, build: (dialog: MailingsDialog) => void): void {
+		const { element, locale } = this.core;
+		if (!element.shadowRoot) return;
+		const dialog = createMailingsDialog(
+			element.shadowRoot,
+			'Labels',
+			locale,
+			mailingsText(locale, title),
+		);
+		build(dialog);
+		dialog.show();
 	}
 
 	private show(title: LocalizationKey, build: (dialog: MailingsDialog) => void): void {

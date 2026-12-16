@@ -32,7 +32,13 @@ export type {
 	MailMergeSourceReference,
 	MailMergeFieldMapping,
 } from './settings';
-export type { EnvelopeOptions, LabelOptions, LabelSpec } from './stationery';
+export type {
+	EnvelopeOptions,
+	LabelDimensionIssue,
+	LabelDimensions,
+	LabelOptions,
+	LabelSpec,
+} from './stationery';
 
 export function loadMailMergeStationery() {
 	return import('./stationery');
