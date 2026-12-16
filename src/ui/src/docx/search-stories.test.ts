@@ -1,168 +1,67 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { history, undo, undoDepth } from 'prosemirror-history';
-import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
-import { EditorView } from 'prosemirror-view';
-import {
-	createDocument,
-	type Block,
-	type DocumentModel,
-	type HeaderFooterContent,
-	type SectionProperties,
-} from 'ooxml-core/docx';
-import { schema } from './schema';
-import { SearchController, type SearchStoryHost } from './search-controller';
-import { modelToDoc } from './model-adapter';
-import { storyLabel } from './search-panel-options';
-
-const para = (id: string, text: string, mark?: 'footnote' | 'endnote'): Block => ({
-	type: 'paragraph',
-	id,
-	runs: [...(mark ? [{ text: '1', noteMark: mark }] : []), { text }],
-});
-const part = (text: string, partName?: string): HeaderFooterContent => ({
-	blocks: [para(`h-${text}`, text)],
-	...(partName ? { partName } : {}),
-});
-const section = (extra: Partial<SectionProperties>): SectionProperties =>
-	({ ...createDocument().sections?.[0], ...extra }) as SectionProperties;
-
-function makeView(editable = true): EditorView {
-	const host = document.createElement('div');
-	document.body.append(host);
-	const box = (lines: string[], textBoxEditable: boolean) =>
-		schema.nodes.image.create({
-			unsupported: 'Text box',
-			textBoxText: JSON.stringify(lines),
-			textBoxEditable,
-		});
-	const doc = schema.node('doc', null, [
-		schema.nodes.paragraph.create({ id: 'body' }, [schema.text('zq body '), box(['zq box'], true)]),
-		schema.nodes.paragraph.create({ id: 'locked' }, [box(['zq locked'], false)]),
-	]);
-	const view: EditorView = new EditorView(host, {
-		state: EditorState.create({ doc, plugins: [history()] }),
-		editable: () => editable,
-		dispatchTransaction(transaction) {
-			view.updateState(view.state.apply(transaction));
-		},
-	});
-	return view;
-}
-
-function fixture(options: { canEdit?: boolean; editable?: boolean } = {}) {
-	const shared = part('zq header', 'word/header1.xml');
-	let model: DocumentModel = {
-		...createDocument(),
-		footnotes: [
-			{ id: '1', blocks: [para('f1', ' zq note one', 'footnote')] },
-			{ id: '2', blocks: [para('f2', ' zq note two', 'footnote')] },
-		],
-		endnotes: [{ id: '3', blocks: [para('e1', ' zq end', 'endnote')] }],
-		sections: [
-			section({ headers: { default: shared }, footers: { first: part('zq footer') } }),
-			section({ headers: { default: { ...shared } } }),
-		],
-	};
-	const view = makeView(options.editable ?? true);
-	let open: { key: string; view: EditorView } | undefined;
-	const shown: string[] = [];
-	const host: SearchStoryHost = {
-		model: () => model,
-		openStory: () => open,
-		showStory: vi.fn((story) => shown.push(story.kind)),
-		closeStory: vi.fn(() => {
-			open = undefined;
-		}),
-		canEditStories: () => options.canEdit ?? true,
-		writeHeaderFooter: vi.fn((story, blocks: Block[]) => {
-			const kind = story.kind === 'header' ? 'headers' : 'footers';
-			model = {
-				...model,
-				sections: model.sections!.map((item, index) =>
-					index === story.sectionIndex
-						? { ...item, [kind]: { ...item[kind], [story.slot]: { blocks } } }
-						: item,
-				),
-			};
-		}),
-		writeNotes: vi.fn((kind, notes: ReadonlyMap<string, Block[]>) => {
-			const key = kind === 'footnote' ? 'footnotes' : 'endnotes';
-			model = {
-				...model,
-				[key]: model[key]!.map((note) => ({ ...note, blocks: notes.get(note.id) ?? note.blocks })),
-			};
-		}),
-	};
-	const search = new SearchController(() => view, host);
-	return {
-		view,
-		host,
-		search,
-		shown,
-		model: () => model,
-		openStory: (key: string, blocks: Block[]) => {
-			const storyHost = document.createElement('div');
-			document.body.append(storyHost);
-			const storyView: EditorView = new EditorView(storyHost, {
-				state: EditorState.create({
-					doc: modelToDoc({ ...createDocument(), blocks }),
-					plugins: [history()],
-				}),
-				dispatchTransaction(transaction) {
-					storyView.updateState(storyView.state.apply(transaction));
-				},
-			});
-			open = { key, view: storyView };
-			return storyView;
-		},
-	};
-}
-
-const text = (blocks: readonly Block[] | undefined) =>
-	(blocks ?? [])
-		.flatMap((block) => (block.type === 'paragraph' ? block.runs.map((run) => run.text ?? '') : []))
-		.join('');
+import { afterEach, describe, expect, it } from 'vitest';
+import { undo, undoDepth } from 'prosemirror-history';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
+import { scopeLabel, storyLabel } from './search-panel-options';
+import { boxes, fixture, para, text } from './__fixtures__/search-stories';
 
 afterEach(() => document.body.replaceChildren());
 
 describe('Find across stories', () => {
-	it('walks the body, headers and footers, footnotes, endnotes, then text boxes, and wraps', () => {
+	it('walks the body, headers and footers, notes, comments, then text boxes, and wraps', () => {
 		const { search, shown, view } = fixture();
-		expect(search.search('zq').count).toBe(8);
+		expect(search.search('zq').count).toBe(11);
 		const kinds: string[] = [];
-		for (let step = 0; step < 9; step++) {
+		for (let step = 0; step < 12; step++) {
 			search.findNext();
 			kinds.push(search.status.story?.kind ?? '');
 		}
 		expect(kinds).toEqual([
 			'main',
 			'header',
+			'header',
 			'footer',
 			'footnote',
 			'footnote',
 			'endnote',
+			'comment',
+			'comment',
 			'textBoxes',
 			'textBoxes',
 			'main',
 		]);
-		// The linked second section's header is the same part: it is searched once.
-		expect(shown).toEqual(['header', 'footer', 'footnote', 'footnote', 'endnote']);
+		// The linked second section's header is the same part: it is searched once. The text box
+		// inside the header opens the header too.
+		expect(shown).toEqual(['header', 'header', 'footer', 'footnote', 'footnote', 'endnote']);
 		search.findPrevious();
-		expect(search.status).toMatchObject({ active: 8, story: { kind: 'textBoxes' } });
+		expect(search.status).toMatchObject({ active: 11, story: { kind: 'textBoxes' } });
 		view.destroy();
 	});
 
 	it('selects a text box match as the box, and the next Find moves on from it', () => {
 		const { search, view } = fixture();
 		search.search('zq');
-		for (let step = 0; step < 7; step++) search.findNext();
+		for (let step = 0; step < 10; step++) search.findNext();
 		expect(view.state.selection).toBeInstanceOf(NodeSelection);
-		expect(search.status).toMatchObject({ active: 7, story: { kind: 'textBoxes' } });
+		expect(search.status).toMatchObject({ active: 10, story: { kind: 'textBoxes' } });
 		search.refresh();
-		expect(search.status.active).toBe(7);
+		expect(search.status.active).toBe(10);
 		search.findNext();
-		expect(search.status).toMatchObject({ active: 8, story: { kind: 'textBoxes' } });
+		expect(search.status).toMatchObject({ active: 11, story: { kind: 'textBoxes' } });
+		view.destroy();
+	});
+
+	it('shows a comment match in the Comments pane and moves on from it', () => {
+		const { search, host, view } = fixture();
+		search.search('zq');
+		for (let step = 0; step < 8; step++) search.findNext();
+		expect(host.showComment).toHaveBeenLastCalledWith('10');
+		expect(search.status).toMatchObject({ active: 8, story: { kind: 'comment' } });
+		search.refresh();
+		expect(search.status.active).toBe(8);
+		search.findNext();
+		expect(host.showComment).toHaveBeenLastCalledWith('11');
+		expect(search.status.active).toBe(9);
 		view.destroy();
 	});
 
@@ -177,60 +76,111 @@ describe('Find across stories', () => {
 		view.destroy();
 	});
 
-	it('replaces every story, one undo step per story, and skips a text box it cannot rewrite', () => {
-		const { search, host, model, view } = fixture();
+	it('replaces every story as one undo step, skipping what it cannot change', () => {
+		const { search, model, view } = fixture();
 		search.search('zq');
-		expect(search.replaceAll('ok')).toBe(7);
+		// Not the locked text box, nor another reviewer's comment.
+		expect(search.replaceAll('ok')).toBe(9);
 		expect(view.state.doc.textContent).toBe('ok body ');
-		const boxes: unknown[] = [];
-		view.state.doc.descendants((node) => {
-			if (node.attrs.textBoxText) boxes.push(JSON.parse(node.attrs.textBoxText));
-		});
-		expect(boxes).toEqual([['ok box'], ['zq locked']]);
-		expect(host.writeNotes).toHaveBeenCalledTimes(2);
-		expect(vi.mocked(host.writeNotes).mock.calls[0]?.[1].size).toBe(2);
-		expect(text(model().footnotes![1]!.blocks)).toBe('1 ok note two');
-		expect(text(model().endnotes![0]!.blocks)).toBe('1 ok end');
-		expect(host.writeHeaderFooter).toHaveBeenCalledTimes(2);
-		expect(text(model().sections![0]!.headers!.default!.blocks)).toBe('ok header');
-		expect(text(model().sections![0]!.footers!.first!.blocks)).toBe('ok footer');
-		// The body and the text boxes are separate undo steps (the host writes the other stories).
-		expect(undoDepth(view.state)).toBe(2);
+		expect(boxes(view)).toEqual([['ok box'], ['zq locked']]);
+		const after = model();
+		expect(text(after.footnotes![0]!.blocks)).toBe('1 ok note one');
+		expect(text(after.footnotes![1]!.blocks)).toBe('1 ok note two');
+		expect(text(after.endnotes![0]!.blocks)).toBe('1 ok end');
+		expect(text(after.sections![0]!.headers!.default!.blocks)).toBe('ok header ok header box');
+		expect(text(after.sections![0]!.footers!.first!.blocks)).toBe('ok footer');
+		expect(after.comments?.map((comment) => comment.text)).toEqual([
+			'ok mine\nsecond line',
+			'zq theirs',
+		]);
+		expect(search.status.count).toBe(2);
+		expect(undoDepth(view.state)).toBe(1);
 		undo(view.state, view.dispatch);
-		expect(view.state.doc.textContent).toBe('ok body ');
-		expect(view.state.doc.firstChild?.lastChild?.attrs.textBoxText).toBe('["zq box"]');
-		undo(view.state, view.dispatch);
+		const before = model();
 		expect(view.state.doc.textContent).toBe('zq body ');
+		expect(boxes(view)).toEqual([['zq box'], ['zq locked']]);
+		expect(text(before.footnotes![1]!.blocks)).toBe('1 zq note two');
+		expect(text(before.sections![0]!.headers!.default!.blocks)).toBe('zq header zq header box');
+		expect(before.comments?.[0]?.text).toBe('zq mine\nsecond line');
 		view.destroy();
 	});
 
-	it('finds but does not replace locked stories', () => {
-		const { search, host, view } = fixture({ canEdit: false });
-		expect(search.search('zq').count).toBe(8);
+	it('finds but does not replace locked stories or comments', () => {
+		const { search, model, view } = fixture({ canEdit: false, comments: false });
+		expect(search.search('zq').count).toBe(11);
 		expect(search.replaceAll('ok')).toBe(2);
-		expect(host.writeNotes).not.toHaveBeenCalled();
-		expect(host.writeHeaderFooter).not.toHaveBeenCalled();
+		expect(text(model().endnotes![0]!.blocks)).toBe('1 zq end');
+		expect(model().comments?.[0]?.text).toBe('zq mine\nsecond line');
 		view.destroy();
 	});
 
 	it('replaces in an open story editor and resumes Find from its caret', () => {
-		const { search, host, openStory, view } = fixture();
+		const { search, openStory, view, model } = fixture();
 		const editor = openStory('endnote:3', [para('e1', ' zq end')]);
 		editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 2, 4)));
 		search.search('zq');
-		expect(search.status).toMatchObject({ active: 6, story: { kind: 'endnote' } });
+		expect(search.status).toMatchObject({ active: 7, story: { kind: 'endnote' } });
 		expect(search.replaceOne('ok')).toBe(true);
 		expect(editor.state.doc.textContent).toBe(' ok end');
-		expect(host.writeNotes).not.toHaveBeenCalled();
-		expect(search.status).toMatchObject({ count: 7, active: 0 });
+		expect(text(model().endnotes![0]!.blocks)).toBe('1 zq end');
+		expect(search.status).toMatchObject({ count: 10, active: 0 });
 		search.findNext();
-		expect(search.status).toMatchObject({ active: 6, story: { kind: 'textBoxes' } });
+		expect(search.status).toMatchObject({ active: 7, story: { kind: 'comment' } });
 		editor.destroy();
 		view.destroy();
 	});
 
-	it('names the story the way Word does, in every locale', () => {
+	it('limits Find and Replace All to the Find In choice', () => {
+		const { search, model, view } = fixture();
+		expect(search.scopes()).toEqual([
+			'main',
+			'headersFooters',
+			'comments',
+			'footnotes',
+			'endnotes',
+			'textBoxes',
+		]);
+		search.search('zq');
+		expect(search.setScope('headersFooters')).toMatchObject({ count: 3, scope: 'headersFooters' });
+		search.findNext();
+		expect(search.status).toMatchObject({ active: 1, story: { kind: 'header' } });
+		expect(search.setScope('comments').count).toBe(2);
+		expect(search.setScope('textBoxes').count).toBe(2);
+		expect(search.replaceAll('ok')).toBe(1);
+		expect(view.state.doc.textContent).toBe('zq body ');
+		expect(text(model().sections![0]!.headers!.default!.blocks)).toBe('zq header zq header box');
+		expect(search.setScope('all').count).toBe(10);
+		view.destroy();
+	});
+
+	it('lists every result with its story and context', () => {
+		const { search, view } = fixture();
+		search.search('zq');
+		const results = search.results();
+		expect(results).toHaveLength(11);
+		expect(results[0]).toMatchObject({
+			index: 0,
+			story: { kind: 'main' },
+			before: '',
+			text: 'zq',
+			after: ' body ',
+			textBox: false,
+		});
+		expect(results[2]).toMatchObject({
+			story: { kind: 'header', slot: 'default', sectionIndex: 0 },
+			text: 'zq',
+			after: ' header box',
+			textBox: true,
+		});
+		expect(results[7]).toMatchObject({ story: { kind: 'comment' }, after: ' mine' });
+		search.selectResult(6);
+		expect(search.status).toMatchObject({ active: 7, story: { kind: 'endnote' } });
+		view.destroy();
+	});
+
+	it('names the story and the Find In choices the way Word does, in every locale', () => {
 		expect(storyLabel('en', { kind: 'main' })).toBe('Main Document');
+		expect(storyLabel('en', { kind: 'comment' })).toBe('Comments');
 		expect(storyLabel('en', { kind: 'header', slot: 'default', sectionIndex: 0 })).toBe(
 			'Header -Section 1-',
 		);
@@ -239,5 +189,8 @@ describe('Find across stories', () => {
 		);
 		expect(storyLabel('fr', { kind: 'textBoxes' })).toBe('Zones de texte');
 		expect(storyLabel('en', undefined)).toBe('');
+		expect(scopeLabel('en', 'headersFooters')).toBe('Headers and Footers');
+		expect(scopeLabel('en', 'all')).toBe('Entire document');
+		expect(scopeLabel('de', 'headersFooters')).toBe('Kopf- und Fußzeilen');
 	});
 });

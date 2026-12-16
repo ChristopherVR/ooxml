@@ -13,6 +13,8 @@ import {
 	storyLabel,
 	WILDCARD_DISABLED,
 } from './search-panel-options';
+import type { FindScope } from './search-controller';
+import { createScopePicker } from './search-scope-picker';
 import {
 	localizeElement,
 	normalizeEditorLocale,
@@ -40,6 +42,7 @@ const styleText = `
 	.dve-search-panel{display:flex;align-items:end;flex-wrap:wrap;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line,#ddd);background:var(--surface,#fff);color:var(--ink,#222);font:12px/1.35 'Segoe UI',Arial,sans-serif}
 	.dve-search-panel[hidden]{display:none}
 	.dve-search-panel label{display:flex;flex-direction:column;gap:3px;color:var(--muted,#666)}
+	.dve-search-panel label[hidden]{display:none}
 	.dve-search-panel input[type=search],.dve-search-panel input[type=text]{box-sizing:border-box;width:clamp(130px,20vw,220px);height:29px;padding:4px 7px;border:1px solid var(--line,#ddd);border-radius:3px;background:var(--surface,#fff);color:var(--ink,#222);font:inherit}
 	.dve-search-panel .case{flex-direction:row;align-items:center;align-self:center;gap:5px;white-space:nowrap}
 	.dve-search-panel .dve-search-options{display:flex;flex-basis:100%;flex-wrap:wrap;gap:6px 16px;padding-top:4px}
@@ -90,6 +93,8 @@ export function createSearchPanel(
 	caseInput.type = 'checkbox';
 	caseInput.setAttribute('aria-label', 'Match case');
 	caseLabel.append(caseInput, document.createTextNode('Match case'));
+	const scopePicker = createScopePicker(controller, () => locale, Boolean(options.stories));
+	const scopeSelect = scopePicker.select;
 	const button = (label: string) => {
 		const el = document.createElement('button');
 		el.type = 'button';
@@ -220,6 +225,10 @@ export function createSearchPanel(
 	};
 	const refreshQuery = () => renderStatus(controller.search(findInput.value, currentOptions()));
 	findInput.addEventListener('input', refreshQuery);
+	scopeSelect.addEventListener('change', () => {
+		controller.setScope(scopeSelect.value as FindScope);
+		renderStatus(controller.search(findInput.value, currentOptions()));
+	});
 	caseInput.addEventListener('change', refreshQuery);
 	for (const [name] of OPTION_LABELS)
 		optionBoxes.get(name)?.box.addEventListener('change', () => {
@@ -284,6 +293,7 @@ export function createSearchPanel(
 		findLabel,
 		replaceLabel,
 		caseLabel,
+		scopePicker.element,
 		special,
 		previous,
 		next,
@@ -312,6 +322,7 @@ export function createSearchPanel(
 		refresh() {
 			// The editor refreshes on every change; a closed panel has nothing to show.
 			if (!isOpen) return;
+			scopePicker.sync();
 			controller.search(findInput.value, currentOptions());
 			renderStatus(controller.status);
 		},
@@ -321,6 +332,7 @@ export function createSearchPanel(
 			findFormat.refreshSummary(locale);
 			replaceFormat.refreshSummary(locale);
 			more.textContent = translate(locale, optionsSection.hidden ? 'More >>' : '<< Less');
+			scopePicker.sync();
 			renderStatus(controller.status);
 		},
 	};

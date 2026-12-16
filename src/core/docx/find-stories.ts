@@ -1,9 +1,9 @@
-// The stories Find and Replace searches, in the order Word's Find runs through them: the main
-// document, the headers and footers, the footnotes, the endnotes and the text boxes. Headers and
-// footers follow Word's story-type order (even header, primary header, even footer, primary
-// footer, first-page header, first-page footer), each through every section that has its own.
-// Comments are not covered yet. The list is story-neutral: it carries each story's blocks, and the
-// editor matches them with the same `findMatches`.
+// The stories Find and Replace searches: the main document, the headers and footers, the
+// footnotes, the endnotes, the comments and the text boxes. Headers and footers follow Word's
+// story-type order (even header, primary header, even footer, primary footer, first-page header,
+// first-page footer), each through every section that has its own. The order of the stories
+// themselves is not confirmed against Word's dialog. The list is story-neutral: it carries each
+// story's blocks (or a comment's text), and the editor matches them with the same `findMatches`.
 import type { Block, DocumentModel } from './model';
 import type { HeaderFooterContent } from './section-model';
 
@@ -18,12 +18,58 @@ export type FindStory =
 			readonly blocks: readonly Block[];
 	  }
 	| {
+			readonly kind: 'comment';
+			readonly id: string;
+			/** The comment's plain text, one line per paragraph. */
+			readonly text: string;
+	  }
+	| {
 			readonly kind: 'header' | 'footer';
 			readonly slot: FindHeaderFooterSlot;
 			/** The section that owns the part; later sections that inherit it are not listed again. */
 			readonly sectionIndex: number;
 			readonly blocks: readonly Block[];
 	  };
+
+/**
+ * The Find dialog's Find In choices, by Word's names: Main Document, Headers and Footers, Comments,
+ * Footnotes, Endnotes and Text Boxes; `all` is the default, every story.
+ */
+export type FindScope =
+	| 'all'
+	| 'main'
+	| 'headersFooters'
+	| 'comments'
+	| 'footnotes'
+	| 'endnotes'
+	| 'textBoxes';
+
+/** The Find In choices in the order the dialog lists them. */
+export const FIND_SCOPES: readonly Exclude<FindScope, 'all'>[] = [
+	'main',
+	'headersFooters',
+	'comments',
+	'footnotes',
+	'endnotes',
+	'textBoxes',
+];
+
+/** The Find In choice a story belongs to; a text box inside a header or note stays with it. */
+export function findStoryScope(story: FindStory): Exclude<FindScope, 'all'> {
+	switch (story.kind) {
+		case 'header':
+		case 'footer':
+			return 'headersFooters';
+		case 'comment':
+			return 'comments';
+		case 'footnote':
+			return 'footnotes';
+		case 'endnote':
+			return 'endnotes';
+		default:
+			return story.kind;
+	}
+}
 
 /** Word's story-type order for headers and footers. */
 const HEADER_FOOTER_ORDER: ReadonlyArray<readonly ['header' | 'footer', FindHeaderFooterSlot]> = [
@@ -52,6 +98,8 @@ export function findStories(model: DocumentModel): FindStory[] {
 		stories.push({ kind: 'footnote', id: note.id, blocks: note.blocks });
 	for (const note of model.endnotes ?? [])
 		stories.push({ kind: 'endnote', id: note.id, blocks: note.blocks });
+	for (const comment of model.comments ?? [])
+		stories.push({ kind: 'comment', id: comment.id, text: comment.text });
 	stories.push({ kind: 'textBoxes' });
 	return stories;
 }
@@ -64,6 +112,7 @@ export function findStoryKey(story: FindStory): string {
 			return story.kind;
 		case 'footnote':
 		case 'endnote':
+		case 'comment':
 			return `${story.kind}:${story.id}`;
 		default:
 			return `${story.kind}:${story.sectionIndex}:${story.slot}`;
@@ -71,9 +120,11 @@ export function findStoryKey(story: FindStory): string {
 }
 
 /**
- * The undo group a story belongs to, as Word groups story ranges: all footnotes are one story, all
- * endnotes another, all text boxes a third; each header or footer part is its own.
+ * The story range a story belongs to, as Word groups them: all footnotes are one story, all
+ * endnotes another, all comments and all text boxes one each; each header or footer part is its own.
  */
 export function findStoryGroup(story: FindStory): string {
-	return story.kind === 'footnote' || story.kind === 'endnote' ? story.kind : findStoryKey(story);
+	return story.kind === 'footnote' || story.kind === 'endnote' || story.kind === 'comment'
+		? story.kind
+		: findStoryKey(story);
 }

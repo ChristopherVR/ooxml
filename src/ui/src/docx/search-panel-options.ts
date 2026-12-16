@@ -1,4 +1,4 @@
-import type { SearchStoryInfo } from './search-controller';
+import type { FindScope, SearchStoryInfo } from './search-controller';
 import { translate, translateTemplate, type EditorLocale } from './localization';
 
 /** Find codes for the Special menu, in Word's order: the English label and the code it inserts. */
@@ -68,9 +68,26 @@ export function storyLabel(locale: EditorLocale, story: SearchStoryInfo | undefi
 			return translate(locale, 'Footnotes');
 		case 'endnote':
 			return translate(locale, 'Endnotes');
+		case 'comment':
+			return translate(locale, 'Comments');
 		case 'textBoxes':
 			return translate(locale, 'Text Boxes');
 		default:
 			return headerFooterStoryName(locale, story.kind, story.slot, story.sectionIndex ?? 0);
 	}
+}
+
+const SCOPE_NAMES = {
+	all: 'Entire document',
+	main: 'Main Document',
+	headersFooters: 'Headers and Footers',
+	comments: 'Comments',
+	footnotes: 'Footnotes',
+	endnotes: 'Endnotes',
+	textBoxes: 'Text Boxes',
+} as const satisfies Record<FindScope, string>;
+
+/** A Find In choice by Word's name ("Headers and Footers"); `all` is the entire document. */
+export function scopeLabel(locale: EditorLocale, scope: FindScope): string {
+	return translate(locale, SCOPE_NAMES[scope]);
 }

@@ -2314,12 +2314,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       so). Also open: a cut bookmark comes back only when the same text is pasted in this editor
       (not from another window or application), and a table-column bookmark (`w:colFirst`/`w:colLast`) keeps its markers but is not modelled as a
       column range (Go To selects from its first cell).
-- [ ] **P2** Find and Replace search the main document, headers and footers, footnotes, endnotes and
-      text boxes in turn (`docx/find-stories.ts`, `src/ui/src/docx/search-stories.test.ts`,
-      `e2e/docx/search.spec.ts`); a match in a header, footer or note opens its editor (Print Layout
-      switches to Draft). Open: comments, text boxes inside headers, footers and notes, the Find In
-      story picker, navigation pane results, the host Find dialog (body only), Replace All being one
-      undo step per story instead of one, and the story order is unconfirmed against Word's dialog.
+- [ ] **P2** Find and Replace search the main document, headers and footers (with their text
+      boxes), footnotes and endnotes (with theirs), comments and body text boxes in turn; a match in
+      a header, footer or note opens its editor (Print Layout switches to Draft), a comment match
+      opens the Comments pane on its thread. Find In limits the search to Main Document, Headers and
+      Footers, Comments, Footnotes, Endnotes or Text Boxes (listing the stories the document has),
+      the Navigation pane's search box lists every story's matches in Results, a host Find dialog
+      can pass a Find In choice, and Replace All across stories is one undo step
+      (`docx/find-stories.ts`, `src/ui/src/docx/search-stories.test.ts`,
+      `src/ui/src/docx/search-results.test.ts`, `src/ui/src/docx/building-blocks.test.ts`,
+      `e2e/docx/search.spec.ts`, 2026-12-17). Open: the story order is unconfirmed against Word's
+      dialog; Word's Find In also selects every match of the story at once, where this editor only
+      limits the search; a comment match selects its thread's anchor, not the text inside the
+      comment; Replace changes only the reviewer's own plain-text comments, and none in a
+      collaboration room.
 - [x] **P1** Read Mode (columns and paging), Web Layout, Outline (levels, collapse, promote and
       demote with heading styles, branch moves) and Focus, in every binding (`docx/view-modes.ts`,
       2026-11-26).

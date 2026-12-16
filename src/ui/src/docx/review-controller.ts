@@ -131,6 +131,17 @@ export class ReviewController {
 		this.commentsPanel.setLocale(locale);
 	}
 
+	/**
+	 * Find's way to a comment: the caret goes to its thread's anchored text, so the Comments pane,
+	 * opened, marks that thread.
+	 */
+	showComment(id: string): void {
+		const comment = (this.host.getModel().comments ?? []).find((entry) => entry.id === id);
+		this.goToAnchor(comment?.parentId ?? id);
+		this.commentsPanel.open();
+		this.host.refresh();
+	}
+
 	/** Moves the caret to the start of a thread's anchored text (the pane keeps focus). */
 	private goToAnchor(id: string) {
 		const view = this.host.getView();

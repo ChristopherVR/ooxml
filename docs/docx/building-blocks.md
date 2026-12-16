@@ -79,11 +79,18 @@ A surface mounts no dialog of its own. These workflows are the host's, named lik
 PowerPoint `onOpen...` callbacks. Pass them as options; `toolbarProps` then carries a matching
 `open...` opener (`openHyperlinkDialog`, `openFindReplace`, `openImagePicker`), a `can...` flag and `hostWorkflows` (which callbacks were supplied).
 
-| Option                  | Request object                                                                   | Enabled while                 |
-| ----------------------- | -------------------------------------------------------------------------------- | ----------------------------- |
-| `onOpenHyperlinkDialog` | `{ href, text, apply(href, text?), remove() }` for the link at the selection     | editable                      |
-| `onOpenFindReplace`     | `{ search, findNext, findPrevious, replaceOne, replaceAll, status, canReplace }` | loaded (read-only keeps find) |
-| `onOpenImagePicker`     | `{ insert(file) }`: the host picks a file and hands it back                      | editable                      |
+| Option                  | Request object                                                                           | Enabled while                 |
+| ----------------------- | ---------------------------------------------------------------------------------------- | ----------------------------- |
+| `onOpenHyperlinkDialog` | `{ href, text, apply(href, text?), remove() }` for the link at the selection             | editable                      |
+| `onOpenFindReplace`     | `{ search, scopes, findNext, findPrevious, replaceOne, replaceAll, status, canReplace }` | loaded (read-only keeps find) |
+| `onOpenImagePicker`     | `{ insert(file) }`: the host picks a file and hands it back                              | editable                      |
+
+`search(query, options)` searches the text being edited (the body, or an open header, footer or
+note). Pass a Find In choice as a third argument (`'all'`, `'main'`, `'headersFooters'`,
+`'comments'`, `'footnotes'`, `'endnotes'` or `'textBoxes'`) to search the document's other stories
+too, as the editor's own Find does; `scopes()` lists the choices the document has, for a picker, and
+`status.story` names the story of the active match. Replace All over several stories is one undo
+step.
 
 With a callback omitted, `canInsertLink`, `canFindReplace` or `canInsertPicture` is false and the
 opener returns `false`. Requests re-check permission when used, so a dialog left open across a

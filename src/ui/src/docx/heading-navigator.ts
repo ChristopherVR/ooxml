@@ -1,15 +1,22 @@
 import { tocEntries, type DocumentModel } from 'ooxml-core/docx';
 import type { EditorView } from 'prosemirror-view';
 import { translate, type EditorLocale } from './localization';
+import { NavigationResults, navigationResultsStyle } from './navigation-results';
+import type { SearchStoryHost } from './search-controller';
 
 export interface HeadingNavigatorHost {
 	model(): DocumentModel;
 	view(): EditorView | undefined;
 	goTo(blockId: string): void;
 	close(): void;
+	/** The document's stories: given, the pane has a search box and a Results list. */
+	stories?: SearchStoryHost;
 }
 
-/** Body headings in document order; shared TOC style resolution handles inherited heading styles. */
+/**
+ * Body headings in document order; shared TOC style resolution handles inherited heading styles.
+ * A query in the search box shows the Results list in their place.
+ */
 export class HeadingNavigator {
 	readonly element = document.createElement('aside');
 	private readonly title = document.createElement('strong');
@@ -20,6 +27,7 @@ export class HeadingNavigator {
 	private locale: EditorLocale = 'en';
 	private entries: ReturnType<typeof tocEntries> = [];
 	private selected = -1;
+	private readonly results?: NavigationResults;
 
 	constructor(private readonly host: HeadingNavigatorHost) {
 		this.element.className = 'dve-heading-rail';
@@ -39,6 +47,25 @@ export class HeadingNavigator {
 		this.empty.setAttribute('role', 'status');
 		this.tree.addEventListener('keydown', (event) => this.onKey(event));
 		this.element.append(style, head, this.empty, this.tree);
+		if (host.stories) {
+			const results = new NavigationResults(
+				() => host.view(),
+				host.stories,
+				() => this.showResults(),
+			);
+			this.results = results;
+			style.textContent += navigationResultsStyle;
+			head.after(results.element);
+			this.tree.after(results.list);
+			this.showResults();
+		}
+	}
+
+	/** The Results list replaces the headings while the search box holds a query. */
+	private showResults(): void {
+		const results = this.results?.active ?? false;
+		this.tree.hidden = results;
+		this.empty.hidden = results || this.entries.length > 0;
 	}
 
 	get isOpen(): boolean {
@@ -98,6 +125,10 @@ export class HeadingNavigator {
 			if (!same) {
 				this.rebuild();
 			}
+		}
+		if (this.results) {
+			this.results.refresh(locale);
+			this.showResults();
 		}
 		this.mark();
 	}

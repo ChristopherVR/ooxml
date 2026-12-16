@@ -264,6 +264,7 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 	shell.headings = new HeadingNavigator({
 		model: () => core.model,
 		view: () => core.view,
+		stories: editorSearchStories(core),
 		goTo: (id) => {
 			core.pages.setViewMode('draft');
 			if (core.view) moveCursorToBlock(core.view, id, 0);

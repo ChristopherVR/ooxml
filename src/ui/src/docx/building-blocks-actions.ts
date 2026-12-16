@@ -1,6 +1,12 @@
 import type { EditorCore } from './editor-core';
 import { applyLink, linkAtSelection, removeLink } from './link-commands';
-import { SearchController, type SearchOptions, type SearchStatus } from './search-controller';
+import {
+	SearchController,
+	type FindScope,
+	type SearchOptions,
+	type SearchStatus,
+} from './search-controller';
+import { editorSearchStories } from './search-story-host';
 
 /** What a host dialog gets to edit the link at the selection. The host draws the dialog. */
 export interface HyperlinkRequest {
@@ -17,7 +23,15 @@ export interface HyperlinkRequest {
 export interface FindReplaceRequest {
 	readonly status: SearchStatus;
 	readonly canReplace: boolean;
-	search(query: string, options?: SearchOptions): SearchStatus;
+	/**
+	 * Without `scope`, searches the text being edited (the body, or an open header, footer or note).
+	 * With one, searches that Find In choice across the document's stories (`all`: the body,
+	 * headers and footers, footnotes, endnotes, comments and text boxes), opening a header, footer
+	 * or note on its match.
+	 */
+	search(query: string, options?: SearchOptions, scope?: FindScope): SearchStatus;
+	/** The Find In choices the document has (Main Document always), for a host's picker. */
+	scopes(): Exclude<FindScope, 'all'>[];
 	findNext(): boolean;
 	findPrevious(): boolean;
 	replaceOne(replacement: string): boolean;
@@ -53,7 +67,9 @@ function hyperlinkRequest(core: EditorCore): HyperlinkRequest | undefined {
 }
 
 function findReplaceRequest(core: EditorCore): FindReplaceRequest {
-	const controller = new SearchController(() => core.targetView());
+	const editing = new SearchController(() => core.targetView());
+	const stories = new SearchController(() => core.view, editorSearchStories(core));
+	let controller = editing;
 	return {
 		get status() {
 			return controller.status;
@@ -61,7 +77,12 @@ function findReplaceRequest(core: EditorCore): FindReplaceRequest {
 		get canReplace() {
 			return core.canEditBody();
 		},
-		search: (query, options) => controller.search(query, options),
+		search: (query, options, scope) => {
+			controller = scope ? stories : editing;
+			if (scope && scope !== stories.status.scope) stories.setScope(scope);
+			return controller.search(query, options);
+		},
+		scopes: () => stories.scopes(),
 		findNext: () => controller.findNext() !== null,
 		findPrevious: () => controller.findPrevious() !== null,
 		replaceOne: (replacement) => core.canEditBody() && controller.replaceOne(replacement),

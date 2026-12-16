@@ -27,6 +27,7 @@ export type {
 	ImagePickerRequest,
 	SurfaceHostActions,
 } from './building-blocks-actions';
+export type { FindScope, SearchStatus, SearchStoryInfo } from './search-controller';
 export { DOCX_EDITOR_EVENTS } from './events';
 export type { RibbonAction } from './ribbon';
 export type { DocxTextRange } from './text-focus';

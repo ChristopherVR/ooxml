@@ -4,6 +4,7 @@ import {
 	editorSelectionText,
 	openSample,
 	newDocument,
+	reveal,
 	saveButton,
 	setReadOnly,
 } from './helpers';
@@ -190,11 +191,11 @@ test('find and replace walk the body, headers, notes and text boxes in story ord
 	await expect(status).toHaveText('0 matches');
 	await expect(surface).toContainText('ok body');
 	await expect(surface.getByText('ok box', { exact: true })).toBeVisible();
-	// One undo step per story: the text boxes, replaced last, come back first.
+	// Replace All across the stories is one undo step.
 	await editor.getByRole('button', { name: 'Undo', exact: true }).click();
 	await expect(surface.getByText('zq box', { exact: true })).toBeVisible();
-	await expect(surface).toContainText('ok body');
-	await expect(status).toHaveText('1 match');
+	await expect(surface).toContainText('zq body');
+	await expect(status).toHaveText('3 matches');
 	await editor.getByRole('button', { name: 'Redo', exact: true }).click();
 	await expect(surface.getByText('ok box', { exact: true })).toBeVisible();
 
@@ -219,3 +220,149 @@ test('find and replace walk the body, headers, notes and text boxes in story ord
 		expect(xml).toContain(text);
 	expect(errors).toEqual([]);
 });
+
+for (const framework of ['vanilla', 'react']) {
+	test(`${framework}: Find In, comments, header text boxes, Results and one Replace All undo`, async ({
+		page,
+	}) => {
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		await page.goto(`/?framework=${framework}`);
+		await newDocument(page);
+		const editor = page.locator('docx-editor');
+		await editor.evaluate((element) => {
+			const host = element as HTMLElement & {
+				documentModel: Record<string, unknown>;
+				reviewAuthor: string;
+			};
+			const model = host.documentModel;
+			const box = (text: string) => ({
+				text: '',
+				image: {
+					relId: '',
+					partName: '',
+					contentType: '',
+					widthPx: 160,
+					heightPx: 48,
+					unsupported: 'Text box',
+					textBoxText: [text],
+					textBoxEditable: true,
+					textBoxBorder: true,
+				},
+			});
+			host.documentModel = {
+				...model,
+				blocks: [{ type: 'paragraph', id: 'body', runs: [{ text: 'zq body' }] }],
+				comments: [
+					{ id: '1', author: host.reviewAuthor, text: 'zq mine' },
+					{ id: '2', author: 'Someone else', text: 'zq theirs' },
+				],
+				sections: [
+					{
+						type: 'nextPage',
+						orientation: 'portrait',
+						pageWidthTwips: 12240,
+						pageHeightTwips: 15840,
+						marginTopTwips: 1440,
+						marginLeftTwips: 1440,
+						marginRightTwips: 1440,
+						marginBottomTwips: 1440,
+						columns: { count: 1, equalWidth: true },
+						endsAtBlockId: 'body',
+						headers: {
+							default: {
+								partName: 'word/header1.xml',
+								blocks: [
+									{
+										type: 'paragraph',
+										id: 'head',
+										runs: [{ text: 'zq header ' }, box('zq header box')],
+									},
+								],
+							},
+						},
+					},
+				],
+			};
+		});
+		const surface = editor.locator('.dve-paper > .ProseMirror');
+		await expect(surface).toContainText('zq body');
+		await clickInEditor(surface.locator('p').first(), { position: { x: 2, y: 4 } });
+		await page.keyboard.press('Control+Home');
+		await page.keyboard.press('Control+f');
+		const find = editor.getByLabel('Find text', { exact: true });
+		await find.fill('zq');
+		const status = editor.getByRole('status', { name: 'Search results' });
+		const where = editor.getByLabel('Search location', { exact: true });
+		await expect(status).toHaveText('5 matches');
+
+		// Find In lists the stories the document has, by Word's names, and limits the search.
+		const scope = editor.getByLabel('Find in', { exact: true });
+		await expect(scope.locator('option')).toHaveText([
+			'Entire document',
+			'Main Document',
+			'Headers and Footers',
+			'Comments',
+		]);
+		await scope.selectOption('comments');
+		await expect(status).toHaveText('2 matches');
+		await find.press('Enter');
+		await expect(where).toHaveText('Comments');
+		await expect(
+			editor.getByRole('complementary', { name: 'Comments', exact: true }),
+		).toBeVisible();
+		await scope.selectOption('headersFooters');
+		await expect(status).toHaveText('2 matches');
+		// The text box inside the header is searched with it, and opens the header.
+		await find.press('Enter');
+		await find.press('Enter');
+		await expect(status).toHaveText('2 of 2 matches');
+		await expect(where).toHaveText('Header -Section 1-');
+		await expect(editor.locator('.dve-header .ProseMirror')).toContainText('zq header');
+		await scope.selectOption('all');
+		await expect(status).toContainText('5 matches');
+
+		// Replace All changes every story it may (not another reviewer's comment) as one undo step.
+		await editor.getByLabel('Replace with', { exact: true }).fill('ok');
+		await editor.getByRole('button', { name: 'Replace all', exact: true }).click();
+		await expect(status).toHaveText('1 match');
+		await expect(surface).toContainText('ok body');
+		const comments = editor.getByRole('complementary', { name: 'Comments', exact: true });
+		await expect(comments).toContainText('ok mine');
+		await expect(comments).toContainText('zq theirs');
+		await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+		await expect(status).toHaveText('5 matches');
+		await expect(surface).toContainText('zq body');
+		await expect(comments).toContainText('zq mine');
+		await editor.getByRole('button', { name: 'Redo', exact: true }).click();
+		await expect(status).toHaveText('1 match');
+		await find.press('Escape');
+
+		// The Navigation pane's Results list shows matches from every story.
+		await editor.getByRole('tab', { name: 'View', exact: true }).click();
+		const navButton = editor.getByRole('button', { name: 'Navigation pane', exact: true });
+		await reveal(editor, navButton);
+		await navButton.click();
+		const rail = editor.getByRole('complementary', { name: 'Navigation pane', exact: true });
+		await rail.getByLabel('Search document', { exact: true }).fill('ok');
+		const results = rail.getByRole('list', { name: 'Results', exact: true }).getByRole('button');
+		await expect(results).toHaveCount(4);
+		await expect(results.nth(0)).toHaveText('ok body');
+		await expect(results.nth(1)).toContainText('Header -Section 1-');
+		await expect(results.nth(3)).toContainText('Comments');
+		await results.nth(0).click();
+		await expect.poll(() => editorSelectionText(editor)).toBe('ok');
+
+		const pending = page.waitForEvent('download');
+		await saveButton(page).click();
+		const zip = await JSZip.loadAsync(await readFile((await (await pending).path())!));
+		const header = await zip.file('word/header1.xml')!.async('string');
+		expect(header).toContain('ok header');
+		expect(header).toContain('ok header box');
+		expect(header).not.toContain('zq');
+		const commentsXml = await zip.file('word/comments.xml')!.async('string');
+		expect(commentsXml).toContain('ok mine');
+		expect(commentsXml).toContain('zq theirs');
+		expect(errors).toEqual([]);
+	});
+}

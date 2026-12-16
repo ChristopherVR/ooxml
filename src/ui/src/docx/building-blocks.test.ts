@@ -210,3 +210,40 @@ it('reports host workflows as not enabled until their callback is supplied', asy
 	expect(find!.search('now').count).toBe(1);
 	expect(view.state.doc.textContent).toBe('Find me now');
 });
+
+it("searches a host Find dialog's chosen Find In story across the document", () => {
+	const editor = document.createElement('docx-editor') as DocxEditorElement;
+	editor.surfaceOnly = true;
+	const model = createDocument();
+	model.blocks = [{ type: 'paragraph', id: 'p1', runs: [{ text: 'zq body' }] }];
+	model.footnotes = [
+		{
+			id: '1',
+			blocks: [
+				{
+					type: 'paragraph',
+					id: 'f1',
+					runs: [{ text: '1', noteMark: 'footnote' }, { text: ' zq' }],
+				},
+			],
+		},
+	];
+	model.comments = [{ id: '5', author: 'Someone', text: 'zq comment' }];
+	editor.documentModel = model;
+	let find: FindReplaceRequest | undefined;
+	editor.surfaceActions = { onOpenFindReplace: (request) => (find = request) };
+	document.body.append(editor);
+	expect(editor.getToolbarProps().openFindReplace()).toBe(true);
+	// Without a Find In choice, the text being edited, as before.
+	expect(find!.search('zq').count).toBe(1);
+	expect(find!.status.scope).toBe('main');
+	expect(find!.scopes()).toEqual(['main', 'comments', 'footnotes']);
+	expect(find!.search('zq', {}, 'all')).toMatchObject({ count: 3, scope: 'all' });
+	expect(find!.search('zq', {}, 'comments').count).toBe(1);
+	expect(find!.findNext()).toBe(true);
+	expect(find!.status).toMatchObject({ active: 1, story: { kind: 'comment' } });
+	expect(find!.search('zq', {}, 'footnotes').count).toBe(1);
+	expect(find!.replaceAll('ok')).toBe(1);
+	expect(JSON.stringify(editor.documentModel.footnotes)).toContain(' ok');
+	expect(find!.search('zq').count).toBe(1);
+});

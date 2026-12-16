@@ -288,7 +288,8 @@ export function findDocumentFormattedMatches(
 		const key = findStoryKey(story);
 		if (story.kind === 'main') {
 			matches.push(...findFormattedMatches(model.blocks, query, mergedOptions, key));
-		} else if (story.kind !== 'textBoxes') {
+		} else if ('blocks' in story) {
+			// Comments keep plain text only; text boxes are drawings the editor searches.
 			matches.push(...findFormattedMatches(story.blocks, query, mergedOptions, key));
 		}
 	}

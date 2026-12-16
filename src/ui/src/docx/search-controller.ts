@@ -1,7 +1,13 @@
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { hasFormatCriteria, type ReplaceFormatPatch } from 'ooxml-core/docx';
-import { expectDefined, FindPatternError, type FindOptions } from 'ooxml-core/docx/ui';
+import {
+	expectDefined,
+	FIND_SCOPES,
+	FindPatternError,
+	type FindOptions,
+	type FindScope,
+} from 'ooxml-core/docx/ui';
 import { findDocumentMatches } from './search-document';
 import {
 	findUnitMatches,
@@ -11,21 +17,15 @@ import {
 	type StoryMatch,
 } from './search-stories';
 import { applyReplacements, type SearchStoryHost } from './search-story-replace';
+import { searchResult, storyInfo, type SearchResult, type SearchStoryInfo } from './search-result';
 
 export type { SearchStoryHost } from './search-story-replace';
+export type { FindScope } from 'ooxml-core/docx/ui';
+export type { SearchResult, SearchStoryInfo } from './search-result';
 
 export interface SearchMatch {
 	from: number;
 	to: number;
-}
-
-/** The story a match is in: what the Find dialog names beside its count. */
-export interface SearchStoryInfo {
-	readonly kind: 'main' | 'footnote' | 'endnote' | 'textBoxes' | 'header' | 'footer';
-	/** Headers and footers: `default`, `first` or `even`. */
-	readonly slot?: 'default' | 'first' | 'even';
-	/** Headers and footers: the zero-based section that owns the part. */
-	readonly sectionIndex?: number;
 }
 
 export interface SearchStatus {
@@ -39,18 +39,24 @@ export interface SearchStatus {
 	invalid: boolean;
 	/** The story of the active match, when there is one. */
 	story?: SearchStoryInfo;
+	/** The Find In choice the search is limited to (`all` searches every story). */
+	scope: FindScope;
 }
 
 /** The Find options of the dialog: Match case, whole words, wildcards and the rest of More >>. */
 export type SearchOptions = FindOptions;
 
-/** A match Find selected outside an editor caret (a text box, a story it could not open). */
+/**
+ * A match Find selected outside an editor caret (a text box, a comment, a story it could not
+ * open): the unit and range of the match, and the selection placing it left in the body (`main`)
+ * or in an open story editor; any other selection means the user moved on.
+ */
 interface Placed {
 	readonly key: string;
 	readonly from: number;
 	readonly to: number;
-	/** The body selection right after placing it; any other selection means the user moved on. */
-	readonly body: SearchMatch;
+	readonly host: string;
+	readonly selection: SearchMatch;
 }
 
 /**
@@ -65,11 +71,14 @@ export class SearchController {
 	private activeIndex = -1;
 	private invalid = false;
 	private placed: Placed | undefined;
+	private scope: FindScope;
 
 	constructor(
 		private readonly getView: () => EditorView | undefined,
 		private readonly stories?: SearchStoryHost,
-	) {}
+	) {
+		this.scope = stories ? 'all' : 'main';
+	}
 
 	get status(): SearchStatus {
 		const story = this.matches[this.activeIndex]?.unit.story;
@@ -80,13 +89,36 @@ export class SearchController {
 			active: this.activeIndex < 0 ? 0 : this.activeIndex + 1,
 			readOnly: !this.getView()?.editable,
 			invalid: this.invalid,
-			...(story && {
-				story:
-					story.kind === 'header' || story.kind === 'footer'
-						? { kind: story.kind, slot: story.slot, sectionIndex: story.sectionIndex }
-						: { kind: story.kind },
-			}),
+			...(story && { story: storyInfo(story) }),
+			scope: this.scope,
 		};
+	}
+
+	/** Limits Find, Replace and the results to one Find In choice (`all`, the default, is every story). */
+	setScope(scope: FindScope): SearchStatus {
+		this.scope = this.stories ? scope : 'main';
+		return this.refresh();
+	}
+
+	/** The Find In choices this document has, in the dialog's order (Main Document always). */
+	scopes(): Exclude<FindScope, 'all'>[] {
+		const view = this.getView();
+		if (!view || !this.stories) return ['main'];
+		const present = new Set(
+			searchUnits(view.state.doc, this.stories.model()).map((unit) => unit.scope),
+		);
+		return FIND_SCOPES.filter((scope) => scope === 'main' || present.has(scope));
+	}
+
+	/** Every match with its story and context, in search order. */
+	results(): SearchResult[] {
+		return this.matches.map(searchResult);
+	}
+
+	/** Selects the match at `index` of `results()`, as Find Next would reach it. */
+	selectResult(index: number): SearchMatch | null {
+		if (!this.getView() || !this.matches[index]) return null;
+		return this.select(index);
 	}
 
 	search(query: string, options: SearchOptions = this.options): SearchStatus {
@@ -107,6 +139,7 @@ export class SearchController {
 						view.state.doc,
 						this.stories.model(),
 						open && { key: open.key, doc: open.view.state.doc },
+						this.scope,
 					)
 				: mainUnits(view.state.doc));
 			try {
@@ -176,62 +209,84 @@ export class SearchController {
 		return this.replace(view, [...this.matches], replacement, replaceFormat);
 	}
 
-	/** The open story's selection, a placed match, or the body caret, as a search-order position. */
+	/** A placed match, the open story's selection, or the body caret, as a search-order position. */
 	private cursor(): { order: number; pos: number } {
 		const orderOf = (key: string) => this.units.findIndex((unit) => unit.key === key);
+		const placed = this.currentPlaced();
+		if (placed && orderOf(placed.key) >= 0) return { order: orderOf(placed.key), pos: placed.from };
 		const open = this.stories?.openStory();
 		if (open && orderOf(open.key) >= 0)
 			return { order: orderOf(open.key), pos: open.view.state.selection.from };
-		const placed = this.currentPlaced();
-		if (placed && orderOf(placed.key) >= 0) return { order: orderOf(placed.key), pos: placed.from };
-		return { order: 0, pos: this.getView()?.state.selection.from ?? 0 };
+		const main = orderOf('main');
+		return main < 0
+			? { order: -1, pos: 0 }
+			: { order: main, pos: this.getView()?.state.selection.from ?? 0 };
+	}
+
+	/** Where a selection is: the open story editor, or the body (`main`). */
+	private selectionHost(): { key: string; selection: SearchMatch } | undefined {
+		const open = this.stories?.openStory();
+		if (open) return { key: open.key, selection: open.view.state.selection };
+		const selection = this.getView()?.state.selection;
+		return selection && { key: 'main', selection };
 	}
 
 	private currentPlaced(): Placed | undefined {
-		const selection = this.getView()?.state.selection;
 		const placed = this.placed;
-		if (!selection || !placed || this.stories?.openStory()) return undefined;
-		return selection.from === placed.body.from && selection.to === placed.body.to
-			? placed
-			: undefined;
+		const host = this.selectionHost();
+		if (!placed || !host || host.key !== placed.host) return undefined;
+		const { from, to } = host.selection;
+		return from === placed.selection.from && to === placed.selection.to ? placed : undefined;
 	}
 
 	private indexAtSelection(): number {
 		const same = (key: string, range: SearchMatch) => (match: StoryMatch) =>
 			match.unit.key === key && match.from === range.from && match.to === range.to;
-		const open = this.stories?.openStory();
-		if (open) return this.matches.findIndex(same(open.key, open.view.state.selection));
 		const placed = this.currentPlaced();
 		if (placed) return this.matches.findIndex(same(placed.key, placed));
-		const selection = this.getView()?.state.selection;
-		return selection ? this.matches.findIndex(same('main', selection)) : -1;
+		const host = this.selectionHost();
+		return host ? this.matches.findIndex(same(host.key, host.selection)) : -1;
 	}
 
 	private select(index: number): SearchMatch {
 		const view = this.getView()!;
 		const match = expectDefined(this.matches[index], 'search match');
 		const { unit } = match;
-		const place = (body: SearchMatch) => {
-			this.placed = { key: unit.key, from: match.from, to: match.to, body };
+		// Records the selection the match left, when no editor selects the match's text itself.
+		const place = () => {
+			const host = this.selectionHost();
+			if (host)
+				this.placed = {
+					key: unit.key,
+					from: match.from,
+					to: match.to,
+					host: host.key,
+					selection: { from: host.selection.from, to: host.selection.to },
+				};
 		};
 		this.placed = undefined;
 		// Selecting re-enters `refresh` through the editor's change handlers, so the placed match is
-		// recorded before the dispatch and the active index is settled again afterwards.
-		if (unit.key === 'main' || unit.textBoxPos !== undefined) {
+		// recorded before the next refresh reads it and the active index is settled afterwards.
+		const { story } = unit;
+		if (unit.key === 'main' || story.kind === 'textBoxes' || story.kind === 'comment') {
 			this.stories?.closeStory();
-			const { doc } = view.state;
-			let selection: TextSelection | NodeSelection;
-			if (unit.textBoxPos === undefined)
-				selection = TextSelection.create(doc, match.from, match.to);
+			if (story.kind === 'comment') this.stories?.showComment?.(story.id);
 			else {
-				selection = NodeSelection.create(doc, unit.textBoxPos);
-				place({ from: selection.from, to: selection.to });
+				const { doc } = view.state;
+				const selection =
+					unit.textBoxPos === undefined
+						? TextSelection.create(doc, match.from, match.to)
+						: NodeSelection.create(doc, unit.textBoxPos);
+				view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
 			}
-			view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
+			if (unit.key !== 'main') place();
+		} else if (unit.textBoxPos !== undefined) {
+			// A text box in a header, footer or note: its story opens with the box selected.
+			this.stories?.showStory(story, unit.textBoxPos, unit.textBoxPos + 1);
+			place();
 		} else {
-			this.stories?.showStory(unit.story, match.from, match.to);
-			const { from, to } = view.state.selection;
-			if (this.stories?.openStory()?.key !== unit.key) place({ from, to });
+			this.stories?.showStory(story, match.from, match.to);
+			if (this.stories?.openStory()?.key !== unit.key) place();
 		}
 		const settled = this.indexAtSelection();
 		this.activeIndex = settled < 0 ? index : settled;

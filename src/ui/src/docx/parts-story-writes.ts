@@ -21,6 +21,18 @@ export function notesTransaction(
 	kind: NoteKind,
 	blocks: ReadonlyMap<string, Block[]>,
 ): Transaction {
+	const tr = state.tr;
+	writeNotes(tr, model, kind, blocks);
+	return tr;
+}
+
+/** Adds the step that stores notes' new blocks to `tr`; returns the model it leaves. */
+export function writeNotes(
+	tr: Transaction,
+	model: DocumentModel,
+	kind: NoteKind,
+	blocks: ReadonlyMap<string, Block[]>,
+): DocumentModel {
 	const replace = (notes: Note[]) =>
 		notes.map((note) => {
 			const next = blocks.get(note.id);
@@ -28,7 +40,8 @@ export function notesTransaction(
 		});
 	const key = kind === 'footnote' ? 'footnotes' : 'endnotes';
 	const next = { ...model, ...(model[key] && { [key]: replace(model[key]) }) };
-	return state.tr.step(new NotePartsStep(notePartsJson(next)));
+	tr.step(new NotePartsStep(notePartsJson(next)));
+	return next;
 }
 
 /** Applies header/footer blocks to every section slot that shares the edited part. */
@@ -40,6 +53,23 @@ export function headerFooterTransaction(
 	sectionIndex: number,
 	blocks: Block[],
 ): Transaction {
+	const tr = state.tr;
+	writeHeaderFooter(tr, source, kind, slot, sectionIndex, blocks);
+	return tr;
+}
+
+/**
+ * Adds the steps that store a header or footer's new blocks, in every section slot that shares
+ * the part, to `tr`; returns the model it leaves, so several writes can share one transaction.
+ */
+export function writeHeaderFooter(
+	tr: Transaction,
+	source: DocumentModel,
+	kind: 'headers' | 'footers',
+	slot: HeaderFooterSlotName,
+	sectionIndex: number,
+	blocks: Block[],
+): DocumentModel {
 	let model = source;
 	if (!effectiveHeaderFooter(model, sectionIndex, kind, slot))
 		model = withBlankHeaderFooter(model, kind, newHeaderFooterId, sectionIndex, slot);
@@ -54,12 +84,12 @@ export function headerFooterTransaction(
 				slots[name] = { ...content, blocks: structuredClone(blocks) };
 		return { ...section, [kind]: slots };
 	});
-	const tr = state.tr;
 	const layout = sectionLayoutJson(sections);
-	if (layout !== state.doc.attrs.sections) tr.setDocAttribute('sections', layout);
-	if (Boolean(model.evenAndOddHeaders) !== state.doc.attrs.evenAndOddHeaders)
+	if (layout !== tr.doc.attrs.sections) tr.setDocAttribute('sections', layout);
+	if (Boolean(model.evenAndOddHeaders) !== tr.doc.attrs.evenAndOddHeaders)
 		tr.setDocAttribute('evenAndOddHeaders', Boolean(model.evenAndOddHeaders));
-	return tr.step(new SectionPartsStep(sectionPartsJson(sections)));
+	tr.step(new SectionPartsStep(sectionPartsJson(sections)));
+	return { ...model, sections };
 }
 
 /** The story key (`findStoryKey`) of the header or footer a section shows in `slot`. */

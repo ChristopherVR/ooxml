@@ -30,7 +30,6 @@ import {
 	headerFooterTransaction,
 	notesTransaction,
 } from './parts-story-writes';
-import type { HeaderFooterStory } from './search-story-replace';
 
 export interface PartsControllerHost extends EditorHost {
 	images(): ImageMediaCache;
@@ -499,25 +498,5 @@ export class PartsController {
 			Math.min(to, size),
 		);
 		active.dispatch(active.state.tr.setSelection(selection).scrollIntoView());
-	}
-
-	/** Replace All's write of a header or footer part, as its own undo step. */
-	writeHeaderFooter(story: HeaderFooterStory, blocks: Block[]): void {
-		const view = this.host.view();
-		if (!view?.editable || !this.host.canEditOutsideBody()) return;
-		const kind = story.kind === 'header' ? 'headers' : 'footers';
-		const model = this.host.model();
-		view.dispatch(
-			closeHistory(
-				headerFooterTransaction(view.state, model, kind, story.slot, story.sectionIndex, blocks),
-			),
-		);
-	}
-
-	/** Replace All's write of the footnotes or endnotes story, as one undo step. */
-	writeNotes(kind: NoteKind, blocks: ReadonlyMap<string, Block[]>): void {
-		const view = this.host.view();
-		if (!view?.editable || !this.host.canEditOutsideBody() || !blocks.size) return;
-		view.dispatch(closeHistory(notesTransaction(view.state, this.host.model(), kind, blocks)));
 	}
 }

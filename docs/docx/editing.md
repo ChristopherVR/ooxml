@@ -39,8 +39,17 @@ It avoids matches that split a Unicode grapheme, such as part of a combining seq
 or joined emoji. Format > Font, Paragraph and Style criteria are available in Find and
 Replace, on their own or with text.
 
+Find searches the body, then the headers and footers (and the text boxes in them),
+the footnotes and endnotes (and theirs), the comments and the body's text boxes. A match
+in a header, footer or note opens its editor; a match in a comment opens the Comments
+pane on its thread. **Find in** limits the search to one of them: Main Document,
+Headers and Footers, Comments, Footnotes, Endnotes or Text Boxes, listing only those the
+document has. The Navigation pane's search box lists every match in **Results**, with
+its story and the words around it; choose one to go to it.
+
 **Replace** changes the current match; **Replace all** changes the document's
-matches in one undoable operation. Replacement text takes the first matched
+matches in one undoable operation, across every story. A comment changes only when you
+could edit it yourself (your own, plain-text comment). Replacement text takes the first matched
 character's formatting. Text outside the match retains its formatting. Searching
 works in read-only mode; replacement is disabled. Existing DOCX preservation checks
 still apply when exporting edits around unsupported source content.

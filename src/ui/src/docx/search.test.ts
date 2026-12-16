@@ -289,7 +289,7 @@ describe('Find and Replace options', () => {
 		const query = panel.element.querySelector<HTMLInputElement>('[aria-label="Find text"]')!;
 		query.value = 'tab';
 		query.dispatchEvent(new Event('input'));
-		const special = panel.element.querySelector<HTMLSelectElement>('select')!;
+		const special = panel.element.querySelector<HTMLSelectElement>('.dve-search-special')!;
 		special.value = '^t';
 		special.dispatchEvent(new Event('change'));
 		expect(query.value).toBe('tab^t');

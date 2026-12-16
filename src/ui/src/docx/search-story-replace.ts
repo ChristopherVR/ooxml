@@ -1,24 +1,34 @@
-// Replace and Replace All across stories: the body and an open story editor take a transaction of
-// their own; a closed header, footer or note is rewritten from its model copy and handed to the
-// story host, and text boxes are rewritten in the body. Each story is one undo step, with every
-// footnote one story and every endnote another, as Word groups them.
+// Replace and Replace All across stories. Every story's text is kept in the body document (its
+// attributes hold the headers, footers, notes and comments), so a Replace All is one body
+// transaction and one undo step: the body's text, its text boxes, each closed header, footer and
+// note rewritten from its model copy, and the comments. A match in an open header, footer or note
+// editor (Replace on the active match) is replaced in that editor, as typing there would be.
 import { closeHistory } from 'prosemirror-history';
-import { TextSelection } from 'prosemirror-state';
+import { TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Block, DocumentModel, ReplaceFormatPatch } from 'ooxml-core/docx';
-import { expectDefined, replacementParts, type FindStory } from 'ooxml-core/docx/ui';
-import { replaceTargets, type ReplacementTarget } from './search-document';
-import { textBoxDrawingAttrs } from './text-box-commands';
 import {
+	commentThreadsFromDoc,
+	editCommentText,
+	expectDefined,
+	replacementParts,
+	setCommentThreads,
+	type FindStory,
+} from 'ooxml-core/docx/ui';
+import { replaceTargets, type ReplacementTarget } from './search-document';
+import { writeHeaderFooter, writeNotes } from './parts-story-writes';
+import {
+	replacedLines,
 	replacedStoryBlocks,
-	replacedTextBoxLines,
+	rewriteTextBox,
 	type SearchUnit,
 	type StoryMatch,
+	type TextBoxReplacement,
 } from './search-stories';
 
 export type HeaderFooterStory = Extract<FindStory, { kind: 'header' | 'footer' }>;
 
-/** How Find reaches the stories outside the body; the editor's parts controller provides it. */
+/** How Find reaches the stories outside the body; the editor provides it. */
 export interface SearchStoryHost {
 	model(): DocumentModel;
 	/** The open header, footer or note editor, keyed like `findStoryKey`. */
@@ -29,8 +39,13 @@ export interface SearchStoryHost {
 	closeStory(): void;
 	/** Headers, footers and notes are locked in collaboration and forms protection. */
 	canEditStories(): boolean;
-	writeHeaderFooter(story: HeaderFooterStory, blocks: Block[]): void;
-	writeNotes(kind: 'footnote' | 'endnote', notes: ReadonlyMap<string, Block[]>): void;
+	/** Shows a comment (the Comments pane on its thread, its anchor selected). */
+	showComment?(id: string): void;
+	/**
+	 * The reviewer Replace changes comments as: a comment changes only when this author may edit it.
+	 * Undefined while comments are locked.
+	 */
+	commentAuthor?(): string | undefined;
 }
 
 interface Entry {
@@ -38,61 +53,136 @@ interface Entry {
 	readonly target: ReplacementTarget;
 }
 
-/** One transaction over a view, the caret after the first replacement. */
-function replaceInView(
-	view: EditorView,
-	entries: readonly Entry[],
-	replaceFormat?: ReplaceFormatPatch,
-): number {
-	const transaction = replaceTargets(
-		view.state,
-		entries.map((entry) => entry.target),
-		replaceFormat,
-	);
-	const first = expectDefined(entries[0], 'first match').match;
-	const cursor = transaction.mapping.map(first.to, 1);
-	const selection = TextSelection.near(transaction.doc.resolve(cursor));
-	view.dispatch(closeHistory(transaction.setSelection(selection).scrollIntoView()));
-	return entries.length;
-}
-
-/** Every editable text box with matches, rewritten in one body transaction. */
-function replaceTextBoxes(view: EditorView, entries: readonly Entry[]): number {
-	let transaction = view.state.tr;
-	let count = 0;
-	for (const [unit, own] of byUnit(entries)) {
-		const pos = unit.textBoxPos;
-		const node = pos === undefined ? null : transaction.doc.nodeAt(pos);
-		if (pos === undefined || !node || !unit.replaceable) continue;
-		const lines = replacedTextBoxLines(
-			unit,
-			own.map((entry) => entry.target),
-		);
-		transaction = transaction.setNodeMarkup(pos, undefined, {
-			...node.attrs,
-			textBoxText: JSON.stringify(lines),
-			...textBoxDrawingAttrs(lines, node.attrs.textBoxBorder !== false, node.attrs),
-		});
-		count += own.length;
-	}
-	if (count) view.dispatch(closeHistory(transaction));
-	return count;
-}
-
-function byUnit(entries: readonly Entry[]): Map<SearchUnit, Entry[]> {
-	const units = new Map<SearchUnit, Entry[]>();
+function byUnit(entries: readonly Entry[]): Map<SearchUnit, ReplacementTarget[]> {
+	const units = new Map<SearchUnit, ReplacementTarget[]>();
 	for (const entry of entries) {
 		const list = units.get(entry.match.unit) ?? [];
-		list.push(entry);
+		list.push(entry.target);
 		units.set(entry.match.unit, list);
 	}
 	return units;
 }
 
 /**
+ * One transaction over an open story editor, for its text and its text boxes, the caret after
+ * the first text replacement.
+ */
+function replaceInView(
+	view: EditorView,
+	text: readonly Entry[],
+	boxes: readonly Entry[],
+	replaceFormat?: ReplaceFormatPatch,
+): number {
+	const transaction = replaceTargets(
+		view.state,
+		text.map((entry) => entry.target),
+		replaceFormat,
+	);
+	let count = text.length;
+	for (const [unit, targets] of byUnit(boxes))
+		if (rewriteTextBox(transaction, { unit, targets })) count += targets.length;
+	const first = text[0]?.match;
+	if (first) {
+		const cursor = transaction.mapping.map(first.to, 1);
+		transaction.setSelection(TextSelection.near(transaction.doc.resolve(cursor))).scrollIntoView();
+	}
+	if (transaction.docChanged) view.dispatch(closeHistory(transaction));
+	return count;
+}
+
+/** Each closed header, footer and note with matches, written into `tr`; the count replaced. */
+function writeStories(
+	tr: Transaction,
+	model: DocumentModel,
+	entries: readonly Entry[],
+	replaceFormat?: ReplaceFormatPatch,
+): number {
+	const stories = new Map<string, { unit?: SearchUnit; text: Entry[]; boxes: Entry[] }>();
+	for (const entry of entries) {
+		const { unit } = entry.match;
+		const key = unit.ownerKey ?? unit.key;
+		const story = stories.get(key) ?? { text: [], boxes: [] };
+		if (unit.ownerKey) story.boxes.push(entry);
+		else {
+			story.unit = unit;
+			story.text.push(entry);
+		}
+		stories.set(key, story);
+	}
+	let count = 0;
+	const notes = { footnote: new Map<string, Block[]>(), endnote: new Map<string, Block[]>() };
+	for (const { unit: own, text, boxes } of stories.values()) {
+		// A story whose own text has no match is still the owner of its text boxes' matches.
+		const unit = own ?? ownerUnit(expectDefined(boxes[0], 'text box match').match.unit);
+		const { story } = unit;
+		const replaced = replacedStoryBlocks(
+			unit,
+			text.map((entry) => entry.target),
+			[...byUnit(boxes)].map(([box, targets]): TextBoxReplacement => ({ unit: box, targets })),
+			replaceFormat,
+		);
+		if (!replaced.count) continue;
+		count += replaced.count;
+		if (story.kind === 'footnote' || story.kind === 'endnote')
+			notes[story.kind].set(story.id, replaced.blocks);
+		else if (story.kind === 'header' || story.kind === 'footer')
+			model = writeHeaderFooter(
+				tr,
+				model,
+				story.kind === 'header' ? 'headers' : 'footers',
+				story.slot,
+				story.sectionIndex,
+				replaced.blocks,
+			);
+	}
+	for (const kind of ['footnote', 'endnote'] as const)
+		if (notes[kind].size) model = writeNotes(tr, model, kind, notes[kind]);
+	return count;
+}
+
+/** The story unit a text box inside a header, footer or note belongs to. */
+function ownerUnit(box: SearchUnit): SearchUnit {
+	return {
+		story: box.story,
+		key: expectDefined(box.ownerKey, 'text box owner'),
+		group: box.group,
+		scope: box.scope,
+		doc: expectDefined(box.ownerDoc, 'text box owner document'),
+		replaceable: true,
+	};
+}
+
+/** The comments with matches that `author` may edit, rewritten into `tr`; the count replaced. */
+function writeComments(tr: Transaction, author: string, entries: readonly Entry[]): number {
+	const comments = commentThreadsFromDoc(tr.doc);
+	if (!comments) return 0;
+	let count = 0;
+	const next = [...comments];
+	for (const [unit, targets] of byUnit(entries)) {
+		const index = next.findIndex(
+			(comment) => unit.story.kind === 'comment' && comment.id === unit.story.id,
+		);
+		const comment = next[index];
+		if (!comment || !unit.replaceable) continue;
+		const edited = editCommentText(
+			comment,
+			author,
+			comment.text,
+			replacedLines(unit, targets).join('\n'),
+		);
+		if (!edited) continue;
+		next[index] = edited;
+		count += targets.length;
+	}
+	if (count) setCommentThreads(tr, next);
+	return count;
+}
+
+/**
  * Applies the replacement to `matches` (in search order) and returns how many were replaced. A
- * story that cannot change (read-only text boxes, locked headers and notes) is skipped. Throws
- * `FindPatternError` before changing anything when the replacement is invalid.
+ * story that cannot change (read-only text boxes, locked headers and notes, another reviewer's
+ * comment) is skipped. Throws `FindPatternError` before changing anything when the replacement is
+ * invalid.
  */
 export function applyReplacements(
 	view: EditorView,
@@ -112,55 +202,47 @@ export function applyReplacements(
 			parts: replacementParts(options.replacement, match, options.wildcards),
 		},
 	}));
-	const groups = new Map<string, Entry[]>();
+	const open = host?.openStory();
+	const main: Entry[] = [];
+	const boxes: Entry[] = [];
+	const stories: Entry[] = [];
+	const inOpen: Entry[] = [];
+	const inOpenBoxes: Entry[] = [];
+	const comments: Entry[] = [];
 	for (const entry of entries) {
-		const list = groups.get(entry.match.unit.group) ?? [];
-		list.push(entry);
-		groups.set(entry.match.unit.group, list);
+		const { unit } = entry.match;
+		if (unit.key === 'main') main.push(entry);
+		else if (!host) continue;
+		else if (unit.story.kind === 'textBoxes') boxes.push(entry);
+		else if (unit.story.kind === 'comment') comments.push(entry);
+		else if (open && unit.key === open.key) inOpen.push(entry);
+		else if (open && unit.ownerKey === open.key) inOpenBoxes.push(entry);
+		else stories.push(entry);
 	}
-	let count = 0;
-	for (const [group, own] of groups) {
-		const { unit } = expectDefined(own[0], 'group match').match;
-		if (group === 'main') {
-			count += replaceInView(view, own, options.replaceFormat);
-			continue;
-		}
-		if (!host) continue;
-		if (group === 'textBoxes') {
-			count += replaceTextBoxes(view, own);
-			continue;
-		}
-		if (!host.canEditStories()) continue;
-		const open = host.openStory();
-		if (open && own.every((entry) => entry.match.unit.key === open.key)) {
-			count += replaceInView(open.view, own, options.replaceFormat);
-			continue;
-		}
-		const { story } = unit;
-		if (story.kind === 'footnote' || story.kind === 'endnote') {
-			const notes = new Map<string, Block[]>();
-			for (const [noteUnit, list] of byUnit(own))
-				if (noteUnit.story.kind === 'footnote' || noteUnit.story.kind === 'endnote')
-					notes.set(
-						noteUnit.story.id,
-						replacedStoryBlocks(
-							noteUnit,
-							list.map((entry) => entry.target),
-							options.replaceFormat,
-						),
-					);
-			host.writeNotes(story.kind, notes);
-		} else if (story.kind === 'header' || story.kind === 'footer')
-			host.writeHeaderFooter(
-				story,
-				replacedStoryBlocks(
-					unit,
-					own.map((entry) => entry.target),
-					options.replaceFormat,
-				),
-			);
-		else continue;
-		count += own.length;
-	}
+	let count =
+		open && (inOpen.length || inOpenBoxes.length) && host?.canEditStories()
+			? replaceInView(open.view, inOpen, inOpenBoxes, options.replaceFormat)
+			: 0;
+	const tr = main.length
+		? replaceTargets(
+				view.state,
+				main.map((entry) => entry.target),
+				options.replaceFormat,
+			)
+		: view.state.tr;
+	count += main.length;
+	for (const [unit, targets] of byUnit(boxes))
+		if (rewriteTextBox(tr, { unit, targets })) count += targets.length;
+	if (stories.length && host?.canEditStories())
+		count += writeStories(tr, host.model(), stories, options.replaceFormat);
+	const author = comments.length ? host?.commentAuthor?.() : undefined;
+	if (author) count += writeComments(tr, author, comments);
+	if (!tr.docChanged) return count;
+	const first = main[0]?.match;
+	if (first)
+		tr.setSelection(
+			TextSelection.near(tr.doc.resolve(tr.mapping.map(first.to, 1))),
+		).scrollIntoView();
+	view.dispatch(closeHistory(tr));
 	return count;
 }
