@@ -116,6 +116,7 @@
 	"isVisioShadowPreset",
 	"isVisioStencilShape",
 	"isVisioThemeColorRef",
+	"layoutVisioArrowPath",
 	"layoutVisioFilledArrowLine",
 	"loadVisio",
 	"loadVisioStencilEditor",

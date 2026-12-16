@@ -4165,12 +4165,20 @@ installed Visio 16 build is used to check that saved files open without repair.
       themed bevel path has no real-file evidence. Text has no Visio font metrics.
 - [x] **P2** Every built-in arrowhead style 1 to 45 (style 13 in the sample drawings) is drawn
       from glyphs and setbacks measured in Visio 16 SVG exports (`filled-arrow.ts`,
-      `open-arrow.ts`); custom `USE()` line ends are still reported, and off a straight
-      round-capped line a glyph is drawn without its setback (`src/ui/src/visio/arrowheads.ts`).
-- [ ] **P2** Arrowhead setbacks are applied only to a straight two-point round-capped line: on a
-      routed (polyline) or curved connector, or a square- or flat-capped line, the line is not
-      trimmed and the glyph sits on its end, and the viewer reports it
-      (`src/ui/src/visio/arrowheads.ts`; the flowchart and architecture samples, 2026-11-27).
+      `open-arrow.ts`); custom `USE()` line ends are still reported.
+- [x] **P2** Arrowhead setbacks follow Visio 16 on every open line, measured from its SVG exports
+      and page renders (`scripts/office/visio/record-visio-arrow-paths.ps1`, 2026-12-17): a
+      straight end row (routed connectors, LineTo chains) is cut back along its own segment, or
+      keeps its end with the tip on it when the segment is shorter than the setback; a curved end
+      row (ArcTo, EllipticalArcTo, NURBSTo, splines, curved connectors) is cut where it meets the
+      setback circle with a short stem toward the tip; a PolylineTo end row is not cut; round,
+      square and flat caps all use the same setback. Geometry in `geometry/open-path.ts`, rules in
+      `visio/arrow-path.ts` (the parser records NURBS, spline and PolylineTo end rows); evidence
+      `visio/arrow-path.test.ts` against `__fixtures__/arrow-paths-native.*` and the flowchart and
+      architecture samples, which no longer raise the notice (`visio/arrow-path-samples.test.ts`
+      in `ooxml-ui`). Still reported: a closed path, and setbacks that overlap on a short line,
+      keep the line whole. One exploratory interpolated spline exported untrimmed while another
+      was cut; that difference is not modelled.
 - [ ] **P2** Shape text is measured and wrapped with browser fonts, so a block can run past its
       saved text-box height where Visio fits it; the viewer reports it
       (`src/ui/src/visio/render-text.ts`).

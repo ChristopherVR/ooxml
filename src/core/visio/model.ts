@@ -27,11 +27,18 @@ export interface VisioDiagnostic {
 	pageId?: string;
 	shapeId?: string;
 }
+/** How an open path's end row is drawn, which decides how an arrowhead sets the line back. */
+export type VisioGeometryEnd = 'line' | 'curve' | 'polyline';
 export interface VisioGeometry {
 	/** SVG path data in local, y-up, inch coordinates. No untrusted markup. */
 	path: string;
 	fill: boolean;
 	stroke: boolean;
+	/**
+	 * Kinds of the first and last drawing rows, present only when the path data alone cannot
+	 * tell them (a NURBS or spline row drawn as straight pieces, or a PolylineTo row).
+	 */
+	ends?: readonly [VisioGeometryEnd, VisioGeometryEnd];
 }
 export interface VisioGradientPaint {
 	stops: { offset: number; color: string; opacity: number }[];

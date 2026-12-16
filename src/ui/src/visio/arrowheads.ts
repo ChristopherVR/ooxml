@@ -1,7 +1,8 @@
 import {
 	visioOpenArrowPath,
 	visioFilledArrow,
-	layoutVisioFilledArrowLine,
+	layoutVisioArrowPath,
+	type VisioGeometryEnd,
 	type VisioStyle,
 } from 'ooxml-core/visio';
 import { safeColor, svgElement } from './render-svg';
@@ -16,6 +17,7 @@ export function applyArrowheads(
 	defs: SVGDefsElement,
 	warnings: Set<string>,
 	resources?: RenderResources,
+	ends?: readonly [VisioGeometryEnd, VisioGeometryEnd],
 ): void {
 	const filledStart = visioFilledArrow(
 		style.startArrow,
@@ -23,9 +25,11 @@ export function applyArrowheads(
 		style.lineWidth,
 	);
 	const filledEnd = visioFilledArrow(style.endArrow, style.endArrowSize ?? 2, style.lineWidth);
+	// Visio sets the line back the same way for every line cap; the core walks routed and curved
+	// paths as well as straight ones.
 	const layout =
-		(filledStart || filledEnd) && (style.lineCap === undefined || style.lineCap === 'round')
-			? layoutVisioFilledArrowLine(path.getAttribute('d') ?? '', filledStart, filledEnd)
+		filledStart || filledEnd
+			? layoutVisioArrowPath(path.getAttribute('d') ?? '', filledStart, filledEnd, ends)
 			: undefined;
 	if (layout) path.setAttribute('d', layout.path);
 	const color = safeColor(style.lineColor);
@@ -41,11 +45,13 @@ export function applyArrowheads(
 			warnings.add(`Arrowhead style ${code} is not rendered in this build.`);
 			continue;
 		}
-		// Off a straight round-capped line the glyph keeps its shape but the line is not set back.
+		// A closed path, or setbacks that overlap on a short line, keep the line whole.
 		const setback = layout ? (side === 'start' ? layout.startSetback : layout.endSetback) : 0;
 		if (filledArrow && (layout || !GENERIC.has(code))) {
 			if (!layout)
-				warnings.add('Arrowheads on curved or square-capped lines are not set back from the end.');
+				warnings.add(
+					'Arrowheads on closed paths or overlapping on a short line are not set back from the end.',
+				);
 			const key = `f|${side}|${setback}|${filledArrow.filled ? 1 : 0}|${filledArrow.path}|${color}|${style.lineWidth}|${opacity}`;
 			const existing = resources?.cachedMarker(key);
 			if (existing) {

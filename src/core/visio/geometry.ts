@@ -6,7 +6,7 @@ import {
 	roundedOrthogonalPath,
 	type RectanglePoint,
 } from './rounded-geometry';
-import type { VisioGeometry, VisioMatrix } from './model';
+import type { VisioGeometry, VisioGeometryEnd, VisioMatrix } from './model';
 import { number, type Cells, type Report, type Sheet } from './sheet';
 
 const clean = (value: number) => (Math.abs(value) < 1e-12 ? 0 : Number(value.toFixed(9)));
@@ -98,6 +98,16 @@ function ellipticalArc(
 	if (!Number.isFinite(radius) || radius > 1e9) return undefined;
 	return `A ${point(radius, radius / ratio)} ${clean((angle * 180) / Math.PI)} ${large} ${sweep} ${point(x, y)}`;
 }
+/** Rows drawn as one line or curve command (splines, NURBS and polylines are tracked apart). */
+const SEGMENT_ROWS = new Set([
+	'LineTo',
+	'RelLineTo',
+	'ArcTo',
+	'EllipticalArcTo',
+	'RelEllipticalArcTo',
+	'RelQuadBezTo',
+	'RelCubBezTo',
+]);
 /** Converts the supported cached Geometry rows into inert SVG path data. */
 export function geometryPaths(
 	sheet: Sheet,
@@ -137,6 +147,19 @@ export function geometryPaths(
 			currentY = 0,
 			currentValid = false,
 			supported = true;
+		// The first and last drawing rows decide how arrowheads set the line back.
+		let firstEnd: VisioGeometryEnd | undefined,
+			lastEnd: VisioGeometryEnd | undefined,
+			firstExplicit = false,
+			lastExplicit = false;
+		const drawn = (kind: VisioGeometryEnd, explicit: boolean) => {
+			if (!firstEnd) {
+				firstEnd = kind;
+				firstExplicit = explicit;
+			}
+			lastEnd = kind;
+			lastExplicit = explicit;
+		};
 		for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
 			const row = rows[rowIndex]!;
 			consume();
@@ -170,6 +193,7 @@ export function geometryPaths(
 					);
 					if (spline) {
 						commands.push(spline.path);
+						drawn('curve', true);
 						currentX = spline.endX;
 						currentY = spline.endY;
 						currentValid = true;
@@ -194,6 +218,7 @@ export function geometryPaths(
 			const x = cell('X') * xScale,
 				y = cell('Y') * yScale;
 			linePoints?.push([x, y]);
+			const emitted = commands.length;
 			switch (row.type) {
 				case 'MoveTo':
 				case 'RelMoveTo':
@@ -313,8 +338,10 @@ export function geometryPaths(
 						consume,
 						consumeWork,
 					);
-					if (suffix) commands.push(suffix);
-					else supported = false;
+					if (suffix) {
+						commands.push(suffix);
+						drawn(row.type === 'NURBSTo' ? 'curve' : 'polyline', true);
+					} else supported = false;
 					break;
 				}
 				default:
@@ -324,6 +351,10 @@ export function geometryPaths(
 						`Geometry row ${row.type || '(missing type)'} is unsupported; its geometry section was omitted.`,
 					);
 			}
+			// For a single-command row the command letter tells a line from a curve.
+			const own = commands[emitted];
+			if (own && commands.length === emitted + 1 && SEGMENT_ROWS.has(row.type))
+				drawn(own.startsWith('L') ? 'line' : 'curve', false);
 			currentValid =
 				Number.isFinite(number(row.cells, 'X', NaN)) &&
 				Number.isFinite(number(row.cells, 'Y', NaN)) &&
@@ -356,6 +387,9 @@ export function geometryPaths(
 				path: rounded ?? commands.join(' '),
 				fill: !number(section.cells, 'NoFill', 0, report),
 				stroke: !number(section.cells, 'NoLine', 0, report),
+				...(firstEnd && lastEnd && (firstExplicit || lastExplicit)
+					? { ends: [firstEnd, lastEnd] as const }
+					: {}),
 			});
 	}
 	return geometry;

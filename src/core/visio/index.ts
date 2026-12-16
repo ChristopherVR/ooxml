@@ -419,6 +419,7 @@ export {
 	type VisioFilledArrow,
 	type VisioArrowLineLayout,
 } from './filled-arrow';
+export { layoutVisioArrowPath } from './arrow-path';
 export { VISIO_PICTURE_MAX_BYTES, VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
 export {
 	VISIO_CHART_OBJECT_MAX_BYTES,

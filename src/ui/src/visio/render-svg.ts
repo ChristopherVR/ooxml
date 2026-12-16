@@ -321,7 +321,7 @@ function drawOwn(
 				path.setAttribute('stroke-dasharray', dash.join(' '));
 			} else warnings.add('An unresolved line pattern is shown as a solid stroke.');
 		}
-		if (stroked) applyArrowheads(path, lineStyle, defs, warnings, resources);
+		if (stroked) applyArrowheads(path, lineStyle, defs, warnings, resources, geometry.ends);
 		group.append(path);
 		paths.push(path);
 	}

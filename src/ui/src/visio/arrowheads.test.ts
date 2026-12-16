@@ -7,7 +7,8 @@ import { demoDocument } from 'ooxml-core/visio/ui';
 import { renderPage } from './render-svg';
 import { exportPageSvg } from './export-svg';
 
-function scene(path = 'M 0 0 L 1 0 L 1 1') {
+// A closed path cannot be set back, so code 5 falls back to the generic marker.
+function scene(path = 'M 0 0 L 1 0 L 1 1 Z') {
 	const model = structuredClone(demoDocument);
 	const shape = model.pages[0]!.shapes[1]!;
 	shape.geometry = [{ path, fill: false, stroke: true }];
@@ -76,27 +77,42 @@ function checkConcaveMarker(marker: Element) {
 }
 
 describe('code-5 concave arrows', () => {
-	it.each([
-		'M 0 0 L 1 0 L 1 1',
-		'M 0 0 Q 0 1 1 1',
-		'M 0 0 L -1 1 L -2 1',
-		'M 0 0 L 1 -1 L 2 -1',
-		'M 0 0 L 0 0',
-	])('keeps both endpoint anchors and local orientation for %s', (path) => {
-		const { model } = scene(path);
-		const result = renderPage(model, model.pages[0]!);
-		const line = result.svg.querySelector('[data-shape-id="c1"] path')!;
-		expect(line.getAttribute('d')).toBe(path);
-		const markers = [...result.svg.querySelectorAll('marker')];
-		expect(markers).toHaveLength(2);
-		expect(new Set(markers.map((m) => m.id)).size).toBe(2);
-		markers.forEach(checkConcaveMarker);
-		for (const [i, side] of ['start', 'end'].entries())
-			expect(line.getAttribute(`marker-${side}`)).toBe(`url(#${markers[i]!.id})`);
-		expect(result.warnings).not.toContain('Arrowhead style 5 is not rendered in this build.');
-		expect(result.warnings.some((w) => w.includes('sizing is approximate'))).toBe(true);
-		result.dispose();
-	});
+	it.each(['M 0 0 L 1 0 L 1 1', 'M 0 0 Q 0 1 1 1', 'M 0 0 L -1 1 L -2 1', 'M 0 0 L 1 -1 L 2 -1'])(
+		'sets the native glyph back on the routed or curved path %s',
+		(path) => {
+			const { model } = scene(path);
+			const result = renderPage(model, model.pages[0]!);
+			const line = result.svg.querySelector('[data-shape-id="c1"] path')!;
+			expect(line.getAttribute('d')).not.toBe(path);
+			const markers = [...result.svg.querySelectorAll('marker')];
+			expect(markers).toHaveLength(2);
+			markers.forEach(checkConcaveMarker);
+			for (const marker of markers) {
+				expect(marker.querySelector('path')!.getAttribute('stroke')).toBe('none');
+				expect(Number(marker.getAttribute('refX'))).toBeLessThan(0);
+			}
+			expect(result.warnings.some((w) => /arrowhead/i.test(w))).toBe(false);
+			result.dispose();
+		},
+	);
+	it.each(['M 0 0 L 1 0 L 1 1 Z', 'M 0 0 L 0 0'])(
+		'keeps both endpoint anchors and local orientation for %s',
+		(path) => {
+			const { model } = scene(path);
+			const result = renderPage(model, model.pages[0]!);
+			const line = result.svg.querySelector('[data-shape-id="c1"] path')!;
+			expect(line.getAttribute('d')).toBe(path);
+			const markers = [...result.svg.querySelectorAll('marker')];
+			expect(markers).toHaveLength(2);
+			expect(new Set(markers.map((m) => m.id)).size).toBe(2);
+			markers.forEach(checkConcaveMarker);
+			for (const [i, side] of ['start', 'end'].entries())
+				expect(line.getAttribute(`marker-${side}`)).toBe(`url(#${markers[i]!.id})`);
+			expect(result.warnings).not.toContain('Arrowhead style 5 is not rendered in this build.');
+			expect(result.warnings.some((w) => w.includes('sizing is approximate'))).toBe(true);
+			result.dispose();
+		},
+	);
 	it.each([0, 0.35, 1])('uses safe paint and opacity %s once on the glyph', (opacity) => {
 		const { model, shape } = scene();
 		shape.style.lineColor = 'url(https://invalid.example/paint)';
