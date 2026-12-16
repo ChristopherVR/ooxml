@@ -66,6 +66,8 @@ export interface CharacterStyleDefinition extends StyleMetadata {
 	formatting: RunFormatting;
 	/** `w:rPr/w:lang/@w:eastAsia`, which selects the kinsoku set of the style's text. */
 	eastAsiaLanguage?: string;
+	/** `w:rPr/w:lang/@w:bidi`, the language of the style's complex-script text. */
+	bidiLanguage?: string;
 }
 /** Parsed run-level style data (docDefaults `rPrDefault` plus character/paragraph style `rPr`). */
 export interface RunStyleCatalog {
@@ -74,6 +76,8 @@ export interface RunStyleCatalog {
 	usesImplicitRunDefaults?: true;
 	/** `w:rPrDefault`'s `w:lang/@w:eastAsia`. */
 	docDefaultsEastAsiaLanguage?: string;
+	/** `w:rPrDefault`'s `w:lang/@w:bidi`. */
+	docDefaultsBidiLanguage?: string;
 	styles: Record<string, CharacterStyleDefinition>;
 	/** Ids of styles kept as source XML, such as numbering styles. */
 	reservedStyleIds?: string[];

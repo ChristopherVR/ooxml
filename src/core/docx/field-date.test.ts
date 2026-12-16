@@ -20,7 +20,8 @@ describe('Word date and time fields', () => {
 
 	it('uses Word defaults for DATE and TIME without a picture', () => {
 		expect(dateFieldResult('DATE', ' DATE ', date)).toBe('9/7/2026');
-		expect(dateFieldResult('TIME', ' TIME ', date)).toBe('2:05 pm');
+		// Measured in Word 16: an English TIME without a picture shows capital PM.
+		expect(dateFieldResult('TIME', ' TIME ', date)).toBe('2:05 PM');
 		expect(dateFieldResult('DATE', ' DATE \\@ "d MMMM yyyy" ', date, 'fr-FR')).toBe(
 			'7 septembre 2026',
 		);
@@ -46,7 +47,7 @@ describe('Word date and time fields', () => {
 	});
 });
 
-it.each(['de-DE', 'es-ES', 'fr-FR', 'nl-NL', 'ru-RU'])(
+it.each(['de-DE', 'es-ES', 'fr-FR', 'fr-CA', 'nl-NL', 'it-IT', 'pt-BR', 'pt-PT', 'ru-RU', 'sv-SE'])(
 	'uses the empty Word day-period label for explicit DATE/TIME pictures in %s',
 	(locale) => {
 		const morning = new Date(2026, 11, 13, 8, 5);
@@ -59,9 +60,9 @@ it.each(['de-DE', 'es-ES', 'fr-FR', 'nl-NL', 'ru-RU'])(
 	},
 );
 
-it('leaves the default TIME and non-Word pictures alone', () => {
+it("uses the language's designator in the default TIME too, and leaves other pictures alone", () => {
 	const date = new Date(2026, 11, 13, 20, 5);
-	expect(dateFieldResult('TIME', 'TIME', date, 'fr-FR')).toBe('8:05 pm');
+	expect(dateFieldResult('TIME', 'TIME', date, 'fr-FR')).toBe('8:05 ');
 	expect(dateFieldResult('TIME', 'TIME \\@ "h:mm AM/PM"', date, 'en-GB')).toBe('8:05 PM');
 	expect(formatWordDate(date, 'h:mm AM/PM', 'fr-FR')).toBe('8:05 PM');
 });

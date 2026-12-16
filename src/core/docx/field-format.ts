@@ -9,6 +9,7 @@ import {
 	type FieldTextCase,
 } from './field-instruction';
 import { formatDatePicture } from '../text/date-picture';
+import { wordFieldDateOptions } from './field-date';
 import { formatListNumber } from './numbering-list-format';
 import { cardinalWords, letterLabel, ordinalWords, romanNumeral } from './numbering-text';
 
@@ -165,7 +166,8 @@ export function applyFieldFormat(text: string, format: FieldFormat): string {
 
 /**
  * A date result: with a `\@` picture, `date` drawn with it, month and day names in `locale` (the
- * result run's language, a month after a day number in its contextual form as DATE gives it);
+ * result run's language, with its designators; a month after a day number in its contextual form
+ * as DATE gives it);
  * undefined without one.
  */
 export function fieldDateResult(
@@ -176,7 +178,7 @@ export function fieldDateResult(
 	return format.datePicture === undefined
 		? undefined
 		: applyFieldFormat(
-				formatDatePicture(date, format.datePicture, { locale, monthAfterDay: true }),
+				formatDatePicture(date, format.datePicture, wordFieldDateOptions(locale)),
 				format,
 			);
 }

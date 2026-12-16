@@ -31,6 +31,14 @@ describe('formatDatePicture', () => {
 		expect(formatDatePicture(new Date(2026, 0, 1, 0, 5), 'h:mm tt')).toBe('12:05 AM');
 	});
 
+	it('shows a locale designator pair, AM/PM in capitals, and tt literally when asked', () => {
+		const periods = ['a. m.', 'p. m.'] as const;
+		expect(formatDatePicture(date, 'h tt|AM/PM|am/pm', { periods })).toBe('3 p. m.|P. M.|p. m.');
+		expect(formatDatePicture(date, 'h:mm tt AM/PM', { periods: ['', ''], literalTt: true })).toBe(
+			'3:07 tt ',
+		);
+	});
+
 	it('copies quoted and unknown text literally', () => {
 		expect(formatDatePicture(date, "'Week of' d MMM")).toBe('Week of 6 Nov');
 		expect(formatDatePicture(date, 'yyyy "year"')).toBe('2026 year');

@@ -83,7 +83,14 @@ function builtins(): Map<string, LatentStyleChoice> {
 		const own = xml.find((style) => style.includes(`w:styleId="${id}"`))!;
 		const catalog = parseRunStyleCatalog(wrap([own]));
 		const style = catalog.styles[id]!;
-		const { formatting: _f, type, linkedStyle: _l, eastAsiaLanguage: _e, ...metadata } = style;
+		const {
+			formatting: _f,
+			type,
+			linkedStyle: _l,
+			eastAsiaLanguage: _e,
+			bidiLanguage: _b,
+			...metadata
+		} = style;
 		parsed.set(id, { ...metadata, kind: type === 'character' ? 'character' : 'paragraph' });
 	}
 	return parsed;

@@ -4,7 +4,7 @@ import { loadDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { openPdf } from '../../pdf/index';
 import { pageReference, relativePageReferenceText } from '../page-reference-field';
-import { exportDocxPdf } from './export-pdf';
+import { exportDocxPdf, type DocxPdfOptions } from './export-pdf';
 
 // PAGEREF \p shows "above" or "below" when it is on its bookmark's page, else "on page N".
 
@@ -19,14 +19,14 @@ const pageBreak = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
 const marked = (id: number, name: string, text: string) =>
 	`<w:p><w:bookmarkStart w:id="${id}" w:name="${name}"/>${run(text)}<w:bookmarkEnd w:id="${id}"/></w:p>`;
 
-async function pagesText(body: string): Promise<string[]> {
+async function pagesText(body: string, options: DocxPdfOptions = {}): Promise<string[]> {
 	const zip = new JSZip();
 	zip.file(
 		'word/document.xml',
 		`<w:document xmlns:w="${W}"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720"/></w:sectPr></w:body></w:document>`,
 	);
 	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
-	const { bytes } = await exportDocxPdf(model, { measurer });
+	const { bytes } = await exportDocxPdf(model, { measurer, ...options });
 	const pdf = await openPdf(bytes);
 	const texts: string[] = [];
 	for (let index = 0; index < pdf.pageCount; index++)
@@ -60,6 +60,38 @@ describe('PAGEREF \\p', () => {
 		);
 		expect(first).toContain('Up above Down below Far on page 2');
 		expect(second).toContain('Back on page 1');
+	});
+
+	const relativeBody = (language?: string) => {
+		const lang = language ? `<w:rPr><w:lang w:val="${language}"/></w:rPr>` : '';
+		const reference = (name: string) =>
+			field(`PAGEREF ${name} \\p`, 'x').replaceAll('<w:r>', `<w:r>${lang}`);
+		return (
+			marked(1, 'Before', 'Before text') +
+			`<w:p>${run('Up ')}${reference('Before')}${run(' Down ')}${reference('After')}${run(' Far ')}${reference('Later')}</w:p>` +
+			marked(2, 'After', 'After text') +
+			pageBreak +
+			marked(3, 'Later', 'Later text')
+		);
+	};
+
+	it("keeps Word's own language whatever the field language is", async () => {
+		// An English Word 16 showed the English words for fields in German, Japanese and 22 other
+		// languages.
+		for (const language of ['de-DE', 'ja-JP', 'nl-NL'])
+			expect((await pagesText(relativeBody(language)))[0]).toContain(
+				'Up above Down below Far on page 2',
+			);
+	});
+
+	it('says the words in the display language the host names', async () => {
+		const text = async (language: string) =>
+			(await pagesText(relativeBody('en-US'), { pageReferenceLanguage: language }))[0];
+		expect(await text('nl-NL')).toContain('Up boven Down onder Far op pagina 2');
+		expect(await text('es')).toContain('Up por encima Down por debajo Far en la página 2');
+		expect(await text('it-IT')).toContain('Up sopra Down sotto Far nella pagina 2');
+		// Without words a Microsoft source agrees on, German keeps the English ones.
+		expect(await text('de-DE')).toContain('Up above Down below Far on page 2');
 	});
 
 	it('compares positions within one paragraph', () => {

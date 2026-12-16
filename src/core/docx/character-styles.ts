@@ -6,6 +6,7 @@ import { parseRunProperties } from './run-properties';
 import { inheritanceCycleEntries } from './style-inheritance';
 
 const eastAsiaLanguageOf = (rPr: XmlElement | undefined) => getW(first(rPr, 'lang'), 'eastAsia');
+const bidiLanguageOf = (rPr: XmlElement | undefined) => getW(first(rPr, 'lang'), 'bidi');
 
 /** Parses `styles.xml`'s `rPrDefault` plus every character/paragraph style's `w:rPr`. */
 export function parseRunStyleCatalog(xml: string | XmlElement): RunStyleCatalog {
@@ -23,22 +24,26 @@ export function parseRunStyleCatalog(xml: string | XmlElement): RunStyleCatalog 
 		}
 		const linkedStyle = getW(first(element, 'link'), 'val');
 		const eastAsiaLanguage = eastAsiaLanguageOf(first(element, 'rPr'));
+		const bidiLanguage = bidiLanguageOf(first(element, 'rPr'));
 		styles[id] = {
 			...readStyleMetadata(element, id),
 			type,
 			...(linkedStyle ? { linkedStyle } : {}),
 			formatting: parseRunProperties(first(element, 'rPr')),
 			...(eastAsiaLanguage ? { eastAsiaLanguage } : {}),
+			...(bidiLanguage ? { bidiLanguage } : {}),
 		};
 	}
 	const warnings = inheritanceCycleEntries(styles).map(
 		(id) => `Character style inheritance cycle detected at "${id}"; cyclic inheritance is ignored.`,
 	);
 	const docDefaultsEastAsiaLanguage = eastAsiaLanguageOf(defaults);
+	const docDefaultsBidiLanguage = bidiLanguageOf(defaults);
 	return {
 		docDefaults: parseRunProperties(defaults),
 		...(defaults ? {} : { usesImplicitRunDefaults: true }),
 		...(docDefaultsEastAsiaLanguage ? { docDefaultsEastAsiaLanguage } : {}),
+		...(docDefaultsBidiLanguage ? { docDefaultsBidiLanguage } : {}),
 		styles,
 		...(reservedStyleIds.length && { reservedStyleIds }),
 		warnings,

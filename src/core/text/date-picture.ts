@@ -22,6 +22,15 @@ export interface DatePictureOptions {
 	uppercasePeriod?: boolean;
 	/** A locale whose explicit am/pm and AM/PM designators are empty (keeps picture separators). */
 	omitAmPmDesignator?: boolean;
+	/**
+	 * The locale's own morning and afternoon designators, as Word fields show them. When set,
+	 * `am/pm` and `tt` show them as they are and `AM/PM` in capitals (an empty pair shows
+	 * nothing and keeps the picture's separators); `uppercasePeriod` and `omitAmPmDesignator` are
+	 * then ignored.
+	 */
+	periods?: readonly [am: string, pm: string];
+	/** `tt` is literal text, as in Word field pictures, which have no such token. */
+	literalTt?: boolean;
 }
 
 const TOKENS =
@@ -61,6 +70,14 @@ function name(
 	return formatter.formatToParts(date).find((item) => item.type === part)?.value ?? '';
 }
 
+function upperCase(text: string, locale: string): string {
+	try {
+		return text.toLocaleUpperCase(locale);
+	} catch {
+		return text.toUpperCase();
+	}
+}
+
 /** Formats `date` with a date/time picture; see the module comment for the tokens. */
 export function formatDatePicture(
 	date: Date,
@@ -85,7 +102,12 @@ export function formatDatePicture(
 		// Japanese and Chinese give the bare number there, with the month sign as a literal.
 		return /\p{L}/u.test(contextual) ? contextual : label({ month: width });
 	};
+	const periods = options.periods;
+	const period = periods && (hours < 12 ? periods[0] : periods[1]);
 	return picture.replace(TOKENS, (token) => {
+		if (token === 'tt' && options.literalTt) return token;
+		if (period !== undefined && (token === 'am/pm' || token === 'AM/PM' || token === 'tt'))
+			return token === 'AM/PM' ? upperCase(period, locale) : period;
 		switch (token) {
 			case 'yyyy':
 				return pad(year, 4);

@@ -1,4 +1,5 @@
 import { formatDatePicture } from '../../text/date-picture';
+import { wordFieldDateOptions } from '../field-date';
 import { compareFieldValues, evaluateIfField } from '../conditional-field';
 import { applyFieldFormat, parseFieldInstruction, type FieldFormat } from '../field-format';
 import { fieldName } from '../field-runs';
@@ -120,9 +121,8 @@ function formatMergeValue(value: MailMergeValue, format: FieldFormat, locale: st
 		const date = validDate(value);
 		if (date)
 			text = formatDatePicture(date, format.datePicture, {
-				locale,
+				...wordFieldDateOptions(locale),
 				utc: true,
-				monthAfterDay: true,
 			});
 	} else if (format.numberPicture !== undefined) {
 		const number = validNumber(text);

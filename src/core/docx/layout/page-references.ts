@@ -81,12 +81,14 @@ export function pageReferenceTargets(
 
 /**
  * What the page references show after `result`: each bookmark's page label by its name, and each
- * `\p` field's "above", "below" or "on page N" by `relativePageReferenceKey`.
+ * `\p` field's "above", "below" or "on page N" (in Word's display `language`) by
+ * `relativePageReferenceKey`.
  */
 export function pageReferenceLabels(
 	model: DocumentModel,
 	targets: ReadonlyMap<string, PageReferenceTarget>,
 	result: LayoutResult,
+	language?: string,
 ): ReadonlyMap<string, string> {
 	const labels = pageNumbers(model, result.pages);
 	const pageOf = printBlockPages(result);
@@ -118,7 +120,11 @@ export function pageReferenceLabels(
 			if (page === undefined) continue;
 			references.set(
 				relativePageReferenceKey(paragraph.id, field.from),
-				relativePageReferenceText({ page, order: order.get(paragraph.id) ?? -1, offset }, target),
+				relativePageReferenceText(
+					{ page, order: order.get(paragraph.id) ?? -1, offset },
+					target,
+					language,
+				),
 			);
 		}
 	return references;

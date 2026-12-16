@@ -10,9 +10,9 @@ import type { DocumentModel, Paragraph } from '../model';
 import type { LayoutBlock, LayoutDocumentInput, LayoutParagraph, LayoutRun } from './input';
 import { reviewSourceLength } from './review-display';
 import { allCapsText, smallCapsText } from '../caps-display';
-import { dateFieldResult } from '../field-date';
+import { dateFieldResult, type ClockFieldDefaults } from '../field-date';
 import { fieldName } from '../field-runs';
-import { resolveRunFormatting } from '../run-formatting';
+import { fieldResultLanguage } from '../run-language';
 
 /** A stretch of a paragraph's source positions and what it draws. */
 interface Patch {
@@ -30,6 +30,7 @@ function formClockResult(
 	paragraph: Paragraph,
 	model: DocumentModel,
 	now: Date,
+	clockDefaults: ClockFieldDefaults | undefined,
 ): ComputedFieldResult | undefined {
 	if (fieldName(field.instr) !== 'FORMTEXT') return undefined;
 	const type = paragraph.runs[field.from]?.formField?.textInput?.type;
@@ -39,12 +40,12 @@ function formClockResult(
 		const name = fieldName(nested.instr);
 		if (name !== 'DATE' && name !== 'TIME') continue;
 		const run = paragraph.runs[field.runs[0] ?? field.from]!;
-		const formatting = resolveRunFormatting(run, {
+		const language = fieldResultLanguage(run, {
 			runCatalog: model.characterStyles,
 			paragraphCatalog: model.paragraphStyles,
 			paragraphStyleId: paragraph.style,
 		});
-		return { text: dateFieldResult(name, nested.instr, now, formatting.language) };
+		return { text: dateFieldResult(name, nested.instr, now, language, clockDefaults) };
 	}
 	return undefined;
 }
@@ -55,6 +56,7 @@ function patches(
 	fields: ReturnType<typeof computedFields>,
 	model: DocumentModel,
 	now: Date,
+	clockDefaults: ClockFieldDefaults | undefined,
 ): Patch[] {
 	if (!paragraph.runs.some((run) => run.field || run.fieldChar)) return [];
 	const starts: number[] = [];
@@ -73,7 +75,8 @@ function patches(
 	for (const field of spans) {
 		if (field.locked) continue;
 		const result =
-			formClockResult(field, spans, paragraph, model, now) ?? fields.result(field, paragraph);
+			formClockResult(field, spans, paragraph, model, now, clockDefaults) ??
+			fields.result(field, paragraph);
 		if (!result) continue;
 		if (field.resultless) found.push({ ...stretch(field.to), result });
 		else
@@ -114,8 +117,9 @@ function paragraphWithResults(
 	fields: ReturnType<typeof computedFields>,
 	model: DocumentModel,
 	now: Date,
+	clockDefaults: ClockFieldDefaults | undefined,
 ): LayoutParagraph {
-	const list = source ? patches(source, fields, model, now) : [];
+	const list = source ? patches(source, fields, model, now, clockDefaults) : [];
 	if (!list.length) return paragraph;
 	let offset = 0;
 	let changed = false;
@@ -170,6 +174,7 @@ export function withComputedFieldRuns(
 	now = new Date(),
 	bookmarkPages?: ReadonlyMap<string, string>,
 	pages?: FieldPageLookup,
+	clockDefaults?: ClockFieldDefaults,
 ): LayoutDocumentInput {
 	if (!hasAnyField(model.blocks)) return input;
 	const fields = computedFields(model, {
@@ -181,7 +186,7 @@ export function withComputedFieldRuns(
 	const paragraphs = new Map(documentParagraphs(model.blocks).map((item) => [item.id, item]));
 	const block = (item: LayoutBlock): LayoutBlock => {
 		if (item.kind === 'paragraph')
-			return paragraphWithResults(item, paragraphs.get(item.id), fields, model, now);
+			return paragraphWithResults(item, paragraphs.get(item.id), fields, model, now, clockDefaults);
 		let changed = false;
 		const rows = item.rows.map((row) => {
 			const cells = row.cells.map((cell) => {

@@ -44,8 +44,8 @@ import {
 } from './page-field-result';
 
 export type { FieldPageLookup } from './page-field-result';
-import { dateFieldResult } from './field-date';
-import { resolveRunFormatting } from './run-formatting';
+import { dateFieldResult, type ClockFieldDefaults } from './field-date';
+import { fieldResultLanguage } from './run-language';
 import { docVariableResult } from './document-variables';
 import type { DocumentPropertySet } from '../opc/properties/types';
 import type { Block, DocumentModel, Paragraph } from './model';
@@ -75,7 +75,7 @@ export interface ComputedFields {
 		field: Pick<FieldResultSpan, 'from' | 'instr'>,
 		paragraph: Paragraph,
 	): ComputedFieldResult | undefined;
-	/** The language (`w:lang`) of the run that shows `field`'s result, styles included. */
+	/** The language of the run that shows `field`'s result, styles included (`fieldResultLanguage`). */
 	language(field: Pick<FieldResultSpan, 'from'>, paragraph: Paragraph): string | undefined;
 }
 
@@ -92,11 +92,11 @@ function resultLanguage(model: DocumentModel, paragraph: Paragraph, from: number
 		if (next.fieldChar === 'end') break;
 	}
 	return run
-		? resolveRunFormatting(run, {
+		? fieldResultLanguage(run, {
 				runCatalog: model.characterStyles,
 				paragraphCatalog: model.paragraphStyles,
 				paragraphStyleId: paragraph.style,
-			}).language
+			})
 		: undefined;
 }
 
@@ -173,6 +173,8 @@ export function computedFields(
 		pages?: FieldPageLookup;
 		/** DATE and TIME results, for this time (the layout draws those itself). */
 		now?: Date;
+		/** The machine's DATE and TIME pictures for fields without `\@` (`ClockFieldDefaults`). */
+		clockDefaults?: ClockFieldDefaults;
 		/** Formats `\#` number pictures of formulas, which keep their result without it. */
 		numberPicture?: NumberPictureFormat;
 		/** FILENAME's result: the name the host gives the file, if any. */
@@ -212,6 +214,7 @@ export function computedFields(
 						field.instr,
 						options.now,
 						resultLanguage(model, paragraph, field.from),
+						options.clockDefaults,
 					),
 				};
 			if (STATISTIC_FIELD_NAMES.has(name)) {

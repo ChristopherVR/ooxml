@@ -30,7 +30,7 @@ import { createTextBoxLayouts, type TextBoxLayouts } from './text-box-layout';
 import { refreshComputedFields } from '../computed-fields';
 import { fieldName } from '../field-runs';
 import { fieldResultSpans } from '../field-result-spans';
-import { resolveRunFormatting } from '../run-formatting';
+import { fieldResultLanguage } from '../run-language';
 import { NO_TWIPS, twipsToPx } from './units';
 import { textBoxGrids } from './text-box-grid';
 import { applyDocumentGrid } from './document-grid';
@@ -117,7 +117,15 @@ export function flowStory(
 			},
 		],
 	};
-	const computedInput = withComputedFieldRuns(input, doc, undefined, options.now);
+	const computedInput = withComputedFieldRuns(
+		input,
+		doc,
+		undefined,
+		options.now,
+		undefined,
+		undefined,
+		options.clockDefaults,
+	);
 	let result = layoutSections(computedInput, measurer);
 	const flowedWraps = new WeakSet<LayoutFloatBox>();
 	// Word leaves story text over a behind-text picture with tight wrap. Its body wrapping is
@@ -311,11 +319,11 @@ export function fillFields(
 		const paragraphValues: PageFieldContext = {
 			...values,
 			languageOf: (run) =>
-				resolveRunFormatting(run, {
+				fieldResultLanguage(run, {
 					runCatalog: model.characterStyles,
 					paragraphCatalog: model.paragraphStyles,
 					paragraphStyleId: p.style,
-				}).language,
+				}),
 		};
 		let changed = false;
 		const source = model.mailMerge ? p.runs : mergeFieldPlaceholders(p.runs);
@@ -412,6 +420,7 @@ export function createPageStories(
 			numPages: String(pages.length),
 			sectionPages: String(counts.get(page.sectionIndex) ?? 1),
 			now,
+			...(options.clockDefaults && { clockDefaults: options.clockDefaults }),
 		};
 		const placed: PlacedStory[] = [];
 		for (const kind of ['header', 'footer'] as const) {
@@ -491,7 +500,15 @@ export function storyTextBoxLayouts(
 		(content) => {
 			const textBox = { ...base, blocks: content.blocks };
 			const input = adaptDocumentModel(textBox, note, options, undefined, undefined, measurer);
-			const computed = withComputedFieldRuns(input, textBox, undefined, options.now);
+			const computed = withComputedFieldRuns(
+				input,
+				textBox,
+				undefined,
+				options.now,
+				undefined,
+				undefined,
+				options.clockDefaults,
+			);
 			const blocks = computed.sections[0]?.blocks ?? [];
 			const grid = grids.get(content);
 			return grid ? blocks.map((block) => applyDocumentGrid(block, grid)) : blocks;

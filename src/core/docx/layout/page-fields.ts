@@ -2,7 +2,7 @@ import type { DocumentModel, HeaderFooterContent, HeaderFooterSlots, TextRun } f
 import { formatNoteNumber } from '../notes';
 import { fieldName } from '../field-runs';
 import { isFieldLocked } from '../field-lock';
-import { dateFieldResult } from '../field-date';
+import { dateFieldResult, type ClockFieldDefaults } from '../field-date';
 import type { LayoutPageBox } from './result';
 import { fieldResultSpans } from '../field-result-spans';
 import { pageFieldResult } from '../page-field-result';
@@ -17,7 +17,9 @@ export interface PageFieldContext {
 	sectionPages: string;
 	/** DATE and TIME fields update to the pagination time. */
 	now?: Date;
-	/** The effective language of the result run, including its enclosing paragraph style. */
+	/** The machine's DATE and TIME pictures for fields without `\@` (`ClockFieldDefaults`). */
+	clockDefaults?: ClockFieldDefaults;
+	/** The language of the result run (`fieldResultLanguage`), its paragraph style included. */
 	languageOf?: (run: TextRun) => string | undefined;
 }
 
@@ -33,6 +35,7 @@ export function fieldDisplayText(run: TextRun, values: PageFieldContext): string
 			run.field.instr,
 			values.now ?? new Date(),
 			values.languageOf?.(run) ?? run.language,
+			values.clockDefaults,
 		);
 	return run.text;
 }

@@ -438,7 +438,15 @@ export function layoutDocumentModel(
 	const paginate = () =>
 		layout(
 			withFieldCodeRuns(
-				withComputedFieldRuns(input, document, document.blocks, now, labels, pages),
+				withComputedFieldRuns(
+					input,
+					document,
+					document.blocks,
+					now,
+					labels,
+					pages,
+					options.clockDefaults,
+				),
 				document,
 				options.fieldCodes,
 			),
@@ -466,7 +474,7 @@ export function layoutDocumentModel(
 		let previous: ReadonlyMap<string, string> = new Map();
 		// A longer page label can move its target. Repeat only when a target's displayed page changes.
 		for (let pass = 0; targets.size && pass < 3; pass++) {
-			const next = pageReferenceLabels(document, targets, result);
+			const next = pageReferenceLabels(document, targets, result, options.pageReferenceLanguage);
 			if (next.size === previous.size && [...next].every(([name, n]) => previous.get(name) === n))
 				break;
 			labels = next;

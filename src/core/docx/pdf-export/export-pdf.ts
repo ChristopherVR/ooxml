@@ -63,6 +63,7 @@ import {
 import { DocxPdfText } from './pdf-text';
 import { cssRgba } from './pdf-css-color';
 import { displayedPageColor } from '../page-background';
+import type { ClockFieldDefaults } from '../field-date';
 import { preparePdfPageFill } from './pdf-page-fill';
 import { roundWordPdfAdvance, wordPdfPt } from './pdf-units';
 import { pairKerning } from '../../text/truetype/kerning';
@@ -172,6 +173,17 @@ export interface DocxPdfOptions extends PdfOptimizeOptions {
 	oversizedCantSplitRow?: OversizedCantSplitRow;
 	/** The time DATE and TIME fields show; now by default. */
 	now?: Date;
+	/**
+	 * The machine's date and time formats for DATE and TIME fields without a `\@` picture, as
+	 * Word takes them from the system (`{ date: 'dd/MM/yyyy', time: 'HH:mm', language: 'en-GB' }`).
+	 * Without them each field takes Word 16's default for its language (`ClockFieldDefaults`).
+	 */
+	clockDefaults?: ClockFieldDefaults;
+	/**
+	 * Word's display language for the words `PAGEREF \p` shows ("above", "below", "on page N"),
+	 * which Word writes in its own language rather than the field's. English by default.
+	 */
+	pageReferenceLanguage?: string;
 	signal?: AbortSignal;
 }
 
@@ -354,7 +366,10 @@ export async function exportDocxPdf(
 	);
 	const balloonMode = options.markupBalloons ?? 'commentsAndFormatting';
 	const now = options.now ?? new Date();
-	const shortDate = options.shortDateFormat ? { shortDateFormat: options.shortDateFormat } : {};
+	const shortDate = {
+		...(options.shortDateFormat && { shortDateFormat: options.shortDateFormat }),
+		...(options.clockDefaults && { clockDefaults: options.clockDefaults }),
+	};
 	// Word supplies a required end paragraph when the body ends with a table. Keep it in
 	// the print projection only, so a PDF export never edits the authored document.
 	const printModel = withImplicitEndParagraph(projected.model);
@@ -365,6 +380,7 @@ export async function exportDocxPdf(
 		reviewDisplayMode: mode === 'all' && balloonMode === 'all' ? 'simple' : mode,
 		includeLineEndMarks: true,
 		refreshPageReferences: true,
+		...(options.pageReferenceLanguage && { pageReferenceLanguage: options.pageReferenceLanguage }),
 		now,
 		...shortDate,
 		...(englishHyphenation && { englishHyphenation }),

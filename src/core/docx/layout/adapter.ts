@@ -57,7 +57,7 @@ import { balancedSpaceWidth } from '../balanced-space-width';
 import { contextualStyleId } from '../contextual-spacing';
 import { effectiveTextScalePercent } from '../simple-types';
 import { kinsokuLanguage } from '../../text/kinsoku';
-import { resolveEastAsiaLanguage } from '../run-language';
+import { fieldResultLanguage, resolveEastAsiaLanguage } from '../run-language';
 import {
 	NON_BREAKING_HYPHEN,
 	SOFT_HYPHEN,
@@ -598,7 +598,17 @@ export function adaptDocumentModel(
 			noteText ??
 			formText ??
 			(run.field && !isFieldLocked(run) && (name === 'DATE' || name === 'TIME')
-				? dateFieldResult(name, run.field.instr, now, formatting.language)
+				? dateFieldResult(
+						name,
+						run.field.instr,
+						now,
+						fieldResultLanguage(
+							run,
+							{ runCatalog, paragraphCatalog: catalog, paragraphStyleId },
+							formatting,
+						),
+						options.clockDefaults,
+					)
 				: run.equation
 					? equation
 						? ''

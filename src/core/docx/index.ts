@@ -253,7 +253,12 @@ export {
 } from './table-properties-edit';
 export { fieldName } from './field-runs';
 export { isFieldLocked } from './field-lock';
-export { dateFieldResult, datePicture, formatWordDate } from './field-date';
+export {
+	dateFieldResult,
+	datePicture,
+	formatWordDate,
+	type ClockFieldDefaults,
+} from './field-date';
 export {
 	parseStyleReference,
 	styleRefSource,

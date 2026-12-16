@@ -46,13 +46,41 @@ export function pageReferenceBookmark(instr: string): string | undefined {
 export const relativePageReferenceKey = (paragraphId: string, from: number): string =>
 	`\u0000${paragraphId}\u0000${from}`;
 
-/** What a `\p` page reference shows, from where it and its bookmark fall. */
+/** The words of a `\p` page reference: on another page (`#` is its label), above and below. */
+type RelativeWords = readonly [onPage: string, above: string, below: string];
+
+/**
+ * Word 16 shows these words in its own display language, whatever the field's `w:lang`: an
+ * English Word showed the English words for result runs in 24 languages (measured December
+ * 2026). The other entries are the words the localized Microsoft support article "Field codes:
+ * PageRef field" gives for `\p` (support.microsoft.com/<language>/office/
+ * bbda448f-7233-4aaa-b061-55ca4664c4d7), not measured in a Word with that display language. The
+ * German, French, Portuguese, Russian, Chinese and Korean articles keep the English "on page #"
+ * (the German, French and Chinese ones also contradict their own examples) and the Japanese one
+ * is English throughout, so those languages show English.
+ */
+const RELATIVE_WORDS: Readonly<Record<string, RelativeWords>> = {
+	en: ['on page #', 'above', 'below'],
+	es: ['en la página #', 'por encima', 'por debajo'],
+	nl: ['op pagina #', 'boven', 'onder'],
+	it: ['nella pagina #', 'sopra', 'sotto'],
+};
+
+/**
+ * What a `\p` page reference shows, from where it and its bookmark fall, in Word's display
+ * `language` (English by default and for a language without words).
+ */
 export function relativePageReferenceText(
 	field: { page: number; order: number; offset: number },
 	target: { page: number; order: number; offset: number; label: string },
+	language = 'en',
 ): string {
-	if (field.page !== target.page) return `on page ${target.label}`;
+	const primary = language.toLowerCase().split(/[-_]/)[0]!;
+	const [onPage, above, below] = Object.hasOwn(RELATIVE_WORDS, primary)
+		? RELATIVE_WORDS[primary]!
+		: RELATIVE_WORDS.en!;
+	if (field.page !== target.page) return onPage.replace('#', () => target.label);
 	const before =
 		target.order < field.order || (target.order === field.order && target.offset <= field.offset);
-	return before ? 'above' : 'below';
+	return before ? above : below;
 }

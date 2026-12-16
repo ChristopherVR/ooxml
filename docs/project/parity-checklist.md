@@ -1671,8 +1671,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       body columns in PDF extraction. All pages of `shape-anchored-in-follow` match Word line by line.
 - [x] **P2** Resolve relative `PAGEREF` switches (`\p`: "above", "below" or "on page N") and
       locate bookmarks within paragraphs that span pages (`layout/page-references.ts`).
-- [ ] **P2** `PAGEREF \p` always shows English words, where Word uses its own language. Header
-      and footer cross-references still need pagination support.
+- [x] **P2** `PAGEREF \p` words follow Word's display language, not the field's: an English
+      Word 16 showed "above", "below" and "on page N" for result runs in 24 languages, as the
+      export does by default. A host names another display language with
+      `pageReferenceLanguage` (`exportDocxPdf`, layout options); Spanish, Dutch and Italian take
+      the words of the localized Microsoft "Field codes: PageRef field" articles
+      (`docx/page-reference-field.ts`, `pdf-export/relative-page-references.test.ts`).
+- [ ] **P2** `PAGEREF \p` words for German, French, Portuguese, Russian, Chinese, Japanese and
+      Korean display languages are unsourced (their Microsoft articles keep the English "on page #"
+      or contradict their own examples, and no localized Word was measured), so they show English;
+      the editor's screen layout does not take `pageReferenceLanguage` yet. Header and footer
+      cross-references still need pagination support.
 - [x] **P2** Rasterize flat front-facing `w14:scene3d` effects on runs and list markers. The third
       page of `tdf164905` now matches Word's extracted text lines.
 - [ ] **P2** Match the raster masks of flat 3-D text to Word and render scenes with camera rotation,
@@ -2010,8 +2019,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** Refresh unlocked legacy form date and time results from their nested fields when
       paginating. The PDF for `tdf79435_legacyInputFields` matches Word line by line when
       replaying the reference export time.
-- [ ] **P2** Word uses the machine's configured date and time formats for a clock field without
-      an explicit picture. The shared exporter still uses its built-in defaults for these fields.
+- [x] **P2** Word uses the machine's configured date and time formats for a clock field without
+      an explicit picture. A host supplies them as `clockDefaults` (`{ date, time, language }`,
+      Word pictures) to `exportDocxPdf`, the editor's `exportPdf`, the layout options and
+      `computedFields`; without them nothing changes for English. Fields in other languages take
+      the defaults Word 16 showed for their language (`dd.MM.yyyy` in German, `yyyy/MM/dd` in
+      Japanese, measured for 34 languages; `docx/field-date-locale.ts`,
+      `docx/field-date-locale.test.ts`, `docs/docx/api.md`).
+- [ ] **P2** Clock fields without a picture still miss Word's Chinese TIME defaults (Word 16
+      showed `8时45分` in zh-CN and an English `8:45 AM` in zh-TW), the digit padding of the
+      default DATE was inferred from SAVEDATE, and the editor's screen layout and Update Fields do
+      not take `clockDefaults` yet.
 - [x] **P2** Display legacy EQ overstrikes with independently raised and lowered text, preserving
       instruction-run formatting. `tdf66401` matches the native PDF text with Arial Black supplied.
 - [x] **P2** Print Layout and PDF draw legacy EQ fractions, square and indexed roots,
@@ -2020,15 +2038,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `src/core/docx/pdf-export/export-pdf.test.ts`.
 - [ ] **P2** Legacy EQ still needs custom array alignment and spacing, other switch options,
       integrals, nested overstrikes, mixed operand formatting and native layout checks.
-- [ ] **P2** DATE and TIME results name months and weekdays in the result run's `w:lang/@w:val`
+- [x] **P2** DATE and TIME results name months and weekdays in the result run's `w:lang/@w:val`
       (through styles and document defaults; a month after a day number takes the contextual
       form, measured for Russian in Word 16), and so do the `\@` pictures of CREATEDATE,
       SAVEDATE, PRINTDATE, date DOCPROPERTY fields and merge fields (a merge's own `locale`
-      option wins), but most AM/PM designators are not yet localized; explicit DATE/TIME fields in de-DE,
-      es-ES, fr-FR, nl-NL and ru-RU now correctly omit the designation while retaining surrounding
-      picture spaces. The `w:bidi` and `w:eastAsia`
-      languages are not consulted (`docx/field-date.ts`, `docx/field-format.ts`,
-      `docx/field-date-language.test.ts`).
+      option wins). AM/PM designators follow the language as Word 16 showed them for 34
+      languages (none in de-DE, fr, it, pt, ru, sv; `a. m.` in es-MX; 午前 in Japanese; the
+      Chinese, Japanese, Korean and Arabic forms also match CLDR), `am/pm` as written and
+      `AM/PM` in capitals, and `tt` stays literal as in Word. A run marked as complex script
+      (`w:rtl` or `w:cs`) takes its `w:bidi` language (Arabic when none is named); Word 16 does
+      not use `w:eastAsia` for these results, even with `w:hint="eastAsia"` or East Asian text in
+      the picture, and neither does the editor (`docx/field-date.ts`, `docx/run-language.ts`,
+      `docx/field-date-locale.test.ts`, `docx/field-date-language.test.ts`).
+- [ ] **P2** Word 16's `A/P` and `a/p` date picture tokens do not match: it showed `a/p` as the
+      full designator (`AM`) and `A/P` as other text, where the export shows `A` or `a`.
 - [x] **P2** A list number takes the paragraph mark's run properties only when its paragraph has
       no visible text; a numbered paragraph with text still formats its number from its first run
       (`docx/layout/adapter.ts`, `src/ui/src/docx/list-marker-display.ts`). Closed: both format

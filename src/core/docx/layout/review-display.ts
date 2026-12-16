@@ -17,8 +17,15 @@ export interface LayoutReviewOptions {
 	shortDateFormat?: string;
 	/** Time of pagination, shared by the document's date and time fields. */
 	now?: Date;
+	/** The machine's DATE and TIME pictures for fields without `\@` (`ClockFieldDefaults`). */
+	clockDefaults?: import('../field-date').ClockFieldDefaults;
 	/** Resolve unlocked page-number cross-references after paginating for PDF export. */
 	refreshPageReferences?: boolean;
+	/**
+	 * Word's display language for the words of `PAGEREF \p` (`relativePageReferenceText`); Word
+	 * shows them in its own language, not the field's. English by default.
+	 */
+	pageReferenceLanguage?: string;
 	/** A host's supplied fallback face for a grapheme that the requested font lacks. */
 	fontForGrapheme?: (grapheme: string, font: LayoutFontSpec) => string | undefined;
 	/** Whether the host has a symbol-encoded font face for `family` (e.g. Wingdings, Symbol) (#586). */
