@@ -7,8 +7,8 @@
  * - A point's `dgm:prSet/@coherent3DOff`: Reset Graphic clears it (the only
  *   edit that touches it); a text edit keeps it as authored.
  * - The layout direction (`dgm:dir`): the authored value survives a text edit,
- *   but Right to Left only changes the in-memory direction and redraws; the
- *   direction itself is not written to the diagram parts (an open gap).
+ *   and Right to Left writes the new direction onto the data model's root
+ *   presentation point (creating it in a generated deck that lacks one).
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,11 +19,16 @@ import { describe, expect, it } from 'vitest';
 import { setDiagramNodeText } from '../../../diagram/edit';
 import { PptxHandler } from '../../core/PptxHandler';
 import type { SmartArtPptxElement } from '../../core/types/elements';
+import type { PptxSmartArtData } from '../../core/types/smart-art';
 import { resetSmartArtFormatting } from '../../core/utils/smartart-reset-formatting';
 import type { PptxData } from '../../index';
 
 const fixture = fileURLToPath(
 	new URL('../fixtures/e2e/smartart-build-reveal.pptx', import.meta.url),
+);
+
+const orgChart = fileURLToPath(
+	new URL('../fixtures/corpus/smartart-orgchart-hierbranch.pptx', import.meta.url),
 );
 
 const buffer = (bytes: Uint8Array) =>
@@ -56,6 +61,17 @@ function smartArt(data: PptxData): SmartArtPptxElement {
 	if (!element?.smartArtData) throw new Error('missing SmartArt');
 	return element;
 }
+
+/** What the SmartArt Design > Right to Left command does to the model. */
+const rightToLeft = (data: PptxSmartArtData): PptxSmartArtData => ({
+	...data,
+	presLayoutVars: {
+		...data.presLayoutVars,
+		direction: data.presLayoutVars?.direction === 'rev' ? 'norm' : 'rev',
+	},
+	drawingShapes: [],
+	drawingDirty: true,
+});
 
 const part = async (bytes: Uint8Array, name: string) =>
 	(await JSZip.loadAsync(bytes)).file(`ppt/diagrams/${name}`)!.async('string');
@@ -145,26 +161,72 @@ describe('smartArt coherent3DOff and layout direction edits', () => {
 		expect(reloaded.nodes.map((node) => node.text)).toEqual(['Alpha', 'Beta', 'Gamma']);
 	});
 
-	it('does not write a Right to Left direction change into the diagram parts (open gap)', async () => {
+	it('writes a Right to Left direction change to the root presentation point and reloads it', async () => {
 		const handler = new PptxHandler();
 		const data = await handler.load(await deck());
 		const element = smartArt(data);
 		const layoutBefore = await part(new Uint8Array(await deck()), 'layout1.xml');
 		const original = element.smartArtData!.presLayoutVars?.direction;
+		expect(original).not.toBe('rev');
 		// What the SmartArt Design > Right to Left command does to the model.
-		const next = original === 'rev' ? 'norm' : 'rev';
-		element.smartArtData = {
-			...element.smartArtData!,
-			presLayoutVars: { ...element.smartArtData!.presLayoutVars, direction: next },
-			drawingShapes: [],
-			drawingDirty: true,
-		};
+		element.smartArtData = rightToLeft(element.smartArtData!);
 		const saved = await handler.save(data.slides);
 
+		// The layout definition is not touched; the data model's root presentation point (created,
+		// since this generated deck has none) carries the direction, with its presOf connection.
 		expect(await part(saved, 'layout1.xml')).toBe(layoutBefore);
-		expect(await part(saved, 'data1.xml')).not.toMatch(/<dgm:dir\b/);
+		const dataPart = await part(saved, 'data1.xml');
+		const root = dataPart.match(/<dgm:pt\b[^>]*type="pres"[^>]*>[\s\S]*?<\/dgm:pt>/)?.[0];
+		expect(root).toMatch(/presAssocID="\{00000000-0000-4000-8000-000000000000\}"/);
+		expect(root).toMatch(/presName="diagram"/);
+		expect(root).toMatch(/<dgm:presLayoutVars><dgm:dir val="rev"\/><\/dgm:presLayoutVars>/);
+		expect(dataPart).toMatch(
+			/<dgm:cxn\b(?=[^>]*type="presOf")(?=[^>]*srcId="\{00000000-0000-4000-8000-000000000000\}")/,
+		);
+		const reloaded = smartArt(await new PptxHandler().load(buffer(saved)));
+		expect(reloaded.smartArtData!.presLayoutVars?.direction).toBe('rev');
+		expect(reloaded.smartArtData!.nodes.map((node) => node.text)).toEqual([
+			'Alpha',
+			'Beta',
+			'Gamma',
+		]);
+
+		// Right to Left again: back to the default, a bare dgm:dir on the same point.
+		const handler2 = new PptxHandler();
+		const data2 = await handler2.load(buffer(saved));
+		const element2 = smartArt(data2);
+		element2.smartArtData = rightToLeft(element2.smartArtData!);
+		const again = await handler2.save(data2.slides);
+		const againPart = await part(again, 'data1.xml');
+		expect(againPart).toMatch(/<dgm:presLayoutVars><dgm:dir\/><\/dgm:presLayoutVars>/);
+		expect(
+			againPart.match(/type="presOf" srcId="\{00000000-0000-4000-8000-000000000000\}"/g),
+		).toHaveLength(1);
+		const third = smartArt(await new PptxHandler().load(buffer(again))).smartArtData!;
+		// A bare dgm:dir is the schema default (norm), which the reader leaves unset.
+		expect(third.presLayoutVars).toBeDefined();
+		expect(third.presLayoutVars?.direction).toBeUndefined();
+	});
+
+	it('writes dgm:dir into the existing root presentation point of a PowerPoint org chart', async () => {
+		const handler = new PptxHandler();
+		const data = await handler.load(buffer(readFileSync(orgChart)));
+		const element = smartArt(data);
+		expect(element.smartArtData!.presLayoutVars?.direction).toBeUndefined();
+		const before = await part(new Uint8Array(readFileSync(orgChart)), 'data1.xml');
+		element.smartArtData = rightToLeft(element.smartArtData!);
+		const saved = await handler.save(data.slides);
+
+		const dataPart = await part(saved, 'data1.xml');
+		expect(dataPart).toMatch(
+			/presName="hierChild1" presStyleCnt="0"><dgm:presLayoutVars><dgm:orgChart val="1"\/><dgm:chPref val="1"\/><dgm:dir val="rev"\/><dgm:animOne/,
+		);
+		// No second root point or presOf connection is added.
+		const count = (xml: string, pattern: RegExp) => xml.match(pattern)?.length ?? 0;
+		expect(count(dataPart, /type="pres"/g)).toBe(count(before, /type="pres"/g));
+		expect(count(dataPart, /type="presOf"/g)).toBe(count(before, /type="presOf"/g));
 		const reloaded = smartArt(await new PptxHandler().load(buffer(saved))).smartArtData!;
-		expect(reloaded.presLayoutVars?.direction).toBe(original);
-		expect(reloaded.presLayoutVars?.direction).not.toBe(next);
+		expect(reloaded.presLayoutVars?.direction).toBe('rev');
+		expect(reloaded.presLayoutVars?.orgChart).toBe(true);
 	});
 });

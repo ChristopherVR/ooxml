@@ -296,7 +296,7 @@ describe('open XML schema coverage inventory', () => {
 		expect(listUnassessedOpenXmlCoverage('chart')).toHaveLength(286);
 		expect(listUnassessedOpenXmlCoverage('presentation')).toHaveLength(458);
 		expect(listUnassessedOpenXmlCoverage('drawing')).toHaveLength(538);
-		expect(listUnassessedOpenXmlCoverage('diagram')).toHaveLength(134);
+		expect(listUnassessedOpenXmlCoverage('diagram')).toHaveLength(133);
 	});
 
 	it('keeps assessed capabilities documented and monotonic', () => {

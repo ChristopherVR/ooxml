@@ -3414,16 +3414,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `buildTemplates`), `coherent3DOff` (cleared by Reset Graphic) and `a:videoFile` (written when
       a video is inserted) are partial; `accumulate`, `xfrmType`, `p:bldDgm`,
       `a:extraClrScheme(Lst)` and `a:themeOverride` are passthrough (not editable, kept through
-      edits of their owner); `dgm:dir` is unsupported (next item). Evidence:
+      edits of their owner); `dgm:dir` was unsupported (closed by the next item). Evidence:
       `src/core/pptx/__tests__/integration/animation-behavior-attributes-edit.test.ts`,
       `animation-build-list-edit.test.ts`, `smartart-parts-edit.test.ts`, `video-file-edit.test.ts`,
       `theme-extra-clr-scheme-and-override.test.ts`.
-- [ ] **P2** SmartArt Design > Right to Left flips the in-memory `presLayoutVars.direction` and
-      regenerates the cached drawing, but nothing writes `dgm:dir` back to the diagram data or
-      layout part, so the reopened deck reads the direction it was loaded with and the next
-      relayout undoes the flip (`smartart-parts-edit.test.ts` pins it). Writing it needs the
-      data model's root presentation point, which PowerPoint-authored decks carry and generated
-      ones may not.
+- [x] **P2** SmartArt Design > Right to Left now saves `dgm:dir`: the save writes `val="rev"`
+      (or a bare `dgm:dir` for the default) onto the data model's root presentation point, creating
+      that point and its `presOf` connection in a generated deck that lacks it, so a reopened deck
+      keeps the flipped direction; `dgm:dir` edit and serialize are native. Word and Excel offer no
+      Right to Left command, so only PowerPoint needed the writer (`writeDiagramDirection` in
+      `src/core/diagram/write/direction.ts`, shared). Evidence:
+      `src/core/pptx/__tests__/integration/smartart-parts-edit.test.ts`,
+      `src/core/diagram/write/direction.test.ts`.
 - [ ] **P3** The behaviour attributes `accumulate` and `xfrmType`, a whole-diagram `p:bldDgm`,
       a theme's `a:extraClrSchemeLst` and a layout's `a:themeOverride` are kept but cannot be
       edited; `additive`, `override` and `calcmode` take only the values a preset writes,

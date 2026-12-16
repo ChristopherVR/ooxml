@@ -40,9 +40,9 @@ assign(['diagram:element:whole', 'diagram:element:bg'], {
 assign(['diagram:element:dir'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unsupported',
-	serialize: 'unassessed',
-	note: 'presLayoutVars direction (dir) is parsed and validated against its enum, then consumed by hierarchy layout. Editing it is not supported: SmartArt Design > Right to Left flips the typed presLayoutVars.direction and redraws the cached drawing, but no writer puts the direction back into the data model or the layout part, so the reopened deck reads the direction it was loaded with (an open gap, pinned by the Right to Left test below). An authored dir val="rev" survives other edits, such as a node text edit, and a dirty save of a native deck keeps it. Serialize stays unassessed: nothing writes the element.',
+	edit: 'native',
+	serialize: 'native',
+	note: 'presLayoutVars direction (dir) is parsed and validated against its enum, then consumed by hierarchy layout. SmartArt Design > Right to Left flips the typed presLayoutVars.direction, and the save writes it onto the data model root presentation point (the pres point of the document point that no presParOf places under another): val="rev" for a reversed diagram, a bare dir for norm, in CT_LayoutVariablePropertySet order (writeDiagramDirection in diagram/write). A generated deck without that point gets one, named after the layout root layoutNode, with its presOf connection. The layout definition varLst default is not touched. An unchanged direction leaves the part alone, and an authored dir val="rev" survives other edits, such as a node text edit.',
 	evidence: [
 		SMARTART_PARTS_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
@@ -57,9 +57,19 @@ assign(['diagram:element:dir'], {
 			'src/__tests__/integration/smartart-parts-edit.test.ts',
 			[
 				'keeps coherent3DOff and the reversed direction through a node text edit',
-				'does not write a Right to Left direction change into the diagram parts (open gap)',
+				'writes a Right to Left direction change to the root presentation point and reloads it',
+				'writes dgm:dir into the existing root presentation point of a PowerPoint org chart',
 			],
-			['edit'],
+			['edit', 'serialize'],
+		),
+		testEvidence(
+			'../diagram/write/direction.test.ts',
+			[
+				'sets and clears val="rev" on the root presentation point, in schema order',
+				'creates presLayoutVars ahead of the point style when the root point has none',
+				'creates the root presentation point and its presOf connection when the part lacks them',
+			],
+			['serialize'],
 		),
 	],
 });

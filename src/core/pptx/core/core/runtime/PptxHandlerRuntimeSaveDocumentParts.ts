@@ -35,6 +35,7 @@ import { mayNewlyEmbedFontData } from '../../utils/embedded-font-permission';
 import { obfuscateFont, generateFontGuid } from '../../utils/font-deobfuscation';
 import { safeResolveZipPath } from '../../utils/safe-path';
 import { applySmartArtConnectorLabels } from '../../utils/smartart-connector-labels';
+import { parseSmartArtPresLayoutVars } from '../../utils/smartart-pres-layout-vars';
 import { writeTagCollections } from '../../utils/tag-package';
 import type { PptxHandlerSaveOptions, PptxSaveFormat } from '../types';
 import {
@@ -63,6 +64,7 @@ import {
 	buildGeneratedDiagramCache,
 	withDiagramDrawingRelationship,
 } from '../../../../diagram/write/cache';
+import { writeDiagramDirection } from '../../../../diagram/write/direction';
 import {
 	withDiagramPictureSources,
 	diagramPictureRelationships,
@@ -139,6 +141,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				if (!dataModel) {
 					continue;
 				}
+				// The direction the part holds now, read as the loader reads it, so an unchanged
+				// direction leaves the part's markup alone.
+				const savedDirection = parseSmartArtPresLayoutVars(dataModel)?.direction;
 
 				// Resolve both lists up front: grafting structural scaffolding for a
 				// brand-new node (see below) needs the point AND connection lists
@@ -236,9 +241,26 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					this.compatibilityService.getXmlLocalName(k),
 				);
 
+				let dataXml = this.builder.build(parsed);
+				// SmartArt Design > Right to Left: the root presentation point's dgm:dir.
+				const direction = smartArtData.presLayoutVars?.direction;
+				if (direction && direction !== savedDirection) {
+					const layoutTarget = smartArtData.layoutRelId
+						? relationships?.get(smartArtData.layoutRelId)
+						: undefined;
+					const layoutXml =
+						saveLayout?.xml ??
+						(layoutTarget
+							? await this.zip.file(this.resolveImagePath(slidePath, layoutTarget))?.async('string')
+							: undefined);
+					dataXml = writeDiagramDirection(dataXml, direction, {
+						layoutXml,
+						createModelId: this.saveModelId,
+					});
+				}
 				this.zip.file(
 					dataPartPath,
-					withDiagramPictureSources(this.builder.build(parsed), smartArtData.pictureLayoutSource),
+					withDiagramPictureSources(dataXml, smartArtData.pictureLayoutSource),
 				);
 				const pictureDataRelsPath = dataPartPath.replace(/([^/]+)$/, '_rels/$1.rels');
 				const pictureDataRels = diagramPictureRelationships(

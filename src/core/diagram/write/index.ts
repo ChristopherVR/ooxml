@@ -6,3 +6,4 @@ export * from './inserted';
 export * from './fabricated-styles';
 export * from './drawing';
 export * from './cache';
+export * from './direction';

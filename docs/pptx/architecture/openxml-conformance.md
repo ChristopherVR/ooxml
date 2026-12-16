@@ -38,7 +38,7 @@ cited test file and test name exists). For `edit` the levels mean:
 - `passthrough`: the construct is not editable, but edits to the object that
   owns it keep it as authored.
 - `unsupported`: the construct cannot be edited through the API, or a change
-  the editor offers is not saved (SmartArt Right to Left's `dgm:dir`).
+  the editor offers is not saved.
 
 Every construct with at least one assessed facet has an assessed `preserve`
 and `edit` level; the test fails if one goes back to `unassessed`.
