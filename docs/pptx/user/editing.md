@@ -223,8 +223,17 @@ To paste an image from another app, copy the image itself, click the slide canva
 then press **Ctrl+V** (**Cmd+V** on macOS). When the browser supplies an image file,
 it is inserted in the centre of the slide, fitted within its bounds, and selected.
 The insertion is one undo step. Pasting while editing text or a table cell stays
-with that editor; it does not insert a separate slide image. Image URLs and HTML
-alone are not imported by this shortcut.
+with that editor; it does not insert a separate slide image. Image URLs are not
+imported by this shortcut.
+
+Text copied from a web page, Word or another app pastes the same way. Into a text box
+you are editing, it keeps its bold, italic, colours, bullets, numbering and links. Onto
+the slide, with no text box being edited, it becomes a new text box in the centre of the
+slide. Press **Ctrl+Shift+V** to paste the text without its formatting. Each paste is one
+undo step; anything you typed just before it stays a separate step.
+
+Copying slides also offers a picture of the first copied slide to other apps, so pasting
+into an image editor or a chat gives the slide as a picture.
 
 The editor's existing internal element clipboard keeps priority. If you have
 copied slide elements in this viewer, **Ctrl+V** continues to paste those elements

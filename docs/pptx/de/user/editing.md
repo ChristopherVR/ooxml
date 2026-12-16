@@ -219,8 +219,18 @@ Um ein Bild aus einer anderen App einzufügen, kopieren Sie das Bild selbst, kli
 und drücken Sie dann **Strg+V** (**Cmd+V** unter macOS). Liefert der Browser eine Bilddatei,
 wird sie in der Mitte der Folie eingefügt, in deren Grenzen eingepasst und markiert.
 Das Einfügen ist ein Rückgängig-Schritt. Einfügen während der Bearbeitung von Text oder einer Tabellenzelle bleibt
-in diesem Editor; es fügt kein separates Folienbild ein. Bild-URLs und reines HTML
-werden von diesem Kurzbefehl nicht importiert.
+in diesem Editor; es fügt kein separates Folienbild ein. Bild-URLs werden von diesem
+Kurzbefehl nicht importiert.
+
+Text aus einer Webseite, aus Word oder einer anderen App wird genauso eingefügt. In ein
+Textfeld, das Sie gerade bearbeiten, behält er Fett, Kursiv, Farben, Aufzählungszeichen,
+Nummerierung und Links. Auf die Folie, ohne bearbeitetes Textfeld, wird er zu einem neuen
+Textfeld in der Mitte der Folie. **Strg+Umschalt+V** fügt den Text ohne Formatierung ein.
+Jedes Einfügen ist ein Rückgängig-Schritt; was Sie direkt davor getippt haben, bleibt ein
+eigener Schritt.
+
+Beim Kopieren von Folien wird außerdem ein Bild der ersten kopierten Folie für andere Apps
+angeboten, sodass das Einfügen in ein Bildprogramm oder einen Chat die Folie als Bild liefert.
 
 Die vorhandene interne Element-Zwischenablage des Editors hat Vorrang. Wenn Sie in diesem Viewer
 Folienelemente kopiert haben, fügt **Strg+V** weiterhin diese Elemente ein.

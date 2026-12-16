@@ -222,8 +222,19 @@ Pour coller une image depuis une autre application, copiez l'image elle-même, c
 puis appuyez sur **Ctrl+V** (**Cmd+V** sur macOS). Lorsque le navigateur fournit un fichier image,
 il est inséré au centre de la diapositive, ajusté à ses limites, et sélectionné.
 L'insertion est une seule étape d'annulation. Coller pendant l'édition d'un texte ou d'une cellule de tableau reste
-dans cet éditeur ; cela n'insère pas d'image de diapositive distincte. Les URL d'image et le HTML
-seuls ne sont pas importés par ce raccourci.
+dans cet éditeur ; cela n'insère pas d'image de diapositive distincte. Les URL d'image ne sont
+pas importées par ce raccourci.
+
+Le texte copié depuis une page web, Word ou une autre application se colle de la même façon.
+Dans une zone de texte en cours d'édition, il garde le gras, l'italique, les couleurs, les
+puces, la numérotation et les liens. Sur la diapositive, sans zone de texte en cours
+d'édition, il devient une nouvelle zone de texte au centre de la diapositive. Appuyez sur
+**Ctrl+Maj+V** pour coller le texte sans sa mise en forme. Chaque collage est une seule étape
+d'annulation ; ce que vous avez tapé juste avant reste une étape distincte.
+
+Copier des diapositives propose aussi une image de la première diapositive copiée aux autres
+applications : la coller dans un éditeur d'images ou une conversation donne la diapositive en
+image.
 
 Le presse-papiers interne existant des éléments de l'éditeur reste prioritaire. Si vous avez
 copié des éléments de diapositive dans cette visionneuse, **Ctrl+V** continue de coller ces éléments.

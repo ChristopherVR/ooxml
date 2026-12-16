@@ -3508,12 +3508,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       relationship id alone.
 - [ ] **P1** `.ppt` export turns video and non-WAV audio into pictures.
 - [ ] **P1** Clipboard interop with desktop Office is partial. Done: HTML (`text/html`, CF_HTML)
-      pastes into a text box being edited as formatted runs, bullets, numbering and links
-      (Keep Source Formatting; Ctrl+Shift+V keeps text only), and copying shapes writes a PNG and
-      their text to the system clipboard. Open: copied slides add no picture yet (no binding
-      supplies `renderSlidePng`); pasting HTML onto the slide (not into a text box) does not create
-      a text box; no RTF or Office native formats (`Art::GVML`, PowerPoint 14.0 Slides) are read
-      or written; a rich paste can take two Undo steps.
+      pastes into a text box being edited as formatted runs, bullets, numbering and links, and
+      pasted onto the slide makes a new text box in the middle of the slide holding them (Keep
+      Source Formatting; Ctrl+Shift+V keeps text only); RTF without HTML is read through the Word
+      RTF reader; every paste is one Undo step (text typed before an in-box paste stays its own
+      step, as in PowerPoint), the same in all five bindings; copying shapes writes a PNG and
+      their text, and copying slides adds a PNG of the first slide rendered by the shared slide
+      exporter (`slideClipboardPicture`) beside the package (`canvas-text-paste.test.ts`,
+      `useInlineRichTextPaste.history.test.ts`, `e2e/pptx/clipboard-paste-undo.spec.ts`). Open:
+      Office native formats (`Art::GVML`, PowerPoint 14.0 Slides) are not read or written, since a
+      web page only reaches `text/*`, `image/png` and `web `-prefixed formats; RTF is written only
+      where `ClipboardItem.supports` advertises it, which Chromium does not; a canvas paste lands
+      in the middle of the slide, never at the pointer.
 - [x] **P1** Embedded fonts honour OS/2 `fsType` embedding permissions: restricted faces are not
       displayed but their parts are saved unchanged; restricted, preview and print, and
       bitmap-only faces are never newly embedded; the Embed Fonts panel shows the restriction in

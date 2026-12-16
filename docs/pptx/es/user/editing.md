@@ -220,7 +220,18 @@ en el lienzo de la diapositiva y pulse **Ctrl+V** (**Cmd+V** en macOS). Cuando e
 entrega un archivo de imagen, se inserta en el centro de la diapositiva, ajustado a sus
 límites y seleccionado. La inserción es un único paso de deshacer. Si pega mientras edita
 texto o una celda de tabla, el contenido permanece en ese editor y no inserta una imagen
-independiente en la diapositiva. Este atajo no importa solo URL de imágenes ni HTML.
+independiente en la diapositiva. Este atajo no importa URL de imágenes.
+
+El texto copiado de una página web, de Word o de otra aplicación se pega del mismo modo. En
+un cuadro de texto que está editando, conserva la negrita, la cursiva, los colores, las
+viñetas, la numeración y los vínculos. Sobre la diapositiva, sin un cuadro de texto en
+edición, se convierte en un cuadro de texto nuevo en el centro de la diapositiva. Pulse
+**Ctrl+Mayús+V** para pegar el texto sin formato. Cada pegado es un único paso de deshacer;
+lo que escribió justo antes sigue siendo un paso aparte.
+
+Al copiar diapositivas también se ofrece a otras aplicaciones una imagen de la primera
+diapositiva copiada, de modo que al pegar en un editor de imágenes o en un chat se obtiene la
+diapositiva como imagen.
 
 El portapapeles interno de elementos del editor conserva la prioridad. Si ha copiado
 elementos de diapositiva en este visualizador, **Ctrl+V** sigue pegando esos elementos.
