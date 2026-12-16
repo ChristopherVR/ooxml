@@ -28,6 +28,21 @@ construct on **four** facets, typed as `OpenXmlCoverageFacet`:
 Each facet is graded with an `OpenXmlCoverageLevel`: `native`, `partial`,
 `passthrough`, `unsupported`, or `unassessed`.
 
+Every graded facet cites a test (`openxml-coverage.test.ts` checks that each
+cited test file and test name exists). For `edit` the levels mean:
+
+- `native`: every value the schema allows can be set through the typed model,
+  and the edit saves and reloads without touching unrelated markup.
+- `partial`: some edits are written (for example the values an authored preset
+  carries, or clearing a flag), others are not.
+- `passthrough`: the construct is not editable, but edits to the object that
+  owns it keep it as authored.
+- `unsupported`: the construct cannot be edited through the API, or a change
+  the editor offers is not saved (SmartArt Right to Left's `dgm:dir`).
+
+Every construct with at least one assessed facet has an assessed `preserve`
+and `edit` level; the test fails if one goes back to `unassessed`.
+
 ::: warning The manifest does not score rendering
 There is deliberately **no `render` facet**. The manifest is a statement about the
 package-level round-trip, not about pixels: a construct can be `native` on all four

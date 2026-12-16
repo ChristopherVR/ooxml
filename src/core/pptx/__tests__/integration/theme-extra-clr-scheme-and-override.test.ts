@@ -119,6 +119,38 @@ describe('a:extraClrSchemeLst / a:extraClrScheme', () => {
 		// is still there with its own distinct accent1 untouched.
 		expectExtraClrSchemeIntact(themeXml);
 	});
+
+	it('keeps the alternate schemes through font, name and effect-scheme edits and a reload', async () => {
+		// Nothing models the list itself: every public theme edit patches its own
+		// element of the re-parsed theme part and leaves the list as authored.
+		const { handler, data } = await buildDeckWithExtraClrScheme();
+		await handler.updateThemeFontScheme({
+			majorFont: { latin: 'Georgia' },
+			minorFont: { latin: 'Verdana' },
+		});
+		await handler.updateThemeName('Edited Theme');
+		expect(await handler.applyThemeEffectScheme('glossy')).toBeDefined();
+
+		const saved = await handler.save(data.slides);
+		const themeXml = await (
+			await JSZip.loadAsync(saved)
+		)
+			.file('ppt/theme/theme1.xml')!
+			.async('string');
+		expect(themeXml).toMatch(/<a:theme\b[^>]*name="Edited Theme"/);
+		expect(themeXml).toMatch(/<a:majorFont>\s*<a:latin typeface="Georgia"/);
+		expectExtraClrSchemeIntact(themeXml);
+
+		const reloaded = new PptxHandler();
+		const reloadedData = await reloaded.load(saved.buffer as ArrayBuffer);
+		await reloaded.updateThemeColorScheme({ ...BASE_COLOR_SCHEME, accent2: '#654321' });
+		const again = await (
+			await JSZip.loadAsync(await reloaded.save(reloadedData.slides))
+		)
+			.file('ppt/theme/theme1.xml')
+			?.async('string');
+		expectExtraClrSchemeIntact(again ?? '');
+	});
 });
 
 /** Relationship Type PowerPoint uses for a layout's theme-override part. */
@@ -217,5 +249,34 @@ describe('p:sldLayout theme override (a:themeOverride)', () => {
 		// And re-loading the saved package still resolves the override.
 		const reloaded = await new PptxHandler().load(saved.buffer as ArrayBuffer);
 		expect(accent1FillOf(reloaded)?.toUpperCase()).toBe('#ABCDEF');
+	});
+
+	it('keeps the override part and its resolution through a theme edit and a slide edit', async () => {
+		// No API edits an override's content; editing the main theme and a slide
+		// on the overridden layout leaves the part, and what it resolves, as authored.
+		const { handler, data } = await buildDeckWithLayoutThemeOverride();
+		await handler.updateThemeColorScheme({ ...BASE_COLOR_SCHEME, accent1: '#123456' });
+		const box = data.slides[0]!.elements.find((element) => element.name === 'Accent1Box')!;
+		box.x += 20;
+		data.slides[0]!.isDirty = true;
+
+		const saved = await handler.save(data.slides);
+		const zip = await JSZip.loadAsync(saved);
+		expect(await zip.file('ppt/theme/themeOverride1.xml')?.async('string')).toBe(
+			THEME_OVERRIDE_XML,
+		);
+		expect(await zip.file('ppt/theme/theme1.xml')!.async('string')).toContain(
+			'<a:accent1><a:srgbClr val="123456">',
+		);
+		const rels = await zip.file('ppt/slideLayouts/_rels/slideLayout7.xml.rels')!.async('string');
+		expect(rels).toContain('Target="../theme/themeOverride1.xml"');
+
+		const reloaded = await new PptxHandler().load(saved.buffer as ArrayBuffer);
+		// The overridden slide still resolves accent1 from the override, not the edited theme...
+		expect(accent1FillOf(reloaded)?.toUpperCase()).toBe('#ABCDEF');
+		// ...while the edited theme is what the rest of the deck resolves against.
+		expect(reloaded.themeColorMap?.accent1?.toUpperCase().replace(/^#/u, '')).toBe('123456');
+		const moved = reloaded.slides[0]!.elements.find((element) => element.name === 'Accent1Box');
+		expect(moved?.x).toBeCloseTo(box.x);
 	});
 });

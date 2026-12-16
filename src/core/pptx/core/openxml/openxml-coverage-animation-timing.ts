@@ -176,15 +176,20 @@ assign(
 assign(['presentation:element:bldDgm'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
+	edit: 'passthrough',
 	serialize: 'unassessed',
-	note: 'The top-level p:bldDgm entry (whole-diagram build, distinct from the nested a:bldDgm inside bldSub) is parsed with typed defaults; no dedicated writer test was found, so edit/serialize are left unassessed rather than inferred; a dirty save of a native deck keeps an authored entry with its spid, grpId, uiExpand and bld. Render-side, the per-index SmartArt build reveal this entry (and the nested a:bldDgm above) drives is now native: see the p:graphicEl note in openxml-coverage-animation-timing-supplement.ts for the shared diagram-reveal-descriptor.ts / e2e coverage.',
+	note: "The top-level p:bldDgm entry (whole-diagram build, distinct from the nested a:bldDgm inside bldSub) is parsed with typed defaults and attached to the matching effects as smartArtBuild. It is not editable: no editor command or model field writes a p:bldDgm, and the surgical build-list writer (animation-timing-build-surgical.ts) only ever touches p:bldP. Edit is passthrough because a timing edit of the diagram's own effect (editNativeEffectTiming, a duration change) keeps the entry with its spid, grpId, uiExpand and bld, and the reloaded effect still carries the build. A dirty save of a native deck keeps an authored entry. Serialize stays unassessed: nothing writes the element itself. Render-side, the per-index SmartArt build reveal this entry (and the nested a:bldDgm above) drives is native: see the p:graphicEl note in openxml-coverage-animation-timing-supplement.ts for the shared diagram-reveal-descriptor.ts / e2e coverage.",
 	evidence: [
 		DIAGRAM_BUILD_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/services/native-animation-extended-helpers.test.ts',
 			['parses single entry with spid and bld'],
 			['parse'],
+		),
+		testEvidence(
+			'src/__tests__/integration/animation-build-list-edit.test.ts',
+			['keeps the whole-diagram build entry through a duration edit of the diagram effect'],
+			['edit'],
 		),
 	],
 });
@@ -203,9 +208,9 @@ assign(
 	{
 		parse: 'native',
 		preserve: 'native',
-		edit: 'unassessed',
+		edit: 'partial',
 		serialize: 'partial',
-		note: 'A TEXT bldP/p:tmplLst is typed (level + preserved nested p:tnLst per p:tmpl) and attached to the matching animation as PptxTimingTemplate[]. It round-trips verbatim through an untouched file and through a real surgical timing edit elsewhere in the tree, because the surgical writer path (animation-timing-surgical.ts, used whenever the slide already has a p:timing tree) never reads or rewrites p:bldLst at all. The OTHER writer path, the full timing-tree rebuild taken when a slide has no prior p:timing (buildBuildListXml + serializeBldPTemplates), DOES re-emit a preserved buildTemplates entry as p:tmplLst/p:tmpl with its nested p:tnLst intact; this was already unit-tested and is now also proven end to end through PptxHandler.save/.load (wave 4). Serialize stays partial, not native, because that coverage is one-sided: the full-rebuild path writes templates correctly, but the surgical path (taken by any deck that already has authored effects, i.e. most real files) never touches p:bldLst, so editing an already-authored build from the panel does not regenerate its templates to match the edit. No authoring UI mutates template content itself, so edit is left unassessed rather than inferred.',
+		note: "A TEXT bldP/p:tmplLst is typed (level + preserved nested p:tnLst per p:tmpl) and attached to the matching animation as PptxTimingTemplate[]. For an editor-owned paragraph build the list is the model field PptxElementAnimation.buildTemplates, and both writer paths emit it: the full timing-tree rebuild taken when a slide has no prior p:timing (buildBuildListXml + serializeBldPTemplates), and the surgical path taken when it has one (animation-timing-build-surgical.ts reconcileBuildList, which rewrites the build's p:tmplLst from the model and removes it when the list is empty). Edit is partial, not native: a template's level and the set of templates are editable through the model (retargeting a level, adding and removing templates reload as edited), but the nested p:tnLst is an opaque subtree carried verbatim, there is no authoring UI, and the templates of an imported (deck-native) build are not exposed for editing; they ride along verbatim (a surgical update keeps them). Serialize stays partial for the same reason: the nested p:tnLst is passed through, not written from a model.",
 		evidence: [
 			testEvidence(
 				'src/core/services/animation-timing-templates.test.ts',
@@ -240,6 +245,14 @@ assign(
 					're-emits a preserved buildTemplates entry as p:tmplLst/p:tmpl[@lvl] with its nested p:tnLst',
 				],
 				['serialize'],
+			),
+			testEvidence(
+				'src/__tests__/integration/animation-build-list-edit.test.ts',
+				[
+					'rewrites the build templates from the edited list and reloads them',
+					'removes p:tmplLst when the edited build has no templates left',
+				],
+				['edit'],
 			),
 		],
 	},

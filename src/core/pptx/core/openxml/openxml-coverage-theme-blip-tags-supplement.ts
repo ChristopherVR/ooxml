@@ -12,9 +12,9 @@ function assign(ids: readonly string[], facets: OpenXmlCoverageFacets): void {
 assign(['drawing:element:extraClrScheme', 'drawing:element:extraClrSchemeLst'], {
 	parse: 'unassessed',
 	preserve: 'native',
-	edit: 'unassessed',
+	edit: 'passthrough',
 	serialize: 'unassessed',
-	note: 'A theme carrying `a:extraClrSchemeLst` (alternate colour-scheme variants) survives both an untouched save and the one public theme-editing API (`updateThemeColorScheme`, which re-parses the theme file fresh and patches only `a:clrScheme`, leaving the sibling list untouched). The separate `masterThemeExtraClrSchemeLst` capture / `buildThemeXml` reconstruction path in `PptxHandlerRuntimeSaveTheme.ts` (`markThemeDirty`) is never invoked by any public caller, so it is not exercised or claimed here; only the black-box preserve behaviour is evidenced.',
+	note: 'A theme carrying `a:extraClrSchemeLst` (alternate colour-scheme variants) survives an untouched save and every public theme edit: `updateThemeColorScheme`, `updateThemeFontScheme`, `updateThemeName` and `applyThemeEffectScheme` each re-parse the theme part and patch only their own element, leaving the sibling list untouched, including across a reload and a second edit. Edit is passthrough: nothing models the list, so its schemes cannot be read or edited through the API. The separate `masterThemeExtraClrSchemeLst` capture / `buildThemeXml` reconstruction path in `PptxHandlerRuntimeSaveTheme.ts` (`markThemeDirty`) is never invoked by any public caller, so it is not exercised or claimed here; only the black-box preserve behaviour is evidenced.',
 	evidence: [
 		testEvidence(
 			'src/__tests__/integration/theme-extra-clr-scheme-and-override.test.ts',
@@ -23,6 +23,14 @@ assign(['drawing:element:extraClrScheme', 'drawing:element:extraClrSchemeLst'], 
 				'survives an in-place theme colour-scheme edit as untouched sibling data',
 			],
 			['preserve'],
+		),
+		testEvidence(
+			'src/__tests__/integration/theme-extra-clr-scheme-and-override.test.ts',
+			[
+				'survives an in-place theme colour-scheme edit as untouched sibling data',
+				'keeps the alternate schemes through font, name and effect-scheme edits and a reload',
+			],
+			['edit'],
 		),
 	],
 });
@@ -43,9 +51,9 @@ assign(['drawing:element:themeElements'], {
 assign(['drawing:element:themeOverride'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
+	edit: 'passthrough',
 	serialize: 'unassessed',
-	note: "A layout's `a:themeOverride` (via its relationship) correctly substitutes the colour scheme for the duration of parsing slides on that layout, and the substitution is reliably reverted afterwards rather than leaking into later theme resolution. The override PART itself survives a no-edit save (nothing in the writer touches `ppt/theme/themeOverride*.xml`). There is no public API to author or edit a theme override's own content, so edit/serialize stay unassessed rather than assumed.",
+	note: "A layout's `a:themeOverride` (via its relationship) correctly substitutes the colour scheme for the duration of parsing slides on that layout, and the substitution is reliably reverted afterwards rather than leaking into later theme resolution. The override PART itself survives a no-edit save (nothing in the writer touches `ppt/theme/themeOverride*.xml`). Edit is passthrough: there is no public API to author or edit a theme override's own content, but editing the main theme's colour scheme and a slide on the overridden layout keeps the part byte for byte, keeps the layout's relationship to it, and the reloaded slide still resolves against the override while the rest of the deck sees the edited theme. Serialize stays unassessed: nothing writes the part.",
 	evidence: [
 		testEvidence(
 			'src/__tests__/integration/theme-extra-clr-scheme-and-override.test.ts',
@@ -59,6 +67,11 @@ assign(['drawing:element:themeOverride'], {
 			'src/__tests__/integration/theme-extra-clr-scheme-and-override.test.ts',
 			['survives a no-edit load -> save round trip: the override part is never rewritten'],
 			['preserve'],
+		),
+		testEvidence(
+			'src/__tests__/integration/theme-extra-clr-scheme-and-override.test.ts',
+			['keeps the override part and its resolution through a theme edit and a slide edit'],
+			['edit'],
 		),
 	],
 });

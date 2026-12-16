@@ -40,9 +40,9 @@ assign(['diagram:element:whole', 'diagram:element:bg'], {
 assign(['diagram:element:dir'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
+	edit: 'unsupported',
 	serialize: 'unassessed',
-	note: 'presLayoutVars direction (dir) is parsed and validated against its enum, then consumed by hierarchy layout. No independent edit or re-serialize path was found to evidence; a dirty save of a native deck keeps an authored dir val="rev".',
+	note: 'presLayoutVars direction (dir) is parsed and validated against its enum, then consumed by hierarchy layout. Editing it is not supported: SmartArt Design > Right to Left flips the typed presLayoutVars.direction and redraws the cached drawing, but no writer puts the direction back into the data model or the layout part, so the reopened deck reads the direction it was loaded with (an open gap, pinned by the Right to Left test below). An authored dir val="rev" survives other edits, such as a node text edit, and a dirty save of a native deck keeps it. Serialize stays unassessed: nothing writes the element.',
 	evidence: [
 		SMARTART_PARTS_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
@@ -52,6 +52,14 @@ assign(['diagram:element:dir'], {
 				'ignores unrecognised direction / hierBranch enum values',
 			],
 			['parse'],
+		),
+		testEvidence(
+			'src/__tests__/integration/smartart-parts-edit.test.ts',
+			[
+				'keeps coherent3DOff and the reversed direction through a node text edit',
+				'does not write a Right to Left direction change into the diagram parts (open gap)',
+			],
+			['edit'],
 		),
 	],
 });
@@ -122,15 +130,20 @@ assign(
 assign(['diagram:simpleType:ST_HueDir', 'diagram:simpleType:ST_ClrAppMethod'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
+	edit: 'native',
 	serialize: 'unassessed',
-	note: 'Colour-list span/cycle/repeat method and cw/ccw hue-direction values are parsed as interpolation metadata for palette resolution. No independent edit or re-serialize path was found to evidence; a dirty save of a native deck keeps authored meth and hueDir values.',
+	note: "Colour-list span/cycle/repeat method and cw/ccw hue-direction values are parsed as interpolation metadata for palette resolution, and typed per style label and colour list on colorTransform.labels (PptxSmartArtColorListMetadata). Editing is native at the model level: any method and hue direction set on a label's list is written into that list of the colours part on save (applySmartArtColorStyleLabels), keeping the list's colours and the other labels, and reloads as edited. There is no dedicated UI control; Change Colors replaces the whole part with the picked built-in definition, which carries its own methods (cycle and repeat) and no hue direction. A dirty save of a native deck keeps authored meth and hueDir values. Serialize stays unassessed: no test checks the emitted markup against the schema.",
 	evidence: [
 		SMARTART_PARTS_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
 			'src/core/utils/smartart-color-lists.test.ts',
 			['captures span method + hue direction interpolation metadata'],
 			['parse'],
+		),
+		testEvidence(
+			'src/__tests__/integration/smartart-parts-edit.test.ts',
+			['writes edited methods and hue directions to the colours part and reloads them'],
+			['edit'],
 		),
 	],
 });
@@ -160,9 +173,9 @@ assign(['diagram:attribute:lkTxEntry'], {
 assign(['diagram:attribute:coherent3DOff'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
+	edit: 'partial',
 	serialize: 'unassessed',
-	note: 'Since wave 2 (W2-E), dgm:prSet/@coherent3DOff is resolved per data-model point (via its presOf-linked pres point, the same pattern styleRole already uses) into PptxSmartArtNode.coherent3DOff (core/utils/smartart-node-style-role.ts, resolveSmartArtNodeCoherent3DOff). Since wave 3 (W3-C), it now has a rendering consumer: the opt-in smartArt3D renderer (packages/shared/src/render/smartart-3d-model.ts) collects flagged node ids into SmartArt3DModelOptions.coherent3DOffNodeIds and skips the deterministic per-node bevel-variation multiplier for those nodes, giving them the plain un-varied bevel PowerPoint uses when coherent 3D is turned off. No editor writes the attribute independently, so edit/serialize are left unassessed rather than assumed; a dirty save of a native deck keeps an authored coherent3DOff.',
+	note: 'Since wave 2 (W2-E), dgm:prSet/@coherent3DOff is resolved per data-model point (via its presOf-linked pres point, the same pattern styleRole already uses) into PptxSmartArtNode.coherent3DOff (core/utils/smartart-node-style-role.ts, resolveSmartArtNodeCoherent3DOff). Since wave 3 (W3-C), it now has a rendering consumer: the opt-in smartArt3D renderer (packages/shared/src/render/smartart-3d-model.ts) collects flagged node ids into SmartArt3DModelOptions.coherent3DOffNodeIds and skips the deterministic per-node bevel-variation multiplier for those nodes, giving them the plain un-varied bevel PowerPoint uses when coherent 3D is turned off. Edit is partial: Reset Graphic clears the flag from every presentation point (clearSmartArtPointTransform) and the reloaded nodes no longer carry it, and a node text edit keeps it as authored, but nothing sets it: PptxSmartArtNode.coherent3DOff is not written back when changed in the model. A dirty save of a native deck keeps an authored coherent3DOff. Serialize stays unassessed: nothing writes the attribute.',
 	evidence: [
 		SMARTART_PARTS_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
@@ -173,6 +186,14 @@ assign(['diagram:attribute:coherent3DOff'], {
 				'returns an empty set when there are no pres points',
 			],
 			['parse'],
+		),
+		testEvidence(
+			'src/__tests__/integration/smartart-parts-edit.test.ts',
+			[
+				'keeps coherent3DOff and the reversed direction through a node text edit',
+				'clears coherent3DOff on Reset Graphic and keeps the rest of the point',
+			],
+			['edit'],
 		),
 	],
 });

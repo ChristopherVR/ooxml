@@ -115,9 +115,9 @@ assign(
 assign(['drawing:complexType:CT_VideoFile', 'drawing:element:videoFile'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
+	edit: 'partial',
 	serialize: 'unassessed',
-	note: 'Typed DrawingML video-file reference (r:link/r:embed). Since issue G17, a linked (r:link, TargetMode="External") a:videoFile resolves to the verbatim external URL: before the fix, `resolveRelationshipTarget` joined every relationship (embedded or external) through the package-relative path resolver, turning `https://example.com/clip.mp4` into a nonsense path like `ppt/slides/https:/example.com/clip.mp4`. isLinked was already computed but never consulted for path resolution. No dedicated save-path test was found demonstrating independent re-serialization of the reference, so edit/serialize are left unassessed rather than assumed; a dirty save of a native deck keeps a linked a:videoFile and its external target.',
+	note: 'Typed DrawingML video-file reference (r:link/r:embed). Since issue G17, a linked (r:link, TargetMode="External") a:videoFile resolves to the verbatim external URL: before the fix, `resolveRelationshipTarget` joined every relationship (embedded or external) through the package-relative path resolver, turning `https://example.com/clip.mp4` into a nonsense path like `ppt/slides/https:/example.com/clip.mp4`. isLinked was already computed but never consulted for path resolution. Edit is partial: inserting a video (a media element with embedded bytes) writes a new a:videoFile whose r:link points at the embedded media part through a video relationship, and editing an existing linked video\'s frame keeps its reference and external clip relationship; both reload as edited. The editor cannot retarget an existing reference or author a new linked (TargetMode="External") clip. A dirty save of a native deck keeps a linked a:videoFile and its external target. Serialize stays unassessed: no test checks the emitted markup against the schema.',
 	evidence: [
 		OLE_LINK_VIDEO_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
@@ -130,6 +130,14 @@ assign(['drawing:complexType:CT_VideoFile', 'drawing:element:videoFile'], {
 				'blocks a linked external r:link target when allowExternalMedia is not granted',
 			],
 			['parse'],
+		),
+		testEvidence(
+			'src/__tests__/integration/video-file-edit.test.ts',
+			[
+				'keeps a linked video reference and its external clip through a frame edit',
+				'writes a new a:videoFile pointing at the embedded part when a video is inserted',
+			],
+			['edit'],
 		),
 	],
 });

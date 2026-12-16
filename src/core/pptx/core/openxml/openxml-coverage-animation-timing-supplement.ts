@@ -69,41 +69,64 @@ assign(['presentation:element:oleChartEl'], {
 	],
 });
 
-assign(
+const BEHAVIOUR_ATTRIBUTES_PARSE_EVIDENCE = testEvidence(
+	'src/core/services/native-animation-cbhvr-attrs.test.ts',
 	[
-		'presentation:attribute:additive',
-		'presentation:attribute:accumulate',
-		'presentation:attribute:xfrmType',
-		'presentation:attribute:override',
+		'parses additive, accumulate, xfrmType, and override',
+		'returns undefined for a cBhvr with none of the four attributes',
+		'returns undefined for an unrecognised value',
+		'returns undefined for a missing cBhvr node',
 	],
-	{
-		parse: 'native',
-		preserve: 'native',
-		edit: 'unassessed',
-		serialize: 'unassessed',
-		note: 'p:cBhvr\'s additive, accumulate, xfrmType, and override attributes (CT_TLCommonBehaviorData, issue P2-G4) are now extracted onto the typed PptxNativeAnimation. Nothing yet consumes them at playback (accumulate="always" iteration-scaling in particular is not implemented) and the authoring panel does not write them onto a newly-created effect, so edit/serialize are left unassessed rather than assumed; this parse-only fix stops them being silently discarded from the typed model, but does not yet change behaviour. A dirty save of a native deck writes it back as authored.',
-		evidence: [
-			ANIMATION_TIMING_DIRTY_SAVE_EVIDENCE,
-			testEvidence(
-				'src/core/services/native-animation-cbhvr-attrs.test.ts',
-				[
-					'parses additive, accumulate, xfrmType, and override',
-					'returns undefined for a cBhvr with none of the four attributes',
-					'returns undefined for an unrecognised value',
-					'returns undefined for a missing cBhvr node',
-				],
-				['parse'],
-			),
-		],
-	},
+	['parse'],
 );
+
+/** Edits that leave an imported effect's behaviour attributes as authored. */
+const BEHAVIOUR_ATTRIBUTES_TIMING_EDIT_EVIDENCE = testEvidence(
+	'src/__tests__/integration/animation-behavior-attributes-edit.test.ts',
+	['keeps additive, accumulate, xfrmType, override and calcmode through a duration edit'],
+	['edit'],
+);
+
+/** Presets whose authored behaviour tree carries the attributes PowerPoint writes. */
+const BEHAVIOUR_ATTRIBUTES_PRESET_EVIDENCE = testEvidence(
+	'src/__tests__/integration/animation-behavior-attributes-edit.test.ts',
+	["writes Fly In's additive and Color Typewriter's override and discrete calcmode"],
+	['edit'],
+);
+
+assign(['presentation:attribute:additive', 'presentation:attribute:override'], {
+	parse: 'native',
+	preserve: 'native',
+	edit: 'partial',
+	serialize: 'unassessed',
+	note: "p:cBhvr's additive and override attributes (CT_TLCommonBehaviorData, issue P2-G4) are extracted onto the typed PptxNativeAnimation (cBhvrAdditive, cBhvrOverride). Nothing consumes them at playback. The editor model has no field for them, so they cannot be set independently; edit is partial because authoring an entrance or exit preset (or changing an effect's preset) writes PowerPoint's own captured behaviour tree for it, with the values PowerPoint writes (Fly In's additive=\"base\", Color Typewriter's override=\"childStyle\"), and a timing edit of an imported effect (editNativeEffectTiming, a duration change) keeps the authored values. No preset writes mult, repl or none. A dirty save of a native deck writes them back as authored. Serialize stays unassessed: no test checks the emitted markup against the schema.",
+	evidence: [
+		ANIMATION_TIMING_DIRTY_SAVE_EVIDENCE,
+		BEHAVIOUR_ATTRIBUTES_PARSE_EVIDENCE,
+		BEHAVIOUR_ATTRIBUTES_TIMING_EDIT_EVIDENCE,
+		BEHAVIOUR_ATTRIBUTES_PRESET_EVIDENCE,
+	],
+});
+
+assign(['presentation:attribute:accumulate', 'presentation:attribute:xfrmType'], {
+	parse: 'native',
+	preserve: 'native',
+	edit: 'passthrough',
+	serialize: 'unassessed',
+	note: "p:cBhvr's accumulate and xfrmType attributes (CT_TLCommonBehaviorData, issue P2-G4) are extracted onto the typed PptxNativeAnimation (cBhvrAccumulate, cBhvrXfrmType). Nothing consumes them at playback (accumulate=\"always\" iteration scaling is not implemented). They are not editable: the editor model has no field for them and no authored preset writes either. Edit is passthrough because a timing edit of the effect that carries them (editNativeEffectTiming, a duration change) keeps them as authored; changing the effect's preset replaces its behaviour tree with the new preset's, which carries neither. A dirty save of a native deck writes them back as authored. Serialize stays unassessed: no test checks the emitted markup against the schema.",
+	evidence: [
+		ANIMATION_TIMING_DIRTY_SAVE_EVIDENCE,
+		BEHAVIOUR_ATTRIBUTES_PARSE_EVIDENCE,
+		BEHAVIOUR_ATTRIBUTES_TIMING_EDIT_EVIDENCE,
+	],
+});
 
 assign(['presentation:attribute:calcmode'], {
 	parse: 'native',
 	preserve: 'native',
-	edit: 'unassessed',
+	edit: 'partial',
 	serialize: 'unassessed',
-	note: 'p:anim/@calcmode (ST_TLAnimateBehaviorCalcMode: discrete/lin/fmla, issue P2-G5) is now parsed and normalised, and genuinely consumed at playback: a "discrete" calc mode now steps its opacity or colour keyframes instead of interpolating smoothly between them (animation-timeline-absolute.ts). No editor writes this attribute onto a newly-authored effect, so edit/serialize are left unassessed. A dirty save of a native deck writes it back as authored.',
+	note: 'p:anim/@calcmode (ST_TLAnimateBehaviorCalcMode: discrete/lin/fmla, issue P2-G5) is parsed and normalised, and consumed at playback: a "discrete" calc mode steps its opacity or colour keyframes instead of interpolating between them (animation-timeline-absolute.ts). The editor model has no field for it; edit is partial because authoring a preset writes the calc mode PowerPoint writes for it (lin on most captured trees, discrete on Color Typewriter and Blink), and a timing edit of an imported effect (editNativeEffectTiming, a duration change) keeps the authored value. No preset writes fmla. A dirty save of a native deck writes it back as authored. Serialize stays unassessed: no test checks the emitted markup against the schema.',
 	evidence: [
 		ANIMATION_TIMING_DIRTY_SAVE_EVIDENCE,
 		testEvidence(
@@ -115,6 +138,8 @@ assign(['presentation:attribute:calcmode'], {
 			],
 			['parse'],
 		),
+		BEHAVIOUR_ATTRIBUTES_TIMING_EDIT_EVIDENCE,
+		BEHAVIOUR_ATTRIBUTES_PRESET_EVIDENCE,
 	],
 });
 

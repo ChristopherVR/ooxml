@@ -3400,9 +3400,29 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `src/core/pptx/__tests__/integration/table-style-diagonal-dirty-save.test.ts`,
       `src/core/pptx/__tests__/integration/ole-link-video-dirty-save.test.ts`,
       `src/core/pptx/__tests__/integration/smartart-parts-dirty-save.test.ts`.
-- [ ] **P2** Of the assessed constructs, 20 have `edit: unassessed`
-      (`src/core/pptx/core/openxml/openxml-coverage*.ts`): add construct-level edit evidence and
-      lower the edit ratchet in `openxml-coverage.test.ts`.
+- [x] **P2** The last 20 assessed constructs with `edit: unassessed` now have construct-level edit
+      evidence (load, edit through the real operation, save, reload), and `openxml-coverage.test.ts`
+      requires none to be `edit: unassessed`. Graded honestly: colour-list methods and hue
+      directions are native (typed per style label); `additive`, `override`, `calcmode` (written by
+      authored presets), the build templates (`tmplLst`, `tmpl`, `lvl`, editable through
+      `buildTemplates`), `coherent3DOff` (cleared by Reset Graphic) and `a:videoFile` (written when
+      a video is inserted) are partial; `accumulate`, `xfrmType`, `p:bldDgm`,
+      `a:extraClrScheme(Lst)` and `a:themeOverride` are passthrough (not editable, kept through
+      edits of their owner); `dgm:dir` is unsupported (next item). Evidence:
+      `src/core/pptx/__tests__/integration/animation-behavior-attributes-edit.test.ts`,
+      `animation-build-list-edit.test.ts`, `smartart-parts-edit.test.ts`, `video-file-edit.test.ts`,
+      `theme-extra-clr-scheme-and-override.test.ts`.
+- [ ] **P2** SmartArt Design > Right to Left flips the in-memory `presLayoutVars.direction` and
+      regenerates the cached drawing, but nothing writes `dgm:dir` back to the diagram data or
+      layout part, so the reopened deck reads the direction it was loaded with and the next
+      relayout undoes the flip (`smartart-parts-edit.test.ts` pins it). Writing it needs the
+      data model's root presentation point, which PowerPoint-authored decks carry and generated
+      ones may not.
+- [ ] **P3** The behaviour attributes `accumulate` and `xfrmType`, a whole-diagram `p:bldDgm`,
+      a theme's `a:extraClrSchemeLst` and a layout's `a:themeOverride` are kept but cannot be
+      edited; `additive`, `override` and `calcmode` take only the values a preset writes,
+      `coherent3DOff` can only be cleared, and a video's reference cannot be retargeted or
+      linked to an external clip.
 - [ ] **P3** Existing embedded picture tiles save edited placement through the model, but
       changing a loaded picture's stretch insets or switching between tile and stretch is not
       supported. Bindings still lack picture tile and stretch controls.
