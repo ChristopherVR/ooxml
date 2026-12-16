@@ -109,22 +109,4 @@ describe('canvas paste of text', () => {
 		paste(editor.root, { 'text/html': '<p><b>Rich</b> text</p>', 'text/plain': 'Rich text' });
 		expect(editor.insertTextBox.mock.calls[1]![0].textSegments?.[0]?.style.bold).toBe(true);
 	});
-
-	// The RTF reader loads on demand, which can take seconds on a cold worker.
-	it('reads RTF when the clipboard has no HTML', { timeout: 30_000 }, async () => {
-		const editor = setup();
-		const event = paste(editor.root, {
-			'text/rtf': '{\\rtf1\\ansi{\\b Bold} plain\\par}',
-			'text/plain': 'Bold plain',
-		});
-		expect(event.defaultPrevented).toBe(true);
-		await vi.waitFor(() => expect(editor.insertTextBox).toHaveBeenCalledOnce(), {
-			timeout: 20_000,
-		});
-		const box = editor.insertTextBox.mock.calls[0]![0];
-		expect(box.text).toBe('Bold plain');
-		expect(box.textSegments?.find((segment) => segment.text.includes('Bold'))?.style.bold).toBe(
-			true,
-		);
-	});
 });

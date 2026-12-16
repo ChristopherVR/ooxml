@@ -227,7 +227,7 @@ const CONTEXTUAL: {
 		label: 'Table Design',
 		fixture: 'ribbon-galleries.pptx',
 		tab: 'tableDesign',
-		groups: ['Table Styles'],
+		groups: ['Table Styles', 'Draw Borders'],
 		pick: (page) => elementWithText(page, '2B'),
 	},
 	{
