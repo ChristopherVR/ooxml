@@ -26,7 +26,7 @@ const KO: Record<string, string> = {
 	'pptx.themeColor.background1': '배경 1',
 	'pptx.themeColor.swatchLighter': '{{color}}, {{percent}}% 더 밝게',
 	'pptx.themeColor.swatchDarker': '{{color}}, {{percent}}% 더 어둡게',
-	'pptx.colorPicker.standard.red': '빨강',
+	'pptx.colorPicker.officeStandard.red': '빨강',
 	'pptx.shape.quickStylePreset.blueFill': '파랑 채우기',
 	'pptx.gallery.shapeStyles.coloredFill': '색 채우기 - {{color}}',
 	'pptx.gallery.themeColors.name.blue-warm': '따뜻한 파랑',

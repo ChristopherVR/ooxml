@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { OFFICE_COLOR_SWATCH_HEXES, OFFICE_COLOR_SWATCHES } from './color-swatches';
+import { OFFICE_STANDARD_COLORS } from 'ooxml-core/color';
+
+import {
+	OFFICE_COLOR_SWATCH_HEXES,
+	OFFICE_COLOR_SWATCHES,
+	officeColorSwatchLabel,
+} from './color-swatches';
 
 const HEX_RE = /^#[0-9a-f]{6}$/u;
 
@@ -31,19 +37,37 @@ describe('office color swatch catalogue', () => {
 		expect(new Set(labels).size).toBe(labels.length);
 	});
 
-	it('matches the exact catalogue previously hardcoded by the vanilla and Svelte bindings', () => {
-		expect(OFFICE_COLOR_SWATCHES.map((swatch) => swatch.hex)).toStrictEqual([
-			'#000000',
-			'#ffffff',
-			'#ff0000',
-			'#00aa00',
-			'#0000ff',
-			'#ff8800',
-			'#8800cc',
-			'#00cccc',
-			'#ff69b4',
-			'#808080',
+	it("is Office's Dark Red to Purple row, the one Word, Excel and Visio show", () => {
+		expect(OFFICE_COLOR_SWATCHES.map((swatch) => swatch.hex)).toStrictEqual(
+			OFFICE_STANDARD_COLORS.map((swatch) => swatch.hex),
+		);
+		expect(OFFICE_COLOR_SWATCHES.map((swatch) => swatch.label)).toStrictEqual([
+			'Dark Red',
+			'Red',
+			'Orange',
+			'Yellow',
+			'Light Green',
+			'Green',
+			'Light Blue',
+			'Blue',
+			'Dark Blue',
+			'Purple',
 		]);
+	});
+
+	it('names each swatch through the officeStandard dictionary keys', () => {
+		expect(OFFICE_COLOR_SWATCHES[0]).toStrictEqual({
+			hex: '#c00000',
+			label: 'Dark Red',
+			labelKey: 'pptx.colorPicker.officeStandard.darkRed',
+			id: 'darkRed',
+		});
+		expect(OFFICE_COLOR_SWATCHES.map((swatch) => swatch.labelKey)).toContain(
+			'pptx.colorPicker.officeStandard.lightBlue',
+		);
+		expect(officeColorSwatchLabel(OFFICE_COLOR_SWATCHES[1]!, (key) => `[${key}]`)).toBe(
+			'[pptx.colorPicker.officeStandard.red]',
+		);
 	});
 });
 

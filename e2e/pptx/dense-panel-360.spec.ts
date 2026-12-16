@@ -125,13 +125,13 @@ const CONTROL_SELECTOR = 'button, [role="button"], a[href], [role="tab"], select
  * all get the same exemption. The "Standard Colors" row (FillStrokeSubComponents.tsx
  * and friends) names its 10 fixed swatches "<Prefix> <ColorName>" (the same
  * `ColorPickerRow` renders it for both Fill and Stroke pickers, so both
- * "Fill Black" and "Stroke Black" occur) from `OFFICE_COLOR_SWATCHES` in
+ * "Fill Dark Red" and "Stroke Dark Red" occur) from `OFFICE_COLOR_SWATCHES` in
  * `color-swatches.ts` - matched by the exact 10-colour catalogue, not a loose
  * `\w+ \w+` pattern, so it can never accidentally exempt an unrelated
  * "Fill mode"-style select/button that happens to start with a similar word.
  */
 const COLOR_SWATCH_NAME =
-	/\bfill$|^(accent|background|text|dark|light) \d|^(hyperlink|followed hyperlink)$|^\w+ (black|white|red|green|blue|orange|purple|cyan|pink|gray)$/iu;
+	/\bfill$|^(accent|background|text|dark|light) \d|^(hyperlink|followed hyperlink)$|^\w+ (dark red|red|orange|yellow|light green|green|light blue|blue|dark blue|purple)$/iu;
 
 async function assertMinTouchTargets(container: Locator, label: string): Promise<void> {
 	// `.all()`, not `count()` + `.nth(i)` in a loop: `.nth(i)` re-runs the

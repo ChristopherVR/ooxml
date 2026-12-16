@@ -200,7 +200,7 @@ describe('home menus, colours and numbers', () => {
 		const ko: Record<string, string> = {
 			'pptx.themeColor.accent1': '강조 1',
 			'pptx.themeColor.swatchLighter': '{{color}}, {{percent}}% 더 밝게',
-			'pptx.colorPicker.standard.red': '빨강',
+			'pptx.colorPicker.officeStandard.red': '빨강',
 			'pptx.colorPicker.fillSwatch': '채우기 색 {{hex}}',
 		};
 		const translate = (key: string, params?: Readonly<Record<string, string | number>>) =>
