@@ -33,30 +33,42 @@ Aktiv im Bearbeitungsmodus, wenn Sie nicht in ein Element tippen.
 | Markiertes Element verschieben (größerer Schritt)        | **Umschalt+Pfeiltasten**            |
 | Markierte Elemente gruppieren                            | **Strg+G**                          |
 | Gruppierung markierter Elemente aufheben                 | **Strg+Umschalt+G**                 |
-| Suchen und Ersetzen öffnen oder schließen                | **Strg+F**                          |
+| Suchen und Ersetzen öffnen oder schließen                | **Strg+F** oder **Strg+H**          |
+| Neue Folie                                               | **Strg+M**                          |
+| Inhalte einfügen                                         | **Strg+Alt+V**                      |
 | Dieses Kurzbefehlsfenster öffnen oder schließen          | **?** oder **Strg+/**               |
 | Auswahl aufheben / Menüs schließen / Bearbeitung beenden | **Esc**                             |
 
-**Strg+F** ist der einzige Kurzbefehl, der auch dann noch funktioniert, wenn Sie in
-einem Element tippen, wie bei PowerPoint: Es ist der Kurzbefehl, nach dem man greift, wenn der
+**Strg+F** und **Strg+H** sind die einzigen Kurzbefehle, die auch dann noch funktionieren, wenn Sie in
+einem Element tippen, wie bei PowerPoint: Sie sind die Kurzbefehle, nach denen man greift, wenn der
 Cursor bereits in einem Textfeld steht.
 
 ## Textbearbeitung
 
 Während des Tippens in einem Element.
 
-| Aktion                         | Kurzbefehl       |
-| ------------------------------ | ---------------- |
-| Die Textbearbeitung übernehmen | **Strg+Eingabe** |
-| Die Textbearbeitung abbrechen  | **Esc**          |
+| Aktion                                               | Kurzbefehl                                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------------- |
+| Die Textbearbeitung übernehmen                       | **Strg+Eingabe**                                                       |
+| Die Textbearbeitung abbrechen                        | **Esc**                                                                |
+| Fett / kursiv / unterstrichen                        | **Strg+B**, **Strg+I**, **Strg+U**                                     |
+| Links / zentriert / rechts / Blocksatz ausrichten    | **Strg+L**, **Strg+E**, **Strg+R**, **Strg+J**                         |
+| Schriftgröße vergrößern / verkleinern                | **Strg+Umschalt+.** / **Strg+Umschalt+,** oder **Strg+]** / **Strg+[** |
+| Hyperlink einfügen oder bearbeiten                   | **Strg+K**                                                             |
+| Formatierung kopieren / einfügen (Format übertragen) | **Strg+Umschalt+C** / **Strg+Umschalt+V**                              |
+| Zeichenformatierung löschen                          | **Strg+Leertaste**                                                     |
 
 ## Navigation und Ansicht
 
-| Aktion                                     | Kurzbefehl            |
-| ------------------------------------------ | --------------------- |
-| Vorherige Folie (nichts markiert)          | **Pfeiltaste links**  |
-| Nächste Folie (nichts markiert)            | **Pfeiltaste rechts** |
-| Die Zeichenfläche vergrößern / verkleinern | **Strg+Mausrad**      |
+| Aktion                                          | Kurzbefehl                 |
+| ----------------------------------------------- | -------------------------- |
+| Vorherige Folie (nichts markiert)               | **Pfeiltaste links**       |
+| Nächste Folie (nichts markiert)                 | **Pfeiltaste rechts**      |
+| In die markierte Folie wechseln (erstes Objekt) | **Eingabe**                |
+| Durch die Objekte der Folie wechseln            | **Tab** / **Umschalt+Tab** |
+| Text des markierten Objekts bearbeiten          | **Eingabe**                |
+| Zwischen Folie, Bereichen und Menüband wechseln | **F6** / **Umschalt+F6**   |
+| Die Zeichenfläche vergrößern / verkleinern      | **Strg+Mausrad**           |
 
 Vergrößern, Verkleinern und An Fenster anpassen gibt es auch als Schaltflächen in der Statusleiste.
 

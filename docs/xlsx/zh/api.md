@@ -43,6 +43,7 @@ await editor.load(bytes, 'Budget.xlsx');
 | `surfaceOnly`        | 布尔值                             | 挂载前设置，以省略应用界面；与 `surfaceActions` 配合使用。                                                                                                                                                                                              |
 | `surfaceActions`     | `SurfaceHostActions`               | 当设置了 `surfaceOnly` 时，代替对话框的宿主回调。没有回调的工作流会在 `getToolbarProps().enabled` 中报告为未启用。                                                                                                                                      |
 | `loading`            | `boolean`（只读）                  | 工作簿是否正在打开。                                                                                                                                                                                                                                    |
+| `limits`             | `XlsxLoadLimits \| undefined`      | 后续加载所用的包限制（例如 `maxInputBytes`）；省略的字段保留核心默认值。绑定会将其作为 `limits` 属性转发。                                                                                                                                              |
 
 ## 自定义 {#customization}
 
@@ -81,6 +82,7 @@ editor.customization = {
 | `select(ref)`                    | `void`                    | 当前工作表上的 A1 单元格或区域（`'C3'`、`'A1:D20'`）。                                                                                                                           |
 | `getSelection()`                 | `string`                  | 以 A1 引用表示的当前选区。                                                                                                                                                       |
 | `setActiveSheet(index)`          | `void`                    |                                                                                                                                                                                  |
+| `calculateNow()`                 | `void`                    | 重新计算整个工作簿，例如宿主图像提供程序加载完成之后。                                                                                                                           |
 | `undo()`, `redo()`               | `void`                    | 共享期间，只撤销本窗口的编辑。                                                                                                                                                   |
 | `startCollaboration(options)`    | `Promise<void>`           | 加入房间；如果已在共享或没有打开的工作簿，则 reject。                                                                                                                            |
 | `stopCollaboration()`            | `void`                    | 离开房间并清除 `collaboration`；工作簿保持原样。                                                                                                                                 |

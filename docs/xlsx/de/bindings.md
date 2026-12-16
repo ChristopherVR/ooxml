@@ -26,6 +26,9 @@ Alle Bindings, einschließlich `mountEditorSurface`, akzeptieren `limits?: XlsxL
 | `storage`         | `DocumentStorage`             | keiner       | Vom Host verwalteter Speicher: Speichern und Speichern unter gehen an `storage.save()`, Datei > Öffnen an `storage.open()`, sofern vorhanden.                                             |
 | `fileProviders`   | `CloudFileProvider[]`         | keiner       | Cloud-Speicherorte, die Datei > Öffnen neben „Dieses Gerät“ anbietet; eine Arbeitsmappe, die von dort geöffnet wurde, wird in diese Datei zurückgespeichert. Halten Sie das Array stabil. |
 | `customization`   | `ExcelCustomization`          | keiner       | `capabilities`, `ribbon.hiddenTabs`, `backstage.extraPages` und `contextMenu.extraCommands`; halten Sie das Objekt stabil (`null` stellt die Standardwerte wieder her).                   |
+| `imageProvider`   | `ImageProvider`               | keiner       | Opt-in des Hosts für `IMAGE`-Formeln. Ohne ihn liefert die Funktion `#NAME?`.                                                                                                             |
+| `googleFonts`     | `false \| { baseUrl }`        | Trust Center | Webfont-Ersatz für Schriften, die der Leser weder installiert noch eingebettet hat. Ohne Angabe gilt die Wahl im Trust Center (standardmäßig aus).                                        |
+| `fonts`           | `HostFont[]`                  | keiner       | Schriftdateien, die der Host liefert (Bytes, `FontFace`-Objekte oder `{ family, src }`-URLs), vor dem Layout einer Arbeitsmappe registriert und beim Drucken verwendet.                   |
 
 ## Callbacks und Ereignisse {#callbacks-and-events}
 

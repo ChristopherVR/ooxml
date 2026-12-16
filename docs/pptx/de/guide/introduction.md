@@ -52,6 +52,10 @@ CSS kann nicht jeden PowerPoint-Effekt pixelgenau ausdrücken, und der `html2can
 
 Das Monorepo stellt acht veröffentlichte Pakete bereit.
 
+::: info Wo der Code liegt
+Der Viewer ist der Ordner `viewers/pptx` des Repositorys `ooxml`. Die Office-Logik, die er nutzt (Parsen, Dokumentmodell, Bearbeiten, Speichern), liegt im gemeinsamen Paket `ooxml-core` unter `src/core/pptx`, und der PowerPoint-UI-Renderer sowie die Webkomponenten liegen in `ooxml-ui` unter `src/ui/src/pptx`. Die Viewer-Pakete ergänzen nur die Framework-Bindings, Demos, Tests und die Dokumentation.
+:::
+
 | Paket                            | npm-Name                     | Zweck                                                                                                         |
 | -------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | [**Core**](/core/)               | `pptx-viewer-core`           | PPTX-Dateien analysieren, erstellen, bearbeiten, serialisieren und konvertieren. Framework-unabhängig.        |

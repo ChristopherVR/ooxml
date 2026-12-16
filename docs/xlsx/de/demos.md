@@ -41,4 +41,4 @@ cd viewers/xlsx
 bun run demo
 ```
 
-`bun run docs:build` (im Ordner `docs/`) baut die Dokumentation und alle sechs Demos genau so, wie es der Pages-Workflow tut.
+`bun run docs:build` (im Ordner `docs/xlsx` oder `viewers/xlsx`) baut die Dokumentation und alle sechs Demos genau so, wie es der Pages-Workflow tut.

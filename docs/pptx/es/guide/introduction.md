@@ -52,6 +52,10 @@ CSS no puede expresar todos los efectos de PowerPoint con precisión de píxel, 
 
 El monorepo publica ocho paquetes.
 
+::: info Dónde está el código
+El visualizador es la carpeta `viewers/pptx` del repositorio `ooxml`. La lógica de Office que usa (análisis, modelo de documento, edición, guardado) vive en el paquete compartido `ooxml-core`, en `src/core/pptx`, y el renderizador de la interfaz de PowerPoint y los componentes web viven en `ooxml-ui`, en `src/ui/src/pptx`. Los paquetes del visualizador solo añaden los enlaces de framework, las demos, las pruebas y la documentación.
+:::
+
 | Paquete                                 | Nombre npm                   | Propósito                                                                                                          |
 | --------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | [**Core**](/core/)                      | `pptx-viewer-core`           | Analizar, crear, editar, serializar y convertir archivos PPTX. Independiente del framework.                        |

@@ -42,7 +42,7 @@ Une barre d'outils flottante se trouve en bas de l'écran et comporte, de gauche
 ![Barre d'outils du diaporama](/user-guide/presenting-toolbar.jpg)
 
 ::: tip Masquage automatique
-La barre d'outils s'estompe après environ 3 secondes sans mouvement de la souris. Bougez la souris (surtout vers le bas de l'écran) pour la faire réapparaître, ou appuyez sur **Ctrl+M** pour l'épingler ou la libérer.
+La barre d'outils s'estompe après environ 3 secondes sans mouvement de la souris. Bougez la souris (surtout vers le bas de l'écran) pour la faire réapparaître, ou appuyez sur **Ctrl+H** pour l'afficher ou le masquer.
 :::
 
 ## Transitions et animations
@@ -77,7 +77,7 @@ Activez la vue du présentateur avec le bouton **Vue du présentateur** de la ba
 
 ![Vue du présentateur affichant les notes, l'aperçu de la diapositive suivante et le minuteur](/user-guide/presenting-presenter-view.jpg)
 
-La barre d'outils supérieure de la console du présentateur propose aussi : pause/réinitialisation du minuteur, une grille **Diapositives** pour accéder à n'importe quelle diapositive, des commandes de zoom, les outils de pointeur, des boutons d'obscurcissement **B** / **W**, un commutateur de sous-titres et un bouton **Affichage du public** qui ouvre le diaporama dans une seconde fenêtre ; utilisez **Permuter** pour changer ce que montre chaque écran, afin que le public ne voie que les diapositives pendant que vous gardez la console.
+La barre d'outils supérieure de la console du présentateur propose aussi : pause/réinitialisation du minuteur, une grille **Diapositives** pour accéder à n'importe quelle diapositive, des commandes de zoom, les outils de pointeur, des boutons d'obscurcissement **B** / **W**, un commutateur de sous-titres et un bouton **Ouvrir la fenêtre du public** qui ouvre le diaporama dans une seconde fenêtre (**Fermer la fenêtre du public** la ferme) ; utilisez **Permuter les écrans** pour changer ce que montre chaque écran, afin que le public ne voie que les diapositives pendant que vous gardez la console.
 
 ## Annoter en direct
 

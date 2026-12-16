@@ -42,7 +42,7 @@ Una barra de herramientas flotante se sitúa en la parte inferior de la pantalla
 ![Slideshow toolbar](/user-guide/presenting-toolbar.jpg)
 
 ::: tip Ocultación automática
-La barra de herramientas se desvanece tras unos 3 segundos sin movimiento del ratón. Mueva el ratón (sobre todo hacia la parte inferior de la pantalla) para que reaparezca, o pulse **Ctrl+M** para fijarla o soltarla.
+La barra de herramientas se desvanece tras unos 3 segundos sin movimiento del ratón. Mueva el ratón (sobre todo hacia la parte inferior de la pantalla) para que reaparezca, o pulse **Ctrl+H** para mostrarla u ocultarla.
 :::
 
 ## Transiciones y animaciones
@@ -77,7 +77,7 @@ Active la vista del presentador con el botón **Vista del presentador** de la ba
 
 ![Presenter view showing notes, next slide preview, and timer](/user-guide/presenting-presenter-view.jpg)
 
-La barra de herramientas superior de la consola del presentador también ofrece: pausar/restablecer el temporizador, una cuadrícula de **Diapositivas** para saltar a cualquiera, controles de zoom, las herramientas de puntero, botones de oscurecer **B** / **W**, un interruptor de subtítulos y un botón de **Pantalla del público** que abre la presentación en una segunda ventana; use **Intercambiar** para cambiar qué pantalla muestra qué, de modo que su público vea solo las diapositivas mientras usted conserva la consola.
+La barra de herramientas superior de la consola del presentador también ofrece: pausar/restablecer el temporizador, una cuadrícula de **Diapositivas** para saltar a cualquiera, controles de zoom, las herramientas de puntero, botones de oscurecer **B** / **W**, un interruptor de subtítulos y un botón de **Abrir ventana del público** que abre la presentación en una segunda ventana (**Cerrar ventana del público** la cierra); use **Intercambiar pantallas** para cambiar qué pantalla muestra qué, de modo que su público vea solo las diapositivas mientras usted conserva la consola.
 
 ## Anotar en vivo
 

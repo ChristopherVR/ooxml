@@ -26,6 +26,9 @@
 | `storage`         | `DocumentStorage`             | 无           | 宿主自有的存储：“保存”和“另存为”调用 `storage.save()`，若存在则“文件 > 打开”调用 `storage.open()`。                                        |
 | `fileProviders`   | `CloudFileProvider[]`         | 无           | “文件 > 打开”中“此设备”旁边显示的云端位置；从其中打开的工作簿会保存回该文件。请保持该数组稳定。                                            |
 | `customization`   | `ExcelCustomization`          | 无           | `capabilities`、`ribbon.hiddenTabs`、`backstage.extraPages` 和 `contextMenu.extraCommands`；请保持该对象稳定（传入 `null` 可恢复默认值）。 |
+| `imageProvider`   | `ImageProvider`               | 无           | 由宿主选择启用 `IMAGE` 公式；未提供时，该函数返回 `#NAME?`。                                                                               |
+| `googleFonts`     | `false \| { baseUrl }`        | 信任中心     | 对读取器既未安装也未嵌入的字体使用网页字体作为回退。未设置时，采用信任中心的选择（默认关闭）。                                             |
+| `fonts`           | `HostFont[]`                  | 无           | 宿主提供的字体文件（字节、`FontFace` 对象或 `{ family, src }` URL），在工作簿排版之前注册，并在打印时使用。                                |
 
 ## 回调与事件 {#callbacks-and-events}
 

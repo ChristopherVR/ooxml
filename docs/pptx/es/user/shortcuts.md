@@ -33,30 +33,40 @@ Activos en modo de edición cuando no está escribiendo en un elemento.
 | Desplazar el elemento seleccionado (paso mayor)   | **Mayús+Teclas de flecha**    |
 | Agrupar los elementos seleccionados               | **Ctrl+G**                    |
 | Desagrupar los elementos seleccionados            | **Ctrl+Mayús+G**              |
-| Abrir o cerrar Buscar y reemplazar                | **Ctrl+F**                    |
+| Abrir o cerrar Buscar y reemplazar                | **Ctrl+F** o **Ctrl+H**       |
+| Nueva diapositiva                                 | **Ctrl+M**                    |
+| Pegado especial                                   | **Ctrl+Alt+V**                |
 | Abrir o cerrar este panel de atajos               | **?** o **Ctrl+/**            |
 | Anular selección / cerrar menús / dejar de editar | **Escape**                    |
 
-**Ctrl+F** es el único atajo que sigue funcionando mientras escribe dentro de un
-elemento, igual que en PowerPoint: es el atajo al que se recurre con el
-cursor ya dentro de un cuadro de texto.
+**Ctrl+F** y **Ctrl+H** siguen funcionando mientras escribe dentro de un elemento, igual que en PowerPoint: son los atajos a los que se recurre con el cursor ya dentro de un cuadro de texto.
 
 ## Edición de texto
 
 Mientras escribe dentro de un elemento.
 
-| Acción                         | Atajo          |
-| ------------------------------ | -------------- |
-| Confirmar la edición del texto | **Ctrl+Intro** |
-| Cancelar la edición del texto  | **Escape**     |
+| Acción                                                       | Atajo                                                         |
+| ------------------------------------------------------------ | ------------------------------------------------------------- |
+| Confirmar la edición del texto                               | **Ctrl+Intro**                                                |
+| Cancelar la edición del texto                                | **Escape**                                                    |
+| Negrita / cursiva / subrayado                                | **Ctrl+B**, **Ctrl+I**, **Ctrl+U**                            |
+| Alinear a la izquierda / centrar / a la derecha / justificar | **Ctrl+L**, **Ctrl+E**, **Ctrl+R**, **Ctrl+J**                |
+| Aumentar / reducir el tamaño de fuente                       | **Ctrl+Mayús+.** / **Ctrl+Mayús+,** o **Ctrl+]** / **Ctrl+[** |
+| Insertar o editar hipervínculo                               | **Ctrl+K**                                                    |
+| Copiar / pegar formato (copiar formato)                      | **Ctrl+Mayús+C** / **Ctrl+Mayús+V**                           |
+| Borrar el formato de carácter                                | **Ctrl+Espacio**                                              |
 
 ## Navegación y vista
 
-| Acción                                    | Atajo                    |
-| ----------------------------------------- | ------------------------ |
-| Diapositiva anterior (nada seleccionado)  | **Flecha izquierda**     |
-| Diapositiva siguiente (nada seleccionado) | **Flecha derecha**       |
-| Acercar / alejar el lienzo                | **Ctrl+Rueda del ratón** |
+| Acción                                                | Atajo                    |
+| ----------------------------------------------------- | ------------------------ |
+| Diapositiva anterior (nada seleccionado)              | **Flecha izquierda**     |
+| Diapositiva siguiente (nada seleccionado)             | **Flecha derecha**       |
+| Entrar en la diapositiva seleccionada (primer objeto) | **Intro**                |
+| Recorrer los objetos de la diapositiva                | **Tab** / **Mayús+Tab**  |
+| Editar el texto del objeto seleccionado               | **Intro**                |
+| Moverse entre la diapositiva, los paneles y la cinta  | **F6** / **Mayús+F6**    |
+| Acercar / alejar el lienzo                            | **Ctrl+Rueda del ratón** |
 
 Acercar, alejar y ajustar a la ventana también son botones de la barra de estado.
 

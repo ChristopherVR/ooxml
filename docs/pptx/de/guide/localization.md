@@ -377,11 +377,11 @@ Dieses Muster verwenden alle fünf Demo-Apps. Funktionierende Beispiele von Anfa
 
 Der private Workspace `packages/locales` enthält die Quelle der Referenzwörterbücher, die alle fünf Viewer-Pakete ausliefern. Bauen Sie ihn, bevor Sie ein Binding bauen; jedes Binding kopiert seine eigenständigen Artefakte in sein eigenes Verzeichnis `dist/i18n`. Führen Sie nach dem Bauen aller fünf Bindings `bun run test:locale-subpaths` aus, um die tatsächlichen npm-Tarballs, Importe und Deklarationen zu prüfen.
 Jede Sprache ist in benannte Produktbereichsdateien wie `charts.ts`,
-`presenting-and-slide-show.ts` und `text-and-equations.ts` gegliedert.
+`presenting-and-slide-show.ts` und `masters-and-themes.ts` gegliedert.
 
 Muttersprachler und fließend Sprechende können helfen, ohne ein ganzes Wörterbuch durchzusehen:
 
-1. Wählen Sie eine Produktbereichsdatei unter `packages/locales/src/fr`, `src/es`, `src/de`, `src/zh-CN`, `src/ja` oder `src/ko`.
+1. Wählen Sie eine Produktbereichsdatei unter `viewers/pptx/packages/locales/src/fr`, `es`, `de`, `zh-CN`, `ja` oder `ko`.
 2. Vergleichen Sie jeden Wert mit dem passenden Schlüssel in `src/ui/src/pptx/i18n/translations-en.ts`.
 3. Verbessern Sie übersetzte Werte und lassen Sie die Schlüssel mit Punkten und jeden `{{token}}`-Platzhalter unverändert.
 4. Bevorzugen Sie die Terminologie der lokalisierten Microsoft-PowerPoint-Oberfläche, besonders bei SmartArt, Morph-Übergängen, Diagrammen und Masteransichten.

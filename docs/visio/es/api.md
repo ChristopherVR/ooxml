@@ -348,7 +348,7 @@ El límite en UTF-8 es de 16 MiB; quien llama puede reducirlo. Las comprobacione
 pueden rechazar contenido cuya serialización final sería menor. Las fuentes no se incrustan y
 el texto y la maquetación siguen siendo aproximados. Se conservan las dimensiones físicas de la página;
 los rasterizadores posteriores deben limitar las dimensiones y el área en píxeles de su salida
-antes de reservar una superficie de imagen. Esta función solo escribe SVG; Archivo > Exportar en el visor escribe páginas como imagen en PNG y PDF. La maquetación de impresión sigue sin implementarse.
+antes de reservar una superficie de imagen. Esta función solo escribe SVG; Archivo > Exportar en el visor escribe páginas como imagen en PNG y PDF. Archivo > Imprimir muestra una vista previa de la página actual e imprime esa hoja a través de un marco oculto; la división en páginas de impresión de Visio y los ajustes de impresora guardados no se aplican.
 
 Las pruebas secundarias opcionales de píxeles en Linux se ejecutan con
 `node scripts/test-svg-rasterization.mjs` tras compilar, con Python 3 del sistema,

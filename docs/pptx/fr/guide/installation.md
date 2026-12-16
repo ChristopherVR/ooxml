@@ -8,7 +8,7 @@ description: Installez les packages pptx-viewer depuis npm, configurez les dépe
 Les packages `pptx-viewer` sont publiés indépendamment sur npm. Installez uniquement ce dont vous avez besoin : le [moteur principal](/core/) indépendant du framework ou l'un des packages de visionneuse par framework.
 
 ::: tip Version de Node
-Node.js **22 ou supérieur** est requis pour la compilation TypeScript et pour exécuter les packages en dehors du navigateur.
+Node.js **22.3 ou supérieur** est requis pour la compilation TypeScript et pour exécuter les packages en dehors du navigateur.
 :::
 
 ## Choisir votre framework

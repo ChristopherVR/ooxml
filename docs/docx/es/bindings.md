@@ -152,12 +152,22 @@ Cada adaptador de framework reenvía las mismas propiedades del elemento y vuelv
 
 También se reenvían los cambios de `reviewDisplay`. Use `final` para abrir el documento sin marcas, incluso en una vista previa de solo lectura.
 
-| Evento del elemento | Opción React / Solid / Vanilla | Evento en Vue      | Output de Angular | Callback de Svelte  |
-| ------------------- | ------------------------------ | ------------------ | ----------------- | ------------------- |
-| `file-command`      | `onFileCommand(event)`         | `file-command`     | `fileCommand`     | `onfilecommand`     |
-| `document-warning`  | `onDocumentWarning(message)`   | `document-warning` | `documentWarning` | `ondocumentwarning` |
-| `readonly-change`   | `onReadOnlyChange(readOnly)`   | `readonly-change`  | `readOnlyChange`  | `onreadonlychange`  |
-| `ribbon-action`     | `onRibbonAction(detail)`       | `ribbon-action`    | `ribbonAction`    | `onribbonaction`    |
-| `ribbon-customize`  | `onRibbonCustomize(ids)`       | `ribbon-customize` | `ribbonCustomize` | `onribboncustomize` |
+Las demás propiedades se reenvían con su propio nombre, igual en todos los adaptadores: `documentModel`, `readOnly`, `locale`, `theme`, `showThumbnails`, `atomicFields`, `highlightEditableControls`, `contentLockAllowsFormatting`, `fieldShading`, `decorations`, `readAloud`, `showToolbar`, `hiddenActions`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `onlineVideoHosts`, `onlineVideoSearch`, `buildingBlocksStore`, `documentSigner`, `fonts`, `limits` y `customization`. Su significado está en [la API del elemento](/api). La lista completa es `EDITOR_PROP_KEYS` en el contrato compartido (`viewers/docx/packages/bindings/src/contract.ts`).
+
+| Evento del elemento    | Opción React / Solid / Vanilla | Evento en Vue          | Output de Angular     | Callback de Svelte      |
+| ---------------------- | ------------------------------ | ---------------------- | --------------------- | ----------------------- |
+| `document-change`      | `onDocumentChange(model)`      | `document-change`      | `documentChange`      | `ondocumentchange`      |
+| `document-error`       | `onDocumentError(error)`       | `document-error`       | `documentError`       | `ondocumenterror`       |
+| `page-change`          | `onPageChange(detail)`         | `page-change`          | `pageChange`          | `onpagechange`          |
+| `dirty-change`         | `onDirtyChange(dirty)`         | `dirty-change`         | `dirtyChange`         | `ondirtychange`         |
+| `office-ribbon-add-in` | `onRibbonAddIn(detail)`        | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         |
+| `collaboration-change` | `onCollaborationChange(state)` | `collaboration-change` | `collaborationChange` | `oncollaborationchange` |
+| `field-select`         | `onFieldSelect(field)`         | `field-select`         | `fieldSelect`         | `onfieldselect`         |
+| `selection-change`     | `onSelectionChange(range)`     | `selection-change`     | `selectionChange`     | `onselectionchange`     |
+| `file-command`         | `onFileCommand(event)`         | `file-command`         | `fileCommand`         | `onfilecommand`         |
+| `document-warning`     | `onDocumentWarning(message)`   | `document-warning`     | `documentWarning`     | `ondocumentwarning`     |
+| `readonly-change`      | `onReadOnlyChange(readOnly)`   | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      |
+| `ribbon-action`        | `onRibbonAction(detail)`       | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
+| `ribbon-customize`     | `onRibbonCustomize(ids)`       | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
 
 `file-command` es el único evento cancelable, así que su gestor recibe el propio evento y no su detalle. Llame a `event.preventDefault()` para asumir un comando de archivo (Guardar, Abrir, Nuevo y similares); `event.detail.command` indica cuál es. Los gestores de Vue, Angular y Svelte reciben el mismo objeto `CustomEvent`. Los demás eventos pasan su detalle directamente.

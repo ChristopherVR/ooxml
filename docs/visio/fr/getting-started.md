@@ -13,7 +13,7 @@ Il s'agit d'une version bêta publique. Ne considérez pas l'ouverture réussie 
 3. Changez de page, ajustez le zoom, ajustez la page à la fenêtre et sélectionnez une forme.
 4. Consultez les notes de compatibilité. Comparez les fichiers importants avec leur rendu dans Microsoft Visio.
 
-Aucun document n'est envoyé. Les commandes permettent la recherche, l'affichage des calques, l'édition expérimentale de texte brut, l'annulation/rétablissement bornés, l'export SVG et le téléchargement explicite de copies VSDX. Les instantanés d'impression ne sont qu'une préparation disponible par l'API. Fichier > Exporter peut créer un PDF de pages-images, mais le PDF vectoriel ou à texte sélectionnable, le dessin général et la plupart des fonctionnalités des anciens fichiers binaires `.vsd` ne font pas partie de cette version.
+Aucun document n'est envoyé. Les commandes permettent la recherche, l'affichage des calques, l'édition expérimentale de texte brut, l'annulation/rétablissement bornés, l'export SVG et le téléchargement explicite de copies VSDX. Fichier > Imprimer affiche un aperçu de la page courante et imprime cette seule feuille, sans découpage d'impression de Visio ni paramètres d'imprimante enregistrés. Les instantanés d'impression ne sont qu'une préparation disponible par l'API. Fichier > Exporter peut créer un PDF de pages-images, mais le PDF vectoriel ou à texte sélectionnable, le dessin général et la plupart des fonctionnalités des anciens fichiers binaires `.vsd` ne font pas partie de cette version.
 
 Les autres versions du même terrain de jeu pour chaque framework sont répertoriées sur [la page des démos](/fr/demos).
 
@@ -113,7 +113,7 @@ Le contenu d'arrière-plan pris en charge et les images raster validées sont in
 
 | Surface      | Contrat actuel                                                                                                                                                                         |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Propriétés   | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`                          |
+| Propriétés   | `document`, `limits`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`       |
 | Événements   | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 | Cycle de vie | `update`, `load`, `fit`, `exportSvg`, `createPrintSnapshot`, `replacePlainText`, `undo`, `redo`, `cancelEdit`, `exportVsdx`, `destroy`                                                 |
 

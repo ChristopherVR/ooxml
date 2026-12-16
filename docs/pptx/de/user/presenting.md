@@ -42,7 +42,7 @@ Eine schwebende Symbolleiste befindet sich unten auf dem Bildschirm mit, von lin
 ![Präsentations-Symbolleiste](/user-guide/presenting-toolbar.jpg)
 
 ::: tip Automatisches Ausblenden
-Die Symbolleiste blendet sich nach etwa 3 Sekunden ohne Mausbewegung aus. Bewegen Sie die Maus (besonders zum unteren Bildschirmrand), um sie zurückzuholen, oder drücken Sie **Strg+M**, um sie festzuhalten oder auszuschalten.
+Die Symbolleiste blendet sich nach etwa 3 Sekunden ohne Mausbewegung aus. Bewegen Sie die Maus (besonders zum unteren Bildschirmrand), um sie zurückzuholen, oder drücken Sie **Strg+H**, um sie ein- oder auszublenden.
 :::
 
 ## Übergänge und Animationen
@@ -77,7 +77,7 @@ Schalten Sie die Referentenansicht mit der Schaltfläche **Referentenansicht** d
 
 ![Referentenansicht mit Notizen, Vorschau der nächsten Folie und Zeitgeber](/user-guide/presenting-presenter-view.jpg)
 
-Die obere Symbolleiste der Referentenkonsole bietet außerdem: Zeitgeber pausieren/zurücksetzen, ein Raster **Folien**, um zu einer beliebigen Folie zu springen, Zoom-Steuerelemente, die Zeigerwerkzeuge, Schaltflächen **B** / **W** zum Abdunkeln, einen Umschalter für Untertitel und eine Schaltfläche **Audience display**, die die Präsentation in einem zweiten Fenster öffnet; mit **Swap** wechseln Sie, welcher Bildschirm was zeigt, sodass Ihr Publikum nur die Folien sieht, während Sie die Konsole behalten.
+Die obere Symbolleiste der Referentenkonsole bietet außerdem: Zeitgeber pausieren/zurücksetzen, ein Raster **Folien**, um zu einer beliebigen Folie zu springen, Zoom-Steuerelemente, die Zeigerwerkzeuge, Schaltflächen **B** / **W** zum Abdunkeln, einen Umschalter für Untertitel und eine Schaltfläche **Open Audience Window**, die die Präsentation in einem zweiten Fenster öffnet (**Close Audience Window** schließt es); mit **Swap Displays** wechseln Sie, welcher Bildschirm was zeigt, sodass Ihr Publikum nur die Folien sieht, während Sie die Konsole behalten.
 
 ## Live anmerken
 

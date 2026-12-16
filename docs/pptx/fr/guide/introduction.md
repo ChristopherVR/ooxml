@@ -52,6 +52,10 @@ Le CSS ne peut pas exprimer pixel pour pixel tous les effets PowerPoint, et le c
 
 Le monorepo publie huit packages.
 
+::: info Où se trouve le code
+La visionneuse est le dossier `viewers/pptx` du dépôt `ooxml`. La logique Office qu'elle utilise (analyse, modèle de document, édition, enregistrement) vit dans le package partagé `ooxml-core` sous `src/core/pptx`, et le moteur de rendu de l'interface PowerPoint ainsi que les composants web vivent dans `ooxml-ui` sous `src/ui/src/pptx`. Les packages de la visionneuse n'ajoutent que les liaisons de framework, les démos, les tests et la documentation.
+:::
+
 | Package                           | Nom npm                      | Objectif                                                                                                      |
 | --------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | [**Core**](/core/)                | `pptx-viewer-core`           | Analyser, créer, éditer, sérialiser et convertir des fichiers PPTX. Indépendant du framework.                 |

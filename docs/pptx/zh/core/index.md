@@ -139,7 +139,7 @@ const bytes = await handler.save(data.slides);
 
 ## 主要公共导出 {#main-public-exports}
 
-所有内容均从根入口 `pptx-viewer-core` 重新导出，请使用统一入口，不要导入内部文件。另有 `pptx-viewer-core/converter`、`pptx-viewer-core/cli` 和仅限 Node 的签名/PKI 辅助入口 `pptx-viewer-core/signature-node`。
+所有内容均从根入口 `pptx-viewer-core` 重新导出，请使用统一入口，不要导入内部文件。另有 `pptx-viewer-core/converter`（Markdown 和 SVG 转换器）、`pptx-viewer-core/cli`（命令处理程序，见 [CLI](/core/cli)）、`pptx-viewer-core/signature-node`（仅限 Node 的签名/PKI 辅助入口），以及 `pptx-viewer-core/math`、`/chart`、`/text`、`/geometry`、`/color`、`/smartart-layouts` 和 `/ui`（查看器使用的、不依赖 DOM 的编辑逻辑）。
 
 | 导出项                                                                                                                            | 类型 | 用途                                                     |
 | --------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------------------------------------------------- |

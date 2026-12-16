@@ -4,17 +4,17 @@ Toutes les intégrations enveloppent le même élément personnalisé `<teams-ap
 
 ## Attributs et propriétés
 
-| Propriété       | Attribut        | Description                                                                                                                    |
-| --------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `workspaceId`   | `workspace-id`  | La salle partagée : 1 à 128 caractères parmi lettres, chiffres, `-` et `_` ; toute autre valeur revient à `demo`.              |
-| `userName`      | `user-name`     | Nom affiché.                                                                                                                   |
-| `userId`        | `user-id`       | Identifiant stable ; par défaut, un identifiant mémorisé dans ce navigateur.                                                   |
-| `locale`        | `locale`        | Langue d’affichage : une étiquette BCP 47 comme `de` ou `zh-CN`. Valeur inconnue ou vide : anglais.                            |
-| `config`        | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token? }`. L’attribut accepte du JSON. |
-| `uploadFile`    |                 | La destination des pièces jointes ; par défaut, le point d’accès `/files` du serveur.                                          |
-| `openers`       |                 | Gestionnaires par type Office (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                |
-| `embeds`        |                 | Rappels par type de fichier renvoyant l’URL d’une page de visionneuse compatible avec le bac à sable ; utile pour PowerPoint.  |
-| `client` (read) |                 | Le client du cœur derrière l’élément (état en entrée, actions en sortie).                                                      |
+| Propriété       | Attribut        | Description                                                                                                                                   |
+| --------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspaceId`   | `workspace-id`  | La salle partagée : 1 à 128 caractères parmi lettres, chiffres, `-` et `_` ; toute autre valeur revient à `demo`.                             |
+| `userName`      | `user-name`     | Nom affiché.                                                                                                                                  |
+| `userId`        | `user-id`       | Identifiant stable ; par défaut, un identifiant mémorisé dans ce navigateur.                                                                  |
+| `locale`        | `locale`        | Langue d’affichage : une étiquette BCP 47 comme `de` ou `zh-CN`. Valeur inconnue ou vide : anglais.                                           |
+| `config`        | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. L’attribut accepte du JSON. |
+| `uploadFile`    |                 | La destination des pièces jointes ; par défaut, le point d’accès `/files` du serveur.                                                         |
+| `openers`       |                 | Gestionnaires par type Office (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                               |
+| `embeds`        |                 | Rappels par type de fichier renvoyant l’URL d’une page de visionneuse compatible avec le bac à sable ; utile pour PowerPoint.                 |
+| `client` (read) |                 | Le client du cœur derrière l’élément (état en entrée, actions en sortie).                                                                     |
 
 Si vous omettez `config`, l’élément propose une boîte de dialogue de paramètres (mémorisée dans ce navigateur) ou s’exécute en mode local.
 

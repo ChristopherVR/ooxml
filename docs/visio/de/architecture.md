@@ -9,7 +9,7 @@
 
 ## Grenzen {#boundaries}
 
-Die Engine verwendet derzeit zwischengespeicherte ShapeSheet-Werte. Das ist keine umfassende Formelauswertung. Browser-Schriftmetriken, Umbruch, gemischter Absatzabstand und Einzug, RTL und Aufzählungszeichen sind mit begrenztem Aufwand umgesetzt; sie belegen keine exakte Texttreue gegenüber Visio.
+Lesezugriffe verwenden zwischengespeicherte ShapeSheet-Werte. Bearbeitungen führen eine begrenzte numerische Neuberechnung der zugelassenen Abhängigkeiten aus (`recalculateVisioCells`); Zellen, deren Formeln der Auswerter nicht ausführen kann, behalten ihren zwischengespeicherten Wert und werden als veraltet gemeldet. Das ist keine umfassende Formelauswertung. Browser-Schriftmetriken, Umbruch, gemischter Absatzabstand und Einzug, RTL und Aufzählungszeichen sind mit begrenztem Aufwand umgesetzt; sie belegen keine exakte Texttreue gegenüber Visio.
 
 Dokument-XML und -HTML werden nicht in das DOM eingefügt. SVG-Knoten werden über DOM-APIs erzeugt. Es gibt keinen Dokument-Upload, keine Telemetrie und kein Abrufen entfernter Dokumente. Paket- und Beziehungsprüfungen gehören zum Kern. Die Browser-Komponente parst in einem dedizierten Worker mit Abbruchmöglichkeit und einem 15-Sekunden-Timeout im übergeordneten Kontext. Unabhängige Budgets für Szene, Metadaten, Textarbeit und dekodierte Rasterbilder schützen das Rendering. Bildressourcen werden innerhalb jedes Renderings gemeinsam genutzt und beim Ersetzen, Trennen oder Entsorgen freigegeben. Listener für das Laden von Schriften lösen einen Textumbruch aus und werden beim Trennen entfernt. Diese Schutzmaßnahmen sind keine Sicherheitszertifizierung.
 

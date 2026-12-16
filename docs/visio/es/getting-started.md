@@ -13,7 +13,7 @@ Esta es una beta pública. No tome la apertura correcta de un archivo como prueb
 3. Cambie de página, ajuste el zoom, encaje la página y seleccione una forma.
 4. Revise las notas de compatibilidad. Compare los archivos importantes con su representación en Microsoft Visio.
 
-No se sube ningún documento. Los controles admiten búsqueda, capas de visualización, edición experimental de texto sin formato, deshacer y rehacer acotados, exportación a SVG y descargas explícitas de copias VSDX. Las instantáneas de impresión son solo una preparación de la API. Archivo > Exportar puede crear un PDF de páginas como imagen, pero el PDF vectorial o con texto seleccionable, el dibujo general y la mayoría de las funciones del formato binario heredado `.vsd` quedan fuera de esta compilación.
+No se sube ningún documento. Los controles admiten búsqueda, capas de visualización, edición experimental de texto sin formato, deshacer y rehacer acotados, exportación a SVG y descargas explícitas de copias VSDX. Archivo > Imprimir muestra una vista previa de la página actual y la imprime en una sola hoja, sin la división en páginas de impresión de Visio ni los ajustes de impresora guardados. Archivo > Exportar puede crear un PDF de páginas como imagen, pero el PDF vectorial o con texto seleccionable, el dibujo general y la mayoría de las funciones del formato binario heredado `.vsd` quedan fuera de esta compilación.
 
 Las compilaciones del mismo área de pruebas para los demás frameworks figuran en [la página de demostraciones](/es/demos).
 
@@ -113,13 +113,17 @@ Se incrustan el contenido de fondo compatible y las imágenes rasterizadas valid
 
 | Superficie    | Contrato actual                                                                                                                                                                        |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Propiedades   | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`                          |
+| Propiedades   | `document`, `limits`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`       |
 | Eventos       | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 | Ciclo de vida | `update`, `load`, `fit`, `exportSvg`, `createPrintSnapshot`, `replacePlainText`, `undo`, `redo`, `cancelEdit`, `exportVsdx`, `destroy`                                                 |
 
 `canEdit` es el permiso de edición (el visor es editable por defecto; `false` lo deja en solo lectura), `collaboration` comparte el dibujo abierto en una sala y `document-change` informa `kind` como `edit`, `undo`, `redo`, `remote` o `save`. Cuando el anfitrión ha guardado los bytes de `exportVsdx()`, `controller.markClean()` borra el indicador de cambios. Para componer su propia interfaz con las piezas del visor, consulte los [bloques de construcción](/es/building-blocks); para compartir un dibujo, consulte [Colaboración](/es/collaboration).
 
 Monte el visor cuando el anfitrión ya exista y llame a `destroy()` cuando la vista del framework se desmonte. Destruirlo varias veces es seguro. Las actualizaciones parciales dejan sin cambios las propiedades omitidas. La referencia completa es la [API del visor](/es/api).
+
+## Deje que un agente lea y edite dibujos {#let-an-agent-read-and-edit-drawings}
+
+El paquete `visio-viewer-mcp` (comando `visio-tools`) sirve dos herramientas MCP por stdio, limitadas a una carpeta con `--root <dir>`: `visio_inspect` lee un `.vsdx` (páginas, identificadores de forma, texto, geometría y diagnósticos) y nunca escribe, y `visio_edit` aplica de 1 a 1.000 ediciones como un único lote atómico (`replace-plain-text`, `move-shape`, `resize-shape`, `delete-shape` y `create-rectangle`). Su [README](https://github.com/ChristopherVR/ooxml/blob/main/viewers/visio/mcp/README.md) tiene la configuración del cliente y la API de Node (`createServer`, `registerTools`).
 
 ## Verificación antes de la adopción {#verification-before-adoption}
 

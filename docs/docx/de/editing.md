@@ -4,7 +4,7 @@ Unter **Einfügen > Seiten** stehen Deckblatt, Leere Seite und Seitenumbruch ber
 Spaltenumbruch befindet sich unter **Layout > Umbrüche**. **Einfügen > Kommentar** öffnet
 denselben Kommentar-Editor wie **Überprüfen > Neuer Kommentar**. Unter Windows öffnet **Strg+Alt+M** ihn im fokussierten Dokumenttext. Bei geöffneter Kopf- oder Fußzeile
 steht **Mit vorheriger verknüpfen** auf der Kontextregisterkarte. **Einfügen > Symbole** enthält
-Formel und Symbol. Onlinevideo unter **Einfügen > Medien** ist nicht verfügbar.
+Formel und Symbol. Onlinevideo unter **Einfügen > Medien** erscheint nur, wenn der Host die Videoseiten benennt, die es einbetten darf (`onlineVideoHosts`); ohne sie ist der Befehl ausgeblendet.
 
 Jedes Framework bindet denselben Web-Component-Editor ein. Befehle, Tastenkürzel, Suche, Sprachmetadaten und Dokumentkonvertierung haben genau eine Implementierung.
 Mit **Strg+]** oder **Strg+[** vergrößern oder verkleinern Sie die Schriftgröße um einen Punkt. Jeder markierte Textlauf behält seine eigene relative Größe, und bei leerer Markierung ändert sich nur der als Nächstes getippte Text.
@@ -18,7 +18,7 @@ Verwenden Sie **Suchen und Ersetzen** oder **Strg+F** (**Befehl+F** unter macOS)
 
 Platzhalter folgen der Word-Syntax (`?`, `*`, `@`, `<`, `>`, `[abc]`, `[a-z]`, `[!x]`, `{n,m}`, `( )`-Gruppen und Escape-Sequenzen mit `\`). Bei aktivierten Platzhaltern sind die Optionen für ganze Wörter, Präfix, Suffix und das Ignorieren von Zeichen wie in Word deaktiviert. Unter **Ersetzen durch** fügen `\1` bis `\9` die Gruppen eines Platzhaltermusters und `^&` den gefundenen Text ein.
 
-Die Suche erstreckt sich über benachbarte formatierte Runs. Eine einfache Suche findet keine Treffer über Absätze, Tabellenzellen oder harte Zeilenumbrüche hinweg; `^p` sucht über eine Absatzmarke hinweg. Treffer, die ein Unicode-Graphem trennen würden, etwa einen Teil einer kombinierenden Zeichenfolge oder eines zusammengesetzten Emojis, werden vermieden. Die Suche nach Formatierung (Format > Schriftart, Absatz oder Formatvorlage) wird nicht unterstützt.
+Die Suche erstreckt sich über benachbarte formatierte Runs. Eine einfache Suche findet keine Treffer über Absätze, Tabellenzellen oder harte Zeilenumbrüche hinweg; `^p` sucht über eine Absatzmarke hinweg. Treffer, die ein Unicode-Graphem trennen würden, etwa einen Teil einer kombinierenden Zeichenfolge oder eines zusammengesetzten Emojis, werden vermieden. Die Kriterien Format > Schriftart, Absatz und Formatvorlage sind im Suchen-und-Ersetzen-Dialog verfügbar, allein oder zusammen mit Text.
 
 **Ersetzen** ändert den aktuellen Treffer; **Alle ersetzen** ändert alle Treffer des Dokuments in einem einzigen rückgängig machbaren Vorgang. Der Ersetzungstext übernimmt die Formatierung des ersten Zeichens des Treffers. Text außerhalb des Treffers behält seine Formatierung. Im schreibgeschützten Modus funktioniert die Suche; das Ersetzen ist deaktiviert. Die bestehenden Prüfungen zur DOCX-Erhaltung gelten weiterhin, wenn Änderungen rund um nicht unterstützte Quellinhalte exportiert werden.
 

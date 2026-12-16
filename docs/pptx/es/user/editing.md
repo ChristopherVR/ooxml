@@ -135,7 +135,7 @@ Las marcas de gráficos circulares, de anillo, radiales y apiladas/apiladas al 1
 
 ### Editar tablas
 
-Haga clic con el botón derecho en una tabla para ver los comandos de filas y columnas: **Insertar fila arriba / abajo**, **Insertar columna a la izquierda / derecha**, **Eliminar fila**, **Eliminar columna**, **Combinar celdas** y **Dividir celda**. Haga doble clic en una celda para editar su texto.
+Haga clic con el botón derecho en una tabla para ver los comandos de filas y columnas: **Insertar fila arriba / abajo**, **Insertar columna a la izquierda / derecha**, **Eliminar fila**, **Eliminar columna**, **Combinar celdas seleccionadas** y **Dividir celda**. Haga doble clic en una celda para editar su texto.
 
 ![A table on a slide](/docs-shots/table-slide.jpg)
 
@@ -185,7 +185,7 @@ Abra el panel de notas con el botón **Notas** de la barra de estado y escriba. 
 
 ## Buscar y reemplazar
 
-1. Pulse **Ctrl+F**, o use **Inicio > Edición > Buscar** / **Reemplazar**.
+1. Pulse **Ctrl+F** (o **Ctrl+H** para empezar en Reemplazar), o use **Inicio > Edición > Buscar** / **Reemplazar**.
 2. Escriba el texto que desea buscar. El contador **x de y** muestra las coincidencias en todas las diapositivas; recórralas con los botones anterior / siguiente.
 3. Active **Coincidir mayúsculas y minúsculas** si es necesario.
 4. Para cambiar texto, escriba un reemplazo y haga clic en **Reemplazar** o **Reemplazar todo**.
@@ -230,7 +230,7 @@ En ese caso, use **Insertar > Imagen** para elegir un archivo de imagen externo.
 
 - El interruptor de **Autoguardado** de la barra de título activa o desactiva las instantáneas periódicas. Cuando está activado, la aplicación guarda una copia de recuperación de su trabajo en el almacenamiento IndexedDB del navegador. El primer cambio sin guardar inicia un temporizador, y la copia se escribe cuando termina (cada un par de minutos por defecto). Mientras no cambie nada, no se escribe nada.
 - La barra de estado muestra el estado actual: **Cambios sin guardar**, **Guardando...**, **Guardado [hora]** o **Todo guardado**.
-- Si cierra la pestaña con cambios sin guardar y vuelve, un aviso titulado **Cambios sin guardar recuperados** ofrece **Restaurar** y **Descartar**.
+- Si cierra la pestaña con cambios sin guardar y vuelve, un aviso **¿Recuperar cambios sin guardar?** ofrece **Restaurar** y **Descartar**.
 - El **Historial de versiones** (en el menú de desbordamiento **"..."**) lista la instantánea de recuperación almacenada con su hora y tamaño, y permite restaurarla o eliminarla.
 
 ::: warning El autoguardado no es guardar un archivo

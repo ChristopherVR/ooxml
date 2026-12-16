@@ -9,7 +9,7 @@
 
 ## Límites {#boundaries}
 
-El motor usa actualmente valores en caché de ShapeSheet. Esto no es una evaluación exhaustiva de fórmulas. Las métricas de fuentes del navegador, el ajuste de texto, el espaciado y la sangría mixtos de párrafo, el texto de derecha a izquierda y las viñetas se implementan con trabajo acotado; esto no establece una fidelidad exacta del texto de Visio.
+Las lecturas usan valores en caché de ShapeSheet. Las ediciones ejecutan un recálculo numérico acotado de las dependencias admitidas (`recalculateVisioCells`); las celdas cuyas fórmulas el evaluador no puede ejecutar conservan su valor en caché y se indican como obsoletas. Esto no es una evaluación exhaustiva de fórmulas. Las métricas de fuentes del navegador, el ajuste de texto, el espaciado y la sangría mixtos de párrafo, el texto de derecha a izquierda y las viñetas se implementan con trabajo acotado; esto no establece una fidelidad exacta del texto de Visio.
 
 El XML/HTML del documento no se inyecta en el DOM. Los nodos SVG se crean mediante las API del DOM. No se ofrece subida de documentos, telemetría ni obtención de documentos remotos. Las comprobaciones de paquetes y relaciones corresponden al núcleo. El componente del navegador analiza en un worker dedicado, con cancelación y un tiempo límite de 15 segundos en el padre. Presupuestos independientes de escena, metadatos, trabajo de texto y rásteres decodificados protegen el renderizado. Los recursos de imagen se comparten dentro de cada renderizado y se revocan al reemplazarse, desconectarse o destruirse. Los oyentes de carga de fuentes provocan un nuevo ajuste del texto y se eliminan al desconectarse. Estas defensas no son una certificación de seguridad.
 

@@ -13,7 +13,7 @@
 3. 切换页面、调整缩放、适应页面并选择形状。
 4. 查看兼容性说明。请将重要文件与其在 Microsoft Visio 中的渲染效果进行对比。
 
-不会上传任何文档。这些控件支持搜索、显示图层、实验性的纯文本编辑、有限的撤销/重做、SVG 导出以及明确的 VSDX 副本下载。打印快照仅作为 API 层面的准备工作。“文件 > 导出”可以创建由图片页面组成的 PDF，但矢量或可选择文本的 PDF、通用绘图以及大多数旧版二进制 `.vsd` 功能不在此版本范围内。
+不会上传任何文档。这些控件支持搜索、显示图层、实验性的纯文本编辑、有限的撤销/重做、SVG 导出以及明确的 VSDX 副本下载。“文件 > 打印”会预览当前页面，并将其作为一张纸打印，不包含 Visio 的打印分页或已保存的打印机设置。“文件 > 导出”可以创建由图片页面组成的 PDF，但矢量或可选择文本的 PDF、通用绘图以及大多数旧版二进制 `.vsd` 功能不在此版本范围内。
 
 同一演示环境的其他框架版本列在[演示页面](/zh/demos)中。
 
@@ -113,13 +113,17 @@ bun run dev
 
 | 接口     | 当前约定                                                                                                                                                                               |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 属性     | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`                          |
+| 属性     | `document`, `limits`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`       |
 | 事件     | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 | 生命周期 | `update`, `load`, `fit`, `exportSvg`, `createPrintSnapshot`, `replacePlainText`, `undo`, `redo`, `cancelEdit`, `exportVsdx`, `destroy`                                                 |
 
 `canEdit` 是编辑权限（查看器默认可编辑；`false` 表示只读），`collaboration` 在房间中共享已打开的图纸，`document-change` 的 `kind` 取值为 `edit`、`undo`、`redo`、`remote` 或 `save`。宿主保存 `exportVsdx()` 返回的字节后，调用 `controller.markClean()` 清除“已更改”标记。若要用查看器的各个部件组合自己的界面，请参阅[构建模块](/zh/building-blocks)；若要共享图纸，请参阅[协作](/zh/collaboration)。
 
 请在宿主元素存在之后再挂载，并在框架视图卸载时调用 `destroy()`。重复销毁是安全的。部分更新会保持未提供的属性不变。完整参考见[查看器 API](/zh/api)。
+
+## 让代理读取和编辑图纸 {#let-an-agent-read-and-edit-drawings}
+
+`visio-viewer-mcp` 包（`visio-tools` 命令）通过 stdio 提供两个 MCP 工具，并借助 `--root <dir>` 限定在一个文件夹内：`visio_inspect` 读取 `.vsdx`（页面、形状 ID、文本、几何和诊断信息），从不写入；`visio_edit` 将 1 至 1,000 项编辑作为一个原子批次应用（`replace-plain-text`、`move-shape`、`resize-shape`、`delete-shape` 和 `create-rectangle`）。其 [README](https://github.com/ChristopherVR/ooxml/blob/main/viewers/visio/mcp/README.md) 包含客户端配置和 Node API（`createServer`、`registerTools`）。
 
 ## 采用前的验证 {#verification-before-adoption}
 

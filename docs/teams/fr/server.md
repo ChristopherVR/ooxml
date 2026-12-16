@@ -25,8 +25,8 @@ npx openteams-server --insecure-dev     # développement local uniquement : éco
 
 Le serveur est **sûr par défaut** : sans fichier de comptes (`TEAMS_USERS_FILE`), sans hook `authenticate` ni hook `authorizeSync`, il refuse de
 démarrer. `--insecure-dev` (option `insecureDev: true`) le démarre quand même, avec un avertissement, pour le développement local. Il se configure
-par l’environnement, plus les indicateurs `--insecure-dev`, `--trust-proxy[=N]` et `--insecure` (voir `TEAMS_INSECURE` et `TEAMS_TRUST_PROXY` dans le
-[guide de déploiement](./deploy.md)). `SIGTERM` et `SIGINT` enregistrent chaque salle avant la sortie.
+par l’environnement, plus les indicateurs `--insecure-dev`, `--trust-proxy[=N]`, `--insecure` et `--log-format=text|json` (voir `TEAMS_INSECURE`,
+`TEAMS_TRUST_PROXY` et `TEAMS_LOG_FORMAT` dans le [guide de déploiement](./deploy.md)). `SIGTERM` et `SIGINT` enregistrent chaque salle avant la sortie.
 
 | Variable        | Valeur par défaut | Signification                                                                                                                                                        |
 | --------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,7 +36,7 @@ par l’environnement, plus les indicateurs `--insecure-dev`, `--trust-proxy[=N]
 | `TEAMS_ORIGINS` | aucune            | `Origin` autorisées pour les sockets et les fichiers, séparées par des virgules. Sans valeur : toute origine avec un jeton, loopback uniquement sans jeton.          |
 | `TEAMS_DATA`    | `./data`          | Répertoire de données : instantanés `rooms/=<name>.bin` et `files/=<name>/`.                                                                                         |
 
-Le serveur lit d’autres variables pour les comptes (`TEAMS_USERS_FILE`, `TEAMS_SESSION_SECRET`, `TEAMS_ADMIN_TOKEN`, `TEAMS_AUTH_RATE_*`) et pour les limites (`TEAMS_INSECURE`, `TEAMS_MAX_CONNECTIONS`, `TEAMS_MAX_CONNECTIONS_PER_IP`, `TEAMS_MAX_ROOMS`, `TEAMS_MAX_DOC_MB`, `TEAMS_MESSAGE_RATE`, `TEAMS_MESSAGE_BURST`, `TEAMS_FILES_QUOTA_MB`, `TEAMS_WORKSPACE_QUOTA_MB`, `TEAMS_COMPACT_INTERVAL_MIN`, `TEAMS_METRICS_TOKEN`, `TEAMS_LOG_FORMAT`). Le [guide de déploiement](/fr/deploy) liste les limites ; le README du serveur est la référence complète. Les options correspondantes de `createTeamsServer` sont `users`, `authenticate`, `sessionSecret`, `adminToken`, `sessionRate`, `authorizeSync`, `maxConnections`, `maxRooms`, `messageRate`, `filesQuotaBytes`, `workspaceQuotaBytes`, `metricsToken`, `compactIntervalMs`, `insecure`, `insecureDev` et `trustProxy`.
+Le serveur lit d’autres variables pour les comptes (`TEAMS_USERS_FILE`, `TEAMS_SESSION_SECRET`, `TEAMS_ADMIN_TOKEN`, `TEAMS_AUTH_RATE_*`) et pour les limites (`TEAMS_INSECURE`, `TEAMS_MAX_CONNECTIONS`, `TEAMS_MAX_CONNECTIONS_PER_IP`, `TEAMS_MAX_ROOMS`, `TEAMS_MAX_DOC_MB`, `TEAMS_MESSAGE_RATE`, `TEAMS_MESSAGE_BURST`, `TEAMS_FILES_QUOTA_MB`, `TEAMS_WORKSPACE_QUOTA_MB`, `TEAMS_COMPACT_INTERVAL_MIN`, `TEAMS_METRICS_TOKEN`, `TEAMS_LOG_FORMAT`) et pour les contrôles d’authorship (`TEAMS_ENFORCE_AUTHORSHIP`, `TEAMS_MAX_MESSAGE_CHARS`, `TEAMS_MAX_REACTIONS_PER_MESSAGE`, `TEAMS_MAX_UPDATE_STRUCTS`). Le [guide de déploiement](/fr/deploy) liste les limites ; le README du serveur est la référence complète. Les options correspondantes de `createTeamsServer` sont `users`, `authenticate`, `sessionSecret`, `adminToken`, `sessionRate`, `authorizeSync`, `maxConnections`, `maxRooms`, `messageRate`, `filesQuotaBytes`, `workspaceQuotaBytes`, `metricsToken`, `compactIntervalMs`, `insecure`, `insecureDev`, `trustProxy`, `enforceAuthorship`, `maxMessageChars`, `maxReactionsPerMessage` et `maxUpdateStructs`.
 
 Ou l’intégrer :
 
@@ -151,11 +151,11 @@ Soyez au clair sur ces points avant d’y faire venir des personnes :
 - **Un seul processus, salles en mémoire.** Il ne passe pas à l’échelle horizontalement. Une salle
   est déchargée 30 secondes après la fermeture de son dernier socket.
 - **Un instantané par salle.** Il est ré-encodé en une seule mise à jour compacte au chargement de la salle et sur minuteur
-  (`TEAMS_COMPACT_INTERVAL_MIN`), mais l'historique n'est jamais élagué : une salle active continue de grossir ; la
+  (`TEAMS_COMPACT_INTERVAL_MIN`, où `0` coupe le minuteur), mais l'historique n'est jamais élagué : une salle active continue de grossir ; la
   limite de taille (`TEAMS_MAX_DOC_MB`) la borne.
 - **Stockage de fichiers brut.** Les fichiers sont séparés par espace de travail et par chat privé (seuls ses membres
   atteignent ses fichiers), peuvent être listés et supprimés par la personne qui les a envoyés ou par un modérateur, et sont
   comptés par espace de travail (`TEAMS_WORKSPACE_QUOTA_MB`). Les fichiers de canal sont lisibles par tout utilisateur
   connecté ; pas de partage par fichier, de versions ni d'analyse antivirus. Un envoi n'écrase jamais un fichier : un nom
   déjà pris est enregistré sous un nouveau. Les fichiers sont limités à 25 Mo chacun.
-- **La limitation de débit ne couvre que `/auth/session`** (par adresse et utilisateur, en mémoire) ; les sockets et les messages ont les limites anti-abus décrites dans le README, et il n’y a pas de serveur média : les appels sont de pair à pair (maillage).
+- **La limitation de débit est en mémoire et par client.** La connexion (`/auth/session`) est limitée par adresse et par identifiant d’utilisateur. Chaque socket a une limite de débit de messages et une limite de débit d’octets de présence ; un client dont les connexions, demandes de fichiers ou mises à jour sont refusées trop souvent reçoit `429` pour le reste de la minute. Les limites et leurs variables sont dans le README et le [guide de déploiement](./deploy.md). Il n’y a pas de serveur média : les appels sont de pair à pair (mesh).

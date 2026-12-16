@@ -18,13 +18,15 @@ editor.collaboration = {
 editor.addEventListener('collaboration-change', (event) => console.log(event.detail));
 ```
 
-| Opción      | Notas                                                                                                                                           |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `roomId`    | De 1 a 128 letras, dígitos, guiones o guiones bajos.                                                                                            |
-| `serverUrl` | URL base de un servidor compatible con y-websocket; se le añade el identificador de la sala.                                                    |
-| `provider`  | Una fábrica de proveedor propia (señalización WebRTC o un proveedor de Yjs existente mediante `externalProvider`). Prevalece sobre `serverUrl`. |
-| `session`   | Una `CollabSession` existente creada con `sanitizePayload: sanitizeXlsxPresence`. El editor nunca destruye una sesión que se le ha entregado.   |
-| `user`      | `name` (por defecto `authorName`), `color` (por defecto un color de la paleta), `role` (`viewer` pone el editor en modo de solo lectura).       |
+| Opción      | Notas                                                                                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `roomId`    | De 1 a 128 letras, dígitos, guiones o guiones bajos.                                                                                                                         |
+| `serverUrl` | URL base de un servidor compatible con y-websocket; se le añade el identificador de la sala.                                                                                 |
+| `authToken` | Se envía como parámetro de consulta `token` a `serverUrl`, y como contraseña de la sala sobre WebRTC.                                                                        |
+| `provider`  | Una fábrica de proveedor propia (cualquier transporte, o un proveedor de Yjs existente envuelto con `adaptYjsProvider` de `ooxml-core/collab`). Prevalece sobre `serverUrl`. |
+| `webrtc`    | Sincronización entre pares mediante el `y-webrtc` del host, creado con `webrtcProvider` de `ooxml-core/collab`.                                                              |
+| `session`   | Una `CollabSession` existente creada con `sanitizePayload: sanitizeXlsxPresence`. El editor nunca destruye una sesión que se le ha entregado.                                |
+| `user`      | `name` (por defecto `authorName`), `color` (por defecto un color de la paleta), `role` (`viewer` pone el editor en modo de solo lectura).                                    |
 
 Mientras `collaboration` está definida, un libro que se abra después se une a la misma sala; cuando la sala ya tiene un libro, el contenido de la sala sustituye al abierto. Si se establece en `null`, se abandona la sala. Las formas imperativas son `startCollaboration(options)` (se resuelve una vez unido), `stopCollaboration()`, `reconnectCollaboration()`, `collaborationState` y `share()` (abre el cuadro de diálogo Compartir). Todos los enlaces reenvían `collaboration`, notifican `collaboration-change` (`onCollaborationChange`, en Vue `collaboration-change`, en Angular `collaborationChange`, en Svelte `oncollaborationchange`) y exponen `share()` en su manejador; al desmontar el editor se abandona la sala.
 

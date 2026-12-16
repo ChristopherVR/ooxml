@@ -18,8 +18,8 @@ npx openteams-server --insecure-dev     # solo para desarrollo local: escucha en
 
 El servidor es **seguro por defecto**: sin archivo de cuentas (`TEAMS_USERS_FILE`), hook `authenticate` ni hook `authorizeSync`
 se niega a arrancar. `--insecure-dev` (opción `insecureDev: true`) lo arranca igualmente, con una advertencia, para desarrollo
-local. Se configura mediante el entorno más los indicadores `--insecure-dev`, `--trust-proxy[=N]` e `--insecure` (véanse
-`TEAMS_INSECURE` y `TEAMS_TRUST_PROXY` en la [guía de despliegue](./deploy.md)). `SIGTERM` y `SIGINT` guardan todas las salas antes de salir.
+local. Se configura mediante el entorno más los indicadores `--insecure-dev`, `--trust-proxy[=N]` `--insecure` y `--log-format=text|json` (véanse
+`TEAMS_INSECURE`, `TEAMS_TRUST_PROXY` y `TEAMS_LOG_FORMAT` en la [guía de despliegue](./deploy.md)). `SIGTERM` y `SIGINT` guardan todas las salas antes de salir.
 
 | Variable        | Valor por defecto | Significado                                                                                                                                                               |
 | --------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -29,7 +29,7 @@ local. Se configura mediante el entorno más los indicadores `--insecure-dev`, `
 | `TEAMS_ORIGINS` | ninguno           | `Origin` permitidos, separados por comas, para sockets y archivos. Sin valor: cualquier origen con token, solo loopback sin token.                                        |
 | `TEAMS_DATA`    | `./data`          | Directorio de datos: instantáneas `rooms/=<name>.bin` y `files/=<name>/`.                                                                                                 |
 
-El servidor lee más variables para las cuentas (`TEAMS_USERS_FILE`, `TEAMS_SESSION_SECRET`, `TEAMS_ADMIN_TOKEN`, `TEAMS_AUTH_RATE_*`) y para los límites (`TEAMS_INSECURE`, `TEAMS_MAX_CONNECTIONS`, `TEAMS_MAX_CONNECTIONS_PER_IP`, `TEAMS_MAX_ROOMS`, `TEAMS_MAX_DOC_MB`, `TEAMS_MESSAGE_RATE`, `TEAMS_MESSAGE_BURST`, `TEAMS_FILES_QUOTA_MB`, `TEAMS_WORKSPACE_QUOTA_MB`, `TEAMS_COMPACT_INTERVAL_MIN`, `TEAMS_METRICS_TOKEN`, `TEAMS_LOG_FORMAT`). La [guía de despliegue](/es/deploy) lista los límites; el README del servidor es la referencia completa. Las opciones correspondientes de `createTeamsServer` son `users`, `authenticate`, `sessionSecret`, `adminToken`, `sessionRate`, `authorizeSync`, `maxConnections`, `maxRooms`, `messageRate`, `filesQuotaBytes`, `workspaceQuotaBytes`, `metricsToken`, `compactIntervalMs`, `insecure`, `insecureDev` y `trustProxy`.
+El servidor lee más variables para las cuentas (`TEAMS_USERS_FILE`, `TEAMS_SESSION_SECRET`, `TEAMS_ADMIN_TOKEN`, `TEAMS_AUTH_RATE_*`) y para los límites (`TEAMS_INSECURE`, `TEAMS_MAX_CONNECTIONS`, `TEAMS_MAX_CONNECTIONS_PER_IP`, `TEAMS_MAX_ROOMS`, `TEAMS_MAX_DOC_MB`, `TEAMS_MESSAGE_RATE`, `TEAMS_MESSAGE_BURST`, `TEAMS_FILES_QUOTA_MB`, `TEAMS_WORKSPACE_QUOTA_MB`, `TEAMS_COMPACT_INTERVAL_MIN`, `TEAMS_METRICS_TOKEN`, `TEAMS_LOG_FORMAT`) y para las comprobaciones de autoría (`TEAMS_ENFORCE_AUTHORSHIP`, `TEAMS_MAX_MESSAGE_CHARS`, `TEAMS_MAX_REACTIONS_PER_MESSAGE`, `TEAMS_MAX_UPDATE_STRUCTS`). La [guía de despliegue](/es/deploy) lista los límites; el README del servidor es la referencia completa. Las opciones correspondientes de `createTeamsServer` son `users`, `authenticate`, `sessionSecret`, `adminToken`, `sessionRate`, `authorizeSync`, `maxConnections`, `maxRooms`, `messageRate`, `filesQuotaBytes`, `workspaceQuotaBytes`, `metricsToken`, `compactIntervalMs`, `insecure`, `insecureDev`, `trustProxy`, `enforceAuthorship`, `maxMessageChars`, `maxReactionsPerMessage` y `maxUpdateStructs`.
 
 O incrústalo:
 
@@ -120,11 +120,11 @@ Ten esto claro antes de poner personas en él:
 - **Sin TLS propio.** Ejecútalo detrás de un proxy inverso que termine TLS y actualice las conexiones a WebSocket; los navegadores rechazan `ws://` desde una página `https://`.
 - **Un proceso, salas en memoria.** No escala horizontalmente. Una sala se descarga 30 segundos después de que se cierre su último socket.
 - **Una instantánea por sala.** Se recodifica como una única actualización compacta al cargar la sala y con un temporizador
-  (`TEAMS_COMPACT_INTERVAL_MIN`), pero el historial nunca se poda, así que una sala activa sigue creciendo; el límite de
+  (`TEAMS_COMPACT_INTERVAL_MIN`, donde `0` desactiva el temporizador), pero el historial nunca se poda, así que una sala activa sigue creciendo; el límite de
   tamaño (`TEAMS_MAX_DOC_MB`) lo acota.
 - **Almacenamiento de archivos simple.** Los archivos se separan por espacio de trabajo y por chat privado (solo sus miembros
   llegan a sus archivos), quien los subió o un moderador puede listarlos y borrarlos, y se cuentan por espacio de trabajo
   (`TEAMS_WORKSPACE_QUOTA_MB`). Los archivos de canal los puede leer cualquier usuario con sesión; no hay compartición por
   archivo, versionado ni análisis de virus. Una subida nunca sobrescribe un archivo: un nombre ya usado se guarda con otro
   nuevo. Los archivos están limitados a 25 MB cada uno.
-- **La limitación de tasa cubre solo `/auth/session`** (por dirección y usuario, en memoria); los sockets y los mensajes tienen los límites de abuso del README, y no hay servidor multimedia: las llamadas son de par a par (malla).
+- **La limitación de tasa es en memoria y por cliente.** El inicio de sesión (`/auth/session`) se limita por dirección y por id de usuario. Cada socket tiene un límite de mensajes y otro de bytes de presencia, y un cliente cuyas uniones, peticiones de archivos o actualizaciones se rechazan con demasiada frecuencia recibe `429` durante el resto del minuto. Los límites y sus variables están en el README y en la [guía de despliegue](./deploy.md). No hay servidor multimedia: las llamadas son de par a par (malla).

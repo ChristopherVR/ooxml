@@ -69,26 +69,27 @@ import type { PowerPointViewerProps } from 'pptx-react-viewer';
 
 ## 回调 {#callbacks}
 
-| 属性                    | 类型                                                         | 默认值 | 说明                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `onDirtyChange`         | `(isDirty: boolean) => void`                                 | -      | 未保存修改标记变化时调用。                                                                                                         |
-| `onContentChange`       | `(content: Uint8Array) => void`                              | -      | 内容变化时返回重新序列化后的文档字节。                                                                                             |
-| `onActiveSlideChange`   | `(slideIndex: number) => void`                               | -      | 当前幻灯片变化时调用。                                                                                                             |
-| `onModeChange`          | `(mode: ViewerMode) => void`                                 | -      | 模式变化时调用，例如从编辑切换到放映。                                                                                             |
-| `onZoomChange`          | `(zoom: number) => void`                                     | -      | 缩放比例变化时调用。                                                                                                               |
-| `onRibbonDisplayChange` | `(mode: 'always' \| 'tabs' \| 'fullScreen') => void`         | -      | 用户选择“功能区显示选项”模式时调用。宿主修改该值时不会调用。查看器只在本次生命周期内保留这一选择；如需下次访问时恢复，请自行保存。 |
-| `onSelectionChange`     | `(elementIds: string[]) => void`                             | -      | 元素选择变化时调用。                                                                                                               |
-| `onSlideCountChange`    | `(count: number) => void`                                    | -      | 添加或删除幻灯片导致总数变化时调用。                                                                                               |
-| `onChange`              | `() => void`                                                 | -      | 提交任何文档编辑后调用（移动、调整大小、文本、撤销、重做等）。                                                                     |
-| `onAutosave`            | `(content: Uint8Array) => void`                              | -      | 每次写入恢复用自动保存快照时，以序列化后的文稿调用。                                                                               |
-| `onAutosaveToggle`      | `(enabled: boolean) => void`                                 | -      | 用户启用或禁用自动保存时调用（标题栏或“文件 > 选项”）。                                                                            |
-| `onAutosaveStatus`      | `(status: 'idle' \| 'saving' \| 'saved' \| 'error') => void` | -      | 每次自动保存生命周期状态转换时调用。                                                                                               |
-| `onAutosaveRecovery`    | `(record: AutosaveRecord) => void`                           | -      | 发现上一次会话留下的恢复快照时调用。内置恢复提示同时显示。                                                                         |
-| `onPropertiesChange`    | `(updates: Partial<PptxCoreProperties>) => void`             | -      | 用户（或 AI 助手）更改文档属性时调用。                                                                                             |
-| `onNotesUpdate`         | `(notes: string) => void`                                    | -      | 演讲者备注编辑后，以新的备注文本调用。                                                                                             |
-| `onPresentationChange`  | `(presenting: boolean) => void`                              | -      | 进入或退出演示（幻灯片放映）模式时调用。                                                                                           |
-| `onCollaborationStatus` | `(status: ConnectionStatus) => void`                         | -      | 每次协作连接状态转换时调用。                                                                                                       |
-| `onOpenFile`            | `() => void`                                                 | -      | 覆盖“文件 > 打开”，跳过内置选择器，由宿主随后传入新的 `content`。                                                                  |
+| 属性                    | 类型                                                         | 默认值 | 说明                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onDirtyChange`         | `(isDirty: boolean) => void`                                 | -      | 未保存修改标记变化时调用。                                                                                                                     |
+| `onContentChange`       | `(content: Uint8Array) => void`                              | -      | 内容变化时返回重新序列化后的文档字节。                                                                                                         |
+| `onActiveSlideChange`   | `(slideIndex: number) => void`                               | -      | 当前幻灯片变化时调用。                                                                                                                         |
+| `onModeChange`          | `(mode: ViewerMode) => void`                                 | -      | 模式变化时调用，例如从编辑切换到放映。                                                                                                         |
+| `onZoomChange`          | `(zoom: number) => void`                                     | -      | 缩放比例变化时调用。                                                                                                                           |
+| `onRibbonDisplayChange` | `(mode: 'always' \| 'tabs' \| 'fullScreen') => void`         | -      | 用户选择“功能区显示选项”模式时调用。宿主修改该值时不会调用。查看器只在本次生命周期内保留这一选择；如需下次访问时恢复，请自行保存。             |
+| `onSelectionChange`     | `(elementIds: string[]) => void`                             | -      | 元素选择变化时调用。                                                                                                                           |
+| `onSlideCountChange`    | `(count: number) => void`                                    | -      | 添加或删除幻灯片导致总数变化时调用。                                                                                                           |
+| `onChange`              | `() => void`                                                 | -      | 提交任何文档编辑后调用（移动、调整大小、文本、撤销、重做等）。                                                                                 |
+| `onAutosave`            | `(content: Uint8Array) => void`                              | -      | 每次写入恢复用自动保存快照时，以序列化后的文稿调用。                                                                                           |
+| `onAutosaveToggle`      | `(enabled: boolean) => void`                                 | -      | 用户启用或禁用自动保存时调用（标题栏或“文件 > 选项”）。                                                                                        |
+| `onAutosaveStatus`      | `(status: 'idle' \| 'saving' \| 'saved' \| 'error') => void` | -      | 每次自动保存生命周期状态转换时调用。                                                                                                           |
+| `onAutosaveRecovery`    | `(record: AutosaveRecord) => void`                           | -      | 发现上一次会话留下的恢复快照时调用。内置恢复提示同时显示。                                                                                     |
+| `onPropertiesChange`    | `(updates: Partial<PptxCoreProperties>) => void`             | -      | 用户（或 AI 助手）更改文档属性时调用。                                                                                                         |
+| `onNotesUpdate`         | `(notes: string) => void`                                    | -      | 演讲者备注编辑后，以新的备注文本调用。                                                                                                         |
+| `onPresentationChange`  | `(presenting: boolean) => void`                              | -      | 进入或退出演示（幻灯片放映）模式时调用。                                                                                                       |
+| `onCollaborationStatus` | `(status: ConnectionStatus) => void`                         | -      | 每次协作连接状态转换时调用。                                                                                                                   |
+| `onPdfExportReport`     | `(result: VectorPdfExportResult) => void`                    | -      | 矢量 PDF 导出（文件 > 导出 > PDF）近似了某些内容后调用：以图片绘制的元素、替换的字体及其余内容，以带参数的代码形式给出。用户也会看到一条提示。 |
+| `onOpenFile`            | `() => void`                                                 | -      | 覆盖“文件 > 打开”，跳过内置选择器，由宿主随后传入新的 `content`。                                                                              |
 
 ::: info 说明
 `onContentChange` 返回序列化文档的 `Uint8Array`，不是布尔值。需要主动获取内容时，使用句柄的 [`getContent()`](/zh/react/handle)。
@@ -106,9 +107,12 @@ import type { PowerPointViewerProps } from 'pptx-react-viewer';
 
 ## 主题 {#theming}
 
-| 属性    | 类型          | 默认值 | 说明                                                                                                                |
-| ------- | ------------- | ------ | ------------------------------------------------------------------------------------------------------------------- |
-| `theme` | `ViewerTheme` | -      | 支持局部颜色覆盖、自定义 `radius` 和任意 `cssVars`。未设置项回退到内置深色主题，详见[主题配置](/zh/react/theming)。 |
+| 属性              | 类型                    | 默认值                         | 说明                                                                                                                         |
+| ----------------- | ----------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `theme`           | `ViewerTheme`           | -                              | 支持局部颜色覆盖、自定义 `radius` 和任意 `cssVars`。未设置项回退到内置深色主题，详见[主题配置](/zh/react/theming)。          |
+| `defaultThemeKey` | `string`                | 已保存的值，否则为 `'default'` | File > Options > Appearance 的初始键，指向 `availableThemes`（或内置的 `THEME_CATALOG`）。同时设置时，`theme` 属性会覆盖它。 |
+| `availableThemes` | `ThemeCatalogEntry[]`   | `THEME_CATALOG`                | File > Options > Appearance 提供的主题选项。                                                                                 |
+| `onThemeChange`   | `(key: string) => void` | -                              | 用户选择主题时调用。提供该回调时，由宿主负责保存所选主题。                                                                   |
 
 ```tsx
 <PowerPointViewer
@@ -145,6 +149,12 @@ import type { PowerPointViewerProps } from 'pptx-react-viewer';
 ```
 
 同样的辅助方法（`hideRibbonTab`、`lockSetting`、`remapShortcut` 等）可在组件 `ref` 上调用，以便在运行时修改，详见 [API 页面](/zh/react/handle#ui-customization)。所有 id、规则和用法见[界面自定义指南](/zh/guide/customization)。
+
+## 账户 {#account}
+
+| 属性          | 类型                | 默认值 | 说明                                                                                                                       |
+| ------------- | ------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `accountAuth` | `AccountAuthConfig` | 禁用   | File > Account 登录部分的可选挂钩点。默认禁用（不渲染额外内容）；传入 `{ enabled: true, onSignIn }` 可接入真正的登录流程。 |
 
 ## 协作 {#collaboration}
 

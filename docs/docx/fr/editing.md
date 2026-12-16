@@ -4,7 +4,7 @@
 trouve dans **Mise en page > Sauts**. **Insertion > Commentaire** ouvre le même éditeur de
 commentaires ancrés que **Révision > Nouveau commentaire**. Sous Windows, **Ctrl+Alt+M** l'ouvre depuis le corps du document actif. Ouvrez un en-tête ou pied de page pour
 utiliser **Lier au précédent** dans son onglet contextuel. **Insertion > Symboles** contient Équation
-et Symbole. La commande Vidéo en ligne est signalée comme indisponible dans **Insertion > Média**.
+et Symbole. La commande Vidéo en ligne n’apparaît dans **Insertion > Média** que lorsque l’hôte indique les sites vidéo qu’elle peut incorporer (`onlineVideoHosts`) ; sans eux, la commande est masquée.
 
 Chaque framework monte le même éditeur en composant web. Les commandes, les raccourcis clavier, la recherche, les métadonnées de langue et la conversion de documents n'ont qu'une seule implémentation.
 Utilisez **Ctrl+]** ou **Ctrl+[** pour augmenter ou diminuer la taille de police d'un point. Chaque séquence de texte sélectionnée conserve sa propre taille relative et, avec une sélection vide, seul le prochain texte saisi change.
@@ -18,7 +18,7 @@ Utilisez **Rechercher et remplacer** ou **Ctrl+F** (**Commande+F** sur macOS) lo
 
 Les caractères génériques suivent la syntaxe de Word (`?`, `*`, `@`, `<`, `>`, `[abc]`, `[a-z]`, `[!x]`, `{n,m}`, groupes `( )` et échappements avec `\`). Lorsqu'ils sont activés, les options de mot entier, de préfixe, de suffixe et d'ignorance des caractères sont désactivées, comme dans Word. Dans **Remplacer par**, `\1` à `\9` insèrent les groupes du motif et `^&` insère le texte trouvé.
 
-La recherche couvre les séquences de texte mises en forme adjacentes. Une recherche simple ne trouve pas de correspondance à cheval sur plusieurs paragraphes, cellules de tableau ou sauts de ligne forcés ; `^p` permet de rechercher à travers une marque de paragraphe. Elle évite les correspondances qui scinderaient un graphème Unicode, par exemple une partie d'une séquence combinante ou d'un emoji composé. La recherche de mise en forme (Format > Police, Paragraphe ou Style) n'est pas prise en charge.
+La recherche couvre les séquences de texte mises en forme adjacentes. Une recherche simple ne trouve pas de correspondance à cheval sur plusieurs paragraphes, cellules de tableau ou sauts de ligne forcés ; `^p` permet de rechercher à travers une marque de paragraphe. Elle évite les correspondances qui scinderaient un graphème Unicode, par exemple une partie d'une séquence combinante ou d'un emoji composé. Les critères de mise en forme (Format > Police, Paragraphe et Style) sont disponibles dans Rechercher et remplacer, seuls ou avec du texte.
 
 **Remplacer** modifie la correspondance courante ; **Tout remplacer** modifie toutes les correspondances du document en une seule opération annulable. Le texte de remplacement reprend la mise en forme du premier caractère trouvé. Le texte situé hors de la correspondance conserve sa mise en forme. La recherche fonctionne en lecture seule ; le remplacement y est désactivé. Les contrôles de préservation DOCX existants s'appliquent toujours à l'export de modifications effectuées autour d'un contenu source non pris en charge.
 

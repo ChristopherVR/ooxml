@@ -74,26 +74,36 @@ Open Packaging Conventions 命名空间（ISO/IEC 29500-2 的内容类型、关�
 
 `save(slides, options?)` 接受 `PptxHandlerSaveOptions`，用于修改逐页元素模型之外的内容。所有字段均可选，省略时保留对应原始部件。
 
-| 选项                                                    | 类型                                       | 用途                                                                   |
-| ------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------- |
-| `coreProperties` / `appProperties` / `customProperties` | 类型化对象或数组                           | `docProps/*.xml` 文档元数据。                                          |
-| `sections`                                              | `PptxSection[]`                            | 幻灯片节分组。                                                         |
-| `customShows`                                           | `PptxCustomShow[]`                         | 自定义放映。                                                           |
-| `presentationProperties`                                | `PptxPresentationProperties`               | 放映类型、循环、打印等设置。                                           |
-| `slideMasters` / `slideLayouts`                         | `PptxSlideMaster[]` / `PptxSlideLayout[]`  | 按 `path` 修改 clrMap、背景和页眉页脚标记，未列出的母版/版式原样保留。 |
-| `notesMaster` / `handoutMaster`                         | 类型化对象                                 | 修改备注和讲义母版，包括 `slidesPerPage`。                             |
-| `headerFooter`                                          | `PptxHeaderFooter`                         | 文稿级页眉页脚标记。                                                   |
-| `viewProperties`                                        | `PptxViewProperties`                       | `ppt/viewProps.xml`。                                                  |
-| `tags` / `customerData`                                 | 数组                                       | `ppt/tags/tag*.xml` 标签和客户数据引用。                               |
-| `photoAlbum`                                            | `PptxPhotoAlbum`                           | `p:photoAlbum` 元数据。                                                |
-| `kinsoku`                                               | `PptxKinsoku \| null`                      | 东亚文字禁则设置，`null` 表示删除。                                    |
-| `modifyVerifier`                                        | `PptxModifyVerifier \| null`               | 写保护验证器，`null` 删除，`undefined` 保留。                          |
-| `tableStyles`                                           | `ParsedTableStyleMap`                      | 修改 `ppt/tableStyles.xml`，保留未建模 XML。                           |
-| `embeddedFonts` / `embeddedFontList`                    | `PptxEmbeddedFont[]` / `... \| null`       | 覆盖或移除嵌入字体，默认重新嵌入原始数据。                             |
-| `outputFormat`                                          | `'pptx' \| 'ppsx' \| 'pptm' \| 'ppt'`      | 标准、放映、启用宏或旧版二进制格式。                                   |
-| `rasterizeSvg`                                          | `PptxSvgRasterizer`                        | 将 SVG 转为 PNG 以供旧版 PPT 输出使用；OpenXML 格式忽略。              |
-| `pptPassword`                                           | `string`                                   | `outputFormat: 'ppt'` 的 RC4 CryptoAPI 密码，OpenXML 格式忽略。        |
-| `conformance`                                           | `'strict' \| 'transitional' \| 'preserve'` | 输出一致性类别，默认 `'preserve'`。                                    |
+| 选项                                                    | 类型                                       | 用途                                                                                                                         |
+| ------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `coreProperties` / `appProperties` / `customProperties` | 类型化对象或数组                           | `docProps/*.xml` 文档元数据。                                                                                                |
+| `sections`                                              | `PptxSection[]`                            | 幻灯片节分组。                                                                                                               |
+| `customShows`                                           | `PptxCustomShow[]`                         | 自定义放映。                                                                                                                 |
+| `presentationProperties`                                | `PptxPresentationProperties`               | 放映类型、循环、打印等设置。                                                                                                 |
+| `slideMasters` / `slideLayouts`                         | `PptxSlideMaster[]` / `PptxSlideLayout[]`  | 按 `path` 修改 clrMap、背景和页眉页脚标记，未列出的母版/版式原样保留。                                                       |
+| `notesMaster` / `handoutMaster`                         | 类型化对象                                 | 修改备注和讲义母版，包括 `slidesPerPage`。                                                                                   |
+| `headerFooter`                                          | `PptxHeaderFooter`                         | 文稿级页眉页脚标记。                                                                                                         |
+| `viewProperties`                                        | `PptxViewProperties`                       | `ppt/viewProps.xml`。                                                                                                        |
+| `tags` / `customerData`                                 | 数组                                       | `ppt/tags/tag*.xml` 标签和客户数据引用。                                                                                     |
+| `photoAlbum`                                            | `PptxPhotoAlbum`                           | `p:photoAlbum` 元数据。                                                                                                      |
+| `kinsoku`                                               | `PptxKinsoku \| null`                      | 东亚文字禁则设置，`null` 表示删除。                                                                                          |
+| `modifyVerifier`                                        | `PptxModifyVerifier \| null`               | 写保护验证器，`null` 删除，`undefined` 保留。                                                                                |
+| `tableStyles`                                           | `ParsedTableStyleMap`                      | 修改 `ppt/tableStyles.xml`，保留未建模 XML。                                                                                 |
+| `embeddedFonts` / `embeddedFontList`                    | `PptxEmbeddedFont[]` / `... \| null`       | 覆盖或移除嵌入字体，默认重新嵌入原始数据。                                                                                   |
+| `outputFormat`                                          | `'pptx' \| 'ppsx' \| 'pptm' \| 'ppt'`      | 标准、放映、启用宏或旧版二进制格式。                                                                                         |
+| `rasterizeSvg`                                          | `PptxSvgRasterizer`                        | 将 SVG 转为 PNG 以供旧版 PPT 输出使用；OpenXML 格式忽略。                                                                    |
+| `pptPassword`                                           | `string`                                   | `outputFormat: 'ppt'` 的 RC4 CryptoAPI 密码，OpenXML 格式忽略。                                                              |
+| `renderZoomPreview`                                     | function                                   | 目标幻灯片的 Zoom 预览需要刷新时，将其渲染为嵌入的 PNG。                                                                     |
+| `pptAudioToWav`                                         | function                                   | 为 PowerPoint 97-2003（`.ppt`）副本解码嵌入的非 WAV 音频。无法处理的片段返回 `undefined`。链接的音频从不获取。               |
+| `conformance`                                           | `'strict' \| 'transitional' \| 'preserve'` | 输出一致性类别，默认 `'preserve'`。                                                                                          |
+| `now` / `zipDate` / `ids`                               | `Date` / `Date` / `IdSource`               | 可复现保存的输入：保存时间戳、每个 ZIP 条目的日期以及随机 id 的来源。默认分别为保存时间、1980-01-01 UTC 和加密安全的随机源。 |
+| `fixedDate`                                             | `Date`                                     | 整次保存使用同一个日期：设置 `now` 和 `zipDate`，并使用固定种子的 id 来源，因此对同一输入的两次保存会生成相同的字节。        |
+| `slideSize`                                             | `PptxSlideSize`                            | 写入 `p:sldSz` 的幻灯片尺寸。尺寸决定 PowerPoint 报告的预设。                                                                |
+| `firstSlideNumber`                                      | `number \| null`                           | 首张幻灯片的编号（`p:presentation` 上的 `firstSlideNumber`）；`null` 则删除它（架构默认值为 1）。                            |
+| `embedTrueTypeFonts`                                    | `boolean`                                  | 写入 `p:presentation/@embedTrueTypeFonts`。省略时保留加载的值。                                                              |
+| `defaultTextStyle`                                      | `PptxTextStyleLevels`                      | 对 `p:defaultTextStyle` 的编辑。只修改其中存在的级别。                                                                       |
+| `tableStylesDefaultId` / `tableStylesToDelete`          | `string` / `string[]`                      | `ppt/tableStyles.xml` 中的默认表格样式 GUID，以及要删除的表格样式 GUID（当前默认样式永远不会被删除）。                       |
+| `vbaProject`                                            | `Uint8Array \| null`                       | 替换启用宏保存（`.pptm`、`.ppsm`、`.potm`）时的 VBA 项目。`null` 使输出不含宏。省略则保留加载的项目。对 `.ppt` 格式忽略。    |
 
 ```ts
 const bytes = await handler.save(data.slides, {

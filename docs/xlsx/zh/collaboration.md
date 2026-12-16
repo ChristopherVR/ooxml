@@ -18,13 +18,15 @@ editor.collaboration = {
 editor.addEventListener('collaboration-change', (event) => console.log(event.detail));
 ```
 
-| 选项        | 说明                                                                                                     |
-| ----------- | -------------------------------------------------------------------------------------------------------- |
-| `roomId`    | 1 到 128 个字母、数字、连字符或下划线。                                                                  |
-| `serverUrl` | 与 y-websocket 兼容的服务器的基础 URL；房间 ID 会追加在其后。                                            |
-| `provider`  | 你自己的提供方工厂（WebRTC 信令，或通过 `externalProvider` 使用现有的 Yjs 提供方）。优先于 `serverUrl`。 |
-| `session`   | 使用 `sanitizePayload: sanitizeXlsxPresence` 创建的现有 `CollabSession`。编辑器绝不会销毁传入的会话。    |
-| `user`      | `name`（默认为 `authorName`）、`color`（默认为调色板中的颜色）、`role`（`viewer` 会使编辑器变为只读）。  |
+| 选项        | 说明                                                                                                                               |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `roomId`    | 1 到 128 个字母、数字、连字符或下划线。                                                                                            |
+| `serverUrl` | 与 y-websocket 兼容的服务器的基础 URL；房间 ID 会追加在其后。                                                                      |
+| `authToken` | 作为 `token` 查询参数发送至 `serverUrl`，并在 WebRTC 上用作房间密码。                                                              |
+| `provider`  | 你自己的提供方工厂（任何传输方式，或通过 `ooxml-core/collab` 中的 `adaptYjsProvider` 包装的现有 Yjs 提供方）。优先于 `serverUrl`。 |
+| `webrtc`    | 通过宿主的 `y-webrtc` 实现点对点同步，使用 `ooxml-core/collab` 中的 `webrtcProvider` 构建。                                        |
+| `session`   | 使用 `sanitizePayload: sanitizeXlsxPresence` 创建的现有 `CollabSession`。编辑器绝不会销毁传入的会话。                              |
+| `user`      | `name`（默认为 `authorName`）、`color`（默认为调色板中的颜色）、`role`（`viewer` 会使编辑器变为只读）。                            |
 
 设置了 `collaboration` 期间，之后打开的工作簿会加入同一房间；如果房间中已有工作簿，则房间的内容会替换刚打开的工作簿。将其设置为 `null` 即离开房间。对应的命令式方法有 `startCollaboration(options)`（加入后才 resolve）、`stopCollaboration()`、`reconnectCollaboration()`、`collaborationState` 和 `share()`（打开“共享”对话框）。每种绑定都会转发 `collaboration`，报告 `collaboration-change`（`onCollaborationChange`，Vue 中为 `collaboration-change`，Angular 中为 `collaborationChange`，Svelte 中为 `oncollaborationchange`），并在其句柄上公开 `share()`；卸载编辑器会离开房间。
 

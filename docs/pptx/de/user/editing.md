@@ -135,7 +135,7 @@ Markierungen in Kreis-, Ring-, Netz- und gestapelten/prozentual gestapelten Diag
 
 ### Tabellen bearbeiten
 
-Klicken Sie mit der rechten Maustaste auf eine Tabelle für Zeilen- und Spaltenbefehle: **Zeile darüber einfügen**, **Zeile darunter einfügen**, **Spalte links einfügen**, **Spalte rechts einfügen**, **Zeile löschen**, **Spalte löschen**, **Zellen verbinden** und **Zelle teilen**. Doppelklicken Sie auf eine Zelle, um ihren Text zu bearbeiten.
+Klicken Sie mit der rechten Maustaste auf eine Tabelle für Zeilen- und Spaltenbefehle: **Zeile darüber einfügen**, **Zeile darunter einfügen**, **Spalte links einfügen**, **Spalte rechts einfügen**, **Zeile löschen**, **Spalte löschen**, **Ausgewählte Zellen verbinden** und **Zelle teilen**. Doppelklicken Sie auf eine Zelle, um ihren Text zu bearbeiten.
 
 ![Eine Tabelle auf einer Folie](/docs-shots/table-slide.jpg)
 
@@ -185,7 +185,7 @@ auszuliefern, verwenden Sie **Datei > Schriftarten einbetten**.
 
 ## Suchen und Ersetzen
 
-1. Drücken Sie **Strg+F** oder verwenden Sie **Start > Bearbeiten > Suchen** / **Ersetzen**.
+1. Drücken Sie **Strg+F** (oder **Strg+H**, um mit Ersetzen zu beginnen) oder verwenden Sie **Start > Bearbeiten > Suchen** / **Ersetzen**.
 2. Geben Sie den zu suchenden Text ein. Der Zähler **x von y** zeigt die Treffer auf allen Folien; mit den Schaltflächen Zurück / Weiter gehen Sie sie durch.
 3. Schalten Sie bei Bedarf **Groß-/Kleinschreibung beachten** ein.
 4. Um Text zu ändern, geben Sie einen Ersetzungstext ein und klicken Sie auf **Ersetzen** oder **Alle ersetzen**.
@@ -230,7 +230,7 @@ Verwenden Sie in diesem Fall **Einfügen > Bild**, um eine externe Bilddatei zu 
 
 - Der Schalter **Automatisch speichern** in der Titelleiste schaltet periodische Schnappschüsse ein oder aus. Wenn er an ist, speichert die App eine Wiederherstellungskopie Ihrer Arbeit im IndexedDB-Speicher des Browsers. Die erste ungespeicherte Änderung startet einen Timer, und die Kopie wird nach Ablauf geschrieben (standardmäßig alle paar Minuten). Solange sich nichts ändert, wird nichts geschrieben.
 - Die Statusleiste zeigt den aktuellen Zustand: **Ungespeicherte Änderungen**, **Wird gespeichert...**, **Gespeichert [Zeit]** oder **Alles gespeichert**.
-- Schließen Sie den Tab mit ungespeicherten Änderungen und kommen zurück, bietet ein Banner mit dem Titel **Unsaved changes recovered** die Optionen **Wiederherstellen** und **Dismiss** an.
+- Schließen Sie den Tab mit ungespeicherten Änderungen und kommen zurück, erscheint die Abfrage **Ungespeicherte Änderungen wiederherstellen?** mit den Optionen **Wiederherstellen** und **Verwerfen**.
 - Der **Versionsverlauf** (im Überlaufmenü **"..."**) listet den gespeicherten Wiederherstellungs-Schnappschuss mit Zeit und Größe auf und lässt Sie ihn wiederherstellen oder löschen.
 
 ::: warning Automatisches Speichern ist kein Dateispeichern

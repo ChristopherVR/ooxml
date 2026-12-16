@@ -99,18 +99,23 @@ import 'pptx-vue-viewer/styles';
 
 ## 主要导出 {#key-exports}
 
-| 导出项                                      | 类型 | 用途                                             |
-| ------------------------------------------- | ---- | ------------------------------------------------ |
-| `PowerPointViewer`                          | 组件 | 主要预览和编辑组件。                             |
-| `PowerPointViewerProps`                     | 类型 | 属性接口。参见[属性](/zh/vue/props)。            |
-| `PowerPointViewerEmits`                     | 类型 | 发出的事件。参见[属性](/zh/vue/props)。          |
-| `PowerPointViewerExpose`                    | 类型 | `defineExpose` API。参见[句柄](/zh/vue/handle)。 |
-| `ViewerTheme`, `ViewerThemeColors`          | 类型 | 主题配置类型。参见[主题](/zh/vue/theming)。      |
-| `defaultThemeColors`, `defaultRadius`       | 常量 | 内置深色主题默认值。                             |
-| `vermilionLightTheme`, `vermilionDarkTheme` | 常量 | 内置的朱红色亮色和深色预设。                     |
-| `themeToCssVars`, `defaultCssVars`          | 函数 | 将主题转换为 `--pptx-*` CSS 变量。               |
-| `provideViewerTheme`, `useViewerTheme`      | 函数 | 用于高级集成的主题 provide/inject。              |
-| `translationsEn`                            | 常量 | vue-i18n 消息字典，来自 `pptx-vue-viewer/i18n`。 |
+| 导出项                                                                                                          | 类型 | 用途                                                                               |
+| --------------------------------------------------------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------- |
+| `PowerPointViewer`                                                                                              | 组件 | 主要预览和编辑组件。                                                               |
+| `PowerPointViewerProps`                                                                                         | 类型 | 属性接口。参见[属性](/zh/vue/props)。                                              |
+| `PowerPointViewerEmits`                                                                                         | 类型 | 发出的事件。参见[属性](/zh/vue/props)。                                            |
+| `PowerPointViewerExpose`                                                                                        | 类型 | `defineExpose` API。参见[句柄](/zh/vue/handle)。                                   |
+| `ViewerTheme`, `ViewerThemeColors`                                                                              | 类型 | 主题配置类型。参见[主题](/zh/vue/theming)。                                        |
+| `defaultThemeColors`, `defaultRadius`                                                                           | 常量 | 内置深色主题默认值。                                                               |
+| `vermilionLightTheme`, `vermilionDarkTheme`                                                                     | 常量 | 内置的朱红色亮色和深色预设。                                                       |
+| `themeToCssVars`, `defaultCssVars`                                                                              | 函数 | 将主题转换为 `--pptx-*` CSS 变量。                                                 |
+| `provideViewerTheme`, `useViewerTheme`                                                                          | 函数 | 用于高级集成的主题 provide/inject。                                                |
+| `translationsEn`                                                                                                | 常量 | vue-i18n 消息字典，来自 `pptx-vue-viewer/i18n`。                                   |
+| `SlideCanvas`, `SlidesPane`, `SlideThumbnail`                                                                   | 组件 | 构成 building blocks 的较低层组件。见 [Building Blocks](/zh/vue/building-blocks)。 |
+| `SlideStage`, `ElementRenderer`, `RibbonToolbar`                                                                | 组件 | 幻灯片舞台、单个元素渲染器和功能区，均可作为独立组件使用。                         |
+| `CollaborationCursors`, `CollaborationStatusIndicator`, `RemoteSelectionOverlay`, `FollowModeBar`               | 组件 | 协作界面组件。见 [Collaboration](/zh/vue/collaboration)。                          |
+| `useCollaboration`, `useYjsProvider`, `usePresenceTracking`, `useCollaborativeState`, `useCollaborativeHistory` | 函数 | 协作组合式函数。见 [Composables](/zh/vue/composables)。                            |
+| `exportSlideToSvg`, `exportSlideToSvgBlob`, `exportAllSlidesToSvg`, `exportAllSlidesToSvgBlobs`                 | 函数 | 无界面 SVG 导出。见 [Export](/zh/vue/export)。                                     |
 
 ## 下一步 {#next-steps}
 

@@ -41,6 +41,8 @@ shell.controller.beginContentLoad('bootstrap');
 shell.controller.notifyContentLoaded('bootstrap');
 ```
 
+`createCollaborationShell` 建立在两个较底层的导出之上，同样从根入口导出：`createCollaborationController(deps)`，即查看器自身使用的会话控制器（接收 `store` 和宿主钩子）；以及 `createCollaborationCursors(document)`，用于在幻灯片上绘制远程光标。只有在需要这些组件而不需要外壳时才单独使用它们。
+
 `getState()` 暴露有效的 `canEdit`、连接 `status`、`remoteUsers` 和 `connectedCount`。请把宿主原始的权限传给 `getCanEdit`，不要传有效的 `store.editable` 值。仅宿主层面的权限、加载或缩放发生变化后，请调用 `refresh()`；store 或会话的变化会自动刷新。把 `cursorOverlay.el` 和 `selectionOverlay.el` 挂载到缩放后的舞台旁边。`destroy()` 只移除外壳自己的资源，借用的文档、awareness 和 provider 保持不变。
 
 这种较底层的组合方式并不提供全部内置编辑操作。选择、导航、手势和历史由宿主负责。原生富文本编辑可通过 `openInlineEditor`、`canInlineEditElement` 和 `buildInlineTextCommitPatch` 使用。对于确实归该幻灯片所有的元素，请把 `{ patcher: shell.controller.livePatcher, slideId }` 作为编辑器的 `collaboration` 选项传入。替换之后，请用 `session.checkModel` 检查当前模型。保存必须使用其规范的 `readList()` 结果，并拒绝未完成的原生输入或输入法组合；不要回退使用旧的模型文本。导出的 `overlayInlineTextSnapshot` 会在不提交模型的前提下叠加该快照。

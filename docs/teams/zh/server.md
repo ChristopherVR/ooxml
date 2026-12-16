@@ -16,7 +16,7 @@ TEAMS_USERS_FILE=users.json TEAMS_SESSION_SECRET="$(cat session-secret)" TEAMS_O
 npx openteams-server --insecure-dev     # 仅用于本地开发：监听 127.0.0.1:8787，无账户
 ```
 
-服务器**默认安全**：没有账户文件（`TEAMS_USERS_FILE`）、`authenticate` 钩子或 `authorizeSync` 钩子时，它会拒绝启动。`--insecure-dev`（选项 `insecureDev: true`）会在带警告的情况下仍然启动，供本地开发使用。它通过环境变量配置，并支持 `--insecure-dev`、`--trust-proxy[=N]` 和 `--insecure` 这些标志（参见[部署指南](./deploy.md)中的 `TEAMS_INSECURE` 和 `TEAMS_TRUST_PROXY`）。`SIGTERM` 和 `SIGINT` 会在退出前保存每个房间。
+服务器**默认安全**：没有账户文件（`TEAMS_USERS_FILE`）、`authenticate` 钩子或 `authorizeSync` 钩子时，它会拒绝启动。`--insecure-dev`（选项 `insecureDev: true`）会在带警告的情况下仍然启动，供本地开发使用。它通过环境变量配置，并支持 `--insecure-dev`、`--trust-proxy[=N]`、`--insecure` 和 `--log-format=text|json` 这些标志（参见[部署指南](./deploy.md)中的 `TEAMS_INSECURE`、`TEAMS_TRUST_PROXY` 和 `TEAMS_LOG_FORMAT`）。`SIGTERM` 和 `SIGINT` 会在退出前保存每个房间。
 
 | 变量            | 默认值      | 含义                                                                                                                            |
 | --------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,7 +26,7 @@ npx openteams-server --insecure-dev     # 仅用于本地开发：监听 127.0.0
 | `TEAMS_ORIGINS` | 无          | 以逗号分隔的、允许访问套接字和文件的 `Origin`。未设置时：有令牌则允许任意来源，无令牌则仅允许回环地址。                         |
 | `TEAMS_DATA`    | `./data`    | 数据目录：`rooms/=<name>.bin` 快照和 `files/=<name>/`。                                                                         |
 
-服务器还会读取用于账户的变量（`TEAMS_USERS_FILE`、`TEAMS_SESSION_SECRET`、`TEAMS_ADMIN_TOKEN`、`TEAMS_AUTH_RATE_*`）和用于限制的变量（`TEAMS_INSECURE`、`TEAMS_MAX_CONNECTIONS`、`TEAMS_MAX_CONNECTIONS_PER_IP`、`TEAMS_MAX_ROOMS`、`TEAMS_MAX_DOC_MB`、`TEAMS_MESSAGE_RATE`、`TEAMS_MESSAGE_BURST`、`TEAMS_FILES_QUOTA_MB`、`TEAMS_WORKSPACE_QUOTA_MB`、`TEAMS_COMPACT_INTERVAL_MIN`、`TEAMS_METRICS_TOKEN`、`TEAMS_LOG_FORMAT`）。限制见[部署指南](/zh/deploy)；服务器的 README 是完整参考。对应的 `createTeamsServer` 选项有 `users`、`authenticate`、`sessionSecret`、`adminToken`、`sessionRate`、`authorizeSync`、`maxConnections`、`maxRooms`、`messageRate`、`filesQuotaBytes`、`workspaceQuotaBytes`、`metricsToken`、`compactIntervalMs`、`insecure`、`insecureDev` 和 `trustProxy`。
+服务器还会读取用于账户的变量（`TEAMS_USERS_FILE`、`TEAMS_SESSION_SECRET`、`TEAMS_ADMIN_TOKEN`、`TEAMS_AUTH_RATE_*`）和用于限制的变量（`TEAMS_INSECURE`、`TEAMS_MAX_CONNECTIONS`、`TEAMS_MAX_CONNECTIONS_PER_IP`、`TEAMS_MAX_ROOMS`、`TEAMS_MAX_DOC_MB`、`TEAMS_MESSAGE_RATE`、`TEAMS_MESSAGE_BURST`、`TEAMS_FILES_QUOTA_MB`、`TEAMS_WORKSPACE_QUOTA_MB`、`TEAMS_COMPACT_INTERVAL_MIN`、`TEAMS_METRICS_TOKEN`、`TEAMS_LOG_FORMAT`），以及作者身份校验的变量（`TEAMS_ENFORCE_AUTHORSHIP`、`TEAMS_MAX_MESSAGE_CHARS`、`TEAMS_MAX_REACTIONS_PER_MESSAGE`、`TEAMS_MAX_UPDATE_STRUCTS`）。限制见[部署指南](/zh/deploy)；服务器的 README 是完整参考。对应的 `createTeamsServer` 选项有 `users`、`authenticate`、`sessionSecret`、`adminToken`、`sessionRate`、`authorizeSync`、`maxConnections`、`maxRooms`、`messageRate`、`filesQuotaBytes`、`workspaceQuotaBytes`、`metricsToken`、`compactIntervalMs`、`insecure`、`insecureDev`、`trustProxy`、`enforceAuthorship`、`maxMessageChars`、`maxReactionsPerMessage` 和 `maxUpdateStructs`。
 
 也可以将其嵌入：
 
@@ -114,6 +114,6 @@ const config = {
 - **账户功能精简。** 使用 `users`（或 `TEAMS_USERS_FILE`）或 `authenticate` 函数时，服务器会签发会话（`POST /auth/session`）、从会话中获取用户 ID，并可以撤销会话。没有它们时，`TEAMS_TOKEN` 是所有人共用的一个密钥，保存在浏览器中，用户 ID 只是声明。没有密码重置、账户管理、SSO，也没有按团队的访问控制。客户端中的作者和角色检查可以被恶意客户端绕过，因此服务器是信任边界：请使用 `authenticate` 接入你的身份提供方，并用 `authorizeSync` 实现按房间的权限。
 - **自身不提供 TLS。** 请在终止 TLS 并升级 WebSocket 的反向代理之后运行它；浏览器会拒绝 `https://` 页面发起的 `ws://` 连接。
 - **单进程，房间驻留内存。** 它不支持水平扩展。房间在其最后一个套接字关闭 30 秒后被卸载。
-- **每个房间一个快照。** 房间加载时以及按定时器（`TEAMS_COMPACT_INTERVAL_MIN`）会把它重新编码为单个紧凑更新，但历史从不修剪，活跃房间仍会增长；大小上限（`TEAMS_MAX_DOC_MB`）对其设限。
+- **每个房间一个快照。** 房间加载时以及按定时器（`TEAMS_COMPACT_INTERVAL_MIN`，其中 `0` 会关闭定时器）会把它重新编码为单个紧凑更新，但历史从不修剪，活跃房间仍会增长；大小上限（`TEAMS_MAX_DOC_MB`）对其设限。
 - **简单的文件存储。** 文件按工作空间和私聊分隔（只有私聊成员能访问其文件），上传者或版主可列出和删除，并按工作空间统计（`TEAMS_WORKSPACE_QUOTA_MB`）。频道文件任何已登录用户都可读取；没有按文件共享、版本管理或病毒扫描。上传绝不会覆盖已有文件：重名文件会以新名称保存。每个文件上限 25 MB。
-- **速率限制仅覆盖 `/auth/session`**（按地址和用户、保存在内存中）；套接字和消息的滥用限制见 README，并且没有媒体服务器：通话是点对点的（网状）。
+- **速率限制在内存中且按客户端计算。** 登录（`/auth/session`）按地址和用户 id 限制。每个套接字都有消息速率和在线状态字节速率，加入、文件请求或更新被拒绝过于频繁的客户端，在该分钟剩余时间内会收到 `429`。限制及其变量见 README 和[部署指南](./deploy.md)。没有媒体服务器：通话是点对点的（网状）。

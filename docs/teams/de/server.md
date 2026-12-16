@@ -23,7 +23,7 @@ npx openteams-server --insecure-dev     # nur für die lokale Entwicklung: lausc
 Der Server ist **standardmäßig sicher**: Ohne Kontendatei (`TEAMS_USERS_FILE`), `authenticate`-Hook oder
 `authorizeSync`-Hook startet er nicht. `--insecure-dev` (Option `insecureDev: true`) startet ihn trotzdem, mit einer
 Warnung, für die lokale Entwicklung. Er wird über die Umgebung konfiguriert, ergänzt um die Flags `--insecure-dev`,
-`--trust-proxy[=N]` und `--insecure` (siehe `TEAMS_INSECURE` und `TEAMS_TRUST_PROXY` im
+`--trust-proxy[=N]`, `--insecure` und `--log-format=text|json` (siehe `TEAMS_INSECURE`, `TEAMS_TRUST_PROXY` und `TEAMS_LOG_FORMAT` im
 [Bereitstellungsleitfaden](./deploy.md)). `SIGTERM` und `SIGINT` speichern jeden Raum, bevor der Server beendet wird.
 
 | Variable        | Standard    | Bedeutung                                                                                                                                               |
@@ -34,7 +34,7 @@ Warnung, für die lokale Entwicklung. Er wird über die Umgebung konfiguriert, e
 | `TEAMS_ORIGINS` | keine       | Kommagetrennte erlaubte `Origin`s für Sockets und Dateien. Ohne Angabe: jede Origin mit Token, ohne Token nur Loopback.                                 |
 | `TEAMS_DATA`    | `./data`    | Datenverzeichnis: `rooms/=<name>.bin`-Snapshots und `files/=<name>/`.                                                                                   |
 
-Der Server liest weitere Variablen für Konten (`TEAMS_USERS_FILE`, `TEAMS_SESSION_SECRET`, `TEAMS_ADMIN_TOKEN`, `TEAMS_AUTH_RATE_*`) und für Limits (`TEAMS_INSECURE`, `TEAMS_MAX_CONNECTIONS`, `TEAMS_MAX_CONNECTIONS_PER_IP`, `TEAMS_MAX_ROOMS`, `TEAMS_MAX_DOC_MB`, `TEAMS_MESSAGE_RATE`, `TEAMS_MESSAGE_BURST`, `TEAMS_FILES_QUOTA_MB`, `TEAMS_WORKSPACE_QUOTA_MB`, `TEAMS_COMPACT_INTERVAL_MIN`, `TEAMS_METRICS_TOKEN`, `TEAMS_LOG_FORMAT`). Die Limits stehen im [Bereitstellungsleitfaden](/de/deploy); die README des Servers ist die vollständige Referenz. Die entsprechenden Optionen von `createTeamsServer` sind `users`, `authenticate`, `sessionSecret`, `adminToken`, `sessionRate`, `authorizeSync`, `maxConnections`, `maxRooms`, `messageRate`, `filesQuotaBytes`, `workspaceQuotaBytes`, `metricsToken`, `compactIntervalMs`, `insecure`, `insecureDev` und `trustProxy`.
+Der Server liest weitere Variablen für Konten (`TEAMS_USERS_FILE`, `TEAMS_SESSION_SECRET`, `TEAMS_ADMIN_TOKEN`, `TEAMS_AUTH_RATE_*`) und für Limits (`TEAMS_INSECURE`, `TEAMS_MAX_CONNECTIONS`, `TEAMS_MAX_CONNECTIONS_PER_IP`, `TEAMS_MAX_ROOMS`, `TEAMS_MAX_DOC_MB`, `TEAMS_MESSAGE_RATE`, `TEAMS_MESSAGE_BURST`, `TEAMS_FILES_QUOTA_MB`, `TEAMS_WORKSPACE_QUOTA_MB`, `TEAMS_COMPACT_INTERVAL_MIN`, `TEAMS_METRICS_TOKEN`, `TEAMS_LOG_FORMAT`) und für die Autorenprüfungen (`TEAMS_ENFORCE_AUTHORSHIP`, `TEAMS_MAX_MESSAGE_CHARS`, `TEAMS_MAX_REACTIONS_PER_MESSAGE`, `TEAMS_MAX_UPDATE_STRUCTS`). Die Limits stehen im [Bereitstellungsleitfaden](/de/deploy); die README des Servers ist die vollständige Referenz. Die entsprechenden Optionen von `createTeamsServer` sind `users`, `authenticate`, `sessionSecret`, `adminToken`, `sessionRate`, `authorizeSync`, `maxConnections`, `maxRooms`, `messageRate`, `filesQuotaBytes`, `workspaceQuotaBytes`, `metricsToken`, `compactIntervalMs`, `insecure`, `insecureDev`, `trustProxy`, `enforceAuthorship`, `maxMessageChars`, `maxReactionsPerMessage` und `maxUpdateStructs`.
 
 Oder binden Sie ihn ein:
 
@@ -142,7 +142,7 @@ Machen Sie sich dies klar, bevor Sie Personen darauf arbeiten lassen:
   hochstuft; Browser verweigern `ws://` von einer `https://`-Seite.
 - **Ein Prozess, Räume im Arbeitsspeicher.** Er skaliert nicht horizontal. Ein Raum wird 30 Sekunden
   nach dem Schließen seines letzten Sockets entladen.
-- **Ein Snapshot pro Raum.** Er wird beim Laden eines Raums und per Timer (`TEAMS_COMPACT_INTERVAL_MIN`) als einziges
+- **Ein Snapshot pro Raum.** Er wird beim Laden eines Raums und per Timer (`TEAMS_COMPACT_INTERVAL_MIN`, wobei `0` den Timer abschaltet) als einziges
   kompaktes Update neu kodiert, der Verlauf wird aber nie beschnitten, ein aktiver Raum wächst also weiter; die
   Größenobergrenze (`TEAMS_MAX_DOC_MB`) begrenzt ihn.
 - **Einfache Dateispeicherung.** Dateien sind nach Workspace und privatem Chat getrennt (nur dessen Mitglieder erreichen
@@ -150,4 +150,4 @@ Machen Sie sich dies klar, bevor Sie Personen darauf arbeiten lassen:
   Workspace gezählt (`TEAMS_WORKSPACE_QUOTA_MB`). Kanaldateien kann jede angemeldete Person lesen; es gibt keine
   Freigabe pro Datei, keine Versionierung und keinen Virenscan. Ein Upload überschreibt nie eine Datei: ein vergebener
   Name wird unter einem neuen gespeichert. Dateien sind auf je 25 MB begrenzt.
-- **Rate Limiting gilt nur für `/auth/session`** (pro Adresse und Benutzer, im Arbeitsspeicher); Sockets und Nachrichten haben die Missbrauchsgrenzen aus der README, und es gibt keinen Medienserver: Anrufe laufen Peer-to-Peer (Mesh).
+- **Rate Limiting erfolgt im Arbeitsspeicher und pro Client.** Die Anmeldung (`/auth/session`) ist pro Adresse und pro Benutzer-ID begrenzt. Jeder Socket hat eine Nachrichtenrate und eine Präsenz-Bytrate; ein Client, dessen Beitritte, Dateianfragen oder Aktualisierungen zu oft abgelehnt werden, erhält `429` für den Rest der Minute. Die Grenzen und ihre Variablen stehen in der README und im [Bereitstellungsleitfaden](/de/deploy). Es gibt keinen Medienserver: Anrufe laufen Peer-to-Peer (Mesh).

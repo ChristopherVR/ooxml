@@ -157,11 +157,11 @@ import { AutosaveService, ViewerExportService } from 'pptx-angular-viewer/intern
 
 `CollaborationService` 背后的完整内部接口。精选公开接口请参见[实时协作](/zh/angular/collaboration)。
 
-| 导出项                                                                           | 职责                                                       |
-| -------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `collaboration-local-presence` 的导出 (`LocalPresencePublisher`)                 | 将本地用户的光标、选区和当前幻灯片发布到 Yjs awareness。   |
-| `collaboration-providers` 的导出 (`createWebsocketBundle`, `createWebrtcBundle`) | 为每种传输方式构建 Yjs 文档、提供程序和 awareness 的组合。 |
-| `collaboration-writeback` 的导出 (`WriteBackScheduler`)                          | 由选定写入者执行带防抖的 PPTX 快照回写。                   |
+| 导出项                                                                         | 职责                                                                  |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `collaboration-local-presence` 的导出 (`LocalPresencePublisher`)               | 将本地用户的光标、选区和当前幻灯片发布到 Yjs awareness。              |
+| `collaboration-providers` 的导出 (`openCollaborationSession`, `collabModules`) | 打开 Yjs 文档，并为某种传输方式创建 y-websocket / y-webrtc 提供程序。 |
+| `collaboration-writeback` 的导出 (`WriteBackScheduler`)                        | 由选定写入者执行带防抖的 PPTX 快照回写。                              |
 
 ## 媒体、墨迹、OLE、三维模型与颜色辅助内部接口 {#media-ink-ole-3d-model-color-helper-internals}
 

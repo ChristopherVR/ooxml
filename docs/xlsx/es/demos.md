@@ -41,4 +41,4 @@ cd viewers/xlsx
 bun run demo
 ```
 
-`bun run docs:build` (desde `docs/`) compila la documentación y las seis demos exactamente igual que el flujo de Pages.
+`bun run docs:build` (desde `docs/xlsx` o `viewers/xlsx`) compila la documentación y las seis demos exactamente igual que el flujo de Pages.

@@ -41,4 +41,4 @@ cd viewers/xlsx
 bun run demo
 ```
 
-`bun run docs:build`（在 `docs/` 目录下运行）会与 Pages 工作流完全相同地构建文档以及全部六个演示。
+`bun run docs:build`（在 `docs/xlsx` 或 `viewers/xlsx` 目录下运行）会与 Pages 工作流完全相同地构建文档以及全部六个演示。

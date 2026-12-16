@@ -26,8 +26,7 @@ Sobrescribe cualquier token donde quieras que se aplique:
 }
 ```
 
-Los tokens específicos de Teams llevan el prefijo `--office-teams-` (marca, barra lateral, panel,
-burbuja, divisor y texto secundario). La aplicación no tiene una propiedad `theme` propia: el tema se
+Los tokens específicos de Teams llevan el prefijo `--office-teams-` (la marca y sus variantes de hover, primer plano, tinta y suave, barra lateral, panel, burbuja (y la burbuja de los propios mensajes), divisor, texto secundario, y el espaciado y el relleno entre mensajes). La aplicación no tiene una propiedad `theme` propia: el tema se
 define con estos tokens. El color de énfasis de la documentación de este sitio es un verde azulado
 neutro a propósito; OpenTeams no toma prestados los colores de marca de Microsoft.
 

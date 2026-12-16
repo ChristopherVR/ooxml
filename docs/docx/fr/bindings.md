@@ -150,12 +150,22 @@ Chaque adaptateur de framework transmet les mêmes propriétés de l'élément e
 
 Les changements de `reviewDisplay` sont eux aussi transmis. Utilisez `final` pour ouvrir le document sans marques, y compris dans un aperçu en lecture seule.
 
-| Événement de l'élément | Option React / Solid / Vanilla | Événement Vue      | Sortie Angular    | Callback Svelte     |
-| ---------------------- | ------------------------------ | ------------------ | ----------------- | ------------------- |
-| `file-command`         | `onFileCommand(event)`         | `file-command`     | `fileCommand`     | `onfilecommand`     |
-| `document-warning`     | `onDocumentWarning(message)`   | `document-warning` | `documentWarning` | `ondocumentwarning` |
-| `readonly-change`      | `onReadOnlyChange(readOnly)`   | `readonly-change`  | `readOnlyChange`  | `onreadonlychange`  |
-| `ribbon-action`        | `onRibbonAction(detail)`       | `ribbon-action`    | `ribbonAction`    | `onribbonaction`    |
-| `ribbon-customize`     | `onRibbonCustomize(ids)`       | `ribbon-customize` | `ribbonCustomize` | `onribboncustomize` |
+Les autres propriétés sont transmises sous leur propre nom, de la même façon dans chaque adaptateur : `documentModel`, `readOnly`, `locale`, `theme`, `showThumbnails`, `atomicFields`, `highlightEditableControls`, `contentLockAllowsFormatting`, `fieldShading`, `decorations`, `readAloud`, `showToolbar`, `hiddenActions`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `onlineVideoHosts`, `onlineVideoSearch`, `buildingBlocksStore`, `documentSigner`, `fonts`, `limits` et `customization`. Leur signification est décrite dans [l’API de l’élément](/fr/api). La liste complète est `EDITOR_PROP_KEYS` dans le contrat partagé (`viewers/docx/packages/bindings/src/contract.ts`).
+
+| Événement de l'élément | Option React / Solid / Vanilla | Événement Vue          | Sortie Angular        | Callback Svelte         |
+| ---------------------- | ------------------------------ | ---------------------- | --------------------- | ----------------------- |
+| `document-change`      | `onDocumentChange(model)`      | `document-change`      | `documentChange`      | `ondocumentchange`      |
+| `document-error`       | `onDocumentError(error)`       | `document-error`       | `documentError`       | `ondocumenterror`       |
+| `page-change`          | `onPageChange(detail)`         | `page-change`          | `pageChange`          | `onpagechange`          |
+| `dirty-change`         | `onDirtyChange(dirty)`         | `dirty-change`         | `dirtyChange`         | `ondirtychange`         |
+| `office-ribbon-add-in` | `onRibbonAddIn(detail)`        | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         |
+| `collaboration-change` | `onCollaborationChange(state)` | `collaboration-change` | `collaborationChange` | `oncollaborationchange` |
+| `field-select`         | `onFieldSelect(field)`         | `field-select`         | `fieldSelect`         | `onfieldselect`         |
+| `selection-change`     | `onSelectionChange(range)`     | `selection-change`     | `selectionChange`     | `onselectionchange`     |
+| `file-command`         | `onFileCommand(event)`         | `file-command`         | `fileCommand`         | `onfilecommand`         |
+| `document-warning`     | `onDocumentWarning(message)`   | `document-warning`     | `documentWarning`     | `ondocumentwarning`     |
+| `readonly-change`      | `onReadOnlyChange(readOnly)`   | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      |
+| `ribbon-action`        | `onRibbonAction(detail)`       | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
+| `ribbon-customize`     | `onRibbonCustomize(ids)`       | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
 
 `file-command` est l'unique événement annulable : son gestionnaire reçoit donc l'événement lui-même et non son détail. Appelez `event.preventDefault()` pour prendre en charge une commande Fichier (Enregistrer, Ouvrir, Nouveau, etc.) ; `event.detail.command` indique laquelle. Les gestionnaires Vue, Angular et Svelte reçoivent le même objet `CustomEvent`. Les autres événements transmettent directement leur détail.

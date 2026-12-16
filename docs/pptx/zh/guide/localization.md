@@ -362,11 +362,11 @@ export const translationsFr: Record<TranslationKey, string> = {
 
 ## 向项目贡献翻译 {#contributing-a-translation-upstream}
 
-私有的 `packages/locales` 工作区维护五个组件包随包发布的参考字典源码。构建组件前先构建该工作区，各组件会将独立字典产物复制到自己的 `dist/i18n` 目录。完成五个组件的构建后，运行 `bun run test:locale-subpaths`，检查实际 npm 压缩包、导入路径和类型声明。每种语言按产品区域拆分为具名文件，例如 `charts.ts`、`presenting-and-slide-show.ts` 和 `text-and-equations.ts`。
+私有的 `packages/locales` 工作区维护五个组件包随包发布的参考字典源码。构建组件前先构建该工作区，各组件会将独立字典产物复制到自己的 `dist/i18n` 目录。完成五个组件的构建后，运行 `bun run test:locale-subpaths`，检查实际 npm 压缩包、导入路径和类型声明。每种语言按产品区域拆分为具名文件，例如 `charts.ts`、`presenting-and-slide-show.ts` 和 `masters-and-themes.ts`。
 
 母语使用者和熟练使用者可以按模块贡献，无需一次审阅整套字典：
 
-1. 在 `packages/locales/src/fr`、`src/es`、`src/de`、`src/zh-CN`、`src/ja` 或 `src/ko` 下选择一个产品区域文件。
+1. 在 `viewers/pptx/packages/locales/src/fr`、`es`、`de`、`zh-CN`、`ja` 或 `ko` 下选择一个产品区域文件。
 2. 将每个值与 `src/ui/src/pptx/i18n/translations-en.ts` 中相同的键对照。
 3. 改进译文，保持点分隔的键名以及全部 `{{token}}` 占位符不变。
 4. 优先使用对应语言的 Microsoft PowerPoint 术语，尤其是 SmartArt、平滑切换、图表和母版视图。

@@ -33,12 +33,24 @@ class SvgExporter {
 
 ## `SvgExportOptions` {#svgexportoptions}
 
-| 字段                | 类型       | 默认值    | 用途                                                   |
-| ------------------- | ---------- | --------- | ------------------------------------------------------ |
-| `includeHidden`     | `boolean`  | `false`   | 批量导出时包含隐藏页。                                 |
-| `slideIndices`      | `number[]` | -         | 从 0 开始的索引，仅对 `exportAll` 有效，省略表示全部。 |
-| `defaultFontFamily` | `string`   | `'Arial'` | 元素未指定字体时的回退字体。                           |
-| `defaultFontSize`   | `number`   | `18`      | 元素未指定字号时的回退值，单位为磅。                   |
+| 字段                      | 类型                               | 默认值         | 用途                                                                    |
+| ------------------------- | ---------------------------------- | -------------- | ----------------------------------------------------------------------- |
+| `includeHidden`           | `boolean`                          | `false`        | 批量导出时包含隐藏页。                                                  |
+| `slideIndices`            | `number[]`                         | -              | 从 0 开始的索引，仅对 `exportAll` 有效，省略表示全部。                  |
+| `defaultFontFamily`       | `string`                           | `'Arial'`      | 元素未指定字体时的回退字体。                                            |
+| `defaultFontSize`         | `number`                           | `18`           | 元素未指定字号时的回退值，单位为 CSS 像素。                             |
+| `transparentBackground`   | `boolean`                          | `false`        | 省略幻灯片背景，用于透明的 Zoom 预览。                                  |
+| `backgroundPictureTiling` | `boolean`                          | `false`        | 将背景图片平铺块写成独立元素，与 PDF 写入器的预期一致。                 |
+| `hyperlinkColor`          | `string`                           | 主题颜色       | 没有显式颜色覆盖的超链接文本所用的颜色。                                |
+| `wrapSmartArtLabels`      | `boolean`                          | `false`        | 当宿主提供演示文稿字体时，在 SmartArt 原有框内重新排列文本。            |
+| `physicalTextSize`        | `boolean`                          | `false`        | 应用文本框的内边距和缩小以适应，用于物理尺寸导出。                      |
+| `textPaths`               | `boolean`                          | `true`         | 设为 `false` 可禁用艺术字文本路径和变形，供只理解定位文本的使用方使用。 |
+| `measureText`             | `SvgTextMeasurer`                  | 已测量的字体表 | 宿主提供的字体度量。无头导出会回退到已测量的字体表。                    |
+| `hasSymbolGlyph`          | `(family, character) => boolean`   | -              | 判断输出能否用原生符号字体绘制项目符号。                                |
+| `substituteTextWidth`     | `SvgTextWidthOverride`             | -              | 当一段文字使用替代字体绘制时，保留的原始字符宽度。                      |
+| `fieldText`               | `(segment) => string`              | -              | 为该幻灯片解析一个已写入的文本字段（例如幻灯片编号）。                  |
+| `chartSvg`                | `(element) => string \| undefined` | 默认绘制       | 提供图表自身的 SVG 标记。返回 `undefined` 时使用默认绘制。              |
+| `onPlaceholder`           | `(kind) => void`                   | -              | 报告每个绘制回退为占位符的元素。                                        |
 
 ## 渲染内容 {#what-gets-rendered}
 

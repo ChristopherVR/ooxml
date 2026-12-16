@@ -117,7 +117,7 @@ collaboration = { roomId: 'deck-review', user: { name: 'Ada' } };
 ```
 
 ```html
-<pptx-power-point-viewer [content]="bytes" [collaboration]="collaboration" />
+<pptx-viewer [content]="bytes" [collaboration]="collaboration" />
 ```
 
 - `provider`（`ProviderFactory`，例如 `transportProvider`，或通过 `adaptYjsProvider` 包装的现有提供程序）优先于 `serverUrl`。
@@ -332,7 +332,7 @@ import {
 import type { CollaborationConfig, RemoteCursor, RemotePresence } from 'pptx-angular-viewer';
 ```
 
-`CollaborationService` 通过信号提供 `status`、`connected`、`active`、`activeRole`、`presence`、`cursors` 和 `connectedCount`，并提供 `connect()`、`retry()`、`disconnect()`、`broadcastSlides()`、`setCursor()`、`setSelection()`、`setActiveSlide()` 和 `followUser()` 方法。完整的底层协作构建模块（`LocalPresencePublisher`、`createWebsocketBundle` / `createWebrtcBundle`、`WriteBackScheduler`）请参见[服务 › 完整服务参考](/zh/angular/services-reference#collaboration-internals)。
+`CollaborationService` 通过信号提供 `status`、`connected`、`active`、`activeRole`、`presence`、`cursors` 和 `connectedCount`，并提供 `connect()`、`retry()`、`disconnect()`、`broadcastSlides()`、`setCursor()`、`setSelection()`、`setActiveSlide()` 和 `followUser()` 方法。完整的底层协作构建模块（`LocalPresencePublisher`、`openCollaborationSession`、`WriteBackScheduler`）请参见[服务 › 完整服务参考](/zh/angular/services-reference#collaboration-internals)。
 
 要直接从文件绘制一张幻灯片（例如文件卡片或列表缩略图），调用 `loadSlideThumbnail(bytes, { slideIndex })`（与 `LoadedSlideThumbnail`、`LoadSlideThumbnailOptions` 类型一起从包根入口导出）。它只解析该幻灯片及其所用的版式、母版和主题，像查看器一样解析其中的图片并注册演示文稿的嵌入字体，并解析为上述输入，外加 `slideCount` 和 `dispose()`（释放已解析的文件及其字体）。`limits` 和 `allowExternalImages` 会传给加载；演示文稿中没有该幻灯片时以 `RangeError` 拒绝。
 

@@ -4,17 +4,17 @@ Todos los bindings envuelven el mismo elemento personalizado `<teams-app>`. Los 
 
 ## Atributos y propiedades
 
-| Propiedad          | Atributo        | Descripción                                                                                                                 |
-| ------------------ | --------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `workspaceId`      | `workspace-id`  | La sala compartida: de 1 a 128 caracteres entre letras, dígitos, `-` y `_`; cualquier otro valor vuelve a `demo`.           |
-| `userName`         | `user-name`     | Nombre para mostrar.                                                                                                        |
-| `userId`           | `user-id`       | Id estable; por defecto usa uno recordado en este navegador.                                                                |
-| `locale`           | `locale`        | Idioma de la interfaz: una etiqueta BCP 47 como `de` o `zh-CN`. Un valor desconocido o vacío es inglés.                     |
-| `config`           | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token? }`. El atributo acepta JSON. |
-| `uploadFile`       |                 | Adónde van los adjuntos; por defecto, el endpoint `/files` del servidor.                                                    |
-| `openers`          |                 | Manejadores por tipo de archivo de Office (`docx`, `xlsx`, `pptx`, `vsdx`).                                                 |
-| `embeds`           |                 | Callbacks por tipo de archivo que devuelven la URL de una página de visor compatible con el sandbox; útil para PowerPoint.  |
-| `client` (lectura) |                 | El cliente del núcleo que hay detrás del elemento (el estado entra, las acciones salen).                                    |
+| Propiedad          | Atributo        | Descripción                                                                                                                                |
+| ------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `workspaceId`      | `workspace-id`  | La sala compartida: de 1 a 128 caracteres entre letras, dígitos, `-` y `_`; cualquier otro valor vuelve a `demo`.                          |
+| `userName`         | `user-name`     | Nombre para mostrar.                                                                                                                       |
+| `userId`           | `user-id`       | Id estable; por defecto usa uno recordado en este navegador.                                                                               |
+| `locale`           | `locale`        | Idioma de la interfaz: una etiqueta BCP 47 como `de` o `zh-CN`. Un valor desconocido o vacío es inglés.                                    |
+| `config`           | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. El atributo acepta JSON. |
+| `uploadFile`       |                 | Adónde van los adjuntos; por defecto, el endpoint `/files` del servidor.                                                                   |
+| `openers`          |                 | Manejadores por tipo de archivo de Office (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                |
+| `embeds`           |                 | Callbacks por tipo de archivo que devuelven la URL de una página de visor compatible con el sandbox; útil para PowerPoint.                 |
+| `client` (lectura) |                 | El cliente del núcleo que hay detrás del elemento (el estado entra, las acciones salen).                                                   |
 
 Si omites `config`, el elemento ofrece un cuadro de diálogo de ajustes (recordado en este navegador) o funciona en modo local.
 

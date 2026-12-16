@@ -4,17 +4,17 @@ Jedes Binding umhüllt dasselbe Custom Element `<teams-app>`. Die Bindings leite
 
 ## Attribute und Eigenschaften
 
-| Eigenschaft     | Attribut        | Beschreibung                                                                                                                         |
-| --------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `workspaceId`   | `workspace-id`  | Der gemeinsame Raum: 1 bis 128 Zeichen aus Buchstaben, Ziffern, `-` und `_`; jeder andere Wert fällt auf `demo` zurück.              |
-| `userName`      | `user-name`     | Anzeigename.                                                                                                                         |
-| `userId`        | `user-id`       | Stabile ID; standardmäßig eine, die in diesem Browser gespeichert ist.                                                               |
-| `locale`        | `locale`        | Anzeigesprache: ein BCP-47-Tag wie `de` oder `zh-CN`. Unbekannt oder leer bedeutet Englisch.                                         |
-| `config`        | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token? }`. Das Attribut nimmt JSON entgegen. |
-| `uploadFile`    |                 | Wohin Anhänge gehen; standardmäßig der `/files`-Endpunkt des Servers.                                                                |
-| `openers`       |                 | Handler je Office-Typ (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                              |
-| `embeds`        |                 | Callbacks je Dateityp, die die URL einer Sandbox-kompatiblen Viewer-Seite liefern; nützlich für PowerPoint.                          |
-| `client` (read) |                 | Der Core-Client hinter dem Element (Zustand hinein, Aktionen hinaus).                                                                |
+| Eigenschaft     | Attribut        | Beschreibung                                                                                                                                        |
+| --------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspaceId`   | `workspace-id`  | Der gemeinsame Raum: 1 bis 128 Zeichen aus Buchstaben, Ziffern, `-` und `_`; jeder andere Wert fällt auf `demo` zurück.                             |
+| `userName`      | `user-name`     | Anzeigename.                                                                                                                                        |
+| `userId`        | `user-id`       | Stabile ID; standardmäßig eine, die in diesem Browser gespeichert ist.                                                                              |
+| `locale`        | `locale`        | Anzeigesprache: ein BCP-47-Tag wie `de` oder `zh-CN`. Unbekannt oder leer bedeutet Englisch.                                                        |
+| `config`        | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`. Das Attribut nimmt JSON entgegen. |
+| `uploadFile`    |                 | Wohin Anhänge gehen; standardmäßig der `/files`-Endpunkt des Servers.                                                                               |
+| `openers`       |                 | Handler je Office-Typ (`docx`, `xlsx`, `pptx`, `vsdx`).                                                                                             |
+| `embeds`        |                 | Callbacks je Dateityp, die die URL einer Sandbox-kompatiblen Viewer-Seite liefern; nützlich für PowerPoint.                                         |
+| `client` (read) |                 | Der Core-Client hinter dem Element (Zustand hinein, Aktionen hinaus).                                                                               |
 
 Lassen Sie `config` weg, dann bietet das Element einen Einstellungsdialog an (in diesem Browser gespeichert) oder läuft im lokalen Modus.
 

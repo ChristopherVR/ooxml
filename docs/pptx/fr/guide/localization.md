@@ -377,11 +377,11 @@ C'est le schéma utilisé par les cinq applications de démonstration. Voir [Ess
 
 Le workspace privé `packages/locales` contient la source des dictionnaires de référence livrés par les cinq packages de visionneuse. Construisez-le avant de construire un binding ; chaque binding copie ses artefacts autonomes dans son propre répertoire `dist/i18n`. Exécutez `bun run test:locale-subpaths` après avoir construit les cinq bindings pour vérifier les vrais tarballs npm, les imports et les déclarations.
 Chaque langue est organisée en fichiers nommés par domaine fonctionnel, comme `charts.ts`,
-`presenting-and-slide-show.ts` et `text-and-equations.ts`.
+`presenting-and-slide-show.ts` et `masters-and-themes.ts`.
 
 Les locuteurs natifs et courants peuvent aider sans relire un dictionnaire entier :
 
-1. Choisissez un fichier de domaine fonctionnel sous `packages/locales/src/fr`, `src/es`, `src/de`, `src/zh-CN`, `src/ja` ou `src/ko`.
+1. Choisissez un fichier de domaine fonctionnel sous `viewers/pptx/packages/locales/src/fr`, `es`, `de`, `zh-CN`, `ja` ou `ko`.
 2. Comparez chaque valeur à la clé correspondante dans `src/ui/src/pptx/i18n/translations-en.ts`.
 3. Améliorez les valeurs traduites en laissant inchangés les clés à points et chaque espace réservé `{{token}}`.
 4. Privilégiez la terminologie de l'interface localisée de Microsoft PowerPoint, surtout pour SmartArt, les transitions morphe, les graphiques et les affichages masque.

@@ -4,7 +4,7 @@
 está en **Disposición > Saltos**. **Insertar > Comentario** abre el mismo editor de comentarios
 anclados que **Revisar > Nuevo comentario**. En Windows, **Ctrl+Alt+M** lo abre desde el cuerpo del documento con el foco. Abra un encabezado o pie de página para usar
 **Vincular al anterior** en su pestaña contextual. **Insertar > Símbolos** incluye Ecuación y
-Símbolo. Vídeo en línea aparece como no disponible en **Insertar > Multimedia**.
+Símbolo. Vídeo en línea aparece en **Insertar > Multimedia** solo cuando el anfitrión indica los sitios de vídeo que puede incrustar (`onlineVideoHosts`); sin ellos, el comando se oculta.
 
 Todos los frameworks montan el mismo editor como componente web. Los comandos, los
 atajos de teclado, la búsqueda, los metadatos de idioma y la conversión de documentos
@@ -34,8 +34,7 @@ de `\1` a `\9` insertan los grupos de un patrón con comodines y `^&` inserta el
 La búsqueda abarca fragmentos de texto contiguos con distinto formato. Una búsqueda
 normal no coincide entre párrafos, celdas de tabla ni saltos de línea forzados; `^p`
 busca a través de una marca de párrafo. Evita las coincidencias que dividirían un
-grafema Unicode, como parte de una secuencia combinada o de un emoji compuesto. La
-búsqueda por formato no se admite.
+grafema Unicode, como parte de una secuencia combinada o de un emoji compuesto. Los criterios de Formato > Fuente, Párrafo y Estilo están disponibles en Buscar y reemplazar, solos o con texto.
 
 **Reemplazar** cambia la coincidencia actual; **Reemplazar todo** cambia todas las
 coincidencias del documento en una única operación que se puede deshacer. El texto de

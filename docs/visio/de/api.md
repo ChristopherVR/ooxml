@@ -395,7 +395,7 @@ Vorabprüfungen können Inhalte ablehnen, deren spätere Serialisierung kleiner
 wäre. Schriften werden nicht eingebettet, und Text und Layout bleiben
 näherungsweise. Die physischen Seitenabmessungen bleiben erhalten; nachgelagerte
 Rasterisierer müssen ihre Ausgabeabmessungen und Pixelfläche begrenzen, bevor
-sie eine Bildfläche anlegen. Diese Funktion schreibt nur SVG; Datei > Exportieren im Viewer schreibt Bildseiten als PNG und PDF. Das Drucklayout bleibt unimplementiert.
+sie eine Bildfläche anlegen. Diese Funktion schreibt nur SVG; Datei > Exportieren im Viewer schreibt Bildseiten als PNG und PDF. Datei > Drucken zeigt eine Vorschau der aktuellen Seite und druckt diese eine Seite über einen versteckten Rahmen; Visios Druckkacheln und gespeicherte Druckereinstellungen werden nicht angewendet.
 
 Optionale sekundäre Pixeltests unter Linux laufen nach dem Build mit
 `node scripts/test-svg-rasterization.mjs`, mit dem System-Python 3,

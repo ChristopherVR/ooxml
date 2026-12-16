@@ -33,30 +33,40 @@ Actifs en mode édition lorsque vous ne saisissez pas dans un élément.
 | Déplacer l'élément sélectionné (pas plus grand)       | **Maj+touches fléchées**        |
 | Grouper les éléments sélectionnés                     | **Ctrl+G**                      |
 | Dissocier les éléments sélectionnés                   | **Ctrl+Maj+G**                  |
-| Ouvrir ou fermer Rechercher et remplacer              | **Ctrl+F**                      |
+| Ouvrir ou fermer Rechercher et remplacer              | **Ctrl+F** ou **Ctrl+H**        |
+| Nouvelle diapositive                                  | **Ctrl+M**                      |
+| Collage spécial                                       | **Ctrl+Alt+V**                  |
 | Ouvrir ou fermer ce panneau de raccourcis             | **?** ou **Ctrl+/**             |
 | Désélectionner / fermer les menus / arrêter l'édition | **Échap**                       |
 
-**Ctrl+F** est le seul raccourci qui fonctionne encore pendant que vous saisissez dans un
-élément, comme dans PowerPoint : c'est le raccourci qu'on utilise quand le
-curseur est déjà dans une zone de texte.
+**Ctrl+F** et **Ctrl+H** fonctionnent encore pendant que vous saisissez dans un élément, comme dans PowerPoint : ce sont les raccourcis qu'on utilise quand le curseur est déjà dans une zone de texte.
 
 ## Édition de texte
 
 Pendant la saisie dans un élément.
 
-| Action                           | Raccourci       |
-| -------------------------------- | --------------- |
-| Valider la modification du texte | **Ctrl+Entrée** |
-| Annuler la modification du texte | **Échap**       |
+| Action                                                           | Raccourci                                                  |
+| ---------------------------------------------------------------- | ---------------------------------------------------------- |
+| Valider la modification du texte                                 | **Ctrl+Entrée**                                            |
+| Annuler la modification du texte                                 | **Échap**                                                  |
+| Gras / italique / souligné                                       | **Ctrl+B**, **Ctrl+I**, **Ctrl+U**                         |
+| Aligner à gauche / centrer / à droite / justifier                | **Ctrl+L**, **Ctrl+E**, **Ctrl+R**, **Ctrl+J**             |
+| Augmenter / réduire la taille de police                          | **Ctrl+Maj+.** / **Ctrl+Maj+,** ou **Ctrl+]** / **Ctrl+[** |
+| Insérer ou modifier un lien hypertexte                           | **Ctrl+K**                                                 |
+| Copier / coller la mise en forme (reproduction de mise en forme) | **Ctrl+Maj+C** / **Ctrl+Maj+V**                            |
+| Effacer la mise en forme des caractères                          | **Ctrl+Espace**                                            |
 
 ## Navigation et affichage
 
-| Action                                       | Raccourci                     |
-| -------------------------------------------- | ----------------------------- |
-| Diapositive précédente (rien de sélectionné) | **Flèche gauche**             |
-| Diapositive suivante (rien de sélectionné)   | **Flèche droite**             |
-| Zoomer / dézoomer sur le canevas             | **Ctrl+molette de la souris** |
+| Action                                                  | Raccourci                     |
+| ------------------------------------------------------- | ----------------------------- |
+| Diapositive précédente (rien de sélectionné)            | **Flèche gauche**             |
+| Diapositive suivante (rien de sélectionné)              | **Flèche droite**             |
+| Entrer dans la diapositive sélectionnée (premier objet) | **Entrée**                    |
+| Parcourir les objets de la diapositive                  | **Tab** / **Maj+Tab**         |
+| Modifier le texte de l'objet sélectionné                | **Entrée**                    |
+| Passer entre la diapositive, les volets et le ruban     | **F6** / **Maj+F6**           |
+| Zoomer / dézoomer sur le canevas                        | **Ctrl+molette de la souris** |
 
 Zoom avant, zoom arrière et ajuster à la fenêtre sont aussi des boutons de la barre d'état.
 

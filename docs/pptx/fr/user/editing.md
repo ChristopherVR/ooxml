@@ -135,7 +135,7 @@ Les marques des graphiques en secteurs, en anneau, en radar et empilés/empilés
 
 ### Modifier les tableaux
 
-Faites un clic droit sur un tableau pour accéder aux commandes de lignes et de colonnes : **Insérer une ligne au-dessus / en dessous**, **Insérer une colonne à gauche / à droite**, **Supprimer la ligne**, **Supprimer la colonne**, **Fusionner les cellules** et **Fractionner la cellule**. Double-cliquez sur une cellule pour modifier son texte.
+Faites un clic droit sur un tableau pour accéder aux commandes de lignes et de colonnes : **Insérer une ligne au-dessus / en dessous**, **Insérer une colonne à gauche / à droite**, **Supprimer la ligne**, **Supprimer la colonne**, **Fusionner les cellules sélectionnées** et **Fractionner la cellule**. Double-cliquez sur une cellule pour modifier son texte.
 
 ![Un tableau sur une diapositive](/docs-shots/table-slide.jpg)
 
@@ -188,7 +188,7 @@ Ouvrez le panneau de notes avec le bouton **Notes** de la barre d'état et saisi
 
 ## Rechercher et remplacer
 
-1. Appuyez sur **Ctrl+F**, ou utilisez **Accueil > Modification > Rechercher** / **Remplacer**.
+1. Appuyez sur **Ctrl+F** (ou **Ctrl+H** pour commencer par Remplacer), ou utilisez **Accueil > Modification > Rechercher** / **Remplacer**.
 2. Saisissez le texte à rechercher. Le compteur **x sur y** indique les occurrences dans toutes les diapositives ; parcourez-les avec les boutons précédent / suivant.
 3. Activez **Respecter la casse** si nécessaire.
 4. Pour modifier du texte, saisissez un remplacement et cliquez sur **Remplacer** ou **Tout remplacer**.
@@ -233,7 +233,7 @@ Utilisez alors **Insertion > Image** pour choisir un fichier image externe.
 
 - Le commutateur **Sauvegarde automatique** de la barre de titre active ou désactive les instantanés périodiques. Lorsqu'il est activé, l'application enregistre une copie de récupération de votre travail dans le stockage IndexedDB du navigateur. La première modification non enregistrée lance un minuteur, et la copie est écrite à son terme (toutes les deux minutes environ par défaut). Tant que rien ne change, rien n'est écrit.
 - La barre d'état indique l'état actuel : **Modifications non enregistrées**, **Enregistrement...**, **Enregistré [heure]** ou **Tout est enregistré**.
-- Si vous fermez l'onglet avec des modifications non enregistrées puis revenez, une bannière intitulée **Modifications non enregistrées récupérées** propose **Restaurer** et **Ignorer**.
+- Si vous fermez l'onglet avec des modifications non enregistrées puis revenez, une invite **Récupérer les modifications non enregistrées ?** propose **Restaurer** et **Abandonner**.
 - **Historique des versions** (dans le menu de débordement **« ... »**) liste l'instantané de récupération stocké avec son heure et sa taille, et permet de le restaurer ou de le supprimer.
 
 ::: warning La sauvegarde automatique n'est pas un enregistrement de fichier

@@ -378,11 +378,11 @@ Este es el patrón que usan las cinco aplicaciones de demostración. Consulte [P
 
 El workspace privado `packages/locales` contiene el código fuente de los diccionarios de referencia que distribuyen los cinco paquetes del visualizador. Compílelo antes de compilar un enlace; cada enlace copia sus artefactos independientes en su propio directorio `dist/i18n`. Ejecute `bun run test:locale-subpaths` tras compilar los cinco enlaces para comprobar los tarballs de npm, las importaciones y las declaraciones reales.
 Cada idioma se organiza en archivos con nombre por área de producto, como `charts.ts`,
-`presenting-and-slide-show.ts` y `text-and-equations.ts`.
+`presenting-and-slide-show.ts` y `masters-and-themes.ts`.
 
 Los hablantes nativos y fluidos pueden ayudar sin revisar un diccionario completo:
 
-1. Elija un archivo de área de producto en `packages/locales/src/fr`, `src/es`, `src/de`, `src/zh-CN`, `src/ja` o `src/ko`.
+1. Elija un archivo de área de producto en `viewers/pptx/packages/locales/src/fr`, `es`, `de`, `zh-CN`, `ja` o `ko`.
 2. Compare cada valor con la clave correspondiente en `src/ui/src/pptx/i18n/translations-en.ts`.
 3. Mejore los valores traducidos dejando sin cambios las claves con puntos y todos los marcadores `{{token}}`.
 4. Prefiera la terminología de la interfaz localizada de Microsoft PowerPoint, especialmente para SmartArt, transiciones de transformación, gráficos y vistas patrón.

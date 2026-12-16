@@ -93,15 +93,19 @@ const data = await handler.load(buffer, {
 });
 ```
 
-| 选项                       | 默认值    | 用途                                                                                                          |
-| -------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
-| `password`                 | -         | 解析前解密加密文件。                                                                                          |
-| `allowExternalImages`      | `false`   | 默认从渲染幻灯片中移除解析到 `http://` 或 `https://` 的关系目标，以降低 SSRF 和隐私风险。设为 `true` 才允许。 |
-| `limits`                   | -         | 宿主对加载工作量的限制（`maxInputBytes`、`maxSlides` 等五项），见[加载限制](#load-limits)。                   |
-| `maxUncompressedBytes`     | `500 MiB` | 总解压预算，超出该值或 65,536 个条目时抛出 `ZipBombError`。                                                   |
-| `eagerDecodeEmbeddedFonts` | `false`   | 加载时解码所有嵌入字体变体并省略解码失败的变体，而非首次访问时解码。                                          |
-| `eagerDecodeImages`        | `false`   | 加载时立即解码嵌入图片，而非延迟解码。                                                                        |
-| `slideIndices`             | -         | 只解析这些幻灯片（从零开始，按演示文稿顺序），见[加载所选幻灯片](#load-selected-slides)。                     |
+| 选项                       | 默认值    | 用途                                                                                                                                                                                             |
+| -------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `password`                 | -         | 解析前解密加密文件。                                                                                                                                                                             |
+| `allowExternalImages`      | `false`   | 默认从渲染幻灯片中移除解析到 `http://` 或 `https://` 的关系目标，以降低 SSRF 和隐私风险。设为 `true` 才允许。                                                                                    |
+| `limits`                   | -         | 宿主对加载工作量的限制（`maxInputBytes`、`maxSlides` 等五项），见[加载限制](#load-limits)。                                                                                                      |
+| `maxUncompressedBytes`     | `500 MiB` | 总解压预算，超出该值或 65,536 个条目时抛出 `ZipBombError`。                                                                                                                                      |
+| `eagerDecodeEmbeddedFonts` | `false`   | 加载时解码所有嵌入字体变体并省略解码失败的变体，而非首次访问时解码。                                                                                                                             |
+| `eagerDecodeImages`        | `false`   | 加载时立即解码嵌入图片，而非延迟解码。                                                                                                                                                           |
+| `slideIndices`             | -         | 只解析这些幻灯片（从零开始，按演示文稿顺序），见[加载所选幻灯片](#load-selected-slides)。                                                                                                        |
+| `recoveryCopy`             | `false`   | 允许恢复快照省略仅存在于原始源文件中的内容。                                                                                                                                                     |
+| `preferDataUrls`           | `false`   | 对解码的包内图片使用可复现的 data URL，而非页面本地的 blob URL。                                                                                                                                 |
+| `onSlideLoaded`            | -         | 每解析一张幻灯片时调用，参数为 `slide`、演示文稿位置 `index`、`total`、`width`、`height` 和 `theme`。解析器前进前等待其返回（可返回 Promise，便于宿主等待绘制）。`load()` 完成前不要编辑或保存。 |
+| `onSlidesParsed`           | -         | 部分加载（`slideIndices`）时调用一次，参数为解析出的 `slides` 和 `embeddedFonts`。持有部分演示文稿的句柄会拒绝 `save()`、`saveEncrypted()` 和 `exportSlides()`。                                 |
 
 ### 加载限制 {#load-limits}
 

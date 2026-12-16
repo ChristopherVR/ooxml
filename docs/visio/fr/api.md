@@ -348,7 +348,7 @@ Le plafond UTF-8 est de 16 Mio ; les appelants peuvent l'abaisser. Des contrôle
 peuvent rejeter un contenu dont la sérialisation finale serait plus petite. Les polices ne sont pas
 intégrées et le texte et la mise en page restent approximatifs. Les dimensions physiques de la page sont
 préservées ; les rastériseurs en aval doivent plafonner leurs dimensions de sortie et la surface en pixels
-avant d'allouer une surface d'image. Cette fonction écrit uniquement du SVG ; Fichier > Exporter dans le visualiseur écrit des pages-images en PNG et PDF. La mise en page d'impression reste non implémentée.
+avant d'allouer une surface d'image. Cette fonction écrit uniquement du SVG ; Fichier > Exporter dans le visualiseur écrit des pages-images en PNG et PDF. Fichier > Imprimer affiche un aperçu de la page courante et imprime cette seule feuille via un cadre masqué ; le découpage d'impression de Visio et les paramètres d'imprimante enregistrés ne sont pas appliqués.
 
 Des tests de pixels secondaires facultatifs sous Linux s'exécutent avec
 `node scripts/test-svg-rasterization.mjs` après le build, en utilisant Python 3 du système,

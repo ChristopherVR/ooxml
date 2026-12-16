@@ -4,17 +4,17 @@
 
 ## 特性与属性
 
-| 属性             | 特性            | 说明                                                                                                                 |
-| ---------------- | --------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `workspaceId`    | `workspace-id`  | 共享房间：1 到 128 个字符，由字母、数字、`-` 和 `_` 组成；其他任何值都回退为 `demo`。                                |
-| `userName`       | `user-name`     | 显示名称。                                                                                                           |
-| `userId`         | `user-id`       | 稳定的 id；默认使用此浏览器中记住的 id。                                                                             |
-| `locale`         | `locale`        | 显示语言：BCP 47 标签，例如 `de` 或 `zh-CN`。未知或为空时使用英语。                                                  |
-| `config`         | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token? }`。该特性接受 JSON。 |
-| `uploadFile`     |                 | 附件的去向；默认为服务器的 `/files` 端点。                                                                           |
-| `openers`        |                 | 按 Office 类型区分的处理程序（`docx`、`xlsx`、`pptx`、`vsdx`）。                                                     |
-| `embeds`         |                 | 按文件类型区分的回调，返回与沙盒兼容的查看器页面 URL；对 PowerPoint 很有用。                                         |
-| `client`（只读） |                 | 该元素背后的核心客户端（状态输入，动作输出）。                                                                       |
+| 属性             | 特性            | 说明                                                                                                                                |
+| ---------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `workspaceId`    | `workspace-id`  | 共享房间：1 到 128 个字符，由字母、数字、`-` 和 `_` 组成；其他任何值都回退为 `demo`。                                               |
+| `userName`       | `user-name`     | 显示名称。                                                                                                                          |
+| `userId`         | `user-id`       | 稳定的 id；默认使用此浏览器中记住的 id。                                                                                            |
+| `locale`         | `locale`        | 显示语言：BCP 47 标签，例如 `de` 或 `zh-CN`。未知或为空时使用英语。                                                                 |
+| `config`         | `server-config` | `{ mode: 'local' \| 'server', syncUrl?, signalingUrl?, iceServers, iceTransportPolicy?, token?, sessionToken? }`。该特性接受 JSON。 |
+| `uploadFile`     |                 | 附件的去向；默认为服务器的 `/files` 端点。                                                                                          |
+| `openers`        |                 | 按 Office 类型区分的处理程序（`docx`、`xlsx`、`pptx`、`vsdx`）。                                                                    |
+| `embeds`         |                 | 按文件类型区分的回调，返回与沙盒兼容的查看器页面 URL；对 PowerPoint 很有用。                                                        |
+| `client`（只读） |                 | 该元素背后的核心客户端（状态输入，动作输出）。                                                                                      |
 
 省略 `config` 时，该元素会提供一个设置对话框（保存在此浏览器中），或以本地模式运行。
 

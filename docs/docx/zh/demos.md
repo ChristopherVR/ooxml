@@ -41,4 +41,4 @@ cd viewers/docx
 bun run demo
 ```
 
-在 `docs/` 目录下运行 `bun run docs:build`，即可与 Pages 工作流一样构建文档以及全部六个演示。
+在 `docs/docx` 或 `viewers/docx` 目录下运行 `bun run docs:build`，即可与 Pages 工作流一样构建文档以及全部六个演示。

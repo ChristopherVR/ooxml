@@ -41,4 +41,4 @@ cd viewers/docx
 bun run demo
 ```
 
-`bun run docs:build` (desde `docs/`) compila la documentación y las seis demos exactamente como lo hace el flujo de trabajo de Pages.
+`bun run docs:build` (desde `docs/docx` o `viewers/docx`) compila la documentación y las seis demos exactamente como lo hace el flujo de trabajo de Pages.
