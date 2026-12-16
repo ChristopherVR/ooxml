@@ -202,13 +202,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       chart's data to a sheet of its own (`ChartDataN`) and leaves the source sheet, its table and
       its formulas byte for byte, so no cell moves and `SUM(B2:B3)` still names the cells it
       summed; the cell writer never writes over or moves a formula cell
-      (`chart/workbook/workbook.test.ts`, `chart/large-range-products.test.ts`). Open: Excel
-      deletes the worksheet row in place (cells below move up, formulas and the table are
-      rewritten, the chart keeps its sheet), where we point the chart at a new sheet; and for a
-      whole-column chart the row's points move up within the chart's columns only, so other cells
-      of the row stay and a formula naming a moved cell (`=B12`) is not rewritten. Matching Excel
-      needs in-place row deletion with an A1 reference shifter shared with
-      `xlsx/formula/shift-formula.ts`.
+      (`chart/workbook/workbook.test.ts`, `chart/large-range-products.test.ts`). Excel deletes the
+      worksheet row in place instead (cells below move up, formulas and the table are rewritten);
+      writing a separate sheet is a deliberate difference (decided 2026-12-17), not a gap to close.
+      Open: for a whole-column chart the row's points move up within the chart's columns only, so
+      other cells of the row stay and a formula naming a moved cell (`=B12`) is not rewritten.
 - [x] **P1** Excel inserts, edits and saves Office Math text boxes, including nested groups,
       with the editor Word uses (`src/ui/src/math/`). Excel 16 reopened and re-saved grouped,
       ungrouped and regrouped equations. See `src/core/xlsx/edit/equations.test.ts` and
