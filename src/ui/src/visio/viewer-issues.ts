@@ -11,8 +11,9 @@ type Box = HTMLElement & { checked: boolean; disabled: boolean };
 
 /**
  * Process > Check Diagram, the Issues window and Ignore This Issue. The rules are the core's
- * generic ones. Ignored issues last for this session only: Visio keeps them in the document's
- * Validation part with its own rule sets, which this viewer does not write.
+ * generic ones, followed by the issues Visio's own rule sets stored in the drawing (listed as
+ * saved; their rule formulas are not evaluated). Issues ignored here last for this session only;
+ * stored issues Visio marked ignored start ignored.
  */
 export class ViewerIssues {
 	readonly host: HTMLElement;
@@ -61,7 +62,7 @@ export class ViewerIssues {
 		const note = doc.createElement('p');
 		note.className = 'issues-note';
 		note.textContent =
-			'Generic checks only. Ignored issues are remembered until the drawing is closed and are not saved in the file.';
+			'Generic checks, then the issues Visio saved in the drawing, as saved: their rules are not run again. Issues you ignore are remembered until the drawing is closed and are not saved in the file.';
 		this.host.append(heading, this.summary, this.list, ignored, note);
 		(root.querySelector('.workspace') ?? root).append(this.host);
 	}
@@ -112,6 +113,8 @@ export class ViewerIssues {
 	#run(): void {
 		const document = this.controller.state.document;
 		this.#issues = document ? checkVisioDiagram(document, { ruleSets: this.#enabled }) : [];
+		// Issues Visio saved as ignored start ignored, like Visio's own Issues window.
+		for (const issue of this.#issues) if (issue.stored?.ignored) this.#ignored.add(issue.id);
 		this.#document = document;
 		this.#renderList();
 	}
@@ -120,7 +123,8 @@ export class ViewerIssues {
 		const document = this.controller.state.document;
 		const index = document?.pages.findIndex((page) => page.id === issue.pageId) ?? -1;
 		if (index >= 0 && index !== this.controller.state.pageIndex) this.controller.setPage(index);
-		this.controller.selectShape({ id: issue.shapeId, name: issue.shapeName });
+		// A page or document issue Visio stored has no shape to select.
+		if (issue.shapeId) this.controller.selectShape({ id: issue.shapeId, name: issue.shapeName });
 		this.#renderList();
 	}
 	wire(): () => void {
@@ -161,8 +165,11 @@ export class ViewerIssues {
 				message.textContent = issue.message;
 				const where = doc.createElement('span');
 				where.className = 'issue-where';
-				const ruleSet = VISIO_DIAGRAM_RULE_SETS.find((set) => set.id === issue.ruleSet)?.name;
-				where.textContent = `${pages.get(issue.pageId) ?? issue.pageId} · ${ruleSet ?? issue.ruleSet}${this.#ignored.has(issue.id) ? ' · Ignored' : ''}`;
+				const ruleSet =
+					issue.stored?.ruleSetName ??
+					VISIO_DIAGRAM_RULE_SETS.find((set) => set.id === issue.ruleSet)?.name;
+				const page = pages.get(issue.pageId) ?? (issue.pageId || 'Document');
+				where.textContent = `${page} · ${ruleSet ?? issue.ruleSet}${issue.stored ? ' · Saved by Visio' : ''}${this.#ignored.has(issue.id) ? ' · Ignored' : ''}`;
 				button.append(message, where);
 				item.append(button);
 				return item;

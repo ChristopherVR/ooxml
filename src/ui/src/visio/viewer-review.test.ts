@@ -156,6 +156,45 @@ it('checks the diagram, selects an issue, ignores it for the session and toggles
 	view.dispose();
 });
 
+it('lists the issues Visio stored in the drawing after the generic checks', async () => {
+	const view = await setup();
+	const document = view.controller.state.document!;
+	document.validation = {
+		ruleSets: [
+			{
+				id: '1',
+				name: 'Flowchart',
+				rules: [
+					{ id: '1', nameU: 'Unglued', description: 'Connector is not glued' },
+					{ id: '2', nameU: 'Title', description: 'Page has no title', target: 1 },
+				],
+			},
+		],
+		issues: [
+			{
+				id: '1',
+				ignored: true,
+				target: { pageId: '1', shapeId: '1' },
+				rule: { ruleSetId: '1', ruleId: '1' },
+			},
+			{ id: '2', target: { pageId: '1' }, rule: { ruleSetId: '1', ruleId: '2' } },
+		],
+	};
+	view.commands.run({ type: 'review', command: 'check-diagram' });
+	expect(view.feedback.at(-1)).toBe('Check Diagram found 1 issue.');
+	const rows = () => [...view.issues.querySelectorAll<HTMLButtonElement>('[data-issue-id]')];
+	expect(rows().map((row) => row.dataset.issueId)).toEqual(['stored:2']);
+	expect(rows()[0]!.textContent).toMatch(/Page has no title.*Flowchart · Saved by Visio/);
+	expect(view.issues.querySelector('.issues-summary')!.textContent).toBe('1 issue, 1 ignored.');
+	// A page issue selects no shape.
+	rows()[0]!.click();
+	expect(view.controller.state.selectedShapes).toEqual([]);
+	view.issues.querySelector<HTMLInputElement>('.issues-ignored input')!.click();
+	expect(rows().map((row) => row.dataset.issueId)).toEqual(['stored:1', 'stored:2']);
+	expect(rows()[0]!.textContent).toMatch(/Connector is not glued.*Saved by Visio · Ignored/);
+	view.dispose();
+});
+
 it('shows shape reports with CSV export and copy', async () => {
 	const view = await setup();
 	const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report');

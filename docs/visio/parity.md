@@ -1970,11 +1970,15 @@ glued to the same shape at both ends, shapes entirely off the page, shapes
 stacked exactly on another shape, and shapes with no text that draw nothing,
 grouped into Connectivity, Placement and Content rule sets that Rules to Check
 turns on and off. The Issues window lists them; choosing one selects the shape.
-Ignore This Issue hides the selected issue for the session only: Visio keeps
-ignored issues in the document's `Validation` element with its own rule sets,
-which this viewer neither evaluates (Import Rules From stays disabled) nor
-writes. The Flowchart, BPMN and other built-in Visio rule sets are not
-reproduced.
+Ignore This Issue hides the selected issue for the session only. The rule sets
+and issues Visio's own Check Diagram saved (`visio/validation.xml`) are read into
+the document model (`document.validation`, with `writeVisioValidation` writing
+the part back byte for byte, `visio/validation.test.ts`), and the Issues window
+lists the saved issues after the generic ones, marked "Saved by Visio" and
+starting ignored where Visio ignored them. Their rule formulas are not
+evaluated, so a saved issue stays listed until Visio checks again, Import Rules
+From stays disabled, and an ignore made here is not written to the part. The
+Flowchart, BPMN and other built-in Visio rule sets are not reproduced.
 
 Process > Create New inserts a page after the current page and links the
 selected shape to it with a page hyperlink; Create from Selection moves the

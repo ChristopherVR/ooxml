@@ -420,6 +420,19 @@ export {
 	type VisioArrowLineLayout,
 } from './filled-arrow';
 export { layoutVisioArrowPath } from './arrow-path';
+export {
+	readVisioValidation,
+	visioValidationFromXml,
+	writeVisioValidation,
+	VISIO_VALIDATION_CONTENT_TYPE,
+	VISIO_VALIDATION_LIMITS,
+	VISIO_VALIDATION_RELATIONSHIP,
+	type VisioValidation,
+	type VisioValidationIssue,
+	type VisioValidationOther,
+	type VisioValidationRule,
+	type VisioValidationRuleSet,
+} from './validation';
 export { VISIO_PICTURE_MAX_BYTES, VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
 export {
 	VISIO_CHART_OBJECT_MAX_BYTES,

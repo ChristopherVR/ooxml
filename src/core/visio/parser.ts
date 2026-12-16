@@ -21,6 +21,7 @@ import {
 	readDocumentLevel,
 } from './document-level';
 import { readVisioAnnotations, readVisioComments, type VisioComment } from './comments';
+import { readVisioValidation, type VisioValidation } from './validation';
 import { metadata } from './metadata';
 import {
 	alternativeTextMetadata,
@@ -460,6 +461,16 @@ export async function parseVsdxWithSheets(
 		if (!(error instanceof VisioPackageError) || error.code === 'LIMIT_RUNTIME') throw error;
 		report('invalid-comments', 'The comments part could not be read; comments are not shown.');
 	}
+	let validation: VisioValidation | undefined;
+	try {
+		if (!only) validation = await readVisioValidation(pkg, documentPart, report);
+	} catch (error) {
+		if (!(error instanceof VisioPackageError) || error.code === 'LIMIT_RUNTIME') throw error;
+		report(
+			'invalid-validation',
+			'The Check Diagram rule sets could not be read; they are kept unchanged and not listed.',
+		);
+	}
 	let dataRecordsets: VisioDataRecordset[] = [];
 	try {
 		if (!only) dataRecordsets = await readDataRecordsets(pkg, documentPart, checkTime);
@@ -503,6 +514,7 @@ export async function parseVsdxWithSheets(
 		...(dataRecordsets.length ? { dataRecordsets } : {}),
 		fontFamilies: [...new Set(resources.fonts.values())],
 		...(comments.length ? { comments } : {}),
+		...(validation ? { validation } : {}),
 		...(signatures ? { signatures } : {}),
 		...(vba ? { vba } : {}),
 	};

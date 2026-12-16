@@ -13,6 +13,7 @@ import type { ChartViewModel } from '../chart/index';
 import type { VisioForeignVector } from './foreign-vector';
 import type { VisioHyperlink, VisioShapeData } from './shape-metadata';
 import type { VisioComment } from './comments';
+import type { VisioValidation } from './validation';
 import type { VisioBevel, VisioContour, VisioExtrusion, VisioRotation3d } from './bevel-3d';
 export type { VisioComment } from './comments';
 import type { VisioDataRecordset } from './data-recordsets';
@@ -617,6 +618,11 @@ export interface VisioDocument {
 	diagnostics: VisioDiagnostic[];
 	/** Review comments (visio/comments.xml) and read-only Visio 2010 annotations. */
 	comments?: VisioComment[];
+	/**
+	 * Visio's Check Diagram rule sets and the issues it last stored (visio/validation.xml). The
+	 * rule formulas are kept as text and never evaluated.
+	 */
+	validation?: VisioValidation;
 	/**
 	 * The verified state of the digital signatures, set when the drawing is signed. An edit removes
 	 * them, as Visio does, because a change invalidates them.

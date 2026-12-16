@@ -1,9 +1,11 @@
 import type { VisioDocument, VisioPage, VisioShape } from '../model';
+import { storedVisioDiagramIssues, type VisioStoredIssueInfo } from './diagram-check-stored';
 import { visioShapePageBox } from './marquee';
 
 /**
  * Process > Check Diagram: generic, provable rules over the parsed drawing. These are this
  * viewer's own rules, not Visio's Flowchart or BPMN rule sets, and they read only saved values.
+ * The issues Visio's own rule sets stored in the drawing are listed after them, as saved.
  */
 export type VisioRuleSetId = 'connectivity' | 'placement' | 'content';
 export type VisioDiagramRuleId =
@@ -42,18 +44,25 @@ const RULE_SET: Record<VisioDiagramRuleId, VisioRuleSetId> = {
 export interface VisioDiagramIssue {
 	/** Stable across checks of the same drawing: rule, page and shape. */
 	id: string;
-	ruleId: VisioDiagramRuleId;
-	ruleSet: VisioRuleSetId;
+	/** `stored` for an issue Visio saved in the drawing. */
+	ruleId: VisioDiagramRuleId | 'stored';
+	ruleSet: VisioRuleSetId | 'stored';
+	/** Empty for a document issue Visio stored. */
 	pageId: string;
+	/** Empty for a page or document issue Visio stored. */
 	shapeId: string;
 	shapeName: string;
 	message: string;
+	/** For an issue Visio saved in the drawing: its rule set, rule and Ignored flag. */
+	stored?: VisioStoredIssueInfo;
 }
 export interface VisioDiagramCheckOptions {
 	/** Rule sets to run; all of them when absent. */
 	ruleSets?: Iterable<VisioRuleSetId>;
 	/** Stop after this many issues (default 5000). */
 	maxIssues?: number;
+	/** List the issues Visio stored in the drawing after this check's own (default true). */
+	storedIssues?: boolean;
 }
 
 const label = (shape: VisioShape) => shape.name || `Shape ${shape.id}`;
@@ -148,5 +157,7 @@ export function checkVisioDiagram(
 			issues.push(issue);
 		}
 	}
+	if (options.storedIssues !== false)
+		issues.push(...storedVisioDiagramIssues(document, limit - issues.length));
 	return issues;
 }

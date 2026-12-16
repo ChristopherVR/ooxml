@@ -69,6 +69,9 @@
 	"VISIO_TEXT_POSITIONS",
 	"VISIO_THEME_COLOR_SLOTS",
 	"VISIO_UNTHEMED_COLORS",
+	"VISIO_VALIDATION_CONTENT_TYPE",
+	"VISIO_VALIDATION_LIMITS",
+	"VISIO_VALIDATION_RELATIONSHIP",
 	"VISIO_VISIBILITY_LIMITS",
 	"VisioForeignVectorError",
 	"VisioFormulaError",
@@ -134,6 +137,7 @@
 	"readVisioEmbeddedObject",
 	"readVisioPageCells",
 	"readVisioStencil",
+	"readVisioValidation",
 	"readVisioVbaProject",
 	"resolveVisioPageVisibility",
 	"resolveVisioThemeColor",
@@ -189,5 +193,7 @@
 	"visioTextExtents",
 	"visioThemeColorFormula",
 	"visioThemeVariantColors",
-	"visioThemeXml"
+	"visioThemeXml",
+	"visioValidationFromXml",
+	"writeVisioValidation"
 ]

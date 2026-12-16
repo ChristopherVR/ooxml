@@ -60,6 +60,7 @@ export * from './ruler-grid';
 export * from './insert';
 export * from './icon-insert';
 export * from './diagram-check';
+export * from './diagram-check-stored';
 export * from './shape-report';
 export * from './subprocess';
 export * from './diagram-parts';
