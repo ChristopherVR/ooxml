@@ -85,6 +85,10 @@
 		{
 			"commit": "6e6cf5c2e2c797c2d15311d69532d76b46d2be7e",
 			"files": ["docs/pptx/guide/limitations.md"]
+		},
+		{
+			"commit": "16a608bb34dd1ce54ccef70f811a1a1cc50f7bb4",
+			"files": ["docs/pptx/guide/installation.md"]
 		}
 	],
 	"$lagIgnoreCommitsComment": "Changes to an English page that its translations do not need (table re-padding, or fixes the translations already had), so they do not make the translations count as older. Like a blame ignore list: full commit hashes, each with the files it applies to."
