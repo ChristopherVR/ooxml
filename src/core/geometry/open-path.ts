@@ -194,3 +194,72 @@ export function openPathData(pieces: readonly OpenPathPiece[]): string {
 		})
 		.join(' ');
 }
+
+interface SourceCommand {
+	text: string;
+	/** Index of the command's first piece (for a bare move-to, of the next piece). */
+	first: number;
+	count: number;
+	move: boolean;
+}
+
+/** The source commands of a path with the pieces each one draws, or undefined when unsure. */
+function sourceCommands(d: string, total: number): SourceCommand[] | undefined {
+	const commands: SourceCommand[] = [];
+	let first = 0;
+	for (const text of d.match(/[MLHVCSQTAZmlhvcsqtaz][^MLHVCSQTAZmlhvcsqtaz]*/g) ?? []) {
+		const move = /^m/i.test(text);
+		// Counting needs no true current point, so a relative command is read from the origin.
+		const segments = parsePath(move ? text : `M 0 0 ${text}`);
+		if (!segments) return undefined;
+		const count = segments.filter((segment) => segment.t !== 'M' && segment.t !== 'Z').length;
+		commands.push({ text: text.trim(), first, count, move });
+		first += count;
+	}
+	return first === total ? commands : undefined;
+}
+
+/**
+ * Path data for the stretch between two locations that copies every source command it keeps
+ * whole (arcs stay arcs) and rewrites only the commands a location cuts. Falls back to
+ * {@link openPathData} when the source cannot be mapped to its pieces.
+ */
+export function openPathTrimmed(
+	d: string,
+	pieces: readonly OpenPathPiece[],
+	start: OpenPathLocation | undefined,
+	end: OpenPathLocation | undefined,
+): string {
+	if (!start && !end) return d;
+	const commands = sourceCommands(d, pieces.length);
+	if (!commands) return openPathData(openPathBetween(pieces, start, end));
+	const s = start?.piece ?? 0,
+		e = end?.piece ?? pieces.length - 1;
+	const out = [`M ${pair(start ? start.point : pieces[0]!.from)}`];
+	for (const command of commands) {
+		const last = command.first + command.count - 1;
+		if (command.count === 0) {
+			if (command.move && command.first > s && command.first <= e) out.push(command.text);
+			continue;
+		}
+		if (last < s || command.first > e) continue;
+		const whole =
+			(command.first > s || (command.first === s && !start && !command.move)) &&
+			(last < e || (last === e && !end));
+		if (whole) {
+			out.push(command.text);
+			continue;
+		}
+		const from = Math.max(command.first, s),
+			to = Math.min(last, e);
+		const sliced = openPathBetween(
+			pieces.slice(from, to + 1),
+			from === s && start ? { ...start, piece: 0 } : undefined,
+			to === e && end ? { ...end, piece: to - from } : undefined,
+		);
+		// The first sliced piece follows the point already written unless a move-to starts it.
+		const moved = command.move && command.first > s;
+		out.push(openPathData(sliced).replace(/^M \S+ \S+ /, moved ? '$&' : ''));
+	}
+	return out.join(' ');
+}

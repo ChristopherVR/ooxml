@@ -1,9 +1,8 @@
 import {
-	openPathBetween,
 	openPathChord,
 	openPathCircleCrossing,
-	openPathData,
 	openPathPieces,
+	openPathTrimmed,
 	type OpenPathLocation,
 	type OpenPathPiece,
 } from '../geometry/open-path';
@@ -69,8 +68,8 @@ export function layoutVisioArrowPath(
 			(startCut.at.piece === endCut.at.piece && startCut.at.t >= endCut.at.t))
 	)
 		return undefined;
-	const body = openPathBetween(pieces, startCut?.at, endCut?.at);
-	let data = openPathData(body);
+	// Commands the cuts do not touch are copied unchanged (a line jump's arc stays an arc).
+	let data = openPathTrimmed(path, pieces, startCut?.at, endCut?.at);
 	if (startCut) {
 		// A short stem from the marker anchor to the cut: the glyph's axis and the line's start.
 		const head = `M ${pair(startCut.anchor)} L ${pair(startCut.at.point)}`;

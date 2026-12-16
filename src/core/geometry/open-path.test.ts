@@ -5,6 +5,7 @@ import {
 	openPathData,
 	openPathPieces,
 	openPathPoint,
+	openPathTrimmed,
 } from './open-path';
 
 describe('open path pieces', () => {
@@ -44,5 +45,26 @@ describe('open path pieces', () => {
 			expect(y).toBeCloseTo(ey, 12);
 		}
 		expect(openPathData([part!])).toMatch(/^M 0\.1\d+ 0\.5\d+ C /);
+	});
+});
+
+describe('openPathTrimmed', () => {
+	it('copies the commands it keeps whole and rewrites only the cut ones', () => {
+		const d = 'M 0 0 L 1 0 A 0.1 0.1 0 0 1 1.2 0 L 3 0 L 3 2';
+		const pieces = openPathPieces(d)!;
+		const end = openPathCircleCrossing(pieces, 'end', 0.5);
+		const start = openPathCircleCrossing(pieces, 'start', 0.25);
+		if (end === 'inside' || start === 'inside') throw new Error('crossing expected');
+		expect(openPathTrimmed(d, pieces, start, end)).toBe(
+			'M 0.25 0 L 1 0 A 0.1 0.1 0 0 1 1.2 0 L 3 0 L 3 1.5',
+		);
+		expect(openPathTrimmed(d, pieces, undefined, undefined)).toBe(d);
+	});
+	it('keeps move-to gaps and cuts inside a curve command', () => {
+		const d = 'M 0 0 L 1 0 M 1.5 0 C 2 0 2.5 0.5 2.5 1';
+		const pieces = openPathPieces(d)!;
+		const end = openPathCircleCrossing(pieces, 'end', 0.3);
+		if (end === 'inside') throw new Error('crossing expected');
+		expect(openPathTrimmed(d, pieces, undefined, end)).toMatch(/^M 0 0 L 1 0 M 1\.5 0 C [^MLCA]+$/);
 	});
 });
