@@ -1,5 +1,6 @@
 import { normalizeLocalName } from '../ast';
 import { compareScalars, toBool } from '../coerce';
+import type { CellError } from '../../model';
 import type { CallContext, LazyArg } from '../context';
 import { broadcastShape, pick } from '../operators';
 import {
@@ -55,6 +56,17 @@ function elementwise(cond: Matrix, branch: (truthy: boolean) => Value, ctx: Call
 	});
 }
 
+/**
+ * The branch IF takes for a dereferenced condition (`true` for the second argument, `false` for
+ * the third), the error it returns instead, or `undefined` for an array condition.
+ */
+export function ifBranch(cond: Value, ctx: CallContext): boolean | CellError | undefined {
+	if (cond instanceof Matrix) return undefined;
+	if (isError(cond)) return cond;
+	if (cond instanceof LambdaValue) return ERR.VALUE;
+	return toBool(ctx.toScalar(cond));
+}
+
 function ifFn(args: LazyArg[], ctx: CallContext): Value {
 	const cond = deref(ctx, (args[0] as LazyArg).get());
 	const branch = (truthy: boolean): Value => {
@@ -62,10 +74,9 @@ function ifFn(args: LazyArg[], ctx: CallContext): Value {
 		if (arg) return arg.get();
 		return truthy;
 	};
-	if (cond instanceof Matrix) return elementwise(cond, branch, ctx);
-	if (isError(cond)) return cond;
-	if (cond instanceof LambdaValue) return ERR.VALUE;
-	return branch(toBool(ctx.toScalar(cond)));
+	const truthy = ifBranch(cond, ctx);
+	if (truthy === undefined) return elementwise(cond as Matrix, branch, ctx);
+	return typeof truthy === 'boolean' ? branch(truthy) : truthy;
 }
 
 function ifError(args: LazyArg[], ctx: CallContext, onlyNa: boolean): Value {

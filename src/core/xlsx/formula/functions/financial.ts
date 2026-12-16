@@ -211,8 +211,9 @@ export const FINANCIAL_FUNCTIONS: FunctionSpec[] = [
 		2,
 		3,
 		(args, ctx) => {
-			const { values, times } = xirrFlows(ctx, args[0] ?? null, args[1] ?? null);
-			return xirrRate(values, times, optNum(args, 2, 0.1));
+			const flows = xirrFlows(ctx, args[0] ?? null, args[1] ?? null);
+			const guess = optNum(args, 2, 0.1);
+			return xirrRate(flows.values, flows.times, guess, flows.leadingZero ? flows : undefined);
 		},
 		['any', 'any', 'value'],
 	),

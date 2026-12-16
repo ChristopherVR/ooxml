@@ -976,8 +976,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** XIRR preserves interior blanks in bounded, single-area ranges and retains the
       observed errors in paired cash-flow and date schedules. Excel 16 controls cover two
       references and mixed reference/array inputs, plus save and reopen.
-- [ ] **P2** XIRR solver behavior still differs for leading zero or blank entries and some starting
-      guesses. Large and multi-area references retain the earlier calculation path.
+- [x] **P2** XIRR returns what Excel 16 returns for a zero or blank first cash flow (the guess
+      halved to below about 5e-9, `#NUM!` for a negative guess or an overflowing first discount),
+      `#VALUE!` for a multi-area (union) reference, and the same rate for large and whole-column
+      references (`functions/xirr.ts`). Evidence: 194 of 228 cases recorded by
+      `record-xlsx-xirr.ps1` (`__fixtures__/excel-xirr.json`, `xirr-excel.test.ts`).
+- [ ] **P2** XIRR's solver still ends differently from Excel's for 34 recorded cases, listed in
+      `xirr-excel.test.ts`: a guess on the other side of zero from the rate (Excel returns
+      `#NUM!`), a schedule with two rates (Excel finds neither), and some guesses far from the
+      rate (each side fails where the other converges). Excel's results look like a bracket grown
+      from the guess and halved, but the rule that grows it was not pinned down.
 
 - [x] **P1** Text compares as Excel's does. The comparison operators, criteria (COUNTIF and the
       other IF and IFS functions), XMATCH, XLOOKUP, UNIQUE, SORT and SWITCH compare
@@ -1018,13 +1026,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Engine limits Excel does not have: a formula's work budget makes MMULT of two
       arrays larger than about 1,400 by 1,400, and MDETERM or MINVERSE larger than about 840 by
       840, `#NUM!` (left: raising them risks freezing the page, and Excel's own limit there was
-      not found). Excel's LAMBDA recursion limit was measured (4,094 levels for a plain recursion,
-      5,459 for a tail call, then `#NUM!`, not 1,000;
-      `__fixtures__/excel-lambda-recursion.json`, `record-xlsx-lambda-recursion.ps1`) and the
-      engine now stops at the same depth deterministically (`MAX_LAMBDA_DEPTH`, 4,095 nested
-      calls: the recording counts the levels reached below the first call, the cap counts
-      the calls including it), but the JavaScript stack ends a recursion first, at about 700 levels (`#NUM!`):
-      reaching Excel's depth needs an evaluator that does not recurse on the JavaScript stack.
+      not found). A tail-call LAMBDA recursion ends at 4,095 nested calls (`MAX_LAMBDA_DEPTH`),
+      where Excel's reaches 5,459 levels (Excel's plain, accumulator and named recursions end at
+      the engine's depth: `__fixtures__/excel-lambda-recursion.json`, `lambda-depth.test.ts`);
+      a recursion through MAP, REDUCE or another function that calls a LAMBDA still nests on
+      the JavaScript stack and can end before that depth (`#NUM!`).
       Only the calculation on open has a time limit: a recalculation after an edit of a workbook
       with many slow formulas (each within its budget) still runs to the end on the page, because
       stopping early would leave the formulas it did not reach with stale values (an interrupted

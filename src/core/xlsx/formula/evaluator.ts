@@ -1,9 +1,10 @@
 // Evaluates a formula syntax tree to a value.
-import type { DefinedName } from '../model';
+import type { CellError, DefinedName } from '../model';
 import { externalNameTarget } from '../links/external-names';
 import { externalLinksOf } from '../links/external-eval';
 import { FormulaError, type FormulaAst, normalizeLocalName } from './ast';
 import { callFunction } from './call';
+import { evaluateOffStack } from './off-stack';
 import type { EvalHost, EvalState, Frame } from './context';
 import { broadcast1, broadcast2, scalarBinary, scalarUnary } from './operators';
 import {
@@ -41,6 +42,11 @@ const LAMBDA_CALL_WORK = 500;
  */
 export const MAX_LAMBDA_DEPTH = 4095;
 let lambdaDepth = 0;
+/**
+ * Nested LAMBDA bodies evaluated by plain recursion; deeper ones run on `evaluateOffStack`'s heap
+ * stack (slower per node, but its depth is not bounded by the JavaScript stack).
+ */
+const STACK_LAMBDA_DEPTH = 128;
 /** Uncached defined-name evaluations one formula may start before it gives up with `#NAME?`. */
 const MAX_NAME_WORK = 100_000;
 /** Names that read the clock, a random source or RTD are not memoized (they differ per reference). */
@@ -69,16 +75,9 @@ export function evaluateNode(node: FormulaAst, frame: Frame): Value {
 			return resolveName(node, frame);
 		case 'structured':
 			return resolveStructured(node.ref, frame);
-		case 'unary': {
-			if (node.op === '+') return evaluateNode(node.operand, frame);
-			const value = evaluateNode(node.operand, frame);
-			if (node.op === '@') return implicitIntersection(value, frame);
-			return broadcast1(operand(value, frame), (x) => scalarUnary('-', x));
-		}
+		case 'unary':
 		case 'percent':
-			return broadcast1(operand(evaluateNode(node.operand, frame), frame), (x) =>
-				scalarUnary('%', x),
-			);
+			return applyUnary(node, evaluateNode(node.operand, frame), frame);
 		case 'binary':
 			return evaluateBinary(node, frame);
 		case 'call':
@@ -114,6 +113,15 @@ export function operand(value: Value, frame: Frame): Scalar | Matrix {
 }
 
 type BinaryNode = Extract<FormulaAst, { type: 'binary' }>;
+type UnaryNode = Extract<FormulaAst, { type: 'unary' | 'percent' }>;
+
+/** Applies a unary or percent operator to its evaluated operand. */
+export function applyUnary(node: UnaryNode, value: Value, frame: Frame): Value {
+	if (node.type === 'percent') return broadcast1(operand(value, frame), (x) => scalarUnary('%', x));
+	if (node.op === '+') return value;
+	if (node.op === '@') return implicitIntersection(value, frame);
+	return broadcast1(operand(value, frame), (x) => scalarUnary('-', x));
+}
 
 /** Evaluates a binary node, walking its left spine so long chains (1+1+...+1) do not recurse. */
 function evaluateBinary(node: BinaryNode, frame: Frame): Value {
@@ -130,15 +138,23 @@ function evaluateBinary(node: BinaryNode, frame: Frame): Value {
 }
 
 function applyBinary(node: BinaryNode, left: Value, frame: Frame): Value {
+	if (skipsRight(node, left)) return left;
+	return finishBinary(node, left, evaluateNode(node.right, frame), frame);
+}
+
+/** Whether a reference operator returns its left operand's error without evaluating the right. */
+export function skipsRight(node: BinaryNode, left: Value): boolean {
+	return (node.op === ':' || node.op === ' ' || node.op === ',') && isError(left);
+}
+
+/** Applies a binary operator to its evaluated operands. */
+export function finishBinary(node: BinaryNode, left: Value, right: Value, frame: Frame): Value {
 	if (node.op === ':' || node.op === ' ' || node.op === ',') {
-		if (isError(left)) return left;
-		const right = evaluateNode(node.right, frame);
 		if (isError(right)) return right;
 		if (node.op === ':') return rangeOperator(left, right);
 		if (node.op === ' ') return intersectOperator(left, right);
 		return unionOperator(left, right);
 	}
-	const right = evaluateNode(node.right, frame);
 	const snap = node === frame.root && (node.op === '+' || node.op === '-');
 	return broadcast2(operand(left, frame), operand(right, frame), (a, b) =>
 		scalarBinary(node.op, a, b, snap),
@@ -231,8 +247,11 @@ function resolveName(node: Extract<FormulaAst, { type: 'name' }>, frame: Frame):
 	return ERR.NAME;
 }
 
-/** Calls a LAMBDA closure with already evaluated arguments. */
-export function invokeLambda(callee: Value, args: Value[], frame: Frame): Value {
+/**
+ * The variables a LAMBDA closure's body sees with already evaluated arguments, or the error the
+ * call returns instead (a non-LAMBDA callee, too many arguments, or a recursion past the limit).
+ */
+export function lambdaScope(callee: Value, args: Value[]): Map<string, Value> | CellError {
 	if (isError(callee)) return callee;
 	if (!(callee instanceof LambdaValue)) return ERR.VALUE;
 	if (args.length > callee.params.length) return ERR.VALUE;
@@ -243,10 +262,26 @@ export function invokeLambda(callee: Value, args: Value[], frame: Frame): Value 
 		// A parameter with no argument (or an empty slot) is "omitted" for ISOMITTED.
 		if (args[i] === undefined || args[i] === null) scope.set(OMITTED_PREFIX + param, true);
 	});
-	if (lambdaDepth >= MAX_LAMBDA_DEPTH) return ERR.NUM;
+	return lambdaDepth >= MAX_LAMBDA_DEPTH ? ERR.NUM : scope;
+}
+
+/** Counts one more nested LAMBDA body being evaluated (`-1` when one finishes). */
+export function countLambda(delta: 1 | -1): void {
+	lambdaDepth += delta;
+}
+
+/** Calls a LAMBDA closure with already evaluated arguments. */
+export function invokeLambda(callee: Value, args: Value[], frame: Frame): Value {
+	const scope = lambdaScope(callee, args);
+	if (!(scope instanceof Map)) return scope;
+	const node = (callee as LambdaValue).body;
+	const inner: Frame = { ...frame, scope, root: undefined };
 	lambdaDepth++;
 	try {
-		return evaluateNode(callee.body, { ...frame, scope, root: undefined });
+		// Past a shallow depth the body runs on an explicit stack, so a recursion reaches the limit.
+		return lambdaDepth > STACK_LAMBDA_DEPTH
+			? evaluateOffStack(node, inner)
+			: evaluateNode(node, inner);
 	} finally {
 		lambdaDepth--;
 	}

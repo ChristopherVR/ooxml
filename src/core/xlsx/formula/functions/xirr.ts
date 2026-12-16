@@ -20,8 +20,7 @@ function length(input: Schedule) {
 	return input.areas.reduce((size, area) => size + rangeSize(area.range), 0);
 }
 
-/** A reference blank occupies a slot with value zero. Keep the linear offset
- * across areas so two sparse columns with different holes never drift apart. */
+/** A reference blank occupies a slot with value zero, at its linear offset in the area. */
 function schedule(ctx: CallContext, input: Schedule, dates: boolean) {
 	const positions: number[] = [];
 	const values: number[] = [];
@@ -70,6 +69,13 @@ export function xirrFlows(ctx: CallContext, cash: Value, days: Value) {
 		if (isError(days)) fail(days);
 		fail(ERR.NUM);
 	}
+	// A union of areas is #VALUE!, even when the two schedules have the same size (Excel 16,
+	// `__fixtures__/excel-xirr.json`).
+	if (
+		(cash instanceof RefValue && cash.areas.length > 1) ||
+		(days instanceof RefValue && days.areas.length > 1)
+	)
+		fail(ERR.VALUE);
 	const size = length(cash);
 	if (!size || !Number.isSafeInteger(size) || size !== length(days)) fail(ERR.NUM);
 	// Excel reads the dates first when both arguments are worksheet references.
@@ -88,13 +94,37 @@ export function xirrFlows(ctx: CallContext, cash: Value, days: Value) {
 		if (day < first) fail(ERR.NUM);
 		times.push(day);
 	}
-	return { values: amounts.values, times };
+	// A zero or blank first cash flow changes how Excel's solver ends (`leadingZeroRate`).
+	return { values: amounts.values, times, origin: first, leadingZero: amounts.positions[0] !== 0 };
+}
+
+/** Below this, the halving of a leading-zero schedule's guess stops (fitted: 4.9e-9 to 5.8e-9). */
+const LEADING_ZERO_END = 5e-9;
+
+/**
+ * What Excel 16 returns for a schedule whose first cash flow is zero or blank, recorded in
+ * `__fixtures__/excel-xirr.json`: not the rate, but the guess (1e-5 for a zero guess) halved until
+ * it is below about 5e-9; `#NUM!` for a negative guess, or when the guess discounted from the first
+ * date overflows. The checks of `xirrRate` still come first.
+ */
+export function leadingZeroRate(times: number[], origin: number, guess: number): number {
+	if (guess < 0) fail(ERR.NUM);
+	for (const time of times)
+		if (!Number.isFinite((1 + guess) ** ((time - origin) / 365))) fail(ERR.NUM);
+	let rate = guess === 0 ? 1e-5 : guess;
+	while (rate >= LEADING_ZERO_END) rate /= 2;
+	return rate;
 }
 
 /** Solve in log(1 + rate), keeping every trial in the discount function's domain.
  * Changing the origin to the first nonzero flow multiplies XNPV by a positive
  * factor. It avoids underflow when a leading blank put the start date years away. */
-export function xirrRate(values: number[], times: number[], guess: number): number {
+export function xirrRate(
+	values: number[],
+	times: number[],
+	guess: number,
+	leading?: { origin: number },
+): number {
 	if (guess <= -1 || !Number.isFinite(guess)) fail(ERR.NUM);
 	let first = Infinity,
 		last = -Infinity,
@@ -106,6 +136,7 @@ export function xirrRate(values: number[], times: number[], guess: number): numb
 	}
 	if (first === last || !scale || !values.some((v) => v < 0) || !values.some((v) => v > 0))
 		fail(ERR.NUM);
+	if (leading) return leadingZeroRate(times, leading.origin, guess);
 	const span = (last - first) / 365;
 	const minimum = Math.log(Number.EPSILON / 2);
 	const maximum = Math.log(Number.MAX_VALUE);

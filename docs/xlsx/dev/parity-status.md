@@ -85,8 +85,10 @@ Excel options, interactions or visual details in that area are implemented.
   NETWORKDAYS(.INTL), YEARFRAC and WEEKNUM give `#VALUE!` for a multi-cell reference and lift
   over computed arrays only, as recorded (`__fixtures__/excel-date-spill-results.json`). A
   LAMBDA recursion ends at Excel's measured depth (4,095 nested calls,
-  `__fixtures__/excel-lambda-recursion.json`) or at the JavaScript stack (about 700 levels) if
-  that comes first; the order of the letterlike symbols, scripts not recorded, a mixed
+  `__fixtures__/excel-lambda-recursion.json`, `lambda-depth.test.ts`): past 128 levels a LAMBDA
+  body is evaluated on a heap stack (`formula/off-stack.ts`), so the JavaScript stack no longer
+  ends it first (a recursion that passes through MAP, REDUCE or another function calling a
+  LAMBDA still nests on the JavaScript stack); the order of the letterlike symbols, scripts not recorded, a mixed
   reference-and-array argument, and a date function entered as a legacy Ctrl+Shift+Enter array
   formula (`t="array"`, not recorded) are not matched (see the checklist, section Calculation).
 - Regular expressions: `REGEXEXTRACT` implements return modes 0 (first match), 1 (all matches,

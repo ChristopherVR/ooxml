@@ -1,4 +1,5 @@
 // Function calls: argument evaluation, dynamic-array lifting and the context implementations see.
+import type { CellError } from '../model';
 import { FormulaError, type FormulaAst, normalizeLocalName } from './ast';
 import type { CallContext, Frame, LazyArg } from './context';
 import { currentDate1904 } from './date-serial';
@@ -21,7 +22,8 @@ import {
 	type Value,
 } from './values';
 
-const guard = (fn: () => Value): Value => {
+/** Runs `fn`, returning the error a thrown `ErrorSignal` carries. */
+export const guard = (fn: () => Value): Value => {
 	try {
 		return fn();
 	} catch (e) {
@@ -62,8 +64,37 @@ function aggregateKey(spec: FunctionSpec, args: readonly Value[]): string | unde
 	return key;
 }
 
+type CallNode = Extract<FormulaAst, { type: 'call' }>;
+
+/**
+ * What a call node calls: a LAMBDA (a local variable or a defined name), a built-in function whose
+ * argument count fits, or the error the call returns. `callFunction` repeats these rules inline.
+ */
+export function resolveCall(node: CallNode, frame: Frame): LambdaValue | FunctionSpec | CellError {
+	const local = frame.scope?.get(normalizeLocalName(node.rawName));
+	if (local instanceof LambdaValue) return local;
+	const spec = getFunction(node.name);
+	if (!spec || (spec.provider && !frame.host.providers?.[spec.provider])) {
+		const named = evaluateDefinedName(node.rawName, frame.sheet, false, frame);
+		return named instanceof LambdaValue ? named : ERR.NAME;
+	}
+	if (node.args.length < spec.minArgs || node.args.length > spec.maxArgs) return ERR.VALUE;
+	if (
+		spec.missingRequiredError &&
+		node.args.slice(0, spec.minArgs).some((arg) => arg.type === 'missing')
+	)
+		return err(spec.missingRequiredError);
+	return spec;
+}
+
+/** The frame argument `index` of an eagerly evaluated function is evaluated in. */
+export function argumentFrame(spec: FunctionSpec, index: number, frame: Frame): Frame {
+	return frame.legacy && paramKind(spec, index) === 'any' ? { ...frame, legacy: false } : frame;
+}
+
 /** Evaluates a function call node. */
-export function callFunction(node: Extract<FormulaAst, { type: 'call' }>, frame: Frame): Value {
+export function callFunction(node: CallNode, frame: Frame): Value {
+	// The rules of `resolveCall`, inline on this hot path.
 	const local = frame.scope?.get(normalizeLocalName(node.rawName));
 	if (local instanceof LambdaValue) {
 		return invokeLambda(
@@ -90,19 +121,22 @@ export function callFunction(node: Extract<FormulaAst, { type: 'call' }>, frame:
 		node.args.slice(0, spec.minArgs).some((arg) => arg.type === 'missing')
 	)
 		return err(spec.missingRequiredError);
-	const ctx = createContext(frame, node.args);
 	if (spec.lazy) {
 		const lazy = spec.lazy;
+		const ctx = createContext(frame, node.args);
 		const args: LazyArg[] = node.args.map((arg) => ({
 			node: arg,
 			get: () => evaluateNode(arg, frame),
 		}));
 		return guard(() => lazy(args, ctx));
 	}
-	const arrayFrame = frame.legacy ? { ...frame, legacy: false } : frame;
-	const args = node.args.map((arg, i) =>
-		evaluateNode(arg, paramKind(spec, i) === 'any' ? arrayFrame : frame),
-	);
+	const args = node.args.map((arg, i) => evaluateNode(arg, argumentFrame(spec, i, frame)));
+	return finishCall(spec, node, args, frame);
+}
+
+/** Calls an eagerly evaluated function with its evaluated arguments. */
+export function finishCall(spec: FunctionSpec, node: CallNode, args: Value[], frame: Frame): Value {
+	const ctx = createContext(frame, node.args);
 	for (let i = 0; i < args.length; i++) {
 		const fallback = spec.missingDefaults?.[i];
 		if (node.args[i]?.type === 'missing' && fallback !== undefined)
@@ -177,8 +211,15 @@ function toElement(value: Value, ctx: CallContext): Scalar {
 	return value;
 }
 
-/** Builds the context passed to function implementations. */
-export function createContext(frame: Frame, args: readonly FormulaAst[]): CallContext {
+/**
+ * Builds the context passed to function implementations; `evaluate` replaces how the nodes it
+ * evaluates in its own frame (`evaluate`, not `callLambda`) are evaluated.
+ */
+export function createContext(
+	frame: Frame,
+	args: readonly FormulaAst[],
+	evaluate: (node: FormulaAst, frame: Frame) => Value = evaluateNode,
+): CallContext {
 	const host = frame.host;
 	return {
 		frame,
@@ -206,10 +247,7 @@ export function createContext(frame: Frame, args: readonly FormulaAst[]): CallCo
 		},
 		readCell: (sheet, row, col) => host.readCell(sheet, row, col),
 		evaluate: (node, scope?: Scope) =>
-			evaluateNode(
-				node,
-				scope ? { ...frame, scope, root: undefined } : { ...frame, root: undefined },
-			),
+			evaluate(node, scope ? { ...frame, scope, root: undefined } : { ...frame, root: undefined }),
 		callLambda: (fn, args) => invokeLambda(fn, args, frame),
 		parseReference(text) {
 			let ast: FormulaAst;
