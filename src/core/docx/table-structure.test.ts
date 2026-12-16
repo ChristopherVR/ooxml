@@ -97,6 +97,20 @@ const edits: Record<string, Edit> = {
 	'col-right-through-hmerge': (t) => insertColumn(t, 0, 'right', newId),
 	'col-right-from-hmerge': (t) => insertColumn(t, 0, 'right', newId),
 	'col-right-vmerge': (t) => insertColumn(t, 0, 'right', newId),
+	// Left of, or through, a merged cell: the new cell takes the merged cell's width.
+	'col-left-through-hmerge': (t) => insertColumn(t, 1, 'left', newId),
+	'col-left-from-hmerge': (t) => insertColumn(t, 0, 'left', newId),
+	'col-left-through-hmerge-unequal': (t) => insertColumn(t, 1, 'left', newId),
+	'col-left-of-hmerge-start': (t) => insertColumn(t, 1, 'left', newId),
+	'col-left-of-hmerge-start-unequal': (t) => insertColumn(t, 1, 'left', newId),
+	'col-left-through-hmerge-vmerge-right': (t) => insertColumn(t, 1, 'left', newId),
+	'col-left-through-hmerge-4cols': (t) => insertColumn(t, 2, 'left', newId),
+	'col-left-from-hmerge-unequal': (t) => insertColumn(t, 0, 'left', newId),
+	'col-left-two-merged-rows': (t) => insertColumn(t, 1, 'left', newId),
+	'col-left-of-vmerge': (t) => insertColumn(t, 1, 'left', newId),
+	'col-left-of-span-3rows': (t) => insertColumn(t, 2, 'left', newId),
+	'col-left-through-hmerge-vmerge-3rows': (t) => insertColumn(t, 1, 'left', newId),
+	'col-left-through-hmerge-vmerge-below': (t) => insertColumn(t, 1, 'left', newId),
 	'col-delete-plain': (t) => deleteColumns(t, 1, 1),
 	'col-delete-vmerge': (t) => deleteColumns(t, 1, 1),
 	'col-delete-through-hmerge': (t) => deleteColumns(t, 1, 1),
@@ -112,13 +126,8 @@ const edits: Record<string, Edit> = {
 	'split-hmerge': (t) => splitCell(t, 0, 0, 1, 2, newId),
 	'split-vmerge': (t) => splitCell(t, 0, 0, 3, 1, newId),
 };
-/**
- * Word's result for these is not one the engine makes (a new column left of a merged cell that
- * Word widens to the merged cell and ends the other rows short, a re-gridded split) or an error.
- */
+/** Word's result for these is not one the engine makes (a re-gridded split) or an error. */
 const refused: Record<string, Edit> = {
-	'col-left-through-hmerge': (t) => insertColumn(t, 1, 'left', newId),
-	'col-left-from-hmerge': (t) => insertColumn(t, 0, 'left', newId),
 	'split-hmerge-3': (t) => splitCell(t, 0, 0, 1, 3, newId),
 	'split-vmerge-2rows': (t) => splitCell(t, 0, 0, 2, 1, newId),
 };

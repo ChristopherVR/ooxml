@@ -106,6 +106,22 @@ describe('table commands on merged tables', () => {
 		expect(xml).toContain('<w:noWrap/>');
 	});
 
+	it('inserts a column left of the merged cell as Word does, ending the other rows short', async () => {
+		const ctx = await setup(MERGED, 'D');
+		expect(canExecuteTableCommand(ctx.view, 'columnBefore')).toBe(true);
+		expect(executeTableCommand(ctx.view, 'columnBefore')).toBe(true);
+		const { saved, xml } = await roundTrip(ctx);
+		// The new cell in A's row is as wide as A; B no longer lines up with the cell it continued.
+		expect(layout(saved)).toEqual([
+			[':2', 'A:2', 'B'],
+			['', 'C', 'D', ''],
+		]);
+		expect(saved.grid).toEqual([2000, 2000, 2000, 2000, 2000]);
+		expect(saved.rows[0]?.[0]?.widthTwips).toBe(4000);
+		expect(saved.rowProperties?.[1]?.gridAfter).toBe(1);
+		expect(xml).toContain('<w:wAfter w:w="2000" w:type="dxa"/>');
+	});
+
 	it('does not extend a vertical merge when a row is added below its last row', async () => {
 		const ctx = await setup(MERGED, 'C');
 		expect(executeTableCommand(ctx.view, 'rowAfter')).toBe(true);

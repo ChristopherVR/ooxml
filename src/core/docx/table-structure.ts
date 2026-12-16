@@ -14,9 +14,10 @@ import {
 	storeRowProperties,
 	type IdFactory,
 } from './table-structure-cells';
-import { continuationsOf, tableGrid, type GridCell } from './table-grid';
+import { continuationsOf, spanOf, tableGrid, type GridCell, type TableGrid } from './table-grid';
+import { edgesOf, regridFromEdges, type PlacedCell } from './table-regrid';
 import { hasRowGaps, settleRowGaps, widenRowGap } from './table-structure-gaps';
-import type { Twips } from './units';
+import { twips, type Twips } from './units';
 
 /** Removes a vertical merge that no longer spans two rows. */
 export function normalizeMerges(table: Table): void {
@@ -113,9 +114,9 @@ function newColumnCell(
  * Inserts a column to the left or right of grid column `col`, as Word does: every row gets a new
  * one-column cell beside the cell that holds `col`, and the new grid column takes `col`'s width
  * (the table grows; no other width changes). Beside a merged cell that reaches past `col`, a row
- * gets its new cell after the merged cell, so the new column is not straight there. Word's result
- * for a column inserted to the left of, or through, a merged cell is not a plain grid (it adds
- * `gridAfter` rows), so that edit, and any edit that would leave a vertical merge unaligned, is refused.
+ * gets its new cell after the merged cell, so the new column is not straight there. A column
+ * inserted to the left of, or through, a merged cell follows `insertColumnBeforeMerged`. An edit
+ * that would leave a vertical merge unaligned is refused.
  */
 export function insertColumn(
 	table: Table,
@@ -125,6 +126,11 @@ export function insertColumn(
 ): Table | undefined {
 	const grid = tableGrid(table);
 	if (!grid || col < 0 || col >= grid.columns) return undefined;
+	if (where === 'left') {
+		const anchors = grid.rows.map((_, r) => grid.cellAt(r, col));
+		if (anchors.some((anchor) => anchor && (anchor.col !== col || anchor.span > 1)))
+			return insertColumnBeforeMerged(table, grid, col, newId);
+	}
 	const next = copyTable(table);
 	const width = widthOf(table, col);
 	const gaps = hasRowGaps(table);
@@ -137,7 +143,6 @@ export function insertColumn(
 			widenRowGap(next, r, col);
 			continue;
 		}
-		if (where === 'left' && (anchor.col !== col || anchor.span > 1)) return undefined;
 		const at = anchor.index + (where === 'right' ? 1 : 0);
 		target.splice(at, 0, newColumnCell(newId, grid.rows[r] ?? [], at, anchor.cell, width));
 	}
@@ -145,6 +150,84 @@ export function insertColumn(
 		next.grid.splice(col + (where === 'right' ? 1 : 0), 0, width);
 	if (gaps && !settleRowGaps(next)) return undefined;
 	return tableGrid(next) ? next : undefined;
+}
+
+/**
+ * A column inserted to the left of grid column `col` where a merged cell covers it, as Word 16
+ * makes it (checked through COM, `word-table-structure.json`): the column starts where the
+ * leftmost cell holding `col` starts; each row gets one new cell before its first cell that starts
+ * there or later, as wide as that cell (as wide as the merged cell in its row), and the grid is
+ * rebuilt from the cell edges, so the rows that grew less end short (`gridAfter`, `wAfter`). A
+ * vertical merge whose cells no longer line up comes apart. Refused when a row leaves `col` empty
+ * or has no cell to put the new one before.
+ */
+function insertColumnBeforeMerged(
+	table: Table,
+	grid: TableGrid,
+	col: number,
+	newId: IdFactory,
+): Table | undefined {
+	const widths = table.grid?.map(Number);
+	if (!widths?.length) return undefined;
+	const edges = edgesOf(widths);
+	let start = col;
+	for (let r = 0; r < grid.rows.length; r++) {
+		const anchor = grid.cellAt(r, col);
+		if (!anchor) return undefined;
+		start = Math.min(start, anchor.col);
+	}
+	const next = copyTable(table);
+	const placed: PlacedCell[][] = [];
+	for (let r = 0; r < grid.rows.length; r++) {
+		const cells = grid.rows[r] ?? [];
+		const at = cells.findIndex((entry) => entry.col >= start);
+		const following = cells[at];
+		const target = next.rows[r];
+		if (!following || !target) return undefined;
+		const left = edges[following.col] ?? 0;
+		const width = (edges[following.col + following.span] ?? left) - left;
+		target.splice(at, 0, newColumnCell(newId, cells, at, following.cell, twips(width)));
+		const row: PlacedCell[] = cells.map((entry, index) => {
+			const shift = index >= at ? width : 0;
+			return {
+				index: index + (index >= at ? 1 : 0),
+				left: (edges[entry.col] ?? 0) + shift,
+				right: (edges[entry.col + entry.span] ?? 0) + shift,
+			};
+		});
+		row.splice(at, 0, { index: at, left, right: left + width });
+		placed.push(row);
+	}
+	if (!regridFromEdges(next, placed)) return undefined;
+	separateMisalignedMerges(next);
+	return tableGrid(next) ? next : undefined;
+}
+
+/**
+ * Takes apart the vertical merges a re-grid moved off the cell they continue: such a continuation
+ * starts a merge of its own (which ends at once unless the cells below still line up with it).
+ */
+function separateMisalignedMerges(table: Table): void {
+	const places = table.rows.map((cells, r) => {
+		let col = table.rowProperties?.[r]?.gridBefore ?? 0;
+		return cells.map((cell) => {
+			const place = { col, span: spanOf(cell) };
+			col += place.span;
+			return place;
+		});
+	});
+	table.rows.forEach((cells, r) =>
+		cells.forEach((cell, index) => {
+			if (cell.verticalMerge !== 'continue') return;
+			const own = places[r]?.[index];
+			const above = places[r - 1]?.findIndex(
+				(place) => place.col === own?.col && place.span === own?.span,
+			);
+			if (above === undefined || above < 0 || !table.rows[r - 1]?.[above]?.verticalMerge)
+				cell.verticalMerge = 'restart';
+		}),
+	);
+	normalizeMerges(table);
 }
 
 /**

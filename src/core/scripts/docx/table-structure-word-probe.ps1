@@ -110,6 +110,19 @@ try {
 	$results += Run-Scenario 'col-right-from-hmerge' 'insert column right with the merged cell r1c1-c2 selected' 3 3 $hm { param($d, $s) (Cell $d 1 1).Select(); $s.InsertColumnsRight() }
 	$results += Run-Scenario 'col-left-from-hmerge' 'insert column left with the merged cell r1c1-c2 selected' 3 3 $hm { param($d, $s) (Cell $d 1 1).Select(); $s.InsertColumns() }
 	$results += Run-Scenario 'col-right-vmerge' 'insert column right of c1 (merge r1-r3 col 1)' 3 3 $vm { param($d, $s) (Cell $d 1 1).Select(); $s.InsertColumnsRight() }
+	# Columns inserted left of, or through, a merged cell (widths 2000/3000/4000 where named unequal).
+	$uneq = { param($t) $t.Columns(1).Width = 100; $t.Columns(2).Width = 150; $t.Columns(3).Width = 200 }
+	$results += Run-Scenario 'col-left-through-hmerge-unequal' 'widths 2000/3000/4000, r1c1-c2 merged, insert left from r2c2' 3 3 { param($d, $t) & $uneq $t; $t.Cell(1, 1).Merge($t.Cell(1, 2)) } { param($d, $s) (Cell $d 2 2).Select(); $s.InsertColumns() }
+	$results += Run-Scenario 'col-left-of-hmerge-start' 'r1c2-c3 merged, insert left from r2c2' 3 3 { param($d, $t) $t.Cell(1, 2).Merge($t.Cell(1, 3)) } { param($d, $s) (Cell $d 2 2).Select(); $s.InsertColumns() }
+	$results += Run-Scenario 'col-left-of-hmerge-start-unequal' 'widths 2000/3000/4000, r1c2-c3 merged, insert left from r2c2' 3 3 { param($d, $t) & $uneq $t; $t.Cell(1, 2).Merge($t.Cell(1, 3)) } { param($d, $s) (Cell $d 2 2).Select(); $s.InsertColumns() }
+	$results += Run-Scenario 'col-left-through-hmerge-vmerge-right' 'r1c1-c2 merged, r1c3-r2c3 vmerged, insert left from r3c2' 3 3 { param($d, $t) $t.Cell(1, 1).Merge($t.Cell(1, 2)); $t.Cell(1, 2).Merge($t.Cell(2, 3)) } { param($d, $s) (Cell $d 3 2).Select(); $s.InsertColumns() }
+	$results += Run-Scenario 'col-left-through-hmerge-4cols' '4 cols, r1c2-c3 merged, insert left from r2c3' 3 4 { param($d, $t) $t.Cell(1, 2).Merge($t.Cell(1, 3)) } { param($d, $s) (Cell $d 2 3).Select(); $s.InsertColumns() }
+	$results += Run-Scenario 'col-left-from-hmerge-unequal' 'widths 2000/3000/4000, r1c1-c2 merged and selected, insert left' 3 3 { param($d, $t) & $uneq $t; $t.Cell(1, 1).Merge($t.Cell(1, 2)) } { param($d, $s) (Cell $d 1 1).Select(); $s.InsertColumns() }
+	$results += Run-Scenario 'col-left-two-merged-rows' 'r1c1-c2 and r2c2-c3 merged, insert left from r3c2' 3 3 { param($d, $t) $t.Cell(1, 1).Merge($t.Cell(1, 2)); $t.Cell(2, 2).Merge($t.Cell(2, 3)) } { param($d, $s) (Cell $d 3 2).Select(); $s.InsertColumns() }
+	$results += Run-Scenario 'col-left-of-vmerge' 'r1-r3 c2 vmerged, insert left from r1c2' 3 3 { param($d, $t) $t.Cell(1, 2).Merge($t.Cell(3, 2)) } { param($d, $s) (Cell $d 1 2).Select(); $s.InsertColumns() }
+	$results += Run-Scenario 'col-left-of-span-3rows' '4 cols, r1c2-c3 merged, r3c1-c2 merged, insert left from r2c3' 3 4 { param($d, $t) $t.Cell(1, 2).Merge($t.Cell(1, 3)); $t.Cell(3, 1).Merge($t.Cell(3, 2)) } { param($d, $s) (Cell $d 2 3).Select(); $s.InsertColumns() }
+	$results += Run-Scenario 'col-left-through-hmerge-vmerge-3rows' 'r1c1-c2 merged, r1c3-r3c3 vmerged, insert left from r2c2' 3 3 { param($d, $t) $t.Cell(1, 1).Merge($t.Cell(1, 2)); $t.Cell(1, 2).Merge($t.Cell(3, 3)) } { param($d, $s) (Cell $d 2 2).Select(); $s.InsertColumns() }
+	$results += Run-Scenario 'col-left-through-hmerge-vmerge-below' '4 rows, r1c1-c2 merged, r2c3-r4c3 vmerged, insert left from r3c2' 4 3 { param($d, $t) $t.Cell(1, 1).Merge($t.Cell(1, 2)); $t.Cell(2, 3).Merge($t.Cell(4, 3)) } { param($d, $s) (Cell $d 3 2).Select(); $s.InsertColumns() }
 	$results += Run-Scenario 'col-delete-plain' 'delete c2' 3 3 $null { param($d, $s) (Cell $d 1 2).Select(); $s.Columns.Delete() }
 	$results += Run-Scenario 'col-delete-through-hmerge' 'delete c2 from r2 (r1c1-c2 merged)' 3 3 $hm { param($d, $s) (Cell $d 2 2).Select(); $s.Columns.Delete() }
 	$results += Run-Scenario 'col-delete-vmerge' 'delete c1 (merge r1-r3 col 1)' 3 3 $vm { param($d, $s) (Cell $d 1 2).Select(); $s.Columns.Delete() }

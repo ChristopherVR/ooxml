@@ -17,8 +17,14 @@ const body =
 	'<w:p><w:r><w:t>Before</w:t></w:r></w:p><w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="3120"/><w:gridCol w:w="3120"/><w:gridCol w:w="3120"/></w:tblGrid>' +
 	`${row(1)}${row(2)}${row(3)}</w:tbl><w:p/>`;
 
-async function mount(): Promise<DocxEditorElement> {
-	const model: DocumentModel = (await loadDocx(await docx(body))).model;
+/** The same table with R1C1 merged across the first two columns. */
+const mergedBody = body.replace(
+	`${cell('R1C1')}${cell('R1C2')}`,
+	'<w:tc><w:tcPr><w:tcW w:w="6240" w:type="dxa"/><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>R1C1</w:t></w:r></w:p></w:tc>',
+);
+
+async function mount(xml = body): Promise<DocxEditorElement> {
+	const model: DocumentModel = (await loadDocx(await docx(xml))).model;
 	model.trackChanges = true;
 	const editor = document.createElement('docx-editor') as DocxEditorElement;
 	editor.documentModel = model;
@@ -149,5 +155,16 @@ describe('tracked table rows, as Word 16 records them', () => {
 		executeTableCommand(viewOf(editor), 'deleteColumn');
 		expect(texts(editor)[0]).toHaveLength(3);
 		expect(listRevisions(editor.documentModel!)).toEqual([]);
+	});
+
+	it('records a column inserted through a merged cell as Formatted Table too', async () => {
+		const editor = await mount(mergedBody);
+		caretIn(editor, 'R2C2');
+		expect(executeTableCommand(viewOf(editor), 'columnBefore')).toBe(true);
+		expect(texts(editor).map((cells) => cells.length)).toEqual([3, 4, 4]);
+		expect(table(editor).rowProperties?.[1]?.gridAfter).toBe(1);
+		expect(listRevisions(editor.documentModel!).map((entry) => entry.kind)).toEqual([
+			'tableChange',
+		]);
 	});
 });

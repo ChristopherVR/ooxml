@@ -6,9 +6,9 @@
 // rows [4000 span 2][2000] and [2000][2000][2000] become [3000][3000] and [2000][2000][2000] on
 // the grid 2000, 1000, 1000, 2000.
 import type { Table } from './model';
-import { tableGrid, type GridCell } from './table-grid';
-import { copyTable, paddedRowProperties, storeRowProperties } from './table-structure-cells';
-import { settleRowGaps } from './table-structure-gaps';
+import { tableGrid } from './table-grid';
+import { edgesOf, regridFromEdges } from './table-regrid';
+import { copyTable } from './table-structure-cells';
 import { twips } from './units';
 
 export interface DistributeRange {
@@ -16,13 +16,6 @@ export interface DistributeRange {
 	lastRow: number;
 	firstCol: number;
 	lastCol: number;
-}
-
-/** The edges of grid columns, from 0 to the table width. */
-function edgesOf(grid: readonly number[]): number[] {
-	const edges = [0];
-	for (const width of grid) edges.push((edges.at(-1) ?? 0) + width);
-	return edges;
 }
 
 /**
@@ -59,36 +52,22 @@ export function distributeRowCells(table: Table, range: DistributeRange): Table 
 		});
 		return spans;
 	});
-	const cuts = [...new Set([...edges, ...placed.flat().flatMap((item) => [item.left, item.right])])]
-		.filter((edge) => edge >= 0)
-		.sort((a, b) => a - b);
-	const column = new Map(cuts.map((edge, index) => [edge, index]));
 	const next = copyTable(table);
-	next.grid = cuts.slice(1).map((edge, index) => twips(edge - (cuts[index] ?? 0)));
-	const properties = paddedRowProperties(next);
-	const at = new Map<GridCell['cell'], { col: number; end: number }>();
-	placed.forEach((items, row) => {
-		const cells = next.rows[row] ?? [];
-		items.forEach(({ entry, left, right }) => {
-			const cell = cells[entry.index];
-			const col = column.get(left) ?? 0;
-			const end = column.get(right) ?? col + 1;
-			if (!cell) return;
-			at.set(cell, { col, end });
-			if (end - col > 1) cell.gridSpan = end - col;
-			else delete cell.gridSpan;
+	for (const items of placed)
+		for (const { entry, left, right } of items) {
+			const cell = next.rows[entry.row]?.[entry.index];
+			if (!cell) continue;
 			cell.widthTwips = twips(right - left);
 			delete cell.widthPercent;
-		});
-		const entry = properties[row];
-		const before = column.get(items[0]?.left ?? 0) ?? 0;
-		if (!entry) return;
-		if (before) entry.gridBefore = before;
-		else delete entry.gridBefore;
-	});
-	storeRowProperties(next, properties);
-	// The columns each row leaves empty after its cells, with their widths.
-	if (!settleRowGaps(next)) return undefined;
+		}
+	const at = regridFromEdges(
+		next,
+		placed.map((items) =>
+			items.map(({ entry, left, right }) => ({ index: entry.index, left, right })),
+		),
+		edges,
+	);
+	if (!at) return undefined;
 	// A continuation must cover the columns of the cell it continues.
 	for (let row = 1; row < next.rows.length; row++)
 		for (const cell of next.rows[row] ?? []) {
@@ -97,7 +76,7 @@ export function distributeRowCells(table: Table, range: DistributeRange): Table 
 			const above = next.rows[row - 1]?.find((other) => at.get(other)?.col === own?.col);
 			if (!own || !above || at.get(above)?.end !== own.end) return undefined;
 		}
-	next.widthTwips = twips(cuts.at(-1) ?? 0);
+	next.widthTwips = twips(edgesOf(next.grid?.map(Number) ?? []).at(-1) ?? 0);
 	delete next.widthPercent;
 	next.layout = 'fixed';
 	return tableGrid(next, { allowTrailingGaps: true }) ? next : undefined;

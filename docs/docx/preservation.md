@@ -93,6 +93,11 @@ column, delete row, delete column, merge and split were recorded from Word 16 on
   column inside a row's empty columns widens them. Delete Cells and Insert Cells with Shift cells
   left or right, and deleting a column that only partly covers a merged cell (the whole merged cell
   goes, as in Word 16), leave rows short with `gridAfter` and `wAfter` as Word writes them.
+- A column inserted to the left of, or through, a merged cell starts where the merged cell starts,
+  as in Word 16: each row gets one new cell as wide as the cell it goes before (as wide as the
+  merged cell in its row), the grid is rebuilt from the cell edges and the rows that grew less end
+  short (`gridAfter`, `wAfter`). A vertical merge whose cells no longer line up comes apart, its
+  next cell starting a merge of its own.
 - Distribute Columns on a table with merged cells evens the cells of each row, as Word does, and
   rebuilds the grid from the new cell edges.
 - Legacy horizontal merges (`hMerge`) are read as the one cell Word shows; an edited table writes
@@ -107,7 +112,6 @@ below). Each refusal is a table Word itself turns into something a plain grid ca
 
 | Edit                                                                                                                                                          | Why                                                                                                                                                                                                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Insert a column to the left of, or through, a merged cell (a cell spanning several columns)                                                                   | Word adds `gridAfter` rows and a new cell as wide as the merged cell.                                                                                                                                                                                       |
 | Split a cell spanning several columns into a different number of columns, or into more columns than it spans when it spans more than one                      | Word re-grids the table. Splitting into the cell's own columns, and splitting a one-column cell, work.                                                                                                                                                      |
 | Split a vertical merge into a row count other than its height                                                                                                 | Word accepts only divisors of the height; only the full unmerge is implemented.                                                                                                                                                                             |
 | Merge a range with a cell that sticks out of it, or cells holding nested tables                                                                               | The result would lose content or the merge's shape.                                                                                                                                                                                                         |

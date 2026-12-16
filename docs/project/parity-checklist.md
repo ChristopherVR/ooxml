@@ -3168,12 +3168,22 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Columns on a table with column spans evens the cells of each row and re-grids, as Word does
       (`docx/table-structure-gaps.test.ts`, `docx/table-hmerge.test.ts`,
       `src/ui/src/docx/table-gaps-commands.test.ts`, 2026-12-06).
-- [ ] **P2** Word tables: inserting a column left of, or through, a merged cell is refused (Word
-      makes the new cell as wide as the merged one and ends the other rows short); tables with
-      tracked cell merges (`cellMerge`) or rows wider than their grid keep their structure (load
-      notice); row and column inserts and deletes made while Track Changes is on are not recorded
-      as tracked row and cell revisions (`w:ins`, `w:del` in `w:trPr`, `cellIns`, `cellDel`) as
-      Word records them.
+- [x] **P2** Word tables: inserting a column left of, or through, a merged cell starts the column
+      where the merged cell starts and gives each row one new cell as wide as the cell it goes
+      before (the merged one in its row), rebuilds the grid from the cell edges and ends the other
+      rows short (`gridAfter`, `wAfter`); a vertical merge moved off its column comes apart, its
+      next cell starting a merge of its own. Thirteen cases (equal and unequal widths, merges
+      starting before or at the column, vertical merges beside them) match Word 16 through COM
+      (`docx/__fixtures__/word-table-structure.json`, `docx/table-structure.test.ts`,
+      `docx/table-restructure-write.test.ts`, `src/ui/src/docx/table-restructure-commands.test.ts`,
+      2026-12-17). Row and column edits under Track Changes are recorded as Word records them
+      (see the Track Changes item: `w:trPr/w:ins` and `w:del` for rows, a "Formatted Table" change
+      for an inserted column, a deleted column untracked); Word 16 (16.0.20625, checked again
+      through COM 2026-12-17) writes no `cellIns` or `cellDel` for column or Insert Cells edits, so
+      the editor does not either, and reads, shows and resolves them in files from other tools
+      (`docx/table-cell-revisions.test.ts`).
+- [ ] **P2** Word tables: tables with tracked cell merges (`cellMerge`) or rows wider than their
+      grid keep their structure (load notice).
 - [x] **P1** Equation tab: Insert New Equation and Alt+=, the built-in gallery, Convert
       (Professional and Linear), Normal Text, Unicode and LaTeX input, symbol and structure
       galleries, and in-place editing of linear text that rebuilds the equation exactly.
