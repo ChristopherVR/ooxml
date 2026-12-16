@@ -28,7 +28,7 @@
 		"package/ooxml-core/docx/ui": 486400,
 		"package/ooxml-core/drawingml": 98304,
 		"package/ooxml-core/drawingml/text-warp": 10240,
-		"package/ooxml-core/email": 33792,
+		"package/ooxml-core/email": 40960,
 		"package/ooxml-core/embedding": 7168,
 		"package/ooxml-core/embedding/onedrive": 39936,
 		"package/ooxml-core/geometry": 114688,
