@@ -100,6 +100,18 @@ function parseTrustProxy(value) {
 }
 
 /**
+ * TEAMS_COMPACT_INTERVAL_MIN: the periodic compaction interval in ms. Unset, empty or non-numeric
+ * keeps the 360 minute default; `0` (or a negative value) returns 0, which `every` treats as off.
+ */
+export function compactIntervalMs(value) {
+	const DEFAULT_MINUTES = 360;
+	if (value === undefined || value.trim() === '') return DEFAULT_MINUTES * 60_000;
+	const minutes = Number(value);
+	if (!Number.isFinite(minutes)) return DEFAULT_MINUTES * 60_000;
+	return Math.max(0, minutes) * 60_000;
+}
+
+/**
  * The client address the trusted proxy reported in X-Forwarded-For, or null when proxies are not
  * trusted or the header is absent. Each proxy appends the address it saw, so with N trusted hops the
  * client is the Nth entry from the right; anything left of that is attacker-controlled.
@@ -1413,12 +1425,13 @@ export function createTeamsServer(options = {}) {
 	const timers = [];
 	const every = (ms, fn) => {
 		if (!(ms > 0)) return;
-		const timer = setInterval(fn, ms);
+		// setInterval treats a delay above 2^31-1 ms (about 24.8 days) as 1 ms, so clamp it.
+		const timer = setInterval(fn, Math.min(ms, 2 ** 31 - 1));
 		timer.unref?.();
 		timers.push(timer);
 	};
 	every(
-		options.compactIntervalMs ?? (Number(process.env.TEAMS_COMPACT_INTERVAL_MIN) || 360) * 60_000,
+		options.compactIntervalMs ?? compactIntervalMs(process.env.TEAMS_COMPACT_INTERVAL_MIN),
 		compactRooms,
 	);
 	every(options.sweepIntervalMs ?? 15 * 60_000, () => fileStore.sweep(60 * 60_000));

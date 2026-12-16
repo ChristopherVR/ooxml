@@ -16,7 +16,7 @@ import { after, describe, it } from 'node:test';
 import { WebSocket } from 'ws';
 import * as Y from 'yjs';
 import { directChatId } from './chat-access.mjs';
-import { createTeamsServer } from './index.mjs';
+import { compactIntervalMs, createTeamsServer } from './index.mjs';
 import { createLogger, createMetrics } from './metrics.mjs';
 import {
 	compactSnapshotFile,
@@ -423,5 +423,21 @@ describe('structured logs', () => {
 				{ time: '2026-01-02T00:00:00.000Z', level: 'warn', msg: 'WARNING: careful' },
 			],
 		);
+	});
+});
+
+describe('TEAMS_COMPACT_INTERVAL_MIN', () => {
+	const DEFAULT = 360 * 60_000;
+	it('keeps the 360 minute default when unset, empty or not a number', () => {
+		assert.equal(compactIntervalMs(undefined), DEFAULT);
+		assert.equal(compactIntervalMs(''), DEFAULT);
+		assert.equal(compactIntervalMs('   '), DEFAULT);
+		assert.equal(compactIntervalMs('soon'), DEFAULT);
+		assert.equal(compactIntervalMs('Infinity'), DEFAULT);
+	});
+	it('reads minutes, and 0 or a negative value gives 0 (the timer is off)', () => {
+		assert.equal(compactIntervalMs('15'), 15 * 60_000);
+		assert.equal(compactIntervalMs('0'), 0);
+		assert.equal(compactIntervalMs('-5'), 0);
 	});
 });

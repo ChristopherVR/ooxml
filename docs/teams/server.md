@@ -152,7 +152,7 @@ Be clear about these before you put people on it:
 - **One process, rooms in memory.** It does not scale horizontally. A room is unloaded 30 seconds
   after its last socket closes.
 - **One snapshot per room.** It is re-encoded as a single compact update when a room loads and on a timer
-  (`TEAMS_COMPACT_INTERVAL_MIN`), but history is never pruned, so a busy room still grows; the size cap
+  (`TEAMS_COMPACT_INTERVAL_MIN`, where `0` turns the timer off), but history is never pruned, so a busy room still grows; the size cap
   (`TEAMS_MAX_DOC_MB`) bounds it.
 - **Plain file storage.** Files are scoped by workspace and by private chat (only a chat's members reach its files),
   can be listed and deleted by their uploader or a moderator, and are counted per workspace
