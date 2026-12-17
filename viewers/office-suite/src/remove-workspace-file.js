@@ -76,7 +76,12 @@ export async function removeWorkspaceFile(id, { store, sessions, refresh, active
 							return;
 						}
 						undo.remove();
-						await refresh();
+						await refresh().catch(() =>
+							reportSuiteError(
+								undefined,
+								'The file was restored, but the Home list did not refresh. Save any open edits before reloading Office.',
+							),
+						);
 						notify('File restored');
 					});
 				$('status').after(undo);

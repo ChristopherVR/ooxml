@@ -380,6 +380,53 @@ test('a failed workspace removal is explained in the dialog and can be retried',
 	await expect(page.locator('#workspace-error-panel')).toBeHidden();
 });
 
+test('Undo removal reports an interrupted Home refresh after the file is restored', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	const tab = page.getByRole('tab', { name: /Accessible report\.docx/u });
+	await tab.click({ button: 'right' });
+	await page.getByRole('menuitem', { name: /^Remove from workspace/u }).click();
+	await page
+		.getByRole('dialog', { name: 'Remove file' })
+		.getByRole('button', { name: 'Remove from workspace', exact: true })
+		.click();
+	const undo = page.getByRole('button', { name: 'Undo removal', exact: true });
+	await expect(undo).toBeVisible();
+	const file = page.locator('#files [data-open]').filter({ hasText: 'Accessible report.docx' });
+	await expect(file).toHaveCount(0);
+
+	// Let Undo commit. Interrupt only the subsequent Home list read.
+	await page.evaluate(() => {
+		const getAll = IDBObjectStore.prototype.getAll;
+		IDBObjectStore.prototype.getAll = function (query, count) {
+			const request = getAll.call(this, query, count);
+			if (
+				this.transaction.db.name === 'ooxml-suite-documents' &&
+				this.name === 'info' &&
+				this.transaction.mode === 'readonly'
+			) {
+				IDBObjectStore.prototype.getAll = getAll;
+				this.transaction.abort();
+			}
+			return request;
+		};
+	});
+	await undo.click();
+	await expect(undo).toBeHidden();
+	await expect(page.locator('footer.statusbar #status')).toHaveText('File restored');
+	await expect(
+		page.getByRole('region', { name: 'Office errors' }).getByRole('listitem'),
+	).toHaveText(
+		'The file was restored, but the Home list did not refresh. Save any open edits before reloading Office.',
+	);
+	await page.reload();
+	await expect(file).toHaveCount(1);
+	await file.click();
+	await expect(page.locator('docx-editor .ProseMirror').first()).toContainText('Annual report');
+	await expect(page.locator('#workspace-error-panel')).toBeHidden();
+});
+
 test('Version history shows a failed download inside the dialog and retries the same version', async ({
 	page,
 }) => {
