@@ -142,6 +142,21 @@ describe('office-ui-activity-feed', () => {
 		expect(qa(el, 'li')).toHaveLength(0);
 		expect(el.shadowRoot?.activeElement).toBe(activeFilter);
 	});
+	it('keeps a focused read toggle attached to its item when new activity arrives', async () => {
+		const el = await mount([item({ id: 'first', preview: 'First mention' })]);
+		const first = qa<HTMLButtonElement>(el, '.toggle')[0]!;
+		const toggled = events(el, 'office-activity-read');
+		first.focus();
+		el.items = [item({ id: 'new', preview: 'New mention' }), ...el.items];
+		await el.updateComplete;
+
+		const active = el.shadowRoot?.activeElement as HTMLButtonElement;
+		expect(active).toBe(qa<HTMLButtonElement>(el, '.toggle')[1]);
+		expect(active.getAttribute('aria-description')).toContain('First mention');
+		active.click();
+		expect(toggled).toEqual([{ id: 'first', read: true }]);
+	});
+
 	it('only advertises the keyboard shortcuts when the host enables them', async () => {
 		const el = await mount(items);
 

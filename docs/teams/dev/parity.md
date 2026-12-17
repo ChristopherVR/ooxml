@@ -130,7 +130,8 @@ composition.
   your messages and to threads you follow, reactions to your messages and pinned-message events,
   with filter pills (All, Unread, Mentions, Replies, Reactions), per-row mark read / unread and Mark
   all as read. Clicking an item opens the channel (or thread) scrolled to the message, which flashes
-  once. The feed is a pure projection of the shared document (`deriveActivity` in
+  once. Live activity arriving above a focused item keeps the keyboard action on the same
+  notification. The feed is a pure projection of the shared document (`deriveActivity` in
   `ooxml-core/teams`); nothing is added to Yjs for it except that reactions now store the time they
   were added (older rows without one are not listed). Read state is personal and local to the
   device (a watermark plus per-item overrides), so it does not follow you to another device; a
@@ -214,6 +215,7 @@ composition.
 
 ## Microsoft reference workflows
 
+- [Keyboard and screen reader navigation in the Activity feed](https://support.microsoft.com/en-us/accessibility/teams/use-a-screen-reader-to-check-recent-activity-in-microsoft-teams)
 - [File and app tabs in channels and chats](https://support.microsoft.com/en-us/teams/teams-channels/use-a-tab-in-a-channel-or-chat-in-microsoft-teams)
 - [File collaboration and channel storage](https://support.microsoft.com/en-us/teams/files/collaborate-on-files-in-microsoft-teams)
 - [Web app tabs and their embedding model](https://learn.microsoft.com/microsoftteams/platform/tabs/what-are-tabs)

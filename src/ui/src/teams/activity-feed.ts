@@ -1,4 +1,5 @@
 import { html, nothing } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import {
 	ACTIVITY_FILTERS,
 	type ActivityFilter,
@@ -122,7 +123,11 @@ export class OfficeUiActivityFeed extends TeamsElement {
 			${
 				shown.length
 					? html`<ul aria-label=${this.t('activity.feedLabel')}>
-							${shown.map((item) => this.row(item))}
+							${repeat(
+								shown,
+								(item) => item.id,
+								(item) => this.row(item),
+							)}
 						</ul>`
 					: html`<p class="empty" role="status">${this.t(EMPTY_KEY[this.filter])}</p>`
 			}

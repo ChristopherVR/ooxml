@@ -474,3 +474,36 @@ test('Activity returns keyboard focus to Unread after marking notifications as r
 		await context.close();
 	}
 });
+
+test('incoming activity does not retarget a focused notification action', async ({ browser }) => {
+	const context = await browser.newContext();
+	const room = 'activity-incoming-focus-' + Date.now();
+	try {
+		const ada = await open(context, 'Ada', room);
+		const bob = await open(context, 'Bob', room);
+		await post(bob, '@Ada first mention');
+		await expect(activityButton(ada)).toContainText('1');
+		await activityButton(ada).click();
+		const unread = ada
+			.getByRole('group', { name: 'Filter activity' })
+			.getByRole('button', { name: /^Unread/u });
+		await unread.click();
+		const feed = ada.getByRole('list', { name: 'Activity feed' });
+		const older = feed.getByRole('listitem').filter({ hasText: 'first mention' });
+		const incoming = feed.getByRole('listitem').filter({ hasText: 'second mention' });
+		const action = older.getByRole('button', { name: 'Mark as read', exact: true });
+		await older.getByRole('button', { name: /first mention/u }).focus();
+		await ada.keyboard.press('Tab');
+		await expect(action).toBeFocused();
+
+		await post(bob, '@Ada second mention');
+		await expect(feed.getByRole('listitem').first()).toContainText('second mention');
+		await expect(action).toBeFocused();
+		await ada.keyboard.press('Enter');
+		await expect(older).toHaveCount(0);
+		await expect(incoming).toBeVisible();
+		await expect(unread).toBeFocused();
+	} finally {
+		await context.close();
+	}
+});
