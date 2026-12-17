@@ -1,4 +1,8 @@
-import { VerticalJumpCandidates } from './line-jump-vertical-candidates';
+import {
+	firstMatching,
+	prefixMaximum,
+	VerticalJumpCandidates,
+} from './line-jump-vertical-candidates';
 import type { VisioMatrix, VisioPage, VisioShape } from './model';
 import { visioPageLayout } from './page-layout';
 import { simplifyVisioRoute } from './connector-route';
@@ -128,22 +132,6 @@ function makeSegment(a: Point, b: Point, owner: number, ownCode: number): Segmen
 	};
 }
 
-/** Parameter along `s` where `other` properly crosses it, away from both segments' ends; -1 if none. */
-function crossing(s: Segment, other: Segment, margin: number): number {
-	const det = s.dx * other.dy - s.dy * other.dx;
-	const absDet = det < 0 ? -det : det;
-	// Parallel or nearly parallel lines do not jump each other.
-	if (absDet < 1e-9 || absDet / (s.length * other.length) < 0.2) return -1;
-	const rx = other.ax - s.ax;
-	const ry = other.ay - s.ay;
-	const t = (rx * other.dy - ry * other.dx) / det;
-	const u = (rx * s.dy - ry * s.dx) / det;
-	// A line that only touches the other (a T junction or a shared end) does not jump it.
-	if (u * other.length < 1e-6 || (1 - u) * other.length < 1e-6) return -1;
-	if (t * s.length < margin || (1 - t) * s.length < margin) return -1;
-	return t;
-}
-
 /** Which of two crossing segments jumps, by the page's LineJumpCode. */
 function jumps(code: number, s: Segment, other: Segment): boolean {
 	const own = s.ownCode;
@@ -161,37 +149,37 @@ function jumps(code: number, s: Segment, other: Segment): boolean {
 	return code === 5 && s.owner < other.owner;
 }
 
-function lowerBoundY(arr: readonly Segment[], y: number): number {
-	let lo = 0;
-	let hi = arr.length;
-	while (lo < hi) {
-		const mid = (lo + hi) >>> 1;
-		if (arr[mid]!.ay < y) lo = mid + 1;
-		else hi = mid;
-	}
-	return lo;
-}
-
-function upperBoundY(arr: readonly Segment[], y: number): number {
-	let lo = 0;
-	let hi = arr.length;
-	while (lo < hi) {
-		const mid = (lo + hi) >>> 1;
-		if (arr[mid]!.ay <= y) lo = mid + 1;
-		else hi = mid;
-	}
-	return lo;
-}
-
-function upperBoundMinX(arr: readonly Segment[], x: number): number {
-	let lo = 0;
-	let hi = arr.length;
-	while (lo < hi) {
-		const mid = (lo + hi) >>> 1;
-		if (arr[mid]!.minX <= x) lo = mid + 1;
-		else hi = mid;
-	}
-	return lo;
+/** Exact crossing test shared by the three spatial candidate searches. */
+function addJumpHit(
+	hits: number[],
+	code: number,
+	s: Segment,
+	other: Segment,
+	margin: number,
+): void {
+	if (
+		other.owner === s.owner ||
+		!(
+			other.minX <= s.maxX &&
+			other.maxX >= s.minX &&
+			other.minY <= s.maxY &&
+			other.maxY >= s.minY
+		) ||
+		!jumps(code, s, other)
+	)
+		return;
+	const det = s.dx * other.dy - s.dy * other.dx;
+	const absDet = det < 0 ? -det : det;
+	// Parallel or nearly parallel lines do not jump each other.
+	if (absDet < 1e-9 || absDet / (s.length * other.length) < 0.2) return;
+	const rx = other.ax - s.ax;
+	const ry = other.ay - s.ay;
+	const t = (rx * other.dy - ry * other.dx) / det;
+	const u = (rx * s.dy - ry * s.dx) / det;
+	// A line that only touches the other (a T junction or a shared end) does not jump it.
+	if (u * other.length < 1e-6 || (1 - u) * other.length < 1e-6) return;
+	if (t * s.length < margin || (1 - t) * s.length < margin) return;
+	if (t >= 0) hits.push(t);
 }
 
 /** The drawing commands for one jump from `from` to `to` (page space), mapped to local space. */
@@ -298,7 +286,6 @@ export function visioLineJumpPaths(
 	if (shapes.length < 2 || !enabled) return result;
 	const lines: {
 		shape: VisioShape;
-		owner: number;
 		geometry: number;
 		first: Point;
 		segStart: number;
@@ -330,7 +317,6 @@ export function visioLineJumpPaths(
 				}
 				lines.push({
 					shape,
-					owner,
 					geometry: index,
 					first: points[0]!,
 					segStart,
@@ -344,13 +330,7 @@ export function visioLineJumpPaths(
 	vertSegs.sort((a, b) => a.ax - b.ax);
 	const verticalCandidates = new VerticalJumpCandidates(vertSegs);
 	slantedSegs.sort((a, b) => a.minX - b.minX);
-	const slantedPrefixMaxX = new Float64Array(slantedSegs.length);
-	let runMaxX = -Infinity;
-	for (let i = 0; i < slantedSegs.length; ++i) {
-		const mx = slantedSegs[i]!.maxX;
-		if (mx > runMaxX) runMaxX = mx;
-		slantedPrefixMaxX[i] = runMaxX;
-	}
+	const slantedPrefixMaxX = prefixMaximum(slantedSegs, (s) => s.maxX);
 	const bounded = (value: number | undefined, fallback: number, max: number) =>
 		typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max
 			? value
@@ -391,52 +371,23 @@ export function visioLineJumpPaths(
 			hits.length = 0;
 			const margin = half * 1.5;
 			if (s.dy !== 0 && horizSegs.length) {
-				const lo = lowerBoundY(horizSegs, s.minY);
-				const hi = upperBoundY(horizSegs, s.maxY);
+				const lo = firstMatching(horizSegs.length, (i) => !(horizSegs[i]!.ay < s.minY));
+				const hi = firstMatching(horizSegs.length, (i) => !(horizSegs[i]!.ay <= s.maxY));
 				for (let j = lo; j < hi; ++j) {
-					const other = horizSegs[j]!;
-					if (
-						other.owner !== s.owner &&
-						other.minX <= s.maxX &&
-						other.maxX >= s.minX &&
-						jumps(code, s, other)
-					) {
-						const t = crossing(s, other, margin);
-						if (t >= 0) hits.push(t);
-					}
+					addJumpHit(hits, code, s, horizSegs[j]!, margin);
 				}
 			}
 			if (s.dx !== 0 && vertSegs.length) {
 				const { segments, start, end } = verticalCandidates.window(s);
 				for (let j = start; j < end; ++j) {
-					const other = segments[j]!;
-					if (
-						other.owner !== s.owner &&
-						(segments === vertSegs || (other.ax >= s.minX && other.ax <= s.maxX)) &&
-						other.minY <= s.maxY &&
-						other.maxY >= s.minY &&
-						jumps(code, s, other)
-					) {
-						const t = crossing(s, other, margin);
-						if (t >= 0) hits.push(t);
-					}
+					addJumpHit(hits, code, s, segments[j]!, margin);
 				}
 			}
 			if (slantedSegs.length) {
-				const hi = upperBoundMinX(slantedSegs, s.maxX);
+				const hi = firstMatching(slantedSegs.length, (i) => !(slantedSegs[i]!.minX <= s.maxX));
 				for (let j = hi - 1; j >= 0; --j) {
 					if (slantedPrefixMaxX[j]! < s.minX) break;
-					const other = slantedSegs[j]!;
-					if (
-						other.owner !== s.owner &&
-						other.maxX >= s.minX &&
-						other.minY <= s.maxY &&
-						other.maxY >= s.minY &&
-						jumps(code, s, other)
-					) {
-						const t = crossing(s, other, margin);
-						if (t >= 0) hits.push(t);
-					}
+					addJumpHit(hits, code, s, slantedSegs[j]!, margin);
 				}
 			}
 			if (hits.length > 1) hits.sort((a, b) => a - b);

@@ -14,7 +14,7 @@ interface VerticalSegment {
 // Two more binary searches can cost about as much as scanning a short X window.
 const SHORT_WINDOW = 32;
 
-function firstMatching(length: number, matches: (index: number) => boolean): number {
+export function firstMatching(length: number, matches: (index: number) => boolean): number {
 	let lo = 0;
 	let hi = length;
 	while (lo < hi) {
@@ -23,6 +23,18 @@ function firstMatching(length: number, matches: (index: number) => boolean): num
 		else lo = mid + 1;
 	}
 	return lo;
+}
+
+/** Highest bound reached at or before each position in the sorted list. */
+export function prefixMaximum<T>(items: readonly T[], bound: (item: T) => number): Float64Array {
+	const result = new Float64Array(items.length);
+	let high = -Infinity;
+	for (let i = 0; i < items.length; i++) {
+		const limit = bound(items[i]!);
+		if (limit > high) high = limit;
+		result[i] = high;
+	}
+	return result;
 }
 
 /** For a large set of verticals sharing X coordinates, trim with the Y range instead. */
@@ -40,12 +52,7 @@ export class VerticalJumpCandidates<T extends VerticalSegment> {
 
 		if (!this.byY) {
 			const segments = [...byX].sort((a, b) => a.minY - b.minY);
-			const prefixMaxY = new Float64Array(segments.length);
-			let maxY = -Infinity;
-			for (let i = 0; i < segments.length; i++) {
-				maxY = Math.max(maxY, segments[i]!.maxY);
-				prefixMaxY[i] = maxY;
-			}
+			const prefixMaxY = prefixMaximum(segments, (s) => s.maxY);
 			this.byY = { segments, prefixMaxY };
 		}
 		const { segments, prefixMaxY } = this.byY;
