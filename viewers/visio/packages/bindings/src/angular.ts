@@ -1,94 +1,79 @@
 import {
 	Component,
 	ElementRef,
+	EventEmitter,
 	Input,
 	Output,
-	effect,
 	inject,
-	input,
-	output,
 	signal,
-	untracked,
 	type AfterViewInit,
+	type OnChanges,
 	type OnDestroy,
-	type OutputEmitterRef,
 } from '@angular/core';
-import {
-	createBindingController,
-	followStore,
-	installHandle,
-	signalInputs,
-} from 'ooxml-ui/bindings';
+import { createBindingController, followStore, installHandle } from 'ooxml-ui/bindings';
+import type { VisioViewerElement } from 'ooxml-ui/visio';
+import { angularViewerOptions, type ViewerOutputs } from './angular-options';
 import {
 	mountFrameworkViewer,
 	VIEWER_CONTRACT,
 	VIEWER_HANDLE_OPTIONS,
-	withEventEmitter,
 	type FrameworkViewerOptions,
 	type MountedViewer,
 	type ViewerCallbacks,
 	type ViewerEvents,
 	type ViewerHandle,
 	type ViewerProperties,
-	type ViewerProps,
 	type ViewerState,
 } from './common';
-import type { VisioViewerElement } from 'ooxml-ui/visio';
-
-/**
- * Metadata the Angular compiler adds for a signal `input()`: this package is compiled without it
- * (Vite, JIT), so the decorator declares the field to Angular's runtime compiler, which then sets
- * the signal instead of assigning the field. `isSignal` is not in the public `Input` type.
- */
-const SIGNAL = { isSignal: true } as Input;
 
 /** The handle members, defined on the prototype from `VIEWER_CONTRACT.handle`. */
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- members come from installHandle.
 export interface VisioViewerComponent extends ViewerHandle {}
 /**
- * Angular signal inputs, outputs, a state signal and lifecycle hooks over the one shared browser
- * binding. Templates bind exactly as before (`[zoom]`, `(documentChange)`, `setInput`).
+ * Angular `@Input`/`@Output` and lifecycle wiring over the one shared browser binding: inputs are
+ * plain assignable fields, outputs are `EventEmitter`s (RxJS-pipeable) and `ngOnChanges` forwards
+ * every change. `VisioViewerSignalsComponent` is the same viewer written with signals.
  */
 @Component({ selector: 'visio-viewer-host', standalone: true, template: '' })
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- see the interface above.
-export class VisioViewerComponent implements AfterViewInit, OnDestroy {
-	@Input(SIGNAL) readonly document = input<ViewerProperties['document']>();
-	@Input(SIGNAL) readonly pageIndex = input<number>();
-	@Input(SIGNAL) readonly zoom = input<number>();
-	@Input(SIGNAL) readonly showToolbar = input<boolean>();
-	@Input(SIGNAL) readonly canEdit = input<boolean>();
-	@Input(SIGNAL) readonly readOnly = input<boolean>();
-	@Input(SIGNAL) readonly locale = input<string>();
-	@Input(SIGNAL) readonly ribbonAddIns = input<ViewerProperties['ribbonAddIns']>();
-	@Input(SIGNAL) readonly collaboration = input<ViewerProperties['collaboration']>();
-	@Input(SIGNAL) readonly storage = input<ViewerProperties['storage']>();
-	@Input(SIGNAL) readonly fileProviders = input<ViewerProperties['fileProviders']>();
-	@Input(SIGNAL) readonly customization = input<ViewerProperties['customization']>();
+export class VisioViewerComponent implements AfterViewInit, OnChanges, OnDestroy {
+	@Input() document?: ViewerProperties['document'];
+	@Input() pageIndex?: number;
+	@Input() zoom?: number;
+	@Input() showToolbar?: boolean;
+	@Input() canEdit?: boolean;
+	@Input() readOnly?: boolean;
+	@Input() locale?: string;
+	@Input() ribbonAddIns?: ViewerProperties['ribbonAddIns'];
+	@Input() collaboration?: ViewerProperties['collaboration'];
+	@Input() storage?: ViewerProperties['storage'];
+	@Input() fileProviders?: ViewerProperties['fileProviders'];
+	@Input() customization?: ViewerProperties['customization'];
 	/** Host font files: drawn, printed and embedded in PDF (`<visio-viewer>.fonts`). */
-	@Input(SIGNAL) readonly fonts = input<ViewerProperties['fonts']>();
-	@Input(SIGNAL) readonly limits = input<ViewerProperties['limits']>();
+	@Input() fonts?: ViewerProperties['fonts'];
+	@Input() limits?: ViewerProperties['limits'];
 	/** `light`, `dark` or `auto` (default): this viewer's own Office theme scope. */
-	@Input(SIGNAL) readonly theme = input<ViewerProperties['theme']>();
+	@Input() theme?: ViewerProperties['theme'];
 	/** `--vv-*` colour overrides applied inline on the viewer. */
-	@Input(SIGNAL) readonly themeColors = input<ViewerProperties['themeColors']>();
-	@Input(SIGNAL) readonly events = input<ViewerCallbacks>();
-	@Output() readonly documentLoad = output<ViewerEvents['document-load']>();
-	@Output() readonly documentChange = output<ViewerEvents['document-change']>();
-	@Output() readonly documentError = output<ViewerEvents['document-error']>();
+	@Input() themeColors?: ViewerProperties['themeColors'];
+	@Input() events?: ViewerCallbacks;
+	@Output() documentLoad = new EventEmitter<ViewerEvents['document-load']>();
+	@Output() documentChange = new EventEmitter<ViewerEvents['document-change']>();
+	@Output() documentError = new EventEmitter<ViewerEvents['document-error']>();
 	/** Unsaved changes appeared or were saved. */
-	@Output() readonly dirtyChange = output<ViewerEvents['dirty-change']>();
+	@Output() dirtyChange = new EventEmitter<ViewerEvents['dirty-change']>();
 	/** The drawing became editable (`edit`) or read-only (`view`). */
-	@Output() readonly modeChange = output<ViewerEvents['mode-change']>();
-	@Output() readonly pageChange = output<ViewerEvents['page-change']>();
-	@Output() readonly zoomChange = output<ViewerEvents['zoom-change']>();
-	@Output() readonly shapeSelect = output<ViewerEvents['shape-select']>();
-	@Output() readonly selectionChange = output<ViewerEvents['selection-change']>();
-	@Output() readonly ribbonAddIn = output<ViewerEvents['office-ribbon-add-in']>();
-	@Output() readonly collaborationChange = output<ViewerEvents['collaboration-change']>();
+	@Output() modeChange = new EventEmitter<ViewerEvents['mode-change']>();
+	@Output() pageChange = new EventEmitter<ViewerEvents['page-change']>();
+	@Output() zoomChange = new EventEmitter<ViewerEvents['zoom-change']>();
+	@Output() shapeSelect = new EventEmitter<ViewerEvents['shape-select']>();
+	@Output() selectionChange = new EventEmitter<ViewerEvents['selection-change']>();
+	@Output() ribbonAddIn = new EventEmitter<ViewerEvents['office-ribbon-add-in']>();
+	@Output() collaborationChange = new EventEmitter<ViewerEvents['collaboration-change']>();
 	/** Notification only: to cancel a File command, return false from `events['file-command']`. */
-	@Output() readonly fileCommand = output<ViewerEvents['file-command']>();
+	@Output() fileCommand = new EventEmitter<ViewerEvents['file-command']>();
 	/** The viewer is mounted; carries the handle (also this component's own members). */
-	@Output() readonly ready = output<ViewerHandle>();
+	@Output() ready = new EventEmitter<ViewerHandle>();
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly bindingController = createBindingController<
 		FrameworkViewerOptions,
@@ -102,6 +87,8 @@ export class VisioViewerComponent implements AfterViewInit, OnDestroy {
 		mount: mountFrameworkViewer,
 		contract: VIEWER_CONTRACT,
 	});
+	/** The imperative handle as one object (the component itself has the same members). */
+	readonly handle: ViewerHandle = this.bindingController.handle;
 	static {
 		installHandle(
 			this.prototype,
@@ -116,7 +103,7 @@ export class VisioViewerComponent implements AfterViewInit, OnDestroy {
 	private readonly stopState = followStore(this.bindingController.state, (value) =>
 		this.viewerState.set(value),
 	);
-	private readonly outputs = {
+	private readonly outputs: ViewerOutputs = {
 		'document-load': this.documentLoad,
 		'document-change': this.documentChange,
 		'document-error': this.documentError,
@@ -129,32 +116,15 @@ export class VisioViewerComponent implements AfterViewInit, OnDestroy {
 		'office-ribbon-add-in': this.ribbonAddIn,
 		'collaboration-change': this.collaborationChange,
 		'file-command': this.fileCommand,
-	} satisfies { [K in keyof ViewerEvents]: OutputEmitterRef<ViewerEvents[K]> };
-	constructor() {
-		// Inputs are signals: one effect forwards every change, after the view has mounted.
-		effect(() => {
-			const options = this.options();
-			untracked(() => this.bindingController.update(options));
-		});
-	}
+	};
 	private options(): FrameworkViewerOptions {
-		const props: ViewerProps = {
-			...signalInputs<ViewerProps>(VIEWER_CONTRACT, this),
-			events: this.events(),
-		};
-		// The outputs are the lifecycle slots here (`dirtyChange`...), so none is passed twice.
-		return {
-			...withEventEmitter(props, (name, value) => {
-				(this.outputs[name] as OutputEmitterRef<unknown>).emit(value);
-			}),
-			onReady: (handle: ViewerHandle) => this.ready.emit(handle),
-		};
+		return angularViewerOptions(this, this.outputs, this.ready);
 	}
 	ngAfterViewInit() {
-		this.bindingController.mount(
-			this.host.nativeElement,
-			untracked(() => this.options()),
-		);
+		this.bindingController.mount(this.host.nativeElement, this.options());
+	}
+	ngOnChanges() {
+		this.bindingController.update(this.options());
 	}
 	ngOnDestroy() {
 		this.bindingController.destroy();
@@ -189,3 +159,5 @@ const completeInputs: Record<
 	never
 > = {};
 void completeInputs;
+
+export { VisioViewerSignalsComponent } from './angular-signals';

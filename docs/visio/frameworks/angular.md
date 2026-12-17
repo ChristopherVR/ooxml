@@ -1,10 +1,16 @@
 # Angular
 
-`visio-angular-viewer` gives you the shared `<visio-viewer>` as a standalone Angular component
-with signal inputs (`input()`), outputs (`output()`), a state signal and the handle on the component
-instance. Template bindings (`[zoom]`, `(dirtyChange)`), `ComponentRef.setInput` and subscribing to
-an output work as they did with `@Input` and `EventEmitter`; read an input in code by calling it
-(`viewer.zoom()`).
+`visio-angular-viewer` gives you the shared `<visio-viewer>` as two standalone Angular components
+with the same inputs, outputs, read-only `state` signal and handle members on the instance:
+
+- `VisioViewerComponent` (selector `visio-viewer-host`) uses decorators: `@Input()` fields you may
+  also assign in code, `EventEmitter` outputs you can `pipe()` with RxJS, and `ngOnChanges`.
+- `VisioViewerSignalsComponent` (selector `visio-viewer-signals`) is written with signals: signal
+  `input()`s (read one in code by calling it, `viewer.zoom()`; code cannot assign it) and
+  `output()`s (`subscribe`, or `outputToObservable` for RxJS). One `effect()` forwards input changes.
+
+Template bindings (`[zoom]`, `(dirtyChange)`) and `ComponentRef.setInput` work the same on both, so
+you can switch by changing the import and the selector.
 
 ## Install
 
@@ -47,7 +53,9 @@ export class Diagram {
 }
 ```
 
-The selector is `visio-viewer-host`; give it `display: block` and a height.
+The selector is `visio-viewer-host` (`visio-viewer-signals` for the signals component); give it
+`display: block` and a height. With signals, `viewChild.required(VisioViewerSignalsComponent)` and
+the same template work unchanged.
 
 ## Inputs
 
@@ -96,7 +104,8 @@ to cancel one, return `false` from the `events['file-command']` callback.
 The outputs above are the standard lifecycle callbacks every OOXML viewer binding offers
 (`documentLoad`, `documentError`, `dirtyChange`, `modeChange`, `zoomChange`, `selectionChange`),
 each emitted once per event. `(ready)` adds the last one: it emits the handle once the view has
-initialised and the members work.
+initialised and the members work. The handle is Visio's (and Word's) `onReady` argument; Excel
+passes its editor element and Teams the `teams-ready` detail.
 
 ```html
 <visio-viewer-host (ready)="$event.fit()" (dirtyChange)="dirty.set($event)" />
@@ -104,8 +113,9 @@ initialised and the members work.
 
 ## Imperative handle
 
-The handle members are on the component instance (`viewChild(VisioViewerComponent)`). They throw
-(or reject) before `ngAfterViewInit` and after `ngOnDestroy`.
+The handle members are on the component instance (`viewChild(VisioViewerComponent)`, or the
+signals component), and `viewer.handle` is the same handle as one object. They throw (or reject)
+before `ngAfterViewInit` and after `ngOnDestroy`.
 
 | Member                                         | What it does                                                                                                                                           |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -36,6 +36,21 @@ for (const [, meta] of Object.entries(VIEWER_PACKAGES)) {
 		);
 		assert.match(component, /from\s+(['"])\.\/runtime\.js\1/, 'Svelte uses its shipped runtime');
 		assert.ok(files.includes('dist/runtime.js'), 'Svelte runtime ships in the tarball');
+		// The runes helper is the `./runes` subpath only: every entry's types match its runtime.
+		for (const file of ['dist/runes.svelte.js', 'dist/runes.svelte.d.ts'])
+			assert.ok(files.includes(file), `Svelte runes: ${file}`);
+		const svelteManifest = JSON.parse(readFileSync(resolve(directory, 'package.json'), 'utf8'));
+		assert.equal(svelteManifest.exports['./runes'].svelte, './dist/runes.svelte.js');
+		assert.equal(svelteManifest.exports['./runes'].types, './dist/runes.svelte.d.ts');
+		assert.match(
+			readFileSync(resolve(directory, 'dist/runes.svelte.js'), 'utf8'),
+			/export function useVisioViewerState/,
+		);
+		for (const file of ['index.js', 'index.server.js', 'index.svelte.js', 'index.d.ts'])
+			assert.ok(
+				!readFileSync(resolve(directory, 'dist', file), 'utf8').includes('useVisioViewerState'),
+				`Svelte ${file} leaves useVisioViewerState to ./runes`,
+			);
 	}
 	assert.ok(
 		!files.some((file) => /\.test\.|integration\/|node_modules\//.test(file)),

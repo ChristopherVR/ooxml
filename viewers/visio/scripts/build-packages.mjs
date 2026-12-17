@@ -192,14 +192,16 @@ export default VisioViewer;
 				"export * from './runtime.js';\nexport { default, default as VisioViewer } from './VisioViewer.svelte';\n",
 			);
 			copyDeclarations(resolve(declarations, 'packages/svelte'), resolve(types, 'packages/svelte'));
-			// The runes helper stays a `.svelte.js` module: the host's Svelte compiler handles `$state`.
+			// The runes helper is its own subpath (`visio-svelte-viewer/runes`, `svelte` condition only):
+			// it stays a `.svelte.js` module so the host's Svelte compiler handles `$state`, and the
+			// plain `import` and `node` entries never list an export they cannot run.
 			const runesSource = resolve(root, 'packages/bindings/src/viewer-state.svelte.ts');
 			const runes = await transformWithOxc(readFileSync(runesSource, 'utf8'), runesSource, {
 				lang: 'ts',
 			});
-			writeFileSync(resolve(outDir, 'viewer-state.svelte.js'), runes.code);
+			writeFileSync(resolve(outDir, 'runes.svelte.js'), runes.code);
 			writeFileSync(
-				resolve(outDir, 'viewer-state.svelte.d.ts'),
+				resolve(outDir, 'runes.svelte.d.ts'),
 				"import type { ReadableState } from 'ooxml-ui/bindings';\nimport type { ViewerState } from './runtime.js';\nexport interface VisioViewerStateSource {\n\tgetState(): ReadableState<ViewerState>;\n}\nexport declare function useVisioViewerState(viewer: () => VisioViewerStateSource | undefined): {\n\treadonly current: ViewerState | null;\n};\n",
 			);
 			const names = ['DiagramCanvas', 'Toolbar', 'PageNavigation', 'Inspector', 'ShapesPane'];
@@ -231,13 +233,11 @@ export default VisioViewer;
 			const { appendFileSync } = await import('node:fs');
 			appendFileSync(
 				resolve(outDir, 'index.d.ts'),
-				"export * from './types/packages/svelte/src/building-blocks.js';\nexport { useVisioViewerState, type VisioViewerStateSource } from './viewer-state.svelte.js';\n" +
-					exports,
+				"export * from './types/packages/svelte/src/building-blocks.js';\n" + exports,
 			);
 			appendFileSync(
 				resolve(outDir, 'index.svelte.js'),
-				"export { createViewerBuildingBlocks } from './runtime.js';\nexport { useVisioViewerState } from './viewer-state.svelte.js';\n" +
-					exports,
+				"export { createViewerBuildingBlocks } from './runtime.js';\n" + exports,
 			);
 		} else {
 			cpSync(

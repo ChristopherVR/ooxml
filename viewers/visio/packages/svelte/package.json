@@ -28,6 +28,11 @@
 			"import": "./dist/index.js",
 			"default": "./dist/index.js"
 		},
+		"./runes": {
+			"types": "./dist/runes.svelte.d.ts",
+			"svelte": "./dist/runes.svelte.js",
+			"default": "./dist/runes.svelte.js"
+		},
 		"./runtime": {
 			"types": "./dist/runtime.d.ts",
 			"import": "./dist/runtime.js"

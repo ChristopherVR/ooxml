@@ -16,7 +16,7 @@ import { stateOf } from 'ooxml-ui/bindings';
 import { VisioViewer as ReactViewer } from '../src/react';
 import { VisioViewer as VueViewer, useVisioViewerState as useVueState } from '../src/vue';
 import { VisioViewer as SolidViewer, createVisioViewerState } from '../src/solid';
-import { VisioViewerComponent } from '../src/angular';
+import { VisioViewerComponent, VisioViewerSignalsComponent } from '../src/angular';
 import { VIEWER_CONTRACT, type ViewerHandle } from '../src/common';
 import RunesHarness from './RunesHarness.svelte';
 
@@ -140,9 +140,12 @@ it('Solid (createSolidBinding) calls each slot once, keeps host attributes and s
 	dispose();
 });
 
-it('Angular signal inputs and outputs: ready once, one dirtyChange, state signal', async () => {
+it.each([
+	['decorators', VisioViewerComponent],
+	['signals', VisioViewerSignalsComponent],
+] as const)('Angular (%s): ready once, one dirtyChange, state signal', async (_, type) => {
 	const app = await createApplication({ providers: [provideZonelessChangeDetection()] });
-	const component = createComponent(VisioViewerComponent, {
+	const component = createComponent<VisioViewerComponent | VisioViewerSignalsComponent>(type, {
 		environmentInjector: app.injector,
 		hostElement: host(),
 	});
@@ -159,7 +162,7 @@ it('Angular signal inputs and outputs: ready once, one dirtyChange, state signal
 	expect(dirty).toHaveBeenCalledTimes(1);
 	setState({ pageIndex: 7 });
 	expect(component.instance.state()).toMatchObject({ pageIndex: 7 });
-	// A later input reaches the binding through the signal effect.
+	// A later input reaches the binding (ngOnChanges, or the signals component's effect).
 	component.setInput('zoom', 3);
 	component.changeDetectorRef.detectChanges();
 	await app.whenStable();

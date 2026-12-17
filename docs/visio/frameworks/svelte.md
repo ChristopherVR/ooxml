@@ -143,13 +143,16 @@ and is never forwarded to the element.
 
 ## Reactive state
 
-With runes, `useVisioViewerState(() => viewer)` returns an object whose `current` is the
-controller's state (page, zoom, selection, search, edit and undo state), `null` until the viewer
-mounts and after it unmounts. Call it during component initialisation; it follows the bound viewer.
+With runes, `useVisioViewerState(() => viewer)` from `visio-svelte-viewer/runes` returns an object
+whose `current` is the controller's state (page, zoom, selection, search, edit and undo state),
+`null` until the viewer mounts and after it unmounts. Call it during component initialisation; it
+follows the bound viewer. It is a subpath of its own because only the Svelte compiler can run it
+(the `svelte` export condition).
 
 ```svelte
 <script lang="ts">
-	import { VisioViewer, useVisioViewerState } from 'visio-svelte-viewer';
+	import { VisioViewer } from 'visio-svelte-viewer';
+	import { useVisioViewerState } from 'visio-svelte-viewer/runes';
 	let viewer = $state<ReturnType<typeof VisioViewer>>();
 	const viewerState = useVisioViewerState(() => viewer);
 </script>

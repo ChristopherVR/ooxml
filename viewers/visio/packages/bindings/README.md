@@ -6,14 +6,14 @@
 
 ## Entry points
 
-| Export path | File                     | Native surface                                                                       |
-| ----------- | ------------------------ | ------------------------------------------------------------------------------------ |
-| `./vanilla` | `src/vanilla.ts`         | `createVisioViewer` (controller object), `mountViewer`, `createViewerBuildingBlocks` |
-| `./react`   | `src/react.ts`           | `VisioViewer` (`forwardRef`), `useVisioViewerState`                                  |
-| `./vue`     | `src/vue.ts`             | `VisioViewer` (props, emits, exposed handle), `useVisioViewerState`                  |
-| `./angular` | `src/angular.ts`         | `VisioViewerComponent` (`visio-viewer-host`: signal inputs, outputs, `state()`)      |
-| `./svelte`  | `src/VisioViewer.svelte` | `VisioViewer` (handle methods, `getHandle()`, `getState()`), `useVisioViewerState`   |
-| `./solid`   | `src/solid.tsx`          | `VisioViewer` (`viewerRef`), `createVisioViewerState`                                |
+| Export path | File                     | Native surface                                                                                                                                                             |
+| ----------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./vanilla` | `src/vanilla.ts`         | `createVisioViewer` (controller object), `mountViewer`, `createViewerBuildingBlocks`                                                                                       |
+| `./react`   | `src/react.ts`           | `VisioViewer` (`forwardRef`), `useVisioViewerState`                                                                                                                        |
+| `./vue`     | `src/vue.ts`             | `VisioViewer` (props, emits, exposed handle), `useVisioViewerState`                                                                                                        |
+| `./angular` | `src/angular.ts`         | `VisioViewerComponent` (`visio-viewer-host`: `@Input`, `EventEmitter`), `VisioViewerSignalsComponent` (`visio-viewer-signals`: `input()`, `output()`), both with `state()` |
+| `./svelte`  | `src/VisioViewer.svelte` | `VisioViewer` (handle methods, `getHandle()`, `getState()`), `useVisioViewerState`                                                                                         |
+| `./solid`   | `src/solid.tsx`          | `VisioViewer` (`viewerRef`), `createVisioViewerState`                                                                                                                      |
 
 Import a specific entry point so a host never loads an unrelated framework runtime. `src/building-blocks.ts`, `src/vanilla-building-blocks.ts` and `src/toolbar-controls.ts` hold the framework-neutral parts of the composable building blocks, and `src/vanilla-viewer.ts` the vanilla controller.
 
@@ -33,7 +33,7 @@ The building blocks of every framework share one session (`createBuildingBlockSe
 
 ## How the adapters fit together
 
-- `src/common.ts` holds the Visio contract (a dropped `readOnly`, `theme` or `themeColors` is reset, not left behind): `VIEWER_CONTRACT` (every property is forwarded manually, the handle members and their kinds), `mountFrameworkViewer` (sends only changed properties as revision-aware patches, so a re-render never undoes an imperative load or the user's zoom), the contract's `state` (the controller's snapshot and `subscribe`, which the kit's state store follows across remounts) and `lifecycle` (the standard slots, wired once by `listenLifecycle` in `mountFrameworkViewer`; `viewerStateSource` remains as a compatibility wrapper over the store) and `withEventEmitter` (calls the `events` callback first, so `false` can cancel `file-command`, then emits the native output).
+- `src/contract.ts` holds the Visio contract and `src/common.ts` mounts with it (a dropped `readOnly`, `theme` or `themeColors` is reset, not left behind): `VIEWER_CONTRACT` (every property is forwarded manually, the handle members and their kinds), `mountFrameworkViewer` (sends only changed properties as revision-aware patches, so a re-render never undoes an imperative load or the user's zoom), the contract's `state` (the controller's snapshot and `subscribe`, which the kit's state store follows across remounts) and `lifecycle` (the standard slots, wired once by `listenLifecycle` in `mountFrameworkViewer`; `viewerStateSource` remains as a compatibility wrapper over the store) and `withEventEmitter` (calls the `events` callback first, so `false` can cancel `file-command`, then emits the native output).
 - The property and event keys come from `src/core/visio/ui/contract.ts` (`propertyKeys`, `eventKeys`); the viewer itself is `<visio-viewer>` in `ooxml-ui/visio` (`src/ui/src/visio`).
 - React, Vue and Solid are built from the shared factories in `ooxml-ui/bindings` (`createReactBinding`, `defineVueBinding`, `createSolidBinding`); Angular and Svelte run on its `createBindingController`, and Angular installs its handle members from the contract. `src/viewer-state.svelte.ts` is the Svelte runes helper.
 - A fix in one adapter almost always belongs in all six: change `common.ts` or the shared element where possible, and add the regression to each adapter's tests.

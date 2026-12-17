@@ -114,7 +114,7 @@ Events arrive through the `events` prop, keyed by event name. Return `false` fro
 
 The standard lifecycle callbacks `onReady(handle)`, `onLoad`, `onError`, `onDirtyChange`, `onModeChange`, `onZoomChange` and `onSelectionChange` are also props, under the same names as the Word, Excel and PowerPoint bindings; each runs once per event, after the matching `events` callback.
 
-With runes, `useVisioViewerState(() => viewer)` returns an object whose `current` is the live viewer state (page, zoom, selection, search, edit and undo state), `null` until the viewer mounts; call it during component initialisation and do not name the result `state` (Svelte would read `$state` as a store). `viewer.getState()` returns the same state as a readable store.
+With runes, `useVisioViewerState(() => viewer)` (imported from `visio-svelte-viewer/runes`, a subpath only the Svelte compiler resolves) returns an object whose `current` is the live viewer state (page, zoom, selection, search, edit and undo state), `null` until the viewer mounts; call it during component initialisation and do not name the result `state` (Svelte would read `$state` as a store). `viewer.getState()` returns the same state as a readable store.
 
 ## Your own UI
 

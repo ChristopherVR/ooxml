@@ -7,18 +7,18 @@ The shared controller creates and accepts the new source through its existing
 load lifecycle; state hooks and document events update normally. Pointer movement
 and marquee selection run inside the same shared web component for all bindings.
 
-| Framework | Package                | Export                                       |
-| --------- | ---------------------- | -------------------------------------------- |
-| Vanilla   | `visio-vanilla-viewer` | `createVisioViewer`, `mountViewer`           |
-| React     | `visio-react-viewer`   | `VisioViewer`                                |
-| Vue 3     | `visio-vue-viewer`     | `VisioViewer`                                |
-| Angular   | `visio-angular-viewer` | `VisioViewerComponent` (`visio-viewer-host`) |
-| Svelte 5  | `visio-svelte-viewer`  | default `VisioViewer`                        |
-| Solid     | `visio-solid-viewer`   | `VisioViewer`                                |
+| Framework | Package                | Export                                                                                                                    |
+| --------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Vanilla   | `visio-vanilla-viewer` | `createVisioViewer`, `mountViewer`                                                                                        |
+| React     | `visio-react-viewer`   | `VisioViewer`                                                                                                             |
+| Vue 3     | `visio-vue-viewer`     | `VisioViewer`                                                                                                             |
+| Angular   | `visio-angular-viewer` | `VisioViewerComponent` (`visio-viewer-host`, decorators), `VisioViewerSignalsComponent` (`visio-viewer-signals`, signals) |
+| Svelte 5  | `visio-svelte-viewer`  | default `VisioViewer`                                                                                                     |
+| Solid     | `visio-solid-viewer`   | `VisioViewer`                                                                                                             |
 
 Import a specific framework package to avoid loading unrelated framework runtimes. The source of the adapters is `packages/bindings` in the repository, and its README lists the checks that guard them.
 
-The wiring is shared. The contract (`VIEWER_CONTRACT`, the property and event keys and the handle members) and the revision-aware patch forwarding of `mountFrameworkViewer` live in `packages/bindings/src/common.ts`. The generic binding machinery (the deferred handle, prop picking, and the React and Vue component factories) is the `ooxml-ui/bindings` kit. `VIEWER_CONTRACT` also declares the reactive `state` (the controller's snapshot and its `subscribe`) and the standard lifecycle slots (`onReady`, `onLoad`, `onError`, `onDirtyChange`, `onModeChange`, `onZoomChange`, `onSelectionChange`). React, Vue and Solid are built from the kit's factories (`createReactBinding`, `defineVueBinding`, `createSolidBinding`); Angular and Svelte run on its `createBindingController`, and Angular installs its handle members from `VIEWER_CONTRACT`. `packages/bindings/tests/contract-parity.test.ts` checks every adapter against the contract: the same properties, every event through the callback map and the native output, and every handle member.
+The wiring is shared. The contract (`VIEWER_CONTRACT`, the property and event keys and the handle members) live in `packages/bindings/src/contract.ts`, and the revision-aware patch forwarding of `mountFrameworkViewer` in `packages/bindings/src/common.ts`. The generic binding machinery (the deferred handle, prop picking, and the React and Vue component factories) is the `ooxml-ui/bindings` kit. `VIEWER_CONTRACT` also declares the reactive `state` (the controller's snapshot and its `subscribe`) and the standard lifecycle slots (`onReady`, `onLoad`, `onError`, `onDirtyChange`, `onModeChange`, `onZoomChange`, `onSelectionChange`). React, Vue and Solid are built from the kit's factories (`createReactBinding`, `defineVueBinding`, `createSolidBinding`); Angular and Svelte run on its `createBindingController`, and Angular installs its handle members from `VIEWER_CONTRACT`. `packages/bindings/tests/contract-parity.test.ts` checks every adapter against the contract: the same properties, every event through the callback map and the native output, and every handle member.
 
 ## Shared contract
 
@@ -113,14 +113,14 @@ viewer.destroy();
 
 Every binding exposes the controller's state (page, zoom, selection, search, edit and undo state, `canEdit`, loading and error) through its own reactivity, built on the contract's `state` (the controller's `subscribe`) through the `ooxml-ui/bindings` state store each handle carries. It is `null` before the viewer mounts and after it unmounts, and follows a remount.
 
-| Framework | Accessor                                                                                                      |
-| --------- | ------------------------------------------------------------------------------------------------------------- |
-| React     | `useVisioViewerState(ref)`, through `useSyncExternalStore`                                                    |
-| Vue       | `useVisioViewerState(templateRef)`, a read-only `shallowRef`                                                  |
-| Angular   | `viewer.state`, a read-only signal on the component (`viewer.state()?.zoom`)                                  |
-| Svelte    | `useVisioViewerState(() => viewer)` (runes, `.current`), or `viewer.getState()`, a readable store             |
-| Solid     | `createVisioViewerState(handle)`, an accessor for a handle accessor (for example a signal set by `viewerRef`) |
-| Vanilla   | `viewer.getState()` and `viewer.subscribe(listener)`                                                          |
+| Framework | Accessor                                                                                                        |
+| --------- | --------------------------------------------------------------------------------------------------------------- |
+| React     | `useVisioViewerState(ref)`, through `useSyncExternalStore`                                                      |
+| Vue       | `useVisioViewerState(templateRef)`, a read-only `shallowRef`                                                    |
+| Angular   | `viewer.state`, a read-only signal on the component (`viewer.state()?.zoom`)                                    |
+| Svelte    | `useVisioViewerState(() => viewer)` from `/runes` (runes, `.current`), or `viewer.getState()`, a readable store |
+| Solid     | `createVisioViewerState(handle)`, an accessor for a handle accessor (for example a signal set by `viewerRef`)   |
+| Vanilla   | `viewer.getState()` and `viewer.subscribe(listener)`                                                            |
 
 ## Lifecycle callbacks
 
@@ -136,6 +136,8 @@ Every binding offers the standard lifecycle callbacks under the names the Word, 
 | `onZoomChange`      | `zoom-change`      | `onZoomChange` prop           | `@zoom-change`      | `(zoomChange)`      |
 | `onSelectionChange` | `selection-change` | `onSelectionChange` prop      | `@selection-change` | `(selectionChange)` |
 
-Vue already maps `onDirtyChange` to `@dirty-change` and Angular's outputs are the events, so those two add only `ready`. Angular's inputs are signal `input()`s and its outputs `output()`s: template bindings, `setInput` and subscribing to an output work as before.
+Vue already maps `onDirtyChange` to `@dirty-change` and Angular's outputs are the events, so those two add only `ready`. Angular ships two components with the same template API: `VisioViewerComponent` keeps `@Input()` fields, `EventEmitter` outputs and `ngOnChanges`, and `VisioViewerSignalsComponent` uses signal `input()`s and `output()`s.
+
+`onReady` receives the binding's handle here, once per mount, as in Word. The argument is not the same in every product: Excel's `onReady` passes the editor element, and Teams' passes the `teams-ready` detail, `{ user }`. Code shared across products should not assume one shape.
 
 Style hooks are native to each framework: React `className`/`style`, Vue inherited attributes, Angular host attributes, Svelte `class`/`style`, and Solid `class`/`style`. The application must give the host a usable height. Shared viewer styling and accessibility live in the custom element.
