@@ -18,11 +18,18 @@
 	import {
 		createPresenterInkInput,
 		PRESENTER_RAIL_LABEL_KEYS,
+		presenterConsoleSlideFit,
 		presenterInkPoint,
 	} from 'ooxml-ui/pptx';
-	import type { CanvasSize, PresentationSnapshot, PresentationZoomState } from 'ooxml-ui/pptx';
+	import type {
+		CanvasSize,
+		PresentationSnapshot,
+		PresentationZoomState,
+		ViewportClientSize,
+	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
+	import { viewportClientSize } from '../viewport-client-size';
 	import PresentationInkMirror from './PresentationInkMirror.svelte';
 	import SlideStage from './SlideStage.svelte';
 
@@ -54,15 +61,15 @@
 	} = $props();
 
 	const t = useTranslator();
-	const scale = $derived(
-		canvasSize.width > 0 && canvasSize.height > 0
-			? Math.min(760 / canvasSize.width, 460 / canvasSize.height)
-			: 1,
-	);
+	// The slide fits the measured pane (shared `presenterConsoleSlideFit`). It was
+	// drawn in a fixed 760 x 460 box, so a phone, which gets this console, cut it off.
+	let pane = $state<ViewportClientSize>({ width: 0, height: 0 });
+	const fit = $derived(presenterConsoleSlideFit(canvasSize, pane));
+	const scale = $derived(fit.scale);
 	const frameStyle = $derived(
 		[
-			`width:${canvasSize.width * scale}px`,
-			`height:${canvasSize.height * scale}px`,
+			`width:${fit.width}px`,
+			`height:${fit.height}px`,
 			`transform:scale(${zoom?.scale ?? 1})`,
 			`transform-origin:${(zoom?.originX ?? 0.5) * 100}% ${(zoom?.originY ?? 0.5) * 100}%`,
 			// A pen stroke on a touch screen must not scroll or zoom the console.
@@ -102,6 +109,7 @@
 	role="presentation"
 	data-pptx-presenter-slide
 	onclick={onPaneClick}
+	use:viewportClientSize={(size) => (pane = size)}
 >
 	{#if slide}
 		<div
@@ -144,6 +152,7 @@
 
 	.pptx-svelte-presenter-frame {
 		position: relative;
+		flex: 0 0 auto;
 		overflow: hidden;
 	}
 

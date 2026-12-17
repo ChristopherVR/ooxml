@@ -22,6 +22,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { notesSegmentsToSpans } from '../composables/presenter-view-utils';
+import { useMobilePresenterLayout } from '../composables/useMobilePresenterLayout';
 import { usePresenterInk } from '../composables/usePresenterInk';
 import type { CanvasSize } from '../types';
 import PresentationInkMirror from './PresentationInkMirror.vue';
@@ -38,7 +39,9 @@ import SlideStage from './SlideStage.vue';
  *
  * Top to bottom: header (elapsed timer + counter + exit), the current slide
  * large, a small next-slide thumbnail, scrollable speaker notes, and prev/next
- * controls; all offset by the device safe-area insets.
+ * controls; all offset by the device safe-area insets. In landscape the slide
+ * sits on the left and the rest on the right (shared `mobilePresenterLayout`),
+ * and the slide always fits its measured pane with the deck's aspect ratio.
  *
  * The desktop console's ink tools (laser, pen, highlighter, eraser) sit above
  * the slide, and the slide draws with the armed one into the session snapshot
@@ -122,19 +125,8 @@ const notesSpans = computed(() => {
 });
 const hasPlainNotes = computed(() => notesText.value.trim().length > 0);
 
-// -- Main-stage scaling: fit the slide into the column width (a notional box;
-// the flex layout + overflow clipping handle the rest).
-const MAIN_FIT_WIDTH = 640;
-const mainScale = computed(() => {
-	const { width } = props.canvasSize;
-	return width > 0 ? MAIN_FIT_WIDTH / width : 1;
-});
-const mainFrameStyle = computed(() => ({
-	width: `${props.canvasSize.width * mainScale.value}px`,
-	height: `${props.canvasSize.height * mainScale.value}px`,
-	// A stroke must not scroll the page or pull it to refresh.
-	touchAction: 'none',
-}));
+// -- Layout: the slide fits its measured pane with the deck's aspect.
+const { rootEl, mainEl, layout, slideStyle } = useMobilePresenterLayout(() => props.canvasSize);
 
 // -- Ink: the shared tool strip, and capture on the slide box ----------------
 const inkTools = computed(() => mobilePresenterInkViewState(props.snapshot));
@@ -169,11 +161,15 @@ const thumbFrameStyle = computed(() => ({
 	</div>
 	<div
 		v-else
+		ref="rootEl"
 		class="pptx-vue-mpresenter absolute inset-0 z-50 flex flex-col bg-card text-foreground"
+		:data-pptx-mpresenter-orientation="layout.orientation"
+		:style="layout.root"
 	>
 		<!-- Header: elapsed + counter + exit -->
 		<div
 			class="pptx-vue-mpresenter-header flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2"
+			:style="layout.header"
 		>
 			<div class="flex flex-col">
 				<span class="text-[10px] uppercase tracking-wider text-muted-foreground">{{
@@ -196,16 +192,21 @@ const thumbFrameStyle = computed(() => ({
 		<!-- Ink tools: the desktop strip's laser, pen, highlighter and eraser -->
 		<pptx-ui-presenter-console
 			class="pptx-vue-mpresenter-tools"
+			:style="layout.tools"
 			:state.prop="{ ...inkTools, translate: t }"
 			@presenter-console-request="onInkTool"
 		/>
 
 		<!-- Current slide (large); the armed tool draws on it -->
-		<div class="pptx-vue-mpresenter-main flex items-center justify-center bg-black px-3 py-3">
+		<div
+			ref="mainEl"
+			class="pptx-vue-mpresenter-main flex items-center justify-center bg-black"
+			:style="layout.main"
+		>
 			<div
 				class="pptx-vue-mpresenter-stage relative overflow-hidden"
 				data-pptx-presenter-slide
-				:style="mainFrameStyle"
+				:style="slideStyle"
 				@pointerdown="ink.onPointerDown"
 				@pointermove="ink.onPointerMove"
 				@pointerup="ink.onPointerUp()"
@@ -215,7 +216,7 @@ const thumbFrameStyle = computed(() => ({
 					:slide="currentSlide"
 					:canvas-size="canvasSize"
 					:media-data-urls="mediaDataUrls"
-					:scale="mainScale"
+					:scale="layout.slide.scale"
 				/>
 				<PresentationInkMirror :snapshot="snapshot" />
 			</div>
@@ -224,6 +225,7 @@ const thumbFrameStyle = computed(() => ({
 		<!-- Next thumbnail -->
 		<div
 			class="pptx-vue-mpresenter-next flex items-center gap-3 border-b border-border/60 px-4 py-2"
+			:style="layout.next"
 		>
 			<span class="whitespace-nowrap text-[10px] uppercase tracking-wider text-muted-foreground">{{
 				t('pptx.presenter.nextSlidePreview')
@@ -249,7 +251,10 @@ const thumbFrameStyle = computed(() => ({
 		</div>
 
 		<!-- Speaker notes (scrollable) -->
-		<div class="pptx-vue-mpresenter-notes flex flex-1 min-h-0 flex-col px-4 py-2">
+		<div
+			class="pptx-vue-mpresenter-notes flex flex-1 min-h-0 flex-col px-4 py-2"
+			:style="layout.notes"
+		>
 			<div class="mb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
 				{{ t('pptx.presenter.speakerNotes') }}
 			</div>
@@ -270,6 +275,7 @@ const thumbFrameStyle = computed(() => ({
 		<!-- Prev / Next controls -->
 		<div
 			class="pptx-vue-mpresenter-ctl flex items-center justify-between gap-3 border-t border-border/60 px-4 py-2"
+			:style="layout.controls"
 		>
 			<button
 				type="button"

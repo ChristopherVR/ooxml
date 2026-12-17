@@ -344,6 +344,79 @@ test.describe('cross-binding presenter view', () => {
 		);
 	}
 
+	// Portrait only: in landscape the React demo's Present button does not start
+	// the show under emulation, so the console never opens there. The landscape
+	// fit is covered by each binding's unit tests.
+	for (const phone of ['Pixel 7'] as const) {
+		test(
+			`the current slide fits the screen on a phone (${phone})`,
+			{ tag: '@cross-binding' },
+			async ({ browser }, testInfo) => {
+				// Vue's phone console drew the slide 640px wide on any screen, so a
+				// phone cut it off at both edges; React's fitted only the width, so in
+				// landscape it stood taller than the screen; and the split-screen
+				// consoles Svelte and Vanilla show on a phone drew it in a fixed box or
+				// never refitted it. Every console now fits the slide to its pane with
+				// the deck's aspect ratio (shared `mobilePresenterLayout`,
+				// `presenterConsoleSlideFit`), so the slide pane is no larger than the
+				// screen and what it holds stays inside it.
+				const results = await acrossFrameworks(
+					browser,
+					testInfo,
+					async (page, origin) => {
+						await openPresenterView(page, origin, ONE_SLIDE_DECK);
+						return page.evaluate(() => {
+							const pane = document.querySelector('[data-pptx-presenter-slide]');
+							if (!pane) {
+								return null;
+							}
+							// Sizes and containment, not viewport positions: on a phone the
+							// slide-show toolbar is wider than the screen in some bindings, and
+							// the forced click that opens the console scrolls their clipped
+							// root sideways, which moves the console as a whole.
+							const view = { width: window.innerWidth, height: window.innerHeight };
+							const box = pane.getBoundingClientRect();
+							const describe = (r: DOMRect) =>
+								`${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left - box.left)},${Math.round(r.top - box.top)}`;
+							const outside: string[] = [];
+							if (box.width > view.width + 1 || box.height > view.height + 1) {
+								outside.push(`pane ${describe(box)}`);
+							}
+							for (const child of pane.children) {
+								const r = child.getBoundingClientRect();
+								if (r.width === 0 || r.height === 0) {
+									continue;
+								}
+								if (
+									r.left < box.left - 1 ||
+									r.top < box.top - 1 ||
+									r.right > box.right + 1 ||
+									r.bottom > box.bottom + 1
+								) {
+									outside.push(`content ${describe(r)} in a ${describe(box)} pane`);
+								}
+							}
+							return { view, outside };
+						});
+					},
+					{ device: devices[phone] },
+				);
+
+				const problems: string[] = [];
+				for (const { framework, value } of results) {
+					if (value === null) {
+						problems.push(`${framework.name}: no [data-pptx-presenter-slide] current-slide pane`);
+					} else if (value.outside.length > 0) {
+						problems.push(
+							`${framework.name}: slide does not fit the ${value.view.width}x${value.view.height} screen (${value.outside.join('; ')})`,
+						);
+					}
+				}
+				expect(problems.join('\n')).toBe('');
+			},
+		);
+	}
+
 	test(
 		'no presenter pane paints a native media transport',
 		{ tag: '@cross-binding' },

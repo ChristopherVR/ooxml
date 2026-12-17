@@ -74,12 +74,14 @@
 	align-items: center;
 	justify-content: center;
 	background: #000;
-	padding: 0.75rem;
+	/* Padding comes from the shared layout, which fits the slide inside it. */
 }
 
 .pptx-ng-mpresenter-main-stage {
-	width: 100%;
-	max-width: 640px;
+	/* Sized to the fitted slide by the shared layout. */
+	position: relative;
+	flex: 0 0 auto;
+	overflow: hidden;
 	/* The armed ink tool draws here: a stroke must not scroll or pull to refresh. */
 	touch-action: none;
 }

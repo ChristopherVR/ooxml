@@ -28,6 +28,14 @@ export const PRESENTER_LAYOUT_METRICS = {
 	railMaxWidth: 440,
 	/** Padding around the current-slide pane (`p-6`). */
 	mainPadding: 24,
+	/** Room kept under the current slide for its "Slide n of m" label (`mt-3` plus the line). */
+	mainLabelAllowance: 32,
+	/**
+	 * The current slide's box before its pane has been measured (SSR, a pane not
+	 * yet laid out). Every console replaces it with the measured fit at once.
+	 */
+	mainFallbackWidth: 760,
+	mainFallbackHeight: 460,
 	/** Stacking order of the console over the show stage (`z-50`). */
 	zIndex: 50,
 	/** Stacking order of the "all slides" navigator over the console (`z-[120]`). */
@@ -112,6 +120,9 @@ export function presenterConsoleCssVars(): Record<string, string> {
 		'--pptx-pv-rail-min': `${String(m.railMinWidth)}px`,
 		'--pptx-pv-rail-max': `${String(m.railMaxWidth)}px`,
 		'--pptx-pv-main-pad': `${String(m.mainPadding)}px`,
+		'--pptx-pv-main-label': `${String(m.mainLabelAllowance)}px`,
+		'--pptx-pv-main-fallback-w': `${String(m.mainFallbackWidth)}px`,
+		'--pptx-pv-main-fallback-h': `${String(m.mainFallbackHeight)}px`,
 		'--pptx-pv-z': String(m.zIndex),
 		'--pptx-pv-nav-z': String(m.navigatorZIndex),
 		'--pptx-pv-control': `${String(m.controlSize)}px`,
@@ -137,4 +148,61 @@ export function presenterConsoleStyleAttr(): string {
 	return Object.entries(presenterConsoleCssVars())
 		.map(([name, value]) => `${name}:${value}`)
 		.join(';');
+}
+
+/** A width and a height in CSS pixels. */
+export interface PresenterBox {
+	width: number;
+	height: number;
+}
+
+/** A slide box (CSS px) and the scale that draws the authored canvas at that size. */
+export interface PresenterSlideFit {
+	width: number;
+	height: number;
+	scale: number;
+}
+
+/**
+ * Contain-fit a `canvas`-sized slide into `maxWidth` x `maxHeight`, keeping its
+ * aspect ratio. Either bound may be `Infinity` (a phone column is as tall as the
+ * slide it holds). A canvas of unknown size draws at scale 1 in an empty box,
+ * and a non-positive bound gives an empty box, so callers never divide by zero.
+ */
+export function presenterSlideFit(
+	canvas: PresenterBox,
+	maxWidth: number,
+	maxHeight: number,
+): PresenterSlideFit {
+	if (!(canvas.width > 0) || !(canvas.height > 0)) {
+		return { width: 0, height: 0, scale: 1 };
+	}
+	const fit = Math.min(maxWidth / canvas.width, maxHeight / canvas.height);
+	const scale = Number.isFinite(fit) ? Math.max(0, fit) : 1;
+	return { width: canvas.width * scale, height: canvas.height * scale, scale };
+}
+
+/**
+ * The split-screen console's current slide, fitted into its measured pane
+ * (`pane` is the pane's client size, padding included) less the padding and the
+ * slide label, as React's `PresenterSlideFrame` does.
+ *
+ * Vue and Svelte used to draw it in a fixed 760 x 460 box whatever the pane
+ * measured, so on a narrow screen (Svelte and Vanilla show this console on a
+ * phone, and Vue shows it from 768px) the slide ran past the pane and was cut
+ * off. Before the pane is measured the old box stands in.
+ */
+export function presenterConsoleSlideFit(
+	canvas: PresenterBox,
+	pane: PresenterBox,
+): PresenterSlideFit {
+	const m = PRESENTER_LAYOUT_METRICS;
+	if (!(pane.width > 0) || !(pane.height > 0)) {
+		return presenterSlideFit(canvas, m.mainFallbackWidth, m.mainFallbackHeight);
+	}
+	return presenterSlideFit(
+		canvas,
+		Math.max(0, pane.width - m.mainPadding * 2),
+		Math.max(0, pane.height - m.mainPadding * 2 - m.mainLabelAllowance),
+	);
 }

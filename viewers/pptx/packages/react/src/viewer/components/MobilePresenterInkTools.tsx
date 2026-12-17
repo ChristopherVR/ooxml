@@ -4,7 +4,7 @@ import type {
 	PresenterConsoleIntent,
 } from 'ooxml-ui/pptx';
 import { mobilePresenterInkRequest, mobilePresenterInkViewState } from 'ooxml-ui/pptx';
-import type { ReactElement } from 'react';
+import type { CSSProperties, ReactElement } from 'react';
 
 import { useWebControl } from '../hooks/useWebControl';
 import { useTranslation } from '../i18n/use-translation';
@@ -12,6 +12,8 @@ import { useTranslation } from '../i18n/use-translation';
 export interface MobilePresenterInkToolsProps {
 	snapshot: PresentationSnapshot;
 	onUpdateSnapshot: (patch: Partial<PresentationSnapshot>) => void;
+	/** The strip's place in the console layout (its grid area in landscape). */
+	style?: CSSProperties;
 }
 
 /**
@@ -36,5 +38,5 @@ export function MobilePresenterInkTools(p: MobilePresenterInkToolsProps): ReactE
 			},
 		},
 	);
-	return <pptx-ui-presenter-console ref={ref} />;
+	return <pptx-ui-presenter-console ref={ref} style={p.style} />;
 }

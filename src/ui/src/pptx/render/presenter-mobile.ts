@@ -16,6 +16,8 @@
 import { presenterConsoleAction, presenterConsoleViewState } from './present-controls-state';
 import type { PresenterConsoleViewState } from './present-controls-state';
 import type { PresentationSnapshot } from './presentation-session-types';
+import { presenterSlideFit } from './presenter-chrome-metrics';
+import type { PresenterBox, PresenterSlideFit } from './presenter-chrome-metrics';
 import { presenterPointerToolPatch } from './presenter-console';
 
 // ---------------------------------------------------------------------------
@@ -172,4 +174,125 @@ export function mobilePresenterInkRequest(
 	}
 	const action = presenterConsoleAction(id, snapshot);
 	return action?.kind === 'pointer' ? presenterPointerToolPatch(snapshot, action.tool) : null;
+}
+
+// ---------------------------------------------------------------------------
+// Current-slide fit and the portrait / landscape layout
+// ---------------------------------------------------------------------------
+
+/** Widest the phone console draws the current slide (CSS px). */
+export const MOBILE_PRESENTER_SLIDE_MAX_WIDTH = 640;
+
+/** Padding (CSS px) around the current slide inside its black pane. */
+export const MOBILE_PRESENTER_MAIN_PADDING = 12;
+
+/**
+ * Slide width (CSS px) before the pane has been measured: narrower than any
+ * phone, so the first frame never runs off the screen.
+ */
+export const MOBILE_PRESENTER_UNMEASURED_WIDTH = 296;
+
+/** Which way the phone console lays out: one column, or slide beside the notes. */
+export type MobilePresenterOrientation = 'portrait' | 'landscape';
+
+/**
+ * Inline styles for one region of the phone console (camelCase CSS properties).
+ * A type alias, not an interface, so it stays assignable to style maps with an
+ * index signature (Vue's `CSSProperties` takes custom properties).
+ */
+export type MobilePresenterRegionStyle = {
+	display?: string;
+	gridTemplateColumns?: string;
+	gridTemplateRows?: string;
+	gridTemplateAreas?: string;
+	gridArea?: string;
+	minWidth?: string;
+	minHeight?: string;
+	overflow?: string;
+	padding?: string;
+};
+
+/** Everything the phone console's layout decides, for a binding to map onto its template. */
+export interface MobilePresenterLayout {
+	orientation: MobilePresenterOrientation;
+	/** The current slide's box and the scale that draws the canvas in it. */
+	slide: PresenterSlideFit;
+	root: MobilePresenterRegionStyle;
+	header: MobilePresenterRegionStyle;
+	tools: MobilePresenterRegionStyle;
+	main: MobilePresenterRegionStyle;
+	next: MobilePresenterRegionStyle;
+	notes: MobilePresenterRegionStyle;
+	controls: MobilePresenterRegionStyle;
+}
+
+/** Landscape when the console is wider than tall; portrait until it is measured. */
+export function mobilePresenterOrientation(host: PresenterBox): MobilePresenterOrientation {
+	return host.height > 0 && host.width > host.height ? 'landscape' : 'portrait';
+}
+
+/**
+ * The phone console's current slide, fitted to its pane with the deck's aspect
+ * ratio. `pane` is the pane's client size, padding included.
+ *
+ * Portrait fits the width (the column grows to the slide, and the notes take
+ * what is left); landscape fits the width and the height, since the slide sits
+ * beside the notes and the screen is short. The slide used to be drawn 640px
+ * wide whatever the screen, so a phone cut it off at both edges. Ink points are
+ * fractions of this box, so a binding sizes its capture element to it exactly.
+ */
+export function mobilePresenterSlideFit(
+	canvas: PresenterBox,
+	pane: PresenterBox,
+	orientation: MobilePresenterOrientation,
+): PresenterSlideFit {
+	const pad = MOBILE_PRESENTER_MAIN_PADDING * 2;
+	const measured = pane.width - pad;
+	const width = Math.min(
+		measured > 0 ? measured : MOBILE_PRESENTER_UNMEASURED_WIDTH,
+		MOBILE_PRESENTER_SLIDE_MAX_WIDTH,
+	);
+	const height =
+		orientation === 'landscape' && pane.height - pad > 0 ? pane.height - pad : Infinity;
+	return presenterSlideFit(canvas, width, height);
+}
+
+/** Landscape: the tools and slide on the left, header, next, notes and controls on the right. */
+const LANDSCAPE_ROOT: MobilePresenterRegionStyle = {
+	display: 'grid',
+	gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)',
+	gridTemplateRows: 'auto auto minmax(0, 1fr) auto',
+	gridTemplateAreas: '"tools header" "main next" "main notes" "main controls"',
+};
+
+/**
+ * The phone console's layout for a console measuring `host` whose slide pane
+ * measures `pane` (client sizes, padding included). In landscape the root
+ * becomes a grid and each region takes its area, free to shrink inside it; in
+ * portrait the regions keep the binding's own single column.
+ */
+export function mobilePresenterLayout(
+	canvas: PresenterBox,
+	host: PresenterBox,
+	pane: PresenterBox,
+): MobilePresenterLayout {
+	const orientation = mobilePresenterOrientation(host);
+	const landscape = orientation === 'landscape';
+	const region = (gridArea: string): MobilePresenterRegionStyle =>
+		landscape ? { gridArea, minWidth: '0', minHeight: '0' } : {};
+	return {
+		orientation,
+		slide: mobilePresenterSlideFit(canvas, pane, orientation),
+		root: landscape ? LANDSCAPE_ROOT : {},
+		header: region('header'),
+		tools: region('tools'),
+		main: {
+			...region('main'),
+			...(landscape ? { overflow: 'hidden' } : {}),
+			padding: `${String(MOBILE_PRESENTER_MAIN_PADDING)}px`,
+		},
+		next: region('next'),
+		notes: region('notes'),
+		controls: region('controls'),
+	};
 }

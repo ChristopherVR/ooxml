@@ -2,17 +2,19 @@ import {
 	formatElapsed,
 	PRESENTER_LAYOUT_METRICS,
 	PRESENTER_RAIL_LABEL_KEYS,
+	observeViewportClientSize,
 	presenterConsoleCssVars,
+	presenterConsoleSlideFit,
 	presenterPaneAdvancesOnClick,
 	presenterTimerProgress,
 } from 'ooxml-ui/pptx';
-import type { AuthoredSlideRange, ShowOrderCustomShow } from 'ooxml-ui/pptx';
+import type { AuthoredSlideRange, ShowOrderCustomShow, ViewportClientSize } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
 import { disposePptxRenderStage } from '../render';
 import { buildPresenterNavigator } from './presenter-navigator';
-import { scaleForWidth, scaleToFit, sizePreviewHost } from './presenter-preview-box';
+import { scaleForWidth, sizePreviewHost } from './presenter-preview-box';
 import type { PresenterCanvasSize } from './presenter-preview-box';
 import { buildPresenterRail } from './presenter-rail';
 import { buildPresenterStrip } from './presenter-strip';
@@ -164,7 +166,17 @@ export function mountPresenterView(options: PresenterViewOptions): PresenterView
 	function syncSlide(): void {
 		const slides = options.getSlides();
 		const current = options.getCurrent();
-		const slide = slides[current];
+		syncMain();
+		badge.textContent = t(PRESENTER_RAIL_LABEL_KEYS.slideLabel, {
+			current: current + 1,
+			total: slides.length,
+		});
+		rail.syncSlide();
+	}
+
+	/** Draw the current slide at the scale that fits the pane as it measures now. */
+	function syncMain(): void {
+		const slide = options.getSlides()[options.getCurrent()];
 		disposePptxRenderStage(mainFrame);
 		mainFrame.replaceChildren();
 		if (slide) {
@@ -181,22 +193,17 @@ export function mountPresenterView(options: PresenterViewOptions): PresenterView
 			empty.textContent = t(PRESENTER_RAIL_LABEL_KEYS.noSlides);
 			mainFrame.append(empty);
 		}
-		badge.textContent = t(PRESENTER_RAIL_LABEL_KEYS.slideLabel, {
-			current: current + 1,
-			total: slides.length,
-		});
-		rail.syncSlide();
 		applyZoom();
 	}
 
-	/** Fit the current slide inside the pane, minus its padding. */
+	/**
+	 * Fit the current slide inside the pane, minus its padding and the badge
+	 * (shared `presenterConsoleSlideFit`, which every console uses). The pane is
+	 * re-measured on every resize, so turning a phone or a window refits it.
+	 */
+	let pane: ViewportClientSize = { width: 0, height: 0 };
 	function mainScale(): number {
-		const pad = PRESENTER_LAYOUT_METRICS.mainPadding * 2;
-		return scaleToFit(
-			options.canvasSize(),
-			Math.max(1, main.clientWidth - pad),
-			Math.max(1, main.clientHeight - pad),
-		);
+		return presenterConsoleSlideFit(options.canvasSize(), pane).scale;
 	}
 
 	/**
@@ -223,7 +230,15 @@ export function mountPresenterView(options: PresenterViewOptions): PresenterView
 		progressFill.style.width = `${String(reading.percent)}%`;
 	}
 
+	let painted = false;
+	const stopPane = observeViewportClientSize(main, (size) => {
+		pane = size;
+		if (painted) {
+			syncMain();
+		}
+	});
 	syncSlide();
+	painted = true;
 	syncClock();
 	strip.sync();
 	const clockTimer = setInterval(syncClock, 1000);
@@ -237,6 +252,7 @@ export function mountPresenterView(options: PresenterViewOptions): PresenterView
 		},
 		showAllSlides: () => openNavigator(),
 		dispose: () => {
+			stopPane();
 			clearInterval(clockTimer);
 			closeNavigator();
 			disposePptxRenderStage(root);

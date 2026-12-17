@@ -4,12 +4,17 @@ import {
 	Component,
 	CUSTOM_ELEMENTS_SCHEMA,
 	DestroyRef,
+	ElementRef,
 	computed,
+	effect,
 	inject,
 	input,
 	output,
 	signal,
+	untracked,
+	viewChild,
 } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type {
 	AuthoredSlideRange,
@@ -17,6 +22,7 @@ import type {
 	PresenterConsoleRequestEvent,
 	PresenterConsoleViewState,
 	ShowOrderCustomShow,
+	ViewportClientSize,
 } from 'ooxml-ui/pptx';
 import {
 	formatMobileElapsed,
@@ -24,7 +30,9 @@ import {
 	mobileNextThumbSize,
 	mobilePresenterInkRequest,
 	mobilePresenterInkViewState,
+	mobilePresenterLayout,
 	mobileSlideCounter,
+	observeViewportClientSize,
 	presenterNextDisabled,
 	presenterPrevDisabled,
 	visibleTemplateElements as filterVisibleTemplateElements,
@@ -54,7 +62,10 @@ const CLOCK_TICK_MS = 1000;
  *
  * Top to bottom: header (elapsed timer + slide counter + exit), the current
  * slide large, a small next-slide thumbnail, scrollable speaker notes, and
- * prev/next controls; all offset by the device safe-area insets. Pure geometry
+ * prev/next controls; all offset by the device safe-area insets. In landscape
+ * the slide sits on the left and the rest on the right (shared
+ * `mobilePresenterLayout`), and the slide always fits its measured pane with
+ * the deck's aspect ratio. Pure geometry
  * / labels / time formatting come from `pptx-viewer-shared` (`presenter-mobile`,
  * re-exported via `../internal/shared`). Slide rendering reuses
  * `pptx-slide-canvas` like the desktop presenter.
@@ -72,6 +83,10 @@ const CLOCK_TICK_MS = 1000;
 	standalone: true,
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
+	host: {
+		'[style]': 'layout().root',
+		'[attr.data-pptx-mpresenter-orientation]': 'layout().orientation',
+	},
 	imports: [NgStyle, SlideCanvasComponent, PresentationInkMirrorComponent, TranslatePipe],
 	styleUrl: './mobile-presenter-view.component.css',
 	templateUrl: './mobile-presenter-view.component.html',
@@ -142,11 +157,49 @@ export class MobilePresenterViewComponent {
 		}
 	}
 
+	// ------------------------------------------------------------------
+	// Layout: the slide fits the measured pane with the deck's aspect (width
+	// in portrait, width and height in landscape, beside the notes).
+	// ------------------------------------------------------------------
+
+	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+	private readonly mainRef = viewChild<ElementRef<HTMLElement>>('main');
+	/** The console's client size (the orientation follows it). */
+	protected readonly hostSize = signal<ViewportClientSize>({ width: 0, height: 0 });
+	/** The slide pane's client size, padding included. */
+	protected readonly paneSize = signal<ViewportClientSize>({ width: 0, height: 0 });
+
+	protected readonly layout = computed(() =>
+		mobilePresenterLayout(this.canvasSize(), this.hostSize(), this.paneSize()),
+	);
+
+	/** The capture box is the fitted slide itself, so ink points are fractions of it. */
+	protected readonly slideBoxStyle = computed(() => {
+		const { width, height } = this.layout().slide;
+		return { width: `${width}px`, height: `${height}px` };
+	});
+
 	constructor() {
 		if (typeof setInterval !== 'undefined') {
 			const handle = setInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS);
 			inject(DestroyRef).onDestroy(() => clearInterval(handle));
 		}
+		this.observeSize(() => this.host.nativeElement, this.hostSize);
+		this.observeSize(() => this.mainRef()?.nativeElement, this.paneSize);
+	}
+
+	/** Track an element's client size into `size` while it is rendered. */
+	private observeSize(
+		element: () => HTMLElement | undefined,
+		size: WritableSignal<ViewportClientSize>,
+	): void {
+		effect((onCleanup) => {
+			const node = element();
+			if (!node || typeof node.getBoundingClientRect !== 'function') {
+				return;
+			}
+			untracked(() => onCleanup(observeViewportClientSize(node, (next) => size.set(next))));
+		});
 	}
 
 	// ------------------------------------------------------------------

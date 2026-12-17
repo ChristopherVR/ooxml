@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { PRESENTER_CONSOLE_CLASSES, PRESENTER_RAIL_LABEL_KEYS } from 'ooxml-ui/pptx';
+import {
+	PRESENTER_CONSOLE_CLASSES,
+	PRESENTER_RAIL_LABEL_KEYS,
+	presenterConsoleSlideFit,
+} from 'ooxml-ui/pptx';
 import type { PresentationSnapshot, PresentationZoomState } from 'ooxml-ui/pptx';
 /**
  * PresenterStagePane - the left 70% of the presenter console: the current
@@ -13,9 +17,10 @@ import type { PresentationSnapshot, PresentationZoomState } from 'ooxml-ui/pptx'
  * and the audience display mirrors it.
  */
 import type { PptxSlide } from 'pptx-viewer-core';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useElementClientSize } from '../composables/useElementClientSize';
 import { usePresenterInk } from '../composables/usePresenterInk';
 import type { CanvasSize } from '../types';
 import PresentationInkMirror from './PresentationInkMirror.vue';
@@ -53,20 +58,16 @@ const ink = usePresenterInk(
 	(patch) => emit('update-snapshot', patch),
 );
 
-// Fit the slide into a notional area; the flex layout (70% width) plus overflow
-// clipping handles the rest.
-const MAIN_FIT_WIDTH = 760;
-const MAIN_FIT_HEIGHT = 460;
-const mainScale = computed(() => {
-	const { width, height } = props.canvasSize;
-	if (width <= 0 || height <= 0) {
-		return 1;
-	}
-	return Math.min(MAIN_FIT_WIDTH / width, MAIN_FIT_HEIGHT / height);
-});
+// The slide fits the measured pane (shared `presenterConsoleSlideFit`), as
+// React's console does. It was drawn in a fixed 760 x 460 box, so a narrow pane
+// (from 768px wide, below which the phone console takes over) cut it off.
+const paneEl = ref<HTMLElement | null>(null);
+const paneSize = useElementClientSize(paneEl);
+const fit = computed(() => presenterConsoleSlideFit(props.canvasSize, paneSize.value));
+const mainScale = computed(() => fit.value.scale);
 const frameStyle = computed(() => ({
-	width: `${props.canvasSize.width * mainScale.value}px`,
-	height: `${props.canvasSize.height * mainScale.value}px`,
+	width: `${fit.value.width}px`,
+	height: `${fit.value.height}px`,
 	transform: `scale(${props.zoom?.scale ?? 1})`,
 	transformOrigin: `${(props.zoom?.originX ?? 0.5) * 100}% ${(props.zoom?.originY ?? 0.5) * 100}%`,
 	// A pen stroke on a touch screen must not scroll or zoom the console.
@@ -76,6 +77,7 @@ const frameStyle = computed(() => ({
 
 <template>
 	<div
+		ref="paneEl"
 		role="presentation"
 		data-pptx-presenter-slide
 		class="pptx-vue-presenter-main"
@@ -83,7 +85,7 @@ const frameStyle = computed(() => ({
 		@click="onClick"
 	>
 		<div
-			class="pptx-vue-presenter-stage relative overflow-hidden"
+			class="pptx-vue-presenter-stage relative flex-shrink-0 overflow-hidden"
 			:style="frameStyle"
 			@pointerdown="ink.onPointerDown"
 			@pointermove="ink.onPointerMove"

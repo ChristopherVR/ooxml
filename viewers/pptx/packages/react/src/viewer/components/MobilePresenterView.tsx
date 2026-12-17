@@ -3,6 +3,7 @@ import {
 	createInitialPresentationSnapshot,
 	formatMobileElapsed,
 	mobileElapsedSince,
+	mobilePresenterLayout,
 	mobileSlideCounter,
 	nextPresentedSlide,
 	presenterNextDisabled,
@@ -19,8 +20,10 @@ import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
  * Layout, top to bottom: the current slide large, a header row (elapsed timer
  * + slide counter + exit), a small "next" thumbnail, the scrollable speaker
  * notes, and prev/next controls; everything is offset by the device safe-area
- * insets. All pure geometry / labels / time formatting come from
- * `pptx-viewer-shared` (`presenter-mobile`).
+ * insets. In landscape the slide sits on the left and the rest on the right
+ * (shared `mobilePresenterLayout`), and the slide always fits its measured pane
+ * with the deck's aspect ratio. All pure geometry / labels / time formatting
+ * come from `pptx-viewer-shared` (`presenter-mobile`).
  *
  * The desktop console's ink tools (laser, pen, highlighter, eraser) sit above
  * the slide, and the slide draws with the armed one into the session snapshot
@@ -39,6 +42,7 @@ import { MobilePresenterInkTools } from './MobilePresenterInkTools';
 import { PresentationInkMirror } from './PresentationInkMirror';
 import { renderNotesSegments } from './presenter-view-utils';
 import { ScaledSlidePreview } from './ScaledSlidePreview';
+import { useElementClientSize } from './useElementClientSize';
 import { usePresenterInk } from './usePresenterInk';
 
 // ---------------------------------------------------------------------------
@@ -86,6 +90,11 @@ export function MobilePresenterView({
 	const initialSnapshot = useMemo(() => createInitialPresentationSnapshot(), []);
 	const snapshot = snapshotProp ?? initialSnapshot;
 	const ink = usePresenterInk(snapshot, onUpdateSnapshot);
+	// The slide fits the pane the layout gives it (width in portrait, width and
+	// height in landscape), so a narrow phone never cuts it off.
+	const [hostSize, hostRef] = useElementClientSize();
+	const [paneSize, paneRef] = useElementClientSize();
+	const layout = mobilePresenterLayout(canvasSize, hostSize, paneSize);
 
 	// -- Elapsed timer (1 Hz tick) -------------------------------------------
 	const [now, setNow] = useState(Date.now());
@@ -127,9 +136,17 @@ export function MobilePresenterView({
 	};
 
 	return (
-		<div className='absolute inset-0 z-50 flex flex-col bg-card text-foreground' style={insetStyle}>
+		<div
+			ref={hostRef}
+			className='absolute inset-0 z-50 flex flex-col bg-card text-foreground'
+			data-pptx-mpresenter-orientation={layout.orientation}
+			style={{ ...insetStyle, ...layout.root }}
+		>
 			{/* Header: elapsed timer + slide counter + exit */}
-			<div className='flex items-center justify-between gap-2 px-4 py-2 border-b border-border/60'>
+			<div
+				className='flex items-center justify-between gap-2 px-4 py-2 border-b border-border/60'
+				style={layout.header}
+			>
 				<div className='flex flex-col'>
 					<span className='text-[10px] text-muted-foreground uppercase tracking-wider'>
 						{t('pptx.presenter.elapsed')}
@@ -153,16 +170,29 @@ export function MobilePresenterView({
 			</div>
 
 			{/* Ink tools: the desktop strip's laser, pen, highlighter and eraser */}
-			<MobilePresenterInkTools snapshot={snapshot} onUpdateSnapshot={onUpdateSnapshot} />
+			<MobilePresenterInkTools
+				snapshot={snapshot}
+				onUpdateSnapshot={onUpdateSnapshot}
+				style={layout.tools}
+			/>
 
 			{/* Current slide (large); the armed tool draws on it. The box is the
-			    slide itself (the preview sets its height), so points are fractions
-			    of the slide. touch-action: a stroke must not scroll or refresh. */}
-			<div className='flex items-center justify-center bg-black px-3 py-3'>
+			    fitted slide itself, so points are fractions of the slide.
+			    touch-action: a stroke must not scroll or refresh. */}
+			<div
+				ref={paneRef}
+				data-pptx-mpresenter-main
+				className='flex items-center justify-center bg-black'
+				style={layout.main}
+			>
 				<div
 					data-pptx-presenter-slide
-					className='relative w-full max-w-[640px]'
-					style={{ touchAction: 'none' }}
+					className='relative flex-shrink-0 overflow-hidden'
+					style={{
+						width: layout.slide.width,
+						height: layout.slide.height,
+						touchAction: 'none',
+					}}
 					{...ink}
 				>
 					<ScaledSlidePreview
@@ -175,7 +205,10 @@ export function MobilePresenterView({
 			</div>
 
 			{/* Next thumbnail */}
-			<div className='flex items-center gap-3 px-4 py-2 border-b border-border/60'>
+			<div
+				className='flex items-center gap-3 px-4 py-2 border-b border-border/60'
+				style={layout.next}
+			>
 				<span className='text-[10px] text-muted-foreground uppercase tracking-wider whitespace-nowrap'>
 					{t('pptx.presenter.nextSlidePreview')}
 				</span>
@@ -195,7 +228,7 @@ export function MobilePresenterView({
 			</div>
 
 			{/* Speaker notes (scrollable) */}
-			<div className='flex-1 flex flex-col min-h-0 px-4 py-2'>
+			<div className='flex-1 flex flex-col min-h-0 px-4 py-2' style={layout.notes}>
 				<div className='text-[10px] text-muted-foreground uppercase tracking-wider mb-1'>
 					{t('pptx.presenter.speakerNotes')}
 				</div>
@@ -211,7 +244,10 @@ export function MobilePresenterView({
 			</div>
 
 			{/* Prev / Next controls */}
-			<div className='flex items-center justify-between gap-3 px-4 py-2 border-t border-border/60'>
+			<div
+				className='flex items-center justify-between gap-3 px-4 py-2 border-t border-border/60'
+				style={layout.controls}
+			>
 				<button
 					type='button'
 					data-pptx-presenter-control='prev'

@@ -41,11 +41,3 @@ export function sizePreviewHost(
 export function scaleForWidth(canvas: PresenterCanvasSize, targetWidth: number): number {
 	return canvas.width > 0 ? targetWidth / canvas.width : 1;
 }
-
-/** The scale at which a deck fits entirely inside `width` x `height`. */
-export function scaleToFit(canvas: PresenterCanvasSize, width: number, height: number): number {
-	if (canvas.width <= 0 || canvas.height <= 0) {
-		return 1;
-	}
-	return Math.max(0.01, Math.min(width / canvas.width, height / canvas.height));
-}

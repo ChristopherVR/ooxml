@@ -1,6 +1,6 @@
 @if (currentSlide(); as current) {
 	<!-- Header: elapsed + counter + exit -->
-	<div class="pptx-ng-mpresenter-header">
+	<div class="pptx-ng-mpresenter-header" [ngStyle]="layout().header">
 		<div>
 			<div class="pptx-ng-mpresenter-label">{{ 'pptx.presenter.elapsed' | translate }}</div>
 			<div class="pptx-ng-mpresenter-elapsed">{{ elapsedLabel() }}</div>
@@ -20,17 +20,20 @@
 	<!-- Ink tools: the desktop strip's laser, pen, highlighter and eraser -->
 	<pptx-ui-presenter-console
 		class="pptx-ng-mpresenter-tools"
+		[ngStyle]="layout().tools"
 		[state]="inkTools()"
 		(presenter-console-request)="onInkTool($event)"
 	/>
 
-	<!-- Current slide (large). The armed tool draws into the session snapshot
-	     (shared createPresenterInkInput), measured against the slide itself; the
-	     mirror is projected into the slide box. -->
-	<div class="pptx-ng-mpresenter-main">
+	<!-- Current slide (large), fitted to its pane with the deck's aspect. The
+	     armed tool draws into the session snapshot (shared createPresenterInkInput),
+	     measured against the slide itself; the mirror is projected into the slide
+	     box. -->
+	<div #main class="pptx-ng-mpresenter-main" [ngStyle]="layout().main">
 		<div
 			class="pptx-ng-mpresenter-main-stage"
 			data-pptx-presenter-slide
+			[ngStyle]="slideBoxStyle()"
 			(pointerdown)="ink.down($event)"
 			(pointermove)="ink.move($event)"
 			(pointerup)="ink.up()"
@@ -41,7 +44,8 @@
 				[slide]="currentPreviewSlide()"
 				[canvasSize]="canvasSize()"
 				[mediaDataUrls]="mediaDataUrls()"
-				[zoom]="1"
+				[zoom]="layout().slide.scale"
+				[autoFit]="false"
 				[interactive]="false"
 			>
 				<pptx-presentation-ink-mirror
@@ -53,7 +57,7 @@
 	</div>
 
 	<!-- Next thumbnail -->
-	<div class="pptx-ng-mpresenter-next">
+	<div class="pptx-ng-mpresenter-next" [ngStyle]="layout().next">
 		<span class="pptx-ng-mpresenter-label">{{
 			'pptx.presenter.nextSlidePreview' | translate
 		}}</span>
@@ -75,7 +79,7 @@
 	</div>
 
 	<!-- Speaker notes (scrollable) -->
-	<div class="pptx-ng-mpresenter-notes">
+	<div class="pptx-ng-mpresenter-notes" [ngStyle]="layout().notes">
 		<div class="pptx-ng-mpresenter-label">{{ 'pptx.presenter.speakerNotes' | translate }}</div>
 		<div class="pptx-ng-mpresenter-notes-body">
 			@if (notes().hasRichNotes) {
@@ -97,7 +101,7 @@
 	</div>
 
 	<!-- Prev / Next controls -->
-	<div class="pptx-ng-mpresenter-ctl">
+	<div class="pptx-ng-mpresenter-ctl" [ngStyle]="layout().controls">
 		<button
 			type="button"
 			class="pptx-ng-mpresenter-navbtn"

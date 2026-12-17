@@ -137,6 +137,11 @@ shared `slideShowChrome()` in `ooxml-ui/pptx` makes this decision for every bind
 The presenter draws with the pen, highlighter, eraser and laser of the Presenter View toolbar on
 the console's current slide, in every binding. On a phone, where React, Vue and Angular show a
 single-column console, the same four tools sit above the current slide and draw on it the same way.
+That console fits the current slide to the screen with the deck's aspect ratio: across the width when
+the phone is upright, and on the left beside the notes, within the height too, when it is turned
+sideways (the shared `mobilePresenterLayout()`). The split-screen console, which Svelte and vanilla
+also show on a phone, fits its slide to its pane in every binding and refits it when the pane
+changes size.
 The audience window draws that ink and the laser dot
 over the slide itself, not over the whole window: when the window's shape differs from the slide's
 and the slide is letterboxed, the dot and the strokes stay on the content the presenter marked. The

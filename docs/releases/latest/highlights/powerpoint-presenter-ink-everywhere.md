@@ -14,6 +14,12 @@ The phone presenter console of the React, Vue and Angular viewers draws too: the
 highlighter and eraser sit above the current slide, and what the presenter draws on a phone reaches
 the audience window. Before, the phone console had no drawing tools at all.
 
+The phone console also fits the current slide to the screen. Vue drew it 640 pixels wide on any
+phone, so the slide was cut off at both edges, and on a phone turned sideways the slide stood taller
+than the screen. Now the slide keeps the deck's shape and fills the width when the phone is upright,
+and sits beside the notes, within the screen's height, when it is turned. The split-screen console
+that the Svelte and vanilla viewers show on a phone fits its slide to its pane in the same way.
+
 Viewers of a broadcast slideshow now follow the presenter by the same rule in every binding: they
 move each time the presenter changes slide and can look back at an earlier slide in between, without
 being pulled back by a collaborator's edit.
