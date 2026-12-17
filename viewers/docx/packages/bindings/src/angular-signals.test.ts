@@ -93,6 +93,9 @@ describe('WordEditorSignalsComponent', () => {
 			editor().documentModel = createDocument();
 			await vi.waitFor(() => expect(host.loads).toHaveLength(1));
 		} finally {
+			// A non-English locale lazy-loads the Insert ribbon strings; let that import finish before
+			// teardown, or Vitest reports it as an unhandled rejection.
+			await vi.dynamicImportSettled();
 			ref.destroy();
 			app.destroy();
 		}
@@ -119,6 +122,9 @@ describe('WordEditorSignalsComponent', () => {
 			component.handle.setZoom(90);
 			expect(zoom).toHaveBeenCalledTimes(1);
 		} finally {
+			// A non-English locale lazy-loads the Insert ribbon strings; let that import finish before
+			// teardown, or Vitest reports it as an unhandled rejection.
+			await vi.dynamicImportSettled();
 			ref.destroy();
 			app.destroy();
 		}

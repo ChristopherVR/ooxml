@@ -179,6 +179,9 @@ describe('framework state accessors', () => {
 			component.changeDetectorRef.detectChanges();
 			await vi.waitFor(() => expect(editor.element?.locale).toBe('fr'));
 		} finally {
+			// A non-English locale lazy-loads the Insert ribbon strings; let that import finish before
+			// teardown, or Vitest reports it as an unhandled rejection.
+			await vi.dynamicImportSettled();
 			component.destroy();
 			app.destroy();
 		}
