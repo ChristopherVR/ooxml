@@ -21,10 +21,14 @@ No peer dependencies. The package bundles the shared `<visio-viewer>` element an
 ## Quick start
 
 ```js
-import { mountViewer } from 'visio-vanilla-viewer';
+import { createVisioViewer } from 'visio-vanilla-viewer';
 
 const host = document.querySelector('#diagram'); // give it a height, e.g. 600px
-const viewer = mountViewer(host, { showToolbar: true });
+const viewer = createVisioViewer(host, {
+	showToolbar: true,
+	onDirtyChange: (dirty) => (document.querySelector('#save').disabled = !dirty),
+	onError: (error) => console.error(error),
+});
 
 document.querySelector('#open').addEventListener('change', async (event) => {
 	const file = event.target.files?.[0];
@@ -46,7 +50,7 @@ Give the host a height. `load()` takes a `File`, `Blob`, `Uint8Array` or `ArrayB
 
 ## Options
 
-`mountViewer(host, options)` creates a `<visio-viewer>` inside `host`. `viewer.update(options)` applies a partial change later; omitted options keep the viewer's current state.
+`createVisioViewer(host, options)` creates a `<visio-viewer>` inside `host` and returns a controller object. `viewer.update(options)` applies a partial change later; omitted options keep the viewer's current state. Besides the properties below it takes the `events` map and the callback slots `onReady`, `onLoad`, `onError`, `onDirtyChange`, `onModeChange`, `onPageChange`, `onZoomChange` and `onSelectionChange`. `mountViewer(host, options)`, the lower-level binding the framework packages share, is still exported.
 
 | Option          | What it does                                                                                       |
 | --------------- | -------------------------------------------------------------------------------------------------- |
@@ -63,6 +67,8 @@ Give the host a height. `load()` takes a `File`, `Blob`, `Uint8Array` or `ArrayB
 | `collaboration` | Shares the open drawing in a room while set; `null` leaves it.                                     |
 | `ribbonAddIns`  | Tabs your app adds after Help, as an Office add-in does.                                           |
 | `fonts`         | Font files your app supplies: drawn, printed and embedded in PDF (see Privacy below).              |
+| `theme`         | `'light'`, `'dark'` or `'auto'` (default): this viewer's own Office theme.                         |
+| `themeColors`   | `--vv-*` colour overrides, such as `{ accent: '#0f6cbd' }`.                                        |
 | `events`        | The event callback map (see [Events](#events)).                                                    |
 
 `mountViewer` returns the handle, plus `update(options)`, `destroy()` (idempotent) and `createFromTemplate(template)`:
@@ -95,6 +101,8 @@ viewer.update({
 | ---------------------- | ------------------------------------------------------------------------------------ |
 | `document-change`      | `{ document, dirty, kind }`, with `kind` `edit`, `undo`, `redo`, `remote` or `save`. |
 | `document-load`        | The loaded `VisioDocument`.                                                          |
+| `dirty-change`         | `true` when unsaved changes appear, `false` once saved.                              |
+| `mode-change`          | `'edit'` or `'view'`: the drawing became editable or read-only.                      |
 | `document-error`       | An `Error`, with its message in the viewer's language.                               |
 | `selection-change`     | Every selected shape, in order; `shape-select` gives the primary one, or `null`.     |
 | `page-change`          | The new page index.                                                                  |
@@ -103,15 +111,15 @@ viewer.update({
 | `collaboration-change` | Sharing started, stopped, or its status, sync or people changed.                     |
 | `office-ribbon-add-in` | A command of one of your `ribbonAddIns` tabs was chosen.                             |
 
-`viewer.controller.subscribe(listener)` reports the live viewer state (page, zoom, selection, search, edit and undo state) and returns an unsubscribe function; call it before `destroy()`.
+`viewer.getState()` returns the live viewer state (page, zoom, selection, search, edit and undo state), `null` once destroyed, and `viewer.subscribe(listener)` reports every change and returns its unsubscribe function. `viewer.on(event, listener)` listens to one event the same way. `setTheme(theme, colors?)`, `setLocale(locale)`, `setEditable(canEdit)` and `setReadOnly(readOnly)` are shorthands for `update()`, and `destroy()` is idempotent (`viewer.destroyed` tells you it ran); every handle member throws once destroyed.
 
 ## Your own UI
 
-To lay out your own window instead of mounting the whole viewer, `createViewerBuildingBlocks` returns the flat `toolbarProps`, `mode`, `loading`, `error` and `markClean()`, with `mountCanvas`, `mountToolbar`, `mountPageNavigation`, `mountInspector` and `mountShapes` to place each part in your own markup. They are read-only until you pass `canEdit: true`. See [building blocks](https://christophervr.github.io/ooxml/visio/building-blocks).
+To lay out your own window instead of mounting the whole viewer, `createViewerBuildingBlocks` returns the flat `toolbarProps`, `mode`, `loading`, `error` and `markClean()`, with `mountCanvas`, `mountToolbar`, `mountPageNavigation`, `mountInspector` and `mountShapes` to place each part in your own markup. `toolbarProps.actions` says, for every action, whether it can run now and a failure code when not (`not-ready`, `read-only`, `no-selection` and so on), and `onDirtyChange` and `onModeChange` report transitions. They are read-only until you pass `canEdit: true`. See [building blocks](https://christophervr.github.io/ooxml/visio/building-blocks).
 
 ## Theming
 
-The viewer follows the shared `--office-*` tokens (`--office-accent`, `--office-background`, `--office-foreground` and the rest) set on `:root`, a container or the element. It is light by default and dark when the system prefers it; `data-office-theme="light"` or `"dark"` on the document root forces one. `--vv-*` tokens restyle this viewer alone. See [theming](https://christophervr.github.io/ooxml/visio/theming).
+The viewer follows the shared `--office-*` tokens (`--office-accent`, `--office-background`, `--office-foreground` and the rest) set on `:root`, a container or the element. It is light by default and dark when the system prefers it; `data-office-theme="light"` or `"dark"` on the document root forces one. `--vv-*` tokens restyle this viewer alone. To theme one viewer from code, pass `theme` (`'light'`, `'dark'` or `'auto'`, a scoped `data-office-theme`) and `themeColors` (inline `--vv-*` overrides); neither touches the drawing. See [theming](https://christophervr.github.io/ooxml/visio/theming).
 
 ## Localisation
 

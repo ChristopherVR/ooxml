@@ -28,7 +28,8 @@ function EmbeddedDiagram({ content, canEdit, handle }) {
 
 `content` accepts the same bytes/Blob source as the viewer. `handle` receives the existing
 ViewerController; use `load`, `applyEdits`, `exportVsdx` and its reactive `state.edit.dirty`
-for host persistence. `onDocumentChange`, `onDirtyChange` and `onDocumentError` are optional.
+for host persistence. `onDocumentChange`, `onDirtyChange`, `onModeChange` and `onDocumentError`
+are optional; `onDirtyChange` and `onModeChange` are called once per transition, not on every edit.
 Give the canvas container a height and keep it mounted while loading.
 
 The flat `toolbarProps` is the whole contract a custom UI needs; every field comes from the
@@ -46,10 +47,49 @@ existing controller, so nothing is stored twice:
 | `onPageChange`, `onZoomChange`, `onZoomIn`, `onZoomOut`, `onFit`                                                                    | Viewing actions, always available.                                                                                                                                                                                                                                                         |
 | `onUndo`, `onRedo`, `onDuplicate`, `onGroup`, `onUngroup`, `onDelete`, `onCut`, `onCopy`, `onPaste`, `onToolChange`, `onTextChange` | Editing actions. They keep the controller's permission, loading and source-format checks. Clipboard actions use the mounted canvas and the browser clipboard, so they need a user gesture.                                                                                                 |
 | `onSearchChange`, `onNextSearchResult`, `onPreviousSearchResult`                                                                    | Search, always available.                                                                                                                                                                                                                                                                  |
+| `actions`                                                                                                                           | Every action's availability and the reason it is unavailable (see below). The `can...` flags are `actions[id].available`.                                                                                                                                                                  |
 
 `Inspector` consumes `inspectorProps`, and `ShapesPane` consumes `shapesProps`. The canvas
 itself mounts no title bar, ribbon, page controls, shape/stencil pane, inspector, file UI,
 recovery, settings or sharing dialogs. Existing VSDX editing/protection limits still apply.
+
+## Action availability {#action-availability}
+
+`toolbarProps.actions` answers "can I do this now, and if not, why?" for every action, so a custom
+UI can disable a control and say why in its own words. Each entry is
+`{ available, reason?, needsHostUi }`; `reason` is a code, never English text.
+
+| Action ids                                                                        | Notes                                                                           |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `undo`, `redo`, `duplicate`, `group`, `ungroup`, `delete`, `cut`, `paste`, `draw` | Editing: need permission, an editable source and an idle viewer.                |
+| `copy`                                                                            | Needs a source-backed drawing and a selection on the page, not permission.      |
+| `zoomIn`, `zoomOut`, `fit`                                                        | Need a page.                                                                    |
+| `openFile`, `pageSetup`, `settings`, `share`                                      | `needsHostUi: true`: the host renders the dialog from its `onOpen...` callback. |
+
+| Code                                 | Meaning                                                                                   |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `not-ready`                          | No drawing yet, or one is loading.                                                        |
+| `busy`                               | Another edit is still being applied.                                                      |
+| `read-only`                          | Editing is off (host permission, a `viewer` role, a read-only file, `capabilities.edit`). |
+| `no-source`                          | The drawing has no editable source (legacy `.vsd`, a model passed as `document`).         |
+| `no-page`                            | The drawing has no current page.                                                          |
+| `no-selection`                       | Nothing is selected.                                                                      |
+| `needs-multiple`                     | Grouping needs at least two shapes.                                                       |
+| `off-page`                           | The selection includes a shape of another page.                                           |
+| `nothing-to-undo`, `nothing-to-redo` | The history has no step that way.                                                         |
+| `zoom-limit`                         | The zoom is already at 10% or 800%.                                                       |
+| `not-enabled`                        | The host did not pass the `onOpen...` callback for this dialog.                           |
+
+```tsx
+const { toolbarProps } = useViewerBuildingBlocks({ content, canEdit });
+const paste = toolbarProps.actions.paste;
+<button disabled={!paste.available} title={paste.reason && t(`visio.${paste.reason}`)}>
+	Paste
+</button>;
+```
+
+`describeDiagramActions(state, callbacks)` (from `ooxml-ui/visio`) computes the same record from
+a controller state, for a host that keeps its own store.
 
 ## Permission and mode
 
@@ -269,8 +309,8 @@ export class EmbeddedDiagram implements OnChanges {
 ```
 
 The scoped service exposes readonly `state`, `toolbarProps`, `loading`, `error` and `mode`
-signals, the existing controller, and `documentChange`, `dirtyChange` and `documentError`
-event emitters. `DiagramCanvasComponent`, `ToolbarComponent`, `PageNavigationComponent`,
+signals, the existing controller, and `documentChange`, `dirtyChange`, `modeChange` and
+`documentError` event emitters (outputs of `ViewerBuildingBlocksComponent` too). `DiagramCanvasComponent`, `ToolbarComponent`, `PageNavigationComponent`,
 `InspectorComponent` and `ShapesPaneComponent` inject that owner. Place the provider on each editor host, rather
 than application-wide, to isolate multiple documents. Alternatively wrap controls in
 `<visio-building-blocks [content]="bytes" [canEdit]="allowed" (dirtyChange)="saveNeeded = $event">`

@@ -71,6 +71,8 @@ Give the host `display: block` and a height. `load()` takes a `File`, `Blob`, `U
 | `collaboration` | Shares the open drawing in a room while set; `null` leaves it.                                     |
 | `ribbonAddIns`  | Tabs your app adds after Help, as an Office add-in does.                                           |
 | `fonts`         | Font files your app supplies: drawn, printed and embedded in PDF (see Privacy below).              |
+| `theme`         | `'light'`, `'dark'` or `'auto'` (default): this viewer's own Office theme.                         |
+| `themeColors`   | `--vv-*` colour overrides, such as `{ accent: '#0f6cbd' }`.                                        |
 | `events`        | The event callback map; the same events are also outputs (see [Events](#events)).                  |
 
 The component instance is the handle; get it with a template variable or `@ViewChild(VisioViewerComponent)`:
@@ -101,6 +103,8 @@ Each event is an `@Output()` in camel case, and the `events` input takes the who
 | ----------------------- | ------------------------------------------------------------------------------------ |
 | `(documentChange)`      | `{ document, dirty, kind }`, with `kind` `edit`, `undo`, `redo`, `remote` or `save`. |
 | `(documentLoad)`        | The loaded `VisioDocument`.                                                          |
+| `(dirtyChange)`         | `true` when unsaved changes appear, `false` once saved.                              |
+| `(modeChange)`          | `'edit'` or `'view'`: the drawing became editable or read-only.                      |
 | `(documentError)`       | An `Error`, with its message in the viewer's language.                               |
 | `(selectionChange)`     | Every selected shape, in order; `(shapeSelect)` gives the primary one, or `null`.    |
 | `(pageChange)`          | The new page index.                                                                  |
@@ -113,11 +117,11 @@ Each event is an `@Output()` in camel case, and the `events` input takes the who
 
 ## Your own UI
 
-To lay out your own window instead of mounting the whole viewer, provide the `ViewerBuildingBlocks` service in your component's `providers` (or wrap the parts in `visio-building-blocks`); it, or `createViewerBuildingBlocks()` inside an injection context, exposes signals for the flat `toolbarProps`, `mode`, `loading`, `error` and `markClean()`, used with the standalone `visio-diagram-canvas`, `visio-diagram-toolbar`, `visio-page-navigation`, `visio-diagram-inspector` and `visio-shapes-pane` components. They are read-only until you pass `canEdit: true`. See [building blocks](https://christophervr.github.io/ooxml/visio/building-blocks).
+To lay out your own window instead of mounting the whole viewer, provide the `ViewerBuildingBlocks` service in your component's `providers` (or wrap the parts in `visio-building-blocks`); it, or `createViewerBuildingBlocks()` inside an injection context, exposes signals for the flat `toolbarProps`, `mode`, `loading`, `error` and `markClean()`, used with the standalone `visio-diagram-canvas`, `visio-diagram-toolbar`, `visio-page-navigation`, `visio-diagram-inspector` and `visio-shapes-pane` components. `toolbarProps.actions` says, for every action, whether it can run now and a failure code when not (`not-ready`, `read-only`, `no-selection` and so on), and `onDirtyChange` and `onModeChange` report transitions. They are read-only until you pass `canEdit: true`. See [building blocks](https://christophervr.github.io/ooxml/visio/building-blocks).
 
 ## Theming
 
-The viewer follows the shared `--office-*` tokens (`--office-accent`, `--office-background`, `--office-foreground` and the rest) set on `:root`, a container or the element. It is light by default and dark when the system prefers it; `data-office-theme="light"` or `"dark"` on the document root forces one. `--vv-*` tokens restyle this viewer alone. See [theming](https://christophervr.github.io/ooxml/visio/theming).
+The viewer follows the shared `--office-*` tokens (`--office-accent`, `--office-background`, `--office-foreground` and the rest) set on `:root`, a container or the element. It is light by default and dark when the system prefers it; `data-office-theme="light"` or `"dark"` on the document root forces one. `--vv-*` tokens restyle this viewer alone. To theme one viewer from code, pass `theme` (`'light'`, `'dark'` or `'auto'`, a scoped `data-office-theme`) and `themeColors` (inline `--vv-*` overrides); neither touches the drawing. See [theming](https://christophervr.github.io/ooxml/visio/theming).
 
 ## Localisation
 

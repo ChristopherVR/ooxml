@@ -37,10 +37,10 @@ Every binding accepts the same properties and reports the same events (the contr
 `ViewerProperties` and `ViewerEvents` in `ooxml-ui/visio`; [bindings](bindings.md) lists the native
 forms).
 
-| Surface    | Contract                                                                                                                                                                               |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Properties | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`                 |
-| Events     | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
+| Surface    | Contract                                                                                                                                                                                                              |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Properties | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `theme`, `themeColors`, `fonts`                        |
+| Events     | `document-load`, `document-change`, `document-error`, `dirty-change`, `mode-change`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 
 - `canEdit` (boolean) is the editing permission. The full viewer is editable by default and
   `canEdit: false` makes it read-only; the [building blocks](building-blocks.md) are read-only until
@@ -51,6 +51,15 @@ forms).
 - `document-change` carries `{ document, dirty, kind }`. `kind` is `edit`, `undo` or `redo` for this
   window's own changes, `remote` when a collaborator's change was applied, and `save` after
   `markClean()`.
+- `dirty-change` (boolean) fires when the drawing turns dirty or clean again, once per transition:
+  the first edit after a save, `markClean()`, or an undo back to the saved point.
+- `mode-change` (`'edit' | 'view'`) fires when the drawing becomes editable or read-only. It
+  follows the effective permission (`canEdit`, `readOnly`, `customization.capabilities.edit`, a
+  collaboration `viewer` role, a read-only cloud file, a drawing too large to edit) and whether the
+  open drawing has an editable source. It is the same value as the building blocks' `mode`.
+- `theme` (`'light' | 'dark' | 'auto'`) and `themeColors` (`VisioThemeColors | null`) theme this
+  viewer alone: a scoped `data-office-theme` and inline `--vv-*` overrides. See
+  [theming](theming.md#the-theme-and-themecolors-properties).
 - `markClean()` (on `viewer.controller`, and on the building blocks) declares the current content
   saved. A host that persists `exportVsdx()` itself calls it afterwards: `edit.dirty` becomes
   `false`, a `document-change` of kind `save` is emitted, and later edits and undo steps are

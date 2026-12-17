@@ -26,7 +26,20 @@ visio-viewer {
 }
 ```
 
-Light and dark follow the suite theme: the viewer is light by default, dark when the system prefers it, and the `data-office-theme="light" | "dark"` attribute on the document root forces one. There is no `theme` property on the element; the same switch that themes the other Office elements on the page themes the viewer.
+Light and dark follow the suite theme: the viewer is light by default, dark when the system prefers it, and the `data-office-theme="light" | "dark"` attribute on the document root forces one, so the same switch that themes the other Office elements on the page themes the viewer.
+
+## The `theme` and `themeColors` properties
+
+To theme one viewer without touching the page, every binding takes two properties (also on the element, `theme` reflected to the `theme` attribute):
+
+- `theme`: `'light'`, `'dark'` or `'auto'` (the default). `light` and `dark` set a scoped `data-office-theme` on the viewer itself, so the shared `--office-*` tokens resolve for that mode inside it only. `auto` removes the scope it set (never one your page put on the element) and inherits the page's theme again. Dropping the property in a framework binding returns to `auto`.
+- `themeColors`: `--vv-*` overrides as an object, such as `{ accent: '#0f6cbd', statusBackground: '#0f6cbd', statusInk: '#fff' }`. The keys are the tokens below in camel case (`font`, `background`, `surface`, `secondary`, `ink`, `muted`, `border`, `accent`, `accentSoft`, `accentInk`, `accentText`, `focus`, `danger`, `shadow`, `statusBackground`, `statusInk`). They are set inline on the element, so they win in light and dark alike; keys you leave out keep following the theme, and `null` or `{}` removes them all. A value that contains `;`, `{` or `}` is ignored.
+
+```tsx
+<VisioViewer theme="dark" themeColors={{ accent: '#c2431f' }} />
+```
+
+Changing either never reloads the drawing, resets the zoom or touches the drawing's own colours: only the chrome restyles.
 
 The default accent changed with this. The viewer used to hard-code `#3955a3`; it now takes `--office-accent` (`#2563eb` in light, `#6366f1` in dark). A host that wants the previous colour sets `--office-accent: #3955a3` or the `--vv-accent` override below.
 

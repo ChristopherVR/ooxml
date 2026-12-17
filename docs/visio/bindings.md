@@ -9,7 +9,7 @@ and marquee selection run inside the same shared web component for all bindings.
 
 | Framework | Package                | Export                                       |
 | --------- | ---------------------- | -------------------------------------------- |
-| Vanilla   | `visio-vanilla-viewer` | `mountViewer`                                |
+| Vanilla   | `visio-vanilla-viewer` | `createVisioViewer`, `mountViewer`           |
 | React     | `visio-react-viewer`   | `VisioViewer`                                |
 | Vue 3     | `visio-vue-viewer`     | `VisioViewer`                                |
 | Angular   | `visio-angular-viewer` | `VisioViewerComponent` (`visio-viewer-host`) |
@@ -37,13 +37,15 @@ All adapters accept the same properties:
 - `storage` and `customization`: host-owned save and open, and the shared customization object (see [Customization](api.md#customization) and [Host-owned storage](api.md#host-owned-storage-and-file-commands))
 - `fileProviders`: cloud places for File > Open, such as OneDrive (see [OneDrive](onedrive.md))
 - `fonts`: font files the host supplies, drawn, printed and embedded in PDF; a new array of the same files is not forwarded again (see [Viewer API](api.md#properties-and-events))
+- `theme`: `'light'`, `'dark'` or `'auto'` (default). Scopes the shared Office theme to this viewer; removing the prop returns to `auto` (see [theming](theming.md#the-theme-and-themecolors-properties))
+- `themeColors`: `--vv-*` colour overrides as an object (`{ accent: '#0f6cbd' }`); removing the prop clears them
 - `events`: typed callback map using literal event names
 
-The event map currently contains `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change` and `file-command`. It is derived from the canonical contract. All adapters pass every event; none parse documents or own another renderer.
+The event map currently contains `document-load`, `document-change`, `document-error`, `dirty-change`, `mode-change`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change` and `file-command`. It is derived from the canonical contract. All adapters pass every event; none parse documents or own another renderer.
 
 Property updates are partial. Native framework snapshots are diffed so unrelated rerenders do not undo an imperative load or a user-changed viewport. Omitted or `undefined` properties preserve current viewer state, except that removing the `limits` prop in a framework binding (or setting it to `undefined` in a vanilla update) restores the default package limits. `null` explicitly clears the document. Removing the `events` prop clears callback-map handlers. Supply a new document object for an external replacement; in-place mutation is not a supported reactivity mechanism. Page and zoom interactions may update internal viewer state; the props request changes when their framework updates them.
 
-`document-change` carries `{ document, dirty, kind }` where kind is `edit`, `undo`, `redo`, `remote` (a collaborator's change) or `save` (after `markClean()`). The imperative `ViewerHandle` exposes `element`, `controller`, `load(bytesOrBlob)` and `fit()`. Editing methods include `applyEdits(edits)`, `replacePlainText(pageId, shapeId, text)`, `duplicateSelection()`, `copySelection()`, `cutSelection()`, `pasteSelection()`, `undo()`, `redo()`, `cancelEdit()` and `exportVsdx()`. After the host has saved the exported bytes it calls `controller.markClean()`. Collaboration is driven through the property; `element.collaborationState`, `element.reconnectCollaboration()` and `element.stopCollaboration()` are on the handle's `element`. Clipboard preparation state is available at `controller.state.clipboard` through each native reactive subscription; clipboard methods require a browser user gesture and support the bounded viewer shape format. They forward to the same source-backed worker-isolated implementation. `ViewerEditState` and `VsdxExportResult` are shared exported types; state is available at `controller.state.edit`. Angular exposes the native `documentChange` output; every adapter supports the `document-change` callback map. Read access and operations through a framework handle fail clearly before mounting or after unmounting. A retained controller or element is also disposed when the owner unmounts. Vanilla returns the full shared binding with `update()` and idempotent `destroy()`.
+`document-change` carries `{ document, dirty, kind }` where kind is `edit`, `undo`, `redo`, `remote` (a collaborator's change) or `save` (after `markClean()`). `dirty-change` (a boolean) fires only when the drawing turns dirty or clean again (an edit after a save, `markClean()`, an undo back to the saved point), not on every edit. `mode-change` (`'edit'` or `'view'`) fires when the drawing becomes editable or read-only: `canEdit`, `readOnly`, `customization.capabilities.edit`, a collaboration `viewer` role, a read-only cloud file, or opening a drawing without an editable source (legacy `.vsd`). The imperative `ViewerHandle` exposes `element`, `controller`, `load(bytesOrBlob)` and `fit()`. Editing methods include `applyEdits(edits)`, `replacePlainText(pageId, shapeId, text)`, `duplicateSelection()`, `copySelection()`, `cutSelection()`, `pasteSelection()`, `undo()`, `redo()`, `cancelEdit()` and `exportVsdx()`. After the host has saved the exported bytes it calls `controller.markClean()`. Collaboration is driven through the property; `element.collaborationState`, `element.reconnectCollaboration()` and `element.stopCollaboration()` are on the handle's `element`. Clipboard preparation state is available at `controller.state.clipboard` through each native reactive subscription; clipboard methods require a browser user gesture and support the bounded viewer shape format. They forward to the same source-backed worker-isolated implementation. `ViewerEditState` and `VsdxExportResult` are shared exported types; state is available at `controller.state.edit`. Angular exposes the native `documentChange` output; every adapter supports the `document-change` callback map. Read access and operations through a framework handle fail clearly before mounting or after unmounting. A retained controller or element is also disposed when the owner unmounts. Vanilla returns the full shared binding with `update()` and idempotent `destroy()`.
 
 The editor itself mounts on the client. Separate Node tests verify all six entry points import without browser globals; React, Vue, Svelte and Solid also render empty native hosts on the server. React and Vue have tests hydrating their actual server markup before mounting the shared element. Angular server rendering and Solid/Svelte hydration remain unverified, as does cross-document mounting. These checks use the installed versions and do not imply full SSR-framework integration coverage.
 
@@ -68,7 +70,7 @@ Angular exposes native inputs and outputs. Add the standalone component to the a
 <visio-viewer-host [document]="diagram" (documentError)="reportError($event)" />
 ```
 
-Angular outputs are `documentLoad`, `documentChange`, `documentError`, `pageChange`, `zoomChange`, `shapeSelect`, `selectionChange`, `ribbonAddIn`, `collaborationChange` and `fileCommand`. `fileCommand` only reports the command; to cancel one, an Angular host returns `false` from the `events['file-command']` callback. The complete `events` callback map is also accepted as an input. Vue and Angular invoke the callback-map handler and then emit their native output; use either API unless both notifications are intended.
+Angular outputs are `documentLoad`, `documentChange`, `documentError`, `dirtyChange`, `modeChange`, `pageChange`, `zoomChange`, `shapeSelect`, `selectionChange`, `ribbonAddIn`, `collaborationChange` and `fileCommand`. `fileCommand` only reports the command; to cancel one, an Angular host returns `false` from the `events['file-command']` callback. The complete `events` callback map is also accepted as an input. Vue and Angular invoke the callback-map handler and then emit their native output; use either API unless both notifications are intended.
 
 For large immutable document models, use Vue `shallowRef`/`markRaw` and Svelte `$state.raw` rather than deeply proxying a newly constructed options object on every update. Rewrapping a document in a new reactive proxy changes its identity and requests an external replacement. In-place mutation is not supported.
 
@@ -89,13 +91,35 @@ Solid supplies a ref callback with the handle on mount and `undefined` on unmoun
 />
 ```
 
-Vanilla owns only the child it creates:
+Vanilla offers a controller object. `createVisioViewer` returns every handle member plus `getState()`, `subscribe(listener)`, `on(event, listener)` (each returns its unsubscribe function), `update(patch)`, `setTheme`, `setLocale`, `setEditable`, `setReadOnly`, `destroyed` and an idempotent `destroy()`, and takes the named callback slots `onReady`, `onLoad`, `onError`, `onDirtyChange`, `onModeChange`, `onPageChange`, `onZoomChange` and `onSelectionChange` next to the properties:
 
 ```ts
-const viewer = mountViewer(host, { document: diagram, zoom: 1 });
-viewer.update({ events: { 'document-error': reportError } });
+const viewer = createVisioViewer(host, {
+	document: diagram,
+	theme: 'dark',
+	onDirtyChange: (dirty) => setSaveEnabled(dirty),
+	onError: reportError,
+});
+const off = viewer.on('page-change', (index) => console.log(index));
+viewer.setReadOnly(true);
 // Later:
+off();
 viewer.destroy();
 ```
+
+`mountViewer` (the lower-level shared binding with `update()` and `destroy()`) is still exported.
+
+## Reactive viewer state
+
+Every binding exposes the controller's state (page, zoom, selection, search, edit and undo state, `canEdit`, loading and error) through its own reactivity, built on the controller's `subscribe`. It is `null` before the viewer mounts and after it unmounts, and follows a remount.
+
+| Framework | Accessor                                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------------------- |
+| React     | `useVisioViewerState(ref)`, through `useSyncExternalStore`                                                    |
+| Vue       | `useVisioViewerState(templateRef)`, a read-only `shallowRef`                                                  |
+| Angular   | `viewer.state`, a read-only signal on the component (`viewer.state()?.zoom`)                                  |
+| Svelte    | `viewer.getState()` on the bound component, a readable store (`$state`)                                       |
+| Solid     | `createVisioViewerState(handle)`, an accessor for a handle accessor (for example a signal set by `viewerRef`) |
+| Vanilla   | `viewer.getState()` and `viewer.subscribe(listener)`                                                          |
 
 Style hooks are native to each framework: React `className`/`style`, Vue inherited attributes, Angular host attributes, Svelte `class`/`style`, and Solid `class`/`style`. The application must give the host a usable height. Shared viewer styling and accessibility live in the custom element.
