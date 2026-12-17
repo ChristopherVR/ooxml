@@ -930,8 +930,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       A rule with several ranges has its formula rewritten for each range as its cells move and
       splits into one rule per distinct result, as Excel does (measured). A sort state moves only when the band covers its whole
       range, header row included (measured).
-- [ ] **P2** Insert cells and delete cells (a band) still leave a range that crosses the band's edge
-      where it is for the edit ranges, ignored errors and hyperlinks of a sheet (not measured); the
+- [ ] **P2** Insert cells and delete cells (a band) preserve a single hyperlink range when the shift
+      crosses it, and move, resize or remove a link fully covered by the band (measured in Excel 16,
+      `xlsx/edit/shift-hyperlinks.test.ts`). Allow Edit Ranges can split when crossed (measured in
+      Excel 16); saved ordering and ignored-error behavior still need native verification. The
       auto-filter, whose live range and saved range disagree after a band shift in Excel 16,
       keeps the saved-markup rule; Excel 16's worksheet AutoFilter restrictions are covered for
       vertical shifts that would split the filter header and for partial-cell inserts anywhere

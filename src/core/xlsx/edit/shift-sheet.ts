@@ -120,11 +120,11 @@ export function shiftSheetContent(
 		if (moved.length) sheet.ignoredErrors = moved;
 		else delete sheet.ignoredErrors;
 	}
-	// A hyperlink has a single ref. Each surviving rectangle keeps the same
-	// destination, tooltip and display text, including internal links.
-	sheet.hyperlinks = sheet.hyperlinks.flatMap((link) =>
-		moveReferences(link.range).map((range) => ({ ...link, range })),
-	);
+	// Excel retains a single hyperlink rectangle if a partial cell shift cuts across it.
+	sheet.hyperlinks = sheet.hyperlinks.flatMap((link) => {
+		const range = moveRange(link.range);
+		return range ? [{ ...link, range }] : [];
+	});
 	sheet.comments = sheet.comments.flatMap((c) => {
 		const range = moveRange({ start: c.address, end: c.address });
 		return range ? [{ ...c, address: range.start }] : [];
