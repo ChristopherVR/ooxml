@@ -1,9 +1,11 @@
+import JSZip from 'jszip';
+import { buildXml } from '../xml/index';
 import { expect, it } from 'vitest';
 import { createVsdx } from './create-document';
 import { editVsdx, type VisioEdit } from './edit';
 import { parseVsdx } from './parser';
 import { VisioPackage } from './package';
-import { attribute } from './sheet';
+import { attribute, children } from './sheet';
 import { topShape } from './edit-connector';
 import { cells } from './edit-geometry-cells';
 import {
@@ -113,3 +115,58 @@ it('reorders on drag, detaches on exit, rejoins on drop and honours membership l
 	expect(await relation(empty.bytes, '4')).toBe('SUM(DEPENDSON(2))');
 	for (const id of ids) expect(await relation(empty.bytes, id)).toBeUndefined();
 });
+
+it.each([
+	['msvSDListRequiredCategories', 'Pumps;Valves'],
+	['msvSDListExcludedCategories', 'Spare;Retired'],
+])(
+	'preserves an imported %s rule and existing membership across a same-page edit',
+	async (rule, value) => {
+		const path = 'visio/pages/page1.xml';
+		const original = await list('horizontal-list');
+		const root = await (await VisioPackage.open(original)).readXml(path);
+		const listShape = topShape(root, '4')!;
+		const user = children(listShape, 'Section').find(
+			(section) => attribute(section, 'N') === 'User',
+		)!;
+		const row = root.ownerDocument!.createElementNS(root.namespaceURI, 'Row');
+		row.setAttribute('N', rule);
+		const cell = root.ownerDocument!.createElementNS(root.namespaceURI, 'Cell');
+		cell.setAttribute('N', 'Value');
+		cell.setAttribute('U', 'STR');
+		cell.setAttribute('V', value);
+		cell.setAttribute('F', `"${value}"`);
+		row.appendChild(cell);
+		user.appendChild(row);
+		const zip = await JSZip.loadAsync(original);
+		zip.file(path, buildXml(root.ownerDocument!));
+		const imported = await zip.generateAsync({ type: 'uint8array' });
+		await expect(
+			editVsdx(imported, [
+				{ type: 'set-container-members', shapeId: '4', pageId, memberIds: ['1'] },
+			]),
+		).rejects.toMatchObject({ code: 'EDIT_TARGET_NOT_FOUND' });
+		const saved = await editVsdx(imported, [
+			{ type: 'create-rectangle', pageId, shapeId: '5', x: 1, y: 1, width: 1, height: 1 },
+		]);
+		expect(saved.changedParts).toContain(path);
+		const page = await read(saved.bytes);
+		expect(page.shapes.find((shape) => shape.id === '5')).toBeDefined();
+		expect(page.shapes.find((shape) => shape.id === '4')?.structure).toEqual({
+			type: 'list',
+			direction: 0,
+			memberIds: ids,
+		});
+		const reopened = await (await VisioPackage.open(saved.bytes)).readXml(path);
+		const sheet = topShape(reopened, '4')!;
+		const savedRule = Array.from(sheet.getElementsByTagNameNS(sheet.namespaceURI, 'Row')).find(
+			(node) => attribute(node, 'N') === rule,
+		);
+		const savedValue = children(savedRule, 'Cell')[0];
+		expect(attribute(savedValue, 'F')).toBe(`"${value}"`);
+		expect(attribute(savedValue, 'V')).toBe(value);
+		expect(attribute(savedValue, 'U')).toBe('STR');
+		for (const id of ['4', ...ids])
+			expect(await relation(saved.bytes, id)).toBe(await relation(imported, id));
+	},
+);

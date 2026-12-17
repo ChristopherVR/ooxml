@@ -4217,7 +4217,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       reverse links for containers (`DEPENDSON` kinds 1 and 4) and lists (2 and 5).
       Dragging updates list order and membership, subject to locks (`edit-ordered-list.test.ts`).
 - [ ] **P1** List items retain their drop positions after dragging. Reflow them to the list's
-      spacing and alignment after changes and support imported category constraints.
+      spacing and alignment after changes. Visio's
+      [InsertListMember](https://learn.microsoft.com/en-us/office/vba/api/visio.containerproperties.insertlistmember)
+      enforces category restrictions. Imported required and excluded category rules and their
+      membership links survive a same-page save and reopen (`edit-ordered-list.test.ts`);
+      generic membership editing stays disabled until those restrictions can be evaluated.
 - [x] **P1** Data linking stores a data connection (`connections.xml`), the command and the primary key;
       refresh matches rows by the key column and reports shapes whose row vanished
       (`data-connections.ts`, `data-refresh.ts`). Visio does not yet refresh from the
