@@ -18,8 +18,26 @@ import type { PptxSlide } from 'ooxml-core/pptx';
 /** Fields a background choice replaces. */
 export type SlideBackgroundPatch = Pick<
 	PptxSlide,
-	'backgroundColor' | 'backgroundImage' | 'backgroundGradient' | 'backgroundPattern'
+	| 'backgroundColor'
+	| 'backgroundImage'
+	| 'backgroundImagePath'
+	| 'backgroundGradient'
+	| 'backgroundPattern'
 >;
+
+/**
+ * Merge `patch` into `slide`. A patch that sets or removes the background picture also drops
+ * the package part the previous one was loaded from (`backgroundImagePath`), unless it names
+ * one itself: a shared room uses that path in place of the picture, so a stale one would bring
+ * the original background back.
+ */
+export function mergeSlidePatch(slide: PptxSlide, patch: Partial<PptxSlide>): PptxSlide {
+	const next = { ...slide, ...patch };
+	if ('backgroundImage' in patch && !('backgroundImagePath' in patch)) {
+		delete next.backgroundImagePath;
+	}
+	return next;
+}
 
 /**
  * Solid fill: the colour becomes the whole background, so the picture,
@@ -29,6 +47,7 @@ export function solidBackgroundPatch(hex: string): SlideBackgroundPatch {
 	return {
 		backgroundColor: hex,
 		backgroundImage: undefined,
+		backgroundImagePath: undefined,
 		backgroundGradient: undefined,
 		backgroundPattern: undefined,
 	};
@@ -44,6 +63,7 @@ export function imageBackgroundPatch(
 ): Omit<SlideBackgroundPatch, 'backgroundColor'> {
 	return {
 		backgroundImage: dataUrl,
+		backgroundImagePath: undefined,
 		backgroundGradient: undefined,
 		backgroundPattern: undefined,
 	};
@@ -54,6 +74,7 @@ export function clearBackgroundPatch(): SlideBackgroundPatch {
 	return {
 		backgroundColor: undefined,
 		backgroundImage: undefined,
+		backgroundImagePath: undefined,
 		backgroundGradient: undefined,
 		backgroundPattern: undefined,
 	};

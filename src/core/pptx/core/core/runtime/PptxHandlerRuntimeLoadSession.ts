@@ -28,6 +28,7 @@ import {
 	slidePartRelsPath,
 } from '../../services/PptxSlideLoaderService';
 import { rememberSlideBackgroundOrigin } from './authored-slide-background';
+import { visitMarkupRelationships } from './element-relationship-ids';
 import { enrichBulletPictureImages } from './bullet-picture-image-enrichment';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeEmbeddedFonts';
 import { selectSlidePositions } from './slide-selection';
@@ -535,6 +536,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		});
 	}
 
+	/** The package part a resolved background URL was loaded from, if it has one. */
+	protected backgroundImagePartPath(url: string): string | undefined {
+		for (const [path, image] of this.imageDataCache) {
+			// Recoloured previews also live in this cache but have no package part.
+			if (url === image && this.zip.file(path)) return path;
+		}
+		return undefined;
+	}
+
 	protected async loadSlidesForPresentation(
 		sectionBySlideId: Map<string, { sectionId: string; sectionName: string }>,
 		onSlideLoaded?: Parameters<typeof this.slideLoaderService.loadSlides>[0]['onSlideLoaded'],
@@ -592,6 +602,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			getLayoutBackgroundColor: (slidePath) => this.getLayoutBackgroundColor(slidePath),
 			extractBackgroundGradient: (slideXml) => this.extractBackgroundGradient(slideXml),
 			getLayoutBackgroundGradient: (slidePath) => this.getLayoutBackgroundGradient(slidePath),
+			backgroundImagePath: (url) => this.backgroundImagePartPath(url),
 			extractBackgroundImage: (slideXml, slidePath) =>
 				this.extractBackgroundImage(slideXml, slidePath),
 			extractBackgroundImageProperties: (slideXml, rootElement) =>
@@ -599,8 +610,19 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			getLayoutBackgroundImage: (slidePath) => this.getLayoutBackgroundImage(slidePath),
 			getLayoutBackgroundImageProperties: (slidePath) =>
 				this.getLayoutBackgroundImageProperties(slidePath),
-			rememberSlideBackgroundOrigin: (slidePath, origin) =>
-				rememberSlideBackgroundOrigin(this, slidePath, origin),
+			rememberSlideBackgroundOrigin: (slidePath, origin) => {
+				if (origin.rawBgPr?.['a:blipFill']) {
+					const targets = new Map<string, string>();
+					const rels = this.slideRelsMap.get(slidePath);
+					visitMarkupRelationships(origin.rawBgPr, (node, key) => {
+						const id = node[key] as string;
+						const target = rels?.get(id);
+						if (target) targets.set(id, target);
+					});
+					origin.pictureTargets = targets;
+				}
+				rememberSlideBackgroundOrigin(this, slidePath, origin);
+			},
 			extractSlideNotes: (slidePath) => this.extractSlideNotes(slidePath),
 			extractSlideComments: (slidePath) => this.extractSlideComments(slidePath),
 			extractModernSlideComments: (slidePath) => this.extractModernSlideComments(slidePath),

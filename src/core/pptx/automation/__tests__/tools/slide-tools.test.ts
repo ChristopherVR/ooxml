@@ -129,6 +129,20 @@ describe('updateSlideProperties', () => {
 		expect(result.pptxData.slides[0].backgroundColor).toBe('#ff0000');
 		expect(result.pptxData.slides[0].notes).toBe('Updated notes');
 	});
+
+	it('drops the package path of a background picture it replaces', () => {
+		const context = ctx();
+		Object.assign(context.pptxData.slides[0]!, {
+			backgroundImage: 'blob:loaded',
+			backgroundImagePath: 'ppt/media/image1.png',
+		});
+		const result = updateSlideProperties(context, {
+			slideIndex: 0,
+			backgroundImage: 'data:image/png;base64,AAAA',
+		});
+		expect(result.pptxData.slides[0]!.backgroundImage).toBe('data:image/png;base64,AAAA');
+		expect(result.pptxData.slides[0]).not.toHaveProperty('backgroundImagePath');
+	});
 });
 
 describe('setSlideTransition', () => {

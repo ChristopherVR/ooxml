@@ -41,6 +41,7 @@ describe('createSlideBackgroundActions', () => {
 					...buildSlide('a'),
 					backgroundColor: '#ff0000',
 					backgroundImage: 'data:image/png;base64,x',
+					backgroundImagePath: 'ppt/media/image1.png',
 					backgroundGradient: 'linear-gradient(#fff, #000)',
 				},
 			],
@@ -55,6 +56,8 @@ describe('createSlideBackgroundActions', () => {
 		const slide = store.get().slides[0];
 		expect(slide.backgroundColor).toBeUndefined();
 		expect(slide.backgroundImage).toBeUndefined();
+		// The core updateSlide drops the package path of the removed picture.
+		expect(slide).not.toHaveProperty('backgroundImagePath');
 		expect(slide.backgroundGradient).toBeUndefined();
 	});
 

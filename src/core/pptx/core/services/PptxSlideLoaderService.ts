@@ -262,11 +262,15 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 			// showing what its layout and master provide. Without this record it
 			// wrote the resolved colour back as a slide-level `p:bg`, which
 			// outranks both and pinned every slide to flat white.
+			const backgroundImagePath = backgroundImage
+				? params.backgroundImagePath?.(backgroundImage)
+				: undefined;
 			params.rememberSlideBackgroundOrigin(path, {
 				authored: Boolean(ownBackgroundColor || ownBackgroundGradient || ownBackgroundImage),
 				color: backgroundColor,
 				gradient: backgroundGradient || undefined,
 				image: backgroundImage,
+				imagePath: backgroundImagePath,
 				rawBgPr: params.extractOwnBackgroundNode(slideXmlObj),
 				rawBgRef: params.extractOwnBackgroundRefNode(slideXmlObj),
 			});
@@ -405,6 +409,8 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 				backgroundColor,
 				backgroundGradient: backgroundGradient || undefined,
 				backgroundImage,
+				// Recorded for blob and data URL loads alike, so either can share the part by path.
+				...(backgroundImagePath && { backgroundImagePath }),
 				backgroundImageProperties,
 				backgroundStyleRef: slideBackgroundStyleRefFromNode(
 					params.extractOwnBackgroundRefNode(slideXmlObj),

@@ -209,6 +209,12 @@ console.log('all entry points import');\n`,
 	await copyFile(new URL(controlsSmoke, import.meta.url), path.join(work, controlsSmoke));
 	run('node', [controlsSmoke], work);
 	console.log('Word content controls fill and save through every entry pairing (ESM and CJS)');
+	const seedSmoke = 'pptx-package-seed-smoke.mjs';
+	await copyFile(new URL(seedSmoke, import.meta.url), path.join(work, seedSmoke));
+	run('node', [seedSmoke], work);
+	console.log(
+		'PowerPoint pictures are shared by package path through every entry pairing (ESM and CJS)',
+	);
 
 	// A web host bundles the package for the browser, with no Node fallbacks: no browser entry may
 	// reach a Node built-in or a Node-only package (the Node-only subpaths are skipped).

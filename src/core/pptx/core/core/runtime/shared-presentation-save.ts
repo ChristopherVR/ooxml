@@ -2,7 +2,7 @@ import type JSZip from 'jszip';
 import { relationshipsPartFor } from '../../../../opc/relationships';
 import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 import { isTemplateElementId } from '../../utils/group-ops';
-import { containsSharedModel } from '../../utils/shared-model';
+import { containsSharedModel, isSharedSlide, shareModel } from '../../utils/shared-model';
 import { remapPartPaths } from '../builders/duplicate-slide-parts';
 import { applyPartBinding, type Binding } from './element-part-binding';
 import { elementRelationshipIds, type EnvelopeCopies } from './element-relationship-ids';
@@ -53,7 +53,8 @@ function copySlide(slide: PptxSlide): PptxSlide {
 	for (const [i, element] of slide.elements.entries()) {
 		if (isTemplateElementId(element.id)) copy.elements[i] = element;
 	}
-	return copy;
+	// The slide writer only resolves a background by package path for room slides.
+	return isSharedSlide(slide) ? shareModel(copy) : copy;
 }
 
 /**

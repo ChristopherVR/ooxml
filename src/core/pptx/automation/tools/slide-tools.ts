@@ -219,6 +219,8 @@ export function updateSlideProperties(
 	}
 	if (params.backgroundImage !== undefined) {
 		slide.backgroundImage = params.backgroundImage;
+		// The package part of the previous picture no longer describes the background.
+		delete slide.backgroundImagePath;
 	}
 	if (params.notes !== undefined) {
 		slide.notes = params.notes;

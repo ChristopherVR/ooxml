@@ -39,6 +39,7 @@ export const SLIDE_BACKGROUND_SECTION: SlideBackgroundSection = {
 			write: (_slide, value) => ({
 				backgroundColor: String(value),
 				backgroundImage: undefined,
+				backgroundImagePath: undefined,
 				backgroundGradient: undefined,
 				backgroundPattern: undefined,
 			}),

@@ -46,6 +46,10 @@ export interface AuthoredSlideBackground {
 	color?: string | undefined;
 	gradient?: string | undefined;
 	image?: string | undefined;
+	/** Original package part for comparing inline room data and restoring relationships. */
+	imagePath?: string | undefined;
+	/** Original targets referenced by the picture fill, including extension images. */
+	pictureTargets?: ReadonlyMap<string, string> | undefined;
 	/**
 	 * A deep-cloned snapshot of the slide's own `<p:bgPr>` exactly as parsed at
 	 * load, when it authored one. `color` above is the flattened, alpha-blended

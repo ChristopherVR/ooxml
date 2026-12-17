@@ -10,7 +10,7 @@
  */
 
 import type { CollaborationMedia } from './collaboration-media';
-import { isLocalOnlyUrl, mediaTokenId } from './collaboration-media-token';
+import { isLiteralText, isLocalOnlyUrl, mediaTokenId } from './collaboration-media-token';
 
 /** Why a value from the room was left out, when the reader should be told. */
 export interface MediaValueIssue {
@@ -25,6 +25,7 @@ export function inboundString(
 	value: string,
 	issues: MediaValueIssue[],
 ): string | undefined {
+	if (isLiteralText(key)) return value;
 	if (value.startsWith('ooxml-media:')) {
 		const id = mediaTokenId(value);
 		const resolved = id === undefined ? { missing: 'invalid' as const } : media.resolve(id);

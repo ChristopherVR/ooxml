@@ -31,6 +31,7 @@ import type { LoadPartReader } from './load-part-reader';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeLoadSession';
 import { resolveTemplateImages } from './resolve-template-images';
 import { recordSlideFingerprints } from './slide-fingerprint';
+import { stampPackageFingerprint } from '../../utils/package-fingerprint';
 import { isFiniteNumber } from '../../../../units/finite';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -386,6 +387,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		);
 		const slidesWithWarnings = this.attachSlideWarnings(slides);
 		this.resetElementIdCounter(slides);
+		// Names the package these paths belong to. Stamped before the baseline below, so
+		// handing the slides straight back to `save()` still fingerprints identically.
+		if (this.zipSaveSnapshot)
+			stampPackageFingerprint(slidesWithWarnings, this.zipSaveSnapshot.base);
 		// Baseline for the save pipeline's "this slide still matches the bytes
 		// in the archive" check. Taken from the slides the CALLER receives, not
 		// the pre-warning ones, so handing them straight back to `save()`
@@ -756,8 +761,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// the master's flat colour). A slide that authored its own `p:bg`, or
 		// whose background the user changed since load, keeps it.
 		const origin = slideBackgroundOrigin(this, slidePath);
+		// A room names an unedited loaded picture by its package path instead of its URL.
+		const shown =
+			!slide.backgroundImage &&
+			slide.backgroundImagePath !== undefined &&
+			slide.backgroundImagePath === origin?.imagePath
+				? { ...slide, backgroundImage: origin.image }
+				: slide;
 		const inheritsBackground = origin
-			? slideBackgroundIsPurelyInherited(origin, slide)
+			? slideBackgroundIsPurelyInherited(origin, shown)
 			: !slide.rawXml || !this.extractBackgroundColor(slide.rawXml);
 		if (inheritsBackground) {
 			// The colour and gradient getters fall back to the master through the
@@ -772,6 +784,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			updated.backgroundColor = color ?? slide.backgroundColor;
 			updated.backgroundGradient = gradient;
 			updated.backgroundImage = image;
+			// The old layout's picture path no longer describes the background.
+			const imagePath = image ? this.backgroundImagePartPath(image) : undefined;
+			if (imagePath) {
+				updated.backgroundImagePath = imagePath;
+				// Keep a room's form: the path in place of this handler's URL.
+				if (shown !== slide) delete updated.backgroundImage;
+			} else delete updated.backgroundImagePath;
 			// Re-baseline what "inherited" now means, so a save keeps deferring
 			// to the layout instead of freezing these values into a slide `p:bg`.
 			rememberSlideBackgroundOrigin(this, slidePath, {
@@ -779,6 +798,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				color: updated.backgroundColor,
 				gradient,
 				image,
+				...(imagePath && { imagePath }),
 			});
 		}
 

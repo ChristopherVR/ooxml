@@ -153,4 +153,19 @@ describe('editor-mutations', () => {
 		expect(next[1].transition).toStrictEqual({ type: 'fade', durationMs: 500 });
 		expect(next).not.toBe(slides);
 	});
+
+	it('updateSlide and updateAllSlides drop the loaded path of a replaced background picture', () => {
+		const slides = [
+			{ ...slide('a', []), backgroundImagePath: 'ppt/media/image1.png' },
+			{ ...slide('b', []), backgroundImagePath: 'ppt/media/image1.png' },
+		];
+		const one = updateSlide(slides, 0, { backgroundImage: undefined });
+		expect(one[0]).not.toHaveProperty('backgroundImagePath');
+		expect(one[1]).toBe(slides[1]);
+		const all = updateAllSlides(slides, { backgroundImage: 'data:image/png;base64,AAAA' });
+		for (const item of all) expect(item).not.toHaveProperty('backgroundImagePath');
+		expect(updateSlide(slides, 0, { hidden: true })[0]?.backgroundImagePath).toBe(
+			'ppt/media/image1.png',
+		);
+	});
 });

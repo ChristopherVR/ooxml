@@ -65,7 +65,7 @@ function reconcileScalars(
 			continue;
 		}
 		// A page-local URL is written as its media token (collaboration-media-token.ts).
-		const next = sharedValue(rec[key]);
+		const next = sharedValue(rec[key], key);
 		const current = ymap.get(key);
 		if (next === undefined) {
 			if (current !== undefined) {

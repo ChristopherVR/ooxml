@@ -911,3 +911,21 @@ describe('editorStateService', () => {
 		expect(svc.slides()[0].elements.some((el) => el.type === 'group')).toBeFalsy();
 	});
 });
+
+describe('editorStateService updateSlide', () => {
+	it('drops the loaded picture path when the background picture is removed', () => {
+		const svc = new EditorStateService();
+		svc.setSlides([
+			{
+				...slide('s1', []),
+				backgroundImage: 'blob:loaded',
+				backgroundImagePath: 'ppt/media/image1.png',
+			},
+		]);
+
+		svc.updateSlide(0, { backgroundImage: undefined });
+
+		expect(svc.slides()[0]).not.toHaveProperty('backgroundImagePath');
+		expect(svc.slides()[0]?.backgroundImage).toBeUndefined();
+	});
+});

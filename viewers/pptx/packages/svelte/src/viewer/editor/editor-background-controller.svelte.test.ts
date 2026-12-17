@@ -36,7 +36,12 @@ describe('editorBackgroundController', () => {
 
 	it('patchSlide applies a shared Background card patch to the current slide, undoably', () => {
 		const editor = make();
-		editor.setSlides([slide('a', { backgroundImage: 'data:image/png;base64,x' })]);
+		editor.setSlides([
+			slide('a', {
+				backgroundImage: 'data:image/png;base64,x',
+				backgroundImagePath: 'ppt/media/image1.png',
+			}),
+		]);
 		editor.backgroundOps.patchSlide({
 			backgroundColor: '#112233',
 			backgroundImage: undefined,
@@ -45,8 +50,11 @@ describe('editorBackgroundController', () => {
 		expect(editor.slides[0].backgroundColor).toBe('#112233');
 		expect(editor.slides[0].backgroundImage).toBeUndefined();
 		expect(editor.slides[0].showMasterShapes).toBeFalsy();
+		// The core updateSlide drops the package path of the replaced picture.
+		expect(editor.slides[0]).not.toHaveProperty('backgroundImagePath');
 		editor.undo();
 		expect(editor.slides[0].backgroundImage).toBe('data:image/png;base64,x');
+		expect(editor.slides[0].backgroundImagePath).toBe('ppt/media/image1.png');
 	});
 
 	it('clearSlideBackground drops every background field on the current slide', () => {

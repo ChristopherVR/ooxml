@@ -29,6 +29,7 @@ import {
 	isTemplateElement,
 	isTemplateElementId,
 	makeCloneId,
+	mergeSlidePatch,
 	replaceElementInList,
 	rerouteConnectorsForMovedElements,
 	slideSpaceElement,
@@ -924,7 +925,7 @@ export class EditorStateService {
 			return;
 		}
 		this.history.record(this.captureSnapshot(), this.t('pptx.undoAction.slideProperties'));
-		this.slides.set(slides.map((s, i) => (i === slideIndex ? { ...s, ...patch } : s)));
+		this.slides.set(slides.map((s, i) => (i === slideIndex ? mergeSlidePatch(s, patch) : s)));
 		this.dirty.set(true);
 	}
 
