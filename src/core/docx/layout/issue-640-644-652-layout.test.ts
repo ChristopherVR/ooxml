@@ -70,7 +70,8 @@ it.each([
 	{ unbordered: 0, style: 'single', size: 8, color: '000000', rowBorderPt: 1 },
 	{ unbordered: 2, style: 'single', size: 8, color: 'FF0000', rowBorderPt: 1 },
 	{ unbordered: 2, style: 'single', size: 16, color: '000000', rowBorderPt: 2 },
-	{ unbordered: 2, style: 'double', size: 8, color: '000000', rowBorderPt: 2.88 },
+	// A double rule takes its nominal 3 x sz / 8 pt in the rows, not its 0.12 pt-floored bands (2228).
+	{ unbordered: 2, style: 'double', size: 8, color: '000000', rowBorderPt: 3 },
 ] as const)(
 	'reserves $rowBorderPt pt for $style borders with unbordered column $unbordered (#644)',
 	({ unbordered, style, size, color, rowBorderPt }) => {
