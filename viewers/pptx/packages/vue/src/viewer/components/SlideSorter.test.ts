@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import { insertSlidePaste, type SlidePasteRequest } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, test } from 'vitest';
+import { h, ref } from 'vue';
 
 import type { CanvasSize } from '../types';
 import SlideSorter from './SlideSorter.vue';
@@ -19,16 +20,12 @@ function makeSlides(count: number): PptxSlide[] {
 	);
 }
 
+function sorterProps(slides: PptxSlide[], activeIndex = 0, canEdit = false) {
+	return { slides, canvasSize, mediaDataUrls: new Map<string, string>(), activeIndex, canEdit };
+}
+
 function mountSorter(slides: PptxSlide[], activeIndex = 0, canEdit = false) {
-	return mount(SlideSorter, {
-		props: {
-			slides,
-			canvasSize,
-			mediaDataUrls: new Map<string, string>(),
-			activeIndex,
-			canEdit,
-		},
-	});
+	return mount(SlideSorter, { props: sorterProps(slides, activeIndex, canEdit) });
 }
 
 /** A row of the shared context menu, read through its shadow root. */
@@ -51,6 +48,51 @@ describe('slideSorter', () => {
 		const tiles = wrapper.findAll('.pptx-vue-sorter-tile');
 		expect(tiles[2]!.classes()).toContain('is-active');
 		expect(tiles[0]!.classes()).not.toContain('is-active');
+	});
+
+	it('focuses the active slide and returns focus to the invoking button on close', async () => {
+		const show = ref(false);
+		const props = sorterProps(makeSlides(3), 1);
+		const wrapper = mount(
+			{
+				render: () =>
+					h('div', [h('div', { id: 'bar' }), show.value ? h(SlideSorter, props) : null]),
+			},
+			{ attachTo: document.body },
+		);
+		try {
+			const bar = wrapper.get('#bar').element.attachShadow({ mode: 'open' });
+			const opener = document.createElement('button');
+			bar.append(opener);
+			opener.focus();
+			show.value = true;
+			await wrapper.vm.$nextTick();
+
+			expect(document.activeElement).toBe(wrapper.get('[data-index="1"]').element);
+
+			show.value = false;
+			await wrapper.vm.$nextTick();
+
+			expect(bar.activeElement).toBe(opener);
+		} finally {
+			wrapper.unmount();
+		}
+	});
+
+	it.each(['Enter', ' '])('selects a focusable tile with %j', async (key) => {
+		const wrapper = mountSorter(makeSlides(3));
+		const tiles = wrapper.findAll('.pptx-vue-sorter-tile');
+
+		expect(tiles[1]!.attributes('tabindex')).toBe('0');
+		expect(tiles[1]!.attributes('role')).toBe('button');
+
+		await tiles[1]!.trigger('keydown', { key });
+
+		expect(tiles[1]!.attributes('aria-pressed')).toBe('true');
+		expect(tiles[0]!.attributes('aria-pressed')).toBe('false');
+		expect(wrapper.emitted('select')).toBeUndefined();
+
+		wrapper.unmount();
 	});
 
 	it('emits select with the double-clicked tile index', async () => {

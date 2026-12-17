@@ -63,6 +63,11 @@
 	cursor: grab;
 }
 
+.pptx-vue-sorter-tile:focus-visible {
+	outline: 3px solid var(--pptx-primary, #2563eb);
+	outline-offset: 2px;
+}
+
 .pptx-vue-sorter-tile.is-active {
 	border-color: var(--pptx-primary, #2563eb);
 }

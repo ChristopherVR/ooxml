@@ -2,6 +2,7 @@
 /** Slide previews over the shared `createSlideSorterController`; this file only draws it. */
 import { X } from '@lucide/vue';
 import {
+	activateModalFocus,
 	createSlideSorterController,
 	HIDDEN_SLIDE_SLASH_GRADIENT,
 	hiddenSlideCue,
@@ -12,7 +13,7 @@ import {
 import type { SlideSorterContextMenuCommandId, SlidePasteRequest } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import type { CSSProperties } from 'vue';
-import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useController } from '../composables/useController';
@@ -145,16 +146,28 @@ const onKeyDown = (event: KeyboardEvent): void => {
 	controller.handleKeydown(event);
 };
 
+const dialog = useTemplateRef<HTMLElement>('dialog');
+let releaseFocus: (() => void) | undefined;
+
 onMounted(() => {
+	const panel = dialog.value;
+	if (panel) {
+		// The shared focus manager also remembers openers inside the status bar's shadow root.
+		releaseFocus = activateModalFocus(panel, {
+			initialFocus: panel.querySelector<HTMLElement>('.pptx-vue-sorter-tile[aria-current="true"]'),
+			keyScope: 'panel',
+		});
+	}
 	window.addEventListener('keydown', onKeyDown);
 });
 onBeforeUnmount(() => {
 	window.removeEventListener('keydown', onKeyDown);
+	releaseFocus?.();
 });
 </script>
 
 <template>
-	<div class="pptx-vue-sorter" role="dialog" :aria-label="t('pptx.slideSorter.title')">
+	<div ref="dialog" class="pptx-vue-sorter" role="dialog" :aria-label="t('pptx.slideSorter.title')">
 		<header class="pptx-vue-sorter-head">
 			<pptx-ui-slide-clipboard
 				:labels.prop="slideClipboardLabels(t)"
@@ -200,6 +213,11 @@ onBeforeUnmount(() => {
 				:aria-label="t('pptx.notes.slideN', { n: index + 1 })"
 				:aria-current="index === activeIndex ? 'true' : undefined"
 				:aria-describedby="hiddenCue(slide.hidden, 'sorter', index).labelId"
+				role="button"
+				tabindex="0"
+				:aria-pressed="view.selectedIds.has(slide.id)"
+				@keydown.enter.self.prevent.stop="controller.select(index, $event)"
+				@keydown.space.self.prevent.stop="controller.select(index, $event)"
 				@click="controller.select(index, $event)"
 				@dblclick="emit('select', index)"
 				@contextmenu="openContextMenu(index, $event)"
