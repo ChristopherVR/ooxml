@@ -58,5 +58,7 @@ describe('presentationAnnotationOverlayComponent laser dot', () => {
 		);
 		expect(source.indexOf('pptx-ng-laser-dot', source.indexOf('</svg>'))).toBeGreaterThan(-1);
 		expect(source).not.toMatch(/<circle/u);
+		// The marker the framework-neutral browser spec finds the dot by.
+		expect(source).toMatch(/class="pptx-ng-laser-dot" data-pptx-laser/u);
 	});
 });

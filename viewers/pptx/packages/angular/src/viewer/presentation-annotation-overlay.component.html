@@ -29,7 +29,7 @@
 		</svg>
 
 		@if (service.tool() === 'laser' && service.laserPosition(); as lp) {
-			<div class="pptx-ng-laser-dot" [ngStyle]="laserDotStyle(lp.x, lp.y)"></div>
+			<div class="pptx-ng-laser-dot" data-pptx-laser [ngStyle]="laserDotStyle(lp.x, lp.y)"></div>
 		}
 	</div>
 }

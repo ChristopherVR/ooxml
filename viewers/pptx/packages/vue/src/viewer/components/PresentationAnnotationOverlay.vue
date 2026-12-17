@@ -198,7 +198,7 @@ const laserStyle = computed<CSSProperties | undefined>(() => {
 				stroke-linejoin="round"
 			/>
 		</svg>
-		<div v-if="laserStyle" class="pptx-vue-annotation-laser" :style="laserStyle" />
+		<div v-if="laserStyle" class="pptx-vue-annotation-laser" data-pptx-laser :style="laserStyle" />
 	</div>
 </template>
 

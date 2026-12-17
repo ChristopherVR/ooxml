@@ -88,6 +88,7 @@ export function mountAnnotationOverlay(options: AnnotationOverlayOptions): () =>
 	const laser = doc.createElement('div');
 	laser.className = 'pptxv-presentation-laser';
 	laser.setAttribute('aria-hidden', 'true');
+	laser.setAttribute('data-pptx-laser', '');
 	const placeLaser = (point: PresentationInkPoint): void => {
 		Object.assign(laser.style, laserPointerDotStyle(point), {
 			zIndex: svg.style.zIndex,

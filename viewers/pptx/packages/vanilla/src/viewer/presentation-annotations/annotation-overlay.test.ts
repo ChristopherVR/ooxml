@@ -123,6 +123,8 @@ describe('mountAnnotationOverlay', () => {
 			const dot = stageWrap.querySelector<HTMLElement>('.pptxv-presentation-laser')!;
 
 			expect(dot.parentElement).toBe(stageWrap);
+			// The marker the framework-neutral browser spec finds the dot by.
+			expect(dot.hasAttribute('data-pptx-laser')).toBeTruthy();
 			expect(dot.style.display).toBe('');
 			expect(dot.style.width).toBe(`${LASER_POINTER_DOT_SIZE_PX}px`);
 			expect(dot.style.height).toBe(dot.style.width);

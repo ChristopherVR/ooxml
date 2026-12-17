@@ -86,6 +86,7 @@ describe('presentationAnnotationOverlay', () => {
 		await wrapper.find('svg').trigger('pointermove', { clientX: 30, clientY: 40 });
 		expect(wrapper.emitted('laser-move')?.[0]).toStrictEqual([30, 40]);
 		expect(wrapper.find('.pptx-vue-annotation-laser').exists()).toBeTruthy();
+		expect(wrapper.find('[data-pptx-laser]').exists()).toBeTruthy();
 	});
 
 	it.each([
