@@ -2350,3 +2350,38 @@ test('a generated document stays open when its Home list refresh is interrupted'
 	await expect(generated).toHaveAttribute('aria-selected', 'true');
 	await expect(errors).toBeHidden();
 });
+
+for (const [entry, errorName] of [
+	['#create-row [data-import]', 'NotAllowedError'],
+	['#upload', 'AbortError'],
+] as const) {
+	test(`local file picker reports a failed handoff (${errorName}) and retries`, async ({
+		page,
+	}) => {
+		await openHome(page);
+		await expect(page.locator('html[data-boot]')).toHaveCount(0);
+		await page.evaluate((name) => {
+			const click = HTMLInputElement.prototype.click;
+			HTMLInputElement.prototype.click = function () {
+				if (this.id === 'file-input') {
+					HTMLInputElement.prototype.click = click;
+					throw new DOMException('PRIVATE-PICKER-DIAGNOSTIC', name);
+				}
+				click.call(this);
+			};
+		}, errorName);
+		const openFile = page.locator(entry);
+		await openFile.click();
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'The browser could not open the file picker. Try opening a file again.',
+		);
+		await expect(errors).not.toContainText('PRIVATE-PICKER-DIAGNOSTIC');
+		await expect(page.getByRole('tab', { name: /Accessible report\.docx/u })).toHaveCount(0);
+		await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+		const [picker] = await Promise.all([page.waitForEvent('filechooser'), openFile.click()]);
+		await picker.setFiles(await wordDocument());
+		await expect(page.getByRole('tab', { name: /Accessible report\.docx/u })).toBeVisible();
+		await expect(errors).toBeHidden();
+	});
+}

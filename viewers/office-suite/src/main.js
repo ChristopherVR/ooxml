@@ -78,9 +78,21 @@ const cloud = mountOneDrive({
 	},
 });
 sessions.remote = cloud;
+function openLocalFilePicker() {
+	try {
+		$('file-input').click();
+	} catch {
+		// A synchronous launch failure is not a user closing an open picker.
+		reportSuiteError(
+			undefined,
+			'The browser could not open the file picker. Try opening a file again.',
+		);
+	}
+}
+
 function chooseOpen() {
 	if (!cloud.configured()) {
-		$('file-input').click();
+		openLocalFilePicker();
 		return;
 	}
 	const content = document.createElement('div');
@@ -90,7 +102,7 @@ function chooseOpen() {
 			'From this device',
 			() => {
 				$('dialog').close();
-				$('file-input').click();
+				openLocalFilePicker();
 			},
 		],
 		[
@@ -678,7 +690,7 @@ document.addEventListener('click', (event) => {
 		history.replaceState(null, '', '#/');
 	}
 	if (b.hasAttribute('data-chat')) task(() => showChat());
-	if (b.hasAttribute('data-import')) $('file-input').click();
+	if (b.hasAttribute('data-import')) openLocalFilePicker();
 	if (b.hasAttribute('data-teams')) task(showTeams);
 	if (b.hasAttribute('data-cloud')) task(cloud.showFiles);
 	if (b.dataset.app) {
@@ -717,7 +729,7 @@ document.addEventListener('click', (event) => {
 			fileActions.closeTabs([b.dataset.close], event.detail === 0 ? b.dataset.close : null),
 		);
 });
-$('upload').onclick = () => $('file-input').click();
+$('upload').onclick = openLocalFilePicker;
 $('create-new').onclick = () => task(() => (createKind() ? create(createKind()) : chooseBlank()));
 $('file-input').onchange = () =>
 	task(async () => {
