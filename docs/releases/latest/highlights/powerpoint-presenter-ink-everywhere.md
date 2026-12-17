@@ -1,0 +1,17 @@
+---
+title: Presenter ink reaches the audience in every binding
+product: powerpoint
+date: 2026-12-18
+---
+
+In Presenter View the pen, highlighter, eraser and laser now draw on the current slide in the Vue,
+Angular and Svelte viewers too, and the audience window shows those strokes and the laser dot in all
+five bindings. Before, only the React and vanilla viewers mirrored ink. The audience draws them over
+the slide itself, so when its window has a different shape and the slide is letterboxed, the dot and
+the strokes stay on what the presenter marked instead of drifting toward the edges.
+
+Viewers of a broadcast slideshow now follow the presenter by the same rule in every binding: they
+move each time the presenter changes slide and can look back at an earlier slide in between, without
+being pulled back by a collaborator's edit.
+
+Learn more: [What the audience window shows](../../../pptx/guide/runtime-environments.md#audience-window-chrome)

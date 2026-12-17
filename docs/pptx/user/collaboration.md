@@ -80,6 +80,11 @@ Broadcast is one-way collaboration: you present, viewers follow.
 4. Share the viewer link. People who open it see your slides advance in real time; the dialog counts your viewers.
 5. Click **Stop Broadcast** when finished.
 
+Viewers follow you each time you change slide. Between your moves a viewer can look back at an
+earlier slide, and the view stays there until you move on; then it goes to your new slide. A viewer
+who follows someone from the follow bar stops following you until they click **Stop**, which brings
+them back to your current slide.
+
 ## Comments work alongside live editing
 
 Comments (see [Editing > Comments](/user/editing#comments)) are saved with the presentation and are a good way to leave feedback for collaborators who are not online at the same time.

@@ -2,12 +2,15 @@
  * useBroadcastFollower: Automatically follows the broadcaster's active
  * slide when the local user has the `viewer` role.
  *
- * Detects the first remote user with `role === 'owner'` (the broadcaster is
- * the session owner) and syncs the local `activeSlideIndex` to match theirs.
+ * Detects the remote user with `role === 'owner'` (the broadcaster is the
+ * session owner) and moves the local `activeSlideIndex` to their slide each
+ * time it changes, through the shared `createBroadcastFollower`. Between moves
+ * the viewer may look at another slide; following a peer by hand (`paused`)
+ * stands it down.
  *
  * @module collaboration/useBroadcastFollower
  */
-import { shouldAutoFollowBroadcaster } from 'ooxml-ui/pptx';
+import { createBroadcastFollower } from 'ooxml-ui/pptx';
 import { useEffect, useRef } from 'react';
 
 import type { CollaborationContextValue } from './types';
@@ -43,47 +46,28 @@ export function useBroadcastFollower({
 	slideCount,
 	paused = false,
 }: UseBroadcastFollowerInput): void {
-	const lastBroadcasterSlide = useRef(-1);
+	// One shared follower per viewer: it moves the audience only when the
+	// presenter's slide CHANGES, so a viewer who looks back at another slide is
+	// not pulled back until the presenter moves on (the same rule in all five
+	// bindings).
+	const follower = useRef<BroadcastFollower | null>(null);
+	follower.current ??= createBroadcastFollower();
 
 	useEffect(() => {
-		if (!collab || paused) {
+		if (!collab) {
 			return;
 		}
-
-		// Find the broadcaster (the session owner)
-		const broadcaster = collab.remoteUsers.find((u) => u.role === 'owner');
-		if (!broadcaster) {
-			return;
-		}
-
-		// Auto-follow policy lives in one shared helper so React/Vue/Angular
-		// cannot drift: only a local `viewer` follows the `owner`.
-		if (
-			!shouldAutoFollowBroadcaster({
-				localRole: collab.config.role,
-				broadcasterRole: broadcaster.role,
-			})
-		) {
-			return;
-		}
-
-		const targetSlide = broadcaster.activeSlideIndex;
-
-		// Bounds check
-		if (targetSlide < 0 || targetSlide >= slideCount) {
-			return;
-		}
-
-		// Only change if the broadcaster actually moved
-		if (targetSlide === lastBroadcasterSlide.current) {
-			return;
-		}
-
-		lastBroadcasterSlide.current = targetSlide;
-
-		// Navigate to the broadcaster's slide
-		if (targetSlide !== activeSlideIndex) {
-			setActiveSlideIndex(targetSlide);
+		const target = follower.current?.step({
+			localRole: collab.config.role,
+			peers: collab.remoteUsers,
+			slideCount,
+			followingPeer: paused,
+			currentSlide: activeSlideIndex,
+		});
+		if (target !== null && target !== undefined) {
+			setActiveSlideIndex(target);
 		}
 	}, [collab, activeSlideIndex, setActiveSlideIndex, slideCount, paused]);
 }
+
+type BroadcastFollower = ReturnType<typeof createBroadcastFollower>;

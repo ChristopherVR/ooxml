@@ -61,7 +61,7 @@ import {
 	shouldShowAutosaveRecoveryPrompt,
 	setMasterViewBackgroundColor,
 	setMotionPath,
-	shouldAutoFollowBroadcaster,
+	createBroadcastFollower,
 	slideSpaceElement,
 	templateSchemeFromTheme,
 	THEME_CATALOG,
@@ -3228,22 +3228,22 @@ export class PowerPointViewerComponent
 			}
 		});
 
-		// Broadcast auto-follow: a `viewer` tracks the broadcaster (owner) peer.
-		// Routed through the shared policy helper so React/Vue/Angular cannot
-		// drift. `broadcasterSlideIndex` is only non-null when an `owner` peer
-		// exists, so the broadcaster role is `owner`.
+		// Broadcast auto-follow: a `viewer` follows the broadcaster (the `owner`)
+		// each time the broadcaster's slide changes, through the shared follower
+		// every binding uses. Between moves the viewer may look back at another
+		// slide; following a peer by hand stands it down. The current slide is
+		// read untracked, so the viewer's own navigation never re-runs it.
+		const broadcastFollower = createBroadcastFollower();
 		effect(() => {
-			if (
-				!shouldAutoFollowBroadcaster({
-					localRole: this.collab.activeRole(),
-					broadcasterRole: 'owner',
-				})
-			) {
-				return;
-			}
-			const target = this.collab.broadcasterSlideIndex();
+			const target = broadcastFollower.step({
+				localRole: this.collab.activeRole(),
+				peers: this.collab.presence(),
+				slideCount: this.slideCount(),
+				followingPeer: this.collab.followedClientId() !== null,
+				currentSlide: untracked(() => this.activeSlideIndex()),
+			});
 			if (target !== null) {
-				this.goTo(target);
+				untracked(() => this.goTo(target));
 			}
 		});
 
