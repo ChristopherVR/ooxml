@@ -1,6 +1,5 @@
-import { ERR, fail } from '../values';
-import { collectNumbers, num, numeric, spec } from './helpers';
-import { domain } from './helpers';
+import { ERR, fail, isError } from '../values';
+import { domain, num, numeric, spec } from './helpers';
 import type { FunctionSpec } from './types';
 
 const C = 'Math & Trig';
@@ -123,10 +122,19 @@ export const MATH_MORE: FunctionSpec[] = [
 			const x = num(args[0]);
 			const n = num(args[1]);
 			const m = num(args[2]);
-			return collectNumbers(ctx, [args[3] ?? null]).reduce(
-				(acc, a, i) => acc + a * Math.pow(x, n + i * m),
-				0,
-			);
+			let sum = 0;
+			let term = 0;
+			ctx.forEach(args[3] ?? null, (coefficient, kind) => {
+				if (isError(coefficient)) fail(coefficient);
+				if (kind !== 'direct') {
+					// Text is invalid here: dropping it shifts the exponent of every remaining term.
+					if (typeof coefficient === 'string') fail(ERR.VALUE);
+					if (typeof coefficient !== 'number') return;
+				}
+				sum += num(coefficient) * Math.pow(x, n + term * m);
+				term++;
+			});
+			return sum;
 		},
 		['value', 'value', 'value', 'any'],
 	),
