@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { open, readFile, writeFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { excelWorkbook, wordDocument } from './support/fixtures';
@@ -103,6 +104,64 @@ for (const [route, errorName] of [
 		await expect(errors).toBeHidden();
 	});
 }
+
+test('an opened gallery sample survives an interrupted Home list refresh', async ({ page }) => {
+	const { buffer } = await wordDocument();
+	const sha256 = createHash('sha256').update(buffer).digest('hex');
+	await page.route('**/samples/manifest.json', (route) =>
+		route.fulfill({
+			json: {
+				samples: [
+					{ id: 'sample-test', file: 'docx/sample-test.docx', size: buffer.length, sha256 },
+				],
+			},
+		}),
+	);
+	let downloads = 0;
+	await page.route('**/samples/docx/sample-test.docx', (route) => {
+		downloads++;
+		return route.fulfill({ body: buffer });
+	});
+	await page.addInitScript(() => {
+		if (!new URL(location.href).searchParams.has('sample')) return;
+		const getAll = IDBObjectStore.prototype.getAll;
+		IDBObjectStore.prototype.getAll = function (query, count) {
+			const request = getAll.call(this, query, count);
+			if (
+				this.transaction.db.name === 'ooxml-suite-documents' &&
+				this.name === 'info' &&
+				this.transaction.mode === 'readonly' &&
+				document.querySelector('docx-editor')
+			) {
+				IDBObjectStore.prototype.getAll = getAll;
+				document.documentElement.dataset.testSampleRefresh = 'interrupted';
+				this.transaction.abort();
+			}
+			return request;
+		};
+	});
+	await page.goto('/?suite&sample=sample-test#/');
+	const tab = page.getByRole('tab', { name: /sample-test\.docx/u });
+	const editor = page.locator('docx-editor .ProseMirror').first();
+	await expect(tab).toBeVisible();
+	await expect(editor).toContainText('Annual report');
+	await expect(page.locator('html')).toHaveAttribute('data-test-sample-refresh', 'interrupted');
+	await expect(
+		page.getByRole('region', { name: 'Office errors' }).getByRole('listitem'),
+	).toHaveText(
+		'The sample is open, but the Home list did not refresh. Save any open edits before reloading Office.',
+	);
+	await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
+	expect(downloads).toBe(1);
+	await page.reload();
+	await expect(editor).toContainText('Annual report');
+	await page.locator('#tabs').getByRole('tab', { name: 'Home', exact: true }).click();
+	await expect(
+		page.locator('#files [data-open]').filter({ hasText: 'sample-test.docx' }),
+	).toHaveCount(1);
+	expect(downloads).toBe(1);
+	await expect(page.locator('#workspace-error-panel')).toBeHidden();
+});
 
 test('canceling Word PDF options does not report an error', async ({ page }) => {
 	await openDocument(page, 'docx');

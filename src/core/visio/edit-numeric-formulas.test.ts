@@ -58,6 +58,16 @@ async function caches(bytes: Uint8Array) {
 	return { zip, formulas };
 }
 describe('numeric formula cache transactions', () => {
+	it('retains LANGUAGE formulas and refreshes their cached results on resize and reopen', async () => {
+		const formula = 'IF(Width>Height,LANGUAGE("es-es"),LANGUAGE("en-us"))';
+		const original = await source('', user('Locale', 1033, formula.replaceAll('"', '&quot;')));
+		const result = await editVsdx(original, [resize]);
+		expect(result.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		expect((await caches(result.bytes)).formulas.get(formula)).toBe('3082');
+		const reverted = await editVsdx(result.bytes, [{ ...resize, width: 3, height: 4 }]);
+		expect((await caches(reverted.bytes)).formulas.get(formula)).toBe('1033');
+	});
+
 	it('refreshes guarded references to unchanged saved cell errors without rewriting them', async () => {
 		const errors =
 			'<Row N="Unavailable"><Cell N="Value" V="12" F="NA()" E="#N/A"/></Row>' +

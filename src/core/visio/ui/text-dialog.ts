@@ -1,3 +1,4 @@
+import { proofingLanguages } from '../languages';
 import type { VisioShape } from '../model';
 import type { VisioTextFormatEdit } from '../edit-commands';
 import type { VisioTextCase, VisioTextPosition } from '../edit-formatting-text-commands';
@@ -51,36 +52,9 @@ export const VISIO_BULLET_STYLES: readonly { value: number; glyph: string; label
 	{ value: 6, glyph: '➤', label: 'Arrow' },
 	{ value: 7, glyph: '✓', label: 'Check' },
 ];
-/** Common proofing languages as Windows language identifiers. */
-export const VISIO_TEXT_LANGUAGES: readonly { id: number; label: string }[] = [
-	{ id: 1033, label: 'English (United States)' },
-	{ id: 2057, label: 'English (United Kingdom)' },
-	{ id: 3081, label: 'English (Australia)' },
-	{ id: 7177, label: 'English (South Africa)' },
-	{ id: 1036, label: 'French (France)' },
-	{ id: 1031, label: 'German (Germany)' },
-	{ id: 3082, label: 'Spanish (Spain)' },
-	{ id: 1040, label: 'Italian (Italy)' },
-	{ id: 1043, label: 'Dutch (Netherlands)' },
-	{ id: 1078, label: 'Afrikaans' },
-	{ id: 1046, label: 'Portuguese (Brazil)' },
-	{ id: 2070, label: 'Portuguese (Portugal)' },
-	{ id: 1053, label: 'Swedish' },
-	{ id: 1044, label: 'Norwegian (Bokmal)' },
-	{ id: 1030, label: 'Danish' },
-	{ id: 1035, label: 'Finnish' },
-	{ id: 1045, label: 'Polish' },
-	{ id: 1049, label: 'Russian' },
-	{ id: 1055, label: 'Turkish' },
-	{ id: 1032, label: 'Greek' },
-	{ id: 1037, label: 'Hebrew' },
-	{ id: 1025, label: 'Arabic (Saudi Arabia)' },
-	{ id: 1081, label: 'Hindi' },
-	{ id: 1041, label: 'Japanese' },
-	{ id: 1042, label: 'Korean' },
-	{ id: 2052, label: 'Chinese (Simplified)' },
-	{ id: 1028, label: 'Chinese (Traditional)' },
-];
+export const VISIO_TEXT_LANGUAGES: readonly { id: number; label: string }[] = proofingLanguages.map(
+	({ id, label }) => ({ id, label }),
+);
 const points = (inches: number) => Number((inches * 72).toFixed(2));
 type TabStops = NonNullable<VisioTextFormatEdit['tabStops']>;
 const TAB_ALIGNS: readonly TabStops[number]['align'][] = ['left', 'center', 'right', 'decimal'];

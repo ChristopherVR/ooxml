@@ -284,6 +284,19 @@ times plus input, engine and output fingerprints. Each sample must retain all un
 compressed parts and reuse every other page object, and the merged model must match a
 separate full read. There is no timing gate.
 
+### Visio: connector jumps in stacked and spaced lanes
+
+After `bun run build`, run `node scripts/perf/bench-visio-line-jumps.mjs`. Two drawings
+contain 800 separate pairs of crossing connectors. Stacking the lanes vertically gives
+640,000 horizontal/vertical pairs that overlap on the X axis. Shifting each lane sideways
+reduces that to 800. These are input counts, not measured engine iterations. Both drawings
+must give exactly the same 800 local arc paths. A separate endpoint contact in the last
+lane must reduce each result to 799 arcs.
+
+Only the built Visio entry's `visioLineJumpPaths` call is timed. The script reports the
+first pass separately, alternates layout order for ten warm runs and checks each output
+outside the timer. Wall and CPU times are descriptive, not CI thresholds.
+
 ### Visio: refresh linked shape data by asset key
 
 After `bun run build`, run `node scripts/perf/bench-visio-data-refresh.mjs`. The benchmark

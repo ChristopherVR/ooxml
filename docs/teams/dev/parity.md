@@ -185,7 +185,8 @@ composition.
   daily, weekly, monthly on a date or on a weekday ordinal, or yearly) and details; the organizer can edit or cancel, anyone can Export .ics. A meeting
   with attendees gets a group chat with a meeting card; a channel meeting posts the card in the
   channel and is in everyone's calendar. Join opens the existing pre-join screen for a call keyed
-  to the meeting (it can be joined early). On phones the agenda list, the details dialog, the week
+  to the meeting (it can be joined early). When an earlier meeting expires, keyboard focus stays
+  on the surviving agenda row or Join button. On phones the agenda list, the details dialog, the week
   view and the forms are separate full-screen views.
 - **Times and zones.** Meetings store UTC instants plus the organizer's IANA zone. A repeat keeps
   the organizer's wall-clock time across daylight saving changes (`ooxml-core/teams` `calendar`,

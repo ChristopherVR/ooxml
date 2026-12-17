@@ -1,3 +1,4 @@
+import { proofingLanguages } from './languages';
 import { windows1252CodePoint } from '../text/windows-1252';
 import { formulaFailure, VisioFormulaError } from './formula';
 import type { VisioFormulaAst, VisioFormulaReference, VisioFormulaValue } from './formula';
@@ -36,6 +37,7 @@ export const textResultFunctions: ReadonlySet<string> = new Set([
 ]);
 /** Functions that read text and return a number. */
 export const textNumberFunctions: ReadonlySet<string> = new Set([
+	'LANGUAGE',
 	'LEN',
 	'FIND',
 	'STRSAME',
@@ -350,6 +352,18 @@ export function evaluateTextNumberFunction(
 	};
 	const text = (index: number) => evaluateFormulaText(args[index]!, context, 1);
 	const scalar = (value: number): VisioFormulaValue => ({ value, unit: 'scalar' });
+	if (name === 'LANGUAGE') {
+		arity(1);
+		// https://learn.microsoft.com/en-us/office/client-developer/visio/language-function
+		// Resolve only known proofing locales, never the machine's default language.
+		const locale = text(0).toLowerCase();
+		const language = proofingLanguages.find(
+			({ tag, id }) => tag.toLowerCase() === locale || String(id) === locale,
+		);
+		return language
+			? scalar(language.id)
+			: unsupported('LANGUAGE requires a known proofing locale');
+	}
 	if (name === 'LEN') {
 		arity(1);
 		return scalar(text(0).length);

@@ -210,7 +210,11 @@ test('calendar distinguishes same-title Join buttons by their meeting times', as
 		});
 		await expect(earlier).toBeVisible();
 		await expect(later).toBeVisible();
-		await later.press('Enter');
+		await later.focus();
+		await page.clock.fastForward('36:00');
+		await expect(earlier).toHaveCount(0);
+		await expect(later).toBeFocused();
+		await page.keyboard.press('Enter');
 		await expect(page.locator('office-ui-prejoin')).toBeVisible();
 		await expect(page.locator('office-ui-prejoin')).toHaveAttribute('heading', 'Agenda review');
 	} finally {

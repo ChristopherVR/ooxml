@@ -1,4 +1,5 @@
 import { html } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import {
 	type MeetingView,
 	type Occurrence,
@@ -102,12 +103,18 @@ export class OfficeUiCalendarAgenda extends TeamsElement {
 			${
 				groups.size === 0
 					? html`<p class="empty">${this.t('agenda.empty')}</p>`
-					: [...groups.values()].map(
-							(g) =>
+					: repeat(
+							groups,
+							([day]) => day,
+							([, g]) =>
 								html`<section>
 									<h3>${g.label}</h3>
 									<ul>
-										${g.rows.map(({ o, m }) => this.row(o, m, now))}
+										${repeat(
+											g.rows,
+											({ o }) => o.key,
+											({ o, m }) => this.row(o, m, now),
+										)}
 									</ul>
 								</section>`,
 						)

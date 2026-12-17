@@ -48,7 +48,7 @@ it('updates an open agenda without any changes to the meetings property', async 
 	expect(agenda.shadowRoot?.querySelector('button.row')).toBeNull();
 });
 
-it('distinguishes Join buttons for same-title meetings at different times', async () => {
+it('distinguishes same-title Join buttons and retains focus when an earlier meeting expires', async () => {
 	const now = Date.UTC(2026, 9, 15, 14, 0);
 	const meeting = (id: string, minutes: number): MeetingView => ({
 		id,
@@ -81,8 +81,29 @@ it('distinguishes Join buttons for same-title meetings at different times', asyn
 		'Join Review, 2:05 PM - 2:35 PM',
 		'Join Review, 2:10 PM - 2:40 PM',
 	]);
+	buttons[1]?.focus();
+	agenda.now = now + 36 * 60_000;
+	await agenda.updateComplete;
+	expect(agenda.shadowRoot?.activeElement).toBe(buttons[1]);
 	const onJoin = vi.fn();
 	agenda.addEventListener('office-agenda-join', onJoin);
 	buttons[1]?.click();
 	expect(onJoin).toHaveBeenCalledWith(expect.objectContaining({ detail: { meetingId: 'later' } }));
+
+	const tomorrow = meeting('tomorrow', 24 * 60);
+	agenda.meetings = [...agenda.meetings, tomorrow];
+	await agenda.updateComplete;
+	const nextDay = agenda.shadowRoot?.querySelectorAll<HTMLButtonElement>('button.row')[1];
+	expect(nextDay).toBeDefined();
+	nextDay?.focus();
+	agenda.now = now + 41 * 60_000;
+	await agenda.updateComplete;
+	expect(agenda.shadowRoot?.activeElement).toBe(nextDay);
+
+	const outside = document.createElement('button');
+	document.body.append(outside);
+	outside.focus();
+	agenda.now = tomorrow.end;
+	await agenda.updateComplete;
+	expect(document.activeElement).toBe(outside);
 });
