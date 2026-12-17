@@ -89,7 +89,7 @@ function onInput(event: Event, key: string): void {
 	>
 		<div class="pptx-vue-outline-bar">
 			<span class="pptx-vue-outline-title">{{ t('pptx.view.outlineView') }}</span>
-			<span class="pptx-vue-outline-hint">{{ t('pptx.outline.hint') }}</span>
+			<span class="pptx-vue-outline-hint">{{ canEdit ? t('pptx.outline.hint') : '' }}</span>
 			<button
 				type="button"
 				class="pptx-vue-outline-control"

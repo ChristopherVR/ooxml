@@ -95,7 +95,8 @@ export function openOutlineViewOverlay(
 	const heading = createEl(doc, 'span', 'pptxv-outline-view-title');
 	heading.textContent = t('pptx.view.outlineView');
 	const hint = createEl(doc, 'span', 'pptxv-outline-view-hint');
-	hint.textContent = t('pptx.outline.hint');
+	// The editing hint is only true of an editable deck; the span stays as the spacer.
+	hint.textContent = options.canEdit ? t('pptx.outline.hint') : '';
 	const exit = makeButton(doc, {
 		label: t('pptx.statusBar.normalView'),
 		icon: 'close',

@@ -203,6 +203,7 @@ describe('outline view overlay', () => {
 		mount();
 		expect(container.querySelector(`[${OUTLINE_VIEW_ATTR}]`)).toBeTruthy();
 		expect(container.innerHTML).toContain('aria-label="Outline View"');
+		expect(container.textContent).toContain('Shift+Tab');
 	});
 
 	it('reflects the deck: title, body lines, and the titleless slide', () => {
@@ -278,6 +279,7 @@ describe('outline view overlay', () => {
 
 	it('is read-only when the viewer cannot edit', () => {
 		mount(false);
+		expect(container.textContent).not.toContain('Shift+Tab');
 		expect(rowInputs().every((input) => input.readOnly)).toBeTruthy();
 		press(rowInputs()[1], { key: 'Tab' });
 		expect(rowInputs()[1].getAttribute(OUTLINE_LEVEL_ATTR)).toBe('1');

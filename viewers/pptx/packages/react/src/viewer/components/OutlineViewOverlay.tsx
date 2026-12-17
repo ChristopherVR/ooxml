@@ -78,7 +78,9 @@ export function OutlineViewOverlay({
 		>
 			<div className='flex items-center gap-3 border-b border-white/10 px-4 py-2'>
 				<span className='text-sm font-semibold'>{t('pptx.view.outlineView')}</span>
-				<span className='flex-1 truncate text-[11px] text-white/50'>{t('pptx.outline.hint')}</span>
+				<span className='flex-1 truncate text-[11px] text-white/50'>
+					{canEdit ? t('pptx.outline.hint') : ''}
+				</span>
 				<button
 					type='button'
 					className='inline-flex h-8 w-8 items-center justify-center rounded text-white/80 transition-colors hover:bg-white/15 hover:text-white'

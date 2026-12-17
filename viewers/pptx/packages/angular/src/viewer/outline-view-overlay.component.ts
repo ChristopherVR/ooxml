@@ -68,7 +68,11 @@ export interface OutlineCommit {
 		>
 			<div class="pptx-ng-outline-bar">
 				<span class="pptx-ng-outline-title">{{ 'pptx.view.outlineView' | translate }}</span>
-				<span class="pptx-ng-outline-hint">{{ 'pptx.outline.hint' | translate }}</span>
+				<span class="pptx-ng-outline-hint">
+					@if (canEdit()) {
+						{{ 'pptx.outline.hint' | translate }}
+					}
+				</span>
 				<button
 					type="button"
 					class="pptx-ng-outline-btn"

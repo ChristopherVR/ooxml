@@ -103,7 +103,7 @@
 <div {...rootAttrs} class="pptx-svelte-outline" role="region" aria-label={t('pptx.view.outlineView')}>
 	<div class="pptx-svelte-outline-header">
 		<span class="pptx-svelte-outline-title">{t('pptx.view.outlineView')}</span>
-		<span class="pptx-svelte-outline-hint">{t('pptx.outline.hint')}</span>
+		<span class="pptx-svelte-outline-hint">{canEdit ? t('pptx.outline.hint') : ''}</span>
 		<button
 			type="button"
 			aria-label={t('pptx.statusBar.normalView')}

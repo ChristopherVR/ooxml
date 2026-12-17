@@ -156,6 +156,10 @@ describe('outline view DOM contract', () => {
 		expect(SOURCE).toContain(`[attr.${OUTLINE_ROW_ATTR}]`);
 		expect(SOURCE).toContain(`'pptx.view.outlineView' | translate`);
 	});
+
+	it('shows the editing hint only on an editable deck', () => {
+		expect(SOURCE).toContain("@if (canEdit()) { {{ 'pptx.outline.hint' | translate }} }");
+	});
 });
 
 // ---------------------------------------------------------------------------

@@ -122,6 +122,7 @@ describe('outline view overlay', () => {
 	it('exposes the neutral outline DOM contract', () => {
 		const { root } = open();
 		expect(root.getAttribute('role')).toBe('region');
+		expect(root.textContent).toContain('Shift+Tab');
 		expect(root.getAttribute('aria-label')).toBe(t('pptx.view.outlineView'));
 		expect(rows(root)).toHaveLength(4);
 		expect(rows(root).map((input) => input.getAttribute(OUTLINE_SLIDE_ATTR))).toStrictEqual([
@@ -216,6 +217,7 @@ describe('outline view overlay', () => {
 	it('renders read-only and refuses every edit when the viewer cannot edit', () => {
 		const { root, commit } = open({ canEdit: false });
 		expect(rows(root).every((input) => input.readOnly)).toBeTruthy();
+		expect(root.textContent).not.toContain('Shift+Tab');
 		type(rows(root)[0], 'Kickoff');
 		press(rows(root)[1], 'Tab');
 		press(rows(root)[0], 'Enter');

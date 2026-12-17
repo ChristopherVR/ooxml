@@ -159,6 +159,7 @@ describe('outlineViewOverlay', () => {
 		expect(root).toBeTruthy();
 		expect(root?.getAttribute('role')).toBe('region');
 		expect(root?.getAttribute('aria-label')).toBe('Outline View');
+		expect(target.textContent).toContain('Shift+Tab');
 		expect(rowInputs(target)[0].getAttribute('aria-label')).toBe('Slide title');
 		expect(rowInputs(target)[1].getAttribute('aria-label')).toBe('Outline line');
 	});
@@ -247,6 +248,7 @@ describe('outlineViewOverlay', () => {
 		const harness = mountOverlay(false);
 
 		expect(rowInputs(harness.target).every((input) => input.readOnly)).toBeTruthy();
+		expect(harness.target.textContent).not.toContain('Shift+Tab');
 
 		press(rowInputs(harness.target)[1], { key: 'Tab' });
 		expect(levels(harness.target)).toStrictEqual(['0', '1', '1', '0']);

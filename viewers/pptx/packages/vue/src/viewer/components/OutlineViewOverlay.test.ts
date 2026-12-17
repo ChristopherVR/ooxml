@@ -104,6 +104,7 @@ describe('outline view overlay', () => {
 		const root = wrapper.find(`[${OUTLINE_VIEW_ATTR}]`);
 		expect(root.exists()).toBeTruthy();
 		expect(root.attributes('aria-label')).toBe('Outline View');
+		expect(wrapper.text()).toContain('Shift+Tab');
 		wrapper.unmount();
 	});
 
@@ -177,6 +178,7 @@ describe('outline view overlay', () => {
 	it('is read-only when the viewer cannot edit', async () => {
 		const { wrapper, commits } = mountOverlay(false);
 		expect(rows(wrapper).every((input) => input.readOnly)).toBeTruthy();
+		expect(wrapper.text()).not.toContain('Shift+Tab');
 		rows(wrapper)[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
 		await nextTick();
 		expect(commits()).toBe(0);
