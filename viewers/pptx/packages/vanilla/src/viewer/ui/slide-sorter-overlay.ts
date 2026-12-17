@@ -31,7 +31,10 @@ export interface SlideSorterOptions {
 	onToggleHidden(index: number): void;
 	/** Whether the host allows edits; gates the deck-writing shortcuts. */
 	canEdit?: boolean;
-	/** Whether the host allows copying (`capabilities.copy`); gates the system clipboard Copy. */
+	/**
+	 * Whether the host allows copying (`capabilities.copy`); gates the system clipboard Copy,
+	 * the sorter's own Copy (menu entry and Ctrl+C).
+	 */
 	canCopy?: boolean;
 	/**
 	 * Slide ids copied in the sorter. The caller keeps the object when it
@@ -87,6 +90,7 @@ export function openSlideSorterOverlay(
 			slides: () => options.slides,
 			activeIndex: () => options.current,
 			canEdit: () => options.canEdit !== false,
+			canCopy: () => options.canCopy !== false,
 			clipboardTemplates: () => options.clipboardTemplates,
 			onOperation: (operation, indexes) => {
 				for (const index of indexes) {
@@ -107,11 +111,12 @@ export function openSlideSorterOverlay(
 		},
 		{ initial: clipboard.state },
 	);
+	const viewOptions = { canCopy: options.canCopy !== false };
 	const refreshSelection = (): void => {
 		const { sorter } = controller.getSnapshot();
 		clipboard.state = sorter;
 		clipboard.ids = sorter.clipboardIds;
-		const view = slideSorterView(controller.getSnapshot(), options.slides);
+		const view = slideSorterView(controller.getSnapshot(), options.slides, viewOptions);
 		if (!controller.getSnapshot().menu) {
 			closeMenu?.();
 			closeMenu = null;
@@ -182,7 +187,7 @@ export function openSlideSorterOverlay(
 				host: overlay,
 				x: event.clientX,
 				y: event.clientY,
-				context: slideSorterView(controller.getSnapshot(), options.slides).menuContext,
+				context: slideSorterView(controller.getSnapshot(), options.slides, viewOptions).menuContext,
 				onCommand: (command) => controller.run(command),
 			});
 		});

@@ -104,6 +104,17 @@ describe('slide sorter controller', () => {
 		expect(controller.pasteInsertAt()).toBe(2);
 	});
 
+	it('ignores Copy, Ctrl+C and the menu entry when the host switched copying off', () => {
+		const { controller, deps } = setup({ canCopy: () => false });
+		controller.run('copy');
+		expect(controller.getSnapshot().sorter.clipboardIds).toEqual([]);
+		const event = key({ key: 'c', ctrlKey: true });
+		expect(controller.handleKeydown(event)).toBe(false);
+		expect(event.preventDefault).not.toHaveBeenCalled();
+		const view = slideSorterView(controller.getSnapshot(), deps.slides(), { canCopy: false });
+		expect(view.menuEntries.map((entry) => entry.id)).not.toContain('copy');
+	});
+
 	it('maps keys through the shared keymap: Escape collapses, then closes', () => {
 		const { controller, deps } = setup();
 		controller.select(3, { shiftKey: true });

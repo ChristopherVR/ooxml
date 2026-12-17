@@ -515,6 +515,7 @@ export function createRibbon(
 		},
 		setEditState(state) {
 			primary.setEditState(state);
+			fileTab?.setEditable(state.editable);
 			// Read-only too: the File tab is how another (editable) file is opened.
 			tabBar.el.hidden = false;
 		},
@@ -552,7 +553,10 @@ export function createRibbon(
 		setTemplateEditing: (active) => viewTab?.setTemplateEditing(active),
 		setViewOptions: (options) => viewTab?.setViewOptions(options),
 		setFileName: (fileName) => fileTab?.setFileName(fileName),
-		setHasMacros: (hasMacros) => fileTab?.setHasMacros(hasMacros),
+		setHasMacros: (hasMacros) => {
+			primary.setHasMacros(hasMacros);
+			fileTab?.setHasMacros(hasMacros);
+		},
 		setSubtitlesVisible: (visible) => slideShowTab?.setSubtitlesVisible(visible),
 		setHideSlideActive: (active) => slideShowTab?.setHideSlideActive(active),
 		setInspectorOpen: (open) => {

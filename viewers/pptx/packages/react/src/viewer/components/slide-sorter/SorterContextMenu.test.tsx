@@ -71,6 +71,12 @@ describe('react sorter context menu', () => {
 		expect(labels()).toContain(marked('pptx.slideSorter.contextMenu.paste'));
 	});
 
+	it('leaves Copy out when the host switched copying off', () => {
+		mount({ canCopy: false });
+		expect(labels()).not.toContain(marked('pptx.slideSorter.contextMenu.copy'));
+		expect(labels()).toContain(marked('pptx.slideSorter.contextMenu.duplicate'));
+	});
+
 	it('shows one Show entry when every selected slide is hidden', () => {
 		mount({ hasHiddenInSelection: true, hasVisibleInSelection: false });
 		expect(labels()).toContain(marked('pptx.slideSorter.contextMenu.showSlides'));

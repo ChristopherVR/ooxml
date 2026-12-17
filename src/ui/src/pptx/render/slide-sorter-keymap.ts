@@ -75,6 +75,8 @@ export interface SlideSorterKeyInput {
 export interface SlideSorterKeyGuard {
 	/** Editing is enabled on the host; a read-only sorter still copies and closes. */
 	canEdit: boolean;
+	/** Copying is allowed (`capabilities.copy`); when false Ctrl+C is left to the browser. */
+	canCopy: boolean;
 	/** More than one slide is selected, so Escape collapses before it closes. */
 	hasMultiSelection: boolean;
 	/** The event originated in an `<input>`, `<textarea>`, `<select>` or contenteditable. */
@@ -84,6 +86,7 @@ export interface SlideSorterKeyGuard {
 /** Guard defaults, so a caller only states the flags it actually tracks. */
 const GUARD_DEFAULTS: SlideSorterKeyGuard = {
 	canEdit: true,
+	canCopy: true,
 	hasMultiSelection: false,
 	isTextInputTarget: false,
 };
@@ -135,7 +138,7 @@ export function mapSlideSorterKey(
 
 	switch (key.toLowerCase()) {
 		case 'c':
-			return { action: 'copy' };
+			return state.canCopy ? { action: 'copy' } : NO_ACTION;
 		case 'v':
 			return state.canEdit ? { action: 'paste' } : NO_ACTION;
 		case 'd':

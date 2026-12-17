@@ -19,6 +19,7 @@
 		slides: () => slides,
 		activeIndex: () => current,
 		canEdit: () => canEdit,
+		canCopy: () => canCopy,
 		clipboardSourceSlides: () => clipboardSourceSlides,
 		clipboardTemplates: () => clipboardTemplates,
 		onOperation: (operation, indexes) => {
@@ -37,7 +38,7 @@
 		onClose: () => onclose(),
 	});
 	const snapshot = controllerState(controller);
-	const view = $derived(slideSorterView(snapshot.current, slides));
+	const view = $derived(slideSorterView(snapshot.current, slides, { canCopy }));
 	const sorter = $derived(snapshot.current.sorter);
 	const scale = $derived((180 * view.zoomScale) / canvasSize.width);
 

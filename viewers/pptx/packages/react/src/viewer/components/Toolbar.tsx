@@ -291,6 +291,7 @@ export function Toolbar(p: ToolbarProps): React.ReactElement {
 								onSaveAsPptm={p.onSaveAsPptm}
 								onSaveAsPpt={p.onSaveAsPpt}
 								hasMacros={p.hasMacros}
+								canEdit={p.canEdit}
 								onCopySlideAsImage={p.onCopySlideAsImage}
 								onPrint={p.onPrint}
 								onOpenSettings={p.onOpenSettings}

@@ -109,18 +109,20 @@ export function buildFileSectionActions(
 		share: props.onOpenShareDialog,
 	};
 	// Cards the host hid (directly, or through a hidden dialog / export
-	// format) are dropped by the shared customisation filter.
-	return customizeBackstageCards(backstageCardsFor(page), resolved)
-		.filter((card) => card.id !== 'saveAsPptm' || props.hasMacros)
-		.map(
-			(card) =>
-				[
-					card.titleKey,
-					card.bodyKey,
-					ICONS[card.id],
-					handlers[card.id],
-					card.title,
-					card.body,
-				] as const,
-		);
+	// format), Save as .pptm without macros and, on a read-only deck, the
+	// commands that change the file are dropped by the shared filter.
+	return customizeBackstageCards(backstageCardsFor(page), resolved, {
+		canEdit: props.canEdit !== false,
+		hasMacros: props.hasMacros,
+	}).map(
+		(card) =>
+			[
+				card.titleKey,
+				card.bodyKey,
+				ICONS[card.id],
+				handlers[card.id],
+				card.title,
+				card.body,
+			] as const,
+	);
 }

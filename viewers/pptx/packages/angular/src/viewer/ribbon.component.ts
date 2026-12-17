@@ -86,6 +86,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 					[sidebarCollapsed]="sidebarCollapsed()"
 					[inspectorOpen]="inspectorOpen()"
 					[hiddenActions]="hiddenActions()"
+					[hasMacros]="hasMacros()"
 					[aiEnabled]="aiEnabled()"
 					[aiPanelOpen]="aiPanelOpen()"
 					(toggleAiPanel)="toggleAiPanel.emit()"

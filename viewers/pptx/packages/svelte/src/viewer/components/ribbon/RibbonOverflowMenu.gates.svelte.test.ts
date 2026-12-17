@@ -20,7 +20,11 @@ afterEach(() => {
 	cleanup = undefined;
 });
 
-function labels(customization: ViewerCustomization = {}, canEdit = true): string[] {
+function labels(
+	customization: ViewerCustomization = {},
+	canEdit = true,
+	extra: Record<string, unknown> = {},
+): string[] {
 	cleanup?.();
 	const target = document.createElement('div');
 	document.body.appendChild(target);
@@ -37,6 +41,10 @@ function labels(customization: ViewerCustomization = {}, canEdit = true): string
 			onfonts: vi.fn(),
 			onsignatures: vi.fn(),
 			canEdit,
+			onsaveppsx: vi.fn(),
+			onsavepptm: vi.fn(),
+			onsaveppt: vi.fn(),
+			...extra,
 		},
 		context: customizationContext(state),
 	});
@@ -85,5 +93,18 @@ describe('ribbonOverflowMenu gates', () => {
 
 	it('drops Copy Slide as Image when copying is off', () => {
 		expect(labels({ capabilities: { copy: false } })).not.toContain('Copy Slide as Image');
+	});
+
+	it('offers Save as .pptm only for a deck with macros, as React and Vue do', () => {
+		expect(labels()).not.toContain('Save as Macro-Enabled (.pptm)');
+		expect(labels({}, true, { hasMacros: true })).toContain('Save as Macro-Enabled (.pptm)');
+	});
+
+	it('keeps the other entries when the host hid export, as the other bindings do', () => {
+		const items = labels({}, true, { hiddenActions: ['export'], hasMacros: true });
+		expect(items).not.toContain('Save as Slide Show (.ppsx)');
+		expect(items).not.toContain('Save as Macro-Enabled (.pptm)');
+		expect(items).toContain('Document Properties');
+		expect(items).toContain('Copy Slide as Image');
 	});
 });

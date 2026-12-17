@@ -1,3 +1,4 @@
+import { resolveCustomization } from 'ooxml-ui/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildFileSectionActions } from './file-section-actions';
@@ -72,6 +73,26 @@ describe('buildFileSectionActions', () => {
 
 		const withoutMacros = buildFileSectionActions('saveAs', noopProps(), notHidden);
 		expect(withoutMacros.map((action) => action[4])).not.toContain('Macro-Enabled Presentation');
+	});
+
+	it('drops the Info cards that change the file on a read-only deck', () => {
+		const info = (props: FileSectionProps, edit?: boolean) =>
+			buildFileSectionActions(
+				'info',
+				props,
+				notHidden,
+				resolveCustomization(edit === undefined ? {} : { capabilities: { edit } }),
+			).map((action) => action[4]);
+		expect(info(noopProps())).toStrictEqual([
+			'Protect Presentation',
+			'Inspect Presentation',
+			'Embed Fonts',
+			'Digital Signatures',
+			'Version History',
+		]);
+		const readOnly = ['Inspect Presentation', 'Digital Signatures'];
+		expect(info({ ...noopProps(), canEdit: false })).toStrictEqual(readOnly);
+		expect(info({ ...noopProps(), canEdit: true }, false)).toStrictEqual(readOnly);
 	});
 
 	it('maps the saveAsPpt card to onSaveAsPpt', () => {

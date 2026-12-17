@@ -562,6 +562,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.lifecycle = mountChrome(buildMountChromeDeps(this));
 		this.lifecycle.chrome.ribbon?.setRibbonAddIns(this.ribbonAddIns);
 		this.lifecycle.chrome.ribbon?.syncRibbonDisplay();
+		// The macro-format rows (File > Save As, the overflow menu) follow the open deck.
+		this.lifecycle.chrome.ribbon?.setHasMacros(this.store.get().hasMacros);
 		this.editor = createEditorController({
 			doc: this.doc,
 			store: this.store,

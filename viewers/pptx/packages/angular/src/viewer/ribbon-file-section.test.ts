@@ -1,4 +1,5 @@
 import { ElementRef, Injector, runInInjectionContext } from '@angular/core';
+import { resolveCustomization } from 'ooxml-ui/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RibbonFileSectionComponent, visibleMainNav } from './ribbon-file-section.component';
@@ -165,5 +166,39 @@ describe('backstage host containment', () => {
 		host.remove();
 		outside.remove();
 		vi.restoreAllMocks();
+	});
+});
+
+describe('info page on a read-only deck', () => {
+	const infoTitles = (file: RibbonFileSectionComponent): string[] => {
+		const internals = file as unknown as FileSectionInternals & {
+			page: { set: (id: string) => void };
+		};
+		internals.page.set('info');
+		return internals.actions().map((action) => action.titleKey.split('.')[3] ?? '');
+	};
+
+	it('keeps every Info card on an editable deck', () => {
+		expect(infoTitles(createFileSection())).toStrictEqual([
+			'protect',
+			'inspect',
+			'embedFonts',
+			'signatures',
+			'versionHistory',
+		]);
+	});
+
+	it('drops the commands that change the file when the deck is read-only', () => {
+		const file = createFileSection();
+		Object.defineProperty(file, 'canEdit', { value: () => false });
+		expect(infoTitles(file)).toStrictEqual(['inspect', 'signatures']);
+	});
+
+	it('honours capabilities.edit: false from the host', () => {
+		const file = createFileSection();
+		Object.defineProperty(file, 'customization', {
+			value: () => resolveCustomization({ capabilities: { edit: false } }),
+		});
+		expect(infoTitles(file)).toStrictEqual(['inspect', 'signatures']);
 	});
 });

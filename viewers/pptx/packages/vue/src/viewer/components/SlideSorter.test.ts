@@ -184,7 +184,7 @@ describe('slideSorter', () => {
 			document.body.replaceChildren();
 		});
 
-		function mountEditable(slides: PptxSlide[]) {
+		function mountEditable(slides: PptxSlide[], canCopy = true) {
 			activeWrapper = mount(SlideSorter, {
 				attachTo: document.body,
 				props: {
@@ -193,6 +193,7 @@ describe('slideSorter', () => {
 					mediaDataUrls: new Map<string, string>(),
 					activeIndex: 0,
 					canEdit: true,
+					canCopy,
 				},
 			});
 			return activeWrapper;
@@ -234,6 +235,17 @@ describe('slideSorter', () => {
 			expect(wrapper.findAll('[data-pptx-chrome="sorter-tile"]')).toHaveLength(3);
 			await wrapper.findAll('.pptx-vue-sorter-tile')[1]!.trigger('contextmenu');
 			expect(itemLabels()).toStrictEqual(['Copy', 'Duplicate', 'Hide Slides', 'Delete']);
+		});
+
+		it('leaves Copy out and ignores Ctrl+C when copying is off', async () => {
+			const wrapper = mountEditable(makeSlides(3), false);
+			// Earlier tests leave their sorters' window listeners behind, so this one is judged by
+			// its own output: nothing was copied, so Ctrl+V has nothing to paste.
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true }));
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true }));
+			expect(wrapper.emitted('paste')).toBeUndefined();
+			await wrapper.findAll('.pptx-vue-sorter-tile')[1]!.trigger('contextmenu');
+			expect(itemLabels()).toStrictEqual(['Duplicate', 'Hide Slides', 'Delete']);
 		});
 
 		it('offers Paste only after Copy and pastes a copy of the copied slide', async () => {

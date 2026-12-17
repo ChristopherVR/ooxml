@@ -23,6 +23,8 @@ export interface RibbonPrimaryRow {
 	setAutosaveStatus(label: string, kind: 'idle' | 'saving' | 'saved' | 'error'): void;
 	/** Reflect the inspector panel's open state on its toggle button. */
 	setInspectorOpen(open: boolean): void;
+	/** Whether the open deck carries VBA; the overflow menu offers Save as .pptm only then. */
+	setHasMacros(hasMacros: boolean): void;
 }
 
 /**
@@ -132,11 +134,10 @@ export function createRibbonPrimaryRow(
 	const overflowHost = createEl(doc, 'div', 'pptxv-primary-menu-host');
 	// Built for a read-only deck until `setEditState` says otherwise, like the authoring buttons.
 	let overflowEditable = false;
-	const overflowMenu = makePrimaryMenu(
-		doc,
-		t('pptx.ribbon.moreActions'),
-		buildOverflowMenuItems(t, handlers, hiddenActions, overflowEditable),
-	);
+	let overflowHasMacros = false;
+	const overflowItems = (): ReturnType<typeof buildOverflowMenuItems> =>
+		buildOverflowMenuItems(t, handlers, hiddenActions, overflowEditable, overflowHasMacros);
+	const overflowMenu = makePrimaryMenu(doc, t('pptx.ribbon.moreActions'), overflowItems());
 	const overflow = makeButton(doc, {
 		label: t('pptx.ribbon.moreActions'),
 		icon: 'ellipsis',
@@ -153,7 +154,7 @@ export function createRibbonPrimaryRow(
 			setAuthoringVisibility(editable);
 			if (editable !== overflowEditable) {
 				overflowEditable = editable;
-				overflowMenu.setItems(buildOverflowMenuItems(t, handlers, hiddenActions, editable));
+				overflowMenu.setItems(overflowItems());
 			}
 			readOnlyBadge.hidden = !resolveReadOnlyBadge({ editable }).visible;
 			// Shown once the document is known, read-only too: Present and Share live here.
@@ -166,6 +167,12 @@ export function createRibbonPrimaryRow(
 		setAutosaveStatus() {},
 		setInspectorOpen(open) {
 			inspectorToggle?.setActive(open);
+		},
+		setHasMacros(hasMacros) {
+			if (hasMacros !== overflowHasMacros) {
+				overflowHasMacros = hasMacros;
+				overflowMenu.setItems(overflowItems());
+			}
 		},
 	};
 }

@@ -43,6 +43,8 @@ export interface SlideSorterContextMenuContext {
 	hasVisibleInSelection: boolean;
 	/** Deleting every slide is not allowed; disables Delete when it would. */
 	wouldDeleteAllSlides: boolean;
+	/** False when the host switched copying off (`capabilities.copy`): Copy is left out. */
+	canCopy?: boolean | undefined;
 }
 
 /** The i18n keys, exported so tests and bindings never respell them. */
@@ -56,18 +58,20 @@ export const SLIDE_SORTER_MENU_LABEL_KEYS = {
 } as const;
 
 /**
- * The sorter menu for `context`, in order: Copy; Paste (only while something
- * is copied); Duplicate; Hide/Show; Delete. "Show" appears only when every
- * selected slide is already hidden, matching the rail's toggle.
+ * The sorter menu for `context`, in order: Copy (unless copying is off);
+ * Paste (only while something is copied); Duplicate; Hide/Show; Delete. "Show"
+ * appears only when every selected slide is already hidden, matching the
+ * rail's toggle.
  */
 export function buildSlideSorterContextMenuEntries(
 	context: SlideSorterContextMenuContext,
 ): SlideSorterContextMenuEntry[] {
 	const keys = SLIDE_SORTER_MENU_LABEL_KEYS;
 	const showsHide = context.hasVisibleInSelection || !context.hasHiddenInSelection;
-	const entries: SlideSorterContextMenuEntry[] = [
-		{ id: 'copy', labelKey: keys.copy, countSuffix: true },
-	];
+	const entries: SlideSorterContextMenuEntry[] = [];
+	if (context.canCopy !== false) {
+		entries.push({ id: 'copy', labelKey: keys.copy, countSuffix: true });
+	}
 	if (context.hasClipboard) {
 		entries.push({ id: 'paste', labelKey: keys.paste, countSuffix: false });
 	}

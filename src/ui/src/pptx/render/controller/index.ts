@@ -178,6 +178,7 @@ export type {
 	SlideSorterMenuState,
 	SlideSorterOperation,
 	SlideSorterView,
+	SlideSorterViewOptions,
 } from './slide-sorter-controller';
 export { createPresenterSessionController } from './presenter-session-controller';
 export type {

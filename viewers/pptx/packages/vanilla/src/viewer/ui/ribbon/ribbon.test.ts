@@ -317,6 +317,7 @@ describe('createRibbon', () => {
 		const t = createTranslator();
 		const handlers = buildHandlers();
 		const ribbon = createRibbon(document, t, handlers);
+		ribbon.setEditState({ editable: true, canUndo: false, canRedo: false });
 		const fileTab = Array.from(ribbonTabButtons(ribbon.el)).find(
 			(button) => button.textContent === 'File',
 		);
@@ -334,6 +335,34 @@ describe('createRibbon', () => {
 		);
 		infoButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 		expect(backstage?.querySelectorAll('.pptxv-bs-actions svg')).toHaveLength(5);
+	});
+
+	it('drops the Info cards that change the file on a read-only deck', () => {
+		const t = createTranslator();
+		const cards = (customization: ViewerCustomization, editable: boolean): string[] => {
+			document.body.replaceChildren();
+			const handlers = buildHandlers();
+			handlers.file.getCustomization = () => resolveCustomization(customization);
+			const ribbon = createRibbon(document, t, handlers);
+			ribbon.setEditState({ editable, canUndo: false, canRedo: false });
+			Array.from(ribbonTabButtons(ribbon.el))
+				.find((button) => button.textContent === 'File')
+				?.click();
+			const backstage = ribbon.el.querySelector<HTMLElement>('.pptxv-backstage');
+			Array.from(backstage?.querySelectorAll<HTMLButtonElement>('nav button') ?? [])
+				.find((button) => button.textContent?.trim() === 'Info')
+				?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+			return Array.from(backstage?.querySelectorAll('.pptxv-bs-actions strong') ?? []).map(
+				(node) => node.textContent ?? '',
+			);
+		};
+		const readOnly = [
+			t('pptx.backstage.card.inspect.title'),
+			t('pptx.backstage.card.signatures.title'),
+		];
+		expect(cards({}, true)).toContain(t('pptx.backstage.card.protect.title'));
+		expect(cards({}, false)).toStrictEqual(readOnly);
+		expect(cards({ capabilities: { edit: false } }, true)).toStrictEqual(readOnly);
 	});
 
 	it('returns to the default tab when a presentation has loaded', () => {
@@ -418,7 +447,7 @@ describe('createRibbon', () => {
 	it('lists Save as .ppt in the overflow menu right after the macro-enabled entry', () => {
 		const t = createTranslator();
 		const handlers = buildHandlers();
-		const items = buildOverflowMenuItems(t, handlers);
+		const items = buildOverflowMenuItems(t, handlers, undefined, true, true);
 		const labels = items.map((item) => item.label);
 		const pptIndex = labels.indexOf(t('pptx.file.saveAsPptTooltip'));
 		expect(pptIndex).toBe(labels.indexOf(t('pptx.file.saveAsPptmTooltip')) + 1);
@@ -427,6 +456,20 @@ describe('createRibbon', () => {
 		expect(buildOverflowMenuItems(t, handlers, ['export']).map((item) => item.label)).not.toContain(
 			t('pptx.file.saveAsPptTooltip'),
 		);
+	});
+
+	it('offers Save as .pptm in the overflow menu only for a deck with macros', () => {
+		const t = createTranslator();
+		const row = createRibbonPrimaryRow(document, t, buildHandlers());
+		row.setEditState({ editable: true, canUndo: false, canRedo: false });
+		const menuLabels = (): string[] =>
+			Array.from(row.el.querySelectorAll('.pptxv-primary-menu-item')).map(
+				(item) => item.textContent ?? '',
+			);
+		expect(menuLabels()).not.toContain(t('pptx.file.saveAsPptmTooltip'));
+		expect(menuLabels()).toContain(t('pptx.file.saveAsPptTooltip'));
+		row.setHasMacros(true);
+		expect(menuLabels()).toContain(t('pptx.file.saveAsPptmTooltip'));
 	});
 
 	describe('overflow menu gates (#1134, #1135)', () => {

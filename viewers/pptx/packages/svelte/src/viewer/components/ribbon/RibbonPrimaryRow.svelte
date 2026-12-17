@@ -8,7 +8,7 @@
 	 */
 	import Settings from '@lucide/svelte/icons/settings';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
-	import { isActionHidden, READ_ONLY_BADGE_ATTR, resolveReadOnlyBadge } from 'ooxml-ui/pptx';
+	import { READ_ONLY_BADGE_ATTR, resolveReadOnlyBadge } from 'ooxml-ui/pptx';
 	import type { ToolbarActionId } from 'ooxml-ui/pptx';
 	import { useTranslator } from '../../../i18n/context';
 	import type { ChromeUiState } from '../../state/chrome-ui.svelte';
@@ -42,6 +42,7 @@
 		onprotect,
 		onfonts,
 		onsignatures,
+		hasMacros = false,
 	}: {
 		chromeUi?: ChromeUiState;
 		readOnly?: boolean;
@@ -70,6 +71,8 @@
 		onprotect?: () => void;
 		onfonts?: () => void;
 		onsignatures?: () => void;
+		/** Whether the open deck carries VBA; the overflow menu offers Save as .pptm only then. */
+		hasMacros?: boolean;
 	} = $props();
 
 	const t = useTranslator();
@@ -145,7 +148,8 @@
 			<Settings size={15} strokeWidth={1.7} aria-hidden="true" />
 		</button>
 	{/if}
-	{#if exportUi && !isActionHidden('export', hiddenActions)}
+	<!-- A hidden export switch removes only the export and Save As rows (shared gate). -->
+	{#if exportUi}
 		<RibbonOverflowMenu
 			{exportUi}
 			{onsaveppsx}
@@ -159,6 +163,8 @@
 			{onfonts}
 			{onsignatures}
 			canEdit={!readOnly}
+			{hiddenActions}
+			{hasMacros}
 		/>
 	{/if}
 	{#if readOnlyBadge.visible}

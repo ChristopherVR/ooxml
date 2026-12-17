@@ -38,6 +38,15 @@ describe('mapSlideSorterKey', () => {
 			expect(mapSlideSorterKey(press('a', { ctrlKey: true })).action).toBe('selectAll');
 		});
 
+		it('leaves Ctrl+C to the browser when the host switched copying off', () => {
+			expect(mapSlideSorterKey(press('c', { ctrlKey: true }), { canCopy: false }).action).toBe(
+				null,
+			);
+			expect(mapSlideSorterKey(press('a', { ctrlKey: true }), { canCopy: false }).action).toBe(
+				'selectAll',
+			);
+		});
+
 		it('accepts Cmd as well as Ctrl', () => {
 			expect(mapSlideSorterKey(press('d', { metaKey: true })).action).toBe('duplicate');
 		});

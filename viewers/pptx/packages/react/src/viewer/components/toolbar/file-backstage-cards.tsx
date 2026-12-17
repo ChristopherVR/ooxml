@@ -83,13 +83,14 @@ export function BackstageCards({
 		print: props.onPrint,
 		share: props.onOpenShareDialog,
 	};
-	// The macro format is offered only when the open deck actually carries VBA,
-	// matching PowerPoint's own Save As list.
+	// The shared gate: the host's hidden cards, the macro format only when the open deck
+	// carries VBA (as PowerPoint's own Save As list), and on a read-only deck no command that
+	// changes the file.
 	const customization = useViewerCustomizationContext();
-	const cards = customizeBackstageCards(
-		backstageCardsFor(page).filter((card) => card.id !== 'saveAsPptm' || props.hasMacros),
-		customization,
-	);
+	const cards = customizeBackstageCards(backstageCardsFor(page), customization, {
+		canEdit: props.canEdit,
+		hasMacros: props.hasMacros,
+	});
 	if (cards.length === 0) {
 		return null;
 	}

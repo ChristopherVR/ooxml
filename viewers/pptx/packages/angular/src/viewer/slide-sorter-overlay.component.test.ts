@@ -90,4 +90,25 @@ describe('sorter selection adapter', () => {
 		canCopy.set(false);
 		expect(component.copyAction()).toBeUndefined();
 	});
+
+	it('leaves the sorter Copy out of the menu and ignores Ctrl+C when copying is off', () => {
+		const injector = Injector.create({
+			providers: [
+				{ provide: DestroyRef, useValue: { onDestroy: () => () => undefined } },
+				{ provide: TranslateService, useValue: { instant: (key: string) => key } },
+			],
+		});
+		const component = runInInjectionContext(injector, () => new SlideSorterOverlayComponent());
+		Object.defineProperty(component, 'slides', {
+			value: signal(['a', 'b'].map((id) => ({ id, rId: id, elements: [] }))),
+		});
+		Object.defineProperty(component, 'canEdit', { value: signal(true) });
+		Object.defineProperty(component, 'canCopy', { value: signal(false) });
+		component.ngOnInit();
+		expect(component.menuEntries().map((entry) => entry.id)).not.toContain('copy');
+		const copy = new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, cancelable: true });
+		component.onKeydown(copy);
+		expect(copy.defaultPrevented).toBe(false);
+		expect(component.state().clipboardIds).toStrictEqual([]);
+	});
 });

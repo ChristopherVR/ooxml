@@ -174,6 +174,7 @@
 			onprotect={() => (protectionOpen = true)}
 			onfonts={() => (fontsOpen = true)}
 			onsignatures={() => (signaturesOpen = true)}
+			hasMacros={props.hasMacros}
 		/>
 		<RibbonTabBar
 			active={shownTab}
@@ -217,6 +218,7 @@
 			ondownloadpptm={props.ondownloadpptm}
 			ondownloadppt={props.ondownloadppt}
 			hasMacros={props.hasMacros}
+			readOnly={props.readOnly}
 			onopenfile={props.onopenfile}
 			onopenrecent={props.onopenrecent}
 			exportUi={props.exportUi}

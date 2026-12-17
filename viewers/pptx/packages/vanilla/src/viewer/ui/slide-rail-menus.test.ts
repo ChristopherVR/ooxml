@@ -237,6 +237,38 @@ describe('vanilla slide sorter menu', () => {
 		expect(sorter(false).copyAction).toBeUndefined();
 	});
 
+	it('leaves the sorter Copy out of the menu and Ctrl+C to the browser when copying is off', () => {
+		const onPaste = vi.fn();
+		openSlideSorterOverlay(document, document.body, t, {
+			slides: slides(3),
+			current: 0,
+			canCopy: false,
+			onSelect: vi.fn(),
+			onReorder: vi.fn(),
+			onDelete: vi.fn(),
+			onDuplicate: vi.fn(),
+			onPaste,
+			onToggleHidden: vi.fn(),
+		});
+		rightClick(tile(1));
+		expect(menuItems().map((candidate) => candidate.textContent)).toStrictEqual([
+			'Duplicate',
+			'Hide Slides',
+			'Delete',
+		]);
+		const overlay = document.querySelector<HTMLElement>('[data-pptx-slide-sorter]')!;
+		const copy = new KeyboardEvent('keydown', {
+			key: 'c',
+			ctrlKey: true,
+			bubbles: true,
+			cancelable: true,
+		});
+		overlay.dispatchEvent(copy);
+		expect(copy.defaultPrevented).toBe(false);
+		overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true }));
+		expect(onPaste).not.toHaveBeenCalled();
+	});
+
 	it('toggles Hide and Show on the slide state', () => {
 		const { onToggleHidden } = openSorter();
 		rightClick(tile(2));

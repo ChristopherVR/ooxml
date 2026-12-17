@@ -121,14 +121,16 @@ type OverflowEntry = PrimaryMenuItem & { id: OverflowMenuEntryId };
 /**
  * The "..." overflow entries (React's `OverflowMenu`), filtered by the shared
  * `isOverflowMenuEntryAvailable`: the host's hidden dialogs, export and copy
- * switches, and on a read-only deck (`canEdit` false or `capabilities.edit:
- * false`) the commands that change the file.
+ * switches, on a read-only deck (`canEdit` false or `capabilities.edit:
+ * false`) the commands that change the file, and Save as .pptm unless the deck
+ * has macros (as React and Vue).
  */
 export function buildOverflowMenuItems(
 	t: Translator,
 	handlers: RibbonHandlers,
 	hiddenActions?: readonly ToolbarActionId[],
 	canEdit = true,
+	hasMacros = false,
 ): PrimaryMenuItem[] {
 	const { file, nav } = handlers;
 	const customization = file.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION;
@@ -196,6 +198,6 @@ export function buildOverflowMenuItems(
 			run: () => file.openDigitalSignatures(),
 		},
 	];
-	const hidden = hiddenOverflowMenuEntries(customization, { canEdit, hiddenActions });
+	const hidden = hiddenOverflowMenuEntries(customization, { canEdit, hiddenActions, hasMacros });
 	return filterMenuEntries(entries, hidden).map(({ id: _id, ...item }) => item);
 }

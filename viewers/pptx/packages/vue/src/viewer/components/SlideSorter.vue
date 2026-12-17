@@ -56,6 +56,7 @@ const controller = createSlideSorterController({
 	slides: () => props.slides,
 	activeIndex: () => props.activeIndex,
 	canEdit: () => Boolean(props.canEdit),
+	canCopy: () => props.canCopy !== false,
 	clipboardSourceSlides: () => props.clipboardSourceSlides,
 	clipboardTemplates: () => props.clipboardTemplates,
 	onOperation: (operation, indexes) => {
@@ -74,7 +75,9 @@ const controller = createSlideSorterController({
 	onClose: () => emit('close'),
 });
 const state = useController(controller);
-const view = computed(() => slideSorterView(state.value, props.slides));
+const view = computed(() =>
+	slideSorterView(state.value, props.slides, { canCopy: props.canCopy !== false }),
+);
 
 /** Fixed thumbnail width (px); height derives from the canvas aspect ratio. */
 const tileWidth = computed(() => 192 * view.value.zoomScale);

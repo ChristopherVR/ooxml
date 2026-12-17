@@ -213,3 +213,22 @@ describe('slideSorterOverlay system clipboard', () => {
 		expect(clipboard({ canCopy: false }).copyAction).toBeUndefined();
 	});
 });
+
+test('leaves the sorter Copy out of the menu and Ctrl+C to the browser when copying is off', () => {
+	const { target, onpaste } = render({ canCopy: false });
+	rightClick(target.querySelectorAll('article')[1]);
+	const labels = [
+		...target.querySelectorAll<HTMLButtonElement>('[data-pptx-sorter-context-menu] button'),
+	].map((button) => button.textContent?.trim());
+	expect(labels).not.toContain('Copy');
+	expect(labels).toContain('Duplicate');
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+	flushSync();
+	const copy = new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, cancelable: true });
+	window.dispatchEvent(copy);
+	flushSync();
+	expect(copy.defaultPrevented).toBe(false);
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true }));
+	flushSync();
+	expect(onpaste).not.toHaveBeenCalled();
+});

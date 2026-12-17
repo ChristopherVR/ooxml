@@ -25,6 +25,8 @@ interface UseSlideSorterStateParams {
 	templateElementsBySlideId?: Record<string, PptxElement[]>;
 	activeSlideIndex: number;
 	canEdit: boolean;
+	/** False when the host switched copying off: the sorter's Copy and Ctrl+C do nothing. */
+	canCopy?: boolean | undefined;
 	sectionGroups: SlideSectionGroup[];
 	onSelectSlide: (index: number) => void;
 	onMoveSlide: (fromIndex: number, toIndex: number) => void;
@@ -46,6 +48,7 @@ export function useSlideSorterState(params: UseSlideSorterStateParams) {
 			slides: () => latest.current.slides,
 			activeIndex: () => latest.current.activeSlideIndex,
 			canEdit: () => latest.current.canEdit,
+			canCopy: () => latest.current.canCopy !== false,
 			clipboardTemplates: () => latest.current.templateElementsBySlideId,
 			onOperation: (operation: SlideSorterOperation, indexes) => {
 				const list = [...indexes];
@@ -64,7 +67,8 @@ export function useSlideSorterState(params: UseSlideSorterStateParams) {
 		}),
 	);
 	const state = useController(controller);
-	const view = useMemo(() => slideSorterView(state, slides), [state, slides]);
+	const canCopy = params.canCopy !== false;
+	const view = useMemo(() => slideSorterView(state, slides, { canCopy }), [state, slides, canCopy]);
 	const backdropRef = useRef<HTMLDivElement>(null);
 
 	// A layout effect, so Escape works as soon as the sorter is painted (it opens from a ribbon

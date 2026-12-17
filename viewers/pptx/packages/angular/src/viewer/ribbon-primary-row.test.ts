@@ -29,7 +29,7 @@ describe('visibleOverflowItems', () => {
 	});
 
 	it('includes the save-as variants, copy-as-image, and every File/Options action React exposes', () => {
-		const keys = visibleOverflowItems(undefined).map((item) => item.key);
+		const keys = visibleOverflowItems(undefined, undefined, true, true).map((item) => item.key);
 		expect(keys).toStrictEqual(
 			expect.arrayContaining([
 				'savePpsx',
@@ -43,6 +43,14 @@ describe('visibleOverflowItems', () => {
 				'digitalSignatures',
 			]),
 		);
+	});
+
+	it('offers Save as .pptm only for a deck with macros, as React and Vue do', () => {
+		const keys = (hasMacros: boolean) =>
+			visibleOverflowItems(undefined, undefined, true, hasMacros).map((item) => item.key);
+		expect(keys(false)).not.toContain('savePptm');
+		expect(keys(false)).toContain('savePpt');
+		expect(keys(true)).toContain('savePptm');
 	});
 
 	it('leaves out the commands that change the file on a read-only deck (#1134)', () => {

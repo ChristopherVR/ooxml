@@ -75,6 +75,7 @@ import type { RibbonTab } from './ribbon-types';
 					[slideCount]="slideCount()"
 					[exporting]="exporting()"
 					[hasMacros]="hasMacros()"
+					[canEdit]="canEdit()"
 					[hiddenActions]="hiddenActions()"
 					(openFile)="openFile.emit()"
 					(openRecentFile)="openRecentFile.emit($event)"

@@ -106,15 +106,16 @@ const ALL_OVERFLOW_ITEMS: readonly OverflowItem[] = [
 
 /**
  * Pure, testable filter: the overflow items the shared `isOverflowMenuEntryAvailable`
- * allows for the host's `hiddenActions`, customisation and the deck's edit state
- * (#1134, #1135), with the separators a filtered group no longer needs removed.
+ * allows for the host's `hiddenActions`, customisation, the deck's edit state
+ * (#1134, #1135) and its macros (Save as .pptm only for a deck with VBA), with the separators a filtered group no longer needs removed.
  */
 export function visibleOverflowItems(
 	hiddenActions: readonly ToolbarActionId[] | undefined,
 	customization: ResolvedCustomization = EMPTY_RESOLVED_CUSTOMIZATION,
 	canEdit = true,
+	hasMacros = false,
 ): OverflowItem[] {
-	const gate = { canEdit, hiddenActions };
+	const gate = { canEdit, hiddenActions, hasMacros };
 	return compactMenuSeparators(
 		ALL_OVERFLOW_ITEMS.filter(
 			(item) => !item.id || isOverflowMenuEntryAvailable(customization, item.id, gate),
@@ -319,6 +320,8 @@ export class RibbonPrimaryRowComponent {
 	readonly inspectorOpen = input<boolean>(false);
 	/** Toolbar buttons the host wants hidden (gates Broadcast + the export overflow items). */
 	readonly hiddenActions = input<ToolbarActionId[]>([]);
+	/** Whether the open deck carries VBA; Save as .pptm is offered only then. */
+	readonly hasMacros = input<boolean>(false);
 	/** Whether the host enabled the AI assistant (shows the Sparkles toggle). */
 	readonly aiEnabled = input<boolean>(false);
 	/** Whether the AI assistant panel is currently open (toggle active state). */
@@ -365,6 +368,7 @@ export class RibbonPrimaryRowComponent {
 			this.hiddenActions(),
 			this.customization?.resolved() ?? EMPTY_RESOLVED_CUSTOMIZATION,
 			this.canEdit(),
+			this.hasMacros(),
 		),
 	);
 

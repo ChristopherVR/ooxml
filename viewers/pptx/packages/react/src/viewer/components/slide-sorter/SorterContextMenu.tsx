@@ -18,6 +18,8 @@ interface SorterContextMenuProps {
 	/** Deck size, so deleting every slide can be refused. */
 	totalSlides: number;
 	hasClipboard: boolean;
+	/** False when the host switched copying off (`capabilities.copy`): Copy is left out. */
+	canCopy?: boolean | undefined;
 	hasHiddenInSelection: boolean;
 	hasVisibleInSelection: boolean;
 	sectionGroups: SlideSectionGroup[];
@@ -47,6 +49,7 @@ export function SorterContextMenu({
 	selectedCount,
 	totalSlides,
 	hasClipboard,
+	canCopy = true,
 	hasHiddenInSelection,
 	hasVisibleInSelection,
 	sectionGroups: _sectionGroups,
@@ -66,6 +69,7 @@ export function SorterContextMenu({
 	const entries = buildSlideSorterContextMenuEntries({
 		selectedCount,
 		hasClipboard,
+		canCopy,
 		hasHiddenInSelection,
 		hasVisibleInSelection,
 		wouldDeleteAllSlides: selectedCount >= totalSlides,

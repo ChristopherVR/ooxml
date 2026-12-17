@@ -33,6 +33,11 @@ export interface FileTab {
 	setFileName(fileName: string | undefined): void;
 	setHasMacros(hasMacros: boolean): void;
 	/**
+	 * The deck's edit state. A read-only deck (or `capabilities.edit: false`) drops the Info
+	 * cards that change the file: Protect Presentation, Embed Fonts and Version History.
+	 */
+	setEditable(editable: boolean): void;
+	/**
 	 * The File tab was shown or left. Host-supplied page renderers are mounted
 	 * only while it is shown, and released when it is left.
 	 */
@@ -85,6 +90,9 @@ export function createFileTab(
 	let releaseFocus = (): void => {};
 	let regionHandle: RegionHandle | null = null;
 	let hasMacros = false;
+	// Built for a read-only deck until the ribbon's `setEditState` says otherwise, like the
+	// overflow menu and the authoring buttons.
+	let editable = false;
 	let query = '';
 	// File > Open's selected place (the shared `<pptx-ui-open-places>` draws the tabs).
 	let placeId: string | undefined;
@@ -238,7 +246,7 @@ export function createFileTab(
 				doc,
 				page as BackstagePage,
 				handlers,
-				hasMacros,
+				{ hasMacros, canEdit: editable },
 				run,
 				t,
 				hiddenActions,
@@ -344,6 +352,15 @@ export function createFileTab(
 		setHasMacros(value) {
 			hasMacros = value;
 			if (page === 'saveAs') {
+				render();
+			}
+		},
+		setEditable(value) {
+			if (value === editable) {
+				return;
+			}
+			editable = value;
+			if (page === 'info') {
 				render();
 			}
 		},

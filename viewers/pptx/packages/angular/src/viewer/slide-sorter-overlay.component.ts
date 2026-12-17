@@ -136,6 +136,7 @@ export class SlideSorterOverlayComponent implements OnInit {
 			slides: () => this.slides(),
 			activeIndex: () => this.activeIndex(),
 			canEdit: () => this.canEdit(),
+			canCopy: () => this.canCopy(),
 			clipboardSourceSlides: () => this.clipboardSourceSlides(),
 			clipboardTemplates: () => this.clipboardTemplates(),
 			onOperation: (operation, indexes) => {
@@ -156,7 +157,9 @@ export class SlideSorterOverlayComponent implements OnInit {
 		{ initial: createSlideSorterState([], 0) },
 	);
 	private readonly snapshot = controllerSignal(this.controller, inject(DestroyRef));
-	readonly view = computed(() => slideSorterView(this.snapshot(), this.slides()));
+	readonly view = computed(() =>
+		slideSorterView(this.snapshot(), this.slides(), { canCopy: this.canCopy() }),
+	);
 	/** Selection, clipboard and zoom (the shared `SlideSorterState`). */
 	readonly state = computed(() => this.snapshot().sorter);
 	readonly dragOverIndex = computed(() => this.snapshot().dragOverIndex);

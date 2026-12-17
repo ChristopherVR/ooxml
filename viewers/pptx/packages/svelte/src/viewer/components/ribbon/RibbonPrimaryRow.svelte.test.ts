@@ -143,6 +143,7 @@ describe('ribbonPrimaryRow', () => {
 			onprotect: vi.fn(),
 			onfonts: vi.fn(),
 			onsignatures,
+			hasMacros: true,
 		});
 
 		target.querySelector<HTMLButtonElement>('[aria-label="More actions"]')?.click();
@@ -187,6 +188,26 @@ describe('ribbonPrimaryRow', () => {
 		].find((item) => item.textContent?.trim() === 'Digital Signatures');
 		signaturesItem?.click();
 		expect(onsignatures).toHaveBeenCalledOnce();
+	});
+
+	it('keeps the overflow menu, without the export and Save As rows, when export is hidden', () => {
+		const target = mountRow({
+			exportUi: { exporting: false } as unknown as ExportUiState,
+			hiddenActions: ['export'],
+			onsaveppsx: vi.fn(),
+			oninfo: vi.fn(),
+			onsignatures: vi.fn(),
+		});
+		target.querySelector<HTMLButtonElement>('[aria-label="More actions"]')?.click();
+		flushSync();
+		const items = [...target.querySelectorAll('[role="menuitem"]')].map((item) =>
+			item.textContent?.trim(),
+		);
+		expect(items).not.toContain('Save as Slide Show (.ppsx)');
+		expect(items).not.toContain('PNG (current slide)');
+		expect(items).toStrictEqual(
+			expect.arrayContaining(['Document Properties', 'Digital Signatures']),
+		);
 	});
 
 	it('omits overflow items whose handler was not passed', () => {

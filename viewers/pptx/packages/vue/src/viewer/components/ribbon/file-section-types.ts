@@ -19,6 +19,12 @@ export interface FileSectionProps {
 	onSaveAsPptm: () => void;
 	onSaveAsPpt: () => void;
 	hasMacros: boolean;
+	/**
+	 * The deck is editable (default true). A read-only deck (or `capabilities.edit: false`)
+	 * drops the Info cards that change the file: Protect Presentation, Embed Fonts and
+	 * Version History.
+	 */
+	canEdit?: boolean;
 	onCopySlideAsImage: () => void;
 	onPrint: () => void;
 	onOpenSettings?: () => void;

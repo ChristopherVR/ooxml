@@ -310,6 +310,7 @@ const WRAP = 'flex flex-wrap items-center gap-2';
 						:on-save-as-pptm="props.onSaveAsPptm"
 						:on-save-as-ppt="props.onSaveAsPpt"
 						:has-macros="props.hasMacros"
+						:can-edit="props.canEdit"
 						:on-copy-slide-as-image="props.onCopySlideAsImage"
 						:on-print="props.onPrint"
 						:on-open-settings="props.onOpenSettings"

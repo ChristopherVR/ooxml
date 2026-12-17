@@ -108,6 +108,11 @@ export class RibbonFileSectionComponent implements AfterViewInit, OnDestroy {
 	readonly slideCount = input(0);
 	readonly exporting = input(false);
 	readonly hasMacros = input(false);
+	/**
+	 * The deck is editable. A read-only deck (or `capabilities.edit: false`) drops the Info
+	 * cards that change the file: Protect Presentation, Embed Fonts and Version History.
+	 */
+	readonly canEdit = input(true);
 	/** Toolbar buttons the host wants hidden (drops the Export nav entry/page). */
 	readonly hiddenActions = input<ToolbarActionId[]>([]);
 	/** File > Options > Advanced > "Quickly access this number of Recent Documents". */
@@ -348,13 +353,14 @@ export class RibbonFileSectionComponent implements AfterViewInit, OnDestroy {
 			print: this.print,
 			share: this.share,
 		};
-		return customizeBackstageCards(backstageCardsFor(page), this.customization())
-			.filter((card) => card.id !== 'saveAsPptm' || this.hasMacros())
-			.map((card) => ({
-				titleKey: card.titleKey,
-				bodyKey: card.bodyKey,
-				icon: CARD_ICONS[card.id],
-				event: events[card.id],
-			}));
+		return customizeBackstageCards(backstageCardsFor(page), this.customization(), {
+			canEdit: this.canEdit(),
+			hasMacros: this.hasMacros(),
+		}).map((card) => ({
+			titleKey: card.titleKey,
+			bodyKey: card.bodyKey,
+			icon: CARD_ICONS[card.id],
+			event: events[card.id],
+		}));
 	}
 }

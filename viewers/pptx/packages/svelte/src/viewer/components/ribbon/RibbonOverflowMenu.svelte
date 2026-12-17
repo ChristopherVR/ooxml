@@ -15,7 +15,7 @@
 	 * `hiddenOverflowMenuEntries` (#1134, #1135).
 	 */
 	import { filterMenuEntries, hiddenOverflowMenuEntries, listenForPopupMenuDismiss } from 'ooxml-ui/pptx';
-	import type { OverflowMenuEntryId } from 'ooxml-ui/pptx';
+	import type { OverflowMenuEntryId, ToolbarActionId } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { ExportUiState } from '../../export/export-ui.svelte';
@@ -34,6 +34,8 @@
 		onfonts,
 		onsignatures,
 		canEdit = true,
+		hiddenActions,
+		hasMacros = false,
 	}: {
 		exportUi: ExportUiState;
 		onsaveppsx?: () => void;
@@ -48,6 +50,10 @@
 		onsignatures?: () => void;
 		/** The deck is editable; a read-only deck leaves out the commands that change the file. */
 		canEdit?: boolean;
+		/** The legacy `hiddenActions`; `export` there removes the export and Save As rows. */
+		hiddenActions?: readonly ToolbarActionId[];
+		/** Whether the open deck carries VBA; Save as .pptm is offered only then. */
+		hasMacros?: boolean;
 	} = $props();
 	const t = useTranslator();
 
@@ -112,7 +118,7 @@
 			{ id: 'fontEmbedding', label: t('pptx.ribbon.embedFonts'), run: onfonts },
 			{ id: 'digitalSignatures', label: t('pptx.viewer.digitalSignatures'), run: onsignatures },
 		];
-		const hidden = new Set<string>(hiddenOverflowMenuEntries(customization.resolved, { canEdit }));
+		const hidden = new Set<string>(hiddenOverflowMenuEntries(customization.resolved, { canEdit, hiddenActions, hasMacros }));
 		for (const row of all) {
 			if (!row.run) {
 				hidden.add(row.id);
@@ -124,6 +130,7 @@
 
 <svelte:window onresize={() => open && sync()} onscroll={() => open && sync()} />
 
+{#if rows.length > 0}
 <div class="pptx-svelte-overflow">
 	<button
 		bind:this={triggerEl}
@@ -153,6 +160,7 @@
 		</div>
 	{/if}
 </div>
+{/if}
 
 <style>
 	.pptx-svelte-overflow {

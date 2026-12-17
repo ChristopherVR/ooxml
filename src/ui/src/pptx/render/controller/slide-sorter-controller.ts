@@ -74,6 +74,11 @@ export interface SlideSorterControllerDeps {
 	activeIndex(): number;
 	/** Whether the host allows edits: gates the menu, drag reorder and deck-writing keys. */
 	canEdit(): boolean;
+	/**
+	 * Whether the host allows copying (`capabilities.copy`, see `isCopyAllowed`): false
+	 * ignores the sorter's Copy and leaves Ctrl+C to the browser. Omitted means allowed.
+	 */
+	canCopy?(): boolean;
 	/** The slides Copy captures, when they differ from `slides()` (defaults to it). */
 	clipboardSourceSlides?(): readonly PptxSlide[] | undefined;
 	/** Layout and master elements Copy carries with the slides. */
@@ -173,11 +178,18 @@ export interface SlideSorterView {
 	readonly zoomScale: number;
 }
 
+/** What the binding knows that the sorter state does not. */
+export interface SlideSorterViewOptions {
+	/** False when the host switched copying off: the menu leaves Copy out. */
+	canCopy?: boolean | undefined;
+}
+
 export function slideSorterView(
 	state: SlideSorterControllerState,
 	slides: readonly PptxSlide[],
+	options: SlideSorterViewOptions = {},
 ): SlideSorterView {
-	const menuContext = sorterMenuContext(state.sorter, slides);
+	const menuContext = { ...sorterMenuContext(state.sorter, slides), canCopy: options.canCopy };
 	return {
 		selectedIndexes: sorterSelectionIndexes(state.sorter, slides),
 		selectedIds: new Set(state.sorter.selectedIds),
@@ -220,8 +232,13 @@ export function createSlideSorterController(
 	const selectedIndexes = (): number[] =>
 		sorterSelectionIndexes(store.getSnapshot().sorter, deps.slides());
 
+	const copyAllowed = (): boolean => deps.canCopy?.() !== false;
+
 	const run = (command: SlideSorterCommand): void => {
 		closeMenu();
+		if (command === 'copy' && !copyAllowed()) {
+			return;
+		}
 		const slides = deps.slides();
 		const result = applySorterAction(
 			store.getSnapshot().sorter,
@@ -295,6 +312,7 @@ export function createSlideSorterController(
 			}
 			const { action } = mapSlideSorterKey(event, {
 				canEdit: deps.canEdit(),
+				canCopy: copyAllowed(),
 				hasMultiSelection: selectedIndexes().length > 1,
 				isTextInputTarget: isEditorTextInputTarget(event.target),
 			});

@@ -42,6 +42,7 @@ export function SlideSorterOverlay({
 		templateElementsBySlideId,
 		activeSlideIndex,
 		canEdit,
+		canCopy,
 		sectionGroups,
 		onSelectSlide,
 		onMoveSlide,
@@ -226,6 +227,7 @@ export function SlideSorterOverlay({
 					selectedCount={state.selectedSlideIds.length}
 					totalSlides={slides.length}
 					hasClipboard={state.hasClipboard}
+					canCopy={canCopy}
 					hasHiddenInSelection={state.hasHiddenInSelection}
 					hasVisibleInSelection={state.hasVisibleInSelection}
 					sectionGroups={state.showSectionHeaders ? sectionGroups : []}

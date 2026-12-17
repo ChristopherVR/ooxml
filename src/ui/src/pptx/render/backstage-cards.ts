@@ -116,9 +116,10 @@ export const BACKSTAGE_CARDS: Readonly<Record<BackstageCardId, BackstageCard>> =
  * Which cards a backstage page shows, in order.
  *
  * `saveAsPptm` is listed on Save As but only rendered when the open deck
- * actually has macros; that gating stays in the bindings because only they know
- * the current document. Every other entry is unconditional, so a binding that
- * renders this list in order matches the others by construction.
+ * actually has macros, and on a read-only deck Info leaves out the cards that
+ * change the file; the bindings pass what they know of the deck to
+ * `customizeBackstageCards`, which decides both. A binding that renders its
+ * result in order matches the others by construction.
  */
 export const BACKSTAGE_PAGE_CARDS: Readonly<
 	Partial<Record<BackstagePage, readonly BackstageCardId[]>>

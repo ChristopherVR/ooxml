@@ -11,7 +11,7 @@
  */
 import type { HostBackstagePage } from './customization-regions';
 import type { BackstagePage } from '../backstage';
-import type { BackstageCard } from '../backstage-cards';
+import type { BackstageCard, BackstageCardId } from '../backstage-cards';
 import type { CanvasContextMenuEntry } from '../canvas-context-menu-commands';
 import type { ContextMenuEntry } from '../context-menu-commands';
 import type {
@@ -19,6 +19,7 @@ import type {
 	ViewerOptionsSection,
 	ViewerOptionsTabDefinition,
 } from '../options/viewer-options-controls';
+import { isEditingAllowed } from './customization-resolve';
 import type { ResolvedCustomization } from './customization-resolve';
 import type { OptionsPageId, OptionsSectionId, OptionsSettingId } from './customization-types';
 import { withHostMenuCommands } from './host-menu-commands';
@@ -215,10 +216,53 @@ export function backstageNavEntries<
 	}));
 }
 
-/** Filter a page's action cards down to the ones the host kept. */
+/** What the binding knows about the open deck that the customisation does not. */
+export interface BackstageCardGate {
+	/**
+	 * The binding's own edit state (its read-only prop, Protected View, ...),
+	 * combined with the host's `capabilities.edit`. Omitted means editable.
+	 */
+	canEdit?: boolean | undefined;
+	/** Whether the open deck has macros; `false` removes Save as .pptm, omitted keeps it. */
+	hasMacros?: boolean | undefined;
+}
+
+/**
+ * The cards whose command changes the file: Protect Presentation, Embed Fonts
+ * and Version History (whose Restore replaces the open deck). A read-only deck
+ * leaves them out, as the quick-access overflow menu does
+ * (`isOverflowMenuEntryAvailable`); Inspect and Digital Signatures stay, since
+ * their dialogs open read-only.
+ */
+export const FILE_CHANGING_BACKSTAGE_CARDS: ReadonlySet<BackstageCardId> = new Set<BackstageCardId>(
+	['protect', 'embedFonts', 'versionHistory'],
+);
+
+/** True when the File tab offers card `id` for this customisation and deck. */
+export function isBackstageCardAvailable(
+	resolved: ResolvedCustomization,
+	id: BackstageCardId,
+	gate: BackstageCardGate = {},
+): boolean {
+	if (resolved.hiddenBackstageCards.has(id)) {
+		return false;
+	}
+	if (FILE_CHANGING_BACKSTAGE_CARDS.has(id)) {
+		return gate.canEdit !== false && isEditingAllowed(resolved);
+	}
+	return id !== 'saveAsPptm' || gate.hasMacros !== false;
+}
+
+/**
+ * Filter a page's action cards down to the ones the host kept and the deck
+ * allows: a read-only deck (`gate.canEdit` false or `capabilities.edit:
+ * false`) drops the cards that change the file, and a deck without macros
+ * drops Save as .pptm.
+ */
 export function customizeBackstageCards<T extends Pick<BackstageCard, 'id'>>(
 	cards: readonly T[],
 	resolved: ResolvedCustomization,
+	gate: BackstageCardGate = {},
 ): T[] {
-	return cards.filter((card) => !resolved.hiddenBackstageCards.has(card.id));
+	return cards.filter((card) => isBackstageCardAvailable(resolved, card.id, gate));
 }

@@ -171,3 +171,26 @@ test('handles Escape by the time the sorter is laid out, before passive effects 
 		target.remove();
 	}
 });
+
+test('ignores the sorter Copy and Ctrl+C when the host switched copying off', () => {
+	const target = document.createElement('div');
+	document.body.appendChild(target);
+	const root = createRoot(target);
+	let state: ReturnType<typeof useSlideSorterState>;
+	function Harness(): React.ReactElement {
+		state = useSlideSorterState(harnessParams({ canCopy: false }));
+		return <div />;
+	}
+	try {
+		act(() => root.render(<Harness />));
+		act(() => state.handleCopySelected());
+		expect(state!.hasClipboard).toBe(false);
+		const event = new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, cancelable: true });
+		act(() => window.dispatchEvent(event));
+		expect(event.defaultPrevented).toBe(false);
+		expect(state!.hasClipboard).toBe(false);
+	} finally {
+		act(() => root.unmount());
+		target.remove();
+	}
+});

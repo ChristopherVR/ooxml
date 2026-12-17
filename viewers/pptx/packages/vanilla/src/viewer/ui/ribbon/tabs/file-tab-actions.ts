@@ -18,6 +18,7 @@ import {
 } from 'lucide';
 import type { IconNode } from 'lucide';
 import type {
+	BackstageCardGate,
 	BackstageCardId,
 	BackstagePage,
 	ResolvedCustomization,
@@ -68,7 +69,7 @@ export function createFileActionGrid(
 	doc: Document,
 	page: BackstagePage,
 	handlers: RibbonFileHandlers,
-	hasMacros: boolean,
+	deck: BackstageCardGate,
 	run: (callback: () => void) => void,
 	t: Translator,
 	hiddenActions?: readonly ToolbarActionId[],
@@ -97,10 +98,9 @@ export function createFileActionGrid(
 		print: handlers.print,
 		share: handlers.openShare,
 	};
-	for (const card of customizeBackstageCards(backstageCardsFor(page), customization)) {
-		if (card.id === 'saveAsPptm' && !hasMacros) {
-			continue;
-		}
+	// The shared gate: the host's hidden cards, Save as .pptm only with macros, and on a
+	// read-only deck no command that changes the file.
+	for (const card of customizeBackstageCards(backstageCardsFor(page), customization, deck)) {
 		const callback = callbacks[card.id];
 		const result = button(doc, '', () => run(() => callback?.()));
 		const glyph = doc.createElement('b');

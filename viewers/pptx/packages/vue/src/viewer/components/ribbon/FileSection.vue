@@ -35,7 +35,8 @@ import { buildFileSectionActions } from './file-section-actions';
 import { backstageIcon } from './file-section-icons';
 import type { FileSectionProps } from './file-section-types';
 
-const props = defineProps<FileSectionProps>();
+// A Boolean prop left out reads as false in Vue; the deck stays editable unless told otherwise.
+const props = withDefaults(defineProps<FileSectionProps>(), { canEdit: true });
 const { t, locale } = useI18n();
 const page = ref<string>('home');
 const query = ref('');
