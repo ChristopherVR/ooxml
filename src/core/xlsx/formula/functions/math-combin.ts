@@ -102,8 +102,16 @@ export const COMBINATORIC_FUNCTIONS: FunctionSpec[] = [
 		'The least common multiple.',
 		1,
 		255,
-		(args, ctx) =>
-			integers(args, ctx).reduce((a, b) => (a === 0 || b === 0 ? 0 : (a / gcd2(a, b)) * b), 1),
+		(args, ctx) => {
+			const values = integers(args, ctx);
+			if (values.includes(0)) return 0;
+			let result = 1;
+			for (const value of values) {
+				result = (result / gcd2(result, value)) * value;
+				if (result >= 2 ** 53) fail(ERR.NUM);
+			}
+			return result;
+		},
 		['any'],
 	),
 ];
