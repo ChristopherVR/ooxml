@@ -1,6 +1,12 @@
 import { formatKeys, isMacPlatform } from './keyboard';
 import type { LocalizationKey } from './localization';
 
+export const INSERT_LINK_BINDING = 'Mod-k';
+
+export function insertLinkShortcutKeys(mac: boolean): string {
+	return formatKeys(INSERT_LINK_BINDING.replaceAll('-', '+'), mac);
+}
+
 /**
  * Labels for the editor's ProseMirror key bindings. The help dialog lists exactly the bindings that
  * have a label here, and ribbon tooltips append the same keys ("Bold (Ctrl+B)"), so a shortcut is
@@ -42,7 +48,6 @@ export const EDITOR_BINDING_LABELS: Record<string, LocalizationKey> = {
 const EXTERNAL_HINTS: Record<string, string> = {
 	'Find and replace': 'Mod+F',
 	Replace: 'Mod+H',
-	'Insert link': 'Mod+K',
 	Print: 'Mod+P',
 	'Select all': 'Mod+A',
 	Copy: 'Mod+C',
@@ -52,6 +57,7 @@ const EXTERNAL_HINTS: Record<string, string> = {
 
 /** The shortcut for a ribbon control's English label, formatted for the platform, if it has one. */
 export function shortcutHint(label: string, mac = isMacPlatform()): string | undefined {
+	if (label === 'Insert link') return insertLinkShortcutKeys(mac);
 	const external = EXTERNAL_HINTS[label];
 	if (external) return formatKeys(external, mac);
 	const binding = Object.entries(EDITOR_BINDING_LABELS).find(([, name]) => name === label)?.[0];

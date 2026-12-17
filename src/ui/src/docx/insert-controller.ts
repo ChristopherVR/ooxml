@@ -7,6 +7,7 @@ import { applyParagraphFormat } from './paragraph-format';
 import { createRuler } from './ruler';
 import { syncRuler } from './ruler-sync';
 import { keymap } from 'prosemirror-keymap';
+import { INSERT_LINK_BINDING } from './binding-labels';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { DocumentModel, DrawingWrap, PendingMediaPart } from 'ooxml-core/docx';
@@ -301,7 +302,7 @@ export class InsertController {
 				(file) => this.insertPictureFile(file),
 			),
 			keymap({
-				'Mod-k': (_state, _dispatch, view) => {
+				[INSERT_LINK_BINDING]: (_state, _dispatch, view) => {
 					if (view?.editable) this.linkDialog.open();
 					return true;
 				},

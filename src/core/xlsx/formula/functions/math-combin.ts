@@ -61,7 +61,9 @@ export const COMBINATORIC_FUNCTIONS: FunctionSpec[] = [
 		2,
 		(n, k) => {
 			if (n < 0 || (k ?? 0) < 0) fail(ERR.NUM);
-			return Math.trunc(n) === 0 && Math.trunc(k ?? 0) === 0 ? 1 : combin(n + (k ?? 0) - 1, k ?? 0);
+			const number = Math.trunc(n);
+			const chosen = Math.trunc(k ?? 0);
+			return number === 0 && chosen === 0 ? 1 : combin(number + chosen - 1, chosen);
 		},
 	),
 	spec(
