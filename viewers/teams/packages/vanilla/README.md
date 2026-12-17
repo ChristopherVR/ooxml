@@ -81,23 +81,31 @@ as properties:
 | `embeds`      | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | One function per file kind returning a viewer page URL for the preview pane.                                               |
 | `className`   | `string`                                              | Classes for the `<teams-app>` element.                                                                                     |
 
-The returned handle:
+The returned object is the `TeamsHandle` (`element`, `client`, `getState()`, `subscribe(listener)`, `connect()`, `disconnect()`, `selectChannel(id)`, `send({ text })`, `startCall(channelId?)`, `leaveCall()`, `previewContent(detail)` and `focus()`) plus:
 
-- `element`: the `<teams-app>` element, with its read-only `client` (the core client) and
-  `previewContent(detail)`.
 - `update(options)`: takes the full options again (handlers included); only changed values are
   applied.
-- `destroy()`: stops listening and removes the element.
+- `destroy()`: stops listening and removes the element, which destroys its client, closes the
+  connections and leaves any call.
+
+`subscribe(listener)` and `getState()` follow the workspace on screen across every client the
+element starts; `disconnect()` goes offline until `connect()`.
 
 Full reference: [element API](https://christophervr.github.io/ooxml/teams/api).
 
 ## Events
 
-| Option           | DOM event             | Called with       | When                                                                |
-| ---------------- | --------------------- | ----------------- | ------------------------------------------------------------------- |
-| `onOpenFile`     | `teams-open-file`     | `(detail, event)` | Someone opened an attachment; cancel the event to open it yourself. |
-| `onReady`        | `teams-ready`         | `({ user })`      | The workspace is up and knows who the user is.                      |
-| `onConfigChange` | `teams-config-change` | `({ config })`    | The person saved new server settings in the app.                    |
+| Option           | DOM event             | Called with               | When                                                                        |
+| ---------------- | --------------------- | ------------------------- | --------------------------------------------------------------------------- |
+| `onOpenFile`     | `teams-open-file`     | `(detail, event)`         | Someone opened an attachment; cancel the event to open it yourself.         |
+| `onReady`        | `teams-ready`         | `({ user })`              | The workspace is up and knows who the user is.                              |
+| `onConfigChange` | `teams-config-change` | `({ config })`            | The person saved new server settings in the app.                            |
+| `onClientChange` | `teams-client-change` | `({ client })`            | A client started (workspace, user or server changed) or stopped (`null`).   |
+| `onStatusChange` | `teams-status-change` | `({ status, mode })`      | The connection status changed (`connecting`, `connected`, `error`, ...).    |
+| `onError`        | `teams-error`         | `({ kind, error })`       | A client could not start (`start`) or its connection failed (`connection`). |
+| `onSignedIn`     | `teams-signed-in`     | `({ userId, expiresAt })` | Someone signed in on a server that requires accounts.                       |
+| `onSignedOut`    | `teams-signed-out`    | `({ userId })`            | The person signed out.                                                      |
+| `onSessionEnded` | `teams-session-ended` | `({ userId })`            | The server ended the session; the sign-in screen is back.                   |
 
 The DOM events bubble and are composed, so plain `<teams-app>` markup works with
 `addEventListener('teams-open-file', ...)`; the payload is `event.detail`.
@@ -116,6 +124,32 @@ await client.send({ text: 'hello' });
 ```
 
 The actions are listed under [the raw client](https://christophervr.github.io/ooxml/teams/api#the-raw-client).
+
+## Building blocks
+
+Place the channel list, messages, composer, pre-join, call controls or call stage on their own,
+over a mounted workspace or a raw client:
+
+```ts
+import { createTeamsBlocks } from 'openteams-vanilla-viewer';
+
+const blocks = createTeamsBlocks(teams); // what mountTeams returned, or createTeams(...)
+blocks.mount('channels', document.querySelector('#channels'));
+blocks.mount('composer', document.querySelector('#composer'));
+// later: blocks.destroy();
+```
+
+See [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
+
+## Collaboration
+
+Everyone who opens the same `workspaceId` against the same server shares one workspace, kept in a
+Yjs document: channels, messages, reactions, pins, tabs and files sync live, presence shows who is
+online and who is typing, and calls are peer-to-peer WebRTC with signaling through your server. If
+the connection drops, the app keeps working on its local copy and merges when it is back
+(`onStatusChange` and `onError` tell you). Without `config`, local mode shares the workspace
+between tabs of one browser. See [collaboration](https://christophervr.github.io/ooxml/teams/collaboration) and
+[bring your own server](https://christophervr.github.io/ooxml/teams/server).
 
 ## Theming
 

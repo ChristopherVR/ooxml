@@ -1,7 +1,8 @@
 # Vanilla JavaScript
 
 `openteams-vanilla-viewer` needs no framework. It exports `mountTeams`, the `<teams-app>` element
-(`TeamsApp`, registered by `defineTeamsApp()`) and the raw `createTeams`.
+(`TeamsApp`, registered by `defineTeamsApp()`), the raw `createTeams`, `createTeamsBlocks` for the
+[building blocks](/building-blocks) and `teamsStateSource`.
 
 ```bash
 npm install openteams-vanilla-viewer
@@ -15,35 +16,60 @@ import { mountTeams } from 'openteams-vanilla-viewer';
 const props = {
 	workspaceId: 'acme',
 	userName: 'Ada',
+	className: 'workspace',
 	config: {
 		mode: 'server' as const,
 		syncUrl: 'wss://teams.example.com/sync',
 		signalingUrl: 'wss://teams.example.com/signal',
 		iceServers: [{ urls: 'stun:stun.example.com:3478' }],
 	},
-	onOpenFile: (detail) => console.log(detail.attachment.kind, detail.url),
+	onError: ({ kind, error }) => console.warn(kind, error.message),
+	onOpenFile: (detail, event) => console.log(detail.attachment.kind, detail.url),
 };
 const teams = mountTeams(document.getElementById('teams')!, props);
 
 teams.update({ ...props, userName: 'Ada Lovelace' }); // only changed values are applied
-teams.element.client; // the core client behind the element
 teams.destroy();
+```
+
+`update` replaces the props, handlers included, so pass every handler again. Props and events are
+listed on [How the bindings work](/bindings): `onReady`, `onOpenFile(detail, event)`,
+`onConfigChange`, `onClientChange`, `onStatusChange`, `onError`, `onSignedIn`, `onSignedOut` and
+`onSessionEnded`. `className` goes on the `<teams-app>` element.
+
+## The handle
+
+What `mountTeams` returns is the `TeamsHandle` plus `update` and `destroy`:
+
+```ts
+teams.element; // <teams-app>
+teams.client; // the live core client, or null
+teams.getState(); // the state on screen
+const stop = teams.subscribe(() => render(teams.getState())); // follows client restarts
+teams.selectChannel(channelId);
+await teams.send({ text: 'On my way' });
+teams.startCall();
+teams.leaveCall();
+teams.disconnect(); // offline until connect()
+teams.connect();
+teams.focus();
 ```
 
 ## Plain markup
 
 ```ts
-import { defineTeamsApp } from 'openteams-vanilla-viewer';
+import { defineTeamsApp, teamsStateSource } from 'openteams-vanilla-viewer';
 
 defineTeamsApp();
 const app = document.querySelector('teams-app')!;
 app.config = { mode: 'local', iceServers: [] };
 app.addEventListener('teams-open-file', (event) => console.log(event.detail.url));
+app.addEventListener('teams-error', (event) => console.warn(event.detail.error));
+const state = teamsStateSource(app); // getState() and subscribe()
 ```
 
-Attributes: `workspace-id`, `user-name`, `user-id` and `server-config` (JSON). Properties:
-`config`, `uploadFile`, `openers`, `embeds`, `locale`. Events: `teams-ready`, `teams-open-file` (cancelable) and
-`teams-config-change`.
+See the [element API](/api) for every attribute, property, method and event, and
+[Web component](/frameworks/web-component) for markup-only pages.
 
 ## The raw client
 
@@ -53,7 +79,33 @@ import { createTeams } from 'openteams-vanilla-viewer';
 const teams = createTeams({ workspaceId: 'acme', user: { id: 'u1', name: 'Ada' }, config });
 const stop = teams.subscribe(() => render(teams.getState()));
 teams.send({ text: 'hello' });
+// later: stop(); teams.destroy();
 ```
 
-The [vanilla demo](/demo/){target="_self"} is `demos/teams/vanilla` at the repository root: one `<teams-app>` mounted with
-`mountTeams` and a few lines of setup.
+## Building blocks
+
+```ts
+import { createTeamsBlocks } from 'openteams-vanilla-viewer';
+
+const blocks = createTeamsBlocks(teams); // a mounted handle or a raw client
+blocks.mount('channels', document.querySelector<HTMLElement>('#channels')!);
+blocks.mount('composer', document.querySelector<HTMLElement>('#composer')!);
+// later: blocks.destroy();
+```
+
+## Cleanup
+
+`destroy()` stops listening and removes the element, which destroys its client, closes the
+connections and leaves any call. A raw client needs `destroy()` of its own; building blocks need
+`blocks.destroy()`.
+
+## Collaboration
+
+Everyone who opens the same `workspaceId` against the same server shares one Yjs workspace:
+channels, messages, reactions, pins and files sync live, presence shows who is online and typing,
+and calls are peer-to-peer WebRTC with signaling through your server. Without `config`, local mode
+shares the workspace between tabs of one browser. See [Collaboration](/collaboration) and
+[Bring your own server](/server). There is no end-to-end encryption.
+
+The [vanilla demo](/demo/){target="_self"} is `demos/teams/vanilla` at the repository root: one
+`<teams-app>` mounted with `mountTeams` and a few lines of setup.

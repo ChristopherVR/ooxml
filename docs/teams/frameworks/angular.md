@@ -1,7 +1,9 @@
 # Angular
 
 `openteams-angular-viewer` (peer: `@angular/core` 17 or later) gives you a standalone
-`<teams-workspace>` component and an injectable `TeamsService`.
+`<teams-workspace>` component that is also the imperative handle and carries a `state` signal, an
+injectable `TeamsService`, and the `teamsBlock` directive for the
+[building blocks](/building-blocks).
 
 ```bash
 npm install openteams-angular-viewer
@@ -14,7 +16,7 @@ needs the Angular JIT compiler.
 
 ```ts
 import { Component } from '@angular/core';
-import { TeamsWorkspaceComponent } from 'openteams-angular-viewer';
+import { TeamsWorkspaceComponent, type TeamsErrorDetail } from 'openteams-angular-viewer';
 
 @Component({
 	standalone: true,
@@ -23,7 +25,8 @@ import { TeamsWorkspaceComponent } from 'openteams-angular-viewer';
 		workspaceId="acme"
 		userName="Ada"
 		[config]="config"
-		(openFile)="onOpen($event.detail)"
+		(error)="onError($event)"
+		(openFile)="onOpen($event.detail, $event.event)"
 	/>`,
 })
 export class WorkspaceComponent {
@@ -33,14 +36,60 @@ export class WorkspaceComponent {
 		signalingUrl: 'wss://teams.example.com/signal',
 		iceServers: [{ urls: 'stun:stun.example.com:3478' }],
 	};
-	onOpen(detail: { url: string | undefined }) {
+	onError({ kind, error }: TeamsErrorDetail) {
+		console.warn(kind, error.message);
+	}
+	onOpen(detail: { url: string | undefined }, event: Event) {
 		console.log(detail.url);
 	}
 }
 ```
 
-Inputs: `workspaceId`, `userName`, `userId`, `config`, `uploadFile`, `openers`, `embeds`, `locale`. Outputs: `ready`,
-`openFile` (`{ detail, event }`), `configChange`.
+Inputs: `workspaceId`, `userName`, `userId`, `locale`, `config`, `uploadFile`, `openers`, `embeds`
+([table](/bindings#props)) and `className` (classes of the inner `<teams-app>`; a plain `class`
+attribute styles the `<teams-workspace>` host).
+
+| Output         | Emits                   | When                                                                        |
+| -------------- | ----------------------- | --------------------------------------------------------------------------- |
+| `ready`        | `{ user }`              | A client started and knows the user.                                        |
+| `openFile`     | `{ detail, event }`     | An attachment was opened; `event.preventDefault()` takes over.              |
+| `configChange` | `{ config }`            | New server settings were saved in the app.                                  |
+| `clientChange` | `{ client }`            | A client started or stopped (`null`).                                       |
+| `statusChange` | `{ status, mode }`      | The connection status changed.                                              |
+| `error`        | `{ kind, error }`       | A client could not start (`start`) or its connection failed (`connection`). |
+| `signedIn`     | `{ userId, expiresAt }` | Someone signed in (servers with accounts).                                  |
+| `signedOut`    | `{ userId }`            | The person signed out.                                                      |
+| `sessionEnded` | `{ userId }`            | The server ended the session.                                               |
+
+Angular outputs carry one value, so `openFile` emits `{ detail, event }` where the other bindings
+call `onOpenFile(detail, event)`.
+
+## The handle and the state signal
+
+The component is a `TeamsHandle`; reach it with `@ViewChild`:
+
+```ts
+@Component({
+	standalone: true,
+	imports: [TeamsWorkspaceComponent],
+	template: `
+		<button (click)="teams.startCall()">Call</button>
+		<span>{{ teams?.state()?.channels?.length }} channels</span>
+		<teams-workspace workspaceId="acme" userName="Ada" />
+	`,
+})
+export class Shell {
+	@ViewChild(TeamsWorkspaceComponent) teams!: TeamsWorkspaceComponent;
+}
+```
+
+Members: `element`, `client`, `getState()`, `subscribe(listener)`, `connect()`, `disconnect()`,
+`selectChannel(id)`, `send(input)`, `startCall(channelId?)`, `leaveCall()`,
+`previewContent(detail)` and `focus()`. Before `ngAfterViewInit`, `client` is `null` and the calls
+that need the element throw `Teams is not mounted`.
+
+`state` is an Angular signal with the workspace on screen: it follows every client the element
+starts and is `null` while none runs.
 
 ## The service
 
@@ -56,5 +105,49 @@ export class Panel {
 // template: teams.state()?.channels, teams.client()?.send({ text: 'hi' })
 ```
 
-`client` and `state` are Angular signals; `disconnect()` (also called on destroy) releases the
-client.
+`client` and `state` are signals. `connect(options)` creates and owns a client; `follow(source)`
+follows a client or a `<teams-workspace>` it does not own instead (its state and client follow the
+workspace on screen). `disconnect()` (also called on destroy) releases the client it owns or stops
+following.
+
+## Building blocks
+
+```ts
+@Component({
+	standalone: true,
+	imports: [TeamsWorkspaceComponent, TeamsBlockDirective],
+	template: `
+		<div teamsBlock="channels" [teamsBlocks]="blocks"></div>
+		<teams-workspace workspaceId="acme" userName="Ada" />
+	`,
+})
+export class Layout implements AfterViewInit, OnDestroy {
+	@ViewChild(TeamsWorkspaceComponent) teams!: TeamsWorkspaceComponent;
+	readonly blocks = createTeamsBuildingBlocks();
+	ngAfterViewInit() {
+		this.blocks.setSource(this.teams);
+	}
+	ngOnDestroy() {
+		this.blocks.destroy();
+	}
+}
+```
+
+See [Building blocks](/building-blocks).
+
+## Cleanup
+
+Destroying the component stops its listeners; the element leaves the DOM with the view, which
+destroys its client, closes the connections and leaves any call. `TeamsService` disconnects on
+destroy; destroy building blocks in `ngOnDestroy`. Call `disconnect()` to go offline without
+destroying the component.
+
+## Collaboration
+
+Everyone who opens the same `workspaceId` against the same server shares one Yjs workspace:
+channels, messages, reactions, pins and files sync live, presence shows who is online and typing,
+and calls are peer-to-peer WebRTC with signaling through your server. Without `config`, local mode
+shares the workspace between tabs of one browser. See [Collaboration](/collaboration) and
+[Bring your own server](/server). There is no end-to-end encryption.
+
+The [Angular demo](/demo-angular/){target="_self"} is `demos/teams/angular`.

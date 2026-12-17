@@ -1,8 +1,8 @@
 # Svelte
 
 `openteams-svelte-viewer` (peer: `svelte` 5) ships `Teams.svelte` as source (the default export)
-next to a bundled runtime, `openteams-svelte-viewer/runtime`, that holds the raw store and the
-helpers.
+next to a bundled runtime, `openteams-svelte-viewer/runtime`, that holds the state and
+building-block helpers and the raw store.
 
 ```bash
 npm install openteams-svelte-viewer svelte
@@ -22,13 +22,64 @@ npm install openteams-svelte-viewer svelte
 	};
 </script>
 
-<Teams workspaceId="acme" userName="Ada" {config} onOpenFile={(detail) => console.log(detail.url)} />
+<div style="height: 100vh">
+	<Teams
+		workspaceId="acme"
+		userName="Ada"
+		{config}
+		onerror={({ kind, error }) => console.warn(kind, error.message)}
+		onopenfile={(detail, event) => console.log(detail.url)}
+	/>
+</div>
 ```
 
-It takes the same props as every binding (`workspaceId`, `userName`, `userId`, `config`,
-`uploadFile`, `openers`, `embeds`, `locale`, `onReady`, `onOpenFile`, `onConfigChange`).
+Props: `workspaceId`, `userName`, `userId`, `locale`, `config`, `uploadFile`, `openers`, `embeds`
+([table](/bindings#props)). `class` (or `className`) goes on the `<teams-app>` element; its host
+`<div>` is `display: contents`.
 
-## The store
+Callbacks take the Svelte spelling or the shared one: `onready` or `onReady`, `onopenfile` or
+`onOpenFile` (`(detail, event)`), `onconfigchange`, `onclientchange`, `onstatuschange`, `onerror`,
+`onsignedin`, `onsignedout` and `onsessionended` ([details](/bindings#events)).
+
+## The handle
+
+`bind:handle` gives the `TeamsHandle` once mounted (and `undefined` after unmount):
+
+```svelte
+<script lang="ts">
+	import Teams from 'openteams-svelte-viewer';
+	import type { TeamsHandle } from 'openteams-svelte-viewer/runtime';
+
+	let handle: TeamsHandle | undefined = $state();
+</script>
+
+<button onclick={() => handle?.startCall()}>Call</button>
+<Teams bind:handle workspaceId="acme" userName="Ada" />
+```
+
+`bind:this` works too: the component exports `getHandle()`, `getClient()`, `getElement()`,
+`getState()`, `subscribe()`, `connect()`, `disconnect()`, `selectChannel()`, `send()`,
+`startCall()`, `leaveCall()`, `previewContent()` and `focus()`.
+
+## State that follows the UI
+
+```svelte
+<script lang="ts">
+	import { teamsState } from 'openteams-svelte-viewer/runtime';
+
+	let handle = $state();
+	const state = $derived(handle ? teamsState(handle) : null);
+</script>
+
+{#each $state?.channels ?? [] as channel}
+	<span>{channel.name} ({channel.unread})</span>
+{/each}
+```
+
+`teamsState(source)` is a readable store over a handle, a client or any state source; with a
+handle it follows every client the element starts.
+
+## Your own UI: the raw store
 
 ```svelte
 <script>
@@ -43,3 +94,39 @@ It takes the same props as every binding (`workspaceId`, `userName`, `userId`, `
 ```
 
 The client lives as long as the store has subscribers; its actions are on `teams.client()`.
+
+## Building blocks
+
+```svelte
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { teamsBlock, teamsBuildingBlocks } from 'openteams-svelte-viewer/runtime';
+
+	let handle = $state();
+	const blocks = teamsBuildingBlocks();
+	$effect(() => blocks.setSource(handle ?? null));
+	onDestroy(() => blocks.destroy());
+</script>
+
+<div use:teamsBlock={{ blocks, kind: 'channels' }}></div>
+<Teams bind:handle workspaceId="acme" userName="Ada" />
+```
+
+See [Building blocks](/building-blocks).
+
+## Cleanup
+
+Destroying the component removes the element, which destroys its client, closes the connections
+and leaves any call. A `teamsStore` client is destroyed when its last subscriber leaves; call
+`destroy()` on building blocks in `onDestroy`. Call `disconnect()` to go offline without
+unmounting.
+
+## Collaboration
+
+Everyone who opens the same `workspaceId` against the same server shares one Yjs workspace:
+channels, messages, reactions, pins and files sync live, presence shows who is online and typing,
+and calls are peer-to-peer WebRTC with signaling through your server. Without `config`, local mode
+shares the workspace between tabs of one browser. See [Collaboration](/collaboration) and
+[Bring your own server](/server). There is no end-to-end encryption.
+
+The [Svelte demo](/demo-svelte/){target="_self"} is `demos/teams/svelte`.

@@ -75,13 +75,20 @@ Full reference: [element API](https://christophervr.github.io/ooxml/teams/api).
 
 ## Events
 
-Svelte 5 event handlers are props:
+Svelte 5 event handlers are props, in the shared spelling (`onOpenFile`) or Svelte's lower case
+(`onopenfile`):
 
-| Prop             | Called with       | When                                                                             |
-| ---------------- | ----------------- | -------------------------------------------------------------------------------- |
-| `onOpenFile`     | `(detail, event)` | Someone opened an attachment; call `event.preventDefault()` to open it yourself. |
-| `onReady`        | `({ user })`      | The workspace is up and knows who the user is.                                   |
-| `onConfigChange` | `({ config })`    | The person saved new server settings in the app.                                 |
+| Prop             | Called with               | When                                                                             |
+| ---------------- | ------------------------- | -------------------------------------------------------------------------------- |
+| `onOpenFile`     | `(detail, event)`         | Someone opened an attachment; call `event.preventDefault()` to open it yourself. |
+| `onReady`        | `({ user })`              | The workspace is up and knows who the user is.                                   |
+| `onConfigChange` | `({ config })`            | The person saved new server settings in the app.                                 |
+| `onClientChange` | `({ client })`            | A client started (workspace, user or server changed) or stopped (`null`).        |
+| `onStatusChange` | `({ status, mode })`      | The connection status changed (`connecting`, `connected`, `error`, ...).         |
+| `onError`        | `({ kind, error })`       | A client could not start (`start`) or its connection failed (`connection`).      |
+| `onSignedIn`     | `({ userId, expiresAt })` | Someone signed in on a server that requires accounts.                            |
+| `onSignedOut`    | `({ userId })`            | The person signed out.                                                           |
+| `onSessionEnded` | `({ userId })`            | The server ended the session; the sign-in screen is back.                        |
 
 ## Your own UI
 
@@ -103,6 +110,61 @@ The client lives while the store has subscribers, and its actions are on `client
 export is the component; the store, `createTeams` and the element helpers are under
 `openteams-svelte-viewer/runtime`. The actions are listed under
 [the raw client](https://christophervr.github.io/ooxml/teams/api#the-raw-client).
+
+## Handle
+
+`bind:handle` gives a `TeamsHandle` once mounted: `element`, `client`, `getState()`, `subscribe(listener)`, `connect()`, `disconnect()`, `selectChannel(id)`, `send({ text })`, `startCall(channelId?)`, `leaveCall()`, `previewContent(detail)` and `focus()`. With `bind:this` the
+component exports the same as functions (`getHandle()`, `getClient()`, `getElement()`,
+`getState()`, `startCall()`, ...).
+
+```svelte
+<script lang="ts">
+	let handle: TeamsHandle | undefined = $state();
+</script>
+
+<button onclick={() => handle?.startCall()}>Call</button>
+<Teams bind:handle workspaceId="acme" userName="Ada" />
+```
+
+## State that follows the UI
+
+`teamsState(handle)` (from `openteams-svelte-viewer/runtime`) is a readable store with the state
+of the workspace on screen; it keeps following it when the element starts a new client. It also
+takes a client.
+
+## Building blocks
+
+Place the channel list, messages, composer, pre-join, call controls or call stage on their own,
+over a mounted `Teams` or a raw client:
+
+```svelte
+<script lang="ts">
+	import { teamsBlock, teamsBuildingBlocks } from 'openteams-svelte-viewer/runtime';
+	const blocks = teamsBuildingBlocks();
+	$effect(() => blocks.setSource(handle ?? null));
+	onDestroy(() => blocks.destroy());
+</script>
+
+<div use:teamsBlock={{ blocks, kind: 'channels' }}></div>
+```
+
+See [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
+
+## Cleanup
+
+Destroying the component removes the element, which destroys its client, closes the connections
+and leaves any call; a `teamsStore` client is destroyed with its last subscriber. `disconnect()`
+goes offline without unmounting.
+
+## Collaboration
+
+Everyone who opens the same `workspaceId` against the same server shares one workspace, kept in a
+Yjs document: channels, messages, reactions, pins, tabs and files sync live, presence shows who is
+online and who is typing, and calls are peer-to-peer WebRTC with signaling through your server. If
+the connection drops, the app keeps working on its local copy and merges when it is back
+(`onStatusChange` and `onError` tell you). Without `config`, local mode shares the workspace
+between tabs of one browser. See [collaboration](https://christophervr.github.io/ooxml/teams/collaboration) and
+[bring your own server](https://christophervr.github.io/ooxml/teams/server).
 
 ## Theming
 

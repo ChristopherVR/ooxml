@@ -70,18 +70,23 @@ mode, where tabs of one browser share the workspace over `BroadcastChannel`.
 | `uploadFile`  | `(file, { workspaceId, signal }) => Promise<{ url }>` | Where attachments go; by default the server's `/files` endpoint.                                                           |
 | `openers`     | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | One function per file kind, called with the open-file detail.                                                              |
 | `embeds`      | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | One function per file kind returning a viewer page URL for the preview pane.                                               |
-| `className`   | `string`                                              | Classes for the `<teams-app>` element.                                                                                     |
+| `className`   | `string`                                              | Classes for the `<teams-app>` element (it sits in a `display: contents` host `<div>`).                                     |
 
-A `ref` gives you the `<teams-app>` element, with its read-only `client` (the core client) and
-`previewContent(detail)`. Full reference: [element API](https://christophervr.github.io/ooxml/teams/api).
+Full reference: [how the bindings work](https://christophervr.github.io/ooxml/teams/bindings) and [element API](https://christophervr.github.io/ooxml/teams/api).
 
 ## Events
 
-| Prop             | Called with       | When                                                                             |
-| ---------------- | ----------------- | -------------------------------------------------------------------------------- |
-| `onOpenFile`     | `(detail, event)` | Someone opened an attachment; call `event.preventDefault()` to open it yourself. |
-| `onReady`        | `({ user })`      | The workspace is up and knows who the user is.                                   |
-| `onConfigChange` | `({ config })`    | The person saved new server settings in the app.                                 |
+| Prop             | Called with               | When                                                                             |
+| ---------------- | ------------------------- | -------------------------------------------------------------------------------- |
+| `onOpenFile`     | `(detail, event)`         | Someone opened an attachment; call `event.preventDefault()` to open it yourself. |
+| `onReady`        | `({ user })`              | The workspace is up and knows who the user is.                                   |
+| `onConfigChange` | `({ config })`            | The person saved new server settings in the app.                                 |
+| `onClientChange` | `({ client })`            | A client started (workspace, user or server changed) or stopped (`null`).        |
+| `onStatusChange` | `({ status, mode })`      | The connection status changed (`connecting`, `connected`, `error`, ...).         |
+| `onError`        | `({ kind, error })`       | A client could not start (`start`) or its connection failed (`connection`).      |
+| `onSignedIn`     | `({ userId, expiresAt })` | Someone signed in on a server that requires accounts.                            |
+| `onSignedOut`    | `({ userId })`            | The person signed out.                                                           |
+| `onSessionEnded` | `({ userId })`            | The server ended the session; the sign-in screen is back.                        |
 
 ## Your own UI
 
@@ -108,6 +113,58 @@ function Channels() {
 server change, destroyed on unmount) plus `useTeamsState(client)` (the current immutable state).
 Both return `null` until mounted; pass `null` as options to hold off connecting. The actions are
 listed under [the raw client](https://christophervr.github.io/ooxml/teams/api#the-raw-client).
+
+## Handle
+
+The `ref` is a `TeamsHandle`: `element`, `client`, `getState()`, `subscribe(listener)`, `connect()`, `disconnect()`, `selectChannel(id)`, `send({ text })`, `startCall(channelId?)`, `leaveCall()`, `previewContent(detail)` and `focus()`. Before mount `client` is `null`, `getState()`
+returns `undefined` and the calls that need the element throw `Teams is not mounted`.
+
+```tsx
+const teams = useRef<TeamsHandle>(null);
+<button onClick={() => teams.current?.startCall()}>Call</button>
+<Teams ref={teams} workspaceId="acme" userName="Ada" />
+```
+
+Earlier versions put the `<teams-app>` element on the `ref`; it is `teams.current.element` now.
+
+## State that follows the UI
+
+`useTeamsState(ref)` re-renders with the state of the workspace on screen and keeps following it
+when the element starts a new client (another server, a sign-in):
+
+```tsx
+const state = useTeamsState(teams);
+const unread = state?.channels.reduce((n, c) => n + c.unread, 0) ?? 0;
+```
+
+## Building blocks
+
+Place the channel list, messages, composer, pre-join, call controls or call stage on their own,
+over a mounted `<Teams>` or a raw client:
+
+```tsx
+const blocks = useTeamsBuildingBlocks(teams);
+<TeamsBlock blocks={blocks} kind="channels" />
+<div ref={blocks.ref('composer')} />
+```
+
+See [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
+
+## Cleanup
+
+Unmounting `<Teams>` removes the element, which destroys its client, closes the connections and
+leaves any call; `useTeamsClient` destroys its client on unmount and building blocks stop following
+their source. `disconnect()` goes offline without unmounting.
+
+## Collaboration
+
+Everyone who opens the same `workspaceId` against the same server shares one workspace, kept in a
+Yjs document: channels, messages, reactions, pins, tabs and files sync live, presence shows who is
+online and who is typing, and calls are peer-to-peer WebRTC with signaling through your server. If
+the connection drops, the app keeps working on its local copy and merges when it is back
+(`onStatusChange` and `onError` tell you). Without `config`, local mode shares the workspace
+between tabs of one browser. See [collaboration](https://christophervr.github.io/ooxml/teams/collaboration) and
+[bring your own server](https://christophervr.github.io/ooxml/teams/server).
 
 ## Theming
 

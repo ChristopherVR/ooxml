@@ -53,10 +53,11 @@ render(
 );
 ```
 
-`Teams(props)` is a plain function that returns the `<teams-app>` element, so it needs no JSX
-transform: call it inside JSX or pass it to `render`. Props are applied reactively (use getters for
-values that change) and handlers are read when the event fires. During server rendering it emits
-the empty element, which the browser claims while hydrating. Give the container a height.
+`Teams(props)` is a plain function that returns a host `<div>` (`display: contents`) holding the
+`<teams-app>` element, so it needs no JSX transform: use it as `<Teams />`, call it inside JSX or
+pass it to `render`. Props are applied reactively (with a direct call, use getters for values that
+change) and handlers are read when the event fires. During server rendering it emits the empty
+host, which the browser claims while hydrating. Give the container a height.
 
 `config` points at a server that speaks the OpenTeams contracts, such as
 [`openteams-server`](https://www.npmjs.com/package/openteams-server) (locally:
@@ -79,16 +80,21 @@ mode, where tabs of one browser share the workspace over `BroadcastChannel`.
 | `embeds`      | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | One function per file kind returning a viewer page URL for the preview pane.                                               |
 | `class`       | `string`                                              | Classes for the `<teams-app>` element (`className` works too).                                                             |
 
-The returned element has a read-only `client` (the core client) and `previewContent(detail)`.
-Full reference: [element API](https://christophervr.github.io/ooxml/teams/api).
+Full reference: [how the bindings work](https://christophervr.github.io/ooxml/teams/bindings) and [element API](https://christophervr.github.io/ooxml/teams/api).
 
 ## Events
 
-| Prop             | Called with       | When                                                                             |
-| ---------------- | ----------------- | -------------------------------------------------------------------------------- |
-| `onOpenFile`     | `(detail, event)` | Someone opened an attachment; call `event.preventDefault()` to open it yourself. |
-| `onReady`        | `({ user })`      | The workspace is up and knows who the user is.                                   |
-| `onConfigChange` | `({ config })`    | The person saved new server settings in the app.                                 |
+| Prop             | Called with               | When                                                                             |
+| ---------------- | ------------------------- | -------------------------------------------------------------------------------- |
+| `onOpenFile`     | `(detail, event)`         | Someone opened an attachment; call `event.preventDefault()` to open it yourself. |
+| `onReady`        | `({ user })`              | The workspace is up and knows who the user is.                                   |
+| `onConfigChange` | `({ config })`            | The person saved new server settings in the app.                                 |
+| `onClientChange` | `({ client })`            | A client started (workspace, user or server changed) or stopped (`null`).        |
+| `onStatusChange` | `({ status, mode })`      | The connection status changed (`connecting`, `connected`, `error`, ...).         |
+| `onError`        | `({ kind, error })`       | A client could not start (`start`) or its connection failed (`connection`).      |
+| `onSignedIn`     | `({ userId, expiresAt })` | Someone signed in on a server that requires accounts.                            |
+| `onSignedOut`    | `({ userId })`            | The person signed out.                                                           |
+| `onSessionEnded` | `({ userId })`            | The server ended the session; the sign-in screen is back.                        |
 
 ## Your own UI
 
@@ -115,6 +121,54 @@ function Channels() {
 The client is recreated when the options change and destroyed with its owner; return `null` from
 the options function to hold off connecting. The actions are listed under
 [the raw client](https://christophervr.github.io/ooxml/teams/api#the-raw-client).
+
+## Handle
+
+The `ref` callback prop receives a `TeamsHandle` once mounted: `element`, `client`, `getState()`, `subscribe(listener)`, `connect()`, `disconnect()`, `selectChannel(id)`, `send({ text })`, `startCall(channelId?)`, `leaveCall()`, `previewContent(detail)` and `focus()`.
+
+```tsx
+const [teams, setTeams] = createSignal<TeamsHandle>();
+<Teams ref={setTeams} workspaceId="acme" userName="Ada" />;
+```
+
+`Teams()` returns its host `<div>` (`display: contents`); the `<teams-app>` element is
+`handle.element`.
+
+## State that follows the UI
+
+`createTeamsState(teams)` is a signal with the state of the workspace on screen; it keeps following
+it when the element starts a new client. It also takes a client accessor.
+
+## Building blocks
+
+Place the channel list, messages, composer, pre-join, call controls or call stage on their own,
+over a mounted `Teams` or a raw client:
+
+```tsx
+const blocks = createTeamsBuildingBlocks(teams);
+{
+	TeamsBlock({ blocks, kind: 'channels' });
+}
+<div ref={blocks.ref('composer')} />;
+```
+
+See [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
+
+## Cleanup
+
+Disposing the owner removes the element, which destroys its client, closes the connections and
+leaves any call; the primitives clean up with their owner. `disconnect()` goes offline without
+unmounting.
+
+## Collaboration
+
+Everyone who opens the same `workspaceId` against the same server shares one workspace, kept in a
+Yjs document: channels, messages, reactions, pins, tabs and files sync live, presence shows who is
+online and who is typing, and calls are peer-to-peer WebRTC with signaling through your server. If
+the connection drops, the app keeps working on its local copy and merges when it is back
+(`onStatusChange` and `onError` tell you). Without `config`, local mode shares the workspace
+between tabs of one browser. See [collaboration](https://christophervr.github.io/ooxml/teams/collaboration) and
+[bring your own server](https://christophervr.github.io/ooxml/teams/server).
 
 ## Theming
 

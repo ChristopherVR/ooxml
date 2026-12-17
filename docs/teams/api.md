@@ -95,13 +95,37 @@ creation or upload, so selecting another channel cannot redirect the result.
 
 ## Events
 
-| Event                 | Meaning                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------- |
-| `teams-ready`         | The element is ready.                                                               |
-| `teams-open-file`     | A user opened an attached file. Cancelable: `preventDefault()` to open it yourself. |
-| `teams-config-change` | The user saved new server settings in the settings dialog.                          |
+| Event                 | Detail                   | Meaning                                                                                     |
+| --------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
+| `teams-ready`         | `{ user }`               | A client started and knows the user (again after every restart).                            |
+| `teams-open-file`     | `OpenFileDetail`         | A user opened an attached file. Cancelable: `preventDefault()` to open it yourself.         |
+| `teams-config-change` | `{ config }`             | The user saved new server settings in the settings dialog.                                  |
+| `teams-client-change` | `{ client }`             | A client started or stopped (`client` is `null`).                                           |
+| `teams-status-change` | `{ status, mode }`       | The connection status changed (`disconnected`, `connecting`, `connected`, `error`).         |
+| `teams-error`         | `{ kind, error }`        | `start`: no client could be created from the settings; `connection`: the connection failed. |
+| `teams-signed-in`     | `{ userId, expiresAt? }` | Someone signed in on a server that requires accounts.                                       |
+| `teams-signed-out`    | `{ userId }`             | The person signed out.                                                                      |
+| `teams-session-ended` | `{ userId }`             | The server ended the session; the sign-in screen is back.                                   |
 
-Binding spellings: `onReady`, `onOpenFile`, `onConfigChange` (React, Solid, Svelte, vanilla); `@ready`, `@open-file`, `@config-change` (Vue); `(ready)`, `(openFile)`, `(configChange)` (Angular).
+Binding spellings are listed on [How the bindings work](/bindings#handler-names-per-framework):
+`onReady` and so on (React, Solid, vanilla), `onready` or `onReady` (Svelte), `@ready`,
+`@open-file` and so on (Vue), `(ready)`, `(openFile)` and so on (Angular).
+
+## Methods
+
+| Method                     | Does                                                                                   |
+| -------------------------- | -------------------------------------------------------------------------------------- |
+| `getState()`               | The state on screen, or `null` while no client runs.                                   |
+| `subscribeState(listener)` | Calls `listener` on every change and client restart, for the life of the element.      |
+| `connect()`                | Starts the client again (after `disconnect()`, or to reconnect now).                   |
+| `disconnect()`             | Stops the client until `connect()`.                                                    |
+| `openChannel(id)`          | Opens a channel or chat as if it was clicked; `false` when an unsaved preview kept it. |
+| `startCall(channelId?)`    | Opens a call at its pre-join screen.                                                   |
+| `focusWorkspace()`         | Moves the keyboard to the message box, or the app bar.                                 |
+| `previewContent(detail)`   | Shows a website or file in the preview pane.                                           |
+
+The bindings expose these as the [handle](/bindings#the-handle) (`subscribeState` is `subscribe`,
+`openChannel` is `selectChannel`, `focusWorkspace` is `focus`).
 
 ## The raw client
 

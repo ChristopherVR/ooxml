@@ -93,11 +93,17 @@ Full reference: [element API](https://christophervr.github.io/ooxml/teams/api).
 
 ## Events
 
-| Output           | Emits               | When                                                                             |
-| ---------------- | ------------------- | -------------------------------------------------------------------------------- |
-| `(openFile)`     | `{ detail, event }` | Someone opened an attachment; call `event.preventDefault()` to open it yourself. |
-| `(ready)`        | `{ user }`          | The workspace is up and knows who the user is.                                   |
-| `(configChange)` | `{ config }`        | The person saved new server settings in the app.                                 |
+| Output           | Emits                   | When                                                                             |
+| ---------------- | ----------------------- | -------------------------------------------------------------------------------- |
+| `(openFile)`     | `{ detail, event }`     | Someone opened an attachment; call `event.preventDefault()` to open it yourself. |
+| `(ready)`        | `{ user }`              | The workspace is up and knows who the user is.                                   |
+| `(configChange)` | `{ config }`            | The person saved new server settings in the app.                                 |
+| `(clientChange)` | `{ client }`            | A client started (workspace, user or server changed) or stopped (`null`).        |
+| `(statusChange)` | `{ status, mode }`      | The connection status changed (`connecting`, `connected`, `error`, ...).         |
+| `(error)`        | `{ kind, error }`       | A client could not start (`start`) or its connection failed (`connection`).      |
+| `(signedIn)`     | `{ userId, expiresAt }` | Someone signed in on a server that requires accounts.                            |
+| `(signedOut)`    | `{ userId }`            | The person signed out.                                                           |
+| `(sessionEnded)` | `{ userId }`            | The server ended the session; the sign-in screen is back.                        |
 
 Angular outputs carry one value, so `openFile` emits `{ detail, event }` where the other bindings
 pass `(detail, event)`.
@@ -129,6 +135,50 @@ export class ChannelsComponent {
 Provide the service in the component that owns the workspace. `connect()` replaces any earlier
 client, `disconnect()` ends it, and the service disconnects when it is destroyed. The actions are
 listed under [the raw client](https://christophervr.github.io/ooxml/teams/api#the-raw-client).
+
+## Handle and state signal
+
+The component is a `TeamsHandle` (reach it with `@ViewChild(TeamsWorkspaceComponent)`):
+`element`, `client`, `getState()`, `subscribe(listener)`, `connect()`, `disconnect()`, `selectChannel(id)`, `send({ text })`, `startCall(channelId?)`, `leaveCall()`, `previewContent(detail)` and `focus()`. Its `state` is an Angular signal with the workspace on screen; it keeps
+following it when the element starts a new client.
+
+```ts
+@ViewChild(TeamsWorkspaceComponent) teams!: TeamsWorkspaceComponent;
+// template: {{ teams?.state()?.channels?.length }}, (click)="teams.startCall()"
+```
+
+`TeamsService.follow(component)` makes a service's `state` and `client` signals follow a mounted
+workspace instead of a client of its own.
+
+## Building blocks
+
+Place the channel list, messages, composer, pre-join, call controls or call stage on their own,
+over a mounted `<teams-workspace>` or a raw client:
+
+```ts
+readonly blocks = createTeamsBuildingBlocks();
+ngAfterViewInit() { this.blocks.setSource(this.teams); }
+ngOnDestroy() { this.blocks.destroy(); }
+// template: <div teamsBlock="channels" [teamsBlocks]="blocks"></div>
+```
+
+Import `TeamsBlockDirective`. See [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
+
+## Cleanup
+
+Destroying the component stops its listeners and the element leaves with the view, which destroys
+its client, closes the connections and leaves any call. `TeamsService` disconnects on destroy.
+`disconnect()` goes offline without destroying the component.
+
+## Collaboration
+
+Everyone who opens the same `workspaceId` against the same server shares one workspace, kept in a
+Yjs document: channels, messages, reactions, pins, tabs and files sync live, presence shows who is
+online and who is typing, and calls are peer-to-peer WebRTC with signaling through your server. If
+the connection drops, the app keeps working on its local copy and merges when it is back
+(`onStatusChange` and `onError` tell you). Without `config`, local mode shares the workspace
+between tabs of one browser. See [collaboration](https://christophervr.github.io/ooxml/teams/collaboration) and
+[bring your own server](https://christophervr.github.io/ooxml/teams/server).
 
 ## Theming
 

@@ -47,7 +47,7 @@ export default defineConfig({
 				text: 'Guide',
 				link: '/getting-started',
 				activeMatch:
-					'/(getting-started|architecture|limitations|api|theming|collaboration|server|deploy)',
+					'/(getting-started|architecture|limitations|api|bindings|building-blocks|theming|collaboration|server|deploy)',
 			},
 			{
 				text: 'OOXML Office',
@@ -74,6 +74,8 @@ export default defineConfig({
 				text: 'Reference',
 				items: [
 					{ text: 'Element API and events', link: '/api' },
+					{ text: 'How the bindings work', link: '/bindings' },
+					{ text: 'Building blocks', link: '/building-blocks' },
 					{ text: 'OneDrive links', link: '/onedrive' },
 					{ text: 'Theming', link: '/theming' },
 				],
@@ -87,6 +89,7 @@ export default defineConfig({
 					{ text: 'Svelte', link: '/frameworks/svelte' },
 					{ text: 'Solid', link: '/frameworks/solid' },
 					{ text: 'Vanilla JS', link: '/frameworks/vanilla' },
+					{ text: 'Web component', link: '/frameworks/web-component' },
 				],
 			},
 			{

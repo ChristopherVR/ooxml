@@ -73,17 +73,23 @@ mode, where tabs of one browser share the workspace over `BroadcastChannel`.
 | `openers`     | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | One function per file kind, called with the open-file detail.                                                              |
 | `embeds`      | `{ docx?, xlsx?, pptx?, vsdx?, other? }`              | One function per file kind returning a viewer page URL for the preview pane.                                               |
 
-Write them in kebab case in templates (`workspace-id`, `user-name`). A template ref exposes
-`element`, the `<teams-app>` element, with its read-only `client` (the core client) and
-`previewContent(detail)`. Full reference: [element API](https://christophervr.github.io/ooxml/teams/api).
+Write them in kebab case in templates (`workspace-id`, `user-name`). A `class` falls through and
+is mirrored onto the `<teams-app>` element. Full reference: [how the bindings work](https://christophervr.github.io/ooxml/teams/bindings)
+and [element API](https://christophervr.github.io/ooxml/teams/api).
 
 ## Events
 
-| Event            | Payload           | When                                                                             |
-| ---------------- | ----------------- | -------------------------------------------------------------------------------- |
-| `@open-file`     | `(detail, event)` | Someone opened an attachment; call `event.preventDefault()` to open it yourself. |
-| `@ready`         | `({ user })`      | The workspace is up and knows who the user is.                                   |
-| `@config-change` | `({ config })`    | The person saved new server settings in the app.                                 |
+| Event            | Payload                   | When                                                                             |
+| ---------------- | ------------------------- | -------------------------------------------------------------------------------- |
+| `@open-file`     | `(detail, event)`         | Someone opened an attachment; call `event.preventDefault()` to open it yourself. |
+| `@ready`         | `({ user })`              | The workspace is up and knows who the user is.                                   |
+| `@config-change` | `({ config })`            | The person saved new server settings in the app.                                 |
+| `@client-change` | `({ client })`            | A client started (workspace, user or server changed) or stopped (`null`).        |
+| `@status-change` | `({ status, mode })`      | The connection status changed (`connecting`, `connected`, `error`, ...).         |
+| `@error`         | `({ kind, error })`       | A client could not start (`start`) or its connection failed (`connection`).      |
+| `@signed-in`     | `({ userId, expiresAt })` | Someone signed in on a server that requires accounts.                            |
+| `@signed-out`    | `({ userId })`            | The person signed out.                                                           |
+| `@session-ended` | `({ userId })`            | The server ended the session; the sign-in screen is back.                        |
 
 ## Your own UI
 
@@ -111,6 +117,59 @@ const { client, state } = useTeams(() => ({
 the options change and destroyed with the scope, and `state` holds the latest snapshot. Return
 `null` from the getter to hold off connecting. The actions are listed under
 [the raw client](https://christophervr.github.io/ooxml/teams/api#the-raw-client).
+
+## Handle
+
+The template ref is a `TeamsHandle`: `element`, `client`, `getState()`, `subscribe(listener)`, `connect()`, `disconnect()`, `selectChannel(id)`, `send({ text })`, `startCall(channelId?)`, `leaveCall()`, `previewContent(detail)` and `focus()`. Templates may read it before mount
+(`element` is then `undefined` and `client` `null`).
+
+```vue
+<script setup lang="ts">
+const teams = ref<TeamsHandle>();
+</script>
+<template>
+	<button @click="teams?.startCall()">Call</button>
+	<Teams ref="teams" workspace-id="acme" user-name="Ada" />
+</template>
+```
+
+## State that follows the UI
+
+`useTeamsState(teams)` is a shallow ref with the state of the workspace on screen; it keeps
+following it when the element starts a new client, and stops with the scope. It also takes a
+client.
+
+## Building blocks
+
+Place the channel list, messages, composer, pre-join, call controls or call stage on their own,
+over a mounted `<Teams>` or a raw client:
+
+```vue
+<script setup lang="ts">
+const blocks = useTeamsBuildingBlocks(teams);
+</script>
+<template>
+	<TeamsBlock :blocks="blocks" kind="channels" />
+</template>
+```
+
+See [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
+
+## Cleanup
+
+Unmounting `<Teams>` removes the element, which destroys its client, closes the connections and
+leaves any call; `useTeams`, `useTeamsState` and `useTeamsBuildingBlocks` clean up with their
+effect scope. `disconnect()` goes offline without unmounting.
+
+## Collaboration
+
+Everyone who opens the same `workspaceId` against the same server shares one workspace, kept in a
+Yjs document: channels, messages, reactions, pins, tabs and files sync live, presence shows who is
+online and who is typing, and calls are peer-to-peer WebRTC with signaling through your server. If
+the connection drops, the app keeps working on its local copy and merges when it is back
+(`onStatusChange` and `onError` tell you). Without `config`, local mode shares the workspace
+between tabs of one browser. See [collaboration](https://christophervr.github.io/ooxml/teams/collaboration) and
+[bring your own server](https://christophervr.github.io/ooxml/teams/server).
 
 ## Theming
 
