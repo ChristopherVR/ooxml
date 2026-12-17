@@ -53,7 +53,12 @@ const sessions = new SuiteSessions(store, $('editors'), renderTabs, async (comma
 					? await openAttachment(id, detail)
 					: await store.create(detail.fileName, detail.bytes);
 			await open(doc.id, undefined, { focus: true });
-			void refresh();
+			void refresh().catch(() =>
+				reportSuiteError(
+					undefined,
+					'The file is open, but the Home list did not refresh. Save any open edits before reloading Office.',
+				),
+			);
 		} else await create((await store.get(id)).kind);
 	} catch (error) {
 		reportSuiteError(error);

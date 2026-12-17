@@ -2310,3 +2310,43 @@ for (const surface of ['document tab', 'Home row'] as const) {
 		await expect(errors).toBeHidden();
 	});
 }
+
+test('a generated document stays open when its Home list refresh is interrupted', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	const editor = page.locator('docx-editor');
+	await editor.getByRole('tab', { name: 'Mailings', exact: true }).click();
+	await editor.getByRole('button', { name: 'Labels', exact: true }).click();
+	const labels = editor.locator('.dve-mailings-dialog');
+	await labels.getByRole('textbox', { name: 'Label text' }).fill('Synthetic office label');
+	await page.evaluate(() => {
+		const { transaction } = IDBDatabase.prototype;
+		IDBDatabase.prototype.transaction = function (stores, mode, options) {
+			if (this.name === 'ooxml-suite-documents' && stores === 'info' && !mode) {
+				IDBDatabase.prototype.transaction = transaction;
+				document.documentElement.dataset.generatedDocumentRefreshFailed = 'true';
+				throw new DOMException('Private synthetic generated-document refresh detail', 'AbortError');
+			}
+			return transaction.call(this, stores, mode, options);
+		};
+	});
+	await labels.getByRole('button', { name: 'New Document', exact: true }).click();
+	const generated = page.getByRole('tab', { name: /labels\.docx/u });
+	await expect(generated).toHaveAttribute('aria-selected', 'true');
+	await expect(page.locator('html')).toHaveAttribute(
+		'data-generated-document-refresh-failed',
+		'true',
+	);
+	await expect(
+		page.locator('.document-host:not([hidden]) docx-editor .ProseMirror').first(),
+	).toContainText('Synthetic office label');
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'The file is open, but the Home list did not refresh. Save any open edits before reloading Office.',
+	);
+	await expect(errors).not.toContainText('Private synthetic generated-document refresh detail');
+	await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+	await expect(generated).toHaveAttribute('aria-selected', 'true');
+	await expect(errors).toBeHidden();
+});
