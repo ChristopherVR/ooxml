@@ -31,10 +31,12 @@ export interface DatePictureOptions {
 	periods?: readonly [am: string, pm: string];
 	/** `tt` is literal text, as in Word field pictures, which have no such token. */
 	literalTt?: boolean;
+	/** Word field pictures expand a/p and treat uppercase A as an unknown designator. */
+	wordShortDayPeriod?: boolean;
 }
 
 const TOKENS =
-	/yyyy|yy|MMMM|MMM|MM|M|dddd|ddd|dd|d|EEEE|EEE|HH|H|hh|h|mm|m|ss|s|tt|am\/pm|AM\/PM|A\/P|a\/p|'[^']*'|"[^"]*"/g;
+	/yyyy|yy|MMMM|MMM|MM|M|dddd|ddd|dd|d|EEEE|EEE|HH|H|hh|h|mm|m|ss|s|tt|am\/pm|AM\/PM|[Aa]\/[Pp]|'[^']*'|"[^"]*"/g;
 
 const pad = (value: number, length = 2): string => String(value).padStart(length, '0');
 
@@ -105,6 +107,10 @@ export function formatDatePicture(
 	const periods = options.periods;
 	const period = periods && (hours < 12 ? periods[0] : periods[1]);
 	return picture.replace(TOKENS, (token) => {
+		if (options.wordShortDayPeriod) {
+			if (token === 'a/p' || token === 'a/P') return period ?? (hours < 12 ? 'AM' : 'PM');
+			if (token === 'A/P' || token === 'A/p') return '??' + token.slice(1);
+		}
 		if (token === 'tt' && options.literalTt) return token;
 		if (period !== undefined && (token === 'am/pm' || token === 'AM/PM' || token === 'tt'))
 			return token === 'AM/PM' ? upperCase(period, locale) : period;
@@ -154,6 +160,9 @@ export function formatDatePicture(
 			case 'am/pm':
 				if (options.omitAmPmDesignator) return '';
 				return options.uppercasePeriod ? (hours < 12 ? 'AM' : 'PM') : hours < 12 ? 'am' : 'pm';
+			case 'A/p':
+			case 'a/P':
+				return token;
 			case 'A/P':
 				return hours < 12 ? 'A' : 'P';
 			case 'a/p':

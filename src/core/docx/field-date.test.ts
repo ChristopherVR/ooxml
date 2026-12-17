@@ -66,3 +66,16 @@ it("uses the language's designator in the default TIME too, and leaves other pic
 	expect(dateFieldResult('TIME', 'TIME \\@ "h:mm AM/PM"', date, 'en-GB')).toBe('8:05 PM');
 	expect(formatWordDate(date, 'h:mm AM/PM', 'fr-FR')).toBe('8:05 PM');
 });
+
+it('matches Word 16 for short AM/PM tokens without changing generic date pictures', () => {
+	const morning = new Date(2026, 8, 7, 5, 15);
+	const picture = "h:mm a/p a/P A/P A/p 'a/p' 'A/P'";
+	expect(dateFieldResult('TIME', `TIME \\@ "${picture}"`, morning)).toBe(
+		'5:15 AM AM ??/P ??/p a/p A/P',
+	);
+	expect(dateFieldResult('TIME', `TIME \\@ "${picture}"`, date)).toBe(
+		'2:05 PM PM ??/P ??/p a/p A/P',
+	);
+	expect(dateFieldResult('TIME', 'TIME \\@ "h:mm a/p|a/P"', date, 'de-DE')).toBe('2:05 |');
+	expect(formatWordDate(date, picture)).toBe('2:05 p a/P P A/p a/p A/P');
+});

@@ -2062,8 +2062,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       not use `w:eastAsia` for these results, even with `w:hint="eastAsia"` or East Asian text in
       the picture, and neither does the editor (`docx/field-date.ts`, `docx/run-language.ts`,
       `docx/field-date-locale.test.ts`, `docx/field-date-language.test.ts`).
-- [ ] **P2** Word 16's `A/P` and `a/p` date picture tokens do not match: it showed `a/p` as the
-      full designator (`AM`) and `A/P` as other text, where the export shows `A` or `a`.
+- [x] **P2** Word date/time fields match Word 16's short day-period tokens: `a/p` and `a/P` expand
+      to the localized designator; `A/P` and `A/p` show `??/P` and `??/p`. Quoted text and
+      non-field pictures keep their existing behavior (`docx/field-date.test.ts`).
 - [x] **P2** A list number takes the paragraph mark's run properties only when its paragraph has
       no visible text; a numbered paragraph with text still formats its number from its first run
       (`docx/layout/adapter.ts`, `src/ui/src/docx/list-marker-display.ts`). Closed: both format

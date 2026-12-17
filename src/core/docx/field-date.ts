@@ -28,6 +28,7 @@ export const wordFieldDateOptions = (locale: string): DatePictureOptions => ({
 	monthAfterDay: true,
 	periods: wordDayPeriods(locale),
 	literalTt: true,
+	wordShortDayPeriod: true,
 });
 
 /**
