@@ -71,6 +71,7 @@ import {
 	shouldDiscardAutosaveOnSuccessfulSave,
 	shouldShowAutosaveRecoveryPrompt,
 	shouldConfirmExternalHyperlink,
+	slideShowChrome,
 	resolveAutosaveIntervalSeconds,
 	resolveCloudDocumentView,
 	resolveCollaborationConfig,
@@ -1597,6 +1598,9 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		);
 
 		// ── JSX ───────────────────────────────────────────────────────
+		// An audience display carries the shared audience class and attribute so a
+		// host can style the mirror (issue #1138); the role is fixed per tab.
+		const showChrome = slideShowChrome();
 		const viewerContent = (
 			<div
 				style={themeStyle}
@@ -1604,9 +1608,11 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				data-pptx-theme-root
 				data-pptx-editor-chrome=''
 				{...{ [RIBBON_SCOPE_ATTR]: ribbonScope }}
+				{...showChrome.rootAttributes}
 				aria-busy={loading}
 				className={cn(
 					'h-full w-full bg-background text-foreground relative',
+					showChrome.rootClass,
 					...resolveOptionRootClasses(viewerOptions, 'pptx'),
 				)}
 			>

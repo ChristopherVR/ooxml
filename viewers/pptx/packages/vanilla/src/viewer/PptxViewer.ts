@@ -608,7 +608,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			store: this.store,
 			editor: this.editor,
 			getStageWrap: () => this.presenterView?.annotationStage ?? this.lifecycle.chrome.stageWrap,
-			isAudience: () => this.presenterSession.getSnapshot().role === 'audience',
+			isAudience: () => this.isAudienceDisplay(),
 			getSnapshot: () => this.presenterSnapshot,
 			updateSnapshot: (patch) => this.updatePresenterSnapshot(patch),
 			// Read lazily: the options controller is constructed further down.
@@ -1928,6 +1928,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	/** File > Options > Advanced > "Show menu on right mouse click". */
 	shouldShowPresentationContextMenu(): boolean {
 		return this.optionsController?.getOptions().advanced.slideShowShowMenuOnRightClick ?? true;
+	}
+
+	/** Whether this viewer is a presenter's audience display (`ChromeHost`). */
+	isAudienceDisplay(): boolean {
+		return this.presenterSession.getSnapshot().role === 'audience';
 	}
 
 	/** Start or stop the console's live captions, publishing onto the snapshot. */

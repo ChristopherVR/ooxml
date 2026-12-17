@@ -2,7 +2,11 @@
 	import { onDestroy } from 'svelte';
 	import { createSlidePackageClipboard } from 'ooxml-ui/pptx';
 	import type { PptxSlide } from 'pptx-viewer-core';
-	import { resolveAuthoredCustomShowId, shouldShowAutosaveRecoveryPrompt } from 'ooxml-ui/pptx';
+	import {
+		resolveAuthoredCustomShowId,
+		shouldShowAutosaveRecoveryPrompt,
+		slideShowChrome,
+	} from 'ooxml-ui/pptx';
 	import type { CanvasSize, ThemeCatalogEntry } from 'ooxml-ui/pptx';
 	import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
 
@@ -95,6 +99,9 @@
 			onselectslide(index);
 		}
 	}
+	// An audience display shows the presenter's captions from the snapshot and
+	// never opens its own microphone (shared `slideShowChrome`, issue #1138).
+	const localCaptions = slideShowChrome().localCaptions;
 	// Host-removed dialogs never open, whatever path set their flag.
 	const customization = useViewerCustomization();
 	const slidePackageClipboard = createSlidePackageClipboard({
@@ -132,4 +139,4 @@
      clicks. The offer is deferred, not dropped. -->
 {#if shouldShowAutosaveRecoveryPrompt({ prompt: autosaveRecovery.prompt, presenting: fullscreen })}<AutosaveRecoveryDialog prompt={autosaveRecovery.prompt!} discarding={autosaveRecovery.discarding} onrestore={() => void autosaveRecovery.restore()} ondiscard={() => void autosaveRecovery.discard()} />{/if}
 {#if ui.keepAnnotationsOpen}<KeepAnnotationsDialog annotationCount={ui.annotations.count} slideCount={ui.annotations.slideCount} onkeep={() => { ui.annotations.keep(editor); ui.keepAnnotationsOpen = false; }} ondiscard={() => { ui.annotations.clear(); ui.keepAnnotationsOpen = false; }} />{/if}
-<PresentationSubtitleBar enabled={fullscreen && (ui.subtitlesEnabled || editor.presentationProperties.showSubtitles === true)} {locale} />
+<PresentationSubtitleBar enabled={fullscreen && localCaptions && (ui.subtitlesEnabled || editor.presentationProperties.showSubtitles === true)} {locale} />

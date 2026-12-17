@@ -9,6 +9,7 @@ export const translations = {
 	'pptx.presentation.blackboard': '黒板',
 	'pptx.presentation.laserPointer': 'レーザー ポインター',
 	'pptx.presentation.endOfSlideShow': 'スライド ショーの最後です。クリックすると終了します。',
+	'pptx.presentation.endOfSlideShowAudience': 'スライド ショーの最後です。',
 	'pptx.presentation.pointerTools': 'ポインター オプション',
 	'pptx.presentation.menuLabel': 'スライド ショー メニュー',
 	'pptx.presentation.runProgramNotice':

@@ -9,7 +9,12 @@
 	 * snapshot, so they render on an audience display as well as on the
 	 * presenter's own screen, which is why they are not gated on fullscreen.
 	 */
-	import { laserPointerDotStyle, presenterConsoleStyleAttr, resolveAuthoredSlideRange } from 'ooxml-ui/pptx';
+	import {
+		laserPointerDotStyle,
+		presenterConsoleStyleAttr,
+		resolveAuthoredSlideRange,
+		slideShowChrome,
+	} from 'ooxml-ui/pptx';
 
 	import type { PresentationContextMenuActionId } from 'ooxml-ui/pptx';
 
@@ -28,6 +33,13 @@
 	// Stable controller references (the bag is built once and never reassigned).
 	// svelte-ignore state_referenced_locally
 	const { loader, viewer, editor, presentation, presenterSession, parityUi, optionsState } = vm;
+
+	/**
+	 * What the show draws in this tab (shared with every binding): an audience
+	 * display mirrors the presenter, so it mounts no show toolbar, touch controls
+	 * or menu, and its end screen does not offer to exit (issue #1138).
+	 */
+	const showChrome = slideShowChrome(presenterSession.isAudience);
 
 	/**
 	 * Step the show. Forward runs the click-stepped animation build first and
@@ -112,7 +124,7 @@
 	}
 </script>
 
-{#if viewer.isFullscreen}
+{#if viewer.isFullscreen && showChrome.toolbar}
 	<PresentationTouchControls
 		current={viewer.current}
 		total={viewer.slideCount}
@@ -160,7 +172,10 @@
 	</div>
 {/if}
 {#if viewer.isFullscreen && presentation.endOfShowVisible}
-	<PresentationEndScreen onexit={() => presentation.advance()} />
+	<PresentationEndScreen
+		labelKey={showChrome.endScreenLabelKey}
+		onexit={showChrome.endScreenExits ? () => presentation.advance() : undefined}
+	/>
 {/if}
 {#if viewer.isFullscreen}
 	<RunProgramNotices
@@ -168,7 +183,7 @@
 		ondismiss={(id) => presentation.dismissRunProgramNotice(id)}
 	/>
 {/if}
-{#if viewer.isFullscreen && parityUi.presentationContextMenu}
+{#if viewer.isFullscreen && showChrome.contextMenu && parityUi.presentationContextMenu}
 	<PresentationContextMenu
 		x={parityUi.presentationContextMenu.x}
 		y={parityUi.presentationContextMenu.y}

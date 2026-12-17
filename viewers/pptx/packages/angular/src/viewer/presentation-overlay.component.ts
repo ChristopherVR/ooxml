@@ -32,6 +32,7 @@ import {
 	HIGHLIGHT_CLEAR_STYLE,
 	mayLeaveSlideShow,
 	playDeckSound,
+	slideShowChrome,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
@@ -317,6 +318,14 @@ export class PresentationOverlayComponent implements OnInit {
 
 	/** Whether PowerPoint's "See All Slides" navigator is up (Ctrl+S). */
 	protected readonly allSlidesOpen = signal(false);
+
+	/**
+	 * What the show draws and accepts in this tab (shared with every binding): an
+	 * audience display mirrors the presenter, so it mounts no show toolbar, touch
+	 * controls or menu, and its end screen does not offer to exit (issue #1138).
+	 * The role is fixed for the tab's lifetime.
+	 */
+	protected readonly showChrome = slideShowChrome();
 
 	/** Slide-show right-click menu position, or null when closed. */
 	protected readonly contextMenuState = signal<{ x: number; y: number } | null>(null);
@@ -707,7 +716,7 @@ export class PresentationOverlayComponent implements OnInit {
 	 */
 	protected onStageContextMenu(event: MouseEvent): void {
 		event.preventDefault();
-		if (!this.showMenuOnRightClick()) {
+		if (!this.showChrome.contextMenu || !this.showMenuOnRightClick()) {
 			return;
 		}
 		this.contextMenuState.set({ x: event.clientX, y: event.clientY });
@@ -764,6 +773,10 @@ export class PresentationOverlayComponent implements OnInit {
 	/** Click on the end screen: exit the show, like PowerPoint's "click to exit". */
 	protected onEndScreenClick(event: MouseEvent): void {
 		event.stopPropagation();
+		// An audience display cannot leave the show; its end screen is inert.
+		if (!this.showChrome.endScreenExits) {
+			return;
+		}
 		this.endOfShow.set(false);
 		this.emitClosed();
 	}

@@ -125,6 +125,25 @@ even when its address is HTTP(S). Do not relax the sandbox solely to make this f
 Discard the stored deck and tear down host-owned listeners or ports when a session ends
 or the verified hand-off fails. See [Privacy](../../../PRIVACY.md) for what the viewer shares.
 
+### What the audience window shows {#audience-window-chrome}
+
+The audience window only mirrors the presenter, as in PowerPoint. In every binding it shows the
+slides and what the presenter shares with it (laser, blank screen, captions), and nothing that takes input: no
+slide-show toolbar, no touch controls, no right-click menu, and a click or swipe on the slide does
+nothing (keys were already ignored). When the presenter ends the show and the browser refuses to
+close the window, the black end screen reads "End of slide show." without "click to exit". The
+shared `slideShowChrome()` in `ooxml-ui/pptx` makes this decision for every binding.
+
+To style the audience window, target the `pptx-audience` class or the `data-pptx-audience`
+attribute. The vanilla viewer, React and Svelte set both on the viewer root, Vue and Angular on the
+slide-show overlay (Vue teleports it to `<body>`); vanilla also sets `pptxv-audience`.
+
+```css
+[data-pptx-audience] {
+	cursor: none;
+}
+```
+
 ### Run program actions (`ppaction://program`)
 
 PowerPoint's "Run program" action setting is parsed and round-tripped losslessly (the authored program path/command survives load and save unchanged), and the Action Settings dialog lets you view and edit it like any other action while editing. What a browser cannot do is what PowerPoint itself does when the action fires during a show: launch a local executable. No web platform API exists for that, by design (a page that could launch arbitrary local programs would be a critical security hole).

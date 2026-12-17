@@ -12,7 +12,7 @@
 	 * requires the component itself to `export`.
 	 */
 	import { onDestroy } from 'svelte';
-	import { mountPowerPointVba } from 'ooxml-ui/pptx';
+	import { mountPowerPointVba, slideShowChrome } from 'ooxml-ui/pptx';
 	import {
 		attachViewerHyperlinks,
 		attachDrawCanvas,
@@ -138,6 +138,10 @@
 		}, cloudDocument, saveProgress),
 	);
 	onDestroy(() => vm.destroy());
+	// What the show draws and accepts in this tab (shared with every binding): an
+	// audience display mirrors the presenter and acts on none of its own slide
+	// input, and its root carries the audience class and attribute (#1138).
+	const showChrome = slideShowChrome(vm.presenterSession.isAudience);
 	const drawCanvasPort = createDrawCanvasPort(
 		() => ({
 			slides: vm.editor.slides,
@@ -515,7 +519,7 @@
 <!-- The viewer root is a keyboard-navigable application region (slide navigation). -->
 <div
 	use:presentationSwipe={{
-		isEnabled: () => viewer.isFullscreen,
+		isEnabled: () => viewer.isFullscreen && showChrome.stageInput,
 		onNext: () => vm.presentation.advance(true),
 		onPrevious: () => {
 			if (!vm.presentation.retreat()) {
@@ -524,7 +528,8 @@
 		},
 	}}
 	bind:this={rootEl}
-	class={`pptx-svelte-viewer ${className} ${vm.optionsState.rootClasses.join(' ')}`}
+	{...showChrome.rootAttributes}
+	class={`pptx-svelte-viewer ${className} ${showChrome.rootClass ?? ''} ${vm.optionsState.rootClasses.join(' ')}`}
 	class:pptx-svelte-fullscreen={viewer.isFullscreen}
 	class:pptx-svelte-show-grid={parityUi.preferences.showGrid}
 	class:pptx-svelte-show-rulers={parityUi.preferences.showRulers}

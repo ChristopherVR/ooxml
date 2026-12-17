@@ -187,8 +187,10 @@ export class PresentationInputController {
 		if (typeof document !== 'undefined' && !document.fullscreenElement) {
 			requestPresentationFullscreen(this.deps.root());
 		}
-		// button 0 = primary (left); right-click / middle-click are ignored.
-		if (event.button !== 0) {
+		// button 0 = primary (left); right-click / middle-click are ignored. An
+		// audience display mirrors the presenter: its click only takes it back to
+		// fullscreen (above), never advances or runs an action (issue #1138).
+		if (event.button !== 0 || !acceptsPresentationInput()) {
 			return;
 		}
 		// A drawing tool owns pointer gestures; don't hijack them to advance.

@@ -9,6 +9,7 @@ export const translations = {
 	'pptx.presentation.blackboard': '칠판',
 	'pptx.presentation.laserPointer': '레이저 포인터',
 	'pptx.presentation.endOfSlideShow': '슬라이드 쇼의 끝입니다. 끝내려면 클릭하세요.',
+	'pptx.presentation.endOfSlideShowAudience': '슬라이드 쇼의 끝입니다.',
 	'pptx.presentation.pointerTools': '포인터 옵션',
 	'pptx.presentation.menuLabel': '슬라이드 쇼 메뉴',
 	'pptx.presentation.runProgramNotice':

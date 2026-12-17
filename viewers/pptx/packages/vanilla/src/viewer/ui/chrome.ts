@@ -79,6 +79,14 @@ export interface ChromeOptions {
 	/** Whether editing is initially enabled (gates ribbon tab content/inspector visibility). */
 	editable: boolean;
 	/**
+	 * Mount the slide show's own controls: the floating show toolbar and the
+	 * touch controls (default true). An audience display passes the shared
+	 * `slideShowChrome(...).toolbar`, false: it mirrors the presenter, so those
+	 * controls could only fight the next presenter snapshot (issue #1138). The
+	 * objects are still built, so callers that update them need no guard.
+	 */
+	showSlideShowControls?: boolean;
+	/**
 	 * Individually hidden toolbar buttons/ribbon tabs (default: nothing
 	 * hidden). Threaded down to every chrome surface that renders a hideable
 	 * action so DOM nodes for hidden actions are never constructed.
@@ -453,7 +461,10 @@ export function buildViewerChrome(
 		options.hiddenActions,
 	);
 	presentationTouchControls.update(0, 0);
-	root.appendChild(presentationTouchControls.el);
+	const showSlideShowControls = options.showSlideShowControls !== false;
+	if (showSlideShowControls) {
+		root.appendChild(presentationTouchControls.el);
+	}
 
 	// The desktop bar measures its bottom trigger zone against `root`, which is
 	// also the element the Fullscreen API promotes, so the zone stays correct in
@@ -464,7 +475,9 @@ export function buildViewerChrome(
 		end: options.ribbonHandlers.nav.togglePresentation,
 		...options.presentationToolbarHandlers,
 	});
-	root.appendChild(presentationToolbar.el);
+	if (showSlideShowControls) {
+		root.appendChild(presentationToolbar.el);
+	}
 
 	// Load-diagnostics toast stack, bottom-right of the chrome; not part of the
 	// slide-show surface, so it mounts on `root` alongside the touch/desktop
@@ -560,8 +573,10 @@ export function buildViewerChrome(
 		setPresenting(presenting) {
 			root.classList.toggle('pptxv-presenting', presenting);
 			// The bar owns a 1s timer and two document listeners; both are armed
-			// only for the duration of the show.
-			presentationToolbar.setPresenting(presenting);
+			// only for the duration of the show, and never when it is not mounted.
+			if (showSlideShowControls) {
+				presentationToolbar.setPresenting(presenting);
+			}
 		},
 		setQuickAccessPosition(position) {
 			if (!titleBar || !quickAccessRow) {

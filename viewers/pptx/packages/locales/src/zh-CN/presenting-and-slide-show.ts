@@ -9,6 +9,7 @@ export const translations = {
 	'pptx.presentation.blackboard': '黑板',
 	'pptx.presentation.laserPointer': '激光笔',
 	'pptx.presentation.endOfSlideShow': '幻灯片放映结束，单击退出。',
+	'pptx.presentation.endOfSlideShowAudience': '幻灯片放映结束。',
 	'pptx.presentation.pointerTools': '指针选项',
 	'pptx.presentation.menuLabel': '放映菜单',
 	'pptx.presentation.runProgramNotice': '该演示文稿想要运行一个无法从浏览器启动的程序：{{target}}',

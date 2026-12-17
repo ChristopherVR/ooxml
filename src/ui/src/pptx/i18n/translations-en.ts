@@ -541,6 +541,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.presentation.blackboard': 'Blackboard',
 	'pptx.presentation.laserPointer': 'Laser Pointer',
 	'pptx.presentation.endOfSlideShow': 'End of slide show, click to exit.',
+	'pptx.presentation.endOfSlideShowAudience': 'End of slide show.',
 	'pptx.presentation.pointerTools': 'Pointer Options',
 	'pptx.presentation.menuLabel': 'Slide show menu',
 	'pptx.presentation.runProgramNotice':

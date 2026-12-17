@@ -9,6 +9,7 @@ export const translations = {
 	'pptx.presentation.blackboard': 'Tableau noir',
 	'pptx.presentation.laserPointer': 'Pointeur laser',
 	'pptx.presentation.endOfSlideShow': 'Fin du diaporama, cliquez pour quitter.',
+	'pptx.presentation.endOfSlideShowAudience': 'Fin du diaporama.',
 	'pptx.presentation.pointerTools': 'Options du pointeur',
 	'pptx.presentation.menuLabel': 'Menu du diaporama',
 	'pptx.presentation.runProgramNotice':

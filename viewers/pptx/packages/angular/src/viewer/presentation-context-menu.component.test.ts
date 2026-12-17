@@ -52,7 +52,10 @@ describe('presentation-overlay right-click gating', () => {
 	});
 
 	it('swallows the click and never opens the menu when the option is off', () => {
-		expect(overlaySource).toContain('if (!this.showMenuOnRightClick())');
+		// An audience display (`showChrome.contextMenu` false) never opens it either (#1138).
+		expect(overlaySource).toContain(
+			'if (!this.showChrome.contextMenu || !this.showMenuOnRightClick())',
+		);
 	});
 
 	it('renders the menu component gated by contextMenuState', () => {

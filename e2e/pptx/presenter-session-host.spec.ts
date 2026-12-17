@@ -66,6 +66,10 @@ test('the host hands the audience window its deck and slides without IndexedDB o
 	await audience.locator(SHOW_STAGE).first().waitFor({ timeout: 60_000 });
 	await expect.poll(() => presentingStageText(audience), { timeout: 30_000 }).not.toBe('');
 	const first = await presentingStageText(audience);
+	// The audience window only mirrors the presenter (issue #1138): it is marked for host
+	// styling and mounts no slide-show toolbar of its own.
+	await expect(audience.locator('[data-pptx-audience]').first()).toBeAttached();
+	await expect(audience.locator('pptx-ui-present-toolbar')).toHaveCount(0);
 
 	// The presenter moves on: the audience follows over the host's channel.
 	const next = page.locator('[data-pptx-presenter-control="next"]').first();

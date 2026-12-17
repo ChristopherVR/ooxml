@@ -6,6 +6,7 @@ import {
 	PRESENT_TOOLBAR_CLASSES,
 	resolvePresentationAction,
 	openExternalHyperlinkConfirmed,
+	slideShowChrome,
 	toggleBlackboard,
 } from 'ooxml-ui/pptx';
 import type { PptxAction, PptxElement, PptxElementAnimation, PptxSlide } from 'pptx-viewer-core';
@@ -202,6 +203,11 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 	// ── Action / hyperlink handlers ────────────────────────────────────
 	// Trust Center gate: external http(s) links may require confirmation
 	// before opening (Options > Trust Center > confirm external hyperlinks).
+	// What the running show draws and accepts here (shared with every binding):
+	// an audience display mirrors the presenter, so it mounts no show toolbar,
+	// touch controls or menu and acts on none of its own slide input (#1138).
+	const showChrome = slideShowChrome();
+
 	const openExternalUrl = useCallback(
 		(url: string) => {
 			void openExternalHyperlinkConfirmed(viewerOptions, url, { t });
@@ -212,6 +218,9 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 	const handleActionClick = useCallback(
 		(elementId: string, action: PptxAction) => {
 			if (mode === 'present') {
+				if (!showChrome.stageInput) {
+					return;
+				}
 				// `runPresentationAction` (inside `handlePresentationAction`) opens an
 				// action's own external hyperlink unconditionally: it has no host hook
 				// for the Trust Center gate. Resolve the action here first so an
@@ -229,7 +238,7 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 				openExternalUrl(action.url);
 			}
 		},
-		[mode, presentation, openExternalUrl, slides.length],
+		[mode, presentation, openExternalUrl, slides.length, showChrome],
 	);
 
 	const handleHyperlinkClick = useCallback(
@@ -237,7 +246,7 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 			// Internal ppaction:// URLs (slide jumps, show jumps) are routed
 			// through the presentation action handler instead of opening a tab.
 			if (isPpactionUrl(url)) {
-				if (mode === 'present') {
+				if (mode === 'present' && showChrome.stageInput) {
 					const parsed = parsePpactionUrl(url);
 					if (parsed) {
 						const action: PptxAction = {
@@ -251,7 +260,7 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 			}
 			openExternalUrl(url);
 		},
-		[mode, presentation, openExternalUrl],
+		[mode, presentation, openExternalUrl, showChrome],
 	);
 
 	// ── Slide-show right-click menu ────────────────────────────────────
@@ -267,12 +276,12 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 				return;
 			}
 			e.preventDefault();
-			if (!viewerOptions.advanced.slideShowShowMenuOnRightClick) {
+			if (!showChrome.contextMenu || !viewerOptions.advanced.slideShowShowMenuOnRightClick) {
 				return;
 			}
 			setPresentationMenu({ x: e.clientX, y: e.clientY });
 		},
-		[mode, viewerOptions.advanced.slideShowShowMenuOnRightClick],
+		[mode, viewerOptions.advanced.slideShowShowMenuOnRightClick, showChrome],
 	);
 
 	// ── Slide-show click-to-advance ────────────────────────────────────
@@ -289,7 +298,7 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 	const swipeHandledAtRef = useRef(0);
 	const handleStageClick = useCallback(
 		(e: React.MouseEvent) => {
-			if (mode !== 'present') {
+			if (mode !== 'present' || !showChrome.stageInput) {
 				return;
 			}
 			// A swipe fires its own advance on touchend and then still emits a
@@ -305,7 +314,7 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 			}
 			presentation.movePresentationSlide(1, 'click');
 		},
-		[annotations.presentationTool, mode, presentation],
+		[annotations.presentationTool, mode, presentation, showChrome],
 	);
 
 	// ── Blackboard toggle: black screen + pen armed / disarmed as a pair ──
@@ -335,7 +344,7 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 	// Only in non-editing modes: in preview/present a horizontal swipe changes
 	// slides; in edit/master, touch gestures belong to element drag/resize so
 	// swipe-nav stays disabled to avoid hijacking them.
-	const swipeEnabled = mode === 'preview' || mode === 'present';
+	const swipeEnabled = mode === 'preview' || (mode === 'present' && showChrome.stageInput);
 	const handleSwipeNext = useCallback(() => {
 		if (mode === 'present') {
 			// A swipe/tap on the slide is PowerPoint's "on mouse click" advance, so
@@ -466,7 +475,7 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 								<PresentationAnnotationOverlay
 									canvasSize={canvasSize}
 									editorScale={stageScale}
-									presentationTool={annotations.presentationTool}
+									presentationTool={showChrome.inkInput ? annotations.presentationTool : 'none'}
 									blackout={presentation.presenterSnapshot.blackout}
 									annotationStrokes={annotations.annotationStrokes}
 									currentStroke={annotations.currentStroke}
@@ -626,11 +635,16 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 
 			{/* Black end-of-show screen (Options > Advanced > "End with black slide") */}
 			{mode === 'present' && presentation.endOfShowVisible && (
-				<PresentationEndOverlay onExit={() => presentation.movePresentationSlide(1)} />
+				<PresentationEndOverlay
+					labelKey={showChrome.endScreenLabelKey}
+					onExit={
+						showChrome.endScreenExits ? () => presentation.movePresentationSlide(1) : undefined
+					}
+				/>
 			)}
 
 			{/* Slide-show right-click menu */}
-			{mode === 'present' && presentationMenu && (
+			{mode === 'present' && showChrome.contextMenu && presentationMenu && (
 				<PresentationContextMenu
 					state={presentationMenu}
 					onNext={() => presentation.movePresentationSlide(1)}
@@ -651,13 +665,15 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 
 			{/* Presentation subtitle bar */}
 			{mode === 'present' && (
-				<PresentationSubtitleBar visible={Boolean(s.presentationProperties.showSubtitles)} />
+				<PresentationSubtitleBar
+					visible={showChrome.localCaptions && Boolean(s.presentationProperties.showSubtitles)}
+				/>
 			)}
 
 			{/* Always-visible touch controls (close + prev/next) for slideshow on
 			    touch devices: the mouse toolbar below is hidden without a pointer
 			    move, leaving no way to exit or navigate on mobile. */}
-			{mode === 'present' && (
+			{mode === 'present' && showChrome.touchControls && (
 				<PresentationTouchControls
 					currentSlideIndex={presentation.presentationSlideIndex}
 					totalSlides={slides.length}
@@ -668,7 +684,7 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 			)}
 
 			{/* Presentation floating toolbar with auto-hide */}
-			{mode === 'present' && (
+			{mode === 'present' && showChrome.toolbar && (
 				<div
 					className={PRESENT_TOOLBAR_CLASSES.wrapper}
 					style={{

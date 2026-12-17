@@ -20,6 +20,7 @@ import {
 	PRESENTATION_HIT_TEST_CSS,
 	shouldConfirmExternalHyperlink,
 	shouldLoopContinuously,
+	slideShowChrome,
 	stopDeckSound,
 	toggleBlackboard,
 } from 'ooxml-ui/pptx';
@@ -292,6 +293,14 @@ const presenterSession = usePresenterSession({
 	},
 });
 
+/**
+ * What the show draws and accepts in this tab (shared with every binding): an
+ * audience display mirrors the presenter, so it mounts no show toolbar, touch
+ * controls or menu, acts on none of its own slide input and its end screen does
+ * not offer to exit (issue #1138). The role is fixed for the tab's lifetime.
+ */
+const showChrome = slideShowChrome(presenterSession.isAudience);
+
 const { scale, frameStyle, openAudience } = usePresentationViewport({
 	canvasSize: () => props.canvasSize,
 	overlayRef,
@@ -395,7 +404,7 @@ const inkMarkupVisible = ref(true);
  * controls' fixed prev/next buttons).
  */
 const { toolbarVisible, setToolbarVisible } = useToolbarAutoHide({
-	enabled: () => props.showPopupToolbar,
+	enabled: () => showChrome.toolbar && props.showPopupToolbar,
 });
 
 /** Toolbar `move(+-1)` -> next/prev. */
@@ -469,7 +478,7 @@ const contextMenuItems = computed<ContextMenuItem[]>(() => {
 
 function onOverlayContextMenu(event: MouseEvent): void {
 	event.preventDefault();
-	if (!props.showMenuOnRightClick) {
+	if (!showChrome.contextMenu || !props.showMenuOnRightClick) {
 		return;
 	}
 	contextMenuState.value = { x: event.clientX, y: event.clientY };
@@ -599,7 +608,11 @@ watchEffect(
  * runs it and tells us whether anything is left for the tap.
  */
 function onOverlayClick(event: MouseEvent): void {
-	if (annotations.presentationTool.value !== 'none' || presenterMode.value) {
+	if (
+		!showChrome.stageInput ||
+		annotations.presentationTool.value !== 'none' ||
+		presenterMode.value
+	) {
 		return;
 	}
 	// `@highlightClick` ("Highlight click"): a brief flash independent of
@@ -717,7 +730,8 @@ useTouchGestures({
 			ref="overlayRef"
 			class="pptx-vue-presentation"
 			data-pptx-scope
-			:class="{ 'pptx-vue-reduced-motion': reducedMotion }"
+			v-bind="showChrome.rootAttributes"
+			:class="[showChrome.rootClass, { 'pptx-vue-reduced-motion': reducedMotion }]"
 			@click="onOverlayClick"
 			@contextmenu="onOverlayContextMenu"
 			data-pptx-touch-press="menu"
@@ -762,7 +776,7 @@ useTouchGestures({
 					:canvas-size="canvasSize"
 					:editor-scale="scale"
 					:blackout="presenterSession.snapshot.value.blackout"
-					:presentation-tool="annotations.presentationTool.value"
+					:presentation-tool="showChrome.inkInput ? annotations.presentationTool.value : 'none'"
 					:annotation-strokes="annotations.annotationStrokes.value"
 					:current-stroke="annotations.currentStroke.value"
 					:laser-position="annotations.laserPosition.value"
@@ -835,10 +849,15 @@ useTouchGestures({
 			     goes nowhere (backward) or ends the show (forward), so a deck that
 			     kept painting the last slide looked stuck and then exited with no
 			     warning. -->
-			<PresentationEndScreen v-if="nav.showEndScreen.value" @exit="close" />
+			<PresentationEndScreen
+				v-if="nav.showEndScreen.value"
+				:label-key="showChrome.endScreenLabelKey"
+				:exits="showChrome.endScreenExits"
+				@exit="close"
+			/>
 
 			<!-- Live caption bar. -->
-			<PresentationSubtitleBar :visible="subtitlesOn" @click.stop />
+			<PresentationSubtitleBar :visible="showChrome.localCaptions && subtitlesOn" @click.stop />
 
 			<!-- Persistent touch controls (close + prev/next + counter): the primary
 			     touch affordance for exiting / navigating the slideshow, since the
@@ -851,6 +870,7 @@ useTouchGestures({
 			     which is genuinely non-interactive (`pointer-events: none`) while
 			     hidden. -->
 			<PresentationTouchControls
+				v-if="showChrome.touchControls"
 				:current-slide-index="nav.currentIndex.value"
 				:total-slides="slides.length"
 				@move="onToolbarMove"
@@ -864,6 +884,7 @@ useTouchGestures({
 			     appears there, which matters because it visually and physically
 			     overlaps `PresentationTouchControls`' fixed prev/next buttons. -->
 			<div
+				v-if="showChrome.toolbar"
 				class="pptx-vue-presentation-toolbar-slot"
 				:class="{ 'is-visible': toolbarVisible }"
 				:style="toolbarSlotStyle"

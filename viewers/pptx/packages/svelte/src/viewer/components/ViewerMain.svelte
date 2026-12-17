@@ -18,6 +18,7 @@
 		findTextHighlightsByElement,
 		moveGuide,
 		removeGuide,
+		slideShowChrome,
 	} from 'ooxml-ui/pptx';
 	import type { PptxAiConfig } from 'ooxml-ui/pptx/ai';
 
@@ -67,9 +68,12 @@
 	 * Slides, presenter view and the black/white blank screen); off swallows
 	 * the click entirely (no browser menu either), matching React/Vue/Angular.
 	 */
+	// An audience display mirrors the presenter: no show menu, no slide clicks (#1138).
+	const showChrome = slideShowChrome(presenterSession.isAudience);
+
 	function onPresentationContextMenu(event: MouseEvent): void {
 		event.preventDefault();
-		if (!optionsState.options.advanced.slideShowShowMenuOnRightClick) {
+		if (!showChrome.contextMenu || !optionsState.options.advanced.slideShowShowMenuOnRightClick) {
 			return;
 		}
 		parityUi.presentationContextMenu = { x: event.clientX, y: event.clientY };
@@ -124,7 +128,11 @@
 		blackout={presenterSession.snapshot.blackout}
 		presentationTransition={vm.presentation.transition}
 		onTransitionDone={() => vm.presentation.endTransition()}
-		onAdvance={(event) => vm.presentation.handleStageClick(event.target)}
+		onAdvance={(event) => {
+			if (showChrome.stageInput) {
+				vm.presentation.handleStageClick(event.target);
+			}
+		}}
 		{onPresentationContextMenu}
 		editingActive={vm.editingActive}
 		{controller}

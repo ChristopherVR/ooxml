@@ -9,6 +9,7 @@ export const translations = {
 	'pptx.presentation.blackboard': 'Pizarra',
 	'pptx.presentation.laserPointer': 'Puntero láser',
 	'pptx.presentation.endOfSlideShow': 'Fin de la presentación, haga clic para salir.',
+	'pptx.presentation.endOfSlideShowAudience': 'Fin de la presentación.',
 	'pptx.presentation.pointerTools': 'Opciones de puntero',
 	'pptx.presentation.menuLabel': 'Menú de la presentación',
 	'pptx.presentation.runProgramNotice':

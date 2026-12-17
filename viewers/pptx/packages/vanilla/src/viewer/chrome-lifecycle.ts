@@ -15,6 +15,7 @@ import {
 	resetViewportScroll,
 	resolveViewerRootOptions,
 	safeOpenUrl,
+	slideShowChrome,
 	toggleBlackboard,
 } from 'ooxml-ui/pptx';
 import type {
@@ -127,6 +128,11 @@ export interface MountChromeDeps extends ChromeCallbackDeps {
 	/** File > Options > Advanced > "Show menu on right mouse click". */
 	shouldShowPresentationContextMenu?(): boolean;
 	/**
+	 * Whether this viewer is a presenter's audience display. Read once per mount:
+	 * the role is fixed for the tab's lifetime. Omitted means an ordinary viewer.
+	 */
+	isAudienceDisplay?(): boolean;
+	/**
 	 * Say what a fullscreen exit seen while the show is running actually meant.
 	 *
 	 * Opening the audience display is a `window.open`, and every engine drops
@@ -221,8 +227,13 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 	// Every host-replaced panel and File tab page of this chrome; destroyed with it.
 	// The set outlives a rebuild (`deps.regions`), so a live host moves into the new chrome.
 	const regions = deps.regions ?? createRegionSet(deps.getRegionSupport?.());
+	// What the show draws and accepts in this tab (shared with every binding): an
+	// audience display mirrors the presenter, so it mounts no show controls, acts
+	// on none of its own stage input and offers no "click to exit" (issue #1138).
+	const showChrome = slideShowChrome(deps.isAudienceDisplay?.() ?? false);
 	const chrome = buildViewerChrome(doc, t, {
 		regions,
+		showSlideShowControls: showChrome.toolbar,
 		closeInspector: () => store.set({ inspectorOpen: false }),
 		...resolveChromePanelFlags(customization()),
 		showToolbar: rootOptions.showToolbar,
@@ -338,6 +349,14 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 	chrome.setProtectedView(store.get().protectedView);
 	chrome.setSignatures(store.get().signatures);
 	chrome.setExternalContentBar(deps.externalContentBarInChrome());
+	// Hosts style an audience display through the binding-neutral class and
+	// attribute every binding sets, plus vanilla's own `pptxv-` prefixed class.
+	if (showChrome.rootClass) {
+		chrome.root.classList.add(showChrome.rootClass, 'pptxv-audience');
+	}
+	for (const [name, value] of Object.entries(showChrome.rootAttributes)) {
+		chrome.root.setAttribute(name, value);
+	}
 	chrome.setReadOnlyRecommendation(
 		store.get().readOnlyRecommendation,
 		store.get().readOnlyBannerDismissed,
@@ -446,7 +465,7 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 		},
 		isSwipeEnabled: () => {
 			const state = store.get();
-			return state.presenting || !state.editable;
+			return state.presenting ? showChrome.stageInput : !state.editable;
 		},
 		onNext: () => {
 			// A swipe/tap on the slide is PowerPoint's "on mouse click" advance, so
@@ -503,13 +522,19 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 		color: 'rgba(255,255,255,0.7)',
 		fontSize: '12px',
 	});
-	endLabel.textContent = t('pptx.presentation.endOfSlideShow');
+	endLabel.textContent = t(showChrome.endScreenLabelKey);
 	endScreen.appendChild(endLabel);
 	// A click on the end screen ends the show, like PowerPoint's "click to exit".
-	endScreen.addEventListener('click', (event: MouseEvent) => {
-		event.stopPropagation();
-		deps.next();
-	});
+	// An audience display cannot leave the show, so its end screen is a plain,
+	// inert black sheet that neither offers nor acts on a click.
+	if (showChrome.endScreenExits) {
+		endScreen.addEventListener('click', (event: MouseEvent) => {
+			event.stopPropagation();
+			deps.next();
+		});
+	} else {
+		endScreen.disabled = true;
+	}
 	const syncEndScreen = (): void => {
 		const state = store.get();
 		const shouldShow = state.presenting && state.endOfShow;
@@ -555,7 +580,7 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 
 	const onPresentationClick = (event: MouseEvent): void => {
 		const state = store.get();
-		if (!state.presenting || !(event.target instanceof Element)) {
+		if (!state.presenting || !showChrome.stageInput || !(event.target instanceof Element)) {
 			return;
 		}
 		if (!event.target.closest('.pptxv-stage')) {
@@ -699,7 +724,8 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 		store,
 		root: chrome.root,
 		getTranslator: () => deps.t,
-		shouldShow: () => deps.shouldShowPresentationContextMenu?.() ?? true,
+		shouldShow: () =>
+			showChrome.contextMenu && (deps.shouldShowPresentationContextMenu?.() ?? true),
 		next: () => deps.next(),
 		prev: () => deps.prev(),
 		exitPresentation: () => deps.exitPresentation(),
@@ -933,6 +959,8 @@ export interface ChromeHost {
 	 * on every right-click during a show.
 	 */
 	shouldShowPresentationContextMenu(): boolean;
+	/** See {@link MountChromeDeps.isAudienceDisplay}. */
+	isAudienceDisplay(): boolean;
 	/** See {@link MountChromeDeps.classifyPresentationExit}. */
 	classifyPresentationExit(): 'end-show' | 'restore-show';
 	exitPresentation(): Promise<void>;
@@ -1135,6 +1163,7 @@ export function buildMountChromeDeps(host: ChromeHost): MountChromeDeps {
 		togglePresenterView: () => host.togglePresenterView(),
 		showPresentationAllSlides: () => host.showPresentationAllSlides(),
 		shouldShowPresentationContextMenu: () => host.shouldShowPresentationContextMenu(),
+		isAudienceDisplay: () => host.isAudienceDisplay(),
 		classifyPresentationExit: () => host.classifyPresentationExit(),
 		erasePresentationAnnotations: () => host.clearPresentationAnnotations(),
 		togglePresentationInkMarkup: () =>

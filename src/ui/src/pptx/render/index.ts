@@ -1305,6 +1305,10 @@ export * from './audience-content-store';
 // Audience display policy: an audience tab is a mirror of the presenter's
 // screen and must never fall back into the editor. Used by every exit path.
 export * from './audience-display';
+// Slide-show chrome per role: an audience display draws no show toolbar, touch
+// controls or menu, ignores its own ink and stage input, and its end screen
+// does not offer to exit. Every binding maps this one descriptor.
+export * from './slide-show-chrome';
 // EyeDropper colour sampler: native EyeDropper API plus an elementFromPoint /
 // canvas DOM-sampling fallback for browsers without it.
 export * from './eyedropper';

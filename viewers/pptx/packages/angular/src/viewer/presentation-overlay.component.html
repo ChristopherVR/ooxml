@@ -1,4 +1,9 @@
-<div #root class="pptx-ng-presentation-root">
+<div
+	#root
+	class="pptx-ng-presentation-root"
+	[class.pptx-audience]="showChrome.audience"
+	[attr.data-pptx-audience]="showChrome.audience ? '' : null"
+>
 	<!--
 		Slide counter, rendered first in DOM (before slide content) so a
 		generic "N / M" text query resolves to it rather than to any slide-text
@@ -18,9 +23,10 @@
 			type="button"
 			class="pptx-ng-presentation-end"
 			data-pptx-end-of-show
+			[disabled]="!showChrome.endScreenExits"
 			(click)="onEndScreenClick($event)"
 		>
-			<span>{{ 'pptx.presentation.endOfSlideShow' | translate }}</span>
+			<span>{{ showChrome.endScreenLabelKey | translate }}</span>
 		</button>
 	}
 
@@ -85,7 +91,7 @@
 	}
 
 	<!-- Live-caption (subtitle) bar. -->
-	<pptx-presentation-subtitle-bar [visible]="subtitlesVisible()" />
+	<pptx-presentation-subtitle-bar [visible]="showChrome.localCaptions && subtitlesVisible()" />
 
 	<!--
 		Touch-only chrome (close button, edge arrows, counter pill). The
@@ -103,56 +109,60 @@
 		the tap was swallowed by the overlay. Position is fixed on all of these,
 		so moving them in the DOM does not move them on screen.
 	-->
-	<!-- Always-visible close button (top-right, safe-area aware). -->
-	<button
-		type="button"
-		class="pptx-ng-presentation-close"
-		[ngStyle]="closeButtonStyle"
-		(click)="onChromeButton($event, 'close')"
-		(touchend)="onChromeButtonTouch($event, 'close')"
-		[attr.aria-label]="'pptx.presenter.endPresentation' | translate"
-	>
-		<svg lucideX class="h-5 w-5"></svg>
-	</button>
+	@if (showChrome.touchControls) {
+		<!-- Always-visible close button (top-right, safe-area aware). -->
+		<button
+			type="button"
+			class="pptx-ng-presentation-close"
+			[ngStyle]="closeButtonStyle"
+			(click)="onChromeButton($event, 'close')"
+			(touchend)="onChromeButtonTouch($event, 'close')"
+			[attr.aria-label]="'pptx.presenter.endPresentation' | translate"
+		>
+			<svg lucideX class="h-5 w-5"></svg>
+		</button>
 
-	<!-- Edge navigation buttons (vertically centred, touch-friendly). -->
-	<button
-		type="button"
-		class="pptx-ng-presentation-nav pptx-ng-presentation-prev"
-		[ngStyle]="prevButtonStyle"
-		(click)="onChromeButton($event, 'prev')"
-		(touchend)="onChromeButtonTouch($event, 'prev')"
-		[attr.aria-label]="'pptx.presenter.previousSlide' | translate"
-	>
-		<svg lucideChevronLeft class="h-6 w-6"></svg>
-	</button>
-	<button
-		type="button"
-		class="pptx-ng-presentation-nav pptx-ng-presentation-next"
-		[ngStyle]="nextButtonStyle"
-		(click)="onChromeButton($event, 'next')"
-		(touchend)="onChromeButtonTouch($event, 'next')"
-		[attr.aria-label]="'pptx.presenter.nextSlide' | translate"
-	>
-		<svg lucideChevronRight class="h-6 w-6"></svg>
-	</button>
+		<!-- Edge navigation buttons (vertically centred, touch-friendly). -->
+		<button
+			type="button"
+			class="pptx-ng-presentation-nav pptx-ng-presentation-prev"
+			[ngStyle]="prevButtonStyle"
+			(click)="onChromeButton($event, 'prev')"
+			(touchend)="onChromeButtonTouch($event, 'prev')"
+			[attr.aria-label]="'pptx.presenter.previousSlide' | translate"
+		>
+			<svg lucideChevronLeft class="h-6 w-6"></svg>
+		</button>
+		<button
+			type="button"
+			class="pptx-ng-presentation-nav pptx-ng-presentation-next"
+			[ngStyle]="nextButtonStyle"
+			(click)="onChromeButton($event, 'next')"
+			(touchend)="onChromeButtonTouch($event, 'next')"
+			[attr.aria-label]="'pptx.presenter.nextSlide' | translate"
+		>
+			<svg lucideChevronRight class="h-6 w-6"></svg>
+		</button>
+	}
 
 	<!--
 		The show toolbar (bottom-centre, auto-hiding): navigation, counter,
 		elapsed time, annotation tools, presenter view and end-show, per
 		`PRESENT_TOOLBAR_CONTROLS` in pptx-viewer-shared.
 	-->
-	<pptx-presentation-toolbar
-		#toolbar
-		[currentSlideIndex]="currentIndex()"
-		[totalSlides]="slides().length"
-		[presentationStartTime]="showStartedAt"
-		[presenterMode]="presenterMode()"
-		[popupToolbarEnabled]="showPopupToolbar()"
-		(move)="navigator.navigate($event === 1 ? 'next' : 'prev')"
-		(presenterViewToggle)="presenterViewToggle.emit()"
-		(endPresentation)="onToolbarEnd()"
-	/>
+	@if (showChrome.toolbar) {
+		<pptx-presentation-toolbar
+			#toolbar
+			[currentSlideIndex]="currentIndex()"
+			[totalSlides]="slides().length"
+			[presentationStartTime]="showStartedAt"
+			[presenterMode]="presenterMode()"
+			[popupToolbarEnabled]="showPopupToolbar()"
+			(move)="navigator.navigate($event === 1 ? 'next' : 'prev')"
+			(presenterViewToggle)="presenterViewToggle.emit()"
+			(endPresentation)="onToolbarEnd()"
+		/>
+	}
 
 	<!--
 		PowerPoint's "See All Slides" (Ctrl+S during a show). The same navigator
