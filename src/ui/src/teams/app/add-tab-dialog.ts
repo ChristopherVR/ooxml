@@ -278,7 +278,9 @@ export class TeamsAddTabDialog extends TeamsLitElement {
 															></label
 														>`,
 												)}
-												${files.length ? nothing : html`<p class="hint">${this.query ? this.t('files.noMatch') : this.t('addTab.noFiles', { app: this.t(app.label) })}</p>`}
+												<p class="hint search-status" role="status" ?data-empty=${files.length > 0}>
+													${files.length ? nothing : this.query.trim() ? this.t('files.noMatch') : this.t('addTab.noFiles', { app: this.t(app.label) })}
+												</p>
 											</fieldset>
 											${this.selected ? html`<p class="hint">${this.t('addTab.selected', { name: this.selected.name })}</p>` : this.selectedKey ? html`<p role="alert">${this.t('addTab.noLongerShared')}</p>` : nothing}`
 							}

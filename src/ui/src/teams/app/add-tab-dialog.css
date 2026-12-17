@@ -104,6 +104,9 @@ label {
 input {
 	min-width: 0;
 }
+.search-status[data-empty] {
+	margin: 0;
+}
 small,
 .hint,
 section > p {

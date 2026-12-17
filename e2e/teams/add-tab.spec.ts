@@ -37,7 +37,15 @@ test('configures tabs from shared workbooks, Markdown and sites while rejecting 
 	await expect(dialog.getByRole('button', { name: 'Choose Word', exact: true })).toBeFocused();
 	await page.screenshot({ path: test.info().outputPath('add-tab-apps.png') });
 	await dialog.getByRole('button', { name: 'Choose Word', exact: true }).click();
-	await expect(dialog.getByText(/No Word files are shared/)).toBeVisible();
+	const wordSearch = dialog.getByRole('searchbox', { name: 'Search shared files', exact: true });
+	const status = dialog.getByRole('status');
+	await expect(status).toHaveText(/No Word files are shared/);
+	await wordSearch.fill('   ');
+	await expect(status).toHaveText(/No Word files are shared/);
+	await wordSearch.fill('budget');
+	await expect(status).toHaveText('No matching files.');
+	await wordSearch.clear();
+	await expect(status).toHaveText(/No Word files are shared/);
 	await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 	await dialog.getByRole('button', { name: 'Back', exact: true }).click();
 	await expect(dialog.getByRole('button', { name: 'Choose Word', exact: true })).toBeFocused();
