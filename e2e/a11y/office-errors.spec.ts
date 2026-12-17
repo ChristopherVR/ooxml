@@ -439,6 +439,54 @@ test('a failed workspace removal is explained in the dialog and can be retried',
 	await expect(page.locator('#workspace-error-panel')).toBeHidden();
 });
 
+test('a completed workspace removal reports an interrupted Home list refresh', async ({ page }) => {
+	await openDocument(page, 'docx');
+	const tab = page.getByRole('tab', { name: /Accessible report\.docx/u });
+	await tab.click({ button: 'right' });
+	await page.getByRole('menuitem', { name: /^Remove from workspace/u }).click();
+	const dialog = page.getByRole('dialog', { name: 'Remove file' });
+	await expect(dialog).toBeVisible();
+
+	// The Undo button is created only after removal commits. Leave the earlier list read alone.
+	await page.evaluate(() => {
+		const getAll = IDBObjectStore.prototype.getAll;
+		IDBObjectStore.prototype.getAll = function (query, count) {
+			const request = getAll.call(this, query, count);
+			if (
+				this.transaction.db.name === 'ooxml-suite-documents' &&
+				this.name === 'info' &&
+				this.transaction.mode === 'readonly' &&
+				document.querySelector('.file-undo')
+			) {
+				IDBObjectStore.prototype.getAll = getAll;
+				document.documentElement.dataset.testRemoveRefresh = 'interrupted';
+				this.transaction.abort();
+			}
+			return request;
+		};
+	});
+	await dialog.getByRole('button', { name: 'Remove from workspace', exact: true }).click();
+	await expect(dialog).toBeHidden();
+	await expect(tab).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Undo removal', exact: true })).toBeVisible();
+	await expect(page.locator('footer.statusbar #status')).toHaveText(
+		'Accessible report.docx removed. Original disk file kept.',
+	);
+	await expect(page.locator('html')).toHaveAttribute('data-test-remove-refresh', 'interrupted');
+	await expect(
+		page.getByRole('region', { name: 'Office errors' }).getByRole('listitem'),
+	).toHaveText(
+		'The file was removed, but the Home list did not refresh. Undo is still available. Save open edits before reloading Office.',
+	);
+
+	await page.reload();
+	await expect(page.locator('html[data-boot]')).toHaveCount(0);
+	await expect(
+		page.locator('#files [data-open]').filter({ hasText: 'Accessible report.docx' }),
+	).toHaveCount(0);
+	await expect(page.locator('#workspace-error-panel')).toBeHidden();
+});
+
 test('Undo removal reports an interrupted Home refresh after the file is restored', async ({
 	page,
 }) => {
