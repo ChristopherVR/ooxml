@@ -197,6 +197,18 @@ describe('shortcut help listing', () => {
 		]);
 	});
 
+	it('lists Insert link once using the platform key', () => {
+		const registry = createShortcutRegistry(actions());
+		for (const [mac, keys] of [
+			[false, 'Ctrl+K'],
+			[true, '⌘K'],
+		] as const) {
+			expect(shortcutRows(registry, mac).filter((row) => row.label === 'Insert link')).toEqual([
+				{ label: 'Insert link', keys },
+			]);
+		}
+	});
+
 	it("lists Word's field keys", () => {
 		const rows = shortcutRows(createShortcutRegistry(actions()), false);
 		const keys = (label: string) => rows.find((row) => row.label === label)?.keys;

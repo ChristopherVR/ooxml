@@ -113,6 +113,20 @@ test('Ctrl+/ and F1 open a localized shortcut help dialog that Escape closes', a
 	await page.keyboard.press('Escape');
 });
 
+test('shortcut help lists Ctrl+K and it opens Insert link', async ({ page }) => {
+	await startTyping(page);
+	const word = editor(page);
+	const help = dialogByHeading(word, 'Keyboard shortcuts');
+	await page.keyboard.press('Control+/');
+	const row = help.getByRole('row').filter({ hasText: 'Insert link' });
+	await expect(row).toHaveCount(1);
+	await expect(row.getByText('Ctrl+K', { exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(surface(page)).toBeFocused();
+	await page.keyboard.press('Control+k');
+	await expect(dialogByHeading(word, 'Insert link')).toBeVisible();
+});
+
 test('Escape closes the comments panel and returns focus to the document', async ({ page }) => {
 	await startTyping(page);
 	// Wide enough that the Review ribbon keeps the Comments button out of the overflow menus.

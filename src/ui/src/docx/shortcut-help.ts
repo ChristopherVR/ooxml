@@ -6,7 +6,11 @@ import {
 	setDialogOpen,
 } from './dialog-shell';
 /** The keyboard shortcut help dialog: lists the shortcut registry plus the editor's own key bindings. */
-import { EDITOR_BINDING_LABELS, FIELD_BINDING_LABELS } from './binding-labels';
+import {
+	EDITOR_BINDING_LABELS,
+	FIELD_BINDING_LABELS,
+	insertLinkShortcutKeys,
+} from './binding-labels';
 import { editorBindings } from './editor-commands';
 import { formatKeys, type ShortcutRegistry } from './keyboard';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
@@ -50,9 +54,12 @@ export function shortcutRows(
 			label: shortcut.label,
 			keys: registry.keysFor(shortcut.id, mac).join(' / '),
 		}));
-	return [...general, ...editorShortcutRows(mac), ...fieldShortcutRows(mac)].filter(
-		(row) => row.keys,
-	);
+	return [
+		...general,
+		...editorShortcutRows(mac),
+		{ label: 'Insert link', keys: insertLinkShortcutKeys(mac) } satisfies ShortcutRow,
+		...fieldShortcutRows(mac),
+	].filter((row) => row.keys);
 }
 
 export interface ShortcutHelp {
