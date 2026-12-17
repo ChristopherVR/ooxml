@@ -9,12 +9,16 @@ the product that defines a contract and the adapter that consumes it.
 | Module                           | Exports                                                                                                                                                                                                                                |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `contract.ts`                    | `BindingContract`, `PropRule`, `EventRule`, `EventModel`, `ForwardPolicy`, `eventArgs`, `readOnlyChange`, `pickProps`, `eventOptions`, `handlerOptions`, `contractOptions`, `angularOutputs`, `svelteHandlerName`, `angularOutputName` |
-| `bind-element.ts`                | `bindElement`, `listenEvents`, `syncClassName`                                                                                                                                                                                         |
+| `bind-element.ts`                | `bindElement`, `listenEvents`, `listenLifecycle`, `syncClassName`                                                                                                                                                                      |
+| `state.ts`                       | `StateSpec`, `StateStore`, `createStateStore`, `createElementState`, `followStore`, `readableState`, `handleState`, `stateOf`, `attachState`, `BINDING_STATE`                                                                          |
+| `lifecycle.ts`                   | `LIFECYCLE_SLOTS`, `LifecycleMap`, `LifecycleRule`, `lifecycleRules`, `lifecycleOptionNames`, `lifecycleEmitName`, `readyOnMount`                                                                                                      |
+| `controller.ts`                  | `createBindingController` (mount, update, destroy, the handle and the state store of one binding)                                                                                                                                      |
+| `angular.ts`                     | `signalInputs`, `angularSignalOptions` (components written with signal `input()`, `output()` and `model()`)                                                                                                                            |
 | `tracker.ts`                     | `createPropTracker`                                                                                                                                                                                                                    |
 | `equality.ts`                    | `shallowEqual`, `sameList`                                                                                                                                                                                                             |
 | `handle.ts`                      | `deferredHandle`, `installHandle`, `handleKeys`                                                                                                                                                                                        |
 | `src-loader.ts`                  | `createSrcLoader`, `nameFromUrl`                                                                                                                                                                                                       |
-| `react.ts`, `vue.ts`, `solid.ts` | `createReactBinding`, `defineVueBinding`, `createSolidBinding` (the `ooxml-ui/bindings/react`, `/vue`, `/solid` subpaths)                                                                                                              |
+| `react.ts`, `vue.ts`, `solid.ts` | `createReactBinding` and `useBindingState`, `defineVueBinding` and `useBindingState`, `createSolidBinding` and `createBindingState` (the `ooxml-ui/bindings/react`, `/vue`, `/solid` subpaths)                                         |
 
 React, Vue and Solid are optional peer dependencies, so a product that never imports a factory
 does not need the framework installed. Angular components and Svelte components need their own
@@ -39,8 +43,38 @@ A product's contract is one object of type `BindingContract<E, P, H, N, O>`:
   mirrors the host's own switch, never a collaboration lock).
 - `handle` has one entry per member of the handle: `get` (a property that throws before mount),
   `call` (a method that throws), `async` (a method that rejects), `optional-call` (a method that does
-  nothing before mount) or `{ fallback }` (a property that reads the fallback). A member missing from
-  `handle` is a compile error.
+  nothing before mount) or `{ fallback }` (a property that reads the fallback before mount and after
+  unmount, and the binding's live value on every access while mounted, so it suits state such as
+  `dirty`). A member missing from `handle` is a compile error.
+- `state` (optional) is the element's reactive snapshot, behind every framework's state hook:
+  `read(element)` returns it, `events` names the element events after which it may have changed,
+  `subscribe(element, onChange)` adds another change source (a controller's own subscription) and
+  `same` decides when two snapshots are equal (default: shallow for objects). An unchanged
+  snapshot keeps its identity, as `useSyncExternalStore` requires.
+- `lifecycle` (optional) maps the standard callbacks every product offers under the same names
+  (`onReady`, `onLoad`, `onError`, `onDirtyChange`, `onModeChange`, `onZoomChange`,
+  `onSelectionChange`) onto element events: an event name, or `{ event, args }`. `onReady: 'mount'`
+  means the binding calls `onReady(handle)` itself once mounted. A product's own handler names keep
+  working beside them, and a slot its `events` already deliver under the same option is not wired
+  twice.
+
+```ts
+export const EDITOR_CONTRACT: BindingContract<WordEditor, EditorProps, EditorHandle, Name, Option, WordState> = {
+	props: { ... },
+	events: { 'document-change': { option: 'onDocumentChange' }, ... },
+	handle: { element: 'get', save: 'async', dirty: { fallback: false } },
+	state: {
+		read: (element) => ({ dirty: element.dirty, readOnly: element.readOnly, zoom: element.zoom }),
+		events: ['dirty-change', 'readonly-change', 'zoom-change'],
+	},
+	lifecycle: {
+		onReady: 'mount',
+		onLoad: 'document-loaded',
+		onDirtyChange: { event: 'dirty-change', args: eventArgs.field('dirty') },
+		onZoomChange: 'zoom-change',
+	},
+};
+```
 
 Word's contract is the reference (`viewers/docx/packages/bindings/src/contract.ts`,
 `EDITOR_CONTRACT`); its `contract-parity.test.ts` checks every adapter against it. Excel, Visio
@@ -59,8 +93,8 @@ bound.update(options); // forwards every prop by its policy; `manual` props are 
 // on teardown: bound.unlisten(); element.remove();
 ```
 
-`bindElement` listens to every event in the contract and calls the handler option read at event
-time (so the latest props win without re-binding). `update` forwards the props that changed.
+`bindElement` listens to every event in the contract (and every lifecycle slot it maps) and calls
+the handler option read at event time (so the latest props win without re-binding). `update` forwards the props that changed.
 Anything the kit does not own stays in the product's mount function around `update`: Word's
 document model after collaboration, Excel's workbook bytes, Visio's revision-aware patches, the
 `src` supersession. For a `src` prop, `createSrcLoader(load, report)` fetches the URL, names the
@@ -69,24 +103,132 @@ superseded.
 
 ## 3. Adapt it to each framework
 
-- **React**: `createReactBinding({ displayName, handle, mount, options, host })` returns a
+Every adapter runs on `createBindingController({ handle, mount, contract })`: it mounts into a
+host, forwards options, tears down (twice is harmless, and it may mount again, as React StrictMode
+does), and keeps one handle and one state store for its whole life. The handle carries the store,
+so a hook given only a ref or the handle finds it (`stateOf(handle)`); the store's snapshot is
+`null` before mount and after unmount, and its subscribers survive a remount. The React, Vue and
+Solid factories use it internally; vanilla, Angular and Svelte adapters call it directly.
+
+- **React**: `createReactBinding({ displayName, handle, mount, options, host, contract })` returns a
   `forwardRef` component. It mounts once, forwards each render's props through `update` and
-  exposes the deferred handle as its `ref`.
+  exposes the deferred handle as its `ref`. `useBindingState(ref)` reads the state with
+  `useSyncExternalStore`:
+
+  ```tsx
+  export const WordEditor = createReactBinding({
+  	displayName: 'WordEditor',
+  	handle: EDITOR_CONTRACT.handle,
+  	mount: mountEditor,
+  	contract: EDITOR_CONTRACT,
+  });
+  export const useWordState = (ref: RefObject<EditorHandle | null>) =>
+  	useBindingState<WordState>(ref);
+  // const ref = useRef<EditorHandle>(null); const state = useWordState(ref);
+  // <WordEditor ref={ref} onDirtyChange={setDirty} /> ... {state?.dirty && 'Unsaved'}
+  ```
+
 - **Vue**: `defineVueBinding({ name, props, contract, handle, mount, callbacks, options })` declares
-  the props, kebab-case emits for every element event, `v-model` for modelled events and the handle
-  on the template ref (`expose`). Vue's template refs read `get` members leniently before mount
-  by default (`lenientGetters`).
-- **Solid**: `createSolidBinding({ handle, mount, options })` returns a function component that
-  creates its host `<div>`, re-applies options reactively and hands the handle to the `editorRef`
-  callback prop (`ref` names another).
+  the props, kebab-case emits for every element event, camel-case emits for the lifecycle slots
+  (`dirtyChange`, `load`, `ready`), `v-model` for modelled events and the handle on the template
+  ref (`expose`). Vue's template refs read `get` members leniently before mount by default
+  (`lenientGetters`). `useBindingState(templateRef)` returns a readonly `shallowRef`:
+
+  ```ts
+  const editor = ref<EditorHandle>();
+  const state = useBindingState<WordState>(editor); // <WordEditor ref="editor" @dirty-change="..." />
+  ```
+
+- **Solid**: `createSolidBinding({ handle, mount, options, contract })` returns a function component
+  that creates its host `<div>`, re-applies options reactively and hands the handle to the
+  `editorRef` callback prop (`ref` names another). The handle reads the live binding, so after
+  cleanup its members throw or read their fallback. `createBindingState(handle)` is an accessor:
+
+  ```tsx
+  const [editor, setEditor] = createSignal<EditorHandle>();
+  const state = createBindingState<WordState>(editor); // <WordEditor editorRef={setEditor} />
+  ```
+
 - **Angular**: `installHandle(prototype, spec, current)` defines the handle members on the component
   class, and `angularOutputs(contract, component)` emits each event as the output
-  `angularOutputName(option)` (`onDocumentChange` becomes `documentChange`), with the modelled
-  output for `readOnly`.
+  `angularOutputName(option)` (`onDocumentChange` becomes `documentChange`; a lifecycle slot
+  `onDirtyChange` becomes `dirtyChange`), with the modelled output for `readOnly`. It drives
+  `EventEmitter` and signal `output()` fields alike. A component written with signals reads its
+  inputs with `angularSignalOptions(contract, this)` (signal `input()`s, `output()`s, and a
+  `model()` for `[(readOnly)]`) and mirrors the state into a signal with `followStore`:
+
+  ```ts
+  export class WordEditorComponent implements AfterViewInit, OnDestroy {
+  	readonly readOnly = model<boolean>();
+  	readonly locale = input<string>();
+  	readonly documentChange = output<DocumentChange>();
+  	readonly dirtyChange = output<boolean>();
+  	private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
+  	private readonly controller = createBindingController({
+  		handle: EDITOR_CONTRACT.handle,
+  		mount: mountEditor,
+  		contract: EDITOR_CONTRACT,
+  	});
+  	/** The imperative handle; a parent reaches it with `viewChild(WordEditorComponent)`. */
+  	readonly handle = this.controller.handle;
+  	readonly state = signal<WordState | null>(null);
+  	private readonly stopState = followStore(this.controller.state, (value) =>
+  		this.state.set(value),
+  	);
+  	constructor() {
+  		effect(() => this.controller.update(angularSignalOptions(EDITOR_CONTRACT, this)));
+  	}
+  	ngAfterViewInit() {
+  		this.controller.mount(
+  			this.host().nativeElement,
+  			untracked(() => angularSignalOptions(EDITOR_CONTRACT, this)),
+  		);
+  	}
+  	ngOnDestroy() {
+  		this.stopState();
+  		this.controller.destroy();
+  	}
+  }
+  ```
+
 - **Svelte**: `svelteHandlerName(option)` gives the lower-case callback prop name
-  (`onDocumentChange` becomes `ondocumentchange`); the component's exports are the handle.
-- **Vanilla**: call `bindElement` directly and return `{ update, destroy }` (the `MountedBinding`
-  type).
+  (`onDocumentChange` becomes `ondocumentchange`, `onDirtyChange` becomes `ondirtychange`); the
+  component's exports are the handle. State is a Svelte store, `readableState(controller.state)`
+  (`$state` in markup, `fromStore(...).current` with runes). This package ships no `.svelte.ts`
+  files, so a product that wants a runes object wraps `createElementState` in its own:
+
+  ```ts
+  // word-state.svelte.ts
+  export function useWordState(element: WordEditor) {
+  	const source = createElementState(element, EDITOR_CONTRACT.state!);
+  	let current = $state(source.current);
+  	const stop = source.subscribe((value) => (current = value));
+  	return {
+  		get current() {
+  			return current;
+  		},
+  		dispose() {
+  			stop();
+  			source.dispose();
+  		},
+  	};
+  }
+  ```
+
+- **Vanilla**: call `createBindingController` (or `bindElement` directly) and return
+  `{ update, destroy }` (the `MountedBinding` type); `controller.state.subscribe` and
+  `getSnapshot` are the state.
+
+  ```ts
+  const editor = createBindingController({
+  	handle: EDITOR_CONTRACT.handle,
+  	mount: mountEditor,
+  	contract: EDITOR_CONTRACT,
+  });
+  editor.mount(host, { onDirtyChange: (dirty) => (saveButton.disabled = !dirty) });
+  const stop = editor.state.subscribe(() => render(editor.state.getSnapshot()));
+  // later: stop(); editor.destroy();
+  ```
 
 `deferredHandle(spec, current, options)` builds the handle every adapter returns: each member
 reads the binding that is mounted at call time, so one handle object serves the whole life of the
@@ -99,4 +241,6 @@ read their value.
 Each product has a parity test that reads its contract and checks every adapter's props, events and
 handle members against it, so an adapter cannot drift from the contract. A change to the kit
 itself is covered by `bindings.test.ts` (policies, handlers, contract mapping, the handle and the
-source loader) and `frameworks.test.ts` (the React, Vue and Solid factories) in this folder.
+source loader), `frameworks.test.ts` (the React, Vue and Solid factories), `state.test.ts` (the
+state store, lifecycle slots, the controller and the Angular helpers) and
+`state-frameworks.test.ts` (each framework's state hook, StrictMode and cleanup) in this folder.

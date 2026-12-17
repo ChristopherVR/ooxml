@@ -7,7 +7,8 @@
  * - `call`: a method; calling it throws.
  * - `async`: a method returning a promise; calling it rejects.
  * - `optional-call`: a method that does nothing (`markClean` before mount is harmless).
- * - `{ fallback }`: a property that reads `fallback` (`dirty` is `false`).
+ * - `{ fallback }`: a property that reads `fallback` (`dirty` is `false`). While mounted it reads
+ *   the binding's live value on every access, so it is safe for state such as `dirty`.
  */
 export type HandleMember =
 	| 'get'
@@ -49,9 +50,16 @@ function descriptor(
 		(current[key] as (...values: unknown[]) => unknown)(...args);
 	if (typeof member === 'object')
 		return {
+			// Read on every access, never cached: `dirty` follows the element. A binding whose own
+			// member throws (a lazy handle torn down underneath) reads the fallback too.
 			get(this: unknown) {
 				const current = target(this);
-				return current ? current[key] : member.fallback;
+				if (!current) return member.fallback;
+				try {
+					return current[key];
+				} catch {
+					return member.fallback;
+				}
 			},
 			enumerable: true,
 			configurable: true,

@@ -3,6 +3,8 @@
 // Every adapter of the product is generated from, or checked against, this one object.
 import type { Equality } from './equality';
 import type { HandleSpec } from './handle';
+import { lifecycleEmitName, lifecycleOptionNames, type LifecycleMap } from './lifecycle';
+import type { StateSpec } from './state';
 
 /** How `bindElement` forwards one prop to the element. */
 export type ForwardPolicy =
@@ -82,6 +84,8 @@ export const readOnlyChange: EventRule<'onReadOnlyChange'> = {
 /**
  * The contract of one product binding. `props` lists every forwarded prop in forwarding order,
  * `events` maps each element event to its handler option, `handle` lists the handle members.
+ * `state` (optional) is the element's reactive snapshot behind each framework's state hook, and
+ * `lifecycle` (optional) maps the standard callbacks (`onLoad`, `onDirtyChange`...) onto events.
  */
 export interface BindingContract<
 	E = never,
@@ -89,10 +93,13 @@ export interface BindingContract<
 	H = unknown,
 	N extends string = string,
 	O extends string = string,
+	S = unknown,
 > {
 	readonly props: { readonly [K in keyof P]-?: PropRule<E, P[K]> };
 	readonly events: { readonly [K in N]: EventRule<O> };
 	readonly handle: HandleSpec<H>;
+	readonly state?: StateSpec<E, S>;
+	readonly lifecycle?: LifecycleMap;
 }
 
 /** What every product's mount function returns: options in, teardown out. */
@@ -106,6 +113,7 @@ export interface AnyContract {
 	readonly props: object;
 	readonly events: Readonly<Record<string, EventRule>>;
 	readonly handle: object;
+	readonly lifecycle?: LifecycleMap;
 }
 
 export function propKeys(contract: Pick<AnyContract, 'props'>): string[] {
@@ -114,9 +122,15 @@ export function propKeys(contract: Pick<AnyContract, 'props'>): string[] {
 export function eventNames(contract: Pick<AnyContract, 'events'>): string[] {
 	return Object.keys(contract.events);
 }
-/** The handler option names (`onDocumentChange`), in event order. */
+/**
+ * The handler option names (`onDocumentChange`), in event order, then the standard lifecycle
+ * slots the contract maps and its events do not already name.
+ */
 export function optionNames(contract: Pick<AnyContract, 'events'>): string[] {
-	return Object.values(contract.events).map((rule) => rule.option);
+	return [
+		...Object.values(contract.events).map((rule) => rule.option),
+		...lifecycleOptionNames(contract),
+	];
 }
 
 /** Svelte callback props are the lower-case option: `onDocumentChange` is `ondocumentchange`. */
@@ -212,7 +226,7 @@ export function angularOutputs<O extends object>(
 				}
 			: (value: unknown) => output(angularOutputName(rule.option))?.emit(value);
 	}
-	for (const option of extra)
-		options[option] = (value: unknown) => output(angularOutputName(option))?.emit(value);
+	for (const option of [...lifecycleOptionNames(contract), ...extra])
+		options[option] = (value: unknown) => output(lifecycleEmitName(option))?.emit(value);
 	return { ...options, ...overrides } as O;
 }

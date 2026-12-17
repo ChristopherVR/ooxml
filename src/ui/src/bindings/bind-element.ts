@@ -1,6 +1,7 @@
 // The element wiring every framework adapter repeats, written once: listen to the contract's events
 // and call the current handler options, and forward changed props by each prop's policy.
 import type { BindingContract, EventRule, PropRule } from './contract';
+import { lifecycleRules, type LifecycleMap } from './lifecycle';
 import { createPropTracker } from './tracker';
 
 /** Stops some (or, without names, all) of the listeners `listenEvents` added. */
@@ -52,13 +53,48 @@ export interface BindElementOptions {
 }
 
 /**
+ * Listens to the standard lifecycle slots the contract maps (`onLoad`, `onDirtyChange`...) and
+ * calls the handler option of the slot's name. Slots the contract's events already deliver under
+ * the same option are skipped, so no callback runs twice.
+ */
+export function listenLifecycle(
+	element: EventTarget,
+	contract: {
+		readonly events: Readonly<Record<string, EventRule>>;
+		readonly lifecycle?: LifecycleMap;
+	},
+	handlers: () => object,
+): Unlisten {
+	const listeners: [string, EventListener][] = [];
+	for (const [slot, rule] of lifecycleRules(contract)) {
+		const listener = (event: Event) => {
+			const custom = event as CustomEvent;
+			const handler = (handlers() as Record<string, unknown>)[slot];
+			if (typeof handler === 'function')
+				(handler as (...args: unknown[]) => void)(...(rule.args?.(custom) ?? [custom.detail]));
+		};
+		listeners.push([rule.event, listener]);
+		element.addEventListener(rule.event, listener);
+	}
+	return (names) => {
+		const only = names ? new Set(names) : undefined;
+		for (let index = listeners.length - 1; index >= 0; index--) {
+			const [name, listener] = listeners[index]!;
+			if (only && !only.has(name)) continue;
+			element.removeEventListener(name, listener);
+			listeners.splice(index, 1);
+		}
+	};
+}
+
+/**
  * Wires `element` to a product contract. `handlers()` returns the current handler options (the
  * latest props), read at event time. Product-specific steps (a document model that must follow
  * collaboration, `src` supersession) stay in the product's mount function around `update`.
  */
 export function bindElement<E extends EventTarget, P extends object>(
 	element: E,
-	contract: Pick<BindingContract<E, P>, 'props' | 'events'>,
+	contract: Pick<BindingContract<E, P>, 'props' | 'events' | 'lifecycle'>,
 	handlers: () => object,
 	options: BindElementOptions = {},
 ): BoundElement<P> {
@@ -66,7 +102,13 @@ export function bindElement<E extends EventTarget, P extends object>(
 	const tracker = createPropTracker<Key>();
 	const rules = Object.entries(contract.props) as [Key, PropRule<E, unknown>][];
 	for (const [key, rule] of rules) if ('initial' in rule) tracker.seed(key, rule.initial);
-	const unlisten = listenEvents(element, contract.events, handlers, options.onEvent);
+	const unlistenEvents = listenEvents(element, contract.events, handlers, options.onEvent);
+	const unlistenLifecycle = listenLifecycle(element, contract, handlers);
+	const unlisten: Unlisten = (names) => {
+		const list = names ? [...names] : undefined;
+		unlistenEvents(list);
+		unlistenLifecycle(list);
+	};
 	return {
 		update(next) {
 			const values = next as Record<string, unknown>;

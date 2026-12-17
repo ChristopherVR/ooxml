@@ -1,6 +1,7 @@
 // `ooxml-ui/bindings`: the framework-neutral kit every product's framework adapters are built on
 // (Word, Excel, Visio, Teams). No framework imports and no DOM work at import time. The React, Vue
-// and Solid component factories are the `/react`, `/vue` and `/solid` subpaths.
+// and Solid component factories (and their state hooks) are the `/react`, `/vue` and `/solid`
+// subpaths; the vanilla, Angular and Svelte helpers are here.
 export {
 	angularOutputName,
 	angularOutputs,
@@ -25,12 +26,45 @@ export {
 export {
 	bindElement,
 	listenEvents,
+	listenLifecycle,
 	syncClassName,
 	type BindElementOptions,
 	type BoundElement,
 	type Unlisten,
 } from './bind-element';
+export { angularSignalOptions, signalInputs } from './angular';
+export {
+	createBindingController,
+	type BindingController,
+	type BindingControllerConfig,
+	type ControllerContract,
+} from './controller';
 export { sameList, shallowEqual, type Equality } from './equality';
+export {
+	LIFECYCLE_SLOTS,
+	lifecycleEmitName,
+	lifecycleOptionNames,
+	lifecycleRules,
+	readyOnMount,
+	type LifecycleMap,
+	type LifecycleRule,
+	type LifecycleSlot,
+} from './lifecycle';
+export {
+	BINDING_STATE,
+	attachState,
+	createElementState,
+	createStateStore,
+	followStore,
+	handleState,
+	readableState,
+	stateOf,
+	type ElementState,
+	type ElementStateStore,
+	type ReadableState,
+	type StateSpec,
+	type StateStore,
+} from './state';
 export {
 	deferredHandle,
 	handleKeys,

@@ -6,14 +6,19 @@ import {
 	useEffect,
 	useImperativeHandle,
 	useRef,
+	useState,
+	useSyncExternalStore,
 	type ForwardRefExoticComponent,
 	type PropsWithoutRef,
 	type RefAttributes,
+	type RefObject,
 } from 'react';
 import type { MountedBinding } from './contract';
-import { deferredHandle, type DeferredHandleOptions, type HandleSpec } from './handle';
+import { createBindingController, type ControllerContract } from './controller';
+import type { DeferredHandleOptions, HandleSpec } from './handle';
+import { handleState } from './state';
 
-export interface ReactBindingConfig<Props, O, B, H> {
+export interface ReactBindingConfig<Props, O, B, H, E = unknown, S = unknown> {
 	displayName: string;
 	/** The members the component's `ref` exposes. */
 	handle: HandleSpec<H>;
@@ -24,6 +29,10 @@ export interface ReactBindingConfig<Props, O, B, H> {
 	options?: (props: Props) => O;
 	/** Attributes of the host `<div>`; default `{ className: props.className }`. */
 	host?: (props: Props) => Record<string, unknown>;
+	/** The contract's `state` (for `useBindingState`) and `lifecycle` (`onReady: 'mount'`). */
+	contract?: ControllerContract<E, S>;
+	/** The element the state follows; default the binding's `element` member. */
+	element?: (binding: B) => E;
 }
 
 const defaultHost = (props: object) => ({
@@ -33,44 +42,57 @@ const defaultHost = (props: object) => ({
 /**
  * A `forwardRef` component that mounts once, forwards every render's props through
  * `binding.update` (the binding itself skips unchanged values) and exposes a handle that throws a
- * clear error before mount.
+ * clear error before mount. The handle also carries the state store `useBindingState` reads.
  */
 export function createReactBinding<
 	Props extends object,
 	H,
 	O = Props,
 	B extends MountedBinding<O> = MountedBinding<O>,
+	E = unknown,
+	S = unknown,
 >(
-	config: ReactBindingConfig<Props, O, B, H>,
+	config: ReactBindingConfig<Props, O, B, H, E, S>,
 ): ForwardRefExoticComponent<PropsWithoutRef<Props> & RefAttributes<H>> {
 	const toOptions = config.options ?? ((props: Props) => props as unknown as O);
 	const hostProps = config.host ?? defaultHost;
 	const component = forwardRef<H, Props>(function Binding(props, ref) {
 		const host = useRef<HTMLDivElement>(null);
-		const binding = useRef<B | null>(null);
+		const latest = useRef(props);
+		latest.current = props;
+		// Created once per instance and free of side effects, so StrictMode's double render and
+		// double mount (mount, destroy, mount) reuse one handle and one state store.
+		const [controller] = useState(() =>
+			createBindingController<O, H, B, E, S>({
+				handle: config.handle,
+				mount: config.mount,
+				...(config.handleOptions ? { handleOptions: config.handleOptions } : {}),
+				...(config.contract ? { contract: config.contract } : {}),
+				...(config.element ? { element: config.element } : {}),
+			}),
+		);
 		useEffect(() => {
-			const mounted = config.mount(host.current!, toOptions(props as Props));
-			binding.current = mounted;
-			return () => {
-				binding.current = null;
-				mounted.destroy();
-			};
+			controller.mount(host.current!, toOptions(latest.current as Props));
+			return () => controller.destroy();
 		}, []);
 		useEffect(() => {
-			binding.current?.update(toOptions(props as Props));
+			controller.update(toOptions(props as Props));
 		}, [props]);
-		useImperativeHandle(
-			ref,
-			() =>
-				deferredHandle(
-					config.handle,
-					() => binding.current as unknown as H | null,
-					config.handleOptions,
-				),
-			[],
-		);
+		useImperativeHandle(ref, () => controller.handle, []);
 		return createElement('div', { ref: host, ...hostProps(props as Props) });
 	});
 	component.displayName = config.displayName;
 	return component;
+}
+
+/**
+ * The element's state snapshot through a component's ref (`useSyncExternalStore`): `null` before
+ * mount and after unmount, the same object while nothing changed. Products re-export it typed:
+ * `export const useWordState = (ref) => useBindingState<WordState>(ref)`.
+ */
+export function useBindingState<S>(ref: RefObject<unknown>): S | null {
+	// The ref fills during commit, after this render; a fresh store each render resubscribes
+	// to whatever handle the ref holds now (mount, replacement, unmount).
+	const store = handleState<S>(() => ref.current);
+	return useSyncExternalStore(store.subscribe, store.getSnapshot, () => null);
 }
