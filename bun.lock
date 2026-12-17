@@ -1331,7 +1331,10 @@
         "ooxml-ui": "*",
       },
       "devDependencies": {
+        "@angular/common": "^22.3.3",
+        "@angular/compiler": "^22.3.3",
         "@angular/core": "^22.3.3",
+        "@angular/platform-browser": "^22.3.3",
       },
       "peerDependencies": {
         "@angular/core": ">=17.3",

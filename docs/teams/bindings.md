@@ -47,6 +47,11 @@ Handlers are read when the event fires, so the latest one always runs without re
 `onReady` and `onError` are also the contract's standard lifecycle callbacks (the same names every
 OOXML binding uses); each is delivered once per event.
 
+The argument of `onReady` differs between products. Here it is the `teams-ready` detail,
+`{ user: { id, name } }`, and it comes again after every client restart. Word and Visio pass the
+binding's handle once per mount, and Excel passes the editor element. To reach the Teams handle,
+use the `ref` (or the Angular component itself) rather than the `onReady` argument.
+
 ## The handle
 
 Every binding exposes the same imperative handle, `TeamsHandle`. It reads whichever element is

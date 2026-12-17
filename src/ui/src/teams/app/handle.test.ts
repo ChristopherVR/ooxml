@@ -1,14 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStateStore, deferredHandle, handleKeys, optionNames } from '../../bindings/index';
+import { mountTeamsElement, TEAMS_CONTRACT } from './bind';
 import {
-	mountTeamsElement,
-	TEAMS_CONTRACT,
 	TEAMS_HANDLE,
 	TEAMS_HANDLE_OPTIONS,
 	teamsStateSource,
 	teamsStateStore,
 	type TeamsHandle,
-} from './bind';
+} from './handle';
 import { createTeamsBlocks } from './blocks';
 import { lifecycleListener } from './lifecycle';
 import type { TeamsClient, TeamsState } from 'ooxml-core/teams';

@@ -1,6 +1,7 @@
 import {
 	createElement,
 	useEffect,
+	useMemo,
 	useRef,
 	useState,
 	useSyncExternalStore,
@@ -105,12 +106,21 @@ export type TeamsStateInput = TeamsStateSource | RefObject<TeamsHandle | null> |
  * before mount and after unmount).
  */
 export function useTeamsState(input: TeamsStateInput): TeamsState | null {
-	const store =
-		input && 'current' in input
-			? handleState<TeamsState | null>(() => input.current)
-			: teamsStateStore(input);
+	// One store per input: a new store each render would resubscribe on every render.
+	const store = useMemo(() => stateStoreOf(input), [input]);
 	return useSyncExternalStore(store.subscribe, store.getSnapshot, () => null) ?? null;
 }
+
+const stateStoreOf = (input: TeamsStateInput) =>
+	input && 'current' in input
+		? handleState<TeamsState | null>(() => input.current)
+		: teamsStateStore(input);
+
+/** The client or handle behind a blocks input, resolved at call time (never during render). */
+const resolveSource = (input: TeamsBlocksInput): TeamsBlockSource | null =>
+	!input ? null : 'current' in input ? input.current : input;
+const clientOfSource = (source: TeamsBlockSource | null): TeamsClient | null =>
+	!source ? null : 'element' in source ? source.client : source;
 
 /** `useTeamsClient` and `useTeamsState` in one call: `const { client, state } = useTeams(options)`. */
 export function useTeams(options: TeamsClientOptions | null): {
@@ -143,18 +153,26 @@ export function useTeamsBuildingBlocks(
 	state: TeamsState | null;
 } {
 	const [blocks] = useState(() => createTeamsBlocks(null, options));
-	const source = !input ? null : 'current' in input ? input.current : input;
 	useEffect(() => {
-		blocks.setSource(!input ? null : 'current' in input ? input.current : input);
+		// Effects run after the children's refs are set, so a sibling `<Teams>` ref resolves here;
+		// its handle lives as long as the component, so the ref object is the only dependency.
+		blocks.setSource(resolveSource(input));
 		// StrictMode and unmount: stop following; the hosts leave through their ref callbacks.
 		return () => blocks.setSource(null);
-	}, [blocks, input, source]);
+	}, [blocks, input]);
 	const { locale, onOpenFile, onCreateChannel, onCallPanel, onDeleteMessage } = options;
 	useEffect(() => {
 		blocks.update({ locale, onOpenFile, onCreateChannel, onCallPanel, onDeleteMessage });
 	}, [blocks, locale, onOpenFile, onCreateChannel, onCallPanel, onDeleteMessage]);
 	const state = useTeamsState(input);
-	const client = !source ? null : 'element' in source ? source.client : source;
+	// The client is read like the state, from the store: a ref resolves once subscribed (after
+	// mount), and a handle's client follows its restarts.
+	const store = useMemo(() => stateStoreOf(input), [input]);
+	const client = useSyncExternalStore(
+		store.subscribe,
+		() => clientOfSource(resolveSource(input)),
+		() => null,
+	);
 	return { blocks, ref: blocks.ref, client, state };
 }
 

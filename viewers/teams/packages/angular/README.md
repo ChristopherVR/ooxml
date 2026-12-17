@@ -152,8 +152,9 @@ readonly teams = viewChild.required(TeamsWorkspaceComponent);
 // template: {{ teams().state()?.channels?.length }}, (click)="teams().startCall()"
 ```
 
-`TeamsService.follow(component)` makes a service's `state` and `client` signals follow a mounted
-workspace instead of a client of its own.
+`TeamsService.follow(component)` makes a service's read-only `state` and `client` signals follow
+the workspace instead of a client of its own. It may be called before the component mounts, and it
+keeps following across remounts.
 
 ## Building blocks
 

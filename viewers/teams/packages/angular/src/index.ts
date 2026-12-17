@@ -2,20 +2,25 @@ import {
 	CUSTOM_ELEMENTS_SCHEMA,
 	Component,
 	ElementRef,
+	Input,
+	Output,
 	ViewChild,
+	effect,
 	input,
 	output,
 	signal,
+	untracked,
 	type AfterViewInit,
-	type OnChanges,
 	type OnDestroy,
 } from '@angular/core';
 import type { TeamsServerConfig } from 'ooxml-core/teams';
 import {
 	angularSignalOptions,
+	attachState,
 	createBindingController,
 	followStore,
 	installHandle,
+	signalInputDecorator,
 } from 'ooxml-ui/bindings';
 import {
 	TEAMS_CONTRACT,
@@ -52,12 +57,18 @@ export type {
 } from 'teams-viewer';
 
 /**
+ * The metadata Angular's compiler adds for a signal `input()`. This package is built by Vite, not
+ * ngtsc, so without the decorator Angular's runtime would not see the field as an input at all.
+ */
+const SignalInput = signalInputDecorator(Input);
+
+/**
  * `<teams-workspace workspaceId="acme" userName="Ada" [config]="cfg" (openFile)="..." />`, with
  * signal inputs and outputs (the template API is the same as with `@Input`/`@Output`). The
  * component is the `TeamsHandle` (`viewChild(TeamsWorkspaceComponent)`: `client`, `getState`,
  * `subscribe`, `selectChannel`, `send`, `startCall`, `connect`, `disconnect`, `focus`, `element`;
- * `handle` is the same as one object), and `state` is a signal that follows the workspace on
- * screen, across the clients it starts.
+ * `handle` is the same as one object), and `state` is a read-only signal that follows the
+ * workspace on screen, across the clients it starts.
  */
 @Component({
 	selector: 'teams-workspace',
@@ -67,34 +78,38 @@ export type {
 	styles: [':host { display: block; height: 100%; }'],
 })
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- members come from installHandle.
-export class TeamsWorkspaceComponent implements AfterViewInit, OnChanges, OnDestroy {
-	readonly workspaceId = input<string>();
-	readonly userName = input<string>();
-	readonly userId = input<string>();
+export class TeamsWorkspaceComponent implements AfterViewInit, OnDestroy {
+	@SignalInput() readonly workspaceId = input<string>();
+	@SignalInput() readonly userName = input<string>();
+	@SignalInput() readonly userId = input<string>();
 	/** Display language: de, es, fr, zh-CN or en (the default). */
-	readonly locale = input<string>();
-	readonly config = input<TeamsServerConfig | null>();
-	readonly uploadFile = input<FileUploader>();
-	readonly openers = input<FileOpeners>();
-	readonly embeds = input<FileEmbeds>();
+	@SignalInput() readonly locale = input<string>();
+	@SignalInput() readonly config = input<TeamsServerConfig | null>();
+	@SignalInput() readonly uploadFile = input<FileUploader>();
+	@SignalInput() readonly openers = input<FileOpeners>();
+	@SignalInput() readonly embeds = input<FileEmbeds>();
 	/** Classes for the inner <teams-app> (a plain `class` attribute styles the host element). */
-	readonly className = input<string>();
-	readonly ready = output<{ user: { id: string; name: string } }>();
+	@SignalInput() readonly className = input<string>();
+	/** The workspace is ready: the `teams-ready` detail, `{ user }` (not the handle). */
+	@Output() readonly ready = output<{ user: { id: string; name: string } }>();
 	/**
 	 * Angular outputs carry one value, so this emits `{ detail, event }` where the other bindings
 	 * call `onOpenFile(detail, event)`. Call `event.preventDefault()` to take over opening a file.
 	 */
-	readonly openFile = output<{ detail: OpenFileDetail; event: CustomEvent<OpenFileDetail> }>();
-	readonly configChange = output<{ config: TeamsServerConfig }>();
+	@Output() readonly openFile = output<{
+		detail: OpenFileDetail;
+		event: CustomEvent<OpenFileDetail>;
+	}>();
+	@Output() readonly configChange = output<{ config: TeamsServerConfig }>();
 	/** A client started or stopped: `{ client }`. */
-	readonly clientChange = output<TeamsClientChangeDetail>();
+	@Output() readonly clientChange = output<TeamsClientChangeDetail>();
 	/** The connection status changed: `{ status, mode }`. */
-	readonly statusChange = output<TeamsStatusDetail>();
+	@Output() readonly statusChange = output<TeamsStatusDetail>();
 	/** A client could not start, or its connection failed: `{ kind, error }`. */
-	readonly error = output<TeamsErrorDetail>();
-	readonly signedIn = output<TeamsSessionDetail>();
-	readonly signedOut = output<TeamsSessionDetail>();
-	readonly sessionEnded = output<TeamsSessionDetail>();
+	@Output() readonly error = output<TeamsErrorDetail>();
+	@Output() readonly signedIn = output<TeamsSessionDetail>();
+	@Output() readonly signedOut = output<TeamsSessionDetail>();
+	@Output() readonly sessionEnded = output<TeamsSessionDetail>();
 	@ViewChild('host', { static: true }) host!: ElementRef<HTMLDivElement>;
 
 	/** @internal Mount, update and teardown, with the handle and the shared state store. */
@@ -112,12 +127,23 @@ export class TeamsWorkspaceComponent implements AfterViewInit, OnChanges, OnDest
 	});
 	/** The handle as one object (the component itself has the same members). */
 	readonly handle: TeamsHandle = this.controller.handle;
+	private readonly workspaceState = signal<TeamsState | null>(null);
 	/** The workspace state on screen (`null` before mount and while no client runs). */
-	readonly state = signal<TeamsState | null>(null);
+	readonly state = this.workspaceState.asReadonly();
 	private readonly stopState = followStore(this.controller.state, (value) =>
-		this.state.set(value ?? null),
+		this.workspaceState.set(value ?? null),
 	);
 
+	constructor() {
+		// The component is the handle, so it carries the same store: `TeamsService.follow(this)` and
+		// `teamsStateStore(this)` keep following it across remounts.
+		attachState(this, this.controller.state);
+		// Inputs are signals: one effect forwards every change once the view has mounted.
+		effect(() => {
+			const options = this.options();
+			untracked(() => this.controller.update(options));
+		});
+	}
 	private options(): TeamsElementProps {
 		const options: TeamsElementProps = angularSignalOptions<TeamsElementProps>(
 			TEAMS_CONTRACT,
@@ -129,14 +155,15 @@ export class TeamsWorkspaceComponent implements AfterViewInit, OnChanges, OnDest
 		return className ? { ...options, className } : options;
 	}
 	ngAfterViewInit(): void {
-		this.controller.mount(this.host.nativeElement, this.options());
-	}
-	ngOnChanges(): void {
-		this.controller.update(this.options());
+		this.controller.mount(
+			this.host.nativeElement,
+			untracked(() => this.options()),
+		);
 	}
 	ngOnDestroy(): void {
-		this.stopState();
 		this.controller.destroy();
+		this.stopState();
+		this.workspaceState.set(null);
 	}
 }
 

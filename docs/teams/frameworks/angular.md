@@ -93,7 +93,7 @@ Members: `element`, `client`, `getState()`, `subscribe(listener)`, `connect()`, 
 `previewContent(detail)` and `focus()`. Before `ngAfterViewInit`, `client` is `null` and the calls
 that need the element throw `Teams is not mounted`.
 
-`state` is an Angular signal with the workspace on screen, mirrored from the binding's shared
+`state` is a read-only Angular signal with the workspace on screen, mirrored from the binding's shared
 state store: it follows every client the element starts and is `null` before mount, while no
 client runs and after destroy. Use it in `computed()` and `effect()` like any signal.
 
@@ -111,9 +111,10 @@ export class Panel {
 // template: teams.state()?.channels, teams.client()?.send({ text: 'hi' })
 ```
 
-`client` and `state` are signals. `connect(options)` creates and owns a client; `follow(source)`
-follows a client or a `<teams-workspace>` it does not own instead (its state and client follow the
-workspace on screen). `disconnect()` (also called on destroy) releases the client it owns or stops
+`client` and `state` are read-only signals. `connect(options)` creates and owns a client;
+`follow(source)` follows a client or a `<teams-workspace>` it does not own instead (its state and
+client follow the workspace on screen, through the store the component carries, so it can be
+called before the component has mounted and keeps following when it remounts). `disconnect()` (also called on destroy) releases the client it owns or stops
 following.
 
 ## Building blocks

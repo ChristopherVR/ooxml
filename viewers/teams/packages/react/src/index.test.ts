@@ -1,4 +1,5 @@
-import { act, createElement, createRef, useRef, type RefObject } from 'react';
+import { act, createElement, createRef, useRef, useState, type RefObject } from 'react';
+import { defineTeamsApp, type TeamsApp, type TeamsStateSource } from 'teams-viewer';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -89,5 +90,55 @@ describe('React <Teams>', () => {
 			await handle!.current!.element.updateComplete;
 		});
 		expect(seen).toBeNull();
+	});
+
+	it('useTeamsState keeps one subscription across re-renders', () => {
+		const unsubscribe = vi.fn();
+		const source: TeamsStateSource = {
+			getState: () => null,
+			subscribe: vi.fn(() => unsubscribe),
+		};
+		let rerender: (() => void) | undefined;
+		function App() {
+			const [count, setCount] = useState(0);
+			rerender = () => setCount((n) => n + 1);
+			useTeamsState(source);
+			return createElement('span', null, String(count));
+		}
+		render(createElement(App));
+		act(() => rerender!());
+		act(() => rerender!());
+		expect(source.subscribe).toHaveBeenCalledOnce();
+		expect(unsubscribe).not.toHaveBeenCalled();
+	});
+
+	it('useTeamsBuildingBlocks(ref) follows the handle once and returns its client', async () => {
+		defineTeamsApp();
+		const proto = customElements.get('teams-app')!.prototype as TeamsApp;
+		const subscribeState = vi.spyOn(proto, 'subscribeState');
+		let client: unknown = 'unset';
+		let handle: RefObject<TeamsHandle | null> | undefined;
+		function App() {
+			const ref = useRef<TeamsHandle>(null);
+			handle = ref;
+			client = useTeamsBuildingBlocks(ref).client;
+			return createElement(Teams, {
+				ref,
+				workspaceId: 'react-blocks',
+				userName: 'Lin',
+				config: LOCAL,
+			});
+		}
+		render(createElement(App));
+		await act(async () => {
+			await handle!.current!.element.updateComplete;
+			await tick(40);
+		});
+		expect(client).not.toBeNull();
+		expect(client).toBe(handle!.current!.client);
+		// One subscription for the binding's state store and one for the blocks: the blocks must
+		// not stop and follow the handle again when the ref resolves on a later render.
+		expect(subscribeState).toHaveBeenCalledTimes(2);
+		subscribeState.mockRestore();
 	});
 });

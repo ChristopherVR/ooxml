@@ -1,6 +1,8 @@
 import { Injectable, type OnDestroy, signal } from '@angular/core';
+import { followStore } from 'ooxml-ui/bindings';
 import {
 	createTeams,
+	teamsStateStore,
 	type TeamsClient,
 	type TeamsClientOptions,
 	type TeamsState,
@@ -16,34 +18,41 @@ import {
  */
 @Injectable()
 export class TeamsService implements OnDestroy {
-	readonly client = signal<TeamsClient | null>(null);
-	readonly state = signal<TeamsState | null>(null);
+	private readonly currentClient = signal<TeamsClient | null>(null);
+	private readonly currentState = signal<TeamsState | null>(null);
+	/** The client this service runs or follows (read-only; `connect`/`follow` change it). */
+	readonly client = this.currentClient.asReadonly();
+	/** The state of that client or workspace (read-only). */
+	readonly state = this.currentState.asReadonly();
 	private off: (() => void) | null = null;
 	private owned = true;
 
 	connect(options: TeamsClientOptions): TeamsClient {
 		this.disconnect();
 		const created = createTeams(options);
-		this.client.set(created);
-		this.state.set(created.getState());
-		this.off = created.subscribe(() => this.state.set(created.getState()));
+		this.currentClient.set(created);
+		this.currentState.set(created.getState());
+		this.off = created.subscribe(() => this.currentState.set(created.getState()));
 		return created;
 	}
 
 	/**
-	 * Follow a source this service does not own instead: a mounted `<teams-workspace>` (the
-	 * component is its handle) or a client created elsewhere. `state()` then follows the workspace
-	 * on screen, across its client restarts; `disconnect()` stops following without destroying it.
+	 * Follow a source this service does not own instead: a `<teams-workspace>` (the component is
+	 * its handle) or a client created elsewhere. `state()` then follows the workspace on screen,
+	 * across its client restarts and remounts, through the store the handle carries (so it may be
+	 * called before the component has mounted); `disconnect()` stops following without destroying it.
 	 */
 	follow(source: TeamsStateSource & { readonly client?: TeamsClient | null }): void {
 		this.disconnect();
-		const read = (): void => {
-			this.state.set(source.getState() ?? null);
-			this.client.set('client' in source ? (source.client ?? null) : (source as TeamsClient));
-		};
+		const store = teamsStateStore(source);
+		// A handle's `client` is `null` before mount and follows restarts; a client is itself.
+		const clientOf = (): TeamsClient | null =>
+			'client' in source ? (source.client ?? null) : (source as TeamsClient);
 		this.owned = false;
-		this.off = source.subscribe(read);
-		read();
+		this.off = followStore(store, (snapshot) => {
+			this.currentState.set(snapshot ?? null);
+			this.currentClient.set(clientOf());
+		});
 	}
 
 	disconnect(): void {
@@ -51,8 +60,8 @@ export class TeamsService implements OnDestroy {
 		this.off = null;
 		if (this.owned) this.client()?.destroy();
 		this.owned = true;
-		this.client.set(null);
-		this.state.set(null);
+		this.currentClient.set(null);
+		this.currentState.set(null);
 	}
 
 	ngOnDestroy(): void {
