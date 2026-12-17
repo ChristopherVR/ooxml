@@ -1,10 +1,12 @@
 import type { CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
 /**
  * The public methods of `<xlsx-editor>` (load, newWorkbook, save, saveBytes, download, markClean,
- * select, getSelection, setActiveSheet, collaboration, share, undo, redo, focusGrid). The properties and lifecycle are
+ * select, getSelection, setActiveSheet, collaboration, share, undo, redo, canUndo, canRedo, zoom,
+ * mode, focusGrid). The properties and lifecycle are
  * in component.ts; the state is the EditorCore.
  */
 import { FileRecovery } from '../files/file-recovery';
+import { setZoom } from './commands/view';
 import { requiresConversionCopy } from './file-commands';
 import { EditorCore } from './editor-core';
 import {
@@ -296,6 +298,28 @@ export class XlsxEditorApi extends HTMLElementBase {
 
 	redo(): void {
 		void this.core.commands.run('edit.redo');
+	}
+
+	/** Whether `undo()` would undo something now (false while read-only, loading or with no history). */
+	canUndo(): boolean {
+		return this.core.commands.isEnabled('edit.undo');
+	}
+
+	canRedo(): boolean {
+		return this.core.commands.isEnabled('edit.redo');
+	}
+
+	/**
+	 * The zoom of the shown sheet in percent (100 when no workbook is open). Setting it clamps to 10
+	 * to 400, as View > Zoom does, and is saved with the sheet; it is not an undo step. Each change
+	 * fires `zoom-change`.
+	 */
+	get zoom(): number {
+		return this.core.zoom;
+	}
+	set zoom(percent: number) {
+		if (!Number.isFinite(percent) || !this.core.workbook) return;
+		setZoom(this.core.ctx, percent);
 	}
 
 	focusGrid(): void {

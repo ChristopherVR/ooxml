@@ -1,12 +1,16 @@
 <script lang="ts">
   import type { CloudOpenedFile } from 'ooxml-core/embedding';
+  import type { XlsxEditorMode } from 'xlsx-web-component';
   import { deferredHandle, mountEditor, svelteEditorOptions, type EditorBinding, type EditorEventHandlers, type EditorOptions, type EditorProps, type EditorHandle } from './index';
   type Props = EditorProps & {
     onworkbookchange?: EditorEventHandlers['workbook-change'];
+    onload?: EditorEventHandlers['workbook-load'];
     onworkbookerror?: EditorEventHandlers['workbook-error'];
     onselectionchange?: EditorEventHandlers['selection-change'];
     ondirtychange?: EditorEventHandlers['dirty-change'];
     onreadonlychange?: EditorEventHandlers['readonly-change'];
+    onmodechange?: EditorEventHandlers['mode-change'];
+    onzoomchange?: EditorEventHandlers['zoom-change'];
     onfilecommand?: EditorEventHandlers['file-command'];
     onworkbookwarning?: EditorEventHandlers['workbook-warning'];
     onribbonaction?: EditorEventHandlers['ribbon-action'];
@@ -19,7 +23,7 @@
     class?: string;
     style?: string;
   };
-  let { workbook, bytes, src, fileName, readOnly = false, locale = 'en', theme = 'auto', authorName = 'Author', validateReplace = false, showToolbar = true, showFormulaBar = true, hiddenActions = [], ribbonAddIns, themeColors, collaboration, customization, storage, fileProviders, imageProvider, googleFonts, fonts, limits, onworkbookchange, onworkbookerror, onselectionchange, ondirtychange, onreadonlychange, onfilecommand, onworkbookwarning, onribbonaction, onribboncustomize, onsheetchange, onribbonaddin, oncollaborationchange, onready, class: className, style }: Props = $props();
+  let { workbook, bytes, src, fileName, readOnly = false, locale = 'en', theme = 'auto', authorName = 'Author', validateReplace = false, showToolbar = true, showFormulaBar = true, hiddenActions = [], ribbonAddIns, themeColors, collaboration, customization, storage, fileProviders, imageProvider, googleFonts, fonts, limits, onworkbookchange, onload, onworkbookerror, onselectionchange, ondirtychange, onreadonlychange, onmodechange, onzoomchange, onfilecommand, onworkbookwarning, onribbonaction, onribboncustomize, onsheetchange, onribbonaddin, oncollaborationchange, onready, class: className, style }: Props = $props();
   let binding: EditorBinding | undefined;
   const handle = deferredHandle(() => binding);
   // Live `element` and `dirty`, the same handle vocabulary as the other frameworks (`EDITOR_HANDLE_KEYS`).
@@ -45,11 +49,20 @@
   export function select(ref: string) { handle.select(ref); }
   export function getSelection() { return handle.getSelection(); }
   export function setActiveSheet(index: number) { handle.setActiveSheet(index); }
+  export function getActiveSheet() { return handle.getActiveSheet(); }
   export function share() { handle.share(); }
+  export function undo() { handle.undo(); }
+  export function redo() { handle.redo(); }
+  export function canUndo() { return handle.canUndo(); }
+  export function canRedo() { return handle.canRedo(); }
+  export function getZoom() { return handle.getZoom(); }
+  export function setZoom(percent: number) { handle.setZoom(percent); }
+  export function getMode() { return handle.getMode(); }
+  export function setMode(mode: XlsxEditorMode) { handle.setMode(mode); }
   /** @deprecated Read the dirty property instead. */
   export function isDirty() { return handle.dirty; }
   /** @deprecated Read the element property instead. */
   export function getElement() { return binding?.element; }
   export { element, dirty };
 </script>
-<div class={className} {style} use:attach={{ workbook, bytes, src, fileName, readOnly, locale, theme, authorName, validateReplace, showToolbar, showFormulaBar, hiddenActions, ribbonAddIns, themeColors, collaboration, customization, storage, fileProviders, imageProvider, googleFonts, fonts, limits, onworkbookchange, onworkbookerror, onselectionchange, ondirtychange, onreadonlychange, onfilecommand, onworkbookwarning, onribbonaction, onribboncustomize, onsheetchange, onribbonaddin, oncollaborationchange, onready }}></div>
+<div class={className} {style} use:attach={{ workbook, bytes, src, fileName, readOnly, locale, theme, authorName, validateReplace, showToolbar, showFormulaBar, hiddenActions, ribbonAddIns, themeColors, collaboration, customization, storage, fileProviders, imageProvider, googleFonts, fonts, limits, onworkbookchange, onload, onworkbookerror, onselectionchange, ondirtychange, onreadonlychange, onmodechange, onzoomchange, onfilecommand, onworkbookwarning, onribbonaction, onribboncustomize, onsheetchange, onribbonaddin, oncollaborationchange, onready }}></div>

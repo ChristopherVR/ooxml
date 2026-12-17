@@ -5,6 +5,7 @@ import {
 	emptyBuildingBlockState,
 	toolbarModel,
 	selectReference,
+	reflectReason,
 	type BuildingBlockOptions,
 	type SpreadsheetToolbarProps,
 } from '../../bindings/src/building-blocks';
@@ -29,6 +30,8 @@ export function createViewerBuildingBlocks(options: () => BuildingBlockOptions =
 		selection: () => state().selection,
 		collaboration: () => state().collaboration,
 		editError: () => state().editError,
+		/** Which actions can run now, with a reason code for each that cannot. */
+		availability: () => state().availability,
 	};
 }
 export function SpreadsheetCanvas(props: {
@@ -91,6 +94,7 @@ export function Toolbar(props: { toolbarProps: SpreadsheetToolbarProps }) {
 			if (item.kind === 'select' && control instanceof HTMLSelectElement) {
 				control.setAttribute('aria-label', item.label);
 				control.disabled = item.disabled;
+				reflectReason(control, item.reason);
 				control.replaceChildren(
 					...item.options.map((o) => {
 						const option = document.createElement('option');
@@ -102,6 +106,7 @@ export function Toolbar(props: { toolbarProps: SpreadsheetToolbarProps }) {
 				control.value = item.value;
 			} else if (item.kind === 'button' && control instanceof HTMLButtonElement) {
 				control.disabled = item.disabled;
+				reflectReason(control, item.reason);
 				control.textContent = item.label;
 				control.setAttribute(
 					'aria-pressed',
@@ -202,3 +207,6 @@ export function SheetTabs(props: { toolbarProps: SpreadsheetToolbarProps }) {
 	});
 	return host;
 }
+
+/** Runs an action and reports `{ ok }` or `{ ok: false, code }` with the reason it did not run. */
+export { runBlockAction } from '../../bindings/src/building-blocks';

@@ -12,7 +12,7 @@ import {
 } from './building-blocks-dom';
 
 export type { BuildingBlockOptions, BuildingBlockState } from '../../bindings/src/building-blocks';
-export { toolbarModel, selectReference } from '../../bindings/src/building-blocks';
+export { toolbarModel, selectReference, runBlockAction } from '../../bindings/src/building-blocks';
 
 /**
  * The framework-free building blocks: one workbook engine and a set of optional control mounts,

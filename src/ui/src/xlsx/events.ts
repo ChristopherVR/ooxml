@@ -20,6 +20,17 @@ export interface SelectionChangeDetail {
 	active: string;
 }
 
+/** `edit` while the workbook can be edited, `view` while it is read-only (Excel's Editing / Viewing). */
+export type XlsxEditorMode = 'edit' | 'view';
+
+/** The detail of `workbook-load`. */
+export interface WorkbookLoadDetail {
+	workbook: Workbook;
+	/** The name the workbook was opened under. */
+	fileName: string;
+	sheetCount: number;
+}
+
 /** A cell edit that data validation (or the host's commit) refused. */
 export interface ValidationErrorDetail {
 	/** The message shown to the user (the rule's own text, or a generic one). */
@@ -34,6 +45,11 @@ export interface ValidationErrorDetail {
 export interface XlsxEditorEventMap {
 	/** The workbook was loaded, created or edited. */
 	'workbook-change': { workbook: Workbook };
+	/**
+	 * A file finished opening without an error (`load()`, `src`, `bytes`, `openCloudFile()` or File >
+	 * Open). Not fired for `newWorkbook()` or an assigned `workbook` model.
+	 */
+	'workbook-load': WorkbookLoadDetail;
 	/** Loading, saving, printing or a command failed. */
 	'workbook-error': { error: Error; message: string };
 	/** Non-fatal notes from the loader (unsupported features, compatibility). */
@@ -45,6 +61,13 @@ export interface XlsxEditorEventMap {
 	 * `readOnly`, so a role lock is not written into the host's setting.
 	 */
 	'readonly-change': { readOnly: boolean; locked: boolean; hostReadOnly: boolean };
+	/**
+	 * The effective mode flipped between `edit` and `view` (the Editing / Viewing switch, `readOnly`,
+	 * a `viewer` role or `capabilities.edit`). `locked` says a collaboration `viewer` role holds it.
+	 */
+	'mode-change': { mode: XlsxEditorMode; locked: boolean };
+	/** The zoom of the shown sheet changed, in percent (10 to 400); switching sheets can change it. */
+	'zoom-change': { zoom: number; sheet: number };
 	/** A command ran from the ribbon, a menu, Tell me or a shortcut. */
 	'ribbon-action': { id: string };
 	/** The user changed which ribbon commands are shown (File > Options > Customize Ribbon). */
@@ -68,9 +91,12 @@ export type XlsxEditorEventDetail<K extends XlsxEditorEventName> = XlsxEditorEve
 /** Runtime list of every event name; the `satisfies` check keeps it a subset of the map. */
 export const XLSX_EDITOR_EVENTS = [
 	'workbook-change',
+	'workbook-load',
 	'workbook-error',
 	'workbook-warning',
 	'readonly-change',
+	'mode-change',
+	'zoom-change',
 	'ribbon-action',
 	'ribbon-customize',
 	'file-command',

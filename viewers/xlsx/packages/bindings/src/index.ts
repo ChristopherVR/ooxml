@@ -77,7 +77,20 @@ export function mountEditor(
 		select: (ref) => element.select(ref),
 		getSelection: () => element.getSelection(),
 		setActiveSheet: (index) => element.setActiveSheet(index),
+		getActiveSheet: () => element.activeSheet,
 		share: () => element.share(),
+		undo: () => element.undo(),
+		redo: () => element.redo(),
+		canUndo: () => element.canUndo(),
+		canRedo: () => element.canRedo(),
+		getZoom: () => element.zoom,
+		setZoom: (percent) => {
+			element.zoom = percent;
+		},
+		getMode: () => element.mode,
+		setMode: (mode) => {
+			element.mode = mode;
+		},
 		get dirty() {
 			return element.dirty;
 		},

@@ -21,7 +21,7 @@ import { buildShell, type Shell } from './editor-shell';
 import { XlsxEditorApi } from './element-api';
 import { buildSurface } from './surface-shell';
 import type { CloudFileProvider } from 'ooxml-core/embedding';
-import type { XlsxEditorEventMap } from './events';
+import type { XlsxEditorEventMap, XlsxEditorMode } from './events';
 import type { XlsxCollaborationOptions } from './collaboration-types';
 import type { EditorLocale, EditorLocaleInput, ExcelCustomization } from 'ooxml-core/xlsx/ui';
 import {
@@ -157,6 +157,18 @@ export class XlsxEditorElement extends XlsxEditorApi {
 	set readOnly(value: boolean) {
 		this.core.setReadOnly(Boolean(value));
 		reflectAttribute(this, 'read-only', this.core.hostReadOnly);
+	}
+
+	/**
+	 * `edit` or `view`, Excel's Editing / Viewing switch. Setting it sets the host's `readOnly`
+	 * switch, so `view` always applies and `edit` stays `view` while a `viewer` role, a read-only
+	 * file or `capabilities.edit` holds the workbook. Each effective change fires `mode-change`.
+	 */
+	get mode(): XlsxEditorMode {
+		return this.readOnly ? 'view' : 'edit';
+	}
+	set mode(mode: XlsxEditorMode) {
+		this.readOnly = mode === 'view';
 	}
 
 	/**

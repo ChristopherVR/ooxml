@@ -1,0 +1,19 @@
+---
+title: Excel editor lifecycle in every framework
+product: excel
+date: 2026-12-17
+---
+
+The Excel editor now tells a host when a file has finished opening (`onLoad`, with the workbook,
+its name and sheet count), when Editing / Viewing changes (`onModeChange`) and when the zoom
+changes (`onZoomChange`), in React, Vue, Angular, Svelte, Solid, plain JavaScript and on the
+`<xlsx-editor>` element itself. The handle gained `undo()`, `redo()`, `canUndo()`, `canRedo()`,
+`getZoom()`, `setZoom()`, `getMode()`, `setMode()` and `getActiveSheet()`, so toolbar buttons
+outside the editor can drive it.
+
+Building blocks report why an action cannot run now: `availability` gives a code such as
+`read-only`, `protected` or `nothing-to-undo` for each action, the library toolbar writes it as
+`data-reason` on a disabled control, and `runBlockAction` returns `{ ok, code }`. Each framework
+guide now documents every prop, event and handle member.
+
+Learn more: [React guide](../../../xlsx/frameworks/react.md)

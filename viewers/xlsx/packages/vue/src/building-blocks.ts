@@ -42,6 +42,8 @@ export function useViewerBuildingBlocks(options: () => BuildingBlockOptions = ()
 		selection: computed(() => state.value.selection),
 		collaboration: computed(() => state.value.collaboration),
 		editError: computed(() => state.value.editError),
+		/** Which actions can run now, with a reason code for each that cannot. */
+		availability: computed(() => state.value.availability),
 	};
 }
 export const SpreadsheetCanvas = defineComponent({
@@ -84,6 +86,7 @@ export const Toolbar = defineComponent({
 									key: item.id,
 									'aria-label': item.label,
 									disabled: item.disabled,
+									'data-reason': item.reason,
 									value: item.value,
 									onChange: (e: Event) => {
 										void item.change((e.target as HTMLSelectElement).value);
@@ -103,6 +106,7 @@ export const Toolbar = defineComponent({
 									key: item.id,
 									type: 'button',
 									disabled: item.disabled,
+									'data-reason': item.reason,
 									'aria-pressed': item.pressed === null ? 'mixed' : item.pressed,
 									onMousedown: (e: MouseEvent) => e.preventDefault(),
 									onClick: () => {
@@ -204,3 +208,6 @@ export const SheetTabs = defineComponent({
 			);
 	},
 });
+
+/** Runs an action and reports `{ ok }` or `{ ok: false, code }` with the reason it did not run. */
+export { runBlockAction } from '../../bindings/src/building-blocks';

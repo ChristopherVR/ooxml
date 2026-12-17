@@ -97,6 +97,8 @@ export class EditorCore {
 	#roleReadOnly = false;
 	#fileReadOnly = false;
 	#reportedHost = false;
+	/** The zoom last announced with `zoom-change`; a new editor starts at 100%. */
+	#reportedZoom = 100;
 	/** The host's `customization` object, as given, and its resolution. */
 	customizationInput: ExcelCustomization | null = null;
 	customization: ResolvedExcelCustomization = EMPTY_EXCEL_CUSTOMIZATION;
@@ -358,8 +360,25 @@ export class EditorCore {
 		queueMicrotask(() => {
 			this.renderQueued = false;
 			this.shell?.render();
+			this.#reportZoom();
 			this.host.dispatchEvent(new CustomEvent('editor-state-change'));
 		});
+	}
+
+	/** The zoom of the shown sheet, in percent: the grid's own when it is mounted. */
+	get zoom(): number {
+		return (
+			this.gridController?.zoom() ?? this.workbook?.sheets[this.activeSheet]?.view?.zoom ?? 100
+		);
+	}
+
+	/** Announces `zoom-change` once per change of the shown zoom (a zoom command, a sheet switch, a load). */
+	#reportZoom(): void {
+		if (!this.workbook) return;
+		const zoom = this.zoom;
+		if (zoom === this.#reportedZoom) return;
+		this.#reportedZoom = zoom;
+		emit(this.host, 'zoom-change', { zoom, sheet: this.activeSheet });
 	}
 
 	notifyModel(change: unknown): void {
@@ -705,6 +724,11 @@ export class EditorCore {
 			locked: this.#roleReadOnly,
 			hostReadOnly: this.#hostReadOnly,
 		});
+		if (changed)
+			emit(this.host, 'mode-change', {
+				mode: readOnly ? 'view' : 'edit',
+				locked: this.#roleReadOnly,
+			});
 		return changed;
 	}
 }

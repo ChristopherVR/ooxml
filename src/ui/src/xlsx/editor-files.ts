@@ -111,6 +111,7 @@ export async function loadInto(
 			requiresMacroCopy(core.workbook) ||
 			requiresConversionCopy(core.workbook));
 	let recoveryAllowed = false;
+	let loaded: { workbook: Workbook; fileName: string } | undefined;
 	const csv = csvImportOptions();
 	core.loading = true;
 	core.requestRender();
@@ -196,6 +197,7 @@ export async function loadInto(
 		const notes = [...formatNotes(workbook, core.ctx.t), ...contentNotes(workbook, core.ctx.t)];
 		if (notes[0]) core.shell?.toast(notes[0], 'info');
 		recoveryAllowed = password === undefined;
+		loaded = { workbook, fileName: core.fileName };
 		if (restoring) {
 			core.dirty.set(true);
 			chrome?.setSaveState('dirty');
@@ -219,6 +221,13 @@ export async function loadInto(
 					},
 					restored,
 				);
+			// After `loading` cleared, so a listener sees a ready editor; never for a superseded load.
+			if (loaded && core.workbook === loaded.workbook)
+				emit(core.host, 'workbook-load', {
+					workbook: loaded.workbook,
+					fileName: loaded.fileName,
+					sheetCount: loaded.workbook.sheets.length,
+				});
 		}
 	}
 }

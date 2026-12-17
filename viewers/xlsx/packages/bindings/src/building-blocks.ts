@@ -1,5 +1,12 @@
 import { deferredHandle, mountEditorSurface, type SurfaceOptions } from './index';
-import type { SpreadsheetToolbarProps, XlsxCollaborationState } from 'xlsx-web-component';
+import type {
+	SpreadsheetBlockActionId,
+	SpreadsheetBlockAvailability,
+	SpreadsheetBlockFailureCode,
+	SpreadsheetBlockResult,
+	SpreadsheetToolbarProps,
+	XlsxCollaborationState,
+} from 'xlsx-web-component';
 
 export type BuildingBlockOptions = SurfaceOptions;
 export interface BuildingBlockState {
@@ -15,6 +22,8 @@ export interface BuildingBlockState {
 	collaboration: XlsxCollaborationState;
 	/** The validation message of the cell edit in progress, or null. */
 	editError: string | null;
+	/** Which actions can run now and, for each that cannot, the reason code; null before mount. */
+	availability: SpreadsheetBlockAvailability | null;
 }
 export const OFF_COLLABORATION: XlsxCollaborationState = Object.freeze({
 	active: false,
@@ -26,13 +35,32 @@ export const OFF_COLLABORATION: XlsxCollaborationState = Object.freeze({
 /** The reactive values every framework returns next to `toolbarProps`, derived from them. */
 export function derivedBlockState(
 	props: SpreadsheetToolbarProps | null,
-): Pick<BuildingBlockState, 'dirty' | 'selection' | 'collaboration' | 'editError'> {
+): Pick<
+	BuildingBlockState,
+	'dirty' | 'selection' | 'collaboration' | 'editError' | 'availability'
+> {
 	return {
 		dirty: props?.dirty ?? false,
 		selection: props?.selection ?? '',
 		collaboration: props?.collaboration ?? OFF_COLLABORATION,
 		editError: props?.editError ?? null,
+		availability: props?.availability ?? null,
 	};
+}
+
+/**
+ * Runs a building-block action and says why it did not: the availability reason when it cannot run
+ * now, `edit-invalid` when a cell edit in progress refused to commit, `unavailable` otherwise.
+ */
+export async function runBlockAction(
+	props: SpreadsheetToolbarProps,
+	id: SpreadsheetBlockActionId,
+	run: () => boolean | Promise<boolean>,
+): Promise<SpreadsheetBlockResult> {
+	const state = props.availability[id];
+	if (!state.available) return { ok: false, code: state.reason ?? 'unavailable' };
+	if (await run()) return { ok: true };
+	return { ok: false, code: props.editing ? 'edit-invalid' : 'unavailable' };
 }
 /** Framework-neutral engine ownership. Framework adapters own their reactive state and lifecycle. */
 export function createBuildingBlockSession(changed: (state: BuildingBlockState) => void) {
@@ -112,6 +140,8 @@ export interface ToolbarButtonModel {
 	/** true or false, or null for a mixed selection. */
 	pressed: boolean | null;
 	disabled: boolean;
+	/** Why the control is disabled (`read-only`, `protected`, `nothing-to-undo`, ...); undefined when enabled. */
+	reason: SpreadsheetBlockFailureCode | undefined;
 	run: () => Promise<boolean>;
 }
 export interface ToolbarSelectModel {
@@ -121,6 +151,7 @@ export interface ToolbarSelectModel {
 	/** The current value; '' when the selection is mixed. */
 	value: string;
 	disabled: boolean;
+	reason: SpreadsheetBlockFailureCode | undefined;
 	options: { value: string; label: string }[];
 	change: (value: string) => Promise<boolean>;
 }
@@ -135,22 +166,37 @@ const withCurrent = (options: { value: string; label: string }[], current: strin
 export function toolbarModel(p: SpreadsheetToolbarProps): ToolbarItemModel[] {
 	const label = (key: string) => p.labels[key] ?? key;
 	const can = (flag: boolean) => !p.canEdit || !flag;
+	// Older ooxml-ui releases have no availability; a disabled control then reports no reason.
+	const reasonOf = (action: SpreadsheetBlockActionId, disabled: boolean) =>
+		disabled
+			? (p.availability?.[action]?.reason ?? (p.canEdit ? 'unavailable' : 'read-only'))
+			: undefined;
 	const button = (
 		id: string,
+		action: SpreadsheetBlockActionId,
 		text: string,
 		pressed: boolean | null,
 		disabled: boolean,
 		run: () => Promise<boolean>,
-	): ToolbarButtonModel => ({ kind: 'button', id, label: text, pressed, disabled, run });
+	): ToolbarButtonModel => ({
+		kind: 'button',
+		id,
+		label: text,
+		pressed,
+		disabled,
+		reason: reasonOf(action, disabled),
+		run,
+	});
 	return [
-		button('undo', label('Undo'), false, !p.enabled.undo, p.onUndo),
-		button('redo', label('Redo'), false, !p.enabled.redo, p.onRedo),
+		button('undo', 'undo', label('Undo'), false, !p.enabled.undo, p.onUndo),
+		button('redo', 'redo', label('Redo'), false, !p.enabled.redo, p.onRedo),
 		{
 			kind: 'select',
 			id: 'fontFamily',
 			label: label('Font'),
 			value: p.fontFamily ?? '',
 			disabled: can(p.enabled.fontFamily),
+			reason: reasonOf('fontFamily', can(p.enabled.fontFamily)),
 			options: withCurrent(
 				p.options.fontFamilies.map((f) => ({ value: f, label: f })),
 				p.fontFamily,
@@ -163,18 +209,27 @@ export function toolbarModel(p: SpreadsheetToolbarProps): ToolbarItemModel[] {
 			label: label('Font Size'),
 			value: p.fontSize === null ? '' : String(p.fontSize),
 			disabled: can(p.enabled.fontSize),
+			reason: reasonOf('fontSize', can(p.enabled.fontSize)),
 			options: withCurrent(
 				p.options.fontSizes.map((n) => ({ value: String(n), label: String(n) })),
 				p.fontSize === null ? null : String(p.fontSize),
 			),
 			change: (value) => p.onFontSizeChange(Number(value)),
 		},
-		button('bold', label('Bold'), p.bold, can(p.enabled.bold), p.onBold),
-		button('italic', label('Italic'), p.italic, can(p.enabled.italic), p.onItalic),
-		button('underline', label('Underline'), p.underline, can(p.enabled.underline), p.onUnderline),
+		button('bold', 'bold', label('Bold'), p.bold, can(p.enabled.bold), p.onBold),
+		button('italic', 'italic', label('Italic'), p.italic, can(p.enabled.italic), p.onItalic),
+		button(
+			'underline',
+			'underline',
+			label('Underline'),
+			p.underline,
+			can(p.enabled.underline),
+			p.onUnderline,
+		),
 		...p.options.alignments.map((a) =>
 			button(
 				`align-${a.value}`,
+				'alignment',
 				a.label,
 				p.alignment === null ? null : p.alignment === a.value,
 				can(p.enabled.alignment),
@@ -187,10 +242,16 @@ export function toolbarModel(p: SpreadsheetToolbarProps): ToolbarItemModel[] {
 			label: label('Number Format'),
 			value: p.numberFormat ?? '',
 			disabled: can(p.enabled.numberFormat),
+			reason: reasonOf('numberFormat', can(p.enabled.numberFormat)),
 			options: withCurrent(p.options.numberFormats, p.numberFormat),
 			change: (value) => p.onNumberFormatChange(value),
 		},
 	];
+}
+/** Reflects a control's disabled reason as `data-reason`, for styling and tooltips. */
+export function reflectReason(control: Element, reason: SpreadsheetBlockFailureCode | undefined) {
+	if (reason) control.setAttribute('data-reason', reason);
+	else control.removeAttribute('data-reason');
 }
 export function selectReference(p: SpreadsheetToolbarProps, value: string): boolean {
 	try {
@@ -199,4 +260,11 @@ export function selectReference(p: SpreadsheetToolbarProps, value: string): bool
 		return false;
 	}
 }
-export type { SpreadsheetToolbarProps } from 'xlsx-web-component';
+export type {
+	SpreadsheetBlockActionId,
+	SpreadsheetBlockActionState,
+	SpreadsheetBlockAvailability,
+	SpreadsheetBlockFailureCode,
+	SpreadsheetBlockResult,
+	SpreadsheetToolbarProps,
+} from 'xlsx-web-component';

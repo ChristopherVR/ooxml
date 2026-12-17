@@ -8,9 +8,11 @@ export {
 	type FileCommandDetail,
 	type SelectionChangeDetail,
 	type ValidationErrorDetail,
+	type WorkbookLoadDetail,
 	type XlsxEditorEventDetail,
 	type XlsxEditorEventMap,
 	type XlsxEditorEventName,
+	type XlsxEditorMode,
 } from './events';
 export type {
 	XlsxCollaborationOptions,
@@ -62,6 +64,13 @@ export {
 	type RibbonAddInTab,
 } from '../ribbon/add-in-tabs';
 export type { SpreadsheetToolbarProps } from './building-blocks';
+export type {
+	SpreadsheetBlockActionId,
+	SpreadsheetBlockActionState,
+	SpreadsheetBlockAvailability,
+	SpreadsheetBlockFailureCode,
+	SpreadsheetBlockResult,
+} from './building-block-availability';
 export type {
 	SurfaceActionContext,
 	SurfaceActionName,

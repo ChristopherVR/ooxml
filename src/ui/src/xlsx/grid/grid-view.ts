@@ -196,7 +196,7 @@ export class GridView {
 
 	zoom(): number {
 		const sheet = this.sheet();
-		return (sheet && this.#zoomOverride.get(sheet)) ?? sheet?.view.zoom ?? 100;
+		return (sheet && this.#zoomOverride.get(sheet)) ?? sheet?.view?.zoom ?? 100;
 	}
 	/** Sets the zoom of the view shown (Normal, Page Layout or Page Break Preview), saved with the sheet (no undo step, as in Excel). */
 	setZoom(percent: number): void {

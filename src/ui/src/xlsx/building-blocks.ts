@@ -17,6 +17,7 @@ import { insertFunctionOperations } from './host-function';
 import { openWorkflow, workflowAvailable } from './host-open';
 import { contextMenuModel, menuEntries } from './context-menu/host-api';
 import type { ContextMenuKind } from './surface-workflows';
+import { spreadsheetBlockAvailability } from './building-block-availability';
 
 const LABELS = [
 	'Bold',
@@ -100,6 +101,12 @@ export function spreadsheetToolbarProps(core: EditorCore) {
 			applyFormatCells: formatOps.canApply(),
 			insertFunctionCall: insertOps.canInsert(),
 		},
+		/**
+		 * The same actions as `enabled`, with the reason each one cannot run now (`not-ready`,
+		 * `read-only`, `protected`, `hidden`, `nothing-to-undo`, `no-host-action`, ...): codes, not
+		 * text, so a host shows its own message in its own language.
+		 */
+		availability: spreadsheetBlockAvailability(core),
 		/**
 		 * The operations behind Format Cells, Find and Replace and Insert Function, usable without
 		 * the matching `onOpen...` callback. Each re-reads read-only state, protection and the

@@ -8,10 +8,12 @@ import type {
 	RibbonAddInCommandDetail,
 	RibbonAddInTab,
 	SelectionChangeDetail,
+	WorkbookLoadDetail,
 	XlsxCollaborationOptions,
 	XlsxCollaborationState,
 	XlsxEditorElement,
 	XlsxEditorEventName,
+	XlsxEditorMode,
 	XlsxThemeColors,
 	ExcelCustomization,
 	HostFontsOption,
@@ -108,6 +110,12 @@ export interface EditorProps {
 /** Editor callbacks; each is the framework-neutral form of one entry in `EDITOR_EVENT_NAMES`. */
 export interface EditorEventOptions {
 	onWorkbookChange?: ((workbook: Workbook) => void) | undefined;
+	/**
+	 * A file finished opening without an error (`bytes`, `src`, `load()`, `openCloudFile()` or File >
+	 * Open), with the workbook, its name and its sheet count. Not called for `newWorkbook()` or a
+	 * `workbook` model. `onReady` is the element being attached; this is the content being ready.
+	 */
+	onLoad?: ((detail: WorkbookLoadDetail) => void) | undefined;
 	onWorkbookError?: ((error: Error) => void) | undefined;
 	onSelectionChange?: ((detail: SelectionChangeDetail) => void) | undefined;
 	onDirtyChange?: ((dirty: boolean) => void) | undefined;
@@ -123,6 +131,15 @@ export interface EditorEventOptions {
 				detail: { readOnly: boolean; locked: boolean; hostReadOnly: boolean },
 		  ) => void)
 		| undefined;
+	/**
+	 * The effective mode flipped between `edit` and `view` (the Editing / Viewing switch,
+	 * `readOnly`, a `viewer` role or `capabilities.edit`). `detail.locked` says a role holds it.
+	 */
+	onModeChange?:
+		| ((mode: XlsxEditorMode, detail: { mode: XlsxEditorMode; locked: boolean }) => void)
+		| undefined;
+	/** The zoom of the shown sheet changed, in percent (10 to 400). */
+	onZoomChange?: ((zoom: number, detail: { zoom: number; sheet: number }) => void) | undefined;
 	/**
 	 * A File command (new, open, save, saveAs, export, exportCsv, print, share, close) is about to run. The event is
 	 * cancelable: call `event.preventDefault()` to take the command over yourself.
@@ -179,10 +196,13 @@ void propKeysAreComplete;
 /** Single source of truth for the element events every adapter surfaces. */
 export const EDITOR_EVENT_NAMES = [
 	'workbook-change',
+	'workbook-load',
 	'workbook-error',
 	'selection-change',
 	'dirty-change',
 	'readonly-change',
+	'mode-change',
+	'zoom-change',
 	'file-command',
 	'workbook-warning',
 	'ribbon-action',
@@ -195,10 +215,13 @@ export type EditorEventName = (typeof EDITOR_EVENT_NAMES)[number];
 /** One handler per bound event (unwrapped payload); a missing key is a compile error in every adapter. */
 export interface EditorEventHandlers {
 	'workbook-change': EditorEventOptions['onWorkbookChange'];
+	'workbook-load': EditorEventOptions['onLoad'];
 	'workbook-error': EditorEventOptions['onWorkbookError'];
 	'selection-change': EditorEventOptions['onSelectionChange'];
 	'dirty-change': EditorEventOptions['onDirtyChange'];
 	'readonly-change': EditorEventOptions['onReadOnlyChange'];
+	'mode-change': EditorEventOptions['onModeChange'];
+	'zoom-change': EditorEventOptions['onZoomChange'];
 	'file-command': EditorEventOptions['onFileCommand'];
 	'workbook-warning': EditorEventOptions['onWorkbookWarning'];
 	'ribbon-action': EditorEventOptions['onRibbonAction'];
@@ -227,8 +250,28 @@ export interface EditorHandle {
 	select(ref: string): void;
 	getSelection(): string;
 	setActiveSheet(index: number): void;
+	/** The index of the sheet shown. */
+	getActiveSheet(): number;
 	/** Opens File > Share, where the user starts or stops sharing the workbook. */
 	share(): void;
+	/** Undoes the last edit; while shared, only this window's edits. */
+	undo(): void;
+	redo(): void;
+	/** Whether `undo()` would undo something now (false while read-only or loading). */
+	canUndo(): boolean;
+	canRedo(): boolean;
+	/** The zoom of the shown sheet in percent (100 with no workbook). */
+	getZoom(): number;
+	/** Sets the shown sheet's zoom in percent, clamped to 10 to 400 (saved with the sheet, no undo step). */
+	setZoom(percent: number): void;
+	/** `edit` or `view` (Excel's Editing / Viewing). */
+	getMode(): XlsxEditorMode;
+	/**
+	 * Sets the host's read-only switch: `view` always applies; `edit` stays `view` while a `viewer`
+	 * role, a read-only file or `capabilities.edit` holds the workbook. `readonly-change` reports it,
+	 * so a controlled `readOnly` parent can mirror it.
+	 */
+	setMode(mode: XlsxEditorMode): void;
 	readonly dirty: boolean;
 }
 export interface EditorBinding extends EditorHandle {
@@ -307,10 +350,25 @@ export const EDITOR_CONTRACT: BindingContract<
 	},
 	events: {
 		'workbook-change': { option: 'onWorkbookChange', args: eventArgs.field('workbook') },
+		'workbook-load': { option: 'onLoad' },
 		'workbook-error': { option: 'onWorkbookError', args: eventArgs.field('error') },
 		'selection-change': { option: 'onSelectionChange' },
 		'dirty-change': { option: 'onDirtyChange', args: eventArgs.field('dirty') },
 		'readonly-change': readOnlyChange,
+		'mode-change': {
+			option: 'onModeChange',
+			args: (event) => {
+				const detail = event.detail as { mode: XlsxEditorMode; locked: boolean };
+				return [detail.mode, detail];
+			},
+		},
+		'zoom-change': {
+			option: 'onZoomChange',
+			args: (event) => {
+				const detail = event.detail as { zoom: number; sheet: number };
+				return [detail.zoom, detail];
+			},
+		},
 		// Cancelable: the handler gets the event itself, so a host can call preventDefault().
 		'file-command': { option: 'onFileCommand', args: eventArgs.event },
 		'workbook-warning': {
@@ -338,7 +396,16 @@ export const EDITOR_CONTRACT: BindingContract<
 		select: 'call',
 		getSelection: 'call',
 		setActiveSheet: 'call',
+		getActiveSheet: 'call',
 		share: 'call',
+		undo: 'call',
+		redo: 'call',
+		canUndo: 'call',
+		canRedo: 'call',
+		getZoom: 'call',
+		setZoom: 'call',
+		getMode: 'call',
+		setMode: 'call',
 		dirty: { fallback: false },
 	},
 };
@@ -391,7 +458,16 @@ export const EDITOR_HANDLE_KEYS = [
 	'select',
 	'getSelection',
 	'setActiveSheet',
+	'getActiveSheet',
 	'share',
+	'undo',
+	'redo',
+	'canUndo',
+	'canRedo',
+	'getZoom',
+	'setZoom',
+	'getMode',
+	'setMode',
 	'dirty',
 ] as const satisfies readonly (keyof EditorHandle)[];
 export type EditorHandleKey = (typeof EDITOR_HANDLE_KEYS)[number];

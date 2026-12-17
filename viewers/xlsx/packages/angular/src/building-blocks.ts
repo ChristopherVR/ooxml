@@ -50,6 +50,8 @@ export class SpreadsheetBuildingBlocks {
 	readonly selection = computed(() => this.state().selection);
 	readonly collaboration = computed(() => this.state().collaboration);
 	readonly editError = computed(() => this.state().editError);
+	/** Which actions can run now, with a reason code for each that cannot. */
+	readonly availability = computed(() => this.state().availability);
 	readonly handle = this.session.handle;
 	readonly canvasProps = { mount: (host: HTMLElement | null) => this.session.mount(host) };
 	constructor() {
@@ -110,6 +112,7 @@ export class SpreadsheetCanvasComponent implements AfterViewInit, OnDestroy, OnC
 				<select
 					[attr.aria-label]="item.label"
 					[disabled]="item.disabled"
+					[attr.data-reason]="item.reason ?? null"
 					(change)="pick(item, $event)"
 				>
 					@for (option of item.options; track option.value) {
@@ -122,6 +125,7 @@ export class SpreadsheetCanvasComponent implements AfterViewInit, OnDestroy, OnC
 				<button
 					type="button"
 					[disabled]="item.disabled"
+					[attr.data-reason]="item.reason ?? null"
 					[attr.aria-pressed]="item.pressed === null ? 'mixed' : item.pressed"
 					(mousedown)="$event.preventDefault()"
 					(click)="item.run()"
@@ -224,3 +228,6 @@ export class SheetTabsComponent implements AfterViewInit {
 }
 
 export { SpreadsheetBuildingBlocks as ViewerBuildingBlocks };
+
+/** Runs an action and reports `{ ok }` or `{ ok: false, code }` with the reason it did not run. */
+export { runBlockAction } from '../../bindings/src/building-blocks';

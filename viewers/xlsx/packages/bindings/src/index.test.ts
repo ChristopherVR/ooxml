@@ -143,10 +143,13 @@ describe('shared option keys', () => {
 		const change = vi.fn();
 		const options = eventOptions({
 			'workbook-change': change,
+			'workbook-load': undefined,
 			'workbook-error': undefined,
 			'selection-change': undefined,
 			'dirty-change': undefined,
 			'readonly-change': undefined,
+			'mode-change': undefined,
+			'zoom-change': undefined,
 			'file-command': undefined,
 			'workbook-warning': undefined,
 			'ribbon-action': undefined,

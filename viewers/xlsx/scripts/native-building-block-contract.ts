@@ -44,6 +44,9 @@ export async function nativeBuildingBlockContract(framework: string) {
 		await vi.waitFor(() => expect(snapshot().mode).toBe('view'));
 		expect(await retained.onItalic()).toBe(false);
 		expect(editor.readOnly).toBe(true);
+		// Every binding reports why a control is off, in its state and on the control.
+		expect(snapshot().availability?.bold).toEqual({ available: false, reason: 'read-only' });
+		await vi.waitFor(() => expect(bold.getAttribute('data-reason')).toBe('read-only'));
 		// Replace and Replace All skip Excel's default of ignoring data validation only on request.
 		expect((editor as unknown as { validateReplace: boolean }).validateReplace).toBe(false);
 		blocks.update({ workbook, canEdit: true, validateReplace: true, onWorkbookError: errors });
@@ -58,6 +61,8 @@ export async function nativeBuildingBlockContract(framework: string) {
 		blocks.update({ workbook, canEdit: true, onWorkbookError: errors });
 		await vi.waitFor(() => expect(snapshot().toolbarProps?.canEdit).toBe(true));
 		expect(snapshot().toolbarProps?.enabled.openShareDialog).toBe(false);
+		expect(snapshot().availability?.openShareDialog.reason).toBe('no-host-action');
+		await vi.waitFor(() => expect(bold.hasAttribute('data-reason')).toBe(false));
 		blocks.handle.share();
 		expect(onOpenShareDialog).not.toHaveBeenCalled();
 		blocks.update({ workbook, canEdit: true, onWorkbookError: errors, onOpenShareDialog });

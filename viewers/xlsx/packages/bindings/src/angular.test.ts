@@ -44,6 +44,21 @@ describe('Angular editor adapter', () => {
 		emit(editor, 'dirty-change', { dirty: true });
 		expect(onChange).toHaveBeenCalledWith(workbook);
 		expect(onDirty).toHaveBeenCalledWith(true);
+		// `load` stays the handle's method; the load event is the `workbookLoad` output.
+		const loaded = vi.fn();
+		const zoomed = vi.fn();
+		const moded = vi.fn();
+		ref.instance.workbookLoad.subscribe(loaded);
+		ref.instance.zoomChange.subscribe(zoomed);
+		ref.instance.modeChange.subscribe(moded);
+		emit(editor, 'workbook-load', { workbook, fileName: 'a.xlsx', sheetCount: 1 });
+		emit(editor, 'zoom-change', { zoom: 80, sheet: 0 });
+		emit(editor, 'mode-change', { mode: 'view', locked: false });
+		expect(loaded).toHaveBeenCalledWith({ workbook, fileName: 'a.xlsx', sheetCount: 1 });
+		expect(zoomed).toHaveBeenCalledWith(80);
+		expect(moded).toHaveBeenCalledWith('view');
+		expect(ref.instance.load).toBe(SpreadsheetEditorComponent.prototype.load);
+		expect(ref.instance.getMode()).toBe('view');
 		ref.destroy();
 		expect(hostElement.querySelector('xlsx-editor')).toBeNull();
 		app.destroy();

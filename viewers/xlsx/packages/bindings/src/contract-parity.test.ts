@@ -73,7 +73,16 @@ describe('EDITOR_CONTRACT', () => {
 				'saveBytes',
 				'select',
 				'setActiveSheet',
+				'getActiveSheet',
 				'share',
+				'undo',
+				'redo',
+				'canUndo',
+				'canRedo',
+				'getZoom',
+				'setZoom',
+				'getMode',
+				'setMode',
 			]),
 		);
 	});
@@ -121,7 +130,8 @@ describe('every framework adapter matches the contract', () => {
 		const mirror = reflectComponentType(SpreadsheetEditorComponent)!;
 		expect(sorted(mirror.inputs.map((input) => input.propName))).toEqual(sorted(EDITOR_PROP_KEYS));
 		expect(sorted(mirror.outputs.map((output) => output.propName))).toEqual(
-			sorted(OPTIONS.map(angularOutputName)),
+			// `load` is a handle method on the component, so `onLoad` is the `workbookLoad` output.
+			sorted(OPTIONS.map((o) => (o === 'onLoad' ? 'workbookLoad' : angularOutputName(o)))),
 		);
 		expect(missing(SpreadsheetEditorComponent.prototype)).toEqual([]);
 	});

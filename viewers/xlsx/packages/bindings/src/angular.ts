@@ -18,9 +18,11 @@ import type {
 	RibbonAddInCommandDetail,
 	RibbonAddInTab,
 	SelectionChangeDetail,
+	WorkbookLoadDetail,
 	XlsxCollaborationOptions,
 	XlsxCollaborationState,
 	XlsxEditorElement,
+	XlsxEditorMode,
 	XlsxThemeColors,
 	ExcelCustomization,
 	HostFontsOption,
@@ -68,6 +70,11 @@ export class SpreadsheetEditorComponent implements AfterViewInit, OnChanges, OnD
 	@Input() limits?: XlsxLoadLimits;
 	@Input() customization?: ExcelCustomization | null;
 	@Output() workbookChange = new EventEmitter<Workbook>();
+	/**
+	 * A file finished opening (not `newWorkbook()` or a `workbook` model): the `onLoad` callback of
+	 * the other bindings, renamed because `load` is the handle's method on this class.
+	 */
+	@Output() workbookLoad = new EventEmitter<WorkbookLoadDetail>();
 	@Output() workbookError = new EventEmitter<Error>();
 	@Output() selectionChange = new EventEmitter<SelectionChangeDetail>();
 	@Output() dirtyChange = new EventEmitter<boolean>();
@@ -76,6 +83,10 @@ export class SpreadsheetEditorComponent implements AfterViewInit, OnChanges, OnD
 	 * fires only when that changes, so a collaboration `viewer` role lock is never written back.
 	 */
 	@Output() readOnlyChange = new EventEmitter<boolean>();
+	/** The effective mode, `edit` or `view`, flipped. */
+	@Output() modeChange = new EventEmitter<XlsxEditorMode>();
+	/** The shown sheet's zoom changed, in percent. */
+	@Output() zoomChange = new EventEmitter<number>();
 	/** Cancelable: call `preventDefault()` on the emitted event to take a File command over. */
 	@Output() fileCommand = new EventEmitter<CustomEvent<FileCommandDetail>>();
 	@Output() workbookWarning = new EventEmitter<string[]>();
@@ -95,7 +106,9 @@ export class SpreadsheetEditorComponent implements AfterViewInit, OnChanges, OnD
 	private options() {
 		return {
 			...pickEditorProps(this),
-			...angularOutputs<EditorEventOptions>(EDITOR_CONTRACT, this, EDITOR_CALLBACKS),
+			...angularOutputs<EditorEventOptions>(EDITOR_CONTRACT, this, EDITOR_CALLBACKS, {
+				onLoad: (detail) => this.workbookLoad.emit(detail),
+			}),
 		};
 	}
 	ngAfterViewInit() {

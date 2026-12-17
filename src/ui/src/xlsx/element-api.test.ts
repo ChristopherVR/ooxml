@@ -50,9 +50,12 @@ function editor() {
 	const events: { type: string; detail: unknown }[] = [];
 	for (const type of [
 		'workbook-change',
+		'workbook-load',
 		'workbook-error',
 		'workbook-warning',
 		'readonly-change',
+		'mode-change',
+		'zoom-change',
 		'ribbon-action',
 		'file-command',
 		'selection-change',
@@ -291,6 +294,79 @@ describe('<xlsx-editor> shell', () => {
 		expect(backstage.querySelector('h2')!.textContent).toBe('Info');
 		backstage.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		expect(backstage.hasAttribute('open')).toBe(false);
+	});
+});
+
+describe('lifecycle state: load, zoom, mode and history', () => {
+	it('fires workbook-load once a file opened, after loading cleared, and not for new workbooks', async () => {
+		const { element, of } = editor();
+		let loadingAtEvent: boolean | undefined;
+		element.addEventListener('workbook-load', () => (loadingAtEvent = element.loading));
+		element.newWorkbook();
+		expect(of('workbook-load')).toEqual([]);
+		await element.load(await xlsxBytes(), 'Report.xlsx');
+		expect(of('workbook-load')).toHaveLength(1);
+		const detail = of('workbook-load')[0]!.detail as { fileName: string; sheetCount: number };
+		expect(detail).toMatchObject({ fileName: 'Report.xlsx', sheetCount: 2 });
+		expect(loadingAtEvent).toBe(false);
+		await element.load(new Uint8Array([0x50, 0x4b, 3, 4, 9, 9, 9, 9]), 'x.xlsx').catch(() => {});
+		expect(of('workbook-load')).toHaveLength(1);
+		element.remove();
+	});
+
+	it('gets and sets the zoom, clamped, with one zoom-change per change', async () => {
+		const { element, of } = editor();
+		expect(element.zoom).toBe(100);
+		element.zoom = 150;
+		await flush();
+		expect(of('zoom-change')).toEqual([]);
+		element.newWorkbook();
+		element.zoom = 150;
+		await flush();
+		expect(element.zoom).toBe(150);
+		element.zoom = 5000;
+		element.zoom = Number.NaN;
+		await flush();
+		expect(element.zoom).toBe(400);
+		expect(of('zoom-change').map((event) => event.detail)).toEqual([
+			{ zoom: 150, sheet: 0 },
+			{ zoom: 400, sheet: 0 },
+		]);
+		element.remove();
+	});
+
+	it('maps mode onto the read-only switch and fires mode-change only on effective changes', async () => {
+		const { element, of } = editor();
+		element.newWorkbook();
+		expect(element.mode).toBe('edit');
+		element.mode = 'view';
+		expect(element.readOnly).toBe(true);
+		expect(element.mode).toBe('view');
+		element.readOnly = true;
+		element.mode = 'edit';
+		expect(element.readOnly).toBe(false);
+		expect(of('mode-change').map((event) => event.detail)).toEqual([
+			{ mode: 'view', locked: false },
+			{ mode: 'edit', locked: false },
+		]);
+		element.remove();
+	});
+
+	it('reports whether undo and redo can run', async () => {
+		const { element } = editor();
+		element.newWorkbook();
+		expect(element.canUndo()).toBe(false);
+		(
+			element as unknown as { core: { session: { setCellInput(...a: unknown[]): void } } }
+		).core.session.setCellInput(0, 0, 0, '1');
+		expect(element.canUndo()).toBe(true);
+		expect(element.canRedo()).toBe(false);
+		element.undo();
+		await flush();
+		expect(element.canRedo()).toBe(true);
+		element.readOnly = true;
+		expect(element.canRedo()).toBe(false);
+		element.remove();
 	});
 });
 

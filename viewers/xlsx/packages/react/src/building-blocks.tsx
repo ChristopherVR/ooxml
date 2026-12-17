@@ -127,6 +127,7 @@ export function Toolbar(props: SpreadsheetToolbarProps) {
 							key: item.id,
 							'aria-label': item.label,
 							disabled: item.disabled,
+							'data-reason': item.reason,
 							value: item.value,
 							onChange: (event: import('react').ChangeEvent<HTMLSelectElement>) => {
 								void item.change(event.currentTarget.value);
@@ -142,6 +143,7 @@ export function Toolbar(props: SpreadsheetToolbarProps) {
 							key: item.id,
 							type: 'button',
 							disabled: item.disabled,
+							'data-reason': item.reason,
 							'aria-pressed': item.pressed === null ? 'mixed' : item.pressed,
 							onMouseDown: (event: import('react').MouseEvent) => event.preventDefault(),
 							onClick: () => {
@@ -236,3 +238,6 @@ export function SheetTabs(props: SpreadsheetToolbarProps) {
 			),
 	);
 }
+
+/** Runs an action and reports `{ ok }` or `{ ok: false, code }` with the reason it did not run. */
+export { runBlockAction } from '../../bindings/src/building-blocks';

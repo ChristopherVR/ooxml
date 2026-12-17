@@ -81,6 +81,7 @@ export async function mountNativeBlocks(
 				selection: blocks.selection,
 				collaboration: blocks.collaboration,
 				editError: blocks.editError,
+				availability: blocks.availability,
 			}),
 			destroy: () => root.unmount(),
 		};
@@ -128,6 +129,7 @@ export async function mountNativeBlocks(
 				selection: blocks.selection.value,
 				collaboration: blocks.collaboration.value,
 				editError: blocks.editError.value,
+				availability: blocks.availability.value,
 			}),
 			destroy: () => app.unmount(),
 		};
@@ -176,6 +178,7 @@ export async function mountNativeBlocks(
 				selection: blocks.selection(),
 				collaboration: blocks.collaboration(),
 				editError: blocks.editError(),
+				availability: blocks.availability(),
 			}),
 			destroy: dispose,
 		};
@@ -217,6 +220,7 @@ export async function mountNativeBlocks(
 				selection: blocks.selection(),
 				collaboration: blocks.collaboration(),
 				editError: blocks.editError(),
+				availability: blocks.availability(),
 			}),
 			destroy: () => {
 				component.destroy();

@@ -1,5 +1,6 @@
 import { prepareBlock } from '../../bindings/src/block-theme';
 import {
+	reflectReason,
 	selectReference,
 	toolbarModel,
 	type SpreadsheetToolbarProps,
@@ -50,6 +51,7 @@ export function toolbarRenderer(host: HTMLElement): BlockRenderer {
 			if (item.kind === 'select' && control instanceof HTMLSelectElement) {
 				control.setAttribute('aria-label', item.label);
 				control.disabled = item.disabled;
+				reflectReason(control, item.reason);
 				const key = optionsKey(item);
 				if (keys[index] !== key) {
 					keys[index] = key;
@@ -65,6 +67,7 @@ export function toolbarRenderer(host: HTMLElement): BlockRenderer {
 				control.value = item.value;
 			} else if (item.kind === 'button') {
 				(control as HTMLButtonElement).disabled = item.disabled;
+				reflectReason(control, item.reason);
 				control.textContent = item.label;
 				control.setAttribute(
 					'aria-pressed',
