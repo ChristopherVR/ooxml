@@ -158,7 +158,9 @@ describe('outline view DOM contract', () => {
 	});
 
 	it('shows the editing hint only on an editable deck', () => {
-		expect(SOURCE).toContain("@if (canEdit()) { {{ 'pptx.outline.hint' | translate }} }");
+		expect(SOURCE.replace(/\s+/g, ' ')).toContain(
+			"@if (canEdit()) { {{ 'pptx.outline.hint' | translate }} }",
+		);
 	});
 });
 
