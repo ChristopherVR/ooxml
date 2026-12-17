@@ -6,6 +6,29 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.19.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.19.0) - 2026-12-17
+
+### Features
+
+- **docx:** Insert a column left of a merged cell as word does ([b851ad3](https://github.com/ChristopherVR/ooxml/commit/b851ad3d90b2acd2ea1c2f4ed67315a65f02dae3))
+- **docx:** Find in comments, story text boxes, find in and results ([d047799](https://github.com/ChristopherVR/ooxml/commit/d047799e38bc3f047364f9ae5210443a93594981))
+- **visio:** Set arrowheads back on routed and curved lines ([7971329](https://github.com/ChristopherVR/ooxml/commit/7971329eea7f07a2593767e637b576540b462ff2))
+- **visio:** Read and write the check diagram validation part ([1698890](https://github.com/ChristopherVR/ooxml/commit/169889075caf45dff3da8121ad86e5fbc179387d))
+- **ui:** Add table draw borders pen and shading colour commands ([b38e4e8](https://github.com/ChristopherVR/ooxml/commit/b38e4e8d375f9b46820c1fd3e40e1e54a119c6c2))
+- **pptx:** Add gradient galleries, stop brightness and picture tiling ([3c355c3](https://github.com/ChristopherVR/ooxml/commit/3c355c361a89c69ca407257e636a22ec9b956b5e))
+- **ui:** Reorder and keep the word customize ribbon layout ([a174950](https://github.com/ChristopherVR/ooxml/commit/a17495055cb19fc235ff983061de506426d7c40d))
+- **docx:** Add new label and details to word label options ([7a9907f](https://github.com/ChristopherVR/ooxml/commit/7a9907f4abb1ad799e9403c6c13cb8ca7cf7f4c2))
+
+### Bug Fixes
+
+- **ui:** Use office's standard colors row in powerpoint pickers ([76f31eb](https://github.com/ChristopherVR/ooxml/commit/76f31ebd91d77c30fdab3b2c9b644d99ae769518))
+- **pptx:** Keep typing and a rich paste as separate undo steps in react ([b0495e2](https://github.com/ChristopherVR/ooxml/commit/b0495e260b51146fd31c70dc524ff23fe25e188d))
+- **ui:** Read table border tile paths from the catalogue ([a0f8e55](https://github.com/ChristopherVR/ooxml/commit/a0f8e55b8a95707e745fccef5547f60c75f3b585))
+
+### Testing
+
+- Fix three ci failures from the parity slices ([b639184](https://github.com/ChristopherVR/ooxml/commit/b639184f4cdddefd9a7a2bbc5d8ebdd22cf7d749))
+
 ## [2.18.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.18.1) - 2026-12-16
 
 ### Documentation

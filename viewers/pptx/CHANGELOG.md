@@ -7,6 +7,38 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-17
+
+_Releases: pptx-react-viewer@5.16.0, pptx-vue-viewer@5.16.0, pptx-angular-viewer@5.16.0, pptx-svelte-viewer@5.16.0, pptx-vanilla-viewer@4.16.0_
+
+### Features
+
+- **visio:** Set arrowheads back on routed and curved lines ([7971329](https://github.com/ChristopherVR/ooxml/commit/7971329eea7f07a2593767e637b576540b462ff2))
+- **ui:** Add table draw borders pen and shading colour commands ([b38e4e8](https://github.com/ChristopherVR/ooxml/commit/b38e4e8d375f9b46820c1fd3e40e1e54a119c6c2))
+- **pptx:** Add gradient galleries, stop brightness and picture tiling ([3c355c3](https://github.com/ChristopherVR/ooxml/commit/3c355c361a89c69ca407257e636a22ec9b956b5e))
+- **email:** Print floats, flex rows, dashes, backgrounds and rowspans ([b8221fb](https://github.com/ChristopherVR/ooxml/commit/b8221fb75cb900b136e83e711f3928dea4ba5c62))
+- **docx:** Localize clock field designators and default pictures ([3a1bea5](https://github.com/ChristopherVR/ooxml/commit/3a1bea511316f10caedc492d36bc28e920bf4d11))
+
+### Bug Fixes
+
+- **visio:** Keep untouched path commands when setting arrowheads back ([a90417b](https://github.com/ChristopherVR/ooxml/commit/a90417b0d42a8a4787df16c367f22c153d41b363))
+- **diagram:** Save SmartArt Right to Left as the root dgm:dir ([d07ccc5](https://github.com/ChristopherVR/ooxml/commit/d07ccc57114ff426d6b6d0959673988d61071227))
+- **ui:** Use office's standard colors row in powerpoint pickers ([76f31eb](https://github.com/ChristopherVR/ooxml/commit/76f31ebd91d77c30fdab3b2c9b644d99ae769518))
+- **pptx:** Keep typing and a rich paste as separate undo steps in react ([b0495e2](https://github.com/ChristopherVR/ooxml/commit/b0495e260b51146fd31c70dc524ff23fe25e188d))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+
+### Testing
+
+- **chart:** Pin source sheet formulas on structural chart data edits ([54115f3](https://github.com/ChristopherVR/ooxml/commit/54115f3f32856ac555c2029752686da58b06adab))
+- **pptx:** Add construct-level edit evidence for 20 constructs ([7215980](https://github.com/ChristopherVR/ooxml/commit/721598042e6e0a27e01531e283928d4cd12e9fcb))
+
+### Styling
+
+- **pptx:** Format the table pen binding tests ([ac86998](https://github.com/ChristopherVR/ooxml/commit/ac86998a5776acda83285fdf8c26d45a40ca28fe))
+
 ## 2026-12-16
 
 _Releases: pptx-react-viewer@5.15.0, pptx-vue-viewer@5.15.0, pptx-angular-viewer@5.15.0, pptx-svelte-viewer@5.15.0, pptx-vanilla-viewer@4.15.0_

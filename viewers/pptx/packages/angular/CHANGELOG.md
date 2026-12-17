@@ -6,6 +6,31 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.16.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.16.0) - 2026-12-17
+
+### Features
+
+- **visio:** Set arrowheads back on routed and curved lines ([7971329](https://github.com/ChristopherVR/ooxml/commit/7971329eea7f07a2593767e637b576540b462ff2))
+- **ui:** Add table draw borders pen and shading colour commands ([b38e4e8](https://github.com/ChristopherVR/ooxml/commit/b38e4e8d375f9b46820c1fd3e40e1e54a119c6c2))
+- **pptx:** Add gradient galleries, stop brightness and picture tiling ([3c355c3](https://github.com/ChristopherVR/ooxml/commit/3c355c361a89c69ca407257e636a22ec9b956b5e))
+- **email:** Print floats, flex rows, dashes, backgrounds and rowspans ([b8221fb](https://github.com/ChristopherVR/ooxml/commit/b8221fb75cb900b136e83e711f3928dea4ba5c62))
+- **docx:** Localize clock field designators and default pictures ([3a1bea5](https://github.com/ChristopherVR/ooxml/commit/3a1bea511316f10caedc492d36bc28e920bf4d11))
+
+### Bug Fixes
+
+- **visio:** Keep untouched path commands when setting arrowheads back ([a90417b](https://github.com/ChristopherVR/ooxml/commit/a90417b0d42a8a4787df16c367f22c153d41b363))
+- **diagram:** Save SmartArt Right to Left as the root dgm:dir ([d07ccc5](https://github.com/ChristopherVR/ooxml/commit/d07ccc57114ff426d6b6d0959673988d61071227))
+- **ui:** Use office's standard colors row in powerpoint pickers ([76f31eb](https://github.com/ChristopherVR/ooxml/commit/76f31ebd91d77c30fdab3b2c9b644d99ae769518))
+
+### Documentation
+
+- Point changelog migration links at the release folders ([177d180](https://github.com/ChristopherVR/ooxml/commit/177d1801c577ea9ebcd7b40551c412f0e8b68933))
+
+### Testing
+
+- **chart:** Pin source sheet formulas on structural chart data edits ([54115f3](https://github.com/ChristopherVR/ooxml/commit/54115f3f32856ac555c2029752686da58b06adab))
+- **pptx:** Add construct-level edit evidence for 20 constructs ([7215980](https://github.com/ChristopherVR/ooxml/commit/721598042e6e0a27e01531e283928d4cd12e9fcb))
+
 ## [5.15.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.15.0) - 2026-12-16
 
 ### Features

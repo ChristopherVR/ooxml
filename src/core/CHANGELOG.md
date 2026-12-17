@@ -6,6 +6,30 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.21.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.21.0) - 2026-12-17
+
+### Features
+
+- **docx:** Insert a column left of a merged cell as word does ([b851ad3](https://github.com/ChristopherVR/ooxml/commit/b851ad3d90b2acd2ea1c2f4ed67315a65f02dae3))
+- **docx:** Find in comments, story text boxes, find in and results ([d047799](https://github.com/ChristopherVR/ooxml/commit/d047799e38bc3f047364f9ae5210443a93594981))
+- **visio:** Set arrowheads back on routed and curved lines ([7971329](https://github.com/ChristopherVR/ooxml/commit/7971329eea7f07a2593767e637b576540b462ff2))
+- **visio:** Read and write the check diagram validation part ([1698890](https://github.com/ChristopherVR/ooxml/commit/169889075caf45dff3da8121ad86e5fbc179387d))
+- **pptx:** Add gradient galleries, stop brightness and picture tiling ([3c355c3](https://github.com/ChristopherVR/ooxml/commit/3c355c361a89c69ca407257e636a22ec9b956b5e))
+- **email:** Print floats, flex rows, dashes, backgrounds and rowspans ([b8221fb](https://github.com/ChristopherVR/ooxml/commit/b8221fb75cb900b136e83e711f3928dea4ba5c62))
+- **docx:** Localize clock field designators and default pictures ([3a1bea5](https://github.com/ChristopherVR/ooxml/commit/3a1bea511316f10caedc492d36bc28e920bf4d11))
+- **docx:** Add new label and details to word label options ([7a9907f](https://github.com/ChristopherVR/ooxml/commit/7a9907f4abb1ad799e9403c6c13cb8ca7cf7f4c2))
+- **xlsx:** Reach Excel's LAMBDA depth and match more XIRR cases ([e09e7af](https://github.com/ChristopherVR/ooxml/commit/e09e7af1bc4ae6412f6e158959146e99fb7f89d1))
+
+### Bug Fixes
+
+- **visio:** Keep untouched path commands when setting arrowheads back ([a90417b](https://github.com/ChristopherVR/ooxml/commit/a90417b0d42a8a4787df16c367f22c153d41b363))
+- **diagram:** Save SmartArt Right to Left as the root dgm:dir ([d07ccc5](https://github.com/ChristopherVR/ooxml/commit/d07ccc57114ff426d6b6d0959673988d61071227))
+
+### Testing
+
+- **chart:** Pin source sheet formulas on structural chart data edits ([54115f3](https://github.com/ChristopherVR/ooxml/commit/54115f3f32856ac555c2029752686da58b06adab))
+- **pptx:** Add construct-level edit evidence for 20 constructs ([7215980](https://github.com/ChristopherVR/ooxml/commit/721598042e6e0a27e01531e283928d4cd12e9fcb))
+
 ## [2.20.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.20.1) - 2026-12-16
 
 ### Documentation
