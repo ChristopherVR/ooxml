@@ -1,7 +1,7 @@
 /**
  * presenter-mobile.ts
  *
- * Framework-agnostic geometry, labels, and time formatting for the
+ * Framework-agnostic geometry, labels, time formatting and ink tools for the
  * mobile-adapted presenter view (a single-column phone layout shown when the
  * speaker enters presenter/speaker view on a small screen). The desktop
  * presenter view keeps its own split-screen helpers per binding; these pure
@@ -13,6 +13,10 @@
  *
  * @module presenter-mobile
  */
+import { presenterConsoleAction, presenterConsoleViewState } from './present-controls-state';
+import type { PresenterConsoleViewState } from './present-controls-state';
+import type { PresentationSnapshot } from './presentation-session-types';
+import { presenterPointerToolPatch } from './presenter-console';
 
 // ---------------------------------------------------------------------------
 // Next-slide thumbnail geometry
@@ -121,4 +125,51 @@ export function formatMobileElapsed(elapsedMs: number): string {
 		return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
 	}
 	return `${pad2(minutes)}:${pad2(seconds)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Ink tools
+// ---------------------------------------------------------------------------
+
+/**
+ * The slots of the desktop console strip (`PRESENTER_CONSOLE_CONTROLS`) the
+ * phone console shows, in strip order: the laser, pen, highlighter and eraser.
+ * The phone mounts the same `pptx-ui-presenter-console` element limited to
+ * these, so the tools keep the desktop's ids, icons, names and pressed state.
+ * Without them a presenter on a phone could not draw or point at all, and the
+ * audience display had nothing to mirror.
+ */
+export const MOBILE_PRESENTER_INK_CONTROLS: readonly string[] = [
+	'laser',
+	'pen',
+	'highlighter',
+	'eraser',
+];
+
+/** The phone console's ink-tool strip state for `snapshot` (pressed = armed tool). */
+export function mobilePresenterInkViewState(
+	snapshot: PresentationSnapshot,
+): Pick<PresenterConsoleViewState, 'active' | 'disabled' | 'controls'> {
+	const { active } = presenterConsoleViewState(snapshot, false);
+	return {
+		active: active.filter((id) => MOBILE_PRESENTER_INK_CONTROLS.includes(id)),
+		disabled: [],
+		controls: MOBILE_PRESENTER_INK_CONTROLS,
+	};
+}
+
+/**
+ * The snapshot patch a press on a phone ink tool asks for: arm the tool, or
+ * disarm it when it was already armed (the desktop strip's rule). Null for an
+ * id that is not one of {@link MOBILE_PRESENTER_INK_CONTROLS}.
+ */
+export function mobilePresenterInkRequest(
+	id: string,
+	snapshot: PresentationSnapshot,
+): Pick<PresentationSnapshot, 'pointer'> | null {
+	if (!MOBILE_PRESENTER_INK_CONTROLS.includes(id)) {
+		return null;
+	}
+	const action = presenterConsoleAction(id, snapshot);
+	return action?.kind === 'pointer' ? presenterPointerToolPatch(snapshot, action.tool) : null;
 }

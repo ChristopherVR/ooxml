@@ -62,6 +62,17 @@ export function createPresenterPointer(
 	return { tool, x: 0.5, y: 0.5, color };
 }
 
+/**
+ * The snapshot patch that arms `tool` (`none` disarms), keeping the pointer's
+ * position and colour; a snapshot with no pointer yet gets the default one.
+ */
+export function presenterPointerToolPatch(
+	snapshot: PresentationSnapshot,
+	tool: PresentationPointerTool,
+): Pick<PresentationSnapshot, 'pointer'> {
+	return { pointer: { ...(snapshot.pointer ?? createPresenterPointer()), tool } };
+}
+
 export function movePresenterPointer(
 	pointer: PresentationPointerState,
 	x: number,

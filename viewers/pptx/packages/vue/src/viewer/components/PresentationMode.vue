@@ -823,8 +823,10 @@ useTouchGestures({
 				:presentation-start-time="presentationStartTime"
 				:active-custom-show="activeCustomShow"
 				:authored-range="authoredRange"
+				:snapshot="presenterSession.snapshot.value"
 				@click.stop
 				@move="onToolbarMove"
+				@update-snapshot="presenterSession.updateSnapshot"
 				@exit="close"
 			/>
 			<PresenterView

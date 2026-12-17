@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import {
-	createPresenterInkInput,
-	PRESENTER_CONSOLE_CLASSES,
-	PRESENTER_RAIL_LABEL_KEYS,
-	presenterInkPoint,
-} from 'ooxml-ui/pptx';
+import { PRESENTER_CONSOLE_CLASSES, PRESENTER_RAIL_LABEL_KEYS } from 'ooxml-ui/pptx';
 import type { PresentationSnapshot, PresentationZoomState } from 'ooxml-ui/pptx';
 /**
  * PresenterStagePane - the left 70% of the presenter console: the current
@@ -21,6 +16,7 @@ import type { PptxSlide } from 'pptx-viewer-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { usePresenterInk } from '../composables/usePresenterInk';
 import type { CanvasSize } from '../types';
 import PresentationInkMirror from './PresentationInkMirror.vue';
 import SlideStage from './SlideStage.vue';
@@ -52,21 +48,10 @@ function onClick(): void {
 
 // Ink capture, measured against the slide box itself (the element the handlers
 // are on), so a letterboxed pane never skews a point.
-const ink = createPresenterInkInput({
-	getSnapshot: () => props.snapshot,
-	update: (patch) => emit('update-snapshot', patch),
-});
-function slidePoint(event: PointerEvent) {
-	return presenterInkPoint(event, (event.currentTarget as HTMLElement).getBoundingClientRect());
-}
-function onPointerDown(event: PointerEvent): void {
-	if (ink.pointerDown(slidePoint(event))) {
-		(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-	}
-}
-function onPointerMove(event: PointerEvent): void {
-	ink.pointerMove(slidePoint(event), event.buttons);
-}
+const ink = usePresenterInk(
+	() => props.snapshot,
+	(patch) => emit('update-snapshot', patch),
+);
 
 // Fit the slide into a notional area; the flex layout (70% width) plus overflow
 // clipping handles the rest.
@@ -100,10 +85,10 @@ const frameStyle = computed(() => ({
 		<div
 			class="pptx-vue-presenter-stage relative overflow-hidden"
 			:style="frameStyle"
-			@pointerdown="onPointerDown"
-			@pointermove="onPointerMove"
-			@pointerup="ink.pointerUp()"
-			@pointercancel="ink.pointerUp()"
+			@pointerdown="ink.onPointerDown"
+			@pointermove="ink.onPointerMove"
+			@pointerup="ink.onPointerUp()"
+			@pointercancel="ink.onPointerUp()"
 		>
 			<SlideStage
 				:slide="slide"

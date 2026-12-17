@@ -43,5 +43,6 @@ export function usePresenterInk(
 		[input],
 	);
 	const onPointerUp = useCallback(() => input.pointerUp(), [input]);
-	return { onPointerDown, onPointerMove, onPointerUp };
+	// A cancelled touch (the browser took the gesture) ends the stroke too.
+	return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp };
 }

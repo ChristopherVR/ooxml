@@ -135,7 +135,9 @@ close the window, the black end screen reads "End of slide show." without "click
 shared `slideShowChrome()` in `ooxml-ui/pptx` makes this decision for every binding.
 
 The presenter draws with the pen, highlighter, eraser and laser of the Presenter View toolbar on
-the console's current slide, in every binding. The audience window draws that ink and the laser dot
+the console's current slide, in every binding. On a phone, where React, Vue and Angular show a
+single-column console, the same four tools sit above the current slide and draw on it the same way.
+The audience window draws that ink and the laser dot
 over the slide itself, not over the whole window: when the window's shape differs from the slide's
 and the slide is letterboxed, the dot and the strokes stay on the content the presenter marked. The
 blank screen and the captions still cover the whole window. The shared `presenterInkMirror()` and

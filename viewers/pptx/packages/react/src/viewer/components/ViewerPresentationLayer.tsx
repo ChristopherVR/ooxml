@@ -68,6 +68,8 @@ export function ViewerPresentationLayer(props: ViewerPresentationLayerProps) {
 						presentationStartTime={presentation.presentationStartTime}
 						onMovePresentationSlide={presentation.movePresentationSlide}
 						onExit={onExitPresentation}
+						snapshot={presentation.presenterSnapshot}
+						onUpdateSnapshot={presentation.updatePresenterSnapshot}
 					/>
 				) : (
 					<PresenterView

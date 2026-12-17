@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight, X } from '@lucide/vue';
-import type { AuthoredSlideRange } from 'ooxml-ui/pptx';
+import type {
+	AuthoredSlideRange,
+	PresentationSnapshot,
+	PresenterConsoleRequestEvent,
+} from 'ooxml-ui/pptx';
 import {
+	createInitialPresentationSnapshot,
 	formatMobileElapsed,
 	mobileElapsedSince,
 	mobileNextThumbSize,
+	mobilePresenterInkRequest,
+	mobilePresenterInkViewState,
 	mobileSlideCounter,
 	nextPresentedSlide,
 	presenterNextDisabled,
@@ -15,7 +22,9 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { notesSegmentsToSpans } from '../composables/presenter-view-utils';
+import { usePresenterInk } from '../composables/usePresenterInk';
 import type { CanvasSize } from '../types';
+import PresentationInkMirror from './PresentationInkMirror.vue';
 import SlideStage from './SlideStage.vue';
 
 /**
@@ -30,23 +39,34 @@ import SlideStage from './SlideStage.vue';
  * Top to bottom: header (elapsed timer + counter + exit), the current slide
  * large, a small next-slide thumbnail, scrollable speaker notes, and prev/next
  * controls; all offset by the device safe-area insets.
+ *
+ * The desktop console's ink tools (laser, pen, highlighter, eraser) sit above
+ * the slide, and the slide draws with the armed one into the session snapshot
+ * through the shared `createPresenterInkInput`, as `PresenterStagePane` does, so
+ * the audience display mirrors what the presenter draws on the phone.
  */
-const props = defineProps<{
-	slides: PptxSlide[];
-	currentSlideIndex: number;
-	canvasSize: CanvasSize;
-	mediaDataUrls: Map<string, string>;
-	/** Timestamp (ms) the presentation started, or `null`. */
-	presentationStartTime: number | null;
-	/** Membership of the running custom show, when one is playing. */
-	activeCustomShow?: { slideRIds: string[] } | null;
-	/** `p:showPr/p:sldRg`, resolved to deck indexes; `null`/`undefined` for no range. */
-	authoredRange?: AuthoredSlideRange | null;
-}>();
+const props = withDefaults(
+	defineProps<{
+		slides: PptxSlide[];
+		currentSlideIndex: number;
+		canvasSize: CanvasSize;
+		mediaDataUrls: Map<string, string>;
+		/** Timestamp (ms) the presentation started, or `null`. */
+		presentationStartTime: number | null;
+		/** Membership of the running custom show, when one is playing. */
+		activeCustomShow?: { slideRIds: string[] } | null;
+		/** `p:showPr/p:sldRg`, resolved to deck indexes; `null`/`undefined` for no range. */
+		authoredRange?: AuthoredSlideRange | null;
+		/** The presenter session snapshot (armed tool, ink, laser). */
+		snapshot?: PresentationSnapshot;
+	}>(),
+	{ snapshot: () => createInitialPresentationSnapshot() },
+);
 
 const emit = defineEmits<{
 	(e: 'move', direction: 1 | -1): void;
 	(e: 'exit'): void;
+	(e: 'update-snapshot', patch: Partial<PresentationSnapshot>): void;
 }>();
 
 const { t } = useI18n();
@@ -112,7 +132,25 @@ const mainScale = computed(() => {
 const mainFrameStyle = computed(() => ({
 	width: `${props.canvasSize.width * mainScale.value}px`,
 	height: `${props.canvasSize.height * mainScale.value}px`,
+	// A stroke must not scroll the page or pull it to refresh.
+	touchAction: 'none',
 }));
+
+// -- Ink: the shared tool strip, and capture on the slide box ----------------
+const inkTools = computed(() => mobilePresenterInkViewState(props.snapshot));
+function onInkTool(event: Event): void {
+	const patch = mobilePresenterInkRequest(
+		(event as PresenterConsoleRequestEvent).detail.id,
+		props.snapshot,
+	);
+	if (patch) {
+		emit('update-snapshot', patch);
+	}
+}
+const ink = usePresenterInk(
+	() => props.snapshot,
+	(patch) => emit('update-snapshot', patch),
+);
 
 // -- Next-slide thumbnail geometry (shared) ---------------------------------
 const thumb = computed(() => mobileNextThumbSize(props.canvasSize.width, props.canvasSize.height));
@@ -155,15 +193,31 @@ const thumbFrameStyle = computed(() => ({
 			</button>
 		</div>
 
-		<!-- Current slide (large) -->
+		<!-- Ink tools: the desktop strip's laser, pen, highlighter and eraser -->
+		<pptx-ui-presenter-console
+			class="pptx-vue-mpresenter-tools"
+			:state.prop="{ ...inkTools, translate: t }"
+			@presenter-console-request="onInkTool"
+		/>
+
+		<!-- Current slide (large); the armed tool draws on it -->
 		<div class="pptx-vue-mpresenter-main flex items-center justify-center bg-black px-3 py-3">
-			<div class="relative overflow-hidden" :style="mainFrameStyle">
+			<div
+				class="pptx-vue-mpresenter-stage relative overflow-hidden"
+				data-pptx-presenter-slide
+				:style="mainFrameStyle"
+				@pointerdown="ink.onPointerDown"
+				@pointermove="ink.onPointerMove"
+				@pointerup="ink.onPointerUp()"
+				@pointercancel="ink.onPointerUp()"
+			>
 				<SlideStage
 					:slide="currentSlide"
 					:canvas-size="canvasSize"
 					:media-data-urls="mediaDataUrls"
 					:scale="mainScale"
 				/>
+				<PresentationInkMirror :snapshot="snapshot" />
 			</div>
 		</div>
 

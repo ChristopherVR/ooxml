@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { presenterNextDisabled, presenterPrevDisabled } from './presenter-chrome';
+import { createInitialPresentationSnapshot } from './presentation-session';
+import {
+	PRESENTER_CONSOLE_ORDER,
+	presenterNextDisabled,
+	presenterPrevDisabled,
+} from './presenter-chrome';
 import {
 	formatMobileElapsed,
 	MOBILE_NEXT_THUMB_WIDTH,
+	MOBILE_PRESENTER_INK_CONTROLS,
 	mobileElapsedSince,
 	mobileNextThumbSize,
+	mobilePresenterInkRequest,
+	mobilePresenterInkViewState,
 	mobileSlideCounter,
 } from './presenter-mobile';
 
@@ -92,5 +100,44 @@ describe('formatMobileElapsed', () => {
 
 	it('treats negative input as zero', () => {
 		expect(formatMobileElapsed(-5000)).toBe('00:00');
+	});
+});
+
+describe('phone presenter ink tools', () => {
+	const armed = (tool: 'laser' | 'pen' | 'highlighter' | 'eraser' | 'none') => ({
+		...createInitialPresentationSnapshot(),
+		pointer: { tool, x: 0.2, y: 0.3, color: '#00ff00' },
+	});
+
+	it('are the desktop strip tool slots, in strip order', () => {
+		const inStrip = MOBILE_PRESENTER_INK_CONTROLS.map((id) => PRESENTER_CONSOLE_ORDER.indexOf(id));
+		expect(inStrip.every((index) => index >= 0)).toBeTruthy();
+		expect(inStrip).toStrictEqual([...inStrip].sort((a, b) => a - b));
+	});
+
+	it('presses only the armed tool and limits the strip to the tools', () => {
+		const state = mobilePresenterInkViewState({ ...armed('pen'), blackout: 'black', paused: true });
+		expect(state.active).toStrictEqual(['pen']);
+		expect(state.disabled).toStrictEqual([]);
+		expect(state.controls).toBe(MOBILE_PRESENTER_INK_CONTROLS);
+		expect(mobilePresenterInkViewState(createInitialPresentationSnapshot()).active).toStrictEqual(
+			[],
+		);
+	});
+
+	it('arms a tool keeping the pointer, and disarms it on a second press', () => {
+		expect(mobilePresenterInkRequest('highlighter', armed('pen'))).toStrictEqual({
+			pointer: { tool: 'highlighter', x: 0.2, y: 0.3, color: '#00ff00' },
+		});
+		expect(mobilePresenterInkRequest('pen', armed('pen'))?.pointer?.tool).toBe('none');
+		// No pointer yet: the default one is armed.
+		expect(
+			mobilePresenterInkRequest('laser', createInitialPresentationSnapshot())?.pointer,
+		).toMatchObject({ tool: 'laser', x: 0.5, y: 0.5 });
+	});
+
+	it('ignores slots that are not phone ink tools', () => {
+		expect(mobilePresenterInkRequest('end', armed('pen'))).toBeNull();
+		expect(mobilePresenterInkRequest('blackout-black', armed('pen'))).toBeNull();
 	});
 });

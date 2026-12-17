@@ -17,16 +17,38 @@
 		</button>
 	</div>
 
-	<!-- Current slide (large) -->
+	<!-- Ink tools: the desktop strip's laser, pen, highlighter and eraser -->
+	<pptx-ui-presenter-console
+		class="pptx-ng-mpresenter-tools"
+		[state]="inkTools()"
+		(presenter-console-request)="onInkTool($event)"
+	/>
+
+	<!-- Current slide (large). The armed tool draws into the session snapshot
+	     (shared createPresenterInkInput), measured against the slide itself; the
+	     mirror is projected into the slide box. -->
 	<div class="pptx-ng-mpresenter-main">
-		<div class="pptx-ng-mpresenter-main-stage">
+		<div
+			class="pptx-ng-mpresenter-main-stage"
+			data-pptx-presenter-slide
+			(pointerdown)="ink.down($event)"
+			(pointermove)="ink.move($event)"
+			(pointerup)="ink.up()"
+			(pointercancel)="ink.up()"
+		>
 			<pptx-slide-canvas
+				#currentCanvas
 				[slide]="currentPreviewSlide()"
 				[canvasSize]="canvasSize()"
 				[mediaDataUrls]="mediaDataUrls()"
 				[zoom]="1"
 				[interactive]="false"
-			/>
+			>
+				<pptx-presentation-ink-mirror
+					[snapshot]="presenterWindow.snapshot()"
+					[counterScale]="currentCanvas.effectiveScalePublic()"
+				/>
+			</pptx-slide-canvas>
 		</div>
 	</div>
 

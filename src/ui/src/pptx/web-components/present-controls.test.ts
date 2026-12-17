@@ -229,6 +229,24 @@ describe('pptx-ui-presenter-console', () => {
 		expect(audience.innerHTML).not.toBe(before);
 	});
 
+	it('limits the strip to the listed slots, and restores the whole strip', () => {
+		const host = document.createElement('pptx-ui-presenter-console');
+		host.state = { active: ['pen'], disabled: [], controls: ['eraser', 'laser', 'pen'] };
+		document.body.append(host);
+		const ids = () =>
+			Array.from(host.shadowRoot!.querySelectorAll('[data-pptx-presenter-control]')).map(
+				(node) => (node as HTMLElement).dataset.pptxPresenterControl,
+			);
+		// Inventory order, never the list's: the phone strip reads as the desktop's tools.
+		expect(ids()).toStrictEqual(['laser', 'pen', 'eraser']);
+		const pen = host.shadowRoot!.querySelector<HTMLButtonElement>(
+			'[data-pptx-presenter-control="pen"]',
+		)!;
+		expect(pen.getAttribute('aria-pressed')).toBe('true');
+		host.state = { active: [], disabled: [] };
+		expect(ids()).toStrictEqual([...PRESENTER_CONSOLE_ORDER]);
+	});
+
 	it('emits the control id for each activation', () => {
 		const host = document.createElement('pptx-ui-presenter-console');
 		host.state = { active: [], disabled: [] };

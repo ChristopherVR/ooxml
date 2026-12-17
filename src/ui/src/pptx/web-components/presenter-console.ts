@@ -23,9 +23,11 @@ const identity = (key: string): string => key;
  * `PRESENTER_CONSOLE_CONTROLS` inventory with its `data-pptx-presenter-control`
  * ids. `state.active` lists the toggles that read as on (which also swaps a
  * control's active icon and label) and `state.disabled` the inert ones; derive
- * both with `presenterConsoleViewState`. Each activation emits one bubbling,
- * composed `presenter-console-request` intent with the control id. The host
- * carries `data-pptx-presenter-toolbar` and `data-pptx-presenter-strip`.
+ * both with `presenterConsoleViewState`; `state.controls`, when given, limits
+ * the strip to those slots (the phone console's ink tools). Each activation
+ * emits one bubbling, composed `presenter-console-request` intent with the
+ * control id. The host carries `data-pptx-presenter-toolbar` and
+ * `data-pptx-presenter-strip`.
  */
 export function definePptxPresenterConsole(registry: CustomElementRegistry): void {
 	if (registry.get('pptx-ui-presenter-console')) {
@@ -33,6 +35,8 @@ export function definePptxPresenterConsole(registry: CustomElementRegistry): voi
 	}
 	class PresenterConsole extends HTMLElement implements PptxUiPresenterConsoleElement {
 		private model: PresenterConsoleViewState = { active: [], disabled: [] };
+		/** The `controls` list the strip holds now; null for the whole inventory. */
+		private shown: string | null = null;
 		private readonly strip = this.ownerDocument.createElement('div');
 		private readonly slots = PRESENTER_CONSOLE_CONTROLS.map((control) => {
 			const doc = this.ownerDocument;
@@ -90,6 +94,18 @@ export function definePptxPresenterConsole(registry: CustomElementRegistry): voi
 			const t = s.translate ?? identity;
 			this.dataset.pptxPresenterToolbar = '';
 			this.dataset.pptxPresenterStrip = '';
+			const shown = s.controls ? s.controls.join(' ') : null;
+			if (shown !== this.shown) {
+				// A subset strip (the phone console's ink tools) leaves the other slots
+				// out of the tree, so nothing hidden is still reachable by id or Tab.
+				this.shown = shown;
+				const ids = s.controls;
+				this.strip.replaceChildren(
+					...this.slots
+						.filter((slot) => !ids || ids.includes(slot.control.id))
+						.map((slot) => slot.node),
+				);
+			}
 			for (const { control, node, icons } of this.slots) {
 				if (control.kind === 'divider' || control.kind === 'spacer') {
 					continue;

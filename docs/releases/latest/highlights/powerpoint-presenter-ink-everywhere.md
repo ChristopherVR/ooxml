@@ -10,6 +10,10 @@ five bindings. Before, only the React and vanilla viewers mirrored ink. The audi
 the slide itself, so when its window has a different shape and the slide is letterboxed, the dot and
 the strokes stay on what the presenter marked instead of drifting toward the edges.
 
+The phone presenter console of the React, Vue and Angular viewers draws too: the laser, pen,
+highlighter and eraser sit above the current slide, and what the presenter draws on a phone reaches
+the audience window. Before, the phone console had no drawing tools at all.
+
 Viewers of a broadcast slideshow now follow the presenter by the same rule in every binding: they
 move each time the presenter changes slide and can look back at an earlier slide in between, without
 being pulled back by a collaborator's edit.

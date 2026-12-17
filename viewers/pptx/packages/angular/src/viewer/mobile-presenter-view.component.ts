@@ -2,6 +2,7 @@ import { NgStyle } from '@angular/common';
 import {
 	ChangeDetectionStrategy,
 	Component,
+	CUSTOM_ELEMENTS_SCHEMA,
 	DestroyRef,
 	computed,
 	inject,
@@ -9,12 +10,20 @@ import {
 	output,
 	signal,
 } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
-import type { AuthoredSlideRange, CanvasSize, ShowOrderCustomShow } from 'ooxml-ui/pptx';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import type {
+	AuthoredSlideRange,
+	CanvasSize,
+	PresenterConsoleRequestEvent,
+	PresenterConsoleViewState,
+	ShowOrderCustomShow,
+} from 'ooxml-ui/pptx';
 import {
 	formatMobileElapsed,
 	mobileElapsedSince,
 	mobileNextThumbSize,
+	mobilePresenterInkRequest,
+	mobilePresenterInkViewState,
 	mobileSlideCounter,
 	presenterNextDisabled,
 	presenterPrevDisabled,
@@ -22,8 +31,16 @@ import {
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
-import { currentSlideAt, nextSlideAfter, resolvePresenterNotes } from './presenter-view-helpers';
+import { PresentationInkMirrorComponent } from './presentation-ink-mirror.component';
+import {
+	currentSlideAt,
+	nextSlideAfter,
+	presenterConsoleInk,
+	resolvePresenterNotes,
+} from './presenter-view-helpers';
+import { PresenterWindowService } from './presenter-window.service';
 import { SlideCanvasComponent } from './slide-canvas.component';
+import { translationsSignal } from './translations-signal';
 
 /** Clock tick interval (ms) for the elapsed-timer display. */
 const CLOCK_TICK_MS = 1000;
@@ -42,6 +59,11 @@ const CLOCK_TICK_MS = 1000;
  * re-exported via `../internal/shared`). Slide rendering reuses
  * `pptx-slide-canvas` like the desktop presenter.
  *
+ * The desktop strip's ink tools (laser, pen, highlighter, eraser) sit above the
+ * slide, and the slide draws with the armed one into the presenter session
+ * snapshot through the shared `createPresenterInkInput` (`presenterConsoleInk`,
+ * as the desktop console does), so the audience display mirrors the phone.
+ *
  * Selector: `pptx-mobile-presenter-view`. Keyboard navigation is owned by the
  * orchestrator; this component registers no document keydown listener.
  */
@@ -49,7 +71,8 @@ const CLOCK_TICK_MS = 1000;
 	selector: 'pptx-mobile-presenter-view',
 	standalone: true,
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [NgStyle, SlideCanvasComponent, TranslatePipe],
+	schemas: [CUSTOM_ELEMENTS_SCHEMA],
+	imports: [NgStyle, SlideCanvasComponent, PresentationInkMirrorComponent, TranslatePipe],
 	styleUrl: './mobile-presenter-view.component.css',
 	templateUrl: './mobile-presenter-view.component.html',
 })
@@ -90,6 +113,34 @@ export class MobilePresenterViewComponent {
 
 	/** Live wall-clock (epoch ms), advanced once per second. */
 	private readonly now = signal(Date.now());
+
+	/** The presenter session both windows share (armed tool, ink, laser). */
+	protected readonly presenterWindow = inject(PresenterWindowService);
+	private readonly translate = inject(TranslateService);
+	private readonly translations = translationsSignal(this.translate);
+
+	/** The slide's ink capture into the session snapshot (the audience mirrors it). */
+	protected readonly ink = presenterConsoleInk(this.presenterWindow);
+
+	/** The desktop strip, limited to its ink tools; pressed = the armed tool. */
+	protected readonly inkTools = computed<PresenterConsoleViewState>(() => {
+		this.translations();
+		return {
+			...mobilePresenterInkViewState(this.presenterWindow.snapshot()),
+			translate: (key, params) => this.translate.instant(key, params),
+		};
+	});
+
+	/** A press on an ink tool arms it, or puts the armed one down. */
+	protected onInkTool(event: Event): void {
+		const patch = mobilePresenterInkRequest(
+			(event as PresenterConsoleRequestEvent).detail.id,
+			this.presenterWindow.snapshot(),
+		);
+		if (patch) {
+			this.presenterWindow.updateSnapshot(patch);
+		}
+	}
 
 	constructor() {
 		if (typeof setInterval !== 'undefined') {

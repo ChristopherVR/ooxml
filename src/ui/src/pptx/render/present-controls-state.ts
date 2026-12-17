@@ -69,6 +69,12 @@ export interface PresenterConsoleViewState {
 	active: readonly string[];
 	/** Ids of controls that are disabled. */
 	disabled: readonly string[];
+	/**
+	 * The slots to render, in inventory order (unlisted slots are left out of
+	 * the strip). Omitted, the whole strip renders. The phone console shows only
+	 * its ink tools (`MOBILE_PRESENTER_INK_CONTROLS`).
+	 */
+	controls?: readonly string[];
 	translate?: ChromeTranslate;
 }
 

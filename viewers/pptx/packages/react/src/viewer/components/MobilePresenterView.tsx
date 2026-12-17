@@ -1,5 +1,6 @@
-import type { AuthoredSlideRange, ShowOrderCustomShow } from 'ooxml-ui/pptx';
+import type { AuthoredSlideRange, PresentationSnapshot, ShowOrderCustomShow } from 'ooxml-ui/pptx';
 import {
+	createInitialPresentationSnapshot,
 	formatMobileElapsed,
 	mobileElapsedSince,
 	mobileSlideCounter,
@@ -21,16 +22,24 @@ import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
  * insets. All pure geometry / labels / time formatting come from
  * `pptx-viewer-shared` (`presenter-mobile`).
  *
+ * The desktop console's ink tools (laser, pen, highlighter, eraser) sit above
+ * the slide, and the slide draws with the armed one into the session snapshot
+ * through the shared `createPresenterInkInput` (`usePresenterInk`, as the
+ * desktop console does), so the audience display mirrors the phone's ink.
+ *
  * Keyboard navigation is owned by the parent `usePresentationKeyboard` hook;
  * this component registers no key listener (matching `PresenterView`).
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { LuChevronLeft, LuChevronRight, LuX } from 'react-icons/lu';
 
 import { useTranslation } from '../i18n/use-translation';
 import type { CanvasSize } from '../types';
+import { MobilePresenterInkTools } from './MobilePresenterInkTools';
+import { PresentationInkMirror } from './PresentationInkMirror';
 import { renderNotesSegments } from './presenter-view-utils';
 import { ScaledSlidePreview } from './ScaledSlidePreview';
+import { usePresenterInk } from './usePresenterInk';
 
 // ---------------------------------------------------------------------------
 // Props (a subset of PresenterViewProps so the two are wiring-compatible)
@@ -48,7 +57,13 @@ export interface MobilePresenterViewProps {
 	presentationStartTime: number | null;
 	onMovePresentationSlide: (direction: 1 | -1) => void;
 	onExit: () => void;
+	/** The presenter session snapshot (armed tool, ink, laser). */
+	snapshot?: PresentationSnapshot;
+	/** Merge a patch into the session snapshot (the audience display mirrors it). */
+	onUpdateSnapshot?: (patch: Partial<PresentationSnapshot>) => void;
 }
+
+const noUpdate = (): void => undefined;
 
 // ---------------------------------------------------------------------------
 // Component
@@ -64,8 +79,13 @@ export function MobilePresenterView({
 	presentationStartTime,
 	onMovePresentationSlide,
 	onExit,
+	snapshot: snapshotProp,
+	onUpdateSnapshot = noUpdate,
 }: MobilePresenterViewProps): React.ReactElement {
 	const { t } = useTranslation();
+	const initialSnapshot = useMemo(() => createInitialPresentationSnapshot(), []);
+	const snapshot = snapshotProp ?? initialSnapshot;
+	const ink = usePresenterInk(snapshot, onUpdateSnapshot);
 
 	// -- Elapsed timer (1 Hz tick) -------------------------------------------
 	const [now, setNow] = useState(Date.now());
@@ -132,14 +152,25 @@ export function MobilePresenterView({
 				</button>
 			</div>
 
-			{/* Current slide (large) */}
+			{/* Ink tools: the desktop strip's laser, pen, highlighter and eraser */}
+			<MobilePresenterInkTools snapshot={snapshot} onUpdateSnapshot={onUpdateSnapshot} />
+
+			{/* Current slide (large); the armed tool draws on it. The box is the
+			    slide itself (the preview sets its height), so points are fractions
+			    of the slide. touch-action: a stroke must not scroll or refresh. */}
 			<div className='flex items-center justify-center bg-black px-3 py-3'>
-				<div className='w-full max-w-[640px]'>
+				<div
+					data-pptx-presenter-slide
+					className='relative w-full max-w-[640px]'
+					style={{ touchAction: 'none' }}
+					{...ink}
+				>
 					<ScaledSlidePreview
 						slide={currentSlide}
 						templateElements={templateElements}
 						canvasSize={canvasSize}
 					/>
+					<PresentationInkMirror snapshot={snapshot} />
 				</div>
 			</div>
 
