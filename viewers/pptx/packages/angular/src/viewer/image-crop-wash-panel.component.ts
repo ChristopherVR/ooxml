@@ -126,7 +126,6 @@ export class ImageCropWashPanelComponent {
 	readonly patch = output<Partial<PptxElement>>();
 	protected readonly cropSections = PICTURE_CROP_SECTIONS;
 	protected readonly cropShapes = CROP_SHAPES;
-	protected readonly effects = computed(() => (this.element() as ImageElement).imageEffects ?? {});
 	protected readonly cropShape = computed(
 		() => (this.element() as ImageElement & { cropShape?: PptxCropShape }).cropShape ?? 'none',
 	);
@@ -165,8 +164,5 @@ export class ImageCropWashPanelComponent {
 			return;
 		}
 		this.patch.emit({ cropShape: value } as Partial<PptxElement>);
-	}
-	private updateEffects(update: Partial<PptxImageEffects>): void {
-		this.patch.emit({ imageEffects: { ...this.effects(), ...update } } as Partial<PptxElement>);
 	}
 }

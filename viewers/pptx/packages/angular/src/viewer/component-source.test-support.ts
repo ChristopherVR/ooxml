@@ -14,7 +14,7 @@
  * Not a `.test.ts` file on purpose: vitest's `include` is `src/**\/*.test.ts`,
  * and a shared helper is not a suite.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**

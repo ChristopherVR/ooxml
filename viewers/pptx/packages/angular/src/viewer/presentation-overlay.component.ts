@@ -336,28 +336,6 @@ export class PresentationOverlayComponent implements OnInit {
 	protected readonly endOfShow = this.navigator.endOfShow;
 	protected readonly activeTransition = this.navigator.activeTransition;
 
-	/** Mirror the host's audience "session ended" flag onto the end screen. */
-	private readonly syncSessionEnded = effect(() => {
-		if (this.sessionEnded()) {
-			this.endOfShow.set(true);
-		}
-	});
-
-	/**
-	 * Adopt an index the host PUSHED in (an audience display mirrors one).
-	 *
-	 * `startIndex` is this effect's only dependency, deliberately. `syncFromHost`
-	 * reads the navigator's own `currentIndex` to decide whether anything
-	 * changed, and tracking that read made the effect re-run on the show's own
-	 * advances: any host whose `startIndex` did not follow the show then re-armed
-	 * itself and yanked the slide straight back. That is exactly what a running
-	 * custom show used to do, and why Angular alone never left its first slide.
-	 */
-	private readonly syncExternalIndex = effect(() => {
-		const requested = this.startIndex();
-		untracked(() => this.navigator.syncFromHost(requested));
-	});
-
 	/**
 	 * Zoom-navigation context (provided at this component level). The handler is
 	 * registered in the constructor so a descendant zoom tile can jump to its
@@ -404,6 +382,26 @@ export class PresentationOverlayComponent implements OnInit {
 	private readonly slideKeyframes: SlideKeyframesStyle = createSlideKeyframesStyle();
 
 	constructor() {
+		// Mirror the host's audience "session ended" flag onto the end screen.
+		effect(() => {
+			if (this.sessionEnded()) {
+				this.endOfShow.set(true);
+			}
+		});
+
+		// Adopt an index the host PUSHED in (an audience display mirrors one).
+		//
+		// `startIndex` is this effect's only dependency, deliberately. `syncFromHost`
+		// reads the navigator's own `currentIndex` to decide whether anything
+		// changed, and tracking that read made the effect re-run on the show's own
+		// advances: any host whose `startIndex` did not follow the show then re-armed
+		// itself and yanked the slide straight back. That is exactly what a running
+		// custom show used to do, and why Angular alone never left its first slide.
+		effect(() => {
+			const requested = this.startIndex();
+			untracked(() => this.navigator.syncFromHost(requested));
+		});
+
 		setupPresentationTouchGestures(() => this.rootRef()?.nativeElement, {
 			onSwipeForward: () => this.input.advanceFromClick(),
 			onSwipeBackward: () => this.navigator.navigate('prev'),

@@ -12,7 +12,7 @@
 // Usage:
 //   node vue-css-merge.mjs save  <cssPath>   (run right after `vite build`)
 //   node vue-css-merge.mjs merge <cssPath>   (run right after the Tailwind CLI pass)
-import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 
 /** The Tailwind output followed by the SFC stylesheet. Throws if the SFC styles are missing. */
 export function mergeScopedCss(tailwindCss, sfcCss) {

@@ -1904,11 +1904,6 @@ export class PowerPointViewerComponent
 		}),
 	);
 	protected readonly customizationService = inject(ViewerCustomizationService);
-	private readonly customizationInputSync = this.customizationService.bindInput(this.customization);
-	private readonly allowExternalContentSync = this.customizationService.bindAllowExternalContent(
-		this.allowExternalContent,
-	);
-	private readonly googleFontsSync = this.customizationService.bindGoogleFonts(this.googleFonts);
 	/**
 	 * Host `googleFonts` first, else Trust Center > "Download fonts": what the
 	 * webfont effect and the load-time wait use. A computed, so the effect
@@ -2139,13 +2134,6 @@ export class PowerPointViewerComponent
 	/** Handle on the secondary-dialog host (keep-annotations prompt). */
 	private readonly extraDialogs = viewChild(ViewerExtraDialogsComponent);
 
-	/** Surface the encrypted-file notice dialog alongside the inline fallback. */
-	private readonly encryptedNotice = effect(() => {
-		if (this.loader.isEncrypted()) {
-			this.dialogs.showEncrypted.set(true);
-		}
-	});
-
 	private readonly editorCanvas = viewChild<SlideCanvasComponent>('editorCanvas');
 	/** The `<main>` host; used to locate the live `.pptx-ng-canvas-stage`. */
 	private readonly mainEl = viewChild<ElementRef<HTMLElement>>('mainEl');
@@ -2154,28 +2142,6 @@ export class PowerPointViewerComponent
 	private readonly vbaSession = signal<ReturnType<typeof mountPowerPointVba> | undefined>(
 		undefined,
 	);
-	private readonly vbaRoot = effect((onCleanup) => {
-		const root = this.viewerRoot()?.nativeElement;
-		if (!root) return;
-		const mounted = mountPowerPointVba(root, {
-			name: () => this.fileName(),
-			locale: () => this.localeCode(),
-			readOnly: () => !this.canEdit(),
-			slides: () => this.editor.slides(),
-			editingText: () => this.canvasEditing.editingId() !== null,
-			updateElements: (updates) => this.updateElements(updates),
-			onChange: () => {
-				this.editor.dirty.set(true);
-				this.vbaEdit.update((value) => value + 1);
-			},
-		});
-		this.vbaSession.set(mounted);
-		onCleanup(() => mounted.dispose());
-	});
-	private readonly vbaDocument = effect(() => {
-		const handler = this.loader.loading() || this.loader.error() ? null : this.loader.getHandler();
-		this.vbaSession()?.document(handler);
-	});
 	private readonly drawCanvasPort = createDrawCanvasPort(
 		() => ({
 			slides: this.editor.slides(),
@@ -2189,36 +2155,6 @@ export class PowerPointViewerComponent
 			this.editor.select(selectedId ? [selectedId] : []);
 		},
 	);
-	private readonly drawCanvas = effect((onCleanup) => {
-		const root = this.viewerRoot()?.nativeElement;
-		if (root) onCleanup(attachDrawCanvas(root, this.drawCanvasPort));
-	});
-	private readonly drawSlide = effect(() => {
-		this.drawCanvasPort.getSlide();
-		const root = this.viewerRoot()?.nativeElement;
-		if (root) notifyDrawCanvas(root);
-	});
-	private readonly hyperlinkNavigation = effect((onCleanup) => {
-		const root = this.viewerRoot()?.nativeElement;
-		if (!root) {
-			return;
-		}
-		onCleanup(
-			attachViewerHyperlinks(root, {
-				translate: (key) => this.translateService.instant(key),
-				getState: () => ({
-					slide: this.editor.slides()[this.activeSlideIndex()],
-					slideCount: this.editor.slides().length,
-					currentSlideIndex: this.activeSlideIndex(),
-					editable: this.canEdit(),
-					presenting: this.presentationMode.presenting(),
-				}),
-				goToSlide: (index) => this.goTo(index),
-				onHyperlinkClick: (link) => this.onHyperlinkClick()?.(link),
-				confirmExternalHyperlink: (url) => this.viewerOpts.confirmExternalHyperlink(url),
-			}),
-		);
-	});
 	/**
 	 * The docked "Speaker notes" strip's `<aside>` (only rendered on desktop
 	 * while editing with chrome visible) and its live height, so the
@@ -2545,24 +2481,6 @@ export class PowerPointViewerComponent
 		new Map(),
 	);
 
-	/** Lazily loads layout artwork the first time the canvas menu's gallery opens. */
-	private readonly loadCanvasLayoutPreviewsEffect = effect(() => {
-		if (!this.canvasLayoutGalleryPos() || this.canvasLayoutPreviews().size > 0) {
-			return;
-		}
-		const handler = this.loader.getHandler();
-		if (!handler) {
-			return;
-		}
-		void handler
-			.getLayoutPreviews()
-			.then((previews) => {
-				this.canvasLayoutPreviews.set(new Map(previews.map((preview) => [preview.path, preview])));
-				return undefined;
-			})
-			.catch(() => undefined);
-	});
-
 	/** Apply the picked layout to the active slide and close the gallery. */
 	protected onCanvasLayoutSelect(layout: PptxLayoutOption): void {
 		void this.editor.applyLayout(this.activeSlideIndex(), layout.path);
@@ -2776,6 +2694,100 @@ export class PowerPointViewerComponent
 
 	constructor() {
 		super();
+		// Follow the host's customization, allowExternalContent and googleFonts inputs.
+		this.customizationService.bindInput(this.customization);
+		this.customizationService.bindAllowExternalContent(this.allowExternalContent);
+		this.customizationService.bindGoogleFonts(this.googleFonts);
+
+		// Surface the encrypted-file notice dialog alongside the inline fallback.
+		effect(() => {
+			if (this.loader.isEncrypted()) {
+				this.dialogs.showEncrypted.set(true);
+			}
+		});
+
+		// Mount the macro host on the viewer root.
+		effect((onCleanup) => {
+			const root = this.viewerRoot()?.nativeElement;
+			if (!root) return;
+			const mounted = mountPowerPointVba(root, {
+				name: () => this.fileName(),
+				locale: () => this.localeCode(),
+				readOnly: () => !this.canEdit(),
+				slides: () => this.editor.slides(),
+				editingText: () => this.canvasEditing.editingId() !== null,
+				updateElements: (updates) => this.updateElements(updates),
+				onChange: () => {
+					this.editor.dirty.set(true);
+					this.vbaEdit.update((value) => value + 1);
+				},
+			});
+			this.vbaSession.set(mounted);
+			onCleanup(() => mounted.dispose());
+		});
+
+		// Give the macro host the loaded document.
+		effect(() => {
+			const handler =
+				this.loader.loading() || this.loader.error() ? null : this.loader.getHandler();
+			this.vbaSession()?.document(handler);
+		});
+
+		// Attach the Draw tab's canvas, and repaint it when the slide changes.
+		effect((onCleanup) => {
+			const root = this.viewerRoot()?.nativeElement;
+			if (root) onCleanup(attachDrawCanvas(root, this.drawCanvasPort));
+		});
+
+		effect(() => {
+			this.drawCanvasPort.getSlide();
+			const root = this.viewerRoot()?.nativeElement;
+			if (root) notifyDrawCanvas(root);
+		});
+
+		// Route hyperlink clicks on the viewer root.
+		effect((onCleanup) => {
+			const root = this.viewerRoot()?.nativeElement;
+			if (!root) {
+				return;
+			}
+			onCleanup(
+				attachViewerHyperlinks(root, {
+					translate: (key) => this.translateService.instant(key),
+					getState: () => ({
+						slide: this.editor.slides()[this.activeSlideIndex()],
+						slideCount: this.editor.slides().length,
+						currentSlideIndex: this.activeSlideIndex(),
+						editable: this.canEdit(),
+						presenting: this.presentationMode.presenting(),
+					}),
+					goToSlide: (index) => this.goTo(index),
+					onHyperlinkClick: (link) => this.onHyperlinkClick()?.(link),
+					confirmExternalHyperlink: (url) => this.viewerOpts.confirmExternalHyperlink(url),
+				}),
+			);
+		});
+
+		// Lazily loads layout artwork the first time the canvas menu's gallery opens.
+		effect(() => {
+			if (!this.canvasLayoutGalleryPos() || this.canvasLayoutPreviews().size > 0) {
+				return;
+			}
+			const handler = this.loader.getHandler();
+			if (!handler) {
+				return;
+			}
+			void handler
+				.getLayoutPreviews()
+				.then((previews) => {
+					this.canvasLayoutPreviews.set(
+						new Map(previews.map((preview) => [preview.path, preview])),
+					);
+					return undefined;
+				})
+				.catch(() => undefined);
+		});
+
 		this.editor.importSlides.set((source, indexes) =>
 			this.slidePackageClipboard.importSlides(this.activeSlideIndex() + 1, source, indexes),
 		);

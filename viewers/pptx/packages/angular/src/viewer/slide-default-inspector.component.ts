@@ -227,11 +227,6 @@ export class SlideDefaultInspectorComponent {
 	protected readonly activeTab = signal<SlideInspectorTab>('properties');
 	/** A Format pane request (Format Shape..., a ribbon launcher) shows the Properties tab. */
 	private readonly formatPaneState = controllerSignal(this.inspectorPanel.formatPane);
-	private readonly showPropertiesOnRequest = effect(() => {
-		if (this.formatPaneState().request) {
-			untracked(() => this.activeTab.set('properties'));
-		}
-	});
 
 	protected readonly activeSlide = computed(() => this.editor.slides()[this.slideIndex()]);
 
@@ -256,4 +251,12 @@ export class SlideDefaultInspectorComponent {
 			};
 		});
 	});
+
+	constructor() {
+		effect(() => {
+			if (this.formatPaneState().request) {
+				untracked(() => this.activeTab.set('properties'));
+			}
+		});
+	}
 }

@@ -16,13 +16,11 @@
 import {
 	ChangeDetectionStrategy,
 	Component,
-	ElementRef,
 	HostListener,
 	computed,
 	input,
 	output,
 	signal,
-	viewChild,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { PptxSlide } from 'pptx-viewer-core';
@@ -44,7 +42,6 @@ import type { SlideSearchMatch } from './slide-search';
 			<!-- Input row -->
 			<div class="pptx-find-bar__row">
 				<input
-					#queryInput
 					class="pptx-find-bar__input"
 					type="search"
 					[placeholder]="'pptx.findBar.placeholder' | translate"
@@ -232,12 +229,6 @@ export class FindBarComponent {
 
 	/** Emits when the user closes the find bar (Escape or ✕). */
 	readonly closed = output<void>();
-
-	// -------------------------------------------------------------------------
-	// Template reference
-	// -------------------------------------------------------------------------
-
-	private readonly queryInputRef = viewChild<ElementRef<HTMLInputElement>>('queryInput');
 
 	// -------------------------------------------------------------------------
 	// State

@@ -73,7 +73,6 @@ export function renderMediaElement(
 
 	// Extract media info from the element (already narrowed by type guard above)
 	const mediaType = element.mediaType;
-	const mediaPath = element.mediaPath;
 	const mediaMimeType = element.mediaMimeType;
 
 	// Try to resolve the media data URL (base64-encoded by PptxHandler)
