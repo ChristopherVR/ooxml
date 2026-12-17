@@ -100,6 +100,10 @@ Full reference: [framework bindings](https://christophervr.github.io/ooxml/xlsx/
 
 See [callbacks and events](https://christophervr.github.io/ooxml/xlsx/bindings#callbacks-and-events).
 
+## Reactive state
+
+`state()` is a signal of the editor's state (`dirty`, `readOnly`, `mode`, `zoom`, `activeSheet`, `selection`, `loading`, `canUndo`, `canRedo` and `fileName`); it is `null` before the view initialises. `(error)` is the standard name for `(workbookError)`. `SpreadsheetEditorSignalsComponent` (`<spreadsheet-editor-signals>`) is the same editor written with signal `input()`s, a `model()` for `[(readOnly)]`, `output()`s and a `handle` field; `SpreadsheetEditorComponent` is unchanged. [More](https://christophervr.github.io/ooxml/xlsx/frameworks/angular#reactive-state).
+
 ## Open and save files
 
 The editor opens `.xlsx`, `.xlsm` (macros never run), `.xltx`, password-protected workbooks, legacy `.xls`, OpenDocument `.ods` and `.fods` and `.csv`; `.xls` and `.csv` are saved as `.xlsx`, while `.ods` and `.fods` are saved as `.ods`. `save()` resolves to an `.xlsx` Blob (an `.ods` package for an `.ods` file name) and does not clear `dirty`: call `markClean()` once you have stored it, or use `download()`, which does both. `saveBytes('csv')` exports the active sheet. The model API (`createWorkbook`, `loadWorkbook`, `saveWorkbook`, `detectWorkbookFormat` and the rest of `@christophervr/xlsx-core`) is re-exported here, so headless work needs no second install. The editor mounts in `ngAfterViewInit`, and inputs are forwarded only when they change, so it works with zoneless change detection.

@@ -32,24 +32,25 @@ All bindings, including `mountEditorSurface`, accept `limits?: XlsxLoadLimits`. 
 
 ## Callbacks and events
 
-| Callback (React, Solid, vanilla) | Vue event              | Angular output        | Svelte prop             | Payload                                      |
-| -------------------------------- | ---------------------- | --------------------- | ----------------------- | -------------------------------------------- |
-| `onWorkbookChange`               | `workbook-change`      | `workbookChange`      | `onworkbookchange`      | `Workbook`                                   |
-| `onLoad`                         | `workbook-load`        | `workbookLoad`        | `onload`                | `{ workbook, fileName, sheetCount }`         |
-| `onWorkbookError`                | `workbook-error`       | `workbookError`       | `onworkbookerror`       | `Error`                                      |
-| `onSelectionChange`              | `selection-change`     | `selectionChange`     | `onselectionchange`     | `{ sheet, ref, active }`                     |
-| `onDirtyChange`                  | `dirty-change`         | `dirtyChange`         | `ondirtychange`         | `boolean`                                    |
-| `onReadOnlyChange`               | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      | `boolean`                                    |
-| `onModeChange`                   | `mode-change`          | `modeChange`          | `onmodechange`          | `'edit' \| 'view'`, then `{ mode, locked }`  |
-| `onZoomChange`                   | `zoom-change`          | `zoomChange`          | `onzoomchange`          | percent, then `{ zoom, sheet }`              |
-| `onFileCommand`                  | `file-command`         | `fileCommand`         | `onfilecommand`         | `CustomEvent<FileCommandDetail>`, cancelable |
-| `onWorkbookWarning`              | `workbook-warning`     | `workbookWarning`     | `onworkbookwarning`     | `string[]`                                   |
-| `onRibbonAction`                 | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        | `{ id }`                                     |
-| `onRibbonCustomize`              | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     | `string[]` (hidden actions)                  |
-| `onSheetChange`                  | `sheet-change`         | `sheetChange`         | `onsheetchange`         | `{ index, name }`                            |
-| `onRibbonAddIn`                  | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         | `{ tab, command }`                           |
-| `onCollaborationChange`          | `collaboration-change` | `collaborationChange` | `oncollaborationchange` | `XlsxCollaborationState`                     |
-| `onReady`                        | `ready`                | `ready`               | `onready`               | the `<xlsx-editor>` element                  |
+| Callback (React, Solid, vanilla) | Vue event              | Angular output        | Svelte prop             | Payload                                           |
+| -------------------------------- | ---------------------- | --------------------- | ----------------------- | ------------------------------------------------- |
+| `onWorkbookChange`               | `workbook-change`      | `workbookChange`      | `onworkbookchange`      | `Workbook`                                        |
+| `onLoad`                         | `workbook-load`        | `workbookLoad`        | `onload`                | `{ workbook, fileName, sheetCount }`              |
+| `onWorkbookError`                | `workbook-error`       | `workbookError`       | `onworkbookerror`       | `Error`                                           |
+| `onSelectionChange`              | `selection-change`     | `selectionChange`     | `onselectionchange`     | `{ sheet, ref, active }`                          |
+| `onDirtyChange`                  | `dirty-change`         | `dirtyChange`         | `ondirtychange`         | `boolean`                                         |
+| `onReadOnlyChange`               | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      | `boolean`                                         |
+| `onModeChange`                   | `mode-change`          | `modeChange`          | `onmodechange`          | `'edit' \| 'view'`, then `{ mode, locked }`       |
+| `onZoomChange`                   | `zoom-change`          | `zoomChange`          | `onzoomchange`          | percent, then `{ zoom, sheet }`                   |
+| `onFileCommand`                  | `file-command`         | `fileCommand`         | `onfilecommand`         | `CustomEvent<FileCommandDetail>`, cancelable      |
+| `onWorkbookWarning`              | `workbook-warning`     | `workbookWarning`     | `onworkbookwarning`     | `string[]`                                        |
+| `onRibbonAction`                 | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        | `{ id }`                                          |
+| `onRibbonCustomize`              | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     | `string[]` (hidden actions)                       |
+| `onSheetChange`                  | `sheet-change`         | `sheetChange`         | `onsheetchange`         | `{ index, name }`                                 |
+| `onRibbonAddIn`                  | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         | `{ tab, command }`                                |
+| `onCollaborationChange`          | `collaboration-change` | `collaborationChange` | `oncollaborationchange` | `XlsxCollaborationState`                          |
+| `onError`                        | `error`                | `error`               | `onerror`               | `Error` (the standard name for `onWorkbookError`) |
+| `onReady`                        | `ready`                | `ready`               | `onready`               | the `<xlsx-editor>` element                       |
 
 `onReady` fires once, when the element is created and attached; `onLoad` fires each time a file
 finishes opening (`bytes`, `src`, `load()`, `openCloudFile()` or File > Open), after loading has
@@ -57,7 +58,7 @@ cleared, so it is the place to read the workbook or restore a selection. `onMode
 effective mode (a `viewer` role or `capabilities.edit` can hold `view`), while `onReadOnlyChange`
 also reports the host's own switch for a controlled `readOnly` prop.
 
-Load failures (corrupt, encrypted or unsupported files) reach `onWorkbookError`; a failed `src` fetch does too. A `src` fetch still in flight is dropped when new `bytes` or a new `workbook` arrive, or `src` is cleared or changed.
+Load failures (corrupt, encrypted or unsupported files) reach `onWorkbookError` and its standard alias `onError` (each called once per failure); a failed `src` fetch does too. A `src` fetch still in flight is dropped when new `bytes` or a new `workbook` arrive, or `src` is cleared or changed.
 
 `onFileCommand` receives the cancelable `file-command` event itself, not its detail: call `event.preventDefault()` to take a File command (New, Open, Save, Save As, Export, Export CSV, Print, Share) over, and read `event.detail.command` to see which one. Vue, Angular and Svelte emit or call back with the same event object. Every other callback receives its payload directly. See the [element API](/api).
 
@@ -129,6 +130,27 @@ framework pages show the handle in each framework: [React](/frameworks/react#han
 [Vue](/frameworks/vue#handle), [Angular](/frameworks/angular#handle),
 [Svelte](/frameworks/svelte#handle), [Solid](/frameworks/solid#handle),
 [vanilla](/frameworks/vanilla#handle) and the [web component](/frameworks/web-component).
+
+## Reactive state
+
+Every framework reads the same snapshot of the editor, `SpreadsheetEditorState`: `dirty`,
+`readOnly`, `mode`, `zoom`, `activeSheet`, `selection`, `loading`, `canUndo`, `canRedo` and
+`fileName`. It is a new object only when a value changed, and `null` before mount and after
+unmount.
+
+| Framework     | Accessor                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| React         | `useSpreadsheetEditorState(ref)`                                                            |
+| Vue           | `useSpreadsheetEditorState(templateRef)`, a readonly `shallowRef`                           |
+| Angular       | `state()`, a signal on `SpreadsheetEditorComponent` and `SpreadsheetEditorSignalsComponent` |
+| Svelte        | `editorState`, a reactive export of the component                                           |
+| Solid         | `createSpreadsheetEditorState(handleAccessor)`                                              |
+| Vanilla       | `createSpreadsheetEditorState(binding)`: `current`, `subscribe(run)`, `dispose()`           |
+| Web component | `subscribeEditorState(listener)` and the element's properties                               |
+
+Angular also has `SpreadsheetEditorSignalsComponent` (`<spreadsheet-editor-signals>`), written
+with signal `input()`s, a `model()` for `[(readOnly)]`, `output()`s and a `handle` field; see the
+[Angular page](/frameworks/angular#signal-component).
 
 ## Server rendering
 

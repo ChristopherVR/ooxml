@@ -16,4 +16,10 @@ Building blocks report why an action cannot run now: `availability` gives a code
 `data-reason` on a disabled control, and `runBlockAction` returns `{ ok, code }`. Each framework
 guide now documents every prop, event and handle member.
 
+Every framework can also follow the editor's state reactively: React and Vue have
+`useSpreadsheetEditorState`, Solid `createSpreadsheetEditorState`, Svelte the component's
+`editorState`, and both Angular components a `state()` signal. Angular adds
+`<spreadsheet-editor-signals>`, written with signal inputs, outputs and a `model()` for
+`[(readOnly)]`, and Svelte's building blocks gain a runes form, `useViewerBuildingBlocks`.
+
 Learn more: [React guide](../../../xlsx/frameworks/react.md)

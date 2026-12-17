@@ -389,6 +389,27 @@ The component sources and their declarations are published as explicit subpaths.
 <SpreadsheetCanvas {...blocks.canvasProps} />
 ```
 
+`useViewerBuildingBlocks` is the runes form of the same engine: its state is a set of reactive
+properties (`blocks.toolbarProps`, `blocks.loading`, `blocks.availability`, `blocks.dirty`, ...)
+that you read without the `$` store prefix, and it keeps `update`, `handle`, `canvasProps` and
+`destroy`.
+
+```svelte
+<script lang="ts">
+  import { useViewerBuildingBlocks, type Workbook } from 'xlsx-svelte-viewer/runtime';
+  import SpreadsheetCanvas from 'xlsx-svelte-viewer/SpreadsheetCanvas.svelte';
+  import Toolbar from 'xlsx-svelte-viewer/Toolbar.svelte';
+  let { workbook, canEdit = false }: {workbook: Workbook; canEdit?: boolean} = $props();
+  const blocks = useViewerBuildingBlocks();
+  $effect(() => blocks.update({workbook, canEdit}));
+</script>
+{#if blocks.toolbarProps}
+  <Toolbar toolbarProps={blocks.toolbarProps} />
+  <p>{blocks.availability?.bold?.available ? 'Bold is available' : blocks.availability?.bold?.reason}</p>
+{/if}
+<SpreadsheetCanvas {...blocks.canvasProps} />
+```
+
 `FormulaBar` shares the grid's live draft. Enter commits and sets `aria-invalid` on a
 rejected entry. Retry allows correction; Escape cancels. Conflicting formatting, selection,
 sheet navigation and saving remain blocked while validation rejects a draft. Readonly

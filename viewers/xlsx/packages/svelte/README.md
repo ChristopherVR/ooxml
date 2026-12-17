@@ -93,6 +93,10 @@ Full reference: [framework bindings](https://christophervr.github.io/ooxml/xlsx/
 
 See [callbacks and events](https://christophervr.github.io/ooxml/xlsx/bindings#callbacks-and-events).
 
+## Reactive state
+
+The component's `editorState` export is the editor's state (`dirty`, `readOnly`, `mode`, `zoom`, `activeSheet`, `selection`, `loading`, `canUndo`, `canRedo` and `fileName`), reactive like `dirty`; `onerror` is the standard name for `onworkbookerror`. For your own controls, `useViewerBuildingBlocks` (in `/runtime`) is the runes form of the building-blocks engine. [More](https://christophervr.github.io/ooxml/xlsx/frameworks/svelte#reactive-state).
+
 ## Open and save files
 
 The editor opens `.xlsx`, `.xlsm` (macros never run), `.xltx`, password-protected workbooks, legacy `.xls`, OpenDocument `.ods` and `.fods` and `.csv`; `.xls` and `.csv` are saved as `.xlsx`, while `.ods` and `.fods` are saved as `.ods`. `save()` resolves to an `.xlsx` Blob (an `.ods` package for an `.ods` file name) and does not clear `dirty`: call `markClean()` once you have stored it, or use `download()`, which does both. `saveBytes('csv')` exports the active sheet. The model API (`createWorkbook`, `loadWorkbook`, `saveWorkbook`, `detectWorkbookFormat` and the rest of `@christophervr/xlsx-core`) is re-exported from `xlsx-svelte-viewer/runtime`, so headless work needs no second install. The editor mounts in an action, so the component is safe in server-rendered apps.

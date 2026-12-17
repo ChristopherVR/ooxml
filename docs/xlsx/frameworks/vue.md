@@ -78,24 +78,25 @@ Declared as Vue props; write them in kebab-case in templates (`file-name`, `show
 
 Every element event is emitted under its own name, with the callback's arguments.
 
-| Event                   | Element event          | Arguments                                       | When                                                      |
-| ----------------------- | ---------------------- | ----------------------------------------------- | --------------------------------------------------------- |
-| `@ready`                | (binding)              | the `<xlsx-editor>` element                     | Once, after the element is attached.                      |
-| `@workbook-load`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | A file finished opening (not `newWorkbook()` or a model). |
-| `@workbook-change`      | `workbook-change`      | `Workbook`                                      | After an edit, a load or a new workbook.                  |
-| `@workbook-error`       | `workbook-error`       | `Error`                                         | A load, fetch, save or command failed.                    |
-| `@workbook-warning`     | `workbook-warning`     | `string[]`                                      | Content the loader read but could not model.              |
-| `@dirty-change`         | `dirty-change`         | `boolean`                                       | Unsaved changes flipped.                                  |
-| `@readonly-change`      | `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Mirror `hostReadOnly`, never `readOnly`.                  |
-| `@mode-change`          | `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | The effective mode flipped.                               |
-| `@zoom-change`          | `zoom-change`          | percent, `{ zoom, sheet }`                      | The shown sheet's zoom changed.                           |
-| `@selection-change`     | `selection-change`     | `{ sheet, ref, active }`                        | A1 text of the selection and active cell.                 |
-| `@sheet-change`         | `sheet-change`         | `{ index, name }`                               | The active sheet changed.                                 |
-| `@file-command`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | Cancelable: `preventDefault()` takes the command over.    |
-| `@ribbon-action`        | `ribbon-action`        | `{ id }`                                        | A command ran.                                            |
-| `@ribbon-customize`     | `ribbon-customize`     | `string[]`                                      | Customize Ribbon changed the hidden commands.             |
-| `@office-ribbon-add-in` | `office-ribbon-add-in` | `{ tab, command }`                              | A host tab command was chosen.                            |
-| `@collaboration-change` | `collaboration-change` | `XlsxCollaborationState`                        | Sharing, connection or people changed.                    |
+| Event                   | Element event          | Arguments                                       | When                                                                         |
+| ----------------------- | ---------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- |
+| `@ready`                | (binding)              | the `<xlsx-editor>` element                     | Once, after the element is attached.                                         |
+| `@workbook-load`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | A file finished opening (not `newWorkbook()` or a model).                    |
+| `@workbook-change`      | `workbook-change`      | `Workbook`                                      | After an edit, a load or a new workbook.                                     |
+| `@workbook-error`       | `workbook-error`       | `Error`                                         | A load, fetch, save or command failed.                                       |
+| `@error`                | `workbook-error`       | `Error`                                         | The standard name for the same callback: the same `Error`, once per failure. |
+| `@workbook-warning`     | `workbook-warning`     | `string[]`                                      | Content the loader read but could not model.                                 |
+| `@dirty-change`         | `dirty-change`         | `boolean`                                       | Unsaved changes flipped.                                                     |
+| `@readonly-change`      | `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Mirror `hostReadOnly`, never `readOnly`.                                     |
+| `@mode-change`          | `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | The effective mode flipped.                                                  |
+| `@zoom-change`          | `zoom-change`          | percent, `{ zoom, sheet }`                      | The shown sheet's zoom changed.                                              |
+| `@selection-change`     | `selection-change`     | `{ sheet, ref, active }`                        | A1 text of the selection and active cell.                                    |
+| `@sheet-change`         | `sheet-change`         | `{ index, name }`                               | The active sheet changed.                                                    |
+| `@file-command`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | Cancelable: `preventDefault()` takes the command over.                       |
+| `@ribbon-action`        | `ribbon-action`        | `{ id }`                                        | A command ran.                                                               |
+| `@ribbon-customize`     | `ribbon-customize`     | `string[]`                                      | Customize Ribbon changed the hidden commands.                                |
+| `@office-ribbon-add-in` | `office-ribbon-add-in` | `{ tab, command }`                              | A host tab command was chosen.                                               |
+| `@collaboration-change` | `collaboration-change` | `XlsxCollaborationState`                        | Sharing, connection or people changed.                                       |
 
 ## Handle {#handle}
 
@@ -129,9 +130,41 @@ and methods throw `Editor is not mounted`.
 
 ## Reactive state
 
-Keep the state you show in refs updated from the events (`@dirty-change`, `@mode-change`,
-`@zoom-change`, `@selection-change`, `@sheet-change`, `@collaboration-change`), or read it on
-demand from the handle (`editor.value.dirty`, `getMode()`, `getZoom()`, `canUndo()`).
+`useSpreadsheetEditorState(templateRef)` returns the editor's state as a readonly `shallowRef`
+that follows the template ref (mount, replacement, unmount):
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { SpreadsheetEditor, useSpreadsheetEditorState, type EditorHandle } from 'xlsx-vue-viewer';
+
+const editor = ref<EditorHandle>();
+const state = useSpreadsheetEditorState(editor);
+</script>
+
+<template>
+	<p>{{ state?.dirty ? 'Unsaved changes' : 'Saved' }} - {{ state?.zoom ?? 100 }}%</p>
+	<button :disabled="!state?.canUndo" @click="editor?.undo()">Undo</button>
+	<SpreadsheetEditor ref="editor" :bytes="bytes" />
+</template>
+```
+
+The state has these fields:
+
+| Field         | Type               | Meaning                                                             |
+| ------------- | ------------------ | ------------------------------------------------------------------- |
+| `dirty`       | `boolean`          | Unsaved changes since the last load, save or `markClean()`.         |
+| `readOnly`    | `boolean`          | The effective read-only state (host switch, `viewer` role or caps). |
+| `mode`        | `'edit' \| 'view'` | Editing or Viewing.                                                 |
+| `zoom`        | `number`           | The shown sheet's zoom, in percent.                                 |
+| `activeSheet` | `number`           | Index of the shown sheet.                                           |
+| `selection`   | `string`           | The selection as A1 text.                                           |
+| `loading`     | `boolean`          | A file is being opened.                                             |
+| `canUndo`     | `boolean`          | Undo has something to undo.                                         |
+| `canRedo`     | `boolean`          | Redo has something to redo.                                         |
+| `fileName`    | `string`           | The current file name.                                              |
+
+The snapshot is a new object only when a value changed, so it is safe to compare by identity. It is `null` before the editor mounts and after it unmounts.
 
 ## Building blocks
 

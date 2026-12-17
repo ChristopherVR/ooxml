@@ -78,7 +78,10 @@ All events are `CustomEvent`s that bubble and are composed.
 
 Listen to the events, or call `subscribeEditorState(listener)`, which fires on every state
 change (selection, formatting, history, loading) and returns the unsubscribe function; read the
-properties and `getToolbarProps()` inside it.
+properties (`dirty`, `readOnly`, `mode`, `zoom`, `activeSheet`, `loading`, `fileName`),
+`getSelection()`, `canUndo()`, `canRedo()` and `getToolbarProps()` inside it. The framework
+packages read exactly these into one snapshot (`createSpreadsheetEditorState` in
+`xlsx-vanilla-viewer`).
 
 ## Building blocks
 

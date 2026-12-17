@@ -93,6 +93,10 @@ Full reference: [framework bindings](https://christophervr.github.io/ooxml/xlsx/
 
 See [callbacks and events](https://christophervr.github.io/ooxml/xlsx/bindings#callbacks-and-events).
 
+## Reactive state
+
+`useSpreadsheetEditorState(ref)` returns the editor's state (`dirty`, `readOnly`, `mode`, `zoom`, `activeSheet`, `selection`, `loading`, `canUndo`, `canRedo` and `fileName`) and re-renders when it changes; it is `null` before mount. `onError` is the standard name for `onWorkbookError`. [More](https://christophervr.github.io/ooxml/xlsx/frameworks/react#reactive-state).
+
 ## Open and save files
 
 The editor opens `.xlsx`, `.xlsm` (macros never run), `.xltx`, password-protected workbooks, legacy `.xls`, OpenDocument `.ods` and `.fods` and `.csv`; `.xls` and `.csv` are saved as `.xlsx`, while `.ods` and `.fods` are saved as `.ods`. `save()` resolves to an `.xlsx` Blob (an `.ods` package for an `.ods` file name) and does not clear `dirty`: call `markClean()` once you have stored it, or use `download()`, which does both. `saveBytes('csv')` exports the active sheet. The model API (`createWorkbook`, `loadWorkbook`, `saveWorkbook`, `detectWorkbookFormat` and the rest of `@christophervr/xlsx-core`) is re-exported here, so headless work needs no second install. The component renders only its host `<div>` on the server and mounts in an effect, so it is safe in server-rendered apps.

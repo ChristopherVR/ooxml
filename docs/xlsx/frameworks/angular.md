@@ -79,24 +79,25 @@ export class EditorComponent {
 
 Each output emits the first argument of the matching callback.
 
-| Output                  | Element event          | Arguments                                       | When                                                      |
-| ----------------------- | ---------------------- | ----------------------------------------------- | --------------------------------------------------------- |
-| `(ready)`               | (binding)              | the `<xlsx-editor>` element                     | Once, after the element is attached.                      |
-| `(workbookLoad)`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | A file finished opening (not `newWorkbook()` or a model). |
-| `(workbookChange)`      | `workbook-change`      | `Workbook`                                      | After an edit, a load or a new workbook.                  |
-| `(workbookError)`       | `workbook-error`       | `Error`                                         | A load, fetch, save or command failed.                    |
-| `(workbookWarning)`     | `workbook-warning`     | `string[]`                                      | Content the loader read but could not model.              |
-| `(dirtyChange)`         | `dirty-change`         | `boolean`                                       | Unsaved changes flipped.                                  |
-| `(readOnlyChange)`      | `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Mirror `hostReadOnly`, never `readOnly`.                  |
-| `(modeChange)`          | `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | The effective mode flipped.                               |
-| `(zoomChange)`          | `zoom-change`          | percent, `{ zoom, sheet }`                      | The shown sheet's zoom changed.                           |
-| `(selectionChange)`     | `selection-change`     | `{ sheet, ref, active }`                        | A1 text of the selection and active cell.                 |
-| `(sheetChange)`         | `sheet-change`         | `{ index, name }`                               | The active sheet changed.                                 |
-| `(fileCommand)`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | Cancelable: `preventDefault()` takes the command over.    |
-| `(ribbonAction)`        | `ribbon-action`        | `{ id }`                                        | A command ran.                                            |
-| `(ribbonCustomize)`     | `ribbon-customize`     | `string[]`                                      | Customize Ribbon changed the hidden commands.             |
-| `(ribbonAddIn)`         | `office-ribbon-add-in` | `{ tab, command }`                              | A host tab command was chosen.                            |
-| `(collaborationChange)` | `collaboration-change` | `XlsxCollaborationState`                        | Sharing, connection or people changed.                    |
+| Output                  | Element event          | Arguments                                       | When                                                                         |
+| ----------------------- | ---------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- |
+| `(ready)`               | (binding)              | the `<xlsx-editor>` element                     | Once, after the element is attached.                                         |
+| `(workbookLoad)`        | `workbook-load`        | `{ workbook, fileName, sheetCount }`            | A file finished opening (not `newWorkbook()` or a model).                    |
+| `(workbookChange)`      | `workbook-change`      | `Workbook`                                      | After an edit, a load or a new workbook.                                     |
+| `(workbookError)`       | `workbook-error`       | `Error`                                         | A load, fetch, save or command failed.                                       |
+| `(error)`               | `workbook-error`       | `Error`                                         | The standard name for the same callback: the same `Error`, once per failure. |
+| `(workbookWarning)`     | `workbook-warning`     | `string[]`                                      | Content the loader read but could not model.                                 |
+| `(dirtyChange)`         | `dirty-change`         | `boolean`                                       | Unsaved changes flipped.                                                     |
+| `(readOnlyChange)`      | `readonly-change`      | `boolean`, `{ readOnly, locked, hostReadOnly }` | Mirror `hostReadOnly`, never `readOnly`.                                     |
+| `(modeChange)`          | `mode-change`          | `'edit' \| 'view'`, `{ mode, locked }`          | The effective mode flipped.                                                  |
+| `(zoomChange)`          | `zoom-change`          | percent, `{ zoom, sheet }`                      | The shown sheet's zoom changed.                                              |
+| `(selectionChange)`     | `selection-change`     | `{ sheet, ref, active }`                        | A1 text of the selection and active cell.                                    |
+| `(sheetChange)`         | `sheet-change`         | `{ index, name }`                               | The active sheet changed.                                                    |
+| `(fileCommand)`         | `file-command`         | `CustomEvent<FileCommandDetail>`                | Cancelable: `preventDefault()` takes the command over.                       |
+| `(ribbonAction)`        | `ribbon-action`        | `{ id }`                                        | A command ran.                                                               |
+| `(ribbonCustomize)`     | `ribbon-customize`     | `string[]`                                      | Customize Ribbon changed the hidden commands.                                |
+| `(ribbonAddIn)`         | `office-ribbon-add-in` | `{ tab, command }`                              | A host tab command was chosen.                                               |
+| `(collaborationChange)` | `collaboration-change` | `XlsxCollaborationState`                        | Sharing, connection or people changed.                                       |
 
 `(readOnlyChange)` pairs with `[readOnly]` for `[(readOnly)]`: it carries the host's own switch and
 fires only when that differs from the input, so a `viewer` role lock is never written back.
@@ -109,35 +110,103 @@ The component instance is the handle: get it with `viewChild` (or a template ref
 its members. `element` is `undefined` before the view is initialised; methods throw `Editor is
 not mounted` until then.
 
-| Member                   | Effect                                                                       |
-| ------------------------ | ---------------------------------------------------------------------------- |
-| `element`                | the `<xlsx-editor>` element                                                  |
-| `load(bytes, fileName?)` | Opens `.xlsx`, `.xlsm`, `.xls`, `.csv` bytes; rejects on failure.            |
-| `newWorkbook()`          | A blank `Book1.xlsx`.                                                        |
-| `save()`                 | Resolves to an `.xlsx` Blob; does not clear `dirty`.                         |
-| `saveBytes(format?)`     | `'xlsx'` (default), `'csv'` (active sheet) or `'ods'` bytes.                 |
-| `download(fileName?)`    | Saves, downloads and marks clean.                                            |
-| `markClean()`            | Clears `dirty` after you persisted the bytes.                                |
-| `openCloudFile(file)`    | Opens a `CloudFileProvider` file with its name, read-only state and storage. |
-| `select(ref)`            | Selects `'B2:D8'` or `'Sheet2!A1'` and scrolls to it.                        |
-| `getSelection()`         | The selection as A1 text.                                                    |
-| `setActiveSheet(index)`  | Switches sheet.                                                              |
-| `getActiveSheet()`       | The index of the sheet shown.                                                |
-| `share()`                | Opens the Share dialog (or the surface's `onOpenShareDialog`).               |
-| `undo()`                 | Undoes the last edit; while shared, only this window's.                      |
-| `redo()`                 | Redoes the last undone edit.                                                 |
-| `canUndo()`              | Whether `undo()` would do something now.                                     |
-| `canRedo()`              | Whether `redo()` would do something now.                                     |
-| `getZoom()`              | The shown sheet's zoom in percent.                                           |
-| `setZoom(percent)`       | Sets it, clamped to 10 to 400; saved with the sheet, not an undo step.       |
-| `getMode()`              | `'edit'` or `'view'`.                                                        |
-| `setMode(mode)`          | Sets the host's read-only switch; reported through the read-only callback.   |
-| `dirty`                  | Unsaved edits (`false` before mount).                                        |
+| Member                   | Effect                                                                                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `element`                | the `<xlsx-editor>` element                                                                                 |
+| `load(bytes, fileName?)` | Opens `.xlsx`, `.xlsm`, `.xls`, `.csv` bytes; rejects on failure.                                           |
+| `newWorkbook()`          | A blank `Book1.xlsx`.                                                                                       |
+| `save()`                 | Resolves to an `.xlsx` Blob; does not clear `dirty`.                                                        |
+| `saveBytes(format?)`     | `'xlsx'` (default), `'csv'` (active sheet) or `'ods'` bytes.                                                |
+| `download(fileName?)`    | Saves, downloads and marks clean.                                                                           |
+| `markClean()`            | Clears `dirty` after you persisted the bytes.                                                               |
+| `openCloudFile(file)`    | Opens a `CloudFileProvider` file with its name, read-only state and storage.                                |
+| `select(ref)`            | Selects `'B2:D8'` or `'Sheet2!A1'` and scrolls to it.                                                       |
+| `getSelection()`         | The selection as A1 text.                                                                                   |
+| `setActiveSheet(index)`  | Switches sheet.                                                                                             |
+| `getActiveSheet()`       | The index of the sheet shown.                                                                               |
+| `share()`                | Opens the Share dialog (or the surface's `onOpenShareDialog`).                                              |
+| `undo()`                 | Undoes the last edit; while shared, only this window's.                                                     |
+| `redo()`                 | Redoes the last undone edit.                                                                                |
+| `canUndo()`              | Whether `undo()` would do something now.                                                                    |
+| `canRedo()`              | Whether `redo()` would do something now.                                                                    |
+| `getZoom()`              | The shown sheet's zoom in percent.                                                                          |
+| `setZoom(percent)`       | Sets it, clamped to 10 to 400; saved with the sheet, not an undo step.                                      |
+| `getMode()`              | `'edit'` or `'view'`.                                                                                       |
+| `setMode(mode)`          | Sets the host's read-only switch; reported through the read-only callback.                                  |
+| `dirty`                  | Unsaved edits (`false` before mount).                                                                       |
+| `state`                  | A signal of the editor's state (see [Reactive state](#reactive-state)); `null` before the view initialises. |
 
 ## Reactive state
 
-Bind the outputs to fields or signals (`(dirtyChange)="dirty.set($event)"`), or read the handle
-on demand (`editor().dirty`, `getMode()`, `getZoom()`, `canUndo()`).
+Both components expose the editor's state as a signal, `state()`:
+
+```ts
+@Component({
+	selector: 'app-workbook',
+	standalone: true,
+	imports: [SpreadsheetEditorComponent],
+	template: `
+		<p>
+			{{ editor().state()?.dirty ? 'Unsaved changes' : 'Saved' }} - {{ editor().state()?.zoom }}%
+		</p>
+		<spreadsheet-editor #editor [bytes]="bytes" />
+	`,
+})
+export class WorkbookComponent {
+	readonly editor = viewChild.required<SpreadsheetEditorComponent>('editor');
+	readonly canUndo = computed(() => this.editor().state()?.canUndo ?? false);
+	bytes?: Uint8Array;
+}
+```
+
+### Signal component
+
+`SpreadsheetEditorSignalsComponent` (`<spreadsheet-editor-signals>`) is the same editor written
+with signals: every input is an `input()`, `readOnly` is a `model()` (so `[(readOnly)]` works),
+every output is an `output()`, and the handle is its `handle` field rather than methods on the
+class. Its outputs are the ones in the table above, except that `onLoad` is `(load)` (there is
+no `load` method on this class to clash with). `SpreadsheetEditorComponent` is unchanged, so
+existing templates keep working; choose either.
+
+```ts
+@Component({
+	standalone: true,
+	imports: [SpreadsheetEditorSignalsComponent],
+	template: `
+		<spreadsheet-editor-signals
+			#editor
+			[bytes]="bytes()"
+			[(readOnly)]="locked"
+			(load)="opened($event)"
+		/>
+		<button (click)="editor.handle.undo()" [disabled]="!editor.state()?.canUndo">Undo</button>
+	`,
+})
+export class WorkbookComponent {
+	readonly bytes = input<Uint8Array>();
+	readonly locked = signal(false);
+	opened(detail: WorkbookLoadDetail) {
+		console.log(detail.fileName, detail.sheetCount);
+	}
+}
+```
+
+The state has these fields:
+
+| Field         | Type               | Meaning                                                             |
+| ------------- | ------------------ | ------------------------------------------------------------------- |
+| `dirty`       | `boolean`          | Unsaved changes since the last load, save or `markClean()`.         |
+| `readOnly`    | `boolean`          | The effective read-only state (host switch, `viewer` role or caps). |
+| `mode`        | `'edit' \| 'view'` | Editing or Viewing.                                                 |
+| `zoom`        | `number`           | The shown sheet's zoom, in percent.                                 |
+| `activeSheet` | `number`           | Index of the shown sheet.                                           |
+| `selection`   | `string`           | The selection as A1 text.                                           |
+| `loading`     | `boolean`          | A file is being opened.                                             |
+| `canUndo`     | `boolean`          | Undo has something to undo.                                         |
+| `canRedo`     | `boolean`          | Redo has something to redo.                                         |
+| `fileName`    | `string`           | The current file name.                                              |
+
+The snapshot is a new object only when a value changed, so it is safe to compare by identity. It is `null` before the editor mounts and after it unmounts.
 
 ## Building blocks
 
