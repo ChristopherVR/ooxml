@@ -1,3 +1,5 @@
+import { exifVerticalDpi } from './picture-exif-density';
+
 /** Limits for the raster authoring commands, before handing bytes to a browser decoder. */
 export const MAX_PICTURE_EDIT_BYTES = 24 * 1024 * 1024;
 export const MAX_PICTURE_EDIT_PIXELS = 16_000_000;
@@ -82,13 +84,13 @@ function jpegHeader(
 	return undefined;
 }
 
-/** Physical height of a JFIF JPEG, without decoding or overriding EXIF resolution. */
-export function readJfifPhysicalHeightPt(input: Uint8Array): number | undefined {
+/** Physical JPEG height from EXIF resolution, falling back to JFIF when it is unavailable. */
+export function readJpegPhysicalHeightPt(input: Uint8Array): number | undefined {
 	if (input.byteLength < 24 || input.byteLength > MAX_PICTURE_EDIT_BYTES) return undefined;
 	const bytes = new DataView(input.buffer, input.byteOffset, input.byteLength);
 	if (bytes.getUint16(0) !== 0xffd8) return undefined;
 	let dpi: number | undefined;
-	let hasExif = false;
+	let exifDpi: number | undefined;
 	const header = jpegHeader(bytes, (marker, cursor, length) => {
 		const payload = cursor + 2;
 		if (marker === 0xe1) {
@@ -97,7 +99,9 @@ export function readJfifPhysicalHeightPt(input: Uint8Array): number | undefined 
 				bytes.getUint32(payload) === 0x45786966 &&
 				bytes.getUint16(payload + 4) === 0
 			) {
-				hasExif = true;
+				exifDpi ??= exifVerticalDpi(
+					new DataView(input.buffer, input.byteOffset + payload + 6, length - 8),
+				);
 			}
 			return;
 		}
@@ -117,7 +121,8 @@ export function readJfifPhysicalHeightPt(input: Uint8Array): number | undefined 
 		else if (unit === 1) dpi = vertical;
 		else if (unit === 2) dpi = vertical * 2.54;
 	});
-	return header && !hasExif && dpi ? (header.height * 72) / dpi : undefined;
+	const resolution = exifDpi ?? dpi;
+	return header && resolution ? (header.height * 72) / resolution : undefined;
 }
 
 export function readPictureRasterHeader(buffer: ArrayBuffer): PictureRasterHeader | undefined {

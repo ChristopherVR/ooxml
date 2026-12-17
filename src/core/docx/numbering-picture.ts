@@ -1,6 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { imageContentType } from '../drawingml/image-content-type';
-import { readJfifPhysicalHeightPt } from '../drawingml/picture-raster-header';
+import { readJpegPhysicalHeightPt } from '../drawingml/picture-raster-header';
 import { pngChunks } from '../drawingml/raster-decode';
 import { resolvePartPath, type Relationship } from '../opc/relationships';
 import type { NumberingPictureBullet } from './numbering-model';
@@ -77,7 +77,7 @@ export function parseNumberingPictureBullets(
 const pictureHeights = new Map<string, (bytes: Uint8Array) => number | undefined>([
 	['image/png', pngPhysicalHeight],
 	['image/gif', gifPhysicalHeight],
-	['image/jpeg', readJfifPhysicalHeightPt],
+	['image/jpeg', readJpegPhysicalHeightPt],
 ]);
 
 /** Reads physical height from supported embedded VML pictures, without decoding media. */

@@ -11,6 +11,20 @@ const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PKG = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 
+function jpegSample(unit: number, vertical: number) {
+	const bytes = Uint8Array.from(
+		atob(
+			'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAYADADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAQH/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AnwFjUgAAAAAAAAAH/9k=',
+		),
+		(character) => character.charCodeAt(0),
+	);
+	const density = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	density.setUint8(13, unit);
+	density.setUint16(14, vertical);
+	density.setUint16(16, vertical);
+	return bytes;
+}
+
 async function pictureBulletDocx(
 	bytes = PNG,
 	shapeSize = 'width:9pt;height:12pt',
@@ -143,16 +157,7 @@ describe('picture bullets', () => {
 	] as const)(
 		'uses JFIF density %s for the VML picture bullet',
 		async (_description, unit, vertical, width) => {
-			const bytes = Uint8Array.from(
-				atob(
-					'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAYADADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAQH/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AnwFjUgAAAAAAAAAH/9k=',
-				),
-				(character) => character.charCodeAt(0),
-			);
-			const density = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-			density.setUint8(13, unit);
-			density.setUint16(14, vertical);
-			density.setUint16(16, vertical);
+			const bytes = jpegSample(unit, vertical);
 			const input = await pictureBulletDocx(bytes, 'width:24pt;height:12pt', 'jpeg');
 			const loaded = await loadDocx(input);
 			const label = computeListLabels(loaded.model).get(loaded.model.blocks[0]!.id);
@@ -164,20 +169,53 @@ describe('picture bullets', () => {
 		},
 	);
 
-	it('does not substitute JFIF resolution when EXIF is present', async () => {
-		const bytes = Uint8Array.from(
-			atob(
-				'/9j/4AAQSkZJRgABAQEAMAAwAAD/4QBKRXhpZgAATU0AKgAAAAgAAwEaAAUAAAABAAAAMgEbAAUAAAABAAAAOgEoAAMAAAABAAIAAAAAAAAAAADAAAAAAQAAAMAAAAAB/9sAQwAIBgYHBgUIBwcHCQkICgwUDQwLCwwZEhMPFB0aHx4dGhwcICQuJyAiLCMcHCg3KSwwMTQ0NB8nOT04MjwuMzQy/9sAQwEJCQkMCwwYDQ0YMiEcITIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIy/8AAEQgAGAAwAwEiAAIRAQMRAf/EABUAAQEAAAAAAAAAAAAAAAAAAAAG/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/EABYBAQEBAAAAAAAAAAAAAAAAAAAEB//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJ8BY1IAAAAAAAAAB//Z',
-			),
-			(character) => character.charCodeAt(0),
-		);
-		const input = await pictureBulletDocx(bytes, 'width:24pt;height:12pt', 'jpeg');
-		const loaded = await loadDocx(input);
-		const label = computeListLabels(loaded.model).get(loaded.model.blocks[0]!.id);
-		expect(label?.picture).toBeDefined();
-		expect(pictureBulletSizePt(label!.picture!, 11)).toEqual({ widthPt: 18, heightPt: 9 });
-		expect(await loaded.save()).toEqual(input);
-	});
+	// Word 16 PDF controls with identical 48 dpi JFIF: EXIF overrides it only when it
+	// supplies physical resolution. The vertical density controls marker size.
+	it.each([
+		[
+			'96 dpi',
+			'/+EASkV4aWYAAE1NACoAAAAIAAMBGgAFAAAAAQAAADIBGwAFAAAAAQAAADoBKAADAAAAAQACAAAAAAAAAAAAYAAAAAEAAABgAAAAAQ==',
+			96,
+		],
+		[
+			'192 dpi',
+			'/+EASkV4aWYAAE1NACoAAAAIAAMBGgAFAAAAAQAAADIBGwAFAAAAAQAAADoBKAADAAAAAQACAAAAAAAAAAAAwAAAAAEAAADAAAAAAQ==',
+			192,
+		],
+		[
+			'80 pixels per cm',
+			'/+EASkV4aWYAAE1NACoAAAAIAAMBGgAFAAAAAQAAADIBGwAFAAAAAQAAADoBKAADAAAAAQADAAAAAAAAAAAAUAAAAAEAAABQAAAAAQ==',
+			80 * 2.54,
+		],
+		[
+			'96 horizontal and 192 vertical dpi',
+			'/+EASkV4aWYAAE1NACoAAAAIAAMBGgAFAAAAAQAAADIBGwAFAAAAAQAAADoBKAADAAAAAQACAAAAAAAAAAAAYAAAAAEAAADAAAAAAQ==',
+			192,
+		],
+		['orientation only', '/+EAIkV4aWYAAE1NACoAAAAIAAEBEgADAAAAAQABAAAAAAAA', 48],
+	] as const)(
+		'sizes and preserves a JPEG picture bullet with EXIF %s',
+		async (_label, data, dpi) => {
+			const jfif = jpegSample(1, 48);
+			const exif = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+			const bytes = new Uint8Array(jfif.length + exif.length);
+			bytes.set(jfif.subarray(0, 20));
+			bytes.set(exif, 20);
+			bytes.set(jfif.subarray(20), 20 + exif.length);
+			const input = await pictureBulletDocx(bytes, 'width:24pt;height:12pt', 'jpeg');
+			const loaded = await loadDocx(input);
+			const saved = await loaded.save();
+			expect(saved).toEqual(input);
+			for (const doc of [loaded, await loadDocx(saved)]) {
+				const label = computeListLabels(doc.model).get(doc.model.blocks[0]!.id);
+				expect(label?.picture?.intrinsicHeightPt).toBeCloseTo((24 * 72) / dpi, 4);
+				expect(pictureBulletSizePt(label!.picture!, 11)).toEqual({
+					widthPt: expect.closeTo(dpi / 8, 3),
+					heightPt: expect.closeTo(dpi / 16, 3),
+				});
+			}
+		},
+	);
 
 	it('round-trips unchanged and writes lvlPicBulletId for a new list reusing the picture', async () => {
 		const bytes = await pictureBulletDocx();
