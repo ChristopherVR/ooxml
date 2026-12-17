@@ -100,6 +100,7 @@ is pending. The transfer actions are announced as unavailable and reject repeat
 activation; Tab can continue to Cancel. If Cancel is focused when the transfer
 settles, focus returns to the action that started it, and a copy denied by the
 browser still offers a selectable link.
+In Shared > New, Escape cancels the idle workbook form and restores focus to New, just like Cancel.
 
 ## Thread keyboard navigation
 

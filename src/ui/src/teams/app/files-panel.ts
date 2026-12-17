@@ -162,6 +162,10 @@ export class TeamsFilesPanel extends TeamsLitElement {
 			this.emit('open', { ...attachment, channelId });
 		});
 	}
+	private closeWorkbookForm(): void {
+		this.renderRoot.querySelector<HTMLElement>('.new-command')?.focus();
+		this.creating = false;
+	}
 	private sortHeading(field: FileSortField, label: string) {
 		const active = this.sortField === field;
 		return html`<th scope="col" aria-sort=${active ? this.sortDirection : nothing}>
@@ -237,7 +241,22 @@ export class TeamsFilesPanel extends TeamsLitElement {
 			</p>
 			${
 				this.creating
-					? html`<form aria-label=${this.t('files.createWorkbook')} @submit=${this.create}>
+					? html`<form
+							aria-label=${this.t('files.createWorkbook')}
+							@submit=${this.create}
+							@keydown=${(event: KeyboardEvent) => {
+								if (
+									event.key !== 'Escape' ||
+									event.isComposing ||
+									event.defaultPrevented ||
+									this.busy
+								)
+									return;
+								event.preventDefault();
+								event.stopPropagation();
+								this.closeWorkbookForm();
+							}}
+						>
 							<input
 								name="name"
 								aria-label=${this.t('files.workbookName')}
@@ -249,14 +268,7 @@ export class TeamsFilesPanel extends TeamsLitElement {
 							<button type="submit" ?disabled=${disabled}>
 								${this.t('files.createWorkbookButton')}
 							</button>
-							<button
-								type="button"
-								?disabled=${this.busy}
-								@click=${() => {
-									this.renderRoot.querySelector<HTMLElement>('.new-command')?.focus();
-									this.creating = false;
-								}}
-							>
+							<button type="button" ?disabled=${this.busy} @click=${this.closeWorkbookForm}>
 								${this.t('common.cancel')}
 							</button>
 						</form>`

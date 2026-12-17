@@ -2,6 +2,39 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import type { TeamsApp } from '../../src/ui/src/teams/app/teams-app';
 
+test('closes the workbook form with Escape and restores the Shared toolbar trigger', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=workbook-form-keyboard-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	await page.locator('teams-app').evaluate((element) => {
+		const app = element as TeamsApp;
+		app.uploadFile = async () => {
+			throw new Error('Cancel should not upload a file');
+		};
+		app.workspaceId = 'workbook-form-keyboard-' + Date.now();
+	});
+	await page.getByRole('tab', { name: 'Shared', exact: true }).click();
+	const trigger = page.getByRole('button', { name: '+ New', exact: true });
+	const form = page.getByRole('form', { name: 'Create Excel workbook', exact: true });
+	await expect(trigger).toBeEnabled();
+	await trigger.press('ArrowDown');
+	await page.getByRole('menuitem', { name: 'New Excel workbook', exact: true }).press('Enter');
+	const name = form.getByRole('textbox', { name: 'Workbook name', exact: true });
+	await expect(name).toBeFocused();
+	await name.fill('Discard this draft');
+	await page.keyboard.press('Escape');
+	await expect(form).toHaveCount(0);
+	await expect(trigger).toBeFocused();
+
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('Enter');
+	await expect(name).toHaveValue('');
+	await form.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+	await expect(form).toHaveCount(0);
+	await expect(trigger).toBeFocused();
+});
+
 test('creates a workbook and uploads, retries and searches channel files', async ({ page }) => {
 	test.setTimeout(90_000);
 	await page.route('**/content/*', async (route) => {
