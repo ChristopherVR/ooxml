@@ -79,6 +79,9 @@ export function splitNote(
 		});
 	}
 	if (!before.length) return { after: note };
+	// Every line fits and only the last paragraph's space after reaches past the budget: Word keeps
+	// that space in the note area rather than splitting a note with nothing left to continue.
+	if (!after.length) return { before: note };
 	const last = before.at(-1)!;
 	return {
 		before: { ...note, heightPx: last.yPx + last.heightPx, ...remainingBoxes(before) },
