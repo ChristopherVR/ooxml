@@ -149,6 +149,22 @@ describe('slideSorter', () => {
 		expect(wrapper.emitted('reorder')).toBeUndefined();
 	});
 
+	it('removes the system clipboard Copy when copying is off (#1135)', () => {
+		const copySystemSlides = async (): Promise<void> => {};
+		const clipboard = (canCopy?: boolean) =>
+			mount(SlideSorter, {
+				props: {
+					...sorterProps(makeSlides(2)),
+					copySystemSlides,
+					...(canCopy === undefined ? {} : { canCopy }),
+				},
+			}).find('pptx-ui-slide-clipboard').element as HTMLElement & {
+				copyAction?: unknown;
+			};
+		expect(clipboard().copyAction).toBeTypeOf('function');
+		expect(clipboard(false).copyAction).toBeUndefined();
+	});
+
 	it('emits close when the close button is clicked', async () => {
 		const wrapper = mountSorter(makeSlides(2));
 		await wrapper.find('.pptx-vue-sorter-close').trigger('click');

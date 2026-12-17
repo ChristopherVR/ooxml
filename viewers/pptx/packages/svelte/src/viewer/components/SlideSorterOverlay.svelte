@@ -12,7 +12,7 @@
 	import SlideSorterContextMenu from './SlideSorterContextMenu.svelte';
 	import SlideStage from './SlideStage.svelte';
 
-	const { slides, clipboardSourceSlides, clipboardTemplates, canvasSize, mediaDataUrls, current, canEdit = false, onselect, onmove, ondelete, onduplicate, onpaste, oncopysystem, onpastesystem, ontogglehidden, onclose }: { slides: PptxSlide[]; clipboardSourceSlides?: PptxSlide[]; clipboardTemplates?: Record<string, PptxElement[]>; canvasSize: CanvasSize; mediaDataUrls: Map<string, string>; current: number; canEdit?: boolean; onselect: (index: number) => void; onmove: (from: number, to: number) => void; ondelete?: (index: number) => void; onduplicate?: (index: number) => void; onpaste?: (request: SlidePasteRequest) => void; oncopysystem?: (indexes: number[]) => Promise<void>; onpastesystem?: (insertAt: number) => Promise<void>; ontogglehidden?: (index: number) => void; onclose: () => void } = $props();
+	const { slides, clipboardSourceSlides, clipboardTemplates, canvasSize, mediaDataUrls, current, canEdit = false, canCopy = true, onselect, onmove, ondelete, onduplicate, onpaste, oncopysystem, onpastesystem, ontogglehidden, onclose }: { slides: PptxSlide[]; clipboardSourceSlides?: PptxSlide[]; clipboardTemplates?: Record<string, PptxElement[]>; canvasSize: CanvasSize; mediaDataUrls: Map<string, string>; current: number; canEdit?: boolean; /** False when the host switched copying off (`capabilities.copy`). */ canCopy?: boolean; onselect: (index: number) => void; onmove: (from: number, to: number) => void; ondelete?: (index: number) => void; onduplicate?: (index: number) => void; onpaste?: (request: SlidePasteRequest) => void; oncopysystem?: (indexes: number[]) => Promise<void>; onpastesystem?: (insertAt: number) => Promise<void>; ontogglehidden?: (index: number) => void; onclose: () => void } = $props();
 	const t = useTranslator();
 
 	const controller = createSlideSorterController({
@@ -70,7 +70,7 @@
 			return;
 		}
 		clipboardControl.labels = slideClipboardLabels(t);
-		clipboardControl.copyAction = oncopysystem ? () => oncopysystem(controller.selectedIndexes()) : undefined;
+		clipboardControl.copyAction = canCopy && oncopysystem ? () => oncopysystem(controller.selectedIndexes()) : undefined;
 		clipboardControl.pasteAction = canEdit && onpastesystem ? () => onpastesystem(controller.pasteInsertAt()) : undefined;
 	});
 </script>

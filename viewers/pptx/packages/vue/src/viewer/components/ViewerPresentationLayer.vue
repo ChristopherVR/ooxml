@@ -27,43 +27,48 @@ import RehearseTimingsHud from './RehearseTimingsHud.vue';
 import RehearseTimingsSummary from './RehearseTimingsSummary.vue';
 import SlideSorter from './SlideSorter.vue';
 
-defineProps<{
-	deckViews: UseDeckViewsResult;
-	presentation: UsePresentationControlsResult;
-	/** Slides with their template layer merged in: what every VISUAL surface paints. */
-	mergedSlides: PptxSlide[];
-	clipboardTemplates?: Record<string, PptxElement[]>;
-	/** The editable deck, without the template layer merged in. */
-	slides: PptxSlide[];
-	canvasSize: CanvasSize;
-	mediaDataUrls: Map<string, string>;
-	content: Uint8Array | ArrayBuffer;
-	activeSlideIndex: number;
-	canEdit: boolean;
-	onHyperlinkClick?: HyperlinkClickHandler;
-	presentationProperties: PptxPresentationProperties;
-	/** Every named custom show, for an on-slide `ppaction://customshow` action's target. */
-	customShows?: readonly PptxCustomShow[];
-	/** `p:showPr/p:sldRg`, resolved to deck indexes; `null`/`undefined` for no range. */
-	authoredRange?: AuthoredSlideRange | null;
-	/** File > Options > Advanced > Slide Show behaviour flags. */
-	endWithBlackSlide: boolean;
-	promptKeepInkAnnotations: boolean;
-	showMenuOnRightClick: boolean;
-	showPopupToolbar: boolean;
-	/**
-	 * File > Options > Advanced > "Show a mosaic effect for Pixelate
-	 * transitions" (default false, matching PowerPoint's own instant-swap
-	 * behaviour for `p:animEffect/@filter="pixelate"`).
-	 */
-	pixelateMosaicAnimation: boolean;
-	duplicateSlide: (index: number) => void;
-	pasteSlides: (request: SlidePasteRequest) => void;
-	copySystemSlides?: (indexes: number[]) => Promise<void>;
-	pasteSystemSlides?: (insertAt: number) => Promise<void>;
-	deleteSlide: (index: number) => void;
-	toggleSlideHidden: (index: number) => void;
-}>();
+withDefaults(
+	defineProps<{
+		deckViews: UseDeckViewsResult;
+		presentation: UsePresentationControlsResult;
+		/** Slides with their template layer merged in: what every VISUAL surface paints. */
+		mergedSlides: PptxSlide[];
+		clipboardTemplates?: Record<string, PptxElement[]>;
+		/** The editable deck, without the template layer merged in. */
+		slides: PptxSlide[];
+		canvasSize: CanvasSize;
+		mediaDataUrls: Map<string, string>;
+		content: Uint8Array | ArrayBuffer;
+		activeSlideIndex: number;
+		canEdit: boolean;
+		onHyperlinkClick?: HyperlinkClickHandler;
+		presentationProperties: PptxPresentationProperties;
+		/** Every named custom show, for an on-slide `ppaction://customshow` action's target. */
+		customShows?: readonly PptxCustomShow[];
+		/** `p:showPr/p:sldRg`, resolved to deck indexes; `null`/`undefined` for no range. */
+		authoredRange?: AuthoredSlideRange | null;
+		/** File > Options > Advanced > Slide Show behaviour flags. */
+		endWithBlackSlide: boolean;
+		promptKeepInkAnnotations: boolean;
+		showMenuOnRightClick: boolean;
+		showPopupToolbar: boolean;
+		/**
+		 * File > Options > Advanced > "Show a mosaic effect for Pixelate
+		 * transitions" (default false, matching PowerPoint's own instant-swap
+		 * behaviour for `p:animEffect/@filter="pixelate"`).
+		 */
+		pixelateMosaicAnimation: boolean;
+		duplicateSlide: (index: number) => void;
+		pasteSlides: (request: SlidePasteRequest) => void;
+		copySystemSlides?: (indexes: number[]) => Promise<void>;
+		/** False when the host switched copying off (`capabilities.copy`). */
+		canCopy?: boolean;
+		pasteSystemSlides?: (insertAt: number) => Promise<void>;
+		deleteSlide: (index: number) => void;
+		toggleSlideHidden: (index: number) => void;
+	}>(),
+	{ canCopy: true },
+);
 </script>
 
 <template>
@@ -83,6 +88,7 @@ defineProps<{
 		@duplicate="duplicateSlide"
 		@paste="pasteSlides"
 		:copy-system-slides="copySystemSlides"
+		:can-copy="canCopy"
 		:paste-system-slides="pasteSystemSlides"
 		@delete="deleteSlide"
 		@toggle-hidden="toggleSlideHidden"

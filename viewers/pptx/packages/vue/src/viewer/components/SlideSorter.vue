@@ -24,17 +24,23 @@ import SlideStage from './SlideStage.vue';
 
 const { t } = useI18n();
 
-const props = defineProps<{
-	slides: PptxSlide[];
-	clipboardSourceSlides?: PptxSlide[];
-	clipboardTemplates?: Record<string, PptxElement[]>;
-	canvasSize: CanvasSize;
-	mediaDataUrls: Map<string, string>;
-	activeIndex: number;
-	canEdit?: boolean;
-	copySystemSlides?: (indexes: number[]) => Promise<void>;
-	pasteSystemSlides?: (insertAt: number) => Promise<void>;
-}>();
+const props = withDefaults(
+	defineProps<{
+		slides: PptxSlide[];
+		clipboardSourceSlides?: PptxSlide[];
+		clipboardTemplates?: Record<string, PptxElement[]>;
+		canvasSize: CanvasSize;
+		mediaDataUrls: Map<string, string>;
+		activeIndex: number;
+		canEdit?: boolean;
+		/** False when the host switched copying off (`capabilities.copy`); removes the system clipboard Copy. */
+		canCopy?: boolean;
+		copySystemSlides?: (indexes: number[]) => Promise<void>;
+		pasteSystemSlides?: (insertAt: number) => Promise<void>;
+	}>(),
+	// A Boolean prop left out reads as false in Vue; Copy stays unless the host turns it off.
+	{ canCopy: true },
+);
 
 const emit = defineEmits<{
 	select: [index: number];
@@ -172,7 +178,9 @@ onBeforeUnmount(() => {
 			<pptx-ui-slide-clipboard
 				:labels.prop="slideClipboardLabels(t)"
 				:copyAction.prop="
-					copySystemSlides ? () => copySystemSlides!(controller.selectedIndexes()) : undefined
+					canCopy !== false && copySystemSlides
+						? () => copySystemSlides!(controller.selectedIndexes())
+						: undefined
 				"
 				:pasteAction.prop="
 					canEdit && pasteSystemSlides

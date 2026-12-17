@@ -158,6 +158,7 @@
 			{onprotect}
 			{onfonts}
 			{onsignatures}
+			canEdit={!readOnly}
 		/>
 	{/if}
 	{#if readOnlyBadge.visible}

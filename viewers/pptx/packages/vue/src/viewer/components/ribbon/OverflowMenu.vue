@@ -7,7 +7,11 @@
  * `onSetOverflowMenuOpen`) exactly as React, and each OV key maps to its handler.
  */
 import { Ellipsis } from '@lucide/vue';
-import { isDialogAvailable, listenForPopupMenuDismiss } from 'ooxml-ui/pptx';
+import {
+	compactMenuSeparators,
+	isOverflowMenuEntryAvailable,
+	listenForPopupMenuDismiss,
+} from 'ooxml-ui/pptx';
 import { computed, ref, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -21,10 +25,18 @@ interface Props extends RibbonProps {}
 const props = defineProps<Props>();
 const { t } = useI18n();
 const customization = useResolvedCustomization();
-// The overflow entries left after the macro gate and the host's Print gate.
+// The shared gate: hidden dialogs, export and copy switches, the macro gate and a
+// read-only deck (#1134, #1135).
 const entries = computed(() => {
-	const print = isDialogAvailable(customization.value, 'print');
-	return OV.filter((o) => (o.k !== 'pptm' || props.hasMacros) && (o.k !== 'print' || print));
+	const gate = {
+		canEdit: props.canEdit,
+		hiddenActions: props.hiddenActions,
+		hasMacros: Boolean(props.hasMacros),
+	};
+	return compactMenuSeparators(
+		OV.filter((o) => !o.id || isOverflowMenuEntryAvailable(customization.value, o.id, gate)),
+		(o) => o.k.startsWith('---'),
+	);
 });
 
 // Escape closes the menu and gives focus back to the button (shared with every binding).

@@ -41,49 +41,85 @@ import {
 	LucideSparkles,
 } from '@lucide/angular';
 import { TranslatePipe } from '@ngx-translate/core';
-import { isActionHidden, listenForPopupMenuDismiss, resolveReadOnlyBadge } from 'ooxml-ui/pptx';
-import type { ToolbarActionId } from 'ooxml-ui/pptx';
+import {
+	compactMenuSeparators,
+	EMPTY_RESOLVED_CUSTOMIZATION,
+	isOverflowMenuEntryAvailable,
+	listenForPopupMenuDismiss,
+	resolveReadOnlyBadge,
+} from 'ooxml-ui/pptx';
+import type { OverflowMenuEntryId, ResolvedCustomization, ToolbarActionId } from 'ooxml-ui/pptx';
 
 import { toolbarVisibility } from './toolbar-visibility';
 import { ViewerCustomizationService } from './viewer-customization.service';
 
-/** Overflow menu items (mirrors React's File/overflow actions that exist here). */
-const ALL_OVERFLOW_ITEMS: ReadonlyArray<{
+/** One overflow row; `---*` keys are separators, `id` names the row for the shared gate. */
+interface OverflowItem {
 	key: string;
 	labelKey: string;
+	id?: OverflowMenuEntryId;
 	needsSlides?: boolean;
-}> = [
-	{ key: 'png', labelKey: 'pptx.ribbon.exportPng', needsSlides: true },
-	{ key: 'pdf', labelKey: 'pptx.ribbon.exportPdf', needsSlides: true },
-	{ key: 'video', labelKey: 'pptx.ribbon.exportVideo', needsSlides: true },
-	{ key: 'gif', labelKey: 'pptx.ribbon.exportGif', needsSlides: true },
-	{ key: 'save', labelKey: 'pptx.ribbon.savePptx', needsSlides: true },
-	{ key: 'savePpsx', labelKey: 'pptx.file.saveAsPpsxTooltip', needsSlides: true },
-	{ key: 'savePptm', labelKey: 'pptx.file.saveAsPptmTooltip', needsSlides: true },
-	{ key: 'savePpt', labelKey: 'pptx.file.saveAsPptTooltip', needsSlides: true },
+}
+
+/** Overflow menu items (mirrors React's File/overflow actions that exist here). */
+const ALL_OVERFLOW_ITEMS: readonly OverflowItem[] = [
+	{ key: 'png', id: 'png', labelKey: 'pptx.ribbon.exportPng', needsSlides: true },
+	{ key: 'pdf', id: 'pdf', labelKey: 'pptx.ribbon.exportPdf', needsSlides: true },
+	{ key: 'video', id: 'video', labelKey: 'pptx.ribbon.exportVideo', needsSlides: true },
+	{ key: 'gif', id: 'gif', labelKey: 'pptx.ribbon.exportGif', needsSlides: true },
+	{ key: 'save', id: 'saveAsPptx', labelKey: 'pptx.ribbon.savePptx', needsSlides: true },
+	{
+		key: 'savePpsx',
+		id: 'saveAsPpsx',
+		labelKey: 'pptx.file.saveAsPpsxTooltip',
+		needsSlides: true,
+	},
+	{
+		key: 'savePptm',
+		id: 'saveAsPptm',
+		labelKey: 'pptx.file.saveAsPptmTooltip',
+		needsSlides: true,
+	},
+	{ key: 'savePpt', id: 'saveAsPpt', labelKey: 'pptx.file.saveAsPptTooltip', needsSlides: true },
 	{ key: '---0', labelKey: '' },
-	{ key: 'print', labelKey: 'pptx.print.printButton' },
-	{ key: 'copyImg', labelKey: 'pptx.file.copyImageTooltip', needsSlides: true },
+	{ key: 'print', id: 'print', labelKey: 'pptx.print.printButton' },
+	{
+		key: 'copyImg',
+		id: 'copyImage',
+		labelKey: 'pptx.file.copyImageTooltip',
+		needsSlides: true,
+	},
 	{ key: '---1', labelKey: '' },
-	{ key: 'info', labelKey: 'pptx.ribbon.documentProperties' },
-	{ key: 'a11y', labelKey: 'pptx.ribbon.accessibilityCheck' },
-	{ key: 'shortcuts', labelKey: 'pptx.settings.keyboardShortcuts' },
-	{ key: 'versionHistory', labelKey: 'pptx.ribbon.versionHistory' },
+	{ key: 'info', id: 'documentProperties', labelKey: 'pptx.ribbon.documentProperties' },
+	{ key: 'a11y', id: 'accessibilityCheck', labelKey: 'pptx.ribbon.accessibilityCheck' },
+	{ key: 'shortcuts', id: 'keyboardShortcuts', labelKey: 'pptx.settings.keyboardShortcuts' },
+	{ key: 'versionHistory', id: 'versionHistory', labelKey: 'pptx.ribbon.versionHistory' },
 	{ key: '---2', labelKey: '' },
-	{ key: 'passwordProtection', labelKey: 'pptx.security.protectPresentation' },
-	{ key: 'fontEmbedding', labelKey: 'pptx.ribbon.embedFonts' },
-	{ key: 'digitalSignatures', labelKey: 'pptx.viewer.digitalSignatures' },
+	{
+		key: 'passwordProtection',
+		id: 'passwordProtection',
+		labelKey: 'pptx.security.protectPresentation',
+	},
+	{ key: 'fontEmbedding', id: 'fontEmbedding', labelKey: 'pptx.ribbon.embedFonts' },
+	{ key: 'digitalSignatures', id: 'digitalSignatures', labelKey: 'pptx.viewer.digitalSignatures' },
 ];
 
-/** png/pdf/video/gif are the export overflow rows; dropped when 'export' is hidden. */
-const EXPORT_OVERFLOW_KEYS = new Set(['png', 'pdf', 'video', 'gif']);
-
-/** Pure, testable filter: the overflow items visible for a given `hiddenActions` list. */
+/**
+ * Pure, testable filter: the overflow items the shared `isOverflowMenuEntryAvailable`
+ * allows for the host's `hiddenActions`, customisation and the deck's edit state
+ * (#1134, #1135), with the separators a filtered group no longer needs removed.
+ */
 export function visibleOverflowItems(
 	hiddenActions: readonly ToolbarActionId[] | undefined,
-): typeof ALL_OVERFLOW_ITEMS {
-	return ALL_OVERFLOW_ITEMS.filter(
-		(item) => !EXPORT_OVERFLOW_KEYS.has(item.key) || !isActionHidden('export', hiddenActions),
+	customization: ResolvedCustomization = EMPTY_RESOLVED_CUSTOMIZATION,
+	canEdit = true,
+): OverflowItem[] {
+	const gate = { canEdit, hiddenActions };
+	return compactMenuSeparators(
+		ALL_OVERFLOW_ITEMS.filter(
+			(item) => !item.id || isOverflowMenuEntryAvailable(customization, item.id, gate),
+		),
+		(item) => item.key.startsWith('---'),
 	);
 }
 
@@ -325,8 +361,10 @@ export class RibbonPrimaryRowComponent {
 	/** Host UI customisation (optional: absent outside a viewer). */
 	protected readonly customization = inject(ViewerCustomizationService, { optional: true });
 	protected readonly overflowItems = computed(() =>
-		visibleOverflowItems(this.hiddenActions()).filter(
-			(item) => item.key !== 'print' || this.customization?.dialogAvailable('print') !== false,
+		visibleOverflowItems(
+			this.hiddenActions(),
+			this.customization?.resolved() ?? EMPTY_RESOLVED_CUSTOMIZATION,
+			this.canEdit(),
 		),
 	);
 

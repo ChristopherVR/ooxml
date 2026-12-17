@@ -215,6 +215,28 @@ describe('vanilla slide sorter menu', () => {
 		);
 	});
 
+	it('removes the system clipboard Copy when copying is off (#1135)', () => {
+		const sorter = (canCopy?: boolean) => {
+			document.body.replaceChildren();
+			openSlideSorterOverlay(document, document.body, t, {
+				slides: slides(3),
+				current: 0,
+				onSelect: vi.fn(),
+				onReorder: vi.fn(),
+				onDelete: vi.fn(),
+				onDuplicate: vi.fn(),
+				onToggleHidden: vi.fn(),
+				onCopySystem: vi.fn(async () => {}),
+				...(canCopy === undefined ? {} : { canCopy }),
+			});
+			return document.querySelector(
+				'pptx-ui-slide-clipboard',
+			) as import('ooxml-ui/pptx').PptxUiSlideClipboardElement;
+		};
+		expect(sorter().copyAction).toBeTypeOf('function');
+		expect(sorter(false).copyAction).toBeUndefined();
+	});
+
 	it('toggles Hide and Show on the slide state', () => {
 		const { onToggleHidden } = openSorter();
 		rightClick(tile(2));

@@ -62,6 +62,7 @@ import {
 	openPptxFile,
 	overlayInlineTextSnapshot,
 	resolve3DRenderingFlags,
+	isCopyAllowed,
 	isEditingAllowed,
 	loadedThemeName,
 	linkedContentView,
@@ -3132,6 +3133,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 			:duplicate-slide="slideOps.duplicateSlide"
 			:paste-slides="slideOps.pasteSlides"
 			:copy-system-slides="(indexes: number[]) => slidePackageClipboard.copy(indexes)"
+			:can-copy="isCopyAllowed(customization.resolved.value)"
 			:paste-system-slides="(insertAt: number) => slidePackageClipboard.paste(insertAt)"
 			:delete-slide="slideOps.deleteSlide"
 			:toggle-slide-hidden="toggleSlideHidden"

@@ -31,6 +31,8 @@ export interface SlideSorterOptions {
 	onToggleHidden(index: number): void;
 	/** Whether the host allows edits; gates the deck-writing shortcuts. */
 	canEdit?: boolean;
+	/** Whether the host allows copying (`capabilities.copy`); gates the system clipboard Copy. */
+	canCopy?: boolean;
 	/**
 	 * Slide ids copied in the sorter. The caller keeps the object when it
 	 * re-opens the overlay after an edit, so Copy then Paste survives the
@@ -65,9 +67,10 @@ export function openSlideSorterOverlay(
 		'pptx-ui-slide-clipboard',
 	) as import('ooxml-ui/pptx').PptxUiSlideClipboardElement;
 	clipboardControl.labels = slideClipboardLabels(t);
-	clipboardControl.copyAction = options.onCopySystem
-		? () => options.onCopySystem!(controller.selectedIndexes())
-		: undefined;
+	clipboardControl.copyAction =
+		options.canCopy !== false && options.onCopySystem
+			? () => options.onCopySystem!(controller.selectedIndexes())
+			: undefined;
 	clipboardControl.pasteAction =
 		options.canEdit !== false && options.onPasteSystem
 			? () => options.onPasteSystem!(controller.pasteInsertAt())

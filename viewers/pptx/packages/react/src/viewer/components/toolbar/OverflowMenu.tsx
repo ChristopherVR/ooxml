@@ -1,5 +1,8 @@
-import { isDialogAvailable, listenForPopupMenuDismiss } from 'ooxml-ui/pptx';
-import type { BackstageCardId } from 'ooxml-ui/pptx';
+import {
+	compactMenuSeparators,
+	isOverflowMenuEntryAvailable,
+	listenForPopupMenuDismiss,
+} from 'ooxml-ui/pptx';
 import React, { useEffect, useRef } from 'react';
 import { LuEllipsis } from 'react-icons/lu';
 
@@ -28,30 +31,22 @@ type OverflowKeys =
 	| 'onOpenFontEmbedding'
 	| 'onOpenDigitalSignatures'
 	| 'hasMacros'
+	| 'canEdit'
+	| 'hiddenActions'
 	| 'isOverflowMenuOpen'
 	| 'onSetOverflowMenuOpen';
 
 export type OverflowMenuProps = Pick<ToolbarProps, OverflowKeys>;
 
-/** Overflow entries that are File > Export cards, for the host's format filter. */
-const EXPORT_CARD_OF: Record<string, BackstageCardId> = {
-	png: 'png',
-	pdf: 'pdf',
-	video: 'video',
-	gif: 'gif',
-	copyImg: 'copyImage',
-};
-
 export function OverflowMenu(p: OverflowMenuProps): React.ReactElement {
 	const { t } = useTranslation();
 	const customization = useViewerCustomizationContext();
-	const offered = (k: string): boolean => {
-		const card = EXPORT_CARD_OF[k];
-		if (card) {
-			return !customization.hiddenBackstageCards.has(card);
-		}
-		return k !== 'print' || isDialogAvailable(customization, 'print');
-	};
+	// The shared gate: hidden dialogs, export and copy switches, and a read-only deck (#1134, #1135).
+	const gate = { canEdit: p.canEdit, hiddenActions: p.hiddenActions, hasMacros: p.hasMacros };
+	const entries = compactMenuSeparators(
+		OV.filter((o) => !o.id || isOverflowMenuEntryAvailable(customization, o.id, gate)),
+		(o) => o.k.startsWith('---'),
+	);
 	// Escape closes the menu and gives focus back to the button (shared with every binding).
 	const trigger = useRef<HTMLButtonElement>(null);
 	const { isOverflowMenuOpen, onSetOverflowMenuOpen } = p;
@@ -116,7 +111,7 @@ export function OverflowMenu(p: OverflowMenuProps): React.ReactElement {
 						onClick={() => p.onSetOverflowMenuOpen(false)}
 					/>
 					<div className='absolute right-0 top-full mt-1 z-50 w-44 rounded-lg border border-border bg-popover backdrop-blur-lg shadow-2xl py-1'>
-						{OV.filter((o) => (o.k !== 'pptm' || p.hasMacros) && offered(o.k)).map((o) =>
+						{entries.map((o) =>
 							o.k.startsWith('---') ? (
 								<div key={o.k} className='my-1 border-t border-border/60' />
 							) : (

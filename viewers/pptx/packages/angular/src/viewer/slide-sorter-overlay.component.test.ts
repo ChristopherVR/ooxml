@@ -72,4 +72,22 @@ describe('sorter selection adapter', () => {
 		expect(moves).toStrictEqual([{ from: 0, to: 2 }]);
 		expect(component.dragOverIndex()).toBeNull();
 	});
+
+	it('removes the system clipboard Copy when copying is off (#1135)', () => {
+		const injector = Injector.create({
+			providers: [
+				{ provide: DestroyRef, useValue: { onDestroy: () => () => undefined } },
+				{ provide: TranslateService, useValue: { instant: (key: string) => key } },
+			],
+		});
+		const component = runInInjectionContext(injector, () => new SlideSorterOverlayComponent());
+		const canCopy = signal(true);
+		Object.defineProperty(component, 'copySystemSlides', {
+			value: signal(async () => undefined),
+		});
+		Object.defineProperty(component, 'canCopy', { value: canCopy });
+		expect(component.copyAction()).toBe(component.copyPackage);
+		canCopy.set(false);
+		expect(component.copyAction()).toBeUndefined();
+	});
 });

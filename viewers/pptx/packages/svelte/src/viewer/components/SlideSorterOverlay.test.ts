@@ -198,3 +198,18 @@ test('copies a range and changes zoom through the keyboard adapter', () => {
 	flushSync();
 	expect(target.querySelector<HTMLInputElement>('input[type=range]')!.value).toBe('110');
 });
+
+describe('slideSorterOverlay system clipboard', () => {
+	const clipboard = (overrides: Partial<Record<string, unknown>>) =>
+		render({ oncopysystem: vi.fn(async () => {}), ...overrides }).target.querySelector(
+			'pptx-ui-slide-clipboard',
+		) as HTMLElement & { copyAction?: unknown };
+
+	it('offers Copy by default', () => {
+		expect(clipboard({}).copyAction).toBeTypeOf('function');
+	});
+
+	it('removes Copy when copying is off (#1135)', () => {
+		expect(clipboard({ canCopy: false }).copyAction).toBeUndefined();
+	});
+});

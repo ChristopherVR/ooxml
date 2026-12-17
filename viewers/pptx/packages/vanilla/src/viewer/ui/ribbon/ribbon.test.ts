@@ -2,9 +2,11 @@ import type { PptxUiSelectElement } from 'ooxml-ui/pptx';
 import {
 	createRibbonControlIcon,
 	EMPTY_RIBBON_TRANSITION_DRAFT,
+	resolveCustomization,
 	ribbonTab,
 	ribbonTabButtons,
 } from 'ooxml-ui/pptx';
+import type { ViewerCustomization } from 'ooxml-ui/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { EditActions } from '../../editor/editor-edit-ops';
@@ -425,6 +427,73 @@ describe('createRibbon', () => {
 		expect(buildOverflowMenuItems(t, handlers, ['export']).map((item) => item.label)).not.toContain(
 			t('pptx.file.saveAsPptTooltip'),
 		);
+	});
+
+	describe('overflow menu gates (#1134, #1135)', () => {
+		const t = createTranslator();
+		const withCustomization = (customization: ViewerCustomization): RibbonHandlers => {
+			const handlers = buildHandlers();
+			handlers.file.getCustomization = () => resolveCustomization(customization);
+			return handlers;
+		};
+		const labels = (handlers: RibbonHandlers, canEdit = true): string[] =>
+			buildOverflowMenuItems(t, handlers, undefined, canEdit).map((item) => item.label);
+		const editing = [
+			t('pptx.security.protectPresentation'),
+			t('pptx.ribbon.embedFonts'),
+			t('pptx.ribbon.versionHistory'),
+		];
+
+		it('leaves out the commands that change the file on a read-only deck', () => {
+			const editable = labels(buildHandlers());
+			expect(editable).toStrictEqual(expect.arrayContaining(editing));
+			for (const readOnly of [
+				labels(buildHandlers(), false),
+				labels(withCustomization({ capabilities: { edit: false } })),
+			]) {
+				for (const label of editing) {
+					expect(readOnly).not.toContain(label);
+				}
+				expect(readOnly).toContain(t('pptx.ribbon.documentProperties'));
+				expect(readOnly).toContain(t('pptx.viewer.digitalSignatures'));
+			}
+		});
+
+		it('drops an entry whose dialog the host hid', () => {
+			const items = labels(
+				withCustomization({ hiddenDialogs: ['passwordProtection', 'signatures'] }),
+			);
+			expect(items).not.toContain(t('pptx.security.protectPresentation'));
+			expect(items).not.toContain(t('pptx.viewer.digitalSignatures'));
+			expect(items).toContain(t('pptx.ribbon.embedFonts'));
+		});
+
+		it('drops Copy Slide as Image when copying is off', () => {
+			expect(labels(buildHandlers())).toContain(t('pptx.file.copyImageTooltip'));
+			expect(labels(withCustomization({ capabilities: { copy: false } }))).not.toContain(
+				t('pptx.file.copyImageTooltip'),
+			);
+		});
+
+		it('rebuilds the overflow menu when the deck turns editable', () => {
+			const row = createRibbonPrimaryRow(document, t, buildHandlers());
+			const menuLabels = (): string[] =>
+				Array.from(row.el.querySelectorAll('.pptxv-primary-menu-item')).map(
+					(item) => item.textContent ?? '',
+				);
+			row.setEditState({ editable: false, canUndo: false, canRedo: false });
+			expect(menuLabels()).not.toContain(t('pptx.ribbon.embedFonts'));
+			row.setEditState({ editable: true, canUndo: false, canRedo: false });
+			expect(menuLabels()).toContain(t('pptx.ribbon.embedFonts'));
+			// A read-only deck never starts its menu with, or doubles, a separator.
+			row.setEditState({ editable: false, canUndo: false, canRedo: false });
+			const menu = row.el.querySelectorAll('.pptxv-primary-menu')[1]!;
+			const kinds = Array.from(menu.children).map((child) =>
+				child.classList.contains('pptxv-primary-menu-sep') ? 'sep' : 'item',
+			);
+			expect(kinds[0]).toBe('item');
+			expect(kinds.join(',')).not.toContain('sep,sep');
+		});
 	});
 
 	it('opens viewer settings immediately from File Options', () => {

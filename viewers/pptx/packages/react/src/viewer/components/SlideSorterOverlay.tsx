@@ -23,6 +23,7 @@ export function SlideSorterOverlay({
 	activeSlideIndex,
 	canvasSize,
 	canEdit,
+	canCopy = true,
 	sectionGroups,
 	onSelectSlide,
 	onMoveSlide,
@@ -108,9 +109,10 @@ export function SlideSorterOverlay({
 							return;
 						}
 						node.labels = slideClipboardLabels((key) => t(key));
-						node.copyAction = onCopySystemSlides
-							? () => onCopySystemSlides(state.selectedIndexes)
-							: undefined;
+						node.copyAction =
+							canCopy && onCopySystemSlides
+								? () => onCopySystemSlides(state.selectedIndexes)
+								: undefined;
 						node.pasteAction =
 							canEdit && onPasteSystemSlides
 								? () => onPasteSystemSlides(state.pasteInsertAt())

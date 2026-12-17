@@ -10,9 +10,12 @@
 	 * copy-as-image, document properties, accessibility check, keyboard
 	 * shortcuts, version history, password protection, embed fonts, digital
 	 * signatures) - each routed to the same handler its File-tab card already
-	 * uses, so nothing here is a second implementation.
+	 * uses, so nothing here is a second implementation. Which entries a host's
+	 * customisation and a read-only deck allow is the shared
+	 * `hiddenOverflowMenuEntries` (#1134, #1135).
 	 */
-	import { listenForPopupMenuDismiss } from 'ooxml-ui/pptx';
+	import { filterMenuEntries, hiddenOverflowMenuEntries, listenForPopupMenuDismiss } from 'ooxml-ui/pptx';
+	import type { OverflowMenuEntryId } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { ExportUiState } from '../../export/export-ui.svelte';
@@ -30,6 +33,7 @@
 		onprotect,
 		onfonts,
 		onsignatures,
+		canEdit = true,
 	}: {
 		exportUi: ExportUiState;
 		onsaveppsx?: () => void;
@@ -42,6 +46,8 @@
 		onprotect?: () => void;
 		onfonts?: () => void;
 		onsignatures?: () => void;
+		/** The deck is editable; a read-only deck leaves out the commands that change the file. */
+		canEdit?: boolean;
 	} = $props();
 	const t = useTranslator();
 
@@ -77,10 +83,43 @@
 		open = false;
 		action();
 	}
-	// Host customisation: hidden export formats (the resolver folds them into
-	// the card set) and a removed Print dialog drop their entries.
+	interface OverflowRow {
+		id: OverflowMenuEntryId;
+		label: string;
+		run: (() => void) | undefined;
+		/** Disabled while an export runs. */
+		busy?: boolean;
+		separatorBefore?: boolean;
+	}
+	// Host customisation (hidden dialogs, export formats, copy) and the edit state drop entries.
 	const customization = useViewerCustomization();
-	const hiddenFormats = $derived(customization.resolved.hiddenBackstageCards);
+	const rows = $derived.by((): OverflowRow[] => {
+		const all: OverflowRow[] = [
+			{ id: 'png', label: t('pptx.export.pngCurrentSlide'), run: () => exportUi.runPng(), busy: true },
+			{ id: 'pdf', label: t('pptx.export.pdfAllSlides'), run: () => void exportUi.runPdf(), busy: true },
+			{ id: 'gif', label: t('pptx.export.gifAnimated'), run: () => void exportUi.runGif(), busy: true },
+			{ id: 'video', label: t('pptx.export.webmVideo'), run: () => void exportUi.runVideo(), busy: true },
+			{ id: 'saveAsPpsx', label: t('pptx.file.saveAsPpsxTooltip'), run: onsaveppsx },
+			{ id: 'saveAsPptm', label: t('pptx.file.saveAsPptmTooltip'), run: onsavepptm },
+			{ id: 'saveAsPpt', label: t('pptx.file.saveAsPptTooltip'), run: onsaveppt },
+			{ id: 'print', label: t('pptx.print.title'), run: () => exportUi.runPrint(), separatorBefore: true },
+			{ id: 'copyImage', label: t('pptx.file.copyImageTooltip'), run: () => exportUi.runCopyImage(), busy: true },
+			{ id: 'documentProperties', label: t('pptx.ribbon.documentProperties'), run: oninfo, separatorBefore: true },
+			{ id: 'accessibilityCheck', label: t('pptx.ribbon.accessibilityCheck'), run: ona11y },
+			{ id: 'keyboardShortcuts', label: t('pptx.settings.keyboardShortcuts'), run: onshortcuts },
+			{ id: 'versionHistory', label: t('pptx.ribbon.versionHistory'), run: onversionhistory },
+			{ id: 'passwordProtection', label: t('pptx.security.protectPresentation'), run: onprotect, separatorBefore: true },
+			{ id: 'fontEmbedding', label: t('pptx.ribbon.embedFonts'), run: onfonts },
+			{ id: 'digitalSignatures', label: t('pptx.viewer.digitalSignatures'), run: onsignatures },
+		];
+		const hidden = new Set<string>(hiddenOverflowMenuEntries(customization.resolved, { canEdit }));
+		for (const row of all) {
+			if (!row.run) {
+				hidden.add(row.id);
+			}
+		}
+		return filterMenuEntries(all, hidden);
+	});
 </script>
 
 <svelte:window onresize={() => open && sync()} onscroll={() => open && sync()} />
@@ -107,25 +146,10 @@
 			onclick={() => (open = false)}
 		></button>
 		<div class="pptx-svelte-overflow-menu" role="menu" style={pos ? `left:${pos.left}px;top:${pos.top}px` : 'visibility:hidden'}>
-			{#if !hiddenFormats.has('png')}<button type="button" role="menuitem" disabled={exportUi.exporting} onclick={() => choose(() => exportUi.runPng())}>{t('pptx.export.pngCurrentSlide')}</button>{/if}
-			{#if !hiddenFormats.has('pdf')}<button type="button" role="menuitem" disabled={exportUi.exporting} onclick={() => choose(() => void exportUi.runPdf())}>{t('pptx.export.pdfAllSlides')}</button>{/if}
-			{#if !hiddenFormats.has('gif')}<button type="button" role="menuitem" disabled={exportUi.exporting} onclick={() => choose(() => void exportUi.runGif())}>{t('pptx.export.gifAnimated')}</button>{/if}
-			{#if !hiddenFormats.has('video')}<button type="button" role="menuitem" disabled={exportUi.exporting} onclick={() => choose(() => void exportUi.runVideo())}>{t('pptx.export.webmVideo')}</button>{/if}
-			{#if onsaveppsx}<button type="button" role="menuitem" onclick={() => choose(onsaveppsx)}>{t('pptx.file.saveAsPpsxTooltip')}</button>{/if}
-			{#if onsavepptm}<button type="button" role="menuitem" onclick={() => choose(onsavepptm)}>{t('pptx.file.saveAsPptmTooltip')}</button>{/if}
-			{#if onsaveppt}<button type="button" role="menuitem" onclick={() => choose(onsaveppt)}>{t('pptx.file.saveAsPptTooltip')}</button>{/if}
-			<div class="pptx-svelte-overflow-sep" aria-hidden="true"></div>
-			{#if customization.isDialogAvailable('print')}<button type="button" role="menuitem" onclick={() => choose(() => exportUi.runPrint())}>{t('pptx.print.title')}</button>{/if}
-			{#if !hiddenFormats.has('copyImage')}<button type="button" role="menuitem" disabled={exportUi.exporting} onclick={() => choose(() => exportUi.runCopyImage())}>{t('pptx.file.copyImageTooltip')}</button>{/if}
-			<div class="pptx-svelte-overflow-sep" aria-hidden="true"></div>
-			{#if oninfo}<button type="button" role="menuitem" onclick={() => choose(oninfo)}>{t('pptx.ribbon.documentProperties')}</button>{/if}
-			{#if ona11y}<button type="button" role="menuitem" onclick={() => choose(ona11y)}>{t('pptx.ribbon.accessibilityCheck')}</button>{/if}
-			{#if onshortcuts}<button type="button" role="menuitem" onclick={() => choose(onshortcuts)}>{t('pptx.settings.keyboardShortcuts')}</button>{/if}
-			{#if onversionhistory}<button type="button" role="menuitem" onclick={() => choose(onversionhistory)}>{t('pptx.ribbon.versionHistory')}</button>{/if}
-			<div class="pptx-svelte-overflow-sep" aria-hidden="true"></div>
-			{#if onprotect}<button type="button" role="menuitem" onclick={() => choose(onprotect)}>{t('pptx.security.protectPresentation')}</button>{/if}
-			{#if onfonts}<button type="button" role="menuitem" onclick={() => choose(onfonts)}>{t('pptx.ribbon.embedFonts')}</button>{/if}
-			{#if onsignatures}<button type="button" role="menuitem" onclick={() => choose(onsignatures)}>{t('pptx.viewer.digitalSignatures')}</button>{/if}
+			{#each rows as row (row.id)}
+				{#if row.separatorBefore}<div class="pptx-svelte-overflow-sep" aria-hidden="true"></div>{/if}
+				<button type="button" role="menuitem" disabled={row.busy && exportUi.exporting} onclick={() => row.run && choose(row.run)}>{row.label}</button>
+			{/each}
 		</div>
 	{/if}
 </div>

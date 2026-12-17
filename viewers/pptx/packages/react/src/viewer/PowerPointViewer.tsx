@@ -45,6 +45,7 @@ import {
 	deleteAutosaveSnapshot,
 	isCleanAfterSave,
 	isDialogAvailable,
+	isCopyAllowed,
 	isEditingAllowed,
 	isFeatureEnabled,
 	isPanelVisible,
@@ -2035,6 +2036,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					onDuplicateSlides={editorOps.slideOps.handleDuplicateSlides}
 					onPasteSlides={editorOps.slideOps.handlePasteSlides}
 					onCopySystemSlides={(indexes) => slidePackageClipboardRef.current!.copy(indexes)}
+					canCopy={isCopyAllowed(customizationResolved)}
 					onPasteSystemSlides={(insertAt) => slidePackageClipboardRef.current!.paste(insertAt)}
 					onToggleHideSlides={editorOps.slideOps.handleToggleHideSlides}
 					onCloseSorter={() => state.setShowSlideSorter(false)}

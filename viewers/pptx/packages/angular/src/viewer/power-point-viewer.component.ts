@@ -1055,6 +1055,7 @@ const noopClose = (): void => undefined;
 					[clipboardSourceSlides]="editor.slides()"
 					[clipboardTemplates]="editor.templateElementsBySlideId()"
 					[copySystemSlides]="copySystemSlides"
+					[canCopy]="customizationService.copyAllowed()"
 					[pasteSystemSlides]="pasteSystemSlides"
 					[canvasSize]="loader.canvasSize()"
 					[mediaDataUrls]="loader.mediaDataUrls()"

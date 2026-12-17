@@ -21,6 +21,7 @@ import type { EffectRef, ProviderToken, Signal } from '@angular/core';
 import {
 	createCustomizationController,
 	EMPTY_RESOLVED_CUSTOMIZATION,
+	isCopyAllowed,
 	isDialogAvailable,
 	isEditingAllowed,
 	isFeatureEnabled,
@@ -128,6 +129,11 @@ export class ViewerCustomizationService {
 	/** False when the host set `capabilities.edit` to false. */
 	editingAllowed(): boolean {
 		return isEditingAllowed(this.resolved());
+	}
+
+	/** False when the host set `capabilities.copy` to false. */
+	copyAllowed(): boolean {
+		return isCopyAllowed(this.resolved());
 	}
 
 	panelVisible(panel: ViewerPanelId): boolean {

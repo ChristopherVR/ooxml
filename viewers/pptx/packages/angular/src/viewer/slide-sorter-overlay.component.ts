@@ -76,6 +76,10 @@ export class SlideSorterOverlayComponent implements OnInit {
 	copyPackage = async (): Promise<void> => {
 		await this.copySystemSlides()?.(this.controller.selectedIndexes());
 	};
+	/** The system clipboard Copy, absent without a handler or when the host switched copying off. */
+	readonly copyAction = computed(() =>
+		this.canCopy() && this.copySystemSlides() ? this.copyPackage : undefined,
+	);
 	pastePackage = async (): Promise<void> => {
 		await this.pasteSystemSlides()?.(this.controller.pasteInsertAt());
 	};
@@ -95,6 +99,9 @@ export class SlideSorterOverlayComponent implements OnInit {
 
 	/** Whether the host allows edits; gates the deck-writing shortcuts. */
 	readonly canEdit = input<boolean>(false);
+
+	/** False when the host switched copying off (`capabilities.copy`); removes the system clipboard Copy. */
+	readonly canCopy = input<boolean>(true);
 
 	/** Emits the zero-based index of the thumbnail the user clicked. */
 	readonly select = output<number>();

@@ -14,6 +14,8 @@ export interface SlideSorterOverlayProps {
 	activeSlideIndex: number;
 	canvasSize: CanvasSize;
 	canEdit: boolean;
+	/** False when the host switched copying off (`capabilities.copy`); removes the system clipboard Copy. */
+	canCopy?: boolean | undefined;
 	sectionGroups: SlideSectionGroup[];
 	onSelectSlide: (index: number) => void;
 	onMoveSlide: (fromIndex: number, toIndex: number) => void;

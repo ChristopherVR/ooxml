@@ -10,11 +10,13 @@ import type {
 	SlidePasteRequest,
 } from 'ooxml-ui/pptx';
 import {
+	EMPTY_RESOLVED_CUSTOMIZATION,
 	applyAcceptAllSlides,
 	applyAcceptSlide,
 	applyRehearsalTimings,
 	compareSlides,
 	firstShowSlideIndex,
+	isCopyAllowed,
 	isDialogAvailable,
 	isFeatureEnabled,
 	isPanelVisible,
@@ -405,6 +407,8 @@ function openSorter(
 		// Gates the sorter's Delete / Ctrl+D on the host being editable, the same
 		// way the ribbon's slide commands are.
 		canEdit: current.editable,
+		// `capabilities.copy: false` removes the sorter's system clipboard Copy.
+		canCopy: isCopyAllowed(host.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION),
 		onSelect: host.goToSlide,
 		onReorder: (from, to) => {
 			host.slideOps.moveSlide(from, to);

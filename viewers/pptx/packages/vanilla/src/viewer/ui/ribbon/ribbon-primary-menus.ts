@@ -1,8 +1,9 @@
-import type { ToolbarActionId } from 'ooxml-ui/pptx';
+import type { OverflowMenuEntryId, ToolbarActionId } from 'ooxml-ui/pptx';
 import {
 	EMPTY_RESOLVED_CUSTOMIZATION,
+	filterMenuEntries,
+	hiddenOverflowMenuEntries,
 	isActionHidden,
-	isDialogAvailable,
 	listenForPopupMenuDismiss,
 } from 'ooxml-ui/pptx';
 
@@ -25,6 +26,8 @@ export interface PrimaryMenuHandle {
 	close(): void;
 	/** Reflect open state on an external trigger (adds `is-active`). */
 	isOpen(): boolean;
+	/** Replace the entries (the edit state or the host's customisation changed). */
+	setItems(items: readonly PrimaryMenuItem[]): void;
 }
 
 /**
@@ -58,20 +61,24 @@ export function makePrimaryMenu(
 		onOpenChange?.(next);
 	};
 
-	for (const item of items) {
-		if (item.separatorBefore) {
-			el.appendChild(createEl(doc, 'div', 'pptxv-primary-menu-sep'));
+	const renderItems = (next: readonly PrimaryMenuItem[]): void => {
+		el.replaceChildren();
+		for (const item of next) {
+			if (item.separatorBefore) {
+				el.appendChild(createEl(doc, 'div', 'pptxv-primary-menu-sep'));
+			}
+			const btn = createEl(doc, 'button', 'pptxv-primary-menu-item');
+			btn.type = 'button';
+			btn.setAttribute('role', 'menuitem');
+			btn.textContent = item.label;
+			btn.addEventListener('click', () => {
+				setOpen(false);
+				item.run();
+			});
+			el.appendChild(btn);
 		}
-		const btn = createEl(doc, 'button', 'pptxv-primary-menu-item');
-		btn.type = 'button';
-		btn.setAttribute('role', 'menuitem');
-		btn.textContent = item.label;
-		btn.addEventListener('click', () => {
-			setOpen(false);
-			item.run();
-		});
-		el.appendChild(btn);
-	}
+	};
+	renderItems(items);
 
 	onDocumentPointerDown(doc, el, (event) => {
 		if (open && !el.parentElement?.contains(event.target as Node)) {
@@ -84,6 +91,7 @@ export function makePrimaryMenu(
 		toggle: () => setOpen(!open),
 		close: () => setOpen(false),
 		isOpen: () => open,
+		setItems: renderItems,
 	};
 }
 
@@ -107,71 +115,87 @@ export function buildPresentMenuItems(
 	return items;
 }
 
-/** The "..." overflow entries (React's `OverflowMenu`), export items gated on `'export'`. */
+/** One overflow row before the host's customisation and the edit state filter it. */
+type OverflowEntry = PrimaryMenuItem & { id: OverflowMenuEntryId };
+
+/**
+ * The "..." overflow entries (React's `OverflowMenu`), filtered by the shared
+ * `isOverflowMenuEntryAvailable`: the host's hidden dialogs, export and copy
+ * switches, and on a read-only deck (`canEdit` false or `capabilities.edit:
+ * false`) the commands that change the file.
+ */
 export function buildOverflowMenuItems(
 	t: Translator,
 	handlers: RibbonHandlers,
 	hiddenActions?: readonly ToolbarActionId[],
+	canEdit = true,
 ): PrimaryMenuItem[] {
 	const { file, nav } = handlers;
 	const customization = file.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION;
-	const items: PrimaryMenuItem[] = [];
-	if (!isActionHidden('export', hiddenActions)) {
-		items.push(
-			{ label: t('pptx.ribbon.exportPng'), run: () => file.exportPng() },
-			{ label: t('pptx.ribbon.exportPdf'), run: () => file.exportPdf() },
-			{ label: t('pptx.ribbon.exportVideo'), run: () => file.exportVideo() },
-			{ label: t('pptx.ribbon.exportGif'), run: () => file.exportGif() },
-			{
-				label: t('pptx.file.saveAsPptxTooltip'),
-				run: () => (file.saveAsPptx ? file.saveAsPptx() : file.save()),
-			},
-			{ label: t('pptx.file.saveAsPpsxTooltip'), run: () => file.saveAsPpsx() },
-			{ label: t('pptx.file.saveAsPptmTooltip'), run: () => file.saveAsPptm() },
-			{ label: t('pptx.file.saveAsPptTooltip'), run: () => file.saveAsPpt() },
-		);
-	}
-	// Print leads its group; without it, Copy Image carries the rule instead.
-	const printAvailable = isDialogAvailable(customization, 'print');
-	if (printAvailable) {
-		items.push({
+	const entries: OverflowEntry[] = [
+		{ id: 'png', label: t('pptx.ribbon.exportPng'), run: () => file.exportPng() },
+		{ id: 'pdf', label: t('pptx.ribbon.exportPdf'), run: () => file.exportPdf() },
+		{ id: 'video', label: t('pptx.ribbon.exportVideo'), run: () => file.exportVideo() },
+		{ id: 'gif', label: t('pptx.ribbon.exportGif'), run: () => file.exportGif() },
+		{
+			id: 'saveAsPptx',
+			label: t('pptx.file.saveAsPptxTooltip'),
+			run: () => (file.saveAsPptx ? file.saveAsPptx() : file.save()),
+		},
+		{ id: 'saveAsPpsx', label: t('pptx.file.saveAsPpsxTooltip'), run: () => file.saveAsPpsx() },
+		{ id: 'saveAsPptm', label: t('pptx.file.saveAsPptmTooltip'), run: () => file.saveAsPptm() },
+		{ id: 'saveAsPpt', label: t('pptx.file.saveAsPptTooltip'), run: () => file.saveAsPpt() },
+		// Print leads its group; a hidden entry hands the rule to the next survivor.
+		{
+			id: 'print',
 			label: t('pptx.print.printButton'),
 			run: () => file.print(),
 			separatorBefore: true,
-		});
-	}
-	items.push(
-		{
-			label: t('pptx.file.copyImageTooltip'),
-			run: () => file.copySlideAsImage(),
-			separatorBefore: !printAvailable,
 		},
 		{
+			id: 'copyImage',
+			label: t('pptx.file.copyImageTooltip'),
+			run: () => file.copySlideAsImage(),
+		},
+		{
+			id: 'accessibilityCheck',
 			label: t('pptx.ribbon.accessibilityCheck'),
 			run: () => nav.openAccessibility(),
 			separatorBefore: true,
 		},
-	);
-	if (isDialogAvailable(customization, 'options')) {
-		items.push({
+		{
+			id: 'keyboardShortcuts',
 			label: t('pptx.settings.keyboardShortcuts'),
 			run: () => nav.openSettings('shortcuts'),
-		});
-	}
-	items.push(
+		},
 		{
+			id: 'versionHistory',
 			label: t('pptx.ribbon.versionHistory'),
 			run: () => file.openVersionHistory(),
 			separatorBefore: true,
 		},
 		{
+			id: 'documentProperties',
 			label: t('pptx.ribbon.documentProperties'),
 			run: () => file.openDocumentProperties(),
 			separatorBefore: true,
 		},
-		{ label: t('pptx.security.protectPresentation'), run: () => file.openPasswordProtection() },
-		{ label: t('pptx.ribbon.embedFonts'), run: () => file.openFontEmbedding() },
-		{ label: t('pptx.viewer.digitalSignatures'), run: () => file.openDigitalSignatures() },
-	);
-	return items;
+		{
+			id: 'passwordProtection',
+			label: t('pptx.security.protectPresentation'),
+			run: () => file.openPasswordProtection(),
+		},
+		{
+			id: 'fontEmbedding',
+			label: t('pptx.ribbon.embedFonts'),
+			run: () => file.openFontEmbedding(),
+		},
+		{
+			id: 'digitalSignatures',
+			label: t('pptx.viewer.digitalSignatures'),
+			run: () => file.openDigitalSignatures(),
+		},
+	];
+	const hidden = hiddenOverflowMenuEntries(customization, { canEdit, hiddenActions });
+	return filterMenuEntries(entries, hidden).map(({ id: _id, ...item }) => item);
 }

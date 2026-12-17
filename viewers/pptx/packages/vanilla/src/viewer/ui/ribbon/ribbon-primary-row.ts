@@ -130,10 +130,12 @@ export function createRibbonPrimaryRow(
 
 	// -- "..." overflow menu -------------------------------------------------
 	const overflowHost = createEl(doc, 'div', 'pptxv-primary-menu-host');
+	// Built for a read-only deck until `setEditState` says otherwise, like the authoring buttons.
+	let overflowEditable = false;
 	const overflowMenu = makePrimaryMenu(
 		doc,
 		t('pptx.ribbon.moreActions'),
-		buildOverflowMenuItems(t, handlers, hiddenActions),
+		buildOverflowMenuItems(t, handlers, hiddenActions, overflowEditable),
 	);
 	const overflow = makeButton(doc, {
 		label: t('pptx.ribbon.moreActions'),
@@ -149,6 +151,10 @@ export function createRibbonPrimaryRow(
 		el,
 		setEditState({ editable }) {
 			setAuthoringVisibility(editable);
+			if (editable !== overflowEditable) {
+				overflowEditable = editable;
+				overflowMenu.setItems(buildOverflowMenuItems(t, handlers, hiddenActions, editable));
+			}
 			readOnlyBadge.hidden = !resolveReadOnlyBadge({ editable }).visible;
 			// Shown once the document is known, read-only too: Present and Share live here.
 			el.hidden = false;

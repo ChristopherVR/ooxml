@@ -22,6 +22,7 @@ import {
  * JSX icon arrays become arrays of `@lucide/vue` component references
  * (rendered via `<component :is="…" />`) since `react-icons/lu` ≅ Lucide.
  */
+import type { OverflowMenuEntryId } from 'ooxml-ui/pptx';
 import type { Component } from 'vue';
 
 import type { ViewerMode } from './ribbon-types';
@@ -57,28 +58,59 @@ export const ics = 'w-3.5 h-3.5';
 export const MODES: ViewerMode[] = ['edit', 'preview', 'present'];
 
 /** Overflow / File menu entries (`---*` keys render as separators). */
-export const OV: Array<{ labelKey: string; icon: Component | null; k: string }> = [
-	{ k: 'png', labelKey: 'pptx.ribbon.exportPng', icon: Download },
-	{ k: 'pdf', labelKey: 'pptx.ribbon.exportPdf', icon: FileText },
-	{ k: 'video', labelKey: 'pptx.ribbon.exportVideo', icon: Video },
-	{ k: 'gif', labelKey: 'pptx.ribbon.exportGif', icon: Image },
-	{ k: 'pptx', labelKey: 'pptx.file.saveAsPptxTooltip', icon: Download },
-	{ k: 'ppsx', labelKey: 'pptx.file.saveAsPpsxTooltip', icon: Play },
-	{ k: 'pptm', labelKey: 'pptx.file.saveAsPptmTooltip', icon: Database },
-	{ k: 'ppt', labelKey: 'pptx.file.saveAsPptTooltip', icon: FileText },
+export const OV: Array<{
+	labelKey: string;
+	icon: Component | null;
+	k: string;
+	/** The row for the shared `isOverflowMenuEntryAvailable`; separators have none. */
+	id?: OverflowMenuEntryId;
+}> = [
+	{ k: 'png', id: 'png', labelKey: 'pptx.ribbon.exportPng', icon: Download },
+	{ k: 'pdf', id: 'pdf', labelKey: 'pptx.ribbon.exportPdf', icon: FileText },
+	{ k: 'video', id: 'video', labelKey: 'pptx.ribbon.exportVideo', icon: Video },
+	{ k: 'gif', id: 'gif', labelKey: 'pptx.ribbon.exportGif', icon: Image },
+	{ k: 'pptx', id: 'saveAsPptx', labelKey: 'pptx.file.saveAsPptxTooltip', icon: Download },
+	{ k: 'ppsx', id: 'saveAsPpsx', labelKey: 'pptx.file.saveAsPpsxTooltip', icon: Play },
+	{ k: 'pptm', id: 'saveAsPptm', labelKey: 'pptx.file.saveAsPptmTooltip', icon: Database },
+	{ k: 'ppt', id: 'saveAsPpt', labelKey: 'pptx.file.saveAsPptTooltip', icon: FileText },
 	{ k: '---0', labelKey: '', icon: null },
-	{ k: 'print', labelKey: 'pptx.print.printButton', icon: Printer },
-	{ k: 'copyImg', labelKey: 'pptx.file.copyImageTooltip', icon: Copy },
+	{ k: 'print', id: 'print', labelKey: 'pptx.print.printButton', icon: Printer },
+	{ k: 'copyImg', id: 'copyImage', labelKey: 'pptx.file.copyImageTooltip', icon: Copy },
 	{ k: '---', labelKey: '', icon: null },
-	{ k: 'a11y', labelKey: 'pptx.ribbon.accessibilityCheck', icon: Check },
-	{ k: 'shortcuts', labelKey: 'pptx.settings.keyboardShortcuts', icon: Search },
+	{ k: 'a11y', id: 'accessibilityCheck', labelKey: 'pptx.ribbon.accessibilityCheck', icon: Check },
+	{
+		k: 'shortcuts',
+		id: 'keyboardShortcuts',
+		labelKey: 'pptx.settings.keyboardShortcuts',
+		icon: Search,
+	},
 	{ k: '---2', labelKey: '', icon: null },
-	{ k: 'versionHistory', labelKey: 'pptx.ribbon.versionHistory', icon: Clock },
+	{
+		k: 'versionHistory',
+		id: 'versionHistory',
+		labelKey: 'pptx.ribbon.versionHistory',
+		icon: Clock,
+	},
 	{ k: '---3', labelKey: '', icon: null },
-	{ k: 'documentProperties', labelKey: 'pptx.ribbon.documentProperties', icon: Info },
-	{ k: 'passwordProtection', labelKey: 'pptx.security.protectPresentation', icon: Lock },
-	{ k: 'fontEmbedding', labelKey: 'pptx.ribbon.embedFonts', icon: Type },
-	{ k: 'digitalSignatures', labelKey: 'pptx.viewer.digitalSignatures', icon: ShieldAlert },
+	{
+		k: 'documentProperties',
+		id: 'documentProperties',
+		labelKey: 'pptx.ribbon.documentProperties',
+		icon: Info,
+	},
+	{
+		k: 'passwordProtection',
+		id: 'passwordProtection',
+		labelKey: 'pptx.security.protectPresentation',
+		icon: Lock,
+	},
+	{ k: 'fontEmbedding', id: 'fontEmbedding', labelKey: 'pptx.ribbon.embedFonts', icon: Type },
+	{
+		k: 'digitalSignatures',
+		id: 'digitalSignatures',
+		labelKey: 'pptx.viewer.digitalSignatures',
+		icon: ShieldAlert,
+	},
 ];
 
 /**

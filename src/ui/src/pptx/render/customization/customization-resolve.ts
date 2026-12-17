@@ -240,6 +240,16 @@ export function isEditingAllowed(resolved: ResolvedCustomization): boolean {
 	return resolved.capabilities.edit !== false;
 }
 
+/**
+ * True unless the host switched copying off (`capabilities.copy: false`): every
+ * command that copies slides or their content out of the deck is then absent
+ * or disabled (Copy Slide as Image, the Slide Sorter's Copy and its system
+ * clipboard copy, Copy and Cut).
+ */
+export function isCopyAllowed(resolved: ResolvedCustomization): boolean {
+	return resolved.capabilities.copy !== false;
+}
+
 /** The host renderer replacing `region`, or undefined to render the built-in. */
 export function getRegionRenderer(
 	resolved: ResolvedCustomization,

@@ -1788,6 +1788,8 @@ export {
 // Toolbar action / ribbon-tab visibility: the ToolbarActionId catalogue and
 // TOOLBAR_TABS registry each binding's `hiddenActions` prop is built on.
 export * from './toolbar-actions';
+// The quick-access "More options" menu: which entries the host and the deck allow.
+export * from './overflow-menu';
 // File > Options parity: schema, store, persistence, and behavior helpers
 // behind the PowerPoint-style Options dialog in every binding.
 export * from './options';

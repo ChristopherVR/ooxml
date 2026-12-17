@@ -45,6 +45,8 @@ export interface ViewerOverlaysProps {
 	onDuplicateSlides: (indexes: number[]) => void;
 	onPasteSlides: (request: SlidePasteRequest) => void;
 	onCopySystemSlides?: (indexes: number[]) => Promise<void>;
+	/** False when the host switched copying off (`capabilities.copy`). */
+	canCopy?: boolean | undefined;
 	onPasteSystemSlides?: (insertAt: number) => Promise<void>;
 	onToggleHideSlides: (indexes: number[]) => void;
 	onCloseSorter: () => void;
@@ -87,6 +89,7 @@ export function ViewerOverlays({
 	onDuplicateSlides,
 	onPasteSlides,
 	onCopySystemSlides,
+	canCopy,
 	onPasteSystemSlides,
 	onToggleHideSlides,
 	onCloseSorter,
@@ -137,6 +140,7 @@ export function ViewerOverlays({
 					onDuplicateSlides={onDuplicateSlides}
 					onPasteSlides={onPasteSlides}
 					onCopySystemSlides={onCopySystemSlides}
+					canCopy={canCopy}
 					onPasteSystemSlides={onPasteSystemSlides}
 					onToggleHideSlides={onToggleHideSlides}
 					onClose={onCloseSorter}
