@@ -309,4 +309,37 @@ describe('mergeFields from ooxml-core/docx, saved and reloaded', () => {
 		const who = documentParagraphs(reopened.model.blocks).at(-1)!;
 		expect(who.runs.find((item) => item.text === 'Ada')).toMatchObject({ bold: true });
 	});
+
+	it('ends cell, row and group formatting at optional HTML end tags across a rowspan', async () => {
+		const loaded = await template(paragraph(field(' MERGEFIELD Grid ')));
+		const { model } = await mergeFields(loaded.model, {
+			values: {
+				Grid:
+					'<table><tbody style="font-style:italic"><tr style="text-decoration:underline">' +
+					'<th rowspan="0" colspan="2">Team<td>A<tr><td>B' +
+					'<tbody><tr><td colspan="3">Total</table>',
+			},
+			html: ['Grid'],
+		});
+		const reopened = await loadDocx(await loaded.save(model));
+		for (const doc of [model, reopened.model]) {
+			const table = doc.blocks[0];
+			if (table?.type !== 'table') throw new Error('Expected a merged table');
+			expect(table.rows.map((row) => row.length)).toEqual([2, 2, 1]);
+			expect(table.rows[0]![0]).toMatchObject({ gridSpan: 2, verticalMerge: 'restart' });
+			expect(table.rows[1]![0]).toMatchObject({ gridSpan: 2, verticalMerge: 'continue' });
+			expect(table.rows[2]![0]!.gridSpan).toBe(3);
+			const runs = table.rows.flatMap((row) =>
+				row.flatMap((cell) => cell.paragraphs.flatMap((p) => p.runs)),
+			);
+			expect(
+				runs.filter((r) => r.text).map((r) => [r.text, !!r.bold, !!r.italic, !!r.underline]),
+			).toEqual([
+				['Team', true, true, true],
+				['A', false, true, true],
+				['B', false, true, false],
+				['Total', false, false, false],
+			]);
+		}
+	});
 });

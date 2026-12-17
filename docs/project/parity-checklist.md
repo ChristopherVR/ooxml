@@ -2322,8 +2322,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Templates fill headlessly (`listMergeFields`, `mergeFields`): values in every story,
       TableStart/TableEnd regions over table rows or paragraphs, HTML values through an
       allow-list, fields kept or unlinked; results take Word's MERGEFORMAT, CHARFORMAT and
-      default formatting, and Word 16 opens the output without repair (#361). Open: nested
-      regions, image fields, HTML `rowspan` and pictures, and kept fields surviving Word's F9
+      default formatting, and Word 16 opens the output without repair (#361). HTML `rowspan` and
+      `colspan` round-trip together through the DOCX writer and reader, including `rowspan="0"`
+      and optional cell, row and row-group end tags (`docx/mail-merge/headless-round-trip.test.ts`).
+      Open: nested regions, image fields, HTML pictures, and kept fields surviving Word's F9
       (no data source is attached). IF branches containing complete tables merge as document
       blocks (#675). Open: legacy VML-only text boxes, fields whose markers begin outside a table
       and end inside it, recipient lists beyond the in-memory caps, and locale-specific number and

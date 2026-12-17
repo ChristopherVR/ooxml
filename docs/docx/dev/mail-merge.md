@@ -157,8 +157,10 @@ HTML is read without a DOM and nothing is fetched. It goes through an allow-list
 headings (`Heading1` to `Heading6` when the document has those styles, bold otherwise), bold,
 italic, underline, strikethrough, superscript, subscript, colour, line breaks, links (`http`,
 `https`, `mailto` and `#anchor`), bulleted and numbered lists (each a new list definition) and
-tables (`border` gives the table Word's default borders, `colspan` spans columns; `rowspan` is
-not read). Every other element gives only its text; scripts, styles and comments are dropped,
+tables (`border` gives the table Word's default borders). `colspan` and `rowspan` can be combined.
+A row span stays within its row group; `rowspan="0"` runs to the end of that group. Cell, row
+and row-group formatting ends at the next sibling even if the HTML omits the closing tag.
+Every other element gives only its text; scripts, styles and comments are dropped,
 and pictures and other links are refused and reported. Invalid HTML gives its text, never a
 failed merge. One merge takes at most 1,024 distinct HTML values (more throw a `RangeError`)
 and reads at most 20,000 tokens of each; the rest of a longer value is kept as text.

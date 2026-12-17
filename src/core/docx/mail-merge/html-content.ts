@@ -142,6 +142,20 @@ export function readHtmlMergeValue(
 				continue;
 			}
 			if (VOID.has(name) || token.selfClosing) continue;
+			// HTML permits a sibling cell, row or row group to close the previous one.
+			// End inherited formatting at that boundary, just as for explicit end tags.
+			const group = name === 'thead' || name === 'tbody' || name === 'tfoot';
+			if (tables.length === 1 && (group || name === 'tr' || name === 'td' || name === 'th')) {
+				flush();
+				closeFormat('td');
+				closeFormat('th');
+				if (group || name === 'tr') closeFormat('tr');
+				if (group) {
+					closeFormat('thead');
+					closeFormat('tbody');
+					closeFormat('tfoot');
+				}
+			}
 			if (formats.length >= MAX_DEPTH) continue;
 			if (name === 'p' || name === 'div' || name === 'blockquote' || name === 'section') {
 				flush();
@@ -189,18 +203,16 @@ export function readHtmlMergeValue(
 						},
 					});
 				}
-			} else if (name === 'thead' || name === 'tbody' || name === 'tfoot') {
+			} else if (group) {
 				if (tables.length === 1) tables[0]!.group++;
 			} else if (name === 'tr') {
 				const builder = tables.at(-1);
 				if (builder && tables.length === 1) {
-					flush();
 					startRow(builder);
 				}
 			} else if (name === 'td' || name === 'th') {
 				const builder = tables.at(-1);
 				if (builder && tables.length === 1) {
-					flush();
 					const row = builder.row ?? startRow(builder);
 					const span = htmlSpan(token.attrs.get('colspan'), 63);
 					const height = htmlSpan(token.attrs.get('rowspan'), MAX_HTML_TOKENS, true);
