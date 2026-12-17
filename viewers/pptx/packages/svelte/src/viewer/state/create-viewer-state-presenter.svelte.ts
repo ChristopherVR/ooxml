@@ -1,4 +1,5 @@
 import {
+	audienceSlideToFollow,
 	createPresenterShowGuard,
 	endAudienceDisplay,
 	hostAudienceDeckSession,
@@ -50,12 +51,20 @@ export function usePresenterCluster(deps: PresenterClusterDeps): PresenterCluste
 	let presenterMode = $state(false);
 	let presenterStartedAt = $state(Date.now());
 	const showGuard = createPresenterShowGuard();
+	// An audience tab can hear the presenter's slide before its own copy of the deck has parsed:
+	// the shared rule keeps it until the deck has that slide.
+	const followPresenter = (index: number): void => {
+		const target = audienceSlideToFollow(index, viewer.slideCount, viewer.current);
+		if (target !== null) {
+			viewer.goTo(target);
+		}
+	};
 
 	const presenterSession = new PresenterSession({
 		getPresenterSession: () => options.getPresenterSession?.(),
 		onHandoffError: () => options.onerror?.(options.t('pptx.presenter.audienceHandoffFailed')),
 		getSource: options.getSource,
-		onAudienceSlide: (index) => viewer.goTo(index),
+		onAudienceSlide: followPresenter,
 		// The presenter ended the session: close this tab, and when the browser
 		// refuses, leave the end-of-slide-show screen up instead of the editor.
 		onAudienceExit: () => {
@@ -87,6 +96,11 @@ export function usePresenterCluster(deps: PresenterClusterDeps): PresenterCluste
 	onDestroy(() => presenterSession.dispose());
 	$effect(() => {
 		presenterSession.sync(viewer.current);
+	});
+	$effect(() => {
+		if (presenterSession.isAudience) {
+			followPresenter(presenterSession.snapshot.slideIndex);
+		}
 	});
 
 	return {

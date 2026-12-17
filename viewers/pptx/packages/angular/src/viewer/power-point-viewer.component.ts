@@ -81,6 +81,7 @@ import {
 	createRemoteValueNotifier,
 	hostAudienceDeckSession,
 	loadPresenterSessionDeck,
+	audienceSlideToFollow,
 } from 'ooxml-ui/pptx';
 import type {
 	GoogleFontsOption,
@@ -3395,6 +3396,20 @@ export class PowerPointViewerComponent
 		);
 		if (parseAudienceNonce()) {
 			this.presentationMode.presenting.set(true);
+			// The presenter's first snapshot can land before this tab's deck has parsed, and the
+			// load then resets the slide: show the presenter's slide as soon as the deck has it
+			// (shared `audienceSlideToFollow`). The current slide is tracked on purpose: an
+			// audience display never navigates by itself, so any reset snaps back to the presenter.
+			effect(() => {
+				const target = audienceSlideToFollow(
+					this.presenterWindow.snapshot().slideIndex,
+					this.slideCount(),
+					this.activeSlideIndex(),
+				);
+				if (target !== null) {
+					untracked(() => this.activeSlideIndex.set(target));
+				}
+			});
 			// After the first render, when the inputs are set: the channel may be the host's.
 			afterNextRender(() => {
 				const disconnectAudience = this.presenterWindow.connectAudience(

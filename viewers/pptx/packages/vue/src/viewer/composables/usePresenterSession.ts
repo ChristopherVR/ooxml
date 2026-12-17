@@ -7,7 +7,11 @@
  * @module composables/usePresenterSession
  */
 
-import { createPresenterSessionController, presenterSessionHostDeps } from 'ooxml-ui/pptx';
+import {
+	audienceSlideToFollow,
+	createPresenterSessionController,
+	presenterSessionHostDeps,
+} from 'ooxml-ui/pptx';
 import type {
 	PptxPresenterSessionOptions,
 	PresentationSnapshot,
@@ -20,6 +24,11 @@ import { useController } from './useController';
 
 export interface PresenterSessionOptions {
 	currentSlideIndex: Ref<number>;
+	/**
+	 * Slides in the loaded deck. An audience tab can hear the presenter's slide before its own
+	 * copy of the deck has parsed; that slide is applied once the count covers it.
+	 */
+	slideCount: () => number;
 	content: () => ArrayBuffer | Uint8Array | null;
 	onAudienceSlide: (index: number) => void;
 	onAudienceExit: () => void;
@@ -30,12 +39,22 @@ export interface PresenterSessionOptions {
 }
 
 export function usePresenterSession(options: PresenterSessionOptions) {
+	const follow = (index: number): void => {
+		const target = audienceSlideToFollow(
+			index,
+			options.slideCount(),
+			options.currentSlideIndex.value,
+		);
+		if (target !== null) {
+			options.onAudienceSlide(target);
+		}
+	};
 	const session = createPresenterSessionController({
 		...presenterSessionHostDeps(options.presenterSession),
 		...(options.onHandoffError ? { onHandoffError: options.onHandoffError } : {}),
 		getSource: options.content,
 		initialSlideIndex: options.currentSlideIndex.value,
-		onAudienceSlide: options.onAudienceSlide,
+		onAudienceSlide: follow,
 		onAudienceExit: options.onAudienceExit,
 	});
 	const state = useController(session);
@@ -44,6 +63,13 @@ export function usePresenterSession(options: PresenterSessionOptions) {
 	watch(options.currentSlideIndex, (slideIndex) => {
 		if (!isAudience) {
 			session.updateSnapshot({ slideIndex });
+		}
+	});
+	// The presenter's first snapshot can land before this tab's deck has parsed (shared
+	// `audienceSlideToFollow`): show its slide as soon as the deck has it.
+	watch(options.slideCount, () => {
+		if (isAudience) {
+			follow(session.getSnapshot().snapshot.slideIndex);
 		}
 	});
 	onMounted(session.connect);

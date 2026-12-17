@@ -278,6 +278,7 @@ const presenterSession = usePresenterSession({
 	presenterSession: presenterSessionHost.options(),
 	onHandoffError: presenterSessionHost.onHandoffError,
 	currentSlideIndex: nav.currentIndex,
+	slideCount: () => props.slides.length,
 	content: () => props.content ?? null,
 	onAudienceSlide: (index) => {
 		if (index >= 0 && index < props.slides.length) {

@@ -91,3 +91,27 @@ export function endAudienceDisplay(win: Window | undefined = globalThis.window):
 	}
 	return !win.closed;
 }
+
+/**
+ * The slide an audience display should show now, or `null` when it should stay put.
+ *
+ * The presenter answers the audience tab's `audience-ready` with its current snapshot, which can
+ * arrive before the tab has parsed its own copy of the deck. A binding that only followed slide
+ * changes in range dropped that first index, so the room saw slide 1 until the presenter moved
+ * on. Bindings call this when a snapshot arrives AND when their slide count changes, with the
+ * presenter's latest `slideIndex`; it answers the index once it exists in the loaded deck and
+ * differs from the slide on screen.
+ */
+export function audienceSlideToFollow(
+	presenterSlideIndex: number,
+	slideCount: number,
+	currentSlideIndex: number,
+): number | null {
+	if (!Number.isInteger(presenterSlideIndex) || presenterSlideIndex < 0) {
+		return null;
+	}
+	if (presenterSlideIndex >= slideCount || presenterSlideIndex === currentSlideIndex) {
+		return null;
+	}
+	return presenterSlideIndex;
+}

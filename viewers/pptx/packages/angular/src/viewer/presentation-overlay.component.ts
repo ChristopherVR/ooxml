@@ -337,6 +337,14 @@ export class PresentationOverlayComponent implements OnInit {
 	protected readonly activeTransition = this.navigator.activeTransition;
 
 	/**
+	 * The slide count the index sync below also tracks: an index pushed before the
+	 * deck had parsed (an audience display hears the presenter's slide first) is
+	 * dropped by `syncFromHost`, and the host's index may well be the same number
+	 * again by the time the slides arrive, so only their arrival re-adopts it.
+	 */
+	private readonly loadedSlideCount = computed(() => this.slides().length);
+
+	/**
 	 * Zoom-navigation context (provided at this component level). The handler is
 	 * registered in the constructor so a descendant zoom tile can jump to its
 	 * target slide on click. Descendants resolve this same instance.
@@ -397,8 +405,10 @@ export class PresentationOverlayComponent implements OnInit {
 		// advances: any host whose `startIndex` did not follow the show then re-armed
 		// itself and yanked the slide straight back. That is exactly what a running
 		// custom show used to do, and why Angular alone never left its first slide.
+		// The slide count is tracked too (see `loadedSlideCount`).
 		effect(() => {
 			const requested = this.startIndex();
+			this.loadedSlideCount();
 			untracked(() => this.navigator.syncFromHost(requested));
 		});
 

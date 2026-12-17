@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 import {
 	acceptsPresentationInput,
+	audienceSlideToFollow,
 	endAudienceDisplay,
 	isAudienceDisplayHash,
 	mayLeaveSlideShow,
@@ -63,5 +64,21 @@ describe('acceptsPresentationInput', () => {
 
 	it('allows for an ordinary presenter tab', () => {
 		expect(acceptsPresentationInput(false)).toBeTruthy();
+	});
+});
+
+describe('audienceSlideToFollow', () => {
+	it('waits for the deck when the presenter names a slide it has not loaded yet', () => {
+		expect(audienceSlideToFollow(6, 0, 0)).toBeNull();
+	});
+
+	it('follows the remembered slide once the deck has it', () => {
+		expect(audienceSlideToFollow(6, 7, 0)).toBe(6);
+	});
+
+	it('stays put on the slide already shown or for an invalid index', () => {
+		expect(audienceSlideToFollow(3, 7, 3)).toBeNull();
+		expect(audienceSlideToFollow(-1, 7, 0)).toBeNull();
+		expect(audienceSlideToFollow(Number.NaN, 7, 0)).toBeNull();
 	});
 });

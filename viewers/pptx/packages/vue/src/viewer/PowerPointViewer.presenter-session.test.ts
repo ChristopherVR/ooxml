@@ -87,6 +87,7 @@ describe('presenterSession prop', () => {
 				setup() {
 					openAudience = usePresenterSession({
 						currentSlideIndex: ref(0),
+						slideCount: () => 0,
 						content: () => new Uint8Array([1, 2]),
 						onAudienceSlide: () => undefined,
 						onAudienceExit: () => undefined,
@@ -104,5 +105,54 @@ describe('presenterSession prop', () => {
 		});
 		expect(onHandoffError).toHaveBeenCalledWith(expect.objectContaining({ stage: 'store' }));
 		expect(popup.close).toHaveBeenCalled();
+	});
+
+	it('audience: shows the presenter slide that arrived before its deck had parsed', async () => {
+		window.location.hash = '#pptx-audience&nonce=session-2';
+		const channel = hostChannel();
+		let deliver: (event: MessageEvent) => void = () => undefined;
+		channel.addEventListener = vi.fn((_type: string, listener: (event: MessageEvent) => void) => {
+			deliver = listener;
+		}) as PresenterSessionChannel['addEventListener'];
+		const slideCount = ref(0);
+		const onAudienceSlide = vi.fn();
+		mounted = mount(
+			defineComponent({
+				setup() {
+					usePresenterSession({
+						currentSlideIndex: ref(0),
+						slideCount: () => slideCount.value,
+						content: () => null,
+						onAudienceSlide,
+						onAudienceExit: () => undefined,
+						presenterSession: { channel },
+					});
+					return () => null;
+				},
+			}),
+		);
+		await flushPromises();
+		deliver(
+			new MessageEvent('message', {
+				data: {
+					origin: 'pptx-viewer-presenter',
+					type: 'presenter-state',
+					sessionId: 'session-2',
+					snapshot: {
+						slideIndex: 5,
+						buildStep: 0,
+						sequence: 1,
+						blackout: 'none',
+						paused: false,
+						elapsedMs: 0,
+					},
+				},
+			}),
+		);
+		// The deck has not parsed yet: nothing to show.
+		expect(onAudienceSlide).not.toHaveBeenCalled();
+		slideCount.value = 7;
+		await flushPromises();
+		expect(onAudienceSlide).toHaveBeenCalledWith(5);
 	});
 });
