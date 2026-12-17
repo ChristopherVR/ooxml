@@ -14,9 +14,10 @@ export interface StateSpec<E = never, S = unknown> {
 	subscribe?(element: E, onChange: () => void): () => void;
 	/**
 	 * When two snapshots count as the same, so an unchanged state keeps its identity. Default
-	 * `shallowEqual` for objects and `Object.is` otherwise.
+	 * `shallowEqual` for objects and `Object.is` otherwise. A method, not a function property, so a
+	 * spec for a narrower element or state still passes where `StateSpec<unknown>` is expected.
 	 */
-	readonly same?: Equality<S>;
+	same?(a: S, b: S): boolean;
 }
 
 /** `subscribe` / `getSnapshot`: the shape `useSyncExternalStore` takes. `null` while unmounted. */
