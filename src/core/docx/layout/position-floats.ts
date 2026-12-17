@@ -16,6 +16,7 @@ import {
 	type AnchoredFloat,
 } from './float-shared-anchor';
 import { drawingSizePage, sizeRelativeFloat } from './float-relative-size';
+import { keptAboveBottomMargin, raiseToBottomMargin } from './float-bottom-margin';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import {
 	cellVerticalOffset,
@@ -231,6 +232,14 @@ export function positionFloats(
 						placedAt.heightPx <= page.heightPx - page.marginTopPx
 					)
 						placedAt.yPx = Math.min(placedAt.yPx, page.heightPx - placedAt.heightPx);
+					// A wrapping object that would pass the bottom margin moves up to end there; the
+					// paragraph stays on its page (float-bottom-margin.ts).
+					else if (keptAboveBottomMargin(float, keepWrappingFloatsAboveBottomMargin))
+						raiseToBottomMargin(
+							placedAt,
+							page.heightPx - page.marginBottomPx,
+							paragraph.topPx + paragraph.heightPx,
+						);
 					siblings.push({ float, frames, index: float.index ?? position, position: placedAt });
 				}
 				const firstLine = block.lines[0];
@@ -245,6 +254,9 @@ export function positionFloats(
 						sibling.float.allowOverlap,
 						boxes,
 						columnRightPx,
+						keptAboveBottomMargin(sibling.float, keepWrappingFloatsAboveBottomMargin)
+							? page.heightPx - page.marginBottomPx
+							: undefined,
 					);
 					const box = floatBox(block.blockId, sibling.float, sibling.index, position);
 					if (flowWraps?.has(sibling.float)) flowedWraps?.add(box);

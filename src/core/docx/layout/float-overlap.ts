@@ -3,8 +3,10 @@
 // overlap one placed before it on the page and either of the two disallows overlap, Word moves the
 // later one right until it touches the earlier one's right edge (one twip still overlapping), or,
 // when that would carry it past the column's right edge, down to the earlier one's bottom. Floating
-// tables keep their own rule (flow-floating-table.ts). Also here: where a column-relative drawing
-// is measured from when floats narrow its anchor line.
+// tables keep their own rule (flow-floating-table.ts). A drawing kept above the bottom margin
+// (float-bottom-margin.ts) that moving down would carry past it moves up instead, to end at the
+// earlier one's top (Word 16, mode 15; fixtures/anchored-box-bottom-margin). Also here: where a
+// column-relative drawing is measured from when floats narrow its anchor line.
 import type { LayoutFloatBox } from './result';
 
 /** One twip in CSS pixels: Word leaves the moved drawing overlapping by this much. */
@@ -25,17 +27,23 @@ const overlaps = (a: Placed, b: Placed) =>
 	a.yPx < b.yPx + b.heightPx - SLACK_PX &&
 	b.yPx < a.yPx + a.heightPx - SLACK_PX;
 
+/** A drawing already on the page, as far as moving another one clear of it is concerned. */
+export type OverlapBlocker = Placed & Pick<LayoutFloatBox, 'allowOverlap' | 'inCell'>;
+
 /**
  * `position` moved clear of the boxes already placed on the page, as Word moves a drawing that may
- * not overlap (or may not be overlapped). `columnRightPx` is the right edge of the anchor's column.
+ * not overlap (or may not be overlapped). `columnRightPx` is the right edge of the anchor's column;
+ * `bottomLimitPx`, for a drawing kept above the bottom margin, is that margin.
  */
 export function clearOfOverlaps<T extends Placed>(
 	position: T,
 	allowOverlap: false | undefined,
-	placed: readonly LayoutFloatBox[],
+	placed: readonly OverlapBlocker[],
 	columnRightPx: number,
+	bottomLimitPx?: number,
 ): T {
 	const next = { ...position };
+	let rising = false;
 	for (let guard = 0; guard <= placed.length; guard++) {
 		const blocker = placed.find(
 			(box) =>
@@ -45,8 +53,16 @@ export function clearOfOverlaps<T extends Placed>(
 		);
 		if (!blocker) return next;
 		const right = blocker.xPx + blocker.widthPx - TWIP_PX;
+		const below = blocker.yPx + blocker.heightPx - TWIP_PX;
 		if (right + next.widthPx <= columnRightPx + TWIP_PX) next.xPx = right;
-		else next.yPx = blocker.yPx + blocker.heightPx - TWIP_PX;
+		else if (
+			rising ||
+			(bottomLimitPx !== undefined && below + next.heightPx > bottomLimitPx + TWIP_PX)
+		) {
+			// Once moving up, keep moving up: back down it would meet the box it rose above.
+			rising = true;
+			next.yPx = blocker.yPx - next.heightPx;
+		} else next.yPx = below;
 	}
 	return next;
 }
