@@ -209,6 +209,18 @@ describe('shortcut help listing', () => {
 		}
 	});
 
+	it('lists the native column-break key once per platform', () => {
+		const registry = createShortcutRegistry(actions());
+		for (const [mac, keys] of [
+			[false, 'Ctrl+Shift+Enter'],
+			[true, '⌘⇧Enter'],
+		] as const) {
+			expect(
+				shortcutRows(registry, mac).filter((row) => row.label === 'Insert column break'),
+			).toEqual([{ label: 'Insert column break', keys }]);
+		}
+	});
+
 	it("lists Word's field keys", () => {
 		const rows = shortcutRows(createShortcutRegistry(actions()), false);
 		const keys = (label: string) => rows.find((row) => row.label === label)?.keys;

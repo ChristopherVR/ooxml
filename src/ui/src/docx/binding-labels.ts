@@ -2,6 +2,7 @@ import { formatKeys, isMacPlatform } from './keyboard';
 import type { LocalizationKey } from './localization';
 
 export const INSERT_LINK_BINDING = 'Mod-k';
+export const INSERT_COLUMN_BREAK_BINDING = 'Mod-Shift-Enter';
 
 export function insertLinkShortcutKeys(mac: boolean): string {
 	return formatKeys(INSERT_LINK_BINDING.replaceAll('-', '+'), mac);
@@ -42,6 +43,7 @@ export const EDITOR_BINDING_LABELS: Record<string, LocalizationKey> = {
 	Tab: 'Increase list level',
 	'Shift-Tab': 'Decrease list level',
 	'Mod-Enter': 'Insert page break',
+	[INSERT_COLUMN_BREAK_BINDING]: 'Insert column break',
 };
 
 /** Extra shortcuts that live outside the ProseMirror keymap, by ribbon control label. */

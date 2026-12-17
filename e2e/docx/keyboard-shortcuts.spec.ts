@@ -127,6 +127,28 @@ test('shortcut help lists Ctrl+K and it opens Insert link', async ({ page }) => 
 	await expect(dialogByHeading(word, 'Insert link')).toBeVisible();
 });
 
+for (const { platform, modifier, label } of [
+	{ platform: 'Win32', modifier: 'Control', label: 'Ctrl+Shift+Enter' },
+	{ platform: 'MacIntel', modifier: 'Meta', label: '⌘⇧Enter' },
+]) {
+	test(`column break uses the native key on ${platform}`, async ({ page }) => {
+		await page.addInitScript((platform) => {
+			Object.defineProperty(navigator, 'platform', { get: () => platform });
+			Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
+		}, platform);
+		await startTyping(page);
+		await page.keyboard.press('F1');
+		const help = dialogByHeading(editor(page), 'Keyboard shortcuts');
+		const row = help.getByRole('row').filter({ hasText: 'Insert column break' });
+		await expect(row).toHaveCount(1);
+		await expect(row.getByText(label, { exact: true })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(surface(page)).toBeFocused();
+		await page.keyboard.press(`${modifier}+Shift+Enter`);
+		await expect(editor(page).locator('[data-docx-break="column"]')).toHaveCount(1);
+	});
+}
+
 test('Escape closes the comments panel and returns focus to the document', async ({ page }) => {
 	await startTyping(page);
 	// Wide enough that the Review ribbon keeps the Comments button out of the overflow menus.
