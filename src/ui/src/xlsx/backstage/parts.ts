@@ -52,6 +52,8 @@ export interface BackstageHost {
 	removePassword?(): void;
 	hiddenActions(): readonly string[];
 	setHiddenActions(ids: string[]): void;
+	/** True for a command id the host hid (`hiddenActions` or a disabled capability). */
+	isHidden?(id: string): boolean;
 	/** File > Share; without it the page only shows its title. */
 	share?: ShareHost;
 	/** The host customisation: removed pages and host pages (`backstage.extraPages`). */

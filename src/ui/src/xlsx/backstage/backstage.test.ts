@@ -7,7 +7,11 @@ import { loadEditorStrings, registerRibbonTabs, resetRibbonTabs } from 'ooxml-co
 import { shellFixture, spyCommand } from '../test-support/shell';
 import { readCsvPreferences } from '../csv-preferences';
 
-function setup(workbook = createWorkbook(), extra: Partial<EditorOptions> = {}) {
+function setup(
+	workbook = createWorkbook(),
+	extra: Partial<EditorOptions> = {},
+	hostExtra: Partial<BackstageHost> = {},
+) {
 	const { core } = shellFixture(workbook);
 	const calls: unknown[][] = [];
 	let hidden: string[] = [];
@@ -34,6 +38,7 @@ function setup(workbook = createWorkbook(), extra: Partial<EditorOptions> = {}) 
 			hidden = ids;
 			calls.push(['hidden', ids]);
 		},
+		...hostExtra,
 	};
 	const backstage = createBackstage(host);
 	core.ctx.root.append(backstage.element);
@@ -88,6 +93,21 @@ describe('File backstage', () => {
 		title.value = 'Q3';
 		title.dispatchEvent(new Event('change'));
 		expect(calls).toContainEqual(['property', 'title', 'Q3']);
+	});
+
+	it('offers Protect Workbook unless the host hides file.encrypt or the workbook is read-only', () => {
+		const protect = (hostExtra: Partial<BackstageHost>, readOnly = false) => {
+			const { core, backstage, el } = setup(createWorkbook(), {}, hostExtra);
+			core.setReadOnly(readOnly);
+			backstage.open('info');
+			const titles = [...el.querySelectorAll('.xve-backstage-card h3')].map((h) => h.textContent);
+			el.remove();
+			return titles.includes('Protect Workbook');
+		};
+		const setPassword = async () => undefined;
+		expect(protect({ setPassword })).toBe(true);
+		expect(protect({ setPassword, isHidden: (id) => id === 'file.encrypt' })).toBe(false);
+		expect(protect({ setPassword }, true)).toBe(false);
 	});
 
 	it('lays Info out as Word does: short property list, Show all properties, Manage Workbook', () => {

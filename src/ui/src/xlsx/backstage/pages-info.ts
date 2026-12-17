@@ -167,10 +167,16 @@ function properties(page: PageContext, workbook: Workbook): HTMLElement[] {
 	return [propertyInputs(page, workbook, PROPERTY_FIELDS), more, toggle];
 }
 
-/** Protect Workbook as a Word-style card: what a save writes, and the password actions. */
+/** The `hiddenActions` id that removes the Protect Workbook card (and refuses its actions). */
+export const ENCRYPT_COMMAND = 'file.encrypt';
+
+/**
+ * Protect Workbook as a Word-style card: what a save writes, and the password actions. A
+ * read-only workbook cannot change how it is saved, so it does not offer the card.
+ */
 function protectCard(page: PageContext): HTMLElement | null {
 	const { doc, host, t } = page;
-	if (!host.setPassword) return null;
+	if (!host.setPassword || host.ctx.readOnly() || host.isHidden?.(ENCRYPT_COMMAND)) return null;
 	const protectedSave = host.passwordProtected?.() ?? false;
 	const actions = doc.createElement('div');
 	actions.className = 'xve-backstage-actions';
@@ -179,13 +185,9 @@ function protectCard(page: PageContext): HTMLElement | null {
 		t(protectedSave ? 'Change password' : 'Encrypt Workbook'),
 		() => void host.setPassword?.(),
 	);
-	encrypt.disabled = host.ctx.readOnly();
 	actions.append(encrypt);
-	if (protectedSave) {
-		const remove = primary(page, t('Remove password'), () => host.removePassword?.());
-		remove.disabled = host.ctx.readOnly();
-		actions.append(remove);
-	}
+	if (protectedSave)
+		actions.append(primary(page, t('Remove password'), () => host.removePassword?.()));
 	return card(
 		page,
 		t('Protect Workbook'),

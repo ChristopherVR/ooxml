@@ -47,6 +47,40 @@ describe('<xlsx-editor> customization', () => {
 		expect(commands.isHidden('file.print')).toBe(false);
 	});
 
+	it('refuses copy, cut and text drags from the formula bar and dialogs with copy off', () => {
+		const element = mount({ capabilities: { copy: false } });
+		const root = element.shadowRoot!;
+		const formula = root.querySelector<HTMLTextAreaElement>('.xfb-input textarea')!;
+		const search = Object.assign(document.createElement('input'), { type: 'search' });
+		root.append(search);
+		const fire = (target: Element, type: string) => {
+			const event = new Event(type, { bubbles: true, cancelable: true, composed: true });
+			target.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+		const drag = (target: Element, types: string[]) => {
+			const event = new Event('dragstart', { bubbles: true, cancelable: true, composed: true });
+			const removed: string[] = [];
+			Object.defineProperty(event, 'dataTransfer', {
+				value: { types, clearData: (type: string) => removed.push(type) },
+			});
+			target.dispatchEvent(event);
+			return { prevented: event.defaultPrevented, removed };
+		};
+		expect(fire(formula, 'copy')).toBe(true);
+		expect(fire(formula, 'cut')).toBe(true);
+		expect(fire(formula, 'paste')).toBe(false);
+		expect(fire(search, 'copy')).toBe(false);
+		expect(drag(formula, ['text/plain']).prevented).toBe(true);
+		expect(drag(formula, ['application/x-xve-pivot-field', 'text/plain'])).toEqual({
+			prevented: false,
+			removed: ['text/plain'],
+		});
+		element.customization = null;
+		expect(fire(formula, 'copy')).toBe(false);
+		expect(drag(formula, ['text/plain']).prevented).toBe(false);
+	});
+
 	it('edit: false makes the workbook read-only until the capability is removed', () => {
 		const element = mount({ capabilities: { edit: false } });
 		expect(element.readOnly).toBe(true);

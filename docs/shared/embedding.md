@@ -55,6 +55,14 @@ not have is a compile error.
 | `settings` | yes  | yes   | no         | yes   | File > Options and Customize Ribbon       |
 | `present`  | no   | no    | yes        | no    | PowerPoint only: the Slide Show tab, F5   |
 
+`copy: false` covers every way content leaves the document, not only the commands: the browser's
+copy and cut from any field that shows document content (Word's body and stories, Excel's formula
+bar and dialogs, Visio's shape text, notes and data fields) and dragging a selection out to another
+application. A drag inside the document still moves text where the editor supports it, without
+putting the text on the drag. Copy and Cut then do nothing at all; in Excel there is no
+in-workbook clipboard either, so Paste only takes what the system clipboard already held. Search
+boxes, the find bar and the host's own File tab pages (`backstage.extraPages`) keep their clipboard.
+
 `hiddenActions` keeps working beside capabilities; the two are unioned. A hidden command also stays
 out of the ribbon search (Tell me) and of Customize Ribbon, and its action refuses to run if
 something still calls it.

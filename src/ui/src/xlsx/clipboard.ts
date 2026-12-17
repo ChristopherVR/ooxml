@@ -71,7 +71,13 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		return ranges[ranges.length - 1];
 	};
 
+	// `capabilities.copy` hides Copy and Cut: they then do nothing, as in Word and Visio, so no
+	// marquee and no internal payload for a paste inside the workbook either.
+	const refused = (cut: boolean) =>
+		customizationOf(ctx).commands.has(cut ? 'edit.cut' : 'edit.copy');
+
 	const copy = (cut: boolean): ClipboardPayload | undefined => {
+		if (refused(cut)) return undefined;
 		const session = ctx.session();
 		const range = lastRange();
 		if (!session || !range) return undefined;
@@ -147,7 +153,7 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 
 	const onCopy = (event: ClipboardEvent) => {
 		// `capabilities.copy` off: nothing leaves the workbook, not even through the browser.
-		if (customizationOf(ctx).commands.has(event.type === 'cut' ? 'edit.cut' : 'edit.copy')) {
+		if (refused(event.type === 'cut')) {
 			event.preventDefault();
 			return;
 		}
@@ -208,8 +214,8 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 			sink.select();
 		},
 		async writeSystem(cut) {
-			// `capabilities.copy` off: Ctrl+C in Page Layout view writes here, past the copy event gate.
-			if (customizationOf(ctx).commands.has(cut ? 'edit.cut' : 'edit.copy')) return false;
+			// `capabilities.copy` off: Ctrl+C in Page Layout view writes here, past the copy event
+			// gate; `copy` refuses it.
 			const payload = copy(cut);
 			if (!payload) return false;
 			const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;

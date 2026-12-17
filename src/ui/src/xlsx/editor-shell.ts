@@ -5,6 +5,7 @@
  */
 import {
 	createBackstage,
+	ENCRYPT_COMMAND,
 	type Backstage,
 	type BackstageHost,
 	type IterationSettings,
@@ -158,7 +159,7 @@ export function buildShell(core: EditorCore): Shell {
 		},
 		passwordProtected: () => core.savePassword !== undefined,
 		async setPassword() {
-			if (core.readOnly || !core.workbook) return;
+			if (core.readOnly || !core.workbook || isHidden(ENCRYPT_COMMAND)) return;
 			const workbook = core.workbook;
 			const password = await packagePassword(ctx, true);
 			if (password === undefined || core.workbook !== workbook || core.readOnly) return;
@@ -169,7 +170,7 @@ export function buildShell(core: EditorCore): Shell {
 			backstage.relocalize();
 		},
 		removePassword() {
-			if (core.readOnly || !core.workbook) return;
+			if (core.readOnly || !core.workbook || isHidden(ENCRYPT_COMMAND)) return;
 			core.savePassword = undefined;
 			core.openedEncrypted = false;
 			core.dirty.set(true);
@@ -182,6 +183,7 @@ export function buildShell(core: EditorCore): Shell {
 			stop: () => core.collab.stop(),
 		},
 		hiddenActions: () => core.hiddenActions,
+		isHidden,
 		customization: () => core.customization,
 		regionContext: (region) => ({
 			region,

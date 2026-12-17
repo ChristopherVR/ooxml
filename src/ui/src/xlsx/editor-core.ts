@@ -33,6 +33,7 @@ import {
 	type CommandRegistry,
 } from 'ooxml-core/xlsx/ui';
 import type { EditorContext, GridController, SelectionModel } from 'ooxml-core/xlsx/ui';
+import { attachCopyGate } from './copy-gate';
 import { createDialogRegistry, type DialogRegistry } from 'ooxml-core/xlsx/ui';
 import { DirtyState } from 'ooxml-core/xlsx/ui';
 import { emit, emitEvent } from './events';
@@ -252,6 +253,7 @@ export class EditorCore {
 		this.ctx = this.createContext();
 		auditState(this.ctx).rules = savedErrorRules();
 		provideCustomization(this.ctx, () => this.customization);
+		attachCopyGate(host, this.ctx);
 		provideContextMenuHost(this.ctx, {
 			handler: () => this.surfaceActions.onContextMenu,
 			itemsHook: () => this.surfaceActions.onContextMenuItems,

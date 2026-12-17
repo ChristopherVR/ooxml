@@ -101,6 +101,32 @@ describe('grid clipboard with capabilities.copy off', () => {
 			vi.unstubAllGlobals();
 		}
 	});
+
+	it('Ctrl+C and Ctrl+X do nothing: no marquee, no internal paste, no cut', () => {
+		const ctx = createTestContext();
+		provideCustomization(ctx, () => resolveExcelCustomization({ capabilities: { copy: false } }));
+		const session = ctx.session()!;
+		session.setCellValue(0, 0, 0, 'secret');
+		const marquee = vi.fn();
+		const clipboard = createGridClipboard({
+			ctx,
+			sink: document.createElement('textarea'),
+			isEditing: () => false,
+			setMarquee: marquee,
+			selectRange: () => undefined,
+		});
+		ctx.selection.set({ ranges: [range('A1')] });
+		clipboard.prepareNativeCopy(false);
+		expect(clipboard.copy(false)).toBeUndefined();
+		expect(clipboard.copy(true)).toBeUndefined();
+		expect(clipboard.internal()).toBeUndefined();
+		expect(clipboard.marquee()).toBeUndefined();
+		expect(marquee).not.toHaveBeenCalled();
+		ctx.selection.set({ ranges: [range('B2')] });
+		expect(clipboard.paste({ text: '' })).toBe(false);
+		expect(getCell(ctx.workbook()!.sheets[0]!, 0, 0)?.value).toBe('secret');
+		expect(getCell(ctx.workbook()!.sheets[0]!, 1, 1)).toBeUndefined();
+	});
 });
 
 // A date copied in one workbook and pasted after a swap to a workbook with the
