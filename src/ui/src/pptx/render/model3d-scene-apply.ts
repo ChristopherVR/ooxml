@@ -149,6 +149,12 @@ export function buildModel3DRig(
 			group.rotation.set(t.rotationDeg[0] * DEG, t.rotationDeg[1] * DEG, t.rotationDeg[2] * DEG);
 			const post = scaled(t.postTranslate, k);
 			group.position.set(post[0], post[1], post[2]);
+			if (t.preTranslate) {
+				// CT_Model3DTransform: post + rotate(scale(point + pre)).
+				// Fold the transformed pre-offset into the existing wrapper translation.
+				const pre = new three.Vector3(...scaled(t.preTranslate, k));
+				group.position.add(pre.multiply(group.scale).applyEuler(group.rotation));
+			}
 			return group;
 		},
 		setAspect(next) {

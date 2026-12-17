@@ -10,7 +10,7 @@
  * the viewer's long-standing default framing and lights.
  *
  * NOTE: not yet verified against PowerPoint renders (axis handedness of
- * `am3d:rot`, ordering of `preTrans`, and orthographic scale are unconfirmed).
+ * `am3d:rot` and orthographic scale are unconfirmed).
  */
 
 import type { Model3DLightData, Model3DSceneData, Model3DVec3 } from 'ooxml-core/pptx';
@@ -43,6 +43,8 @@ export interface Model3DTransformDescriptor {
 	scale: Vec3Tuple;
 	/** Euler XYZ rotation in degrees. */
 	rotationDeg: Vec3Tuple;
+	/** Offset applied before scale/rotation, in the same units as postTranslate. */
+	preTranslate?: Vec3Tuple;
 	/** Offset applied after scale/rotation, metres. */
 	postTranslate: Vec3Tuple;
 }
@@ -151,6 +153,9 @@ function resolveTransform(scene: Model3DSceneData): Model3DTransformDescriptor |
 		...(mpu !== undefined ? { meterPerModelUnit: mpu } : {}),
 		scale: s ? [s.x, s.y, s.z] : [1, 1, 1],
 		rotationDeg: r ? [r.x, r.y, r.z] : [0, 0, 0],
+		...(t.preTranslate && (t.preTranslate.x || t.preTranslate.y || t.preTranslate.z)
+			? { preTranslate: metres(t.preTranslate, [0, 0, 0]) }
+			: {}),
 		postTranslate: metres(t.postTranslate, [0, 0, 0]),
 	};
 }

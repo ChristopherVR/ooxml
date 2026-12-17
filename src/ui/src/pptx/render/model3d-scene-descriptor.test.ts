@@ -155,6 +155,25 @@ describe('buildModel3DRig (real three)', () => {
 		expect(group.position.toArray()).toStrictEqual([1, 0, 0]);
 	});
 
+	it('applies pre-translation before scale and rotation, then post-translation', () => {
+		const desc = resolveModel3DSceneDescriptor({
+			transform: {
+				meterPerModelUnit: 0.5,
+				preTranslate: { x: EMU, y: 2 * EMU, z: 0 },
+				scale: { x: 2, y: 3, z: 1 },
+				rotationDeg: { x: 0, y: 0, z: 90 },
+				postTranslate: { x: 4 * EMU, y: -2 * EMU, z: EMU },
+			},
+			lights: [],
+		});
+		const model = new THREE.Object3D();
+		buildModel3DRig(THREE, desc, 1, 4).placeModel(model);
+		const position = model.getWorldPosition(new THREE.Vector3());
+		expect(position.x).toBeCloseTo(-2);
+		expect(position.y).toBeCloseTo(0);
+		expect(position.z).toBeCloseTo(1);
+	});
+
 	it('creates typed lights and orthographic cameras', () => {
 		const desc = resolveModel3DSceneDescriptor({
 			...fixture,

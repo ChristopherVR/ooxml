@@ -3589,8 +3589,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the signatures panel and its rows (`e2e/pptx/signature-state.spec.ts`). There is no trust
       store in a browser, so a valid signature is "Signed, signer not verified" at best; the viewer
       cannot sign, and saving an edit removes the signatures.
-- [ ] **P2** 3-D models: `am3d:preTrans` is parsed, not applied; `rot` handedness and
-      orthographic scale are unverified.
+- [x] **P2** Live 3-D models apply `am3d:preTrans` before scale and rotation, then `postTrans`,
+      as specified by [CT_Model3DTransform](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/01138e0c-752b-46fa-bccc-f714ab944ef5).
+      The three.js regression checks the order with non-uniform scale and rotation.
+- [ ] **P2** 3-D model rotation handedness and orthographic scale remain unverified against
+      native PowerPoint.
 - [ ] **P2** `p:smartTags` is parsed and its recognizer part is kept, but has no editable model.
 - [x] **P2** A presentation's existing [Revision Information part](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-pptx/ca43e072-32cf-47db-99e2-f751fa624118)
       survives a slide rename and reorder, including its original bytes, content type and internal
