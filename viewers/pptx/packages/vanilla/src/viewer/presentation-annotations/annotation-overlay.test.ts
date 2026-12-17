@@ -1,3 +1,4 @@
+import { LASER_POINTER_DOT_SIZE_PX } from 'ooxml-ui/pptx';
 import type { PresentationInkStroke } from 'ooxml-ui/pptx';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -86,4 +87,53 @@ describe('mountAnnotationOverlay', () => {
 		svg.dispatchEvent(pointer('pointerdown', 50, 50));
 		expect(onChange).toHaveBeenCalledWith([]);
 	});
+
+	it.each([
+		{ width: 1600, height: 900 },
+		{ width: 400, height: 300 },
+	])(
+		'draws the laser as a fixed-size round dot outside the stretched SVG ($width x $height)',
+		({ width, height }) => {
+			const stageWrap = document.createElement('div');
+			document.body.append(stageWrap);
+			const dispose = mountAnnotationOverlay({
+				stageWrap,
+				slideIndex: 0,
+				tool: 'laser',
+				color: '#ef4444',
+				blackout: 'none',
+				strokes: [],
+				onChange: vi.fn(),
+			});
+			const svg = stageWrap.querySelector<SVGSVGElement>('svg')!;
+			vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
+				x: 0,
+				y: 0,
+				left: 0,
+				top: 0,
+				right: width,
+				bottom: height,
+				width,
+				height,
+				toJSON: () => ({}),
+			});
+			svg.dispatchEvent(pointer('pointermove', width / 4, height / 2));
+
+			expect(svg.querySelector('circle')).toBeNull();
+			const dot = stageWrap.querySelector<HTMLElement>('.pptxv-presentation-laser')!;
+
+			expect(dot.parentElement).toBe(stageWrap);
+			expect(dot.style.display).toBe('');
+			expect(dot.style.width).toBe(`${LASER_POINTER_DOT_SIZE_PX}px`);
+			expect(dot.style.height).toBe(dot.style.width);
+			expect(dot.style.borderRadius).toBe('50%');
+			expect(dot.style.left).toBe('25%');
+			expect(dot.style.top).toBe('50%');
+
+			svg.dispatchEvent(pointer('pointerleave', 0, 0));
+			expect(dot.style.display).toBe('none');
+			dispose();
+			expect(stageWrap.querySelector('.pptxv-presentation-laser')).toBeNull();
+		},
+	);
 });

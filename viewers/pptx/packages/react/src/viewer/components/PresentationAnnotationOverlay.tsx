@@ -5,7 +5,12 @@
  * mode. Captures pointer events for pen/highlighter/eraser tools and
  * displays the laser pointer dot.
  */
-import { annotationOverlayZIndex, buildStrokePathD, cursorForTool } from 'ooxml-ui/pptx';
+import {
+	annotationOverlayZIndex,
+	buildStrokePathD,
+	cursorForTool,
+	laserPointerDotStyle,
+} from 'ooxml-ui/pptx';
 import type { PresentationBlackout } from 'ooxml-ui/pptx';
 import React, { useCallback, useRef } from 'react';
 
@@ -206,15 +211,12 @@ export function PresentationAnnotationOverlay({
 			{/* Laser pointer dot */}
 			{presentationTool === 'laser' && laserPosition && (
 				<div
-					className='absolute rounded-full pointer-events-none'
+					data-pptx-laser
 					style={{
-						width: 24,
-						height: 24,
-						left: laserPosition.x * editorScale - 12,
-						top: laserPosition.y * editorScale - 12,
-						backgroundColor: 'rgba(255, 0, 0, 0.85)',
-						boxShadow: '0 0 12px 6px rgba(255, 0, 0, 0.5), 0 0 24px 12px rgba(255, 0, 0, 0.25)',
-						filter: 'drop-shadow(0 0 8px rgba(255, 0, 0, 0.7))',
+						...laserPointerDotStyle(
+							{ x: laserPosition.x * editorScale, y: laserPosition.y * editorScale },
+							'px',
+						),
 						zIndex: 70,
 					}}
 				/>

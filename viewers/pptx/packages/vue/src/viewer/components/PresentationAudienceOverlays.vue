@@ -9,6 +9,7 @@
  * and each one is positioned in the OVERLAY's coordinate space (percentages of
  * the viewport), not the slide's, so they must not sit inside the scaled frame.
  */
+import { laserPointerDotStyle } from 'ooxml-ui/pptx';
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
 
 defineProps<{ snapshot: PresentationSnapshot }>();
@@ -29,12 +30,9 @@ defineProps<{ snapshot: PresentationSnapshot }>();
 	/>
 	<div
 		v-if="snapshot.pointer?.tool === 'laser'"
-		class="pointer-events-none absolute z-[76] h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-red-500"
-		:style="{
-			left: `${(snapshot.pointer?.x ?? 0.5) * 100}%`,
-			top: `${(snapshot.pointer?.y ?? 0.5) * 100}%`,
-			boxShadow: '0 0 20px 8px rgba(239,68,68,.55)',
-		}"
+		class="pointer-events-none z-[76]"
+		data-pptx-laser
+		:style="laserPointerDotStyle(snapshot.pointer)"
 	/>
 	<div
 		v-if="snapshot.subtitlesVisible && snapshot.caption"

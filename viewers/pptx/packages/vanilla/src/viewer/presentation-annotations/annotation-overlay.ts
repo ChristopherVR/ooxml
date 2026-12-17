@@ -4,6 +4,7 @@ import {
 	appendPresentationInkPoint,
 	cursorForTool,
 	erasePresentationInkAt,
+	laserPointerDotStyle,
 	presentationInkPath,
 } from 'ooxml-ui/pptx';
 import type {
@@ -57,6 +58,7 @@ function createPath(doc: Document, stroke: PresentationInkStroke): SVGPathElemen
 export function mountAnnotationOverlay(options: AnnotationOverlayOptions): () => void {
 	const { stageWrap, slideIndex, tool } = options;
 	stageWrap.querySelector('.pptxv-presentation-annotations')?.remove();
+	stageWrap.querySelector('.pptxv-presentation-laser')?.remove();
 	const capturing = annotationCapturesPointer(tool);
 
 	const doc = stageWrap.ownerDocument;
@@ -80,11 +82,18 @@ export function mountAnnotationOverlay(options: AnnotationOverlayOptions): () =>
 	let strokes = [...options.strokes];
 	let current: PresentationInkStroke | null = null;
 	let activePointer: number | null = null;
-	const laser = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
-	laser.setAttribute('r', '10');
-	laser.setAttribute('fill', '#ef4444');
-	laser.setAttribute('vector-effect', 'non-scaling-stroke');
-	laser.style.filter = 'drop-shadow(0 0 8px #ef4444)';
+	// The laser dot is an HTML element beside the SVG, not a circle inside it:
+	// the SVG's viewBox is stretched to the slide (`preserveAspectRatio="none"`),
+	// so a circle there grew with the slide and turned into an oval (#1137).
+	const laser = doc.createElement('div');
+	laser.className = 'pptxv-presentation-laser';
+	laser.setAttribute('aria-hidden', 'true');
+	const placeLaser = (point: PresentationInkPoint): void => {
+		Object.assign(laser.style, laserPointerDotStyle(point), {
+			zIndex: svg.style.zIndex,
+			display: '',
+		});
+	};
 	laser.style.display = 'none';
 
 	const render = (): void => {
@@ -95,9 +104,6 @@ export function mountAnnotationOverlay(options: AnnotationOverlayOptions): () =>
 		);
 		if (current) {
 			svg.append(createPath(doc, current));
-		}
-		if (tool === 'laser') {
-			svg.append(laser);
 		}
 	};
 	const publish = (next: PresentationInkStroke[]): void => {
@@ -131,9 +137,7 @@ export function mountAnnotationOverlay(options: AnnotationOverlayOptions): () =>
 		const point = eventPoint(svg, event);
 		options.onPointerMove?.(point);
 		if (tool === 'laser') {
-			laser.setAttribute('cx', String(point.x * 100));
-			laser.setAttribute('cy', String(point.y * 100));
-			laser.style.display = '';
+			placeLaser(point);
 			return;
 		}
 		if (activePointer !== event.pointerId) {
@@ -166,6 +170,12 @@ export function mountAnnotationOverlay(options: AnnotationOverlayOptions): () =>
 		svg.addEventListener('pointerleave', onLeave);
 	}
 	stageWrap.append(svg);
+	if (tool === 'laser') {
+		stageWrap.append(laser);
+	}
 	render();
-	return () => svg.remove();
+	return () => {
+		svg.remove();
+		laser.remove();
+	};
 }

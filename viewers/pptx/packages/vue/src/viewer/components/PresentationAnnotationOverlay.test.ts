@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import { LASER_POINTER_DOT_SIZE_PX } from 'ooxml-ui/pptx';
 import { describe, expect, it } from 'vitest';
 
 import type { AnnotationStroke, PresentationTool } from '../composables/usePresentationAnnotations';
@@ -86,6 +87,29 @@ describe('presentationAnnotationOverlay', () => {
 		expect(wrapper.emitted('laser-move')?.[0]).toStrictEqual([30, 40]);
 		expect(wrapper.find('.pptx-vue-annotation-laser').exists()).toBeTruthy();
 	});
+
+	it.each([
+		{ size: { width: 960, height: 540 }, editorScale: 2 },
+		{ size: { width: 720, height: 540 }, editorScale: 0.5 },
+	])(
+		'draws the laser as a fixed-size round dot whatever the slide size ($size.width x $size.height at $editorScale)',
+		({ size, editorScale }) => {
+			const wrapper = mountOverlay({
+				presentationTool: 'laser',
+				canvasSize: size,
+				editorScale,
+				laserPosition: { x: 100, y: 50 },
+			});
+			const dot = wrapper.find<HTMLElement>('.pptx-vue-annotation-laser').element;
+
+			expect(dot.closest('svg')).toBeNull();
+			expect(dot.style.width).toBe(`${LASER_POINTER_DOT_SIZE_PX}px`);
+			expect(dot.style.height).toBe(dot.style.width);
+			expect(dot.style.borderRadius).toBe('50%');
+			expect(dot.style.left).toBe(`${100 * editorScale}px`);
+			expect(dot.style.top).toBe(`${50 * editorScale}px`);
+		},
+	);
 
 	it('emits pointer-up on pointerup', async () => {
 		const wrapper = mountOverlay();

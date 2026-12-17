@@ -10,6 +10,7 @@
  * leave a blacked-out show with nothing to click.
  */
 import { mount } from '@vue/test-utils';
+import { LASER_POINTER_DOT_SIZE_PX } from 'ooxml-ui/pptx';
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
 import { describe, expect, it } from 'vitest';
 
@@ -55,5 +56,20 @@ describe('presentation audience overlays', () => {
 		for (const node of wrapper.findAll('div')) {
 			expect(node.classes()).toContain('pointer-events-none');
 		}
+	});
+
+	it('mirrors the laser as a fixed-size round dot, not one sized to the screen', () => {
+		const wrapper = mount(PresentationAudienceOverlays, {
+			props: {
+				snapshot: snapshot({ pointer: { tool: 'laser', x: 0.25, y: 0.75, color: '#ef4444' } }),
+			},
+		});
+		const dot = wrapper.find<HTMLElement>('[data-pptx-laser]').element;
+
+		expect(dot.style.width).toBe(`${LASER_POINTER_DOT_SIZE_PX}px`);
+		expect(dot.style.height).toBe(dot.style.width);
+		expect(dot.style.borderRadius).toBe('50%');
+		expect(dot.style.left).toBe('25%');
+		expect(dot.style.top).toBe('75%');
 	});
 });

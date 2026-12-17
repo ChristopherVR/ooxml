@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { annotationOverlayZIndex, buildStrokePathD, cursorForTool } from 'ooxml-ui/pptx';
+import {
+	annotationOverlayZIndex,
+	buildStrokePathD,
+	cursorForTool,
+	laserPointerDotStyle,
+} from 'ooxml-ui/pptx';
 import type { PresentationBlackout } from 'ooxml-ui/pptx';
 import type { CSSProperties } from 'vue';
 import { computed, ref } from 'vue';
@@ -151,17 +156,15 @@ const laserStyle = computed<CSSProperties | undefined>(() => {
 	if (props.presentationTool !== 'laser' || !props.laserPosition) {
 		return undefined;
 	}
+	// Fixed screen size and round, whatever the slide's zoom (shared, #1137).
 	return {
-		position: 'absolute',
-		width: '24px',
-		height: '24px',
-		left: `${props.laserPosition.x * props.editorScale - 12}px`,
-		top: `${props.laserPosition.y * props.editorScale - 12}px`,
-		backgroundColor: 'rgba(255, 0, 0, 0.85)',
-		boxShadow: '0 0 12px 6px rgba(255, 0, 0, 0.5), 0 0 24px 12px rgba(255, 0, 0, 0.25)',
-		filter: 'drop-shadow(0 0 8px rgba(255, 0, 0, 0.7))',
-		borderRadius: '50%',
-		pointerEvents: 'none',
+		...laserPointerDotStyle(
+			{
+				x: props.laserPosition.x * props.editorScale,
+				y: props.laserPosition.y * props.editorScale,
+			},
+			'px',
+		),
 		zIndex: 70,
 	};
 });

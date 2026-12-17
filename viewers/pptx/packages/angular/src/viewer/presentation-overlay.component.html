@@ -78,11 +78,7 @@
 		></div>
 	}
 	@if (presenterWindow.snapshot().pointer?.tool === 'laser') {
-		<div
-			class="presenter-laser"
-			[style.left.%]="(presenterWindow.snapshot().pointer?.x ?? 0.5) * 100"
-			[style.top.%]="(presenterWindow.snapshot().pointer?.y ?? 0.5) * 100"
-		></div>
+		<div class="presenter-laser" data-pptx-laser [ngStyle]="audienceLaserStyle()"></div>
 	}
 	@if (presenterWindow.snapshot().subtitlesVisible && presenterWindow.snapshot().caption) {
 		<div class="presenter-caption">{{ presenterWindow.snapshot().caption }}</div>

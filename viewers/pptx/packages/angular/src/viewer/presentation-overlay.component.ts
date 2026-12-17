@@ -58,6 +58,7 @@ import {
 import {
 	armSlideEntryAutoAdvance,
 	attachShowVisibilityPause,
+	audienceLaserDotStyle,
 	clampIndex,
 	fitZoom,
 	presentationStageStyle,
@@ -595,6 +596,11 @@ export class PresentationOverlayComponent implements OnInit {
 	 */
 	protected readonly annotationOverlayZ = computed<number>(() =>
 		annotationOverlayZIndex(this.presenterWindow.snapshot().blackout),
+	);
+
+	/** The laser dot mirrored from presenter view (shared size and shape, #1137). */
+	protected readonly audienceLaserStyle = computed(() =>
+		audienceLaserDotStyle(this.presenterWindow.snapshot().pointer),
 	);
 
 	/**

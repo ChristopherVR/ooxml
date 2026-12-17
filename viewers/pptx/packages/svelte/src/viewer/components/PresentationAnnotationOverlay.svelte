@@ -6,13 +6,25 @@
 	 * moved into `PresentationToolbar.svelte`, so the show has one toolbar with
 	 * translated labels instead of a second, competing strip.
 	 */
-	import { annotationCapturesPointer, annotationOverlayZIndex, cursorForTool, pointsToSvgPathD } from 'ooxml-ui/pptx';
+	import { annotationCapturesPointer, annotationOverlayZIndex, cursorForTool, laserPointerDotStyle, pointsToSvgPathD } from 'ooxml-ui/pptx';
 	import type { CanvasSize, PresentationBlackout } from 'ooxml-ui/pptx';
 	import type { PresentationAnnotations } from '../presentation/presentation-annotations.svelte';
+	import { styleToString } from '../style/css';
 
 	const { annotations, current, canvasSize, blackout = 'none' }: { annotations: PresentationAnnotations; current: number; canvasSize: CanvasSize; blackout?: PresentationBlackout } = $props();
 	function point(event: PointerEvent): { x: number; y: number } { const rect = (event.currentTarget as SVGSVGElement).getBoundingClientRect(); return { x: (event.clientX - rect.left) * canvasSize.width / rect.width, y: (event.clientY - rect.top) * canvasSize.height / rect.height }; }
 	const capturing = $derived(annotationCapturesPointer(annotations.tool));
+	/**
+	 * The laser dot sits beside the SVG, not inside it: the SVG's viewBox is
+	 * stretched to the slide box, so a circle there grew with the slide's zoom
+	 * and could turn oval. The shared style keeps it round at a fixed screen size
+	 * (#1137); its position is the laser point as a fraction of the slide.
+	 */
+	const laserStyle = $derived(
+		annotations.laser
+			? styleToString(laserPointerDotStyle({ x: annotations.laser.x / canvasSize.width, y: annotations.laser.y / canvasSize.height }))
+			: '',
+	);
 	/**
 	 * Keep the drawing gesture off the show surface. The overlay sits INSIDE the
 	 * stage holder, whose click advances the show while presenting, so without
@@ -35,9 +47,9 @@
 	<svg role="application" aria-label="Slide annotations" viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`} preserveAspectRatio="none" onpointerdown={(event) => { keepGesture(event); event.currentTarget.setPointerCapture(event.pointerId); annotations.pointerDown(current, point(event)); }} onpointermove={(event) => annotations.pointerMove(current, point(event))} onpointerup={(event) => { keepGesture(event); annotations.pointerUp(current); }} onclick={keepGesture} onpointerleave={() => (annotations.laser = null)}>
 		{#each annotations.strokes(current) as stroke}<path d={pointsToSvgPathD(stroke.points)} stroke={stroke.color} stroke-width={stroke.width} stroke-opacity={stroke.tool === 'highlighter' ? .4 : 1} />{/each}
 		{#if annotations.current}<path d={pointsToSvgPathD(annotations.current.points)} stroke={annotations.current.color} stroke-width={annotations.current.width} stroke-opacity={annotations.current.tool === 'highlighter' ? .4 : 1} />{/if}
-		{#if annotations.laser}<circle cx={annotations.laser.x} cy={annotations.laser.y} r="7" class="laser" />{/if}
 	</svg>
+	{#if annotations.laser}<div class="laser" data-pptx-laser aria-hidden="true" style={laserStyle}></div>{/if}
 </div>
 <style>
-	.overlay{position:absolute;inset:0;pointer-events:none}.overlay svg{width:100%;height:100%;touch-action:none}.overlay.interactive svg{pointer-events:auto}.overlay path{fill:none;stroke-linecap:round;stroke-linejoin:round}.laser{fill:#ef4444;filter:drop-shadow(0 0 8px #ef4444)}
+	.overlay{position:absolute;inset:0;pointer-events:none}.overlay svg{width:100%;height:100%;touch-action:none}.overlay.interactive svg{pointer-events:auto}.overlay path{fill:none;stroke-linecap:round;stroke-linejoin:round}
 </style>

@@ -1,3 +1,4 @@
+import { LASER_POINTER_DOT_SIZE_PX } from 'ooxml-ui/pptx';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -109,5 +110,31 @@ describe('svelte presentation annotation overlay', () => {
 		annotations.tool = 'laser';
 		flushSync();
 		expect(overlay.style.cursor).toBe('none');
+	});
+
+	// #1137: the laser was an SVG circle in the slide's stretched viewBox, so it
+	// grew with the zoom. It is now a fixed-size round dot beside the SVG.
+	it.each([
+		{ width: 1280, height: 720 },
+		{ width: 400, height: 300 },
+	])('draws the laser as a fixed-size round dot on a $width x $height box', ({ width, height }) => {
+		const annotations = new PresentationAnnotations();
+		annotations.tool = 'laser';
+		const { stage, svg } = mountOverlay(annotations);
+		svg.getBoundingClientRect = () => ({ left: 0, top: 0, width, height }) as DOMRect;
+		svg.dispatchEvent(
+			new MouseEvent('pointermove', { bubbles: true, clientX: width / 4, clientY: height / 2 }),
+		);
+		flushSync();
+
+		expect(svg.querySelector('circle')).toBeNull();
+		const dot = stage.querySelector<HTMLElement>('[data-pptx-laser]')!;
+
+		expect(dot.closest('svg')).toBeNull();
+		expect(dot.style.width).toBe(`${LASER_POINTER_DOT_SIZE_PX}px`);
+		expect(dot.style.height).toBe(dot.style.width);
+		expect(dot.style.borderRadius).toBe('50%');
+		expect(dot.style.left).toBe('25%');
+		expect(dot.style.top).toBe('50%');
 	});
 });

@@ -1,4 +1,4 @@
-import { PRESENT_BLACKOUT_Z } from 'ooxml-ui/pptx';
+import { laserPointerDotStyle, PRESENT_BLACKOUT_Z } from 'ooxml-ui/pptx';
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
 
 /**
@@ -46,19 +46,7 @@ export function renderAudienceEffects(
 	}
 	if (!local && snapshot.pointer?.tool === 'laser') {
 		const el = add('laser');
-		Object.assign(el.style, {
-			position: 'absolute',
-			zIndex: '76',
-			width: '20px',
-			height: '20px',
-			left: `${snapshot.pointer.x * 100}%`,
-			top: `${snapshot.pointer.y * 100}%`,
-			transform: 'translate(-50%,-50%)',
-			borderRadius: '50%',
-			background: '#ef4444',
-			boxShadow: '0 0 20px 8px #ef444488',
-			pointerEvents: 'none',
-		});
+		Object.assign(el.style, laserPointerDotStyle(snapshot.pointer), { zIndex: '76' });
 	}
 	const currentStrokes =
 		local || snapshot.inkMarkupVisible === false

@@ -1,4 +1,4 @@
-import { presentationInkPath } from 'ooxml-ui/pptx';
+import { laserPointerDotStyle, presentationInkPath } from 'ooxml-ui/pptx';
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
 
 export function PresentationAudienceEffects({ snapshot }: { snapshot: PresentationSnapshot }) {
@@ -24,7 +24,8 @@ export function PresentationAudienceEffects({ snapshot }: { snapshot: Presentati
 						d={presentationInkPath(stroke.points)}
 						fill='none'
 						stroke={stroke.color}
-						strokeWidth={stroke.width / 10}
+						strokeWidth={stroke.width}
+						vectorEffect='non-scaling-stroke'
 						strokeLinecap='round'
 						strokeLinejoin='round'
 						opacity={stroke.tool === 'highlighter' ? 0.42 : 1}
@@ -32,10 +33,7 @@ export function PresentationAudienceEffects({ snapshot }: { snapshot: Presentati
 				))}
 			</svg>
 			{snapshot.pointer?.tool === 'laser' && (
-				<span
-					className='absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-red-500 shadow-[0_0_20px_8px_rgba(239,68,68,.55)]'
-					style={{ left: `${snapshot.pointer.x * 100}%`, top: `${snapshot.pointer.y * 100}%` }}
-				/>
+				<span data-pptx-laser style={laserPointerDotStyle(snapshot.pointer)} />
 			)}
 			{snapshot.subtitlesVisible && snapshot.caption && (
 				<div className='absolute inset-x-[10%] bottom-8 rounded-lg bg-black/80 px-6 py-3 text-center text-xl font-medium text-white'>

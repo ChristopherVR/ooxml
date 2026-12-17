@@ -9,11 +9,12 @@
 	 * snapshot, so they render on an audience display as well as on the
 	 * presenter's own screen, which is why they are not gated on fullscreen.
 	 */
-	import { presenterConsoleStyleAttr, resolveAuthoredSlideRange } from 'ooxml-ui/pptx';
+	import { laserPointerDotStyle, presenterConsoleStyleAttr, resolveAuthoredSlideRange } from 'ooxml-ui/pptx';
 
 	import type { PresentationContextMenuActionId } from 'ooxml-ui/pptx';
 
 	import type { ViewerStateBag } from '../state/create-viewer-state-types';
+	import { styleToString } from '../style/css';
 	import PresentationContextMenu from './PresentationContextMenu.svelte';
 	import PresentationEndScreen from './PresentationEndScreen.svelte';
 	import PresentationToolbar from './PresentationToolbar.svelte';
@@ -189,7 +190,8 @@
 {#if pointer?.tool === 'laser'}
 	<div
 		class="presenter-laser"
-		style={`left:${(pointer.x ?? 0.5) * 100}%;top:${(pointer.y ?? 0.5) * 100}%`}
+		data-pptx-laser
+		style={styleToString(laserPointerDotStyle({ x: pointer.x ?? 0.5, y: pointer.y ?? 0.5 }))}
 	></div>
 {/if}
 {#if presenterSession.snapshot.subtitlesVisible && presenterSession.snapshot.caption}
@@ -235,16 +237,9 @@
 		pointer-events: none;
 	}
 
+	/* Size, shape and glow come from the shared `laserPointerDotStyle`. */
 	.presenter-laser {
-		position: absolute;
 		z-index: 76;
-		width: 20px;
-		height: 20px;
-		transform: translate(-50%, -50%);
-		border-radius: 50%;
-		background: #ef4444;
-		box-shadow: 0 0 20px 8px #ef444488;
-		pointer-events: none;
 	}
 
 	.presenter-caption {

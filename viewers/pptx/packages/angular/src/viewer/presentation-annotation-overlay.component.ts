@@ -26,6 +26,7 @@ import {
 	input,
 	viewChild,
 } from '@angular/core';
+import { laserPointerDotStyle } from 'ooxml-ui/pptx';
 import type { CanvasSize } from 'ooxml-ui/pptx';
 
 import { buildPathD, cursorForTool } from './presentation-annotations-helpers';
@@ -113,16 +114,14 @@ export class PresentationAnnotationOverlayComponent {
 		return buildPathD(points);
 	}
 
+	/**
+	 * The laser dot: an element beside the SVG, a fixed pixel size and round
+	 * whatever the zoom (shared `laserPointerDotStyle`, #1137), placed at the
+	 * slide-space point scaled into the overlay.
+	 */
 	protected laserDotStyle(x: number, y: number): Record<string, string> {
 		const z = this.zoom();
-		const dotSize = 24;
-		return {
-			width: `${dotSize}px`,
-			height: `${dotSize}px`,
-			left: `${x * z - dotSize / 2}px`,
-			top: `${y * z - dotSize / 2}px`,
-			'z-index': '70',
-		};
+		return { ...laserPointerDotStyle({ x: x * z, y: y * z }, 'px') };
 	}
 
 	// ------------------------------------------------------------------
