@@ -7,6 +7,8 @@
  * manifest records. main.js loads this module on demand.
  */
 
+import { reportSuiteError } from './errors.js';
+
 export const SAMPLE_PARAM = 'sample';
 /** A sample id: a lower-case slug. The gallery build refuses a manifest entry that is not one. */
 export const SAMPLE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
@@ -220,7 +222,13 @@ export async function openSampleLink({
 			existing ??
 			(await store.create(sample.name, await downloadSample(sample), { sourceUrl: sample.url }));
 		await open(doc.id, undefined, { focus: true });
-		if (!existing) void refresh();
+		if (!existing)
+			void refresh().catch(() =>
+				reportSuiteError(
+					undefined,
+					'The sample is open, but the Home list did not refresh. Save any open edits before reloading Office.',
+				),
+			);
 		// Designed Word samples use Print Layout.
 		if (doc.kind === 'docx')
 			sessions.sessions
