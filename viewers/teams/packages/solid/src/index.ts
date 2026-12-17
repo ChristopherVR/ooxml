@@ -1,12 +1,15 @@
 import { createEffect, createSignal, onCleanup, type Accessor } from 'solid-js';
 import { isServer, ssrElement } from 'solid-js/web';
+import { followStore } from 'ooxml-ui/bindings';
 import { createSolidBinding } from 'ooxml-ui/bindings/solid';
 import {
+	TEAMS_CONTRACT,
 	TEAMS_HANDLE,
 	TEAMS_HANDLE_OPTIONS,
 	createTeams,
 	createTeamsBlocks,
 	mountTeamsElement,
+	teamsStateStore,
 	type MountedTeamsElement,
 	type TeamsBlockKind,
 	type TeamsBlockOptions,
@@ -48,6 +51,8 @@ const binding = createSolidBinding<
 	TeamsElementProps,
 	MountedTeamsElement
 >({
+	// The contract's `state` puts the shared state store on the handle (`createTeamsState`).
+	contract: TEAMS_CONTRACT,
 	handle: TEAMS_HANDLE,
 	handleOptions: TEAMS_HANDLE_OPTIONS,
 	ref: 'ref',
@@ -93,11 +98,8 @@ export function createTeamsState(
 ): Accessor<TeamsState | null> {
 	const [state, setState] = createSignal<TeamsState | null>(null, { equals: false });
 	createEffect(() => {
-		const current = source();
-		setState(current?.getState() ?? null);
-		if (!current) return;
-		const off = current.subscribe(() => setState(current.getState() ?? null));
-		onCleanup(off);
+		// A `Teams` handle carries the binding's shared state store; a client is its own source.
+		onCleanup(followStore(teamsStateStore(source()), (value) => setState(value ?? null)));
 	});
 	return state;
 }

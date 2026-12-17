@@ -114,7 +114,7 @@ async function writeSvelteComponent(distDir) {
 		[
 			"import type { Component } from 'svelte';",
 			"import type { TeamsSvelteExports, TeamsSvelteProps } from './runtime';",
-			"declare const Teams: Component<TeamsSvelteProps, TeamsSvelteExports, 'handle'>;",
+			"declare const Teams: Component<TeamsSvelteProps, TeamsSvelteExports, 'handle' | 'state'>;",
 			'export default Teams;',
 			'',
 		].join('\n'),

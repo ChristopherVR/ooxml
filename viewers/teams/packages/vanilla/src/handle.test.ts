@@ -33,3 +33,23 @@ it('mountTeams returns the handle, and building blocks follow it', async () => {
 	blocks.destroy();
 	mounted.destroy();
 });
+
+it('mountTeams carries the shared state store', async () => {
+	const container = document.createElement('div');
+	document.body.append(container);
+	const mounted = mountTeams(container, {
+		workspaceId: 'vanilla-state',
+		userName: 'Ada',
+		config: LOCAL,
+	});
+	await mounted.element.updateComplete;
+	const seen: unknown[] = [];
+	const stop = mounted.state.subscribe(() => seen.push(mounted.state.getSnapshot()));
+	expect(mounted.state.getSnapshot()?.user.name).toBe('Ada');
+	mounted.disconnect();
+	await mounted.element.updateComplete;
+	expect(mounted.state.getSnapshot()).toBeNull();
+	expect(seen.at(-1)).toBeNull();
+	stop();
+	mounted.destroy();
+});

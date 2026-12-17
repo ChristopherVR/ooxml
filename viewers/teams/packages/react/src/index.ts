@@ -1,6 +1,5 @@
 import {
 	createElement,
-	useCallback,
 	useEffect,
 	useRef,
 	useState,
@@ -9,12 +8,15 @@ import {
 	type RefObject,
 } from 'react';
 import { createReactBinding } from 'ooxml-ui/bindings/react';
+import { handleState } from 'ooxml-ui/bindings';
 import {
+	TEAMS_CONTRACT,
 	TEAMS_HANDLE,
 	TEAMS_HANDLE_OPTIONS,
 	createTeams,
 	createTeamsBlocks,
 	mountTeamsElement,
+	teamsStateStore,
 	type MountedTeamsElement,
 	type TeamsBlockKind,
 	type TeamsBlockOptions,
@@ -58,6 +60,8 @@ export const Teams = createReactBinding<
 	MountedTeamsElement
 >({
 	displayName: 'Teams',
+	// The contract's `state` puts the shared state store on the handle (`useTeamsState(ref)`).
+	contract: TEAMS_CONTRACT,
 	handle: TEAMS_HANDLE,
 	handleOptions: TEAMS_HANDLE_OPTIONS,
 	mount: (host, options) => mountTeamsElement(host, options),
@@ -94,31 +98,18 @@ export function useTeamsClient(options: TeamsClientOptions | null): TeamsClient 
 /** A client, a handle, or the `ref` of a mounted `<Teams>`. */
 export type TeamsStateInput = TeamsStateSource | RefObject<TeamsHandle | null> | null | undefined;
 
-const NO_UNSUBSCRIBE = (): void => {};
-const resolve = (input: TeamsStateInput): TeamsStateSource | null =>
-	!input ? null : 'current' in input ? input.current : input;
-
 /**
  * The current immutable state; re-renders on every change (`useSyncExternalStore`). Pass a client
- * from `useTeamsClient`, or the `ref` of a mounted `<Teams>` to follow the UI on screen (call it in
- * the component that renders `<Teams ref={ref}>`; it follows every client the element starts).
+ * from `useTeamsClient`, or the `ref` of a mounted `<Teams>` to follow the UI on screen through
+ * the binding's shared state store (it follows every client the element starts, and is `null`
+ * before mount and after unmount).
  */
 export function useTeamsState(input: TeamsStateInput): TeamsState | null {
-	const subscribe = useCallback(
-		(listener: () => void) => {
-			try {
-				return resolve(input)?.subscribe(listener) ?? NO_UNSUBSCRIBE;
-			} catch {
-				return NO_UNSUBSCRIBE;
-			}
-		},
-		[input],
-	);
-	return useSyncExternalStore(
-		subscribe,
-		() => resolve(input)?.getState() ?? null,
-		() => null,
-	);
+	const store =
+		input && 'current' in input
+			? handleState<TeamsState | null>(() => input.current)
+			: teamsStateStore(input);
+	return useSyncExternalStore(store.subscribe, store.getSnapshot, () => null) ?? null;
 }
 
 /** `useTeamsClient` and `useTeamsState` in one call: `const { client, state } = useTeams(options)`. */

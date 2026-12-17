@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deferredHandle, handleKeys } from '../../bindings/index';
+import { createStateStore, deferredHandle, handleKeys, optionNames } from '../../bindings/index';
 import {
 	mountTeamsElement,
 	TEAMS_CONTRACT,
 	TEAMS_HANDLE,
 	TEAMS_HANDLE_OPTIONS,
 	teamsStateSource,
+	teamsStateStore,
 	type TeamsHandle,
 } from './bind';
 import { createTeamsBlocks } from './blocks';
@@ -144,6 +145,27 @@ describe('the Teams handle', () => {
 			status: 'disconnected',
 			mode: null,
 		});
+	});
+
+	it('declares state and lifecycle for the kit without firing a callback twice', async () => {
+		expect(optionNames(TEAMS_CONTRACT).filter((o) => o === 'onError' || o === 'onReady')).toEqual([
+			'onReady',
+			'onError',
+		]);
+		const onError = vi.fn();
+		const mounted = mountTeamsElement(host(), { workspaceId: 'handle-once', onError });
+		const detail = { kind: 'connection', error: new Error('x') };
+		mounted.element.dispatchEvent(new CustomEvent('teams-error', { detail }));
+		expect(onError).toHaveBeenCalledOnce();
+		expect(onError).toHaveBeenCalledWith(detail);
+		const store = createStateStore(TEAMS_CONTRACT.state!);
+		store.attach(mounted.element);
+		mounted.update({ workspaceId: 'handle-once', userName: 'Ada', config: LOCAL });
+		await mounted.element.updateComplete;
+		expect(store.getSnapshot()?.user.name).toBe('Ada');
+		expect(teamsStateStore(mounted).getSnapshot()?.user.name).toBe('Ada');
+		store.detach();
+		mounted.destroy();
 	});
 
 	it('reads the element itself as a state source', async () => {

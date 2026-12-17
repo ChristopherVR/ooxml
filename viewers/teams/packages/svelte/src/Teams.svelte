@@ -1,54 +1,75 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import {
+		TEAMS_CONTRACT,
+		TEAMS_HANDLE,
+		TEAMS_HANDLE_OPTIONS,
+		createBindingController,
+		followStore,
 		mountTeamsElement,
+		readableState,
 		svelteTeamsOptions,
 		type MountedTeamsElement,
+		type TeamsElementProps,
 		type TeamsHandle,
+		type TeamsState,
 		type TeamsSvelteProps,
 	} from './runtime';
 
 	// `class` (or `className`) goes on <teams-app>, inside a `display: contents` host. Callbacks:
-	// `onready` or `onReady`.
-	// `bind:handle` (or `bind:this` and the exported functions) gives the TeamsHandle.
-	let { handle = $bindable(), ...props }: TeamsSvelteProps = $props();
+	// `onready` or `onReady`. `bind:handle` gives the TeamsHandle, `bind:state` the workspace state
+	// on screen (a rune-friendly snapshot, `null` before mount and while no client runs); `bind:this`
+	// gives the exported functions below.
+	let { handle = $bindable(), state: shown = $bindable(null), ...props }: TeamsSvelteProps = $props();
 	let host: HTMLDivElement | undefined = $state();
-	let mounted: MountedTeamsElement | undefined;
 
+	const controller = createBindingController<
+		TeamsElementProps,
+		TeamsHandle,
+		MountedTeamsElement,
+		unknown,
+		TeamsState | null
+	>({
+		handle: TEAMS_HANDLE,
+		handleOptions: TEAMS_HANDLE_OPTIONS,
+		mount: (target, options) => mountTeamsElement(target, options),
+		contract: TEAMS_CONTRACT,
+	});
 	const options = () => svelteTeamsOptions(props);
 
 	onMount(() => {
-		mounted = mountTeamsElement(host!, options());
-		handle = mounted as TeamsHandle;
+		const stop = followStore(controller.state, (value) => (shown = value ?? null));
+		controller.mount(host!, options());
+		handle = controller.handle;
 		return () => {
-			mounted?.destroy();
-			mounted = undefined;
+			stop();
+			controller.destroy();
 			handle = undefined;
+			shown = null;
 		};
 	});
 	$effect(() => {
-		const next = options();
-		mounted?.update(next);
+		controller.update(options());
 	});
 
-	const need = (): MountedTeamsElement => {
-		if (!mounted) throw new Error('Teams is not mounted');
-		return mounted;
-	};
-	export const getHandle = (): TeamsHandle | undefined => mounted;
-	export const getClient = () => mounted?.client ?? null;
-	export const getElement = () => mounted?.element;
-	export const getState: TeamsHandle['getState'] = () => mounted?.getState() ?? null;
-	export const subscribe: TeamsHandle['subscribe'] = (listener) => need().subscribe(listener);
-	export const connect: TeamsHandle['connect'] = () => need().connect();
-	export const disconnect: TeamsHandle['disconnect'] = () => mounted?.disconnect();
-	export const selectChannel: TeamsHandle['selectChannel'] = (id) => need().selectChannel(id);
-	export const send: TeamsHandle['send'] = async (input) => need().send(input);
-	export const startCall: TeamsHandle['startCall'] = (id) => need().startCall(id);
-	export const leaveCall: TeamsHandle['leaveCall'] = () => mounted?.leaveCall();
+	const live = (): TeamsHandle => controller.handle;
+	export const getHandle = (): TeamsHandle | undefined =>
+		controller.binding ? controller.handle : undefined;
+	/** A Svelte store of the state (`$store`, or `fromStore(...)` with runes). */
+	export const getStateStore = () => readableState(controller.state);
+	export const getClient = () => live().client;
+	export const getElement = () => (controller.binding ? live().element : undefined);
+	export const getState: TeamsHandle['getState'] = () => live().getState() ?? null;
+	export const subscribe: TeamsHandle['subscribe'] = (listener) => live().subscribe(listener);
+	export const connect: TeamsHandle['connect'] = () => live().connect();
+	export const disconnect: TeamsHandle['disconnect'] = () => live().disconnect();
+	export const selectChannel: TeamsHandle['selectChannel'] = (id) => live().selectChannel(id);
+	export const send: TeamsHandle['send'] = (input) => live().send(input);
+	export const startCall: TeamsHandle['startCall'] = (id) => live().startCall(id);
+	export const leaveCall: TeamsHandle['leaveCall'] = () => live().leaveCall();
 	export const previewContent: TeamsHandle['previewContent'] = (detail) =>
-		need().previewContent(detail);
-	export const focus: TeamsHandle['focus'] = () => mounted?.focus();
+		live().previewContent(detail);
+	export const focus: TeamsHandle['focus'] = () => live().focus();
 </script>
 
 <div bind:this={host} style="display:contents"></div>

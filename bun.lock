@@ -1334,7 +1334,7 @@
         "@angular/core": "^22.3.3",
       },
       "peerDependencies": {
-        "@angular/core": ">=17",
+        "@angular/core": ">=17.3",
       },
     },
     "viewers/teams/packages/react": {

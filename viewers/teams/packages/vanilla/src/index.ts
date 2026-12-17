@@ -1,4 +1,11 @@
-import { mountTeamsElement, type MountedTeamsElement, type TeamsElementProps } from 'teams-viewer';
+import { attachState, createElementState, type StateStore } from 'ooxml-ui/bindings';
+import {
+	TEAMS_STATE,
+	mountTeamsElement,
+	type MountedTeamsElement,
+	type TeamsElementProps,
+	type TeamsState,
+} from 'teams-viewer';
 
 // The raw store, the element itself and the building blocks, for your own UI or plain
 // `<teams-app>` markup: the private `teams-viewer` package is inlined into this one when it is
@@ -31,9 +38,27 @@ export {
  * `selectChannel`, `send`, `startCall`, `connect`, `disconnect`, `focus`, ...) plus `update` and
  * `destroy`.
  */
-export interface MountedTeams extends MountedTeamsElement {}
+export interface MountedTeams extends MountedTeamsElement {
+	/**
+	 * The shared state store (`subscribe`, `getSnapshot`), the one every framework's state hook
+	 * reads: the workspace on screen, `null` while no client runs and after `destroy()`.
+	 */
+	readonly state: StateStore<TeamsState | null>;
+}
 
 /** Create a `<teams-app>` inside `container` and keep it in sync with `props`. */
 export function mountTeams(container: HTMLElement, props: TeamsElementProps = {}): MountedTeams {
-	return mountTeamsElement(container, props);
+	const mounted = mountTeamsElement(container, props);
+	const state = createElementState(mounted.element, TEAMS_STATE);
+	const destroy = mounted.destroy;
+	return attachState(
+		Object.assign(mounted, {
+			state: state.store,
+			destroy() {
+				state.dispose();
+				destroy();
+			},
+		}),
+		state.store,
+	);
 }

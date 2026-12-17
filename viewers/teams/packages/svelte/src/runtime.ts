@@ -3,6 +3,8 @@
 // component into it, and the published `Teams.svelte` imports from `./runtime.js` instead of
 // `teams-viewer`.
 export * from 'teams-viewer';
+// The shared kit's lifecycle and state helpers `Teams.svelte` runs on (bundled into this file).
+export { createBindingController, followStore, readableState } from 'ooxml-ui/bindings';
 export { teamsBlock, teamsBuildingBlocks, teamsState, teamsStore } from './store';
 export {
 	svelteTeamsOptions,

@@ -11,7 +11,7 @@ import {
 	type ShallowRef,
 } from 'vue';
 import type { TeamsServerConfig } from 'ooxml-core/teams';
-import { optionNames, pickProps, syncClassName } from 'ooxml-ui/bindings';
+import { followStore, optionNames, pickProps, syncClassName } from 'ooxml-ui/bindings';
 import { defineVueBinding } from 'ooxml-ui/bindings/vue';
 import {
 	TEAMS_CONTRACT,
@@ -20,6 +20,7 @@ import {
 	createTeams,
 	createTeamsBlocks,
 	mountTeamsElement,
+	teamsStateStore,
 	type FileEmbeds,
 	type FileOpeners,
 	type FileUploader,
@@ -131,15 +132,8 @@ export function useTeamsState(input: TeamsStateInput): ShallowRef<TeamsState | n
 		() => toValue(input),
 		(source) => {
 			off();
-			off = () => {};
-			state.value = source?.getState() ?? null;
-			if (!source) return;
-			try {
-				off = source.subscribe(() => (state.value = source.getState() ?? null));
-			} catch {
-				// A handle that has not mounted yet: the template ref changes again once it has.
-			}
-			state.value = source.getState() ?? null;
+			// A `Teams` handle carries the binding's shared state store; a client is its own source.
+			off = followStore(teamsStateStore(source), (value) => (state.value = value ?? null));
 		},
 		{ immediate: true, flush: 'post' },
 	);

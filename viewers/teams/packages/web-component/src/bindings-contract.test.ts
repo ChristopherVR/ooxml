@@ -22,7 +22,7 @@ const classProp = {
 	vue: /mirrorClass\(host/,
 	solid: /target\.class \?\? target\.className/,
 	svelte: /svelteTeamsOptions\(props\)/,
-	angular: /@Input\(\) className/,
+	angular: /readonly className = input</,
 	vanilla: /TeamsElementProps/,
 } as const;
 
@@ -69,11 +69,11 @@ describe('contract parity', () => {
 		expect(source).toContain('emits: optionNames(TEAMS_CONTRACT).map(emitName)');
 		expect(source).toContain('defineVueBinding(');
 	});
-	it('Angular has one input per key (plus className) and one output per handler', () => {
+	it('Angular has one signal input per key (plus className) and one output per handler', () => {
 		const source = read('angular/src/index.ts');
-		const inputs = [...source.matchAll(/@Input\(\) (\w+)/gu)].map((match) => match[1]!);
+		const inputs = [...source.matchAll(/readonly (\w+) = input</gu)].map((match) => match[1]!);
 		expect(sorted(inputs)).toEqual(sorted([...propKeys(TEAMS_CONTRACT), 'className']));
-		const outputs = [...source.matchAll(/@Output\(\) (\w+)/gu)].map((match) => match[1]!);
+		const outputs = [...source.matchAll(/readonly (\w+) = output</gu)].map((match) => match[1]!);
 		expect(sorted(outputs)).toEqual(sorted(options.map(angularOutputName)));
 	});
 });
@@ -85,7 +85,7 @@ describe('handle parity', () => {
 		readFileSync(resolve(process.cwd(), 'packages', file), 'utf8');
 	it.each(['react/src/index.ts', 'vue/src/index.ts', 'solid/src/index.ts', 'angular/src/index.ts'])(
 		'%s installs TEAMS_HANDLE',
-		(file) => expect(read(file)).toMatch(/handle: TEAMS_HANDLE|\tTEAMS_HANDLE,\n\t\(self\)/u),
+		(file) => expect(read(file)).toMatch(/handle: TEAMS_HANDLE/u),
 	);
 	it('Svelte exports a function for every handle member', () => {
 		const source = read('svelte/src/Teams.svelte');

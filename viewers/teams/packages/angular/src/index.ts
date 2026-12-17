@@ -2,31 +2,31 @@ import {
 	CUSTOM_ELEMENTS_SCHEMA,
 	Component,
 	ElementRef,
-	EventEmitter,
-	Input,
-	Output,
 	ViewChild,
+	input,
+	output,
 	signal,
 	type AfterViewInit,
 	type OnChanges,
 	type OnDestroy,
 } from '@angular/core';
 import type { TeamsServerConfig } from 'ooxml-core/teams';
-import { angularOutputs, installHandle } from 'ooxml-ui/bindings';
+import {
+	angularSignalOptions,
+	createBindingController,
+	followStore,
+	installHandle,
+} from 'ooxml-ui/bindings';
 import {
 	TEAMS_CONTRACT,
 	TEAMS_HANDLE,
 	TEAMS_HANDLE_OPTIONS,
-	bindTeams,
-	defineTeamsApp,
-	pickTeamsProps,
-	teamsHandle,
+	mountTeamsElement,
 	type FileEmbeds,
 	type FileOpeners,
 	type FileUploader,
+	type MountedTeamsElement,
 	type OpenFileDetail,
-	type TeamsApp,
-	type TeamsBinding,
 	type TeamsClientChangeDetail,
 	type TeamsElementProps,
 	type TeamsErrorDetail,
@@ -52,97 +52,101 @@ export type {
 } from 'teams-viewer';
 
 /**
- * `<teams-workspace workspaceId="acme" userName="Ada" [config]="cfg" (openFile)="..." />`. The
- * component is the `TeamsHandle` (`@ViewChild(TeamsWorkspaceComponent)`: `client`, `getState`,
- * `subscribe`, `selectChannel`, `send`, `startCall`, `connect`, `disconnect`, `focus`, `element`),
- * and `state` is an Angular signal that follows the workspace on screen.
+ * `<teams-workspace workspaceId="acme" userName="Ada" [config]="cfg" (openFile)="..." />`, with
+ * signal inputs and outputs (the template API is the same as with `@Input`/`@Output`). The
+ * component is the `TeamsHandle` (`viewChild(TeamsWorkspaceComponent)`: `client`, `getState`,
+ * `subscribe`, `selectChannel`, `send`, `startCall`, `connect`, `disconnect`, `focus`, `element`;
+ * `handle` is the same as one object), and `state` is a signal that follows the workspace on
+ * screen, across the clients it starts.
  */
 @Component({
 	selector: 'teams-workspace',
 	standalone: true,
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
-	template: `<teams-app #host style="display:block;height:100%"></teams-app>`,
+	template: `<div #host style="display:contents"></div>`,
 	styles: [':host { display: block; height: 100%; }'],
 })
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- members come from installHandle.
 export class TeamsWorkspaceComponent implements AfterViewInit, OnChanges, OnDestroy {
-	@Input() workspaceId?: string;
-	@Input() userName?: string;
-	@Input() userId?: string;
+	readonly workspaceId = input<string>();
+	readonly userName = input<string>();
+	readonly userId = input<string>();
 	/** Display language: de, es, fr, zh-CN or en (the default). */
-	@Input() locale?: string;
-	@Input() config?: TeamsServerConfig | null;
-	@Input() uploadFile?: FileUploader;
-	@Input() openers?: FileOpeners;
-	@Input() embeds?: FileEmbeds;
+	readonly locale = input<string>();
+	readonly config = input<TeamsServerConfig | null>();
+	readonly uploadFile = input<FileUploader>();
+	readonly openers = input<FileOpeners>();
+	readonly embeds = input<FileEmbeds>();
 	/** Classes for the inner <teams-app> (a plain `class` attribute styles the host element). */
-	@Input() className?: string;
-	@Output() ready = new EventEmitter<{ user: { id: string; name: string } }>();
+	readonly className = input<string>();
+	readonly ready = output<{ user: { id: string; name: string } }>();
 	/**
 	 * Angular outputs carry one value, so this emits `{ detail, event }` where the other bindings
 	 * call `onOpenFile(detail, event)`. Call `event.preventDefault()` to take over opening a file.
 	 */
-	@Output() openFile = new EventEmitter<{
-		detail: OpenFileDetail;
-		event: CustomEvent<OpenFileDetail>;
-	}>();
-	@Output() configChange = new EventEmitter<{ config: TeamsServerConfig }>();
+	readonly openFile = output<{ detail: OpenFileDetail; event: CustomEvent<OpenFileDetail> }>();
+	readonly configChange = output<{ config: TeamsServerConfig }>();
 	/** A client started or stopped: `{ client }`. */
-	@Output() clientChange = new EventEmitter<TeamsClientChangeDetail>();
+	readonly clientChange = output<TeamsClientChangeDetail>();
 	/** The connection status changed: `{ status, mode }`. */
-	@Output() statusChange = new EventEmitter<TeamsStatusDetail>();
+	readonly statusChange = output<TeamsStatusDetail>();
 	/** A client could not start, or its connection failed: `{ kind, error }`. */
-	@Output() error = new EventEmitter<TeamsErrorDetail>();
-	@Output() signedIn = new EventEmitter<TeamsSessionDetail>();
-	@Output() signedOut = new EventEmitter<TeamsSessionDetail>();
-	@Output() sessionEnded = new EventEmitter<TeamsSessionDetail>();
-	@ViewChild('host', { static: true }) host!: ElementRef<TeamsApp>;
+	readonly error = output<TeamsErrorDetail>();
+	readonly signedIn = output<TeamsSessionDetail>();
+	readonly signedOut = output<TeamsSessionDetail>();
+	readonly sessionEnded = output<TeamsSessionDetail>();
+	@ViewChild('host', { static: true }) host!: ElementRef<HTMLDivElement>;
 
+	/** @internal Mount, update and teardown, with the handle and the shared state store. */
+	readonly controller = createBindingController<
+		TeamsElementProps,
+		TeamsHandle,
+		MountedTeamsElement,
+		unknown,
+		TeamsState | null
+	>({
+		handle: TEAMS_HANDLE,
+		handleOptions: TEAMS_HANDLE_OPTIONS,
+		mount: (host, options) => mountTeamsElement(host, options),
+		contract: TEAMS_CONTRACT,
+	});
+	/** The handle as one object (the component itself has the same members). */
+	readonly handle: TeamsHandle = this.controller.handle;
 	/** The workspace state on screen (`null` before mount and while no client runs). */
 	readonly state = signal<TeamsState | null>(null);
+	private readonly stopState = followStore(this.controller.state, (value) =>
+		this.state.set(value ?? null),
+	);
 
-	private binding: TeamsBinding | undefined;
-	/** @internal The handle members once mounted; read by the installed handle. */
-	mounted: TeamsHandle | undefined;
-	private stopState: (() => void) | undefined;
-
-	private current(): TeamsElementProps {
-		return {
-			...pickTeamsProps(this),
-			...angularOutputs<TeamsElementProps>(TEAMS_CONTRACT, this, [], {
-				onOpenFile: (detail, event) => this.openFile.emit({ detail, event }),
-			}),
-		};
-	}
-	private sync(): void {
-		this.binding?.update(this.current());
+	private options(): TeamsElementProps {
+		const options: TeamsElementProps = angularSignalOptions<TeamsElementProps>(
+			TEAMS_CONTRACT,
+			this,
+			[],
+			{ onOpenFile: (detail, event) => this.openFile.emit({ detail, event }) },
+		);
+		const className = this.className();
+		return className ? { ...options, className } : options;
 	}
 	ngAfterViewInit(): void {
-		defineTeamsApp();
-		const el = this.host.nativeElement;
-		this.binding = bindTeams(el, () => this.current());
-		this.mounted = teamsHandle(el);
-		this.stopState = el.subscribeState(() => this.state.set(el.getState()));
-		this.sync();
-		this.state.set(el.getState());
+		this.controller.mount(this.host.nativeElement, this.options());
 	}
 	ngOnChanges(): void {
-		if (this.host) this.sync();
+		this.controller.update(this.options());
 	}
 	ngOnDestroy(): void {
-		this.stopState?.();
-		this.binding?.destroy();
-		this.mounted = undefined;
+		this.stopState();
+		this.controller.destroy();
 	}
 }
 
-// The handle members live on the prototype and read the mounted element (see `TEAMS_HANDLE`).
+// The handle members live on the prototype and read the mounted binding (see `TEAMS_HANDLE`).
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- see the class above.
 export interface TeamsWorkspaceComponent extends TeamsHandle {}
 installHandle(
 	TeamsWorkspaceComponent.prototype,
 	TEAMS_HANDLE,
-	(self) => self.mounted,
+	(self) => self.controller.binding,
 	TEAMS_HANDLE_OPTIONS,
 );
 

@@ -9,8 +9,11 @@ import {
 	eventArgs,
 	listenEvents,
 	pickProps,
+	stateOf,
 	syncClassName,
 	type BindingContract,
+	type StateSpec,
+	type StateStore,
 	type HandleSpec,
 	type MountedBinding,
 	type PropRule,
@@ -145,6 +148,32 @@ export function teamsHandle(el: TeamsApp): TeamsHandle {
 	};
 }
 
+/**
+ * The element's state for the shared binding kit: the snapshot `<teams-app>` shows, following
+ * every client it starts (`subscribeState`). Snapshots are immutable, so identity is equality.
+ */
+export const TEAMS_STATE: StateSpec<TeamsApp, TeamsState | null> = {
+	read: (el) => el.getState(),
+	subscribe: (el, onChange) => el.subscribeState(onChange),
+	same: Object.is,
+};
+
+/**
+ * The state store behind every Teams state hook: the shared store a binding's handle carries
+ * (`stateOf`), or, for a client or another source, its own `subscribe` and `getState`.
+ */
+export function teamsStateStore(
+	source: TeamsStateSource | null | undefined,
+): StateStore<TeamsState | null> {
+	if (!source) return { subscribe: () => () => undefined, getSnapshot: () => null };
+	const shared = stateOf<TeamsState | null>(source);
+	if (shared) return shared;
+	return {
+		subscribe: (listener) => source.subscribe(listener),
+		getSnapshot: () => source.getState() ?? null,
+	};
+}
+
 /** The state of a client, a handle or a `<teams-app>` element, as one source. */
 export function teamsStateSource(source: TeamsStateSource | TeamsApp): TeamsStateSource {
 	if ('subscribeState' in source)
@@ -189,7 +218,8 @@ export const TEAMS_CONTRACT: BindingContract<
 	Pick<TeamsProps, TeamsPropKey>,
 	TeamsHandle,
 	TeamsEventName,
-	TeamsOption
+	TeamsOption,
+	TeamsState | null
 > = {
 	props: {
 		workspaceId: { forward: 'changed', fallback: 'demo' },
@@ -214,6 +244,10 @@ export const TEAMS_CONTRACT: BindingContract<
 		'teams-session-ended': { option: 'onSessionEnded' },
 	},
 	handle: TEAMS_HANDLE,
+	state: TEAMS_STATE,
+	// The standard callbacks are Teams events already (`teams-ready`, `teams-error`), so the kit
+	// delivers each once, through the event, never a second time through the slot.
+	lifecycle: { onReady: 'teams-ready', onError: 'teams-error' },
 };
 
 /** Push props onto the element. Only changed values are written, so frameworks can call it freely. */

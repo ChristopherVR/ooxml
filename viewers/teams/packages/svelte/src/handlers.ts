@@ -5,6 +5,7 @@ import {
 	type TeamsElementProps,
 	type TeamsHandle,
 	type TeamsProps,
+	type TeamsState,
 } from 'teams-viewer';
 
 type Handlers = Pick<TeamsProps, ReturnType<typeof optionNames>[number] & keyof TeamsProps>;
@@ -20,11 +21,15 @@ export type TeamsSvelteProps = TeamsElementProps &
 		class?: string | undefined;
 		/** Bound to the `TeamsHandle` once mounted: `<Teams bind:handle />`. */
 		handle?: TeamsHandle | undefined;
+		/** Bound to the workspace state on screen: `<Teams bind:state />`. */
+		state?: TeamsState | null | undefined;
 	};
 
 /** What `bind:this` gives: the handle as functions (Svelte components export functions). */
 export interface TeamsSvelteExports {
 	getHandle(): TeamsHandle | undefined;
+	/** A Svelte store of the state: `$store`, or `fromStore(store).current` with runes. */
+	getStateStore(): { subscribe(run: (state: TeamsState | null) => void): () => void };
 	getClient(): TeamsHandle['client'];
 	getElement(): TeamsHandle['element'] | undefined;
 	getState: TeamsHandle['getState'];

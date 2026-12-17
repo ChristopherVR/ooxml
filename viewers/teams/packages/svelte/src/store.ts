@@ -1,7 +1,9 @@
 import { readable, type Readable } from 'svelte/store';
+import { followStore } from 'ooxml-ui/bindings';
 import {
 	createTeams,
 	createTeamsBlocks,
+	teamsStateStore,
 	type TeamsBlockKind,
 	type TeamsBlockOptions,
 	type TeamsBlockSource,
@@ -45,13 +47,16 @@ export function teamsStore(options: TeamsClientOptions): Readable<TeamsState | n
  * a handle it follows every client the element starts.
  *
  *   let handle = $state();   // <Teams bind:handle ... />
- *   const state = $derived(handle ? teamsState(handle) : null);   // $state?.channels
+ *   const state = $derived(handle ? fromStore(teamsState(handle)) : null);   // state?.current
+ *
+ * In a component, `<Teams bind:state />` is simpler.
  */
 export function teamsState(source: TeamsStateSource): Readable<TeamsState | null> {
-	return readable<TeamsState | null>(source.getState() ?? null, (set) => {
-		set(source.getState() ?? null);
-		return source.subscribe(() => set(source.getState() ?? null));
-	});
+	// A `Teams` handle carries the binding's shared state store; a client is its own source.
+	const store = teamsStateStore(source);
+	return readable<TeamsState | null>(store.getSnapshot() ?? null, (set) =>
+		followStore(store, (value) => set(value ?? null)),
+	);
 }
 
 /**

@@ -1,42 +1,46 @@
-import { ElementRef } from '@angular/core';
+import { ElementRef, Injector, runInInjectionContext } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TeamsWorkspaceComponent } from './index';
 import { TeamsService } from './service';
-
-const LOCAL = { mode: 'local' as const, iceServers: [] };
 
 afterEach(() => {
 	document.body.replaceChildren();
 	localStorage.clear();
 });
 
-// Driven by hand (no TestBed): Angular calls these lifecycle hooks in this order.
+// Driven by hand (no TestBed): signal inputs and outputs need an injection context, and Angular
+// calls these lifecycle hooks in this order. Inputs keep their defaults, so the element uses the
+// remembered identity and local mode.
+function create(): TeamsWorkspaceComponent {
+	return runInInjectionContext(
+		Injector.create({ providers: [] }),
+		() => new TeamsWorkspaceComponent(),
+	);
+}
 function mount(component: TeamsWorkspaceComponent): HTMLElement {
-	const el = document.createElement('teams-app');
-	document.body.append(el);
-	component.host = new ElementRef(el as never);
+	const host = document.createElement('div');
+	document.body.append(host);
+	component.host = new ElementRef(host);
 	component.ngOnChanges();
 	component.ngAfterViewInit();
-	return el;
+	return host;
 }
 
 describe('Angular <teams-workspace>', () => {
 	it('is the handle, emits outputs and keeps a state signal', async () => {
-		const component = new TeamsWorkspaceComponent();
+		localStorage.setItem('teams:identity', JSON.stringify({ id: 'ada', name: 'Ada' }));
+		const component = create();
 		expect(component.client).toBeNull();
+		expect(component.handle.client).toBeNull();
 		expect(() => component.element).toThrow('Teams is not mounted');
 		const ready = vi.fn();
 		const clientChange = vi.fn();
 		component.ready.subscribe(ready);
 		component.clientChange.subscribe(clientChange);
-		component.workspaceId = 'angular-handle';
-		component.userName = 'Ada';
-		component.config = LOCAL;
-		component.className = 'host';
-		const el = mount(component);
+		const host = mount(component);
 		await component.element.updateComplete;
-		expect(component.element).toBe(el);
-		expect(el.className).toBe('host');
+		expect(host.querySelector('teams-app')).toBe(component.element);
+		expect(component.handle.element).toBe(component.element);
 		expect(ready).toHaveBeenCalledOnce();
 		expect(clientChange).toHaveBeenCalledWith({ client: component.client });
 		expect(component.state()?.user.name).toBe('Ada');
@@ -51,5 +55,6 @@ describe('Angular <teams-workspace>', () => {
 		service.ngOnDestroy();
 		component.ngOnDestroy();
 		expect(component.client).toBeNull();
+		expect(component.state()).toBeNull();
 	});
 });
