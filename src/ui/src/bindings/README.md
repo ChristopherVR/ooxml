@@ -142,7 +142,9 @@ Solid factories use it internally; vanilla, Angular and Svelte adapters call it 
 - **Solid**: `createSolidBinding({ handle, mount, options, contract })` returns a function component
   that creates its host `<div>`, re-applies options reactively and hands the handle to the
   `editorRef` callback prop (`ref` names another). The handle reads the live binding, so after
-  cleanup its members throw or read their fallback. `createBindingState(handle)` is an accessor:
+  cleanup its members throw or read their fallback. `host(props)` returns the host's `style` and
+  other attributes (an `aria-label`): they are kept in step in the browser and rendered escaped,
+  with `class`, on the server. `createBindingState(handle)` is an accessor:
 
   ```tsx
   const [editor, setEditor] = createSignal<EditorHandle>();

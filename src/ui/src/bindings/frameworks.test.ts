@@ -223,4 +223,39 @@ describe('createSolidBinding', () => {
 		dispose();
 		expect(destroyed).toHaveBeenCalledOnce();
 	});
+
+	it('keeps host style and attributes in step, removing what is dropped', () => {
+		type Props = { class?: string; height?: string | undefined; label?: string | undefined };
+		const Hosted = createSolidBinding<Props, DemoHandle, DemoOptions>({
+			handle: DEMO_CONTRACT.handle,
+			mount: mountDemo,
+			options: () => ({}),
+			host: (props) => ({
+				style: { height: props.height },
+				attributes: { 'aria-label': props.label },
+			}),
+		});
+		const [height, setHeight] = createSignal<string | undefined>('40px');
+		const [label, setLabel] = createSignal<string | undefined>('Doc');
+		let dispose!: () => void;
+		let host!: HTMLDivElement;
+		createSolidRoot((stop) => {
+			dispose = stop;
+			host = Hosted({
+				get height() {
+					return height();
+				},
+				get label() {
+					return label();
+				},
+			});
+		});
+		expect(host.style.height).toBe('40px');
+		expect(host.getAttribute('aria-label')).toBe('Doc');
+		setHeight(undefined);
+		setLabel(undefined);
+		expect(host.style.height).toBe('');
+		expect(host.hasAttribute('aria-label')).toBe(false);
+		dispose();
+	});
 });

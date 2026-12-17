@@ -6,8 +6,12 @@ import {
 	type Accessor,
 	type JSX,
 } from 'solid-js';
-import { escape, isServer, ssr, ssrHydrationKey, ssrStyle } from 'solid-js/web';
-import { createBindingState, createSolidBinding } from 'ooxml-ui/bindings/solid';
+import { isServer } from 'solid-js/web';
+import {
+	createBindingState,
+	createSolidBinding,
+	type SolidHostStyle,
+} from 'ooxml-ui/bindings/solid';
 import {
 	mountFrameworkViewer,
 	VIEWER_CONTRACT,
@@ -44,12 +48,18 @@ const BaseViewer = createSolidBinding<
 	options: viewerOptions,
 	ref: 'bindingRef',
 	contract: VIEWER_CONTRACT,
+	// The kit owns the host: its class, style and accessible name, escaped on the server.
+	host: (props) => ({
+		style: props.style as SolidHostStyle | undefined,
+		attributes: { 'aria-label': props['aria-label'] },
+	}),
 });
 
 /** Native Solid host and ownership; all document work remains in the shared binding. */
 export function VisioViewer(props: VisioViewerProps) {
-	// On the server: the empty host with its attributes, which the browser claims while hydrating.
-	if (isServer) return serverHost(props);
+	// On the server the kit renders the empty host with its attributes, which the browser claims
+	// while hydrating; there is no handle to hand over.
+	if (isServer) return BaseViewer(props as BaseProps);
 	const [handle, setHandle] = createSignal<ViewerHandle>();
 	let releasedRef: VisioViewerProps['viewerRef'];
 	// Registered before the kit's own cleanup, so it runs after the binding is destroyed: a ref
@@ -63,14 +73,6 @@ export function VisioViewer(props: VisioViewerProps) {
 	const host = BaseViewer(
 		mergeProps(props, { bindingRef: (value: ViewerHandle) => setHandle(() => value) }),
 	);
-	let previousStyle: JSX.CSSProperties = {};
-	createEffect(() => {
-		// The kit owns `class`; the host's style and accessible name are this component's.
-		previousStyle = applyHostStyle(host, props.style ?? {}, previousStyle);
-		const label = props['aria-label'];
-		if (label === undefined) host.removeAttribute('aria-label');
-		else host.setAttribute('aria-label', label);
-	});
 	createEffect(() => {
 		const mounted = handle();
 		const callback = props.viewerRef;
@@ -84,34 +86,6 @@ export function VisioViewer(props: VisioViewerProps) {
 		}
 	});
 	return host;
-}
-function serverHost(props: VisioViewerProps): HTMLDivElement {
-	// `escape(value, true)` is Solid's attribute escaping; its declaration omits the flag.
-	const quote = escape as (value: string, attribute: boolean) => string;
-	const attribute = (name: string, value: string | undefined) =>
-		value ? ` ${name}="${quote(value, true)}"` : '';
-	const style = props.style ? ssrStyle(props.style as Record<string, string>) : undefined;
-	return ssr(
-		['<div', '', '', '', '></div>'],
-		ssrHydrationKey(),
-		attribute('class', props.class),
-		style ? ` style="${style}"` : '',
-		attribute('aria-label', props['aria-label']),
-	) as unknown as HTMLDivElement;
-}
-/** Solid's `style` prop semantics on the kit's host: kebab-case properties, removed when dropped. */
-function applyHostStyle(
-	host: HTMLElement,
-	next: JSX.CSSProperties,
-	previous: JSX.CSSProperties,
-): JSX.CSSProperties {
-	const values = next as Record<string, string | number | undefined>;
-	for (const name of Object.keys(previous))
-		if (values[name] === undefined) host.style.removeProperty(name);
-	for (const [name, value] of Object.entries(values))
-		if (value === undefined) host.style.removeProperty(name);
-		else host.style.setProperty(name, String(value));
-	return { ...next };
 }
 /**
  * Reactive viewer state as a Solid accessor for a handle accessor (for example a signal set by
