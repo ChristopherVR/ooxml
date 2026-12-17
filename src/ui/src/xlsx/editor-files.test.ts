@@ -9,6 +9,8 @@ import { packagePassword } from './dialogs/package-password';
 import * as fileCommands from './file-commands';
 import { mountGrid } from './grid';
 import { CSV_DEFAULTS, writeCsvPreferences } from './csv-preferences';
+import type { EditorCore } from './editor-core';
+import { defineXlsxEditor, type XlsxEditorElement } from './index';
 
 vi.mock('./dialogs/package-password', () => ({ packagePassword: vi.fn() }));
 afterEach(() => {
@@ -33,6 +35,19 @@ describe('encrypted workbook UI', () => {
 		expect(events.some((e) => e.type === 'workbook-error')).toBe(false);
 		expect(core.workbook?.warnings.join(' ')).toContain('opened with a password');
 		expect(core.savePassword).toBeUndefined();
+	});
+
+	it('Encrypt Workbook (Tell me, file.encrypt) sets the password Excel saves use', async () => {
+		defineXlsxEditor();
+		const element = document.createElement('xlsx-editor') as XlsxEditorElement;
+		document.body.append(element);
+		element.newWorkbook();
+		const core = (element as unknown as { core: EditorCore }).core;
+		vi.mocked(packagePassword).mockResolvedValueOnce('secret');
+		expect(await core.commands.run('file.encrypt')).toBe(true);
+		await vi.waitFor(() => expect(core.savePassword).toBe('secret'));
+		expect(packagePassword).toHaveBeenCalledWith(core.ctx, true);
+		expect(element.dirty).toBe(true);
 	});
 
 	it('keeps the current workbook when cancelled or superseded by a new workbook', async () => {

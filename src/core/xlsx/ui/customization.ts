@@ -101,13 +101,15 @@ export const EXCEL_RIBBON_TAB_IDS = [
 export type ExcelRibbonTabId = (typeof EXCEL_RIBBON_TAB_IDS)[number];
 
 /**
- * Commands that only open a File tab page (Info, Save As without a name, Options): a hidden File
- * tab hides and refuses them, so nothing reaches the backstage it removed.
+ * Commands whose only home is the File tab: those that open one of its pages (Info, Save As
+ * without a name, Options) and Info's Encrypt Workbook. A hidden File tab hides and refuses them,
+ * so nothing reaches the backstage it removed.
  */
 export const EXCEL_BACKSTAGE_COMMANDS: readonly string[] = [
 	'file.info',
 	'file.save-as',
 	'file.options',
+	'file.encrypt',
 ];
 
 /** What a host region (a File tab page) of `<xlsx-editor>` receives. */

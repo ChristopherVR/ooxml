@@ -68,6 +68,7 @@ describe('<xlsx-editor> ribbon.hiddenTabs', () => {
 			'file.info',
 			'file.save-as',
 			'file.options',
+			'file.encrypt',
 		]);
 		const element = mount(NO_FILE);
 		await settle();
@@ -86,7 +87,7 @@ describe('<xlsx-editor> ribbon.hiddenTabs', () => {
 		]);
 		ribbon(element).dispatchEvent(new CustomEvent('office-ribbon-file'));
 		const { commands } = core(element);
-		for (const id of ['file.info', 'file.save-as', 'file.options']) {
+		for (const id of ['file.info', 'file.save-as', 'file.options', 'file.encrypt']) {
 			expect(commands.isHidden(id)).toBe(true);
 			expect(await commands.run(id)).toBe(false);
 		}

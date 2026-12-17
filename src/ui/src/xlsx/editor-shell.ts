@@ -205,6 +205,7 @@ export function buildShell(core: EditorCore): Shell {
 		shellCommands({
 			fileCommand: (command) => void fileCommand(command),
 			openBackstage: (page) => backstage.open(page),
+			encrypt: () => void backstageHost.setPassword?.(),
 			showShortcuts: () => help.open(),
 			formulaBarShown: () => element.showFormulaBar,
 			setFormulaBarShown: (shown) => (element.showFormulaBar = shown),

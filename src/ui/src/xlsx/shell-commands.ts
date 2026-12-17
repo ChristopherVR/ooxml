@@ -12,6 +12,8 @@ import type { FileCommand } from './events';
 export interface ShellCommandHandlers {
 	fileCommand(command: FileCommand): void;
 	openBackstage(page: 'info' | 'saveAs' | 'options' | 'new' | 'share'): void;
+	/** File > Info > Protect Workbook: asks for the password Excel saves are encrypted with. */
+	encrypt(): void;
 	showShortcuts(): void;
 	formulaBarShown(): boolean;
 	setFormulaBarShown(shown: boolean): void;
@@ -58,6 +60,17 @@ export function shellCommands(handlers: ShellCommandHandlers): Command[] {
 			run: () => handlers.openBackstage('saveAs'),
 		},
 		{ id: 'file.info', label: 'Info', icon: 'info', run: () => handlers.openBackstage('info') },
+		{
+			// The Protect Workbook card's action, so Tell me finds it as Excel's search does. Like
+			// the other File commands it has no ribbon control, so Customize Ribbon does not list it;
+			// `hiddenActions: ['file.encrypt']` and a hidden File tab hide it with the card.
+			id: 'file.encrypt',
+			label: 'Encrypt Workbook',
+			icon: 'lock',
+			editing: true,
+			enabled: hasWorkbook,
+			run: () => handlers.encrypt(),
+		},
 		{
 			id: 'file.share',
 			label: 'Share',

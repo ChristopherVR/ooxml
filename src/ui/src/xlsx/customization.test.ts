@@ -4,6 +4,7 @@ import type { EditorCore } from './editor-core';
 import { defineXlsxEditor, type ExcelCustomization, type XlsxEditorElement } from './index';
 import { customizationOf, hostMenu, resolveExcelCustomization } from './customization';
 import { openContextMenu } from './context-menu/index';
+import { searchCommands } from 'ooxml-core/xlsx/ui';
 
 beforeAll(() => defineXlsxEditor());
 afterEach(() => document.body.replaceChildren());
@@ -45,6 +46,24 @@ describe('<xlsx-editor> customization', () => {
 		expect(await commands.run('file.print')).toBe(false);
 		element.customization = null;
 		expect(commands.isHidden('file.print')).toBe(false);
+	});
+
+	it('offers Encrypt Workbook in Tell me unless hidden or read-only', async () => {
+		const element = mount();
+		const state = core(element);
+		const found = () =>
+			searchCommands(state.ctx, 'encrypt', (id) => state.commands.isHidden(id)).map(
+				(command) => command.id,
+			);
+		expect(found()).toEqual(['file.encrypt']);
+		expect(state.commands.get('file.encrypt')?.label).toBe('Encrypt Workbook');
+		element.readOnly = true;
+		expect(found()).toEqual([]);
+		expect(await state.commands.run('file.encrypt')).toBe(false);
+		element.readOnly = false;
+		element.hiddenActions = ['file.encrypt'];
+		expect(found()).toEqual([]);
+		expect(await state.commands.run('file.encrypt')).toBe(false);
 	});
 
 	it('refuses copy, cut and text drags from the formula bar and dialogs with copy off', () => {

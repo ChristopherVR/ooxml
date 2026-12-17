@@ -118,6 +118,7 @@ describe('coverage of the editor strings', () => {
 			...shellCommands({
 				fileCommand() {},
 				openBackstage() {},
+				encrypt() {},
 				showShortcuts() {},
 				formulaBarShown: () => true,
 				setFormulaBarShown() {},
