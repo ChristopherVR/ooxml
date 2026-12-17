@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEditSession, createWorkbook, getCell, parseRange } from 'ooxml-core/xlsx';
 import { createGridClipboard } from './clipboard';
 import { createTestContext } from './grid/test-context';
@@ -76,6 +76,29 @@ describe('grid clipboard with capabilities.copy off', () => {
 			const event = new Event(type, { cancelable: true });
 			sink.dispatchEvent(event);
 			expect(event.defaultPrevented).toBe(true);
+		}
+	});
+
+	it('writes nothing to the system clipboard (Page Layout Ctrl+C)', async () => {
+		const ctx = createTestContext();
+		provideCustomization(ctx, () => resolveExcelCustomization({ capabilities: { copy: false } }));
+		ctx.session()!.setCellValue(0, 0, 0, 'secret');
+		const clipboard = createGridClipboard({
+			ctx,
+			sink: document.createElement('textarea'),
+			isEditing: () => false,
+			setMarquee: () => undefined,
+			selectRange: () => undefined,
+		});
+		const writeText = vi.fn(async () => undefined);
+		vi.stubGlobal('navigator', { clipboard: { writeText } });
+		try {
+			expect(await clipboard.writeSystem(false)).toBe(false);
+			expect(await clipboard.writeSystem(true)).toBe(false);
+			expect(writeText).not.toHaveBeenCalled();
+			expect(clipboard.internal()).toBeUndefined();
+		} finally {
+			vi.unstubAllGlobals();
 		}
 	});
 });

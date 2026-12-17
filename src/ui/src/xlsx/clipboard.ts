@@ -208,6 +208,8 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 			sink.select();
 		},
 		async writeSystem(cut) {
+			// `capabilities.copy` off: Ctrl+C in Page Layout view writes here, past the copy event gate.
+			if (customizationOf(ctx).commands.has(cut ? 'edit.cut' : 'edit.copy')) return false;
 			const payload = copy(cut);
 			if (!payload) return false;
 			const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;

@@ -348,6 +348,8 @@ export class ViewerCommands {
 	}
 	/** Browser clipboard transport used by the element's public clipboard methods. */
 	clipboard(operation: ClipboardOperation): Promise<void> {
+		// The API path honours `capabilities.copy` (and a hidden paste) as the ribbon and keys do.
+		if (this.host.blocked?.({ type: 'clipboard', operation })) return Promise.resolve();
 		return this.#clipboard.run(operation);
 	}
 	/** Run one typed action, exactly as a ribbon control or shortcut would. */

@@ -35,6 +35,8 @@ export interface BackstageHandlers {
 	refreshQuickAccess?(): void;
 	/** Sets a document property (title, author, tags...); an empty value clears it. */
 	setProperty(key: (typeof PROPERTY_FIELDS)[number], value: string): void;
+	/** True for a read-only document: Info shows the properties without letting them change. */
+	readOnly?(): boolean;
 	/** The ribbon element, for listing its commands on Customize Ribbon. */
 	ribbon(): HTMLElement | undefined;
 	hiddenActions(): readonly string[];
@@ -128,6 +130,7 @@ function propertyFields(
 		const input = document.createElement('input');
 		input.type = 'text';
 		input.value = model.properties?.[key] ?? '';
+		input.readOnly = handlers.readOnly?.() ?? false;
 		input.addEventListener('change', () => handlers.setProperty(key, input.value));
 		list.append(labelled(t(label), input));
 	}

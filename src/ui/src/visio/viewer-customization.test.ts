@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { mountViewer } from './binding';
 import type { VisioCustomization } from './index';
+import { ViewerClipboard } from './viewer-clipboard';
 import { resolveVisioCustomization, visioActionBlocked } from './viewer-customization';
 import type { CloudFileProvider } from 'ooxml-core/embedding';
 
@@ -52,6 +53,21 @@ describe('<visio-viewer> customization', () => {
 		expect(cut.hidden).toBe(false);
 		expect(comment.hidden).toBe(false);
 		viewer.destroy();
+	});
+
+	it('refuses the element copy and cut API with copy off', async () => {
+		const run = vi.spyOn(ViewerClipboard.prototype, 'run').mockResolvedValue(undefined);
+		const { viewer } = mount({ capabilities: { copy: false } });
+		try {
+			await viewer.element.copySelection();
+			await viewer.element.cutSelection();
+			expect(run).not.toHaveBeenCalled();
+			await viewer.element.pasteSelection();
+			expect(run).toHaveBeenCalledExactlyOnceWith('paste');
+		} finally {
+			run.mockRestore();
+			viewer.destroy();
+		}
 	});
 
 	it('edit: false overrides canEdit until it is removed', () => {

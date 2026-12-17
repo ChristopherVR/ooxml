@@ -157,7 +157,10 @@ export class EditorChrome {
 			setOption: (key, value) => host.setOption(key, value),
 			quickAccess,
 			refreshQuickAccess: () => this.titleBar.relocalize(),
+			readOnly: () => host.readOnly(),
 			setProperty: (key, value) => {
+				// A read-only document keeps its properties, as Excel's Info page does.
+				if (host.readOnly()) return;
 				const model = host.model();
 				if ((model.properties?.[key] ?? '') === value) return;
 				const next = { ...model.properties };

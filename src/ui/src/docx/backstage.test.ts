@@ -513,3 +513,10 @@ it('edits document properties from Info', () => {
 	author.dispatchEvent(new Event('change'));
 	expect(s.properties).toEqual([['creator', 'Bo']]);
 });
+
+it('shows the document properties read-only on a read-only document', () => {
+	const s = setup({ readOnly: () => true });
+	s.backstage.open('info');
+	const title = s.backstage.element.querySelector<HTMLInputElement>('[aria-label="Title"]')!;
+	expect(title.readOnly).toBe(true);
+});
