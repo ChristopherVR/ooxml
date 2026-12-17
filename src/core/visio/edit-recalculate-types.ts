@@ -61,6 +61,8 @@ export interface VisioRecalculationOptions {
 	affected?: ReadonlySet<string>;
 }
 export interface IndexedCell extends VisioCellKey {
+	/** A group already proved safe by the local group-resize path. */
+	localGroup?: true;
 	node?: Element;
 	formula?: ReturnType<typeof parseVisioFormula>;
 	dependencies: string[];

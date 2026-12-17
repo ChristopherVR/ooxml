@@ -158,6 +158,13 @@ export function indexCells(
 				stored: 'document',
 			});
 		for (const sheet of sheets) {
+			// Only sheets admitted by the local group-resize proof use Visio TYPE's group code.
+			const localGroup =
+				!sheet.unsafe &&
+				options.groupResizeShapes?.has(sheet.node) &&
+				attribute(sheet.node, 'Type') === 'Group' &&
+				!sheet.node.hasAttribute('Master') &&
+				!sheet.node.hasAttribute('MasterShape');
 			const canReadCategories =
 				options.follow === true &&
 				options.scope === 'affected' &&
@@ -179,6 +186,7 @@ export function indexCells(
 					cell,
 					node,
 					unsafe: sheet.unsafe || deleted,
+					...(localGroup && !deleted ? { localGroup: true as const } : {}),
 					dependencies: [],
 					unit: cellUnit(cell, relative),
 				};

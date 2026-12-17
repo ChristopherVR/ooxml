@@ -203,7 +203,8 @@ export function createVisioCellEvaluator(
 						...options.pageContext?.get(item.pageId),
 						...(item.shapeCategories ? { shapeCategories: item.shapeCategories } : {}),
 						oneDimensional: () => localOneDimensional(cells, item),
-						objectType: () => (ordinaryLocalShape(cells, item) ? 72 : undefined),
+						objectType: () =>
+							item.localGroup ? 71 : ordinaryLocalShape(cells, item) ? 72 : undefined,
 						...(options.textOf
 							? {
 									textOf: (ref) => options.textOf!(item.pageId, ref.shapeId ?? item.shapeId),

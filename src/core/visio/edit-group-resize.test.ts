@@ -57,6 +57,18 @@ async function xml(bytes: Uint8Array) {
 	return (await JSZip.loadAsync(bytes)).file('visio/pages/page1.xml')!.async('string');
 }
 
+it('refreshes a TYPE guard on a proven local group without changing its formula', async () => {
+	const formula = 'IF(TYPE()=71,Width/1in,99)';
+	const group = section('User', '<Row N="Measure">' + cell('Value', 4, formula) + '</Row>');
+	const original = await source('', group);
+	const saved = await editVsdx(original, [resize()]);
+	expect(saved.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+	expect(await xml(saved.bytes)).toContain(`V="8" F="${formula}"`);
+	expect((await parseVsdx(saved.bytes)).pages[0]!.shapes[0]!.width).toBe(8);
+	const restored = await editVsdx(saved.bytes, [resize(4, 3)]);
+	expect(await xml(restored.bytes)).toContain(`V="4" F="${formula}"`);
+});
+
 it.each([0.5, 1, 2])(
 	'resizes flat local group members and preserves the opposite anchor at scale %s',
 	async (scale) => {

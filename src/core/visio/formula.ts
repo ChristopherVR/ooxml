@@ -21,7 +21,7 @@ export interface VisioFormulaLimits {
 	/** Local shape dimensionality, or unknown if the host cannot prove the ShapeSheet. */
 	oneDimensional?: () => boolean | undefined;
 	/** Native ShapeSheet type number, only when the host proves the sheet kind. */
-	objectType?: () => 72 | undefined;
+	objectType?: () => 71 | 72 | undefined;
 	maxLength?: number;
 	maxNodes?: number;
 	maxDepth?: number;
