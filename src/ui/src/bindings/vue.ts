@@ -13,9 +13,8 @@ import {
 } from 'vue';
 import { pickProps, type AnyContract, type MountedBinding } from './contract';
 import { createBindingController, type ControllerContract } from './controller';
-import { deferredHandle, type DeferredHandleOptions, type HandleSpec } from './handle';
+import type { DeferredHandleOptions, HandleSpec } from './handle';
 import { lifecycleEmitName, lifecycleOptionNames } from './lifecycle';
-import { attachState } from './state';
 
 export { useBindingState } from './vue-state';
 
@@ -122,6 +121,9 @@ export function defineVueBinding<
 				mount: config.mount,
 				contract: stateContract,
 				onBinding: (value) => (binding.value = value),
+				// One handle for the template ref and `onReady`, reading the reactive binding.
+				current: () => binding.value,
+				handleOptions: config.handleOptions ?? { lenientGetters: true },
 				...(config.element ? { element: config.element } : {}),
 			});
 			const options = (): O =>
@@ -139,12 +141,7 @@ export function defineVueBinding<
 				() => controller.update(options()),
 			);
 			onBeforeUnmount(() => controller.destroy());
-			const handle = deferredHandle(
-				config.handle,
-				() => binding.value as unknown as H | undefined,
-				config.handleOptions ?? { lenientGetters: true },
-			) as Record<string, unknown>;
-			expose(attachState(handle, controller.state));
+			expose(controller.handle as Record<string, unknown>);
 			return () => h('div', { ref: host });
 		},
 	});

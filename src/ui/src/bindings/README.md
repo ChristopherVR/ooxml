@@ -113,7 +113,8 @@ Solid factories use it internally; vanilla, Angular and Svelte adapters call it 
 - **React**: `createReactBinding({ displayName, handle, mount, options, host, contract })` returns a
   `forwardRef` component. It mounts once, forwards each render's props through `update` and
   exposes the deferred handle as its `ref`. `useBindingState(ref)` reads the state with
-  `useSyncExternalStore`:
+  `useSyncExternalStore`, keeping one subscription across re-renders and following the handle the
+  ref holds after each commit:
 
   ```tsx
   export const WordEditor = createReactBinding({
@@ -132,7 +133,8 @@ Solid factories use it internally; vanilla, Angular and Svelte adapters call it 
   the props, kebab-case emits for every element event, camel-case emits for the lifecycle slots
   (`dirtyChange`, `load`, `ready`), `v-model` for modelled events and the handle on the template
   ref (`expose`). Vue's template refs read `get` members leniently before mount by default
-  (`lenientGetters`). `useBindingState(templateRef)` returns a readonly `shallowRef`:
+  (`lenientGetters`); `onReady` receives the same handle, built with the same `handleOptions`.
+  `useBindingState(templateRef)` returns a readonly `shallowRef`:
 
   ```ts
   const editor = ref<EditorHandle>();

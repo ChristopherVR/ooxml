@@ -23,6 +23,11 @@ export interface BindingControllerConfig<O, B, H, E = unknown, S = unknown> {
 	element?: (binding: B) => E;
 	/** Called with the binding after mount and `undefined` before teardown (a Vue `shallowRef`). */
 	onBinding?: (binding: B | undefined) => void;
+	/**
+	 * Where the handle reads the mounted binding; default the controller's own. A Vue factory
+	 * reads its `shallowRef` here so computeds over handle members follow mount and unmount.
+	 */
+	current?: () => B | undefined;
 }
 
 export interface BindingController<O, B, H, S = unknown> {
@@ -62,7 +67,7 @@ export function createBindingController<
 	const handle = attachState(
 		deferredHandle(
 			config.handle,
-			() => binding as unknown as H | undefined,
+			(config.current ?? (() => binding)) as unknown as () => H | undefined,
 			config.handleOptions,
 		) as object,
 		state,

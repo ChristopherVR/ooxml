@@ -5,7 +5,7 @@ import { createRoot as createSolidRoot, createSignal } from 'solid-js';
 import { createApp, h, nextTick, ref, type ShallowRef } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BindingContract } from './index';
-import { bindElement } from './index';
+import { attachState, bindElement, stateOf } from './index';
 import { createReactBinding, useBindingState } from './react';
 import { createBindingState, createSolidBinding } from './solid';
 import { defineVueBinding, useBindingState as useVueBindingState } from './vue';
@@ -105,6 +105,30 @@ describe('React useBindingState', () => {
 		act(() => root.unmount());
 		expect(destroyed).toHaveBeenCalledTimes(2);
 	});
+
+	it('keeps one subscription across re-renders and follows a replaced handle', () => {
+		const storeFor = (dirty: boolean) => {
+			const snapshot = { dirty };
+			return { subscribe: vi.fn(() => () => {}), getSnapshot: () => snapshot };
+		};
+		const first = storeFor(false);
+		const second = storeFor(true);
+		const handle = { current: attachState({}, first) };
+		let seen: DemoState | null = null;
+		function App() {
+			seen = useBindingState<DemoState>(handle);
+			return null;
+		}
+		const root = createRoot(newHost());
+		for (let tick = 0; tick < 4; tick++) act(() => root.render(createElement(App)));
+		expect(seen).toEqual({ dirty: false });
+		expect(first.subscribe).toHaveBeenCalledOnce();
+		handle.current = attachState({}, second);
+		act(() => root.render(createElement(App)));
+		expect(seen).toEqual({ dirty: true });
+		expect(second.subscribe).toHaveBeenCalledOnce();
+		act(() => root.unmount());
+	});
 });
 
 describe('Vue useBindingState', () => {
@@ -140,6 +164,52 @@ describe('Vue useBindingState', () => {
 		await nextTick();
 		expect(destroyed).toHaveBeenCalledOnce();
 		expect(state.value).toBeNull();
+		app.unmount();
+	});
+
+	it('hands onReady the handle the template ref exposes, built with the handle options', async () => {
+		const Strict = defineVueBinding({
+			name: 'Strict',
+			props: {},
+			contract: CONTRACT,
+			handle: CONTRACT.handle,
+			handleOptions: { message: 'Demo is gone' },
+			mount: mountDemo,
+		});
+		const editor = ref<DemoHandle>();
+		let ready: DemoHandle | undefined;
+		const show = ref(true);
+		const app = createApp({
+			setup: () => () =>
+				show.value
+					? h(Strict, { ref: editor, onReady: (value: DemoHandle) => (ready = value) })
+					: null,
+		});
+		app.mount(newHost());
+		await nextTick();
+		const exposed = editor.value!;
+		// Vue wraps what a component exposes in a proxy; the state store is the same object.
+		expect(stateOf(ready)).toBe(stateOf(exposed));
+		expect(ready!.element).toBe(exposed.element);
+		show.value = false;
+		await nextTick();
+		expect(() => ready!.element).toThrow('Demo is gone');
+		expect(() => exposed.element).toThrow('Demo is gone');
+		app.unmount();
+	});
+
+	it('gives onReady a lenient handle by default, like the template ref', async () => {
+		let ready: DemoHandle | undefined;
+		const show = ref(true);
+		const app = createApp({
+			setup: () => () =>
+				show.value ? h(Demo, { onReady: (value: DemoHandle) => (ready = value) }) : null,
+		});
+		app.mount(newHost());
+		await nextTick();
+		show.value = false;
+		await nextTick();
+		expect(ready!.element).toBeUndefined();
 		app.unmount();
 	});
 });

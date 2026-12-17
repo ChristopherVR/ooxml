@@ -5,6 +5,8 @@ import {
 	forwardRef,
 	useEffect,
 	useImperativeHandle,
+	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 	useSyncExternalStore,
@@ -16,7 +18,7 @@ import {
 import type { MountedBinding } from './contract';
 import { createBindingController, type ControllerContract } from './controller';
 import type { DeferredHandleOptions, HandleSpec } from './handle';
-import { handleState } from './state';
+import { stateOf, type StateStore } from './state';
 
 export interface ReactBindingConfig<Props, O, B, H, E = unknown, S = unknown> {
 	displayName: string;
@@ -91,8 +93,17 @@ export function createReactBinding<
  * `export const useWordState = (ref) => useBindingState<WordState>(ref)`.
  */
 export function useBindingState<S>(ref: RefObject<unknown>): S | null {
-	// The ref fills during commit, after this render; a fresh store each render resubscribes
-	// to whatever handle the ref holds now (mount, replacement, unmount).
-	const store = handleState<S>(() => ref.current);
+	// The ref fills during commit, after this render, so a layout effect picks up the handle it
+	// holds (mount, replacement, unmount) and re-renders before paint when it changed. The store
+	// is memoised on that handle: re-renders keep one subscription.
+	const [target, setTarget] = useState<unknown>(null);
+	useLayoutEffect(() => {
+		const current = ref.current ?? null;
+		if (current !== target) setTarget(() => current);
+	});
+	const store = useMemo<StateStore<S>>(
+		() => stateOf<S>(target) ?? { subscribe: () => () => {}, getSnapshot: () => null },
+		[target],
+	);
 	return useSyncExternalStore(store.subscribe, store.getSnapshot, () => null);
 }
