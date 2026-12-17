@@ -574,6 +574,22 @@ input and output fingerprints, picture and untouched-part counts, and timing ran
 Use `--runs 1` for a smoke test. Compare the same input and compression profile on the
 same runtime and computer. There is no timing gate.
 
+### Excel: refresh a shipment PivotTable
+
+After `bun run build`, run `node scripts/perf/bench-xlsx-pivot-refresh.mjs`. It opens
+an XLSX with an 8,192-row shipment table summarized into eight regions by four quarters.
+One shipment changes region, quarter and unit count; the measurement refreshes the
+PivotTable using the built XLSX entry, then saves and reopens the result. Use
+`--fixture small --runs 1` for a 96-row smoke test.
+
+Each pass verifies the saved pivot cache row for row and checks every report cell against
+independently summed shipment units. It reports cache and report fingerprints, record
+and cell counts, and separate wall/CPU times for open, refresh, save and reopen. A separate
+untimed pass counts calls to the source worksheet's row-map getter and the distinct rows
+requested through it. These counts describe this access path, not all work in a refresh.
+Fixture building, source edits and verification are outside the timer. Timing describes
+this synthetic workbook, not a native Excel runtime, and is not a CI threshold.
+
 ### Excel: recalculate a five-year financial model
 
 From a clean checkout, run `bun run build` and then
