@@ -1,3 +1,4 @@
+import { reservedBorderPx } from './border-reserve';
 import type { LayoutTable, LayoutTableRow } from './input';
 import type { NestedFrameProfile } from './nested-frame-profile';
 import type { LayoutParagraphBox, LayoutTableBox } from './result';
@@ -44,7 +45,10 @@ export function layoutBorderedRow(
 		drawingSizePage,
 	);
 	if (!reserved) return layout;
-	const bottom = Math.max(0, ...layout.geometry.map((cell) => cell.borders?.bottom?.widthPx ?? 0));
+	const bottom = Math.max(
+		0,
+		...layout.geometry.map((cell) => reservedBorderPx(cell.borders?.bottom)),
+	);
 	return {
 		...layout,
 		heightPx: layout.heightPx + bottom,
@@ -53,7 +57,7 @@ export function layoutBorderedRow(
 		cellPadding:
 			layout.cellPadding?.map((padding, index) => ({
 				...padding,
-				bottom: padding.bottom + (row.cells[index]?.borders?.bottom?.widthPx ?? 0),
+				bottom: padding.bottom + reservedBorderPx(row.cells[index]?.borders?.bottom),
 			})) ?? [],
 	};
 }
@@ -103,8 +107,8 @@ export function restoreFloatingEdges(
 		last?.every((cell) => cell.borderInsetsReserved && !cell.borders?.bottom)
 			? sourceBottom?.map((cell) => cell.borders?.bottom)
 			: undefined;
-	const topPx = Math.max(0, ...(top ?? []).map((edge) => edge?.widthPx ?? 0));
-	const bottomPx = Math.max(0, ...(bottom ?? []).map((edge) => edge?.widthPx ?? 0));
+	const topPx = Math.max(0, ...(top ?? []).map(reservedBorderPx));
+	const bottomPx = Math.max(0, ...(bottom ?? []).map(reservedBorderPx));
 	if (!(topPx || bottomPx)) return fragment;
 	return {
 		...fragment,

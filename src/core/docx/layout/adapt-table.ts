@@ -45,6 +45,7 @@ import { isEmptyParagraph } from '../paragraph-content';
 import { fontOf } from './paragraph-tokens';
 import { sameList } from './keep-rules';
 import { NO_TWIPS, ptToPx } from './units';
+import { reservedBorderPx } from './border-reserve';
 import type { TableLook, TableStyleConditionalFormatting } from '../table-model';
 import type {
 	LayoutBorder,
@@ -141,6 +142,7 @@ const NO_THEME = {};
 interface BorderCacheEntry {
 	normal?: LayoutBorder | null;
 	preserve?: LayoutBorder | null;
+	rowEdge?: LayoutBorder | null;
 }
 const borderCacheByTheme = new WeakMap<object, WeakMap<TableBorderSide, BorderCacheEntry>>();
 
@@ -148,6 +150,8 @@ export function border(
 	side: TableBorderSide | undefined,
 	theme: DocumentModel['theme'],
 	preserveSingleWidth = false,
+	/** A cell's top or bottom edge: the room a row reserves for it (a double takes its nominal width). */
+	rowEdge = false,
 ): LayoutBorder | undefined {
 	if (!side?.style || side.style === 'none' || side.style === 'nil') return undefined;
 	const themeKey = theme ?? NO_THEME;
@@ -157,7 +161,7 @@ export function border(
 		borderCacheByTheme.set(themeKey, bySide);
 	}
 	let entry = bySide.get(side);
-	const cached = preserveSingleWidth ? entry?.preserve : entry?.normal;
+	const cached = rowEdge ? entry?.rowEdge : preserveSingleWidth ? entry?.preserve : entry?.normal;
 	if (cached !== undefined) return cached ?? undefined;
 
 	const style: LayoutBorder['style'] = side.style.startsWith('double')
@@ -189,8 +193,17 @@ export function border(
 				style === 'double' ? 3 : thinStroke ? 0 : 1,
 				(((side.sizeEighthPoints ?? 4) / 8) * 96) / 72,
 			);
+	// Word draws a double rule's bands floored to 0.12 pt steps, but a row lays its top or bottom
+	// double out on the nominal three widths, 3 x sz / 8 pt (R-filet-double: rows 20 pt high stand
+	// 20.75, 21.5, 22.25, 23, 24.5, 26.75 and 29 pt apart for sz 2 to 24; 2228). The drawing and
+	// the weight a shared edge is decided by stay on the bands.
+	const reservePx =
+		rowEdge && compound && style === 'double'
+			? (((side.sizeEighthPoints ?? 4) * 3) / 8) * (96 / 72)
+			: undefined;
 	const result: LayoutBorder = {
 		widthPx,
+		...(reservePx !== undefined && Math.abs(reservePx - widthPx) > 1e-9 ? { reservePx } : {}),
 		style,
 		color: themed ?? hex ?? '#000000',
 		...(side.shadow ? { shadow: true } : {}),
@@ -201,7 +214,8 @@ export function border(
 		entry = {};
 		bySide.set(side, entry);
 	}
-	if (preserveSingleWidth) entry.preserve = result;
+	if (rowEdge) entry.rowEdge = result;
+	else if (preserveSingleWidth) entry.preserve = result;
 	else entry.normal = result;
 	return result;
 }
@@ -459,22 +473,22 @@ export function adaptTable(
 				let borders: LayoutCellBorders | undefined;
 				let mergeEdges: LayoutCellBorders | undefined;
 				if (visuals.borders) {
-					const declaredTop = border(visuals.borders.top, model.theme, true);
+					const declaredTop = border(visuals.borders.top, model.theme, true, true);
 					if (defaultMergeMark)
-						mergedRowTopBorderPx = Math.max(mergedRowTopBorderPx, declaredTop?.widthPx ?? 0);
+						mergedRowTopBorderPx = Math.max(mergedRowTopBorderPx, reservedBorderPx(declaredTop));
 					const top = cell.verticalMerge === 'continue' ? undefined : declaredTop;
 					const right = border(visuals.borders.right, model.theme, true);
 					const bottom =
 						hasVerticalMerge && cellAt(rowIndex + 1, start)?.verticalMerge === 'continue'
 							? undefined
-							: border(visuals.borders.bottom, model.theme, true);
+							: border(visuals.borders.bottom, model.theme, true, true);
 					const left = border(visuals.borders.left, model.theme, true);
 					// The edges a merge hides inside it close and reopen it at a page break.
 					const hiddenTop = top ? undefined : declaredTop;
 					const hiddenBottom =
 						bottom || !hasVerticalMerge
 							? undefined
-							: border(visuals.borders.bottom, model.theme, true);
+							: border(visuals.borders.bottom, model.theme, true, true);
 					if (hiddenTop || hiddenBottom)
 						mergeEdges = {
 							...(hiddenTop ? { top: hiddenTop } : {}),

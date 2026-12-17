@@ -456,7 +456,13 @@ export interface LayoutParagraph {
 
 /** A resolved cell border, ready to draw. */
 export interface LayoutBorder {
+	/** The drawn width: the bands and gaps a compound rule paints, and the weight edges compare by. */
 	widthPx: number;
+	/**
+	 * The room a row reserves for this border as a cell's top or bottom edge, where it differs from
+	 * the drawn width (a double rule's nominal 3 x sz / 8 pt). Read through `reservedBorderPx`.
+	 */
+	reservePx?: number;
 	/** The border casts a shadow (`w:shadow`) to the right and below, as wide as the line. */
 	shadow?: true;
 	style: 'solid' | 'double' | 'dotted' | 'dashed';

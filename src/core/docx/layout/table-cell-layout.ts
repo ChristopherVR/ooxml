@@ -1,3 +1,4 @@
+import { reservedBorderPx } from './border-reserve';
 import { nestedFragmentEdges } from './nested-fragment-edges';
 import { nestedFrameProfile } from './nested-frame-profile';
 import { cellVerticalOffset } from './result';
@@ -140,12 +141,12 @@ export function stackCellBlocks(
 							paragraph.widthPx ??
 							Math.max(1, geometry.widthPx - geometry.paddingLeftPx - geometry.paddingRightPx),
 						nested: true,
-						...(edges ? { tableFragmentBottomPx: edges.bottom[index]!.widthPx } : {}),
+						...(edges ? { tableFragmentBottomPx: reservedBorderPx(edges.bottom[index]) } : {}),
 						tableFrameInsets: {
-							top: (paragraph.tableFrameInsets?.top ?? 0) + (geometry.borders?.top?.widthPx ?? 0),
+							top: (paragraph.tableFrameInsets?.top ?? 0) + reservedBorderPx(geometry.borders?.top),
 							bottom:
 								(paragraph.tableFrameInsets?.bottom ?? 0) +
-								(reserveBorders ? (geometry.borders?.bottom?.widthPx ?? 0) : 0),
+								(reserveBorders ? reservedBorderPx(geometry.borders?.bottom) : 0),
 						},
 					});
 			});

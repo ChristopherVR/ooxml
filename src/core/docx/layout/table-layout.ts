@@ -1,3 +1,4 @@
+import { reservedBorderPx } from './border-reserve';
 import { wordCellInset } from './table-cell-inset';
 import { reflowNestedFragments } from './nested-fragment-edges';
 import { cellContentBottom, cellSpacingBefore, entersTextFrame } from './table-content';
@@ -186,8 +187,8 @@ export function layoutRow(
 	const rowTopBorder = frameBorders
 		? Math.max(
 				0,
-				...row.cells.map(
-					(cell) => (cell.borders?.top ?? cell.mergeRoomTop ?? cell.mergeEdges?.top)?.widthPx ?? 0,
+				...row.cells.map((cell) =>
+					reservedBorderPx(cell.borders?.top ?? cell.mergeRoomTop ?? cell.mergeEdges?.top),
 				),
 			)
 		: 0;
@@ -221,7 +222,8 @@ export function layoutRow(
 		const rightBorder = frameBorders ? (cell.borders?.right?.widthPx ?? 0) : 0;
 		// Outside the frame model too, the text of every cell sits below the row's widest top edge
 		// (M-100, M-115: a label cell without a top rule beside cells with one was set 0.5 pt high).
-		const top = margins.top + Math.max(0, ...row.cells.map((c) => c.borders?.top?.widthPx ?? 0));
+		const top =
+			margins.top + Math.max(0, ...row.cells.map((c) => reservedBorderPx(c.borders?.top)));
 		const padding = frameBorders
 			? {
 					top: margins.top + rowTopBorder,
@@ -340,7 +342,10 @@ export function layoutRow(
 	// Word reserves the row's largest cell margins and its widest top edge around the minimum.
 	// Without the border frame model the text is still set below each cell's top edge
 	// (`wordCellInsets`), and the minimum, measured between the strokes, sits below the widest one.
-	const cellTopBorder = Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0));
+	const cellTopBorder = Math.max(
+		0,
+		...row.cells.map((cell) => reservedBorderPx(cell.borders?.top)),
+	);
 	const ownMinimumHeightPx = rowMinHeight
 		? rowMinHeight +
 			topMargin +
