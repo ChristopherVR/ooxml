@@ -339,10 +339,23 @@ describe('ShapeSheet string functions on literal text', () => {
 		expect(number(formula)).toBe(expected);
 	});
 
-	it('keeps unusual INDEX coercions and the fourth error-value argument unsupported', () => {
+	it.each([
+		['STRSAME(INDEX(54,";1;2;3;",,"ERROR"),"ERROR")', 1],
+		['STRSAME(INDEX(9,"red|blue","|",77),"77")', 1],
+		['LEN(INDEX(1,"red||gold","|","fallback"))', 0],
+		['LEN(INDEX(-1,"red|blue","|","miss"))', 4],
+		['LEN(INDEX(9,"red|blue","|",))', 0],
+		['IFERROR(LEN(INDEX(0,"red|blue","|",1/0)),77)', 3],
+		['IFERROR(LEN(INDEX(9,"red|blue","|",1/0)),77)', 77],
+		['LEN(INDEX(0,";red",";","missing"))', 0],
+	])('matches native INDEX fallback semantics for %s', (formula, expected) => {
+		expect(number(formula)).toBe(expected);
+	});
+
+	it('keeps unusual INDEX coercions unsupported', () => {
 		expect(() => run('LEN(INDEX(4294967297,"red|blues","|"))')).toThrow(/signed 32-bit/);
 		expect(() => run('LEN(INDEX(0,"red|blues",1))')).toThrow(/text delimiter/);
-		expect(() => run('LEN(INDEX(9,"red|blues","|",77))')).toThrow(/argument count/);
+		expect(() => run('LEN(INDEX(9,"red|blues","|",77,88))')).toThrow(/argument count/);
 	});
 
 	it('reports ISERROR and IFERROR as the sheet does', () => {

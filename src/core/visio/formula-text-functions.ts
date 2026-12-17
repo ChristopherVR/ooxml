@@ -311,10 +311,10 @@ export function evaluateFormulaText(
 			unit(args[3]),
 		);
 	}
-	// INDEX(i, list[, delimiter]): the zero-based item, or empty if not present.
-	arity(2, 3);
+	// INDEX(i, list[, delimiter[, fallback]]): use the fallback only for a missing item.
+	arity(2, 4);
 	const index = integer(context, args[0]!, name);
-	if (args.length === 3 && (index < -0x8000_0000 || index > 0x7fff_ffff))
+	if (args.length >= 3 && (index < -0x8000_0000 || index > 0x7fff_ffff))
 		return unsupported('INDEX with a delimiter requires a signed 32-bit index');
 	const list = text(args[1], name);
 	const separator = args[2];
@@ -324,7 +324,9 @@ export function evaluateFormulaText(
 		delimiter = text(separator, name) || LIST_SEPARATOR;
 	}
 	const items = list.split(delimiter);
-	return index >= 0 && index < items.length ? items[index]! : '';
+	if (index >= 0 && index < items.length) return items[index]!;
+	const fallback = args[3];
+	return hasArgument(fallback) ? text(fallback, name) : '';
 }
 
 function textSearchIgnoreCase(

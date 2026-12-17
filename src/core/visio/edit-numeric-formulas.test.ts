@@ -477,6 +477,17 @@ describe('numeric formula cache transactions', () => {
 		expect(reverted.get(numeric)).toBe('12');
 	});
 
+	it('refreshes INDEX fallback caches on resize without replacing the ShapeSheet formula', async () => {
+		const formula = 'INT(INDEX(INT(Width/(3IN))-1,"12;34",,77))';
+		const original = await source('', user('Code', 12, formula.replaceAll('"', '&quot;')));
+		const resized = await editVsdx(original, [{ ...resize, width: 9, height: 4 }]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect(resized.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		expect((await caches(resized.bytes)).formulas.get(formula)).toBe('77');
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('12');
+	});
+
 	it('rounds a width-derived scalar up without replacing the ShapeSheet formula', async () => {
 		const formula = 'INTUP(Width/7IN)';
 		const original = await source('', user('Whole', 1, formula));
