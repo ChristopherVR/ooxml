@@ -17,7 +17,10 @@ export interface ColumnBalance {
  * 6] splits 3 + 1 / 5 at 5 steps; 3054's band (lines of 15.9, 13.2 and 12 pt) splits 8 / 9 at
  * 11 steps of 12 pt, and 7 / 10 at 10 steps without its 17 and 7 twip gaps.
  */
-export function balanceStepPx(page: LayoutPageBox | undefined, sectionIndex: number): number | undefined {
+export function balanceStepPx(
+	page: LayoutPageBox | undefined,
+	sectionIndex: number,
+): number | undefined {
 	let step: number | undefined;
 	for (const column of page?.columns ?? []) {
 		if (column.sectionIndex !== undefined && column.sectionIndex !== sectionIndex) continue;
@@ -125,14 +128,20 @@ export function balanceColumns<T extends { balanceValid: boolean }>(
 	};
 	const fits = (candidate: { pages: LayoutPageBox[]; flow: T }) =>
 		candidate.pages.length <= pageIndex + 1 && candidate.flow.balanceValid;
-	let best = { ...attempt(fullHeightPx), heightPx: fullHeightPx };
 	if (stepPx) {
-		// Whole steps; a hair above each so that lines exactly filling it fit.
+		// Whole steps; a hair above each so that lines exactly filling it fit, never past the page.
+		const stepHeight = (steps: number) => Math.min(steps * stepPx + 1e-3, fullHeightPx);
 		let low = 0;
 		let high = Math.floor(fullHeightPx / stepPx);
+		// The search narrows down from `high` steps, so they must fit. When they do not, the band needs
+		// the part of the column below its last whole step and takes the full height (H0, Word 16:
+		// 48 lines and a 10 pt gap fill a column of 48.9 steps).
+		const top = attempt(stepHeight(high));
+		if (!fits(top)) return { ...attempt(fullHeightPx), heightPx: fullHeightPx };
+		let best = { ...top, heightPx: stepHeight(high) };
 		while (high - low > 1) {
 			const steps = Math.floor((low + high) / 2);
-			const heightPx = steps * stepPx + 1e-3;
+			const heightPx = stepHeight(steps);
 			const candidate = attempt(heightPx);
 			if (fits(candidate)) {
 				high = steps;
@@ -141,6 +150,7 @@ export function balanceColumns<T extends { balanceValid: boolean }>(
 		}
 		return best;
 	}
+	let best = { ...attempt(fullHeightPx), heightPx: fullHeightPx };
 	let low = 0;
 	let high = fullHeightPx;
 	// Word capacities are in twips. Resolve below one twip without requiring a font-specific

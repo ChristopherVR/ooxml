@@ -869,6 +869,9 @@ export class SectionFlow {
 					this.section.story ? undefined : this.section.page,
 				),
 			);
+			// Every column of a balancing trial has the same capacity, so a group taller than it fits
+			// none of them: the trial fails and the band grows until one column holds the group whole
+			// (Word 16, K1: [2][6 kept together] splits 2 / 6).
 			if (
 				requiredTogetherPx > this.cursor.columnHeightPx &&
 				requiredTogetherPx <= this.cursor.physicalColumnHeightPx

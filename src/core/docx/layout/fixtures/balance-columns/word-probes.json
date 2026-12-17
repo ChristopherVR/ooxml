@@ -1,0 +1,61 @@
+{
+	"source": "Word 16 (Microsoft 365) through its COM object model, probe-word.ps1: an A4 page (K1 to K3 on the default page size), 72 pt top and bottom margins, Arial 10 pt with exact 14 pt lines unless stated, no paragraph spacing, widow control off; a one-column 'before' paragraph, a continuous two-column band (36 pt gap), a continuous one-column 'after' paragraph. Positions are Range.Information(wdHorizontalPositionRelativeToPage / wdVerticalPositionRelativeToPage) of each line's first character, in points.",
+	"probes": [
+		{
+			"name": "K1 [2][6 keepLines]",
+			"columns": [
+				{ "page": 1, "lines": 2, "firstLineTopPt": 86, "lastLineTopPt": 100 },
+				{ "page": 1, "lines": 6, "firstLineTopPt": 86, "lastLineTopPt": 156 }
+			]
+		},
+		{
+			"name": "K2 [4][3 keepLines][4]",
+			"columns": [
+				{ "page": 1, "lines": 7, "firstLineTopPt": 86, "lastLineTopPt": 170 },
+				{ "page": 1, "lines": 4, "firstLineTopPt": 86, "lastLineTopPt": 128 }
+			]
+		},
+		{
+			"name": "K3 [3 of 12 pt][5 of 20 pt keepLines][4 of 12 pt]",
+			"columns": [
+				{ "page": 1, "lines": 8, "firstLineTopPt": 86, "lastLineTopPt": 202 },
+				{ "page": 1, "lines": 4, "firstLineTopPt": 86, "lastLineTopPt": 122 }
+			]
+		},
+		{
+			"name": "S1 [35][35], band bottom margin 300 pt",
+			"columns": [
+				{ "page": 1, "lines": 35, "firstLineTopPt": 86, "lastLineTopPt": 562 },
+				{ "page": 1, "lines": 35, "firstLineTopPt": 86, "lastLineTopPt": 562 }
+			]
+		},
+		{
+			"name": "H0 [24][10 pt before, 24][48]",
+			"columns": [
+				{ "page": 1, "lines": 48, "firstLineTopPt": 86, "lastLineTopPt": 754 },
+				{ "page": 1, "lines": 48, "firstLineTopPt": 86, "lastLineTopPt": 744 }
+			]
+		},
+		{
+			"name": "H1 H0 with a band bottom margin of 300 pt",
+			"columns": [
+				{ "page": 1, "lines": 48, "firstLineTopPt": 86, "lastLineTopPt": 754 },
+				{ "page": 1, "lines": 48, "firstLineTopPt": 86, "lastLineTopPt": 744 }
+			]
+		},
+		{
+			"name": "S2 [7][18 pt before, 4], band bottom margin 300 pt",
+			"columns": [
+				{ "page": 1, "lines": 7, "firstLineTopPt": 86, "lastLineTopPt": 170 },
+				{ "page": 1, "lines": 4, "firstLineTopPt": 104, "lastLineTopPt": 146 }
+			]
+		},
+		{
+			"name": "K2b K2 with a band bottom margin of 300 pt",
+			"columns": [
+				{ "page": 1, "lines": 7, "firstLineTopPt": 86, "lastLineTopPt": 170 },
+				{ "page": 1, "lines": 4, "firstLineTopPt": 86, "lastLineTopPt": 128 }
+			]
+		}
+	]
+}

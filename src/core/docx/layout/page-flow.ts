@@ -390,8 +390,7 @@ export function layoutSections(
 				paragraphSpacing && section.columns?.count === 2 ? balanceStepPx(last, index) : undefined;
 			const balancedNotes = new WeakMap<SectionFlow, string[]>();
 			const runTrial =
-				(trialSection: LayoutSection) =>
-				(trialPages: LayoutPageBox[], heightPx: number) => {
+				(trialSection: LayoutSection) => (trialPages: LayoutPageBox[], heightPx: number) => {
 					const trialNotes: string[] = [];
 					const trial = new SectionFlow(
 						trialSection,
@@ -439,8 +438,23 @@ export function layoutSections(
 					baseTail,
 					stepPx,
 				);
-				const trial = balanceTrial(basePages, ideal.heightPx, runTrial(section), baseTail);
-				if (fits(ideal) && fits(trial)) balanced = trial;
+				if (fits(ideal)) {
+					const trial = balanceTrial(basePages, ideal.heightPx, runTrial(section), baseTail);
+					// A keep-together group taller than that height, or lines that keeps move past the
+					// second column, grow the band by whole steps with the keeps applied: Word keeps the
+					// group whole in one column and never lets the second column run longer (K1 to K3).
+					const kept = fits(trial)
+						? trial
+						: balanceColumns(
+								basePages,
+								last.index,
+								flow.cursor.physicalColumnHeightPx,
+								runTrial(section),
+								baseTail,
+								stepPx,
+							);
+					if (fits(kept)) balanced = kept;
+				}
 			}
 			balanced ??= balanceColumns(
 				basePages,
