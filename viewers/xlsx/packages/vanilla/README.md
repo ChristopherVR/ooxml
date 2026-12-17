@@ -63,7 +63,7 @@ Give the container a height: the editor fills it and scrolls inside it. To use t
 
 Options are forwarded on `update()` only when their value changes, so an update never undoes what the user changed inside the editor (Editing or Viewing, theme, language, Customize Ribbon).
 
-`mountEditor(container, options)` returns the editor handle plus `update(options)` and `destroy()`. `mountEditorSurface(host, options)` mounts only the grid, without title bar, ribbon or backstage. Set `surfaceOnly` on a bare element before it is attached. The handle has `load(bytes, fileName?)`, `newWorkbook()`, `save()`, `saveBytes('xlsx' | 'csv' | 'ods')`, `download(fileName?)`, `markClean()`, `openCloudFile(file)`, `select(ref)`, `getSelection()`, `setActiveSheet(index)`, `share()`, and the `dirty` and `element` properties. A method called before the editor has mounted throws `Editor is not mounted`.
+`mountEditor(container, options)` returns the editor handle plus `update(options)` and `destroy()`. `mountEditorSurface(host, options)` mounts only the grid, without title bar, ribbon or backstage. Set `surfaceOnly` on a bare element before it is attached. The handle has `load(bytes, fileName?)`, `newWorkbook()`, `save()`, `saveBytes('xlsx' | 'csv' | 'ods')`, `download(fileName?)`, `markClean()`, `openCloudFile(file)`, `select(ref)`, `getSelection()`, `setActiveSheet(index)`, `getActiveSheet()`, `share()`, `undo()`, `redo()`, `canUndo()`, `canRedo()`, `getZoom()`, `setZoom(percent)`, `getMode()`, `setMode('edit' | 'view')`, and the `dirty` and `element` properties. A method called before the editor has mounted throws `Editor is not mounted`.
 
 Full reference: [framework bindings](https://christophervr.github.io/ooxml/xlsx/bindings) and the [element API](https://christophervr.github.io/ooxml/xlsx/api).
 
@@ -73,6 +73,9 @@ Full reference: [framework bindings](https://christophervr.github.io/ooxml/xlsx/
 | ----------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `onWorkbookChange`      | `workbook-change`               | The edited `Workbook`.                                                                                   |
 | `onDirtyChange`         | `dirty-change`                  | `true` while there are unsaved edits.                                                                    |
+| `onLoad`                | `workbook-load`                 | `{ workbook, fileName, sheetCount }` each time a file finishes opening (not for `newWorkbook()`).        |
+| `onModeChange`          | `mode-change`                   | The effective mode, `'edit'` or `'view'` (then `{ mode, locked }`).                                      |
+| `onZoomChange`          | `zoom-change`                   | The shown sheet's zoom in percent (then `{ zoom, sheet }`).                                              |
 | `onWorkbookError`       | `workbook-error`                | An `Error` when a file or a `src` fetch fails to open.                                                   |
 | `onFileCommand`         | `file-command`                  | The cancelable event: call `event.preventDefault()` to run New, Open, Save, Print and the rest yourself. |
 | `onSelectionChange`     | `selection-change`              | `{ sheet, ref, active }`.                                                                                |
@@ -133,7 +136,7 @@ The last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4
 ## Documentation and demos
 
 - [Documentation](https://christophervr.github.io/ooxml/xlsx/), the [vanilla guide](https://christophervr.github.io/ooxml/xlsx/frameworks/vanilla) and the [live demo](https://christophervr.github.io/ooxml/xlsx/demo-vanilla/).
-- Your own interface around the grid: `createViewerBuildingBlocks` with the `toolbarRenderer`, `formulaBarRenderer` and `sheetTabsRenderer` helpers ([building blocks](https://christophervr.github.io/ooxml/xlsx/building-blocks)).
+- Your own interface around the grid: `createViewerBuildingBlocks` with the `toolbarRenderer`, `formulaBarRenderer` and `sheetTabsRenderer` helpers ([building blocks](https://christophervr.github.io/ooxml/xlsx/building-blocks)). The state includes `availability`, which says why an action cannot run now (`read-only`, `protected`, `nothing-to-undo`, ...), and `runBlockAction` reports `{ ok, code }`.
 - Other frameworks: [`@christophervr/xlsx-react-viewer`](https://www.npmjs.com/package/@christophervr/xlsx-react-viewer) · [`xlsx-vue-viewer`](https://www.npmjs.com/package/xlsx-vue-viewer) · [`xlsx-angular-viewer`](https://www.npmjs.com/package/xlsx-angular-viewer) · [`xlsx-svelte-viewer`](https://www.npmjs.com/package/xlsx-svelte-viewer) · [`xlsx-solid-viewer`](https://www.npmjs.com/package/xlsx-solid-viewer).
 - Headless and agents: [`@christophervr/xlsx-core`](https://www.npmjs.com/package/@christophervr/xlsx-core) (the workbook model) and [`xlsx-viewer-mcp`](https://www.npmjs.com/package/xlsx-viewer-mcp) (MCP tools).
 - Source: the [ooxml repository](https://github.com/ChristopherVR/ooxml).

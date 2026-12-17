@@ -33,8 +33,9 @@ function EmbeddedSheet({ workbook, canEdit, handle }) {
 ```
 
 The hook also returns `mode` (`'view'` or `'edit'`) and reactive `dirty`, `selection` (A1 text),
-`collaboration` (who is in the room and the connection state) and `editError` (see
-[Validation failures](#validation-failures)). Render the canvas while loading; `toolbarProps`
+`collaboration` (who is in the room and the connection state), `editError` (see
+[Validation failures](#validation-failures)) and `availability` (see
+[Action availability](#action-availability)). Render the canvas while loading; `toolbarProps`
 is null until mount. Give its container a
 height. The canvas mounts only the grid. File, settings, sharing, title bar, ribbon, status
 bar, formula bar and sheet tabs are absent unless the host supplies separate controls.
@@ -179,6 +180,29 @@ full `SpreadsheetEditor` and `<xlsx-editor>` keep their built-in alert.
 Custom controls should also show `editError` and let the user correct the draft with
 `onFormulaInput` or discard it with `onCancelEdit`.
 
+## Action availability {#action-availability}
+
+`availability` (also `toolbarProps.availability`) says, for every action, whether it can run now
+and, when it cannot, why: `{ available: false, reason }` with a code such as `not-ready`,
+`read-only`, `protected`, `hidden`, `nothing-to-undo`, `nothing-to-redo` or `no-host-action`
+(the full list is in the [element API](/api#toolbarprops-availability)). `available` always
+matches the `enabled` flag, so existing controls keep working. The codes are not text: show
+your own message in your own language.
+
+`runBlockAction(toolbarProps, id, run)`, exported by every framework package, runs an action
+and reports `{ ok: true }` or `{ ok: false, code }`; a cell edit that refused to commit reports
+`edit-invalid`:
+
+```ts
+import { runBlockAction } from '@christophervr/xlsx-react-viewer';
+
+const result = await runBlockAction(toolbarProps, 'bold', toolbarProps.onBold);
+if (!result.ok) showHint(t(`blocked.${result.code}`));
+```
+
+The library `Toolbar` writes the reason of a disabled control as `data-reason`, so a style or
+tooltip can explain it (`button[data-reason='read-only']`).
+
 ## Optional Toolbar
 
 The library `Toolbar` renders every control the props support, so it can replace a hand-built
@@ -225,7 +249,8 @@ applied before the canvas mounts, so `mode` starts as `'view'` and there is no e
 `readOnly` still wins over `canEdit: true`.
 
 Every `mount*` returns its disposer. `getState()` returns the same snapshot the hooks do
-(`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration`, `editError`) and
+(`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration`, `editError`,
+`availability`) and
 `handle` is the usual imperative handle. The controls patch their elements in place, so
 focus and drafts survive updates.
 
@@ -233,7 +258,7 @@ focus and drafts survive updates.
 
 Framework code is shipped from each framework's package. All adapters own one existing grid
 engine and expose the same `EditorHandle`; their native reactive snapshots expose
-`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` and `editError`. Optional native controls receive a
+`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration`, `editError` and `availability`. Optional native controls receive a
 `toolbarProps` prop/input. Custom controls call that same snapshot's actions.
 
 ### Vue

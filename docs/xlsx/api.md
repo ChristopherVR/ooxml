@@ -38,6 +38,8 @@ Properties only:
 | `workbook`           | `Workbook \| null`                   | Get the open workbook, or set one to replace it.                                                                                                                                                                                                                                                                                                              |
 | `dirty`              | `boolean` (read only)                | Unsaved edits.                                                                                                                                                                                                                                                                                                                                                |
 | `activeSheet`        | `number`                             | Zero-based index of the visible sheet.                                                                                                                                                                                                                                                                                                                        |
+| `zoom`               | `number`                             | The shown sheet's zoom in percent (100 with no workbook). Setting it clamps to 10 to 400 as View > Zoom does and is saved with the sheet; not an undo step. Fires `zoom-change`.                                                                                                                                                                              |
+| `mode`               | `'edit' \| 'view'`                   | Excel's Editing / Viewing. Setting it sets `readOnly`; `edit` stays `view` while a `viewer` role, a read-only file or `capabilities.edit` holds the workbook. Fires `mode-change`.                                                                                                                                                                            |
 | `collaboration`      | `XlsxCollaborationOptions \| null`   | Shares the open workbook in a room while set ([collaboration](/collaboration)).                                                                                                                                                                                                                                                                               |
 | `collaborationState` | `XlsxCollaborationState` (read only) | Whether sharing, the connection status and who is in the room.                                                                                                                                                                                                                                                                                                |
 | `customization`      | `ExcelCustomization \| null`         | Capabilities, hidden ribbon tabs (File included), host File tab pages and host menu commands, plus `proofing` (Spelling, Thesaurus and Translate providers), `account` (File > Account profile) and `help` (Help, Training and Feedback links) ([below](#customization)).                                                                                     |
@@ -88,6 +90,7 @@ editor.customization = {
 | `setActiveSheet(index)`          | `void`                    |                                                                                                                                                                                                     |
 | `calculateNow()`                 | `void`                    | Recalculates the whole workbook, for example after a host image provider finishes loading.                                                                                                          |
 | `undo()`, `redo()`               | `void`                    | While shared, only this window's edits are undone.                                                                                                                                                  |
+| `canUndo()`, `canRedo()`         | `boolean`                 | Whether `undo()` or `redo()` would do something now (false while read-only or loading).                                                                                                             |
 | `startCollaboration(options)`    | `Promise<void>`           | Joins a room; rejects when already sharing or no workbook is open.                                                                                                                                  |
 | `stopCollaboration()`            | `void`                    | Leaves the room and clears `collaboration`; the workbook stays as it is.                                                                                                                            |
 | `reconnectCollaboration()`       | `void`                    | Restarts the connection, keeping changes made offline.                                                                                                                                              |
@@ -102,23 +105,26 @@ editor.customization = {
 
 All events are `CustomEvent`s that bubble and cross the shadow boundary (`composed`).
 
-| Event                  | `detail`                                                                                                         | Notes                                                                                                                     |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `workbook-change`      | `{ workbook }`                                                                                                   | After an edit, a load or a new workbook.                                                                                  |
-| `workbook-error`       | `{ error, message }`                                                                                             | A load or save failed.                                                                                                    |
-| `workbook-warning`     | `{ warnings }`                                                                                                   | Content the loader read but could not model.                                                                              |
-| `readonly-change`      | `{ readOnly, locked, hostReadOnly }`                                                                             | The effective read-only state. `locked` is set by a collaboration `viewer` role; `hostReadOnly` is the host's own switch. |
-| `ribbon-action`        | `{ id }`                                                                                                         | A ribbon command ran.                                                                                                     |
-| `ribbon-customize`     | `{ hiddenActions }`                                                                                              | The user changed which ribbon commands are shown (File > Options > Customize Ribbon).                                     |
-| `file-command`         | `{ command: 'new' \| 'open' \| 'save' \| 'saveAs' \| 'export' \| 'exportCsv' \| 'print' \| 'share' \| 'close' }` | **Cancelable**: `preventDefault()` to handle it yourself.                                                                 |
-| `selection-change`     | `{ sheet, ref, active }`                                                                                         | `ref` is the selected range, `active` the active cell.                                                                    |
-| `sheet-change`         | `{ index, name }`                                                                                                |                                                                                                                           |
-| `dirty-change`         | `{ dirty }`                                                                                                      |                                                                                                                           |
-| `office-ribbon-add-in` | `{ tab, command }`                                                                                               | A command of a host tab (`ribbonAddIns`) was chosen.                                                                      |
-| `collaboration-change` | `{ active, roomId, status, synced, people }`                                                                     | Sharing started or stopped, the connection changed, or someone joined or left.                                            |
-| `validation-error`     | `{ message, title?, ref, style? }`                                                                               | A cell edit in progress failed validation and stays open until corrected or canceled.                                     |
+| Event                  | `detail`                                                                                                         | Notes                                                                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `workbook-change`      | `{ workbook }`                                                                                                   | After an edit, a load or a new workbook.                                                                                            |
+| `workbook-load`        | `{ workbook, fileName, sheetCount }`                                                                             | A file finished opening without an error (`load()`, `openCloudFile()`, File > Open). Not for `newWorkbook()` or a `workbook` model. |
+| `workbook-error`       | `{ error, message }`                                                                                             | A load or save failed.                                                                                                              |
+| `workbook-warning`     | `{ warnings }`                                                                                                   | Content the loader read but could not model.                                                                                        |
+| `readonly-change`      | `{ readOnly, locked, hostReadOnly }`                                                                             | The effective read-only state. `locked` is set by a collaboration `viewer` role; `hostReadOnly` is the host's own switch.           |
+| `mode-change`          | `{ mode, locked }`                                                                                               | The effective mode flipped between `edit` and `view`; fires with `readonly-change` when the effective value changes.                |
+| `zoom-change`          | `{ zoom, sheet }`                                                                                                | The shown sheet's zoom changed (View > Zoom, the status bar slider, `zoom`, a sheet switch or a load).                              |
+| `ribbon-action`        | `{ id }`                                                                                                         | A ribbon command ran.                                                                                                               |
+| `ribbon-customize`     | `{ hiddenActions }`                                                                                              | The user changed which ribbon commands are shown (File > Options > Customize Ribbon).                                               |
+| `file-command`         | `{ command: 'new' \| 'open' \| 'save' \| 'saveAs' \| 'export' \| 'exportCsv' \| 'print' \| 'share' \| 'close' }` | **Cancelable**: `preventDefault()` to handle it yourself.                                                                           |
+| `selection-change`     | `{ sheet, ref, active }`                                                                                         | `ref` is the selected range, `active` the active cell.                                                                              |
+| `sheet-change`         | `{ index, name }`                                                                                                |                                                                                                                                     |
+| `dirty-change`         | `{ dirty }`                                                                                                      |                                                                                                                                     |
+| `office-ribbon-add-in` | `{ tab, command }`                                                                                               | A command of a host tab (`ribbonAddIns`) was chosen.                                                                                |
+| `collaboration-change` | `{ active, roomId, status, synced, people }`                                                                     | Sharing started or stopped, the connection changed, or someone joined or left.                                                      |
+| `validation-error`     | `{ message, title?, ref, style? }`                                                                               | A cell edit in progress failed validation and stays open until corrected or canceled.                                               |
 
-The framework bindings forward `file-command`, `workbook-warning`, `ribbon-action` and `sheet-change` as well (for example `onFileCommand`, `fileCommand` and `onfilecommand`); see [framework bindings](/bindings#callbacks-and-events).
+The framework bindings forward every event but `validation-error` (which `mountEditorSurface` reports as `onValidationError`), including `workbook-load` (`onLoad`), `mode-change` (`onModeChange`) and `zoom-change` (`onZoomChange`) (for example `onFileCommand`, `fileCommand` and `onfilecommand`); see [framework bindings](/bindings#callbacks-and-events).
 
 ```ts
 editor.addEventListener('file-command', (event) => {
@@ -392,6 +398,26 @@ interface InsertFunctionOperations {
 | `insertFunction`     | `onOpenInsertFunction` is installed and the workbook is editable.                                            |
 
 The flags are computed for each `toolbarProps` snapshot. Each operation checks its state again when it runs.
+
+### toolbarProps.availability {#toolbarprops-availability}
+
+`availability` has the same keys as `enabled` (plus `undo`, `redo` and the formatting controls),
+each `{ available, reason? }`. `available` always equals the `enabled` flag; when it is false,
+`reason` is a code, not text, so a host shows its own message in its own language:
+
+| Code              | Meaning                                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| `not-ready`       | Not connected, no workbook open, or a file is still loading.                                   |
+| `read-only`       | Viewing, a `viewer` role, a read-only file or `capabilities.edit` off.                         |
+| `protected`       | Sheet protection forbids it on the active sheet.                                               |
+| `hidden`          | The host hid the command (`hiddenActions` or `customization`).                                 |
+| `nothing-to-undo` | Undo has no history to undo (`nothing-to-redo` for Redo).                                      |
+| `no-host-action`  | The workflow needs a host callback (`onOpenFormatCells`, `onOpenShareDialog`, ...) not passed. |
+| `edit-invalid`    | Only from `runBlockAction`: the cell edit in progress refused to commit.                       |
+| `unavailable`     | Not possible here for another reason.                                                          |
+
+Every framework package exports `runBlockAction(toolbarProps, id, run)`, which returns `{ ok: true }`
+or `{ ok: false, code }` with one of these codes.
 
 ### Example {#host-menus-and-workflows-example}
 

@@ -35,10 +35,13 @@ All bindings, including `mountEditorSurface`, accept `limits?: XlsxLoadLimits`. 
 | Callback (React, Solid, vanilla) | Vue event              | Angular output        | Svelte prop             | Payload                                      |
 | -------------------------------- | ---------------------- | --------------------- | ----------------------- | -------------------------------------------- |
 | `onWorkbookChange`               | `workbook-change`      | `workbookChange`      | `onworkbookchange`      | `Workbook`                                   |
+| `onLoad`                         | `workbook-load`        | `workbookLoad`        | `onload`                | `{ workbook, fileName, sheetCount }`         |
 | `onWorkbookError`                | `workbook-error`       | `workbookError`       | `onworkbookerror`       | `Error`                                      |
 | `onSelectionChange`              | `selection-change`     | `selectionChange`     | `onselectionchange`     | `{ sheet, ref, active }`                     |
 | `onDirtyChange`                  | `dirty-change`         | `dirtyChange`         | `ondirtychange`         | `boolean`                                    |
 | `onReadOnlyChange`               | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      | `boolean`                                    |
+| `onModeChange`                   | `mode-change`          | `modeChange`          | `onmodechange`          | `'edit' \| 'view'`, then `{ mode, locked }`  |
+| `onZoomChange`                   | `zoom-change`          | `zoomChange`          | `onzoomchange`          | percent, then `{ zoom, sheet }`              |
 | `onFileCommand`                  | `file-command`         | `fileCommand`         | `onfilecommand`         | `CustomEvent<FileCommandDetail>`, cancelable |
 | `onWorkbookWarning`              | `workbook-warning`     | `workbookWarning`     | `onworkbookwarning`     | `string[]`                                   |
 | `onRibbonAction`                 | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        | `{ id }`                                     |
@@ -47,6 +50,12 @@ All bindings, including `mountEditorSurface`, accept `limits?: XlsxLoadLimits`. 
 | `onRibbonAddIn`                  | `office-ribbon-add-in` | `ribbonAddIn`         | `onribbonaddin`         | `{ tab, command }`                           |
 | `onCollaborationChange`          | `collaboration-change` | `collaborationChange` | `oncollaborationchange` | `XlsxCollaborationState`                     |
 | `onReady`                        | `ready`                | `ready`               | `onready`               | the `<xlsx-editor>` element                  |
+
+`onReady` fires once, when the element is created and attached; `onLoad` fires each time a file
+finishes opening (`bytes`, `src`, `load()`, `openCloudFile()` or File > Open), after loading has
+cleared, so it is the place to read the workbook or restore a selection. `onModeChange` is the
+effective mode (a `viewer` role or `capabilities.edit` can hold `view`), while `onReadOnlyChange`
+also reports the host's own switch for a controlled `readOnly` prop.
 
 Load failures (corrupt, encrypted or unsupported files) reach `onWorkbookError`; a failed `src` fetch does too. A `src` fetch still in flight is dropped when new `bytes` or a new `workbook` arrive, or `src` is cleared or changed.
 
@@ -106,11 +115,20 @@ Every adapter exposes the same handle: React through `ref`, Vue through the temp
 | `markClean()`                   | Clears `dirty` after you persisted a saved Blob yourself.                                                               |
 | `select(ref)`, `getSelection()` | Selection as an A1 reference (`'B2:D8'`).                                                                               |
 | `setActiveSheet(index)`         | Switches sheet.                                                                                                         |
+| `getActiveSheet()`              | The index of the sheet shown.                                                                                           |
+| `undo()`, `redo()`              | Undo or redo the last edit; while shared, only this window's edits.                                                     |
+| `canUndo()`, `canRedo()`        | Whether undo or redo would do something now.                                                                            |
+| `getZoom()`, `setZoom(percent)` | The shown sheet's zoom in percent; `setZoom` clamps to 10 to 400 and is not an undo step.                               |
+| `getMode()`, `setMode(mode)`    | `'edit'` or `'view'`. `setMode` sets the host's read-only switch and reports it through `onReadOnlyChange`.             |
 | `share()`                       | Opens the Share dialog. Unmounting the editor leaves any shared room.                                                   |
 | `openCloudFile(file)`           | Opens a file from a `CloudFileProvider` as File > Open > OneDrive does: its name, read-only state and storage for Save. |
 | `dirty`                         | Unsaved edits. Svelte's `isDirty()` is deprecated; read `dirty`.                                                        |
 
-Calling a handle method before the editor is mounted throws `Editor is not mounted`.
+Calling a handle method before the editor is mounted throws `Editor is not mounted`. The
+framework pages show the handle in each framework: [React](/frameworks/react#handle),
+[Vue](/frameworks/vue#handle), [Angular](/frameworks/angular#handle),
+[Svelte](/frameworks/svelte#handle), [Solid](/frameworks/solid#handle),
+[vanilla](/frameworks/vanilla#handle) and the [web component](/frameworks/web-component).
 
 ## Server rendering
 
