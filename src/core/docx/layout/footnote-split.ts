@@ -1,6 +1,25 @@
 import { noteBoxes, type LayoutBlockBox, type LayoutFootnoteBox } from './result';
 
-/** Split at a complete line or table row boundary, retaining the note's source ranges. */
+/** The space after the note's last paragraph: the part of its height below its last box. */
+export function noteTrailingPx(note: LayoutFootnoteBox): number {
+	const last = (note.blocks ?? note.paragraphs).at(-1);
+	return last ? Math.max(0, note.heightPx - (last.yPx + last.heightPx)) : 0;
+}
+
+/**
+ * The room a note needs to place its content down to `bottom`: when that is the whole content, the
+ * space after the last paragraph comes with it, as Word fits the last line with its space after.
+ */
+export function noteBottomWithTrailing(note: LayoutFootnoteBox, bottom: number): number {
+	const trailing = noteTrailingPx(note);
+	return bottom + trailing >= note.heightPx - 1e-6 ? Math.max(bottom, note.heightPx) : bottom;
+}
+
+/**
+ * Split at a complete line or table row boundary, retaining the note's source ranges. The note's
+ * last line fits only with the space after its paragraph (Word 16 moves that line to the next page
+ * rather than drop or overflow the space), so `before` is never taller than `budget`.
+ */
 export function splitNote(
 	note: LayoutFootnoteBox,
 	budget: number,
@@ -16,18 +35,24 @@ export function splitNote(
 	const sourceTokenStarts = { ...note.sourceTokenStarts };
 	const sourceTokenOffsets = { ...note.sourceTokenOffsets };
 	const sourceRowStarts = { ...note.sourceRowStarts };
-	for (const block of note.blocks ?? note.paragraphs) {
+	const blocks = note.blocks ?? note.paragraphs;
+	const trailingPx = noteTrailingPx(note);
+	for (const block of blocks) {
 		if (origin !== undefined) {
 			after.push({ ...block, yPx: block.yPx - origin });
 			continue;
 		}
-		if (block.yPx + block.heightPx <= budget + 1e-6) {
+		// The space after the note's last paragraph travels with its last line or row.
+		const spaceAfter = block === blocks.at(-1) ? trailingPx : 0;
+		if (block.yPx + block.heightPx + spaceAfter <= budget + 1e-6) {
 			before.push(block);
 			continue;
 		}
 		if (block.kind === 'table') {
 			const split = block.rows.findIndex(
-				(row) => block.yPx + row.yPx + row.heightPx > budget + 1e-6,
+				(row, index) =>
+					block.yPx + row.yPx + row.heightPx + (index === block.rows.length - 1 ? spaceAfter : 0) >
+					budget + 1e-6,
 			);
 			const tailAt = Math.max(0, split);
 			const offset = block.rows[tailAt]?.yPx ?? 0;
@@ -46,7 +71,12 @@ export function splitNote(
 		}
 		const paragraph = block;
 		let count = paragraph.lines.filter(
-			(line) => paragraph.yPx + line.yPx + line.heightPx <= budget + 1e-6,
+			(line, index) =>
+				paragraph.yPx +
+					line.yPx +
+					line.heightPx +
+					(index === paragraph.lines.length - 1 ? spaceAfter : 0) <=
+				budget + 1e-6,
 		).length;
 		// Widow and orphan control leaves at least two lines of the paragraph on each page (Word 16).
 		if (controlWidows && paragraph.widowControl && count < paragraph.lines.length) {
@@ -79,6 +109,8 @@ export function splitNote(
 		});
 	}
 	if (!before.length) return { after: note };
+	// Everything fit once rounding is allowed for: keep the note whole, within the budget.
+	if (!after.length) return { before: { ...note, heightPx: Math.min(note.heightPx, budget) } };
 	const last = before.at(-1)!;
 	return {
 		before: { ...note, heightPx: last.yPx + last.heightPx, ...remainingBoxes(before) },

@@ -1,6 +1,6 @@
 import type { LayoutFootnoteBox, LayoutPageBox } from './result';
 import type { LayoutColumns } from './input';
-import { splitNote } from './footnote-split';
+import { noteBottomWithTrailing, splitNote } from './footnote-split';
 import {
 	balancedFootnotes,
 	footnoteColumns,
@@ -8,12 +8,16 @@ import {
 	type ReflowFootnote,
 } from './footnote-columns';
 
+/** Bottom of a note's first line or row; a note's last line brings its paragraph's space after. */
 function firstLineBottom(note: LayoutFootnoteBox | undefined): number {
 	const first = note?.blocks?.[0] ?? note?.paragraphs[0];
-	if (first?.kind === 'table') return first.yPx + (first.rows[0]?.heightPx ?? first.heightPx);
-	return first
-		? first.yPx + (first.lines[0]?.yPx ?? 0) + (first.lines[0]?.heightPx ?? first.heightPx)
-		: (note?.heightPx ?? 0);
+	if (!note || !first) return note?.heightPx ?? 0;
+	if (first.kind === 'table')
+		return noteBottomWithTrailing(note, first.yPx + (first.rows[0]?.heightPx ?? first.heightPx));
+	return noteBottomWithTrailing(
+		note,
+		first.yPx + (first.lines[0]?.yPx ?? 0) + (first.lines[0]?.heightPx ?? first.heightPx),
+	);
 }
 
 /**
@@ -25,7 +29,7 @@ function openingBottom(note: LayoutFootnoteBox | undefined): number {
 	if (first?.kind !== 'paragraph' || !first.widowControl || first.lines.length < 2)
 		return firstLineBottom(note);
 	const line = first.lines[first.lines.length <= 3 ? first.lines.length - 1 : 1]!;
-	return first.yPx + line.yPx + line.heightPx;
+	return noteBottomWithTrailing(note!, first.yPx + line.yPx + line.heightPx);
 }
 
 /**
@@ -38,9 +42,10 @@ function minimumBottom(note: LayoutFootnoteBox | undefined): number {
 			? block.rows.map((row) => block.yPx + row.yPx + row.heightPx)
 			: block.lines.map((line) => block.yPx + line.yPx + line.heightPx),
 	);
+	const second = bottoms[Math.min(2, bottoms.length) - 1];
 	return Math.max(
 		openingBottom(note),
-		bottoms[Math.min(2, bottoms.length) - 1] ?? firstLineBottom(note),
+		note && second !== undefined ? noteBottomWithTrailing(note, second) : firstLineBottom(note),
 	);
 }
 
