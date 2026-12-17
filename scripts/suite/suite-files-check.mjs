@@ -113,9 +113,31 @@ try {
 	await expect(page.locator('#disk-search [data-disk-open]')).toHaveCount(1);
 	await expect(page.locator('#disk-search')).toContainText('budget.docx');
 	await expect(page.locator('#disk-search')).not.toContainText('brief.docx');
+	await page.evaluate(() => {
+		const put = IDBObjectStore.prototype.put;
+		IDBObjectStore.prototype.put = function (value, ...rest) {
+			if (this.name === 'sources' && value.path === 'budget.docx') {
+				IDBObjectStore.prototype.put = put;
+				throw new DOMException('Private source-link write diagnostic.', 'QuotaExceededError');
+			}
+			return put.call(this, value, ...rest);
+		};
+	});
 	await page.locator('#disk-search [data-disk-open]').click();
 	await expect(page.locator('docx-editor')).toBeVisible();
 	const id = await page.locator('.file-tab [data-open]').getAttribute('data-open');
+	await expect(page.locator('#workspace-errors')).toContainText(
+		'The workspace copy is open, but Office could not save its link to the original folder.',
+	);
+	await expect(page.locator('#workspace-errors')).not.toContainText('Private source-link');
+	await page.locator('#dismiss-workspace-errors').click();
+	await expect(page.locator('#workspace-error-panel')).toBeHidden();
+	await page.locator('.file-tab [data-open]').click({ button: 'middle' });
+	await expect(page.locator('.file-tab')).toHaveCount(0);
+	await page.locator('#search').fill('budget.docx');
+	await page.locator('#disk-search [data-disk-open]').click();
+	await expect(page.locator('docx-editor')).toBeVisible();
+	await expect(page.locator('.file-tab [data-open]')).toHaveAttribute('data-open', id);
 	await page.locator('.file-tab [data-open]').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'File location', exact: true }).click();
 	await expect(page.locator('#dialog')).toContainText('Fixture folder/budget.docx');

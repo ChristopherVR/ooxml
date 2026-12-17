@@ -21,6 +21,8 @@ export function mountDiskSearch({ store, open, refresh }) {
 		loadedFolders = false;
 	const panel = $('disk-search'),
 		menu = $('storage-menu');
+	const pendingLinks = new Map();
+	const opening = new Set();
 	function cancel() {
 		controller?.abort();
 		panel.removeAttribute('aria-busy');
@@ -214,37 +216,67 @@ export function mountDiskSearch({ store, open, refresh }) {
 			'This copy is in app storage for the current local workspace. Files imported with a file picker do not expose their original disk location. Connect the containing folder to search it, or download a copy.';
 		choose('File location', content);
 	}
-	panel.addEventListener('click', (event) => {
-		const button = event.target.closest('[data-disk-open], [data-disk-location]');
-		if (!button) return;
-		const entry = results[Number(button.dataset.diskOpen ?? button.dataset.diskLocation)];
-		if (button.hasAttribute('data-disk-location')) return task(() => location(entry));
-		task(async () => {
-			const folder = folders.find((f) => f.id === entry.folderId);
-			const file = await readEntry(folder, entry);
-			if (!officeKind(file.name)) {
-				download(file);
-				return;
-			}
-			const sources = await locationRecords('sources', 'getAll');
-			const docs = await store.listInfo();
-			const previous = sources.find(
-				(s) =>
-					s.folderId === entry.folderId && s.path === entry.path && docs.some((d) => d.id === s.id),
-			);
-			const doc = previous
-				? await store.get(previous.id)
-				: await store.create(file.name, file.bytes);
-			if (!previous)
+	async function openDiskEntry(entry, key) {
+		const folder = folders.find((f) => f.id === entry.folderId);
+		const file = await readEntry(folder, entry);
+		if (!officeKind(file.name)) {
+			download(file);
+			return;
+		}
+		const sources = await locationRecords('sources', 'getAll');
+		const docs = await store.listInfo();
+		const exists = (id) => docs.some((doc) => doc.id === id);
+		const linked = sources.find(
+			(s) => s.folderId === entry.folderId && s.path === entry.path && exists(s.id),
+		);
+		const pending = pendingLinks.get(key);
+		const previousId = linked?.id ?? (exists(pending) ? pending : undefined);
+		const doc = previousId
+			? await store.get(previousId)
+			: await store.create(file.name, file.bytes);
+		let linkFailed = false;
+		if (!linked) {
+			try {
 				await locationRecords('sources', 'put', {
 					id: doc.id,
 					folderId: entry.folderId,
 					folderName: folder.name,
 					path: entry.path,
 				});
-			await open(doc.id, undefined, { focus: true });
+			} catch {
+				// The workspace copy is already committed. Reuse it if the source link is retried.
+				pendingLinks.set(key, doc.id);
+				linkFailed = true;
+			}
+		}
+		if (!linkFailed) pendingLinks.delete(key);
+		await open(doc.id, undefined, { focus: true });
+		let homeStale = false;
+		try {
 			await refresh();
-		});
+		} catch {
+			homeStale = true;
+		}
+		if (linkFailed || homeStale) {
+			const outcome = linkFailed
+				? 'The workspace copy is open, but Office could not save its link to the original folder.'
+				: 'The file is open, but the Home list did not refresh.';
+			const recovery = homeStale
+				? ' Save any open edits before reloading Office.'
+				: ' You can open the copy from Home.';
+			notify(new Error(outcome + recovery));
+		}
+	}
+	panel.addEventListener('click', (event) => {
+		const button = event.target.closest('[data-disk-open], [data-disk-location]');
+		if (!button) return;
+		const entry = results[Number(button.dataset.diskOpen ?? button.dataset.diskLocation)];
+		if (!entry) return;
+		if (button.hasAttribute('data-disk-location')) return task(() => location(entry));
+		const key = JSON.stringify([entry.folderId, entry.path]);
+		if (opening.has(key)) return;
+		opening.add(key);
+		void task(() => openDiskEntry(entry, key)).finally(() => opening.delete(key));
 	});
 	document.addEventListener('click', (event) => {
 		if (event.target.closest('[data-storage]')) menu.showPopover();
