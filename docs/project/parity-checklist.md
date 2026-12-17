@@ -4112,10 +4112,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `table-layout-commands.test.ts`, `e2e/pptx/table-layout-tab.spec.ts`). Normal clears the
       margins, and saving now drops the cleared `a:tcPr` margin and `vert` attributes
       (`table-cell-margins-edit.test.ts`).
-- [ ] **P3** Table Layout > Cell Margins: Narrow (0.05 inch on every side) and Wide (0.1 inch) are
-      this viewer's values, because Microsoft's documentation names the presets without their
-      sizes; compare them with a table PowerPoint saves with each preset. Custom Margins stays in
-      the Inspector.
+- [x] **P3** Table Layout > Cell Margins: Narrow is 0.05 inch (3.6 pt) on each side, as
+      confirmed by [Microsoft's Office Fluent UI team](https://github.com/OfficeDev/office-fluent-ui-command-identifiers/issues/17).
+      The package round-trip test checks all four cell margin attributes at 45720 EMU.
+- [ ] **P3** Table Layout > Cell Margins: compare the viewer's Wide preset (0.1 inch on every
+      side) with a table PowerPoint saves with Wide selected. Custom Margins stays in the Inspector.
 - [x] **P2** Ribbon Display Options (Always show Ribbon, Show tabs only, Full-screen mode,
       Ctrl+F1, double click on a tab) and Options > General > "Collapse the ribbon
       automatically", in all five bindings on the shared `createRibbonDisplayController`.

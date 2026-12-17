@@ -4,10 +4,9 @@
  * table frame is selected.
  *
  * Normal removes the four attributes, so the cells fall back to the schema defaults (0.1 inch
- * left and right, 0.05 inch top and bottom). Narrow (0.05 inch on every side) and Wide (0.1 inch
- * on every side) are this viewer's values: Microsoft's documentation names the presets without
- * their sizes, and they have not been compared with PowerPoint's own output. Custom margins stay
- * in the Inspector.
+ * left and right, 0.05 inch top and bottom). Microsoft confirms Narrow is 0.05 inch on every
+ * side (OfficeDev/office-fluent-ui-command-identifiers#17). Wide is the viewer's 0.1-inch
+ * preset; it has not been compared with PowerPoint's own output. Custom stays in the Inspector.
  *
  * @module render/ribbon-galleries/table-cell-margins-gallery
  */

@@ -34,8 +34,8 @@ async function deck(): Promise<Uint8Array> {
 
 type Restyle = (style: PptxTableCellStyle | undefined) => PptxTableCellStyle;
 
-/** Load, restyle the first row's cells, mark every slide dirty, save; the saved `a:tcPr` tags. */
-async function saveWith(restyle: Restyle): Promise<string[]> {
+/** Load, restyle the first row's cells, mark every slide dirty and save. */
+async function saveDeckWith(restyle: Restyle) {
 	const handler = new PptxHandler();
 	const data = await handler.load(buffer(await deck()));
 	const table = data.slides[0]?.elements.find((element) => element.type === 'table');
@@ -44,7 +44,11 @@ async function saveWith(restyle: Restyle): Promise<string[]> {
 		tableCell.style = restyle(tableCell.style);
 	}
 	for (const slide of data.slides) slide.isDirty = true;
-	const saved = await handler.save(data.slides);
+	return handler.save(data.slides);
+}
+
+async function saveWith(restyle: Restyle): Promise<string[]> {
+	const saved = await saveDeckWith(restyle);
 	const xml = await (await JSZip.loadAsync(saved)).file('ppt/slides/slide1.xml')!.async('string');
 	return [...xml.matchAll(/<a:tcPr\b[^>]*?(?:\/>|>)/g)].map(([tag]) => tag);
 }
@@ -71,6 +75,23 @@ describe('table cell margins and text direction edits on save', () => {
 		expect(a1).not.toMatch(/\bvert=/);
 		expect(a1).toMatch(/anchor="ctr"/);
 		expect(b1).not.toMatch(/\bmarL=/);
+	});
+
+	it('round-trips PowerPoint Narrow (3.6 pt on every side)', async () => {
+		// Microsoft confirms this value in OfficeDev/office-fluent-ui-command-identifiers#17.
+		const narrow = { marginLeft: 4.8, marginRight: 4.8, marginTop: 4.8, marginBottom: 4.8 };
+		const saved = await saveDeckWith((style) => ({ ...style, ...narrow }));
+		const xml = await (await JSZip.loadAsync(saved)).file('ppt/slides/slide1.xml')!.async('string');
+		const tags = [...xml.matchAll(/<a:tcPr\b[^>]*>/g)];
+		expect(tags).toHaveLength(2);
+		for (const [tag] of tags)
+			for (const side of ['L', 'R', 'T', 'B']) expect(tag).toContain(`mar${side}="45720"`);
+		const reopened = await new PptxHandler().load(buffer(new Uint8Array(saved)));
+		const table = reopened.slides[0]?.elements.find((element) => element.type === 'table');
+		expect(table?.tableData?.rows[0]?.cells.map((cell) => cell.style)).toEqual([
+			expect.objectContaining(narrow),
+			expect.objectContaining(narrow),
+		]);
 	});
 
 	it('writes a preset as EMU on every side', async () => {
