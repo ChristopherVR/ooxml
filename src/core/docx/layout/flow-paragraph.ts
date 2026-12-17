@@ -1,6 +1,7 @@
 import type { PageCursor } from './page-cursor';
 import { adjustForWidowOrphan, widowControlEnabled } from './keep-rules';
 import { floatExceedsBottomLimit, hasCrowdedFloatAnchor } from './floats';
+import { anchorFloatsPassBottomMargin } from './float-bottom-margin';
 import type { ParagraphLayoutResult } from './paragraph-layout';
 import type { LayoutParagraph, LayoutSection } from './input';
 import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutParagraphBox } from './result';
@@ -132,26 +133,45 @@ export function placeParagraph(
 			cursor.page.widthPx - cursor.page.marginLeftPx - cursor.page.marginRightPx,
 		);
 	if (
-		cursor.hasPageContent &&
-		floats?.some(
-			(float) =>
-				(continuationStart === undefined ||
-					float.sourceOffset === undefined ||
-					float.sourceOffset < continuationStart) &&
-				floatExceedsBottomLimit(
-					cursor.page,
-					cursor.column,
-					{
-						topPx: cursor.page.marginTopPx + cursor.y + spacingBeforePx,
-						heightPx: layout.contentHeightPx,
-						spaceBeforePx: spacingBeforePx,
-					},
-					layout.lines,
-					float,
-					placement.keepWrappingFloatsAboveBottomMargin,
-					crowdedAnchor,
+		(cursor.hasPageContent &&
+			floats?.some(
+				(float) =>
+					(continuationStart === undefined ||
+						float.sourceOffset === undefined ||
+						float.sourceOffset < continuationStart) &&
+					floatExceedsBottomLimit(
+						cursor.page,
+						cursor.column,
+						{
+							topPx: cursor.page.marginTopPx + cursor.y + spacingBeforePx,
+							heightPx: layout.contentHeightPx,
+							spaceBeforePx: spacingBeforePx,
+						},
+						layout.lines,
+						float,
+						placement.keepWrappingFloatsAboveBottomMargin,
+						crowdedAnchor,
+					),
+			)) ||
+		(cursor.hasPageContent &&
+			placement.keepWrappingFloatsAboveBottomMargin &&
+			floats &&
+			anchorFloatsPassBottomMargin(
+				cursor.page,
+				cursor.column,
+				{
+					topPx: cursor.page.marginTopPx + cursor.y + spacingBeforePx,
+					heightPx: layout.contentHeightPx,
+					spaceBeforePx: spacingBeforePx,
+				},
+				layout.lines,
+				floats.filter(
+					(float) =>
+						continuationStart === undefined ||
+						float.sourceOffset === undefined ||
+						float.sourceOffset < continuationStart,
 				),
-		)
+			))
 	) {
 		cursor.newPage();
 		if (dropsSpaceBefore()) spacingBeforePx = 0;
