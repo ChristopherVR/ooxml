@@ -253,7 +253,7 @@ changed, so a host re-renders only on a real change:
 | React         | `useWordEditorState(ref)`                                                                |
 | Vue           | `useWordEditorState(templateRef)`, a readonly `shallowRef`                               |
 | Solid         | `createWordEditorState(handleAccessor)`, an accessor                                     |
-| Angular       | the component's `state` signal                                                           |
+| Angular       | the read-only `state` signal of `WordEditorComponent` and `WordEditorSignalsComponent`   |
 | Svelte        | the component's `getState()` store, or `useWordEditorState(() => element)` from `/runes` |
 | Vanilla       | `createWordEditorState(element)`: `current`, `subscribe(run)`, `dispose()`               |
 | Web component | the events, or `createWordEditorState(element)` from `docx-vanilla-viewer`               |
@@ -263,6 +263,11 @@ Each binding also takes the standard lifecycle callbacks every product's binding
 `onDocumentLoad` and `onDocumentError` (Angular has no `load` output, since `load` is the
 handle method; use `documentLoad`). `onDirtyChange`, `onModeChange`, `onZoomChange` and
 `onSelectionChange` are Word's own events under the same names, so nothing fires twice.
+
+Angular also has `WordEditorSignalsComponent` (`<word-editor-signals>`), written with signal
+`input()`s, a `model()` for `[(readOnly)]`, `output()`s and a `handle` field; see the
+[Angular page](/frameworks/angular#signal-component). `WordEditorComponent` keeps its
+`@Input` / `EventEmitter` fields.
 
 The single-value events (`onDirtyChange`, `onPageChange`, `onZoomChange`, `onModeChange`,
 `onSelectionChange`, `onCollaborationChange`) still work for a host that needs one value. The

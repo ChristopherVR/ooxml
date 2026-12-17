@@ -115,7 +115,7 @@ Events are `@Output()`s:
 
 ## Reactive state
 
-The component's `state` signal holds the editor's state (`dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration`, `loading` and `fileName`), `null` before the view is initialised and after destroy; `handle` is the handle as one object.
+The component's read-only `state` signal holds the editor's state (`dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration`, `loading` and `fileName`), `null` before the view is initialised and after destroy; `handle` is the handle as one object.
 
 ```ts
 readonly editor = viewChild.required(WordEditorComponent);
@@ -123,6 +123,8 @@ readonly saved = computed(() => !this.editor().state()?.dirty);
 ```
 
 There is no `load` output (`load` is the method that opens bytes): use `documentLoad`.
+
+`WordEditorSignalsComponent` (`<word-editor-signals>`) is the same editor written with signal `input()`s, a `model()` for `[(readOnly)]`, `output()`s, the same `state` signal and a `handle` field, with the same input and output names; bind it in a template or with `setInput`. `WordEditorComponent` is unchanged. [More](https://christophervr.github.io/ooxml/docx/frameworks/angular#signal-component).
 
 ## Your own editor UI
 

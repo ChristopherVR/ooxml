@@ -145,7 +145,38 @@ readonly editor = viewChild.required(WordEditorComponent);
 readonly saved = computed(() => !this.editor().state()?.dirty);
 ```
 
-Inputs and outputs stay `@Input` / `EventEmitter` fields: the package is compiled without the Angular compiler, which signal `input()` and `output()` need. Template bindings, `setInput` and `[(readOnly)]` work as with any component, and `toSignal(editor.zoomChange)` turns an output into a signal.
+`state` is read-only (`Signal`, not `WritableSignal`): the editor writes it, the host reads it.
+
+`WordEditorComponent`'s inputs and outputs are `@Input` / `EventEmitter` fields, so a host may assign an input from code (`editor.readOnly = true`) and pipe an output with RxJS. Template bindings, `setInput` and `[(readOnly)]` work as with any component, and `toSignal(editor.zoomChange)` turns an output into a signal.
+
+### Signal component
+
+`WordEditorSignalsComponent` (`<word-editor-signals>`) is the same editor written with signals: every input is an `input()`, `readOnly` is a `model()` (so `[(readOnly)]` works), every output is an `output()`, the state is the same read-only `state` signal and the handle is its `handle` field rather than methods on the class. Its inputs and outputs have the same names as `WordEditorComponent`'s, `documentLoad` included. Bind its inputs in a template or with `setInput` (an input signal cannot be assigned from code), and subscribe to an output with `subscribe`, which returns an `OutputRefSubscription` rather than an RxJS one (`outputToObservable` converts it). `WordEditorComponent` is unchanged, so existing hosts keep working; choose either.
+
+```ts
+@Component({
+	standalone: true,
+	imports: [WordEditorSignalsComponent],
+	template: `
+		<word-editor-signals
+			#editor
+			[documentModel]="model()"
+			[(readOnly)]="locked"
+			(documentLoad)="opened($event)"
+		/>
+		<button (click)="editor.handle.undo()" [disabled]="!editor.state()?.canUndo">Undo</button>
+	`,
+})
+export class DocumentComponent {
+	readonly model = input<DocumentModel>();
+	readonly locked = signal(false);
+	opened(detail: DocxDocumentLoadDetail) {
+		console.log(detail);
+	}
+}
+```
+
+The package is compiled without the Angular compiler, so each signal field also carries the decorator metadata the compiler would add (`@Input({ isSignal: true })`, `@Output()`); it works in AOT and JIT applications alike.
 
 ## Building blocks
 

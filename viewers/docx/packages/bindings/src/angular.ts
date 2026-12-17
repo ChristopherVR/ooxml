@@ -55,6 +55,8 @@ import {
 	type WordEditorState,
 } from './index';
 
+export { WordEditorSignalsComponent } from './angular-signals';
+
 /** The handle members, defined on the prototype from `EDITOR_CONTRACT.handle`. */
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- members come from installHandle.
 export interface WordEditorComponent extends Omit<EditorHandle, 'element'> {
@@ -62,9 +64,10 @@ export interface WordEditorComponent extends Omit<EditorHandle, 'element'> {
 	readonly element: DocxEditorElement | undefined;
 }
 /**
- * `<word-editor>`. Inputs and outputs are decorators (`@Input`, `EventEmitter`) because the package
- * is compiled without the Angular compiler, which signal `input()` and `output()` need; the state
- * is a signal (`state`), and the handle members are on the instance and on `handle`.
+ * `<word-editor>`. Inputs and outputs are decorators (`@Input`, `EventEmitter`), so hosts may assign
+ * inputs as properties and pipe outputs as observables; the state is a read-only signal (`state`),
+ * and the handle members are on the instance and on `handle`. `<word-editor-signals>`
+ * (`WordEditorSignalsComponent`) offers the same API as signal `input()`s and `output()`s.
  */
 @Component({ selector: 'word-editor', standalone: true, template: '' })
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- see the interface above.
@@ -122,8 +125,9 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Output() ready = new EventEmitter<EditorHandle>();
 	/** The shared name of `documentError`. */
 	@Output() error = new EventEmitter<Error>();
+	private readonly current = signal<WordEditorState | null>(null);
 	/** The editor's reactive state; `null` before the view is initialised and after destroy. */
-	readonly state = signal<WordEditorState | null>(null);
+	readonly state = this.current.asReadonly();
 	private host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly controller = createBindingController<
 		EditorOptions,
@@ -134,7 +138,9 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	>({ handle: EDITOR_CONTRACT.handle, mount: mountEditorBinding, contract: EDITOR_CONTRACT });
 	/** The handle as one object, the same members as the instance. */
 	readonly handle: EditorHandle = this.controller.handle;
-	private readonly stopState = followStore(this.controller.state, (value) => this.state.set(value));
+	private readonly stopState = followStore(this.controller.state, (value) =>
+		this.current.set(value),
+	);
 	static {
 		installHandle(this.prototype, EDITOR_CONTRACT.handle, (self) => self.controller?.binding, {
 			lenientGetters: true,
@@ -157,5 +163,6 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	ngOnDestroy() {
 		this.controller.destroy();
 		this.stopState();
+		this.current.set(null);
 	}
 }

@@ -1,0 +1,172 @@
+// The Word editor as an Angular component written with signals: signal `input()`s, `output()`s,
+// a `model()` for `[(readOnly)]`, the editor state as a read-only `state` signal and the
+// imperative handle as `handle`. `WordEditorComponent` (decorators) stays as it is for existing
+// hosts, which assign inputs as plain properties and pipe outputs as observables.
+import {
+	Component,
+	ElementRef,
+	Input,
+	Output,
+	effect,
+	inject,
+	input,
+	model,
+	output,
+	signal,
+	untracked,
+	type AfterViewInit,
+	type OnDestroy,
+} from '@angular/core';
+import type { DocumentModel, DocxLoadLimits } from 'docx-core';
+import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
+import type { signature } from 'ooxml-core/opc';
+import type {
+	DocxCollaborationOptions,
+	DocxCollaborationState,
+	DocxDecoration,
+	DocxDocumentLoadDetail,
+	DocxEditorElement,
+	DocxFieldShading,
+	DocxModeChangeDetail,
+	DocxSelectionRange,
+	EditorTheme,
+	EditorThemeMode,
+	FieldSelection,
+	FileCommandDetail,
+	HostFontsOption,
+	OnlineVideoSearchProvider,
+	PageChangeDetail,
+	ReadAloudOptions,
+	ReviewDisplayMode,
+	RibbonAction,
+	RibbonActionInput,
+	RibbonAddInCommandDetail,
+	RibbonAddInTab,
+	WordBuildingBlocksStore,
+	WordCustomization,
+} from 'docx-web-component';
+import {
+	angularSignalOptions,
+	createBindingController,
+	followStore,
+	signalInputDecorator,
+} from 'ooxml-ui/bindings';
+import {
+	EDITOR_CONTRACT,
+	mountEditorBinding,
+	type EditorBinding,
+	type EditorHandle,
+	type EditorOptions,
+	type WordEditorState,
+} from './index';
+
+type PackageSigner = signature.PackageSigner;
+
+/**
+ * The metadata Angular's compiler adds for a signal `input()` or `model()` field. This package is
+ * not compiled by ngtsc, so without it a JIT-compiled host would not see the field as an input.
+ */
+const SignalInput = signalInputDecorator(Input);
+
+/**
+ * `<word-editor-signals>`: the same inputs, outputs and handle as `<word-editor>`, as signals.
+ * Bind it in a template (`[locale]`, `[(readOnly)]`, `(documentChange)`) or with `setInput`; reach
+ * the handle through `viewChild(WordEditorSignalsComponent)` and its `handle` field.
+ */
+@Component({ selector: 'word-editor-signals', standalone: true, template: '' })
+export class WordEditorSignalsComponent implements AfterViewInit, OnDestroy {
+	@SignalInput() readonly documentModel = input<DocumentModel>();
+	/** `[(readOnly)]`: the update carries the host's own switch, never a role lock. */
+	@SignalInput()
+	@Output('readOnlyChange')
+	readonly readOnly = model<boolean>(false);
+	@SignalInput() readonly fileName = input<string>();
+	@SignalInput() readonly reviewAuthor = input<string>();
+	@SignalInput() readonly reviewDisplay = input<ReviewDisplayMode>();
+	@SignalInput() readonly themeColors = input<Partial<EditorTheme>>();
+	@SignalInput() readonly locale = input<string>('en');
+	@SignalInput() readonly theme = input<EditorThemeMode>('auto');
+	@SignalInput() readonly showThumbnails = input<boolean>(false);
+	@SignalInput() readonly atomicFields = input<boolean>(false);
+	@SignalInput() readonly highlightEditableControls = input<boolean>(false);
+	@SignalInput() readonly contentLockAllowsFormatting = input<boolean>(false);
+	@SignalInput() readonly fieldShading = input<DocxFieldShading>('never');
+	@SignalInput() readonly decorations = input<readonly DocxDecoration[]>([]);
+	@SignalInput() readonly readAloud = input<ReadAloudOptions | null>();
+	@SignalInput() readonly showToolbar = input<boolean>(true);
+	@SignalInput() readonly hiddenActions = input<readonly RibbonActionInput[]>([]);
+	@SignalInput() readonly ribbonAddIns = input<readonly RibbonAddInTab[]>();
+	@SignalInput() readonly collaboration = input<DocxCollaborationOptions | null>();
+	@SignalInput() readonly storage = input<DocumentStorage | null>();
+	@SignalInput() readonly fileProviders = input<readonly CloudFileProvider[] | null>();
+	@SignalInput() readonly onlineVideoHosts = input<readonly string[] | null>();
+	@SignalInput() readonly onlineVideoSearch = input<OnlineVideoSearchProvider | null>();
+	@SignalInput() readonly buildingBlocksStore = input<WordBuildingBlocksStore | null>();
+	@SignalInput() readonly documentSigner = input<PackageSigner | null>();
+	@SignalInput() readonly fonts = input<HostFontsOption>();
+	@SignalInput() readonly limits = input<DocxLoadLimits>();
+	@SignalInput() readonly customization = input<WordCustomization | null>();
+
+	// Each `output()` also carries `@Output()`: the metadata ngtsc would add, as for the inputs.
+	@Output() readonly documentChange = output<DocumentModel>();
+	@Output() readonly documentError = output<Error>();
+	@Output() readonly documentWarning = output<string>();
+	@Output() readonly pageChange = output<PageChangeDetail>();
+	@Output() readonly dirtyChange = output<boolean>();
+	/** Cancelable: call `preventDefault()` on the emitted event to take a File command over. */
+	@Output() readonly fileCommand = output<CustomEvent<FileCommandDetail>>();
+	@Output() readonly ribbonAction = output<RibbonAction>();
+	@Output() readonly ribbonCustomize = output<readonly string[]>();
+	@Output() readonly ribbonAddIn = output<RibbonAddInCommandDetail>();
+	@Output() readonly collaborationChange = output<DocxCollaborationState>();
+	@Output() readonly fieldSelect = output<FieldSelection>();
+	@Output() readonly selectionChange = output<DocxSelectionRange | null>();
+	/** A document is shown and ready: loaded, opened from a cloud place or assigned as a model. */
+	@Output() readonly documentLoad = output<DocxDocumentLoadDetail>();
+	/** The zoom changed, in percent. */
+	@Output() readonly zoomChange = output<number>();
+	/** The editing mode or the document view changed. */
+	@Output() readonly modeChange = output<DocxModeChangeDetail>();
+	/** Once, with the handle, right after the editor is mounted. */
+	@Output() readonly ready = output<EditorHandle>();
+	/** The shared name of `documentError`. */
+	@Output() readonly error = output<Error>();
+
+	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+	private readonly controller = createBindingController<
+		EditorOptions,
+		EditorHandle,
+		EditorBinding,
+		DocxEditorElement,
+		WordEditorState
+	>({ handle: EDITOR_CONTRACT.handle, mount: mountEditorBinding, contract: EDITOR_CONTRACT });
+	/** The imperative handle (`load`, `save`, `undo`, `setZoom`, ...); reach it with `viewChild`. */
+	readonly handle: EditorHandle = this.controller.handle;
+	private readonly current = signal<WordEditorState | null>(null);
+	/** The editor's state: `null` before the view is initialised and after destroy. */
+	readonly state = this.current.asReadonly();
+	private readonly stopState = followStore(this.controller.state, (value) =>
+		this.current.set(value),
+	);
+
+	constructor() {
+		// Reads every input, so any input change forwards the options; ignored until mounted.
+		effect(() => this.controller.update(this.options()));
+	}
+	private options(): EditorOptions {
+		// The shared `onLoad` would emit an output named `load`, the handle's `load(bytes)` on the
+		// decorator component: both components carry it as `documentLoad`.
+		return angularSignalOptions<EditorOptions>(EDITOR_CONTRACT, this, [], { onLoad: undefined });
+	}
+	ngAfterViewInit() {
+		this.controller.mount(
+			this.host.nativeElement,
+			untracked(() => this.options()),
+		);
+	}
+	ngOnDestroy() {
+		this.controller.destroy();
+		this.stopState();
+		this.current.set(null);
+	}
+}
