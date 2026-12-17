@@ -137,7 +137,7 @@ const teams = ref<TeamsHandle>();
 
 `useTeamsState(teams)` is a shallow ref with the state of the workspace on screen; it keeps
 following it when the element starts a new client, and stops with the scope. It also takes a
-client.
+client. It reads the binding's shared state store (the one on the handle), so it is `null` before mount and after unmount.
 
 ## Building blocks
 

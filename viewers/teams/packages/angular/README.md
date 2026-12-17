@@ -20,7 +20,7 @@ encryption: your server can read chat and files.
 npm install openteams-angular-viewer
 ```
 
-Peer dependency: `@angular/core` `>=17`. [`ooxml-core`](https://www.npmjs.com/package/ooxml-core)
+Peer dependency: `@angular/core` `>=17.3`. [`ooxml-core`](https://www.npmjs.com/package/ooxml-core)
 (the workspace logic), [`ooxml-ui`](https://www.npmjs.com/package/ooxml-ui) (the `<teams-app>`
 element) and `lit` come with it. Use one OpenTeams binding per page: they register the same custom
 elements.
@@ -138,13 +138,18 @@ listed under [the raw client](https://christophervr.github.io/ooxml/teams/api#th
 
 ## Handle and state signal
 
-The component is a `TeamsHandle` (reach it with `@ViewChild(TeamsWorkspaceComponent)`):
-`element`, `client`, `getState()`, `subscribe(listener)`, `connect()`, `disconnect()`, `selectChannel(id)`, `send({ text })`, `startCall(channelId?)`, `leaveCall()`, `previewContent(detail)` and `focus()`. Its `state` is an Angular signal with the workspace on screen; it keeps
-following it when the element starts a new client.
+Inputs and outputs are Angular signal inputs and outputs (`input()`, `output()`): templates bind
+them as before (`[workspaceId]`, `(openFile)`), but code cannot assign an input as a property.
+
+The component is a `TeamsHandle` (reach it with `viewChild(TeamsWorkspaceComponent)`; its `handle`
+property is the same members as one object):
+`element`, `client`, `getState()`, `subscribe(listener)`, `connect()`, `disconnect()`, `selectChannel(id)`, `send({ text })`, `startCall(channelId?)`, `leaveCall()`, `previewContent(detail)` and `focus()`. Its `state` is an Angular signal with the workspace on screen, mirrored
+from the binding's shared state store; it keeps following it when the element starts a new client
+and is `null` before mount and after destroy.
 
 ```ts
-@ViewChild(TeamsWorkspaceComponent) teams!: TeamsWorkspaceComponent;
-// template: {{ teams?.state()?.channels?.length }}, (click)="teams.startCall()"
+readonly teams = viewChild.required(TeamsWorkspaceComponent);
+// template: {{ teams().state()?.channels?.length }}, (click)="teams().startCall()"
 ```
 
 `TeamsService.follow(component)` makes a service's `state` and `client` signals follow a mounted
@@ -157,7 +162,7 @@ over a mounted `<teams-workspace>` or a raw client:
 
 ```ts
 readonly blocks = createTeamsBuildingBlocks();
-ngAfterViewInit() { this.blocks.setSource(this.teams); }
+ngAfterViewInit() { this.blocks.setSource(this.teams()); }
 ngOnDestroy() { this.blocks.destroy(); }
 // template: <div teamsBlock="channels" [teamsBlocks]="blocks"></div>
 ```
@@ -229,7 +234,7 @@ See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#tea
 
 The last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least
 ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)).
-Cameras and microphones need `localhost` or HTTPS. Angular 17 or later; Node.js 22.3 or newer for
+Cameras and microphones need `localhost` or HTTPS. Angular 17.3 or later; Node.js 22.3 or newer for
 builds and tests.
 
 ## Documentation and demos

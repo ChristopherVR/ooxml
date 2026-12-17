@@ -57,27 +57,47 @@ Callbacks take the Svelte spelling or the shared one: `onready` or `onReady`, `o
 <Teams bind:handle workspaceId="acme" userName="Ada" />
 ```
 
-`bind:this` works too: the component exports `getHandle()`, `getClient()`, `getElement()`,
-`getState()`, `subscribe()`, `connect()`, `disconnect()`, `selectChannel()`, `send()`,
+`bind:this` works too: the component exports `getHandle()`, `getStateStore()`, `getClient()`,
+`getElement()`, `getState()`, `subscribe()`, `connect()`, `disconnect()`, `selectChannel()`, `send()`,
 `startCall()`, `leaveCall()`, `previewContent()` and `focus()`.
 
 ## State that follows the UI
 
+`bind:state` gives the state of the workspace on screen as a plain value that runes track: it
+follows every client the element starts and is `null` before mount, while no client runs and after
+unmount.
+
 ```svelte
 <script lang="ts">
+	import Teams from 'openteams-svelte-viewer';
+	import type { TeamsState } from 'openteams-svelte-viewer/runtime';
+
+	let state: TeamsState | null = $state(null);
+	const unread = $derived(state?.channels.reduce((n, c) => n + c.unread, 0) ?? 0);
+</script>
+
+<p>{unread} unread</p>
+<Teams bind:state workspaceId="acme" userName="Ada" />
+```
+
+Outside the component, `teamsState(source)` is a Svelte store over a handle (its shared state
+store), a client or any state source. Use `$store` in markup, or `fromStore` with runes:
+
+```svelte
+<script lang="ts">
+	import { fromStore } from 'svelte/store';
 	import { teamsState } from 'openteams-svelte-viewer/runtime';
 
 	let handle = $state();
-	const state = $derived(handle ? teamsState(handle) : null);
+	const state = $derived(handle ? fromStore(teamsState(handle)) : null);
 </script>
 
-{#each $state?.channels ?? [] as channel}
+{#each state?.current?.channels ?? [] as channel}
 	<span>{channel.name} ({channel.unread})</span>
 {/each}
 ```
 
-`teamsState(source)` is a readable store over a handle, a client or any state source; with a
-handle it follows every client the element starts.
+With `bind:this`, `getStateStore()` returns the same store for that component.
 
 ## Your own UI: the raw store
 

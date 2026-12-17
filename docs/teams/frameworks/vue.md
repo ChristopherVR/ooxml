@@ -92,8 +92,9 @@ const state = useTeamsState(teams); // ShallowRef<TeamsState | null>
 const unread = computed(() => state.value?.channels.reduce((n, c) => n + c.unread, 0) ?? 0);
 ```
 
-`useTeamsState` takes the template ref, a client or any state source (a value, ref or getter). It
-follows every client the element starts and stops with the scope.
+`useTeamsState` takes the template ref, a client or any state source (a value, ref or getter). With
+the template ref it reads the shared state store the handle carries: it follows every client the
+element starts, is `null` before mount and after unmount, and stops with the scope.
 
 ## Your own UI: the raw composable
 

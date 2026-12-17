@@ -1,6 +1,6 @@
 # Angular
 
-`openteams-angular-viewer` (peer: `@angular/core` 17 or later) gives you a standalone
+`openteams-angular-viewer` (peer: `@angular/core` 17.3 or later) gives you a standalone
 `<teams-workspace>` component that is also the imperative handle and carries a `state` signal, an
 injectable `TeamsService`, and the `teamsBlock` directive for the
 [building blocks](/building-blocks).
@@ -45,9 +45,13 @@ export class WorkspaceComponent {
 }
 ```
 
+The inputs and outputs are Angular signal inputs and outputs (`input()`, `output()`), so templates
+bind them as usual (`[workspaceId]`, `(openFile)`), but code cannot assign an input as a property:
+pass values through the template (or `setInput` on a `ComponentRef`).
+
 Inputs: `workspaceId`, `userName`, `userId`, `locale`, `config`, `uploadFile`, `openers`, `embeds`
-([table](/bindings#props)) and `className` (classes of the inner `<teams-app>`; a plain `class`
-attribute styles the `<teams-workspace>` host).
+([table](/bindings#props)) and `className` (classes of the `<teams-app>` element, which sits in a
+`display: contents` `<div>`; a plain `class` attribute styles the `<teams-workspace>` host).
 
 | Output         | Emits                   | When                                                                        |
 | -------------- | ----------------------- | --------------------------------------------------------------------------- |
@@ -66,20 +70,21 @@ call `onOpenFile(detail, event)`.
 
 ## The handle and the state signal
 
-The component is a `TeamsHandle`; reach it with `@ViewChild`:
+The component is a `TeamsHandle`; reach it with `viewChild` (or `@ViewChild`). Its `handle`
+property holds the same members as one plain object, handy to pass on:
 
 ```ts
 @Component({
 	standalone: true,
 	imports: [TeamsWorkspaceComponent],
 	template: `
-		<button (click)="teams.startCall()">Call</button>
-		<span>{{ teams?.state()?.channels?.length }} channels</span>
+		<button (click)="teams().startCall()">Call</button>
+		<span>{{ teams().state()?.channels?.length }} channels</span>
 		<teams-workspace workspaceId="acme" userName="Ada" />
 	`,
 })
 export class Shell {
-	@ViewChild(TeamsWorkspaceComponent) teams!: TeamsWorkspaceComponent;
+	readonly teams = viewChild.required(TeamsWorkspaceComponent);
 }
 ```
 
@@ -88,8 +93,9 @@ Members: `element`, `client`, `getState()`, `subscribe(listener)`, `connect()`, 
 `previewContent(detail)` and `focus()`. Before `ngAfterViewInit`, `client` is `null` and the calls
 that need the element throw `Teams is not mounted`.
 
-`state` is an Angular signal with the workspace on screen: it follows every client the element
-starts and is `null` while none runs.
+`state` is an Angular signal with the workspace on screen, mirrored from the binding's shared
+state store: it follows every client the element starts and is `null` before mount, while no
+client runs and after destroy. Use it in `computed()` and `effect()` like any signal.
 
 ## The service
 

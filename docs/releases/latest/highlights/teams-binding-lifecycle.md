@@ -7,10 +7,13 @@ date: 2026-12-18
 Every OpenTeams binding now exposes the same imperative handle on its ref, template ref, Angular
 component, Svelte `bind:handle` or `mountTeams` result: read the live client and state, open a
 channel, post a message, start or leave a call, go offline and reconnect, or move the keyboard to
-the message box. State hooks such as React `useTeamsState(ref)`, Vue `useTeamsState`, Solid
-`createTeamsState`, Svelte `teamsState` and the Angular component's `state` signal follow the
-workspace on screen, even after it reconnects to another server or someone signs in again. New
-events report client changes, the connection status, errors and sign-in sessions.
+the message box. Every binding also carries one shared state store for the workspace on screen,
+which keeps following it after it reconnects to another server or someone signs in again: React
+and Vue read it with `useTeamsState(ref)`, Solid with `createTeamsState`, Svelte with
+`<Teams bind:state />` (a value runes track), Angular with the component's `state` signal and
+vanilla JavaScript with `mountTeams(...).state`. New events report client changes, the connection
+status, errors and sign-in sessions, with `onReady` and `onError` under the same names as the
+other OOXML bindings. The Angular component now uses signal inputs and outputs.
 
 The standalone pieces of the workspace (channel list, messages, composer, pre-join, call controls
 and call stage) can now be placed in your own layout as building blocks, over a mounted workspace

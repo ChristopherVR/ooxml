@@ -39,13 +39,15 @@ listed on [How the bindings work](/bindings): `onReady`, `onOpenFile(detail, eve
 
 ## The handle
 
-What `mountTeams` returns is the `TeamsHandle` plus `update` and `destroy`:
+What `mountTeams` returns is the `TeamsHandle` plus `state`, `update` and `destroy`:
 
 ```ts
 teams.element; // <teams-app>
 teams.client; // the live core client, or null
 teams.getState(); // the state on screen
 const stop = teams.subscribe(() => render(teams.getState())); // follows client restarts
+// The shared state store every framework hook reads; null after destroy():
+const off = teams.state.subscribe(() => render(teams.state.getSnapshot()));
 teams.selectChannel(channelId);
 await teams.send({ text: 'On my way' });
 teams.startCall();
@@ -95,7 +97,7 @@ blocks.mount('composer', document.querySelector<HTMLElement>('#composer')!);
 
 ## Cleanup
 
-`destroy()` stops listening and removes the element, which destroys its client, closes the
+`destroy()` stops listening, disposes `state` and removes the element, which destroys its client, closes the
 connections and leaves any call. A raw client needs `destroy()` of its own; building blocks need
 `blocks.destroy()`.
 

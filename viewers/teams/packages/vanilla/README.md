@@ -83,9 +83,11 @@ as properties:
 
 The returned object is the `TeamsHandle` (`element`, `client`, `getState()`, `subscribe(listener)`, `connect()`, `disconnect()`, `selectChannel(id)`, `send({ text })`, `startCall(channelId?)`, `leaveCall()`, `previewContent(detail)` and `focus()`) plus:
 
+- `state`: the shared state store (`subscribe(listener)`, `getSnapshot()`) every framework's
+  state hook reads: the workspace on screen, `null` while no client runs and after `destroy()`.
 - `update(options)`: takes the full options again (handlers included); only changed values are
   applied.
-- `destroy()`: stops listening and removes the element, which destroys its client, closes the
+- `destroy()`: stops listening, disposes `state` and removes the element, which destroys its client, closes the
   connections and leaves any call.
 
 `subscribe(listener)` and `getState()` follow the workspace on screen across every client the

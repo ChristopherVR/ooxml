@@ -128,9 +128,22 @@ component exports the same as functions (`getHandle()`, `getClient()`, `getEleme
 
 ## State that follows the UI
 
-`teamsState(handle)` (from `openteams-svelte-viewer/runtime`) is a readable store with the state
-of the workspace on screen; it keeps following it when the element starts a new client. It also
-takes a client.
+`<Teams bind:state />` gives the state of the workspace on screen as a plain value runes track; it
+keeps following it when the element starts a new client and is `null` before mount and after
+unmount.
+
+```svelte
+<script lang="ts">
+	let state = $state(null);
+	const unread = $derived(state?.channels.reduce((n, c) => n + c.unread, 0) ?? 0);
+</script>
+
+<Teams bind:state workspaceId="acme" userName="Ada" />
+```
+
+Elsewhere, `teamsState(handle)` (from `openteams-svelte-viewer/runtime`) is a Svelte store over the
+same shared state store (`$store` in markup, `fromStore(teamsState(handle)).current` with runes);
+it also takes a client. With `bind:this`, `getStateStore()` returns the store.
 
 ## Building blocks
 

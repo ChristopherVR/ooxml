@@ -44,6 +44,8 @@ on every render. Changing `workspaceId`, `userName`, `userId` or `config` starts
 | `teams-session-ended` | `onSessionEnded` | `{ userId }`                               | The server ended the session (expired or revoked); the sign-in screen is back.            |
 
 Handlers are read when the event fires, so the latest one always runs without re-binding.
+`onReady` and `onError` are also the contract's standard lifecycle callbacks (the same names every
+OOXML binding uses); each is delivered once per event.
 
 ## The handle
 
@@ -67,36 +69,52 @@ mounted at call time, so one handle serves the whole life of the component.
 
 The error thrown before mount is `Teams is not mounted`. How you get the handle:
 
-| Framework | Handle                                                                                        |
-| --------- | --------------------------------------------------------------------------------------------- |
-| React     | `ref` on `<Teams>` (`useRef<TeamsHandle>(null)`)                                              |
-| Vue       | the template ref of `<Teams>`                                                                 |
-| Angular   | the component itself (`@ViewChild(TeamsWorkspaceComponent)`)                                  |
-| Svelte    | `bind:handle`, or `bind:this` and its exported functions (`getClient()`, `getElement()`, ...) |
-| Solid     | the `ref` callback prop: `<Teams ref={setTeams} />`                                           |
-| Vanilla   | what `mountTeams` returns                                                                     |
+| Framework | Handle                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| React     | `ref` on `<Teams>` (`useRef<TeamsHandle>(null)`)                                                 |
+| Vue       | the template ref of `<Teams>`                                                                    |
+| Angular   | the component itself (`viewChild(TeamsWorkspaceComponent)`), or its `handle` property            |
+| Svelte    | `bind:handle`, or `bind:this` and its exported functions (`getClient()`, `getStateStore()`, ...) |
+| Solid     | the `ref` callback prop: `<Teams ref={setTeams} />`                                              |
+| Vanilla   | what `mountTeams` returns (plus `state`, `update` and `destroy`)                                 |
 
 ## State: client, handle or element
 
+The contract declares the element's state (`TEAMS_STATE`): the snapshot `<teams-app>` shows,
+which follows every client the element starts. Every binding builds one shared **state store**
+from it (`subscribe(listener)` and `getSnapshot()`, from the `ooxml-ui/bindings` kit) and puts it
+on its handle, so a state hook given only a ref or a handle finds it. The snapshot is `null` before
+mount, while no client runs and after unmount, and it keeps working after the user changes server
+or signs in again.
+
 A **state source** is anything with `getState()` and `subscribe(listener)`. Three things are one:
 
+- the handle of a mounted binding (read through its shared store);
 - a core `TeamsClient` from `createTeams` (the raw hooks create one; you own it, there is no bundled
   UI);
-- the handle of a mounted binding (it follows the UI on screen, across every client the element
-  starts, so state hooks keep working after the user changes server or signs in again);
 - the `<teams-app>` element itself, through `teamsStateSource(element)`.
 
-Each binding's state hook accepts any of them: React `useTeamsState(ref)`, Vue
-`useTeamsState(templateRef)`, Solid `createTeamsState(handle)`, Svelte `teamsState(handle)` and the
-Angular component's `state` signal (or `TeamsService.follow(component)`). Use the handle when you
-want to read the workspace that is on screen; use the raw client only for a UI of your own.
+`teamsStateStore(source)` (in `ooxml-ui/teams`) returns the shared store of a handle, or wraps a
+client or other source in the same store shape. Each binding's state hook reads it:
+
+| Framework | State of the workspace on screen                                                              |
+| --------- | --------------------------------------------------------------------------------------------- |
+| React     | `useTeamsState(ref)` (`useSyncExternalStore`)                                                 |
+| Vue       | `useTeamsState(templateRef)` (a shallow ref)                                                  |
+| Solid     | `createTeamsState(handle)` (a signal)                                                         |
+| Svelte    | `<Teams bind:state />` (a rune-friendly snapshot), or `fromStore(teamsState(handle)).current` |
+| Angular   | the component's `state` signal, or `TeamsService.follow(component)`                           |
+| Vanilla   | `mountTeams(...).state` (`subscribe`, `getSnapshot`)                                          |
+
+Every hook also takes a raw client. Use the handle when you want to read the workspace that is on
+screen; use the raw client only for a UI of your own.
 
 ## The host element
 
 The host class always goes on `<teams-app>` itself, in every binding: React `className`, Vue's
 fallthrough `class` (mirrored onto the element), Svelte and Solid `class` or `className`, Angular
-`className` and vanilla `mountTeams({ className })`. React, Vue, Svelte and Solid mount the element
-inside a host `<div style="display: contents">`, which generates no box, so the element lays out
+`className` and vanilla `mountTeams({ className })`. React, Vue, Svelte, Solid and Angular mount
+the element inside a host `<div style="display: contents">`, which generates no box, so the element lays out
 exactly as if it were placed directly. In Angular a plain `class` attribute styles the
 `<teams-workspace>` host. `<teams-app>` is `display: block; height: 100%`, so give its container a
 height.
@@ -115,8 +133,8 @@ height.
 | `onSignedOut`    | `onSignedOut`         | `@signed-out`    | `onsignedout` or `onSignedOut`       | `(signedOut)`                     |
 | `onSessionEnded` | `onSessionEnded`      | `@session-ended` | `onsessionended` or `onSessionEnded` | `(sessionEnded)`                  |
 
-Vue's `@open-file` receives `(detail, event)`. Angular outputs carry one value, so `(openFile)`
-emits `{ detail, event }`.
+Vue's `@open-file` receives `(detail, event)`. Angular uses signal inputs and outputs (`input()`,
+`output()`); outputs carry one value, so `(openFile)` emits `{ detail, event }`.
 
 ## Lifecycle and cleanup
 
@@ -125,8 +143,8 @@ emits `{ detail, event }`.
 - **Updates:** changed props are written to the element; a new workspace, user or server replaces
   the client (the old one is destroyed, its offline snapshot kept in localStorage).
 - **Unmount:** the binding stops listening and removes the element, which destroys its client,
-  closes the sync and signaling connections and leaves any call. State hooks that follow the
-  handle stop with the component; a client you created with a raw hook is destroyed with its scope
+  closes the sync and signaling connections and leaves any call. The shared state store reads
+  `null` from then on and state hooks that follow the handle stop with the component; a client you created with a raw hook is destroyed with its scope
   (React effect, Vue scope, Solid owner, Svelte store's last subscriber, Angular `ngOnDestroy`).
 - Call `disconnect()` to go offline without unmounting, and `connect()` to come back.
 

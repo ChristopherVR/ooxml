@@ -130,7 +130,7 @@ Earlier versions put the `<teams-app>` element on the `ref`; it is `teams.curren
 ## State that follows the UI
 
 `useTeamsState(ref)` re-renders with the state of the workspace on screen and keeps following it
-when the element starts a new client (another server, a sign-in):
+when the element starts a new client (another server, a sign-in). It reads the binding's shared state store (the one on the handle), so it is `null` before mount and after unmount.
 
 ```tsx
 const state = useTeamsState(teams);

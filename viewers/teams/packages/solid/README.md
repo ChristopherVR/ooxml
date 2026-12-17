@@ -137,7 +137,7 @@ const [teams, setTeams] = createSignal<TeamsHandle>();
 ## State that follows the UI
 
 `createTeamsState(teams)` is a signal with the state of the workspace on screen; it keeps following
-it when the element starts a new client. It also takes a client accessor.
+it when the element starts a new client. It also takes a client accessor. It reads the binding's shared state store (the one on the handle), so it is `null` before mount and after unmount.
 
 ## Building blocks
 

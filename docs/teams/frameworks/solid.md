@@ -71,8 +71,9 @@ const state = createTeamsState(teams); // Accessor<TeamsState | null>
 // state()?.channels
 ```
 
-`createTeamsState(source)` takes an accessor of a handle, a client or any state source; it follows
-every client the element starts and re-subscribes when the accessor changes.
+`createTeamsState(source)` takes an accessor of a handle, a client or any state source. A handle is
+read through the shared state store it carries: it follows every client the element starts and is
+`null` before mount and after unmount. It re-subscribes when the accessor changes.
 
 ## Your own UI: the raw primitive
 

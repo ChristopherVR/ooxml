@@ -100,7 +100,8 @@ now, and `client` and `previewContent` are on the handle as before.
 ## State that follows the UI
 
 `useTeamsState(ref)` re-renders with the state of the workspace on screen, including after the
-element starts a new client (another server, a sign-in):
+element starts a new client (another server, a sign-in). It reads the shared state store the
+handle carries (`useSyncExternalStore`), so it is `null` before mount and after unmount:
 
 ```tsx
 const teams = useRef<TeamsHandle>(null);
