@@ -1011,7 +1011,7 @@ async function runTransaction(
 		} else if (isVisioPictureEdit(command)) {
 			const edit =
 				command.type === 'compress-picture' || command.type === 'auto-balance-picture'
-					? await editPictureRaster(pkg, parts, pages, roots, command, check)
+					? await editPictureRaster(pkg, parts, pages, roots, command, dirty, limits, check)
 					: command;
 			if (typeof edit === 'string') changedMedia.add(edit);
 			else
@@ -1115,7 +1115,7 @@ async function runTransaction(
 		if (!pagePaths.has(path)) continue;
 		const used = stampCffMasters(root, cffMasters);
 		const related = used.size
-			? await relateCffMasters(pkg, parts, path, used, cffMasters)
+			? await relateCffMasters(pkg, parts, path, used, cffMasters, dirty)
 			: undefined;
 		if (related) dirty.set(related.part, related.rels);
 	}
@@ -1164,7 +1164,7 @@ async function runTransaction(
 				check,
 			);
 			for (const path of dirty.keys())
-				if (!path.endsWith('.rels'))
+				if (!path.endsWith('.rels') && path !== '[Content_Types].xml')
 					await visioXml(verified.pkg, path, sheetRoots.get(path) ?? 'PageContents');
 		}
 		check();

@@ -4,8 +4,8 @@ import { encodePng } from '../drawingml/raster-encode';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../drawingml/raster-image';
 import { encodeJpeg, resampleRaster } from '../drawingml/raster-resample';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
-import { relationshipSource } from '../opc/relationships';
-import { forEachDescendantNS, relAttr } from '../xml/index';
+import { relationshipsPartFor, relationshipSource, resolvePartPath } from '../opc/relationships';
+import { NS, elements, forEachDescendantNS, relAttr } from '../xml/index';
 import { editableCell } from './edit-geometry-admission';
 import { cells, numeric } from './edit-geometry-cells';
 import {
@@ -15,7 +15,8 @@ import {
 	type VisioPictureCompressEdit,
 } from './edit-picture-adjust';
 import { visioRecalculationContext } from './edit-recalculate-context';
-import { fail } from './package-common';
+import { fail, type VisioPackageLimits } from './package-common';
+import { cloneRoot, stagePicturePart } from './edit-picture';
 import type { VisioPackage } from './package';
 import { visioPageGeometryScale } from './page-scale';
 import { children, readSheet } from './sheet';
@@ -37,33 +38,68 @@ async function decode(bytes: Uint8Array) {
 }
 
 /** Replacing a media part affects every use, including a second shape with the same r:id. */
-async function assertExclusive(
+async function isShared(
 	pkg: VisioPackage,
 	root: Element,
 	id: string,
 	media: string,
 	check: () => void,
-): Promise<void> {
-	const shared = () => fail('SHARED_PICTURE', 'Compression requires a picture used only once.');
+): Promise<boolean> {
 	let uses = 0;
 	forEachDescendantNS(
 		root,
 		() => true,
 		(node) => {
 			check();
-			for (const attr of ['id', 'embed', 'link'])
-				if (relAttr(node, attr) === id && ++uses > 1) shared();
+			for (const attr of ['id', 'embed', 'link']) if (relAttr(node, attr) === id) uses++;
 		},
 	);
+	if (uses !== 1) return true;
+	if (!pkg.has(media)) return false; // A staged part has no pre-existing references.
 	let links = 0;
 	for (const path of pkg.paths()) {
 		const source = relationshipSource(path);
 		if (source === undefined) continue;
 		check();
 		for (const rel of (await pkg.relationships(source)).values())
-			if (rel.mode === 'Internal' && rel.target === media && ++links > 1) shared();
+			if (rel.mode === 'Internal' && rel.target === media && ++links > 1) return true;
 	}
-	if (links !== 1 || uses !== 1) shared();
+	return links !== 1;
+}
+
+/** Create a private picture without changing the relationships of other shapes or pages. */
+async function rebindCompressedPicture(
+	pkg: VisioPackage,
+	parts: Map<string, Uint8Array>,
+	dirty: Map<string, Element>,
+	page: string,
+	root: Element,
+	ref: Element,
+	bytes: Uint8Array,
+	jpeg: boolean,
+	limits: VisioPackageLimits,
+	check: () => void,
+): Promise<string> {
+	if (parts.size >= limits.maxEntries)
+		fail('LIMIT_ENTRIES', 'Compression exceeds the package entry limit.');
+	const typesPath = '[Content_Types].xml';
+	const relsPath = relationshipsPartFor(page);
+	const types = dirty.get(typesPath) ?? cloneRoot(await pkg.readXml(typesPath, 'Types'));
+	const rels = dirty.get(relsPath) ?? cloneRoot(await pkg.readXml(relsPath, 'Relationships'));
+	const { media, relId } = stagePicturePart(
+		parts,
+		page,
+		rels,
+		types,
+		jpeg ? 'image/jpeg' : 'image/png',
+		check,
+	);
+	ref.setAttributeNS(NS.r, 'r:id', relId);
+	dirty.set(page, root);
+	dirty.set(relsPath, rels);
+	dirty.set(typesPath, types);
+	parts.set(media, bytes);
+	return media;
 }
 
 function imageFrame(shape: Element) {
@@ -135,6 +171,8 @@ export async function editPictureRaster(
 	pages: ReadonlyMap<string, string>,
 	roots: ReadonlyMap<string, Element>,
 	edit: VisioPictureBalanceEdit | VisioPictureCompressEdit,
+	dirty: Map<string, Element>,
+	limits: VisioPackageLimits,
 	check: () => void,
 ): Promise<string | VisioPictureAdjustEdit> {
 	const page = pages.get(edit.pageId);
@@ -143,16 +181,24 @@ export async function editPictureRaster(
 	const shape = pictureShape(root, edit.shapeId);
 	const data = children(shape, 'ForeignData');
 	const refs = children(data[0], 'Rel');
-	const id = relAttr(refs[0], 'id');
-	if (data.length !== 1 || refs.length !== 1 || !id) fail('INVALID_PICTURE', UNSUPPORTED);
+	const ref = refs[0];
+	const id = relAttr(ref, 'id');
+	if (data.length !== 1 || refs.length !== 1 || !ref || !id) fail('INVALID_PICTURE', UNSUPPORTED);
 	const link = (await pkg.relationships(page)).get(id);
-	if (!link || link.mode !== 'Internal' || link.type !== RELATIONSHIP_TYPES.image)
-		fail('INVALID_PICTURE', UNSUPPORTED);
-	const bytes = parts.get(link.target);
-	if (!bytes || bytes.length > RASTER_IMAGE_LIMITS.maxImageBytes)
+	const rels = dirty.get(relationshipsPartFor(page));
+	const staged =
+		!link && rels ? elements(rels).find((rel) => rel.getAttribute('Id') === id) : undefined;
+	const stagedTarget = staged?.getAttribute('Target');
+	const media =
+		link?.mode === 'Internal' && link.type === RELATIONSHIP_TYPES.image
+			? link.target
+			: stagedTarget && staged?.getAttribute('Type') === RELATIONSHIP_TYPES.image
+				? resolvePartPath(page, stagedTarget)
+				: undefined;
+	const bytes = media ? parts.get(media) : undefined;
+	if (!media || !bytes || bytes.length > RASTER_IMAGE_LIMITS.maxImageBytes)
 		fail('INVALID_PICTURE', UNSUPPORTED);
 	const frame = imageFrame(shape);
-	if (edit.type === 'compress-picture') await assertExclusive(pkg, root, id, link.target, check);
 	check();
 	const { raster, jpeg } = await decode(bytes);
 	check();
@@ -180,6 +226,19 @@ export async function editPictureRaster(
 	check();
 	if (replacement.byteLength >= bytes.byteLength)
 		fail('PICTURE_NOT_SMALLER', 'The picture is already compressed at this resolution.');
-	parts.set(link.target, replacement);
-	return link.target;
+	if (await isShared(pkg, root, id, media, check))
+		return rebindCompressedPicture(
+			pkg,
+			parts,
+			dirty,
+			page,
+			root,
+			ref,
+			replacement,
+			jpeg,
+			limits,
+			check,
+		);
+	parts.set(media, replacement);
+	return media;
 }

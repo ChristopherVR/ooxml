@@ -106,18 +106,84 @@ it('balances only the visible opaque pixels and saves editable adjustments witho
 	expect((await shape(reset.bytes)).image!.contrast).toBeUndefined();
 });
 
-it('protects a shared image while allowing each shape to have its own adjustments', async () => {
-	const zip = await JSZip.loadAsync(await insert(png()));
+async function sharedPicture(image: Uint8Array, separateIds: boolean) {
+	const zip = await JSZip.loadAsync(await insert(image));
 	const path = 'visio/pages/page1.xml';
 	const xml = await zip.file(path)!.async('string');
-	const original = xml.match(/<Shape ID="1"[\s\S]*?<\/Shape>/)![0];
-	zip.file(path, xml.replace(original, original + original.replace('ID="1"', 'ID="2"')));
-	const bytes = await zip.generateAsync({ type: 'uint8array' });
-	await expect(editVsdx(bytes, [compress])).rejects.toMatchObject({ code: 'SHARED_PICTURE' });
-	const result = await editVsdx(bytes, [balance]);
-	const [first, second] = (await parseVsdx(result.bytes)).pages[0]!.shapes;
-	expect(first?.image?.contrast).toBe(1);
-	expect(second?.image?.contrast).toBeUndefined();
+	const shape = xml.match(/<Shape ID="1"[\s\S]*?<\/Shape>/)![0];
+	const id = shape.match(/r:id="([^"]+)"/)![1]!;
+	let second = shape.replace('ID="1"', 'ID="2"');
+	if (separateIds) {
+		const relsPath = 'visio/pages/_rels/page1.xml.rels';
+		const rels = await zip.file(relsPath)!.async('string');
+		const link = rels.match(/<Relationship [^>]*Target="..\/media\/image1.png"[^>]*\/>/)![0];
+		zip.file(
+			relsPath,
+			rels.replace(
+				'</Relationships>',
+				link.replace(`Id="${id}"`, 'Id="rIdShared"') + '</Relationships>',
+			),
+		);
+		second = second.replace(`r:id="${id}"`, 'r:id="rIdShared"');
+	}
+	zip.file(path, xml.replace(shape, shape + second));
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+it.each([false, true])(
+	'compresses only one use of shared media (separate IDs: %s)',
+	async (separateIds) => {
+		const image = png();
+		const result = await editVsdx(await sharedPicture(image, separateIds), [compress, balance]);
+		const saved = await JSZip.loadAsync(result.bytes);
+		expect(await saved.file('visio/media/image1.png')!.async('uint8array')).toEqual(image);
+		expect([...result.changedParts].sort()).toEqual([
+			'[Content_Types].xml',
+			'visio/media/image2.png',
+			'visio/pages/_rels/page1.xml.rels',
+			'visio/pages/page1.xml',
+		]);
+		const [first, second] = (await parseVsdx(result.bytes)).pages[0]!.shapes;
+		expect(first?.image).toMatchObject({ contrast: 1, pixelWidth: 192, pixelHeight: 96 });
+		expect(second?.image).toMatchObject({ pixelWidth: 384, pixelHeight: 192 });
+		expect(second?.image?.bytes).toEqual(image);
+		expect(second?.image?.contrast).toBeUndefined();
+		expect(first!.image!.bytes.length).toBeLessThan(image.length);
+	},
+);
+
+it('preserves new picture and swimlane relationships in a single transaction', async () => {
+	const image = png();
+	const result = await editVsdx(await sharedPicture(image, false), [
+		compress,
+		{
+			type: 'create-swimlanes',
+			pageId: '0',
+			frameId: '50',
+			laneIds: ['51', '52'],
+			headings: ['A', 'B'],
+			box: { x: 5, y: 5, width: 7, height: 4 },
+			direction: 'horizontal',
+			title: 'Flow',
+			listId: '54',
+			phaseListId: '55',
+		},
+	]);
+	const shapes = (await parseVsdx(result.bytes)).pages[0]!.shapes;
+	expect(shapes.find((shape) => shape.id === '1')?.image?.pixelWidth).toBe(192);
+	expect(shapes.find((shape) => shape.id === '2')?.image?.bytes).toEqual(image);
+	expect(shapes.find((shape) => shape.id === '50')?.structure).toMatchObject({
+		type: 'container',
+		swimlane: { role: 'frame' },
+	});
+});
+
+it('does not create a private copy if the shared image would not get smaller', async () => {
+	const image = encodePng(1, 1, Uint8Array.of(1, 2, 3));
+	const bytes = await sharedPicture(image, false);
+	const snapshot = bytes.slice();
+	await expect(editVsdx(bytes, [compress])).rejects.toMatchObject({ code: 'PICTURE_NOT_SMALLER' });
+	expect(bytes).toEqual(snapshot);
 });
 
 it('refuses invalid resolution, larger output and empty histograms', async () => {

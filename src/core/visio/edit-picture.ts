@@ -97,6 +97,58 @@ export function foreignFrameShape(
 	shape.appendChild(foreign);
 }
 
+/** Allocate a private embedded media part and its package metadata. */
+export function stagePicturePart(
+	parts: ReadonlyMap<string, Uint8Array>,
+	path: string,
+	rels: Element,
+	types: Element,
+	mimeType: VisioPictureMime,
+	check: () => void,
+) {
+	const extension = FORMATS[mimeType].extension;
+	const taken = new Set([...parts.keys()].map((name) => decodePath(name).toLowerCase()));
+	const ids = new Set<string>();
+	for (const node of Array.from(types.getElementsByTagNameNS(types.namespaceURI, 'Override'))) {
+		const name = node.getAttribute('PartName');
+		if (name?.startsWith('/')) taken.add(decodePath(name.slice(1)).toLowerCase());
+	}
+	for (const node of Array.from(rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship')))
+		ids.add(node.getAttribute('Id') ?? '');
+	let index = 1;
+	let target = '';
+	let media = '';
+	do {
+		check();
+		target = `../media/image${index++}.${extension}`;
+		media = resolvePartPath(path, target);
+	} while ([...taken].some((name) => name.startsWith(media.toLowerCase().replace(/[^.]+$/, ''))));
+	index = 1;
+	while (ids.has(`rId${index}`)) index++;
+	const relId = `rId${index}`;
+	const relationship = rels.ownerDocument!.createElementNS(rels.namespaceURI, 'Relationship');
+	relationship.setAttribute('Id', relId);
+	relationship.setAttribute('Type', RELATIONSHIP_TYPES.image);
+	relationship.setAttribute('Target', target);
+	rels.appendChild(relationship);
+	const defaults = Array.from(types.getElementsByTagNameNS(types.namespaceURI, 'Default'));
+	const declared = defaults.find(
+		(node) => node.getAttribute('Extension')?.toLowerCase() === extension,
+	);
+	if (!declared || declared.getAttribute('ContentType') !== mimeType) {
+		const entry = types.ownerDocument!.createElementNS(
+			types.namespaceURI,
+			declared ? 'Override' : 'Default',
+		);
+		if (declared) entry.setAttribute('PartName', `/${media}`);
+		else entry.setAttribute('Extension', extension);
+		entry.setAttribute('ContentType', mimeType);
+		// Defaults precede overrides in native packages.
+		types.insertBefore(entry, declared ? null : (types.firstElementChild ?? null));
+	}
+	return { media, relId };
+}
+
 /** Embed one validated picture as visio/media part, page relationship and Foreign shape. */
 export async function editVsdxPicture(
 	pkg: VisioPackage,
@@ -128,49 +180,11 @@ export async function editVsdxPicture(
 		? cloneRoot(await pkg.readXml(relsPart, 'Relationships'))
 		: parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement;
 	const types = cloneRoot(await pkg.readXml('[Content_Types].xml', 'Types'));
-	const taken = new Set([...parts.keys()].map((name) => decodePath(name).toLowerCase()));
-	const ids = new Set<string>();
-	for (const node of Array.from(types.getElementsByTagNameNS(types.namespaceURI, 'Override'))) {
-		const name = node.getAttribute('PartName');
-		if (name?.startsWith('/')) taken.add(decodePath(name.slice(1)).toLowerCase());
-	}
-	for (const node of Array.from(rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship')))
-		ids.add(node.getAttribute('Id') ?? '');
-	let index = 1;
-	let target = '';
-	let media = '';
-	do {
-		check();
-		target = `../media/image${index++}.${format.extension}`;
-		media = resolvePartPath(path!, target);
-	} while ([...taken].some((name) => name.startsWith(media.toLowerCase().replace(/[^.]+$/, ''))));
-	index = 1;
-	while (ids.has(`rId${index}`)) index++;
-	const relId = `rId${index}`;
+	const { media, relId } = stagePicturePart(parts, path, rels, types, info.mimeType, check);
 	foreignFrameShape(root, document, edit, relId, {
 		ForeignType: format.type ?? 'Bitmap',
 		...(format.compression ? { CompressionType: format.compression } : {}),
 	});
-	const relationship = rels.ownerDocument!.createElementNS(rels.namespaceURI, 'Relationship');
-	relationship.setAttribute('Id', relId);
-	relationship.setAttribute('Type', RELATIONSHIP_TYPES.image);
-	relationship.setAttribute('Target', target);
-	rels.appendChild(relationship);
-	const defaults = Array.from(types.getElementsByTagNameNS(types.namespaceURI, 'Default'));
-	const declared = defaults.find(
-		(node) => node.getAttribute('Extension')?.toLowerCase() === format.extension,
-	);
-	if (!declared || declared.getAttribute('ContentType') !== info.mimeType) {
-		const entry = types.ownerDocument!.createElementNS(
-			types.namespaceURI,
-			declared ? 'Override' : 'Default',
-		);
-		if (declared) entry.setAttribute('PartName', `/${media}`);
-		else entry.setAttribute('Extension', format.extension);
-		entry.setAttribute('ContentType', info.mimeType);
-		// Defaults precede overrides in native packages.
-		types.insertBefore(entry, declared ? null : (types.firstElementChild ?? null));
-	}
 	const dirty = new Map<string, Element>([
 		[path!, root],
 		[relsPart, rels],

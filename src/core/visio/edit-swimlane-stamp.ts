@@ -66,11 +66,14 @@ export async function relateCffMasters(
 	pagePath: string,
 	roles: ReadonlySet<CffRole>,
 	masters: CffMasterSet,
+	dirty: ReadonlyMap<string, Element>,
 ): Promise<{ part: string; rels: Element } | undefined> {
 	const part = relationshipsPartFor(pagePath);
-	const rels = parts.has(part)
-		? copy(await pkg.readXml(part, 'Relationships'))
-		: parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement;
+	const rels =
+		dirty.get(part) ??
+		(parts.has(part)
+			? copy(await pkg.readXml(part, 'Relationships'))
+			: parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement);
 	const existing = () => Array.from(rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship'));
 	let changed = false;
 	for (const role of roles) {
