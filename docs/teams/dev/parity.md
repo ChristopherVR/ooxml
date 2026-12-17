@@ -60,7 +60,8 @@ and Microsoft-generated reference output, rather than claiming lossless parity.
 - **Compact shell (below 56em).** The app rail is a bottom navigation bar (icons and short labels,
   safe-area aware). The channel and call lists are a full-screen view; the conversation, files,
   followed threads and drafts fill the width, and the channel header has a back button to the
-  list. The shell resumes in the conversation of the last selected channel. The modal navigation
+  list. In compact channels and chats, Back returns keyboard focus to the selected conversation
+  in the list. The shell resumes in the conversation of the last selected channel. The modal navigation
   drawer was removed. Composer buttons, the add-tab button, Meet now, channel rows and the message
   toolbar reach `var(--office-touch-target, 44px)` under `pointer: coarse`. Phone landscape uses
   thinner chrome. This is a layout comparison, not pixel parity with the native Teams app.

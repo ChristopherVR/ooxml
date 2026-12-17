@@ -29,8 +29,9 @@ test('navigates compact channels and calls through the list view with a bottom b
 	expect(barBox.width).toBeGreaterThan(380);
 	expect(barBox.y + barBox.height).toBeGreaterThan(830);
 	await message.fill('Keep the General draft');
-	await back.click();
+	await back.press('Enter');
 	await expect(list).toBeVisible();
+	await expect(list.getByRole('button', { name: 'General', exact: true })).toBeFocused();
 	await expect(message).toBeHidden();
 	await page.screenshot({ path: test.info().outputPath('compact-channel-list.png') });
 	await list.getByRole('button', { name: 'Design', exact: true }).click();

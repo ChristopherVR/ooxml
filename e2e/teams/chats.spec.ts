@@ -226,8 +226,9 @@ test('phone: chat list and conversation are full screen views with the bottom ba
 	await expect(sidebar(ada)).toBeHidden();
 	await post(ada, 'Hello from the phone');
 	await shot(ada, 'chat-375x812-conversation');
-	await ada.getByRole('button', { name: 'Back to chats', exact: true }).click();
+	await ada.getByRole('button', { name: 'Back to chats', exact: true }).press('Enter');
 	await expect(sidebar(ada)).toBeVisible();
+	await expect(sidebar(ada).getByRole('button', { name: /Bob/u })).toBeFocused();
 	await expect(sidebar(ada)).toContainText('Hello from the phone');
 	await shot(ada, 'chat-375x812-list');
 	await bob.close();

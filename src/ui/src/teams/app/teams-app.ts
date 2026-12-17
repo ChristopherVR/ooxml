@@ -634,6 +634,23 @@ export class TeamsApp extends TeamsLitElement {
 		return true;
 	}
 
+	private async backToConversationList(): Promise<void> {
+		this.mobileView = 'list';
+		const selector = this.rail === 'chat' ? 'office-ui-chat-sidebar' : 'office-ui-channel-list';
+		await this.updateComplete;
+		const list = this.renderRoot.querySelector<LitElement>(selector);
+		await list?.updateComplete;
+		if (this.mobileView !== 'list' || !list?.isConnected) return;
+		const root = list.shadowRoot;
+		const current = root?.querySelector<HTMLButtonElement>('button[aria-current="true"]');
+		// A collapsed channel list can hide the selected row; focus its expand control instead.
+		const target =
+			current && !current.closest('[hidden]')
+				? current
+				: root?.querySelector<HTMLButtonElement>('button.toggle, button.new');
+		target?.focus();
+	}
+
 	private askSettings(): void {
 		this.settingsOpen = true;
 	}
@@ -1193,7 +1210,7 @@ export class TeamsApp extends TeamsLitElement {
 						? chatHeader(
 								chat,
 								{
-									back: () => (this.mobileView = 'list'),
+									back: () => void this.backToConversationList(),
 									call: () => this.startMeeting(),
 									people: () => (this.chatPeople = true),
 								},
@@ -1205,7 +1222,7 @@ export class TeamsApp extends TeamsLitElement {
 									class="back"
 									aria-label=${this.t('app.backToChannels')}
 									title=${this.t('app.backToChannels')}
-									@click=${() => (this.mobileView = 'list')}
+									@click=${() => void this.backToConversationList()}
 								>
 									${icon('back')}
 								</button>
