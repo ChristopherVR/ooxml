@@ -162,6 +162,9 @@ export function routeRibbonAction(
 		parts.runHistory(action.key);
 	} else if (action.type === 'clipboard') {
 		if (!target || (action.key !== 'copy' && !target.editable)) return;
+		// `copy: false` hides Cut and Copy; the action itself refuses too, since `copyOrCut` falls
+		// back to the async clipboard where the copy event gate never runs.
+		if (action.key !== 'paste' && core.viewOptions.customization.blockCopy) return;
 		const done =
 			action.key === 'paste'
 				? pasteClipboard(target, action.plainText)

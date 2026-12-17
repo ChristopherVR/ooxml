@@ -106,7 +106,8 @@ export function createContextMenu(host: ContextMenuHost): ContextMenu {
 		} else if (command.op === 'paste') {
 			if (!(await pasteClipboard(view)))
 				host.warn(translate(host.locale(), 'menu.clipboardDenied'));
-		} else if (!(await copyOrCut(view, command.op)))
+		} else if (host.customization().blockCopy) return;
+		else if (!(await copyOrCut(view, command.op)))
 			host.warn(translate(host.locale(), 'menu.clipboardDenied'));
 	};
 

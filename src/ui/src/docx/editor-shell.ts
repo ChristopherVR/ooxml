@@ -41,6 +41,7 @@ import { chartFormatPaneSlot } from './chart-format-pane-slot';
 import { fontDownloadOptions, setFontDownloads } from './docx-webfonts';
 import type { EditorPdfOptions } from './pdf/editor-pdf';
 import { editorPdfContext } from './pdf/pdf-context';
+import { attachCopyGate } from './copy-gate';
 
 /** Element-level operations the chrome needs; they stay on the element because they are public API. */
 export interface ShellApi {
@@ -240,6 +241,7 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 		attachPrintEditing(core);
 		attachCanvasClick(core);
 		attachSurface(core);
+		attachCopyGate(core);
 		applyShellLabels(element, paper, core.locale);
 		return;
 	}

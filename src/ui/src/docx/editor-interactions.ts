@@ -9,6 +9,7 @@ import { emit } from './events';
 import { attachCanvasClick } from './canvas-click';
 import { focusView } from './focus-view';
 import { createContextMenu, type ContextMenu } from './context-menu';
+import { attachCopyGate } from './copy-gate';
 import {
 	createShortcutRegistry,
 	installKeyboard,
@@ -59,18 +60,7 @@ export function attachEditorInteractions(core: EditorCore, frame: HTMLElement): 
 		customization: () => core.viewOptions.customization,
 	});
 	shell.contextMenu = menu;
-	// `copy: false`: the capture phase reaches the host before the editing surface, so neither
-	// the editor nor the browser copies.
-	for (const type of ['copy', 'cut'] as const)
-		element.addEventListener(
-			type,
-			(event) => {
-				if (!core.viewOptions.customization.blockCopy) return;
-				event.preventDefault();
-				event.stopPropagation();
-			},
-			true,
-		);
+	attachCopyGate(core);
 
 	const regionElement = (region: Region): HTMLElement | undefined =>
 		region === 'ribbon'
