@@ -29,7 +29,7 @@ on:
         default: ''
         type: string
       skip_ci_check:
-        description: 'Bypass the CI gate: release even when the latest CI run on main failed'
+        description: 'Emergency override: release without successful CI for this commit'
         required: false
         default: false
         type: boolean
@@ -45,10 +45,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Holds the release back while the newest finished CI run on main is red, so a scheduled run never
-  # tags and publishes a tree whose tests fail. Cancelled and skipped runs (a newer push superseded
-  # them) are ignored, and a release commit is `[skip ci]`, so it has no run of its own. A manual
-  # dispatch can bypass the gate with `skip_ci_check`; a re-publish (`tag` set) is never gated.
+  # A new release needs successful CI for the commit this workflow will check out.
+  # Accept main push or nightly CI. Manual CI can change the tested scope or tree.
   ci-gate:
     runs-on: ubuntu-latest
     permissions:
@@ -56,7 +54,7 @@ jobs:
     outputs:
       blocked: ${{ steps.check.outputs.blocked }}
     steps:
-      - name: Check the latest CI run on main
+      - name: Check CI for the release commit
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,23 +62,30 @@ jobs:
           BYPASS: ${{ inputs.skip_ci_check }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
-          if [ -n "$INPUT_TAG" ] || [ "$BYPASS" = "true" ]; then
-            echo "CI gate bypassed (re-publish or skip_ci_check)."
-            echo "blocked=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ -n "$INPUT_TAG" ]; then
+              echo "Existing-tag re-publish does not use the new-release CI gate."
+              echo "blocked=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$BYPASS" = "true" ]; then
+              echo "::warning::New-release CI gate explicitly overridden for $GITHUB_SHA."
+              echo "blocked=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
-          latest=$(gh run list --workflow ci.yml --branch main --status completed --limit 30             --json conclusion,event,url,headSha             --jq '[.[] | select(.event != "pull_request" and .conclusion != "cancelled" and .conclusion != "skipped")] | .[0] // empty | [.conclusion, .url, .headSha] | @tsv')
-          if [ -z "$latest" ]; then
-            echo "No finished CI run found on main; not blocking."
-            echo "blocked=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          IFS=$'	' read -r conclusion url sha <<< "$latest"
-          echo "Latest CI run on main: $conclusion ($sha) $url"
-          if [ "$conclusion" = "success" ]; then
+          if runs=$(gh run list --workflow ci.yml --branch main --commit "$GITHUB_SHA" --limit 30 \
+            --json conclusion,event,headSha,status) &&
+            result=$(printf '%s' "$runs" | node -e '
+              const runs = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+              const run = runs.find(({ event, headSha }) =>
+                headSha === process.argv[1] && (event === "push" || event === "schedule"));
+              if (run?.status === "completed") console.log(run.conclusion);
+            ' "$GITHUB_SHA") && [ "$result" = "success" ]; then
+            echo "CI passed for $GITHUB_SHA."
             echo "blocked=false" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Release skipped: the latest CI run on main ended '$conclusion' ($url). Fix main, or dispatch with skip_ci_check to bypass."
+            echo "::warning::Release skipped: no successful current push or nightly CI for $GITHUB_SHA."
             echo "blocked=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -91,9 +96,9 @@ jobs:
   prepare:
     needs: [ci-gate]
     # Full release on schedule, or on manual dispatch without a tag input. Dispatch WITH a tag
-    # skips straight to the publish jobs (re-publish mode). Held back while CI on main is red.
+    # skips straight to the publish jobs (re-publish mode). Held back until this commit has passed CI.
     if: |
-      needs.ci-gate.outputs.blocked != 'true' && (
+      needs.ci-gate.outputs.blocked == 'false' && (
         github.event_name == 'schedule' ||
         (github.event_name == 'workflow_dispatch' && inputs.tag == '')
       )
@@ -358,7 +363,7 @@ jobs:
       - name: Commit version bumps and changelogs
         if: steps.plan.outputs.any_changed == 'true'
         env:
-          # Authenticates the push and fetch below only; it is not stored in .git/config.
+          # Authenticates the push below only; it is not stored in .git/config.
           PUSH_TOKEN: ${{ github.token }}
         run: |
           remote="https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
@@ -373,26 +378,9 @@ jobs:
             echo "No release changes to commit"
           else
             git commit -m "chore(release): bump versions and update changelogs [skip ci]"
-            # `main` can move between checkout and here; rebase onto the new tip and retry.
-            pushed=false
-            for attempt in 1 2 3; do
-              if git push "$remote" HEAD:main; then
-                pushed=true
-                break
-              fi
-              echo "Push attempt $attempt was rejected; rebasing onto origin/main"
-              git fetch "$remote" +refs/heads/main:refs/remotes/origin/main
-              if ! git rebase --autostash origin/main; then
-                git rebase --abort || true
-                echo "::error::Release commit conflicts with origin/main; resolve by hand and re-run."
-                exit 1
-              fi
-            done
-            if [ "$pushed" != "true" ]; then
-              echo "::error::Could not push the release commit to main after 3 attempts."
-              echo "The push ran as github-actions[bot] with GITHUB_TOKEN. Check that no ruleset or"
-              echo "branch protection on main rejects pushes from GitHub Actions."
-              echo "Rules: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/rules"
+            # Do not rebase onto a tree the release gate did not verify.
+            if ! git push "$remote" HEAD:main; then
+              echo "::error::Could not fast-forward main. Re-run the release after CI passes on the current tip."
               exit 1
             fi
           fi
