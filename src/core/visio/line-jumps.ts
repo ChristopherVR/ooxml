@@ -1,3 +1,4 @@
+import { VerticalJumpCandidates } from './line-jump-vertical-candidates';
 import type { VisioMatrix, VisioPage, VisioShape } from './model';
 import { visioPageLayout } from './page-layout';
 import { simplifyVisioRoute } from './connector-route';
@@ -182,28 +183,6 @@ function upperBoundY(arr: readonly Segment[], y: number): number {
 	return lo;
 }
 
-function lowerBoundX(arr: readonly Segment[], x: number): number {
-	let lo = 0;
-	let hi = arr.length;
-	while (lo < hi) {
-		const mid = (lo + hi) >>> 1;
-		if (arr[mid]!.ax < x) lo = mid + 1;
-		else hi = mid;
-	}
-	return lo;
-}
-
-function upperBoundX(arr: readonly Segment[], x: number): number {
-	let lo = 0;
-	let hi = arr.length;
-	while (lo < hi) {
-		const mid = (lo + hi) >>> 1;
-		if (arr[mid]!.ax <= x) lo = mid + 1;
-		else hi = mid;
-	}
-	return lo;
-}
-
 function upperBoundMinX(arr: readonly Segment[], x: number): number {
 	let lo = 0;
 	let hi = arr.length;
@@ -363,6 +342,7 @@ export function visioLineJumpPaths(
 	if (segments.length > VISIO_LINE_JUMP_LIMITS.segments) return result;
 	horizSegs.sort((a, b) => a.ay - b.ay);
 	vertSegs.sort((a, b) => a.ax - b.ax);
+	const verticalCandidates = new VerticalJumpCandidates(vertSegs);
 	slantedSegs.sort((a, b) => a.minX - b.minX);
 	const slantedPrefixMaxX = new Float64Array(slantedSegs.length);
 	let runMaxX = -Infinity;
@@ -427,12 +407,12 @@ export function visioLineJumpPaths(
 				}
 			}
 			if (s.dx !== 0 && vertSegs.length) {
-				const lo = lowerBoundX(vertSegs, s.minX);
-				const hi = upperBoundX(vertSegs, s.maxX);
-				for (let j = lo; j < hi; ++j) {
-					const other = vertSegs[j]!;
+				const { segments, start, end } = verticalCandidates.window(s);
+				for (let j = start; j < end; ++j) {
+					const other = segments[j]!;
 					if (
 						other.owner !== s.owner &&
+						(segments === vertSegs || (other.ax >= s.minX && other.ax <= s.maxX)) &&
 						other.minY <= s.maxY &&
 						other.maxY >= s.minY &&
 						jumps(code, s, other)

@@ -36,6 +36,27 @@ const across = () => line('h', 'M 0 0 L 4 0', 1, 2);
 const down = () => line('v', 'M 0 0 L 0 4', 3, 0);
 
 describe('line jumps', () => {
+	it('preserves exact jump paths when a dense X window is narrowed by Y', () => {
+		const wanted = line('h', 'M 0 0 L 4 0', 1, 2);
+		const crossing = down();
+		const touching = line('t', 'M 0 0 L 0 4', 2, 2);
+		const longCrossing = line('long', 'M 0 0 L 0 102', 4, -50);
+		const xMiss = line('outside', 'M 0 0 L 0 4', 9, 0);
+		const layout = { lineJumpFactorX: 1, lineToLineX: 0.25, lineJumpCode: 1 };
+		const elsewhere = Array.from({ length: 40 }, (_, i) =>
+			line('other' + i, 'M 0 0 L 0 4', 3, 10 + i * 5),
+		);
+		const result = visioLineJumpPaths(
+			page([wanted, crossing, touching, longCrossing, xMiss, ...elsewhere], layout),
+		);
+		expect([...result]).toEqual([
+			[
+				wanted,
+				['M 0 0 L 1.875 0 A 0.125 0.125 0 0 0 2.125 0 L 2.875 0 A 0.125 0.125 0 0 0 3.125 0 L 4 0'],
+			],
+		]);
+	});
+
 	it('skips geometry work when page jumps are disabled and no policy enables them', () => {
 		const h = across(),
 			v = down();

@@ -291,7 +291,9 @@ contain 800 separate pairs of crossing connectors. Stacking the lanes vertically
 640,000 horizontal/vertical pairs that overlap on the X axis. Shifting each lane sideways
 reduces that to 800. These are input counts, not measured engine iterations. Both drawings
 must give exactly the same 800 local arc paths. A separate endpoint contact in the last
-lane must reduce each result to 799 arcs.
+lane must reduce each result to 799 arcs. The candidate-window unit test separately
+counts the scan ranges the engine uses: the Y prefilter keeps the stacked drawing
+to 800 vertical candidates without changing the spaced drawing's 800.
 
 Only the built Visio entry's `visioLineJumpPaths` call is timed. The script reports the
 first pass separately, alternates layout order for ten warm runs and checks each output
