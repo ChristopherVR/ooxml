@@ -2,10 +2,12 @@
  * `capabilities.copy` off: content must not leave the document by the clipboard or by a drag.
  *
  * Dragging with copy off. ProseMirror's own dragstart puts the selection's HTML
- * and text on the drag, which another application would take as a copy. The guard runs after it
- * and keeps the drag inside the document: the data is removed (ProseMirror moves its own slice,
- * held on the view, not read back from the drag), and a drag that would still carry something
- * out (a picture's file) or that cannot move anything (a read-only story) does not start.
+ * and text on the drag, and the browser adds a dragged picture's bitmap as a file, which another
+ * application would take as a copy. The guard runs after it and keeps the drag inside the
+ * document: every item is removed, files included (ProseMirror moves its own slice, held on the
+ * view, not read back from the drag, so a picture or text still moves on an in-document drop),
+ * and a drag that would still carry something out (a browser that keeps the file) or that cannot
+ * move anything (a read-only story) does not start.
  */
 import type { EditorView } from 'prosemirror-view';
 import { hasOwnClipboard } from '../embedding/own-clipboard';
@@ -18,8 +20,11 @@ export function guardCopyBlockedDrag(event: DragEvent, view: EditorView | undefi
 	const data = event.dataTransfer;
 	if (!data) return;
 	data.clearData();
-	// `clearData` leaves files (a dragged picture) in place in current Chromium.
-	const carriesFiles = [...(data.items ?? [])].some((item) => item.kind === 'file');
+	// `clearData` leaves files (a dragged picture) in place in current Chromium; clearing the item
+	// list removes them as well.
+	data.items?.clear();
+	const carriesFiles =
+		[...(data.items ?? [])].some((item) => item.kind === 'file') || data.types.includes('Files');
 	if (!view || view.isDestroyed || !view.editable || !view.dragging || carriesFiles) {
 		event.preventDefault();
 		// No dragend follows a refused drag: drop the slice, or a later drop would insert it.

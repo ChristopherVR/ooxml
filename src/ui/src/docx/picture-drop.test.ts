@@ -65,6 +65,20 @@ describe('picture drop and paste', () => {
 		detach();
 	});
 
+	it('leaves a picture moved inside the document to ProseMirror, even with its bitmap', () => {
+		const canvas = document.createElement('div');
+		const insert = vi.fn(async () => true);
+		const view = { dragging: { move: true } } as unknown as EditorView;
+		attachPictureDrop(canvas, { editableView: () => view, insert });
+		const over = dragEvent('dragover', transfer([png()]));
+		canvas.dispatchEvent(over);
+		expect(over.defaultPrevented).toBe(false);
+		const drop = dragEvent('drop', transfer([png()]));
+		canvas.dispatchEvent(drop);
+		expect(drop.defaultPrevented).toBe(false);
+		expect(insert).not.toHaveBeenCalled();
+	});
+
 	it('leaves a drop alone while the document is read-only', () => {
 		const canvas = document.createElement('div');
 		const insert = vi.fn(async () => true);

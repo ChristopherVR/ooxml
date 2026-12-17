@@ -61,7 +61,8 @@ export function attachPictureDrop(canvas: HTMLElement, host: PictureDropHost): (
 	canvas.addEventListener(
 		'dragover',
 		(event) => {
-			if (!host.editableView() || !dragHasPicture(event.dataTransfer)) return;
+			const view = host.editableView();
+			if (!view || view.dragging || !dragHasPicture(event.dataTransfer)) return;
 			event.preventDefault();
 			if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
 		},
@@ -72,7 +73,9 @@ export function attachPictureDrop(canvas: HTMLElement, host: PictureDropHost): (
 		(event) => {
 			const view = host.editableView();
 			const files = pictureFiles(event.dataTransfer);
-			if (!view || !files.length) return;
+			// A picture moved inside the document is ProseMirror's own drop, even when the browser
+			// also put its bitmap on the drag: moving it must not insert a copy.
+			if (!view || view.dragging || !files.length) return;
 			event.preventDefault();
 			event.stopPropagation();
 			const { clientX, clientY } = event;

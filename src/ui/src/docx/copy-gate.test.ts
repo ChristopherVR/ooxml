@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDocument } from 'ooxml-core/docx';
-import { TextSelection } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { DocxEditorElement, registerDocxEditor, type WordCustomization } from './index';
 import { DOCX_INTERNAL_DRAG, guardCopyBlockedDrag } from './copy-gate';
@@ -26,11 +26,24 @@ function mount(customization?: WordCustomization, surfaceOnly = false) {
 	return { editor, core, view };
 }
 
-/** A minimal DataTransfer: jsdom has none. */
+/**
+ * A minimal DataTransfer: jsdom has none. As in current Chromium, `clearData` keeps file items
+ * (a dragged picture's bitmap) and clearing the item list removes them, unless `keepsFiles` models
+ * a browser that cannot remove them.
+ */
 class FakeTransfer {
 	readonly data = new Map<string, string>();
-	readonly items: { kind: string }[] = [];
+	readonly items: { kind: string; type?: string }[] & { clear(): void };
 	effectAllowed = 'uninitialized';
+	constructor(keepsFiles = false) {
+		const items: { kind: string; type?: string }[] = [];
+		this.items = Object.assign(items, {
+			clear: () => {
+				this.data.clear();
+				if (!keepsFiles) items.length = 0;
+			},
+		});
+	}
 	setData(type: string, value: string) {
 		this.data.set(type, value);
 	}
@@ -40,9 +53,52 @@ class FakeTransfer {
 	clearData() {
 		this.data.clear();
 	}
-	get files() {
-		return [];
+	get types() {
+		const files = this.items.some((item) => item.kind === 'file') ? ['Files'] : [];
+		return [...files, ...this.data.keys()];
 	}
+	get files() {
+		return this.items.filter((item) => item.kind === 'file');
+	}
+}
+
+/** A document whose first paragraph opens with a picture, the editor mounted with copy off. */
+function mountPicture() {
+	URL.createObjectURL = vi.fn(() => 'blob:picture');
+	URL.revokeObjectURL = vi.fn();
+	const model = createDocument();
+	model.blocks = [
+		{
+			type: 'paragraph',
+			id: 'p1',
+			runs: [
+				{
+					text: '',
+					image: {
+						relId: 'rId5',
+						partName: 'word/media/image1.png',
+						contentType: 'image/png',
+						widthPx: 40,
+						heightPx: 20,
+						altText: 'Logo',
+					},
+				},
+				{ text: 'caption' },
+			],
+		},
+	];
+	const editor = document.createElement('docx-editor') as DocxEditorElement;
+	editor.setLoadedDocument({
+		model,
+		media: new Map([['word/media/image1.png', new Uint8Array([137, 80, 78, 71])]]),
+		save: async () => new Uint8Array(),
+	});
+	editor.customization = { capabilities: { copy: false } };
+	document.body.append(editor);
+	const view = (editor as unknown as { core: Core }).core.view;
+	view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 1)));
+	const image = view.dom.querySelector<HTMLImageElement>('img[data-docx-image]')!;
+	return { editor, view, image };
 }
 
 const dragStart = (target: EventTarget, transfer: FakeTransfer) => {
@@ -110,6 +166,50 @@ describe('Word copy gate', () => {
 		expect(open.getData('text/plain')).toBe('secret');
 	});
 
+	it('moves a picture inside the document with copy off, carrying nothing out', () => {
+		const { view, image } = mountPicture();
+		// jsdom has no layout: the drag starts on the selected picture and drops after the caption.
+		const at = vi.spyOn(view, 'posAtCoords').mockReturnValue({ pos: 1, inside: 1, affinity: 1 });
+		// jsdom cannot focus a contenteditable selection, which the drop does after the move.
+		vi.spyOn(view, 'focus').mockImplementation(() => undefined);
+		const transfer = new FakeTransfer();
+		// The browser puts the dragged picture's bitmap on the drag as a file.
+		transfer.items.push({ kind: 'file', type: 'image/png' });
+		const start = dragStart(image, transfer);
+		expect(start.defaultPrevented).toBe(false);
+		expect(transfer.types).toEqual([DOCX_INTERNAL_DRAG]);
+		expect(transfer.files).toHaveLength(0);
+		expect(transfer.getData('text/html')).toBe('');
+		expect(transfer.getData('text/plain')).toBe('');
+		expect(view.dragging?.slice.content.firstChild?.type.name).toBe('image');
+
+		const end = view.state.doc.firstChild!.nodeSize - 1;
+		at.mockReturnValue({ pos: end, inside: -1, affinity: 1 });
+		const drop = new Event('drop', { bubbles: true, cancelable: true, composed: true });
+		Object.defineProperty(drop, 'dataTransfer', { value: transfer });
+		view.dom.dispatchEvent(drop);
+		expect(drop.defaultPrevented).toBe(true);
+		const paragraph = view.state.doc.firstChild!;
+		expect(paragraph.textContent).toBe('caption');
+		expect(paragraph.firstChild?.isText).toBe(true);
+		expect(paragraph.lastChild?.type.name).toBe('image');
+		let pictures = 0;
+		view.state.doc.descendants((node) => void (node.type.name === 'image' && pictures++));
+		expect(pictures).toBe(1);
+	});
+
+	it('keeps refusing a drag from a read-only document with copy off', () => {
+		const { editor, view, image } = mountPicture();
+		editor.readOnly = true;
+		vi.spyOn(view, 'posAtCoords').mockReturnValue({ pos: 1, inside: 1, affinity: 1 });
+		const transfer = new FakeTransfer();
+		transfer.items.push({ kind: 'file', type: 'image/png' });
+		const start = dragStart(image, transfer);
+		expect(start.defaultPrevented).toBe(true);
+		expect(transfer.files).toHaveLength(0);
+		expect(view.dragging).toBeNull();
+	});
+
 	it('also gates copy and drags in a surface-only editor', () => {
 		const { view } = mount({ capabilities: { copy: false } }, true);
 		const copy = new Event('copy', { bubbles: true, cancelable: true, composed: true });
@@ -122,7 +222,8 @@ describe('Word copy gate', () => {
 
 	it('refuses a drag that would still carry a file, or that cannot move anything', () => {
 		const { view } = mount();
-		const withFile = new FakeTransfer();
+		// A browser that cannot remove the dragged picture's file from the drag.
+		const withFile = new FakeTransfer(true);
 		withFile.items.push({ kind: 'file' });
 		view.dragging = { slice: view.state.selection.content(), move: true };
 		const fileDrag = new Event('dragstart', { cancelable: true }) as DragEvent;
