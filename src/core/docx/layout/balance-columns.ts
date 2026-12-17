@@ -1,5 +1,5 @@
-import type { LayoutBlockBox, LayoutColumnBox, LayoutPageBox } from './result';
-import type { LayoutBlock } from './input';
+import type { LayoutBlockBox, LayoutColumnBox, LayoutPageBox, LayoutTableBox } from './result';
+import type { LayoutBlock, LayoutFloat, LayoutTable } from './input';
 import { wrapsText } from './wrap';
 import { laidOutInCell } from './cell-floats';
 
@@ -74,6 +74,35 @@ export function canBalanceBlock(block: LayoutBlock, inCell = false): boolean {
 			),
 		)
 	);
+}
+
+const wrapsInCell = (float: LayoutFloat) => wrapsText(float) && laidOutInCell(float);
+
+/**
+ * Whether a balancing trial cut, between the columns of the balanced page, a table row whose cell
+ * holds a wrapping picture laid out in the cell. A row split copies its paragraphs' pictures into
+ * both fragments and measures only their lines, so the picture would be drawn twice or hang below
+ * the cut: such rows stay whole while the band is balanced.
+ */
+export function splitsCellFloatRow(table: LayoutTable, page: LayoutPageBox): boolean {
+	const fragments = page.columns.flatMap((column) =>
+		column.blocks.filter(
+			(box): box is LayoutTableBox => box.kind === 'table' && box.blockId === table.id,
+		),
+	);
+	if (fragments.length < 2) return false;
+	return table.rows.some((row) => {
+		const paragraphs = row.cells.flatMap((cell) => cell.paragraphs);
+		if (!paragraphs.some((paragraph) => paragraph.floats?.some(wrapsInCell))) return false;
+		const ids = new Set(paragraphs.map((paragraph) => paragraph.id));
+		const holding = fragments.filter((fragment) =>
+			fragment.rows.some(
+				(placed) =>
+					!placed.repeated && placed.cells.some((cell) => cell.some((box) => ids.has(box.blockId))),
+			),
+		);
+		return holding.length > 1;
+	});
 }
 
 /**

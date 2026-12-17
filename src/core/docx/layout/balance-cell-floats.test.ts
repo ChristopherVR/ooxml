@@ -75,3 +75,76 @@ it('balances a column band whose table holds a picture laid out in its cell', ()
 	expect(after.yPx).toBeCloseTo(Math.max(bottom(0), bottom(1)));
 	expect(after.yPx).toBeLessThan(200);
 });
+
+// A figure row with text above and below its picture: reduced-height balancing must never cut it,
+// or the cut would copy the picture into both fragments or leave it hanging below the first.
+const textLines = (id: string, count: number): LayoutParagraph => ({
+	kind: 'paragraph',
+	id,
+	runs: [{ text: Array.from({ length: count }, (_, i) => `${id}-${i}`).join('\n') }],
+});
+const figureRow: LayoutTable = {
+	...figure,
+	id: 'figure-row',
+	rows: [
+		{
+			cells: [
+				{
+					widthPx: 190,
+					paragraphs: [
+						textLines('above', 3),
+						// The picture's own paragraph runs six lines below it.
+						{ ...figure.rows[0]!.cells[0]!.paragraphs[0]!, ...textLines('picture', 6) },
+						textLines('below', 3),
+					],
+				},
+			],
+		},
+	],
+};
+
+function figureBand(blocks: LayoutSection['blocks'], columns = 2) {
+	const sections: LayoutSection[] = [
+		{ page, columns: { count: columns, gapPx: 10 }, blocks },
+		{ page, break: 'continuous', blocks: [paragraph('after')] },
+	];
+	const { pages } = layoutSections({ sections }, measurer);
+	const placed = pages.flatMap((result) =>
+		result.columns.flatMap((column, columnIndex) =>
+			column.blocks.flatMap((block) =>
+				block.kind === 'table' && block.blockId === 'figure-row'
+					? block.rows.flatMap((row) =>
+							row.cells.flatMap((cell) =>
+								cell.flatMap((box) =>
+									(box.floats ?? []).map((float) => ({
+										page: result.index,
+										columnIndex,
+										rowTop: block.yPx + row.yPx,
+										rowBottom: block.yPx + row.yPx + row.heightPx,
+										top: block.yPx + row.yPx + box.yPx + float.yPx,
+										float,
+									})),
+								),
+							),
+						)
+					: [],
+			),
+		),
+	);
+	return { pages, placed };
+}
+
+it('keeps a figure row whole when balancing would cut through its picture', () => {
+	// In one column the row (3 lines, an 80 px picture above 6 lines, 3 lines) is not cut.
+	const reference = figureBand([figureRow], 1).placed;
+	const { pages, placed } = figureBand([figureRow, textLines('tail', 4)]);
+	expect(pages).toHaveLength(1);
+	// The picture is laid out exactly once, at the same place in its row, and inside the row.
+	expect(placed).toHaveLength(1);
+	const [only] = placed;
+	expect(only!.float).toMatchObject({ widthPx: 100, heightPx: 80 });
+	expect(only!.float).toEqual(reference[0]!.float);
+	expect(only!.top - only!.rowTop).toBeCloseTo(reference[0]!.top - reference[0]!.rowTop);
+	expect(only!.top).toBeGreaterThanOrEqual(only!.rowTop - 1e-6);
+	expect(only!.top + only!.float.heightPx).toBeLessThanOrEqual(only!.rowBottom + 1e-6);
+});

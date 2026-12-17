@@ -4,7 +4,7 @@ import { layoutFootnoteStory, remainingNoteBlocks } from './footnote-story';
 import { cellParagraphs } from './table-cell-layout';
 import { NO_TWIPS } from './units';
 import { PageCursor } from './page-cursor';
-import { endingParagraphSpacing, type ColumnBalance } from './balance-columns';
+import { endingParagraphSpacing, splitsCellFloatRow, type ColumnBalance } from './balance-columns';
 import type { FootnotePageArea } from './footnote-flow';
 import { placeParagraph } from './flow-paragraph';
 import { placeTable, tableKeepStartHeight } from './flow-table';
@@ -789,7 +789,10 @@ export class SectionFlow {
 					continuesOversizedChain && next?.kind === 'paragraph' && next.keepNext
 						? this.cursor.column
 						: undefined;
-				if (this.balance?.pageIndex === this.cursor.page.index && !this.cursor.columnContentFits)
+				if (
+					this.balance?.pageIndex === this.cursor.page.index &&
+					(!this.cursor.columnContentFits || splitsCellFloatRow(block, this.cursor.page))
+				)
 					this.balanceValid = false;
 				if (this.resume?.afterBlock(index, this.cursor)) return;
 				continue;
