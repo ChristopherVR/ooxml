@@ -1,28 +1,26 @@
 <script lang="ts">
   import type { CloudOpenedFile } from 'ooxml-core/embedding';
   import type { CreateVsdxOptions } from './common';
-  import { readonly, writable } from 'svelte/store';
-  import { mountFrameworkViewer, viewerHandle, viewerOptions, viewerStateSource, type ViewerState, type MountedViewer, type ViewerProps, type VsdxSource, type VisioEdit, type VisioShapeSelection, type SvgExportOptions, type CurrentPagePrintSnapshotOptions } from './common';
+  import { createBindingController, readableState } from 'ooxml-ui/bindings';
+  import type { VisioViewerElement } from 'ooxml-ui/visio';
+  import { mountFrameworkViewer, viewerOptions, VIEWER_CONTRACT, VIEWER_HANDLE_OPTIONS, type FrameworkViewerOptions, type ViewerHandle, type ViewerState, type MountedViewer, type ViewerProps, type VsdxSource, type VisioEdit, type VisioShapeSelection, type SvgExportOptions, type CurrentPagePrintSnapshotOptions } from './common';
   type Props = ViewerProps & { class?: string; style?: string; 'aria-label'?: string };
-  let { document, pageIndex, zoom, showToolbar, canEdit, readOnly, locale, ribbonAddIns, collaboration, customization, storage, fileProviders, fonts, limits, theme, themeColors, events, class: className, style, 'aria-label': ariaLabel }: Props = $props();
-  const options = $derived({ document, pageIndex, zoom, showToolbar, canEdit, readOnly, locale, ribbonAddIns, collaboration, customization, storage, fileProviders, fonts, limits, theme, themeColors, events } satisfies Required<ViewerProps>);
-  let binding: MountedViewer | undefined;
-  const handle = viewerHandle(() => binding);
-  // The component owns its state store, so subscribers made before mount still see updates.
-  const state = writable<ViewerState | null>(null);
+  let { document, pageIndex, zoom, showToolbar, canEdit, readOnly, locale, ribbonAddIns, collaboration, customization, storage, fileProviders, fonts, limits, theme, themeColors, events, onReady, onLoad, onError, onDirtyChange, onModeChange, onZoomChange, onSelectionChange, class: className, style, 'aria-label': ariaLabel }: Props = $props();
+  const options = $derived({ document, pageIndex, zoom, showToolbar, canEdit, readOnly, locale, ribbonAddIns, collaboration, customization, storage, fileProviders, fonts, limits, theme, themeColors, events, onReady, onLoad, onError, onDirtyChange, onModeChange, onZoomChange, onSelectionChange } satisfies Required<ViewerProps>);
+  // The shared kit's controller: one handle and one state store for the component's whole life.
+  const controller = createBindingController<FrameworkViewerOptions, ViewerHandle, MountedViewer, VisioViewerElement, ViewerState>({ handle: VIEWER_CONTRACT.handle, handleOptions: VIEWER_HANDLE_OPTIONS, mount: mountFrameworkViewer, contract: VIEWER_CONTRACT });
+  const handle = controller.handle;
+  // Subscribers made before mount still see updates; the snapshot is null while unmounted.
+  const state = readableState<ViewerState>(controller.state);
   function attach(host: HTMLElement, props: ViewerProps) {
-    const mounted = mountFrameworkViewer(host, viewerOptions(props));
-    binding = mounted;
-    const source = viewerStateSource(() => mounted);
-    state.set(source.getSnapshot());
-    const stop = source.subscribe(() => state.set(source.getSnapshot()));
+    controller.mount(host, viewerOptions(props));
     return {
-      update(next: ViewerProps) { mounted.update(viewerOptions(next)); },
-      destroy() { stop(); state.set(null); binding = undefined; mounted.destroy(); },
+      update(next: ViewerProps) { controller.update(viewerOptions(next)); },
+      destroy() { controller.destroy(); },
     };
   }
   /** Reactive viewer state as a Svelte store: `const state = viewer.getState()`, then `$state`. */
-  export function getState() { return readonly(state); }
+  export function getState() { return state; }
   export function getHandle() { return handle; }
   export function load(source: VsdxSource, fileName?: string) { return handle.load(source, fileName); }
   export function createBlankDrawing(blankOptions?: CreateVsdxOptions) { return handle.createBlankDrawing(blankOptions); }

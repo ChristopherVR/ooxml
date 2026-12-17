@@ -12,7 +12,13 @@ import { createRoot as createSolidRoot } from 'solid-js';
 import { createApp, h, ref } from 'vue';
 import { current, reset } from './mock-binding';
 import { VisioViewerComponent } from '../src/angular';
-import { eventKeys, propertyKeys, VIEWER_CONTRACT, type ViewerHandle } from '../src/common';
+import {
+	eventKeys,
+	LIFECYCLE_CALLBACKS,
+	propertyKeys,
+	VIEWER_CONTRACT,
+	type ViewerHandle,
+} from '../src/common';
 import { VisioViewer as ReactViewer } from '../src/react';
 import { VisioViewer as SolidViewer } from '../src/solid';
 import { VisioViewer as VueViewer } from '../src/vue';
@@ -49,7 +55,7 @@ describe('every framework adapter matches the contract', () => {
 	});
 	it('Vue: declares every property, emits every event and exposes the handle', () => {
 		expect(sorted(Object.keys(VueViewer.props))).toEqual(sorted([...propertyKeys, 'events']));
-		expect(sorted(VueViewer.emits as string[])).toEqual(sorted(eventKeys));
+		expect(sorted(VueViewer.emits as string[])).toEqual(sorted([...eventKeys, 'ready']));
 		const viewer = ref<ViewerHandle>();
 		const events = spies();
 		const app = createApp({ render: () => h(VueViewer, { ref: viewer, events }) });
@@ -77,7 +83,9 @@ describe('every framework adapter matches the contract', () => {
 		expect(sorted(mirror.inputs.map((input) => input.propName))).toEqual(
 			sorted([...propertyKeys, 'events']),
 		);
-		expect(mirror.outputs).toHaveLength(eventKeys.length);
+		// One output per event, plus `ready` (the `onReady` lifecycle slot).
+		expect(mirror.outputs).toHaveLength(eventKeys.length + 1);
+		expect(mirror.outputs.map((output) => output.propName)).toContain('ready');
 		expect(missing(VisioViewerComponent.prototype)).toEqual([]);
 	});
 	it('Svelte: one prop per property and every handle method exported', () => {
@@ -85,7 +93,7 @@ describe('every framework adapter matches the contract', () => {
 		const declared = /let \{([^}]*)\}: Props = \$props\(\)/u.exec(source)?.[1] ?? '';
 		const names = declared.split(',').map((entry) => entry.split(':')[0]!.trim());
 		expect(sorted(names)).toEqual(
-			sorted([...propertyKeys, 'events', 'class', "'aria-label'", 'style']),
+			sorted([...propertyKeys, 'events', ...LIFECYCLE_CALLBACKS, 'class', "'aria-label'", 'style']),
 		);
 		// Svelte exports methods only; `element` and `controller` come from `getHandle()`.
 		for (const key of HANDLE.filter((name) => name !== 'element' && name !== 'controller'))

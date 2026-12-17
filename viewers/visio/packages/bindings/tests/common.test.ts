@@ -28,6 +28,8 @@ describe('complete shared adapter contract', () => {
 			customization: null,
 			fonts: null,
 			limits: { maxInputBytes: 64 * 1024 * 1024 },
+			theme: 'dark',
+			themeColors: null,
 			events: { 'zoom-change': vi.fn() },
 		};
 		expect(Object.keys(viewerOptions(props)).sort()).toEqual([...propertyKeys, 'events'].sort());
@@ -219,4 +221,9 @@ it('forwards every editing operation and guards an absent owner', async () => {
 	binding.destroy();
 	binding = undefined;
 	await assertUnavailable();
+});
+it('viewerOptions carries the lifecycle slots that are set, and only those', () => {
+	const onDirtyChange = vi.fn();
+	const options = viewerOptions({ onDirtyChange, onReady: undefined });
+	expect(options).toEqual({ events: {}, onDirtyChange });
 });

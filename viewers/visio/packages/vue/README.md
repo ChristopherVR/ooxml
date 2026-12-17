@@ -114,6 +114,8 @@ Each event is emitted under its own name, and the `events` callback map is accep
 | `@collaboration-change` | Sharing started, stopped, or its status, sync or people changed.                     |
 | `@office-ribbon-add-in` | A command of one of your `ribbonAddIns` tabs was chosen.                             |
 
+`@ready` emits the handle once the viewer is mounted; with `@document-load`, `@document-error`, `@dirty-change`, `@mode-change`, `@zoom-change` and `@selection-change` these are the standard lifecycle callbacks every OOXML viewer binding offers.
+
 `useVisioViewerState(viewer)` returns a read-only shallow ref of the live viewer state (page, zoom, selection, search, edit and undo state), `null` until the viewer mounts.
 
 ## Your own UI

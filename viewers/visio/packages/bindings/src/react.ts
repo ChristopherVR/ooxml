@@ -1,14 +1,13 @@
-import { useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
-import { createReactBinding } from 'ooxml-ui/bindings/react';
+import type { CSSProperties, RefObject } from 'react';
+import { createReactBinding, useBindingState } from 'ooxml-ui/bindings/react';
 import {
 	mountFrameworkViewer,
 	VIEWER_CONTRACT,
 	VIEWER_HANDLE_OPTIONS,
 	viewerOptions,
-	viewerStateSource,
+	type FrameworkViewerOptions,
 	type MountedViewer,
 	type ViewerHandle,
-	type ViewerOptions,
 	type ViewerProps,
 	type ViewerState,
 } from './common';
@@ -22,7 +21,7 @@ export interface VisioViewerProps extends ViewerProps {
 export const VisioViewer = createReactBinding<
 	VisioViewerProps,
 	ViewerHandle,
-	ViewerOptions,
+	FrameworkViewerOptions,
 	MountedViewer
 >({
 	displayName: 'VisioViewer',
@@ -30,6 +29,8 @@ export const VisioViewer = createReactBinding<
 	handleOptions: VIEWER_HANDLE_OPTIONS,
 	mount: mountFrameworkViewer,
 	options: viewerOptions,
+	// The contract's state (for useVisioViewerState) and `onReady(handle)` once mounted.
+	contract: VIEWER_CONTRACT,
 	host: (props) => ({
 		className: props.className,
 		style: props.style,
@@ -43,10 +44,9 @@ export const VisioViewer = createReactBinding<
 export function useVisioViewerState(
 	ref: RefObject<ViewerHandle | null | undefined>,
 ): ViewerState | null {
-	// Ref contents change during commit, after this hook renders. Refresh the subscription on
-	// every commit so replacement/removal detaches the old controller and reads the mounted one.
-	const source = viewerStateSource(() => ref.current);
-	return useSyncExternalStore(source.subscribe, source.getSnapshot, () => null);
+	// The shared kit's hook: the handle carries the contract's state store, which survives
+	// remounts; the ref is read on every commit, so replacement and removal are followed.
+	return useBindingState<ViewerState>(ref);
 }
 export type {
 	ViewerState,
@@ -64,6 +64,7 @@ export type {
 	FontUrlSource,
 	HostFont,
 	HostFontsOption,
+	ViewerLifecycleCallbacks,
 	VisioViewerMode,
 	VisioThemeMode,
 	VisioThemeColors,

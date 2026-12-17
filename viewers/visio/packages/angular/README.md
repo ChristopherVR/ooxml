@@ -54,7 +54,7 @@ Give the host `display: block` and a height. `load()` takes a `File`, `Blob`, `U
 
 ## Props
 
-`VisioViewerComponent` (selector `visio-viewer-host`) takes each viewer property as an `@Input()`. Omitted inputs keep the viewer's current state, so a change detection pass never undoes a load or the user's zoom.
+`VisioViewerComponent` (selector `visio-viewer-host`) takes each viewer property as a signal input (`input()`); template bindings and `ComponentRef.setInput` work as with `@Input()`, and code reads an input by calling it. Omitted inputs keep the viewer's current state, so a change detection pass never undoes a load or the user's zoom.
 
 | Input           | What it does                                                                                       |
 | --------------- | -------------------------------------------------------------------------------------------------- |
@@ -112,6 +112,8 @@ Each event is an `@Output()` in camel case, and the `events` input takes the who
 | `(fileCommand)`         | New, Open, Save or Share is about to run (cancel through `events`).                  |
 | `(collaborationChange)` | Sharing started, stopped, or its status, sync or people changed.                     |
 | `(ribbonAddIn)`         | A command of one of your `ribbonAddIns` tabs was chosen.                             |
+
+Outputs are `output()`s (subscribe as before). `(ready)` emits the handle once the view has initialised; with `documentLoad`, `documentError`, `dirtyChange`, `modeChange`, `zoomChange` and `selectionChange` these are the standard lifecycle callbacks every OOXML viewer binding offers.
 
 `viewer.state()` reads a read-only signal of the live viewer state (page, zoom, selection, search, edit and undo state), `null` until the view initialises.
 

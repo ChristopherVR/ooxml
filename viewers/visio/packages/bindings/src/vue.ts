@@ -1,11 +1,10 @@
-import { shallowRef, watchEffect, type PropType, type Ref, type ShallowRef } from 'vue';
-import { defineVueBinding } from 'ooxml-ui/bindings/vue';
+import type { PropType, Ref, ShallowRef } from 'vue';
+import { defineVueBinding, useBindingState } from 'ooxml-ui/bindings/vue';
 import {
 	eventKeys,
 	mountFrameworkViewer,
 	VIEWER_CONTRACT,
 	VIEWER_HANDLE_OPTIONS,
-	viewerStateSource,
 	withEventEmitter,
 	type ViewerCallbacks,
 	type ViewerHandle,
@@ -58,9 +57,13 @@ export const VisioViewer = defineVueBinding({
 	} satisfies Record<keyof ViewerProperties | 'events', unknown>,
 	contract: VIEWER_CONTRACT,
 	// Events arrive through the shared callback map, so a host callback can still cancel one.
-	emits: [...eventKeys],
-	options: (props, emit) =>
-		withEventEmitter(props as ViewerProps, (name, value) => emit(name, value)),
+	// Vue's own listeners are the lifecycle slots (`@dirty-change` is `onDirtyChange`), so only
+	// `ready` is added: emitted once mounted with the handle.
+	emits: [...eventKeys, 'ready'],
+	options: (props, emit) => ({
+		...withEventEmitter(props as ViewerProps, (name, value) => emit(name, value)),
+		onReady: (handle: ViewerHandle) => emit('ready', handle),
+	}),
 	handle: VIEWER_CONTRACT.handle,
 	handleOptions: VIEWER_HANDLE_OPTIONS,
 	mount: mountFrameworkViewer,
@@ -72,22 +75,8 @@ export const VisioViewer = defineVueBinding({
 export function useVisioViewerState(
 	viewer: Ref<ViewerHandle | null | undefined>,
 ): Readonly<ShallowRef<ViewerState | null>> {
-	const state = shallowRef<ViewerState | null>(null);
-	watchEffect(
-		(onCleanup) => {
-			// A template ref can be exposed before onMounted creates its controller. Reading the
-			// reactive binding through the handle follows that transition as well as ref changes.
-			const source = viewerStateSource(() => viewer.value);
-			state.value = source.getSnapshot();
-			onCleanup(
-				source.subscribe(() => {
-					state.value = source.getSnapshot();
-				}),
-			);
-		},
-		{ flush: 'post' },
-	);
-	return state;
+	// The shared kit's composable: the exposed handle carries the contract's state store.
+	return useBindingState<ViewerState>(viewer);
 }
 export type {
 	ViewerState,

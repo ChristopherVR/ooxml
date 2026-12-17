@@ -98,6 +98,8 @@ vi.mock('ooxml-ui/visio', async (importOriginal) => ({
 				}),
 			} as unknown as MountedViewer,
 		});
+		// The real element carries its controller; the contract's state reads it from there.
+		Object.defineProperty(element, 'controller', { value: instance.binding.controller });
 		mocks.instances.push(instance);
 		return instance.binding;
 	}),
@@ -105,8 +107,15 @@ vi.mock('ooxml-ui/visio', async (importOriginal) => ({
 export function current(): FakeBinding {
 	return mocks.instances.at(-1)!;
 }
+/**
+ * Fires a viewer event the way the real binding does: the `events` callback first, then the DOM
+ * event on the element (what the standard lifecycle slots listen to).
+ */
 export function emit<K extends keyof ViewerEvents>(name: K, value: ViewerEvents[K]): void {
-	current().options.events?.[name]?.(value);
+	const target = current();
+	target.options.events?.[name]?.(value);
+	if (!target.destroyed)
+		target.binding.element.dispatchEvent(new CustomEvent(name, { detail: value }));
 }
 /** Publish a new controller state snapshot to every subscriber of the current mock. */
 export function setState(patch: Record<string, unknown>, target: FakeBinding = current()): void {

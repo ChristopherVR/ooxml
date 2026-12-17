@@ -1,18 +1,55 @@
-import { mountViewer, type MountedViewer } from 'ooxml-ui/visio';
+import { mountViewer, type MountedViewer, type VisioViewerElement } from 'ooxml-ui/visio';
 import type { ViewerState } from 'ooxml-ui/visio';
-import { deferredHandle, pickProps, sameHostFonts, type BindingContract } from 'ooxml-ui/bindings';
+import {
+	deferredHandle,
+	listenLifecycle,
+	pickProps,
+	sameHostFonts,
+	stateOf,
+	type BindingContract,
+	type StateStore,
+} from 'ooxml-ui/bindings';
 import {
 	eventKeys,
 	propertyKeys,
 	type ViewerCallbacks,
+	type ViewerEvents,
 	type ViewerOptions,
 	type ViewerProperties,
+	type VisioShapeSelection,
+	type VisioViewerMode,
 } from 'ooxml-ui/visio';
+
+/**
+ * The standard lifecycle callbacks every product's bindings offer under the same names (the
+ * `lifecycle` map of `VIEWER_CONTRACT`). Each is called after the matching `events` callback.
+ */
+export interface ViewerLifecycleCallbacks {
+	/** The viewer is mounted and its handle works (called once per mount). */
+	onReady?: ((handle: ViewerHandle) => void) | undefined;
+	onLoad?: ((document: ViewerEvents['document-load']) => void) | undefined;
+	onError?: ((error: Error) => void) | undefined;
+	onDirtyChange?: ((dirty: boolean) => void) | undefined;
+	onModeChange?: ((mode: VisioViewerMode) => void) | undefined;
+	onZoomChange?: ((zoom: number) => void) | undefined;
+	onSelectionChange?: ((selection: readonly VisioShapeSelection[]) => void) | undefined;
+}
+export const LIFECYCLE_CALLBACKS = [
+	'onReady',
+	'onLoad',
+	'onError',
+	'onDirtyChange',
+	'onModeChange',
+	'onZoomChange',
+	'onSelectionChange',
+] as const satisfies readonly (keyof ViewerLifecycleCallbacks)[];
 
 /** Framework props permit undefined; omitted values preserve the shared binding's state. */
 export type ViewerProps = { [K in keyof ViewerProperties]?: ViewerProperties[K] | undefined } & {
 	events?: ViewerCallbacks | undefined;
-};
+} & ViewerLifecycleCallbacks;
+/** What the framework adapters hand `mountFrameworkViewer`: properties, events and slots. */
+export type FrameworkViewerOptions = ViewerOptions & ViewerLifecycleCallbacks;
 export type ViewerHandle = Pick<
 	MountedViewer,
 	| 'element'
@@ -46,11 +83,36 @@ export type ViewerHandle = Pick<
  * so every property is `manual` here: `mountFrameworkViewer` sends them as revision-aware patches.
  * Events reach native outputs through the `events` callback map (`withEventEmitter`).
  */
-export const VIEWER_CONTRACT: BindingContract<never, ViewerProperties, ViewerHandle> = {
+export const VIEWER_CONTRACT: BindingContract<
+	VisioViewerElement,
+	ViewerProperties,
+	ViewerHandle,
+	never,
+	string,
+	ViewerState
+> = {
 	props: Object.fromEntries(
 		propertyKeys.map((key) => [key, { forward: 'manual' }]),
-	) as BindingContract<never, ViewerProperties>['props'],
+	) as BindingContract<VisioViewerElement, ViewerProperties>['props'],
 	events: {},
+	/**
+	 * The controller's own state is the reactive snapshot: it is immutable and replaced on every
+	 * change, so identity is the comparison, and the controller's `subscribe` is the change source.
+	 */
+	state: {
+		read: (element) => element.controller.state,
+		subscribe: (element, onChange) => element.controller.subscribe(() => onChange()),
+		same: Object.is,
+	},
+	lifecycle: {
+		onReady: 'mount',
+		onLoad: 'document-load',
+		onError: 'document-error',
+		onDirtyChange: 'dirty-change',
+		onModeChange: 'mode-change',
+		onZoomChange: 'zoom-change',
+		onSelectionChange: 'selection-change',
+	},
 	handle: {
 		element: 'get',
 		controller: 'get',
@@ -81,9 +143,15 @@ export const VIEWER_CONTRACT: BindingContract<never, ViewerProperties, ViewerHan
 /** The error every lazy handle member throws before mount and after unmount. */
 export const VIEWER_HANDLE_OPTIONS = { message: 'The viewer is not mounted.' } as const;
 
-/** One mapping for every property and event, shared by every framework adapter. */
-export function viewerOptions(props: ViewerProps): ViewerOptions {
-	return { events: props.events ?? {}, ...pickProps<ViewerOptions>(VIEWER_CONTRACT, props, true) };
+/** One mapping for every property, event and lifecycle slot, shared by every framework adapter. */
+export function viewerOptions(props: ViewerProps): FrameworkViewerOptions {
+	const options: FrameworkViewerOptions = {
+		events: props.events ?? {},
+		...pickProps<ViewerOptions>(VIEWER_CONTRACT, props, true),
+	};
+	for (const slot of LIFECYCLE_CALLBACKS)
+		if (props[slot] !== undefined) Object.assign(options, { [slot]: props[slot] });
+	return options;
 }
 
 /**
@@ -92,10 +160,14 @@ export function viewerOptions(props: ViewerProps): ViewerOptions {
  */
 export function mountFrameworkViewer(
 	container: HTMLElement,
-	initial: ViewerOptions,
+	initial: FrameworkViewerOptions,
 ): MountedViewer {
 	const binding = mountViewer(container, initial);
-	let previous: ViewerOptions = { ...initial };
+	let previous: FrameworkViewerOptions = { ...initial };
+	// The standard slots (`onDirtyChange`...) read the latest options at event time. `onReady` is
+	// called by the binding controller once mounted, with its handle.
+	let latest: FrameworkViewerOptions = previous;
+	const unlisten = listenLifecycle(binding.element, VIEWER_CONTRACT, () => latest);
 	let destroyed = false;
 	let updateRevision = 0;
 	const activePatches = new Set<ViewerOptions>();
@@ -104,7 +176,8 @@ export function mountFrameworkViewer(
 		update(next) {
 			if (destroyed) throw new Error('The viewer has been destroyed.');
 			const revision = ++updateRevision;
-			const snapshot: ViewerOptions = { ...next };
+			const snapshot: FrameworkViewerOptions = { ...next };
+			latest = snapshot;
 			const patch: ViewerOptions = { events: snapshot.events ?? {} };
 			for (const key of propertyKeys) {
 				const touchedByOlderCall = [...activePatches].some((active) => key in active);
@@ -139,6 +212,8 @@ export function mountFrameworkViewer(
 			if (destroyed) return;
 			destroyed = true;
 			previous = {};
+			latest = {};
+			unlisten();
 			binding.destroy();
 		},
 	};
@@ -151,19 +226,24 @@ export function viewerHandle(current: () => MountedViewer | undefined): ViewerHa
 
 /**
  * Framework-neutral view of the controller's state for native hooks, composables, signals and
- * stores. `current` returns the mounted handle or nothing; before mount and after unmount the
- * snapshot is `null` and subscribing is a no-op that the binding repeats once mounted.
+ * stores: the shared kit's state store. `current` returns a handle; a binding's handle carries the
+ * contract's store (`stateOf`), and a plain object with a `controller` is read directly. Before
+ * mount and after unmount the snapshot is `null` and subscribing is a no-op the binding repeats.
  */
-export interface ViewerStateSource {
-	subscribe(onChange: () => void): () => void;
-	getSnapshot(): ViewerState | null;
-}
+export type ViewerStateSource = StateStore<ViewerState>;
 export function viewerStateSource(
 	current: () => Pick<ViewerHandle, 'controller'> | null | undefined,
 ): ViewerStateSource {
+	const handle = () => {
+		try {
+			return current();
+		} catch {
+			return undefined;
+		}
+	};
 	const controller = () => {
 		try {
-			return current()?.controller;
+			return handle()?.controller;
 		} catch {
 			// Lazy handles throw before mount and after unmount; that is "no state yet".
 			return undefined;
@@ -171,10 +251,13 @@ export function viewerStateSource(
 	};
 	return {
 		subscribe(onChange) {
+			const store = stateOf<ViewerState>(handle());
+			if (store) return store.subscribe(onChange);
 			return controller()?.subscribe(() => onChange()) ?? (() => {});
 		},
 		getSnapshot() {
-			return controller()?.state ?? null;
+			const store = stateOf<ViewerState>(handle());
+			return store ? store.getSnapshot() : (controller()?.state ?? null);
 		},
 	};
 }

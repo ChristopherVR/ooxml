@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { build } from 'vite';
+import { build, transformWithOxc } from 'vite';
 import { VIEWER_PACKAGES } from './viewer-packages.mjs';
 import { rewriteEsmDeclarationImports } from '../../../scripts/checks/esm-declarations.mjs';
 
@@ -179,7 +179,7 @@ for (const [key, meta] of Object.entries(VIEWER_PACKAGES)) {
 				`import type { Component } from 'svelte';
 import type { Readable } from 'svelte/store';
 import type { ViewerProps, ViewerHandle, ViewerState } from './types/packages/bindings/src/common.js';
-declare const VisioViewer: Component<ViewerProps & { class?: string; style?: string }, Omit<ViewerHandle, 'element' | 'controller'> & { getHandle(): ViewerHandle; getState(): Readable<ViewerState | null> }>;
+declare const VisioViewer: Component<ViewerProps & { class?: string; style?: string; 'aria-label'?: string }, Omit<ViewerHandle, 'element' | 'controller'> & { getHandle(): ViewerHandle; getState(): Readable<ViewerState | null> }>;
 export default VisioViewer;
 `,
 			);
@@ -192,6 +192,16 @@ export default VisioViewer;
 				"export * from './runtime.js';\nexport { default, default as VisioViewer } from './VisioViewer.svelte';\n",
 			);
 			copyDeclarations(resolve(declarations, 'packages/svelte'), resolve(types, 'packages/svelte'));
+			// The runes helper stays a `.svelte.js` module: the host's Svelte compiler handles `$state`.
+			const runesSource = resolve(root, 'packages/bindings/src/viewer-state.svelte.ts');
+			const runes = await transformWithOxc(readFileSync(runesSource, 'utf8'), runesSource, {
+				lang: 'ts',
+			});
+			writeFileSync(resolve(outDir, 'viewer-state.svelte.js'), runes.code);
+			writeFileSync(
+				resolve(outDir, 'viewer-state.svelte.d.ts'),
+				"import type { ReadableState } from 'ooxml-ui/bindings';\nimport type { ViewerState } from './runtime.js';\nexport interface VisioViewerStateSource {\n\tgetState(): ReadableState<ViewerState>;\n}\nexport declare function useVisioViewerState(viewer: () => VisioViewerStateSource | undefined): {\n\treadonly current: ViewerState | null;\n};\n",
+			);
 			const names = ['DiagramCanvas', 'Toolbar', 'PageNavigation', 'Inspector', 'ShapesPane'];
 			for (const name of names) {
 				const source = readFileSync(resolve(directory, `src/${name}.svelte`), 'utf8').replace(
@@ -221,11 +231,13 @@ export default VisioViewer;
 			const { appendFileSync } = await import('node:fs');
 			appendFileSync(
 				resolve(outDir, 'index.d.ts'),
-				"export * from './types/packages/svelte/src/building-blocks.js';\n" + exports,
+				"export * from './types/packages/svelte/src/building-blocks.js';\nexport { useVisioViewerState, type VisioViewerStateSource } from './viewer-state.svelte.js';\n" +
+					exports,
 			);
 			appendFileSync(
 				resolve(outDir, 'index.svelte.js'),
-				"export { createViewerBuildingBlocks } from './runtime.js';\n" + exports,
+				"export { createViewerBuildingBlocks } from './runtime.js';\nexport { useVisioViewerState } from './viewer-state.svelte.js';\n" +
+					exports,
 			);
 		} else {
 			cpSync(

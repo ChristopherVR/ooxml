@@ -120,6 +120,8 @@ Events arrive through the `events` prop, keyed by event name. Return `false` fro
 | `collaboration-change` | Sharing started, stopped, or its status, sync or people changed.                     |
 | `office-ribbon-add-in` | A command of one of your `ribbonAddIns` tabs was chosen.                             |
 
+The standard lifecycle callbacks `onReady(handle)`, `onLoad`, `onError`, `onDirtyChange`, `onModeChange`, `onZoomChange` and `onSelectionChange` are also props, under the same names as the Word, Excel and PowerPoint bindings; each runs once per event, after the matching `events` callback.
+
 `useVisioViewerState(ref)` returns the live viewer state (page, zoom, selection, search, edit and undo state) through `useSyncExternalStore`, or `null` until the viewer mounts.
 
 ## Your own UI

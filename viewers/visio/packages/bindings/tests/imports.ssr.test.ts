@@ -45,3 +45,15 @@ it('Svelte server rendering emits an empty native host without mounting', () => 
 		'class="viewer"',
 	);
 });
+it('Solid server rendering keeps the host style and accessible name, escaped', () => {
+	const html = renderSolid(() =>
+		createComponent(SolidViewer, {
+			class: 'a"b',
+			style: { height: '40px' },
+			'aria-label': 'Q&A <diagram>',
+		}),
+	);
+	expect(html).toContain('class="a&quot;b"');
+	expect(html).toContain('style="height:40px"');
+	expect(html).toContain('aria-label="Q&amp;A <diagram>"');
+});
