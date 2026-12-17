@@ -22,10 +22,12 @@ export interface TableKeepNext {
 }
 
 /**
- * Keep chains within each cell. A chain can also link the row to the next one, and only the first
- * cell does that: Word 16 keeps a row with the next when the last paragraph of its first cell has
- * `w:keepNext`, and ignores the same paragraph in any other cell (modes 14 and 15).
- * `withinCells` false leaves out the chains between two paragraphs of one cell.
+ * Keep chains within each cell. The row can also be linked to the next one, and only the first
+ * paragraph of its first cell does that: Word 16 moves a row on with the next block when that
+ * paragraph has `w:keepNext` (directly or by style), and ignores the property on the cell's later
+ * paragraphs, its last one included, and in any other cell (modes 14 and 15; R-rangee-garder,
+ * M-130 t35, `__fixtures__/row-keep-paragraph`). Such a row moves on whole, even one that may
+ * split. `withinCells` false leaves out the chains between two paragraphs of one cell.
  */
 export function tableKeepNext(
 	source: LayoutTableRow,
@@ -34,29 +36,28 @@ export function tableKeepNext(
 ): TableKeepNext | undefined {
 	const cells = source.cells.map(cellParagraphs);
 	const kept = new Set(
-		cells.flatMap((cell, cellIndex) =>
+		cells.flatMap((cell) =>
 			cell
-				.filter((paragraph, index) =>
-					index + 1 < cell.length
-						? paragraph.keepNext && withinCells
-						: paragraph.keepNext && linkRows && cellIndex === 0,
-				)
+				.filter((paragraph, index) => withinCells && paragraph.keepNext && index + 1 < cell.length)
 				.map((paragraph) => paragraph.id),
 		),
 	);
-	if (!kept.size) return undefined;
 	const first = cells[0] ?? [];
-	// A first cell that starts a vertical merge lays its paragraphs over the rows it spans, so they
-	// do not tie this row to the next one whole; only the kept set (its in-cell chains from mode 15
-	// on) does, as before R-keepnext-tableau-36.
+	// A first cell that starts a vertical merge lays its paragraphs over the rows it spans, so its
+	// first paragraph does not tie this row to the next one whole: only a first cell kept throughout
+	// does, as before R-keepnext-tableau-36 (tdf152298, mode 12).
 	const merged = (source.cells[0]?.rowSpan ?? 1) > 1;
+	const linked = linkRows && !!first[0]?.keepNext;
+	if (!kept.size && !linked) return undefined;
 	return {
-		// Word links the whole row to the next when every paragraph of its first cell has
-		// `w:keepNext`, even in the modes whose row cuts ignore the chains inside a cell (mode 14,
-		// R-keepnext-tableau-36: the three rows move to the next page together).
-		wholeRow:
-			linkRows && first.length > 0 && first.every((p) => (merged ? kept.has(p.id) : p.keepNext)),
-		trailsRow: linkRows && !!first.at(-1)?.keepNext,
+		// The first paragraph links the row whole, split or not, and a run of such rows moves on
+		// together (chain-k0-k0 moves both rows to the next page, chain-k2-k2 neither).
+		wholeRow: merged
+			? linkRows &&
+				first.length > 0 &&
+				first.every((p, index) => p.keepNext && (withinCells || index + 1 === first.length))
+			: linked,
+		trailsRow: linked,
 		cut(row, available, following, fresh) {
 			let cut = available;
 			let prior: number;
