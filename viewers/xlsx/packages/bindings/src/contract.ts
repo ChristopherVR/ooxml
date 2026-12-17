@@ -29,11 +29,15 @@ import {
 	eventOptions as mapEventOptions,
 	pickProps,
 	readOnlyChange,
+	optionNames,
 	sameList,
 	shallowEqual,
 	svelteHandlerName,
 	type BindingContract,
 } from 'ooxml-ui/bindings';
+import { readEditorState, type SpreadsheetEditorState } from './editor-state';
+
+export { readEditorState, type SpreadsheetEditorState } from './editor-state';
 
 /** Editor state a framework passes down as props. */
 export interface EditorProps {
@@ -117,6 +121,11 @@ export interface EditorEventOptions {
 	 */
 	onLoad?: ((detail: WorkbookLoadDetail) => void) | undefined;
 	onWorkbookError?: ((error: Error) => void) | undefined;
+	/**
+	 * The standard lifecycle name for `onWorkbookError`, shared by every product's bindings: the
+	 * same `Error`, from the same event. Pass either; passing both calls both.
+	 */
+	onError?: ((error: Error) => void) | undefined;
 	onSelectionChange?: ((detail: SelectionChangeDetail) => void) | undefined;
 	onDirtyChange?: ((dirty: boolean) => void) | undefined;
 	/**
@@ -302,7 +311,8 @@ export const EDITOR_CONTRACT: BindingContract<
 	EditorProps,
 	EditorHandle,
 	EditorEventName,
-	keyof EditorEventOptions
+	keyof EditorEventOptions,
+	SpreadsheetEditorState
 > = {
 	props: {
 		locale: { forward: 'changed', fallback: 'en' },
@@ -408,9 +418,44 @@ export const EDITOR_CONTRACT: BindingContract<
 		setMode: 'call',
 		dirty: { fallback: false },
 	},
+	state: {
+		read: readEditorState,
+		events: [
+			'dirty-change',
+			'readonly-change',
+			'mode-change',
+			'zoom-change',
+			'sheet-change',
+			'selection-change',
+			'workbook-change',
+			'workbook-load',
+			'workbook-error',
+		],
+		// Undo history and loading change without a public event of their own.
+		subscribe: (element, onChange) =>
+			typeof element.subscribeEditorState === 'function'
+				? element.subscribeEditorState(onChange)
+				: () => {},
+	},
+	// The standard callback names: `onLoad`, `onDirtyChange`, `onModeChange`, `onZoomChange` and
+	// `onSelectionChange` are already Excel's own options (wired once), `onError` adds the standard
+	// name for `onWorkbookError`. `onReady` keeps receiving the element, as it always has.
+	lifecycle: {
+		onLoad: 'workbook-load',
+		onError: { event: 'workbook-error', args: eventArgs.field('error') },
+		onDirtyChange: 'dirty-change',
+		onModeChange: 'mode-change',
+		onZoomChange: 'zoom-change',
+		onSelectionChange: 'selection-change',
+	},
 };
 /** `onReady` is a callback of the binding, not an element event. */
 export const EDITOR_CALLBACKS = ['onReady'] as const;
+/** Every callback option of the adapters: the events', the standard `onError` and `onReady`. */
+export const EDITOR_OPTION_NAMES = [
+	...optionNames(EDITOR_CONTRACT),
+	...EDITOR_CALLBACKS,
+] as readonly (keyof EditorEventOptions)[];
 
 /** Copies exactly the shared props out of a framework's props/instance object. */
 export function pickEditorProps(source: EditorProps): EditorProps {

@@ -4,8 +4,19 @@ import {
 	type ValidationErrorDetail,
 } from 'xlsx-web-component';
 import type { Workbook } from '@christophervr/xlsx-core';
-import { bindElement, createSrcLoader } from 'ooxml-ui/bindings';
-import { EDITOR_CONTRACT, type EditorBinding, type EditorOptions } from './contract';
+import {
+	bindElement,
+	createElementState,
+	createSrcLoader,
+	type ElementState,
+} from 'ooxml-ui/bindings';
+import {
+	EDITOR_CONTRACT,
+	readEditorState,
+	type EditorBinding,
+	type EditorOptions,
+	type SpreadsheetEditorState,
+} from './contract';
 
 export * from './contract';
 
@@ -109,6 +120,19 @@ export function mountEditor(
 	host.append(element);
 	options.onReady?.(element);
 	return binding;
+}
+
+/**
+ * The editor's reactive state for code that holds the binding (vanilla, a Svelte action):
+ * `current`, `subscribe(run)` (a Svelte store) and `dispose()`. Follows the element until disposed.
+ */
+export function createSpreadsheetEditorState(
+	binding: Pick<EditorBinding, 'element'>,
+): ElementState<SpreadsheetEditorState> {
+	return createElementState(binding.element, {
+		...EDITOR_CONTRACT.state!,
+		read: readEditorState,
+	});
 }
 
 /** Host callbacks that stand in for the dialogs the application opens (see `SurfaceHostActions`). */

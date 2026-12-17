@@ -21,6 +21,7 @@ export type {
 	EditorHandle,
 	EditorOptions,
 	EditorProps,
+	SpreadsheetEditorState,
 } from './index';
 
 export { mountEditorSurface, type SurfaceOptions } from './index';

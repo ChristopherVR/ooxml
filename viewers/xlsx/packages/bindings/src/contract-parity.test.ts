@@ -135,6 +135,15 @@ describe('every framework adapter matches the contract', () => {
 		);
 		expect(missing(SpreadsheetEditorComponent.prototype)).toEqual([]);
 	});
+	it('Angular signals: one signal input per prop, one output per callback', async () => {
+		const { SpreadsheetEditorSignalsComponent } = await import('./angular');
+		const mirror = reflectComponentType(SpreadsheetEditorSignalsComponent)!;
+		expect(sorted(mirror.inputs.map((input) => input.propName))).toEqual(sorted(EDITOR_PROP_KEYS));
+		// The `readOnly` model's output is `readOnlyChange`; the handle is the `handle` field.
+		expect(sorted(mirror.outputs.map((output) => output.templateName))).toEqual(
+			sorted(OPTIONS.map(angularOutputName)),
+		);
+	});
 	it('Svelte: every event and onready reach their lower-case props; exports the handle', () => {
 		const target = newHost();
 		const handlers = spies(svelteHandlerName);

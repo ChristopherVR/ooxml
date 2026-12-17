@@ -5,6 +5,7 @@ import {
 	Input,
 	Output,
 	inject,
+	signal,
 	type AfterViewInit,
 	type OnChanges,
 	type OnDestroy,
@@ -27,16 +28,20 @@ import type {
 	ExcelCustomization,
 	HostFontsOption,
 } from 'xlsx-web-component';
-import { angularOutputs, installHandle } from 'ooxml-ui/bindings';
+import { angularOutputs, followStore, installHandle } from 'ooxml-ui/bindings';
 import {
 	EDITOR_CALLBACKS,
 	EDITOR_CONTRACT,
+	createSpreadsheetEditorState,
 	mountEditor,
 	pickEditorProps,
 	type EditorBinding,
 	type EditorEventOptions,
 	type EditorHandle,
+	type SpreadsheetEditorState,
 } from './index';
+
+export { SpreadsheetEditorSignalsComponent } from './angular-signals';
 
 /** The handle members, defined on the prototype from `EDITOR_CONTRACT.handle`. */
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- members come from installHandle.
@@ -76,6 +81,8 @@ export class SpreadsheetEditorComponent implements AfterViewInit, OnChanges, OnD
 	 */
 	@Output() workbookLoad = new EventEmitter<WorkbookLoadDetail>();
 	@Output() workbookError = new EventEmitter<Error>();
+	/** The standard name for `workbookError`: the same `Error`, from the same event. */
+	@Output() error = new EventEmitter<Error>();
 	@Output() selectionChange = new EventEmitter<SelectionChangeDetail>();
 	@Output() dirtyChange = new EventEmitter<boolean>();
 	/**
@@ -96,8 +103,14 @@ export class SpreadsheetEditorComponent implements AfterViewInit, OnChanges, OnD
 	@Output() ribbonAddIn = new EventEmitter<RibbonAddInCommandDetail>();
 	@Output() collaborationChange = new EventEmitter<XlsxCollaborationState>();
 	@Output() ready = new EventEmitter<XlsxEditorElement>();
+	/**
+	 * The editor's state (`dirty`, `mode`, `zoom`, `activeSheet`, `selection`, `canUndo`, ...) as a
+	 * signal: `null` before the view is initialised and after destroy.
+	 */
+	readonly state = signal<SpreadsheetEditorState | null>(null);
 	private host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private binding?: EditorBinding;
+	private stopState?: () => void;
 	static {
 		installHandle(this.prototype, EDITOR_CONTRACT.handle, (self) => self.binding, {
 			lenientGetters: true,
@@ -113,11 +126,19 @@ export class SpreadsheetEditorComponent implements AfterViewInit, OnChanges, OnD
 	}
 	ngAfterViewInit() {
 		this.binding = mountEditor(this.host.nativeElement, this.options());
+		const source = createSpreadsheetEditorState(this.binding);
+		const stop = followStore(source.store, (value) => this.state.set(value));
+		this.stopState = () => {
+			stop();
+			source.dispose();
+			this.state.set(null);
+		};
 	}
 	ngOnChanges() {
 		this.binding?.update(this.options());
 	}
 	ngOnDestroy() {
+		this.stopState?.();
 		this.binding?.destroy();
 	}
 }

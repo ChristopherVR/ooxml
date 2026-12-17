@@ -1,11 +1,12 @@
 <script lang="ts">
   import type { CloudOpenedFile } from 'ooxml-core/embedding';
-  import type { XlsxEditorMode } from 'xlsx-web-component';
-  import { deferredHandle, mountEditor, svelteEditorOptions, type EditorBinding, type EditorEventHandlers, type EditorOptions, type EditorProps, type EditorHandle } from './index';
+  import { createSpreadsheetEditorState, deferredHandle, mountEditor, type SpreadsheetEditorState, svelteEditorOptions, type EditorBinding, type EditorEventHandlers, type EditorOptions, type EditorProps, type EditorHandle } from './index';
   type Props = EditorProps & {
     onworkbookchange?: EditorEventHandlers['workbook-change'];
     onload?: EditorEventHandlers['workbook-load'];
     onworkbookerror?: EditorEventHandlers['workbook-error'];
+    /** The standard name for `onworkbookerror`. */
+    onerror?: ((error: Error) => void) | undefined;
     onselectionchange?: EditorEventHandlers['selection-change'];
     ondirtychange?: EditorEventHandlers['dirty-change'];
     onreadonlychange?: EditorEventHandlers['readonly-change'];
@@ -23,21 +24,28 @@
     class?: string;
     style?: string;
   };
-  let { workbook, bytes, src, fileName, readOnly = false, locale = 'en', theme = 'auto', authorName = 'Author', validateReplace = false, showToolbar = true, showFormulaBar = true, hiddenActions = [], ribbonAddIns, themeColors, collaboration, customization, storage, fileProviders, imageProvider, googleFonts, fonts, limits, onworkbookchange, onload, onworkbookerror, onselectionchange, ondirtychange, onreadonlychange, onmodechange, onzoomchange, onfilecommand, onworkbookwarning, onribbonaction, onribboncustomize, onsheetchange, onribbonaddin, oncollaborationchange, onready, class: className, style }: Props = $props();
+  let { workbook, bytes, src, fileName, readOnly = false, locale = 'en', theme = 'auto', authorName = 'Author', validateReplace = false, showToolbar = true, showFormulaBar = true, hiddenActions = [], ribbonAddIns, themeColors, collaboration, customization, storage, fileProviders, imageProvider, googleFonts, fonts, limits, onworkbookchange, onload, onworkbookerror, onerror, onselectionchange, ondirtychange, onreadonlychange, onmodechange, onzoomchange, onfilecommand, onworkbookwarning, onribbonaction, onribboncustomize, onsheetchange, onribbonaddin, oncollaborationchange, onready, class: className, style }: Props = $props();
   let binding: EditorBinding | undefined;
   const handle = deferredHandle(() => binding);
   // Live `element` and `dirty`, the same handle vocabulary as the other frameworks (`EDITOR_HANDLE_KEYS`).
   let mountedElement = $state.raw<EditorHandle['element'] | undefined>();
   let dirtyState = $state(false);
+  let liveState = $state.raw<SpreadsheetEditorState | null>(null);
+  let stopState: (() => void) | undefined;
   const element = $derived(mountedElement);
   const dirty = $derived(dirtyState);
+  /** The editor's state (`dirty`, `mode`, `zoom`, `activeSheet`, `selection`, `canUndo`, ...); `null` until mounted. */
+  const editorState = $derived(liveState);
   function attach(host: HTMLElement, options: Props) {
     // Callback props are the lower-case options (`onworkbookchange`); `dirty` is tracked on the way.
     const tracked = (value: Props): EditorOptions => ({ ...svelteEditorOptions(value), onDirtyChange: (next: boolean) => { dirtyState = next; value.ondirtychange?.(next); } });
     binding = mountEditor(host, tracked(options));
     mountedElement = binding.element;
     dirtyState = binding.dirty;
-    return { update(next: Props) { binding?.update(tracked(next)); }, destroy() { binding?.destroy(); binding = undefined; mountedElement = undefined; dirtyState = false; } };
+    const source = createSpreadsheetEditorState(binding);
+    const stop = source.subscribe((value) => { liveState = value; });
+    stopState = () => { stop(); source.dispose(); liveState = null; };
+    return { update(next: Props) { binding?.update(tracked(next)); }, destroy() { stopState?.(); stopState = undefined; binding?.destroy(); binding = undefined; mountedElement = undefined; dirtyState = false; } };
   }
   export function load(input: Uint8Array | ArrayBuffer, name?: string) { return handle.load(input, name); }
   export function newWorkbook() { handle.newWorkbook(); }
@@ -58,11 +66,11 @@
   export function getZoom() { return handle.getZoom(); }
   export function setZoom(percent: number) { handle.setZoom(percent); }
   export function getMode() { return handle.getMode(); }
-  export function setMode(mode: XlsxEditorMode) { handle.setMode(mode); }
+  export function setMode(mode: ReturnType<EditorHandle['getMode']>) { handle.setMode(mode); }
   /** @deprecated Read the dirty property instead. */
   export function isDirty() { return handle.dirty; }
   /** @deprecated Read the element property instead. */
   export function getElement() { return binding?.element; }
-  export { element, dirty };
+  export { element, dirty, editorState };
 </script>
-<div class={className} {style} use:attach={{ workbook, bytes, src, fileName, readOnly, locale, theme, authorName, validateReplace, showToolbar, showFormulaBar, hiddenActions, ribbonAddIns, themeColors, collaboration, customization, storage, fileProviders, imageProvider, googleFonts, fonts, limits, onworkbookchange, onload, onworkbookerror, onselectionchange, ondirtychange, onreadonlychange, onmodechange, onzoomchange, onfilecommand, onworkbookwarning, onribbonaction, onribboncustomize, onsheetchange, onribbonaddin, oncollaborationchange, onready }}></div>
+<div class={className} {style} use:attach={{ workbook, bytes, src, fileName, readOnly, locale, theme, authorName, validateReplace, showToolbar, showFormulaBar, hiddenActions, ribbonAddIns, themeColors, collaboration, customization, storage, fileProviders, imageProvider, googleFonts, fonts, limits, onworkbookchange, onload, onworkbookerror, onerror, onselectionchange, ondirtychange, onreadonlychange, onmodechange, onzoomchange, onfilecommand, onworkbookwarning, onribbonaction, onribboncustomize, onsheetchange, onribbonaddin, oncollaborationchange, onready }}></div>

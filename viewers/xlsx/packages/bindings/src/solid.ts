@@ -1,6 +1,7 @@
 import { contractOptions } from 'ooxml-ui/bindings';
-import { createSolidBinding } from 'ooxml-ui/bindings/solid';
-import type { EditorBinding, EditorHandle, EditorOptions } from './index';
+import { createBindingState, createSolidBinding } from 'ooxml-ui/bindings/solid';
+import type { Accessor } from 'solid-js';
+import type { EditorBinding, EditorHandle, EditorOptions, SpreadsheetEditorState } from './index';
 import { EDITOR_CALLBACKS, EDITOR_CONTRACT, mountEditor } from './index';
 
 export interface SpreadsheetEditorProps extends EditorOptions {
@@ -13,9 +14,22 @@ export const SpreadsheetEditor = createSolidBinding<
 	SpreadsheetEditorProps,
 	EditorHandle,
 	EditorOptions,
-	EditorBinding
+	EditorBinding,
+	EditorHandle['element'],
+	SpreadsheetEditorState
 >({
 	handle: EDITOR_CONTRACT.handle,
 	mount: mountEditor,
+	contract: EDITOR_CONTRACT,
 	options: (props) => contractOptions(EDITOR_CONTRACT, props, undefined, EDITOR_CALLBACKS),
 });
+
+/**
+ * The editor's state as an accessor, from the handle `editorRef` delivered (keep it in a signal):
+ * `null` until then and after unmount. Call it inside a component or root.
+ */
+export function createSpreadsheetEditorState(
+	handle: Accessor<EditorHandle | undefined>,
+): Accessor<SpreadsheetEditorState | null> {
+	return createBindingState<SpreadsheetEditorState>(handle);
+}

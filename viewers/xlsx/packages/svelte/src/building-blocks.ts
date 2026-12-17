@@ -1,5 +1,5 @@
 import { onDestroy } from 'svelte';
-import { writable } from 'svelte/store';
+import { fromStore, writable } from 'svelte/store';
 import {
 	createBuildingBlockSession,
 	emptyBuildingBlockState,
@@ -23,6 +23,54 @@ export function createViewerBuildingBlocks(initial: BuildingBlockOptions = {}) {
 		handle: session.handle,
 		canvasProps: { mount: session.mount },
 		destroy: session.destroy,
+	};
+}
+
+/**
+ * The runes form of `createViewerBuildingBlocks`: the same engine, with the state as reactive
+ * properties (`blocks.toolbarProps`, `blocks.loading`, `blocks.availability`, ...) read without a
+ * `$` store prefix. Call it during component initialisation and forward reactive options with
+ * `$effect(() => blocks.update({ workbook, canEdit }))`.
+ */
+export function useViewerBuildingBlocks(initial: BuildingBlockOptions = {}) {
+	const blocks = createViewerBuildingBlocks(initial);
+	const current = fromStore(blocks);
+	const read = () => current.current;
+	return {
+		get state() {
+			return read();
+		},
+		get toolbarProps() {
+			return read().toolbarProps;
+		},
+		get loading() {
+			return read().loading;
+		},
+		get error() {
+			return read().error;
+		},
+		get mode() {
+			return read().mode;
+		},
+		get dirty() {
+			return read().dirty;
+		},
+		get selection() {
+			return read().selection;
+		},
+		get collaboration() {
+			return read().collaboration;
+		},
+		get editError() {
+			return read().editError;
+		},
+		get availability() {
+			return read().availability;
+		},
+		update: blocks.update,
+		handle: blocks.handle,
+		canvasProps: blocks.canvasProps,
+		destroy: blocks.destroy,
 	};
 }
 

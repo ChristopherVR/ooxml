@@ -1,4 +1,4 @@
-import type { PropType } from 'vue';
+import type { PropType, Ref, ShallowRef } from 'vue';
 import type { ImageProvider, Workbook, XlsxLoadLimits } from '@christophervr/xlsx-core';
 import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
 import type { GoogleFontsOption } from 'ooxml-core/text';
@@ -10,8 +10,13 @@ import type {
 	ExcelCustomization,
 	HostFontsOption,
 } from 'xlsx-web-component';
-import { defineVueBinding } from 'ooxml-ui/bindings/vue';
-import { EDITOR_CONTRACT, mountEditor, type EditorPropKey } from './index';
+import { defineVueBinding, useBindingState } from 'ooxml-ui/bindings/vue';
+import {
+	EDITOR_CONTRACT,
+	mountEditor,
+	type EditorPropKey,
+	type SpreadsheetEditorState,
+} from './index';
 /**
  * Kebab-case emits for every editor event plus `ready`, `v-model:readOnly` (the host's switch,
  * never a role lock) and the handle on the template ref, all generated from `EDITOR_CONTRACT`.
@@ -49,3 +54,13 @@ export const SpreadsheetEditor = defineVueBinding({
 	handle: EDITOR_CONTRACT.handle,
 	mount: mountEditor,
 });
+
+/**
+ * Composable: the editor's state through a template ref to `SpreadsheetEditor`, as a readonly
+ * `shallowRef` (`null` before mount and after unmount). Call it in `setup`.
+ */
+export function useSpreadsheetEditorState(
+	editor: Ref<unknown>,
+): Readonly<ShallowRef<SpreadsheetEditorState | null>> {
+	return useBindingState<SpreadsheetEditorState>(editor);
+}
