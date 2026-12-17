@@ -1,4 +1,8 @@
-import { effectiveMode, prepareDiagramBlock } from '../../bindings/src/building-blocks';
+import {
+	buildingBlockEvents,
+	effectiveMode,
+	prepareDiagramBlock,
+} from '../../bindings/src/building-blocks';
 import {
 	toolbarGroups,
 	type ToolbarControl,
@@ -53,7 +57,10 @@ export interface BuildingBlockOptions extends BuildingBlockHostCallbacks {
 	onDocumentChange?:
 		| ((document: NonNullable<ViewerController['state']['document']>) => void)
 		| undefined;
+	/** Unsaved changes appeared or were saved: called on each transition, not on every edit. */
 	onDirtyChange?: ((dirty: boolean) => void) | undefined;
+	/** The effective mode (`edit` or `view`) changed. */
+	onModeChange?: ((mode: 'edit' | 'view') => void) | undefined;
 	onDocumentError?: ((error: Error) => void) | undefined;
 }
 export interface DiagramCanvasProps {
@@ -89,13 +96,7 @@ export function useViewerBuildingBlocks(options: BuildingBlockOptions = {}) {
 	useEffect(() => {
 		const generation = ++epoch.current;
 		const stop = controller.subscribe(setState);
-		const events = controller.onEvent((name, detail) => {
-			if (name === 'document-change') {
-				const change = detail as { document: NonNullable<typeof state.document>; dirty: boolean };
-				latest.current.onDocumentChange?.(change.document);
-				latest.current.onDirtyChange?.(change.dirty);
-			} else if (name === 'document-error') latest.current.onDocumentError?.(detail as Error);
-		});
+		const events = controller.onEvent(buildingBlockEvents(() => latest.current));
 		return () => {
 			stop();
 			events();

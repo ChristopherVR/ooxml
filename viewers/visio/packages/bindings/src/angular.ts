@@ -47,10 +47,18 @@ export class VisioViewerComponent implements AfterViewInit, OnChanges, OnDestroy
 	/** Host font files: drawn, printed and embedded in PDF (`<visio-viewer>.fonts`). */
 	@Input() fonts?: ViewerProperties['fonts'];
 	@Input() limits?: ViewerProperties['limits'];
+	/** `light`, `dark` or `auto` (default): this viewer's own Office theme scope. */
+	@Input() theme?: ViewerProperties['theme'];
+	/** `--vv-*` colour overrides applied inline on the viewer. */
+	@Input() themeColors?: ViewerProperties['themeColors'];
 	@Input() events?: ViewerCallbacks;
 	@Output() documentLoad = new EventEmitter<ViewerEvents['document-load']>();
 	@Output() documentChange = new EventEmitter<ViewerEvents['document-change']>();
 	@Output() documentError = new EventEmitter<ViewerEvents['document-error']>();
+	/** Unsaved changes appeared or were saved. */
+	@Output() dirtyChange = new EventEmitter<ViewerEvents['dirty-change']>();
+	/** The drawing became editable (`edit`) or read-only (`view`). */
+	@Output() modeChange = new EventEmitter<ViewerEvents['mode-change']>();
 	@Output() pageChange = new EventEmitter<ViewerEvents['page-change']>();
 	@Output() zoomChange = new EventEmitter<ViewerEvents['zoom-change']>();
 	@Output() shapeSelect = new EventEmitter<ViewerEvents['shape-select']>();
@@ -78,6 +86,8 @@ export class VisioViewerComponent implements AfterViewInit, OnChanges, OnDestroy
 		'document-load': this.documentLoad,
 		'document-change': this.documentChange,
 		'document-error': this.documentError,
+		'dirty-change': this.dirtyChange,
+		'mode-change': this.modeChange,
 		'page-change': this.pageChange,
 		'zoom-change': this.zoomChange,
 		'shape-select': this.shapeSelect,
@@ -125,6 +135,9 @@ export type {
 	FontUrlSource,
 	HostFont,
 	HostFontsOption,
+	VisioViewerMode,
+	VisioThemeMode,
+	VisioThemeColors,
 } from './common';
 
 // A new shared property must also become an actual Angular input on this class.

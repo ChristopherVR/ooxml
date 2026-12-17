@@ -21,7 +21,10 @@ export interface BuildingBlockOptions extends BuildingBlockHostCallbacks {
 	onDocumentChange?:
 		| ((document: NonNullable<ViewerController['state']['document']>) => void)
 		| undefined;
+	/** Unsaved changes appeared or were saved: called on each transition, not on every edit. */
 	onDirtyChange?: ((dirty: boolean) => void) | undefined;
+	/** The effective mode (`edit` or `view`) changed: permission, a role or a source-less file. */
+	onModeChange?: ((mode: 'edit' | 'view') => void) | undefined;
 	onDocumentError?: ((error: Error) => void) | undefined;
 }
 type Api = Pick<
@@ -42,6 +45,27 @@ export function buildingBlock<K extends keyof Api>(key: K): Api[K] {
 export function effectiveMode(state: ViewerController['state']): 'edit' | 'view' {
 	return buildingBlock('diagramMode')(state);
 }
+/**
+ * One mapping from controller events to the building-block callbacks, shared by every adapter.
+ * `latest` returns the options of the moment, so a replaced callback is the one called.
+ */
+export function buildingBlockEvents(
+	latest: () => Pick<
+		BuildingBlockOptions,
+		'onDocumentChange' | 'onDirtyChange' | 'onModeChange' | 'onDocumentError'
+	>,
+): Parameters<ViewerController['onEvent']>[0] {
+	return (name, detail) => {
+		const options = latest();
+		if (name === 'document-change')
+			options.onDocumentChange?.(
+				(detail as { document: NonNullable<ViewerController['state']['document']> }).document,
+			);
+		else if (name === 'dirty-change') options.onDirtyChange?.(detail as boolean);
+		else if (name === 'mode-change') options.onModeChange?.(detail as 'edit' | 'view');
+		else if (name === 'document-error') options.onDocumentError?.(detail as Error);
+	};
+}
 /** Framework-neutral ownership only; each adapter supplies its own reactive state. */
 export function createBuildingBlockSession(initial: BuildingBlockOptions = {}) {
 	const controller = new ViewerController(createWorkerParser());
@@ -52,16 +76,7 @@ export function createBuildingBlockSession(initial: BuildingBlockOptions = {}) {
 	let host: HTMLElement | null = null;
 	let disposeCanvas: (() => void) | undefined;
 	let destroyed = false;
-	const stopEvents = controller.onEvent((name, detail) => {
-		if (name === 'document-change') {
-			const change = detail as {
-				document: NonNullable<typeof controller.state.document>;
-				dirty: boolean;
-			};
-			options.onDocumentChange?.(change.document);
-			options.onDirtyChange?.(change.dirty);
-		} else if (name === 'document-error') options.onDocumentError?.(detail as Error);
-	});
+	const stopEvents = controller.onEvent(buildingBlockEvents(() => options));
 	const fit = () => {
 		if (host) buildingBlock('fitDiagramCanvas')(host, controller);
 	};
@@ -133,6 +148,10 @@ export type {
 	DiagramToolbarHostCallbacks,
 	DiagramMode,
 	DiagramTool,
+	DiagramActions,
+	DiagramActionId,
+	DiagramActionState,
+	DiagramActionFailureCode,
 	ViewerController,
 } from 'ooxml-ui/visio';
 

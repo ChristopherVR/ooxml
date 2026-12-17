@@ -1,9 +1,10 @@
-import { editErrorMessage, isEditCancellation, visioSelectionIsOnPage } from 'ooxml-core/visio/ui';
+import { editErrorMessage, isEditCancellation } from 'ooxml-core/visio/ui';
 import { canEditDiagram, type ViewerController, type ViewerState } from './controller';
 import { canvasServices } from './canvas-services';
 import { deleteDiagramSelection } from './canvas-keys';
 import { DIAGRAM_TOOLS, type DiagramTool } from './diagram-tool';
 import { normalizeVisioLocale, translateRibbonText } from './ribbon-locale';
+import { describeDiagramActions } from './building-blocks-actions';
 
 /** Every label a custom toolbar may show; each has an entry in every Visio locale. */
 export const DIAGRAM_TOOLBAR_LABEL_KEYS = [
@@ -92,11 +93,7 @@ export function diagramToolbarProps(
 	const labels = labelsFor(locale);
 	const idle = !state.loading && !state.edit.busy;
 	const canEdit = canEditDiagram(state) && idle;
-	const page = state.document?.pages[state.pageIndex];
-	const selected = state.selectedShapes.length;
-	const onPage =
-		!!page && state.selectedShapes.every((shape) => visioSelectionIsOnPage(shape, page.id));
-	const hasSource = state.edit.sourceAvailable && idle && !!page;
+	const actions = describeDiagramActions(state, callbacks);
 	// Clipboard and delete failures are announced on the canvas, as in the full viewer.
 	const call = (run: () => Promise<void>) => () =>
 		run().catch((error: unknown) => {
@@ -117,19 +114,21 @@ export function diagramToolbarProps(
 		pages: state.document?.pages.map((entry) => ({ id: entry.id, name: entry.name })) ?? [],
 		zoom: state.zoom,
 		selection: state.selectedShapes,
-		canUndo: canEdit && state.edit.canUndo,
-		canRedo: canEdit && state.edit.canRedo,
-		canDuplicate: canEdit && selected > 0,
-		canGroup: canEdit && selected > 1,
-		canUngroup: canEdit && selected > 0,
-		canDelete: canEdit && selected > 0 && onPage,
-		canCut: canEdit && hasSource && selected > 0 && onPage,
-		canCopy: hasSource && selected > 0 && onPage,
-		canPaste: canEdit && hasSource,
+		/** Every action's availability and, when unavailable, its failure code. */
+		actions,
+		canUndo: actions.undo.available,
+		canRedo: actions.redo.available,
+		canDuplicate: actions.duplicate.available,
+		canGroup: actions.group.available,
+		canUngroup: actions.ungroup.available,
+		canDelete: actions.delete.available,
+		canCut: actions.cut.available,
+		canCopy: actions.copy.available,
+		canPaste: actions.paste.available,
 		/** Whether the shape-creation tools and the shapes pane may add shapes. */
-		canDraw: canEdit && !!page,
-		canZoomIn: !!page && state.zoom < 8,
-		canZoomOut: !!page && state.zoom > 0.1,
+		canDraw: actions.draw.available,
+		canZoomIn: actions.zoomIn.available,
+		canZoomOut: actions.zoomOut.available,
 		tool: state.tool,
 		tools,
 		search: {

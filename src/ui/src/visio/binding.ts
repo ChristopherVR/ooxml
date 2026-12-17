@@ -93,6 +93,9 @@ export function mountViewer(container: HTMLElement, initial: ViewerOptions = {})
 				element.fileProviders = options.fileProviders;
 			else if (key === 'customization' && options.customization !== undefined)
 				element.customization = options.customization;
+			else if (key === 'theme' && options.theme !== undefined) element.theme = options.theme;
+			else if (key === 'themeColors' && options.themeColors !== undefined)
+				element.themeColors = options.themeColors;
 			// The element ignores the same files again, so a re-render registers nothing twice.
 			else if (key === 'fonts' && options.fonts !== undefined) element.fonts = options.fonts;
 		}

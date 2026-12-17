@@ -1739,6 +1739,9 @@ export class ViewerController {
 		}
 		if (!this.#destroyed && revision === this.#revision && previous !== this.#state.selectedShapes)
 			this.#emit('selection-change', this.#state.selectedShapes);
+		// Transitions only, after subscribers saw the new state, compared with what hosts were last
+		// told: a nested change that supersedes this one reports the net result once.
+		if (!this.#destroyed && revision === this.#revision) this.#emitTransitions();
 		if (!this.#destroyed && !this.#clipboardQueued) {
 			this.#clipboardQueued = true;
 			queueMicrotask(() => {
@@ -1747,6 +1750,20 @@ export class ViewerController {
 			});
 		}
 		return !this.#destroyed && revision === this.#revision;
+	}
+	#reportedDirty = false;
+	#reportedEditable = false;
+	#emitTransitions(): void {
+		const dirty = this.#state.edit.dirty;
+		if (dirty !== this.#reportedDirty) {
+			this.#reportedDirty = dirty;
+			this.#emit('dirty-change', dirty);
+		}
+		const editable = canEditDiagram(this.#state);
+		if (!this.#destroyed && editable !== this.#reportedEditable) {
+			this.#reportedEditable = editable;
+			this.#emit('mode-change', editable ? 'edit' : 'view');
+		}
 	}
 	#notify(callback: () => void): boolean {
 		try {

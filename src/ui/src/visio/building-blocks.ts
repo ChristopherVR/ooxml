@@ -21,6 +21,13 @@ export type {
 	DiagramToolSummary,
 } from './building-blocks-toolbar';
 export { mountDiagramShapes } from './building-blocks-shapes';
+export { describeDiagramActions } from './building-blocks-actions';
+export type {
+	DiagramActionFailureCode,
+	DiagramActionId,
+	DiagramActionState,
+	DiagramActions,
+} from './building-blocks-actions';
 export {
 	DIAGRAM_DRAW_TOOLS,
 	DIAGRAM_OBJECT_TOOLS,

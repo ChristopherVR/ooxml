@@ -119,6 +119,11 @@ export function mountFrameworkViewer(
 			// A host that stops passing readOnly is no longer restricting: reset it, as false would.
 			if (snapshot.readOnly === undefined && previous.readOnly !== undefined)
 				Object.assign(patch, { readOnly: false });
+			// Likewise a host that drops its theme returns the viewer to the page's theme.
+			if (snapshot.theme === undefined && previous.theme !== undefined)
+				Object.assign(patch, { theme: 'auto' });
+			if (snapshot.themeColors === undefined && previous.themeColors !== undefined)
+				Object.assign(patch, { themeColors: null });
 			// Nested updates compare against committed inputs, never an older patch's pending values.
 			// They must also restore unchanged inputs touched by an older call still in progress.
 			// A failed or superseded call leaves the latest successful snapshot intact.
@@ -201,6 +206,13 @@ export { eventKeys, propertyKeys };
 export type { ViewerEvents, VsdxSource } from 'ooxml-ui/visio';
 export type { FontUrlSource, HostFont, HostFontsOption } from 'ooxml-ui/visio';
 export type { VisioShapeSelection } from 'ooxml-ui/visio';
+export type { VisioViewerMode, VisioThemeMode, VisioThemeColors } from 'ooxml-ui/visio';
+export type {
+	DiagramActions,
+	DiagramActionId,
+	DiagramActionState,
+	DiagramActionFailureCode,
+} from 'ooxml-ui/visio';
 export { ViewerController, type ViewerState } from 'ooxml-ui/visio';
 export type { SvgExportOptions, SvgExportResult } from 'ooxml-ui/visio';
 export type {

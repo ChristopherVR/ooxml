@@ -62,7 +62,8 @@ describe('headless viewer controller', () => {
 		first.resolve(demoDocument);
 		await a;
 		expect(controller.state.document).toBe(newer);
-		expect(events).toHaveBeenCalledTimes(1);
+		// One load reported, and the drawing turning editable once.
+		expect(events.mock.calls.map(([name]) => name)).toEqual(['mode-change', 'document-load']);
 	});
 	it('external replacement invalidates pending loads and old failures', async () => {
 		const old = pending<VisioDocument>();

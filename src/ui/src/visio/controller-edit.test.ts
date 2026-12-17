@@ -139,7 +139,9 @@ it('reentrant source replacement on edit commit suppresses obsolete event', asyn
 	});
 	await viewer.replacePlainText('0', '1', 'a');
 	expect(viewer.state.edit.sourceAvailable).toBe(false);
-	expect(events).not.toHaveBeenCalled();
+	// The superseded edit reports no document-change; the replacement's net state does report
+	// once: the drawing is model-only now (view), and never reported dirty.
+	expect(events.mock.calls).toEqual([['mode-change', 'view']]);
 });
 it('model-only and destroyed controllers cannot edit/save', async () => {
 	const viewer = setup();

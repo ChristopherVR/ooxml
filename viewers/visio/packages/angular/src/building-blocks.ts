@@ -48,6 +48,7 @@ export class ViewerBuildingBlocks {
 	readonly mode = computed(() => effectiveMode(this.state()));
 	readonly documentChange = new EventEmitter<NonNullable<typeof this.controller.state.document>>();
 	readonly dirtyChange = new EventEmitter<boolean>();
+	readonly modeChange = new EventEmitter<'edit' | 'view'>();
 	readonly documentError = new EventEmitter<Error>();
 	readonly canvasProps = { mount: (node: HTMLElement | null) => this.session.mount(node) };
 	readonly inspectorProps = { controller: this.controller };
@@ -82,6 +83,10 @@ export class ViewerBuildingBlocks {
 			onDirtyChange: (dirty) => {
 				this.dirtyChange.emit(dirty);
 				options.onDirtyChange?.(dirty);
+			},
+			onModeChange: (mode) => {
+				this.modeChange.emit(mode);
+				options.onModeChange?.(mode);
 			},
 			onDocumentError: (error) => {
 				this.documentError.emit(error);
@@ -118,6 +123,7 @@ export class ViewerBuildingBlocksComponent implements OnChanges, OnInit {
 	@Input() onOpenShareDialog?: () => void;
 	@Output() readonly documentChange = this.blocks.documentChange;
 	@Output() readonly dirtyChange = this.blocks.dirtyChange;
+	@Output() readonly modeChange = this.blocks.modeChange;
 	@Output() readonly documentError = this.blocks.documentError;
 	ngOnInit() {
 		this.ngOnChanges();

@@ -64,4 +64,7 @@ export type {
 	FontUrlSource,
 	HostFont,
 	HostFontsOption,
+	VisioViewerMode,
+	VisioThemeMode,
+	VisioThemeColors,
 } from './common';

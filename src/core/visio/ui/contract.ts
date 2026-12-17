@@ -9,6 +9,7 @@ import type {
 import type { VisioCollaborationOptions } from './collab-options';
 import type { VisioDocument } from '../index';
 import type { VisioCustomization } from './customization';
+import type { VisioThemeColors, VisioThemeMode } from './theme';
 
 export interface ViewerProperties {
 	/** The inverse of `readOnly`; false makes the drawing read-only. Default true. */
@@ -46,7 +47,16 @@ export interface ViewerProperties {
 	 * `ooxml-core/embedding`); null restores the defaults.
 	 */
 	customization: VisioCustomization | null;
+	/**
+	 * Light or dark for this viewer alone (a scoped `data-office-theme`); `auto`, the default,
+	 * inherits the enclosing Office theme and then the OS. Never changes the drawing.
+	 */
+	theme: VisioThemeMode;
+	/** `--vv-*` colour overrides applied inline on the viewer; null or `{}` removes them. */
+	themeColors: VisioThemeColors | null;
 }
+/** What the host may do with the drawing: `view` also covers legacy, source-less files. */
+export type VisioViewerMode = 'edit' | 'view';
 /** A page-scoped shape identity. Omitted pageId means the currently displayed page. */
 export interface VisioShapeSelection {
 	readonly id: string;
@@ -61,6 +71,13 @@ export interface ViewerEvents {
 		kind: 'edit' | 'undo' | 'redo' | 'remote' | 'save';
 	};
 	'document-error': Error;
+	/** Unsaved changes appeared or were saved (or undone back to the saved point). */
+	'dirty-change': boolean;
+	/**
+	 * The drawing became editable or read-only: host permission (`canEdit`, `readOnly`,
+	 * `customization`), a collaboration `viewer` role, a read-only file, or a source-less format.
+	 */
+	'mode-change': VisioViewerMode;
 	'page-change': number;
 	'zoom-change': number;
 	'shape-select': VisioShapeSelection | null;
@@ -96,11 +113,15 @@ export const propertyKeys = [
 	'storage',
 	'fileProviders',
 	'customization',
+	'theme',
+	'themeColors',
 ] as const satisfies readonly (keyof ViewerProperties)[];
 export const eventKeys = [
 	'document-load',
 	'document-change',
 	'document-error',
+	'dirty-change',
+	'mode-change',
 	'page-change',
 	'zoom-change',
 	'shape-select',

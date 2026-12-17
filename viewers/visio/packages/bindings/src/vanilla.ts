@@ -1,4 +1,10 @@
 export { mountViewer, eventKeys, propertyKeys } from './common';
+export {
+	createVisioViewer,
+	type VisioViewerCallbacks,
+	type VisioViewerInstance,
+	type VisioViewerOptions,
+} from './vanilla-viewer';
 export type {
 	MountedViewer,
 	ViewerHandle,
@@ -17,6 +23,14 @@ export type {
 	FontUrlSource,
 	HostFont,
 	HostFontsOption,
+	ViewerState,
+	VisioViewerMode,
+	VisioThemeMode,
+	VisioThemeColors,
+	DiagramActions,
+	DiagramActionId,
+	DiagramActionState,
+	DiagramActionFailureCode,
 } from './common';
 export { createViewerBuildingBlocks, type VanillaBuildingBlocks } from './vanilla-building-blocks';
 export type {

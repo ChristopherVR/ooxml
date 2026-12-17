@@ -194,6 +194,8 @@ const payloads: ViewerEvents = {
 	'document-load': { format: 'vsdx', pages: [], diagnostics: [] },
 	'document-change': { document: demoDocument, dirty: true, kind: 'edit' },
 	'document-error': new Error('contract error'),
+	'dirty-change': true,
+	'mode-change': 'view',
 	'page-change': 2,
 	'zoom-change': 3,
 	'shape-select': { id: 'shape-7', name: 'Example' },

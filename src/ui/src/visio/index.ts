@@ -18,6 +18,11 @@ export {
 	type DiagramTool,
 	type DiagramDrawTool,
 	type DiagramObjectTool,
+	describeDiagramActions,
+	type DiagramActionFailureCode,
+	type DiagramActionId,
+	type DiagramActionState,
+	type DiagramActions,
 } from './building-blocks';
 export type { CreateVsdxOptions, VisioPackageLimits } from 'ooxml-core/visio';
 export type { ViewerClipboardState, ViewerClipboardToken } from './clipboard-capture';
@@ -60,6 +65,10 @@ export {
 	type ViewerCallbacks,
 	type VsdxSource,
 	type VisioShapeSelection,
+	type VisioViewerMode,
+	type VisioThemeMode,
+	type VisioThemeColors,
+	VISIO_THEME_COLOR_KEYS,
 } from 'ooxml-core/visio/ui';
 // The core contract plus the element's load limits and host fonts.
 export { propertyKeys, type ViewerProperties, type ViewerOptions } from './viewer-properties';

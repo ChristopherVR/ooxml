@@ -10,6 +10,12 @@ import { canvasAndRibbonStyles, visioThemeAliases } from './styles/index';
 import { releaseDetachedStyles } from '../detached-styles';
 import { defineOnce } from '../registry';
 import { installOfficeUiThemeFor } from '../theme';
+import { ViewerTheme, inDarkOfficeTheme } from './viewer-theme';
+import {
+	normalizeVisioThemeMode,
+	type VisioThemeColors,
+	type VisioThemeMode,
+} from 'ooxml-core/visio/ui';
 import {
 	RIBBON_PANELS_BUILT,
 	buildRibbonPanels,
@@ -273,7 +279,25 @@ export class VisioViewerElement extends BaseElement {
 	reconnectCollaboration(): void {
 		this.#share.reconnect();
 	}
-	static observedAttributes = ['lang', 'locale'];
+	static observedAttributes = ['lang', 'locale', 'theme'];
+	readonly #theme = new ViewerTheme(this);
+	/**
+	 * `light` or `dark` scope the shared Office theme to this viewer (its own `data-office-theme`);
+	 * `auto`, the default, inherits the page's. Reflects the `theme` attribute.
+	 */
+	get theme(): VisioThemeMode {
+		return this.#theme.mode;
+	}
+	set theme(value: VisioThemeMode | null | undefined) {
+		this.#theme.mode = value;
+	}
+	/** `--vv-*` colour overrides applied inline (`{ accent: '#0f6cbd' }`); null removes them. */
+	get themeColors(): VisioThemeColors | null {
+		return this.#theme.colors;
+	}
+	set themeColors(value: VisioThemeColors | null | undefined) {
+		this.#theme.colors = value;
+	}
 	#overflow: { refit(): void } | undefined;
 	// Edits measure text (TEXTWIDTH) with the host's `fonts` too: the request carries them.
 	readonly controller = new ViewerController(
@@ -770,8 +794,7 @@ export class VisioViewerElement extends BaseElement {
 	}
 	/** Whether the page the viewer sits in is using the dark theme. */
 	#dark(): boolean {
-		const root = this.ownerDocument.documentElement;
-		return (root.dataset.officeTheme ?? root.dataset.theme) === 'dark';
+		return inDarkOfficeTheme(this);
 	}
 	/**
 	 * Light or dark belongs to the page, which every editor on it shares. Ask the host with a
@@ -1177,7 +1200,11 @@ export class VisioViewerElement extends BaseElement {
 		this.controller.destroy();
 		this.#root.replaceChildren();
 	}
-	attributeChangedCallback(): void {
+	attributeChangedCallback(name?: string, _old?: string | null, value?: string | null): void {
+		if (name === 'theme') {
+			if (normalizeVisioThemeMode(value) !== this.#theme.mode) this.#theme.mode = value as never;
+			return;
+		}
 		this.#localizeRibbon();
 	}
 	/** The Trust Center in the display language, locked while the host set `googleFonts`. */

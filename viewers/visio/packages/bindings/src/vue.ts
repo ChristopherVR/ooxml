@@ -48,6 +48,11 @@ export const VisioViewer = defineVueBinding({
 			type: Array as unknown as PropType<ViewerProperties['fonts']>,
 			default: undefined,
 		},
+		theme: { type: String as PropType<ViewerProperties['theme']>, default: undefined },
+		themeColors: {
+			type: Object as PropType<ViewerProperties['themeColors']>,
+			default: undefined,
+		},
 		limits: Object as PropType<ViewerProperties['limits']>,
 		events: Object as PropType<ViewerCallbacks>,
 	} satisfies Record<keyof ViewerProperties | 'events', unknown>,
@@ -100,4 +105,7 @@ export type {
 	FontUrlSource,
 	HostFont,
 	HostFontsOption,
+	VisioViewerMode,
+	VisioThemeMode,
+	VisioThemeColors,
 } from './common';
