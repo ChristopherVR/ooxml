@@ -27,6 +27,8 @@ export class ViewerShapeReport {
 		private readonly root: ShadowRoot,
 		private readonly controller: ViewerController,
 		private readonly announce: (message: string) => void,
+		/** True when the host hides a command (`capabilities.copy` or `export`). */
+		private readonly commandHidden: (id: string) => boolean = () => false,
 	) {
 		const doc = root.ownerDocument;
 		this.dialog = doc.createElement('office-ui-dialog') as Dialog;
@@ -63,9 +65,11 @@ export class ViewerShapeReport {
 			const button = doc.createElement('office-ui-button') as Button;
 			button.slot = 'footer';
 			button.setAttribute('label', name);
-			button.setAttribute('command', `shape-report-${name.toLowerCase().replace(/\s+/g, '-')}`);
+			const command = `shape-report-${name.toLowerCase().replace(/\s+/g, '-')}`;
+			button.setAttribute('command', command);
 			button.addEventListener('office-command', () => {
-				if (!button.disabled) run();
+				// A hidden button is not the only gate: a capability refuses the command itself.
+				if (!button.disabled && !this.commandHidden(command)) run();
 			});
 			this.dialog.append(button);
 		}

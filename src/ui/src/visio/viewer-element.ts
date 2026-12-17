@@ -532,6 +532,7 @@ export class VisioViewerElement extends BaseElement {
 			locale: () => this.#locale(),
 			macros: () => void this.#vba.open('macros'),
 			blocked: (action) => visioActionBlocked(this.#custom.resolved, action),
+			commandHidden: (id) => this.#custom.resolved.commands.has(id),
 			root: this.#root,
 			viewport: this.#viewport,
 			controller: this.controller,

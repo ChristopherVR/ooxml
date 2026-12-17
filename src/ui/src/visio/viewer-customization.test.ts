@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { mountViewer } from './binding';
 import type { VisioCustomization } from './index';
+import { emitRibbonAction } from './ribbon-action';
 import { ViewerClipboard } from './viewer-clipboard';
 import { resolveVisioCustomization, visioActionBlocked } from './viewer-customization';
 import type { CloudFileProvider } from 'ooxml-core/embedding';
@@ -66,6 +67,77 @@ describe('<visio-viewer> customization', () => {
 			expect(run).toHaveBeenCalledExactlyOnceWith('paste');
 		} finally {
 			run.mockRestore();
+			viewer.destroy();
+		}
+	});
+
+	it('refuses copy and cut from document fields with copy off, not from search boxes', () => {
+		const { viewer, root } = mount({ capabilities: { copy: false } });
+		const field = document.createElement('textarea');
+		const search = Object.assign(document.createElement('input'), { type: 'search' });
+		root.append(field, search);
+		const fire = (target: Element, type: string) => {
+			const event = new Event(type, { bubbles: true, cancelable: true, composed: true });
+			target.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+		expect(fire(field, 'copy')).toBe(true);
+		expect(fire(field, 'cut')).toBe(true);
+		expect(fire(field, 'paste')).toBe(false);
+		expect(fire(search, 'copy')).toBe(false);
+		viewer.update({ customization: null });
+		expect(fire(field, 'copy')).toBe(false);
+		viewer.destroy();
+	});
+
+	it('refuses a drag of selected text with copy off and keeps the viewer drags', () => {
+		const { viewer, root } = mount({ capabilities: { copy: false } });
+		const drag = (types: Record<string, string>) => {
+			const data = new Map(Object.entries(types));
+			const event = new Event('dragstart', { bubbles: true, cancelable: true, composed: true });
+			Object.defineProperty(event, 'dataTransfer', {
+				value: {
+					get types() {
+						return [...data.keys()];
+					},
+					clearData: (type: string) => data.delete(type),
+				},
+			});
+			root.querySelector('.viewport, main, div')!.dispatchEvent(event);
+			return { prevented: event.defaultPrevented, data };
+		};
+		expect(drag({ 'text/plain': 'Shape text' }).prevented).toBe(true);
+		const own = drag({
+			'application/x-visio-viewer-master': 'Rectangle',
+			'text/plain': 'Rectangle',
+		});
+		expect(own.prevented).toBe(false);
+		expect([...own.data.keys()]).toEqual(['application/x-visio-viewer-master']);
+		viewer.update({ customization: null });
+		expect(drag({ 'text/plain': 'Shape text' }).prevented).toBe(false);
+		viewer.destroy();
+	});
+
+	it('refuses the Shape Reports Copy and Export CSV commands themselves', async () => {
+		const writeText = vi.fn(async () => undefined);
+		Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+		const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report');
+		const { viewer, root } = mount({ capabilities: { copy: false, export: false } });
+		try {
+			const dialog = root.querySelector<HTMLElement & { open: boolean }>('.shape-report-dialog')!;
+			emitRibbonAction(dialog, { type: 'review', command: 'shape-reports' });
+			expect(dialog.open).toBe(true);
+			for (const command of ['shape-report-copy', 'shape-report-export-csv']) {
+				const button = root.querySelector(`[command="${command}"]`)!;
+				expect((button as HTMLElement).hidden).toBe(true);
+				button.dispatchEvent(new CustomEvent('office-command', { bubbles: true }));
+			}
+			await Promise.resolve();
+			expect(writeText).not.toHaveBeenCalled();
+			expect(create).not.toHaveBeenCalled();
+		} finally {
+			create.mockRestore();
+			Reflect.deleteProperty(navigator, 'clipboard');
 			viewer.destroy();
 		}
 	});

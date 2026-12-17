@@ -4,6 +4,7 @@ import {
 	visioClipboardShape,
 	visioSelectionIsOnPage,
 } from 'ooxml-core/visio/ui';
+import { hasOwnClipboard, refuseDragOut } from '../embedding/own-clipboard';
 import type { ViewerController, ViewerState } from './controller';
 import type { RibbonCommand } from './ribbon-parts';
 import { emitRibbonAction } from './ribbon-action';
@@ -20,6 +21,9 @@ const editable = (event: Event) =>
 				),
 		);
 
+/** The viewer's own drags (a stencil master, a data row): ids for a drop on the canvas. */
+const viewerDrag = (type: string) => type.startsWith('application/x-visio-viewer-');
+
 /** Browser clipboard transport only; payload and source transactions belong to core/controller. */
 export class ViewerClipboard {
 	#pending = false;
@@ -30,6 +34,8 @@ export class ViewerClipboard {
 		private readonly controller: ViewerController,
 		private readonly announce: (message: string) => void,
 		private readonly refresh: () => void,
+		/** True when a host capability refuses the operation (`capabilities.copy`). */
+		private readonly blocked: (operation: ClipboardOperation) => boolean = () => false,
 	) {}
 	private get clipboard(): Clipboard | undefined {
 		return this.root.ownerDocument.defaultView?.navigator.clipboard;
@@ -210,13 +216,28 @@ export class ViewerClipboard {
 			this.root.addEventListener(
 				operation,
 				(event) => {
-					if (event.defaultPrevented || editable(event)) return;
+					if (event.defaultPrevented) return;
+					if (editable(event)) {
+						// Copy off: shape text, notes, data and comments being edited are the drawing's
+						// content, so a field's own copy or cut must not carry them out either.
+						if (operation !== 'paste' && this.blocked(operation) && !hasOwnClipboard(event))
+							event.preventDefault();
+						return;
+					}
 					// Prevent a refused cut from deleting canvas text or leaking a stale native fallback.
 					event.preventDefault();
 					dispatch(operation, event as ClipboardEvent);
 				},
 				{ signal: events.signal },
 			);
+		this.root.addEventListener(
+			'dragstart',
+			(event) => {
+				if (this.blocked('copy') && !hasOwnClipboard(event))
+					refuseDragOut(event as DragEvent, viewerDrag);
+			},
+			{ signal: events.signal },
+		);
 		return () => {
 			this.#disposed = true;
 			++this.#request;

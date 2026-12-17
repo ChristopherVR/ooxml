@@ -53,6 +53,8 @@ interface CommandHost {
 	macros?(): void;
 	/** True when a host capability refuses the action (`customization.capabilities`). */
 	blocked?(action: VisioRibbonAction): boolean;
+	/** True when the host's customisation hides a command id (`customization.capabilities`). */
+	commandHidden?(id: string): boolean;
 	root: ShadowRoot;
 	viewport: HTMLElement;
 	rulers: Rulers;
@@ -126,8 +128,12 @@ export class ViewerCommands {
 	#checks = new Map<string, RibbonCommand & { checked: boolean }>();
 	#menus = new Map<string, RibbonCommand>();
 	constructor(private readonly host: CommandHost) {
-		this.#clipboard = new ViewerClipboard(host.root, host.controller, host.announce, () =>
-			this.render(host.controller.state),
+		this.#clipboard = new ViewerClipboard(
+			host.root,
+			host.controller,
+			host.announce,
+			() => this.render(host.controller.state),
+			(operation) => host.blocked?.({ type: 'clipboard', operation }) ?? false,
 		);
 		this.#duplication = new ViewerDuplication(host.root, host.controller, (run, message) => {
 			void this.#edit(run, message);
@@ -167,6 +173,7 @@ export class ViewerCommands {
 			host.controller,
 			host.announce,
 			(run, message) => void this.#edit(run, message),
+			(id) => host.commandHidden?.(id) ?? false,
 		);
 		this.#parts = new ViewerDiagramParts(
 			host.root,
