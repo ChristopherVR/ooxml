@@ -1,4 +1,5 @@
-import { NS, parseXml } from '../xml/index';
+import { relativePartTarget } from '../opc/clone-part-graph';
+import { appendRelationship, editRelationships } from './edit-part-metadata';
 import { relationshipsPartFor } from '../opc/relationships';
 import { executableCellFormula } from './cell-formula';
 import { connectRows } from './edit-connector';
@@ -84,27 +85,8 @@ async function linkPage(
 	)
 		return;
 	const relsPart = relationshipsPartFor(pagePath);
-	const rels = parts.has(relsPart)
-		? ((await pkg.readXml(relsPart, 'Relationships')).ownerDocument!.cloneNode(true) as Document)
-				.documentElement
-		: parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement;
-	const existing = Array.from(rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship'));
-	const ids = new Set(existing.map((rel) => rel.getAttribute('Id') ?? ''));
-	let index = 1;
-	while (ids.has(`rId${index}`)) index++;
-	const relationship = rels.ownerDocument!.createElementNS(rels.namespaceURI, 'Relationship');
-	relationship.setAttribute('Id', `rId${index}`);
-	relationship.setAttribute('Type', MASTER_RELATIONSHIP);
-	// Page and master parts are siblings under visio/ in every package Visio writes.
-	const from = pagePath.split('/').slice(0, -1);
-	const to = masterPart.split('/');
-	let shared = 0;
-	while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared++;
-	relationship.setAttribute(
-		'Target',
-		[...from.slice(shared).map(() => '..'), ...to.slice(shared)].join('/'),
-	);
-	rels.appendChild(relationship);
+	const rels = await editRelationships(pkg, parts, relsPart);
+	appendRelationship(rels, MASTER_RELATIONSHIP, relativePartTarget(pagePath, masterPart));
 	if (!parts.has(relsPart) && parts.size + 1 > limits.maxEntries)
 		fail('LIMIT_ENTRIES', 'The edit exceeds the package entry limit.');
 	parts.set(relsPart, serializeEditedXml(rels, limits, check).bytes);
