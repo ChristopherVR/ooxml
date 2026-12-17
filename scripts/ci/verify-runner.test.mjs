@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import {
 	clearStamp,
+	conflicts,
 	defaultJobs,
 	hashInputs,
 	runSteps,
@@ -107,6 +108,71 @@ test('an exclusive browser step drains running checks and gets the whole machine
 		},
 	});
 	assert.deepEqual(order, ['unit', 'browser', 'types']);
+});
+
+test('conflicts: a write clashes with a read or write of the same folder, reads do not', () => {
+	const build = { writes: ['src/ui/dist', 'src/ui/.types-pptx'] };
+	assert.equal(conflicts(build, { reads: ['src/ui/dist'] }), true);
+	assert.equal(conflicts({ reads: ['src/ui/dist/pptx/'] }, build), true, 'inside the folder');
+	assert.equal(conflicts(build, { writes: ['src/ui/.types-pptx'] }), true);
+	assert.equal(conflicts(build, { reads: ['src/ui/dist2', 'src/core/dist'] }), false);
+	assert.equal(conflicts({ reads: ['src/ui/dist'] }, { reads: ['src/ui/dist'] }), false);
+	assert.equal(conflicts({}, build), false);
+});
+
+/** An exec that fails the run when a step starts beside a running step it conflicts with. */
+function guarded(ms = 5) {
+	const running = new Set();
+	const order = [];
+	const exec = async (step) => {
+		for (const other of running)
+			assert.ok(!conflicts(step, other), `${step.id} started beside ${other.id}`);
+		running.add(step);
+		order.push(step.id);
+		await delay(ms);
+		running.delete(step);
+		return { code: 0, output: '' };
+	};
+	return { exec, order };
+}
+
+test('a build never runs beside a step reading its output; other steps still overlap', async () => {
+	// The shape verify failed with on Windows: the UI suite (rooted in src/ui) running while the
+	// UI build removed src/ui/dist, and the UI typecheck rewriting src/ui/.types-pptx.
+	const ui = ['src/ui/dist', 'src/ui/.types-pptx'];
+	const steps = [
+		{ id: 'build:core', writes: ['src/core/dist'] },
+		{ id: 'build:ui', needs: ['build:core'], reads: ['src/core/dist'], writes: ui },
+		{ id: 'typecheck:ui', needs: ['build:ui'], reads: ui, writes: ['src/ui/.types-pptx'] },
+		{ id: 'test:ui', needs: ['build:core'], reads: ['src/core/dist', ...ui] },
+		{ id: 'test:core', reads: ['src/core/dist'] },
+		{ id: 'fmt' },
+	];
+	const { exec, order } = guarded();
+	const peak = { now: 0, max: 0 };
+	const { failed } = await runSteps(steps, {
+		jobs: 6,
+		exec: async (step) => {
+			peak.max = Math.max(peak.max, ++peak.now);
+			const result = await exec(step);
+			peak.now--;
+			return result;
+		},
+	});
+	assert.equal(failed, false);
+	assert.equal(order.length, steps.length);
+	assert.ok(peak.max >= 2, 'unrelated steps still run side by side');
+});
+
+test('a held build is not starved by readers that become ready after it', async () => {
+	const { exec, order } = guarded();
+	const steps = [
+		{ id: 'reader', reads: ['dist'] },
+		{ id: 'build', writes: ['dist'] },
+		{ id: 'late-reader', reads: ['dist'] },
+	];
+	await runSteps(steps, { jobs: 3, exec });
+	assert.deepEqual(order, ['reader', 'build', 'late-reader']);
 });
 
 test('defaultJobs is a quarter of the cores, at least one', () => {

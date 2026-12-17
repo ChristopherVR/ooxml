@@ -2,14 +2,35 @@
  * The runner behind scripts/ci/verify.mjs: a small dependency-aware parallel scheduler and the build
  * stamps that let verify skip a build whose inputs have not changed.
  *
- * A step is `{ id, cmd, cwd, needs?: string[], label?, skipIf?(): string | false, onSuccess?() }`.
- * A step starts when every step it needs has finished successfully and a slot is free. After a
+ * A step is `{ id, cmd, cwd, needs?: string[], reads?: string[], writes?: string[], label?,
+ * skipIf?(): string | false, onSuccess?() }`. A step starts when every step it needs has finished
+ * successfully, a slot is free and no running step conflicts with it (see `conflicts`). After a
  * failure nothing new starts (running steps are left to finish, so their output is not cut off
  * mid-write and no process tree has to be killed); steps that depended on the failure are skipped.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+
+/** Whether repository-relative paths `a` and `b` are the same or one contains the other. */
+function overlaps(a, b) {
+	const [x, y] = [a.replace(/\/+$/, ''), b.replace(/\/+$/, '')];
+	return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
+}
+
+/**
+ * Whether two steps must not run at the same time: one writes a path (a build output folder) that
+ * the other reads or writes. On Windows a folder cannot be removed while another process holds a
+ * handle in it (a Vitest run rooted in the package, a typecheck resolving its declarations), so a
+ * build that replaces `dist` beside a reader fails with EPERM; elsewhere the reader sees a
+ * half-written folder.
+ */
+export function conflicts(a, b) {
+	const touches = (step) => [...(step.reads ?? []), ...(step.writes ?? [])];
+	const clash = (writer, other) =>
+		(writer.writes ?? []).some((path) => touches(other).some((used) => overlaps(path, used)));
+	return clash(a, b) || clash(b, a);
+}
 
 /**
  * Run `steps`. `exec(step)` resolves `{ code, output }`. `onStart` / `onDone` / `onTick` are
@@ -40,6 +61,9 @@ export async function runSteps(steps, { jobs = 1, exec, onStart, onDone } = {}) 
 			let progressed = true;
 			while (progressed) {
 				progressed = false;
+				// Ready steps held back by a conflict, in plan order. A later step that conflicts
+				// with one of them waits too, so a build is not starved by a stream of readers.
+				const held = [];
 				for (const step of [...pending]) {
 					const needs = step.needs ?? [];
 					if (needs.some((id) => state.get(id) === 'failed' || state.get(id) === 'blocked')) {
@@ -54,6 +78,10 @@ export async function runSteps(steps, { jobs = 1, exec, onStart, onDone } = {}) 
 					// before starting one and do not launch more work alongside it.
 					if ([...running].some((active) => active.exclusive)) continue;
 					if (step.exclusive && running.size > 0) break;
+					if ([...running, ...held].some((other) => conflicts(step, other))) {
+						held.push(step);
+						continue;
+					}
 					pending.delete(step);
 					progressed = true;
 					const reason = step.skipIf?.();

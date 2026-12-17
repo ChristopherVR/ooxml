@@ -106,8 +106,16 @@ function demoProjects(projects) {
 	return browser && p.a11y?.pptx ? ['react', 'vue', 'angular', 'vanilla', 'svelte'] : projects;
 }
 
+// What the core and ooxml-ui builds remove and rewrite. Every step that reads them declares it
+// (`reads`), so the runner never runs one beside the build that replaces them: on Windows the
+// build's `rmSync` fails with EPERM while a Vitest run rooted in the package or a typecheck holds a
+// handle there. The viewers only resolve the packages' `dist`.
+const CORE_OUT = ['src/core/dist', 'src/core/.types-pptx'];
+const UI_OUT = ['src/ui/dist', 'src/ui/.types-pptx'];
+const BUILT_DIST = ['src/core/dist', 'src/ui/dist'];
+
 /** A build skipped while its inputs hash equals the stamp in its `dist`. */
-function buildStep(id, cmd, cwd, dir, { extra = [], needs = [] } = {}) {
+function buildStep(id, cmd, cwd, dir, { extra = [], needs = [], reads = [], writes = [] } = {}) {
 	const dist = join(ROOT, dir, 'dist');
 	const hash = hashInputs({
 		root: ROOT,
@@ -117,6 +125,8 @@ function buildStep(id, cmd, cwd, dir, { extra = [], needs = [] } = {}) {
 		lsFiles: (path) => git('ls-files', '-s', '--', path),
 	});
 	add(id, cmd, cwd, needs, {
+		reads,
+		writes,
 		hash,
 		skipIf: () => !flag('--rebuild') && stampMatches(dist, hash) && 'inputs unchanged',
 		before: () => clearStamp(dist),
@@ -125,7 +135,8 @@ function buildStep(id, cmd, cwd, dir, { extra = [], needs = [] } = {}) {
 	return hash;
 }
 
-add('lint', 'bun run lint');
+// oxlint's import plugin resolves `ooxml-core/*` and `ooxml-ui/*` into the built packages.
+add('lint', 'bun run lint', '.', [], { reads: BUILT_DIST });
 add('lint:security', 'bun run lint:security');
 add('zip-open', 'node scripts/checks/check-zip-open.mjs');
 
@@ -147,27 +158,45 @@ const BUILT = [];
 if (p.build) {
 	// After lint: oxlint's import plugin resolves `ooxml-core/*` into `src/core/dist`, and a build
 	// that replaces `dist` while lint reads it fails lint with "Failed to open file".
-	const coreHash = buildStep('build:core', 'bun run build', '.', 'src/core', { needs: ['lint'] });
+	const coreHash = buildStep('build:core', 'bun run build', '.', 'src/core', {
+		needs: ['lint'],
+		writes: CORE_OUT,
+	});
 	buildStep('build:ui', 'bun run --cwd src/ui build', '.', 'src/ui', {
 		extra: [coreHash],
 		needs: ['build:core'],
+		reads: CORE_OUT,
+		writes: UI_OUT,
 	});
 	BUILT.push('build:core', 'build:ui');
 }
 if (p.typecheck.strict) add('typecheck:strict', 'bun run typecheck:strict');
 if (p.typecheck.pptx) add('typecheck:pptx', 'bun run typecheck:pptx');
 // The UI typecheck resolves built package exports that the UI build replaces.
-if (p.typecheck.ui) add('typecheck:ui', 'bun run --cwd src/ui typecheck', '.', ['build:ui']);
+// It also rewrites `src/ui/.types-pptx`, which the UI suite reads.
+if (p.typecheck.ui)
+	add('typecheck:ui', 'bun run --cwd src/ui typecheck', '.', ['build:ui'], {
+		reads: [...CORE_OUT, ...UI_OUT],
+		writes: ['src/ui/.types-pptx'],
+	});
 const changedTests = full ? '' : ` --changed=${base} --passWithNoTests`;
 // The core suite follows the plan (a manifest or config change runs all of it, as in CI). The
 // ooxml-ui suite takes about a quarter of an hour, so only `--full` runs it whole; CI always does.
-if (p.test.run) add('test:core', `bun run test${p.test.mode === 'all' ? '' : changedTests}`);
+// A Vitest run rooted in a package holds handles under it, its build output included, so the core
+// suite waits for the core build (both are on the way to everything else) rather than blocking it.
+const coreTests = `bun run test${p.test.mode === 'all' ? '' : changedTests}`;
+if (p.test.run) add('test:core', coreTests, '.', BUILT.slice(0, 1), { reads: CORE_OUT });
 if (p.checks.ui)
 	// Measured: without `src/core/dist` a pptx test in the suite fails to resolve `ooxml-core/pptx`.
-	add('test:ui', `bunx vitest run${changedTests}`, 'src/ui', ['build:core']);
+	add('test:ui', `bunx vitest run${changedTests}`, 'src/ui', BUILT, {
+		reads: [...CORE_OUT, ...UI_OUT],
+	});
 // Cold script checks can run without dist. If this plan also rebuilds core, wait until it stops
 // replacing the package exports that Vite's worker bundler can resolve during the script checks.
-if (p.scripts) add('test:scripts', 'bun run test:scripts', '.', p.build ? ['build:core'] : []);
+if (p.scripts)
+	add('test:scripts', 'bun run test:scripts', '.', p.build ? ['build:core'] : [], {
+		reads: BUILT_DIST,
+	});
 if (p.mcp) add('test:mcp', 'bun run test:mcp');
 for (const viewer of p.viewers) {
 	// Within a viewer the commands keep their order (they have some, for example a build before a
@@ -175,7 +204,11 @@ for (const viewer of p.viewers) {
 	let previous = BUILT;
 	for (const [index, cmd] of viewer.verify.split('\n').entries())
 		if ((browser || !BROWSER.test(cmd)) && (full || !SLOW.test(cmd)))
-			previous = [add(`${viewer.name ?? viewer.dir}:${index}`, cmd, viewer.dir, previous)];
+			previous = [
+				add(`${viewer.name ?? viewer.dir}:${index}`, cmd, viewer.dir, previous, {
+					reads: BUILT_DIST,
+				}),
+			];
 }
 // The browser suites are separate, sharded CI entries; locally one run covers each whole suite,
 // after the viewer's own checks. Suites run side by side, and docx and xlsx share a default
