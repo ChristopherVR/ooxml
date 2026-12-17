@@ -36,10 +36,11 @@ function exportImage(overrides: Partial<ImagePptxElement | PicturePptxElement> =
 	);
 }
 
-async function savedPictureBackground(placement: string, crop = false) {
+async function savedPictureBackground(placement: string, crop = false, bmp?: Uint8Array) {
 	const seed = await PresentationBuilder.create();
 	seed.data.slides.push(seed.createSlide('Blank').build());
 	const zip = await JSZip.loadAsync(await seed.handler.save(seed.data.slides));
+	const ext = bmp ? 'bmp' : 'png';
 	const path = 'ppt/slides/slide1.xml';
 	const relsPath = 'ppt/slides/_rels/slide1.xml.rels';
 	const slide = await must(zip.file(path)).async('string');
@@ -54,18 +55,18 @@ async function savedPictureBackground(placement: string, crop = false) {
 		relsPath,
 		rels.replace(
 			'</Relationships>',
-			'<Relationship Id="rIdTestBackground" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/test-background.png"/></Relationships>',
+			`<Relationship Id="rIdTestBackground" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/test-background.${ext}"/></Relationships>`,
 		),
 	);
-	if (!types.includes('Extension="png"')) {
+	if (!types.includes(`Extension="${ext}"`)) {
 		zip.file(
 			'[Content_Types].xml',
-			types.replace('</Types>', '<Default Extension="png" ContentType="image/png"/></Types>'),
+			types.replace('</Types>', `<Default Extension="${ext}" ContentType="image/${ext}"/></Types>`),
 		);
 	}
 	zip.file(
-		'ppt/media/test-background.png',
-		encodePng(3, 1, Uint8Array.of(255, 0, 0, 0, 255, 0, 0, 0, 255)),
+		`ppt/media/test-background.${ext}`,
+		bmp ?? encodePng(3, 1, Uint8Array.of(255, 0, 0, 0, 255, 0, 0, 0, 255)),
 	);
 
 	return zip.generateAsync({ type: 'uint8array' });
@@ -220,6 +221,34 @@ describe('SVG picture source crop', () => {
 			expect(svg.match(/<use /gu)).toHaveLength(1);
 		},
 	);
+
+	// 3 × 2 uncompressed 24-bit Windows bitmap.
+	const bitmap = Buffer.from(
+		'Qk1OAAAAAAAAADYAAAAoAAAAAwAAAAIAAAABABgAAAAAABgAAADEDgAAxA4AAAAAAAAAAAAAAAD/AAD/AAD/AAAAAAD/AAD/AAD/AAAA',
+		'base64',
+	);
+
+	it('tiles a scaled, offset BMP background from the embedded slide part', async () => {
+		const deck = await savedPictureBackground(
+			'<a:tile sx="200000" sy="300000" tx="19050" ty="9525" algn="tl"/>',
+			false,
+			bitmap,
+		);
+		const svg = at((await handleExportSvg(deck)).svgs, 0);
+		expect(svg).toContain('x="2" y="1" width="6" height="6" patternUnits="userSpaceOnUse"');
+		expect(svg).toContain(`href="data:image/bmp;base64,${bitmap.toString('base64')}"`);
+	});
+
+	it('leaves a truncated BMP background on the non-tiled fallback', async () => {
+		const deck = await savedPictureBackground(
+			'<a:tile sx="100000"/>',
+			false,
+			bitmap.subarray(0, 54),
+		);
+		const svg = at((await handleExportSvg(deck)).svgs, 0);
+		expect(svg).not.toContain('<pattern');
+		expect(svg).toContain('preserveAspectRatio="xMidYMid slice"');
+	});
 
 	it.each([false, true])(
 		'repeats and mirrors a picture background through the CLI (cropped: %s)',
