@@ -13,6 +13,7 @@ import {
 	handleState,
 	lifecycleOptionNames,
 	readableState,
+	signalInputDecorator,
 	signalInputs,
 	stateOf,
 	type BindingContract,
@@ -282,5 +283,13 @@ describe('Angular signal helpers', () => {
 		expect(readOnly.set).not.toHaveBeenCalled();
 		options.onReadOnlyChange!(true);
 		expect(readOnly.set).toHaveBeenCalledWith(true);
+	});
+	it('makes a signal input decorator from the Input it is given', () => {
+		const decorator: PropertyDecorator = () => {};
+		const input = vi.fn((_options: unknown) => decorator);
+		const SignalInput = signalInputDecorator(input);
+		expect(input).not.toHaveBeenCalled();
+		expect(SignalInput()).toBe(decorator);
+		expect(input).toHaveBeenCalledExactlyOnceWith({ isSignal: true });
 	});
 });

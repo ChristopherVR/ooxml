@@ -35,7 +35,12 @@ import type {
 	XlsxEditorMode,
 	XlsxThemeColors,
 } from 'xlsx-web-component';
-import { angularSignalOptions, createBindingController, followStore } from 'ooxml-ui/bindings';
+import {
+	angularSignalOptions,
+	createBindingController,
+	followStore,
+	signalInputDecorator,
+} from 'ooxml-ui/bindings';
 import {
 	EDITOR_CALLBACKS,
 	EDITOR_CONTRACT,
@@ -50,7 +55,7 @@ import {
  * The metadata Angular's compiler adds for a signal `input()` or `model()` field. This package is
  * not compiled by ngtsc, so without it a JIT-compiled host would not see the field as an input.
  */
-const SignalInput = (): PropertyDecorator => Input({ isSignal: true } as Input);
+const SignalInput = signalInputDecorator(Input);
 
 @Component({ selector: 'spreadsheet-editor-signals', standalone: true, template: '' })
 export class SpreadsheetEditorSignalsComponent implements AfterViewInit, OnDestroy {

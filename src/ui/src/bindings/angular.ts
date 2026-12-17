@@ -22,6 +22,18 @@ export function signalInputs<P extends object>(
 	return picked as P;
 }
 
+/**
+ * Makes the decorator a signal `input()` or `model()` field needs when the component is not
+ * compiled by ngtsc (a Vite or esbuild build): without it a JIT-compiled host does not see the
+ * field as an input, and `setInput` would replace the signal instead of setting it. Pass Angular's
+ * own `Input`, so this module stays free of Angular imports:
+ * `const SignalInput = signalInputDecorator(Input);` then `@SignalInput() readonly zoom = input(1);`.
+ * `isSignal` is the flag the compiler records; it is not in `Input`'s public type.
+ */
+export function signalInputDecorator(input: (options: never) => unknown): () => PropertyDecorator {
+	return () => input({ isSignal: true } as never) as PropertyDecorator;
+}
+
 /** A `model()` signal: callable, with `set`. */
 interface ModelSignal {
 	(): unknown;

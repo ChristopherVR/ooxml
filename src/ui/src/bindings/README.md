@@ -13,7 +13,7 @@ the product that defines a contract and the adapter that consumes it.
 | `state.ts`                       | `StateSpec`, `StateStore`, `createStateStore`, `createElementState`, `followStore`, `readableState`, `handleState`, `stateOf`, `attachState`, `BINDING_STATE`                                                                          |
 | `lifecycle.ts`                   | `LIFECYCLE_SLOTS`, `LifecycleMap`, `LifecycleRule`, `lifecycleRules`, `lifecycleOptionNames`, `lifecycleEmitName`, `readyOnMount`                                                                                                      |
 | `controller.ts`                  | `createBindingController` (mount, update, destroy, the handle and the state store of one binding)                                                                                                                                      |
-| `angular.ts`                     | `signalInputs`, `angularSignalOptions` (components written with signal `input()`, `output()` and `model()`)                                                                                                                            |
+| `angular.ts`                     | `signalInputs`, `angularSignalOptions`, `signalInputDecorator` (components written with signal `input()`, `output()` and `model()`)                                                                                                    |
 | `tracker.ts`                     | `createPropTracker`                                                                                                                                                                                                                    |
 | `equality.ts`                    | `shallowEqual`, `sameList`                                                                                                                                                                                                             |
 | `handle.ts`                      | `deferredHandle`, `installHandle`, `handleKeys`                                                                                                                                                                                        |
@@ -159,14 +159,17 @@ Solid factories use it internally; vanilla, Angular and Svelte adapters call it 
   `onDirtyChange` becomes `dirtyChange`), with the modelled output for `readOnly`. It drives
   `EventEmitter` and signal `output()` fields alike. A component written with signals reads its
   inputs with `angularSignalOptions(contract, this)` (signal `input()`s, `output()`s, and a
-  `model()` for `[(readOnly)]`) and mirrors the state into a signal with `followStore`:
+  `model()` for `[(readOnly)]`) and mirrors the state into a signal with `followStore`. A package
+  not compiled by ngtsc adds the metadata the compiler would: `@SignalInput()` on each `input()`
+  and `model()` (`const SignalInput = signalInputDecorator(Input)`), plus `@Output()` on each
+  `output()` and `@Output('readOnlyChange')` on the model:
 
   ```ts
   export class WordEditorComponent implements AfterViewInit, OnDestroy {
-  	readonly readOnly = model<boolean>();
-  	readonly locale = input<string>();
-  	readonly documentChange = output<DocumentChange>();
-  	readonly dirtyChange = output<boolean>();
+  	@SignalInput() @Output('readOnlyChange') readonly readOnly = model<boolean>(false);
+  	@SignalInput() readonly locale = input<string>();
+  	@Output() readonly documentChange = output<DocumentChange>();
+  	@Output() readonly dirtyChange = output<boolean>();
   	private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
   	private readonly controller = createBindingController({
   		handle: EDITOR_CONTRACT.handle,
@@ -175,9 +178,10 @@ Solid factories use it internally; vanilla, Angular and Svelte adapters call it 
   	});
   	/** The imperative handle; a parent reaches it with `viewChild(WordEditorComponent)`. */
   	readonly handle = this.controller.handle;
-  	readonly state = signal<WordState | null>(null);
+  	private readonly current = signal<WordState | null>(null);
+  	readonly state = this.current.asReadonly();
   	private readonly stopState = followStore(this.controller.state, (value) =>
-  		this.state.set(value),
+  		this.current.set(value),
   	);
   	constructor() {
   		effect(() => this.controller.update(angularSignalOptions(EDITOR_CONTRACT, this)));

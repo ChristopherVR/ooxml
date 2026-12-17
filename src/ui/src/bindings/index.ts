@@ -32,7 +32,7 @@ export {
 	type BoundElement,
 	type Unlisten,
 } from './bind-element';
-export { angularSignalOptions, signalInputs } from './angular';
+export { angularSignalOptions, signalInputDecorator, signalInputs } from './angular';
 export {
 	createBindingController,
 	type BindingController,
