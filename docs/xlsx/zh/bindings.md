@@ -19,7 +19,7 @@
 | `validateReplace` | `boolean`                     | `false`      | 在“替换”和“全部替换”中按单元格的数据验证检查每个替换，并让被拒绝的单元格保持不变。Excel 不会这样做。                                       |
 | `showToolbar`     | `boolean`                     | `true`       | 功能区。                                                                                                                                   |
 | `showFormulaBar`  | `boolean`                     | `true`       | 名称框和编辑栏。                                                                                                                           |
-| `hiddenActions`   | `string[]`                    | `[]`         | 按稳定 id 隐藏的功能区控件、标题栏项和右键菜单项。                                                                                         |
+| `hiddenActions`   | `string[]`                    | `[]`         | 按稳定 id 隐藏的功能区控件、标题栏项和右键菜单项。`file.encrypt` 会移除“文件 > 信息”中的“保护工作簿”卡片（只读工作簿从不显示该卡片）。     |
 | `ribbonAddIns`    | `RibbonAddInTab[]`            | 无           | 宿主在内置选项卡之后添加的选项卡；参见[功能区加载项选项卡](#ribbon-add-in-tabs)。                                                          |
 | `themeColors`     | `Partial<Record<...>>`        | `{}`         | 令牌覆盖，参见[主题](/zh/theming)。                                                                                                        |
 | `collaboration`   | `XlsxCollaborationOptions`    | 无           | 设置后会在房间中共享打开的工作簿；传入新对象即重新加入，传入 `null` 即离开。参见[协作](/zh/collaboration)。                                |

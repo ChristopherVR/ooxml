@@ -80,6 +80,8 @@ Difundir es una colaboración unidireccional: usted presenta, los espectadores s
 4. Comparta el enlace de espectador. Quienes lo abran verán avanzar sus diapositivas en tiempo real; el cuadro de diálogo cuenta a sus espectadores.
 5. Haga clic en **Detener transmisión** cuando termine.
 
+Los espectadores le siguen cada vez que cambia de diapositiva. Entre sus cambios, un espectador puede volver a una diapositiva anterior, y la vista se queda allí hasta que usted avanza; entonces pasa a su nueva diapositiva. Un espectador que sigue a otra persona desde la barra de seguimiento deja de seguirle a usted hasta que hace clic en **Detener**, lo que lo devuelve a su diapositiva actual.
+
 ## Los comentarios funcionan junto con la edición en vivo
 
 Los comentarios (véase [Edición > Comentarios](/es/user/editing#comentarios)) se guardan con la presentación y son una buena forma de dejar comentarios a los colaboradores que no están en línea al mismo tiempo.

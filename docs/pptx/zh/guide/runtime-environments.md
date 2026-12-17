@@ -110,6 +110,20 @@ createPptxViewer(audienceRoot, { presenterSession: audienceOptions });
 它也可能继承框架的限制并具有不透明来源。不要仅为让此功能运行而放宽沙盒。会话结束或已验证的交接失败时，
 请丢弃已存储的演示文稿，并拆除宿主持有的监听器或端口。查看器共享哪些内容，参见[隐私](../../../../PRIVACY.md)。
 
+### 观众窗口显示的内容 {#audience-window-chrome}
+
+观众窗口只是镜像演讲者的画面，与 PowerPoint 一致。在所有绑定中，它显示幻灯片以及演讲者与其共享的内容（激光笔、墨迹、黑屏、字幕），但不显示任何接受输入的元素：没有放映工具栏、没有触控控件、没有右键菜单，在幻灯片上点击或滑动也不会有任何效果（按键本来就已被忽略）。当演讲者结束放映，而浏览器拒绝关闭该窗口时，黑色结束画面只显示“幻灯片放映结束。”，不再显示“点击退出”。`ooxml-ui/pptx` 中的共享函数 `slideShowChrome()` 为所有绑定做出这一决定。
+
+演讲者可以使用演示者视图工具栏上的笔、荧光笔、橡皮擦和激光笔，在控制台的当前幻灯片上绘制，所有绑定的行为相同。观众窗口会把这些墨迹和激光点绘制在幻灯片本身之上，而不是整个窗口之上：当窗口的形状与幻灯片不同、幻灯片有留白时，激光点和墨迹仍然停留在演讲者标注的内容上。黑屏和字幕仍然覆盖整个窗口。`ooxml-ui/pptx` 中的共享函数 `presenterInkMirror()` 和 `createPresenterInkInput()` 为所有绑定决定几何关系和输入处理。
+
+要为观众窗口设置样式，请选择 `pptx-audience` 类或 `data-pptx-audience` 属性。原生 JavaScript 查看器、React 和 Svelte 会把两者都设置在查看器根元素上，Vue 和 Angular 设置在幻灯片放映覆盖层上（Vue 会将其传送到 `<body>`）；原生 JavaScript 查看器还会设置 `pptxv-audience`。
+
+```css
+[data-pptx-audience] {
+	cursor: none;
+}
+```
+
 ### 运行程序动作（`ppaction://program`） {#run-program-actions-ppaction-program}
 
 PowerPoint 的“运行程序”动作设置可以解析，并在加载和保存过程中完整保留原始程序路径或命令。编辑时，也可以像其他动作一样在“动作设置”对话框中查看和修改。浏览器无法执行的是桌面 PowerPoint 在放映时所做的事：启动本地可执行程序。Web 平台出于安全设计，没有提供让网页启动任意本地程序的 API。

@@ -123,6 +123,20 @@ Funktion funktioniert. Verwerfen Sie die gespeicherte Präsentation und bauen Si
 Listener oder Ports ab, wenn eine Sitzung endet oder die überprüfte Übergabe fehlschlägt. Siehe
 [Datenschutz](../../../../PRIVACY.md), was der Viewer teilt.
 
+### Was das Zielgruppenfenster zeigt {#audience-window-chrome}
+
+Das Zielgruppenfenster spiegelt nur den Referenten, wie in PowerPoint. In jedem Binding zeigt es die Folien und das, was der Referent damit teilt (Laserpointer, Tinte, Leerbildschirm, Untertitel), und nichts, was Eingaben entgegennimmt: keine Symbolleiste der Bildschirmpräsentation, keine Touch-Steuerung, kein Kontextmenü, und ein Klick oder Wischen auf der Folie bewirkt nichts (Tasten wurden bereits ignoriert). Beendet der Referent die Show und verweigert der Browser das Schließen des Fensters, liest sich der schwarze Endbildschirm als "Ende der Bildschirmpräsentation." ohne "Klicken zum Beenden". Die gemeinsame `slideShowChrome()` in `ooxml-ui/pptx` trifft diese Entscheidung für jedes Binding.
+
+Der Referent zeichnet mit Stift, Textmarker, Radierer und Laser der Werkzeugleiste der Referentenansicht auf der aktuellen Folie der Konsole, in jedem Binding. Das Zielgruppenfenster zeigt diese Tinte und den Laserpunkt über der Folie selbst, nicht über dem gesamten Fenster: Weicht die Form des Fensters von der der Folie ab und ist die Folie eingerahmt, bleiben Punkt und Striche auf dem Inhalt, den der Referent markiert hat. Leerbildschirm und Untertitel decken weiterhin das ganze Fenster ab. Die gemeinsamen `presenterInkMirror()` und `createPresenterInkInput()` in `ooxml-ui/pptx` bestimmen Geometrie und Eingabe für jedes Binding.
+
+Um das Zielgruppenfenster zu gestalten, sprechen Sie die Klasse `pptx-audience` oder das Attribut `data-pptx-audience` an. Der Vanilla-Viewer, React und Svelte setzen beides am Wurzelelement des Viewers, Vue und Angular am Overlay der Bildschirmpräsentation (Vue teleportiert es nach `<body>`); Vanilla setzt zusätzlich `pptxv-audience`.
+
+```css
+[data-pptx-audience] {
+	cursor: none;
+}
+```
+
 ### Programmaktionen ausführen (`ppaction://program`) {#run-program-actions-ppaction-program}
 
 Die Einstellung "Programm ausführen" der PowerPoint-Aktion wird verlustfrei geparst und wieder geschrieben: Der angegebene Programmpfad bzw. Befehl bleibt beim Laden und Speichern unverändert erhalten. Der Dialog "Aktionseinstellungen" erlaubt es, sie beim Bearbeiten wie jede andere Aktion anzuzeigen und zu ändern. Was ein Browser nicht kann, ist das, was PowerPoint selbst tut, wenn die Aktion während einer Präsentation ausgelöst wird: ein lokales Programm starten. Dafür gibt es bewusst keine Web-Plattform-API (eine Seite, die beliebige lokale Programme starten könnte, wäre ein schweres Sicherheitsloch).

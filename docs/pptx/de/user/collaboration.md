@@ -80,6 +80,8 @@ Die Übertragung ist einseitige Zusammenarbeit: Sie präsentieren, die Zuschauer
 4. Teilen Sie den Zuschauer-Link. Personen, die ihn öffnen, sehen Ihre Folien in Echtzeit weiterschalten; der Dialog zählt Ihre Zuschauer.
 5. Klicken Sie auf **Übertragung beenden**, wenn Sie fertig sind.
 
+Zuschauer folgen Ihnen bei jedem Folienwechsel. Zwischen Ihren Schritten kann ein Zuschauer zu einer früheren Folie zurückblättern, und die Ansicht bleibt dort, bis Sie weiterschalten; dann springt sie zu Ihrer neuen Folie. Wer einer Person über die Folgeleiste folgt, folgt Ihnen nicht mehr, bis er auf **Stoppen** klickt, wodurch er zu Ihrer aktuellen Folie zurückkehrt.
+
 ## Kommentare funktionieren neben dem Live-Bearbeiten
 
 Kommentare (siehe [Bearbeiten > Kommentare](/de/user/editing#kommentare)) werden mit der Präsentation gespeichert und sind eine gute Möglichkeit, Feedback für Mitarbeitende zu hinterlassen, die nicht gleichzeitig online sind.

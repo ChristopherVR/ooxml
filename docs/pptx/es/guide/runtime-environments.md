@@ -121,6 +121,20 @@ función funcione. Descarte la presentación almacenada y desmonte los listeners
 cuando termine una sesión o falle el traspaso verificado. Consulte [Privacidad](../../../../PRIVACY.md)
 para saber qué comparte el visor.
 
+### Lo que muestra la ventana de audiencia {#audience-window-chrome}
+
+La ventana de audiencia solo refleja al presentador, como en PowerPoint. En todos los bindings muestra las diapositivas y lo que el presentador comparte con ella (láser, tinta, pantalla en negro, subtítulos), y nada que reciba entrada: ni barra de herramientas de la presentación, ni controles táctiles, ni menú contextual; un clic o un deslizamiento sobre la diapositiva no hace nada (las teclas ya se ignoraban). Cuando el presentador termina la presentación y el navegador no permite cerrar la ventana, la pantalla final en negro muestra "Fin de la presentación." sin la indicación de hacer clic para salir. El `slideShowChrome()` compartido en `ooxml-ui/pptx` toma esta decisión para todos los bindings.
+
+El presentador dibuja con el lápiz, el marcador, el borrador y el láser de la barra de herramientas de la Vista del presentador sobre la diapositiva actual de la consola, en todos los bindings. La ventana de audiencia dibuja esa tinta y el punto del láser sobre la propia diapositiva, no sobre toda la ventana: cuando la forma de la ventana difiere de la de la diapositiva y la diapositiva tiene franjas (letterbox), el punto y los trazos permanecen sobre el contenido que marcó el presentador. La pantalla en negro y los subtítulos siguen cubriendo toda la ventana. `presenterInkMirror()` y `createPresenterInkInput()` de `ooxml-ui/pptx` deciden la geometría y la entrada para todos los bindings.
+
+Para dar estilo a la ventana de audiencia, use la clase `pptx-audience` o el atributo `data-pptx-audience`. El visor vanilla, React y Svelte ponen ambos en la raíz del visor; Vue y Angular, en la superposición de la presentación (Vue la teletransporta a `<body>`); vanilla también pone `pptxv-audience`.
+
+```css
+[data-pptx-audience] {
+	cursor: none;
+}
+```
+
 ### Ejecutar acciones de programa (`ppaction://program`) {#run-program-actions-ppaction-program}
 
 El ajuste de acción "Run program" de PowerPoint se analiza y se vuelve a escribir sin pérdidas (la ruta o el comando del programa que se escribió sobrevive a la carga y al guardado sin cambios), y el cuadro de diálogo Action Settings permite verlo y editarlo como cualquier otra acción mientras se edita. Lo que un navegador no puede hacer es lo que hace PowerPoint cuando la acción se activa durante una presentación: lanzar un ejecutable local. No existe ninguna API de la plataforma web para ello, por diseño (una página que pudiera lanzar programas locales arbitrarios sería un agujero de seguridad crítico).

@@ -122,6 +122,20 @@ uniquement pour faire fonctionner cette fonctionnalité. Supprimez la présentat
 démontez les écouteurs ou ports gérés par l'hôte lorsqu'une session se termine ou que le transfert
 vérifié échoue. Voir [Confidentialité](../../../../PRIVACY.md) pour ce que la visionneuse partage.
 
+### Ce qu'affiche la fenêtre du public {#audience-window-chrome}
+
+La fenêtre du public ne fait que refléter le présentateur, comme dans PowerPoint. Dans toutes les liaisons, elle affiche les diapositives et ce que le présentateur partage avec elle (laser, encre, écran noir, sous-titres), mais aucun élément qui reçoit une saisie : ni barre d'outils du diaporama, ni commandes tactiles, ni menu contextuel, et un clic ou un balayage sur la diapositive ne fait rien (les touches étaient déjà ignorées). Lorsque le présentateur termine le diaporama et que le navigateur refuse de fermer la fenêtre, l'écran de fin noir affiche « Fin du diaporama. » sans « cliquez pour quitter ». Le `slideShowChrome()` partagé dans `ooxml-ui/pptx` prend cette décision pour toutes les liaisons.
+
+Le présentateur dessine avec le stylo, le surligneur, la gomme et le laser de la barre d'outils de la Vue du présentateur, sur la diapositive courante de la console, dans toutes les liaisons. La fenêtre du public dessine cette encre et le point laser par-dessus la diapositive elle-même, et non par-dessus toute la fenêtre : lorsque la forme de la fenêtre diffère de celle de la diapositive et que la diapositive est encadrée de bandes noires, le point et les tracés restent sur le contenu que le présentateur a annoté. L'écran noir et les sous-titres couvrent toujours toute la fenêtre. Les fonctions `presenterInkMirror()` et `createPresenterInkInput()` partagées dans `ooxml-ui/pptx` décident de la géométrie et de la saisie pour toutes les liaisons.
+
+Pour styliser la fenêtre du public, ciblez la classe `pptx-audience` ou l'attribut `data-pptx-audience`. La visionneuse en JavaScript natif, React et Svelte posent les deux sur la racine de la visionneuse, Vue et Angular sur la superposition du diaporama (Vue la téléporte dans `<body>`) ; la visionneuse en JavaScript natif pose aussi `pptxv-audience`.
+
+```css
+[data-pptx-audience] {
+	cursor: none;
+}
+```
+
 ### Exécuter des actions de programme (`ppaction://program`) {#run-program-actions-ppaction-program}
 
 L'action « Exécuter un programme » de PowerPoint est analysée et réécrite sans perte (le chemin ou la commande de programme saisi survit au chargement et à l'enregistrement sans modification), et la boîte de dialogue Paramètres de l'action permet de la consulter et de la modifier comme toute autre action pendant l'édition. Ce qu'un navigateur ne peut pas faire, c'est ce que PowerPoint fait lui-même lorsque l'action se déclenche pendant un diaporama : lancer un exécutable local. Aucune API de plateforme web n'existe pour cela, par conception (une page capable de lancer des programmes locaux arbitraires serait une faille de sécurité critique).

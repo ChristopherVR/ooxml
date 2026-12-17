@@ -80,6 +80,8 @@ La diffusion est une collaboration à sens unique : vous présentez, les spectat
 4. Partagez le lien spectateur. Les personnes qui l'ouvrent voient vos diapositives avancer en temps réel ; la boîte de dialogue compte vos spectateurs.
 5. Cliquez sur **Arrêter la diffusion** lorsque vous avez terminé.
 
+Les spectateurs vous suivent à chaque changement de diapositive. Entre vos déplacements, un spectateur peut revenir à une diapositive précédente, et son affichage y reste jusqu'à ce que vous passiez à une autre diapositive ; il rejoint alors votre nouvelle diapositive. Un spectateur qui suit quelqu'un d'autre depuis la barre de suivi cesse de vous suivre jusqu'à ce qu'il clique sur **Arrêter**, ce qui le ramène à votre diapositive courante.
+
 ## Les commentaires fonctionnent avec l'édition en direct
 
 Les commentaires (voir [Édition > Commentaires](/fr/user/editing#commentaires)) sont enregistrés avec la présentation et constituent un bon moyen de laisser des retours aux collaborateurs qui ne sont pas en ligne en même temps.
