@@ -49,6 +49,7 @@ import {
 	svelteHandlerName,
 	type BindingContract,
 } from 'ooxml-ui/bindings';
+import { EDITOR_STATE, type WordEditorState } from './editor-state';
 
 /** Editor state a framework passes down as props. */
 export interface EditorProps {
@@ -199,7 +200,20 @@ export interface EditorEventOptions {
 	/** The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed. */
 	onModeChange?: ((detail: DocxModeChangeDetail) => void) | undefined;
 }
-export interface EditorOptions extends EditorProps, EditorEventOptions {}
+/**
+ * The standard lifecycle callbacks every product binding offers (`ooxml-ui/bindings`). Word's own
+ * names stay: `onLoad` is `onDocumentLoad` and `onError` is `onDocumentError` under the shared
+ * names; `onDirtyChange`, `onModeChange`, `onZoomChange` and `onSelectionChange` are Word's.
+ */
+export interface EditorLifecycleOptions {
+	/** Called once with the handle, right after the editor is mounted (before a document loads). */
+	onReady?: ((handle: EditorHandle) => void) | undefined;
+	/** The shared name of `onDocumentLoad`. */
+	onLoad?: ((detail: DocxDocumentLoadDetail) => void) | undefined;
+	/** The shared name of `onDocumentError`. */
+	onError?: ((error: Error) => void) | undefined;
+}
+export interface EditorOptions extends EditorProps, EditorEventOptions, EditorLifecycleOptions {}
 
 export interface EditorHandle {
 	readonly element: DocxEditorElement;
@@ -314,8 +328,21 @@ export const EDITOR_CONTRACT: BindingContract<
 	EditorProps,
 	EditorHandle,
 	EditorEventName,
-	keyof EditorEventOptions
+	keyof EditorEventOptions,
+	WordEditorState
 > = {
+	state: EDITOR_STATE,
+	// `onDirtyChange`, `onModeChange`, `onZoomChange` and `onSelectionChange` are Word's own events
+	// under the same names, so the kit does not wire them twice.
+	lifecycle: {
+		onReady: 'mount',
+		onLoad: 'document-load',
+		onError: 'document-error',
+		onDirtyChange: 'dirty-change',
+		onModeChange: 'mode-change',
+		onZoomChange: 'zoom-change',
+		onSelectionChange: 'selection-change',
+	},
 	props: {
 		locale: { forward: 'always', fallback: 'en' },
 		readOnly: { forward: 'changed', fallback: false },

@@ -1,7 +1,8 @@
+import type { Accessor } from 'solid-js';
 import { contractOptions } from 'ooxml-ui/bindings';
-import { createSolidBinding } from 'ooxml-ui/bindings/solid';
-import type { EditorBinding, EditorHandle, EditorOptions } from './index';
-import { EDITOR_CONTRACT, mountEditor } from './index';
+import { createBindingState, createSolidBinding } from 'ooxml-ui/bindings/solid';
+import type { EditorBinding, EditorHandle, EditorOptions, WordEditorState } from './index';
+import { EDITOR_CONTRACT, mountEditorBinding } from './index';
 
 export interface WordEditorProps extends EditorOptions {
 	class?: string;
@@ -16,6 +17,17 @@ export const WordEditor = createSolidBinding<
 	EditorBinding
 >({
 	handle: EDITOR_CONTRACT.handle,
-	mount: mountEditor,
+	mount: mountEditorBinding,
 	options: (props) => contractOptions(EDITOR_CONTRACT, props),
+	contract: EDITOR_CONTRACT,
 });
+
+/**
+ * The editor's reactive state through the handle `editorRef` gave (an accessor, so a signal
+ * holding it works): `null` until the handle arrives and after unmount.
+ */
+export function createWordEditorState(
+	handle: Accessor<EditorHandle | undefined>,
+): Accessor<WordEditorState | null> {
+	return createBindingState<WordEditorState>(handle);
+}

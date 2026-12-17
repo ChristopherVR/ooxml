@@ -1,4 +1,4 @@
-import type { PropType } from 'vue';
+import type { PropType, Ref } from 'vue';
 import type { DocumentModel, DocxLoadLimits } from 'docx-core';
 import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
 import type { signature } from 'ooxml-core/opc';
@@ -18,8 +18,14 @@ import type {
 	OnlineVideoSearchProvider,
 	WordBuildingBlocksStore,
 } from 'docx-web-component';
-import { defineVueBinding } from 'ooxml-ui/bindings/vue';
-import { EDITOR_CONTRACT, mountEditor, type EditorPropKey } from './index';
+import { defineVueBinding, useBindingState } from 'ooxml-ui/bindings/vue';
+import {
+	EDITOR_CONTRACT,
+	mountEditorBinding,
+	type EditorHandle,
+	type EditorPropKey,
+	type WordEditorState,
+} from './index';
 /**
  * Kebab-case emits for every editor event, `v-model:readOnly` (the host's switch, never a role
  * lock) and the handle on the template ref, all generated from `EDITOR_CONTRACT`.
@@ -58,5 +64,13 @@ export const WordEditor = defineVueBinding({
 	} satisfies Record<EditorPropKey, unknown>,
 	contract: EDITOR_CONTRACT,
 	handle: EDITOR_CONTRACT.handle,
-	mount: mountEditor,
+	mount: mountEditorBinding,
 });
+
+/**
+ * Composable: the editor's reactive state through a template ref to `WordEditor`, a readonly
+ * `shallowRef` that is `null` before mount and after unmount.
+ */
+export function useWordEditorState(editor: Ref<EditorHandle | null | undefined>) {
+	return useBindingState<WordEditorState>(editor);
+}

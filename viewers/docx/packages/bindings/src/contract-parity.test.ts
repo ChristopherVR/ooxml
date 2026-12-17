@@ -127,11 +127,13 @@ describe('every framework adapter matches the contract', () => {
 	});
 	it('Angular: one input per prop, one output per event, the handle on the class', async () => {
 		const { WordEditorComponent } = await import('./angular');
+		// `onLoad` has no output: `load` is the handle's `load(bytes)`; `documentLoad` carries it.
+		const outputs = optionNames(EDITOR_CONTRACT)
+			.filter((option) => option !== 'onLoad')
+			.map(angularOutputName);
 		const mirror = reflectComponentType(WordEditorComponent)!;
 		expect(sorted(mirror.inputs.map((input) => input.propName))).toEqual(sorted(EDITOR_PROP_KEYS));
-		expect(sorted(mirror.outputs.map((output) => output.propName))).toEqual(
-			sorted(optionNames(EDITOR_CONTRACT).map(angularOutputName)),
-		);
+		expect(sorted(mirror.outputs.map((output) => output.propName))).toEqual(sorted(outputs));
 		expect(missing(WordEditorComponent.prototype)).toEqual([]);
 	});
 	it('Svelte: one prop per key and handler, and the handle exports', () => {

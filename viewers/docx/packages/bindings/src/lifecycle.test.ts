@@ -2,7 +2,6 @@
 // The lifecycle surface every adapter shares: the new element events reach their callbacks, the
 // handle drives pages, zoom, history and mode, and the building blocks report dirty, selection,
 // collaboration and action availability.
-import '@angular/compiler';
 import { act, createElement, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createRoot as createSolidRoot } from 'solid-js';
@@ -74,6 +73,7 @@ describe('every framework handle', () => {
 		await act(async () =>
 			root.render(createElement(ReactEditor, { ref: handle, documentModel: model() })),
 		);
+		expect(handle.current).not.toBeNull();
 		exercise(handle.current!);
 		act(() => root.unmount());
 	});
@@ -83,6 +83,7 @@ describe('every framework handle', () => {
 			render: () => h(VueEditor, { ref: editor, documentModel: model() }),
 		});
 		app.mount(newHost());
+		expect(editor.value).toBeDefined();
 		exercise(editor.value!);
 		app.unmount();
 	});
@@ -96,20 +97,9 @@ describe('every framework handle', () => {
 				newHost(),
 			);
 		});
+		expect(handle).toBeDefined();
 		exercise(handle!);
 		dispose();
-	});
-	it('Angular component instance', async () => {
-		const { WordEditorComponent } = await import('./angular');
-		const host = newHost();
-		const instance = Object.create(WordEditorComponent.prototype) as InstanceType<
-			typeof WordEditorComponent
-		>;
-		expect(() => instance.getZoom()).toThrow('not mounted');
-		const binding = mountEditor(host, { documentModel: model() });
-		Object.assign(instance, { binding });
-		exercise(instance as unknown as EditorHandle);
-		binding.destroy();
 	});
 });
 

@@ -197,6 +197,7 @@ export function createBuildingBlockSession(initial: BuildingBlockOptions = {}) {
 			unsubscribe = binding.subscribe(refresh);
 		}
 		refresh();
+		if (host) options.onReady?.(handle);
 		loadOptions();
 	};
 	return {

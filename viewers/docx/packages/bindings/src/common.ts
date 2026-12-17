@@ -10,8 +10,10 @@ export type {
 	EditorBinding,
 	EditorEventOptions,
 	EditorHandle,
+	EditorLifecycleOptions,
 	EditorOptions,
 	EditorProps,
+	WordEditorState,
 } from './index';
 
 export { mountEditorSurface, type SurfaceOptions } from './index';

@@ -4,7 +4,7 @@ import {
 	type SurfaceHostActions,
 } from 'docx-web-component';
 import type { DocumentModel } from 'docx-core';
-import { bindElement } from 'ooxml-ui/bindings';
+import { bindElement, createElementState, type ElementState } from 'ooxml-ui/bindings';
 import {
 	EDITOR_CONTRACT,
 	EDITOR_EVENT_NAMES,
@@ -12,8 +12,28 @@ import {
 	type EditorHandleKey,
 	type EditorOptions,
 } from './contract';
+import { EDITOR_STATE, type WordEditorState } from './editor-state';
 
 export * from './contract';
+export * from './editor-state';
+// The kit's state and controller helpers the Svelte component and the runes module import here.
+export {
+	createBindingController,
+	createElementState,
+	followStore,
+	readableState,
+	type ElementState,
+	type ReadableState,
+	type StateStore,
+} from 'ooxml-ui/bindings';
+
+/**
+ * The editor's reactive state for code that holds the element (vanilla, the web component, a
+ * Svelte action): `current`, `subscribe` (a Svelte store) and `dispose()`.
+ */
+export function createWordEditorState(element: DocxEditorElement): ElementState<WordEditorState> {
+	return createElementState(element, EDITOR_STATE);
+}
 
 /** The handle members that read or drive the element's pages, zoom, history and mode. */
 export type EditorLifecycleKey = Exclude<
@@ -50,8 +70,19 @@ export interface EditorBinding extends EditorHandle {
 	update(options: EditorOptions): void;
 	destroy(): void;
 }
+/**
+ * Mounts the editor and calls `onReady(binding)` once it is in the page. Vanilla's entry point;
+ * the framework adapters mount through `mountEditorBinding` and a binding controller, which calls
+ * `onReady` with their own handle.
+ */
+export function mountEditor(host: HTMLElement, initial: EditorOptions = {}): EditorBinding {
+	const binding = mountEditorBinding(host, initial);
+	initial.onReady?.(binding);
+	return binding;
+}
+
 /** All framework adapters share property, event and lifecycle semantics here. */
-export function mountEditor(
+export function mountEditorBinding(
 	host: HTMLElement,
 	initial: EditorOptions = {},
 	surfaceOnly = false,
@@ -138,7 +169,7 @@ export function mountEditorSurface(host: HTMLElement, initial: SurfaceOptions = 
 		...(options.onOpenFindReplace && { onOpenFindReplace: options.onOpenFindReplace }),
 		...(options.onOpenImagePicker && { onOpenImagePicker: options.onOpenImagePicker }),
 	});
-	const binding = mountEditor(host, effective(initial), true);
+	const binding = mountEditorBinding(host, effective(initial), true);
 	const update = binding.update;
 	const applyActions = (options: SurfaceOptions) => {
 		const next = actions(options);

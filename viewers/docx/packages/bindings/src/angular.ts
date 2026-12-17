@@ -5,6 +5,7 @@ import {
 	Input,
 	Output,
 	inject,
+	signal,
 	type AfterViewInit,
 	type OnChanges,
 	type OnDestroy,
@@ -38,14 +39,20 @@ import type {
 	OnlineVideoSearchProvider,
 	WordBuildingBlocksStore,
 } from 'docx-web-component';
-import { angularOutputs, installHandle } from 'ooxml-ui/bindings';
+import {
+	angularOutputs,
+	createBindingController,
+	followStore,
+	installHandle,
+} from 'ooxml-ui/bindings';
 import {
 	EDITOR_CONTRACT,
-	mountEditor,
+	mountEditorBinding,
 	pickEditorProps,
 	type EditorBinding,
-	type EditorEventOptions,
 	type EditorHandle,
+	type EditorOptions,
+	type WordEditorState,
 } from './index';
 
 /** The handle members, defined on the prototype from `EDITOR_CONTRACT.handle`. */
@@ -54,6 +61,11 @@ export interface WordEditorComponent extends Omit<EditorHandle, 'element'> {
 	/** The `<docx-editor>` element; `undefined` before the view is initialised. */
 	readonly element: DocxEditorElement | undefined;
 }
+/**
+ * `<word-editor>`. Inputs and outputs are decorators (`@Input`, `EventEmitter`) because the package
+ * is compiled without the Angular compiler, which signal `input()` and `output()` need; the state
+ * is a signal (`state`), and the handle members are on the instance and on `handle`.
+ */
 @Component({ selector: 'word-editor', standalone: true, template: '' })
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- see the interface above.
 export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy {
@@ -106,26 +118,44 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Output() zoomChange = new EventEmitter<number>();
 	/** The editing mode or the document view changed. */
 	@Output() modeChange = new EventEmitter<DocxModeChangeDetail>();
+	/** Once, with the handle, right after the editor is mounted. */
+	@Output() ready = new EventEmitter<EditorHandle>();
+	/** The shared name of `documentError`. */
+	@Output() error = new EventEmitter<Error>();
+	/** The editor's reactive state; `null` before the view is initialised and after destroy. */
+	readonly state = signal<WordEditorState | null>(null);
 	private host = inject<ElementRef<HTMLElement>>(ElementRef);
-	private binding?: EditorBinding;
+	private readonly controller = createBindingController<
+		EditorOptions,
+		EditorHandle,
+		EditorBinding,
+		DocxEditorElement,
+		WordEditorState
+	>({ handle: EDITOR_CONTRACT.handle, mount: mountEditorBinding, contract: EDITOR_CONTRACT });
+	/** The handle as one object, the same members as the instance. */
+	readonly handle: EditorHandle = this.controller.handle;
+	private readonly stopState = followStore(this.controller.state, (value) => this.state.set(value));
 	static {
-		installHandle(this.prototype, EDITOR_CONTRACT.handle, (self) => self.binding, {
+		installHandle(this.prototype, EDITOR_CONTRACT.handle, (self) => self.controller?.binding, {
 			lenientGetters: true,
 		});
 	}
-	private options() {
+	private options(): EditorOptions {
 		return {
 			...pickEditorProps(this),
-			...angularOutputs<EditorEventOptions>(EDITOR_CONTRACT, this),
+			// The shared `onLoad` would emit an output named `load`, the handle's `load(bytes)` here:
+			// Angular hosts listen to `documentLoad`.
+			...angularOutputs<EditorOptions>(EDITOR_CONTRACT, this, [], { onLoad: undefined }),
 		};
 	}
 	ngAfterViewInit() {
-		this.binding = mountEditor(this.host.nativeElement, this.options());
+		this.controller.mount(this.host.nativeElement, this.options());
 	}
 	ngOnChanges() {
-		this.binding?.update(this.options());
+		this.controller.update(this.options());
 	}
 	ngOnDestroy() {
-		this.binding?.destroy();
+		this.controller.destroy();
+		this.stopState();
 	}
 }

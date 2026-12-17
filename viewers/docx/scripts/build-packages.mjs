@@ -154,14 +154,39 @@ export default ${name};
 		path.join(distDir, 'index.d.ts'),
 		[
 			"import type { Component } from 'svelte';",
-			"import type { EditorEventHandlers, EditorHandle, EditorProps } from './runtime';",
-			"type Props = EditorProps & { ondocumentchange?: EditorEventHandlers['document-change']; ondocumenterror?: EditorEventHandlers['document-error']; onpagechange?: EditorEventHandlers['page-change']; ondirtychange?: EditorEventHandlers['dirty-change'] };",
-			"type Exports = { load(input: Uint8Array | ArrayBuffer): Promise<void>; save(): Promise<Blob>; download(fileName?: string): Promise<void>; markClean(): void; /** @deprecated Use dirty. */ isDirty(): boolean; readonly element: EditorHandle['element'] | undefined; readonly dirty: boolean };",
+			"import type { EditorEventHandlers, EditorHandle, EditorLifecycleOptions, EditorProps, ReadableState, WordEditorState } from './runtime';",
+			"type Props = EditorProps & { ondocumentchange?: EditorEventHandlers['document-change']; ondocumenterror?: EditorEventHandlers['document-error']; ondocumentwarning?: EditorEventHandlers['document-warning']; onpagechange?: EditorEventHandlers['page-change']; ondirtychange?: EditorEventHandlers['dirty-change']; onfilecommand?: EditorEventHandlers['file-command']; onreadonlychange?: EditorEventHandlers['readonly-change']; onribbonaction?: EditorEventHandlers['ribbon-action']; onribboncustomize?: EditorEventHandlers['ribbon-customize']; onribbonaddin?: EditorEventHandlers['office-ribbon-add-in']; oncollaborationchange?: EditorEventHandlers['collaboration-change']; onfieldselect?: EditorEventHandlers['field-select']; onselectionchange?: EditorEventHandlers['selection-change']; ondocumentload?: EditorEventHandlers['document-load']; onzoomchange?: EditorEventHandlers['zoom-change']; onmodechange?: EditorEventHandlers['mode-change']; onready?: EditorLifecycleOptions['onReady']; onload?: EditorLifecycleOptions['onLoad']; onerror?: EditorLifecycleOptions['onError'] };",
+			"type Exports = Omit<EditorHandle, 'element' | 'dirty'> & { /** The editor's reactive state as a Svelte store. */ getState(): ReadableState<WordEditorState>; /** @deprecated Use dirty. */ isDirty(): boolean; readonly element: EditorHandle['element'] | undefined; readonly dirty: boolean };",
 			'declare const WordEditor: Component<Props, Exports>;',
 			'export default WordEditor;',
 			'',
 		].join('\n'),
 	);
+}
+
+/**
+ * The runes module ships as `.svelte.js` (the consumer's Svelte compiler handles the runes, as with
+ * the components): TypeScript types are stripped here and its declarations copied beside it.
+ */
+async function writeSvelteRunes(distDir) {
+	const ts = (await import('typescript')).default;
+	const source = await readFile(path.join(packagesDir, 'svelte/src/runes.svelte.ts'), 'utf8');
+	const { outputText } = ts.transpileModule(source, {
+		compilerOptions: {
+			target: ts.ScriptTarget.ES2022,
+			module: ts.ModuleKind.ESNext,
+			verbatimModuleSyntax: true,
+		},
+	});
+	const runtime = (text) => text.replace(/from '\.\/runtime'/g, "from './runtime.js'");
+	if (runtime(outputText) === outputText)
+		throw new Error("runes.svelte.ts no longer imports from './runtime'; update this step");
+	await writeFile(path.join(distDir, 'runes.svelte.js'), runtime(outputText));
+	const declarations = await readFile(
+		path.join(typesDir, 'packages/svelte/src/runes.svelte.d.ts'),
+		'utf8',
+	);
+	await writeFile(path.join(distDir, 'runes.svelte.d.ts'), runtime(declarations));
 }
 
 async function copyCoreDeclarations(distDir) {
@@ -188,7 +213,10 @@ async function main() {
 		await buildJavaScript(name, manifest, distDir);
 		if (name === 'core') await copyCoreDeclarations(distDir);
 		else await bundleDeclarations(name, manifest, distDir);
-		if (name === 'svelte') await writeSvelteComponent(distDir);
+		if (name === 'svelte') {
+			await writeSvelteComponent(distDir);
+			await writeSvelteRunes(distDir);
+		}
 	}
 	await rm(typesDir, { recursive: true, force: true });
 	console.log(

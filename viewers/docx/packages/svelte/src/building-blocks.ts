@@ -75,3 +75,7 @@ export {
 	type WordBuildingBlockActionId,
 	type WordBuildingBlockActions,
 } from '../../bindings/src/building-blocks';
+export {
+	createBuildingBlockSession,
+	type BuildingBlockState,
+} from '../../bindings/src/building-blocks';
