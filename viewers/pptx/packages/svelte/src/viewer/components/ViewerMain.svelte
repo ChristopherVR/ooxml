@@ -126,6 +126,7 @@
 		presenting={viewer.isFullscreen}
 		{gridSpacingPx}
 		blackout={presenterSession.snapshot.blackout}
+		presenterSnapshot={presenterSession.snapshot}
 		presentationTransition={vm.presentation.transition}
 		onTransitionDone={() => vm.presentation.endTransition()}
 		onAdvance={(event) => {

@@ -22,14 +22,30 @@
 			data-pptx-presenter-slide
 			(click)="onSlidePaneClick()"
 		>
-			<div class="pptx-ng-presenter-preview-stage" [ngStyle]="previewStageStyle()">
+			<!-- The armed pen, highlighter, eraser or laser draws into the session
+			     snapshot (shared createPresenterInkInput), measured against the
+			     slide itself; the mirror is projected into the slide box. -->
+			<div
+				class="pptx-ng-presenter-preview-stage"
+				[ngStyle]="previewStageStyle()"
+				(pointerdown)="ink.down($event)"
+				(pointermove)="ink.move($event)"
+				(pointerup)="ink.up()"
+				(pointercancel)="ink.up()"
+			>
 				<pptx-slide-canvas
+					#currentCanvas
 					[slide]="currentPreviewSlide()"
 					[canvasSize]="canvasSize()"
 					[mediaDataUrls]="mediaDataUrls()"
 					[zoom]="1"
 					[interactive]="false"
-				/>
+				>
+					<pptx-presentation-ink-mirror
+						[snapshot]="presenterWindow.snapshot()"
+						[counterScale]="currentCanvas.effectiveScalePublic()"
+					/>
+				</pptx-slide-canvas>
 			</div>
 			<div class="pptx-ng-presenter-slide-badge">{{ slideBadge() }}</div>
 		</div>

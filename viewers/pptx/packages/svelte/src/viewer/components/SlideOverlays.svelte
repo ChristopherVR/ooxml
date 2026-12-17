@@ -24,6 +24,7 @@
 	import MotionPathOverlay from './MotionPathOverlay.svelte';
 	import OutlineAuthoringLayer from './OutlineAuthoringLayer.svelte';
 	import PresentationAnnotationOverlay from './PresentationAnnotationOverlay.svelte';
+	import PresentationInkMirror from './PresentationInkMirror.svelte';
 	import type { SlideOverlaysProps } from './viewer-body-props';
 
 	const {
@@ -39,6 +40,7 @@
 		onTransitionDone,
 		editingActive,
 		blackout = 'none',
+		presenterSnapshot,
 		collabCursors = [],
 		collabPresences = [],
 		annotations,
@@ -97,6 +99,9 @@
 		onchangepath={(next) => editor.animationOps.setMotionPath(next)}
 	/>
 {/if}
+<!-- The presenter's ink and laser, mirrored from the snapshot, in the slide box:
+     the snapshot holds fractions of the slide, and the display may be letterboxed. -->
+{#if presenting && presenterSnapshot}<PresentationInkMirror snapshot={presenterSnapshot} />{/if}
 {#if presenting}<PresentationAnnotationOverlay {annotations} {current} {canvasSize} {blackout} />{/if}
 {#if collabPresences.length > 0}
 	<RemoteSelectionOverlay

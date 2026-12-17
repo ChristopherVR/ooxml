@@ -84,10 +84,6 @@
 	color: rgba(255, 255, 255, 0.7);
 	font-size: 12px;
 }
-/* Size, shape and glow come from the shared `laserPointerDotStyle`. */
-.presenter-laser {
-	z-index: 76;
-}
 .presenter-caption {
 	position: absolute;
 	z-index: 77;

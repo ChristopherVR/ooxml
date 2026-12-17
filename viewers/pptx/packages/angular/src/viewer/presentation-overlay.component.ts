@@ -44,6 +44,7 @@ import { PresentationAnnotationsService } from './presentation-annotations.servi
 import type { SlideAnnotationMap } from './presentation-annotations.service';
 import { PresentationContextMenuComponent } from './presentation-context-menu.component';
 import { hasExitedFullscreen } from './presentation-fullscreen';
+import { PresentationInkMirrorComponent } from './presentation-ink-mirror.component';
 import { PresentationInputController } from './presentation-input-controller';
 import {
 	createSlideKeyframesStyle,
@@ -59,7 +60,6 @@ import {
 import {
 	armSlideEntryAutoAdvance,
 	attachShowVisibilityPause,
-	audienceLaserDotStyle,
 	clampIndex,
 	fitZoom,
 	presentationStageStyle,
@@ -112,6 +112,7 @@ import { ZoomNavigationService } from './zoom-navigation.service';
 		SlideCanvasComponent,
 		PresentationTransitionOverlayComponent,
 		PresentationAnnotationOverlayComponent,
+		PresentationInkMirrorComponent,
 		PresentationSubtitleBarComponent,
 		PresentationToolbarComponent,
 		PresentationContextMenuComponent,
@@ -605,11 +606,6 @@ export class PresentationOverlayComponent implements OnInit {
 	 */
 	protected readonly annotationOverlayZ = computed<number>(() =>
 		annotationOverlayZIndex(this.presenterWindow.snapshot().blackout),
-	);
-
-	/** The laser dot mirrored from presenter view (shared size and shape, #1137). */
-	protected readonly audienceLaserStyle = computed(() =>
-		audienceLaserDotStyle(this.presenterWindow.snapshot().pointer),
 	);
 
 	/**

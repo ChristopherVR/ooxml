@@ -128,11 +128,18 @@ or the verified hand-off fails. See [Privacy](../../../PRIVACY.md) for what the 
 ### What the audience window shows {#audience-window-chrome}
 
 The audience window only mirrors the presenter, as in PowerPoint. In every binding it shows the
-slides and what the presenter shares with it (laser, blank screen, captions), and nothing that takes input: no
+slides and what the presenter shares with it (laser, ink, blank screen, captions), and nothing that takes input: no
 slide-show toolbar, no touch controls, no right-click menu, and a click or swipe on the slide does
 nothing (keys were already ignored). When the presenter ends the show and the browser refuses to
 close the window, the black end screen reads "End of slide show." without "click to exit". The
 shared `slideShowChrome()` in `ooxml-ui/pptx` makes this decision for every binding.
+
+The presenter draws with the pen, highlighter, eraser and laser of the Presenter View toolbar on
+the console's current slide, in every binding. The audience window draws that ink and the laser dot
+over the slide itself, not over the whole window: when the window's shape differs from the slide's
+and the slide is letterboxed, the dot and the strokes stay on the content the presenter marked. The
+blank screen and the captions still cover the whole window. The shared `presenterInkMirror()` and
+`createPresenterInkInput()` in `ooxml-ui/pptx` decide the geometry and the input for every binding.
 
 To style the audience window, target the `pptx-audience` class or the `data-pptx-audience`
 attribute. The vanilla viewer, React and Svelte set both on the viewer root, Vue and Angular on the

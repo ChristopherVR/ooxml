@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { PRESENTER_CONSOLE_CLASSES, PRESENTER_RAIL_LABEL_KEYS } from 'ooxml-ui/pptx';
-import type { PresentationZoomState } from 'ooxml-ui/pptx';
+import {
+	createPresenterInkInput,
+	PRESENTER_CONSOLE_CLASSES,
+	PRESENTER_RAIL_LABEL_KEYS,
+	presenterInkPoint,
+} from 'ooxml-ui/pptx';
+import type { PresentationSnapshot, PresentationZoomState } from 'ooxml-ui/pptx';
 /**
  * PresenterStagePane - the left 70% of the presenter console: the current
  * slide, scaled to fit and zoomable, plus PowerPoint's "Slide n of m" badge.
@@ -8,13 +13,16 @@ import type { PresentationZoomState } from 'ooxml-ui/pptx';
  * Split out of `PresenterView.vue` to keep that file inside the repo's
  * 300-line ceiling once the control strip moved into it. Clicking the pane
  * advances the show (the way presenters actually drive a deck) unless a drawing
- * tool owns the pointer, in which case the host annotates instead.
+ * tool owns the pointer, in which case the pane draws (pen, highlighter, eraser,
+ * laser) into the session snapshot through the shared `createPresenterInkInput`,
+ * and the audience display mirrors it.
  */
 import type { PptxSlide } from 'pptx-viewer-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { CanvasSize } from '../types';
+import PresentationInkMirror from './PresentationInkMirror.vue';
 import SlideStage from './SlideStage.vue';
 
 const props = defineProps<{
@@ -25,9 +33,13 @@ const props = defineProps<{
 	slideCount: number;
 	zoom?: PresentationZoomState;
 	advancesOnClick: boolean;
+	snapshot: PresentationSnapshot;
 }>();
 
-const emit = defineEmits<{ (e: 'advance'): void }>();
+const emit = defineEmits<{
+	(e: 'advance'): void;
+	(e: 'update-snapshot', patch: Partial<PresentationSnapshot>): void;
+}>();
 
 const { t } = useI18n();
 const classes = PRESENTER_CONSOLE_CLASSES;
@@ -36,6 +48,24 @@ function onClick(): void {
 	if (props.advancesOnClick) {
 		emit('advance');
 	}
+}
+
+// Ink capture, measured against the slide box itself (the element the handlers
+// are on), so a letterboxed pane never skews a point.
+const ink = createPresenterInkInput({
+	getSnapshot: () => props.snapshot,
+	update: (patch) => emit('update-snapshot', patch),
+});
+function slidePoint(event: PointerEvent) {
+	return presenterInkPoint(event, (event.currentTarget as HTMLElement).getBoundingClientRect());
+}
+function onPointerDown(event: PointerEvent): void {
+	if (ink.pointerDown(slidePoint(event))) {
+		(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+	}
+}
+function onPointerMove(event: PointerEvent): void {
+	ink.pointerMove(slidePoint(event), event.buttons);
 }
 
 // Fit the slide into a notional area; the flex layout (70% width) plus overflow
@@ -54,6 +84,8 @@ const frameStyle = computed(() => ({
 	height: `${props.canvasSize.height * mainScale.value}px`,
 	transform: `scale(${props.zoom?.scale ?? 1})`,
 	transformOrigin: `${(props.zoom?.originX ?? 0.5) * 100}% ${(props.zoom?.originY ?? 0.5) * 100}%`,
+	// A pen stroke on a touch screen must not scroll or zoom the console.
+	touchAction: 'none',
 }));
 </script>
 
@@ -65,13 +97,21 @@ const frameStyle = computed(() => ({
 		:class="[classes.main, { 'cursor-pointer': advancesOnClick }]"
 		@click="onClick"
 	>
-		<div class="pptx-vue-presenter-stage relative overflow-hidden" :style="frameStyle">
+		<div
+			class="pptx-vue-presenter-stage relative overflow-hidden"
+			:style="frameStyle"
+			@pointerdown="onPointerDown"
+			@pointermove="onPointerMove"
+			@pointerup="ink.pointerUp()"
+			@pointercancel="ink.pointerUp()"
+		>
 			<SlideStage
 				:slide="slide"
 				:canvas-size="canvasSize"
 				:media-data-urls="mediaDataUrls"
 				:scale="mainScale"
 			/>
+			<PresentationInkMirror :snapshot="snapshot" />
 		</div>
 		<div
 			class="pptx-vue-presenter-slide-label mt-3 select-none font-mono text-xs tabular-nums text-white/50"

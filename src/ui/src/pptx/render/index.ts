@@ -1282,6 +1282,9 @@ export * from './share-form';
 export * from './presenter-view';
 export * from './text-build-spans';
 export * from './presenter-console';
+// Presenter ink and laser mirrored over a slide box (the audience display and
+// the presenter console's pane), and the console's ink capture into the snapshot.
+export * from './presenter-ink-mirror';
 export * from './presentation-print-settings';
 export * from './presentation-session';
 // The selectively-subscribable store the shared viewer state is built on.

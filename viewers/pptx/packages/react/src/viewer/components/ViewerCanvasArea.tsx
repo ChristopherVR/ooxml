@@ -48,6 +48,7 @@ import { PresentationAudienceEffects } from './PresentationAudienceEffects';
 import type { PresentationContextMenuState } from './PresentationContextMenu';
 import { PresentationContextMenu } from './PresentationContextMenu';
 import { PresentationEndOverlay } from './PresentationEndOverlay';
+import { PresentationInkMirror } from './PresentationInkMirror';
 import { PresentationTransitionMount } from './PresentationTransitionMount';
 import { PresenterSlideNavigator } from './PresenterSlideNavigator';
 import { useViewerCustomizationContext } from './viewer-customization-context';
@@ -439,8 +440,8 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 					tableStyleContext={tableStyleContext}
 					onStageClick={handleStageClick}
 					screenOverlay={
-						// Blackout/whiteout, audience ink, laser and captions, plus any
-						// caller-supplied show chrome. Rendered on the stage rather than
+						// Blackout/whiteout and captions, plus any caller-supplied show
+						// chrome. The mirrored ink and laser are in the slide box below. Rendered on the stage rather than
 						// beside the viewer, because the fullscreen element is the viewer's
 						// inner container: anything mounted outside it simply is not
 						// painted while a real fullscreen show is running.
@@ -466,6 +467,11 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 								canvasSize={canvasSize}
 								scale={stageScale}
 							/>
+
+							{/* The presenter's ink and laser, mirrored from the snapshot.
+							    Inside the slide box: the snapshot holds fractions of the
+							    slide, and the display around it may be letterboxed. */}
+							<PresentationInkMirror snapshot={presentation.presenterSnapshot} />
 
 							{/* Ink/laser overlay, sharing the slide box origin so strokes
 							    land under the cursor rather than offset by the letterbox.

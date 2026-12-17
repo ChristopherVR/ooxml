@@ -10,7 +10,6 @@
  * hanging `pointer-events: none` on the wrapper rather than on each sheet,
  * which is easy to lose in a refactor: hence this guard.
  */
-import { LASER_POINTER_DOT_SIZE_PX } from 'ooxml-ui/pptx';
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -60,38 +59,5 @@ describe('presentation audience effects', () => {
 			node = node.parentElement;
 		}
 		expect(decorative).toBeTruthy();
-	});
-
-	it('mirrors the laser as a fixed-size round dot, not one sized to the screen', () => {
-		const host = renderLayer({ pointer: { tool: 'laser', x: 0.25, y: 0.75, color: '#ef4444' } });
-		const dot = host.querySelector<HTMLElement>('[data-pptx-laser]')!;
-
-		expect(dot.style.width).toBe(`${LASER_POINTER_DOT_SIZE_PX}px`);
-		expect(dot.style.height).toBe(dot.style.width);
-		expect(dot.style.borderRadius).toBe('50%');
-		expect(dot.style.left).toBe('25%');
-		expect(dot.style.top).toBe('75%');
-	});
-
-	it('keeps mirrored ink a constant width in the stretched SVG', () => {
-		const host = renderLayer({
-			inkStrokes: [
-				{
-					id: 'a',
-					slideIndex: 0,
-					tool: 'pen',
-					color: '#000',
-					width: 4,
-					points: [
-						{ x: 0, y: 0 },
-						{ x: 1, y: 1 },
-					],
-				},
-			],
-		});
-		const path = host.querySelector('path')!;
-
-		expect(path.getAttribute('vector-effect')).toBe('non-scaling-stroke');
-		expect(path.getAttribute('stroke-width')).toBe('4');
 	});
 });

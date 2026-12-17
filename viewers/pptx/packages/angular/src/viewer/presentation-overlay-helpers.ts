@@ -1,6 +1,5 @@
 import {
 	attachPresentationVisibilityPause,
-	laserPointerDotStyle,
 	firstShowSlideIndex,
 	hasShowSlideAfter,
 	isClickAdvanceAllowed,
@@ -292,16 +291,4 @@ export function presentationStageStyle(
 		'--pptx-slide-w': `${size.width}px`,
 		'--pptx-slide-h': `${size.height}px`,
 	};
-}
-
-/**
- * Inline style of the laser dot the presenter mirrors onto the audience
- * display. Size, shape and glow are the shared `laserPointerDotStyle` (a fixed
- * pixel size, round at any slide aspect, #1137); the position is the pointer as
- * a fraction of the show surface, centred when the snapshot has none.
- */
-export function audienceLaserDotStyle(
-	pointer: { readonly x?: number; readonly y?: number } | undefined,
-): Record<string, string> {
-	return { ...laserPointerDotStyle({ x: pointer?.x ?? 0.5, y: pointer?.y ?? 0.5 }) };
 }

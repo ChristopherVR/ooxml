@@ -29,6 +29,7 @@ import type { CanvasSize } from '../types';
 import { PresenterSlideFrame } from './presentation/PresenterSlideFrame';
 import { PresentationAudienceEffects } from './PresentationAudienceEffects';
 import { PresentationEndOverlay } from './PresentationEndOverlay';
+import { PresentationInkMirror } from './PresentationInkMirror';
 import { PresentationSubtitleBar } from './PresentationSubtitleBar';
 import { formatElapsed, presenterPaneAdvancesOnClick } from './presenter-view-utils';
 import { PresenterConsoleToolbar } from './PresenterConsoleToolbar';
@@ -216,6 +217,7 @@ export function PresenterView({
 							canvasSize={canvasSize}
 						/>
 						<PresentationAudienceEffects snapshot={snapshot} />
+						<PresentationInkMirror snapshot={snapshot} />
 					</PresenterSlideFrame>
 					{/* Slide number badge */}
 					<div className='mt-3 text-xs font-mono tabular-nums text-white/50 select-none'>

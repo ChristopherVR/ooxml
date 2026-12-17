@@ -60,15 +60,11 @@ describe('presentation right-click menu wiring', () => {
 });
 
 describe('presentation overlays audience laser', () => {
-	// #1137: the mirrored dot takes its size, shape and glow from the shared
-	// `laserPointerDotStyle` (a fixed pixel size, round at any slide aspect)
-	// instead of a hand-written rule here.
-	it('styles the mirrored laser with the shared fixed-size dot', () => {
-		expect(overlaySource).toMatch(
-			/class="presenter-laser"[^>]*style=\{styleToString\(laserPointerDotStyle\(/u,
-		);
-		const rule = /\.presenter-laser\s*\{(?<body>[^}]*)\}/u.exec(overlaySource);
-
-		expect(rule?.groups?.['body']).not.toMatch(/width|height/u);
+	// The mirrored laser and ink are placed by fraction of the SLIDE, so they
+	// live in the slide box (`PresentationInkMirror` in `SlideOverlays`), not on
+	// this whole-display layer, where a letterboxed slide put them off target.
+	it('leaves the mirrored laser and ink to the slide box', () => {
+		expect(overlaySource).not.toContain('data-pptx-laser');
+		expect(overlaySource).not.toContain('presenter-laser');
 	});
 });

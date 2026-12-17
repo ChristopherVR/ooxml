@@ -20,6 +20,7 @@ import type { AuthoredSlideRange, CanvasSize, ShowOrderCustomShow } from 'ooxml-
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
 import type { StyleMap } from './element-style';
+import { PresentationInkMirrorComponent } from './presentation-ink-mirror.component';
 import { PresenterControlsComponent } from './presenter-controls.component';
 import {
 	NOTES_FONT_SIZE_DEFAULT,
@@ -32,6 +33,7 @@ import {
 	formatElapsed,
 	formatTime,
 	nextSlideAfter,
+	presenterConsoleInk,
 	presenterTimerProgress,
 	resolvePresenterNotes,
 	slideCounter,
@@ -44,17 +46,13 @@ import { SlideCanvasComponent } from './slide-canvas.component';
 const CLOCK_TICK_MS = 1000;
 
 /**
- * PresenterViewComponent: split-screen presenter layout with the current
- * slide, a next-slide preview, speaker notes (rich or plain), a live clock +
- * elapsed timer, font-size controls, and navigation controls.
+ * PresenterViewComponent: the current slide (with ink), the next slide, notes,
+ * clock, elapsed timer, font-size and navigation controls.
  *
- * Angular port of the React `PresenterView.tsx`. Keyboard navigation is owned
- * by the orchestrator (mirroring React, where `usePresentationKeyboard` handles
- * keys); this component registers no document keydown listener. Slide previews
- * reuse `pptx-slide-canvas` (the master/layout elements are prepended to each
- * slide's own elements, like the React `templateElements` merge).
- *
- * Selector: `pptx-presenter-view`
+ * Angular port of the React `PresenterView.tsx`. The orchestrator owns the
+ * keyboard (no document keydown listener here). Previews reuse
+ * `pptx-slide-canvas` with the master/layout elements prepended. Selector:
+ * `pptx-presenter-view`.
  *
  * Inputs:
  *   - `slides`                (required): all slides in the deck
@@ -75,7 +73,13 @@ const CLOCK_TICK_MS = 1000;
 	selector: 'pptx-presenter-view',
 	standalone: true,
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [NgStyle, SlideCanvasComponent, PresenterControlsComponent, TranslatePipe],
+	imports: [
+		NgStyle,
+		SlideCanvasComponent,
+		PresenterControlsComponent,
+		PresentationInkMirrorComponent,
+		TranslatePipe,
+	],
 	styleUrl: './presenter-view.component.css',
 	templateUrl: './presenter-view.component.html',
 })
@@ -237,6 +241,9 @@ export class PresenterViewComponent {
 			this.movePresentationSlide.emit(1);
 		}
 	}
+
+	/** The console's ink capture into the session snapshot (the audience mirrors it). */
+	protected readonly ink = presenterConsoleInk(this.presenterWindow);
 
 	protected readonly counterLabel = computed<string>(() =>
 		slideCounter(this.currentSlideIndex(), this.slides().length),

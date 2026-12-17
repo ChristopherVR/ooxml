@@ -1,91 +1,47 @@
-import {
-	appendPresentationInkPoint,
-	erasePresentationInkAt,
-	movePresenterPointer,
-} from 'ooxml-ui/pptx';
-import type { PresentationInkStroke, PresentationSnapshot } from 'ooxml-ui/pptx';
-import { useCallback, useRef } from 'react';
+import { createPresenterInkInput, presenterInkPoint } from 'ooxml-ui/pptx';
+import type { PresentationSnapshot } from 'ooxml-ui/pptx';
+import { useCallback, useMemo, useRef } from 'react';
 
-// Pure function of the event itself (no closure over hook state), so it lives
-// at module scope: a stable reference the memoized callbacks below can use
-// without needing to list it as a dependency.
-function point(event: React.PointerEvent<HTMLElement>): { x: number; y: number } {
-	const rect = event.currentTarget.getBoundingClientRect();
-	return {
-		x: (event.clientX - rect.left) / rect.width,
-		y: (event.clientY - rect.top) / rect.height,
-	};
-}
-
+/**
+ * The presenter console's ink capture on its current-slide box, on the shared
+ * `createPresenterInkInput` (pen, highlighter, eraser and laser into the session
+ * snapshot, which the audience display mirrors). Points are measured against
+ * the box the handlers are spread on, the slide itself.
+ */
 export function usePresenterInk(
 	snapshot: PresentationSnapshot,
 	onUpdate: (patch: Partial<PresentationSnapshot>) => void,
 ) {
-	const drawingId = useRef<string | null>(null);
+	// The input reads the latest snapshot and callback through a ref, so one
+	// instance (and its stroke in progress) lives as long as the console.
+	const latest = useRef({ snapshot, onUpdate });
+	latest.current = { snapshot, onUpdate };
+	const input = useMemo(
+		() =>
+			createPresenterInkInput({
+				getSnapshot: () => latest.current.snapshot,
+				update: (patch) => latest.current.onUpdate(patch),
+			}),
+		[],
+	);
 	const onPointerDown = useCallback(
 		(event: React.PointerEvent<HTMLElement>) => {
-			const pointer = snapshot.pointer;
-			if (!pointer || pointer.tool === 'none' || pointer.tool === 'laser') {
-				return;
+			const point = presenterInkPoint(event, event.currentTarget.getBoundingClientRect());
+			if (input.pointerDown(point)) {
+				event.currentTarget.setPointerCapture(event.pointerId);
 			}
-			const nextPoint = point(event);
-			if (pointer.tool === 'eraser') {
-				onUpdate({
-					inkStrokes: erasePresentationInkAt(
-						snapshot.inkStrokes ?? [],
-						snapshot.slideIndex,
-						nextPoint,
-					),
-				});
-				return;
-			}
-			event.currentTarget.setPointerCapture(event.pointerId);
-			const stroke: PresentationInkStroke = {
-				id: crypto.randomUUID(),
-				slideIndex: snapshot.slideIndex,
-				tool: pointer.tool,
-				color: pointer.color,
-				width: pointer.tool === 'highlighter' ? 12 : 4,
-				points: [nextPoint],
-			};
-			drawingId.current = stroke.id;
-			onUpdate({ inkStrokes: [...(snapshot.inkStrokes ?? []), stroke] });
 		},
-		[onUpdate, snapshot],
+		[input],
 	);
 	const onPointerMove = useCallback(
 		(event: React.PointerEvent<HTMLElement>) => {
-			const nextPoint = point(event);
-			const pointer = snapshot.pointer;
-			if (!pointer) {
-				return;
-			}
-			if (pointer.tool === 'laser') {
-				onUpdate({ pointer: movePresenterPointer(pointer, nextPoint.x, nextPoint.y) });
-			}
-			if (pointer.tool === 'eraser' && event.buttons === 1) {
-				onUpdate({
-					inkStrokes: erasePresentationInkAt(
-						snapshot.inkStrokes ?? [],
-						snapshot.slideIndex,
-						nextPoint,
-					),
-				});
-			}
-			if (drawingId.current && event.buttons === 1) {
-				onUpdate({
-					inkStrokes: (snapshot.inkStrokes ?? []).map((stroke) =>
-						stroke.id === drawingId.current
-							? appendPresentationInkPoint(stroke, nextPoint)
-							: stroke,
-					),
-				});
-			}
+			input.pointerMove(
+				presenterInkPoint(event, event.currentTarget.getBoundingClientRect()),
+				event.buttons,
+			);
 		},
-		[onUpdate, snapshot],
+		[input],
 	);
-	const onPointerUp = useCallback(() => {
-		drawingId.current = null;
-	}, []);
+	const onPointerUp = useCallback(() => input.pointerUp(), [input]);
 	return { onPointerDown, onPointerMove, onPointerUp };
 }

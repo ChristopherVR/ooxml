@@ -3,6 +3,7 @@ import type {
 	DeckWebfontProgress,
 	Guide,
 	PresentationBlackout,
+	PresentationSnapshot,
 	RemoteCursor,
 	RulerUnit,
 	SanitizedPresence,
@@ -93,6 +94,11 @@ export interface ViewerBodyProps {
 	 * (shared `annotationOverlayZIndex`), so blackboard strokes stay visible.
 	 */
 	blackout?: PresentationBlackout;
+	/**
+	 * The presenter session's snapshot, whose ink and laser a running show
+	 * mirrors inside the slide box (shared `presenterInkMirror`).
+	 */
+	presenterSnapshot?: PresentationSnapshot;
 	controller: EditorController;
 	onstageresize: (width: number, height: number) => void;
 	onstageholder: (el: HTMLDivElement | null) => void;
@@ -178,6 +184,7 @@ export type ViewerStageProps = Pick<
 	| 'onPresentationContextMenu'
 	| 'editingActive'
 	| 'blackout'
+	| 'presenterSnapshot'
 	| 'onstageholder'
 	| 'collabCursors'
 	| 'collabPresences'
@@ -224,6 +231,7 @@ export type SlideOverlaysProps = Pick<
 	| 'onTransitionDone'
 	| 'editingActive'
 	| 'blackout'
+	| 'presenterSnapshot'
 	| 'collabCursors'
 	| 'collabPresences'
 	| 'annotations'

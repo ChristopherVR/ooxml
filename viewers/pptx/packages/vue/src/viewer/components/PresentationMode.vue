@@ -79,6 +79,7 @@ import MobilePresenterView from './MobilePresenterView.vue';
 import PresentationAnnotationOverlay from './PresentationAnnotationOverlay.vue';
 import PresentationAudienceOverlays from './PresentationAudienceOverlays.vue';
 import PresentationEndScreen from './PresentationEndScreen.vue';
+import PresentationInkMirror from './PresentationInkMirror.vue';
 import PresentationSubtitleBar from './PresentationSubtitleBar.vue';
 import PresentationToolbar from './PresentationToolbar.vue';
 import PresentationTouchControls from './PresentationTouchControls.vue';
@@ -769,6 +770,10 @@ useTouchGestures({
 					:scale="scale"
 					:presenting="true"
 				/>
+				<!-- The presenter's ink and laser, mirrored from the snapshot. In the
+				     slide frame: the snapshot holds fractions of the slide, and the
+				     display around it may be letterboxed. -->
+				<PresentationInkMirror :snapshot="presenterSession.snapshot.value" />
 				<!-- Ink / laser / eraser overlay (captures pointers only when armed).
 				     Ctrl+M hides the markup without discarding the strokes. -->
 				<PresentationAnnotationOverlay

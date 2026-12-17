@@ -56,6 +56,7 @@
 		onPresentationContextMenu,
 		editingActive,
 		blackout = 'none',
+		presenterSnapshot,
 		controller,
 		onstageresize,
 		onstageholder,
@@ -248,6 +249,7 @@
 				{onPresentationContextMenu}
 				{editingActive}
 				{blackout}
+				{presenterSnapshot}
 				{onstageholder}
 				{collabCursors}
 				{collabPresences}

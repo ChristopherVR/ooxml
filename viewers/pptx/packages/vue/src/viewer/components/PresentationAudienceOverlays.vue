@@ -1,15 +1,14 @@
 <script setup lang="ts">
 /**
- * PresentationAudienceOverlays: the three things a presenter can push onto the
- * audience display from presenter view (screen blackout, the laser dot, and the
- * live caption line).
+ * PresentationAudienceOverlays: the whole-screen things a presenter pushes onto
+ * the audience display from presenter view (the screen blackout and the live
+ * caption line).
  *
- * All three are driven purely by the presenter-session snapshot, which is why
- * they are grouped: they render nothing at all in a normal single-screen show,
- * and each one is positioned in the OVERLAY's coordinate space (percentages of
- * the viewport), not the slide's, so they must not sit inside the scaled frame.
+ * Both are driven purely by the presenter-session snapshot and cover the
+ * display, letterbox bars included, so they sit in the OVERLAY's coordinate
+ * space, not the slide's. The ink and the laser are placed by fraction of the
+ * slide and live inside the slide frame instead (`PresentationInkMirror`).
  */
-import { laserPointerDotStyle } from 'ooxml-ui/pptx';
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
 
 defineProps<{ snapshot: PresentationSnapshot }>();
@@ -27,12 +26,6 @@ defineProps<{ snapshot: PresentationSnapshot }>();
 		class="pointer-events-none absolute inset-0 z-[75]"
 		data-pptx-blackout
 		:style="{ background: snapshot.blackout }"
-	/>
-	<div
-		v-if="snapshot.pointer?.tool === 'laser'"
-		class="pointer-events-none z-[76]"
-		data-pptx-laser
-		:style="laserPointerDotStyle(snapshot.pointer)"
 	/>
 	<div
 		v-if="snapshot.subtitlesVisible && snapshot.caption"

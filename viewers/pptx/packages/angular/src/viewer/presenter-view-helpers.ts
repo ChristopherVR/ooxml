@@ -32,8 +32,13 @@
  * still get the English fallback.
  */
 import type { TranslateService } from '@ngx-translate/core';
-import { nextPresentedSlide, notesSegmentsToSpans } from 'ooxml-ui/pptx';
-import type { AuthoredSlideRange, ShowOrderCustomShow } from 'ooxml-ui/pptx';
+import {
+	createPresenterInkInput,
+	nextPresentedSlide,
+	notesSegmentsToSpans,
+	presenterInkPoint,
+} from 'ooxml-ui/pptx';
+import type { AuthoredSlideRange, PresentationSnapshot, ShowOrderCustomShow } from 'ooxml-ui/pptx';
 import type { PptxSlide, TextSegment } from 'pptx-viewer-core';
 
 import type { StyleMap } from './element-style';
@@ -187,5 +192,48 @@ export function resolvePresenterNotes(slide: PptxSlide | undefined): PresenterNo
 		segments: hasRichNotes ? buildNotesSegments(notesSegments) : [],
 		plainText,
 		hasAnyNotes: hasRichNotes || hasPlain,
+	};
+}
+
+/**
+ * A pointer as fractions of the slide drawn in the console pane. The fitted
+ * slide canvas pads the slide inside its viewport, so the point is measured
+ * against the rendered slide stage, not the pane around it.
+ */
+export function presenterSlidePoint(event: PointerEvent): { x: number; y: number } {
+	const pane = event.currentTarget as HTMLElement | null;
+	const slide = pane?.querySelector<HTMLElement>('.pptx-ng-canvas-stage') ?? pane;
+	const rect = slide?.getBoundingClientRect() ?? { left: 0, top: 0, width: 1, height: 1 };
+	return presenterInkPoint(event, rect);
+}
+
+/** The console's pointer handlers for its current-slide pane. */
+export interface PresenterConsoleInk {
+	down(event: PointerEvent): void;
+	move(event: PointerEvent): void;
+	up(): void;
+}
+
+/**
+ * The presenter console's ink capture: the armed pen, highlighter, eraser or
+ * laser draws into the session snapshot through the shared
+ * `createPresenterInkInput`, which the audience display mirrors.
+ */
+export function presenterConsoleInk(session: {
+	snapshot(): PresentationSnapshot;
+	updateSnapshot(patch: Partial<PresentationSnapshot>): void;
+}): PresenterConsoleInk {
+	const input = createPresenterInkInput({
+		getSnapshot: () => session.snapshot(),
+		update: (patch) => session.updateSnapshot(patch),
+	});
+	return {
+		down: (event) => {
+			if (input.pointerDown(presenterSlidePoint(event))) {
+				(event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId);
+			}
+		},
+		move: (event) => input.pointerMove(presenterSlidePoint(event), event.buttons),
+		up: () => input.pointerUp(),
 	};
 }

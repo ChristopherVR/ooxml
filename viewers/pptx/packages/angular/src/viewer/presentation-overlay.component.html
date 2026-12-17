@@ -62,6 +62,11 @@
 			/>
 		}
 
+		<!-- The presenter's ink and laser, mirrored from the snapshot. In the
+		     stage (the slide box): the snapshot holds fractions of the slide,
+		     and the display around it may be letterboxed. -->
+		<pptx-presentation-ink-mirror [snapshot]="presenterWindow.snapshot()" />
+
 		<!-- Ink annotation overlay (pen/highlighter/eraser/laser). Ctrl+M
 		     hides the markup without discarding the strokes. The host carries
 		     the shared blackboard z-index so strokes stay visible ABOVE the
@@ -82,9 +87,6 @@
 			data-pptx-blackout
 			[style.background]="presenterWindow.snapshot().blackout"
 		></div>
-	}
-	@if (presenterWindow.snapshot().pointer?.tool === 'laser') {
-		<div class="presenter-laser" data-pptx-laser [ngStyle]="audienceLaserStyle()"></div>
 	}
 	@if (presenterWindow.snapshot().subtitlesVisible && presenterWindow.snapshot().caption) {
 		<div class="presenter-caption">{{ presenterWindow.snapshot().caption }}</div>

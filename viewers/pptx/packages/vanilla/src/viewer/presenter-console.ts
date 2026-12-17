@@ -1,4 +1,10 @@
-import { laserPointerDotStyle, PRESENT_BLACKOUT_Z } from 'ooxml-ui/pptx';
+import {
+	PRESENT_BLACKOUT_Z,
+	PRESENTER_MIRROR_LAYER_STYLE,
+	PRESENTER_MIRROR_PATH,
+	PRESENTER_MIRROR_SVG,
+	presenterInkMirror,
+} from 'ooxml-ui/pptx';
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
 
 /**
@@ -10,6 +16,12 @@ import type { PresentationSnapshot } from 'ooxml-ui/pptx';
  * (`viewer/presenter/*`): the console is the presenter's screen, this is the
  * mirror of the audience display's own overlay.
  *
+ * The blackout and the caption cover the whole display, letterbox bars
+ * included, so they go on `container`. The ink and the laser are fractions of
+ * the SLIDE (shared `presenterInkMirror`), so they go in `slideBox`, the box the
+ * slide is drawn in: on the whole display a letterboxed slide put them beside
+ * the content they mark.
+ *
  * @module viewer/presenter-console
  */
 
@@ -18,8 +30,11 @@ export function renderAudienceEffects(
 	snapshot: PresentationSnapshot,
 	/** Local editing owns one ink overlay; only the remote audience paints a mirror. */
 	local?: { blackoutContainer: HTMLElement },
+	/** The box the slide is drawn in (the stage wrap), inside `container`. */
+	slideBox?: HTMLElement,
 ): void {
 	container.querySelectorAll('.pptxv-presenter-effect').forEach((node) => node.remove());
+	slideBox?.querySelectorAll('.pptxv-presenter-effect').forEach((node) => node.remove());
 	const add = (className: string, target = container) => {
 		const el = container.ownerDocument.createElement('div');
 		el.className = `pptxv-presenter-effect ${className}`;
@@ -44,45 +59,8 @@ export function renderAudienceEffects(
 			pointerEvents: 'none',
 		});
 	}
-	if (!local && snapshot.pointer?.tool === 'laser') {
-		const el = add('laser');
-		Object.assign(el.style, laserPointerDotStyle(snapshot.pointer), { zIndex: '76' });
-	}
-	const currentStrokes =
-		local || snapshot.inkMarkupVisible === false
-			? undefined
-			: snapshot.inkStrokes?.filter((stroke) => stroke.slideIndex === snapshot.slideIndex);
-	if (currentStrokes?.length) {
-		const svg = container.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg');
-		svg.classList.add('pptxv-presenter-effect', 'ink');
-		svg.setAttribute('viewBox', '0 0 1 1');
-		svg.setAttribute('preserveAspectRatio', 'none');
-		Object.assign(svg.style, {
-			position: 'absolute',
-			zIndex: '76',
-			inset: '0',
-			width: '100%',
-			height: '100%',
-			pointerEvents: 'none',
-		});
-		for (const stroke of currentStrokes) {
-			const path = container.ownerDocument.createElementNS(
-				'http://www.w3.org/2000/svg',
-				'polyline',
-			);
-			path.setAttribute('points', stroke.points.map(({ x, y }) => `${x},${y}`).join(' '));
-			path.setAttribute('fill', 'none');
-			path.setAttribute('stroke', stroke.color);
-			path.setAttribute('stroke-width', String(stroke.width));
-			path.setAttribute('vector-effect', 'non-scaling-stroke');
-			path.setAttribute('stroke-linecap', 'round');
-			path.setAttribute('stroke-linejoin', 'round');
-			if (stroke.tool === 'highlighter') {
-				path.setAttribute('stroke-opacity', '.4');
-			}
-			svg.appendChild(path);
-		}
-		container.appendChild(svg);
+	if (!local) {
+		renderInkMirror(slideBox ?? container, snapshot);
 	}
 	if (snapshot.subtitlesVisible && snapshot.caption) {
 		const el = add('caption');
@@ -101,4 +79,48 @@ export function renderAudienceEffects(
 			fontSize: '20px',
 		});
 	}
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** The presenter's ink and laser over the slide box (shared `presenterInkMirror`). */
+function renderInkMirror(slideBox: HTMLElement, snapshot: PresentationSnapshot): void {
+	const mirror = presenterInkMirror(snapshot);
+	if (mirror.paths.length === 0 && !mirror.laser) {
+		return;
+	}
+	const doc = slideBox.ownerDocument;
+	const layer = doc.createElement('div');
+	layer.className = 'pptxv-presenter-effect ink-mirror';
+	layer.setAttribute('data-pptx-ink-mirror', '');
+	Object.assign(layer.style, PRESENTER_MIRROR_LAYER_STYLE);
+	if (mirror.paths.length > 0) {
+		const svg = doc.createElementNS(SVG_NS, 'svg');
+		svg.classList.add('ink');
+		svg.setAttribute('viewBox', PRESENTER_MIRROR_SVG.viewBox);
+		svg.setAttribute('preserveAspectRatio', PRESENTER_MIRROR_SVG.preserveAspectRatio);
+		svg.setAttribute('aria-hidden', 'true');
+		Object.assign(svg.style, PRESENTER_MIRROR_LAYER_STYLE);
+		for (const stroke of mirror.paths) {
+			const path = doc.createElementNS(SVG_NS, 'path');
+			path.setAttribute('d', stroke.d);
+			path.setAttribute('fill', PRESENTER_MIRROR_PATH.fill);
+			path.setAttribute('stroke', stroke.stroke);
+			path.setAttribute('stroke-width', String(stroke.strokeWidth));
+			path.setAttribute('vector-effect', PRESENTER_MIRROR_PATH.vectorEffect);
+			path.setAttribute('stroke-linecap', PRESENTER_MIRROR_PATH.strokeLinecap);
+			path.setAttribute('stroke-linejoin', PRESENTER_MIRROR_PATH.strokeLinejoin);
+			path.setAttribute('opacity', String(stroke.opacity));
+			svg.appendChild(path);
+		}
+		layer.appendChild(svg);
+	}
+	if (mirror.laser) {
+		const dot = doc.createElement('div');
+		dot.className = 'laser';
+		dot.setAttribute('data-pptx-laser', '');
+		Object.assign(dot.style, mirror.laser);
+		layer.appendChild(dot);
+	}
+	slideBox.appendChild(layer);
 }

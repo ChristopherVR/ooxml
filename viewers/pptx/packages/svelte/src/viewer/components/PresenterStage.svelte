@@ -10,13 +10,20 @@
 	 * does: that is how presenters actually drive a deck, with the Next button and
 	 * the keyboard as fallbacks. An armed drawing tool owns the pointer instead
 	 * (shared `presenterPaneAdvancesOnClick`), so a click then annotates rather
-	 * than jumping the deck out from under the stroke.
+	 * than jumping the deck out from under the stroke: the frame draws with the
+	 * armed pen, highlighter, eraser or laser into the session snapshot through
+	 * the shared `createPresenterInkInput`, and the audience display mirrors it.
 	 */
 	import type { PptxSlide } from 'pptx-viewer-core';
-	import { PRESENTER_RAIL_LABEL_KEYS } from 'ooxml-ui/pptx';
-	import type { CanvasSize, PresentationZoomState } from 'ooxml-ui/pptx';
+	import {
+		createPresenterInkInput,
+		PRESENTER_RAIL_LABEL_KEYS,
+		presenterInkPoint,
+	} from 'ooxml-ui/pptx';
+	import type { CanvasSize, PresentationSnapshot, PresentationZoomState } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
+	import PresentationInkMirror from './PresentationInkMirror.svelte';
 	import SlideStage from './SlideStage.svelte';
 
 	const {
@@ -28,6 +35,8 @@
 		zoom,
 		advances,
 		onadvance,
+		snapshot,
+		onupdate,
 	}: {
 		slide: PptxSlide | undefined;
 		/** Zero-based; rendered one-based in the badge. */
@@ -39,6 +48,9 @@
 		/** Whether a click on the pane should step the show. */
 		advances: boolean;
 		onadvance: () => void;
+		/** The presenter session snapshot (armed tool, ink and laser). */
+		snapshot: PresentationSnapshot;
+		onupdate: (patch: Partial<PresentationSnapshot>) => void;
 	} = $props();
 
 	const t = useTranslator();
@@ -53,6 +65,8 @@
 			`height:${canvasSize.height * scale}px`,
 			`transform:scale(${zoom?.scale ?? 1})`,
 			`transform-origin:${(zoom?.originX ?? 0.5) * 100}% ${(zoom?.originY ?? 0.5) * 100}%`,
+			// A pen stroke on a touch screen must not scroll or zoom the console.
+			'touch-action:none',
 		].join(';'),
 	);
 
@@ -60,6 +74,24 @@
 		if (advances) {
 			onadvance();
 		}
+	}
+
+	// Ink capture, measured against the slide frame itself (the element the
+	// handlers are on), so a letterboxed pane never skews a point.
+	const ink = createPresenterInkInput({
+		getSnapshot: () => snapshot,
+		update: (patch) => onupdate(patch),
+	});
+	function slidePoint(event: PointerEvent) {
+		return presenterInkPoint(event, (event.currentTarget as HTMLElement).getBoundingClientRect());
+	}
+	function onInkDown(event: PointerEvent): void {
+		if (ink.pointerDown(slidePoint(event))) {
+			(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+		}
+	}
+	function onInkMove(event: PointerEvent): void {
+		ink.pointerMove(slidePoint(event), event.buttons);
 	}
 </script>
 
@@ -72,8 +104,17 @@
 	onclick={onPaneClick}
 >
 	{#if slide}
-		<div class="pptx-svelte-presenter-frame" style={frameStyle}>
+		<div
+			class="pptx-svelte-presenter-frame"
+			style={frameStyle}
+			role="presentation"
+			onpointerdown={onInkDown}
+			onpointermove={onInkMove}
+			onpointerup={() => ink.pointerUp()}
+			onpointercancel={() => ink.pointerUp()}
+		>
 			<SlideStage {slide} {canvasSize} {mediaDataUrls} {scale} />
+			<PresentationInkMirror {snapshot} />
 		</div>
 		<span class="pptx-svelte-presenter-badge">
 			{t('pptx.presenter.slideLabel', { current: current + 1, total })}

@@ -1,12 +1,7 @@
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import {
-	hasPersistentAudio,
-	LASER_POINTER_DOT_SIZE_PX,
-	registerPersistentAudio,
-	stopAllPersistentAudio,
-} from 'ooxml-ui/pptx';
+import { hasPersistentAudio, registerPersistentAudio, stopAllPersistentAudio } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,7 +9,6 @@ import { componentSource } from './component-source.test-support';
 import {
 	armSlideEntryAutoAdvance,
 	attachShowVisibilityPause,
-	audienceLaserDotStyle,
 	clampIndex,
 	endShowMediaCleanup,
 	fitZoom,
@@ -450,24 +444,5 @@ describe('endShowMediaCleanup', () => {
 
 		const overlay = componentSource(dir, 'presentation-overlay.component.ts');
 		expect(overlay).toContain('attachShowVisibilityPause({');
-	});
-});
-
-describe('audienceLaserDotStyle', () => {
-	it('mirrors the laser as a fixed-size round dot, not one sized to the screen', () => {
-		const style = audienceLaserDotStyle({ x: 0.25, y: 0.75 });
-
-		expect(style.width).toBe(`${LASER_POINTER_DOT_SIZE_PX}px`);
-		expect(style.height).toBe(style.width);
-		expect(style.borderRadius).toBe('50%');
-		expect(style.left).toBe('25%');
-		expect(style.top).toBe('75%');
-	});
-
-	it('centres the dot when the snapshot has no pointer position', () => {
-		const style = audienceLaserDotStyle(undefined);
-
-		expect(style.left).toBe('50%');
-		expect(style.top).toBe('50%');
 	});
 });

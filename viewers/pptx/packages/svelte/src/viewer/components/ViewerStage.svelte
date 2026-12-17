@@ -58,6 +58,7 @@
 		onPresentationContextMenu,
 		editingActive,
 		blackout = 'none',
+		presenterSnapshot,
 		onstageholder,
 		collabCursors = [],
 		collabPresences = [],
@@ -287,6 +288,7 @@
 				{onTransitionDone}
 				{editingActive}
 				{blackout}
+				{presenterSnapshot}
 				{collabCursors}
 				{collabPresences}
 				{annotations}

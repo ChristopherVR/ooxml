@@ -164,7 +164,9 @@ const timerTitle = computed(() =>
 					:slide-count="slides.length"
 					:zoom="snapshot.zoom"
 					:advances-on-click="paneAdvancesOnClick"
+					:snapshot="snapshot"
 					@advance="emit('move', 1)"
+					@update-snapshot="update"
 				/>
 				<PresenterNotesRail
 					:slides="slides"

@@ -202,6 +202,8 @@
 			zoom={snapshot.zoom}
 			advances={paneAdvances}
 			onadvance={() => onmove(1)}
+			{snapshot}
+			{onupdate}
 		/>
 
 		<PresenterNotesRail

@@ -253,11 +253,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				const handler = this.loading.getHandler();
 				return handler ? handler.save(this.store.get().slides) : null;
 			},
-			onAudienceSnapshot: (snapshot) => {
-				// Same target as updatePresenterSnapshot: the chrome root, so the
-				// effects stay visible when this audience tab goes fullscreen.
-				renderAudienceEffects(this.lifecycle.chrome.root, snapshot);
-			},
+			onAudienceSnapshot: (snapshot) => this.renderAudienceMirror(snapshot),
 			onAudienceSlide: (index) => this.goToSlide(index),
 			onAudienceExit: () => {
 				// Close this tab; when the browser refuses, raise the black
@@ -544,6 +540,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				// the ruler strips have to be re-attached here.
 				this.rulers?.sync();
 				this.annotations?.sync(this.presenterSnapshot);
+				// The stage wrap's children were replaced, the audience's mirrored
+				// ink and laser with them.
+				if (this.presenterSession.getSnapshot().role === 'audience') {
+					this.renderAudienceMirror(this.presenterSnapshot);
+				}
 			},
 		});
 		this.controls = createViewerControls(
@@ -1760,6 +1761,17 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		// it holds no copy of its own: every mutation, wherever it came from,
 		// lands here and repaints it.
 		this.presenterView?.syncSnapshot();
+	}
+
+	/**
+	 * The presenter's effects on this audience display: the blank screen and the
+	 * captions on the chrome root (so they stay visible in fullscreen), the ink
+	 * and the laser in the stage wrap, the box the slide is drawn in, since the
+	 * snapshot holds fractions of the slide and the display may be letterboxed.
+	 */
+	private renderAudienceMirror(snapshot: PresentationSnapshot): void {
+		const chrome = this.lifecycle.chrome;
+		renderAudienceEffects(chrome.root, snapshot, undefined, chrome.stageWrap);
 	}
 
 	private renderLocalPresenterEffects(): void {

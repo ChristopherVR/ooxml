@@ -5,12 +5,13 @@
 	 * keep that file under the repo's file-size budget; it owns no state of its
 	 * own, only the mapping from the viewer's composition bag onto each overlay.
 	 *
-	 * The blackout / laser / caption layers are mirrored FROM the presenter's
+	 * The blackout and caption layers are mirrored FROM the presenter's
 	 * snapshot, so they render on an audience display as well as on the
 	 * presenter's own screen, which is why they are not gated on fullscreen.
+	 * They cover the whole display; the mirrored ink and laser are placed by
+	 * fraction of the slide and live in the slide box (`SlideOverlays`).
 	 */
 	import {
-		laserPointerDotStyle,
 		presenterConsoleStyleAttr,
 		resolveAuthoredSlideRange,
 		slideShowChrome,
@@ -19,7 +20,6 @@
 	import type { PresentationContextMenuActionId } from 'ooxml-ui/pptx';
 
 	import type { ViewerStateBag } from '../state/create-viewer-state-types';
-	import { styleToString } from '../style/css';
 	import PresentationContextMenu from './PresentationContextMenu.svelte';
 	import PresentationEndScreen from './PresentationEndScreen.svelte';
 	import PresentationToolbar from './PresentationToolbar.svelte';
@@ -63,7 +63,6 @@
 			presentation.previousSlide();
 		}
 	}
-	const pointer = $derived(presenterSession.snapshot.pointer);
 	/**
 	 * `p:showPr/p:sldRg`: the deck's authored slide-range restriction, passed to
 	 * `nextPresentedSlide` (via `PresenterView` -> `PresenterNotesRail`) so the
@@ -202,13 +201,6 @@
 {#if presenterSession.snapshot.blackout !== 'none'}
 	<div class="presenter-blackout" data-pptx-blackout style={`background:${presenterSession.snapshot.blackout}`}></div>
 {/if}
-{#if pointer?.tool === 'laser'}
-	<div
-		class="presenter-laser"
-		data-pptx-laser
-		style={styleToString(laserPointerDotStyle({ x: pointer.x ?? 0.5, y: pointer.y ?? 0.5 }))}
-	></div>
-{/if}
 {#if presenterSession.snapshot.subtitlesVisible && presenterSession.snapshot.caption}
 	<div class="presenter-caption">{presenterSession.snapshot.caption}</div>
 {/if}
@@ -250,11 +242,6 @@
 		   overlay (raised above this while blanked) must keep receiving the
 		   presses that draw on the "blackboard". */
 		pointer-events: none;
-	}
-
-	/* Size, shape and glow come from the shared `laserPointerDotStyle`. */
-	.presenter-laser {
-		z-index: 76;
 	}
 
 	.presenter-caption {
