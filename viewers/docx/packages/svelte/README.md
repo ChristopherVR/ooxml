@@ -84,7 +84,7 @@ Every prop is optional.
 | `fonts`          | Font files you supply (`{ family, data, bold?, italic? }`, a `FontFace` or `{ family, src }`), registered before the document is laid out, used to measure and draw it, and embedded in its PDF export only when they are TrueType-outline files (`.ttf`, `.ttc`, or WOFF 1.0 wrapping one) given as `data` or as a local `data:` or `blob:` `src`. A CFF-based `.otf` (also inside WOFF), WOFF2 bytes, a damaged WOFF or one unpacking past 64 MiB, a `FontFace` and a remote `src` are drawn on screen only; the PDF uses a standard font instead and lists it in the export report's `substitutedFonts`. |
 | `collaboration`  | Share the document in a room while set; `null` leaves.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
-`bind:this` gives the component's exports: `load(bytes)`, `save()`, `download(fileName?)`, `markClean()`, `openCloudFile(file)`, and the live `element` (the `<docx-editor>`) and `dirty`.
+`bind:this` gives the component's exports: `load(bytes)`, `save()`, `download(fileName?)`, `markClean()`, `openCloudFile(file)`, the live `element` (the `<docx-editor>`) and `dirty`, and the lifecycle members `getPage()`, `getPageCount()`, `goToPage(page)`, `nextPage()`, `previousPage()`, `getZoom()`, `setZoom(percent)`, `zoomIn()`, `zoomOut()`, `undo()`, `redo()`, `canUndo()`, `canRedo()`, `getSelection()`, `getMode()`, `setMode('edit' | 'view')`, `getView()` and `setView(view)` (see [the handle](https://christophervr.github.io/ooxml/docx/bindings#the-imperative-handle)).
 
 `collaboration`, `customization`, `storage` and `fileProviders` are forwarded when the object changes (and `fonts` when its entries change), so keep them in `$state.raw` or a constant. Passing back the model from `ondocumentchange` does not reset the editor; a different model object replaces the document, so never change a model in place.
 
@@ -107,12 +107,15 @@ Events are lower-case callback props:
 | `onribboncustomize`     | The user changed the shown commands (File > Customize Ribbon); persist the ids.                                                                              |
 | `onribbonaddin`         | A command on one of your `ribbonAddIns` tabs was chosen.                                                                                                     |
 | `oncollaborationchange` | Sharing started, stopped or reconnected, or the people in the room changed.                                                                                  |
+| `ondocumentload`        | A document is shown and ready (`{ model, fileName, source }`): loaded, opened from a cloud place or assigned. Read the page count, zoom or selection here.   |
+| `onzoomchange`          | The zoom changed, in percent.                                                                                                                                |
+| `onmodechange`          | The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed (`{ mode, view }`).                                                |
 
 If you mirror `readOnly` from `onreadonlychange`, store `detail.hostReadOnly`, so a viewer role in a shared room never becomes your own setting.
 
 ## Your own editor UI
 
-To draw only the controls you need, in your own design system, use the building blocks instead of the whole editor. `createViewerBuildingBlocks(options)` from `docx-svelte-viewer/runtime` returns canvas props for the `documentCanvas` action and flat toolbar, navigation and status props for the optional components `docx-svelte-viewer/DocumentCanvas`, `/Toolbar`, `/PageNavigation` and `/StatusBar`. The surface is read-only until you pass `canEdit: true`; a read-only surface still allows selection, keyboard navigation and copy. See [Building blocks](https://christophervr.github.io/ooxml/docx/building-blocks).
+To draw only the controls you need, in your own design system, use the building blocks instead of the whole editor. `createViewerBuildingBlocks(options)` from `docx-svelte-viewer/runtime` returns canvas props for the `documentCanvas` action and flat toolbar, navigation and status props for the optional components `docx-svelte-viewer/DocumentCanvas`, `/Toolbar`, `/PageNavigation` and `/StatusBar`. The state also carries `dirty`, `selection`, `collaboration` and `actions` (with `actions.availability` for your buttons' disabled state). The surface is read-only until you pass `canEdit: true`; a read-only surface still allows selection, keyboard navigation and copy. See [Building blocks](https://christophervr.github.io/ooxml/docx/building-blocks).
 
 ## Theming
 

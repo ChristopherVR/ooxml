@@ -96,6 +96,7 @@ export default defineConfig({
 					{ text: 'Vanilla JS', link: '/frameworks/vanilla' },
 					{ text: 'Svelte', link: '/frameworks/svelte' },
 					{ text: 'Solid', link: '/frameworks/solid' },
+					{ text: 'Web component', link: '/frameworks/web-component' },
 				],
 			},
 			{

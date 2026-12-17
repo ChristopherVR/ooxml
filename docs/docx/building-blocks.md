@@ -47,6 +47,10 @@ container a height.
 | `navigationProps`          | Page, page count, view mode and page navigation callbacks.         |
 | `statusProps`              | Word count and zoom with callbacks.                                |
 | `loading`, `error`, `mode` | Load state, the last load or document error, `'view'` or `'edit'`. |
+| `dirty`                    | Unsaved changes since the last load, save or `markClean()`.        |
+| `selection`                | The body selection (`DocxSelectionRange`) or `null`.               |
+| `collaboration`            | `{ active, roomId, status, synced, people }`; `null` before mount. |
+| `actions`                  | Operations with their `availability` (below).                      |
 
 ### toolbarProps
 
@@ -157,6 +161,23 @@ keyboard (arrows, Shift+arrows, Home, End, Ctrl+A), copy, and read the selection
 `toolbarProps.selection`. Keyboard shortcuts that belong to the application (find, save, print)
 are not installed on a surface; wire them to your own controls.
 
+### actions
+
+`actions` holds the operations a host's own buttons call: `undo`, `redo`, `zoomIn`, `zoomOut`,
+`previousPage`, `nextPage`, `goToPage(page)`, `setZoom(percent)`, `setMode(mode)`,
+`setView(view)`, `save()`, `download(fileName?)` and `markClean()`. `actions.availability` says,
+for `undo`, `redo`, `zoomIn`, `zoomOut`, `previousPage`, `nextPage`, `save` and `download`
+(`WORD_BUILDING_BLOCK_ACTIONS`), whether the operation would do something now; everything is
+`false` before the canvas mounts. The object keeps its identity until an availability changes, so
+binding a button's `disabled` to it re-renders only on a real change.
+
+```tsx
+const { actions } = useViewerBuildingBlocks(options);
+<button disabled={!actions.availability.undo} onClick={actions.undo}>
+	Undo
+</button>;
+```
+
 **Migrating a host.** Building blocks used to be editable by default. A host that relied on that
 must now pass `canEdit: true` (in the options object or, for a native adapter, the reactive
 options); without it the surface opens read-only and every editing callback returns `false`.
@@ -164,7 +185,9 @@ options); without it the surface opens read-only and every editing callback retu
 ## Lifecycle
 
 Use `bytes` to load a file, or the handle's `load`, `save`, `download`, `markClean` and
-`dirty`. Saving does not mark a document clean until the host confirms persistence.
+`dirty`. The handle is the same one the full editor exposes, with the page, zoom, history, mode
+and view members ([the handle](/bindings#the-imperative-handle)); `handle.setMode('edit')` lifts
+`readOnly` until the next options update changes it. Saving does not mark a document clean until the host confirms persistence.
 The canvas mounts no title bar, ribbon, backstage, status bar or application dialogs.
 
 Every framework package also exports `mountEditorSurface(host, options)` for native lifecycle
@@ -182,7 +205,7 @@ runtime rejects a composition request explicitly instead of mounting application
 Framework adapters live in their own framework package. They share the engine lifetime
 helper and the control descriptors (`bindings/src/controls.ts`) the optional components draw.
 Every adapter exposes `toolbarProps`, `navigationProps`, `statusProps`, `loading`, `error`,
-`mode` and `canvasProps`, plus the editor `handle` (React takes a `handle` ref as an option instead of returning one), and the components `Toolbar`, `PageNavigation` and
+`mode`, `dirty`, `selection`, `collaboration`, `actions` and `canvasProps`, plus the editor `handle` (React takes a `handle` ref as an option instead of returning one), and the components `Toolbar`, `PageNavigation` and
 `StatusBar` (Angular: `ToolbarComponent`, `PageNavigationComponent`, `StatusBarComponent`; Svelte:
 `docx-svelte-viewer/Toolbar`, `/PageNavigation`, `/StatusBar`). Their state uses the framework's normal reactive primitives and their canvas components
 mount the existing Word document surface.
@@ -206,7 +229,8 @@ const { canvasProps, toolbarProps, error, handle } = useViewerBuildingBlocks(
 ```
 
 The composable watches a ref, computed ref or getter and disposes the engine with its scope.
-`toolbarProps`, `loading`, `error` and `mode` are readonly computed refs. `handle` exposes the
+`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` and `actions`
+are readonly computed refs. `handle` exposes the
 existing imperative editor API.
 
 ### Angular
@@ -247,7 +271,8 @@ export class EmbeddedWord {
 }
 ```
 
-The service exposes readonly `toolbarProps`, `loading`, `error` and `mode` signals, a stable
+The service exposes readonly `toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`,
+`collaboration` and `actions` signals, a stable
 `handle`, and typed `documentChange`, `documentError`, `dirtyChange` and `pageChange`
 event emitters. Subscribe to those emitters or supply the existing option callbacks. For
 imperative hosts, inject the service and call `update(options)` instead of the helper.
@@ -272,7 +297,7 @@ imperative hosts, inject the service and call `update(options)` instead of the h
 
 Call the factory during component initialization. It accepts a readable options store or an
 initial options object; `blocks.update(next)` also supports rune-driven `$effect` updates.
-Snapshots are readable stores. `documentCanvas` is exported as an action for custom host
+Snapshots (`toolbarProps` through `actions`) are readable stores. `documentCanvas` is exported as an action for custom host
 markup. Component destruction unsubscribes from options and destroys the engine.
 
 ### Solid
@@ -295,7 +320,8 @@ function EmbeddedWord() {
 ```
 
 The factory tracks its options accessor in an effect and returns signal accessors for
-`toolbarProps`, `loading`, `error` and `mode`. Its owner controls cleanup through `onCleanup`.
+`toolbarProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` and `actions`.
+Its owner controls cleanup through `onCleanup`.
 Optional toolbar controls keep their DOM nodes while formatting state changes, so keyboard
 focus is preserved. All adapters accept `bytes` reactively, clear failed loads when a new
 model or load arrives, and keep their handle stable across canvas replacement.

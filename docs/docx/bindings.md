@@ -11,7 +11,7 @@ import { WordEditor } from 'docx-react-viewer';
 <WordEditor documentModel={model} readOnly={false} onDocumentChange={setModel} />;
 ```
 
-`ref` exposes `element`, `load(bytes)`, `save()`, `download()`, `markClean()`, `openCloudFile()` and `dirty`.
+`ref` exposes the [imperative handle](#the-imperative-handle): `element`, `load(bytes)`, `save()`, `download()`, `markClean()`, `openCloudFile()`, `dirty`, and the page, zoom, history and mode members.
 
 Vue:
 
@@ -59,7 +59,7 @@ function DocumentEditor() {
 
 Solid uses the same `documentModel`, `readOnly`, `locale`, `onDocumentChange`, and
 `onDocumentError` options as the shared adapter. Use `editorRef` to obtain the
-mounted editor's `element`, `load`, and `save` methods. The Solid owner cleans up
+mounted editor's [handle](#the-imperative-handle). The Solid owner cleans up
 the editor and its listeners when the component unmounts.
 
 Custom element:
@@ -203,8 +203,59 @@ The other props are forwarded under their own names, the same in every binding: 
 | `readonly-change`      | `onReadOnlyChange(readOnly)`   | `readonly-change`      | `readOnlyChange`      | `onreadonlychange`      |
 | `ribbon-action`        | `onRibbonAction(detail)`       | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
 | `ribbon-customize`     | `onRibbonCustomize(ids)`       | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
+| `document-load`        | `onDocumentLoad(detail)`       | `document-load`        | `documentLoad`        | `ondocumentload`        |
+| `zoom-change`          | `onZoomChange(percent)`        | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
+| `mode-change`          | `onModeChange(detail)`         | `mode-change`          | `modeChange`          | `onmodechange`          |
 
 `file-command` is the one cancelable event, so its handler receives the event itself rather than
 its detail. Call `event.preventDefault()` to take a File command over (Save, Open, New and so on);
 `event.detail.command` says which one. The Vue, Angular and Svelte handlers receive the same
 `CustomEvent` object. The other events pass their detail directly.
+
+## The imperative handle
+
+Every adapter exposes one handle with the same members (`EDITOR_HANDLE_KEYS` in the shared
+contract): the React `ref`, the Vue template ref, the Angular component instance (`viewChild`),
+Solid's `editorRef` callback, the Svelte component's exports (`bind:this`) and the object
+`mountEditor` returns. The building blocks return the same handle as `handle`.
+
+| Member                                                   | Type                         | What it does                                                                                     |
+| -------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------ |
+| `element`                                                | `DocxEditorElement`          | The mounted `<docx-editor>`, for anything the handle does not wrap ([element API](/api)).        |
+| `load(bytes)`                                            | `Promise<void>`              | Opens DOCX, legacy DOC or PDF bytes; `document-load` follows.                                    |
+| `save()`                                                 | `Promise<Blob>`              | The saved document. Does not clear `dirty`; call `markClean()` once you persisted it.            |
+| `download(fileName?)`                                    | `Promise<void>`              | Saves, downloads and marks the document clean.                                                   |
+| `markClean()`                                            | `void`                       | Declares the content saved.                                                                      |
+| `openCloudFile(file)`                                    | `Promise<void>`              | Opens a file from a `CloudFileProvider`, as File > Open does.                                    |
+| `dirty`                                                  | `boolean`                    | Unsaved changes. A plain getter: use `onDirtyChange` (or the building blocks' `dirty`) to react. |
+| `getPage()`, `getPageCount()`                            | `number`                     | Print Layout's page and page count (approximate pagination); `1` without pages.                  |
+| `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | Moves through Print Layout's pages; `false` when there is nowhere to go.                         |
+| `getZoom()`, `setZoom(percent)`, `zoomIn()`, `zoomOut()` | `number` / `boolean`         | The zoom in percent, clamped to 25 to 200, in steps of 10.                                       |
+| `undo()`, `redo()`, `canUndo()`, `canRedo()`             | `boolean`                    | The editing history; `false` while read-only, loading or with nothing to undo or redo.           |
+| `getSelection()`                                         | `DocxSelectionRange \| null` | The body selection in automation positions (`getSelectionRange()` on the element).               |
+| `getMode()`, `setMode(mode)`                             | `'edit' \| 'view'`           | The effective editing mode; `setMode` sets the host's read-only switch (a role lock stays).      |
+| `getView()`, `setView(view)`                             | `DocumentView` / `boolean`   | The document view (`print`, `draft`, `web`, `read`, `outline`, `focus`).                         |
+
+Before the editor mounts, and after it unmounts, every method throws `Editor is not mounted`
+(the asynchronous ones reject), `markClean()` does nothing and `dirty` reads `false`. Vue and
+Angular read `element` as `undefined` until then. Run code that needs a document from
+`onDocumentLoad` (Vue `@document-load`, Angular `(documentLoad)`, Svelte `ondocumentload`): by
+then the page count, zoom and selection describe the new document.
+
+## Reactive state
+
+The full editor reports state through events, so a host keeps the values it needs in its own
+reactive state: `onDirtyChange` for unsaved changes, `onPageChange` for the page and page
+count, `onZoomChange` for the zoom, `onModeChange` for the editing mode and view,
+`onSelectionChange` for the selection and `onCollaborationChange` for sharing. The
+[building blocks](/building-blocks) keep all of them for you as native reactive values (React
+state, Vue computed refs, Angular signals, Svelte stores, Solid accessors), including an
+`actions` object whose `availability` says which operations can run now.
+
+## Cleanup
+
+Every adapter destroys the editor with its owner: React on unmount, Vue in `onBeforeUnmount`,
+Angular in `ngOnDestroy`, Svelte when the action is destroyed, Solid in `onCleanup` and
+`mountEditor` on `destroy()`. Destroying removes every listener, leaves a collaboration room the
+binding joined (a session the host started itself stays the host's) and removes the element; the
+`collaboration-change` that reports leaving still reaches the host.

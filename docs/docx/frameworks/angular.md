@@ -1,18 +1,162 @@
 # Angular
 
-Import the standalone component and bind its document input and change output.
+`WordEditorComponent` (`<word-editor>`) is a standalone component: one `@Input` per editor prop, one `@Output` per event, and the handle members on the component instance.
+
+[Try the demo](/demo-angular/) · [Binding contract](/bindings) · [Element API](/api)
+
+## Install
+
+```bash
+npm install docx-angular-viewer
+```
+
+Peer dependency: `@angular/core` 19 or newer. The package brings `docx-core`, `ooxml-core` and `ooxml-ui` and re-exports the Word model API (`createDocument`, `loadDocument`, `loadDocx`, `saveDocx` and the types), so one install is enough. Use one Word editor package per application: each registers the same `<docx-editor>` element. The editor styles itself in its own shadow root; give its host a height.
+
+## Usage
 
 ```ts
-import { WordEditorComponent } from 'docx-angular-viewer';
+import { Component, viewChild } from '@angular/core';
+import { createDocument, WordEditorComponent } from 'docx-angular-viewer';
 
 @Component({
 	standalone: true,
 	imports: [WordEditorComponent],
-	template: '<word-editor [documentModel]="model" (documentChange)="model = $event" />',
+	template: `
+		<button (click)="editor().zoomIn()">Zoom in ({{ zoom }}%)</button>
+		<word-editor
+			class="editor"
+			[documentModel]="model"
+			[(readOnly)]="readOnly"
+			(documentChange)="model = $event"
+			(zoomChange)="zoom = $event"
+			(documentLoad)="onLoad()"
+		/>
+	`,
 })
 export class EditorComponent {
-	model = initialDocument;
+	readonly editor = viewChild.required(WordEditorComponent);
+	model = createDocument();
+	readOnly = false;
+	zoom = 100;
+	onLoad() {
+		console.log(this.editor().getPageCount());
+	}
 }
 ```
 
-See the [complete binding contract](/bindings) or [try the Angular demo](/demo-angular/).
+## Props
+
+Every prop is optional.
+
+| Input                           | Type                                         | Default                 | What it does                                                                                                                                                   |
+| ------------------------------- | -------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[documentModel]`               | `DocumentModel`                              | none (a blank document) | The document to show. A different object replaces the document; the model the editor emitted is never assigned back.                                           |
+| `[readOnly]`                    | `boolean`                                    | `false`                 | The host's read-only switch. A `viewer` role, `capabilities.edit` off, a signed document or a cloud file that cannot be edited also make the editor read-only. |
+| `[fileName]`                    | `string`                                     | `Document1.docx`        | Title bar name, used by Save and Download. Forwarded when set or changed.                                                                                      |
+| `[reviewAuthor]`                | `string`                                     | `Author`                | Author of tracked changes and comments.                                                                                                                        |
+| `[reviewDisplay]`               | `'all' \| 'simple' \| 'final' \| 'original'` | `'all'`                 | How tracked changes are shown.                                                                                                                                 |
+| `[locale]`                      | `string`                                     | `'en'`                  | Interface language: `en`, `fr`, `de`, `es`, `zh-CN` or a tag that maps to one.                                                                                 |
+| `[theme]`                       | `'light' \| 'dark' \| 'auto'`                | `'auto'`                | Chrome colour scheme; see [Theming](/theming).                                                                                                                 |
+| `[themeColors]`                 | `Partial<EditorTheme>`                       | none                    | Overrides applied as `--dve-*` custom properties.                                                                                                              |
+| `[showToolbar]`                 | `boolean`                                    | `true`                  | Shows the ribbon.                                                                                                                                              |
+| `[showThumbnails]`              | `boolean`                                    | `false`                 | Page thumbnail rail (Print Layout).                                                                                                                            |
+| `[hiddenActions]`               | `RibbonActionInput[]`                        | `[]`                    | Ribbon controls to hide by id (`RIBBON_ACTION_IDS`).                                                                                                           |
+| `[ribbonAddIns]`                | `RibbonAddInTab[]`                           | none                    | Host ribbon tabs after Word's own.                                                                                                                             |
+| `[customization]`               | `WordCustomization \| null`                  | `null`                  | Capabilities, hidden tabs, backstage pages, context menu commands. Keep the object stable.                                                                     |
+| `[atomicFields]`                | `boolean`                                    | `false`                 | Each body field is one unit.                                                                                                                                   |
+| `[highlightEditableControls]`   | `boolean`                                    | `false`                 | Shades editable content controls in Print Layout.                                                                                                              |
+| `[contentLockAllowsFormatting]` | `boolean`                                    | `false`                 | Character formatting inside content-locked controls.                                                                                                           |
+| `[fieldShading]`                | `'never' \| 'always' \| 'selected'`          | `'never'`               | Word's field shading (display only).                                                                                                                           |
+| `[decorations]`                 | `DocxDecoration[]`                           | `[]`                    | Host boxes over targets in Print Layout (display only).                                                                                                        |
+| `[readAloud]`                   | `ReadAloudOptions \| null`                   | `null`                  | Read Aloud options (`stopOnEdit`).                                                                                                                             |
+| `[collaboration]`               | `DocxCollaborationOptions \| null`           | `null`                  | Shares the document in a room while set; `null` leaves. Keep the object stable.                                                                                |
+| `[storage]`                     | `DocumentStorage \| null`                    | `null`                  | Host storage for File > Save and Open.                                                                                                                         |
+| `[fileProviders]`               | `CloudFileProvider[] \| null`                | `null`                  | Cloud places in File > Open.                                                                                                                                   |
+| `[onlineVideoHosts]`            | `string[] \| null`                           | `null`                  | Sites Insert > Online Video may embed.                                                                                                                         |
+| `[onlineVideoSearch]`           | `OnlineVideoSearchProvider \| null`          | `null`                  | Host video search.                                                                                                                                             |
+| `[buildingBlocksStore]`         | `WordBuildingBlocksStore \| null`            | `null`                  | Building blocks shared by every document.                                                                                                                      |
+| `[documentSigner]`              | `PackageSigner \| null`                      | `null`                  | Signing key for Sign.                                                                                                                                          |
+| `[fonts]`                       | `HostFontsOption`                            | none                    | Font files registered before layout and embedded in PDF export.                                                                                                |
+| `[limits]`                      | `DocxLoadLimits`                             | core defaults           | Package limits for later loads.                                                                                                                                |
+
+`collaboration`, `customization`, `storage`, `fileProviders` and the other objects are forwarded when the object changes, so keep them stable rather than creating a new literal on every update. A different `documentModel` object replaces the document; never change a model in place.
+
+## Events
+
+| Output                  | Payload                                          | When                                                                  |
+| ----------------------- | ------------------------------------------------ | --------------------------------------------------------------------- |
+| `(documentChange)`      | `DocumentModel`                                  | The document was edited.                                              |
+| `(documentError)`       | `Error`                                          | A load, save, print or edit failed.                                   |
+| `(documentWarning)`     | `string`                                         | A non-fatal notice.                                                   |
+| `(documentLoad)`        | `{ model, fileName, source }`                    | A document is shown and ready (`source`: `file`, `cloud` or `model`). |
+| `(dirtyChange)`         | `boolean`                                        | Unsaved changes appeared or were cleared.                             |
+| `(pageChange)`          | `{ page, pageCount }`                            | Print Layout page or page count changed.                              |
+| `(zoomChange)`          | `number`                                         | The zoom changed, in percent.                                         |
+| `(modeChange)`          | `{ mode, view }`                                 | The editing mode or the document view changed.                        |
+| `(readOnlyChange)`      | `(readOnly, { readOnly, locked, hostReadOnly })` | Editing / Viewing changed; mirror `hostReadOnly`.                     |
+| `(selectionChange)`     | `DocxSelectionRange \| null`                     | The body selection moved.                                             |
+| `(fieldSelect)`         | `FieldSelection`                                 | The selection came onto another body field.                           |
+| `(fileCommand)`         | `CustomEvent<FileCommandDetail>`                 | Cancelable: `preventDefault()` takes a File command over.             |
+| `(ribbonAction)`        | `RibbonAction`                                   | A ribbon control was used.                                            |
+| `(ribbonCustomize)`     | `string[]`                                       | The shown ribbon commands changed; persist the ids.                   |
+| `(ribbonAddIn)`         | `{ tab, command }`                               | A command of a host tab was chosen.                                   |
+| `(collaborationChange)` | `DocxCollaborationState`                         | Sharing started, stopped, reconnected or the people changed.          |
+
+The `file-command` handler receives the cancelable event itself; the others receive the detail. When you mirror `readOnly`, store `hostReadOnly`, so a `viewer` role in a shared room never becomes your own setting.
+
+## The imperative handle
+
+The component instance is the handle: reach it with `viewChild(WordEditorComponent)` (or `@ViewChild`). `element` is `undefined` until the view is initialised; methods throw before then.
+
+```ts
+this.editor().setMode('view');
+const page = this.editor().getPage();
+```
+
+| Member                                                   | Returns                      | What it does                                                     |
+| -------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------- |
+| `element`                                                | `DocxEditorElement`          | The `<docx-editor>`, for the [element API](/api).                |
+| `load(bytes)`                                            | `Promise<void>`              | Opens `.docx`, `.doc` or PDF bytes.                              |
+| `save()`                                                 | `Promise<Blob>`              | The saved `.docx`; `dirty` stays until `markClean()`.            |
+| `download(fileName?)`                                    | `Promise<void>`              | Saves, downloads and marks clean.                                |
+| `markClean()`                                            | `void`                       | Declares the content saved.                                      |
+| `openCloudFile(file)`                                    | `Promise<void>`              | Opens a file from a `CloudFileProvider`.                         |
+| `dirty`                                                  | `boolean`                    | Unsaved changes (read it again on `dirty-change`).               |
+| `getPage()`, `getPageCount()`                            | `number`                     | Print Layout page and page count; `1` without pages.             |
+| `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | Page navigation; `false` when there is nowhere to go.            |
+| `getZoom()`, `setZoom(percent)`, `zoomIn()`, `zoomOut()` | `number` / `boolean`         | Zoom in percent (25 to 200, steps of 10).                        |
+| `undo()`, `redo()`, `canUndo()`, `canRedo()`             | `boolean`                    | History; `false` while read-only, loading or with nothing to do. |
+| `getSelection()`                                         | `DocxSelectionRange \| null` | The body selection in automation positions.                      |
+| `getMode()`, `setMode(mode)`                             | `'edit' \| 'view'`           | Effective editing mode; `setMode` sets the host's switch.        |
+| `getView()`, `setView(view)`                             | `DocumentView` / `boolean`   | `print`, `draft`, `web`, `read`, `outline` or `focus`.           |
+
+Before mount and after unmount the methods throw `Editor is not mounted` (the asynchronous ones reject), `markClean()` does nothing and `dirty` reads `false`. Run code that needs a document from the document-load event: the page count, zoom and selection then describe it.
+
+## Reactive state
+
+Keep values in signals from the outputs (`(dirtyChange)`, `(zoomChange)`, `(modeChange)`, `(pageChange)`, `(selectionChange)`), or use the `ViewerBuildingBlocks` service, whose state is signals.
+
+## Building blocks
+
+Provide `ViewerBuildingBlocks` per host component and call `createViewerBuildingBlocks(() => options)` in an injection context. It exposes readonly signals `toolbarProps`, `navigationProps`, `statusProps`, `loading`, `error`, `mode`, `dirty`, `selection`, `collaboration` and `actions`, the `canvasProps` for `<word-document-canvas>`, the `handle` and `documentChange`, `documentError`, `dirtyChange` and `pageChange` emitters.
+
+```html
+<button [disabled]="!blocks.actions().availability.undo" (click)="blocks.actions().undo()">
+	Undo
+</button>
+<word-document-canvas [canvasProps]="blocks.canvasProps" />
+```
+
+See [Building blocks](/building-blocks) for every field and the `actions` model.
+
+## Cleanup
+
+`ngOnDestroy` destroys the editor: listeners are removed, a room the binding joined is left and the element is removed. The building-block service is released through `DestroyRef`.
+
+## Collaboration
+
+Set `collaboration` to share the loaded document in a room and to `null` to leave; `collaboration-change` reports the state (`{ active, roomId, status, synced, people }`) and the building blocks keep it as `collaboration`. A `viewer` role locks editing (`getMode()` reads `view`). See [Collaboration](/collaboration).
+
+## Theming
+
+`theme` is `light`, `dark` or `auto` (follows the nearest `data-office-theme` scope, then the system). The chrome reads the shared `--office-*` tokens, so a `data-office-theme` ancestor themes the editor with the rest of the page; `themeColors` applies Word's `--dve-*` overrides on top. Theming never changes the document. See [Theming](/theming).
