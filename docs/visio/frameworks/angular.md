@@ -1,7 +1,10 @@
 # Angular
 
 `visio-angular-viewer` gives you the shared `<visio-viewer>` as a standalone Angular component
-with inputs, outputs, a state signal and the handle on the component instance.
+with signal inputs (`input()`), outputs (`output()`), a state signal and the handle on the component
+instance. Template bindings (`[zoom]`, `(dirtyChange)`), `ComponentRef.setInput` and subscribing to
+an output work as they did with `@Input` and `EventEmitter`; read an input in code by calling it
+(`viewer.zoom()`).
 
 ## Install
 
@@ -87,6 +90,17 @@ to cancel one, return `false` from the `events['file-command']` callback.
 | `ribbonAddIn`         | A command of one of your `ribbonAddIns` tabs was chosen.                                                                          |
 | `collaborationChange` | Sharing started, stopped, or its status, sync or people changed.                                                                  |
 | `fileCommand`         | New, Open, Save or Share is about to run; cancelable through `events`.                                                            |
+
+## Lifecycle callbacks
+
+The outputs above are the standard lifecycle callbacks every OOXML viewer binding offers
+(`documentLoad`, `documentError`, `dirtyChange`, `modeChange`, `zoomChange`, `selectionChange`),
+each emitted once per event. `(ready)` adds the last one: it emits the handle once the view has
+initialised and the members work.
+
+```html
+<visio-viewer-host (ready)="$event.fit()" (dirtyChange)="dirty.set($event)" />
+```
 
 ## Imperative handle
 

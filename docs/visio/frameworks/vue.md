@@ -86,6 +86,17 @@ callback runs. To cancel a File command, return `false` from `events['file-comma
 | `@collaboration-change` | Sharing started, stopped, or its status, sync or people changed.                                                                  |
 | `@file-command`         | New, Open, Save or Share is about to run; cancelable through `events`.                                                            |
 
+## Lifecycle callbacks
+
+The standard lifecycle callbacks every OOXML viewer binding offers are Vue listeners here:
+`@document-load`, `@document-error`, `@dirty-change`, `@mode-change`, `@zoom-change` and
+`@selection-change` above (Vue already maps `onDirtyChange` to `@dirty-change`, so each fires once),
+plus `@ready`, emitted once per mount with the handle:
+
+```vue
+<VisioViewer ref="viewer" @ready="(handle) => handle.fit()" @dirty-change="dirty = $event" />
+```
+
 ## Imperative handle
 
 The component ref exposes the `ViewerHandle`. Every member throws (or rejects) before mount and

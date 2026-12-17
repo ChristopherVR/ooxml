@@ -88,6 +88,26 @@ Events arrive through the `events` prop, keyed by event name. Return `false` fro
 | `collaboration-change` | Sharing started, stopped, or its status, sync or people changed.                                                                  |
 | `file-command`         | New, Open, Save or Share is about to run; cancelable through `events`.                                                            |
 
+## Lifecycle callbacks
+
+The standard lifecycle callbacks every OOXML viewer binding offers under the same names (Word,
+Excel, PowerPoint and Visio). Each is called once per event, after the matching `events` callback,
+and is never forwarded to the element.
+
+| Callback            | Called with                                              |
+| ------------------- | -------------------------------------------------------- |
+| `onReady`           | The handle, once per mount, as soon as its members work. |
+| `onLoad`            | The loaded `VisioDocument` (`document-load`).            |
+| `onError`           | An `Error` (`document-error`).                           |
+| `onDirtyChange`     | `true` or `false` (`dirty-change`).                      |
+| `onModeChange`      | `'edit'` or `'view'` (`mode-change`).                    |
+| `onZoomChange`      | The new zoom (`zoom-change`).                            |
+| `onSelectionChange` | Every selected shape (`selection-change`).               |
+
+```svelte
+<VisioViewer onReady={(handle) => handle.fit()} onDirtyChange={(value) => (dirty = value)} />
+```
+
 ## Imperative handle
 
 `bind:this` gives the component, which exports every method of the handle below plus
@@ -123,9 +143,25 @@ Events arrive through the `events` prop, keyed by event name. Return `false` fro
 
 ## Reactive state
 
-`viewer.getState()` returns a readable store of the controller's state (page, zoom, selection,
-search, edit and undo state); read it with `$` in markup or `get()` in code. It is `null` before
-mount and after unmount, and subscribers made before mount still see updates.
+With runes, `useVisioViewerState(() => viewer)` returns an object whose `current` is the
+controller's state (page, zoom, selection, search, edit and undo state), `null` until the viewer
+mounts and after it unmounts. Call it during component initialisation; it follows the bound viewer.
+
+```svelte
+<script lang="ts">
+	import { VisioViewer, useVisioViewerState } from 'visio-svelte-viewer';
+	let viewer = $state<ReturnType<typeof VisioViewer>>();
+	const viewerState = useVisioViewerState(() => viewer);
+</script>
+
+<VisioViewer bind:this={viewer} />
+<p>Page {(viewerState.current?.pageIndex ?? 0) + 1}</p>
+```
+
+Do not name the result `state`: Svelte would read `$state` as that store rather than the rune.
+`viewer.getState()` still returns the same state as a readable store (`$store` in markup, `get()`
+in code); it is `null` before mount and after unmount, and subscribers made before mount still see
+updates.
 
 ## Building blocks
 

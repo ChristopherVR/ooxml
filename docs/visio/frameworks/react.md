@@ -100,6 +100,31 @@ Events arrive through the `events` prop, keyed by event name. Return `false` fro
 | `collaboration-change` | Sharing started, stopped, or its status, sync or people changed.                                                                  |
 | `file-command`         | New, Open, Save or Share is about to run; cancelable through `events`.                                                            |
 
+## Lifecycle callbacks
+
+The standard lifecycle callbacks every OOXML viewer binding offers under the same names (Word,
+Excel, PowerPoint and Visio). Each is called once per event, after the matching `events` callback,
+and is never forwarded to the element.
+
+| Callback            | Called with                                              |
+| ------------------- | -------------------------------------------------------- |
+| `onReady`           | The handle, once per mount, as soon as its members work. |
+| `onLoad`            | The loaded `VisioDocument` (`document-load`).            |
+| `onError`           | An `Error` (`document-error`).                           |
+| `onDirtyChange`     | `true` or `false` (`dirty-change`).                      |
+| `onModeChange`      | `'edit'` or `'view'` (`mode-change`).                    |
+| `onZoomChange`      | The new zoom (`zoom-change`).                            |
+| `onSelectionChange` | Every selected shape (`selection-change`).               |
+
+```tsx
+<VisioViewer
+	ref={viewer}
+	onReady={(handle) => handle.fit()}
+	onDirtyChange={setDirty}
+	onModeChange={setMode}
+/>
+```
+
 ## Imperative handle
 
 The `ref` receives the `ViewerHandle`. Every member throws (or rejects) before the viewer mounts

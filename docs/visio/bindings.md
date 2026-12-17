@@ -18,7 +18,7 @@ and marquee selection run inside the same shared web component for all bindings.
 
 Import a specific framework package to avoid loading unrelated framework runtimes. The source of the adapters is `packages/bindings` in the repository, and its README lists the checks that guard them.
 
-The wiring is shared. The contract (`VIEWER_CONTRACT`, the property and event keys and the handle members) and the revision-aware patch forwarding of `mountFrameworkViewer` live in `packages/bindings/src/common.ts`. The generic binding machinery (the deferred handle, prop picking, and the React and Vue component factories) is the `ooxml-ui/bindings` kit. React and Vue are built from those factories; Angular installs its handle members from `VIEWER_CONTRACT`; Svelte is a component; Solid is a JSX component that mounts the shared element directly. `packages/bindings/tests/contract-parity.test.ts` checks every adapter against the contract: the same properties, every event through the callback map and the native output, and every handle member.
+The wiring is shared. The contract (`VIEWER_CONTRACT`, the property and event keys and the handle members) and the revision-aware patch forwarding of `mountFrameworkViewer` live in `packages/bindings/src/common.ts`. The generic binding machinery (the deferred handle, prop picking, and the React and Vue component factories) is the `ooxml-ui/bindings` kit. `VIEWER_CONTRACT` also declares the reactive `state` (the controller's snapshot and its `subscribe`) and the standard lifecycle slots (`onReady`, `onLoad`, `onError`, `onDirtyChange`, `onModeChange`, `onZoomChange`, `onSelectionChange`). React, Vue and Solid are built from the kit's factories (`createReactBinding`, `defineVueBinding`, `createSolidBinding`); Angular and Svelte run on its `createBindingController`, and Angular installs its handle members from `VIEWER_CONTRACT`. `packages/bindings/tests/contract-parity.test.ts` checks every adapter against the contract: the same properties, every event through the callback map and the native output, and every handle member.
 
 ## Shared contract
 
@@ -111,15 +111,31 @@ viewer.destroy();
 
 ## Reactive viewer state
 
-Every binding exposes the controller's state (page, zoom, selection, search, edit and undo state, `canEdit`, loading and error) through its own reactivity, built on the controller's `subscribe`. It is `null` before the viewer mounts and after it unmounts, and follows a remount.
+Every binding exposes the controller's state (page, zoom, selection, search, edit and undo state, `canEdit`, loading and error) through its own reactivity, built on the contract's `state` (the controller's `subscribe`) through the `ooxml-ui/bindings` state store each handle carries. It is `null` before the viewer mounts and after it unmounts, and follows a remount.
 
 | Framework | Accessor                                                                                                      |
 | --------- | ------------------------------------------------------------------------------------------------------------- |
 | React     | `useVisioViewerState(ref)`, through `useSyncExternalStore`                                                    |
 | Vue       | `useVisioViewerState(templateRef)`, a read-only `shallowRef`                                                  |
 | Angular   | `viewer.state`, a read-only signal on the component (`viewer.state()?.zoom`)                                  |
-| Svelte    | `viewer.getState()` on the bound component, a readable store (`$state`)                                       |
+| Svelte    | `useVisioViewerState(() => viewer)` (runes, `.current`), or `viewer.getState()`, a readable store             |
 | Solid     | `createVisioViewerState(handle)`, an accessor for a handle accessor (for example a signal set by `viewerRef`) |
 | Vanilla   | `viewer.getState()` and `viewer.subscribe(listener)`                                                          |
+
+## Lifecycle callbacks
+
+Every binding offers the standard lifecycle callbacks under the names the Word, Excel and PowerPoint bindings use. Each is called once per event, after the matching `events` callback, and is never forwarded to the element.
+
+| Slot                | Event              | React, Svelte, Solid, vanilla | Vue                 | Angular             |
+| ------------------- | ------------------ | ----------------------------- | ------------------- | ------------------- |
+| `onReady`           | mounted (handle)   | `onReady` prop                | `@ready`            | `(ready)`           |
+| `onLoad`            | `document-load`    | `onLoad` prop                 | `@document-load`    | `(documentLoad)`    |
+| `onError`           | `document-error`   | `onError` prop                | `@document-error`   | `(documentError)`   |
+| `onDirtyChange`     | `dirty-change`     | `onDirtyChange` prop          | `@dirty-change`     | `(dirtyChange)`     |
+| `onModeChange`      | `mode-change`      | `onModeChange` prop           | `@mode-change`      | `(modeChange)`      |
+| `onZoomChange`      | `zoom-change`      | `onZoomChange` prop           | `@zoom-change`      | `(zoomChange)`      |
+| `onSelectionChange` | `selection-change` | `onSelectionChange` prop      | `@selection-change` | `(selectionChange)` |
+
+Vue already maps `onDirtyChange` to `@dirty-change` and Angular's outputs are the events, so those two add only `ready`. Angular's inputs are signal `input()`s and its outputs `output()`s: template bindings, `setInput` and subscribing to an output work as before.
 
 Style hooks are native to each framework: React `className`/`style`, Vue inherited attributes, Angular host attributes, Svelte `class`/`style`, and Solid `class`/`style`. The application must give the host a usable height. Shared viewer styling and accessibility live in the custom element.
