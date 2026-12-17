@@ -363,7 +363,7 @@ describe('VSDX scene parsing', () => {
 				],
 			}),
 		);
-		expect(document.pages[0]!.shapes[0]!.text.plainText).toBe('');
+		expect(document.pages[0]!.shapes[0]!.text).toMatchObject({ hidden: true, plainText: 'Hidden' });
 	});
 	it('ignores MasterShape when a child has its own Master attribute', async () => {
 		const masters = [

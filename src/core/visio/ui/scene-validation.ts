@@ -153,6 +153,7 @@ export function assertViewableDocument(model: VisioDocument): void {
 		member(shape.kind, ['shape', 'group', 'connector', 'foreign'], 'shape kind');
 		if (shape.groupDisplayMode !== undefined)
 			member(shape.groupDisplayMode, [0, 1, 2], 'group display mode');
+		member(shape.text.hidden, [undefined, true], 'text visibility');
 		member(shape.text.horizontalAlign, ['left', 'center', 'right', 'justify'], 'text alignment');
 		for (const key of ['bold', 'italic', 'underline', 'strikethrough'] as const)
 			if (shape.text[key] !== undefined) member(shape.text[key], [true, false], 'text style');

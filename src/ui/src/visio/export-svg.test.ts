@@ -26,6 +26,20 @@ afterEach(() => {
 });
 
 describe('portable current-page SVG export', () => {
+	it('preserves shape geometry but does not export hidden shape text', () => {
+		const model = scene();
+		const shape = model.pages[0]!.shapes[0]!;
+		shape.name = 'Retained outline';
+		shape.text.hidden = true;
+		shape.text.plainText = 'Hidden by ShapeSheet';
+		const xml = parse(exportPageSvg(model).svg);
+		const title = Array.from(xml.querySelectorAll('g > title')).find(
+			(node) => node.textContent === shape.name,
+		);
+		expect(title?.parentElement?.querySelector('path')).toBeTruthy();
+		expect(title?.parentElement?.querySelector('text')).toBeNull();
+		expect(xml.documentElement.textContent).not.toContain('Hidden by ShapeSheet');
+	});
 	it('retains dimensions matching serialized SVG when a serializer callback changes the source', () => {
 		const model = scene(),
 			serialize = XMLSerializer.prototype.serializeToString;

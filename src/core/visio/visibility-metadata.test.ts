@@ -22,6 +22,21 @@ async function scene(contents: string, layers: string, masters?: { id: string; s
 const layers = (visible: number, printable: number) =>
 	row(0, '', cell('Visible', visible) + cell('Print', printable));
 
+it('retains the hidden label and keeps the rest of its shape visible', async () => {
+	const document = await scene(
+		shape('1', rectangle + cell('HideText', 1) + '<Text>Editable hidden label</Text>') +
+			shape('2', rectangle + cell('HideText', 0) + '<Text>Visible label</Text>'),
+		'',
+	);
+	const [hidden, visible] = document.pages[0]!.shapes;
+	expect(hidden).toMatchObject({
+		hidden: false,
+		text: { hidden: true, plainText: 'Editable hidden label' },
+	});
+	expect(hidden!.geometry.length).toBeGreaterThan(0);
+	expect(visible?.text.hidden).toBeUndefined();
+});
+
 describe('Visio independent saved visibility metadata', () => {
 	const combinations = [0, 1].flatMap((visible) =>
 		[0, 1].flatMap((printable) =>

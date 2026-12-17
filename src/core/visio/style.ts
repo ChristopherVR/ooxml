@@ -337,7 +337,7 @@ export function shapeText(
 			textOffset += text.length;
 		}
 	};
-	if (node && !number(cells, 'HideText', 0, report)) {
+	if (node) {
 		for (const part of node.childNodes) {
 			if (typeof part === 'string') {
 				if (part) append(part, true);
@@ -409,6 +409,7 @@ export function shapeText(
 	const outline = decoration.get('ooxmltextoutline');
 	const result: VisioText = {
 		plainText,
+		...(number(cells, 'HideText', 0, report) ? { hidden: true } : {}),
 		...(outline && /^#[0-9a-f]{6}$/i.test(outline) ? { outline } : {}),
 		...(decoration.get('ooxmltextshadow') === '1' ? { shadow: true } : {}),
 		...(decoration.get('ooxmltextglow') === '1' ? { glow: true } : {}),

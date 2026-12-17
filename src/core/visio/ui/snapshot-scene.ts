@@ -213,6 +213,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 	const text = (source: VisioText): VisioText => ({
 		...fields(source, [
 			'plainText',
+			'hidden',
 			'bold',
 			'italic',
 			'underline',

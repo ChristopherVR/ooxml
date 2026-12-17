@@ -41,7 +41,10 @@ describe('format cases identified by external Visio corpus inspection', () => {
 				pages: [{ id: '0', contents: `<Shapes>${shape('1', '', 'Master="7"')}</Shapes>` }],
 			}),
 		);
-		expect(document.pages[0]!.shapes[0]!.children[0]!.text.plainText).toBe('');
+		expect(document.pages[0]!.shapes[0]!.children[0]!.text).toMatchObject({
+			hidden: true,
+			plainText: 'Label',
+		});
 		expect(document.diagnostics.some((d) => d.code === 'missing-geometry')).toBe(false);
 	});
 	it('preserves saved RGB text backgrounds and fractional transparency', async () => {

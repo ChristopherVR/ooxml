@@ -14,9 +14,11 @@ export function checkVisioAlternativeText(document: VisioDocument): VisioAccessi
 		const visit = (shapes: readonly VisioShape[]): void => {
 			for (const shape of shapes) {
 				if (shape.hidden) continue;
-				const named = [shape.accessibilityTitle, shape.alternativeText, shape.text.plainText].some(
-					(value) => value?.trim(),
-				);
+				const named = [
+					shape.accessibilityTitle,
+					shape.alternativeText,
+					shape.text.hidden ? undefined : shape.text.plainText,
+				].some((value) => value?.trim());
 				if (!named && shape.kind !== 'group')
 					issues.push({
 						pageId: page.id,

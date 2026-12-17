@@ -125,7 +125,7 @@ export function estimatePageSvgBytes(
 		const shape = stack.pop()!;
 		if (shape.hidden) continue;
 		stack.push(...shape.children);
-		reserve(1024 + (shape.text.plainText || shape.name).length * 6);
+		reserve(1024 + ((shape.text.hidden ? '' : shape.text.plainText) || shape.name).length * 6);
 		if (shape.kind === 'group' && shape.groupDisplayMode === 0) continue;
 		for (const geometry of shape.geometry)
 			reserve(
@@ -160,7 +160,7 @@ export function estimatePageSvgBytes(
 		}
 		if (shape.foreignVector)
 			reserve(inspectForeignVectorResource(shape.foreignVector.vector).svgBytes);
-		if (!shape.text.plainText) continue;
+		if (shape.text.hidden || !shape.text.plainText) continue;
 		const text = shape.text;
 		const runs = text.runs.length
 			? text.runs

@@ -191,6 +191,7 @@ function drawShape(
 		);
 		return;
 	}
+	const label = shape.text.hidden ? '' : shape.text.plainText;
 	const group = svgElement('g');
 	group.setAttribute('transform', matrix(shape.transform));
 	if (context.interactive) {
@@ -203,7 +204,7 @@ function drawShape(
 			'aria-label',
 			shape.accessibilityTitle ||
 				shape.alternativeText ||
-				shape.text.plainText ||
+				label ||
 				shape.name ||
 				`Shape ${shape.id}`,
 		);
@@ -211,8 +212,7 @@ function drawShape(
 	}
 	const title = svgElement('title');
 	// Visio shows the Comment cell as the shape's ScreenTip.
-	title.textContent =
-		shape.screenTip || shape.accessibilityTitle || shape.text.plainText || shape.name;
+	title.textContent = shape.screenTip || shape.accessibilityTitle || label || shape.name;
 	group.append(title);
 	if (shape.alternativeText) {
 		const description = svgElement('desc');
@@ -258,6 +258,7 @@ function drawOwn(
 	// A paint-free text box needs its text bounds as a pointer target, including gaps between glyphs.
 	if (
 		context.interactive &&
+		!shape.text.hidden &&
 		shape.text.plainText &&
 		!shape.geometry.some(
 			(geometry) =>
@@ -349,7 +350,7 @@ function drawOwn(
 	if (chart) flat.append(chart);
 	const vector = renderForeignVectorShape(shape, context.vectorBudget);
 	if (vector) flat.append(vector);
-	if (shape.text.plainText)
+	if (!shape.text.hidden && shape.text.plainText)
 		(shape.style.rotation3d?.keepTextFlat ? outer : flat).append(
 			renderText(shape.text, warnings, context.textBudget),
 		);

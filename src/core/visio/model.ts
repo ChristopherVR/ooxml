@@ -211,6 +211,8 @@ export interface VisioParagraph {
 	tabs?: VisioTabStop[];
 }
 export interface VisioText {
+	/** Saved HideText cache: keep the text editable, but omit it when drawing or printing. */
+	hidden?: true;
 	/** Logical displayed text. VSDX excludes its stored terminal paragraph marker. */
 	plainText: string;
 	/** Default character styles, including for an empty text block. */
