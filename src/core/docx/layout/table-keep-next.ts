@@ -35,11 +35,9 @@ export function tableKeepNext(
 ): TableKeepNext | undefined {
 	const cells = source.cells.map(cellParagraphs);
 	const kept = new Set(
-		cells.flatMap((cell, cellIndex) =>
+		cells.flatMap((cell) =>
 			cell
-				.filter((paragraph, index) =>
-					index + 1 < cell.length ? paragraph.keepNext && withinCells : false,
-				)
+				.filter((paragraph, index) => withinCells && paragraph.keepNext && index + 1 < cell.length)
 				.map((paragraph) => paragraph.id),
 		),
 	);
