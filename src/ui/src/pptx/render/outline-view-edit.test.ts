@@ -87,6 +87,14 @@ describe('mapOutlineKey', () => {
 		});
 	});
 
+	it.each([
+		{ key: 'Enter', isComposing: true },
+		{ key: 'Tab', isComposing: true },
+		{ key: 'ArrowRight', altKey: true, shiftKey: true, isComposing: true },
+	])('leaves composing keystroke $key to the input method', (input) => {
+		expect(mapOutlineKey(input, 'k')).toStrictEqual({ edit: null, preventDefault: false });
+	});
+
 	it('maps Enter to a new line and leaves Ctrl chords to the binding', () => {
 		expect(mapOutlineKey({ key: 'Enter' }, 'k').edit).toStrictEqual({
 			type: 'insertAfter',

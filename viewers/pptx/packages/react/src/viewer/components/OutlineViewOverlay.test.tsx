@@ -240,6 +240,24 @@ describe('outline view overlay', () => {
 		expect(rowInputs()[1].getAttribute(OUTLINE_LEVEL_ATTR)).toBe('1');
 	});
 
+	it('leaves composing Enter to the input method instead of adding a slide', () => {
+		mount();
+		const composing = new KeyboardEvent('keydown', {
+			key: 'Enter',
+			isComposing: true,
+			bubbles: true,
+			cancelable: true,
+		});
+
+		act(() => {
+			rowInputs()[0]!.dispatchEvent(composing);
+		});
+
+		expect(composing.defaultPrevented).toBe(false);
+		expect(slides).toHaveLength(2);
+		expect(bumped).toBe(0);
+	});
+
 	it('adds a slide when Enter lands on a title row', () => {
 		mount();
 		press(rowInputs()[0], { key: 'Enter' });

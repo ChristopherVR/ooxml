@@ -70,7 +70,7 @@ export function useOutlineView(input: UseOutlineViewInput): UseOutlineViewResult
 				session.run(edit);
 			},
 			onRowKeyDown: (event: React.KeyboardEvent, rowKey: string) =>
-				session.handleKey(event, rowKey),
+				session.handleKey(event.nativeEvent, rowKey),
 		}),
 		[rows, session],
 	);

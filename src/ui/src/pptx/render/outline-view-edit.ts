@@ -83,6 +83,8 @@ export interface OutlineKeyInput {
 	ctrlKey?: boolean;
 	metaKey?: boolean;
 	altKey?: boolean;
+	/** While an input method is choosing or accepting text. */
+	isComposing?: boolean;
 }
 
 /** What a binding should do with a key press inside an outline row. */
@@ -102,7 +104,7 @@ export interface OutlineKeyHandling {
  */
 export function mapOutlineKey(input: OutlineKeyInput, rowKey: string): OutlineKeyHandling {
 	const none: OutlineKeyHandling = { edit: null, preventDefault: false };
-	if (input.ctrlKey || input.metaKey) {
+	if (input.isComposing || input.ctrlKey || input.metaKey) {
 		return none;
 	}
 	if (input.key === 'Tab' && !input.altKey) {
