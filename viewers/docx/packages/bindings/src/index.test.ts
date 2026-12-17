@@ -110,6 +110,9 @@ describe('shared option keys', () => {
 			'collaboration-change': undefined,
 			'field-select': undefined,
 			'selection-change': undefined,
+			'document-load': undefined,
+			'zoom-change': undefined,
+			'mode-change': undefined,
 		});
 		options.onDocumentChange?.(model);
 		expect(change).toHaveBeenCalledWith(model);

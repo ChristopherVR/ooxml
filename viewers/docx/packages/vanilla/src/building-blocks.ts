@@ -19,8 +19,9 @@ export type {
 
 /**
  * The engine lifetime shared by every framework: `canvasProps.mount(host)` attaches the document
- * surface, `subscribe` delivers `toolbarProps`, `navigationProps`, `statusProps`, `loading`, `error`
- * and `mode`, `update(options)` changes options and `destroy()` releases the engine.
+ * surface, `subscribe` delivers `toolbarProps`, `navigationProps`, `statusProps`, `loading`, `error`,
+ * `mode`, `dirty`, `selection`, `collaboration` and `actions` (with their `availability`), `handle` is
+ * the imperative handle, `update(options)` changes options and `destroy()` releases the engine.
  */
 export const createViewerBuildingBlocks = createBuildingBlockSession;
 export type ViewerBuildingBlocks = ReturnType<typeof createViewerBuildingBlocks>;
@@ -72,3 +73,8 @@ export function mountStatusBar(host: HTMLElement, blocks: Blocks): () => void {
 		state.statusProps ? statusControls(state.statusProps) : null,
 	);
 }
+export {
+	WORD_BUILDING_BLOCK_ACTIONS,
+	type WordBuildingBlockActionId,
+	type WordBuildingBlockActions,
+} from '../../bindings/src/building-blocks';

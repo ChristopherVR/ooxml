@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { CloudOpenedFile } from 'ooxml-core/embedding';
+  import type { DocumentView, DocxEditorMode } from 'docx-web-component';
   import { deferredHandle, mountEditor, svelteEditorOptions, type EditorBinding, type EditorEventHandlers, type EditorHandle, type EditorOptions, type EditorProps } from './index';
   type Props = EditorProps & {
     ondocumentchange?: EditorEventHandlers['document-change'];
@@ -15,8 +16,11 @@
     oncollaborationchange?: EditorEventHandlers['collaboration-change'];
     onfieldselect?: EditorEventHandlers['field-select'];
     onselectionchange?: EditorEventHandlers['selection-change'];
+    ondocumentload?: EditorEventHandlers['document-load'];
+    onzoomchange?: EditorEventHandlers['zoom-change'];
+    onmodechange?: EditorEventHandlers['mode-change'];
   };
-  let { documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly = false, locale = 'en', theme = 'auto', showThumbnails = false, atomicFields = false, highlightEditableControls = false, contentLockAllowsFormatting = false, fieldShading = 'never', decorations = [], readAloud, showToolbar = true, hiddenActions = [], ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, documentSigner, fonts, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect, onselectionchange }: Props = $props();
+  let { documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly = false, locale = 'en', theme = 'auto', showThumbnails = false, atomicFields = false, highlightEditableControls = false, contentLockAllowsFormatting = false, fieldShading = 'never', decorations = [], readAloud, showToolbar = true, hiddenActions = [], ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, documentSigner, fonts, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect, onselectionchange, ondocumentload, onzoomchange, onmodechange }: Props = $props();
   let binding: EditorBinding | undefined;
   const handle = deferredHandle(() => binding);
   // Live `element` and `dirty`, the same handle vocabulary as the other frameworks (`EDITOR_HANDLE_KEYS`).
@@ -37,8 +41,26 @@
   export function download(fileName?: string) { return handle.download(fileName); }
   export function openCloudFile(file: CloudOpenedFile) { return handle.openCloudFile(file); }
   export function markClean() { handle.markClean(); dirtyState = handle.dirty; }
+  export function getPage() { return handle.getPage(); }
+  export function getPageCount() { return handle.getPageCount(); }
+  export function goToPage(page: number) { return handle.goToPage(page); }
+  export function nextPage() { return handle.nextPage(); }
+  export function previousPage() { return handle.previousPage(); }
+  export function getZoom() { return handle.getZoom(); }
+  export function setZoom(percent: number) { return handle.setZoom(percent); }
+  export function zoomIn() { return handle.zoomIn(); }
+  export function zoomOut() { return handle.zoomOut(); }
+  export function undo() { return handle.undo(); }
+  export function redo() { return handle.redo(); }
+  export function canUndo() { return handle.canUndo(); }
+  export function canRedo() { return handle.canRedo(); }
+  export function getSelection() { return handle.getSelection(); }
+  export function getMode() { return handle.getMode(); }
+  export function setMode(mode: DocxEditorMode) { handle.setMode(mode); }
+  export function getView() { return handle.getView(); }
+  export function setView(view: DocumentView) { return handle.setView(view); }
   /** @deprecated Read the dirty property instead; kept so existing callers keep working. */
   export function isDirty() { return handle.dirty; }
   export { element, dirty };
 </script>
-<div use:attach={{ documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly, locale, theme, showThumbnails, atomicFields, highlightEditableControls, contentLockAllowsFormatting, fieldShading, decorations, readAloud, showToolbar, hiddenActions, ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, documentSigner, fonts, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect, onselectionchange }}></div>
+<div use:attach={{ documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly, locale, theme, showThumbnails, atomicFields, highlightEditableControls, contentLockAllowsFormatting, fieldShading, decorations, readAloud, showToolbar, hiddenActions, ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, documentSigner, fonts, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect, onselectionchange, ondocumentload, onzoomchange, onmodechange }}></div>

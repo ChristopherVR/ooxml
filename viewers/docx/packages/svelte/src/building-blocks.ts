@@ -43,6 +43,10 @@ export function createViewerBuildingBlocks(
 		loading: derived(state, (value) => value.loading),
 		error: derived(state, (value) => value.error),
 		mode: derived(state, (value) => value.mode),
+		dirty: derived(state, (value) => value.dirty),
+		selection: derived(state, (value) => value.selection),
+		collaboration: derived(state, (value) => value.collaboration),
+		actions: derived(state, (value) => value.actions),
 		update: (next: BuildingBlockOptions) => session.update(next),
 		destroy,
 	};
@@ -66,3 +70,8 @@ export function documentCanvas(node: HTMLElement, props: CanvasProps) {
 }
 
 export { prepareWordToolbar } from '../../bindings/src/building-blocks';
+export {
+	WORD_BUILDING_BLOCK_ACTIONS,
+	type WordBuildingBlockActionId,
+	type WordBuildingBlockActions,
+} from '../../bindings/src/building-blocks';

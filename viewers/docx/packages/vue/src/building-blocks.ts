@@ -54,6 +54,10 @@ export function useViewerBuildingBlocks(options: MaybeRefOrGetter<BuildingBlockO
 		loading: computed(() => state.value.loading),
 		error: computed(() => state.value.error),
 		mode: computed(() => state.value.mode),
+		dirty: computed(() => state.value.dirty),
+		selection: computed(() => state.value.selection),
+		collaboration: computed(() => state.value.collaboration),
+		actions: computed(() => state.value.actions),
 	};
 }
 export const DocumentCanvas = defineComponent({
@@ -137,3 +141,8 @@ export const StatusBar = defineComponent({
 	props: { statusProps: { type: Object as PropType<WordStatusProps>, required: true } },
 	setup: (props) => () => renderControls('group', statusControls(props.statusProps)),
 });
+export {
+	WORD_BUILDING_BLOCK_ACTIONS,
+	type WordBuildingBlockActionId,
+	type WordBuildingBlockActions,
+} from '../../bindings/src/building-blocks';

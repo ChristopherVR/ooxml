@@ -50,11 +50,35 @@ function listState(kind: ReturnType<typeof listKindOf>): WordListState {
 	return kind === 'decimal' ? 'number' : kind;
 }
 
+/** Whether the story being edited can change now: loaded, editable and not locked. */
+function storyEditable(core: EditorCore): boolean {
+	return Boolean(core.targetView()?.editable && core.canEditBody() && !core.loading);
+}
+
+/** Whether Undo and Redo would change the story being edited (the shared history when sharing). */
+export function wordHistoryState(core: EditorCore): { canUndo: boolean; canRedo: boolean } {
+	const state = core.targetView()?.state;
+	if (!state || !storyEditable(core)) return { canUndo: false, canRedo: false };
+	const shared = wordYjsPluginKey.getState(state);
+	return {
+		canUndo: Boolean((shared ? wordYjsUndo : undo)(state)),
+		canRedo: Boolean((shared ? wordYjsRedo : redo)(state)),
+	};
+}
+
+/** Runs one ribbon action as the building-block controls do; false when nothing may change. */
+export function runWordAction(core: EditorCore, action: RibbonAction): boolean {
+	if (core.loading || !core.canEditBody() || !core.targetView()?.editable) return false;
+	routeRibbonAction(core, action);
+	core.refreshControls();
+	return true;
+}
+
 /** A snapshot of the current editor selection, with commands bound to the same editor. */
 export function wordToolbarProps(core: EditorCore) {
 	const view = core.targetView();
 	const state = view?.state;
-	const canEdit = Boolean(view?.editable && core.canEditBody() && !core.loading);
+	const canEdit = storyEditable(core);
 	const values = new Map<string, Set<string | number | boolean>>();
 	const add = (key: string, value: string | number | boolean) => {
 		if (!values.has(key)) values.set(key, new Set());
@@ -91,13 +115,8 @@ export function wordToolbarProps(core: EditorCore) {
 		const set = values.get(key);
 		return set?.size ? (set.size === 1 ? ([...set][0] as T) : null) : fallback;
 	};
-	const run = (action: RibbonAction): boolean => {
-		if (core.loading || !core.canEditBody() || !core.targetView()?.editable) return false;
-		routeRibbonAction(core, action);
-		core.refreshControls();
-		return true;
-	};
-	const shared = state && wordYjsPluginKey.getState(state);
+	const run = (action: RibbonAction): boolean => runWordAction(core, action);
+	const history = wordHistoryState(core);
 	return {
 		labels: Object.fromEntries(
 			TOOLBAR_LABELS.map((label) => [label, translate(core.locale, label)]),
@@ -113,8 +132,8 @@ export function wordToolbarProps(core: EditorCore) {
 		fontFamily: value<string>('fontFamily', 'Calibri'),
 		fontSize: value<number>('fontSize', 11),
 		alignment: value<WordAlignment>('alignment', 'left'),
-		canUndo: Boolean(canEdit && state && (shared ? wordYjsUndo : undo)(state)),
-		canRedo: Boolean(canEdit && state && (shared ? wordYjsRedo : redo)(state)),
+		canUndo: history.canUndo,
+		canRedo: history.canRedo,
 		onBold: () => run({ type: 'format', key: 'bold' }),
 		onItalic: () => run({ type: 'format', key: 'italic' }),
 		onUnderline: () => run({ type: 'format', key: 'underline' }),

@@ -1,14 +1,50 @@
-import { registerDocxEditor, type SurfaceHostActions } from 'docx-web-component';
+import {
+	registerDocxEditor,
+	type DocxEditorElement,
+	type SurfaceHostActions,
+} from 'docx-web-component';
 import type { DocumentModel } from 'docx-core';
 import { bindElement } from 'ooxml-ui/bindings';
 import {
 	EDITOR_CONTRACT,
 	EDITOR_EVENT_NAMES,
 	type EditorHandle,
+	type EditorHandleKey,
 	type EditorOptions,
 } from './contract';
 
 export * from './contract';
+
+/** The handle members that read or drive the element's pages, zoom, history and mode. */
+export type EditorLifecycleKey = Exclude<
+	EditorHandleKey,
+	'element' | 'load' | 'save' | 'download' | 'markClean' | 'openCloudFile' | 'dirty'
+>;
+/** Those members, each calling the element at call time. */
+export function elementLifecycle(
+	element: DocxEditorElement,
+): Pick<EditorHandle, EditorLifecycleKey> {
+	return {
+		getPage: () => element.getPage(),
+		getPageCount: () => element.getPageCount(),
+		goToPage: (page) => element.goToPage(page),
+		nextPage: () => element.nextPage(),
+		previousPage: () => element.previousPage(),
+		getZoom: () => element.getZoom(),
+		setZoom: (percent) => element.setZoom(percent),
+		zoomIn: () => element.zoomIn(),
+		zoomOut: () => element.zoomOut(),
+		undo: () => element.undo(),
+		redo: () => element.redo(),
+		canUndo: () => element.canUndo(),
+		canRedo: () => element.canRedo(),
+		getSelection: () => element.getSelectionRange(),
+		getMode: () => element.getMode(),
+		setMode: (mode) => element.setMode(mode),
+		getView: () => element.getView(),
+		setView: (view) => element.setView(view),
+	};
+}
 
 export interface EditorBinding extends EditorHandle {
 	update(options: EditorOptions): void;
@@ -59,6 +95,7 @@ export function mountEditor(
 		get dirty() {
 			return element.dirty;
 		},
+		...elementLifecycle(element),
 		destroy() {
 			if (destroyed) return;
 			destroyed = true;

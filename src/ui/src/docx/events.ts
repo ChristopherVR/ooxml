@@ -6,12 +6,33 @@ import type { FileCommandDetail } from './file-commands';
 import type { PageChangeDetail } from './page-sync';
 import type { PresenceMessage } from './presence';
 import type { RibbonAction } from './ribbon';
+import type { DocumentView } from './document-views';
 
 /** The detail of `readonly-change`. */
 export interface ReadOnlyChangeDetail {
 	readOnly: boolean;
 	locked: boolean;
 	hostReadOnly: boolean;
+}
+
+/** Whether the reader can edit (`edit`) or only read (`view`, the effective read-only state). */
+export type DocxEditorMode = 'edit' | 'view';
+
+/** The detail of `mode-change`: the editing mode and the document view (layout) shown. */
+export interface DocxModeChangeDetail {
+	mode: DocxEditorMode;
+	view: DocumentView;
+}
+
+/**
+ * The detail of `document-load`: the document now shown, its file name and where it came from
+ * (`file` for `load()`, File > Open and a restored recovery copy, `cloud` for a cloud place,
+ * `model` for an assigned `documentModel` or File > New).
+ */
+export interface DocxDocumentLoadDetail {
+	model: DocumentModel;
+	fileName: string;
+	source: 'file' | 'cloud' | 'model';
 }
 
 /** Every CustomEvent the `<docx-editor>` element (and its controllers) dispatches, with its detail. */
@@ -53,6 +74,12 @@ export interface DocxEditorEventMap {
 	 */
 	'field-select': CustomEvent<FieldSelection>;
 	'selection-change': CustomEvent<DocxSelectionRange | null>;
+	/** A document is shown and ready: loaded from bytes or a cloud place, or assigned as a model. */
+	'document-load': CustomEvent<DocxDocumentLoadDetail>;
+	/** The zoom changed, in percent (the slider, the ribbon, a pinch, the automatic fit or `setZoom`). */
+	'zoom-change': CustomEvent<number>;
+	/** The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed. */
+	'mode-change': CustomEvent<DocxModeChangeDetail>;
 }
 
 export type DocxEditorEventName = keyof DocxEditorEventMap;
@@ -77,6 +104,9 @@ export const DOCX_EDITOR_EVENTS = [
 	'office-ribbon-add-in',
 	'field-select',
 	'selection-change',
+	'document-load',
+	'zoom-change',
+	'mode-change',
 ] as const satisfies readonly DocxEditorEventName[];
 
 /** Typed listener for plain elements (such as the ribbon) that are not a `<docx-editor>`. */

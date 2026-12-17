@@ -61,7 +61,14 @@ export type {
 	DocxPdfResult,
 } from 'ooxml-core/docx/pdf-export';
 export type { EditorPdfOptions } from './pdf/editor-pdf';
-export type { DocxEditorEventMap, DocxEditorEventName, DocxEditorEventDetail } from './events';
+export type {
+	DocxDocumentLoadDetail,
+	DocxEditorEventDetail,
+	DocxEditorEventMap,
+	DocxEditorEventName,
+	DocxEditorMode,
+	DocxModeChangeDetail,
+} from './events';
 export { DOCX_EDITOR_ATTRIBUTES } from './editor-attributes';
 export type { DocxEditorAttribute } from './editor-attributes';
 export { CollaborationClient, CollaborationAuthority } from 'ooxml-core/docx/ui';

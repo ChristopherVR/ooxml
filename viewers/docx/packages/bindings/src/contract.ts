@@ -5,8 +5,12 @@ import {
 	normalizeRibbonActions,
 	type DocxCollaborationOptions,
 	type DocxCollaborationState,
+	type DocumentView,
 	type DocxDecoration,
+	type DocxDocumentLoadDetail,
 	type DocxEditorElement,
+	type DocxEditorMode,
+	type DocxModeChangeDetail,
 	type DocxFieldShading,
 	type DocxEditorEventDetail,
 	type DocxEditorEventName,
@@ -185,6 +189,15 @@ export interface EditorEventOptions {
 	onFieldSelect?: ((field: FieldSelection) => void) | undefined;
 	/** The body selection moved, in the positions the automation tools take; null outside body paragraphs. */
 	onSelectionChange?: ((range: DocxSelectionRange | null) => void) | undefined;
+	/**
+	 * A document is shown and ready (`load()`, File > Open, a cloud file, or an assigned
+	 * `documentModel`): the handle's page count, zoom and selection now describe it.
+	 */
+	onDocumentLoad?: ((detail: DocxDocumentLoadDetail) => void) | undefined;
+	/** The zoom changed, in percent. */
+	onZoomChange?: ((percent: number) => void) | undefined;
+	/** The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed. */
+	onModeChange?: ((detail: DocxModeChangeDetail) => void) | undefined;
 }
 export interface EditorOptions extends EditorProps, EditorEventOptions {}
 
@@ -202,6 +215,34 @@ export interface EditorHandle {
 	 */
 	openCloudFile(file: CloudOpenedFile): Promise<void>;
 	readonly dirty: boolean;
+	/** The page Print Layout shows (from 1); 1 in a view without pages. */
+	getPage(): number;
+	/** Print Layout's page count (approximate pagination, not Word's); 1 without pages. */
+	getPageCount(): number;
+	/** Scrolls Print Layout to `page` (from 1, clamped); false in a view without pages. */
+	goToPage(page: number): boolean;
+	nextPage(): boolean;
+	previousPage(): boolean;
+	/** The zoom in percent (100 is actual size). */
+	getZoom(): number;
+	/** Zooms to `percent`, clamped to 25 to 200; false for a value that is not a number. */
+	setZoom(percent: number): boolean;
+	zoomIn(): boolean;
+	zoomOut(): boolean;
+	/** Undoes the last edit; false when there was nothing to undo or the editor is read-only. */
+	undo(): boolean;
+	redo(): boolean;
+	canUndo(): boolean;
+	canRedo(): boolean;
+	/** The body selection in automation positions; null before a document is shown or outside the body. */
+	getSelection(): DocxSelectionRange | null;
+	/** `view` while read-only for any reason, else `edit`. */
+	getMode(): DocxEditorMode;
+	/** Sets the host's read-only switch (`view`) or clears it (`edit`); a role lock stays. */
+	setMode(mode: DocxEditorMode): void;
+	/** The document view: `print`, `draft`, `web`, `read`, `outline` or `focus`. */
+	getView(): DocumentView;
+	setView(view: DocumentView): boolean;
 }
 
 /** Single source of truth for the prop keys every adapter forwards. */
@@ -256,6 +297,9 @@ export const EDITOR_EVENT_NAMES = [
 	'collaboration-change',
 	'field-select',
 	'selection-change',
+	'document-load',
+	'zoom-change',
+	'mode-change',
 ] as const satisfies readonly DocxEditorEventName[];
 export type EditorEventName = (typeof EDITOR_EVENT_NAMES)[number];
 
@@ -362,6 +406,9 @@ export const EDITOR_CONTRACT: BindingContract<
 		'collaboration-change': { option: 'onCollaborationChange' },
 		'field-select': { option: 'onFieldSelect' },
 		'selection-change': { option: 'onSelectionChange' },
+		'document-load': { option: 'onDocumentLoad' },
+		'zoom-change': { option: 'onZoomChange' },
+		'mode-change': { option: 'onModeChange' },
 	},
 	handle: {
 		element: 'get',
@@ -371,6 +418,24 @@ export const EDITOR_CONTRACT: BindingContract<
 		markClean: 'optional-call',
 		openCloudFile: 'async',
 		dirty: { fallback: false },
+		getPage: 'call',
+		getPageCount: 'call',
+		goToPage: 'call',
+		nextPage: 'call',
+		previousPage: 'call',
+		getZoom: 'call',
+		setZoom: 'call',
+		zoomIn: 'call',
+		zoomOut: 'call',
+		undo: 'call',
+		redo: 'call',
+		canUndo: 'call',
+		canRedo: 'call',
+		getSelection: 'call',
+		getMode: 'call',
+		setMode: 'call',
+		getView: 'call',
+		setView: 'call',
 	},
 };
 
@@ -421,6 +486,24 @@ export const EDITOR_HANDLE_KEYS = [
 	'markClean',
 	'openCloudFile',
 	'dirty',
+	'getPage',
+	'getPageCount',
+	'goToPage',
+	'nextPage',
+	'previousPage',
+	'getZoom',
+	'setZoom',
+	'zoomIn',
+	'zoomOut',
+	'undo',
+	'redo',
+	'canUndo',
+	'canRedo',
+	'getSelection',
+	'getMode',
+	'setMode',
+	'getView',
+	'setView',
 ] as const satisfies readonly (keyof EditorHandle)[];
 export type EditorHandleKey = (typeof EDITOR_HANDLE_KEYS)[number];
 // Compile-time guard: adding a member to EditorHandle without listing it above is an error.

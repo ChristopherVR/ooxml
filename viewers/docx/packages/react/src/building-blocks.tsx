@@ -52,6 +52,10 @@ export function useViewerBuildingBlocks(options: BuildingBlockOptions = {}) {
 		loading: state.loading,
 		error: state.error,
 		mode: state.mode,
+		dirty: state.dirty,
+		selection: state.selection,
+		collaboration: state.collaboration,
+		actions: state.actions,
 	};
 }
 export type { WordNavigationProps, WordStatusProps, WordToolbarProps };
@@ -85,3 +89,8 @@ export function StatusBar(props: WordStatusProps) {
 		...renderControlGroups(statusControls(props)),
 	);
 }
+export {
+	WORD_BUILDING_BLOCK_ACTIONS,
+	type WordBuildingBlockActionId,
+	type WordBuildingBlockActions,
+} from '../../bindings/src/building-blocks';

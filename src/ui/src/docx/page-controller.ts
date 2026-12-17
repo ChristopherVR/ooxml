@@ -413,6 +413,7 @@ export class PageController {
 
 	/** `sideBySide` lays Print Layout's pages out two across (View > Multiple Pages). */
 	private applyZoom(percent: number, sideBySide = false): void {
+		const before = Math.round(this.zoom * 100);
 		this.zoom = percent / 100;
 		this.host.paper()?.parentElement?.toggleAttribute('data-multipage', sideBySide);
 		this.refreshPageStyles();
@@ -421,6 +422,7 @@ export class PageController {
 		if (select && [...select.options].some((option) => option.value === String(percent)))
 			select.value = String(percent);
 		this.host.statusBar()?.setZoom(percent);
+		if (Math.round(percent) !== before) emit(this.host.element, 'zoom-change', Math.round(percent));
 	}
 
 	setViewMode(mode: DocumentView): void {

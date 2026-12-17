@@ -1,6 +1,28 @@
 import * as officeTheme from 'ooxml-ui/theme';
-import { mountEditorSurface, type EditorHandle, type SurfaceOptions } from './index';
-import type { WordNavigationProps, WordStatusProps, WordToolbarProps } from 'docx-web-component';
+import {
+	deferredHandle,
+	mountEditorSurface,
+	type EditorHandle,
+	type SurfaceOptions,
+} from './index';
+import type {
+	DocxCollaborationState,
+	DocxEditorMode,
+	DocxSelectionRange,
+	WordNavigationProps,
+	WordStatusProps,
+	WordToolbarProps,
+} from 'docx-web-component';
+import {
+	actionAvailability,
+	buildingBlockActions,
+	type WordBuildingBlockActions,
+} from './building-block-actions';
+export {
+	WORD_BUILDING_BLOCK_ACTIONS,
+	type WordBuildingBlockActionId,
+	type WordBuildingBlockActions,
+} from './building-block-actions';
 export interface BuildingBlockOptions extends SurfaceOptions {
 	bytes?: Uint8Array | ArrayBuffer | undefined;
 }
@@ -16,7 +38,16 @@ export interface BuildingBlockState {
 	statusProps: WordStatusProps | null;
 	loading: boolean;
 	error: Error | null;
-	mode: 'view' | 'edit';
+	/** `view` while the document cannot be edited (`canEdit` off, `readOnly`, a role or a lock). */
+	mode: DocxEditorMode;
+	/** Unsaved changes since the last load, save or `markClean()`. */
+	dirty: boolean;
+	/** The body selection in automation positions; null before mount or outside the body. */
+	selection: DocxSelectionRange | null;
+	/** Who shares the document and whether it is synced; null before the canvas mounts. */
+	collaboration: DocxCollaborationState | null;
+	/** Operations for the host's own controls, with `availability` saying which can run now. */
+	actions: WordBuildingBlockActions;
 }
 /** Framework-neutral engine lifetime. Each adapter owns its native reactive state. */
 export function createBuildingBlockSession(initial: BuildingBlockOptions = {}) {
@@ -27,6 +58,18 @@ export function createBuildingBlockSession(initial: BuildingBlockOptions = {}) {
 	let generation = 0;
 	let currentHost: HTMLElement | null = null;
 	let lastElement: unknown;
+	const requireBinding = () => {
+		if (!binding) throw new Error('Editor is not mounted');
+		return binding;
+	};
+	// Every member reads the mounted engine at call time; `load` also reports loading and errors.
+	const handle: EditorHandle = deferredHandle(() => binding);
+	Object.defineProperty(handle, 'load', {
+		value: (input: Uint8Array | ArrayBuffer) => load(input),
+		enumerable: true,
+	});
+	const optionMode = (): DocxEditorMode =>
+		options.canEdit !== true || options.readOnly ? 'view' : 'edit';
 	let state: BuildingBlockState = {
 		toolbarProps: null,
 		navigationProps: null,
@@ -34,13 +77,26 @@ export function createBuildingBlockSession(initial: BuildingBlockOptions = {}) {
 		loading: false,
 		error: null,
 		mode: 'view',
+		dirty: false,
+		selection: null,
+		collaboration: null,
+		actions: buildingBlockActions(handle, {
+			undo: false,
+			redo: false,
+			zoomIn: false,
+			zoomOut: false,
+			previousPage: false,
+			nextPage: false,
+			save: false,
+			download: false,
+		}),
 	};
 	const listeners = new Set<(state: BuildingBlockState) => void>();
 	const publish = (patch: Partial<BuildingBlockState>) => {
 		const next: BuildingBlockState = {
 			...state,
 			...patch,
-			mode: options.canEdit !== true || options.readOnly ? 'view' : 'edit',
+			mode: binding ? binding.getMode() : optionMode(),
 		};
 		if (
 			(Object.keys(next) as (keyof BuildingBlockState)[]).every((key) => next[key] === state[key])
@@ -57,12 +113,34 @@ export function createBuildingBlockSession(initial: BuildingBlockOptions = {}) {
 		const element = binding?.element ?? null;
 		const same = lastElement === element;
 		lastElement = element;
+		const navigationProps = stable(
+			state.navigationProps,
+			binding?.getNavigationProps() ?? null,
+			same,
+		);
+		const statusProps = stable(state.statusProps, binding?.getStatusProps() ?? null, same);
+		const loading = binding?.element.loading ?? false;
+		const availability = actionAvailability({
+			handle,
+			loading,
+			mounted: Boolean(binding),
+			canGoPrevious: navigationProps?.canGoPrevious ?? false,
+			canGoNext: navigationProps?.canGoNext ?? false,
+			zoom: statusProps?.zoom ?? 100,
+			minZoom: statusProps?.minZoom ?? 100,
+			maxZoom: statusProps?.maxZoom ?? 100,
+		});
+		const sameActions = JSON.stringify(availability) === JSON.stringify(state.actions.availability);
 		publish({
 			toolbarProps: stable(state.toolbarProps, binding?.getToolbarProps() ?? null, same),
-			navigationProps: stable(state.navigationProps, binding?.getNavigationProps() ?? null, same),
-			statusProps: stable(state.statusProps, binding?.getStatusProps() ?? null, same),
-			loading: binding?.element.loading ?? false,
-			...(binding?.element.loading ? { error: null } : {}),
+			navigationProps,
+			statusProps,
+			loading,
+			...(loading ? { error: null } : {}),
+			dirty: binding?.dirty ?? false,
+			selection: stable(state.selection, binding?.getSelection() ?? null, same),
+			collaboration: stable(state.collaboration, binding?.element.collaborationState ?? null, same),
+			actions: sameActions ? state.actions : buildingBlockActions(handle, availability),
 		});
 	};
 	const effective = (): SurfaceOptions => ({
@@ -71,11 +149,19 @@ export function createBuildingBlockSession(initial: BuildingBlockOptions = {}) {
 			publish({ error });
 			options.onDocumentError?.(error);
 		},
+		onDirtyChange: (dirty) => {
+			refresh();
+			options.onDirtyChange?.(dirty);
+		},
+		onCollaborationChange: (collaboration) => {
+			refresh();
+			options.onCollaborationChange?.(collaboration);
+		},
+		onReadOnlyChange: (readOnly, detail) => {
+			refresh();
+			options.onReadOnlyChange?.(readOnly, detail);
+		},
 	});
-	const requireBinding = () => {
-		if (!binding) throw new Error('Editor is not mounted');
-		return binding;
-	};
 	const load = async (input: Uint8Array | ArrayBuffer) => {
 		const mounted = requireBinding();
 		const token = ++generation;
@@ -112,19 +198,6 @@ export function createBuildingBlockSession(initial: BuildingBlockOptions = {}) {
 		}
 		refresh();
 		loadOptions();
-	};
-	const handle: EditorHandle = {
-		get element() {
-			return requireBinding().element;
-		},
-		load,
-		save: () => requireBinding().save(),
-		download: (name) => requireBinding().download(name),
-		markClean: () => requireBinding().markClean(),
-		openCloudFile: (file) => requireBinding().openCloudFile(file),
-		get dirty() {
-			return binding?.dirty ?? false;
-		},
 	};
 	return {
 		canvasProps: { mount } satisfies CanvasProps,

@@ -43,9 +43,9 @@ import { EditorCore, type LoadedDocument } from './editor-core';
 import { buildShell, type ShellApi } from './editor-shell';
 import { renderDocument } from './editor-render';
 import { applyModelEdit } from './apply-model';
-import { DocxEditorApi } from './element-api';
+import { DocxEditorLifecycle } from './element-lifecycle';
 import { refreshDocxWebfonts } from './docx-webfonts';
-import { emit, type DocxEditorEventMap } from './events';
+import { emit, type DocxDocumentLoadDetail, type DocxEditorEventMap } from './events';
 import { drawTab } from './draw-loader';
 import { hostFontsSettled } from '../fonts/host-fonts';
 import {
@@ -103,7 +103,7 @@ async function openPdf(bytes: Uint8Array): Promise<LoadedDocument> {
 	return { ...session, requiresConversionCopy: true };
 }
 
-export class DocxEditorElement extends DocxEditorApi {
+export class DocxEditorElement extends DocxEditorLifecycle {
 	get wordDesignPreferences(): WordDesignPreferences | undefined {
 		return this.core.wordDesignPreferences;
 	}
@@ -312,6 +312,7 @@ export class DocxEditorElement extends DocxEditorApi {
 		restoreWordDesignEffect(this.core, seed.effectName);
 		void refreshDocxWebfonts(this.core);
 		this.core.room.resume();
+		this.reportLoaded('model');
 	}
 
 	/**
@@ -463,6 +464,7 @@ export class DocxEditorElement extends DocxEditorApi {
 				!!core.loaded?.vba?.hasProject ||
 				!!core.model?.signatures);
 		const generation = ++core.loadGeneration;
+		let shown = false;
 		this.passwordPrompt?.abort();
 		core.loading = true;
 		core.readAloud.stop();
@@ -522,6 +524,7 @@ export class DocxEditorElement extends DocxEditorApi {
 			}
 			core.shell.chrome?.setSaveState('saved');
 			if (this.isConnected) renderDocument(core);
+			shown = true;
 		} catch (cause) {
 			const error = cause instanceof Error ? cause : new Error(String(cause));
 			if (generation === core.loadGeneration && error.name !== 'AbortError')
@@ -534,7 +537,9 @@ export class DocxEditorElement extends DocxEditorApi {
 				core.room.resume();
 			}
 		}
-		if (generation !== core.loadGeneration || !fileName) return;
+		if (generation !== core.loadGeneration) return;
+		if (shown) this.reportLoaded(cloud ? 'cloud' : 'file');
+		if (!fileName) return;
 		this.recovery.opened(
 			{
 				name: fileName,
@@ -564,6 +569,7 @@ export class DocxEditorElement extends DocxEditorApi {
 		if (this.isConnected) renderDocument(this.core);
 		void refreshDocxWebfonts(this.core);
 		this.core.room.resume();
+		this.reportLoaded('model');
 	}
 
 	/** Join only after loading the authority's matching document snapshot and version. */
@@ -599,6 +605,11 @@ export class DocxEditorElement extends DocxEditorApi {
 			);
 		core.room.stop();
 		leaveYjs(core);
+	}
+
+	/** `document-load`: the document now shown is ready for the host. */
+	private reportLoaded(source: DocxDocumentLoadDetail['source']): void {
+		emit(this, 'document-load', { model: this.core.model, fileName: this.fileName, source });
 	}
 
 	private assertDocumentReplaceable() {

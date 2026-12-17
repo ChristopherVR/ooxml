@@ -678,9 +678,29 @@ export class EditorCore {
 		emit(this.element, 'selection-change', range);
 	}
 
+	private reportedMode = '';
+
+	/**
+	 * `mode-change` when the editing mode or the document view changed. The first state is only
+	 * recorded once a document is shown: the event reports changes, not the editor's start.
+	 */
+	private reportMode(): void {
+		if (!this.view) return;
+		const detail = {
+			mode: this.readOnly ? ('view' as const) : ('edit' as const),
+			view: this.pages.views.active,
+		};
+		const key = `${detail.mode}:${detail.view}`;
+		if (key === this.reportedMode) return;
+		const first = !this.reportedMode;
+		this.reportedMode = key;
+		if (!first) emit(this.element, 'mode-change', detail);
+	}
+
 	refreshControls(): void {
 		if (this.mailings?.state.preview && !this.host.canEditOutsideBody())
 			this.mailings.stopPreview();
+		this.reportMode();
 		this.element.dispatchEvent(new CustomEvent('editor-state-change'));
 		this.parts.syncSection(this.shell.canvas, this.shell.paper);
 		this.shell.headings?.sync(this.locale);

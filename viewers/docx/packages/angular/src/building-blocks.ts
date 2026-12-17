@@ -51,6 +51,10 @@ export class ViewerBuildingBlocks {
 	readonly loading = computed(() => this.state().loading);
 	readonly error = computed(() => this.state().error);
 	readonly mode = computed(() => this.state().mode);
+	readonly dirty = computed(() => this.state().dirty);
+	readonly selection = computed(() => this.state().selection);
+	readonly collaboration = computed(() => this.state().collaboration);
+	readonly actions = computed(() => this.state().actions);
 	readonly canvasProps = this.session.canvasProps;
 	readonly handle = this.session.handle;
 	readonly documentChange = new EventEmitter<DocumentModel>();
@@ -200,3 +204,8 @@ export class StatusBarComponent extends ControlsComponent {
 		return statusControls(this.statusProps);
 	}
 }
+export {
+	WORD_BUILDING_BLOCK_ACTIONS,
+	type WordBuildingBlockActionId,
+	type WordBuildingBlockActions,
+} from '../../bindings/src/building-blocks';

@@ -17,7 +17,9 @@ import type {
 	DocxCollaborationOptions,
 	DocxCollaborationState,
 	DocxDecoration,
+	DocxDocumentLoadDetail,
 	DocxEditorElement,
+	DocxModeChangeDetail,
 	DocxFieldShading,
 	EditorTheme,
 	EditorThemeMode,
@@ -98,6 +100,12 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Output() collaborationChange = new EventEmitter<DocxCollaborationState>();
 	@Output() fieldSelect = new EventEmitter<FieldSelection>();
 	@Output() selectionChange = new EventEmitter<DocxSelectionRange | null>();
+	/** A document is shown and ready: loaded, opened from a cloud place or assigned as a model. */
+	@Output() documentLoad = new EventEmitter<DocxDocumentLoadDetail>();
+	/** The zoom changed, in percent. */
+	@Output() zoomChange = new EventEmitter<number>();
+	/** The editing mode or the document view changed. */
+	@Output() modeChange = new EventEmitter<DocxModeChangeDetail>();
 	private host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private binding?: EditorBinding;
 	static {

@@ -7,24 +7,48 @@ import { DOCUMENT_VIEWS, isDocumentView, type DocumentView } from './document-vi
 const ZOOM_STEP = 10;
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
+/** Print Layout's current page and page count, or null outside Print Layout (no pages). */
+export function wordPageStatus(core: EditorCore): { current: number; total: number } | null {
+	return core.pages.viewMode === 'print' ? (core.shell.printLayout?.pageStatus() ?? null) : null;
+}
+
+/** Scrolls Print Layout to `target` (clamped to the pages); false outside Print Layout. */
+export function goToWordPage(core: EditorCore, target: number): boolean {
+	const now = wordPageStatus(core);
+	if (!now || !Number.isFinite(target)) return false;
+	core.shell.printLayout?.scrollToPage(clamp(Math.round(target), 1, now.total));
+	core.refreshControls();
+	return true;
+}
+
+/** The zoom in percent. */
+export function wordZoom(core: EditorCore): number {
+	return Math.round(core.pages.zoom * 100);
+}
+
+/** Zooms to `percent`, clamped to the status bar's range; false for a value that is not a number. */
+export function setWordZoom(core: EditorCore, percent: number): boolean {
+	if (!Number.isFinite(percent)) return false;
+	core.pages.setZoom(clamp(Math.round(percent), ZOOM_MIN, ZOOM_MAX));
+	core.refreshControls();
+	return true;
+}
+
+/** One zoom step (10 percentage points) in or out. */
+export function stepWordZoom(core: EditorCore, direction: 1 | -1): boolean {
+	return setWordZoom(core, wordZoom(core) + direction * ZOOM_STEP);
+}
+
 /**
  * Page navigation state for custom controls. Pages exist only in Print Layout; in Draft the
  * document is one continuous page and `pagesAvailable` is false.
  */
 export function wordNavigationProps(core: EditorCore) {
-	const { printLayout } = core.shell;
-	const status = core.pages.viewMode === 'print' ? (printLayout?.pageStatus() ?? null) : null;
+	const status = wordPageStatus(core);
 	const page = status?.current ?? 1;
 	const pageCount = status?.total ?? 1;
-	const live = () =>
-		core.pages.viewMode === 'print' ? core.shell.printLayout?.pageStatus() : null;
-	const goTo = (target: number): boolean => {
-		const now = live();
-		if (!now || !Number.isFinite(target)) return false;
-		core.shell.printLayout?.scrollToPage(clamp(Math.round(target), 1, now.total));
-		core.refreshControls();
-		return true;
-	};
+	const live = () => wordPageStatus(core);
+	const goTo = (target: number): boolean => goToWordPage(core, target);
 	return {
 		labels: {
 			'Previous page': translate(core.locale, 'Previous page'),
@@ -62,14 +86,8 @@ export type WordNavigationProps = ReturnType<typeof wordNavigationProps>;
 export function wordStatusProps(core: EditorCore) {
 	const doc = core.view?.state.doc;
 	const words = doc ? documentWordCount(doc, core.element.lang || undefined) : 0;
-	const zoom = Math.round(core.pages.zoom * 100);
-	const setZoom = (percent: number): boolean => {
-		if (!Number.isFinite(percent)) return false;
-		core.pages.setZoom(clamp(Math.round(percent), ZOOM_MIN, ZOOM_MAX));
-		core.refreshControls();
-		return true;
-	};
-	const level = () => Math.round(core.pages.zoom * 100);
+	const zoom = wordZoom(core);
+	const setZoom = (percent: number): boolean => setWordZoom(core, percent);
 	return {
 		labels: { Zoom: translate(core.locale, 'Zoom') } as Record<string, string>,
 		words,
@@ -78,8 +96,8 @@ export function wordStatusProps(core: EditorCore) {
 		minZoom: ZOOM_MIN,
 		maxZoom: ZOOM_MAX,
 		onZoomChange: setZoom,
-		onZoomIn: (): boolean => setZoom(level() + ZOOM_STEP),
-		onZoomOut: (): boolean => setZoom(level() - ZOOM_STEP),
+		onZoomIn: (): boolean => stepWordZoom(core, 1),
+		onZoomOut: (): boolean => stepWordZoom(core, -1),
 	};
 }
 export type WordStatusProps = ReturnType<typeof wordStatusProps>;
