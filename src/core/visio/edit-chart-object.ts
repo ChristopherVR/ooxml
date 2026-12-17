@@ -1,16 +1,24 @@
-import { NS, parseXml } from '../xml/index';
-import { relationshipsPartFor, nextRelationshipId } from '../opc/relationships';
+import { NS } from '../xml/index';
+import { relationshipsPartFor } from '../opc/relationships';
 import { relativePartTarget } from '../opc/clone-part-graph';
 import { readEmbeddableOfficePackage } from '../opc/embeddable-office-package';
 import { preservedOfficeExtension } from '../opc/vba-edit-apply';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
 import { VisioPackage } from './package';
-import { decodePath, fail, type VisioPackageLimits } from './package-common';
+import { fail, type VisioPackageLimits } from './package-common';
 import { related, visioXml } from './parts';
 import { attribute, children, yes } from './sheet';
 import { chartObjectTarget } from './edit-chart-object-target';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
 import { serializeEditedXml } from './edit-text';
+import {
+	appendRelationship,
+	declareType,
+	editRelationships,
+	emptyRelationships,
+	partStems,
+	reservePart,
+} from './edit-part-metadata';
 import { cloneRoot, foreignFrameShape } from './edit-picture';
 import { assertShapeIdUnreferenced } from './edit-shape-references';
 import type {
@@ -35,68 +43,9 @@ interface Staged {
 	taken: Set<string>;
 }
 
-const lower = (name: string) => decodePath(name).toLowerCase();
-
-/**
- * The first `<stem><n><extension>` that no part already uses, counting up from `start`; a zero
- * suffix is written as none (`Microsoft_Excel_Worksheet.xlsx`, then `...1.xlsx`).
- */
-function freeName(
-	taken: ReadonlySet<string>,
-	directory: string,
-	stem: string,
-	ext: string,
-	start = 0,
-): string {
-	for (let n = start; ; n++) {
-		const name = `${directory}${stem}${n || ''}`;
-		if (![...taken].some((part) => part.startsWith(`${name.toLowerCase()}.`)))
-			return `${name}.${ext}`;
-	}
-}
-
-/** Declare `extension` as `contentType`: a Default, or an Override when it already means another type. */
-function declareType(types: Element, extension: string, contentType: string, partName: string) {
-	const defaults = Array.from(types.getElementsByTagNameNS(types.namespaceURI, 'Default'));
-	const declared = defaults.find(
-		(node) => node.getAttribute('Extension')?.toLowerCase() === extension,
-	);
-	if (declared?.getAttribute('ContentType') === contentType) return;
-	const entry = types.ownerDocument!.createElementNS(
-		types.namespaceURI,
-		declared ? 'Override' : 'Default',
-	);
-	if (declared) entry.setAttribute('PartName', `/${partName}`);
-	else entry.setAttribute('Extension', extension);
-	entry.setAttribute('ContentType', contentType);
-	// Defaults precede overrides in native packages.
-	types.insertBefore(entry, declared ? null : (types.firstElementChild ?? null));
-}
-
 async function stage(pkg: VisioPackage, parts: Map<string, Uint8Array>): Promise<Staged> {
 	const types = cloneRoot(await pkg.readXml('[Content_Types].xml', 'Types'));
-	const taken = new Set([...parts.keys()].map(lower));
-	for (const node of Array.from(types.getElementsByTagNameNS(types.namespaceURI, 'Override'))) {
-		const name = node.getAttribute('PartName');
-		if (name?.startsWith('/')) taken.add(lower(name.slice(1)));
-	}
-	return { pkg, parts, dirty: new Map(), added: new Map(), types, taken };
-}
-
-function appendRelationship(rels: Element, type: string, target: string): string {
-	const ids = new Set(
-		Array.from(
-			rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship'),
-			(node) => node.getAttribute('Id') ?? '',
-		),
-	);
-	const id = nextRelationshipId(ids);
-	const relationship = rels.ownerDocument!.createElementNS(rels.namespaceURI, 'Relationship');
-	relationship.setAttribute('Id', id);
-	relationship.setAttribute('Type', type);
-	relationship.setAttribute('Target', target);
-	rels.appendChild(relationship);
-	return id;
+	return { pkg, parts, dirty: new Map(), added: new Map(), types, taken: partStems(parts, types) };
 }
 
 /** The preview belongs to the object part, independently of the page's other pictures. */
@@ -109,9 +58,8 @@ function stagePreview(
 	replaceId?: string,
 ): void {
 	const relsPart = relationshipsPartFor(objectPart);
-	const rels = existing ?? parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement;
-	const media = freeName(staged.taken, 'visio/media/', 'image', extension, 1);
-	staged.taken.add(media.toLowerCase());
+	const rels = existing ?? emptyRelationships();
+	const media = reservePart(staged.taken, 'visio/media/', 'image', extension, 1);
 	const target = relativePartTarget(objectPart, media);
 	if (replaceId) {
 		const image = Array.from(rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship')).find(
@@ -139,9 +87,7 @@ async function insert(
 	const root = cloneRoot(await visioXml(pkg, pagePart!, 'PageContents'));
 	const document = await visioXml(pkg, (await related(pkg, '', 'document'))!, 'VisioDocument');
 	const pageRels = relationshipsPartFor(pagePart!);
-	const rels = parts.has(pageRels)
-		? cloneRoot(await pkg.readXml(pageRels, 'Relationships'))
-		: parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement;
+	const rels = await editRelationships(pkg, parts, pageRels);
 	const icon = edit.type === 'insert-document-object';
 	const bytes = icon ? edit.document : edit.workbook;
 	const format = await readEmbeddableOfficePackage(
@@ -154,8 +100,7 @@ async function insert(
 				.replace(/[^A-Za-z0-9_-]+/gu, '_')
 				.slice(0, 96) || 'Object'
 		: 'Microsoft_Excel_Worksheet';
-	const objectPart = freeName(staged.taken, 'visio/embeddings/', stem, format.extension);
-	staged.taken.add(lower(objectPart));
+	const objectPart = reservePart(staged.taken, 'visio/embeddings/', stem, format.extension);
 	const relId = appendRelationship(
 		rels,
 		RELATIONSHIP_TYPES.package,

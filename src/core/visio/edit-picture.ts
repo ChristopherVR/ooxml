@@ -1,8 +1,17 @@
-import { NS, parseXml } from '../xml/index';
+import { NS } from '../xml/index';
+import { relativePartTarget } from '../opc/clone-part-graph';
+import {
+	appendRelationship,
+	declareType,
+	cloneRoot,
+	editRelationships,
+	partStems,
+	reservePart,
+} from './edit-part-metadata';
 import { relationshipsPartFor, resolvePartPath } from '../opc/relationships';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
 import { VisioPackage } from './package';
-import { decodePath, fail, type VisioPackageLimits } from './package-common';
+import { fail, type VisioPackageLimits } from './package-common';
 import { related, visioXml } from './parts';
 import { assertShapeIdUnreferenced } from './edit-shape-references';
 import { setCell } from './edit-geometry-cells';
@@ -28,9 +37,7 @@ const FORMATS: Record<
 	'image/x-emf': { extension: 'emf', type: 'EnhMetaFile' },
 };
 
-export function cloneRoot(root: Element): Element {
-	return (root.ownerDocument!.cloneNode(true) as Document).documentElement;
-}
+export { cloneRoot } from './edit-part-metadata';
 
 /**
  * The new Foreign shape: frame cells, an invisible frame geometry and a ForeignData that carries
@@ -107,45 +114,10 @@ export function stagePicturePart(
 	check: () => void,
 ) {
 	const extension = FORMATS[mimeType].extension;
-	const taken = new Set([...parts.keys()].map((name) => decodePath(name).toLowerCase()));
-	const ids = new Set<string>();
-	for (const node of Array.from(types.getElementsByTagNameNS(types.namespaceURI, 'Override'))) {
-		const name = node.getAttribute('PartName');
-		if (name?.startsWith('/')) taken.add(decodePath(name.slice(1)).toLowerCase());
-	}
-	for (const node of Array.from(rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship')))
-		ids.add(node.getAttribute('Id') ?? '');
-	let index = 1;
-	let target = '';
-	let media = '';
-	do {
-		check();
-		target = `../media/image${index++}.${extension}`;
-		media = resolvePartPath(path, target);
-	} while ([...taken].some((name) => name.startsWith(media.toLowerCase().replace(/[^.]+$/, ''))));
-	index = 1;
-	while (ids.has(`rId${index}`)) index++;
-	const relId = `rId${index}`;
-	const relationship = rels.ownerDocument!.createElementNS(rels.namespaceURI, 'Relationship');
-	relationship.setAttribute('Id', relId);
-	relationship.setAttribute('Type', RELATIONSHIP_TYPES.image);
-	relationship.setAttribute('Target', target);
-	rels.appendChild(relationship);
-	const defaults = Array.from(types.getElementsByTagNameNS(types.namespaceURI, 'Default'));
-	const declared = defaults.find(
-		(node) => node.getAttribute('Extension')?.toLowerCase() === extension,
-	);
-	if (!declared || declared.getAttribute('ContentType') !== mimeType) {
-		const entry = types.ownerDocument!.createElementNS(
-			types.namespaceURI,
-			declared ? 'Override' : 'Default',
-		);
-		if (declared) entry.setAttribute('PartName', `/${media}`);
-		else entry.setAttribute('Extension', extension);
-		entry.setAttribute('ContentType', mimeType);
-		// Defaults precede overrides in native packages.
-		types.insertBefore(entry, declared ? null : (types.firstElementChild ?? null));
-	}
+	const directory = resolvePartPath(path, '../media/');
+	const media = reservePart(partStems(parts, types), `${directory}/`, 'image', extension, 1, check);
+	const relId = appendRelationship(rels, RELATIONSHIP_TYPES.image, relativePartTarget(path, media));
+	declareType(types, extension, mimeType, media);
 	return { media, relId };
 }
 
@@ -176,9 +148,7 @@ export async function editVsdxPicture(
 	const root = cloneRoot(await visioXml(pkg, path!, 'PageContents'));
 	const document = await visioXml(pkg, (await related(pkg, '', 'document'))!, 'VisioDocument');
 	const relsPart = relationshipsPartFor(path!);
-	const rels = parts.has(relsPart)
-		? cloneRoot(await pkg.readXml(relsPart, 'Relationships'))
-		: parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement;
+	const rels = await editRelationships(pkg, parts, relsPart);
 	const types = cloneRoot(await pkg.readXml('[Content_Types].xml', 'Types'));
 	const { media, relId } = stagePicturePart(parts, path, rels, types, info.mimeType, check);
 	foreignFrameShape(root, document, edit, relId, {

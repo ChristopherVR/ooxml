@@ -1,7 +1,8 @@
-import { NS, parseXml } from '../xml/index';
+import { relativePartTarget } from '../opc/clone-part-graph';
+import { appendRelationship, editRelationships } from './edit-part-metadata';
+
 import { relationshipsPartFor, resolvePartPath } from '../opc/relationships';
 import { attribute } from './sheet';
-import { copy } from './edit-master-add';
 import { shapeIdOf, topLevelShapes, userValue } from './edit-container-members';
 import {
 	VISIO_SEPARATOR_ROW,
@@ -69,11 +70,7 @@ export async function relateCffMasters(
 	dirty: ReadonlyMap<string, Element>,
 ): Promise<{ part: string; rels: Element } | undefined> {
 	const part = relationshipsPartFor(pagePath);
-	const rels =
-		dirty.get(part) ??
-		(parts.has(part)
-			? copy(await pkg.readXml(part, 'Relationships'))
-			: parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement);
+	const rels = dirty.get(part) ?? (await editRelationships(pkg, parts, part));
 	const existing = () => Array.from(rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship'));
 	let changed = false;
 	for (const role of roles) {
@@ -86,22 +83,7 @@ export async function relateCffMasters(
 				resolvePartPath(pagePath, rel.getAttribute('Target') ?? '') === target,
 		);
 		if (linked) continue;
-		const ids = new Set(existing().map((rel) => rel.getAttribute('Id') ?? ''));
-		let index = 1;
-		while (ids.has(`rId${index}`)) index++;
-		const relationship = rels.ownerDocument!.createElementNS(rels.namespaceURI, 'Relationship');
-		relationship.setAttribute('Id', `rId${index}`);
-		relationship.setAttribute('Type', MASTER_RELATIONSHIP);
-		// Page and master parts are siblings under visio/ in every package Visio writes.
-		const from = pagePath.split('/').slice(0, -1);
-		const to = target.split('/');
-		let shared = 0;
-		while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared++;
-		relationship.setAttribute(
-			'Target',
-			[...from.slice(shared).map(() => '..'), ...to.slice(shared)].join('/'),
-		);
-		rels.appendChild(relationship);
+		appendRelationship(rels, MASTER_RELATIONSHIP, relativePartTarget(pagePath, target));
 		changed = true;
 	}
 	return changed ? { part, rels } : undefined;

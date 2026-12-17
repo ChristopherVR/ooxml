@@ -1,5 +1,7 @@
 import { NS, parseXml } from '../xml/index';
-import { nextRelationshipId, relationshipsPartFor, resolvePartPath } from '../opc/relationships';
+import { appendRelationship, cloneRoot, editRelationships } from './edit-part-metadata';
+
+import { relationshipsPartFor, resolvePartPath } from '../opc/relationships';
 import type { VisioPackage } from './package';
 import { decodePath, fail, type VisioPackageLimits } from './package-common';
 import { related, visioXml } from './parts';
@@ -14,9 +16,6 @@ import {
 } from './comments';
 import type { VisioCommentEdit } from './edit-comment-commands';
 import type { EditVsdxResult } from './edit';
-
-const copy = (root: Element): Element =>
-	(root.ownerDocument!.cloneNode(true) as Document).documentElement;
 
 function list(root: Element, name: string): Element {
 	const existing = children(root, name)[0];
@@ -47,7 +46,7 @@ async function commentsPart(
 	types: Element,
 ): Promise<{ path: string; root: Element; created: boolean }> {
 	const path = await related(pkg, documentPart, 'comments', false);
-	if (path) return { path, root: copy(await visioXml(pkg, path, 'Comments')), created: false };
+	if (path) return { path, root: cloneRoot(await visioXml(pkg, path, 'Comments')), created: false };
 	const taken = new Set([...parts.keys()].map((name) => decodePath(name).toLowerCase()));
 	for (const node of children(types, 'Override')) {
 		const name = node.getAttribute('PartName');
@@ -82,7 +81,7 @@ export async function editVsdxComments(
 	check: () => void,
 ): Promise<EditVsdxResult> {
 	const documentPart = (await related(pkg, '', 'document'))!;
-	const types = copy(await pkg.readXml('[Content_Types].xml', 'Types'));
+	const types = cloneRoot(await pkg.readXml('[Content_Types].xml', 'Types'));
 	const { path, root, created } = await commentsPart(pkg, parts, documentPart, types);
 	const authors = list(root, 'AuthorList');
 	const comments = list(root, 'CommentList');
@@ -140,20 +139,8 @@ export async function editVsdxComments(
 	const dirty = new Map<string, Element>([[path, root]]);
 	if (created) {
 		const relsPart = relationshipsPartFor(documentPart);
-		const rels = parts.has(relsPart)
-			? copy(await pkg.readXml(relsPart, 'Relationships'))
-			: parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement;
-		const ids = new Set(
-			Array.from(
-				rels.getElementsByTagNameNS(rels.namespaceURI, 'Relationship'),
-				(node) => node.getAttribute('Id') ?? '',
-			),
-		);
-		const relationship = rels.ownerDocument!.createElementNS(rels.namespaceURI, 'Relationship');
-		relationship.setAttribute('Id', nextRelationshipId(ids));
-		relationship.setAttribute('Type', VISIO_COMMENTS_RELATIONSHIP);
-		relationship.setAttribute('Target', path.slice(path.lastIndexOf('/') + 1));
-		rels.appendChild(relationship);
+		const rels = await editRelationships(pkg, parts, relsPart);
+		appendRelationship(rels, VISIO_COMMENTS_RELATIONSHIP, path.slice(path.lastIndexOf('/') + 1));
 		const override = types.ownerDocument!.createElementNS(types.namespaceURI, 'Override');
 		override.setAttribute('PartName', `/${path}`);
 		override.setAttribute('ContentType', VISIO_COMMENTS_CONTENT_TYPE);

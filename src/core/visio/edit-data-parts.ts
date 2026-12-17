@@ -1,14 +1,14 @@
 import { NS, parseXml } from '../xml/index';
-import { relationshipsPartFor, nextRelationshipId } from '../opc/relationships';
+import { relationshipsPartFor } from '../opc/relationships';
 import type { VisioPackage } from './package';
+import { relativePartTarget } from '../opc/clone-part-graph';
+import { appendRelationship, cloneRoot, emptyRelationships } from './edit-part-metadata';
 import { decodePath } from './package-common';
 import { VISIO_NS } from './sheet';
 import { DATA_TYPE_CODES, type VisioDataColumn } from './data-recordsets';
 import { visioShapeDataRowName } from './edit-shape-data-commands';
 
 const REL = 'http://schemas.microsoft.com/visio/2010/relationships/';
-const copy = (root: Element): Element =>
-	(root.ownerDocument!.cloneNode(true) as Document).documentElement;
 
 /** Package XML parts a data transaction may change, cloned on first use and written once. */
 export class DataPackageParts {
@@ -21,7 +21,7 @@ export class DataPackageParts {
 	async load(path: string, root: string): Promise<Element> {
 		let element = this.xml.get(path);
 		if (!element) {
-			element = copy(await this.pkg.readXml(path, root));
+			element = cloneRoot(await this.pkg.readXml(path, root));
 			this.xml.set(path, element);
 		}
 		return element;
@@ -36,7 +36,7 @@ export class DataPackageParts {
 		const path = relationshipsPartFor(part);
 		if (this.xml.has(path)) return this.xml.get(path)!;
 		if (this.exists(path)) return this.load(path, 'Relationships');
-		const root = parseXml(`<Relationships xmlns="${NS.rels}"/>`).documentElement;
+		const root = emptyRelationships();
 		this.xml.set(path, root);
 		return root;
 	}
@@ -57,18 +57,7 @@ export class DataPackageParts {
 	/** Add a relationship from `source` to `target` (both package paths); returns its Id. */
 	async relate(source: string, type: string, target: string): Promise<string> {
 		const rels = await this.rels(source);
-		const ids = new Set(
-			Array.from(rels.getElementsByTagNameNS(NS.rels, 'Relationship')).map(
-				(node) => node.getAttribute('Id') ?? '',
-			),
-		);
-		const id = nextRelationshipId(ids);
-		const node = rels.ownerDocument!.createElementNS(NS.rels, 'Relationship');
-		node.setAttribute('Id', id);
-		node.setAttribute('Type', REL + type);
-		node.setAttribute('Target', relativeTarget(source, target));
-		rels.appendChild(node);
-		return id;
+		return appendRelationship(rels, REL + type, relativePartTarget(source, target));
 	}
 	/** Remove `source`'s relationships of `type` (or the one with `id`). */
 	async unrelate(source: string, type: string, id?: string): Promise<void> {
@@ -118,15 +107,6 @@ export class DataPackageParts {
 		this.bytes.delete(path);
 		return root;
 	}
-}
-
-/** A relationship Target from one package part to another, relative to the source folder. */
-export function relativeTarget(source: string, target: string): string {
-	const from = source.split('/').slice(0, -1);
-	const to = target.split('/');
-	let shared = 0;
-	while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared++;
-	return [...from.slice(shared).map(() => '..'), ...to.slice(shared)].join('/');
 }
 
 const UNIT: Record<VisioDataColumn['type'], string> = {
