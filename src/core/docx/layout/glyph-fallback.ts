@@ -5,6 +5,7 @@ import type { EmbeddedFontRef } from '../font-table';
 import { knownToWord, wordDefaultFaces } from '../word-default-faces';
 import { officeFontVerticalMetrics } from '../../text/font-metrics/vertical-metrics';
 import { wordSymbolFallbackFamily } from './word-symbol-fallback';
+import { isWordSymbolFont } from '../../text/symbol-font-names';
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -191,6 +192,8 @@ function isEmojiPresentation(grapheme: string): boolean {
  * takes the face when every character it draws falls back to the same one. A face the document
  * embeds is Word's own (`runsWithEmbeddedFallback`). An emoji ("😀 ✅" in Calibri, Arial or Times New
  * Roman) is drawn in Segoe UI Emoji and lays the line out on its Windows metrics (R-emoji-ligne).
+ * A run in a symbol font (Wingdings, Symbol) keeps every character: Word draws an emoji there as
+ * the font's glyph 0 box and U+2B9A as the font's own U+F09A glyph (#430).
  */
 export function runsWithWordSymbolFallback(
 	run: LayoutRun,
@@ -202,6 +205,7 @@ export function runsWithWordSymbolFallback(
 		run.hidden ||
 		run.object ||
 		run.fontFallback?.symbol ||
+		isWordSymbolFont(run.fontFamily) ||
 		/^[\x00-↏]*$/.test(run.text) ||
 		(run.sourceLength !== undefined && run.sourceLength !== run.text.length) ||
 		(run.synthetic && !run.marker)

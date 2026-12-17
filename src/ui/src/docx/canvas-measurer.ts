@@ -22,6 +22,9 @@ import { isFontFamilyInstalledLocally } from '../fonts/webfonts-browser';
 /**
  * The CSS normal line, in ems, of the Office faces whose hhea ascender, descender and gap make a
  * box more than 3% off their Windows one, as a browser reading hhea metrics measures them.
+ * Segoe UI Emoji: `hhea` ascender 1491, descender 431 and line gap 269 of 2048 units, read from
+ * the `hhea` table of the Windows font file (Windows build 26300; its `OS/2` `usWinAscent` and
+ * `usWinDescent`, 2210 + 514, are the 1.079 + 0.251 em of the Office metrics table).
  */
 const HHEA_LINE_EM = new Map([['segoe ui emoji', (1491 + 431 + 269) / 2048]]);
 

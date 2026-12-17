@@ -124,6 +124,18 @@ describe("Word's face for a symbol the run's font lacks", () => {
 		expect(explicit!.fonts).toEqual(['\u{1F600}|Segoe UI Symbol']);
 	});
 
+	it('leaves the characters of a symbol font run in that font (#430)', async () => {
+		// Word draws an emoji in Wingdings as its glyph 0 box and U+2B9A as its U+F09A glyph.
+		const [emoji, arrow, symbol] = await lines([
+			paragraph(run('\u{1F4C2}\u2705', 'Wingdings')),
+			paragraph(run('\u2B9A\u2612', 'Wingdings')),
+			paragraph(run('\u{1F600}', 'Symbol')),
+		]);
+		expect(emoji!.fonts).toEqual(['\u{1F4C2}\u2705|Wingdings']);
+		expect(arrow!.fonts).toEqual(['\u2B9A\u2612|Wingdings']);
+		expect(symbol!.fonts).toEqual(['\u{1F600}|Symbol']);
+	});
+
 	it('gives a list label the face of the symbol it draws (M-143)', async () => {
 		const [titled] = await lines([paragraph(run('Hx', 'Arial'), true)]);
 		expect(titled!.fonts[0]).toBe('⇒|Cambria Math');
