@@ -111,10 +111,19 @@ export function shiftSheetContent(
 		.filter((dv) => dv.ranges.length > 0);
 	// The Error Checking rules switched off for ranges move with their cells.
 	if (sheet.ignoredErrors) {
+		const other = shift.axis === 'row' ? 'col' : 'row';
 		const moved = sheet.ignoredErrors
 			.map((rule) => ({
 				...rule,
-				ranges: rule.ranges.flatMap(moveReferences),
+				ranges: rule.ranges.flatMap((range) =>
+					splitRangeInBand(
+						range,
+						shift,
+						band?.lo ?? range.start[other],
+						band?.hi ?? range.end[other],
+						'cells',
+					),
+				),
 			}))
 			.filter((rule) => rule.ranges.length > 0);
 		if (moved.length) sheet.ignoredErrors = moved;

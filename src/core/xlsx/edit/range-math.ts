@@ -110,11 +110,13 @@ export function splitRangeInBand(
 	shift: AxisShift,
 	lo: number,
 	hi: number,
-	coverage: 'rule' | 'reference' = 'rule',
+	coverage: 'rule' | 'reference' | 'cells' = 'rule',
 ): CellRange[] {
 	const other = shift.axis === 'row' ? 'col' : 'row';
 	if (range.end[other] < lo || range.start[other] > hi) return [range];
-	if (range.start[other] >= lo && range.end[other] <= hi) {
+	// Cell flags follow existing cells, leaving the inserted cells uncovered.
+	const followsCells = coverage === 'cells' && shift.count > 0;
+	if (!followsCells && range.start[other] >= lo && range.end[other] <= hi) {
 		const moved = shiftRange(range, shift);
 		return moved ? [moved] : [];
 	}
@@ -131,9 +133,11 @@ export function splitRangeInBand(
 		end: { ...range.end, [other]: Math.min(range.end[other], hi) },
 	};
 	if (zone.start[shift.axis] > zone.end[shift.axis]) return [range];
-	// Cells inserted inside the range take the rule too, so the moved part starts at the shift.
+	// Ranges can expand over inserted cells; cell flags only shift the covered originals.
 	const shifted = shiftRange(
-		{ start: { ...zone.start, [shift.axis]: range.start[shift.axis] }, end: zone.end },
+		followsCells
+			? zone
+			: { start: { ...zone.start, [shift.axis]: range.start[shift.axis] }, end: zone.end },
 		shift,
 	);
 	const moved =

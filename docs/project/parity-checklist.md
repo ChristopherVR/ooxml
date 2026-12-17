@@ -933,7 +933,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Insert cells and delete cells (a band) preserve a single hyperlink range when the shift
       crosses it, and move, resize or remove a link fully covered by the band (measured in Excel 16,
       `xlsx/edit/shift-hyperlinks.test.ts`). Allow Edit Ranges can split when crossed (measured in
-      Excel 16); saved ordering and ignored-error behavior still need native verification. The
+      Excel 16); its saved ordering still needs native verification. Ignored errors move with
+      their existing cells, leaving inserted cells unflagged, including whole-row and whole-column
+      edits (measured in Excel 16, `xlsx/edit/shift-ignored-errors.test.ts`). The
       auto-filter, whose live range and saved range disagree after a band shift in Excel 16,
       keeps the saved-markup rule; Excel 16's worksheet AutoFilter restrictions are covered for
       vertical shifts that would split the filter header and for partial-cell inserts anywhere
