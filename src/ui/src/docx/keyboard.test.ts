@@ -221,6 +221,18 @@ describe('shortcut help listing', () => {
 		}
 	});
 
+	it('lists the native small capitals command once per platform', () => {
+		const registry = createShortcutRegistry(actions());
+		for (const [mac, keys] of [
+			[false, 'Ctrl+Shift+K'],
+			[true, '⌘⇧K'],
+		] as const) {
+			expect(shortcutRows(registry, mac).filter((row) => row.label === 'Small caps')).toEqual([
+				{ label: 'Small caps', keys },
+			]);
+		}
+	});
+
 	it("lists Word's field keys", () => {
 		const rows = shortcutRows(createShortcutRegistry(actions()), false);
 		const keys = (label: string) => rows.find((row) => row.label === label)?.keys;

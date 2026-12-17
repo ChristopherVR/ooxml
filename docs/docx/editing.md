@@ -15,6 +15,9 @@ text run keeps its own relative size, and an empty selection changes only the ne
 On Windows, press **Ctrl+Shift+Space** in the editor to insert a nonbreaking space
 and keep the surrounding words together on one line.
 Press **Ctrl+Shift+Enter** on Windows or **Command+Shift+Return** on Mac to insert a column break.
+Press **Ctrl+Shift+K** on Windows or **Command+Shift+K** on Mac to apply small capitals without
+changing the text. If your browser captures the shortcut (for example, Edge on Windows duplicates
+the current tab), use the **Small caps** option in the Font dialog.
 
 ## Find and replace
 

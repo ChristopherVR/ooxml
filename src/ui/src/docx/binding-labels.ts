@@ -30,6 +30,7 @@ export const EDITOR_BINDING_LABELS: Record<string, LocalizationKey> = {
 	'Mod-b': 'Bold',
 	'Mod-i': 'Italic',
 	'Mod-u': 'Underline',
+	'Mod-Shift-k': 'Small caps',
 	'Mod-l': 'Align left',
 	'Mod-e': 'Align center',
 	'Mod-r': 'Align right',

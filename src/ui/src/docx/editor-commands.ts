@@ -19,7 +19,7 @@ import {
 	updateParagraphs,
 } from './ribbon-commands';
 import { applyHighlight, toggleVerticalAlign } from './inline-commands';
-import { toggleCharacterBorder } from './font-format';
+import { applyFontFormat, toggleCharacterBorder } from './font-format';
 import { executeTableCommand } from './table-commands';
 import { cellTab } from './table-navigation';
 import { insertHardBreak } from './hard-break-command';
@@ -87,6 +87,8 @@ export const editorBindings: Record<string, Command> = {
 	'Mod-b': marks.bold,
 	'Mod-i': marks.italic,
 	'Mod-u': marks.underline,
+	'Mod-Shift-k': (_state, _dispatch, view) =>
+		runIfEditable(view, (v) => applyFontFormat(v, { smallCaps: true })),
 	'Shift-Enter': insertHardBreak,
 	Enter: chainCommands(
 		exitListOnEmptyEnter,

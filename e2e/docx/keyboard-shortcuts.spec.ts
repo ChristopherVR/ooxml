@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import { expect, test, type Page } from '@playwright/test';
 import { newDocument, openSample, reveal, setReadOnly, dialogByHeading } from './helpers';
 
@@ -146,6 +147,30 @@ for (const { platform, modifier, label } of [
 		await expect(surface(page)).toBeFocused();
 		await page.keyboard.press(`${modifier}+Shift+Enter`);
 		await expect(editor(page).locator('[data-docx-break="column"]')).toHaveCount(1);
+	});
+}
+
+for (const { platform, modifier } of [
+	{ platform: 'Win32', modifier: 'Control' },
+	{ platform: 'MacIntel', modifier: 'Meta' },
+]) {
+	test(`small caps shortcut preserves source text on ${platform}`, async ({ page }) => {
+		await page.addInitScript((platform) => {
+			Object.defineProperty(navigator, 'platform', { get: () => platform });
+			Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
+		}, platform);
+		await startTyping(page);
+		await page.keyboard.press('Shift+Home');
+
+		await page.keyboard.press(`${modifier}+Shift+KeyK`);
+
+		const bytes = await editor(page).evaluate(async (element) =>
+			Array.from(await (element as HTMLElement & { saveBytes(): Promise<Uint8Array> }).saveBytes()),
+		);
+		const zip = await JSZip.loadAsync(Uint8Array.from(bytes));
+		const document = await zip.file('word/document.xml')!.async('string');
+		expect(document).toMatch(/<w:smallCaps(?: w:val="1")?\s*\/>/u);
+		expect(document).toContain('>Shortcut text</w:t>');
 	});
 }
 
