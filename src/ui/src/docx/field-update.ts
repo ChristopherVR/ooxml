@@ -419,6 +419,7 @@ function refreshPass(
 		current && !captionsOnly
 			? computedFields(current, {
 					errors: true,
+					explicitUpdate: true,
 					...(scope.pages && { pages: scope.pages }),
 					...(scope.now && { now: scope.now }),
 					...(scope.numberPicture && { numberPicture: scope.numberPicture }),

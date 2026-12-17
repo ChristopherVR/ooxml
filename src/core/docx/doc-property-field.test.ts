@@ -15,8 +15,8 @@ const bytes = await readFile(
 );
 
 /** Each field of the body: its instruction, Word's cached result and the computed one. */
-function fieldsOf(model: DocumentModel, errors = true) {
-	const fields = computedFields(model, { errors });
+function fieldsOf(model: DocumentModel, errors = true, explicitUpdate = false) {
+	const fields = computedFields(model, { errors, explicitUpdate });
 	return model.blocks.flatMap((block) =>
 		block.type === 'paragraph'
 			? fieldResultSpans(block.runs).map((span) => ({
@@ -44,6 +44,17 @@ describe('DOCPROPERTY', () => {
 					formatWordDate(new Date('2026-03-03T14:00:00Z'), datePicture(field.instr)!),
 				);
 			else expect(field.computed, field.instr).toBe(field.word);
+	});
+
+	it('updates the native fixture’s custom date but not document statistics', async () => {
+		const { model } = await loadDocx(bytes);
+		const before = fieldsOf(model).find((field) => field.instr === 'DOCPROPERTY Due');
+		expect(before).toMatchObject({ word: '2026-03-04', computed: undefined });
+		const after = fieldsOf(model, true, true);
+		expect(after.find((field) => field.instr === 'DOCPROPERTY Due')?.computed).toBe(
+			formatWordDate(new Date('2026-03-03T14:00:00Z'), 'yyyy-MM-dd'),
+		);
+		expect(after.find((field) => field.instr === 'DOCPROPERTY Pages')?.computed).toBeUndefined();
 	});
 
 	it('keeps the result of a field naming no property outside Update Fields', async () => {

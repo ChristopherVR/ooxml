@@ -18,7 +18,7 @@ export const NO_PROPERTY_NAME = 'Error! No property name supplied.';
 /** The text value, number or date a property gives, or `stale` when it cannot be computed. */
 type PropertyValue =
 	| { kind: 'text'; text: string }
-	| { kind: 'date'; date: Date }
+	| { kind: 'date'; date: Date; customDate?: true }
 	| { kind: 'stale' }
 	| undefined;
 
@@ -28,10 +28,12 @@ const text = (value: string | number | undefined): PropertyValue => ({
 });
 
 /** A W3CDTF date; a property that holds no readable date cannot be drawn. */
-function date(value: string | undefined): PropertyValue {
+function date(value: string | undefined, customDate?: true): PropertyValue {
 	if (value === undefined) return text(undefined);
 	const parsed = new Date(value);
-	return Number.isNaN(parsed.getTime()) ? { kind: 'stale' } : { kind: 'date', date: parsed };
+	return Number.isNaN(parsed.getTime())
+		? { kind: 'stale' }
+		: { kind: 'date', date: parsed, ...(customDate && { customDate }) };
 }
 
 /**
@@ -100,7 +102,7 @@ function custom(property: CustomProperty): PropertyValue {
 		case 'bool':
 			return text(property.value ? 'Y' : 'N');
 		case 'filetime':
-			return date(property.value);
+			return date(property.value, true);
 		default:
 			return { kind: 'stale' };
 	}
@@ -178,7 +180,7 @@ function rawDocInfoProperty(key: string, core: CoreProperties): string | undefin
 /**
  * A DOCPROPERTY result, with its `\*` formats and, for a date, its `\@` picture. Undefined when
  * the field keeps its saved result: another field, an unevaluated switch, a statistic or a date
- * without a picture (Word draws those in the system's regional format). A date's month and day
+ * without a picture (except for custom dates during an explicit update). A date's month and day
  * names follow `locale`, the result run's language. A `\#` number picture formats a numeric
  * value with `numberPicture`; without that formatter, or for a value that is not a number, the
  * field keeps its result.
@@ -188,6 +190,7 @@ export function docPropertyResult(
 	properties: DocumentPropertySet,
 	locale?: string,
 	numberPicture?: NumberPictureFormat,
+	explicitUpdate = false,
 ): string | undefined {
 	const field = parseFieldInstruction(instr, {}, { numberPictures: true });
 	if (field?.name !== 'DOCPROPERTY') return undefined;
@@ -208,7 +211,15 @@ export function docPropertyResult(
 		if (number === undefined || !numberPicture) return undefined;
 		return applyFieldFormat(numberPicture(number, picture), field.format);
 	}
-	if (value.kind === 'date') return fieldDateResult(value.date, field.format, locale);
+	if (value.kind === 'date') {
+		// Word updates a custom date without a picture to a date only, in local time.
+		// Do not replace the cached result just by opening or rendering the document.
+		const format =
+			value.customDate && explicitUpdate && field.format.datePicture === undefined
+				? { ...field.format, datePicture: 'yyyy-MM-dd' }
+				: field.format;
+		return fieldDateResult(value.date, format, locale);
+	}
 	return applyFieldFormat(value.text, field.format);
 }
 

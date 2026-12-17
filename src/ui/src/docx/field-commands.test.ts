@@ -150,11 +150,37 @@ describe('Update Field (F9) on a selection', () => {
 		]);
 		const saved = await loadDocx(await saveDocx(docToModel(view.state.doc, model)));
 		const first = saved.model.blocks[0];
-		expect(first?.type === 'paragraph' && first.runs.filter((run) => run.field).map(({ text, bold }) => [text, !!bold])).toEqual(
-			fields.map(({ text, bold }) => [text, !!bold]),
-		);
+		expect(
+			first?.type === 'paragraph' &&
+				first.runs.filter((run) => run.field).map(({ text, bold }) => [text, !!bold]),
+		).toEqual(fields.map(({ text, bold }) => [text, !!bold]));
 		expect(undo(view.state, view.dispatch)).toBe(true);
 		expect(view.state.doc.firstChild!.textContent).toContain('stale named lookup');
+		view.destroy();
+	});
+
+	it('refreshes a custom date property only when Update Field runs and keeps locked results', async () => {
+		const model = documentWith(
+			...complex('DOCPROPERTY TestDate', 'stale date'),
+			{ text: ' / ' },
+			...complex('DOCPROPERTY TestDate', 'locked date', true),
+		);
+		model.packageProperties = {
+			core: {},
+			app: {},
+			custom: [
+				{ name: 'TestDate', type: 'filetime', value: new Date(2026, 8, 7, 23, 55).toISOString() },
+			],
+		};
+		const view = mount(model);
+		expect(view.state.doc.firstChild!.textContent).toBe('stale date / locked date');
+		expect(updateFields(view, () => undefined, model)).toBe(true);
+		expect(view.state.doc.firstChild!.textContent).toBe('2026-09-07 / locked date');
+		const reopened = await loadDocx(await saveDocx(docToModel(view.state.doc, model)));
+		const first = reopened.model.blocks[0];
+		expect(
+			first?.type === 'paragraph' && first.runs.filter((run) => run.field).map((run) => run.text),
+		).toEqual(['2026-09-07', 'locked date']);
 		view.destroy();
 	});
 

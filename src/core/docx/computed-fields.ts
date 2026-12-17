@@ -162,6 +162,8 @@ export function computedFields(
 	model: DocumentModel,
 	options: {
 		errors?: boolean;
+		/** Refresh saved values that Word replaces only when the user updates the field. */
+		explicitUpdate?: boolean;
 		bookmarkBlocks?: readonly Block[];
 		/**
 		 * Page reference results: a bookmark's page label by its lower-case name, and a `\p`
@@ -266,6 +268,7 @@ export function computedFields(
 					(properties ??= fieldProperties(model)),
 					resultLanguage(model, paragraph, field.from),
 					options.numberPicture,
+					options.explicitUpdate,
 				);
 				const error = text === UNKNOWN_PROPERTY || text === NO_PROPERTY_NAME;
 				return text === undefined || (error && !options.errors) ? undefined : { text };

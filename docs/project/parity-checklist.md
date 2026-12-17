@@ -2616,9 +2616,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Fields LISTNUM, AUTONUM, AUTONUMLGL, AUTONUMOUT, DOCPROPERTY and SYMBOL are computed in
       layout, by Update Fields and on save, matching Word 16's output
       (`docx/__fixtures__/computed-fields`).
-- [ ] **P2** Computed-field leftovers: DOCPROPERTY dates without `\@` and statistics keep their
-      saved result (a numeric DOCPROPERTY's `\#` picture is drawn when an update formats number
-      pictures, `docx/doc-property-number-picture.test.ts`); AUTONUM and LISTNUM count the main document only; LISTNUM resolves
+- [ ] **P2** Computed-field leftovers: built-in DOCPROPERTY dates without `\@` and statistics keep
+      their saved result. Updating a custom date without a picture writes the local date as
+      `yyyy-MM-dd`; it keeps the saved result until Update Field (Word 16,
+      `docx/doc-property-field.test.ts`). A numeric DOCPROPERTY's `\#` picture is drawn when an update formats number
+      pictures (`docx/doc-property-number-picture.test.ts`); AUTONUM and LISTNUM count the main document only; LISTNUM resolves
       only NumberDefault, OutlineDefault and LegalDefault by name; DOCPROPERTY shows the current value
       where Word keeps the stale result until F9.
 - [x] **P2** English Word formula fields support the `\* DollarText` field switch.
