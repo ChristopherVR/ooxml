@@ -65,6 +65,27 @@ const config: PptxAiConfig = {
 	connection: { kind: 'transport', transport: {} as never },
 };
 
+/**
+ * Flush until `condition` holds. The panel's session bootstrap imports the `ai` SDK and
+ * `@ai-sdk/svelte` on first use, which takes as long as the machine is busy, so each round first
+ * waits for the imports in flight; the rounds left are the bootstrap's own event-loop turns, whose
+ * number does not depend on the load of the machine. Polling under a fixed one-second timeout
+ * failed whenever the suite ran beside other work.
+ */
+async function until(what: string, condition: () => boolean): Promise<void> {
+	for (let round = 0; round < 100; round += 1) {
+		flushSync();
+		if (condition()) {
+			return;
+		}
+		await vi.dynamicImportSettled();
+		await new Promise((resolve) => {
+			setTimeout(resolve, 0);
+		});
+	}
+	throw new Error(`gave up waiting for ${what}`);
+}
+
 function mountPanel(bridge: PptxAiBridge, onclose = vi.fn()): HTMLElement {
 	const target = document.createElement('div');
 	const instance = mount(AiChatPanel, {
@@ -100,10 +121,11 @@ describe('aiChatPanel', () => {
 			]);
 		};
 		const target = mountPanel(fakeBridge(() => load));
-		await vi.waitFor(() => {
-			flushSync();
-			expect(target.querySelectorAll('.pptx-svelte-ai-proposals')).toHaveLength(1);
-		});
+		await until(
+			'the staged change',
+			() => target.querySelectorAll('.pptx-svelte-ai-proposals').length > 0,
+		);
+		expect(target.querySelectorAll('.pptx-svelte-ai-proposals')).toHaveLength(1);
 		expect(target.querySelector('[data-testid="pptx-ai-proposals-discarded"]')).toBeNull();
 
 		load += 1;

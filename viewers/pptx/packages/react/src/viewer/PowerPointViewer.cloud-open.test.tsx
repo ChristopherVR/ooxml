@@ -67,6 +67,25 @@ async function settle(): Promise<void> {
 }
 
 /**
+ * Settle until `condition` holds. A deck load imports its readers and renderers on first use, which
+ * takes as long as the machine is busy, so each round first waits for the imports in flight: the
+ * rounds left are the load's own event-loop turns, whose number does not depend on the load of the
+ * machine. A fixed number of 20 ms rounds failed whenever the full suite ran beside other work.
+ */
+async function until(what: string, condition: () => boolean): Promise<void> {
+	for (let round = 0; round < 200; round += 1) {
+		if (condition()) {
+			return;
+		}
+		await act(async () => {
+			await vi.dynamicImportSettled();
+		});
+		await settle();
+	}
+	throw new Error(`gave up waiting for ${what}`);
+}
+
+/**
  * The live handle: `useImperativeHandle` publishes a new handle per render, so it is re-read on
  * every call instead of kept.
  */
@@ -95,13 +114,8 @@ async function mount(storage: DocumentStorage): Promise<LiveHandle> {
 			/>,
 		);
 	});
-	for (let attempt = 0; attempt < 80; attempt += 1) {
-		if ((ref.current?.getSlideCount() ?? 0) > 0) {
-			return () => ref.current!;
-		}
-		await settle();
-	}
-	throw new Error('the viewer never finished loading its deck');
+	await until('the viewer to load its deck', () => (ref.current?.getSlideCount() ?? 0) > 0);
+	return () => ref.current!;
 }
 
 /** The title bar's Save command (the quick-access toolbar lives in a shadow root). */
@@ -122,8 +136,9 @@ function click(element: Element | null | undefined): void {
 	act(() => (element as HTMLElement).click());
 }
 
-/** File tab, Open; then the place reports `file` as opened. */
-async function openFromCloud(file: CloudOpenedFile): Promise<void> {
+/** File tab, Open; then the place reports `file` as opened, and its slides load. */
+async function openFromCloud(viewer: LiveHandle, file: CloudOpenedFile): Promise<void> {
+	const slides = file.slides;
 	click([...ribbonTabButtons(container)].find((tab) => tab.textContent === 'File'));
 	click(
 		[...container.querySelectorAll('[data-pptx-backstage-nav-item]')].find(
@@ -137,16 +152,19 @@ async function openFromCloud(file: CloudOpenedFile): Promise<void> {
 				new CustomEvent('office-cloud-file-open', { detail: { providerId: 'onedrive', file } }),
 			);
 	});
-	for (let attempt = 0; attempt < 20; attempt += 1) {
-		await settle();
-	}
+	await until(`the cloud file's ${slides} slides`, () => viewer().getSlideCount() === slides);
+	// Effects that follow the load (the file's read-only mode) flush with the next round.
+	await settle();
 }
+
+/** A cloud file, with the slide count the viewer shows once it has loaded. */
+type TestCloudFile = CloudOpenedFile & { slides: number };
 
 async function cloudFile(
 	storage: DocumentStorage,
 	canEdit: boolean,
 	slides: number,
-): Promise<CloudOpenedFile> {
+): Promise<TestCloudFile> {
 	const { handler, data } = await PptxHandler.create({ initialSlideCount: slides });
 	// One element to try to change, move and delete.
 	data.slides[0]!.elements = [
@@ -162,6 +180,7 @@ async function cloudFile(
 		bytes,
 		canEdit,
 		storage,
+		slides,
 	};
 }
 
@@ -171,7 +190,7 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		const cloudSave = vi.fn(async () => undefined);
 		const viewer = await mount({ save: hostSave });
 		expect(viewer().getSlideCount()).toBe(2);
-		await openFromCloud(await cloudFile({ save: cloudSave }, true, 4));
+		await openFromCloud(viewer, await cloudFile({ save: cloudSave }, true, 4));
 		expect(viewer().getSlideCount()).toBe(4);
 		await act(async () => {
 			viewer().addSlide(0);
@@ -181,9 +200,7 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		await act(async () => {
 			saveButton().click();
 		});
-		for (let attempt = 0; attempt < 20; attempt += 1) {
-			await settle();
-		}
+		await until('the save to finish', () => cloudSave.mock.calls.length > 0 && !viewer().isDirty());
 		expect(cloudSave).toHaveBeenCalledOnce();
 		expect(hostSave).not.toHaveBeenCalled();
 		expect(viewer().isDirty()).toBe(false);
@@ -193,7 +210,7 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const cloudSave = vi.fn(() => Promise.reject(new Error('offline')));
 		const viewer = await mount({ save: vi.fn(async () => undefined) });
-		await openFromCloud(await cloudFile({ save: cloudSave }, true, 3));
+		await openFromCloud(viewer, await cloudFile({ save: cloudSave }, true, 3));
 		await act(async () => {
 			viewer().addSlide(0);
 			await Promise.resolve();
@@ -201,9 +218,10 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		await act(async () => {
 			saveButton().click();
 		});
-		for (let attempt = 0; attempt < 20; attempt += 1) {
-			await settle();
-		}
+		await until('the save to be attempted', () => cloudSave.mock.calls.length > 0);
+		// Let the rejection reach the viewer before checking it left the deck unsaved.
+		await settle();
+		await settle();
 		expect(cloudSave).toHaveBeenCalledOnce();
 		expect(viewer().isDirty()).toBe(true);
 	});
@@ -234,7 +252,7 @@ describe('PowerPointViewer opening from a cloud place', () => {
 
 	it('opens a file the service leaves read-only: no edit through the handle or the ribbon', async () => {
 		const viewer = await mount({ save: vi.fn(async () => undefined) });
-		await openFromCloud(await cloudFile({ save: vi.fn() }, false, 3));
+		await openFromCloud(viewer, await cloudFile({ save: vi.fn() }, false, 3));
 		expect(viewer().getSlideCount()).toBe(3);
 		expect(viewer().getMode()).toBe('preview');
 		const before = viewer().getElements(0);
@@ -256,11 +274,11 @@ describe('PowerPointViewer opening from a cloud place', () => {
 
 	it('edits again when a later cloud file is editable, and when the device deck is opened', async () => {
 		const viewer = await mount({ save: vi.fn(async () => undefined) });
-		await openFromCloud(await cloudFile({ save: vi.fn() }, false, 3));
+		await openFromCloud(viewer, await cloudFile({ save: vi.fn() }, false, 3));
 		await tryHandleEdits(viewer);
 		expect(viewer().getSlideCount()).toBe(3);
 
-		await openFromCloud(await cloudFile({ save: vi.fn() }, true, 4));
+		await openFromCloud(viewer, await cloudFile({ save: vi.fn() }, true, 4));
 		expect(viewer().getSlideCount()).toBe(4);
 		expect(newSlideButton().disabled).toBe(false);
 		click(newSlideButton());

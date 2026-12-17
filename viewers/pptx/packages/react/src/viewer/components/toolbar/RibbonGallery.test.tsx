@@ -92,6 +92,18 @@ function GalleryHarness({ placement }: { placement: RibbonGalleryPlacement }) {
 	);
 }
 
+/**
+ * Wait for the contextual ribbon's controls. `pptx-ui-contextual-ribbon` imports them when it
+ * connects, which takes as long as the machine is busy; once that import has settled they render
+ * synchronously. Polling for them under a fixed timeout failed whenever the suite ran beside other
+ * work.
+ */
+async function contextualControlsLoaded(): Promise<void> {
+	await act(async () => {
+		await vi.dynamicImportSettled();
+	});
+}
+
 function click(el: Element | null): void {
 	if (!el) {
 		throw new Error('nothing to click');
@@ -259,15 +271,13 @@ describe('contextual ribbon tabs', () => {
 		});
 		act(() => root.render(<Toolbar {...props} />));
 		click(ribbonTab(container, '[data-ribbon-contextual-tab="chartDesign"]') ?? null);
+		await contextualControlsLoaded();
 
-		const title = await vi.waitFor(() => {
-			const item = container
-				.querySelector('office-ui-menu-item[command="title"]')
-				?.shadowRoot?.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
-			expect(item?.getAttribute('aria-checked')).toBe('false');
-			return item!;
-		});
-		click(title);
+		const title = container
+			.querySelector('office-ui-menu-item[command="title"]')
+			?.shadowRoot?.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
+		expect(title?.getAttribute('aria-checked')).toBe('false');
+		click(title ?? null);
 		expect(patch).toHaveBeenCalledWith('c', {
 			chartData: expect.objectContaining({ style: expect.objectContaining({ hasTitle: true }) }),
 		});
@@ -297,13 +307,11 @@ describe('contextual ribbon tabs', () => {
 		});
 		act(() => root.render(<Toolbar {...props} />));
 		click(ribbonTab(container, '[data-ribbon-contextual-tab="shapeFormat"]') ?? null);
-		const width = await vi.waitFor(() => {
-			const field = container.querySelector<HTMLInputElement>(
-				'[data-ribbon-control="shapeFormat.size.width"] input',
-			);
-			expect(field?.disabled).toBe(false);
-			return field!;
-		});
+		await contextualControlsLoaded();
+		const width = container.querySelector<HTMLInputElement>(
+			'[data-ribbon-control="shapeFormat.size.width"] input',
+		)!;
+		expect(width.disabled).toBe(false);
 		expect(width.value).toBe('');
 		width.value = '205';
 		width.dispatchEvent(new Event('change'));
