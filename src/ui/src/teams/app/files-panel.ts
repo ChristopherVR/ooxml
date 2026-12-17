@@ -184,12 +184,24 @@ export class TeamsFilesPanel extends TeamsLitElement {
 			</button>
 		</th>`;
 	}
-	protected override render() {
-		const files = sortFiles(
-			filterFiles(this.files, this.query),
-			this.sortField,
-			this.sortDirection,
+	private get displayedFiles() {
+		return sortFiles(filterFiles(this.files, this.query), this.sortField, this.sortDirection);
+	}
+
+	/** After a preview, restore the original row or the search control if the file disappeared. */
+	async focusFile(messageId: string, name: string, url: string | undefined): Promise<void> {
+		await this.updateComplete;
+		if (!this.isConnected) return;
+		const index = this.displayedFiles.findIndex(
+			(file) => file.messageId === messageId && file.name === name && file.url === url,
 		);
+		const button = this.renderRoot.querySelectorAll<HTMLButtonElement>('.file-open')[index];
+		if (button && !button.disabled) button.focus();
+		else this.renderRoot.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+	}
+
+	protected override render() {
+		const files = this.displayedFiles;
 		const noMatch = files.length === 0 && this.query.trim() ? this.t('files.noMatch') : undefined;
 		const disabled = this.busy || !this.canUpload || !this.channelId;
 		return html`<div class="toolbar" role="toolbar" aria-label=${this.t('files.actions')}>

@@ -51,3 +51,27 @@ test('keeps keyboard focus in Shared file actions during and after a pending tra
 	await page.keyboard.press('Tab');
 	await expect(link).toBeFocused();
 });
+
+test('returns focus to the Shared file after closing its preview', async ({ page }) => {
+	await page.route('**/content/*.txt', (route) => route.fulfill({ body: 'Review notes' }));
+	await page.goto('/?local=1&name=Ada&room=shared-preview-focus-' + Date.now());
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	await page.locator('teams-app').evaluate((element) => {
+		const app = element as TeamsApp;
+		const client = app.client!;
+		client.workspace.chat.post(client.getState().selectedChannelId, {
+			text: 'Review notes',
+			attachments: [
+				{ name: 'Other.txt', kind: 'other', url: location.origin + '/content/Other.txt' },
+				{ name: 'Budget.txt', kind: 'other', url: location.origin + '/content/Budget.txt' },
+			],
+		});
+	});
+	await page.getByRole('tab', { name: 'Shared', exact: true }).click();
+	const opener = page.getByRole('button', { name: 'Open Budget.txt', exact: true });
+	await opener.press('Enter');
+	await expect(page.getByRole('heading', { name: 'Budget.txt', exact: true })).toBeFocused();
+	await page.getByRole('button', { name: 'Close preview', exact: true }).press('Enter');
+	await expect(opener).toBeFocused();
+	await expect(page.getByRole('button', { name: 'Open Other.txt', exact: true })).not.toBeFocused();
+});

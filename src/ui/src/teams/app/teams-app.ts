@@ -42,7 +42,7 @@ import { TeamsController } from './controller';
 import { confirmTeams, promptTeamsName, type TeamsDialogContext } from './dialogs';
 import { defineTeamsContentPreview, type FileEmbeds, type SaveFileCopy } from './content-preview';
 import { defineTeamsChannelTab } from './channel-tab';
-import { defineTeamsFilesPanel } from './files-panel';
+import { defineTeamsFilesPanel, type TeamsFilesPanel } from './files-panel';
 import { defineTeamsSettings, type TeamsTheme } from './teams-settings';
 import {
 	loadConfig,
@@ -532,6 +532,19 @@ export class TeamsApp extends TeamsLitElement {
 		this.openRequest++;
 		this.preview = null;
 		return true;
+	}
+
+	private async closeMainPreview(): Promise<void> {
+		const attachment = this.preview?.attachment;
+		if (!this.closePreview(() => void this.closeMainPreview())) return;
+		if (!attachment || !('messageId' in attachment) || typeof attachment.messageId !== 'string')
+			return;
+		const request = this.openRequest;
+		await this.updateComplete;
+		if (!this.isConnected || request !== this.openRequest) return;
+		await this.shadowRoot
+			?.querySelector<TeamsFilesPanel>('teams-files-panel')
+			?.focusFile(attachment.messageId, attachment.name, attachment.url);
 	}
 
 	override disconnectedCallback(): void {
@@ -1141,7 +1154,7 @@ export class TeamsApp extends TeamsLitElement {
 				.focusHeadingOnOpen=${true}
 				.embeds=${this.embeds}
 				.saveCopy=${this.saveCopyFor(this.preview, s)}
-				@teams-preview-close=${() => void this.closePreview(() => void this.closePreview())}
+				@teams-preview-close=${() => void this.closeMainPreview()}
 			></teams-content-preview>`;
 		if (this.rail === 'files') return this.allFiles(s);
 		if (this.rail === 'followed' && this.teams.client)
