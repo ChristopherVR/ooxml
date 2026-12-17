@@ -881,8 +881,13 @@ function paintTable(
 						height,
 						borderGridHeight,
 					);
-				if (lastRow)
-					drawTableBorder(page, bottom, x, rowY + height - borderWidth(bottom), width, true);
+				// A row reserves a double rule's nominal width below its text but draws the bands
+				// from where they started before (2228), so the rule starts that room up.
+				const bottomRoom =
+					geometry.borderInsetsReserved && bottom?.reservePx !== undefined
+						? bottom.reservePx
+						: borderWidth(bottom);
+				if (lastRow) drawTableBorder(page, bottom, x, rowY + height - bottomRoom, width, true);
 			}
 			const offset = cellVerticalOffset(geometry, row.heightPx);
 			const reserved = geometry.borderInsetsReserved;

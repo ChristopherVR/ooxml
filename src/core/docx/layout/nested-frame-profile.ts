@@ -1,3 +1,4 @@
+import { reservedBorderPx } from './border-reserve';
 import type { LayoutBorder, LayoutTable } from './input';
 export interface NestedFrameProfile {
 	leftPx: number;
@@ -174,7 +175,7 @@ export function nestedFrameProfile(
 		rightPx: right?.widthPx ?? 0,
 		bottomPx: Math.max(
 			0,
-			...table.rows.at(-1)!.cells.map((cell) => cell.borders?.bottom?.widthPx ?? 0),
+			...table.rows.at(-1)!.cells.map((cell) => reservedBorderPx(cell.borders?.bottom)),
 		),
 	};
 }

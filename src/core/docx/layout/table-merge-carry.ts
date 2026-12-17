@@ -1,3 +1,4 @@
+import { reservedBorderPx } from './border-reserve';
 import { cellContentBottom } from './table-content';
 import type { LayoutCellGeometry, LayoutParagraphBox, LayoutTableRowBox } from './result';
 import type { RowLayout } from './table-layout';
@@ -59,7 +60,7 @@ export function cutMergedText(
 				const edge = last.geometry?.find((item) => sameColumn(item, geometry.xPx));
 				if (edge?.mergeEdges?.bottom)
 					edge.borders = { ...edge.borders, bottom: edge.mergeEdges.bottom };
-				closingBorderPx = edge?.borders?.bottom?.widthPx ?? 0;
+				closingBorderPx = reservedBorderPx(edge?.borders?.bottom);
 			}
 			if (!boxes?.length) return;
 			const available = last.yPx + last.heightPx - row.yPx - closingBorderPx;

@@ -45,6 +45,7 @@ import { isEmptyParagraph } from '../paragraph-content';
 import { fontOf } from './paragraph-tokens';
 import { sameList } from './keep-rules';
 import { NO_TWIPS, ptToPx } from './units';
+import { reservedBorderPx } from './border-reserve';
 import type { TableLook, TableStyleConditionalFormatting } from '../table-model';
 import type {
 	LayoutBorder,
@@ -186,21 +187,23 @@ export function border(
 	// Word reserves the authored width of a dotted or dashed stroke too (sz 4: 0.5 pt per row).
 	const thinStroke = preserveSingleWidth && style !== 'double';
 	// `sz` is in eighths of a point; a compound border takes the sum of its bands and gaps.
-	// Word draws a double rule's bands floored to 0.12 pt steps, but a row lays its top or bottom
-	// double out on the nominal three widths, 3 x sz / 8 pt (R-filet-double: rows 20 pt high stand
-	// 20.75, 21.5, 22.25, 23, 24.5, 26.75 and 29 pt apart for sz 2 to 24; 2228). Its vertical
-	// position and drawing stay on the bands.
-	const widthPx =
-		rowEdge && compound && style === 'double'
-			? (((side.sizeEighthPoints ?? 4) * 3) / 8) * (96 / 72)
-			: compound
-				? compound.reduce((sum, width) => sum + width, 0)
-				: Math.max(
+	const widthPx = compound
+		? compound.reduce((sum, width) => sum + width, 0)
+		: Math.max(
 				style === 'double' ? 3 : thinStroke ? 0 : 1,
 				(((side.sizeEighthPoints ?? 4) / 8) * 96) / 72,
 			);
+	// Word draws a double rule's bands floored to 0.12 pt steps, but a row lays its top or bottom
+	// double out on the nominal three widths, 3 x sz / 8 pt (R-filet-double: rows 20 pt high stand
+	// 20.75, 21.5, 22.25, 23, 24.5, 26.75 and 29 pt apart for sz 2 to 24; 2228). The drawing and
+	// the weight a shared edge is decided by stay on the bands.
+	const reservePx =
+		rowEdge && compound && style === 'double'
+			? (((side.sizeEighthPoints ?? 4) * 3) / 8) * (96 / 72)
+			: undefined;
 	const result: LayoutBorder = {
 		widthPx,
+		...(reservePx !== undefined && Math.abs(reservePx - widthPx) > 1e-9 ? { reservePx } : {}),
 		style,
 		color: themed ?? hex ?? '#000000',
 		...(side.shadow ? { shadow: true } : {}),
@@ -472,7 +475,7 @@ export function adaptTable(
 				if (visuals.borders) {
 					const declaredTop = border(visuals.borders.top, model.theme, true, true);
 					if (defaultMergeMark)
-						mergedRowTopBorderPx = Math.max(mergedRowTopBorderPx, declaredTop?.widthPx ?? 0);
+						mergedRowTopBorderPx = Math.max(mergedRowTopBorderPx, reservedBorderPx(declaredTop));
 					const top = cell.verticalMerge === 'continue' ? undefined : declaredTop;
 					const right = border(visuals.borders.right, model.theme, true);
 					const bottom =

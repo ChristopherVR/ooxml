@@ -1,3 +1,4 @@
+import { reservedBorderPx } from './border-reserve';
 import type { LayoutTableCell, LayoutTableRow } from './input';
 import type { TextMeasurer } from './measure';
 import type { LayoutTableRowBox } from './result';
@@ -56,7 +57,7 @@ export function layOutRotatedCellText(
 			const lastIndex = Math.min(rowIndex + (cell.rowSpan ?? 1) - 1, rows.length - 1);
 			const last = rows[lastIndex] ?? row;
 			const height = last.yPx + last.heightPx - row.yPx;
-			const top = (cell.padding?.top ?? 0) + (geometry.borders?.top?.widthPx ?? 0);
+			const top = (cell.padding?.top ?? 0) + reservedBorderPx(geometry.borders?.top);
 			const bottom = cell.padding?.bottom ?? 0;
 			const left = geometry.borders?.left?.widthPx ?? 0;
 			const right = geometry.borders?.right?.widthPx ?? 0;
