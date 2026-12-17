@@ -981,7 +981,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `#VALUE!` for a multi-area (union) reference, and the same rate for large and whole-column
       references (`functions/xirr.ts`). Evidence: 194 of 228 cases recorded by
       `record-xlsx-xirr.ps1` (`__fixtures__/excel-xirr.json`, `xirr-excel.test.ts`).
-- [ ] **P2** XIRR's solver still ends differently from Excel's for 34 recorded cases, listed in
+- [ ] **P2** XIRR's solver still ends differently from Excel's for 27 recorded cases, listed in
       `xirr-excel.test.ts`: a guess on the other side of zero from the rate (Excel returns
       `#NUM!`), a schedule with two rates (Excel finds neither), and some guesses far from the
       rate (each side fails where the other converges). Excel's results look like a bracket grown

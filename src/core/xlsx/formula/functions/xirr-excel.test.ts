@@ -25,9 +25,8 @@ const OPEN: [string, (number | null)[]][] = [
 		'{-100,230,-132},{40000,40365,40730}',
 		[null, -0.99, -0.9, -0.5, 0, 0.05, 0.15, 0.25, 0.5, 1, 2, 5, 10],
 	],
-	[`{-1000,100,100,100,100,1100},${YEARLY}`, [-0.99, -0.9, -0.5, 5, 10]],
+	[`{-1000,100,100,100,100,1100},${YEARLY}`, [-0.99, -0.9, -0.5]],
 	[`{-100,10,10,10,10,10},${YEARLY}`, [1, 2, 100, 1000]],
-	['{-100,101},{40000,76500}', [0.05, 2, 10, 100, 1000]],
 	['{100,-50,-60},{40000,40365,40730}', [-0.99, -0.9, -0.5]],
 ];
 const open = new Set(
@@ -51,4 +50,14 @@ it('returns what Excel 16 returns for every recorded XIRR case outside the open 
 	const differing = recorded.cases.filter((c, i) => !matches(get(workbook, `Z${i + 1}`), c));
 	expect(differing.map((c) => c.formula).sort()).toEqual([...open].sort());
 	expect(recorded.cases.length).toBe(228);
+});
+
+it('finds the financial root for a small return over a long holding period', () => {
+	const workbook = book({ A1: '=XIRR({-100,101},{40000,76500},0.05)' });
+	engine(workbook).recalculateAll();
+	const rate = get(workbook, 'A1');
+	expect(rate).toBeTypeOf('number');
+	if (typeof rate !== 'number') throw new Error('Expected a numeric rate');
+	const discounted = 101 / (1 + rate) ** 100;
+	expect(Math.abs(discounted - 100) / (discounted + 100)).toBeLessThan(1e-10);
 });

@@ -137,6 +137,17 @@ export function xirrRate(
 	if (first === last || !scale || !values.some((v) => v < 0) || !values.some((v) => v > 0))
 		fail(ERR.NUM);
 	if (leading) return leadingZeroRate(times, leading.origin, guess);
+	// Accelerate convergence for a unique positive root and a non-negative guess.
+	// If the first cash flow is opposite to all later flows and dominates at high rates,
+	// then the sign at zero tells us which side the root is on.
+	const initialSign = Math.sign(values[0]!);
+	const bisectRegularly =
+		guess >= 0 &&
+		times[0] === first &&
+		values.every(
+			(value, index) => index === 0 || (times[index]! > first && Math.sign(value) !== initialSign),
+		) &&
+		Math.sign(values.reduce((total, value) => total + value / scale, 0)) === -initialSign;
 	const span = (last - first) / 365;
 	const minimum = Math.log(Number.EPSILON / 2);
 	const maximum = Math.log(Number.MAX_VALUE);
@@ -174,7 +185,10 @@ export function xirrRate(
 		}
 		let next = x - delta;
 		if (low && high) {
-			if (!(next > low.x && next < high.x)) next = (low.x + high.x) / 2;
+			// Newton can stay near a bracket edge for many steps on long schedules.
+			// Alternating with bisection guarantees the bracket keeps shrinking.
+			if ((bisectRegularly && attempt % 2 === 0) || !(next > low.x && next < high.x))
+				next = (low.x + high.x) / 2;
 		} else if (
 			!(next >= minimum && next <= maximum) ||
 			next === x ||
