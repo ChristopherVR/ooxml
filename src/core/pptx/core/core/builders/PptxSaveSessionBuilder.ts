@@ -36,6 +36,8 @@ export class PptxSaveState {
 	private readonly usedSlideNumbers = new Set<number>();
 
 	private readonly usedMediaPaths = new Set<string>();
+	// Part names are case-insensitive, so ppt/Media/image1.png also takes ppt/media/image1.png.
+	private readonly usedMediaPartNames = new Set<string>();
 	/** New pictures' media parts in this save, by content (see `mediaPathForContent`). */
 	private readonly newMediaByContent = new Map<
 		string,
@@ -86,11 +88,15 @@ export class PptxSaveState {
 		let candidate = 1;
 		const baseName = kind === 'audio' ? 'audio' : kind === 'video' ? 'video' : 'image';
 		let filePath = `ppt/media/${baseName}${candidate}.${extension}`;
-		while (this.usedMediaPaths.has(filePath)) {
+		while (
+			this.usedMediaPaths.has(filePath) ||
+			this.usedMediaPartNames.has(filePath.toLowerCase())
+		) {
 			candidate += 1;
 			filePath = `ppt/media/${baseName}${candidate}.${extension}`;
 		}
 		this.usedMediaPaths.add(filePath);
+		this.usedMediaPartNames.add(filePath.toLowerCase());
 		return filePath;
 	}
 
@@ -256,6 +262,9 @@ export class PptxSaveState {
 
 			if (relativePath.startsWith('ppt/media/')) {
 				this.usedMediaPaths.add(relativePath);
+			}
+			if (relativePath.toLowerCase().startsWith('ppt/media/')) {
+				this.usedMediaPartNames.add(relativePath.toLowerCase());
 			}
 			const inkMatch = relativePath.match(/^ppt\/ink\/ink(\d+)\.xml$/u);
 			if (inkMatch) {
