@@ -29,10 +29,47 @@ export function signalInputs<P extends object>(
  * own `Input`, so this module stays free of Angular imports:
  * `const SignalInput = signalInputDecorator(Input);` then `@SignalInput() readonly zoom = input(1);`.
  * `isSignal` is the flag the compiler records; it is not in `Input`'s public type.
+ *
+ * When ngtsc does compile the class (a host building the source ahead of time), it recognises
+ * `input()` itself and strips Angular's decorators but not this one, which TypeScript then applies
+ * as a standard decorator `(value, context)`. Angular's `Input` throws in that form, so the
+ * decorator does nothing there: the compiled metadata already declares the input.
  */
-export function signalInputDecorator(input: (options: never) => unknown): () => PropertyDecorator {
-	return () => input({ isSignal: true } as never) as PropertyDecorator;
+export function signalInputDecorator(input: (options: never) => unknown): () => FieldDecorator {
+	return () => legacyOnly(input({ isSignal: true } as never));
 }
+
+/**
+ * The output counterpart of `signalInputDecorator`: pass Angular's `Output`, then
+ * `@SignalOutput() readonly zoomChange = output<number>();` (or `@SignalOutput('readOnlyChange')` on
+ * a `model()`). Angular's own `@Output` on an `output()` field is refused by ngtsc (NG1050), and a
+ * JIT host without it never sees the output; this alias is invisible to ngtsc and does nothing
+ * when applied as a standard decorator.
+ */
+export function signalOutputDecorator(
+	output: (alias?: string) => unknown,
+): (alias?: string) => FieldDecorator {
+	return (alias) => legacyOnly(alias === undefined ? output() : output(alias));
+}
+
+/** Applies an Angular decorator in legacy (`experimentalDecorators`) form, and only in that form. */
+const legacyOnly =
+	(decorator: unknown): FieldDecorator =>
+	(target, key) => {
+		if (isStandardDecoratorContext(key)) return;
+		(decorator as PropertyDecorator)(target as object, key as string | symbol);
+	};
+
+/**
+ * A field decorator that type-checks under both `experimentalDecorators` and standard decorators:
+ * with the legacy `PropertyDecorator` type, a host compiling the source with standard decorators
+ * gets TS1240 on every field, and ngtsc then leaves the whole component uncompiled.
+ */
+export type FieldDecorator = (target: unknown, key: unknown) => void;
+
+/** A standard (TC39) decorator's second argument: an object with `kind`, never a key. */
+const isStandardDecoratorContext = (value: unknown): boolean =>
+	typeof value === 'object' && value !== null && 'kind' in value;
 
 /** A `model()` signal: callable, with `set`. */
 interface ModelSignal {

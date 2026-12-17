@@ -176,7 +176,7 @@ export class DocumentComponent {
 }
 ```
 
-The package is compiled without the Angular compiler, so each signal field also carries the decorator metadata the compiler would add (`@Input({ isSignal: true })`, `@Output()`); it works in AOT and JIT applications alike.
+The package is compiled without the Angular compiler, so each signal field also carries the decorator metadata the compiler would add (a signal `@Input` and an `@Output`, applied through aliases that an ahead-of-time compile ignores); it works in AOT and JIT applications alike.
 
 ## Building blocks
 

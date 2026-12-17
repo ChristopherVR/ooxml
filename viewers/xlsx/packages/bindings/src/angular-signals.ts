@@ -40,6 +40,7 @@ import {
 	createBindingController,
 	followStore,
 	signalInputDecorator,
+	signalOutputDecorator,
 } from 'ooxml-ui/bindings';
 import {
 	EDITOR_CALLBACKS,
@@ -56,6 +57,7 @@ import {
  * not compiled by ngtsc, so without it a JIT-compiled host would not see the field as an input.
  */
 const SignalInput = signalInputDecorator(Input);
+const SignalOutput = signalOutputDecorator(Output);
 
 @Component({ selector: 'spreadsheet-editor-signals', standalone: true, template: '' })
 export class SpreadsheetEditorSignalsComponent implements AfterViewInit, OnDestroy {
@@ -65,7 +67,7 @@ export class SpreadsheetEditorSignalsComponent implements AfterViewInit, OnDestr
 	@SignalInput() readonly fileName = input<string>();
 	/** `[(readOnly)]`: the update carries the host's switch, never a `viewer` role lock. */
 	@SignalInput()
-	@Output('readOnlyChange')
+	@SignalOutput('readOnlyChange')
 	readonly readOnly = model<boolean>(false);
 	@SignalInput() readonly locale = input<EditorLocaleInput>('en');
 	@SignalInput() readonly theme = input<EditorThemeMode>('auto');
@@ -85,25 +87,25 @@ export class SpreadsheetEditorSignalsComponent implements AfterViewInit, OnDestr
 	@SignalInput() readonly limits = input<XlsxLoadLimits>();
 	@SignalInput() readonly customization = input<ExcelCustomization | null>();
 
-	@Output() readonly workbookChange = output<Workbook>();
+	@SignalOutput() readonly workbookChange = output<Workbook>();
 	/** A file finished opening (not `newWorkbook()` or a `workbook` model). */
-	@Output() readonly load = output<WorkbookLoadDetail>();
-	@Output() readonly workbookError = output<Error>();
+	@SignalOutput() readonly load = output<WorkbookLoadDetail>();
+	@SignalOutput() readonly workbookError = output<Error>();
 	/** The standard name for `workbookError`: the same `Error`, from the same event. */
-	@Output() readonly error = output<Error>();
-	@Output() readonly selectionChange = output<SelectionChangeDetail>();
-	@Output() readonly dirtyChange = output<boolean>();
-	@Output() readonly modeChange = output<XlsxEditorMode>();
-	@Output() readonly zoomChange = output<number>();
+	@SignalOutput() readonly error = output<Error>();
+	@SignalOutput() readonly selectionChange = output<SelectionChangeDetail>();
+	@SignalOutput() readonly dirtyChange = output<boolean>();
+	@SignalOutput() readonly modeChange = output<XlsxEditorMode>();
+	@SignalOutput() readonly zoomChange = output<number>();
 	/** Cancelable: call `preventDefault()` on the emitted event to take a File command over. */
-	@Output() readonly fileCommand = output<CustomEvent<FileCommandDetail>>();
-	@Output() readonly workbookWarning = output<string[]>();
-	@Output() readonly ribbonAction = output<{ id: string }>();
-	@Output() readonly ribbonCustomize = output<string[]>();
-	@Output() readonly sheetChange = output<{ index: number; name: string }>();
-	@Output() readonly ribbonAddIn = output<RibbonAddInCommandDetail>();
-	@Output() readonly collaborationChange = output<XlsxCollaborationState>();
-	@Output() readonly ready = output<XlsxEditorElement>();
+	@SignalOutput() readonly fileCommand = output<CustomEvent<FileCommandDetail>>();
+	@SignalOutput() readonly workbookWarning = output<string[]>();
+	@SignalOutput() readonly ribbonAction = output<{ id: string }>();
+	@SignalOutput() readonly ribbonCustomize = output<string[]>();
+	@SignalOutput() readonly sheetChange = output<{ index: number; name: string }>();
+	@SignalOutput() readonly ribbonAddIn = output<RibbonAddInCommandDetail>();
+	@SignalOutput() readonly collaborationChange = output<XlsxCollaborationState>();
+	@SignalOutput() readonly ready = output<XlsxEditorElement>();
 
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly controller = createBindingController<

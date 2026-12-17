@@ -50,6 +50,7 @@ import {
 	createBindingController,
 	followStore,
 	signalInputDecorator,
+	signalOutputDecorator,
 } from 'ooxml-ui/bindings';
 import {
 	EDITOR_CONTRACT,
@@ -67,6 +68,7 @@ type PackageSigner = signature.PackageSigner;
  * not compiled by ngtsc, so without it a JIT-compiled host would not see the field as an input.
  */
 const SignalInput = signalInputDecorator(Input);
+const SignalOutput = signalOutputDecorator(Output);
 
 /**
  * `<word-editor-signals>`: the same inputs, outputs and handle as `<word-editor>`, as signals.
@@ -78,7 +80,7 @@ export class WordEditorSignalsComponent implements AfterViewInit, OnDestroy {
 	@SignalInput() readonly documentModel = input<DocumentModel>();
 	/** `[(readOnly)]`: the update carries the host's own switch, never a role lock. */
 	@SignalInput()
-	@Output('readOnlyChange')
+	@SignalOutput('readOnlyChange')
 	readonly readOnly = model<boolean>(false);
 	@SignalInput() readonly fileName = input<string>();
 	@SignalInput() readonly reviewAuthor = input<string>();
@@ -107,30 +109,30 @@ export class WordEditorSignalsComponent implements AfterViewInit, OnDestroy {
 	@SignalInput() readonly limits = input<DocxLoadLimits>();
 	@SignalInput() readonly customization = input<WordCustomization | null>();
 
-	// Each `output()` also carries `@Output()`: the metadata ngtsc would add, as for the inputs.
-	@Output() readonly documentChange = output<DocumentModel>();
-	@Output() readonly documentError = output<Error>();
-	@Output() readonly documentWarning = output<string>();
-	@Output() readonly pageChange = output<PageChangeDetail>();
-	@Output() readonly dirtyChange = output<boolean>();
+	// Each `output()` also carries `@SignalOutput()`: the metadata ngtsc would add, as for the inputs.
+	@SignalOutput() readonly documentChange = output<DocumentModel>();
+	@SignalOutput() readonly documentError = output<Error>();
+	@SignalOutput() readonly documentWarning = output<string>();
+	@SignalOutput() readonly pageChange = output<PageChangeDetail>();
+	@SignalOutput() readonly dirtyChange = output<boolean>();
 	/** Cancelable: call `preventDefault()` on the emitted event to take a File command over. */
-	@Output() readonly fileCommand = output<CustomEvent<FileCommandDetail>>();
-	@Output() readonly ribbonAction = output<RibbonAction>();
-	@Output() readonly ribbonCustomize = output<readonly string[]>();
-	@Output() readonly ribbonAddIn = output<RibbonAddInCommandDetail>();
-	@Output() readonly collaborationChange = output<DocxCollaborationState>();
-	@Output() readonly fieldSelect = output<FieldSelection>();
-	@Output() readonly selectionChange = output<DocxSelectionRange | null>();
+	@SignalOutput() readonly fileCommand = output<CustomEvent<FileCommandDetail>>();
+	@SignalOutput() readonly ribbonAction = output<RibbonAction>();
+	@SignalOutput() readonly ribbonCustomize = output<readonly string[]>();
+	@SignalOutput() readonly ribbonAddIn = output<RibbonAddInCommandDetail>();
+	@SignalOutput() readonly collaborationChange = output<DocxCollaborationState>();
+	@SignalOutput() readonly fieldSelect = output<FieldSelection>();
+	@SignalOutput() readonly selectionChange = output<DocxSelectionRange | null>();
 	/** A document is shown and ready: loaded, opened from a cloud place or assigned as a model. */
-	@Output() readonly documentLoad = output<DocxDocumentLoadDetail>();
+	@SignalOutput() readonly documentLoad = output<DocxDocumentLoadDetail>();
 	/** The zoom changed, in percent. */
-	@Output() readonly zoomChange = output<number>();
+	@SignalOutput() readonly zoomChange = output<number>();
 	/** The editing mode or the document view changed. */
-	@Output() readonly modeChange = output<DocxModeChangeDetail>();
+	@SignalOutput() readonly modeChange = output<DocxModeChangeDetail>();
 	/** Once, with the handle, right after the editor is mounted. */
-	@Output() readonly ready = output<EditorHandle>();
+	@SignalOutput() readonly ready = output<EditorHandle>();
 	/** The shared name of `documentError`. */
-	@Output() readonly error = output<Error>();
+	@SignalOutput() readonly error = output<Error>();
 
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly controller = createBindingController<

@@ -13,7 +13,7 @@ the product that defines a contract and the adapter that consumes it.
 | `state.ts`                       | `StateSpec`, `StateStore`, `createStateStore`, `createElementState`, `followStore`, `readableState`, `handleState`, `stateOf`, `attachState`, `BINDING_STATE`                                                                          |
 | `lifecycle.ts`                   | `LIFECYCLE_SLOTS`, `LifecycleMap`, `LifecycleRule`, `lifecycleRules`, `lifecycleOptionNames`, `lifecycleEmitName`, `readyOnMount`                                                                                                      |
 | `controller.ts`                  | `createBindingController` (mount, update, destroy, the handle and the state store of one binding)                                                                                                                                      |
-| `angular.ts`                     | `signalInputs`, `angularSignalOptions`, `signalInputDecorator` (components written with signal `input()`, `output()` and `model()`)                                                                                                    |
+| `angular.ts`                     | `signalInputs`, `angularSignalOptions`, `signalInputDecorator`, `signalOutputDecorator` (components written with signal `input()`, `output()` and `model()`)                                                                           |
 | `tracker.ts`                     | `createPropTracker`                                                                                                                                                                                                                    |
 | `equality.ts`                    | `shallowEqual`, `sameList`                                                                                                                                                                                                             |
 | `handle.ts`                      | `deferredHandle`, `installHandle`, `handleKeys`                                                                                                                                                                                        |
@@ -161,15 +161,19 @@ Solid factories use it internally; vanilla, Angular and Svelte adapters call it 
   inputs with `angularSignalOptions(contract, this)` (signal `input()`s, `output()`s, and a
   `model()` for `[(readOnly)]`) and mirrors the state into a signal with `followStore`. A package
   not compiled by ngtsc adds the metadata the compiler would: `@SignalInput()` on each `input()`
-  and `model()` (`const SignalInput = signalInputDecorator(Input)`), plus `@Output()` on each
-  `output()` and `@Output('readOnlyChange')` on the model:
+  and `model()` (`const SignalInput = signalInputDecorator(Input)`), plus `@SignalOutput()` on each
+  `output()` and `@SignalOutput('readOnlyChange')` on the model
+  (`const SignalOutput = signalOutputDecorator(Output)`). Both helpers are aliases ngtsc does not
+  recognise and do nothing when applied as standard decorators, so the same source also compiles
+  ahead of time (Angular's own `@Output` on an `output()` is refused there, NG1050), and their
+  type checks with or without `experimentalDecorators`:
 
   ```ts
   export class WordEditorComponent implements AfterViewInit, OnDestroy {
-  	@SignalInput() @Output('readOnlyChange') readonly readOnly = model<boolean>(false);
+  	@SignalInput() @SignalOutput('readOnlyChange') readonly readOnly = model<boolean>(false);
   	@SignalInput() readonly locale = input<string>();
-  	@Output() readonly documentChange = output<DocumentChange>();
-  	@Output() readonly dirtyChange = output<boolean>();
+  	@SignalOutput() readonly documentChange = output<DocumentChange>();
+  	@SignalOutput() readonly dirtyChange = output<boolean>();
   	private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
   	private readonly controller = createBindingController({
   		handle: EDITOR_CONTRACT.handle,

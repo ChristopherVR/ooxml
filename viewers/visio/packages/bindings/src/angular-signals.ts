@@ -19,6 +19,7 @@ import {
 	followStore,
 	installHandle,
 	signalInputDecorator,
+	signalOutputDecorator,
 	signalInputs,
 } from 'ooxml-ui/bindings';
 import { angularViewerOptions, type ViewerOutputs } from './angular-options';
@@ -43,6 +44,7 @@ import type { VisioViewerElement } from 'ooxml-ui/visio';
  * the signal instead of assigning the field.
  */
 const SignalInput = signalInputDecorator(Input);
+const SignalOutput = signalOutputDecorator(Output);
 
 /** The handle members, defined on the prototype from `VIEWER_CONTRACT.handle`. */
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- members come from installHandle.
@@ -76,23 +78,23 @@ export class VisioViewerSignalsComponent implements AfterViewInit, OnDestroy {
 	/** `--vv-*` colour overrides applied inline on the viewer. */
 	@SignalInput() readonly themeColors = input<ViewerProperties['themeColors']>();
 	@SignalInput() readonly events = input<ViewerCallbacks>();
-	@Output() readonly documentLoad = output<ViewerEvents['document-load']>();
-	@Output() readonly documentChange = output<ViewerEvents['document-change']>();
-	@Output() readonly documentError = output<ViewerEvents['document-error']>();
+	@SignalOutput() readonly documentLoad = output<ViewerEvents['document-load']>();
+	@SignalOutput() readonly documentChange = output<ViewerEvents['document-change']>();
+	@SignalOutput() readonly documentError = output<ViewerEvents['document-error']>();
 	/** Unsaved changes appeared or were saved. */
-	@Output() readonly dirtyChange = output<ViewerEvents['dirty-change']>();
+	@SignalOutput() readonly dirtyChange = output<ViewerEvents['dirty-change']>();
 	/** The drawing became editable (`edit`) or read-only (`view`). */
-	@Output() readonly modeChange = output<ViewerEvents['mode-change']>();
-	@Output() readonly pageChange = output<ViewerEvents['page-change']>();
-	@Output() readonly zoomChange = output<ViewerEvents['zoom-change']>();
-	@Output() readonly shapeSelect = output<ViewerEvents['shape-select']>();
-	@Output() readonly selectionChange = output<ViewerEvents['selection-change']>();
-	@Output() readonly ribbonAddIn = output<ViewerEvents['office-ribbon-add-in']>();
-	@Output() readonly collaborationChange = output<ViewerEvents['collaboration-change']>();
+	@SignalOutput() readonly modeChange = output<ViewerEvents['mode-change']>();
+	@SignalOutput() readonly pageChange = output<ViewerEvents['page-change']>();
+	@SignalOutput() readonly zoomChange = output<ViewerEvents['zoom-change']>();
+	@SignalOutput() readonly shapeSelect = output<ViewerEvents['shape-select']>();
+	@SignalOutput() readonly selectionChange = output<ViewerEvents['selection-change']>();
+	@SignalOutput() readonly ribbonAddIn = output<ViewerEvents['office-ribbon-add-in']>();
+	@SignalOutput() readonly collaborationChange = output<ViewerEvents['collaboration-change']>();
 	/** Notification only: to cancel a File command, return false from `events['file-command']`. */
-	@Output() readonly fileCommand = output<ViewerEvents['file-command']>();
+	@SignalOutput() readonly fileCommand = output<ViewerEvents['file-command']>();
 	/** The viewer is mounted; carries the handle (also this component's own members). */
-	@Output() readonly ready = output<ViewerHandle>();
+	@SignalOutput() readonly ready = output<ViewerHandle>();
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly bindingController = createBindingController<
 		FrameworkViewerOptions,

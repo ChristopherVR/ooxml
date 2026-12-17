@@ -14,6 +14,7 @@ import {
 	lifecycleOptionNames,
 	readableState,
 	signalInputDecorator,
+	signalOutputDecorator,
 	signalInputs,
 	stateOf,
 	type BindingContract,
@@ -285,11 +286,37 @@ describe('Angular signal helpers', () => {
 		expect(readOnly.set).toHaveBeenCalledWith(true);
 	});
 	it('makes a signal input decorator from the Input it is given', () => {
-		const decorator: PropertyDecorator = () => {};
+		const decorator = vi.fn<PropertyDecorator>();
 		const input = vi.fn((_options: unknown) => decorator);
 		const SignalInput = signalInputDecorator(input);
 		expect(input).not.toHaveBeenCalled();
-		expect(SignalInput()).toBe(decorator);
+		const target = {};
+		SignalInput()(target, 'zoom');
 		expect(input).toHaveBeenCalledExactlyOnceWith({ isSignal: true });
+		expect(decorator).toHaveBeenCalledExactlyOnceWith(target, 'zoom');
+	});
+	it('makes a signal output decorator, with or without an alias, inert as a standard one', () => {
+		const decorator = vi.fn<PropertyDecorator>();
+		const output = vi.fn((_alias?: string) => decorator);
+		const SignalOutput = signalOutputDecorator(output);
+		const target = {};
+		SignalOutput()(target, 'zoomChange');
+		SignalOutput('readOnlyChange')(target, 'readOnly');
+		expect(output.mock.calls).toEqual([[], ['readOnlyChange']]);
+		expect(decorator.mock.calls).toEqual([
+			[target, 'zoomChange'],
+			[target, 'readOnly'],
+		]);
+		SignalOutput()(undefined, { kind: 'field', name: 'zoomChange' });
+		expect(decorator).toHaveBeenCalledTimes(2);
+	});
+	it('does nothing when applied as a standard decorator, as after an AOT compile', () => {
+		const decorator = vi.fn<PropertyDecorator>(() => {
+			throw new Error('Standard Angular field decorators are not supported in JIT mode.');
+		});
+		const SignalInput = signalInputDecorator(() => decorator);
+		const standard = SignalInput();
+		expect(standard(undefined, { kind: 'field', name: 'zoom' })).toBeUndefined();
+		expect(decorator).not.toHaveBeenCalled();
 	});
 });

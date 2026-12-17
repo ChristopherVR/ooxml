@@ -21,6 +21,7 @@ import {
 	followStore,
 	installHandle,
 	signalInputDecorator,
+	signalOutputDecorator,
 } from 'ooxml-ui/bindings';
 import {
 	TEAMS_CONTRACT,
@@ -61,6 +62,7 @@ export type {
  * ngtsc, so without the decorator Angular's runtime would not see the field as an input at all.
  */
 const SignalInput = signalInputDecorator(Input);
+const SignalOutput = signalOutputDecorator(Output);
 
 /**
  * `<teams-workspace workspaceId="acme" userName="Ada" [config]="cfg" (openFile)="..." />`, with
@@ -91,25 +93,25 @@ export class TeamsWorkspaceComponent implements AfterViewInit, OnDestroy {
 	/** Classes for the inner <teams-app> (a plain `class` attribute styles the host element). */
 	@SignalInput() readonly className = input<string>();
 	/** The workspace is ready: the `teams-ready` detail, `{ user }` (not the handle). */
-	@Output() readonly ready = output<{ user: { id: string; name: string } }>();
+	@SignalOutput() readonly ready = output<{ user: { id: string; name: string } }>();
 	/**
 	 * Angular outputs carry one value, so this emits `{ detail, event }` where the other bindings
 	 * call `onOpenFile(detail, event)`. Call `event.preventDefault()` to take over opening a file.
 	 */
-	@Output() readonly openFile = output<{
+	@SignalOutput() readonly openFile = output<{
 		detail: OpenFileDetail;
 		event: CustomEvent<OpenFileDetail>;
 	}>();
-	@Output() readonly configChange = output<{ config: TeamsServerConfig }>();
+	@SignalOutput() readonly configChange = output<{ config: TeamsServerConfig }>();
 	/** A client started or stopped: `{ client }`. */
-	@Output() readonly clientChange = output<TeamsClientChangeDetail>();
+	@SignalOutput() readonly clientChange = output<TeamsClientChangeDetail>();
 	/** The connection status changed: `{ status, mode }`. */
-	@Output() readonly statusChange = output<TeamsStatusDetail>();
+	@SignalOutput() readonly statusChange = output<TeamsStatusDetail>();
 	/** A client could not start, or its connection failed: `{ kind, error }`. */
-	@Output() readonly error = output<TeamsErrorDetail>();
-	@Output() readonly signedIn = output<TeamsSessionDetail>();
-	@Output() readonly signedOut = output<TeamsSessionDetail>();
-	@Output() readonly sessionEnded = output<TeamsSessionDetail>();
+	@SignalOutput() readonly error = output<TeamsErrorDetail>();
+	@SignalOutput() readonly signedIn = output<TeamsSessionDetail>();
+	@SignalOutput() readonly signedOut = output<TeamsSessionDetail>();
+	@SignalOutput() readonly sessionEnded = output<TeamsSessionDetail>();
 	@ViewChild('host', { static: true }) host!: ElementRef<HTMLDivElement>;
 
 	/** @internal Mount, update and teardown, with the handle and the shared state store. */
