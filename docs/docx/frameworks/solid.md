@@ -94,8 +94,13 @@ Every prop is optional.
 | `onRibbonCustomize`     | `string[]`                                       | The shown ribbon commands changed; persist the ids.                   |
 | `onRibbonAddIn`         | `{ tab, command }`                               | A command of a host tab was chosen.                                   |
 | `onCollaborationChange` | `DocxCollaborationState`                         | Sharing started, stopped, reconnected or the people changed.          |
+| `onReady`               | `EditorHandle`                                   | Once, right after the editor is mounted (before a document loads).    |
+| `onLoad`                | `{ model, fileName, source }`                    | The shared name of `onDocumentLoad`.                                  |
+| `onError`               | `Error`                                          | The shared name of `onDocumentError`.                                 |
 
 The `file-command` handler receives the cancelable event itself; the others receive the detail. When you mirror `readOnly`, store `hostReadOnly`, so a `viewer` role in a shared room never becomes your own setting.
+
+The last rows are the standard lifecycle callbacks every product's bindings share; each fires once per event, alongside its Word name.
 
 ## The imperative handle
 
@@ -126,7 +131,19 @@ Before mount and after unmount the methods throw `Editor is not mounted` (the as
 
 ## Reactive state
 
-Keep values in signals from the callbacks, or use the building blocks, which return accessors.
+`createWordEditorState(handle)` takes an accessor for the handle `editorRef` gave (a signal works) and returns an accessor for a `WordEditorState` snapshot (`loading`, `dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration` and `fileName`): `null` until the handle arrives and after cleanup.
+
+```tsx
+import { createSignal } from 'solid-js';
+import { WordEditor, createWordEditorState, type EditorHandle } from 'docx-solid-viewer';
+
+const [editor, setEditor] = createSignal<EditorHandle>();
+const state = createWordEditorState(editor);
+<WordEditor editorRef={setEditor} />;
+<span>{state()?.dirty ? 'Unsaved' : 'Saved'}</span>;
+```
+
+The handle reads the live binding: after cleanup its members throw `not mounted` (getters return their defaults).
 
 ## Building blocks
 

@@ -110,6 +110,19 @@ Events are `@Output()`s:
 | `(documentLoad)`        | A document is shown and ready (`{ model, fileName, source }`): loaded, opened from a cloud place or assigned. Read the page count, zoom or selection here.   |
 | `(zoomChange)`          | The zoom changed, in percent.                                                                                                                                |
 | `(modeChange)`          | The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed (`{ mode, view }`).                                                |
+| `ready`                 | Once, right after the editor is mounted, with the handle.                                                                                                    |
+| `error`                 | The shared name of `documentError`.                                                                                                                          |
+
+## Reactive state
+
+The component's `state` signal holds the editor's state (`dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration`, `loading` and `fileName`), `null` before the view is initialised and after destroy; `handle` is the handle as one object.
+
+```ts
+readonly editor = viewChild.required(WordEditorComponent);
+readonly saved = computed(() => !this.editor().state()?.dirty);
+```
+
+There is no `load` output (`load` is the method that opens bytes): use `documentLoad`.
 
 ## Your own editor UI
 

@@ -110,8 +110,26 @@ Events are lower-case callback props:
 | `ondocumentload`        | A document is shown and ready (`{ model, fileName, source }`): loaded, opened from a cloud place or assigned. Read the page count, zoom or selection here.   |
 | `onzoomchange`          | The zoom changed, in percent.                                                                                                                                |
 | `onmodechange`          | The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed (`{ mode, view }`).                                                |
+| `onready`               | Once, right after the editor is mounted, with the handle.                                                                                                    |
+| `onload`                | The shared name of `ondocumentload`.                                                                                                                         |
+| `onerror`               | The shared name of `ondocumenterror`.                                                                                                                        |
 
 If you mirror `readOnly` from `onreadonlychange`, store `detail.hostReadOnly`, so a viewer role in a shared room never becomes your own setting.
+
+## Reactive state
+
+The component exports `getState()`, a store of the editor's state (`dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration`, `loading` and `fileName`). With runes, `docx-svelte-viewer/runes` has `useWordEditorState(() => element)` (its `current` is reactive) and `useViewerBuildingBlocks(() => options)`.
+
+```svelte
+<script lang="ts">
+	import WordEditor from 'docx-svelte-viewer';
+	import { useWordEditorState } from 'docx-svelte-viewer/runes';
+	let editor: ReturnType<typeof WordEditor> | undefined = $state();
+	const state = useWordEditorState(() => editor?.element);
+</script>
+<WordEditor bind:this={editor} />
+<span>{state.current?.dirty ? 'Unsaved' : 'Saved'}</span>
+```
 
 ## Your own editor UI
 

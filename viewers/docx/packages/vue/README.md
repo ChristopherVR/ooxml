@@ -112,6 +112,18 @@ Events are kebab-case emits:
 | `@document-load`        | A document is shown and ready (`{ model, fileName, source }`): loaded, opened from a cloud place or assigned. Read the page count, zoom or selection here.   |
 | `@zoom-change`          | The zoom changed, in percent.                                                                                                                                |
 | `@mode-change`          | The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed (`{ mode, view }`).                                                |
+| `ready`                 | Once, right after the editor is mounted, with the handle.                                                                                                    |
+| `load`                  | The shared name of `document-load`.                                                                                                                          |
+| `error`                 | The shared name of `document-error`.                                                                                                                         |
+
+## Reactive state
+
+`useWordEditorState(templateRef)` returns a readonly `shallowRef` with the editor's state (`dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration`, `loading` and `fileName`): `null` before mount and after unmount.
+
+```ts
+const editor = ref<EditorHandle>();
+const state = useWordEditorState(editor); // <WordEditor ref="editor" />, then state.value?.dirty
+```
 
 ## Your own editor UI
 

@@ -96,8 +96,13 @@ Every prop is optional.
 | `@ribbon-customize`     | `string[]`                                       | The shown ribbon commands changed; persist the ids.                   |
 | `@office-ribbon-add-in` | `{ tab, command }`                               | A command of a host tab was chosen.                                   |
 | `@collaboration-change` | `DocxCollaborationState`                         | Sharing started, stopped, reconnected or the people changed.          |
+| `@ready`                | `EditorHandle`                                   | Once, right after the editor is mounted (before a document loads).    |
+| `@load`                 | `{ model, fileName, source }`                    | The shared name of `@document-load`.                                  |
+| `@error`                | `Error`                                          | The shared name of `@document-error`.                                 |
 
 The `file-command` handler receives the cancelable event itself; the others receive the detail. When you mirror `readOnly`, store `hostReadOnly`, so a `viewer` role in a shared room never becomes your own setting.
+
+The last rows are the standard lifecycle callbacks every product's bindings share; each fires once per event, alongside its Word name.
 
 ## The imperative handle
 
@@ -129,7 +134,25 @@ Before mount and after unmount the methods throw `Editor is not mounted` (the as
 
 ## Reactive state
 
-Bind the events to refs (`@dirty-change`, `@zoom-change`, `@mode-change`, `@page-change`, `@selection-change`), or use the building blocks, whose results are computed refs.
+`useWordEditorState(templateRef)` is a composable over the same template ref the handle uses. It returns a readonly `shallowRef` holding a `WordEditorState` snapshot (`loading`, `dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration` and `fileName`); it is `null` before mount and after unmount and follows the ref when the component is replaced.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { WordEditor, useWordEditorState, type EditorHandle } from 'docx-vue-viewer';
+const editor = ref<EditorHandle>();
+const state = useWordEditorState(editor);
+</script>
+<template>
+	<WordEditor ref="editor" @ready="(handle) => handle.setZoom(120)" />
+	<span
+		>{{ state?.dirty ? 'Unsaved' : 'Saved' }}, page {{ state?.page }} of
+		{{ state?.pageCount }}</span
+	>
+</template>
+```
+
+The events (`@dirty-change`, `@zoom-change`, `@mode-change`...) still work when you only need one value.
 
 ## Building blocks
 

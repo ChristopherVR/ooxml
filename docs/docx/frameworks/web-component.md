@@ -120,7 +120,7 @@ Before mount and after unmount the methods throw `Editor is not mounted` (the as
 
 ## Reactive state
 
-Listen to the events; each one says which getter to read again. The element's event map (`DocxEditorEventMap`) types `addEventListener` for TypeScript.
+Listen to the events; each one says which getter to read again. The element's event map (`DocxEditorEventMap`) types `addEventListener` for TypeScript. For one snapshot that follows all of them, `createWordEditorState(element)` from `docx-vanilla-viewer` works on an element you created yourself: `current`, `subscribe(run)` and `dispose()`.
 
 ## Building blocks
 

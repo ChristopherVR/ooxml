@@ -244,13 +244,31 @@ then the page count, zoom and selection describe the new document.
 
 ## Reactive state
 
-The full editor reports state through events, so a host keeps the values it needs in its own
-reactive state: `onDirtyChange` for unsaved changes, `onPageChange` for the page and page
-count, `onZoomChange` for the zoom, `onModeChange` for the editing mode and view,
-`onSelectionChange` for the selection and `onCollaborationChange` for sharing. The
-[building blocks](/building-blocks) keep all of them for you as native reactive values (React
-state, Vue computed refs, Angular signals, Svelte stores, Solid accessors), including an
-`actions` object whose `availability` says which operations can run now.
+Every binding has one accessor for the editor's state, a `WordEditorState` snapshot with
+`dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration`, `loading` and `fileName`. It is `null` before mount and after unmount and keeps the same object while nothing
+changed, so a host re-renders only on a real change:
+
+| Framework     | Accessor                                                                                 |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| React         | `useWordEditorState(ref)`                                                                |
+| Vue           | `useWordEditorState(templateRef)`, a readonly `shallowRef`                               |
+| Solid         | `createWordEditorState(handleAccessor)`, an accessor                                     |
+| Angular       | the component's `state` signal                                                           |
+| Svelte        | the component's `getState()` store, or `useWordEditorState(() => element)` from `/runes` |
+| Vanilla       | `createWordEditorState(element)`: `current`, `subscribe(run)`, `dispose()`               |
+| Web component | the events, or `createWordEditorState(element)` from `docx-vanilla-viewer`               |
+
+Each binding also takes the standard lifecycle callbacks every product's bindings share:
+`onReady(handle)` once after mount, and `onLoad` and `onError`, the shared names of
+`onDocumentLoad` and `onDocumentError` (Angular has no `load` output, since `load` is the
+handle method; use `documentLoad`). `onDirtyChange`, `onModeChange`, `onZoomChange` and
+`onSelectionChange` are Word's own events under the same names, so nothing fires twice.
+
+The single-value events (`onDirtyChange`, `onPageChange`, `onZoomChange`, `onModeChange`,
+`onSelectionChange`, `onCollaborationChange`) still work for a host that needs one value. The
+[building blocks](/building-blocks) keep their own state as native reactive values (React
+state, Vue computed refs, Angular signals, Svelte stores or runes, Solid accessors), including
+an `actions` object whose `availability` says which operations can run now.
 
 ## Cleanup
 

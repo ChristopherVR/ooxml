@@ -93,8 +93,13 @@ Every prop is optional.
 | `onRibbonCustomize`     | `string[]`                                       | The shown ribbon commands changed; persist the ids.                   |
 | `onRibbonAddIn`         | `{ tab, command }`                               | A command of a host tab was chosen.                                   |
 | `onCollaborationChange` | `DocxCollaborationState`                         | Sharing started, stopped, reconnected or the people changed.          |
+| `onReady`               | `EditorBinding`                                  | Once, right after `mountEditor` mounted the editor.                   |
+| `onLoad`                | `{ model, fileName, source }`                    | The shared name of `onDocumentLoad`.                                  |
+| `onError`               | `Error`                                          | The shared name of `onDocumentError`.                                 |
 
 The `file-command` handler receives the cancelable event itself; the others receive the detail. When you mirror `readOnly`, store `hostReadOnly`, so a `viewer` role in a shared room never becomes your own setting.
+
+The last rows are the standard lifecycle callbacks every product's bindings share; each fires once per event, alongside its Word name.
 
 ## The imperative handle
 
@@ -126,7 +131,21 @@ Before mount and after unmount the methods throw `Editor is not mounted` (the as
 
 ## Reactive state
 
-Read the handle when an event says something changed, or subscribe to the building blocks' session (`blocks.subscribe(state => ...)`), which carries `dirty`, `selection`, `collaboration` and `actions`.
+`createWordEditorState(binding.element)` follows the element: `current` is a `WordEditorState` snapshot (`loading`, `dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration` and `fileName`), `subscribe(run)` calls `run` with each new snapshot (it is a Svelte store, too), and `dispose()` stops it.
+
+```ts
+import { createWordEditorState, mountEditor } from 'docx-vanilla-viewer';
+
+const binding = mountEditor(host, { onReady: (editor) => editor.setZoom(120) });
+const state = createWordEditorState(binding.element);
+const stop = state.subscribe((value) => (saved.hidden = !value?.dirty));
+// later
+stop();
+state.dispose();
+binding.destroy();
+```
+
+The building blocks' session (`blocks.subscribe(state => ...)`) also carries `dirty`, `selection`, `collaboration` and `actions`.
 
 ## Building blocks
 

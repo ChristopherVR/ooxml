@@ -92,8 +92,13 @@ Every prop is optional.
 | `onribboncustomize`     | `string[]`                                       | The shown ribbon commands changed; persist the ids.                   |
 | `onribbonaddin`         | `{ tab, command }`                               | A command of a host tab was chosen.                                   |
 | `oncollaborationchange` | `DocxCollaborationState`                         | Sharing started, stopped, reconnected or the people changed.          |
+| `onready`               | `EditorHandle`                                   | Once, right after the editor is mounted (before a document loads).    |
+| `onload`                | `{ model, fileName, source }`                    | The shared name of `ondocumentload`.                                  |
+| `onerror`               | `Error`                                          | The shared name of `ondocumenterror`.                                 |
 
 The `file-command` handler receives the cancelable event itself; the others receive the detail. When you mirror `readOnly`, store `hostReadOnly`, so a `viewer` role in a shared room never becomes your own setting.
+
+The last rows are the standard lifecycle callbacks every product's bindings share; each fires once per event, alongside its Word name.
 
 ## The imperative handle
 
@@ -125,7 +130,20 @@ Before mount and after unmount the methods throw `Editor is not mounted` (the as
 
 ## Reactive state
 
-Keep values in `$state` from the callback props, or use the building blocks, whose snapshots are readable stores (`$dirty`, `$actions`).
+The component exports `getState()`, a Svelte store of `WordEditorState` snapshots (`loading`, `dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration` and `fileName`), `null` while unmounted. The `docx-svelte-viewer/runes` module has the runes versions: `useWordEditorState(() => element)` returns an object whose `current` is reactive, and `useViewerBuildingBlocks(() => options)` returns the building blocks with every field as a live getter.
+
+```svelte
+<script lang="ts">
+	import WordEditor from 'docx-svelte-viewer';
+	import { useWordEditorState } from 'docx-svelte-viewer/runes';
+	let editor: ReturnType<typeof WordEditor> | undefined = $state();
+	const state = useWordEditorState(() => editor?.element);
+</script>
+<WordEditor bind:this={editor} onready={(handle) => handle.setZoom(120)} />
+<span>{state.current?.dirty ? 'Unsaved' : 'Saved'}</span>
+```
+
+In markup, `fromStore(editor.getState())` from `svelte/store` gives the same value.
 
 ## Building blocks
 

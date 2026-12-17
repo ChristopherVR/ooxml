@@ -102,6 +102,9 @@ Pass `on...` callbacks to `mountEditor`, or listen on the element:
 | `onDocumentLoad` / `document-load`               | A document is shown and ready (`{ model, fileName, source }`): loaded, opened from a cloud place or assigned. Read the page count, zoom or selection here.   |
 | `onZoomChange` / `zoom-change`                   | The zoom changed, in percent.                                                                                                                                |
 | `onModeChange` / `mode-change`                   | The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed (`{ mode, view }`).                                                |
+| `onReady`                                        | Once, right after `mountEditor` mounted the editor, with the binding.                                                                                        |
+| `onLoad`                                         | The shared name of `onDocumentLoad`.                                                                                                                         |
+| `onError`                                        | The shared name of `onDocumentError`.                                                                                                                        |
 
 To use the element on its own, call `registerDocxEditor()`, create a `docx-editor`, set its properties and listen for the DOM events above; they bubble out of its shadow root:
 
@@ -113,6 +116,16 @@ const element = document.createElement('docx-editor');
 element.fileName = 'Report.docx';
 element.addEventListener('document-change', (event) => console.log(event.detail));
 document.body.append(element);
+```
+
+## Reactive state
+
+`createWordEditorState(element)` follows the editor's state (`dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration`, `loading` and `fileName`): `current`, `subscribe(run)` and `dispose()`. It also works on a `<docx-editor>` you created yourself.
+
+```ts
+const binding = mountEditor(host);
+const state = createWordEditorState(binding.element);
+const stop = state.subscribe((value) => (saved.hidden = !value?.dirty));
 ```
 
 ## Your own editor UI

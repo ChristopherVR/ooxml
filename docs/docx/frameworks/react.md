@@ -99,8 +99,13 @@ Every prop is optional.
 | `onRibbonCustomize`     | `string[]`                                       | The shown ribbon commands changed; persist the ids.                   |
 | `onRibbonAddIn`         | `{ tab, command }`                               | A command of a host tab was chosen.                                   |
 | `onCollaborationChange` | `DocxCollaborationState`                         | Sharing started, stopped, reconnected or the people changed.          |
+| `onReady`               | `EditorHandle`                                   | Once, right after the editor is mounted (before a document loads).    |
+| `onLoad`                | `{ model, fileName, source }`                    | The shared name of `onDocumentLoad`.                                  |
+| `onError`               | `Error`                                          | The shared name of `onDocumentError`.                                 |
 
 The `file-command` handler receives the cancelable event itself; the others receive the detail. When you mirror `readOnly`, store `hostReadOnly`, so a `viewer` role in a shared room never becomes your own setting.
+
+The last rows are the standard lifecycle callbacks every product's bindings share; each fires once per event, alongside its Word name.
 
 ## The imperative handle
 
@@ -133,13 +138,20 @@ Before mount and after unmount the methods throw `Editor is not mounted` (the as
 
 ## Reactive state
 
-Keep the values you render in React state from the callbacks:
+`useWordEditorState(ref)` follows the editor through the same ref the handle uses. It returns a `WordEditorState` snapshot (`loading`, `dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration` and `fileName`), `null` before mount and after unmount, and keeps the same object while nothing changed, so the component re-renders only on a real change. It is safe in StrictMode.
 
 ```tsx
-const [zoom, setZoom] = useState(100);
-const [mode, setMode] = useState<{ mode: 'edit' | 'view'; view: string }>();
-<WordEditor ref={editor} onZoomChange={setZoom} onModeChange={setMode} onPageChange={setPage} />;
+import { WordEditor, useWordEditorState, type EditorHandle } from 'docx-react-viewer';
+
+const editor = useRef<EditorHandle>(null);
+const state = useWordEditorState(editor);
+<WordEditor ref={editor} onReady={(handle) => handle.setZoom(120)} />;
+<span>
+	{state?.dirty ? 'Unsaved' : 'Saved'}, page {state?.page} of {state?.pageCount}
+</span>;
 ```
+
+The callbacks (`onDirtyChange`, `onZoomChange`, `onModeChange`...) still work when you only need one value.
 
 ## Building blocks
 

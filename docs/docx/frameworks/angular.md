@@ -101,8 +101,12 @@ Every prop is optional.
 | `(ribbonCustomize)`     | `string[]`                                       | The shown ribbon commands changed; persist the ids.                   |
 | `(ribbonAddIn)`         | `{ tab, command }`                               | A command of a host tab was chosen.                                   |
 | `(collaborationChange)` | `DocxCollaborationState`                         | Sharing started, stopped, reconnected or the people changed.          |
+| `(ready)`               | `EditorHandle`                                   | Once, right after the editor is mounted (before a document loads).    |
+| `(error)`               | `Error`                                          | The shared name of `(documentError)`.                                 |
 
 The `file-command` handler receives the cancelable event itself; the others receive the detail. When you mirror `readOnly`, store `hostReadOnly`, so a `viewer` role in a shared room never becomes your own setting.
+
+The last rows are the standard lifecycle callbacks every product's bindings share; each fires once per event, alongside its Word name. There is no `(load)` output: `load` is the handle method that opens bytes, so listen to `(documentLoad)`.
 
 ## The imperative handle
 
@@ -134,7 +138,14 @@ Before mount and after unmount the methods throw `Editor is not mounted` (the as
 
 ## Reactive state
 
-Keep values in signals from the outputs (`(dirtyChange)`, `(zoomChange)`, `(modeChange)`, `(pageChange)`, `(selectionChange)`), or use the `ViewerBuildingBlocks` service, whose state is signals.
+The component's `state` is a signal holding a `WordEditorState` snapshot (`loading`, `dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration` and `fileName`); it is `null` before the view is initialised and after destroy, and keeps its identity while nothing changed. `handle` is the handle as one object.
+
+```ts
+readonly editor = viewChild.required(WordEditorComponent);
+readonly saved = computed(() => !this.editor().state()?.dirty);
+```
+
+Inputs and outputs stay `@Input` / `EventEmitter` fields: the package is compiled without the Angular compiler, which signal `input()` and `output()` need. Template bindings, `setInput` and `[(readOnly)]` work as with any component, and `toSignal(editor.zoomChange)` turns an output into a signal.
 
 ## Building blocks
 

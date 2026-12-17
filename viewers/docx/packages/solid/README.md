@@ -111,8 +111,21 @@ Events are `on...` callback props:
 | `onDocumentLoad`        | A document is shown and ready (`{ model, fileName, source }`): loaded, opened from a cloud place or assigned. Read the page count, zoom or selection here.   |
 | `onZoomChange`          | The zoom changed, in percent.                                                                                                                                |
 | `onModeChange`          | The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed (`{ mode, view }`).                                                |
+| `onReady`               | Once, right after the editor is mounted, with the handle.                                                                                                    |
+| `onLoad`                | The shared name of `onDocumentLoad`.                                                                                                                         |
+| `onError`               | The shared name of `onDocumentError`.                                                                                                                        |
 
 If you mirror `readOnly` from `onReadOnlyChange`, store `detail.hostReadOnly`, so a viewer role in a shared room never becomes your own setting.
+
+## Reactive state
+
+`createWordEditorState(handle)` takes an accessor for the handle `editorRef` gave and returns an accessor for the editor's state (`dirty`, `mode`, `view`, `zoom`, `page`, `pageCount`, `canUndo`, `canRedo`, `selection`, `collaboration`, `loading` and `fileName`), `null` until mount and after cleanup.
+
+```tsx
+const [editor, setEditor] = createSignal<EditorHandle>();
+const state = createWordEditorState(editor);
+<WordEditor editorRef={setEditor} />;
+```
 
 ## Your own editor UI
 

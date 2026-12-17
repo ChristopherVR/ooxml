@@ -300,6 +300,21 @@ initial options object; `blocks.update(next)` also supports rune-driven `$effect
 Snapshots (`toolbarProps` through `actions`) are readable stores. `documentCanvas` is exported as an action for custom host
 markup. Component destruction unsubscribes from options and destroys the engine.
 
+With runes, `useViewerBuildingBlocks(() => options)` from `docx-svelte-viewer/runes` returns
+the same blocks with every snapshot as a live getter (`blocks.dirty`,
+`blocks.actions.availability`); the getter is re-read whenever the `$state` it uses changes.
+
+```svelte
+<script lang="ts">
+  import { useViewerBuildingBlocks } from 'docx-svelte-viewer/runes';
+  import DocumentCanvas from 'docx-svelte-viewer/DocumentCanvas';
+  let canEdit = $state(true);
+  const blocks = useViewerBuildingBlocks(() => ({ canEdit }));
+</script>
+<DocumentCanvas {...blocks.canvasProps} />
+<button disabled={!blocks.actions.availability.undo} onclick={() => blocks.actions.undo()}>Undo</button>
+```
+
 ### Solid
 
 ```tsx
