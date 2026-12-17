@@ -3406,3 +3406,16 @@ The editor and SVG exporter supply their own text measurements.
 the shape properties element so both Word pictures and Excel drawings use the same writer.
 `src/core/i18n/picture-format-strings.ts` shares the Picture Format labels from
 `src/core/xlsx/ui/commands/i18n/drawing-format.ts` and `drawing-styles.ts` at that commit.
+
+### Office symbol coverage (2026-12-17)
+
+`src/core/text/font-metrics/office-symbol-coverage.generated.ts` lists which code points of the
+symbol blocks (U+2190-U+2BFF: Arrows through Miscellaneous Symbols and Arrows) the regular face of
+each Windows and Office font maps. `src/core/scripts/docx/make-office-symbol-coverage.py` reads
+only the `cmap` tables of the files in the Windows font folder with fontTools 4.65.0, for the
+families `office-font-metrics.generated.ts` lists (226 of its 235 map at least one of those code
+points), and writes the ranges as base-36 gaps; no glyph, outline or other font data is read or
+committed. It was read on Windows 10.0.26300 with the fonts Microsoft 365 installs. Coverage
+differs between Windows builds (Segoe UI Symbol, Segoe UI Emoji, Yu Gothic and Roboto read
+differently on another build), so the table header names the build; regenerate on the build the
+Word probes (`src/core/docx/__fixtures__/word-symbol-fallback/`) are recorded on.

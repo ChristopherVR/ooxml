@@ -4,6 +4,8 @@ import { fontOf } from './paragraph-tokens';
 import type { EmbeddedFontRef } from '../font-table';
 import { knownToWord, wordDefaultFaces } from '../word-default-faces';
 import { officeFontVerticalMetrics } from '../../text/font-metrics/vertical-metrics';
+import { wordSymbolFallbackFamily } from './word-symbol-fallback';
+import { isWordSymbolFont } from '../../text/symbol-font-names';
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -168,4 +170,86 @@ function coverageIncludes(ranges: readonly number[], code: number): boolean {
 		else return true;
 	}
 	return false;
+}
+
+const SEGOE_UI_EMOJI = 'Segoe UI Emoji';
+
+/**
+ * Whether Word draws `grapheme` as a colour emoji: an emoji presentation character or a sequence
+ * asking for one (U+FE0F), not one asking for text (U+FE0E).
+ */
+function isEmojiPresentation(grapheme: string): boolean {
+	return (
+		!grapheme.includes('\uFE0E') &&
+		(grapheme.includes('\uFE0F') || /\p{Emoji_Presentation}/u.test(grapheme))
+	);
+}
+
+/**
+ * Splits `run` where its font lacks a symbol Word draws in another face (`wordSymbolFallbackFamily`):
+ * Word lays the line out on that face too, so the line of "⇒" in Calibri is Cambria Math's, not
+ * Calibri's (M-143). White space follows the characters beside it. A list label stays one run and
+ * takes the face when every character it draws falls back to the same one. A face the document
+ * embeds is Word's own (`runsWithEmbeddedFallback`). An emoji ("😀 ✅" in Calibri, Arial or Times New
+ * Roman) is drawn in Segoe UI Emoji and lays the line out on its Windows metrics (R-emoji-ligne).
+ * A run in a symbol font (Wingdings, Symbol) keeps every character: Word draws an emoji there as
+ * the font's glyph 0 box and U+2B9A as the font's own U+F09A glyph (#430).
+ */
+export function runsWithWordSymbolFallback(
+	run: LayoutRun,
+	embedded?: EmbeddedCoverage,
+): LayoutRun[] {
+	if (
+		!run.text ||
+		(run.fontFamily && embedded?.has(run.fontFamily.trim().toLowerCase())) ||
+		run.hidden ||
+		run.object ||
+		run.fontFallback?.symbol ||
+		isWordSymbolFont(run.fontFamily) ||
+		/^[\x00-↏]*$/.test(run.text) ||
+		(run.sourceLength !== undefined && run.sourceLength !== run.text.length) ||
+		(run.synthetic && !run.marker)
+	)
+		return [run];
+	const own = run.fontFamily;
+	// A run already in an emoji or symbol face draws its emoji itself.
+	const emojiFace = own && /^segoe ui (emoji|symbol)$/iu.test(own.trim()) ? own : SEGOE_UI_EMOJI;
+	const groups: { family: string | undefined; text: string }[] = [];
+	const shown = run.marker && !run.marker.picture ? run.text.slice(0, run.marker.length) : run.text;
+	if (run.marker?.picture) return [run];
+	for (const { segment } of graphemes.segment(shown)) {
+		const family = /^\s+$/u.test(segment)
+			? undefined
+			: isEmojiPresentation(segment)
+				? emojiFace
+				: [...segment].length === 1
+					? (wordSymbolFallbackFamily(segment, own, run.fontFallback) ?? own ?? '')
+					: (own ?? '');
+		const last = groups.at(-1);
+		if (last && (family === undefined || last.family === undefined || last.family === family)) {
+			last.text += segment;
+			last.family ??= family;
+		} else groups.push({ family, text: segment });
+	}
+	const fallback = (family: string | undefined) => family !== undefined && family !== (own ?? '');
+	if (!groups.some((group) => fallback(group.family))) return [run];
+	const authored = { authoredFontFamily: run.authoredFontFamily ?? own };
+	if (run.marker) {
+		if (groups.length !== 1) return [run];
+		const { fontFallback: _fontFallback, ...style } = run;
+		return [{ ...style, fontFamily: groups[0]!.family!, ...(own ? authored : {}) }];
+	}
+	const { breakAfter, fontFallback, ...style } = run;
+	return groups.map(({ family, text }, index) => ({
+		...style,
+		text,
+		...(fallback(family)
+			? { fontFamily: family!, ...(own ? authored : {}) }
+			: {
+					...(own ? { fontFamily: own } : {}),
+					...(fontFallback ? { fontFallback } : {}),
+				}),
+		sourceLength: text.length,
+		...(index === groups.length - 1 && breakAfter ? { breakAfter } : {}),
+	}));
 }
