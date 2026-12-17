@@ -3,15 +3,17 @@
 // `scripts/docx-word-content-control-probe.ps1`).
 //
 // What the probe showed (the corpus gap `content-control-line-height`): a content control does not
-// change its line. A check box content control and a plain MS Gothic run give the same 14.25 pt line
-// at 11 pt (against 12 to 12.75 pt for Courier New), so the line height follows the FONT of the
-// symbol, which the host's measurer owns. `word-measurer.ts` carries the measured heights; the
-// layout only has to ask for the font of each run.
+// change its line. A check box content control and a plain MS Gothic run give the same 14.5 pt line
+// at 11 pt (against 12.5 pt for Courier New), so the line height follows the FONT of the symbol,
+// which the host's measurer owns. `word-measurer.ts` carries the measured heights; the layout only
+// has to ask for the font of each run. The symbol of a Courier New run, in or out of a check box,
+// is drawn in Segoe UI Symbol and the line takes its ascent (15 pt), which the layout gives through
+// `layout/word-symbol-fallback.ts` (the per-font probe in `__fixtures__/word-symbol-fallback/`).
 //
-// `unmodelled` lists the case whose height is a font fallback that depends on the installed fonts:
-// a symbol in a Courier New run inside a check box (15.75 pt, against 12 pt for the same symbol in a
-// plain run), which no per-font height can reproduce. A Latin run set in MS Gothic is 15 pt in Word
-// and 14.25 pt here, inside the 1 pt tolerance.
+// The probe was re-recorded with Word 16.0.20625 on Windows build 26300. Its first recording
+// (Word 16.0.20527) had the plain Courier New symbol at 12 pt and the check box at 15.75 pt, which
+// no font rule could give; Word now lays both out on Segoe UI Symbol. Positions are read on the
+// screen's pixel grid (0.5 pt at 144 dpi, 0.75 pt at 96 dpi), hence the 1 pt tolerance.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadDocx } from './index';
@@ -30,7 +32,6 @@ const probe = JSON.parse(
 	).replace(/^﻿/, ''),
 ) as Probe;
 const PT_PER_PX = 0.75;
-const unmodelled = new Set(['cbcourier']);
 
 /** Top y (pt) of every paragraph, in order. */
 async function tops(): Promise<number[]> {
@@ -53,7 +54,6 @@ describe('content control line heights against the Word probe', () => {
 		const ours = await tops();
 		const wordHeight = probe.rows[2 * at + 2]!.y - probe.rows[2 * at + 1]!.y;
 		const ourHeight = ours[2 * at + 2]! - ours[2 * at + 1]!;
-		if (unmodelled.has(name)) expect(Math.abs(ourHeight - wordHeight)).toBeGreaterThan(1);
-		else expect(Math.abs(ourHeight - wordHeight)).toBeLessThanOrEqual(1);
+		expect(Math.abs(ourHeight - wordHeight)).toBeLessThanOrEqual(1);
 	});
 });

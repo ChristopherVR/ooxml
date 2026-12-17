@@ -79,7 +79,15 @@ describe("Word's face for a symbol the run's font lacks", () => {
 		expect(wordSymbolFallbackFamily('①', 'Times New Roman')).toBe('Cambria Math');
 		expect(wordSymbolFallbackFamily('⑴', 'Calibri')).toBe('MS Gothic');
 		expect(wordSymbolFallbackFamily('⬀', 'Calibri')).toBe('Segoe UI Symbol');
-		expect(wordSymbolFallbackFamily('⌫', 'Calibri')).toBeUndefined();
+		// Word 16.0.20625 (the per-font probe, word-symbol-fallback-probe.test.ts): "⌫", which
+		// only Segoe UI Symbol has, is drawn in it whatever the base font.
+		expect(wordSymbolFallbackFamily('⌫', 'Calibri')).toBe('Segoe UI Symbol');
+		expect(wordSymbolFallbackFamily('⌫', 'Courier New')).toBe('Segoe UI Symbol');
+		expect(wordSymbolFallbackFamily('☒', 'Courier New')).toBe('Segoe UI Symbol');
+		// Beside a serif or monospaced font Word draws these in Yu Gothic or MS Mincho, not modelled.
+		expect(wordSymbolFallbackFamily('⑴', 'Times New Roman')).toBeUndefined();
+		expect(wordSymbolFallbackFamily('━', 'Courier New')).toBeUndefined();
+		expect(wordSymbolFallbackFamily('━', 'Arial')).toBe('MS Gothic');
 		expect(wordSymbolFallbackFamily('☐', 'Cambria')).toBe('Segoe UI Symbol');
 		expect(wordSymbolFallbackFamily('é', 'Calibri')).toBeUndefined();
 	});
@@ -101,6 +109,7 @@ describe("Word's face for a symbol the run's font lacks", () => {
 	it('gives a list label the face of the symbol it draws (M-143)', async () => {
 		const [titled] = await lines([paragraph(run('Hx', 'Arial'), true)]);
 		expect(titled!.fonts[0]).toBe('⇒|Cambria Math');
-		expect(titled!.height).toBe(84.4);
+		// The label keeps the text's descent (#998): Arial's, not Cambria Math's.
+		expect(titled!.height).toBe(84);
 	});
 });

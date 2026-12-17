@@ -214,7 +214,7 @@ export function runsWithWordSymbolFallback(
 	const authored = { authoredFontFamily: run.authoredFontFamily ?? own };
 	if (run.marker) {
 		if (groups.length !== 1) return [run];
-		const { fontFallback, ...style } = run;
+		const { fontFallback: _fontFallback, ...style } = run;
 		return [{ ...style, fontFamily: groups[0]!.family!, ...(own ? authored : {}) }];
 	}
 	const { breakAfter, fontFallback, ...style } = run;

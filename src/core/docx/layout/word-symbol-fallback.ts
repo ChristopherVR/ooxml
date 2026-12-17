@@ -54,12 +54,17 @@ function wordFace(family: string, fallback?: FontFallback): string | undefined {
 }
 
 const SEGOE_UI_SYMBOL = 'Segoe UI Symbol';
+const MS_GOTHIC = 'MS Gothic';
 /** Miscellaneous Symbols and Dingbats go to Segoe UI Symbol even when Arial has them. */
 const SYMBOL_FACES = [SEGOE_UI_SYMBOL];
-/** Other symbol blocks: Arial, Cambria Math, then MS Gothic. */
-const SHAPE_FACES = ['Arial', 'Cambria Math', 'MS Gothic'];
-/** Miscellaneous Symbols and Arrows, after those, Segoe UI Symbol. */
-const ARROW_SYMBOL_FACES = [...SHAPE_FACES, SEGOE_UI_SYMBOL];
+/** Other symbol blocks: Arial, Cambria Math, MS Gothic, then Segoe UI Symbol. */
+const SHAPE_FACES = ['Arial', 'Cambria Math', MS_GOTHIC, SEGOE_UI_SYMBOL];
+/**
+ * The faces whose symbols Word draws in MS Gothic. Beside other fonts Word takes Yu Gothic ("⑴")
+ * or MS Mincho ("━") instead (Times New Roman, Cambria, Courier New, Consolas and an unknown font
+ * drawn with Cambria), whose lines are not modelled: such a symbol stays in the run's font.
+ */
+const GOTHIC_BASES = new Set(['calibri', 'arial']);
 
 /**
  * The family Word draws `char` with, and lays its line out on, when the run's font lacks it, or
@@ -70,8 +75,10 @@ const ARROW_SYMBOL_FACES = [...SHAPE_FACES, SEGOE_UI_SYMBOL];
  * Miscellaneous Symbol or Dingbat goes to Segoe UI Symbol ("✓ ☐ ★ ➢ ⚠ ☀ ♡", also "♦ ☺" that Arial
  * and Times New Roman have; 1.33 em); any other symbol to Arial ("■ ▪ ► ═ █"), else Cambria Math
  * ("◆ ⇒ ↚ ∄ ⌀ ① ⋅ ⟂ ⬆", Cambria's 1.172 em: M-143's heading labels), else MS Gothic ("⑴ ━ ▂"),
- * and only in Miscellaneous Symbols and Arrows to Segoe UI Symbol ("⬀"): "⌫", which only Segoe UI
- * Symbol has, stays in the run's font.
+ * else Segoe UI Symbol ("⬀ ⌫"). The Word probe of `__fixtures__/word-symbol-fallback/` (Word
+ * 16.0.20625, Windows build 26300: Calibri, Arial, Times New Roman, Cambria, Courier New,
+ * Consolas and an unknown font, 11 to 36 pt, the faces read from Word's PDF) holds that order for
+ * every base font, a monospaced one included, except the MS Gothic step (`GOTHIC_BASES`).
  */
 export function wordSymbolFallbackFamily(
 	char: string,
@@ -83,14 +90,10 @@ export function wordSymbolFallbackFamily(
 	const face = wordFace(family?.trim() || DEFAULT_FONT_FAMILY, fallback);
 	const own = face && coverageOf(face);
 	if (!own || covers(own, code)) return undefined;
-	const faces =
-		code >= 0x2600 && code <= 0x27bf
-			? SYMBOL_FACES
-			: code >= 0x2b00
-				? ARROW_SYMBOL_FACES
-				: SHAPE_FACES;
-	return faces.find((name) => {
+	const faces = code >= 0x2600 && code <= 0x27bf ? SYMBOL_FACES : SHAPE_FACES;
+	const found = faces.find((name) => {
 		const ranges = coverageOf(name);
 		return ranges && covers(ranges, code);
 	});
+	return found === MS_GOTHIC && !GOTHIC_BASES.has(face.trim().toLowerCase()) ? undefined : found;
 }
