@@ -126,6 +126,26 @@ describe('reading view overlay', () => {
 		expect(mountOverlay(0).get(`[${READING_VIEW_COUNTER_ATTR}]`).text()).toBe('1 / 3');
 	});
 
+	it('announces slide position after keyboard and button navigation', async () => {
+		const wrapper = mountOverlay();
+		try {
+			const status = wrapper.get('[role="status"]');
+			expect(status.text()).toBe('Slide 1 of 3');
+
+			press('ArrowRight');
+			await nextTick();
+
+			expect(status.text()).toBe('Slide 2 of 3');
+
+			await wrapper.get('button[aria-label="Previous"]').trigger('click');
+
+			expect(status.text()).toBe('Slide 1 of 3');
+			expect(wrapper.get(`[${READING_VIEW_COUNTER_ATTR}]`).attributes('aria-hidden')).toBe('true');
+		} finally {
+			wrapper.unmount();
+		}
+	});
+
 	it('offers previous, next and a way back to Normal', () => {
 		const labels = mountOverlay(1)
 			.findAll('button')

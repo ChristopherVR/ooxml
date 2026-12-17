@@ -88,7 +88,12 @@ const nextDisabled = computed(() => !canGoNext(state.value, props.slides.length)
 			>
 				<ChevronLeft :size="16" aria-hidden="true" />
 			</button>
-			<span v-bind="counterAttrs" class="pptx-vue-reading-counter">{{ counter }}</span>
+			<span v-bind="counterAttrs" class="pptx-vue-reading-counter" aria-hidden="true">{{
+				counter
+			}}</span>
+			<span class="pptx-vue-reading-status" role="status" aria-atomic="true">
+				{{ t('pptx.statusBar.slideOf', { current: state.slideIndex + 1, total: slides.length }) }}
+			</span>
 			<button
 				type="button"
 				class="pptx-vue-reading-control"
@@ -162,6 +167,16 @@ const nextDisabled = computed(() => !canGoNext(state.value, props.slides.length)
 .pptx-vue-reading-control:disabled {
 	opacity: 0.3;
 	cursor: default;
+}
+
+/* Keep the localized live region accessible without changing the compact counter. */
+.pptx-vue-reading-status {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .pptx-vue-reading-counter {
