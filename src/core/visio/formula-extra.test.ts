@@ -22,6 +22,28 @@ const resolve = (reference: { shapeId?: string; cell: string }): VisioFormulaVal
 const run = (source: string, table = resolve) => evaluateVisioFormula(source, table);
 const number = (source: string) => run(source).value;
 
+describe('LANGUAGE', () => {
+	it.each([
+		['LANGUAGE("en-us")', 1033],
+		['LANGUAGE("es-es")', 3082],
+		['LANGUAGE("NL-nl")', 1043],
+		['LANGUAGE("1033")', 1033],
+		['LANGUAGE("en-"&UPPER("gb"))', 2057],
+		['LANGUAGE("es-ES")=LANGUAGE("3082")', 1],
+	])('resolves %s to a scalar', (formula, value) => {
+		expect(analyzeVisioFormula(formula).unsupportedFunctions).toEqual([]);
+		expect(run(formula)).toEqual({ value, unit: 'scalar' });
+	});
+
+	it('does not guess neutral or unknown locales or truncate invalid inputs', () => {
+		for (const input of ['en', 'xx-XX', '1033.5', '1033foo', '']) {
+			expect(() => run(`LANGUAGE("${input}")`)).toThrow(/locale/);
+		}
+		expect(() => run('LANGUAGE()')).toThrow(/argument count/);
+		expect(() => run('LANGUAGE("en-us","es-es")')).toThrow(/argument count/);
+	});
+});
+
 describe('STRSAMEEX', () => {
 	it.each([
 		['STRSAMEEX("Draft","DRAFT",0,1)', 1],
