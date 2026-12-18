@@ -2033,8 +2033,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Word's bold `!Undefined Bookmark, NAME`, and a result without a `\#` picture takes the dollar
       sign and digit grouping of the cells it reads (`$1,010.00`; `docx/formula-table.test.ts`,
       Word 16.0.20625). Still open there: a result with more digits than four takes two decimals
-      where Word keeps the operands' scale (`$5.00 / $7.25` is `$0.6897`), bookmarks in headers,
-      footers and notes are not found by name, and `SUM(Missing)` (Word: `!Syntax Error`) keeps its
+      where Word keeps the operands' scale (`$5.00 / $7.25` is `$0.6897`), a formula naming a bookmark in a header,
+      footer or note keeps its saved result, and `SUM(Missing)` (Word: `!Syntax Error`) keeps its
       saved result. Bookmark
       numbers come from the paragraph a bookmark starts in. The load notice names those a document
       holds
