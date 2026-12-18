@@ -103,14 +103,18 @@ afterEach(() => {
  * 36225299787), so this waits for the composer, up to a generous deadline.
  */
 async function flush(): Promise<void> {
-	const deadline = Date.now() + 10_000;
-	do {
+	for (let round = 0; round < 200; round += 1) {
 		await act(async () => {
+			await vi.dynamicImportSettled();
 			await new Promise((resolve) => {
 				setTimeout(resolve, 0);
 			});
 		});
-	} while (!host?.querySelector('textarea') && Date.now() < deadline);
+		if (host?.querySelector('textarea')) {
+			return;
+		}
+	}
+	throw new Error('the AI panel never rendered its composer');
 }
 
 describe('aiChatPanel', () => {

@@ -73,9 +73,14 @@ async function flush(): Promise<void> {
 	});
 }
 
-async function flushUntil(isDone: () => boolean, timeoutMs = 10_000): Promise<void> {
-	const deadline = Date.now() + timeoutMs;
-	while (!isDone() && Date.now() < deadline) {
+async function flushUntil(isDone: () => boolean, maxRounds = 200): Promise<void> {
+	for (let round = 0; !isDone(); round += 1) {
+		if (round >= maxRounds) {
+			throw new Error('flushUntil: the condition never held');
+		}
+		await act(async () => {
+			await vi.dynamicImportSettled();
+		});
 		await flush();
 	}
 }

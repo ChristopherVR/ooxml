@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import type { PptxAiBridge, PptxAiConfig } from 'ooxml-ui/pptx/ai';
 import type { PptxSlide } from 'pptx-viewer-core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import AiChatPanel from './AiChatPanel.vue';
 
@@ -47,13 +47,17 @@ function stubConfig(): PptxAiConfig {
  * composer appears, up to a generous deadline.
  */
 async function settle(target: ReturnType<typeof mount>): Promise<void> {
-	const deadline = Date.now() + 10_000;
-	do {
+	for (let round = 0; round < 200; round += 1) {
+		await vi.dynamicImportSettled();
 		await flushPromises();
 		await new Promise((resolve) => {
 			setTimeout(resolve, 0);
 		});
-	} while (!target.find('textarea').exists() && Date.now() < deadline);
+		if (target.find('textarea').exists()) {
+			return;
+		}
+	}
+	throw new Error('the AI panel never rendered its composer');
 }
 
 let wrapper: ReturnType<typeof mount> | null = null;

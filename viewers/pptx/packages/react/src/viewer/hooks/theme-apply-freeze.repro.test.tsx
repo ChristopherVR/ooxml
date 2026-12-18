@@ -42,7 +42,7 @@ import type {
 import React, { act, useCallback, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { CanvasSize } from '../types';
 import type { EditorHistoryResult } from './useEditorHistory';
@@ -186,14 +186,17 @@ async function flush(): Promise<void> {
 	});
 }
 
-async function flushUntil(isDone: () => boolean, timeoutMs = 8000): Promise<void> {
-	const deadline = Date.now() + timeoutMs;
-	while (Date.now() < deadline) {
+async function flushUntil(isDone: () => boolean, maxRounds = 200): Promise<void> {
+	for (let round = 0; round < maxRounds; round += 1) {
+		await act(async () => {
+			await vi.dynamicImportSettled();
+		});
 		await flush();
 		if (isDone()) {
 			return;
 		}
 	}
+	throw new Error('flushUntil: the condition never held');
 }
 
 describe('theme colour apply does not freeze via a reparse loop', () => {

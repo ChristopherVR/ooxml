@@ -60,9 +60,14 @@ async function mount(
 	await act(async () =>
 		root.render(<Harness content={deck} initialSlide={initialSlide} handle={handle} />),
 	);
-	const deadline = Date.now() + 10000;
-	while ((latest.loading || !latest.canvasProps.activeSlide) && Date.now() < deadline) {
+	// Rounds, not a clock: each first waits for the lazy imports in flight, and a load that never
+	// finishes fails here instead of in a later assertion.
+	for (let round = 0; latest.loading || !latest.canvasProps.activeSlide; round += 1) {
+		if (round >= 200) {
+			throw new Error('gave up waiting for the deck to load');
+		}
 		await act(async () => {
+			await vi.dynamicImportSettled();
 			await new Promise<void>((resolve) => {
 				setTimeout(resolve, 0);
 			});

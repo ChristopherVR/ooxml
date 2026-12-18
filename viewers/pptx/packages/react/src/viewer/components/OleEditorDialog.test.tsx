@@ -52,33 +52,38 @@ async function flush(rounds = 10): Promise<void> {
 }
 
 /**
- * Poll until the dialog's "Loading content..." placeholder disappears. A nested-deck load runs the
- * full save/load pipeline, and a document load imports the Word reader on first use, so both can
- * take far longer than a fixed number of flushes; the bound is time, not rounds.
+ * Wait until `condition` holds, by rounds and not by time. A document load imports the Word reader
+ * on first use, which takes as long as the machine is busy, so each round first waits for the
+ * imports in flight; the rounds left are the load's own event-loop turns (a nested-deck load or
+ * commit runs the full save/load pipeline), whose number does not depend on the load of the
+ * machine. A 15 s deadline that gave up silently failed the next assertion instead of saying what
+ * never happened, so this throws.
  */
-async function waitForLoadingToFinish(timeoutMs = 15_000): Promise<void> {
-	const deadline = Date.now() + timeoutMs;
-	while (Date.now() < deadline) {
-		if (!container.textContent?.includes(translationsEn['pptx.ole.editDialog.loading']!)) {
-			return;
-		}
-		await flush(5);
-	}
-}
-
-/**
- * Poll `condition` until it is truthy, flushing in between. A nested-deck
- * COMMIT (like its load) runs the full `PptxHandler` save/load pipeline, so a
- * fixed-count flush after the edit is a source of flake under full-suite
- * load; this mirrors {@link waitForLoadingToFinish}'s polling shape.
- */
-async function waitUntil(condition: () => boolean, maxRounds = 50): Promise<void> {
-	for (let i = 0; i < maxRounds; i++) {
+async function until(what: string, condition: () => boolean, maxRounds = 200): Promise<void> {
+	for (let round = 0; round < maxRounds; round += 1) {
 		if (condition()) {
 			return;
 		}
+		await act(async () => {
+			await vi.dynamicImportSettled();
+		});
 		await flush(5);
 	}
+	throw new Error(`gave up waiting for ${what}`);
+}
+
+/** Wait until the dialog's "Loading content..." placeholder disappears. */
+async function waitForLoadingToFinish(): Promise<void> {
+	const loading = translationsEn['pptx.ole.editDialog.loading']!;
+	await until(
+		'the dialog to finish loading its content',
+		() => !(container.textContent ?? '').includes(loading),
+	);
+}
+
+/** Wait for `condition` after an edit (a nested-deck commit runs the full save/load pipeline). */
+async function waitUntil(condition: () => boolean, maxRounds = 200): Promise<void> {
+	await until('the edit to be committed', condition, maxRounds);
 }
 
 async function makeXlsxElement(): Promise<OlePptxElement> {

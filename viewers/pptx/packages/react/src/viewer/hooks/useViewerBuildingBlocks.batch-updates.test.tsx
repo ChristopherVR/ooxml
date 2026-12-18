@@ -3,7 +3,7 @@ import { PptxHandler } from 'pptx-viewer-core';
 import React, { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import type { PowerPointViewerHandle } from '../types';
 import { useViewerBuildingBlocks } from './useViewerBuildingBlocks';
@@ -43,9 +43,14 @@ async function mount() {
 	document.body.append(container);
 	root = createRoot(container);
 	await act(async () => root.render(<Harness content={content} />));
-	const deadline = Date.now() + 10000;
-	while (latest.loading && Date.now() < deadline) {
+	// Rounds, not a clock: each first waits for the lazy imports in flight, and a load that never
+	// finishes fails here instead of in a later assertion.
+	for (let round = 0; latest.loading; round += 1) {
+		if (round >= 200) {
+			throw new Error('gave up waiting for the deck to load');
+		}
 		await act(async () => {
+			await vi.dynamicImportSettled();
 			await new Promise<void>((resolve) => {
 				setTimeout(resolve, 0);
 			});
