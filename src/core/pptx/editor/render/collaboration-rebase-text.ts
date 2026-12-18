@@ -84,7 +84,9 @@ function versionOf(base: readonly Char[], next: readonly Char[]): Version {
 			kept.push(undefined);
 		}
 		if (change.toEnd > change.toStart) {
-			added.set(change.fromStart, next.slice(change.toStart, change.toEnd));
+			// The one before may be at this very place, now that this one moved to its first.
+			const before = added.get(change.fromStart) ?? [];
+			added.set(change.fromStart, before.concat(next.slice(change.toStart, change.toEnd)));
 		}
 		offset = change.toEnd - change.fromEnd;
 	}

@@ -284,3 +284,42 @@ describe('rebaseSlides in tables and charts', () => {
 		});
 	});
 });
+
+it('keeps every letter two people type, however alike the letters are', () => {
+	let state = 7;
+	const below = (count: number): number => {
+		state = (state * 1103515245 + 12345) & 0x7fffffff;
+		return (state >> 8) % count;
+	};
+	const letters = (count: number): string =>
+		Array.from({ length: count }, () => 'aab: '.charAt(below(5))).join('');
+	const typeInto = (text: string): string => {
+		let next = text;
+		for (let times = 1 + below(3); times > 0; times--) {
+			const at = below(next.length + 1);
+			next = next.slice(0, at) + letters(1 + below(6)) + next.slice(at);
+		}
+		return next;
+	};
+	const sorted = (text: string): string => [...text].sort().join('');
+	const wrong: string[][] = [];
+	const check = (base: string, mine: string, theirs: string): void => {
+		const [merged] = rebaseSlides(
+			[slide('s', [shape('a', typed(base))])],
+			[slide('s', [shape('a', typed(mine))])],
+			[slide('s', [shape('a', typed(theirs))])],
+		);
+		const { text } = merged!.elements[0] as { text: string };
+		// The same typing by both counts once.
+		const alike = mine === theirs || base === '';
+		if (!alike && sorted(text + base) !== sorted(mine + theirs)) {
+			wrong.push([base, mine, theirs, text]);
+		}
+	};
+	check('<0:19>s1c<1:15>', '<1:105><0:19>s1c<1:43><1:15>', '<0:75><0:19>s1c<1:15><2:50>');
+	for (let round = 0; round < 3000; round++) {
+		const base = letters(below(10));
+		check(base, typeInto(base), typeInto(base));
+	}
+	expect(wrong).toStrictEqual([]);
+});
