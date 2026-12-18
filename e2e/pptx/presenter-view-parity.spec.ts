@@ -70,6 +70,7 @@ const ONE_SLIDE_DECK = fixture('linked-textbox.pptx');
 const FORM_FACTORS = [
 	{ name: 'desktop', device: { viewport: { width: 1440, height: 900 } } },
 	{ name: 'phone', device: devices['Pixel 7'] },
+	{ name: 'phone landscape', device: devices['Pixel 7 landscape'] },
 ] as const;
 
 /** Strip slots only; dividers and the spacer carry no control node. */
@@ -344,10 +345,9 @@ test.describe('cross-binding presenter view', () => {
 		);
 	}
 
-	// Portrait only: in landscape the React demo's Present button does not start
-	// the show under emulation, so the console never opens there. The landscape
-	// fit is covered by each binding's unit tests.
-	for (const phone of ['Pixel 7'] as const) {
+	// Both orientations. Landscape once ran portrait only, because React opened its
+	// slides pane at load on a landscape phone (as a full-screen sheet over Present).
+	for (const phone of ['Pixel 7', 'Pixel 7 landscape'] as const) {
 		test(
 			`the phone console is one column with the slide across the screen (${phone})`,
 			{ tag: '@cross-binding' },

@@ -10,6 +10,11 @@
  * End on the bar and folds the other tools into a More panel on a narrow screen,
  * and every show root clips instead of scrolling.
  *
+ * Also here: the show starts on a LANDSCAPE phone. React opened its slides pane at
+ * load there (its default read the width alone, and a landscape phone is wider
+ * than the mobile breakpoint), and the mobile chrome draws that pane as a
+ * full-screen sheet over the Present button.
+ *
  * Run: bunx playwright test present-toolbar-phone
  */
 import { devices, expect, test } from '@playwright/test';
@@ -23,6 +28,7 @@ test.setTimeout(120_000);
 
 const DECK = fixture('linked-textbox.pptx');
 const PHONE = devices['Pixel 7'];
+const LANDSCAPE = devices['Pixel 7 landscape'];
 
 async function startShow(page: Page, origin: string): Promise<void> {
 	await loadDeckAt(page, origin, DECK);
@@ -123,6 +129,36 @@ test.describe('cross-binding show toolbar on a phone', () => {
 					problems.push(`${framework.name}: the show scrolled sideways (${scrolled})`);
 				}
 			}
+			expect(problems.join('\n')).toBe('');
+		},
+	);
+
+	test(
+		'the show starts on a landscape phone',
+		{ tag: '@cross-binding' },
+		async ({ browser }, testInfo) => {
+			const results = await acrossFrameworks(
+				browser,
+				testInfo,
+				async (page, origin) => {
+					await loadDeckAt(page, origin, DECK);
+					// Nothing covers the Present button at load: a real (unforced) click reaches it.
+					await page
+						.getByRole('button', { name: /^present$|slide show/iu })
+						.first()
+						.click({ timeout: 10_000 });
+					try {
+						await waitForShowSettled(page, 15_000);
+						return true;
+					} catch {
+						return false;
+					}
+				},
+				{ device: LANDSCAPE },
+			);
+			const problems = results
+				.filter(({ value }) => !value)
+				.map(({ framework }) => `${framework.name}: Present did not start the show in landscape`);
 			expect(problems.join('\n')).toBe('');
 		},
 	);

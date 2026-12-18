@@ -3,7 +3,12 @@
  *
  * Separated from core state to keep each hook focused and under 300 lines.
  */
-import { createFormatPaneController, initialInspectorOpen } from 'ooxml-ui/pptx';
+import {
+	createFormatPaneController,
+	detectTouchDevice,
+	initialInspectorOpen,
+	isMobileViewport,
+} from 'ooxml-ui/pptx';
 import type { FormatPaneController } from 'ooxml-ui/pptx';
 import { useState } from 'react';
 
@@ -108,23 +113,30 @@ export interface ViewerUIState {
 /*  Hook                                                              */
 /* ------------------------------------------------------------------ */
 
+/** Whether the viewer opens with its side panes shown: anything but the mobile chrome. */
+export function startsWithDesktopPanels(): boolean {
+	return (
+		typeof window === 'undefined' ||
+		!isMobileViewport(window.innerWidth, window.innerHeight, detectTouchDevice())
+	);
+}
+
 export function useViewerUIState(inspectorInitiallyOpen?: boolean): ViewerUIState {
 	// ── UI Panel State ────────────────────────────────────────────────
 	const [isCompactToolbarOpen, setIsCompactToolbarOpen] = useState(false);
 	const [toolbarSection, setToolbarSection] = useState<ToolbarSection>('home');
 	// Default closed on mobile so the canvas owns the screen on first paint;
-	// the bottom action bar's "Slides" button is the entry point.
-	const [isSlidesPaneOpen, setIsSlidesPaneOpen] = useState(() =>
-		typeof window === 'undefined' ? true : window.innerWidth >= 768,
-	);
+	// the bottom action bar's "Slides" button is the entry point. "Mobile" is the
+	// chrome's own rule (`isMobileViewport`), not the width alone: a landscape
+	// phone is wider than the 768px breakpoint, so a width test opened the slides
+	// pane there, which the mobile chrome draws as a full-screen sheet over the
+	// Present button.
+	const [isSlidesPaneOpen, setIsSlidesPaneOpen] = useState(startsWithDesktopPanels);
 	// Default open on desktop to match Vue/Angular; closed on mobile so the
 	// canvas owns the screen on first paint (same reasoning as isSlidesPaneOpen
 	// above - mobile opens it via the bottom bar's "Format" button instead).
 	const [isInspectorPaneOpen, setIsInspectorPaneOpen] = useState(() =>
-		initialInspectorOpen(
-			inspectorInitiallyOpen,
-			typeof window === 'undefined' || window.innerWidth >= 768,
-		),
+		initialInspectorOpen(inspectorInitiallyOpen, startsWithDesktopPanels()),
 	);
 	const [isMobileInsertOpen, setIsMobileInsertOpen] = useState(false);
 	const [isSlideNotesCollapsed, setIsSlideNotesCollapsed] = useState(true);
