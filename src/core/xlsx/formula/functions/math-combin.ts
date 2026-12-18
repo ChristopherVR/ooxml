@@ -6,21 +6,35 @@ import type { FunctionSpec } from './types';
 
 const C = 'Math & Trig';
 
+/** Excel's FACT is #NUM! above 170 and FACTDOUBLE above 300; a loop never outlives the overflow. */
 export const fact = (n: number): number => {
-	if (n < 0) fail(ERR.NUM);
+	const top = Math.trunc(n);
+	if (n < 0 || top > 170) fail(ERR.NUM);
 	let out = 1;
-	for (let i = 2; i <= Math.trunc(n); i++) out *= i;
+	for (let i = 2; i <= top; i++) out *= i;
 	return out;
 };
+
+/** Excel rejects an n of 2^31 - 1 or more in COMBIN, COMBINA and PERMUT. */
+export const MAX_COMBINATORIC_N = 2147483646;
+
+/** C(n, k) for any n: the terms only grow, so the loop ends at the first overflow. */
+function choose(nn: number, kk: number): number {
+	if (kk > nn) fail(ERR.NUM);
+	const m = Math.min(kk, nn - kk);
+	let out = 1;
+	for (let i = 1; i <= m; i++) {
+		out = (out * (nn - m + i)) / i;
+		if (!Number.isFinite(out)) fail(ERR.NUM);
+	}
+	return Math.round(out);
+}
 
 export function combin(n: number, k: number): number {
 	const nn = Math.trunc(n);
 	const kk = Math.trunc(k);
-	if (nn < 0 || kk < 0 || kk > nn) fail(ERR.NUM);
-	let out = 1;
-	for (let i = 1; i <= Math.min(kk, nn - kk); i++)
-		out = (out * (nn - Math.min(kk, nn - kk) + i)) / i;
-	return Math.round(out);
+	if (nn < 0 || kk < 0 || kk > nn || nn > MAX_COMBINATORIC_N) fail(ERR.NUM);
+	return choose(nn, kk);
 }
 
 const gcd2 = (a: number, b: number): number => (b === 0 ? a : gcd2(b, a % b));
@@ -38,7 +52,7 @@ export const COMBINATORIC_FUNCTIONS: FunctionSpec[] = [
 		const value = scalar(args[0]);
 		if (typeof value === 'boolean') fail(ERR.VALUE);
 		const n = toNumber(value);
-		if (n < -1) fail(ERR.NUM);
+		if (n < -1 || Math.trunc(n) > 300) fail(ERR.NUM);
 		let out = 1;
 		for (let i = Math.trunc(n); i > 1; i -= 2) out *= i;
 		return finite(out);
@@ -63,7 +77,8 @@ export const COMBINATORIC_FUNCTIONS: FunctionSpec[] = [
 			if (n < 0 || (k ?? 0) < 0) fail(ERR.NUM);
 			const number = Math.trunc(n);
 			const chosen = Math.trunc(k ?? 0);
-			return number === 0 && chosen === 0 ? 1 : combin(number + chosen - 1, chosen);
+			if (number > MAX_COMBINATORIC_N || chosen > MAX_COMBINATORIC_N) fail(ERR.NUM);
+			return number === 0 && chosen === 0 ? 1 : choose(number + chosen - 1, chosen);
 		},
 	),
 	spec(

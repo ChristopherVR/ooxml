@@ -178,9 +178,12 @@ export const STATISTICAL_SHAPE: FunctionSpec[] = [
 		(n, k) => {
 			const nn = Math.trunc(n);
 			const kk = Math.trunc(k ?? 0);
-			if (nn < 0 || kk < 0 || kk > nn) fail(ERR.NUM);
+			if (nn < 0 || kk < 0 || kk > nn || nn > 2147483646) fail(ERR.NUM);
 			let out = 1;
-			for (let i = 0; i < kk; i++) out *= nn - i;
+			for (let i = 0; i < kk; i++) {
+				out *= nn - i;
+				if (!Number.isFinite(out)) fail(ERR.NUM);
+			}
 			return out;
 		},
 	),
