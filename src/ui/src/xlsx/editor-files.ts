@@ -23,6 +23,7 @@ import type { SaveWorkbookOptions } from 'ooxml-core/xlsx/load';
 import { contentNotes, createTemplateWorkbook, formatNotes, type TemplateId } from './backstage';
 import type { EditorCore } from './editor-core';
 import type { RecoveryEntry } from '../files/recovery-store';
+import { assertReplaceable, isReplacementRefusal } from '../files/content-replacement';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
 import { emit, type FileCommand } from './events';
 import {
@@ -33,6 +34,7 @@ import {
 	currentExtension,
 	downloadBytes,
 	extensionOf,
+	keepSaveFormat,
 	needsExcelPackage,
 	pickFile,
 	rememberSaveFormat,
@@ -100,6 +102,8 @@ export async function loadInto(
 	chrome?: FileChrome,
 	cloud?: CloudOpenedFile,
 	restored?: RecoveryEntry,
+	/** Shows the workbook in place of `showWorkbook`, as a change of the open file. */
+	replace?: (workbook: Workbook, calculate: boolean) => boolean,
 ): Promise<void> {
 	const restoring = !!restored;
 	const generation = ++core.loadGeneration;
@@ -137,7 +141,12 @@ export async function loadInto(
 				if (generation !== core.loadGeneration) return;
 				// Password errors come from the format loader, which only such a file loads.
 				const { isOoxmlCryptoError } = await import('ooxml-core/xlsx/load');
-				if (!isOoxmlCryptoError(error) || error.code === 'data-integrity' || !core.host.isConnected)
+				if (
+					replace ||
+					!isOoxmlCryptoError(error) ||
+					error.code === 'data-integrity' ||
+					!core.host.isConnected
+				)
 					throw error;
 				if (error.code === 'incorrect-password')
 					core.ctx.toast(core.ctx.t(error.message), 'warning');
@@ -155,14 +164,16 @@ export async function loadInto(
 			prepareChartPainter(workbook),
 		]);
 		if (generation !== core.loadGeneration) return;
-		const stoppedOnPage = showWorkbook(
-			core,
-			workbook,
-			fileName || core.fileName || DEFAULT_FILE_NAME,
-			chrome,
-			deferCalculation,
-			password !== undefined,
-		);
+		const stoppedOnPage = replace
+			? replace(workbook, deferCalculation)
+			: showWorkbook(
+					core,
+					workbook,
+					fileName || core.fileName || DEFAULT_FILE_NAME,
+					chrome,
+					deferCalculation,
+					password !== undefined,
+				);
 		if (
 			workbook.format === 'ods' &&
 			workbook.hasBasicCatalog &&
@@ -181,6 +192,8 @@ export async function loadInto(
 				),
 				'warning',
 			);
+		// The notices below are about a file that opens, not about a change of the open one.
+		if (replace) return;
 		if (cloud) {
 			// Set after showing: showing a workbook drops the previous file's storage and lock.
 			core.fileStorage = cloud.storage;
@@ -204,7 +217,7 @@ export async function loadInto(
 		}
 	} catch (cause) {
 		if (generation !== core.loadGeneration) return;
-		throw reportError(core, cause);
+		throw replace && isReplacementRefusal(cause) ? cause : reportError(core, cause);
 	} finally {
 		if (generation === core.loadGeneration) {
 			core.loading = false;
@@ -230,6 +243,68 @@ export async function loadInto(
 				});
 		}
 	}
+}
+
+/**
+ * Shows `bytes`, an edited copy of the open workbook, as a change of it (see `ReplaceableContent`):
+ * the file, the active sheet, the selection and the scroll position stay. The edit session is new,
+ * so the undo history starts afresh.
+ */
+export async function replaceInto(
+	core: EditorCore,
+	bytes: Uint8Array | ArrayBuffer,
+	chrome?: FileChrome,
+): Promise<void> {
+	const { revision, workbook: before } = core;
+	const check = () =>
+		assertReplaceable({
+			open: core.host.isConnected && !!before && core.workbook === before,
+			readOnly: core.readOnly,
+			// A room still being joined would replace the content just as well.
+			shared: core.collab.busy || !!core.collab.wanted,
+			changed: core.revision !== revision || !!core.ctx.grid()?.isEditing(),
+		});
+	check();
+	if (core.loading) throw new Error('Wait for the workbook to finish loading.');
+	let shown = false;
+	await loadInto(core, bytes, undefined, chrome, undefined, undefined, (workbook, calculate) => {
+		check();
+		shown = true;
+		return showReplacement(core, before!, workbook, calculate, chrome);
+	});
+	// Another load took over while this one was read.
+	assertReplaceable({ open: shown });
+}
+
+function showReplacement(
+	core: EditorCore,
+	before: Workbook,
+	workbook: Workbook,
+	calculate: boolean,
+	chrome?: FileChrome,
+): boolean {
+	const name = before.sheets[core.activeSheet]?.name;
+	const { active, anchor, ranges } = core.selection.get();
+	const protect =
+		requiresMacroCopy(before) ||
+		requiresSignatureCopy(core) ||
+		(!!before.vba?.hasProject && !workbook.vba?.hasProject);
+	keepSaveFormat(before, workbook);
+	const sheet = workbook.sheets.findIndex(
+		(candidate) => candidate.name === name && candidate.state === 'visible',
+	);
+	if (sheet >= 0) workbook.activeSheet = sheet;
+	const stopped = core.setWorkbook(workbook, { calculate, sameFile: true });
+	if (protect) core.recovery?.protect();
+	if (sheet >= 0) core.selection.set({ sheet, active, anchor, ranges });
+	else
+		emit(core.host, 'sheet-change', {
+			index: core.activeSheet,
+			name: workbook.sheets[core.activeSheet]?.name ?? '',
+		});
+	chrome?.setSaveState('dirty');
+	emit(core.host, 'workbook-change', { workbook });
+	return stopped;
 }
 
 /** Ask, in an in-app dialog, whether unsaved changes may be discarded. */

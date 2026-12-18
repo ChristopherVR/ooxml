@@ -44,6 +44,7 @@ export class FileRecovery {
 	#options: RecoveryOptions;
 	#connected = false;
 	#file: Omit<OpenedFile, 'original'> | undefined;
+	#protected = false;
 	#original: Uint8Array | undefined;
 	#dialog: RecoverDialog | undefined;
 	#lookup = 0;
@@ -60,7 +61,11 @@ export class FileRecovery {
 		return { ...this.#options };
 	}
 	get requiresCopy(): boolean {
-		return this.#file?.protectOriginal === true;
+		return this.#protected || this.#file?.protectOriginal === true;
+	}
+	/** The content now open cannot stand in for the original file: keep it, until another opens. */
+	protect(): void {
+		this.#protected = true;
 	}
 	apply(values: OfficeOptionValues, changed: readonly string[]): void {
 		if (!changed.includes('autoRecover') && !changed.includes('autoRecoverMinutes')) return;
@@ -105,6 +110,7 @@ export class FileRecovery {
 	}
 	reset(): void {
 		this.#slot = new RecoverySlot();
+		this.#protected = false;
 		this.#file = undefined;
 		this.#original = undefined;
 		++this.#lookup;
@@ -208,7 +214,7 @@ export class FileRecovery {
 						name: file.name,
 						bytes,
 						savedAt: Date.now(),
-						...(file.protectOriginal || this.host.requiresCopy?.() ? { requiresCopy: true } : {}),
+						...(this.requiresCopy || this.host.requiresCopy?.() ? { requiresCopy: true } : {}),
 					});
 			});
 		} catch {

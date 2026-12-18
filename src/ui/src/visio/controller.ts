@@ -59,6 +59,7 @@ import {
 import {
 	EMPTY_LAYER_OVERRIDES,
 	documentVisibility,
+	survivingOverrides,
 	visibleSelection,
 	type LayerVisibilityOverride,
 } from './viewer-layers';
@@ -1150,6 +1151,15 @@ export class ViewerController {
 	async restoreRecovery(bytes: Uint8Array, current: () => boolean): Promise<void> {
 		return this.#mutate({ kind: 'remote', mayCommit: current }, undefined, bytes);
 	}
+
+	/**
+	 * Shows an edited copy of the drawing as one undoable edit of it: the page, layers and zoom
+	 * stay, and a shared room gets it as it gets any edit. `current` is asked once more just before.
+	 */
+	async replaceSource(bytes: Uint8Array, current: () => boolean): Promise<void> {
+		if (!this.canEdit) throw new Error('The drawing is read-only.');
+		return this.#mutate({ kind: 'remote', mayCommit: current, local: true }, undefined, bytes);
+	}
 	/**
 	 * Reads a shared package. With `change` (only the content of these pages differs from the open
 	 * drawing) and a parser that can read pages, just those pages are read and spliced into the
@@ -1398,7 +1408,7 @@ export class ViewerController {
 			| 'undo'
 			| 'redo'
 			| 'remote'
-			| { kind: 'edit' | 'remote'; mayCommit: () => boolean },
+			| { kind: 'edit' | 'remote'; mayCommit: () => boolean; local?: boolean },
 		commands?: readonly VisioEdit[],
 		remote?: Uint8Array,
 		postSelection?: PostEditSelection,
@@ -1489,7 +1499,14 @@ export class ViewerController {
 				}
 				return;
 			}
-			const visible = documentVisibility(document, this.#state.layerVisibilityOverrides);
+			// An edit can take a page or layer away together with the override on it.
+			const layerVisibilityOverrides = survivingOverrides(
+				document,
+				this.#state.layerVisibilityOverrides,
+			);
+			const visible = documentVisibility(document, layerVisibilityOverrides);
+			// Charts new to the drawing draw as frames until their painter has loaded.
+			if (kind === 'remote') void prepareVisioCharts(document)?.catch(() => undefined);
 			const searchIndex = this.#state.search.query
 				? indexDocumentText(document, (shape) => visible.get(shape) === true)
 				: null;
@@ -1606,6 +1623,7 @@ export class ViewerController {
 					selectedShapes,
 					error: null,
 					pageIndex,
+					layerVisibilityOverrides,
 				}) &&
 				current()
 			) {
@@ -1618,7 +1636,11 @@ export class ViewerController {
 				)
 					this.#emit('page-change', pageIndex);
 				if (current())
-					this.#emit('document-change', { document, dirty: history.state.dirty, kind });
+					this.#emit('document-change', {
+						document,
+						dirty: history.state.dirty,
+						kind: typeof operation !== 'string' && operation.local ? 'edit' : kind,
+					});
 			}
 		} catch (cause) {
 			if (!current())

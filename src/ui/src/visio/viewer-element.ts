@@ -91,6 +91,7 @@ import {
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
 import { announceFileCommand } from './viewer-file-commands';
 import { RecoverDialog } from '../files/recover-dialog';
+import { assertReplaceable } from '../files/content-replacement';
 import { wireTellMe } from './viewer-tell-me';
 import { createPanZoom, ViewerPanZoom } from './viewer-pan-zoom';
 import {
@@ -883,6 +884,39 @@ export class VisioViewerElement extends BaseElement {
 		this.#render(this.controller.state);
 		// Now the drawing has its name: offer back a copy kept from an earlier, unsaved session.
 		this.#recover.opened();
+	}
+	/**
+	 * Shows `bytes`, an edited copy of the open drawing, as a change of it (see
+	 * `ReplaceableContent`): the file keeps its name, storage and recovery data, the page, layer
+	 * visibility and zoom stay, and the drawing is left dirty. It is one undo step, except in a
+	 * drawing with macros, whose history starts afresh. A shared room merges it.
+	 */
+	async replaceContent(bytes: Uint8Array | ArrayBuffer): Promise<void> {
+		this.#assertAlive();
+		const project = this.#vbaRevision;
+		const check = () =>
+			assertReplaceable({
+				open: !this.#disposed && this.isConnected && !!this.document,
+				readOnly: !this.canEdit,
+				changed: this.#vbaRevision !== project,
+			});
+		check();
+		const signed = this.#signedSource;
+		const protect = this.requiresMacroCopy;
+		const hadProject = !!this.document?.vba?.hasProject;
+		const source = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+		await this.controller.replaceSource(source, () => {
+			check();
+			// Before the change is announced: a host may save it at once.
+			this.#recoveredCopy ||= protect;
+			return true;
+		});
+		if (this.#disposed) return;
+		const vba = this.document?.vba;
+		if (hadProject || vba?.hasProject || vba?.suspicious) this.#loadProject(source);
+		this.#signedSource = signed;
+		this.#recoveredCopy ||= hadProject && !vba?.hasProject;
+		this.#render(this.controller.state);
 	}
 	#saveRevision(): string {
 		return `${this.controller.documentGeneration}/${this.#vbaRevision}`;

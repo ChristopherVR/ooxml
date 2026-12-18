@@ -29,6 +29,7 @@ import { optionStrings } from 'ooxml-core/i18n';
 import type { CloudOpenedFile } from 'ooxml-core/embedding';
 import { FileRecovery } from '../files/file-recovery';
 import type { RecoveryEntry } from '../files/recovery-store';
+import type { ContentReplacement } from './replace-content';
 import { alertDialog } from '../dialog/message-dialogs';
 import { hasEditorStrings, loadEditorStrings } from './localization-strings';
 import {
@@ -449,11 +450,27 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		await this.openBytes(input, fileName ?? this.getAttribute('file-name') ?? undefined);
 	}
 
+	/**
+	 * Shows `bytes`, an edited copy of the open document, as a change of it (see
+	 * `ReplaceableContent`): the file keeps its name, storage and recovery data, the selection and
+	 * scroll position stay, and the document is left dirty. The undo history starts afresh.
+	 */
+	async replaceContent(bytes: Uint8Array | ArrayBuffer): Promise<void> {
+		const { core } = this;
+		const { revision, loadGeneration } = core;
+		// Loaded on first use: it stays out of the editor's start-up code.
+		const { replaceWordContent } = await import('./replace-content');
+		await replaceWordContent(core, { revision, loadGeneration }, (replacement) =>
+			this.openBytes(bytes, undefined, undefined, undefined, replacement),
+		);
+	}
+
 	private async openBytes(
 		input: Uint8Array | ArrayBuffer,
 		fileName?: string,
 		cloud?: CloudOpenedFile,
 		restored?: RecoveryEntry,
+		replacement?: ContentReplacement,
 	): Promise<void> {
 		const { core } = this;
 		this.assertDocumentReplaceable();
@@ -479,6 +496,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 				? openPdf(bytes)
 				: loadDocument(input, limits === undefined ? {} : { limits }).catch(async (error) => {
 						if (
+							replacement ||
 							!isOoxmlCryptoError(error) ||
 							error.code !== 'password-required' ||
 							!this.isConnected ||
@@ -509,8 +527,9 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			// the first layout already breaks lines and pages with their metrics.
 			await core.webfonts.prepare(this.ownerDocument, session.model);
 			if (generation !== core.loadGeneration) return;
+			replacement?.begin(session);
 			core.imageMedia.release();
-			this.replaceDocument(session.model, session, false);
+			this.replaceDocument(session.model, session, false, !!replacement);
 			if (session.vba?.hasProject || session.vba?.suspicious)
 				core.vba.document(
 					{
@@ -524,9 +543,9 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 				core.cloudFile = { storage: cloud.storage, canEdit: cloud.canEdit };
 				core.reportReadOnly();
 			}
-			core.shell.chrome?.setSaveState('saved');
+			if (!replacement) core.shell.chrome?.setSaveState('saved');
 			if (this.isConnected) renderDocument(core);
-			shown = true;
+			shown = !replacement;
 		} catch (cause) {
 			const error = cause instanceof Error ? cause : new Error(String(cause));
 			if (generation === core.loadGeneration && error.name !== 'AbortError')
@@ -621,35 +640,44 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 	}
 
 	/** Swaps in a new model (and the session that produced it) and invalidates in-flight loads. */
-	private replaceDocument(model: DocumentModel, session?: LoadedDocument, bumpGeneration = true) {
+	private replaceDocument(
+		model: DocumentModel,
+		session?: LoadedDocument,
+		bumpGeneration = true,
+		sameFile = false,
+	) {
 		const { core } = this;
 		this.passwordPrompt?.abort();
 		core.vba.document(
 			session?.basicSource ? { basic: 'text', bytes: session.basicSource } : undefined,
 		);
-		core.mailings?.disconnect();
-		delete core.mailings;
-		this.removeAttribute('data-highlight-merge-fields');
+		if (!sameFile) {
+			core.mailings?.disconnect();
+			delete core.mailings;
+			this.removeAttribute('data-highlight-merge-fields');
+			this.recovery.reset();
+		}
 		core.readAloud.stop();
 		core.detachedState = undefined;
 		if (bumpGeneration) core.loadGeneration++;
 		if (bumpGeneration) core.loading = false;
 		core.pendingWordDesign = undefined;
-		this.recovery.reset();
 		core.loaded = session;
 		core.model = model;
-		core.trackingAtOpen = {
-			...(model.trackChanges !== undefined && { trackChanges: model.trackChanges }),
-			...(model.trackFormatting !== undefined && { trackFormatting: model.trackFormatting }),
-		};
-		const signed = model.signatures?.state;
-		core.signatureLocked = signed === 'verified' || signed === 'verified-untrusted';
-		core.endCloudFile();
+		if (!sameFile) {
+			core.trackingAtOpen = {
+				...(model.trackChanges !== undefined && { trackChanges: model.trackChanges }),
+				...(model.trackFormatting !== undefined && { trackFormatting: model.trackFormatting }),
+			};
+			const signed = model.signatures?.state;
+			core.signatureLocked = signed === 'verified' || signed === 'verified-untrusted';
+			core.endCloudFile();
+		}
 		core.inserts.reset();
 		drawTab()?.resetDraw(core);
 		core.formatDialogs.closeAll();
 		core.shell.printLayout?.reset();
-		core.dirtyState.set(false);
+		if (!sameFile) core.dirtyState.set(false);
 	}
 }
 

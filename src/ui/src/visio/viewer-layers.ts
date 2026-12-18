@@ -52,6 +52,19 @@ export function layerOverrideMaps(
 	return result;
 }
 
+/** The overrides whose page and layer `model` still has; the same list when all of them do. */
+export function survivingOverrides(
+	model: VisioDocument,
+	overrides: readonly LayerVisibilityOverride[],
+): readonly LayerVisibilityOverride[] {
+	if (!overrides.length) return overrides;
+	const pages = new Map(model.pages.map((page) => [page.id, page]));
+	const kept = overrides.filter(({ pageId, layerId }) =>
+		pages.get(pageId)?.layers?.some((layer) => layer.id === layerId),
+	);
+	return kept.length === overrides.length ? overrides : Object.freeze(kept);
+}
+
 export function documentVisibility(
 	model: VisioDocument | null,
 	overrides: readonly LayerVisibilityOverride[] = EMPTY_LAYER_OVERRIDES,

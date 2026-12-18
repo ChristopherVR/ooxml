@@ -148,6 +148,8 @@ export class EditorCore {
 		return wordOutputExtension(template, macros);
 	}
 	loadGeneration = 0;
+	/** Counts the edits, so content read meanwhile is never shown over one (`replaceContent`). */
+	revision = 0;
 	loading = false;
 	mailings?: MailingsController;
 	mailMergeDataSource?: MailMergeDataSource | undefined;
@@ -567,6 +569,7 @@ export class EditorCore {
 	}
 
 	notifyChange(): void {
+		this.revision++;
 		this.dirtyState.set(true);
 		emit(this.element, 'document-change', this.model);
 	}

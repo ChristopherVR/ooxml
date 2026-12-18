@@ -265,3 +265,24 @@ test('a shared Word or Excel document refuses edits its room would undo; names a
 	element.collaborationState.active = true;
 	expect(liveEditorFromElement('visio', element).roomOwned).toBe(false);
 });
+
+test('an element that can replace its content is never given the edit as another file', async () => {
+	const bytes = await book('a');
+	const load = vi.fn();
+	const replaceContent = vi.fn(async () => {});
+	const host = createLiveToolHost(tools);
+	host.register(
+		'sheet',
+		liveEditorFromElement('xlsx', { saveBytes: () => bytes, load, replaceContent }, 'Book.xlsx'),
+	);
+	const edit = () =>
+		host.call('xlsx_set_cells', {
+			target: 'sheet',
+			params: { sheetIndex: 0, cells: [{ address: 'A1', input: 'b' }] },
+		});
+	expect((await edit()).changed).toBe(true);
+	expect(replaceContent).toHaveBeenCalledOnce();
+	expect(load).not.toHaveBeenCalled();
+	replaceContent.mockRejectedValueOnce(new Error('The document changed'));
+	await expect(edit()).rejects.toThrow('The document changed');
+});

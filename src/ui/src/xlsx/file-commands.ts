@@ -100,12 +100,25 @@ export function currentExtension(fileName: string, workbook: Workbook | undefine
 	return saveExtension('', workbook);
 }
 
+/** Edited copies of a converted workbook: their own format is the package they were read from. */
+const convertedCopies = new WeakSet<Workbook>();
+
+/** An edited copy of the open workbook is still saved as the file it came from is. */
+export function keepSaveFormat(from: Workbook, to: Workbook): void {
+	const format = activeFormats.get(from) ?? from.format;
+	if (convertedSource(from)) convertedCopies.add(to);
+	else if (format === 'ods') activeFormats.set(to, format);
+}
+
 /** A converted binary file can already have an XML extension. Comparing names alone
  * would let a provider replace the original by id on the first Save. */
 export function convertedSource(workbook: Workbook): boolean {
 	return (
 		!activeFormats.has(workbook) &&
-		(workbook.format === 'xlsb' || workbook.format === 'xls' || workbook.format === 'csv')
+		(convertedCopies.has(workbook) ||
+			workbook.format === 'xlsb' ||
+			workbook.format === 'xls' ||
+			workbook.format === 'csv')
 	);
 }
 

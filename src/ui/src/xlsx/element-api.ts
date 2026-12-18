@@ -15,6 +15,7 @@ import {
 	downloadWorkbook,
 	newInto,
 	openCloudFile,
+	replaceInto,
 	requiresMacroCopy,
 	requiresSignatureCopy,
 	saveBlob,
@@ -156,6 +157,16 @@ export class XlsxEditorApi extends HTMLElementBase {
 	/** Opens .xlsx, .xlsm, .xltx, .xls or .csv bytes; `fileName` helps detection and names the file. */
 	async load(bytes: Uint8Array | ArrayBuffer, fileName?: string): Promise<void> {
 		await loadInto(this.core, bytes, fileName, this.chrome);
+	}
+
+	/**
+	 * Shows `bytes`, an edited copy of the open workbook, as a change of it (see
+	 * `ReplaceableContent`): the file keeps its name, storage and recovery data, the active sheet,
+	 * selection and scroll position stay, and the workbook is left dirty. The undo history starts
+	 * afresh.
+	 */
+	async replaceContent(bytes: Uint8Array | ArrayBuffer): Promise<void> {
+		await replaceInto(this.core, bytes, this.chrome);
 	}
 
 	/**

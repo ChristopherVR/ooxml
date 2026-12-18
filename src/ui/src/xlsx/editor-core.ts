@@ -114,6 +114,8 @@ export class EditorCore {
 	appliedThemeVars: string[] = [];
 	hiddenActions: string[] = [];
 	loadGeneration = 0;
+	/** Counts the edits, so content read meanwhile is never shown over one (`replaceContent`). */
+	revision = 0;
 	loading = false;
 	savePassword: string | undefined;
 	/** Retain the need for encryption, never the password used to open the file. */
@@ -198,6 +200,7 @@ export class EditorCore {
 						prepareModuleRename: (module, name, procedures) =>
 							this.session?.prepareButtonMacroRename(module, name, procedures),
 						onChange: () => {
+							this.revision++;
 							this.dirty.set(true);
 							this.requestRender();
 							if (this.workbook) emit(host, 'workbook-change', { workbook: this.workbook });
@@ -400,23 +403,27 @@ export class EditorCore {
 	/**
 	 * Replaces the workbook (load, new, template, property), with a fresh edit session. The
 	 * calculation the workbook asks for on open runs first, unless the caller already ran it
-	 * (`calculate` false: a file opened through the workbook worker).
+	 * (`calculate` false: a file opened through the workbook worker). With `sameFile` the workbook is
+	 * an edited copy of the open one: what belongs to the file stays, it has unsaved changes, and the
+	 * grid keeps its scroll position.
 	 */
 	setWorkbook(
 		workbook: Workbook | undefined,
-		{ calculate = true }: { calculate?: boolean } = {},
+		{ calculate = true, sameFile = false }: { calculate?: boolean; sameFile?: boolean } = {},
 	): boolean {
 		this.vba.document();
 		this.loading = false;
-		this.recovery?.reset();
+		if (!sameFile) this.recovery?.reset();
 		// The room is bound to the old edit session: leave it, and rejoin below only when the host
 		// asked for sharing declaratively (the `collaboration` property).
 		if (this.collab.suspend() && !this.collab.wanted)
 			this.shell?.toast(this.ctx.t('Sharing stopped because another workbook was opened.'));
-		this.savePassword = undefined;
-		this.openedEncrypted = false;
-		this.fileStorage = undefined;
-		this.setFileReadOnly(false);
+		if (!sameFile) {
+			this.savePassword = undefined;
+			this.openedEncrypted = false;
+			this.fileStorage = undefined;
+			this.setFileReadOnly(false);
+		}
 		this.stopSession?.();
 		this.stopSession = undefined;
 		this.workbook = workbook;
@@ -475,8 +482,8 @@ export class EditorCore {
 		// Restoring the same A1 selection as the previous workbook is silent.
 		this.selectionSheet = this.shownSheet;
 		this.selectionAddress = selectionRef(this.selection.get());
-		this.dirty.set(false);
-		this.notifyModel({ kind: 'load' });
+		this.dirty.set(sameFile);
+		this.notifyModel({ kind: 'load', keepScroll: sameFile });
 		this.webfonts.shown(workbook);
 		this.collab.resume();
 		return calculationStopped;
@@ -549,6 +556,7 @@ export class EditorCore {
 				if (sheet) this.vba.worksheetEvent({ kind: 'Change', sheet, areas: change.ranges });
 			}
 		}
+		this.revision++;
 		this.dirty.set(true);
 		if (workbook) emit(this.host, 'workbook-change', { workbook });
 		this.notifyModel(change);
@@ -634,6 +642,7 @@ export class EditorCore {
 		if (clean) workbook.iterate = clean;
 		else delete workbook.iterate;
 		this.session?.calculateNow();
+		this.revision++;
 		this.dirty.set(true);
 		this.notifyModel({ kind: 'calculation' });
 	}

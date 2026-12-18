@@ -200,14 +200,27 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 		if (workbook !== shownWorkbook || sheet !== shownSheet) {
 			if (editor.editing) editor.end();
 			if (marqueeSheet >= 0) clipboard.clearMarquee();
+			// An edited copy of the sheet on screen stays where the reader is.
+			const sameSheet = !!sheet && sheet.name === shownSheet?.name;
 			shownWorkbook = workbook;
 			shownSheet = sheet;
+			const { scrollLeft, scrollTop } = view.scroller;
+			const keepScroll =
+				sameSheet && (change as { keepScroll?: boolean } | undefined)?.keepScroll === true;
+			const { extentRow, extentCol } = view;
 			view.scroller.scrollLeft = 0;
 			view.scroller.scrollTop = 0;
 			view.rebuild();
 			if (ctx.selection.get().sheet !== view.sheetIndex() || !workbook) restoreSelection();
 			// The selection may have moved before the view did; describe the cell on this sheet.
 			else a11y.update(ctx.selection.get());
+			if (keepScroll) {
+				view.ensureExtent(extentRow - 30, extentCol - 10);
+				view.scroller.scrollLeft = scrollLeft;
+				view.scroller.scrollTop = scrollTop;
+				view.schedule();
+				return;
+			}
 			const top = sheet?.view.topLeft;
 			if (top) view.showTopLeft(top);
 			return;

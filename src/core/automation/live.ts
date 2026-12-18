@@ -242,8 +242,14 @@ export function createLiveToolHost(
 /** The members of an editor element that `liveEditorFromElement` uses. */
 export interface LiveEditorElement {
 	saveBytes?(): Promise<Uint8Array> | Uint8Array;
-	exportVsdx?(): Promise<{ bytes: Uint8Array }>;
+	exportVsdx?(): Promise<{ bytes: Uint8Array }> | { bytes: Uint8Array };
 	load(bytes: Uint8Array, name?: string): Promise<unknown> | unknown;
+	/**
+	 * Shows `bytes`, an edited copy of the open document, as a change of it: the file's name,
+	 * storage and recovery data stay and it is left with unsaved changes. An element without it is
+	 * given the edit through `load`, as another file.
+	 */
+	replaceContent?(bytes: Uint8Array): Promise<void>;
 	commitEdit?(): boolean;
 	readOnly?: boolean;
 	/** The name shown for the open file; kept by an edit unless a `name` is given. */
@@ -254,10 +260,11 @@ export interface LiveEditorElement {
 
 /**
  * Adapts a mounted editor element (`<docx-editor>`, `<xlsx-editor>`, `<visio-editor>`) so it can be
- * registered with a host. `name` is the file name the editor shows after an edit; without one it
- * keeps its current name. While Word or Excel is shared the room's document wins over a loaded one,
- * so their edits are refused then; Visio merges a loaded drawing into the room. A PowerPoint viewer has no such
- * element: register `{ format: 'pptx', save: () => viewer.getContent(), load }`.
+ * registered with a host. An edit is a change of the open document (`replaceContent`): its file
+ * name and storage stay and it has unsaved changes. For an element that can only `load`, `name` is
+ * the file name it shows after an edit; without one it keeps its current name. While Word or Excel
+ * is shared the room's document wins over a loaded one, so their edits are refused then; Visio
+ * merges the edited drawing into the room. A PowerPoint viewer has no such element: register `{ format: 'pptx', save: () => viewer.getContent(), load }`.
  */
 export function liveEditorFromElement(
 	format: AutomationFormat,
@@ -274,7 +281,8 @@ export function liveEditorFromElement(
 			return element.saveBytes();
 		},
 		load: async (bytes) => {
-			await element.load(bytes, name ?? element.fileName);
+			if (element.replaceContent) await element.replaceContent(bytes);
+			else await element.load(bytes, name ?? element.fileName);
 		},
 		get readOnly() {
 			return element.readOnly === true;

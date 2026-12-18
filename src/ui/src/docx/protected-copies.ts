@@ -12,6 +12,14 @@ export function protectCopies(
 	protectors.set(document, encrypt);
 }
 
+/** An edited copy of a protected document is saved with the same password. */
+export function keepProtection(from: LoadedDocument, to: LoadedDocument): void {
+	const encrypt = protectors.get(from);
+	if (!from.encryptedSource || !encrypt) return;
+	to.encryptedSource = true;
+	protectors.set(to, encrypt);
+}
+
 export function protectedExtension(bytes: Uint8Array): string | undefined {
 	return formats.get(bytes);
 }
