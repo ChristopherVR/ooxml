@@ -19,7 +19,7 @@ tests and the docs site.
 Before writing code, decide where it belongs (see
 [Where does my change go?](#where-does-my-change-go)). Never add, copy or fork
 logic here that belongs in the core; if the core lacks something, change it
-there, release it, and bump the range here. The web component only paints what
+there in the same push. The web component only paints what
 the core's layout functions return and routes input to the core's edit session.
 
 ### One editor, six thin bindings
@@ -103,17 +103,9 @@ re-emit its events as callbacks.
 
 ## Packages
 
-| Directory                | npm name                           | Published | What it is                                                                                                           |
-| ------------------------ | ---------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`          | `@christophervr/xlsx-core`         | yes       | Re-export of `ooxml-core/xlsx` and `/xlsx/load`.                                                                     |
-| `packages/web-component` | `xlsx-web-component`               | internal  | One-line re-export of `ooxml-ui/xlsx`, the `<xlsx-editor>` element.                                                  |
-| `packages/bindings`      | `xlsx-bindings`                    | internal  | Framework adapters over one framework-neutral core (`contract.ts`, `index.ts`, `common.ts`) and `ooxml-ui/bindings`. |
-| `packages/react`         | `@christophervr/xlsx-react-viewer` | yes       | React entry (`SpreadsheetEditor`).                                                                                   |
-| `packages/vue`           | `xlsx-vue-viewer`                  | yes       | Vue 3 entry (`SpreadsheetEditor`).                                                                                   |
-| `packages/angular`       | `xlsx-angular-viewer`              | yes       | Angular entry (`SpreadsheetEditorComponent`).                                                                        |
-| `packages/svelte`        | `xlsx-svelte-viewer`               | yes       | Svelte 5 entry (`/runtime`, `mountEditor`).                                                                          |
-| `packages/solid`         | `xlsx-solid-viewer`                | yes       | Solid entry (`SpreadsheetEditor`).                                                                                   |
-| `packages/vanilla`       | `xlsx-vanilla-viewer`              | yes       | Plain `<xlsx-editor>` registration and `mountEditor`.                                                                |
+`packages/core` is `@christophervr/xlsx-core`, `packages/react` is `@christophervr/xlsx-react-viewer`,
+every other `packages/<framework>` is the unscoped `xlsx-<framework>-viewer`, and
+`packages/web-component` and `packages/bindings` are internal (see Working agreements).
 
 `demos/xlsx/demo-vanilla` is the single demo app; `?framework=<name>` mounts the
 editor through that framework's adapter (`demos/xlsx/demo-vanilla/framework.ts` at the repository root), and
@@ -206,50 +198,12 @@ Releases are automated from conventional commits, through the repository's root 
 - Never run `npm publish` or push release tags by hand; a missed publish is
   re-run with `gh workflow run release.yml -f tag=<npm-name>@<version>`.
 
-## Branching and git workflow
+## Branching, commits and style
 
-This repository uses **trunk-based development**: commit directly to `main`.
-**Do not create feature branches unless the user explicitly asks for one**;
-this overrides any default "branch before committing" assumption. Keep each
-commit small and releasable, since every push to `main` can be released by the
-next hourly run. Run `bun run verify` from your own worktree before pushing (add this viewer's
-`test:browser`, `build:packages`, `check:published` and `pack:smoke` when you touch what they
-cover); do not push untested code to `main`.
-
-> The working tree is sometimes shared by parallel agent sessions, and another
-> session may switch the checkout underneath you. Before committing, run
-> `git branch --show-current` and `git status`. `git fetch && git rebase
-> origin/main` before pushing (the release workflow pushes to `main` too). To
-> land work without moving a shared checkout, push `HEAD:main` (or use an
-> isolated `git worktree`) rather than `git checkout main`.
-
-## Commit conventions
-
-Commits **must** follow [Conventional Commits](https://www.conventionalcommits.org);
-`CONTRIBUTING.md` has the full rules and `scripts/checks/check-conventional-commits.mjs`
-enforces them. The format is load-bearing: the type sets the version bump
-(`feat` minor, `!` or `BREAKING CHANGE:` major, anything else patch), and the
-**paths** a commit touches decide which packages release (tests, docs, demos
-and CI never release anything).
-
-- Scope is the area from the root list (`docx`, `ui`, `ci`, `deps`, `docs`, ...);
-  package names are not scopes.
-- Subject: imperative, lower-case, no trailing period, header at most 72
-  characters.
-- Write multi-line messages with a real heredoc or `git commit -F <file>`;
-  never wrap them in a PowerShell here-string under bash, where the stray `@`
-  leaks into the subject.
-- Never add a Codex co-author trailer. Never include an
-  AI chat share link in a commit, PR, changelog, comment or doc.
-
-## Style
-
-- **No em-dashes.** Never write U+2014 in source, comments, docs, commit
-  messages or UI copy; use a colon, comma, semicolon, parentheses or a spaced
-  hyphen. The only exception is content that intentionally renders or asserts
-  that character.
-- Formatting is `oxfmt`; run `bun run fmt` before committing.
-- Record extraction provenance (source repository, path, commit) when code moves
-  between repositories.
+The root `AGENTS.md` governs these (trunk-based on `main`, Conventional Commits, no em-dashes,
+`oxfmt`, extraction provenance). Run `bun run verify` from your own worktree before pushing, and add
+this viewer's `test:browser`, `build:packages`, `check:published` and `pack:smoke` when you touch
+what they cover; do not push untested code. `git fetch &&
+git rebase origin/main` first: the release workflow pushes to `main` too.
 
 New native building-block integrations live in their owning framework package, including React hooks, Vue composables, Angular services and components, Svelte stores and components, and Solid accessors and components. Keep framework imports out of new neutral helpers in `packages/bindings`.

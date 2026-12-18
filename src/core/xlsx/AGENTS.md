@@ -1,0 +1,6 @@
+# AGENTS.md
+
+Guidance for coding agents working in `src/core/xlsx`. The root `AGENTS.md` applies as well. `CLAUDE.md` only
+imports this file, so edit this one and never fork the two.
+
+- The `xlsx` area is strict. Its modules: `model.ts` and helpers, `numfmt/`, `formula/`, `read/`, `write/`, `edit/`, `layout/` (the DOM-free view logic the Excel UI paints: grid metrics, colours, cell views, conditional formats, navigation, chart SVG), and `load/` (the `ooxml-core/xlsx/load` subpath: format detection, legacy `.xls` through ole2's `readXlsWorkbook`, CSV), `collab/` (the `ooxml-core/xlsx/collab` subpath: the Yjs workbook mapping and the edit-session binding, see `docs/shared/collab.md`), `audit/`, `pivot/`, `slicer/`, `ui/`, and `compare/` (`compareWorkbooks` and its text report, see `docs/xlsx/dev/compare.md`). The main `xlsx` entry never imports ole2. Document properties (core, app, custom) go through the shared `opc/properties` model; SmartArt frames load through `diagram` (`read/smart-art.ts`) and are saved verbatim. Fixtures and their generators (openpyxl and Excel COM) live in `src/core/xlsx/__fixtures__/`; `src/core/scripts/xlsx-excel-acceptance.ps1` (Windows, real Excel, manual) checks that saved workbooks open without repair.

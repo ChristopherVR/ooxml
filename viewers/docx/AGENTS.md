@@ -116,17 +116,8 @@ the element, forward props and options, and re-emit its events.
 
 ## Packages
 
-| Directory                | npm name              | Published | What it is                                                                                                           |
-| ------------------------ | --------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`          | `docx-core`           | yes       | Re-export of `ooxml-core/docx` and `/docx/embedded`.                                                                 |
-| `packages/web-component` | `docx-web-component`  | internal  | One-line re-export of `ooxml-ui/docx`, the `<docx-editor>` element.                                                  |
-| `packages/bindings`      | `docx-bindings`       | internal  | Framework adapters over one framework-neutral core (`contract.ts`, `index.ts`, `common.ts`) and `ooxml-ui/bindings`. |
-| `packages/react`         | `docx-react-viewer`   | yes       | React entry (`WordEditor`).                                                                                          |
-| `packages/vue`           | `docx-vue-viewer`     | yes       | Vue 3 entry (`WordEditor`).                                                                                          |
-| `packages/angular`       | `docx-angular-viewer` | yes       | Angular entry (`WordEditorComponent`).                                                                               |
-| `packages/svelte`        | `docx-svelte-viewer`  | yes       | Svelte 5 entry (`/runtime`, `mountEditor`).                                                                          |
-| `packages/solid`         | `docx-solid-viewer`   | yes       | Solid entry (`WordEditor`).                                                                                          |
-| `packages/vanilla`       | `docx-vanilla-viewer` | yes       | Plain `<docx-editor>` registration and `mountEditor`.                                                                |
+`packages/core` is `docx-core`, `packages/<framework>` is `docx-<framework>-viewer`, and
+`packages/web-component` and `packages/bindings` are internal (see Working agreements).
 
 `demos/docx/demo-vanilla` is the single demo app; `?framework=<name>` mounts the
 editor through that framework's adapter (`demos/docx/demo-vanilla/framework.ts`), and
@@ -215,47 +206,9 @@ has the whole flow. Never run `npm publish` or push release tags by hand.
   release re-releases them too.
 - Dry-run the planner from the repository root: `node scripts/release/release-plan.mjs --no-npm`.
 
-## Branching and git workflow
+## Branching, commits and style
 
-The repository uses **trunk-based development**: commit directly to `main`.
-**Do not create feature branches unless the user explicitly asks for one**;
-this overrides any default "branch before committing" assumption. Keep each
-commit small and releasable, since every push to `main` can be released by the
-next scheduled run. Run `bun run verify` from your own worktree before pushing
-(add this viewer's `test:browser`, `build:packages`, `check:published` and
-`pack:smoke` when you touch what they cover); do not push untested code.
-
-> The working tree is sometimes shared by parallel agent sessions, and another
-> session may switch the checkout underneath you. Before committing, run
-> `git branch --show-current` and `git status`. To land work without moving a
-> shared checkout, push `HEAD:main` from an isolated `git worktree` rather than
-> `git checkout main`.
-
-## Commit conventions
-
-Commits **must** follow [Conventional Commits](https://www.conventionalcommits.org);
-the root `CONTRIBUTING.md` has the full rules and `scripts/checks/check-conventional-commits.mjs`
-enforces them. The format is load-bearing: the type sets the version bump
-(`feat` minor, `!` or `BREAKING CHANGE:` major, anything else patch), and the
-**paths** a commit touches decide which packages release (tests, docs, demos
-and CI never release anything).
-
-- Scope is the area from the root list (`docx`, `ui`, `ci`, `deps`, `docs`, ...);
-  package names are not scopes.
-- Subject: imperative, lower-case, no trailing period, header at most 72
-  characters.
-- Write multi-line messages with a real heredoc or `git commit -F <file>`;
-  never wrap them in a PowerShell here-string under bash, where the stray `@`
-  leaks into the subject.
-- Never add a Codex co-author trailer. Never include an
-  AI chat share link in a commit, PR, changelog, comment or doc.
-
-## Style
-
-- **No em-dashes.** Never write U+2014 in source, comments, docs, commit
-  messages or UI copy; use a colon, comma, semicolon, parentheses or a spaced
-  hyphen. The only exception is content that intentionally renders or asserts
-  that character.
-- Formatting is `oxfmt`; run `bun run fmt` before committing.
-- Record extraction provenance (source repository, path, commit) when code moves
-  between repositories.
+The root `AGENTS.md` governs these (trunk-based on `main`, Conventional Commits, no em-dashes,
+`oxfmt`, extraction provenance). Run `bun run verify` from your own worktree before pushing, and add
+this viewer's `test:browser`, `build:packages`, `check:published` and `pack:smoke` when you touch
+what they cover; do not push untested code.

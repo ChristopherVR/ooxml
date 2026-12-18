@@ -503,17 +503,8 @@ primitives come from the `geometry`, `color` and `units` areas of the core.
   or non-trivial computation is a smell; that logic belongs in a composable or a
   shared module, leaving the SFC as thin presentation. Prefer many small,
   single-purpose files over one large one.
-- **Share framework-agnostic logic; default to `ooxml-ui/pptx`.**
-  (Rule 2 above; the extraction triggers are listed there.) The vast
-  majority of each binding's code is _not_ framework-specific: geometry,
-  style/colour/gradient resolution, text/paragraph/bullet building, chart/axis
-  maths, connector routing, animation, OMML/LaTeX, export data, etc. All of that
-  belongs in **`ooxml-ui/pptx`** (`src/ui/src/pptx/render/...`),
-  consumed by every binding, or further down in the core when it is about the
-  document model rather than its presentation. Only the actual view layer (SFC
-  templates / JSX / Angular templates + the thin reactive wiring) should live in
-  a binding. When porting or adding a feature, put the logic in shared **first**,
-  then have each binding import it; do not reimplement it per framework.
+- **The failures behind Rule 2** (share framework-agnostic logic; the rule and its
+  triggers are above):
   - **The shape to aim for is a pure decision function.** Shared exports a
     function returning a framework-neutral _descriptor_; the binding only maps
     that descriptor onto its own style object / template. Existing examples:
@@ -542,42 +533,9 @@ primitives come from the `geometry`, `color` and `units` areas of the core.
     lived in template wiring no unit test covered. Load the deck in each demo
     and verify the actual behaviour (see the demo-resolution table above; Angular
     needs a build first).
-- **UI changes must reach all five bindings.** (Rule 1 above; the required
-  bug-fix loop is listed there.) This is a merge requirement, not
-  a nice-to-have: a user on Svelte is entitled to the feature set a user on
-  React gets, and divergence between bindings is the most expensive debt in this
-  repo.
-  - **A new UI feature** (ribbon control, dialog, inspector panel, context-menu
-    entry, keyboard shortcut, gesture, on-canvas affordance) is not done when it
-    works in React. Put the logic in `ooxml-ui/pptx`, then implement the
-    view layer in **react, vue, angular, svelte, and vanilla**, with unit tests
-    per binding and a framework-neutral spec in `e2e/pptx/`.
-  - **A UI fix** must be checked against the other four bindings before it is
-    called finished. Most UI bugs here are structural (they came from a shared
-    module, or four bindings made the same porting mistake), so the same defect
-    usually exists elsewhere. Fix every affected binding in the same change and
-    add a regression test to each. If one is genuinely blocked, say so
-    explicitly and file a tracking issue: silently fixing one binding is what
-    causes the drift.
-  - **Prefer fixing a UI bug in shared over fixing it five times.** When the
-    buggy behaviour is decided by logic that could live in
-    `src/ui/src/pptx/render/`, move it there as part of the fix so the
-    correction lands once and cannot drift again. A bug you are about to patch
-    in more than one binding is the strongest possible extraction signal.
-  - "Genuinely framework-specific" means Angular change detection, Svelte 5
-    runes, React effect ordering, and the like. A wrong colour, a mis-clipped
-    shape, an off-by-one drag handle, or a dialog that does not open is almost
-    never framework-specific.
-  - See `CONTRIBUTING.md` (the parity rule + decision table) for the version
-    external contributors are held to.
-- **No em-dashes; use ASCII punctuation.** Never write the em-dash character
-  (U+2014) anywhere: source, comments, JSDoc, docs/READMEs, commit
-  messages, or UI copy. Use a colon, comma, semicolon, parentheses, or a
-  spaced hyphen instead, whichever reads naturally. The only
-  exception is functional UI/test content that intentionally renders or
-  asserts that character (for example, a no-value marker or a placeholder
-  option label). The pre-commit tooling does not catch em-dashes, so keeping
-  them out is on you.
+- **Rule 1 also covers new features**, not only fixes: a ribbon control, dialog,
+  inspector panel, menu entry, shortcut or gesture is done when all five bindings
+  have it. `CONTRIBUTING.md` has the version external contributors are held to.
 - **Lint and format before committing.** There is no pre-commit hook in this
   repository (pptx-viewer's husky hooks did not move), and the root `lint` and
   `fmt` skip `viewers/`. Run `bun run lint` here, including on `.vue` files,
@@ -602,17 +560,6 @@ is specific to this viewer:
   else patch).
 - The packages keep their own `CHANGELOG.md`, prepend-only. Never regenerate one
   from tag history.
-
-## Tech Stack
-
-- **TypeScript** (strict; versions differ per package, see each `package.json`),
-  **Bun** (package manager/runtime), **tsup/tsdown**, **Vite/Rollup**, and
-  **ng-packagr** (package-specific build pipelines)
-- **React 19** (React 18 supported via `react-compat`), **Framer Motion**,
-  **Tailwind CSS 4**, **Lucide React**
-- **Vitest** (testing), **Playwright** (e2e), **JSZip** + **fast-xml-parser**
-  (in ooxml-core), **html2canvas-pro** + **jsPDF** (export)
-- **oxfmt** (formatting), **oxlint** (linting): both from the [oxc](https://oxc.rs) toolchain
 
 ## Adding a New Element Type
 

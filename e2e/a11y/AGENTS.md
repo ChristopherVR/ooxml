@@ -1,0 +1,6 @@
+# AGENTS.md
+
+Guidance for coding agents working in `e2e/a11y`. The root `AGENTS.md` applies as well. `CLAUDE.md` only
+imports this file, so edit this one and never fork the two.
+
+- `e2e/a11y/` holds the accessibility gates, configured and run from that folder (`bun run test`) against the built suite (`bun run build:suite`) and the five PowerPoint demos: the keyboard contract (no Tab trap, every region by Tab and F6, dialogs contain focus and give it back, focus kept through saves and assistant edits), axe in light, dark and on a phone, accessibility-tree checks, token contrast, reflow and the export round trip. CI runs them for changes to `src/ui`, `viewers/office-suite`, `site`, the viewers and demos, and the export round trip alone for a change to a core writer (`a11yPlan` in `scripts/ci/ci-plan.mjs`); `bun run verify --browser` runs them locally. A gap the products have today is listed in `expected-failures.json` (with the text its failure must contain, so it never hides another failure) or `baseline/axe.json`, with the work that closes it; both may only shrink, compared with a real base commit even on a full run (`check-baseline.mjs`), so fix a regression rather than recording it, and delete the entry in the commit that closes a gap.
