@@ -360,6 +360,31 @@ describe('angular list editor', () => {
 		}
 	});
 
+	it('keeps the session when typing goes on after a format that also wrote the text style', () => {
+		const editor = mountedEditor();
+		const source = editor.component.element();
+		let model = source;
+		const retired = vi.fn();
+		const session = new InlineListSession(() => model, retired);
+		session.register(editor.sessions.mock.lastCall![0]);
+		try {
+			const draft = session.read()!;
+			expect(session.format(draft)).toBeTruthy();
+			model = {
+				...source,
+				text: draft.text,
+				textSegments: draft.textSegments,
+				textStyle: { bold: true },
+			} as PptxElement;
+			editor.root.querySelector('span')!.textContent = 'Origina';
+			editor.root.dispatchEvent(new Event('input'));
+			expect(session.read()?.text).toBe('Origina');
+			expect(retired).not.toHaveBeenCalled();
+		} finally {
+			editor.cleanup();
+		}
+	});
+
 	it('ends a stale model-history session without committing it, but retains geometry-only changes', () => {
 		const editor = mountedEditor();
 		const source = editor.component.element();

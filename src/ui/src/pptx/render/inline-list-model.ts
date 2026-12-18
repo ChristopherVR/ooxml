@@ -16,7 +16,6 @@ export function createInlineListModelObserver(element: PptxElement) {
 		? inlineListBodyText(initial.textSegments)
 		: (initial?.text ?? '');
 	let segments = JSON.stringify(initial?.textSegments);
-	let style = JSON.stringify(initial?.textStyle);
 	return {
 		/** Call after supported explicit DOM formatting and before its model transaction. */
 		expect(snapshot: InlineTextEditSnapshot): void {
@@ -34,13 +33,13 @@ export function createInlineListModelObserver(element: PptxElement) {
 				? inlineListBodyText(model.textSegments)
 				: (model.text ?? '');
 			const nextSegments = JSON.stringify(model.textSegments);
-			const nextStyle = JSON.stringify(model.textStyle);
-			if (body === nextBody && segments === nextSegments && style === nextStyle) {
+			// A format on the whole box writes its text style too. With the runs as expected there is
+			// nothing to draw, and typing since then is not a reason to end the edit.
+			if (body === nextBody && segments === nextSegments) {
 				return { kind: 'current' };
 			}
 			body = nextBody;
 			segments = nextSegments;
-			style = nextStyle;
 			if (read.kind !== 'supported' || read.snapshot.text !== nextBody || !model.textSegments) {
 				return { kind: 'retire' };
 			}

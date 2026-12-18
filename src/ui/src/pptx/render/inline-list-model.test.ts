@@ -44,6 +44,21 @@ describe('list model observer', () => {
 		).toStrictEqual({ kind: 'current' });
 	});
 
+	it('keeps text typed after a format that also wrote the text style', () => {
+		const observer = createInlineListModelObserver(original);
+		const formatted = { ...draft, textSegments: [{ text: 'Current', style: { bold: true } }] };
+		observer.expect(formatted);
+		const model = { ...original, ...formatted, id: 'list', textStyle: { bold: true } };
+		const typed = { ...draft, text: 'Curren', textSegments: [{ text: 'Curren', style: {} }] };
+		expect(observer.check(model, read(typed))).toStrictEqual({ kind: 'current' });
+		// Nor is it redrawn with the text unchanged: that would turn a backward selection around.
+		const untouched = createInlineListModelObserver(original);
+		untouched.expect(formatted);
+		expect(untouched.check(model, read(formatted))).toStrictEqual({ kind: 'current' });
+		// The style was taken in, so the same model is no news later either.
+		expect(observer.check(model, read(formatted))).toStrictEqual({ kind: 'current' });
+	});
+
 	it('detects immediate Undo to the initial model without an intervening render/read', () => {
 		const observer = createInlineListModelObserver(original);
 		observer.expect(draft);
