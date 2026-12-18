@@ -8,7 +8,11 @@ import {
 	type ShallowRef,
 } from 'vue';
 import { useFollow } from '../follow/vue';
-import { createEditorAssistant, type EditorAssistantOptions } from './editor-assistant';
+import {
+	createEditorAssistant,
+	readAssistantOptions,
+	type EditorAssistantOptions,
+} from './editor-assistant';
 import type { AssistantBridge, AssistantCommands, AssistantFormat, AssistantState } from './types';
 
 /**
@@ -27,7 +31,7 @@ export function useEditorAssistant(
 	const assistant = createEditorAssistant(format, toValue(options));
 	watch(
 		// A copy, so a reactive object's own changes are followed too.
-		() => ({ ...toValue(options) }),
+		() => readAssistantOptions(toValue(options)),
 		(next) => assistant.update(next),
 		{ flush: 'post' },
 	);

@@ -20,19 +20,27 @@ const asError = (cause: unknown) => (cause instanceof Error ? cause : new Error(
 const isClient = (target: unknown): target is TeamsClient =>
 	typeof target === 'object' && target !== null && 'getState' in target && 'workspace' in target;
 
+/**
+ * What the options say now, worked out once per `configure`: a host may hand over an object it goes
+ * on changing (a reactive proxy), and an edit must be decided by the mode the state shows.
+ */
+const settingsOf = ({ policy, mode, tools }: AssistantOptions) => ({
+	mode: aiWriteMode(policy, mode),
+	enabled: policy?.enabled ?? true,
+	teams: !policy || aiFeatureEnabled(policy, 'teamsContext'),
+	tools,
+});
+
 export function createAssistantBridge(initial: AssistantOptions = {}): AssistantBridge {
 	const listeners = new Set<() => void>();
 	const seats = new Map<string, { format: AssistantFormat; mounted: boolean }>();
 	const decisions = new Map<string, (accepted: boolean) => void>();
-	let options = initial;
+	let settings = settingsOf(initial);
 	let edits = 0;
-	const mode = () => aiWriteMode(options.policy, options.mode);
-	const enabled = () => options.policy?.enabled ?? true;
-	const teamsAllowed = () => !options.policy || aiFeatureEnabled(options.policy, 'teamsContext');
 	let state: AssistantState = {
 		targets: [],
 		pending: [],
-		mode: mode(),
+		mode: settings.mode,
 		running: 0,
 		error: undefined,
 	};
@@ -58,13 +66,13 @@ export function createAssistantBridge(initial: AssistantOptions = {}): Assistant
 	}
 
 	const hosts = createBridgeHosts({
-		tools: () => options.tools,
-		allowEdits: () => enabled() && mode() !== 'read-only',
+		tools: () => settings.tools,
+		allowEdits: () => settings.enabled && settings.mode !== 'read-only',
 		review: (proposal) => {
 			const seat = seats.get(proposal.target);
 			// Unmounted, or turned read-only, while the tool ran.
-			if (!seat?.mounted || mode() === 'read-only') return false;
-			if (mode() === 'auto' && seat.format !== 'teams') return true;
+			if (!seat?.mounted || settings.mode === 'read-only') return false;
+			if (settings.mode === 'auto' && seat.format !== 'teams') return true;
 			const edit: PendingEdit = { ...proposal, id: `edit-${++edits}`, format: seat.format };
 			return new Promise<boolean>((resolve) => {
 				decisions.set(edit.id, resolve);
@@ -121,23 +129,23 @@ export function createAssistantBridge(initial: AssistantOptions = {}): Assistant
 		},
 		getSnapshot: () => state,
 		configure(next) {
-			options = next;
-			if (mode() === 'read-only') rejectAll(() => true);
-			set({ mode: mode() });
+			settings = settingsOf(next);
+			if (settings.mode === 'read-only') rejectAll(() => true);
+			set({ mode: settings.mode });
 		},
 		open,
 		async describe() {
-			if (!enabled()) return [];
+			if (!settings.enabled) return [];
 			const formats = new Set(state.targets.map((target) => target.format));
-			if (!teamsAllowed()) formats.delete('teams');
+			if (!settings.teams) formats.delete('teams');
 			return hosts.describe(formats);
 		},
 		async call(name, call) {
 			set({ running: state.running + 1 });
 			try {
-				if (!enabled()) throw new Error('The assistant is off in this workspace.');
+				if (!settings.enabled) throw new Error('The assistant is off in this workspace.');
 				const teams = seats.get(call?.target)?.format === 'teams';
-				if (teams && !teamsAllowed())
+				if (teams && !settings.teams)
 					throw new Error('Teams content is not available to the assistant in this workspace.');
 				const result = await hosts.call(teams, name, call);
 				set({ error: undefined });

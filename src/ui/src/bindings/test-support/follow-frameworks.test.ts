@@ -9,7 +9,8 @@ import {
 	createRoot as createSolidRoot,
 	createSignal,
 } from 'solid-js';
-import { createApp, h, nextTick, ref } from 'vue';
+import { createApp, effectScope, h, nextTick, reactive, ref } from 'vue';
+import { normalizeAiPolicy } from 'ooxml-core/ai';
 import type { CollaborationOptions } from 'ooxml-core/collab/light';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as neutralAssistant from '../assistant/index';
@@ -280,6 +281,60 @@ describe('Solid', () => {
 		await vi.waitFor(() => expect(assistant.state().pending).toHaveLength(1));
 		dispose();
 		expect((await late).changed).toBe(false);
+	});
+});
+
+// One object for good, whose properties change: `reactive`, a Solid store or props with getters.
+describe('options that change in place', () => {
+	const policy = () => normalizeAiPolicy({}, []);
+
+	it('are followed in Solid, down to the policy', () => {
+		const [mode, setMode] = createSignal<'review' | 'auto'>('review');
+		const [edits, setEdits] = createSignal(true);
+		const base = policy();
+		const options = {
+			tools,
+			get mode() {
+				return mode();
+			},
+			policy: {
+				...base,
+				features: {
+					...base.features,
+					get editFiles() {
+						return edits();
+					},
+				},
+			},
+		};
+		let state!: () => neutralAssistant.AssistantState;
+		const dispose = createSolidRoot((end) => {
+			({ state } = solidAssistant.createEditorAssistant(
+				'xlsx',
+				() => undefined,
+				() => options,
+			));
+			return end;
+		});
+		expect(state().mode).toBe('review');
+		setMode('auto');
+		expect(state().mode).toBe('auto');
+		setEdits(false);
+		expect(state().mode).toBe('read-only');
+		dispose();
+	});
+
+	it('are followed in Vue, down to the policy', async () => {
+		const options = reactive({ mode: 'review' as 'review' | 'auto', policy: policy() });
+		const scope = effectScope();
+		const { state } = scope.run(() => vueAssistant.useEditorAssistant('xlsx', undefined, options))!;
+		options.mode = 'auto';
+		await nextTick();
+		expect(state.value.mode).toBe('auto');
+		options.policy.features.editFiles = false;
+		await nextTick();
+		expect(state.value.mode).toBe('read-only');
+		scope.stop();
 	});
 });
 

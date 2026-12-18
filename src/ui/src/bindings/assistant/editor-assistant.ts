@@ -21,6 +21,19 @@ export interface EditorAssistantOptions extends AssistantOptions {
 	readonly bridge?: AssistantBridge | undefined;
 }
 
+/**
+ * A copy of the options that reads every one of them, the policy's included. Framework hooks call it
+ * where reads are tracked, so a change inside a reactive object (`$state`, `createStore`,
+ * `reactive`) is followed like a new object, and nothing reads the host's object later.
+ */
+export function readAssistantOptions(options: EditorAssistantOptions): EditorAssistantOptions {
+	const { policy } = options;
+	return {
+		...options,
+		policy: policy && { ...policy, features: { ...policy.features } },
+	};
+}
+
 export interface EditorAssistant extends FollowController<AssistantState>, AssistantCommands {
 	/** The bridge in use. */
 	readonly bridge: AssistantBridge;
@@ -33,7 +46,7 @@ export function createEditorAssistant(
 	initial: EditorAssistantOptions = {},
 ): EditorAssistant {
 	const listeners = new Set<() => void>();
-	let options = initial;
+	let options = readAssistantOptions(initial);
 	let own: AssistantBridge | undefined;
 	const bridgeOf = () => options.bridge ?? (own ??= createAssistantBridge(options));
 	let bridge = bridgeOf();
@@ -69,11 +82,11 @@ export function createEditorAssistant(
 		getSnapshot: () => bridge.getSnapshot(),
 		update(next) {
 			const id = idOf();
-			options = next;
+			options = readAssistantOptions(next);
 			const moved = bridgeOf() !== bridge || idOf() !== id;
 			if (moved && seat) close();
 			bridge = bridgeOf();
-			if (bridge === own) own.configure(next);
+			if (bridge === own) own.configure(options);
 			if (moved && following) open();
 		},
 		follow(next) {

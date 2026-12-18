@@ -58,6 +58,37 @@ describe('reading and describing', () => {
 	});
 });
 
+describe('a host that changes its options object', () => {
+	it('decides by the mode the state shows until it is configured again', async () => {
+		const element = await sheet('before');
+		const policy = normalizeAiPolicy({}, []);
+		const options: { mode: 'review' | 'auto'; policy: typeof policy } = { mode: 'review', policy };
+		const bridge = createAssistantBridge(options);
+		bridge.open('budget', 'xlsx').follow(element);
+		options.mode = 'auto';
+		policy.enabled = false;
+		expect(bridge.getSnapshot().mode).toBe('review');
+		const edit = setA1(bridge, 'budget', 'after');
+		const { id } = await pending(bridge);
+		expect(await cell(element)).toBe('before');
+		bridge.configure(options);
+		expect(bridge.getSnapshot()).toMatchObject({ mode: 'read-only', pending: [] });
+		expect(bridge.approve(id)).toBe(false);
+		expect((await edit).changed).toBe(false);
+	});
+
+	it('moves the editor when the same object names another id', () => {
+		const options = { id: 'plan' };
+		const assistant = createEditorAssistant('xlsx', options);
+		assistant.follow(createDemoEditor());
+		options.id = 'budget';
+		expect(assistant.getSnapshot().targets).toEqual([{ id: 'plan', format: 'xlsx' }]);
+		assistant.update(options);
+		expect(assistant.getSnapshot().targets).toEqual([{ id: 'budget', format: 'xlsx' }]);
+		assistant.release();
+	});
+});
+
 describe('pending edits', () => {
 	it('holds an edit until it is approved, then applies it under the current file name', async () => {
 		const element = await sheet('before');

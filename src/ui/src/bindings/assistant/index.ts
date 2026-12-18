@@ -2,12 +2,17 @@
 // `/react`, `/vue` and `/solid` subpaths; Angular products use `injectEditorAssistant`, Svelte and
 // plain JavaScript the controller (a store: `readableState(assistant)`).
 import { injectFollow, type AngularFollow } from '../follow/angular';
-import { createEditorAssistant, type EditorAssistantOptions } from './editor-assistant';
+import {
+	createEditorAssistant,
+	readAssistantOptions,
+	type EditorAssistantOptions,
+} from './editor-assistant';
 import type { AssistantBridge, AssistantCommands, AssistantFormat, AssistantState } from './types';
 
 export { createAssistantBridge } from './bridge';
 export {
 	createEditorAssistant,
+	readAssistantOptions,
 	type EditorAssistant,
 	type EditorAssistantOptions,
 } from './editor-assistant';
@@ -29,7 +34,7 @@ export function injectEditorAssistant(
 ): AssistantCommands & { readonly state: () => AssistantState; readonly bridge: AssistantBridge } {
 	const assistant = createEditorAssistant(format, angular.untracked(options));
 	angular.effect(() => {
-		const next = options();
+		const next = readAssistantOptions(options());
 		angular.untracked(() => assistant.update(next));
 	});
 	const state = injectFollow(angular, assistant, target);

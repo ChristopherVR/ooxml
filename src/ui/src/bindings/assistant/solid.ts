@@ -3,6 +3,7 @@ import { createEffect, createSignal, onCleanup, untrack, type Accessor } from 's
 import { createFollow } from '../follow/solid';
 import {
 	createEditorAssistant as createController,
+	readAssistantOptions,
 	type EditorAssistantOptions,
 } from './editor-assistant';
 import type { AssistantBridge, AssistantCommands, AssistantFormat, AssistantState } from './types';
@@ -22,7 +23,7 @@ export function createEditorAssistant(
 } {
 	const assistant = createController(format, untrack(options));
 	createEffect(() => {
-		const next = options();
+		const next = readAssistantOptions(options());
 		untrack(() => assistant.update(next));
 	});
 	const state = createFollow(assistant, target);
