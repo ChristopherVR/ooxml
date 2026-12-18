@@ -600,18 +600,14 @@ export class OfficeUiGallery extends OfficeElement {
 		const statics = this.constructor as unknown as Statics;
 		const state = this.model;
 		const disabled = this.unavailable();
+		const title = state?.label ?? '';
 		if (this.getAttribute('mode') === 'panel')
-			return html`<div
-				class="gallery-panel"
-				role="group"
-				aria-label=${state?.label ?? ''}
-				@keydown=${this.onKey}
+			return html`<div class="gallery-panel" role="group" aria-label=${title} @keydown=${this.onKey}
 				>${(state?.sections ?? []).map((section) => this.section(section, disabled))}</div
 			>`;
 		const inline = this.getAttribute('mode') === 'inline' && !this.hasAttribute('chevron-only');
 		const chevronOnly = this.hasAttribute('chevron-only');
 		const command = state?.command;
-		const title = state?.label ?? '';
 		const first = state?.sections[0];
 		const inlineItems = state?.inline ?? first?.items ?? [];
 		const triggerTitle = command

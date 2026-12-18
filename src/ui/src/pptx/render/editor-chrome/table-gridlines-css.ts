@@ -12,4 +12,8 @@ export const EDITOR_TABLE_GRIDLINES_CSS = `
     outline: 1px dashed color-mix(in srgb, currentColor 45%, transparent);
     outline-offset: -1px;
   }
+  /* The View Gridlines button while it is on. */
+  [data-office-gallery] .trigger.command[aria-pressed="true"] {
+    border-color: var(--office-border); background: var(--office-selected);
+  }
 `;
