@@ -149,8 +149,18 @@ export async function assertFormattingDependencies(
 				if (mentions()) failure();
 				continue;
 			}
+			// Its references also hold what a theme function reads unnamed (the Quick Style cells).
+			const readsChanged = () =>
+				analysis.references.some(
+					(ref) =>
+						changedNames.has(canonical(ref.cell)) &&
+						(sourcePageId === undefined || sourcePageId === pageId) &&
+						(ref.shapeId === shapeId ||
+							(ref.shapeId === undefined &&
+								(localShapeId === shapeId || sourcePageId === undefined))),
+				);
 			if (analysis.dynamic && spellsOutItsCells(parseVisioFormula(source, { qualified: true }))) {
-				if (mentions()) failure();
+				if (mentions() || readsChanged()) failure();
 				continue;
 			}
 			// A dynamic formula that names what it reads is judged by those names; one that may read
@@ -159,17 +169,7 @@ export async function assertFormattingDependencies(
 				if (sourcePageId === pageId || mentions()) failure();
 				continue;
 			}
-			if (
-				analysis.references.some(
-					(ref) =>
-						changedNames.has(canonical(ref.cell)) &&
-						(sourcePageId === undefined || sourcePageId === pageId) &&
-						(ref.shapeId === shapeId ||
-							(ref.shapeId === undefined &&
-								(localShapeId === shapeId || sourcePageId === undefined))),
-				)
-			)
-				failure();
+			if (readsChanged()) failure();
 		}
 	};
 	for (const [id, root] of roots) inspect(root, id);

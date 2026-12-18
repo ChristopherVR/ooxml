@@ -68,6 +68,23 @@ describe('formatting next to formulas that look sheets up by diagram structure',
 			await expect(editVsdx(await source(formula), [fill])).rejects.toThrow(/depend/i);
 		},
 	);
+	it.each([
+		['IF(CONTAINERCOUNT()>0,THEMEVAL(&quot;FillColor&quot;),0)', 'a theme colour'],
+		['DEPENDSON(User.Other)+THEMEVAL(&quot;LineWeight&quot;)', 'a theme width'],
+	])('refuses a Quick Style for %s, which takes %s from it unnamed', async (formula) => {
+		// The formula sits on shape 2: it reads that shape's own style, and no other.
+		const bytes = await source(formula);
+		const style = (shapeId: string): VisioEdit => ({
+			type: 'format-shape',
+			pageId: '0',
+			shapeId,
+			quickStyle: { color: 2, matrix: 2 },
+		});
+		await expect(editVsdx(bytes, [style('2')])).rejects.toMatchObject({
+			code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY',
+		});
+		await expect(editVsdx(bytes, [style('1')])).resolves.toBeDefined();
+	});
 	it('fills a swimlane of a cross-functional flowchart, and refuses its line weight', async () => {
 		const chart = new Uint8Array(
 			readFileSync(new URL('./__fixtures__/cross-functional-native.vsdx', import.meta.url)),
