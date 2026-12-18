@@ -9,6 +9,7 @@ import {
 	teamsCollaboration,
 	type EditorCollaboration,
 } from './index';
+import { SHARED, type CollaborationMarks } from './marks';
 
 const room = (roomId: string): CollaborationOptions => ({ roomId });
 function follow(element: DemoEditorElement): EditorCollaboration {
@@ -144,6 +145,28 @@ describe('precedence', () => {
 		await expect(controller.join(room('mine'))).rejects.toThrow('Leave the current');
 		expect(controller.leave()).toBe(true);
 		expect(controller.getSnapshot().active).toBe(false);
+	});
+
+	it('tells a room the Share dialog put in the property from the prop', async () => {
+		const element: DemoEditorElement & CollaborationMarks = createDemoEditor();
+		const share = () => {
+			const shared = room('from-dialog');
+			element[SHARED] = shared;
+			element.collaboration = shared;
+		};
+		const controller = follow(element);
+		const joined = controller.join(room('mine'));
+		share();
+		element.openRoom();
+		await expect(joined).rejects.toThrow('Leave the current');
+		expect(controller.getSnapshot()).toMatchObject({ owner: 'editor', active: true });
+		await expect(controller.join(room('mine'))).rejects.toThrow('Leave the current');
+		expect(controller.leave()).toBe(true);
+		expect(element.collaboration).toBeNull();
+		// The mark stays with the options it was made for: a host's own are the prop again.
+		share();
+		element.collaboration = room('from-prop');
+		expect(follow(element).getSnapshot().owner).toBe('prop');
 	});
 });
 

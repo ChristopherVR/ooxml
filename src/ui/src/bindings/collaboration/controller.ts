@@ -12,6 +12,7 @@ import {
 	type Collaborator,
 } from 'ooxml-core/collab/light';
 import { createElementFollower, type FollowController } from '../follow/index';
+import { JOINED, SHARED, type CollaborationMarks } from './marks';
 
 /**
  * Who asked for the room: the host's `collaboration` prop, `join` (of any controller), the editor's
@@ -67,15 +68,11 @@ const OFF: EditorCollaborationState = Object.freeze({
 /** How each editor element reports a failure: the detail is the error, or holds it. */
 const ERROR_EVENTS = ['document-error', 'workbook-error'] as const;
 
-/** The options a `join` set, kept on the element so every controller tells them from the prop. */
-const JOINED: unique symbol = Symbol.for('ooxml-ui.joined-collaboration') as never;
-
 type SharedElement<O> = EventTarget &
 	Omit<CollaborativeEditor, 'collaboration'> & {
 		collaboration: O | null;
 		readonly isConnected?: boolean;
-		[JOINED]?: O;
-	};
+	} & CollaborationMarks;
 
 interface Join<O> {
 	readonly options: O;
@@ -125,17 +122,20 @@ export function createEditorCollaboration<
 		if (element) stopped = undefined;
 		if (element && wanted) {
 			if (ownerOf(element) === 'none') apply(element, wanted.options);
-			else if (element.collaboration !== wanted.options)
-				drop(new Error(COLLABORATION_PROP_MESSAGE));
+			else if (element.collaboration !== wanted.options) drop(heldBy(element));
 		}
 		refresh();
 	});
 
 	function ownerOf(element: SharedElement<O>): CollaborationOwner {
 		const options = element.collaboration;
-		if (options) return options === element[JOINED] ? 'join' : 'prop';
-		return element.collaborationState.active ? 'editor' : 'none';
+		if (!options) return element.collaborationState.active ? 'editor' : 'none';
+		if (options === element[JOINED]) return 'join';
+		return options === element[SHARED] ? 'editor' : 'prop';
 	}
+	/** Why this editor takes no join now. */
+	const heldBy = (element: SharedElement<O>): Error =>
+		new Error(ownerOf(element) === 'editor' ? BUSY_MESSAGE : COLLABORATION_PROP_MESSAGE);
 	function apply(element: SharedElement<O>, options: O | null): void {
 		if (options) element[JOINED] = options;
 		else delete element[JOINED];
@@ -203,7 +203,7 @@ export function createEditorCollaboration<
 	function refresh(): void {
 		const { element } = follower;
 		if (element && wanted && element.collaboration !== wanted.options) {
-			if (element.collaboration) drop(new Error(COLLABORATION_PROP_MESSAGE));
+			if (element.collaboration) drop(heldBy(element));
 			else roomStopped(element);
 		}
 		const opened =
@@ -244,8 +244,8 @@ export function createEditorCollaboration<
 				refresh();
 				return wanted.promise;
 			}
-			if (owner === 'prop' || owner === 'editor') {
-				error = new Error(owner === 'prop' ? COLLABORATION_PROP_MESSAGE : BUSY_MESSAGE);
+			if (element && (owner === 'prop' || owner === 'editor')) {
+				error = heldBy(element);
 				refresh();
 				const refused = startJoin(options);
 				refused.reject(error);

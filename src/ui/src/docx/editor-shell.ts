@@ -7,6 +7,7 @@ import { refitRibbon } from './ribbon-overflow';
 import { applyShellLabels } from './shell-labels';
 import type { CloudOpenedFile } from 'ooxml-core/embedding';
 import type { CollaborativeEditor } from 'ooxml-core/collab';
+import { SHARED, type CollaborationMarks } from '../bindings/collaboration/marks';
 import type { DocumentModel } from 'ooxml-core/docx';
 import type { EditorCore } from './editor-core';
 import { emit, on } from './events';
@@ -109,6 +110,8 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			return {
 				state: () => editor.collaborationState,
 				start: (options) => {
+					// The host's prop is this property too; the mark tells the two apart.
+					(element as CollaborationMarks)[SHARED] = options;
 					editor.collaboration = options;
 				},
 				stop: () => editor.stopCollaboration(),
