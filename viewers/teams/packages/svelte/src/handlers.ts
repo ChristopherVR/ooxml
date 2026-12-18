@@ -1,0 +1,54 @@
+import { optionNames, svelteHandlerName } from 'ooxml-ui/bindings';
+import {
+	TEAMS_CONTRACT,
+	pickTeamsProps,
+	type TeamsElementProps,
+	type TeamsHandle,
+	type TeamsProps,
+} from 'teams-viewer';
+
+type Handlers = Pick<TeamsProps, ReturnType<typeof optionNames>[number] & keyof TeamsProps>;
+
+/** Svelte's lower-case callback props: `onready`, `onopenfile`, `onerror`, ... */
+export type TeamsSvelteCallbacks = {
+	[K in keyof Handlers as Lowercase<K & string>]?: Handlers[K];
+};
+
+/** The props of `Teams.svelte`: the shared props, `class`, and callbacks in either spelling. */
+export type TeamsSvelteProps = TeamsElementProps &
+	TeamsSvelteCallbacks & {
+		class?: string | undefined;
+		/** Bound to the `TeamsHandle` once mounted: `<Teams bind:handle />`. */
+		handle?: TeamsHandle | undefined;
+	};
+
+/** What `bind:this` gives: the handle as functions (Svelte components export functions). */
+export interface TeamsSvelteExports {
+	getHandle(): TeamsHandle | undefined;
+	getClient(): TeamsHandle['client'];
+	getElement(): TeamsHandle['element'] | undefined;
+	getState: TeamsHandle['getState'];
+	subscribe: TeamsHandle['subscribe'];
+	connect: TeamsHandle['connect'];
+	disconnect: TeamsHandle['disconnect'];
+	selectChannel: TeamsHandle['selectChannel'];
+	send: TeamsHandle['send'];
+	startCall: TeamsHandle['startCall'];
+	leaveCall: TeamsHandle['leaveCall'];
+	previewContent: TeamsHandle['previewContent'];
+	focus: TeamsHandle['focus'];
+}
+
+/**
+ * The binding options of `Teams.svelte`: the shared props plus every handler, read from the
+ * Svelte spelling (`onopenfile`) or the shared one (`onOpenFile`).
+ */
+export function svelteTeamsOptions(props: TeamsSvelteProps): TeamsElementProps {
+	const source = props as Record<string, unknown>;
+	const options: Record<string, unknown> = {
+		...pickTeamsProps({ ...props, className: props.class ?? props.className }),
+	};
+	for (const option of optionNames(TEAMS_CONTRACT))
+		options[option] = source[option] ?? source[svelteHandlerName(option)];
+	return options as TeamsElementProps;
+}

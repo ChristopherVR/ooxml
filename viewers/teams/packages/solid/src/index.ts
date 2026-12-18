@@ -1,43 +1,105 @@
 import { createEffect, createSignal, onCleanup, type Accessor } from 'solid-js';
-import { getNextElement, isServer, ssrElement } from 'solid-js/web';
+import { isServer, ssrElement } from 'solid-js/web';
+import { createSolidBinding } from 'ooxml-ui/bindings/solid';
 import {
-	bindTeams,
+	TEAMS_HANDLE,
+	TEAMS_HANDLE_OPTIONS,
 	createTeams,
-	defineTeamsApp,
-	pickTeamsProps,
-	type TeamsApp,
+	createTeamsBlocks,
+	mountTeamsElement,
+	type MountedTeamsElement,
+	type TeamsBlockKind,
+	type TeamsBlockOptions,
+	type TeamsBlockSource,
+	type TeamsBlocks,
 	type TeamsClient,
 	type TeamsClientOptions,
 	type TeamsElementProps,
+	type TeamsHandle,
 	type TeamsState,
+	type TeamsStateSource,
 } from 'teams-viewer';
 
-export type { TeamsClient, TeamsClientOptions, TeamsProps, TeamsState } from 'teams-viewer';
+export type {
+	TeamsBlockKind,
+	TeamsBlockOptions,
+	TeamsBlockSource,
+	TeamsClient,
+	TeamsClientChangeDetail,
+	TeamsClientOptions,
+	TeamsErrorDetail,
+	TeamsHandle,
+	TeamsProps,
+	TeamsState,
+	TeamsStateSource,
+	TeamsStatusDetail,
+} from 'teams-viewer';
+
+export type TeamsComponentProps = TeamsElementProps & {
+	/** The class of `<teams-app>` (`className` works too). */
+	class?: string | undefined;
+	/** Receives the `TeamsHandle` once mounted: `<Teams ref={(h) => setTeams(h)} />`. */
+	ref?: ((handle: TeamsHandle) => void) | undefined;
+};
+
+const binding = createSolidBinding<
+	TeamsComponentProps,
+	TeamsHandle,
+	TeamsElementProps,
+	MountedTeamsElement
+>({
+	handle: TEAMS_HANDLE,
+	handleOptions: TEAMS_HANDLE_OPTIONS,
+	ref: 'ref',
+	mount(host, options) {
+		host.style.display = 'contents';
+		return mountTeamsElement(host, options);
+	},
+	// Reading every prop here is what makes the effect track it; handlers are read at event time.
+	options: (props) => {
+		const { class: _class, ref: _ref, ...rest } = props;
+		return { ...rest };
+	},
+});
 
 /**
- * Returns the `<teams-app>` element; use it as `{Teams(props)}` inside JSX. A plain function (no
- * JSX transform needed) keeps the package a lifecycle adapter: props are re-applied reactively
- * and handlers are read at event time. On the server it renders the empty element, which the
- * browser claims while hydrating.
+ * The full UI in a host `<div>`; use it as `<Teams ... />` or `{Teams(props)}` (no JSX transform
+ * needed). Props are re-applied reactively, handlers are read at event time and `ref` receives the
+ * `TeamsHandle`. `class` (or `className`) goes on `<teams-app>`, inside a `display: contents`
+ * host. On the server it renders the empty host, which the browser claims while hydrating.
  */
-export function Teams(props: TeamsElementProps & { class?: string | undefined }): HTMLElement {
-	if (isServer)
-		return ssrElement(
-			'teams-app',
-			{ class: props.class ?? props.className, style: 'display:block;height:100%' },
-			undefined,
-			true,
-		) as unknown as HTMLElement;
-	defineTeamsApp();
-	const el = getNextElement(() => document.createElement('teams-app')) as TeamsApp;
-	el.style.display = 'block';
-	el.style.height = '100%';
-	const binding = bindTeams(el, () => props);
-	createEffect(() => {
-		binding.update(pickTeamsProps({ ...props, className: props.class ?? props.className }));
+export function Teams(props: TeamsComponentProps): HTMLDivElement {
+	// The class goes on <teams-app>, where every binding puts it; the host <div> has no box.
+	const merged = new Proxy(props, {
+		get: (target, key) =>
+			key === 'className'
+				? (target.class ?? target.className)
+				: key === 'class'
+					? undefined
+					: Reflect.get(target, key),
 	});
-	onCleanup(binding.destroy);
-	return el;
+	return binding(merged);
+}
+
+/**
+ * The state of a client or a mounted `<Teams>` handle as a signal; it follows every client the
+ * element starts and re-subscribes when `source()` changes.
+ *
+ *   const [teams, setTeams] = createSignal<TeamsHandle>();
+ *   const state = createTeamsState(teams);   // <Teams ref={setTeams} ... />
+ */
+export function createTeamsState(
+	source: Accessor<TeamsStateSource | null | undefined>,
+): Accessor<TeamsState | null> {
+	const [state, setState] = createSignal<TeamsState | null>(null, { equals: false });
+	createEffect(() => {
+		const current = source();
+		setState(current?.getState() ?? null);
+		if (!current) return;
+		const off = current.subscribe(() => setState(current.getState() ?? null));
+		onCleanup(off);
+	});
+	return state;
 }
 
 /**
@@ -67,4 +129,49 @@ export function createTeamsClient(options: () => TeamsClientOptions | null): {
 		});
 	});
 	return { client, state };
+}
+
+/**
+ * The standalone pieces of the app (channel list, messages, composer, pre-join, call controls,
+ * call stage) over a client or a mounted `<Teams>` handle. Put `ref={blocks.ref('channels')}` on
+ * your own element, or render `TeamsBlock({ blocks, kind: 'channels' })`.
+ */
+export function createTeamsBuildingBlocks(
+	source: Accessor<TeamsBlockSource | null | undefined>,
+	options: Accessor<TeamsBlockOptions> = () => ({}),
+): {
+	blocks: TeamsBlocks;
+	ref: TeamsBlocks['ref'];
+	state: Accessor<TeamsState | null>;
+	client: Accessor<TeamsClient | null>;
+} {
+	const blocks = createTeamsBlocks(null, options());
+	createEffect(() => blocks.setSource(source() ?? null));
+	createEffect(() => blocks.update(options()));
+	onCleanup(() => blocks.destroy());
+	const state = createTeamsState(source);
+	const client = (): TeamsClient | null => {
+		state();
+		const current = source();
+		return !current ? null : 'element' in current ? current.client : current;
+	};
+	return { blocks, ref: blocks.ref, state, client };
+}
+
+/** One building block in a `<div>`. */
+export function TeamsBlock(props: {
+	blocks: { ref: TeamsBlocks['ref'] };
+	kind: TeamsBlockKind;
+	class?: string | undefined;
+}): HTMLDivElement {
+	if (isServer)
+		return ssrElement('div', { class: props.class }, undefined, true) as unknown as HTMLDivElement;
+	const host = document.createElement('div');
+	createEffect(() => {
+		host.className = props.class ?? '';
+		const ref = props.blocks.ref(props.kind);
+		ref(host);
+		onCleanup(() => ref(null));
+	});
+	return host;
 }

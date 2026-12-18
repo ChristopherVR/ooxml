@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { Teams } from './index';
 
 describe('Teams on the server', () => {
-	it('renders the empty element instead of touching the DOM', () => {
+	it('renders the empty host instead of touching the DOM', () => {
 		const html = renderToString(() => Teams({ class: 'workspace' }) as unknown as string);
-		expect(html).toMatch(/^<teams-app [^>]*class="workspace ?"[^>]*><\/teams-app>$/);
+		expect(html).toMatch(/^<div [^>]*><\/div>$/);
 		expect(html).toContain('data-hk=');
 	});
 });

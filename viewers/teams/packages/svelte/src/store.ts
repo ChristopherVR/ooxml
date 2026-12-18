@@ -1,9 +1,15 @@
 import { readable, type Readable } from 'svelte/store';
 import {
 	createTeams,
+	createTeamsBlocks,
+	type TeamsBlockKind,
+	type TeamsBlockOptions,
+	type TeamsBlockSource,
+	type TeamsBlocks,
 	type TeamsClient,
 	type TeamsClientOptions,
 	type TeamsState,
+	type TeamsStateSource,
 } from 'teams-viewer';
 
 export type { TeamsClient, TeamsClientOptions, TeamsState } from 'teams-viewer';
@@ -32,4 +38,46 @@ export function teamsStore(options: TeamsClientOptions): Readable<TeamsState | n
 		};
 	});
 	return { subscribe: store.subscribe, client: () => current };
+}
+
+/**
+ * The state of a client or of a mounted `Teams` (its `handle`, from `bind:handle`) as a store. With
+ * a handle it follows every client the element starts.
+ *
+ *   let handle = $state();   // <Teams bind:handle ... />
+ *   const state = $derived(handle ? teamsState(handle) : null);   // $state?.channels
+ */
+export function teamsState(source: TeamsStateSource): Readable<TeamsState | null> {
+	return readable<TeamsState | null>(source.getState() ?? null, (set) => {
+		set(source.getState() ?? null);
+		return source.subscribe(() => set(source.getState() ?? null));
+	});
+}
+
+/**
+ * The standalone pieces of the app (channel list, messages, composer, pre-join, call controls,
+ * call stage). Follow a client or a mounted `Teams` handle with `setSource`, and place each with
+ * the `teamsBlock` action: `<div use:teamsBlock={{ blocks, kind: 'channels' }}></div>`.
+ * Call `destroy()` when the component goes away (`onDestroy`).
+ */
+export function teamsBuildingBlocks(
+	source: TeamsBlockSource | null = null,
+	options: TeamsBlockOptions = {},
+): TeamsBlocks {
+	return createTeamsBlocks(source, options);
+}
+
+/** Svelte action: renders one building block inside the node. */
+export function teamsBlock(
+	node: HTMLElement,
+	params: { blocks: Pick<TeamsBlocks, 'mount'>; kind: TeamsBlockKind },
+): { update(next: typeof params): void; destroy(): void } {
+	let release = params.blocks.mount(params.kind, node);
+	return {
+		update(next) {
+			release();
+			release = next.blocks.mount(next.kind, node);
+		},
+		destroy: () => release(),
+	};
 }

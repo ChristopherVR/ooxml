@@ -4,6 +4,7 @@ import {
 	type TeamsClient,
 	type TeamsClientOptions,
 	type TeamsState,
+	type TeamsStateSource,
 } from 'teams-viewer';
 
 /**
@@ -18,6 +19,7 @@ export class TeamsService implements OnDestroy {
 	readonly client = signal<TeamsClient | null>(null);
 	readonly state = signal<TeamsState | null>(null);
 	private off: (() => void) | null = null;
+	private owned = true;
 
 	connect(options: TeamsClientOptions): TeamsClient {
 		this.disconnect();
@@ -28,10 +30,27 @@ export class TeamsService implements OnDestroy {
 		return created;
 	}
 
+	/**
+	 * Follow a source this service does not own instead: a mounted `<teams-workspace>` (the
+	 * component is its handle) or a client created elsewhere. `state()` then follows the workspace
+	 * on screen, across its client restarts; `disconnect()` stops following without destroying it.
+	 */
+	follow(source: TeamsStateSource & { readonly client?: TeamsClient | null }): void {
+		this.disconnect();
+		const read = (): void => {
+			this.state.set(source.getState() ?? null);
+			this.client.set('client' in source ? (source.client ?? null) : (source as TeamsClient));
+		};
+		this.owned = false;
+		this.off = source.subscribe(read);
+		read();
+	}
+
 	disconnect(): void {
 		this.off?.();
 		this.off = null;
-		this.client()?.destroy();
+		if (this.owned) this.client()?.destroy();
+		this.owned = true;
 		this.client.set(null);
 		this.state.set(null);
 	}
