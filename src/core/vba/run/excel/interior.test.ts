@@ -225,6 +225,51 @@ End With`);
 		expect(fill(0, 0)).toEqual({ type: 'pattern', pattern: 'none' });
 	});
 
+	it('treats a gradient as an empty fill when a color is written, as Excel does', async () => {
+		const gradient = {
+			type: 'gradient',
+			gradient: 'linear',
+			degree: 90,
+			stops: [
+				{ position: 0, color: { rgb: 'FFFF0000' } },
+				{ position: 1, color: { rgb: 'FF0000FF' } },
+			],
+		} as never;
+		const { result, fill } = await run(
+			`Range("A1").Interior.Color = 255
+Range("A2").Interior.ColorIndex = 3
+Range("A3").Interior.ThemeColor = 5
+Range("A4").Interior.PatternColor = 255
+Range("A5").Interior.PatternThemeColor = 5
+Range("A6").Interior.TintAndShade = 0.5
+Range("A7").Interior.PatternTintAndShade = 0.5
+Range("A8").Interior.ColorIndex = xlColorIndexNone
+Range("A9").Interior.PatternColorIndex = 3`,
+			(session) =>
+				session.applyStyle(0, [{ start: { row: 0, col: 0 }, end: { row: 8, col: 0 } }], {
+					fill: gradient,
+				}),
+		);
+		expect(result).toMatchObject({ ok: true });
+		const solid = (fgColor: object, bgColor: object) => ({
+			type: 'pattern',
+			pattern: 'solid',
+			fgColor,
+			bgColor,
+		});
+		expect([0, 1, 2, 3, 4, 5, 6, 7, 8].map((row) => fill(row, 0))).toEqual([
+			solid({ rgb: 'FFFF0000' }, { indexed: 64 }),
+			solid({ indexed: 10 }, { indexed: 64 }),
+			solid({ theme: 4 }, { indexed: 64 }),
+			solid({ indexed: 65 }, { rgb: 'FFFF0000' }),
+			solid({ indexed: 65 }, { theme: 4 }),
+			gradient,
+			gradient,
+			{ type: 'pattern', pattern: 'none' },
+			solid({ indexed: 65 }, { indexed: 10 }),
+		]);
+	});
+
 	it('raises an error for an Interior member it does not model', async () => {
 		const { result } = await run('Debug.Print Range("A1").Interior.Gradient');
 		expect(result).toMatchObject({ ok: false });

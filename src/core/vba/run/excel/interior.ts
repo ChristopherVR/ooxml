@@ -80,6 +80,10 @@ function toPattern(fill: Fill): Pattern {
 	return fill;
 }
 
+/** A color written over a gradient replaces it, as over an empty cell (Excel, through COM). */
+const plain = (fill: Fill): Pattern =>
+	fill.type === 'gradient' ? { type: 'pattern', pattern: 'none' } : fill;
+
 function paletteIndex(source: Color | undefined, theme: ThemePalette): number {
 	if (source?.auto || source?.indexed === 64) return AUTOMATIC;
 	if (source?.indexed !== undefined && source.indexed >= 8 && source.indexed <= 63 && !source.tint)
@@ -151,7 +155,7 @@ export function interiorWriter(field: string, value: VbaWireValue): (fill: Fill)
 		if (index !== AUTOMATIC) bounded(index, 1, 56);
 		return (fill) =>
 			setSlot(fill, slot, {
-				indexed: index === AUTOMATIC ? solidDefault(toPattern(fill)) : index + 7,
+				indexed: index === AUTOMATIC ? solidDefault(plain(fill)) : index + 7,
 			});
 	}
 	if (field.endsWith('ThemeColor')) {
@@ -160,14 +164,16 @@ export function interiorWriter(field: string, value: VbaWireValue): (fill: Fill)
 	}
 	const tint = bounded(numeric(value), -1, 1);
 	return (fill) => {
-		const current = toPattern(fill);
+		// A tint changes no gradient: Excel leaves it as it is.
+		if (fill.type === 'gradient') return fill;
+		const current = fill;
 		const { tint: _old, ...base } = pick(current, slot) ?? { indexed: solidDefault(current) };
 		return setSlot(current, slot, tint === 0 ? base : { ...base, tint });
 	};
 }
 
 function setSlot(source: Fill, slot: Slot, set: Color): Fill {
-	const fill = toPattern(source);
+	const fill = plain(source);
 	if (fill.pattern === 'none' || fill.pattern === 'solid') {
 		// A plain fill takes Color as its foreground and PatternColor as the (hidden) background.
 		return slot === 'color'
