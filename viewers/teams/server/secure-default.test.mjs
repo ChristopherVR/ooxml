@@ -13,6 +13,7 @@ import * as Y from 'yjs';
 import { WebSocket } from 'ws';
 import { createTeamsServer, forwardedClient } from './index.mjs';
 import { storageName } from './room-store.mjs';
+import { freePort } from '../scripts/free-port.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const binPath = new URL('./bin.mjs', import.meta.url).pathname.replace(/^\/(\w:)/u, '$1');
@@ -67,9 +68,9 @@ describe('secure by default', () => {
 		}
 	});
 
-	const runBin = (args, env = {}) =>
-		new Promise((resolve) => {
-			const port = String(20000 + Math.floor(Math.random() * 20000));
+	const runBin = async (args, env = {}) => {
+		const port = String(await freePort());
+		return new Promise((resolve) => {
 			const child = spawn(process.execPath, [binPath, ...args], {
 				env: { ...process.env, PORT: port, HOST: '127.0.0.1', TEAMS_DATA: dir(), ...env },
 				stdio: ['ignore', 'pipe', 'pipe'],
@@ -89,13 +90,14 @@ describe('secure by default', () => {
 			child.stderr.on('data', read);
 			child.on('exit', (code) => done(code));
 		});
+	};
 
 	it('the command exits non-zero without the flag and starts with it', async () => {
 		const refused = await runBin([]);
 		assert.equal(refused.code, 1);
 		assert.match(refused.out, /--insecure-dev/u);
 		const started = await runBin(['--insecure-dev']);
-		assert.equal(started.code, 'started');
+		assert.equal(started.code, 'started', started.out);
 		assert.match(started.out, /INSECURE DEV/u);
 	});
 

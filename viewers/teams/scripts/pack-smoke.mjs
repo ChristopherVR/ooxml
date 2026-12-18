@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compile } from 'svelte/compiler';
 import { forbiddenManifestEntries, undeclaredImports } from './check-published-refs.mjs';
+import { freePort } from './free-port.mjs';
 import { npmPackCapture } from '../../../scripts/checks/npm-pack-capture.mjs';
 
 /**
@@ -182,7 +183,7 @@ async function checkServerBin(installed) {
 			? process.execPath
 			: path.join(installed, '.bin', 'openteams-server');
 	const args = [...(process.platform === 'win32' ? [bin] : []), '--insecure-dev'];
-	const port = 20000 + Math.floor(Math.random() * 20000);
+	const port = await freePort();
 	const child = spawn(command, args, {
 		cwd: work,
 		env: {
