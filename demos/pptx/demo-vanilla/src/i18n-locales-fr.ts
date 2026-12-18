@@ -120,7 +120,7 @@ export const translationsFr: Partial<Record<TranslationKey, string>> = {
 	'pptx.shortcuts.action.nudgeElementLarge': "Déplacer largement l'élément sélectionné",
 	'pptx.shortcuts.action.zoomCanvas': 'Zoomer sur le plan de travail',
 	'pptx.shortcuts.action.commitTextEdit': "Valider l'édition de texte en ligne",
-	'pptx.shortcuts.action.cancelTextEdit': "Annuler l'édition de texte en ligne / fermer les menus",
+	'pptx.shortcuts.action.cancelTextEdit': "Terminer l'édition de texte en ligne / fermer les menus",
 	'pptx.shortcuts.action.nextSlide': 'Diapositive suivante (sans sélection)',
 	'pptx.shortcuts.action.prevSlide': 'Diapositive précédente (sans sélection)',
 	'pptx.shortcuts.action.selectAll': 'Sélectionner tous les éléments',

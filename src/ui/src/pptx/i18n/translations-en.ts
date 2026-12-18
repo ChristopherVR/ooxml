@@ -2993,7 +2993,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.review.accessibilityCheckTooltip': 'Check for accessibility issues',
 	'pptx.review.translate': 'Translate',
 	'pptx.review.translateTooltip': 'Translate selected text',
-	'pptx.shortcuts.action.cancelTextEdit': 'Cancel inline text / close menus',
+	'pptx.shortcuts.action.cancelTextEdit': 'End inline text editing / close menus',
 	'pptx.shortcuts.action.commitTextEdit': 'Commit inline text edit',
 	'pptx.shortcuts.action.copyElement': 'Copy selected element',
 	'pptx.shortcuts.action.cutElement': 'Cut selected element',

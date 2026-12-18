@@ -140,7 +140,8 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 	}
 
 	function ribbonUpdateTextStyle(updates: Partial<TextStyle>): void {
-		if (deferWhileComposing(() => ribbonUpdateTextStyle(updates))) {
+		const target = () => selectedElementIds.value[0];
+		if (deferWhileComposing(target, () => ribbonUpdateTextStyle(updates))) {
 			return;
 		}
 		const id = selectedElementIds.value[0];

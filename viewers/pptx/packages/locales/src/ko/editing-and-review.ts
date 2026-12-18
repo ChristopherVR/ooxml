@@ -191,7 +191,7 @@ export const translations = {
 	'pptx.review.accessibilityCheckTooltip': '접근성 문제 확인',
 	'pptx.review.translate': '번역',
 	'pptx.review.translateTooltip': '선택한 텍스트 번역',
-	'pptx.shortcuts.action.cancelTextEdit': '인라인 텍스트 편집 취소 / 메뉴 닫기',
+	'pptx.shortcuts.action.cancelTextEdit': '인라인 텍스트 편집 종료 / 메뉴 닫기',
 	'pptx.shortcuts.action.commitTextEdit': '인라인 텍스트 편집 확정',
 	'pptx.shortcuts.action.copyElement': '선택한 요소 복사',
 	'pptx.shortcuts.action.cutElement': '선택한 요소 잘라내기',

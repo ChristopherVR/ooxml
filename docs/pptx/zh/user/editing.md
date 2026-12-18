@@ -46,7 +46,7 @@ description: 选择、移动、缩放和设置元素格式，插入文本、形�
 ## 编辑文本 {#editing-text}
 
 1. **双击**文本框、形状或表格单元格，出现光标后即可输入。
-2. 按 **Ctrl+Enter** 确认编辑，或按 **Escape** 取消。
+2. 按 **Ctrl+Enter** 或 **Escape** 结束编辑，两者都会保留文本。
 
 ![带输入光标的行内文本编辑](/user-guide/editing-inline-text.jpg)
 

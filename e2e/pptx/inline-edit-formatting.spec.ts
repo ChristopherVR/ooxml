@@ -10,7 +10,7 @@
  * Run: bunx playwright test inline-edit-formatting
  */
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { elementWithText, fixture, inspector, loadDeck, selectElement } from './support/deck';
 import { openFormatSection, settleColor } from './support/format-pane';
@@ -90,6 +90,23 @@ async function backspace(page: Page, count: number): Promise<void> {
 	for (let index = 0; index < count; index++) {
 		await page.keyboard.press('Backspace');
 	}
+}
+
+/**
+ * Open the pane's Font section, then go on typing in the box showing `text`. Clicking the section's
+ * heading ends an edit, so it is opened before this one starts: the pane is used during the edit.
+ */
+async function openFontThenType(page: Page, text: string, more: string): Promise<Locator> {
+	await expect(inspector(page)).toBeVisible();
+	await leave(page);
+	await expect(editor(page)).toBeHidden();
+	const font = await openFormatSection(page, 'font');
+	await elementWithText(page, text).dblclick();
+	await expect(editor(page)).toBeFocused();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.type(more);
+	await expect(editor(page)).toContainText(text + more);
+	return font.locator('input[type="color"]').first();
 }
 
 const undo = (page: Page) =>
@@ -219,10 +236,10 @@ for (const list of [true, false]) {
 
 		test('a Format pane edit keeps the typed text', async ({ page }) => {
 			const id = await typeIntoBox(page, list);
-			await expect(inspector(page)).toBeVisible();
-			const font = await openFormatSection(page, 'font');
-			await settleColor(font.locator('input[type="color"]').first(), '#ff00ff');
-			await expect.poll(() => runs(page, id, 'color')).toEqual([['Item typed', '#ff00ff']]);
+			const color = await openFontThenType(page, 'Item typed', ' more');
+			await settleColor(color, '#ff00ff');
+			await expect(editor(page)).toContainText('Item typed more');
+			await expect.poll(() => runs(page, id, 'color')).toEqual([['Item typed more', '#ff00ff']]);
 		});
 
 		test('Escape after a format keeps the text and the format, and leaves the box selected', async ({
@@ -251,6 +268,18 @@ for (const list of [true, false]) {
 			await expect(editor(page)).toBeHidden();
 			await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item', true]]);
 			await expect(elementWithText(page, 'Item')).not.toContainText('typed');
+		});
+
+		test('text deleted after a format is turned on and off stays deleted', async ({ page }) => {
+			const id = await typeIntoBox(page, list);
+			await page.keyboard.press('ControlOrMeta+b');
+			await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item typed', true]]);
+			await page.keyboard.press('ControlOrMeta+b');
+			await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item typed', false]]);
+			await backspace(page, 6);
+			await leave(page);
+			await expect(editor(page)).toBeHidden();
+			await expect.poll(() => runs(page, id, 'bold')).toEqual([['Item', false]]);
 		});
 
 		test('a format waits for an IME composition to end', async ({ page }) => {
@@ -368,4 +397,50 @@ test.describe('the text on screen follows the model', () => {
 		await expect(elementWithText(page, 'Item typed')).toBeVisible();
 		await expect(elementWithText(page, 'Item swapped')).toHaveCount(0);
 	});
+});
+
+test('a format held during a composition never reaches the shape selected next', async ({
+	page,
+}) => {
+	const id = await typeIntoBox(page, false);
+	const color = await openFontThenType(page, 'Item typed', ' more');
+	const other = await page.evaluate(() => {
+		const viewer = (window as unknown as ViewerWindow).__pptxViewer;
+		const target = viewer.getSlides()[0]!.elements.find((el) => el.text?.includes('TARGET'))!;
+		return { id: target.id, before: JSON.stringify(target) };
+	});
+	// Dispatched events, so that the composition ends only after the other shape is selected.
+	const surface = (await editor(page).elementHandle())!;
+	const compose = (type: string) =>
+		surface.evaluate((node, name) => {
+			node.dispatchEvent(new CompositionEvent(name, { bubbles: true }));
+		}, type);
+	await compose('compositionstart');
+	await page.getByRole('button', { name: 'Bold', exact: true }).first().click();
+	await settleColor(color, '#ff00ff');
+	await expect(editor(page)).toContainText('Item typed more');
+	await elementWithText(page, 'TARGET').click();
+	await expect(editor(page)).toBeHidden();
+	const selected = () =>
+		page.evaluate(() => (window as unknown as ViewerWindow).__pptxViewer.getSelectedElementIds());
+	// In the vanilla viewer the click that ends an edit does not select what it lands on.
+	if (!(await selected()).includes(other.id)) {
+		await elementWithText(page, 'TARGET').click();
+	}
+	await expect.poll(selected).toEqual([other.id]);
+	await compose('compositionend');
+	// Any call still held runs in a later task; let those go by.
+	await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+	const after = await page.evaluate(
+		(otherId) =>
+			JSON.stringify(
+				(window as unknown as ViewerWindow).__pptxViewer
+					.getSlides()[0]!
+					.elements.find((el) => el.id === otherId),
+			),
+		other.id,
+	);
+	expect(after).toBe(other.before);
+	const text = (await runs(page, id, 'bold')).map(([run]) => run).join('');
+	expect(text).toBe('Item typed more');
 });

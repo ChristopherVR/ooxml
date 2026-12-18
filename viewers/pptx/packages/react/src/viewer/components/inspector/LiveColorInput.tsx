@@ -1,7 +1,7 @@
 import { createLiveColorInput } from 'ooxml-ui/pptx';
 import type { LiveColorInput as LiveColorController } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 
 import type { LiveEditContextValue } from './LiveEditContext';
 import { useLiveEdit } from './LiveEditContext';
@@ -83,11 +83,17 @@ export function LiveColorInput({
 	const latest = useRef<Latest>({ value, onApply, patch, live, pushColor });
 	latest.current = { value, onApply, patch, live, pushColor };
 	const isLive = Boolean(live && patch);
+	// The shade over the value it was picked from. A shade the model does not take (its text is being
+	// typed in a list editor) changes no prop, and React would put the old colour back in the input
+	// before `change` reads it.
+	const [shade, setShade] = useState<{ from: string; hex: string }>();
+	const shown = shade?.from === value ? shade.hex : value;
 	// Created once per component: a drag's state must survive the re-render each shade causes.
 	const controlRef = useRef<LiveColorController | null>(null);
 	controlRef.current ??= liveController(latest);
 	const control = controlRef.current;
 	const onChangeRef = useRef((hex: string) => {
+		setShade(undefined);
 		if (latest.current.live && latest.current.patch) {
 			control.change(hex);
 		} else {
@@ -104,7 +110,7 @@ export function LiveColorInput({
 		<input
 			{...rest}
 			type='color'
-			value={value}
+			value={shown}
 			ref={attach}
 			onChange={(event) => {
 				if (!isLive) {
@@ -112,11 +118,13 @@ export function LiveColorInput({
 				} else if (event.nativeEvent.type === 'input') {
 					// React also reports a native `change` here when the value moved since its last
 					// render; that one is the settled pick, which the listener above already handles.
+					setShade({ from: value, hex: event.target.value });
 					control.input(event.target.value);
 				}
 			}}
 			onBlur={(event) => {
 				if (isLive) {
+					setShade(undefined);
 					control.blur(event.target.value);
 				}
 			}}

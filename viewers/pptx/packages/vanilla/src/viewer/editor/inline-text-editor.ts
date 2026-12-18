@@ -186,11 +186,13 @@ export function openInlineEditor(options: OpenInlineEditorOptions): InlineEditor
 		// still-`[data-inline-editor]`-attributed node from inside that
 		// callback (`EditorOperations.commitInlineText`), and a detached node
 		// reports `offsetWidth: 0`, which would break the measurement.
+		// Against the model as it is now: a format during the edit has already written to it.
+		const model = options.getElement?.() ?? element;
 		if (
 			commitText !== null &&
 			(snapshot
-				? buildInlineTextCommitPatch(element, commitText, snapshot)
-				: liveTextNeedsCommit(surface, options.getElement?.() ?? element, commitText))
+				? buildInlineTextCommitPatch(model, commitText, snapshot)
+				: liveTextNeedsCommit(surface, model, commitText))
 		) {
 			if (snapshot) {
 				options.onCommit(commitText, snapshot);

@@ -46,7 +46,7 @@ Active **Reglas**, **Cuadrícula**, **Guías** y **Ajustar a la cuadrícula** de
 ## Editar texto
 
 1. **Haga doble clic** en un cuadro de texto, una forma o una celda de tabla. Aparece un cursor y puede escribir.
-2. Pulse **Ctrl+Intro** para confirmar la edición, o **Escape** para cancelarla.
+2. Pulse **Ctrl+Intro** o **Escape** para terminar la edición. Ambos conservan el texto.
 
 ![Inline text editing with cursor active](/user-guide/editing-inline-text.jpg)
 

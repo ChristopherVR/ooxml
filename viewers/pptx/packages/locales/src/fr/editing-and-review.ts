@@ -193,7 +193,7 @@ export const translations = {
 	'pptx.review.accessibilityCheckTooltip': "Vérifier les problèmes d'accessibilité",
 	'pptx.review.translate': 'Traduire',
 	'pptx.review.translateTooltip': 'Traduire le texte sélectionné',
-	'pptx.shortcuts.action.cancelTextEdit': "Annuler l'édition de texte en ligne / fermer les menus",
+	'pptx.shortcuts.action.cancelTextEdit': "Terminer l'édition de texte en ligne / fermer les menus",
 	'pptx.shortcuts.action.commitTextEdit': "Valider l'édition de texte en ligne",
 	'pptx.shortcuts.action.copyElement': "Copier l'élément sélectionné",
 	'pptx.shortcuts.action.cutElement': "Couper l'élément sélectionné",

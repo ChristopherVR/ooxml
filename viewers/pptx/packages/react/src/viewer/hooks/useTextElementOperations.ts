@@ -86,11 +86,12 @@ export function useTextElementOperations(input: TextOperationsInput) {
 	}, [selectedElement, inlineEditingElementId, inlineEditingText, inlineEditingSnapshotRef]);
 
 	const latestStyleUpdate = useRef<((updates: Partial<TextStyle>) => void) | undefined>(undefined);
+	const latestSelectedId = useRef<string | undefined>(undefined);
 	const updateSelectedTextStyle = useCallback(
 		(updates: Partial<TextStyle>) => {
 			// Held formats run one after another; each needs the element the one before it rendered.
 			const held = () => flushSync(() => latestStyleUpdate.current?.(updates));
-			if (deferWhileComposing(held)) {
+			if (deferWhileComposing(() => latestSelectedId.current, held)) {
 				return;
 			}
 			if (!selectedElement || !hasTextProperties(selectedElement)) {
@@ -191,6 +192,7 @@ export function useTextElementOperations(input: TextOperationsInput) {
 	);
 
 	latestStyleUpdate.current = updateSelectedTextStyle;
+	latestSelectedId.current = selectedElement?.id;
 
 	const toggleSelectedBullets = useCallback(
 		(kind: 'bullet' | 'numbered') => {

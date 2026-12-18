@@ -1108,7 +1108,12 @@ export class InspectorPanelComponent {
 	 * fields it changed on the rest of the selection (shared `planFormatFanOut`).
 	 */
 	private commitFormat(patch: Partial<PptxElement>, id?: string): void {
-		if (deferWhileComposing(() => this.commitFormat(patch, id))) {
+		// The patch may carry the runs of the text being typed, so it needs that editor to be open.
+		const target = () => {
+			const current = id ?? this.el().id;
+			return this.inlineEditing?.editingId() === current ? current : undefined;
+		};
+		if (deferWhileComposing(target, () => this.commitFormat(patch, id))) {
 			return;
 		}
 		// The element as the deck holds it now: `el()` can still show the last previewed shade of a

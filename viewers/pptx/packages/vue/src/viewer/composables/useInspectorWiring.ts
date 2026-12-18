@@ -103,10 +103,15 @@ export function useInspectorWiring(options: UseInspectorWiringOptions): UseInspe
 	}
 
 	function onInspectorUpdate(patch: Partial<PptxElement>): void {
-		if (deferWhileComposing(() => onInspectorUpdate(patch))) {
+		const el = selectedElements.value[0];
+		// The patch may carry the runs of the text being typed, so it needs that editor to be open.
+		const target = () => {
+			const id = selectedElements.value[0]?.id;
+			return options.inlineEdit?.elementId() === id ? id : undefined;
+		};
+		if (deferWhileComposing(target, () => onInspectorUpdate(patch))) {
 			return;
 		}
-		const el = selectedElements.value[0];
 		if (!el) {
 			return;
 		}

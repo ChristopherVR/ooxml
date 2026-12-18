@@ -117,7 +117,7 @@ export const translationsEs: Partial<Record<TranslationKey, string>> = {
 	'pptx.shortcuts.action.nudgeElementLarge': 'Mover ampliamente el elemento seleccionado',
 	'pptx.shortcuts.action.zoomCanvas': 'Ampliar/reducir el lienzo',
 	'pptx.shortcuts.action.commitTextEdit': 'Confirmar la edición de texto en línea',
-	'pptx.shortcuts.action.cancelTextEdit': 'Cancelar la edición de texto en línea / cerrar menús',
+	'pptx.shortcuts.action.cancelTextEdit': 'Terminar la edición de texto en línea / cerrar menús',
 	'pptx.shortcuts.action.nextSlide': 'Diapositiva siguiente (sin selección)',
 	'pptx.shortcuts.action.prevSlide': 'Diapositiva anterior (sin selección)',
 	'pptx.shortcuts.action.selectAll': 'Seleccionar todos los elementos',

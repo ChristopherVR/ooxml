@@ -191,7 +191,7 @@ export const translations = {
 	'pptx.review.accessibilityCheckTooltip': 'アクセシビリティの問題をチェックします',
 	'pptx.review.translate': '翻訳',
 	'pptx.review.translateTooltip': '選択したテキストを翻訳します',
-	'pptx.shortcuts.action.cancelTextEdit': 'テキスト編集のキャンセル / メニューを閉じる',
+	'pptx.shortcuts.action.cancelTextEdit': 'テキスト編集の終了 / メニューを閉じる',
 	'pptx.shortcuts.action.commitTextEdit': 'テキスト編集の確定',
 	'pptx.shortcuts.action.copyElement': '選択した要素のコピー',
 	'pptx.shortcuts.action.cutElement': '選択した要素の切り取り',

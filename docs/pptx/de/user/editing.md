@@ -46,7 +46,7 @@ Schalten Sie **Lineale**, **Raster**, **Hilfslinien** und **Am Raster ausrichten
 ## Text bearbeiten
 
 1. **Doppelklicken** Sie auf ein Textfeld, eine Form oder eine Tabellenzelle. Ein Cursor erscheint, und Sie können tippen.
-2. Drücken Sie **Strg+Eingabe**, um die Bearbeitung zu übernehmen, oder **Esc**, um sie abzubrechen.
+2. Drücken Sie **Strg+Eingabe** oder **Esc**, um die Bearbeitung zu beenden. Beide behalten den Text bei.
 
 ![Textbearbeitung direkt auf der Folie mit aktivem Cursor](/user-guide/editing-inline-text.jpg)
 

@@ -43,7 +43,12 @@ export function createApplyToSelected(
 	scope: FormatFanOutScope = { active: false },
 ): ApplyToSelected {
 	const apply: ApplyToSelected = (build) => {
-		if (deferWhileComposing(() => apply(build))) {
+		if (
+			deferWhileComposing(
+				() => store.get().selectedElementId,
+				() => apply(build),
+			)
+		) {
 			return;
 		}
 		const state = store.get();

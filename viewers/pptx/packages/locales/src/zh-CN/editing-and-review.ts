@@ -192,7 +192,7 @@ export const translations = {
 	'pptx.review.accessibilityCheckTooltip': '检查辅助功能问题',
 	'pptx.review.translate': '翻译',
 	'pptx.review.translateTooltip': '翻译选定的文本',
-	'pptx.shortcuts.action.cancelTextEdit': '取消内嵌文本/关闭菜单',
+	'pptx.shortcuts.action.cancelTextEdit': '结束内嵌文本编辑/关闭菜单',
 	'pptx.shortcuts.action.commitTextEdit': '提交内联文本编辑',
 	'pptx.shortcuts.action.copyElement': '复制选定的元素',
 	'pptx.shortcuts.action.cutElement': '剪切所选元素',

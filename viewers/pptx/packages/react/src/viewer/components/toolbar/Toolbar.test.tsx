@@ -156,7 +156,7 @@ vi.mock<typeof import('../../i18n/use-translation')>(import('../../i18n/use-tran
 				'pptx.shortcuts.action.nudgeElementLarge': 'Nudge selected element (large)',
 				'pptx.shortcuts.action.zoomCanvas': 'Zoom canvas',
 				'pptx.shortcuts.action.commitTextEdit': 'Commit inline text edit',
-				'pptx.shortcuts.action.cancelTextEdit': 'Cancel inline text / close menus',
+				'pptx.shortcuts.action.cancelTextEdit': 'End inline text editing / close menus',
 				// HomeSection - Clipboard
 				'pptx.ribbon.clipboard': 'Clipboard',
 				// InsertSection

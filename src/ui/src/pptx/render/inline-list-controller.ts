@@ -1,3 +1,4 @@
+import { INLINE_EDITOR_SELECTOR } from './context-menu-target';
 import { reconcileInlineListFormatting } from './inline-list-format';
 import { inlineListPresentationCss } from './inline-list-presentation';
 import { inlineListSession } from './inline-list-seed';
@@ -79,6 +80,18 @@ export function handleInlineEditorTab(
 		insertInlineEditorText(doc, '\t');
 	}
 	return 'tab';
+}
+
+/** Whether the text of element `id` is being typed in an open list editor. */
+export function isInlineListOpenFor(id: string): boolean {
+	const surface =
+		typeof document === 'undefined'
+			? null
+			: document.querySelector<HTMLElement>(INLINE_EDITOR_SELECTOR);
+	const inner = surface?.firstElementChild as HTMLElement | null | undefined;
+	const controller = surface && (active.get(surface) ?? (inner ? active.get(inner) : undefined));
+	const read = controller?.read();
+	return read?.kind === 'supported' && read.snapshot.elementId === id;
 }
 
 /** Undefined means the selection is not owned by a mounted list session. */

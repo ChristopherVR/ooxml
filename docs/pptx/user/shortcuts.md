@@ -49,7 +49,7 @@ While typing inside an element.
 | Action                                   | Shortcut                                                       |
 | ---------------------------------------- | -------------------------------------------------------------- |
 | Commit the text edit                     | **Ctrl+Enter**                                                 |
-| Cancel the text edit                     | **Escape**                                                     |
+| Finish the text edit, keeping the text   | **Escape**                                                     |
 | Bold / italic / underline                | **Ctrl+B**, **Ctrl+I**, **Ctrl+U**                             |
 | Align left / center / right / justify    | **Ctrl+L**, **Ctrl+E**, **Ctrl+R**, **Ctrl+J**                 |
 | Increase / decrease font size            | **Ctrl+Shift+.** / **Ctrl+Shift+,** or **Ctrl+]** / **Ctrl+[** |

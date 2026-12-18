@@ -49,7 +49,7 @@ Turn on **Rulers**, **Grid**, **Guides**, and **Snap to grid** from the **View**
 ## Editing text
 
 1. **Double-click** a text box, shape, or table cell. A cursor appears and you can type.
-2. Press **Ctrl+Enter** to commit the edit, or **Escape** to cancel it.
+2. Press **Ctrl+Enter** or **Escape** to finish the edit. Both keep the text.
 
 ![Inline text editing with cursor active](/user-guide/editing-inline-text.jpg)
 

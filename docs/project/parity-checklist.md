@@ -4131,7 +4131,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       paragraphs. A loaded paragraph is saved with the edited keys only, next to what its own
       `a:pPr` declares, and gets nothing from its neighbours. Text deleted after a format stays
       deleted, an open editor shows an undo or a change from outside, and a format waits for an IME
-      composition to end. Escape keeps the text and its formatting (`live-text-format.test.ts`,
+      composition to end, unless its box is left first. Escape keeps the text and its formatting (`live-text-format.test.ts`,
       `live-text-session.test.ts`, `text-style-scope-roundtrip.test.ts`,
       `e2e/pptx/inline-edit-formatting.spec.ts`, `e2e/pptx/table-cell-rich-edit.spec.ts`). IME is
       tested with Chromium's composition events, not with a native input method.
@@ -4140,6 +4140,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       changes only the selected paragraphs or the one holding the caret.
 - [ ] **P2** A format chosen during an IME composition in a bulleted PowerPoint text box is ignored;
       in a plain text box it is applied when the composition ends.
+- [ ] **P2** In the vanilla PowerPoint viewer, the click on another shape that ends an edit with
+      newly typed text leaves nothing selected; a second click selects the shape.
 - [x] **P1** Insert > Text Box opens a focused, empty inline editor in all five bindings
       (`e2e/pptx/ribbon-insert-migration.spec.ts`).
 - [x] **P1** Insert > Text Box > Draw Text Box lets users drag on a slide or click to place a

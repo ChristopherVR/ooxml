@@ -147,7 +147,8 @@ export class EditorElementController {
 			  ) => Partial<PptxElement>),
 		scope: 'primary' | 'selection' = 'primary',
 	): void {
-		if (deferWhileComposing(() => this.patchSelected(build, scope))) {
+		const target = () => this.#editor.selectedElementId;
+		if (deferWhileComposing(target, () => this.patchSelected(build, scope))) {
 			return;
 		}
 		const id = this.#editor.selectedElementId;

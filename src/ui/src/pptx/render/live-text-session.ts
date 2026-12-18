@@ -94,19 +94,30 @@ export function noteLiveTextDrawn(surface: HTMLElement, element: PptxElement): v
 }
 
 /**
- * Hold `run` back while the open editor has an IME composition: redrawing the runs under it would
- * cut the word short. True when it was held; it runs once the composition has ended.
+ * Hold `run`, a format for the element `target` names, back while the open editor has an IME
+ * composition: redrawing the runs under it would cut the word short. True when it was held. It runs
+ * once the composition has ended, and is dropped when that editor has closed or `target` names
+ * another element by then: callers read the selection again, and their patch may carry the runs of
+ * the text it was made for.
  */
-export function deferWhileComposing(run: () => void): boolean {
+export function deferWhileComposing(
+	target: () => string | null | undefined,
+	run: () => void,
+): boolean {
 	const surface =
 		typeof document === 'undefined'
 			? null
 			: document.querySelector<HTMLElement>(INLINE_EDITOR_SELECTOR);
 	const session = surface ? sessions.get(surface) : undefined;
-	if (!session?.composing) {
+	if (!surface || !session?.composing) {
 		return false;
 	}
-	session.afterComposition.push(run);
+	const id = target();
+	session.afterComposition.push(() => {
+		if (id && surface.isConnected && target() === id) {
+			run();
+		}
+	});
 	return true;
 }
 

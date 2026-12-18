@@ -191,7 +191,7 @@ export const translations = {
 	'pptx.review.accessibilityCheckTooltip': 'Suchen Sie nach Barrierefreiheitsproblemen',
 	'pptx.review.translate': 'Übersetzen',
 	'pptx.review.translateTooltip': 'Ausgewählten Text übersetzen',
-	'pptx.shortcuts.action.cancelTextEdit': 'Inline-Textbearbeitung abbrechen / Menüs schließen',
+	'pptx.shortcuts.action.cancelTextEdit': 'Inline-Textbearbeitung beenden / Menüs schließen',
 	'pptx.shortcuts.action.commitTextEdit': 'Inline-Textbearbeitung bestätigen',
 	'pptx.shortcuts.action.copyElement': 'Ausgewähltes Element kopieren',
 	'pptx.shortcuts.action.cutElement': 'Ausgewähltes Element ausschneiden',

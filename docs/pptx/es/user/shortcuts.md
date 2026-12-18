@@ -48,7 +48,7 @@ Mientras escribe dentro de un elemento.
 | Acción                                                       | Atajo                                                         |
 | ------------------------------------------------------------ | ------------------------------------------------------------- |
 | Confirmar la edición del texto                               | **Ctrl+Intro**                                                |
-| Cancelar la edición del texto                                | **Escape**                                                    |
+| Terminar la edición y conservar el texto                     | **Escape**                                                    |
 | Negrita / cursiva / subrayado                                | **Ctrl+B**, **Ctrl+I**, **Ctrl+U**                            |
 | Alinear a la izquierda / centrar / a la derecha / justificar | **Ctrl+L**, **Ctrl+E**, **Ctrl+R**, **Ctrl+J**                |
 | Aumentar / reducir el tamaño de fuente                       | **Ctrl+Mayús+.** / **Ctrl+Mayús+,** o **Ctrl+]** / **Ctrl+[** |

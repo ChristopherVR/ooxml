@@ -50,7 +50,7 @@ Während des Tippens in einem Element.
 | Aktion                                               | Kurzbefehl                                                             |
 | ---------------------------------------------------- | ---------------------------------------------------------------------- |
 | Die Textbearbeitung übernehmen                       | **Strg+Eingabe**                                                       |
-| Die Textbearbeitung abbrechen                        | **Esc**                                                                |
+| Die Textbearbeitung beenden, Text behalten           | **Esc**                                                                |
 | Fett / kursiv / unterstrichen                        | **Strg+B**, **Strg+I**, **Strg+U**                                     |
 | Links / zentriert / rechts / Blocksatz ausrichten    | **Strg+L**, **Strg+E**, **Strg+R**, **Strg+J**                         |
 | Schriftgröße vergrößern / verkleinern                | **Strg+Umschalt+.** / **Strg+Umschalt+,** oder **Strg+]** / **Strg+[** |

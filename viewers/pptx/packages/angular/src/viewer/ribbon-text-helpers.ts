@@ -126,7 +126,7 @@ export function patchTextStyle(
 				editor.templateElementsBySlideId()[slide.id]?.find((other) => other.id === el.id));
 		patchTextStyle(editor, slideIndex, current ?? el, patch, snapshot, formatSnapshot, options);
 	};
-	if (deferWhileComposing(again)) {
+	if (deferWhileComposing(() => editor.selectedIds()[0], again)) {
 		return;
 	}
 	const { listType, ...stylePatch } = patch;

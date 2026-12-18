@@ -127,9 +127,9 @@ describe('an IME composition', () => {
 		const element = box({ text: 'Item', style: {} });
 		const surface = open(element);
 		const run = vi.fn();
-		expect(deferWhileComposing(run)).toBe(false);
+		expect(deferWhileComposing(() => 'box', run)).toBe(false);
 		surface.dispatchEvent(new CompositionEvent('compositionstart'));
-		expect(deferWhileComposing(run)).toBe(true);
+		expect(deferWhileComposing(() => 'box', run)).toBe(true);
 		const composing = lastText(surface);
 		composing.appendData('か');
 		syncLiveText(surface, box({ text: 'Item', style: { italic: true } }));
@@ -139,5 +139,28 @@ describe('an IME composition', () => {
 		await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
 		expect(surface.textContent).toBe('Itemか');
 		expect(lastText(surface).parentElement!.style.fontStyle).toBe('italic');
+	});
+
+	it.each([
+		['another element is selected', (_surface: HTMLElement) => 'other'],
+		[
+			'the editor has closed',
+			(surface: HTMLElement) => {
+				surface.remove();
+				return 'box';
+			},
+		],
+	])('drops a held format when %s by the end', async (_name, change) => {
+		const surface = open(box({ text: 'Item', style: {} }));
+		let selected = 'box';
+		const held = vi.fn();
+		surface.dispatchEvent(new CompositionEvent('compositionstart'));
+		expect(deferWhileComposing(() => selected, held)).toBe(true);
+		const last = vi.fn();
+		surface.dispatchEvent(new CompositionEvent('compositionend'));
+		selected = change(surface);
+		setTimeout(last);
+		await vi.waitFor(() => expect(last).toHaveBeenCalledOnce());
+		expect(held).not.toHaveBeenCalled();
 	});
 });
