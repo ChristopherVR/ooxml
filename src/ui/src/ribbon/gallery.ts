@@ -628,7 +628,7 @@ export class OfficeUiGallery extends OfficeElement {
 			title=${disabled ? (state?.disabledReason ?? triggerTitle) : triggerTitle}
 			aria-label=${command ? title : triggerTitle}
 			aria-description=${ifDefined(disabled ? state?.disabledReason : undefined)}
-			aria-pressed=${ifDefined(command?.pressed === undefined ? undefined : String(command.pressed))}
+			aria-pressed=${ifDefined(command?.pressed)}
 			aria-haspopup=${ifDefined(command ? undefined : 'dialog')}
 			aria-expanded=${ifDefined(command || !state ? undefined : String(this.opened))}
 			?disabled=${!state || disabled}

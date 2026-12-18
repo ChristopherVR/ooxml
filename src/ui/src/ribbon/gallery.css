@@ -99,10 +99,7 @@
 	background: transparent;
 	justify-content: flex-start;
 }
-[data-office-gallery] .trigger.command:hover:not(:disabled) {
-	border-color: var(--office-border);
-	background: var(--office-selected);
-}
+[data-office-gallery] .trigger.command:hover:not(:disabled),
 [data-office-gallery] .trigger.command[aria-pressed='true'] {
 	border-color: var(--office-border);
 	background: var(--office-selected);
