@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createWorkbook, saveXlsx } from 'ooxml-core/xlsx';
 import { describe, expect, it, vi } from 'vitest';
 import { canCollect, closedEditorsAlive } from '../closed-editors.mjs';
+import { trackPageListeners } from '../dom-hygiene';
 
 type LoadableEditor = HTMLElement & {
 	load(bytes: Uint8Array, fileName: string): Promise<void>;
@@ -35,6 +36,30 @@ export function closedEditorTests(): void {
 			});
 			expect(alive).toBe(0);
 		});
+
+		it(
+			'drops a removed page listener after an earlier file spied on it',
+			{
+				timeout: TIMEOUT,
+			},
+			async () => {
+				// What an earlier file and Vitest do: spy, restore, tear down, restore all spies again.
+				const endEarlierFile = trackPageListeners();
+				vi.spyOn(document, 'addEventListener').mockRestore();
+				endEarlierFile();
+				vi.restoreAllMocks();
+				const endThisFile = trackPageListeners();
+				const alive = await closedEditorsAlive(async () => {
+					const owner = { seen: 0 };
+					const listener = () => owner.seen++;
+					document.addEventListener('pointerdown', listener);
+					document.removeEventListener('pointerdown', listener);
+					return owner;
+				});
+				endThisFile();
+				expect(alive).toBe(0);
+			},
+		);
 
 		it('Visio viewer', { timeout: TIMEOUT }, async () => {
 			(await import('./visio/viewer-element')).registerVisioViewer();

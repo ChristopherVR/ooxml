@@ -113,6 +113,29 @@ export function installDomHygiene(): void {
 	}
 	const clearPendingFrames = installFrameShim();
 	installMediaQueryShim();
+	const stopTracking = trackPageListeners();
+	afterAll(() => {
+		clearPendingFrames?.();
+		stopTracking();
+		(document.activeElement as HTMLElement | null)?.blur?.();
+		// A selection left anchored in a mounted editor is read by the next file's inline-edit code.
+		window.getSelection?.()?.removeAllRanges();
+		document.body?.replaceChildren();
+	});
+}
+
+/**
+ * Tracks the listeners added to `document` and `window` from now on. The returned function ends the
+ * tracking and removes the ones still registered.
+ *
+ * A wrapper can outlive its tracking: Vitest calls `vi.restoreAllMocks()` after each file, which
+ * also repeats the restore of a spy that was already restored. A spy taken on `addEventListener`
+ * then puts the finished file's wrapper back, after the teardown. Such a wrapper must only pass the
+ * call on: if it kept recording, nothing would ever drop its entries (removals go through the next
+ * file's wrapper), and every later viewer in the worker would stay alive.
+ */
+export function trackPageListeners(): () => void {
+	let tracking = true;
 	// Keyed by listener so a lookup stays cheap however many listeners a file registers.
 	const live = new Map<EventListenerOrEventListenerObject, Entry[]>();
 	const matches = (entry: Entry, target: EventTarget, type: string, capture: boolean) =>
@@ -142,7 +165,7 @@ export function installDomHygiene(): void {
 		) {
 			const once = typeof options === 'object' && options !== null && options.once === true;
 			const signal = typeof options === 'object' ? options?.signal : undefined;
-			if (listener && !once && !signal?.aborted) {
+			if (tracking && listener && !once && !signal?.aborted) {
 				const capture = captureOf(options);
 				const entries = live.get(listener) ?? [];
 				if (!entries.some((entry) => matches(entry, target, type, capture))) {
@@ -171,8 +194,8 @@ export function installDomHygiene(): void {
 			target.removeEventListener = remove;
 		});
 	}
-	afterAll(() => {
-		clearPendingFrames?.();
+	return () => {
+		tracking = false;
 		for (const undo of restore) {
 			undo();
 		}
@@ -182,9 +205,5 @@ export function installDomHygiene(): void {
 			}
 		}
 		live.clear();
-		(document.activeElement as HTMLElement | null)?.blur?.();
-		// A selection left anchored in a mounted editor is read by the next file's inline-edit code.
-		window.getSelection?.()?.removeAllRanges();
-		document.body?.replaceChildren();
-	});
+	};
 }
