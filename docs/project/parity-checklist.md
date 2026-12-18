@@ -3749,9 +3749,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       14-slide test deck went from about 10.5 s to 0.7 s per slide locally (109 s to 8 s).
 - [x] **P2** PDF options export named custom shows in authored order with repeats, skipping
       hidden members as desktop PowerPoint does.
-- [ ] **P2** Save as PDF options lack Selection, Publish what (handouts,
-      notes pages, outline), document properties, accessibility structure tags, PDF/A and
-      bitmap-text options; "Save slides as pictures" has no options step and writes every slide.
+- [ ] **P2** Save as PDF options: the dialog already offers Range (All, Current slide, Selection,
+      Custom show, Slides from-to), Include hidden slides, Publish what (Slides, Notes pages,
+      Outline, Handouts of 1, 2, 3, 4, 6 or 9 per page), Document properties, Document structure
+      tags and PDF/A-2u, and "Save slides as pictures" goes through the same dialog (one picture
+      per selected slide). Each box is checked end to end by
+      `src/core/pptx/pdf-export/publication-options.test.ts` (properties write the deck title and
+      author, tags write a `/StructTreeRoot`, PDF/A writes the XMP part and level and an output
+      intent, and the report says when a standard font makes it level B and not conformant). Still
+      missing: Optimize for Standard or Minimum size (the writer has `optimizeFor`, the dialog and
+      the vector export do not pass it) and "Bitmap text when fonts may not be embedded"; PDF/A is
+      part 2 level U, not PowerPoint's ISO 19005-1.
 - [x] **P2** Table cells: explicit `bold: false` (`b="0"`) inside bold cells emits normal weight
       (`table-style.ts`), Home-tab highlight, character spacing, text shadow and change case apply
       to selected table cells (`table-cells-format.ts`, `table-cells-format.test.ts`), and `Esc`
