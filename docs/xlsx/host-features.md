@@ -38,7 +38,7 @@ The commands:
 
 - `join(options)` shares the document in a room. Its promise resolves once the room is open. It
   may be called before the editor is mounted: it waits for the editor.
-- `leave()` leaves a room that `join` opened. It returns false when there is no such room.
+- `leave()` ends a room that `join` opened, or one the person started from the Share dialog (owner `editor`). It returns false when there is no such room or when the `collaboration` prop holds it.
 - `reconnect()` restarts the connection and keeps the document. It returns false when the
   editor is not shared.
 
@@ -48,6 +48,7 @@ The rules:
   prop is left alone. A prop set after a `join` takes the room over. Clearing the prop does not
   bring the joined room back.
 - **A remounted editor joins again.** Remounting does not end the join.
+- **The building blocks' handle works too.** Pass the handle (`handle: ref` in the options of `useViewerBuildingBlocks`) and the hooks follow its canvas through mount, unmount and remount.
 - **Unmounting the component that calls the hook does not leave the room.** Closing a side panel
   does not stop sharing. Unmounting the editor does.
 - **`join` takes the same options as the `collaboration` prop**, such as `roomId`, `serverUrl`
@@ -248,6 +249,14 @@ Svelte, in a layout component. The getter keeps the values live:
 </script>
 ```
 
+## Replacing the open workbook
+
+`replaceContent(bytes)` on `<xlsx-editor>` puts the bytes you pass (a `Uint8Array` or `ArrayBuffer`) into the open workbook as an edit. It resolves once the edit is applied. It rejects with an `AbortError`, and leaves the workbook as it was, when the edit is refused: the workbook is read-only, changed meanwhile or closed, or it is shared in a room (leave the room first).
+
+An applied edit does not open a new file. The file name, the storage (including a file opened from a cloud provider), the read-only flag and the recovery data stay, so Save writes back to where the file came from. The workbook is marked as changed, the change events fire and no load event fires. The active sheet, the selection and the scroll position stay; the undo history starts over.
+
+The assistant bridge uses this call for approved edits. An editor that a host registers without `replaceContent` gets the same edit as a document load, so its selection and undo history are lost.
+
 ## Assistant bridge
 
 The assistant lets a model you run work on the open workbook. You bring the model. The bridge
@@ -272,6 +281,8 @@ A `policy` can only take rights away. Build it with `normalizeAiPolicy` from `oo
 pass `null` or leave it out for no policy. A policy with `enabled: false` refuses edits. The
 `tools` option serves a smaller list of tools. It is read once, when the first tool is described
 or called.
+
+**Options.** The options may be one reactive object that you change in place (Svelte `$state`, a Solid store, a Vue `reactive` object): the change takes effect at once. In plain JavaScript a changed object takes effect only when you pass it to `update()` or `configure()` again.
 
 Edits for one editor run one at a time. While one waits for a person, the next call to that
 editor waits too, so do not block your chat UI on `call` for an edit.
@@ -430,10 +441,9 @@ const chat = useAssistantBridge(bridge); // chat.pending lists the edits of both
 
 ### Limits
 
-- **An approved edit reopens the document.** The changed workbook is loaded again, so undo
-  history and selection are lost. Tell people this before they approve.
+- **An approved edit changes the open workbook in place** (see [replacing the open workbook](#replacing-the-open-workbook)). The undo history starts over, so tell people this before they approve.
 - **Shared documents refuse edits.** While the editor is shared in a room, an assistant edit is
-  refused, because loading the edited file would replace the room's document. The call rejects
-  with a message that says to leave the room first. Reads still work.
+  refused, because the edit would replace the room's document. The call rejects
+  with a message that says to leave the room first. The edit is also refused when the workbook is read-only, changed meanwhile or closed. Reads still work.
 - **The package has no chat panel and no model.** You build the chat, choose the model and send
   its requests. The bridge makes no network request.

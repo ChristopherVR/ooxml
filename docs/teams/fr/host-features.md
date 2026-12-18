@@ -201,6 +201,8 @@ Modes :
 - `auto` : applique tout de suite les modifications de documents, mais un brouillon Teams attend toujours son approbation. Une personne doit approuver chaque brouillon.
 - `read-only` : les brouillons sont refusés, la lecture reste possible. Passer en `read-only` rejette ce qui est en attente.
 
+**Options.** Les options peuvent être un seul objet réactif que vous modifiez sur place (`$state` de Svelte, un store Solid, un objet `reactive` de Vue) : la modification prend effet immédiatement. En JavaScript natif, un objet modifié ne prend effet que lorsque vous le repassez à `update()` ou `configure()`.
+
 Une `policy` ne peut que retirer des droits. Construisez-la avec `normalizeAiPolicy` depuis `ooxml-core/ai`. Les outils Teams exigent que la fonctionnalité de politique `teamsContext` soit activée. Sans elle, l’espace de travail n’est pas proposé à l’assistant, et les appels échouent avec `Teams content is not available to the assistant in this workspace.`
 
 Démonter l’espace de travail, ou le composant qui appelle le hook, rejette ce qui est en attente. Rien n’est publié, et l’appel en attente se résout avec `discarded: true`.
@@ -290,7 +292,7 @@ Donnez à chaque éditeur son propre `id` dans ses options.
 
 - Aucun panneau de discussion, aucun modèle et aucun fournisseur. L’assistant ne propose que des outils et conserve des brouillons.
 - Aucune requête réseau pour la présence, les valeurs par défaut ou l’assistant. Un message n’est publié que lorsqu’une personne l’approuve, par la connexion propre à l’espace de travail.
-- Un brouillon approuvé publie un message. Il ne rouvre pas un document : aucun historique d’annulation ni aucune sélection ne sont perdus. (Pour Word et Excel, une modification approuvée rouvre le document, et un éditeur Word ou Excel qui se trouve dans une salle active refuse les modifications de l’assistant. Teams n’a ni l’un ni l’autre.)
+- Un brouillon approuvé publie un message. Aucun document n’est modifié, si bien que rien n’est réinitialisé dans un document Word, Excel ou Visio ouvert. (Ces éditeurs appliquent une modification approuvée au document ouvert sur place ; Word et Excel la refusent tant que le document est partagé dans une salle.)
 - L’état de présence n’est pas un moyen de rejoindre ou de quitter un espace de travail. Il ne montre que ce que l’espace de travail affiché contient.
 
 Voir aussi [les guides par framework](/fr/frameworks/react), [l’API de l’élément](/fr/api) et [Thèmes](/fr/theming).

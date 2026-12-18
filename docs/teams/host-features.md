@@ -224,6 +224,8 @@ Modes:
 - `read-only`: drafts are refused, and reading still works. Tightening to `read-only` rejects what
   is pending.
 
+**Options.** The options may be one reactive object that you change in place (Svelte `$state`, a Solid store, a Vue `reactive` object): the change takes effect at once. In plain JavaScript a changed object takes effect only when you pass it to `update()` or `configure()` again.
+
 A `policy` can only take rights away. Build it with `normalizeAiPolicy` from `ooxml-core/ai`. The
 Teams tools need the policy feature `teamsContext` to be on. Without it the workspace is not
 offered to the assistant, and calls fail with `Teams content is not available to the assistant in
@@ -321,9 +323,7 @@ Give each editor its own `id` in its options.
 - No chat panel, no model and no provider. The assistant only offers tools and holds drafts.
 - No network request for presence, defaults or the assistant. A message is posted only when a
   person approves it, through the workspace's own connection.
-- An approved draft posts a message. It does not reopen a document, so no undo history or
-  selection is lost. (For Word and Excel an approved edit reopens the document, and a Word or
-  Excel editor that is in a live room refuses assistant edits. Teams has neither.)
+- An approved draft posts a message. No document is changed, so nothing in an open Word, Excel or Visio document is reset. (Those editors apply an approved edit to the open document in place; Word and Excel refuse one while the document is shared in a room.)
 - The presence state is not a way to join or leave a workspace. It shows only what the workspace
   on screen has.
 

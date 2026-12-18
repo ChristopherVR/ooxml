@@ -45,18 +45,19 @@ viewer.destroy(); // idempotent; later commands reject
 
 这些 `<visio-viewer>` 成员不属于共享的绑定约定（参见[绑定](/zh/bindings)），请直接在元素上使用。
 
-| 成员                           | 类型                             | 说明                                                                                                                    |
-| ------------------------------ | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `googleFonts`                  | `GoogleFontsOption \| undefined` | 对未安装的图纸字体使用网络字体回退：`false`（关闭）、`{ baseUrl }`（CSS2 镜像），或不设置以沿用读者在信任中心的选择。   |
-| `pdfFonts`                     | `readonly PdfFontFile[]`         | 已弃用：请使用 `fonts`。“文件 > 导出 > PDF”会将这些 TrueType 文件作为子集嵌入（相同字体族和样式下，`fonts` 条目优先）。 |
-| `createFromTemplate(template)` | `Promise<void>`                  | 根据“文件 > 新建”中的模板（空白绘图、流程图、组织结构图）创建绘图。                                                     |
-| `openBackstage(page?)`         | `void`                           | 打开 Visio 的“文件”Backstage 视图并定位到某一页（默认为“信息”）。                                                       |
-| `closeBackstage()`             | `void`                           | 离开“文件”Backstage 视图并返回绘图。                                                                                    |
-| `startPresentation()`          | `void`                           | 在当前前景页上开始演示模式（F5）。                                                                                      |
-| `exitPresentation()`           | `void`                           | 退出演示模式；页面、缩放和选择保持不变。                                                                                |
-| `presenting`                   | `boolean`（只读）                | 演示模式开启期间为 true。                                                                                               |
-| `fileName`                     | `string`（只读）                 | 最近打开的本地文件的名称；对于字节、模型和已关闭的绘图则为空。                                                          |
-| `renderWarnings`               | `readonly string[]`（只读）      | 最近一次页面渲染报告的警告。                                                                                            |
+| 成员                           | 类型                             | 说明                                                                                                                                                                        |
+| ------------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `googleFonts`                  | `GoogleFontsOption \| undefined` | 对未安装的图纸字体使用网络字体回退：`false`（关闭）、`{ baseUrl }`（CSS2 镜像），或不设置以沿用读者在信任中心的选择。                                                       |
+| `pdfFonts`                     | `readonly PdfFontFile[]`         | 已弃用：请使用 `fonts`。“文件 > 导出 > PDF”会将这些 TrueType 文件作为子集嵌入（相同字体族和样式下，`fonts` 条目优先）。                                                     |
+| `createFromTemplate(template)` | `Promise<void>`                  | 根据“文件 > 新建”中的模板（空白绘图、流程图、组织结构图）创建绘图。                                                                                                         |
+| `replaceContent(bytes)`        | `Promise<void>`                  | 以原地编辑的方式，用 `bytes` 替换当前打开的图纸。应用后完成；被拒绝时以 `AbortError` reject，并保持图纸不变。参见[宿主功能](/zh/host-features#replacing-the-open-drawing)。 |
+| `openBackstage(page?)`         | `void`                           | 打开 Visio 的“文件”Backstage 视图并定位到某一页（默认为“信息”）。                                                                                                           |
+| `closeBackstage()`             | `void`                           | 离开“文件”Backstage 视图并返回绘图。                                                                                                                                        |
+| `startPresentation()`          | `void`                           | 在当前前景页上开始演示模式（F5）。                                                                                                                                          |
+| `exitPresentation()`           | `void`                           | 退出演示模式；页面、缩放和选择保持不变。                                                                                                                                    |
+| `presenting`                   | `boolean`（只读）                | 演示模式开启期间为 true。                                                                                                                                                   |
+| `fileName`                     | `string`（只读）                 | 最近打开的本地文件的名称；对于字节、模型和已关闭的绘图则为空。                                                                                                              |
+| `renderWarnings`               | `readonly string[]`（只读）      | 最近一次页面渲染报告的警告。                                                                                                                                                |
 
 ## 选择形状 {#select-shapes}
 

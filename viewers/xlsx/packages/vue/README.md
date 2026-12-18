@@ -114,7 +114,7 @@ const sharing = useExcelCollaboration(editor); // sharing.join({ roomId: 'budget
 const assistant = useExcelAssistant(editor, { mode: 'review' }); // assistant.state.value.pending
 ```
 
-The package ships no chat panel or model, and the assistant makes no network request. An approved edit reopens the workbook, so undo history and selection are lost. [More](https://christophervr.github.io/ooxml/xlsx/host-features).
+The package ships no chat panel or model, and the assistant makes no network request. An approved edit changes the open workbook in place: the active sheet and selection stay, and the undo history starts over. [More](https://christophervr.github.io/ooxml/xlsx/host-features).
 
 ## Theming
 

@@ -23,11 +23,11 @@ Word 编辑器在每个框架包中旁边都有三项可选功能：用于你自
 | `joining` | 已调用 `join`，但房间尚未打开。                                                                            |
 | `error`   | 上一次加入失败的原因，或共享停止的原因。由 `join` 和 `leave` 清除。                                        |
 
-命令包括 `join(options)`、`leave()` 和 `reconnect()`。`join` 接受与 `collaboration` 属性相同的选项（`roomId`、`serverUrl`、`authToken`、`provider`、`webrtc` 或 `session`）。房间打开后它才会完成，同时也会将任何失败写入 `error`，因此可以忽略该 Promise。当没有该钩子打开的房间，或房间由 `collaboration` 属性持有时，`leave()` 返回 `false` 且不做任何改动。`reconnect()` 会重新启动连接并保留文档；当文档未被共享时它返回 `false`。
+命令包括 `join(options)`、`leave()` 和 `reconnect()`。`join` 接受与 `collaboration` 属性相同的选项（`roomId`、`serverUrl`、`authToken`、`provider`、`webrtc` 或 `session`）。房间打开后它才会完成，同时也会将任何失败写入 `error`，因此可以忽略该 Promise。当没有该钩子打开的房间，或房间由 `collaboration` 属性持有时，`leave()` 会结束该钩子打开的房间，或人员在共享对话框中发起的房间（所有者为 `editor`）。当没有这样的房间，或房间由 `collaboration` 属性持有时，它返回 `false` 且不做任何改动。`reconnect()` 会重新启动连接并保留文档；当文档未被共享时它返回 `false`。
 
 **`collaboration` 属性优先。** 当属性或共享对话框持有房间时，`join` 会被拒绝。在 `join` 之后设置的属性会接管该房间。清除属性不会让 `join` 重新生效。
 
-**挂载与卸载。** 可以在编辑器挂载之前调用 `join`，它会等待编辑器。重新挂载的编辑器会再次加入其房间。卸载调用该钩子的组件不会离开房间，因此关闭侧边栏不会停止共享。卸载编辑器则会离开由属性或 `join` 打开的房间。使用 `startYjsCollaboration` 启动的会话不会被离开。
+**挂载与卸载。** 可以在编辑器挂载之前调用 `join`，它会等待编辑器。重新挂载的编辑器会再次加入其房间。卸载调用该钩子的组件不会离开房间，因此关闭侧边栏不会停止共享。卸载编辑器则会离开由属性、`join` 或“共享”对话框打开的房间。使用 `startYjsCollaboration` 启动的会话不会被离开。传入构建块的句柄（`useViewerBuildingBlocks` 选项中的 `handle: ref`），协作钩子和助手钩子同样接受它：它们会跟随其画布，经历挂载、卸载和重新挂载。
 
 示例：
 
@@ -172,6 +172,14 @@ Svelte，在父组件中。在组件初始化时调用：
 mountEditor(container, { theme: 'dark', locale: 'de' });
 ```
 
+## 替换打开的文档 {#replacing-the-open-document}
+
+`replaceContent(bytes)` 在 `<docx-editor>` 上将你传入的字节（`Uint8Array` 或 `ArrayBuffer`）作为一次编辑放入当前打开的文档。编辑应用后该调用完成。编辑被拒绝时，它以 `AbortError` reject，并保持文档不变：文档为只读、期间已被更改或已关闭，或文档在房间中被共享（请先离开房间）。
+
+应用编辑不会打开新文件。文件名、存储位置（包括从云提供方打开的文件）、只读标记和恢复数据都会保留，因此保存会写回文件的来源位置。文档会被标记为已更改，更改事件会触发，但不会触发加载事件。选区和滚动位置保持不变；撤销历史将重新开始。
+
+助手桥接对已批准的编辑使用此调用。宿主注册时未提供 `replaceContent` 的编辑器，会得到与文档加载相同的编辑结果，因此其选区和撤销历史会丢失。
+
 ## 助手桥接
 
 助手桥接面向你自带的助手。它为已挂载的编辑器提供自动化层的文档工具。你把工具描述发送给你的模型，执行模型发出的工具调用，并显示等待人工确认的编辑。
@@ -191,11 +199,13 @@ mountEditor(container, { theme: 'dark', locale: 'de' });
 
 `policy`（来自 `ooxml-core/ai` 的 `normalizeAiPolicy`）只能从模式中收回权限。`tools` 选项提供比默认集合更小的工具列表。该集合涵盖每个 Word、Excel 和 Visio 工具；它会在第一次调用 `describe()` 或 `call()` 时加载。
 
+**选项。** 选项可以是一个你原地修改的响应式对象（Svelte `$state`、Solid store 或 Vue `reactive` 对象）：更改会立即生效。在纯 JavaScript 中，修改后的对象只有在你再次传给 `update()` 或 `configure()` 时才生效。
+
 **限制。**
 
 - 同一编辑器的调用一次只运行一个。当一个编辑等待人工确认时，该编辑器的下一个调用也会等待。
-- 已批准的编辑会将更改后的文档加载到编辑器中。撤销历史和选区会丢失。
-- 通过实时房间共享的编辑器会拒绝助手编辑，因为加载文件会替换房间的文档。请先离开房间。这适用于 Word 和 Excel。
+- 已批准的编辑会原地更改当前打开的文档（参见[替换打开的文档](#replacing-the-open-document)）。
+- 在实时房间中共享的 Word 编辑器会拒绝助手编辑，因为该编辑会替换房间的文档。请先离开房间。
 - 卸载编辑器或调用该钩子的组件会拒绝所有待定项。替换编辑器也会如此。将 `mode` 收紧为 `read-only` 同样会拒绝待定项。
 
 **一个聊天覆盖多个编辑器。** 使用 `createAssistantBridge()` 创建一个桥接，并将其作为 `bridge` 传给每个钩子，每个编辑器使用不同的 `id`。传入桥接后，决定 `mode`、`policy` 和 `tools` 的是该桥接自己的 `configure`，而不是钩子的选项。在 React 或 Vue 中使用 `useAssistantBridge(bridge)`，在 Solid 中使用 `createAssistantBridgeState(bridge)`，读取桥接的状态。

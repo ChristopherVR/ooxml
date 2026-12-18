@@ -224,6 +224,8 @@ Modi:
 - `read-only`: Entwürfe werden abgelehnt, das Lesen funktioniert weiterhin. Das Verschärfen auf `read-only` lehnt ab,
   was ansteht.
 
+**Optionen.** Die Optionen dürfen ein reaktives Objekt sein, das Sie direkt ändern (Svelte `$state`, ein Solid-Store, ein Vue-`reactive`-Objekt): Die Änderung wirkt sofort. In reinem JavaScript wirkt ein geändertes Objekt erst, wenn Sie es erneut an `update()` oder `configure()` übergeben.
+
 Eine `policy` kann Rechte nur entziehen. Bauen Sie sie mit `normalizeAiPolicy` aus `ooxml-core/ai`. Die Teams-Werkzeuge
 benötigen, dass das Policy-Merkmal `teamsContext` eingeschaltet ist. Ohne es wird der Arbeitsbereich dem Assistenten
 nicht angeboten, und Aufrufe schlagen fehl mit `Teams content is not available to the assistant in this workspace.`
@@ -320,9 +322,7 @@ Geben Sie jedem Editor in seinen Optionen eine eigene `id`.
 - Kein Chat-Panel, kein Modell und kein Provider. Der Assistent bietet nur Werkzeuge an und hält Entwürfe.
 - Keine Netzwerkanfrage für Präsenz, Voreinstellungen oder Assistent. Eine Nachricht wird nur gesendet, wenn eine Person
   sie genehmigt, und zwar über die eigene Verbindung des Arbeitsbereichs.
-- Ein genehmigter Entwurf sendet eine Nachricht. Er öffnet kein Dokument neu, daher geht kein Rückgängig-Verlauf und keine
-  Auswahl verloren. (Für Word und Excel öffnet eine genehmigte Änderung das Dokument neu, und ein Word- oder
-  Excel-Editor in einem laufenden Raum lehnt Änderungen des Assistenten ab. Teams hat beides nicht.)
+- Ein genehmigter Entwurf sendet eine Nachricht. Es wird kein Dokument geändert, daher wird nichts in einem geöffneten Word-, Excel- oder Visio-Dokument zurückgesetzt. (Diese Editoren wenden eine genehmigte Änderung an Ort und Stelle auf das geöffnete Dokument an; Word und Excel lehnen sie ab, solange das Dokument in einem Raum geteilt wird.)
 - Der Präsenzzustand ist keine Möglichkeit, einem Arbeitsbereich beizutreten oder ihn zu verlassen. Er zeigt nur, was der
   Arbeitsbereich auf dem Bildschirm hat.
 

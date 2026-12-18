@@ -32,13 +32,14 @@ L’état contient les champs suivants :
 Les commandes :
 
 - `join(options)` partage le document dans une salle. Sa promesse se résout lorsque la salle est ouverte. Elle peut être appelée avant le montage de l’éditeur : elle attend alors l’éditeur.
-- `leave()` quitte une salle ouverte par `join`. Elle renvoie false lorsqu’il n’existe pas de salle de ce type.
+- `leave()` termine une salle que `join` a ouverte, ou une salle que la personne a lancée depuis la boîte de dialogue Partager (propriétaire `editor`). Elle renvoie false lorsqu’il n’existe pas de salle de ce type, ou lorsque la prop `collaboration` la tient.
 - `reconnect()` relance la connexion et conserve le document. Elle renvoie false lorsque l’éditeur n’est pas partagé.
 
 Les règles :
 
 - **La prop `collaboration` l’emporte.** Tant que la prop contient une salle, `join` est refusé et la prop reste inchangée. Une prop définie après un `join` prend la salle en charge. Effacer la prop ne rétablit pas la salle rejointe.
 - **Un éditeur remonté rejoint à nouveau la salle.** Le remontage ne met pas fin au `join`.
+- **La poignée des blocs de construction fonctionne aussi.** Passez la poignée (`handle: ref` dans les options de `useViewerBuildingBlocks`) : les hooks suivent son canevas lors du montage, du démontage et du remontage.
 - **Démonter le composant qui appelle le hook ne quitte pas la salle.** Fermer un panneau latéral n’arrête pas le partage. Démonter l’éditeur, si.
 - **`join` accepte les mêmes options que la prop `collaboration`**, comme `roomId`, `serverUrl` et `user`. Sans `serverUrl`, le partage ne fonctionne qu’entre des fenêtres du même navigateur.
 
@@ -230,6 +231,14 @@ Svelte, dans un composant de mise en page. Le getter garde les valeurs actives :
 </script>
 ```
 
+## Remplacement du classeur ouvert {#replacing-the-open-workbook}
+
+`replaceContent(bytes)` sur `<xlsx-editor>` place les octets que vous passez (un `Uint8Array` ou un `ArrayBuffer`) dans le classeur ouvert, comme une modification. Elle se résout une fois la modification appliquée. Elle rejette avec un `AbortError`, et laisse le classeur tel quel, lorsque la modification est refusée : le classeur est en lecture seule, modifié entre-temps ou fermé, ou il est partagé dans une salle (quittez d’abord la salle).
+
+Une modification appliquée n’ouvre pas un nouveau fichier. Le nom du fichier, le stockage (y compris un fichier ouvert depuis un fournisseur cloud), l’indicateur de lecture seule et les données de récupération restent, si bien que Enregistrer écrit vers l’emplacement d’origine. Le classeur est marqué comme modifié, les événements de modification se déclenchent et aucun événement de chargement ne se déclenche. La feuille active, la sélection et la position de défilement restent ; l’historique d’annulation repart de zéro.
+
+Le pont de l’assistant utilise cet appel pour les modifications approuvées. Un éditeur qu’un hôte enregistre sans `replaceContent` reçoit la même modification qu’un chargement de document, si bien que sa sélection et son historique d’annulation sont perdus.
+
 ## Pont de l’assistant {#assistant-bridge}
 
 L’assistant permet à un modèle que vous exécutez de travailler sur le classeur ouvert. Vous apportez le modèle. Le pont fait trois choses :
@@ -247,6 +256,8 @@ Les modes, réglés avec l’option `mode` :
 - `read-only` : les modifications sont refusées. Les lectures fonctionnent toujours.
 
 Une `policy` ne peut que retirer des droits. Construisez-la avec `normalizeAiPolicy` depuis `ooxml-core/ai`, et passez `null` ou ne la fournissez pas pour n’avoir aucune politique. Une politique avec `enabled: false` refuse les modifications. L’option `tools` ne sert qu’une liste réduite d’outils. Elle est lue une seule fois, lorsque le premier outil est décrit ou appelé.
+
+**Options.** Les options peuvent être un seul objet réactif que vous modifiez sur place (`$state` de Svelte, un store Solid, un objet `reactive` de Vue) : la modification prend effet immédiatement. En JavaScript natif, un objet modifié ne prend effet que lorsque vous le repassez à `update()` ou `configure()`.
 
 Les modifications d’un même éditeur s’exécutent une à la fois. Tant qu’une modification attend une personne, l’appel suivant à cet éditeur attend aussi : ne bloquez pas votre interface de discussion sur `call` pour une modification.
 
@@ -403,6 +414,6 @@ const chat = useAssistantBridge(bridge); // chat.pending liste les modifications
 
 ### Limites {#limits}
 
-- **Une modification approuvée recharge le document.** Le classeur modifié est chargé à nouveau : l’historique d’annulation et la sélection sont perdus. Prévenez les personnes avant qu’elles n’approuvent.
-- **Les documents partagés refusent les modifications.** Tant que l’éditeur est partagé dans une salle, une modification de l’assistant est refusée, car charger le fichier modifié remplacerait le document de la salle. L’appel est rejeté avec un message qui demande de quitter d’abord la salle. Les lectures fonctionnent toujours.
+- **Une modification approuvée change le classeur ouvert sur place** (voir [remplacement du classeur ouvert](#replacing-the-open-workbook)). L’historique d’annulation repart de zéro ; prévenez donc les personnes avant qu’elles n’approuvent.
+- **Les documents partagés refusent les modifications.** Tant que l’éditeur est partagé dans une salle, une modification de l’assistant est refusée, car la modification remplacerait le document de la salle. L’appel est rejeté avec un message qui demande de quitter d’abord la salle. La modification est aussi refusée lorsque le classeur est en lecture seule, modifié entre-temps ou fermé. Les lectures fonctionnent toujours.
 - **Le paquet n’a ni panneau de discussion ni modèle.** Vous construisez la discussion, choisissez le modèle et envoyez ses requêtes. Le pont n’effectue aucune requête réseau.

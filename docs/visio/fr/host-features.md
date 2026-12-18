@@ -11,7 +11,7 @@ Les exemples utilisent les paquets React, Vue, Solid, Angular, Svelte et JavaScr
 Le hook de collaboration suit un visualiseur et renvoie son état de partage avec trois commandes :
 
 - `join(options)` partage le dessin ouvert dans une salle. Les options sont les options de collaboration du visualiseur (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc`, `session`, `user`). La promesse se résout lorsque la salle s'ouvre. Elle est rejetée lorsque la prop `collaboration` contient déjà une salle, ou lorsque la salle ne peut pas être ouverte. L'échec figure aussi dans `error`, de sorte que vous pouvez ignorer la promesse.
-- `leave()` quitte la salle et l'oublie. Il renvoie `false` sans rien modifier lorsqu'il n'y a pas de salle, ou lorsque la prop `collaboration` la contient. Effacez la prop pour quitter dans ce cas.
+- `leave()` termine la salle que `join` a ouverte, ou une salle que la personne a lancée dans la boîte de dialogue Partager (propriétaire `editor`), et l'oublie. Il renvoie `false` sans rien modifier lorsqu'il n'existe aucune telle salle, ou lorsque la prop `collaboration` la contient. Effacez la prop pour quitter dans ce cas.
 - `reconnect()` relance la connexion et conserve le document ainsi que les modifications non encore envoyées. Il renvoie `false` lorsque le dessin n'est pas partagé.
 
 L'état contient ces champs : `status` (`off` lorsque le partage est inactif, sinon l'état de la connexion), `owner` (`none`, `prop`, `join` ou `editor`), `peers` (tout le monde sauf cette fenêtre), `people` (cette fenêtre en premier), `role` (`owner`, `collaborator` ou `viewer`), `synced`, `roomId`, `active`, `error`, `mounted` et `joining`.
@@ -141,6 +141,14 @@ bootstrapApplication(AppComponent, {
 createVisioViewer(host, { theme: 'dark', locale: 'de' });
 ```
 
+## Remplacement du dessin ouvert {#replacing-the-open-drawing}
+
+`replaceContent(bytes)` sur `<visio-viewer>` place les octets que vous passez (un `Uint8Array` ou un `ArrayBuffer`) dans le dessin ouvert, comme une modification. Elle se résout une fois la modification appliquée. Elle rejette avec un `AbortError`, et laisse le dessin tel quel, lorsque la modification est refusée : le dessin est en lecture seule, modifié entre-temps ou fermé. Un dessin partagé ne refuse pas la modification ; elle est fusionnée dans la salle.
+
+Une modification appliquée n'ouvre pas un nouveau fichier. Le nom du fichier, le stockage (y compris un fichier ouvert depuis un fournisseur cloud), l'indicateur de lecture seule et les données de récupération restent, si bien que Enregistrer écrit vers l'emplacement d'origine. Le dessin est marqué comme modifié, les événements de modification se déclenchent et aucun événement de chargement ne se déclenche. La page, le zoom et la visibilité des calques restent, et la modification forme une seule étape d'annulation, sauf dans un dessin contenant des macros, où l'historique d'annulation repart de zéro.
+
+Le pont de l'assistant utilise cet appel pour les modifications approuvées. Un éditeur qu'un hôte enregistre sans `replaceContent` reçoit la même modification qu'un chargement de document.
+
 ## Pont vers l'assistant
 
 Le pont de l'assistant donne à votre propre assistant les outils de document du visualiseur. Vous apportez le modèle. Le pont fait trois choses :
@@ -158,6 +166,8 @@ Trois modes déterminent le sort d'une modification :
 - `read-only` refuse les modifications.
 
 L'option `policy` prend une politique créée par `normalizeAiPolicy` depuis `ooxml-core/ai`. Une politique ne peut que retirer des droits. Lorsqu'elle désactive la modification ou l'assistant, le mode devient `read-only`. Sans politique, le mode que vous choisissez s'applique.
+
+**Options.** Les options peuvent être un seul objet réactif que vous modifiez sur place (`$state` de Svelte, un store Solid, un objet `reactive` de Vue) : la modification prend effet immédiatement. En JavaScript natif, un objet modifié ne prend effet que lorsque vous le repassez à `update()` ou `configure()`.
 
 Démonter le composant qui appelle le hook d'assistant rejette ce qui est en attente pour ce visualiseur.
 
@@ -212,7 +222,7 @@ assistant.release(); // rejette ce qui est en attente
 ### Limites
 
 - Les paquets n'incluent ni panneau de discussion ni fournisseur de modèle, et l'assistant ne fait aucune requête réseau. Votre code effectue chaque requête.
-- Une modification approuvée recharge le document depuis le nouveau fichier. L'historique d'annulation et la sélection sont perdus.
+- Une modification approuvée change le dessin ouvert sur place (voir [remplacement du dessin ouvert](#replacing-the-open-drawing)).
 - En mode `review`, une modification n'est pas appliquée tant qu'une personne ne l'a pas approuvée. En mode `auto`, elle est appliquée immédiatement.
 - Les outils sont les outils de document Visio de `ooxml-core/automation`.
 

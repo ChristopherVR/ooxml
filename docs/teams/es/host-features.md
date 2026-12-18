@@ -201,6 +201,8 @@ Modos:
 - `auto`: aplica las ediciones de documentos de inmediato, pero un borrador de Teams sigue esperando aprobación. Una persona debe aprobar cada borrador.
 - `read-only`: los borradores se rechazan, y la lectura sigue funcionando. Pasar a `read-only` rechaza lo que esté pendiente.
 
+**Opciones.** Las opciones pueden ser un solo objeto reactivo que usted cambia en su sitio (`$state` de Svelte, un store de Solid o un objeto `reactive` de Vue): el cambio surte efecto al instante. En JavaScript plano, un objeto cambiado surte efecto solo cuando lo pasa de nuevo a `update()` o `configure()`.
+
 Una `policy` solo puede quitar derechos. Constrúyela con `normalizeAiPolicy` de `ooxml-core/ai`. Las herramientas de Teams necesitan que la función `teamsContext` de la política esté activada. Sin ella, el espacio de trabajo no se ofrece al asistente, y las llamadas fallan con `Teams content is not available to the assistant in this workspace.`
 
 Desmontar el espacio de trabajo, o el componente que llama al hook, rechaza lo que esté pendiente. No se publica nada, y la llamada pendiente se resuelve con `discarded: true`.
@@ -290,7 +292,7 @@ Dale a cada editor su propio `id` en sus opciones.
 
 - No hay panel de chat, ni modelo, ni proveedor. El asistente solo ofrece herramientas y guarda borradores.
 - No hay ninguna petición de red para la presencia, los valores predeterminados ni el asistente. Un mensaje se publica solo cuando una persona lo aprueba, a través de la propia conexión del espacio de trabajo.
-- Un borrador aprobado publica un mensaje. No vuelve a abrir un documento, así que no se pierden el historial de deshacer ni la selección. (En Word y Excel, una edición aprobada vuelve a abrir el documento, y un editor de Word o Excel que está en una sala activa rechaza las ediciones del asistente. Teams no tiene ninguna de las dos cosas).
+- Un borrador aprobado publica un mensaje. No se cambia ningún documento, así que nada de un documento de Word, Excel o Visio abierto se reinicia. (Esos editores aplican una edición aprobada al documento abierto en su sitio; Word y Excel la rechazan mientras el documento se comparte en una sala.)
 - El estado de presencia no sirve para unirse a un espacio de trabajo ni para salir de él. Solo muestra lo que tiene el espacio de trabajo en pantalla.
 
 Véanse también [las guías de cada framework](/es/frameworks/react), [la API del elemento](/es/api) y [Temas](/es/theming).

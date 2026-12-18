@@ -23,11 +23,11 @@ The state has these fields:
 | `joining` | `join` was called and the room is not open yet.                                                                          |
 | `error`   | Why the last join failed, or why sharing stopped. Cleared by `join` and `leave`.                                         |
 
-The commands are `join(options)`, `leave()` and `reconnect()`. `join` takes the same options as the `collaboration` prop (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc` or `session`). It resolves once the room is open, and it also writes any failure to `error`, so the promise may be ignored. `leave()` returns `false`, and changes nothing, when there is no room the hook opened or when the `collaboration` prop holds the room. `reconnect()` restarts the connection and keeps the document; it returns `false` when the document is not shared.
+The commands are `join(options)`, `leave()` and `reconnect()`. `join` takes the same options as the `collaboration` prop (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc` or `session`). It resolves once the room is open, and it also writes any failure to `error`, so the promise may be ignored. `leave()` ends a room that the hook opened, or one the person started in the Share dialog (owner `editor`). It returns `false`, and changes nothing, when there is no such room or when the `collaboration` prop holds it. `reconnect()` restarts the connection and keeps the document; it returns `false` when the document is not shared.
 
 **The `collaboration` prop wins.** `join` is refused while the prop or the Share dialog holds a room. A prop set after a `join` takes the room over. Clearing the prop does not bring the join back.
 
-**Mounting and unmounting.** `join` may be called before the editor is mounted; it waits for the editor. A remounted editor joins its room again. Unmounting the component that calls the hook does not leave the room, so closing a side panel does not stop sharing. Unmounting the editor does leave a room that the prop or `join` opened. A session started with `startYjsCollaboration` is not left.
+**Mounting and unmounting.** `join` may be called before the editor is mounted; it waits for the editor. A remounted editor joins its room again. Unmounting the component that calls the hook does not leave the room, so closing a side panel does not stop sharing. Unmounting the editor does leave a room that the prop, `join` or the Share dialog opened. A session started with `startYjsCollaboration` is not left. Pass the building blocks' handle (`handle: ref` in the options of `useViewerBuildingBlocks`) and the collaboration and assistant hooks accept it too: they follow its canvas through mount, unmount and remount.
 
 Examples:
 
@@ -172,6 +172,14 @@ Vanilla JavaScript, per mount:
 mountEditor(container, { theme: 'dark', locale: 'de' });
 ```
 
+## Replacing the open document
+
+`replaceContent(bytes)` on `<docx-editor>` puts the bytes you pass (a `Uint8Array` or `ArrayBuffer`) into the open document as an edit. It resolves once the edit is applied. It rejects with an `AbortError`, and leaves the document as it was, when the edit is refused: the document is read-only, changed meanwhile or closed, or it is shared in a room (leave the room first).
+
+An applied edit does not open a new file. The file name, the storage (including a file opened from a cloud provider), the read-only flag and the recovery data stay, so Save writes back to where the file came from. The document is marked as changed, the change events fire and no load event fires. The selection and scroll position stay; the undo history starts over.
+
+The assistant bridge uses this call for approved edits. An editor that a host registers without `replaceContent` gets the same edit as a document load, so its selection and undo history are lost.
+
 ## Assistant bridge
 
 The assistant bridge is for an assistant you bring. It serves the document tools of the automation layer for the mounted editors. You send the tool descriptions to your model, run the tool calls it makes, and show the edits that wait for a person.
@@ -191,11 +199,13 @@ The `target` is the editor's id. It defaults to the format, so a Word editor is 
 
 A `policy` (from `normalizeAiPolicy` in `ooxml-core/ai`) can only take rights away from the mode. The `tools` option serves a smaller list than the default bundle. The bundle covers every Word, Excel and Visio tool; it is loaded by the first `describe()` or `call()`.
 
+**Options.** The options may be one reactive object that you change in place (Svelte `$state`, a Solid store, a Vue `reactive` object): the change takes effect at once. In plain JavaScript a changed object takes effect only when you pass it to `update()` or `configure()` again.
+
 **Limits.**
 
 - Calls for one editor run one at a time. While one edit waits for a person, the next call to that editor waits too.
-- An approved edit loads the changed document into the editor. Undo history and the selection are lost.
-- An editor that is shared through a live room refuses assistant edits, because loading a file would replace the room's document. Leave the room first. This applies to Word and Excel.
+- An approved edit changes the open document in place (see [replacing the open document](#replacing-the-open-document)).
+- A Word editor that is shared in a room refuses assistant edits, because the edit would replace the room's document. Leave the room first.
 - Unmounting the editor or the component that calls the hook rejects what is pending. Replacing the editor does the same. Tightening `mode` to `read-only` rejects what is pending too.
 
 **One chat over several editors.** Create one bridge with `createAssistantBridge()` and pass it to each hook as `bridge`, with a distinct `id` for each editor. When a bridge is passed, its own `configure` decides `mode`, `policy` and `tools`, not the hook's options. Read the bridge's state with `useAssistantBridge(bridge)` in React or Vue, or `createAssistantBridgeState(bridge)` in Solid.

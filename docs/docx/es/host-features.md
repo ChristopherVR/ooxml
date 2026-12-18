@@ -23,11 +23,11 @@ El estado tiene estos campos:
 | `joining` | Se llamó a `join` y la sala todavía no está abierta.                                                                           |
 | `error`   | Por qué falló la última unión o por qué se dejó de compartir. Lo borran `join` y `leave`.                                      |
 
-Los comandos son `join(options)`, `leave()` y `reconnect()`. `join` acepta las mismas opciones que la prop `collaboration` (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc` o `session`). Se resuelve cuando la sala está abierta, y además escribe cualquier fallo en `error`, así que la promesa puede ignorarse. `leave()` devuelve `false` y no cambia nada cuando no hay ninguna sala que el gancho abriera o cuando la prop `collaboration` tiene la sala. `reconnect()` reinicia la conexión y conserva el documento; devuelve `false` cuando el documento no se comparte.
+Los comandos son `join(options)`, `leave()` y `reconnect()`. `join` acepta las mismas opciones que la prop `collaboration` (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc` o `session`). Se resuelve cuando la sala está abierta, y además escribe cualquier fallo en `error`, así que la promesa puede ignorarse. `leave()` termina una sala que abrió el gancho, o una que la persona inició en el diálogo Compartir (propietario `editor`). Devuelve `false` y no cambia nada cuando no hay ninguna sala así o cuando la prop `collaboration` la tiene. `reconnect()` reinicia la conexión y conserva el documento; devuelve `false` cuando el documento no se comparte.
 
 **Gana la prop `collaboration`.** `join` se rechaza mientras la prop o el diálogo Compartir tengan una sala. Una prop establecida después de un `join` toma la sala. Borrar la prop no restaura la unión.
 
-**Montaje y desmontaje.** `join` puede llamarse antes de montar el editor; espera al editor. Un editor montado de nuevo vuelve a unirse a su sala. Desmontar el componente que llama al gancho no abandona la sala, así que cerrar un panel lateral no detiene la compartición. Desmontar el editor sí abandona una sala que abrieron la prop o `join`. Una sesión iniciada con `startYjsCollaboration` no se abandona.
+**Montaje y desmontaje.** `join` puede llamarse antes de montar el editor; espera al editor. Un editor montado de nuevo vuelve a unirse a su sala. Desmontar el componente que llama al gancho no abandona la sala, así que cerrar un panel lateral no detiene la compartición. Desmontar el editor sí abandona una sala que abrieron la prop, `join` o el cuadro de diálogo Compartir. Una sesión iniciada con `startYjsCollaboration` no se abandona. Pase el manejador de los bloques de construcción (`handle: ref` en las opciones de `useViewerBuildingBlocks`) y los ganchos de colaboración y del asistente también lo aceptan: siguen su lienzo a través del montaje, el desmontaje y el nuevo montaje.
 
 Ejemplos:
 
@@ -172,6 +172,14 @@ JavaScript vanilla, por montaje:
 mountEditor(container, { theme: 'dark', locale: 'de' });
 ```
 
+## Reemplazar el documento abierto {#reemplazar-el-documento-abierto}
+
+`replaceContent(bytes)` en `<docx-editor>` introduce los bytes que pase (un `Uint8Array` o un `ArrayBuffer`) en el documento abierto como una edición. Se resuelve cuando la edición se aplica. Se rechaza con un `AbortError`, y deja el documento como estaba, cuando la edición se rechaza: el documento es de solo lectura, cambió entretanto o se cerró, o se comparte en una sala (abandone primero la sala).
+
+Una edición aplicada no abre un archivo nuevo. El nombre del archivo, el almacenamiento (incluido un archivo abierto desde un proveedor en la nube), la marca de solo lectura y los datos de recuperación se conservan, de modo que Guardar escribe de vuelta en el lugar de donde vino el archivo. El documento se marca como modificado, se disparan los eventos de cambio y no se dispara ningún evento de carga. La selección y la posición de desplazamiento se mantienen; el historial de deshacer empieza de nuevo.
+
+El puente del asistente usa esta llamada para las ediciones aprobadas. Un editor que un host registra sin `replaceContent` recibe la misma edición que una carga de documento, así que se pierden su selección y su historial de deshacer.
+
 ## Puente del asistente {#puente-del-asistente}
 
 El puente del asistente es para un asistente que usted aporta. Sirve las herramientas de documento de la capa de automatización a los editores montados. Usted envía las descripciones de las herramientas a su modelo, ejecuta las llamadas que hace y muestra las ediciones que esperan a una persona.
@@ -191,11 +199,13 @@ El `target` es el id del editor. Por defecto es el formato, así que un editor d
 
 Una `policy` (de `normalizeAiPolicy` en `ooxml-core/ai`) solo puede quitar derechos al modo. La opción `tools` sirve una lista más corta que el paquete predeterminado. El paquete cubre todas las herramientas de Word, Excel y Visio; lo carga la primera llamada a `describe()` o `call()`.
 
+**Opciones.** Las opciones pueden ser un solo objeto reactivo que usted cambia en su sitio (`$state` de Svelte, un store de Solid o un objeto `reactive` de Vue): el cambio surte efecto al instante. En JavaScript plano, un objeto cambiado surte efecto solo cuando lo pasa de nuevo a `update()` o `configure()`.
+
 **Límites.**
 
 - Las llamadas a un mismo editor se ejecutan una a una. Mientras una edición espera a una persona, la siguiente llamada a ese editor también espera.
-- Una edición aprobada carga el documento modificado en el editor. Se pierden el historial de deshacer y la selección.
-- Un editor que se comparte mediante una sala en directo rechaza las ediciones del asistente, porque cargar un archivo reemplazaría el documento de la sala. Abandone primero la sala. Esto se aplica a Word y Excel.
+- Una edición aprobada cambia el documento abierto en su sitio (consulte [reemplazar el documento abierto](#reemplazar-el-documento-abierto)).
+- Un editor de Word que se comparte en una sala rechaza las ediciones del asistente, porque la edición reemplazaría el documento de la sala. Abandone primero la sala.
 - Desmontar el editor o el componente que llama al gancho rechaza lo que está pendiente. Reemplazar el editor hace lo mismo. Endurecer `mode` a `read-only` también rechaza lo pendiente.
 
 **Un solo chat sobre varios editores.** Cree un puente con `createAssistantBridge()` y páselo a cada gancho como `bridge`, con un `id` distinto para cada editor. Cuando se pasa un puente, su propio `configure` decide `mode`, `policy` y `tools`, no las opciones del gancho. Lea el estado del puente con `useAssistantBridge(bridge)` en React o Vue, o con `createAssistantBridgeState(bridge)` en Solid.

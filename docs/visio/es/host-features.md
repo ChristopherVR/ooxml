@@ -11,7 +11,7 @@ Los ejemplos usan los paquetes de React, Vue, Solid, Angular, Svelte y JavaScrip
 El hook de colaboración sigue a un visor y devuelve su estado de uso compartido con tres comandos:
 
 - `join(options)` comparte el dibujo abierto en una sala. Las opciones son las opciones de colaboración del visor (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc`, `session`, `user`). La promesa se resuelve cuando se abre la sala. Se rechaza cuando la prop `collaboration` ya contiene una sala, o cuando la sala no puede abrirse. El fallo también aparece en `error`, así que puede ignorar la promesa.
-- `leave()` abandona la sala y la olvida. Devuelve `false` y no cambia nada cuando no hay sala, o cuando la sala la contiene la prop `collaboration`. En ese caso, quite la prop para salir.
+- `leave()` termina la sala que abrió `join`, o una que la persona inició en el diálogo Compartir (propietario `editor`), y la olvida. Devuelve `false` y no cambia nada cuando no hay tal sala, o cuando la sala la contiene la prop `collaboration`. En ese caso, quite la prop para salir.
 - `reconnect()` reinicia la conexión y conserva el documento y los cambios aún no enviados. Devuelve `false` cuando el dibujo no se comparte.
 
 El estado tiene estos campos: `status` (`off` cuando no se comparte; si no, el estado de la conexión), `owner` (`none`, `prop`, `join` o `editor`), `peers` (todos menos esta ventana), `people` (esta ventana primero), `role` (`owner`, `collaborator` o `viewer`), `synced`, `roomId`, `active`, `error`, `mounted` y `joining`.
@@ -141,6 +141,14 @@ bootstrapApplication(AppComponent, {
 createVisioViewer(host, { theme: 'dark', locale: 'de' });
 ```
 
+## Reemplazar el dibujo abierto
+
+`replaceContent(bytes)` en `<visio-viewer>` introduce los bytes que pase (un `Uint8Array` o un `ArrayBuffer`) en el dibujo abierto como una edición. Se resuelve cuando la edición se aplica. Se rechaza con un `AbortError`, y deja el dibujo como estaba, cuando la edición se rechaza: el dibujo es de solo lectura, cambió entretanto o se cerró. Un dibujo compartido no rechaza la edición; la edición se fusiona en la sala.
+
+Una edición aplicada no abre un archivo nuevo. El nombre del archivo, el almacenamiento (incluido un archivo abierto desde un proveedor en la nube), la marca de solo lectura y los datos de recuperación se conservan, de modo que Guardar escribe de vuelta en el lugar de donde vino el archivo. El dibujo se marca como modificado, se disparan los eventos de cambio y no se dispara ningún evento de carga. La página, el zoom y la visibilidad de las capas se mantienen, y la edición es un solo paso de deshacer, salvo en un dibujo con macros, donde el historial de deshacer empieza de nuevo.
+
+El puente del asistente usa esta llamada para las ediciones aprobadas. Un editor que un host registra sin `replaceContent` recibe la misma edición que una carga de documento.
+
 ## Puente del asistente
 
 El puente del asistente da a su propio asistente las herramientas de documento del visor. Usted aporta el modelo. El puente hace tres cosas:
@@ -158,6 +166,8 @@ Tres modos deciden qué pasa con una edición:
 - `read-only` rechaza las ediciones.
 
 La opción `policy` acepta una política creada con `normalizeAiPolicy` de `ooxml-core/ai`. Una política solo puede quitar derechos. Cuando desactiva la edición o el asistente, el modo pasa a `read-only`. Sin política, prevalece el modo que usted elija.
+
+**Opciones.** Las opciones pueden ser un solo objeto reactivo que usted cambia en su sitio (`$state` de Svelte, un store de Solid o un objeto `reactive` de Vue): el cambio surte efecto al instante. En JavaScript plano, un objeto cambiado surte efecto solo cuando lo pasa de nuevo a `update()` o `configure()`.
 
 Desmontar el componente que llama al hook del asistente rechaza lo pendiente de ese visor.
 
@@ -212,7 +222,7 @@ assistant.release(); // rechaza lo pendiente
 ### Límites
 
 - Los paquetes no incluyen panel de chat ni proveedor de modelos, y el asistente no hace ninguna petición de red. Su código hace cada petición.
-- Una edición aprobada vuelve a cargar el documento desde el archivo nuevo. Se pierden el historial de deshacer y la selección.
+- Una edición aprobada cambia el dibujo abierto en su sitio (consulte [reemplazar el dibujo abierto](#reemplazar-el-dibujo-abierto)).
 - En modo `review`, una edición no se aplica hasta que alguien la aprueba. En `auto` se aplica de inmediato.
 - Las herramientas son las herramientas de documento de Visio de `ooxml-core/automation`.
 

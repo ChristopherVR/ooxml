@@ -23,11 +23,11 @@ L’état comporte ces champs :
 | `joining` | `join` a été appelé et la salle n’est pas encore ouverte.                                                                                      |
 | `error`   | Pourquoi la dernière adhésion a échoué, ou pourquoi le partage s’est arrêté. Effacé par `join` et `leave`.                                     |
 
-Les commandes sont `join(options)`, `leave()` et `reconnect()`. `join` accepte les mêmes options que la propriété `collaboration` (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc` ou `session`). Elle se résout une fois la salle ouverte, et elle écrit aussi tout échec dans `error` ; la promesse peut donc être ignorée. `leave()` renvoie `false`, sans rien modifier, lorsqu’il n’existe aucune salle ouverte par le hook ou lorsque la propriété `collaboration` tient la salle. `reconnect()` redémarre la connexion et conserve le document ; elle renvoie `false` lorsque le document n’est pas partagé.
+Les commandes sont `join(options)`, `leave()` et `reconnect()`. `join` accepte les mêmes options que la propriété `collaboration` (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc` ou `session`). Elle se résout une fois la salle ouverte, et elle écrit aussi tout échec dans `error` ; la promesse peut donc être ignorée. `leave()` termine une salle que le hook a ouverte, ou une salle que la personne a lancée dans la boîte de dialogue Partager (propriétaire `editor`). Elle renvoie `false`, sans rien modifier, lorsqu’il n’existe aucune telle salle ou lorsque la propriété `collaboration` la tient. `reconnect()` redémarre la connexion et conserve le document ; elle renvoie `false` lorsque le document n’est pas partagé.
 
 **La propriété `collaboration` l’emporte.** `join` est refusé tant que la propriété ou la boîte de dialogue Partager tient une salle. Une propriété définie après un `join` reprend la salle. Effacer la propriété ne rétablit pas le `join`.
 
-**Montage et démontage.** `join` peut être appelé avant le montage de l’éditeur ; il attend l’éditeur. Un éditeur remonté rejoint de nouveau sa salle. Démonter le composant qui appelle le hook ne quitte pas la salle, si bien que fermer un panneau latéral n’arrête pas le partage. Démonter l’éditeur quitte en revanche une salle ouverte par la propriété ou par `join`. Une session démarrée avec `startYjsCollaboration` n’est pas quittée.
+**Montage et démontage.** `join` peut être appelé avant le montage de l’éditeur ; il attend l’éditeur. Un éditeur remonté rejoint de nouveau sa salle. Démonter le composant qui appelle le hook ne quitte pas la salle, si bien que fermer un panneau latéral n’arrête pas le partage. Démonter l’éditeur quitte en revanche une salle ouverte par la propriété, par `join` ou depuis la boîte de dialogue Partager. Une session démarrée avec `startYjsCollaboration` n’est pas quittée. Passez la poignée des blocs de construction (`handle: ref` dans les options de `useViewerBuildingBlocks`) : les hooks de collaboration et d’assistant l’acceptent aussi et suivent son canevas lors du montage, du démontage et du remontage.
 
 Exemples :
 
@@ -172,6 +172,14 @@ JavaScript natif, par montage :
 mountEditor(container, { theme: 'dark', locale: 'de' });
 ```
 
+## Remplacement du document ouvert {#replacing-the-open-document}
+
+`replaceContent(bytes)` sur `<docx-editor>` place les octets que vous passez (un `Uint8Array` ou un `ArrayBuffer`) dans le document ouvert, comme une modification. Elle se résout une fois la modification appliquée. Elle rejette avec un `AbortError`, et laisse le document tel quel, lorsque la modification est refusée : le document est en lecture seule, modifié entre-temps ou fermé, ou il est partagé dans une salle (quittez d’abord la salle).
+
+Une modification appliquée n’ouvre pas un nouveau fichier. Le nom du fichier, le stockage (y compris un fichier ouvert depuis un fournisseur cloud), l’indicateur de lecture seule et les données de récupération restent, si bien que Enregistrer écrit vers l’emplacement d’origine. Le document est marqué comme modifié, les événements de modification se déclenchent et aucun événement de chargement ne se déclenche. La sélection et la position de défilement restent ; l’historique d’annulation repart de zéro.
+
+Le pont de l’assistant utilise cet appel pour les modifications approuvées. Un éditeur qu’un hôte enregistre sans `replaceContent` reçoit la même modification qu’un chargement de document, si bien que sa sélection et son historique d’annulation sont perdus.
+
 ## Pont de l’assistant
 
 Le pont de l’assistant sert un assistant que vous apportez. Il expose les outils de document de la couche d’automatisation pour les éditeurs montés. Vous envoyez les descriptions d’outils à votre modèle, exécutez les appels d’outils qu’il effectue, et affichez les modifications qui attendent une personne.
@@ -191,11 +199,13 @@ La `target` est l’identifiant de l’éditeur. Elle prend par défaut le forma
 
 Une `policy` (issue de `normalizeAiPolicy` dans `ooxml-core/ai`) ne peut que retirer des droits au mode. L’option `tools` expose une liste plus courte que le lot par défaut. Le lot couvre tous les outils Word, Excel et Visio ; il est chargé par le premier `describe()` ou `call()`.
 
+**Options.** Les options peuvent être un seul objet réactif que vous modifiez sur place (`$state` de Svelte, un store Solid, un objet `reactive` de Vue) : la modification prend effet immédiatement. En JavaScript natif, un objet modifié ne prend effet que lorsque vous le repassez à `update()` ou `configure()`.
+
 **Limites.**
 
 - Les appels pour un même éditeur s’exécutent un à la fois. Tant qu’une modification attend une personne, l’appel suivant vers cet éditeur attend aussi.
-- Une modification approuvée charge le document modifié dans l’éditeur. L’historique d’annulation et la sélection sont perdus.
-- Un éditeur partagé par une salle active refuse les modifications de l’assistant, car charger un fichier remplacerait le document de la salle. Quittez d’abord la salle. Cela vaut pour Word et Excel.
+- Une modification approuvée change le document ouvert sur place (voir [remplacement du document ouvert](#replacing-the-open-document)).
+- Un éditeur Word partagé dans une salle refuse les modifications de l’assistant, car la modification remplacerait le document de la salle. Quittez d’abord la salle.
 - Démonter l’éditeur ou le composant qui appelle le hook rejette ce qui est en attente. Remplacer l’éditeur fait de même. Passer `mode` à `read-only` rejette aussi ce qui est en attente.
 
 **Une conversation sur plusieurs éditeurs.** Créez un pont avec `createAssistantBridge()` et passez-le à chaque hook comme `bridge`, avec un `id` distinct pour chaque éditeur. Lorsqu’un pont est passé, son propre `configure` décide de `mode`, `policy` et `tools`, et non les options du hook. Lisez l’état du pont avec `useAssistantBridge(bridge)` en React ou Vue, ou `createAssistantBridgeState(bridge)` en Solid.

@@ -22,7 +22,7 @@ The collaboration hook follows one viewer and returns its sharing state with thr
   promise resolves when the room opens. It rejects when the `collaboration` prop already holds a
   room, or when the room cannot be opened. The failure is also in `error`, so you may ignore the
   promise.
-- `leave()` leaves the room and forgets it. It returns `false` and changes nothing when there is no
+- `leave()` ends the room that `join` opened, or one the person started in the Share dialog (owner `editor`), and forgets it. It returns `false` and changes nothing when there is no such
   room, or when the `collaboration` prop holds it. Clear the prop to leave in that case.
 - `reconnect()` restarts the connection and keeps the document and the changes not yet sent. It
   returns `false` when the drawing is not shared.
@@ -168,6 +168,14 @@ bootstrapApplication(AppComponent, {
 createVisioViewer(host, { theme: 'dark', locale: 'de' });
 ```
 
+## Replacing the open drawing
+
+`replaceContent(bytes)` on `<visio-viewer>` puts the bytes you pass (a `Uint8Array` or `ArrayBuffer`) into the open drawing as an edit. It resolves once the edit is applied. It rejects with an `AbortError`, and leaves the drawing as it was, when the edit is refused: the drawing is read-only, changed meanwhile or closed. A shared drawing does not refuse it; the edit is merged into the room.
+
+An applied edit does not open a new file. The file name, the storage (including a file opened from a cloud provider), the read-only flag and the recovery data stay, so Save writes back to where the file came from. The drawing is marked as changed, the change events fire and no load event fires. The page, zoom and layer visibility stay, and the edit is one undo step, except in a drawing with macros, where the undo history starts over.
+
+The assistant bridge uses this call for approved edits. An editor that a host registers without `replaceContent` gets the same edit as a document load.
+
 ## Assistant bridge
 
 The assistant bridge gives your own assistant the document tools of the viewer. You bring the
@@ -193,6 +201,8 @@ Three modes decide what happens to an edit:
 The `policy` option takes a policy made by `normalizeAiPolicy` from `ooxml-core/ai`. A policy can
 only take rights away. When it turns editing or the assistant off, the mode becomes `read-only`.
 Without a policy the mode you choose stands.
+
+**Options.** The options may be one reactive object that you change in place (Svelte `$state`, a Solid store, a Vue `reactive` object): the change takes effect at once. In plain JavaScript a changed object takes effect only when you pass it to `update()` or `configure()` again.
 
 Unmounting the component that calls the assistant hook rejects what is pending for that viewer.
 
@@ -250,7 +260,7 @@ assistant.release(); // rejects what is pending
 
 - The packages ship no chat panel and no model provider, and the assistant makes no network
   request. Your code makes every request.
-- An approved edit reloads the document from the new file. Undo history and the selection are lost.
+- An approved edit changes the open drawing in place (see [replacing the open drawing](#replacing-the-open-drawing)).
 - In `review` mode an edit is not applied until someone approves it. In `auto` it is applied at once.
 - The tools are the Visio document tools of `ooxml-core/automation`.
 

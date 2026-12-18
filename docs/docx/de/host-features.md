@@ -23,11 +23,11 @@ Der Zustand hat diese Felder:
 | `joining` | `join` wurde aufgerufen und der Raum ist noch nicht geöffnet.                                                                     |
 | `error`   | Warum der letzte Beitritt fehlschlug oder warum die Freigabe endete. Wird von `join` und `leave` gelöscht.                        |
 
-Die Befehle sind `join(options)`, `leave()` und `reconnect()`. `join` nimmt dieselben Optionen wie die Prop `collaboration` (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc` oder `session`). Die Zusage wird aufgelöst, sobald der Raum geöffnet ist; ein Fehler wird zusätzlich in `error` geschrieben, daher darf das Promise ignoriert werden. `leave()` liefert `false` und ändert nichts, wenn der Hook keinen Raum geöffnet hat oder wenn die Prop `collaboration` den Raum hält. `reconnect()` startet die Verbindung neu und behält das Dokument; es liefert `false`, wenn das Dokument nicht geteilt wird.
+Die Befehle sind `join(options)`, `leave()` und `reconnect()`. `join` nimmt dieselben Optionen wie die Prop `collaboration` (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc` oder `session`). Die Zusage wird aufgelöst, sobald der Raum geöffnet ist; ein Fehler wird zusätzlich in `error` geschrieben, daher darf das Promise ignoriert werden. `leave()` beendet einen Raum, den der Hook geöffnet hat, oder einen, den die Person im Dialog „Teilen“ gestartet hat (Besitzer `editor`). Es liefert `false` und ändert nichts, wenn es keinen solchen Raum gibt oder wenn die Prop `collaboration` ihn hält. `reconnect()` startet die Verbindung neu und behält das Dokument; es liefert `false`, wenn das Dokument nicht geteilt wird.
 
 **Die Prop `collaboration` hat Vorrang.** `join` wird abgelehnt, solange die Prop oder der Dialog „Teilen“ einen Raum hält. Eine Prop, die nach einem `join` gesetzt wird, übernimmt den Raum. Wird die Prop geleert, kehrt der per `join` aufgebaute Raum nicht zurück.
 
-**Einbinden und Ausbinden.** `join` darf aufgerufen werden, bevor der Editor eingebunden ist; er wartet auf den Editor. Ein neu eingebundener Editor tritt seinem Raum erneut bei. Das Ausbinden der Komponente, die den Hook aufruft, verlässt den Raum nicht, sodass das Schließen eines Seitenpanels die Freigabe nicht beendet. Das Ausbinden des Editors verlässt dagegen einen Raum, den die Prop oder `join` geöffnet hat. Eine Sitzung, die mit `startYjsCollaboration` gestartet wurde, wird nicht verlassen.
+**Einbinden und Ausbinden.** `join` darf aufgerufen werden, bevor der Editor eingebunden ist; er wartet auf den Editor. Ein neu eingebundener Editor tritt seinem Raum erneut bei. Das Ausbinden der Komponente, die den Hook aufruft, verlässt den Raum nicht, sodass das Schließen eines Seitenpanels die Freigabe nicht beendet. Das Ausbinden des Editors verlässt dagegen einen Raum, den die Prop, `join` oder der Freigabedialog geöffnet hat. Eine Sitzung, die mit `startYjsCollaboration` gestartet wurde, wird nicht verlassen. Übergeben Sie das Handle der Building Blocks (`handle: ref` in den Optionen von `useViewerBuildingBlocks`), dann akzeptieren auch die Hooks für Zusammenarbeit und Assistent es: Sie folgen seiner Zeichenfläche durch Einbinden, Ausbinden und erneutes Einbinden.
 
 Beispiele:
 
@@ -172,6 +172,14 @@ Vanilla JavaScript, pro Aufruf:
 mountEditor(container, { theme: 'dark', locale: 'de' });
 ```
 
+## Ersetzen des geöffneten Dokuments {#replacing-the-open-document}
+
+`replaceContent(bytes)` auf `<docx-editor>` übernimmt die übergebenen Bytes (ein `Uint8Array` oder `ArrayBuffer`) als Bearbeitung in das geöffnete Dokument. Die Zusage wird aufgelöst, sobald die Bearbeitung angewendet ist. Sie wird mit einem `AbortError` abgelehnt, und das Dokument bleibt unverändert, wenn die Bearbeitung abgelehnt wird: das Dokument ist schreibgeschützt, zwischenzeitlich geändert oder geschlossen, oder es wird in einem Raum geteilt (verlassen Sie zuerst den Raum).
+
+Eine angewendete Bearbeitung öffnet keine neue Datei. Der Dateiname, der Speicherort (auch eine Datei, die aus einem Cloud-Anbieter geöffnet wurde), das Kennzeichen für Schreibschutz und die Wiederherstellungsdaten bleiben erhalten, sodass Speichern dorthin zurückschreibt, wo die Datei herkommt. Das Dokument wird als geändert markiert, die Änderungsereignisse werden ausgelöst, und kein Ladeereignis wird ausgelöst. Auswahl und Scrollposition bleiben; der Rückgängig-Verlauf beginnt neu.
+
+Die Assistenten-Brücke verwendet diesen Aufruf für genehmigte Bearbeitungen. Ein Editor, den ein Host ohne `replaceContent` registriert, erhält dieselbe Bearbeitung wie beim Laden eines Dokuments, sodass seine Auswahl und sein Rückgängig-Verlauf verloren gehen.
+
 ## Assistenten-Brücke
 
 Die Assistenten-Brücke ist für einen Assistenten gedacht, den Sie mitbringen. Sie liefert die Dokumentwerkzeuge der Automatisierungsschicht für die eingebundenen Editoren. Sie senden die Werkzeugbeschreibungen an Ihr Modell, führen die Werkzeugaufrufe aus, die es macht, und zeigen die Änderungen an, die auf eine Person warten.
@@ -191,11 +199,13 @@ Das `target` ist die Kennung des Editors. Sie richtet sich standardmäßig nach 
 
 Eine `policy` (aus `normalizeAiPolicy` in `ooxml-core/ai`) kann dem Modus nur Rechte entziehen. Die Option `tools` liefert eine kleinere Liste als das Standardpaket. Das Paket umfasst jedes Werkzeug für Word, Excel und Visio; es wird beim ersten Aufruf von `describe()` oder `call()` geladen.
 
+**Optionen.** Die Optionen dürfen ein reaktives Objekt sein, das Sie direkt ändern (Svelte `$state`, ein Solid-Store, ein Vue-`reactive`-Objekt): Die Änderung wirkt sofort. In reinem JavaScript wirkt ein geändertes Objekt erst, wenn Sie es erneut an `update()` oder `configure()` übergeben.
+
 **Grenzen.**
 
 - Aufrufe für einen Editor laufen nacheinander. Solange eine Änderung auf eine Person wartet, wartet auch der nächste Aufruf für diesen Editor.
-- Eine genehmigte Änderung lädt das geänderte Dokument in den Editor. Der Rückgängig-Verlauf und die Auswahl gehen verloren.
-- Ein Editor, der über einen Live-Raum geteilt wird, lehnt Änderungen des Assistenten ab, weil das Laden einer Datei das Dokument des Raums ersetzen würde. Verlassen Sie den Raum zuerst. Dies gilt für Word und Excel.
+- Eine genehmigte Änderung wird im geöffneten Dokument an Ort und Stelle angewendet (siehe [Ersetzen des geöffneten Dokuments](#replacing-the-open-document)).
+- Ein Word-Editor, der in einem Raum geteilt wird, lehnt Änderungen des Assistenten ab, weil die Bearbeitung das Dokument des Raums ersetzen würde. Verlassen Sie zuerst den Raum.
 - Das Ausbinden des Editors oder der Komponente, die den Hook aufruft, weist ausstehende Änderungen zurück. Das Ersetzen des Editors bewirkt dasselbe. Das Verschärfen von `mode` auf `read-only` weist ebenfalls ausstehende Änderungen zurück.
 
 **Ein Chat über mehrere Editoren.** Erstellen Sie eine Brücke mit `createAssistantBridge()` und übergeben Sie sie jedem Hook als `bridge`, mit einer eigenen `id` für jeden Editor. Wird eine Brücke übergeben, bestimmt deren eigenes `configure` `mode`, `policy` und `tools`, nicht die Optionen des Hooks. Lesen Sie den Zustand der Brücke mit `useAssistantBridge(bridge)` in React oder Vue oder mit `createAssistantBridgeState(bridge)` in Solid.

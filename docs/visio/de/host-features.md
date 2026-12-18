@@ -11,7 +11,7 @@ Die Beispiele verwenden die Pakete für React, Vue, Solid, Angular, Svelte und V
 Der Hook für die Zusammenarbeit folgt einem Viewer und liefert dessen Freigabestatus mit drei Befehlen:
 
 - `join(options)` gibt die geöffnete Zeichnung in einem Raum frei. Die Optionen sind die Optionen der Zusammenarbeit des Viewers (`roomId`, `serverUrl`, `authToken`, `provider`, `webrtc`, `session`, `user`). Das Promise wird aufgelöst, sobald der Raum geöffnet ist. Es wird abgelehnt, wenn die Eigenschaft `collaboration` bereits einen Raum enthält oder wenn der Raum nicht geöffnet werden kann. Der Fehler steht außerdem in `error`, daher dürfen Sie das Promise ignorieren.
-- `leave()` verlässt den Raum und vergisst ihn. Es gibt `false` zurück und ändert nichts, wenn kein Raum besteht oder wenn die Eigenschaft `collaboration` den Raum hält. Leeren Sie in diesem Fall die Eigenschaft, um den Raum zu verlassen.
+- `leave()` beendet den Raum, den `join` geöffnet hat, oder einen Raum, den die Person im Dialog „Teilen“ gestartet hat (Besitzer `editor`), und vergisst ihn. Es gibt `false` zurück und ändert nichts, wenn es keinen solchen Raum gibt oder wenn die Eigenschaft `collaboration` den Raum hält. Leeren Sie in diesem Fall die Eigenschaft, um den Raum zu verlassen.
 - `reconnect()` startet die Verbindung neu und behält das Dokument sowie die noch nicht gesendeten Änderungen. Es gibt `false` zurück, wenn die Zeichnung nicht geteilt wird.
 
 Der Zustand enthält diese Felder: `status` (`off`, wenn nicht geteilt wird, sonst der Verbindungsstatus), `owner` (`none`, `prop`, `join` oder `editor`), `peers` (alle außer diesem Fenster), `people` (dieses Fenster zuerst), `role` (`owner`, `collaborator` oder `viewer`), `synced`, `roomId`, `active`, `error`, `mounted` und `joining`.
@@ -141,6 +141,14 @@ bootstrapApplication(AppComponent, {
 createVisioViewer(host, { theme: 'dark', locale: 'de' });
 ```
 
+## Ersetzen der geöffneten Zeichnung {#replacing-the-open-drawing}
+
+`replaceContent(bytes)` auf `<visio-viewer>` übernimmt die übergebenen Bytes (ein `Uint8Array` oder `ArrayBuffer`) als Bearbeitung in die geöffnete Zeichnung. Die Zusage wird aufgelöst, sobald die Bearbeitung angewendet ist. Sie wird mit einem `AbortError` abgelehnt, und die Zeichnung bleibt unverändert, wenn die Bearbeitung abgelehnt wird: die Zeichnung ist schreibgeschützt, zwischenzeitlich geändert oder geschlossen. Eine geteilte Zeichnung lehnt sie nicht ab; die Bearbeitung wird in den Raum zusammengeführt.
+
+Eine angewendete Bearbeitung öffnet keine neue Datei. Der Dateiname, der Speicherort (auch eine Datei, die aus einem Cloud-Anbieter geöffnet wurde), das Kennzeichen für Schreibschutz und die Wiederherstellungsdaten bleiben erhalten, sodass Speichern dorthin zurückschreibt, wo die Datei herkommt. Die Zeichnung wird als geändert markiert, die Änderungsereignisse werden ausgelöst, und kein Ladeereignis wird ausgelöst. Seite, Zoom und Ebenensichtbarkeit bleiben; die Bearbeitung ist ein einzelner Schritt für Rückgängig, außer in einer Zeichnung mit Makros, wo der Rückgängig-Verlauf neu beginnt.
+
+Die Brücke zum Assistenten verwendet diesen Aufruf für genehmigte Bearbeitungen. Ein Viewer, den ein Host ohne `replaceContent` registriert, erhält dieselbe Bearbeitung wie beim Laden eines Dokuments.
+
 ## Brücke zum Assistenten {#assistant-bridge}
 
 Die Brücke zum Assistenten gibt Ihrem eigenen Assistenten die Dokumentwerkzeuge des Viewers. Das Modell bringen Sie selbst mit. Die Brücke tut drei Dinge:
@@ -158,6 +166,8 @@ Drei Modi bestimmen, was mit einer Bearbeitung geschieht:
 - `read-only` lehnt Bearbeitungen ab.
 
 Die Option `policy` nimmt eine Richtlinie, die `normalizeAiPolicy` aus `ooxml-core/ai` erstellt. Eine Richtlinie kann Rechte nur entziehen. Schaltet sie das Bearbeiten oder den Assistenten aus, wird der Modus `read-only`. Ohne Richtlinie gilt der Modus, den Sie gewählt haben.
+
+**Optionen.** Die Optionen dürfen ein reaktives Objekt sein, das Sie direkt ändern (Svelte `$state`, ein Solid-Store, ein Vue-`reactive`-Objekt): Die Änderung wirkt sofort. In reinem JavaScript wirkt ein geändertes Objekt erst, wenn Sie es erneut an `update()` oder `configure()` übergeben.
 
 Das Aushängen der Komponente, die den Hook des Assistenten aufruft, lehnt die für diesen Viewer ausstehenden Bearbeitungen ab.
 
@@ -212,7 +222,7 @@ assistant.release(); // lehnt ausstehende Bearbeitungen ab
 ### Grenzen {#limits}
 
 - Die Pakete enthalten weder ein Chatfenster noch einen Modellanbieter, und der Assistent stellt keine Netzwerkanfrage. Ihr Code stellt jede Anfrage.
-- Eine angewendete Bearbeitung lädt das Dokument aus der neuen Datei neu. Der Verlauf für Rückgängig und die Auswahl gehen verloren.
+- Eine angewendete Bearbeitung ändert die geöffnete Zeichnung an Ort und Stelle (siehe [Ersetzen der geöffneten Zeichnung](#replacing-the-open-drawing)).
 - Im Modus `review` wird eine Bearbeitung erst angewendet, wenn jemand sie genehmigt. Im Modus `auto` wird sie sofort angewendet.
 - Die Werkzeuge sind die Visio-Dokumentwerkzeuge aus `ooxml-core/automation`.
 

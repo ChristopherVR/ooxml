@@ -32,13 +32,14 @@ El estado tiene estos campos:
 Los comandos:
 
 - `join(options)` comparte el documento en una sala. Su promesa se resuelve cuando la sala está abierta. Puede llamarse antes de que se monte el editor: espera a que el editor exista.
-- `leave()` abandona una sala que abrió `join`. Devuelve false cuando no hay tal sala.
+- `leave()` termina una sala que abrió `join`, o una que la persona inició desde el diálogo Compartir (propietario `editor`). Devuelve false cuando no hay tal sala o cuando la prop `collaboration` la contiene.
 - `reconnect()` reinicia la conexión y conserva el documento. Devuelve false cuando el editor no está compartido.
 
 Las reglas:
 
 - **La prop `collaboration` tiene prioridad.** Mientras la prop tiene una sala, `join` se rechaza y la prop no se modifica. Una prop establecida después de un `join` toma el control de la sala. Borrar la prop no devuelve la sala unida.
 - **Un editor remontado vuelve a unirse.** Remontar no termina el join.
+- **El manejador de los bloques de construcción también funciona.** Pase el manejador (`handle: ref` en las opciones de `useViewerBuildingBlocks`) y los ganchos siguen su lienzo a través del montaje, el desmontaje y el nuevo montaje.
 - **Desmontar el componente que llama al hook no abandona la sala.** Cerrar un panel lateral no detiene la compartición. Desmontar el editor sí la detiene.
 - **`join` acepta las mismas opciones que la prop `collaboration`**, como `roomId`, `serverUrl` y `user`. Sin `serverUrl`, la compartición solo funciona entre ventanas del mismo navegador.
 
@@ -230,6 +231,14 @@ Svelte, en un componente de diseño. El getter mantiene los valores activos:
 </script>
 ```
 
+## Reemplazar el libro abierto
+
+`replaceContent(bytes)` en `<xlsx-editor>` introduce los bytes que pase (un `Uint8Array` o un `ArrayBuffer`) en el libro abierto como una edición. Se resuelve cuando la edición se aplica. Se rechaza con un `AbortError`, y deja el libro como estaba, cuando la edición se rechaza: el libro es de solo lectura, cambió entretanto o se cerró, o se comparte en una sala (abandone primero la sala).
+
+Una edición aplicada no abre un archivo nuevo. El nombre del archivo, el almacenamiento (incluido un archivo abierto desde un proveedor en la nube), la marca de solo lectura y los datos de recuperación se conservan, de modo que Guardar escribe de vuelta en el lugar de donde vino el archivo. El libro se marca como modificado, se disparan los eventos de cambio y no se dispara ningún evento de carga. La hoja activa, la selección y la posición de desplazamiento se mantienen; el historial de deshacer empieza de nuevo.
+
+El puente del asistente usa esta llamada para las ediciones aprobadas. Un editor que un host registra sin `replaceContent` recibe la misma edición que una carga de documento, así que se pierden su selección y su historial de deshacer.
+
 ## Puente del asistente
 
 El asistente permite que un modelo que usted ejecuta trabaje sobre el libro abierto. El modelo lo pone usted. El puente hace tres cosas:
@@ -247,6 +256,8 @@ Los modos, definidos con la opción `mode`:
 - `read-only`: las ediciones se rechazan. Las lecturas siguen funcionando.
 
 Una `policy` solo puede quitar derechos. Constrúyala con `normalizeAiPolicy` de `ooxml-core/ai`, y pase `null` o no la indique para no tener política. Una política con `enabled: false` rechaza las ediciones. La opción `tools` sirve una lista más corta de herramientas. Se lee una sola vez, cuando se describe o se llama a la primera herramienta.
+
+**Opciones.** Las opciones pueden ser un solo objeto reactivo que usted cambia en su sitio (`$state` de Svelte, un store de Solid o un objeto `reactive` de Vue): el cambio surte efecto al instante. En JavaScript plano, un objeto cambiado surte efecto solo cuando lo pasa de nuevo a `update()` o `configure()`.
 
 Las ediciones de un mismo editor se ejecutan una a una. Mientras una espera a una persona, la siguiente llamada a ese editor también espera, así que no bloquee su interfaz de chat esperando a `call` por una edición.
 
@@ -401,6 +412,6 @@ const chat = useAssistantBridge(bridge); // chat.pending lista las ediciones de 
 
 ### Límites
 
-- **Una edición aprobada vuelve a abrir el documento.** El libro modificado se vuelve a cargar, así que se pierden el historial de deshacer y la selección. Avise a las personas antes de que aprueben.
-- **Los documentos compartidos rechazan las ediciones.** Mientras el editor está compartido en una sala, una edición del asistente se rechaza, porque cargar el archivo editado reemplazaría el documento de la sala. La llamada se rechaza con un mensaje que indica salir primero de la sala. Las lecturas siguen funcionando.
+- **Una edición aprobada cambia el libro abierto en su sitio** (consulte [reemplazar el libro abierto](#reemplazar-el-libro-abierto)). El historial de deshacer empieza de nuevo, así que avise a las personas de esto antes de que aprueben.
+- **Los documentos compartidos rechazan las ediciones.** Mientras el editor está compartido en una sala, una edición del asistente se rechaza, porque la edición reemplazaría el documento de la sala. La llamada se rechaza con un mensaje que indica salir primero de la sala. La edición también se rechaza cuando el libro es de solo lectura, cambió entretanto o está cerrado. Las lecturas siguen funcionando.
 - **El paquete no tiene panel de chat ni modelo.** Usted construye el chat, elige el modelo y envía sus peticiones. El puente no hace ninguna petición de red.

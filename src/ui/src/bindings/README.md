@@ -322,9 +322,11 @@ const { pending, describe, call, approve, reject } = useEditorAssistant('docx', 
 
 - `mode` is `review` (default), `auto` or `read-only`; a `policy` (`normalizeAiPolicy` of
   `ooxml-core/ai`) can only take rights away. Teams drafts are always reviewed, also in `auto`.
-- The options are copied when they are given, so changing the host's object does nothing until it is
-  given again: the mode that decides is always the one the state shows. An adapter that takes a
-  reactive object reads it with `readAssistantOptions(options)`, which touches every property.
+- The options are read when they are given. A plain object changed in place takes effect only when
+  it is given again (`update()` or `configure()`), so the mode that decides is always the one the state
+  shows. A reactive object (Svelte `$state`, a Solid store, a Vue `reactive` object) is followed: an
+  adapter that takes one reads it with `readAssistantOptions(options)`, which touches every property,
+  so a change takes effect at once.
 - The tools are a large bundle, loaded by the first `describe()` or `call()` with an editor mounted.
   `tools` serves a smaller list.
 - Unmounting the editor or the calling component, replacing the editor and tightening to
@@ -333,8 +335,10 @@ const { pending, describe, call, approve, reject } = useEditorAssistant('docx', 
   editor waits too.
 - For one chat over several editors create a bridge (`createAssistantBridge()`), pass it to each
   hook as `bridge` with a distinct `id`, and read it with `useAssistantBridge(bridge)`.
-- An editor sharing through a live room refuses assistant edits where loading a file would replace
-  the room's document (Word and Excel). An applied edit is a document load: undo history is lost.
+- An editor sharing through a live room refuses assistant edits where the edit would replace the
+  room's document (Word and Excel); Visio merges the edit into the room. An applied edit changes the
+  open document in place, and an editor registered without `replaceContent` gets it as a document
+  load.
 
 ## 5. Tests
 

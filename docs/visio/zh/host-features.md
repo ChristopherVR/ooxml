@@ -11,7 +11,7 @@
 协作钩子跟随一个查看器，并返回其共享状态以及三个命令：
 
 - `join(options)` 在房间中共享当前打开的图纸。选项即查看器的协作选项（`roomId`、`serverUrl`、`authToken`、`provider`、`webrtc`、`session`、`user`）。房间打开后 Promise 解析。若 `collaboration` 属性已持有某个房间，或房间无法打开，则 Promise 拒绝。失败信息也会出现在 `error` 中，因此你可以忽略该 Promise。
-- `leave()` 离开房间并忘记它。若没有房间，或房间由 `collaboration` 属性持有，则返回 `false` 且不做任何更改。在后一种情况下，请清除该属性以离开。
+- `leave()` 结束由 `join` 打开的房间，或人员在共享对话框中发起的房间（所有者为 `editor`），并忘记它。当没有这样的房间，或房间由 `collaboration` 属性持有时，它返回 `false` 且不做任何更改。在后一种情况下，请清除该属性以离开。
 - `reconnect()` 重新启动连接，并保留文档以及尚未发送的更改。若图纸未共享，则返回 `false`。
 
 状态包含以下字段：`status`（未共享时为 `off`，否则为连接状态）、`owner`（`none`、`prop`、`join` 或 `editor`）、`peers`（除本窗口外的所有人）、`people`（本窗口排在首位）、`role`（`owner`、`collaborator` 或 `viewer`）、`synced`、`roomId`、`active`、`error`、`mounted` 和 `joining`。
@@ -141,6 +141,14 @@ bootstrapApplication(AppComponent, {
 createVisioViewer(host, { theme: 'dark', locale: 'de' });
 ```
 
+## 替换打开的图纸 {#replacing-the-open-drawing}
+
+`replaceContent(bytes)` 在 `<visio-viewer>` 上将你传入的字节（`Uint8Array` 或 `ArrayBuffer`）作为一次编辑放入当前打开的图纸。编辑应用后该调用完成。编辑被拒绝时，它以 `AbortError` reject，并保持图纸不变：图纸为只读、期间已被更改或已关闭。共享的图纸不会拒绝它；该编辑会合并到房间中。
+
+应用编辑不会打开新文件。文件名、存储位置（包括从云提供方打开的文件）、只读标记和恢复数据都会保留，因此保存会写回文件的来源位置。图纸会被标记为已更改，更改事件会触发，但不会触发加载事件。页面、缩放和图层可见性保持不变；除非图纸包含宏，否则该编辑是一个撤销步骤，包含宏的图纸则会重新开始撤销历史。
+
+助手桥接对已批准的编辑使用此调用。宿主注册时未提供 `replaceContent` 的编辑器，会得到与文档加载相同的编辑结果。
+
 ## 助手桥接 {#assistant-bridge}
 
 助手桥接为你自己的助手提供查看器的文档工具。模型由你提供。桥接器做三件事：
@@ -158,6 +166,8 @@ createVisioViewer(host, { theme: 'dark', locale: 'de' });
 - `read-only` 拒绝编辑。
 
 `policy` 选项接受由 `ooxml-core/ai` 中的 `normalizeAiPolicy` 生成的策略。策略只能收回权限。当它关闭编辑或助手时，模式变为 `read-only`。没有策略时，你选择的模式生效。
+
+**选项。** 选项可以是一个你原地修改的响应式对象（Svelte `$state`、Solid store 或 Vue `reactive` 对象）：更改会立即生效。在纯 JavaScript 中，修改后的对象只有在你再次传给 `update()` 或 `configure()` 时才生效。
 
 卸载调用助手钩子的组件会拒绝该查看器待处理的编辑。
 
@@ -212,7 +222,7 @@ assistant.release(); // 拒绝待处理的编辑
 ### 限制 {#limits}
 
 - 这些包不附带聊天面板，也不附带模型提供方，助手也不会发出网络请求。每个请求都由你的代码发出。
-- 已批准的编辑会从新文件重新加载文档。撤销历史和选区会丢失。
+- 已批准的编辑会原地更改当前打开的图纸（参见[替换打开的图纸](#replacing-the-open-drawing)）。
 - 在 `review` 模式下，编辑在有人批准之前不会应用。在 `auto` 模式下，编辑会立即应用。
 - 工具是 `ooxml-core/automation` 中的 Visio 文档工具。
 

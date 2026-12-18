@@ -414,9 +414,12 @@ loads a deck: `host.register('deck', { format: 'pptx', save: () => viewer.getCon
   everyone (Word and Excel); Visio merges the change.
 - **Create tools are not offered**: they have no document to target. Build the file with the tool
   and open it as a new document yourself.
-- **Not a transaction.** The tools work on bytes, so an accepted edit is loaded back as a document
-  load. Expect the editor to behave as after opening the file (its selection and undo history are not
-  carried over); applying tool edits in place is not implemented.
+- **Not a transaction.** The tools work on bytes. An accepted edit reaches a Word, Excel or Visio
+  editor that has `replaceContent` as an in-place change: the document is marked as changed and the
+  change events fire, but no load event does. Word and Excel keep the selection and start the undo
+  history over; Visio keeps the page and zoom and makes the edit one undo step. An editor that a host
+  registers without `replaceContent` gets the edit as a document load, so its selection and undo
+  history are not carried over.
 - Like capabilities, this is a client-side convenience, not access control: enforce what an agent
   may change on your server.
 

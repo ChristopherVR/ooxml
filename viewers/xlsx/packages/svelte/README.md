@@ -118,7 +118,7 @@ The editor opens `.xlsx`, `.xlsm` (macros never run), `.xltx`, password-protecte
 <XlsxEditor bind:this={editor} src="/files/budget.xlsx" />
 ```
 
-The package ships no chat panel or model, and the assistant makes no network request. An approved edit reopens the workbook, so undo history and selection are lost. [More](https://christophervr.github.io/ooxml/xlsx/host-features).
+The package ships no chat panel or model, and the assistant makes no network request. An approved edit changes the open workbook in place: the active sheet and selection stay, and the undo history starts over. [More](https://christophervr.github.io/ooxml/xlsx/host-features).
 
 ## Theming
 

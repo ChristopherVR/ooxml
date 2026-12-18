@@ -201,6 +201,8 @@ const listed = await call('teams_list_channels', { target: 'teams', params: {} }
 - `auto`：立即应用文档编辑，但 Teams 草稿仍需等待批准。人员必须批准每一份草稿。
 - `read-only`：拒绝草稿，但读取仍然可用。收紧为 `read-only` 时，会拒绝所有待处理的内容。
 
+**选项。** 选项可以是一个你原地修改的响应式对象（Svelte `$state`、Solid store 或 Vue `reactive` 对象）：更改会立即生效。在纯 JavaScript 中，修改后的对象只有在你再次传给 `update()` 或 `configure()` 时才生效。
+
 `policy` 只能收回权限。请使用 `ooxml-core/ai` 中的 `normalizeAiPolicy` 构建它。Teams 工具需要启用策略功能 `teamsContext`。若未启用，该工作区不会提供给助手，调用会失败，并显示 `Teams content is not available to the assistant in this workspace.`。
 
 卸载工作区，或卸载调用该 hook 的组件，都会拒绝所有待处理的内容。不会发布任何东西，待处理的调用会以 `discarded: true` 完成。
@@ -290,7 +292,7 @@ assistant.subscribe(() => render(assistant.getSnapshot().pending));
 
 - 没有聊天面板、没有模型，也没有提供方。助手只提供工具并保存草稿。
 - 在线状态、默认值或助手都不发出网络请求。只有在人员批准后，消息才会通过工作区自身的连接发布。
-- 已批准的草稿会发布一条消息。它不会重新打开文档，因此不会丢失撤销历史或选区。（对于 Word 和 Excel，已批准的编辑会重新打开文档；处于实时房间中的 Word 或 Excel 编辑器会拒绝助手编辑。Teams 两者都不涉及。）
+- 已批准的草稿会发布一条消息。不会改动任何文档，因此 Word、Excel 或 Visio 打开的文档中的内容都不会被重置。（这些编辑器会将已批准的编辑原地应用到当前打开的文档；Word 和 Excel 在文档于房间中共享时会拒绝该编辑。）
 - 在线状态不是加入或离开工作区的方式。它只显示屏幕上的工作区所拥有的内容。
 
 另请参阅[框架指南](/zh/frameworks/react)、[元素 API](/zh/api)和[主题定制](/zh/theming)。

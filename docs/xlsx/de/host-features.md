@@ -32,13 +32,14 @@ Der Zustand hat diese Felder:
 Die Befehle:
 
 - `join(options)` gibt das Dokument in einem Raum frei. Sein Promise wird aufgelöst, sobald der Raum geöffnet ist. Er darf aufgerufen werden, bevor der Editor eingebunden ist: Er wartet dann auf den Editor.
-- `leave()` verlässt einen Raum, den `join` geöffnet hat. Es gibt false zurück, wenn kein solcher Raum existiert.
+- `leave()` beendet einen Raum, den `join` geöffnet hat, oder einen, den die Person im Dialog „Teilen“ gestartet hat (Besitzer `editor`). Es gibt false zurück, wenn kein solcher Raum existiert oder wenn die Eigenschaft `collaboration` ihn hält.
 - `reconnect()` startet die Verbindung neu und behält das Dokument. Es gibt false zurück, wenn der Editor nicht freigegeben ist.
 
 Die Regeln:
 
 - **Die Eigenschaft `collaboration` hat Vorrang.** Solange die Eigenschaft einen Raum hält, wird `join` abgelehnt, und die Eigenschaft bleibt unberührt. Eine Eigenschaft, die nach einem `join` gesetzt wird, übernimmt den Raum. Das Leeren der Eigenschaft holt den beigetretenen Raum nicht zurück.
 - **Ein neu eingebundener Editor tritt erneut bei.** Das Neueinbinden beendet den Beitritt nicht.
+- **Auch das Handle der Building Blocks funktioniert.** Übergeben Sie das Handle (`handle: ref` in den Optionen von `useViewerBuildingBlocks`), und die Hooks folgen seiner Arbeitsfläche durch Einbinden, Ausbinden und erneutes Einbinden.
 - **Das Entfernen der Komponente, die den Hook aufruft, verlässt den Raum nicht.** Das Schließen eines Seitenpanels beendet die Freigabe nicht. Das Entfernen des Editors beendet sie.
 - **`join` nimmt dieselben Optionen wie die Eigenschaft `collaboration`,** etwa `roomId`, `serverUrl` und `user`. Ohne `serverUrl` funktioniert die Freigabe nur zwischen Fenstern desselben Browsers.
 
@@ -230,6 +231,14 @@ Svelte, in einer Layout-Komponente. Der Getter hält die Werte live:
 </script>
 ```
 
+## Ersetzen der geöffneten Arbeitsmappe {#replacing-the-open-workbook}
+
+`replaceContent(bytes)` auf `<xlsx-editor>` übernimmt die übergebenen Bytes (ein `Uint8Array` oder `ArrayBuffer`) als Bearbeitung in die geöffnete Arbeitsmappe. Die Zusage wird aufgelöst, sobald die Bearbeitung angewendet ist. Sie wird mit einem `AbortError` abgelehnt, und die Arbeitsmappe bleibt unverändert, wenn die Bearbeitung abgelehnt wird: die Arbeitsmappe ist schreibgeschützt, zwischenzeitlich geändert oder geschlossen, oder sie wird in einem Raum geteilt (verlassen Sie zuerst den Raum).
+
+Eine angewendete Bearbeitung öffnet keine neue Datei. Der Dateiname, der Speicherort (auch eine Datei, die aus einem Cloud-Anbieter geöffnet wurde), das Kennzeichen für Schreibschutz und die Wiederherstellungsdaten bleiben erhalten, sodass Speichern dorthin zurückschreibt, wo die Datei herkommt. Die Arbeitsmappe wird als geändert markiert, die Änderungsereignisse werden ausgelöst, und kein Ladeereignis wird ausgelöst. Das aktive Blatt, die Auswahl und die Scrollposition bleiben; der Rückgängig-Verlauf beginnt neu.
+
+Die Assistenten-Bridge verwendet diesen Aufruf für genehmigte Bearbeitungen. Ein Editor, den ein Host ohne `replaceContent` registriert, erhält dieselbe Bearbeitung wie beim Laden eines Dokuments, sodass seine Auswahl und sein Rückgängig-Verlauf verloren gehen.
+
 ## Assistenten-Bridge
 
 Der Assistent lässt ein Modell, das Sie betreiben, an der geöffneten Arbeitsmappe arbeiten. Sie bringen das Modell mit. Die Bridge übernimmt drei Aufgaben:
@@ -247,6 +256,8 @@ Die Modi, gesetzt über die Option `mode`:
 - `read-only`: Änderungen werden abgelehnt. Lesen funktioniert weiterhin.
 
 Eine `policy` kann Rechte nur entziehen. Erstellen Sie sie mit `normalizeAiPolicy` aus `ooxml-core/ai`, und übergeben Sie `null` oder lassen Sie die Option weg, wenn keine Richtlinie gelten soll. Eine Richtlinie mit `enabled: false` lehnt Änderungen ab. Die Option `tools` stellt eine kürzere Werkzeugliste bereit. Sie wird einmal gelesen, wenn das erste Werkzeug beschrieben oder aufgerufen wird.
+
+**Optionen.** Die Optionen dürfen ein reaktives Objekt sein, das Sie direkt ändern (Svelte `$state`, ein Solid-Store, ein Vue-`reactive`-Objekt): Die Änderung wirkt sofort. In reinem JavaScript wirkt ein geändertes Objekt erst, wenn Sie es erneut an `update()` oder `configure()` übergeben.
 
 Änderungen für einen Editor laufen nacheinander. Während eine auf eine Person wartet, wartet auch der nächste Aufruf für diesen Editor. Blockieren Sie daher Ihre Chat-Oberfläche nicht mit `call` für eine Änderung.
 
@@ -401,6 +412,6 @@ const chat = useAssistantBridge(bridge); // chat.pending listet die Änderungen 
 
 ### Grenzen
 
-- **Eine genehmigte Änderung lädt das Dokument neu.** Die geänderte Arbeitsmappe wird erneut geladen, daher gehen Rückgängig-Verlauf und Auswahl verloren. Teilen Sie das den Personen mit, bevor sie genehmigen.
-- **Freigegebene Dokumente lehnen Änderungen ab.** Solange der Editor in einem Raum freigegeben ist, wird eine Änderung des Assistenten abgelehnt, weil das Laden der bearbeiteten Datei das Dokument des Raums ersetzen würde. Der Aufruf wird mit einer Meldung abgelehnt, die besagt, dass Sie den Raum zuerst verlassen müssen. Lesen funktioniert weiterhin.
+- **Eine genehmigte Änderung wird an Ort und Stelle angewendet** (siehe [Ersetzen der geöffneten Arbeitsmappe](#replacing-the-open-workbook)). Der Rückgängig-Verlauf beginnt neu; teilen Sie das den Personen mit, bevor sie genehmigen.
+- **Freigegebene Dokumente lehnen Änderungen ab.** Solange der Editor in einem Raum freigegeben ist, wird eine Änderung des Assistenten abgelehnt, weil die Bearbeitung das Dokument des Raums ersetzen würde. Der Aufruf wird mit einer Meldung abgelehnt, die besagt, dass Sie den Raum zuerst verlassen müssen. Eine Bearbeitung wird auch abgelehnt, wenn die Arbeitsmappe schreibgeschützt, zwischenzeitlich geändert oder geschlossen ist. Lesen funktioniert weiterhin.
 - **Das Paket hat kein Chat-Panel und kein Modell.** Sie bauen den Chat, wählen das Modell und senden dessen Anfragen. Die Bridge sendet keine Netzwerkanfrage.
