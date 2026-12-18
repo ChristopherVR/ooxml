@@ -4,6 +4,7 @@
  * cropped areas, re-encodes opaque rasters as JPEG and keeps transparent pictures as PNG,
  * skips vector pictures and animated GIFs, and enforces zip and pixel limits. DOM-free.
  */
+import { canDeleteCrop, type RasterCrop } from '../drawingml/raster-crop';
 import type { RasterPictureCodec } from '../drawingml/raster-resample';
 import type { ImageLimits } from '../drawingml/raster-image';
 import { buildContentTypesXml, parseContentTypes } from './content-types';
@@ -50,7 +51,7 @@ export interface CompressPackagePicturesOptions {
 }
 
 /** Fractional crop edges `[left, top, right, bottom]` of a picture. */
-export type PictureCropEdges = readonly [number, number, number, number];
+export type PictureCropEdges = RasterCrop;
 
 /**
  * The most pixels a picture drawn `widthInches` x `heightInches` needs at `targetPpi`: the visible
@@ -68,7 +69,7 @@ export function pictureTargetPixels(
 		return { maxWidthPx: Infinity, maxHeightPx: Infinity };
 	const visibleX = crop ? Math.max(0.01, 1 - crop[0] - crop[2]) : 1;
 	const visibleY = crop ? Math.max(0.01, 1 - crop[1] - crop[3]) : 1;
-	const deleted = deleteCrop && crop !== undefined;
+	const deleted = deleteCrop && canDeleteCrop(crop);
 	return {
 		maxWidthPx: Math.max(1, Math.round((drawn.widthInches * targetPpi) / (deleted ? 1 : visibleX))),
 		maxHeightPx: Math.max(
@@ -142,7 +143,14 @@ export interface RewrittenPackagePicture {
 
 export interface SkippedPackagePicture {
 	partName: string;
-	reason: 'vector' | 'animated-gif' | 'unsupported' | 'over-limit' | 'not-smaller' | 'unreferenced';
+	reason:
+		| 'vector'
+		| 'animated-gif'
+		| 'unsupported'
+		| 'over-limit'
+		| 'not-smaller'
+		| 'color-profile'
+		| 'unreferenced';
 }
 
 export interface CompressPackagePicturesReport {

@@ -207,6 +207,8 @@ describe('compressing one picture (Word and the editors)', () => {
 		// A deleted crop is measured on what is left.
 		expect(pictureTargetPixels(drawn, [0.25, 0, 0.25, 0], 150, true).maxWidthPx).toBe(300);
 		expect(pictureTargetPixels(undefined, undefined, 150, false).maxWidthPx).toBe(Infinity);
+		// A crop that cannot be deleted (it adds room on one side) is measured as a kept one.
+		expect(pictureTargetPixels(drawn, [0.5, 0, 0, -0.1], 150, true).maxWidthPx).toBe(600);
 	});
 
 	it('keeps an opaque PNG a PNG when asked, and never makes it larger', async () => {

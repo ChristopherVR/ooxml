@@ -1,6 +1,8 @@
 import { decodeInspectedJpeg } from './jpeg-raster';
 import { decodeInspectedPng, type DecodedRaster } from './raster-decode';
 import { encodePng } from './raster-encode';
+import { canDeleteCrop, type RasterCrop } from './raster-crop';
+import { rasterMetadata, withRasterMetadata } from './raster-metadata';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS, type ImageLimits } from './raster-image';
 
 /** Host-supplied raster codec for headless picture compression (optional; core falls back to pure JS). */
@@ -22,7 +24,7 @@ export interface CompressRasterOptions {
 	/** Maximum target height in pixels (never upscales). */
 	maxHeightPx: number;
 	/** Fractional crop edges `[left, top, right, bottom]` in `0..1`. */
-	crop?: readonly [left: number, top: number, right: number, bottom: number];
+	crop?: RasterCrop;
 	/** Crop pixels out of the stored image when `crop` is positive. */
 	deleteCrop?: boolean;
 	/** JPEG quality in `0.1..1` (default `0.85`). */
@@ -53,7 +55,14 @@ export type CompressRasterOutcome =
 	  }
 	| {
 			status: 'skipped';
-			reason: 'vector' | 'animated-gif' | 'unsupported' | 'over-limit' | 'not-smaller';
+			reason:
+				| 'vector'
+				| 'animated-gif'
+				| 'unsupported'
+				| 'over-limit'
+				| 'not-smaller'
+				/** Its colour profile does not describe the colours it would be stored in. */
+				| 'color-profile';
 	  };
 
 /** True when a GIF stream contains more than one image descriptor (animated). */
@@ -106,6 +115,7 @@ export function hasTransparency(alpha: Uint8Array | undefined): boolean {
 
 /**
  * Area-averaging (box filter) crop and downsample for RGB + optional alpha planes.
+ * Colours are weighed by their opacity, so what a transparent pixel hides does not show at an edge.
  * Never upscales beyond the cropped source dimensions.
  */
 export function resampleRaster(
@@ -116,16 +126,7 @@ export function resampleRaster(
 	deleteCrop = false,
 ): { raster: DecodedRaster; deletedCrop: boolean } {
 	const [left = 0, top = 0, right = 0, bottom = 0] = crop ?? [];
-	const canCrop =
-		deleteCrop &&
-		crop !== undefined &&
-		left >= 0 &&
-		top >= 0 &&
-		right >= 0 &&
-		bottom >= 0 &&
-		left + right < 0.99 &&
-		top + bottom < 0.99 &&
-		(left > 0 || top > 0 || right > 0 || bottom > 0);
+	const canCrop = deleteCrop && canDeleteCrop(crop);
 
 	const srcX0 = canCrop ? Math.floor(left * raster.width) : 0;
 	const srcY0 = canCrop ? Math.floor(top * raster.height) : 0;
@@ -174,17 +175,18 @@ export function resampleRaster(
 				const rowBase = sy * raster.width;
 				for (let sx = xStart; sx < xEnd; sx++) {
 					const idx = rowBase + sx;
-					r += raster.rgb[idx * 3]!;
-					g += raster.rgb[idx * 3 + 1]!;
-					b += raster.rgb[idx * 3 + 2]!;
-					if (raster.alpha) a += raster.alpha[idx]!;
+					const opacity = raster.alpha ? raster.alpha[idx]! : 1;
+					r += raster.rgb[idx * 3]! * opacity;
+					g += raster.rgb[idx * 3 + 1]! * opacity;
+					b += raster.rgb[idx * 3 + 2]! * opacity;
+					a += opacity;
 					count++;
 				}
 			}
 			const outIdx = dy * dstW + dx;
-			rgb[outIdx * 3] = Math.round(r / count);
-			rgb[outIdx * 3 + 1] = Math.round(g / count);
-			rgb[outIdx * 3 + 2] = Math.round(b / count);
+			rgb[outIdx * 3] = Math.round(r / (a || 1));
+			rgb[outIdx * 3 + 1] = Math.round(g / (a || 1));
+			rgb[outIdx * 3 + 2] = Math.round(b / (a || 1));
 			if (alpha) alpha[outIdx] = Math.round(a / count);
 		}
 	}
@@ -256,11 +258,19 @@ export async function compressRasterImage(
 		return { status: 'skipped', reason: 'unsupported' };
 	}
 
+	const metadata = rasterMetadata(bytes, info.mimeType);
+	if (metadata.foreignProfile) return { status: 'skipped', reason: 'color-profile' };
+	const turned = metadata.orientation !== undefined;
+
 	let decoded: DecodedRaster | undefined;
-	if (options.codec?.decode) {
-		decoded = await options.codec.decode(bytes, info.mimeType);
-	}
-	if (!decoded) {
+	// A host decoder may turn the pixels of a turned picture; the stored order is needed here.
+	if (options.codec?.decode && !turned)
+		try {
+			decoded = await options.codec.decode(bytes, info.mimeType);
+		} catch {
+			// The core's own decoder below has the last word.
+		}
+	if (decoded?.width !== info.pixelWidth || decoded.height !== info.pixelHeight) {
 		try {
 			decoded =
 				info.mimeType === 'image/png'
@@ -272,13 +282,33 @@ export async function compressRasterImage(
 	}
 	if (!decoded) return { status: 'skipped', reason: 'unsupported' };
 
+	let { maxWidthPx, maxHeightPx } = options;
+	let deleteCrop = options.deleteCrop;
+	if (turned) {
+		// The crop and the drawn size may be meant for the picture as it is turned or as it is
+		// stored, which programs do not agree on: keep the crop, and enough pixels either way.
+		if (deleteCrop && canDeleteCrop(options.crop)) {
+			maxWidthPx /= 1 - options.crop[0] - options.crop[2];
+			maxHeightPx /= 1 - options.crop[1] - options.crop[3];
+		}
+		deleteCrop = false;
+		maxWidthPx = maxHeightPx = Math.max(maxWidthPx, maxHeightPx);
+	}
 	const { raster, deletedCrop } = resampleRaster(
 		decoded,
-		options.maxWidthPx,
-		options.maxHeightPx,
+		maxWidthPx,
+		maxHeightPx,
 		options.crop,
-		options.deleteCrop,
+		deleteCrop,
 	);
+	// Storing the same pixels again would only lose quality (JPEG, and PNG with 16 bits a sample).
+	if (
+		options.keepFormat &&
+		!deletedCrop &&
+		raster === decoded &&
+		(info.mimeType === 'image/jpeg' || bytes[24] === 16)
+	)
+		return { status: 'skipped', reason: 'not-smaller' };
 	const transparent = hasTransparency(raster.alpha);
 	const targetMime: 'image/jpeg' | 'image/png' = options.keepFormat
 		? info.mimeType
@@ -287,15 +317,20 @@ export async function compressRasterImage(
 			: 'image/jpeg';
 	const quality = options.jpegQuality ?? 0.85;
 
-	let encoded = options.codec?.encode
-		? await options.codec.encode(raster, targetMime, quality)
-		: undefined;
+	let encoded: Uint8Array | undefined;
+	try {
+		encoded = await options.codec?.encode?.(raster, targetMime, quality);
+	} catch {
+		// The core's own encoder below takes over.
+	}
 	if (!encoded) {
 		encoded =
 			targetMime === 'image/jpeg'
 				? await encodeJpeg(raster.width, raster.height, raster.rgb, quality)
 				: encodePng(raster.width, raster.height, raster.rgb, raster.alpha);
 	}
+
+	encoded = withRasterMetadata(encoded, targetMime, metadata);
 
 	if (!options.allowLarger && encoded.byteLength >= bytes.byteLength) {
 		return { status: 'skipped', reason: 'not-smaller' };
