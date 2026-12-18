@@ -57,7 +57,8 @@ export class PausePolicy {
 		const depth = pause.stack.length;
 		if (command === 'stepInto') this.#step = Infinity;
 		else if (command === 'stepOver') this.#step = depth;
-		else this.#step = command === 'stepOut' ? depth - 1 : -1;
+		// A truncated snapshot hides at least the caller, so stepping out may stop at its full depth.
+		else this.#step = command === 'stepOut' ? depth - (pause.stackTruncated ? 0 : 1) : -1;
 		return command;
 	}
 }

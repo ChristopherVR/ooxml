@@ -37,6 +37,11 @@ Sub Many()
   calls = i
  Next
 End Sub
+Sub Nest(ByVal n As Long)
+ If n = 0 Then calls = 9 Else Nest n - 1
+ n = n + 1
+End Sub
+${[31, 32, 33, 34, 35].map((d) => `Sub Nest${d}()\n Nest ${d - 2}\nEnd Sub`).join('\n')}
 Sub Endless()
  Do
   calls = 0
@@ -135,6 +140,21 @@ it('steps into and out past a False condition', async () => {
 		['step', lineOf(' calls = calls + 1')],
 		['step', lineOf(' k = 1')],
 	]);
+});
+
+it('steps out to the caller from any depth, also past the snapshot', async () => {
+	for (const depth of [31, 32, 33, 34, 35]) {
+		const { pauses } = await trace(
+			`Nest${depth}`,
+			{ breakpoints: [point(' If n = 0 Then calls = 9 Else Nest n - 1', 'n = 0')] },
+			['stepOut'],
+		);
+		expect(pauses, String(depth)).toHaveLength(2);
+		expect(pauses[0]!.stack).toHaveLength(Math.min(depth, 32));
+		expect(pauses[1], String(depth)).toMatchObject({ reason: 'step' });
+		expect(pauses[1]!.stack[0]!.locals, String(depth)).toMatchObject([{ name: 'n', value: 1 }]);
+		runner.dispose();
+	}
 });
 
 it('never misses a step over a stack deeper than the snapshot', async () => {
