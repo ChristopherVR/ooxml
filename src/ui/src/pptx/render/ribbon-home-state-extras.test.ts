@@ -88,6 +88,7 @@ describe('galleries in a Home family', () => {
 		expect(Object.keys(galleries)).toStrictEqual([
 			'home.paragraph.bullets',
 			'home.paragraph.numbering',
+			'home.paragraph.alignText',
 		]);
 		expect(galleries['home.paragraph.bullets']?.gallery?.descriptor?.id).toBe('bullets');
 		const merged = withHomeGalleries(paragraphHomeControls({ enabled: false }), galleries, true);

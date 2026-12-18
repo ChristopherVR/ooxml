@@ -125,6 +125,16 @@ function request(event: RibbonHomeRequestEvent): void {
 				}
 			}
 			return;
+		case 'home.paragraph.alignText': {
+			const result =
+				value === undefined
+					? null
+					: homeGalleryApply('paragraph', id, String(value), gallery.context.value);
+			if (result && gallery.editable?.value !== false) {
+				gallery.dispatch(result);
+			}
+			return;
+		}
 		case 'home.paragraph.lineSpacing':
 			props.onUpdateTextStyle({ lineSpacing: Number(value) });
 			return;

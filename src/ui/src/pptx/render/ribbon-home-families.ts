@@ -129,6 +129,16 @@ export const RIBBON_HOME_FAMILIES: Readonly<Record<RibbonHomeFamily, RibbonHomeF
 					select: { icon: true },
 					items: HOME_COLUMN_ITEMS,
 				}),
+				control(
+					'home.paragraph.alignText',
+					'pptx.gallery.alignText.title',
+					'Align Text',
+					undefined,
+					{
+						kind: 'gallery',
+						gallery: { id: 'alignText', icon: 'align-vertical-justify-center' },
+					},
+				),
 			),
 		],
 	},

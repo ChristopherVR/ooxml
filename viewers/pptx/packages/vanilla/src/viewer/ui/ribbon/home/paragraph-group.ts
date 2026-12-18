@@ -42,6 +42,7 @@ export interface ParagraphGroup {
 const GALLERY_BY_CONTROL: Record<string, RibbonGalleryId> = {
 	'home.paragraph.bullets': 'bullets',
 	'home.paragraph.numbering': 'numbering',
+	'home.paragraph.alignText': 'alignText',
 };
 
 /**

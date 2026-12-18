@@ -43,6 +43,7 @@ export type RibbonGalleryId =
 	| 'pictureArtisticEffects'
 	| 'bullets'
 	| 'numbering'
+	| 'alignText'
 	| 'tableStyles'
 	| 'tableSelect'
 	| 'tableViewGridlines'

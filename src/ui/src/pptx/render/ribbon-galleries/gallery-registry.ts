@@ -4,6 +4,7 @@
  *
  * @module render/ribbon-galleries/gallery-registry
  */
+import { ALIGN_TEXT_GALLERY } from './align-text-gallery';
 import { BULLETS_GALLERY } from './bullets-gallery';
 import { CHART_COLORS_GALLERY } from './chart-colors-gallery';
 import { CHART_QUICK_LAYOUT_GALLERY } from './chart-quick-layout-gallery';
@@ -62,6 +63,7 @@ const MODULES: Record<RibbonGalleryId, RibbonGalleryModule> = {
 	graphicsFill: GRAPHICS_FILL_GALLERY,
 	pictureArtisticEffects: PICTURE_ARTISTIC_EFFECTS_GALLERY,
 	bullets: BULLETS_GALLERY,
+	alignText: ALIGN_TEXT_GALLERY,
 	numbering: NUMBERING_GALLERY,
 	tableStyles: TABLE_STYLES_GALLERY,
 	...TABLE_LAYOUT_COMMAND_MODULES,

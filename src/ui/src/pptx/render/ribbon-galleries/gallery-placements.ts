@@ -461,6 +461,7 @@ export const FIXED_TAB_GALLERIES: readonly RibbonGalleryPlacement[] = [
 	{ gallery: 'shapeEffects', control: 'home.drawing.shapeEffects', mode: 'dropdown' },
 	{ gallery: 'bullets', control: 'home.paragraph.bullets', mode: 'dropdown' },
 	{ gallery: 'numbering', control: 'home.paragraph.numbering', mode: 'dropdown' },
+	{ gallery: 'alignText', control: 'home.paragraph.alignText', mode: 'dropdown' },
 	{ gallery: 'themes', control: 'design.themes.gallery', mode: 'inline' },
 	{ gallery: 'themeVariants', control: 'design.variants.gallery', mode: 'inline' },
 	{ gallery: 'themeColors', control: 'design.variants.colors', mode: 'dropdown' },

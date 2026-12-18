@@ -78,6 +78,14 @@ export function ParagraphGroup(p: ParagraphGroupProps): React.ReactElement {
 						}
 					}
 					return;
+				case 'home.paragraph.alignText':
+					if (value !== undefined && commands?.editable) {
+						const result = homeGalleryApply('paragraph', id, String(value), commands.context);
+						if (result) {
+							commands.dispatch(result);
+						}
+					}
+					return;
 				case 'home.paragraph.lineSpacing':
 					onUpdateTextStyle({ lineSpacing: Number(value) });
 					return;

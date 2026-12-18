@@ -43,6 +43,8 @@
 	const style = $derived<TextStyle>(el && hasTextProperties(el) ? (el.textStyle ?? {}) : {});
 	const listKind = $derived(el && hasTextProperties(el) ? elementBulletKind(el) : 'none');
 
+	// Align Text also anchors the text of table cells, so a table keeps its galleries available.
+	const galleries = $derived(active || (editor.editable && el?.type === 'table'));
 	const state = $derived({
 		controls: withHomeGalleries(
 			paragraphHomeControls({
@@ -53,8 +55,8 @@
 				columns: style.columnCount,
 				textDirection: style.textDirection,
 			}),
-			homeGalleryControls('paragraph', host?.context() ?? { element: el ?? null }, active),
-			active,
+			homeGalleryControls('paragraph', host?.context() ?? { element: el ?? null }, galleries),
+			galleries,
 		),
 		translate: homeSnapshotTranslator(['paragraph'], t),
 	});
@@ -83,6 +85,14 @@
 						listConversionScope: editor.listConversionScope,
 					}),
 				);
+				return;
+			}
+			case 'home.paragraph.alignText': {
+				const gallery = homeGalleryId('paragraph', id);
+				if (value !== undefined && gallery) {
+					refocusViewerRoot(event.currentTarget as HTMLElement);
+					void host?.apply(gallery, String(value));
+				}
 				return;
 			}
 			case 'home.paragraph.lineSpacing':

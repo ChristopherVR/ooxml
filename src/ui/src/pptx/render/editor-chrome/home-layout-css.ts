@@ -77,7 +77,7 @@ export const EDITOR_HOME_LAYOUT_CSS = `
 
   /* Paragraph: lists, indents and line spacing, then alignment, direction and columns. */
   ${R} [data-ribbon-group="home.paragraph"] [data-pptx-chrome="paragraph-controls"] {
-    flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 5px 2px; width: 196px;
+    flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 5px 2px; width: 216px;
   }
   ${R} [data-ribbon-group="home.paragraph"] [data-pptx-chrome="paragraph-controls"]::after { ${BREAK} }
   ${R} [data-ribbon-control="home.paragraph.bullets"] { order: 1; }
@@ -91,6 +91,10 @@ export const EDITOR_HOME_LAYOUT_CSS = `
   ${R} [data-ribbon-control="home.paragraph.justify"] { order: 13; }
   ${R} [data-ribbon-control="home.paragraph.textDirection"] { order: 14; }
   ${R} [data-ribbon-control="home.paragraph.columns"] { order: 15; }
+  ${R} [data-ribbon-control="home.paragraph.alignText"] { order: 16; }
+  /* Align Text is an icon-only drop-down like Text Direction and Columns; its name stays on aria-label. */
+  ${R} [data-ribbon-control="home.paragraph.alignText"] .trigger { width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 0; justify-content: center; gap: 0; }
+  ${R} [data-ribbon-control="home.paragraph.alignText"] .trigger > span { display: none; }
   ${R} ${LISTS} { display: inline-flex; align-items: center; gap: 0; border: 0; background: transparent; }
   ${R} ${LISTS} > button:first-child { width: 28px; min-width: 28px; padding: 0; border-radius: 4px 0 0 4px; }
   ${R} ${LISTS} [data-pptx-chrome="gallery-caret"] {

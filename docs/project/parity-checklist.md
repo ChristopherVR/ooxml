@@ -4190,8 +4190,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the peeked ribbon after executing a command as well as on outside press or Escape, in all
       five bindings (`src/ui/src/pptx/render/ribbon-display.ts`, `ribbon-display.test.ts` and
       per-binding regressions).
-- [ ] **P2** Home: Align Text and Convert to SmartArt; Review: Thesaurus, Translate, Mark All as
-      Read, Restrict Permission, Hide Ink.
+- [ ] **P2** Home: Convert to SmartArt; Review: Thesaurus, Translate, Mark All as
+      Read, Restrict Permission, Hide Ink. (Home > Align Text is done: Top, Middle and Bottom,
+      each plain or centred, written as `a:bodyPr` `anchor` and `anchorCtr` on shapes and as
+      `a:tcPr` `anchor` and `anchorCtr` on the selected table cells, in all five bindings;
+      `ribbon-galleries/align-text-gallery.ts`.)
 
 ## Visio
 

@@ -35,6 +35,7 @@ import { LoadContentService } from './load-content.service';
 import { dispatchGalleryResult, galleryContextFor } from './ribbon-gallery-helpers';
 import { homeLanguage, homeTranslator } from './ribbon-home-lang';
 import { isTextElement, patchTextStyle, textStyleOf } from './ribbon-text-helpers';
+import { TableSelectionService } from './table-selection.service';
 import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
 import { ViewerThemeGalleryService } from './viewer-theme-gallery.service';
 
@@ -56,6 +57,7 @@ export class RibbonParagraphControlsComponent {
 	private readonly loader = inject(LoadContentService, { optional: true });
 	private readonly themes = inject(ViewerThemeGalleryService, { optional: true });
 	private readonly listScope = inject(ListConversionScopeService, { optional: true });
+	private readonly tableSelection = inject(TableSelectionService, { optional: true });
 	private readonly language = homeLanguage(this.translation);
 
 	readonly slideIndex = input<number>(0);
@@ -104,17 +106,19 @@ export class RibbonParagraphControlsComponent {
 			columns: style?.columnCount,
 			textDirection: style?.textDirection,
 		});
+		// Align Text also anchors the text of table cells, so a table keeps its galleries available.
+		const galleries = this.canEdit() && (this.isText() || this.selectedElement()?.type === 'table');
 		return {
 			controls: withHomeGalleries(
 				controls,
-				homeGalleryControls('paragraph', this.galleryContext(), enabled),
-				enabled,
+				homeGalleryControls('paragraph', this.galleryContext(), galleries),
+				galleries,
 			),
 			translate: homeTranslator(this.translation, this.language, ['paragraph']),
 		};
 	}
 	private galleryContext() {
-		return galleryContextFor(this.selectedElement(), this.loader);
+		return galleryContextFor(this.selectedElement(), this.loader, this.tableSelection?.selection());
 	}
 	protected paragraphRequest(event: Event): void {
 		const { id, value } = (event as RibbonHomeRequestEvent).detail;
@@ -127,6 +131,15 @@ export class RibbonParagraphControlsComponent {
 					{ editor: this.editor, slideIndex: this.slideIndex(), themes: this.themes },
 				);
 			}
+			return;
+		}
+		if (id === 'home.paragraph.alignText') {
+			dispatchGalleryResult(
+				value === undefined
+					? null
+					: (homeGalleryApply('paragraph', id, String(value), this.galleryContext()) ?? null),
+				{ editor: this.editor, slideIndex: this.slideIndex(), themes: this.themes },
+			);
 			return;
 		}
 		if (id === 'home.paragraph.lineSpacing') {
