@@ -76,8 +76,12 @@ export function createCollaborationController(
 	}
 
 	/** Adopt the room's slides (when it has any); the first adoption of a join is a load. */
-	function adoptRoomSlides(ydoc: YDocLike | null, config: CollaborationConfig): boolean {
-		if (!slidesSync.applyRemoteSlides(ydoc, config)) {
+	function adoptRoomSlides(
+		ydoc: YDocLike | null,
+		config: CollaborationConfig,
+		collaborating = false,
+	): boolean {
+		if (!slidesSync.applyRemoteSlides(ydoc, config, collaborating)) {
 			return false;
 		}
 		if (join.adopted()) {
@@ -123,11 +127,22 @@ export function createCollaborationController(
 		onWriteBackStatus: () => stateTracker.patch({ writeBack: writeBack.getState() }),
 	});
 
-	const slidesSync: SlidesSync = createSlidesSync(store, (config) => {
-		if (!config.externalSession || syncGate.isOpen()) {
-			writeBack.schedule(config);
-		}
-	});
+	const slidesSync: SlidesSync = createSlidesSync(
+		store,
+		(config) => {
+			if (!config.externalSession || syncGate.isOpen()) {
+				writeBack.schedule(config);
+			}
+		},
+		// Publish the kept edits once the room change that brought them up is fully handled; a shut
+		// gate or a Design preview publishes them when it opens or ends.
+		() =>
+			queueMicrotask(() => {
+				if (syncGate.isOpen() && !store.get().deckStyleHeld) {
+					flushLocal();
+				}
+			}),
+	);
 
 	function flushLocal(): void {
 		if (!lastConfig?.externalSession && !join.mayWrite()) {
@@ -187,7 +202,7 @@ export function createCollaborationController(
 				if (transaction?.origin === LOCAL_SYNC_ORIGIN || slidesSync.isApplyingRemote()) {
 					return;
 				}
-				adoptRoomSlides(currentYDoc, config);
+				adoptRoomSlides(currentYDoc, config, !loadApplying && config.role !== 'viewer');
 			});
 		}
 
@@ -197,9 +212,8 @@ export function createCollaborationController(
 		// notifyContentLoaded decides whether that deck may be published).
 		unsubscribeStore = store.subscribe((state, previous) => {
 			if (
-				state.slides !== previous.slides &&
+				(state.slides !== previous.slides || previous.deckStyleHeld) &&
 				!state.deckStyleHeld &&
-				!previous.deckStyleHeld &&
 				!loadApplying &&
 				syncGate.isOpen()
 			) {
@@ -220,7 +234,8 @@ export function createCollaborationController(
 				flushLocal,
 				resetBaseline: slidesSync.reset,
 				cancelWriteBack: writeBack.cancel,
-				adoptSlides: (slides) => slidesSync.adoptSlides(slides, config),
+				adoptSlides: (slides, collaborating) =>
+					slidesSync.adoptSlides(slides, config, collaborating && !loadApplying),
 				onRoomReplacedDeck: bumpDeckLoad,
 			});
 		} else {

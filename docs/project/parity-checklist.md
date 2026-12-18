@@ -3868,6 +3868,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Editing and slide show
 
+- [ ] **P2** A shared presentation loses an edit made to the very slide or element that someone
+      else moves at the same moment (Yjs has no move, so it is deleted and inserted again), and of
+      comments added to one slide at the same moment only the last writer's stay. Both need an
+      addition to the room format that released clients can ignore. Presentation properties > Theme
+      computes its slides before its theme part is written, so a collaborator's change arriving in
+      that moment is taken back (`docs/shared/collab.md`).
 - [x] **P2** Small caps (`a:rPr/@cap="small"`) draw each lowercase letter as its capital at a
       plain 0.8 of the run's size and everything else (spaces, digits, punctuation, capitals) at
       full size, with the authored character spacing scaled the same way and no reduction in a

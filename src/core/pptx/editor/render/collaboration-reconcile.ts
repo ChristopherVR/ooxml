@@ -14,7 +14,9 @@
  *    collaboration-text-merge.ts) when its canonical decoded form differs;
  *    wholesale replacement is only a fallback
  *  - removed items are deleted, new ones inserted at their position; moves
- *    are delete+reinsert (Yjs has no move primitive)
+ *    are delete+reinsert (Yjs has no move primitive), of as few items as
+ *    possible, because an edit made at the same time to an item that is
+ *    reinserted is lost
  *
  * All mutations run in a single transaction tagged with LOCAL_SYNC_ORIGIN (or
  * a caller-supplied origin) so observers can ignore their own writes.
@@ -46,6 +48,9 @@ import {
 import { hasCollaborationTextLease } from './collaboration-text-lease';
 import { isYTextEditable, mergeDeltaIntoYText } from './collaboration-text-merge';
 import { at } from '../../../geometry/indexed';
+import { longestIncreasing } from '../../../geometry/longest-increasing';
+
+export { adoptRoomSlides, rebaseSlides } from './collaboration-rebase';
 
 /** Transaction origin used for local reconcile writes. */
 export const LOCAL_SYNC_ORIGIN = 'pptx-viewer:local-sync';
@@ -192,6 +197,25 @@ function laterDuplicateIndices(arr: YArrayLike): number[] {
 	return duplicates;
 }
 
+/** Indices of the maps that must be rebuilt to reach the order of `items`: the fewest possible. */
+function movedIndices<T>(
+	arr: YArrayLike,
+	items: readonly T[],
+	adapter: ReconcileAdapter<T>,
+	skip: ReadonlySet<number>,
+): number[] {
+	const indexOf = new Map<string, number>();
+	for (let i = 0; i < arr.length; i++) {
+		const id = skip.has(i) ? undefined : mapIdAt(arr, i);
+		if (id !== undefined) {
+			indexOf.set(id, i);
+		}
+	}
+	const current = items.map((item) => indexOf.get(adapter.idOf(item) ?? '') ?? -1);
+	const stays = longestIncreasing(current);
+	return current.filter((index, position) => index >= 0 && !stays.has(position));
+}
+
 /**
  * Reconcile a Y.Array of Y.Maps against a desired item list, matching by id.
  * Items without a string id fall back to positional matching. An id repeated
@@ -215,8 +239,12 @@ function reconcileYArrayById<T>(
 		return true;
 	});
 
-	// Pass 1: delete maps whose id is gone or repeated (the first copy stays).
+	// Pass 1: delete maps whose id is gone or repeated (the first copy stays), and
+	// those of moved items, which pass 2 writes again at their new position.
 	const stale = new Set(laterDuplicateIndices(arr));
+	for (const index of movedIndices(arr, items, adapter, stale)) {
+		stale.add(index);
+	}
 	for (let i = arr.length - 1; i >= 0; i--) {
 		const id = mapIdAt(arr, i);
 		if (id !== undefined && (stale.has(i) || !desiredIds.has(id))) {

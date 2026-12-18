@@ -33,6 +33,8 @@ export interface CollaborationDocumentSyncInput {
 	onReadOnlyChange?: (readOnly: boolean) => void;
 	/** The room's slides replaced the open deck: see `UseYjsDocumentSyncInput.onRoomReplacedDeck`. */
 	onRoomReplacedDeck?: () => void;
+	/** See `UseYjsDocumentSyncInput.isPaused`. */
+	isPaused?: () => boolean;
 	/** See `UseYjsDocumentSyncInput.mediaDataUrls`. */
 	mediaDataUrls?: ReadonlyMap<string, string>;
 }

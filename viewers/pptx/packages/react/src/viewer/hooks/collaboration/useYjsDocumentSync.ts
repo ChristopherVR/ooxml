@@ -6,6 +6,7 @@ import type {
 	YTransactionLike,
 } from 'ooxml-ui/pptx';
 import {
+	adoptRoomSlides,
 	configureCollaborationMedia,
 	createRoomJoinTracker,
 	reconcileSlidesInYDoc,
@@ -19,6 +20,7 @@ import type { PptxElement, PptxHandlerSaveOptions, PptxSlide } from 'pptx-viewer
 import { useEffect, useRef, useState } from 'react';
 import type { Doc as YDoc } from 'yjs';
 
+import { showRoomSlides } from './show-room-slides';
 import { useCollaborationWriteBack } from './useCollaborationWriteBack';
 import { useExternalDocumentSync } from './useExternalDocumentSync';
 
@@ -44,6 +46,8 @@ export interface UseYjsDocumentSyncInput {
 	loadOrigin?: CollabLoadOrigin;
 	/** External readiness owns this channel together with full-deck writes. */
 	livePatcher?: CollaborationLivePatcher;
+	/** A Design gallery preview shows: the slides are not the deck's, so they are not published. */
+	isPaused?: () => boolean;
 	onReadOnlyChange?: (readOnly: boolean) => void;
 	/** Receives the owner's write-back status (undefined when the session ends). */
 	onWriteBackStatus?: (state: CollaborationWriteBackState | undefined) => void;
@@ -102,7 +106,7 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 		if (external || !doc || !isConnected) {
 			return;
 		}
-		const adopt = (): void => {
+		const adopt = (collaborating = false): void => {
 			const remote = readSlidesFromYDoc(doc);
 			if (!remote.length) {
 				return;
@@ -111,10 +115,19 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 			if (serialized === lastSynced.current) {
 				return;
 			}
+			const shared = lastSynced.current;
 			lastSynced.current = serialized;
 			superseded.current = latestSlides.current;
 			revision.current++;
-			setSlides(remote);
+			// A deck that was loaded but not handled yet is not an edit of the room's slides.
+			const { config: current, loadVersion: loaded = 0 } = latestInput.current;
+			if (current?.role === 'viewer' || loaded !== lastLoad.current) {
+				setSlides(remote);
+			} else if (collaborating) {
+				showRoomSlides(setSlides, shared, remote);
+			} else {
+				setSlides((shown) => adoptRoomSlides(shared, shown, remote));
+			}
 			if (join.adopted()) {
 				replacedDeck();
 			}
@@ -123,7 +136,7 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 			if (transaction?.origin === LOCAL_SYNC_ORIGIN) {
 				return;
 			}
-			adopt();
+			adopt(true);
 			scheduleWriteBack();
 		});
 		adopt();
@@ -165,7 +178,8 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 			config?.role === 'viewer' ||
 			!slides.length ||
 			slides === superseded.current ||
-			!join.mayWrite()
+			!join.mayWrite() ||
+			latestInput.current.isPaused?.()
 		) {
 			return;
 		}

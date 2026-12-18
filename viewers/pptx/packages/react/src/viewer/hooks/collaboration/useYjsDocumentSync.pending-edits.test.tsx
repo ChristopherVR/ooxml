@@ -1,0 +1,131 @@
+// @vitest-environment happy-dom
+/** Edits that had not reached the room, or a screen that had not shown it, when it changed. */
+import type { CollaborationConfig, YDocLike, YjsFactories } from 'ooxml-ui/pptx';
+import { readSlidesFromYDoc, reconcileSlidesInYDoc } from 'ooxml-ui/pptx';
+import type { PptxSlide } from 'pptx-viewer-core';
+import React, { act, useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
+
+import { useYjsDocumentSync } from './useYjsDocumentSync';
+
+const slide = (id: string, notes?: string): PptxSlide =>
+	({ id, rId: id, slideNumber: 1, elements: [], ...(notes ? { notes } : {}) }) as PptxSlide;
+const factories: YjsFactories = {
+	createMap: () => new Y.Map(),
+	createArray: () => new Y.Array(),
+	createText: () => new Y.Text(),
+};
+
+let root: Root;
+let doc: Y.Doc;
+let slides: PptxSlide[];
+let setSlides: React.Dispatch<React.SetStateAction<PptxSlide[]>>;
+let paused = false;
+
+const room = (): PptxSlide[] => readSlidesFromYDoc(doc as unknown as YDocLike);
+const peerWrites = (...next: PptxSlide[]): void =>
+	reconcileSlidesInYDoc(next, doc as unknown as YDocLike, factories, 'peer');
+
+function Probe({ connected, hosted }: { connected: boolean; hosted: boolean }): null {
+	[slides, setSlides] = useState([slide('s1'), slide('s2'), slide('s3')]);
+	const config = useMemo(
+		() =>
+			hosted
+				? ({
+						externalSession: {
+							doc,
+							getSnapshot: () => ({ status: 'connected', synced: true }),
+							subscribe: () => () => {},
+						},
+					} as unknown as CollaborationConfig)
+				: undefined,
+		[hosted],
+	);
+	useYjsDocumentSync({
+		doc,
+		slides,
+		setSlides,
+		isConnected: connected,
+		isSynced: connected,
+		config,
+		templateElementsBySlideId: {},
+		isPaused: () => paused,
+	});
+	return null;
+}
+
+async function render(connected = true, hosted = false): Promise<void> {
+	await act(async () => {
+		root.render(<Probe connected={connected} hosted={hosted} />);
+	});
+	await act(async () => {
+		await new Promise((resolve) => {
+			setTimeout(resolve, 20);
+		});
+	});
+}
+
+beforeEach(() => {
+	globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+	root = createRoot(document.createElement('div'));
+	doc = new Y.Doc();
+	paused = false;
+});
+afterEach(() => {
+	act(() => root.unmount());
+	doc.destroy();
+	globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
+describe.each([
+	['the built-in sync', false],
+	['a host session', true],
+])('a collaborator changes the room through %s', (_name, hosted) => {
+	it('keeps an edit that is not rendered or published yet', async () => {
+		await render(true, hosted);
+		await act(async () => {
+			setSlides((current) => [slide('s1', 'mine'), ...current.slice(1)]);
+			peerWrites(slide('s1'), slide('s2', 'theirs'));
+		});
+		await render(true, hosted);
+		const expected = [slide('s1', 'mine'), slide('s2', 'theirs')];
+		expect(slides).toStrictEqual(expected);
+		expect(room()).toStrictEqual(expected);
+	});
+
+	it('has shown the change before the next click can compute an edit from the slides', async () => {
+		await render(true, hosted);
+		await act(async () => {
+			peerWrites(slide('s1'), slide('s2', 'theirs'));
+			// What a click handler does that takes the slides of the last render.
+			setSlides([slide('s1', 'mine'), ...slides.slice(1)]);
+		});
+		await render(true, hosted);
+		const expected = [slide('s1', 'mine'), slide('s2', 'theirs')];
+		expect(slides).toStrictEqual(expected);
+		expect(room()).toStrictEqual(expected);
+	});
+
+	it('never sends a Design gallery preview', async () => {
+		await render(true, hosted);
+		const deck = slides;
+		paused = true;
+		await act(async () => setSlides(deck.map((item) => ({ ...item, notes: 'preview' }))));
+		await render(true, hosted);
+		expect(room()).toStrictEqual([slide('s1'), slide('s2'), slide('s3')]);
+	});
+});
+
+it('keeps an edit made while disconnected when the room changed meanwhile', async () => {
+	await render();
+	await render(false);
+	await act(async () => setSlides([slide('s1', 'mine'), slide('s2'), slide('s3')]));
+	peerWrites(slide('s1'), slide('s2', 'theirs'));
+	await render();
+	const expected = [slide('s1', 'mine'), slide('s2', 'theirs')];
+	expect(slides).toStrictEqual(expected);
+	expect(room()).toStrictEqual(expected);
+});

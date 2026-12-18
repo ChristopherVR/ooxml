@@ -1322,6 +1322,10 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		useEffect(() => () => slidePackageClipboardRef.current?.dispose(), []);
 		// Design galleries: hover preview over the live slides (no undo step, not dirty) and the
 		// effect/background commits. The slide a "selected slides" pick lands on is the active one.
+		const isDeckStyleHeld = useCallback(
+			() => state.deckStyleHeldRef.current !== undefined,
+			[state.deckStyleHeldRef],
+		);
 		const galleryDeckStyle = useDeckStyleHost({
 			slides,
 			templateElementsBySlideId,
@@ -2135,6 +2139,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 															livePatcher={state.livePatcher}
 															onReadOnlyChange={setCollaborationReadOnly}
 															onRoomReplacedDeck={countDeckReplacement}
+															isPaused={isDeckStyleHeld}
 															mediaDataUrls={state.mediaDataUrls}
 															deckSaveState={{
 																firstSlideNumber: state.firstSlideNumber,
@@ -2260,6 +2265,7 @@ function CollaborationDocumentSync({
 	deckSaveState,
 	onReadOnlyChange,
 	onRoomReplacedDeck,
+	isPaused,
 	history,
 	mediaDataUrls,
 }: {
@@ -2274,6 +2280,8 @@ function CollaborationDocumentSync({
 	livePatcher: CollaborationLivePatcher;
 	onReadOnlyChange: (readOnly: boolean) => void;
 	onRoomReplacedDeck: () => void;
+	/** A Design gallery preview shows, which is never sent to collaborators. */
+	isPaused: () => boolean;
 	/**
 	 * Session-level save-option state (view properties, table styles, tags,
 	 * deck properties, ...), snapshotted fresh every render. Read through a
@@ -2296,6 +2304,7 @@ function CollaborationDocumentSync({
 		deckSaveState,
 		onReadOnlyChange,
 		onRoomReplacedDeck,
+		isPaused,
 		mediaDataUrls,
 	});
 	return null;

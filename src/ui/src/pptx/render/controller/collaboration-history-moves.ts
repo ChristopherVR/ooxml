@@ -1,0 +1,189 @@
+/**
+ * collaboration-history-moves.ts: what a room's undo and redo keep when they reverse a move.
+ *
+ * Yjs has no move, so moving a slide or a shape writes a new copy of it and deletes the old one.
+ * Undoing that brings the old copy back, without anything collaborators changed on the new one
+ * since: their edits were reverted, a slide they had deleted came back, and one they had moved
+ * again was there twice. This records what each moved slide looked like right after the move and,
+ * after the undo, puts back what others did to it since (outside every undo history).
+ */
+import type { PptxSlide } from 'ooxml-core/pptx';
+import type { Doc, UndoManager } from 'yjs';
+
+import { getAssetsMap } from '../collaboration-assets';
+import { rebaseSlides, reconcileSlideYMap } from '../collaboration-reconcile';
+import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from '../collaboration-sync';
+import { readSlideFromYMap, YDOC_SLIDES_KEY } from '../collaboration-sync';
+
+/** Origin of the repairs: no editor's own edit, so no undo history records them. */
+export const MOVE_REPAIR_ORIGIN = 'pptx-viewer:move-repair';
+
+type StackItem = UndoManager['undoStack'][number];
+/** The moved slides of one undo step, as they were right after it. */
+type MovedSlides = Map<string, PptxSlide>;
+
+const idOf = (map: unknown): string | undefined => {
+	const id = (map as YMapLike | undefined)?.get?.('id');
+	return typeof id === 'string' ? id : undefined;
+};
+
+const entriesOf = (list: unknown): YMapLike[] =>
+	((list as YArrayLike | undefined)?.toArray?.() ?? []) as YMapLike[];
+
+/** The map of every slide and shape by id; the first copy counts, as for every reader. */
+function indexMaps(slides: YArrayLike): Map<string, Map<string, YMapLike>> {
+	const index = new Map<string, Map<string, YMapLike>>();
+	for (const slide of entriesOf(slides)) {
+		const slideId = idOf(slide);
+		if (slideId === undefined || index.has(slideId)) {
+			continue;
+		}
+		const maps = new Map([['', slide]]);
+		for (const element of entriesOf(slide.get('elements'))) {
+			const id = idOf(element);
+			if (id && !maps.has(id)) {
+				maps.set(id, element);
+			}
+		}
+		index.set(slideId, maps);
+	}
+	return index;
+}
+
+/** Delete the copies the undo brought back of items that others moved again: theirs stays. */
+function dropRestoredCopies(list: YArrayLike, current: (id: string) => YMapLike | undefined): void {
+	const entries = entriesOf(list);
+	const present = new Set(entries);
+	for (let i = entries.length - 1; i >= 0; i--) {
+		const id = idOf(entries[i]);
+		const kept = id === undefined ? undefined : current(id);
+		if (kept && kept !== entries[i] && present.has(kept)) {
+			list.delete(i, 1);
+		}
+	}
+}
+
+export interface MoveRepair {
+	/** Run one undo or redo step, keeping what others changed on the slides it moves back. */
+	step(run: () => void): void;
+	destroy(): void;
+}
+
+export function createMoveRepair(
+	doc: Doc,
+	manager: UndoManager,
+	factories: YjsFactories,
+): MoveRepair {
+	const ydoc = doc as unknown as YDocLike;
+	const slides = ydoc.getArray(YDOC_SLIDES_KEY);
+	const key = Symbol('moved-slides');
+	const assets = getAssetsMap(ydoc);
+	let known = indexMaps(slides);
+
+	const movedIn = (item: StackItem): MovedSlides | undefined =>
+		item.meta.get(key) as MovedSlides | undefined;
+
+	/** Remember the slides this step moved (or moved a shape on), as they are now. */
+	const record = ({ stackItem }: { stackItem: StackItem }): void => {
+		const moved: MovedSlides = movedIn(stackItem) ?? new Map();
+		const now = indexMaps(slides);
+		for (const [slideId, maps] of now) {
+			const before = known.get(slideId);
+			const rebuilt = [...maps].some(([id, map]) => (before?.get(id) ?? map) !== map);
+			if (rebuilt || moved.has(slideId)) {
+				moved.set(slideId, readSlideFromYMap(maps.get('')!, assets));
+			}
+		}
+		known = now;
+		if (moved.size > 0) {
+			stackItem.meta.set(key, moved);
+		}
+	};
+	const refresh = (transaction: { changed: Map<unknown, unknown> }): void => {
+		if ([...transaction.changed.keys()].some((type) => 'toArray' in (type as object))) {
+			known = indexMaps(slides);
+		}
+	};
+	manager.on('stack-item-added', record);
+	manager.on('stack-item-updated', record);
+	// Registered after the manager, so `record` still sees the maps from before the transaction.
+	doc.on('afterTransaction', refresh);
+
+	const repair = (
+		moved: MovedSlides,
+		before: Map<string, PptxSlide>,
+		maps: Map<string, Map<string, YMapLike>>,
+	): void => {
+		dropRestoredCopies(slides, (id) => (moved.has(id) ? maps.get(id)?.get('') : undefined));
+		const entries = entriesOf(slides);
+		for (let i = entries.length - 1; i >= 0; i--) {
+			const map = entries[i];
+			const id = idOf(map);
+			const base = id === undefined ? undefined : moved.get(id);
+			if (id === undefined || !base) {
+				continue;
+			}
+			const room = before.get(id);
+			if (!room) {
+				slides.delete(i, 1);
+				continue;
+			}
+			dropRestoredCopies(map.get('elements') as YArrayLike, (shape) => maps.get(id)?.get(shape));
+			if (JSON.stringify(room) === JSON.stringify(base)) {
+				continue;
+			}
+			const [kept] = rebaseSlides([base], [readSlideFromYMap(map, assets)], [room]);
+			if (kept) {
+				reconcileSlideYMap(map, kept, factories, assets);
+			}
+		}
+	};
+
+	return {
+		step(run) {
+			const items = [...manager.undoStack, ...manager.redoStack];
+			const ids = new Set(items.flatMap((item) => [...(movedIn(item)?.keys() ?? [])]));
+			if (ids.size === 0) {
+				run();
+				return;
+			}
+			const maps = indexMaps(slides);
+			const before = new Map<string, PptxSlide>();
+			for (const id of ids) {
+				const map = maps.get(id)?.get('');
+				if (map) {
+					before.set(id, readSlideFromYMap(map, assets));
+				}
+			}
+			let popped: MovedSlides | undefined;
+			const onPopped = ({ stackItem }: { stackItem: StackItem }): void => {
+				popped = movedIn(stackItem);
+			};
+			manager.on('stack-item-popped', onPopped);
+			try {
+				run();
+			} finally {
+				manager.off('stack-item-popped', onPopped);
+			}
+			const moved = popped;
+			if (!moved) {
+				return;
+			}
+			doc.transact(() => repair(moved, before, maps), MOVE_REPAIR_ORIGIN);
+			// The opposite step starts from the repaired slides.
+			for (const item of [manager.undoStack.at(-1), manager.redoStack.at(-1)]) {
+				for (const id of (item && movedIn(item)?.keys()) ?? []) {
+					const map = moved.has(id) ? known.get(id)?.get('') : undefined;
+					if (item && map) {
+						movedIn(item)?.set(id, readSlideFromYMap(map, assets));
+					}
+				}
+			}
+		},
+		destroy() {
+			manager.off('stack-item-added', record);
+			manager.off('stack-item-updated', record);
+			doc.off('afterTransaction', refresh);
+		},
+	};
+}

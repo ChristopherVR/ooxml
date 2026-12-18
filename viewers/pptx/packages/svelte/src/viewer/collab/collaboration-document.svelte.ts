@@ -9,6 +9,7 @@ import type {
 	YjsFactories,
 } from 'ooxml-ui/pptx';
 import {
+	adoptRoomSlides,
 	configureCollaborationMedia,
 	createCollaborationLivePatcher,
 	createRoomJoinTracker,
@@ -92,8 +93,8 @@ export class CollaborationDocument {
 				role: config.role,
 				sessionIntent: config.sessionIntent,
 				onStatus: this.#setStatus,
-				adoptSlides: (slides) => {
-					this.#adopt(slides);
+				adoptSlides: (slides, collaborating) => {
+					this.#adopt(slides, collaborating);
 					this.#writeBack.schedule(config);
 				},
 				onRoomReplacedDeck: () => {
@@ -123,6 +124,8 @@ export class CollaborationDocument {
 	#remoteDeps() {
 		return {
 			isApplyingRemote: () => this.#applyingRemote,
+			getSlides: () => this.#deps.getSlides(),
+			getLastSynced: () => this.#lastSynced,
 			setApplyingRemote: (value: boolean) => {
 				this.#applyingRemote = value;
 			},
@@ -133,11 +136,14 @@ export class CollaborationDocument {
 			scheduleWriteBack: (config: CollaborationConfig) => this.#writeBack.schedule(config),
 		};
 	}
-	#adopt(slides: PptxSlide[]): void {
+	#adopt(slides: PptxSlide[], collaborating = false): void {
+		const shown = collaborating
+			? adoptRoomSlides(this.#lastSynced, this.#deps.getSlides(), slides)
+			: slides;
 		this.#lastSynced = JSON.stringify(slides);
 		this.#applyingRemote = true;
 		try {
-			this.#applyRoomSlides(slides);
+			this.#applyRoomSlides(shown);
 		} finally {
 			this.#applyingRemote = false;
 		}

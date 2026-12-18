@@ -219,6 +219,7 @@ export class CollaborationService {
 		const deps = {
 			slideSync: this.slideSync,
 			livePatcher: this.livePatcher,
+			getSlides: options.getSlides,
 			onRemoteSlides: this.onRemoteSlides,
 			onRoomReplacedDeck: this.onRoomReplacedDeck,
 			refreshPresence: this.refreshPresence,

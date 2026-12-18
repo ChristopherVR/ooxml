@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	commitGalleryResult,
 	commitsThroughDeckStyle,
+	createDeckStyleHost,
 	createGalleryPreviewController,
 	previewGalleryResult,
 } from './deck-style';
@@ -305,5 +306,52 @@ describe('createGalleryPreviewController', () => {
 		controller.preview({ ...original, theme: { name: 'Again' } });
 		controller.preview(undefined);
 		expect(live()).toBe(original);
+	});
+});
+
+describe('a collaborator editing while a Design gallery preview shows', () => {
+	const withNotes = (slides: PptxSlide[], notes: string): PptxSlide[] =>
+		slides.map((item) => ({ ...item, notes }));
+
+	function deckHost() {
+		let live = state();
+		const host = createDeckStyleHost(() => ({
+			read: () => live,
+			show: (next) => {
+				live = next;
+			},
+			apply: (next) => {
+				live = next;
+			},
+			handler: fakeHandler,
+			selectedSlideIds: () => [],
+		}));
+		const peerWrites = (notes: string): void => {
+			live = { ...live, slides: withNotes(live.slides, notes) };
+		};
+		return { host, peerWrites, live: () => live };
+	}
+
+	it('keeps their change when the preview ends, and takes the preview back', () => {
+		const { host, peerWrites, live } = deckHost();
+		host.preview({ kind: 'themeColorScheme', colorScheme: NEW } as never);
+		expect(fillOf(live())).toBe('#AA0000');
+		peerWrites('theirs');
+		host.preview({ kind: 'themeColorScheme', colorScheme: NEW } as never);
+		peerWrites('theirs again');
+		host.endPreview();
+		expect(fillOf(live())).toBe('#FF0000');
+		expect(live().slides[0]).toMatchObject({ notes: 'theirs again' });
+	});
+
+	it('keeps a change that arrives before and during the commit', async () => {
+		const { host, peerWrites, live } = deckHost();
+		host.preview({ kind: 'themeColorScheme', colorScheme: NEW } as never);
+		peerWrites('theirs');
+		const done = host.commit({ kind: 'themeColorScheme', colorScheme: NEW } as never);
+		peerWrites('theirs again');
+		expect(await done).toBe(true);
+		expect(fillOf(live())).toBe('#AA0000');
+		expect(live().slides[0]).toMatchObject({ notes: 'theirs again' });
 	});
 });

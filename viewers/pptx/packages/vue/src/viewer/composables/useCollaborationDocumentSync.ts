@@ -8,6 +8,7 @@ import type {
 } from 'ooxml-ui/pptx';
 import type { SyncGate } from 'ooxml-ui/pptx';
 import {
+	adoptRoomSlides,
 	configureCollaborationMedia,
 	createCollaborationLivePatcher,
 	createRoomJoinTracker,
@@ -91,17 +92,21 @@ export function useCollaborationDocumentSync(
 		reconcileSlidesInYDoc(options.slides.value, doc, factories);
 		writeBack.schedule(config);
 	}
-	function adopt(slides: PptxSlide[]): void {
+	function adopt(slides: PptxSlide[], collaborating = false): void {
+		// Edits not published yet stay; the slides watch then publishes them.
+		const shown = collaborating
+			? adoptRoomSlides(lastSynced, options.slides.value, slides)
+			: slides;
 		lastSynced = JSON.stringify(slides);
 		applyingRemote = true;
 		try {
-			options.onRemoteSlides(slides);
+			options.onRemoteSlides(shown);
 		} finally {
 			applyingRemote = false;
 		}
 	}
-	function adoptRoom(slides: PptxSlide[]): void {
-		adopt(slides);
+	function adoptRoom(slides: PptxSlide[], collaborating = false): void {
+		adopt(slides, collaborating);
 		if (join.adopted()) {
 			options.onRoomReplacedDeck?.();
 		}
@@ -131,8 +136,8 @@ export function useCollaborationDocumentSync(
 				onStatus: (value) => {
 					status.value = value;
 				},
-				adoptSlides: (slides) => {
-					adopt(slides);
+				adoptSlides: (slides, collaborating) => {
+					adopt(slides, collaborating);
 					writeBack.schedule(activeConfig);
 				},
 				onRoomReplacedDeck: options.onRoomReplacedDeck,
@@ -159,7 +164,7 @@ export function useCollaborationDocumentSync(
 			if (!remote.length) {
 				return;
 			}
-			adoptRoom(remote);
+			adoptRoom(remote, activeConfig.role !== 'viewer');
 			writeBack.schedule(activeConfig);
 		});
 		// A provider may have synchronized before its observer was attached.
@@ -176,7 +181,7 @@ export function useCollaborationDocumentSync(
 				getYDoc: () => doc,
 				isConnected: () => !config?.externalSession && status.value === 'connected',
 				getLoadOrigin: options.getLoadOrigin,
-				adoptDocSlides: adoptRoom,
+				adoptDocSlides: (slides) => adoptRoom(slides),
 				onLoaded: (origin) => join.loaded(origin),
 			})
 		: null;

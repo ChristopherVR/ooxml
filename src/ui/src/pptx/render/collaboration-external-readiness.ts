@@ -18,8 +18,12 @@ export interface ExternalCollaborationReadinessOptions {
 	role?: CollaborationRole;
 	sessionIntent?: CollaborationSessionIntent;
 	onStatus: (status: ConnectionStatus) => void;
-	/** Apply the authoritative slides and update the binding's echo baseline. */
-	adoptSlides: (slides: PptxSlide[]) => void;
+	/**
+	 * Show the room's slides and make them the binding's echo baseline. `collaborating` is true
+	 * for a change that arrived while this editor could write: edits it has not published yet
+	 * stay (`adoptRoomSlides`). Otherwise the room's slides replace what is shown.
+	 */
+	adoptSlides: (slides: PptxSlide[], collaborating: boolean) => void;
 	/**
 	 * The adopted room slides replaced the deck the user had open (a join, or a room that
 	 * replaced a bootstrap load): the binding reports it as a presentation load.
@@ -99,11 +103,11 @@ export function observeExternalCollaborationReadiness(
 		options.onSuspend?.();
 		notifyReadOnly();
 	};
-	const adopt = (slides: PptxSlide[]): void => {
+	const adopt = (slides: PptxSlide[], collaborating = false): void => {
 		const serialized = JSON.stringify(slides);
 		if (serialized !== lastAdopted) {
 			lastAdopted = serialized;
-			options.adoptSlides(slides);
+			options.adoptSlides(slides, collaborating);
 		}
 	};
 	const refresh = (): void => {
@@ -167,7 +171,7 @@ export function observeExternalCollaborationReadiness(
 		if (!options.gate.isOpen()) {
 			refresh();
 		} else if (slides.length > 0 || established) {
-			adopt(slides);
+			adopt(slides, !joined && options.role !== 'viewer');
 		}
 		if (joined) {
 			options.onRoomReplacedDeck?.();

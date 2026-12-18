@@ -131,6 +131,17 @@ function mount(
 }
 
 describe('useCollaboration external sessions', () => {
+	it('keeps an edit not published yet when a collaborator changes the room', async () => {
+		const h = host([slide('a'), slide('b')]);
+		const m = mount(h);
+		await m.collab.start(m.config);
+		m.slides.value = [slide('a', 5), slide('b')];
+		reconcileSlidesInYDoc([slide('a'), slide('b', 9)], h.doc, factories, 'peer');
+		await nextTick();
+		expect(m.slides.value).toStrictEqual([slide('a', 5), slide('b', 9)]);
+		expect(h.read()).toStrictEqual([slide('a', 5), slide('b', 9)]);
+	});
+
 	it('cancels late retained serialization when the external session is replaced', async () => {
 		vi.useFakeTimers();
 		let resolve: (bytes: Uint8Array) => void = () => {};

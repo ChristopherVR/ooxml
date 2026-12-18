@@ -1,5 +1,5 @@
 import type { CollaborationConfig, YDocLike, YjsFactories } from 'ooxml-ui/pptx';
-import { reconcileSlidesInYDoc, readSlidesFromYDoc } from 'ooxml-ui/pptx';
+import { adoptRoomSlides, reconcileSlidesInYDoc, readSlidesFromYDoc } from 'ooxml-ui/pptx';
 /**
  * collaboration-slides-sync.ts: local<->remote slide synchronization for the
  * vanilla viewer's collaboration session.
@@ -32,15 +32,18 @@ export interface SlidesSync {
 	 * doc). Applies unconditionally when the doc has slides: the JSON dedupe is
 	 * only ever written here, never consulted, so callers can also use this to
 	 * re-adopt the doc after a local content load. Returns whether doc slides
-	 * were applied.
+	 * were applied. `collaborating`: see {@link SlidesSync.adoptSlides}.
 	 */
 	applyRemoteSlides(
 		ydoc: YDocLike | null,
 		config: CollaborationConfig,
-		allowEmpty?: boolean,
+		collaborating?: boolean,
 	): boolean;
-	/** Apply slides selected by shared readiness, including an authoritative empty deck. */
-	adoptSlides(slides: PptxSlide[], config: CollaborationConfig): void;
+	/**
+	 * Apply slides selected by shared readiness, including an authoritative empty deck. While
+	 * `collaborating`, edits not published yet stay in the store, and `onKeptEdits` runs.
+	 */
+	adoptSlides(slides: PptxSlide[], config: CollaborationConfig, collaborating?: boolean): void;
 	/** Whether a remote apply is currently in flight (observer re-entrancy guard). */
 	isApplyingRemote(): boolean;
 	/** Clear echo-dedupe/re-entrancy state (session teardown). */
@@ -50,6 +53,7 @@ export interface SlidesSync {
 export function createSlidesSync(
 	store: Store<ViewerState>,
 	scheduleWriteBack: (config: CollaborationConfig) => void,
+	onKeptEdits: () => void,
 ): SlidesSync {
 	let lastSynced = '';
 	let applyingRemote = false;
@@ -79,31 +83,39 @@ export function createSlidesSync(
 	function applyRemoteSlides(
 		ydoc: YDocLike | null,
 		config: CollaborationConfig,
-		allowEmpty = false,
+		collaborating = false,
 	): boolean {
 		if (!ydoc) {
 			return false;
 		}
 		const remote: PptxSlide[] = readSlidesFromYDoc(ydoc);
-		if (remote.length === 0 && !allowEmpty) {
+		if (remote.length === 0) {
 			return false;
 		}
-		adoptSlides(remote, config);
+		adoptSlides(remote, config, collaborating);
 		return true;
 	}
 
-	function adoptSlides(remote: PptxSlide[], config: CollaborationConfig): void {
+	function adoptSlides(
+		remote: PptxSlide[],
+		config: CollaborationConfig,
+		collaborating = false,
+	): void {
+		const shown = collaborating ? adoptRoomSlides(lastSynced, store.get().slides, remote) : remote;
 		lastSynced = JSON.stringify(remote);
 		applyingRemote = true;
 		try {
 			store.set({
-				slides: remote,
-				currentSlide: clampSlideIndex(store.get().currentSlide, remote.length),
+				slides: shown,
+				currentSlide: clampSlideIndex(store.get().currentSlide, shown.length),
 			});
 		} finally {
 			applyingRemote = false;
 		}
 		scheduleWriteBack(config);
+		if (shown !== remote) {
+			onKeptEdits();
+		}
 	}
 
 	function reset(): void {

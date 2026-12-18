@@ -20,6 +20,7 @@ import type {
 	YTransactionLike,
 } from 'ooxml-ui/pptx';
 import {
+	adoptRoomSlides,
 	createRoomJoinTracker,
 	createSyncGate,
 	LOCAL_SYNC_ORIGIN,
@@ -38,6 +39,8 @@ export interface SlideSyncBinding {
 	external?: boolean;
 	/** A `join` session waits for the room's slides before writing its own (`RoomJoinTracker`). */
 	sessionIntent?: CollaborationSessionIntent;
+	/** The slides the editor shows now, including an edit not broadcast yet. */
+	getSlides?: () => readonly PptxSlide[];
 	/** Apply remotely-authored slides to viewer state. */
 	onRemoteSlides: ((slides: PptxSlide[]) => void) | null;
 	/**
@@ -80,6 +83,8 @@ export class SlideSyncEngine {
 
 	#binding: SlideSyncBinding | null = null;
 	#lastSynced = '';
+	/** `#lastSynced` came from or went to the room, rather than only silencing an echo. */
+	#shared = false;
 	#applyingRemote = false;
 	#pending: readonly PptxSlide[] | null = null;
 	#current: readonly PptxSlide[] = [];
@@ -100,6 +105,7 @@ export class SlideSyncEngine {
 		this.#binding = null;
 		this.#pending = null;
 		this.#lastSynced = '';
+		this.#shared = false;
 		this.#applyingRemote = false;
 		this.#current = [];
 	}
@@ -128,13 +134,22 @@ export class SlideSyncEngine {
 		this.#pending = null;
 	}
 
-	/** Apply slides selected by the shared readiness policy, including an empty room. */
-	adoptSlides(slides: PptxSlide[]): void {
-		this.#pending = null;
+	/**
+	 * Apply slides selected by the shared readiness policy, including an empty room. While
+	 * `collaborating`, edits not published yet stay in the editor, whose next broadcast (or the
+	 * gate, once it opens) publishes them.
+	 */
+	adoptSlides(slides: PptxSlide[], collaborating = false): void {
+		const current = this.#binding?.getSlides?.() ?? this.#current;
+		const shown =
+			collaborating && this.#shared ? adoptRoomSlides(this.#lastSynced, current, slides) : slides;
 		this.seedBaseline(slides);
+		this.#shared = true;
+		this.#current = shown;
+		this.#pending = shown === slides ? null : shown;
 		this.#applyingRemote = true;
 		try {
-			this.#binding?.onRemoteSlides?.(slides);
+			this.#binding?.onRemoteSlides?.(shown);
 		} finally {
 			this.#applyingRemote = false;
 		}
@@ -172,6 +187,7 @@ export class SlideSyncEngine {
 			return;
 		}
 		this.#lastSynced = s;
+		this.#shared = true;
 		reconcileSlidesInYDoc([...slides], b.ydoc, b.factories, LOCAL_SYNC_ORIGIN);
 		this.#join.wrote();
 		b.scheduleWriteBack();
@@ -189,7 +205,7 @@ export class SlideSyncEngine {
 		}
 		// Suppress the echo: record what we just applied so the subsequent local
 		// broadcast (driven by the editor signal) is a no-op.
-		this.adoptSlides(remote);
+		this.adoptSlides(remote, !b.readOnly);
 	}
 
 	/**

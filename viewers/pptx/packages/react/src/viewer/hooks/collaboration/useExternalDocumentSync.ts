@@ -8,6 +8,7 @@ import {
 import type { PptxSlide } from 'pptx-viewer-core';
 import { useEffect, useRef } from 'react';
 
+import { showRoomSlides } from './show-room-slides';
 import type { UseYjsDocumentSyncInput } from './useYjsDocumentSync';
 
 /** React state/commit wiring over the shared host readiness policy. */
@@ -35,11 +36,17 @@ export function useExternalDocumentSync(
 		let superseded: PptxSlide[] | null = null;
 		const initialLoad = latest.current.loadVersion ?? 0;
 		const gate = createSyncGate(() => {});
-		const adopt = (slides: PptxSlide[]): void => {
+		const adopt = (slides: PptxSlide[], collaborating: boolean): void => {
+			const shared = lastSynced;
 			revision++;
 			lastSynced = JSON.stringify(slides);
 			superseded = latest.current.slides;
-			latest.current.setSlides(slides);
+			// A deck that was loaded but not handled yet is not an edit of the room's slides.
+			if (collaborating && (latest.current.loadVersion ?? 0) === lastLoad.current) {
+				showRoomSlides(latest.current.setSlides, shared, slides);
+			} else {
+				latest.current.setSlides(slides);
+			}
 			scheduleWriteBack();
 		};
 		void (async () => {
@@ -72,6 +79,7 @@ export function useExternalDocumentSync(
 						!controller.current?.canWrite() ||
 						token !== revision ||
 						slides === superseded ||
+						latest.current.isPaused?.() ||
 						loadVersion !== lastLoad.current ||
 						serialized === lastSynced
 					) {

@@ -194,6 +194,16 @@ Word's editor reaches its collaboration code (the `prosemirror-collab` client, t
 - PowerPoint's media map (`pptx:media`, below) holds at most 16 MiB per room (128 KiB over y-webrtc), so the first sync stays inside the transport's limit; it is not a transport for large video.
 - No Word layout, document or PowerPoint model parity is claimed: this area only moves bytes and presence.
 
+## Unpublished PowerPoint edits and a changing room
+
+A PowerPoint editor publishes by comparing its whole deck with the room, so a deck that is missing a collaborator's change would take that change back. Three rules in the shared layer prevent it:
+
+- **A change from the room is merged into the edits not published yet** (edits made while disconnected, or in the moment before they are written). Each binding keeps the slides it last shared with the room and shows `adoptRoomSlides(lastShared, local, room)` (`collaboration-rebase.ts`): the room's slides plus only what this person changed since. Slides and elements are matched by id, fields merge one by one, text merges by character, and something a collaborator deleted stays deleted. A Design gallery preview is never published, and ending or applying it keeps what collaborators changed meanwhile.
+- **Only what moved is rewritten.** Yjs has no move, so a moved slide or element is deleted and inserted again. The writer moves the fewest items that give the new order, so edits to the others are safe.
+- **Undo and redo of a move keep others' later edits** to the moved item, and do not bring back something they deleted (`collaboration-history-moves.ts`).
+
+Limits of the room format, which released clients share: an edit made to the very slide or element that someone moves at the same moment, before either has seen the other, is lost; comments added to one slide at the same moment are one value, so the last writer wins; undoing the insertion of an item also removes what others added inside it. When two people change the same field, one value wins.
+
 ## PowerPoint pictures and media in a room
 
 A loaded deck shows its pictures, fills and video from `blob:` URLs, which only the page that made them can resolve. The PowerPoint writers never put one in the room: each is written as a media token, `ooxml-media:<id>` (`collaboration-media-token.ts`), and after the write the participant whose page holds the URL puts its bytes in the `pptx:media` map as `{ t: <MIME type>, b: <bytes> }` under that id (`collaboration-media.ts`). An embedded audio or video element names only its part, so the binding passes the URLs it plays media from (`configureCollaborationMedia(doc, { localMediaUrl })`, called by every binding when it attaches to a room). Readers turn each token into a URL of their own page (a `blob:` URL for a raster picture, audio or video, a `data:` URL otherwise, so an SVG never runs in the application's origin), checked against the type of the field it lands in; a token whose bytes have not arrived stays in the slide as it is (it draws nothing, and writing the slide back keeps it in the room) until they do (`observeYDocSlides` also observes the media map), and a raw `blob:` URL a peer wrote is refused.

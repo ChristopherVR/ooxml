@@ -156,6 +156,7 @@ export class ViewerCollaborationSessionService {
 		const size = host.canvasSize();
 		return {
 			history: host.history,
+			getSlides: () => host.currentSlides(),
 			onRemoteSlides: (slides) => host.applyRemoteSlides(slides),
 			onRoomReplacedDeck: () => host.onRoomReplacedDeck(),
 			onNotice: (toast) => host.notify(toast),

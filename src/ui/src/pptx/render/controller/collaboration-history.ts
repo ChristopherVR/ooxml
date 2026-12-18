@@ -1,8 +1,11 @@
+import type * as Yjs from 'yjs';
 import type { Doc, UndoManager } from 'yjs';
 
 import { YDOC_ASSETS_KEY } from '../collaboration-assets';
 import { LOCAL_SYNC_ORIGIN } from '../collaboration-reconcile';
+import type { YjsFactories } from '../collaboration-sync';
 import { YDOC_SLIDES_KEY } from '../collaboration-sync';
+import { createMoveRepair } from './collaboration-history-moves';
 import type { PptxController } from './controller';
 import { createControllerStore } from './controller';
 
@@ -44,6 +47,16 @@ export interface CollaborationHistoryTarget {
 	attachCollaboration(history: CollaborationHistory | null): () => void;
 }
 
+function factoriesOf({ Map, Array, Text }: Partial<typeof Yjs>): YjsFactories | undefined {
+	return Map && Array && Text
+		? {
+				createMap: () => new Map(),
+				createArray: () => new Array(),
+				createText: () => new Text(),
+			}
+		: undefined;
+}
+
 /**
  * Give `target` a history over `doc` for as long as the returned release has not run. `loadYjs`
  * must resolve the same Yjs instance that built `doc`; a build without `UndoManager` leaves the
@@ -60,11 +73,12 @@ export function bindCollaborationHistory(
 	let detach: (() => void) | null = null;
 	let history: CollaborationHistory | null = null;
 	void loadYjs().then((Y) => {
-		const Manager = (Y as { UndoManager?: typeof UndoManager }).UndoManager;
+		const loaded = Y as Partial<typeof Yjs>;
+		const Manager = loaded.UndoManager;
 		if (released || !Manager) {
 			return;
 		}
-		history = createCollaborationHistory(doc as Doc, Manager, localOrigin);
+		history = createCollaborationHistory(doc as Doc, Manager, localOrigin, factoriesOf(loaded));
 		detach = target.attachCollaboration(history);
 	});
 	return () => {
@@ -79,12 +93,14 @@ export function bindCollaborationHistory(
 /**
  * The first populated room state is a baseline, not an undoable edit. The
  * origin must uniquely identify this editor's writes, including when several
- * editors share a host-owned Y.Doc.
+ * editors share a host-owned Y.Doc. With `factories`, undoing a move keeps what others
+ * changed on the moved slide since (`collaboration-history-moves.ts`).
  */
 export function createCollaborationHistory(
 	doc: Doc,
 	UndoManagerClass: typeof UndoManager,
 	localOrigin: unknown,
+	factories?: YjsFactories,
 ): CollaborationHistory {
 	const slides = doc.getArray(YDOC_SLIDES_KEY);
 	let established = slides.length > 0;
@@ -96,6 +112,8 @@ export function createCollaborationHistory(
 		if (slides.length > 0) established = true;
 	};
 	doc.on('afterTransaction', establish);
+	const moves = factories && createMoveRepair(doc, manager, factories);
+	const step = (run: () => void): void => (moves ? moves.step(run) : run());
 	const store = createControllerStore<CollaborationHistoryState>({
 		canUndo: false,
 		canRedo: false,
@@ -111,16 +129,13 @@ export function createCollaborationHistory(
 	return {
 		getSnapshot: store.getSnapshot,
 		subscribe: store.subscribe,
-		undo: () => {
-			manager.undo();
-		},
-		redo: () => {
-			manager.redo();
-		},
+		undo: () => step(() => manager.undo()),
+		redo: () => step(() => manager.redo()),
 		stopCapturing: () => manager.stopCapturing(),
 		clear: () => manager.clear(),
 		destroy: () => {
 			doc.off('afterTransaction', establish);
+			moves?.destroy();
 			manager.destroy();
 		},
 	};

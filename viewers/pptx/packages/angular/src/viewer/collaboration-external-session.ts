@@ -27,6 +27,7 @@ export function activateExternalSession(
 	deps.slideSync.bind({
 		ydoc: external.doc,
 		factories,
+		getSlides: deps.getSlides,
 		onRemoteSlides: deps.onRemoteSlides,
 		scheduleWriteBack: deps.scheduleWriteBack,
 		readOnly: config.role === 'viewer',
@@ -56,7 +57,7 @@ export function activateExternalSession(
 			sessionIntent: config.sessionIntent,
 			onStatus: deps.setStatus,
 			onReadOnlyChange: deps.setReadOnly,
-			adoptSlides: (slides) => deps.slideSync.adoptSlides(slides),
+			adoptSlides: (slides, collaborating) => deps.slideSync.adoptSlides(slides, collaborating),
 			onRoomReplacedDeck: () => deps.onRoomReplacedDeck?.(),
 			onReady: ({ seedEmptyRoom }) => deps.slideSync.publishCurrent(seedEmptyRoom),
 			onSuspend: () => {

@@ -1,5 +1,6 @@
 import type { CollabLoadOrigin, CollaborationConfig, YDocLike, YjsFactories } from 'ooxml-ui/pptx';
 import {
+	adoptRoomSlides,
 	LOCAL_SYNC_ORIGIN,
 	observeYDocSlides,
 	readSlidesFromYDoc,
@@ -16,6 +17,9 @@ import type { PptxSlide } from 'pptx-viewer-core';
 
 export interface ObserveRemoteDeps {
 	isApplyingRemote: () => boolean;
+	/** The slides the editor shows, and the JSON of those it last shared with the room. */
+	getSlides: () => PptxSlide[];
+	getLastSynced: () => string;
 	setApplyingRemote: (value: boolean) => void;
 	setLastSynced: (value: string) => void;
 	applyRemoteSlides: (slides: PptxSlide[]) => void;
@@ -73,10 +77,15 @@ export function observeRemoteSlides(
 		if (remote.length === 0 && !config.externalSession?.getSnapshot().synced) {
 			return;
 		}
+		// Edits not published yet stay; a viewer has none.
+		const shown =
+			config.role === 'viewer'
+				? remote
+				: adoptRoomSlides(deps.getLastSynced(), deps.getSlides(), remote);
 		deps.setApplyingRemote(true);
-		deps.applyRemoteSlides(remote);
+		deps.applyRemoteSlides(shown);
 		deps.setApplyingRemote(false);
-		// Dedupe the echo: the publish effect this apply schedules is a no-op.
+		// Dedupe the echo: the publish effect this apply schedules writes only those edits.
 		deps.setLastSynced(JSON.stringify(remote));
 		deps.scheduleWriteBack(config);
 	});

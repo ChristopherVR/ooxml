@@ -32,6 +32,8 @@ export interface ConnectOptions {
 	/** The editor history; Undo and Redo go through the room's own history while it is writable. */
 	history?: CollaborationHistoryTarget;
 	onRemoteSlides?: (slides: PptxSlide[]) => void;
+	/** The slides the editor shows now, so an edit not shared yet survives a room change. */
+	getSlides?: () => readonly PptxSlide[];
 	/** The room's slides replaced the open deck: report it as a presentation load. */
 	onRoomReplacedDeck?: () => void;
 	/** Show a notice in the viewer's stack: why sharing stopped, when an update was refused. */
@@ -71,6 +73,7 @@ export interface ActiveSession {
 export interface ActivateSessionDeps {
 	slideSync: SlideSyncEngine;
 	livePatcher: CollaborationLivePatcher;
+	getSlides?: () => readonly PptxSlide[];
 	onRemoteSlides: ((slides: PptxSlide[]) => void) | null;
 	onRoomReplacedDeck: (() => void) | null;
 	/** Recompute the presence signal from awareness (bound in the service). */
@@ -102,6 +105,7 @@ export function activateSession(
 		factories: live.factories,
 		readOnly: viewer,
 		...(config.sessionIntent ? { sessionIntent: config.sessionIntent } : {}),
+		getSlides: deps.getSlides,
 		onRemoteSlides: deps.onRemoteSlides,
 		onRoomReplacedDeck: deps.onRoomReplacedDeck,
 		scheduleWriteBack: deps.scheduleWriteBack,

@@ -14,7 +14,7 @@ interface ExternalSyncDeps {
 	factories: YjsFactories;
 	livePatcher: CollaborationLivePatcher;
 	gate: SyncGate;
-	adoptSlides(slides: PptxSlide[]): void;
+	adoptSlides(slides: PptxSlide[], collaborating: boolean): void;
 	/** The adopted room slides replaced the open deck (a join): a presentation load. */
 	onRoomReplacedDeck(): void;
 	flushLocal(): void;

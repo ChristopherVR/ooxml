@@ -1,6 +1,8 @@
 // Compatibility exports: document operations live in ooxml-core.
 export {
+	adoptRoomSlides,
 	LOCAL_SYNC_ORIGIN,
+	rebaseSlides,
 	reconcileElementTextBody,
 	reconcileElementYMap,
 	reconcileSlideYMap,

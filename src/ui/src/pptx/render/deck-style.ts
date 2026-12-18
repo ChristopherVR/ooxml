@@ -21,6 +21,7 @@ import type {
 	StyleReferenceReResolution,
 } from 'ooxml-core/pptx';
 
+import { rebaseSlides } from './collaboration-reconcile';
 import type { RibbonGalleryApplyResult } from './ribbon-galleries/gallery-types';
 import { queueThemeWrite } from './theme-history';
 import { withColors, withFonts, withName } from './theme-updates';
@@ -260,6 +261,19 @@ export function createGalleryPreviewController(
 	adapter: GalleryPreviewAdapter,
 ): GalleryPreviewController {
 	let original: DeckStyleState | undefined;
+	let shown: readonly PptxSlide[] = [];
+	/** Every deck this preview put on screen (a binding may still read an earlier one). */
+	let own = new Set<readonly PptxSlide[]>();
+	/** The original with what collaborators changed since the preview began: their edits stay. */
+	const current = (): DeckStyleState | undefined => {
+		const live = original && adapter.read().slides;
+		if (original && live && !own.has(live)) {
+			original = { ...original, slides: rebaseSlides(shown, original.slides, live) };
+			shown = live;
+			own.add(live);
+		}
+		return original;
+	};
 	return {
 		preview(state) {
 			if (!state) {
@@ -268,29 +282,32 @@ export function createGalleryPreviewController(
 			}
 			if (!original) {
 				original = adapter.read();
+				own = new Set([original.slides]);
 				adapter.hold?.(true);
 			}
+			shown = state.slides;
+			own.add(shown);
 			adapter.show(state);
 		},
 		end() {
-			if (!original) {
+			const restore = current();
+			if (!restore) {
 				return;
 			}
-			const restore = original;
 			original = undefined;
 			adapter.show(restore);
 			adapter.hold?.(false);
 		},
 		settle() {
-			const was = original;
+			const was = current();
 			this.end();
 			return was;
 		},
 		base() {
-			return original ?? adapter.read();
+			return current() ?? adapter.read();
 		},
 		held() {
-			return original;
+			return current();
 		},
 		get active() {
 			return original !== undefined;
@@ -408,12 +425,18 @@ export function createDeckStyleHost(options: () => DeckStyleHostOptions): DeckSt
 		settle: () => controller.settle(),
 		held: () => controller.held(),
 		async commit(result) {
+			const previewed = options().read().slides;
 			const base = controller.settle() ?? options().read();
 			const next = await commitGalleryResult(result, base, options().handler(), target());
 			if (!next) {
 				return false;
 			}
-			options().apply(next);
+			// A collaborator's change that arrived while the theme part was written stays.
+			const live = options().read().slides;
+			const room = live === base.slides || live === previewed ? undefined : live;
+			options().apply(
+				room ? { ...next, slides: rebaseSlides(base.slides, next.slides, room) } : next,
+			);
 			return true;
 		},
 	};
