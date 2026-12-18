@@ -1,2325 +1,4176 @@
 {
-    "data":  {
-                 "A1":  1.5,
-                 "A2":  2.5,
-                 "A3":  10,
-                 "A5":  "x",
-                 "B1":  "abc",
-                 "B2":  "x",
-                 "B3":  "y",
-                 "B5":  5,
-                 "C1":  1,
-                 "C2":  2,
-                 "C3":  3,
-                 "D1":  4,
-                 "D2":  5,
-                 "D3":  6,
-                 "E1":  2,
-                 "E2":  4,
-                 "E3":  7,
-                 "F1":  {
-                            "error":  "#N/A"
-                        }
-             },
-    "cases":  [
-                  {
-                      "name":  "Acos",
-                      "args":  [
-                                   0.5
-                               ],
-                      "result":  1.0471975511965976
-                  },
-                  {
-                      "name":  "Acos",
-                      "args":  [
-                                   2
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Asin",
-                      "args":  [
-                                   0.5
-                               ],
-                      "result":  0.52359877559829893
-                  },
-                  {
-                      "name":  "Asin",
-                      "args":  [
-                                   2
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Atan2",
-                      "args":  [
-                                   1,
-                                   2
-                               ],
-                      "result":  1.1071487177940904
-                  },
-                  {
-                      "name":  "Atan2",
-                      "args":  [
-                                   0,
-                                   0
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Ceiling",
-                      "args":  [
-                                   2.1,
-                                   0.5
-                               ],
-                      "result":  2.5
-                  },
-                  {
-                      "name":  "Ceiling",
-                      "args":  [
-                                   2.1,
-                                   -1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Ceiling_Math",
-                      "args":  [
-                                   2.1
-                               ],
-                      "result":  3
-                  },
-                  {
-                      "name":  "Ceiling_Math",
-                      "args":  [
-                                   -2.5,
-                                   2,
-                                   1
-                               ],
-                      "result":  -4
-                  },
-                  {
-                      "name":  "Combin",
-                      "args":  [
-                                   5,
-                                   2
-                               ],
-                      "result":  10
-                  },
-                  {
-                      "name":  "Combin",
-                      "args":  [
-                                   2,
-                                   5
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Degrees",
-                      "args":  [
-                                   3.14159265358979
-                               ],
-                      "result":  179.99999999999983
-                  },
-                  {
-                      "name":  "Degrees",
-                      "args":  [
-                                   "a"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Even",
-                      "args":  [
-                                   1.5
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Even",
-                      "args":  [
-                                   "a"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Fact",
-                      "args":  [
-                                   5
-                               ],
-                      "result":  120
-                  },
-                  {
-                      "name":  "Fact",
-                      "args":  [
-                                   -1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Floor",
-                      "args":  [
-                                   2.7,
-                                   0.5
-                               ],
-                      "result":  2.5
-                  },
-                  {
-                      "name":  "Floor",
-                      "args":  [
-                                   2.7,
-                                   -1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Floor_Math",
-                      "args":  [
-                                   2.7
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Floor_Math",
-                      "args":  [
-                                   -2.5,
-                                   2,
-                                   1
-                               ],
-                      "result":  -2
-                  },
-                  {
-                      "name":  "Ln",
-                      "args":  [
-                                   10
-                               ],
-                      "result":  2.3025850929940459
-                  },
-                  {
-                      "name":  "Ln",
-                      "args":  [
-                                   0
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Log",
-                      "args":  [
-                                   100,
-                                   10
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Log",
-                      "args":  [
-                                   100
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Log",
-                      "args":  [
-                                   0,
-                                   10
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Log10",
-                      "args":  [
-                                   1000
-                               ],
-                      "result":  3
-                  },
-                  {
-                      "name":  "Log10",
-                      "args":  [
-                                   -1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Mod",
-                      "args":  [
-                                   10,
-                                   3
-                               ],
-                      "result":  {
-                                     "missing":  true
-                                 }
-                  },
-                  {
-                      "name":  "MRound",
-                      "args":  [
-                                   10,
-                                   3
-                               ],
-                      "result":  9
-                  },
-                  {
-                      "name":  "MRound",
-                      "args":  [
-                                   5,
-                                   -2
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Odd",
-                      "args":  [
-                                   2
-                               ],
-                      "result":  3
-                  },
-                  {
-                      "name":  "Odd",
-                      "args":  [
-                                   "a"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Pi",
-                      "args":  [
-
-                               ],
-                      "result":  3.1415926535897931
-                  },
-                  {
-                      "name":  "Sign",
-                      "args":  [
-                                   -5
-                               ],
-                      "result":  {
-                                     "missing":  true
-                                 }
-                  },
-                  {
-                      "name":  "Sign",
-                      "args":  [
-                                   "a"
-                               ],
-                      "result":  {
-                                     "missing":  true
-                                 }
-                  },
-                  {
-                      "name":  "Sqrt",
-                      "args":  [
-                                   16
-                               ],
-                      "result":  {
-                                     "missing":  true
-                                 }
-                  },
-                  {
-                      "name":  "Sqrt",
-                      "args":  [
-                                   -1
-                               ],
-                      "result":  {
-                                     "missing":  true
-                                 }
-                  },
-                  {
-                      "name":  "Exp",
-                      "args":  [
-                                   1
-                               ],
-                      "result":  {
-                                     "missing":  true
-                                 }
-                  },
-                  {
-                      "name":  "Exp",
-                      "args":  [
-                                   "a"
-                               ],
-                      "result":  {
-                                     "missing":  true
-                                 }
-                  },
-                  {
-                      "name":  "Power",
-                      "args":  [
-                                   2,
-                                   10
-                               ],
-                      "result":  1024
-                  },
-                  {
-                      "name":  "Power",
-                      "args":  [
-                                   0,
-                                   -1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Quotient",
-                      "args":  [
-                                   10,
-                                   3
-                               ],
-                      "result":  3
-                  },
-                  {
-                      "name":  "Quotient",
-                      "args":  [
-                                   1,
-                                   0
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Radians",
-                      "args":  [
-                                   180
-                               ],
-                      "result":  3.1415926535897931
-                  },
-                  {
-                      "name":  "Radians",
-                      "args":  [
-                                   "a"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Round",
-                      "args":  [
-                                   2.345,
-                                   2
-                               ],
-                      "result":  2.35
-                  },
-                  {
-                      "name":  "Round",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   1
-                               ],
-                      "result":  {
-                                     "array":  [
-                                                   [
-                                                       1.5
-                                                   ],
-                                                   [
-                                                       2.5
-                                                   ],
-                                                   [
-                                                       10
-                                                   ]
-                                               ]
-                                 }
-                  },
-                  {
-                      "name":  "Round",
-                      "args":  [
-                                   {
-                                       "array":  [
-                                                     1.26,
-                                                     2.35
-                                                 ]
-                                   },
-                                   1
-                               ],
-                      "result":  {
-                                     "array":  [
-                                                   [
-                                                       1.3,
-                                                       2.4
-                                                   ]
-                                               ]
-                                 }
-                  },
-                  {
-                      "name":  "Round",
-                      "args":  [
-                                   "a",
-                                   1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "RoundDown",
-                      "args":  [
-                                   2.789,
-                                   1
-                               ],
-                      "result":  2.7
-                  },
-                  {
-                      "name":  "RoundDown",
-                      "args":  [
-                                   "a",
-                                   1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "RoundUp",
-                      "args":  [
-                                   2.111,
-                                   1
-                               ],
-                      "result":  2.2
-                  },
-                  {
-                      "name":  "RoundUp",
-                      "args":  [
-                                   "a",
-                                   1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Large",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   2
-                               ],
-                      "result":  2.5
-                  },
-                  {
-                      "name":  "Large",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   },
-                                   1
-                               ],
-                      "result":  10
-                  },
-                  {
-                      "name":  "Large",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   5
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Small",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   2
-                               ],
-                      "result":  2.5
-                  },
-                  {
-                      "name":  "Small",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   },
-                                   1
-                               ],
-                      "result":  1.5
-                  },
-                  {
-                      "name":  "Small",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   0
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Rank",
-                      "args":  [
-                                   2.5,
-                                   {
-                                       "range":  "A1:A3"
-                                   }
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Rank",
-                      "args":  [
-                                   2.5,
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   1
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Rank",
-                      "args":  [
-                                   99,
-                                   {
-                                       "range":  "A1:A3"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Rank_Eq",
-                      "args":  [
-                                   2.5,
-                                   {
-                                       "range":  "A1:A5"
-                                   }
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Rank_Eq",
-                      "args":  [
-                                   99,
-                                   {
-                                       "range":  "A1:A3"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Percentile",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   0.5
-                               ],
-                      "result":  2.5
-                  },
-                  {
-                      "name":  "Percentile",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   },
-                                   0.25
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Percentile",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   2
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Percentile_Inc",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   0.5
-                               ],
-                      "result":  2.5
-                  },
-                  {
-                      "name":  "Percentile_Inc",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   },
-                                   0.25
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Percentile_Inc",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   2
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Quartile",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   1
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Quartile",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   },
-                                   3
-                               ],
-                      "result":  6.25
-                  },
-                  {
-                      "name":  "Quartile",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   9
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Quartile_Inc",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   1
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Quartile_Inc",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   },
-                                   3
-                               ],
-                      "result":  6.25
-                  },
-                  {
-                      "name":  "Quartile_Inc",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   9
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Correl",
-                      "args":  [
-                                   {
-                                       "range":  "C1:C3"
-                                   },
-                                   {
-                                       "range":  "D1:D3"
-                                   }
-                               ],
-                      "result":  1
-                  },
-                  {
-                      "name":  "Correl",
-                      "args":  [
-                                   {
-                                       "range":  "C1:C3"
-                                   },
-                                   {
-                                       "range":  "A1:A5"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Correl",
-                      "args":  [
-                                   {
-                                       "range":  "C1:C3"
-                                   },
-                                   {
-                                       "range":  "E1:E2"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Covar",
-                      "args":  [
-                                   {
-                                       "range":  "C1:C3"
-                                   },
-                                   {
-                                       "range":  "E1:E3"
-                                   }
-                               ],
-                      "result":  1.6666666666666667
-                  },
-                  {
-                      "name":  "Covar",
-                      "args":  [
-                                   {
-                                       "range":  "C1:C3"
-                                   },
-                                   {
-                                       "range":  "E1:E2"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Slope",
-                      "args":  [
-                                   {
-                                       "range":  "E1:E3"
-                                   },
-                                   {
-                                       "range":  "C1:C3"
-                                   }
-                               ],
-                      "result":  2.5
-                  },
-                  {
-                      "name":  "Slope",
-                      "args":  [
-                                   {
-                                       "range":  "E1:E2"
-                                   },
-                                   {
-                                       "range":  "C1:C3"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Intercept",
-                      "args":  [
-                                   {
-                                       "range":  "E1:E3"
-                                   },
-                                   {
-                                       "range":  "C1:C3"
-                                   }
-                               ],
-                      "result":  -0.666666666666667
-                  },
-                  {
-                      "name":  "Intercept",
-                      "args":  [
-                                   {
-                                       "range":  "E1:E2"
-                                   },
-                                   {
-                                       "range":  "C1:C3"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "RSq",
-                      "args":  [
-                                   {
-                                       "range":  "E1:E3"
-                                   },
-                                   {
-                                       "range":  "C1:C3"
-                                   }
-                               ],
-                      "result":  0.98684210526315785
-                  },
-                  {
-                      "name":  "RSq",
-                      "args":  [
-                                   {
-                                       "range":  "E1:E2"
-                                   },
-                                   {
-                                       "range":  "C1:C3"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Forecast",
-                      "args":  [
-                                   4,
-                                   {
-                                       "range":  "E1:E3"
-                                   },
-                                   {
-                                       "range":  "C1:C3"
-                                   }
-                               ],
-                      "result":  9.3333333333333321
-                  },
-                  {
-                      "name":  "Forecast",
-                      "args":  [
-                                   4,
-                                   {
-                                       "range":  "E1:E2"
-                                   },
-                                   {
-                                       "range":  "C1:C3"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Text",
-                      "args":  [
-                                   1234.5,
-                                   "#,##0.00"
-                               ],
-                      "result":  "1,234.50"
-                  },
-                  {
-                      "name":  "Text",
-                      "args":  [
-                                   0.256,
-                                   "0.0%"
-                               ],
-                      "result":  "25.6%"
-                  },
-                  {
-                      "name":  "Text",
-                      "args":  [
-                                   {
-                                       "range":  "A1"
-                                   },
-                                   "0.00"
-                               ],
-                      "result":  "1.50"
-                  },
-                  {
-                      "name":  "Trim",
-                      "args":  [
-                                   "  a   b  "
-                               ],
-                      "result":  "a b"
-                  },
-                  {
-                      "name":  "Trim",
-                      "args":  [
-                                   {
-                                       "range":  "B1"
-                                   }
-                               ],
-                      "result":  "abc"
-                  },
-                  {
-                      "name":  "Trim",
-                      "args":  [
-                                   {
-                                       "range":  "A4"
-                                   }
-                               ],
-                      "result":  ""
-                  },
-                  {
-                      "name":  "Proper",
-                      "args":  [
-                                   "hello world"
-                               ],
-                      "result":  "Hello World"
-                  },
-                  {
-                      "name":  "Proper",
-                      "args":  [
-                                   {
-                                       "range":  "B1:B1"
-                                   }
-                               ],
-                      "result":  "Abc"
-                  },
-                  {
-                      "name":  "Substitute",
-                      "args":  [
-                                   "a-b-c",
-                                   "-",
-                                   "+"
-                               ],
-                      "result":  "a+b+c"
-                  },
-                  {
-                      "name":  "Substitute",
-                      "args":  [
-                                   "a-b-c",
-                                   "-",
-                                   "+",
-                                   2
-                               ],
-                      "result":  "a-b+c"
-                  },
-                  {
-                      "name":  "Substitute",
-                      "args":  [
-                                   "abc",
-                                   "",
-                                   "x"
-                               ],
-                      "result":  "abc"
-                  },
-                  {
-                      "name":  "Replace",
-                      "args":  [
-                                   "abcdef",
-                                   2,
-                                   3,
-                                   "X"
-                               ],
-                      "result":  "aXef"
-                  },
-                  {
-                      "name":  "Replace",
-                      "args":  [
-                                   "abc",
-                                   0,
-                                   1,
-                                   "x"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Rept",
-                      "args":  [
-                                   "ab",
-                                   3
-                               ],
-                      "result":  "ababab"
-                  },
-                  {
-                      "name":  "Rept",
-                      "args":  [
-                                   "ab",
-                                   -1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Clean",
-                      "args":  [
-                                   "a\u0007b"
-                               ],
-                      "result":  "ab"
-                  },
-                  {
-                      "name":  "Clean",
-                      "args":  [
-                                   {
-                                       "range":  "B1"
-                                   }
-                               ],
-                      "result":  "abc"
-                  },
-                  {
-                      "name":  "Find",
-                      "args":  [
-                                   "b",
-                                   "abc"
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Find",
-                      "args":  [
-                                   "b",
-                                   "abc",
-                                   3
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Find",
-                      "args":  [
-                                   "z",
-                                   "abc"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Search",
-                      "args":  [
-                                   "B",
-                                   "abc"
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Search",
-                      "args":  [
-                                   "a?c",
-                                   "abc"
-                               ],
-                      "result":  1
-                  },
-                  {
-                      "name":  "Search",
-                      "args":  [
-                                   "z",
-                                   "abc"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Len",
-                      "args":  [
-                                   "abc"
-                               ],
-                      "result":  {
-                                     "missing":  true
-                                 }
-                  },
-                  {
-                      "name":  "IfError",
-                      "args":  [
-                                   1,
-                                   2
-                               ],
-                      "result":  1
-                  },
-                  {
-                      "name":  "IfError",
-                      "args":  [
-                                   "a",
-                                   2
-                               ],
-                      "result":  "a"
-                  },
-                  {
-                      "name":  "Transpose",
-                      "args":  [
-                                   {
-                                       "array":  [
-                                                     1,
-                                                     2
-                                                 ]
-                                   }
-                               ],
-                      "result":  {
-                                     "array":  [
-                                                   [
-                                                       1
-                                                   ],
-                                                   [
-                                                       2
-                                                   ]
-                                               ]
-                                 }
-                  },
-                  {
-                      "name":  "Transpose",
-                      "args":  [
-                                   {
-                                       "range":  "C1:D3"
-                                   }
-                               ],
-                      "result":  {
-                                     "array":  [
-                                                   [
-                                                       1,
-                                                       2,
-                                                       3
-                                                   ],
-                                                   [
-                                                       4,
-                                                       5,
-                                                       6
-                                                   ]
-                                               ]
-                                 }
-                  },
-                  {
-                      "name":  "Transpose",
-                      "args":  [
-                                   {
-                                       "array":  [
-                                                     [
-                                                         1,
-                                                         2
-                                                     ],
-                                                     [
-                                                         3,
-                                                         4
-                                                     ]
-                                                 ]
-                                   }
-                               ],
-                      "result":  {
-                                     "array":  [
-                                                   [
-                                                       1,
-                                                       3
-                                                   ],
-                                                   [
-                                                       2,
-                                                       4
-                                                   ]
-                                               ]
-                                 }
-                  },
-                  {
-                      "name":  "MMult",
-                      "args":  [
-                                   {
-                                       "range":  "C1:D2"
-                                   },
-                                   {
-                                       "range":  "C1:D2"
-                                   }
-                               ],
-                      "result":  {
-                                     "array":  [
-                                                   [
-                                                       9,
-                                                       24
-                                                   ],
-                                                   [
-                                                       12,
-                                                       33
-                                                   ]
-                                               ]
-                                 }
-                  },
-                  {
-                      "name":  "MMult",
-                      "args":  [
-                                   {
-                                       "range":  "C1:C3"
-                                   },
-                                   {
-                                       "range":  "C1:C3"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Npv",
-                      "args":  [
-                                   0.1,
-                                   {
-                                       "range":  "C1:C3"
-                                   }
-                               ],
-                      "result":  4.8159278737791134
-                  },
-                  {
-                      "name":  "Npv",
-                      "args":  [
-                                   0.1,
-                                   {
-                                       "range":  "A1:A5"
-                                   }
-                               ],
-                      "result":  10.94290007513148
-                  },
-                  {
-                      "name":  "Npv",
-                      "args":  [
-                                   0.1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Irr",
-                      "args":  [
-                                   {
-                                       "array":  [
-                                                     -100,
-                                                     60,
-                                                     60
-                                                 ]
-                                   }
-                               ],
-                      "result":  0.13066238629180749
-                  },
-                  {
-                      "name":  "Irr",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Pmt",
-                      "args":  [
-                                   0.01,
-                                   12,
-                                   1000
-                               ],
-                      "result":  -88.848788678341677
-                  },
-                  {
-                      "name":  "Pmt",
-                      "args":  [
-                                   0.01,
-                                   12,
-                                   1000,
-                                   0,
-                                   1
-                               ],
-                      "result":  -87.9690977013284
-                  },
-                  {
-                      "name":  "Pmt",
-                      "args":  [
-                                   0.01,
-                                   12,
-                                   1000,
-                                   {
-                                       "missing":  true
-                                   },
-                                   1
-                               ],
-                      "result":  -87.9690977013284
-                  },
-                  {
-                      "name":  "Pmt",
-                      "args":  [
-                                   0.01,
-                                   0,
-                                   1000
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Fv",
-                      "args":  [
-                                   0.01,
-                                   12,
-                                   -100
-                               ],
-                      "result":  1268.2503013196977
-                  },
-                  {
-                      "name":  "Fv",
-                      "args":  [
-                                   0.01,
-                                   12,
-                                   -100,
-                                   {
-                                       "missing":  true
-                                   },
-                                   1
-                               ],
-                      "result":  1280.9328043328946
-                  },
-                  {
-                      "name":  "Pv",
-                      "args":  [
-                                   0.01,
-                                   12,
-                                   -100
-                               ],
-                      "result":  1125.5077473484635
-                  },
-                  {
-                      "name":  "Pv",
-                      "args":  [
-                                   0.01,
-                                   12,
-                                   -100,
-                                   0,
-                                   1
-                               ],
-                      "result":  1136.762824821948
-                  },
-                  {
-                      "name":  "Rate",
-                      "args":  [
-                                   12,
-                                   -100,
-                                   1000
-                               ],
-                      "result":  0.02922854076913774
-                  },
-                  {
-                      "name":  "Rate",
-                      "args":  [
-                                   "a",
-                                   -100,
-                                   1000
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Nper",
-                      "args":  [
-                                   0.01,
-                                   -100,
-                                   1000
-                               ],
-                      "result":  10.588644459423231
-                  },
-                  {
-                      "name":  "Nper",
-                      "args":  [
-                                   0,
-                                   0,
-                                   1000
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Ipmt",
-                      "args":  [
-                                   0.01,
-                                   1,
-                                   12,
-                                   1000
-                               ],
-                      "result":  -9.9999999999999982
-                  },
-                  {
-                      "name":  "Ipmt",
-                      "args":  [
-                                   0.01,
-                                   13,
-                                   12,
-                                   1000
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Ppmt",
-                      "args":  [
-                                   0.01,
-                                   1,
-                                   12,
-                                   1000
-                               ],
-                      "result":  -78.848788678341677
-                  },
-                  {
-                      "name":  "Ppmt",
-                      "args":  [
-                                   0.01,
-                                   13,
-                                   12,
-                                   1000
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Days",
-                      "args":  [
-                                   44200,
-                                   44100
-                               ],
-                      "result":  100
-                  },
-                  {
-                      "name":  "Days",
-                      "args":  [
-                                   "a",
-                                   1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "NetworkDays",
-                      "args":  [
-                                   44200,
-                                   44230
-                               ],
-                      "result":  23
-                  },
-                  {
-                      "name":  "NetworkDays",
-                      "args":  [
-                                   44200,
-                                   44230,
-                                   {
-                                       "range":  "C1"
-                                   }
-                               ],
-                      "result":  23
-                  },
-                  {
-                      "name":  "WorkDay",
-                      "args":  [
-                                   44200,
-                                   10
-                               ],
-                      "result":  44214
-                  },
-                  {
-                      "name":  "WorkDay",
-                      "args":  [
-                                   44200,
-                                   10,
-                                   {
-                                       "range":  "C1"
-                                   }
-                               ],
-                      "result":  44214
-                  },
-                  {
-                      "name":  "EoMonth",
-                      "args":  [
-                                   44200,
-                                   1
-                               ],
-                      "result":  44255
-                  },
-                  {
-                      "name":  "EoMonth",
-                      "args":  [
-                                   "a",
-                                   1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "EDate",
-                      "args":  [
-                                   44200,
-                                   1
-                               ],
-                      "result":  44231
-                  },
-                  {
-                      "name":  "EDate",
-                      "args":  [
-                                   "a",
-                                   1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "YearFrac",
-                      "args":  [
-                                   44200,
-                                   44400
-                               ],
-                      "result":  0.55277777777777781
-                  },
-                  {
-                      "name":  "YearFrac",
-                      "args":  [
-                                   44200,
-                                   44400,
-                                   3
-                               ],
-                      "result":  0.547945205479452
-                  },
-                  {
-                      "name":  "Roman",
-                      "args":  [
-                                   1994
-                               ],
-                      "result":  "MCMXCIV"
-                  },
-                  {
-                      "name":  "Roman",
-                      "args":  [
-                                   -1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Arabic",
-                      "args":  [
-                                   "MCMXCIV"
-                               ],
-                      "result":  1994
-                  },
-                  {
-                      "name":  "Arabic",
-                      "args":  [
-                                   "zz"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Fisher",
-                      "args":  [
-                                   0.5
-                               ],
-                      "result":  0.54930614433405489
-                  },
-                  {
-                      "name":  "Fisher",
-                      "args":  [
-                                   2
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Norm_Dist",
-                      "args":  [
-                                   1,
-                                   0,
-                                   1,
-                                   true
-                               ],
-                      "result":  0.841344746068543
-                  },
-                  {
-                      "name":  "Norm_Dist",
-                      "args":  [
-                                   1,
-                                   0,
-                                   1,
-                                   false
-                               ],
-                      "result":  0.24197072451914337
-                  },
-                  {
-                      "name":  "Norm_Dist",
-                      "args":  [
-                                   1,
-                                   0,
-                                   0,
-                                   true
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Norm_S_Dist",
-                      "args":  [
-                                   1,
-                                   true
-                               ],
-                      "result":  0.841344746068543
-                  },
-                  {
-                      "name":  "Norm_S_Dist",
-                      "args":  [
-                                   1,
-                                   false
-                               ],
-                      "result":  0.24197072451914337
-                  },
-                  {
-                      "name":  "Norm_Inv",
-                      "args":  [
-                                   0.9,
-                                   0,
-                                   1
-                               ],
-                      "result":  1.2815515655446006
-                  },
-                  {
-                      "name":  "Norm_Inv",
-                      "args":  [
-                                   2,
-                                   0,
-                                   1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Var_S",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   }
-                               ],
-                      "result":  21.583333333333336
-                  },
-                  {
-                      "name":  "Var_S",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   }
-                               ],
-                      "result":  21.583333333333336
-                  },
-                  {
-                      "name":  "Var_S",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A1"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "StDev_S",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   }
-                               ],
-                      "result":  4.6457866215887851
-                  },
-                  {
-                      "name":  "StDev_S",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   }
-                               ],
-                      "result":  4.6457866215887851
-                  },
-                  {
-                      "name":  "StDev_S",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A1"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Mode_Sngl",
-                      "args":  [
-                                   {
-                                       "array":  [
-                                                     1,
-                                                     2,
-                                                     2,
-                                                     3
-                                                 ]
-                                   }
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Mode_Sngl",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Standardize",
-                      "args":  [
-                                   3,
-                                   2,
-                                   1
-                               ],
-                      "result":  1
-                  },
-                  {
-                      "name":  "Standardize",
-                      "args":  [
-                                   3,
-                                   2,
-                                   0
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "AverageIf",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   "\u003e2"
-                               ],
-                      "result":  6.25
-                  },
-                  {
-                      "name":  "AverageIf",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   },
-                                   "\u003e2",
-                                   {
-                                       "range":  "C1:C3"
-                                   }
-                               ],
-                      "result":  2.5
-                  },
-                  {
-                      "name":  "AverageIf",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   "\u003e100"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "AverageIfs",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   "\u003e2"
-                               ],
-                      "result":  6.25
-                  },
-                  {
-                      "name":  "AverageIfs",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   "\u003e100"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "MaxIfs",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   "\u003e2"
-                               ],
-                      "result":  10
-                  },
-                  {
-                      "name":  "MaxIfs",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   "\u003e100"
-                               ],
-                      "result":  0
-                  },
-                  {
-                      "name":  "MinIfs",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   "\u003e2"
-                               ],
-                      "result":  2.5
-                  },
-                  {
-                      "name":  "MinIfs",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   {
-                                       "range":  "A1:A3"
-                                   },
-                                   "\u003e100"
-                               ],
-                      "result":  0
-                  },
-                  {
-                      "name":  "CountBlank",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   }
-                               ],
-                      "result":  1
-                  },
-                  {
-                      "name":  "CountBlank",
-                      "args":  [
-                                   {
-                                       "range":  "A1:B5"
-                                   }
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "IsNumber",
-                      "args":  [
-                                   1
-                               ],
-                      "result":  true
-                  },
-                  {
-                      "name":  "IsNumber",
-                      "args":  [
-                                   "a"
-                               ],
-                      "result":  false
-                  },
-                  {
-                      "name":  "IsNumber",
-                      "args":  [
-                                   {
-                                       "range":  "A5"
-                                   }
-                               ],
-                      "result":  false
-                  },
-                  {
-                      "name":  "IsText",
-                      "args":  [
-                                   "a"
-                               ],
-                      "result":  true
-                  },
-                  {
-                      "name":  "IsText",
-                      "args":  [
-                                   1
-                               ],
-                      "result":  false
-                  },
-                  {
-                      "name":  "IsText",
-                      "args":  [
-                                   {
-                                       "range":  "A4"
-                                   }
-                               ],
-                      "result":  false
-                  },
-                  {
-                      "name":  "IsNA",
-                      "args":  [
-                                   1
-                               ],
-                      "result":  false
-                  },
-                  {
-                      "name":  "IsNA",
-                      "args":  [
-                                   {
-                                       "range":  "F1"
-                                   }
-                               ],
-                      "result":  true
-                  },
-                  {
-                      "name":  "IsError",
-                      "args":  [
-                                   1
-                               ],
-                      "result":  false
-                  },
-                  {
-                      "name":  "IsError",
-                      "args":  [
-                                   {
-                                       "range":  "F1"
-                                   }
-                               ],
-                      "result":  true
-                  },
-                  {
-                      "name":  "IsLogical",
-                      "args":  [
-                                   true
-                               ],
-                      "result":  true
-                  },
-                  {
-                      "name":  "IsLogical",
-                      "args":  [
-                                   1
-                               ],
-                      "result":  false
-                  },
-                  {
-                      "name":  "IsNonText",
-                      "args":  [
-                                   "a"
-                               ],
-                      "result":  false
-                  },
-                  {
-                      "name":  "IsNonText",
-                      "args":  [
-                                   1
-                               ],
-                      "result":  true
-                  },
-                  {
-                      "name":  "IsEven",
-                      "args":  [
-                                   2
-                               ],
-                      "result":  true
-                  },
-                  {
-                      "name":  "IsEven",
-                      "args":  [
-                                   "a"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "IsOdd",
-                      "args":  [
-                                   3
-                               ],
-                      "result":  true
-                  },
-                  {
-                      "name":  "IsOdd",
-                      "args":  [
-                                   "a"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Weekday",
-                      "args":  [
-                                   44200
-                               ],
-                      "result":  2
-                  },
-                  {
-                      "name":  "Weekday",
-                      "args":  [
-                                   44200,
-                                   2
-                               ],
-                      "result":  1
-                  },
-                  {
-                      "name":  "Choose",
-                      "args":  [
-                                   2,
-                                   "a",
-                                   "b"
-                               ],
-                      "result":  "b"
-                  },
-                  {
-                      "name":  "Choose",
-                      "args":  [
-                                   3,
-                                   "a",
-                                   "b"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Choose",
-                      "args":  [
-                                   0,
-                                   "a"
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "SumProduct",
-                      "args":  [
-                                   {
-                                       "array":  [
-                                                     1,
-                                                     2,
-                                                     3
-                                                 ]
-                                   },
-                                   {
-                                       "array":  [
-                                                     4,
-                                                     5,
-                                                     6
-                                                 ]
-                                   }
-                               ],
-                      "result":  32
-                  },
-                  {
-                      "name":  "SumProduct",
-                      "args":  [
-                                   {
-                                       "range":  "C1:C3"
-                                   },
-                                   {
-                                       "range":  "D1:D3"
-                                   }
-                               ],
-                      "result":  32
-                  },
-                  {
-                      "name":  "SumProduct",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   },
-                                   {
-                                       "range":  "B1:B5"
-                                   }
-                               ],
-                      "result":  0
-                  },
-                  {
-                      "name":  "SumProduct",
-                      "args":  [
-                                   {
-                                       "range":  "C1:C3"
-                                   },
-                                   {
-                                       "range":  "D1:D2"
-                                   }
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "SumSq",
-                      "args":  [
-                                   3,
-                                   4
-                               ],
-                      "result":  25
-                  },
-                  {
-                      "name":  "SumSq",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   }
-                               ],
-                      "result":  108.5
-                  },
-                  {
-                      "name":  "Gcd",
-                      "args":  [
-                                   12,
-                                   18
-                               ],
-                      "result":  6
-                  },
-                  {
-                      "name":  "Gcd",
-                      "args":  [
-                                   {
-                                       "range":  "C1:C3"
-                                   }
-                               ],
-                      "result":  1
-                  },
-                  {
-                      "name":  "Gcd",
-                      "args":  [
-                                   -1
-                               ],
-                      "result":  {
-                                     "error":  true
-                                 }
-                  },
-                  {
-                      "name":  "Lcm",
-                      "args":  [
-                                   4,
-                                   6
-                               ],
-                      "result":  12
-                  },
-                  {
-                      "name":  "Lcm",
-                      "args":  [
-                                   0,
-                                   5
-                               ],
-                      "result":  0
-                  },
-                  {
-                      "name":  "Concat",
-                      "args":  [
-                                   "a",
-                                   "b",
-                                   1
-                               ],
-                      "result":  "ab1"
-                  },
-                  {
-                      "name":  "Concat",
-                      "args":  [
-                                   {
-                                       "range":  "A1:A5"
-                                   }
-                               ],
-                      "result":  "1.52.510x"
-                  },
-                  {
-                      "name":  "Concat",
-                      "args":  [
-                                   {
-                                       "range":  "A1:B2"
-                                   }
-                               ],
-                      "result":  "1.5abc2.5x"
-                  },
-                  {
-                      "name":  "TextJoin",
-                      "args":  [
-                                   ",",
-                                   true,
-                                   {
-                                       "range":  "B1:B5"
-                                   }
-                               ],
-                      "result":  "abc,x,y,5"
-                  },
-                  {
-                      "name":  "TextJoin",
-                      "args":  [
-                                   ",",
-                                   false,
-                                   {
-                                       "range":  "A1:B4"
-                                   }
-                               ],
-                      "result":  "1.5,abc,2.5,x,10,y,,"
-                  },
-                  {
-                      "name":  "TextJoin",
-                      "args":  [
-                                   ",",
-                                   true,
-                                   "a",
-                                   {
-                                       "missing":  true
-                                   },
-                                   "b"
-                               ],
-                      "result":  "a,b"
-                  }
-              ]
+  "data": {
+    "A1": 1.5,
+    "A2": 2.5,
+    "A3": 10,
+    "A5": "x",
+    "B1": "abc",
+    "B2": "x",
+    "B3": "y",
+    "B5": 5,
+    "C1": 1,
+    "C2": 2,
+    "C3": 3,
+    "D1": 4,
+    "D2": 5,
+    "D3": 6,
+    "E1": 2,
+    "E2": 4,
+    "E3": 7,
+    "F1": {
+      "error": "#N/A"
+    }
+  },
+  "cases": [
+    {
+      "name": "Acos",
+      "args": [
+        0.5
+      ],
+      "result": 1.0471975511965976
+    },
+    {
+      "name": "Acos",
+      "args": [
+        2
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Asin",
+      "args": [
+        0.5
+      ],
+      "result": 0.5235987755982989
+    },
+    {
+      "name": "Asin",
+      "args": [
+        2
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Atan2",
+      "args": [
+        1,
+        2
+      ],
+      "result": 1.1071487177940904
+    },
+    {
+      "name": "Atan2",
+      "args": [
+        0,
+        0
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Ceiling",
+      "args": [
+        2.1,
+        0.5
+      ],
+      "result": 2.5
+    },
+    {
+      "name": "Ceiling",
+      "args": [
+        2.1,
+        -1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Ceiling_Math",
+      "args": [
+        2.1
+      ],
+      "result": 3
+    },
+    {
+      "name": "Ceiling_Math",
+      "args": [
+        -2.5,
+        2,
+        1
+      ],
+      "result": -4
+    },
+    {
+      "name": "Combin",
+      "args": [
+        5,
+        2
+      ],
+      "result": 10
+    },
+    {
+      "name": "Combin",
+      "args": [
+        2,
+        5
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Degrees",
+      "args": [
+        3.14159265358979
+      ],
+      "result": 179.99999999999983
+    },
+    {
+      "name": "Degrees",
+      "args": [
+        "a"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Even",
+      "args": [
+        1.5
+      ],
+      "result": 2
+    },
+    {
+      "name": "Even",
+      "args": [
+        "a"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Fact",
+      "args": [
+        5
+      ],
+      "result": 120
+    },
+    {
+      "name": "Fact",
+      "args": [
+        -1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Floor",
+      "args": [
+        2.7,
+        0.5
+      ],
+      "result": 2.5
+    },
+    {
+      "name": "Floor",
+      "args": [
+        2.7,
+        -1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Floor_Math",
+      "args": [
+        2.7
+      ],
+      "result": 2
+    },
+    {
+      "name": "Floor_Math",
+      "args": [
+        -2.5,
+        2,
+        1
+      ],
+      "result": -2
+    },
+    {
+      "name": "Ln",
+      "args": [
+        10
+      ],
+      "result": 2.302585092994046
+    },
+    {
+      "name": "Ln",
+      "args": [
+        0
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Log",
+      "args": [
+        100,
+        10
+      ],
+      "result": 2
+    },
+    {
+      "name": "Log",
+      "args": [
+        100
+      ],
+      "result": 2
+    },
+    {
+      "name": "Log",
+      "args": [
+        0,
+        10
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Log10",
+      "args": [
+        1000
+      ],
+      "result": 3
+    },
+    {
+      "name": "Log10",
+      "args": [
+        -1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Mod",
+      "args": [
+        10,
+        3
+      ],
+      "result": {
+        "missing": true
+      }
+    },
+    {
+      "name": "MRound",
+      "args": [
+        10,
+        3
+      ],
+      "result": 9
+    },
+    {
+      "name": "MRound",
+      "args": [
+        5,
+        -2
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Odd",
+      "args": [
+        2
+      ],
+      "result": 3
+    },
+    {
+      "name": "Odd",
+      "args": [
+        "a"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Pi",
+      "args": [],
+      "result": 3.141592653589793
+    },
+    {
+      "name": "Sign",
+      "args": [
+        -5
+      ],
+      "result": {
+        "missing": true
+      }
+    },
+    {
+      "name": "Sign",
+      "args": [
+        "a"
+      ],
+      "result": {
+        "missing": true
+      }
+    },
+    {
+      "name": "Sqrt",
+      "args": [
+        16
+      ],
+      "result": {
+        "missing": true
+      }
+    },
+    {
+      "name": "Sqrt",
+      "args": [
+        -1
+      ],
+      "result": {
+        "missing": true
+      }
+    },
+    {
+      "name": "Exp",
+      "args": [
+        1
+      ],
+      "result": {
+        "missing": true
+      }
+    },
+    {
+      "name": "Exp",
+      "args": [
+        "a"
+      ],
+      "result": {
+        "missing": true
+      }
+    },
+    {
+      "name": "Power",
+      "args": [
+        2,
+        10
+      ],
+      "result": 1024
+    },
+    {
+      "name": "Power",
+      "args": [
+        0,
+        -1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Quotient",
+      "args": [
+        10,
+        3
+      ],
+      "result": 3
+    },
+    {
+      "name": "Quotient",
+      "args": [
+        1,
+        0
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Radians",
+      "args": [
+        180
+      ],
+      "result": 3.141592653589793
+    },
+    {
+      "name": "Radians",
+      "args": [
+        "a"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Round",
+      "args": [
+        2.345,
+        2
+      ],
+      "result": 2.35
+    },
+    {
+      "name": "Round",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        1
+      ],
+      "result": {
+        "array": [
+          [
+            1.5
+          ],
+          [
+            2.5
+          ],
+          [
+            10
+          ]
+        ]
+      }
+    },
+    {
+      "name": "Round",
+      "args": [
+        {
+          "array": [
+            1.26,
+            2.35
+          ]
+        },
+        1
+      ],
+      "result": {
+        "array": [
+          [
+            1.3,
+            2.4
+          ]
+        ]
+      }
+    },
+    {
+      "name": "Round",
+      "args": [
+        "a",
+        1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "RoundDown",
+      "args": [
+        2.789,
+        1
+      ],
+      "result": 2.7
+    },
+    {
+      "name": "RoundDown",
+      "args": [
+        "a",
+        1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "RoundUp",
+      "args": [
+        2.111,
+        1
+      ],
+      "result": 2.2
+    },
+    {
+      "name": "RoundUp",
+      "args": [
+        "a",
+        1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Large",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        2
+      ],
+      "result": 2.5
+    },
+    {
+      "name": "Large",
+      "args": [
+        {
+          "range": "A1:A5"
+        },
+        1
+      ],
+      "result": 10
+    },
+    {
+      "name": "Large",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        5
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Small",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        2
+      ],
+      "result": 2.5
+    },
+    {
+      "name": "Small",
+      "args": [
+        {
+          "range": "A1:A5"
+        },
+        1
+      ],
+      "result": 1.5
+    },
+    {
+      "name": "Small",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        0
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Rank",
+      "args": [
+        2.5,
+        {
+          "range": "A1:A3"
+        }
+      ],
+      "result": 2
+    },
+    {
+      "name": "Rank",
+      "args": [
+        2.5,
+        {
+          "range": "A1:A3"
+        },
+        1
+      ],
+      "result": 2
+    },
+    {
+      "name": "Rank",
+      "args": [
+        99,
+        {
+          "range": "A1:A3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Rank_Eq",
+      "args": [
+        2.5,
+        {
+          "range": "A1:A5"
+        }
+      ],
+      "result": 2
+    },
+    {
+      "name": "Rank_Eq",
+      "args": [
+        99,
+        {
+          "range": "A1:A3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Percentile",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        0.5
+      ],
+      "result": 2.5
+    },
+    {
+      "name": "Percentile",
+      "args": [
+        {
+          "range": "A1:A5"
+        },
+        0.25
+      ],
+      "result": 2
+    },
+    {
+      "name": "Percentile",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        2
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Percentile_Inc",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        0.5
+      ],
+      "result": 2.5
+    },
+    {
+      "name": "Percentile_Inc",
+      "args": [
+        {
+          "range": "A1:A5"
+        },
+        0.25
+      ],
+      "result": 2
+    },
+    {
+      "name": "Percentile_Inc",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        2
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Quartile",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        1
+      ],
+      "result": 2
+    },
+    {
+      "name": "Quartile",
+      "args": [
+        {
+          "range": "A1:A5"
+        },
+        3
+      ],
+      "result": 6.25
+    },
+    {
+      "name": "Quartile",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        9
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Quartile_Inc",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        1
+      ],
+      "result": 2
+    },
+    {
+      "name": "Quartile_Inc",
+      "args": [
+        {
+          "range": "A1:A5"
+        },
+        3
+      ],
+      "result": 6.25
+    },
+    {
+      "name": "Quartile_Inc",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        9
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Correl",
+      "args": [
+        {
+          "range": "C1:C3"
+        },
+        {
+          "range": "D1:D3"
+        }
+      ],
+      "result": 1
+    },
+    {
+      "name": "Correl",
+      "args": [
+        {
+          "range": "C1:C3"
+        },
+        {
+          "range": "A1:A5"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Correl",
+      "args": [
+        {
+          "range": "C1:C3"
+        },
+        {
+          "range": "E1:E2"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Covar",
+      "args": [
+        {
+          "range": "C1:C3"
+        },
+        {
+          "range": "E1:E3"
+        }
+      ],
+      "result": 1.6666666666666667
+    },
+    {
+      "name": "Covar",
+      "args": [
+        {
+          "range": "C1:C3"
+        },
+        {
+          "range": "E1:E2"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Slope",
+      "args": [
+        {
+          "range": "E1:E3"
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": 2.5
+    },
+    {
+      "name": "Slope",
+      "args": [
+        {
+          "range": "E1:E2"
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Intercept",
+      "args": [
+        {
+          "range": "E1:E3"
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": -0.666666666666667
+    },
+    {
+      "name": "Intercept",
+      "args": [
+        {
+          "range": "E1:E2"
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "RSq",
+      "args": [
+        {
+          "range": "E1:E3"
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": 0.9868421052631579
+    },
+    {
+      "name": "RSq",
+      "args": [
+        {
+          "range": "E1:E2"
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Forecast",
+      "args": [
+        4,
+        {
+          "range": "E1:E3"
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": 9.333333333333332
+    },
+    {
+      "name": "Forecast",
+      "args": [
+        4,
+        {
+          "range": "E1:E2"
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Text",
+      "args": [
+        1234.5,
+        "#,##0.00"
+      ],
+      "result": "1,234.50"
+    },
+    {
+      "name": "Text",
+      "args": [
+        0.256,
+        "0.0%"
+      ],
+      "result": "25.6%"
+    },
+    {
+      "name": "Text",
+      "args": [
+        {
+          "range": "A1"
+        },
+        "0.00"
+      ],
+      "result": "1.50"
+    },
+    {
+      "name": "Trim",
+      "args": [
+        "  a   b  "
+      ],
+      "result": "a b"
+    },
+    {
+      "name": "Trim",
+      "args": [
+        {
+          "range": "B1"
+        }
+      ],
+      "result": "abc"
+    },
+    {
+      "name": "Trim",
+      "args": [
+        {
+          "range": "A4"
+        }
+      ],
+      "result": ""
+    },
+    {
+      "name": "Proper",
+      "args": [
+        "hello world"
+      ],
+      "result": "Hello World"
+    },
+    {
+      "name": "Proper",
+      "args": [
+        {
+          "range": "B1:B1"
+        }
+      ],
+      "result": "Abc"
+    },
+    {
+      "name": "Substitute",
+      "args": [
+        "a-b-c",
+        "-",
+        "+"
+      ],
+      "result": "a+b+c"
+    },
+    {
+      "name": "Substitute",
+      "args": [
+        "a-b-c",
+        "-",
+        "+",
+        2
+      ],
+      "result": "a-b+c"
+    },
+    {
+      "name": "Substitute",
+      "args": [
+        "abc",
+        "",
+        "x"
+      ],
+      "result": "abc"
+    },
+    {
+      "name": "Replace",
+      "args": [
+        "abcdef",
+        2,
+        3,
+        "X"
+      ],
+      "result": "aXef"
+    },
+    {
+      "name": "Replace",
+      "args": [
+        "abc",
+        0,
+        1,
+        "x"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Rept",
+      "args": [
+        "ab",
+        3
+      ],
+      "result": "ababab"
+    },
+    {
+      "name": "Rept",
+      "args": [
+        "ab",
+        -1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Clean",
+      "args": [
+        "a\u0007b"
+      ],
+      "result": "ab"
+    },
+    {
+      "name": "Clean",
+      "args": [
+        {
+          "range": "B1"
+        }
+      ],
+      "result": "abc"
+    },
+    {
+      "name": "Find",
+      "args": [
+        "b",
+        "abc"
+      ],
+      "result": 2
+    },
+    {
+      "name": "Find",
+      "args": [
+        "b",
+        "abc",
+        3
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Find",
+      "args": [
+        "z",
+        "abc"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Search",
+      "args": [
+        "B",
+        "abc"
+      ],
+      "result": 2
+    },
+    {
+      "name": "Search",
+      "args": [
+        "a?c",
+        "abc"
+      ],
+      "result": 1
+    },
+    {
+      "name": "Search",
+      "args": [
+        "z",
+        "abc"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Len",
+      "args": [
+        "abc"
+      ],
+      "result": {
+        "missing": true
+      }
+    },
+    {
+      "name": "IfError",
+      "args": [
+        1,
+        2
+      ],
+      "result": 1
+    },
+    {
+      "name": "IfError",
+      "args": [
+        "a",
+        2
+      ],
+      "result": "a"
+    },
+    {
+      "name": "Transpose",
+      "args": [
+        {
+          "array": [
+            1,
+            2
+          ]
+        }
+      ],
+      "result": {
+        "array": [
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "name": "Transpose",
+      "args": [
+        {
+          "range": "C1:D3"
+        }
+      ],
+      "result": {
+        "array": [
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            4,
+            5,
+            6
+          ]
+        ]
+      }
+    },
+    {
+      "name": "Transpose",
+      "args": [
+        {
+          "array": [
+            [
+              1,
+              2
+            ],
+            [
+              3,
+              4
+            ]
+          ]
+        }
+      ],
+      "result": {
+        "array": [
+          [
+            1,
+            3
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      }
+    },
+    {
+      "name": "MMult",
+      "args": [
+        {
+          "range": "C1:D2"
+        },
+        {
+          "range": "C1:D2"
+        }
+      ],
+      "result": {
+        "array": [
+          [
+            9,
+            24
+          ],
+          [
+            12,
+            33
+          ]
+        ]
+      }
+    },
+    {
+      "name": "MMult",
+      "args": [
+        {
+          "range": "C1:C3"
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Npv",
+      "args": [
+        0.1,
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": 4.815927873779113
+    },
+    {
+      "name": "Npv",
+      "args": [
+        0.1,
+        {
+          "range": "A1:A5"
+        }
+      ],
+      "result": 10.94290007513148
+    },
+    {
+      "name": "Npv",
+      "args": [
+        0.1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Irr",
+      "args": [
+        {
+          "array": [
+            -100,
+            60,
+            60
+          ]
+        }
+      ],
+      "result": 0.1306623862918075
+    },
+    {
+      "name": "Irr",
+      "args": [
+        {
+          "range": "A1:A3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Pmt",
+      "args": [
+        0.01,
+        12,
+        1000
+      ],
+      "result": -88.84878867834168
+    },
+    {
+      "name": "Pmt",
+      "args": [
+        0.01,
+        12,
+        1000,
+        0,
+        1
+      ],
+      "result": -87.9690977013284
+    },
+    {
+      "name": "Pmt",
+      "args": [
+        0.01,
+        12,
+        1000,
+        {
+          "missing": true
+        },
+        1
+      ],
+      "result": -87.9690977013284
+    },
+    {
+      "name": "Pmt",
+      "args": [
+        0.01,
+        0,
+        1000
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Fv",
+      "args": [
+        0.01,
+        12,
+        -100
+      ],
+      "result": 1268.2503013196977
+    },
+    {
+      "name": "Fv",
+      "args": [
+        0.01,
+        12,
+        -100,
+        {
+          "missing": true
+        },
+        1
+      ],
+      "result": 1280.9328043328946
+    },
+    {
+      "name": "Pv",
+      "args": [
+        0.01,
+        12,
+        -100
+      ],
+      "result": 1125.5077473484635
+    },
+    {
+      "name": "Pv",
+      "args": [
+        0.01,
+        12,
+        -100,
+        0,
+        1
+      ],
+      "result": 1136.762824821948
+    },
+    {
+      "name": "Rate",
+      "args": [
+        12,
+        -100,
+        1000
+      ],
+      "result": 0.02922854076913774
+    },
+    {
+      "name": "Rate",
+      "args": [
+        "a",
+        -100,
+        1000
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Nper",
+      "args": [
+        0.01,
+        -100,
+        1000
+      ],
+      "result": 10.58864445942323
+    },
+    {
+      "name": "Nper",
+      "args": [
+        0,
+        0,
+        1000
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Ipmt",
+      "args": [
+        0.01,
+        1,
+        12,
+        1000
+      ],
+      "result": -9.999999999999998
+    },
+    {
+      "name": "Ipmt",
+      "args": [
+        0.01,
+        13,
+        12,
+        1000
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Ppmt",
+      "args": [
+        0.01,
+        1,
+        12,
+        1000
+      ],
+      "result": -78.84878867834168
+    },
+    {
+      "name": "Ppmt",
+      "args": [
+        0.01,
+        13,
+        12,
+        1000
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Days",
+      "args": [
+        44200,
+        44100
+      ],
+      "result": 100
+    },
+    {
+      "name": "Days",
+      "args": [
+        "a",
+        1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "NetworkDays",
+      "args": [
+        44200,
+        44230
+      ],
+      "result": 23
+    },
+    {
+      "name": "NetworkDays",
+      "args": [
+        44200,
+        44230,
+        {
+          "range": "C1"
+        }
+      ],
+      "result": 23
+    },
+    {
+      "name": "WorkDay",
+      "args": [
+        44200,
+        10
+      ],
+      "result": 44214
+    },
+    {
+      "name": "WorkDay",
+      "args": [
+        44200,
+        10,
+        {
+          "range": "C1"
+        }
+      ],
+      "result": 44214
+    },
+    {
+      "name": "EoMonth",
+      "args": [
+        44200,
+        1
+      ],
+      "result": 44255
+    },
+    {
+      "name": "EoMonth",
+      "args": [
+        "a",
+        1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "EDate",
+      "args": [
+        44200,
+        1
+      ],
+      "result": 44231
+    },
+    {
+      "name": "EDate",
+      "args": [
+        "a",
+        1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "YearFrac",
+      "args": [
+        44200,
+        44400
+      ],
+      "result": 0.5527777777777778
+    },
+    {
+      "name": "YearFrac",
+      "args": [
+        44200,
+        44400,
+        3
+      ],
+      "result": 0.547945205479452
+    },
+    {
+      "name": "Roman",
+      "args": [
+        1994
+      ],
+      "result": "MCMXCIV"
+    },
+    {
+      "name": "Roman",
+      "args": [
+        -1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Arabic",
+      "args": [
+        "MCMXCIV"
+      ],
+      "result": 1994
+    },
+    {
+      "name": "Arabic",
+      "args": [
+        "zz"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Fisher",
+      "args": [
+        0.5
+      ],
+      "result": 0.5493061443340549
+    },
+    {
+      "name": "Fisher",
+      "args": [
+        2
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Norm_Dist",
+      "args": [
+        1,
+        0,
+        1,
+        true
+      ],
+      "result": 0.841344746068543
+    },
+    {
+      "name": "Norm_Dist",
+      "args": [
+        1,
+        0,
+        1,
+        false
+      ],
+      "result": 0.24197072451914337
+    },
+    {
+      "name": "Norm_Dist",
+      "args": [
+        1,
+        0,
+        0,
+        true
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Norm_S_Dist",
+      "args": [
+        1,
+        true
+      ],
+      "result": 0.841344746068543
+    },
+    {
+      "name": "Norm_S_Dist",
+      "args": [
+        1,
+        false
+      ],
+      "result": 0.24197072451914337
+    },
+    {
+      "name": "Norm_Inv",
+      "args": [
+        0.9,
+        0,
+        1
+      ],
+      "result": 1.2815515655446006
+    },
+    {
+      "name": "Norm_Inv",
+      "args": [
+        2,
+        0,
+        1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Var_S",
+      "args": [
+        {
+          "range": "A1:A3"
+        }
+      ],
+      "result": 21.583333333333336
+    },
+    {
+      "name": "Var_S",
+      "args": [
+        {
+          "range": "A1:A5"
+        }
+      ],
+      "result": 21.583333333333336
+    },
+    {
+      "name": "Var_S",
+      "args": [
+        {
+          "range": "A1:A1"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "StDev_S",
+      "args": [
+        {
+          "range": "A1:A3"
+        }
+      ],
+      "result": 4.645786621588785
+    },
+    {
+      "name": "StDev_S",
+      "args": [
+        {
+          "range": "A1:A5"
+        }
+      ],
+      "result": 4.645786621588785
+    },
+    {
+      "name": "StDev_S",
+      "args": [
+        {
+          "range": "A1:A1"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Mode_Sngl",
+      "args": [
+        {
+          "array": [
+            1,
+            2,
+            2,
+            3
+          ]
+        }
+      ],
+      "result": 2
+    },
+    {
+      "name": "Mode_Sngl",
+      "args": [
+        {
+          "range": "A1:A3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Standardize",
+      "args": [
+        3,
+        2,
+        1
+      ],
+      "result": 1
+    },
+    {
+      "name": "Standardize",
+      "args": [
+        3,
+        2,
+        0
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "AverageIf",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        ">2"
+      ],
+      "result": 6.25
+    },
+    {
+      "name": "AverageIf",
+      "args": [
+        {
+          "range": "A1:A5"
+        },
+        ">2",
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": 2.5
+    },
+    {
+      "name": "AverageIf",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        ">100"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "AverageIfs",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "range": "A1:A3"
+        },
+        ">2"
+      ],
+      "result": 6.25
+    },
+    {
+      "name": "AverageIfs",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "range": "A1:A3"
+        },
+        ">100"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "MaxIfs",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "range": "A1:A3"
+        },
+        ">2"
+      ],
+      "result": 10
+    },
+    {
+      "name": "MaxIfs",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "range": "A1:A3"
+        },
+        ">100"
+      ],
+      "result": 0
+    },
+    {
+      "name": "MinIfs",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "range": "A1:A3"
+        },
+        ">2"
+      ],
+      "result": 2.5
+    },
+    {
+      "name": "MinIfs",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "range": "A1:A3"
+        },
+        ">100"
+      ],
+      "result": 0
+    },
+    {
+      "name": "CountBlank",
+      "args": [
+        {
+          "range": "A1:A5"
+        }
+      ],
+      "result": 1
+    },
+    {
+      "name": "CountBlank",
+      "args": [
+        {
+          "range": "A1:B5"
+        }
+      ],
+      "result": 2
+    },
+    {
+      "name": "IsNumber",
+      "args": [
+        1
+      ],
+      "result": true
+    },
+    {
+      "name": "IsNumber",
+      "args": [
+        "a"
+      ],
+      "result": false
+    },
+    {
+      "name": "IsNumber",
+      "args": [
+        {
+          "range": "A5"
+        }
+      ],
+      "result": false
+    },
+    {
+      "name": "IsText",
+      "args": [
+        "a"
+      ],
+      "result": true
+    },
+    {
+      "name": "IsText",
+      "args": [
+        1
+      ],
+      "result": false
+    },
+    {
+      "name": "IsText",
+      "args": [
+        {
+          "range": "A4"
+        }
+      ],
+      "result": false
+    },
+    {
+      "name": "IsNA",
+      "args": [
+        1
+      ],
+      "result": false
+    },
+    {
+      "name": "IsNA",
+      "args": [
+        {
+          "range": "F1"
+        }
+      ],
+      "result": true
+    },
+    {
+      "name": "IsError",
+      "args": [
+        1
+      ],
+      "result": false
+    },
+    {
+      "name": "IsError",
+      "args": [
+        {
+          "range": "F1"
+        }
+      ],
+      "result": true
+    },
+    {
+      "name": "IsLogical",
+      "args": [
+        true
+      ],
+      "result": true
+    },
+    {
+      "name": "IsLogical",
+      "args": [
+        1
+      ],
+      "result": false
+    },
+    {
+      "name": "IsNonText",
+      "args": [
+        "a"
+      ],
+      "result": false
+    },
+    {
+      "name": "IsNonText",
+      "args": [
+        1
+      ],
+      "result": true
+    },
+    {
+      "name": "IsEven",
+      "args": [
+        2
+      ],
+      "result": true
+    },
+    {
+      "name": "IsEven",
+      "args": [
+        "a"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "IsOdd",
+      "args": [
+        3
+      ],
+      "result": true
+    },
+    {
+      "name": "IsOdd",
+      "args": [
+        "a"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Weekday",
+      "args": [
+        44200
+      ],
+      "result": 2
+    },
+    {
+      "name": "Weekday",
+      "args": [
+        44200,
+        2
+      ],
+      "result": 1
+    },
+    {
+      "name": "Choose",
+      "args": [
+        2,
+        "a",
+        "b"
+      ],
+      "result": "b"
+    },
+    {
+      "name": "Choose",
+      "args": [
+        3,
+        "a",
+        "b"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Choose",
+      "args": [
+        0,
+        "a"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "SumProduct",
+      "args": [
+        {
+          "array": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "array": [
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "result": 32
+    },
+    {
+      "name": "SumProduct",
+      "args": [
+        {
+          "range": "C1:C3"
+        },
+        {
+          "range": "D1:D3"
+        }
+      ],
+      "result": 32
+    },
+    {
+      "name": "SumProduct",
+      "args": [
+        {
+          "range": "A1:A5"
+        },
+        {
+          "range": "B1:B5"
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "SumProduct",
+      "args": [
+        {
+          "range": "C1:C3"
+        },
+        {
+          "range": "D1:D2"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "SumSq",
+      "args": [
+        3,
+        4
+      ],
+      "result": 25
+    },
+    {
+      "name": "SumSq",
+      "args": [
+        {
+          "range": "A1:A5"
+        }
+      ],
+      "result": 108.5
+    },
+    {
+      "name": "Gcd",
+      "args": [
+        12,
+        18
+      ],
+      "result": 6
+    },
+    {
+      "name": "Gcd",
+      "args": [
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": 1
+    },
+    {
+      "name": "Gcd",
+      "args": [
+        -1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Lcm",
+      "args": [
+        4,
+        6
+      ],
+      "result": 12
+    },
+    {
+      "name": "Lcm",
+      "args": [
+        0,
+        5
+      ],
+      "result": 0
+    },
+    {
+      "name": "Concat",
+      "args": [
+        "a",
+        "b",
+        1
+      ],
+      "result": "ab1"
+    },
+    {
+      "name": "Concat",
+      "args": [
+        {
+          "range": "A1:A5"
+        }
+      ],
+      "result": "1.52.510x"
+    },
+    {
+      "name": "Concat",
+      "args": [
+        {
+          "range": "A1:B2"
+        }
+      ],
+      "result": "1.5abc2.5x"
+    },
+    {
+      "name": "TextJoin",
+      "args": [
+        ",",
+        true,
+        {
+          "range": "B1:B5"
+        }
+      ],
+      "result": "abc,x,y,5"
+    },
+    {
+      "name": "TextJoin",
+      "args": [
+        ",",
+        false,
+        {
+          "range": "A1:B4"
+        }
+      ],
+      "result": "1.5,abc,2.5,x,10,y,,"
+    },
+    {
+      "name": "TextJoin",
+      "args": [
+        ",",
+        true,
+        "a",
+        {
+          "missing": true
+        },
+        "b"
+      ],
+      "result": "a,b"
+    },
+    {
+      "name": "Acos",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 1.5707963267948966
+    },
+    {
+      "name": "Asin",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Atan2",
+      "args": [
+        {
+          "empty": true
+        },
+        2
+      ],
+      "result": 1.5707963267948966
+    },
+    {
+      "name": "Atan2",
+      "args": [
+        1,
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Ceiling",
+      "args": [
+        {
+          "empty": true
+        },
+        0.5
+      ],
+      "result": 0
+    },
+    {
+      "name": "Ceiling",
+      "args": [
+        2.1,
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Ceiling_Math",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Combin",
+      "args": [
+        {
+          "empty": true
+        },
+        2
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Combin",
+      "args": [
+        5,
+        {
+          "empty": true
+        }
+      ],
+      "result": 1
+    },
+    {
+      "name": "Degrees",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Even",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Fact",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 1
+    },
+    {
+      "name": "Floor",
+      "args": [
+        {
+          "empty": true
+        },
+        0.5
+      ],
+      "result": 0
+    },
+    {
+      "name": "Floor",
+      "args": [
+        2.7,
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Floor_Math",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Ln",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Log",
+      "args": [
+        {
+          "empty": true
+        },
+        10
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Log",
+      "args": [
+        100,
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Log10",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "MRound",
+      "args": [
+        {
+          "empty": true
+        },
+        3
+      ],
+      "result": 0
+    },
+    {
+      "name": "MRound",
+      "args": [
+        10,
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Odd",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 1
+    },
+    {
+      "name": "Power",
+      "args": [
+        {
+          "empty": true
+        },
+        10
+      ],
+      "result": 0
+    },
+    {
+      "name": "Power",
+      "args": [
+        2,
+        {
+          "empty": true
+        }
+      ],
+      "result": 1
+    },
+    {
+      "name": "Quotient",
+      "args": [
+        {
+          "empty": true
+        },
+        3
+      ],
+      "result": 0
+    },
+    {
+      "name": "Quotient",
+      "args": [
+        10,
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Radians",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Round",
+      "args": [
+        {
+          "empty": true
+        },
+        2
+      ],
+      "result": 0
+    },
+    {
+      "name": "Round",
+      "args": [
+        2.345,
+        {
+          "empty": true
+        }
+      ],
+      "result": 2
+    },
+    {
+      "name": "RoundDown",
+      "args": [
+        {
+          "empty": true
+        },
+        1
+      ],
+      "result": 0
+    },
+    {
+      "name": "RoundDown",
+      "args": [
+        2.789,
+        {
+          "empty": true
+        }
+      ],
+      "result": 2
+    },
+    {
+      "name": "RoundUp",
+      "args": [
+        {
+          "empty": true
+        },
+        1
+      ],
+      "result": 0
+    },
+    {
+      "name": "RoundUp",
+      "args": [
+        2.111,
+        {
+          "empty": true
+        }
+      ],
+      "result": 3
+    },
+    {
+      "name": "Large",
+      "args": [
+        {
+          "empty": true
+        },
+        2
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Large",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Small",
+      "args": [
+        {
+          "empty": true
+        },
+        2
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Small",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Rank",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "A1:A3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Rank",
+      "args": [
+        2.5,
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Rank_Eq",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "A1:A5"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Rank_Eq",
+      "args": [
+        2.5,
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Percentile",
+      "args": [
+        {
+          "empty": true
+        },
+        0.5
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Percentile",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": 1.5
+    },
+    {
+      "name": "Percentile_Inc",
+      "args": [
+        {
+          "empty": true
+        },
+        0.5
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Percentile_Inc",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": 1.5
+    },
+    {
+      "name": "Quartile",
+      "args": [
+        {
+          "empty": true
+        },
+        1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Quartile",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": 1.5
+    },
+    {
+      "name": "Quartile_Inc",
+      "args": [
+        {
+          "empty": true
+        },
+        1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Quartile_Inc",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": 1.5
+    },
+    {
+      "name": "Correl",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "D1:D3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Correl",
+      "args": [
+        {
+          "range": "C1:C3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Covar",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "E1:E3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Covar",
+      "args": [
+        {
+          "range": "C1:C3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Slope",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Slope",
+      "args": [
+        {
+          "range": "E1:E3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Intercept",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Intercept",
+      "args": [
+        {
+          "range": "E1:E3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "RSq",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "RSq",
+      "args": [
+        {
+          "range": "E1:E3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Forecast",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "E1:E3"
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": -0.666666666666667
+    },
+    {
+      "name": "Forecast",
+      "args": [
+        4,
+        {
+          "range": "E1:E3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Text",
+      "args": [
+        {
+          "empty": true
+        },
+        "#,##0.00"
+      ],
+      "result": "0.00"
+    },
+    {
+      "name": "Text",
+      "args": [
+        1234.5,
+        {
+          "empty": true
+        }
+      ],
+      "result": ""
+    },
+    {
+      "name": "Trim",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": ""
+    },
+    {
+      "name": "Proper",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": ""
+    },
+    {
+      "name": "Substitute",
+      "args": [
+        {
+          "empty": true
+        },
+        "-",
+        "+"
+      ],
+      "result": ""
+    },
+    {
+      "name": "Substitute",
+      "args": [
+        "a-b-c",
+        "-",
+        {
+          "empty": true
+        }
+      ],
+      "result": "abc"
+    },
+    {
+      "name": "Replace",
+      "args": [
+        {
+          "empty": true
+        },
+        2,
+        3,
+        "X"
+      ],
+      "result": "X"
+    },
+    {
+      "name": "Replace",
+      "args": [
+        "abcdef",
+        2,
+        3,
+        {
+          "empty": true
+        }
+      ],
+      "result": "aef"
+    },
+    {
+      "name": "Rept",
+      "args": [
+        {
+          "empty": true
+        },
+        3
+      ],
+      "result": ""
+    },
+    {
+      "name": "Rept",
+      "args": [
+        "ab",
+        {
+          "empty": true
+        }
+      ],
+      "result": ""
+    },
+    {
+      "name": "Clean",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": ""
+    },
+    {
+      "name": "Find",
+      "args": [
+        {
+          "empty": true
+        },
+        "abc"
+      ],
+      "result": 1
+    },
+    {
+      "name": "Find",
+      "args": [
+        "b",
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Search",
+      "args": [
+        {
+          "empty": true
+        },
+        "abc"
+      ],
+      "result": 1
+    },
+    {
+      "name": "Search",
+      "args": [
+        "B",
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "IfError",
+      "args": [
+        {
+          "empty": true
+        },
+        2
+      ],
+      "result": 0
+    },
+    {
+      "name": "IfError",
+      "args": [
+        1,
+        {
+          "empty": true
+        }
+      ],
+      "result": 1
+    },
+    {
+      "name": "Transpose",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "MMult",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "C1:D2"
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "MMult",
+      "args": [
+        {
+          "range": "C1:D2"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Npv",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "C1:C3"
+        }
+      ],
+      "result": 6
+    },
+    {
+      "name": "Npv",
+      "args": [
+        0.1,
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Irr",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Pmt",
+      "args": [
+        {
+          "empty": true
+        },
+        12,
+        1000
+      ],
+      "result": -83.33333333333333
+    },
+    {
+      "name": "Pmt",
+      "args": [
+        0.01,
+        12,
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Fv",
+      "args": [
+        {
+          "empty": true
+        },
+        12,
+        -100
+      ],
+      "result": 1200
+    },
+    {
+      "name": "Fv",
+      "args": [
+        0.01,
+        12,
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Pv",
+      "args": [
+        {
+          "empty": true
+        },
+        12,
+        -100
+      ],
+      "result": 1200
+    },
+    {
+      "name": "Pv",
+      "args": [
+        0.01,
+        12,
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Rate",
+      "args": [
+        {
+          "empty": true
+        },
+        -100,
+        1000
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Rate",
+      "args": [
+        12,
+        -100,
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Nper",
+      "args": [
+        {
+          "empty": true
+        },
+        -100,
+        1000
+      ],
+      "result": 10
+    },
+    {
+      "name": "Nper",
+      "args": [
+        0.01,
+        -100,
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Ipmt",
+      "args": [
+        {
+          "empty": true
+        },
+        1,
+        12,
+        1000
+      ],
+      "result": 0
+    },
+    {
+      "name": "Ipmt",
+      "args": [
+        0.01,
+        1,
+        12,
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Ppmt",
+      "args": [
+        {
+          "empty": true
+        },
+        1,
+        12,
+        1000
+      ],
+      "result": -83.33333333333333
+    },
+    {
+      "name": "Ppmt",
+      "args": [
+        0.01,
+        1,
+        12,
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Days",
+      "args": [
+        {
+          "empty": true
+        },
+        44100
+      ],
+      "result": -44100
+    },
+    {
+      "name": "Days",
+      "args": [
+        44200,
+        {
+          "empty": true
+        }
+      ],
+      "result": 44200
+    },
+    {
+      "name": "NetworkDays",
+      "args": [
+        {
+          "empty": true
+        },
+        44230
+      ],
+      "result": 31593
+    },
+    {
+      "name": "NetworkDays",
+      "args": [
+        44200,
+        {
+          "empty": true
+        }
+      ],
+      "result": -31571
+    },
+    {
+      "name": "WorkDay",
+      "args": [
+        {
+          "empty": true
+        },
+        10
+      ],
+      "result": 13
+    },
+    {
+      "name": "WorkDay",
+      "args": [
+        44200,
+        {
+          "empty": true
+        }
+      ],
+      "result": 44200
+    },
+    {
+      "name": "EoMonth",
+      "args": [
+        {
+          "empty": true
+        },
+        1
+      ],
+      "result": 59
+    },
+    {
+      "name": "EoMonth",
+      "args": [
+        44200,
+        {
+          "empty": true
+        }
+      ],
+      "result": 44227
+    },
+    {
+      "name": "EDate",
+      "args": [
+        {
+          "empty": true
+        },
+        1
+      ],
+      "result": 31
+    },
+    {
+      "name": "EDate",
+      "args": [
+        44200,
+        {
+          "empty": true
+        }
+      ],
+      "result": 44200
+    },
+    {
+      "name": "YearFrac",
+      "args": [
+        {
+          "empty": true
+        },
+        44400
+      ],
+      "result": 121.56388888888888
+    },
+    {
+      "name": "YearFrac",
+      "args": [
+        44200,
+        {
+          "empty": true
+        }
+      ],
+      "result": 121.0111111111111
+    },
+    {
+      "name": "Roman",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": ""
+    },
+    {
+      "name": "Arabic",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Fisher",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "Norm_Dist",
+      "args": [
+        {
+          "empty": true
+        },
+        0,
+        1,
+        true
+      ],
+      "result": 0.5
+    },
+    {
+      "name": "Norm_Dist",
+      "args": [
+        1,
+        0,
+        1,
+        {
+          "empty": true
+        }
+      ],
+      "result": 0.24197072451914337
+    },
+    {
+      "name": "Norm_S_Dist",
+      "args": [
+        {
+          "empty": true
+        },
+        true
+      ],
+      "result": 0.5
+    },
+    {
+      "name": "Norm_S_Dist",
+      "args": [
+        1,
+        {
+          "empty": true
+        }
+      ],
+      "result": 0.24197072451914337
+    },
+    {
+      "name": "Norm_Inv",
+      "args": [
+        {
+          "empty": true
+        },
+        0,
+        1
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Norm_Inv",
+      "args": [
+        0.9,
+        0,
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Var_S",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "StDev_S",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Mode_Sngl",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "Standardize",
+      "args": [
+        {
+          "empty": true
+        },
+        2,
+        1
+      ],
+      "result": -2
+    },
+    {
+      "name": "Standardize",
+      "args": [
+        3,
+        2,
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "AverageIf",
+      "args": [
+        {
+          "empty": true
+        },
+        ">2"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "AverageIf",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "AverageIfs",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "A1:A3"
+        },
+        ">2"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "AverageIfs",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "range": "A1:A3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "MaxIfs",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "A1:A3"
+        },
+        ">2"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "MaxIfs",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "range": "A1:A3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "MinIfs",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "range": "A1:A3"
+        },
+        ">2"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "MinIfs",
+      "args": [
+        {
+          "range": "A1:A3"
+        },
+        {
+          "range": "A1:A3"
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": 0
+    },
+    {
+      "name": "CountBlank",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 1
+    },
+    {
+      "name": "IsNumber",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": false
+    },
+    {
+      "name": "IsText",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": false
+    },
+    {
+      "name": "IsNA",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": false
+    },
+    {
+      "name": "IsError",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": false
+    },
+    {
+      "name": "IsLogical",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": false
+    },
+    {
+      "name": "IsNonText",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": true
+    },
+    {
+      "name": "IsEven",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": true
+    },
+    {
+      "name": "IsOdd",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": false
+    },
+    {
+      "name": "Weekday",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": 7
+    },
+    {
+      "name": "Choose",
+      "args": [
+        {
+          "empty": true
+        },
+        "a",
+        "b"
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "SumProduct",
+      "args": [
+        {
+          "empty": true
+        },
+        {
+          "array": [
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "SumProduct",
+      "args": [
+        {
+          "array": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "empty": true
+        }
+      ],
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "name": "SumSq",
+      "args": [
+        {
+          "empty": true
+        },
+        4
+      ],
+      "result": 16
+    },
+    {
+      "name": "SumSq",
+      "args": [
+        3,
+        {
+          "empty": true
+        }
+      ],
+      "result": 9
+    },
+    {
+      "name": "Gcd",
+      "args": [
+        {
+          "empty": true
+        },
+        18
+      ],
+      "result": 18
+    },
+    {
+      "name": "Gcd",
+      "args": [
+        12,
+        {
+          "empty": true
+        }
+      ],
+      "result": 12
+    },
+    {
+      "name": "Lcm",
+      "args": [
+        {
+          "empty": true
+        },
+        6
+      ],
+      "result": 6
+    },
+    {
+      "name": "Lcm",
+      "args": [
+        4,
+        {
+          "empty": true
+        }
+      ],
+      "result": 4
+    },
+    {
+      "name": "Concat",
+      "args": [
+        {
+          "empty": true
+        },
+        "b",
+        1
+      ],
+      "result": "b1"
+    },
+    {
+      "name": "Concat",
+      "args": [
+        "a",
+        "b",
+        {
+          "empty": true
+        }
+      ],
+      "result": "ab"
+    },
+    {
+      "name": "TextJoin",
+      "args": [
+        {
+          "empty": true
+        },
+        true,
+        {
+          "range": "B1:B5"
+        }
+      ],
+      "result": "abcxy5"
+    },
+    {
+      "name": "TextJoin",
+      "args": [
+        ",",
+        true,
+        {
+          "empty": true
+        }
+      ],
+      "result": ""
+    },
+    {
+      "name": "Concat",
+      "args": [
+        "a",
+        {
+          "empty": true
+        },
+        "b"
+      ],
+      "result": "ab"
+    },
+    {
+      "name": "TextJoin",
+      "args": [
+        ",",
+        true,
+        "a",
+        {
+          "empty": true
+        },
+        "b"
+      ],
+      "result": "a,b"
+    },
+    {
+      "name": "Text",
+      "args": [
+        {
+          "empty": true
+        },
+        "0.0"
+      ],
+      "result": "0.0"
+    },
+    {
+      "name": "Trim",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": ""
+    },
+    {
+      "name": "IsNumber",
+      "args": [
+        {
+          "empty": true
+        }
+      ],
+      "result": false
+    },
+    {
+      "name": "Choose",
+      "args": [
+        2,
+        {
+          "empty": true
+        },
+        1
+      ],
+      "result": 1
+    },
+    {
+      "name": "AverageIfs",
+      "args": [
+        {
+          "range": "C1:C3"
+        },
+        {
+          "range": "C1:C3"
+        },
+        ">0",
+        {
+          "range": "D1:D3"
+        },
+        ">0",
+        {
+          "range": "E1:E3"
+        },
+        ">0",
+        {
+          "range": "C1:C3"
+        },
+        ">0"
+      ],
+      "result": 2
+    },
+    {
+      "name": "Choose",
+      "args": [
+        9,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        "nine"
+      ],
+      "result": "nine"
+    }
+  ]
 }

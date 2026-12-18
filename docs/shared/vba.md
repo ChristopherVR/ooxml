@@ -388,7 +388,8 @@ Numeric collection indexes start at one.
   `Substitute`, `TextJoin`, `Npv`, `Pmt`, `NetworkDays`, `Norm_Dist` and others; an underscore
   stands for the dot of `PERCENTILE.INC`) run the workbook's own formula engine through the host's
   `evaluate` callback, so a macro and a cell formula give the same result. They live in the
-  separate entry `ooxml-core/vba/run/excel`, which a host passes to `excelVbaHost` as `extras`
+  separate entry `ooxml-core/vba/run/excel` (about 10.7 KB gzipped; the budget's 143 KB counts the
+  `ooxml-core/vba/run` it imports), which a host passes to `excelVbaHost` as `extras`
   (`ooxml-ui/xlsx` does); the Word, PowerPoint and Visio hosts never load it, and without it
   `excelVbaHost` offers the aggregates above only and the rest raise 438. `evaluate` reads only the
   open workbook: the host refuses it (error 1004) once that workbook is replaced or closed, so a
@@ -400,11 +401,17 @@ Numeric collection indexes start at one.
   those Excel's `WorksheetFunction` does not have (`Mod`, `Sign`, `Sqrt`, `Exp`, `Len`) raise
   error 438, as does every function when the host gives no `evaluate`. An error value raises
   1004 from `WorksheetFunction` and is returned by `Application`.
+  Each function takes as many arguments as Excel's own `WorksheetFunction` type information lists
+  (29 for `AverageIfs`, `MaxIfs`, `MinIfs`, `Concat` and `TextJoin`, 30 for `Choose`, `Npv` and
+  `SumProduct`, and so on). A VBA `Empty` argument acts as a blank cell (`Concat("a", Empty, "b")`
+  is `"ab"`, `Trim(Empty)` is `""`, `IsNumber(Empty)` is False and `Text(Empty, "0.0")` is
+  `"0.0"`); it needs the last cell of the sheet to be blank and raises 1004 otherwise.
+  `Transpose` and `MMult` always return a VBA array, even of one element.
   The results are compared with `__fixtures__/excel-worksheet-functions.json`, recorded from
   desktop Excel by `scripts/vba-worksheet-functions-fixture.ps1`: Excel evaluates the same
   function as a formula over the same data sheet (not as a `WorksheetFunction` call from VBA), so
   a formula error value stands for a raised 1004, and a function that Excel's `WorksheetFunction`
-  object lacks stands for 438. The fixture holds 229 cases for all 95 functions and the five
+  object lacks stands for 438. The fixture holds 392 cases for all 95 functions, with `Empty` in the first and last position of each and the five
   that Excel lacks. It does not cover an omitted trailing argument or a real VBA call into Excel.
 
 - Excel macros can format cells through `Range.Font` (`Name`, `Size`, `Bold`, `Italic`,
@@ -430,8 +437,10 @@ Numeric collection indexes start at one.
   changes nothing, a value that differs inside the span reads as `Null`, and a change that covers
   the whole text becomes the cell's own format. A number, a formula or an empty cell has no
   characters, so Excel (and this host) formats the whole cell. A negative start or length, or a
-  range of several cells, raises 1004 (Excel accepts the latter). A cell carries at most 4,096
-  runs and 32,767 characters. The write is one undo step; the runs save and reload with the
+  range of several cells, raises 1004 (Excel accepts the latter). A cell carries at most 1,024
+  runs (the limit of the collaboration codec, which drops the runs of a cell above it) and 32,767
+  characters. A span never splits a surrogate pair: it widens to the whole pair, because the shared
+  text of a collaboration session turns a lone half into U+FFFD and the runs no longer fit it. The write is one undo step; the runs save and reload with the
   other runs of the cell kept. `Range.Font` over a rich-text cell still reads the cell's own font
   where Excel reports `Null` for a mixed one.
 - Word range positions are zero-based and cover the main body. Paragraph text includes its

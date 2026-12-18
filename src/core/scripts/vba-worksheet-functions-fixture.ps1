@@ -30,6 +30,8 @@ try {
 		if ($a -is [string] -or $a -is [bool] -or $a -is [decimal] -or $a -is [double] -or $a -is [int] -or $a -is [long]) { return Format-Literal $a }
 		if ($a.PSObject.Properties['range']) { return $a.range }
 		if ($a.PSObject.Properties['missing']) { return '' }
+		# A VBA Empty is a blank cell to a formula: Z99 is never filled.
+		if ($a.PSObject.Properties['empty']) { return 'Z99' }
 		$rows = @($a.array)
 		if ($rows.Count -gt 0 -and $rows[0] -is [System.Array]) {
 			return '{' + (($rows | ForEach-Object { (@($_) | ForEach-Object { Format-Literal $_ }) -join ',' }) -join ';') + '}'

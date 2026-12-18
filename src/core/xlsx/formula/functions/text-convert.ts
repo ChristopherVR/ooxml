@@ -84,6 +84,9 @@ export const TEXT_CONVERT: FunctionSpec[] = [
 			const format = str(args[1]);
 			// Excel's TEXT takes a format of at most 255 characters and returns at most 255.
 			if (format.length > MAX_TEXT_RESULT) fail(ERR.VALUE);
+			// Checked in Excel: an empty format gives "", and a blank cell is the number 0, even for @.
+			if (format === '') return '';
+			if (value === null) value = 0;
 			const text = formatValue(value, format, { date1904: ctx.date1904 }).text;
 			return text.length > MAX_TEXT_RESULT ? fail(ERR.VALUE) : text;
 		},

@@ -13,7 +13,14 @@ import { VbaRunner } from '../runner';
 import { channel } from '../test-channel';
 import type { VbaWireValue } from '../wire';
 
-type Arg = string | number | boolean | { range: string } | { missing: true } | { array: unknown[] };
+type Arg =
+	| string
+	| number
+	| boolean
+	| { range: string }
+	| { missing: true }
+	| { empty: true }
+	| { array: unknown[] };
 type Expected =
 	| number
 	| string
@@ -129,6 +136,7 @@ describe('WorksheetFunction through the formula engine', () => {
 				if (typeof arg === 'number' || typeof arg === 'boolean') return String(arg);
 				if ('range' in arg) return `Range("${arg.range}")`;
 				if ('missing' in arg) return '';
+				if ('empty' in arg) return 'Empty';
 				const rows = arg.array;
 				if (!Array.isArray(rows[0])) return `Array(${rows.join(', ')})`;
 				const grid = rows as number[][];
@@ -175,6 +183,17 @@ describe('WorksheetFunction through the formula engine', () => {
 			"Bob's Data",
 		);
 		expect(result).toMatchObject({ ok: true, value: { t: 'string', v: '7,2' } });
+	});
+
+	it('returns a one-element array from Transpose and MMult, as Excel does', async () => {
+		for (const call of [
+			'WorksheetFunction.Transpose(Array(5))',
+			'WorksheetFunction.MMult(Array(2), Array(3))',
+		]) {
+			const { result } = await run(go(call));
+			expect(result.value?.t).toBe('array');
+			expect(rowsOf(result.value!)).toEqual([[call.includes('MMult') ? 6 : 5]]);
+		}
 	});
 
 	it('handles an array result as a VBA array and an array where a scalar is expected', async () => {
