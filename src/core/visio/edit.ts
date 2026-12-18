@@ -309,7 +309,7 @@ async function dropRemovedIssues(
 		const opened = pkg ?? (await VisioPackage.openReadOnly(bytes, limits));
 		const documentPart = (await related(opened, '', 'document'))!;
 		if (!(await related(opened, documentPart, 'validation', false))) return result;
-		const { dropIssuesOfRemovedTargets } = await import('./edit-validation-prune');
+		const { dropIssuesOfRemovedTargets } = await import('./edit-validation');
 		return dropIssuesOfRemovedTargets(
 			// The edit changed the pages of its own package in place.
 			await VisioPackage.openReadOnly(bytes, limits),

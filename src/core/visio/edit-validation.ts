@@ -13,6 +13,9 @@ import { fail } from './package-common';
 import { attribute, child, children } from './sheet';
 import { mergeVisioRuleResults } from './validation-issues';
 
+// One lazy chunk serves every edit of the part.
+export { dropIssuesOfRemovedTargets } from './edit-validation-prune';
+
 /** Which pages and shapes a drawing has, read page by page as issues name them. */
 function targetReader(
 	{ pkg, check }: RelatedPartEdit,
