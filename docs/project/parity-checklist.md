@@ -3336,7 +3336,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       neither command reaches them; Compress with "Apply only to this picture" off covers the
       pictures of the part being edited (body, or the open header, footer or note), not the whole
       document; a picture whose colour profile does not fit the result (CMYK, gray, damaged) is
-      skipped; accepting a tracked Change Picture leaves the old image part in the package, as
+      skipped; a turned photo is stored upright when its cropped areas are deleted; accepting a tracked Change Picture leaves the old image part in the package, as
       deleting any picture does; and a picture copied to another document brings its image along
       only between editors on one page (between tabs it is left out, with a message).
 - [x] **P2** Draw tab: drawing, the eraser, the lasso, Ink to Shape, Ink Replay and the clipboard

@@ -257,7 +257,7 @@ export async function compressRasterImage(
 		return { status: 'skipped', reason: 'unsupported' };
 	}
 
-	const { rasterMetadata, withRasterMetadata } = await import('./raster-metadata');
+	const { rasterMetadata, uprightRaster, withRasterMetadata } = await import('./raster-metadata');
 	const metadata = rasterMetadata(bytes, info.mimeType);
 	if (metadata.foreignProfile) return { status: 'skipped', reason: 'color-profile' };
 	const turned = metadata.orientation !== undefined;
@@ -283,23 +283,24 @@ export async function compressRasterImage(
 	if (!decoded) return { status: 'skipped', reason: 'unsupported' };
 
 	let { maxWidthPx, maxHeightPx } = options;
-	let deleteCrop = options.deleteCrop;
 	if (turned) {
-		// The crop and the drawn size may be meant for the picture as it is turned or as it is
-		// stored, which programs do not agree on: keep the crop, and enough pixels either way.
-		if (deleteCrop && canDeleteCrop(options.crop)) {
-			maxWidthPx /= 1 - options.crop[0] - options.crop[2];
-			maxHeightPx /= 1 - options.crop[1] - options.crop[3];
+		if (options.deleteCrop && canDeleteCrop(options.crop)) {
+			// What the crop hides must go, and programs do not agree on whether a crop is meant for the
+			// picture as stored or as turned. Store the pixels the way they are shown, without the
+			// mark, so that what is cut is what the user saw cropped and every program shows the rest.
+			decoded = uprightRaster(decoded, metadata.orientation!);
+			delete metadata.orientation;
+		} else {
+			// The drawn size may be meant either way too: keep enough pixels for both.
+			maxWidthPx = maxHeightPx = Math.max(maxWidthPx, maxHeightPx);
 		}
-		deleteCrop = false;
-		maxWidthPx = maxHeightPx = Math.max(maxWidthPx, maxHeightPx);
 	}
 	const { raster, deletedCrop } = resampleRaster(
 		decoded,
 		maxWidthPx,
 		maxHeightPx,
 		options.crop,
-		deleteCrop,
+		options.deleteCrop,
 	);
 	// Storing the same pixels again would only lose quality (JPEG, and PNG with 16 bits a sample).
 	if (

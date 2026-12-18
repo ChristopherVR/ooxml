@@ -4,6 +4,7 @@ import { crc32 } from '../digest/crc32';
 import { decodePng, pngChunks } from './raster-decode';
 import { encodePng } from './raster-encode';
 import { inspectRasterImage } from './raster-image';
+import { uprightRaster } from './raster-metadata';
 import { compressRasterImage, encodeJpeg, resampleRaster } from './raster-resample';
 
 function noise(width: number, height: number): Uint8Array {
@@ -145,14 +146,44 @@ describe('what a compressed picture keeps', () => {
 		expect(pngChunks(out.bytes).find(({ type }) => type === 'eXIf')?.data[18]).toBe(8);
 	});
 
-	it('keeps the crop of a turned photo, and the pixels the part that shows needs', async () => {
-		const photo = withSegments(await encodeJpeg(160, 80, noise(160, 80), 0.9), exif(6));
-		const out = await compressRasterImage(photo, 'image/jpeg', {
-			...half,
+	it('turns stored pixels the way each orientation is shown', () => {
+		const shown = (width: number, height: number, orientation: number) => {
+			const out = uprightRaster(
+				{ width, height, rgb: Uint8Array.of(1, 1, 1, 2, 2, 2), alpha: Uint8Array.of(1, 2) },
+				orientation,
+			);
+			expect([...out.alpha!]).toEqual([out.rgb[0], out.rgb[3]]);
+			return `${out.width}x${out.height} ${out.rgb[0]}${out.rgb[3]}`;
+		};
+		// Two pixels side by side, then two above each other.
+		expect([2, 3, 4, 5, 6, 7, 8].map((orientation) => shown(2, 1, orientation))).toEqual([
+			...['2x1 21', '2x1 21', '2x1 12'],
+			...['1x2 12', '1x2 12', '1x2 21', '1x2 21'],
+		]);
+		expect([2, 3, 4, 5, 6, 7, 8].map((orientation) => shown(1, 2, orientation))).toEqual([
+			...['1x2 12', '1x2 21', '1x2 21'],
+			...['2x1 12', '2x1 21', '2x1 21', '2x1 12'],
+		]);
+	});
+
+	it('cuts what a turned picture shows as cropped, and leaves no hidden pixels', async () => {
+		// Red above blue as stored; orientation 6 shows red on the right.
+		const rgb = new Uint8Array(160 * 80 * 3);
+		for (let at = 0; at < rgb.length; at += 3) rgb[at < rgb.length / 2 ? at : at + 2] = 255;
+		const png = pngWith(encodePng(160, 80, rgb), 'eXIf', exif(6).subarray(10));
+		const out = await compressRasterImage(png, 'image/png', {
+			maxWidthPx: 1000,
+			maxHeightPx: 1000,
+			keepFormat: true,
+			allowLarger: true,
 			crop: [0.5, 0, 0, 0],
 			deleteCrop: true,
 		});
-		expect(out).toMatchObject({ status: 'compressed', deletedCrop: false, width: 80 });
+		if (out.status !== 'compressed') throw new Error(out.reason);
+		expect(out).toMatchObject({ deletedCrop: true, width: 40, height: 160 });
+		expect(pngChunks(out.bytes).some(({ type }) => type === 'eXIf')).toBe(false);
+		const left = decodePng(out.bytes)!.rgb;
+		expect(left.every((value, at) => value === (at % 3 ? 0 : 255))).toBe(true);
 	});
 
 	it('keeps the colour profile of a JPEG, also one in several segments', async () => {

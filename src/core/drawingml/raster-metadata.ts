@@ -3,7 +3,7 @@
 // and order, so both are carried over as they are and every program shows the picture as before.
 // Loaded when a picture is compressed, not with the entry points that can.
 import { unzlibSync, zlibSync } from 'fflate';
-import { pngChunks } from './raster-decode';
+import { pngChunks, type DecodedRaster } from './raster-decode';
 import { joinBytes as join, pngChunk } from './raster-encode';
 
 export interface RasterMetadata {
@@ -121,6 +121,32 @@ export const rasterMetadata = (
 	bytes: Uint8Array,
 	mimeType: 'image/jpeg' | 'image/png',
 ): RasterMetadata => (mimeType === 'image/jpeg' ? jpegMetadata(bytes) : pngMetadata(bytes));
+
+/** The stored pixels of a picture with Exif `orientation` in the order viewers show them. */
+export function uprightRaster(stored: DecodedRaster, orientation: number): DecodedRaster {
+	const swapped = orientation >= 5;
+	const width = swapped ? stored.height : stored.width;
+	const height = swapped ? stored.width : stored.height;
+	const fromRight =
+		orientation === 2 || orientation === 3 || orientation === 7 || orientation === 8;
+	const fromBottom =
+		orientation === 3 || orientation === 4 || orientation === 6 || orientation === 7;
+	const rgb = new Uint8Array(width * height * 3);
+	const alpha = stored.alpha && new Uint8Array(width * height);
+	for (let y = 0, to = 0; y < height; y++)
+		for (let x = 0; x < width; x++, to++) {
+			const along = swapped ? y : x;
+			const down = swapped ? x : y;
+			const column = fromRight ? stored.width - 1 - along : along;
+			const row = fromBottom ? stored.height - 1 - down : down;
+			const from = row * stored.width + column;
+			rgb[to * 3] = stored.rgb[from * 3]!;
+			rgb[to * 3 + 1] = stored.rgb[from * 3 + 1]!;
+			rgb[to * 3 + 2] = stored.rgb[from * 3 + 2]!;
+			if (alpha) alpha[to] = stored.alpha![from]!;
+		}
+	return { width, height, rgb, ...(alpha && { alpha }) };
+}
 
 function segment(marker: number, data: Uint8Array): Uint8Array {
 	const size = data.length + 2;
