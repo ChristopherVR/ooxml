@@ -4438,6 +4438,11 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 ### Editing and behaviour
 
+- [x] **P2** Visio's [Layer Properties](https://support.microsoft.com/en-us/visio/video-manage-shapes-by-adding-layers)
+      could save a viewing-only hide when the user changed only Print. Only edited boxes now
+      affect the saved layer flags. A local hide stays local unless Visible is explicitly changed.
+      Evidence: `e2e/visio/layer-properties.spec.ts` saves and reopens a VSDX on all six bindings.
+
 - [x] **P2** Small caps in Visio are `Char.Style` bit 8, not `Char.Case` (which has no small-caps
       value: Visio 16 draws a Case of 3 as plain text in `TEXTWIDTH` and every export, and a Case
       under Style 8 changes nothing). A run with that bit draws each lowercase letter as its

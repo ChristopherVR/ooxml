@@ -27,6 +27,7 @@ export class ViewerLayerProperties {
 	#table: HTMLTableElement;
 	#note: HTMLElement;
 	#generation: number | undefined;
+	#initialChecks = new WeakMap<HTMLInputElement, boolean>();
 	constructor(
 		private readonly root: ShadowRoot,
 		private readonly controller: ViewerController,
@@ -101,6 +102,7 @@ export class ViewerLayerProperties {
 					box.setAttribute('aria-label', `${name}: ${title}`);
 					const override = flag === 'visible' ? overrides.get(source.id)?.get(layer.id) : undefined;
 					box.checked = override ?? saved(layer, flag);
+					this.#initialChecks.set(box, box.checked);
 					// A read-only drawing can only be shown differently, not saved.
 					box.disabled = !editable && flag !== 'visible';
 					const holder = cell('td');
@@ -143,26 +145,30 @@ export class ViewerLayerProperties {
 				layerId = row.dataset.layerId!;
 			const layer = sources.get(pageId)?.layers?.find((candidate) => candidate.id === layerId);
 			if (!layer) continue;
-			const value = (flag: Flag) =>
-				row.querySelector<HTMLInputElement>(`input[data-flag="${flag}"]`)!.checked;
+			// Untouched boxes can differ from saved flags when a visibility override is active.
+			const changes = new Map<Flag, boolean>();
+			for (const [flag] of FLAGS) {
+				const box = row.querySelector<HTMLInputElement>(`input[data-flag="${flag}"]`);
+				if (!box) continue;
+				const before = this.#initialChecks.get(box);
+				if (before !== undefined && box.checked !== before) changes.set(flag, box.checked);
+			}
+			const visible = changes.get('visible');
 			if (!editable) {
-				shown.push({
-					pageId,
-					layerId,
-					visible: value('visible') === layer.visible ? null : value('visible'),
-				});
+				if (visible !== undefined)
+					shown.push({ pageId, layerId, visible: visible === layer.visible ? null : visible });
 				continue;
 			}
-			const changed = FLAGS.filter(([flag]) => value(flag) !== saved(layer, flag));
+			const changed = [...changes].filter(([flag, value]) => value !== saved(layer, flag));
 			if (changed.length)
 				edits.push({
 					type: 'set-layer-properties',
 					pageId,
 					layerId,
-					...Object.fromEntries(changed.map(([flag]) => [flag, value(flag)])),
+					...Object.fromEntries(changed),
 				});
-			// The saved flag now says it; a display-only override would mask it.
-			shown.push({ pageId, layerId, visible: null });
+			// Only a deliberate Visible change replaces the display-only override.
+			if (visible !== undefined) shown.push({ pageId, layerId, visible: null });
 		}
 		this.dialog.busy(true);
 		try {
