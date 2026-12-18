@@ -24,6 +24,10 @@ export default {
 							find: /^ooxml-ui\/bindings$/,
 							replacement: `${ooxml}src/ui/src/bindings/index.ts`,
 						},
+						{
+							find: /^ooxml-ui\/bindings\/(react|vue|solid)$/,
+							replacement: `${ooxml}src/ui/src/bindings/$1.ts`,
+						},
 					]
 				: []),
 			{

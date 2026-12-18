@@ -54,6 +54,7 @@ import {
 } from './storage';
 import css from './teams-app.css?raw';
 import { moveTeamsRegion } from './regions';
+import { lifecycleListener } from './lifecycle';
 import { threadPane } from './thread-pane';
 import { followedThreads } from './followed-threads';
 import { draftList } from './draft-list';
@@ -229,6 +230,8 @@ export class TeamsApp extends TeamsLitElement {
 		(item) => this.announce(item),
 		() => this.i18n,
 	);
+	/** `disconnect()` was called: no client runs until `connect()`. */
+	private offline = false;
 	private toastTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly activityToastTimers = new Map<string, ReturnType<typeof setTimeout>>();
 	private highlightTimer: ReturnType<typeof setTimeout> | undefined;
@@ -282,11 +285,70 @@ export class TeamsApp extends TeamsLitElement {
 		this.chatDensity = 'comfy';
 		this.showAppNames = true;
 		this.authRevision = 0;
+		this.teams.subscribe(
+			lifecycleListener(
+				() => ({ client: this.teams.client, state: this.teams.state }),
+				(name, detail) =>
+					this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true })),
+			),
+		);
 	}
 
 	/** The core client behind this element, for hosts that want the raw actions. */
 	get client(): TeamsClient | null {
 		return this.teams.client;
+	}
+
+	// ---- host API (the framework bindings' handle) -------------------------------------------
+	/** The state the element shows, or `null` while no client runs. */
+	getState(): TeamsState | null {
+		return this.teams.state;
+	}
+
+	/**
+	 * Calls `listener` after every state change and whenever the client is replaced or stopped, for
+	 * the life of the element: one subscription follows every client it creates.
+	 */
+	subscribeState(listener: () => void): () => void {
+		return this.teams.subscribe(listener);
+	}
+
+	/** Starts the client again (after `disconnect()`, or to reconnect now). */
+	connect(): void {
+		this.offline = false;
+		this.teams.stop();
+		this.requestUpdate();
+	}
+
+	/** Stops the client and keeps it stopped until `connect()`; the workspace stays on screen. */
+	disconnect(): void {
+		this.offline = true;
+		this.teams.stop();
+		this.requestUpdate();
+	}
+
+	/** Opens a channel or chat as if it was clicked. `false` when an unsaved preview kept it. */
+	openChannel(channelId: string): boolean {
+		return this.selectChannel(channelId);
+	}
+
+	/** Opens the call (pre-join first) of a channel or chat; default the selected one. */
+	startCall(channelId?: string): void {
+		this.startMeeting(channelId);
+	}
+
+	/** Moves the keyboard to the message box, or to the app bar when there is none. */
+	focusWorkspace(): boolean {
+		const composer = this.renderRoot.querySelector('main office-ui-chat-composer:not([disabled])');
+		const input =
+			composer?.shadowRoot?.querySelector<HTMLTextAreaElement>('textarea:not(:disabled)');
+		if (input) {
+			input.focus({ preventScroll: true });
+			return true;
+		}
+		const rail = this.renderRoot.querySelector<HTMLElement>('office-ui-app-rail');
+		rail?.focus();
+		return Boolean(rail);
 	}
 
 	override connectedCallback(): void {
@@ -331,6 +393,7 @@ export class TeamsApp extends TeamsLitElement {
 
 	protected override willUpdate(changed: PropertyValues<this>): void {
 		if (this.popoutRequested) return;
+		if (this.offline) return this.teams.stop();
 		const base = this.resolveConfig();
 		const waiting = this.signIn.gate(base);
 		const authKey = `${waiting}|${this.signIn.session?.token ?? ''}`;
@@ -385,14 +448,27 @@ export class TeamsApp extends TeamsLitElement {
 			'browser'
 				? 'browser'
 				: 'teams';
-		this.teams.start({
-			workspaceId,
-			user: named,
-			config: this.signIn.apply(base),
-			moderator: account?.role === 'moderator',
-			storage: safeStorage,
-			...(this.uploadFile ? { uploadFile: this.uploadFile } : {}),
-		});
+		try {
+			this.teams.start({
+				workspaceId,
+				user: named,
+				config: this.signIn.apply(base),
+				moderator: account?.role === 'moderator',
+				storage: safeStorage,
+				...(this.uploadFile ? { uploadFile: this.uploadFile } : {}),
+			});
+		} catch (cause) {
+			this.teams.stop();
+			const error = cause instanceof Error ? cause : new Error(String(cause));
+			this.dispatchEvent(
+				new CustomEvent('teams-error', {
+					detail: { kind: 'start', error },
+					bubbles: true,
+					composed: true,
+				}),
+			);
+			return;
+		}
 		this.dispatchEvent(
 			new CustomEvent('teams-ready', { detail: { user: named }, bubbles: true, composed: true }),
 		);

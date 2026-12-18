@@ -1,12 +1,14 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { angularOutputName, optionNames, propKeys } from 'ooxml-ui/bindings';
+import { angularOutputName, handleKeys, optionNames, propKeys } from 'ooxml-ui/bindings';
 import { describe, expect, it } from 'vitest';
 import { TEAMS_CONTRACT } from './index';
 
 // The framework libraries are not installed in this package, so the component bindings are
-// checked at the source: every one routes props, events and the host class through bindTeams.
+// checked at the source: every one routes props, events and the host class through bindTeams,
+// directly (Angular) or through mountTeamsElement (the shared React, Vue and Solid factories,
+// Svelte and vanilla).
 const bindings = {
 	react: 'react/src/index.ts',
 	vue: 'vue/src/index.ts',
@@ -17,9 +19,9 @@ const bindings = {
 } as const;
 const classProp = {
 	react: /className/,
-	vue: /fall through/,
-	solid: /props\.class/,
-	svelte: /props\.class/,
+	vue: /mirrorClass\(host/,
+	solid: /target\.class \?\? target\.className/,
+	svelte: /svelteTeamsOptions\(props\)/,
 	angular: /@Input\(\) className/,
 	vanilla: /TeamsElementProps/,
 } as const;
@@ -27,7 +29,7 @@ const classProp = {
 describe.each(Object.entries(bindings))('%s binding', (name, file) => {
 	const source = readFileSync(resolve(process.cwd(), 'packages', file), 'utf8');
 	it('uses the shared bindTeams wiring instead of its own copy', () => {
-		expect(source).toContain('bindTeams(');
+		expect(source).toMatch(/bindTeams\(|mountTeamsElement\(/);
 		expect(source).not.toContain('applyTeamsProps(');
 		expect(source).not.toContain('listenTeamsEvents(');
 	});
@@ -63,10 +65,9 @@ describe('contract parity', () => {
 		const props = /props: \{([\s\S]*?)\n\t\},/u.exec(source)?.[1] ?? '';
 		const names = [...props.matchAll(/^\t\t(\w+):/gmu)].map((match) => match[1]!);
 		expect(sorted(names)).toEqual(sorted(propKeys(TEAMS_CONTRACT)));
-		const emits = /emits: \[([^\]]*)\]/u.exec(source)?.[1] ?? '';
-		const kebab = (option: string) =>
-			option.slice(2).replace(/[A-Z]/gu, (c, at: number) => (at ? '-' : '') + c.toLowerCase());
-		expect(sorted(emits.match(/[\w-]+/gu) ?? [])).toEqual(sorted(options.map(kebab)));
+		// One emit per handler, named from the contract (`onOpenFile` is `open-file`).
+		expect(source).toContain('emits: optionNames(TEAMS_CONTRACT).map(emitName)');
+		expect(source).toContain('defineVueBinding(');
 	});
 	it('Angular has one input per key (plus className) and one output per handler', () => {
 		const source = read('angular/src/index.ts');
@@ -74,5 +75,26 @@ describe('contract parity', () => {
 		expect(sorted(inputs)).toEqual(sorted([...propKeys(TEAMS_CONTRACT), 'className']));
 		const outputs = [...source.matchAll(/@Output\(\) (\w+)/gu)].map((match) => match[1]!);
 		expect(sorted(outputs)).toEqual(sorted(options.map(angularOutputName)));
+	});
+});
+
+// Every binding exposes the same handle: the factories and Angular install TEAMS_HANDLE, vanilla
+// returns mountTeamsElement's handle, and Svelte exports one function per member.
+describe('handle parity', () => {
+	const read = (file: string): string =>
+		readFileSync(resolve(process.cwd(), 'packages', file), 'utf8');
+	it.each(['react/src/index.ts', 'vue/src/index.ts', 'solid/src/index.ts', 'angular/src/index.ts'])(
+		'%s installs TEAMS_HANDLE',
+		(file) => expect(read(file)).toMatch(/handle: TEAMS_HANDLE|\tTEAMS_HANDLE,\n\t\(self\)/u),
+	);
+	it('Svelte exports a function for every handle member', () => {
+		const source = read('svelte/src/Teams.svelte');
+		for (const key of handleKeys(TEAMS_CONTRACT.handle)) {
+			const name = key === 'element' ? 'getElement' : key === 'client' ? 'getClient' : key;
+			expect(source, key).toMatch(new RegExp(`export const ${name}\\b`, 'u'));
+		}
+	});
+	it('vanilla returns the mounted element handle', () => {
+		expect(read('vanilla/src/index.ts')).toContain('mountTeamsElement(container, props)');
 	});
 });

@@ -20,11 +20,35 @@ export {
 	applyTeamsProps,
 	bindTeams,
 	listenTeamsEvents,
+	mountTeamsElement,
 	pickTeamsProps,
+	teamsHandle,
+	teamsStateSource,
 	TEAMS_CONTRACT,
+	TEAMS_HANDLE,
+	TEAMS_HANDLE_OPTIONS,
+	type MountedTeamsElement,
 	type TeamsBinding,
 	type TeamsElementProps,
+	type TeamsHandle,
 	type TeamsProps,
+	type TeamsSessionDetail,
+	type TeamsStateSource,
 } from './bind';
+export type {
+	TeamsClientChangeDetail,
+	TeamsErrorDetail,
+	TeamsLifecycleEvents,
+	TeamsStatusDetail,
+} from './lifecycle';
 export * from './store';
 export { loadConfig, loadIdentity, safeStorage, saveConfig, saveIdentity } from './storage';
+export {
+	TEAMS_BLOCKS,
+	createTeamsBlocks,
+	renderTeamsBlock,
+	type TeamsBlockKind,
+	type TeamsBlockOptions,
+	type TeamsBlockSource,
+	type TeamsBlocks,
+} from './blocks';

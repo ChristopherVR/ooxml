@@ -105,16 +105,16 @@ async function bundleDeclarations(name, manifest, distDir) {
 /** Svelte ships the component source; its helper import is repointed at the bundled runtime. */
 async function writeSvelteComponent(distDir) {
 	const source = await readFile(path.join(packagesDir, 'svelte/src/Teams.svelte'), 'utf8');
-	const component = source.replace(/from 'teams-viewer'/g, "from './runtime.js'");
+	const component = source.replace(/from '\.\/runtime'/g, "from './runtime.js'");
 	if (component === source)
-		throw new Error("Teams.svelte no longer imports from 'teams-viewer'; update this step");
+		throw new Error("Teams.svelte no longer imports from './runtime'; update this step");
 	await writeFile(path.join(distDir, 'Teams.svelte'), component);
 	await writeFile(
 		path.join(distDir, 'index.d.ts'),
 		[
 			"import type { Component } from 'svelte';",
-			"import type { TeamsProps } from './runtime';",
-			'declare const Teams: Component<TeamsProps>;',
+			"import type { TeamsSvelteExports, TeamsSvelteProps } from './runtime';",
+			"declare const Teams: Component<TeamsSvelteProps, TeamsSvelteExports, 'handle'>;",
 			'export default Teams;',
 			'',
 		].join('\n'),

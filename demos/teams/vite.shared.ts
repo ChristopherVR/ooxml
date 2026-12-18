@@ -36,6 +36,11 @@ export function sharedConfig(port: number): UserConfig {
 							{ find: /^ooxml-core\/(.+)$/, replacement: `${ooxml}src/core/$1` },
 							{ find: /^ooxml-ui$/, replacement: `${ooxml}src/ui/src/index.ts` },
 							{ find: /^ooxml-ui\/teams$/, replacement: `${ooxml}src/ui/src/teams/index.ts` },
+							{ find: /^ooxml-ui\/bindings$/, replacement: `${ooxml}src/ui/src/bindings/index.ts` },
+							{
+								find: /^ooxml-ui\/bindings\/(react|vue|solid)$/,
+								replacement: `${ooxml}src/ui/src/bindings/$1.ts`,
+							},
 							{
 								find: /^ooxml-ui\/pptx\/dom$/,
 								replacement: `${ooxml}src/ui/dist/pptx/dom/index.mjs`,

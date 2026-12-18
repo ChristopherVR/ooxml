@@ -38,6 +38,8 @@ export class TeamsController implements ReactiveController {
 	private raw: TeamsState | null = null;
 	private shown: { raw: TeamsState; i18n: TeamsI18n; state: TeamsState } | undefined;
 	private off: (() => void)[] = [];
+	/** Hosts and bindings that follow the state across client restarts (`subscribe`). */
+	private readonly listeners = new Set<() => void>();
 	private readonly flush = (): void => this.client?.flushStorage();
 
 	constructor(
@@ -59,8 +61,21 @@ export class TeamsController implements ReactiveController {
 		return this.shown.state;
 	}
 
+	/**
+	 * Calls `listener` after every state change, and when a client starts or stops, for as long as
+	 * the host lives: one subscription follows every client the host creates. Returns the unsubscribe.
+	 */
+	subscribe(listener: () => void): () => void {
+		this.listeners.add(listener);
+		return () => this.listeners.delete(listener);
+	}
+
+	private changed(): void {
+		for (const listener of [...this.listeners]) listener();
+	}
+
 	start(options: TeamsClientOptions): void {
-		this.stop();
+		this.teardown();
 		const client = createTeamsClient(options);
 		this.client = client;
 		this.raw = client.getState();
@@ -68,18 +83,27 @@ export class TeamsController implements ReactiveController {
 			client.subscribe(() => {
 				this.raw = client.getState();
 				this.host.requestUpdate();
+				this.changed();
 			}),
 			client.on('notice', this.onNotice),
 			client.on('notification', this.onNotification),
 		];
 		this.host.requestUpdate();
+		this.changed();
 	}
 
 	stop(): void {
+		if (this.teardown()) this.changed();
+	}
+
+	/** Destroys the client; says whether there was one. */
+	private teardown(): boolean {
 		for (const fn of this.off.splice(0)) fn();
+		const had = this.client !== null;
 		this.client?.destroy();
 		this.client = null;
 		this.raw = null;
+		return had;
 	}
 
 	hostDisconnected(): void {
