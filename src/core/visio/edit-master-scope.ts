@@ -23,6 +23,7 @@ import {
 } from './edit-master-index';
 import { masterLayers } from './edit-master-layers';
 import { masterIsolation } from './edit-master-isolated';
+import { canonicalCell, formulaNames } from './edit-formatting-lookups';
 
 interface Binding {
 	id: string;
@@ -303,9 +304,7 @@ export async function assertVisioMasterIndependence(
 			problem('Master dependency proof is cyclic or too deep.');
 		active.add(id);
 		// Formulas name the first text rows as Char.x and Para.x.
-		const source =
-			binding.cells.get(name) ??
-			binding.cells.get(name.replace(/^char\./, 'character.0.').replace(/^para\./, 'paragraph.0.'));
+		const source = binding.cells.get(name) ?? binding.cells.get(canonicalCell(name));
 		if (!source) {
 			const defaults: Record<string, string> = {
 				locpinx: 'width',
@@ -368,7 +367,7 @@ export async function assertVisioMasterIndependence(
 						});
 					if (/[A-Za-z_0-9.]\s*!/.test(named)) problem(reason);
 					if (pageShapeId !== undefined)
-						for (const token of formula.match(/[A-Za-z_][A-Za-z_0-9.]*/g) ?? [])
+						for (const token of formulaNames(formula))
 							if (directAffected(binding.pageId, pageShapeId, token)) problem(reason);
 				};
 				let analysis: ReturnType<typeof analyzeVisioMasterFormula> | undefined;

@@ -25,14 +25,9 @@ export function masterIsolation(commands: readonly VisioGeometryEdit[]) {
 	const readsItself = (cells: ReadonlyMap<string, Element>): boolean => {
 		let result = closed.get(cells);
 		if (result === undefined) {
-			result = true;
-			for (const node of cells.values()) {
-				const formula = executableCellFormula(attribute(node, 'F'));
-				if (formula && READS_OUTSIDE.test(formula)) {
-					result = false;
-					break;
-				}
-			}
+			result = ![...cells.values()].some((node) =>
+				READS_OUTSIDE.test(executableCellFormula(attribute(node, 'F')) ?? ''),
+			);
 			closed.set(cells, result);
 		}
 		return result;

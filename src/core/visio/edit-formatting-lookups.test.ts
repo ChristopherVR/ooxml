@@ -85,6 +85,43 @@ describe('formatting next to formulas that look sheets up by diagram structure',
 		});
 		await expect(editVsdx(bytes, [style('1')])).resolves.toBeDefined();
 	});
+	it('refuses a Quick Style when the master of the shape takes a theme colour beside a lookup', async () => {
+		const sheet = (extra = '') =>
+			cell('PinX', 2) + cell('PinY', 2) + cell('Width', 1) + cell('Height', 1) + extra + rectangle;
+		const styled = async (formula: string) =>
+			editVsdx(
+				await fixture({
+					pages: [
+						{
+							id: '0',
+							contents: `<Shapes>${shape('1', sheet(), 'Type="Shape" Master="4"')}</Shapes>`,
+						},
+					],
+					masters: [
+						{
+							id: '4',
+							shapes: shape(
+								'5',
+								sheet(section('User', `<Row N="P">${cell('Value', 0, formula)}</Row>`)),
+								'Type="Shape"',
+							),
+						},
+					],
+				}),
+				[
+					{
+						type: 'format-shape',
+						pageId: '0',
+						shapeId: '1',
+						quickStyle: { color: 2, matrix: 2 },
+					},
+				],
+			);
+		await expect(styled('IF(CONTAINERCOUNT()&gt;0,1,0)')).resolves.toBeDefined();
+		await expect(
+			styled('IF(CONTAINERCOUNT()&gt;0,THEMEVAL(&quot;FillColor&quot;),0)'),
+		).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_FORMAT_DEPENDENCY' });
+	});
 	it('fills a swimlane of a cross-functional flowchart, and refuses its line weight', async () => {
 		const chart = new Uint8Array(
 			readFileSync(new URL('./__fixtures__/cross-functional-native.vsdx', import.meta.url)),

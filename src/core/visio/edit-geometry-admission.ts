@@ -10,6 +10,7 @@ import {
 	evaluateVisioFormula,
 	parseVisioFormula,
 	visioFormulaCachedValue,
+	type VisioFormulaAst,
 	type VisioFormulaReference,
 	type VisioFormulaValue,
 } from './formula';
@@ -30,16 +31,17 @@ export function guardedCell(node: Element | undefined): boolean {
 	const source = executableCellFormula(attribute(node, 'F'));
 	return !!(source && analyzeVisioFormula(source).guarded);
 }
+const failOverwrite = (): never =>
+	fail(
+		'EDIT_PROTECTED_CELL',
+		'Transform formulas, GUARD, BOUND limits and SETATREF redirection cannot be overwritten.',
+	);
 /**
- * Visio writes a new value into the first argument of `BOUND` and applies its limits. The editor
- * does not rewrite the call yet, and a constant in its place would leave the limits.
+ * The formula an edit is about to overwrite, if the cell has one. Visio writes a new value into the
+ * first argument of `BOUND` and applies its limits. The editor does not rewrite the call yet, and a
+ * constant in its place would leave the limits, so those refuse here.
  */
-const failBounded = (): never =>
-	fail('EDIT_PROTECTED_CELL', 'A cell with BOUND limits cannot be overwritten.');
-export function editableCell(
-	node: Element | undefined,
-	resolve?: (reference: VisioFormulaReference) => VisioFormulaValue,
-): void {
+function overwrittenFormula(node: Element | undefined): VisioFormulaAst | undefined {
 	if (!node) return;
 	if (node.hasAttribute('E')) fail('UNSUPPORTED_GEOMETRY_EDIT', 'Cannot overwrite an error cell.');
 	const source = attribute(node, 'F');
@@ -47,18 +49,24 @@ export function editableCell(
 		fail('EDIT_PROTECTED_CELL', 'Inherited transform formulas cannot be overwritten.');
 	const formula = executableCellFormula(source);
 	if (!formula) return;
+	const ast = parseVisioFormula(formula, { qualified: true });
+	if (analyzeVisioFormula(ast).bounded) failOverwrite();
+	return ast;
+}
+export function editableCell(
+	node: Element | undefined,
+	resolve?: (reference: VisioFormulaReference) => VisioFormulaValue,
+): void {
+	const formula = overwrittenFormula(node);
+	if (!formula) return;
 	const analysis = analyzeVisioFormula(formula);
-	if (analysis.bounded) failBounded();
 	if (
 		analysis.guarded ||
 		analysis.dynamic ||
 		(analysis.references.length && !resolve) ||
 		analysis.unsupportedFunctions.length
 	)
-		fail(
-			'EDIT_PROTECTED_CELL',
-			'Transform formulas, GUARD and SETATREF redirection cannot be overwritten.',
-		);
+		failOverwrite();
 	evaluateVisioFormula(
 		formula,
 		resolve ?? (() => fail('UNSUPPORTED_GEOMETRY_EDIT', 'Unexpected formula dependency.')),
@@ -73,21 +81,13 @@ export function editableCell(
  * formula goes, so it needs no evaluation: what reads this cell is recalculated from the new value.
  */
 export function replaceableCell(node: Element | undefined): void {
-	if (!node) return;
-	if (node.hasAttribute('E')) fail('UNSUPPORTED_GEOMETRY_EDIT', 'Cannot overwrite an error cell.');
-	const source = attribute(node, 'F');
-	if (source === 'Inh')
-		fail('EDIT_PROTECTED_CELL', 'Inherited transform formulas cannot be overwritten.');
-	const formula = executableCellFormula(source);
-	if (!formula) return;
-	const ast = parseVisioFormula(formula, { qualified: true });
-	const analysis = analyzeVisioFormula(ast);
-	if (analysis.bounded) failBounded();
+	const formula = overwrittenFormula(node);
 	if (
-		(ast.kind === 'call' && ast.name === 'GUARD') ||
-		analysis.dynamicCalls.some((name) => name.startsWith('SETATREF'))
+		formula &&
+		((formula.kind === 'call' && formula.name === 'GUARD') ||
+			analyzeVisioFormula(formula).dynamicCalls.some((name) => name.startsWith('SETATREF')))
 	)
-		fail('EDIT_PROTECTED_CELL', 'GUARD and SETATREF cells cannot be overwritten.');
+		failOverwrite();
 }
 export const isLineSheet = (local: ReadonlyMap<string, Element>): boolean =>
 	['BeginX', 'BeginY', 'EndX', 'EndY'].some((name) => local.has(name)) ||

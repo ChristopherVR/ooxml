@@ -9,7 +9,7 @@ import { isConnectedGlueCell, visioGlueTriggerTarget } from './edit-connector-gl
 import { textReadFormula } from './edit-recalculate-text';
 import { textSizeFormula } from './edit-text-size-formula';
 import { independentTextFieldFormula } from './text-field-independent';
-import { spellsOutItsCells } from './edit-formatting-lookups';
+import { canonicalCell, namesCell, spellsOutItsCells } from './edit-formatting-lookups';
 
 /** Nonnumeric font/color caches cannot be recalculated by the numeric engine.
  * Refuse every dependent formula, including metadata/styles/masters, before writes.
@@ -47,13 +47,6 @@ export async function assertFormattingDependencies(
 	const jumpOnly = [...changedNames].every((name) =>
 		/^conlinejump(code|style|dirx|diry)$/.test(name),
 	);
-	// Native ShapeSheet names differ from XML section/row names for text cells.
-	// https://learn.microsoft.com/en-us/office/client-developer/visio/style-cell-character-section
-	const canonical = (name: string) =>
-		name
-			.toLowerCase()
-			.replace(/^char\.([a-z]+)$/, 'character.0.$1')
-			.replace(/^para\.([a-z]+)$/, 'paragraph.0.$1');
 	const replaced = new Set(changed.values());
 	// Text, characters, paragraphs, margins and the text block decide what the text measures.
 	const textEdit = [...changedNames].some((name) =>
@@ -105,10 +98,7 @@ export async function assertFormattingDependencies(
 				}
 				parent = parent.parentNode;
 			}
-			const mentions = () =>
-				(source.match(/[A-Za-z_][A-Za-z_0-9.]*/g) ?? []).some((token) =>
-					changedNames.has(canonical(token)),
-				);
+			const mentions = () => namesCell(source, changedNames);
 			let analysis: ReturnType<typeof analyzeVisioFormula>;
 			try {
 				analysis = analyzeVisioFormula(source);
@@ -145,21 +135,20 @@ export async function assertFormattingDependencies(
 				textReadFormula(source)
 			)
 				continue;
-			if (named && analysis.dynamic) {
-				if (mentions()) failure();
-				continue;
-			}
 			// Its references also hold what a theme function reads unnamed (the Quick Style cells).
 			const readsChanged = () =>
 				analysis.references.some(
 					(ref) =>
-						changedNames.has(canonical(ref.cell)) &&
+						changedNames.has(canonicalCell(ref.cell)) &&
 						(sourcePageId === undefined || sourcePageId === pageId) &&
 						(ref.shapeId === shapeId ||
 							(ref.shapeId === undefined &&
 								(localShapeId === shapeId || sourcePageId === undefined))),
 				);
-			if (analysis.dynamic && spellsOutItsCells(parseVisioFormula(source, { qualified: true }))) {
+			if (
+				analysis.dynamic &&
+				(named || spellsOutItsCells(parseVisioFormula(source, { qualified: true })))
+			) {
 				if (mentions() || readsChanged()) failure();
 				continue;
 			}
