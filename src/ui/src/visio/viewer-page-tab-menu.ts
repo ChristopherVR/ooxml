@@ -71,7 +71,8 @@ export function syncPageTabMenu(
 	const place = page ? kind.indexOf(page) : -1;
 	const enabled: Record<string, boolean> = {
 		'tab-insert-page': editable,
-		'tab-delete-page': editable && pages.length > 1,
+		// Deleting the last foreground page creates a blank replacement.
+		'tab-delete-page': editable,
 		'tab-rename-page': editable,
 		'tab-duplicate-page': editable,
 		'tab-move-left': editable && place > 0,

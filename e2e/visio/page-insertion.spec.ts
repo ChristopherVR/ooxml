@@ -95,3 +95,53 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await expect(tabs.getByRole('tab')).toHaveCount(1);
 	});
 }
+
+test('deletes the only Visio page from its tab menu and can undo or keep the blank replacement', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openDemo(page);
+	const viewer = page.locator('visio-viewer');
+	const tabs = viewer.locator('.page-tabs');
+	const tab = tabs.getByRole('tab');
+	const paper = viewer.locator('svg.paper');
+	await page.locator('#file').setInputFiles({
+		name: 'one-page.vsdx',
+		mimeType: 'application/vnd.ms-visio.drawing',
+		buffer: await createVsdxFixture('Single-page original'),
+	});
+	await expect(paper.locator('text').filter({ hasText: 'Single-page original' })).toHaveCount(1);
+	await expect(tab).toHaveCount(1);
+	const menu = viewer.locator('[data-context-menu="page-tab"]');
+	const remove = menu.locator('[command="tab-delete-page"]');
+	const confirm = viewer.locator('.page-delete-dialog');
+	await tab.click({ button: 'right' });
+	await expect(remove).not.toHaveAttribute('disabled');
+	await remove.click();
+	await expect(confirm).toContainText('A blank page remains');
+	await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await expect(paper.locator('text').filter({ hasText: 'Single-page original' })).toHaveCount(1);
+	await tab.press('Shift+F10');
+	await remove.click();
+	await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(tab).toHaveText('Page-2');
+	await expect(paper.locator('text')).toHaveCount(0);
+	await viewer.locator('.qat [data-command="undo"]').click();
+	await expect(tab).toHaveText('Imported page');
+	await expect(paper.locator('text').filter({ hasText: 'Single-page original' })).toHaveCount(1);
+	await viewer.locator('.qat [data-command="redo"]').click();
+	await expect(tab).toHaveText('Page-2');
+	const pending = page.waitForEvent('download');
+	await (await downloadCopy(viewer)).click();
+	const stream = await (await pending).createReadStream();
+	const chunks: Buffer[] = [];
+	for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
+	await page.locator('#file').setInputFiles({
+		name: 'blank-replacement.vsdx',
+		mimeType: 'application/vnd.ms-visio.drawing',
+		buffer: Buffer.concat(chunks),
+	});
+	await expect(page.locator('#file-name')).toHaveText('blank-replacement.vsdx');
+	await expect(tab).toHaveText('Page-2');
+	await expect(paper.locator('text')).toHaveCount(0);
+});

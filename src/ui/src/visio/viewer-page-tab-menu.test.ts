@@ -7,7 +7,7 @@ import { registerViewerControls } from './office-ui';
 import { RIBBON_ACTION_EVENT, type VisioRibbonAction } from './ribbon-action';
 import { fixture, shape } from '../../../core/visio/test-fixtures';
 
-async function setup() {
+async function setup(ids = ['0', '1', '2']) {
 	registerViewerControls();
 	const controller = new ViewerController(
 		parseVsdx,
@@ -19,7 +19,7 @@ async function setup() {
 	);
 	await controller.load(
 		await fixture({
-			pages: ['0', '1', '2'].map((id) => ({ id, contents: `<Shapes>${shape('1')}</Shapes>` })),
+			pages: ids.map((id) => ({ id, contents: `<Shapes>${shape('1')}</Shapes>` })),
 		}),
 	);
 	const host = document.createElement('div');
@@ -48,6 +48,21 @@ it('enables the page tab commands for the current page and its place', async () 
 	expect(disabled(menu, 'tab-move-right')).toBe(true);
 	controller.destroy();
 	host.remove();
+});
+
+it('offers Delete for a drawing with only one page, but not in read-only mode', async () => {
+	const { controller, menu, host } = await setup(['0']);
+	try {
+		syncPageTabMenu(menu, controller);
+		expect(disabled(menu, 'tab-delete-page')).toBe(false);
+		expect(disabled(menu, 'tab-reorder-pages')).toBe(true);
+		controller.readOnly = true;
+		syncPageTabMenu(menu, controller);
+		expect(disabled(menu, 'tab-delete-page')).toBe(true);
+	} finally {
+		controller.destroy();
+		host.remove();
+	}
 });
 
 it('selects the right-clicked page and raises the menu commands as ribbon actions', async () => {
