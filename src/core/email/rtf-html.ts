@@ -152,12 +152,19 @@ export function rtfParagraphCss(para: RtfParagraph): string {
 const escape = (text: string) =>
 	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** Gathers decoded text by style into HTML paragraphs. */
+const MAX_CELLS = 64;
+
+/** Gathers decoded text by style into HTML paragraphs and tables. */
 export class RtfHtmlOut {
 	readonly #out: string[] = [];
 	#inner: string[] = [];
 	/** The style of the open `<span>`, or `undefined` outside one. */
 	#css: string | undefined;
+	// The cells' right edges (`\cellx`) in the row being read.
+	#edges: number[] | undefined;
+	#cells: string[] = [];
+	#rows: string[] = [];
+	#cell: string[] = [];
 	run(text: string, css: string): void {
 		if (!text) return;
 		if (css !== this.#css) {
@@ -174,13 +181,42 @@ export class RtfHtmlOut {
 	/** End a paragraph: an empty one is a blank line. */
 	paragraph(css: string): void {
 		this.#closeSpan();
-		const inner = this.#inner.join('') || '&nbsp;';
-		this.#out.push(`<p style="${css}">${inner}</p>`);
+		const html = `<p style="${css}">${this.#inner.join('') || '&nbsp;'}</p>`;
 		this.#inner = [];
+		if (this.#edges) this.#cell.push(html);
+		else this.#out.push(this.#table() + html);
 	}
-	/** The HTML, a last paragraph without `\par` included. */
-	result(css: string): string {
+	trowd(css: string): void {
 		if (this.#inner.length) this.paragraph(css);
-		return this.#out.join('\n');
+		this.#edges = [];
+	}
+	cellx(edge: number): void {
+		if (this.#edges && this.#edges.length < MAX_CELLS) this.#edges.push(edge);
+	}
+	cell(css: string): void {
+		if (!this.#edges) return this.paragraph(css);
+		if (this.#inner.length || !this.#cell.length) this.paragraph(css);
+		const at = this.#cells.length;
+		const width = (this.#edges[at] ?? 0) - (this.#edges[at - 1] ?? 0);
+		const style = width > 0 ? ` style="width:${points(width)}"` : '';
+		if (at < MAX_CELLS) this.#cells.push(`<td${style}>${this.#cell.join('')}</td>`);
+		this.#cell = [];
+	}
+	row(): void {
+		if (!this.#edges) return;
+		if (this.#rows.length < MAX_CELLS * 32) this.#rows.push(`<tr>${this.#cells.join('')}</tr>`);
+		[this.#cells, this.#cell, this.#edges] = [[], [], undefined];
+	}
+	#table(): string {
+		const rows = this.#rows.join('');
+		this.#rows = [];
+		return rows && `<table>${rows}</table>\n`;
+	}
+	result(css: string): string {
+		if (this.#edges) {
+			this.cell(css);
+			this.row();
+		} else if (this.#inner.length) this.paragraph(css);
+		return this.#out.join('\n') + this.#table();
 	}
 }

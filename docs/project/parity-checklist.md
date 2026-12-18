@@ -303,7 +303,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       as blocks), wrapping flex rows (one line), `inline-block` columns, text wrapping inside a
       decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG
       and GIF (web pictures are never fetched). An ordinary RTF `.msg` body keeps its paragraph and
-      character formatting (`email/rtf-body.test.ts`) but not its tables or pictures; invitations
+      character formatting and its tables, as HTML tables with the declared column widths but no
+      borders or merged cells (`email/rtf-body.test.ts`), but not its pictures; invitations
       and Outlook meeting requests print a When / Where summary (`email/calendar.test.ts`) but
       recurrence, attendees and an Outlook appointment's location (a named property) are not
       read; OLE object attachments and S/MIME are not interpreted, and attached files are

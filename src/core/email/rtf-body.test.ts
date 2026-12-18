@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rtfBody } from './rtf-body';
+import { printHtml, span } from './test-support/pdf-print';
 
 const bytes = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0));
 // Spelled out so no tool reads the RTF Unicode escape as a JavaScript one.
@@ -51,6 +52,44 @@ describe('rtfBody', () => {
 	it('reads text encapsulated with \\fromtext', () => {
 		const rtf = String.raw`{\rtf1\ansi\fromtext {\fonttbl{\f0 Courier;}}\htmlrtf{\b}\htmlrtf0 Plain\par body}`;
 		expect(rtfBody(bytes(rtf)).text).toBe('Plain\nbody');
+	});
+
+	it('writes tables (\\trowd, \\cellx, \\cell, \\row) as HTML tables', () => {
+		const rtf = String.raw`{\rtf1\ansi{\fonttbl{\f0 Arial;}}Before\par
+\trowd\trgaph108\cellx2000\cellx5000\pard\intbl{\b Name}\cell Qty & <price>\cell\row
+\trowd\cellx2000\cellx5000\pard\intbl One\par two\cell\cell\row
+\pard After\par}`;
+		const body = rtfBody(bytes(rtf));
+		const html = body.html!;
+		expect(html.match(/<table>/g)).toHaveLength(1);
+		expect(html.match(/<tr>/g)).toHaveLength(2);
+		expect(html.match(/<td[ >]/g)).toHaveLength(4);
+		expect(html).toContain('width:100pt');
+		expect(html).toContain('width:150pt');
+		expect(html).toContain('Qty &amp; &lt;price&gt;');
+		expect(html).toContain('two</span></p></td>');
+		expect(html.indexOf('Before')).toBeLessThan(html.indexOf('<table'));
+		expect(html.indexOf('</table>')).toBeLessThan(html.indexOf('After'));
+		expect(body.text).toBe('Before\nName\tQty & <price>\t\nOne\ntwo\t\t\nAfter');
+	});
+
+	it('bounds the cells and rows of a table and closes a row without \\row', () => {
+		const wide = String.raw`{\rtf1\ansi\trowd${'\\cellx100'.repeat(200)}${'x\\cell '.repeat(200)}\row}`;
+		expect(rtfBody(bytes(wide)).html!.match(/<td[ >]/g)).toHaveLength(64);
+		const rows = `{${BACKSLASH}rtf1${BACKSLASH}ansi${`${BACKSLASH}trowd${BACKSLASH}cellx9 a${BACKSLASH}cell${BACKSLASH}row`.repeat(2100)}}`;
+		expect(rtfBody(bytes(rows)).html!.match(/<tr>/g)).toHaveLength(2048);
+		const open = String.raw`{\rtf1\ansi\trowd\cellx900 last}`;
+		expect(rtfBody(bytes(open)).html).toContain(
+			'<td style="width:45pt"><p style="margin:0">last</p></td>',
+		);
+	});
+
+	it('lays an RTF table out in columns in the PDF', async () => {
+		const rtf = String.raw`{\rtf1\ansi\trowd\cellx2000\cellx5000\pard\intbl Left\cell Right\cell\row\trowd\cellx2000\cellx5000\pard\intbl Below\cell x\cell\row}`;
+		const { page } = await printHtml(rtfBody(bytes(rtf)).html!, { header: false });
+		expect(span(page, 'Right').x).toBeGreaterThan(span(page, 'Left').x + 80);
+		expect(span(page, 'Below').y).toBeGreaterThan(span(page, 'Left').y);
+		expect(span(page, 'Below').x).toBeCloseTo(span(page, 'Left').x, 0);
 	});
 
 	it('throws on bytes that are not RTF', () => {

@@ -135,6 +135,11 @@ class Writer {
 		this.#parts.push('\n');
 		this.html?.paragraph(css);
 	}
+	table(word: 'trowd' | 'cell' | 'row', css: string): void {
+		this.flush();
+		if (word !== 'trowd') this.#parts.push(word === 'cell' ? '\t' : '\n');
+		this.html?.[word](css);
+	}
 	flush(): void {
 		if (!this.#bytes.length) return;
 		const text = decoderFor(this.#page).decode(Uint8Array.from(this.#bytes));
@@ -262,16 +267,20 @@ function walk(
 			case 'par':
 			case 'sect':
 			case 'page':
-			case 'row':
-				if (state.suppress || (item.word === 'row' && mode !== 'rtf')) break;
+				if (state.suppress) break;
 				if (mode === 'html') writer.text('\r\n');
 				else writer.paragraph(formatting ? rtfParagraphCss(state.para) : '');
 				break;
+			case 'trowd':
+			case 'cell':
+			case 'row':
+				if (!state.suppress && mode === 'rtf') writer.table(item.word, rtfParagraphCss(state.para));
+				break;
+			case 'cellx':
+				if (value !== undefined) writer.html?.cellx(value);
+				break;
 			case 'tab':
 				if (!state.suppress) writer.text('\t', css());
-				break;
-			case 'cell':
-				if (!state.suppress && mode === 'rtf') writer.text('\t', css());
 				break;
 			case 'plain':
 				if (formatting) state.run = { ...formatting.defaultRun };
