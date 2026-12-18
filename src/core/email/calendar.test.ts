@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { calendarTime, parseCalendar } from './calendar';
+import { describeAttendees, describeRecurrence } from './calendar-text';
 import { parseEml } from './eml';
-import { formatWhen } from './header-fields';
+import { formatAddress, formatWhen, headerFields } from './header-fields';
 import { parseMsg } from './msg';
 import { buildMsg } from './test-support/msg-builder';
 import { printHtml } from './test-support/pdf-print';
@@ -64,6 +65,102 @@ describe('parseCalendar', () => {
 			'BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20260704\r\nDTEND;VALUE=DATE:20260705\r\nEND:VEVENT',
 		)!;
 		expect(formatWhen(allDay, {})).toBe('Saturday, July 4, 2026');
+	});
+});
+
+describe('recurrence and attendees', () => {
+	const event = (lines: string[]) =>
+		parseCalendar(['BEGIN:VEVENT', ...lines, 'END:VEVENT'].join('\r\n'))!;
+
+	it('reads the first RRULE and every ATTENDEE with its role and answer', () => {
+		const parsed = event([
+			'RRULE:FREQ=WEEKLY;BYDAY=MO,WE',
+			'RRULE:FREQ=DAILY',
+			'ORGANIZER;CN=Ann:mailto:ann@example.test',
+			'ATTENDEE;CN="Bob, B.";ROLE=req-participant;PARTSTAT=ACCEPTED:mailto:bob@example.test',
+			'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:cy@example.test',
+			'ATTENDEE:MAILTO:',
+		]);
+		expect(parsed.recurrence).toBe('FREQ=WEEKLY;BYDAY=MO,WE');
+		expect(parsed.attendees).toEqual([
+			{ name: 'Bob, B.', address: 'bob@example.test', role: 'req-participant', status: 'ACCEPTED' },
+			{ address: 'cy@example.test', status: 'NEEDS-ACTION' },
+			{},
+		]);
+		expect(describeAttendees(parsed.attendees!, formatAddress)).toBe(
+			'Bob, B. <bob@example.test> (required, accepted); cy@example.test (no reply)',
+		);
+	});
+
+	it('bounds the attendees it keeps', () => {
+		const lines = Array.from({ length: 500 }, (_, i) => `ATTENDEE:mailto:a${i}@example.test`);
+		expect(event(lines).attendees).toHaveLength(200);
+	});
+
+	it('puts the common recurrence rules into words', () => {
+		const words = (rule: string) => describeRecurrence(rule, 'en-US');
+		expect(words('FREQ=DAILY')).toBe('Every day');
+		expect(words('FREQ=DAILY;INTERVAL=3;COUNT=10')).toBe('Every 3 days, 10 times');
+		expect(words('FREQ=WEEKLY;BYDAY=MO,WE,FR')).toBe('Every week on Monday, Wednesday and Friday');
+		expect(words('FREQ=WEEKLY;INTERVAL=2;UNTIL=20261231T000000Z')).toBe(
+			'Every 2 weeks, until 2026-12-31',
+		);
+		expect(words('FREQ=MONTHLY;BYMONTHDAY=15')).toBe('Every month on day 15');
+		expect(words('FREQ=MONTHLY;BYMONTHDAY=1,-1')).toBe('Every month on day 1 and -1');
+		expect(words('FREQ=MONTHLY;BYDAY=2TU')).toBe('Every month on the second Tuesday');
+		expect(words('FREQ=MONTHLY;BYDAY=-1FR;COUNT=1')).toBe('Every month on the last Friday, 1 time');
+		expect(words('FREQ=YEARLY;BYMONTH=6;BYMONTHDAY=4')).toBe('Every year on June 4');
+		expect(words('freq=yearly')).toBe('Every year');
+	});
+
+	it('shows a rule it cannot put into words as written, and says so', () => {
+		for (const rule of [
+			'FREQ=HOURLY',
+			'FREQ=MONTHLY;BYDAY=MO',
+			'FREQ=WEEKLY;BYSETPOS=1',
+			'FREQ=WEEKLY;BYDAY=2MO',
+			'FREQ=DAILY;BYDAY=MO',
+			'FREQ=DAILY;INTERVAL=0',
+			'FREQ=DAILY;INTERVAL=1e2',
+			'FREQ=DAILY;COUNT=3;UNTIL=20260101',
+			'FREQ=YEARLY;BYMONTH=13;BYMONTHDAY=1',
+			'FREQ=MONTHLY;BYMONTHDAY=32',
+			'FREQ=DAILY;FREQ=WEEKLY',
+			'nonsense',
+		])
+			expect(describeRecurrence(rule, 'en-US')).toBe(
+				`A repeating rule not described here (${rule})`,
+			);
+		expect(describeRecurrence('X'.repeat(100_000))).toHaveLength(
+			'A repeating rule not described here ()'.length + 120,
+		);
+	});
+
+	it('prints Repeats, Organizer and Attendees in the header block', async () => {
+		const calendar = event([
+			'SUMMARY:Sync',
+			'DTSTART:20260310T100000Z',
+			'RRULE:FREQ=WEEKLY;BYDAY=TU',
+			'ORGANIZER;CN=Ann:mailto:ann@example.test',
+			'ATTENDEE;CN=Bob;ROLE=OPT-PARTICIPANT;PARTSTAT=TENTATIVE:mailto:bob@example.test',
+		]);
+		const fields = headerFields(
+			{ subject: '', to: [], cc: [], bcc: [], attachments: [], calendar } as never,
+			{
+				locale: 'en-US',
+				timeZone: 'UTC',
+			},
+		);
+		expect(Object.fromEntries(fields)).toMatchObject({
+			'Repeats:': 'Every week on Tuesday',
+			'Organizer:': 'Ann <ann@example.test>',
+			'Attendees:': 'Bob <bob@example.test> (optional, tentative)',
+		});
+		const { page } = await printHtml('<p>Body</p>', { timeZone: 'UTC' }, { calendar });
+		const text = page.spans.map((span) => span.text).join('|');
+		expect(text).toContain('Repeats:');
+		expect(text).toContain('Every week on Tuesday');
+		expect(text).toContain('Attendees:');
 	});
 });
 

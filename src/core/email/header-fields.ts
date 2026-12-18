@@ -1,6 +1,7 @@
 // The fields of Outlook's memo-style header block, shared by the PDF and HTML exports.
 
 import type { EmailCalendarEvent, EmailCalendarTime } from './calendar';
+import { describeAttendees, describeRecurrence } from './calendar-text';
 import type { EmailAddress, EmailMessage } from './model';
 import type { EmailPdfLabels } from './pdf-export';
 
@@ -13,6 +14,9 @@ export const DEFAULT_LABELS: EmailPdfLabels = {
 	subject: 'Subject:',
 	when: 'When:',
 	location: 'Where:',
+	repeats: 'Repeats:',
+	organizer: 'Organizer:',
+	attendees: 'Attendees:',
 	attachments: 'Attachments:',
 };
 
@@ -88,6 +92,22 @@ export function headerFields(message: EmailMessage, options: HeaderOptions): [st
 		[labels.subject, message.subject],
 		[labels.when, message.calendar ? formatWhen(message.calendar, options) : ''],
 		[labels.location, message.calendar?.location ?? ''],
+		[
+			labels.repeats,
+			message.calendar?.recurrence
+				? describeRecurrence(message.calendar.recurrence, options.locale)
+				: '',
+		],
+		[
+			labels.organizer,
+			message.calendar?.organizer ? formatAddress(message.calendar.organizer) : '',
+		],
+		[
+			labels.attendees,
+			message.calendar?.attendees
+				? describeAttendees(message.calendar.attendees, formatAddress)
+				: '',
+		],
 		[
 			labels.attachments,
 			message.attachments

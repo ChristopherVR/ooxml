@@ -1,6 +1,7 @@
 // The meeting a message carries, as a summary for its header block: the first event of an
 // iCalendar part (RFC 5545 `text/calendar`, as invitations send it) or an Outlook appointment or
-// meeting request's subject and times. Recurrence, attendees' answers and alarms are not read.
+// meeting request's subject and times, with an invitation's recurrence rule (put into words by
+// `calendar-text`) and attendees. Alarms, and an Outlook item's recurrence and attendees, are not read.
 
 import type { EmailAddress } from './model';
 
@@ -17,12 +18,20 @@ export interface EmailCalendarTime {
 	allDay?: boolean;
 }
 
+export interface EmailCalendarAttendee extends EmailAddress {
+	role?: string | undefined;
+	status?: string | undefined;
+}
+
 export interface EmailCalendarEvent {
 	/** The iCalendar method: `REQUEST`, `CANCEL`, `REPLY`, `PUBLISH`... */
 	method?: string;
 	summary?: string;
 	location?: string;
 	organizer?: EmailAddress;
+	attendees?: EmailCalendarAttendee[];
+	/** The value of the first `RRULE`, as written. */
+	recurrence?: string;
 	start?: EmailCalendarTime;
 	end?: EmailCalendarTime;
 }
@@ -147,10 +156,18 @@ export function parseCalendar(text: string): EmailCalendarEvent | undefined {
 		else if (name === 'DTSTART' || name === 'DTEND') {
 			const time = calendarTime(value, params.get('TZID'));
 			if (time) event[name === 'DTSTART' ? 'start' : 'end'] = time;
-		} else if (name === 'ORGANIZER') {
+		} else if (name === 'RRULE') event.recurrence ??= value.trim();
+		else if (name === 'ORGANIZER' || name === 'ATTENDEE') {
 			const address = value.replace(/^mailto:/i, '').trim();
 			const cn = params.get('CN');
-			event.organizer = { ...(cn && { name: cn }), ...(address && { address }) };
+			const person = { ...(cn && { name: cn }), ...(address && { address }) };
+			if (name === 'ORGANIZER') event.organizer = person;
+			else if ((event.attendees ??= []).length < 200)
+				event.attendees.push({
+					...person,
+					role: params.get('ROLE'),
+					status: params.get('PARTSTAT'),
+				});
 		}
 	}
 	if (!inEvent) return undefined;

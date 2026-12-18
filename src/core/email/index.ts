@@ -7,6 +7,7 @@ export type {
 	EmailAttachment,
 	EmailBody,
 	EmailCalendarEvent,
+	EmailCalendarAttendee,
 	EmailCalendarTime,
 	EmailMessage,
 } from './model';

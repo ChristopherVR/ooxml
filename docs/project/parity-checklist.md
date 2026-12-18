@@ -305,9 +305,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and GIF (web pictures are never fetched). An ordinary RTF `.msg` body keeps its paragraph and
       character formatting and its tables, as HTML tables with the declared column widths but no
       borders or merged cells (`email/rtf-body.test.ts`), but not its pictures; invitations
-      and Outlook meeting requests print a When / Where summary (`email/calendar.test.ts`) but
-      recurrence, attendees and an Outlook appointment's location (a named property) are not
-      read; OLE object attachments and S/MIME are not interpreted, and attached files are
+      print When, Where, Repeats (common RRULE forms in words, any other rule shown as written
+      and marked as not described), Organizer and Attendees with role and answer, and Outlook
+      meeting requests print When / Where (`email/calendar.test.ts`), but an Outlook item's
+      recurrence, attendees and location (named properties) are not read; OLE object attachments and S/MIME are not interpreted, and attached files are
       returned, not appended (`src/core/email/pdf-render.ts`).
 - [ ] **P1** VBA Macros dialog (`<office-ui-vba-macros-dialog>`): Excel, Word and Visio open
       it from View > Macros and Alt+F8. PowerPoint exposes the same commands in the suite and
