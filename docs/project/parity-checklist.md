@@ -3255,7 +3255,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       shipped; theme picture fills and 3-D styles are not rendered on shapes.
 - [x] **P1** Table Design and Layout tabs: table styles and style options, Cell Size and AutoFit,
       cell alignment and margins, Repeat Header Rows, Formula, Convert to Text, Select and Draw
-      Borders (2026-11-27).
+      Borders (2026-11-27). Repeat Header Rows reports a mixed state when only some selected rows repeat.
 - [x] **P2** Word tables: Layout > Draw Table (a rectangle in the body draws a one-cell table; a
       line inside a cell splits it into columns, cutting a grid column when needed, or into rows)
       and the Eraser (erasing an inner line merges the two cells beside it when they form a

@@ -183,6 +183,57 @@ test('table commands without revision support are disabled during Track Changes'
 	}
 });
 
+test('Repeat Header Rows reflects mixed, all and no repeated rows and saves the setting', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1700, height: 960 });
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	await insertTableOfSize(page);
+	const editor = page.locator('docx-editor');
+	const cells = editor.locator('.ProseMirror td');
+	await cells.first().click();
+	await editor.getByRole('tab', { name: 'Table Layout', exact: true }).click();
+	const repeat = editor.getByRole('button', { name: 'Repeat Header Rows', exact: true });
+	const select = editor.getByRole('combobox', { name: 'Select Table Parts', exact: true });
+	await reveal(editor, repeat);
+	await expect(repeat).toHaveAttribute('aria-pressed', 'false');
+	await repeat.click();
+	await expect(repeat).toHaveAttribute('aria-pressed', 'true');
+
+	const selectColumn = async () => {
+		await cells.first().click();
+		await reveal(editor, select);
+		await select.selectOption('column');
+		await expect(editor.locator('.dve-selected-table-cell')).toHaveCount(2);
+		await reveal(editor, repeat);
+	};
+	await selectColumn();
+	await expect(repeat).toHaveAttribute('aria-pressed', 'mixed');
+	await repeat.click();
+	await selectColumn();
+	await expect(repeat).toHaveAttribute('aria-pressed', 'true');
+	await repeat.click();
+	await selectColumn();
+	await expect(repeat).toHaveAttribute('aria-pressed', 'false');
+
+	await repeat.click();
+	const downloadReady = page.waitForEvent('download');
+	await saveButton(page).click();
+	const file = await downloadReady;
+	const path = await file.path();
+	if (!path) throw new Error('The DOCX download did not finish.');
+	const bytes = await readFile(path);
+	const zip = await JSZip.loadAsync(bytes);
+	const xml = await zip.file('word/document.xml')?.async('string');
+	expect(xml?.match(/<w:tblHeader\b/gu)).toHaveLength(2);
+	await reopenDocument(page, file.suggestedFilename(), bytes);
+	await cells.first().click();
+	await editor.getByRole('tab', { name: 'Table Layout', exact: true }).click();
+	await selectColumn();
+	await expect(repeat).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('Table Layout selects a column, evaluates a formula and converts with undo', async ({
 	page,
 }) => {

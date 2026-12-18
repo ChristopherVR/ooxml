@@ -46,6 +46,16 @@ function lookOf(core: EditorCore, context?: Context) {
 	);
 }
 
+/** Mark the selected rows, not just the first one: Repeat Header Rows applies to the range. */
+function repeatedState(context: Context | undefined): 'false' | 'mixed' | 'true' {
+	if (!context) return 'false';
+	const first = Boolean(context.node.child(context.top).attrs.properties?.header);
+	for (let row = context.top + 1; row <= context.bottom; row++) {
+		if (Boolean(context.node.child(row).attrs.properties?.header) !== first) return 'mixed';
+	}
+	return first ? 'true' : 'false';
+}
+
 const lastTableSync = new WeakMap<HTMLElement, { view: EditorView; signature: string }>();
 
 function tableControlSignature(
@@ -53,6 +63,7 @@ function tableControlSignature(
 	view: EditorView,
 	context: Context | undefined,
 	look: unknown,
+	repeat: ReturnType<typeof repeatedState>,
 ) {
 	const row = context?.node.maybeChild(context.top);
 	const cell = context && row?.maybeChild(context.firstColumn);
@@ -81,6 +92,7 @@ function tableControlSignature(
 			view.state.selection.ranges.length,
 			look,
 			canRepeatAt(context),
+			repeat,
 			row?.attrs.properties,
 			context.node.attrs.grid,
 			context.node.attrs.tableLayout,
@@ -101,7 +113,8 @@ export function syncTableControls(
 ): void {
 	const { canvas } = core.shell;
 	const look = lookOf(core, context);
-	const signature = tableControlSignature(core, view, context, look);
+	const repeat = repeatedState(context);
+	const signature = tableControlSignature(core, view, context, look, repeat);
 	const previous = lastTableSync.get(toolbar);
 	if (!measure && previous?.view === view && previous.signature === signature) return;
 	lastTableSync.set(toolbar, { view, signature });
@@ -128,10 +141,7 @@ export function syncTableControls(
 				control.setAttribute('aria-pressed', String(Boolean(look[flag]) !== inverse));
 			}
 		} else if (key === 'repeat') {
-			control.setAttribute(
-				'aria-pressed',
-				String(Boolean(context?.node.child(context.top).attrs.properties?.header)),
-			);
+			control.setAttribute('aria-pressed', repeat);
 		} else if (key === 'gridlines') {
 			control.setAttribute(
 				'aria-pressed',
