@@ -1,5 +1,6 @@
 import type { Node, Schema } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
+import { SHARED_DOCUMENT } from './shared-document';
 import { isWordYjsRemoteTransaction, rememberYjsSyncKey, wordYjsPluginKey } from './yjs-commands';
 import type { CollabSession } from '../../collab/index';
 import * as Y from 'yjs';
@@ -10,6 +11,7 @@ import { wordInlinePropertyCodec } from './inline-run-properties';
 import { independentCommentAnchors, seedEmptyParagraphText } from './yjs-bootstrap';
 import { guardDeletedNodeSelection } from './yjs-node-selection';
 import { LOCAL_DOCUMENT_ATTRIBUTES, wordYjsDocumentAttributes } from './yjs-document-attributes';
+import { SharedNoteParts } from './yjs-note-parts';
 import type { EditorView } from 'prosemirror-view';
 import {
 	initProseMirrorDoc,
@@ -62,6 +64,7 @@ export class WordYjsCollaboration {
 	readonly sharedComments: boolean;
 	readonly sharedInlineComments: boolean;
 	private readonly attributes: Y.Map<unknown>;
+	private readonly notes: SharedNoteParts;
 	private readonly sourceAttributes: Node['attrs'];
 	private readonly roomFormat: ReturnType<typeof wordInlinePropertyCodec>;
 	private readonly undoManager: Y.UndoManager;
@@ -94,6 +97,7 @@ export class WordYjsCollaboration {
 		this.fragment = session.doc.getXmlFragment('docx:body');
 		this.media = new WordYjsMedia(session);
 		this.attributes = session.doc.getMap('docx:attributes');
+		this.notes = new SharedNoteParts(this.attributes, session.doc.getMap('docx:notes'));
 		this.sourceAttributes = initial.attrs;
 		const identity = session.doc.getMap<string>('docx:identity');
 		const format = wordInlinePropertyCodec(initial.type.schema);
@@ -145,6 +149,7 @@ export class WordYjsCollaboration {
 			[
 				this.fragment,
 				this.attributes,
+				this.notes.records,
 				this.comments.records,
 				this.comments.resolved,
 				this.comments.deleted,
@@ -177,18 +182,25 @@ export class WordYjsCollaboration {
 		if (wordInlinePropertyCodec(schema) !== this.roomFormat)
 			throw new Error('Unsupported Word collaboration schema for this room format.');
 		const { doc, mapping } = initProseMirrorDoc(this.fragment, schema);
+		const noteParts = this.notes.value();
 		return {
 			doc: schema.topNodeType.create(
-				{ ...this.sourceAttributes, ...this.attributes.toJSON(), commentThreads: null },
+				{
+					...this.sourceAttributes,
+					...this.attributes.toJSON(),
+					...(noteParts !== undefined && { noteParts }),
+					commentThreads: null,
+				},
 				(this.sharedInlineComments ? this.comments.inlineAnchors.project(doc, mapping) : doc)
 					.content,
 			),
 			plugins: [
 				ySyncPlugin(this.fragment, { mapping }),
-				wordYjsDocumentAttributes(this.attributes, () => this.session.canWrite()),
+				wordYjsDocumentAttributes(this.attributes, () => this.session.canWrite(), this.notes),
 				...(this.sharedInlineComments ? [this.comments.inlineAnchors.plugin()] : []),
 				new Plugin({
 					key: wordYjsPluginKey,
+					...SHARED_DOCUMENT,
 					state: {
 						init: () => this,
 						apply: (_tr, value, oldState, state) => {

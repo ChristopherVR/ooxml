@@ -132,6 +132,8 @@ export function planNoteConversion(
 	selection: NoteSelection,
 	styles: StyleCatalogs = {},
 	reservedIds: Partial<Record<NoteKind, Iterable<string>>> = {},
+	/** Makes the ids of moved notes in a shared document, where counting on would clash. */
+	newId?: () => string,
 ): NoteConversionPlan {
 	const plan: NoteConversionPlan = {
 		footnotes: [],
@@ -156,7 +158,7 @@ export function planNoteConversion(
 				continue;
 			}
 			const to = OTHER[from];
-			const id = String(++next[to]);
+			const id = newId?.() ?? String(++next[to]);
 			plan.moved.set(`${from}:${note.id}`, { kind: to, id });
 			incoming[to].push({ id, blocks: convertNoteBlocks(note, from, id, styles) });
 		}

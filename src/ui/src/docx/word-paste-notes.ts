@@ -18,6 +18,7 @@ export class PastedWordNotes {
 		private readonly doc: Node,
 		private readonly owner: Document,
 		model: DocumentModel,
+		private readonly shared = false,
 	) {
 		this.original = restoreNoteParts(doc.attrs.noteParts, model);
 		this.model = { ...model, ...this.original };
@@ -40,7 +41,7 @@ export class PastedWordNotes {
 			paragraphs.push(paragraphFromAttrs(node.attrs, '', runs));
 		});
 		if (!paragraphs.length || paragraphs.length !== parsed.childCount) return;
-		const { note, key, format } = createNote(this.model, kind, paragraphs);
+		const { note, key, format } = createNote(this.model, kind, paragraphs, this.shared);
 		if (!Number.isSafeInteger(Number(note.id))) return;
 		this.model[key] = [...(this.model[key] ?? []), note];
 		this.staged.set(`${kind}:${note.id}`, { key, note });

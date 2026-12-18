@@ -8,6 +8,8 @@ import {
 	type CollaborationConfig,
 	type StepBatch,
 } from './collaboration-protocol';
+import { mergeReceivedLists, RECEIVED_STEPS_META } from './collaboration-merge';
+import { SHARED_DOCUMENT } from './shared-document';
 export type { CollaborationConfig, StepBatch } from './collaboration-protocol';
 export { CollaborationAuthority } from './collaboration-authority';
 export type { CollaborationAuthorityConfig, AuthorityResult } from './collaboration-authority';
@@ -54,7 +56,11 @@ export class CollaborationClient {
 		this.config = { ...config, version };
 		this.sessionId = config.sessionId;
 		this.clientId = config.clientId;
-		this.plugin = collab({ clientID: config.clientId, version });
+		this.plugin = new Plugin({
+			...collab({ clientID: config.clientId, version }).spec,
+			...SHARED_DOCUMENT,
+			appendTransaction: (transactions, _old, state) => mergeReceivedLists(transactions, state),
+		});
 	}
 
 	get hasPendingAck(): boolean {
@@ -109,7 +115,7 @@ export class CollaborationClient {
 				steps,
 				steps.map(() => batch.clientId),
 				{ mapSelectionBackward: true },
-			);
+			).setMeta(RECEIVED_STEPS_META, steps.length);
 		} catch (cause) {
 			return {
 				status: 'invalid',

@@ -51,6 +51,7 @@ import { writeNewSettings } from './settings-new';
 import { applyPageBackground, pageColorChanged, savedPageColorTheme } from './page-background';
 import { applyComments } from './write-comments';
 import { numberCommentIds } from './comment-spans';
+import { numberNoteIds } from './number-note-ids';
 import { refreshStyleRefFields } from './style-ref-fields';
 import { refreshComputedFields } from './field-updates';
 import { diagramsIn } from './diagram-document';
@@ -158,7 +159,10 @@ export async function saveDocx(
 	const previousTextBody = textBody && binding ? takeSavedTextBody(binding, textBody) : undefined;
 	const maxSourceId = binding ? (binding.sourceMaxWordId ??= maxWordId(binding.sourceXml)) : -1;
 	model = numberMoveNames(
-		numberRevisionIds(numberCommentIds(model, binding?.base.comments), maxSourceId),
+		numberRevisionIds(
+			numberNoteIds(numberCommentIds(model, binding?.base.comments), binding?.base),
+			maxSourceId,
+		),
 	);
 	// The source DOM is parsed only when the body cannot be spliced (save-body-splice.ts).
 	let source: { document: XmlDocument; serialize: (document: XmlDocument) => string } | undefined =

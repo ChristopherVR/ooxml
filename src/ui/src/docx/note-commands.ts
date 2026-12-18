@@ -14,6 +14,8 @@ import {
 import { schema } from './schema';
 import {
 	DERIVED_TRANSACTION_META,
+	isSharedDocument,
+	sharedNoteId,
 	inlineNodeRun,
 	notePartsJson,
 	NotePartsStep,
@@ -58,10 +60,18 @@ function referenceFormatting(
 	};
 }
 
-/** Create the reference and number mark together, reserving ids of separator stories. */
-export function createNote(model: DocumentModel, kind: NoteKind, body?: Paragraph[]) {
+/**
+ * Create the reference and number mark together, reserving ids of separator stories. `shared` is
+ * whether others edit the document too.
+ */
+export function createNote(
+	model: DocumentModel,
+	kind: NoteKind,
+	body?: Paragraph[],
+	shared = false,
+) {
 	const key = kind === 'footnote' ? 'footnotes' : 'endnotes';
-	const id = nextNoteId(model[key], specialNoteIds(model, kind));
+	const id = shared ? sharedNoteId() : nextNoteId(model[key], specialNoteIds(model, kind));
 	const formatting = referenceFormatting(model, kind);
 	const textStyle = STYLES[kind].text;
 	const paragraph: Paragraph = {
@@ -92,7 +102,7 @@ export function insertNote(
 	model: DocumentModel,
 	kind: NoteKind,
 ): { model: DocumentModel; id: string } {
-	const { note, key, format } = createNote(model, kind);
+	const { note, key, format } = createNote(model, kind, undefined, isSharedDocument(view.state));
 	const { id } = note;
 	const next: DocumentModel = { ...model, [key]: [...(model[key] ?? []), note] };
 	const reference = schema.nodes.noteReference.create({
@@ -137,7 +147,13 @@ export function convertNotesInView(
 	reservedIds?: Partial<Record<NoteKind, Iterable<string>>>,
 ): NoteConversionPlan {
 	const parts = restoreNoteParts(view.state.doc.attrs.noteParts, model);
-	const plan = planNoteConversion(parts, selection, model, reservedIds);
+	const plan = planNoteConversion(
+		parts,
+		selection,
+		model,
+		reservedIds,
+		isSharedDocument(view.state) ? sharedNoteId : undefined,
+	);
 	if (!plan.moved.size) return plan;
 	const tr = view.state.tr;
 	view.state.doc.descendants((node, pos) => {

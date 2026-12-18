@@ -33,6 +33,7 @@ export * from './hard-break-command';
 export * from './link-commands';
 export * from './run-format-command';
 export * from './note-parts';
+export { isSharedDocument, sharedNoteId } from './shared-document';
 export * from './inline-content-schema';
 export * from './picture-float-style';
 export { chartNodeSpec, nodeChart, svgMarkupSpec } from './chart-spec';

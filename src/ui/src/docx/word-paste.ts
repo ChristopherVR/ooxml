@@ -15,6 +15,7 @@ import {
 } from 'ooxml-core/docx';
 import { Slice, type Node } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
+import { isSharedDocument } from 'ooxml-core/docx/ui';
 import { PastedWordNotes } from './word-paste-notes';
 
 /** Word's HTML in the editor's terms, registering its lists in `model`; `null` when not Word's. */
@@ -97,7 +98,12 @@ export function wordPastePlugin(
 				const allowParts = allowDocumentParts && !target.protection?.enforced;
 				const styles = new WordPasteStyles(styleCatalogsOf(target), allowParts);
 				const notes = allowParts
-					? new PastedWordNotes(view.state.doc, view.dom.ownerDocument, target)
+					? new PastedWordNotes(
+							view.state.doc,
+							view.dom.ownerDocument,
+							target,
+							isSharedDocument(view.state),
+						)
 					: undefined;
 				const normalized = wordHtmlForPaste(html, target, mode(), pictures?.(), styles, notes);
 				if (notes && (styles.created.size || notes.size))
