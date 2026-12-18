@@ -15,6 +15,7 @@
 	"exclude": [
 		"src/manifest.ts",
 		"src/**/*.test.ts",
+		"src/closed-editors.fixtures.ts",
 		"src/**/__fixtures__/**",
 		"src/conformance/**",
 		"src/bindings/test-support/**",
