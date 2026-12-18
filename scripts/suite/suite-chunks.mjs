@@ -7,9 +7,10 @@
  * lists every file of the four editors. Two things keep them short:
  *
  * - A chunk that is only shared code (no module of its own to name it) is named by its hash
- *   alone. The chunks the app imports keep their names (`main-`, `teams-`, `xlsx-locale-fr-`), and
- *   so do the shared ones the checks look for, so the request checks and the service worker can
- *   still tell them apart.
+ *   alone, and by as few characters of it as the bundler takes for this many chunks: the lists name
+ *   hundreds of them. The chunks the app imports keep their names (`main-`, `teams-`,
+ *   `xlsx-locale-fr-`), and so do the shared ones the checks look for, so the request checks and the
+ *   service worker can still tell them apart.
  * - The assistant's automation bundle, which the chat page and the model providers import on the
  *   first tool call, is imported through a small chunk of its own that holds its list. The call
  *   waits for that chunk first, which is short next to the model's reply.
@@ -24,7 +25,7 @@ export function chunkFileNames(chunk) {
 	if (locale) return `suite-assets/xlsx-locale-${locale}-[hash].js`;
 	return chunk.facadeModuleId || NAMED.has(chunk.name)
 		? 'suite-assets/[name]-[hash].js'
-		: 'suite-assets/[hash].js';
+		: 'suite-assets/[hash:7].js';
 }
 
 /** Specifiers whose dynamic imports go through a chunk that only imports them. */

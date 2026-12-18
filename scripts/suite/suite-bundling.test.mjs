@@ -119,7 +119,7 @@ test('shared chunks are named by hash, entries and checked chunks by name', () =
 	);
 	assert.equal(
 		chunkFileNames({ name: 'content-types', facadeModuleId: null }),
-		'suite-assets/[hash].js',
+		'suite-assets/[hash:7].js',
 	);
 });
 
