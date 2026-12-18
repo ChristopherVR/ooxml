@@ -1114,6 +1114,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Editing and behaviour
 
+- [x] **P2** Inline worksheet rename silently shortened overlong input before it could be
+      validated. The editor now keeps the attempted name and reports the
+      [31-character worksheet-name limit](https://support.microsoft.com/en-us/excel/rename-a-worksheet)
+      without changing the sheet. A valid name of exactly 31 characters still works.
+      Evidence: `e2e/xlsx/sheet-rename.spec.ts` on all six bindings.
+
 - [x] **P0** AutoFilter drop-down in the grid: Sort, Clear Filter, Filter by Color, Text, Number
       and Date Filters (Custom AutoFilter and Top 10 dialogs, Above/Below Average, date periods),
       search and the value checklist. Value, date-group, custom, Top 10, dynamic and colour

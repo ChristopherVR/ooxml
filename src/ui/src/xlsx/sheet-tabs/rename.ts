@@ -21,9 +21,10 @@ export function startRename(
 	const sheet = session?.workbook.sheets[index];
 	if (!session || !sheet || ctx.readOnly() || session.workbook.structureLocked) return undefined;
 	const doc = tab.ownerDocument;
+	// Let the shared validator reject overlong names. An input maxlength would shorten
+	// inserted text before validation, which can silently commit a different name.
 	const input = h(doc, 'input', 'xst-rename', {
 		type: 'text',
-		maxlength: '31',
 		'aria-label': ctx.t('Sheet name'),
 	});
 	input.value = sheet.name;
