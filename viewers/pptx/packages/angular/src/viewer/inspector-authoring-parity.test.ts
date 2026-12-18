@@ -48,7 +48,10 @@ describe('angular inspector authoring parity', () => {
 	it('replaces archived image sources with the selected data URL', () => {
 		expect(replacementImagePatch('data:image/png;base64,new')).toStrictEqual({
 			imageData: 'data:image/png;base64,new',
+			imageDataEdited: true,
 			imagePath: undefined,
+			originalPictureData: undefined,
+			originalPicturePath: undefined,
 			svgData: undefined,
 			svgPath: undefined,
 		});

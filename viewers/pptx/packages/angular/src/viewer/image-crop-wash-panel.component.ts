@@ -9,7 +9,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { cropResetPatch, cropResetState, PICTURE_CROP_SECTIONS } from 'ooxml-ui/pptx';
 import type { PptxCropShape, PptxElement, PptxImageEffects } from 'pptx-viewer-core';
-import { isImageLikeElement } from 'pptx-viewer-core';
+import { isImageLikeElement, replacePicturePatch } from 'pptx-viewer-core';
 
 import { InspectorFieldsComponent } from './inspector-fields.component';
 
@@ -26,12 +26,7 @@ const CROP_SHAPES: readonly { value: PptxCropShape; label: string; glyph: string
 type ImageElement = PptxElement & { imageEffects?: PptxImageEffects };
 
 export function replacementImagePatch(dataUrl: string): Partial<PptxElement> {
-	return {
-		imageData: dataUrl,
-		imagePath: undefined,
-		svgData: undefined,
-		svgPath: undefined,
-	} as Partial<PptxElement>;
+	return replacePicturePatch(dataUrl) as Partial<PptxElement>;
 }
 
 @Component({

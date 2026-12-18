@@ -73,6 +73,7 @@ describe('inspector reset actions', () => {
 			'backgroundColor',
 			'backgroundGradient',
 			'backgroundImage',
+			'backgroundImagePath',
 			'backgroundPattern',
 		]);
 	});

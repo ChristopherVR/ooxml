@@ -22,7 +22,7 @@ import type {
    (many independent short-lived `const`s per action); merging them isn't a
    style choice here. */
 import type { PptxElement, PptxHandler, SmartArtLayout } from 'pptx-viewer-core';
-import { isImageLikeElement, MIN_ELEMENT_SIZE } from 'pptx-viewer-core';
+import { isImageLikeElement, MIN_ELEMENT_SIZE, replacePicturePatch } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
 import type { Store, ViewerState } from '../state';
@@ -435,19 +435,11 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 		toggleSpellCheck: () => store.set({ spellCheckEnabled: !store.get().spellCheckEnabled }),
 		async replaceSelectedImage() {
 			const replacement = await pickImageElement(doc, store.get().canvasSize);
-			if (!replacement || replacement.type !== 'image') {
+			if (replacement?.type !== 'image' || !replacement.imageData) {
 				return;
 			}
-			applyToSelected((el) =>
-				el.type === 'image'
-					? {
-							imageData: replacement.imageData,
-							imagePath: replacement.imagePath,
-							svgData: replacement.svgData,
-							svgPath: replacement.svgPath,
-						}
-					: {},
-			);
+			const patch = replacePicturePatch(replacement.imageData);
+			applyToSelected((el) => (isImageLikeElement(el) ? patch : {}));
 		},
 		resetSelectedImage: () =>
 			applyToSelected((el) => (isImageLikeElement(el) ? imageResetPatch() : {})),

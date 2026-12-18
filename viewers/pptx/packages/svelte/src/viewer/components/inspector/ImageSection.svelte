@@ -7,6 +7,7 @@
 	 * markup here, and `AltTextSection` draws the alt text after it.
 	 */
 	import type { PptxElement } from 'pptx-viewer-core';
+	import { replacePicturePatch } from 'pptx-viewer-core';
 	import {
 		cropResetPatch,
 		cropResetState,
@@ -36,7 +37,7 @@
 			return;
 		}
 		const reader = new FileReader();
-		reader.onload = () => editor.patchSelected({ imageData: String(reader.result), imagePath: undefined } as Partial<PptxElement>);
+		reader.onload = () => editor.patchSelected(replacePicturePatch(String(reader.result)) as Partial<PptxElement>);
 		reader.readAsDataURL(file);
 	}
 	function resetImage(): void {

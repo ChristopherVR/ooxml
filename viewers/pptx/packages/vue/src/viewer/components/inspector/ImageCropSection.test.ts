@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import type { PptxElement } from 'pptx-viewer-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import ImageCropSection from './ImageCropSection.vue';
 import { setControlValue } from './test-control-value';
@@ -50,5 +50,25 @@ describe('imageCropSection with a:picLocks/@noCrop', () => {
 		for (const slider of wrapper.findAll('input[type="range"]')) {
 			expect((slider.element as HTMLInputElement).disabled).toBeFalsy();
 		}
+	});
+});
+
+describe('imageCropSection replace image', () => {
+	it('drops the paths of the old picture, so a shared room keeps the new one', async () => {
+		const wrapper = mount(ImageCropSection, {
+			props: { element: imageEl({ imagePath: 'ppt/media/image1.png' } as Partial<PptxElement>) },
+		});
+		const input = wrapper.get('input[type="file"]');
+		Object.defineProperty(input.element, 'files', {
+			value: [new File(['new'], 'new.png', { type: 'image/png' })],
+		});
+		await input.trigger('change');
+		await vi.waitFor(() => expect(wrapper.emitted('update')).toBeDefined());
+		const [patch] = wrapper.emitted('update')![0]!;
+		expect(patch).toMatchObject({
+			imageData: 'data:image/png;base64,bmV3',
+			imageDataEdited: true,
+		});
+		expect(patch).toHaveProperty('imagePath', undefined);
 	});
 });

@@ -21,6 +21,7 @@ describe('slideBackgroundPanel', () => {
 			{
 				backgroundColor: '#ff0000',
 				backgroundImage: undefined,
+				backgroundImagePath: undefined,
 				backgroundGradient: undefined,
 				backgroundPattern: undefined,
 			},
@@ -57,6 +58,7 @@ describe('slideBackgroundPanel', () => {
 			{
 				backgroundColor: undefined,
 				backgroundImage: undefined,
+				backgroundImagePath: undefined,
 				backgroundGradient: undefined,
 				backgroundPattern: undefined,
 			},
