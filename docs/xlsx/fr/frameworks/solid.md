@@ -187,6 +187,27 @@ Un rôle `viewer` rend l’éditeur en lecture seule : `onModeChange` signale `'
 le rappel de lecture seule laisse `hostReadOnly` inchangé afin qu’un parent contrôlé ne stocke jamais le verrou.
 Le démontage quitte la salle. Voir [Collaboration](/fr/collaboration).
 
+## Hooks, valeurs par défaut et assistant {#hooks-defaults-and-the-assistant}
+
+Importez les helpers et le fournisseur depuis le paquet. `createExcelCollaboration(handle)` prend l’accesseur du handle issu de `editorRef` et renvoie `{ state, join, leave, reconnect }`, où `state` est un accesseur. `createExcelAssistant(handle, options)` met les outils du classeur à la disposition de votre propre modèle, et `OfficeDefaultsProvider` définit `theme`, `themeColors` et `locale` pour les éditeurs situés en dessous.
+
+```tsx
+import { createSignal } from 'solid-js';
+import {
+	createExcelAssistant,
+	createExcelCollaboration,
+	OfficeDefaultsProvider,
+	type EditorHandle,
+} from 'xlsx-solid-viewer';
+
+const [handle, setHandle] = createSignal<EditorHandle>();
+const sharing = createExcelCollaboration(handle); // sharing.state().active, sharing.join({ roomId })
+const assistant = createExcelAssistant(handle, () => ({ mode: 'review' })); // assistant.state().pending
+// <OfficeDefaultsProvider theme="dark"><SpreadsheetEditor editorRef={setHandle} /></OfficeDefaultsProvider>
+```
+
+Les règles, les champs d’état et les limites figurent sur [Collaboration, valeurs par défaut et assistant](/fr/host-features).
+
 ## Thèmes {#theming}
 
 `theme` (`'light'`, `'dark'` ou `'auto'`) et `themeColors` (surcharges de jetons, appliquées sous forme de

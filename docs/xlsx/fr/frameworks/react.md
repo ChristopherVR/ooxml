@@ -234,6 +234,28 @@ Un rôle `viewer` rend l’éditeur en lecture seule : `onModeChange` signale `'
 le rappel de lecture seule laisse `hostReadOnly` inchangé afin qu’un parent contrôlé ne stocke jamais le verrou.
 Le démontage quitte la salle. Voir [Collaboration](/fr/collaboration).
 
+## Hooks, valeurs par défaut et assistant {#hooks-defaults-and-the-assistant}
+
+Importez les hooks et le fournisseur depuis le paquet. `useExcelCollaboration(ref)` indique la salle et permet de la rejoindre ou de la quitter, `useExcelAssistant(ref, options)` met les outils du classeur à la disposition de votre propre modèle, et `OfficeDefaultsProvider` définit `theme`, `themeColors` et `locale` pour les éditeurs situés en dessous.
+
+```tsx
+import { useRef } from 'react';
+import {
+	OfficeDefaultsProvider,
+	useExcelAssistant,
+	useExcelCollaboration,
+	type EditorHandle,
+} from '@christophervr/xlsx-react-viewer';
+
+const editor = useRef<EditorHandle>(null);
+const sharing = useExcelCollaboration(editor); // sharing.active, sharing.join({ roomId: 'budget-2026' })
+const assistant = useExcelAssistant(editor, { mode: 'review' }); // assistant.pending, assistant.approve(id)
+
+<OfficeDefaultsProvider theme="dark">{/* éditeurs */}</OfficeDefaultsProvider>;
+```
+
+Les règles, les champs d’état et les limites figurent sur [Collaboration, valeurs par défaut et assistant](/fr/host-features).
+
 ## Thèmes {#theming}
 
 `theme` (`'light'`, `'dark'` ou `'auto'`) et `themeColors` (surcharges de jetons, appliquées sous forme de

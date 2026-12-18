@@ -188,6 +188,33 @@ Un rôle `viewer` rend l’éditeur en lecture seule : `@mode-change` signale `'
 le rappel de lecture seule laisse `hostReadOnly` inchangé afin qu’un parent contrôlé ne stocke jamais le verrou.
 Le démontage quitte la salle. Voir [Collaboration](/fr/collaboration).
 
+## Hooks, valeurs par défaut et assistant {#hooks-defaults-and-the-assistant}
+
+Importez les composables et le fournisseur depuis le paquet. `useExcelCollaboration(editor)` renvoie `{ state, join, leave, reconnect }` pour l’éditeur derrière une référence de modèle, `useExcelAssistant(editor, options)` met les outils du classeur à la disposition de votre propre modèle, et `provideOfficeDefaults(source)` (ou le composant `OfficeDefaultsProvider`) définit `theme`, `themeColors` et `locale` pour les éditeurs situés en dessous.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import {
+	SpreadsheetEditor,
+	useExcelAssistant,
+	useExcelCollaboration,
+	type EditorHandle,
+} from 'xlsx-vue-viewer';
+
+const editor = ref<EditorHandle>();
+const sharing = useExcelCollaboration(editor);
+const assistant = useExcelAssistant(editor, { mode: 'review' });
+</script>
+
+<template>
+	<button @click="sharing.join({ roomId: 'budget-2026' })">Partager</button>
+	<SpreadsheetEditor ref="editor" src="/files/budget.xlsx" />
+</template>
+```
+
+Les règles, les champs d’état et les limites figurent sur [Collaboration, valeurs par défaut et assistant](/fr/host-features).
+
 ## Thèmes {#theming}
 
 `theme` (`'light'`, `'dark'` ou `'auto'`) et `themeColors` (surcharges de jetons, appliquées sous forme de

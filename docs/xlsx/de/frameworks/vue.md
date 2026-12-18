@@ -173,6 +173,33 @@ Das Entfernen der Komponente (oder das Entsorgen des Bereichs, der `useViewerBui
 
 Setzen Sie die Prop `collaboration` auf einen Raum (`roomId`, `serverUrl` oder `provider`, `user`); ein neues Objekt tritt erneut bei, und `null` verlässt den Raum. `@collaboration-change` meldet `{ active, roomId, status, synced, people }`. Eine Rolle `viewer` macht den Editor schreibgeschützt: `@mode-change` meldet `'view'` mit `locked: true`, und der Schreibschutz-Callback lässt `hostReadOnly` unverändert, sodass ein gesteuertes übergeordnetes Element die Sperre nie speichert. Das Entfernen verlässt den Raum. Siehe [Zusammenarbeit](/de/collaboration).
 
+## Hooks, Standardwerte und Assistent
+
+Importieren Sie die Composables und den Provider aus dem Paket. `useExcelCollaboration(editor)` gibt `{ state, join, leave, reconnect }` für den Editor hinter einer Template-Ref zurück, `useExcelAssistant(editor, options)` stellt die Arbeitsmappen-Werkzeuge Ihrem eigenen Modell bereit, und `provideOfficeDefaults(source)` (oder die Komponente `OfficeDefaultsProvider`) setzt `theme`, `themeColors` und `locale` für die Editoren darunter.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import {
+	SpreadsheetEditor,
+	useExcelAssistant,
+	useExcelCollaboration,
+	type EditorHandle,
+} from 'xlsx-vue-viewer';
+
+const editor = ref<EditorHandle>();
+const sharing = useExcelCollaboration(editor);
+const assistant = useExcelAssistant(editor, { mode: 'review' });
+</script>
+
+<template>
+	<button @click="sharing.join({ roomId: 'budget-2026' })">Freigeben</button>
+	<SpreadsheetEditor ref="editor" src="/files/budget.xlsx" />
+</template>
+```
+
+Die Regeln, die Felder des Zustands und die Grenzen stehen auf [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
+
 ## Themes
 
 `theme` (`'light'`, `'dark'` oder `'auto'`) und `themeColors` (Überschreibungen von Token, angewendet als benutzerdefinierte Eigenschaften `--xve-*`) sind Props; der Editor übernimmt außerdem das `data-office-theme` und die Token `--office-*` des Hosts. Eine Änderung von beidem behält die geöffnete Arbeitsmappe, die Auswahl und den Rückgängig-Verlauf. Siehe [Themes](/de/theming).

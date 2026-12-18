@@ -163,6 +163,26 @@ Das Zerstören der Komponente entfernt das Element und seine Listener und verlä
 
 Setzen Sie die Prop `collaboration` auf einen Raum (`roomId`, `serverUrl` oder `provider`, `user`); ein neues Objekt tritt erneut bei, und `null` verlässt den Raum. `oncollaborationchange` meldet `{ active, roomId, status, synced, people }`. Eine Rolle `viewer` macht den Editor schreibgeschützt: `onmodechange` meldet `'view'` mit `locked: true`, und der Schreibschutz-Callback lässt `hostReadOnly` unverändert, sodass ein gesteuertes übergeordnetes Element die Sperre nie speichert. Das Entfernen verlässt den Raum. Siehe [Zusammenarbeit](/de/collaboration).
 
+## Hooks, Standardwerte und Assistent
+
+Die Hooks sind einfaches TypeScript und werden aus `/runtime` exportiert. `useExcelCollaboration(() => editor?.element)` gibt `{ state, join, leave, reconnect }` zurück, und `useExcelAssistant(() => editor?.element, () => options)` stellt die Arbeitsmappen-Werkzeuge Ihrem eigenen Modell bereit. Rufen Sie sie auf, während die Komponente initialisiert wird. Die Standardwerte sind `setOfficeDefaults(source)` in einer Layout-Komponente und `getOfficeDefaults()` darunter; beide werden aus dem Haupteinstieg exportiert.
+
+```svelte
+<script>
+	import XlsxEditor, { setOfficeDefaults } from 'xlsx-svelte-viewer';
+	import { useExcelCollaboration } from 'xlsx-svelte-viewer/runtime';
+
+	let theme = $state('dark');
+	setOfficeDefaults(() => ({ theme }));
+	let editor = $state();
+	const sharing = useExcelCollaboration(() => editor?.element); // sharing.state.active, sharing.join(...)
+</script>
+
+<XlsxEditor bind:this={editor} src="/files/budget.xlsx" />
+```
+
+Die Regeln, die Felder des Zustands und die Grenzen stehen auf [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
+
 ## Themes
 
 `theme` (`'light'`, `'dark'` oder `'auto'`) und `themeColors` (Überschreibungen von Token, angewendet als benutzerdefinierte Eigenschaften `--xve-*`) sind Props; der Editor übernimmt außerdem das `data-office-theme` und die Token `--office-*` des Hosts. Eine Änderung von beidem behält die geöffnete Arbeitsmappe, die Auswahl und den Rückgängig-Verlauf. Siehe [Themes](/de/theming).

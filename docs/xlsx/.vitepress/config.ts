@@ -38,7 +38,7 @@ export default defineConfig({
 				text: 'Guide',
 				link: '/getting-started',
 				activeMatch:
-					'/(getting-started|architecture|bindings|building-blocks|api|theming|localization|demos|features|collaboration|frameworks)',
+					'/(getting-started|architecture|bindings|host-features|building-blocks|api|theming|localization|demos|features|collaboration|frameworks)',
 			},
 			{
 				text: 'OOXML Office',
@@ -58,6 +58,7 @@ export default defineConfig({
 					{ text: 'The live demos', link: '/demos' },
 					{ text: 'Architecture', link: '/architecture' },
 					{ text: 'Framework bindings', link: '/bindings' },
+					{ text: 'Collaboration, defaults and the assistant', link: '/host-features' },
 					{ text: 'Building blocks', link: '/building-blocks' },
 				],
 			},

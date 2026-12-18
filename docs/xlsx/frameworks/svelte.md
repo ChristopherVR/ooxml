@@ -180,6 +180,30 @@ A `viewer` role makes the editor read-only: `onmodechange` reports `'view'` with
 the read-only callback keeps `hostReadOnly` unchanged so a controlled parent never stores the lock.
 Unmounting leaves the room. See [Collaboration](/collaboration).
 
+## Hooks, defaults and the assistant
+
+The hooks are plain TypeScript, exported from `/runtime`. `useExcelCollaboration(() => editor?.element)`
+returns `{ state, join, leave, reconnect }`, and `useExcelAssistant(() => editor?.element, () => options)`
+serves the workbook tools to your own model. Call them while the component initialises. The defaults
+are `setOfficeDefaults(source)` in a layout component and `getOfficeDefaults()` below it, both
+exported from the main entry.
+
+```svelte
+<script>
+	import XlsxEditor, { setOfficeDefaults } from 'xlsx-svelte-viewer';
+	import { useExcelCollaboration } from 'xlsx-svelte-viewer/runtime';
+
+	let theme = $state('dark');
+	setOfficeDefaults(() => ({ theme }));
+	let editor = $state();
+	const sharing = useExcelCollaboration(() => editor?.element); // sharing.state.active, sharing.join(...)
+</script>
+
+<XlsxEditor bind:this={editor} src="/files/budget.xlsx" />
+```
+
+The rules, the state fields and the limits are on [Collaboration, defaults and the assistant](/host-features).
+
 ## Theming
 
 `theme` (`'light'`, `'dark'` or `'auto'`) and `themeColors` (token overrides, applied as

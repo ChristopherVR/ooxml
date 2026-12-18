@@ -79,6 +79,10 @@ sheet.mode = 'view';
 
 设置 `collaboration`（或调用 `startCollaboration(options)`）；`collaboration-change` 报告状态，`viewer` 角色会触发 `mode-change` 且 `locked: true`。参见[协作](/zh/collaboration)。
 
+## 钩子、默认值与助手 {#hooks-defaults-and-the-assistant}
+
+`<xlsx-editor>` 元素本身没有辅助函数。它的 `collaboration` 属性、`startCollaboration`、`stopCollaboration` 和 `reconnectCollaboration` 方法，以及 `share()` 方法负责共享。若宿主需要自己的“共享”按钮或助手，请使用 `xlsx-vanilla-viewer` 中的原生控制器 `createExcelCollaboration()` 和 `createExcelAssistant()`，并通过 `follow(element)` 将其指向该元素。框架包有各自的钩子，参见[协作、默认值与助手](/zh/host-features)。
+
 ## 主题 {#theming}
 
 `theme` 特性和 `themeColors` 属性，以及继承的 `data-office-theme` 和 `--office-*` 令牌。参见[主题](/zh/theming)。

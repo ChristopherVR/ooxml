@@ -233,6 +233,30 @@ A `viewer` role makes the editor read-only: `onModeChange` reports `'view'` with
 the read-only callback keeps `hostReadOnly` unchanged so a controlled parent never stores the lock.
 Unmounting leaves the room. See [Collaboration](/collaboration).
 
+## Hooks, defaults and the assistant
+
+Import the hooks and the provider from the package. `useExcelCollaboration(ref)` reports the room
+and joins or leaves it, `useExcelAssistant(ref, options)` serves the workbook tools to your own
+model, and `OfficeDefaultsProvider` sets `theme`, `themeColors` and `locale` for the editors below it.
+
+```tsx
+import { useRef } from 'react';
+import {
+	OfficeDefaultsProvider,
+	useExcelAssistant,
+	useExcelCollaboration,
+	type EditorHandle,
+} from '@christophervr/xlsx-react-viewer';
+
+const editor = useRef<EditorHandle>(null);
+const sharing = useExcelCollaboration(editor); // sharing.active, sharing.join({ roomId: 'budget-2026' })
+const assistant = useExcelAssistant(editor, { mode: 'review' }); // assistant.pending, assistant.approve(id)
+
+<OfficeDefaultsProvider theme="dark">{/* editors */}</OfficeDefaultsProvider>;
+```
+
+The rules, the state fields and the limits are on [Collaboration, defaults and the assistant](/host-features).
+
 ## Theming
 
 `theme` (`'light'`, `'dark'` or `'auto'`) and `themeColors` (token overrides, applied as

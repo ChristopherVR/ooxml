@@ -230,6 +230,22 @@ Un rôle `viewer` rend l’éditeur en lecture seule : `(modeChange)` signale `'
 le rappel de lecture seule laisse `hostReadOnly` inchangé afin qu’un parent contrôlé ne stocke jamais le verrou.
 Le démontage quitte la salle. Voir [Collaboration](/fr/collaboration).
 
+## Hooks, valeurs par défaut et assistant {#hooks-defaults-and-the-assistant}
+
+Importez les helpers d’injection et le fournisseur depuis le paquet, et appelez-les dans un contexte d’injection, comme un initialiseur de champ. `injectExcelCollaboration(editor)` renvoie `{ state, join, leave, reconnect }`, `state` étant un signal. `injectExcelAssistant(editor, options)` met les outils du classeur à la disposition de votre propre modèle. `provideOfficeDefaults(source)` dans `providers` définit `theme`, `themeColors` et `locale`, et `injectOfficeDefaults()` les lit. Les deux helpers fonctionnent avec `SpreadsheetEditorComponent` et `SpreadsheetEditorSignalsComponent`.
+
+```ts
+import { viewChild } from '@angular/core';
+import { injectExcelCollaboration, SpreadsheetEditorComponent } from 'xlsx-angular-viewer';
+
+export class BudgetComponent {
+	private readonly editor = viewChild(SpreadsheetEditorComponent);
+	readonly sharing = injectExcelCollaboration(this.editor); // sharing.state().active, sharing.join({ roomId })
+}
+```
+
+Les règles, les champs d’état et les limites figurent sur [Collaboration, valeurs par défaut et assistant](/fr/host-features).
+
 ## Thèmes {#theming}
 
 `theme` (`'light'`, `'dark'` ou `'auto'`) et `themeColors` (surcharges de jetons, appliquées sous forme de

@@ -187,6 +187,36 @@ A `viewer` role makes the editor read-only: `@mode-change` reports `'view'` with
 the read-only callback keeps `hostReadOnly` unchanged so a controlled parent never stores the lock.
 Unmounting leaves the room. See [Collaboration](/collaboration).
 
+## Hooks, defaults and the assistant
+
+Import the composables and the provider from the package. `useExcelCollaboration(editor)` returns
+`{ state, join, leave, reconnect }` for the editor behind a template ref, `useExcelAssistant(editor, options)`
+serves the workbook tools to your own model, and `provideOfficeDefaults(source)` (or the
+`OfficeDefaultsProvider` component) sets `theme`, `themeColors` and `locale` for the editors below.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import {
+	SpreadsheetEditor,
+	useExcelAssistant,
+	useExcelCollaboration,
+	type EditorHandle,
+} from 'xlsx-vue-viewer';
+
+const editor = ref<EditorHandle>();
+const sharing = useExcelCollaboration(editor);
+const assistant = useExcelAssistant(editor, { mode: 'review' });
+</script>
+
+<template>
+	<button @click="sharing.join({ roomId: 'budget-2026' })">Share</button>
+	<SpreadsheetEditor ref="editor" src="/files/budget.xlsx" />
+</template>
+```
+
+The rules, the state fields and the limits are on [Collaboration, defaults and the assistant](/host-features).
+
 ## Theming
 
 `theme` (`'light'`, `'dark'` or `'auto'`) and `themeColors` (token overrides, applied as

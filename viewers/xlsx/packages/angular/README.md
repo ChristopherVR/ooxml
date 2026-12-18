@@ -108,6 +108,27 @@ See [callbacks and events](https://christophervr.github.io/ooxml/xlsx/bindings#c
 
 The editor opens `.xlsx`, `.xlsm` (macros never run), `.xltx`, password-protected workbooks, legacy `.xls`, OpenDocument `.ods` and `.fods` and `.csv`; `.xls` and `.csv` are saved as `.xlsx`, while `.ods` and `.fods` are saved as `.ods`. `save()` resolves to an `.xlsx` Blob (an `.ods` package for an `.ods` file name) and does not clear `dirty`: call `markClean()` once you have stored it, or use `download()`, which does both. `saveBytes('csv')` exports the active sheet. The model API (`createWorkbook`, `loadWorkbook`, `saveWorkbook`, `detectWorkbookFormat` and the rest of `@christophervr/xlsx-core`) is re-exported here, so headless work needs no second install. The editor mounts in `ngAfterViewInit`, and inputs are forwarded only when they change, so it works with zoneless change detection.
 
+## Collaboration, defaults and assistant
+
+`injectExcelCollaboration(editor)` returns `{ state, join, leave, reconnect }`, with `state` a signal of the room (`active`, `people`, `owner`, `error`, ...); the `collaboration` input still wins. `injectExcelAssistant(editor, options)` serves the workbook tools to your own model and holds each edit in `state().pending` until `approve(id)` or `reject(id)`. Both take a `viewChild` signal and must be called in an injection context. `provideOfficeDefaults(source)` in `providers` sets `theme`, `themeColors` and `locale` for the editors below it, and `injectOfficeDefaults()` reads them; an input on an editor still wins.
+
+```ts
+import { viewChild } from '@angular/core';
+import {
+	injectExcelAssistant,
+	injectExcelCollaboration,
+	SpreadsheetEditorComponent,
+} from 'xlsx-angular-viewer';
+
+export class BudgetComponent {
+	private readonly editor = viewChild(SpreadsheetEditorComponent);
+	readonly sharing = injectExcelCollaboration(this.editor); // sharing.join({ roomId: 'budget-2026' })
+	readonly assistant = injectExcelAssistant(this.editor, () => ({ mode: 'review' })); // assistant.state().pending
+}
+```
+
+The package ships no chat panel or model, and the assistant makes no network request. An approved edit reopens the workbook, so undo history and selection are lost. [More](https://christophervr.github.io/ooxml/xlsx/host-features).
+
 ## Theming
 
 `theme` picks `light`, `dark` or `auto`, and `themeColors` sets `--xve-*` tokens on the editor (for example `{ primary: '#1f9d63', radius: '6px' }`). The chrome also follows the shared `--office-*` tokens and a `data-office-theme` attribute on any ancestor; install them once with `installOfficeUiTheme()` from `ooxml-ui/theme`. Theme changes never alter workbook colours. See [theming](https://christophervr.github.io/ooxml/xlsx/theming).

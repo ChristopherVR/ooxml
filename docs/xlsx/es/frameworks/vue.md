@@ -183,6 +183,33 @@ Defina la prop `collaboration` con una sala (`roomId`, `serverUrl` o `provider`,
 Un rol `viewer` hace el editor de solo lectura: `@mode-change` informa de `'view'` con `locked: true`, y el callback de solo lectura mantiene `hostReadOnly` sin cambios, así que un padre controlado nunca guarda el bloqueo.
 Al desmontar se abandona la sala. Vea [Colaboración](/es/collaboration).
 
+## Hooks, valores por defecto y asistente
+
+Importe los composables y el proveedor desde el paquete. `useExcelCollaboration(editor)` devuelve `{ state, join, leave, reconnect }` para el editor detrás de una ref de plantilla, `useExcelAssistant(editor, options)` sirve las herramientas del libro a su propio modelo, y `provideOfficeDefaults(source)` (o el componente `OfficeDefaultsProvider`) define `theme`, `themeColors` y `locale` para los editores que tiene debajo.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import {
+	SpreadsheetEditor,
+	useExcelAssistant,
+	useExcelCollaboration,
+	type EditorHandle,
+} from 'xlsx-vue-viewer';
+
+const editor = ref<EditorHandle>();
+const sharing = useExcelCollaboration(editor);
+const assistant = useExcelAssistant(editor, { mode: 'review' });
+</script>
+
+<template>
+	<button @click="sharing.join({ roomId: 'budget-2026' })">Compartir</button>
+	<SpreadsheetEditor ref="editor" src="/files/budget.xlsx" />
+</template>
+```
+
+Las reglas, los campos de estado y los límites están en [Colaboración, valores por defecto y asistente](/es/host-features).
+
 ## Temas
 
 `theme` (`'light'`, `'dark'` o `'auto'`) y `themeColors` (sustituciones de tokens, aplicadas como propiedades personalizadas `--xve-*`) son props; el editor también hereda el `data-office-theme` y los tokens `--office-*` del host. Cambiar cualquiera de ellos conserva el libro abierto, la selección y el historial de deshacer. Vea [Temas](/es/theming).

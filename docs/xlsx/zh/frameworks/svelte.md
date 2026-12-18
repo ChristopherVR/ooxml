@@ -163,6 +163,26 @@ Svelte 5 是对等依赖。
 
 将 `collaboration` 属性设置为一个房间（`roomId`、`serverUrl` 或 `provider`、`user`）；传入新对象会重新加入，传入 `null` 则离开。`oncollaborationchange` 报告 `{ active, roomId, status, synced, people }`。`viewer` 角色会使编辑器变为只读：`onmodechange` 报告 `'view'` 且 `locked: true`，只读回调则保持 `hostReadOnly` 不变，因此受控的父组件永远不会保存这一锁定状态。卸载时会离开房间。参见[协作](/zh/collaboration)。
 
+## 钩子、默认值与助手 {#hooks-defaults-and-the-assistant}
+
+这些钩子是普通的 TypeScript，从 `/runtime` 导出。`useExcelCollaboration(() => editor?.element)` 返回 `{ state, join, leave, reconnect }`，`useExcelAssistant(() => editor?.element, () => options)` 将工作簿工具提供给你自己的模型。请在组件初始化时调用它们。默认值通过布局组件中的 `setOfficeDefaults(source)` 设置，其下方通过 `getOfficeDefaults()` 读取，二者都从主入口导出。
+
+```svelte
+<script>
+	import XlsxEditor, { setOfficeDefaults } from 'xlsx-svelte-viewer';
+	import { useExcelCollaboration } from 'xlsx-svelte-viewer/runtime';
+
+	let theme = $state('dark');
+	setOfficeDefaults(() => ({ theme }));
+	let editor = $state();
+	const sharing = useExcelCollaboration(() => editor?.element); // sharing.state.active, sharing.join(...)
+</script>
+
+<XlsxEditor bind:this={editor} src="/files/budget.xlsx" />
+```
+
+规则、状态字段和限制见[协作、默认值与助手](/zh/host-features)。
+
 ## 主题 {#theming}
 
 `theme`（`'light'`、`'dark'` 或 `'auto'`）和 `themeColors`（令牌覆盖，以 `--xve-*` 自定义属性的形式应用）是属性；编辑器同时继承宿主的 `data-office-theme` 和 `--office-*` 令牌。更改其中任何一项都会保留已打开的工作簿、选区和撤销历史。参见[主题](/zh/theming)。

@@ -98,6 +98,10 @@ listeners de eventos como de costumbre.
 Defina `collaboration` (o llame a `startCollaboration(options)`); `collaboration-change` informa del
 estado, y un rol `viewer` dispara `mode-change` con `locked: true`. Vea [Colaboración](/es/collaboration).
 
+## Hooks, valores por defecto y asistente
+
+El elemento `<xlsx-editor>` no tiene helpers propios. Su propiedad `collaboration`, sus métodos `startCollaboration`, `stopCollaboration` y `reconnectCollaboration`, y su método `share()` cubren la compartición. Para el botón Compartir o el asistente de un host, use los controladores de JavaScript puro `createExcelCollaboration()` y `createExcelAssistant()` de `xlsx-vanilla-viewer`, y apúntelos al elemento con `follow(element)`. Los paquetes de framework tienen sus propios hooks, descritos en [Colaboración, valores por defecto y asistente](/es/host-features).
+
 ## Temas
 
 El atributo `theme` y la propiedad `themeColors`, además de los tokens `data-office-theme` y

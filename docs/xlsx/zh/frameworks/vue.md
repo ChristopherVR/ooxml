@@ -173,6 +173,33 @@ const state = useSpreadsheetEditorState(editor);
 
 将 `collaboration` 属性设置为一个房间（`roomId`、`serverUrl` 或 `provider`、`user`）；传入新对象会重新加入，传入 `null` 则离开。`@collaboration-change` 报告 `{ active, roomId, status, synced, people }`。`viewer` 角色会使编辑器变为只读：`@mode-change` 报告 `'view'` 且 `locked: true`，只读回调则保持 `hostReadOnly` 不变，因此受控的父组件永远不会保存这一锁定状态。卸载时会离开房间。参见[协作](/zh/collaboration)。
 
+## 钩子、默认值与助手 {#hooks-defaults-and-the-assistant}
+
+从包中导入组合式函数和提供者。`useExcelCollaboration(editor)` 为模板引用后的编辑器返回 `{ state, join, leave, reconnect }`；`useExcelAssistant(editor, options)` 将工作簿工具提供给你自己的模型；`provideOfficeDefaults(source)`（或 `OfficeDefaultsProvider` 组件）为其下方的编辑器设置 `theme`、`themeColors` 和 `locale`。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import {
+	SpreadsheetEditor,
+	useExcelAssistant,
+	useExcelCollaboration,
+	type EditorHandle,
+} from 'xlsx-vue-viewer';
+
+const editor = ref<EditorHandle>();
+const sharing = useExcelCollaboration(editor);
+const assistant = useExcelAssistant(editor, { mode: 'review' });
+</script>
+
+<template>
+	<button @click="sharing.join({ roomId: 'budget-2026' })">共享</button>
+	<SpreadsheetEditor ref="editor" src="/files/budget.xlsx" />
+</template>
+```
+
+房间状态字段和限制见[协作、默认值与助手](/zh/host-features)。
+
 ## 主题 {#theming}
 
 `theme`（`'light'`、`'dark'` 或 `'auto'`）和 `themeColors`（令牌覆盖，以 `--xve-*` 自定义属性的形式应用）是属性；编辑器同时继承宿主的 `data-office-theme` 和 `--office-*` 令牌。更改其中任何一项都会保留已打开的工作簿、选区和撤销历史。参见[主题](/zh/theming)。

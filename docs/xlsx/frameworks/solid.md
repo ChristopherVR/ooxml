@@ -186,6 +186,30 @@ A `viewer` role makes the editor read-only: `onModeChange` reports `'view'` with
 the read-only callback keeps `hostReadOnly` unchanged so a controlled parent never stores the lock.
 Unmounting leaves the room. See [Collaboration](/collaboration).
 
+## Hooks, defaults and the assistant
+
+Import the helpers and the provider from the package. `createExcelCollaboration(handle)` takes the
+handle accessor from `editorRef` and returns `{ state, join, leave, reconnect }`, where `state` is
+an accessor. `createExcelAssistant(handle, options)` serves the workbook tools to your own model,
+and `OfficeDefaultsProvider` sets `theme`, `themeColors` and `locale` for the editors below it.
+
+```tsx
+import { createSignal } from 'solid-js';
+import {
+	createExcelAssistant,
+	createExcelCollaboration,
+	OfficeDefaultsProvider,
+	type EditorHandle,
+} from 'xlsx-solid-viewer';
+
+const [handle, setHandle] = createSignal<EditorHandle>();
+const sharing = createExcelCollaboration(handle); // sharing.state().active, sharing.join({ roomId })
+const assistant = createExcelAssistant(handle, () => ({ mode: 'review' })); // assistant.state().pending
+// <OfficeDefaultsProvider theme="dark"><SpreadsheetEditor editorRef={setHandle} /></OfficeDefaultsProvider>
+```
+
+The rules, the state fields and the limits are on [Collaboration, defaults and the assistant](/host-features).
+
 ## Theming
 
 `theme` (`'light'`, `'dark'` or `'auto'`) and `themeColors` (token overrides, applied as

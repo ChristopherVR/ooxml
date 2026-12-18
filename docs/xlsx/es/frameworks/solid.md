@@ -174,6 +174,27 @@ El owner de Solid libera el editor, sus listeners y cualquier descarga en curso 
 
 Defina la prop `collaboration` con una sala (`roomId`, `serverUrl` o `provider`, `user`); un objeto nuevo vuelve a unirse y `null` sale. `onCollaborationChange` informa de `{ active, roomId, status, synced, people }`. Un rol `viewer` hace el editor de solo lectura: `onModeChange` informa de `'view'` con `locked: true`, y el callback de solo lectura mantiene `hostReadOnly` sin cambios, así que un padre controlado nunca guarda el bloqueo. Al desmontar se abandona la sala. Vea [Colaboración](/es/collaboration).
 
+## Hooks, valores por defecto y asistente
+
+Importe los helpers y el proveedor desde el paquete. `createExcelCollaboration(handle)` toma el accesor del handle desde `editorRef` y devuelve `{ state, join, leave, reconnect }`, donde `state` es un accesor. `createExcelAssistant(handle, options)` sirve las herramientas del libro a su propio modelo, y `OfficeDefaultsProvider` define `theme`, `themeColors` y `locale` para los editores que tiene debajo.
+
+```tsx
+import { createSignal } from 'solid-js';
+import {
+	createExcelAssistant,
+	createExcelCollaboration,
+	OfficeDefaultsProvider,
+	type EditorHandle,
+} from 'xlsx-solid-viewer';
+
+const [handle, setHandle] = createSignal<EditorHandle>();
+const sharing = createExcelCollaboration(handle); // sharing.state().active, sharing.join({ roomId })
+const assistant = createExcelAssistant(handle, () => ({ mode: 'review' })); // assistant.state().pending
+// <OfficeDefaultsProvider theme="dark"><SpreadsheetEditor editorRef={setHandle} /></OfficeDefaultsProvider>
+```
+
+Las reglas, los campos de estado y los límites están en [Colaboración, valores por defecto y asistente](/es/host-features).
+
 ## Temas
 
 `theme` (`'light'`, `'dark'` o `'auto'`) y `themeColors` (sustituciones de tokens, aplicadas como propiedades personalizadas `--xve-*`) son props; el editor también hereda el `data-office-theme` y los tokens `--office-*` del host. Cambiar cualquiera de ellos conserva el libro abierto, la selección y el historial de deshacer. Vea [Temas](/es/theming).

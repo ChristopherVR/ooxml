@@ -100,6 +100,25 @@ See [callbacks and events](https://christophervr.github.io/ooxml/xlsx/bindings#c
 
 The editor opens `.xlsx`, `.xlsm` (macros never run), `.xltx`, password-protected workbooks, legacy `.xls`, OpenDocument `.ods` and `.fods` and `.csv`; `.xls` and `.csv` are saved as `.xlsx`, while `.ods` and `.fods` are saved as `.ods`. `save()` resolves to an `.xlsx` Blob (an `.ods` package for an `.ods` file name) and does not clear `dirty`: call `markClean()` once you have stored it, or use `download()`, which does both. `saveBytes('csv')` exports the active sheet. The model API (`createWorkbook`, `loadWorkbook`, `saveWorkbook`, `detectWorkbookFormat` and the rest of `@christophervr/xlsx-core`) is re-exported here, so headless work needs no second install. The component renders during server rendering and the browser reuses the server's element when it hydrates.
 
+## Collaboration, defaults and assistant
+
+`createExcelCollaboration(handle)` takes the handle accessor that `editorRef` fills and returns `{ state, join, leave, reconnect }`, with `state` an accessor of the room (`active`, `people`, `owner`, `error`, ...); the `collaboration` prop still wins. `createExcelAssistant(handle, options)` serves the workbook tools to your own model and holds each edit in `state().pending` until `approve(id)` or `reject(id)`. `OfficeDefaultsProvider` sets `theme`, `themeColors` and `locale` for the editors below it; a prop on an editor still wins.
+
+```tsx
+import { createSignal } from 'solid-js';
+import {
+	createExcelAssistant,
+	createExcelCollaboration,
+	type EditorHandle,
+} from 'xlsx-solid-viewer';
+
+const [handle, setHandle] = createSignal<EditorHandle>(); // <SpreadsheetEditor editorRef={setHandle} />
+const sharing = createExcelCollaboration(handle); // sharing.join({ roomId: 'budget-2026' })
+const assistant = createExcelAssistant(handle, () => ({ mode: 'review' })); // assistant.state().pending
+```
+
+The package ships no chat panel or model, and the assistant makes no network request. An approved edit reopens the workbook, so undo history and selection are lost. [More](https://christophervr.github.io/ooxml/xlsx/host-features).
+
 ## Theming
 
 `theme` picks `light`, `dark` or `auto`, and `themeColors` sets `--xve-*` tokens on the editor (for example `{ primary: '#1f9d63', radius: '6px' }`). The chrome also follows the shared `--office-*` tokens and a `data-office-theme` attribute on any ancestor; install them once with `installOfficeUiTheme()` from `ooxml-ui/theme`. Theme changes never alter workbook colours. See [theming](https://christophervr.github.io/ooxml/xlsx/theming).

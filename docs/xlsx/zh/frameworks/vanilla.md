@@ -159,6 +159,22 @@ binding.destroy();
 
 将 `collaboration` 选项设置为一个房间（`roomId`、`serverUrl` 或 `provider`、`user`）；传入新对象会重新加入，传入 `null` 则离开。`onCollaborationChange` 报告 `{ active, roomId, status, synced, people }`。`viewer` 角色会使编辑器变为只读：`onModeChange` 报告 `'view'` 且 `locked: true`，只读回调则保持 `hostReadOnly` 不变，因此受控的父组件永远不会保存这一锁定状态。卸载时会离开房间。参见[协作](/zh/collaboration)。
 
+## 钩子与助手 {#hooks-and-the-assistant}
+
+从包中导入控制器。`createExcelCollaboration()` 是一个 store，具有 `follow`、`subscribe`、`getSnapshot`、`join`、`leave`、`reconnect` 和 `release`。`createExcelAssistant(options)` 是同类的 store，具有 `describe`、`call`、`approve`、`reject` 和 `bridge`。二者都在 `follow` 中接受 `mountEditor` 的返回值或 `<xlsx-editor>` 元素。原生 JavaScript 没有默认值提供者：请在每次挂载的选项中设置 `theme` 和 `locale`。
+
+```ts
+import { createExcelAssistant, createExcelCollaboration, mountEditor } from 'xlsx-vanilla-viewer';
+
+const editor = mountEditor(host, { src: '/files/budget.xlsx' });
+const sharing = createExcelCollaboration();
+sharing.follow(editor); // sharing.getSnapshot().active, await sharing.join({ roomId: 'budget-2026' })
+const assistant = createExcelAssistant({ mode: 'review' });
+assistant.follow(editor); // assistant.getSnapshot().pending, assistant.approve(id)
+```
+
+规则、状态字段和限制见[协作、默认值与助手](/zh/host-features)。
+
 ## 主题 {#theming}
 
 `theme`（`'light'`、`'dark'` 或 `'auto'`）和 `themeColors`（令牌覆盖，以 `--xve-*` 自定义属性的形式应用）是选项；编辑器同时继承宿主的 `data-office-theme` 和 `--office-*` 令牌。更改其中任何一项都会保留已打开的工作簿、选区和撤销历史。参见[主题](/zh/theming)。

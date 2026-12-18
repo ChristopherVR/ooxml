@@ -174,6 +174,26 @@ A `viewer` role makes the editor read-only: `onModeChange` reports `'view'` with
 the read-only callback keeps `hostReadOnly` unchanged so a controlled parent never stores the lock.
 Unmounting leaves the room. See [Collaboration](/collaboration).
 
+## Hooks and the assistant
+
+Import the controllers from the package. `createExcelCollaboration()` is a store with `follow`,
+`subscribe`, `getSnapshot`, `join`, `leave`, `reconnect` and `release`. `createExcelAssistant(options)`
+is the same kind of store with `describe`, `call`, `approve`, `reject` and `bridge`. Both take what
+`mountEditor` returned, or an `<xlsx-editor>` element, in `follow`. There is no defaults provider in
+vanilla JavaScript: set `theme` and `locale` in each mount's options.
+
+```ts
+import { createExcelAssistant, createExcelCollaboration, mountEditor } from 'xlsx-vanilla-viewer';
+
+const editor = mountEditor(host, { src: '/files/budget.xlsx' });
+const sharing = createExcelCollaboration();
+sharing.follow(editor); // sharing.getSnapshot().active, await sharing.join({ roomId: 'budget-2026' })
+const assistant = createExcelAssistant({ mode: 'review' });
+assistant.follow(editor); // assistant.getSnapshot().pending, assistant.approve(id)
+```
+
+The rules, the state fields and the limits are on [Collaboration, defaults and the assistant](/host-features).
+
 ## Theming
 
 `theme` (`'light'`, `'dark'` or `'auto'`) and `themeColors` (token overrides, applied as

@@ -214,6 +214,28 @@ Das Entfernen der Komponente entfernt das Element, seine Listener und einen lauf
 
 Setzen Sie die Prop `collaboration` auf einen Raum (`roomId`, `serverUrl` oder `provider`, `user`); ein neues Objekt tritt erneut bei, und `null` verlässt den Raum. `onCollaborationChange` meldet `{ active, roomId, status, synced, people }`. Eine Rolle `viewer` macht den Editor schreibgeschützt: `onModeChange` meldet `'view'` mit `locked: true`, und der Schreibschutz-Callback lässt `hostReadOnly` unverändert, sodass ein gesteuertes übergeordnetes Element die Sperre nie speichert. Das Entfernen verlässt den Raum. Siehe [Zusammenarbeit](/de/collaboration).
 
+## Hooks, Standardwerte und Assistent
+
+Importieren Sie die Hooks und den Provider aus dem Paket. `useExcelCollaboration(ref)` meldet den Raum und tritt ihm bei oder verlässt ihn, `useExcelAssistant(ref, options)` stellt die Arbeitsmappen-Werkzeuge Ihrem eigenen Modell bereit, und `OfficeDefaultsProvider` setzt `theme`, `themeColors` und `locale` für die Editoren darunter.
+
+```tsx
+import { useRef } from 'react';
+import {
+	OfficeDefaultsProvider,
+	useExcelAssistant,
+	useExcelCollaboration,
+	type EditorHandle,
+} from '@christophervr/xlsx-react-viewer';
+
+const editor = useRef<EditorHandle>(null);
+const sharing = useExcelCollaboration(editor); // sharing.active, sharing.join({ roomId: 'budget-2026' })
+const assistant = useExcelAssistant(editor, { mode: 'review' }); // assistant.pending, assistant.approve(id)
+
+<OfficeDefaultsProvider theme="dark">{/* Editoren */}</OfficeDefaultsProvider>;
+```
+
+Die Regeln, die Felder des Zustands und die Grenzen stehen auf [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
+
 ## Themes
 
 `theme` (`'light'`, `'dark'` oder `'auto'`) und `themeColors` (Überschreibungen von Token, angewendet als benutzerdefinierte Eigenschaften `--xve-*`) sind Props; der Editor übernimmt außerdem das `data-office-theme` und die Token `--office-*` des Hosts. Eine Änderung von beidem behält die geöffnete Arbeitsmappe, die Auswahl und den Rückgängig-Verlauf. Siehe [Themes](/de/theming).

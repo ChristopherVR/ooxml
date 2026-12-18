@@ -169,6 +169,22 @@ Defina la opción `collaboration` con una sala (`roomId`, `serverUrl` o `provide
 Un rol `viewer` hace el editor de solo lectura: `onModeChange` informa de `'view'` con `locked: true`, y el callback de solo lectura mantiene `hostReadOnly` sin cambios, así que un padre controlado nunca guarda el bloqueo.
 Al desmontar se abandona la sala. Vea [Colaboración](/es/collaboration).
 
+## Hooks y asistente
+
+Importe los controladores desde el paquete. `createExcelCollaboration()` es un store con `follow`, `subscribe`, `getSnapshot`, `join`, `leave`, `reconnect` y `release`. `createExcelAssistant(options)` es el mismo tipo de store, con `describe`, `call`, `approve`, `reject` y `bridge`. Ambos aceptan en `follow` lo que devolvió `mountEditor`, o un elemento `<xlsx-editor>`. En JavaScript puro no hay proveedor de valores por defecto: defina `theme` y `locale` en las opciones de cada montaje.
+
+```ts
+import { createExcelAssistant, createExcelCollaboration, mountEditor } from 'xlsx-vanilla-viewer';
+
+const editor = mountEditor(host, { src: '/files/budget.xlsx' });
+const sharing = createExcelCollaboration();
+sharing.follow(editor); // sharing.getSnapshot().active, await sharing.join({ roomId: 'budget-2026' })
+const assistant = createExcelAssistant({ mode: 'review' });
+assistant.follow(editor); // assistant.getSnapshot().pending, assistant.approve(id)
+```
+
+Las reglas, los campos de estado y los límites están en [Colaboración, valores por defecto y asistente](/es/host-features).
+
 ## Temas
 
 `theme` (`'light'`, `'dark'` o `'auto'`) y `themeColors` (sustituciones de tokens, aplicadas como propiedades personalizadas `--xve-*`) son opciones; el editor también hereda el `data-office-theme` y los tokens `--office-*` del host. Cambiar cualquiera de ellos conserva el libro abierto, la selección y el historial de deshacer. Vea [Temas](/es/theming).

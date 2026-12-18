@@ -30,7 +30,7 @@ export const de = {
 				text: 'Leitfaden',
 				link: '/de/getting-started',
 				activeMatch:
-					'/(de/(getting-started|architecture|api|features|collaboration)|bindings|theming|localization|demos|frameworks)',
+					'/(de/(getting-started|architecture|api|features|collaboration|host-features)|bindings|theming|localization|demos|frameworks)',
 			},
 			{
 				text: 'OOXML Office',
@@ -49,6 +49,7 @@ export const de = {
 					{ text: 'Die Live-Demos', link: '/de/demos' },
 					{ text: 'Architektur', link: '/de/architecture' },
 					{ text: 'Framework-Bindings', link: '/de/bindings' },
+					{ text: 'Zusammenarbeit, Standardwerte und Assistent', link: '/de/host-features' },
 					{ text: 'Bausteine', link: '/de/building-blocks' },
 				],
 			},

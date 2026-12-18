@@ -159,6 +159,22 @@ Der Schnappschuss ist nur dann ein neues Objekt, wenn sich ein Wert geändert ha
 
 Setzen Sie die Option `collaboration` auf einen Raum (`roomId`, `serverUrl` oder `provider`, `user`); ein neues Objekt tritt erneut bei, und `null` verlässt den Raum. `onCollaborationChange` meldet `{ active, roomId, status, synced, people }`. Eine Rolle `viewer` macht den Editor schreibgeschützt: `onModeChange` meldet `'view'` mit `locked: true`, und der Schreibschutz-Callback lässt `hostReadOnly` unverändert, sodass ein gesteuertes übergeordnetes Element die Sperre nie speichert. Das Entfernen verlässt den Raum. Siehe [Zusammenarbeit](/de/collaboration).
 
+## Hooks und Assistent
+
+Importieren Sie die Controller aus dem Paket. `createExcelCollaboration()` ist ein Store mit `follow`, `subscribe`, `getSnapshot`, `join`, `leave`, `reconnect` und `release`. `createExcelAssistant(options)` ist derselbe Store-Typ mit `describe`, `call`, `approve`, `reject` und `bridge`. Beide nehmen in `follow` das, was `mountEditor` zurückgibt, oder ein `<xlsx-editor>`-Element. Im Vanilla-JavaScript gibt es keinen Provider für Standardwerte: Setzen Sie `theme` und `locale` in den Optionen jedes Einbindens.
+
+```ts
+import { createExcelAssistant, createExcelCollaboration, mountEditor } from 'xlsx-vanilla-viewer';
+
+const editor = mountEditor(host, { src: '/files/budget.xlsx' });
+const sharing = createExcelCollaboration();
+sharing.follow(editor); // sharing.getSnapshot().active, await sharing.join({ roomId: 'budget-2026' })
+const assistant = createExcelAssistant({ mode: 'review' });
+assistant.follow(editor); // assistant.getSnapshot().pending, assistant.approve(id)
+```
+
+Die Regeln, die Felder des Zustands und die Grenzen stehen auf [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
+
 ## Themes
 
 `theme` (`'light'`, `'dark'` oder `'auto'`) und `themeColors` (Überschreibungen von Token, angewendet als benutzerdefinierte Eigenschaften `--xve-*`) sind Optionen; der Editor übernimmt außerdem das `data-office-theme` und die Token `--office-*` des Hosts. Eine Änderung von beidem behält die geöffnete Arbeitsmappe, die Auswahl und den Rückgängig-Verlauf. Siehe [Themes](/de/theming).

@@ -174,6 +174,27 @@ Der Solid-Owner entsorgt den Editor, seine Listener und einen laufenden Abruf, w
 
 Setzen Sie die Prop `collaboration` auf einen Raum (`roomId`, `serverUrl` oder `provider`, `user`); ein neues Objekt tritt erneut bei, und `null` verlässt den Raum. `onCollaborationChange` meldet `{ active, roomId, status, synced, people }`. Eine Rolle `viewer` macht den Editor schreibgeschützt: `onModeChange` meldet `'view'` mit `locked: true`, und der Schreibschutz-Callback lässt `hostReadOnly` unverändert, sodass ein gesteuertes übergeordnetes Element die Sperre nie speichert. Das Entfernen verlässt den Raum. Siehe [Zusammenarbeit](/de/collaboration).
 
+## Hooks, Standardwerte und Assistent
+
+Importieren Sie die Helfer und den Provider aus dem Paket. `createExcelCollaboration(handle)` nimmt den Handle-Accessor aus `editorRef` entgegen und gibt `{ state, join, leave, reconnect }` zurück, wobei `state` ein Accessor ist. `createExcelAssistant(handle, options)` stellt die Arbeitsmappen-Werkzeuge Ihrem eigenen Modell bereit, und `OfficeDefaultsProvider` setzt `theme`, `themeColors` und `locale` für die Editoren darunter.
+
+```tsx
+import { createSignal } from 'solid-js';
+import {
+	createExcelAssistant,
+	createExcelCollaboration,
+	OfficeDefaultsProvider,
+	type EditorHandle,
+} from 'xlsx-solid-viewer';
+
+const [handle, setHandle] = createSignal<EditorHandle>();
+const sharing = createExcelCollaboration(handle); // sharing.state().active, sharing.join({ roomId })
+const assistant = createExcelAssistant(handle, () => ({ mode: 'review' })); // assistant.state().pending
+// <OfficeDefaultsProvider theme="dark"><SpreadsheetEditor editorRef={setHandle} /></OfficeDefaultsProvider>
+```
+
+Die Regeln, die Felder des Zustands und die Grenzen stehen auf [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
+
 ## Themes
 
 `theme` (`'light'`, `'dark'` oder `'auto'`) und `themeColors` (Überschreibungen von Token, angewendet als benutzerdefinierte Eigenschaften `--xve-*`) sind Props; der Editor übernimmt außerdem das `data-office-theme` und die Token `--office-*` des Hosts. Eine Änderung von beidem behält die geöffnete Arbeitsmappe, die Auswahl und den Rückgängig-Verlauf. Siehe [Themes](/de/theming).

@@ -9,6 +9,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 			{ text: '在线演示', link: '/zh/demos' },
 			{ text: '架构', link: '/zh/architecture' },
 			{ text: '框架绑定', link: '/zh/bindings' },
+			{ text: '协作、默认值与助手', link: '/zh/host-features' },
 			{ text: '构建模块', link: '/zh/building-blocks' },
 		],
 	},
@@ -80,7 +81,7 @@ export const zh = {
 				text: '指南',
 				link: '/zh/getting-started',
 				activeMatch:
-					'/(zh/)?(getting-started|architecture|bindings|api|theming|localization|demos|features|collaboration|frameworks)',
+					'/(zh/)?(getting-started|architecture|bindings|host-features|api|theming|localization|demos|features|collaboration|frameworks)',
 			},
 			{
 				text: 'OOXML Office',

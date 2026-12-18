@@ -9,6 +9,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 			{ text: 'Les démos en direct', link: '/fr/demos' },
 			{ text: 'Architecture', link: '/fr/architecture' },
 			{ text: 'Liaisons de frameworks', link: '/fr/bindings' },
+			{ text: 'Collaboration, valeurs par défaut et assistant', link: '/fr/host-features' },
 			{ text: 'Blocs de construction', link: '/fr/building-blocks' },
 		],
 	},
@@ -83,7 +84,7 @@ export const fr = {
 				text: 'Guide',
 				link: '/fr/getting-started',
 				activeMatch:
-					'/(fr/(getting-started|architecture|api|features|collaboration)|bindings|theming|localization|demos|frameworks)',
+					'/(fr/(getting-started|architecture|api|features|collaboration|host-features)|bindings|theming|localization|demos|frameworks)',
 			},
 			{
 				text: 'OOXML Office',

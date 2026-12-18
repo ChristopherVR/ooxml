@@ -139,6 +139,10 @@ Chaque framework lit le même instantané de l’éditeur, `SpreadsheetEditorSta
 
 Angular dispose aussi de `SpreadsheetEditorSignalsComponent` (`<spreadsheet-editor-signals>`), écrit avec des `input()` de signal, un `model()` pour `[(readOnly)]`, des `output()` et un champ `handle` ; voir la [page Angular](/fr/frameworks/angular#signal-component).
 
+## Collaboration, valeurs par défaut et assistant {#collaboration-defaults-and-the-assistant}
+
+Chaque paquet de framework exporte un helper de collaboration, un helper d’assistant et, pour les valeurs par défaut du thème et de la langue, un fournisseur. React : `useExcelCollaboration`, `useExcelAssistant`, `OfficeDefaultsProvider`. Vue : les mêmes noms, plus `provideOfficeDefaults`. Solid : `createExcelCollaboration`, `createExcelAssistant`, `OfficeDefaultsProvider`. Angular : `injectExcelCollaboration`, `injectExcelAssistant`, `provideOfficeDefaults`. Svelte (`/runtime`) : `useExcelCollaboration`, `useExcelAssistant`, et `setOfficeDefaults` depuis le point d’entrée principal. Vanilla : `createExcelCollaboration`, `createExcelAssistant`. L’usage, les règles et les limites figurent sur [Collaboration, valeurs par défaut et assistant](/fr/host-features).
+
 ## Rendu côté serveur {#server-rendering}
 
 Chaque paquet s’importe sans DOM. L’enregistrement (`defineXlsxEditor`) et le montage sont des opérations côté client.

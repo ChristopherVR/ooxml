@@ -134,6 +134,10 @@ const tabs = [
 
 Angular 还提供 `SpreadsheetEditorSignalsComponent`（`<spreadsheet-editor-signals>`），它使用信号式 `input()`、用于 `[(readOnly)]` 的 `model()`、`output()` 以及 `handle` 字段；参见 [Angular 页面](/zh/frameworks/angular#signal-component)。
 
+## 协作、默认值与助手 {#collaboration-defaults-and-the-assistant}
+
+每个框架包导出一个协作辅助函数、一个助手辅助函数，以及用于主题和语言默认值的一个提供者。React：`useExcelCollaboration`、`useExcelAssistant`、`OfficeDefaultsProvider`。Vue：同样的名称，另加 `provideOfficeDefaults`。Solid：`createExcelCollaboration`、`createExcelAssistant`、`OfficeDefaultsProvider`。Angular：`injectExcelCollaboration`、`injectExcelAssistant`、`provideOfficeDefaults`。Svelte（`/runtime`）：`useExcelCollaboration`、`useExcelAssistant`，以及主入口中的 `setOfficeDefaults`。原生 JS：`createExcelCollaboration`、`createExcelAssistant`。用法、规则和限制请参见[协作、默认值与助手](/zh/host-features)。
+
 ## 服务端渲染 {#server-rendering}
 
 所有软件包都可以在没有 DOM 的环境中导入。注册（`defineXlsxEditor`）和挂载都是客户端操作。

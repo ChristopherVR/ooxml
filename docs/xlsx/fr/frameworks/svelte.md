@@ -181,6 +181,26 @@ Un rôle `viewer` rend l’éditeur en lecture seule : `onmodechange` signale `'
 le rappel de lecture seule laisse `hostReadOnly` inchangé afin qu’un parent contrôlé ne stocke jamais le verrou.
 Le démontage quitte la salle. Voir [Collaboration](/fr/collaboration).
 
+## Hooks, valeurs par défaut et assistant {#hooks-defaults-and-the-assistant}
+
+Les hooks sont du TypeScript ordinaire, exportés depuis `/runtime`. `useExcelCollaboration(() => editor?.element)` renvoie `{ state, join, leave, reconnect }`, et `useExcelAssistant(() => editor?.element, () => options)` met les outils du classeur à la disposition de votre propre modèle. Appelez-les pendant l’initialisation du composant. Les valeurs par défaut se règlent avec `setOfficeDefaults(source)` dans un composant de mise en page, et se lisent avec `getOfficeDefaults()` plus bas ; les deux sont exportées depuis le point d’entrée principal.
+
+```svelte
+<script>
+	import XlsxEditor, { setOfficeDefaults } from 'xlsx-svelte-viewer';
+	import { useExcelCollaboration } from 'xlsx-svelte-viewer/runtime';
+
+	let theme = $state('dark');
+	setOfficeDefaults(() => ({ theme }));
+	let editor = $state();
+	const sharing = useExcelCollaboration(() => editor?.element); // sharing.state.active, sharing.join(...)
+</script>
+
+<XlsxEditor bind:this={editor} src="/files/budget.xlsx" />
+```
+
+Les règles, les champs d’état et les limites figurent sur [Collaboration, valeurs par défaut et assistant](/fr/host-features).
+
 ## Thèmes {#theming}
 
 `theme` (`'light'`, `'dark'` ou `'auto'`) et `themeColors` (surcharges de jetons, appliquées sous forme de

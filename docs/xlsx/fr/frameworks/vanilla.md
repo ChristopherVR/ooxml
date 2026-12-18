@@ -175,6 +175,22 @@ Un rôle `viewer` rend l’éditeur en lecture seule : `onModeChange` signale `'
 le rappel de lecture seule laisse `hostReadOnly` inchangé afin qu’un parent contrôlé ne stocke jamais le verrou.
 Le démontage quitte la salle. Voir [Collaboration](/fr/collaboration).
 
+## Hooks et assistant {#hooks-and-the-assistant}
+
+Importez les contrôleurs depuis le paquet. `createExcelCollaboration()` est un store doté de `follow`, `subscribe`, `getSnapshot`, `join`, `leave`, `reconnect` et `release`. `createExcelAssistant(options)` est un store de même nature, doté de `describe`, `call`, `approve`, `reject` et `bridge`. Les deux prennent dans `follow` ce que `mountEditor` a renvoyé, ou un élément `<xlsx-editor>`. Il n’existe pas de fournisseur de valeurs par défaut en JavaScript vanilla : définissez `theme` et `locale` dans les options de chaque montage.
+
+```ts
+import { createExcelAssistant, createExcelCollaboration, mountEditor } from 'xlsx-vanilla-viewer';
+
+const editor = mountEditor(host, { src: '/files/budget.xlsx' });
+const sharing = createExcelCollaboration();
+sharing.follow(editor); // sharing.getSnapshot().active, await sharing.join({ roomId: 'budget-2026' })
+const assistant = createExcelAssistant({ mode: 'review' });
+assistant.follow(editor); // assistant.getSnapshot().pending, assistant.approve(id)
+```
+
+Les règles, les champs d’état et les limites figurent sur [Collaboration, valeurs par défaut et assistant](/fr/host-features).
+
 ## Thèmes {#theming}
 
 `theme` (`'light'`, `'dark'` ou `'auto'`) et `themeColors` (surcharges de jetons, appliquées sous forme de

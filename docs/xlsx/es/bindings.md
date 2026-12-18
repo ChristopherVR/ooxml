@@ -143,6 +143,10 @@ Angular también tiene `SpreadsheetEditorSignalsComponent` (`<spreadsheet-editor
 con `input()`s de signals, un `model()` para `[(readOnly)]`, `output()`s y un campo `handle`; vea la
 [página de Angular](/es/frameworks/angular#signal-component).
 
+## Colaboración, valores por defecto y asistente
+
+Cada paquete de framework exporta un helper de colaboración, un helper del asistente y, para los valores por defecto de tema e idioma, un proveedor. React: `useExcelCollaboration`, `useExcelAssistant`, `OfficeDefaultsProvider`. Vue: los mismos nombres, más `provideOfficeDefaults`. Solid: `createExcelCollaboration`, `createExcelAssistant`, `OfficeDefaultsProvider`. Angular: `injectExcelCollaboration`, `injectExcelAssistant`, `provideOfficeDefaults`. Svelte (`/runtime`): `useExcelCollaboration`, `useExcelAssistant`, y `setOfficeDefaults` desde la entrada principal. JavaScript puro: `createExcelCollaboration`, `createExcelAssistant`. El uso, las reglas y los límites están en [Colaboración, valores por defecto y asistente](/es/host-features).
+
 ## Renderizado en el servidor {#server-rendering}
 
 Todos los paquetes se importan sin DOM. El registro (`defineXlsxEditor`) y el montaje son operaciones del cliente.

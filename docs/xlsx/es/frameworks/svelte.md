@@ -173,6 +173,26 @@ Defina la prop `collaboration` con una sala (`roomId`, `serverUrl` o `provider`,
 Un rol `viewer` hace el editor de solo lectura: `onmodechange` informa de `'view'` con `locked: true`, y el callback de solo lectura mantiene `hostReadOnly` sin cambios, así que un padre controlado nunca guarda el bloqueo.
 Al desmontar se abandona la sala. Vea [Colaboración](/es/collaboration).
 
+## Hooks, valores por defecto y asistente
+
+Los hooks son TypeScript plano, exportados desde `/runtime`. `useExcelCollaboration(() => editor?.element)` devuelve `{ state, join, leave, reconnect }`, y `useExcelAssistant(() => editor?.element, () => options)` sirve las herramientas del libro a su propio modelo. Llámelos mientras el componente se inicializa. Los valores por defecto son `setOfficeDefaults(source)` en un componente de diseño y `getOfficeDefaults()` debajo de él, ambos exportados desde la entrada principal.
+
+```svelte
+<script>
+	import XlsxEditor, { setOfficeDefaults } from 'xlsx-svelte-viewer';
+	import { useExcelCollaboration } from 'xlsx-svelte-viewer/runtime';
+
+	let theme = $state('dark');
+	setOfficeDefaults(() => ({ theme }));
+	let editor = $state();
+	const sharing = useExcelCollaboration(() => editor?.element); // sharing.state.active, sharing.join(...)
+</script>
+
+<XlsxEditor bind:this={editor} src="/files/budget.xlsx" />
+```
+
+Las reglas, los campos de estado y los límites están en [Colaboración, valores por defecto y asistente](/es/host-features).
+
 ## Temas
 
 `theme` (`'light'`, `'dark'` o `'auto'`) y `themeColors` (sustituciones de tokens, aplicadas como propiedades personalizadas `--xve-*`) son props; el editor también hereda el `data-office-theme` y los tokens `--office-*` del host. Cambiar cualquiera de ellos conserva el libro abierto, la selección y el historial de deshacer. Vea [Temas](/es/theming).

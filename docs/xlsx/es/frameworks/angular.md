@@ -221,6 +221,22 @@ Defina la input `collaboration` con una sala (`roomId`, `serverUrl` o `provider`
 Un rol `viewer` hace el editor de solo lectura: `(modeChange)` informa de `'view'` con `locked: true`, y el callback de solo lectura mantiene `hostReadOnly` sin cambios, así que un padre controlado nunca guarda el bloqueo.
 Al desmontar se abandona la sala. Vea [Colaboración](/es/collaboration).
 
+## Hooks, valores por defecto y asistente
+
+Importe los helpers de inyección y el proveedor desde el paquete, y llámelos en un contexto de inyección, como un inicializador de campo. `injectExcelCollaboration(editor)` devuelve `{ state, join, leave, reconnect }`, siendo `state` una signal. `injectExcelAssistant(editor, options)` sirve las herramientas del libro a su propio modelo. `provideOfficeDefaults(source)` en `providers` define `theme`, `themeColors` y `locale`, y `injectOfficeDefaults()` los lee. Ambos helpers funcionan con `SpreadsheetEditorComponent` y `SpreadsheetEditorSignalsComponent`.
+
+```ts
+import { viewChild } from '@angular/core';
+import { injectExcelCollaboration, SpreadsheetEditorComponent } from 'xlsx-angular-viewer';
+
+export class BudgetComponent {
+	private readonly editor = viewChild(SpreadsheetEditorComponent);
+	readonly sharing = injectExcelCollaboration(this.editor); // sharing.state().active, sharing.join({ roomId })
+}
+```
+
+Las reglas, los campos de estado y los límites están en [Colaboración, valores por defecto y asistente](/es/host-features).
+
 ## Temas
 
 `theme` (`'light'`, `'dark'` o `'auto'`) y `themeColors` (sustituciones de tokens, aplicadas como propiedades personalizadas `--xve-*`) son inputs; el editor también hereda el `data-office-theme` y los tokens `--office-*` del host. Cambiar cualquiera de ellos conserva el libro abierto, la selección y el historial de deshacer. Vea [Temas](/es/theming).

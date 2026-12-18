@@ -208,6 +208,22 @@ export class WorkbookComponent {
 
 将 `collaboration` 输入设置为一个房间（`roomId`、`serverUrl` 或 `provider`、`user`）；传入新对象会重新加入，传入 `null` 则离开。`(collaborationChange)` 报告 `{ active, roomId, status, synced, people }`。`viewer` 角色会使编辑器变为只读：`(modeChange)` 报告 `'view'` 且 `locked: true`，只读回调则保持 `hostReadOnly` 不变，因此受控的父组件永远不会保存这一锁定状态。卸载时会离开房间。参见[协作](/zh/collaboration)。
 
+## 钩子、默认值与助手 {#hooks-defaults-and-the-assistant}
+
+从包中导入注入辅助函数和提供者，并在注入上下文中调用它们，例如字段初始化器。`injectExcelCollaboration(editor)` 返回 `{ state, join, leave, reconnect }`，其中 `state` 为一个信号。`injectExcelAssistant(editor, options)` 将工作簿工具提供给你自己的模型。`providers` 中的 `provideOfficeDefaults(source)` 设置 `theme`、`themeColors` 和 `locale`，`injectOfficeDefaults()` 读取这些值。两个辅助函数都适用于 `SpreadsheetEditorComponent` 和 `SpreadsheetEditorSignalsComponent`。
+
+```ts
+import { viewChild } from '@angular/core';
+import { injectExcelCollaboration, SpreadsheetEditorComponent } from 'xlsx-angular-viewer';
+
+export class BudgetComponent {
+	private readonly editor = viewChild(SpreadsheetEditorComponent);
+	readonly sharing = injectExcelCollaboration(this.editor); // sharing.state().active, sharing.join({ roomId })
+}
+```
+
+规则、状态字段和限制见[协作、默认值与助手](/zh/host-features)。
+
 ## 主题 {#theming}
 
 `theme`（`'light'`、`'dark'` 或 `'auto'`）和 `themeColors`（令牌覆盖，以 `--xve-*` 自定义属性的形式应用）是输入项；编辑器同时继承宿主的 `data-office-theme` 和 `--office-*` 令牌。更改其中任何一项都会保留已打开的工作簿、选区和撤销历史。参见[主题](/zh/theming)。

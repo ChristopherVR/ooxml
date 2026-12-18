@@ -214,6 +214,28 @@ Al desmontar el componente se elimina el elemento, sus listeners y cualquier des
 
 Defina la prop `collaboration` con una sala (`roomId`, `serverUrl` o `provider`, `user`); un objeto nuevo vuelve a unirse y `null` sale. `onCollaborationChange` informa de `{ active, roomId, status, synced, people }`. Un rol `viewer` hace el editor de solo lectura: `onModeChange` informa de `'view'` con `locked: true`, y el callback de solo lectura mantiene `hostReadOnly` sin cambios, así que un padre controlado nunca guarda el bloqueo. Al desmontar se abandona la sala. Vea [Colaboración](/es/collaboration).
 
+## Hooks, valores por defecto y asistente
+
+Importe los hooks y el proveedor desde el paquete. `useExcelCollaboration(ref)` informa de la sala y se une a ella o sale de ella, `useExcelAssistant(ref, options)` sirve las herramientas del libro a su propio modelo, y `OfficeDefaultsProvider` define `theme`, `themeColors` y `locale` para los editores que tiene debajo.
+
+```tsx
+import { useRef } from 'react';
+import {
+	OfficeDefaultsProvider,
+	useExcelAssistant,
+	useExcelCollaboration,
+	type EditorHandle,
+} from '@christophervr/xlsx-react-viewer';
+
+const editor = useRef<EditorHandle>(null);
+const sharing = useExcelCollaboration(editor); // sharing.active, sharing.join({ roomId: 'budget-2026' })
+const assistant = useExcelAssistant(editor, { mode: 'review' }); // assistant.pending, assistant.approve(id)
+
+<OfficeDefaultsProvider theme="dark">{/* editores */}</OfficeDefaultsProvider>;
+```
+
+Las reglas, los campos de estado y los límites están en [Colaboración, valores por defecto y asistente](/es/host-features).
+
 ## Temas
 
 `theme` (`'light'`, `'dark'` o `'auto'`) y `themeColors` (sustituciones de tokens, aplicadas como propiedades personalizadas `--xve-*`) son props; el editor también hereda el `data-office-theme` y los tokens `--office-*` del host. Cambiar cualquiera de ellos conserva el libro abierto, la selección y el historial de deshacer. Vea [Temas](/es/theming).

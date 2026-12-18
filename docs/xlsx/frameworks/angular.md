@@ -229,6 +229,27 @@ A `viewer` role makes the editor read-only: `(modeChange)` reports `'view'` with
 the read-only callback keeps `hostReadOnly` unchanged so a controlled parent never stores the lock.
 Unmounting leaves the room. See [Collaboration](/collaboration).
 
+## Hooks, defaults and the assistant
+
+Import the injection helpers and the provider from the package, and call them in an injection
+context, such as a field initialiser. `injectExcelCollaboration(editor)` returns
+`{ state, join, leave, reconnect }`, with `state` a signal. `injectExcelAssistant(editor, options)`
+serves the workbook tools to your own model. `provideOfficeDefaults(source)` in `providers` sets
+`theme`, `themeColors` and `locale`, and `injectOfficeDefaults()` reads them. Both helpers work with
+`SpreadsheetEditorComponent` and `SpreadsheetEditorSignalsComponent`.
+
+```ts
+import { viewChild } from '@angular/core';
+import { injectExcelCollaboration, SpreadsheetEditorComponent } from 'xlsx-angular-viewer';
+
+export class BudgetComponent {
+	private readonly editor = viewChild(SpreadsheetEditorComponent);
+	readonly sharing = injectExcelCollaboration(this.editor); // sharing.state().active, sharing.join({ roomId })
+}
+```
+
+The rules, the state fields and the limits are on [Collaboration, defaults and the assistant](/host-features).
+
 ## Theming
 
 `theme` (`'light'`, `'dark'` or `'auto'`) and `themeColors` (token overrides, applied as

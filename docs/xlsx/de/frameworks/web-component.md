@@ -79,6 +79,10 @@ Das Entfernen des Elements von der Seite schließt seine Popups und Seiten von D
 
 Setzen Sie `collaboration` (oder rufen Sie `startCollaboration(options)` auf); `collaboration-change` meldet den Zustand, und eine Rolle `viewer` löst `mode-change` mit `locked: true` aus. Siehe [Zusammenarbeit](/de/collaboration).
 
+## Hooks, Standardwerte und Assistent
+
+Das Element `<xlsx-editor>` hat keine eigenen Helfer. Seine Eigenschaft `collaboration`, seine Methoden `startCollaboration`, `stopCollaboration` und `reconnectCollaboration` sowie seine Methode `share()` decken die Freigabe ab. Für eine eigene Schaltfläche „Freigeben“ oder einen Assistenten des Hosts verwenden Sie die Vanilla-Controller `createExcelCollaboration()` und `createExcelAssistant()` aus `xlsx-vanilla-viewer` und verbinden sie mit `follow(element)` mit dem Element. Die Framework-Pakete haben eigene Hooks, beschrieben in [Zusammenarbeit, Standardwerte und Assistent](/de/host-features).
+
 ## Themes
 
 Das Attribut `theme` und die Eigenschaft `themeColors` sowie die übernommenen Token `data-office-theme` und `--office-*`. Siehe [Themes](/de/theming).

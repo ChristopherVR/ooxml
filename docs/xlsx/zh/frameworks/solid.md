@@ -174,6 +174,27 @@ export function Workbook(props: { bytes: Uint8Array }) {
 
 将 `collaboration` 属性设置为一个房间（`roomId`、`serverUrl` 或 `provider`、`user`）；传入新对象会重新加入，传入 `null` 则离开。`onCollaborationChange` 报告 `{ active, roomId, status, synced, people }`。`viewer` 角色会使编辑器变为只读：`onModeChange` 报告 `'view'` 且 `locked: true`，只读回调则保持 `hostReadOnly` 不变，因此受控的父组件永远不会保存这一锁定状态。卸载时会离开房间。参见[协作](/zh/collaboration)。
 
+## 钩子、默认值与助手 {#hooks-defaults-and-the-assistant}
+
+从包中导入辅助函数和提供者。`createExcelCollaboration(handle)` 接受来自 `editorRef` 的句柄访问器，并返回 `{ state, join, leave, reconnect }`，其中 `state` 为一个访问器。`createExcelAssistant(handle, options)` 将工作簿工具提供给你自己的模型；`OfficeDefaultsProvider` 为其下方的编辑器设置 `theme`、`themeColors` 和 `locale`。
+
+```tsx
+import { createSignal } from 'solid-js';
+import {
+	createExcelAssistant,
+	createExcelCollaboration,
+	OfficeDefaultsProvider,
+	type EditorHandle,
+} from 'xlsx-solid-viewer';
+
+const [handle, setHandle] = createSignal<EditorHandle>();
+const sharing = createExcelCollaboration(handle); // sharing.state().active, sharing.join({ roomId })
+const assistant = createExcelAssistant(handle, () => ({ mode: 'review' })); // assistant.state().pending
+// <OfficeDefaultsProvider theme="dark"><SpreadsheetEditor editorRef={setHandle} /></OfficeDefaultsProvider>
+```
+
+房间状态字段和限制见[协作、默认值与助手](/zh/host-features)。
+
 ## 主题 {#theming}
 
 `theme`（`'light'`、`'dark'` 或 `'auto'`）和 `themeColors`（令牌覆盖，以 `--xve-*` 自定义属性的形式应用）是属性；编辑器同时继承宿主的 `data-office-theme` 和 `--office-*` 令牌。更改其中任何一项都会保留已打开的工作簿、选区和撤销历史。参见[主题](/zh/theming)。
