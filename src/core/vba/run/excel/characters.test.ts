@@ -143,16 +143,29 @@ Dim v: v = Range("A1:A2").Characters(1, 2).Font.Bold`,
 
 	it('bounds the runs one cell may carry', async () => {
 		const { result, ws } = await run(`Range("A1").Characters(1, 1).Font.Bold = True`, (session) => {
-			session.setCellValue(0, 0, 0, 'x'.repeat(4200));
+			session.setCellValue(0, 0, 0, 'x'.repeat(1100));
 			session.setCellRichText(
 				0,
 				0,
 				0,
-				Array.from({ length: 4200 }, (_, i) => ({ text: 'x', font: { size: 8 + (i % 2) } })),
+				Array.from({ length: 1100 }, (_, i) => ({ text: 'x', font: { size: 8 + (i % 2) } })),
 			);
 		});
 		expect(result).toMatchObject({ ok: false });
-		expect(getCell(ws, 0, 0)?.richText?.length).toBe(4200);
+		expect(getCell(ws, 0, 0)?.richText?.length).toBe(1100);
+	});
+
+	it('never splits a surrogate pair, so the runs survive a shared session', async () => {
+		const { result, ws } = await run(
+			`Range("A1").Characters(2, 1).Font.Bold = True
+Range("A1").Characters(5, 1).Font.Italic = True`,
+			(session) => session.setCellValue(0, 0, 0, 'a\u{1F600}b\u{1F600}c'),
+		);
+		expect(result).toMatchObject({ ok: true });
+		const runs = getCell(ws, 0, 0)?.richText ?? [];
+		expect(runs.map((run) => run.text)).toEqual(['a', '\u{1F600}', 'b', '\u{1F600}', 'c']);
+		const lone = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+		for (const run of runs) expect(run.text).not.toMatch(lone);
 	});
 
 	it('refuses a negative start or length', async () => {

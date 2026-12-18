@@ -9,9 +9,12 @@ import { VbaHostError } from '../host-objects';
 import { officeLong } from '../office';
 import type { VbaWireValue } from '../wire';
 
-/** Excel's longest cell text, and a bound on the runs one cell may carry. */
+/**
+ * Excel's longest cell text, and the runs one cell may carry: the collaboration codec drops all
+ * the runs of a cell that has more than 1024.
+ */
 const MAX_TEXT = 32767;
-const MAX_RUNS = 4096;
+const MAX_RUNS = 1024;
 
 interface Segment {
 	text: string;
@@ -63,8 +66,14 @@ export const charactersExtras: ExcelCharactersExtras = {
 			const cell = cellFont(style.font, defaultFont);
 			const text = rich?.text ?? '';
 			if (text.length > MAX_TEXT) throw new VbaHostError(1004);
-			const end = Math.min(to ?? text.length, text.length);
-			const start = Math.max(from, 0);
+			let end = Math.min(to ?? text.length, text.length);
+			let start = Math.max(from, 0);
+			// A run never splits a surrogate pair: a lone half does not survive the shared text
+			// of a collaboration session, and the runs of the cell would be dropped with it.
+			const low = (at: number) => (text.charCodeAt(at) & 0xfc00) === 0xdc00;
+			const high = (at: number) => (text.charCodeAt(at) & 0xfc00) === 0xd800;
+			if (start > 0 && start < text.length && low(start) && high(start - 1)) start--;
+			if (end > 0 && end < text.length && low(end) && high(end - 1)) end++;
 			return { rich, text, cell, defaultFont, theme, start, end: Math.max(end, start) };
 		};
 		const segments = (s: ReturnType<typeof state>): Segment[] => {
