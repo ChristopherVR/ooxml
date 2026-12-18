@@ -66,7 +66,10 @@ Excel options, interactions or visual details in that area are implemented.
   editing supports relative, absolute and mixed references, including whole rows and columns.
   The XLSX workbook saves the style in `calcPr refMode` and stores formulas in A1 form.
   PDF export uses numbered column headings when the sheet is set to print headings.
-  Other formula and range dialogs still use A1.
+  Find All lists matching cells in the selected reference style. Each formula in the results
+  uses references relative to its own cell, including in a search across worksheets. This
+  changes the displayed results, not the formula text used for matching. Some other formula
+  and range dialogs still use A1.
 
 - Lookups: exact and approximate XMATCH/XLOOKUP keep the full reference extent, compare across
   value types (numbers, text, logicals, blanks) and follow native duplicate positions in binary

@@ -61,6 +61,27 @@ describe('find and replace dialog', () => {
 		expect(ctx.selection.get().active).toEqual({ row: 1, col: 1 });
 	});
 
+	it('formats each workbook result relative to its own cell in R1C1', () => {
+		const ctx = setup();
+		const session = ctx.session()!;
+		session.setCellInput(0, 2, 3, '=SUM(A2,$B$1)');
+		session.setCellInput(1, 4, 2, '=SUM(A2,$B$1)');
+		session.setReferenceStyle('R1C1');
+		void ctx.dialogs.open('find-replace');
+		const dialog = dialogEl(ctx, 'find-replace');
+		setValue(inputByLabel(dialog, 'Find what:'), 'SUM');
+		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Within:'), 'workbook');
+		clickButton(dialog, 'Find All');
+		const rows = Array.from(dialog.querySelectorAll('.xve-results tbody tr'));
+		expect(rows.map((row) => Array.from(row.children, (td) => td.textContent))).toEqual([
+			['Sheet1', 'R3C4', '=SUM(R[-1]C[-3],R1C2)'],
+			['Sheet2', 'R5C3', '=SUM(R[-3]C[-2],R1C2)'],
+		]);
+		(rows[1] as HTMLElement).click();
+		expect(ctx.activeSheet()).toBe(1);
+		expect(ctx.selection.get().active).toEqual({ row: 4, col: 2 });
+	});
+
 	it('Replace All changes the matching cells and reports the count', async () => {
 		const ctx = setup();
 		const done = ctx.dialogs.open('find-replace', { tab: 'replace' });

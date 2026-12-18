@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Workbook } from 'ooxml-core/xlsx';
 import {
 	editor,
+	FRAMEWORKS,
 	formulaBar,
 	goToCell,
 	grid,
@@ -91,3 +92,28 @@ test('switches and saves R1C1 reference style while editing real worksheet formu
 	await expect(column).toHaveText('B');
 	await expect(bar).toHaveValue('=$A$1+A1');
 });
+
+for (const framework of FRAMEWORKS) {
+	test(`Find All follows the workbook reference style in ${framework}`, async ({ page }) => {
+		await newWorkbook(page, framework);
+		await goToCell(page, 'C4');
+		await typeInActiveCell(page, '=SUM(B3,$A$1)');
+		for (const [enabled, address, formula] of [
+			[true, 'R4C3', '=SUM(R[-1]C[-1],R1C1)'],
+			[false, 'C4', '=SUM(B3,$A$1)'],
+		] as const) {
+			await setR1C1(page, enabled);
+			await grid(page).focus();
+			await page.keyboard.press('Control+f');
+			const dialog = editor(page).locator('[data-dialog="find-replace"]');
+			await dialog.getByLabel('Find what:').fill('SUM');
+			await dialog.getByRole('button', { name: 'Find All' }).click();
+			const row = dialog.locator('tbody tr');
+			await expect(row.locator('td')).toHaveText(['Sheet1', address, formula]);
+			await row.press('Enter');
+			await expect(nameBox(page)).toHaveValue(address);
+			await expect(formulaBar(page).locator('textarea')).toHaveValue(formula);
+			await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+		}
+	});
+}

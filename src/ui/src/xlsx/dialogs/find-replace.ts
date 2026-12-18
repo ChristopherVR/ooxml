@@ -1,6 +1,12 @@
 // Find and Replace: Find / Replace tabs, options, Find All results, Find Next, Replace and
 // Replace All, all through the core session's find API.
-import { type FindMatch, type FindQuery, formatAddress, getCell } from 'ooxml-core/xlsx';
+import {
+	type FindMatch,
+	type FindQuery,
+	formatAddress,
+	formatR1C1Address,
+	getCell,
+} from 'ooxml-core/xlsx';
 import {
 	orderFrom,
 	replaceAllValidated,
@@ -11,6 +17,7 @@ import {
 import { checkbox, el, field, row, select, tabs, textInput } from './fields';
 import { button, showDialog } from './frame';
 import { selectOn } from './go-to';
+import { formulaShown, usesR1C1 } from './reference-style';
 
 export interface FindReplaceProps {
 	tab?: 'find' | 'replace';
@@ -175,15 +182,17 @@ export function openFindReplace(
 			head.append(th);
 		}
 		const body = table.createTBody();
+		const address = usesR1C1(ctx) ? formatR1C1Address : formatAddress;
 		for (const m of matches) {
 			const tr = body.insertRow();
 			tr.tabIndex = 0;
 			const ws = session.workbook.sheets[m.sheet];
 			const cell = ws ? getCell(ws, m.row, m.col) : undefined;
+			const at = { row: m.row, col: m.col };
 			for (const value of [
 				ws?.name ?? '',
-				formatAddress({ row: m.row, col: m.col }),
-				cell?.formula !== undefined ? `=${cell.formula}` : m.text,
+				address(at),
+				cell?.formula !== undefined ? formulaShown(ctx, cell.formula, at) : m.text,
 			])
 				tr.insertCell().textContent = value;
 			const pick = (): void => {
