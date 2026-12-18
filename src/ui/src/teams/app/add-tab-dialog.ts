@@ -112,6 +112,10 @@ export class TeamsAddTabDialog extends TeamsLitElement {
 	private close(): void {
 		this.dispatchEvent(new CustomEvent('teams-add-tab-close', { bubbles: true, composed: true }));
 	}
+	/** The browser reports a close late: one that a reopened dialog has overtaken is not a close. */
+	private closed(event: Event): void {
+		if (this.open && !(event.currentTarget as HTMLDialogElement).open) this.close();
+	}
 	private get current(): boolean {
 		return (
 			!!this.owner &&
@@ -175,7 +179,7 @@ export class TeamsAddTabDialog extends TeamsLitElement {
 		return html`<dialog
 			aria-label=${this.t('addTab.title')}
 			@cancel=${this.close}
-			@close=${this.close}
+			@close=${this.closed}
 		>
 			<header>
 				<h1>${this.t('addTab.title')}</h1>
