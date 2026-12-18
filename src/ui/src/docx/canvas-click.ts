@@ -1,3 +1,4 @@
+import { selectedPictureControl } from './repeating-item-state';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorCore } from './editor-core';
 import { attachPictureDrop } from './picture-drop';
@@ -13,6 +14,27 @@ const clamp = (value: number, low: number, high: number) =>
 export function attachCanvasClick(core: EditorCore): void {
 	const canvas = core.shell.canvas;
 	if (!canvas) return;
+	// A click (or Enter) on an empty picture control opens the file chooser, as in Word.
+	const choosePicture = () => {
+		const view = core.targetView();
+		if (!view?.editable || !selectedPictureControl(view.state)?.showingPlaceholder) return false;
+		return core.inserts.handle({ type: 'controlPicture' });
+	};
+	canvas.addEventListener('click', (event) => {
+		const { target } = event;
+		if (target instanceof Element && target.closest('.dve-picture, .dve-print-picture'))
+			choosePicture();
+	});
+	canvas.addEventListener(
+		'keydown',
+		(event) => {
+			if (event.key !== 'Enter' || event.isComposing || event.ctrlKey || event.altKey) return;
+			if (!choosePicture()) return;
+			event.preventDefault();
+			event.stopPropagation();
+		},
+		true,
+	);
 	const editable = () => {
 		const view = core.view;
 		return view &&

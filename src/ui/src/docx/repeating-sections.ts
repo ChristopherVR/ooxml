@@ -1,0 +1,267 @@
+// Adds and deletes repeating section items, and inserts repeating section and picture content
+// controls, in the body, a header or footer, or a note. Loaded on first use. The edit is made on the model
+// (`ooxml-core`) and shown as one undoable change of the blocks it touched; one that cannot be
+// made, or cannot be saved faithfully, says why instead.
+import { type Block, type DocumentModel, type PendingMediaPart } from 'ooxml-core/docx';
+import {
+	CONTROL_EDIT_META,
+	loadRepeatingSections,
+	RESTRUCTURE_TABLE_META,
+	wordYjsPluginKey,
+	type SectionItemEdit,
+	type SectionItemRefusal,
+} from 'ooxml-core/docx/ui';
+import { closeHistory } from 'prosemirror-history';
+import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
+import { NodeSelection, Selection, TextSelection, type EditorState } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import { translate, type EditorLocale, type LocalizationKey } from './localization';
+import { showProtectionNotice } from './protection-notice';
+import { schema } from './schema';
+
+/**
+ * Modules the editor has loaded already, handed over instead of imported: an import here would
+ * split each of them into one more file that every suite page lists.
+ */
+export interface RepeatingSectionTools {
+	editTo: typeof import('./apply-model').editTo;
+	recordIncomingModel: typeof import('./apply-model').recordIncomingModel;
+	docToModel: typeof import('./model-adapter').docToModel;
+	modelToDoc: typeof import('./model-adapter').modelToDoc;
+	focusView: typeof import('./focus-view').focusView;
+	repeatingItemAt: typeof import('./repeating-item-state').repeatingItemAt;
+}
+
+export interface RepeatingSectionsHost {
+	model(): DocumentModel;
+	/** The body's editor, when the host has one: other views edit a story of their own. */
+	bodyView?(): EditorView | undefined;
+	/** Whether edits are recorded as tracked changes. */
+	recordsChanges?(): boolean;
+	newMediaPartName(contentType: string): string;
+	stage(partName: string, part: PendingMediaPart): void;
+	locale: EditorLocale;
+	tools: RepeatingSectionTools;
+}
+
+const REASONS: Record<SectionItemRefusal | 'crossing', LocalizationKey> = {
+	fixed: 'The section does not allow items to be added or deleted.',
+	locked: 'A locked content control does not allow this.',
+	last: 'A repeating section keeps at least one item.',
+	merged: 'A merged cell runs past these rows.',
+	drawing: 'The item holds a drawing that cannot be copied.',
+	data: 'The data bound to this section cannot be kept in step.',
+	crossing: 'Select whole paragraphs or rows of one story.',
+};
+
+/** The blocks `view` edits, one for each node of its document, and the model they are part of. */
+function storyOf(view: EditorView, host: RepeatingSectionsHost) {
+	const model = host.model();
+	const { doc } = view.state;
+	const body = host.bodyView?.() === view;
+	if (body && model.blocks.length === doc.childCount) return { model, blocks: model.blocks, body };
+	return { model, blocks: host.tools.docToModel(doc, { ...model, blocks: [] }).blocks, body };
+}
+
+const paragraphIdAt = (state: EditorState, pos: number): string => {
+	const at = state.doc.resolve(pos);
+	for (let depth = at.depth; depth > 0; depth--)
+		if (at.node(depth).type === schema.nodes.paragraph) return String(at.node(depth).attrs.id);
+	return '';
+};
+
+/** `node` with each copied table marked with the one its structure comes from. */
+function withSources(node: ProseMirrorNode, tables: ReadonlyMap<string, string>): ProseMirrorNode {
+	if (node.isTextblock || node.isLeaf || !tables.size) return node;
+	const children: ProseMirrorNode[] = [];
+	node.forEach((child) => children.push(withSources(child, tables)));
+	const copiedFrom = node.type === schema.nodes.table && tables.get(String(node.attrs.id));
+	return node.type.create(
+		copiedFrom ? { ...node.attrs, copiedFrom } : node.attrs,
+		children,
+		node.marks,
+	);
+}
+
+/** Shows `next` in place of `before` as one undo step, with the caret at paragraph `focus`. */
+function show(
+	view: EditorView,
+	story: ReturnType<typeof storyOf>,
+	next: DocumentModel,
+	focus: string | undefined,
+	host: RepeatingSectionsHost,
+	tables: ReadonlyMap<string, string> = new Map(),
+): boolean {
+	const { state } = view;
+	const before: readonly Block[] = story.blocks;
+	const { blocks } = next;
+	const least = Math.min(before.length, blocks.length);
+	let start = 0;
+	while (start < least && before[start] === blocks[start]) start++;
+	let end = 0;
+	while (end < least - start && before.at(-1 - end) === blocks.at(-1 - end)) end++;
+	const converted = host.tools.modelToDoc(next);
+	const nodes: ProseMirrorNode[] = [];
+	for (let i = 0; i < start; i++) nodes.push(state.doc.child(i));
+	for (let i = start; i < blocks.length - end; i++)
+		nodes.push(withSources(converted.child(i), tables));
+	for (let i = before.length - end; i < before.length; i++) nodes.push(state.doc.child(i));
+	const attrs = {
+		...state.doc.attrs,
+		...(next.footnotes !== story.model.footnotes || next.endnotes !== story.model.endnotes
+			? { noteParts: converted.attrs.noteParts }
+			: {}),
+	};
+	const tr = closeHistory(
+		host.tools.editTo(state, state.doc.type.create(attrs, Fragment.from(nodes))),
+	);
+	if (!tr.docChanged) return false;
+	if (story.body) host.tools.recordIncomingModel(tr, next);
+	let caret: number | undefined;
+	tr.doc.descendants((node, pos) => {
+		if (caret === undefined && node.type === schema.nodes.paragraph && node.attrs.id === focus)
+			caret = pos + 1;
+		return caret === undefined && !node.isTextblock;
+	});
+	if (caret !== undefined) tr.setSelection(TextSelection.create(tr.doc, caret));
+	// Controls put around blocks move nothing: the selection stays.
+	else if (tr.doc.content.size === state.doc.content.size)
+		tr.setSelection(Selection.fromJSON(tr.doc, state.selection.toJSON()));
+	const history = wordYjsPluginKey.getState(state);
+	history?.stopCapturing();
+	view.dispatch(
+		tr.setMeta(CONTROL_EDIT_META, true).setMeta(RESTRUCTURE_TABLE_META, true).scrollIntoView(),
+	);
+	history?.stopCapturing();
+	if (view.state.doc !== state.doc) return true;
+	showProtectionNotice(
+		view,
+		translate(host.locale, 'Editing is restricted by document protection'),
+	);
+	return false;
+}
+
+/** Adds an item before or after the one at the caret, or deletes it. */
+export async function editRepeatingItem(
+	view: EditorView,
+	host: RepeatingSectionsHost,
+	edit: SectionItemEdit,
+): Promise<boolean> {
+	const refuse = (reason: LocalizationKey) => {
+		showProtectionNotice(view, translate(host.locale, reason));
+		return false;
+	};
+	const { editSectionItem, placeholderPicture, placeholderPicturePng } =
+		await loadRepeatingSections();
+	if (view.isDestroyed || !view.editable) return false;
+	const item = host.tools.repeatingItemAt(view.state);
+	if (!item) return false;
+	// Word records no revision of an added or deleted item, so nobody could review or reject it.
+	if (host.recordsChanges?.()) return refuse('Turn off Track Changes to add or delete items.');
+	if (item.lockedTable) return refuse('The rows of this table cannot be changed.');
+	const story = storyOf(view, host);
+	const partName = host.newMediaPartName('image/png');
+	const special = Object.values(story.model.footnoteSeparators ?? {});
+	const result = editSectionItem(
+		story.model,
+		story.blocks,
+		paragraphIdAt(view.state, view.state.selection.from),
+		edit,
+		{
+			body: story.body,
+			placeholderPicture: placeholderPicture(partName),
+			reservedNoteIds: special.flatMap((note) => (note ? [note.id] : [])),
+			// Two people adding an item at once must not give their paragraphs the same ids.
+			copySuffix: `-item${Math.random().toString(36).slice(2, 10)}`,
+		},
+	);
+	if (!result) return false;
+	if (typeof result === 'string') return refuse(REASONS[result]);
+	const { blocks, footnotes, endnotes, focus, copiedTables } = result;
+	if (JSON.stringify(blocks).includes(partName))
+		host.stage(partName, { bytes: placeholderPicturePng(), contentType: 'image/png' });
+	const next = {
+		...story.model,
+		blocks,
+		...(footnotes && { footnotes }),
+		...(endnotes && { endnotes }),
+	};
+	const shown = show(view, story, next, focus, host, copiedTables);
+	host.tools.focusView(view);
+	return shown;
+}
+
+/** Insert > Content control > Repeating section: around the selected paragraphs or table rows. */
+export async function wrapInRepeatingSection(
+	view: EditorView,
+	host: RepeatingSectionsHost,
+): Promise<boolean> {
+	const refuse = (reason: LocalizationKey) => {
+		showProtectionNotice(view, translate(host.locale, reason));
+		return false;
+	};
+	const { insertRepeatingSection } = await loadRepeatingSections();
+	if (view.isDestroyed || !view.editable) return false;
+	if (host.recordsChanges?.()) return refuse('Turn off Track Changes to insert this control.');
+	const story = storyOf(view, host);
+	const { from, to } = view.state.selection;
+	const focus = paragraphIdAt(view.state, from);
+	// A cell selection starts before its first paragraph and ends after its last.
+	const ids: string[] = [];
+	view.state.doc.nodesBetween(from, Math.max(to, from + 1), (node) => {
+		if (node.type === schema.nodes.paragraph) ids.push(String(node.attrs.id));
+		return !node.isTextblock;
+	});
+	const first = ids[0] ?? focus;
+	const blocks = insertRepeatingSection(story.model, story.blocks, first, ids.at(-1) ?? first);
+	if (!blocks) return false;
+	if (typeof blocks === 'string') return refuse(REASONS[blocks]);
+	const shown = show(view, story, { ...story.model, blocks }, undefined, host);
+	host.tools.focusView(view);
+	return shown;
+}
+
+/** Insert > Content control > Picture: the placeholder picture, or around the selected picture. */
+export async function insertPictureControl(
+	view: EditorView,
+	host: RepeatingSectionsHost,
+): Promise<boolean> {
+	const { newPictureControl, placeholderPicture, placeholderPicturePng } =
+		await loadRepeatingSections();
+	if (view.isDestroyed || !view.editable) return false;
+	const { state } = view;
+	const { selection } = state;
+	const tr = closeHistory(state.tr);
+	let placed: string | undefined;
+	const selected = selection instanceof NodeSelection ? selection.node : undefined;
+	const held = selected?.type === schema.nodes.image && JSON.parse(selected.attrs.format || '{}');
+	if (selected && held && selected.attrs.partName && !held.contentControl) {
+		const contentControl = newPictureControl(storyOf(view, host).model, false);
+		const format = JSON.stringify({ ...held, contentControl });
+		tr.setNodeMarkup(selection.from, undefined, { ...selected.attrs, format });
+		tr.setSelection(NodeSelection.create(tr.doc, selection.from)).setMeta(CONTROL_EDIT_META, true);
+	} else {
+		const partName = host.newMediaPartName('image/png');
+		const { relId, contentType, widthPx, heightPx } = placeholderPicture(partName);
+		host.stage(partName, { bytes: placeholderPicturePng(), contentType });
+		const contentControl = newPictureControl(storyOf(view, host).model, true);
+		const node = schema.nodes.image.create({
+			relId,
+			partName,
+			contentType,
+			widthPx,
+			heightPx,
+			format: JSON.stringify({ contentControl }),
+		});
+		tr.replaceSelectionWith(node, false);
+		placed = partName;
+	}
+	view.dispatch(tr.scrollIntoView());
+	// Selected once it is in place: while changes are tracked the insertion moves the selection on.
+	view.state.doc.descendants((node, pos) => {
+		if (placed && node.attrs.partName === placed)
+			view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+	});
+	host.tools.focusView(view);
+	return view.state.doc !== state.doc;
+}

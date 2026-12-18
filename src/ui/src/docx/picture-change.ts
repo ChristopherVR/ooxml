@@ -3,7 +3,7 @@
 // The new image is read and checked first (type by content, bytes and pixels bounded); the editor
 // may have moved on by then, so the edit applies only to the same picture in the same document.
 import { replacePictureImage } from 'ooxml-core/docx';
-import { wordYjsPluginKey } from 'ooxml-core/docx/ui';
+import { CONTROL_EDIT_META, wordYjsPluginKey } from 'ooxml-core/docx/ui';
 import { inspectRasterImage, RASTER_IMAGE_LIMITS } from 'ooxml-core/drawingml';
 import type { DocumentModel, PendingMediaPart } from 'ooxml-core/docx';
 import { closeHistory } from 'prosemirror-history';
@@ -18,6 +18,7 @@ import {
 	showRefusal,
 	sourceAttrs,
 } from './picture-image-edit';
+import { selectedPictureControl } from './repeating-item-state';
 import { translate, type EditorLocale } from './localization';
 
 export interface PictureChangeHost {
@@ -53,6 +54,13 @@ export async function readReplacement(
 		widthPx: drawn.width || info.pixelWidth,
 		heightPx: drawn.height || info.pixelHeight,
 	};
+}
+
+/** The run format of a picture in a control, the control no longer showing its placeholder. */
+function filledFormat(json: string): string {
+	const format = JSON.parse(json);
+	const { showingPlaceholder: _empty, ...contentControl } = format.contentControl;
+	return JSON.stringify({ ...format, contentControl });
 }
 
 /**
@@ -98,6 +106,9 @@ export async function changePicture(
 		host.pendingMedia.set(partName, next.part);
 		const history = wordYjsPluginKey.getState(view.state);
 		history?.stopCapturing();
+		// The picture of an empty picture control is the prompt to choose one, not content: it is no
+		// revision, and the control is no longer empty.
+		const prompt = selectedPictureControl(view.state)?.showingPlaceholder;
 		const tr = view.state.tr.setNodeMarkup(at, undefined, {
 			...node.attrs,
 			...sourceAttrs(node),
@@ -107,7 +118,9 @@ export async function changePicture(
 			widthPx: image.widthPx,
 			heightPx: image.heightPx,
 			pictureFill: JSON.stringify(image.pictureFill),
+			...(prompt && { format: filledFormat(String(node.attrs.format)) }),
 		});
+		if (prompt) tr.setMeta(CONTROL_EDIT_META, true);
 		view.dispatch(closeHistory(tr));
 		// With track changes on, the old picture stays as a deletion beside the new, inserted one.
 		let shown: number | undefined;

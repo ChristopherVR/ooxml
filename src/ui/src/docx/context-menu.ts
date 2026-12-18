@@ -114,7 +114,7 @@ export function createContextMenu(host: ContextMenuHost): ContextMenu {
 	const rows = (items: MenuItem[], locale: EditorLocale): OfficeMenuItem[] =>
 		items.map((item) => ({
 			id: item.id,
-			label: translate(locale, item.label),
+			label: item.text?.(locale) ?? translate(locale, item.label),
 			disabled: item.disabled,
 			separatorBefore: item.separatorBefore,
 			...(item.heading ? { heading: translate(locale, item.heading) } : {}),

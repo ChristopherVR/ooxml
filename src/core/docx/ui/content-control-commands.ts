@@ -340,6 +340,7 @@ export function typeOverPlaceholder(
 		from,
 	);
 	if (span?.level === 'cell') return typeInCell(state, span, text, to);
+	if (span?.level === 'block') return typeInBlock(state, span, text, to);
 	if (span?.level !== 'inline') return undefined;
 	const { control } = span;
 	if (control.kind === 'checkbox' || control.kind === 'dropDownList') {
@@ -358,6 +359,31 @@ export function typeOverPlaceholder(
 	const tr = replaceControlContent(state, span, afterEdit({ control: withValue(control), text }));
 	const end = tr.mapping.map(span.to);
 	return tr.setSelection(TextSelection.near(tr.doc.resolve(end)));
+}
+
+/** Typing in a block control that shows its placeholder, one paragraph, replaces all of it. */
+function typeInBlock(
+	state: EditorState,
+	span: ControlSpan,
+	text: string,
+	to: number,
+): Transaction | 'blocked' | undefined {
+	const paragraph = state.doc.nodeAt(span.from);
+	if (
+		!span.control.showingPlaceholder ||
+		paragraph?.nodeSize !== span.to - span.from ||
+		to >= span.to ||
+		!replaceable(state, span)
+	)
+		return undefined;
+	if (!editable(state, span)) return 'blocked';
+	const control = withValue(span.control);
+	const typed = state.schema.text(text, contentMarks(state, span, { control, text }));
+	const tr = state.tr.replaceWith(span.from + 1, span.to - 1, typed);
+	tr.setNodeMarkup(span.from, undefined, { ...paragraph.attrs, contentControl: control });
+	return tr
+		.setSelection(TextSelection.create(tr.doc, span.from + 1 + text.length))
+		.setMeta(CONTROL_EDIT_META, true);
 }
 
 /**

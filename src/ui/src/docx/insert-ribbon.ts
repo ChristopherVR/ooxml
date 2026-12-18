@@ -217,6 +217,8 @@ export function buildInsertGroups(): HTMLElement[] {
 						['dropDownList', 'Drop-down list'],
 						['comboBox', 'Combo box'],
 						['date', 'Date picker'],
+						['picture', 'Picture'],
+						['repeatingSection', 'Repeating section'],
 						['properties', 'Properties…'],
 					],
 					(value) =>

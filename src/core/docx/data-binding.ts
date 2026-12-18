@@ -11,7 +11,6 @@ import type { XmlElement } from './xml';
 import { bindingOf, parseXPath, type Binding, type Step } from './binding-path';
 import { cellSourceBlocks } from './cell-blocks';
 import type { ContentControl } from './content-control-model';
-import { forEachControl } from './content-controls/controls';
 import {
 	ensureContentTypeOverride,
 	ensureRelationship,
@@ -36,25 +35,31 @@ function sourceBindings(sourceXml: string): Map<string, Binding> {
 
 /**
  * The text of each data-bound control of the body, by id; a control around several paragraphs joins
- * them by newline. A control that shows its placeholder holds no value.
+ * them by newline. A control that shows its placeholder holds no value. The check boxes that are
+ * clear are put in `cleared`.
  */
-function boundTexts(model: DocumentModel): Map<string, string> {
+function boundTexts(model: DocumentModel, cleared?: Set<string>): Map<string, string> {
 	const parts = new Map<string, string[]>();
 	const add = (id: string, text: string) => parts.set(id, [...(parts.get(id) ?? []), text]);
+	const bound = (control: ContentControl | undefined): control is ContentControl => {
+		if (!control?.dataBound) return false;
+		if (control.kind === 'checkbox' && !control.checked) cleared?.add(control.id);
+		return true;
+	};
 	const textOf = (control: ContentControl, paragraph: Paragraph) =>
 		control.showingPlaceholder ? '' : paragraph.runs.map((run) => run.text).join('');
 	const visit = (blocks: readonly Block[]): void => {
 		for (const block of blocks) {
 			if (block.type === 'paragraph') {
 				const own = block.contentControl;
-				if (own?.dataBound) {
+				if (bound(own)) {
 					add(own.id, textOf(own, block));
 					continue;
 				}
 				const inline = new Map<string, string>();
 				for (const run of block.runs) {
 					const control = run.contentControl;
-					if (!control?.dataBound) continue;
+					if (!bound(control)) continue;
 					if (!inline.has(control.id)) inline.set(control.id, '');
 					if (!control.showingPlaceholder)
 						inline.set(control.id, inline.get(control.id)! + run.text);
@@ -64,7 +69,7 @@ function boundTexts(model: DocumentModel): Map<string, string> {
 			}
 			for (const cell of block.rows.flat()) {
 				const control = cell.contentControl;
-				if (control?.dataBound)
+				if (bound(control))
 					for (const paragraph of cell.paragraphs) add(control.id, textOf(control, paragraph));
 				else visit(cellSourceBlocks(cell));
 			}
@@ -72,15 +77,6 @@ function boundTexts(model: DocumentModel): Map<string, string> {
 	};
 	visit(model.blocks);
 	return new Map([...parts].map(([id, texts]) => [id, texts.join('\n')]));
-}
-
-/** The bound check boxes of the body that are clear, by id. */
-function clearedCheckboxes(model: DocumentModel): Set<string> {
-	const found = new Set<string>();
-	forEachControl(model.blocks, (control) => {
-		if (control.kind === 'checkbox' && control.dataBound && !control.checked) found.add(control.id);
-	});
-	return found;
 }
 
 const matches = (element: XmlElement, step: Step, binding: Binding): boolean =>
@@ -170,19 +166,18 @@ export async function applyDataBindings(
 	base: DocumentModel,
 	readDocument: () => Promise<string>,
 ): Promise<void> {
-	const now = boundTexts(model);
+	// The node of a new item is empty, and so are its controls: a clear check box has no value yet.
+	const cleared = new Set<string>();
+	const now = boundTexts(model, cleared);
 	// The document part is only read when the body holds a bound control.
 	if (!now.size) return;
 	const documentXml = await readDocument();
 	const before = boundTexts(base);
 	const bindings = sourceBindings(documentXml);
-	const added = new Set([...now.keys()].filter((id) => !before.has(id)));
-	// The node of a new item is empty, and so are its controls: a clear check box has no value yet.
-	const cleared = added.size ? clearedCheckboxes(model) : added;
 	const parsed = new Map<string, ReturnType<typeof parseXml>>();
 	for (const [id, text] of now) {
 		const binding = bindings.get(id);
-		if (!binding || before.get(id) === text || (added.has(id) && cleared.has(id))) continue;
+		if (!binding || before.get(id) === text || (!before.has(id) && cleared.has(id))) continue;
 		const part = await findItemPart(zip, binding.storeItemId);
 		if (!part) continue;
 		const file = zip.file(part);

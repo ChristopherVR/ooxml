@@ -392,7 +392,7 @@ export {
 	selectFormDropDownEntry,
 	setFormCheckbox,
 } from './form-fields';
-export { parseContentControl } from './content-control';
+export { parseContentControl, repeatingSectionProperties } from './content-control';
 export * from './shape-model';
 export * from '../drawingml/shape-palette';
 export {

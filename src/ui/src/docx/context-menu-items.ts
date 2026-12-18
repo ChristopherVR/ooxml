@@ -6,7 +6,13 @@ import { linkAtSelection } from './link-commands';
 import { selectedFields } from './field-commands';
 import { pictureWrapOf, selectedPicturePos, VML_EDIT_REASON } from './picture-format-commands';
 import { noteReferenceAtSelection, type NoteKind } from './note-commands';
-import type { LocalizationKey } from './localization';
+import type { EditorLocale, LocalizationKey } from './localization';
+import { repeatingItemLabel } from './repeating-item-labels';
+import {
+	repeatingItemAt,
+	selectedPictureControl,
+	type RepeatingItem,
+} from './repeating-item-state';
 import type { RibbonAction } from './ribbon-action';
 import { schema } from './schema';
 import {
@@ -24,6 +30,8 @@ export type MenuCommand =
 export interface MenuItem {
 	id: string;
 	label: LocalizationKey;
+	/** The label where it names something of the document. */
+	text?: (locale: EditorLocale) => string;
 	command: MenuCommand;
 	disabled: boolean;
 	/** Reason shown when the command is disabled. */
@@ -50,6 +58,10 @@ export interface MenuState {
 	vmlFloat?: true;
 	/** The caret touches a note reference or is in a note's text: Convert to Endnote/Footnote. */
 	onNote?: { kind: NoteKind; id: string } | undefined;
+	/** The repeating section item the caret is in. */
+	repeatingItem?: RepeatingItem | undefined;
+	/** A picture content control is selected. */
+	onPictureControl?: boolean;
 	/** The browser exposes an async clipboard read API. */
 	canReadClipboard: boolean;
 	canTable(command: TableCommand): boolean;
@@ -139,6 +151,40 @@ export function computeMenuItems(state: MenuState): MenuItem[] {
 			action: { type: 'comments', key: 'add' },
 		}),
 	]);
+	if (state.onPictureControl)
+		groups.push([
+			link('control-picture', 'Choose Picture…', {
+				kind: 'ribbon',
+				action: { type: 'controlPicture' },
+			}),
+		]);
+	if (state.repeatingItem) {
+		const { title, fixed, count, lockedTable } = state.repeatingItem;
+		const reason = fixed
+			? 'The section does not allow items to be added or deleted.'
+			: lockedTable && 'The rows of this table cannot be changed.';
+		const item = (
+			key: 'before' | 'after' | 'delete',
+			label: LocalizationKey,
+			why: LocalizationKey | false,
+		) => ({
+			...link(`repeating-${key}`, label, {
+				kind: 'ribbon',
+				action: { type: 'repeatingItem', key },
+			}),
+			text: (locale: EditorLocale) => repeatingItemLabel(locale, key, title),
+			...(why && { disabled: true, reason: why }),
+		});
+		groups.push([
+			item('before', 'Insert {item} Before', reason),
+			item('after', 'Insert {item} After', reason),
+			item(
+				'delete',
+				'Delete {item}',
+				reason || (count < 2 && 'A repeating section keeps at least one item.'),
+			),
+		]);
+	}
 	if (state.onNote) {
 		const { kind, id } = state.onNote;
 		groups.push([
@@ -233,6 +279,8 @@ export function menuStateFromView(
 		onField: selectedFields(view.state).length > 0,
 		onChart: Boolean(selectedChart(view.state)?.editable),
 		...pictureWrapState(view),
+		repeatingItem: repeatingItemAt(view.state),
+		onPictureControl: Boolean(selectedPictureControl(view.state)),
 		onNote: noteReferenceAtSelection(view) ?? activeNote,
 		canReadClipboard:
 			typeof navigator !== 'undefined' &&

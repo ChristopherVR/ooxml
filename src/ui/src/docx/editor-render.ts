@@ -56,6 +56,12 @@ export function renderDocument(core: EditorCore): void {
 					container: () => core.shell.canvas?.closest<HTMLElement>('.dve-frame') ?? undefined,
 					locale: () => core.locale,
 				},
+				repeatingItems: {
+					container: () => core.shell.canvas?.closest<HTMLElement>('.dve-frame') ?? undefined,
+					locale: () => core.locale,
+					visible: () => ['draft', 'web'].includes(core.pages.viewMode) && core.canEditBody(),
+					add: () => core.inserts.handle({ type: 'repeatingItem', key: 'after' }),
+				},
 				extraPlugins: core.inserts.plugins(),
 				yjs: Boolean(yjs),
 				revisionIds: core.collab.ids,

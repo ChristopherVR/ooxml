@@ -116,6 +116,7 @@ export function tableNode(
 				resolveTableCellMargins(block.style ? { style: block.style } : {}, tableStyles),
 			),
 			contentControl: block.contentControl ?? null,
+			outerContentControls: block.outerContentControls ?? null,
 			propertyRevision: tableRevisionAttribute(block),
 		},
 		rows,
@@ -172,8 +173,16 @@ function heldControl(
 }
 
 /** The block control around a table as the editor holds it. */
-export const tableControl = (node: ProseMirrorNode, prior?: Table): Pick<Table, 'contentControl'> =>
-	heldControl(node, prior?.contentControl);
+export function tableControl(
+	node: ProseMirrorNode,
+	prior?: Table,
+): Pick<Table, 'contentControl' | 'outerContentControls'> {
+	const own = heldControl(node, prior?.contentControl);
+	// An older editor of the room holds only the table's own control: the rest stay as they were.
+	const outer: ContentControl[] | undefined =
+		node.attrs.outerContentControls ?? prior?.outerContentControls;
+	return { ...own, ...(outer && { outerContentControls: structuredClone(outer) }) };
+}
 
 /** Reads editable formatting from nodes rather than a stale prior model. */
 export function tableFormattingFromNode(node: ProseMirrorNode): {

@@ -9,4 +9,8 @@ export type {
 } from './section-items';
 export { insertRepeatingSection } from './wrap-section';
 export type { WrapRefusal } from './wrap-section';
-export { placeholderPicture, placeholderPicturePng } from './picture-placeholder';
+export {
+	newPictureControl,
+	placeholderPicture,
+	placeholderPicturePng,
+} from './picture-placeholder';

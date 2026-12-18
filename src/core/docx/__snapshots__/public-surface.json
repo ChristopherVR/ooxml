@@ -530,6 +530,7 @@
 	"rejectRevision",
 	"removeDocumentInformation",
 	"removedByEdit",
+	"repeatingSectionProperties",
 	"replaceDocumentFormattedMatches",
 	"replaceFormattedMatches",
 	"replacePictureImage",

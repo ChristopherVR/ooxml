@@ -7,7 +7,7 @@ import { mapBlockLists } from '../mail-merge/stories';
 import type { DocumentModel } from '../model';
 import { forEachControl } from './controls';
 import type { ItemPlace } from './section-place';
-import { controlProperties } from './section-properties';
+import { controlProperties } from '../content-control';
 
 /** A control read without `w:id` has a generated id, which is not written. */
 const hasOwnId = (id: string) => /^-?\d+$/.test(id);

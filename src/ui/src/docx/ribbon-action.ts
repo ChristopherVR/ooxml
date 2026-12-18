@@ -223,8 +223,20 @@ export type RibbonAction =
 	| { type: 'equation'; key: import('./equation-tab').EquationCommand; value?: string }
 	| {
 			type: 'insertContentControl';
-			value: 'richText' | 'text' | 'checkbox' | 'dropDownList' | 'comboBox' | 'date';
+			value:
+				| 'richText'
+				| 'text'
+				| 'checkbox'
+				| 'dropDownList'
+				| 'comboBox'
+				| 'date'
+				| 'repeatingSection'
+				| 'picture';
 	  }
+	/** Adds an item beside the repeating section item at the caret, or deletes it. */
+	| { type: 'repeatingItem'; key: import('ooxml-core/docx/ui').SectionItemEdit }
+	/** Choose the picture of the selected picture content control. */
+	| { type: 'controlPicture' }
 	| { type: 'formatPicture' }
 	/** Picture Format: Wrap Text (a `DrawingWrap`) or Crop (the Format Picture crop fields). */
 	| { type: 'arrange'; key: string; value: string }

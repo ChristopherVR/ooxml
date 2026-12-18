@@ -24,6 +24,7 @@ import { withMergeMedia } from './merge-media';
 import { deepEqual } from './deep-equal';
 import { stampModified } from './save-modified';
 import { applyDataBindings } from './data-binding';
+import { syncBoundSections } from './section-binding';
 import { writeGlossaryEntries } from './glossary-document';
 import { writeBibliographyPart } from './bibliography-part';
 import { buildXml, parseXml, type XmlDocument } from './xml';
@@ -374,10 +375,8 @@ export async function saveDocx(
 		await applyComments(zip, model.comments ?? [], docPrIds);
 	await applyPackageInformation(zip, model.packageInformation, binding?.base.packageInformation);
 	// The nodes of a bound repeating section follow its items before the values in them are written.
-	if (binding && /repeatingSection[\s/>]/.test(binding.sourceXml)) {
-		const { syncBoundSections } = await import('./section-binding');
+	if (binding && /repeatingSection[\s/>]/.test(binding.sourceXml))
 		await syncBoundSections(zip, mainPart, binding.sourceXml);
-	}
 	// Bound edits go last, so the package information writer cannot overwrite them; bindings are read
 	// from the document as written, so a control inserted in this session counts.
 	await applyDataBindings(zip, model, binding?.base ?? { ...model, blocks: [] }, () =>

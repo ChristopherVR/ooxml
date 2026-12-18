@@ -70,6 +70,9 @@ import { pictureCopyPlugin } from './picture-copy';
 import { lazyDialog } from './lazy-dialog';
 import type { FormatDialog } from './font-dialog';
 import { updateBodyFields } from './body-fields';
+import { editTo, recordIncomingModel } from './apply-model';
+import { docToModel, modelToDoc } from './model-adapter';
+import { repeatingItemAt, selectedPictureControl } from './repeating-item-state';
 import { fieldPlugins, selectedFields } from './field-commands';
 import {
 	insertTableOfContents,
@@ -80,6 +83,11 @@ import {
 export interface InsertControllerHost {
 	view(): EditorView | undefined;
 	model(): DocumentModel;
+	/** The model with what a collaboration room changed, for a command that replaces blocks. */
+	currentModel?(): DocumentModel;
+	/** The body's editor; `view` can be a header's, footer's or note's. */
+	bodyView?(): EditorView | undefined;
+	recordsChanges?(): boolean;
 	/** The editable content width in CSS pixels, used to fit inserted pictures. */
 	contentWidth(): number;
 	paper(): HTMLElement | undefined;
@@ -223,6 +231,25 @@ export class InsertController {
 			if (view?.editable) void this.insertWordArt(view);
 		} else if (action.type === 'pictureBullet') {
 			if (editable) this.bulletInput.click();
+		} else if (
+			action.type === 'repeatingItem' ||
+			(action.type === 'insertContentControl' &&
+				(action.value === 'repeatingSection' || action.value === 'picture'))
+		) {
+			if (view?.editable)
+				void import('./repeating-sections')
+					.then((sections) =>
+						action.type === 'repeatingItem'
+							? sections.editRepeatingItem(view, this.sectionsHost(), action.key)
+							: action.value === 'picture'
+								? sections.insertPictureControl(view, this.sectionsHost())
+								: sections.wrapInRepeatingSection(view, this.sectionsHost()),
+					)
+					.catch((error) => this.host.reportError(error));
+		} else if (action.type === 'controlPicture') {
+			if (view?.editable && selectedPictureControl(view.state)) {
+				this.changeInput.click();
+			}
 		} else if (action.type === 'insertContentControl') {
 			const tr = view?.editable && insertContentControl(view.state, action.value);
 			if (view && tr) view.dispatch(tr.scrollIntoView());
@@ -638,6 +665,31 @@ export class InsertController {
 			pendingMedia: this.pendingMedia,
 			reportError: (error) => this.host.reportError(error),
 			refresh: () => this.host.refresh?.(),
+		};
+	}
+
+	/** What the lazily loaded repeating section and picture control commands need. */
+	private sectionsHost() {
+		const { host } = this;
+		return {
+			model: () => host.currentModel?.() ?? host.model(),
+			bodyView: () => host.bodyView?.(),
+			recordsChanges: () => host.recordsChanges?.() ?? false,
+			newMediaPartName: (contentType: string) =>
+				(host.newMediaPartName ?? newPicturePartName)(contentType),
+			stage: (partName: string, part: PendingMediaPart) => {
+				host.stageMedia?.(partName, part);
+				this.pendingMedia.set(partName, part);
+			},
+			locale: this.locale,
+			tools: {
+				editTo,
+				recordIncomingModel,
+				docToModel,
+				modelToDoc,
+				focusView,
+				repeatingItemAt,
+			},
 		};
 	}
 

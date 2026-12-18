@@ -2634,13 +2634,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       removes that text; it is kept here), text boxes. Emptied
       comment parts are kept where Word deletes them, the glossary is not scrubbed,
       and the privacy flag cannot be turned off.
-- [ ] **P2** Content controls: picture, building-block gallery and repeating-section controls are
-      kept but cannot be inserted from the editor, and the editor cannot add or remove repeating
-      items (`docx/content-control-model.ts`). The model now records the block and row controls
-      around a block's or row's own (`outerContentControls`), and the writer places a new block or
-      row inside the controls it shares with the one before it, so headless templating
-      (`fillContentControls`, `docs/docx/dev/content-controls.md`, #363) repeats section items at block
-      and row level. Inline controls nested in inline controls still keep only the innermost.
+- [ ] **P2** Content controls: the building-block gallery control (`w:docPartList`) is kept but
+      cannot be inserted: it lists the building blocks of a gallery and category, which come from
+      the user's Word templates, and the editor has no such gallery to show. Inline controls nested
+      in inline controls still keep only the innermost. Open for repeating sections: an item cannot
+      be added or deleted while changes are tracked (Word 16 allows it and records no revision), a
+      comment on an item is not copied with it (Word copies it), and a bound section inside another
+      bound section, or one whose data another control shows, is refused. Done:
+      items of block, table row and cell sections are added and deleted with the plus button and
+      the context menu, Repeating section and Picture are inserted from Insert > Content control,
+      and the custom XML of a bound section follows its items on save
+      (`docs/docx/dev/content-controls.md`).
 - [x] **P2** Content controls shown as tags (`w15:appearance="tags"`) draw start and end tags for
       inline, paragraph, row and cell controls in the editor, Print Layout and PDF, with the
       advances, tagged line height and outlines measured from Word 16 through COM and its PDF

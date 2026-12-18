@@ -31,6 +31,7 @@ import { createDocument } from 'ooxml-core/docx';
 import type { loadDocument } from 'ooxml-core/docx/load';
 import { refreshEditorControls } from './editor-controls';
 import { assignMissingParagraphIds, docToModel } from './model-adapter';
+import { currentModel } from './current-model';
 import { modelForAcceptedEdit } from './apply-model';
 import type { SearchPanelHandle } from './search-panel';
 import { CollaborationSession } from './collaboration-session';
@@ -322,6 +323,9 @@ export class EditorCore {
 		this.inserts = new InsertController({
 			view: () => this.targetView(),
 			model: () => this.model,
+			currentModel: () => currentModel(this),
+			bodyView: () => this.view,
+			recordsChanges: () => this.recordsChanges(),
 			contentWidth: () => this.contentWidth(),
 			paper: () => this.shell.paper,
 			toolbar: () => this.shell.toolbar,

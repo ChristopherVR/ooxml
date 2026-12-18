@@ -330,6 +330,8 @@ export const schema = new Schema({
 				inheritedCellMargins: { default: null },
 				/** The block-level content control around the table (`w:sdt` around `w:tbl`). */
 				contentControl: { default: null },
+				/** The controls around `contentControl`; null in a document of an older editor. */
+				outerContentControls: { default: null },
 				/** The table's tracked property change ("Formatted Table"), see `TablePropertyRevision`. */
 				propertyRevision: { default: null },
 				/**

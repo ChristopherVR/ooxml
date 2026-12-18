@@ -9,7 +9,17 @@ import type {
 	ContentControlLock,
 } from './content-control-model';
 import { parseOnOff } from './simple-types';
-import { buildXml, first, getW, isElement, named, WORD_NS, type XmlElement } from './xml';
+import {
+	buildXml,
+	elements,
+	first,
+	getW,
+	isElement,
+	named,
+	parseXml,
+	WORD_NS,
+	type XmlElement,
+} from './xml';
 
 import { WORD_2010_NS } from './ligatures';
 export const WORD_2012_NS = 'http://schemas.microsoft.com/office/word/2012/wordml';
@@ -146,4 +156,43 @@ export function parseContentControl(sdt: XmlElement, level: ContentControlLevel)
 	const end = first(sdt, 'sdtEndPr');
 	if (end) control.endSourceXml = buildXml(end);
 	return control;
+}
+
+// A repeating section's title and whether its items may be added and deleted ([MS-DOCX] 2.6.2) are
+// kept in the control's verbatim `w:sdtPr` only, so they are read from there when asked for.
+
+export interface RepeatingSectionProperties {
+	/** `w15:sectionTitle`: what Word calls an item in the section's menu. */
+	title?: string;
+	/** `w15:doNotAllowInsertDeleteSection`: items can be neither added nor deleted. */
+	fixedItems?: true;
+}
+
+/** The `w:sdtPr` of a control's verbatim properties; undefined when it has none that parse. */
+export function controlProperties(control: ContentControl): XmlElement | undefined {
+	if (!control.sourceXml) return undefined;
+	try {
+		return parseXml(control.sourceXml).documentElement ?? undefined;
+	} catch {
+		// Properties a host or a peer wrote: the control has none Word would read.
+		return undefined;
+	}
+}
+
+const child = (parent: XmlElement | undefined, local: string, ns: string) =>
+	parent && elements(parent).find((node) => node.localName === local && node.namespaceURI === ns);
+
+export function repeatingSectionProperties(control: ContentControl): RepeatingSectionProperties {
+	const section = child(controlProperties(control), 'repeatingSection', WORD_2012_NS);
+	const value = (local: string) => {
+		const element = child(section, local, WORD_2012_NS);
+		// Word writes the value as `w:val`.
+		return element && (getW(element, 'val') ?? element.getAttributeNS(WORD_2012_NS, 'val') ?? '');
+	};
+	const title = value('sectionTitle');
+	const fixed = value('doNotAllowInsertDeleteSection');
+	return {
+		...(title && { title }),
+		...(fixed !== undefined && (parseOnOff(fixed || undefined) ?? true) && { fixedItems: true }),
+	};
 }

@@ -447,6 +447,7 @@ const configs: Options[] = [
 			...eagerEntries,
 			'docx/ui/references': 'docx/references/index.ts',
 			'docx/ui/table-tools': 'docx/ui/table-tools.ts',
+			'docx/ui/section-tools': 'docx/content-controls/editing.ts',
 		},
 		format: ['esm'],
 		splitting: false,
@@ -599,12 +600,14 @@ const configs: Options[] = [
 			{
 				name: 'word-ui-lazy-tools',
 				setup(build) {
-					build.onResolve({ filter: /^(?:\.\.\/references|\.\/table-tools)$/ }, (args) => {
-						if (args.kind !== 'dynamic-import') return;
-						return {
-							path: args.path === '../references' ? './references.mjs' : './table-tools.mjs',
-							external: true,
-						};
+					const files: Record<string, string> = {
+						'../references': './references.mjs',
+						'./table-tools': './table-tools.mjs',
+						'../content-controls/editing': './section-tools.mjs',
+					};
+					build.onResolve({ filter: /^\.\.?\// }, (args) => {
+						const path = args.kind === 'dynamic-import' ? files[args.path] : undefined;
+						return path ? { path, external: true } : undefined;
 					});
 				},
 			},

@@ -19,6 +19,32 @@
 .dve-paste-options:focus-visible {
 	border-color: var(--word);
 }
+.dve-repeating-add {
+	position: fixed;
+	z-index: 30;
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	border: 1px solid var(--line);
+	border-radius: var(--dve-radius, var(--office-radius, 4px));
+	background: var(--surface);
+	color: inherit;
+	font: 600 14px/1 system-ui;
+	cursor: pointer;
+}
+.dve-repeating-add[hidden] {
+	display: none;
+}
+.dve-repeating-add:hover,
+.dve-repeating-add:focus-visible {
+	border-color: var(--word);
+}
+@media (forced-colors: active) {
+	.dve-repeating-add:hover,
+	.dve-repeating-add:focus-visible {
+		border-color: Highlight;
+	}
+}
 .dve-paste-special select {
 	width: 100%;
 	min-width: 240px;

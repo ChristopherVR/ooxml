@@ -198,6 +198,44 @@ position, the page shown and the user's undo history; locked controls are filled
 Assigning `documentModel` instead would rebuild the editor. See
 [Applying a model in place](../api.md#apply-document-model).
 
+## Repeating sections and pictures in the editor
+
+With the caret in an item of a repeating section, the context menu has Insert Item Before, Insert
+Item After and Delete Item (named by the section's `w15:sectionTitle` when it has one), and a plus
+button at the end of the item adds one after it. The button is drawn on the editing surface only,
+not in Print Layout or Read Mode. Nested sections act on the innermost item. The commands work in
+the body, headers, footers and notes, for sections around paragraphs, in a cell and around rows.
+
+`content-controls/section-items.ts` makes the edit on the model, and what a new item holds was
+measured in Word 16 (the header of `section-items.test.ts` lists it):
+
+- The text outside the controls is copied. The innermost controls are emptied: they show their
+  placeholder, a check box is cleared, a picture control shows the placeholder picture. A control
+  that holds another keeps its text, and a nested section keeps its first item.
+- Every copied control has a new id. Bookmarks, permission ranges and comments stay with the source
+  item only (Word copies the comments), drawings get new ids on save, and a footnote or endnote is
+  copied as a note of its own. Pending revisions are taken as accepted in the copy.
+- Nothing changes, and a message says why, when the section has
+  `w15:doNotAllowInsertDeleteSection`, a control around it is content-locked, the item to delete is
+  the last one, content-locked or holds a control that cannot be deleted, a merged cell runs past
+  the rows, the table's structure cannot be edited, or Track Changes is on. Word 16 records no
+  revision of an added or deleted item, so it could be neither reviewed nor rejected.
+
+A section bound to custom XML (`w15:dataBinding` or `w:dataBinding`) is kept in step when the
+document is saved (`section-binding.ts`): the item's node is added as an empty copy of the one
+beside it (the same elements, without text or attribute values, as Word does) or removed, and the
+`w:xpath` of the controls in the later items is renumbered. An edit whose data could not follow is
+refused: an XPath that is not a plain path, a bound section inside another, or a control outside the
+section that shows the same data. Items changed in other ways (deleted as text, or by a script) are
+checked again on save, which fails rather than write data and content that disagree.
+
+Insert > Content control > Repeating section puts one item around the selected paragraphs, or
+around the rows when the selection spans cells, as Word 16 does. Picture inserts a 200 pixel square
+placeholder with `w:showingPlcHdr`; a click on it, or Enter while it is selected, opens the file
+chooser, and Choose Picture in the context menu replaces the picture of a filled control. Both run
+Change Picture (`picture-change.ts`), so the new picture is fitted into the control's frame and the
+rest of the drawing stays. With a picture selected, Picture puts the control around it.
+
 ## Reading back
 
 `readContentControls(model, { prefix, as })` returns each tagged control's content by tag: the

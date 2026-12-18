@@ -1,7 +1,11 @@
 // The picture an empty picture content control shows: 200 pixels square, as Word 16 inserts it, a
 // plain frame with a landscape drawn here.
 import { encodePng } from '../../drawingml/raster-encode';
+import { freshControlId, type ContentControl } from '../content-control-model';
 import type { InlineImage } from '../inline-model';
+import { mapBlockLists } from '../mail-merge/stories';
+import type { DocumentModel } from '../model';
+import { forEachControl } from './controls';
 
 /** Word's size for the control: 1905000 EMU. */
 const SIZE = 200;
@@ -31,4 +35,19 @@ export function placeholderPicturePng(): Uint8Array {
 			else paint(x, y, 242, 242, 242);
 		}
 	return encodePng(SIZE, SIZE, rgb);
+}
+
+/** A picture control with an id that no control of the document has. */
+export function newPictureControl(model: DocumentModel, empty: boolean): ContentControl {
+	const used = new Set<string>();
+	mapBlockLists(model, (blocks) => {
+		forEachControl(blocks, (control) => used.add(control.id));
+		return blocks;
+	});
+	return {
+		id: freshControlId(used),
+		level: 'inline',
+		kind: 'picture',
+		...(empty && { showingPlaceholder: true }),
+	};
 }

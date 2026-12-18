@@ -10,6 +10,10 @@ import { modelToDoc } from './model-adapter';
 
 const incomingModels = new WeakMap<Transaction, DocumentModel>();
 
+/** `model` is what `transaction` shows: it supplies what the editor's nodes do not hold. */
+export const recordIncomingModel = (transaction: Transaction, model: DocumentModel): void =>
+	void incomingModels.set(transaction, model);
+
 /** Read only after ProseMirror has accepted the transaction against the mounted model. */
 export const modelForAcceptedEdit = (transaction: Transaction): DocumentModel | undefined =>
 	incomingModels.get(transaction);
@@ -77,7 +81,7 @@ function replaceGap(tr: Transaction, a: ProseMirrorNode, b: ProseMirrorNode, gap
 }
 
 /** The steps that turn the shown document into `next`. */
-function editTo(state: EditorState, next: ProseMirrorNode): Transaction {
+export function editTo(state: EditorState, next: ProseMirrorNode): Transaction {
 	const { doc } = state;
 	let tr = state.tr;
 	// From the end, so the positions of the gaps before are still those of `doc`.

@@ -13,7 +13,7 @@ import { copyUnder } from './copy-under';
 import { resetBlocks, resetRowUnits, type ResetOptions } from './reset-item';
 import { sectionBindingState } from './section-binding-check';
 import { itemAround, type ItemPlace } from './section-place';
-import { repeatingSectionProperties } from './section-properties';
+import { repeatingSectionProperties } from '../content-control';
 
 export type SectionItemEdit = 'before' | 'after' | 'delete';
 
@@ -48,6 +48,8 @@ export interface SectionItemOptions extends ResetOptions {
 	body?: boolean;
 	/** Note ids in use beside the model's notes (separators). */
 	reservedNoteIds?: Iterable<string>;
+	/** Ends the block ids of the copy; without it one that no block of the document ends with. */
+	copySuffix?: string;
 }
 
 const paragraphsIn = (blocks: readonly Block[]) => {
@@ -200,7 +202,7 @@ export function editSectionItem(
 	const plain = { ...createDocument(), blocks: item };
 	const accepted = listRevisions(plain).length ? acceptAllRevisions(plain).blocks : item;
 	const source = accepted.length ? accepted : item;
-	const suffix = copySuffix(model, blocks);
+	const suffix = options.copySuffix ?? copySuffix(model, blocks);
 	const rekey = (key: string) => (key ? `${key}${suffix}` : key);
 	const notes = noteCopies(model, suffix, options.reservedNoteIds ?? []);
 	const env = {

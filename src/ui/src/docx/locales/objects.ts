@@ -8,6 +8,28 @@ export const enObjects = {
 	'Combo box': 'Combo box',
 	'Date picker': 'Date picker',
 	'Properties…': 'Properties…',
+	'Repeating section': 'Repeating section',
+	Picture: 'Picture',
+	Item: 'Item',
+	'Insert {item} Before': 'Insert {item} Before',
+	'Insert {item} After': 'Insert {item} After',
+	'Delete {item}': 'Delete {item}',
+	'Choose Picture…': 'Choose Picture…',
+	'The section does not allow items to be added or deleted.':
+		'The section does not allow items to be added or deleted.',
+	'A locked content control does not allow this.': 'A locked content control does not allow this.',
+	'A repeating section keeps at least one item.': 'A repeating section keeps at least one item.',
+	'A merged cell runs past these rows.': 'A merged cell runs past these rows.',
+	'The rows of this table cannot be changed.': 'The rows of this table cannot be changed.',
+	'The item holds a drawing that cannot be copied.':
+		'The item holds a drawing that cannot be copied.',
+	'The data bound to this section cannot be kept in step.':
+		'The data bound to this section cannot be kept in step.',
+	'Turn off Track Changes to add or delete items.':
+		'Turn off Track Changes to add or delete items.',
+	'Select whole paragraphs or rows of one story.': 'Select whole paragraphs or rows of one story.',
+	'Turn off Track Changes to insert this control.':
+		'Turn off Track Changes to insert this control.',
 	'Content control properties': 'Content control properties',
 	Tag: 'Tag',
 	'Content control cannot be deleted': 'Content control cannot be deleted',
@@ -43,6 +65,32 @@ export const frObjects: ObjectStrings = {
 	'Combo box': 'Zone de liste déroulante modifiable',
 	'Date picker': 'Sélecteur de date',
 	'Properties…': 'Propriétés…',
+	'Repeating section': 'Section extensible',
+	Picture: 'Image',
+	Item: 'Élément',
+	'Insert {item} Before': 'Insérer {item} avant',
+	'Insert {item} After': 'Insérer {item} après',
+	'Delete {item}': 'Supprimer {item}',
+	'Choose Picture…': 'Choisir une image…',
+	'The section does not allow items to be added or deleted.':
+		"La section n'autorise ni l'ajout ni la suppression d'éléments.",
+	'A locked content control does not allow this.':
+		'Un contrôle de contenu verrouillé ne le permet pas.',
+	'A repeating section keeps at least one item.':
+		'Une section extensible conserve au moins un élément.',
+	'A merged cell runs past these rows.': 'Une cellule fusionnée dépasse ces lignes.',
+	'The rows of this table cannot be changed.':
+		'Les lignes de ce tableau ne peuvent pas être modifiées.',
+	'The item holds a drawing that cannot be copied.':
+		"L'élément contient un dessin qui ne peut pas être copié.",
+	'The data bound to this section cannot be kept in step.':
+		'Les données liées à cette section ne peuvent pas être synchronisées.',
+	'Turn off Track Changes to add or delete items.':
+		'Désactivez le suivi des modifications pour ajouter ou supprimer des éléments.',
+	'Select whole paragraphs or rows of one story.':
+		'Sélectionnez des paragraphes ou des lignes entiers au même endroit du document.',
+	'Turn off Track Changes to insert this control.':
+		'Désactivez le suivi des modifications pour insérer ce contrôle.',
 	'Content control properties': 'Propriétés du contrôle de contenu',
 	Tag: 'Balise',
 	'Content control cannot be deleted': 'Le contrôle de contenu ne peut pas être supprimé',
@@ -76,6 +124,32 @@ export const deObjects: ObjectStrings = {
 	'Combo box': 'Kombinationsfeld',
 	'Date picker': 'Datumsauswahl',
 	'Properties…': 'Eigenschaften…',
+	'Repeating section': 'Wiederholter Abschnitt',
+	Picture: 'Bild',
+	Item: 'Element',
+	'Insert {item} Before': '{item} davor einfügen',
+	'Insert {item} After': '{item} danach einfügen',
+	'Delete {item}': '{item} löschen',
+	'Choose Picture…': 'Bild auswählen…',
+	'The section does not allow items to be added or deleted.':
+		'In diesem Abschnitt dürfen keine Elemente hinzugefügt oder gelöscht werden.',
+	'A locked content control does not allow this.':
+		'Ein gesperrtes Inhaltssteuerelement lässt dies nicht zu.',
+	'A repeating section keeps at least one item.':
+		'Ein wiederholter Abschnitt behält mindestens ein Element.',
+	'A merged cell runs past these rows.': 'Eine verbundene Zelle reicht über diese Zeilen hinaus.',
+	'The rows of this table cannot be changed.':
+		'Die Zeilen dieser Tabelle können nicht geändert werden.',
+	'The item holds a drawing that cannot be copied.':
+		'Das Element enthält eine Zeichnung, die nicht kopiert werden kann.',
+	'The data bound to this section cannot be kept in step.':
+		'Die an diesen Abschnitt gebundenen Daten können nicht abgeglichen werden.',
+	'Turn off Track Changes to add or delete items.':
+		'Deaktivieren Sie „Änderungen nachverfolgen“, um Elemente hinzuzufügen oder zu löschen.',
+	'Select whole paragraphs or rows of one story.':
+		'Wählen Sie ganze Absätze oder Zeilen an einer Stelle des Dokuments aus.',
+	'Turn off Track Changes to insert this control.':
+		'Deaktivieren Sie „Änderungen nachverfolgen“, um dieses Steuerelement einzufügen.',
 	'Content control properties': 'Eigenschaften des Inhaltssteuerelements',
 	Tag: 'Markierung',
 	'Content control cannot be deleted': 'Inhaltssteuerelement kann nicht gelöscht werden',
@@ -109,6 +183,31 @@ export const esObjects: ObjectStrings = {
 	'Combo box': 'Cuadro combinado',
 	'Date picker': 'Selector de fecha',
 	'Properties…': 'Propiedades…',
+	'Repeating section': 'Sección de repetición',
+	Picture: 'Imagen',
+	Item: 'Elemento',
+	'Insert {item} Before': 'Insertar {item} antes',
+	'Insert {item} After': 'Insertar {item} después',
+	'Delete {item}': 'Eliminar {item}',
+	'Choose Picture…': 'Elegir imagen…',
+	'The section does not allow items to be added or deleted.':
+		'La sección no permite agregar ni eliminar elementos.',
+	'A locked content control does not allow this.':
+		'Un control de contenido bloqueado no lo permite.',
+	'A repeating section keeps at least one item.':
+		'Una sección de repetición conserva al menos un elemento.',
+	'A merged cell runs past these rows.': 'Una celda combinada sobrepasa estas filas.',
+	'The rows of this table cannot be changed.': 'Las filas de esta tabla no se pueden cambiar.',
+	'The item holds a drawing that cannot be copied.':
+		'El elemento contiene un dibujo que no se puede copiar.',
+	'The data bound to this section cannot be kept in step.':
+		'Los datos enlazados a esta sección no se pueden mantener sincronizados.',
+	'Turn off Track Changes to add or delete items.':
+		'Desactive Control de cambios para agregar o eliminar elementos.',
+	'Select whole paragraphs or rows of one story.':
+		'Seleccione párrafos o filas completos del mismo lugar del documento.',
+	'Turn off Track Changes to insert this control.':
+		'Desactive Control de cambios para insertar este control.',
 	'Content control properties': 'Propiedades del control de contenido',
 	Tag: 'Etiqueta',
 	'Content control cannot be deleted': 'No se puede eliminar el control de contenido',
@@ -142,6 +241,23 @@ export const zhObjects: ObjectStrings = {
 	'Combo box': '组合框',
 	'Date picker': '日期选取器',
 	'Properties…': '属性…',
+	'Repeating section': '重复节',
+	Picture: '图片',
+	Item: '项目',
+	'Insert {item} Before': '在前面插入{item}',
+	'Insert {item} After': '在后面插入{item}',
+	'Delete {item}': '删除{item}',
+	'Choose Picture…': '选择图片…',
+	'The section does not allow items to be added or deleted.': '该节不允许添加或删除项目。',
+	'A locked content control does not allow this.': '锁定的内容控件不允许此操作。',
+	'A repeating section keeps at least one item.': '重复节至少保留一个项目。',
+	'A merged cell runs past these rows.': '合并的单元格超出了这些行。',
+	'The rows of this table cannot be changed.': '无法更改此表格的行。',
+	'The item holds a drawing that cannot be copied.': '该项目包含无法复制的绘图。',
+	'The data bound to this section cannot be kept in step.': '无法使绑定到该节的数据保持同步。',
+	'Turn off Track Changes to add or delete items.': '请关闭修订以添加或删除项目。',
+	'Select whole paragraphs or rows of one story.': '请选择文档同一位置中的完整段落或行。',
+	'Turn off Track Changes to insert this control.': '请关闭修订以插入此控件。',
 	'Content control properties': '内容控件属性',
 	Tag: '标记',
 	'Content control cannot be deleted': '无法删除内容控件',

@@ -121,7 +121,6 @@ export type { TableAutoFit, TableSort, TableTextSeparator } from './table-tools'
 export const loadRepeatingSections = () => import('../content-controls/editing');
 export type RepeatingSections = Awaited<ReturnType<typeof loadRepeatingSections>>;
 export type { SectionItemEdit, SectionItemRefusal } from '../content-controls/section-items';
-export { repeatingSectionProperties } from '../content-controls/section-properties';
 export const loadWordReferences = () => import('../references');
 export type WordReferences = Awaited<ReturnType<typeof loadWordReferences>>;
 export type {

@@ -33,6 +33,7 @@ import { wordPastePlugin } from './word-paste';
 import { autoCorrectPlugin } from './autocorrect-plugin';
 import { PasteController, pasteOptionsPlugin } from './paste-options';
 import { pasteOptionsButtonPlugin, type PasteOptionsButtonHost } from './paste-options-button';
+import { repeatingItemButtonPlugin, type RepeatingItemButtonHost } from './repeating-item-button';
 import { tableCellSelectionPlugin } from './table-cell-selection';
 import { inkPastePlugin } from './ink-paste';
 import { keyboardCaretPlugin } from './keyboard-caret';
@@ -85,6 +86,8 @@ export interface BodyPluginHost {
 	pasteSpecial?(): void;
 	/** Where the Paste Options button is drawn; without it pastes are still tracked. */
 	pasteOptions?: PasteOptionsButtonHost;
+	/** Where the repeating section's plus button is drawn, and what it runs. */
+	repeatingItems?: RepeatingItemButtonHost;
 	/** Controller and collaboration plugins, in the order they apply. */
 	extraPlugins: Plugin[];
 	collaborationPlugins: Plugin[];
@@ -111,6 +114,7 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 		tableCellSelectionPlugin(),
 		contentControlPlugin(() => host.contentLockAllowsFormatting?.() ?? false),
 		contentControlViewPlugin(),
+		...(host.repeatingItems ? [repeatingItemButtonPlugin(host.repeatingItems)] : []),
 		formFieldGuardPlugin(() => host.model().protection),
 		protectionPlugin(host),
 		editableRegionViewPlugin(
