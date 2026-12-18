@@ -2023,9 +2023,7 @@ every rule it checks gives Visio's issues (`visio/validation-check.test.ts`).
 A rule it cannot work out is listed as not checked, with the reason, and never
 as passed: OnBoundaryOf, text compared with `=`, colours, names in another
 language, glue between two lines, cells the file leaves out, and rules an add-in
-checks with its own code (BPMN), and a sign or a second `^` next to `^` (Visio
-gives 4 for `-2^2` and 64 for `2^3^2`; this viewer's formula engine does not).
-Reading the expressions and running them on every shape share one work limit. When
+checks with its own code (BPMN). Reading the expressions and running them on every shape share one work limit. When
 the check itself fails, every rule is listed as not checked, with the reason.
 
 In an editable drawing the issues found are saved as Visio saves them, as one

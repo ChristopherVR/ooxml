@@ -4441,11 +4441,6 @@ installed Visio 16 build is used to check that saved files open without repair.
       ignored rules as Visio does (`visio/edit-validation.test.ts`, `viewer-issues.test.ts` in
       `ooxml-ui`), and Import Rules From copies the rule sets of another drawing. Visio's built-in
       Flowchart rule set is not offered.
-- [ ] **P2** ShapeSheet formulas read `-2^2` as -4 and `2^3^2` as 512. Visio 16 gives 4 and 64
-      (measured through COM): a sign binds before `^`, and `^` repeats from the left, as
-      Microsoft's [About Operators](https://learn.microsoft.com/office/client-developer/visio/about-operators)
-      has it for the sign. `visio/formula.ts` and two expectations in `visio/formula.test.ts`
-      follow the other convention; a validation rule with such a form is not checked.
 
 ### Editing and behaviour
 

@@ -181,7 +181,7 @@ describe('bounded numeric ShapeSheet extension', () => {
 			'SQRT(Width)',
 			'Angle^2',
 			'Width^Height',
-			'SQRT(-Width^2)',
+			'SQRT(-(Width^2))',
 		])
 			expect(() => evaluateVisioFormula(source, resolve), source).toThrow(VisioFormulaError);
 	});

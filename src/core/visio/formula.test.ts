@@ -107,9 +107,32 @@ describe('bounded Visio ShapeSheet formulas', () => {
 	});
 	it('honors precedence, exponent association, unary signs, and scientific notation', () => {
 		expect(evaluateVisioFormula('=2+3*4', resolve)).toEqual(scalar(14));
-		expect(evaluateVisioFormula('2^3^2', resolve)).toEqual(scalar(512));
-		expect(evaluateVisioFormula('-2^2', resolve)).toEqual(scalar(-4));
+		expect(evaluateVisioFormula('2^3^2', resolve)).toEqual(scalar(64));
+		expect(evaluateVisioFormula('-2^2', resolve)).toEqual(scalar(4));
 		expect(evaluateVisioFormula('1e-3+2E-3', resolve)).toEqual(scalar(0.003));
+	});
+	it('takes a sign before ^, and ^ from the left, as Visio 16 does', () => {
+		// Read through Visio's COM API from a User cell of a 2 in by 0.5 in shape.
+		const shape = (ref: VisioFormulaReference) => length(ref.cell === 'Width' ? 2 : 0.5);
+		for (const [formula, result] of [
+			['2^-1', 0.5],
+			['-(2)^2', 4],
+			['-(2^2)', -4],
+			['2^(3^2)', 512],
+			['2*-3^2', 18],
+			['-2*3^2', -18],
+			['1-2^2', -3],
+			['1--2^2', -3],
+			['2^-1^2', 0.25],
+			['-2^-2^2', 0.0625],
+			['-2^2^3', 64],
+			['4^-1/2', 0.125],
+			['-Width^2', 4],
+			['-(Width^2)', -4],
+			['-Width^2/Width', 2],
+			['SQRT(-Width^2)', 2],
+		] as const)
+			expect(evaluateVisioFormula(formula, shape).value, formula).toBe(result);
 	});
 	it('compares by size before it compares for equality, as Visio 16 does', () => {
 		// Results of these formulas in a User cell of a 2 in wide shape, read through Visio's COM API.

@@ -174,7 +174,7 @@ export function parseVisioFormula(
 		if (code === 43 || code === 45) {
 			// '+' or '-'
 			const char = source[offset++]!;
-			left = node({ kind: 'unary', operator: char, operand: expression(5, depth + 1) });
+			left = node({ kind: 'unary', operator: char, operand: expression(6, depth + 1) });
 		} else if (code === 40) {
 			// '('
 			offset++;
@@ -345,7 +345,8 @@ export function parseVisioFormula(
 			if (offset >= len) break;
 			const opCode = source.charCodeAt(offset);
 			let operator: string;
-			// `=` and `<>` bind less than the other comparisons, as Visio's order of evaluation has it:
+			// `=` and `<>` bind less than the other comparisons, as Visio's order of evaluation has it.
+			// A sign binds more than `^`, and equal operators run from the left, `^` too:
 			// https://learn.microsoft.com/office/client-developer/visio/about-operators
 			let rank: number;
 			let opLen = 1;
@@ -399,7 +400,7 @@ export function parseVisioFormula(
 				kind: 'binary',
 				operator,
 				left,
-				right: expression(opCode === 94 ? rank - 1 : rank, depth + 1),
+				right: expression(rank, depth + 1),
 			});
 		}
 		return left;

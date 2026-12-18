@@ -13,14 +13,6 @@ export interface ParsedRule {
 	/** Every other cell. */
 	references: VisioFormulaReference[];
 }
-/**
- * Visio takes a sign before `^` and repeats `^` from the left, which the formula parser does not.
- * The tree no longer has the parentheses, so an expression that has them is refused too.
- */
-const unprovenPower = (node: VisioFormulaAst): boolean =>
-	(node.kind === 'unary' && isPower(node.operand)) ||
-	(node.kind === 'binary' && node.operator === '^' && isPower(node.right));
-const isPower = (node: VisioFormulaAst) => node.kind === 'binary' && node.operator === '^';
 
 /** Every reference of an expression; `filters` also receives the text of its FILTERSET filters. */
 export function walkRule(
@@ -28,19 +20,17 @@ export function walkRule(
 	reference: (reference: VisioFormulaReference) => void,
 	filters?: (source: string) => void,
 	call?: (name: string, args: readonly VisioFormulaAst[]) => void,
-	visit?: (node: VisioFormulaAst) => void,
 ): void {
-	visit?.(node);
 	if (node.kind === 'reference') reference(node.reference);
-	else if (node.kind === 'unary') walkRule(node.operand, reference, filters, call, visit);
+	else if (node.kind === 'unary') walkRule(node.operand, reference, filters, call);
 	else if (node.kind === 'binary') {
-		walkRule(node.left, reference, filters, call, visit);
-		walkRule(node.right, reference, filters, call, visit);
+		walkRule(node.left, reference, filters, call);
+		walkRule(node.right, reference, filters, call);
 	} else if (node.kind === 'call') {
 		call?.(node.name, node.args);
 		const filter = node.name === 'FILTERSET' ? node.args[1] : undefined;
 		if (filter?.kind === 'string') filters?.(filter.value);
-		for (const argument of node.args) walkRule(argument, reference, filters, call, visit);
+		for (const argument of node.args) walkRule(argument, reference, filters, call);
 	}
 }
 
@@ -74,9 +64,6 @@ export function parseRule(source: string): ParsedRule {
 			if (!count) unproven(name);
 			else if (args.length < count[0] || args.length > count[1])
 				unproven(`${name} with ${args.length} arguments`);
-		},
-		(part) => {
-			if (unprovenPower(part)) unproven('a sign or a second ^ next to ^');
 		},
 	);
 	return { ast, named: [...named], references };

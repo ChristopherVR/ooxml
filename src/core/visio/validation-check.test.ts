@@ -118,9 +118,6 @@ describe('what is not checked', () => {
 		'OR(TRUE,NOT())',
 		'OR(TRUE,IS1D)',
 		'Width>',
-		// Visio gives 4 and 64 here; the shared formula parser still reads them as -4 and 512.
-		'-2^2=4',
-		'2^3^2=64',
 		// Text that Visio reads as zero in a comparison.
 		'"Done"="Open"',
 		// A cell that is not in the file, a colour, a value that changes by itself.
@@ -197,10 +194,10 @@ describe('the shared work limit', () => {
 		expect(read).toMatchObject({ status: 'not-checked', reason: 'limit' });
 	});
 
-	it('compares by size before it compares for equality', async () => {
-		const filters = ['TRUE=Width>1', '1=2<3', '3>2>1', '-Width<0'];
+	it('follows the order of evaluation of Visio', async () => {
+		const filters = ['TRUE=Width>1', '1=2<3', '3>2>1', '-Width<0', '-2^2=4', '2^3^2=64'];
 		const results = await run(filters, box('1'));
-		expect(results.map((rule) => rule.issues.length)).toEqual([0, 1, 0, 1]);
+		expect(results.map((rule) => rule.issues.length)).toEqual([0, 1, 0, 1, 1, 1]);
 	});
 
 	it('ends a hostile set of rules', async () => {
