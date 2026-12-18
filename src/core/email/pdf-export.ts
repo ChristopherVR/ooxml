@@ -34,6 +34,11 @@ export interface EmailPdfOptions {
 	pdfA?: boolean;
 	/** A line printed above the header block, as Outlook prints the mailbox owner's name. */
 	heading?: string;
+	/**
+	 * Print the header block (the heading, the thick rule and the fields); true by default. False
+	 * prints the body alone from the top of the first page, as a browser prints an HTML page.
+	 */
+	header?: boolean;
 	/** Header labels, for another language. */
 	labels?: Partial<EmailPdfLabels>;
 	/** The locale and time zone of the Sent date; the runtime's by default. */

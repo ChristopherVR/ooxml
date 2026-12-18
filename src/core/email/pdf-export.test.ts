@@ -48,6 +48,22 @@ const pageTexts = async (bytes: Uint8Array) => {
 };
 
 describe('exportEmailPdf', () => {
+	it('prints the body alone from the top of the page without the header block', async () => {
+		const result = await exportEmailPdf(message(), { header: false, margin: 54 });
+		const pdf = await openPdf(result.bytes);
+		const { spans } = await pdf.page(0);
+		const text = spans.map((span) => span.text).join(' ');
+		for (const label of ['From:', 'Sent:', 'To:', 'Subject:', 'Attachments:', 'Lunch plans'])
+			expect(text).not.toContain(label);
+		expect(text).toContain('Hello');
+		expect(spans[0]!.text).toContain('Hello');
+		const below = await openPdf((await exportEmailPdf(message(), { margin: 54 })).bytes);
+		const hello = (await below.page(0)).spans.find((span) => span.text.includes('Hello'))!;
+		// Where the header block was, the body starts: its first line moves up by that block's height.
+		expect(spans[0]!.y).toBeLessThan(hello.y - 60);
+		expect(result.attachments.map((attachment) => attachment.name)).toEqual(['menu.pdf']);
+	});
+
 	it('prints the Outlook header block, then the HTML body', async () => {
 		const result = await exportEmailPdf(message(), { timeZone: 'UTC', locale: 'en-US' });
 		const [page] = await pageTexts(result.bytes);
