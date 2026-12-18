@@ -160,7 +160,7 @@ describe('customization through every binding', () => {
 			'utf8',
 		);
 		const props = /let \{([^}]*)\}: Props = \$props\(\)/.exec(source)?.[1] ?? '';
-		const attach = /use:attach=\{\{([^}]*)\}\}/.exec(source)?.[1] ?? '';
+		const attach = /use:attach=\{resolveDefaults\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
 		expect(props).toMatch(/\bcustomization\b/);
 		expect(attach).toMatch(/\bcustomization\b/);
 	});

@@ -51,6 +51,8 @@ import {
 	signalInputDecorator,
 	signalOutputDecorator,
 } from 'ooxml-ui/bindings/angular';
+import { resolveDefaults } from 'ooxml-ui/bindings/defaults';
+import { injectOfficeDefaults } from './angular-features';
 import {
 	EDITOR_CONTRACT,
 	mountEditorBinding,
@@ -85,8 +87,10 @@ export class WordEditorSignalsComponent implements AfterViewInit, OnDestroy {
 	@SignalInput() readonly reviewAuthor = input<string>();
 	@SignalInput() readonly reviewDisplay = input<ReviewDisplayMode>();
 	@SignalInput() readonly themeColors = input<Partial<EditorTheme>>();
-	@SignalInput() readonly locale = input<string>('en');
-	@SignalInput() readonly theme = input<EditorThemeMode>('auto');
+	/** Default `en`, or the locale of `provideOfficeDefaults`. */
+	@SignalInput() readonly locale = input<string>();
+	/** Default `auto`, or the theme of `provideOfficeDefaults`. */
+	@SignalInput() readonly theme = input<EditorThemeMode>();
 	@SignalInput() readonly showThumbnails = input<boolean>(false);
 	@SignalInput() readonly atomicFields = input<boolean>(false);
 	@SignalInput() readonly highlightEditableControls = input<boolean>(false);
@@ -150,14 +154,19 @@ export class WordEditorSignalsComponent implements AfterViewInit, OnDestroy {
 		this.current.set(value),
 	);
 
+	private readonly defaults = injectOfficeDefaults();
+
 	constructor() {
-		// Reads every input, so any input change forwards the options; ignored until mounted.
+		// Reads every input and the defaults, so any change forwards the options; ignored until mounted.
 		effect(() => this.controller.update(this.options()));
 	}
 	private options(): EditorOptions {
 		// The shared `onLoad` would emit an output named `load`, the handle's `load(bytes)` on the
 		// decorator component: both components carry it as `documentLoad`.
-		return angularSignalOptions<EditorOptions>(EDITOR_CONTRACT, this, [], { onLoad: undefined });
+		return resolveDefaults(
+			angularSignalOptions<EditorOptions>(EDITOR_CONTRACT, this, [], { onLoad: undefined }),
+			this.defaults(),
+		);
 	}
 	ngAfterViewInit() {
 		this.controller.mount(

@@ -182,7 +182,7 @@ describe('host ribbon tabs through every binding', () => {
 			resolve(process.cwd(), 'packages/bindings/src/WordEditor.svelte'),
 			'utf8',
 		);
-		const attach = /use:attach=\{\{([^}]*)\}\}/.exec(source)?.[1] ?? '';
+		const attach = /use:attach=\{resolveDefaults\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
 		expect(attach).toMatch(/\bribbonAddIns\b/);
 		expect(attach).toMatch(/\bonribbonaddin\b/);
 		// Handlers reach the binding through the contract (`contract-parity.test.ts`).

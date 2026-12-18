@@ -154,11 +154,15 @@ export default ${name};
 		path.join(distDir, 'index.d.ts'),
 		[
 			"import type { Component } from 'svelte';",
-			"import type { EditorEventHandlers, EditorHandle, EditorLifecycleOptions, EditorProps, ReadableState, WordEditorState } from './runtime';",
+			"import type { EditorEventHandlers, EditorHandle, EditorLifecycleOptions, EditorProps, OfficeDefaults, ReadableState, WordEditorState } from './runtime';",
 			"type Props = EditorProps & { ondocumentchange?: EditorEventHandlers['document-change']; ondocumenterror?: EditorEventHandlers['document-error']; ondocumentwarning?: EditorEventHandlers['document-warning']; onpagechange?: EditorEventHandlers['page-change']; ondirtychange?: EditorEventHandlers['dirty-change']; onfilecommand?: EditorEventHandlers['file-command']; onreadonlychange?: EditorEventHandlers['readonly-change']; onribbonaction?: EditorEventHandlers['ribbon-action']; onribboncustomize?: EditorEventHandlers['ribbon-customize']; onribbonaddin?: EditorEventHandlers['office-ribbon-add-in']; oncollaborationchange?: EditorEventHandlers['collaboration-change']; onfieldselect?: EditorEventHandlers['field-select']; onselectionchange?: EditorEventHandlers['selection-change']; ondocumentload?: EditorEventHandlers['document-load']; onzoomchange?: EditorEventHandlers['zoom-change']; onmodechange?: EditorEventHandlers['mode-change']; onready?: EditorLifecycleOptions['onReady']; onload?: EditorLifecycleOptions['onLoad']; onerror?: EditorLifecycleOptions['onError'] };",
 			"type Exports = Omit<EditorHandle, 'element' | 'dirty'> & { /** The editor's reactive state as a Svelte store. */ getState(): ReadableState<WordEditorState>; /** @deprecated Use dirty. */ isDirty(): boolean; readonly element: EditorHandle['element'] | undefined; readonly dirty: boolean };",
 			'declare const WordEditor: Component<Props, Exports>;',
 			'export default WordEditor;',
+			'/** Theme, colours and locale for every Office component below. Call while a component initialises; pass a getter to follow `$state` and props. */',
+			'export declare function setOfficeDefaults(source: OfficeDefaults | (() => OfficeDefaults)): void;',
+			'/** A getter for the defaults in effect here; empty without a provider. Call while a component initialises. */',
+			'export declare function getOfficeDefaults(): () => OfficeDefaults;',
 			'',
 		].join('\n'),
 	);

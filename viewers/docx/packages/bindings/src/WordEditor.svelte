@@ -1,7 +1,14 @@
+<script module lang="ts">
+  import { getContext, setContext } from 'svelte';
+  import { svelteDefaults } from './index';
+  // Theme, colours and locale for every Office component below: a host's layout component calls
+  // `setOfficeDefaults(() => ({ theme, locale }))` while it initialises.
+  export const { setOfficeDefaults, getOfficeDefaults } = svelteDefaults({ getContext, setContext });
+</script>
 <script lang="ts">
   import type { CloudOpenedFile } from 'ooxml-core/embedding';
   import type { DocumentView, DocxEditorMode } from './index';
-  import { createBindingController, EDITOR_CONTRACT, mountEditorBinding, readableState, svelteEditorOptions, type EditorBinding, type EditorEventHandlers, type EditorHandle, type EditorLifecycleOptions, type EditorOptions, type EditorProps, type WordEditorState } from './index';
+  import { createBindingController, EDITOR_CONTRACT, mountEditorBinding, readableState, resolveDefaults, svelteEditorOptions, type EditorBinding, type EditorEventHandlers, type EditorHandle, type EditorLifecycleOptions, type EditorOptions, type EditorProps, type WordEditorState } from './index';
   type Props = EditorProps & {
     ondocumentchange?: EditorEventHandlers['document-change'];
     ondocumenterror?: EditorEventHandlers['document-error'];
@@ -23,7 +30,9 @@
     onload?: EditorLifecycleOptions['onLoad'];
     onerror?: EditorLifecycleOptions['onError'];
   };
-  let { documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly = false, locale = 'en', theme = 'auto', showThumbnails = false, atomicFields = false, highlightEditableControls = false, contentLockAllowsFormatting = false, fieldShading = 'never', decorations = [], readAloud, showToolbar = true, hiddenActions = [], ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, documentSigner, fonts, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect, onselectionchange, ondocumentload, onzoomchange, onmodechange, onready, onload, onerror }: Props = $props();
+  let { documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly = false, locale, theme, showThumbnails = false, atomicFields = false, highlightEditableControls = false, contentLockAllowsFormatting = false, fieldShading = 'never', decorations = [], readAloud, showToolbar = true, hiddenActions = [], ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, documentSigner, fonts, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect, onselectionchange, ondocumentload, onzoomchange, onmodechange, onready, onload, onerror }: Props = $props();
+  // The page's defaults; a prop the host sets wins over them.
+  const defaults = getOfficeDefaults();
   // One controller for the component's life: the handle, the state store and `onready`.
   const controller = createBindingController<EditorOptions, EditorHandle, EditorBinding, EditorHandle['element'], WordEditorState>({ handle: EDITOR_CONTRACT.handle, mount: mountEditorBinding, contract: EDITOR_CONTRACT });
   const handle = controller.handle;
@@ -69,4 +78,4 @@
   export function isDirty() { return handle.dirty; }
   export { element, dirty };
 </script>
-<div use:attach={{ documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly, locale, theme, showThumbnails, atomicFields, highlightEditableControls, contentLockAllowsFormatting, fieldShading, decorations, readAloud, showToolbar, hiddenActions, ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, documentSigner, fonts, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect, onselectionchange, ondocumentload, onzoomchange, onmodechange, onready, onload, onerror }}></div>
+<div use:attach={resolveDefaults({ documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly, locale, theme, showThumbnails, atomicFields, highlightEditableControls, contentLockAllowsFormatting, fieldShading, decorations, readAloud, showToolbar, hiddenActions, ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, documentSigner, fonts, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect, onselectionchange, ondocumentload, onzoomchange, onmodechange, onready, onload, onerror }, defaults())}></div>

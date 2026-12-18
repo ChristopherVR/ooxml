@@ -1,9 +1,19 @@
 import {
 	registerDocxEditor,
+	type DocxCollaborationOptions,
 	type DocxEditorElement,
 	type SurfaceHostActions,
 } from 'docx-web-component';
 import type { DocumentModel } from 'docx-core';
+import {
+	createEditorAssistant,
+	type EditorAssistant,
+	type EditorAssistantOptions,
+} from 'ooxml-ui/bindings/assistant';
+import {
+	createEditorCollaboration,
+	type EditorCollaboration,
+} from 'ooxml-ui/bindings/collaboration';
 import { bindElement } from 'ooxml-ui/bindings';
 import { createElementState, type ElementState } from 'ooxml-ui/bindings/element-state';
 import {
@@ -27,6 +37,8 @@ export {
 	type ElementState,
 	type ReadableState,
 } from 'ooxml-ui/bindings/element-state';
+// The published `WordEditor.svelte` reads the page's theme and locale defaults through these.
+export { resolveDefaults, svelteDefaults } from 'ooxml-ui/bindings/defaults';
 
 /**
  * The editor's reactive state for code that holds the element (vanilla, the web component, a
@@ -34,6 +46,27 @@ export {
  */
 export function createWordEditorState(element: DocxEditorElement): ElementState<WordEditorState> {
 	return createElementState(element, EDITOR_STATE);
+}
+
+/**
+ * Collaboration for a host's own Share button and people list, for code that holds the element or
+ * the binding: `follow(editor.element)`, `subscribe`, `getSnapshot`, then `join({ roomId })`,
+ * `leave()` and `reconnect()`. The `collaboration` option wins over `join`. Call `follow(null)` before
+ * you destroy the editor and `follow` the next one, which then joins the room again. `release()`
+ * stops following and keeps the room open.
+ */
+export function createWordCollaboration(): EditorCollaboration<DocxCollaborationOptions> {
+	return createEditorCollaboration<DocxCollaborationOptions>();
+}
+
+/**
+ * Bring your own assistant: `follow(editor.element)`, hand `describe()` to your model and its tool
+ * calls to `call()`, and show `getSnapshot().pending` for a person to `approve` or `reject`.
+ * `release()` rejects what is pending. An approved edit loads the changed document, so the undo
+ * history is lost; an editor in a live room refuses edits.
+ */
+export function createWordAssistant(options?: EditorAssistantOptions): EditorAssistant {
+	return createEditorAssistant('docx', options);
 }
 
 /** The handle members that read or drive the element's pages, zoom, history and mode. */
@@ -135,7 +168,8 @@ export function mountEditorBinding(
 			bound.unlisten(EDITOR_EVENT_NAMES.filter((name) => name !== 'collaboration-change'));
 			// Leave a room this binding joined: an unmounted editor must not keep editing the shared
 			// document. A session the host started itself (startYjsCollaboration) stays the host's.
-			if (bound.sent('collaboration')) element.stopCollaboration();
+			// One joined beside the binding (`createWordCollaboration`) is on the element's own property.
+			if (bound.sent('collaboration') || element.collaboration) element.stopCollaboration();
 			bound.unlisten();
 			element.remove();
 		},

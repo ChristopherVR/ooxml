@@ -4,8 +4,10 @@ import {
 	EventEmitter,
 	Input,
 	Output,
+	effect,
 	inject,
 	signal,
+	untracked,
 	type AfterViewInit,
 	type OnChanges,
 	type OnDestroy,
@@ -45,6 +47,8 @@ import {
 	followStore,
 	installHandle,
 } from 'ooxml-ui/bindings';
+import { resolveDefaults } from 'ooxml-ui/bindings/defaults';
+import { injectOfficeDefaults } from './angular-features';
 import {
 	EDITOR_CONTRACT,
 	mountEditorBinding,
@@ -56,6 +60,12 @@ import {
 } from './index';
 
 export { WordEditorSignalsComponent } from './angular-signals';
+export {
+	injectOfficeDefaults,
+	injectWordAssistant,
+	injectWordCollaboration,
+	provideOfficeDefaults,
+} from './angular-features';
 
 /** The handle members, defined on the prototype from `EDITOR_CONTRACT.handle`. */
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- members come from installHandle.
@@ -78,8 +88,10 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Input() reviewAuthor?: string;
 	@Input() reviewDisplay?: ReviewDisplayMode;
 	@Input() themeColors?: Partial<EditorTheme>;
-	@Input() locale = 'en';
-	@Input() theme: EditorThemeMode = 'auto';
+	/** Default `en`, or the locale of `provideOfficeDefaults`. */
+	@Input() locale?: string | undefined;
+	/** Default `auto`, or the theme of `provideOfficeDefaults`. */
+	@Input() theme?: EditorThemeMode | undefined;
 	@Input() showThumbnails = false;
 	@Input() atomicFields = false;
 	@Input() highlightEditableControls = false;
@@ -146,9 +158,17 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 			lenientGetters: true,
 		});
 	}
+	private readonly defaults = injectOfficeDefaults();
+	constructor() {
+		// `ngOnChanges` does not run when only the provider's defaults change.
+		effect(() => {
+			this.defaults();
+			untracked(() => this.controller.update(this.options()));
+		});
+	}
 	private options(): EditorOptions {
 		return {
-			...pickEditorProps(this),
+			...resolveDefaults(pickEditorProps(this), this.defaults()),
 			// The shared `onLoad` would emit an output named `load`, the handle's `load(bytes)` here:
 			// Angular hosts listen to `documentLoad`.
 			...angularOutputs<EditorOptions>(EDITOR_CONTRACT, this, [], { onLoad: undefined }),

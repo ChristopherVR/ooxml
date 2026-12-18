@@ -16,4 +16,16 @@ export type {
 	WordEditorState,
 } from './index';
 
+// Features beside the editor: the hooks are in each framework's entry, these names are the same in
+// every package. One `createAssistantBridge()` serves several editors.
+export { createAssistantBridge } from 'ooxml-ui/bindings/assistant';
+export type {
+	AssistantBridge,
+	AssistantState,
+	EditorAssistantOptions,
+	PendingEdit,
+} from 'ooxml-ui/bindings/assistant';
+export type { CollaborationOwner, EditorCollaborationState } from 'ooxml-ui/bindings/collaboration';
+export type { OfficeDefaults } from 'ooxml-ui/bindings/defaults';
+
 export { mountEditorSurface, type SurfaceOptions } from './index';

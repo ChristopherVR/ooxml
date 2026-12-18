@@ -113,6 +113,16 @@ for (const key of ['createViewerBuildingBlocks', 'DocumentCanvas', 'Toolbar', 'P
 for (const key of ['createViewerBuildingBlocks', 'documentCanvas']) assert.equal(typeof svelte[key], 'function', 'svelte ' + key);
 for (const [name, entry] of Object.entries(frameworks))
 	assert.equal(typeof entry.mountEditorSurface, 'function', name + ' must export mountEditorSurface');
+const features = {
+	react: ['useWordCollaboration', 'useWordAssistant', 'useAssistantBridge', 'OfficeDefaultsProvider', 'useOfficeDefaults'],
+	vue: ['useWordCollaboration', 'useWordAssistant', 'useAssistantBridge', 'OfficeDefaultsProvider', 'provideOfficeDefaults', 'useOfficeDefaults'],
+	angular: ['injectWordCollaboration', 'injectWordAssistant', 'provideOfficeDefaults', 'injectOfficeDefaults'],
+	solid: ['createWordCollaboration', 'createWordAssistant', 'createAssistantBridgeState', 'OfficeDefaultsProvider', 'useOfficeDefaults'],
+	svelte: ['createWordCollaboration', 'createWordAssistant'],
+	vanilla: ['createWordCollaboration', 'createWordAssistant'],
+};
+for (const [name, entry] of Object.entries(frameworks))
+	for (const feature of [...features[name], 'createAssistantBridge']) assert(entry[feature], name + ' must export ' + feature);
 assert.equal(typeof vanilla.mountEditor, 'function');
 for (const key of ['createViewerBuildingBlocks', 'mountDocumentCanvas', 'mountToolbar', 'mountPageNavigation', 'mountStatusBar']) assert.equal(typeof vanilla[key], 'function', 'vanilla ' + key);
 assert.equal(typeof svelte.mountEditor, 'function');
@@ -160,7 +170,10 @@ import SvelteToolbar from 'docx-svelte-viewer/Toolbar';
 import { WordEditor as VueEditor } from 'docx-vue-viewer';
 import { WordEditorComponent } from 'docx-angular-viewer';
 import { WordEditor as SolidEditor } from 'docx-solid-viewer';
-import SvelteEditor from 'docx-svelte-viewer';
+import SvelteEditor, { setOfficeDefaults, getOfficeDefaults } from 'docx-svelte-viewer';
+import { useWordAssistant as useSvelteAssistant, useWordCollaboration as useSvelteCollaboration } from 'docx-svelte-viewer/runes';
+import { useWordAssistant, useWordCollaboration, type EditorAssistantOptions, type OfficeDefaults, type PendingEdit } from 'docx-react-viewer';
+import { injectWordAssistant, injectWordCollaboration, provideOfficeDefaults } from 'docx-angular-viewer';
 import { mountEditor, PresenceClient, type EditorHandle } from 'docx-vanilla-viewer';
 const options: EditorOptions = { documentModel: createDocument(), locale: 'fr' };
 const model: DocumentModel = options.documentModel!;
@@ -173,6 +186,12 @@ function checkSolidTypes() { const blocks = createSolidBlocks(() => options); bl
 function checkSvelteTypes() { const blocks = createSvelteBlocks(options); blocks.toolbarProps.subscribe((toolbar) => toolbar?.onBold()); void blocks.handle.save(); return blocks.mode; }
 void [checkVueTypes, checkAngularTypes, checkSolidTypes, checkSvelteTypes];
 export type Handle = EditorHandle;
+const defaults: OfficeDefaults = { theme: 'dark', locale: 'de' };
+const reviewed: EditorAssistantOptions = { mode: 'review' };
+function checkReactFeatures(ref: { current: EditorHandle | null }) { void useWordCollaboration(ref).join({ roomId: 'plan' }); return useWordAssistant(ref, reviewed).pending.map((edit: PendingEdit) => edit.id); }
+function checkAngularFeatures() { const sharing = injectWordCollaboration(() => null); return [sharing.state().peers, injectWordAssistant(() => null, () => reviewed).state().pending, provideOfficeDefaults(() => defaults)]; }
+function checkSvelteFeatures() { setOfficeDefaults(() => defaults); return [getOfficeDefaults()().theme, useSvelteCollaboration(() => null).state.peers, useSvelteAssistant(() => null, () => reviewed).state.pending]; }
+void [checkReactFeatures, checkAngularFeatures, checkSvelteFeatures];
 `;
 
 /** The Svelte component compiles and every helper it imports exists in the bundled runtime. */
@@ -197,6 +216,8 @@ async function checkSvelte(inspected, installed) {
 		pathToFileURL(path.join(installed, 'docx-svelte-viewer', 'dist', 'runtime.js')).href
 	);
 	for (const [, names, from] of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*'([^']+)'/g)) {
+		// Its peer, for the context that carries the page's defaults.
+		if (from === 'svelte') continue;
 		assert.equal(from, './runtime.js', 'WordEditor.svelte must import its sibling runtime');
 		for (const name of names
 			.split(',')

@@ -1,7 +1,12 @@
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
 export default defineConfig({
+	// Compiles the Svelte component and runes the feature tests mount.
+	plugins: [svelte()],
 	resolve: {
+		// Svelte 5's `mount` exists only in its browser build.
+		conditions: ['browser'],
 		alias: [
 			{
 				find: /^solid-js\/web$/,

@@ -2,11 +2,15 @@
 // Svelte 5 runes over the editor's state and the building blocks: call these during component
 // initialisation; each value is a getter on a `$state` cell, so markup and `$derived` track it, and
 // the subscription ends with the component. Shipped as `docx-svelte-viewer/runes`.
+import { untrack } from 'svelte';
 import {
 	createBuildingBlockSession,
+	createWordAssistant,
+	createWordCollaboration,
 	createWordEditorState,
 	type BuildingBlockOptions,
 	type BuildingBlockState,
+	type EditorAssistantOptions,
 	type EditorHandle,
 	type WordEditorState,
 } from './runtime';
@@ -37,6 +41,86 @@ export function useWordEditorState(element: () => EditorHandle['element'] | unde
 	return {
 		get current() {
 			return current;
+		},
+	};
+}
+
+type EditorElement = () => EditorHandle['element'] | undefined | null;
+
+/** The kit's controllers as runes: the snapshot in a `$state` cell, the target from `element()`. */
+function follow<S>(
+	controller: {
+		subscribe(onChange: () => void): () => void;
+		getSnapshot(): S;
+		follow(target: unknown): void;
+		release(): void;
+	},
+	element: EditorElement,
+): () => S {
+	let state = $state.raw(controller.getSnapshot());
+	$effect(() => {
+		const stop = controller.subscribe(() => (state = controller.getSnapshot()));
+		state = controller.getSnapshot();
+		return () => {
+			stop();
+			controller.release();
+		};
+	});
+	$effect(() => {
+		const target = element();
+		untrack(() => controller.follow(target));
+	});
+	return () => state;
+}
+
+/**
+ * Collaboration for your own Share button and people list. Pass a getter for the element
+ * (`() => editor?.element`). `state` is the status, `peers`, `owner` and `error`, beside
+ * `join({ roomId })`, `leave()` and `reconnect()`. The `collaboration` prop wins over `join`. A
+ * remounted editor joins its room again; destroying the calling component does not leave it.
+ */
+export function useWordCollaboration(element: EditorElement) {
+	const controller = createWordCollaboration();
+	const state = follow(controller, element);
+	const { join, leave, reconnect } = controller;
+	return {
+		get state() {
+			return state();
+		},
+		join,
+		leave,
+		reconnect,
+	};
+}
+
+/**
+ * Bring your own assistant. Pass a getter for the element (`() => editor?.element`); hand
+ * `describe()` to your model and its tool calls to `call()`, and show `state.pending` for a person to
+ * `approve` or `reject`. The document is unchanged until then. An approved edit loads the changed
+ * document, so the undo history is lost; an editor in a live room refuses edits. `options` is a
+ * getter, so it may read `$state`. Destroying the calling component rejects what is pending.
+ */
+export function useWordAssistant(
+	element: EditorElement,
+	options: () => EditorAssistantOptions = () => ({}),
+) {
+	const assistant = createWordAssistant(untrack(options));
+	$effect(() => {
+		const next = options();
+		untrack(() => assistant.update(next));
+	});
+	const state = follow(assistant, element);
+	const { describe, call, approve, reject } = assistant;
+	return {
+		get state() {
+			return state();
+		},
+		describe,
+		call,
+		approve,
+		reject,
+		get bridge() {
+			return assistant.bridge;
 		},
 	};
 }

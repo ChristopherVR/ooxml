@@ -118,7 +118,7 @@ describe('fonts through every binding', () => {
 	it('Svelte', () => {
 		// The component is compiled by the package build, not here; check what it forwards instead.
 		const source = readFileSync(resolve(__dirname, 'WordEditor.svelte'), 'utf8');
-		const attach = /use:attach=\{\{([^}]*)\}\}/.exec(source)?.[1] ?? '';
+		const attach = /use:attach=\{resolveDefaults\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
 		expect(attach).toMatch(/\bfonts\b/);
 		expect(source).toMatch(/let \{[^}]*\bfonts\b[^}]*\}: Props = \$props\(\)/);
 	});

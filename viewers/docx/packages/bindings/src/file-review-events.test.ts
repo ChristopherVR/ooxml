@@ -265,7 +265,7 @@ describe('framework bindings: file commands and fileName', () => {
 			resolve(process.cwd(), 'packages/bindings/src/WordEditor.svelte'),
 			'utf8',
 		);
-		const attach = /use:attach=\{\{([^}]*)\}\}/.exec(source)?.[1] ?? '';
+		const attach = /use:attach=\{resolveDefaults\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
 		for (const name of ['fileName', 'reviewAuthor', 'themeColors', 'onfilecommand'])
 			expect(attach).toMatch(new RegExp(`\\b${name}\\b`));
 		// Handlers reach the binding through the contract (`contract-parity.test.ts`).
