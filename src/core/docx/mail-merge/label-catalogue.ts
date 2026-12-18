@@ -100,6 +100,9 @@ const SHEETS: readonly Sheet[] = [
 			['OL875', 'Address labels', 3, 10, 2.625, 1, 2.75, 1],
 			['OL150', 'Address labels', 2, 7, 4, 4 / 3, 4.1875, 4 / 3],
 			['OL125', 'Shipping labels', 2, 5, 4, 2, 4.1875, 2],
+			['OL330', 'Square labels', 4, 5, 2, 2, 2, 2.125],
+			['OL2679', 'Square labels', 3, 4, 2, 2, 2.625, 2.57],
+			['OL5425', 'Square labels', 8, 10, 1, 1, 1, 1],
 		],
 	},
 	{

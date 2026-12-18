@@ -3203,6 +3203,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       this device (`ooxml.docx.customLabels`) (`docx/mail-merge/label-custom.ts`,
       `src/ui/src/docx/mailings/labels-dialog.ts`; evidence: `label-custom.test.ts`,
       `labels-dialog.test.ts`).
+- [x] **P2** Word Mailings can create a full or partly used square-label sheet for Online Labels
+      OL330, OL2679 and OL5425, including their different horizontal and vertical spacing.
 - [ ] **P2** Labels: Word's catalogue lists far more vendors and products.
 - [x] **P1** Design: Themes, Colors, Fonts, Paragraph Spacing and Effects galleries (shared
       theme presets in `drawingml/theme-presets.ts`), custom colours, fonts and spacing, and Set

@@ -44,6 +44,42 @@ describe('label catalogue', () => {
 		expect(findLabel('L7160')).toMatchObject({ top: 859, left: 409, columns: 3, rows: 7 });
 	});
 
+	it.each([
+		['OL330', 4, 5, 2880, 360, 360, 0, 180],
+		['OL2679', 3, 4, 2880, 900, 929, 900, 821],
+		['OL5425', 8, 10, 1440, 360, 720, 0, 0],
+	] as const)(
+		'uses the published Letter sheet geometry for %s',
+		(product, columns, rows, size, left, top, gap, verticalGap) => {
+			const spec = findLabel(product, 'Online Labels');
+			expect(spec).toMatchObject({
+				columns,
+				rows,
+				width: size,
+				height: size,
+				left,
+				top,
+				gap,
+				verticalGap,
+				pageWidth: 12240,
+				pageHeight: 15840,
+			});
+			const sheet = createLabels({
+				product,
+				text: 'Last label',
+				single: { row: rows, column: columns },
+			});
+			const table = sheet.blocks[0];
+			if (table?.type !== 'table') throw new Error('Missing label table');
+			expect(table.rows).toHaveLength(verticalGap ? rows * 2 - 1 : rows);
+			expect(table.grid).toHaveLength(gap ? columns * 2 - 1 : columns);
+			const printed = table.rows
+				.flat()
+				.filter((cell) => cell.paragraphs.some((p) => p.runs.some((r) => r.text === 'Last label')));
+			expect(printed).toEqual([table.rows.at(-1)?.at(-1)]);
+		},
+	);
+
 	it('finds products by number, alias or description within a vendor', () => {
 		expect(findLabel('8160')?.product).toBe('5160');
 		expect(findLabel('j 8163')?.product).toBe('L7163');

@@ -307,3 +307,34 @@ test('prepares a mailto draft with a live prompt answer', async ({ page }) => {
 		'mailto:ada@example.test?subject=Update%20%26%20news&body=Hi%20Ada!',
 	);
 });
+
+test('creates a single square label at the last position and reopens the downloaded sheet', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1600, height: 900 });
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	const editor = page.locator('docx-editor');
+	const ribbon = editor.locator('office-ui-ribbon');
+	await ribbon.getByRole('tab', { name: 'Mailings' }).click();
+	await ribbon.getByRole('button', { name: 'Labels', exact: true }).click();
+	const dialog = editor.locator('.dve-mailings-dialog');
+	await dialog.getByRole('combobox', { name: 'Label vendor' }).selectOption('Online Labels');
+	await dialog.getByRole('searchbox', { name: 'Find a product number' }).fill('OL2679');
+	await expect(dialog.getByRole('listbox', { name: 'Product number' })).toHaveValue('OL2679');
+	await dialog.getByRole('textbox', { name: 'Label text' }).fill('Last square');
+	await dialog.getByRole('combobox', { name: 'Label output' }).selectOption('single');
+	await dialog.getByRole('spinbutton', { name: 'Label row' }).fill('4');
+	await dialog.getByRole('spinbutton', { name: 'Label column' }).fill('3');
+	const download = page.waitForEvent('download');
+	await dialog.getByRole('button', { name: 'New Document' }).click();
+	const file = await download;
+	const path = await file.path();
+	if (!path) throw new Error('Missing label document download.');
+	await reopenDocument(page, file.suggestedFilename(), await readFile(path));
+	const rows = editor.locator('.ProseMirror table tr');
+	await expect(rows).toHaveCount(7);
+	await expect(rows.last().locator('td')).toHaveCount(5);
+	await expect(rows.last().locator('td').last()).toHaveText('Last square');
+	await expect(editor.locator('.ProseMirror td', { hasText: 'Last square' })).toHaveCount(1);
+});

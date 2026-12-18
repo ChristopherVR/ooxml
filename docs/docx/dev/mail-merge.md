@@ -180,12 +180,16 @@ and reads at most 20,000 tokens of each; the rest of a longer value is kept as t
 
 Headless hosts can call `await loadMailMergeStationery()` for the same label catalogue and
 document operations. The catalogue (`labelCatalogue`, `searchLabels(query, vendor)`,
-`findLabel(product, vendor)`) lists 39 sheet products from Avery US Letter, Online Labels,
+`findLabel(product, vendor)`) lists sheet products from Avery US Letter, Online Labels,
 Avery A4, Avery Zweckform and HERMA with the dimensions their vendors publish, and their inkjet
 and colour variants as aliases (8160 finds 5160, J8160 finds L7160). It loads with the rest of
 the stationery code, on demand. `createLabels({ product: 'custom', spec })` takes any other
 layout, including labels with a vertical gap, which get spacer rows as in Word. Label Options
-searches by product number, alias or description within the selected vendor.
+searches by product number, alias or description within the selected vendor. For square US Letter
+stock, [OL330](https://www.onlinelabels.com/products/ol330) and
+[OL2679](https://www.onlinelabels.com/products/ol2679) both use two-inch labels, but lay out 20
+and 12 per sheet respectively. [OL5425](https://www.onlinelabels.com/products/ol5425) has 80
+one-inch labels and no gutters.
 
 New Label and Details open Label Details, Word's form for a sheet: the label name, top and side
 margins, vertical and horizontal pitch (a label plus the gap after it), label height and width,
