@@ -26,6 +26,7 @@ import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
 import { getAssetsMap, reconcileAssetFields } from './collaboration-assets';
 import { type CollaborationMedia, collaborationMedia } from './collaboration-media';
+import { forgetLiveText } from './collaboration-live-text';
 import { collectSharedMedia, sharedValue, stringifyShared } from './collaboration-media-token';
 import { sharedSlideRecord } from './collaboration-remote-values';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from './collaboration-sync';
@@ -50,7 +51,8 @@ import { isYTextEditable, mergeDeltaIntoYText } from './collaboration-text-merge
 import { at } from '../../../geometry/indexed';
 import { longestIncreasing } from '../../../geometry/longest-increasing';
 
-export { adoptRoomSlides, rebaseSlides } from './collaboration-rebase';
+export { createRoomBaseline, type RoomBaseline } from './collaboration-baseline';
+export { rebaseSlides } from './collaboration-rebase';
 
 /** Transaction origin used for local reconcile writes. */
 export const LOCAL_SYNC_ORIGIN = 'pptx-viewer:local-sync';
@@ -385,5 +387,6 @@ export function reconcileSlidesInYDoc(
 			}, origin),
 		media.dataUrlIds(),
 	);
+	forgetLiveText(ydoc);
 	void media.upload(shared, origin);
 }

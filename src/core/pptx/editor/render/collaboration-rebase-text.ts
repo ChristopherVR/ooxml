@@ -26,14 +26,26 @@ const EMPTY_RUN = '\u200B';
 const isBreak = (run: TextSegment): boolean =>
 	run.isParagraphBreak === true || run.isLineBreak === true;
 
+/** Runs longer than this in all are not merged: a collaborator decides how long they are. */
+const MAX_MERGED_LENGTH = 500_000;
+/** Characters times edits the comparison may look at. */
+const MAX_COMPARISONS = 20_000_000;
+
 function charsOf(segments: readonly TextSegment[]): Char[] {
-	return segments.flatMap((run) => {
+	const chars: Char[] = [];
+	for (const run of segments) {
 		const { text: _text, ...rest } = run;
 		const format = formatKey(rest);
 		const text = isBreak(run) ? '\n' : run.text || EMPTY_RUN;
-		return Array.from({ length: text.length }, (_, i) => ({ char: text.charAt(i), run, format }));
-	});
+		for (let i = 0; i < text.length; i++) {
+			chars.push({ char: text.charAt(i), run, format });
+		}
+	}
+	return chars;
 }
+
+const lengthOf = (segments: readonly TextSegment[]): number =>
+	segments.reduce((total, run) => total + (run.text?.length || 1), 0);
 
 const textOf = (chars: readonly Char[]): string => chars.map((item) => item.char).join('');
 
@@ -54,7 +66,8 @@ function versionOf(base: readonly Char[], next: readonly Char[]): Version {
 	};
 	const same = (a: Char | undefined, b: Char | undefined): boolean =>
 		a?.char === b?.char && a?.format === b?.format;
-	for (const found of diffText(textOf(base), textOf(next))) {
+	const budget = Math.floor(MAX_COMPARISONS / (base.length + next.length + 1));
+	for (const found of diffText(textOf(base), textOf(next), Math.min(500, budget))) {
 		const change = { ...found };
 		// " big" after "Hello" and "big " before "world" are one insertion: always the first.
 		while (
@@ -79,15 +92,6 @@ function versionOf(base: readonly Char[], next: readonly Char[]): Version {
 	return { kept, added };
 }
 
-/**
- * What both versions added at one place. Text being typed reaches the room before the editor's
- * own slides have it, so typing that the other version already contains is the same typing.
- */
-function bothAdded(local: readonly Char[] = [], room: readonly Char[] = []): readonly Char[] {
-	const [mine, theirs] = [textOf(local), textOf(room)];
-	return theirs.includes(mine) ? room : mine.includes(theirs) ? local : [...room, ...local];
-}
-
 function toSegments(chars: readonly Char[]): TextSegment[] {
 	const segments: TextSegment[] = [];
 	let last: Char | undefined;
@@ -106,19 +110,27 @@ function toSegments(chars: readonly Char[]): TextSegment[] {
 
 /**
  * `room` with the typing, deletions and formatting `local` did since `base`. What either person
- * typed stays, what either deleted goes, and a character both formatted takes the local format.
+ * typed stays (the room's first where both typed at one place), what either deleted goes, and a
+ * character both formatted takes the local format. Text too long to merge is the room's.
  */
 export function rebaseTextSegments(
 	base: readonly TextSegment[],
 	local: readonly TextSegment[],
-	room: readonly TextSegment[],
+	room: TextSegment[],
 ): TextSegment[] {
+	if (lengthOf(base) + lengthOf(local) + lengthOf(room) > MAX_MERGED_LENGTH) {
+		return room;
+	}
 	const old = charsOf(base);
 	const mine = versionOf(old, charsOf(local));
 	const theirs = versionOf(old, charsOf(room));
 	const result: Char[] = [];
 	for (let index = 0; index <= old.length; index++) {
-		result.push(...bothAdded(mine.added.get(index), theirs.added.get(index)));
+		for (const added of [theirs.added.get(index), mine.added.get(index)]) {
+			for (const item of added ?? []) {
+				result.push(item);
+			}
+		}
 		const [own, other] = [mine.kept[index], theirs.kept[index]];
 		if (own && other) {
 			result.push(own.format === old[index]?.format ? other : own);

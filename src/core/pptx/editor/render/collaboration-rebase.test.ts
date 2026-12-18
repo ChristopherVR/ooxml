@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PptxSlide } from '../../index';
-import { adoptRoomSlides, rebaseSlides } from './collaboration-rebase';
+import { rebaseSlides } from './collaboration-rebase';
 
 const shape = (id: string, extra: Record<string, unknown> = {}) => ({
 	id,
@@ -54,6 +54,12 @@ describe('rebaseSlides', () => {
 		expect(merged!.comments!.map((item) => item.id).sort()).toStrictEqual(['1', 'mine', 'theirs']);
 	});
 
+	it('keeps the first comments that two people added to one slide', () => {
+		const room = [slide('a', [], { comments: [{ id: 'theirs' }] })];
+		const local = [slide('a', [], { comments: [{ id: 'mine' }] })];
+		expect(rebaseSlides([slide('a')], local, room)[0]!.comments).toHaveLength(2);
+	});
+
 	it('does not bring back what the room deleted, nor drop what it added', () => {
 		const base = [slide('a', [shape('1'), shape('2')]), slide('b')];
 		const local = [slide('a', [shape('1', { x: 3 }), shape('2')]), slide('b', [], { notes: 'x' })];
@@ -82,9 +88,9 @@ describe('rebaseSlides', () => {
 		['Hello world', 'Hello', 'Hello world!', 'Hello!'],
 		['', 'mine', 'theirs', 'theirsmine'],
 		['ab', 'aXb', 'aYb', 'aYXb'],
-		// Typing that already reached the room, with a collaborator's beside it.
-		['Hello world', 'Hello big world', 'Oh, Hello big world', 'Oh, Hello big world'],
-		['Hello world', 'Hello big world', 'Hello big, big world', 'Hello big, big world'],
+		// One person's letters within the other's: both typed them.
+		['Hi', 'Hia', 'Hicat', 'Hicata'],
+		['Hi', 'Hicat', 'Hia', 'Hiacat'],
 		['a\u{1F600}b', 'a\u{1F601}b', 'a\u{1F600}bc', 'a\u{1F601}bc'],
 	])('merges typing: %s as %s and %s', (base, local, room, expected) => {
 		const deck = (text: string) => [slide('a', [shape('s', typed(text))])];
@@ -111,15 +117,170 @@ describe('rebaseSlides', () => {
 	});
 });
 
-describe('adoptRoomSlides', () => {
-	it('takes the room alone before anything was shared, and the local edits after', () => {
-		const shared = [slide('a')];
-		const local = [slide('a', [], { notes: 'mine' })];
-		const room = [slide('a', [], { hidden: true })];
-		expect(adoptRoomSlides('', local, room)).toBe(room);
-		expect(adoptRoomSlides(JSON.stringify(local), local, room)).toBe(room);
-		expect(adoptRoomSlides(JSON.stringify(shared), local, room)).toStrictEqual([
-			slide('a', [], { hidden: true, notes: 'mine' }),
-		]);
+describe('rebaseSlides with long or hostile text', () => {
+	const deck = (text: string) => [slide('a', [shape('s', typed(text))], {}), slide('b')];
+
+	it.each([150_000, 400_000])('merges typing into %i characters a collaborator added', (length) => {
+		const merged = rebaseSlides(deck('x'), deck('x!'), deck(`x${'q'.repeat(length)}`));
+		const [run] = (merged[0]!.elements[0] as unknown as { textSegments: [{ text: string }] })
+			.textSegments;
+		expect(run.text).toHaveLength(length + 2);
+	});
+
+	it('takes the text of the room when it is too long to merge, and keeps the other edits', () => {
+		const long = `x${'q'.repeat(3_000_000)}`;
+		const local = deck('x!');
+		local[1]!.notes = 'mine';
+		const merged = rebaseSlides(deck('x'), local, deck(long));
+		expect(merged[0]!.elements[0]).toMatchObject({ text: long });
+		expect(merged[1]!.notes).toBe('mine');
+	});
+
+	it('compares two rewritten long texts in bounded time', () => {
+		const text = (step: number) =>
+			Array.from({ length: 80_000 }, (_, i) => 'abcdefg hij'[(i * i * step) % 11]).join('');
+		const started = performance.now();
+		rebaseSlides(deck(text(1)), deck(text(3)), deck(text(7)));
+		expect(performance.now() - started).toBeLessThan(5000);
+	});
+
+	it('gives the slides of the room when the merge fails', () => {
+		const nested = (leaf: string) => {
+			let value: unknown = leaf;
+			for (let depth = 0; depth < 200_000; depth++) {
+				value = { value };
+			}
+			return value;
+		};
+		const deep = (leaf: string) => [slide('a', [shape('s', { metadata: nested(leaf) })])];
+		const room = deep('theirs');
+		expect(rebaseSlides(deep('base'), deep('mine'), room)).toBe(room);
+	});
+});
+
+describe('rebaseSlides when shapes are grouped', () => {
+	const group = (id: string, children: unknown[], extra: Record<string, unknown> = {}) =>
+		shape(id, { type: 'group', children, ...extra });
+	const base = [slide('p', [shape('a', typed('A')), shape('b', typed('B')), shape('c')])];
+	const grouped = (id: string, x = 10) => [
+		slide('p', [
+			group(id, [shape('a', { ...typed('A'), x: -x }), shape('b', { ...typed('B'), x: -x })], {
+				x,
+			}),
+			shape('c'),
+		]),
+	];
+	const tree = (slides: PptxSlide[]): string => {
+		const write = (items: readonly unknown[]): string =>
+			(items as { id: string; text?: string; children?: unknown[] }[])
+				.map(
+					(item) =>
+						`${item.id}${item.children ? `(${write(item.children)})` : `:${item.text ?? ''}`}`,
+				)
+				.join(' ');
+		return write(slides[0]!.elements);
+	};
+	const room = (...elements: unknown[]) => [slide('p', elements)];
+
+	it('keeps a grouping and what a collaborator typed in a grouped shape', () => {
+		const theirs = room(shape('a', typed('A by them')), shape('b', typed('B')), shape('c'));
+		const merged = rebaseSlides(base, grouped('g'), theirs);
+		expect(tree(merged)).toBe('g(a:A by them b:B) c:');
+		expect(merged[0]!.elements[0]).toMatchObject({ x: 10, children: [{ x: -10 }, { x: -10 }] });
+	});
+
+	it('keeps the structure of the room when a grouped shape was deleted, moved or grouped there', () => {
+		const a = shape('a', typed('A'));
+		const b = shape('b', typed('B'));
+		const local = grouped('g');
+		const [g] = local[0]!.elements as unknown as [{ children: Record<string, unknown>[] }];
+		Object.assign(g.children[1]!, typed('B mine'));
+		expect(tree(rebaseSlides(base, local, room(b, shape('c'))))).toBe('b:B mine c:');
+		const moved = rebaseSlides(base, local, room({ ...a, x: 50 }, b, shape('c')));
+		expect(tree(moved)).toBe('a:A b:B mine c:');
+		expect(moved[0]!.elements).toMatchObject([{ x: 50 }, { x: 0 }, {}]);
+		const both = rebaseSlides(base, local, grouped('h', 30));
+		expect(tree(both)).toBe('h(a:A b:B mine) c:');
+		expect(both[0]!.elements[0]).toMatchObject({ x: 30, children: [{ x: -30 }, { x: -30 }] });
+	});
+
+	it('applies edits to shapes a collaborator grouped, and keeps new shapes of a dropped group', () => {
+		const local = [slide('p', [shape('a', { ...typed('A mine'), x: 5 }), shape('b', typed('B'))])];
+		const merged = rebaseSlides(base, local, grouped('h'));
+		expect(tree(merged)).toBe('h(a:A mine b:B)');
+		expect(merged[0]!.elements[0]).toMatchObject({ children: [{ x: -10 }, { x: -10 }] });
+		const withNew = [
+			slide('p', [group('g', [shape('n', { x: 1 }), shape('a', typed('A'))], { x: 4, y: 2 })]),
+		];
+		const kept = rebaseSlides(base, withNew, grouped('h'))[0]!.elements;
+		expect(kept.find((item) => item.id === 'n')).toMatchObject({ x: 5, y: 2 });
+	});
+
+	it('ungroups and keeps their typing, unless the group changed or was deleted meanwhile', () => {
+		const typedIn = grouped('g');
+		const [g] = typedIn[0]!.elements as unknown as [{ x: number; children: unknown[] }];
+		g.children[0] = shape('a', { ...typed('A by them'), x: -10 });
+		expect(tree(rebaseSlides(grouped('g'), base, typedIn))).toBe('a:A by them b:B c:');
+		g.x = 99;
+		expect(tree(rebaseSlides(grouped('g'), base, typedIn))).toBe('g(a:A by them b:B) c:');
+		g.x = 10;
+		g.children.push(shape('d'));
+		expect(tree(rebaseSlides(grouped('g'), base, typedIn))).toBe('g(a:A by them b:B d:) c:');
+		expect(tree(rebaseSlides(grouped('g'), base, room(shape('c'))))).toBe('c:');
+	});
+});
+
+describe('rebaseSlides in tables and charts', () => {
+	const cell = (text: string) => ({ text });
+	const table = (...rows: string[]) =>
+		({
+			columnWidths: [...rows[0]!].map(() => 1 / rows[0]!.length),
+			rows: rows.map((row) => ({ height: 20, cells: [...row].map(cell) })),
+		}) as Record<string, unknown>;
+	const deck = (data: Record<string, unknown>) => [slide('p', [shape('t', data)])];
+	const tableOf = (slides: PptxSlide[]) => {
+		const { tableData } = slides[0]!.elements[0] as unknown as {
+			tableData: { columnWidths: number[]; rows: { cells: { text: string }[] }[] };
+		};
+		expect(tableData.rows.every((row) => row.cells.length === tableData.columnWidths.length)).toBe(
+			true,
+		);
+		return tableData.rows.map((row) => row.cells.map((item) => item.text).join('')).join(' ');
+	};
+	const merge = (base: string[], local: string[], theirs: string[]) =>
+		tableOf(
+			rebaseSlides(
+				deck({ tableData: table(...base) }),
+				deck({ tableData: table(...local) }),
+				deck({ tableData: table(...theirs) }),
+			),
+		);
+
+	it.each([
+		['different cells', ['ab', 'cd'], ['Xb', 'cd'], ['ab', 'cY'], 'Xb cY'],
+		['cells of one row', ['ab', 'cd'], ['Xb', 'cd'], ['aY', 'cd'], 'XY cd'],
+		['a row added here', ['ab', 'cd'], ['ab', 'nn', 'cd'], ['ab', 'cY'], 'ab nn cY'],
+		['a row deleted there', ['ab', 'cd', 'ef'], ['Xb', 'cd', 'ef'], ['ab', 'cd'], 'Xb cd'],
+		['a column added here', ['ab', 'cd'], ['abn', 'cdn'], ['Yb', 'cd'], 'Ybn cdn'],
+		['a row added by both', ['ab'], ['ab', 'nn'], ['ab', 'zz'], 'ab zz nn'],
+		['a row added beside edits', ['ab', 'cd'], ['Xb', 'cd', 'nn'], ['ab', 'cY'], 'Xb cY nn'],
+		['a row deleted beside edits', ['ab', 'cd', 'ef'], ['cd', 'eX'], ['ab', 'Yd', 'ef'], 'Yd eX'],
+		['both add a row and a column', ['ab'], ['ab', 'nn'], ['abz'], 'ab nn'],
+	])('merges a table: %s', (_name, base, local, theirs, expected) => {
+		expect(merge(base, local, theirs)).toBe(expected);
+	});
+
+	it('merges values of a chart', () => {
+		const chart = (title: string, ...values: number[]) => ({
+			chartData: { title, categories: values.map(String), series: [{ name: 'S', values }] },
+		});
+		const [merged] = rebaseSlides(
+			deck(chart('T', 1, 2, 3)),
+			deck(chart('T', 9, 2, 3)),
+			deck(chart('Theirs', 1, 2, 7)),
+		);
+		expect(merged!.elements[0]).toMatchObject({
+			chartData: { title: 'Theirs', series: [{ values: [9, 2, 7] }] },
+		});
 	});
 });

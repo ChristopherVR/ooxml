@@ -1,6 +1,6 @@
 // Compatibility exports: document operations live in ooxml-core.
 export {
-	adoptRoomSlides,
+	createRoomBaseline,
 	LOCAL_SYNC_ORIGIN,
 	rebaseSlides,
 	reconcileElementTextBody,
@@ -9,3 +9,4 @@ export {
 	reconcileSlidesInYDoc,
 	removeDuplicateSlidesInYDoc,
 } from 'ooxml-core/pptx/editor/render/collaboration-reconcile';
+export type { RoomBaseline } from 'ooxml-core/pptx/editor/render/collaboration-reconcile';

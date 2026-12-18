@@ -24,6 +24,7 @@ let doc: Y.Doc;
 let slides: PptxSlide[];
 let setSlides: React.Dispatch<React.SetStateAction<PptxSlide[]>>;
 let paused = false;
+let loadVersion = 0;
 
 const room = (): PptxSlide[] => readSlidesFromYDoc(doc as unknown as YDocLike);
 const peerWrites = (...next: PptxSlide[]): void =>
@@ -53,6 +54,7 @@ function Probe({ connected, hosted }: { connected: boolean; hosted: boolean }): 
 		config,
 		templateElementsBySlideId: {},
 		isPaused: () => paused,
+		loadVersion,
 	});
 	return null;
 }
@@ -73,6 +75,7 @@ beforeEach(() => {
 	root = createRoot(document.createElement('div'));
 	doc = new Y.Doc();
 	paused = false;
+	loadVersion = 0;
 });
 afterEach(() => {
 	act(() => root.unmount());
@@ -107,6 +110,17 @@ describe.each([
 		const expected = [slide('s1', 'mine'), slide('s2', 'theirs')];
 		expect(slides).toStrictEqual(expected);
 		expect(room()).toStrictEqual(expected);
+	});
+
+	it('shares a file opened during the session instead of mixing it with the room', async () => {
+		await render(true, hosted);
+		loadVersion = 1;
+		await act(async () => setSlides([slide('new1'), slide('new2')]));
+		await render(true, hosted);
+		expect(room()).toStrictEqual([slide('new1'), slide('new2')]);
+		await act(async () => peerWrites(slide('new1', 'theirs'), slide('new2')));
+		await render(true, hosted);
+		expect(slides).toStrictEqual([slide('new1', 'theirs'), slide('new2')]);
 	});
 
 	it('never sends a Design gallery preview', async () => {

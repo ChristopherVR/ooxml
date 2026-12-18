@@ -13,16 +13,22 @@
  * - A slide or element the room no longer has stays deleted.
  * - Only what this person moved changes place.
  * - Text edits merge by character, so both people's typing survives.
+ * - Grouping and ungrouping: see collaboration-rebase-groups.ts.
+ *
+ * Room content is untrusted: a merge that fails (nesting too deep, say) gives the room's slides, so
+ * a hostile change can cost this person's unpublished edits but never anyone's published ones.
  */
 
 import { longestIncreasing } from '../../../geometry/longest-increasing';
 import { deepEqual } from '../../../opc/model-equality';
 import type { PptxSlide, TextSegment } from '../../index';
+import type { Carry, Item } from './collaboration-rebase-groups';
+import { rebaseGroups } from './collaboration-rebase-groups';
+import { gridConflict, rebaseSequence } from './collaboration-rebase-sequence';
 import { rebaseTextSegments } from './collaboration-rebase-text';
 import { inlineListBodyText } from './inline-list-body';
 
 type Rec = Record<string, unknown>;
-type Item = Rec & { id: string };
 
 const isRecord = (value: unknown): value is Rec =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -47,7 +53,12 @@ function movedIds(base: readonly Item[], local: readonly Item[]): Set<string> {
 	return new Set(common.filter((_item, index) => !stayed.has(index)).map((item) => item.id));
 }
 
-function rebaseList(base: readonly Item[], local: readonly Item[], room: readonly Item[]): Item[] {
+function rebaseList(
+	base: readonly Item[],
+	local: readonly Item[],
+	room: readonly Item[],
+	carry: Carry = (item) => item,
+): Item[] {
 	const before = byId(base);
 	const mine = byId(local);
 	const theirs = byId(room);
@@ -55,7 +66,7 @@ function rebaseList(base: readonly Item[], local: readonly Item[], room: readonl
 	const merged = (item: Item): Item => {
 		const own = mine.get(item.id);
 		const old = before.get(item.id);
-		return own ? (old ? (rebaseRecord(old, own, item) as Item) : own) : item;
+		return own ? (old ? (rebaseRecord(old, own, item, carry) as Item) : own) : item;
 	};
 	const result = room
 		.filter((item) => !moved.has(item.id) && (mine.has(item.id) || !before.has(item.id)))
@@ -68,7 +79,7 @@ function rebaseList(base: readonly Item[], local: readonly Item[], room: readonl
 		if (added || (current && moved.has(item.id))) {
 			const after = previous;
 			const at = after === undefined ? 0 : result.findIndex((entry) => entry.id === after) + 1;
-			result.splice(at, 0, current ? merged(current) : item);
+			result.splice(at, 0, current ? merged(current) : carry(item));
 		}
 		if (added || current) {
 			previous = item.id;
@@ -77,12 +88,35 @@ function rebaseList(base: readonly Item[], local: readonly Item[], room: readonl
 	return result;
 }
 
-function rebaseValue(key: string, base: unknown, local: unknown, room: unknown): unknown {
+/** A slide's elements, whose shapes may have gone into or out of groups. */
+function rebaseElements(base: Item[], local: Item[], room: Item[]): Item[] {
+	const groups = rebaseGroups(
+		base,
+		local,
+		room,
+		(old, own, item) => rebaseRecord(old, own, item) as Item,
+	);
+	return groups && 'items' in groups ? groups.items : rebaseList(base, local, room, groups?.carry);
+}
+
+function rebaseValue(
+	key: string,
+	base: unknown,
+	local: unknown,
+	room: unknown,
+	carry?: Carry,
+): unknown {
 	if (deepEqual(local, base) || deepEqual(local, room)) {
 		return room;
 	}
 	if (deepEqual(room, base)) {
 		return local;
+	}
+	// Both gave the item something it did not have, such as its first comments.
+	if (base === undefined && Array.isArray(local) && Array.isArray(room)) {
+		base = [];
+	} else if (base === undefined && isRecord(local) && isRecord(room)) {
+		base = {};
 	}
 	if (key === 'textSegments' && [base, local, room].every(Array.isArray)) {
 		return rebaseTextSegments(base as TextSegment[], local as TextSegment[], room as TextSegment[]);
@@ -92,18 +126,32 @@ function rebaseValue(key: string, base: unknown, local: unknown, room: unknown):
 		return local;
 	}
 	if (isKeyedList(base) && isKeyedList(local) && isKeyedList(room)) {
-		return rebaseList(base, local, room);
+		return key === 'elements'
+			? rebaseElements(base, local, room)
+			: rebaseList(base, local, room, key === 'children' ? carry : undefined);
+	}
+	// Rows and columns, or series and categories, changed by both: they only fit as a whole.
+	if ((key === 'tableData' || key === 'chartData') && gridConflict(key, base, local, room)) {
+		return local;
+	}
+	if (Array.isArray(base) && Array.isArray(local) && Array.isArray(room)) {
+		const merge = (old: unknown, own: unknown, item: unknown): unknown =>
+			rebaseValue('', old, own, item);
+		return rebaseSequence(base, local, room, merge);
 	}
 	return isRecord(base) && isRecord(local) && isRecord(room)
 		? rebaseRecord(base, local, room)
 		: local;
 }
 
-function rebaseRecord(base: Rec, local: Rec, room: Rec): Rec {
+function rebaseRecord(base: Rec, local: Rec, room: Rec, carry?: Carry): Rec {
+	if (local === base) {
+		return room;
+	}
 	const result: Rec = { ...room };
 	let changed = false;
 	for (const key of new Set([...Object.keys(base), ...Object.keys(local)])) {
-		const value = rebaseValue(key, base[key], local[key], room[key]);
+		const value = rebaseValue(key, base[key], local[key], room[key], carry);
 		if (value === room[key]) {
 			continue;
 		}
@@ -125,8 +173,8 @@ function rebaseRecord(base: Rec, local: Rec, room: Rec): Rec {
 }
 
 /**
- * `room` with the changes `local` made since `base`. Returns `room` itself when there are none.
- * Slides without an id cannot be matched: `room` is then returned as it is.
+ * `room` with the changes `local` made since `base`. Returns `room` itself when there are none, when
+ * slides have no id to match them by, and when the merge fails.
  */
 export function rebaseSlides(
 	base: readonly PptxSlide[],
@@ -134,29 +182,16 @@ export function rebaseSlides(
 	room: PptxSlide[],
 ): PptxSlide[] {
 	const lists: unknown[] = [base, local, room];
-	if (deepEqual(base, local) || !lists.every(isKeyedList)) {
+	try {
+		if (deepEqual(base, local) || !lists.every(isKeyedList)) {
+			return room;
+		}
+		return rebaseList(
+			lists[0] as Item[],
+			lists[1] as Item[],
+			lists[2] as Item[],
+		) as unknown as PptxSlide[];
+	} catch {
 		return room;
 	}
-	return rebaseList(
-		lists[0] as Item[],
-		lists[1] as Item[],
-		lists[2] as Item[],
-	) as unknown as PptxSlide[];
-}
-
-/**
- * The slides an editor shows after the room changed: the room's, with the edits this person has not
- * published yet. `lastShared` is the JSON of the slides the editor last took from or wrote to the
- * room (the echo baseline every binding keeps), empty when it shared none, which takes the room's
- * slides alone.
- */
-export function adoptRoomSlides(
-	lastShared: string,
-	local: readonly PptxSlide[],
-	room: PptxSlide[],
-): PptxSlide[] {
-	if (lastShared === '' || JSON.stringify(local) === lastShared) {
-		return room;
-	}
-	return rebaseSlides(JSON.parse(lastShared) as PptxSlide[], local, room);
 }

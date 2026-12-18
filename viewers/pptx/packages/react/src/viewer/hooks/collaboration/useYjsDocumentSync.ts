@@ -6,8 +6,8 @@ import type {
 	YTransactionLike,
 } from 'ooxml-ui/pptx';
 import {
-	adoptRoomSlides,
 	configureCollaborationMedia,
+	createRoomBaseline,
 	createRoomJoinTracker,
 	reconcileSlidesInYDoc,
 	LOCAL_SYNC_ORIGIN,
@@ -81,7 +81,7 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 	}, [doc]);
 	const scheduleWriteBack = useCollaborationWriteBack(input);
 	useExternalDocumentSync(input, scheduleWriteBack);
-	const lastSynced = useRef('');
+	const [baseline] = useState(createRoomBaseline);
 	const superseded = useRef<PptxSlide[] | null>(null);
 	const latestSlides = useRef(slides);
 	latestSlides.current = slides;
@@ -96,11 +96,11 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 		if (external || !doc) {
 			return;
 		}
-		lastSynced.current = '';
+		baseline.reset();
 		superseded.current = null;
 		revision.current++;
 		join.attached(latestInput.current.config?.sessionIntent);
-	}, [doc, external, join]);
+	}, [doc, external, join, baseline]);
 
 	useEffect(() => {
 		if (external || !doc || !isConnected) {
@@ -111,12 +111,10 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 			if (!remote.length) {
 				return;
 			}
-			const serialized = JSON.stringify(remote);
-			if (serialized === lastSynced.current) {
+			if (baseline.matches(remote)) {
 				return;
 			}
-			const shared = lastSynced.current;
-			lastSynced.current = serialized;
+			const merge = baseline.adopt(remote);
 			superseded.current = latestSlides.current;
 			revision.current++;
 			// A deck that was loaded but not handled yet is not an edit of the room's slides.
@@ -124,9 +122,9 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 			if (current?.role === 'viewer' || loaded !== lastLoad.current) {
 				setSlides(remote);
 			} else if (collaborating) {
-				showRoomSlides(setSlides, shared, remote);
+				showRoomSlides(setSlides, merge);
 			} else {
-				setSlides((shown) => adoptRoomSlides(shared, shown, remote));
+				setSlides(merge);
 			}
 			if (join.adopted()) {
 				replacedDeck();
@@ -147,7 +145,7 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 			unobserve();
 			revokeWrites();
 		};
-	}, [external, doc, isConnected, setSlides, scheduleWriteBack, join]);
+	}, [external, doc, isConnected, setSlides, scheduleWriteBack, join, baseline]);
 
 	useEffect(() => {
 		if (external || loadVersion === lastLoad.current) {
@@ -160,14 +158,14 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 		}
 		const room = readSlidesFromYDoc(doc);
 		if (shouldRoomSlidesReplaceLoad(loadOrigin, room.length)) {
-			lastSynced.current = JSON.stringify(room);
+			baseline.take(room);
 			superseded.current = latestSlides.current;
 			revision.current++;
 			setSlides(room);
 			join.adopted();
 			replacedDeck();
 		}
-	}, [external, loadVersion, loadOrigin, doc, isConnected, setSlides, join]);
+	}, [external, loadVersion, loadOrigin, doc, isConnected, setSlides, join, baseline]);
 
 	useEffect(() => {
 		if (
@@ -183,8 +181,7 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 		) {
 			return;
 		}
-		const serialized = JSON.stringify(slides);
-		if (serialized === lastSynced.current) {
+		if (baseline.matches(slides)) {
 			return;
 		}
 		let cancelled = false;
@@ -194,12 +191,13 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 			if (cancelled || token !== revision.current || loadVersion !== lastLoad.current) {
 				return;
 			}
-			reconcileSlidesInYDoc(slides, doc, {
-				createMap: () => new Y.Map(),
-				createArray: () => new Y.Array(),
-				createText: () => new Y.Text(),
-			});
-			lastSynced.current = serialized;
+			baseline.publish(slides, () =>
+				reconcileSlidesInYDoc(slides, doc, {
+					createMap: () => new Y.Map(),
+					createArray: () => new Y.Array(),
+					createText: () => new Y.Text(),
+				}),
+			);
 			join.wrote();
 			scheduleWriteBack();
 		})();
@@ -216,5 +214,6 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 		loadVersion,
 		scheduleWriteBack,
 		join,
+		baseline,
 	]);
 }

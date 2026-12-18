@@ -1,6 +1,11 @@
-import type { CollabLoadOrigin, CollaborationConfig, YDocLike, YjsFactories } from 'ooxml-ui/pptx';
+import type {
+	CollabLoadOrigin,
+	CollaborationConfig,
+	RoomBaseline,
+	YDocLike,
+	YjsFactories,
+} from 'ooxml-ui/pptx';
 import {
-	adoptRoomSlides,
 	LOCAL_SYNC_ORIGIN,
 	observeYDocSlides,
 	readSlidesFromYDoc,
@@ -17,11 +22,10 @@ import type { PptxSlide } from 'pptx-viewer-core';
 
 export interface ObserveRemoteDeps {
 	isApplyingRemote: () => boolean;
-	/** The slides the editor shows, and the JSON of those it last shared with the room. */
+	/** The slides the editor shows, and those it last shared with the room. */
 	getSlides: () => PptxSlide[];
-	getLastSynced: () => string;
+	baseline: RoomBaseline;
 	setApplyingRemote: (value: boolean) => void;
-	setLastSynced: (value: string) => void;
 	applyRemoteSlides: (slides: PptxSlide[]) => void;
 	scheduleWriteBack: (config: CollaborationConfig) => void;
 }
@@ -29,7 +33,7 @@ export interface ObserveRemoteDeps {
 /** The subset of {@link ObserveRemoteDeps} needed by {@link adoptDocSlidesAfterLoad}. */
 export type AdoptDocSlidesDeps = Pick<
 	ObserveRemoteDeps,
-	'setApplyingRemote' | 'setLastSynced' | 'applyRemoteSlides'
+	'setApplyingRemote' | 'baseline' | 'applyRemoteSlides'
 >;
 
 /**
@@ -55,7 +59,7 @@ export function adoptDocSlidesAfterLoad(
 	}
 	// Bypass the JSON dedupe: point it at the doc content so the publish flush
 	// this apply schedules is recognized as an echo, not a fresh local edit.
-	deps.setLastSynced(JSON.stringify(docSlides));
+	deps.baseline.take(docSlides);
 	deps.setApplyingRemote(true);
 	deps.applyRemoteSlides(docSlides);
 	// Release asynchronously: the publish effect runs later in the same flush
@@ -78,15 +82,11 @@ export function observeRemoteSlides(
 			return;
 		}
 		// Edits not published yet stay; a viewer has none.
-		const shown =
-			config.role === 'viewer'
-				? remote
-				: adoptRoomSlides(deps.getLastSynced(), deps.getSlides(), remote);
+		const merge = deps.baseline.adopt(remote);
+		const shown = config.role === 'viewer' ? remote : merge(deps.getSlides());
 		deps.setApplyingRemote(true);
 		deps.applyRemoteSlides(shown);
 		deps.setApplyingRemote(false);
-		// Dedupe the echo: the publish effect this apply schedules writes only those edits.
-		deps.setLastSynced(JSON.stringify(remote));
 		deps.scheduleWriteBack(config);
 	});
 }
@@ -99,29 +99,24 @@ export interface PublishLocalSlidesInput {
 	/** True while a remote apply is in flight; publishing then would echo it. */
 	applyingRemote: boolean;
 	role: CollaborationConfig['role'];
-	/** JSON of the last published slides, for the echo dedupe. */
-	lastSynced: string;
+	/** The slides last shared with the room, for the echo dedupe. */
+	baseline: RoomBaseline;
 }
 
 /**
  * Granular local -> doc publish, the write-side sibling of
- * {@link observeRemoteSlides}. Returns the new `lastSynced` value when it
- * wrote, or null when the write was skipped (no doc, read-only viewer, a
- * remote apply in flight, or the slides are unchanged).
+ * {@link observeRemoteSlides}. Returns whether it wrote; the write is
+ * skipped without a doc, for a read-only viewer, while a remote apply is in
+ * flight, or when the slides are unchanged.
  */
-export function publishLocalSlides(input: PublishLocalSlidesInput): string | null {
-	const { slides, ydoc, factories, applyingRemote, role, lastSynced } = input;
+export function publishLocalSlides(input: PublishLocalSlidesInput): boolean {
+	const { slides, ydoc, factories, applyingRemote, role, baseline } = input;
 	if (!ydoc || !factories || applyingRemote) {
-		return null;
+		return false;
 	}
 	// A read-only viewer never writes; owners/collaborators publish edits.
 	if (role === 'viewer') {
-		return null;
+		return false;
 	}
-	const serialized = JSON.stringify(slides);
-	if (serialized === lastSynced) {
-		return null;
-	}
-	reconcileSlidesInYDoc(slides, ydoc, factories);
-	return serialized;
+	return baseline.publish(slides, () => reconcileSlidesInYDoc(slides, ydoc, factories));
 }

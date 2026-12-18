@@ -10,11 +10,13 @@
 
 import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
 
+import { noteLiveText } from './collaboration-live-text';
 import { collaborationMedia } from './collaboration-media';
 import { collectSharedMedia } from './collaboration-media-token';
 import { reconcileElementTextBody } from './collaboration-reconcile';
 import type { YArrayLike, YDocLike, YjsFactories, YMapLike } from './collaboration-sync';
 import { YDOC_SLIDES_KEY } from './collaboration-sync';
+import { isYTextLike } from './collaboration-text-codec';
 import { remapTextToSegments } from './remap-text';
 
 /** Interim geometry for an element mid-gesture. All fields optional. */
@@ -126,5 +128,9 @@ export function applyLivePatch(
 			() => reconcileElementTextBody(ymap, { textSegments: segments }, factories),
 			collaborationMedia(doc).dataUrlIds(),
 		);
+		const body = ymap.get('textBody');
+		if (isYTextLike(body)) {
+			noteLiveText(doc, patch.slideId, patch.elementId, body.toDelta());
+		}
 	}
 }

@@ -1,0 +1,404 @@
+/**
+ * A random session of three people editing one deck, with changes that arrive late and out of order
+ * and edits made while nothing can be published. Reports what went missing, came back or is there
+ * twice. With `serial`, changes arrive in order and everyone has the room's latest state when they
+ * publish, so nothing may be
+ * lost at all; without it, what one Yjs value holds (a table, a moved shape) goes to its last writer.
+ */
+import { isDeepStrictEqual } from 'node:util';
+
+import type { PptxSlide } from 'ooxml-core/pptx';
+import * as Y from 'yjs';
+
+import type { RoomBaseline } from '../collaboration-reconcile';
+import {
+	createRoomBaseline,
+	LOCAL_SYNC_ORIGIN,
+	reconcileSlidesInYDoc,
+} from '../collaboration-reconcile';
+import { observeYDocSlides, readSlidesFromYDoc } from '../collaboration-sync';
+import type { CollaborationHistory } from './collaboration-history';
+import { createCollaborationHistory } from './collaboration-history';
+
+export const factories = {
+	createMap: () => new Y.Map(),
+	createArray: () => new Y.Array(),
+	createText: () => new Y.Text(),
+};
+
+/** What a binding puts together, so another version of it can run the same sessions. */
+export interface Engine {
+	baseline: () => Pick<RoomBaseline, 'adopt' | 'publish'>;
+	reconcile: typeof reconcileSlidesInYDoc;
+	history: (doc: Y.Doc) => CollaborationHistory;
+}
+export const current: Engine = {
+	baseline: createRoomBaseline,
+	reconcile: reconcileSlidesInYDoc,
+	history: (doc) => createCollaborationHistory(doc, Y.UndoManager, LOCAL_SYNC_ORIGIN, factories),
+};
+
+export interface Mix {
+	serial?: boolean;
+	moves?: boolean;
+	group?: boolean;
+	undo?: boolean;
+	steps?: number;
+}
+export interface Outcome {
+	lost: string[];
+	bad: string[];
+}
+
+interface Shape {
+	id: string;
+	type: string;
+	x: number;
+	text?: string;
+	textSegments?: { text: string; style: object }[];
+	altText?: string;
+	children?: Shape[];
+	tableData?: { columnWidths: number[]; rows: { cells: { text: string }[] }[] };
+	chartData?: { title: string; categories: string[]; series: { name: string; values: number[] }[] };
+}
+interface Page {
+	id: string;
+	elements: Shape[];
+	notes?: string;
+	name?: string;
+	sectionName?: string;
+	comments?: { id: string; text: string }[];
+}
+
+/** Equal as written to a file: without empty fields, in any field order. */
+const deepEqual = (a: unknown, b: unknown): boolean =>
+	isDeepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
+
+const pages = (slides: readonly PptxSlide[]): Page[] => slides as unknown as Page[];
+const models = (slides: readonly Page[]): PptxSlide[] => slides as unknown as PptxSlide[];
+
+const setText = (shape: Shape, text: string): void => {
+	shape.text = text;
+	shape.textSegments = [{ text, style: {} }];
+};
+const textBox = (id: string): Shape => {
+	const shape: Shape = { id, type: 'text', x: 0 };
+	setText(shape, id);
+	return shape;
+};
+const page = (id: string): Page => ({
+	id,
+	elements: [
+		...['a', 'b', 'c', 'd'].map((name) => textBox(id + name)),
+		{
+			id: `${id}table`,
+			type: 'table',
+			x: 0,
+			tableData: {
+				columnWidths: [0.3, 0.3, 0.4],
+				rows: [0, 1, 2].map(() => ({ cells: [0, 1, 2].map(() => ({ text: '' })) })),
+			},
+		},
+		{
+			id: `${id}chart`,
+			type: 'chart',
+			x: 0,
+			chartData: {
+				title: '',
+				categories: ['q', 'r', 's'],
+				series: [{ name: 'S', values: [0, 0, 0] }],
+			},
+		},
+	],
+});
+
+/** Every shape of a slide by id, in and out of groups. */
+const shapesOf = (items: readonly Shape[]): Shape[] =>
+	items.flatMap((item) => [item, ...shapesOf(item.children ?? [])]);
+
+function randomOf(seed: number): () => number {
+	let state = seed | 0;
+	return () => {
+		state = (state + 0x6d2b79f5) | 0;
+		let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+		mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+		return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+class Person {
+	readonly doc = new Y.Doc();
+	readonly inbox: Uint8Array[] = [];
+	shown: Page[];
+	canWrite = true;
+	readonly history: CollaborationHistory;
+	private readonly baseline;
+
+	constructor(
+		readonly index: number,
+		seed: Uint8Array,
+		private readonly engine: Engine,
+		private readonly serial: boolean,
+	) {
+		this.doc.clientID = 100 + index;
+		Y.applyUpdate(this.doc, seed, 'remote');
+		this.baseline = engine.baseline();
+		const room = readSlidesFromYDoc(this.doc);
+		this.baseline.adopt(room);
+		this.shown = pages(room);
+		this.history = engine.history(this.doc);
+		observeYDocSlides(this.doc, (_events, transaction) => {
+			if (transaction?.origin !== LOCAL_SYNC_ORIGIN) {
+				const now = readSlidesFromYDoc(this.doc);
+				this.shown = pages(this.baseline.adopt(now)(models(this.shown)));
+			}
+		});
+	}
+
+	receive(random: () => number, count: number): void {
+		for (let i = 0; i < count && this.inbox.length > 0; i++) {
+			const [update] = this.inbox.splice(
+				this.serial ? 0 : Math.floor(random() * this.inbox.length),
+				1,
+			);
+			Y.applyUpdate(this.doc, update!, 'remote');
+		}
+	}
+
+	publish(): boolean {
+		if (!this.canWrite) {
+			return false;
+		}
+		if (this.serial) {
+			this.receive(() => 0, Number.POSITIVE_INFINITY);
+		}
+		const slides = models(this.shown);
+		return this.baseline.publish(slides, () => this.engine.reconcile(slides, this.doc, factories));
+	}
+}
+
+/** One seeded session; the same seed gives the same one. */
+export function runSession(seed: number, mix: Mix, engine: Engine = current): Outcome {
+	const random = randomOf(seed);
+	const below = (count: number): number => Math.floor(random() * count);
+	const first = new Y.Doc();
+	first.clientID = 1;
+	reconcileSlidesInYDoc(models(['s1', 's2', 's3'].map(page)), first, factories);
+	const update = Y.encodeStateAsUpdate(first);
+	const people = [0, 1, 2].map((index) => new Person(index, update, engine, mix.serial === true));
+	for (const person of people) {
+		person.doc.on('update', (change: Uint8Array, origin: unknown) => {
+			if (origin !== 'remote') {
+				people.filter((other) => other !== person).forEach((other) => other.inbox.push(change));
+			}
+		});
+	}
+
+	/** What must be there at the end: a check on the last deck, by a name that the next edit reuses. */
+	const wanted = new Map<
+		string,
+		(deck: Map<string, Map<string, Shape>>, byId: Map<string, Page>) => boolean
+	>();
+	const deleted = new Set<string>();
+	const tokens: string[] = [];
+	const want = (key: string, page: string, id: string, holds: (shape: Shape) => boolean): void => {
+		wanted.set(key, (deck) => {
+			const shape = deck.get(page)?.get(id);
+			return shape === undefined || holds(shape);
+		});
+	};
+
+	const edit = (person: Person, value: number): void => {
+		const deck = structuredClone(person.shown);
+		const slide = deck[below(deck.length)];
+		const all = slide && shapesOf(slide.elements);
+		const shape = all?.[below(all.length)];
+		person.shown = deck;
+		if (!slide || !shape) {
+			return;
+		}
+		const key = `${slide.id}/${shape.id}`;
+		const pick = random();
+		const spot = slide.elements.indexOf(shape);
+		if (pick < 0.3) {
+			const { tableData, chartData } = shape;
+			if (tableData) {
+				if (random() < 0.3) {
+					const text = `row${person.index}.${value}`;
+					tableData.rows.push({ cells: [{ text }, { text: '' }, { text: '' }] });
+					want(`${key} ${text}`, slide.id, shape.id, (now) =>
+						now.tableData!.rows.some((row) => row.cells[0]!.text === text),
+					);
+				} else {
+					const row = below(3);
+					// Three columns, one for each person.
+					tableData.rows[row]!.cells[person.index]!.text = `c${value}`;
+					want(
+						`${key} cell ${row}.${person.index}`,
+						slide.id,
+						shape.id,
+						(now) => now.tableData!.rows[row]!.cells[person.index]!.text === `c${value}`,
+					);
+				}
+			} else if (chartData) {
+				chartData.series[0]!.values[person.index] = value;
+				want(
+					`${key} value ${person.index}`,
+					slide.id,
+					shape.id,
+					(now) => now.chartData!.series[0]!.values[person.index] === value,
+				);
+			} else if (shape.text !== undefined) {
+				const token = `<${person.index}:${value}>`;
+				const at = [0, /^[^<]*/u.exec(shape.text)![0].length, shape.text.length][person.index]!;
+				setText(shape, shape.text.slice(0, at) + token + shape.text.slice(at));
+				tokens.push(token);
+				want(`${key} ${token}`, slide.id, shape.id, (now) => now.text!.includes(token));
+			}
+		} else if (pick < 0.38) {
+			shape.altText = `alt${value}`;
+			// Everyone writes this one, so only the last writer could be checked.
+		} else if (pick < 0.46) {
+			const comment = { id: `c${person.index}.${value}`, text: 'comment' };
+			slide.comments = [...(slide.comments ?? []), comment];
+			wanted.set(`${slide.id} comment ${comment.id}`, (_shapes, byId) =>
+				(byId.get(slide.id)?.comments ?? [comment]).some((item) => item.id === comment.id),
+			);
+		} else if (pick < 0.54) {
+			const field = (['notes', 'name', 'sectionName'] as const)[person.index]!;
+			slide[field] = `v${value}`;
+			wanted.set(`${slide.id} ${field}`, (_shapes, byId) => {
+				const now = byId.get(slide.id);
+				return now === undefined || now[field] === `v${value}`;
+			});
+		} else if (pick < 0.64) {
+			const id = `n${person.index}.${value}`;
+			slide.elements.splice(below(slide.elements.length + 1), 0, textBox(id));
+			wanted.set(`${slide.id}/${id} added`, (shapes) => {
+				const now = shapes.get(slide.id);
+				return now === undefined || deleted.has(`${slide.id}/${id}`) || now.has(id);
+			});
+		} else if (pick < 0.7 && spot >= 0) {
+			slide.elements.splice(spot, 1);
+			shapesOf([shape]).forEach((item) => deleted.add(`${slide.id}/${item.id}`));
+		} else if (pick < 0.74) {
+			const id = `copy${person.index}.${value}`;
+			deck.splice(deck.indexOf(slide) + 1, 0, { ...structuredClone(slide), id });
+			wanted.set(`${id} copied`, (_shapes, byId) => byId.has(id) || deleted.has(id));
+		} else if (pick < 0.76 && deck.length > 2) {
+			deck.splice(deck.indexOf(slide), 1);
+			deleted.add(slide.id);
+		} else if (mix.moves && pick < 0.88) {
+			if (random() < 0.5) {
+				deck.splice(deck.indexOf(slide), 1);
+				deck.splice(below(deck.length + 1), 0, slide);
+			} else if (spot >= 0) {
+				slide.elements.splice(spot, 1);
+				slide.elements.splice(below(slide.elements.length + 1), 0, shape);
+			}
+		} else if (mix.group) {
+			const group = slide.elements.find((item) => item.children);
+			if (group) {
+				const inner = group.children!.map((item) => ({ ...item, x: item.x + group.x }));
+				slide.elements.splice(slide.elements.indexOf(group), 1, ...inner);
+			} else if (slide.elements.length > 1) {
+				const at = below(slide.elements.length - 1);
+				const pair = slide.elements.slice(at, at + 2);
+				const x = Math.min(...pair.map((item) => item.x)) + 5;
+				const children = pair.map((item) => ({ ...item, x: item.x - x }));
+				slide.elements.splice(at, 2, {
+					id: `g${person.index}.${value}`,
+					type: 'group',
+					x,
+					children,
+				});
+			}
+		}
+	};
+
+	const steps = mix.steps ?? 60;
+	for (let step = 1; step <= steps; step++) {
+		const person = people[below(3)]!;
+		const pick = random();
+		if (pick < 0.12) {
+			person.receive(random, 1 + below(4));
+		} else if (pick < 0.16) {
+			person.canWrite = !person.canWrite;
+		} else if (pick < 0.26) {
+			person.publish();
+		} else if (mix.undo && pick < 0.4) {
+			if (person.canWrite) {
+				person.publish();
+				if (random() < 0.65) {
+					person.history.undo();
+				} else {
+					person.history.redo();
+				}
+			}
+		} else {
+			if (random() < 0.7) {
+				person.history.stopCapturing();
+			}
+			edit(person, step);
+			if (random() < 0.6) {
+				person.publish();
+			}
+		}
+	}
+
+	const bad: string[] = [];
+	let rounds = 0;
+	for (let busy = true; busy; rounds++) {
+		busy = false;
+		for (const person of people) {
+			person.canWrite = true;
+			busy = person.inbox.length > 0 || busy;
+			person.receive(random, Number.POSITIVE_INFINITY);
+			busy = person.publish() || busy;
+		}
+		if (rounds > 40) {
+			bad.push('endless');
+			break;
+		}
+	}
+
+	const result = pages(readSlidesFromYDoc(people[0]!.doc));
+	for (const person of people) {
+		if (!deepEqual(pages(readSlidesFromYDoc(person.doc)), result)) {
+			bad.push('diverged');
+		}
+		if (!deepEqual(person.shown, result)) {
+			bad.push(`screen of ${person.index}`);
+		}
+		person.history.destroy();
+	}
+	const byId = new Map(result.map((item) => [item.id, item]));
+	const shapes = new Map<string, Map<string, Shape>>();
+	for (const item of result) {
+		const inner = shapesOf(item.elements);
+		shapes.set(item.id, new Map(inner.map((shape) => [shape.id, shape])));
+		if (shapes.get(item.id)!.size !== inner.length) {
+			bad.push(`twice in ${item.id}`);
+		}
+		for (const token of tokens) {
+			if (inner.some((shape) => (shape.text ?? '').split(token).length > 2)) {
+				bad.push(`doubled ${token}`);
+			}
+		}
+		if (!mix.undo) {
+			for (const { id } of inner) {
+				if (deleted.has(`${item.id}/${id}`)) {
+					bad.push(`returned ${item.id}/${id}`);
+				}
+			}
+		}
+	}
+	if (byId.size !== result.length) {
+		bad.push('slide twice');
+	}
+	if (mix.undo) {
+		return { lost: [], bad };
+	}
+	const lost = [...wanted].flatMap(([name, holds]) => (holds(shapes, byId) ? [] : [name]));
+	return { lost, bad };
+}

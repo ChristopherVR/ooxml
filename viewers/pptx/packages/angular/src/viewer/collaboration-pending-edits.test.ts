@@ -43,3 +43,34 @@ it('keeps an edit made while disconnected when the room changed meanwhile', () =
 	expect(readSlidesFromYDoc(doc as never)).toStrictEqual(expected);
 	doc.destroy();
 });
+
+it('publishes an edit whose first write failed, and the changes after it', () => {
+	const doc = new Y.Doc();
+	const sync = new SlideSyncEngine();
+	let shown: PptxSlide[] = [slide('s1'), slide('s2')];
+	sync.bind({
+		ydoc: doc as never,
+		factories,
+		getSlides: () => shown,
+		onRemoteSlides: (slides) => {
+			shown = slides;
+		},
+		scheduleWriteBack: () => undefined,
+	});
+	observeYDocSlides(doc as never, (_events, transaction) => sync.onRemoteChange(transaction));
+	sync.gate.open();
+	sync.broadcast(shown);
+	shown = [slide('s1', 'mine'), slide('s2')];
+	const { transact } = doc;
+	doc.transact = () => {
+		throw new Error('refused');
+	};
+	expect(() => sync.broadcast(shown)).toThrow('refused');
+	doc.transact = transact;
+	reconcileSlidesInYDoc([slide('s1'), slide('s2', 'theirs')], doc as never, factories, 'peer');
+	sync.broadcast(shown);
+	const expected = [slide('s1', 'mine'), slide('s2', 'theirs')];
+	expect(shown).toStrictEqual(expected);
+	expect(readSlidesFromYDoc(doc as never)).toStrictEqual(expected);
+	doc.destroy();
+});

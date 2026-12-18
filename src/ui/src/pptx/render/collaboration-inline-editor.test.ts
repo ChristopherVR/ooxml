@@ -5,7 +5,7 @@ import * as Y from 'yjs';
 
 import { attachCollaborationInlineEditor } from './collaboration-inline-editor';
 import { createCollaborationLivePatcher, findElementYMap } from './collaboration-live-patch';
-import { reconcileSlidesInYDoc } from './collaboration-reconcile';
+import { createRoomBaseline, reconcileSlidesInYDoc } from './collaboration-reconcile';
 import type { YjsFactories } from './collaboration-sync';
 import { readSlidesFromYDoc } from './collaboration-sync';
 import { createSnapshotTextPositions } from './collaboration-text-snapshot-positions';
@@ -306,6 +306,33 @@ describe('connected native inline editor', () => {
 			}
 		},
 	);
+
+	it('keeps composed text once when the room changes before the editor commits it', async () => {
+		const { docs, editors } = peers();
+		const baseline = createRoomBaseline();
+		const before = readSlidesFromYDoc(docs[1]);
+		baseline.take(before);
+		const root = editors[1].root;
+		const node = root.querySelector('span')!.firstChild as Text;
+		window.getSelection()!.setBaseAndExtent(node, 5, node, 5);
+		root.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+		node.data += '中';
+		root.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+		// The slides are merged while the composition is still open: nothing of it is in either.
+		type(editors[0].root, 0, 'A');
+		const open = baseline.adopt(readSlidesFromYDoc(docs[1]))(before);
+		expect(open[0].elements[0]).toMatchObject({ text: 'AHello' });
+		expect(root.textContent).toBe('Hello中');
+		root.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+		await Promise.resolve();
+		// The editor closes with the composed text as a collaborator types the same character.
+		const accepted = editors[1].controller.readAccepted()!;
+		expect(accepted.text).toBe('AHello中');
+		type(editors[0].root, 7, '中');
+		const committed = [{ ...open[0], elements: [{ ...open[0].elements[0], ...accepted }] }];
+		const shown = baseline.adopt(readSlidesFromYDoc(docs[1]))(committed as typeof open);
+		expect(shown[0].elements[0]).toMatchObject({ text: 'AHello中中' });
+	});
 
 	it('retires before Undo reconciliation instead of skipping an explicit model replacement', () => {
 		const { docs, editors } = peers();

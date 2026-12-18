@@ -21,7 +21,7 @@ export interface ExternalCollaborationReadinessOptions {
 	/**
 	 * Show the room's slides and make them the binding's echo baseline. `collaborating` is true
 	 * for a change that arrived while this editor could write: edits it has not published yet
-	 * stay (`adoptRoomSlides`). Otherwise the room's slides replace what is shown.
+	 * stay (`RoomBaseline.adopt`). Otherwise the room's slides replace what is shown.
 	 */
 	adoptSlides: (slides: PptxSlide[], collaborating: boolean) => void;
 	/**

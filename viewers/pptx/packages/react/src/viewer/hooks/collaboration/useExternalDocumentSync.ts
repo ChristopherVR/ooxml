@@ -1,5 +1,6 @@
 import type { ExternalCollaborationReadiness, YjsFactories } from 'ooxml-ui/pptx';
 import {
+	createRoomBaseline,
 	createSyncGate,
 	createSnapshotTextPositions,
 	observeExternalCollaborationReadiness,
@@ -32,18 +33,17 @@ export function useExternalDocumentSync(
 		latest.current.onReadOnlyChange?.(true);
 		let active = true;
 		let revision = 0;
-		let lastSynced = '';
+		const baseline = createRoomBaseline();
 		let superseded: PptxSlide[] | null = null;
 		const initialLoad = latest.current.loadVersion ?? 0;
 		const gate = createSyncGate(() => {});
 		const adopt = (slides: PptxSlide[], collaborating: boolean): void => {
-			const shared = lastSynced;
+			const merge = baseline.adopt(slides);
 			revision++;
-			lastSynced = JSON.stringify(slides);
 			superseded = latest.current.slides;
 			// A deck that was loaded but not handled yet is not an edit of the room's slides.
 			if (collaborating && (latest.current.loadVersion ?? 0) === lastLoad.current) {
-				showRoomSlides(latest.current.setSlides, shared, slides);
+				showRoomSlides(latest.current.setSlides, merge);
 			} else {
 				latest.current.setSlides(slides);
 			}
@@ -71,7 +71,6 @@ export function useExternalDocumentSync(
 			publish.current = (nextSlides) => {
 				const slides = nextSlides ?? latest.current.slides;
 				const { loadVersion = 0 } = latest.current;
-				const serialized = JSON.stringify(slides);
 				const token = revision;
 				queueMicrotask(() => {
 					if (
@@ -80,14 +79,13 @@ export function useExternalDocumentSync(
 						token !== revision ||
 						slides === superseded ||
 						latest.current.isPaused?.() ||
-						loadVersion !== lastLoad.current ||
-						serialized === lastSynced
+						loadVersion !== lastLoad.current
 					) {
 						return;
 					}
-					reconcileSlidesInYDoc(slides, doc, factories);
-					lastSynced = serialized;
-					scheduleWriteBack();
+					if (baseline.publish(slides, () => reconcileSlidesInYDoc(slides, doc, factories))) {
+						scheduleWriteBack();
+					}
 				});
 			};
 			controller.current = observeExternalCollaborationReadiness(session, {
@@ -105,7 +103,7 @@ export function useExternalDocumentSync(
 				onReadOnlyChange: (readOnly) => latest.current.onReadOnlyChange?.(readOnly),
 				onReady: ({ seedEmptyRoom }) => {
 					if (seedEmptyRoom) {
-						lastSynced = '';
+						baseline.reset();
 					}
 					publish.current();
 				},

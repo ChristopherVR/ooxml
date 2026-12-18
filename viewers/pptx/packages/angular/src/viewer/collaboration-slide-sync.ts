@@ -3,7 +3,7 @@
  * the Angular `CollaborationService`, extracted so the service stays within the
  * repo's 300 LOC ceiling.
  *
- * Owns the first-write gate plus the echo-dedupe bookkeeping (`lastSynced`,
+ * Owns the first-write gate plus the echo-dedupe bookkeeping (`baseline`,
  * `applyingRemote`, `pendingBroadcast`) and the broadcast / remote-apply /
  * post-load-adoption logic. The service keeps provider + awareness ownership
  * and binds this engine to the live doc for the duration of a session.
@@ -20,7 +20,7 @@ import type {
 	YTransactionLike,
 } from 'ooxml-ui/pptx';
 import {
-	adoptRoomSlides,
+	createRoomBaseline,
 	createRoomJoinTracker,
 	createSyncGate,
 	LOCAL_SYNC_ORIGIN,
@@ -82,9 +82,7 @@ export class SlideSyncEngine {
 	}
 
 	#binding: SlideSyncBinding | null = null;
-	#lastSynced = '';
-	/** `#lastSynced` came from or went to the room, rather than only silencing an echo. */
-	#shared = false;
+	readonly #baseline = createRoomBaseline();
 	#applyingRemote = false;
 	#pending: readonly PptxSlide[] | null = null;
 	#current: readonly PptxSlide[] = [];
@@ -104,8 +102,7 @@ export class SlideSyncEngine {
 		this.gate.reset();
 		this.#binding = null;
 		this.#pending = null;
-		this.#lastSynced = '';
-		this.#shared = false;
+		this.#baseline.reset();
 		this.#applyingRemote = false;
 		this.#current = [];
 	}
@@ -118,13 +115,13 @@ export class SlideSyncEngine {
 	 */
 	seedBaseline(slides: readonly PptxSlide[]): void {
 		this.#current = slides;
-		this.#lastSynced = JSON.stringify(slides);
+		this.#baseline.take(slides, false);
 	}
 
 	/** A ready empty create room must publish even when startup seeded an echo baseline. */
 	publishCurrent(seedEmptyRoom: boolean): void {
 		if (seedEmptyRoom) {
-			this.#lastSynced = '';
+			this.#baseline.reset();
 		}
 		this.broadcast(this.#current);
 	}
@@ -141,10 +138,8 @@ export class SlideSyncEngine {
 	 */
 	adoptSlides(slides: PptxSlide[], collaborating = false): void {
 		const current = this.#binding?.getSlides?.() ?? this.#current;
-		const shown =
-			collaborating && this.#shared ? adoptRoomSlides(this.#lastSynced, current, slides) : slides;
-		this.seedBaseline(slides);
-		this.#shared = true;
+		const merge = this.#baseline.adopt(slides);
+		const shown = collaborating ? merge(current) : slides;
 		this.#current = shown;
 		this.#pending = shown === slides ? null : shown;
 		this.#applyingRemote = true;
@@ -182,13 +177,11 @@ export class SlideSyncEngine {
 			this.#pending = slides;
 			return;
 		}
-		const s = JSON.stringify(slides);
-		if (s === this.#lastSynced) {
+		const write = (): void =>
+			reconcileSlidesInYDoc([...slides], b.ydoc, b.factories, LOCAL_SYNC_ORIGIN);
+		if (!this.#baseline.publish(slides, write)) {
 			return;
 		}
-		this.#lastSynced = s;
-		this.#shared = true;
-		reconcileSlidesInYDoc([...slides], b.ydoc, b.factories, LOCAL_SYNC_ORIGIN);
 		this.#join.wrote();
 		b.scheduleWriteBack();
 	}
@@ -251,7 +244,7 @@ export class SlideSyncEngine {
 			return;
 		}
 		if (b.ydoc.getArray(YDOC_SLIDES_KEY).length === 0) {
-			this.#lastSynced = '';
+			this.#baseline.reset();
 		}
 		this.broadcast(pending);
 	}

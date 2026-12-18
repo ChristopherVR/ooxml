@@ -8,9 +8,9 @@ import type {
 } from 'ooxml-ui/pptx';
 import type { SyncGate } from 'ooxml-ui/pptx';
 import {
-	adoptRoomSlides,
 	configureCollaborationMedia,
 	createCollaborationLivePatcher,
+	createRoomBaseline,
 	createRoomJoinTracker,
 	createSyncGate,
 	createWriteBackScheduler,
@@ -43,7 +43,7 @@ export function useCollaborationDocumentSync(
 	let factories: YjsFactories | null = null;
 	let config: CollaborationConfig | null = null;
 	let applyingRemote = false;
-	let lastSynced = '';
+	const baseline = createRoomBaseline();
 	let external: ExternalCollaborationReadiness | null = null;
 	let unobserve: (() => void) | null = null;
 	const writeBack = createWriteBackScheduler({
@@ -83,21 +83,16 @@ export function useCollaborationDocumentSync(
 		) {
 			return;
 		}
-		const serialized = JSON.stringify(options.slides.value);
-		if (serialized === lastSynced) {
-			return;
+		const [slides, room, types] = [options.slides.value, doc, factories];
+		if (baseline.publish(slides, () => reconcileSlidesInYDoc(slides, room, types))) {
+			join.wrote();
+			writeBack.schedule(config);
 		}
-		lastSynced = serialized;
-		join.wrote();
-		reconcileSlidesInYDoc(options.slides.value, doc, factories);
-		writeBack.schedule(config);
 	}
 	function adopt(slides: PptxSlide[], collaborating = false): void {
 		// Edits not published yet stay; the slides watch then publishes them.
-		const shown = collaborating
-			? adoptRoomSlides(lastSynced, options.slides.value, slides)
-			: slides;
-		lastSynced = JSON.stringify(slides);
+		const merge = baseline.adopt(slides);
+		const shown = collaborating ? merge(options.slides.value) : slides;
 		applyingRemote = true;
 		try {
 			options.onRemoteSlides(shown);
@@ -143,7 +138,7 @@ export function useCollaborationDocumentSync(
 				onRoomReplacedDeck: options.onRoomReplacedDeck,
 				onReady: ({ seedEmptyRoom }) => {
 					if (seedEmptyRoom) {
-						lastSynced = '';
+						baseline.reset();
 					}
 					flush();
 				},
@@ -208,7 +203,7 @@ export function useCollaborationDocumentSync(
 		factories = null;
 		config = null;
 		applyingRemote = false;
-		lastSynced = '';
+		baseline.reset();
 		readOnly.value = false;
 	}
 	return {

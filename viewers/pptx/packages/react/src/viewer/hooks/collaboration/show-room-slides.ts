@@ -1,11 +1,10 @@
-import { adoptRoomSlides } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import type { Dispatch, SetStateAction } from 'react';
 import { flushSync } from 'react-dom';
 
 /**
  * Show the room's slides after a collaborator's change, with the edits this editor has not
- * published yet. `lastShared` is the echo baseline from before the change.
+ * published yet (`merge`, from `RoomBaseline.adopt`).
  *
  * The updater sees edits that are queued but not rendered. The render is synchronous, so a click
  * right after the change runs a handler that knows the new slides: one from the render before would
@@ -13,8 +12,7 @@ import { flushSync } from 'react-dom';
  */
 export function showRoomSlides(
 	setSlides: Dispatch<SetStateAction<PptxSlide[]>>,
-	lastShared: string,
-	room: PptxSlide[],
+	merge: (shown: readonly PptxSlide[]) => PptxSlide[],
 ): void {
-	flushSync(() => setSlides((current) => adoptRoomSlides(lastShared, current, room)));
+	flushSync(() => setSlides(merge));
 }

@@ -248,3 +248,50 @@ describe('undo of deletions and edits in either order', () => {
 		expect(a.read()[0].layoutPath).toBeUndefined();
 	});
 });
+
+describe('a move and a deletion that are one undo step', () => {
+	it('undo restores the slide the same step moved and then deleted', () => {
+		const [ann] = room();
+		ann!.edit(toEnd('s1'));
+		// Within half a second, so it joins the move's undo step.
+		reconcileSlidesInYDoc(
+			ann!.read().filter((item) => item.id !== 's1'),
+			ann!.doc,
+			factories,
+		);
+		expect(ids(ann!)).toStrictEqual(['s2', 's3']);
+		ann!.history.undo();
+		expect(ids(ann!)).toStrictEqual(['s1', 's2', 's3']);
+		ann!.history.redo();
+		expect(ids(ann!)).toStrictEqual(['s2', 's3']);
+	});
+
+	it('does not restore a slide someone else deleted between the two', () => {
+		const [ann, bob] = room();
+		ann!.edit(toEnd('s1'));
+		sync(ann!, bob!);
+		bob!.edit((slides) => slides.filter((item) => item.id !== 's1'));
+		sync(ann!, bob!);
+		const slides = ann!.read();
+		slides[0]!.notes = 'joined';
+		reconcileSlidesInYDoc(slides, ann!.doc, factories);
+		ann!.history.undo();
+		expect(ids(ann!)).toStrictEqual(['s2', 's3']);
+	});
+});
+
+it('shows a shape once after two people undo the same deletion', () => {
+	const [ann, bob] = room();
+	for (const person of [ann!, bob!]) {
+		person.edit((slides) => {
+			slides[0]!.elements.splice(0, 1);
+		});
+	}
+	sync(ann!, bob!);
+	ann!.history.undo();
+	bob!.history.undo();
+	sync(ann!, bob!);
+	for (const person of [ann!, bob!]) {
+		expect(person.read()[0]!.elements.map((item) => item.id)).toStrictEqual(['s1a', 's1b', 's1c']);
+	}
+});

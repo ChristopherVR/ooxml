@@ -94,6 +94,13 @@ export function createMoveRepair(
 				moved.set(slideId, readSlideFromYMap(maps.get('')!, assets));
 			}
 		}
+		// A slide this step moved and then deleted has no state of its own to keep: undo restores it
+		// as it is. One that a collaborator deleted was gone before this transaction, and stays gone.
+		for (const id of moved.keys()) {
+			if (known.has(id) && !now.has(id)) {
+				moved.delete(id);
+			}
+		}
 		known = now;
 		if (moved.size > 0) {
 			stackItem.meta.set(key, moved);

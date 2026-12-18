@@ -1,5 +1,5 @@
 import type { CollaborationConfig, YDocLike, YjsFactories } from 'ooxml-ui/pptx';
-import { adoptRoomSlides, reconcileSlidesInYDoc, readSlidesFromYDoc } from 'ooxml-ui/pptx';
+import { createRoomBaseline, reconcileSlidesInYDoc, readSlidesFromYDoc } from 'ooxml-ui/pptx';
 /**
  * collaboration-slides-sync.ts: local<->remote slide synchronization for the
  * vanilla viewer's collaboration session.
@@ -7,7 +7,7 @@ import { adoptRoomSlides, reconcileSlidesInYDoc, readSlidesFromYDoc } from 'ooxm
  * Local edits publish granularly via the shared `reconcileSlidesInYDoc`
  * (diff by id, one transaction); remote updates read back via
  * `readSlidesFromYDoc` and replace the store's working slides. Echo-dedupe
- * (`lastSynced`) and the `applyingRemote` re-entrancy guard are owned here so
+ * (the room baseline) and the `applyingRemote` re-entrancy guard are owned here so
  * the collaboration controller only has to call `flushLocalSlides` /
  * `applyRemoteSlides` at the right moments.
  */
@@ -55,7 +55,7 @@ export function createSlidesSync(
 	scheduleWriteBack: (config: CollaborationConfig) => void,
 	onKeptEdits: () => void,
 ): SlidesSync {
-	let lastSynced = '';
+	const baseline = createRoomBaseline();
 	let applyingRemote = false;
 
 	function flushLocalSlides(
@@ -68,12 +68,9 @@ export function createSlidesSync(
 			return false;
 		}
 		const slides = store.get().slides;
-		const serialized = JSON.stringify(slides);
-		if (serialized === lastSynced) {
+		if (!baseline.publish(slides, () => reconcileSlidesInYDoc(slides, ydoc, factories))) {
 			return false;
 		}
-		lastSynced = serialized;
-		reconcileSlidesInYDoc(slides, ydoc, factories);
 		if (config) {
 			scheduleWriteBack(config);
 		}
@@ -101,8 +98,8 @@ export function createSlidesSync(
 		config: CollaborationConfig,
 		collaborating = false,
 	): void {
-		const shown = collaborating ? adoptRoomSlides(lastSynced, store.get().slides, remote) : remote;
-		lastSynced = JSON.stringify(remote);
+		const merge = baseline.adopt(remote);
+		const shown = collaborating ? merge(store.get().slides) : remote;
 		applyingRemote = true;
 		try {
 			store.set({
@@ -119,7 +116,7 @@ export function createSlidesSync(
 	}
 
 	function reset(): void {
-		lastSynced = '';
+		baseline.reset();
 		applyingRemote = false;
 	}
 

@@ -9,9 +9,9 @@ import type {
 	YjsFactories,
 } from 'ooxml-ui/pptx';
 import {
-	adoptRoomSlides,
 	configureCollaborationMedia,
 	createCollaborationLivePatcher,
+	createRoomBaseline,
 	createRoomJoinTracker,
 	createSyncGate,
 	createWriteBackScheduler,
@@ -55,7 +55,7 @@ export class CollaborationDocument {
 	#factories: YjsFactories | null = null;
 	#config: CollaborationConfig | null = null;
 	#applyingRemote = false;
-	#lastSynced = '';
+	readonly #baseline = createRoomBaseline();
 	#external: ExternalCollaborationReadiness | null = null;
 	#unobserve: (() => void) | null = null;
 	readonly #writeBack = createWriteBackScheduler({
@@ -102,7 +102,7 @@ export class CollaborationDocument {
 				},
 				onReady: ({ seedEmptyRoom }) => {
 					if (seedEmptyRoom) {
-						this.#lastSynced = '';
+						this.#baseline.reset();
 					}
 					this.flush();
 				},
@@ -125,22 +125,17 @@ export class CollaborationDocument {
 		return {
 			isApplyingRemote: () => this.#applyingRemote,
 			getSlides: () => this.#deps.getSlides(),
-			getLastSynced: () => this.#lastSynced,
+			baseline: this.#baseline,
 			setApplyingRemote: (value: boolean) => {
 				this.#applyingRemote = value;
-			},
-			setLastSynced: (value: string) => {
-				this.#lastSynced = value;
 			},
 			applyRemoteSlides: (slides: PptxSlide[]) => this.#applyRoomSlides(slides),
 			scheduleWriteBack: (config: CollaborationConfig) => this.#writeBack.schedule(config),
 		};
 	}
 	#adopt(slides: PptxSlide[], collaborating = false): void {
-		const shown = collaborating
-			? adoptRoomSlides(this.#lastSynced, this.#deps.getSlides(), slides)
-			: slides;
-		this.#lastSynced = JSON.stringify(slides);
+		const merge = this.#baseline.adopt(slides);
+		const shown = collaborating ? merge(this.#deps.getSlides()) : slides;
 		this.#applyingRemote = true;
 		try {
 			this.#applyRoomSlides(shown);
@@ -178,12 +173,11 @@ export class CollaborationDocument {
 			factories: this.#factories,
 			applyingRemote: this.#applyingRemote,
 			role: this.#config?.role,
-			lastSynced: this.#lastSynced,
+			baseline: this.#baseline,
 		});
-		if (published === null) {
+		if (!published) {
 			return;
 		}
-		this.#lastSynced = published;
 		this.#join.wrote();
 		if (this.#config) {
 			this.#writeBack.schedule(this.#config);
@@ -202,7 +196,7 @@ export class CollaborationDocument {
 		this.#factories = null;
 		this.#config = null;
 		this.#applyingRemote = false;
-		this.#lastSynced = '';
+		this.#baseline.reset();
 		this.#join = createRoomJoinTracker();
 		this.readOnly = false;
 	}

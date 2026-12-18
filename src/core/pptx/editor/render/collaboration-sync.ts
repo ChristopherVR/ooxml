@@ -38,6 +38,7 @@ import {
 	writeAssetFields,
 } from './collaboration-assets';
 import { type CollaborationMedia, collaborationMedia } from './collaboration-media';
+import { rememberLiveText } from './collaboration-live-text';
 import { collectSharedMedia, sharedValue, stringifyShared } from './collaboration-media-token';
 import {
 	inboundString,
@@ -543,10 +544,19 @@ export function readSlideFromYMap(
 	const elemArr = ymap.get('elements') as YArrayLike | undefined;
 	const elements: PptxElement[] = [];
 	if (elemArr) {
+		const seen = new Set<string>();
 		for (let i = 0; i < elemArr.length; i++) {
 			const issues: MediaValueIssue[] = [];
 			const element = readElementFromYMap(elemArr.get(i) as YMapLike, assets, media, issues);
 			const id = (element as { id?: unknown }).id;
+			// Two people undoing one deletion leave the shape twice. The first copy counts, which is
+			// also the one the next write keeps (`reconcileYArrayById`).
+			if (typeof id === 'string') {
+				if (seen.has(id)) {
+					continue;
+				}
+				seen.add(id);
+			}
 			for (const { field, reason } of issues) {
 				rejected.push(
 					typeof id === 'string' ? { elementId: id, field, reason } : { field, reason },
@@ -617,6 +627,7 @@ export function readSlidesFromYDoc(ydoc: YDocLike): PptxSlide[] {
 		}
 		slides.push(readSlideFromYMap(map, assets, media));
 	}
+	rememberLiveText(ydoc, slides);
 	return slides;
 }
 
