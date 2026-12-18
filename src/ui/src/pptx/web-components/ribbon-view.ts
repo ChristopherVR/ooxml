@@ -45,6 +45,7 @@ export function definePptxRibbonView(registry: CustomElementRegistry): void {
 				const host = this.parentElement;
 				if (host && this.model.zoom) openViewZoom(host, this.model, this.model.zoom);
 			},
+			() => this.view.sync(this.model),
 		);
 		get state() {
 			return this.model;

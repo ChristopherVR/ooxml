@@ -1,0 +1,108 @@
+/* oxlint-disable vitest/prefer-importing-vitest-globals -- Playwright spec, `test`/`expect` come from @playwright/test */
+/**
+ * View > Color/Grayscale: Color, Grayscale and Black and White for the editing view. A viewer
+ * preference like View Gridlines: the print filter on the slide and the thumbnails, no undo step,
+ * nothing in the deck. Some bindings (Svelte, vanilla) present inside the editing viewport, so the
+ * slide show and every ancestor of it must stay unfiltered. Run on all five bindings.
+ */
+import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+
+import { loadDeck, ribbon, selectElement, slideElements, slideStage } from './support/deck';
+import { selectRibbonTab } from './support/render-ready';
+import { SHOW_STAGE, startPresenting } from './support/show';
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const control = (page: Page, id: string): Locator =>
+	ribbon(page).locator(`[data-ribbon-control="${id}"] button`).first();
+
+const filterOf = (target: Locator): Promise<string> =>
+	target.evaluate((node) => getComputedStyle(node).filter);
+
+async function openView(page: Page): Promise<void> {
+	await loadDeck(page);
+	await selectRibbonTab(page, 'View');
+}
+
+test('View > Color/Grayscale offers the three modes, Color pressed by default', async ({
+	page,
+}) => {
+	await openView(page);
+	await expect(control(page, 'view.colorGrayscale.color')).toHaveAttribute('aria-pressed', 'true');
+	await expect(control(page, 'view.colorGrayscale.grayscale')).toHaveAttribute(
+		'aria-pressed',
+		'false',
+	);
+	await expect(control(page, 'view.colorGrayscale.blackAndWhite')).toHaveAttribute(
+		'aria-pressed',
+		'false',
+	);
+});
+
+test('Grayscale and Black and White filter the slide and thumbnails, with no undo step', async ({
+	page,
+}) => {
+	await openView(page);
+	const undo = page.getByRole('button', { name: 'Undo', exact: true }).first();
+	const undoWasDisabled = await undo.isDisabled();
+	const thumbnails = page.locator('[data-pptx-chrome="slide-list"]').first();
+	expect(await filterOf(slideStage(page))).toBe('none');
+
+	await control(page, 'view.colorGrayscale.grayscale').click();
+	await expect.poll(() => filterOf(slideStage(page))).toContain('grayscale(1)');
+	expect(await filterOf(thumbnails)).toContain('grayscale(1)');
+	await expect(control(page, 'view.colorGrayscale.grayscale')).toHaveAttribute(
+		'aria-pressed',
+		'true',
+	);
+	await expect(control(page, 'view.colorGrayscale.color')).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.locator('[data-pptx-color-view="grayscale"]')).toHaveCount(1);
+
+	await control(page, 'view.colorGrayscale.blackAndWhite').click();
+	await expect.poll(() => filterOf(slideStage(page))).toContain('contrast(2)');
+	expect(await filterOf(slideStage(page))).toContain('grayscale(1)');
+
+	await control(page, 'view.colorGrayscale.color').click();
+	await expect.poll(() => filterOf(slideStage(page))).toBe('none');
+	await expect(page.locator('[data-pptx-color-view]')).toHaveCount(0);
+	expect(await undo.isDisabled()).toBe(undoWasDisabled);
+});
+
+test('the filter leaves selection handles on their element', async ({ page }) => {
+	await openView(page);
+	await selectElement(page, slideElements(page).first());
+	const handle = page.locator('[data-pptx-handle-kind]').first();
+	await expect(handle).toBeVisible();
+	const offset = async () => {
+		const [element, grip] = await Promise.all([
+			slideElements(page).first().boundingBox(),
+			handle.boundingBox(),
+		]);
+		return { x: (grip?.x ?? 0) - (element?.x ?? 0), y: (grip?.y ?? 0) - (element?.y ?? 0) };
+	};
+	const before = await offset();
+	await control(page, 'view.colorGrayscale.grayscale').click();
+	await expect.poll(() => filterOf(slideStage(page))).toContain('grayscale(1)');
+	const after = await offset();
+	expect(Math.abs(after.x - before.x)).toBeLessThan(2);
+	expect(Math.abs(after.y - before.y)).toBeLessThan(2);
+});
+
+test('Grayscale never reaches the slide show (or any ancestor of it)', async ({ page }) => {
+	await openView(page);
+	await control(page, 'view.colorGrayscale.blackAndWhite').click();
+	await expect.poll(() => filterOf(slideStage(page))).toContain('contrast(2)');
+	await startPresenting(page);
+	const filters = await page
+		.locator(SHOW_STAGE)
+		.first()
+		.evaluate((stage) => {
+			const found: string[] = [];
+			for (let node: Element | null = stage; node; node = node.parentElement) {
+				found.push(getComputedStyle(node).filter);
+			}
+			return found;
+		});
+	expect(filters.filter((value) => value !== 'none')).toEqual([]);
+});

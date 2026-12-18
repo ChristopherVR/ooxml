@@ -37,7 +37,7 @@ describe('shared View ribbon', () => {
 				expect(count).toBeLessThanOrEqual(1);
 			}
 		}
-		expect(host.querySelectorAll('[data-ribbon-group]')).toHaveLength(5);
+		expect(host.querySelectorAll('[data-ribbon-group]')).toHaveLength(6);
 		expect(host.querySelectorAll('pptx-ui-ribbon-toggle')).toHaveLength(4);
 	});
 

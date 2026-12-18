@@ -9,5 +9,8 @@ export const RIBBON_VIEW_ICON_PATHS: Readonly<Record<string, string>> = {
 	ruler: 'M2 13 13 2l5 5L7 18ZM6 9l2 2M9 6l2 2M12 3l2 2',
 	zoomIn: 'M3 9a6 6 0 1 0 12 0 6 6 0 1 0-12 0M13.5 13.5 18 18M7 9h4M9 7v4',
 	maximize: 'M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5',
+	colorMode: 'M2 10a5 5 0 1 0 10 0 5 5 0 1 0-10 0M8 10a5 5 0 1 0 10 0 5 5 0 1 0-10 0',
+	grayMode: 'M3 4h14v12H3ZM3 8h14M3 12h14M7 4v12',
+	bwMode: 'M3 4h14v12H3ZM3 16 17 4M3 10 10 4M10 16l7-6',
 	code: 'M7 6l-4 4 4 4M13 6l4 4-4 4',
 };

@@ -2009,6 +2009,7 @@ export * from './ribbon-insert-layout';
 export * from './ribbon-home-state';
 export * from './ribbon-drawing-arrange';
 export * from './ribbon-view-state';
+export * from './view-color-mode';
 export * from './ribbon-transitions-state';
 export * from './status-bar-state';
 export * from './notes-toolbar-state';

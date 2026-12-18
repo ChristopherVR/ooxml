@@ -1,5 +1,6 @@
 import { requestVbaCommand } from '../../vba/commands';
-import { viewLabel } from '../render';
+import { findViewColorRoot, getViewColorMode, setViewColorMode, viewLabel } from '../render';
+import type { ViewColorMode } from '../render';
 import type {
 	RibbonControlId,
 	RibbonViewCommand,
@@ -18,6 +19,7 @@ interface CommandSpec {
 	option?: RibbonViewOption;
 	compact?: boolean;
 	placeholder?: boolean;
+	colorMode?: ViewColorMode;
 }
 
 const spec = (value: CommandSpec): CommandSpec => value;
@@ -131,6 +133,29 @@ const ZOOM = [
 		title: ['pptx.view.zoomToFitTooltip', 'Zoom to fit slide in window'],
 	}),
 ];
+const COLOR_MODES = [
+	spec({
+		id: 'view.colorGrayscale.color',
+		icon: 'colorMode',
+		colorMode: 'color',
+		label: ['pptx.view.colorMode.color', 'Color'],
+		title: ['pptx.view.colorMode.colorTooltip', 'Show the slides in color'],
+	}),
+	spec({
+		id: 'view.colorGrayscale.grayscale',
+		icon: 'grayMode',
+		colorMode: 'grayscale',
+		label: ['pptx.view.colorMode.grayscale', 'Grayscale'],
+		title: ['pptx.view.colorMode.grayscaleTooltip', 'Show the slides in grayscale'],
+	}),
+	spec({
+		id: 'view.colorGrayscale.blackAndWhite',
+		icon: 'bwMode',
+		colorMode: 'blackAndWhite',
+		label: ['pptx.view.colorMode.blackAndWhite', 'Black and White'],
+		title: ['pptx.view.colorMode.blackAndWhiteTooltip', 'Show the slides in black and white'],
+	}),
+];
 const MACROS = spec({
 	id: 'view.window.macros',
 	icon: 'code',
@@ -142,6 +167,7 @@ export function createRibbonViewView(
 	doc: Document,
 	request: (intent: RibbonViewIntent) => void,
 	openZoom: () => void,
+	onColorMode: () => void = () => undefined,
 ) {
 	const groups = new Map<string, HTMLElement>();
 	const group = (id: string, ...children: HTMLElement[]) => {
@@ -174,6 +200,13 @@ export function createRibbonViewView(
 			el.addEventListener('command-request', (event) => {
 				event.stopPropagation();
 				requestVbaCommand(el, 'macros');
+			});
+		} else if (item.colorMode) {
+			el.addEventListener('command-request', (event) => {
+				event.stopPropagation();
+				const root = findViewColorRoot(el);
+				if (root && item.colorMode) setViewColorMode(root, item.colorMode);
+				onColorMode();
 			});
 		} else if (item.command !== undefined || item.option !== undefined) {
 			el.addEventListener('command-request', (event) => {
@@ -232,6 +265,7 @@ export function createRibbonViewView(
 			stack(toggles[3].el, showCommands[2], showCommands[0]),
 			stack(showCommands[1], guides),
 		),
+		group('view.colorGrayscale', ...COLOR_MODES.map((item) => command(item))),
 		group('view.zoom', ...ZOOM.map((item) => command(item))),
 		group('view.window', templates, command(MACROS)),
 	];
@@ -239,10 +273,12 @@ export function createRibbonViewView(
 		'view.presentationViews': ['pptx.view.presentationViews', 'Presentation Views'],
 		'view.masterViews': ['pptx.view.masterViews', 'Master Views'],
 		'view.show': ['pptx.view.show', 'Show'],
+		'view.colorGrayscale': ['pptx.view.colorGrayscale', 'Color/Grayscale'],
 		'view.zoom': ['pptx.slideSorter.zoom', 'Zoom'],
 		'view.window': ['pptx.view.window', 'Window'],
 	};
 	const sync = (state: RibbonViewState) => {
+		const colorMode = getViewColorMode(findViewColorRoot(horizontal));
 		const text = (label: Label) => viewLabel(state, label[0], label[1]);
 		for (const [id, el] of groups) {
 			el.setAttribute('label', text(captions[id]));
@@ -262,6 +298,10 @@ export function createRibbonViewView(
 					: text(item.label),
 			);
 			el.setAttribute('title', text(item.title ?? item.label));
+			if (item.colorMode) {
+				el.setAttribute('pressed', String(item.colorMode === colorMode));
+				el.toggleAttribute('active', item.colorMode === colorMode);
+			}
 			if (key in active) {
 				el.setAttribute('pressed', String(Boolean(active[key])));
 				el.toggleAttribute('active', Boolean(active[key]));

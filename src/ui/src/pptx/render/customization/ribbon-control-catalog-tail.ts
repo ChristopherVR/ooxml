@@ -138,6 +138,10 @@ export const RIBBON_CATALOG_TAIL_TABS = {
 				notes: 'Notes',
 			},
 		},
+		colorGrayscale: {
+			label: 'Color/Grayscale',
+			controls: { color: 'Color', grayscale: 'Grayscale', blackAndWhite: 'Black and White' },
+		},
 		zoom: { label: 'Zoom', controls: { zoom: 'Zoom', fitToWindow: 'Fit to Window' } },
 		window: {
 			label: 'Window',

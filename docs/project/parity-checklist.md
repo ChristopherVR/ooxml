@@ -3938,8 +3938,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       on seven cases) and when two ends share a rotation. Freeform open paths and arcs do not
       overshoot in PowerPoint (measured linear). Elbow and curved connectors that turn or flip
       differently stay linear (not measured).
-- [ ] **P2** Notes Master and Handout Master are placeholders; no Notes Page view; no Grayscale or
-      Black and White view.
+- [ ] **P2** Notes Master and Handout Master are placeholders; no Notes Page view. View >
+      Color/Grayscale (Color, Grayscale, Black and White) is a viewer preference that applies the
+      print filter to the slide and thumbnails of the editing view; PowerPoint's per-object
+      Grayscale and Black and White settings (`bwMode`) are not applied to the view (not on the
+      model), and the pane thumbnails following the mode is not documented by Microsoft.
 - [ ] **P2** Designer, Rehearse with Coach, Keep Slides Updated and Media
       Controls are disabled in the ribbon. The file API reads and writes PowerPoint's Show Media
       Controls setting and preserves sibling show extensions; live transport is still open.

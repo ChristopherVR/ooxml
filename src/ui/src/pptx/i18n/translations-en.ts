@@ -3086,6 +3086,13 @@ export const translationsEn: Record<string, string> = {
 	'pptx.view.toggleSpellCheck': 'Toggle spell check',
 	'pptx.view.vGuide': 'V Guide',
 	'pptx.view.zoomPercent': 'Zoom percentage',
+	'pptx.view.colorGrayscale': 'Color/Grayscale',
+	'pptx.view.colorMode.color': 'Color',
+	'pptx.view.colorMode.grayscale': 'Grayscale',
+	'pptx.view.colorMode.blackAndWhite': 'Black and White',
+	'pptx.view.colorMode.colorTooltip': 'Show the slides in color',
+	'pptx.view.colorMode.grayscaleTooltip': 'Show the slides in grayscale',
+	'pptx.view.colorMode.blackAndWhiteTooltip': 'Show the slides in black and white',
 	'pptx.view.zoomToFit': 'Zoom to Fit',
 	'pptx.view.zoomToFitTooltip': 'Zoom to fit slide in window',
 
