@@ -1,7 +1,7 @@
 import type { PptxElement, TextSegment } from 'ooxml-core/pptx';
 
 import { findElementYMap } from './collaboration-live-patch-target';
-import { noteLiveText } from 'ooxml-core/pptx/editor/render/collaboration-live-text';
+import { noteLiveText } from 'ooxml-core/pptx/editor/render/collaboration-reconcile';
 import { LOCAL_SYNC_ORIGIN } from './collaboration-reconcile';
 import type { YDocLike, YjsFactories } from './collaboration-sync';
 import { YDOC_SLIDES_KEY } from './collaboration-sync';

@@ -1,9 +1,10 @@
 /**
- * A random session of three people editing one deck, with changes that arrive late and out of order
- * and edits made while nothing can be published. Reports what went missing, came back or is there
- * twice. With `serial`, changes arrive in order and everyone has the room's latest state when they
- * publish, so nothing may be
- * lost at all; without it, what one Yjs value holds (a table, a moved shape) goes to its last writer.
+ * A random session of three people editing one deck, with changes that arrive late and edits made
+ * while nothing can be published. Reports what went missing, came back or is there twice. With
+ * `serial`, everyone has the room's latest state when they publish, so nothing may be lost at all.
+ * Without it, what one Yjs value holds (a table, a moved shape) goes to its last writer: `ordered`
+ * delivers late but in order, as a server does, and neither flag delivers in any order, where Yjs
+ * shows a deletion before the write that replaces what it deleted.
  */
 import { isDeepStrictEqual } from 'node:util';
 
@@ -40,6 +41,7 @@ export const current: Engine = {
 
 export interface Mix {
 	serial?: boolean;
+	ordered?: boolean;
 	moves?: boolean;
 	group?: boolean;
 	undo?: boolean;
@@ -139,6 +141,7 @@ class Person {
 		seed: Uint8Array,
 		private readonly engine: Engine,
 		private readonly serial: boolean,
+		private readonly ordered: boolean,
 	) {
 		this.doc.clientID = 100 + index;
 		Y.applyUpdate(this.doc, seed, 'remote');
@@ -158,7 +161,7 @@ class Person {
 	receive(random: () => number, count: number): void {
 		for (let i = 0; i < count && this.inbox.length > 0; i++) {
 			const [update] = this.inbox.splice(
-				this.serial ? 0 : Math.floor(random() * this.inbox.length),
+				this.ordered ? 0 : Math.floor(random() * this.inbox.length),
 				1,
 			);
 			Y.applyUpdate(this.doc, update!, 'remote');
@@ -185,7 +188,9 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 	first.clientID = 1;
 	reconcileSlidesInYDoc(models(['s1', 's2', 's3'].map(page)), first, factories);
 	const update = Y.encodeStateAsUpdate(first);
-	const people = [0, 1, 2].map((index) => new Person(index, update, engine, mix.serial === true));
+	const people = [0, 1, 2].map(
+		(index) => new Person(index, update, engine, !!mix.serial, !!(mix.serial || mix.ordered)),
+	);
 	for (const person of people) {
 		person.doc.on('update', (change: Uint8Array, origin: unknown) => {
 			if (origin !== 'remote') {
@@ -299,7 +304,12 @@ export function runSession(seed: number, mix: Mix, engine: Engine = current): Ou
 		} else if (mix.group) {
 			const group = slide.elements.find((item) => item.children);
 			if (group) {
-				const inner = group.children!.map((item) => ({ ...item, x: item.x + group.x }));
+				// Two people grouping at once can leave a shape here and beside the group. Taking the group
+				// apart would put the same id in the list twice, of which the room keeps one.
+				const beside = new Set(slide.elements.map((item) => item.id));
+				const inner = group
+					.children!.filter((item) => !beside.has(item.id))
+					.map((item) => ({ ...item, x: item.x + group.x }));
 				slide.elements.splice(slide.elements.indexOf(group), 1, ...inner);
 			} else if (slide.elements.length > 1) {
 				const at = below(slide.elements.length - 1);

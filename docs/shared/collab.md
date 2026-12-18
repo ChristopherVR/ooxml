@@ -196,7 +196,7 @@ Word's editor reaches its collaboration code (the `prosemirror-collab` client, t
 
 ## Unpublished PowerPoint edits and a changing room
 
-A PowerPoint editor publishes by comparing its whole deck with the room, so a deck that is missing a collaborator's change would take that change back. Three rules in the shared layer prevent it:
+A PowerPoint editor publishes by comparing its whole deck with the room, so a deck that is missing a collaborator's change would take that change back. These rules in the shared layer prevent it:
 
 - **A change from the room is merged into the edits not published yet** (edits made while disconnected, or in the moment before they are written). Each binding holds a `createRoomBaseline()` (`collaboration-baseline.ts`), the slides it last shared with the room; `adopt(room)` gives the room's slides plus only what this person changed since (`rebaseSlides`, `collaboration-rebase.ts`). Slides and elements are matched by id, fields merge one by one, text merges by character, table and chart values by position, and something a collaborator deleted stays deleted. A write that fails leaves the baseline alone, so the edit is tried again; a merge that fails takes the room's slides, never the other way round. A Design gallery preview is never published, and ending or applying it keeps what collaborators changed meanwhile.
 - **Grouping is merged by id.** A grouping or ungrouping that is not published yet keeps what collaborators typed or formatted in its shapes. When a collaborator deleted, moved, resized or grouped one of them first, the room's structure stays: the local grouping is dropped, and its other edits are kept (`collaboration-rebase-groups.ts`).

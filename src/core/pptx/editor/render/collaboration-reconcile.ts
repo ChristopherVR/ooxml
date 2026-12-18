@@ -52,6 +52,7 @@ import { at } from '../../../geometry/indexed';
 import { longestIncreasing } from '../../../geometry/longest-increasing';
 
 export { createRoomBaseline, type RoomBaseline } from './collaboration-baseline';
+export { noteLiveText } from './collaboration-live-text';
 export { rebaseSlides } from './collaboration-rebase';
 
 /** Transaction origin used for local reconcile writes. */

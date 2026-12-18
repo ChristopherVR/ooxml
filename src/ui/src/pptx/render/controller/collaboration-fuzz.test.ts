@@ -28,4 +28,13 @@ describe('three people edit one deck', () => {
 	])('everyone ends up with one deck, with nothing twice: %s', (_name, mix) => {
 		expect(failures(mix, 'bad')).toStrictEqual([]);
 	});
+
+	// Grouping what someone else just moved can still leave a shape twice or bring one back
+	// (docs/shared/collab.md), but everyone must see the same.
+	it('everyone sees the deck the room holds when changes arrive late', () => {
+		const mix = { ordered: true, moves: true, group: true };
+		expect(
+			failures(mix, 'bad').filter((what) => /screen|diverged|endless|doubled/u.test(what)),
+		).toStrictEqual([]);
+	});
 });

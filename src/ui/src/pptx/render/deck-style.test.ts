@@ -344,6 +344,22 @@ describe('a collaborator editing while a Design gallery preview shows', () => {
 		expect(live().slides[0]).toMatchObject({ notes: 'theirs again' });
 	});
 
+	it('gives back the very slides it held when the binding wraps what it stores', () => {
+		const original = state();
+		let live = original;
+		const controller = createGalleryPreviewController({
+			read: () => live,
+			// As a deep Vue ref does, except for what it already handed out.
+			show: (next) => {
+				live = next.slides === original.slides ? next : { ...next, slides: [...next.slides] };
+			},
+		});
+		controller.preview({ ...original, slides: withNotes(original.slides, 'preview') });
+		expect(controller.held()?.slides).toBe(original.slides);
+		controller.end();
+		expect(live.slides).toBe(original.slides);
+	});
+
 	it('keeps a change that arrives before and during the commit', async () => {
 		const { host, peerWrites, live } = deckHost();
 		host.preview({ kind: 'themeColorScheme', colorScheme: NEW } as never);

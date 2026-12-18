@@ -288,6 +288,8 @@ export function createGalleryPreviewController(
 			shown = state.slides;
 			own.add(shown);
 			adapter.show(state);
+			// Vue hands back a proxy of what it was given.
+			own.add(adapter.read().slides);
 		},
 		end() {
 			const restore = current();

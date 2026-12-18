@@ -3873,6 +3873,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       slide or element someone moves, groups or ungroups (Yjs has no move, so it is written again),
       edits in the shapes of one group, in one table or in one chart, and comments added to one
       slide (the last writer's stay). Two people grouping the same shapes at once leave both groups,
+      each with the shapes (ungrouping one then shows a second copy that the room does not keep),
       and undoing a grouping takes back what others changed in its shapes since. A grouping that is
       not published yet is dropped when a collaborator deleted, moved, resized or grouped one of its
       shapes. Each needs an addition to the room format that released clients can ignore.
