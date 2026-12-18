@@ -1,7 +1,9 @@
 // The mount options both Angular components build: the props, the `events` map, and an emitter
 // per event and for `ready`. `EventEmitter` and `OutputEmitterRef` share `emit`, so the decorator
 // component and the signals component pass their outputs here alike.
+import { resolveDefaults, type OfficeDefaults } from 'ooxml-ui/bindings/defaults';
 import {
+	VISIO_DEFAULT_RULES,
 	withEventEmitter,
 	type FrameworkViewerOptions,
 	type ViewerEvents,
@@ -20,12 +22,14 @@ export function angularViewerOptions(
 	props: ViewerProps,
 	outputs: ViewerOutputs,
 	ready: Emitter<ViewerHandle>,
+	defaults: OfficeDefaults,
 ): FrameworkViewerOptions {
 	// The outputs are the lifecycle slots here (`dirtyChange`...), so none is passed twice.
-	return {
+	const options = {
 		...withEventEmitter(props, (name, value) => {
 			(outputs[name] as Emitter<unknown>).emit(value);
 		}),
 		onReady: (handle: ViewerHandle) => ready.emit(handle),
 	};
+	return resolveDefaults(options, defaults, VISIO_DEFAULT_RULES);
 }

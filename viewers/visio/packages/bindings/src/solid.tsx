@@ -7,6 +7,11 @@ import {
 	type JSX,
 } from 'solid-js';
 import { isServer } from 'solid-js/web';
+import type { EditorAssistantOptions } from 'ooxml-ui/bindings/assistant';
+import { createEditorAssistant } from 'ooxml-ui/bindings/assistant/solid';
+import { createEditorCollaboration } from 'ooxml-ui/bindings/collaboration/solid';
+import { withOfficeDefaults } from 'ooxml-ui/bindings/defaults/solid';
+import type { VisioCollaborationOptions } from 'ooxml-ui/visio';
 import {
 	createBindingState,
 	createSolidBinding,
@@ -17,6 +22,7 @@ import {
 	VIEWER_CONTRACT,
 	VIEWER_HANDLE_OPTIONS,
 	viewerOptions,
+	VISIO_DEFAULT_RULES,
 	type FrameworkViewerOptions,
 	type MountedViewer,
 	type ViewerHandle,
@@ -55,8 +61,7 @@ const BaseViewer = createSolidBinding<
 	}),
 });
 
-/** Native Solid host and ownership; all document work remains in the shared binding. */
-export function VisioViewer(props: VisioViewerProps) {
+function Viewer(props: VisioViewerProps) {
 	// On the server the kit renders the empty host with its attributes, which the browser claims
 	// while hydrating; there is no handle to hand over.
 	if (isServer) return BaseViewer(props as BaseProps);
@@ -88,6 +93,11 @@ export function VisioViewer(props: VisioViewerProps) {
 	return host;
 }
 /**
+ * Native Solid host and ownership; all document work remains in the shared binding. Below an
+ * `OfficeDefaultsProvider`, `theme`, `themeColors` and `locale` default to the provider's.
+ */
+export const VisioViewer = withOfficeDefaults(Viewer, VISIO_DEFAULT_RULES);
+/**
  * Reactive viewer state as a Solid accessor for a handle accessor (for example a signal set by
  * `viewerRef`). Follows handle changes and cleans up with the owning scope.
  */
@@ -96,6 +106,30 @@ export function createVisioViewerState(
 ): Accessor<ViewerState | null> {
 	return createBindingState<ViewerState>(handle);
 }
+/**
+ * Collaboration of the viewer a handle accessor holds, for a host's own Share button and people
+ * list: a `state` accessor (`status`, `owner`, `peers`, `error`...) with `join`, `leave` and
+ * `reconnect`. The `collaboration` prop wins over `join`, a remounted viewer joins its room again,
+ * and disposing the calling component does not leave the room.
+ */
+export function createVisioCollaboration(handle: Accessor<ViewerHandle | undefined>) {
+	return createEditorCollaboration<VisioCollaborationOptions>(handle);
+}
+/**
+ * Bring your own assistant for the viewer a handle accessor holds: `describe` lists the Visio tools
+ * for your model, `call` runs one, and each edit waits in `state().pending` until `approve` or
+ * `reject`. It makes no network request. An approved edit loads the drawing again, so undo history
+ * is lost. `options` may read signals. Disposing the calling component rejects what is pending.
+ */
+export function createVisioAssistant(
+	handle: Accessor<ViewerHandle | undefined>,
+	options?: Accessor<EditorAssistantOptions>,
+) {
+	return createEditorAssistant('visio', handle, options);
+}
+export { createAssistantBridgeState } from 'ooxml-ui/bindings/assistant/solid';
+export { OfficeDefaultsProvider, useOfficeDefaults } from 'ooxml-ui/bindings/defaults/solid';
+export * from './features';
 export type {
 	ViewerState,
 	ViewerHandle,

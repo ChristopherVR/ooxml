@@ -42,15 +42,19 @@ for (const [, meta] of Object.entries(VIEWER_PACKAGES)) {
 		const svelteManifest = JSON.parse(readFileSync(resolve(directory, 'package.json'), 'utf8'));
 		assert.equal(svelteManifest.exports['./runes'].svelte, './dist/runes.svelte.js');
 		assert.equal(svelteManifest.exports['./runes'].types, './dist/runes.svelte.d.ts');
-		assert.match(
-			readFileSync(resolve(directory, 'dist/runes.svelte.js'), 'utf8'),
-			/export function useVisioViewerState/,
-		);
-		for (const file of ['index.js', 'index.server.js', 'index.svelte.js', 'index.d.ts'])
+		for (const helper of ['useVisioViewerState', 'useVisioCollaboration', 'useVisioAssistant']) {
 			assert.ok(
-				!readFileSync(resolve(directory, 'dist', file), 'utf8').includes('useVisioViewerState'),
-				`Svelte ${file} leaves useVisioViewerState to ./runes`,
+				readFileSync(resolve(directory, 'dist/runes.svelte.js'), 'utf8').includes(
+					`export function ${helper}(`,
+				),
+				`Svelte runes: ${helper}`,
 			);
+			for (const file of ['index.js', 'index.server.js', 'index.svelte.js', 'index.d.ts'])
+				assert.ok(
+					!readFileSync(resolve(directory, 'dist', file), 'utf8').includes(helper),
+					`Svelte ${file} leaves ${helper} to ./runes`,
+				);
+		}
 	}
 	assert.ok(
 		!files.some((file) => /\.test\.|integration\/|node_modules\//.test(file)),
@@ -102,6 +106,67 @@ writeFileSync(
 	readFileSync(resolve(root, '../../e2e/visio/fixtures/owned-v11.vsd')),
 );
 const names = Object.values(VIEWER_PACKAGES).map((meta) => meta.npm);
+/** The collaboration, assistant and defaults exports of each package's main entry. */
+const FEATURES = {
+	'visio-react-viewer': [
+		'useVisioCollaboration',
+		'useVisioAssistant',
+		'useAssistantBridge',
+		'OfficeDefaultsProvider',
+		'useOfficeDefaults',
+	],
+	'visio-vue-viewer': [
+		'useVisioCollaboration',
+		'useVisioAssistant',
+		'useAssistantBridge',
+		'OfficeDefaultsProvider',
+		'provideOfficeDefaults',
+		'useOfficeDefaults',
+	],
+	'visio-solid-viewer': [
+		'createVisioCollaboration',
+		'createVisioAssistant',
+		'createAssistantBridgeState',
+		'OfficeDefaultsProvider',
+		'useOfficeDefaults',
+	],
+	'visio-angular-viewer': [
+		'injectVisioCollaboration',
+		'injectVisioAssistant',
+		'provideOfficeDefaults',
+		'injectOfficeDefaults',
+	],
+	'visio-svelte-viewer': ['setOfficeDefaults', 'getOfficeDefaults'],
+	'visio-vanilla-viewer': ['createVisioCollaboration', 'createVisioAssistant'],
+};
+/** Uses the shipped types. A declaration that does not resolve is `any`, so no error is seen. */
+const featureTypes = (name, index) =>
+	`
+${[...FEATURES[name], 'createAssistantBridge'].map((key) => `void p${index}.${key};`).join(' ')}
+declare const sharing${index}: p${index}.EditorCollaborationState;
+const owner${index}: p${index}.CollaborationOwner = sharing${index}.owner; void owner${index};
+declare const assistant${index}: p${index}.AssistantState;
+const edits${index}: readonly p${index}.PendingEdit[] = assistant${index}.pending; void edits${index};
+const bridge${index}: p${index}.AssistantBridge = p${index}.createAssistantBridge();
+const bound${index}: p${index}.EditorAssistantOptions = { bridge: bridge${index} }; void bound${index};
+const look${index}: p${index}.OfficeDefaults = { theme: 'dark', locale: 'de' }; void look${index};
+// @ts-expect-error A theme is light, dark or auto.
+const wrong${index}: p${index}.OfficeDefaults = { theme: 'blue' }; void wrong${index};
+${
+	name === 'visio-svelte-viewer'
+		? `import { useVisioAssistant, useVisioCollaboration } from 'visio-svelte-viewer/runes';
+declare const viewer${index}: ReturnType<typeof p${index}.VisioViewer>;
+const room${index} = useVisioCollaboration(() => viewer${index});
+void room${index}.join({ roomId: 'plan' }); void useVisioAssistant(() => viewer${index}, () => bound${index});
+// @ts-expect-error A room has no such option.
+void room${index}.join({ room: 'plan' });`
+		: `const shown${index}: p${index}.ViewerState | null = (null as unknown as p${index}.ViewerHandle).controller.state; void shown${index};`
+}${
+		name === 'visio-angular-viewer'
+			? `
+const signals${index}: string | undefined = (null as unknown as p${index}.VisioViewerSignalsComponent).locale(); void signals${index};`
+			: ''
+	}`;
 writeFileSync(
 	resolve(consumer, 'smoke.mjs'),
 	`
@@ -121,6 +186,7 @@ for (const name of ${JSON.stringify(names)}) {
  else assert.ok(legacyText === 'Hello' || legacyText === 'Hello\\n');
  if (name !== 'visio-core') {
   assert.equal(typeof api.mountViewer, 'function', name);
+  if (${workspaceRuntime}) for (const key of [...${JSON.stringify(FEATURES)}[name], 'createAssistantBridge']) assert.ok(api[key], name + ': ' + key);
   if (${workspaceRuntime}) for (const key of ['mountDiagramCanvas', 'mountDiagramInspector', 'diagramToolbarProps']) assert.equal(typeof api[key], 'function', name + ': ' + key);
   if (name === 'visio-react-viewer') for (const key of ['useViewerBuildingBlocks', 'DiagramCanvas', 'Toolbar', 'PageNavigation', 'Inspector']) assert.equal(typeof api[key], 'function', key);
   if (name === 'visio-vue-viewer') for (const key of ['useViewerBuildingBlocks', 'DiagramCanvas', 'Toolbar', 'PageNavigation', 'Inspector']) assert.ok(api[key], name + ': ' + key);
@@ -241,7 +307,7 @@ const ready${index}: boolean = s${index}.clipboard.ready; void ready${index};
 const events${index}: p${index}.ViewerCallbacks = { 'selection-change': selection => { const items: readonly p${index}.VisioShapeSelection[] = selection; void items; } };
 // @ts-expect-error The selection array is immutable.
 s${index}.selectedShapes.push({ id: '1', name: '1' });
-void events${index};`
+void events${index};${featureTypes(name, index)}`
 									: ''
 							}`
 						: ''

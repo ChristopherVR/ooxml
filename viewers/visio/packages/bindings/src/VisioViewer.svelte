@@ -2,12 +2,16 @@
   import type { CloudOpenedFile } from 'ooxml-core/embedding';
   import type { CreateVsdxOptions } from './common';
   import { createBindingController } from 'ooxml-ui/bindings';
+  import { resolveDefaults } from 'ooxml-ui/bindings/defaults';
+  import { getOfficeDefaults } from './svelte-features';
 import { readableState } from 'ooxml-ui/bindings/element-state';
   import type { VisioViewerElement } from 'ooxml-ui/visio';
-  import { mountFrameworkViewer, viewerOptions, VIEWER_CONTRACT, VIEWER_HANDLE_OPTIONS, type FrameworkViewerOptions, type ViewerHandle, type ViewerState, type MountedViewer, type ViewerProps, type VsdxSource, type VisioEdit, type VisioShapeSelection, type SvgExportOptions, type CurrentPagePrintSnapshotOptions } from './common';
+  import { mountFrameworkViewer, viewerOptions, VIEWER_CONTRACT, VIEWER_HANDLE_OPTIONS, VISIO_DEFAULT_RULES, type FrameworkViewerOptions, type ViewerHandle, type ViewerState, type MountedViewer, type ViewerProps, type VsdxSource, type VisioEdit, type VisioShapeSelection, type SvgExportOptions, type CurrentPagePrintSnapshotOptions } from './common';
   type Props = ViewerProps & { class?: string; style?: string; 'aria-label'?: string };
   let { document, pageIndex, zoom, showToolbar, canEdit, readOnly, locale, ribbonAddIns, collaboration, customization, storage, fileProviders, fonts, limits, theme, themeColors, events, onReady, onLoad, onError, onDirtyChange, onModeChange, onZoomChange, onSelectionChange, class: className, style, 'aria-label': ariaLabel }: Props = $props();
-  const options = $derived({ document, pageIndex, zoom, showToolbar, canEdit, readOnly, locale, ribbonAddIns, collaboration, customization, storage, fileProviders, fonts, limits, theme, themeColors, events, onReady, onLoad, onError, onDirtyChange, onModeChange, onZoomChange, onSelectionChange } satisfies Required<ViewerProps>);
+  // Theme, colours and locale the props leave out come from `setOfficeDefaults`, when a parent called it.
+  const defaults = getOfficeDefaults();
+  const options = $derived(resolveDefaults({ document, pageIndex, zoom, showToolbar, canEdit, readOnly, locale, ribbonAddIns, collaboration, customization, storage, fileProviders, fonts, limits, theme, themeColors, events, onReady, onLoad, onError, onDirtyChange, onModeChange, onZoomChange, onSelectionChange } satisfies Required<ViewerProps>, defaults(), VISIO_DEFAULT_RULES));
   // The shared kit's controller: one handle and one state store for the component's whole life.
   const controller = createBindingController<FrameworkViewerOptions, ViewerHandle, MountedViewer, VisioViewerElement, ViewerState>({ handle: VIEWER_CONTRACT.handle, handleOptions: VIEWER_HANDLE_OPTIONS, mount: mountFrameworkViewer, contract: VIEWER_CONTRACT });
   const handle = controller.handle;

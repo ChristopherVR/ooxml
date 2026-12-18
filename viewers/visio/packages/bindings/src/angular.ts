@@ -4,14 +4,18 @@ import {
 	EventEmitter,
 	Input,
 	Output,
+	effect,
 	inject,
 	signal,
+	untracked,
 	type AfterViewInit,
 	type OnChanges,
 	type OnDestroy,
 } from '@angular/core';
 import { createBindingController, followStore, installHandle } from 'ooxml-ui/bindings';
+import { NO_DEFAULTS } from 'ooxml-ui/bindings/defaults';
 import type { VisioViewerElement } from 'ooxml-ui/visio';
+import { injectOfficeDefaults } from './angular-features';
 import { angularViewerOptions, type ViewerOutputs } from './angular-options';
 import {
 	mountFrameworkViewer,
@@ -75,6 +79,7 @@ export class VisioViewerComponent implements AfterViewInit, OnChanges, OnDestroy
 	/** The viewer is mounted; carries the handle (also this component's own members). */
 	@Output() ready = new EventEmitter<ViewerHandle>();
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+	private readonly defaults = injectOfficeDefaults();
 	private readonly bindingController = createBindingController<
 		FrameworkViewerOptions,
 		ViewerHandle,
@@ -117,8 +122,16 @@ export class VisioViewerComponent implements AfterViewInit, OnChanges, OnDestroy
 		'collaboration-change': this.collaborationChange,
 		'file-command': this.fileCommand,
 	};
+	constructor() {
+		// `ngOnChanges` does not run when only the provider's defaults change. Without a provider
+		// nothing is forwarded here, so a field assigned in code still waits for `ngOnChanges`.
+		effect(() => {
+			if (this.defaults() === NO_DEFAULTS) return;
+			untracked(() => this.bindingController.update(this.options()));
+		});
+	}
 	private options(): FrameworkViewerOptions {
-		return angularViewerOptions(this, this.outputs, this.ready);
+		return angularViewerOptions(this, this.outputs, this.ready, this.defaults());
 	}
 	ngAfterViewInit() {
 		this.bindingController.mount(this.host.nativeElement, this.options());
@@ -161,3 +174,5 @@ const completeInputs: Record<
 void completeInputs;
 
 export { VisioViewerSignalsComponent } from './angular-signals';
+export * from './angular-features';
+export * from './features';

@@ -140,15 +140,18 @@ for (const [key, meta] of Object.entries(VIEWER_PACKAGES)) {
 			);
 			// Svelte compiles its component in the host project; its shared UI runtime is prebuilt.
 			const component = readFileSync(resolve(outDir, 'VisioViewer.svelte'), 'utf8').replace(
-				/(['"])\.\/common(?:\.js)?\1/g,
+				/(['"])\.\/(?:common|svelte-features)(?:\.js)?\1/g,
 				(_match, quote) => `${quote}./runtime.js${quote}`,
 			);
-			assert.ok(!/(['"])\.\/common(?:\.js)?\1/.test(component), 'Packaged Svelte imports resolve');
+			assert.ok(
+				!/(['"])\.\/(?:common|svelte-features)(?:\.js)?\1/.test(component),
+				'Packaged Svelte imports resolve',
+			);
 			writeFileSync(resolve(outDir, 'VisioViewer.svelte'), component);
 			const runtimeEntry = resolve(temporary, 'svelte-runtime.ts');
 			writeFileSync(
 				runtimeEntry,
-				"export * from '../src/index';\nexport * from '../packages/bindings/src/common';\nexport * from '../packages/bindings/src/building-blocks';\nexport * from '../packages/bindings/src/toolbar-controls';\nexport * from '../packages/svelte/src/building-blocks';\nexport * from 'visio-core';\n",
+				"export * from '../src/index';\nexport * from '../packages/bindings/src/common';\nexport * from '../packages/bindings/src/building-blocks';\nexport * from '../packages/bindings/src/toolbar-controls';\nexport * from '../packages/bindings/src/svelte-features';\nexport * from '../packages/svelte/src/building-blocks';\nexport * from 'visio-core';\n",
 			);
 			await build({
 				configFile: false,
@@ -171,7 +174,7 @@ for (const [key, meta] of Object.entries(VIEWER_PACKAGES)) {
 			});
 			writeFileSync(
 				resolve(outDir, 'runtime.d.ts'),
-				"export * from './types/packages/bindings/src/common.js';\nexport * from './types/packages/bindings/src/building-blocks.js';\nexport * from './types/packages/bindings/src/toolbar-controls.js';\nexport * from './types/packages/svelte/src/building-blocks.js';\nexport * from './types/src/index.js';\nexport * from 'visio-core';\n",
+				"export * from './types/packages/bindings/src/common.js';\nexport * from './types/packages/bindings/src/svelte-features.js';\nexport * from './types/packages/bindings/src/building-blocks.js';\nexport * from './types/packages/bindings/src/toolbar-controls.js';\nexport * from './types/packages/svelte/src/building-blocks.js';\nexport * from './types/src/index.js';\nexport * from 'visio-core';\n",
 			);
 			writeFileSync(
 				resolve(outDir, 'VisioViewer.svelte.d.ts'),
@@ -184,15 +187,16 @@ export default VisioViewer;
 			);
 			writeFileSync(
 				resolve(outDir, 'index.d.ts'),
-				"export * from './types/src/index.js';\nexport * from 'visio-core';\nexport { default, default as VisioViewer } from './VisioViewer.svelte';\n",
+				"export * from './types/src/index.js';\nexport * from 'visio-core';\nexport * from './types/packages/bindings/src/svelte-features.js';\nexport { default, default as VisioViewer } from './VisioViewer.svelte';\n",
 			);
 			writeFileSync(
 				resolve(outDir, 'index.svelte.js'),
 				"export * from './runtime.js';\nexport { default, default as VisioViewer } from './VisioViewer.svelte';\n",
 			);
+			copyBindingDeclarations('svelte-features', bindings);
 			copyDeclarations(resolve(declarations, 'packages/svelte'), resolve(types, 'packages/svelte'));
-			// The runes helper is its own subpath (`visio-svelte-viewer/runes`, `svelte` condition only):
-			// it stays a `.svelte.js` module so the host's Svelte compiler handles `$state`, and the
+			// The runes helpers are their own subpath (`visio-svelte-viewer/runes`, `svelte` condition only):
+			// they stay a `.svelte.js` module so the host's Svelte compiler handles `$state`, and the
 			// plain `import` and `node` entries never list an export they cannot run.
 			const runesSource = resolve(root, 'packages/bindings/src/viewer-state.svelte.ts');
 			const runes = await transformWithOxc(readFileSync(runesSource, 'utf8'), runesSource, {
@@ -201,7 +205,11 @@ export default VisioViewer;
 			writeFileSync(resolve(outDir, 'runes.svelte.js'), runes.code);
 			writeFileSync(
 				resolve(outDir, 'runes.svelte.d.ts'),
-				"import type { ReadableState } from 'ooxml-ui/bindings';\nimport type { ViewerState } from './runtime.js';\nexport interface VisioViewerStateSource {\n\tgetState(): ReadableState<ViewerState>;\n}\nexport declare function useVisioViewerState(viewer: () => VisioViewerStateSource | undefined): {\n\treadonly current: ViewerState | null;\n};\n",
+				// The compiler's own declaration, so it cannot drift from the source.
+				readFileSync(
+					resolve(declarations, 'packages/bindings/src/viewer-state.svelte.d.ts'),
+					'utf8',
+				).replace("'./common'", "'./runtime.js'"),
 			);
 			const names = ['DiagramCanvas', 'Toolbar', 'PageNavigation', 'Inspector', 'ShapesPane'];
 			for (const name of names) {

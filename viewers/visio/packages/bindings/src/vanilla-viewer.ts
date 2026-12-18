@@ -1,6 +1,8 @@
+import { attachState, createStateStore } from 'ooxml-ui/bindings';
 import {
 	eventKeys,
 	mountViewer,
+	VIEWER_CONTRACT,
 	viewerHandle,
 	viewerStateSource,
 	type MountedViewer,
@@ -114,6 +116,11 @@ export function createVisioViewer(
 	});
 	const handle = viewerHandle(() => binding);
 	const state = viewerStateSource(() => binding);
+	// What `createVisioCollaboration` and `createVisioAssistant` follow: it ends before the element
+	// does, so destroying the viewer does not read as the user leaving the room.
+	const store = createStateStore(VIEWER_CONTRACT.state!);
+	store.attach(binding.element);
+	attachState(handle, store);
 	const update = (patch: VisioViewerOptions) => {
 		if (!binding) throw new Error('The viewer has been destroyed.');
 		current = { ...current, ...patch };
@@ -146,6 +153,7 @@ export function createVisioViewer(
 			binding = undefined;
 			listeners.clear();
 			current = {};
+			store.detach();
 			mounted.destroy();
 		},
 	}) as VisioViewerInstance;

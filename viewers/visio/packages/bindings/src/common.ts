@@ -24,6 +24,7 @@ import {
 } from './contract';
 
 export * from './contract';
+export { VISIO_DEFAULT_RULES } from './defaults';
 
 /**
  * Native props are snapshots, while the browser binding accepts explicit patches. Forward only

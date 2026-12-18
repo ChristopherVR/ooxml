@@ -20,6 +20,7 @@ import {
 	signalOutputDecorator,
 	signalInputs,
 } from 'ooxml-ui/bindings/angular';
+import { injectOfficeDefaults } from './angular-features';
 import { angularViewerOptions, type ViewerOutputs } from './angular-options';
 import {
 	mountFrameworkViewer,
@@ -94,6 +95,7 @@ export class VisioViewerSignalsComponent implements AfterViewInit, OnDestroy {
 	/** The viewer is mounted; carries the handle (also this component's own members). */
 	@SignalOutput() readonly ready = output<ViewerHandle>();
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+	private readonly defaults = injectOfficeDefaults();
 	private readonly bindingController = createBindingController<
 		FrameworkViewerOptions,
 		ViewerHandle,
@@ -137,7 +139,7 @@ export class VisioViewerSignalsComponent implements AfterViewInit, OnDestroy {
 		'file-command': this.fileCommand,
 	};
 	constructor() {
-		// Inputs are signals: one effect forwards every change, after the view has mounted.
+		// Inputs and the provider's defaults are signals: one effect forwards every change, after the view has mounted.
 		effect(() => {
 			const options = this.options();
 			untracked(() => this.bindingController.update(options));
@@ -148,7 +150,7 @@ export class VisioViewerSignalsComponent implements AfterViewInit, OnDestroy {
 			...signalInputs<ViewerProps>(VIEWER_CONTRACT, this),
 			events: this.events(),
 		};
-		return angularViewerOptions(props, this.outputs, this.ready);
+		return angularViewerOptions(props, this.outputs, this.ready, this.defaults());
 	}
 	ngAfterViewInit() {
 		this.bindingController.mount(

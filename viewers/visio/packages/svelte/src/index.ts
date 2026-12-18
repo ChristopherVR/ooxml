@@ -2,6 +2,7 @@ export * from '../../../src/index';
 export * from 'visio-core';
 export { default, default as VisioViewer } from '../../bindings/src/VisioViewer.svelte';
 
+export * from '../../bindings/src/svelte-features';
 export * from './building-blocks';
 export { default as DiagramCanvas } from './DiagramCanvas.svelte';
 export { default as Toolbar } from './Toolbar.svelte';
