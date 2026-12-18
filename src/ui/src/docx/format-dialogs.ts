@@ -16,6 +16,9 @@ import { focusView } from './focus-view';
 import { createRestrictEditingPane, type RestrictEditingHost } from './restrict-editing-pane';
 import type { DocumentInspectorHost } from './document-inspector-dialog';
 
+/** The dialogs most documents open some of, as one module. */
+const loadSet = () => import('./format-dialog-set');
+
 /** The chart dialogs, once the chart painter has loaded (the chart they insert paints at once). */
 const chartDialogs = () =>
 	Promise.all([import('./chart-dialogs'), loadDocxChartPainter()]).then(([dialogs]) => dialogs);
@@ -94,7 +97,7 @@ export class FormatDialogs {
 		const restoreFocus = () => focusView(host.view());
 		this.dialogs = {
 			font: lazy(() =>
-				import('./font-dialog').then((m) =>
+				loadSet().then((m) =>
 					m.createFontDialog(
 						() => host.view(),
 						() => host.historyView?.() ?? host.view(),
@@ -103,18 +106,16 @@ export class FormatDialogs {
 				),
 			),
 			paragraph: lazy(() =>
-				import('./paragraph-dialog').then((m) =>
+				loadSet().then((m) =>
 					m.createParagraphDialog(
 						() => host.view(),
 						() => host.model(),
 					),
 				),
 			),
-			bookmark: lazy(() =>
-				import('./bookmark-dialog').then((m) => m.createBookmarkDialog(() => host.view())),
-			),
+			bookmark: lazy(() => loadSet().then((m) => m.createBookmarkDialog(() => host.view()))),
 			caption: lazy(() =>
-				import('./caption-dialog').then((m) =>
+				loadSet().then((m) =>
 					m.createCaptionDialog(
 						() => host.view(),
 						() => host.model(),
@@ -122,7 +123,7 @@ export class FormatDialogs {
 				),
 			),
 			crossReference: lazy(() =>
-				import('./cross-reference-dialog').then((m) =>
+				loadSet().then((m) =>
 					m.createCrossReferenceDialog(
 						() => host.view(),
 						() => host.model(),
@@ -131,7 +132,7 @@ export class FormatDialogs {
 				),
 			),
 			zoom: lazy(() =>
-				import('./zoom-dialog').then((m) =>
+				loadSet().then((m) =>
 					m.createZoomDialog({
 						...(host.zoom ?? { percent: () => 100, setPercent: () => {}, fit: () => {} }),
 						restoreFocus,
@@ -139,7 +140,7 @@ export class FormatDialogs {
 				),
 			),
 			pageSetup: lazy(() =>
-				import('./page-setup-dialog').then((m) =>
+				loadSet().then((m) =>
 					m.createPageSetupDialog({
 						...(host.pageSetup ?? {
 							section: () => undefined,
@@ -150,25 +151,19 @@ export class FormatDialogs {
 					}),
 				),
 			),
-			borders: lazy(() =>
-				import('./borders-dialog').then((m) => m.createBordersDialog(() => host.view())),
-			),
+			borders: lazy(() => loadSet().then((m) => m.createBordersDialog(() => host.view()))),
 			tableProperties: lazy(() =>
-				import('./table-properties-dialog').then((m) =>
-					m.createTablePropertiesDialog(() => host.view()),
-				),
+				loadSet().then((m) => m.createTablePropertiesDialog(() => host.view())),
 			),
-			splitCells: lazy(() =>
-				import('./split-cells-dialog').then((m) => m.createSplitCellsDialog(() => host.view())),
-			),
+			splitCells: lazy(() => loadSet().then((m) => m.createSplitCellsDialog(() => host.view()))),
 			deleteCells: lazy(() =>
-				import('./cells-dialog').then((m) => m.createCellsDialog('delete', () => host.view())),
+				loadSet().then((m) => m.createCellsDialog('delete', () => host.view())),
 			),
 			insertCells: lazy(() =>
-				import('./cells-dialog').then((m) => m.createCellsDialog('insert', () => host.view())),
+				loadSet().then((m) => m.createCellsDialog('insert', () => host.view())),
 			),
 			pasteSpecial: lazy(() =>
-				import('./paste-special-dialog').then((m) => m.createPasteSpecialDialog(() => host.view())),
+				loadSet().then((m) => m.createPasteSpecialDialog(() => host.view())),
 			),
 			watermark: lazy(() =>
 				import('./watermark-dialog').then((m) =>
@@ -183,7 +178,7 @@ export class FormatDialogs {
 				),
 			),
 			pageBorders: lazy(() =>
-				import('./page-borders-dialog').then((m) =>
+				loadSet().then((m) =>
 					m.createPageBordersDialog({
 						...(host.pageBorders ?? {
 							section: () => undefined,
@@ -194,24 +189,16 @@ export class FormatDialogs {
 					}),
 				),
 			),
-			textBox: lazy(() =>
-				import('./text-box-dialog').then((m) => m.createTextBoxDialog(() => host.view())),
-			),
+			textBox: lazy(() => loadSet().then((m) => m.createTextBoxDialog(() => host.view()))),
 			contentControl: lazy(() =>
-				import('./content-control-dialog').then((m) =>
-					m.createContentControlDialog(() => host.view()),
-				),
+				loadSet().then((m) => m.createContentControlDialog(() => host.view())),
 			),
 			equation: lazy(() =>
-				import('./equation-dialog').then((m) =>
-					m.createEquationDialog(() => host.view(), host.reportError),
-				),
+				loadSet().then((m) => m.createEquationDialog(() => host.view(), host.reportError)),
 			),
-			shapeText: lazy(() =>
-				import('./shape-text-dialog').then((m) => m.createShapeTextDialog(() => host.view())),
-			),
+			shapeText: lazy(() => loadSet().then((m) => m.createShapeTextDialog(() => host.view()))),
 			lineNumbers: lazy(() =>
-				import('./line-number-dialog').then((m) =>
+				loadSet().then((m) =>
 					m.createLineNumberDialog({
 						...(host.lineNumbers ?? {
 							section: () => undefined,
@@ -222,11 +209,9 @@ export class FormatDialogs {
 					}),
 				),
 			),
-			dropCap: lazy(() =>
-				import('./drop-cap-dialog').then((m) => m.createDropCapDialog(() => host.view())),
-			),
+			dropCap: lazy(() => loadSet().then((m) => m.createDropCapDialog(() => host.view()))),
 			convertNotes: lazy(() =>
-				import('./convert-notes-dialog').then((m) =>
+				loadSet().then((m) =>
 					m.createConvertNotesDialog({
 						...(host.convertNotes ?? {
 							counts: () => ({ footnotes: 0, endnotes: 0 }),
@@ -238,7 +223,7 @@ export class FormatDialogs {
 				),
 			),
 			columns: lazy(() =>
-				import('./columns-dialog').then((m) =>
+				loadSet().then((m) =>
 					m.createColumnsDialog({
 						...(host.columns ?? {
 							section: () => undefined,
@@ -251,7 +236,7 @@ export class FormatDialogs {
 				),
 			),
 			multilevelList: lazy(() =>
-				import('./multilevel-list-dialog').then((m) =>
+				loadSet().then((m) =>
 					m.createMultilevelListDialog(
 						() => host.view(),
 						() => host.model(),
@@ -285,7 +270,7 @@ export class FormatDialogs {
 				failed,
 			),
 			tracking: lazy(() =>
-				import('./review-options-dialog').then((m) =>
+				loadSet().then((m) =>
 					m.createReviewOptionsDialog(() => (host.reviewView ? host.reviewView() : host.view())),
 				),
 			),
