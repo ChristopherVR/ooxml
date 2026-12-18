@@ -58,8 +58,9 @@ export function notePinned(ctx: EditorContext, sheet: Worksheet, at: CellAddress
 export function toggleNotePinned(ctx: EditorContext, sheet: Worksheet, at: CellAddress): void {
 	const t = target(ctx);
 	if (t && t.ws === sheet && canSaveVisibility(ctx)) {
+		const shown = notePinned(ctx, sheet, at);
 		pinned.get(ctx)?.get(sheet)?.delete(noteKey(at));
-		t.session.setNotesVisible(t.sheet, !notePinned(ctx, sheet, at), [at]);
+		t.session.setNotesVisible(t.sheet, !shown, [at]);
 	} else {
 		let sheets = pinned.get(ctx);
 		if (!sheets) pinned.set(ctx, (sheets = new WeakMap()));

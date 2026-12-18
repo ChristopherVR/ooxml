@@ -109,3 +109,16 @@ it('only pins notes for viewing on a sheet whose objects are protected', async (
 	expect(workbook.sheets[0]!.comments[0]!.noteBox).toBeUndefined();
 	expect(ctx.commands.get('review.show-hide-note')?.checked?.(ctx)).toBe(true);
 });
+
+it('hides a note that was pinned while the sheet was protected', async () => {
+	const workbook = createWorkbook({ sheets: ['Sheet1'] });
+	const ctx = createTestContext(workbook, { grid: {} });
+	ctx.commands.registerAll(reviewCommands());
+	ctx.session()!.setComment(0, { row: 0, col: 0 }, 'One', 'Ana');
+	workbook.sheets[0]!.protection = { sheet: true } as never;
+	await ctx.commands.run('review.show-hide-note');
+	delete workbook.sheets[0]!.protection;
+	await ctx.commands.run('review.show-hide-note');
+	expect(workbook.sheets[0]!.comments[0]!.noteBox?.visible ?? false).toBe(false);
+	expect(ctx.commands.get('review.show-hide-note')?.checked?.(ctx)).toBe(false);
+});
