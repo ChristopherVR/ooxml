@@ -6,6 +6,7 @@ import { history, undo } from 'prosemirror-history';
 import { createReviewOptionsDialog } from './review-options-dialog';
 import { schema } from './schema';
 import { FormatDialogs } from './format-dialogs';
+import { openLoaded } from './format-dialogs.test-util';
 import { createDocument } from 'ooxml-core/docx';
 
 const views: EditorView[] = [];
@@ -51,7 +52,7 @@ function setup() {
 	};
 }
 describe('tracking options dialog', () => {
-	it('uses the main document preferences while the active view edits a different story', () => {
+	it('uses the main document preferences while the active view edits a different story', async () => {
 		const root = setup().view;
 		const story = setup().view;
 		root.dispatch(root.state.tr.setDocAttribute('trackFormatting', false));
@@ -61,7 +62,7 @@ describe('tracking options dialog', () => {
 			model: () => createDocument(),
 		});
 		document.body.append(...dialogs.elements);
-		dialogs.open('tracking');
+		await openLoaded(dialogs, 'tracking');
 		const element = dialogs.elements.at(-1)!;
 		const input = element.querySelector<HTMLInputElement>('[aria-label="Track formatting"]')!;
 		expect(input.checked).toBe(false);

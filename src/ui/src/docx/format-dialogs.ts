@@ -1,34 +1,18 @@
 import { loadDocxChartPainter, type DocumentModel, type ThemeCatalog } from 'ooxml-core/docx';
 import { lazyDialog } from './lazy-dialog';
 import type { EditorView } from 'prosemirror-view';
-import { createFontDialog, type FormatDialog } from './font-dialog';
+import type { FormatDialog } from './font-dialog';
 import type { EditorLocale } from './localization';
-import { createBookmarkDialog } from './bookmark-dialog';
 import type { WatermarkHost } from './watermark-dialog';
-import { createPageBordersDialog, type PageBordersHost } from './page-borders-dialog';
-import { createTextBoxDialog } from './text-box-dialog';
+import type { PageBordersHost } from './page-borders-dialog';
+import type { PageSetupHost } from './page-setup-dialog';
+import type { ZoomHost } from './zoom-dialog';
+import type { LineNumberHost } from './line-number-dialog';
+import type { ConvertNotesHost } from './convert-notes-dialog';
+import type { ColumnsHost } from './columns-dialog';
 import { selectedTextBox } from './text-box-commands';
-import { createContentControlDialog } from './content-control-dialog';
-import { createEquationDialog } from './equation-dialog';
-import { createShapeTextDialog } from './shape-text-dialog';
-import { createBordersDialog } from './borders-dialog';
-import { createCaptionDialog } from './caption-dialog';
-import { createCrossReferenceDialog } from './cross-reference-dialog';
 import { blockPageNumbers } from './toc-commands';
 import { focusView } from './focus-view';
-import { createPageSetupDialog, type PageSetupHost } from './page-setup-dialog';
-import { createParagraphDialog } from './paragraph-dialog';
-import { createZoomDialog, type ZoomHost } from './zoom-dialog';
-import { createTablePropertiesDialog } from './table-properties-dialog';
-import { createLineNumberDialog, type LineNumberHost } from './line-number-dialog';
-import { createDropCapDialog } from './drop-cap-dialog';
-import { createConvertNotesDialog, type ConvertNotesHost } from './convert-notes-dialog';
-import { createSplitCellsDialog } from './split-cells-dialog';
-import { createCellsDialog } from './cells-dialog';
-import { createPasteSpecialDialog } from './paste-special-dialog';
-import { createColumnsDialog, type ColumnsHost } from './columns-dialog';
-import { createMultilevelListDialog } from './multilevel-list-dialog';
-import { createReviewOptionsDialog } from './review-options-dialog';
 import { createRestrictEditingPane, type RestrictEditingHost } from './restrict-editing-pane';
 import type { DocumentInspectorHost } from './document-inspector-dialog';
 
@@ -104,107 +88,183 @@ export class FormatDialogs {
 	constructor(private readonly host: FormatDialogsHost) {
 		const charts = { view: () => host.view(), theme: () => host.theme?.() };
 		const failed = (error: Error) => host.reportError?.(error);
+		// Each dialog is built on first open from a module loaded then, so an editor that never
+		// opens one does not download it. `lazyDialog` holds the open while the module loads.
+		const lazy = (load: () => Promise<FormatDialog>) => lazyDialog(load, failed);
+		const restoreFocus = () => focusView(host.view());
 		this.dialogs = {
-			font: createFontDialog(
-				() => host.view(),
-				() => host.historyView?.() ?? host.view(),
-				() => host.fontFamilies?.(),
-			),
-			paragraph: createParagraphDialog(
-				() => host.view(),
-				() => host.model(),
-			),
-			bookmark: createBookmarkDialog(() => host.view()),
-			caption: createCaptionDialog(
-				() => host.view(),
-				() => host.model(),
-			),
-			crossReference: createCrossReferenceDialog(
-				() => host.view(),
-				() => host.model(),
-				(id) => blockPageNumbers(host.model()).get(id),
-			),
-			zoom: createZoomDialog({
-				...(host.zoom ?? { percent: () => 100, setPercent: () => {}, fit: () => {} }),
-				restoreFocus: () => focusView(host.view()),
-			}),
-			pageSetup: createPageSetupDialog({
-				...(host.pageSetup ?? { section: () => undefined, canEdit: () => false, apply: () => {} }),
-				restoreFocus: () => focusView(host.view()),
-			}),
-			borders: createBordersDialog(() => host.view()),
-			tableProperties: createTablePropertiesDialog(() => host.view()),
-			splitCells: createSplitCellsDialog(() => host.view()),
-			deleteCells: createCellsDialog('delete', () => host.view()),
-			insertCells: createCellsDialog('insert', () => host.view()),
-			pasteSpecial: createPasteSpecialDialog(() => host.view()),
-			// Rarely opened, so loaded on first use: they are no part of what an editor downloads to start.
-			watermark: lazyDialog(
-				() =>
-					import('./watermark-dialog').then((m) =>
-						m.createWatermarkDialog({
-							...(host.watermark ?? {
-								current: () => undefined,
-								canEdit: () => false,
-								apply: () => {},
-							}),
-							restoreFocus: () => focusView(host.view()),
-						}),
+			font: lazy(() =>
+				import('./font-dialog').then((m) =>
+					m.createFontDialog(
+						() => host.view(),
+						() => host.historyView?.() ?? host.view(),
+						() => host.fontFamilies?.(),
 					),
-				failed,
+				),
 			),
-			pageBorders: createPageBordersDialog({
-				...(host.pageBorders ?? {
-					section: () => undefined,
-					canEdit: () => false,
-					apply: () => {},
-				}),
-				restoreFocus: () => focusView(host.view()),
-			}),
-			textBox: createTextBoxDialog(() => host.view()),
-			contentControl: createContentControlDialog(() => host.view()),
-			equation: createEquationDialog(() => host.view(), host.reportError),
-			shapeText: createShapeTextDialog(() => host.view()),
-			lineNumbers: createLineNumberDialog({
-				...(host.lineNumbers ?? {
-					section: () => undefined,
-					canEdit: () => false,
-					apply: () => {},
-				}),
-				restoreFocus: () => focusView(host.view()),
-			}),
-			dropCap: createDropCapDialog(() => host.view()),
-			convertNotes: createConvertNotesDialog({
-				...(host.convertNotes ?? {
-					counts: () => ({ footnotes: 0, endnotes: 0 }),
-					canEdit: () => false,
-					apply: () => {},
-				}),
-				restoreFocus: () => focusView(host.view()),
-			}),
-			columns: createColumnsDialog({
-				...(host.columns ?? { section: () => undefined, canEdit: () => false, apply: () => {} }),
-				gutterAtTop: () => host.model()?.gutterAtTop,
-				restoreFocus: () => focusView(host.view()),
-			}),
-			multilevelList: createMultilevelListDialog(
-				() => host.view(),
-				() => host.model(),
-				() => host.canDefineList?.() ?? true,
+			paragraph: lazy(() =>
+				import('./paragraph-dialog').then((m) =>
+					m.createParagraphDialog(
+						() => host.view(),
+						() => host.model(),
+					),
+				),
+			),
+			bookmark: lazy(() =>
+				import('./bookmark-dialog').then((m) => m.createBookmarkDialog(() => host.view())),
+			),
+			caption: lazy(() =>
+				import('./caption-dialog').then((m) =>
+					m.createCaptionDialog(
+						() => host.view(),
+						() => host.model(),
+					),
+				),
+			),
+			crossReference: lazy(() =>
+				import('./cross-reference-dialog').then((m) =>
+					m.createCrossReferenceDialog(
+						() => host.view(),
+						() => host.model(),
+						(id) => blockPageNumbers(host.model()).get(id),
+					),
+				),
+			),
+			zoom: lazy(() =>
+				import('./zoom-dialog').then((m) =>
+					m.createZoomDialog({
+						...(host.zoom ?? { percent: () => 100, setPercent: () => {}, fit: () => {} }),
+						restoreFocus,
+					}),
+				),
+			),
+			pageSetup: lazy(() =>
+				import('./page-setup-dialog').then((m) =>
+					m.createPageSetupDialog({
+						...(host.pageSetup ?? {
+							section: () => undefined,
+							canEdit: () => false,
+							apply: () => {},
+						}),
+						restoreFocus,
+					}),
+				),
+			),
+			borders: lazy(() =>
+				import('./borders-dialog').then((m) => m.createBordersDialog(() => host.view())),
+			),
+			tableProperties: lazy(() =>
+				import('./table-properties-dialog').then((m) =>
+					m.createTablePropertiesDialog(() => host.view()),
+				),
+			),
+			splitCells: lazy(() =>
+				import('./split-cells-dialog').then((m) => m.createSplitCellsDialog(() => host.view())),
+			),
+			deleteCells: lazy(() =>
+				import('./cells-dialog').then((m) => m.createCellsDialog('delete', () => host.view())),
+			),
+			insertCells: lazy(() =>
+				import('./cells-dialog').then((m) => m.createCellsDialog('insert', () => host.view())),
+			),
+			pasteSpecial: lazy(() =>
+				import('./paste-special-dialog').then((m) => m.createPasteSpecialDialog(() => host.view())),
+			),
+			watermark: lazy(() =>
+				import('./watermark-dialog').then((m) =>
+					m.createWatermarkDialog({
+						...(host.watermark ?? {
+							current: () => undefined,
+							canEdit: () => false,
+							apply: () => {},
+						}),
+						restoreFocus,
+					}),
+				),
+			),
+			pageBorders: lazy(() =>
+				import('./page-borders-dialog').then((m) =>
+					m.createPageBordersDialog({
+						...(host.pageBorders ?? {
+							section: () => undefined,
+							canEdit: () => false,
+							apply: () => {},
+						}),
+						restoreFocus,
+					}),
+				),
+			),
+			textBox: lazy(() =>
+				import('./text-box-dialog').then((m) => m.createTextBoxDialog(() => host.view())),
+			),
+			contentControl: lazy(() =>
+				import('./content-control-dialog').then((m) =>
+					m.createContentControlDialog(() => host.view()),
+				),
+			),
+			equation: lazy(() =>
+				import('./equation-dialog').then((m) =>
+					m.createEquationDialog(() => host.view(), host.reportError),
+				),
+			),
+			shapeText: lazy(() =>
+				import('./shape-text-dialog').then((m) => m.createShapeTextDialog(() => host.view())),
+			),
+			lineNumbers: lazy(() =>
+				import('./line-number-dialog').then((m) =>
+					m.createLineNumberDialog({
+						...(host.lineNumbers ?? {
+							section: () => undefined,
+							canEdit: () => false,
+							apply: () => {},
+						}),
+						restoreFocus,
+					}),
+				),
+			),
+			dropCap: lazy(() =>
+				import('./drop-cap-dialog').then((m) => m.createDropCapDialog(() => host.view())),
+			),
+			convertNotes: lazy(() =>
+				import('./convert-notes-dialog').then((m) =>
+					m.createConvertNotesDialog({
+						...(host.convertNotes ?? {
+							counts: () => ({ footnotes: 0, endnotes: 0 }),
+							canEdit: () => false,
+							apply: () => {},
+						}),
+						restoreFocus,
+					}),
+				),
+			),
+			columns: lazy(() =>
+				import('./columns-dialog').then((m) =>
+					m.createColumnsDialog({
+						...(host.columns ?? {
+							section: () => undefined,
+							canEdit: () => false,
+							apply: () => {},
+						}),
+						gutterAtTop: () => host.model()?.gutterAtTop,
+						restoreFocus,
+					}),
+				),
+			),
+			multilevelList: lazy(() =>
+				import('./multilevel-list-dialog').then((m) =>
+					m.createMultilevelListDialog(
+						() => host.view(),
+						() => host.model(),
+						() => host.canDefineList?.() ?? true,
+					),
+				),
 			),
 			// The chart dialogs, and the painter of the chart they insert, load on first use.
-			insertChart: lazyDialog(
-				() => chartDialogs().then((m) => m.createChartTypeDialog(charts, false)),
-				failed,
+			insertChart: lazy(() => chartDialogs().then((m) => m.createChartTypeDialog(charts, false))),
+			changeChartType: lazy(() =>
+				chartDialogs().then((m) => m.createChartTypeDialog(charts, true)),
 			),
-			changeChartType: lazyDialog(
-				() => chartDialogs().then((m) => m.createChartTypeDialog(charts, true)),
-				failed,
-			),
-			chartData: lazyDialog(
-				() => chartDialogs().then((m) => m.createChartDataDialog(charts)),
-				failed,
-			),
+			chartData: lazy(() => chartDialogs().then((m) => m.createChartDataDialog(charts))),
 			restrictEditing: createRestrictEditingPane({
 				view: () => (host.reviewView ? host.reviewView() : host.view()),
 				protection: () => host.restrictEditing?.protection(),
@@ -224,8 +284,10 @@ export class FormatDialogs {
 					),
 				failed,
 			),
-			tracking: createReviewOptionsDialog(() =>
-				host.reviewView ? host.reviewView() : host.view(),
+			tracking: lazy(() =>
+				import('./review-options-dialog').then((m) =>
+					m.createReviewOptionsDialog(() => (host.reviewView ? host.reviewView() : host.view())),
+				),
 			),
 		};
 	}

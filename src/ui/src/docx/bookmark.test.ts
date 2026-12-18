@@ -11,6 +11,7 @@ import {
 	listBookmarks,
 } from './bookmark-commands';
 import { FormatDialogs } from './format-dialogs';
+import { openLoaded } from './format-dialogs.test-util';
 import { createRibbon } from './ribbon';
 import { schema } from './schema';
 import { isDialogOpen } from './dialog-shell';
@@ -106,20 +107,20 @@ describe('bookmark commands', () => {
 });
 
 describe('Bookmark dialog', () => {
-	const setup = (...attrs: Array<Record<string, unknown>>) => {
+	const setup = async (...attrs: Array<Record<string, unknown>>) => {
 		const view = editor(...attrs);
 		const dialogs = new FormatDialogs({ view: () => view, model: () => createDocument() });
 		document.body.append(...dialogs.elements);
-		dialogs.open('bookmark');
-		return { view, root: dialogs.elements[2]!, dialogs };
+		await openLoaded(dialogs, 'bookmark');
+		return { view, root: dialogs.elements[2]!.firstElementChild as HTMLElement, dialogs };
 	};
 	const field = (root: ParentNode, label: string) =>
 		root.querySelector<HTMLInputElement & HTMLSelectElement>(`[aria-label="${label}"]`)!;
 	const button = (root: ParentNode, text: string) =>
 		[...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === text)!;
 
-	it('adds a bookmark by name and closes', () => {
-		const { view, root } = setup({});
+	it('adds a bookmark by name and closes', async () => {
+		const { view, root } = await setup({});
 		expect(button(root, 'Add').disabled).toBe(true);
 		const name = field(root, 'Bookmark name');
 		name.value = 'Intro';
@@ -130,8 +131,8 @@ describe('Bookmark dialog', () => {
 		expect(marks(view, 0)).toEqual(['Intro']);
 	});
 
-	it('explains an invalid name and keeps Add disabled', () => {
-		const { root } = setup({});
+	it('explains an invalid name and keeps Add disabled', async () => {
+		const { root } = await setup({});
 		const name = field(root, 'Bookmark name');
 		name.value = '9lives';
 		name.dispatchEvent(new Event('input'));
@@ -141,8 +142,8 @@ describe('Bookmark dialog', () => {
 		expect(button(root, 'Add').disabled).toBe(true);
 	});
 
-	it('lists existing bookmarks, selects one into the name, and deletes it', () => {
-		const { view, root } = setup({ bookmarks: ['Beta', 'Alpha'] });
+	it('lists existing bookmarks, selects one into the name, and deletes it', async () => {
+		const { view, root } = await setup({ bookmarks: ['Beta', 'Alpha'] });
 		const list = field(root, 'Bookmarks');
 		expect([...list.options].map((o) => o.value)).toEqual(['Alpha', 'Beta']);
 		expect(button(root, 'Delete').disabled).toBe(true);
@@ -155,8 +156,8 @@ describe('Bookmark dialog', () => {
 		expect(isDialogOpen(root)).toBe(true);
 	});
 
-	it('sorts by name or by location, and shows hidden bookmarks on request', () => {
-		const { root } = setup({ bookmarks: ['Zed'] }, { bookmarks: ['Alpha', '_Toc12'] });
+	it('sorts by name or by location, and shows hidden bookmarks on request', async () => {
+		const { root } = await setup({ bookmarks: ['Zed'] }, { bookmarks: ['Alpha', '_Toc12'] });
 		const list = field(root, 'Bookmarks');
 		const names = () => [...list.options].map((o) => o.value);
 		expect(names()).toEqual(['Alpha', 'Zed']);
@@ -170,10 +171,10 @@ describe('Bookmark dialog', () => {
 		expect(names()).toEqual(['Zed', 'Alpha', '_Toc12']);
 	});
 
-	it('keeps no fields in the document while closed', () => {
-		const { dialogs } = setup({});
+	it('keeps no fields in the document while closed', async () => {
+		const { dialogs } = await setup({});
 		dialogs.closeAll();
-		expect(dialogs.elements[2]!.childElementCount).toBe(0);
+		expect(dialogs.elements[2]!.firstElementChild!.childElementCount).toBe(0);
 	});
 
 	it('has a ribbon button on the Insert tab', () => {

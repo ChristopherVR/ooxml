@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import JSZip from 'jszip';
 import { createDocument, loadDocx, type DocumentModel, type Paragraph } from 'ooxml-core/docx';
 import { TextSelection } from 'prosemirror-state';
@@ -63,6 +63,10 @@ describe('Convert Notes', () => {
 		shadow(editor)
 			.querySelector<HTMLButtonElement>('.dve-ribbon [aria-label="Convert notes"]')!
 			.click();
+		// The dialog's module loads on the first open.
+		await vi.waitFor(() =>
+			expect(shadow(editor).querySelector('.dve-convert-notes-dialog')).not.toBeNull(),
+		);
 		const dialog = shadow(editor).querySelector<HTMLElement>('.dve-convert-notes-dialog')!;
 		const radio = (label: string) =>
 			dialog.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
@@ -92,7 +96,7 @@ describe('Convert Notes', () => {
 		expect(texts(editor.documentModel!.footnotes)).toEqual([' Foot text']);
 	});
 
-	it('disables the choices that have no notes', () => {
+	it('disables the choices that have no notes', async () => {
 		const model = notesModel();
 		model.endnotes = [];
 		(model.blocks[0] as Paragraph).runs.pop();
@@ -100,6 +104,10 @@ describe('Convert Notes', () => {
 		shadow(editor)
 			.querySelector<HTMLButtonElement>('.dve-ribbon [aria-label="Convert notes"]')!
 			.click();
+		// The dialog's module loads on the first open.
+		await vi.waitFor(() =>
+			expect(shadow(editor).querySelector('.dve-convert-notes-dialog')).not.toBeNull(),
+		);
 		const dialog = shadow(editor).querySelector<HTMLElement>('.dve-convert-notes-dialog')!;
 		const radio = (label: string) =>
 			dialog.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;

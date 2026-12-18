@@ -4,6 +4,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormatDialogs } from './format-dialogs';
+import { openLoaded } from './format-dialogs.test-util';
 import { applyParagraphFormat, readParagraphFormat } from './paragraph-format';
 import { createRibbon } from './ribbon';
 import { runStylesPlugin } from './run-styles';
@@ -132,10 +133,10 @@ describe('paragraph format model', () => {
 });
 
 describe('Paragraph dialog', () => {
-	it('shows the selection, then applies only what the user changed', () => {
+	it('shows the selection, then applies only what the user changed', async () => {
 		const { view, dialogs } = setup({ indentLeftTwips: 720, spacingAfterTwips: 200 });
-		dialogs.open('paragraph');
-		const root = dialogs.elements[1]!;
+		await openLoaded(dialogs, 'paragraph');
+		const root = dialogs.elements[1]!.firstElementChild as HTMLElement;
 		expect(isDialogOpen(root)).toBe(true);
 		expect(field(root, 'Left').value).toBe('0.5');
 		expect(field(root, 'After').value).toBe('10');
@@ -153,10 +154,10 @@ describe('Paragraph dialog', () => {
 		});
 	});
 
-	it('enables the By and At fields only when they apply', () => {
+	it('enables the By and At fields only when they apply', async () => {
 		const { dialogs } = setup({ lineSpacingTwips: 240, lineSpacingRule: 'auto' });
-		dialogs.open('paragraph');
-		const root = dialogs.elements[1]!;
+		await openLoaded(dialogs, 'paragraph');
+		const root = dialogs.elements[1]!.firstElementChild as HTMLElement;
 		expect(field(root, 'By').disabled).toBe(true);
 		expect(field(root, 'At').disabled).toBe(true);
 		field(root, 'Special').value = 'hanging';
@@ -168,10 +169,10 @@ describe('Paragraph dialog', () => {
 		expect(field(root, 'At').disabled).toBe(false);
 	});
 
-	it('cancels without changing the document and closes on Escape', () => {
+	it('cancels without changing the document and closes on Escape', async () => {
 		const { view, dialogs } = setup({});
-		dialogs.open('paragraph');
-		const root = dialogs.elements[1]!;
+		await openLoaded(dialogs, 'paragraph');
+		const root = dialogs.elements[1]!.firstElementChild as HTMLElement;
 		field(root, 'Alignment').value = 'right';
 		fire(field(root, 'Alignment'), 'change');
 		root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -181,11 +182,11 @@ describe('Paragraph dialog', () => {
 });
 
 describe('Font dialog', () => {
-	it('applies family, size, style, underline and effects from the fields', () => {
+	it('applies family, size, style, underline and effects from the fields', async () => {
 		const { view, dialogs } = setup({});
 		selectAll(view);
-		dialogs.open('font');
-		const root = dialogs.elements[0]!;
+		await openLoaded(dialogs, 'font');
+		const root = dialogs.elements[0]!.firstElementChild as HTMLElement;
 		expect(field(root, 'Font').value).toBe('Calibri');
 		field(root, 'Font').value = 'Georgia';
 		fire(field(root, 'Font'));
@@ -216,22 +217,22 @@ describe('Font dialog', () => {
 		});
 	});
 
-	it('leaves untouched fields alone and ignores an invalid size', () => {
+	it('leaves untouched fields alone and ignores an invalid size', async () => {
 		const { view, dialogs } = setup({});
 		selectAll(view);
-		dialogs.open('font');
-		const root = dialogs.elements[0]!;
+		await openLoaded(dialogs, 'font');
+		const root = dialogs.elements[0]!.firstElementChild as HTMLElement;
 		field(root, 'Size').value = 'huge';
 		fire(field(root, 'Size'));
 		ok(root);
 		expect(view.state.doc.nodeAt(2)!.marks).toHaveLength(0);
 	});
 
-	it('keeps superscript and subscript exclusive', () => {
+	it('keeps superscript and subscript exclusive', async () => {
 		const { view, dialogs } = setup({});
 		selectAll(view);
-		dialogs.open('font');
-		const root = dialogs.elements[0]!;
+		await openLoaded(dialogs, 'font');
+		const root = dialogs.elements[0]!.firstElementChild as HTMLElement;
 		field(root, 'Superscript').checked = true;
 		fire(field(root, 'Superscript'), 'change');
 		field(root, 'Subscript').checked = true;
@@ -244,11 +245,11 @@ describe('Font dialog', () => {
 		).toBe('subscript');
 	});
 
-	it('shows mixed formatting as indeterminate', () => {
+	it('shows mixed formatting as indeterminate', async () => {
 		const { view, dialogs } = setup({});
 		view.dispatch(view.state.tr.addMark(1, 4, schema.marks.strike!.create()));
 		selectAll(view);
-		dialogs.open('font');
+		await openLoaded(dialogs, 'font');
 		expect(field(dialogs.elements[0]!, 'Strikethrough').indeterminate).toBe(true);
 	});
 });
@@ -271,37 +272,37 @@ describe('dialog launchers', () => {
 		expect(font.getAttribute('aria-label')).toBe('Font settings');
 	});
 
-	it('closes one dialog when the other opens', () => {
+	it('closes one dialog when the other opens', async () => {
 		const { dialogs } = setup({});
-		dialogs.open('font');
-		dialogs.open('paragraph');
+		await openLoaded(dialogs, 'font');
+		await openLoaded(dialogs, 'paragraph');
 		expect(dialogs.list.filter((dialog) => dialog.isOpen)).toHaveLength(1);
-		expect(isDialogOpen(dialogs.elements[1]!)).toBe(true);
+		expect(isDialogOpen(dialogs.elements[1]!.firstElementChild as HTMLElement)).toBe(true);
 		dialogs.closeAll();
-		expect(dialogs.elements.every((element) => !isDialogOpen(element))).toBe(true);
+		expect(dialogs.list.every((dialog) => !dialog.isOpen)).toBe(true);
 	});
 });
 
 describe('dialog localization and DOM hygiene', () => {
-	it('localizes the fields each time a dialog opens', () => {
+	it('localizes the fields each time a dialog opens', async () => {
 		const { dialogs } = setup({});
 		dialogs.setLocale('fr');
-		dialogs.open('paragraph');
-		const root = dialogs.elements[1]!;
+		await openLoaded(dialogs, 'paragraph');
+		const root = dialogs.elements[1]!.firstElementChild as HTMLElement;
 		expect(headingOf(root)).toBe('Paragraphe');
 		expect(
 			root.querySelector('[data-localearialabel="Keep with next"]')!.getAttribute('aria-label'),
 		).toBe('Paragraphes solidaires');
 		dialogs.closeAll();
 		dialogs.setLocale('de');
-		dialogs.open('font');
-		expect(headingOf(dialogs.elements[0]!)).toBe('Schriftart');
+		await openLoaded(dialogs, 'font');
+		expect(headingOf(dialogs.elements[0]!.firstElementChild as HTMLElement)).toBe('Schriftart');
 	});
 
-	it('keeps no fields in the document while closed, so names never collide', () => {
+	it('keeps no fields in the document while closed, so names never collide', async () => {
 		const { dialogs } = setup({});
 		expect(dialogs.elements.every((element) => element.childElementCount === 0)).toBe(true);
-		dialogs.open('paragraph');
+		await openLoaded(dialogs, 'paragraph');
 		expect(dialogs.elements[1]!.querySelector('[aria-label="Line spacing"]')).not.toBeNull();
 		dialogs.closeAll();
 		expect(document.querySelectorAll('[aria-label="Line spacing"]')).toHaveLength(0);

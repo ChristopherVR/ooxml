@@ -8,7 +8,7 @@ import {
 	acceptAllChanges,
 	rejectAllChanges,
 } from './review-commands';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import JSZip from 'jszip';
 import * as Y from 'yjs';
 import { createDocument, saveDocx } from 'ooxml-core/docx';
@@ -438,12 +438,18 @@ describe('Word Yjs collaboration', () => {
 		expect(viewOf(a).dom.querySelector('strong')!.style.fontWeight).toBe('');
 		expect(viewOf(b).state.doc.toJSON()).toEqual(source);
 	});
-	it('applies tracking dialog preferences as one shared undo operation', () => {
+	it('applies tracking dialog preferences as one shared undo operation', async () => {
 		const peers = pair();
 		const a = mount();
 		const b = mount();
 		start(a, b, peers);
 		a.shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="Tracking options"]')!.click();
+		// The dialog's module loads on the first open.
+		await vi.waitFor(() =>
+			expect(
+				a.shadowRoot!.querySelector('office-ui-dialog[data-title="Tracking options"]'),
+			).not.toBeNull(),
+		);
 		const dialog = a.shadowRoot!.querySelector<HTMLElement>(
 			'office-ui-dialog[data-title="Tracking options"]',
 		)!;

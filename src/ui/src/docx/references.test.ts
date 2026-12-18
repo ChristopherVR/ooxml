@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { insertCaption, renumberCaptions, seqInstruction, seqLabelOf } from './caption-commands';
 import { insertCrossReference, referenceTargets } from './cross-reference-commands';
 import { FormatDialogs } from './format-dialogs';
+import { openLoaded } from './format-dialogs.test-util';
 import { createRibbon } from './ribbon';
 import { schema } from './schema';
 import { isDialogOpen } from './dialog-shell';
@@ -218,23 +219,23 @@ describe('caption and cross-reference dialogs', () => {
 	const button = (root: ParentNode, text: string) =>
 		[...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === text)!;
 
-	it('the caption dialog inserts a caption and defaults tables to above', () => {
+	it('the caption dialog inserts a caption and defaults tables to above', async () => {
 		const { view, dialogs } = setup();
-		dialogs.open('caption');
+		await openLoaded(dialogs, 'caption');
 		const root = dialogs.elements[3]!;
 		field(root, 'Caption').value = 'Sales';
 		button(root, 'OK').click();
 		expect(texts(view).some((t) => t === 'Figure 1: Sales')).toBe(true);
-		dialogs.open('caption');
+		await openLoaded(dialogs, 'caption');
 		const again = dialogs.elements[3]!;
 		field(again, 'Label').value = 'Table';
 		field(again, 'Label').dispatchEvent(new Event('change'));
 		expect(field(again, 'Position').value).toBe('above');
 	});
 
-	it('the cross-reference dialog lists targets by type and inserts a reference', () => {
+	it('the cross-reference dialog lists targets by type and inserts a reference', async () => {
 		const { view, dialogs } = setup();
-		dialogs.open('crossReference');
+		await openLoaded(dialogs, 'crossReference');
 		const root = dialogs.elements[4]!;
 		expect([...field(root, 'For which item').options].map((o) => o.textContent)).toEqual(['Intro']);
 		expect(button(root, 'Insert').disabled).toBe(false);
@@ -251,10 +252,10 @@ describe('caption and cross-reference dialogs', () => {
 		kind.dispatchEvent(new Event('change'));
 		caretIn(view, 1);
 		button(root, 'Insert').click();
-		expect(isDialogOpen(dialogs.elements[4]!)).toBe(true);
+		expect(isDialogOpen(dialogs.elements[4]!.firstElementChild as HTMLElement)).toBe(true);
 		expect(view.state.doc.child(1).textContent).toContain('Intro');
 		button(root, 'Close').click();
-		expect(isDialogOpen(dialogs.elements[4]!)).toBe(false);
+		expect(isDialogOpen(dialogs.elements[4]!.firstElementChild as HTMLElement)).toBe(false);
 	});
 
 	it('has ribbon buttons for both on the References tab', () => {
