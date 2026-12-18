@@ -24,7 +24,7 @@ const { bytes: pdf, report, attachments } = await exportEmailPdf(message, { pdfA
   its CRC checked; HTML encapsulated in RTF ([MS-OXRTFEX] `\fromhtml1`) is recovered, and other
   RTF gives its plain text and its formatting as simple HTML (`htmlSource: 'rtf'`): paragraphs
   with their alignment, indents and spacing, runs with their weight, slant, underline, strike,
-  size, colour, shading and font. An appointment or meeting
+  size, colour, shading and font, and tables with their column widths. An appointment or meeting
   request (`IPM.Appointment`, `IPM.Schedule.Meeting.*`) gives its start and end times.
 - `parseEmail(bytes)` picks the reader by the first bytes.
 
@@ -34,11 +34,13 @@ Both produce one `EmailMessage`: `subject`, `from`, `to`, `cc`, `bcc`, `date`, `
 `warnings`. An attachment the HTML body shows through `cid:` is marked `inline`.
 
 `calendar` is the meeting a message carries: the first event of a `text/calendar` part (an
-invitation, read by `parseCalendar`: method, summary, location, organizer and the start and end
+invitation, read by `parseCalendar`: method, summary, location, organizer, up to 200 attendees with
+their role and answer, the first recurrence rule as written, and the start and end
 in their time zone; a zone the platform does not know, such as a Windows zone name, keeps the
 wall-clock time and the zone's name) or an Outlook appointment's subject and times. The
-`text/calendar` part is still returned as an attachment. Recurrence, attendees and their answers
-are not read.
+`text/calendar` part is still returned as an attachment. The PDF and HTML header
+block puts common recurrence rules into English words and prints any other rule as written, marked
+as not described. An Outlook item's recurrence and attendees are not read.
 
 ### Limits
 
@@ -177,13 +179,15 @@ styles and `data:` pictures only) backs the sanitiser up, so the document loads 
   pictures on the web are not printed; their colour is.
 - Arabic marks (harakat) keep the place their glyph gives them (the font's mark positioning is not
   read), and other scripts that need shaping, such as Devanagari, are printed letter by letter.
-- In an `<svg>`: filters, masks, patterns, `<use>`, `<foreignObject>`, animation and right-to-left
+- In an `<svg>`: filters, masks, patterns, the view box of a `<symbol>`
+  drawn by `<use>` (a `<use>` of an element in the same drawing is drawn, within limits),
+  `<foreignObject>`, animation and right-to-left
   text. An `<svg>` used as an `<img>` or background picture is not printed.
 - Pictures are printed only from `cid:` attachments and `data:` URLs: PNG, JPEG and the first frame
   of a GIF. Pictures on the web are never downloaded; their descriptions are printed instead
   (reported as `remote-picture`).
-- Of an ordinary RTF body (not encapsulated HTML), tables (cells are separated by tabs), lists'
-  numbering beyond their text, pictures and objects are not kept.
+- Of an ordinary RTF body (not encapsulated HTML), table borders and
+  merged cells, lists' numbering beyond their text, pictures and objects are not kept.
 - `.msg` OLE object attachments are listed but not extracted, and named properties (so an
   appointment's location), S/MIME signed or encrypted content and recurring meetings are not
   interpreted. Signed or encrypted `.eml`
