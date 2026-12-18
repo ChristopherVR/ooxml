@@ -223,17 +223,32 @@ export function mountDiskSearch({ store, open, refresh }) {
 			download(file);
 			return;
 		}
-		const sources = await locationRecords('sources', 'getAll');
-		const docs = await store.listInfo();
-		const exists = (id) => docs.some((doc) => doc.id === id);
-		const linked = sources.find(
-			(s) => s.folderId === entry.folderId && s.path === entry.path && exists(s.id),
-		);
-		const pending = pendingLinks.get(key);
-		const previousId = linked?.id ?? (exists(pending) ? pending : undefined);
-		const doc = previousId
-			? await store.get(previousId)
-			: await store.create(file.name, file.bytes);
+		// After selection, an aborted workspace operation isn't a cancelled folder picker.
+		let linked, doc;
+		try {
+			const sources = await locationRecords('sources', 'getAll');
+			const docs = await store.listInfo();
+			const exists = (id) => docs.some((candidate) => candidate.id === id);
+			linked = sources.find(
+				(s) => s.folderId === entry.folderId && s.path === entry.path && exists(s.id),
+			);
+			const pending = pendingLinks.get(key);
+			const previousId = linked?.id ?? (exists(pending) ? pending : undefined);
+			if (previousId) doc = await store.get(previousId);
+		} catch (cause) {
+			throw new Error('Could not look up the workspace copy. Select the file again to retry.', {
+				cause,
+			});
+		}
+		if (!doc) {
+			try {
+				doc = await store.create(file.name, file.bytes);
+			} catch (cause) {
+				throw new Error('Could not save a workspace copy. Select the file again to retry.', {
+					cause,
+				});
+			}
+		}
 		let linkFailed = false;
 		if (!linked) {
 			try {

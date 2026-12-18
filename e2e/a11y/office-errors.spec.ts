@@ -1079,6 +1079,71 @@ for (const interruption of ['getFile', 'arrayBuffer'] as const) {
 	});
 }
 
+for (const phase of ['lookup', 'create'] as const) {
+	test(`connected-folder workspace ${phase} failure allows retry without a duplicate`, async ({
+		page,
+	}) => {
+		await openHome(page);
+		const workbook = await excelWorkbook();
+		await page.evaluate(
+			async ({ name, bytes }) => {
+				const root = await navigator.storage.getDirectory();
+				const folder = await root.getDirectoryHandle('Team reports', { create: true });
+				const handle = await folder.getFileHandle(name, { create: true });
+				const writer = await handle.createWritable();
+				await writer.write(Uint8Array.from(bytes));
+				await writer.close();
+				Object.defineProperty(window, 'showDirectoryPicker', { value: async () => folder });
+			},
+			{ name: workbook.name, bytes: Array.from(workbook.buffer) },
+		);
+		await page.locator('#storage-toggle').click();
+		const menu = page.locator('#storage-menu');
+		await menu.getByRole('button', { name: 'Connect folder…' }).click();
+		await expect(menu.getByText('Team reports', { exact: true })).toBeVisible();
+		await page.keyboard.press('Escape');
+		const file = page.locator('#disk-search [data-disk-open]').filter({ hasText: workbook.name });
+		await expect(file).toBeVisible();
+		await page.evaluate((phase) => {
+			const transaction = IDBDatabase.prototype.transaction;
+			IDBDatabase.prototype.transaction = function (stores, mode, options) {
+				const tx = transaction.call(this, stores, mode, options);
+				const match =
+					phase === 'lookup'
+						? stores === 'sources' && mode === 'readonly'
+						: Array.isArray(stores) && stores.includes('documents') && mode === 'readwrite';
+				if (match) {
+					IDBDatabase.prototype.transaction = transaction;
+					queueMicrotask(() => tx.abort());
+				}
+				return tx;
+			};
+		}, phase);
+		await file.click();
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			phase === 'lookup'
+				? 'Could not look up the workspace copy. Select the file again to retry.'
+				: 'Could not save a workspace copy. Select the file again to retry.',
+		);
+		await expect(page.locator('xlsx-editor')).toHaveCount(0);
+		await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+		await file.click();
+		await expect(page.locator('xlsx-editor')).toBeVisible();
+		const tab = page.getByRole('tab', { name: /Accessible sales\.xlsx/u });
+		const id = await tab.getAttribute('data-open');
+		expect(id).toBeTruthy();
+		await tab.click({ button: 'middle' });
+		await expect(tab).toHaveCount(0);
+		await expect(
+			page.getByRole('button', { name: 'File actions: Accessible sales.xlsx' }),
+		).toHaveCount(1);
+		await file.click();
+		await expect(tab).toHaveAttribute('data-open', id!);
+		await expect(errors).toBeHidden();
+	});
+}
+
 test('a temporary failure loading connected folders can be retried without reloading Office', async ({
 	page,
 }) => {
