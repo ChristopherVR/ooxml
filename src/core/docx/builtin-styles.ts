@@ -9,6 +9,7 @@ import {
 } from './builtin-style-definitions.generated';
 import { parseRunStyleCatalog } from './character-styles';
 import type { StyleCatalogs } from './edit-styles';
+import type { DocumentProtection } from './form-field-model';
 import { readLatentStyles, type LatentStyles } from './latent-styles';
 import { createListDefinition } from './numbering-editing';
 import type { NumberingCatalog } from './numbering-model';
@@ -133,10 +134,11 @@ export function latentStyleLocked(latent: LatentStyles | undefined, id: string):
 /**
  * The built-in styles the document has not defined that Word lists, by the document's
  * `w:latentStyles` table (Word 16's for a document without one): a semi-hidden latent style is
- * left out, except that Word offers Heading n+1 once Heading n is defined.
+ * left out, except that Word offers Heading n+1 once Heading n is defined. Locked ones are left
+ * out too while the document's formatting protection is enforced.
  */
 export function latentStyleChoices(
-	catalogs: Definitions,
+	catalogs: Definitions & { protection?: DocumentProtection },
 	latent: LatentStyles | undefined,
 ): LatentStyleChoice[] {
 	const choices: LatentStyleChoice[] = [];
@@ -146,6 +148,9 @@ export function latentStyleChoices(
 		const heading = /^Heading(\d)$/.exec(id);
 		const previousUsed = heading && defined(catalogs, `Heading${Number(heading[1]) - 1}`);
 		if (settings.semiHidden && !previousUsed) continue;
+		// Locked styles are not offered while formatting protection is enforced.
+		if (settings.locked && catalogs.protection?.enforced && catalogs.protection.formatting)
+			continue;
 		const { uiPriority: _uiPriority, quickFormat: _quickFormat, ...rest } = own;
 		choices.push({
 			...rest,

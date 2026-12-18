@@ -49,7 +49,7 @@ function start(protection: DocumentProtection | undefined, user = 'Ann') {
 		schema,
 		plugins: [
 			editRestrictionPlugin(
-				() => protection,
+				() => ({ protection }),
 				() => user,
 			),
 		],
@@ -109,7 +109,7 @@ describe('edit restriction guard', () => {
 				doc,
 				plugins: [
 					editRestrictionPlugin(
-						() => protectedBy('readOnly'),
+						() => ({ protection: protectedBy('readOnly') }),
 						() => user,
 					),
 				],
@@ -200,7 +200,7 @@ describe('exceptions', () => {
 			doc,
 			plugins: [
 				editRestrictionPlugin(
-					() => undefined,
+					() => ({}),
 					() => 'Ann',
 				),
 			],

@@ -2234,8 +2234,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       ECMA-376 hash, written back on save).
 - [ ] **P2** Restrict Editing leftovers: only "Everyone" exceptions (no per-user list); an
       exception that continues across paragraphs or sits between blocks, and column-range
-      permissions (`w:colFirst`), are enforced but cannot be edited in the pane; the allowed-styles
-      list of formatting restrictions is kept but not enforced; the Word 97 four-byte `w:hash`
+      permissions (`w:colFirst`), are enforced but cannot be edited in the pane; formatting protection
+      ("Limit formatting to a selection of styles")
+      refuses direct character and paragraph formatting and locked styles (`w:locked` on styles and
+      latent styles) and disables those commands, but the pane cannot choose which styles are locked
+      and table, page and picture formatting are not limited; the Word 97 four-byte `w:hash`
       (no `cryptAlgorithmSid`) cannot be verified, so that protection cannot be stopped here.
       Word-written passwords (legacy key text, SHA-1/256/384/512 by sid) are checked against
       fixtures saved by Word 16 (SHA-512 only; the other sids are checked against an independent

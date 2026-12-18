@@ -2,13 +2,16 @@
 // the ribbon: editing tabs are disabled (the viewing commands stay), and Track Changes and
 // Accept/Reject are disabled when tracked changes protection owns them.
 import type { DocumentProtection } from 'ooxml-core/docx';
-import { editRestrictionOf } from 'ooxml-core/docx/ui';
+import {
+	EDITING_CONTROLS,
+	editRestrictionOf,
+	FORMATTING_CONTROLS,
+	formattingRestricted,
+	reviewLabelsLocked,
+	STAYS_ON,
+} from 'ooxml-core/docx/ui';
 import { findLocalizedControl, translate, type EditorLocale } from './localization';
 
-const EDITING_PANELS = ['Home', 'Insert', 'Layout', 'References', 'Mailings', 'Table'];
-/** Commands that still work: they read, copy or search, or change nothing in the document. */
-const STAYS_ON = new Set(['Copy', 'Select all', 'Find and replace', 'Show paragraph marks']);
-const REVIEW_LABELS = ['Track changes', 'Accept', 'Reject', 'Accept all', 'Reject all'];
 const REASON = 'Editing is restricted by document protection';
 
 const TITLE = 'data-protection-title';
@@ -25,27 +28,24 @@ export function syncProtectionControls(
 		if (!control.hasAttribute(TITLE)) control.setAttribute(TITLE, control.title);
 		control.title = translate(locale, REASON);
 	};
+	const lockAll = (selector: string) => {
+		for (const control of toolbar.querySelectorAll<HTMLElement>(selector))
+			if (
+				!STAYS_ON.has(control.dataset.localearialabel ?? control.getAttribute('aria-label') ?? '')
+			)
+				lock(control);
+	};
 	// Put back the tooltips of controls an earlier protection disabled.
 	for (const control of toolbar.querySelectorAll<HTMLElement>(`[${TITLE}]`)) {
 		control.title = control.getAttribute(TITLE) ?? '';
 		control.removeAttribute(TITLE);
 	}
+	// Formatting protection greys out direct formatting only; styles stay (locked ones are not offered).
+	if (formattingRestricted(protection)) lockAll(FORMATTING_CONTROLS);
 	if (!restriction) return;
-	if (restriction !== 'trackedChanges')
-		for (const panel of EDITING_PANELS)
-			for (const control of toolbar.querySelectorAll<HTMLElement>(
-				`.ribbon-panel[data-panel="${panel}"] button, .ribbon-panel[data-panel="${panel}"] select, .ribbon-panel[data-panel="${panel}"] input`,
-			)) {
-				const label = control.dataset.localearialabel ?? control.getAttribute('aria-label') ?? '';
-				if (!STAYS_ON.has(label)) lock(control);
-			}
-	// Tracked changes protection owns Track Changes and the accept/reject commands; a read only
-	// document takes no comments either.
-	const reviewLabels =
-		restriction === 'readOnly'
-			? [...REVIEW_LABELS, 'Add comment', 'Delete comment']
-			: REVIEW_LABELS;
-	for (const label of reviewLabels) {
+	if (restriction !== 'trackedChanges') lockAll(EDITING_CONTROLS);
+	// Tracked changes protection owns Track Changes and the accept/reject commands.
+	for (const label of reviewLabelsLocked(restriction)) {
 		const control = findLocalizedControl<HTMLButtonElement>(toolbar, label);
 		if (control) lock(control);
 	}

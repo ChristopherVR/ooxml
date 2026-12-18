@@ -107,7 +107,9 @@ export {
 } from '../find-format-replace';
 export * from '../find-format-document';
 export * from './edit-restriction';
+export * from './restricted-controls';
 export {
+	allowedStyles,
 	formattingRestricted,
 	isStyleLocked,
 	type StyleLockSource,

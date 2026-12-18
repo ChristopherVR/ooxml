@@ -13,6 +13,7 @@ import {
 	type StyleMetadata,
 } from 'ooxml-core/docx';
 import type { EditorView } from 'prosemirror-view';
+import { allowedStyles as unlocked } from 'ooxml-core/docx/ui';
 import { characterStyleAtSelection } from './character-style-picker';
 import { emit } from './events';
 import { translate, translateTemplate, type EditorLocale } from './localization';
@@ -151,7 +152,7 @@ function currentData(
 	controls: { select: HTMLSelectElement; pane: StylesPane; showPane: () => void },
 ): StylesData {
 	const { view, model, locale } = latest;
-	const definitions = Object.values(model.paragraphStyles?.styles ?? {});
+	const definitions = unlocked(model, Object.values(model.paragraphStyles?.styles ?? {}));
 	const normal = definitions.find((style) => style.isDefault);
 	const author = (modify: boolean) => {
 		if (!latest.canAuthor || !latest.view.editable || openDialogs.get(group)?.isConnected) return;
@@ -176,7 +177,7 @@ function currentData(
 		...listedStyles(offered.filter((style) => !style.isDefault)).map(galleryEntry(locale)),
 	];
 	const characterDefinitions = listedStyles([
-		...Object.values(model.characterStyles?.styles ?? {}).filter(
+		...unlocked(model, Object.values(model.characterStyles?.styles ?? {})).filter(
 			(style) => style.type === 'character',
 		),
 		...latent.filter((style) => style.kind === 'character'),
@@ -226,7 +227,7 @@ export function syncStylePicker(
 	Object.assign(controls.latest, latest);
 	const { select, gallery, render } = controls;
 	select.setAttribute('aria-label', translate(locale, 'styles.label'));
-	const definitions = Object.values(model.paragraphStyles?.styles ?? {});
+	const definitions = unlocked(model, Object.values(model.paragraphStyles?.styles ?? {}));
 	const selected = String(view.state.selection.$from.parent.attrs.style ?? '');
 	const latent = latentStyleChoices(model, model.latentStyles).filter(
 		(style) => style.kind === 'paragraph',

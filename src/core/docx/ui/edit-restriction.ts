@@ -23,6 +23,8 @@ import type { DocumentProtection, PermissionRange } from '../model';
 import {
 	formattingRestricted,
 	formattingTransactionAllowed,
+	isStyleLocked,
+	type StyleLockSource,
 	stripPastedFormatting,
 } from './formatting-restriction';
 
@@ -143,18 +145,20 @@ export function transactionAllowed(
 
 /**
  * Rejects local edits the enforced restriction forbids. `user` names the person whose exceptions
- * count (the review author); the editable ranges follow the text through edits.
+ * count (the review author); `model` also gives the styles that formatting protection locks; the editable ranges follow the text through edits.
  */
 export function editRestrictionPlugin(
-	protection: () => DocumentProtection | undefined,
+	model: () => StyleLockSource & { protection?: DocumentProtection | undefined },
 	user: () => string,
-	styleLocked: (styleId: string) => boolean = () => false,
 ): Plugin<EditableRange[]> {
+	const protection = () => model().protection;
 	return new Plugin<EditableRange[]>({
 		key: editRestrictionKey,
 		props: {
 			transformPasted: (slice) =>
-				formattingRestricted(protection()) ? stripPastedFormatting(slice, styleLocked) : slice,
+				formattingRestricted(protection())
+					? stripPastedFormatting(slice, (id) => isStyleLocked(model(), id))
+					: slice,
 		},
 		state: {
 			init: (_config, state) => permissionRanges(state.doc),
@@ -217,7 +221,7 @@ export function editRestrictionPlugin(
 			return (
 				!formattingRestricted(current) ||
 				(!tr.docChanged && !tr.storedMarksSet) ||
-				formattingTransactionAllowed(tr, state, styleLocked)
+				formattingTransactionAllowed(tr, state, (id) => isStyleLocked(model(), id))
 			);
 		},
 	});

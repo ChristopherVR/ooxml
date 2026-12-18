@@ -56,6 +56,15 @@ const LIST_ATTRIBUTES = new Set(['numId', 'ilvl', 'listIndentLeftTwips', 'listHa
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
+/** The styles the user may apply: formatting protection leaves out the locked ones. */
+export const allowedStyles = <T extends { id: string }>(
+	model: StyleLockSource & { protection?: DocumentProtection },
+	styles: T[],
+): T[] =>
+	formattingRestricted(model.protection)
+		? styles.filter((style) => !isStyleLocked(model, style.id))
+		: styles;
+
 type Locked = (styleId: string) => boolean;
 
 /** Whether a paragraph may change from `before` to `after` (a changed `style` must be allowed). */

@@ -49,9 +49,14 @@ function start(...paragraphs: ReturnType<typeof para>[]) {
 		plugins: [
 			history(),
 			editRestrictionPlugin(
-				() => protection,
+				() => ({
+					protection,
+					latentStyles: {
+						defaults: {},
+						exceptions: [...LOCKED].map((name) => ({ name, locked: true })),
+					},
+				}),
 				() => 'Ann',
-				locked,
 			),
 		],
 	});

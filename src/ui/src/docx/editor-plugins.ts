@@ -115,7 +115,7 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 		contentControlViewPlugin(),
 		formFieldGuardPlugin(() => host.model().protection),
 		editRestrictionPlugin(
-			() => host.model().protection,
+			() => host.model(),
 			() => host.reviewAuthor(),
 		),
 		editableRegionViewPlugin(
