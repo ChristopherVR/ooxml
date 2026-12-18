@@ -49,6 +49,23 @@ gains the same handle without a breaking change.
 - Svelte: `teamsBuildingBlocks` and the `teamsBlock` action place the channel list, messages, composer and call panes in your own layout.
 - Solid: `createTeamsState` follows a client or the workspace on screen as a signal.
 - Solid: `createTeamsBuildingBlocks` and `TeamsBlock` place the channel list, messages, composer and call panes in your own layout.
+- React: `useTeamsCollaboration(ref)` reports who is in the workspace and the state of the connection.
+- React: `useTeamsAssistant(ref, options)` lets your own AI assistant list conversations, read messages and draft one. A draft is posted only after a person approves it. There is no built-in model or chat panel.
+- Vue: `useTeamsCollaboration(ref)` reports who is in the workspace and the state of the connection.
+- Vue: `useTeamsAssistant(ref, options)` lets your own AI assistant list conversations, read messages and draft one. A draft is posted only after a person approves it. There is no built-in model or chat panel.
+- Angular: `injectTeamsCollaboration(workspace)` reports who is in the workspace and the state of the connection.
+- Angular: `injectTeamsAssistant(workspace, options)` lets your own AI assistant list conversations, read messages and draft one. A draft is posted only after a person approves it. There is no built-in model or chat panel.
+- Svelte: `useTeamsCollaboration(source)` (from `openteams-svelte-viewer/runtime`) reports who is in the workspace and the state of the connection.
+- Svelte: `useTeamsAssistant(source, options)` (from `openteams-svelte-viewer/runtime`) lets your own AI assistant list conversations, read messages and draft one. A draft is posted only after a person approves it. There is no built-in model or chat panel.
+- Solid: `createTeamsCollaboration(source)` reports who is in the workspace and the state of the connection.
+- Solid: `createTeamsAssistant(source, options)` lets your own AI assistant list conversations, read messages and draft one. A draft is posted only after a person approves it. There is no built-in model or chat panel.
+- All five: a `theme` option (`light`, `dark` or `auto`), and a shared provider that gives every Office component below it the same theme and language. Teams ignores the shared colours.
+
+### Fixed
+
+- React: `useTeamsState` and `useTeamsBuildingBlocks` follow a workspace that is removed and shown again.
+- Svelte: Removing a running workspace inside `{#if}` no longer raises `state_unsafe_mutation`.
+- All five: an Add a tab dialog that is reopened quickly stays open.
 
 ## 2026-12-16
 

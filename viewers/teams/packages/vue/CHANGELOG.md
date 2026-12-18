@@ -24,6 +24,13 @@ The template ref on `<Teams>` now carries the full workspace handle. `teams.valu
 - `useTeamsState(ref)` follows the workspace on screen, across reconnects.
 - `useTeamsBuildingBlocks` and `<TeamsBlock>` place the channel list, messages, composer and call panes in your own layout.
 - Events for client changes, the connection status, errors and sign-in sessions.
+- `useTeamsCollaboration(ref)` reports who is in the workspace and the state of the connection.
+- `useTeamsAssistant(ref, options)` lets your own AI assistant list conversations, read messages and draft one. A draft is posted only after a person approves it. There is no built-in model or chat panel.
+- A `theme` option (`light`, `dark` or `auto`), and `<OfficeDefaultsProvider>` or `provideOfficeDefaults` to give every Office component below it the same theme and language. Teams ignores the shared colours.
+
+### Fixed
+
+- An Add a tab dialog that is reopened quickly stays open.
 
 Guides: [Vue](https://christophervr.github.io/ooxml/teams/frameworks/vue), [how the bindings work](https://christophervr.github.io/ooxml/teams/bindings) and [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
 

@@ -23,6 +23,13 @@ entries are generated from [Conventional Commits](https://www.conventionalcommit
 - `createTeamsState` follows a client or the workspace on screen as a signal.
 - `createTeamsBuildingBlocks` and `TeamsBlock` place the channel list, messages, composer and call panes in your own layout.
 - Events for client changes, the connection status, errors and sign-in sessions.
+- `createTeamsCollaboration(source)` reports who is in the workspace and the state of the connection.
+- `createTeamsAssistant(source, options)` lets your own AI assistant list conversations, read messages and draft one. A draft is posted only after a person approves it. There is no built-in model or chat panel.
+- A `theme` option (`light`, `dark` or `auto`), and `<OfficeDefaultsProvider>` to give every Office component below it the same theme and language. Teams ignores the shared colours.
+
+### Fixed
+
+- An Add a tab dialog that is reopened quickly stays open.
 
 Guides: [Solid](https://christophervr.github.io/ooxml/teams/frameworks/solid), [how the bindings work](https://christophervr.github.io/ooxml/teams/bindings) and [building blocks](https://christophervr.github.io/ooxml/teams/building-blocks).
 
