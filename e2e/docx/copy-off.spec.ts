@@ -117,6 +117,8 @@ test.describe('customization.capabilities.copy: false', () => {
 		await page.mouse.move(from.x + 40, from.y + from.height, { steps: 4 });
 		await page.mouse.move(to.x + to.width - 2, to.y + to.height / 2, { steps: 8 });
 		await page.mouse.up();
+		// On its own first: a drop that missed leaves the text where it was, a lost one does not.
+		await expect(surface(page)).toContainText('Confidential words');
 		await expect(surface(page).locator('p').nth(1)).toContainText(/Second line.*Confidential/);
 	});
 
