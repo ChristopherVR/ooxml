@@ -7,7 +7,7 @@ import { specialCellConstants } from './excel-special-cells';
 import { combineRanges, unionAreas } from './excel-areas';
 import { excelRanges, xlDirection } from './excel-range-object';
 import { underlineConstants } from './excel-format';
-import { interiorConstants } from './excel-interior';
+import type { ExcelHostExtras } from './excel-extras';
 import type { StylePatch } from '../../xlsx/styles';
 import type {
 	CellStyle,
@@ -102,12 +102,17 @@ export function excelVbaHost(input: {
 	readonly activeSheet: () => number;
 	readonly readOnly: () => boolean;
 	readonly isAddin?: () => boolean;
-	/** Evaluates a formula without cell references, as the worksheet functions do. */
+	/**
+	 * Evaluates a formula of this workbook for the larger worksheet functions in `extras`. It sees
+	 * only this workbook's cells; the host must refuse (throw) once the workbook is not the open one.
+	 */
 	readonly evaluate?: (formula: string) => CellValue[][];
+	/** The parts of the Excel object model in `ooxml-core/vba/run/excel`. */
+	readonly extras?: ExcelHostExtras;
 	readonly selection?: (activeCell: boolean) => CellRange | readonly CellRange[] | undefined;
 }): VbaOfficeHost {
 	return (objects) => {
-		defineExcelClasses(objects);
+		defineExcelClasses(objects, input.extras);
 		const refs = new RangeReferences(objects, (sheet, name) => namedArea(input, sheet, name));
 		const events = excelEvents(
 			objects,
@@ -124,7 +129,7 @@ export function excelVbaHost(input: {
 			(sheet): VbaWireObject => tabs.wrap(sheet),
 			events,
 		);
-		const functions = excelFunctions(objects, refs, range, input.evaluate);
+		const functions = excelFunctions(objects, refs, range, input.extras?.functions, input.evaluate);
 		const names = excelNames(objects, input, {
 			application: () => application,
 			workbook: () => workbook,
@@ -260,7 +265,7 @@ export function excelVbaHost(input: {
 				xlSheetVeryHidden: 2,
 				...xlDirection,
 				...underlineConstants,
-				...interiorConstants,
+				...input.extras?.interior?.constants,
 				...referenceStyles,
 				...sheetTypes,
 				...findConstants,

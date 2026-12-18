@@ -1,4 +1,4 @@
-﻿{
+{
     "data":  {
                  "A1":  1.5,
                  "A2":  2.5,
@@ -23,6 +23,56 @@
              },
     "cases":  [
                   {
+                      "name":  "Acos",
+                      "args":  [
+                                   0.5
+                               ],
+                      "result":  1.0471975511965976
+                  },
+                  {
+                      "name":  "Acos",
+                      "args":  [
+                                   2
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Asin",
+                      "args":  [
+                                   0.5
+                               ],
+                      "result":  0.52359877559829893
+                  },
+                  {
+                      "name":  "Asin",
+                      "args":  [
+                                   2
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Atan2",
+                      "args":  [
+                                   1,
+                                   2
+                               ],
+                      "result":  1.1071487177940904
+                  },
+                  {
+                      "name":  "Atan2",
+                      "args":  [
+                                   0,
+                                   0
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
                       "name":  "Ceiling",
                       "args":  [
                                    2.1,
@@ -35,6 +85,56 @@
                       "args":  [
                                    2.1,
                                    -1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Ceiling_Math",
+                      "args":  [
+                                   2.1
+                               ],
+                      "result":  3
+                  },
+                  {
+                      "name":  "Ceiling_Math",
+                      "args":  [
+                                   -2.5,
+                                   2,
+                                   1
+                               ],
+                      "result":  -4
+                  },
+                  {
+                      "name":  "Combin",
+                      "args":  [
+                                   5,
+                                   2
+                               ],
+                      "result":  10
+                  },
+                  {
+                      "name":  "Combin",
+                      "args":  [
+                                   2,
+                                   5
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Degrees",
+                      "args":  [
+                                   3.14159265358979
+                               ],
+                      "result":  179.99999999999983
+                  },
+                  {
+                      "name":  "Degrees",
+                      "args":  [
+                                   "a"
                                ],
                       "result":  {
                                      "error":  true
@@ -89,6 +189,22 @@
                       "result":  {
                                      "error":  true
                                  }
+                  },
+                  {
+                      "name":  "Floor_Math",
+                      "args":  [
+                                   2.7
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Floor_Math",
+                      "args":  [
+                                   -2.5,
+                                   2,
+                                   1
+                               ],
+                      "result":  -2
                   },
                   {
                       "name":  "Ln",
@@ -265,6 +381,40 @@
                       "args":  [
                                    0,
                                    -1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Quotient",
+                      "args":  [
+                                   10,
+                                   3
+                               ],
+                      "result":  3
+                  },
+                  {
+                      "name":  "Quotient",
+                      "args":  [
+                                   1,
+                                   0
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Radians",
+                      "args":  [
+                                   180
+                               ],
+                      "result":  3.1415926535897931
+                  },
+                  {
+                      "name":  "Radians",
+                      "args":  [
+                                   "a"
                                ],
                       "result":  {
                                      "error":  true
@@ -654,6 +804,32 @@
                                  }
                   },
                   {
+                      "name":  "Covar",
+                      "args":  [
+                                   {
+                                       "range":  "C1:C3"
+                                   },
+                                   {
+                                       "range":  "E1:E3"
+                                   }
+                               ],
+                      "result":  1.6666666666666667
+                  },
+                  {
+                      "name":  "Covar",
+                      "args":  [
+                                   {
+                                       "range":  "C1:C3"
+                                   },
+                                   {
+                                       "range":  "E1:E2"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
                       "name":  "Slope",
                       "args":  [
                                    {
@@ -693,6 +869,32 @@
                   },
                   {
                       "name":  "Intercept",
+                      "args":  [
+                                   {
+                                       "range":  "E1:E2"
+                                   },
+                                   {
+                                       "range":  "C1:C3"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "RSq",
+                      "args":  [
+                                   {
+                                       "range":  "E1:E3"
+                                   },
+                                   {
+                                       "range":  "C1:C3"
+                                   }
+                               ],
+                      "result":  0.98684210526315785
+                  },
+                  {
+                      "name":  "RSq",
                       "args":  [
                                    {
                                        "range":  "E1:E2"
@@ -1297,6 +1499,24 @@
                                  }
                   },
                   {
+                      "name":  "Days",
+                      "args":  [
+                                   44200,
+                                   44100
+                               ],
+                      "result":  100
+                  },
+                  {
+                      "name":  "Days",
+                      "args":  [
+                                   "a",
+                                   1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
                       "name":  "NetworkDays",
                       "args":  [
                                    44200,
@@ -1365,6 +1585,71 @@
                       "args":  [
                                    "a",
                                    1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "YearFrac",
+                      "args":  [
+                                   44200,
+                                   44400
+                               ],
+                      "result":  0.55277777777777781
+                  },
+                  {
+                      "name":  "YearFrac",
+                      "args":  [
+                                   44200,
+                                   44400,
+                                   3
+                               ],
+                      "result":  0.547945205479452
+                  },
+                  {
+                      "name":  "Roman",
+                      "args":  [
+                                   1994
+                               ],
+                      "result":  "MCMXCIV"
+                  },
+                  {
+                      "name":  "Roman",
+                      "args":  [
+                                   -1
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Arabic",
+                      "args":  [
+                                   "MCMXCIV"
+                               ],
+                      "result":  1994
+                  },
+                  {
+                      "name":  "Arabic",
+                      "args":  [
+                                   "zz"
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Fisher",
+                      "args":  [
+                                   0.5
+                               ],
+                      "result":  0.54930614433405489
+                  },
+                  {
+                      "name":  "Fisher",
+                      "args":  [
+                                   2
                                ],
                       "result":  {
                                      "error":  true
@@ -1491,6 +1776,51 @@
                                    {
                                        "range":  "A1:A1"
                                    }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Mode_Sngl",
+                      "args":  [
+                                   {
+                                       "array":  [
+                                                     1,
+                                                     2,
+                                                     2,
+                                                     3
+                                                 ]
+                                   }
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Mode_Sngl",
+                      "args":  [
+                                   {
+                                       "range":  "A1:A3"
+                                   }
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Standardize",
+                      "args":  [
+                                   3,
+                                   2,
+                                   1
+                               ],
+                      "result":  1
+                  },
+                  {
+                      "name":  "Standardize",
+                      "args":  [
+                                   3,
+                                   2,
+                                   0
                                ],
                       "result":  {
                                      "error":  true
@@ -1628,6 +1958,189 @@
                                    }
                                ],
                       "result":  2
+                  },
+                  {
+                      "name":  "IsNumber",
+                      "args":  [
+                                   1
+                               ],
+                      "result":  true
+                  },
+                  {
+                      "name":  "IsNumber",
+                      "args":  [
+                                   "a"
+                               ],
+                      "result":  false
+                  },
+                  {
+                      "name":  "IsNumber",
+                      "args":  [
+                                   {
+                                       "range":  "A5"
+                                   }
+                               ],
+                      "result":  false
+                  },
+                  {
+                      "name":  "IsText",
+                      "args":  [
+                                   "a"
+                               ],
+                      "result":  true
+                  },
+                  {
+                      "name":  "IsText",
+                      "args":  [
+                                   1
+                               ],
+                      "result":  false
+                  },
+                  {
+                      "name":  "IsText",
+                      "args":  [
+                                   {
+                                       "range":  "A4"
+                                   }
+                               ],
+                      "result":  false
+                  },
+                  {
+                      "name":  "IsNA",
+                      "args":  [
+                                   1
+                               ],
+                      "result":  false
+                  },
+                  {
+                      "name":  "IsNA",
+                      "args":  [
+                                   {
+                                       "range":  "F1"
+                                   }
+                               ],
+                      "result":  true
+                  },
+                  {
+                      "name":  "IsError",
+                      "args":  [
+                                   1
+                               ],
+                      "result":  false
+                  },
+                  {
+                      "name":  "IsError",
+                      "args":  [
+                                   {
+                                       "range":  "F1"
+                                   }
+                               ],
+                      "result":  true
+                  },
+                  {
+                      "name":  "IsLogical",
+                      "args":  [
+                                   true
+                               ],
+                      "result":  true
+                  },
+                  {
+                      "name":  "IsLogical",
+                      "args":  [
+                                   1
+                               ],
+                      "result":  false
+                  },
+                  {
+                      "name":  "IsNonText",
+                      "args":  [
+                                   "a"
+                               ],
+                      "result":  false
+                  },
+                  {
+                      "name":  "IsNonText",
+                      "args":  [
+                                   1
+                               ],
+                      "result":  true
+                  },
+                  {
+                      "name":  "IsEven",
+                      "args":  [
+                                   2
+                               ],
+                      "result":  true
+                  },
+                  {
+                      "name":  "IsEven",
+                      "args":  [
+                                   "a"
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "IsOdd",
+                      "args":  [
+                                   3
+                               ],
+                      "result":  true
+                  },
+                  {
+                      "name":  "IsOdd",
+                      "args":  [
+                                   "a"
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Weekday",
+                      "args":  [
+                                   44200
+                               ],
+                      "result":  2
+                  },
+                  {
+                      "name":  "Weekday",
+                      "args":  [
+                                   44200,
+                                   2
+                               ],
+                      "result":  1
+                  },
+                  {
+                      "name":  "Choose",
+                      "args":  [
+                                   2,
+                                   "a",
+                                   "b"
+                               ],
+                      "result":  "b"
+                  },
+                  {
+                      "name":  "Choose",
+                      "args":  [
+                                   3,
+                                   "a",
+                                   "b"
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
+                  },
+                  {
+                      "name":  "Choose",
+                      "args":  [
+                                   0,
+                                   "a"
+                               ],
+                      "result":  {
+                                     "error":  true
+                                 }
                   },
                   {
                       "name":  "SumProduct",

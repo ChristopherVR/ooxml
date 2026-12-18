@@ -352,12 +352,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and SpecialCells for blanks, constants, formulas, the last cell and visible areas.
       WorksheetFunction supports 13 aggregates,
       four lookup and reference functions, four conditional counts and sums and
-      about seventy more through the formula engine, each checked against Excel
+      95 more through the formula engine (entry `ooxml-core/vba/run/excel`), each compared
+      with the same formula evaluated in Excel, not with a `WorksheetFunction` call
       (the rest, such as Subtotal and the reference-only ones, remain open).
       Excel macros can change the font, text wrapping and the interior (color, pattern,
       pattern color, color index, theme color and tint) of a range and clear formats.
       Gradient fills and per-character styles (`Characters(start, length).Font`) remain
-      open; the budget of `ooxml-core/vba/run` has no room for the latter.
+      open.
       Worker tests cover named ByRef writes and binary strings in dictionary keys,
       arrays and host calls. Calc supports used-area cursors and selection.
       Calc macros can set cell background, font and wrapping on cells, ranges

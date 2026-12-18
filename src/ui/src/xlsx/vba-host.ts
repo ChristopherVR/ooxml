@@ -16,6 +16,7 @@ import {
 	type Worksheet,
 } from 'ooxml-core/xlsx';
 import { calcVbaHost, excelVbaHost, VbaHostError } from 'ooxml-core/vba/run';
+import { excelHostExtras } from 'ooxml-core/vba/run/excel';
 import type { EditorCore } from './editor-core';
 import { canEditNow, commitPending } from './host-workflows';
 
@@ -128,6 +129,9 @@ export function workbookVbaHost(core: EditorCore, signal?: AbortSignal, basic = 
 		codeName: () => current().codeName ?? 'ThisWorkbook',
 		names: () => current().definedNames,
 		isAddin,
+		extras: excelHostExtras,
+		// Only the open workbook is read: `current` refuses once it was replaced or closed, and
+		// every sheet name in the formula comes from a port that `current(sheet)` has vouched for.
 		evaluate: (formula) => {
 			current();
 			if (!core.session) throw new VbaHostError(1004);

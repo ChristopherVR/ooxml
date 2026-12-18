@@ -199,6 +199,11 @@
 			"import": "./dist/vba/run/index.mjs",
 			"require": "./dist/vba/run/index.cjs"
 		},
+		"./vba/run/excel": {
+			"types": "./dist/vba/run/excel/index.d.ts",
+			"import": "./dist/vba/run/excel/index.mjs",
+			"require": "./dist/vba/run/excel/index.cjs"
+		},
 		"./vba/worker": {
 			"types": "./dist/vba/worker/index.d.ts",
 			"import": "./dist/vba/worker/index.mjs",

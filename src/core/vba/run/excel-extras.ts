@@ -1,0 +1,48 @@
+import type { CellRange } from '../../xlsx/address';
+import type { CellValue } from '../../xlsx/model';
+import type { RangeReferences } from './excel-range';
+import type { VbaHostMember } from './protocol';
+import type { VbaWorksheetPort } from './office-excel';
+import type { VbaWireValue } from './wire';
+
+/**
+ * The larger parts of the Excel object model, kept in `ooxml-core/vba/run/excel` so that the
+ * Word, PowerPoint and Visio hosts do not carry them. A product passes them to `excelVbaHost`
+ * as `extras`; without them the host offers what it always had. Nothing here is a class: the
+ * entry reaches this module only by type, so no class is shared between the two bundles except
+ * `VbaHostError`, which the entry takes from `ooxml-core/vba/run`.
+ */
+export interface ExcelFunctionExtras {
+	readonly members: readonly VbaHostMember[];
+	/** `strict` is WorksheetFunction: an error value raises 1004, else it is returned. */
+	call(
+		name: string,
+		args: readonly VbaWireValue[],
+		context: {
+			refs: RangeReferences;
+			evaluate?: (formula: string) => CellValue[][];
+			strict: boolean;
+		},
+	): VbaWireValue;
+}
+
+export interface ExcelInteriorExtras {
+	readonly members: readonly string[];
+	readonly constants: Readonly<Record<string, number>>;
+	read(
+		sheet: VbaWorksheetPort,
+		field: string,
+		common: (read: (area: CellRange) => VbaWireValue) => VbaWireValue,
+	): VbaWireValue;
+	write(
+		sheet: VbaWorksheetPort,
+		areas: readonly CellRange[],
+		field: string,
+		value: VbaWireValue,
+	): void;
+}
+
+export interface ExcelHostExtras {
+	readonly functions?: ExcelFunctionExtras;
+	readonly interior?: ExcelInteriorExtras;
+}

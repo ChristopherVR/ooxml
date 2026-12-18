@@ -92,6 +92,8 @@ try {
 		'dist/vba/worker/index.mjs',
 		'dist/vba/worker/index.cjs',
 		'dist/vba/worker-source/index.mjs',
+		'dist/vba/run/excel/index.mjs',
+		'dist/vba/run/excel/index.cjs',
 	]) {
 		assert(files.has(file), `the package is missing ${file}`);
 		const text = await readFile(path.join(root, file), 'utf8');
@@ -100,6 +102,21 @@ try {
 			`${file} imports ole2 or vba-interpreter`,
 		);
 	}
+	// Excel's host parts load on their own and take VbaHostError from the run entry, so the run
+	// entry must not reach them and they must not carry a second copy of the class.
+	for (const [file, extra] of [
+		['dist/vba/run/index.mjs', 'vba/run/excel'],
+		['dist/vba/run/index.cjs', 'vba/run/excel'],
+	]) {
+		const text = await readFile(path.join(root, file), 'utf8');
+		assert(!text.includes(extra) && !/excel\/index/.test(text), `${file} reaches ${extra}`);
+	}
+	const excelEntry = await readFile(path.join(root, 'dist/vba/run/excel/index.mjs'), 'utf8');
+	assert(
+		/from\s*["']ooxml-core\/vba\/run["']/.test(excelEntry) &&
+			!/class VbaHostError/.test(excelEntry),
+		'the Excel host parts must import VbaHostError from ooxml-core/vba/run',
+	);
 	assert(
 		!('vba-interpreter' in (manifest.dependencies ?? {})),
 		'vba-interpreter must stay inlined',

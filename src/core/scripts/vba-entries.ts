@@ -19,6 +19,25 @@ export const vbaEntries = {
 	'vba/worker-source/index': 'vba/worker-source/index.ts',
 };
 
+/**
+ * `vba/run/excel` holds Excel's larger host parts. It is built on its own so that it can take
+ * the run entry's `VbaHostError` instead of a second copy: the page tells host errors apart with
+ * `instanceof`, and a copy would turn error 1004 into a failed run. `vba/run` never imports it.
+ */
+export const vbaExcelEntry = { 'vba/run/excel/index': 'vba/run/excel/index.ts' };
+
+export const vbaRunClasses: EsbuildPlugin = {
+	name: 'vba-run-classes',
+	setup(build) {
+		const hostObjects = join(coreRoot, 'vba', 'run', 'host-objects');
+		build.onResolve({ filter: /^\.\.?\/(?:.*\/)?host-objects$/ }, (args) =>
+			resolve(args.resolveDir, args.path) === hostObjects
+				? { path: 'ooxml-core/vba/run', external: true }
+				: undefined,
+		);
+	},
+};
+
 /** The project model takes the package transforms from their entry, one copy for every product. */
 export const vbaOpcEntry: EsbuildPlugin = {
 	name: 'vba-opc-entry',

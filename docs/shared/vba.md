@@ -384,10 +384,15 @@ Numeric collection indexes start at one.
   of 4,096 cells, array elements or repeated lookup comparisons.
   For example, if A1 contains `#N/A`, `Application.Sum(Range("A1"))` returns an Error value
   and `WorksheetFunction.Sum(Range("A1"))` raises error 1004.
-  About seventy more worksheet functions (`Round`, `Large`, `Percentile_Inc`, `SumProduct`, `Text`,
+  Ninety-five more worksheet functions (`Round`, `Large`, `Percentile_Inc`, `SumProduct`, `Text`,
   `Substitute`, `TextJoin`, `Npv`, `Pmt`, `NetworkDays`, `Norm_Dist` and others; an underscore
   stands for the dot of `PERCENTILE.INC`) run the workbook's own formula engine through the host's
-  `evaluate` callback, so a macro and a cell formula give the same result. A `Range` argument is
+  `evaluate` callback, so a macro and a cell formula give the same result. They live in the
+  separate entry `ooxml-core/vba/run/excel`, which a host passes to `excelVbaHost` as `extras`
+  (`ooxml-ui/xlsx` does); the Word, PowerPoint and Visio hosts never load it, and without it
+  `excelVbaHost` offers the aggregates above only and the rest raise 438. `evaluate` reads only the
+  open workbook: the host refuses it (error 1004) once that workbook is replaced or closed, so a
+  `Range` of another workbook with the same sheet name cannot read the new workbook's cells. A `Range` argument is
   handed to the engine as a reference on its own sheet, so blank cells keep their meaning and the
   macro's earlier writes are seen; other values are passed as literals. Reads are bounded by the
   same 4,096 cells and text limits as the functions above. An array result comes back as a VBA
@@ -395,16 +400,19 @@ Numeric collection indexes start at one.
   those Excel's `WorksheetFunction` does not have (`Mod`, `Sign`, `Sqrt`, `Exp`, `Len`) raise
   error 438, as does every function when the host gives no `evaluate`. An error value raises
   1004 from `WorksheetFunction` and is returned by `Application`.
-  The results are checked against `__fixtures__/excel-worksheet-functions.json`, recorded from
-  desktop Excel by `scripts/vba-worksheet-functions-fixture.ps1`: Excel evaluates the same call
-  as a formula over the same data sheet, so a formula error value stands for a raised 1004. The
-  fixture does not cover an omitted trailing argument or a real VBA call into Excel.
+  The results are compared with `__fixtures__/excel-worksheet-functions.json`, recorded from
+  desktop Excel by `scripts/vba-worksheet-functions-fixture.ps1`: Excel evaluates the same
+  function as a formula over the same data sheet (not as a `WorksheetFunction` call from VBA), so
+  a formula error value stands for a raised 1004, and a function that Excel's `WorksheetFunction`
+  object lacks stands for 438. The fixture holds 229 cases for all 95 functions and the five
+  that Excel lacks. It does not cover an omitted trailing argument or a real VBA call into Excel.
 
 - Excel macros can format cells through `Range.Font` (`Name`, `Size`, `Bold`, `Italic`,
   `Strikethrough`, `Underline` and `Color`), `Interior` and `WrapText`. For example,
   `Range("B2:C2").Interior.Color = RGB(240, 230, 90)` applies a solid fill. `Interior` reads and
   writes `Pattern` (the `xlPattern*` constants other than the gradients), `PatternColor`,
-  `ColorIndex`, `PatternColorIndex`, `ThemeColor` and `TintAndShade`. As in Excel, `Color` and `PatternColor` swap their stored fields when a
+  `ColorIndex`, `PatternColorIndex`, `ThemeColor`, `PatternThemeColor`, `TintAndShade` and
+  `PatternTintAndShade` (in `ooxml-core/vba/run/excel`; without it `Interior` has `Color` only). As in Excel, `Color` and `PatternColor` swap their stored fields when a
   fill changes between solid and a pattern, and a cell keeps its own pattern when a range is
   written. A palette index maps to the workbook's indexed color `n + 7`; reading `ColorIndex` of a
   color that is not on the palette returns the nearest one, which can differ from Excel's choice.

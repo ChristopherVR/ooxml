@@ -1,9 +1,9 @@
-import { parseArgbHex } from '../../color/hex-rgb';
-import { INDEXED_COLORS, resolveColor } from '../../xlsx/layout/colors';
-import type { Color, Fill, PatternType, ThemePalette } from '../../xlsx/model';
-import { color, colorKey, numeric } from './excel-format-values';
-import { VbaHostError } from './host-objects';
-import type { VbaWireValue } from './wire';
+import { parseArgbHex } from '../../../color/hex-rgb';
+import { INDEXED_COLORS, resolveColor } from '../../../xlsx/layout/colors';
+import type { Color, Fill, PatternType, ThemePalette } from '../../../xlsx/model';
+import { color, colorKey, numeric } from '../excel-format-values';
+import { VbaHostError } from '../host-objects';
+import type { VbaWireValue } from '../wire';
 
 export const interiorMembers = [
 	'Color',
@@ -11,6 +11,8 @@ export const interiorMembers = [
 	'Pattern',
 	'PatternColor',
 	'PatternColorIndex',
+	'PatternThemeColor',
+	'PatternTintAndShade',
 	'ThemeColor',
 	'TintAndShade',
 ];

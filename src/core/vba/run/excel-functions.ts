@@ -1,10 +1,10 @@
 import type { CellValue } from '../../xlsx/model';
+import type { ExcelFunctionExtras } from './excel-extras';
 import { rangeSize } from '../../xlsx/address';
 import { finite, toNumber } from '../../xlsx/formula/coerce';
 import { aggregate } from '../../xlsx/formula/functions/aggregate';
 import { ErrorSignal, type Scalar } from '../../xlsx/formula/values';
 import { FunctionInputs, scalar } from './excel-functions-args';
-import { engineCall, engineMembers } from './excel-functions-engine';
 import { conditional } from './excel-functions-if';
 import { index, lookup, type RangeFactory } from './excel-functions-lookup';
 import type { RangeReferences } from './excel-range';
@@ -58,15 +58,12 @@ const methods: WorksheetMethod[] = [
 		run: (args, input) => conditional(name, args, input),
 	})),
 ];
-export const functionMembers = [
-	...methods.map(({ name, required, max }) => ({
-		name,
-		get: true,
-		required,
-		params: params.slice(0, max),
-	})),
-	...engineMembers,
-];
+export const functionMembers = methods.map(({ name, required, max }) => ({
+	name,
+	get: true,
+	required,
+	params: params.slice(0, max),
+}));
 
 // Direct logicals and numeric text are numbers. In an array or reference they
 // keep their cell types. Count ignores errors and nonnumeric direct text.
@@ -115,19 +112,20 @@ export function excelFunctions(
 	objects: VbaHostObjects,
 	refs: RangeReferences,
 	range: RangeFactory,
+	extras?: ExcelFunctionExtras,
 	evaluate?: (formula: string) => CellValue[][],
 ) {
 	const getters = (strict: boolean) =>
-		Object.fromEntries(
-			[
-				...methods,
-				...engineMembers.map(({ name }): WorksheetMethod => ({
-					name,
-					required: 0,
-					max: 30,
-					run: (args, input) => engineCall(name, args, input, evaluate),
-				})),
-			].map(
+		Object.fromEntries([
+			...(extras?.members ?? []).map(
+				({ name }) =>
+					[
+						name,
+						(args: readonly VbaWireValue[]) =>
+							extras!.call(name, args, { refs, strict, ...(evaluate ? { evaluate } : {}) }),
+					] as const,
+			),
+			...methods.map(
 				({ name, required, run }) =>
 					[
 						name,
@@ -147,7 +145,7 @@ export function excelFunctions(
 						},
 					] as const,
 			),
-		);
+		]);
 	const worksheet = objects.add('WorksheetFunction', { get: officeGetters(getters(true)) });
 	return { ...getters(false), WorksheetFunction: () => worksheet };
 }

@@ -1,16 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseAddress } from '../../xlsx/address';
-import { getCell } from '../../xlsx/cells';
-import { createEditSession } from '../../xlsx/edit/session';
-import { cellError, type CellValue } from '../../xlsx/model';
-import { createWorkbook } from '../../xlsx/workbook';
-import { engineNames } from './excel-functions-engine';
-import { VbaHostObjects } from './host-objects';
-import { excelVbaHost, type VbaWorksheetPort } from './office-excel';
-import { VbaRunner } from './runner';
-import { channel } from './test-channel';
-import type { VbaWireValue } from './wire';
+import { parseAddress } from '../../../xlsx/address';
+import { getCell } from '../../../xlsx/cells';
+import { createEditSession } from '../../../xlsx/edit/session';
+import { cellError, type CellValue } from '../../../xlsx/model';
+import { createWorkbook } from '../../../xlsx/workbook';
+import { engineNames } from './functions';
+import { excelHostExtras } from './index';
+import { VbaHostObjects } from '../host-objects';
+import { excelVbaHost, type VbaWorksheetPort } from '../office-excel';
+import { VbaRunner } from '../runner';
+import { channel } from '../test-channel';
+import type { VbaWireValue } from '../wire';
 
 type Arg = string | number | boolean | { range: string } | { missing: true } | { array: unknown[] };
 type Expected =
@@ -43,6 +44,7 @@ function setup(data: Fixture['data'] = {}, sheetName = 'Data') {
 		},
 	};
 	const bindings = excelVbaHost({
+		extras: excelHostExtras,
 		name: () => 'Book.xlsm',
 		activeSheet: () => 0,
 		readOnly: () => false,
@@ -111,7 +113,7 @@ function same(actual: unknown, expected: unknown) {
 describe('WorksheetFunction through the formula engine', () => {
 	const fixture = JSON.parse(
 		readFileSync(
-			new URL('../__fixtures__/excel-worksheet-functions.json', import.meta.url),
+			new URL('../../__fixtures__/excel-worksheet-functions.json', import.meta.url),
 			'utf8',
 		).replace(/^\uFEFF/, ''),
 	) as Fixture;
@@ -231,6 +233,7 @@ describe('WorksheetFunction through the formula engine', () => {
 		const { objects, bindings } = (() => {
 			const o = new VbaHostObjects();
 			const b = excelVbaHost({
+				extras: excelHostExtras,
 				name: () => 'Book.xlsm',
 				activeSheet: () => 0,
 				readOnly: () => false,

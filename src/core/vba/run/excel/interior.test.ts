@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { loadXlsx } from '../../xlsx/read/index';
-import { createEditSession } from '../../xlsx/edit/session';
-import { effectiveStyleId } from '../../xlsx/layout/cell-view';
-import type { Fill } from '../../xlsx/model';
-import { styleAt } from '../../xlsx/styles';
-import { createWorkbook } from '../../xlsx/workbook';
-import { saveXlsx } from '../../xlsx/write/index';
-import { VbaHostObjects } from './host-objects';
-import { excelVbaHost, type VbaWorksheetPort } from './office-excel';
-import { VbaRunner } from './runner';
-import { channel } from './test-channel';
+import { loadXlsx } from '../../../xlsx/read/index';
+import { createEditSession } from '../../../xlsx/edit/session';
+import { effectiveStyleId } from '../../../xlsx/layout/cell-view';
+import type { Fill } from '../../../xlsx/model';
+import { styleAt } from '../../../xlsx/styles';
+import { createWorkbook } from '../../../xlsx/workbook';
+import { saveXlsx } from '../../../xlsx/write/index';
+import { excelHostExtras } from './index';
+import { VbaHostObjects } from '../host-objects';
+import { excelVbaHost, type VbaWorksheetPort } from '../office-excel';
+import { VbaRunner } from '../runner';
+import { channel } from '../test-channel';
 
 // The worksheet port over a real edit session, so undo and saving are the product's own.
 async function run(body: string, seed?: (session: ReturnType<typeof createEditSession>) => void) {
@@ -36,6 +37,7 @@ async function run(body: string, seed?: (session: ReturnType<typeof createEditSe
 	};
 	const objects = new VbaHostObjects();
 	const bindings = excelVbaHost({
+		extras: excelHostExtras,
 		name: () => 'Book.xlsm',
 		activeSheet: () => 0,
 		readOnly: () => false,
@@ -144,6 +146,8 @@ With Range("A3").Interior
  .PatternColorIndex = 5
  .ThemeColor = xlThemeColorDark1
  .TintAndShade = -0.25
+ .PatternThemeColor = xlThemeColorLight2
+ .PatternTintAndShade = 0.5
 End With
 Range("A4").Interior.ColorIndex = xlColorIndexNone
 Range("A5").Interior.Color = RGB(255, 0, 0)
@@ -159,7 +163,7 @@ Debug.Print Range("A5").Interior.ThemeColor`);
 		expect(fill(2, 0)).toEqual({
 			type: 'pattern',
 			pattern: 'darkHorizontal',
-			fgColor: { indexed: 12 },
+			fgColor: { theme: 2, tint: 0.5 },
 			bgColor: { theme: 1, tint: -0.25 },
 		});
 		expect(fill(3, 0)).toMatchObject({ pattern: 'none' });

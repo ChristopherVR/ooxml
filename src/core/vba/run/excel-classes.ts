@@ -1,11 +1,13 @@
 import type { VbaHostObjects } from './host-objects';
 import { officeCollectionClass, officeIndexedProperty } from './office';
 import { defineFormatClasses } from './excel-format';
-import { functionMembers } from './excel-functions';
+import type { ExcelHostExtras } from './excel-extras';
+import { functionMembers as baseFunctionMembers } from './excel-functions';
 
 /** The product object model available to this workbook's interpreter. */
-export function defineExcelClasses(objects: VbaHostObjects): void {
-	defineFormatClasses(objects);
+export function defineExcelClasses(objects: VbaHostObjects, extras?: ExcelHostExtras): void {
+	defineFormatClasses(objects, extras?.interior?.members);
+	const functionMembers = [...baseFunctionMembers, ...(extras?.functions?.members ?? [])];
 	const tabs = ['Sheets', 'Worksheets', 'Charts'].map(officeIndexedProperty);
 	const rangeMember = {
 		name: 'Range',

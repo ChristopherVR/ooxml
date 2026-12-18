@@ -1,5 +1,6 @@
 import type { CellRange } from '../../xlsx/address';
 import { areaCollection, boundedAreas, editAreas, sheetAreas, unionAreas } from './excel-areas';
+import type { ExcelHostExtras } from './excel-extras';
 import { rangeFormat } from './excel-format';
 import { excelFind } from './excel-find';
 import type { excelEvents } from './excel-events';
@@ -29,7 +30,7 @@ const directions = new Map([
 export function excelRanges(
 	objects: VbaHostObjects,
 	refs: RangeReferences,
-	input: { name(): string; readOnly(): boolean },
+	input: { name(): string; readOnly(): boolean; extras?: ExcelHostExtras },
 	application: () => VbaWireObject,
 	worksheet: (sheet: VbaWorksheetPort) => VbaWireObject,
 	{ changed, select }: Pick<ReturnType<typeof excelEvents>, 'changed' | 'select'>,

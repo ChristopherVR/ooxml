@@ -5,7 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, type Options } from 'tsup';
 import { withLazyEntries } from './scripts/lazy-entries';
 import { withSharedAreaEntries } from './scripts/shared-area-entries';
-import { vbaEntries, vbaOpcEntry, vbaWorkerSource } from './scripts/vba-entries';
+import {
+	vbaEntries,
+	vbaExcelEntry,
+	vbaOpcEntry,
+	vbaRunClasses,
+	vbaWorkerSource,
+} from './scripts/vba-entries';
 import { xlsxCjsLocaleImports, xlsxCommandLocales } from './scripts/xlsx-command-locales';
 
 const pdfEntries = {
@@ -711,6 +717,13 @@ const configs: Options[] = [
 		splitting: false,
 		noExternal: [...shared.noExternal, /^vba-interpreter(?:\/|$)/],
 		esbuildPlugins: [vbaOpcEntry, vbaWorkerSource],
+	},
+	{
+		...shared,
+		entry: vbaExcelEntry,
+		format: ['esm', 'cjs'],
+		splitting: false,
+		esbuildPlugins: [vbaRunClasses],
 	},
 ];
 

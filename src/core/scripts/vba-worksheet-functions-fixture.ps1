@@ -63,7 +63,7 @@ try {
 		[pscustomobject]$entry
 	}
 	$doc.cases = @($results)
-	$doc | ConvertTo-Json -Depth 12 | Set-Content -Encoding utf8 $File
+	[System.IO.File]::WriteAllText($File, ($doc | ConvertTo-Json -Depth 12), (New-Object System.Text.UTF8Encoding($false)))
 } finally {
 	$wb.Close($false)
 	$xl.Quit()
