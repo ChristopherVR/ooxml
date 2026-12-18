@@ -167,7 +167,7 @@ Transitional:  http://schemas.openxmlformats.org/<family>/2006/<tail...>
 
 - 母版会写入演示文稿自身的文本样式、占位符形状（标题、正文、日期、页脚、幻灯片编号）、由主题推导的配色方案，以及 PowerPoint 2007+ 写入的 `RoundTripTheme12Atom` / `RoundTripColorMapping12Atom` / `RoundTripOArtTextStyles12Atom` 记录（`master-roundtrip-writer.ts`），因此重新打开后的 `SlideMaster.TextStyles`、主题颜色和字体与源演示文稿一致。组合成员按 PowerPoint 的写法写入（`fChild`，以及组合子坐标空间中的 `OfficeArtChildAnchor`），超过 109 个 FAT 扇区的复合文件会获得 DIFAT 扇区，因此包含组合、表格或大于约 7 MB 的演示文稿都能在 PowerPoint 中打开（均已通过 COM 验证）。
 
-**GIF 图片：** 首帧会重新编码为 PNG，其 `IDAT` 经 DEFLATE 压缩并做自适应逐行过滤（`utils/png-encoder-compressed.ts`、`utils/deflate-encode.ts`：LZ77 加单个固定 Huffman 块，同步且可在浏览器中运行），取代了此前的存储块 PNG。单元测试断言结果比存储块编码小得多，且解码后像素完全一致；它尚未通过在 PowerPoint 中重新打开进行 COM 验证，也与 PowerPoint 自己的 zlib 输出不逐字节相同。
+**GIF 图片：** 首帧会重新编码为 PNG，其 `IDAT` 经 DEFLATE 压缩并做自适应逐行过滤（`utils/png-encoder-compressed.ts`、`utils/deflate-encode.ts`：`fflate`，同步且可在浏览器中运行），取代了此前的存储块 PNG。单元测试断言结果比存储块编码小得多，且解码后像素完全一致；它尚未通过在 PowerPoint 中重新打开进行 COM 验证，也与 PowerPoint 自己的 zlib 输出不逐字节相同。
 
 **多个幻灯片母版：** 幻灯片遵循不同幻灯片母版的演示文稿，会按首次使用顺序，为幻灯片用到的每个母版各写出一个 `.ppt` 主母版；每张幻灯片的 `SlideAtom.masterIdRef` 按 `[MS-PPT]` 规定，以该母版的幻灯片 ID（`0x80000000` 加其索引）指向自己的母版（`master-roundtrip-writer.ts` 的 `buildDeckMasterRoundTripsFromPptx`）。尚未通过 COM 验证：第一个母版的 ID 是 PowerPoint 自身的单母版值，但后续母版的连续 ID 尚未通过在 PowerPoint 中重新打开来核对。
 

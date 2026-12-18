@@ -2,7 +2,6 @@ import { decodeInspectedJpeg } from './jpeg-raster';
 import { decodeInspectedPng, type DecodedRaster } from './raster-decode';
 import { encodePng } from './raster-encode';
 import { canDeleteCrop, type RasterCrop } from './raster-crop';
-import { rasterMetadata, withRasterMetadata } from './raster-metadata';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS, type ImageLimits } from './raster-image';
 
 /** Host-supplied raster codec for headless picture compression (optional; core falls back to pure JS). */
@@ -258,6 +257,7 @@ export async function compressRasterImage(
 		return { status: 'skipped', reason: 'unsupported' };
 	}
 
+	const { rasterMetadata, withRasterMetadata } = await import('./raster-metadata');
 	const metadata = rasterMetadata(bytes, info.mimeType);
 	if (metadata.foreignProfile) return { status: 'skipped', reason: 'color-profile' };
 	const turned = metadata.orientation !== undefined;

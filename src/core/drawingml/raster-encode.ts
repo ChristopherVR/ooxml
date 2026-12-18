@@ -1,7 +1,8 @@
 import { zlibSync } from 'fflate';
 import { crc32 } from '../digest/crc32';
 
-function chunk(type: string, data: Uint8Array): Uint8Array {
+/** A PNG chunk with its length and checksum. */
+export function pngChunk(type: string, data: Uint8Array): Uint8Array {
 	const out = new Uint8Array(12 + data.length);
 	const view = new DataView(out.buffer);
 	view.setUint32(0, data.length);
@@ -9,6 +10,36 @@ function chunk(type: string, data: Uint8Array): Uint8Array {
 	out.set(data, 8);
 	view.setUint32(8 + data.length, (crc32(out.subarray(4, 8 + data.length)) ^ 0xffffffff) >>> 0);
 	return out;
+}
+
+export function joinBytes(parts: readonly Uint8Array[]): Uint8Array {
+	const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+	let at = 0;
+	for (const part of parts) {
+		out.set(part, at);
+		at += part.length;
+	}
+	return out;
+}
+
+/** An 8-bit RGB or RGBA PNG file around its packed, filtered rows. */
+export function pngFile(
+	width: number,
+	height: number,
+	alpha: boolean,
+	packed: Uint8Array,
+): Uint8Array {
+	const header = new Uint8Array(13);
+	const view = new DataView(header.buffer);
+	view.setUint32(0, width);
+	view.setUint32(4, height);
+	header.set([8, alpha ? 6 : 2], 8);
+	return joinBytes([
+		Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10),
+		pngChunk('IHDR', header),
+		pngChunk('IDAT', packed),
+		pngChunk('IEND', new Uint8Array()),
+	]);
 }
 
 /**
@@ -42,22 +73,5 @@ export function encodePng(
 		previous = row;
 		row = reusable;
 	}
-	const header = new Uint8Array(13);
-	const view = new DataView(header.buffer);
-	view.setUint32(0, width);
-	view.setUint32(4, height);
-	header.set([8, alpha ? 6 : 2, 0, 0, 0], 8);
-	const parts = [
-		Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]),
-		chunk('IHDR', header),
-		chunk('IDAT', zlibSync(raw)),
-		chunk('IEND', new Uint8Array()),
-	];
-	const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-	let at = 0;
-	for (const part of parts) {
-		out.set(part, at);
-		at += part.length;
-	}
-	return out;
+	return pngFile(width, height, Boolean(alpha), zlibSync(raw));
 }

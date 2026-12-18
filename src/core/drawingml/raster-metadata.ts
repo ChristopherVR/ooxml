@@ -1,9 +1,10 @@
 // What a re-encoded picture must keep besides its pixels: the colour profile its samples are in and
 // the Exif orientation viewers turn it by. The pixels are resampled as stored, in their own colours
 // and order, so both are carried over as they are and every program shows the picture as before.
+// Loaded when a picture is compressed, not with the entry points that can.
 import { unzlibSync, zlibSync } from 'fflate';
-import { crc32 } from '../digest/crc32';
 import { pngChunks } from './raster-decode';
+import { joinBytes as join, pngChunk } from './raster-encode';
 
 export interface RasterMetadata {
 	/** The Exif orientation (2 to 8) when the picture is stored turned or mirrored. */
@@ -23,16 +24,6 @@ const PNG_COLOUR = new Set(['iCCP', 'sRGB', 'gAMA', 'cHRM']);
 
 const text = (bytes: Uint8Array, from: number, length: number) =>
 	String.fromCharCode(...bytes.subarray(from, from + length));
-
-function join(parts: readonly Uint8Array[]): Uint8Array {
-	const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-	let at = 0;
-	for (const part of parts) {
-		out.set(part, at);
-		at += part.length;
-	}
-	return out;
-}
 
 /** The orientation a TIFF header's first directory gives, when it is not the plain one. */
 function tiffOrientation(tiff: Uint8Array): number | undefined {
@@ -156,16 +147,6 @@ function profileSegments(profile: Uint8Array): Uint8Array[] {
 			]),
 		),
 	);
-}
-
-function pngChunk(type: string, data: Uint8Array): Uint8Array {
-	const out = new Uint8Array(12 + data.length);
-	const view = new DataView(out.buffer);
-	view.setUint32(0, data.length);
-	out.set(ascii(type), 4);
-	out.set(data, 8);
-	view.setUint32(8 + data.length, (crc32(out.subarray(4, 8 + data.length)) ^ 0xffffffff) >>> 0);
-	return out;
 }
 
 /** The newly encoded `image` with `metadata` in place of whatever its encoder wrote of the kind. */

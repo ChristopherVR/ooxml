@@ -372,6 +372,7 @@ const {
 	'docx/embedded': docxEmbedded,
 	'docx/load/index': docxLoad,
 	'opc/index': opc,
+	'opc/compress-pictures': compressPictures,
 	'docx/layout/index': docxLayout,
 	'automation/index': automation,
 	...eagerEntries
@@ -462,18 +463,20 @@ const configs: Options[] = [
 		entry: {
 			'opc/index': opc,
 			'opc/sign-package': 'opc/signature/sign/sign-package.ts',
-			'opc/compress-pictures': 'opc/compress-pictures.ts',
+			'opc/compress-pictures': compressPictures,
+			// What a compressed picture keeps, loaded with the first one.
+			'opc/raster-metadata': 'drawingml/raster-metadata.ts',
 			'opc/vba': 'opc/vba.ts',
 		},
 		format: ['esm'],
 		splitting: false,
 		esbuildPlugins: [
 			{
-				name: 'opc-lazy-signer',
+				name: 'opc-lazy-files',
 				setup(build) {
-					build.onResolve({ filter: /^\.\/sign-package$/ }, (args) =>
+					build.onResolve({ filter: /^\.\/(?:sign-package|raster-metadata)$/ }, (args) =>
 						args.kind === 'dynamic-import'
-							? { path: './sign-package.mjs', external: true }
+							? { path: `${args.path}.mjs`, external: true }
 							: undefined,
 					);
 				},
