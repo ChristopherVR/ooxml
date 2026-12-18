@@ -106,16 +106,14 @@ export function buildRibbonPanels(ribbon: HTMLElement): void {
 }
 
 /**
- * Builds a panel the first time it shows: as its tab is picked (before the shared ribbon shows
- * it), and whenever the shared ribbon unhides it otherwise (a tab chosen in code, the next tab
- * taking over from a hidden one, the peek of a collapsed ribbon).
+ * Builds a panel whenever the shared ribbon unhides it other than by a picked tab (a tab chosen in
+ * code, the next tab taking over from a hidden one, the peek of a collapsed ribbon), until the
+ * returned function is called. A tab chosen while nothing watched is built at once.
  */
-function buildOnShow(ribbon: HTMLElement): void {
-	ribbon.addEventListener('office-ribbon-select', (event) =>
-		buildRibbonPanel(ribbon, (event as CustomEvent<{ tab: string }>).detail.tab),
-	);
+export function watchRibbonPanels(ribbon: HTMLElement): () => void {
+	buildRibbonPanel(ribbon, (ribbon as HTMLElement & { selected?: string }).selected ?? '');
 	const Observer = ribbon.ownerDocument.defaultView?.MutationObserver;
-	if (!Observer) return;
+	if (!Observer) return () => undefined;
 	const observer = new Observer(() => {
 		build(
 			ribbon,
@@ -125,6 +123,7 @@ function buildOnShow(ribbon: HTMLElement): void {
 	});
 	for (const panel of pendingPanels(ribbon))
 		observer.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+	return () => observer.disconnect();
 }
 
 /**
@@ -165,6 +164,9 @@ export function createRibbon(doc: Document): HTMLElement {
 	// Home opens first, and its controls are the ones the contextual tabs mirror and every
 	// module finds first by id, so it is always built, even while a host or Options hides it.
 	buildRibbonPanel(ribbon, 'home');
-	buildOnShow(ribbon);
+	// A picked tab is built before the shared ribbon shows it; `watchRibbonPanels` sees the others.
+	ribbon.addEventListener('office-ribbon-select', (event) =>
+		buildRibbonPanel(ribbon, (event as CustomEvent<{ tab: string }>).detail.tab),
+	);
 	return ribbon;
 }

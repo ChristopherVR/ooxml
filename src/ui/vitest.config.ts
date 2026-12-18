@@ -167,7 +167,8 @@ function project(
 			...(options.environment ? { environment: options.environment } : {}),
 			// Importing a whole registration entry in a fresh worker is the slow part of the SSR files:
 			// 15-35 s alone, and past 60 s while `verify` runs the other suites in parallel.
-			...(options.isolate ? { testTimeout: 180_000 } : {}),
+			// `closed-editors.test.ts` forces garbage collection to prove that closed editors are freed.
+			...(options.isolate ? { testTimeout: 180_000, execArgv: ['--expose-gc'] } : {}),
 		},
 	};
 }

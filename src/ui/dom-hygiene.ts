@@ -10,8 +10,9 @@
 // imported module is evaluated once per worker while a setup file runs once per test file (which
 // Vitest does not always do by itself; see vitest.runner.ts).
 //
-// Only live registrations are kept (removal and `once` drop the entry), so a test that mounts and
-// destroys many viewers does not have its listeners, and everything they close over, retained.
+// Only live registrations are kept (removal, `once` and an aborted `signal` drop the entry), so a
+// test that mounts and destroys many viewers does not have its listeners, and everything they close
+// over, retained.
 import { afterAll } from 'vitest';
 
 type Entry = {
@@ -72,16 +73,63 @@ function installFrameShim(): (() => void) | undefined {
 	return clearPendingFrames;
 }
 
+const MEDIA_SHIM = Symbol.for('ooxml.test.media-shim');
+
+/**
+ * happy-dom's `MediaQueryList.addEventListener` ignores its options, so a listener registered with a
+ * `signal` outlives the abort, on a `resize` listener of the window that keeps a closed viewer
+ * alive. Browsers and jsdom honour the signal; this makes happy-dom do the same. Each registration
+ * gets a listener of its own, because happy-dom also forgets the first of two queries that share one.
+ */
+function installMediaQueryShim(): void {
+	if (!navigator.userAgent.includes('HappyDOM')) return;
+	// happy-dom does not expose the class, so its prototype comes from a query.
+	const prototype = Object.getPrototypeOf(window.matchMedia('all')) as MediaQueryList & {
+		[MEDIA_SHIM]?: true;
+	};
+	if (prototype[MEDIA_SHIM]) return;
+	prototype[MEDIA_SHIM] = true;
+	const add = prototype.addEventListener;
+	prototype.addEventListener = function (
+		this: MediaQueryList,
+		type: string,
+		listener: EventListenerOrEventListenerObject,
+		options?: boolean | AddEventListenerOptions,
+	) {
+		const signal = typeof options === 'object' ? options.signal : undefined;
+		if (!signal) return add.call(this, type, listener, options);
+		if (signal.aborted) return;
+		const own = (event: Event) =>
+			typeof listener === 'function' ? listener.call(this, event) : listener.handleEvent(event);
+		add.call(this, type, own);
+		signal.addEventListener('abort', () => this.removeEventListener(type, own), { once: true });
+	} as MediaQueryList['addEventListener'];
+}
+
 /** Install the tracking for the current test file; call it from a setup file. */
 export function installDomHygiene(): void {
 	if (typeof document === 'undefined' || typeof window === 'undefined') {
 		return;
 	}
 	const clearPendingFrames = installFrameShim();
+	installMediaQueryShim();
 	// Keyed by listener so a lookup stays cheap however many listeners a file registers.
 	const live = new Map<EventListenerOrEventListenerObject, Entry[]>();
 	const matches = (entry: Entry, target: EventTarget, type: string, capture: boolean) =>
 		entry.target === target && entry.type === type && entry.capture === capture;
+	const drop = (
+		listener: EventListenerOrEventListenerObject,
+		target: EventTarget,
+		type: string,
+		capture: boolean,
+	) => {
+		const kept = live.get(listener)?.filter((entry) => !matches(entry, target, type, capture));
+		if (kept?.length) {
+			live.set(listener, kept);
+		} else {
+			live.delete(listener);
+		}
+	};
 	const restore: (() => void)[] = [];
 	for (const target of [document, window] as EventTarget[]) {
 		const add = target.addEventListener;
@@ -93,12 +141,16 @@ export function installDomHygiene(): void {
 			options?: boolean | AddEventListenerOptions,
 		) {
 			const once = typeof options === 'object' && options !== null && options.once === true;
-			if (listener && !once) {
+			const signal = typeof options === 'object' ? options?.signal : undefined;
+			if (listener && !once && !signal?.aborted) {
 				const capture = captureOf(options);
 				const entries = live.get(listener) ?? [];
 				if (!entries.some((entry) => matches(entry, target, type, capture))) {
 					entries.push({ target, type, listener, capture });
 					live.set(listener, entries);
+					signal?.addEventListener('abort', () => drop(listener, target, type, capture), {
+						once: true,
+					});
 				}
 			}
 			return add.call(this, type, listener, options);
@@ -109,15 +161,8 @@ export function installDomHygiene(): void {
 			listener: EventListenerOrEventListenerObject | null,
 			options?: boolean | EventListenerOptions,
 		) {
-			const capture = captureOf(options);
-			const entries = listener ? live.get(listener) : undefined;
-			if (entries) {
-				const kept = entries.filter((entry) => !matches(entry, target, type, capture));
-				if (kept.length > 0) {
-					live.set(listener!, kept);
-				} else {
-					live.delete(listener!);
-				}
+			if (listener) {
+				drop(listener, target, type, captureOf(options));
 			}
 			return remove.call(this, type, listener, options);
 		} as EventTarget['removeEventListener'];

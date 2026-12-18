@@ -12,6 +12,7 @@ import { secondaryDrawingDecorations, selectOnDrawingMouseDown } from './arrange
 import { bodyImageNodeViews } from './body-image-node-views';
 import { docxCollaborationStack } from './collaboration-loader';
 import { emit } from './events';
+import { ensureShadowSelection } from './shadow-selection';
 
 /** Rebuilds the ProseMirror view for the current model (or the detached state kept while unmounted). */
 export function renderDocument(core: EditorCore): void {
@@ -100,6 +101,7 @@ export function renderDocument(core: EditorCore): void {
 				],
 			}),
 		});
+	ensureShadowSelection();
 	core.view = new EditorView(paper, {
 		state,
 		attributes: { spellcheck: String(core.viewOptions.proofing.spellCheck) },

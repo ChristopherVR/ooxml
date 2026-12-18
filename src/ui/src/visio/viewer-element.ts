@@ -21,6 +21,7 @@ import {
 	buildRibbonPanels,
 	createRibbon,
 	type RibbonPanelsBuiltEvent,
+	watchRibbonPanels,
 } from './ribbon';
 import { prepareRibbonMenus, prepareRibbonPanels } from './viewer-ribbon-panels';
 import {
@@ -1422,6 +1423,7 @@ export class VisioViewerElement extends BaseElement {
 		const disposeTabCue = wireRibbonTabCue(this.#toolbar);
 		this.#overflow = overflow;
 		this.#localizeRibbon();
+		const disposePanels = watchRibbonPanels(this.#toolbar);
 		const disposeReplace = this.#replace.wire();
 		const disposeEdit = this.#edit.wire();
 		const disposeInputs = wireViewerInputs(
@@ -1468,6 +1470,7 @@ export class VisioViewerElement extends BaseElement {
 			disposeFind();
 			overflow.destroy();
 			disposeTabCue();
+			disposePanels();
 			this.#overflow = undefined;
 			disposeReplace();
 			disposeInputs();

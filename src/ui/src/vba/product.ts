@@ -34,6 +34,7 @@ export class ProductVba {
 	readonly #extensions = new WeakMap<Uint8Array, string>();
 	readonly #events = new AbortController();
 	readonly #observer?: MutationObserver;
+	#observing = false;
 
 	constructor(
 		readonly element: HTMLElement,
@@ -77,8 +78,21 @@ export class ProductVba {
 				if (element.hasAttribute('disable-macros')) this.dispose();
 				else this.mount();
 			});
-			this.#observer.observe(element, { attributes: true, attributeFilter: ['disable-macros'] });
+			this.#observe();
 		}
+	}
+
+	/** Watches `disable-macros` while connected: an observer left on keeps a removed editor alive in some DOMs. */
+	#observe(): void {
+		const observe = this.element.isConnected && !this.#events.signal.aborted;
+		if (observe === this.#observing) return;
+		this.#observing = observe;
+		if (observe)
+			this.#observer?.observe(this.element, {
+				attributes: true,
+				attributeFilter: ['disable-macros'],
+			});
+		else this.#observer?.disconnect();
 	}
 
 	get enabled(): boolean {
@@ -99,6 +113,7 @@ export class ProductVba {
 	}
 
 	mount(): void {
+		this.#observe();
 		if (this.enabled && (this.#source || this.#draft)) void this.#ensure();
 	}
 
@@ -311,6 +326,7 @@ export class ProductVba {
 	}
 
 	dispose(): void {
+		this.#observe();
 		this.#generation++;
 		this.#draft = this.#active?.editedProject ?? this.#draft;
 		this.#session = undefined;
@@ -320,7 +336,6 @@ export class ProductVba {
 
 	destroy(): void {
 		this.#events.abort();
-		this.#observer?.disconnect();
 		this.#source = undefined;
 		this.dispose();
 		this.#draft = undefined;
