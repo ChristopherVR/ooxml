@@ -1,5 +1,9 @@
 import { afterEach, expect, it } from 'vitest';
-import { visioMoveCommands, visioWithCalloutLeaders } from 'ooxml-core/visio/ui';
+import {
+	visioMoveCommands,
+	visioShapePageBounds,
+	visioWithCalloutLeaders,
+} from 'ooxml-core/visio/ui';
 import type { OfficeUiGallery } from '../ribbon/gallery';
 import { setupFormattingViewer } from './__fixtures__/formatting-viewer';
 import { createContextMenus } from './viewer-context-menu';
@@ -71,7 +75,9 @@ it('arranges a vertical list and undoes the list and moves together', async () =
 		expect(
 			gallery(view, 'container').state!.sections[0]!.items.map((item) => item.id),
 		).not.toContain('vertical-list');
-		expect(page(view).shapes[2]!.rotation!.pinX).toBe(page(view).shapes[3]!.rotation!.pinX);
+		// Left edges line up: alignment 0, as Visio's own vertical lists write it.
+		const left = (index: number) => visioShapePageBounds(page(view).shapes[index]!).minX;
+		expect(left(2)).toBeCloseTo(left(3), 9);
 		expect(page(view).shapes[3]!.rotation!.pinY - page(view).shapes[2]!.rotation!.pinY).toBe(1.25);
 		await view.controller.undo();
 		expect(page(view).shapes.map((s) => s.rotation)).toEqual(before);
