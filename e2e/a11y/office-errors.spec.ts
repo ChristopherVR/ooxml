@@ -1978,6 +1978,72 @@ test('a storage-aborted rename shows a safe error and keeps edits available for 
 	await expect(editable).toContainText('Preserved through rename.');
 });
 
+for (const [action, errorName] of [
+	['Close', 'AbortError'],
+	['Close all documents', 'UnknownError'],
+] as const) {
+	test(`an interrupted revision check keeps saved tabs open for retrying ${action}`, async ({
+		page,
+	}) => {
+		await openDocument(page, 'docx');
+		const original = page.getByRole('tab', { name: /Accessible report\.docx/u });
+		if (action === 'Close all documents') {
+			const report = await wordDocument();
+			await page.locator('#file-input').setInputFiles({ ...report, name: 'Second report.docx' });
+			await expect(page.getByRole('tab', { name: 'Second report.docx' })).toBeVisible();
+		}
+		await expect(page.locator('#status')).toHaveText(/^(?:Ready|Local|Saved)/u);
+		const target =
+			action === 'Close' ? original : page.getByRole('tab', { name: 'Second report.docx' });
+		const id = (await target.getAttribute('id'))?.replace(/^tab-/u, '');
+		expect(id).toBeTruthy();
+		await page.evaluate(
+			({ id, errorName }) => {
+				const get = IDBObjectStore.prototype.get;
+				IDBObjectStore.prototype.get = function (key) {
+					if (this.name !== 'documents' || key !== id || this.transaction.mode !== 'readonly')
+						return get.call(this, key);
+					IDBObjectStore.prototype.get = get;
+					if (errorName === 'AbortError') {
+						const request = get.call(this, key);
+						this.transaction.abort();
+						return request;
+					}
+					throw new DOMException('Transient storage read error', errorName);
+				};
+			},
+			{ id, errorName },
+		);
+		const close = async () => {
+			if (action === 'Close')
+				return page
+					.getByRole('button', { name: 'Close Accessible report.docx', exact: true })
+					.click();
+			await target.click({ button: 'right' });
+			await page.getByRole('menuitem', { name: action, exact: true }).click();
+		};
+		await close();
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'Office could not check the saved version on this device. Your document is still open. Try the action again.',
+		);
+		await expect(original).toBeVisible();
+		await expect(target).toBeVisible();
+		await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+		await close();
+		await expect(original).toHaveCount(0);
+		await expect(target).toHaveCount(0);
+		await expect(
+			page.locator('#files [data-open]').filter({ hasText: 'Accessible report.docx' }),
+		).toHaveCount(1);
+		if (action === 'Close all documents')
+			await expect(
+				page.locator('#files [data-open]').filter({ hasText: 'Second report.docx' }),
+			).toHaveCount(1);
+		await expect(errors).toBeHidden();
+	});
+}
+
 test('a storage-aborted save keeps the tab and edits available when closing a document', async ({
 	page,
 }) => {

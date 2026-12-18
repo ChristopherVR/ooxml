@@ -127,7 +127,14 @@ export class SuiteSessions {
 			};
 			requireCurrent();
 			if (version === s.saved) {
-				const latest = await this.store.get(id);
+				const latest = await this.store.get(id).catch((cause) => {
+					// A canceled database read here is not a canceled user action.
+					if (!(cause instanceof DOMException)) throw cause;
+					throw new Error(
+						'Office could not check the saved version on this device. Your document is still open. Try the action again.',
+						{ cause },
+					);
+				});
 				requireCurrent();
 				if (latest.revision !== source.revision) {
 					const unlock = this.lock([id]);
