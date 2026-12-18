@@ -273,8 +273,12 @@ export function createRibbonViewView(
 		group('view.zoom', ...ZOOM.map((item) => command(item))),
 		group('view.window', templates, command(MACROS)),
 	];
-	// On a narrow ribbon this group folds before the ones that were here first.
-	groups.get('view.colorGrayscale')!.dataset.ribbonPriority = '-1';
+	// On a narrow ribbon Color/Grayscale folds first, into a button as wide as its longest word,
+	// and Window last: it holds Macros.
+	const color = groups.get('view.colorGrayscale')!;
+	color.dataset.ribbonPriority = '-1';
+	color.style.setProperty('--office-collapsed-group-label-max', '56px');
+	groups.get('view.window')!.dataset.ribbonPriority = '1';
 	const captions: Record<string, Label> = {
 		'view.presentationViews': ['pptx.view.presentationViews', 'Presentation Views'],
 		'view.masterViews': ['pptx.view.masterViews', 'Master Views'],
