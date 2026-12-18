@@ -3,7 +3,6 @@ import {
 	formatElapsed,
 	formatTime,
 	nextPresentedSlide,
-	notesSegmentsToSpans,
 	NOTES_FONT_SIZE_DEFAULT,
 	NOTES_FONT_SIZE_MAX,
 	NOTES_FONT_SIZE_MIN,
@@ -18,6 +17,7 @@ import type { PptxSlide } from 'pptx-viewer-core';
 import type { Translator } from '../i18n';
 import { disposePptxRenderStage } from '../render';
 import { createIcon } from '../ui/icons';
+import { paintPresenterNotes } from './presenter-notes';
 import { sizePreviewHost } from './presenter-preview-box';
 import type { PresenterCanvasSize } from './presenter-preview-box';
 
@@ -190,34 +190,6 @@ export function buildPresenterRail(options: PresenterRailOptions): PresenterRail
 
 	root.append(header, nav, nextSection, notesSection);
 
-	/** Paint the notes pane: rich segments, then plain text, then a placeholder. */
-	const paintNotes = (slide: PptxSlide | undefined): void => {
-		notesBody.replaceChildren();
-		const segments = slide?.notesSegments;
-		if (segments?.length) {
-			for (const span of notesSegmentsToSpans(segments)) {
-				if (span.kind === 'break') {
-					notesBody.append(doc.createElement('br'));
-					continue;
-				}
-				const node = doc.createElement('span');
-				node.textContent = span.text;
-				Object.assign(node.style, span.style);
-				notesBody.append(node);
-			}
-			return;
-		}
-		const plain = slide?.notes?.trim();
-		if (plain) {
-			notesBody.textContent = plain;
-			return;
-		}
-		const placeholder = doc.createElement('em');
-		placeholder.className = 'pptxv-presenter-empty';
-		placeholder.textContent = t(PRESENTER_RAIL_LABEL_KEYS.noNotes);
-		notesBody.append(placeholder);
-	};
-
 	const syncSlide = (): void => {
 		const slides = options.getSlides();
 		const current = options.getCurrent();
@@ -252,7 +224,7 @@ export function buildPresenterRail(options: PresenterRailOptions): PresenterRail
 			end.textContent = t(PRESENTER_RAIL_LABEL_KEYS.endOfPresentation);
 			nextBody.append(end);
 		}
-		paintNotes(slides[current]);
+		paintPresenterNotes(doc, t, notesBody, slides[current]);
 	};
 
 	return {

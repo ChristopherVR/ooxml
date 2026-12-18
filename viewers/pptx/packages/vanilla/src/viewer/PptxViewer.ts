@@ -137,8 +137,12 @@ import { createParityWorkflows } from './parity-workflows';
 import type { PresentationAnnotationsHost } from './presentation-annotations-host';
 import { createPresentationAnnotationsHost } from './presentation-annotations-host';
 import { applyPresentationThemePreset } from './presentation-theme-controller';
-import { createPresenterCaptions, mountPresenterView } from './presenter';
-import type { PresenterCaptions, PresenterViewHandle, PresenterViewOptions } from './presenter';
+import { createPresenterCaptions, mountResponsivePresenterView } from './presenter';
+import type {
+	PresenterCaptions,
+	PresenterViewHandle,
+	ResponsivePresenterViewOptions,
+} from './presenter';
 import { renderAudienceEffects } from './presenter-console';
 import { createRegionSupport } from './region-support';
 import type { ElementRendererRegistry } from './render';
@@ -1704,7 +1708,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	openPresenterView(): void {
 		this.store.set({ notesExpanded: true });
 		this.presenterView?.dispose();
-		this.presenterView = mountPresenterView(this.buildPresenterViewOptions());
+		// The single-column phone console on a phone, the split-screen one otherwise.
+		this.presenterView = mountResponsivePresenterView(this.buildPresenterViewOptions());
 		this.markPresenterConsoleOpen(true);
 		this.renderLocalPresenterEffects();
 		this.annotations.sync(this.presenterSnapshot);
@@ -1798,7 +1803,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	 * captured slide array is how a console ends up painting a stale deck after
 	 * an edit.
 	 */
-	private buildPresenterViewOptions(): PresenterViewOptions {
+	private buildPresenterViewOptions(): ResponsivePresenterViewOptions {
 		return {
 			doc: this.doc,
 			t: this.t,
@@ -1855,6 +1860,13 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				this.isAudienceWindowOpen() ? this.closeAudienceWindow() : this.openAudienceWindow(),
 			swapDisplays: () => this.swapPresenterDisplays(),
 			end: () => void this.exitPresentation(),
+			updateSnapshot: (patch) => this.updatePresenterSnapshot(patch),
+			// Turning the phone swapped the console: the ink layer and the blank
+			// screen follow it onto the new slide box.
+			onSurfaceChange: () => {
+				this.renderLocalPresenterEffects();
+				this.annotations.sync(this.presenterSnapshot);
+			},
 		};
 	}
 

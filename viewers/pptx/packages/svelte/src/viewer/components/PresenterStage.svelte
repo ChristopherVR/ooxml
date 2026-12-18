@@ -16,10 +16,9 @@
 	 */
 	import type { PptxSlide } from 'pptx-viewer-core';
 	import {
-		createPresenterInkInput,
+		createPresenterInkPointerHandlers,
 		PRESENTER_RAIL_LABEL_KEYS,
 		presenterConsoleSlideFit,
-		presenterInkPoint,
 	} from 'ooxml-ui/pptx';
 	import type {
 		CanvasSize,
@@ -85,21 +84,10 @@
 
 	// Ink capture, measured against the slide frame itself (the element the
 	// handlers are on), so a letterboxed pane never skews a point.
-	const ink = createPresenterInkInput({
+	const ink = createPresenterInkPointerHandlers({
 		getSnapshot: () => snapshot,
 		update: (patch) => onupdate(patch),
 	});
-	function slidePoint(event: PointerEvent) {
-		return presenterInkPoint(event, (event.currentTarget as HTMLElement).getBoundingClientRect());
-	}
-	function onInkDown(event: PointerEvent): void {
-		if (ink.pointerDown(slidePoint(event))) {
-			(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-		}
-	}
-	function onInkMove(event: PointerEvent): void {
-		ink.pointerMove(slidePoint(event), event.buttons);
-	}
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -- keyboard nav is owned by the host -->
@@ -116,10 +104,10 @@
 			class="pptx-svelte-presenter-frame"
 			style={frameStyle}
 			role="presentation"
-			onpointerdown={onInkDown}
-			onpointermove={onInkMove}
-			onpointerup={() => ink.pointerUp()}
-			onpointercancel={() => ink.pointerUp()}
+			onpointerdown={ink.onPointerDown}
+			onpointermove={ink.onPointerMove}
+			onpointerup={ink.onPointerUp}
+			onpointercancel={ink.onPointerCancel}
 		>
 			<SlideStage {slide} {canvasSize} {mediaDataUrls} {scale} />
 			<PresentationInkMirror {snapshot} />

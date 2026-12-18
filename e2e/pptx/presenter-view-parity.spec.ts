@@ -34,6 +34,7 @@ import {
 	PRESENTER_CONSOLE_ORDER,
 	PRESENTER_RAIL_CONTROLS,
 } from '../../src/ui/src/pptx/render/presenter-chrome';
+import { MOBILE_PRESENTER_MAIN_PADDING } from '../../src/ui/src/pptx/render/presenter-mobile';
 import { fixture, loadDeckAt } from './support/deck';
 import { acrossFrameworks, splitReference } from './support/parity';
 import { nextPaint } from './support/render-ready';
@@ -60,12 +61,11 @@ const ONE_SLIDE_DECK = fixture('linked-textbox.pptx');
 /**
  * The form factors the console must behave identically on.
  *
- * Below the mobile breakpoint React, Vue and Angular swap the split-screen
- * console for a single-column phone layout, and all three of those phone
- * layouts disabled Next on the last slide while their own desktop consoles left
- * it live. Vanilla and Svelte have no phone layout and render the desktop
- * console at any width, so the same deck stranded a presenter on three bindings
- * out of five, on one form factor out of two.
+ * Below the mobile breakpoint every binding swaps the split-screen console for
+ * a single-column phone layout. The first three phone layouts (React, Vue and
+ * Angular) disabled Next on the last slide while their own desktop consoles
+ * left it live, so the same deck stranded a presenter on a phone and let them
+ * finish on a laptop.
  */
 const FORM_FACTORS = [
 	{ name: 'desktop', device: { viewport: { width: 1440, height: 900 } } },
@@ -349,17 +349,18 @@ test.describe('cross-binding presenter view', () => {
 	// fit is covered by each binding's unit tests.
 	for (const phone of ['Pixel 7'] as const) {
 		test(
-			`the current slide fits the screen on a phone (${phone})`,
+			`the phone console is one column with the slide across the screen (${phone})`,
 			{ tag: '@cross-binding' },
 			async ({ browser }, testInfo) => {
 				// Vue's phone console drew the slide 640px wide on any screen, so a
 				// phone cut it off at both edges; React's fitted only the width, so in
-				// landscape it stood taller than the screen; and the split-screen
-				// consoles Svelte and Vanilla show on a phone drew it in a fixed box or
-				// never refitted it. Every console now fits the slide to its pane with
-				// the deck's aspect ratio (shared `mobilePresenterLayout`,
-				// `presenterConsoleSlideFit`), so the slide pane is no larger than the
-				// screen and what it holds stays inside it.
+				// landscape it stood taller than the screen; and Svelte and Vanilla had
+				// no phone console at all: they showed the split-screen one, whose rail
+				// keeps a 260px minimum, so on a 412px phone the slide was about 150px
+				// wide. Every binding now shows the single-column phone console and
+				// fits the slide to its pane with the deck's aspect ratio (shared
+				// `mobilePresenterLayout`): the slide spans the screen less the pane's
+				// padding, stays inside the screen, and the controls sit below it.
 				const results = await acrossFrameworks(
 					browser,
 					testInfo,
@@ -376,6 +377,14 @@ test.describe('cross-binding presenter view', () => {
 							// root sideways, which moves the console as a whole.
 							const view = { width: window.innerWidth, height: window.innerHeight };
 							const box = pane.getBoundingClientRect();
+							// The phone console names its orientation; the split-screen
+							// console has no such root.
+							const root = pane.closest('[data-pptx-mpresenter-orientation]');
+							const orientation = root?.getAttribute('data-pptx-mpresenter-orientation') ?? null;
+							// One column: the Next control sits below the slide, not beside it.
+							const next = root?.querySelector('[data-pptx-presenter-control="next"]');
+							const nextBox = next?.getBoundingClientRect();
+							const belowSlide = nextBox ? nextBox.top >= box.bottom - 1 : false;
 							const describe = (r: DOMRect) =>
 								`${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left - box.left)},${Math.round(r.top - box.top)}`;
 							const outside: string[] = [];
@@ -396,7 +405,13 @@ test.describe('cross-binding presenter view', () => {
 									outside.push(`content ${describe(r)} in a ${describe(box)} pane`);
 								}
 							}
-							return { view, outside };
+							return {
+								view,
+								outside,
+								orientation,
+								belowSlide,
+								slide: { width: box.width },
+							};
 						});
 					},
 					{ device: devices[phone] },
@@ -406,9 +421,28 @@ test.describe('cross-binding presenter view', () => {
 				for (const { framework, value } of results) {
 					if (value === null) {
 						problems.push(`${framework.name}: no [data-pptx-presenter-slide] current-slide pane`);
-					} else if (value.outside.length > 0) {
+						continue;
+					}
+					if (value.outside.length > 0) {
 						problems.push(
 							`${framework.name}: slide does not fit the ${value.view.width}x${value.view.height} screen (${value.outside.join('; ')})`,
+						);
+					}
+					if (value.orientation !== 'portrait') {
+						problems.push(
+							`${framework.name}: no single-column phone console (orientation ${String(value.orientation)})`,
+						);
+					}
+					if (!value.belowSlide) {
+						problems.push(`${framework.name}: the Next control is not below the slide`);
+					}
+					// The slide pane spans the screen less its 12px padding on each side
+					// (`MOBILE_PRESENTER_MAIN_PADDING`); the split-screen console left it
+					// about 150px wide on this phone.
+					const expected = value.view.width - 2 * MOBILE_PRESENTER_MAIN_PADDING;
+					if (Math.abs(value.slide.width - expected) > 2) {
+						problems.push(
+							`${framework.name}: slide is ${Math.round(value.slide.width)}px wide, expected ${expected}px on a ${value.view.width}px screen`,
 						);
 					}
 				}

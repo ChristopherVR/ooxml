@@ -22,6 +22,7 @@ import { INSPECTOR_FORMAT_CSS } from './inspector-format-css';
 import { INSPECTOR_PANELS_CSS } from './inspector-panels-css';
 import { INSPECTOR_TABLE_CELL_CSS } from './inspector-table-cell-css';
 import { MASTER_VIEW_CSS } from './master-view-css';
+import { MOBILE_PRESENTER_CSS } from './mobile-presenter-css';
 import { MOBILE_SHEET_CSS } from './mobile-sheet-css';
 import { OPTIONS_DIALOG_CSS } from './options-dialog-css';
 import { OUTLINE_VIEW_CSS } from './outline-view-css';
@@ -849,6 +850,7 @@ ${COLLAB_CSS}
 ${PRESENTATION_TOUCH_CSS}
 ${PRESENTATION_TOOLBAR_CSS}
 ${PRESENTER_VIEW_CSS}
+${MOBILE_PRESENTER_CSS}
 ${MOBILE_SHEET_CSS}
 ${MASTER_VIEW_CSS}
 ${PARITY_DIALOG_CSS}

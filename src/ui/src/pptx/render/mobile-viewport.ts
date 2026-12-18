@@ -115,3 +115,44 @@ export function detectOrientation(): DeviceOrientation {
 	}
 	return window.innerHeight > window.innerWidth ? 'portrait' : 'landscape';
 }
+
+/**
+ * The window a {@link watchMobileViewport} reads: its size and its resize and
+ * orientation events.
+ */
+export interface MobileViewportWindow {
+	readonly innerWidth: number;
+	readonly innerHeight: number;
+	addEventListener(type: 'resize' | 'orientationchange', listener: () => void): void;
+	removeEventListener(type: 'resize' | 'orientationchange', listener: () => void): void;
+}
+
+/**
+ * Report whether `win` is a mobile viewport ({@link isMobileViewport} on the
+ * BROWSER viewport and {@link detectTouchDevice}, the rule React's
+ * `useIsMobile`, Vue's and Angular's services apply), now and on every change,
+ * for a binding that keeps no reactive viewport state of its own (Svelte's
+ * presenter overlays, the vanilla viewer). `onChange` runs once at once, then
+ * only when the answer changes. Returns the unsubscribe.
+ */
+export function watchMobileViewport(
+	win: MobileViewportWindow,
+	onChange: (mobile: boolean) => void,
+	isTouch: () => boolean = detectTouchDevice,
+): () => void {
+	let current = isMobileViewport(win.innerWidth, win.innerHeight, isTouch());
+	onChange(current);
+	const listener = (): void => {
+		const next = isMobileViewport(win.innerWidth, win.innerHeight, isTouch());
+		if (next !== current) {
+			current = next;
+			onChange(next);
+		}
+	};
+	win.addEventListener('resize', listener);
+	win.addEventListener('orientationchange', listener);
+	return () => {
+		win.removeEventListener('resize', listener);
+		win.removeEventListener('orientationchange', listener);
+	};
+}

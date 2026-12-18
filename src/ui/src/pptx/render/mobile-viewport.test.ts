@@ -9,7 +9,9 @@ import {
 	MOBILE_BREAKPOINT,
 	MOBILE_LANDSCAPE_MAX_HEIGHT,
 	TABLET_BREAKPOINT,
+	watchMobileViewport,
 } from './mobile-viewport';
+import type { MobileViewportWindow } from './mobile-viewport';
 
 describe('mobile-viewport', () => {
 	describe('isMobileViewport', () => {
@@ -104,6 +106,54 @@ describe('mobile-viewport', () => {
 				isTablet: false,
 				isDesktop: false,
 			});
+		});
+	});
+
+	describe('watchMobileViewport', () => {
+		function fakeWindow(width: number, height: number) {
+			const listeners = new Set<() => void>();
+			const win: MobileViewportWindow & { resize(w: number, h: number): void } = {
+				innerWidth: width,
+				innerHeight: height,
+				addEventListener: (_type, listener) => listeners.add(listener),
+				removeEventListener: (_type, listener) => listeners.delete(listener),
+				resize(w, h) {
+					Object.assign(win, { innerWidth: w, innerHeight: h });
+					for (const listener of listeners) {
+						listener();
+					}
+				},
+			};
+			return { win, listeners };
+		}
+
+		it('reports a 412px phone at once and only changes after that', () => {
+			const { win, listeners } = fakeWindow(412, 839);
+			const seen: boolean[] = [];
+			const stop = watchMobileViewport(
+				win,
+				(mobile) => seen.push(mobile),
+				() => true,
+			);
+			expect(seen).toStrictEqual([true]);
+			// Turned sideways: still a phone (short touch viewport).
+			win.resize(839, 412);
+			expect(seen).toStrictEqual([true]);
+			win.resize(1440, 900);
+			expect(seen).toStrictEqual([true, false]);
+			stop();
+			expect(listeners.size).toBe(0);
+		});
+
+		it('keeps a short desktop window without touch on the desktop layout', () => {
+			const { win } = fakeWindow(900, 400);
+			const seen: boolean[] = [];
+			watchMobileViewport(
+				win,
+				(mobile) => seen.push(mobile),
+				() => false,
+			);
+			expect(seen).toStrictEqual([false]);
 		});
 	});
 });

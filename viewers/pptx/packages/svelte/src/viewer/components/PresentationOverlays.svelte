@@ -20,6 +20,8 @@
 	import type { PresentationContextMenuActionId } from 'ooxml-ui/pptx';
 
 	import type { ViewerStateBag } from '../state/create-viewer-state-types';
+	import { useMobileViewport } from '../state/mobile-viewport.svelte';
+	import MobilePresenterView from './MobilePresenterView.svelte';
 	import PresentationContextMenu from './PresentationContextMenu.svelte';
 	import PresentationEndScreen from './PresentationEndScreen.svelte';
 	import PresentationToolbar from './PresentationToolbar.svelte';
@@ -40,6 +42,18 @@
 	 * or menu, and its end screen does not offer to exit (issue #1138).
 	 */
 	const showChrome = slideShowChrome(presenterSession.isAudience);
+
+	/**
+	 * On a phone the single-column presenter replaces the split-screen console,
+	 * by the viewport rule React, Vue and Angular switch on. The split-screen
+	 * rail keeps a 260px minimum, which left the current slide about 150px wide.
+	 */
+	const viewport = useMobileViewport();
+	const activeCustomShow = $derived(
+		parityUi.activeCustomShowId
+			? (editor.customShows.find(({ id }) => id === parityUi.activeCustomShowId) ?? null)
+			: null,
+	);
 
 	/**
 	 * Step the show. Forward runs the click-stepped animation build first and
@@ -204,7 +218,21 @@
 {#if presenterSession.snapshot.subtitlesVisible && presenterSession.snapshot.caption}
 	<div class="presenter-caption">{presenterSession.snapshot.caption}</div>
 {/if}
-{#if vm.presenterMode}
+{#if vm.presenterMode && viewport.isMobile}
+	<MobilePresenterView
+		slides={editor.renderedSlides}
+		current={viewer.current}
+		canvasSize={loader.canvasSize}
+		mediaDataUrls={loader.mediaDataUrls}
+		startedAt={vm.presenterStartedAt}
+		{activeCustomShow}
+		{authoredRange}
+		onmove={move}
+		onexit={vm.endPresenterShow}
+		snapshot={presenterSession.snapshot}
+		onupdate={(patch) => presenterSession.updateSnapshot(patch)}
+	/>
+{:else if vm.presenterMode}
 	<PresenterView
 		slides={editor.renderedSlides}
 		current={viewer.current}
@@ -212,9 +240,7 @@
 		mediaDataUrls={loader.mediaDataUrls}
 		startedAt={vm.presenterStartedAt}
 		audienceOpen={presenterSession.audienceOpen}
-		activeCustomShow={parityUi.activeCustomShowId
-			? (editor.customShows.find(({ id }) => id === parityUi.activeCustomShowId) ?? null)
-			: null}
+		{activeCustomShow}
 		{authoredRange}
 		onmove={move}
 		onaudience={vm.togglePresenterAudience}
