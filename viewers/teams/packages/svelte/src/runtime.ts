@@ -9,6 +9,21 @@ export { createBindingController, followStore } from 'ooxml-ui/bindings';
 export { readableState } from 'ooxml-ui/bindings/element-state';
 export { teamsBlock, teamsBuildingBlocks, teamsState, teamsStore } from './store';
 export {
+	getOfficeDefaults,
+	setOfficeDefaults,
+	useTeamsAssistant,
+	useTeamsCollaboration,
+} from './features';
+export { createAssistantBridge } from 'ooxml-ui/bindings/assistant';
+export type {
+	AssistantBridge,
+	AssistantState,
+	EditorAssistantOptions,
+	PendingEdit,
+} from 'ooxml-ui/bindings/assistant';
+export type { TeamsCollaborationState } from 'ooxml-ui/bindings/collaboration';
+export type { OfficeDefaults } from 'ooxml-ui/bindings/defaults';
+export {
 	svelteTeamsOptions,
 	type TeamsSvelteCallbacks,
 	type TeamsSvelteExports,

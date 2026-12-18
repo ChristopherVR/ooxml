@@ -46,6 +46,14 @@ export function sharedConfig(port: number): UserConfig {
 								replacement: `${ooxml}src/ui/src/bindings/$1.ts`,
 							},
 							{
+								find: /^ooxml-ui\/bindings\/(collaboration|defaults|assistant)$/,
+								replacement: `${ooxml}src/ui/src/bindings/$1/index.ts`,
+							},
+							{
+								find: /^ooxml-ui\/bindings\/(collaboration|defaults|assistant)\/(react|vue|solid)$/,
+								replacement: `${ooxml}src/ui/src/bindings/$1/$2.ts`,
+							},
+							{
 								find: /^ooxml-ui\/pptx\/dom$/,
 								replacement: `${ooxml}src/ui/dist/pptx/dom/index.mjs`,
 							},

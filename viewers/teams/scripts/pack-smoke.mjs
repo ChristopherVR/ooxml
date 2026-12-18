@@ -117,12 +117,12 @@ import * as server from 'openteams-server';
 assert.equal(typeof globalThis.document, 'undefined', 'SSR import must not require a DOM');
 const frameworks = { react, vue, angular, solid, svelte, vanilla };
 const exportsOf = {
-	react: ['Teams', 'useTeams', 'useTeamsClient', 'useTeamsState'],
-	vue: ['Teams', 'useTeams'],
-	angular: ['TeamsWorkspaceComponent', 'TeamsService'],
-	solid: ['Teams', 'createTeamsClient'],
-	svelte: ['teamsStore', 'defineTeamsApp', 'applyTeamsProps', 'listenTeamsEvents', 'createTeams'],
-	vanilla: ['mountTeams', 'createTeams', 'defineTeamsApp', 'TeamsApp'],
+	react: ['Teams', 'useTeams', 'useTeamsClient', 'useTeamsState', 'useTeamsCollaboration', 'useTeamsAssistant', 'OfficeDefaultsProvider', 'useOfficeDefaults', 'createAssistantBridge', 'useAssistantBridge'],
+	vue: ['Teams', 'useTeams', 'useTeamsCollaboration', 'useTeamsAssistant', 'OfficeDefaultsProvider', 'provideOfficeDefaults', 'useOfficeDefaults', 'createAssistantBridge', 'useAssistantBridge'],
+	angular: ['TeamsWorkspaceComponent', 'TeamsService', 'injectTeamsCollaboration', 'injectTeamsAssistant', 'provideOfficeDefaults', 'injectOfficeDefaults', 'createAssistantBridge'],
+	solid: ['Teams', 'createTeamsClient', 'createTeamsCollaboration', 'createTeamsAssistant', 'OfficeDefaultsProvider', 'useOfficeDefaults', 'createAssistantBridge', 'createAssistantBridgeState'],
+	svelte: ['teamsStore', 'defineTeamsApp', 'applyTeamsProps', 'listenTeamsEvents', 'createTeams', 'useTeamsCollaboration', 'useTeamsAssistant', 'setOfficeDefaults', 'getOfficeDefaults', 'createAssistantBridge'],
+	vanilla: ['mountTeams', 'createTeams', 'defineTeamsApp', 'TeamsApp', 'createTeamsCollaboration', 'createTeamsAssistant', 'createAssistantBridge'],
 };
 for (const [name, entry] of Object.entries(frameworks))
 	for (const member of exportsOf[name]) assert.ok(entry[member], name + ' must export ' + member);
@@ -137,11 +137,13 @@ import { Teams as SolidTeams, createTeamsClient } from 'openteams-solid-viewer';
 import SvelteTeams from 'openteams-svelte-viewer';
 import { teamsStore, type TeamsProps } from 'openteams-svelte-viewer/runtime';
 import { mountTeams, type MountedTeams } from 'openteams-vanilla-viewer';
-const props: TeamsProps = { workspaceId: 'acme', userName: 'Ada' };
+import type { AssistantState, EditorAssistantOptions, OfficeDefaults, PendingEdit, TeamsCollaborationState } from 'openteams-vue-viewer';
+const props: TeamsProps = { workspaceId: 'acme', userName: 'Ada', theme: 'dark' };
 const options: TeamsClientOptions | null = null;
 const state: TeamsState | null = null;
 void [props, options, state, ReactTeams, useTeams, VueTeams, useVueTeams, TeamsWorkspaceComponent, TeamsService, SolidTeams, createTeamsClient, SvelteTeams, teamsStore, mountTeams];
 export type Mounted = MountedTeams;
+export type Features = [AssistantState, EditorAssistantOptions, OfficeDefaults, PendingEdit, TeamsCollaborationState];
 `;
 
 /** The Svelte component compiles and every helper it imports exists in the bundled runtime. */

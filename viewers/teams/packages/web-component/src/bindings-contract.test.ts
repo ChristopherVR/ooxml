@@ -21,7 +21,7 @@ const classProp = {
 	react: /className/,
 	vue: /mirrorClass\(host/,
 	solid: /target\.class \?\? target\.className/,
-	svelte: /svelteTeamsOptions\(props\)/,
+	svelte: /svelteTeamsOptions\(props, defaults\(\)\)/,
 	angular: /readonly className = input</,
 	vanilla: /TeamsElementProps/,
 } as const;
@@ -53,6 +53,7 @@ describe('contract parity', () => {
 				'embeds',
 				'locale',
 				'openers',
+				'theme',
 				'uploadFile',
 				'userId',
 				'userName',

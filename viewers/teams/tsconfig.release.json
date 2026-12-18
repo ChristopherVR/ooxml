@@ -9,5 +9,10 @@
 		"types": ["node"]
 	},
 	"include": ["packages/*/src/**/*.ts", "packages/web-component/src/raw.d.ts"],
-	"exclude": ["packages/**/*.test.ts", "packages/**/dist/**", "**/node_modules/**"]
+	"exclude": [
+		"packages/**/*.test.ts",
+		"packages/**/test-support/**",
+		"packages/**/dist/**",
+		"**/node_modules/**"
+	]
 }

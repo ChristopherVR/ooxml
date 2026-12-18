@@ -52,6 +52,7 @@ describe('Angular <teams-workspace>', () => {
 				'embeds',
 				'locale',
 				'openers',
+				'theme',
 				'uploadFile',
 				'userId',
 				'userName',

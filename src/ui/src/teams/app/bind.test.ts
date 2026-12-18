@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { bindTeams, pickTeamsProps } from './bind';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bindTeams, mountTeamsElement, pickTeamsProps, type TeamsElementProps } from './bind';
 import { defineTeamsApp, type TeamsApp } from './teams-app';
 
 function element(): TeamsApp {
@@ -63,5 +63,83 @@ describe('locale', () => {
 		binding.update({});
 		expect(el.locale).toBe('');
 		binding.destroy();
+	});
+});
+
+describe('theme', () => {
+	const mount = async (props: TeamsElementProps) => {
+		const host = document.body.appendChild(document.createElement('div'));
+		const mounted = mountTeamsElement(host, props);
+		await mounted.element.updateComplete;
+		return mounted;
+	};
+	const who = {
+		workspaceId: 'themed',
+		userName: 'Ada',
+		userId: 'ada',
+		config: { mode: 'local' as const, iceServers: [] },
+	};
+	const shown = (el: TeamsApp) => el.getAttribute('data-office-theme');
+	const pick = async (el: TeamsApp, theme: string) => {
+		el.settingsOpen = true;
+		await el.updateComplete;
+		el.shadowRoot!.querySelector('teams-settings')!.dispatchEvent(
+			new CustomEvent('teams-settings-theme', { detail: { theme } }),
+		);
+	};
+	afterEach(() => {
+		document.body.replaceChildren();
+		localStorage.clear();
+	});
+
+	it('wins over the saved theme without replacing it, and hands back when removed', async () => {
+		localStorage.setItem('teams:theme:themed:ada', 'dark');
+		const { element, update, destroy } = await mount({ ...who, theme: 'light' });
+		const { client } = element;
+		expect(shown(element)).toBe('light');
+		update({ ...who, theme: 'auto' });
+		expect(shown(element)).toBeNull();
+		update(who);
+		expect(shown(element)).toBe('dark');
+		expect(element.hasAttribute('host-theme')).toBe(false);
+		expect(localStorage.getItem('teams:theme:themed:ada')).toBe('dark');
+		await element.updateComplete;
+		expect(element.client).toBe(client);
+		destroy();
+	});
+
+	it('stays through a restart, and what the person picks meanwhile applies once it is removed', async () => {
+		const { element, update, destroy } = await mount({ ...who, theme: 'light' });
+		await pick(element, 'dark');
+		expect(shown(element)).toBe('dark');
+		// A re-render with the same prop leaves the choice; a new host theme wins again.
+		update({ ...who, theme: 'light' });
+		expect(shown(element)).toBe('dark');
+		update({ ...who, theme: 'auto' });
+		update({ ...who, theme: 'light' });
+		expect(shown(element)).toBe('light');
+		element.disconnect();
+		element.connect();
+		await element.updateComplete;
+		expect(shown(element)).toBe('light');
+		update(who);
+		expect(shown(element)).toBe('dark');
+		destroy();
+	});
+
+	it('leaves a host that drives host-theme and theme on the element alone', async () => {
+		localStorage.setItem('teams:theme:themed:ada', 'dark');
+		const el = element();
+		el.setAttribute('host-theme', '');
+		el.theme = 'light';
+		const binding = bindTeams(el, () => ({}));
+		binding.update(who);
+		document.body.append(el);
+		await el.updateComplete;
+		binding.update({ ...who, locale: 'de' });
+		expect(el.hasAttribute('host-theme')).toBe(true);
+		expect(shown(el)).toBe('light');
+		binding.destroy();
+		el.remove();
 	});
 });

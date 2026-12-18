@@ -23,6 +23,7 @@ export {
 	mountTeamsElement,
 	pickTeamsProps,
 	TEAMS_CONTRACT,
+	TEAMS_DEFAULT_RULES,
 	type MountedTeamsElement,
 	type TeamsBinding,
 	type TeamsElementProps,

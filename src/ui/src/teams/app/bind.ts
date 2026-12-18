@@ -14,6 +14,7 @@ import {
 	type MountedBinding,
 	type PropRule,
 } from '../../bindings/index';
+import type { DefaultRules } from '../../bindings/defaults/index';
 import {
 	defineTeamsApp,
 	type FileOpeners,
@@ -39,6 +40,11 @@ export interface TeamsProps {
 	userId?: string;
 	/** Display language: a BCP 47 tag such as `de` or `zh-CN`. English, German, Spanish, French and Simplified Chinese ship; empty or unknown means English. */
 	locale?: string;
+	/**
+	 * The host's theme; `auto` follows the page. It wins over the theme the person saved in the
+	 * settings, which applies again once this is `undefined`.
+	 */
+	theme?: 'light' | 'dark' | 'auto' | undefined;
 	/** Server settings. Omit to use the settings dialog or local mode. */
 	config?: TeamsServerConfig | null;
 	uploadFile?: FileUploader;
@@ -88,6 +94,7 @@ type TeamsPropKey =
 	| 'userName'
 	| 'userId'
 	| 'locale'
+	| 'theme'
 	| 'config'
 	| 'uploadFile'
 	| 'openers'
@@ -107,6 +114,12 @@ export const TEAMS_CONTRACT: BindingContract<
 		userName: { forward: 'changed', fallback: '' },
 		userId: { forward: 'changed', fallback: '' },
 		locale: { forward: 'changed', fallback: '' },
+		// No theme at first is not a change: the element keeps the theme the person saved.
+		theme: {
+			forward: 'changed',
+			initial: undefined,
+			apply: (el, value) => el.setHostTheme(value),
+		},
 		// `null` clears the server settings; an omitted config keeps the dialog's or local mode.
 		config: { forward: 'defined' },
 		uploadFile: { forward: 'changed' },
@@ -129,6 +142,16 @@ export const TEAMS_CONTRACT: BindingContract<
 	// The standard callbacks are Teams events already (`teams-ready`, `teams-error`), so the kit
 	// delivers each once, through the event, never a second time through the slot.
 	lifecycle: { onReady: 'teams-ready', onError: 'teams-error' },
+};
+
+/**
+ * How Teams takes the defaults of an `OfficeDefaultsProvider`: the locale and the theme. It has no
+ * colour option, so the provider's `themeColors` are ignored. Without a theme from the provider
+ * or the host, the person's saved theme applies (no `rest` value).
+ */
+export const TEAMS_DEFAULT_RULES: DefaultRules = {
+	theme: { from: 'theme' },
+	locale: { from: 'locale', rest: '' },
 };
 
 /** Push props onto the element. Only changed values are written, so frameworks can call it freely. */

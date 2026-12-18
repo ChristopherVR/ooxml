@@ -1,9 +1,19 @@
 import { createEffect, createSignal, onCleanup, type Accessor } from 'solid-js';
 import { isServer, ssrElement } from 'solid-js/web';
 import { followStore } from 'ooxml-ui/bindings';
+import type {
+	AssistantBridge,
+	AssistantCommands,
+	AssistantState,
+	EditorAssistantOptions,
+} from 'ooxml-ui/bindings/assistant';
+import { createEditorAssistant } from 'ooxml-ui/bindings/assistant/solid';
+import { teamsCollaboration, type TeamsCollaborationState } from 'ooxml-ui/bindings/collaboration';
+import { withOfficeDefaults } from 'ooxml-ui/bindings/defaults/solid';
 import { createSolidBinding } from 'ooxml-ui/bindings/solid';
 import {
 	TEAMS_CONTRACT,
+	TEAMS_DEFAULT_RULES,
 	TEAMS_HANDLE,
 	TEAMS_HANDLE_OPTIONS,
 	createTeams,
@@ -37,6 +47,17 @@ export type {
 	TeamsStatusDetail,
 } from 'teams-viewer';
 export type { TeamsBlockKind, TeamsBlockOptions, TeamsBlockSource } from 'teams-viewer/blocks';
+export type { TeamsCollaborationState } from 'ooxml-ui/bindings/collaboration';
+export { createAssistantBridge } from 'ooxml-ui/bindings/assistant';
+export type {
+	AssistantBridge,
+	AssistantState,
+	EditorAssistantOptions,
+	PendingEdit,
+} from 'ooxml-ui/bindings/assistant';
+export { createAssistantBridgeState } from 'ooxml-ui/bindings/assistant/solid';
+export type { OfficeDefaults } from 'ooxml-ui/bindings/defaults';
+export { OfficeDefaultsProvider, useOfficeDefaults } from 'ooxml-ui/bindings/defaults/solid';
 
 export type TeamsComponentProps = TeamsElementProps & {
 	/** The class of `<teams-app>` (`className` works too). */
@@ -67,13 +88,7 @@ const binding = createSolidBinding<
 	},
 });
 
-/**
- * The full UI in a host `<div>`; use it as `<Teams ... />` or `{Teams(props)}` (no JSX transform
- * needed). Props are re-applied reactively, handlers are read at event time and `ref` receives the
- * `TeamsHandle`. `class` (or `className`) goes on `<teams-app>`, inside a `display: contents`
- * host. On the server it renders the empty host, which the browser claims while hydrating.
- */
-export function Teams(props: TeamsComponentProps): HTMLDivElement {
+function TeamsView(props: TeamsComponentProps): HTMLDivElement {
 	// The class goes on <teams-app>, where every binding puts it; the host <div> has no box.
 	const merged = new Proxy(props, {
 		get: (target, key) =>
@@ -85,6 +100,16 @@ export function Teams(props: TeamsComponentProps): HTMLDivElement {
 	});
 	return binding(merged);
 }
+
+/**
+ * The full UI in a host `<div>`; use it as `<Teams ... />` or `{Teams(props)}` (no JSX transform
+ * needed). Props are re-applied reactively, handlers are read at event time and `ref` receives the
+ * `TeamsHandle`. `class` (or `className`) goes on `<teams-app>`, inside a `display: contents`
+ * host. On the server it renders the empty host, which the browser claims while hydrating. An
+ * `OfficeDefaultsProvider` above supplies `locale` and `theme` where the prop is left out; Teams has
+ * no colour option, so it ignores the provider's `themeColors`.
+ */
+export const Teams = withOfficeDefaults(TeamsView, TEAMS_DEFAULT_RULES);
 
 /**
  * The state of a client or a mounted `<Teams>` handle as a signal; it follows every client the
@@ -102,6 +127,41 @@ export function createTeamsState(
 		onCleanup(followStore(teamsStateStore(source()), (value) => setState(value ?? null)));
 	});
 	return state;
+}
+
+/**
+ * Who is here and the connection, for a status chip or people list outside the app: `status`,
+ * `mode`, `people`, `peers` (everybody but this window), `role` and `readOnly`. Pass what
+ * `createTeamsState` takes. It is read-only: a workspace is shared by nature, so there is no room to
+ * join or leave (the handle has `connect` and `disconnect`). `status` is `off` while no client runs.
+ *
+ *   const presence = createTeamsCollaboration(teams);   // presence().status
+ */
+export function createTeamsCollaboration(
+	source: Accessor<TeamsStateSource | null | undefined>,
+): Accessor<TeamsCollaborationState> {
+	const state = createTeamsState(source);
+	return () => teamsCollaboration(state());
+}
+
+/**
+ * Bring your own assistant: `describe()` gives your model the tools to list channels, read messages
+ * and draft a message, `call()` runs what it asks for. A draft waits in `state().pending` until a
+ * person calls `approve(id)`, in every `mode`: nothing is ever posted by itself. Pass the handle of
+ * a mounted `<Teams>` or a client; `options` is an accessor, so it may read signals. Disposing the
+ * owner rejects what is pending. It makes no request of its own and needs the policy feature
+ * `teamsContext` when you pass a `policy`.
+ *
+ *   const { state, describe, call, approve, reject } = createTeamsAssistant(teams);
+ */
+export function createTeamsAssistant(
+	source: Accessor<TeamsBlockSource | null | undefined>,
+	options?: Accessor<EditorAssistantOptions>,
+): AssistantCommands & {
+	readonly state: Accessor<AssistantState>;
+	readonly bridge: AssistantBridge;
+} {
+	return createEditorAssistant('teams', source, options);
 }
 
 /**

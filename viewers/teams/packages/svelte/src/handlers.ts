@@ -1,6 +1,8 @@
 import { optionNames, svelteHandlerName } from 'ooxml-ui/bindings';
+import { NO_DEFAULTS, resolveDefaults, type OfficeDefaults } from 'ooxml-ui/bindings/defaults';
 import {
 	TEAMS_CONTRACT,
+	TEAMS_DEFAULT_RULES,
 	pickTeamsProps,
 	type TeamsElementProps,
 	type TeamsHandle,
@@ -46,14 +48,18 @@ export interface TeamsSvelteExports {
 
 /**
  * The binding options of `Teams.svelte`: the shared props plus every handler, read from the
- * Svelte spelling (`onopenfile`) or the shared one (`onOpenFile`).
+ * Svelte spelling (`onopenfile`) or the shared one (`onOpenFile`), with the locale and theme of
+ * `defaults` where the host gives none.
  */
-export function svelteTeamsOptions(props: TeamsSvelteProps): TeamsElementProps {
+export function svelteTeamsOptions(
+	props: TeamsSvelteProps,
+	defaults: OfficeDefaults = NO_DEFAULTS,
+): TeamsElementProps {
 	const source = props as Record<string, unknown>;
 	const options: Record<string, unknown> = {
 		...pickTeamsProps({ ...props, className: props.class ?? props.className }),
 	};
 	for (const option of optionNames(TEAMS_CONTRACT))
 		options[option] = source[option] ?? source[svelteHandlerName(option)];
-	return options as TeamsElementProps;
+	return resolveDefaults(options as TeamsElementProps, defaults, TEAMS_DEFAULT_RULES);
 }

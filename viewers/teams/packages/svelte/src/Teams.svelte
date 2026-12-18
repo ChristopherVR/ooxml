@@ -6,6 +6,7 @@
 		TEAMS_HANDLE_OPTIONS,
 		createBindingController,
 		followStore,
+		getOfficeDefaults,
 		mountTeamsElement,
 		readableState,
 		svelteTeamsOptions,
@@ -35,7 +36,10 @@
 		mount: (target, options) => mountTeamsElement(target, options),
 		contract: TEAMS_CONTRACT,
 	});
-	const options = () => svelteTeamsOptions(props);
+	// `setOfficeDefaults` in a component above supplies `locale` and `theme` where the prop is left out;
+	// Teams has no colour option, so it ignores `themeColors`.
+	const defaults = getOfficeDefaults();
+	const options = () => svelteTeamsOptions(props, defaults());
 
 	onMount(() => {
 		// Untracked: the element leaves the page while Svelte updates the block it is in, where an

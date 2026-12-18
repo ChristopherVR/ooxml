@@ -1,4 +1,5 @@
 import {
+	computed,
 	defineComponent,
 	h,
 	onBeforeUnmount,
@@ -6,15 +7,26 @@ import {
 	shallowRef,
 	toValue,
 	watch,
+	type ComputedRef,
 	type MaybeRefOrGetter,
 	type PropType,
 	type ShallowRef,
 } from 'vue';
 import type { TeamsServerConfig } from 'ooxml-core/teams';
 import { followStore, optionNames, pickProps, syncClassName } from 'ooxml-ui/bindings';
+import type {
+	AssistantBridge,
+	AssistantCommands,
+	AssistantState,
+	EditorAssistantOptions,
+} from 'ooxml-ui/bindings/assistant';
+import { useEditorAssistant } from 'ooxml-ui/bindings/assistant/vue';
+import { teamsCollaboration, type TeamsCollaborationState } from 'ooxml-ui/bindings/collaboration';
+import { withOfficeDefaults } from 'ooxml-ui/bindings/defaults/vue';
 import { defineVueBinding } from 'ooxml-ui/bindings/vue';
 import {
 	TEAMS_CONTRACT,
+	TEAMS_DEFAULT_RULES,
 	TEAMS_HANDLE,
 	TEAMS_HANDLE_OPTIONS,
 	createTeams,
@@ -27,6 +39,7 @@ import {
 	type TeamsClient,
 	type TeamsClientOptions,
 	type TeamsElementProps,
+	type TeamsProps,
 	type TeamsState,
 	type TeamsStateSource,
 } from 'teams-viewer';
@@ -50,6 +63,21 @@ export type {
 	TeamsStatusDetail,
 } from 'teams-viewer';
 export type { TeamsBlockKind, TeamsBlockOptions, TeamsBlockSource } from 'teams-viewer/blocks';
+export type { TeamsCollaborationState } from 'ooxml-ui/bindings/collaboration';
+export { createAssistantBridge } from 'ooxml-ui/bindings/assistant';
+export type {
+	AssistantBridge,
+	AssistantState,
+	EditorAssistantOptions,
+	PendingEdit,
+} from 'ooxml-ui/bindings/assistant';
+export { useAssistantBridge } from 'ooxml-ui/bindings/assistant/vue';
+export type { OfficeDefaults } from 'ooxml-ui/bindings/defaults';
+export {
+	OfficeDefaultsProvider,
+	provideOfficeDefaults,
+	useOfficeDefaults,
+} from 'ooxml-ui/bindings/defaults/vue';
 
 /**
  * Vue puts a fallthrough `class` on the host `<div>`; mirror it onto the element, where every
@@ -78,14 +106,7 @@ function mirrorClass(host: HTMLElement, mounted: MountedTeamsElement): MountedTe
 const emitName = (option: string): string =>
 	option.slice(2).replace(/[A-Z]/gu, (c, at: number) => (at ? '-' : '') + c.toLowerCase());
 
-/**
- * `<Teams ref="teams" workspace-id="acme" user-name="Ada" :config="cfg" @open-file="..." />`: the
- * full UI. The template ref is a `TeamsHandle` (`client`, `getState`, `subscribe`,
- * `selectChannel`, `send`, `startCall`, `connect`, `disconnect`, `focus`, `element`). `class`
- * falls through and is mirrored onto `<teams-app>`, where every binding puts the host class; the
- * host `<div>` has no box (`display: contents`).
- */
-export const Teams = defineVueBinding({
+const TeamsBinding = defineVueBinding({
 	name: 'Teams',
 	props: {
 		workspaceId: String,
@@ -93,6 +114,8 @@ export const Teams = defineVueBinding({
 		userId: String,
 		/** Display language: de, es, fr, zh-CN or en (the default). */
 		locale: String,
+		/** Wins over the theme the person saved, which applies again once this is undefined. */
+		theme: String as PropType<TeamsProps['theme']>,
 		config: Object as PropType<TeamsServerConfig | null>,
 		uploadFile: Function as PropType<FileUploader>,
 		openers: Object as PropType<FileOpeners>,
@@ -114,6 +137,17 @@ export const Teams = defineVueBinding({
 		return { ...pickProps<TeamsElementProps>(TEAMS_CONTRACT, props, true), ...handlers };
 	},
 });
+
+/**
+ * `<Teams ref="teams" workspace-id="acme" user-name="Ada" :config="cfg" @open-file="..." />`: the
+ * full UI. The template ref is a `TeamsHandle` (`client`, `getState`, `subscribe`,
+ * `selectChannel`, `send`, `startCall`, `connect`, `disconnect`, `focus`, `element`). `class`
+ * falls through and is mirrored onto `<teams-app>`, where every binding puts the host class; the
+ * host `<div>` has no box (`display: contents`). `OfficeDefaultsProvider` or
+ * `provideOfficeDefaults` above supplies `locale` and `theme` where the prop is left out; Teams has
+ * no colour option, so it ignores the provider's `themeColors`.
+ */
+export const Teams = withOfficeDefaults(TeamsBinding, TEAMS_DEFAULT_RULES);
 
 /** A client, a `Teams` template ref (the handle), or a ref or getter of either. */
 export type TeamsStateInput = MaybeRefOrGetter<TeamsStateSource | null | undefined>;
@@ -140,6 +174,41 @@ export function useTeamsState(input: TeamsStateInput): ShallowRef<TeamsState | n
 	);
 	onScopeDispose(() => off());
 	return state;
+}
+
+/**
+ * Who is here and the connection, for a status chip or people list outside the app: `status`,
+ * `mode`, `people`, `peers` (everybody but this window), `role` and `readOnly`. Pass what
+ * `useTeamsState` takes. It is read-only: a workspace is shared by nature, so there is no room to
+ * join or leave (the handle has `connect` and `disconnect`). `status` is `off` while no client runs.
+ *
+ *   const presence = useTeamsCollaboration(teams);   // {{ presence.status }}
+ */
+export function useTeamsCollaboration(
+	input: TeamsStateInput,
+): ComputedRef<TeamsCollaborationState> {
+	const state = useTeamsState(input);
+	return computed(() => teamsCollaboration(state.value));
+}
+
+/**
+ * Bring your own assistant: `describe()` gives your model the tools to list channels, read messages
+ * and draft a message, `call()` runs what it asks for. A draft waits in `state.value.pending` until
+ * a person calls `approve(id)`, in every `mode`: nothing is ever posted by itself. Pass the template
+ * ref of a mounted `<Teams>` or a client, and the options as a ref or getter to change them live.
+ * The end of the scope rejects what is pending. It makes no request of its own and needs the policy
+ * feature `teamsContext` when you pass a `policy`.
+ *
+ *   const { state, describe, call, approve, reject } = useTeamsAssistant(teams);
+ */
+export function useTeamsAssistant(
+	input: MaybeRefOrGetter<TeamsBlockSource | null | undefined>,
+	options?: MaybeRefOrGetter<EditorAssistantOptions>,
+): AssistantCommands & {
+	readonly state: Readonly<ShallowRef<AssistantState>>;
+	readonly bridge: AssistantBridge;
+} {
+	return useEditorAssistant('teams', input, options);
 }
 
 /**

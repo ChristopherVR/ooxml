@@ -132,6 +132,10 @@ const RAIL = [
 	secondary?: boolean;
 }[];
 
+/** `auto`, no saved choice and anything unknown follow the page. */
+const knownTheme = (theme: string | null): TeamsTheme =>
+	theme === 'dark' || theme === 'light' ? theme : 'system';
+
 export class TeamsApp extends TeamsLitElement {
 	static override styles = [unsafeCSS(LOCAL_THEME), unsafeCSS(withTokens(css))];
 	static override properties = {
@@ -429,10 +433,7 @@ export class TeamsApp extends TeamsLitElement {
 		if (!named) return this.teams.stop();
 		const workspaceId = isWorkspaceId(this.workspaceId) ? this.workspaceId : 'demo';
 		this.themeStorageKey = `teams:theme:${encodeURIComponent(workspaceId)}:${encodeURIComponent(named.id)}`;
-		const rememberedTheme = safeStorage.getItem(this.themeStorageKey);
-		if (!this.hasAttribute('host-theme'))
-			this.theme =
-				rememberedTheme === 'dark' || rememberedTheme === 'light' ? rememberedTheme : 'system';
+		if (!this.hasAttribute('host-theme')) this.theme = knownTheme(this.savedTheme());
 		this.applyTheme();
 		this.showAppNames =
 			safeStorage.getItem(this.themeStorageKey.replace('teams:theme:', 'teams:app-names:')) !==
@@ -762,6 +763,21 @@ export class TeamsApp extends TeamsLitElement {
 			.querySelector('office-ui-menu-button.settings-menu')
 			?.shadowRoot?.querySelector<HTMLButtonElement>('button')
 			?.focus();
+	}
+
+	/**
+	 * The theme a host asks for (the `theme` prop of the bindings): it wins over the one the person
+	 * saved, and `undefined` gives that one back. While it is set, a choice in the settings dialog
+	 * still shows and is saved, until the host sets another theme.
+	 */
+	setHostTheme(theme: 'light' | 'dark' | 'auto' | undefined): void {
+		this.toggleAttribute('host-theme', theme !== undefined);
+		this.theme = knownTheme(theme ?? this.savedTheme());
+		this.applyTheme();
+	}
+
+	private savedTheme(): string | null {
+		return safeStorage.getItem(this.themeStorageKey);
 	}
 
 	private applyTheme(): void {
