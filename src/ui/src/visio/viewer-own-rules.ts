@@ -1,7 +1,8 @@
 import type { VisioDocument, VisioRuleResult } from 'ooxml-core/visio';
-import { isEditCancellation, mergeVisioRuleResults } from 'ooxml-core/visio/ui';
+import { editErrorMessage, isEditCancellation, mergeVisioRuleResults } from 'ooxml-core/visio/ui';
 import { canEditDiagram, type ViewerController } from './controller';
 import type { Translate } from './issues-text';
+import { failedRules, renderUncheckedRules } from './unchecked-rules';
 
 /** `stale`: another drawing is open, or the results were dropped. An error: nothing was checked. */
 export type OwnRulesOutcome = 'checked' | 'changed' | 'stale' | Error;
@@ -67,9 +68,11 @@ export class OwnRules {
 			return 'checked';
 		} catch (error) {
 			if (!current()) return 'stale';
-			this.#results = undefined;
+			const failure = error instanceof Error ? error : new Error(String(error));
+			// No rule was checked, and the window names each with the reason.
+			this.#results = failedRules(controller.state.document?.validation, editErrorMessage(failure));
 			this.#ran.clear();
-			return error instanceof Error ? error : new Error(String(error));
+			return failure;
 		} finally {
 			if (check === this.#check) this.#check = undefined;
 		}
@@ -102,14 +105,12 @@ export class OwnRules {
 		this.#listed = { document, shown: { ...document, validation: { ...validation, issues } } };
 		return true;
 	}
-	async renderUnchecked(host: HTMLDetailsElement, t: Translate): Promise<void> {
+	renderUnchecked(host: HTMLDetailsElement, t: Translate): void {
 		const results = this.#results;
 		if (!results) {
 			host.hidden = true;
 			return;
 		}
-		const { renderUncheckedRules } = await import('./diagram-rules');
-		if (results !== this.#results || this.controller.destroyed) return;
 		renderUncheckedRules(host, this.controller.state.document?.validation, results, t);
 	}
 }

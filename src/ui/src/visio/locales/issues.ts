@@ -31,6 +31,7 @@ const en = {
 		'It uses something this viewer cannot work out.',
 	'It uses something this viewer cannot work out: {detail}':
 		'It uses something this viewer cannot work out: {detail}',
+	'The check failed: {reason}': 'The check failed: {reason}',
 	'And {count} more.': 'And {count} more.',
 	'The drawing changed during the check. Run Check Diagram again.':
 		'The drawing changed during the check. Run Check Diagram again.',
@@ -89,6 +90,7 @@ const de: Strings = {
 		'Sie verwendet etwas, das dieser Viewer nicht berechnen kann.',
 	'It uses something this viewer cannot work out: {detail}':
 		'Sie verwendet etwas, das dieser Viewer nicht berechnen kann: {detail}',
+	'The check failed: {reason}': 'Die Prüfung ist fehlgeschlagen: {reason}',
 	'And {count} more.': 'Und {count} weitere.',
 	'The drawing changed during the check. Run Check Diagram again.':
 		'Die Zeichnung wurde während der Prüfung geändert. Führen Sie „Diagramm überprüfen“ erneut aus.',
@@ -146,6 +148,7 @@ const es: Strings = {
 	'It uses something this viewer cannot work out.': 'Usa algo que este visor no puede calcular.',
 	'It uses something this viewer cannot work out: {detail}':
 		'Usa algo que este visor no puede calcular: {detail}',
+	'The check failed: {reason}': 'La comprobación falló: {reason}',
 	'And {count} more.': 'Y {count} más.',
 	'The drawing changed during the check. Run Check Diagram again.':
 		'El dibujo cambió durante la comprobación. Vuelva a ejecutar Comprobar diagrama.',
@@ -204,6 +207,7 @@ const fr: Strings = {
 		'Elle utilise un élément que cette visionneuse ne peut pas calculer.',
 	'It uses something this viewer cannot work out: {detail}':
 		'Elle utilise un élément que cette visionneuse ne peut pas calculer : {detail}',
+	'The check failed: {reason}': 'La vérification a échoué : {reason}',
 	'And {count} more.': 'Et {count} de plus.',
 	'The drawing changed during the check. Run Check Diagram again.':
 		'Le dessin a changé pendant la vérification. Exécutez à nouveau Vérifier le diagramme.',
@@ -258,6 +262,7 @@ const zhCN: Strings = {
 	'It uses something this viewer cannot work out.': '它使用了此查看器无法计算的内容。',
 	'It uses something this viewer cannot work out: {detail}':
 		'它使用了此查看器无法计算的内容：{detail}',
+	'The check failed: {reason}': '检查失败：{reason}',
 	'And {count} more.': '还有 {count} 条。',
 	'The drawing changed during the check. Run Check Diagram again.':
 		'检查期间绘图已更改。请重新运行“检查图表”。',

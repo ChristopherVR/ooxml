@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { checkVisioValidationRules, parseVsdx } from 'ooxml-core/visio';
-import { shape } from '../../../core/visio/test-fixtures';
+import { cell, rectangle, shape } from '../../../core/visio/test-fixtures';
 import { drawingWithValidation, filterRules } from '../../../core/visio/validation-test-fixtures';
 import type { VisioValidation } from '../../../core/visio/validation';
 import { setupFormattingViewer } from './__fixtures__/formatting-viewer';
@@ -23,7 +23,8 @@ const rules = (): VisioValidation => {
 	second!.description = 'Never known';
 	return validation;
 };
-const pages = [{ id: '0', contents: `<Shapes>${shape('1')}${shape('2')}</Shapes>` }];
+const cells = `${cell('PinX', 1)}${cell('PinY', 1)}${cell('Width', 1)}${cell('Height', 1)}${rectangle}`;
+const pages = [{ id: '0', contents: `<Shapes>${shape('1', cells)}${shape('2', cells)}</Shapes>` }];
 
 async function setup(validation = rules()) {
 	const view = await setupFormattingViewer();
@@ -205,6 +206,85 @@ it('says so when the rules could not be run, and lists nothing as checked', asyn
 	expect(view.feedback.at(-1)).toBe("The drawing's own rules were not checked: Too large.");
 	expect(view.own()).toHaveLength(0);
 	expect(view.summary()).not.toMatch(/Checking/);
+	// Every rule is listed as not checked, with the reason.
+	const unchecked = view.pane.querySelector<HTMLDetailsElement>('.issues-unchecked')!;
+	expect(unchecked.hidden).toBe(false);
+	expect(unchecked.querySelector('summary')!.textContent).toBe('3 rules were not checked.');
+	const listed = [...unchecked.querySelectorAll('li')].map((item) => item.textContent);
+	expect(listed).toHaveLength(3);
+	expect(listed[0]).toMatch(/Found everywhere · My rules.*The check failed: Too large\./);
+	view.dispose();
+});
+
+it('stops ignoring an issue it had ignored while the drawing was read-only', async () => {
+	const view = await setup();
+	await view.checked();
+	view.controller.canEdit = false;
+	view.own()[0]!.click();
+	view.ignore('ignore-issue').click();
+	expect(view.own()).toHaveLength(1);
+	view.controller.canEdit = true;
+	view.commands.render(view.controller.state);
+	await view.checked();
+	// The file says that neither is ignored, and the file decides once it can be changed.
+	expect(view.own()).toHaveLength(2);
+	view.own()[0]!.click();
+	view.ignore('ignore-issue').click();
+	await view.done();
+	expect(view.own()).toHaveLength(1);
+	view.pane.querySelector<HTMLInputElement>('.issues-ignored input')!.click();
+	view.own()[0]!.click();
+	view.ignore('ignore-issue').click();
+	await view.done();
+	expect(view.own().some((row) => /Ignored/.test(row.textContent!))).toBe(false);
+	expect((await view.saved()).some((issue) => issue.ignored)).toBe(false);
+	view.dispose();
+});
+
+it('keeps an issue ignored for the session by its rule and shape, not by its number', async () => {
+	const view = await setup();
+	view.controller.canEdit = false;
+	let found = [{ shapeId: '1' }, { shapeId: '2' }];
+	class ListWorker {
+		onmessage: ((event: { data: unknown }) => void) | undefined;
+		postMessage() {
+			const issues = found.map((issue) => ({ pageId: '0', ...issue }));
+			const results = [{ ruleSetId: '1', ruleId: '1', status: 'checked', issues }];
+			this.onmessage!({ data: { type: 'results', results } });
+		}
+		terminate() {}
+	}
+	vi.stubGlobal('Worker', ListWorker);
+	await view.checked();
+	view.own()[0]!.click();
+	view.ignore('ignore-issue').click();
+	expect(view.own()).toHaveLength(1);
+	// The next check finds only the other shape, whose issue now has the first number.
+	found = [{ shapeId: '2' }];
+	await view.checked();
+	expect(view.own()).toHaveLength(1);
+	expect(view.own()[0]!.textContent).not.toMatch(/Ignored/);
+	view.dispose();
+});
+
+it('deletes a flagged shape with its issues, and undo and redo follow', async () => {
+	const view = await setup();
+	await view.checked();
+	view.own()[0]!.click();
+	view.ignore('ignore-issue').click();
+	await view.done();
+	const targets = async () =>
+		(await view.saved()).map(
+			(issue) => `${issue.target!.shapeId}${issue.ignored ? ' ignored' : ''}`,
+		);
+	expect(await targets()).toEqual(['1 ignored', '2']);
+	await view.controller.applyEdits([{ type: 'delete-shape', pageId: '0', shapeId: '1' }]);
+	expect(await targets()).toEqual(['2']);
+	expect(view.own()).toHaveLength(1);
+	await view.controller.undo();
+	expect(await targets()).toEqual(['1 ignored', '2']);
+	await view.controller.redo();
+	expect(await targets()).toEqual(['2']);
 	view.dispose();
 });
 

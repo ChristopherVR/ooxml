@@ -5,7 +5,7 @@ import {
 	type VisioDiagramIssue,
 	type VisioRuleSetId,
 } from 'ooxml-core/visio/ui';
-import type { VisioEdit } from 'ooxml-core/visio';
+import type { VisioDocument, VisioEdit, VisioShape } from 'ooxml-core/visio';
 import { canEditDiagram, type ViewerController, type ViewerState } from './controller';
 import { hasIssuesStrings, issuesText, loadIssuesStrings } from './issues-text';
 import { ribbonLocale } from './ribbon-localize';
@@ -18,6 +18,20 @@ import { OwnRuleSets } from './viewer-rule-sets';
 type Box = HTMLElement & { checked: boolean; disabled: boolean };
 type Run = (action: () => Promise<void>, success: string) => void;
 
+/** What an issue is about, whatever number it has in the list: its rule and its target. */
+function targetKey({ id, pageId, shapeId, stored }: VisioDiagramIssue): string {
+	if (!stored) return id;
+	const { rule, ruleSetName, ruleName } = stored;
+	const names = rule ? [rule.ruleSetId, rule.ruleId] : [ruleSetName, ruleName];
+	return JSON.stringify([...names, pageId, shapeId]);
+}
+const hasShape = (shapes: readonly VisioShape[], id: string): boolean =>
+	shapes.some((shape) => shape.id === id || hasShape(shape.children, id));
+function hasTarget(document: VisioDocument, { pageId, shapeId }: VisioDiagramIssue): boolean {
+	const page = document.pages.find((item) => item.id === pageId);
+	return !pageId || (!!page && (!shapeId || hasShape(page.shapes, shapeId)));
+}
+
 /**
  * Process > Check Diagram and the Issues window: the core's generic rules, then the rule sets the
  * drawing carries. An editable drawing keeps what its own rules found, and which of those issues
@@ -28,8 +42,8 @@ export class ViewerIssues {
 	readonly ruleSets: OwnRuleSets;
 	readonly #own: OwnRules;
 	#issues: VisioDiagramIssue[] = [];
-	/** Ignored or not, where this session differs from the drawing. */
-	#session = new Map<string, boolean>();
+	/** Ignored or not, for issues that cannot be marked in the drawing, by `targetKey`. */
+	#session = new Map<string, { ignored: boolean; issue: VisioDiagramIssue }>();
 	#enabled = new Set<VisioRuleSetId>(VISIO_DIAGRAM_RULE_SETS.map((set) => set.id));
 	#selected: string | undefined;
 	#checked = false;
@@ -71,7 +85,12 @@ export class ViewerIssues {
 		return this.#issues.find((issue) => issue.id === this.#selected);
 	}
 	readonly #isIgnored = (issue: VisioDiagramIssue): boolean =>
-		this.#session.get(issue.id) ?? issue.stored?.ignored === true;
+		(this.#saves(issue) ? undefined : this.#session.get(targetKey(issue))?.ignored) ??
+		issue.stored?.ignored === true;
+	/** The drawing holds this issue's Ignored flag, so nothing else may say otherwise. */
+	#saves(issue: VisioDiagramIssue): boolean {
+		return !!issue.stored && this.#editable();
+	}
 	show(open = true): void {
 		this.host.hidden = !open;
 		this.render(this.controller.state);
@@ -138,10 +157,11 @@ export class ViewerIssues {
 		const other = (row?.nextElementSibling ?? row?.previousElementSibling)?.firstElementChild;
 		const next = (other as HTMLElement | null | undefined)?.dataset.issueId ?? issue.id;
 		const saved = issue.stored?.issueId;
-		if (saved !== undefined && this.#editable())
+		if (saved !== undefined && this.#saves(issue)) {
+			this.#session.delete(targetKey(issue));
 			this.#edit({ type: 'ignore-validation', target: { issueId: saved }, ignored }, success);
-		else {
-			this.#session.set(issue.id, ignored);
+		} else {
+			this.#session.set(targetKey(issue), { ignored, issue });
 			this.announce(success);
 		}
 		if (ignored && !this.pane.showIgnored.checked) this.#selected = undefined;
@@ -177,7 +197,13 @@ export class ViewerIssues {
 	#run(): void {
 		const { document } = this.controller.state;
 		const shown = document && this.#own.listed(document);
+		const selected = this.#issue && targetKey(this.#issue);
 		this.#issues = shown ? checkVisioDiagram(shown, { ruleSets: this.#enabled }) : [];
+		// A check may number the issues it lists anew.
+		this.#selected = this.#issues.find((issue) => targetKey(issue) === selected)?.id;
+		// A shape that gets the ID of a deleted one starts without its ignored issues.
+		for (const [key, { issue }] of this.#session)
+			if (!document || !hasTarget(document, issue)) this.#session.delete(key);
 		this.#document = document;
 		this.#renderList();
 	}
@@ -221,7 +247,7 @@ export class ViewerIssues {
 		return () => events.abort();
 	}
 	#renderUnchecked(): void {
-		void this.#own.renderUnchecked(this.pane.unchecked, this.#t);
+		this.#own.renderUnchecked(this.pane.unchecked, this.#t);
 	}
 	#renderList(): void {
 		const pages = new Map(
