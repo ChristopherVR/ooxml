@@ -1055,6 +1055,10 @@ Six increments landed together; the open remainder of each is in
   Styles (disabled with a reason), Arrange and Size. Its controls are the Home builders reused,
   their state mirrored from Home (`viewer-contextual-tabs.ts`). Browser specs that address a
   command once now scope to the non-contextual tabs.
+- **Reorder Pages dialog.** Only foreground pages move; backgrounds keep their saved positions
+  and order. See [Microsoft’s page-order guidance](https://support.microsoft.com/en-us/visio/reorder-and-rename-pages).
+  The dialog also preserves the background slots of drawings that already interleave page types.
+
 - **Page tab drag.** Pointer drag with a threshold, an insertion marker and Escape, through the
   existing `reorder-page` edit (one undo step); background pages only move among themselves. The
   drag is shared with Excel's sheet tabs (`src/ui/src/chrome/tab-drag.ts`).

@@ -60,6 +60,7 @@ export class ViewerPageOrder {
 				const option = this.list.ownerDocument.createElement('option');
 				option.value = page.id;
 				option.textContent = page.name;
+				if (page.isBackground) option.dataset.background = '';
 				return option;
 			}),
 		);
@@ -84,19 +85,28 @@ export class ViewerPageOrder {
 		}
 		this.list.disabled = state.edit.busy;
 		for (const button of this.#buttons) button.disabled = state.edit.busy;
-		this.#buttons[0]!.disabled ||= this.list.selectedIndex <= 0;
-		this.#buttons[1]!.disabled ||= this.list.selectedIndex >= this.list.options.length - 1;
+		this.#buttons[0]!.disabled ||= this.#target(-1) === undefined;
+		this.#buttons[1]!.disabled ||= this.#target(1) === undefined;
+	}
+	/** Background pages keep their slots, even in an imported interleaved page list. */
+	#target(direction: -1 | 1): number | undefined {
+		const index = this.list.selectedIndex;
+		const options = this.list.options;
+		if (index < 0 || options[index]?.hasAttribute('data-background')) return;
+		for (let next = index + direction; next >= 0 && next < options.length; next += direction) {
+			if (!options[next]?.hasAttribute('data-background')) return next;
+		}
 	}
 	#move(direction: -1 | 1): void {
 		if (this.list.disabled) return;
-		const index = this.list.selectedIndex,
-			target = index + direction;
-		if (index < 0 || target < 0 || target >= this.list.options.length) return;
-		const selected = this.list.options[index]!;
-		this.list.insertBefore(
-			selected,
-			direction < 0 ? this.list.options[target]! : (this.list.options[target + 1] ?? null),
-		);
+		const index = this.list.selectedIndex;
+		const target = this.#target(direction);
+		if (target === undefined) return;
+		const options = Array.from(this.list.options);
+		const selected = options[index]!;
+		options[index] = options[target]!;
+		options[target] = selected;
+		this.list.replaceChildren(...options);
 		selected.selected = true;
 		this.render(this.controller.state);
 	}
