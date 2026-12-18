@@ -1,70 +1,59 @@
 import {
 	checkVisioDiagram,
+	editErrorMessage,
 	VISIO_DIAGRAM_RULE_SETS,
 	type VisioDiagramIssue,
 	type VisioRuleSetId,
 } from 'ooxml-core/visio/ui';
-import type { ViewerController, ViewerState } from './controller';
+import type { VisioEdit } from 'ooxml-core/visio';
+import { canEditDiagram, type ViewerController, type ViewerState } from './controller';
+import { hasIssuesStrings, issuesText, loadIssuesStrings } from './issues-text';
+import { ribbonLocale } from './ribbon-localize';
+import type { VisioLocale } from './ribbon-locale';
 import type { RibbonCommand } from './ribbon-parts';
+import { IssuesPane } from './viewer-issues-pane';
+import { OwnRules } from './viewer-own-rules';
+import { OwnRuleSets } from './viewer-rule-sets';
 
 type Box = HTMLElement & { checked: boolean; disabled: boolean };
+type Run = (action: () => Promise<void>, success: string) => void;
 
 /**
- * Process > Check Diagram, the Issues window and Ignore This Issue. The rules are the core's
- * generic ones, followed by the issues Visio's own rule sets stored in the drawing (listed as
- * saved; their rule formulas are not evaluated). Issues ignored here last for this session only;
- * stored issues Visio marked ignored start ignored.
+ * Process > Check Diagram and the Issues window: the core's generic rules, then the rule sets the
+ * drawing carries. An editable drawing keeps what its own rules found, and which of those issues
+ * and rules are ignored, as Visio saves them; everything else lasts for this session.
  */
 export class ViewerIssues {
-	readonly host: HTMLElement;
-	readonly list: HTMLUListElement;
-	readonly summary: HTMLParagraphElement;
-	readonly showIgnored: HTMLInputElement;
+	readonly pane: IssuesPane;
+	readonly ruleSets: OwnRuleSets;
+	readonly #own: OwnRules;
 	#issues: VisioDiagramIssue[] = [];
-	#ignored = new Set<string>();
+	/** Ignored or not, where this session differs from the drawing. */
+	#session = new Map<string, boolean>();
 	#enabled = new Set<VisioRuleSetId>(VISIO_DIAGRAM_RULE_SETS.map((set) => set.id));
 	#selected: string | undefined;
 	#checked = false;
 	#source = -1;
 	#document: unknown;
+	#locale: VisioLocale = 'en';
 	constructor(
 		private readonly root: ShadowRoot,
 		private readonly controller: ViewerController,
 		private readonly announce: (message: string) => void,
+		private readonly run: Run,
 	) {
-		const doc = root.ownerDocument;
-		this.host = doc.createElement('aside');
-		this.host.className = 'review-pane issues-pane';
-		this.host.setAttribute('aria-label', 'Issues');
-		this.host.hidden = true;
-		const heading = doc.createElement('div');
-		heading.className = 'pane-heading';
-		const title = doc.createElement('span');
-		title.textContent = 'Issues';
-		const close = doc.createElement('button');
-		close.type = 'button';
-		close.className = 'pane-close';
-		close.dataset.issuesClose = '';
-		close.setAttribute('aria-label', 'Close the Issues window');
-		close.textContent = '×';
-		heading.append(title, close);
-		this.summary = doc.createElement('p');
-		this.summary.className = 'issues-summary';
-		this.summary.setAttribute('role', 'status');
-		this.list = doc.createElement('ul');
-		this.list.className = 'issues-list';
-		this.list.setAttribute('aria-label', 'Diagram issues');
-		const ignored = doc.createElement('label');
-		ignored.className = 'issues-ignored';
-		this.showIgnored = doc.createElement('input');
-		this.showIgnored.type = 'checkbox';
-		ignored.append(this.showIgnored, doc.createTextNode(' Show ignored issues'));
-		const note = doc.createElement('p');
-		note.className = 'issues-note';
-		note.textContent =
-			'Generic checks, then the issues Visio saved in the drawing, as saved: their rules are not run again. Issues you ignore are remembered until the drawing is closed and are not saved in the file.';
-		this.host.append(heading, this.summary, this.list, ignored, note);
-		(root.querySelector('.workspace') ?? root).append(this.host);
+		this.pane = new IssuesPane(root);
+		this.#own = new OwnRules(controller);
+		this.ruleSets = new OwnRuleSets(root, controller, (edit, success) =>
+			this.run(async () => {
+				await this.controller.applyEdits([edit]);
+				if (this.#checked) this.check();
+			}, success),
+		);
+		this.pane.label(this.#t);
+	}
+	get host(): HTMLElement {
+		return this.pane.host;
 	}
 	get open(): boolean {
 		return !this.host.hidden;
@@ -73,8 +62,16 @@ export class ViewerIssues {
 		return this.#issues;
 	}
 	get ignored(): ReadonlySet<string> {
-		return this.#ignored;
+		return new Set(this.#issues.filter(this.#isIgnored).map((issue) => issue.id));
 	}
+	get #t() {
+		return issuesText(this.#locale);
+	}
+	get #issue(): VisioDiagramIssue | undefined {
+		return this.#issues.find((issue) => issue.id === this.#selected);
+	}
+	readonly #isIgnored = (issue: VisioDiagramIssue): boolean =>
+		this.#session.get(issue.id) ?? issue.stored?.ignored === true;
 	show(open = true): void {
 		this.host.hidden = !open;
 		this.render(this.controller.state);
@@ -85,36 +82,102 @@ export class ViewerIssues {
 		if (this.#checked) this.#run();
 		this.render(this.controller.state);
 	}
-	/** Check Diagram: run the enabled rule sets over every foreground page. */
+	/** Check Diagram: the enabled generic rule sets at once, then the drawing's own in a worker. */
 	check(): void {
-		if (!this.controller.state.document) return;
+		const { document } = this.controller.state;
+		if (!document || this.#own.running) return;
 		this.#checked = true;
+		const own = this.#own.has(document) ? this.#checkOwn() : undefined;
+		if (!own) {
+			this.#own.reset();
+			this.#renderUnchecked();
+		}
 		this.#run();
-		const visible = this.#issues.filter((issue) => !this.#ignored.has(issue.id)).length;
-		this.announce(
-			visible
-				? `Check Diagram found ${visible} issue${visible === 1 ? '' : 's'}.`
-				: 'Check Diagram found no issues.',
-		);
 		this.show(true);
+		if (!own) this.#announceResult();
 	}
-	/** Ignore This Issue: hide the selected issue (or the first visible one) for this session. */
-	ignore(): void {
-		const issue = this.#issues.find(
-			(item) => item.id === this.#selected && !this.#ignored.has(item.id),
-		);
-		if (!issue) return;
-		this.#ignored.add(issue.id);
-		this.#selected = undefined;
-		this.announce(`Ignored: ${issue.message}`);
+	async #checkOwn(): Promise<void> {
+		const outcome = await this.#own.check();
+		if (outcome === 'stale' || this.controller.destroyed) return;
+		this.#run();
+		this.#renderUnchecked();
+		this.render(this.controller.state);
+		if (outcome === 'checked') this.#announceResult();
+		else if (outcome === 'changed')
+			this.announce(this.#t('The drawing changed during the check. Run Check Diagram again.'));
+		else
+			this.announce(
+				this.#t("The drawing's own rules were not checked: {reason}", {
+					reason: editErrorMessage(outcome),
+				}),
+			);
+	}
+	#announceResult(): void {
+		const visible = this.#issues.filter((issue) => !this.#isIgnored(issue)).length;
+		const unchecked = this.#own.unchecked;
+		const found = !visible
+			? this.#t('Check Diagram found no issues.')
+			: visible === 1
+				? this.#t('Check Diagram found 1 issue.')
+				: this.#t('Check Diagram found {count} issues.', { count: visible });
+		if (!unchecked) return this.announce(found);
+		const rules =
+			unchecked === 1
+				? this.#t('1 rule was not checked.')
+				: this.#t('{count} rules were not checked.', { count: unchecked });
+		this.announce(`${found} ${rules}`);
+	}
+	/** Ignore This Issue, or stop ignoring it: the selected issue. */
+	ignore(ignored = true): void {
+		const issue = this.#issue;
+		if (!issue || this.#isIgnored(issue) === ignored) return;
+		const success = this.#t(ignored ? 'Ignored: {issue}' : 'No longer ignored: {issue}', {
+			issue: issue.message,
+		});
+		const row = this.pane.row(issue.id)?.parentElement;
+		const other = (row?.nextElementSibling ?? row?.previousElementSibling)?.firstElementChild;
+		const next = (other as HTMLElement | null | undefined)?.dataset.issueId ?? issue.id;
+		const saved = issue.stored?.issueId;
+		if (saved !== undefined && this.#editable())
+			this.#edit({ type: 'ignore-validation', target: { issueId: saved }, ignored }, success);
+		else {
+			this.#session.set(issue.id, ignored);
+			this.announce(success);
+		}
+		if (ignored && !this.pane.showIgnored.checked) this.#selected = undefined;
 		this.#renderList();
 		this.render(this.controller.state);
+		this.#focus(next);
+	}
+	/** Ignore Rule, or stop ignoring it: the rule of the selected issue. */
+	ignoreRule(): void {
+		const { stored, id } = this.#issue ?? {};
+		if (!stored?.rule || !id || !this.#editable()) return;
+		const ignored = !stored.ruleIgnored;
+		this.#edit(
+			{ type: 'ignore-validation', target: stored.rule, ignored },
+			this.#t(ignored ? 'Ignored the rule: {rule}' : 'The rule is used again: {rule}', {
+				rule: stored.ruleName,
+			}),
+		);
+		this.#focus(id);
+	}
+	/** Issues listed for a drawing that cannot be edited have nothing in it to change. */
+	#editable(): boolean {
+		return canEditDiagram(this.controller.state) && !this.#own.listedOnly;
+	}
+	#edit(edit: VisioEdit, success: string): void {
+		this.run(() => this.controller.applyEdits([edit]), success);
+	}
+	/** Keeps the keyboard in the window when the pressed button went or was disabled. */
+	#focus(id: string): void {
+		if (this.open && this.host.contains(this.root.activeElement))
+			(this.pane.row(id) ?? this.pane.showIgnored).focus();
 	}
 	#run(): void {
-		const document = this.controller.state.document;
-		this.#issues = document ? checkVisioDiagram(document, { ruleSets: this.#enabled }) : [];
-		// Issues Visio saved as ignored start ignored, like Visio's own Issues window.
-		for (const issue of this.#issues) if (issue.stored?.ignored) this.#ignored.add(issue.id);
+		const { document } = this.controller.state;
+		const shown = document && this.#own.listed(document);
+		this.#issues = shown ? checkVisioDiagram(shown, { ruleSets: this.#enabled }) : [];
 		this.#document = document;
 		this.#renderList();
 	}
@@ -123,9 +186,10 @@ export class ViewerIssues {
 		const document = this.controller.state.document;
 		const index = document?.pages.findIndex((page) => page.id === issue.pageId) ?? -1;
 		if (index >= 0 && index !== this.controller.state.pageIndex) this.controller.setPage(index);
-		// A page or document issue Visio stored has no shape to select.
+		// A page or document issue of the drawing's own rules has no shape to select.
 		if (issue.shapeId) this.controller.selectShape({ id: issue.shapeId, name: issue.shapeName });
 		this.#renderList();
+		this.render(this.controller.state);
 	}
 	wire(): () => void {
 		const Abort = this.root.ownerDocument.defaultView?.AbortController ?? AbortController;
@@ -142,44 +206,66 @@ export class ViewerIssues {
 			},
 			options,
 		);
-		this.showIgnored.addEventListener('change', () => this.#renderList(), options);
+		const { ignoreIssue, ignoreRule, showIgnored } = this.pane;
+		ignoreIssue.addEventListener(
+			'click',
+			() => {
+				const issue = this.#issue;
+				if (issue) this.ignore(!this.#isIgnored(issue));
+			},
+			options,
+		);
+		ignoreRule.addEventListener('click', () => this.ignoreRule(), options);
+		showIgnored.addEventListener('change', () => this.#renderList(), options);
+		this.ruleSets.wire(events.signal);
 		return () => events.abort();
 	}
+	#renderUnchecked(): void {
+		void this.#own.renderUnchecked(this.pane.unchecked, this.#t);
+	}
 	#renderList(): void {
-		const doc = this.root.ownerDocument;
 		const pages = new Map(
 			this.controller.state.document?.pages.map((page) => [page.id, page.name]),
 		);
-		const visible = this.#issues.filter(
-			(issue) => this.showIgnored.checked || !this.#ignored.has(issue.id),
-		);
-		this.list.replaceChildren(
-			...visible.map((issue) => {
-				const item = doc.createElement('li');
-				const button = doc.createElement('button');
-				button.type = 'button';
-				button.dataset.issueId = issue.id;
-				button.setAttribute('aria-pressed', String(issue.id === this.#selected));
-				const message = doc.createElement('span');
-				message.className = 'issue-message';
-				message.textContent = issue.message;
-				const where = doc.createElement('span');
-				where.className = 'issue-where';
-				const ruleSet =
-					issue.stored?.ruleSetName ??
-					VISIO_DIAGRAM_RULE_SETS.find((set) => set.id === issue.ruleSet)?.name;
-				const page = pages.get(issue.pageId) ?? (issue.pageId || 'Document');
-				where.textContent = `${page} · ${ruleSet ?? issue.ruleSet}${issue.stored ? ' · Saved by Visio' : ''}${this.#ignored.has(issue.id) ? ' · Ignored' : ''}`;
-				button.append(message, where);
-				item.append(button);
-				return item;
-			}),
-		);
-		const ignored =
-			this.#issues.length - this.#issues.filter((i) => !this.#ignored.has(i.id)).length;
-		this.summary.textContent = !this.#checked
-			? 'Run Check Diagram to find issues.'
-			: `${this.#issues.length - ignored} issue${this.#issues.length - ignored === 1 ? '' : 's'}${ignored ? `, ${ignored} ignored` : ''}.`;
+		const rows = this.#issues.map((issue) => ({
+			issue,
+			page: pages.get(issue.pageId) ?? issue.pageId,
+			ignored: this.#isIgnored(issue),
+			saved: !!issue.stored && !this.#own.ran(issue.stored.rule),
+		}));
+		const shown = rows.filter((row) => !row.ignored);
+		this.pane.renderList(this.pane.showIgnored.checked ? rows : shown, this.#selected, this.#t);
+		const count = shown.length;
+		const ignored = rows.length - count;
+		const issues = count === 1 ? '1 issue' : '{count} issues';
+		this.pane.summary.textContent = !this.#checked
+			? this.#t('Run Check Diagram to find issues.')
+			: this.#own.running
+				? this.#t("Checking the drawing's own rules…")
+				: this.#t(ignored ? `${issues}, {ignored} ignored.` : `${issues}.`, { count, ignored });
+	}
+	#relabel(): void {
+		this.pane.label(this.#t);
+		this.#renderList();
+		this.#renderUnchecked();
+	}
+	/** Follows the ribbon's language; the window's own wording loads when it is first open. */
+	#localize(): void {
+		const ribbon = this.root.querySelector('office-ui-ribbon');
+		const locale = ribbon ? ribbonLocale(ribbon) : 'en';
+		if (locale !== this.#locale) {
+			this.#locale = locale;
+			this.#relabel();
+		}
+		if (this.open && !hasIssuesStrings(locale))
+			void loadIssuesStrings(locale).then(
+				() => {
+					if (this.controller.destroyed) return;
+					this.#relabel();
+					this.render(this.controller.state);
+				},
+				() => {}, // Offline: the window stays in English.
+			);
 	}
 	render(state: ViewerState): void {
 		let source: number;
@@ -188,16 +274,25 @@ export class ViewerIssues {
 		} catch {
 			return; // A destroyed controller renders nothing more.
 		}
+		this.#localize();
 		if (source !== this.#source) {
 			// Another drawing: its issues, ignores and selection start fresh.
 			this.#source = source;
 			this.#issues = [];
-			this.#ignored.clear();
+			this.#session.clear();
 			this.#selected = undefined;
 			this.#checked = false;
+			this.#own.reset();
 			this.#document = state.document;
+			this.pane.showIgnored.checked = state.document?.validation?.properties?.showIgnored === true;
 			this.#renderList();
+			this.#renderUnchecked();
 		} else if (this.#checked && state.document !== this.#document) this.#run();
+		this.ruleSets.render(state, this.#t);
+		this.#renderCommands(state);
+	}
+	#renderCommands(state: ViewerState): void {
+		const t = this.#t;
 		const button = (name: string) => this.root.querySelector<RibbonCommand>(`[command="${name}"]`);
 		const menu = this.root.querySelector<RibbonCommand>('[data-menu="check-diagram"]');
 		if (menu) menu.disabled = !state.document || state.loading;
@@ -205,15 +300,24 @@ export class ViewerIssues {
 		if (now) now.disabled = !state.document || state.loading;
 		for (const set of VISIO_DIAGRAM_RULE_SETS)
 			button(`rule-set-${set.id}`)?.setAttribute('checked', String(this.#enabled.has(set.id)));
+		const issue = this.#issue;
+		const ignored = !!issue && this.#isIgnored(issue);
+		const { busy } = state.edit;
+		const { ignoreIssue, ignoreRule } = this.pane;
+		ignoreIssue.textContent = t(ignored ? 'Stop Ignoring Issue' : 'Ignore This Issue');
+		ignoreIssue.disabled = !issue || busy || !!issue.stored?.ruleIgnored;
+		ignoreRule.textContent = t(issue?.stored?.ruleIgnored ? 'Stop Ignoring Rule' : 'Ignore Rule');
+		ignoreRule.disabled = !issue?.stored?.rule || busy || !this.#editable();
 		const ignore = button('ignore-issue');
 		if (ignore) {
-			const selectable = this.#issues.some(
-				(issue) => issue.id === this.#selected && !this.#ignored.has(issue.id),
+			ignore.disabled = !issue || ignored || busy;
+			ignore.title = t(
+				!issue
+					? 'Ignore This Issue: select an issue in the Issues window first.'
+					: issue.stored && this.#editable()
+						? 'Ignore This Issue (saved in the drawing)'
+						: 'Ignore This Issue (for this session; not saved in the file)',
 			);
-			ignore.disabled = !selectable;
-			ignore.title = selectable
-				? 'Ignore This Issue (for this session; not saved in the file)'
-				: 'Ignore This Issue: select an issue in the Issues window first.';
 		}
 		const box = this.root.querySelector<Box>('[data-check="issues-window"]');
 		if (box) {

@@ -87,3 +87,4 @@ export * from './text-field-catalog';
 export * from './sample-drawing';
 export * from './master-drop';
 export * from './templates';
+export { mergeVisioRuleResults, type VisioCheckedRule } from '../validation-issues';

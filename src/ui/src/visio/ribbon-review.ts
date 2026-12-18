@@ -5,7 +5,7 @@ import { check, command, commandRow, group, menu, stack } from './ribbon-parts';
 const review = (command: VisioReviewCommand) => ({ type: 'review' as const, command });
 
 /**
- * Visio's Process tab: Subprocess, Diagram Validation (this viewer's generic rules) and SharePoint
+ * Visio's Process tab: Subprocess, Diagram Validation (generic rules and the drawing's own rule sets) and SharePoint
  * Workflow, which is shown disabled because no server is connected.
  */
 export function buildProcessPanel(doc: Document, panel: HTMLElement): void {
@@ -53,8 +53,7 @@ export function buildProcessPanel(doc: Document, panel: HTMLElement): void {
 						{
 							id: 'import-rules',
 							label: 'Import Rules From',
-							unsupported:
-								'Visio rule sets (formula-based RuleFilter and RuleTest) are not evaluated; only the built-in generic rules run.',
+							unsupported: 'Copying rule sets from another drawing is not built yet.',
 						},
 					],
 				}),

@@ -82,8 +82,8 @@ export const deText: Readonly<Record<string, string>> = {
 	'Rows are linked by dragging them from the External Data window; the linking wizard is not built yet.':
 		'Zeilen werden verknüpft, indem sie aus dem Fenster „Externe Daten“ gezogen werden; der Verknüpfungs-Assistent ist noch nicht verfügbar.',
 	'The viewer shows one drawing window.': 'Der Viewer zeigt ein Zeichnungsfenster.',
-	'Visio rule sets (formula-based RuleFilter and RuleTest) are not evaluated; only the built-in generic rules run.':
-		'Visio-Regelsätze (formelbasierte RuleFilter und RuleTest) werden nicht ausgewertet; nur die integrierten allgemeinen Regeln werden ausgeführt.',
+	'Copying rule sets from another drawing is not built yet.':
+		'Das Kopieren von Regelsätzen aus einer anderen Zeichnung ist noch nicht umgesetzt.',
 	'Bottom Right': 'Unten rechts',
 	Bottom: 'Unten',
 	'Bottom Left': 'Unten links',

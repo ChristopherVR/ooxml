@@ -1,11 +1,14 @@
 ---
-title: See the issues Visio's Check Diagram saved in a drawing
+title: Check Diagram runs a drawing's own Visio rules
 product: visio
-date: 2026-12-17
+date: 2026-12-19
 ---
 
-When a drawing carries the results of Visio's own **Check Diagram**, **Process > Check Diagram**
-now lists those saved issues after the viewer's generic checks, with their rule set and marked
-"Saved by Visio". Issues you ignored in Visio start ignored. The rules themselves are not run
-again, so a saved issue stays listed until Visio checks the drawing again. Hosts read the rule
-sets and issues from `document.validation`.
+**Process > Check Diagram** now runs the validation rules a drawing carries, such as a company's own
+rule set, next to the viewer's generic checks. What they find is saved in the drawing the way Visio
+saves it. In the Issues window you can ignore one issue or a whole rule, and Visio shows the same
+issues and rules as ignored. **Rules to Check** lists the drawing's rule sets, so you can switch
+each one off and on.
+
+A rule that uses something the viewer cannot work out is listed as not checked, with the reason. It
+is never reported as passed. Hosts can run the same check with `checkVisioValidationRules`.

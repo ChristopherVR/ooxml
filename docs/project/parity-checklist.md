@@ -4437,8 +4437,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       `record-visio-validation-rules.ps1`); any other rule reports itself as not checked. Open:
       OnBoundaryOf, text compared with `=` (Visio compares it as numbers), colours, names in
       another language, glue between two lines, cells the file leaves out, and rules an add-in
-      checks by code (BPMN). The viewer does not run the rules yet, an issue ignored in it is not
-      written to the validation part, and Import Rules From stays disabled.
+      checks by code (BPMN). Check Diagram runs them and saves their issues, ignored issues and
+      ignored rules as Visio does (`visio/edit-validation.test.ts`, `viewer-issues.test.ts` in
+      `ooxml-ui`). Import Rules From stays disabled.
 
 ### Editing and behaviour
 

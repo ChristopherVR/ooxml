@@ -56,6 +56,24 @@
 .issues-ignored input {
 	min-height: 0;
 }
+.issues-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 8px 10px 0;
+}
+.issues-unchecked {
+	margin: 8px 10px 0;
+}
+.issues-unchecked ul {
+	display: grid;
+	gap: 6px;
+	margin: 6px 0 0;
+	padding-inline-start: 16px;
+}
+.issues-unchecked .issue-where {
+	display: block;
+}
 .paper [data-comment-marker] {
 	cursor: pointer;
 }

@@ -440,6 +440,13 @@ export {
 	type VisioRuleSkipReason,
 	type VisioRuleTarget,
 } from './validation-rules';
+export type {
+	VisioEnableRuleSetEdit,
+	VisioIgnoreValidationEdit,
+	VisioImportRuleSetsEdit,
+	VisioRecordValidationEdit,
+	VisioValidationEdit,
+} from './edit-validation-commands';
 export { VISIO_PICTURE_MAX_BYTES, VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
 export {
 	VISIO_CHART_OBJECT_MAX_BYTES,

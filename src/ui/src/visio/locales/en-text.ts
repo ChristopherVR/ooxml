@@ -76,8 +76,8 @@ export const enText: Readonly<Record<string, string>> = {
 	'Rows are linked by dragging them from the External Data window; the linking wizard is not built yet.':
 		'Rows are linked by dragging them from the External Data window; the linking wizard is not built yet.',
 	'The viewer shows one drawing window.': 'The viewer shows one drawing window.',
-	'Visio rule sets (formula-based RuleFilter and RuleTest) are not evaluated; only the built-in generic rules run.':
-		'Visio rule sets (formula-based RuleFilter and RuleTest) are not evaluated; only the built-in generic rules run.',
+	'Copying rule sets from another drawing is not built yet.':
+		'Copying rule sets from another drawing is not built yet.',
 	'Bottom Right': 'Bottom Right',
 	Bottom: 'Bottom',
 	'Bottom Left': 'Bottom Left',

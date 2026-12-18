@@ -37,6 +37,7 @@ import { snapshotTextFieldInsert, snapshotTextFieldUpdate } from '../edit-text-f
 import { snapshotPathCreation } from '../edit-path-commands';
 import { snapshotPageTheme } from '../edit-page-theme-commands';
 import { isVisioCommentEdit, snapshotCommentEdit } from '../edit-comment-commands';
+import { isVisioValidationEdit, snapshotValidationEdit } from '../edit-validation-commands';
 import { snapshotSubprocessEdit } from '../edit-subprocess-commands';
 
 /** Bound cloning and strip arbitrary host properties. Semantic validation belongs to core. */
@@ -47,6 +48,8 @@ export function snapshotEdits(edits: readonly VisioEdit[]): VisioEdit[] {
 	return edits.map((command): VisioEdit => {
 		// Snap & Glue belongs to the drawing, not to a page.
 		if (command?.type === 'set-snap-glue') return snapshotPageSetupEdit(command);
+		// Check Diagram's rule sets and issues belong to the drawing.
+		if (command && isVisioValidationEdit(command)) return snapshotValidationEdit(command);
 		if (
 			!command ||
 			typeof command.pageId !== 'string' ||

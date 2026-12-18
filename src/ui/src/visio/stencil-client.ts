@@ -1,4 +1,5 @@
 import type { VisioStencilEdit, VisioStencilFile, VisioStencilSave } from 'ooxml-core/visio';
+import { requestIsolated } from './isolated-request';
 import type { StencilWorkerRequest, StencilWorkerResponse } from './stencil-worker-request';
 
 type Response<K extends StencilWorkerRequest['type']> = Extract<StencilWorkerResponse, { type: K }>;
@@ -16,33 +17,14 @@ async function requestStencil(
 		return result.value;
 	}
 	const worker = new Worker(new URL('./stencil-worker.js', import.meta.url), { type: 'module' });
-	return new Promise((resolve, reject) => {
-		const finish = () => {
-			clearTimeout(timer);
-			worker.terminate();
-		};
-		const timer = setTimeout(() => {
-			finish();
-			reject(new Error('The stencil exceeded the isolated editing time limit.'));
-		}, 20_000);
-		worker.onerror = (event) => {
-			event.preventDefault();
-			finish();
-			reject(new Error('The Visio stencil worker failed.'));
-		};
-		worker.onmessage = ({ data }: MessageEvent<StencilWorkerResponse>) => {
-			finish();
-			if (data.type === 'error') reject(new Error(data.message));
-			else if (data.type === request.type && 'value' in data) resolve(data.value);
-			else reject(new Error('The Visio stencil worker failed.'));
-		};
-		try {
-			worker.postMessage(request);
-		} catch (error) {
-			finish();
-			reject(error);
-		}
+	const failed = 'The Visio stencil worker failed.';
+	const data = await requestIsolated<StencilWorkerResponse>(worker, request, {
+		timeout: 'The stencil exceeded the isolated editing time limit.',
+		failed,
 	});
+	if (data.type === 'error') throw new Error(data.message);
+	if (data.type !== request.type || !('value' in data)) throw new Error(failed);
+	return data.value;
 }
 
 export const readStencil = (source: Uint8Array) => requestStencil<'read'>({ type: 'read', source });

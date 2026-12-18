@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRibbon } from './ribbon';
 import { VISIO_SHAPES_STRINGS } from './locales/shapes';
+import { VISIO_ISSUES_STRINGS } from './locales/issues';
 import { VISIO_STENCIL_STRINGS } from './locales/stencils';
 import { localizeRibbon, ribbonLocale } from './ribbon-localize';
 import {
@@ -14,8 +15,8 @@ import {
 const english = Object.keys(VISIO_RIBBON_STRINGS.en);
 const placeholders = (text: string) => [...text.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort();
 
-it('keeps the Shapes pane and stencil dictionaries complete in every locale', () => {
-	for (const strings of [VISIO_SHAPES_STRINGS, VISIO_STENCIL_STRINGS]) {
+it('keeps the Shapes pane, stencil and Issues window dictionaries complete in every locale', () => {
+	for (const strings of [VISIO_SHAPES_STRINGS, VISIO_STENCIL_STRINGS, VISIO_ISSUES_STRINGS]) {
 		const englishEntries = Object.entries(strings.en);
 		for (const locale of VISIO_LOCALES) {
 			const dictionary: Readonly<Record<string, string>> = strings[locale];

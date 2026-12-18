@@ -2012,15 +2012,28 @@ glued to the same shape at both ends, shapes entirely off the page, shapes
 stacked exactly on another shape, and shapes with no text that draw nothing,
 grouped into Connectivity, Placement and Content rule sets that Rules to Check
 turns on and off. The Issues window lists them; choosing one selects the shape.
-Ignore This Issue hides the selected issue for the session only. The rule sets
-and issues Visio's own Check Diagram saved (`visio/validation.xml`) are read into
-the document model (`document.validation`, with `writeVisioValidation` writing
-the part back byte for byte, `visio/validation.test.ts`), and the Issues window
-lists the saved issues after the generic ones, marked "Saved by Visio" and
-starting ignored where Visio ignored them. Their rule formulas are not
-evaluated, so a saved issue stays listed until Visio checks again, Import Rules
-From stays disabled, and an ignore made here is not written to the part. The
-Flowchart, BPMN and other built-in Visio rule sets are not reproduced.
+The drawing's own rule sets (`visio/validation.xml`) run after them, in a worker:
+`checkVisioValidationRules` evaluates each rule's RuleFilter and RuleTest with
+Microsoft's documented validation functions (Role, OnLayer, ConnectedShapes,
+GluedShapes, ContainerMembers, ListMembers, Callouts, ParentContainers,
+ShapesOnPage, AggCount and FilterSet; see
+[Visio rules and the Flowchart rule set](<https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2010/ff847470(v=office.14)>)
+and [FilterExpression](https://learn.microsoft.com/en-us/office/vba/api/visio.validationrule.filterexpression)).
+Compared with the issues Visio 16 saved for 561 recorded rules on two drawings,
+every rule it checks gives Visio's issues (`visio/validation-check.test.ts`).
+A rule it cannot work out is listed as not checked, with the reason, and never
+as passed: OnBoundaryOf, text compared with `=`, colours, names in another
+language, glue between two lines, cells the file leaves out, and rules an add-in
+checks with its own code (BPMN). All rules and shapes share one work limit.
+
+In an editable drawing the issues found are saved as Visio saves them, as one
+undoable step: an issue found again keeps its ID and Ignored flag, issues of
+rules that were not checked or are ignored stay, and content this viewer does
+not know stays in the part. Ignore This Issue, Ignore Rule and their opposites
+in the Issues window write Visio's Ignored flags, and Rules to Check lists the
+drawing's rule sets and writes Enabled. Issues of the generic rules, and any
+issue of a read-only drawing, are ignored for the session only. Import Rules
+From is disabled, and Visio's built-in Flowchart rule set is not offered.
 
 Process > Create New inserts a page after the current page and links the
 selected shape to it with a page hyperlink; Create from Selection moves the

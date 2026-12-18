@@ -71,6 +71,7 @@ import { isVisioGroupEdit } from './edit-group-commands';
 import { groupVisioShapes, ungroupVisioShape } from './edit-group';
 import { autoSizePageIds, growAutoSizePages } from './edit-page-auto-size';
 import { editVsdxPageTheme } from './edit-page-theme';
+import { isVisioValidationEdit } from './edit-validation-commands';
 import { isVisioCommentEdit, type VisioCommentEdit } from './edit-comment-commands';
 import { editVsdxComments } from './edit-comments';
 import { editVsdxSubprocess } from './edit-subprocess';
@@ -558,6 +559,14 @@ async function runTransaction(
 		(bytes, edits) => editVsdx(bytes, edits, options),
 	);
 	if (builtIn) return builtIn;
+	if (allCommands.some(isVisioValidationEdit)) {
+		const validation = allCommands.filter(isVisioValidationEdit);
+		if (validation.length !== allCommands.length)
+			fail('EDIT_MIXED_VALIDATION_TRANSACTION', 'Validation edits require their own transaction.');
+		const { editVsdxValidation } = await import('./edit-validation');
+		const context = { pkg, parts, limits, maxOutput, deadline, check };
+		return editVsdxValidation(original, context, pages, validation);
+	}
 	if (allCommands.some(isVisioCommentEdit)) {
 		if (!allCommands.every(isVisioCommentEdit))
 			fail('EDIT_MIXED_COMMENT_TRANSACTION', 'Comment edits require their own transaction.');
@@ -898,6 +907,7 @@ async function runTransaction(
 	};
 	for (const command of deleteOnly ? [] : commands) {
 		check();
+		if (isVisioValidationEdit(command)) continue; // Its own transaction, above.
 		const path = pages.get(command.pageId);
 		if (!path) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 		let root = roots.get(command.pageId) ?? dirty.get(path);

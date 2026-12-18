@@ -1,3 +1,8 @@
+import {
+	isVisioValidationEdit,
+	snapshotValidationEdit,
+	type VisioValidationEdit,
+} from './edit-validation-commands';
 import { snapshotDocumentMasterEdit, type VisioDocumentMasterEdit } from './edit-document-master';
 import { fail } from './package-common';
 import { isVisioOutlineShape, type VisioOutlineShape } from './stencil-shapes';
@@ -314,7 +319,8 @@ export type VisioEdit =
 	| VisioGuideEdit
 	| VisioContainerEdit
 	| VisioPictureEdit
-	| VisioDocumentMasterEdit;
+	| VisioDocumentMasterEdit
+	| VisioValidationEdit;
 export const isVisioPageEdit = (edit: VisioEdit): edit is VisioPageEdit =>
 	edit.type === 'insert-page' ||
 	edit.type === 'reorder-page' ||
@@ -412,6 +418,8 @@ export function snapshotVisioEdits(
 	return Array.from(edits, (edit) => {
 		// Snap & Glue belongs to the drawing, not to a page.
 		if (edit?.type === 'set-snap-glue') return snapshotPageSetupEdit(edit);
+		// Check Diagram's rule sets and issues belong to the drawing.
+		if (edit && isVisioValidationEdit(edit)) return snapshotValidationEdit(edit);
 		// Edit Master changes a master of the drawing, not a page.
 		if (edit?.type === 'edit-document-master') return snapshotDocumentMasterEdit(edit);
 		if (!edit || typeof edit.pageId !== 'string' || !edit.pageId || edit.pageId.length > 256)

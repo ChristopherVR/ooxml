@@ -124,7 +124,15 @@ describe('Visio validation part', () => {
 				pageId: '0',
 				shapeId: '2',
 				message: expect.stringMatching(/: Shape has no text$/),
-				stored: { ruleSetName: 'Checks & Rules', ruleName: 'NoText', ignored: true, hidden: false },
+				stored: {
+					ruleSetName: 'Checks & Rules',
+					issueId: '1',
+					rule: { ruleSetId: '1', ruleId: '1' },
+					ruleIgnored: false,
+					ruleName: 'NoText',
+					ignored: true,
+					hidden: false,
+				},
 			}),
 		]);
 		expect(checkVisioDiagram(document, { storedIssues: false }).some((i) => i.stored)).toBe(false);

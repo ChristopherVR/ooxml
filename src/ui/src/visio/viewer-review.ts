@@ -26,7 +26,7 @@ export class ViewerReview {
 		commandHidden: (id: string) => boolean = () => false,
 	) {
 		this.comments = new ViewerComments(root, viewport, controller, announce, run);
-		this.issues = new ViewerIssues(root, controller, announce);
+		this.issues = new ViewerIssues(root, controller, announce, run);
 		this.report = new ViewerShapeReport(root, controller, announce, commandHidden);
 		this.subprocess = new ViewerSubprocess(root, controller, announce, run);
 		this.accessibility = new ViewerAccessibility(root, controller, announce);

@@ -1,13 +1,8 @@
-import { NS, parseXml } from '../xml/index';
-import { appendRelationship, cloneRoot, editRelationships } from './edit-part-metadata';
-
-import { relationshipsPartFor, resolvePartPath } from '../opc/relationships';
 import type { VisioPackage } from './package';
-import { decodePath, fail, type VisioPackageLimits } from './package-common';
-import { related, visioXml } from './parts';
-import { attribute, children, VISIO_NS } from './sheet';
-import { openEditablePackage, writeEditedPackage } from './edit-package';
-import { serializeEditedXml } from './edit-text';
+import { fail, type VisioPackageLimits } from './package-common';
+import { visioXml } from './parts';
+import { attribute, children } from './sheet';
+import { openRelatedPart, writeRelatedPart, type RelatedPartKind } from './edit-related-part';
 import {
 	VISIO_COMMENT_LIMIT,
 	VISIO_COMMENTS_CONTENT_TYPE,
@@ -38,29 +33,14 @@ const nextId = (nodes: readonly Element[], name: string): string => {
 	return String(largest + 1);
 };
 
-/** The part that will hold comments: the related one, else a free `visio/comments*.xml`. */
-async function commentsPart(
-	pkg: VisioPackage,
-	parts: ReadonlyMap<string, Uint8Array>,
-	documentPart: string,
-	types: Element,
-): Promise<{ path: string; root: Element; created: boolean }> {
-	const path = await related(pkg, documentPart, 'comments', false);
-	if (path) return { path, root: cloneRoot(await visioXml(pkg, path, 'Comments')), created: false };
-	const taken = new Set([...parts.keys()].map((name) => decodePath(name).toLowerCase()));
-	for (const node of children(types, 'Override')) {
-		const name = node.getAttribute('PartName');
-		if (name?.startsWith('/')) taken.add(decodePath(name.slice(1)).toLowerCase());
-	}
-	let index = 0;
-	let target = 'comments.xml';
-	while (taken.has(resolvePartPath(documentPart, target).toLowerCase()))
-		target = `comments${++index}.xml`;
-	const root = parseXml(
-		`<Comments xmlns="${VISIO_NS}" xmlns:r="${NS.r}"><AuthorList/><CommentList/></Comments>`,
-	).documentElement;
-	return { path: resolvePartPath(documentPart, target), root, created: true };
-}
+const COMMENTS: RelatedPartKind = {
+	name: 'comments',
+	root: 'Comments',
+	empty: '<AuthorList/><CommentList/>',
+	contentType: VISIO_COMMENTS_CONTENT_TYPE,
+	relationship: VISIO_COMMENTS_RELATIONSHIP,
+	label: 'comments',
+};
 
 async function shapeExists(pkg: VisioPackage, path: string, shapeId: string): Promise<boolean> {
 	const root = await visioXml(pkg, path, 'PageContents');
@@ -80,9 +60,9 @@ export async function editVsdxComments(
 	deadline: number,
 	check: () => void,
 ): Promise<EditVsdxResult> {
-	const documentPart = (await related(pkg, '', 'document'))!;
-	const types = cloneRoot(await pkg.readXml('[Content_Types].xml', 'Types'));
-	const { path, root, created } = await commentsPart(pkg, parts, documentPart, types);
+	const context = { pkg, parts, limits, maxOutput, deadline, check };
+	const part = await openRelatedPart(context, COMMENTS);
+	const { root } = part;
 	const authors = list(root, 'AuthorList');
 	const comments = list(root, 'CommentList');
 	// Resolve every target before any change: positional IDs must not shift mid-transaction.
@@ -136,49 +116,11 @@ export async function editVsdxComments(
 		}
 		if (edit.done !== undefined) entry!.setAttribute('Done', edit.done ? '1' : '0');
 	}
-	const dirty = new Map<string, Element>([[path, root]]);
-	if (created) {
-		const relsPart = relationshipsPartFor(documentPart);
-		const rels = await editRelationships(pkg, parts, relsPart);
-		appendRelationship(rels, VISIO_COMMENTS_RELATIONSHIP, path.slice(path.lastIndexOf('/') + 1));
-		const override = types.ownerDocument!.createElementNS(types.namespaceURI, 'Override');
-		override.setAttribute('PartName', `/${path}`);
-		override.setAttribute('ContentType', VISIO_COMMENTS_CONTENT_TYPE);
-		types.appendChild(override);
-		dirty.set(relsPart, rels).set('[Content_Types].xml', types);
-		if (new Set([...parts.keys(), ...dirty.keys()]).size > limits.maxEntries)
-			fail('LIMIT_ENTRIES', 'Adding comments exceeds the package entry limit.');
-	}
-	let total = [...parts.values()].reduce((sum, bytes) => sum + bytes.length, 0);
-	let nodes = 0;
-	for (const [name, xml] of dirty) {
-		const serialized = serializeEditedXml(xml, limits, check);
-		nodes += serialized.nodes;
-		if (nodes > limits.maxTotalXmlNodes)
-			fail('LIMIT_XML_TOTAL', 'Edited XML node total exceeds limit.');
-		total += serialized.bytes.length - (parts.get(name)?.length ?? 0);
-		if (total > limits.maxTotalBytes) fail('LIMIT_TOTAL', 'Edited package total exceeds limit.');
-		parts.set(name, serialized.bytes);
-	}
-	const bytes = await writeEditedPackage(parts, maxOutput, deadline, check);
-	const verified = await openEditablePackage(
-		bytes,
-		{ ...limits, maxInputBytes: maxOutput, maxRuntimeMs: Math.max(1, deadline - Date.now()) },
-		check,
-	);
-	const reread = await related(verified.pkg, documentPart, 'comments', false);
-	if (reread !== path) fail('INVALID_RELATIONSHIP', 'The comments part was not related once.');
-	await visioXml(verified.pkg, path, 'Comments');
-	check();
-	return {
-		bytes,
-		changedParts: [...dirty.keys()],
-		diagnostics: [
-			{
-				code: 'edit-comments',
-				message:
-					'Review comments were written to the comments part. Visio threads are flat; native reopen fidelity is limited to tested cases.',
-			},
-		],
-	};
+	return writeRelatedPart(context, COMMENTS, part, [
+		{
+			code: 'edit-comments',
+			message:
+				'Review comments were written to the comments part. Visio threads are flat; native reopen fidelity is limited to tested cases.',
+		},
+	]);
 }
