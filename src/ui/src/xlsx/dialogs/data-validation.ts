@@ -33,11 +33,11 @@ const STYLES = [
 ] as const;
 
 /** A stored operand as the field shows it. */
-function shown(type: ValidationType, formula: string | undefined): string {
+function shown(type: ValidationType, formula: string | undefined, date1904: boolean): string {
 	if (formula === undefined) return '';
 	const n = Number(formula);
 	if (formula.trim() !== '' && Number.isFinite(n)) {
-		if (type === 'date') return formatValue(n, 'm/d/yyyy').text;
+		if (type === 'date') return formatValue(n, 'm/d/yyyy', { date1904 }).text;
 		if (type === 'time') return formatValue(n, 'h:mm:ss').text;
 		return formula;
 	}
@@ -49,13 +49,13 @@ function shown(type: ValidationType, formula: string | undefined): string {
 }
 
 /** A typed operand as the model stores it (dates and times become serials). */
-function stored(type: ValidationType, text: string): string | undefined {
+function stored(type: ValidationType, text: string, date1904: boolean): string | undefined {
 	const value = text.trim();
 	if (!value) return undefined;
 	if (value.startsWith('=')) return value.slice(1);
 	if (type === 'list') return `"${value.replace(/"/g, '')}"`;
 	if (type === 'custom') return value;
-	const parsed = parseCellInput(value).value;
+	const parsed = parseCellInput(value, { date1904 }).value;
 	return typeof parsed === 'number' ? String(parsed) : undefined;
 }
 
@@ -65,16 +65,17 @@ export function dataValidationDialog(
 	const t = target(ctx);
 	if (!t) return Promise.resolve(undefined);
 	const current = validationAt(t.workbook, t.sheet, t.active.row, t.active.col);
+	const { date1904 } = t.workbook;
 	// Relative references are measured from the rule's top left cell: the one it has, and the one
 	// the selection gives it on OK.
 	const shownBase = rangesAnchor(current?.ranges.length ? current.ranges : t.ranges);
 	const typedBase = rangesAnchor(t.ranges);
 	const show = (type: ValidationType, formula: string | undefined): string => {
-		const text = shown(type, formula);
+		const text = shown(type, formula, date1904);
 		return text.startsWith('=') ? formulaShown(ctx, text.slice(1), shownBase) : text;
 	};
 	const store = (type: ValidationType, text: string): string | undefined => {
-		const value = stored(type, text);
+		const value = stored(type, text, date1904);
 		return value !== undefined && text.trim().startsWith('=')
 			? formulaTyped(ctx, value, typedBase)
 			: value;

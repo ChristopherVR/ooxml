@@ -1121,6 +1121,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Editing and behaviour
 
+- [x] **P2** Data Validation showed and saved literal date bounds against 1900 even in
+      1904-based workbooks. It now uses the workbook's [date system](https://support.microsoft.com/en-us/excel/date-systems-in-excel)
+      to display and parse both bounds without changing formulas or times. Evidence:
+      `e2e/xlsx/date-validation-epoch.spec.ts` reads a stored rule and checks the edited XLSX on all six bindings.
+
 - [x] **P2** Inline worksheet rename silently shortened overlong input before it could be
       validated. The editor now keeps the attempted name and reports the
       [31-character worksheet-name limit](https://support.microsoft.com/en-us/excel/rename-a-worksheet)
